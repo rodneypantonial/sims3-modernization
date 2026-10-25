@@ -1,5 +1,5 @@
 // Unattended game-test queue: runs a list of jobs back to back, one game start per job, and records one result row each.
-//   node tools/harness/queue.ts tools/harness/queues/<name>.json [--from <job id>] [--only id,id] [--dry-run]
+//   node tools/harness/queue.ts tools/harness/queues/<name>.json [--from <job id>] [--only id,id] [--dry-run] [--no-smoke]
 //   node tools/harness/queue.ts --self-check          queue parsing, ini merge, verdict and usage parsing, content stash round trip, no game
 //   node tools/harness/queue.ts --restore-content     put CC/Store packages back from the stash manifest of an unfinished run
 // Queue file: a JSON list of jobs (or { "jobs": [...] }):
@@ -19,6 +19,14 @@
 // show its counter rising and profile.fixesOn its 'fixes on: ... (verified)' line, else the run is void. Profile jobs whose ids
 // differ only in the last -part get a WARN pair line (queue log, --dry-run) when profOpts or noSamplers differ (fixesOff left out: on/off arms differ there by design).
 // A real run stops Spotify at the start (Rodney 2026-10-24).
+// Measurement smoke (Rodney 2026-10-25, AGENTS.md Rules): when the selected timing jobs (profile, noiseCheck not false) sum to
+// more than SMOKE_OVER_MIN minutes, a real run first runs one smoke job (queue-level "smoke": {job}, else the first timing job
+// cut to SMOKE_MIN minutes and its first profile.repros item, id <id>-smoke) as a child queue <queue>-smoke, and stops before
+// the long run unless: no timing job has a heavy tool on (hitch-ab.ts toolsOn + docs/data/tool-costs.json: RouteSnap audits,
+// samplers, Frida agents, ...), the smoke job passed, every A/B or armed-loop window splits per arm in hitch-ab.ts (runIters)
+// and wait-ab.ts, ts3native.log has [P6Waits] arm 0 and 1 lines when the job sets P6Waits.Enabled, and its log has no
+// native_set read-back failure. A pass is cached in probe-out/queue/smoke-cache.json by queue file + smoke asi sha256 + last
+// tools/harness commit. --no-smoke skips it (correctness-only queues; a queue without timing jobs never smokes).
 // Noisy rerun: a timing job (profile, noiseCheck not false) stopped by the early noise check or with a high end verdict runs once
 // more at the end of the same run as <id>-rerun; both rows are kept and the md note says which one counts.
 // Build check (docs/TESTING.md "Build verification", tools/builds.ts, docs/data/builds.json): before every game start Bin/ts3native.asi
@@ -139,12 +147,13 @@ import { dayFails } from './story-day.ts';
 import { load as loadRun, type Run } from './freeze-report.ts';
 import { describePin, gameCpus, pinConfig, pinStatePending, restorePins, startPinner, type PinOpts } from './pin.ts';
 import { earlyNoise, startMachineLoad, summarize as loadSummary } from './machine-load.ts';
-import { rowTiming, timingText } from './run-verdict.ts';
+import { jsonlRows, queueFile, rowTiming, timingText } from './run-verdict.ts';
+import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni } from './hitch-ab.ts';
 import { mergeFile as mergeCallsites } from '../callsite-db.ts';
 import { asiCheck, fixesCheck, loadDb, logVersionCheck, packageTuning, type Build } from '../builds.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-  'dry-run': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, port: { type: 'string', default: '47891' },
+  'dry-run': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, 'no-smoke': { type: 'boolean' }, port: { type: 'string', default: '47891' },
 } });
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const BIN = process.env.TS3_BIN ?? 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\The Sims 3\\Game\\Bin';
@@ -477,6 +486,45 @@ export function noisyRerun(j: Job, row: { noise?: string; error?: string | null 
 // which row of a noisy pair counts (results page note)
 export const countsNote = (row: { rerun?: string; rerunOf?: string; noise?: string; error?: string | null }) =>
   row.rerun ? `noisy: does not count, rerun as ${row.rerun}` : row.rerunOf ? (row.noise === 'high' || /noisy machine early/.test(row.error ?? '') ? `rerun of ${row.rerunOf}: noisy again, neither counts` : `rerun of ${row.rerunOf}: counts instead of it`) : '';
+
+// ---- measurement smoke (header): which jobs are timing, how long, the smoke job, heavy tools, the smoke verdict
+export const SMOKE_OVER_MIN = 60, SMOKE_MIN = 10;
+export const isTimingJob = (j: Job) => !!j.run.profile && j.noiseCheck !== false;
+const profMinutes = (p: any): number => p.repros?.length ? p.repros.reduce((s: number, r: any) => s + Number((typeof r === 'object' && r.minutes) || p.minutes), 0) : Number(p.minutes);
+export const timingMinutes = (jobs: Job[]) => jobs.filter(isTimingJob).reduce((s, j) => s + profMinutes(j.run.profile), 0);
+export function smokeJob(q: unknown, jobs: Job[]): Job | null {
+  const declared = !Array.isArray(q) && (q as any)?.smoke;
+  if (declared) return parseQueue([{ id: 'smoke', ...declared }])[0];
+  const t = jobs.find(isTimingJob);
+  if (!t) return null;
+  const p: any = { ...t.run.profile, minutes: Math.min(t.run.profile!.minutes, SMOKE_MIN) }, r = p.repros?.[0];
+  if (r) p.repros = [typeof r === 'string' ? r : { ...r, minutes: Math.min(r.minutes ?? p.minutes, SMOKE_MIN) }];
+  return { ...t, id: `${t.id}-smoke`, reuseSession: false, run: { profile: p } } as Job;
+}
+// heavy measurement tools a job has on: the timing verdict's rule (run-verdict.ts), checked before the run instead of after
+// (per profile.repros window, its item merged in, as rowTiming does)
+export function heavyTools(j: Job, repoIniText: string, costs = toolCosts()): string[] {
+  const p: any = j.run.profile, ps = p?.repros?.length ? p.repros.map((r: any) => ({ ...p, ...(typeof r === 'object' ? r : {}), repro: typeof r === 'string' ? r : r.id })) : [p];
+  return [...new Set(ps.flatMap((q: any) => toolsOn(withBaseIni({ ini: j.ini, run: { profile: q } }, repoIniText))).map((t: string) => t.replace(/ \(on arm\)$/, '')))]
+    .filter(t => costs.tools[t]?.class === 'heavy');
+}
+// one profile window of the smoke: arms = A/B or armed loop; iters = hitch-ab runIters, wait = wait-ab seconds per side
+export type SmokeWin = { tag: string; arms: boolean; iters: { on: number; off: number } | null; invalid: string | null; wait: { on: number; off: number } | null };
+export function smokeProblems(x: { row: any; wins: SmokeWin[]; log: string; p6: boolean; nativeLog: string }): string[] {
+  if (!x.row) return ['no smoke row (child queue ended before the job did)'];
+  const out: string[] = [];
+  if (!x.row.pass) out.push(`smoke job failed: ${[...(x.row.verdict ?? []), x.row.error].filter(Boolean).join('; ').slice(0, 300) || 'no reason'}`);
+  for (const w of x.wins) {
+    if (w.invalid) out.push(`${w.tag}: run invalid: ${w.invalid}`);
+    if (!w.arms) continue;
+    if (!w.iters || w.iters.on < 1 || w.iters.off < 1) out.push(`${w.tag}: hitch-ab per-arm split missing (${w.iters ? `on ${w.iters.on} / off ${w.iters.off}` : 'no slices'})`);
+    if (!w.wait || !(w.wait.on > 0 && w.wait.off > 0)) out.push(`${w.tag}: wait-ab per-arm split missing (${w.wait ? `on ${w.wait.on} s / off ${w.wait.off} s` : 'no output'})`);
+  }
+  if (x.p6) for (const a of [0, 1]) if (!x.nativeLog.includes(`p6 waits arm ${a} `)) out.push(`[P6Waits] no 'p6 waits arm ${a}' line in ts3native.log`);
+  const rb = /native_set: [^\n]*(did not stick|not an integer|unknown ts3native switch)[^\n]*/.exec(x.log);
+  if (rb) out.push(`switch read-back: ${rb[0].slice(0, 200)}`);
+  return out;
+}
 
 export function hookFailLine(log: string): string {
   const m = log.match(/^FAIL [^\r\n]*/m);
@@ -1030,6 +1078,24 @@ if (values['self-check']) {
   assert.equal(countsNote({ rerunOf: 'n1', noise: 'low' }), 'rerun of n1: counts instead of it');
   assert.equal(countsNote({ rerunOf: 'n1', noise: 'high' }), 'rerun of n1: noisy again, neither counts');
   assert.equal(countsNote({}), '');
+  { // measurement smoke: trigger minutes, derived / declared job, heavy tools, verdict
+  const sq = parseQueue([{ id: 'c1', asi: 'x', save: 'S', noiseCheck: false, run: { profile: { minutes: 90 } } },
+    { id: 't1', asi: 'x', save: 'S', run: { profile: { minutes: 30, repros: ['r1', { id: 'r2', minutes: 40 }] } } }, { id: 's1', asi: 'x', save: 'S', run: { soak: { minutes: 300 } } }]);
+  assert.equal(timingMinutes(sq), 70, 'only timing jobs count; repros items with their own minutes');
+  const smk = smokeJob(sq, sq)!;
+  assert.equal(smk.id, 't1-smoke'); assert.equal(smk.run.profile!.minutes, SMOKE_MIN); assert.deepEqual((smk.run.profile as any).repros, ['r1']); assert.equal((smk as any).reuseSession, false);
+  assert.equal(smokeJob({ smoke: { asi: 'y', save: 'S', run: { profile: { minutes: 5 } } }, jobs: sq }, sq)!.id, 'smoke');
+  assert.equal(smokeJob(sq, [sq[0], sq[2]]), null, 'no timing job, no smoke');
+  const tc = { tools: { samplers: { class: 'heavy', msPerS: null }, 'RouteSnap.audits': { class: 'heavy', msPerS: null }, 'prof-stages': { class: 'light', msPerS: 1 } }, bundles: [] };
+  assert.deepEqual(heavyTools(sq[1], '[RouteSnap]\nEnabled=1\nAuditEvery=0\n', tc), []);
+  assert.deepEqual(heavyTools({ ...sq[1], ini: { 'RouteSnap.AuditEvery': 50 } }, '[RouteSnap]\nEnabled=1\nAuditEvery=0\n', tc), ['RouteSnap.audits']);
+  assert.deepEqual(heavyTools(parseQueue([{ id: 'w', asi: 'x', save: 'S', run: { profile: { minutes: 10 } } }])[0], '', tc), ['samplers'], 'plain window = stack samplers');
+  const okRow = { pass: true, verdict: [] }, win = { tag: 't', arms: true, iters: { on: 2, off: 2 }, invalid: null, wait: { on: 240, off: 240 } };
+  assert.deepEqual(smokeProblems({ row: okRow, wins: [win], log: 'native_set ok', p6: true, nativeLog: 'p6 waits arm 0 taken: x\np6 waits arm 1 taken: y' }), []);
+  assert.equal(smokeProblems({ row: null, wins: [], log: '', p6: false, nativeLog: '' }).length, 1);
+  const bad = smokeProblems({ row: { pass: false, verdict: ['FAIL: x'] }, wins: [{ ...win, iters: { on: 2, off: 0 }, wait: null }], log: 'repro step native_set failed: native_set: p6warm=2 did not stick (reads 1)', p6: true, nativeLog: 'p6 waits arm 1 taken' });
+  assert.deepEqual(bad.map(b => b.split(':')[0]), ['smoke job failed', 't', 't', '[P6Waits] no \'p6 waits arm 0\' line in ts3native.log', 'switch read-back']);
+  assert.deepEqual(smokeProblems({ row: okRow, wins: [{ ...win, arms: false, iters: null, wait: null }], log: '', p6: false, nativeLog: '' }), [], 'no arms: no split needed'); }
   console.log('self-check ok');
   process.exit(0);
 }
@@ -1062,12 +1128,13 @@ if (values['restore-content']) {
 
 // ---------------------------------------------------------------- queue run
 const file = positionals[0];
-if (!file) { console.error('usage: node tools/harness/queue.ts <queue.json> [--from id] [--only id,id] [--dry-run] | --self-check | --restore-content'); process.exit(2); }
+if (!file) { console.error('usage: node tools/harness/queue.ts <queue.json> [--from id] [--only id,id] [--dry-run] [--no-smoke] | --self-check | --restore-content'); process.exit(2); }
 // an unfinished run's packages are still in the stash: put them back before measuring anything
 const stale = existsSync(manifestOf(CONTENT_STASH)) ? `content stash manifest from an unfinished run: ${manifestOf(CONTENT_STASH)}; run node tools/harness/queue.ts --restore-content` : '';
 if (stale && !values['dry-run']) { console.error(`refusing to start: ${stale}`); process.exit(2); }
 const queueName = basename(file).replace(/\.json$/i, '');
-const all = parseQueue(JSON.parse(readFileSync(resolve(file), 'utf8')));
+const queueJson = JSON.parse(readFileSync(resolve(file), 'utf8'));
+const all = parseQueue(queueJson);
 let jobs = all;
 if (values.from) {
   const i = all.findIndex(j => j.id === values.from);
@@ -1156,8 +1223,21 @@ if (!values['dry-run']) {
 }
 const pairs = pairWarnings(all);
 
+// measurement smoke (header): planned here so --dry-run shows it, run below before the queue touches the machine
+const smoke = values['no-smoke'] || timingMinutes(jobs) <= SMOKE_OVER_MIN ? null : smokeJob(queueJson, jobs);
+const smokeHeavy = smoke ? [...jobs.filter(isTimingJob), smoke].flatMap(j => heavyTools(j, readFileSync(REPO_INI, 'utf8')).map(t => `${j.id}: ${t}`)) : [];
+let harnessCommit = '';
+try { harnessCommit = execFileSync('git', ['-C', ROOT, 'log', '-1', '--format=%H', '--', 'tools/harness']).toString().trim(); } catch { /* not a repo */ }
+// shortcut: uncommitted harness edits do not change the key, upgrade if smoke runs from a dirty tree ever matter
+const smokeKey = smoke ? createHash('sha256').update(readFileSync(resolve(file))).update(existsSync(asiPath(smoke)) ? readFileSync(asiPath(smoke)) : 'no asi').update(harnessCommit).digest('hex') : '';
+const SMOKE_CACHE = join(OUT, 'smoke-cache.json');
+const smokeCache: Record<string, { at: string }> = (() => { try { return JSON.parse(readFileSync(SMOKE_CACHE, 'utf8')); } catch { return {}; } })();
+const smokeLine = smoke ? `measurement smoke ${smoke.id} (${smoke.run.profile!.minutes} min) before ${timingMinutes(jobs)} timing minutes${smokeCache[smokeKey] ? `: passed ${smokeCache[smokeKey].at}, skipped` : ''}${smokeHeavy.length ? `; heavy tools on, the queue would stop: ${smokeHeavy.join(', ')}` : ''}`
+  : `measurement smoke: none (${values['no-smoke'] ? '--no-smoke' : `${timingMinutes(jobs)} timing minutes <= ${SMOKE_OVER_MIN}`})`;
+
 if (values['dry-run']) {
   console.log(`queue ${queueName}: ${jobs.length} of ${all.length} jobs (dry run, nothing touched)`);
+  console.log(`  ${smokeLine}`);
   if (stale) console.log(`** a real run would refuse to start: ${stale}`);
   for (const w of pairs) console.log(`** ${w}`);
   let dryKey = '', dryWin = 0, dryPrev = '';
@@ -1218,6 +1298,34 @@ if (values['dry-run']) {
     console.log(`  8 /memory + /native (${['version', ...Object.keys(j.ini ?? {}).map(k => k.split('.')[0]).filter((v, i, x) => x.indexOf(v) === i)].join(', ')}) before/after; close game; ai-usage.ts G ${j.id}`);
   }
   process.exit(0);
+}
+
+// measurement smoke (header): the smoke job runs as a child queue (same game handling), then its outputs are judged
+if (smoke) {
+  log(smokeLine);
+  if (smokeHeavy.length) { log('STOP: heavy measurement tools in timing jobs (docs/168 §9): turn them off, or --no-smoke for a correctness-only queue'); process.exit(4); }
+  if (!smokeCache[smokeKey]) {
+    const name = `${queueName}-smoke`, qf = join(OUT, `${name}.json`);
+    const { jobs: _j, smoke: _s, ...queueLevel } = Array.isArray(queueJson) ? {} as any : queueJson;
+    mkdirSync(OUT, { recursive: true });
+    writeFileSync(qf, JSON.stringify({ ...queueLevel, jobs: [smoke] }, null, 1));
+    const code = await new Promise<number | null>(res => spawn(process.execPath, [import.meta.filename, qf, '--no-smoke', '--port', values.port!],
+      { cwd: ROOT, stdio: 'inherit', env: { ...process.env, TS3_SMOKE_PARENT: String(process.pid) } }).on('exit', c => res(c)));
+    const qj = queueFile(name, undefined, OUT), row = qj ? jsonlRows(qj).filter(r => r.job === smoke.id || r.job === `${smoke.id}-rerun`).at(-1) ?? null : null;
+    const p: any = smoke.run.profile, read = (f: string) => { try { return readFileSync(f, 'latin1'); } catch { return ''; } };
+    const wins: SmokeWin[] = (row?.repros?.length ? row.repros.map((r: any) => ({ tag: r.tag, repro: r.id })) : row?.profileTag ? [{ tag: row.profileTag, repro: p.repro }] : [])
+      .map(({ tag, repro }: { tag: string; repro?: string }) => {
+        let iters = null, invalid: string | null = null, wait = null;
+        try { const r = hitchRun(tag); iters = runIters(r); invalid = r.invalid; } catch (e) { invalid = `no hitch files (${String(e).split('\n')[0]})`; }
+        try { const m = /: on (\d+) s, off (\d+) s/.exec(execFileSync(process.execPath, [H('wait-ab.ts'), tag], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString()); if (m) wait = { on: +m[1], off: +m[2] }; } catch { /* no <tag>-ab.json */ }
+        return { tag, arms: !!p.ab || (loopOfId(repro)?.arms.length ?? 0) > 1, iters, invalid, wait };
+      });
+    const probs = smokeProblems({ row, wins, log: qj && row ? read(qj.replace(/\.jsonl$/, `-${row.job}.log`)) : '', p6: Number(smoke.ini?.['P6Waits.Enabled']) === 1, nativeLog: row ? callsiteLogs(row).map(read).join('\n') : '' });
+    if (probs.length) { log(`STOP: measurement smoke ${smoke.id} failed (child exit ${code}): ${probs.join('; ')}; the queue did not start (fix, or --no-smoke for a correctness-only queue)`); process.exit(4); }
+    smokeCache[smokeKey] = { at: new Date().toISOString() };
+    writeFileSync(SMOKE_CACHE, JSON.stringify(smokeCache, null, 1));
+    log(`measurement smoke ${smoke.id}: PASS (${wins.map(w => `${w.tag} on ${w.iters?.on ?? '-'} / off ${w.iters?.off ?? '-'}`).join(', ')}); starting the queue`);
+  }
 }
 
 // ---- helpers that touch the machine
@@ -1345,7 +1453,7 @@ const BEFORE = join(OUT, 'bin-before');
 // game: each restart killed the other's TS3W.exe)
 if (!values['dry-run']) {
   const others = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
-    `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.ProcessId -ne ${process.pid} -and $_.CommandLine -match 'harness[\\/]queue\.ts' -and $_.CommandLine -notmatch '--dry-run|--self-check' } | ForEach-Object { $_.ProcessId }`]).toString().trim();
+    `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.ProcessId -ne ${process.pid} -and $_.ProcessId -ne ${Number(process.env.TS3_SMOKE_PARENT) || 0} -and $_.CommandLine -match 'harness[\\/]queue\.ts' -and $_.CommandLine -notmatch '--dry-run|--self-check' } | ForEach-Object { $_.ProcessId }`]).toString().trim();
   if (others) { console.error(`another queue is running (node PID ${others.split(/\s+/).join(', ')}): stop it first (taskkill /PID <pid> /T /F)`); process.exit(3); }
 }
 if (!values['dry-run']) saveForeground(); // the window to give focus back to once the game takes it (focus-game.ts)
