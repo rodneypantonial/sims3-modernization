@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.63"
+#define TS3NATIVE_VERSION "0.36.64"
 
 typedef unsigned char u8;
 
@@ -2016,8 +2016,22 @@ struct Ts3nCounters {
     LONG fplGridTrip;                  // +0x5150, no-op-judged removes that reached 0x670510 (grid check off for the session)
     LONG fplOff;                       // +0x5154, fp keys off for the session: an fp-only verify mismatch
     LONG fplSpare[9];                  // +0x5158, reserved with native-v129 (32 int32)
+    // v130 (0.36.64, docs/133 §7, vcall.cpp): [ProbeSnap] CallSites, passive self-disarming call-site coverage on the
+    // vcallsites5.h table (hits, pairs, armed in the vc* fields above); trap cost = hits x cpTrapNs + measured handler time
+    LONG cpOn;                         // +0x517C, 1 = table built, 2 = sites armed (DelaySec after start-up)
+    LONG cpDone;                       // +0x5180, sites disarmed by the rule (resolved enough or at the cap)
+    LONG cpPoly;                       // +0x5184, sites that reached CallSitesPoly targets (sampled on to the cap)
+    LONG cpTrapNs;                     // +0x5188, calibrated ns per int3 round trip (private int3 page, 256 traps)
+    LONG cpTrapUs;                     // +0x518C, trap time since arming, us (hits x cpTrapNs + cpHandlerUs)
+    LONG cpHandlerUs;                  // +0x5190, of it, measured inside the vectored handler
+    LONG cpLastMinUs;                  // +0x5194, trap us in the last whole minute
+    LONG cpMaxMinUs;                   // +0x5198, worst minute
+    LONG cpMinutes;                    // +0x519C, whole minutes since arming
+    LONG cpLateUs;                     // +0x51A0, trap us from minute CallSitesWarmMin on (the after-warm-up cost)
+    LONG cpLateMin;                    // +0x51A4, minutes in cpLateUs (ms/s = cpLateUs / cpLateMin / 60000)
+    LONG cpSpare[5];                   // +0x51A8, reserved with native-v130 (16 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {129,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {130,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
