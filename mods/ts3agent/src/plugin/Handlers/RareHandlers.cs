@@ -27,6 +27,30 @@ namespace Ts3Agent
             Dispatcher.Register("unseen_water_watch", UnseenWaterWatch);
             Dispatcher.Register("unseen_water_cause", UnseenWaterCause);
             Dispatcher.Register("houseboat_move", HouseboatMove);
+            Dispatcher.Register("mem_mark", MemMark);
+        }
+
+        // mem_mark {tag}: docs/191 module 1 / docs/190 phase 1: asks ts3native [MemDiag] for one "diag: mem" sample tagged
+        // ev=<tag> ([A-Za-z0-9_-], 31 characters; others become '_'), so a repro brackets an action (Build mode, catalogue)
+        // with before / after samples. Sent as the text line "mem: <tag>" over ts3native's [UserDiag] text channel (top
+        // byte 0x87, as ts3fixes UserDiag.cs). accepted = false: no ts3native, [UserDiag] off, or an older build.
+        static readonly ScriptCore.Route sMemProbe = new ScriptCore.Route();
+        static bool MemSend(int op, uint v) { return sMemProbe.GetOption2((Route.RouteOption2)(0x8700000000000000UL | (ulong)(uint)op << 48 | v)); }
+
+        static object MemMark(Args a)
+        {
+            string s = "mem: " + a.Str("tag");
+            bool ok = MemSend(0, 0);
+            for (int i = 0; ok && i < s.Length; i += 4)
+            {
+                uint v = 0;
+                for (int k = 0; k < 4 && i + k < s.Length; k++) v |= (uint)(s[i + k] & 0xFF) << (8 * k);
+                ok = MemSend(1, v);
+            }
+            ok = ok && MemSend(2, 0);
+            Dictionary<string, object> r = Util.Obj();
+            r["accepted"] = ok;
+            return r;
         }
 
         // unseen_water_watch {start: true} | {stop: true} | {result: true, min_engaged?: n, min_mounted?: n, require?: true}
