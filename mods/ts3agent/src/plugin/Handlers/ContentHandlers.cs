@@ -499,10 +499,58 @@ namespace Ts3Agent
         // wear_parts {sim?, keys:[...]}: current outfit + the parts (each replaces what the Sim wears on that body type;
         // full body and top/bottom replace each other; a later key of the same body type wins) as a new Special outfit,
         // switched to at once. Parts that do not fit the Sim are skipped and reported. restore_outfit undoes it.
+        // Without keys: filter (cc/store/ea/all) + body_types [...] + nth pick, per body type, the nth fitting part of that
+        // origin (sorted by key). docs/191 cc-soak runs with content no-cc, so "cc" is then only the synthetic set [inferred:
+        // Mods packages report kLocalUserCreated, 2026-10-15 store-items-memory]. sim "household": every member in the world.
         static object WearParts(Args a)
         {
             RequireLive();
-            Sim s = Util.FindSim(a, "sim");
+            if (!(a.Has("sim") && a.Str("sim") == "household")) return WearOn(Util.FindSim(a, "sim"), a);
+            if (Household.ActiveHousehold == null) throw new McpException("no active household");
+            List<object> each = new List<object>();
+            int dressed = 0;
+            List<string> errs = new List<string>();
+            foreach (Sim m in Household.ActiveHousehold.Sims)
+            {
+                try { each.Add(WearOn(m, a)); dressed++; }
+                catch (McpException e) { Dictionary<string, object> d = Util.Obj(); d["sim"] = m.FullName; d["error"] = e.Message; each.Add(d); errs.Add(m.FullName + ": " + e.Message); }
+            }
+            if (dressed == 0) throw new McpException("no household Sim could wear a part: " + string.Join("; ", errs.ToArray()));
+            Dictionary<string, object> r = Util.Obj();
+            r["dressed"] = dressed;
+            r["sims"] = each;
+            return r;
+        }
+
+        static List<string> PickParts(Args a, CASAgeGenderFlags ags)
+        {
+            string f = OriginFilter(a);
+            int nth = (int)a.Long("nth", 0);
+            Dictionary<BodyTypes, List<string>> hits = new Dictionary<BodyTypes, List<string>>();
+            foreach (object o in a.List("body_types"))
+            {
+                try { hits[(BodyTypes)Enum.Parse(typeof(BodyTypes), Convert.ToString(o), true)] = new List<string>(); }
+                catch (ArgumentException) { throw new McpException("unknown body_type '" + o + "'"); }
+            }
+            foreach (CASPart p in new PartSearch())
+            {
+                List<string> l;
+                if (!hits.TryGetValue(p.BodyType, out l) || !Fits(p, ags) || (f != "all" && ContentOrigin(p.Key) != f)) continue;
+                string k = KeyString(p.Key);
+                if (!l.Contains(k)) l.Add(k);
+            }
+            List<string> keys = new List<string>();
+            foreach (List<string> l in hits.Values)
+            {
+                if (l.Count == 0) continue;
+                l.Sort(string.CompareOrdinal);
+                keys.Add(l[nth % l.Count]);
+            }
+            return keys;
+        }
+
+        static object WearOn(Sim s, Args a)
+        {
             SimDescription sd = s.SimDescription;
             if (WornBefore().ContainsKey(sd.SimDescriptionId)) throw new McpException(sd.FullName + " already wears agent parts; restore_outfit first");
             if (sd.IsSupernaturalForm) throw new McpException(sd.FullName + " is in a supernatural form; its outfit cannot be swapped");
@@ -512,9 +560,11 @@ namespace Ts3Agent
             {
                 b.UseCompression = true;
                 OutfitUtils.SetOutfit(b, s.CurrentOutfit, sd, false);
-                foreach (object o in a.List("keys"))
+                List<string> keyList = new List<string>();
+                if (a.Has("keys")) foreach (object o in a.List("keys")) keyList.Add(Convert.ToString(o));
+                else keyList = PickParts(a, sd.AgeGenderSpecies);
+                foreach (string ks in keyList)
                 {
-                    string ks = Convert.ToString(o);
                     CASPart p = new CASPart(ParseKey(ks));
                     if (p.Key == ResourceKey.kInvalidResourceKey || p.BodyType == BodyTypes.None) { skipped.Add(ks + ": no such CAS part"); continue; }
                     if (!Fits(p, sd.AgeGenderSpecies)) { skipped.Add(ks + ": " + p.AgeGenderSpecies + " does not fit " + sd.AgeGenderSpecies); continue; }

@@ -1,47 +1,66 @@
 {
-  "note": "DRAFT, not run (2026-10-26). docs/191 CC memory stress with synthetic CC from tools/cc-gen.ts (game-copy/cc-synth/, EA-derived, never committed). Correctness/memory run, never timing (noiseCheck false; [MemDiag] SelfTest leaks on purpose, mem_gc forces collections). Make the sets first: node tools/cc-gen.ts --count 1000 --kind both --seed 1 --out game-copy/cc-synth/cc-1k and --count 5000 ... --out game-copy/cc-synth/cc-5k (~1.1 MB/object, ~2.3 MB/CAS part on disk; 5k both = ~8.5 GB disk). Gaps before it can run: (1) queue.ts content variants cc-synth-0/1k/5k do not exist yet, so parseQueue rejects this file on purpose: needs an install step that moves game-copy/cc-synth/<set>/*.package into Mods/Packages/cc-synth/ with the same manifest-first stash/restore as stashContent/restoreContent (reverse direction), cache-clear both ways; (2) repro cc-soak-play does not exist: loop of catalog_loop over Buy categories, place 3 synthetic OBJDs by manifest root instance through the Buy flow (live mode, realistic), CAS on a household Sim choosing a synthetic hair/top/full-body part (manifest CASP roots) and keep the outfit, add 20 synthetic objects to a Sim inventory (labelled stress: inventory add by agent, not player flow), save every 15 sim-free minutes, mem_gc + mark every 60 min; until it exists the two existing repros below cover catalogue and placement with EA items only; (3) no in-game check yet that a synthetic package loads (first job = cc-1k smoke: catalogue shows 'CCGen ...' items, CAS shows the cloned parts).",
+  "note": "NOT RUN (2026-10-26). docs/191 CC memory stress with synthetic CC from tools/cc-gen.ts (game-copy/cc-synth/, EA-derived, never committed). Correctness/memory run, never timing (noiseCheck false; [MemDiag] SelfTest leaks on purpose, mem_gc forces collections). Make the sets first: node tools/cc-gen.ts --count 1000 --kind both --seed 1 --out game-copy/cc-synth/cc-1k and --count 2000 ... --out game-copy/cc-synth/cc-2k (~1.1 MB/object, ~2.3 MB/CAS part on disk; 2k both ~3.4 GB). No 5k arm by default (~8.5 GB, disk is short) unless Rodney asks. queue.ts ccSet MOVES the set's packages into Mods/Packages/cc-synth before the load and back after the job (manifest first; an interrupted run: node tools/harness/queue.ts --restore-content). Every job runs content no-cc (user CC and Store repacks stashed, script mods stay) so origin cc in the agent's cas_parts/wear_parts is the synthetic set only [inferred]. Run bp-cc-load-smoke first; the soak arms only after it passes.",
   "jobs": [
     {
-      "id": "bp-ccsoak-0",
-      "note": "baseline arm: no synthetic CC installed. Same play and marks as the CC arms.",
+      "id": "bp-cc-load-smoke",
+      "note": "12-item smoke set (6 objects + 6 CAS parts, game-copy/cc-synth/smoke-12): catalogue shows the CCGen products, CAS lists the parts, one places through Buy, one is worn, no crash, no new script error.",
       "asi": "game-copy/ts3native.asi.memsus2",
       "save": "Baseline-BP-Spring",
-      "content": "cc-synth-0",
+      "content": "no-cc",
+      "ccSet": "game-copy/cc-synth/smoke-12",
+      "noiseCheck": false,
+      "ini": { "UserDiag.Enabled": 1 },
+      "scriptErrorsMax": 0,
+      "logForbid": { "^FAIL\\b": 0, "[\\\\/]Users[\\\\/][^<]": 0 },
+      "run": { "profile": { "minutes": 6, "seed": 12345, "noSamplers": true, "repro": "cc-load-smoke" } },
+      "gameArgs": ["-disablestoryprogression"],
+      "timeoutMin": 30
+    },
+    {
+      "id": "bp-ccsoak-0",
+      "note": "baseline arm: no synthetic CC installed. The two leak repros only (cc-soak-play needs synthetic items: buy_object name CCGen and wear_parts filter cc fail without them); its load and leak marks are the baseline for the CC arms.",
+      "asi": "game-copy/ts3native.asi.memsus2",
+      "save": "Baseline-BP-Spring",
+      "content": "no-cc",
       "noiseCheck": false,
       "ini": { "MemDiag.Enabled": 1, "MemDiag.SelfTest": 1, "UserDiag.Enabled": 1 },
       "logRequire": { "^diag: memsus #\\d+ load ": 1, "^diag: mem #\\d+ mark ev=gc-after ": 2 },
       "logForbid": { "^FAIL\\b": 0, "^diag: mem selftest FAIL": 0, "^diag: memsus selftest FAIL": 0, "[\\\\/]Users[\\\\/][^<]": 0 },
-      "run": { "profile": { "minutes": 120, "seed": 12345, "noSamplers": true, "repros": ["leak-catalogue-loop", "leak-place-object-loop", "cc-soak-play"] } },
+      "run": { "profile": { "minutes": 120, "seed": 12345, "noSamplers": true, "repros": [{ "id": "leak-catalogue-loop", "minutes": 15 }, { "id": "leak-place-object-loop", "minutes": 15 }] } },
       "gameArgs": ["-disablestoryprogression"],
-      "timeoutMin": 150
+      "timeoutMin": 60
     },
     {
       "id": "bp-ccsoak-1k",
       "note": "1,000 synthetic items (500 objects + 500 CAS parts, game-copy/cc-synth/cc-1k). Read: load time, priv/big/rc/gcHeap at load and per mark vs bp-ccsoak-0, memsus cc/ccIcon (catalogue cache) per round, VAS largest free block; crash or Error 12 = result, triage per AGENTS.md.",
       "asi": "game-copy/ts3native.asi.memsus2",
       "save": "Baseline-BP-Spring",
-      "content": "cc-synth-1k",
+      "content": "no-cc",
+      "ccSet": "game-copy/cc-synth/cc-1k",
       "noiseCheck": false,
       "ini": { "MemDiag.Enabled": 1, "MemDiag.SelfTest": 1, "UserDiag.Enabled": 1 },
+      "scriptErrorsMax": 0,
       "logRequire": { "^diag: memsus #\\d+ load ": 1, "^diag: mem #\\d+ mark ev=gc-after ": 2 },
       "logForbid": { "^FAIL\\b": 0, "^diag: mem selftest FAIL": 0, "^diag: memsus selftest FAIL": 0, "[\\\\/]Users[\\\\/][^<]": 0 },
-      "run": { "profile": { "minutes": 120, "seed": 12345, "noSamplers": true, "repros": ["leak-catalogue-loop", "leak-place-object-loop", "cc-soak-play"] } },
-      "gameArgs": ["-disablestoryprogression"],
-      "timeoutMin": 170
-    },
-    {
-      "id": "bp-ccsoak-5k",
-      "note": "5,000 synthetic items (game-copy/cc-synth/cc-5k). Expect the 4 GB address space to be the limit; run only after bp-ccsoak-1k loads clean.",
-      "asi": "game-copy/ts3native.asi.memsus2",
-      "save": "Baseline-BP-Spring",
-      "content": "cc-synth-5k",
-      "noiseCheck": false,
-      "ini": { "MemDiag.Enabled": 1, "MemDiag.SelfTest": 1, "UserDiag.Enabled": 1 },
-      "logRequire": { "^diag: memsus #\\d+ load ": 1, "^diag: mem #\\d+ mark ev=gc-after ": 2 },
-      "logForbid": { "^FAIL\\b": 0, "^diag: mem selftest FAIL": 0, "^diag: memsus selftest FAIL": 0, "[\\\\/]Users[\\\\/][^<]": 0 },
-      "run": { "profile": { "minutes": 120, "seed": 12345, "noSamplers": true, "repros": ["leak-catalogue-loop", "leak-place-object-loop", "cc-soak-play"] } },
+      "run": { "profile": { "minutes": 125, "seed": 12345, "noSamplers": true, "repros": [{ "id": "leak-catalogue-loop", "minutes": 15 }, { "id": "leak-place-object-loop", "minutes": 15 }, "cc-soak-play"] } },
       "gameArgs": ["-disablestoryprogression"],
       "timeoutMin": 200
+    },
+    {
+      "id": "bp-ccsoak-2k",
+      "note": "2,000 synthetic items (game-copy/cc-synth/cc-2k). Run only after bp-ccsoak-1k loads clean; the 4 GB address space is the expected limit further up.",
+      "asi": "game-copy/ts3native.asi.memsus2",
+      "save": "Baseline-BP-Spring",
+      "content": "no-cc",
+      "ccSet": "game-copy/cc-synth/cc-2k",
+      "noiseCheck": false,
+      "ini": { "MemDiag.Enabled": 1, "MemDiag.SelfTest": 1, "UserDiag.Enabled": 1 },
+      "scriptErrorsMax": 0,
+      "logRequire": { "^diag: memsus #\\d+ load ": 1, "^diag: mem #\\d+ mark ev=gc-after ": 2 },
+      "logForbid": { "^FAIL\\b": 0, "^diag: mem selftest FAIL": 0, "^diag: memsus selftest FAIL": 0, "[\\\\/]Users[\\\\/][^<]": 0 },
+      "run": { "profile": { "minutes": 125, "seed": 12345, "noSamplers": true, "repros": [{ "id": "leak-catalogue-loop", "minutes": 15 }, { "id": "leak-place-object-loop", "minutes": 15 }, "cc-soak-play"] } },
+      "gameArgs": ["-disablestoryprogression"],
+      "timeoutMin": 220
     }
   ]
 }
