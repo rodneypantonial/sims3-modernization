@@ -18,11 +18,15 @@
 // PerWindow budget; other hits disarm the site after VC_OTHER_MUL x PerWindow. Build with /DTS3N_VCSITES3 for the
 // four-site table of probe pass 3 (vcallsites3.h), with /DTS3N_VCSITES4 for the docs/133 table of the docs/131 Mono glue sites
 // that are unresolved, partial or caller-typed (vcallsites4.h, tools/snap-vcall-sites.py --only-sites).
+// /DTS3N_VCSITES5: docs/133 §6, those glue sites plus the routing sites of docs/102/106/107 that are still unresolved
+// or partial, and the docs/107 follow/steering rows (vcallsites5.h, --only-sites given both CSVs).
 struct VcSiteDef { DWORD addr; u8 len; u8 bytes[7]; };
 #if defined(TS3N_VCSITES3)
 #include "vcallsites3.h"
 #elif defined(TS3N_VCSITES4)
 #include "vcallsites4.h"
+#elif defined(TS3N_VCSITES5)
+#include "vcallsites5.h"
 #else
 #include "vcallsites.h"
 #endif
