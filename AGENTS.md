@@ -16,6 +16,7 @@ For AI coding agents (Claude Code, Codex, Copilot and others) working on this re
 - **One change at a time**, measured against the baseline (docs/TESTING.md). Prefer in-load A/B with runtime switches over separate runs.
 - **Newest design first:** when a new, potentially better design exists for a feature, test it first; drop pending timing runs of older designs once the new one shows big gains (keep the old design only as a ladder baseline arm).
 - **Measurement smoke:** before any timing queue over ~1 h, a short smoke job must prove the measurement works (per-arm split, heavy tools off, switch values read back); `tools/harness/queue.ts` runs it automatically (`--no-smoke` for correctness-only queues).
+- **Crash-triage builds:** crash-triage logging/fix builds start as soon as the running job ends: `node tools/harness/hold.ts on <reason>`, `node tools/harness/hold.ts wait-job-end`, build, `node tools/harness/hold.ts off`; other builds use correctness windows.
 - **Repro per fix:** every fix and every bug gets a trigger action in the agent and an entry in `tools/harness/repros.json`. Do not wait for a problem to happen in play.
 - **Stuck Sims are log-only:** record possible cases in `docs/data/stuck-log.md`; no research or fix unless a case repeats often or one of our fixes caused it.
 - **Stop on obvious errors:** stop a run when it shows an error or the code under test changed; fix, then rerun. Triage every crash against the change ledger (`crash-ledger.ts triage`).
