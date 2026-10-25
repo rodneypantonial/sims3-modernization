@@ -461,10 +461,17 @@ static DWORD MdWorkerPoll() {
     return INFINITE;
 }
 
+// Light (0.36.79, docs/191 "Player memory lines", release default on): the same "diag: mem" / "diag: memsus" lines (numbers
+// only, reads only) at world load / travel arrival, save start / end, exit and every 5 min of play, without the self-test.
+// Enabled=1 = the full tool for correctness runs (SelfTest allowed); Enabled=0 Light=0 = off.
+static bool g_mdLight;
 static void ApplyMemDiag(const wchar_t* ini) {
-    g_mdOn = GetPrivateProfileIntW(L"MemDiag", L"Enabled", 0, ini) > 0;
-    g_mdSelfTest = g_mdOn && GetPrivateProfileIntW(L"MemDiag", L"SelfTest", 0, ini) > 0 ? 1 : 0;
+    const bool full = GetPrivateProfileIntW(L"MemDiag", L"Enabled", 0, ini) > 0;
+    g_mdLight = !full && GetPrivateProfileIntW(L"MemDiag", L"Light", 1, ini) > 0;
+    g_mdOn = full || g_mdLight;
+    g_mdSelfTest = full && GetPrivateProfileIntW(L"MemDiag", L"SelfTest", 0, ini) > 0 ? 1 : 0;
     g_msSelfTest = g_mdSelfTest;  // the managed suspect-counter self-test (ts3fixes MemSuspects.cs) runs in the same runs
-    if (g_mdOn) Log("mem diag on (docs/190 phase 1): diag: mem lines after each memory at line%s",
+    if (g_mdOn) g_udMemPeriodMs = 5 * 60 * 1000;  // set before the memory worker starts (userdiag.cpp)
+    if (g_mdOn) Log("mem diag %s (docs/191): diag: mem + memsus lines at each memory at line, every 5 min of play%s", g_mdLight ? "light" : "on",
                     g_mdSelfTest ? "; self-test 30 s after the first world load (correctness runs only: leaks 8 MB on purpose)" : "");
 }

@@ -71,6 +71,7 @@ namespace Ts3Fixes
             ApplySeasonMarkerCache();
             ApplyRouteSources();
             ApplyDisposeSpread();
+            ApplyMemAlive();
         }
 
         static List<object> AppliedLog() { return (List<object>)AppDomain.CurrentDomain.GetData("ts3fixes.applied"); }

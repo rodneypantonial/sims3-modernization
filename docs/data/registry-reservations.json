@@ -573,6 +573,16 @@
       "what": "OverwatchStuck.cs overwatchstuckslice: longest stretch measured at the IsSelectable hook (us), docs/145 §12",
       "at": "2026-10-25T20:56:38.446Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-354",
+      "kind": "ledger",
+      "from": 354,
+      "to": 354,
+      "by": "memlite",
+      "what": "player memory lines: destroyed-but-alive via ScriptObject.Destroy + weak refs (docs/191)",
+      "at": "2026-10-25T22:51:48.478Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

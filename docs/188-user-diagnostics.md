@@ -88,3 +88,15 @@ When: world load, save start and end, every 10 min of play (nothing before the f
 Not built: an ini threshold (256 MB fixed), a per-heap split (heaps are one `MEM_PRIVATE` sum), the warning on the save watchdog lines.
 
 **For the next release notes ("The log now shows"):** the game's memory use when a world loads, when you save (start and end), every 10 minutes of play and when you quit: how much of the game's 4 GB is in use, the biggest free block left, the lowest it got this session, and a warning line when the biggest free block falls under 256 MB (the point where Error 12 and crashes on save get likely). CHANGELOG has no unreleased section yet (v0.1.6 is the latest): copy this bullet there when the next release section opens.
+
+## 7. Player memory lines (`[MemDiag] Light`, ts3native 0.36.79, default on)
+
+Numbers only; no paths, only class and script assembly names. With `[MemDiag] Light=1` (shipped on) the address-space sample runs every 5 min of play (not 10) and each `memory at` line is followed by:
+
+```
+diag: mem #7 periodic priv=1839 wPriv=1780 wCom=2357 free=1430 big=1275? img=463? map=118 stkRes=112 stkCom=11.0? miRes=192 miCom=106 eaDir=203? eaDirN=150? rp=0.0 pl=0.0? sp=0.0? gcHeap=360? gcFree=150? gcN=420? rc=364? rcCold=9.0? rcBudget=200? rcN=107000? anim=10.1? rest=1126? t=1534
+diag: memsus #7 periodic cc=104 ccIcon=0? ppc=6 etRef=1 gsc=5 mapv=40 wq=28 wpl=22 ogs=5 smh=0? gcCnt=420 rdMs=0.25 lag=180 t=1534
+diag: memsus alive: seen=4120 trk=96 freed=31 alive=9 hook=1 ms=0.40 top=Ingredient:4,NRaasOverwatch/Thing:3,Plate:2
+```
+
+and once per load `diag: memsus types: n=10837 kinds=310 ms=12.50 top=Sim:265,...`. Fields: docs/191 module 1 (`wCom` commit, `priv` private, `big` largest free, `rc` resource cache, `gcHeap` Mono heap), module 2 (static-event handler counts) and "Player memory lines" (destroyed-but-alive check). Players send `Game\Bin\ts3native.log` as before; `node tools/memory-report.ts <log>` reads it (per load, over time, leak? vs cache, alive by type, mod types tied to the listed script packages).

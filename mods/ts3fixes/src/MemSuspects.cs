@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
+using Sims3.Gameplay.Abstracts;
 using Sims3.SimIFace;
 using Sims3.UI;
 
@@ -41,6 +42,8 @@ namespace Ts3Fixes
         public static void MemSusWorldLoad()
         {
             if (!DiagSend(3, 0)) return;  // no ts3native, [UserDiag] or [MemDiag] off: nothing to answer, no task
+            sAliveOn = true;
+            sTypesDue = true;
             int gen = ++sSusGen;
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
             {
@@ -62,6 +65,8 @@ namespace Ts3Fixes
             // left to the next poll behind an older one (8 = native queue size; older ts3native answers one and stops)
             bool sent = false;
             for (int i = 0; i < 8 && DiagSend(4, 0); i++) sent |= DiagLine("memsus: " + MemSusLine());
+            if (sent) { try { DiagLine(AliveLine()); } catch (Exception) { } }
+            if (sent && sTypesDue) { sTypesDue = false; try { DiagLine(TypesLine()); } catch (Exception) { } }
             return sent;
         }
 
@@ -232,6 +237,122 @@ namespace Ts3Fixes
             finally { d.Remove(key); }
             back = SusCount(k);
             return up == start + 1 && back == start;
+        }
+
+        // ---- docs/191 "Player memory lines" (ts3native 0.36.79 [MemDiag] Light, release default on) ----
+        // Destroyed-but-alive: ScriptObject.Destroy (every script destroy that reaches the base: World.RemoveObjectFromObjectManager
+        // + Simulator.DestroyObject) keeps 1 in 32 destroyed objects in a ring of 512 reused WeakReference slots (no new
+        // finalizable object per sample; a weak ref = a Mono GC handle + a Boehm disappearing link, docs/57). At each memsus
+        // answer, a slot whose target survived at least 2 collections since its destroy counts as alive, by type:
+        //   memsus alive: seen=<destroys> trk=<slots in use> freed=<collected> alive=<n> hook=1|0 ms=<read> top=Type:n,...
+        // Types: EA core assemblies by class name, anything else as <assembly>/<class> (ties a type to its mod). Sim thread only
+        // (Destroy runs on the sim; no GC handle on a worker, docs/57).
+        // shortcut: ring overwrite drops the oldest tracked object after 512 x 32 destroys (~15 min to hours of play; a world
+        // shutdown fills it at once); growth of alive across samples is the leak signal, not the absolute count.
+        const int kAliveSlots = 512, kAliveEvery = 32;
+        static bool sAliveOn, sAliveHook, sTypesDue;
+        static int sAliveSeen, sAliveNext, sAliveFreed;
+        static readonly WeakReference[] sAliveRef = new WeakReference[kAliveSlots];
+        static readonly int[] sAliveGc = new int[kAliveSlots];  // GC.CollectionCount(0) at the destroy; -1 = slot empty
+        static readonly Dictionary<Type, string> sAliveNames = new Dictionary<Type, string>();
+        static readonly string[] kCoreAsm = { "Sims3GameplaySystems", "Sims3GameplayObjects", "SimIFace", "ScriptCore", "UI", "mscorlib" };
+
+        static void ApplyMemAlive()
+        {
+            for (int i = 0; i < kAliveSlots; i++) sAliveGc[i] = -1;
+            sAliveHook = Patch(typeof(ScriptObject), "Destroy", Type.EmptyTypes, typeof(AliveDestroyHook), "DestroyHook", "DestroyOrig");
+        }
+
+        static void AliveTrack(ScriptObject o)
+        {
+            if (!sAliveOn || o == null || ++sAliveSeen % kAliveEvery != 0) return;
+            int i = sAliveNext++ & (kAliveSlots - 1);
+            if (sAliveRef[i] == null) sAliveRef[i] = new WeakReference(o);
+            else sAliveRef[i].Target = o;
+            sAliveGc[i] = GC.CollectionCount(0);
+        }
+
+        public class AliveDestroyHook
+        {
+            public void DestroyHook()
+            {
+                try { AliveTrack((object)this as ScriptObject); } catch (Exception) { }  // `this` is really the ScriptObject
+                DestroyOrig();
+            }
+            public void DestroyOrig() { }  // receives ScriptObject.Destroy's original header
+        }
+
+        static string AliveName(Type t)
+        {
+            string n;
+            if (sAliveNames.TryGetValue(t, out n)) return n;
+            string a = t.Assembly.GetName().Name;
+            n = Array.IndexOf(kCoreAsm, a) >= 0 ? t.Name : a + "/" + t.Name;
+            if (sAliveNames.Count < 2000) sAliveNames[t] = n;
+            return n;
+        }
+
+        static string TopList(Dictionary<string, int> c, int max, int cap)
+        {
+            List<KeyValuePair<string, int>> l = new List<KeyValuePair<string, int>>(c);
+            l.Sort(delegate (KeyValuePair<string, int> x, KeyValuePair<string, int> y) { return y.Value.CompareTo(x.Value); });
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < l.Count && i < max; i++)
+            {
+                string e = (b.Length > 0 ? "," : "") + l[i].Key.Replace(' ', '_').Replace(',', '_').Replace(':', '_') + ":" + l[i].Value;
+                if (b.Length + e.Length > cap) break;
+                b.Append(e);
+            }
+            return b.Length > 0 ? b.ToString() : "-";
+        }
+
+        static string AliveLine()
+        {
+            StopWatch w = StopWatch.Create(StopWatch.TickStyles.Microseconds);
+            w.Start();
+            int gc = GC.CollectionCount(0), trk = 0, alive = 0;
+            Dictionary<string, int> byType = new Dictionary<string, int>();
+            for (int i = 0; i < kAliveSlots; i++)
+            {
+                if (sAliveGc[i] < 0 || sAliveRef[i] == null) continue;
+                object o = sAliveRef[i].Target;
+                if (o == null) { sAliveGc[i] = -1; sAliveFreed++; continue; }
+                trk++;
+                if (gc - sAliveGc[i] < 2) continue;  // not yet through 2 collections (ScriptProxy.Dispose runs after Destroy)
+                alive++;
+                string n = AliveName(o.GetType());
+                int k;
+                byType.TryGetValue(n, out k);
+                byType[n] = k + 1;
+            }
+            string top = TopList(byType, 8, 260);
+            w.Stop();
+            string line = "memsus alive: seen=" + sAliveSeen + " trk=" + trk + " freed=" + sAliveFreed + " alive=" + alive + " hook=" + (sAliveHook ? 1 : 0)
+                + " ms=" + (w.GetElapsedTime() / 1000.0).ToString("0.00") + " top=" + top;
+            w.Dispose();
+            return line;
+        }
+
+        // Object counts by type once per load (first memsus answer after the load): n=<objects> kinds=<types> ms=<read> top=Type:n,...
+        static string TypesLine()
+        {
+            StopWatch w = StopWatch.Create(StopWatch.TickStyles.Microseconds);
+            w.Start();
+            GameObject[] all = Sims3.Gameplay.Queries.GetObjects<GameObject>();
+            Dictionary<string, int> byType = new Dictionary<string, int>();
+            foreach (GameObject o in all)
+            {
+                if (o == null) continue;
+                string n = AliveName(o.GetType());
+                int k;
+                byType.TryGetValue(n, out k);
+                byType[n] = k + 1;
+            }
+            string top = TopList(byType, 12, 330);
+            w.Stop();
+            string line = "memsus types: n=" + all.Length + " kinds=" + byType.Count + " ms=" + (w.GetElapsedTime() / 1000.0).ToString("0.00") + " top=" + top;
+            w.Dispose();
+            return line;
         }
     }
 }

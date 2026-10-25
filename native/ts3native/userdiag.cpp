@@ -246,7 +246,8 @@ static void UdMemSample(const char* what, const char* ev = NULL) {
     MdAfterSample(what, ev, s, privUsage);  // [MemDiag]: the "diag: mem" line right after (no-op when off)
 }
 
-// Memory worker: samples asked for by the sim thread (world load, save start / end) plus one every 10 min of play.
+// Memory worker: samples asked for by the sim thread (world load, save start / end) plus one every 10 min of play (5 min
+// with [MemDiag] on or Light, the release default since 0.36.79).
 static HANDLE g_udMemEv;
 static char g_udMemQ[8][48], g_udMemQEv[8][40];  // what, [MemDiag] event tag ("" = none)
 static volatile LONG g_udMemHead, g_udMemTail;  // single producer (sim thread), single consumer (worker)
@@ -826,11 +827,11 @@ static bool ApplyUserDiag(const wchar_t* ini) {
     else Log("user diag: save phase lines need [SaveWrite] Enabled=1 (the save entry hooks); header and world lines still on");
     HANDLE t = CreateThread(NULL, 256 * 1024, UdHeaderMain, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
     if (t) CloseHandle(t);
+    ApplyMemDiag(ini);  // its "diag: mem" lines ride on these samples; first: it sets the worker's period
     g_udMemEv = CreateEventW(NULL, FALSE, FALSE, NULL);
     t = g_udMemEv ? CreateThread(NULL, 64 * 1024, UdMemMain, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL) : NULL;
     if (t) CloseHandle(t);
     else if (g_udMemEv) CloseHandle(g_udMemEv), g_udMemEv = NULL;  // no worker: samples run inline
-    ApplyMemDiag(ini);  // its "diag: mem" lines ride on these samples
     return true;
 }
 
