@@ -1,5 +1,5 @@
 {
-  "note": "NOT RUN (2026-10-26). docs/191 CC memory stress with synthetic CC from tools/cc-gen.ts (game-copy/cc-synth/, EA-derived, never committed). Correctness/memory run, never timing (noiseCheck false; [MemDiag] SelfTest leaks on purpose, mem_gc forces collections). Make the sets first: node tools/cc-gen.ts --count 1000 --kind both --seed 1 --out game-copy/cc-synth/cc-1k and --count 2000 ... --out game-copy/cc-synth/cc-2k (~1.1 MB/object, ~2.3 MB/CAS part on disk; 2k both ~3.4 GB). No 5k arm by default (~8.5 GB, disk is short) unless Rodney asks. queue.ts ccSet MOVES the set's packages into Mods/Packages/cc-synth before the load and back after the job (manifest first; an interrupted run: node tools/harness/queue.ts --restore-content). Every job runs content no-cc (user CC and Store repacks stashed, script mods stay) so origin cc in the agent's cas_parts/wear_parts is the synthetic set only [inferred]. Run bp-cc-load-smoke first; the soak arms only after it passes.",
+  "note": "NOT RUN (2026-10-26). docs/191 CC memory stress with synthetic CC from tools/cc-gen.ts (game-copy/cc-synth/, EA-derived, never committed). No 0-CC arm (Rodney, 2026-10-26): the baseline is the existing v0.1.5 release soak bp-rc-soak (queue release-check, 2026-10-24 03:32 UTC, tag release-check-2026-10-24-bp-rc-soak, 45 min BP natural play, noise medium 6.7%, commit/private/largest free 2169/1838.1/1532.9 -> 2371.8/2135/1211.4 MB). The 1k/2k arms copy that job exactly (asi.rel015, ts3fixes v0.1.5 (installed as fixesPackage game-copy/ts3fixes.package.rel016: builds.ts check = ts3fixes.v0.1.5, same tuning d5e68fbf8941; no separate v0.1.5 file is kept), its ini, seed 12345, 45 min, noSamplers, content as-is, no repro); only ccSet differs (and timeoutMin, for the slower CC load). Consequence: no [MemDiag]/memsus lines (rel015 predates them); compare the rows commit/private/largest free before -> after and hitch-ab.ts <tag> vs the baseline tag. Make the sets first: node tools/cc-gen.ts --count 1000 --kind both --seed 1 --out game-copy/cc-synth/cc-1k and --count 2000 --kind both --seed 1 --out game-copy/cc-synth/cc-2k (~1.1 MB/object, ~2.3 MB/CAS part: 1k ~1.7 GB, 2k ~3.4 GB). queue.ts ccSet MOVES the set packages into Mods/Packages/cc-synth before the load and back after the job (interrupted run: node tools/harness/queue.ts --restore-content). Run bp-cc-load-smoke first; the soak arms only after it passes.",
   "jobs": [
     {
       "id": "bp-cc-load-smoke",
@@ -9,58 +9,84 @@
       "content": "no-cc",
       "ccSet": "game-copy/cc-synth/smoke-12",
       "noiseCheck": false,
-      "ini": { "UserDiag.Enabled": 1 },
+      "ini": {
+        "UserDiag.Enabled": 1
+      },
       "scriptErrorsMax": 0,
-      "logForbid": { "^FAIL\\b": 0, "[\\\\/]Users[\\\\/][^<]": 0 },
-      "run": { "profile": { "minutes": 6, "seed": 12345, "noSamplers": true, "repro": "cc-load-smoke" } },
-      "gameArgs": ["-disablestoryprogression"],
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 6,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "cc-load-smoke"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
-      "id": "bp-ccsoak-0",
-      "note": "baseline arm: no synthetic CC installed. The two leak repros only (cc-soak-play needs synthetic items: buy_object name CCGen and wear_parts filter cc fail without them); its load and leak marks are the baseline for the CC arms.",
-      "asi": "game-copy/ts3native.asi.memsus2",
-      "save": "Baseline-BP-Spring",
-      "content": "no-cc",
-      "noiseCheck": false,
-      "ini": { "MemDiag.Enabled": 1, "MemDiag.SelfTest": 1, "UserDiag.Enabled": 1 },
-      "logRequire": { "^diag: memsus #\\d+ load ": 1, "^diag: mem #\\d+ mark ev=gc-after ": 2 },
-      "logForbid": { "^FAIL\\b": 0, "^diag: mem selftest FAIL": 0, "^diag: memsus selftest FAIL": 0, "[\\\\/]Users[\\\\/][^<]": 0 },
-      "run": { "profile": { "minutes": 120, "seed": 12345, "noSamplers": true, "repros": [{ "id": "leak-catalogue-loop", "minutes": 15 }, { "id": "leak-place-object-loop", "minutes": 15 }] } },
-      "gameArgs": ["-disablestoryprogression"],
-      "timeoutMin": 60
-    },
-    {
       "id": "bp-ccsoak-1k",
-      "note": "1,000 synthetic items (500 objects + 500 CAS parts, game-copy/cc-synth/cc-1k). Read: load time, priv/big/rc/gcHeap at load and per mark vs bp-ccsoak-0, memsus cc/ccIcon (catalogue cache) per round, VAS largest free block; crash or Error 12 = result, triage per AGENTS.md.",
-      "asi": "game-copy/ts3native.asi.memsus2",
+      "note": "1,000 synthetic items (500 objects + 500 CAS parts) on top of the baseline bp-rc-soak setup (copied exactly, only ccSet differs). Read vs tag release-check-2026-10-24-bp-rc-soak: load time, commit/private/largest free before -> after, hitch-ab.ts; crash or Error 12 = result, triage per AGENTS.md.",
+      "asi": "game-copy/ts3native.asi.rel015",
       "save": "Baseline-BP-Spring",
-      "content": "no-cc",
+      "minCounters": 108,
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1,
+        "Harness.ForegroundRender": 1,
+        "RouteJobPhases.Enabled": 1,
+        "RouteJobPhases.SyncPlans": 1,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 45
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "fixesPackage": "game-copy/ts3fixes.package.rel016",
       "ccSet": "game-copy/cc-synth/cc-1k",
-      "noiseCheck": false,
-      "ini": { "MemDiag.Enabled": 1, "MemDiag.SelfTest": 1, "UserDiag.Enabled": 1 },
-      "scriptErrorsMax": 0,
-      "logRequire": { "^diag: memsus #\\d+ load ": 1, "^diag: mem #\\d+ mark ev=gc-after ": 2 },
-      "logForbid": { "^FAIL\\b": 0, "^diag: mem selftest FAIL": 0, "^diag: memsus selftest FAIL": 0, "[\\\\/]Users[\\\\/][^<]": 0 },
-      "run": { "profile": { "minutes": 125, "seed": 12345, "noSamplers": true, "repros": [{ "id": "leak-catalogue-loop", "minutes": 15 }, { "id": "leak-place-object-loop", "minutes": 15 }, "cc-soak-play"] } },
-      "gameArgs": ["-disablestoryprogression"],
-      "timeoutMin": 200
+      "timeoutMin": 90
     },
     {
       "id": "bp-ccsoak-2k",
-      "note": "2,000 synthetic items (game-copy/cc-synth/cc-2k). Run only after bp-ccsoak-1k loads clean; the 4 GB address space is the expected limit further up.",
-      "asi": "game-copy/ts3native.asi.memsus2",
+      "note": "2,000 synthetic items (1,000 objects + 1,000 CAS parts), same as bp-ccsoak-1k otherwise. Run only after bp-ccsoak-1k loads clean; the 4 GB address space is the expected limit further up.",
+      "asi": "game-copy/ts3native.asi.rel015",
       "save": "Baseline-BP-Spring",
-      "content": "no-cc",
+      "minCounters": 108,
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1,
+        "Harness.ForegroundRender": 1,
+        "RouteJobPhases.Enabled": 1,
+        "RouteJobPhases.SyncPlans": 1,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 45
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "fixesPackage": "game-copy/ts3fixes.package.rel016",
       "ccSet": "game-copy/cc-synth/cc-2k",
-      "noiseCheck": false,
-      "ini": { "MemDiag.Enabled": 1, "MemDiag.SelfTest": 1, "UserDiag.Enabled": 1 },
-      "scriptErrorsMax": 0,
-      "logRequire": { "^diag: memsus #\\d+ load ": 1, "^diag: mem #\\d+ mark ev=gc-after ": 2 },
-      "logForbid": { "^FAIL\\b": 0, "^diag: mem selftest FAIL": 0, "^diag: memsus selftest FAIL": 0, "[\\\\/]Users[\\\\/][^<]": 0 },
-      "run": { "profile": { "minutes": 125, "seed": 12345, "noSamplers": true, "repros": [{ "id": "leak-catalogue-loop", "minutes": 15 }, { "id": "leak-place-object-loop", "minutes": 15 }, "cc-soak-play"] } },
-      "gameArgs": ["-disablestoryprogression"],
-      "timeoutMin": 220
+      "timeoutMin": 100
     }
   ]
 }
