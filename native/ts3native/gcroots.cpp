@@ -15,8 +15,10 @@
 // chains, every frame's arena base vs its chunk's top, the receiver's block state). [GcRootCheck] Enabled=1 (off): at
 // every stopped mark (GC_notify_event 1, after GC_stop_world, before the final root push) walks the container and
 // checks each state's chain, plus the running task's frames; first 16 mismatches logged; minute line "gc root check:".
+// 0.36.97 (docs/67 §22.5): GrAudit at event 3 (marks complete) checks every rooted frame word's object is marked.
 
 static const DWORD GR_BUCKETS = 101;
+static const DWORD* g_grDesc = (const DWORD*)(uintptr_t)0x011F424C;  // EA's arena chunk descriptor (0xE695E8), selftest: a fake
 
 // append to d (room bytes) at *n, truncating (sprintf_s would abort on overflow)
 static void GrAp(char* d, int room, int* n, const char* fmt, ...) {
@@ -171,6 +173,27 @@ static bool GrFaultText(const CONTEXT* c, char* d, int room) {
     GrStateText(d, room, &n, "; outer", outer, tbl);
     GrStateText(d, room, &n, "; root", root, tbl);
     GrAp(d, room, &n, "; frames (c/o/r chunk, ! = at or above top) %s; %d above top; receiver %08lX gc %c/k%d", fr, above, recv, rb, rk);
+    // docs/67 §22.5: mark bit under the free bit (GC_free sets it, a sweep leaves it clear), block stamp vs GC_gc_no, and
+    // whether each current-chain chunk still ends in EA's descriptor
+    __try {
+        const DWORD* bot = recv ? (const DWORD*)(uintptr_t)g_mx.top[recv >> 22] : NULL;
+        const u8* h = bot ? (const u8*)(uintptr_t)bot[(recv >> 12) & 0x3FF] : NULL;
+        if ((uintptr_t)h >= 0x1000) {
+            const DWORD w = (recv & 0xFFF) >> 2;
+            GrAp(d, room, &n, " (mark bit %d, block stamp %lu, gc %lu)", (*(const DWORD*)(h + 0x1C + (w >> 5) * 4) >> (w & 31)) & 1,
+                 *(const DWORD*)(h + 0x18), *g_mx.gcNo);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try {
+        int i = 0;
+        GrAp(d, room, &n, "; current chain descriptors");
+        for (const DWORD* k = cur ? (const DWORD*)(uintptr_t)((const DWORD*)(uintptr_t)cur)[0x13C / 4] : NULL; k && i < 8; k = (const DWORD*)(uintptr_t)k[2], i++) {
+            const DWORD ch = (DWORD)(uintptr_t)k, sz = *(const DWORD*)(uintptr_t)((const DWORD*)(uintptr_t)g_mx.top[ch >> 22])[(ch >> 12) & 0x3FF];
+            const DWORD lv = *(const DWORD*)(uintptr_t)(ch + sz * 4 - 4);
+            if (lv == *g_grDesc) GrAp(d, room, &n, " ok");
+            else GrAp(d, room, &n, " %08lX", lv);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { GrAp(d, room, &n, " unreadable"); }
     return true;
 }
 
@@ -233,15 +256,106 @@ static int GrOnGc() {
     return (int)(g_grMismatch - before);
 }
 
+// --- docs/67 §22.5: frame-word mark audit at event 3 (marks complete, before GC_finalize / reclaim) ---
+// Invariant: EA's mark proc 0xE69520 pushes every word of [chunk+8, top) of every chunk reached from a rooted state through
+// 0xE508D0, which marks each word's object by the map rule below unless it is on a free list. So after the mark, a word
+// in that range that resolves to an object that is neither marked nor free-listed was never pushed: that object is swept
+// now while a frame holds it (Crash S). Per chunk the split: the chunk block itself unmarked (not reached from its state),
+// its last word not EA's descriptor [0x11F424C] (0xE50DE0 stores it at chunk + size - 4 = +0x7FC; overwritten = the
+// collector reads another descriptor for this chunk), or both fine and still a word unmarked (marker / mark-stack loss).
+static LONG g_grAudits, g_grWords, g_grUnmarked, g_grChunkUnmarked, g_grDescBad, g_grAuditFaults, g_grOffThread, g_grAuditLines;
+static DWORD g_grTid;
+
+// word p's object by 0xE508D0's rule (hdr+0x10 byte map: word displacement, 0xFE = modulo size, more = none):
+// 'F' free-listed, 'M' marked, '-' neither, '?' not a GC object. *start = object start, *kind = header kind byte.
+static char GrObj(DWORD p, DWORD* start, int* kind) {
+    *start = 0, *kind = -1;
+    const DWORD* bot = p ? (const DWORD*)(uintptr_t)g_mx.top[p >> 22] : NULL;
+    const u8* h = bot ? (const u8*)(uintptr_t)bot[(p >> 12) & 0x3FF] : NULL;
+    if ((uintptr_t)h < 0x1000 || *(const DWORD*)(h + 0x10) == *g_mx.invalidMap) return '?';
+    const DWORD d = (*(const u8* const*)(h + 0x10))[p & 0xFFF];
+    DWORD w = (p & 0xFFF) >> 2;
+    if (d <= 0xFD) w -= d;
+    else if (d == 0xFE && *(const DWORD*)h) {
+        const DWORD sz = *(const DWORD*)h;
+        w -= w % sz;
+        if (w + sz > 0x400) return '?';
+    } else return '?';
+    *start = (p & ~0xFFFu) + w * 4, *kind = h[0x14];
+    const DWORD bit = 1u << (w & 31), off = (w >> 5) * 4;
+    if (*(const DWORD*)(h + 0x9C + off) & bit) return 'F';
+    return *(const DWORD*)(h + 0x1C + off) & bit ? 'M' : '-';
+}
+
+static void GrAuditLine(const char* why, DWORD state, DWORD chunk, DWORD at, DWORD val, int kind) {
+    if (g_grAuditLines >= 16) return;
+    g_grAuditLines++;
+    char m[120] = "?", ch[200];
+    __try { if (state) FbName(m, sizeof(m), ((const DWORD*)(uintptr_t)state)[0]); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    GrChainText(ch, sizeof(ch), state);
+    int ck;
+    const char cb = GrBlock(chunk, &ck);
+    Log("gc frame audit: collection %ld: %s, state %08lX (method %s) chunk %08lX (gc %c/k%d) word %08lX = %08lX (k%d); chain %s",
+        g_grGcs, why, state, m, chunk, cb, ck, at, val, kind, ch);
+}
+
+// One completed mark: returns the findings of this call (selftest)
+static int GrAudit() {
+    const LONG before = g_grUnmarked + g_grChunkUnmarked + g_grDescBad;
+    g_grAudits++;
+    const DWORD* tbl = GrTable();
+    if (!tbl) return 0;
+    DWORD state = 0, chunk = 0;
+    __try {
+        const DWORD desc = *g_grDesc;
+        for (DWORD b = 0; b < GR_BUCKETS; b++) {
+            int depth = 0;
+            for (const DWORD* nd = (const DWORD*)(uintptr_t)tbl[b]; nd && depth < 65536; nd = (const DWORD*)(uintptr_t)nd[0], depth++) {
+                state = nd[1];
+                int nc, kind;
+                DWORD bad;
+                if (!state || GrBlock(state, &kind) == 'F' || GrChainBad(state, &nc, &bad)) continue;  // [GcRootCheck]'s mismatches
+                for (const DWORD* c = (const DWORD*)(uintptr_t)((const DWORD*)(uintptr_t)state)[0x13C / 4]; c; c = (const DWORD*)(uintptr_t)c[2]) {
+                    chunk = (DWORD)(uintptr_t)c;
+                    DWORD s;
+                    const char cb = GrObj(chunk, &s, &kind);
+                    if (cb != 'M' || s != chunk) { g_grChunkUnmarked++, GrAuditLine("chunk not marked", state, chunk, chunk, 0, kind); continue; }
+                    const DWORD* bot = (const DWORD*)(uintptr_t)g_mx.top[chunk >> 22];
+                    const DWORD sz = *(const DWORD*)(uintptr_t)bot[(chunk >> 12) & 0x3FF];  // header +0: size in words
+                    const DWORD last = chunk + sz * 4 - 4, lv = *(const DWORD*)(uintptr_t)last;
+                    if (lv != desc) g_grDescBad++, GrAuditLine("chunk descriptor overwritten", state, chunk, last, lv, kind);
+                    for (DWORD at = chunk + 8; at < c[0]; at += 4) {
+                        const DWORD v = *(const DWORD*)(uintptr_t)at;
+                        g_grWords++;
+                        if (GrObj(v, &s, &kind) == '-' && kind != 2 && kind != 3)  // 2/3 uncollectable: never swept
+                            g_grUnmarked++, GrAuditLine("frame word to an unmarked object", state, chunk, at, v, kind);
+                    }
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (++g_grAuditFaults <= 4) Log("gc frame audit: collection %ld: read fault at state %08lX chunk %08lX", g_grGcs, state, chunk);
+    }
+    return (int)(g_grUnmarked + g_grChunkUnmarked + g_grDescBad - before);
+}
+
 static void __cdecl GrNotify(int ev) {
-    if (ev == 1) GrOnGc();  // after GC_stop_world in GC_stopped_mark, before the final root push (docs/199 §2)
+    if (ev == 1) {  // after GC_stop_world in GC_stopped_mark, before the final root push (docs/199 §2)
+        const DWORD me = GetCurrentThreadId();
+        if (!g_grTid) g_grTid = me;
+        else if (me != g_grTid && ++g_grOffThread <= 4) Log("gc root check: collection %ld on thread %lu (first collector %lu)", g_grGcs + 1, me, g_grTid);
+        GrOnGc();
+    }
+    if (ev == 3) GrAudit();  // top of GC_finish_collection: marks complete, nothing reclaimed yet (docs/199 §2)
     if (g_grNext) g_grNext(ev);
 }
 
 static void GrLogCounters() {
-    if (g_grNext)
-        Log("gc root check: collections %ld (task running %ld), states max %ld, chunks max %ld, mismatches %ld", g_grGcs, g_grGcsInTask,
-            g_grStatesMax, g_grChunksMax, g_grMismatch);
+    if (!g_grNext) return;
+    Log("gc root check: collections %ld (task running %ld, other thread %ld), states max %ld, chunks max %ld, mismatches %ld", g_grGcs,
+        g_grGcsInTask, g_grOffThread, g_grStatesMax, g_grChunksMax, g_grMismatch);
+    Log("gc frame audit: marks %ld, frame words %ld, unmarked %ld, chunks not marked %ld, descriptors overwritten %ld, read faults %ld",
+        g_grAudits, g_grWords, g_grUnmarked, g_grChunkUnmarked, g_grDescBad, g_grAuditFaults);
 }
 
 // After ApplyMemExp: chains whatever the GC_notify_event store (or the pointer, if init already ran) holds.

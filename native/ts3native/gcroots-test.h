@@ -13,12 +13,12 @@ static void TestGcRoots() {
     u8* heap = (u8*)VirtualAlloc(NULL, 0x10000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);  // 64 KB aligned: one 4 MB slot
     const DWORD H = (DWORD)(uintptr_t)heap;
     static DWORD top[1024], bot[1024], hdr[3][0x48], tbl[0x1A0 / 4], slot, curVar, hostVar, invalid = 0xBAD, dummy;
-    static u8 host[0xC00], cls[0x40], meth[0x20];
+    static u8 host[0xC00], cls[0x40], meth[0x20], gmap[0x1000];  // map all 0: every word is an object start
     memset(top, 0, sizeof(top)), memset(bot, 0, sizeof(bot)), memset(hdr, 0, sizeof(hdr)), memset(tbl, 0, sizeof(tbl));
     top[H >> 22] = (DWORD)(uintptr_t)bot;
     for (int p = 0; p < 3; p++) {
         bot[((H + p * 0x1000) >> 12) & 0x3FF] = (DWORD)(uintptr_t)hdr[p];
-        hdr[p][4] = 1, ((u8*)hdr[p])[0x14] = 1;  // map != invalid, kind 1 (normal)
+        hdr[p][0] = 512, hdr[p][4] = (DWORD)(uintptr_t)gmap, ((u8*)hdr[p])[0x14] = 1;  // 2 KB objects, map != invalid, kind 1
     }
     // page 0: states S1-S4, nodes, receiver; page 1: S1's chunks A (current) and B (previous); page 2: C (S2), D (S3)
     DWORD* S[4];
@@ -63,7 +63,7 @@ static void TestGcRoots() {
     assert(GrBlock((DWORD)(uintptr_t)S[0], &k) == 'M');
     hdr[2][4] = invalid;
     assert(GrBlock(c, &k) == 'B');
-    hdr[2][4] = 1;
+    hdr[2][4] = (DWORD)(uintptr_t)gmap;
     assert(GrInTable(tbl, (DWORD)(uintptr_t)S[0]) == 1 && GrInTable(tbl, (DWORD)(uintptr_t)S[3]) == 0 && GrInTable(NULL, 1) == -1);
     DWORD t = 0;
     assert(GrChunkOf((DWORD)(uintptr_t)S[0], b + 0x20, &t) == 1 && t == b + 0x200 && GrChunkOf((DWORD)(uintptr_t)S[0], c + 0x20, &t) == -1);
@@ -81,6 +81,31 @@ static void TestGcRoots() {
     slot = (DWORD)(uintptr_t)S[0];
     D[0] = d + 0x40, memset((u8*)hdr[2] + 0x9C, 0, 0x80), C[0] = c + 0x100, f[2][4] = a + 0x40;  // healthy world: nothing to report
     assert(GrOnGc() == 0);
+
+    // docs/67 §22.5 frame audit after the mark: chunks marked and ending in the descriptor, every frame word's object
+    // marked or free-listed = nothing; then one unmarked object, one overwritten descriptor, one unreached chunk
+    static DWORD fakeDesc = 0x00000D5C;
+    const DWORD* descSave = g_grDesc;
+    g_grDesc = &fakeDesc;
+    for (DWORD* ck : {A, B, C, D}) ck[0x7FC / 4] = fakeDesc;
+    GrtBit(hdr[1], a, 0x1C), GrtBit(hdr[1], b, 0x1C), GrtBit(hdr[2], c, 0x1C), GrtBit(hdr[2], d, 0x1C);
+    A[4] = recv;  // free-listed: the marker skips it too, not a miss
+    const LONG faults0 = g_grAuditFaults;
+    assert(GrAudit() == 0 && g_grWords > 0);
+    A[5] = H + 0xA00;  // a frame word to an object nobody marked: swept while held
+    const LONG um0 = g_grUnmarked;
+    assert(GrAudit() == 1 && g_grUnmarked == um0 + 1);
+    GrtBit(hdr[0], H + 0xA00, 0x1C);
+    assert(GrAudit() == 0);
+    D[0x7FC / 4] = 0x00000101;  // a frame value over D's descriptor
+    assert(GrAudit() == 1 && g_grDescBad >= 1);
+    D[0x7FC / 4] = fakeDesc;
+    hdr[1][0x1C / 4 + ((b & 0xFFF) >> 7)] &= ~(1u << (((b & 0xFFF) >> 2) & 31));  // B not reached from S1's A
+    assert(GrAudit() == 2 && g_grChunkUnmarked >= 1);  // + A's previous-chunk link (A+8) to the unmarked B
+    GrtBit(hdr[1], b, 0x1C);
+    assert(GrAudit() == 0 && g_grAuditFaults == faults0);  // every walk ran to its end
+    hdr[0][0x18 / 4] = 41;  // block stamp for the fault line
+
     C[0] = c + 0x900, GrtBit(hdr[2], d, 0x9C), f[2][4] = a + 0x120;
 
     // the fault line: current S1, outer S4 ([ebp-0x60], not in the container), root S1; frames; receiver on a free list
@@ -96,6 +121,7 @@ static void TestGcRoots() {
     assert(strstr(line, want));
     sprintf_s(want, "%08lX:c0 %08lX:c1 %08lX:c0!; 1 above top; receiver %08lX gc F/k1", a + 0x20, b + 0x20, a + 0x120, recv);
     assert(strstr(line, want));
+    assert(strstr(line, " (mark bit 0, block stamp 41, gc ") && strstr(line, "; current chain descriptors ok ok"));
     ctx.Eip = 0x00E54AEC, ctx.Ebp = 0x10;  // outside the callvirt helper, unreadable frame: still a line, no receiver
     assert(GrFaultText(&ctx, line, sizeof(line)) && strstr(line, "receiver 00000000 gc ?/k-1"));
     ctx.Eip = 0x00401000;
@@ -104,8 +130,9 @@ static void TestGcRoots() {
     ctx.Eip = 0x00E5201F, ctx.Ebp = (DWORD)(uintptr_t)(frame + 28);
     assert(GrFaultText(&ctx, small, sizeof(small)) && strlen(small) == sizeof(small) - 1);
 
-    g_mx = mxSave, g_hostPtr = hostSave, g_curState = curSave, g_lgCtx = ctxSave;
+    g_mx = mxSave, g_hostPtr = hostSave, g_curState = curSave, g_lgCtx = ctxSave, g_grDesc = descSave;
     g_grLines = 0, g_grGcs = g_grGcsInTask = g_grMismatch = g_grStatesMax = g_grChunksMax = 0;
+    g_grAuditLines = 0, g_grAudits = g_grWords = g_grUnmarked = g_grChunkUnmarked = g_grDescBad = g_grAuditFaults = 0;
     VirtualFree(heap, 0, MEM_RELEASE);
-    printf("gc roots: container membership, chain checks, frames above top and the fault line on fake structures\n");
+    printf("gc roots: container membership, chain checks, frames above top, frame-word mark audit and the fault line on fake structures\n");
 }
