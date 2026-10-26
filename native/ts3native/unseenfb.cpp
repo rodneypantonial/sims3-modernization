@@ -152,8 +152,10 @@ static u8 UfSphereUnseen(const float* s) {
     }
     return 1;
 }
+static u8 UfcListMsg(int code, DWORD lo);  // unseenfbc.cpp: codes 7-10, the unseen-Sim list for the C1-C4 sites (docs/202 §3.4)
 static u8 UfCamMsg(DWORD lo, DWORD hi) {
     const int code = (int)(hi >> 16 & 0xFF);
+    if (code >= 7 && code <= 10) return UfcListMsg(code, lo);
     float f;
     memcpy(&f, &lo, 4);
     if (code >= 3 && code <= 5) {

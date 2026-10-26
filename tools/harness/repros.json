@@ -33520,5 +33520,224 @@
       }
     ],
     "expect": "no crash; unseenfb_cut grows (>= 20), owprobeplans_hidden grows by at least the marked plans, owstucknotice_held / owstucknotice_named unchanged (no Overwatch \"Unroutable\" or \"Stationary\" reset), watchdog_shortcuts and watchdog_idle_* unchanged, stuck_check_reset unchanged, backoff_failures not growing from these Sims"
+  },
+  {
+    "id": "unseenfbc-far-walkers-loop",
+    "bug": "docs/202 §3.4: after phase A caps the waits behind unseen Sims' route jobs, an unseen Sim can still wait for a visible Sim's job at a per-tick +0x918 site (steering 0x85FE10, avoidance 0x846D21) or a script IC (0x83156D, 0x631F40); the rule allows no >= 300 ms freeze caused by an unseen Sim",
+    "fix": "ts3native [UnseenFallback] Sites=1 (native switch unseenfbc, docs/202 §3.4 C1-C4) + ts3fixes unseenfbsites (the unseen-Sim list): a take with a SiteWaitMs deadline, timed out = the step skipped with its harmless answer, one wait per running job",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims wait at the farthest community lot (unseen: > 80 m from the household and the camera, off screen; they use the venue there, so their own interactions reach IsSlotUnobstructed / IsRouteToObjectUnobstructed / FindGoodLocation from their own tasks [inferred]). Each loop the active Sim gets a Go Here to that far lot (a visible Sim's long cross-town job) while the crowd starts walking home (unseen walkers steering and avoiding during it), then the crowd goes back to the far lot (setup). Needs ts3native 0.36.90+ with [UnseenFallback] Sites=1 and [RouteAsync]; unseenfbsites on in both arms (the native switch is the arm).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; ufcList > 0 and ufcPushes grow; on arms: ufcTry[0] / ufcTry[1] (C1 / C2) grow, ufcTimeout and ufcFake >= 1 on at least one site, ufcMaxWaitUs <= SiteWaitMs + ~20 ms, no hitch >= 300 ms led by 0x85FE10 / 0x846D21 / 0x83156D / 0x631F40 for an unseen waiter (hitch-ab.ts --causes); off arms: ufcTry unchanged; both: no Sim stuck at the end, stuck-check resets unchanged",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "unseenfbc": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 2,
+          "note": "fire: the active Sim plans cross-town (a visible job)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home"
+          },
+          "waitS": 25,
+          "note": "fire: the unseen crowd walks while jobs run"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 60,
+          "note": "back to the far lot (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 4
+      },
+      "maxMinutes": 16
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "unseenfbc": 0
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "unseenfbc-seen-crowd-loop",
+    "bug": "docs/202 §6 \"never acts on seen\": the C1-C4 site fallbacks must not skip a step of a Sim the player can see",
+    "fix": "ts3native [UnseenFallback] Sites=1 + ts3fixes unseenfbsites: only listed (unseen) Sims, re-checked by the native camera rule at the wait",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. Negative control: 30 spawned Sims and the household get the game's Go Here to an unroutable spot of the home lot (route-ownjob-yield-loop's crowd_unreachable: long no-path jobs on the lot under the camera), so every waiter is seen. Needs [UnseenFallback] Sites=1, unseenfbsites on in both arms.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": true
+        },
+        "waitS": 1
+      }
+    ],
+    "expect": "no crash; on arms: ufcFake and ufcTimeout unchanged (0 for the whole job), ufcSeen grows (busy jobs, seen owners); the sites behave as off",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "unseenfbc": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_unreachable",
+          "setup": false,
+          "args": {
+            "lot": "home",
+            "household": true
+          },
+          "waitS": 18,
+          "note": "fire: long no-path jobs of seen Sims"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 20
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 4
+      },
+      "maxMinutes": 12
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "unseenfbc": 0
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": false
+        }
+      }
+    ]
   }
 ]
