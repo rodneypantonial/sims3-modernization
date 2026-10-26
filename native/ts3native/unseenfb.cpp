@@ -1,0 +1,170 @@
+// [UnseenFallback] (docs/202 §3.1, counters v138 uf*): a deadline for the route plans and route jobs of Sims the player cannot
+// see. ts3fixes (UnseenFallback.cs, switch unseenfbplan) decides "unseen" (live mode, off screen, far from the camera and the
+// household, not on the active lot, ...) and MARKs the route right before its plan; this file only applies the deadline.
+// Included by ts3native.cpp after plandeadline.cpp (it uses PdSess / t_pd and the deadline exits installed there).
+//
+// Channel: GetOption2 with optHi 0x83000000 (bits 63 + 57 + 56, no RouteOption2 name; the game and older builds answer 0),
+//   optLo 1 = MARK: the route's next async START (any kind, own or foreign) or sync IC takes the mark; answers 1 when
+//            Enabled=1, ufMode 1 and the exits are installed (ufReady bits 1-3), else 0 and nothing is marked;
+//   optLo 2 = CUT?: 1 once when that route's marked plan or job ran into its deadline; clears the mark either way.
+// The deadline (ufUs, or the smaller one the plan already had) runs through PlanDeadlineMs' exits: on the worker the job slot
+// (t_fbDeadline from the job's start, g_pdWkTid: world A* cost stubs, cell A*, water), on the sim a deadline session around
+// the sync IC (PdIcBegin, also for own-task ICs PlanDeadlineOwnMs 0 exempts; never a stuck-check last round). A cut plan
+// ends as an ordinary failed plan [verified exits, docs/164 §7.2, docs/178 T1]; nothing else is written.
+// shortcut: one mark slot; a nested plan of another route marked inside the marked plan's callbacks takes it (the outer
+// plan then runs uncut). Upgrade to a per-handle table if ufMarks >> ufSync + ufJobs in game.
+
+// docs/202: DeadlineMs is a player setting, default 300, kept in [175, 300] ms (Rodney 2026-10-26: 175 = the lowest a player may set)
+static const int kUfMinMs = 175, kUfMaxMs = 300;
+static int UfClampMs(int ms) { return ms < kUfMinMs ? kUfMinMs : ms > kUfMaxMs ? kUfMaxMs : ms; }
+
+static void ReadUnseenFallback(const wchar_t* ini) {
+    Ts3nCounters& k = ts3native_counters;
+    g_ufIni = Clamp(GetPrivateProfileIntW(L"UnseenFallback", L"Enabled", 0, ini), 0, 1);
+    const int raw = GetPrivateProfileIntW(L"UnseenFallback", L"DeadlineMs", 300, ini);
+    const int ms = UfClampMs(raw);
+    k.ufUs = ms * 1000;
+    if (ms != raw) Log("unseenfb: DeadlineMs=%d (clamped from %d)", ms, raw);
+    if (g_ufIni) Log("unseen fallback: Enabled=1 DeadlineMs=%ld", k.ufUs / 1000);
+}
+// the deadline in use (us): ufUs as the harness may have written it (unseenfbus), clamped the same way
+static LONG UfUs() { return UfClampMs(ts3native_counters.ufUs / 1000) * 1000; }
+
+// after PdInstallAt (InstallPlanDeadline): needs at least one search exit and the route IC hooks ([RouteAsync])
+static void UfInstalled() {
+    Ts3nCounters& k = ts3native_counters;
+    k.ufReady = (k.budgetReady ? 1 : 0) | (g_pdOrig[0] ? 2 : 0) | (g_pdOrig[1] ? 4 : 0) | (k.asyncReady ? 8 : 0);
+    k.ufMode = g_ufIni && (k.ufReady & 6) && (k.ufReady & 8) ? 1 : 0;
+    Log("%s unseen fallback: deadline %ld ms, ready 0x%lX (bit 0 world A* cost stubs, 1 cell A*, 2 water, 3 route IC hooks), mode %ld",
+        k.ufReady == 15 ? "OK  " : k.ufMode ? "PART" : "FAIL", k.ufUs / 1000, k.ufReady, k.ufMode);
+}
+
+static bool UfOn() {
+    const Ts3nCounters& k = ts3native_counters;
+    return k.ufMode == 1 && (k.ufReady & 6) && (k.ufReady & 8);
+}
+
+static u8 UfMsg(DWORD handle, DWORD lo) {
+    Ts3nCounters& k = ts3native_counters;
+    if (lo == 2) {  // CUT?
+        const bool cut = handle && g_ufCutH == handle;
+        if (g_ufH == handle) g_ufH = 0;
+        g_ufCutH = 0;
+        if (cut) InterlockedIncrement(&k.ufCutAsks);
+        return cut ? 1 : 0;
+    }
+    g_ufCutH = 0;
+    if (!handle || !UfOn()) {
+        g_ufH = 0;
+        InterlockedIncrement(&k.ufMarkRefused);
+        return 0;
+    }
+    g_ufH = handle;
+    InterlockedIncrement(&k.ufMarks);
+    return 1;
+}
+
+// sim thread: the mark is good for this route's next START or sync IC only
+static bool UfTake(DWORD handle) {
+    if (!handle || g_ufH != handle) return false;
+    g_ufH = 0;
+    return UfOn();
+}
+
+// SyncIc: the deadline of a marked sync IC (us), 0 = none of its own (nested in an open session: that one's deadline applies)
+static LONG UfSyncUs(LONG pd) {
+    const LONG uf = UfUs();
+    if (t_pd.open) return 0;
+    return pd > 0 && pd < uf ? pd : uf;
+}
+
+static void UfNote(LONG us) {
+    Ts3nCounters& k = ts3native_counters;
+    Max(&k.ufMaxUs, us);
+    if (us >= 300000) InterlockedIncrement(&k.ufLong);
+}
+
+// SyncIc, after the marked IC: t_pdHitLast from its session's PdClose; a cut plan that still succeeded is not "cut"
+static void UfSyncEnd(DWORD handle, const u8* out, LONG us) {
+    Ts3nCounters& k = ts3native_counters;
+    InterlockedIncrement(&k.ufSync);
+    const bool cut = t_pdHitLast && *(const DWORD*)out != 1;  // RoutePlanResult type 1 = succeeded
+    t_pdHitLast = false;
+    if (cut) {
+        InterlockedIncrement(&k.ufSyncCut);
+        g_ufCutH = handle;
+    }
+    UfNote(us);
+}
+
+// worker, after a marked job's IC (before J_DONE): IcCollect hands ufCut to the CUT? answer
+static void UfJobEnd(AsyncJob* j, bool capped, LONG us) {
+    Ts3nCounters& k = ts3native_counters;
+    InterlockedIncrement(&k.ufJobs);
+    const bool cut = capped && *(const DWORD*)j->result != 1;
+    j->ufCut = cut ? 1 : 0;
+    if (cut) InterlockedIncrement(&k.ufJobCut);
+    UfNote(us);
+}
+
+static void UfLogCounters() {
+    const Ts3nCounters& c = ts3native_counters;
+    Log("unseen fallback: mode %ld deadline %ld ms; marks %ld (refused %ld), sync %ld cut %ld, jobs %ld cut %ld, cut answers %ld, "
+        "longest %ld ms, >= 300 ms %ld",
+        c.ufMode, c.ufUs / 1000, c.ufMarks, c.ufMarkRefused, c.ufSync, c.ufSyncCut, c.ufJobs, c.ufJobCut, c.ufCutAsks,
+        c.ufMaxUs / 1000, c.ufLong);
+}
+
+// docs/202 §2.1 camera queries for ts3fixes (rules 3-5 and the teleport goal; sim thread only: script calls). The camera is
+// read the way [UnseenProbe] reads it (Camera_GetPosition 0x73D410, Camera_GetTarget 0x73D480, frustum 0x96B850, test
+// 0x68D130; UnRefreshCamera), cached for 30 ms (a sim tick or two). Channel 0x83 with a code in optHi bits 16-23 and float bits
+// in optLo: 3 / 4 / 5 = sphere centre x / y / z, 6 = radius, then the answer: 1 = unseen for sure (camera read, not wide, the
+// sphere outside the frustum and its nearest point outside the reach rule max(80 m, 2 |cam y - target y|) of both camera
+// position and target), 0 = seen or unknown. Wide camera (reach >= kUfWideReachM, i.e. the camera 120 m+ above its target)
+// = everything seen. The game and older builds answer 0 (seen): nothing acts. EA's per-agent byte (agent+0xC8, 0x954240 ->
+// 0x980E00, 3x model bounds) uses the same camera frustum; for a point the caller passes the radius (3 m for a Sim-sized goal,
+// the bounding circle for a lot).
+static const float kUfWideReachM = 240.0f;
+static float g_ufQ[4];
+static DWORD g_ufQSet;
+static void UfCamFresh() {
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    if (!g_unCam.ok || (now.QuadPart - g_unCam.at.QuadPart) * 1000 / g_qpf.QuadPart > 30) UnRefreshCamera();
+}
+static u8 UfSphereUnseen(const float* s) {
+    UfCamFresh();
+    if (!g_unCam.ok || g_unCam.reach >= kUfWideReachM) return 0;
+    __declspec(align(16)) float sp[4] = {s[0], s[1], s[2], s[3]};
+    bool on = true;
+    __try {
+        const void* fr = g_unFrustum();
+        on = !fr || g_unInFrustum(fr, NULL, sp) != 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { on = true; }
+    if (on) return 0;
+    for (int k = 0; k < 2; k++) {
+        const float* c = k ? g_unCam.tgt : g_unCam.pos;
+        float d2 = 0;
+        for (int i = 0; i < 3; i++) d2 += (s[i] - c[i]) * (s[i] - c[i]);
+        const float reach = g_unCam.reach + s[3];
+        if (d2 < reach * reach) return 0;
+    }
+    return 1;
+}
+static u8 UfCamMsg(DWORD lo, DWORD hi) {
+    const int code = (int)(hi >> 16 & 0xFF);
+    float f;
+    memcpy(&f, &lo, 4);
+    if (code >= 3 && code <= 5) {
+        g_ufQ[code - 3] = f;
+        g_ufQSet |= 1u << (code - 3);
+        return 1;
+    }
+    if (code != 6) return 0;
+    const bool all = g_ufQSet == 7;
+    g_ufQSet = 0;
+    if (!all || !(f >= 0.0f && f < 1000.0f)) return 0;  // also NaN
+    g_ufQ[3] = f;
+    return UfSphereUnseen(g_ufQ);
+}

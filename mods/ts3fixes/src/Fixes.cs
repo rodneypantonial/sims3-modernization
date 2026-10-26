@@ -130,12 +130,14 @@ namespace Ts3Fixes
         // ts3native accepted, then per check: [298] no plan (moved / early return), [299] a probe succeeded (not stuck), [300] every probe
         // failed before the last round (re-armed), [301] every probe failed in the last round (reset).
         // [302] overwatchstuckslice: longest stretch seen at the IsSelectable hook (us) (OverwatchStuck.cs, docs/145 §12).
+        // [303-312] unseen-Sim fallback (UnseenFallback.cs, docs/202): stuck checks deferred / run (seen), plans marked / cut,
+        // teleports / refused, no-retry answers, plans seen, marks refused, longest marked plan (ms).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[303]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[313]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -222,6 +224,9 @@ namespace Ts3Fixes
                 case "preplancb": return Instantiator.kPrePlanCallback;
                 case "stuckcheckcap": return Instantiator.kStuckCheckCap;
                 case "owprobeplans": return Instantiator.kOverwatchIgnoreStuckProbes;
+                case "unseenfbstuck": return Instantiator.kUnseenFallbackStuck;
+                case "unseenfbplan": return Instantiator.kUnseenFallbackPlan;
+                case "unseenfbteleport": return Instantiator.kUnseenFallbackTeleport;
                 case "spotspread": return true;
                 default: return true;
             }

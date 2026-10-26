@@ -43,6 +43,9 @@
 // 500 ms with the same follower, goal, start within 10 cm, route state as that plan left it and no routing write since is
 // answered with that plan's result bytes.
 
+static int g_ufIni;  // docs/202 [UnseenFallback] Enabled as read (unseenfb.cpp, included after this file)
+static void ReadUnseenFallback(const wchar_t* ini);
+static void UfInstalled();
 static void* g_pdOrig[2];          // trampolines: [0] cell A*, [1] water ([RouteJobPhases] puts its stubs here, RjpOwner)
 static volatile DWORD g_pdTid;     // the sim's id while its session has a deadline (the entry stubs' thread compare), else 0
 static int g_fmIni;                // [RouteAsync] FailMemo as read
@@ -238,6 +241,7 @@ static void ReadPlanDeadline(const wchar_t* ini) {
     k.owReady = GetPrivateProfileIntW(L"RouteAsync", L"OwnJobWait", 0, ini) ? 1 : 0;          // docs/178 T4 (observe only)
     k.jyMode = GetPrivateProfileIntW(L"RouteAsync", L"JobYield", 0, ini) ? 1 : 0;             // docs/183 (runtime switch)
     ReadKindDeadlines(ini);                                                                    // docs/197
+    ReadUnseenFallback(ini);                                                                   // docs/202 (unseenfb.cpp)
     Log("route async: PlanDeadlineMs=%ld PlanDeadlineOwnMs=%ld FailMemo=%d FbJobDeadline=%d OwnJobWait=%ld JobYield=%ld",
         k.pdUs / 1000, k.pdOwnUs / 1000, g_fmIni, g_fbjdIni, k.owReady, k.jyMode);
 }
@@ -267,6 +271,7 @@ static void PdClose(bool ok) {
     InterlockedExchange((volatile LONG*)&g_pdTid, 0);
     s.open = false;
     if (s.scLast && (s.capped || s.skip[0] || s.skip[1])) InterlockedIncrement(&k.pdCutSc);
+    t_pdHitLast = now >= s.dl;  // docs/202 (UfSyncEnd)
     if (now < s.dl) return;
     const LONGLONG lateUs = (now - s.dl) * 1000000 / g_qpf.QuadPart;  // a test sets dl = 1 ("already past")
     const LONG us = (LONG)((now - s.t0) * 1000000 / g_qpf.QuadPart), late = lateUs > 0x7FFFFFFF ? 0x7FFFFFFF : (LONG)lateUs;
@@ -328,19 +333,19 @@ static int g_pdSkipMask = 3;  // bit 0 cell, bit 1 water (steerro-test cuts one 
 // (t_fbjdCut, ServeAsync -> FbjdJobEnd) and per search; the first cut is the job's capAt (as BudgetCap's)
 static int PdWorkerSkip(int which) {
     Ts3nCounters& k = ts3native_counters;
-    if ((k.fbjdMode != 1 && !t_scProbe && !t_kdKind) || !t_fbDeadline || GetCurrentThreadId() != g_pdWkTid || !(g_pdSkipMask >> which & 1)) return 0;
+    if ((k.fbjdMode != 1 && !t_scProbe && !t_kdKind && !t_ufJob) || !t_fbDeadline || GetCurrentThreadId() != g_pdWkTid || !(g_pdSkipMask >> which & 1)) return 0;
     const LONGLONG now = PdNow();
     if (now < t_fbDeadline) return 0;
     if (t_jobT0 && !t_jobCapAt) t_jobCapAt = now;
     t_fbjdCut[1 + which]++;
-    if (!t_scProbe && !t_kdKind) InterlockedIncrement(&k.fbjdSkip[which]);  // docs/163 §10: probe cuts show in the job's long-job line only
+    if (!t_scProbe && !t_kdKind && !t_ufJob) InterlockedIncrement(&k.fbjdSkip[which]);  // docs/163 §10: probe cuts show in the job's long-job line only
     return 1;
 }
 // the entry stubs' question (sim thread inside a session, or the worker in a foreign job): 1 = answer "no path" without searching
 static int __cdecl PdSkip(int which) {
     PdSess& s = t_pd;
     if (!s.open) return PdWorkerSkip(which);
-    if (ts3native_counters.pdMode != 1 || !(g_pdSkipMask >> which & 1) || PdNow() < s.dl) return 0;
+    if ((ts3native_counters.pdMode != 1 && !t_ufSess) || !(g_pdSkipMask >> which & 1) || PdNow() < s.dl) return 0;  // docs/202: t_ufSess
     s.skip[which]++;
     InterlockedIncrement(which ? &ts3native_counters.pdSkipWater : &ts3native_counters.pdSkipCell);
     return 1;
@@ -444,9 +449,10 @@ static void PdInstallAt(DWORD cellAt, DWORD waterAt) {
 static void InstallPlanDeadline() {
     Ts3nCounters& k = ts3native_counters;
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
-    if (k.pdUs || k.pdOwnUs || g_fbjdIni || g_kdIni) {
+    if (k.pdUs || k.pdOwnUs || g_fbjdIni || g_kdIni || g_ufIni) {
         PdInstallAt(0x0061E500, 0x00671930);
         if (g_kdIni) KdInstalled();  // docs/197
+        if (g_ufIni) UfInstalled();  // docs/202
         if (g_fbjdIni) {  // docs/178 T1: the worker slot of the same stubs; the deadline is FbJobCapMs's (t_fbDeadline)
             k.fbjdReady = (g_pdOrig[0] ? 1 : 0) | (g_pdOrig[1] ? 2 : 0);
             k.fbjdMode = k.fbjdReady && k.fbjcCapUs && k.budgetReady ? 1 : 0;
@@ -459,7 +465,7 @@ static void InstallPlanDeadline() {
             k.pdUs / 1000, k.pdOwnUs / 1000, k.pdReady, g_planOrig ? "yes" : "NO (non-IC plans not cut)",
             k.asyncReady ? "yes" : "NO (IC plans not cut)");
     } else {
-        Log("route deadline off (PlanDeadlineMs=0, PlanDeadlineOwnMs=0, FbJobDeadline=0, KindDeadlines=0)");
+        Log("route deadline off (PlanDeadlineMs=0, PlanDeadlineOwnMs=0, FbJobDeadline=0, KindDeadlines=0, [UnseenFallback] Enabled=0)");
     }
     if (!g_fmIni) { Log("fail memo off (FailMemo=0)"); return; }
     if (!k.asyncReady) { Log("FAIL fail memo: the route IC's sync path is not hooked ([RouteAsync] detours), nothing served"); return; }
