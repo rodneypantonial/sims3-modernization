@@ -280,7 +280,9 @@ static void UfcLogCounters() {
 static bool ApplyUnseenFallbackSites(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"UnseenFallback", L"Sites", 0, ini)) return false;
     Ts3nCounters& k = ts3native_counters;
-    if (!k.asyncReady || !g_async.owner) {
+    // asyncReady only: g_async.owner is the sim thread id, set by the first queued job (JobQueue), so it is 0 at load
+    // (0.36.90-0.36.102 also required it here and every C site skipped); UfcBusy / the C3 / C4 rules check it per call
+    if (!k.asyncReady) {
         Log("SKIP unseen fallback sites: needs [RouteAsync] (route jobs and the GetOption2 channel)");
         return true;
     }
