@@ -91,6 +91,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenFallbackStuck value="False" />
     <kUnseenFallbackPlan value="False" />
     <kUnseenFallbackTeleport value="False" />
+    <kUnseenFallbackSites value="False" />
     <kOverwatchIgnoreStuckProbes value="True" />
   </Current_Tuning>
 </base>

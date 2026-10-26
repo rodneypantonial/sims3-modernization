@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.89"
+#define TS3NATIVE_VERSION "0.36.90"
 
 typedef unsigned char u8;
 
@@ -214,7 +214,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5348 int32 (v138 [UnseenFallback] after v137, version field 138; v137 [MemDiag] TypeGrowth + [GC] SqrtHeapLimit after v136 [ResourceCache] trim, version field 137; v135 PlanDeadlineMs sync-path exemptions after v134, version field 135; v134 [RouteAsync] KindDeadlines after v133; v133 [RouteSnap] LotUseReadout after v132; v132 [RouteSnap] PoolChunkMB / EpochHeap after v131; v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5392 int32 (v139 [UnseenFallback] C1-C4 site fallbacks after v138, version field 139; v138 [UnseenFallback] after v137, version field 138; v137 [MemDiag] TypeGrowth + [GC] SqrtHeapLimit after v136 [ResourceCache] trim, version field 137; v135 PlanDeadlineMs sync-path exemptions after v134, version field 135; v134 [RouteAsync] KindDeadlines after v133; v133 [RouteSnap] LotUseReadout after v132; v132 [RouteSnap] PoolChunkMB / EpochHeap after v131; v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -2133,8 +2133,29 @@ struct Ts3nCounters {
     LONG ufMaxUs;                      // +0x5384, longest marked sync plan or job
     LONG ufLong;                       // +0x5388, marked plans or jobs >= 300 ms (the target is none)
     LONG ufCutAsks;                    // +0x538C, CUT? answered 1
+    // v139 (0.36.90, docs/202 §3.4, unseenfbc.cpp): [UnseenFallback] Sites=1, C1-C4: an unseen Sim waiting at a +0x918 site
+    // takes the lock with a deadline (SiteWaitMs) and on timeout skips the whole locked block with the harmless answer.
+    // Per-site arrays: [0] C1 steering obstacle list 0x9573B7, [1] C2 avoidance RouteFollow_A 0x847697, [2] C3 route-to-object
+    // check 0x831568 (IsSlotUnobstructed / IsRouteToObjectUnobstructed), [3] C4 placement 0x635013 (FindGoodLocation of a Sim)
+    volatile LONG ufcMode;             // +0x5390, switch (--ab unseenfbc): 1 = the sites act (needs ufcReady and a fresh unseen list)
+    volatile LONG ufcWaitMs;           // +0x5394, [UnseenFallback] SiteWaitMs (0-150; 0 = try once), value unseenfbcms
+    LONG ufcReady;                     // +0x5398, bit 0 C1, 1 C2, 2 C3 (three call sites), 3 C4 site, 4 C3 / C4 owner = the running script task (MonoScriptHost +0xBD0), 5 agent update context
+    LONG ufcList;                      // +0x539C, Sim ids in the current unseen list (ts3fixes unseenfbsites push)
+    LONG ufcPushes;                    // +0x53A0, lists accepted
+    LONG ufcPushBad;                   // +0x53A4, pushes refused (bad order, count mismatch, more than 256 ids)
+    LONG ufcTry[4];                    // +0x53A8, timed acquires by an unseen owner while a route job was busy
+    LONG ufcGot[4];                    // +0x53B8, of those, the lock came within the deadline (the block ran as the game's, under that hold)
+    LONG ufcTimeout[4];                // +0x53C8, of those, the deadline passed (-2)
+    LONG ufcFake[4];                   // +0x53D8, harmless answers given (C1 no obstacles, C2 nothing to avoid, C3 obstructed, C4 no spot)
+    LONG ufcRecover[4];                // +0x53E8, of the fakes, try-only ones: this job already used one wait, or the same Sim's fake < 1.5 s ago
+    LONG ufcSeen[4];                   // +0x53F8, a busy job but the owner not unseen (not listed, native camera seen, posture): the game's path
+    LONG ufcWaitUs[4];                 // +0x5408, time spent in the timed acquires
+    LONG ufcMaxWaitUs;                 // +0x5418, longest timed acquire
+    LONG ufcNoRoute;                   // +0x541C, C3 timeouts with no route part (0x831530 ran its physics checks unlocked, as rtoNoRoute)
+    LONG ufcStale;                     // +0x5420, site asks with no fresh list (older than 1.5 s, or out of live mode: nothing acts)
+    LONG ufcSpare[7];                  // +0x5424, reserved with native-v139 (44 int32)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {138,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {139,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -2222,6 +2243,7 @@ static void MwLogCounters();  // movedwait.cpp
 static void P6wLogCounters();  // p6wait.cpp
 static void KdLogCounters();   // plandeadline.cpp (docs/197)
 static void UfLogCounters();   // unseenfb.cpp (docs/202)
+static void UfcLogCounters();  // unseenfbc.cpp (docs/202 §3.4)
 
 static void MaybeLogCounters(ULONGLONG now) {
     LONG64 next = g_nextLog;
@@ -2272,6 +2294,7 @@ static void MaybeLogCounters(ULONGLONG now) {
             c.owWaitHist[1], c.owWaitHist[2], c.owWaitHist[3], c.owWaitHist[4], c.owWaitHist[5]);
     if (c.kdReady) KdLogCounters();  // docs/197
     if (c.ufReady) UfLogCounters();  // docs/202
+    if (c.ufcReady) UfcLogCounters();  // docs/202 §3.4
     if (c.asyncReady)  // docs/183: n / ms / yieldable per site
         Log("route jobs sim waits: runplan %ld/%ld/%ld rtwait %ld/%ld/%ld disc %ld/%ld/%ld collect %ld/%ld/%ld drop %ld/%ld/%ld "
             "other %ld/%ld/%ld, max %ld ms; job yield mode %ld asks %ld busy %ld", c.swN[0], c.swUs[0] / 1000, c.swYieldable[0],
@@ -4352,6 +4375,7 @@ static void UdInfoDir(const unsigned char* info);  // the save folder from the s
 #include "earlyout.cpp"
 #include "plandeadline.cpp"  // docs/164 §7: [RouteAsync] PlanDeadlineMs / FailMemo (routephases.cpp takes its trampolines)
 #include "unseenfb.cpp"      // docs/202: [UnseenFallback] (after plandeadline.cpp: PdSess, the exits)
+#include "unseenfbc.cpp"     // docs/202 §3.4: [UnseenFallback] Sites C1-C4 (after unseen.cpp, rtoro.cpp, fgro.cpp)
 #include "routephases.cpp"
 #include "syncphases.cpp"  // docs/164: [RouteJobPhases] SyncPlans (needs routephases.cpp)
 #include "cellmemo.cpp"
@@ -4488,6 +4512,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyOptsInit(ini) || keepLog;    // I-94-322: the planner options' hub references start at 0 (default off)
         keepLog = ApplyHitchAttr(ini) || keepLog;   // docs/96 §9: per-frame sim waits for the route job (observe only)
         keepLog = ApplyUnseenProbe(ini) || keepLog;  // docs/143: locomotion work split visible / unseen (observe only)
+        keepLog = ApplyUnseenFallbackSites(ini) || keepLog;  // docs/202 §3.4: after the probe / throttle (shares their agent site and slots)
         keepLog = ApplyRouteJobPhases(ini) || keepLog;  // docs/150 §7: after every owner of a phase site (observe only)
         keepLog = ApplyCellMemoProbe(ini) || keepLog;   // docs/150 §12: after [RouteJobPhases] (its job window and cell A* frame)
         keepLog = ApplyHostCalls(ini) || keepLog;       // docs/159: after [RouteJobPhases] (rjpReady) and P4 / [ProbeValues] (door chain)
