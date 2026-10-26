@@ -61,7 +61,7 @@ namespace Ts3Agent
                     for (int i = 0; i < rounds; i++)
                     {
                         GC.Collect();
-                        Simulator.Sleep(2);
+                        Ticks(2);
                     }
                     bool s2;
                     r["gc_ms"] = System.Environment.TickCount - t0;
@@ -128,9 +128,9 @@ namespace Ts3Agent
                             if (c == null) { r["error"] = "Build mode closed during the loop"; return; }
                             open.Invoke(c, new object[] { b, null });
                             r["opened"] = (int)r["opened"] + 1;
-                            Simulator.Sleep(dwell);
+                            Ticks(dwell);
                             back.Invoke(c, new object[] { null, null });
-                            Simulator.Sleep(dwell);
+                            Ticks(dwell);
                         }
                         MemMarkTag("cat-r" + round, out sus);
                         r["rounds_done"] = round;
@@ -184,11 +184,11 @@ namespace Ts3Agent
                         buy["product"] = key;
                         buy["free"] = true;
                         Dictionary<string, object> got = (Dictionary<string, object>)BuyObject(new Args(buy));
-                        Simulator.Sleep(dwell);
+                        Ticks(dwell);
                         Dictionary<string, object> sell = Util.Obj();
                         sell["target"] = got["id"];
                         SellObject(new Args(sell));
-                        Simulator.Sleep(dwell);
+                        Ticks(dwell);
                         r["rounds_done"] = i;
                         if (i % every == 0) MemMarkTag("place-r" + i, out sus);
                     }

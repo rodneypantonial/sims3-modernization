@@ -90,7 +90,7 @@
       },
       "run": {
         "profile": {
-          "minutes": 12,
+          "minutes": 16,
           "seed": 12345,
           "noSamplers": true,
           "repro": "bb-cc-cycle"

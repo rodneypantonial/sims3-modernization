@@ -168,17 +168,17 @@ namespace Ts3Agent
         static void Drag(double[] p0, double[] p1, uint dwell)
         {
             UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseMove, (float)p0[0], (float)p0[1], 0u, 0u);
-            Simulator.Sleep(dwell);
+            Ticks(dwell);
             UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseDown, (float)p0[0], (float)p0[1], 1000u, 0u);
             for (int s = 1; s <= 8; s++)
             {
                 double t = s / 8.0;
                 UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseMove,
                     (float)(p0[0] + (p1[0] - p0[0]) * t), (float)(p0[1] + (p1[1] - p0[1]) * t), 0u, 0u);
-                Simulator.Sleep(1);
+                Ticks(1);
             }
             UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseUp, (float)p1[0], (float)p1[1], 1000u, 0u);
-            Simulator.Sleep(dwell);
+            Ticks(dwell);
         }
 
         static void Tool(uint tool, ResourceKey key, int preset)
@@ -267,13 +267,14 @@ namespace Ts3Agent
                     {
                         Dictionary<string, object> pc = Util.Obj();
                         perCycle.Add(pc);
+                        r["phase"] = "cycle " + c + ": enter";
                         GameStates.TransitionToBuildMode(lot, null);
                         if (!WaitReady(BuildUp, 3000)) { r["error"] = "cycle " + c + ": build mode did not open (state " + SubState() + ")"; return; }
-                        Simulator.Sleep(30);
+                        Ticks(30);
                         // behind the near wall (cut away in Build mode), looking at the far wall
                         Vector3 cam = Plus(centre, ez, -12f);
                         CameraController.SetPositionAndTarget(new Vector3(cam.x, centre.y + 12f, cam.z), Plus(centre, ez, 1f));
-                        Simulator.Sleep(30);
+                        Ticks(30);
                         sHomography = null;
                         int farWall = 0;
                         for (int k = 0; k < W; k++)
@@ -283,7 +284,7 @@ namespace Ts3Agent
                             if (wallStyle == null) { r["error"] = "no wall product for the room tool"; return; }
                             Tool(25u, wallStyle.ProductResourceKey, -1);
                             Drag(ToPixels(c00.x, c00.z, double.NaN), ToPixels(c00.x + ex.x * W + ez.x * D, c00.z + ex.z * W + ez.z * D, double.NaN), dwell);
-                            Simulator.Sleep(30);
+                            Ticks(30);
                             farWall = 0;
                             for (int k = 0; k < W; k++)
                                 if (World.WallExistsBetween(lot.LotId, new LotLocation(x0 + k, z1 - 1, 0, 0), new LotLocation(x0 + k, z1, 0, 0))) farWall++;
@@ -301,9 +302,10 @@ namespace Ts3Agent
                             BuildBuyPreset bp = walls[((c - 1) * nWall + k) % walls.Count];
                             Tool(1u, bp.Product.ProductResourceKey, (int)bp.ID);
                             Click(seg[k], 2);
-                            Simulator.Sleep(dwell);
+                            Ticks(dwell);
                             painted++;
                         }
+                        r["phase"] = "cycle " + c + ": floors";
                         int fl = 0;
                         for (int i = 0; i < nFloor; i++)
                         {
@@ -315,6 +317,7 @@ namespace Ts3Agent
                             fl++;
                         }
                         // openings on segments 1, 4, 7, ...: room for 2-tile doors between them
+                        r["phase"] = "cycle " + c + ": openings";
                         List<ulong> mine = new List<ulong>();
                         List<double[]> minePx = new List<double[]>();
                         int misses = 0;
@@ -325,7 +328,7 @@ namespace Ts3Agent
                             Tool(4u, p.ProductResourceKey, -1);
                             int before = seen.Count;
                             Click(seg[k], 2);
-                            Simulator.Sleep(dwell);
+                            Ticks(dwell);
                             if (seen.Count == before) { misses++; continue; }
                             for (int j = before; j < seen.Count; j++) { mine.Add(seen[j]); minePx.Add(seg[k]); }
                         }
@@ -341,6 +344,7 @@ namespace Ts3Agent
                         r["placed"] = (int)r["placed"] + mine.Count;
                         r["click_misses"] = (int)r["click_misses"] + misses;
                         MarkGc(prefix + "-full");
+                        r["phase"] = "cycle " + c + ": sell + restore";
                         int sold = 0, fallback = 0;
                         Tool(12u, new ResourceKey(0uL, 0u, 0u), -1);
                         for (int j = 0; j < mine.Count; j++)
@@ -348,7 +352,7 @@ namespace Ts3Agent
                             GameObject o = GameObject.GetObject(new ObjectGuid(mine[j]));
                             if (o == null || !o.InWorld) continue;
                             Click(minePx[j], 2);
-                            Simulator.Sleep(dwell);
+                            Ticks(dwell);
                             o = GameObject.GetObject(new ObjectGuid(mine[j]));
                             if (o == null || !o.InWorld) { sold++; continue; }
                             o.Destroy();  // the click hit the wall or another object: leave no CC behind
@@ -358,7 +362,7 @@ namespace Ts3Agent
                         BuildBuyPreset ew = eaWall.Count > 0 ? eaWall[0] : null, ef = eaFloor.Count > 0 ? eaFloor[0] : null;
                         if (ew != null)
                             for (int k = 0; k < nWall; k++)
-                                if (seg[k] != null) { Tool(1u, ew.Product.ProductResourceKey, (int)ew.ID); Click(seg[k], 2); Simulator.Sleep(dwell); }
+                                if (seg[k] != null) { Tool(1u, ew.Product.ProductResourceKey, (int)ew.ID); Click(seg[k], 2); Ticks(dwell); }
                         if (ef != null && fl > 0)
                         {
                             Tool(2u, ef.Product.ProductResourceKey, (int)ef.ID);
@@ -373,7 +377,7 @@ namespace Ts3Agent
                         r["fallback_deletes"] = (int)r["fallback_deletes"] + fallback;
                         GameStates.TransitionToLiveMode();
                         if (!WaitReady(LiveUp, 3000)) { r["error"] = "cycle " + c + ": live mode did not come back (state " + SubState() + ")"; return; }
-                        Simulator.Sleep(30);
+                        Ticks(30);
                         MarkGc(prefix + "-empty");
                         r["cycles_done"] = c;
                     }

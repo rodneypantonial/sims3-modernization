@@ -27067,7 +27067,7 @@
             }
           ],
           "everyS": 3,
-          "maxS": 900
+          "maxS": 480
         },
         "note": "STRESS (labelled, not a player flow): 5 Buy mode cycles x 40 objects"
       },
@@ -27095,7 +27095,7 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 240
         },
         "note": "STRESS (labelled, not a player flow): 3 Build mode cycles x 20 objects + floor repaint"
       }
@@ -27176,7 +27176,7 @@
             }
           ],
           "everyS": 3,
-          "maxS": 900
+          "maxS": 300
         },
         "note": "STRESS (labelled, not a player flow): 5 Build mode cycles x (10 wall + 24 floor patterns + 3 doors / windows)"
       }
@@ -27212,7 +27212,7 @@
             }
           ],
           "everyS": 3,
-          "maxS": 900
+          "maxS": 240
         },
         "note": "STRESS (labelled, not a player flow): 5 lot place + bulldoze cycles on one plot"
       }

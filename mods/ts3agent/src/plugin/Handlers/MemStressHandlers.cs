@@ -18,14 +18,22 @@ namespace Ts3Agent
     // STRESS (labelled, not a player flow): the counts and the loop are the agent's; each single step is the player's path.
     public static partial class Handlers
     {
-        // Wait in a game task until ready() or about maxTicks sim ticks passed (Build/Buy/Edit Town pause the clock, not the
-        // task scheduler [inferred: catalog_loop and EditTownModel's own OneShotFunction tasks run there]).
+        // Ticks(n > 0) waits for sim ticks, and those stop while Build/Buy/Edit Town pause the clock: the task never
+        // wakes there (bp-cc-buildbuy 2026-10-25: world frozen in Buy mode 10 min, no bb mark) [inferred]. Wait about n frames
+        // of real time instead (n x 33 ms), yielding one frame per Sleep(0) like the agent's own command loop.
+        static void Ticks(uint n)
+        {
+            int t0 = System.Environment.TickCount;
+            do Simulator.Sleep(0); while (System.Environment.TickCount - t0 < (int)n * 33);
+        }
+
+        // Wait in a game task until ready() or about maxTicks frames (Ticks) passed.
         static bool WaitReady(Ready ready, int maxTicks)
         {
             for (int t = 0; t < maxTicks; t += 10)
             {
                 if (ready()) return true;
-                Simulator.Sleep(10);
+                Ticks(10);
             }
             return ready();
         }
@@ -35,7 +43,7 @@ namespace Ts3Agent
             for (int i = 0; i < rounds; i++)
             {
                 GC.Collect();
-                Simulator.Sleep(2);  // finalizers drain in MonoScriptHost_Simulate (see MemGc)
+                Ticks(2);  // finalizers drain in MonoScriptHost_Simulate (see MemGc)
             }
         }
 
@@ -52,11 +60,11 @@ namespace Ts3Agent
         static void Click(double[] px, uint frames)
         {
             UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseMove, (float)px[0], (float)px[1], 0u, 0u);
-            Simulator.Sleep(frames);
+            Ticks(frames);
             UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseDown, (float)px[0], (float)px[1], 1000u, 0u);
-            Simulator.Sleep(frames);
+            Ticks(frames);
             UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseUp, (float)px[0], (float)px[1], 1000u, 0u);
-            Simulator.Sleep(frames);
+            Ticks(frames);
         }
 
         static bool BuildUp() { return SubState() == "BuildModeState" && BuildController.Active; }
@@ -135,12 +143,13 @@ namespace Ts3Agent
                     {
                         Dictionary<string, object> pc = Util.Obj();
                         perCycle.Add(pc);
+                        r["phase"] = "cycle " + c + ": enter";
                         if (build) GameStates.TransitionToBuildMode(lot, null); else GameStates.TransitionToBuyMode(lot, null);
                         if (!WaitReady(build ? (Ready)BuildUp : (Ready)BuyUp, 3000)) { r["error"] = "cycle " + c + ": " + r["mode"] + " mode did not open (state " + SubState() + ")"; return; }
-                        Simulator.Sleep(30);
+                        Ticks(30);
                         Vector3 centre = lot.GetCenterPosition();
                         CameraController.SetPositionAndTarget(new Vector3(centre.x, centre.y + 25f, centre.z - 20f), centre);
-                        Simulator.Sleep(30);
+                        Ticks(30);
                         sHomography = null;
                         if (presets.Count > 0)
                         {
@@ -151,17 +160,17 @@ namespace Ts3Agent
                             UserToolUtils.UserToolGeneric(2u, bp.Product.ProductResourceKey, (uint)bp.ID);
                             UIManager.GetSceneWindow().StartForwardingEventsToUserTools();
                             UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseMove, (float)p0[0], (float)p0[1], 0u, 0u);
-                            Simulator.Sleep(dwell);
+                            Ticks(dwell);
                             UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseDown, (float)p0[0], (float)p0[1], 1000u, 0u);
                             for (int s = 1; s <= 8; s++)
                             {
                                 double t = s / 8.0;
                                 UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseMove,
                                     (float)(p0[0] + (p1[0] - p0[0]) * t), (float)(p0[1] + (p1[1] - p0[1]) * t), 0u, 0u);
-                                Simulator.Sleep(1);
+                                Ticks(1);
                             }
                             UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseUp, (float)p1[0], (float)p1[1], 1000u, 0u);
-                            Simulator.Sleep(dwell);
+                            Ticks(dwell);
                             pc["paint"] = bp.Product.CatalogName;
                             r["painted"] = (int)r["painted"] + 1;
                         }
@@ -181,9 +190,10 @@ namespace Ts3Agent
                             UIManager.GetSceneWindow().StartForwardingEventsToUserTools();
                             int before = seen.Count;
                             Click(ToPixels(pos.x, pos.z, double.NaN), 2);
-                            Simulator.Sleep(dwell);
-                            if (seen.Count == before) { misses++; continue; }
-                            for (int k = before; k < seen.Count; k++) mine.Add(seen[k]);
+                            Ticks(dwell);
+                            if (seen.Count == before) misses++;
+                            else for (int k = before; k < seen.Count; k++) mine.Add(seen[k]);
+                            r["phase"] = "cycle " + c + ": place " + (i + 1) + "/" + per + " (placed " + mine.Count + ", misses " + misses + ")";
                         }
                         UserToolUtils.UserToolGeneric(4u, new ResourceKey(0uL, 0u, 0u));  // hand tool: nothing on the cursor
                         pc["placed"] = mine.Count;
@@ -191,6 +201,7 @@ namespace Ts3Agent
                         r["placed"] = (int)r["placed"] + mine.Count;
                         r["click_misses"] = (int)r["click_misses"] + misses;
                         MarkGc(prefix + "-full");
+                        r["phase"] = "cycle " + c + ": sell";
                         int sold = 0, fallback = 0;
                         UserToolUtils.UserToolGeneric(12u, new ResourceKey(0uL, 0u, 0u));
                         UIManager.GetSceneWindow().StartForwardingEventsToUserTools();
@@ -199,7 +210,7 @@ namespace Ts3Agent
                             GameObject o = GameObject.GetObject(new ObjectGuid(id));
                             if (o == null || !o.InWorld) continue;
                             Click(ToPixels(o.Position.x, o.Position.z, double.NaN), 2);
-                            Simulator.Sleep(dwell);
+                            Ticks(dwell);
                             o = GameObject.GetObject(new ObjectGuid(id));
                             if (o == null || !o.InWorld) { sold++; continue; }
                             o.Destroy();  // the click hit something else (another object, a wall): leave no CC behind
@@ -212,7 +223,7 @@ namespace Ts3Agent
                         r["fallback_deletes"] = (int)r["fallback_deletes"] + fallback;
                         GameStates.TransitionToLiveMode();
                         if (!WaitReady(LiveUp, 3000)) { r["error"] = "cycle " + c + ": live mode did not come back (state " + SubState() + ")"; return; }
-                        Simulator.Sleep(30);
+                        Ticks(30);
                         MarkGc(prefix + "-empty");
                         r["cycles_done"] = c;
                     }
@@ -271,7 +282,7 @@ namespace Ts3Agent
                     if (!LiveUp() && SubState() != "EditTownState") { r["error"] = "state changed to " + SubState(); return; }
                     if (LiveUp()) GameStates.TransitionToEditTown();
                     if (!WaitReady(delegate { return SubState() == "EditTownState"; }, 3000)) { r["error"] = "Edit Town did not open (state " + SubState() + ")"; return; }
-                    Simulator.Sleep(60);
+                    Ticks(60);
                     IEditTownModel m = Sims3.UI.Responder.Instance.EditTownModel;
                     UIBinInfo info = null;
                     Lot target = null;
@@ -301,6 +312,7 @@ namespace Ts3Agent
                     {
                         Dictionary<string, object> pc = Util.Obj();
                         perCycle.Add(pc);
+                        r["phase"] = "cycle " + c + ": place";
                         int rot;
                         if (!m.BeginPlaceLotContents(info, target.LotId, out rot)) { r["error"] = "cycle " + c + ": BeginPlaceLotContents refused"; return; }
                         m.UpdateRoutingData();
@@ -308,11 +320,11 @@ namespace Ts3Agent
                         LotPosition position = LotPosition.kLotPositionCenter;
                         pc["placed"] = m.PlaceLotContents(ref angle, ref position, true);
                         m.EndPlaceLotContents();
-                        Simulator.Sleep(dwell);
+                        Ticks(dwell);
                         pc["objects"] = target.GetObjects<GameObject>().Length;
                         MarkGc(prefix + "-full");
                         m.BulldozeLot(target.LotId);  // yielding context: runs inline (KickSimsOffLotAndBulldoze)
-                        Simulator.Sleep(dwell);
+                        Ticks(dwell);
                         pc["objects_after"] = target.GetObjects<GameObject>().Length;
                         MarkGc(prefix + "-empty");
                         r["cycles_done"] = c;
