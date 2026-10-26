@@ -45,6 +45,41 @@ namespace Ts3Agent
             return n;
         }
 
+        // Why a product came up as another type (docs/200 §8.2). FailureObject text = the class name when ScriptProxy found no
+        // type by that name in any assembly (Gameflow.CreateObjectFailureCallback), "Missing object resource instance <key>"
+        // when the engine create failed (ctor/Init threw: GlobalFunctions.CreateFailureObject). Then the item's own assembly
+        // (catalogue "... #n" -> CCGenS*I<n:D5>): per concrete GameObject class, Assembly.GetType by full name (what
+        // ScriptProxy.TryCreateLogic does), the class constructor and a bare constructor call (no Init, object dropped).
+        static string WhyNotBound(GameObject go, string catalogName)
+        {
+            string s = "type " + go.GetType().FullName;
+            FailureObject f = go as FailureObject;
+            if (f != null) s += " (failure text '" + (f.mErrorText ?? "null").Trim() + "')";
+            int at = catalogName.LastIndexOf('#'), n;
+            if (at < 0 || !int.TryParse(catalogName.Substring(at + 1).Trim(), out n)) return s;
+            string tail = "I" + n.ToString("D5");
+            foreach (System.Reflection.Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                string an = asm.GetName().Name;
+                if (!an.StartsWith("CCGenS") || !an.EndsWith(tail)) continue;
+                s += "; " + an;
+                Type[] types;
+                try { types = asm.GetTypes(); }
+                catch (Exception e) { return s + " GetTypes: " + DescribeError(e); }
+                foreach (Type t in types)
+                {
+                    if (t.IsAbstract || t.IsNested || !typeof(GameObject).IsAssignableFrom(t)) continue;
+                    s += " " + t.FullName + ": GetType " + (asm.GetType(t.FullName) != null ? "ok" : "null");
+                    try { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(t.TypeHandle); s += ", cctor ok"; }
+                    catch (Exception e) { return s + ", cctor: " + DescribeError(e); }
+                    try { Activator.CreateInstance(t); s += ", ctor ok"; }
+                    catch (Exception e) { return s + ", ctor: " + DescribeError(e); }
+                }
+                return s;
+            }
+            return s + "; no assembly *" + tail + " loaded";
+        }
+
         // scripted_cc_check {name?: "CCGenScript", min_products?, min_typed?, min_with_interactions?, min_assemblies?}: every
         // catalogue product named like it is created out of world (OnStartup runs: the class adds its interactions), its type
         // read (typed = namespace CCGenScript., i.e. the OBJK bound the cloned class), its own interactions counted, then
@@ -64,7 +99,7 @@ namespace Ts3Agent
                 string t = go.GetType().FullName;
                 int own = OwnInteractions(go).Count;
                 if (t.StartsWith(kScriptNs)) typed++;
-                else if (bad.Count < 12) bad.Add(p.CatalogName + ": type " + t);
+                else if (bad.Count < 12) bad.Add(p.CatalogName + ": " + (bad.Count < 3 ? WhyNotBound(go, p.CatalogName) : "type " + t));
                 if (own > 0) withOwn++;
                 ownTotal += own;
                 go.Destroy();
@@ -84,7 +119,7 @@ namespace Ts3Agent
             return r;
         }
 
-        // scripted_cc_cycle {name?: "CCGenScript", objects?: 25, cycles?: 3, wait_s?: 20, prefix?: "scc"} | {result: true}:
+        // scripted_cc_cycle {name?: "CCGenScript", objects?: 25, cycles?: 3, wait_s?: 20, prefix?: "scc"} | {result: true, min_typed?, min_pushed?}:
         // live mode, active Sim, home lot. Per cycle c: the next `objects` products (wrapping) placed on the home lot (as
         // place_objects); for each, the active Sim runs one enabled interaction of the item's own assembly (CCGenScript.*,
         // the c-th one when several), pushed as the pie menu does and waited for until it leaves the queue (wait_s real
@@ -95,6 +130,11 @@ namespace Ts3Agent
             if (a.Has("result"))
             {
                 if (sSccResult == null) throw new McpException("no scripted_cc_cycle started");
+                // {result: true, min_typed?, min_pushed?} after done: fail the step instead of a hollow PASS (2026-10-26 run: 75 FailureObjects, 0 pushed)
+                if ((bool)sSccResult["done"])
+                    foreach (string m in new string[] { "typed", "pushed" })
+                        if (a.Has("min_" + m) && Convert.ToInt64(sSccResult[m]) < a.Long("min_" + m))
+                            throw new McpException("scripted_cc_cycle: " + m + " " + sSccResult[m] + " < min " + a.Long("min_" + m) + " (placed " + sSccResult["placed"] + ", none_enabled " + sSccResult["none_enabled"] + ")");
                 return sSccResult;
             }
             if (sSccResult != null && !(bool)sSccResult["done"]) throw new McpException("scripted_cc_cycle still running");

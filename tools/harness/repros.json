@@ -32347,6 +32347,15 @@
           "maxS": 840
         },
         "note": "STRESS (labelled, not a player flow): 3 cycles x 25 scripted items, own interaction each"
+      },
+      {
+        "cmd": "scripted_cc_cycle",
+        "args": {
+          "result": true,
+          "min_typed": 60,
+          "min_pushed": 1
+        },
+        "note": "pass gate: the 2026-10-26 04:49 run passed with 75 FailureObjects and 0 pushed (docs/200 §8.2)"
       }
     ]
   },
@@ -33158,5 +33167,965 @@
         "note": "STRESS (labelled, not a player flow): 3 cycles x 180 objects (30 products x 6 presets). maxS 900 s (estimated, never measured)"
       }
     ]
+  },
+  {
+    "id": "unseenfb-stuck-far",
+    "bug": "docs/196 §2.2: SV >= 1 s freezes are all stuck-check probe plans (StuckCheckDrain, sync or own jobs flooding the reachable world); most checked Sims are townies the player cannot see",
+    "fix": "ts3fixes unseenfbstuck (UnseenFallback.cs, docs/202 §3.3): an unseen Sim's stuck check plans nothing and re-arms at the same round",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims stranded on unroutable spots of the farthest lot (strand_crowd far: > 80 m from the household and the camera, which stays at home), then stuck_check_fire arms round 1 for them 1 sim-minute later each loop. Needs ts3fixes with unseenfbstuck; stuckcheckasync on (shipped default).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "strand_crowd",
+        "args": {
+          "lot": "far"
+        },
+        "waitS": 5
+      }
+    ],
+    "expect": "no crash; on arms: unseenfb_stuck_deferred grows by the armed count, no RunStuckCheckHelper sync-plan or probe long-job line for these Sims, stuck_check_reset unchanged; off arms: the game's probe plans (stuckcheck_rearmed grows); unseenfb_stuck_seen stays 0 (all far)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "unseenfbstuck": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "stuck_check_fire",
+          "setup": false,
+          "args": {
+            "attempt": 1,
+            "delay_min": 1
+          },
+          "waitS": 20,
+          "note": "fire: one round-1 check per stranded Sim",
+          "minS": 6,
+          "maxS": 20,
+          "count": {
+            "result": "armed"
+          }
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 60
+      },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbstuck": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "unseenfb-far-crowd-loop",
+    "bug": "docs/196 §2.1-§2.2: sync plans and the sim's waits behind route jobs lead a third of IP/SV >= 300 ms freezes; the job's follower is often a townie the player cannot see",
+    "fix": "ts3fixes unseenfbplan + ts3native [UnseenFallback] (native switch unseenfb, docs/202 §3.1): plans and jobs of unseen followers cut at DeadlineMs (default 300 ms, 175-300), no-retry window 1.5 s",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims walk to the farthest community lot (seen at start: not marked), then each loop they are sent home from there (start unseen: > 80 m from household and camera, off screen) = cross-town own-START plans of unseen followers; the setup sends them back to the far lot. Needs ts3native 0.36.89+ with [UnseenFallback] Enabled=1 and [RouteAsync] on.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: unseenfb_marked and ufMarks grow, ufJobCut / ufSyncCut >= 1, long-job lines say capped (UnseenFallback) at ~DeadlineMs to DeadlineMs + 100 ms, no 'sim waited >= 300 ms behind an own job' line for these routes, unseenfb_noretry may grow; off arms: plans run to their end; both: Sims with a cut plan show the route-fail reaction (no stuck Sim at the end of the loop budget)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "unseenfb": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "unseenfbplan": "$on"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home"
+          },
+          "waitS": 20,
+          "note": "fire: unseen followers plan cross-town",
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 20,
+          "count": {
+            "result": "sent"
+          }
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 40
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 60
+      },
+      "maxMinutes": 12
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbplan": false
+        }
+      },
+      {
+        "cmd": "native_set",
+        "args": {
+          "unseenfb": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "unseenfb-overwatch-cuts",
+    "bug": "docs/202 §3.7: cut plans of unseen Sims must not count as route failures toward NRaas Overwatch Stuck Check V2 (> 10 failed plans at one spot -> reset \"Unroutable\"), its nightly V1 pass, our watchdogidle route-fail count or backoff",
+    "fix": "ts3fixes unseenfbplan: marked plans run inside the owprobeplans (Sim, task) hide; cut plans and no-retry answers skip NotePlanResult and drop backoff / failrepeat entries",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. Needs NRaas Overwatch installed with Stuck Check V2 on, owprobeplans on (default), ts3native 0.36.89+ with [UnseenFallback] Enabled=1 (ufMode starts 1). The D-hold variant (unseenfb-hold-overwatch) comes with D (not built).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbplan": true,
+          "overwatchstucknotice": true
+        },
+        "waitS": 1,
+        "note": "unseenfb_* and owstucknotice_* / owprobeplans_hidden before"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "NRaas.Overwatch.OnTimer"
+        },
+        "waitS": 5,
+        "note": "Overwatch nightly pass 1: records positions and interactions"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8,
+        "note": "12 rounds: each unseen Sim plans home from the same spot (cut at DeadlineMs, then no-retry / cap): > 10 failed plans per Sim at one spot, the Overwatch V2 reset shape"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "NRaas.Overwatch.OnTimer"
+        },
+        "waitS": 5,
+        "note": "Overwatch nightly pass 2 (V1: same spot + same interaction)"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "after: compare"
+      }
+    ],
+    "expect": "no crash; unseenfb_cut grows (>= 20), owprobeplans_hidden grows by at least the marked plans, owstucknotice_held / owstucknotice_named unchanged (no Overwatch \"Unroutable\" or \"Stationary\" reset), watchdog_shortcuts and watchdog_idle_* unchanged, stuck_check_reset unchanged, backoff_failures not growing from these Sims"
+  },
+  {
+    "id": "unseenfbc-far-walkers-loop",
+    "bug": "docs/202 §3.4: after phase A caps the waits behind unseen Sims' route jobs, an unseen Sim can still wait for a visible Sim's job at a per-tick +0x918 site (steering 0x85FE10, avoidance 0x846D21) or a script IC (0x83156D, 0x631F40); the rule allows no >= 300 ms freeze caused by an unseen Sim",
+    "fix": "ts3native [UnseenFallback] Sites=1 (native switch unseenfbc, docs/202 §3.4 C1-C4) + ts3fixes unseenfbsites (the unseen-Sim list): a take with a SiteWaitMs deadline, timed out = the step skipped with its harmless answer, one wait per running job",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims wait at the farthest community lot (unseen: > 80 m from the household and the camera, off screen; they use the venue there, so their own interactions reach IsSlotUnobstructed / IsRouteToObjectUnobstructed / FindGoodLocation from their own tasks [inferred]). Each loop the active Sim gets a Go Here to that far lot (a visible Sim's long cross-town job) while the crowd starts walking home (unseen walkers steering and avoiding during it), then the crowd goes back to the far lot (setup). Needs ts3native 0.36.90+ with [UnseenFallback] Sites=1 and [RouteAsync]; unseenfbsites on in both arms (the native switch is the arm).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; ufcList > 0 and ufcPushes grow; on arms: ufcTry[0] / ufcTry[1] (C1 / C2) grow, ufcTimeout and ufcFake >= 1 on at least one site, ufcMaxWaitUs <= SiteWaitMs + ~20 ms, no hitch >= 300 ms led by 0x85FE10 / 0x846D21 / 0x83156D / 0x631F40 for an unseen waiter (hitch-ab.ts --causes); off arms: ufcTry unchanged; both: no Sim stuck at the end, stuck-check resets unchanged",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "unseenfbc": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 2,
+          "note": "fire: the active Sim plans cross-town (a visible job)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home"
+          },
+          "waitS": 25,
+          "note": "fire: the unseen crowd walks while jobs run"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 60,
+          "note": "back to the far lot (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 4
+      },
+      "maxMinutes": 16
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "unseenfbc": 0
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "unseenfbc-seen-crowd-loop",
+    "bug": "docs/202 §6 \"never acts on seen\": the C1-C4 site fallbacks must not skip a step of a Sim the player can see",
+    "fix": "ts3native [UnseenFallback] Sites=1 + ts3fixes unseenfbsites: only listed (unseen) Sims, re-checked by the native camera rule at the wait",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. Negative control: 30 spawned Sims and the household get the game's Go Here to an unroutable spot of the home lot (route-ownjob-yield-loop's crowd_unreachable: long no-path jobs on the lot under the camera), so every waiter is seen. Needs [UnseenFallback] Sites=1, unseenfbsites on in both arms.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": true
+        },
+        "waitS": 1
+      }
+    ],
+    "expect": "no crash; on arms: ufcFake and ufcTimeout unchanged (0 for the whole job), ufcSeen grows (busy jobs, seen owners); the sites behave as off",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "unseenfbc": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_unreachable",
+          "setup": false,
+          "args": {
+            "lot": "home",
+            "household": true
+          },
+          "waitS": 18,
+          "note": "fire: long no-path jobs of seen Sims"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 20
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 4
+      },
+      "maxMinutes": 12
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "unseenfbc": 0
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "unseenfb-pre-far-object",
+    "bug": "docs/196 §2.1 / docs/202 §3.5: every route plan of a townie the player cannot see still runs a world A* (and a route job that holds +0x918 for visible Sims too); cross-lot plans of unseen Sims cost 200 ms to seconds",
+    "fix": "ts3fixes unseenfbpre (UnseenFallback.cs UfPre, docs/202 §3.5 D): an unseen townie's own walk to an unseen outdoor goal on another lot (RoutingComponent.RouteTo* helpers only) plans nothing: same flood colour (ts3native colour query) + cached SafeSpot verdicts, walk-time hold in its own task, placed at the goal, short plan from there",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims walk to the farthest community lot (start seen: D refuses), then each loop they get Sit on a bench of far2 (the community lot farthest from both the household and far): own-task RouteToSlot plans of unseen Sims with both ends unseen. If far2 has no bench or Sit is not offered, change object / interaction from lot_layout far2 (any slot or radial-range interaction of a community-lot object). Needs ts3native built from feature/unseenfb-d (colour codes 7-9; older builds answer unknown = D never acts).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: unseenfbpre_holds and unseenfbpre_shortcuts grow (or unseenfbpre_no_spot: colour unknown / no verdict), held Sims show in_transit in sims_activity during the hold and arrive at the bench without a walk, no stuck teleported Sim, fewer own-START route jobs than off arms; off arms: the game plans and walks; both: no Overwatch / watchdog reset for these Sims",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "unseenfbpre": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_do",
+          "setup": false,
+          "args": {
+            "lot": "far2",
+            "object": "Bench",
+            "interaction": "Sit"
+          },
+          "waitS": 30,
+          "note": "fire: unseen own-task RouteToSlot plans far -> far2",
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 30,
+          "count": {
+            "result": "sent"
+          }
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far",
+            "cancel": true
+          },
+          "waitS": 60,
+          "note": "back to far (ends the sit or the hold)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 30
+      },
+      "maxMinutes": 14
+    }
+  },
+  {
+    "id": "unseenfb-hold-overwatch",
+    "bug": "docs/202 §3.7: a D walk-time hold keeps an unseen Sim standing in the same interaction for up to 2 sim-hours; no stuck detector (NRaas Overwatch V1 Unroutable / Stationary, V2, ErrorTrap, EA stuck check, our watchdog / watchdogidle, harness stuck rule) may reset it or call it stuck for that",
+    "fix": "ts3fixes unseenfbpre: holds run in the Sim's own interaction (no plan, no pushed interaction) and are listed in AppDomain ts3fixes.unseenfb.holding; watchdog / watchdogidle and the harness stuck rule (sims_activity in_transit) skip listed Sims; hold capped at 2 sim-hours (< Overwatch V1 pass spacing)",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. Needs NRaas Overwatch installed (Stuck Check V1 + V2 on), ts3native built from feature/unseenfb-d. far -> far2 holds are long (distance x 1.3 / 2.5 m per sim-minute, cap 120 sim-minutes): two Overwatch passes are forced inside the holds (reflect_call NRaas.Overwatch.OnTimer); our watchdog's 10 sim-minute checks run on their own.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbpre": true,
+          "overwatchstucknotice": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "crowd_do",
+        "args": {
+          "lot": "far2",
+          "object": "Bench",
+          "interaction": "Sit"
+        },
+        "waitS": 20,
+        "note": "holds start (both ends unseen)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "NRaas.Overwatch.OnTimer"
+        },
+        "waitS": 20,
+        "note": "Overwatch pass 1 during the holds: records positions and interactions"
+      },
+      {
+        "cmd": "sims_activity",
+        "args": {},
+        "waitS": 1,
+        "note": "held Sims: in_transit true, same spot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "NRaas.Overwatch.OnTimer"
+        },
+        "waitS": 20,
+        "note": "Overwatch pass 2: same spot + same interaction for held Sims (V1 Unroutable check path)"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "after: compare"
+      }
+    ],
+    "expect": "no crash; unseenfbpre_holds >= 10 and unseenfbpre_max_hold_min >= 30; owstucknotice_held / owstucknotice_named unchanged (no Overwatch Unroutable or Stationary reset), watchdog_shortcuts and watchdog_idle_* unchanged, stuck_check_reset unchanged, no ErrorTrap reset line for held Sims; sims_activity shows in_transit for held Sims; after the holds: unseenfbpre_shortcuts grows or unseenfbpre_cancelled says why"
+  },
+  {
+    "id": "unseenfb-arrive-home",
+    "bug": "docs/202 §3.6: a townie walking from far away to a spot the player watches plans the whole cross-town route (world A*, a route job holding +0x918) although only the last part is visible",
+    "fix": "ts3fixes unseenfbarrive (UnseenFallback.cs UfArrive, docs/202 §3.6): hold for the hidden leg, place at the first unseen street point H from the goal towards the Sim (same flood colour as start and goal), real plan H -> goal walked in view",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims at the farthest community lot (unseen; the camera stays at home) each loop get Sit on a chair of the household lot (goal in view). If Sit on Chair is not offered, change object / interaction from lot_layout home. Needs ts3native 0.36.90 (colour codes 7-9).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: unseenfbarrive_shortcuts grows (or unseenfbarrive_no_spot / unseenfbpre_no_verdict say why), Sims appear on the street out of view and walk in, no stuck teleported Sim; off arms: full walks; both: no Overwatch / watchdog reset",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "unseenfbarrive": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_do",
+          "setup": false,
+          "args": {
+            "lot": "home",
+            "object": "Chair",
+            "interaction": "Sit"
+          },
+          "waitS": 40,
+          "note": "fire: unseen starts, goal in view",
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 40,
+          "count": {
+            "result": "sent"
+          }
+        },
+        {
+          "cmd": "crowd_go",
+          "args": {
+            "to": "far",
+            "cancel": true
+          },
+          "waitS": 60,
+          "note": "back to the start (ends the last interaction)",
+          "setup": true
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 30
+      },
+      "maxMinutes": 14
+    }
+  },
+  {
+    "id": "unseenfb-leave-far",
+    "bug": "docs/202 §3.6: a townie leaving the lot the player watches for a far spot plans and walks the whole cross-town route; only the first part is visible",
+    "fix": "ts3fixes unseenfbleave (UnseenFallback.cs UfLeave, docs/202 §3.6): walk a normal short leg to the first unseen street point H towards the goal, then hold for the rest and place at the goal (D rules for the goal), real plan from there",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims on the household lot (in view) each loop get Sit on a bench of far2 (goal unseen, D rules: community lot without locks, outdoor). If far2 has no bench, change object / interaction from lot_layout far2. A missing verdict skips the first tries (unseenfbpre_no_verdict) and fills D's list from their normal plans (unseenfbpre_filled), so later loops shortcut. Needs ts3native 0.36.90.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 60,
+        "note": "onto the household lot (in view)"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: Sims walk off the lot in view, then unseenfbleave_shortcuts grows (or unseenfbleave_no_spot / unseenfbpre_no_verdict say why), unseenfbpre_filled > 0 after the first loops, no stuck teleported Sim; off arms: full walks; both: no Overwatch / watchdog reset",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "unseenfbleave": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_do",
+          "setup": false,
+          "args": {
+            "lot": "far2",
+            "object": "Bench",
+            "interaction": "Sit"
+          },
+          "waitS": 60,
+          "note": "fire: starts in view, goal unseen",
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 10,
+          "maxS": 60,
+          "count": {
+            "result": "sent"
+          }
+        },
+        {
+          "cmd": "crowd_go",
+          "args": {
+            "target": "home",
+            "cancel": true
+          },
+          "waitS": 60,
+          "note": "back to the start (ends the last interaction)",
+          "setup": true
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 30
+      },
+      "maxMinutes": 14
+    }
   }
 ]

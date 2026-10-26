@@ -38,6 +38,8 @@ Less stutter, mostly by skipping work nobody can see:
 
 Everything else in `ts3native.ini` is **off**: experiments still being tested. Leave them off unless you want to help test, and keep backups.
 
+- **Test setting `[UnseenFallback] DeadlineMs` (only used with `Enabled=1`, off by default):** how long (in ms) the game may search for a route for a Sim you cannot see before it gives up. Lower means fewer and shorter freezes caused by off-screen Sims, but more of those Sims have their walk cancelled or are moved straight to where they were going; higher means more of their routes are planned for real. Default 300, allowed 175 to 300 (other values are set to the nearest limit, and `ts3native.log` says so).
+
 ## How to install
 
 You need two downloads from the release page: **`ts3fixes.package`** and **`ts3native-<version>.zip`**. You can install just one of them if you like; they work on their own.
