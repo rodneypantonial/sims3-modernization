@@ -206,8 +206,8 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "note": "Stuck-detector compatibility (docs/202 §3.7): repro unseenfb-overwatch-cuts (20 far Sims, 12 rounds of cut plans home from one spot, Overwatch's nightly pass before and after). Pass: no crash, unseenfb_cut >= 20, owstucknotice_held unchanged (no Overwatch Unroutable / Stationary reset), watchdog resets and stuck_check_reset unchanged, owprobeplans_hidden grows. Needs NRaas Overwatch in the test Mods (as the Overwatch jobs).",
       "asi": "game-copy/ts3native.asi.unseenfb-all12",
+      "note": "Stuck-detector compatibility (docs/202 §3.7): repro unseenfb-overwatch-cuts (20 far Sims, 12 rounds of cut plans home from one spot, Overwatch's nightly pass before and after). Pass: no crash, owprobeplans_hidden grows (fixesRequire); judged by hand from the repro's before / after patches steps (repro.jsonl): owstucknotice_held unchanged inside the repro window, watchdog resets unchanged. unseenfb_cut reported, not required (phase A cuts do not fire in repros; validated in natural runs, v020-natural.json). No end-value owstucknotice_held rule: fixesRequire reads the session value at the run end, which includes ~6 min of free play after the repro where Overwatch resets natural Sims (docs/202 §5.3). Needs NRaas Overwatch in the test Mods (as the Overwatch jobs).",
       "releaseDefaults": true,
       "save": "Baseline-SV-Spring",
       "minCounters": 138,
@@ -227,7 +227,7 @@
           "repro": "unseenfb-overwatch-cuts",
           "noSamplers": true,
           "fixesOn": "unseenfbplan,overwatchstucknotice",
-          "fixesRequire": "unseenfb_cut>=20,owstucknotice_held<1,owprobeplans_hidden>=20"
+          "fixesRequire": "owprobeplans_hidden>=20"
         }
       },
       "gameArgs": [
