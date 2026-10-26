@@ -4791,3 +4791,17 @@ Same columns as §3. Queue `tools/harness/queues/alloc-sites.json` (0.36.82 run 
 | I-201-11-1 | 201 §11 | The 0.36.82 reserve / view hooks raised first-chance AVs at `ts3native+0x117D5` (`AsCallBefore` reading `image base - 5`) when a stack word equalled an image base | the three job logs; host selftest "no first-chance AV" on the 0.36.82 code | - | 16 log slots with `info 00000000 <base - 5>`; selftest assert fails | - | **verified** (logs + disassembly + selftest repro) |
 | I-201-11-2 | 201 §11 | Those AVs, raised on Frida's injected thread while the agent loads, made Frida's attach time out (cc, bb) and hung the game before the menu (travel) | rerun `alloc-sites` on 0.36.84: attach, agent answering, no `0x117D5`-style AVs in the log | `bp-cc-allocsites` | all 3 jobs reach the repro steps | still failing = fallback `AllocSitesVirtual=0` and look again | inferred |
 | I-201-11-3 | 201 §11 | `0x68140000` in those runs is Frida's agent DLL | module list at attach (probe `/modules`) or a dump | any probe run with the same asi | a `frida-agent` image at that base | - | inferred |
+
+## 360. Additions 2026-10-26 (docs/201 §12: EA heap cores, direct blocks and Boehm sections in the allocsites2 Edit Town run; static)
+
+Same columns as §3. Data `probe-out/queue/cc-build-stress-2026-10-26-bp-cc-edittown-0143-ts3native.log`, asi 0.36.84 (`native/ts3native/out-allocsites2`).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-201-12-1 | 201 §12.1 | `from=ts3native.asi+0x13FCF` / `+0x14037` are the allocsites Malloc / Memalign detours, not the game's caller | disassembly of `out-allocsites2/ts3native.asi` at `0x10013FC0` / `0x10014020` | - | return addresses after the calls through `g_asMalloc` / `g_asMemalign` | skip own image in `AsAnyFrames` | **verified** (disassembly) |
+| I-201-12-2 | 201 §12.2 | EA new core `0x4E4E30` reserves max(request, `+0x4D8`) rounded to 64 KB with `MEM_RESERVE`, `PAGE_READWRITE`, address NULL; top-down only in the reserve-failure fallback when `+0x498` is set | disassembly `0x4E4E30`-`0x4E4EE3` | - | as stated | - | **verified** (disassembly) |
+| I-201-12-3 | 201 §12.2 | No code sets core size or top-down per heap: only 3 direct `SetOption` calls (options 3, 3, `0x3E8`) | call scan done; indirect calls through a vtable not scanned | - | no indirect `SetOption(4/5/11)` | - | inferred (direct calls verified) |
+| I-201-12-4 | 201 §12.2 | At least 6 cores in this run are 16 MB, so S3PP's 4 MB core size did not reach every heap (or those heaps asked for >= 16 MB) | probe read of `+0x4D8` on each GeneralAllocator heap with S3PP on | `bp-cc-edittown` | some heap at `0x1000000` | - | inferred |
+| I-201-12-5 | 201 §12.2 | EA cores are released only at heap shutdown (`0x4E4870` from `0x4E5DBF`); trim only decommits | callers of `0x4E4870` (one: `0x4E5DBF`) | - | as stated | - | **verified** (call scan + disassembly) |
+| I-201-12-6 | 201 §12.4 | Boehm sections use `0x203000` = `MEM_WRITE_WATCH` + `MEM_RESERVE` + `MEM_COMMIT`, not `MEM_TOP_DOWN` (corrects docs/08 row 4) | disassembly `0xD70906`-`0xD70910` | - | flags operand `0x203000` | - | **verified** (disassembly) |
+| I-201-12-7 | 201 §12.4 | No `GrowthStepMB` (32 MB) step ran in this job; the 85 Boehm reservations are the 352 MB initial block plus header chunks | allocsites with the attribution fix, or `[GC]` growth log lines | `bp-cc-edittown` | no 32 MB reservation from `0xD70916` | - | inferred |
