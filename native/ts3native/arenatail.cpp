@@ -55,6 +55,36 @@ static bool AtApplyPad(u8* (*at)(DWORD va)) {
 }
 static u8* AtGameVa(DWORD va) { return (u8*)(uintptr_t)va; }
 
+// --- InitobjFix (docs/67 §22.9, 0.36.102): the writer ---
+// 0.36.101 caught it at end+0: trap eip MSVCR80 memset+0x61 (after `rep stosd`), return address 0xE58A09 = MINT_INITOBJ
+// (handler 0xE589F7: memset(sp[-1].p, 0, size32)), in List<ulong>.RemoveAt (`ldloca 0; initobj !T`, its only local, last
+// in the frame). The transform emits that size at 0xE63427 as mono_class_value_size 0xE6F5A0 = instance_size - 4 (EA's
+// MonoObject is one word); Int64/UInt64/Double (and enums over them) align their field to 8 (mono_type_size 0xE9C3A0), so
+// the size is 12 while the slot is 8: every such initobj zeroes 4 bytes past its slot. [ArenaGuard] InitobjFix=1 retargets
+// that call to AtInitobjSize: the smaller of EA's size and the storage size (equal for value types; never more than EA).
+typedef int(__cdecl* AtSizeFn)(void* klassOrType, int* align);
+static AtSizeFn g_atValueSize = (AtSizeFn)(uintptr_t)0x00E6F5A0, g_atTypeSize = (AtSizeFn)(uintptr_t)0x00E9C3A0;  // selftest swaps them
+static volatile LONG g_atInitobjClamped;
+static int g_atInitobjOn;
+static int __cdecl AtInitobjSize(void* klass, int* align) {
+    const int v = g_atValueSize(klass, align);
+    u8* type = (u8*)klass + 0xA0;  // &klass->byval_arg (0xE6339A); MonoType.type at +6 (0xE9C3B9)
+    if (type[6] == 0x13 || type[6] == 0x1E) return v;  // VAR / MVAR: open generic, keep EA's size
+    int a = 0;
+    const int s = g_atTypeSize(type, &a);
+    if (s <= 0 || s >= v) return v;
+    InterlockedIncrement(&g_atInitobjClamped);
+    return s;
+}
+// site = the 5-byte `call oldTarget`; false (nothing written) when it is not that call
+static bool AtApplyInitobj(u8* site, const void* oldTarget) {
+    u8 b[5] = {0xE8};
+    *(DWORD*)(b + 1) = (DWORD)(uintptr_t)oldTarget - ((DWORD)(uintptr_t)site + 5);
+    if (!Matches(site, b, 5)) return false;
+    *(DWORD*)(b + 1) = (DWORD)(uintptr_t)AtInitobjSize - ((DWORD)(uintptr_t)site + 5);
+    return Write(site, b, 5);
+}
+
 // --- TailWatch ---
 static volatile LONG g_atNear, g_atArms, g_atHits, g_atHitLines, g_atHdr, g_atDistOver;
 static DWORD g_atArmChunk, g_atArmAddr, g_atArmRm, g_atArmBase, g_atArmEnd;
@@ -207,11 +237,18 @@ static bool ApplyArenaTail(const wchar_t* ini) {
                 g_atPoolAtPatch ? " (pool already existed: its chunks keep the old end and are GC_free'd when released)" : "");
         } else Log("SKIP arena tail pad: EA arena bytes differ, nothing written");
     } else Log("arena tail pad disabled (TailPad=0)");
+    if (GetPrivateProfileIntW(L"ArenaGuard", L"InitobjFix", 0, ini)) {
+        if (AtApplyInitobj((u8*)(uintptr_t)0x00E63427, (const void*)(uintptr_t)0x00E6F5A0)) {
+            g_atInitobjOn = 1, any = true;
+            Log("OK   initobj size: transform call 0xE63427 -> AtInitobjSize (Int64/UInt64/Double initobj zeroes 8 bytes, not 12)");
+        } else Log("SKIP initobj size: 0xE63427 is not call 0xE6F5A0, nothing written");
+    } else Log("initobj size fix disabled (InitobjFix=0)");
     any = ApplyArenaTailWatch(ini) || any;
     return any;
 }
 
 static void AtLogCounters() {
+    if (g_atInitobjOn) Log("initobj size: %ld initobj sizes clamped (transform, once per method)", g_atInitobjClamped);
     if (!g_atPadOn && !g_atVeh) return;
     char per[400] = "";
     int used = 0;
