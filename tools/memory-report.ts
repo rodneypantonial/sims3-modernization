@@ -259,6 +259,64 @@ export function report(text: string): string {
   return out.join('\n');
 }
 
+// --steady <prefix> (docs/200 §11): the same add / remove cycle repeated; per cycle the <prefix>-full and <prefix>-empty marks
+// (values from the gc-after sample that follows each mark when there is one) and the step vs the previous cycle.
+// Verdict per metric over the steps from cycle 2 on (cycle 1 -> 2 may fill caches): leak = a steady step in the bad
+// direction, settling = steps shrinking to ~0, flat = no step >= 2 MB.
+const STEADY: { key: string; up: boolean }[] = [  // up = growth is the bad direction (free and largest free: shrinking is)
+  { key: 'free', up: false }, { key: 'big', up: false }, { key: 'priv', up: true }, { key: 'map', up: true }, { key: 'eaDir', up: true }, { key: 'miCom', up: true }];
+export function steadyVerdict(steps: number[], thr = 2): string {  // steps in the bad direction (+ = worse), cycle 1->2 first
+  const late = steps.slice(1);
+  if (late.length < 2) return 'too few cycles';
+  const med = [...late].sort((a, b) => a - b)[Math.floor(late.length / 2)], last = late[late.length - 1];
+  if (late.every((x) => Math.abs(x) < thr)) return steps[0] >= thr ? `flat from cycle 2 (fill ${fmt(steps[0])} in cycle 1->2)` : 'flat';
+  if (med >= thr && last >= thr / 2) return `leak (~${fmt(med)} MB per cycle from cycle 2)`;
+  if (Math.abs(last) < thr && Math.abs(last) <= Math.abs(late[0])) return 'settling (steps shrink to ~0)';
+  return 'mixed';
+}
+export function steadyReport(text: string, prefix: string): string {
+  const r = readLog(text), out: string[] = [];
+  const at = (ev: string) => r.samples.filter((s) => s.ev === ev).map((s) => {
+    const nx = r.samples.find((y) => y.n > s.n && y.ev && y.ev !== 'gc-before');  // the next mark after this one
+    return nx?.ev === 'gc-after' ? { s: nx, gc: true } : { s, gc: false };
+  });
+  const full = at(`${prefix}-full`), empty = at(`${prefix}-empty`), n = Math.max(full.length, empty.length);
+  out.push(`steady state ${prefix} (docs/200 §11): ${full.length} x ${prefix}-full, ${empty.length} x ${prefix}-empty; values after the forced GC where logged; step = vs the previous cycle (MB)`);
+  if (!n) return out.concat(`no ${prefix}-full / ${prefix}-empty marks`).join('\n');
+  const val = (p: { s: Sample } | undefined, k: string) => (p && typeof p.s.v[k] === 'number' ? p.s.v[k] as number : NaN);
+  const cell = (ps: typeof full, i: number, k: string) => {
+    const v = val(ps[i], k), d = i ? v - val(ps[i - 1], k) : NaN;
+    return Number.isNaN(v) ? '-' : `${fmt(v)}${Number.isNaN(d) ? '' : ` (${d >= 0 ? '+' : ''}${fmt(d)})`}`;
+  };
+  for (const [name, ps] of [['full', full], ['empty', empty]] as const) {
+    out.push('', `${prefix}-${name}: cycle | ${STEADY.map((m) => m.key).join(' | ')}`);
+    for (let i = 0; i < ps.length; i++) out.push(`  ${i + 1}${ps[i].gc ? '' : ' (no gc-after)'} | ${STEADY.map((m) => cell(ps, i, m.key)).join(' | ')}`);
+    for (const m of STEADY) {
+      const v = ps.map((p) => val(p, m.key));
+      if (v.some(Number.isNaN)) continue;
+      const steps = v.slice(1).map((x, i) => (m.up ? x - v[i] : v[i] - x));
+      out.push(`  ${m.key}: ${steadyVerdict(steps)}`);
+    }
+  }
+  // allocsites: sites whose live MB grows full -> full (and empty -> empty) in every step from cycle 2 on
+  for (const ev of [`${prefix}-full`, `${prefix}-empty`]) {
+    const cycs = r.as.filter((s) => s.ev === ev && s.rows.some((y) => y.kind === 'cyc'));
+    if (cycs.length < 2) continue;
+    const per = new Map<string, { x: AsRow; d: number[] }>();
+    cycs.forEach((s, i) => {
+      for (const y of s.rows.filter((z) => z.kind === 'cyc')) {
+        const e = per.get(siteKey(y)) ?? { x: y, d: Array(cycs.length).fill(0) };
+        e.d[i] += y.dmb, e.x = y;
+        per.set(siteKey(y), e);
+      }
+    });
+    const grow = [...per.values()].filter((e) => e.d.slice(1).every((v) => v > 0.25)).sort((a, b) => b.d.reduce((s, v) => s + v, 0) - a.d.reduce((s, v) => s + v, 0));
+    out.push('', `allocsites growing ${ev} -> ${ev} in every step from cycle 2 on (${cycs.length} steps): ${grow.length ? '' : 'none'}`);
+    for (const e of grow.slice(0, 10)) out.push(`  ${e.d.map((v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`).join(' ')} MB (live ${fmt(e.x.mb)}): ${siteName(e.x)}`);
+  }
+  return out.join('\n');
+}
+
 function selfCheck() {
   assert.equal(verdict([100, 110, 120, 130, 140, 150], 8), 'leak? (keeps growing)');
   assert.equal(verdict([100, 160, 200, 201, 200, 202], 8), 'cache (plateau)');
@@ -345,16 +403,43 @@ function selfCheck() {
   assert.match(at, /held through live removal \(#10 -> #11\): heap 0x004E4931 .* 40\.0 -> 39\.0 MB/);
   assert.doesNotMatch(at, /held through .*d3d9\.dll/);  // the view dropped 32 -> 4
   assert.match(at, /free #1 0x9F000000 1211 MB: below \{k=virtual at=0x00D7092A from=0x00E4EF00\}, above \{image ntdll\.dll\+0x1000\}/);
+  // --steady: 6 cycles; priv +5 per cycle after a +30 fill (leak), map steps 20/8/3/1/0 (settling), free flat after the fill
+  assert.equal(steadyVerdict([30, 5, 5, 5, 5]), 'leak (~5.0 MB per cycle from cycle 2)');
+  assert.equal(steadyVerdict([20, 8, 3, 1, 0]), 'settling (steps shrink to ~0)');
+  assert.equal(steadyVerdict([12, 1, 0, -1, 0]), 'flat from cycle 2 (fill 12.0 in cycle 1->2)');
+  assert.equal(steadyVerdict([0, 1]), 'too few cycles');
+  const sl: string[] = ['ts3native 0.36.84 2026-10-26 09:00:00'];
+  const mapS = [100, 120, 128, 131, 132, 132];
+  let k = 100;
+  const smp = (ev: string, priv: number, map: number, free: number) =>
+    `diag: mem #${k++} mark ev=${ev} priv=${priv} free=${free} big=${free - 300}? map=${map} miCom=60 eaDir=160? t=${k}`;
+  for (let c = 0; c < 6; c++) {
+    const priv = 1500 + (c ? 30 + (c - 1) * 5 : 0), free = c ? 1570 : 1600;
+    sl.push(smp('lss-full', priv + 400, mapS[c] + 50, free - 400), smp('gc-before', priv + 400, mapS[c] + 50, free - 400), smp('gc-after', priv + 380, mapS[c] + 50, free - 380));
+    sl.push(smp('lss-empty', priv + 20, mapS[c], free - 20), smp('gc-before', priv + 20, mapS[c], free - 20), smp('gc-after', priv, mapS[c], free));
+    if (c) sl.push(`allocsites: #${k} mark ev=lss-full cyc r=1 k=heap at=0x004E4931 from=0x00600000 MB=${40 + c * 2}.00 n=9 dMB=+${c === 1 ? 10 : 2}.00 dN=+1 aMB=1 fMB=1 since=#${k - 6}`,
+      `allocsites: #${k} mark ev=lss-full cyc r=2 k=map at=d3d9.dll+0x1234 from=- MB=30.00 n=1 dMB=+${c === 1 ? 5 : 0}.00 dN=+0 aMB=1 fMB=1 since=#${k - 6}`);
+    k++;
+  }
+  const st = steadyReport(sl.join('\n'), 'lss');
+  assert.match(st, /6 x lss-full, 6 x lss-empty/);
+  assert.match(st, /lss-empty: cycle[^]*\n {2}3 \| 1570 \(\+0\.0\) \| 1270 \(\+0\.0\) \| 1535 \(\+5\.0\) \| 128 \(\+8\.0\)/);  // gc-after values
+  assert.match(st, /lss-empty:[^]*priv: leak \(~5\.0 MB per cycle from cycle 2\)/);
+  assert.match(st, /lss-empty:[^]*map: settling/);
+  assert.match(st, /lss-empty:[^]*free: flat from cycle 2 \(fill 30\.0 in cycle 1->2\)/);
+  assert.match(st, /allocsites growing lss-full -> lss-full .*\(5 steps\): \n {2}\+10\.00 \+2\.00 \+2\.00 \+2\.00 \+2\.00 MB .*heap 0x004E4931/);
+  assert.doesNotMatch(st, /d3d9\.dll/);  // grew in cycle 1->2 only
+  assert.match(steadyReport(sl.join('\n'), 'nope'), /no nope-full/);
   SYMS = null;
   console.log('memory-report self-check ok');
 }
 
 if (import.meta.filename === resolve(process.argv[1] ?? '')) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'self-check': { type: 'boolean' }, json: { type: 'boolean' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'self-check': { type: 'boolean' }, json: { type: 'boolean' }, steady: { type: 'string' } } });
   if (values['self-check']) selfCheck();
-  else if (!positionals[0]) { console.error('usage: node tools/memory-report.ts <ts3native.log> [--json] | --self-check'); process.exit(2); }
+  else if (!positionals[0]) { console.error('usage: node tools/memory-report.ts <ts3native.log> [--json | --steady <mark prefix>] | --self-check'); process.exit(2); }
   else {
     const text = readFileSync(positionals[0], 'utf8');
-    console.log(values.json ? JSON.stringify(readLog(text), null, 1) : report(text));
+    console.log(values.steady ? steadyReport(text, values.steady) : values.json ? JSON.stringify(readLog(text), null, 1) : report(text));
   }
 }

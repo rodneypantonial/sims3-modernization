@@ -194,3 +194,25 @@ Per lot: ~5,700 / 4,800 texture keys and 358 / 296 model keys swapped to clone c
 Risks [inferred, first run]: the game may refuse or drop a rewritten Library entry (then the entry is missing from the list: diff its resources with the source ebf; uncompressed resources and renamed own keys are the suspects); objects whose MODL in the key table now names the clone's model while the persisted object state was saved with EA's (the same-source rule keeps geometry, so slots and footprints match); Baseline-BP-Spring may have no empty residential plot of 25 x 30 / 40 x 30 (the step fails with that reason: Story-BP-Mansion places the Mansion, so BP has a 40 x 30 plot somewhere); 13 / 12 objects stay EA per lot.
 
 Fallback if the rewrite turns out not to load (not built, needs Rodney's go): build the lot in game with `place_objects` (CC by catalogue name) on an empty plot, then save it to the Library through Edit Town's save-to-library call.
+
+## 11. Steady-state leak test: same set vs fresh set (2026-10-26, built, not run)
+
+Goal (Rodney): add items, remove them, add the same number again, several times. Once caches have filled, the full marks (peaks) and the empty marks (troughs) should repeat. Growth from cycle 2 on = leak; steps that shrink = a cache settling; largest free shrinking while free stays = fragmentation.
+
+**How `live-cc-cycle` picks items** [verified static, `ContentHandlers.cs`]: the same items every cycle. Its 4 `place_objects` calls use skip 0 / 100 / 200 / 300 only to get 400 distinct products inside one cycle (catalogue sorted by key, so a skip picks the same products every time); `wear_parts` uses nth 0 every cycle (Sim i wears part nth + i of the sorted pool list per body type); `buy_object pool` uses nth 0 / 25 / 50 / 75 every cycle. Two things were not fixed: the Sims (`sim: "town"` = active household + the instantiated Sims at call time, sorted by id: townies that come or go between cycles change the set and the index of every later Sim, so parts move between Sims) and object positions (`FindGoodLocationNearby` from each lot's centre: the same as long as the lots look the same).
+
+**Agent change:** `wear_parts {sim: "town", remember: "<name>"}`: the first call stores the picked Sims (SimDescriptionIds and their index); later calls with the same name dress exactly those Sims at the same index (so the same parts), and report a remembered Sim that is no longer instantiated as an error row instead of picking another one. Kept until a reload.
+
+**Repros** (`tools/harness/repros.json`, cc-2k-v2, 6 cycles, ~2.5 min each; the CAS pool = all 1000 cc-2k-v2 CAS parts: af Hair 166, af Top 334, ef Hair 166, ef Body 167, tf Body 167):
+
+| | `live-cc-steady-same` (marks `lss-*`) | `live-cc-steady-fresh` (marks `lsf-*`) |
+|---|---|---|
+| objects (150 per cycle over the town) | CCGen #0-149 every cycle | skip c x 150: #0-149, 150-299, ..., 750-899 |
+| CAS (25 remembered Sims, Hair + FullBody + UpperBody) | nth 0 every cycle | nth c x 25: no part twice in a 166+ list |
+| inventory (25 into the active Sim) | pool #0-24 every cycle | pool #c x 25 (150 of 200) |
+
+Per cycle: objects + Sims dressed -> `<p>-full`, `remove_objects` + `restore_outfit all` -> `<p>-empty`, inventory -> `<p>-inv-full`, remove -> `<p>-inv-empty`; `mem_gc` (gc-before / gc-after) after every mark. Smaller than `live-cc-cycle` (400 objects, 150 Sims) so that fresh has 6 distinct sets; both modes use the same volume, so their curves compare. Same vs fresh: a leak per instantiation shows in both, a cache keyed by item (per distinct product, part or texture) only in fresh.
+
+**Report:** `node tools/memory-report.ts <ts3native.log> --steady lss` (and `--steady lss-inv`, `lsf`, `lsf-inv`): per cycle the full and empty values of free, largest free (`big`), `priv`, `map`, `eaDir`, `miCom` (from the gc-after sample after each mark) with the step vs the previous cycle; per metric a verdict over the steps from cycle 2 -> 3 on (cycle 1 -> 2 may fill caches): leak (median step >= 2 MB in the bad direction and the last step >= 1 MB), settling (steps shrink to < 2 MB), flat (every step < 2 MB; the cycle 1 -> 2 fill is printed); then `allocsites:` sites (`cyc` rows) whose live MB grows full -> full or empty -> empty in every step from cycle 2 on. Self-check covers a synthetic 6-cycle log (leak, settling, flat, a site growing every step, one growing only in cycle 1 -> 2).
+
+**Queue** `tools/harness/queues/steady-state.json` (dry-run ok, not run): `bp-cc-steady-same` then `bp-cc-steady-fresh`, BP, ccSet cc-2k-v2, asi `game-copy/ts3native.asi.allocsites2` with `[MemDiag] AllocSites=1`, `AllocSitesSample=64` (as `alloc-sites.json`, incl. its 'alloc sites on' line), 6 x each of the four marks required in `diag: mem` lines and 6 x full / empty `allocsites:` sum lines; 24 min window per job, ~60 min with both loads. Correctness only (noiseCheck false).

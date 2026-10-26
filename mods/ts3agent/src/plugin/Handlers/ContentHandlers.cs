@@ -539,7 +539,8 @@ namespace Ts3Agent
         // origin (sorted by key). docs/191 cc-soak runs with content no-cc, so "cc" is then only the synthetic set [inferred:
         // Mods packages report kLocalUserCreated, 2026-10-15 store-items-memory]. sim "household": every member in the world.
         // sim "town": the active household, then other instantiated human Sims by id, Sims skip_sims .. skip_sims + max_sims
-        // (default 0, 20); Sim i picks nth + i, so Sims wear distinct parts while the lists last.
+        // (default 0, 20); Sim i picks nth + i, so Sims wear distinct parts while the lists last. remember: see below.
+        static readonly Dictionary<string, KeyValuePair<int, List<ulong>>> sSimSets = new Dictionary<string, KeyValuePair<int, List<ulong>>>();
         static object WearParts(Args a)
         {
             RequireLive();
@@ -556,6 +557,23 @@ namespace Ts3Agent
                 sims.AddRange(others);
             }
             int skip = who == "town" ? (int)a.Long("skip_sims", 0) : 0, end = who == "town" ? Math.Min(sims.Count, skip + (int)a.Long("max_sims", 20)) : sims.Count;
+            // remember (sim "town"): name this pick; a later call with the same name dresses the same Sims at the same
+            // index (steady-state tests, docs/200 §11), so townies that came or went in between do not change the set
+            string mem = who == "town" ? a.Str("remember", null) : null;
+            KeyValuePair<int, List<ulong>> set;
+            if (mem != null && sSimSets.TryGetValue(mem, out set))
+            {
+                skip = set.Key;
+                end = skip + set.Value.Count;
+                sims = new List<Sim>(new Sim[skip]);
+                foreach (ulong id in set.Value) { SimDescription sd = SimDescription.Find(id); sims.Add(sd == null ? null : sd.CreatedSim); }
+            }
+            else if (mem != null)
+            {
+                List<ulong> ids = new List<ulong>();
+                for (int i = skip; i < end; i++) ids.Add(sims[i].SimDescription.SimDescriptionId);
+                sSimSets[mem] = new KeyValuePair<int, List<ulong>>(skip, ids);
+            }
             Dictionary<CASAgeGenderFlags, Dictionary<BodyTypes, List<string>>> cache = new Dictionary<CASAgeGenderFlags, Dictionary<BodyTypes, List<string>>>();
             List<object> each = new List<object>();
             int dressed = 0, parts = 0;
@@ -563,6 +581,7 @@ namespace Ts3Agent
             for (int i = skip; i < end; i++)
             {
                 Sim m = sims[i];
+                if (m == null) { Dictionary<string, object> d = Util.Obj(); d["sim"] = i; d["error"] = "remembered Sim no longer instantiated"; each.Add(d); errs.Add("Sim #" + i + ": not instantiated"); continue; }
                 try
                 {
                     Dictionary<string, object> w = (Dictionary<string, object>)WearOn(m, a, who == "town" ? i : 0, cache);
