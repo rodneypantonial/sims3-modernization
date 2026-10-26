@@ -32345,6 +32345,15 @@
           "maxS": 840
         },
         "note": "STRESS (labelled, not a player flow): 3 cycles x 25 scripted items, own interaction each"
+      },
+      {
+        "cmd": "scripted_cc_cycle",
+        "args": {
+          "result": true,
+          "min_typed": 60,
+          "min_pushed": 1
+        },
+        "note": "pass gate: the 2026-10-26 04:49 run passed with 75 FailureObjects and 0 pushed (docs/200 §8.2)"
       }
     ]
   },
