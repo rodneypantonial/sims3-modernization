@@ -367,13 +367,24 @@ namespace Ts3Agent
                         pc["lot_type"] = origType + "/" + (origType == LotType.Residential ? origRes.ToString() : origCom.ToString());
                         pc["bin"] = info.LotName + " " + (int)(info.LotSizeX + 0.5f) + "x" + (int)(info.LotSizeY + 0.5f) + " " + info.LotType;
                         r["phase"] = "cycle " + c + ": place";
+                        // Phase marks land in ts3native.log inline (no sim tick needed): EA's import and place block the sim thread
+                        // for one native call each (a Library lot: ImportLotContentsFromExportBin, then ImportLotContents behind the
+                        // Processing dialog), so a stall past the harness heartbeat is located by the last -ph- mark (docs/67 crash Q).
+                        bool sus;
+                        int t0 = System.Environment.TickCount;
+                        MemMarkTag(prefix + "-ph-import", out sus);
                         int rot;
                         if (!m.BeginPlaceLotContents(info, target.LotId, out rot)) { r["error"] = "cycle " + c + ": BeginPlaceLotContents refused"; return; }
                         m.UpdateRoutingData();
+                        pc["import_ms"] = System.Environment.TickCount - t0;
+                        t0 = System.Environment.TickCount;
+                        MemMarkTag(prefix + "-ph-place", out sus);
                         LotRotationAngle angle = LotRotationAngle.kLotRotateAuto;
                         LotPosition position = LotPosition.kLotPositionCenter;
                         pc["placed"] = m.PlaceLotContents(ref angle, ref position, true);
                         m.EndPlaceLotContents();
+                        pc["place_ms"] = System.Environment.TickCount - t0;
+                        MemMarkTag(prefix + "-ph-placed", out sus);
                         Ticks(dwell);
                         GameObject[] placed = target.GetObjects<GameObject>();
                         int cc = 0;
@@ -387,6 +398,7 @@ namespace Ts3Agent
                             m.BulldozeLot(target.LotId);
                             return;
                         }
+                        MemMarkTag(prefix + "-ph-bulldoze", out sus);
                         m.BulldozeLot(target.LotId);  // yielding context: runs inline (KickSimsOffLotAndBulldoze)
                         Ticks(dwell);
                         pc["objects_after"] = target.GetObjects<GameObject>().Length;

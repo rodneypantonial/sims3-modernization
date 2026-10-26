@@ -675,6 +675,16 @@
       "what": "allocsites own-hook frames skipped (docs/201 §12.1, 0.36.85)",
       "at": "2026-10-26T02:46:03.149Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-362",
+      "kind": "ledger",
+      "from": 362,
+      "to": 362,
+      "by": "sims-3-modernization",
+      "what": "docs/67 crash Q: bp-cc-lots sim stall in Library lot place",
+      "at": "2026-10-26T02:51:05.892Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

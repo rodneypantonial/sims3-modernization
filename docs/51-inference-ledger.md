@@ -4813,3 +4813,13 @@ Same columns as §3. Asi `game-copy/ts3native.asi.allocsites3`.
 | id | doc § | claim | how to test | repro | expected if true | rule | verdict |
 |---|---|---|---|---|---|---|---|
 | I-201-12-8 | 201 §12.1 | With our image's return addresses skipped, `k=virtual` rows of EA cores (`at=0x004E4E87`) and direct blocks (`at=0x004E5130`) name the game caller of Malloc / Memalign in `from=`, never `ts3native.asi+...` | host selftest (dummy hook chain) passes; rerun `alloc-sites` / `bp-cc-edittown` on 0.36.85 and grep `from=ts3native` | `bp-cc-allocsites` | no `ts3native.asi+` in any `at=` / `from=`; core rows split by exe caller | rows still name ts3native = another path (e.g. our own allocations), look at that frame | inferred (selftest only) |
+
+## 362. Additions 2026-10-26 (docs/67 §20 crash Q: `bp-cc-lots` sim stall in Library lot placement; logs only)
+
+Same columns as §3. Asi `game-copy/ts3native.asi.allocsites2`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-67-20-1 | 67 §20 | The `bp-cc-lots` FAIL was a sim-thread stall with the process alive, not a crash | memory.csv / frames.csv to the kill, no xcpt / WER / crash section | `et-cc-lot-cycle` | as stated | - | **verified** (logs) |
+| I-67-20-2 | 67 §20 | The stall is EA's synchronous Library lot import / place (`ImportLotContentsFromExportBin` or `ImportLotContents`) running over 60 s, still progressing | rerun with the `etcc-ph-*` marks and a heartbeat excuse; last mark + `import_ms` / `place_ms` | `et-cc-lot-cycle` | `-ph-place` (or `-ph-import`) followed by `-ph-placed` within minutes, `etcc-full` reached | - | inferred |
+| I-67-20-3 | 67 §20 | The rewritten lot data (lot record `0x34E5247C`, reference store `0x05ED1226`, manifest `0x73E93EEB`) is not the cause | same rerun; control: the unmodified Breezy Library entry with the same step | `et-cc-lot-cycle` | CCLot places, maybe slower than the source | - | inferred |

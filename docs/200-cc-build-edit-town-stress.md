@@ -202,6 +202,8 @@ Per lot: ~5,700 / 4,800 texture keys and 358 / 296 model keys swapped to clone c
 
 Risks [inferred, first run]: the game may refuse or drop a rewritten Library entry (then the entry is missing from the list: diff its resources with the source ebf; uncompressed resources and renamed own keys are the suspects); objects whose MODL in the key table now names the clone's model while the persisted object state was saved with EA's (the same-source rule keeps geometry, so slots and footprints match); Baseline-BP-Spring may have no empty residential plot of 25 x 30 / 40 x 30 (the step fails with that reason: Story-BP-Mansion places the Mansion, so BP has a 40 x 30 plot somewhere); 13 / 12 objects stay EA per lot.
 
+**First run** (`bp-cc-lots` 2026-10-26 02:37 UTC, docs/67 §20): the Library listing and the pick worked (CCLot 01 found a plot), then the sim thread blocked for over 60 s in EA's synchronous import / place of the 10 MB lot, and the harness heartbeat (60 s) killed the game. Not a crash, and no sign of bad lot data [inferred]. Placing a CC-heavy Library lot takes longer than the harness allows: rerun only after the harness excuses the heartbeat during the placement. `et_lot_cycle` now writes `etcc-ph-*` marks and records `import_ms` / `place_ms`.
+
 Fallback if the rewrite turns out not to load (not built, needs Rodney's go): build the lot in game with `place_objects` (CC by catalogue name) on an empty plot, then save it to the Library through Edit Town's save-to-library call.
 
 ## 11. Steady-state leak test: same set vs fresh set (2026-10-26, built, not run)
