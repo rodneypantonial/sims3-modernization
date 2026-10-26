@@ -453,6 +453,20 @@ namespace Ts3Agent
                 if (far == null) throw new McpException("no community lot in this world");
                 return far;
             }
+            if (string.Equals(name, "far2", StringComparison.OrdinalIgnoreCase))  // docs/202 §3.5 D repros: the community lot farthest from both the active Sim and "far"
+            {
+                Sim me = Util.ActiveSim();
+                Lot far = FarLot(me), best = null;
+                float bestD = -1f;
+                foreach (Lot l in LotManager.AllLots)
+                {
+                    if (l == null || !l.IsCommunityLot || l.IsWorldLot || l == far || far == null) continue;
+                    float d = Math.Min((l.GetCenterPosition() - me.Position).LengthSqr(), (l.GetCenterPosition() - far.GetCenterPosition()).LengthSqr());
+                    if (d > bestD) { bestD = d; best = l; }
+                }
+                if (best == null) throw new McpException("no second community lot in this world");
+                return best;
+            }
             if (string.Equals(name, "farhome", StringComparison.OrdinalIgnoreCase))  // farthest other household's home from the active Sim
             {
                 Sim me = Util.ActiveSim();

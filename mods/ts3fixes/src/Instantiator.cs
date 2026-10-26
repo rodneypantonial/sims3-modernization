@@ -82,9 +82,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kUnseenFallbackPlan = false;     // opt-in until verified: route plans of unseen Sims are cut at ts3native's [UnseenFallback] DeadlineMs (docs/202 §3.1)
         [Tunable] public static bool kUnseenFallbackSites = false;    // opt-in until verified: pushes the unseen Sims' ids to ts3native's [UnseenFallback] Sites=1 (C1-C4 short lock waits, docs/202 §3.4)
         [Tunable] public static bool kUnseenFallbackTeleport = false; // opt-in until verified: a cut own plan of an unseen townie places it at its route goal (docs/202 §3.2)
+        [Tunable] public static bool kUnseenFallbackArrive = false;   // opt-in until verified: an unseen townie walking to a spot in view skips the hidden part of the walk (hold, placed at a hand-off point out of view; docs/202 §3.6)
+        [Tunable] public static bool kUnseenFallbackLeave = false;    // opt-in until verified: a townie leaving the view walks to a hand-off point out of view, then the rest is held and skipped (docs/202 §3.6)
+        [Tunable] public static bool kUnseenFallbackPre = false;      // opt-in until verified: an unseen townie's own walk to an unseen lot goal is held for the walk time, then placed at the goal (no search; docs/202 §3.5)
         [Tunable] public static bool kPrePlanCallback = false;     // opt-in until measured: Route.AboutToPlanCallback runs before an async START, the job's locked-door list survives the original plan's second callback (RouteBackoff.cs PreCb, docs/185 §5)
 
-        public const string Version = "0.1.0";
+        public const string Version = "0.1.1";
 
         static Instantiator()
         {

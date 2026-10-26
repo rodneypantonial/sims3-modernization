@@ -55,6 +55,34 @@ static class UnseenFbTest
         for (ulong s = 0; s < (ulong)UfLimiter.kMaxSims + 10; s++) b.Cut(s, 0, 0, 0, 5, "x");
         Check(b.Count <= UfLimiter.kMaxSims, "table bound");
 
+        // D (unseenfbpre, docs/202 §3.5): hold time, deny list, follow-up callers, in-transit table
+        Check(UfPreCore.HoldMinutes(0f) == UfPreCore.kMinHoldMin, "hold floor");
+        Check(System.Math.Abs(UfPreCore.HoldMinutes(100f) - 100f * UfPreCore.kDetour / UfPreCore.kWalkMPerSimMin) < 0.001f, "hold = distance x detour / speed");
+        Check(UfPreCore.HoldMinutes(5000f) == UfPreCore.kMaxHoldMin, "hold capped at 2 sim-hours");
+        Check(UfPreCore.Denied("Sims3.Gameplay.Core.Terrain+GoHere") && UfPreCore.Denied("Sims3.Gameplay.Actors.Sim+GoJogging")
+            && UfPreCore.Denied("NRaas.GoHereSpace.Interactions.Anything") && UfPreCore.Denied(null), "walk-is-the-point denied");
+        Check(!UfPreCore.Denied("Sims3.Gameplay.Objects.Seating.ChairDining+Sit") && !UfPreCore.Denied("Sims3.Gameplay.Core.GoHome"), "ordinary interactions allowed");
+        Check(UfPreCore.FollowsRoute("Sims3.Gameplay.ObjectComponents.RoutingComponent.RouteToSlot")
+            && UfPreCore.FollowsRoute("Sims3.Gameplay.ObjectComponents.RoutingComponent.RouteToObjectRadialRange"), "route-then-follow helpers");
+        Check(!UfPreCore.FollowsRoute("Sims3.Gameplay.ObjectComponents.RoutingComponent.RouteToDynamicObjectRadiusWithCondition")
+            && !UfPreCore.FollowsRoute("Sims3.Gameplay.Core.Lot.PlanToLotEx") && !UfPreCore.FollowsRoute("Sims3.Gameplay.Actors.Sim.IsPointInLotSafelyRoutable")
+            && !UfPreCore.FollowsRoute(null), "plan-only and moving-target callers refused");
+        var holds = new System.Collections.Generic.Dictionary<ulong, long>();
+        holds[7] = 1000;
+        Check(UfPreCore.InTransit(holds, 7, 999) && UfPreCore.InTransit(holds, 7, 1000), "in transit until the end");
+        Check(!UfPreCore.InTransit(holds, 7, 1001) && !UfPreCore.InTransit(holds, 8, 10) && !UfPreCore.InTransit(null, 7, 10), "past the end, other Sim, no table");
+
+        // D-arrive / D-leave: who may leave in view, hand-off candidates
+        Check(UnseenFallbackCore.SeenButMovable(UnseenFallbackCore.kActiveLot) && UnseenFallbackCore.SeenButMovable(UnseenFallbackCore.kOnScreen)
+            && UnseenFallbackCore.SeenButMovable(UnseenFallbackCore.kNearViewers), "seen through the camera may leave");
+        Check(!UnseenFallbackCore.SeenButMovable(UnseenFallbackCore.kHousehold) && !UnseenFallbackCore.SeenButMovable(UnseenFallbackCore.kHeld)
+            && !UnseenFallbackCore.SeenButMovable(UnseenFallbackCore.kNotLive) && !UnseenFallbackCore.SeenButMovable(UnseenFallbackCore.kSocialSeen)
+            && !UnseenFallbackCore.SeenButMovable(0), "household, held, social, not live, unseen: never a D-leave");
+        Check(UfPreCore.HandOffSteps(15f) == 0 && UfPreCore.HandOffSteps(20f) == 1 && UfPreCore.HandOffSteps(40f) == 3, "hand-off step count");
+        int n = UfPreCore.HandOffSteps(100f);
+        Check(UfPreCore.HandOffAt(0) == UfPreCore.kHandOffGapM && UfPreCore.HandOffAt(n - 1) <= 100f - UfPreCore.kHandOffGapM
+            && UfPreCore.HandOffAt(n) > 100f - UfPreCore.kHandOffGapM, "candidates stay kHandOffGapM from both ends");
+
         if (fails > 0) { Console.WriteLine("unseenfb selftest FAILED: " + fails); Environment.Exit(1); }
         Console.WriteLine("unseenfb selftest ok");
     }

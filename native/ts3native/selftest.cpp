@@ -13549,6 +13549,7 @@ int main() {
     TestUnseen();
     TestUfCam();
     TestUnseenFallbackSites();
+    TestUfColour();
     TestUnseenThrottle();
     TestUnseenThrottle2();
     TestUnseenDiag();

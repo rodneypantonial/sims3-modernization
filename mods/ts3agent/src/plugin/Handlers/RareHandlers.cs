@@ -18,6 +18,7 @@ namespace Ts3Agent
         static void RegisterRare()
         {
             Dispatcher.Register("crowd_go", CrowdGo);
+            Dispatcher.Register("crowd_do", CrowdDo);
             Dispatcher.Register("kill_sim", KillSim);
             Dispatcher.Register("zombies", Zombies);
             Dispatcher.Register("spawn_traffic", SpawnTraffic);
@@ -617,7 +618,7 @@ namespace Ts3Agent
             return list;
         }
 
-        // crowd_go {target | to | x,z, max?: 50, household?: false}: every spawn_sims Sim (and the active household with
+        // crowd_go {target | to | x,z, max?: 50, household?: false, cancel?: false}: every spawn_sims Sim (and the active household with
         // household: true) walks to the same point at once (Go Here, user-directed), so the arrivals steer round each other.
         static object CrowdGo(Args a)
         {
@@ -633,7 +634,12 @@ namespace Ts3Agent
             foreach (Sim s in crowd)
             {
                 if (sent.Count >= max) break;
-                try { QueueGoHere(s, pos); sent.Add(s.FullName); }
+                try
+                {
+                    if (a.Bool("cancel", false)) s.InteractionQueue.CancelAllInteractions();  // docs/202 D repros: end the last loop's interaction first
+                    QueueGoHere(s, pos);
+                    sent.Add(s.FullName);
+                }
                 catch (Exception e) { sent.Add(s.FullName + ": " + e.Message); }
             }
             if (sent.Count == 0) throw new McpException("no crowd: spawn_sims first (or household: true)");
@@ -671,6 +677,44 @@ namespace Ts3Agent
         }
 
         // Destination of a walk for commands that take {target | to | x,z}; Vector3.Invalid when none is given.
+        // crowd_do {lot, object, interaction, max?: 50}: every spawn_sims Sim queues the pie-menu interaction matching `interaction`
+        // on the first object on `lot` (FindLotByName: "far", "far2", "home" or a name) whose catalog name contains `object`,
+        // user-directed, as do_interaction does for one Sim (docs/202 §3.5 D repros: a walk to an object or slot on another lot,
+        // planned by a RoutingComponent.RouteTo* helper in the Sim's own interaction). Sims whose menu lacks it are listed with why.
+        static object CrowdDo(Args a)
+        {
+            RequireLive();
+            Lot lot = FindLotByName(a.Str("lot"));
+            string objName = a.Str("object"), label = a.Str("interaction");
+            GameObject target = null;
+            foreach (GameObject o in lot.GetObjects<GameObject>())
+                if (o != null && !(o is Sim) && Util.ObjectName(o).IndexOf(objName, StringComparison.OrdinalIgnoreCase) >= 0) { target = o; break; }
+            if (target == null) throw new McpException("no object like '" + objName + "' on " + lot.Name);
+            int max = (int)a.Long("max", 50);
+            List<object> sent = new List<object>();
+            foreach (Sim s in SpawnedInWorld())
+            {
+                if (sent.Count >= max) break;
+                try
+                {
+                    GameObjectHit hit = HitFor(target, a);
+                    MenuEntry e = MatchEntry(BuildMenu(s, target, hit), label);
+                    InteractionInstanceParameters p = new InteractionInstanceParameters(e.Iop, s, new InteractionPriority(InteractionPriorityLevel.UserDirected),
+                        Sims3.Gameplay.Autonomy.AutonomySearchType.None, InteractionFlags.UserDirected, hit, null, false);
+                    InteractionInstance inst = e.Iop.InteractionDefinition.CreateInstanceFromParameters(ref p);
+                    sent.Add(inst != null && s.InteractionQueue.Add(inst) ? s.FullName : s.FullName + ": refused");
+                }
+                catch (ResetException) { throw; }
+                catch (Exception ex) { sent.Add(s.FullName + ": " + ex.Message); }
+            }
+            if (sent.Count == 0) throw new McpException("no crowd: spawn_sims first");
+            Dictionary<string, object> r = Util.Obj();
+            r["sent"] = sent;
+            r["lot"] = lot.Name;
+            r["object"] = Util.ObjectName(target);
+            return r;
+        }
+
         static Vector3 WalkGoal(Args a, Sim me)
         {
             if (a.Has("target"))

@@ -20,8 +20,67 @@ namespace Ts3Fixes
             return targetSeen ? kSocialSeen : kSeen;
         }
 
+        // D-leave (docs/202 §3.6): a Sim the player sees only through the camera (on the camera's / household's lot, on screen,
+        // near a viewer) may start a split route; the household, held Sims, Sims with a seen social partner and out-of-live never
+        public static bool SeenButMovable(int why) { return why == kActiveLot || why == kOnScreen || why == kNearViewers; }
+
         // 1 m destination cell, as RouteBackoff's BackoffKey
         public static int Cell(float f) { return (int)System.Math.Floor(f); }
+    }
+
+    // docs/202 §3.5 D (pre-emptive teleport): walk-time hold, interaction deny list, the "in transit" table.
+    public static class UfPreCore
+    {
+        // shortcut: the walk speed is a constant [inferred: ~1.5-2 m/s animation at 1 sim-minute per real second at speed 1,
+        // minus stops]; upgrade to the route's walk style speed once a verify run compares hold times with real walks.
+        // D-arrive / D-leave hand-off candidates: every kHandOffStepM along the line, at least kHandOffGapM from both ends
+        public const float kSplitMinDistM = 40f, kHandOffStepM = 10f, kHandOffGapM = 10f;
+        public static int HandOffSteps(float distM) { return distM < 2f * kHandOffGapM ? 0 : (int)((distM - 2f * kHandOffGapM) / kHandOffStepM) + 1; }
+        public static float HandOffAt(int i) { return kHandOffGapM + i * kHandOffStepM; }
+
+        public const float kMinDistM = 20f, kDetour = 1.3f, kWalkMPerSimMin = 2.5f, kMinHoldMin = 1f, kMaxHoldMin = 120f;
+
+        // straight-line distance x detour / walk speed, in sim-minutes; capped at 2 sim-hours (§3.7: shorter than Overwatch V1's
+        // pass spacing, so one hold never spans two passes)
+        public static float HoldMinutes(float distM)
+        {
+            float m = distM * kDetour / kWalkMPerSimMin;
+            return m < kMinHoldMin ? kMinHoldMin : m > kMaxHoldMin ? kMaxHoldMin : m;
+        }
+
+        // interactions whose point is the walk (§3.5 (5)): never shortcut. Matched on the interaction's type full name (nested
+        // Definition classes included); every NRaas interaction too (GoHere's own walks, Overwatch/ErrorTrap helpers).
+        static readonly string[] kDeny = { "Jog", "Walk", "GoHere", "Stroll", "Sightsee", "Sneak", "Haunt", "Parade", "Chase", "Follow",
+            "Wander", "Leash", "Patrol", "Tour", "Explore", "Flee", "Swim", "Dive", "Trick", "Mount", "Ride", "Carry", "Stalk" };
+        public static bool Denied(string fullTypeName)
+        {
+            if (fullTypeName == null || fullTypeName.StartsWith("NRaas")) return true;
+            foreach (string d in kDeny) if (fullTypeName.IndexOf(d, System.StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
+
+        // D acts only when the plan's caller follows that route right after (docs/141 §2: the RoutingComponent helpers that
+        // plan once and then call DoRoute on the same route [verified, decompiled]); never for plans made only to test or score
+        // (definition Tests, lot picks, safe-spot checks), which must not move the Sim. frame = "FullType.Method" of the first
+        // frame above the route funnels (RouteSrcCore.IsPassThrough).
+        static readonly string[] kFollowers = { "RouteToSlot", "RouteToPoint", "RouteToPointRadius", "RouteToPointRadialRange", "RouteToLot",
+            "RouteToObjectRadialRange", "RouteToMatrix" };
+        const string kRoutingComponent = "Sims3.Gameplay.ObjectComponents.RoutingComponent.";
+        public static bool FollowsRoute(string frame)
+        {
+            if (frame == null || !frame.StartsWith(kRoutingComponent)) return false;
+            string m = frame.Substring(kRoutingComponent.Length);
+            foreach (string f in kFollowers) if (m == f) return true;
+            return false;
+        }
+
+        // the hold table (AppDomain ts3fixes.unseenfb.holding: Sim object id -> hold end in sim ticks), read by our watchdogs and
+        // the agent's sims_activity (in_transit); an entry past its end counts as not in transit (a hold that never ended = stuck)
+        public static bool InTransit(Dictionary<ulong, long> holds, ulong sim, long now)
+        {
+            long until;
+            return holds != null && holds.TryGetValue(sim, out until) && now <= until;
+        }
     }
 
     // docs/202 §2/§3.2 per-Sim limits. Ticks are Environment.TickCount (ms, wraps; NoStartCore.Within handles that).
