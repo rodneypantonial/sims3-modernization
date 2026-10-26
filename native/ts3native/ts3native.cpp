@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.99"
+#define TS3NATIVE_VERSION "0.36.100"
 
 typedef unsigned char u8;
 
@@ -180,9 +180,11 @@ static bool MonoFaultText(const CONTEXT* c, char* d, int room) {
 static DWORD P5cRelMatch(const CONTEXT* c);  // p5c.cpp: registers in an object our graveyard flush released (crash I)
 static void CfOnFault(const EXCEPTION_POINTERS* x);  // crashfx.cpp: [CrashForensics] dump (off unless Enabled=1)
 static void P5cRelDump();  // p5c.cpp: the whole released ring (docs/67 §15), once
+static bool AtOwnsXcpt(const EXCEPTION_POINTERS* e);  // arenatail.cpp: [GcRootCheck] TailWatch arm requests and hits (docs/67 §22.7)
 static LONG CALLBACK XcptLog(EXCEPTION_POINTERS* e) {
     const EXCEPTION_RECORD* r = e->ExceptionRecord;
     const DWORD code = r->ExceptionCode;
+    if (AtOwnsXcpt(e)) return EXCEPTION_CONTINUE_SEARCH;
     // 0xE0503401: P4's lazy stop (p4.cpp kP4LazyCode), caught by P4Guarded; not a crash (docs/94 §21.8.1)
     if (code == 0x406D1388 || code == 0x40010006 || code == 0x4001000A || code == DBG_CONTROL_C || code == 0xE0503401)
         return EXCEPTION_CONTINUE_SEARCH;
@@ -2284,6 +2286,7 @@ static void KdLogCounters();   // plandeadline.cpp (docs/197)
 static void UfLogCounters();   // unseenfb.cpp (docs/202)
 static void AgLogCounters();   // monothread-m5.cpp: [ArenaGuard] (docs/67 §22.2)
 static void GrLogCounters();   // gcroots.cpp: [GcRootCheck] (docs/67 §22.4)
+static void AtLogCounters();   // arenatail.cpp: [ArenaGuard] TailPad, [GcRootCheck] TailWatch (docs/67 §22.7)
 static void UfcLogCounters();  // unseenfbc.cpp (docs/202 §3.4)
 
 static void MaybeLogCounters(ULONGLONG now) {
@@ -2337,6 +2340,7 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.ufReady) UfLogCounters();  // docs/202
     AgLogCounters();  // docs/67 §22.2 (logs only with [ArenaGuard] on)
     GrLogCounters();  // docs/67 §22.4 (logs only with [GcRootCheck] on)
+    AtLogCounters();  // docs/67 §22.7 (logs only with TailPad or TailWatch on)
     if (c.ufcReady) UfcLogCounters();  // docs/202 §3.4
     if (c.asyncReady)  // docs/183: n / ms / yieldable per site
         Log("route jobs sim waits: runplan %ld/%ld/%ld rtwait %ld/%ld/%ld disc %ld/%ld/%ld collect %ld/%ld/%ld drop %ld/%ld/%ld "
@@ -4436,6 +4440,7 @@ static void UdInfoDir(const unsigned char* info);  // the save folder from the s
 #include "worldimage.cpp"
 #include "crashreport.cpp"
 #include "watchpt.cpp"  // docs/157 §8: [Watchpoint] hardware data watchpoints (default off)
+#include "arenatail.cpp"  // docs/67 §22.7: Crash S fix [ArenaGuard] TailPad + writer watch [GcRootCheck] TailWatch (after crashreport.cpp: CrStack)
 #include "crashfx.cpp"  // docs/157 §11.7: [CrashForensics] guarded sites + crash dump (default off)
 #include "earlyout.cpp"
 #include "plandeadline.cpp"  // docs/164 §7: [RouteAsync] PlanDeadlineMs / FailMemo (routephases.cpp takes its trampolines)
@@ -4564,6 +4569,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyIcLockCheck(ini) || keepLog;
         keepLog = ApplyMonoThread(ini) || keepLog;
         keepLog = ApplyArenaGuard(ini) || keepLog;  // docs/67 §22.2: after [MonoThread] (skips when its P3 owns the arena sites)
+        keepLog = ApplyArenaTail(ini) || keepLog;  // docs/67 §22.7: TailPad (EA arena byte patches) + TailWatch (0xE563B2)
         keepLog = ApplyWorldImage(ini) || keepLog;  // after [MonoThread]: second callback on the Simulate loop-back hook
         keepLog = ApplyLotStream(ini) || keepLog;
         keepLog = ApplyJobQueue(ini) || keepLog;

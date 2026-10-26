@@ -352,7 +352,7 @@ static void GrDescOne(DWORD state, DWORD c) {  // caller holds SEH
     if (g_grDescLines < 8) {
         g_grDescLines++;
         const DWORD* w = (const DWORD*)(uintptr_t)at;
-        char m[120] = "pool", cells[400];
+        char m[120] = "pool", cells[1100];  // 0.36.99 cut the list after 6 frames (docs/67 §22.7)
         if (state) FbName(m, sizeof(m), ((const DWORD*)(uintptr_t)state)[0]);
         GrCellsText(cells, sizeof(cells), state, c, ((const DWORD*)(uintptr_t)c)[1]);
         Log("gc desc watch: collection %ld: chunk %08lX ends in %08lX (want %08lX)%s, state %08lX (method %s), top %08lX end %08lX, "

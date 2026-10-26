@@ -1,0 +1,104 @@
+// TestArenaTail: docs/67 §22.7, [ArenaGuard] TailPad and [GcRootCheck] TailWatch (arenatail.cpp) without the game.
+// (1) the six pad patches on a fake copy of the 0xD71000 page: all applied, none when one site differs; (2) the rewritten
+// own-chunk tail (0xD719EA, 15 bytes) and the original run on a fake chunk: same top, end 0x40 lower, same stack; (3) the
+// grant arithmetic of the patched constants leaves >= 64 bytes before the descriptor for every frame size; (4) AtBump on
+// fake chunks: fits / fits near the end (arms) / does not fit; (5) the debug-register watch on this thread: a write at
+// end+4 is caught with its eip, a write below end is not, the same chunk does not re-arm, disarm stops it.
+static u8 g_attPage[0x1000];
+static u8* AttVa(DWORD va) { return g_attPage + (va - 0x00D71000); }
+static __declspec(naked) void AttBack() { __asm mov eax, 1 __asm ret }
+static __declspec(naked) void AttSlow() { __asm mov eax, 2 __asm ret }
+#pragma warning(push)
+#pragma warning(disable : 4100)  // naked: the arguments are read from the stack
+static __declspec(naked) int __cdecl AttCallBump(DWORD chunk, DWORD rm) {
+    __asm {
+        push edi
+        mov eax, dword ptr [esp + 8]
+        mov edi, dword ptr [esp + 12]
+        call AtBump
+        pop edi
+        ret
+    }
+}
+#pragma warning(pop)
+static __declspec(noinline) void AttStore(volatile DWORD* p, DWORD v) { *p = v; }
+
+// runs seq (len bytes) with eax = chunk, esi = request, two dummy argument words on the stack (as after 0xD719E5's call)
+static void AttRunTail(const u8* seq, int len, DWORD chunk, DWORD request) {
+    u8* x = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    int n = 0;
+    const u8 pre[] = {0x56, 0x57, 0x6A, 0x00, 0x6A, 0x00};  // push esi; push edi; push 0; push 0
+    memcpy(x + n, pre, sizeof(pre)), n += sizeof(pre);
+    x[n++] = 0xB8, memcpy(x + n, &chunk, 4), n += 4;    // mov eax, chunk
+    x[n++] = 0xBE, memcpy(x + n, &request, 4), n += 4;  // mov esi, request
+    memcpy(x + n, seq, len), n += len;
+    x[n++] = 0x5F, x[n++] = 0x5E, x[n++] = 0xC3;  // pop edi; pop esi; ret (the sequence dropped the two words)
+    ((void(__cdecl*)())(void*)x)();
+    VirtualFree(x, 0, MEM_RELEASE);
+}
+
+static void TestArenaTail() {
+    // (1) pad patches
+    memset(g_attPage, 0xCC, sizeof(g_attPage));
+    for (const AtPatch& p : kAtPatches) memcpy(AttVa(p.at), p.old, p.len);
+    g_attPage[0x1000 - 1] = 0;
+    AttVa(0x00D71AEA)[1] = 0xFD;  // one site differs: nothing written
+    assert(!AtApplyPad(AttVa) && AttVa(0x00D718CC)[2] == 0xFC);
+    AttVa(0x00D71AEA)[1] = 0xFC;
+    assert(AtApplyPad(AttVa));
+    for (const AtPatch& p : kAtPatches) assert(memcmp(AttVa(p.at), p.neu, p.len) == 0);
+    assert(!AtApplyPad(AttVa));  // a second apply finds the new bytes: no double patch
+    // (2) own-chunk tail: request = size + 0xC (+ pad after the 0xD71946 patch)
+    static DWORD ck[0x300];
+    const DWORD c = (DWORD)(uintptr_t)ck, size = 0x900;
+    memset(ck, 0, sizeof(ck));
+    AttRunTail(kAtPatches[2].old, 15, c, size + 0xC);
+    assert(ck[0] == c + 0xC && ck[1] == c + size + 0xC);
+    memset(ck, 0, sizeof(ck));
+    AttRunTail(kAtPatches[2].neu, 15, c, size + 0xC + AT_PAD);
+    assert(ck[0] == c + 0xC && ck[1] == c + size + 0xC);  // frame end = c[1]; the block (size + 0x4C, +4 descriptor) ends 0x40+ beyond
+    // (3) grant arithmetic with the patched constants: pool chunk when size + 0xC + 0x40 <= 0x7FC (0xD71946 / 0xD71961),
+    // end 0x7BC, descriptor at 0x7FC; own chunk of size + 0x4C (descriptor at >= its end) with end = size + 0xC
+    for (DWORD s = 0; s <= 0x1000; s += 4) {
+        const bool pool = s + 0xC + AT_PAD <= 0x7FC;
+        const DWORD end = pool ? 0x7BCu : s + 0xC, desc = pool ? 0x7FC : ((s + 0xC + AT_PAD + 4 + 7) & ~7u) - 4;
+        assert(0xC + s <= end && desc >= end + AT_PAD);
+        assert(pool || s + 0xC != 0x7BC);  // release (0xD71A4E / 0xD71AEA / 0xD71B88): own chunks are never mistaken for pool chunks
+    }
+    // (4) AtBump: chunk {top, end}, rm +0x38 = frame size; back -> 1, grow -> 2
+    const DWORD back0 = g_atBack, slow0 = g_atSlow;
+    g_atBack = (DWORD)(uintptr_t)AttBack, g_atSlow = (DWORD)(uintptr_t)AttSlow;
+    g_atVeh = AddVectoredExceptionHandler(1, AtVeh);
+    static DWORD k1[0x200], k2[0x200];
+    static u8 rm[0x40];
+    const DWORD a1 = (DWORD)(uintptr_t)k1, a2 = (DWORD)(uintptr_t)k2;
+    k1[0] = a1 + 0x100, k1[1] = a1 + 0x7BC;
+    k2[0] = a2 + 0x790, k2[1] = a2 + 0x7BC;
+    *(WORD*)(rm + 0x38) = 0x28;
+    const LONG near0 = g_atNear, arms0 = g_atArms, hits0 = g_atHits;
+    g_atHitLines = 16;  // count only: the fake rm names nothing
+    assert(AttCallBump(a1, (DWORD)(uintptr_t)rm) == 1 && g_atNear == near0);  // plenty left: no arm
+    assert(AttCallBump(a2, (DWORD)(uintptr_t)rm) == 1 && g_atNear == near0 + 1 && g_atArms == arms0 + 1);  // 0x2C - 0x28 = 4 left
+    assert(g_atArmChunk == a2 && g_atArmAddr == a2 + 0x7BC && g_atArmBase == a2 + 0x790 && g_atArmRm == (DWORD)(uintptr_t)rm);
+    *(WORD*)(rm + 0x38) = 0x30;
+    assert(AttCallBump(a2, (DWORD)(uintptr_t)rm) == 2 && g_atNear == near0 + 1);  // does not fit: EA's grow path
+    // (5) the watch on this thread
+    AttStore(&k2[0x7BC / 4 - 1], 7);  // below end: a frame's own word
+    assert(g_atHits == hits0);
+    AttStore(&k2[0x7BC / 4 + 1], 0);  // end + 4: past every frame
+    assert(g_atHits == hits0 + 1 && g_atLastAddr == a2 + 0x7C0 && g_atLastEip > (DWORD)(uintptr_t)AttStore &&
+           g_atLastEip < (DWORD)(uintptr_t)AttStore + 0x20);
+    *(WORD*)(rm + 0x38) = 0x28;
+    assert(AttCallBump(a2, (DWORD)(uintptr_t)rm) == 1 && g_atArms == arms0 + 1);  // same chunk: not re-armed
+    AtArm(0);
+    AttStore(&k2[0x7BC / 4 + 2], 0);
+    assert(g_atHits == hits0 + 1);
+    EXCEPTION_RECORD er = {AT_ARM_CODE};
+    CONTEXT cx = {};
+    EXCEPTION_POINTERS ep = {&er, &cx};
+    assert(AtOwnsXcpt(&ep));  // XcptLog skips our arm requests
+    RemoveVectoredExceptionHandler(g_atVeh), g_atVeh = NULL;
+    g_atBack = back0, g_atSlow = slow0, g_atArmChunk = g_atArmAddr = 0, g_atHitLines = 0;
+    printf("arena tail: pad patches all-or-none, own-chunk tail end-0x40, grants keep 64 B before the descriptor, bump near-end arm, DR watch hit "
+           "at end+4 only ok\n");
+}
