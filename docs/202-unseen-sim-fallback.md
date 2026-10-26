@@ -406,3 +406,36 @@ Verdict `unseenfb_cut=0 (want >=20); owstucknotice_held=1 (want <1)`.
 - **Change (harness, branch `bugfix/ufc-loadhang-buildbuy-window`):** new repro steps `native_mark` / `native_check` (`fixes-require.ts` `nativeWindowStep`, which `profile-world.ts` runs: the `/native` delta since the named mark, and a failed rule fails the job). `bb-cc-short` marks before each Build/Buy cycle and checks `ufcTry_0..3` and `ufcFake_0..3` all 0 right after the cycle. The job's whole-run `nativeRequire` keeps only `ufcReady>=63,watchdogs<=0`. Limit: each window ends <= ~3 s after the cycle (the `until` poll), so a live-mode try in that tail also counts. Read the step log before calling such a try a leak.
 - **Not done:** no native state check at the C4 site (no evidence of a Build/Buy try). The Build/Buy cycles placed nothing. A pass therefore proves "no site acts while the game sits in Build/Buy", not "no site acts during placement". The placement C4 guards is Sims' live-mode placement tests (`0x634F10`), not Build/Buy placement.
 - **Rerun:** `sv-ufc-buildbuy` and `sv-ufc-farwalkers-loop` on `unseenfb-all13` (no native change).
+
+### 5.4b "Guard on is worse" in sv-ufb-farcrowd-loop (2026-10-26, existing data only): confound, not overhead
+
+Run `unseen-fallback-2026-10-26-sv-ufb-farcrowd-loop` (forced loop, 12 slices of ~48 s in ABBA order off/on/on/off..., noiseCheck off, not a timing run). `hitch-ab.ts` per arm: it/s 61.3 off / 51.9 on, >= 100 ms per 10 min 163 / 291, >= 200 ms 17.5 / 40.2, p99 73 / 97 ms, >= 300 ms 2 / 2 [measured]. Phase A cut nothing (`ufSyncCut` 0, `ufJobCut` 0 in every slice of `-ab-native.jsonl`) [verified], so marking is the only on-arm difference.
+
+**Per window, not per arm** (`-840-seconds.csv` rows by `-ab.json` slice; every window starts with `native_set` + `patches`, `crowd_go home` at +2 s, `crowd_go far` at +8 s):
+
+| slice | arm | it/s | hitches >= 100 / >= 200 | route ms/s |
+|---|---|---|---|---|
+| 1 | off | 66.9 | 12 / 0 | 15 |
+| 2 | on | 64.1 | 13 / 2 | 50 |
+| 3 | on | 57.2 | 14 / 1 | 21 |
+| 4 | off | 63.5 | 20 / 2 | 43 |
+| 5 | off | 48.0 | 12 / 1 | 34 |
+| 6 | on | **39.9** | **59** / 2 | **204** |
+| 7 | on | 61.1 | 18 / 4 | 45 |
+| 8 | off | 58.7 | 19 / 1 | 36 |
+| 9 | off | 68.5 | 18 / 1 | 67 |
+| 10 | on | 52.0 | 12 / 2 | 33 |
+| 11 | on | 52.0 | 9 / 3 | 33 |
+| 12 | off (37 s, last) | 81.1 | 12 / 1 | 39 |
+
+(all hitch lines, probe-call overlaps included, so counts differ from `hitch-ab.ts`.)
+
+- **Slice 6 makes the >= 100 ms gap:** a 17 s `Route_Replan` storm (seconds 391-408: 210 sync replans, 8.7 s, 300-680 ms/s route, 7-20 it/s) from Sims waiting in `StateMachineClient.WaitNextEvent` (route-follow replans of the crowd), starting at the `crowd_go home` step. The same pattern is smaller in off slices 5 (0.58 s) and 9 (0.37 s) [measured]. Marks in slice 6 were the fewest of any on slice (577), nothing was cut, and marking does not change a plan (§5.2): a crowd jam, not the guard [inferred]. Without slice 6: >= 100 ms per 10 min 162 on vs 197 off (on is better).
+- **it/s:** same-arm windows spread 48-81 (off) and 40-64 (on). Means 63.8 vs 54.4 (t ~1.6, 6 vs 6 windows); without slices 6 and 12 (the short last window) 61.2 vs 57.3 (t ~0.9): not significant. it/s at ultra speed follows the crowd state (`threaded` ScriptProxy>Sim per iteration 6.4-17.5 ms), and the on arm's route ms/s outside slice 6 is lower than off (36 vs 39).
+- **>= 200 ms:** 14 on vs 6 off (on in 5 of 6 windows; one-sided Poisson p ~0.06). Nearly all sit 8-9 s into a window (the `crowd_go far` step) and are `+0x918` route waits (`0x75A64C`, `0x85FE10`, `0x85B50C`) under `ScriptProxy>Sim` threaded runs; the off arm has the same kind at the same offset. Small counts, repro-step-driven: possible but unproven; needs the both-order natural pair (§8), not this loop.
+
+**Overhead estimate (static, per route):** the on-arm path per Sim plan is `UfPlanBody`: 3-4 `ShortcutOn` dictionary lookups (string keys, also on the off arm), `UfWhy`, `GetApproximateOriginalDestination`, `UfLimiter` lookups, 2 GetOption2 `0x83` messages, `Simulator.CurrentTask`, `sOwProbe.Enter/Exit` (two `List` adds/removes) and 2 `TickCount`. Before this change `UfWhy` evaluated every test (lot seen, `World.IsObjectOnScreen`, the 4-IC camera query, 4 posture `Satisfies`, the target's camera query) before `Why` picked the first failing one. Roughly 60-90 interpreted calls (~0.3-1 us each in mint, docs/130) + 10-16 ICs (~1-3 us) = ~40-120 us per plan [inferred]; native side (`UfMsg`, deadline session) < 5 us. Rate: ~21 route calls/s (`calls` ~1,000-1,270 per window), 13.6 marks/s (3,991 marks in 293 s on) [measured] -> ~1-2.5 ms/s, ~0.1-0.25% of the sim thread. A 4-15% it/s gap would need ~3-7 ms per plan: the guard's own cost cannot explain it.
+
+**Change (branch `bugfix/ufb-overhead`, not run):** `UfWhy` returns at the first failing test in `Why`'s order (same codes, same result), so Sims already seen by household, camera lot or on-screen skip the camera query ICs, posture checks and target checks. Saves ~10-40 us per seen plan [inferred]; small, since unseen Sims still run every test. Not done (no measured need): a per-Sim per-tick `UfWhy` cache, skipping marks for short same-lot routes (would leave long same-lot searches uncuttable), batching marks.
+
+**Verdict:** confound (one crowd jam window + window-to-window crowd variance), not guard overhead. The loop is not a timing run; judge cost with the natural on/off pair and `hitch-ab.ts` both-order pair means.

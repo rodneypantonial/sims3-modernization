@@ -31,16 +31,21 @@ namespace Ts3Fixes
 
         // docs/202 §2; 0 = unseen. GameStates.IsLiveState = in-world substate id 0 (LiveModeState): Build, Buy, CAS and Edit
         // Town are other substates [verified, decompiled].
+        // Same order and codes as UnseenFallbackCore.Why, but each test runs only when the ones before it passed: the camera
+        // query (4 GetOption2 ICs per position), the on-screen IC and the posture checks are skipped for Sims an earlier test
+        // already calls seen (docs/202 §5.4b).
         static int UfWhy(Sim s)
         {
-            bool live = GameStates.IsLiveState && !GameStates.IsTravelling && !GameStates.IsWorldShuttingDown;
-            if (!live) return UnseenFallbackCore.kNotLive;
+            if (!GameStates.IsLiveState || GameStates.IsTravelling || GameStates.IsWorldShuttingDown) return UnseenFallbackCore.kNotLive;
             if (s == null || s.HasBeenDestroyed || s.SimDescription == null) return UnseenFallbackCore.kGone;
-            Lot lot = s.LotCurrent;
+            if (s.IsSelectable || s.Household == Household.ActiveHousehold) return UnseenFallbackCore.kHousehold;
+            if (UfLotSeen(s.LotCurrent)) return UnseenFallbackCore.kActiveLot;
+            if (World.IsObjectOnScreen(s)) return UnseenFallbackCore.kOnScreen;
+            if (!UfPosUnseen(s.Position, kUfSimRadiusM)) return UnseenFallbackCore.kNearViewers;
+            if (UfHeld(s)) return UnseenFallbackCore.kHeld;
             Sim t = s.CurrentInteraction != null ? s.CurrentInteraction.Target as Sim : null;
-            return UnseenFallbackCore.Why(true, true, s.IsSelectable || s.Household == Household.ActiveHousehold,
-                UfLotSeen(lot), World.IsObjectOnScreen(s), UfPosUnseen(s.Position, kUfSimRadiusM), UfHeld(s),
-                t != null && t != s && (t.IsSelectable || t.Household == Household.ActiveHousehold || World.IsObjectOnScreen(t) || !UfPosUnseen(t.Position, kUfSimRadiusM)));
+            return t != null && t != s && (t.IsSelectable || t.Household == Household.ActiveHousehold || World.IsObjectOnScreen(t) || !UfPosUnseen(t.Position, kUfSimRadiusM))
+                ? UnseenFallbackCore.kSocialSeen : UnseenFallbackCore.kSeen;
         }
 
         // docs/202 §2.1 camera checks. Seen unless ts3native's camera query (unseenfb.cpp UfCamMsg: the game's camera frustum
