@@ -1,5 +1,5 @@
 // [UnseenFallback] Sites=1 (docs/202 §3.4, phases C1-C4, counters v139 ufc*): an unseen Sim that would wait for the route
-// job's +0x918 at one of four sim-thread sites takes the lock with a short deadline (SiteWaitMs, default 100 ms) through the
+// job's +0x918 at one of four sim-thread sites takes the lock with a short deadline (SiteWaitMs, default 0 = one try) through the
 // game's own Lock_Acquire 0x4E16F0 (fastcall(lock; const DWORD* deadline), absolute GetTickCount deadline, -2 = timed out
 // [verified, docs/18 §246, selftest TestLockAcquire's finite-deadline case]). Taken: the whole locked block runs as the game's
 // under that hold (its own acquires inside are recursive) and the hold is released after it. Timed out: the whole block is
@@ -8,7 +8,8 @@
 //
 // Owner (who counts as unseen) = docs/202 §2, decided by ts3fixes (UnseenFallback.cs UfWhy, switch unseenfbsites): it pushes
 // the ids of the unseen Sims every few sim ticks over the 0x83 channel (codes 7 BEGIN, 8 id low, 9 id high = append, 10 END
-// with the count). Out of live mode it pushes an empty list; a list older than 1.5 s counts as none (nothing acts). Native
+// with the count, 14 C4 log query) about every 0.5 s. Out of live mode it pushes an empty list; a list older than 3 s counts
+// as none (nothing acts). Native
 // checks on top, at the moment of the wait: the game's frustum and the reach rule (unseen.cpp class 1) on the Sim itself,
 // plus, for C1 / C2, EA's on-screen byte agent+0xC8 off, a walking Sim (state 1), its own agent part, not a rider, no
 // group link (the [UnseenThrottle] holds).
@@ -42,7 +43,7 @@ static const DWORD kUfcKey[4] = {0x0085FE10, 0x00846D21, 0x0083156D, 0x00631F40}
 
 // ---- the unseen-Sim list (sim thread only: GetOptionHook) ----
 enum { UFC_MAX = 256 };
-static const DWORD kUfcListAgeMs = 1500;
+static const DWORD kUfcListAgeMs = 3000;  // docs/202 §5.6: ts3fixes pushes every ~0.5 s
 struct UfcIds { DWORD lo[UFC_MAX], hi[UFC_MAX]; int n; DWORD at; };
 static UfcIds g_ufcList, g_ufcIn;
 static bool g_ufcInOpen;
@@ -131,21 +132,50 @@ static bool UfcBusy(DWORD tid) {
 static LockAcquireFn g_ufcAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;  // through the address: LockAcquireHook (pump, keys)
 static LockReleaseFn g_ufcRel = (LockReleaseFn)(uintptr_t)0x004E17B0;
 static DWORD g_ufcSpentH, g_ufcSpentAt;  // the busy job (route handle) that already cost one wait; sim thread only
-static struct { DWORD lo, hi, at; } g_ufcRecent[16];  // C3 / C4: Sims answered with a fake (recovery window)
+static struct { DWORD lo, hi, at, c4At; LONG c4n; } g_ufcRecent[16];  // C3 / C4: Sims answered with a fake (recovery window)
 static const DWORD kUfcRecentMs = 1500;
+// docs/202 §5.6 (3): v020-natural IP on-1 answered 19,660 C4 "not free" in ~2 min (19,657 recover = one Sim in a row). At most
+// kUfcC4Cap fakes per Sim per second; past it that Sim's C4 calls get the game's own answer (its wait) until the second ends.
+static const LONG kUfcC4Cap = 8;
+static const DWORD kUfcC4WindowMs = 1000;
+static DWORD g_ufcC4LogLo, g_ufcC4LogHi;  // last Sim C4 answered with a fake, for ts3fixes' log (code 14); 0 = none
+static bool g_ufcC4LogSet;
+static LONG g_ufcC4Capped;  // sim thread only
 
 static bool UfcRecent(DWORD lo, DWORD hi, DWORD now) {
     for (auto& e : g_ufcRecent)
         if (e.at && e.lo == lo && e.hi == hi && now - e.at < kUfcRecentMs) return true;
     return false;
 }
-static void UfcNoteRecent(DWORD lo, DWORD hi, DWORD now) {
+static int UfcSlot(DWORD lo, DWORD hi, DWORD now) {
     int pick = 0;
     for (int i = 0; i < 16; i++) {
-        if (g_ufcRecent[i].lo == lo && g_ufcRecent[i].hi == hi) { pick = i; break; }
+        if (g_ufcRecent[i].at && g_ufcRecent[i].lo == lo && g_ufcRecent[i].hi == hi) return i;
         if (g_ufcRecent[i].at - now < g_ufcRecent[pick].at - now) pick = i;  // oldest stamp (wrap-safe)
     }
-    g_ufcRecent[pick].lo = lo, g_ufcRecent[pick].hi = hi, g_ufcRecent[pick].at = now ? now : 1;
+    g_ufcRecent[pick].lo = lo, g_ufcRecent[pick].hi = hi, g_ufcRecent[pick].at = now ? now : 1, g_ufcRecent[pick].c4n = 0, g_ufcRecent[pick].c4At = 0;
+    return pick;
+}
+static void UfcNoteRecent(DWORD lo, DWORD hi, DWORD now) { g_ufcRecent[UfcSlot(lo, hi, now)].at = now ? now : 1; }
+// C4: true = this Sim already got kUfcC4Cap fakes in the current second (give it the game's answer)
+static bool UfcC4Capped(DWORD lo, DWORD hi, DWORD now) {
+    for (auto& e : g_ufcRecent)
+        if (e.at && e.lo == lo && e.hi == hi) return e.c4n >= kUfcC4Cap && now - e.c4At < kUfcC4WindowMs;
+    return false;
+}
+static void UfcC4Note(DWORD lo, DWORD hi, DWORD now) {
+    auto& e = g_ufcRecent[UfcSlot(lo, hi, now)];
+    if (!e.c4At || now - e.c4At >= kUfcC4WindowMs) e.c4At = now ? now : 1, e.c4n = 0;
+    e.c4n++;
+    g_ufcC4LogLo = lo, g_ufcC4LogHi = hi, g_ufcC4LogSet = true;
+}
+// code 14: lo 0-63 = bit lo of the logged Sim id, 64 = one pending, 65 = clear
+static u8 UfcC4LogMsg(DWORD lo) {
+    if (lo == 64) return g_ufcC4LogSet ? 1 : 0;
+    if (lo == 65) { g_ufcC4LogSet = false; return 1; }
+    if (lo >= 64) return 0;
+    const u64 id = (u64)g_ufcC4LogHi << 32 | g_ufcC4LogLo;
+    return (u8)(id >> lo & 1);
 }
 
 // 1 = held (release with g_ufcRel), -2 = not held (the deadline passed or a try failed)
@@ -260,7 +290,16 @@ static DWORD __fastcall UfcPlace(u8* p, void* edx, const u8* ctx, const float* p
         return g_fgOrig(p, edx, ctx, pt, r, set, mode);
     }
     void* const lock = g_async.lock;
-    if (UfcTake(UFC_C4, lock, lo, hi) < 0) { InterlockedIncrement(&k.ufcFake[UFC_C4]); return 1; }  // "footprints here": not free
+    const DWORD now = GetTickCount();
+    if (UfcC4Capped(lo, hi, now)) {  // the game's own answer: waits for the job as without the guard
+        g_ufcC4Capped++;  // log line only: no counter slot (v139 block is full)
+        return g_fgOrig(p, edx, ctx, pt, r, set, mode);
+    }
+    if (UfcTake(UFC_C4, lock, lo, hi) < 0) {  // "footprints here": not free
+        InterlockedIncrement(&k.ufcFake[UFC_C4]);
+        UfcC4Note(lo, hi, now);
+        return 1;
+    }
     __try { return g_fgOrig(p, edx, ctx, pt, r, set, mode); } __finally { g_ufcRel(lock, NULL); }
 }
 
@@ -268,14 +307,14 @@ static void UfcLogCounters() {
     const Ts3nCounters& c = ts3native_counters;
     Log("unseen fallback sites: mode %ld wait %ld ms list %ld (pushes %ld bad %ld stale %ld); try/got/timeout/fake/recover/seen "
         "C1 %ld/%ld/%ld/%ld/%ld/%ld C2 %ld/%ld/%ld/%ld/%ld/%ld C3 %ld/%ld/%ld/%ld/%ld/%ld (no route %ld) C4 %ld/%ld/%ld/%ld/%ld/%ld; "
-        "longest wait %ld ms",
+        "longest wait %ld ms; C4 capped %ld",
         c.ufcMode, c.ufcWaitMs, c.ufcList, c.ufcPushes, c.ufcPushBad, c.ufcStale, c.ufcTry[0], c.ufcGot[0], c.ufcTimeout[0],
         c.ufcFake[0], c.ufcRecover[0], c.ufcSeen[0], c.ufcTry[1], c.ufcGot[1], c.ufcTimeout[1], c.ufcFake[1], c.ufcRecover[1],
         c.ufcSeen[1], c.ufcTry[2], c.ufcGot[2], c.ufcTimeout[2], c.ufcFake[2], c.ufcRecover[2], c.ufcSeen[2], c.ufcNoRoute,
-        c.ufcTry[3], c.ufcGot[3], c.ufcTimeout[3], c.ufcFake[3], c.ufcRecover[3], c.ufcSeen[3], c.ufcMaxWaitUs / 1000);
+        c.ufcTry[3], c.ufcGot[3], c.ufcTimeout[3], c.ufcFake[3], c.ufcRecover[3], c.ufcSeen[3], c.ufcMaxWaitUs / 1000, g_ufcC4Capped);
 }
 
-// [UnseenFallback] Sites=1 with C1..C4 (each default 1 once Sites=1), SiteWaitMs (0-150, default 100). Needs [RouteAsync] (the
+// [UnseenFallback] Sites=1 with C1..C4 (each default 1 once Sites=1), SiteWaitMs (0-150, default 0 since 0.36.104). Needs [RouteAsync] (the
 // route jobs and their owner thread). ufcMode (+0x5390, --ab unseenfbc) starts at 1 when a site is installed.
 static bool ApplyUnseenFallbackSites(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"UnseenFallback", L"Sites", 0, ini)) return false;
@@ -287,7 +326,7 @@ static bool ApplyUnseenFallbackSites(const wchar_t* ini) {
         return true;
     }
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
-    k.ufcWaitMs = Clamp(GetPrivateProfileIntW(L"UnseenFallback", L"SiteWaitMs", 100, ini), 0, 150);
+    k.ufcWaitMs = Clamp(GetPrivateProfileIntW(L"UnseenFallback", L"SiteWaitMs", 0, ini), 0, 150);
     const bool c1 = GetPrivateProfileIntW(L"UnseenFallback", L"C1", 1, ini) != 0, c2 = GetPrivateProfileIntW(L"UnseenFallback", L"C2", 1, ini) != 0;
     const bool c3 = GetPrivateProfileIntW(L"UnseenFallback", L"C3", 1, ini) != 0, c4 = GetPrivateProfileIntW(L"UnseenFallback", L"C4", 1, ini) != 0;
     // C1 / C2 need the agent update context (t_unAgent): the probe's / throttle's call site, else ours

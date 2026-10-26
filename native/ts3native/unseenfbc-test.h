@@ -73,7 +73,7 @@ static void TestUnseenFallbackSites() {
     for (int i = 0; i < UFC_MAX; i++) Send(8, i), Send(9, 0);
     assert(Send(9, 0) == 0 && k.ufcPushBad == bad0 + 2 && Send(10, UFC_MAX) == 0 && k.ufcPushBad == bad0 + 3);
     assert(Push(true) == 1);
-    g_ufcList.at = GetTickCount() - 2000;  // stale: nothing listed
+    g_ufcList.at = GetTickCount() - 4000;  // stale (3 s list life): nothing listed
     const LONG stale0 = k.ufcStale;
     assert(!UfcListed(farLo, farHi) && k.ufcStale == stale0 + 1);
     assert(Push(true) == 1);
@@ -208,6 +208,21 @@ static void TestUnseenFallbackSites() {
     Task(farLo, farHi);
     assert(FgGame(NULL, NULL, NULL, NULL, 0, NULL, 1) == 0 && g_ufcFkNext == 3 && g_ufcFkRel == 1);  // no job: plain
     g_async.state = A_RUNNING;
+    // §5.6: at most kUfcC4Cap fakes per Sim per second, then the game's answer; the logged Sim id reads back bit by bit
+    memset(g_ufcRecent, 0, sizeof(g_ufcRecent));
+    g_ufcSpentH = 0, g_ufcFkR = -2, g_ufcFkNext = 0, g_ufcC4LogSet = false;
+    const LONG fake3b = k.ufcFake[3], cap0 = g_ufcC4Capped;
+    for (int i = 0; i < kUfcC4Cap; i++) assert(FgGame(NULL, NULL, NULL, NULL, 0, NULL, 1) == 1);
+    assert(k.ufcFake[3] == fake3b + kUfcC4Cap && g_ufcFkNext == 0 && g_ufcC4Capped == cap0);
+    assert(FgGame(NULL, NULL, NULL, NULL, 0, NULL, 1) == 0 && g_ufcFkNext == 1 && g_ufcC4Capped == cap0 + 1 && k.ufcFake[3] == fake3b + kUfcC4Cap);
+    {
+        u64 id = 0;
+        assert(UfcC4LogMsg(64) == 1);
+        for (DWORD b = 0; b < 64; b++) id |= (u64)UfcC4LogMsg(b) << b;
+        assert(id == ((u64)farHi << 32 | farLo) && UfcC4LogMsg(65) == 1 && UfcC4LogMsg(64) == 0);
+    }
+    for (auto& e : g_ufcRecent) e.c4At -= kUfcC4WindowMs;  // the second ended: fakes again
+    assert(FgGame(NULL, NULL, NULL, NULL, 0, NULL, 1) == 1 && k.ufcFake[3] == fake3b + kUfcC4Cap + 1);
     g_ufcFg = NULL, g_fgOrig = fgSave;
     FakeTask(0, 0);
     g_hostPtr = hostSave;

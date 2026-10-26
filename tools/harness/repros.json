@@ -34394,5 +34394,172 @@
         }
       }
     ]
+  },
+  {
+    "id": "ufb-loop-break-loop",
+    "bug": "docs/202 §5.6/§5.7: a Sim that restarts the same action on the same target after failed routes (retry loop); suspected to rise with the hitch guard (fake C3/C4 answers, cuts, teleports)",
+    "fix": "ts3fixes unseenfbloopdet (loop detector, logging) and unseenfbloopbreak (motives/moodlets, unseen non-player lot tidy) (UnseenFallbackLoop.cs, docs/202 §5.7)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-27): never run. 30 spawned townies get the same unreachable Go Here (Terrain target, a new instance each time) 5 times per firing, camera parked on the far side of the world so they are unseen; every restart follows a failed plan, so the detector flags each Sim on the 4th restart. Detector on in both arms; breaker per arm.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1850,
+            "y": 140,
+            "z": 150
+          },
+          "target": {
+            "x": 1850,
+            "y": 0,
+            "z": 220
+          }
+        },
+        "waitS": 2,
+        "note": "far from Hogan diner (312, 1496): the crowd is unseen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; both arms: ufloop_flagged grows by >= 20 per firing and ufloop: lines name Terrain GoHere; on arms: ufloopbreak_sims grows, ufloopbreak_refused stays small (camera far), ufloopbreak: lines for Sims and for lot fixes only on lots not owned by the household; off arms: ufloopbreak_* unchanged",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "unseenfbloopdet": true,
+            "unseenfbloopbreak": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_unreachable",
+          "setup": false,
+          "args": {
+            "x": 312.4,
+            "z": 1496.7,
+            "household": false
+          },
+          "waitS": 12,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 12,
+          "note": "fire: restart 1 (counted from the second)"
+        },
+        {
+          "cmd": "crowd_unreachable",
+          "setup": false,
+          "args": {
+            "x": 312.4,
+            "z": 1496.7,
+            "household": false
+          },
+          "waitS": 12,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 12
+        },
+        {
+          "cmd": "crowd_unreachable",
+          "setup": false,
+          "args": {
+            "x": 312.4,
+            "z": 1496.7,
+            "household": false
+          },
+          "waitS": 12,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 12
+        },
+        {
+          "cmd": "crowd_unreachable",
+          "setup": false,
+          "args": {
+            "x": 312.4,
+            "z": 1496.7,
+            "household": false
+          },
+          "waitS": 12,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 12
+        },
+        {
+          "cmd": "crowd_unreachable",
+          "setup": false,
+          "args": {
+            "x": 312.4,
+            "z": 1496.7,
+            "household": false
+          },
+          "waitS": 12,
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 12,
+          "count": {
+            "result": "sent"
+          }
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": false
+          },
+          "waitS": 12
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 150
+      },
+      "maxMinutes": 12
+    }
   }
 ]
