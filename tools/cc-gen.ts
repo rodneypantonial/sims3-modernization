@@ -55,11 +55,17 @@ const ROOT_TYPE: Record<Kind, number> = { object: T.OBJD, inv: T.OBJD, door: T.O
 // overrides CanAddToInventory to refuse is not seen [inferred rare]: buy_object's TryToAdd stays the live check). The OBJD's
 // class = the OBJK scriptClass string at the same instance [verified: 1,351 base-game OBJKs name one].
 export function inventoriableClasses(sources: string[]): Set<string> {
-  const parent = new Map<string, string>(), seeds = new Set<string>();
+  const parent = new Map<string, string>(), seeds = new Set<string>(), helpers = new Set<string>();
   for (const s of sources) {
     for (const m of s.matchAll(/\bclass (\w+)(?:<[^>]*>)?\s*:\s*([\w.]+)/g)) parent.set(m[1], m[2].split('.').pop()!);
-    if (/AddComponent<ItemComponent>\(new object\[1\]\s*\{\s*ItemComponent\.Sim(AndMailbox)?InventoryItem\b/.test(s)) for (const m of s.matchAll(/\bclass (\w+)/g)) seeds.add(m[1]);
+    for (const a of s.matchAll(/AddComponent<ItemComponent>\(new object\[1\]\s*\{\s*ItemComponent\.Sim(AndMailbox)?InventoryItem\b/g)) {
+      // the method around the add: OnStartup/OnCreation/AddComponents (or none found) seed the file's classes; a helper (Computer's
+      // AddComputerInventoryInteractions, only laptops call it) seeds only the classes that call it
+      const meth = [...s.slice(0, a.index).matchAll(/\n\s*(?:(?:public|protected|private|internal|static|override|virtual|new)\s+)+[\w.<>\[\]]+\s+(\w+)\s*\(/g)].pop()?.[1];
+      if (!meth || ['OnStartup', 'OnCreation', 'AddComponents'].includes(meth)) for (const m of s.matchAll(/\bclass (\w+)/g)) seeds.add(m[1]); else helpers.add(meth);
+    }
   }
+  for (const s of sources) if ([...helpers].some(h => new RegExp(`(?<![\\w.])${h}\\(\\)\\s*;`).test(s))) for (const m of s.matchAll(/\bclass (\w+)/g)) seeds.add(m[1]);
   const out = new Set<string>();
   for (const c of parent.keys()) for (let x: string | undefined = c, n = 0; x && n < 40; x = parent.get(x), n++) if (seeds.has(x)) { out.add(c); break; }
   for (const c of seeds) out.add(c);
@@ -415,8 +421,10 @@ function selfCheck() {
     assert.throws(() => generate(ix2, { count: 1, kinds: ['floor'], seed: 'b', out: out2, sources: [cw], names: n2 }), /no floor source/);
     // inv: class rule from (own, made-up) class text, appended to the set past its last item
     const cls = inventoriableClasses(['class TestToyBase : GameObject { void OnStartup() { AddComponent<ItemComponent>(new object[1] { ItemComponent.SimInventoryItem }); } }',
-      'class TestBear : TestToyBase { }', 'class TestTable : GameObject { }']);
-    assert.deepEqual([...cls].sort(), ['TestBear', 'TestToyBase'], 'seed class + derived, not the table');
+      'class TestBear : TestToyBase { }', 'class TestTable : GameObject { }',
+      'public abstract class TestPc : GameObject {\n\tprotected void AddPcInventory()\n\t{\n\t\tAddComponent<ItemComponent>(new object[1] { ItemComponent.SimInventoryItem });\n\t}\n}',
+      'public class TestDesktop : TestPc { }', 'public class TestLaptop : TestPc {\n\tpublic override void OnStartup()\n\t{\n\t\tAddPcInventory();\n\t}\n}']);
+    assert.deepEqual([...cls].sort(), ['TestBear', 'TestLaptop', 'TestToyBase'], 'seed class + derived; a helper add counts only for its callers (laptop, not desktop/base); not the table');
     setInventoriable(cls);
     const bear = ix2.byKey.get(keyOf(T.OBJD, 0, 0x592n))!;
     assert.equal(scriptClass(ix2, bear), 'Sims3.Gameplay.Objects.TestBear');

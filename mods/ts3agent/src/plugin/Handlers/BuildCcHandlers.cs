@@ -21,27 +21,30 @@ namespace Ts3Agent
         // (the cc-synth set's manifest items with inventoriable: true, tools/cc-gen.ts --kind inv), as cas_pool for CAS parts;
         // sent in chunks, kept until clear or a reload. in_catalogue: how many of them the Buy catalogue lists now.
         static readonly Dictionary<ulong, bool> sInvPool = new Dictionary<ulong, bool>();
+        static readonly Dictionary<ulong, bool> sInvRefused = new Dictionary<ulong, bool>();  // pool products a Sim inventory refused: out for the session
         static object InvPool(Args a)
         {
-            if (a.Bool("clear", false)) sInvPool.Clear();
+            if (a.Bool("clear", false)) { sInvPool.Clear(); sInvRefused.Clear(); }
             if (a.Has("add")) foreach (object o in a.List("add")) sInvPool[ParseKey(Convert.ToString(o)).InstanceId] = true;
             Dictionary<string, object> r = Util.Obj();
             r["pool"] = sInvPool.Count;
             r["in_catalogue"] = InvPoolProducts().Count;
+            r["refused"] = sInvRefused.Count;
             return r;
         }
 
         static List<BuildBuyProduct> InvPoolProducts()
         {
             List<BuildBuyProduct> list = new List<BuildBuyProduct>();
-            foreach (BuildBuyProduct p in SortedCatalog()) if (sInvPool.ContainsKey(p.ProductResourceKey.InstanceId)) list.Add(p);
+            foreach (BuildBuyProduct p in SortedCatalog()) if (sInvPool.ContainsKey(p.ProductResourceKey.InstanceId) && !sInvRefused.ContainsKey(p.ProductResourceKey.InstanceId)) list.Add(p);
             return list;
         }
 
         // buy_object {pool: true, sim_inventory: true, n, nth?, sim?}: STRESS (labelled, not a player flow), free: one object of
         // each of the n distinct pool products nth .. nth+n-1 (catalogue order by key) straight into the Sim's inventory, so the
-        // steps of one cycle (nth 0, 25, 50, 75) never repeat a product. Fails when the pool has fewer products than asked
-        // and when the inventory refuses any (the objects it took stay tracked for remove_objects).
+        // steps of one cycle (nth 0, 25, 50, 75) never repeat a product. A product the inventory refuses (TryToAdd false) leaves
+        // the pool for the session and the next unused one takes its place, so later nth still index distinct products; fails
+        // only when the usable pool runs out (the objects it took stay tracked for remove_objects).
         static object BuyFromInvPool(Args a)
         {
             if (!a.Bool("sim_inventory", false)) throw new McpException("pool: only with sim_inventory");
@@ -53,20 +56,29 @@ namespace Ts3Agent
             Sim s = a.Has("sim") ? Util.FindSim(a, "sim") : Util.ActiveSim();
             int added = 0;
             List<string> refused = new List<string>();
-            for (int i = nth; i < nth + n; i++)
+            for (int i = nth; i < c.Count && added < n; i++)
             {
                 GameObject g = GlobalFunctions.CreateObjectOutOfWorld(c[i].ProductResourceKey) as GameObject;
-                if (g == null || !s.Inventory.TryToAdd(g)) { if (g != null) g.Destroy(); refused.Add(c[i].CatalogName); continue; }
+                if (g == null || !s.Inventory.TryToAdd(g))
+                {
+                    if (g != null) g.Destroy();
+                    sInvRefused[c[i].ProductResourceKey.InstanceId] = true;
+                    refused.Add(c[i].CatalogName);
+                    continue;
+                }
                 CreatedObjects().Add(g.ObjectId.Value);  // remove_objects takes them out again
                 added++;
             }
-            if (refused.Count > 0)
-                throw new McpException(s.FullName + "'s inventory refused " + refused.Count + " of " + n + " pool products (added " + added + "): " + string.Join(", ", refused.GetRange(0, Math.Min(3, refused.Count)).ToArray()));
+            if (added < n)
+                throw new McpException(s.FullName + "'s inventory: pool ran out of usable distinct products, added " + added + " of " + n + " from #" + nth + " (refused now " + refused.Count + ", session " + sInvRefused.Count + "): " + string.Join(", ", refused.GetRange(0, Math.Min(3, refused.Count)).ToArray()));
             Dictionary<string, object> r = Util.Obj();
             r["sim"] = s.FullName;
             r["added"] = added;
             r["first"] = nth;
-            r["pool_products"] = c.Count;
+            r["pool_products"] = c.Count - refused.Count;
+            r["refused"] = refused.Count;
+            r["refused_session"] = sInvRefused.Count;
+            if (refused.Count > 0) r["refused_names"] = refused.GetRange(0, Math.Min(10, refused.Count));
             return r;
         }
 
