@@ -715,6 +715,88 @@
       "what": "docs/67 §21: steady-state Frida crash, AllocSites stale module AVs, edittown game bin",
       "at": "2026-10-26T04:57:47.267Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-366",
+      "kind": "ledger",
+      "from": 366,
+      "to": 366,
+      "by": "unseenfb",
+      "what": "unseen-sim fallback (docs/202)",
+      "at": "2026-10-26T05:25:05.550Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa4cfeee1f92bf047"
+    },
+    {
+      "id": "fixes-303",
+      "kind": "fixes",
+      "from": 303,
+      "to": 312,
+      "by": "unseenfb",
+      "what": "UnseenFallback.cs unseenfbstuck / unseenfbplan / unseenfbteleport (docs/202)",
+      "at": "2026-10-26T05:25:05.758Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa4cfeee1f92bf047"
+    },
+    {
+      "id": "native-v138",
+      "kind": "native",
+      "version": 138,
+      "from": 21344,
+      "to": 21391,
+      "by": "unseenfb",
+      "what": "docs/202 [UnseenFallback] plan deadline for unseen Sims (unseenfb.cpp)",
+      "at": "2026-10-26T05:25:05.975Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa4cfeee1f92bf047"
+    },
+    {
+      "id": "fixes-313",
+      "kind": "fixes",
+      "from": 313,
+      "to": 322,
+      "by": "unseenfb-d",
+      "what": "docs/202 §3.5-§3.6 D / D-arrive / D-leave (unseenfbpre, unseenfbarrive, unseenfbleave)",
+      "at": "2026-10-26T06:23:42.627Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-d"
+    },
+    {
+      "id": "fixes-323",
+      "kind": "fixes",
+      "from": 323,
+      "to": 325,
+      "by": "unseenfb-c",
+      "what": "docs/202 C1-C4 unseenfbsites push: lists pushed, ids pushed, pushes refused",
+      "at": "2026-10-26T06:28:04.461Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-c"
+    },
+    {
+      "id": "native-v139",
+      "kind": "native",
+      "version": 139,
+      "from": 21392,
+      "to": 21567,
+      "by": "unseenfb-c",
+      "what": "docs/202 C1-C4 [UnseenFallback] site fallbacks ufc*",
+      "at": "2026-10-26T06:28:10.311Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-c"
+    },
+    {
+      "id": "fixes-326",
+      "kind": "fixes",
+      "from": 326,
+      "to": 327,
+      "by": "unseenfb-d",
+      "what": "docs/202 §3.5 D: no-verdict skips, verdicts filled from normal plans",
+      "at": "2026-10-26T06:44:54.408Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-d"
+    },
+    {
+      "id": "ledger-367",
+      "kind": "ledger",
+      "from": 367,
+      "to": 367,
+      "by": "unseenfb-c",
+      "what": "docs/202 §3.4 C1-C4 site fallbacks (unseenfb-c)",
+      "at": "2026-10-26T06:57:25.829Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-c"
     }
   ]
 }
