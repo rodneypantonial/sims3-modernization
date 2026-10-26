@@ -1359,6 +1359,13 @@ static void TestFallback() {
         assert(Uf(kH1, 2) == 1 && Uf(kH1, 2) == 0);  // once
         // sync deadline: ufUs, or a smaller PlanDeadlineMs; exempt (< 0) and none (0) take ufUs
         assert(UfSyncUs(0) == 120000 && UfSyncUs(-1) == 120000 && UfSyncUs(80000) == 80000 && UfSyncUs(300000) == 120000);
+        // player setting clamp: ini and runtime (unseenfbus) values outside [50, 175] ms
+        assert(UfClampMs(120) == 120 && UfClampMs(10) == 50 && UfClampMs(-5) == 50 && UfClampMs(176) == 175 && UfClampMs(5000) == 175);
+        k.ufUs = 900000;
+        assert(UfUs() == 175000 && UfSyncUs(0) == 175000 && UfSyncUs(80000) == 80000);
+        k.ufUs = 0;
+        assert(UfUs() == 50000);
+        k.ufUs = 120000;
         t_pdHitLast = true;
         u8 res[0x40] = {};
         *(DWORD*)res = 2;  // failed

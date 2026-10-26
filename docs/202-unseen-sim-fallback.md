@@ -71,7 +71,7 @@ Every exit answers "no path" the way the game's own no-path exit does, so the pl
 
 **Not marked:** plans inside a stuck check (`sStuckIn`), our own route checks (`sInOwnCheck`: SafeSpot verdicts), `Sim.IsPointInLotSafelyRoutable` (its "false" would send the game to its safe-location logic), non-Sim followers (cars, boats: their driver Sim's rule applies to the driver's plans only), pets and horses.
 
-Default `DeadlineMs` 120 (clamped 50-1000): with the measured overrun of the cut exits (docs/197: probe jobs cut at 300 ended at 303-395 ms, so up to ~100 ms late) a cut event stays under ~220 ms [inferred], under 300 with margin. 150 is the upper end of the brief's range; 120 leaves room for the overrun.
+Default `DeadlineMs` 120, a player setting clamped to [50, 175] ms at load and on every use (also when a test writes `unseenfbus` at runtime; a clamped ini value logs `unseenfb: DeadlineMs=<v> (clamped from <raw>)` once; docs/PLAYERS.md): with the measured overrun of the cut exits (docs/197: probe jobs cut at 300 ended at 303-395 ms, so up to ~100 ms late) a cut event stays under ~220 ms [inferred], under 300 with margin. 150 is the upper end of the brief's range; 120 leaves room for the overrun.
 
 ### 3.2 Recovery (built, phase A)
 

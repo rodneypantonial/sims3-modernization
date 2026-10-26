@@ -14,13 +14,21 @@
 // shortcut: one mark slot; a nested plan of another route marked inside the marked plan's callbacks takes it (the outer
 // plan then runs uncut). Upgrade to a per-handle table if ufMarks >> ufSync + ufJobs in game.
 
+// docs/202: DeadlineMs is a player setting, kept in [50, 175] ms (higher would let one cut plus its overrun pass 300 ms)
+static const int kUfMinMs = 50, kUfMaxMs = 175;
+static int UfClampMs(int ms) { return ms < kUfMinMs ? kUfMinMs : ms > kUfMaxMs ? kUfMaxMs : ms; }
+
 static void ReadUnseenFallback(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
     g_ufIni = Clamp(GetPrivateProfileIntW(L"UnseenFallback", L"Enabled", 0, ini), 0, 1);
-    const int ms = GetPrivateProfileIntW(L"UnseenFallback", L"DeadlineMs", 120, ini);
-    k.ufUs = Clamp(ms, 50, 1000) * 1000;
+    const int raw = GetPrivateProfileIntW(L"UnseenFallback", L"DeadlineMs", 120, ini);
+    const int ms = UfClampMs(raw);
+    k.ufUs = ms * 1000;
+    if (ms != raw) Log("unseenfb: DeadlineMs=%d (clamped from %d)", ms, raw);
     if (g_ufIni) Log("unseen fallback: Enabled=1 DeadlineMs=%ld", k.ufUs / 1000);
 }
+// the deadline in use (us): ufUs as the harness may have written it (unseenfbus), clamped the same way
+static LONG UfUs() { return UfClampMs(ts3native_counters.ufUs / 1000) * 1000; }
 
 // after PdInstallAt (InstallPlanDeadline): needs at least one search exit and the route IC hooks ([RouteAsync])
 static void UfInstalled() {
@@ -33,7 +41,7 @@ static void UfInstalled() {
 
 static bool UfOn() {
     const Ts3nCounters& k = ts3native_counters;
-    return k.ufMode == 1 && k.ufUs > 0 && (k.ufReady & 6) && (k.ufReady & 8);
+    return k.ufMode == 1 && (k.ufReady & 6) && (k.ufReady & 8);
 }
 
 static u8 UfMsg(DWORD handle, DWORD lo) {
@@ -65,7 +73,7 @@ static bool UfTake(DWORD handle) {
 
 // SyncIc: the deadline of a marked sync IC (us), 0 = none of its own (nested in an open session: that one's deadline applies)
 static LONG UfSyncUs(LONG pd) {
-    const LONG uf = ts3native_counters.ufUs;
+    const LONG uf = UfUs();
     if (t_pd.open) return 0;
     return pd > 0 && pd < uf ? pd : uf;
 }

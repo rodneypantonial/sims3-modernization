@@ -2486,6 +2486,7 @@ static __declspec(thread) bool t_ufSess, t_pdHitLast;
 static __declspec(thread) LONG t_ufJob;
 static bool UfTake(DWORD handle);
 static LONG UfSyncUs(LONG pd);
+static LONG UfUs();
 static void UfSyncEnd(DWORD handle, const u8* out, LONG us);
 static void UfJobEnd(AsyncJob* j, bool capped, LONG us);
 static u8 UfMsg(DWORD handle, DWORD lo);
@@ -3108,8 +3109,11 @@ static void ServeAsync() {
         t_scProbe = kdUs < 0 && j->probe && !j->fb && k.pdUs > 0 ? 1 : 0;
         t_fbCapUs = kdUs >= 0 ? kdUs : j->fb && k.fbjcMode == 1 ? k.fbjcCapUs : t_scProbe ? k.pdUs : 0;
         // docs/202 [UnseenFallback]: an unseen Sim's route (MARK before START) gets ufUs, or the smaller deadline it already had
-        t_ufJob = j->uf && k.ufMode == 1 && k.ufUs > 0 ? 1 : 0;
-        if (t_ufJob) t_fbCapUs = t_fbCapUs && t_fbCapUs < k.ufUs ? t_fbCapUs : k.ufUs;
+        t_ufJob = j->uf && k.ufMode == 1 ? 1 : 0;
+        if (t_ufJob) {
+            const LONG ufUs = UfUs();  // unseenfb.cpp: clamped to [50, 175] ms however it was set
+            t_fbCapUs = t_fbCapUs && t_fbCapUs < ufUs ? t_fbCapUs : ufUs;
+        }
         t_fbDeadline = t_fbCapUs ? t0.QuadPart + (LONGLONG)t_fbCapUs * g_qpf.QuadPart / 1000000 : 0;
         t_jobT0 = j->fb || t_scProbe || kdUs > 0 || t_ufJob ? t0.QuadPart : 0;
         t_jobCapAt = 0;
