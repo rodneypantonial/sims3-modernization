@@ -103,17 +103,20 @@
     },
     {
       "id": "bp-cc-edittown",
-      "note": "Edit Town lot cycles (repro et-lot-cycle, agent et_lot_cycle) with the CC set loaded. Pass: cycles_done 5, placed true each cycle, back in live mode, 5 x et-empty marks. Read: et-full / et-empty per cycle.",
-      "asi": "game-copy/ts3native.asi.rctrim",
+      "note": "Edit Town lot cycles (repro et-lot-cycle, agent et_lot_cycle) with the CC set loaded. Pass: cycles_done 5, placed true each cycle, back in live mode, 5 x et-empty marks. Read: et-full / et-empty per cycle. Since 2026-10-26: asi game-copy/ts3native.asi.allocsites (0.36.82, docs/201, includes memlite/rctrim/memexp; [MemDiag] AllocSites=1 at 1 in 64 attributes native growth per call site, read with node tools/memory-report.ts <log> section native call sites; ResourceCache trim, SqrtHeapLimit and TypeGrowth off).",
+      "asi": "game-copy/ts3native.asi.allocsites",
+      "ini": { "MemDiag.AllocSites": 1, "MemDiag.AllocSitesSample": 64 },
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,
       "noiseCheck": false,
       "ccSet": "game-copy/cc-synth/cc-2k",
       "logRequire": {
+        "^alloc sites on \\(TEST-RUN TOOL, docs/201\\): EA heap hooks 4/4, ntdll hooks [45]": 1,
         "^diag: mem #\\d+ mark ev=et-empty ": 5
       },
       "logForbid": {
         "^FAIL\\b": 0,
+        "^SKIP alloc sites": 0,
         "^diag: mem(sus)? .*=[-\\d.]+! ": 0,
         "[\\\\/]Users[\\\\/][^<]": 0
       },
