@@ -103,8 +103,8 @@
     },
     {
       "id": "bp-cc-edittown",
-      "note": "Edit Town lot cycles (repro et-lot-cycle, agent et_lot_cycle) with the CC set loaded. Pass: cycles_done 5, placed true each cycle, back in live mode, 5 x et-empty marks. Read: et-full / et-empty per cycle. Since 2026-10-26: asi game-copy/ts3native.asi.allocsites5 (0.36.87 = 0.36.86 v4 + docs/67 §21 stale module fix; before allocsites3 0.36.85; docs/201, includes memlite/rctrim/memexp; [MemDiag] AllocSites=1 at 1 in 64 attributes native growth per call site, read with node tools/memory-report.ts <log> section native call sites; ResourceCache trim, SqrtHeapLimit and TypeGrowth off).",
-      "asi": "game-copy/ts3native.asi.allocsites5",
+      "note": "Edit Town lot cycles (repro et-lot-cycle, agent et_lot_cycle) with the CC set loaded. Pass: cycles_done 5, placed true each cycle, back in live mode, 5 x et-empty marks. Read: et-full / et-empty per cycle. Since 2026-10-26: asi game-copy/ts3native.asi.allocsites6 (0.36.88 = 0.36.86 v4 + docs/67 §21 stale module fix + docs/201 §15 load deadlock fix; before allocsites3 0.36.85; docs/201, includes memlite/rctrim/memexp; [MemDiag] AllocSites=1 at 1 in 64 attributes native growth per call site, read with node tools/memory-report.ts <log> section native call sites; ResourceCache trim, SqrtHeapLimit and TypeGrowth off).",
+      "asi": "game-copy/ts3native.asi.allocsites6",
       "ini": { "MemDiag.AllocSites": 1, "MemDiag.AllocSitesSample": 64 },
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,

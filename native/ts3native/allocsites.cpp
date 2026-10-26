@@ -23,13 +23,13 @@
 // leaves no ebp chain; a stale return address in an uninitialised local can be picked up].
 // No allocation inside a hook: fixed tables reserved at install (sites 16384, sampled blocks 256 stripes x 1024, regions
 // 16384), per-stripe try-locks with a bounded spin (a suspended holder - Boehm stop-the-world - costs a dropped record,
-// never a hang), a per-thread reentrancy flag.
+// never a hang), a per-thread reentrancy flag in a thread-id table (no TLS: docs/201 §15). Nothing a hook calls takes a
+// lock or allocates (only VirtualQuery, GetProcessId, QueryPerformanceCounter: system calls without user-mode locks).
 
 static bool g_asOn;
 static DWORD g_asShift = 26;  // sampled when (hash >> g_asShift) == 0: 1 in 2^(32 - shift); 26 = 1 in 64
 static DWORD g_asN = 64;
 static int g_asTop = 12;
-static DWORD g_asTls = TLS_OUT_OF_INDEXES;
 static const DWORD kAsBig = 64 * 1024;
 // code ranges (the host selftest points them at its own image)
 static DWORD g_asTextLo = 0x00401000, g_asTextHi = 0x00F95000, g_asExeBase = 0x00400000;
@@ -86,13 +86,28 @@ static bool AsLock(volatile LONG* l) {
 }
 static void AsUnlock(volatile LONG* l) { InterlockedExchange(l, 0); }
 
-// reentrancy: our own code below never allocates, but a hooked call made while recording must not record again
+// reentrancy: our own code below never allocates, but a hooked call made while recording must not record again.
+// Not a TLS slot (0.36.82-0.36.87): the game's TlsAlloc indexes are >= 64, and TlsSetValue on such an index allocates the
+// thread's expansion array from the process heap under the PEB lock on the thread's first use. The hooks run inside
+// NtAllocateVirtualMemory, which the NT heap calls with its heap lock held: heap lock -> PEB lock here against PEB lock ->
+// heap lock in any other thread's first TlsSetValue = deadlock at load (docs/201 §15, verified by a probe). Instead the
+// threads now inside our code are thread ids in a small lock-free table: no allocation, no lock, no system call.
+static volatile LONG g_asIn[256];
+static int AsInHome() { return (int)(((DWORD)__readfsdword(0x24) * 2654435761u) >> 24); }  // TEB ClientId.UniqueThread
 static bool AsEnter() {
-    if (g_asTls == TLS_OUT_OF_INDEXES || TlsGetValue(g_asTls)) return false;
-    TlsSetValue(g_asTls, (void*)1);
-    return true;
+    const LONG tid = (LONG)__readfsdword(0x24);
+    const int h = AsInHome();
+    for (int i = 0; i < 32; i++) if (g_asIn[(h + i) & 255] == tid) return false;  // a thread holds at most one slot, within 32 of home
+    for (int i = 0; i < 32; i++)
+        if (!g_asIn[(h + i) & 255] && !InterlockedCompareExchange(&g_asIn[(h + i) & 255], tid, 0)) return true;
+    InterlockedIncrement(&g_asBusy);  // 32 threads inside at once on one run of slots: the record is dropped
+    return false;
 }
-static void AsLeave() { TlsSetValue(g_asTls, NULL); }
+static void AsLeave() {
+    const LONG tid = (LONG)__readfsdword(0x24);
+    const int h = AsInHome();
+    for (int i = 0; i < 32; i++) if (g_asIn[(h + i) & 255] == tid) { InterlockedExchange(&g_asIn[(h + i) & 255], 0); return; }
+}
 
 static int AsSiteOf(DWORD f0, DWORD f1, LONG kind) {
     DWORD h = (f0 * 2654435761u) ^ (f1 * 0x85EBCA6Bu) ^ (DWORD)kind * 0x9E3779B9u;
@@ -529,13 +544,12 @@ static void AsUnhookAll() {  // original bytes back, newest first (host selftest
 static DWORD g_asMemBase;  // our own tables (made before the hooks: shown as an untracked row, owner ts3native-allocsites)
 static bool AsInit() {
     if (g_asSite) return true;
-    g_asTls = TlsAlloc();
     const SIZE_T bytes = sizeof(AsSite) * kAsSites + sizeof(AsBlk) * kAsStripes * kAsPerStripe + sizeof(LONG) * kAsStripes +
                          sizeof(AsRgn) * kAsRgns * 2 + (sizeof(LONG64) + sizeof(LONG)) * kAsTags * kAsSites;
     u8* m = (u8*)VirtualAlloc(NULL, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     g_asMemBase = (DWORD)(uintptr_t)m;
     g_asTramp = (u8*)VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
-    if (!m || !g_asTramp || g_asTls == TLS_OUT_OF_INDEXES) return false;
+    if (!m || !g_asTramp) return false;
     g_asSite = (AsSite*)m, m += sizeof(AsSite) * kAsSites;
     g_asBlk = (AsBlk*)m, m += sizeof(AsBlk) * kAsStripes * kAsPerStripe;
     g_asStripeLock = (volatile LONG*)m, m += sizeof(LONG) * kAsStripes;
