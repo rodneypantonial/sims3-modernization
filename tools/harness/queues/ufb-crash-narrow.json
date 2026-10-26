@@ -25,7 +25,8 @@
         "GcThreadCheck.Enabled": 1,
         "CrashForensics.Light": 1,
         "GcRootCheck.Enabled": 1,
-        "GcRootCheck.TailWatch": 1
+        "GcRootCheck.TailWatch": 1,
+        "ArenaGuard.Enabled": 1
       },
       "run": {
         "profile": {
@@ -71,7 +72,8 @@
         "CrashForensics.Light": 1,
         "GcRootCheck.Enabled": 1,
         "GcRootCheck.RestoreDesc": 1,
-        "GcRootCheck.TailWatch": 1
+        "GcRootCheck.TailWatch": 1,
+        "ArenaGuard.Enabled": 1
       },
       "run": {
         "profile": {
@@ -160,7 +162,8 @@
         "HitchAttr.Holders": 1,
         "GcThreadCheck.Enabled": 1,
         "CrashForensics.Light": 1,
-        "GcRootCheck.Enabled": 1
+        "GcRootCheck.Enabled": 1,
+        "ArenaGuard.Enabled": 1
       },
       "run": {
         "profile": {
