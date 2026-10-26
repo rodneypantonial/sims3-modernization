@@ -1,4 +1,4 @@
-// Crash S fix and writer watch (docs/67 §22.7, ts3native 0.36.100). Included by ts3native.cpp after watchpt.cpp (CrStack).
+// Crash S fix and writer watch (docs/67 §22.7, ts3native 0.36.100; filtered watch §22.8, 0.36.101). Included by ts3native.cpp after watchpt.cpp (CrStack).
 //
 // 0.36.99 caught it: 184 stopped marks saw interpreter arena chunks whose last word (EA's GC descriptor, 0xE50DE0 puts it at
 // chunk + 0x7FC) and the 3 words before were 0; a chunk marked by descriptor 0 scans none of its frames, so the GC frees
@@ -17,11 +17,14 @@
 // fills the pool; chunks that already exist keep end + 0x7FC and are GC_free'd instead of pooled when released (logged).
 //
 // [GcRootCheck] TailWatch=1 (needs Enabled=1, logging only): names the writer. The method-entry bump 0xE563B2 jumps to
-// AtBump; a frame that leaves < 16 bytes before c[1] arms DR0-DR3 (4 x 4-byte write watch) on [c[1], c[1]+16) of that chunk
-// on the sim thread (a RaiseException our vectored handler answers by setting the debug registers in the context). A
-// write there is past every frame of that chunk: "arena tail watch: hit" with the writer's eip, value, the armed frame's
-// method and its four area sizes, the interpreter frame now and the script stack. Re-armed only when another chunk's frame
-// comes near its end.
+// AtBump; a frame that leaves < 16 bytes before c[1] arms DR0 on c[1] (the descriptor) and DR1 on c[1]+4 of that chunk on
+// the sim thread (a RaiseException our vectored handler answers by setting the debug registers in the context). Re-armed
+// only when another chunk's frame comes near its end.
+// 0.36.101 (docs/67 §22.8): data breakpoints trap AFTER the write, so a hit's eip is the next instruction. The 0.36.100 run's
+// 16 lines (0xE563D3, 0xE54453, 0xD71A06/14/85/8C at end+4 / end+12) were all EA writing the ADJACENT chunk's header
+// (chunks are 0x800 apart: end+4 = next c[0] top, end+12 = next c[2] link): 0xE563D1 add [chunk],size (bump),
+// 0xE54451 mov [chunk],base (pop), arena 0xD71A03/0xD71A12/0xD71A83/0xD71A85. Those are legal and filtered (counted only).
+// Any other write to end+0 or end+4 is logged once per distinct (eip, armed method), up to 64, and counted per eip.
 
 static const DWORD AT_PAD = 0x40;
 static const DWORD AT_ARM_CODE = 0xE0415441;  // RaiseException code our handler answers (XcptLog skips it)
@@ -53,12 +56,22 @@ static bool AtApplyPad(u8* (*at)(DWORD va)) {
 static u8* AtGameVa(DWORD va) { return (u8*)(uintptr_t)va; }
 
 // --- TailWatch ---
-static volatile LONG g_atNear, g_atArms, g_atHits, g_atHitLines;
+static volatile LONG g_atNear, g_atArms, g_atHits, g_atHitLines, g_atHdr, g_atDistOver;
 static DWORD g_atArmChunk, g_atArmAddr, g_atArmRm, g_atArmBase, g_atArmEnd;
 static DWORD g_atLastEip, g_atLastAddr;  // selftest
 static PVOID g_atVeh;
 static DWORD g_atBack = 0x00E563BF, g_atSlow = 0x00E563D5;
-static const DWORD AT_DR7 = 0xDDDD0055;  // L0-L3, each R/W 01 (write) LEN 11 (4 bytes)
+static const DWORD AT_DR7 = (0xDDu << 16) | 5;  // L0, L1, each R/W 01 (write) LEN 11 (4 bytes)
+static const int AT_DIST = 64;
+struct AtDist { DWORD eip, rm, off; LONG n; };
+static AtDist g_atDist[AT_DIST];  // sim thread only (DRs are armed there), no lock
+static LONG g_atDistN;
+
+// trap eip (one past the write) of EA's own writes to the next chunk's header: end+4 = its top, end+12 = its link
+static bool AtHeaderWriter(DWORD eip, DWORD off) {
+    if (off != 4) return false;
+    return (eip >= 0x00D71900 && eip < 0x00D71C00) || eip == 0x00E563D3 || eip == 0x00E54453;
+}
 
 static void AtArm(DWORD addr) {  // DR0-DR3 = [addr, addr+16) on this thread, 0 = disarm
     g_atArmAddr = addr;
@@ -104,19 +117,27 @@ static LONG CALLBACK AtVeh(EXCEPTION_POINTERS* e) {
     const DWORD code = e->ExceptionRecord->ExceptionCode;
     if (code == AT_ARM_CODE) {
         const DWORD a = g_atArmAddr;
-        c->Dr0 = a, c->Dr1 = a ? a + 4 : 0, c->Dr2 = a ? a + 8 : 0, c->Dr3 = a ? a + 12 : 0;
+        c->Dr0 = a, c->Dr1 = a ? a + 4 : 0, c->Dr2 = c->Dr3 = 0;
         c->Dr6 = 0;
         c->Dr7 = (c->Dr7 & 0x0000FF00) | (a ? AT_DR7 : 0);
         c->ContextFlags |= CONTEXT_DEBUG_REGISTERS;
         return EXCEPTION_CONTINUE_EXECUTION;
     }
     if (code != EXCEPTION_SINGLE_STEP || !g_atArmAddr || !(c->Dr6 & 0xF) || c->Dr0 != g_atArmAddr) return EXCEPTION_CONTINUE_SEARCH;
-    const DWORD dr[4] = {c->Dr0, c->Dr1, c->Dr2, c->Dr3};
-    for (int i = 0; i < 4; i++) {
+    const DWORD dr[2] = {c->Dr0, c->Dr1};
+    for (int i = 0; i < 2; i++) {
         if (!(c->Dr6 & (1u << i))) continue;
+        const DWORD off = dr[i] - g_atArmEnd;
+        if (AtHeaderWriter(c->Eip, off)) { g_atHdr++; continue; }
         InterlockedIncrement(&g_atHits);
         g_atLastEip = c->Eip, g_atLastAddr = dr[i];
-        if (InterlockedIncrement(&g_atHitLines) <= 16) AtHitLine(c, dr[i]);
+        LONG k = 0;
+        while (k < g_atDistN && !(g_atDist[k].eip == c->Eip && g_atDist[k].rm == g_atArmRm)) k++;
+        if (k < g_atDistN) { g_atDist[k].n++; continue; }
+        if (k == AT_DIST) { g_atDistOver++; continue; }
+        g_atDist[k] = {c->Eip, g_atArmRm, off, 1};
+        g_atDistN++;
+        if (InterlockedIncrement(&g_atHitLines) <= AT_DIST) AtHitLine(c, dr[i]);
     }
     c->Dr6 = 0;  // stays armed: data breakpoints are traps (no RF needed)
     return EXCEPTION_CONTINUE_EXECUTION;
@@ -171,7 +192,8 @@ static bool ApplyArenaTailWatch(const wchar_t* ini) {
     *(DWORD*)(j + 1) = (DWORD)(uintptr_t)AtBump - (0x00E563B2 + 5);
     memset(j + 5, 0x90, 8);
     if (!Write(site, j, sizeof(j))) { Log("FAIL arena tail watch: write 0xE563B2"); return false; }
-    Log("OK   arena tail watch: method-entry bump 0xE563B2 -> AtBump; DR0-DR3 on [end, end+16) of a chunk whose new frame leaves < 16 bytes (sim thread)");
+    Log("OK   arena tail watch: method-entry bump 0xE563B2 -> AtBump; DR0 on end (descriptor), DR1 on end+4 of a chunk whose new frame leaves < 16 "
+        "bytes (sim thread); EA's next-chunk header writes filtered");
     return true;
 }
 
@@ -191,5 +213,16 @@ static bool ApplyArenaTail(const wchar_t* ini) {
 
 static void AtLogCounters() {
     if (!g_atPadOn && !g_atVeh) return;
-    Log("arena tail: pad %s; watch near-end frames %ld, arms %ld, hits %ld", g_atPadOn ? "on" : "off", g_atNear, g_atArms, g_atHits);
+    char per[400] = "";
+    int used = 0;
+    for (LONG k = 0; k < g_atDistN && used < (int)sizeof(per) - 40; k++) {  // per eip (entries of one eip summed)
+        bool seen = false;
+        for (LONG j = 0; j < k; j++) seen = seen || g_atDist[j].eip == g_atDist[k].eip;
+        if (seen) continue;
+        LONG n = 0;
+        for (LONG j = k; j < g_atDistN; j++) if (g_atDist[j].eip == g_atDist[k].eip) n += g_atDist[j].n;
+        used += sprintf_s(per + used, sizeof(per) - used, " %08lX=%ld", g_atDist[k].eip, n);
+    }
+    Log("arena tail: pad %s; watch near-end frames %ld, arms %ld, hits %ld (distinct %ld, past 64 %ld; per eip%s), next-chunk header writes %ld",
+        g_atPadOn ? "on" : "off", g_atNear, g_atArms, g_atHits, g_atDistN, g_atDistOver, used ? per : " -", g_atHdr);
 }
