@@ -110,6 +110,7 @@
     },
     {
       "id": "sv-plandeadline-soak",
+      "routingFailFast": {"ms": 300, "scope": "all"},
       "note": "TIMING soak of [RouteAsync] PlanDeadlineMs=300 (docs/164 §7; bp-plandeadline-ab = ship-on, pdHit 32 / pdHitOk 0), first natural run: SV 45 min natural play (autopilot, camera untouched, no repro; SV has the multi-second failing NoStart/Foreign sync plans), pd2 asi (0.36.78: kinddl + docs/164 §7.8 sync-path exemptions) at release defaults plus PlanDeadlineMs only (FailMemo off: one switch under test), light tools as natural-shipped. Pass: no crash, 0 watchdog lines, pdCutSc 0 (tripwire: a cut session that held a stuck-check last round, docs/164 §7.8), no Sim stuck at the end. Read: pdHit / pdHitOk (info only: past the deadline yet succeeded = nothing cut, not a behaviour change) / pdHitUs / pdLateMaxUs / pdOwnExempt / pdExemptSc, route failures (route_replan rows, pdHit - pdHitOk), hitch-ab.ts --causes for sync-plan-led >= 300 / >= 1000 ms vs v0.1.4 SV (docs/161).",
       "asi": "game-copy/ts3native.asi.unseenfb-all2",
       "releaseDefaults": true,
@@ -132,6 +133,7 @@
     },
     {
       "id": "ip-v020-routing-31",
+      "routingFailFast": {"ms": 300, "scope": "unseen"},
       "note": "TIMING, combined v0.2.0 routing set, IP 31 min natural play (autopilot, camera untouched, no repro), pd2 asi (0.36.78: kinddl + docs/164 §7.8 sync-path exemptions) at release defaults plus: KindDeadlines=1 (docs/197), PlanDeadlineMs=300 (docs/164 §7), FallbackAsync=1 with what docs/134 §10.5 / §11.3 require for it to ship (FbJobCapMs=300 + FbJobDeadline=1: a foreign job is cut at 300 ms incl. cell A* / water; KindDeadlines replaces both for jobs while on, sync plans keep PlanDeadlineMs), OwnJobWait counters; light tools as natural-shipped. Pass: no crash, 0 watchdog lines, kdReady 1, pdCutSc 0 (docs/164 §7.8 tripwire; pdHitOk is info only), no Sim stuck at the end. Read: stuck Sims; failed plans (route_replan rows, kdAfterFail / (kdAfterOk + kdAfterFail), kdUncutOk, pdHit - pdHitOk, fbjcCapped); kd* per kind ('route kind deadlines' minute line, 'capped (KindDeadlines)' lines); TS3_REPO=<main checkout> node tools/harness/hitch-ab.ts --causes untested-v020-<date>-ip-v020-routing-31 vs natural-shipped ip-shipped-31 (10.5 >= 300 ms per 10 min): >= 300 / >= 1000 per 10 min, p99 / p99.9 / max, route-job-wait and sync-plan led counts.",
       "asi": "game-copy/ts3native.asi.unseenfb-all2",
       "releaseDefaults": true,
