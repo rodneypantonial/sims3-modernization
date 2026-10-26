@@ -175,7 +175,8 @@ namespace Ts3Agent
         // ceiling, vehicle or hidden object). Once the pet
         // arrives the guard adds a route discourage footprint on a hidden DynamicSlot (Route.AddDiscourageFootprint).
         // cancel: cancels the pet's interactions; the guard's Cleanup then removes the footprint and destroys the slot in the
-        // same script call (Remove, then Destroy: the case D dropped). state: guarding / area present, for an "until" step.
+        // same script call (Remove, then Destroy: the case D dropped). state: guarding / area present, for an "until" step;
+        // state with restart:true starts a new guard (new random target) when the pet has none queued.
         // ensure: base saves (spring-saves): with no pet in the household, a random adult dog joins it on the home lot and is
         // NOT tracked, so it stays in the save; returns pets (the household's pet count) for an "until" check.
         static object PetGuard(Args a)
@@ -206,8 +207,13 @@ namespace Ts3Agent
                 r["pet"] = pet.FullName;
                 return r;
             }
+            // state + restart: the guard is gone without its area (route close failed, lazy-pet nap, autonomy took over):
+            // start a new guard on a fresh random target, so an "until area" poll does not wait out a dead guard
+            bool restart = action == "state" && a.Bool("restart", false) && !(pet != null && pet.InteractionQueue.HasInteractionOfType(PetGuardSitutation.GuardObject.Singleton)); // queued counts: no restart loop while the old head exits
+            if (restart) action = "start";
             if (action == "start")
             {
+                r["restarted"] = restart;
                 GameObject target = a.Has("target") ? Util.FindObject(a, "target") : null;
                 if (target == null)
                 {
