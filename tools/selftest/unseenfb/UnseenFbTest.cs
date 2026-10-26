@@ -55,6 +55,44 @@ static class UnseenFbTest
         for (ulong s = 0; s < (ulong)UfLimiter.kMaxSims + 10; s++) b.Cut(s, 0, 0, 0, 5, "x");
         Check(b.Count <= UfLimiter.kMaxSims, "table bound");
 
+        // §5.6 C-site push cadence and verdict cache
+        Check(UnseenFallbackCore.SitesSleepTicks(0, 20, 500) == UnseenFallbackCore.kSleepDefault, "no rate: default sleep");
+        Check(UnseenFallbackCore.SitesSleepTicks(8, 20, 500) == 200, "speed 3: 8 ticks / 20 ms -> 200 ticks per 500 ms");
+        Check(UnseenFallbackCore.SitesSleepTicks(1, 1000, 500) == 1, "slow clock floors at 1");
+        Check(UnseenFallbackCore.SitesSleepTicks(1000, 1, 500) == UnseenFallbackCore.kSleepMax, "cap");
+        Check(UnseenFallbackCore.SitesSleepTicks(8, 20, -5) == 1, "late push: shortest sleep");
+        Check(!UnseenFallbackCore.SitesRecheck(0.5f, 100) && UnseenFallbackCore.SitesRecheck(1f, 100) && UnseenFallbackCore.SitesRecheck(0f, UnseenFallbackCore.kRecheckMs) && UnseenFallbackCore.SitesRecheck(0f, -1), "recheck rule");
+
+        // §5.7 E: loop detector (restart after a failed plan, same key, inside the window; flags once)
+        UfLoopDetector ld = new UfLoopDetector(750);
+        object i0 = new object();
+        Check(!ld.Note(1, "Eat@5", i0, true, 0) && !ld.Note(1, "Eat@5", i0, false, 10), "first instance, replans: no restart");
+        bool flagged = false;
+        for (int i = 1; i <= UfLoopDetector.kLoopRestarts; i++) { bool f = ld.Note(1, "Eat@5", new object(), true, 10 + i); Check(f == (i == UfLoopDetector.kLoopRestarts), "flag on restart " + i); flagged |= f; }
+        Check(flagged && !ld.Note(1, "Eat@5", new object(), true, 30), "flags once per streak");
+        UfLoopDetector ld2 = new UfLoopDetector(750);
+        ld2.Note(2, "K", new object(), false, 0);
+        for (int i = 0; i < 10; i++) Check(!ld2.Note(2, "K", new object(), false, i + 1), "restarts after successes are not a loop");
+        UfLoopDetector ld3 = new UfLoopDetector(750);
+        ld3.Note(3, "K", new object(), true, 0);
+        for (int i = 0; i < 3; i++) ld3.Note(3, "K", new object(), true, 1 + i);
+        Check(!ld3.Note(3, "K", new object(), true, 800) && ld3.Restarts(3) == 0, "window end starts over");
+        ld3.Note(3, "K", new object(), true, 801);
+        Check(!ld3.Note(3, "Other", new object(), true, 802) && ld3.Restarts(3) == 0, "other key starts over");
+        // §5.7 E: breaker scope (Sim side: unseen only; lot side: Rodney's lot rules) and the per-tick budget
+        Check(UfLoopBreakCore.SimFix(true, UnseenFallbackCore.kSeen) && !UfLoopBreakCore.SimFix(false, UnseenFallbackCore.kSeen), "sim fix: live + unseen");
+        foreach (int wy in new int[] { UnseenFallbackCore.kHousehold, UnseenFallbackCore.kActiveLot, UnseenFallbackCore.kOnScreen, UnseenFallbackCore.kNearViewers, UnseenFallbackCore.kHeld, UnseenFallbackCore.kSocialSeen })
+            Check(!UfLoopBreakCore.SimFix(true, wy), "sim fix refused for why " + wy);
+        Check(UfLoopBreakCore.LotFix(true, false, true, false, false, false), "lot fix: unseen own/community lot");
+        Check(!UfLoopBreakCore.LotFix(true, false, true, false, true, false), "never a lot the active household owns");
+        Check(!UfLoopBreakCore.LotFix(true, false, true, false, false, true), "never with a household member there or heading there");
+        Check(!UfLoopBreakCore.LotFix(true, false, true, true, false, false), "never a lot in view");
+        Check(!UfLoopBreakCore.LotFix(true, true, true, false, false, false) && !UfLoopBreakCore.LotFix(true, false, false, false, false, false) && !UfLoopBreakCore.LotFix(false, false, true, false, false, false), "world lot, other lot, out of live");
+        UfTickBudget tb = new UfTickBudget(UfLoopBreakCore.kObjectsPerTick);
+        int used = 0;
+        for (int i = 0; i < 10; i++) if (tb.Try(100)) used++;
+        Check(used == UfLoopBreakCore.kObjectsPerTick && tb.Try(101), "per-tick budget, resets next tick");
+
         // D (unseenfbpre, docs/202 §3.5): hold time, deny list, follow-up callers, in-transit table
         Check(UfPreCore.HoldMinutes(0f) == UfPreCore.kMinHoldMin, "hold floor");
         Check(System.Math.Abs(UfPreCore.HoldMinutes(100f) - 100f * UfPreCore.kDetour / UfPreCore.kWalkMPerSimMin) < 0.001f, "hold = distance x detour / speed");

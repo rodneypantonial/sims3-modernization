@@ -147,7 +147,7 @@ namespace Ts3Fixes
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[341]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[354]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -241,6 +241,8 @@ namespace Ts3Fixes
                 case "unseenfbpre": return Instantiator.kUnseenFallbackPre;
                 case "unseenfbarrive": return Instantiator.kUnseenFallbackArrive;
                 case "unseenfbleave": return Instantiator.kUnseenFallbackLeave;
+                case "unseenfbloopdet": return Instantiator.kUnseenFallbackLoopDetect;
+                case "unseenfbloopbreak": return Instantiator.kUnseenFallbackLoopBreak;
                 case "spotspread": return true;
                 default: return true;
             }

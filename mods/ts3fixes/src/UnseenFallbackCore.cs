@@ -26,6 +26,21 @@ namespace Ts3Fixes
 
         // 1 m destination cell, as RouteBackoff's BackoffKey
         public static int Cell(float f) { return (int)System.Math.Floor(f); }
+
+        // docs/202 §5.6 C-site push (UnseenFallbackSites.cs). Simulator.Sleep counts SimClock ticks (37.5 per sim-minute), and at
+        // speed 3 the clock moves ~8 ticks per iteration, so a fixed Sleep(5) woke every iteration (~42 pushes/s in v020-natural
+        // IP). The loop pushes every kPushMs of wall time and sizes its sleep from the tick rate it just saw.
+        public const int kPushMs = 500, kRecheckMs = 2000;
+        public const uint kSleepDefault = 5, kSleepMax = 2000;
+        public static uint SitesSleepTicks(long dTicks, int dMs, int wantMs)
+        {
+            if (dTicks <= 0 || dMs <= 0) return kSleepDefault;  // no rate yet (first wake, paused clock)
+            long t = dTicks * System.Math.Max(wantMs, 1) / dMs;
+            return t < 1 ? 1u : t > kSleepMax ? kSleepMax : (uint)t;
+        }
+        // a cached verdict is reused unless the Sim moved >= 1 m, the camera moved >= 1 m (cache cleared), or it is kRecheckMs old;
+        // ts3native re-tests frustum, reach and EA's on-screen byte at the wait itself, so a stale "unseen" never acts on a seen Sim
+        public static bool SitesRecheck(float movedSq, int ageMs) { return movedSq >= 1f || ageMs < 0 || ageMs >= kRecheckMs; }
     }
 
     // docs/202 §3.5 D (pre-emptive teleport): walk-time hold, interaction deny list, the "in transit" table.
@@ -136,5 +151,75 @@ namespace Ts3Fixes
         }
 
         public void Clear() { mSims.Clear(); }
+    }
+    // docs/202 §5.7 E: loop detector. A loop = the same interaction definition on the same target started again (a new
+    // instance) by one Sim, after the previous instance of it had a failed plan, kLoopRestarts times inside the window (sim
+    // ticks). Flags once per streak; a different key, a success-only restart or the window's end start over.
+    public sealed class UfLoopDetector
+    {
+        public const int kLoopRestarts = 4, kMaxSims = 512;
+        sealed class E { public string Key; public object Inst; public int Restarts; public long First; public bool Failed, Flagged; }
+        readonly Dictionary<ulong, E> mSims = new Dictionary<ulong, E>();
+        readonly long mWindow;
+        public UfLoopDetector(long windowTicks) { mWindow = windowTicks; }
+        public int Count { get { return mSims.Count; } }
+        public int Restarts(ulong sim) { E e; return mSims.TryGetValue(sim, out e) ? e.Restarts : 0; }
+
+        // one plan of sim inside interaction inst (definition + target = key); true = the plan that makes it a loop
+        public bool Note(ulong sim, string key, object inst, bool planFailed, long now)
+        {
+            E e;
+            if (!mSims.TryGetValue(sim, out e))
+            {
+                if (mSims.Count >= kMaxSims) mSims.Clear();  // shortcut: a burst of distinct Sims starts over
+                mSims[sim] = e = new E();
+            }
+            if (e.Key != key || now - e.First > mWindow)
+            {
+                e.Key = key; e.Inst = inst; e.Restarts = 0; e.First = now; e.Failed = planFailed; e.Flagged = false;
+                return false;
+            }
+            if (ReferenceEquals(e.Inst, inst)) { e.Failed |= planFailed; return false; }
+            bool count = e.Failed;  // a restart after a failure
+            e.Inst = inst;
+            e.Failed = planFailed;
+            if (!count) return false;
+            e.Restarts++;
+            if (e.Restarts < kLoopRestarts || e.Flagged) return false;
+            e.Flagged = true;
+            return true;
+        }
+    }
+
+    // docs/202 §5.7 E: loop breaker scope (Rodney 2026-10-27) and per-tick budget
+    public static class UfLoopBreakCore
+    {
+        public const int kObjectsPerTick = 4;
+        // Sim side (motives, negative moodlets): live mode and UfWhy == 0 (unseen: not the household, not selected, not on a seen
+        // lot, off screen, outside the 80 m reach of the camera and the household)
+        public static bool SimFix(bool live, int why) { return live && why == UnseenFallbackCore.kSeen; }
+        // lot side: the Sim's own home lot or a community lot, not the world lot, not in view, not owned by the active household
+        // (home, real estate, vacation home, houseboat), and no active-household member on it or heading there. Checked before
+        // every step: a household Sim arriving mid-way stops the fix.
+        public static bool LotFix(bool live, bool worldLot, bool simHomeOrCommunity, bool lotSeen, bool ownedByActive, bool activeMemberThere)
+        {
+            return live && !worldLot && simHomeOrCommunity && !lotSeen && !ownedByActive && !activeMemberThere;
+        }
+    }
+
+    // at most PerTick steps per sim tick (a tick = one SimClock value)
+    public sealed class UfTickBudget
+    {
+        readonly int mPerTick;
+        long mTick = long.MinValue;
+        int mUsed;
+        public UfTickBudget(int perTick) { mPerTick = perTick; }
+        public bool Try(long tick)
+        {
+            if (tick != mTick) { mTick = tick; mUsed = 0; }
+            if (mUsed >= mPerTick) return false;
+            mUsed++;
+            return true;
+        }
     }
 }
