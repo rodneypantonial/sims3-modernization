@@ -797,6 +797,26 @@
       "what": "docs/202 §3.4 C1-C4 site fallbacks (unseenfb-c)",
       "at": "2026-10-26T06:57:25.829Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-c"
+    },
+    {
+      "id": "ledger-368",
+      "kind": "ledger",
+      "from": 368,
+      "to": 368,
+      "by": "ufb-crash-agent",
+      "what": "docs/67 §22 Crash S: mint callvirt-miss fault on a freed receiver in sv-ufb-farcrowd-loop",
+      "at": "2026-10-26T08:21:02.996Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-fix-ufb-crash"
+    },
+    {
+      "id": "ledger-369",
+      "kind": "ledger",
+      "from": 369,
+      "to": 369,
+      "by": "s3m-ufb-arena",
+      "what": "docs/67 §22.2 crash S static: ArenaGuard, narrowing jobs",
+      "at": "2026-10-26T09:05:42.814Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-arena"
     }
   ]
 }
