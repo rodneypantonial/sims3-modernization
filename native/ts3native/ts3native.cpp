@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.94"
+#define TS3NATIVE_VERSION "0.36.95"
 
 typedef unsigned char u8;
 
@@ -2278,6 +2278,7 @@ static void MwLogCounters();  // movedwait.cpp
 static void P6wLogCounters();  // p6wait.cpp
 static void KdLogCounters();   // plandeadline.cpp (docs/197)
 static void UfLogCounters();   // unseenfb.cpp (docs/202)
+static void AgLogCounters();   // monothread-m5.cpp: [ArenaGuard] (docs/67 §22.2)
 static void UfcLogCounters();  // unseenfbc.cpp (docs/202 §3.4)
 
 static void MaybeLogCounters(ULONGLONG now) {
@@ -2329,6 +2330,7 @@ static void MaybeLogCounters(ULONGLONG now) {
             c.owWaitHist[1], c.owWaitHist[2], c.owWaitHist[3], c.owWaitHist[4], c.owWaitHist[5]);
     if (c.kdReady) KdLogCounters();  // docs/197
     if (c.ufReady) UfLogCounters();  // docs/202
+    AgLogCounters();  // docs/67 §22.2 (logs only with [ArenaGuard] on)
     if (c.ufcReady) UfcLogCounters();  // docs/202 §3.4
     if (c.asyncReady)  // docs/183: n / ms / yieldable per site
         Log("route jobs sim waits: runplan %ld/%ld/%ld rtwait %ld/%ld/%ld disc %ld/%ld/%ld collect %ld/%ld/%ld drop %ld/%ld/%ld "
@@ -4553,6 +4555,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyAllocSites(ini) || keepLog;  // docs/201 (off): after [Alloc] (chains its jmps) and [CrashForensics] (its heap check reads the Free prologue)
         keepLog = ApplyIcLockCheck(ini) || keepLog;
         keepLog = ApplyMonoThread(ini) || keepLog;
+        keepLog = ApplyArenaGuard(ini) || keepLog;  // docs/67 §22.2: after [MonoThread] (skips when its P3 owns the arena sites)
         keepLog = ApplyWorldImage(ini) || keepLog;  // after [MonoThread]: second callback on the Simulate loop-back hook
         keepLog = ApplyLotStream(ini) || keepLog;
         keepLog = ApplyJobQueue(ini) || keepLog;

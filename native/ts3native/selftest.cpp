@@ -12266,6 +12266,7 @@ static void TestP5() {
 }
 
 #include "monothread-test.h"  // TestMonoThreadM5 (P3, P4, worker; docs/30 §14)
+#include "arenaguard-test.h"  // TestArenaGuard ([ArenaGuard], docs/67 §22.2)
 #include "p5b-test.h"  // TestP5b (P5b, docs/94 §22.9)
 #include "hitchattr-test.h"  // TestHitchAttr ([HitchAttr], docs/96 §9)
 #include "unseen-test.h"  // TestUnseen ([UnseenProbe], docs/143)
@@ -13523,6 +13524,7 @@ int main() {
     TestSimLoop();
     TestSimPump();
     TestMonoThreadM5();
+    TestArenaGuard();  // docs/67 §22.2
     TestLotStream();
     TestVerify();
     TestRouteSites();

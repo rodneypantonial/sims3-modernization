@@ -34129,6 +34129,122 @@
     }
   },
   {
+    "id": "unseenfb-far-crowd-loop-planonly",
+    "bug": "docs/196 §2.1-§2.2: sync plans and the sim's waits behind route jobs lead a third of IP/SV >= 300 ms freezes; the job's follower is often a townie the player cannot see",
+    "fix": "ts3fixes unseenfbplan + ts3native [UnseenFallback] (native switch unseenfb, docs/202 §3.1): plans and jobs of unseen followers cut at DeadlineMs (default 300 ms, 175-300), no-retry window 1.5 s",
+    "save": "Baseline-SV-Spring",
+    "note": "Crash S narrowing (docs/67 §22.2): same steps as unseenfb-far-crowd-loop, but native [UnseenFallback] stays at mode 0 in every window and only ts3fixes unseenfbplan flips. On windows then run UfWhy and the 0x83 camera queries only: the MARK is refused (unseenfb_refused grows), so no marked START, no deadline session and no try/finally around the plan. Crash near 6.2 min = the managed check (UfWhy, camera reads) is enough; a pass with the full ABBA crashing = the mark / deadline / try path.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: unseenfb_refused grows, ufMarks 0, cuts 0",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "unseenfb": 0
+          },
+          "waitS": 1,
+          "note": "native mode stays 0: marks refused"
+        },
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "unseenfbplan": "$on"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home"
+          },
+          "waitS": 20,
+          "note": "fire: unseen followers plan cross-town",
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 20,
+          "count": {
+            "result": "sent"
+          }
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 40
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 60
+      },
+      "maxMinutes": 12
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbplan": false
+        }
+      },
+      {
+        "cmd": "native_set",
+        "args": {
+          "unseenfb": 0
+        }
+      }
+    ]
+  },
+  {
     "id": "unseenfb-far-crowd-loop-offctl",
     "bug": "docs/196 §2.1-§2.2: sync plans and the sim's waits behind route jobs lead a third of IP/SV >= 300 ms freezes; the job's follower is often a townie the player cannot see",
     "fix": "ts3fixes unseenfbplan + ts3native [UnseenFallback] (native switch unseenfb, docs/202 §3.1): plans and jobs of unseen followers cut at DeadlineMs (default 300 ms, 175-300), no-retry window 1.5 s",
