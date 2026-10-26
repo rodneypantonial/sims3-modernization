@@ -9,14 +9,21 @@
     "nativeRequire": "ufReady>=14,watchdogs<=0",
     "ini": {
       "UnseenFallback.Enabled": 1,
-      "UnseenFallback.DeadlineMs": 120,
+      "UnseenFallback.DeadlineMs": 300,
       "RouteAsync.OwnJobWait": 1,
       "RouteAsync.LogFallbackMs": 20,
       "RouteAsync.LogFallbackStack": 16,
       "HitchAttr.Enabled": 1,
       "HitchAttr.Holders": 1
     },
-    "run": { "profile": { "seed": 12345, "noSamplers": true, "minutes": 10, "fixesOn": "unseenfbstuck,unseenfbplan" } },
+    "run": {
+      "profile": {
+        "seed": 12345,
+        "noSamplers": true,
+        "minutes": 10,
+        "fixesOn": "unseenfbstuck,unseenfbplan"
+      }
+    },
     "gameArgs": ["-disablestoryprogression"],
     "timeoutMin": 25
   },
@@ -40,7 +47,12 @@
           "seed": 12345,
           "minutes": 12,
           "repro": "unseenfb-stuck-far",
-          "loopRule": { "until": { "perArm": 60 }, "maxMinutes": 10 },
+          "loopRule": {
+            "until": {
+              "perArm": 60
+            },
+            "maxMinutes": 10
+          },
           "noSamplers": true,
           "fixesRequire": "unseenfb_stuck_deferred>=30"
         }
@@ -50,7 +62,7 @@
     },
     {
       "id": "sv-ufb-farcrowd-loop",
-      "note": "Phase A correctness (positive): forced ABBA on unseenfb-far-crowd-loop (30 Sims sent home from the farthest community lot: own-START cross-town plans of unseen followers), 60 per arm, cap 12 min; the loop flips ufMode and unseenfbplan. Pass: no crash, 0 watchdog lines, ufMarks >= 30, ufJobCut + ufSyncCut >= 1, no 'sim waited >= 300 ms behind an own job' line in on windows for a capped (UnseenFallback) job, no Sim stuck at the end. Read: ufMaxUs (target < 300 ms), ufLong (target 0), unseenfb_noretry, unseenfb_refused (expect 0).",
+      "note": "Phase A correctness (positive): forced ABBA on unseenfb-far-crowd-loop (30 Sims sent home from the farthest community lot: own-START cross-town plans of unseen followers), 60 per arm, cap 12 min; the loop flips ufMode and unseenfbplan. Pass: no crash, 0 watchdog lines, ufMarks >= 30, ufJobCut + ufSyncCut >= 1, no 'sim waited >= 300 ms behind an own job' line in on windows for a capped (UnseenFallback) job, no Sim stuck at the end. Read at the release default 300: ufMaxUs (~300-400 ms: the cut plus overrun), ufLong (marked >= 300 ms, expected at this setting; the 175 job below is the < 300 ms case), unseenfb_noretry, unseenfb_refused (expect 0).",
       "asi": "game-copy/ts3native.asi.unseenfb",
       "releaseDefaults": true,
       "save": "Baseline-SV-Spring",
@@ -59,7 +71,7 @@
       "nativeRequire": "ufReady>=14,ufMarks>=30,watchdogs<=0",
       "ini": {
         "UnseenFallback.Enabled": 1,
-        "UnseenFallback.DeadlineMs": 120,
+        "UnseenFallback.DeadlineMs": 300,
         "RouteAsync.OwnJobWait": 1,
         "RouteAsync.LogFallbackMs": 20,
         "RouteAsync.LogFallbackStack": 16,
@@ -71,7 +83,47 @@
           "seed": 12345,
           "minutes": 14,
           "repro": "unseenfb-far-crowd-loop",
-          "loopRule": { "until": { "perArm": 60 }, "maxMinutes": 12 },
+          "loopRule": {
+            "until": {
+              "perArm": 60
+            },
+            "maxMinutes": 12
+          },
+          "noSamplers": true
+        }
+      },
+      "gameArgs": ["-disablestoryprogression"],
+      "timeoutMin": 32
+    },
+    {
+      "id": "sv-ufb-farcrowd-loop-175",
+      "note": "The same phase A loop with DeadlineMs=175 (the lowest player setting; every other job runs the release default 300). Pass as sv-ufb-farcrowd-loop; read: capped (UnseenFallback) lines at ~175-275 ms, ufMaxUs < 300 ms, ufLong 0, more cuts than at 300 (cut share vs route-fail reactions = the trade-off the player picks).",
+      "asi": "game-copy/ts3native.asi.unseenfb",
+      "releaseDefaults": true,
+      "save": "Baseline-SV-Spring",
+      "minCounters": 138,
+      "noiseCheck": false,
+      "nativeRequire": "ufReady>=14,ufMarks>=30,watchdogs<=0",
+      "ini": {
+        "UnseenFallback.Enabled": 1,
+        "UnseenFallback.DeadlineMs": 175,
+        "RouteAsync.OwnJobWait": 1,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 14,
+          "repro": "unseenfb-far-crowd-loop",
+          "loopRule": {
+            "until": {
+              "perArm": 60
+            },
+            "maxMinutes": 12
+          },
           "noSamplers": true
         }
       },
@@ -98,7 +150,12 @@
           "seed": 12345,
           "minutes": 12,
           "repro": "route-ownjob-yield-loop",
-          "loopRule": { "until": { "perArm": 30 }, "maxMinutes": 10 },
+          "loopRule": {
+            "until": {
+              "perArm": 30
+            },
+            "maxMinutes": 10
+          },
           "noSamplers": true,
           "fixesOn": "unseenfbplan",
           "fixesRequire": "unseenfb_seen>=30,unseenfbteleport_shortcuts<1"

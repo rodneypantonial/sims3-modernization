@@ -1328,13 +1328,13 @@ static void TestFallback() {
         static_assert(offsetof(Ts3nCounters, ufMode) == 0x5360 && offsetof(Ts3nCounters, ufCutAsks) == 0x538C && sizeof(Ts3nCounters) == 5348 * 4,
                       "counters v138 layout after v137 (docs/registry.md)");
         const LONG um0 = k.ufMode, uu0 = k.ufUs, ur0 = k.ufReady, pr0 = k.pdReady;
-        k.ufMode = 1, k.ufUs = 120000, k.ufReady = 15, k.pdReady = 7;
+        k.ufMode = 1, k.ufUs = 300000, k.ufReady = 15, k.pdReady = 7;
         g_icPlanOrig = ScSeeIc;
         auto Uf = [](DWORD h, DWORD lo) { return GetOptionHook(h, lo, 0x83000000, 1); };
         g_fbSeenCap = g_fbjdSeen = -1;
         assert(Uf(kH1, 1) == 1 && g_ufH == kH1 && Start(kH1) && JobFor(kH1)->uf == 1 && g_ufH == 0);
         WaitReady(kH1);
-        assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 120000 && g_fbjdSeen == 1 && g_pdWkTid == 0 && t_ufJob == 0 && k.ufJobs >= 1);
+        assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 300000 && g_fbjdSeen == 1 && g_pdWkTid == 0 && t_ufJob == 0 && k.ufJobs >= 1);
         Cancel(kH1);
         Uf(kH1, 2);  // clears whatever the fake IC left
         g_ufCutH = 0;
@@ -1358,14 +1358,14 @@ static void TestFallback() {
         g_ufCutH = kH1;
         assert(Uf(kH1, 2) == 1 && Uf(kH1, 2) == 0);  // once
         // sync deadline: ufUs, or a smaller PlanDeadlineMs; exempt (< 0) and none (0) take ufUs
-        assert(UfSyncUs(0) == 120000 && UfSyncUs(-1) == 120000 && UfSyncUs(80000) == 80000 && UfSyncUs(300000) == 120000);
+        assert(UfSyncUs(0) == 300000 && UfSyncUs(-1) == 300000 && UfSyncUs(250000) == 250000 && UfSyncUs(400000) == 300000);
         // player setting clamp: ini and runtime (unseenfbus) values outside [50, 175] ms
-        assert(UfClampMs(120) == 120 && UfClampMs(10) == 50 && UfClampMs(-5) == 50 && UfClampMs(176) == 175 && UfClampMs(5000) == 175);
+        assert(UfClampMs(300) == 300 && UfClampMs(200) == 200 && UfClampMs(175) == 175 && UfClampMs(120) == 175 && UfClampMs(-5) == 175 && UfClampMs(301) == 300 && UfClampMs(5000) == 300);
         k.ufUs = 900000;
-        assert(UfUs() == 175000 && UfSyncUs(0) == 175000 && UfSyncUs(80000) == 80000);
+        assert(UfUs() == 300000 && UfSyncUs(0) == 300000 && UfSyncUs(200000) == 200000);
         k.ufUs = 0;
-        assert(UfUs() == 50000);
-        k.ufUs = 120000;
+        assert(UfUs() == 175000);
+        k.ufUs = 300000;
         t_pdHitLast = true;
         u8 res[0x40] = {};
         *(DWORD*)res = 2;  // failed

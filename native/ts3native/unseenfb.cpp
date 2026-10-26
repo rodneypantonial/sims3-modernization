@@ -14,14 +14,14 @@
 // shortcut: one mark slot; a nested plan of another route marked inside the marked plan's callbacks takes it (the outer
 // plan then runs uncut). Upgrade to a per-handle table if ufMarks >> ufSync + ufJobs in game.
 
-// docs/202: DeadlineMs is a player setting, kept in [50, 175] ms (higher would let one cut plus its overrun pass 300 ms)
-static const int kUfMinMs = 50, kUfMaxMs = 175;
+// docs/202: DeadlineMs is a player setting, default 300, kept in [175, 300] ms (Rodney 2026-10-26: 175 = the lowest a player may set)
+static const int kUfMinMs = 175, kUfMaxMs = 300;
 static int UfClampMs(int ms) { return ms < kUfMinMs ? kUfMinMs : ms > kUfMaxMs ? kUfMaxMs : ms; }
 
 static void ReadUnseenFallback(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
     g_ufIni = Clamp(GetPrivateProfileIntW(L"UnseenFallback", L"Enabled", 0, ini), 0, 1);
-    const int raw = GetPrivateProfileIntW(L"UnseenFallback", L"DeadlineMs", 120, ini);
+    const int raw = GetPrivateProfileIntW(L"UnseenFallback", L"DeadlineMs", 300, ini);
     const int ms = UfClampMs(raw);
     k.ufUs = ms * 1000;
     if (ms != raw) Log("unseenfb: DeadlineMs=%d (clamped from %d)", ms, raw);
