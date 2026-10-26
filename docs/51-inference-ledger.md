@@ -4964,3 +4964,13 @@ Same columns as §3.
 | I-67-22-28 | 67 §22.8 | The interpreter frame size `[rm+0x38]` has no off-by-one: stack `(max_stack * 10 + 7) & ~7`, locals and args rounded to 8, vt = `max_vt_sp`, 16-bit sum, the grant takes exactly that | static (`0xE6494C`-`0xE6495E`, `0xE649AC`, `0xE64A6F`, `0xE63D0E`-`0xE63D2F`, `0xE563B2`-`0xE563D1`) | - | - | a size field written elsewhere, or a grant other than the sum | verified (static) |
 | I-67-22-29 | 67 §22.8 | The `ScriptErrorWindow` path in the hit stacks is NRaas ErrorTrap's load-time correction report (out-of-world vehicles), not a script exception from ts3fixes, the agent or the hitch guard | ScriptError xml files of the run window | - | - | an exception report in the 11:40-11:55 UTC window | verified (files) |
 | I-67-22-30 | 67 §22.8 | With the header writers filtered and DR0 on the descriptor, a descriptor loss on an armed sim-thread chunk is logged with its writer | ctl2-restore on all11 | `sv-ufb-farcrowd-loop-ctl2-restore` | `arena tail watch: hit` at `end + 0` | restored > 0 and no `end + 0` line = writer off the sim thread or on unarmed chunks | inferred |
+
+## 375. Additions 2026-10-26 (docs/67 §22.9 Crash S writer: MINT_INITOBJ sizes Int64/UInt64/Double as 12 bytes on 8-byte slots; ts3native 0.36.102 InitobjFix, selftest, no game run)
+
+Same columns as §3.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-67-22-31 | 67 §22.9 | The `end + 0` writer `711D4A81` is MSVCR80 `memset` + 0x61 (after `rep stosd`), called by the `MINT_INITOBJ` handler `0xE589F7` (return `0xE58A09`) in ``List`1.RemoveAt`` | static (msvcr80 9680 exports, TS3W IAT, handler bytes) + log (native stack, script stack) | - | - | a module list placing another DLL at `0x711C0000` | verified (offset fit + caller bytes; base inferred) |
+| I-67-22-32 | 67 §22.9 | The transform sizes `initobj` as `instance_size - 4`, which is 12 for Int64/UInt64/Double (field aligned to 8) while their slots are 8 bytes | static (`0xE63427`, `0xE6F5BB`, `0xE9C473`) | `sv-ufb-farcrowd-loop-ctl2-restore` (InitobjFix=1) | `initobj size: N clamped` > 0, no `end + 0` hits, restored 0 | `end + 0` memset hits with InitobjFix on | inferred (layout rule not read in bytes) |
+| I-67-22-33 | 67 §22.9 | No GetOption2 channel writes caller memory: all pass a `ulong` by value and return `bool` | source (ts3fixes senders, `GetOptionHook`) | - | - | a channel with a ref/out argument | verified (source) |

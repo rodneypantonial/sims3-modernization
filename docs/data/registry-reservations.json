@@ -867,6 +867,16 @@
       "what": "Crash S tail watch filter: DR hits were next-chunk header writes (docs/67 §22.8)",
       "at": "2026-10-26T11:59:43.782Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-tailwatch"
+    },
+    {
+      "id": "ledger-375",
+      "kind": "ledger",
+      "from": 375,
+      "to": 375,
+      "by": "s3m-fix-initobj",
+      "what": "Crash S writer: MINT_INITOBJ 12-byte size on 8-byte slots (docs/67 §22.9)",
+      "at": "2026-10-26T13:02:20.599Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-fix-initobj"
     }
   ]
 }

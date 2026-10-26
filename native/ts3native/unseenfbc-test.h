@@ -213,6 +213,22 @@ static void TestUnseenFallbackSites() {
     g_hostPtr = hostSave;
 
     UfcLogCounters();
+    // install gate: [RouteAsync] ready at load, no job queued yet (owner 0) = the sites install (all C off: nothing patched)
+    {
+        wchar_t ini[MAX_PATH];
+        GetTempPathW(MAX_PATH, ini);
+        wcscat_s(ini, L"ts3n-selftest-ufc.ini");
+        WritePrivateProfileStringW(L"UnseenFallback", L"Sites", L"1", ini);
+        WritePrivateProfileStringW(L"UnseenFallback", L"SiteWaitMs", L"37", ini);
+        for (const wchar_t* c : {L"C1", L"C2", L"C3", L"C4"}) WritePrivateProfileStringW(L"UnseenFallback", c, L"0", ini);
+        const LONG ready0 = k.asyncReady, wait0 = k.ufcWaitMs;
+        k.asyncReady = 1, g_async.owner = 0, k.ufcReady = 0;
+        assert(ApplyUnseenFallbackSites(ini) && k.ufcWaitMs == 37 && k.ufcReady == 0 && k.ufcMode == 0);
+        k.asyncReady = 0, k.ufcWaitMs = wait0;
+        assert(ApplyUnseenFallbackSites(ini) && k.ufcWaitMs == wait0);  // no [RouteAsync]: SKIP before any read
+        k.asyncReady = ready0;
+        DeleteFileW(ini);
+    }
     // restore
     g_ufcAcq = (LockAcquireFn)(uintptr_t)0x004E16F0, g_ufcRel = (LockReleaseFn)(uintptr_t)0x004E17B0;
     g_ufcListNext = (UtListFn)(uintptr_t)UT_LIST, g_ufcAvA = (UfcAvAFn)(uintptr_t)UFC_AV_A;
