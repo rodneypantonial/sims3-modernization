@@ -406,3 +406,41 @@ Verdict `unseenfb_cut=0 (want >=20); owstucknotice_held=1 (want <1)`.
 - **Change (harness, branch `bugfix/ufc-loadhang-buildbuy-window`):** new repro steps `native_mark` / `native_check` (`fixes-require.ts` `nativeWindowStep`, which `profile-world.ts` runs: the `/native` delta since the named mark, and a failed rule fails the job). `bb-cc-short` marks before each Build/Buy cycle and checks `ufcTry_0..3` and `ufcFake_0..3` all 0 right after the cycle. The job's whole-run `nativeRequire` keeps only `ufcReady>=63,watchdogs<=0`. Limit: each window ends <= ~3 s after the cycle (the `until` poll), so a live-mode try in that tail also counts. Read the step log before calling such a try a leak.
 - **Not done:** no native state check at the C4 site (no evidence of a Build/Buy try). The Build/Buy cycles placed nothing. A pass therefore proves "no site acts while the game sits in Build/Buy", not "no site acts during placement". The placement C4 guards is Sims' live-mode placement tests (`0x634F10`), not Build/Buy placement.
 - **Rerun:** `sv-ufc-buildbuy` and `sv-ufc-farwalkers-loop` on `unseenfb-all13` (no native change).
+
+### 5.5 Why the guard-on arm runs fewer iterations per second (`v020-natural`, IP, existing data only, 2026-10-27)
+
+Question: in `v020-natural-2026-10-26-ip-v020nat-on-1` the sim ran 50.3 it/s against 68.0 in `-off-1` (12-15 min each, same save and seed, separate loads, on first). Is that the harness or the guard? Data: queue rows `probe-out/queue/v020-natural-2026-10-26.jsonl`, `probe-out/profile/v020-natural-2026-10-26-ip-v020nat-*-900-seconds.csv` / `-900-hitches.jsonl` / `-rng.json`, the per-minute `unseen fallback sites:` lines in the on job's `-2115-ts3native.log`. `-off-2` had finished its profile files but had no queue row yet; `-on-2` had not run. No SV jobs had run.
+
+**Verdict: the guard, almost all of it in one place.** The ts3fixes push loop that feeds the C sites their list of unseen Sims (`UfSitesLoop` in `UnseenFallbackSites.cs`, switch `unseenfbsites`) costs about 100 ms of script task time per second. The C lock waits add about 8 ms/s gross, but routing lock waits go down by more. The harness is not involved. Load-to-load noise is large, but it does not explain the task-time gap.
+
+| Per second (seconds.csv means) | on-1 | off-1 | off-2 |
+|---|---|---|---|
+| it/s (ms per iteration) | 50.3 (19.9) | 68.0 (14.7) | 58.6 (17.1) |
+| first / second half it/s | 49.8 / 50.8 | 59.6 / 76.4 | 57.6 / 59.5 |
+| taskObjects (script tasks) ms/s | **178.5** | 77.2 | 76.9 |
+| threaded ms/s | 526.6 | 566.3 | 579.7 |
+| locomotion ms/s | 72.9 | 86.4 | 83.9 |
+| route (sync plans) ms/s | 86.3 | 91.3 | 89.6 |
+| rtLock (`+0x918` waits) ms/s | 67.6 | 84.8 | 82.4 |
+| gcMark ms/s | 7.0 | 9.9 | 8.2 |
+| animPose ms/s | 40.4 | 41.3 | 43.7 |
+| script (tick) ms/s | 9.5 | 10.7 | 11.2 |
+
+1. **Harness: no difference found [verified, queue rows].** Both arms use the same asi (`unseenfb-all13`, 0.36.103), the same ini except the `UnseenFallback.*` keys, `noSamplers` on both, no `routingFailFast` on either, and `fixesOn` differs only by the seven `unseenfb*` switches. `fixesRequire unseenfb_refused<1` is one read at the end of the run. The ts3fixes package hash differs per job because the queue rebuilds and installs it per job (change-set line `ts3fixes.package fc0a945f8621 -> 42dbb0a056e7`); the tuning digest is equal. That a per-job switch build changes no code is [inferred].
+2. **Budget split: script tasks are the gap [measured].** taskObjects is +101 ms/s on against both off loads, and it is flat across the two halves (181 / 176), so it is not a warm-up effect. Every other bucket is lower with the guard on. Fewer iterations and fewer route jobs (async started 9,189 against 11,883) mean less per-second work elsewhere.
+3. **Game time: a real but small slowdown [measured, rng.json].** In the same 15-minute window the game advanced 10,203 sim minutes with the guard on against 10,707 in off-1 (-4.7%). The it/s drop (-26%) is mostly heavier iterations. The game clock lost about 5%. off-2's window is not written yet.
+4. **The loop's cost [measured + inferred].** `OneShotFunctionTask ... <StartUfSitesPush>` is named in 1,731 of 1,773 iterations >= 50 ms of the on run (runs >= 2 ms only), 4,927 ms in total, 2.85 ms per named run; it is absent from both off runs. The native side counted 37,016 lists over the session, about 2,500 per minute, so about 42 per second, not "every 5 ticks" as the comment intends (`Simulator.Sleep(5)` comes round about once per iteration here) [measured counter; reason for the rate inferred]. 42 x 2.85 ms is about 120 ms/s, which matches the +101 ms/s. Each list runs `UfWhy` on every Sim in the world: lot, on-screen, camera and posture ICs for each one. The early-out in `bugfix/ufb-overhead` (da88d533, not merged and not in this build) only shortens the checks for Sims that are seen. Unseen Sims still pay for every test. The 1-2.5 ms/s per-plan estimate on that branch did not include this loop.
+5. **Guard activity in on-1 [verified, counters].** `ufMarks` 8,024, `ufSyncCut` 1, `ufJobCut` 9, `ufLong` 1, longest marked 344 ms. C sites (try / got / timeout / fake / recover, wait):
+   - C1: 680 / 650 / 30 / 30 / 16, 5.89 s.
+   - C2: 121 / 115 / 6 / 6 / 5, 1.07 s.
+   - C3: 64 / 64 / 0 / 0 / 0, 0.13 s.
+   - C4: 19,743 / 83 / 19,660 / 19,660 / 19,657, 1.12 s.
+
+   The sum is **8.2 s of sim-thread wait** in a session of about 1,000 s, so about 8 ms/s. The longest single wait was 107 ms, and C1's 30 timeouts at 100 ms make up 3 s of it. The net `+0x918` wait is still 17 ms/s lower with the guard on. **C4 burst:** 17,578 fakes in one minute dump (the 4th) and 2,071 in the next, then none. That is one placement search answered "not free" again and again inside one route job, through the recovery window. Each answer is cheap (about 57 us), but the script then fails or retries that placement; the Sim and interaction are not named. Stuck checks changed with the guard on: `stuckcheckasync_queued` 4,343 against 769, `stuckcheck_noplan` 313 against 61, `stuckcheck_notstuck` 9 against 294, `stuckcheck_reset` 41 against 91 [verified, fixActivity]; the cause is not traced. The ts3fixes counters for teleports and D holds are not in the queue row and were not read.
+6. **Load order and noise [measured].** Both jobs were "noise medium" (other apps 11.3% / 10.3% of game CPUs, clock 4255 / 4246 MHz), so the harness marks both as invalid for timing, but they are equal. The two off loads differ by 9.4 it/s (68.0 against 58.6; off-1's second half reached 76.4), so load-to-load spread is about ±15%. The on arm being the first load did not show a warm-up: its halves are 49.8 / 50.8. Only the taskObjects excess is consistent across loads.
+
+**Fixes (proposed, not built).**
+- (a) `UfSitesLoop`: push about every 0.5 s (wall clock, or `Simulator.Sleep` sized to it), and raise the native list lifetime from 1.5 s to about 3 s. List only Sims that are routing or walking (C1 / C2 owners) or running their own task (C3 / C4), run the cheap tests (household, pet, posture) before the camera ICs, and take `bugfix/ufb-overhead`'s early-out. Target under 5 ms/s; check it in the seconds.csv taskObjects column, on against off.
+- (b) C sites: use a try-lock (`SiteWaitMs=0`) for unseen owners. A fake answer is acceptable for an unseen Sim, and this removes about 7 of the 8 ms/s of waits (C1's 100 ms timeouts first).
+- (c) C4: after the first fake for a placement search, give the same Sim the game's own answer, or cap fakes per job (for example 8), so a search cannot spin 19k times.
+- Confirm with `-on-2` / `-off-2` when they finish. The clean check is an extra arm with `unseenfbsites` off and everything else on.
