@@ -103,7 +103,7 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "note": "D-arrive correctness (docs/202 §3.6): forced ABBA on unseenfb-arrive-home (30 Sims at the farthest community lot, each loop Sit on a chair of the household lot: start unseen, goal in view), 30 per arm. Pass: no crash, 0 watchdog lines, unseenfbarrive_shortcuts >= 10, no stuck teleported Sim, Sims appear out of view and walk in. Read: unseenfbarrive_no_spot, unseenfbpre_no_verdict / _filled, unseenfbpre_cancelled.",
+      "note": "D-arrive correctness (docs/202 §3.6): forced ABBA on unseenfb-arrive-home (30 Sims at the farthest community lot, each loop Sit (or View / Admire ...) on an outdoor object of far2 with the camera on it: start unseen, goal in view), 30 per arm. Pass: no crash, 0 watchdog lines, unseenfbarrive_shortcuts >= 10, no stuck teleported Sim, Sims appear out of view and walk in. Read: unseenfbarrive_no_spot, unseenfbpre_no_verdict / _filled, unseenfbpre_cancelled.",
       "asi": "game-copy/ts3native.asi.unseenfb-all13",
       "releaseDefaults": true,
       "save": "Baseline-SV-Spring",

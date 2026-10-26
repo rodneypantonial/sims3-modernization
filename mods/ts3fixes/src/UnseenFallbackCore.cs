@@ -74,6 +74,14 @@ namespace Ts3Fixes
             return false;
         }
 
+        // RoutingComponent.RouteToLot plans through Lot.PlanToLot (static) -> Lot.PlanToLot / PlanToLotEx [verified, decompiled]:
+        // those frames are skipped when D reads the caller, so RouteToLot is the frame FollowsRoute sees; lot trips (VisitLot.Run
+        // etc. -> PlanToLotEx) then show their own Run frame and stay refused
+        public static bool PlanToLotFrame(string fullType, string method)
+        {
+            return fullType == "Sims3.Gameplay.Core.Lot" && (method == "PlanToLot" || method == "PlanToLotEx");
+        }
+
         // the hold table (AppDomain ts3fixes.unseenfb.holding: Sim object id -> hold end in sim ticks), read by our watchdogs and
         // the agent's sims_activity (in_transit); an entry past its end counts as not in transit (a hold that never ended = stuck)
         public static bool InTransit(Dictionary<ulong, long> holds, ulong sim, long now)
