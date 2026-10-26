@@ -681,18 +681,46 @@ namespace Ts3Agent
         // on the first object on `lot` (FindLotByName: "far", "far2", "home" or a name) whose catalog name contains `object`,
         // user-directed, as do_interaction does for one Sim (docs/202 §3.5 D repros: a walk to an object or slot on another lot,
         // planned by a RoutingComponent.RouteTo* helper in the Sim's own interaction). Sims whose menu lacks it are listed with why.
+        // `object` and `interaction` take '|' alternatives. The object is the first one (named objects first, outdoor before
+        // indoor: D needs an outdoor ground goal) whose menu for the first crowd Sim offers one of the interactions; when no named
+        // object does (far2 differs per run: a park, a graveyard), any object on the lot is tried, up to 300 menus.
+        // look: true also points the camera at the object, so its lot is in view (D-arrive repro: goal seen, starts unseen).
         static object CrowdDo(Args a)
         {
             RequireLive();
             Lot lot = FindLotByName(a.Str("lot"));
-            string objName = a.Str("object"), label = a.Str("interaction");
-            GameObject target = null;
+            string objName = a.Str("object", "*");
+            string[] names = objName.Split('|'), labels = a.Str("interaction").Split('|');
+            List<Sim> crowd = SpawnedInWorld();
+            if (crowd.Count == 0) throw new McpException("no crowd: spawn_sims first");
+            List<GameObject> named = new List<GameObject>(), rest = new List<GameObject>();
             foreach (GameObject o in lot.GetObjects<GameObject>())
-                if (o != null && !(o is Sim) && Util.ObjectName(o).IndexOf(objName, StringComparison.OrdinalIgnoreCase) >= 0) { target = o; break; }
-            if (target == null) throw new McpException("no object like '" + objName + "' on " + lot.Name);
+            {
+                if (o == null || o is Sim) continue;
+                string n = Util.ObjectName(o);
+                bool hit = false;
+                foreach (string w in names) if (w.Length > 0 && w != "*" && n.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0) { hit = true; break; }
+                (hit ? named : rest).Add(o);
+            }
+            GameObject target = null;
+            string label = null;
+            int tried = 0;
+            foreach (List<GameObject> group in new List<GameObject>[] { OutdoorFirst(named), OutdoorFirst(rest) })
+            {
+                foreach (GameObject o in group)
+                {
+                    if (tried++ >= 300) break;
+                    label = CrowdOffer(crowd[0], o, labels, a);
+                    if (label != null) { target = o; break; }
+                }
+                if (target != null) break;
+            }
+            if (target == null)
+                throw new McpException("no object on " + lot.Name + " offers '" + a.Str("interaction") + "' to " + crowd[0].FullName + " (" + named.Count + " named like '" + objName + "', " + tried + " menus tried)");
+            if (a.Bool("look", false)) CameraController.SetPositionAndTarget(target.Position + new Vector3(0f, 25f, -25f), target.Position);
             int max = (int)a.Long("max", 50);
             List<object> sent = new List<object>();
-            foreach (Sim s in SpawnedInWorld())
+            foreach (Sim s in crowd)
             {
                 if (sent.Count >= max) break;
                 try
@@ -707,12 +735,35 @@ namespace Ts3Agent
                 catch (ResetException) { throw; }
                 catch (Exception ex) { sent.Add(s.FullName + ": " + ex.Message); }
             }
-            if (sent.Count == 0) throw new McpException("no crowd: spawn_sims first");
             Dictionary<string, object> r = Util.Obj();
             r["sent"] = sent;
             r["lot"] = lot.Name;
             r["object"] = Util.ObjectName(target);
+            r["interaction"] = label;
+            r["outdoor"] = target.RoomId == 0;
             return r;
+        }
+
+        static List<GameObject> OutdoorFirst(List<GameObject> objs)
+        {
+            List<GameObject> r = objs.FindAll(delegate(GameObject o) { return o.RoomId == 0; });
+            r.AddRange(objs.FindAll(delegate(GameObject o) { return o.RoomId != 0; }));
+            return r;
+        }
+
+        // the first of `labels` that the Sim's pie menu on o offers (enabled, one match), else null
+        static string CrowdOffer(Sim s, GameObject o, string[] labels, Args a)
+        {
+            List<MenuEntry> menu;
+            try { menu = BuildMenu(s, o, HitFor(o, a)); }
+            catch (ResetException) { throw; }
+            catch (Exception) { return null; }
+            foreach (string l in labels)
+            {
+                try { MatchEntry(menu, l); return l; }
+                catch (McpException) { }
+            }
+            return null;
         }
 
         static Vector3 WalkGoal(Args a, Sim me)

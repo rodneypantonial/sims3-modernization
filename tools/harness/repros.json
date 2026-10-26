@@ -33754,7 +33754,7 @@
     "bug": "docs/196 §2.1 / docs/202 §3.5: every route plan of a townie the player cannot see still runs a world A* (and a route job that holds +0x918 for visible Sims too); cross-lot plans of unseen Sims cost 200 ms to seconds",
     "fix": "ts3fixes unseenfbpre (UnseenFallback.cs UfPre, docs/202 §3.5 D): an unseen townie's own walk to an unseen outdoor goal on another lot (RoutingComponent.RouteTo* helpers only) plans nothing: same flood colour (ts3native colour query) + cached SafeSpot verdicts, walk-time hold in its own task, placed at the goal, short plan from there",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims walk to the farthest community lot (start seen: D refuses), then each loop they get Sit on a bench of far2 (the community lot farthest from both the household and far): own-task RouteToSlot plans of unseen Sims with both ends unseen. If far2 has no bench or Sit is not offered, change object / interaction from lot_layout far2 (any slot or radial-range interaction of a community-lot object). Needs ts3native built from feature/unseenfb-d (colour codes 7-9; older builds answer unknown = D never acts).",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims walk to the farthest community lot (start seen: D refuses), then each loop they get Sit on a bench of far2 (the community lot farthest from both the household and far): own-task RouteToSlot plans of unseen Sims with both ends unseen. crowd_do takes the first object (named first, outdoor first) whose menu offers one of the interactions, else any object on the lot (2026-10-27: far2 differs per run, Recurve Strand had no Bench, Pleasant Rest Graveyard none either). Needs ts3native built from feature/unseenfb-d (colour codes 7-9; older builds answer unknown = D never acts).",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -33810,8 +33810,8 @@
           "setup": false,
           "args": {
             "lot": "far2",
-            "object": "Bench",
-            "interaction": "Sit"
+            "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
+            "interaction": "Sit|View|Admire|Swing|Read"
           },
           "waitS": 30,
           "note": "fire: unseen own-task RouteToSlot plans far -> far2",
@@ -33895,8 +33895,8 @@
         "cmd": "crowd_do",
         "args": {
           "lot": "far2",
-          "object": "Bench",
-          "interaction": "Sit"
+          "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
+          "interaction": "Sit|View|Admire|Swing|Read"
         },
         "waitS": 20,
         "note": "holds start (both ends unseen)"
@@ -33937,7 +33937,7 @@
     "bug": "docs/202 §3.6: a townie walking from far away to a spot the player watches plans the whole cross-town route (world A*, a route job holding +0x918) although only the last part is visible",
     "fix": "ts3fixes unseenfbarrive (UnseenFallback.cs UfArrive, docs/202 §3.6): hold for the hidden leg, place at the first unseen street point H from the goal towards the Sim (same flood colour as start and goal), real plan H -> goal walked in view",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims at the farthest community lot (unseen; the camera stays at home) each loop get Sit on a chair of the household lot (goal in view). If Sit on Chair is not offered, change object / interaction from lot_layout home. Needs ts3native 0.36.90 (colour codes 7-9).",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims at the farthest community lot (unseen) each loop get Sit (or another slot / radial-range interaction) on an outdoor object of far2 with the camera pointed at it (crowd_do look: true; far2 = camera lot = goal in view). 2026-10-27: the household lot target failed in sv-ufbd-arrive-loop (ungreeted townies get no Sit on the household chair). Needs ts3native 0.36.90 (colour codes 7-9).",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -33992,9 +33992,10 @@
           "cmd": "crowd_do",
           "setup": false,
           "args": {
-            "lot": "home",
-            "object": "Chair",
-            "interaction": "Sit"
+            "lot": "far2",
+            "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
+            "interaction": "Sit|View|Admire|Swing|Read",
+            "look": true
           },
           "waitS": 40,
           "note": "fire: unseen starts, goal in view",
@@ -34035,7 +34036,7 @@
     "bug": "docs/202 §3.6: a townie leaving the lot the player watches for a far spot plans and walks the whole cross-town route; only the first part is visible",
     "fix": "ts3fixes unseenfbleave (UnseenFallback.cs UfLeave, docs/202 §3.6): walk a normal short leg to the first unseen street point H towards the goal, then hold for the rest and place at the goal (D rules for the goal), real plan from there",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims on the household lot (in view) each loop get Sit on a bench of far2 (goal unseen, D rules: community lot without locks, outdoor). If far2 has no bench, change object / interaction from lot_layout far2. A missing verdict skips the first tries (unseenfbpre_no_verdict) and fills D's list from their normal plans (unseenfbpre_filled), so later loops shortcut. Needs ts3native 0.36.90.",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims on the household lot (in view) each loop get Sit on a bench of far2 (goal unseen, D rules: community lot without locks, outdoor). crowd_do picks the first far2 object offering one of the interactions (outdoor first). A missing verdict skips the first tries (unseenfbpre_no_verdict) and fills D's list from their normal plans (unseenfbpre_filled), so later loops shortcut. Needs ts3native 0.36.90.",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -34091,8 +34092,8 @@
           "setup": false,
           "args": {
             "lot": "far2",
-            "object": "Bench",
-            "interaction": "Sit"
+            "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
+            "interaction": "Sit|View|Admire|Swing|Read"
           },
           "waitS": 60,
           "note": "fire: starts in view, goal unseen",

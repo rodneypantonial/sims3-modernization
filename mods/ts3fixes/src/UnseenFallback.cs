@@ -157,7 +157,8 @@ namespace Ts3Fixes
             return World.GetRoomId(p) == 0 && Math.Abs(p.y - World.GetTerrainHeight(p.x, p.z)) < 0.5f;
         }
 
-        // first managed frame above the route funnels and our hooks ("FullType.Method"), as routesrc reads it
+        // first managed frame above the route funnels and our hooks ("FullType.Method"), as routesrc reads it; Lot.PlanToLot(Ex)
+        // is skipped too, so RoutingComponent.RouteToLot (plans through Lot.PlanToLot) is seen as the caller
         static string UfCaller()
         {
             for (int i = 1; i < 32; i++)
@@ -165,10 +166,28 @@ namespace Ts3Fixes
                 System.Reflection.MethodBase m = new System.Diagnostics.StackFrame(i, false).GetMethod();
                 if (m == null) return null;
                 string ft = m.DeclaringType != null ? m.DeclaringType.FullName : null;
-                if (!RouteSrcCore.IsPassThrough(ft, m.Name)) return ft + "." + m.Name;
+                if (!RouteSrcCore.IsPassThrough(ft, m.Name) && !UfPreCore.PlanToLotFrame(ft, m.Name)) return ft + "." + m.Name;
             }
             return null;
         }
+
+        // the caller follows the route (UfPreCore.FollowsRoute); a refused caller frame is counted by name (AppDomain
+        // ts3fixes.unseenfb.callers, read by the agent as unseenfbpre_callers; 64 names at most) to show what a wider allow-list
+        // would reach
+        static bool UfFollows()
+        {
+            string f = UfCaller();
+            if (UfPreCore.FollowsRoute(f)) return true;
+            var d = AppDomain.CurrentDomain.GetData("ts3fixes.unseenfb.callers") as System.Collections.Generic.Dictionary<string, int>;
+            if (d == null) { d = new System.Collections.Generic.Dictionary<string, int>(); AppDomain.CurrentDomain.SetData("ts3fixes.unseenfb.callers", d); }
+            int n;
+            if (d.TryGetValue(f ?? "?", out n) || d.Count < 64) d[f ?? "?"] = n + 1;
+            return false;
+        }
+
+        // docs/202 §3.5.1 reject gate: counts slot (328-340, Fixes.cs) and answers "not ours"
+        static int UfRj(int slot) { PatchCounters()[slot]++; return 0; }
+        static bool UfNo(int slot) { PatchCounters()[slot]++; return false; }
 
         // the game's flood colours (ts3native UfColourMsg, codes 11-13 after x / z; 7-10 = the C1-C4 list): 1 = start and goal in one world component,
         // -1 = different components (no land path), 0 = unknown (no waypoint near, several colours near, older ts3native). A point
@@ -375,16 +394,23 @@ namespace Ts3Fixes
             {
                 r = default(RoutePlanResult);
                 int[] c = PatchCounters();
-                if (dest == Vector3.Origin || dest == Vector3.Invalid || Simulator.CurrentTask != sim.ObjectId) return 0;
+                // reject gates count 328-339 (UfRj) so a run shows which rule keeps D from acting
+                if (dest == Vector3.Origin || dest == Vector3.Invalid || Simulator.CurrentTask != sim.ObjectId) return UfRj(328);
                 Vector3 start = sim.Position;
                 float dist = (dest - start).Length();
-                if (dist < UfPreCore.kMinDistM || !UfPreSim(sim) || !TownieUnseen(sim, null) || UfCarOrBoat()) return 0;
+                if (dist < UfPreCore.kMinDistM) return UfRj(329);
+                if (!UfPreSim(sim)) return UfRj(330);
+                if (!TownieUnseen(sim, null)) return UfRj(331);
+                if (UfCarOrBoat()) return UfRj(332);
                 // goal in view: D-arrive skips only the hidden leg (§3.6)
                 if (!UfGoalUnseen(dest)) return ShortcutOn("unseenfbarrive") ? UfArrive(sim, start, dest, dist, out r) : 0;
                 if (!ShortcutOn("unseenfbpre")) return 0;
                 Lot goalLot = LotManager.GetLotAtPoint(dest);
-                if (goalLot == sim.LotCurrent || !UfPreLot(sim, goalLot) || !UfOutdoorGround(dest)) return 0;
-                if (!UfPreCore.FollowsRoute(UfCaller()) || !MayYield()) return 0;
+                if (goalLot == sim.LotCurrent) return UfRj(333);
+                if (!UfPreLot(sim, goalLot)) return UfRj(334);
+                if (!UfOutdoorGround(dest)) return UfRj(335);
+                if (!UfFollows()) return UfRj(336);
+                if (!MayYield()) return UfRj(337);
                 int same = UfSameComponent(sim, start, dest, goalLot);
                 if (same < 0 && !GetOption(RouteOption.EnableWaterPlanning))
                 {
@@ -395,7 +421,8 @@ namespace Ts3Fixes
                 }
                 RouteProfile prof = ProfileOf(sim);
                 Lot startLot = sim.LotCurrent;
-                if (same <= 0 || !prof.Ok || !IsPointRoutable(dest)) { c[314]++; return 0; }
+                if (same <= 0) { c[314]++; return UfRj(338); }
+                if (!prof.Ok || !IsPointRoutable(dest)) { c[314]++; return UfRj(339); }
                 bool? gv = UfVerdict(sim, goalLot, prof, dest);
                 bool? sv = startLot != null && !startLot.IsWorldLot ? UfVerdict(sim, startLot, prof, start) : true;
                 if (gv == false || sv == false) { c[314]++; return 0; }
@@ -454,10 +481,12 @@ namespace Ts3Fixes
             {
                 r = default(RoutePlanResult);
                 int[] c = PatchCounters();
-                if (dist < UfPreCore.kSplitMinDistM || !UfPreCore.FollowsRoute(UfCaller()) || !MayYield()) return 0;
+                if (dist < UfPreCore.kSplitMinDistM) return UfRj(329);
+                if (!UfFollows()) return UfRj(336);
+                if (!MayYield()) return UfRj(337);
                 RouteProfile prof = ProfileOf(sim);
                 Lot sl = sim.LotCurrent;
-                if (!prof.Ok) return 0;
+                if (!prof.Ok) return UfRj(339);
                 if (sl != null && !sl.IsWorldLot)
                 {
                     bool? sv = UfVerdict(sim, sl, prof, start);
@@ -465,7 +494,8 @@ namespace Ts3Fixes
                     if (!sv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, StartLot = sl, Start = start, Prof = prof }; return 0; }
                 }
                 Vector3 h;
-                if (!UfColourA(start, sl) || UfColourB(dest, LotManager.GetLotAtPoint(dest)) != 1 || !UfHandOff(dest, start, dist, out h)) { c[320]++; return 0; }
+                if (!UfColourA(start, sl) || UfColourB(dest, LotManager.GetLotAtPoint(dest)) != 1) { c[320]++; return UfRj(338); }
+                if (!UfHandOff(dest, start, dist, out h)) { c[320]++; return 0; }
                 float minutes = UfPreCore.HoldMinutes((h - start).Length());
                 if (!UfHold(sim, h, minutes) || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(h) || !IsPointRoutable(h))
                 {
@@ -491,20 +521,28 @@ namespace Ts3Fixes
             {
                 r = default(RoutePlanResult);
                 int[] c = PatchCounters();
-                if (dest == Vector3.Origin || dest == Vector3.Invalid || Simulator.CurrentTask != sim.ObjectId) return false;
-                if (sim.Posture != sim.Standing || !UfPreSim(sim) || UfCarOrBoat()) return false;
+                if (dest == Vector3.Origin || dest == Vector3.Invalid || Simulator.CurrentTask != sim.ObjectId) return UfNo(328);
+                if (sim.Posture != sim.Standing) return UfNo(331);
+                if (!UfPreSim(sim)) return UfNo(330);
+                if (UfCarOrBoat()) return UfNo(332);
                 Vector3 start = sim.Position;
                 float dist = (dest - start).Length();
                 Lot goalLot = LotManager.GetLotAtPoint(dest);
-                if (dist < UfPreCore.kSplitMinDistM || goalLot == sim.LotCurrent || !UfPreLot(sim, goalLot) || !UfGoalUnseen(dest) || !UfOutdoorGround(dest)) return false;
-                if (!UfPreCore.FollowsRoute(UfCaller()) || !MayYield() || !IsPointRoutable(dest)) return false;
+                if (dist < UfPreCore.kSplitMinDistM) return UfNo(329);
+                if (goalLot == sim.LotCurrent) return UfNo(333);
+                if (!UfPreLot(sim, goalLot)) return UfNo(334);
+                if (!UfGoalUnseen(dest)) return UfNo(340);
+                if (!UfOutdoorGround(dest)) return UfNo(335);
+                if (!UfFollows()) return UfNo(336);
+                if (!MayYield()) return UfNo(337);
                 RouteProfile prof = ProfileOf(sim);
-                if (!prof.Ok) return false;
+                if (!IsPointRoutable(dest) || !prof.Ok) return UfNo(339);
                 bool? gv = UfVerdict(sim, goalLot, prof, dest);
                 if (gv == false) { c[322]++; return false; }
                 if (!gv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, GoalLot = goalLot, Goal = dest, Prof = prof }; return false; }
                 Vector3 h;
-                if (!UfColourA(start, sim.LotCurrent) || UfColourB(dest, goalLot) != 1 || !UfHandOff(start, dest, dist, out h)) { c[322]++; return false; }
+                if (!UfColourA(start, sim.LotCurrent) || UfColourB(dest, goalLot) != 1) { c[322]++; return UfNo(338); }
+                if (!UfHandOff(start, dest, dist, out h)) { c[322]++; return false; }
                 bool walked = false;
                 sUfInLeg = true;
                 try
