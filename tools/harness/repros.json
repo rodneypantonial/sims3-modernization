@@ -27226,5 +27226,112 @@
         "note": "STRESS (labelled, not a player flow): 5 lot place + bulldoze cycles on one plot"
       }
     ]
+  },
+  {
+    "id": "scripted-cc-load",
+    "bug": "docs/200 §8: script-heavy CC (one script assembly per item) never loaded: per-assembly memory cost unknown",
+    "fix": "measuring only (docs/200 §8)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-26): never run. Load smoke for game-copy/cc-synth/cc-script-100 (tools/cc-gen-script.ts --count 100 --seed 1 --ep-share 0.5): every CCGenScript catalogue product is created out of world, its type must be the cloned class (namespace CCGenScript.*: the OBJK bound the item's own assembly) and list its own interactions; at least 90 of the 100 CCGenS* assemblies loaded. Mark scc-loaded after (compare its diag: mem line with a no-CC load of the same save: address space and largest free per loaded assembly).",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in: the [MemDiag] self-test runs 30 s after the first world load"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "scc-loaded"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "scripted_cc_check",
+        "args": {
+          "name": "CCGenScript",
+          "min_products": 80,
+          "min_typed": 80,
+          "min_with_interactions": 80,
+          "min_assemblies": 90
+        },
+        "note": "load smoke: products (catalogue names CCGenScript ...), typed (cloned class bound), with_interactions (own CCGenScript.* interactions on the object), assemblies (CCGenS* loaded); problems lists the first misses"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "scc-checked"
+        },
+        "waitS": 2
+      }
+    ]
+  },
+  {
+    "id": "scripted-cc-cycle",
+    "bug": "docs/200 §8: memory per use of script-heavy CC (interaction instances, state machines, cloned clips) never measured",
+    "fix": "measuring only (docs/200 §8)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-26): never run. STRESS (labelled, not a player flow): live mode, active Sim, home lot. scripted_cc_cycle (ScriptedCcHandlers.cs): 3 cycles x 25 distinct scripted items (75 of cc-script-100): place on the home lot, the active Sim runs one of the item's own CCGenScript.* interactions (pie-menu push, waited up to 10 s real time, then cancelled = timeouts), mark scc-full + GC, destroy all, mark scc-empty + GC. Pass: cycles_done 3, no error, pushed > 0. Read: node tools/mem-report.ts report --log <job ts3native.log> (repeated marks scc-full / scc-empty per cycle: growth in every cycle = per-use leak lead; only the first = first-use load of clips / state machines / JIT-free interpreter data), finished / timeouts / none_enabled per cycle.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in: the [MemDiag] self-test runs 30 s after the first world load"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "scc-loaded"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "scripted_cc_cycle",
+        "args": {
+          "name": "CCGenScript",
+          "objects": 25,
+          "cycles": 3,
+          "wait_s": 10,
+          "prefix": "scc"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "scripted_cc_cycle",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 840
+        },
+        "note": "STRESS (labelled, not a player flow): 3 cycles x 25 scripted items, own interaction each"
+      }
+    ]
+  },
+  {
+    "id": "scc-baseline-mark",
+    "bug": "docs/200 §8: no-CC reference for the scripted CC load cost",
+    "fix": "measuring only (docs/200 §8)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-26): never run. The no-CC arm of the scripted CC load comparison (queue cc-script bp-ccs-nocc): the same lead-in and mark scc-loaded as scripted-cc-load, nothing else, so the two diag: mem scc-loaded lines differ only by the 100 scripted items.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in: the [MemDiag] self-test runs 30 s after the first world load"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "scc-loaded"
+        },
+        "waitS": 2
+      }
+    ]
   }
 ]

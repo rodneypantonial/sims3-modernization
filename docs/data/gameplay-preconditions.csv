@@ -97,6 +97,8 @@ bb_cc_cycle,MemStressHandlers,Live,entering Buy (or Build) mode and placing cata
 et_lot_cycle,MemStressHandlers,Live,Edit Town: placing a library lot on an empty plot then bulldozing it (N cycles on one plot),stress,live mode or Edit Town; an empty unowned plot that fits a lot-only library entry of its type,handler,none
 build_cc_cycle,BuildCcHandlers,Live,Build mode: building a room then painting CC wallpaper / floor tiles and placing CC doors and windows with the build tools then selling them and repainting with EA patterns (N cycles: more than a player in a row),stress,home lot of the active household with free ground for the room (default 10 x 4 tiles round the lot centre); live mode,handler,none
 build_cc_catalog,BuildCcHandlers,Any,none (harness: counts CC items in the Build catalogue lists),harness,,handler,none
+scripted_cc_check,ScriptedCcHandlers,Live,none (harness: creates each scripted CC product out of world to read its type and interactions; destroyed again),harness,live mode,handler,live
+scripted_cc_cycle,ScriptedCcHandlers,Live,placing scripted CC objects on the home lot and having the active Sim use each one (N cycles x M objects: more than a player in a row),stress,home lot of the active household with free ground round its centre; live mode,handler,none
 own_vehicle,RareVehicleHandlers,Live,buying a car / boat / bike in Buy mode,natural,home lot; funds,handler,live
 make_sim,RareVehicleHandlers,Live,Edit Town > Edit Household > Create a Sim (human Toddler+ / pet); a Baby only by birth or adoption,natural,household < 8 humans and < 6 pets (R-HH-1); not in Build/Buy/CAS (crash 0x575651); Baby = adoption-equivalent,handler + R-HH-1 + R-LIFE-3,live
 stroll,RareVehicleHandlers,Live,Go Here / walk the dog,natural,,handler,live
