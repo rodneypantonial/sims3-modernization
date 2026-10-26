@@ -1,0 +1,111 @@
+# 201. `[MemDiag] AllocSites`: native address-space growth by call site
+
+Status 2026-10-26: built (ts3native 0.36.82, `native/ts3native/allocsites.cpp`, asi `game-copy/ts3native.asi.allocsites`), host selftest passes, **not run in the game**. Queue `tools/harness/queues/alloc-sites.json` (not run). TEST-RUN TOOL: off by default, never a release default. Ledger docs/51 §357.
+
+## 1. Why
+
+Error 12 is the 32-bit address space (CLAUDE.md, docs/66). The `diag: mem` lines (docs/190, docs/191) say how much each region type grows, not who holds it. Evidence to explain [measured]:
+
+| Run | Largest free | Other |
+|---|---|---|
+| 45-min BP soak | 1,533 -> 1,211 MB | |
+| one live stress cycle (place 400 CC objects + dress Sims, remove all, forced GC; docs/200) | -16 MB per cycle | free -28..-39 MB, `map` 112 -> 134 MB |
+| one travel round trip (Bridgeport -> France -> Bridgeport) | -80 MB | docs/191 travel lead |
+
+The design note of docs/191 step "not built" (commit 758a4e24: per-call-site tracking behind a switch, sampled, side table, dumped at each sample) is this tool, widened to every reservation and file view, because the largest free block shrinks by reservations and views, not by heap blocks inside existing cores.
+
+Ownership: the native allocator is Apex Radiance's area (docs/191 Ownership, docs/187). This only observes; nothing goes to Apex from it. With Apex loaded and `[Compat] ApexStandDown=1` it installs nothing (`SKIP alloc sites: Apex Radiance loaded`).
+
+## 2. Hooks
+
+Each hook checks the bytes before it writes and chains an existing `jmp` (another tool's or `[Alloc]`'s detour) instead of refusing, so install order does not matter. Install runs after `[Alloc]` and `[CrashForensics]` (its heap check reads the Free prologue). docs/68 has the row.
+
+| Entry | Address / where | Args, ret | Check | Tag |
+|---|---|---|---|---|
+| EA heap Malloc | `0x4E69D0` | thiscall (size, flags), `ret 8` | prologue `56 57 8B F9 8B B7 E4 04 00 00` | [verified disassembly 2026-10-26; alloc.cpp] |
+| EA heap Memalign | `0x4E6A20` | (size, align, offset, flags), `ret 0x10` | same prologue | [verified] |
+| EA heap Realloc | `0x4E6A70` -> core `0x4E6710` | (ptr, size, flags), `ret 0xC` | same prologue | [verified: args at `+0xC/+0x10/+0x14` after the two pushes, `ret 0xC` at `0x4E6AB4`] |
+| EA heap Free | `0x4E5920` | (ptr), `ret 4` | same prologue | [verified] |
+| `NtAllocateVirtualMemory` (MEM_RESERVE only) | ntdll | stdcall, 6 args | WoW64 stub starts `B8 imm32` (5 bytes, no relative operand) | [verified host selftest on Win11 x64 WoW64: 5 stubs hooked, round trips counted] |
+| `NtFreeVirtualMemory` (MEM_RELEASE) | ntdll | 4 args | same | [verified] |
+| `NtMapViewOfSection` (MEM_MAPPED only; images skipped) | ntdll | 10 args | same | [verified] |
+| `NtUnmapViewOfSection`, `NtUnmapViewOfSectionEx` | ntdll | 2 / 3 args | same | [verified: both paths in the selftest] |
+
+Coverage: every public EA heap entry. The only direct callers of the cores (`0x4E5E40`, `0x4E51B0`, `0x4E6710`, `0x4E63F0`) are the locked entries themselves, the realloc core and the EA debug layer (`0x4E7B9E`, `0x4E823F`, `0x4E82AF`, `0x4E83FF`, `0x4E843A`, `0x4E846A`) [verified: call scan of `.text`]. The debug layer runs only when `ICoreAllocator_Alloc 0x4E3E40` finds debug allocator id `0x8843221A` through `0x4E44F0` [inferred off in retail]; its blocks would be invisible (gap G1). The ntdll level sees every module: EA cores `0x4E48F0` / direct blocks `0x4E50F0`, Boehm `GC_win32_get_mem 0xD70900` (docs/198), S3SS mimalloc arenas (MSVCR80 `malloc`, so no separate MSVCR80 hook: its arenas show as `virtual` sites in the S3SS module), DXVK `MemoryFilePool` views, NT heap segments, driver memory. `CreateFileMapping` itself is not hooked: a section costs commit, not address space; the view does. The loader's image mappings are skipped (`MEM_IMAGE`).
+
+Not hooked: `NtAllocateVirtualMemoryEx` / `NtMapViewOfSectionEx` (VirtualAlloc2 / MapViewOfFile3, Windows 10+ APIs a 2009 game, DXVK 32-bit and S3SS do not use [inferred]; gap G2). Thread stacks are reserved by the kernel / WoW64 layer and never pass the 32-bit stub (they stay in `stkRes`, docs/190).
+
+Overlap: S3SS hooks MSVCR80 and game code, S3PP patches immediates inside `0x4E48F0`/`0x4E5AA0` (not the entries), Apex FastMemory hooks `0x4E4F90` and `0x4E5306` (docs/187 `apex-hooks.csv`) [verified from those tables]; none of them touch the ntdll stubs [inferred: no ntdll site in docs/68 or apex-hooks.csv]. The Frida probe agent attaches to none of these (`tools/probe/agent.js`) [verified].
+
+## 3. Sampling and tables
+
+- Heap blocks with chunk size < 64 KB: 1 in N (`AllocSitesSample`, power of two, default 64) by a hash of the block address, weight N. Address-based sampling lets Free decide without a lookup. Blocks >= 64 KB (chunk size word at `p-0xC`, alloc.cpp), every reservation and every view: all, weight 1.
+- Sites: 4,096 slots keyed by (kind, `at`, `from`), insert-only, row 0 = overflow. Per site: live bytes and count (estimated for sampled blocks), allocated and freed totals.
+- Sampled heap blocks: 256 stripes x 1,024 entries (3 MB), linear probing with backward-shift delete, one try-lock per stripe. Regions: 16,384 entries keyed by base. All tables are reserved at install (~4.5 MB with the per-tag tables, only when on); nothing allocates inside a hook.
+- Locks never block: a bounded spin (64 pauses, then up to ~4,000 `SwitchToThread`) and then the record is dropped (`busy`). A thread suspended by Boehm's stop-the-world while holding a stripe costs a lost record, never a hang.
+- A block leaves the table before the game frees it (free, realloc), so a reused address cannot remove another thread's newer record. A per-thread TLS flag stops recursion.
+- Shortcuts: a realloc that fails loses the old block's record; a site key filled by two threads at once can appear twice (the report merges by key).
+
+## 4. Attribution
+
+`at` = the first frame outside the allocator: for the heap, the caller of the hooked entry, or the next frame when that caller is an EA wrapper (`0x4E3D00`-`0x4E9000`: `ICoreAllocator_Alloc 0x4E3E40`, `EA_AllocTagged 0x4E3F90`, `EA_Free 0x4E3F70`, the cores, the debug layer); for reservations and views, the first frame outside ntdll / kernelbase / kernel32. `from` = the next frame (another module, or outside the EA allocator range when `at` is inside it: an EA core's `VirtualAlloc` gets the heap user as `from`).
+
+Frames come from a stack scan for words that are return addresses (in a module image, preceded by a `call`: `E8`, `FF /2` with disp32 / disp8 / sib / register forms). EA code is frameless (docs/15 §8: "the sampler cannot name them"), so there is no ebp chain to walk. A stale return address in an uninitialised local can be picked up [inferred]; read `from` as a lead, `at` is reliable for the heap (it is the hook's own return address unless that is a wrapper).
+
+Output names TS3W.exe addresses as VAs (`0x004E4931`); `tools/memory-report.ts` adds the nearest named function at or below from `tools/ghidra/symbols/ts3w-1.67.symbols.csv` (3,819 names; a guide marked `?`, not proof). Other modules print as `name.dll+0xoff` (file name only, docs/188 privacy).
+
+## 5. Cost (host selftest, `out-allocsites\selftest.exe`)
+
+| Path | Unhooked | Hooked | Added |
+|---|---|---|---|
+| EA heap malloc + free pair (dummy entries, near-free body), 1 in 64 | 5-7 ns | 8.5-9 ns | **+2-3.5 ns per pair** (3 runs) |
+| same, every block sampled (worst case, `AllocSitesSample=1`) | | 95-127 ns | +90-120 ns per sampled pair |
+| `VirtualAlloc` reserve + release 64 KB | 1.6-2.3 us | 1.8-2.4 us | +0.2-0.7 us (noisy; one run -0.5) |
+
+So the sampled path costs ~100 ns and the unsampled one ~3 ns. At an assumed 1M EA heap pairs per second that is ~3 + 1.6 ms/s [inferred rate; docs/15 §8 has the allocator at 6.9-16% of sim time, not a call count]. Test-run tool only; never a timing arm. The output costs one VirtualQuery walk (~ms, like `diag: mem`) plus `GetModuleFileNameW` per printed row, on the thread that takes the sample.
+
+## 6. Output
+
+At every `diag: mem` sample (each `mem_mark`, every 5 min of play, load, save, exit), on the same thread, right after the `diag: mem` line. Format (values made up):
+
+```
+allocsites: #14 mark ev=live-empty sum heapMB=612.4 heapN=1840000 virtMB=1702.3 virtN=861 mapMB=131.9 mapN=34 sites=2210 blocks=31800 regions=895 sampled=402113 drops=0 busy=0 nofree=12 rgnMiss=3 vCalls=5120 vUs=21400 vMaxUs=310 sample=64
+allocsites: #14 mark ev=live-empty live r=1 k=virtual at=0x00D7090A from=0x00E4EF00 MB=384.00 n=9 dMB=+0.00 dN=+0 aMB=384.0 fMB=0.0
+allocsites: #14 mark ev=live-empty grow r=1 k=map at=d3d9.dll+0x4A1C2 from=d3d9.dll+0x3B7E0 MB=96.00 n=6 dMB=+16.00 dN=+1 aMB=812.0 fMB=716.0
+allocsites: #14 mark ev=live-empty cyc r=1 k=heap at=0x0073A1F2 from=0x00737E85 MB=41.20 n=60416 dMB=+2.75 dN=+4032 aMB=950.3 fMB=909.1 since=#9
+allocsites: #14 mark ev=live-empty inbig r=1 k=virtual at=0x004E4931 from=0x00737E85 MB=8.00 n=2 win=0x9EFC0000+1240MB
+allocsites: #14 mark ev=live-empty free r=1 base=0x9F800000 MB=1211.3 below={k=virtual at=0x004E4931 from=0x00737E85} above={image nvoglv32.dll+0x1000}
+```
+
+| Row | Meaning |
+|---|---|
+| `sum` | live MB / count per kind (heap estimated), tracked sites, sampled blocks, regions; `drops` (table full or lock given up), `busy` (lock give-ups), `nofree` (a sampled free not in the table: allocated before the hooks, through the debug layer, or dropped), `rgnMiss` (a release of a region made before the hooks), virtual hook calls / us / max us, N |
+| `live r=` | top `AllocSitesTop` sites by live bytes |
+| `grow r=` | top by growth since the previous output (>= 64 KB) |
+| `cyc r=` | with a mark tag: top by growth since the previous sample with **the same tag** (`since=#M`); at `<prefix>-empty`, `gc-after`, `home` this is growth that survives removal |
+| `inbig r=` | sites holding reservations / views whose base lies inside the previous output's largest free block: they split it |
+| `free r=` | the three largest free blocks and the allocation just below and above each (a tracked site, `image <module>`, or `untracked private|map <base>`) |
+
+## 7. How to read
+
+`node tools/memory-report.ts <ts3native.log>`, section "native call sites": totals first -> last; top live; per repeated mark tag the per-cycle growth of each site, `SURVIVES` when every step grew > 0.25 MB at an `-empty` / `gc-after` / `home` tag; "held through `<prefix>` removal" = top live sites that kept >= 90 % from `<prefix>-full` to the next `<prefix>-empty`; `inbig` and the free-block neighbours of the last sample. Self-check: `node tools/memory-report.ts --self-check`.
+
+Questions the queue answers: per live cycle, which heap / view / reserve sites grow from `live-empty` to `live-empty` (the -16 MB); whose views make `map` 112 -> 134 MB (DXVK `MemoryFilePool` [inferred] or the exe's own `CreateFileMappingA` at `0xEA4E9F`, docs/66 §3.2); per trip, which sites grow `home` to `home` (the -80 MB); which sites' regions land inside the big free block.
+
+## 8. Settings (`[MemDiag]`)
+
+`AllocSites=0` (1 = on; needs `Light=1` or `Enabled=1`), `AllocSitesSample=64` (1-4096, rounded down to a power of two), `AllocSitesTop=12` (4-32), `AllocSitesHeap=1`, `AllocSitesVirtual=1` (0 skips a hook group). A group installs whole or not at all (free before alloc, unmap before map, all four EA entries); with no complete group the partial hooks are removed.
+
+## 9. Host selftest (probe-safety rule)
+
+`allocsites-test.h`: four generated dummy entries with the game's exact prologue (then `pop edi; pop esi; jmp body`, same argument counts and `ret N`) over a fake heap object; the chained case on a `jmp` entry and a refused entry with other bytes; the real ntdll stubs of the selftest process with VirtualAlloc / VirtualFree / MapViewOfFile / UnmapViewOfFile(Ex) round trips, then the original bytes back. Checks: 20,000 x 200 B estimate within 25 % and exactly 0 after the frees; 256 KB exact; memalign / realloc move the record; reentrancy flag; 4 threads x 20,000 mixed alloc / free leave 0 records, 0 drops, 0 busy; output rows (`sum`, `live`, `grow`, `cyc since=`, `free`) under the 512-byte log line; Apex stand-down installs nothing.
+
+## 10. Gaps
+
+- G1: EA debug-layer allocations (`0x4E82E0` / `0x4E84A0` paths) are not seen [inferred inactive].
+- G2: `NtAllocateVirtualMemoryEx` / `NtMapViewOfSectionEx` not hooked [inferred unused].
+- G3: regions made before ts3native loads (exe image setup, early DLLs) are untracked (`untracked` neighbours, `rgnMiss`).
+- G4: `from` comes from a stack scan (stale return addresses possible); no deeper chain.
+- G5: heap live bytes are an estimate (address sampling; selftest ±25 % at 20,000 blocks, tighter with more); heap growth inside existing EA cores does not move the largest free block by itself: the `virtual` rows with `at` in `0x4E48F0` / `0x4E50F0` and their `from` are the heap's address-space cost.
+- G6: game cost not measured in the game (selftest numbers only); the call rate per second is unknown.
+- G7: when Apex Radiance is loaded the tool is off, so Apex setups need Apex's own memory analysis (docs/187).

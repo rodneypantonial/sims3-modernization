@@ -625,6 +625,16 @@
       "what": "docs/199 TypeGrowth + SqrtHeapLimit addresses",
       "at": "2026-10-25T23:14:07.877Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-357",
+      "kind": "ledger",
+      "from": 357,
+      "to": 357,
+      "by": "allocsites-agent",
+      "what": "docs/201 [MemDiag] AllocSites hook table and attribution",
+      "at": "2026-10-26T00:49:16.357Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

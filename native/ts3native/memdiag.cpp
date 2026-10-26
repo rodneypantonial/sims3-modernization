@@ -208,6 +208,7 @@ static void MsLine(const char* line) {  // sim thread, a complete "memsus..." te
         (GetTickCount() - g_udT0) / 1000);
 }
 
+static void AsAfterSample(LONG n, const char* tag, const char* ev);  // allocsites.cpp: [MemDiag] AllocSites lines (docs/201)
 static void MdAfterSample(const char* what, const char* ev, const UdMemStat& s, u64 privUsage) {
     if (!g_mdOn) return;
     if (!InterlockedExchange(&g_mdLegend, 1)) MdLegend("docs/190 phase 1");
@@ -218,6 +219,7 @@ static void MdAfterSample(const char* what, const char* ev, const UdMemStat& s, 
     MdFormat(line, sizeof(line), n, MdTag(what), ev, x, (GetTickCount() - g_udT0) / 1000);
     Log("%s", line);
     MsWant(n, MdTag(what), ev);  // the suspect counters for this sample (ts3fixes answers on the sim thread)
+    AsAfterSample(n, MdTag(what), ev);  // no-op unless [MemDiag] AllocSites=1
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -12176,6 +12176,7 @@ static void TestP5() {
 #include "userdiag-test.h"  // TestUserDiag ([UserDiag], docs/188)
 #include "memdiag-test.h"   // TestMemDiag ([MemDiag], docs/190 phase 1, docs/191)
 #include "memexp-test.h"    // TestMemExp ([MemDiag] TypeGrowth, [GC] SqrtHeapLimit, docs/199)
+#include "allocsites-test.h"  // TestAllocSites ([MemDiag] AllocSites, docs/201)
 #include "crashreport-test.h"  // TestCrashReport ([CrashReport], docs/135)
 #include "watchpt-test.h"  // TestWatchpoint ([Watchpoint], docs/157 §8)
 #include "crashfx-test.h"  // TestCrashForensics ([CrashForensics], docs/157 §11.7)
@@ -13487,6 +13488,7 @@ int main() {
     TestUserDiag();
     TestMemDiag();
     TestMemExp();
+    TestAllocSites();
     TestWatchpoint();
     TestCrashForensics();
     TestCrashForensicsDraw();  // docs/186 §8

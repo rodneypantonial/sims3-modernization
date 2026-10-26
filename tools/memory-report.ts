@@ -9,11 +9,15 @@
 //   - object counts by type per load ("diag: memsus types" lines)
 //   - types tied to mods: "<assembly>/<class>" types matched to the script packages and assemblies the log lists
 //   - type growth ("typegrowth:" lines, [MemDiag] TypeGrowth, docs/199) and GC size ("gcsize:" lines, [GC] SqrtHeapLimit)
+//   - native call sites ("allocsites:" lines, [MemDiag] AllocSites, docs/201): totals, top sites by live MB, sites whose
+//     live bytes grow from one <prefix>-empty (or any repeated) mark to the next (survive removal), sites still held at a
+//     <prefix>-empty mark after the <prefix>-full one, regions splitting the largest free block; TS3W.exe addresses named
+//     from tools/ghidra/symbols/ts3w-1.67.symbols.csv (nearest named function at or below: a guide, not proof)
 // Reuses tools/mem-report.ts's line parser (diag: mem + memsus counts merged by sample number).
 //   node tools/memory-report.ts <ts3native.log> [--json]
 //   node tools/memory-report.ts --self-check
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import assert from 'node:assert/strict';
 import { parseLog, type Sample } from './mem-report.ts';
@@ -33,6 +37,10 @@ type Types = { at: number; n: number; kinds: number; ms: number; top: Record<str
 type TgCls = { name: string; kb: number; dkb: number; rank: number; phases: number; cand: boolean };
 type TgPass = { n: number; gc: number; objs: number; mb: number; marked: number; classes: number; census: number; graph: number; top: TgCls[]; holders: Record<string, Record<string, number>> };
 // [GC] SqrtHeapLimit (docs/199)
+// [MemDiag] AllocSites (docs/201): one "allocsites:" sample
+type AsRow = { kind: string; r: number; k: string; at: string; from: string; mb: number; n: number; dmb: number; dn: number; amb: number; fmb: number; since?: number };
+type AsFree = { r: number; base: string; mb: number; below: string; above: string };
+type AsSample = { n: number; tag: string; ev?: string; sum: Record<string, number>; rows: AsRow[]; free: AsFree[] };
 type GcSize = { gc: number; mode: number; live: number; limit: number; heap: number; alloc: number; speed: number; gcMs: number; grewMB: number; forced: number; wouldFree: number; walkMs: number };
 
 const kv = (s: string) => Object.fromEntries([...s.matchAll(/(\w+)=(\S+)/g)].map((m) => [m[1], m[2]]));
@@ -43,7 +51,7 @@ const topOf = (s?: string) => Object.fromEntries((s && s !== '-' ? s.split(',') 
 
 export function readLog(text: string) {
   const { run, samples } = parseLog(text);
-  const alive: Alive[] = [], types: Types[] = [], loads: string[] = [], tg: TgPass[] = [], gcsize: GcSize[] = [];
+  const alive: Alive[] = [], types: Types[] = [], loads: string[] = [], tg: TgPass[] = [], gcsize: GcSize[] = [], as: AsSample[] = [];
   let packages: string[] = [], assemblies: string[] = [], lastN = 0;
   for (const line of text.split(/\r?\n/)) {
     const m = /^diag: mem #(\d+) /.exec(line);
@@ -74,6 +82,22 @@ export function readLog(text: string) {
       if (pass) pass.holders[x[2]] = topOf(x[3].trim().split(' ').filter(Boolean).join(','));
       continue;
     }
+    x = /^allocsites: #(\d+) (\S+)(?: ev=(\S+))? (sum|live|grow|cyc|inbig|free) (.*)$/.exec(line);
+    if (x) {
+      const n = +x[1];
+      let smp = as.find((a) => a.n === n);
+      if (!smp) as.push(smp = { n, tag: x[2], ev: x[3], sum: {}, rows: [], free: [] });
+      if (x[4] === 'sum') smp.sum = Object.fromEntries(Object.entries(kv(x[5])).map(([k, v]) => [k, +v]));
+      else if (x[4] === 'free') {
+        const f = /r=(\d+) base=(\S+) MB=(\S+) below=(\{[^}]*\}|-) above=(\{[^}]*\}|-)/.exec(x[5]);
+        if (f) smp.free.push({ r: +f[1], base: f[2], mb: +f[3], below: f[4], above: f[5] });
+      } else {
+        const v = kv(x[5]);
+        smp.rows.push({ kind: x[4], r: +v.r, k: v.k, at: v.at, from: v.from, mb: +v.MB, n: +v.n, dmb: +(v.dMB ?? 0), dn: +(v.dN ?? 0),
+          amb: +(v.aMB ?? 0), fmb: +(v.fMB ?? 0), ...(v.since ? { since: +v.since.slice(1) } : {}) });
+      }
+      continue;
+    }
     x = /^gcsize: (.*)$/.exec(line);
     if (x) {
       const v = kv(x[1]);
@@ -88,7 +112,7 @@ export function readLog(text: string) {
     x = /^ts3fixes: script assemblies \(\d+\): (.*)$/.exec(line);
     if (x) assemblies = x[1].split(', ').map((a) => a.trim().split(/\s+/)[0]);
   }
-  return { run, samples: samples.sort((a, b) => a.n - b.n), alive, types, loads, packages, assemblies, tg, gcsize };
+  return { run, samples: samples.sort((a, b) => a.n - b.n), alive, types, loads, packages, assemblies, tg, gcsize, as: as.sort((a, b) => a.n - b.n) };
 }
 
 // leak? / cache / flat / falls over one series (values in time order); thr = change that matters (MB or count)
@@ -115,6 +139,71 @@ export function modOf(type: string, packages: string[]): string {
 }
 
 const fmt = (x: number) => (Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(1));
+
+// TS3W.exe VA -> nearest named function at or below it (symbol table, docs/201 §4); other modules stay "module+0xoff"
+let SYMS: { a: number; name: string }[] | null = null;
+export function loadSyms(csv?: string) {
+  const f = csv ?? join(import.meta.dirname, 'ghidra', 'symbols', 'ts3w-1.67.symbols.csv');
+  SYMS = existsSync(f) ? readFileSync(f, 'utf8').split(/\r?\n/).slice(1).map((l) => /^0x([0-9A-Fa-f]+),([^,]+),function/.exec(l))
+    .filter((m): m is RegExpExecArray => !!m).map((m) => ({ a: parseInt(m[1], 16), name: m[2] })).sort((x, y) => x.a - y.a) : [];
+}
+export function nameOf(at: string): string {
+  if (!/^0x[0-9A-Fa-f]{8}$/.test(at)) return at;
+  const a = parseInt(at, 16);
+  if (a < 0x401000 || a >= 0xF95000) return at;
+  if (!SYMS) loadSyms();
+  let lo = 0, hi = SYMS!.length - 1, best = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (SYMS![m].a <= a) best = m, lo = m + 1; else hi = m - 1; }
+  return best >= 0 && a - SYMS![best].a < 0x4000 ? `${at} (${SYMS![best].name}+0x${(a - SYMS![best].a).toString(16)}?)` : at;
+}
+const siteKey = (x: AsRow) => `${x.k} ${x.at} < ${x.from}`;
+const siteName = (x: AsRow) => `${x.k} ${nameOf(x.at)} < ${nameOf(x.from)}`;
+const nameIn = (s: string) => s.replace(/=(0x[0-9A-Fa-f]{8})/g, (_m, a) => `=${nameOf(a)}`);
+
+// [MemDiag] AllocSites section (docs/201)
+export function allocSitesReport(as: AsSample[]): string[] {
+  const out: string[] = [];
+  if (!as.length) return out;
+  const f = as[0], l = as[as.length - 1], g = (s: AsSample, k: string) => s.sum[k] ?? NaN;
+  out.push('', `native call sites (allocsites, docs/201, 1 in ${g(l, 'sample')} heap blocks < 64 KB): ${as.length} samples; heap ${fmt(g(f, 'heapMB'))} -> ${fmt(g(l, 'heapMB'))} MB, ` +
+    `virtual reserves ${fmt(g(f, 'virtMB'))} -> ${fmt(g(l, 'virtMB'))} MB, views ${fmt(g(f, 'mapMB'))} -> ${fmt(g(l, 'mapMB'))} MB; last: sites ${g(l, 'sites')}, ` +
+    `drops ${g(l, 'drops')}, busy ${g(l, 'busy')}, frees not found ${g(l, 'nofree')}, releases of regions made before the hooks ${g(l, 'rgnMiss')}, ` +
+    `virtual hook ${fmt(g(l, 'vUs') / Math.max(1, g(l, 'vCalls')))} us avg (max ${g(l, 'vMaxUs')})`);
+  const last = (k: string) => [...as].reverse().find((s) => (k === 'free' ? s.free.length : s.rows.some((y) => y.kind === k))) ?? l;
+  const lv = last('live');
+  out.push(`  top live at #${lv.n} ${lv.tag}${lv.ev ? ` ${lv.ev}` : ''}:`);
+  for (const x of lv.rows.filter((y) => y.kind === 'live').slice(0, 12)) out.push(`    ${fmt(x.mb)} MB n=${x.n}: ${siteName(x)}`);
+  // repeated tags: growth from one cycle's mark to the next one with the same tag (native "cyc" rows)
+  const tags = [...new Set(as.filter((s) => s.ev && s.rows.some((y) => y.kind === 'cyc')).map((s) => s.ev!))];
+  for (const t of tags) {
+    const smps = as.filter((s) => s.ev === t), cycs = smps.filter((s) => s.rows.some((y) => y.kind === 'cyc'));
+    const per = new Map<string, { x: AsRow; d: number[] }>();
+    cycs.forEach((s, i) => {
+      for (const y of s.rows.filter((z) => z.kind === 'cyc')) {
+        const e = per.get(siteKey(y)) ?? { x: y, d: Array(cycs.length).fill(0) };
+        e.d[i] += y.dmb, e.x = y;
+        per.set(siteKey(y), e);
+      }
+    });
+    const rows = [...per.values()].map((e) => ({ ...e, sum: e.d.reduce((a, b) => a + b, 0), every: e.d.every((v) => v > 0.25) })).sort((a, b) => b.sum - a.sum);
+    const empty = /-empty$|gc-after|home/.test(t);
+    out.push(`  mark ${t} x${smps.length}: growth to the next ${t} mark (${cycs.length} steps)${empty ? '; growth here survives removal' : ''}:`);
+    for (const e of rows.slice(0, 10))
+      out.push(`    ${e.every && empty ? 'SURVIVES ' : ''}${e.d.map((v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`).join(' ')} MB (sum ${fmt(e.sum)}, live ${fmt(e.x.mb)}): ${siteName(e.x)}`);
+  }
+  // <prefix>-full -> the next <prefix>-empty: top live sites that kept >= 90 % through the removal
+  for (const full of as.filter((s) => s.ev?.endsWith('-full'))) {
+    const pre = full.ev!.slice(0, -5), emp = as.find((s) => s.n > full.n && s.ev === `${pre}-empty`);
+    if (!emp) continue;
+    const held = full.rows.filter((y) => y.kind === 'live').map((y) => ({ y, e: emp.rows.find((z) => z.kind === 'live' && siteKey(z) === siteKey(y)) }))
+      .filter((p) => p.e && p.e.mb >= p.y.mb * 0.9 && p.y.mb >= 1);
+    if (held.length) out.push(`  held through ${pre} removal (#${full.n} -> #${emp.n}): ${held.slice(0, 6).map((p) => `${siteName(p.y)} ${fmt(p.y.mb)} -> ${fmt(p.e!.mb)} MB`).join('; ')}`);
+  }
+  const inb = last('inbig').rows.filter((y) => y.kind === 'inbig');
+  if (inb.length) out.push(`  regions inside the previous sample's largest free block (they split it): ${inb.map((y) => `${siteName(y)} ${fmt(y.mb)} MB x${y.n}`).join('; ')}`);
+  for (const fr of last('free').free) out.push(`  free #${fr.r} ${fr.base} ${fmt(fr.mb)} MB: below ${nameIn(fr.below)}, above ${nameIn(fr.above)}`);
+  return out;
+}
 
 export function report(text: string): string {
   const r = readLog(text), out: string[] = [];
@@ -163,6 +252,7 @@ export function report(text: string): string {
     const g = r.gcsize, f = g[0], l = g[g.length - 1], sum = (k: keyof GcSize) => g.reduce((a, b) => a + b[k], 0);
     out.push('', `GC size (square-root rule, docs/199, mode ${[...new Set(g.map((x) => x.mode))].join('/')}): ${g.length} lines; live ${fmt(f.live)} -> ${fmt(l.live)} MB, limit ${fmt(f.limit)} -> ${fmt(l.limit)}, heap ${fmt(f.heap)} -> ${fmt(l.heap)} (max ${fmt(Math.max(...g.map((x) => x.heap)))}); alloc ${fmt(sum('alloc') / g.length)} MB/s, speed ${fmt(sum('speed') / g.length)} MB/s avg; grown by the rule ${fmt(sum('grewMB'))} MB, forced (collect_or_expand to the game) ${sum('forced')}, GC ms/cycle avg ${fmt(sum('gcMs') / g.length)}, walk ms max ${fmt(Math.max(...g.map((x) => x.walkMs)))}, would free (above the limit) last ${fmt(l.wouldFree)} MB`);
   }
+  out.push(...allocSitesReport(r.as));
   const mods = [...new Set([...r.alive.flatMap((x) => Object.keys(x.top)), ...r.types.flatMap((x) => Object.keys(x.top))].filter((k) => k.includes('/')))];
   out.push('', `mod types seen: ${mods.length ? mods.map((k) => modOf(k, r.packages)).filter((v, i, a) => a.indexOf(v) === i).join('; ') : 'none (EA types only)'}`);
   if (r.assemblies.length) out.push(`script assemblies in the log: ${r.assemblies.join(', ')}`);
@@ -227,6 +317,35 @@ function selfCheck() {
   assert.match(tt, /candidates .*: Sims3\.Gameplay\.Foo/);
   assert.match(tt, /\*Sims3\.Gameplay\.Foo: 100 -> 200 KB, rank 150\.0, phases 3; held by Sims3\.Gameplay\.Foo\[\] 180 KB/);
   assert.match(tt, /GC size .*heap 352 -> 384 .*grown by the rule 32\.0 MB, forced \(collect_or_expand to the game\) 4/);
+  // allocsites (docs/201): parse, names, survive-removal across empty marks, held through removal, free neighbours
+  loadSyms(join(import.meta.dirname, 'no-such-file.csv'));  // names off: the check must not depend on the symbol file
+  assert.equal(nameOf('0x004E4931'), '0x004E4931');
+  SYMS = [{ a: 0x4e48f0, name: 'GeneralAllocator_ArenaCore_A' }];
+  assert.equal(nameOf('0x004E4931'), '0x004E4931 (GeneralAllocator_ArenaCore_A+0x41?)');
+  assert.equal(nameOf('d3d9.dll+0x1234'), 'd3d9.dll+0x1234');
+  const asl = (n: number, ev: string, rows: string[]) => [`allocsites: #${n} mark ev=${ev} sum heapMB=100.0 heapN=5000 virtMB=900.0 virtN=80 mapMB=120.0 mapN=12 sites=300 blocks=4000 regions=92 sampled=9000 drops=0 busy=0 nofree=3 rgnMiss=1 vCalls=500 vUs=2000 vMaxUs=90 sample=64`,
+    ...rows.map((x) => `allocsites: #${n} mark ev=${ev} ${x}`)];
+  const al = [...lines,
+    ...asl(10, 'live-full', ['live r=1 k=heap at=0x004E4931 from=0x00600000 MB=40.00 n=640 dMB=+40.00 dN=+640 aMB=50.0 fMB=10.0', 'live r=2 k=map at=d3d9.dll+0x1234 from=- MB=32.00 n=2 dMB=+0.00 dN=+0 aMB=32.0 fMB=0.0']),
+    ...asl(11, 'live-empty', ['live r=1 k=heap at=0x004E4931 from=0x00600000 MB=39.00 n=620 dMB=-1.00 dN=-20 aMB=50.0 fMB=11.0', 'live r=2 k=map at=d3d9.dll+0x1234 from=- MB=4.00 n=1 dMB=-28.00 dN=-1 aMB=32.0 fMB=28.0']),
+    ...asl(12, 'live-empty', ['live r=1 k=heap at=0x004E4931 from=0x00600000 MB=42.00 n=660 dMB=+3.00 dN=+40 aMB=60.0 fMB=18.0',
+      'cyc r=1 k=heap at=0x004E4931 from=0x00600000 MB=42.00 n=660 dMB=+3.00 dN=+40 aMB=60.0 fMB=18.0 since=#11',
+      'cyc r=2 k=virtual at=0x00D7092A from=0x00E4EF00 MB=32.00 n=1 dMB=+0.10 dN=+0 aMB=64.0 fMB=32.0 since=#11',
+      'inbig r=1 k=virtual at=0x00D7092A from=0x00E4EF00 MB=32.00 n=1 win=0x9EFC0000+1211MB',
+      'free r=1 base=0x9F000000 MB=1211.0 below={k=virtual at=0x00D7092A from=0x00E4EF00} above={image ntdll.dll+0x1000}']),
+    ...asl(13, 'live-empty', ['cyc r=1 k=heap at=0x004E4931 from=0x00600000 MB=44.50 n=700 dMB=+2.50 dN=+40 aMB=70.0 fMB=25.5 since=#12'])];
+  const ra = readLog(al.join('\n'));
+  assert.equal(ra.as.length, 4);
+  assert.equal(ra.as[2].rows.find((y) => y.kind === 'cyc')!.since, 11);
+  assert.equal(ra.as[2].free[0].above, '{image ntdll.dll+0x1000}');
+  const at = report(al.join('\n'));
+  assert.match(at, /native call sites \(allocsites, docs\/201, 1 in 64 heap blocks < 64 KB\): 4 samples; heap 100 -> 100 MB/);
+  assert.match(at, /mark live-empty x3: growth to the next live-empty mark \(2 steps\); growth here survives removal:\n {4}SURVIVES \+3\.00 \+2\.50 MB \(sum 5\.5, live 44\.5\): heap 0x004E4931 \(GeneralAllocator_ArenaCore_A\+0x41\?\) < 0x00600000/);
+  assert.match(at, /\n {4}\+0\.10 \+0\.00 MB .*virtual 0x00D7092A/);  // one step only: not SURVIVES
+  assert.match(at, /held through live removal \(#10 -> #11\): heap 0x004E4931 .* 40\.0 -> 39\.0 MB/);
+  assert.doesNotMatch(at, /held through .*d3d9\.dll/);  // the view dropped 32 -> 4
+  assert.match(at, /free #1 0x9F000000 1211 MB: below \{k=virtual at=0x00D7092A from=0x00E4EF00\}, above \{image ntdll\.dll\+0x1000\}/);
+  SYMS = null;
   console.log('memory-report self-check ok');
 }
 
