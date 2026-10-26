@@ -51,6 +51,19 @@ namespace Ts3Fixes
                 || p.Satisfies(CommodityKind.CarryingObject, null) || p.Satisfies(CommodityKind.BeingRidden, null));
         }
 
+        // docs/202 §3.7: a cut plan (or a no-retry answer) is not a route failure of the Sim: our watchdog's route-fail count
+        // (NotePlanResult, read by PlanHook through UfTakeNotFail), the backoff entry (30 sim-minutes of instant failures) and
+        // failrepeat's entry for this goal are dropped; Overwatch V2 never saw it (sOwProbe above)
+        static bool sUfNotFail;
+        static bool UfTakeNotFail() { bool v = sUfNotFail; sUfNotFail = false; return v; }
+        static void UfNotAFailure(ulong id, Vector3 dest)
+        {
+            sUfNotFail = true;
+            BackoffKey k = new BackoffKey(id, dest);
+            sBackoff.Remove(k);
+            sFailRepeat.Remove(k);
+        }
+
         // phase B (StuckCheckRun): true = deferred (re-armed at the same round, nothing planned)
         static bool UfStuckDefer(object helper, Sim sim)
         {
@@ -100,18 +113,24 @@ namespace Ts3Fixes
                 int x = UnseenFallbackCore.Cell(dest.x), y = UnseenFallbackCore.Cell(dest.y), z = UnseenFallbackCore.Cell(dest.z);
                 int t0 = System.Environment.TickCount;
                 object prev;
-                if (sUf.NoRetry(id, x, y, z, t0, out prev)) { c[309]++; return FailFast((RoutePlanResult)prev); }
+                if (sUf.NoRetry(id, x, y, z, t0, out prev)) { c[309]++; sUfNotFail = kind == 0; return FailFast((RoutePlanResult)prev); }
                 if (!sUf.MayMark(id, t0)) return UfInner(kind, p);
                 if (!UfSend(1)) { c[311]++; return UfInner(kind, p); }
                 c[305]++;
                 bool cut = false;
                 RoutePlanResult r;
+                // docs/202 §3.7: Overwatch's Stuck Check V2 (OnPostPlan, inside the original plan) must not count a cut plan as the
+                // Sim's route failure: the same (Sim, task) hide owprobeplans uses for EA's stuck-check probes (OverwatchProbe.cs)
+                ulong task = Simulator.CurrentTask.Value;
+                sOwProbe.Enter(id, task);
                 try { r = UfInner(kind, p); }
-                finally { cut = UfSend(2); }
+                finally { cut = UfSend(2); sOwProbe.Exit(id, task); }
                 int ms = unchecked(System.Environment.TickCount - t0);
                 if (ms > c[312]) c[312] = ms;
                 if (!cut || r.mType == RoutePlanResultType.Succeeded) return r;
                 c[306]++;
+                UfNotAFailure(id, dest);
+                if (kind != 0) sUfNotFail = false;  // only Route.Plan (PlanHook) reads it
                 RoutePlanResult tr;
                 if (kind == 0 && ShortcutOn("unseenfbteleport") && Simulator.CurrentTask == sim.ObjectId && UfTeleport(sim, dest, out tr)) return tr;
                 sUf.Cut(id, x, y, z, System.Environment.TickCount, r);
