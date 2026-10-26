@@ -10,7 +10,7 @@
       "releaseDefaults": true,
       "noiseCheck": false,
       "logRequire": {
-        "^diag: mem #d+ mark ev=scc-loaded ": 1
+        "^diag: mem #\\d+ mark ev=scc-loaded ": 1
       },
       "logForbid": {
         "^FAIL\b": 0,
@@ -41,8 +41,8 @@
       "releaseDefaults": true,
       "noiseCheck": false,
       "logRequire": {
-        "^diag: mem #d+ mark ev=scc-loaded ": 1,
-        "^diag: mem #d+ mark ev=scc-checked ": 1
+        "^diag: mem #\\d+ mark ev=scc-loaded ": 1,
+        "^diag: mem #\\d+ mark ev=scc-checked ": 1
       },
       "logForbid": {
         "^FAIL\b": 0,
@@ -72,8 +72,8 @@
       "releaseDefaults": true,
       "noiseCheck": false,
       "logRequire": {
-        "^diag: mem #d+ mark ev=scc-full ": 3,
-        "^diag: mem #d+ mark ev=scc-empty ": 3
+        "^diag: mem #\\d+ mark ev=scc-full ": 3,
+        "^diag: mem #\\d+ mark ev=scc-empty ": 3
       },
       "logForbid": {
         "^FAIL\b": 0,

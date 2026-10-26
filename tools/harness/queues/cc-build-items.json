@@ -39,12 +39,12 @@
       "noiseCheck": false,
       "ccSet": "game-copy/cc-synth/cc-build-200",
       "logRequire": {
-        "^diag: mem #d+ mark ev=bcc-full ": 5,
-        "^diag: mem #d+ mark ev=bcc-empty ": 5,
-        "^diag: mem #d+ mark ev=bccw-full ": 2,
-        "^diag: mem #d+ mark ev=bccw-empty ": 2,
-        "^diag: mem #d+ mark ev=bccp-full ": 2,
-        "^diag: mem #d+ mark ev=bccp-empty ": 2
+        "^diag: mem #\\d+ mark ev=bcc-full ": 5,
+        "^diag: mem #\\d+ mark ev=bcc-empty ": 5,
+        "^diag: mem #\\d+ mark ev=bccw-full ": 2,
+        "^diag: mem #\\d+ mark ev=bccw-empty ": 2,
+        "^diag: mem #\\d+ mark ev=bccp-full ": 2,
+        "^diag: mem #\\d+ mark ev=bccp-empty ": 2
       },
       "logForbid": {
         "^FAIL\\b": 0,
