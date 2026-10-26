@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.92"
+#define TS3NATIVE_VERSION "0.36.93"
 
 typedef unsigned char u8;
 
@@ -3164,7 +3164,7 @@ static void ServeAsync() {
         // docs/202 [UnseenFallback]: an unseen Sim's route (MARK before START) gets ufUs, or the smaller deadline it already had
         t_ufJob = j->uf && k.ufMode == 1 ? 1 : 0;
         if (t_ufJob) {
-            const LONG ufUs = UfUs();  // unseenfb.cpp: clamped to [50, 175] ms however it was set
+            const LONG ufUs = UfUs();  // unseenfb.cpp: clamped to [175, 300] ms however it was set
             t_fbCapUs = t_fbCapUs && t_fbCapUs < ufUs ? t_fbCapUs : ufUs;
         }
         t_fbDeadline = t_fbCapUs ? t0.QuadPart + (LONGLONG)t_fbCapUs * g_qpf.QuadPart / 1000000 : 0;
@@ -4406,6 +4406,14 @@ static void UdInfoDir(const unsigned char* info);  // the save folder from the s
 #include "plandeadline.cpp"  // docs/164 §7: [RouteAsync] PlanDeadlineMs / FailMemo (routephases.cpp takes its trampolines)
 #include "unseenfb.cpp"      // docs/202: [UnseenFallback] (after plandeadline.cpp: PdSess, the exits)
 #include "unseenfbc.cpp"     // docs/202 §3.4: [UnseenFallback] Sites C1-C4 (after unseen.cpp, rtoro.cpp, fgro.cpp)
+
+// the world A* cost-function stubs: [RouteBudget] on, or a deadline feature with [RouteBudget] off (budgetMode then stays 0:
+// no global cap). docs/134 SyncCapMs / FbJobCapMs, docs/164 §7 PlanDeadlineMs, docs/197 KindDeadlines, docs/202 UnseenFallback
+// (0.36.91 left it out: world A* of marked plans and jobs was never cut, only cell A* / water)
+static bool CostStubsWanted(bool routeBudget, int asyncMode) {
+    const Ts3nCounters& k = ts3native_counters;
+    return routeBudget || (asyncMode >= 0 && (k.fbCapUs > 0 || k.fbjcCapUs > 0 || k.pdUs > 0 || k.pdOwnUs > 0 || g_kdIni || g_ufIni));
+}
 #include "routephases.cpp"
 #include "syncphases.cpp"  // docs/164: [RouteJobPhases] SyncPlans (needs routephases.cpp)
 #include "cellmemo.cpp"
@@ -4469,11 +4477,7 @@ static void Run(HMODULE self) {
         if (asyncMode >= 0 && !worker && !(worker = StartWorker())) Log("FAIL route async: worker thread start (err %lu)", GetLastError());
         const bool gate = ReadRouteGate(ini);  // checks every prologue first: nothing is hooked if one differs
         // [PlanRepeat] (planrepeat.cpp) counts inside this detour
-        // docs/134 SyncCapMs needs the cost-function stubs even with [RouteBudget] off (budgetMode then stays 0: no global cap)
-        // docs/164 §7: PlanDeadlineMs cuts world A* through the same stubs
-        const bool budget = ApplyRouteBudget(ini) || (asyncMode >= 0 && (ts3native_counters.fbCapUs > 0 || ts3native_counters.fbjcCapUs > 0 ||
-                                                                         ts3native_counters.pdUs > 0 || ts3native_counters.pdOwnUs > 0 ||
-                                                                         g_kdIni));  // docs/197 KindDeadlines
+        const bool budget = CostStubsWanted(ApplyRouteBudget(ini), asyncMode);
         const bool earlyOut = ReadEarlyOut(ini);  // docs/142: its request scope lives in this detour
         keepLog = InstallPlanDetour(cache, worker, budget, gate || earlyOut || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
         if (earlyOut) InstallEarlyOut(keepLog);

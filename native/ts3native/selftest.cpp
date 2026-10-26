@@ -1328,6 +1328,18 @@ static void TestFallback() {
         static_assert(offsetof(Ts3nCounters, ufMode) == 0x5360 && offsetof(Ts3nCounters, ufCutAsks) == 0x538C && sizeof(Ts3nCounters) == 5392 * 4,
                       "counters v138 layout after v137 (docs/registry.md)");
         const LONG um0 = k.ufMode, uu0 = k.ufUs, ur0 = k.ufReady, pr0 = k.pdReady;
+        // the 0.36.91 miss (sv-ufb-farcrowd-loop: a marked 402 ms sync plan, "world A* capped 0"): [UnseenFallback] alone,
+        // [RouteBudget] off and no other deadline, must still install the world A* cost stubs
+        {
+            const LONG c0 = k.fbCapUs, c1 = k.fbjcCapUs, c2 = k.pdUs, c3 = k.pdOwnUs;
+            const int kd0 = g_kdIni, ui0 = g_ufIni;
+            k.fbCapUs = k.fbjcCapUs = k.pdUs = k.pdOwnUs = 0, g_kdIni = 0;
+            g_ufIni = 0;
+            assert(!CostStubsWanted(false, 1) && CostStubsWanted(true, -1));
+            g_ufIni = 1;
+            assert(CostStubsWanted(false, 1) && !CostStubsWanted(false, -1));
+            k.fbCapUs = c0, k.fbjcCapUs = c1, k.pdUs = c2, k.pdOwnUs = c3, g_kdIni = kd0, g_ufIni = ui0;
+        }
         k.ufMode = 1, k.ufUs = 300000, k.ufReady = 15, k.pdReady = 7;
         g_icPlanOrig = ScSeeIc;
         auto Uf = [](DWORD h, DWORD lo) { return GetOptionHook(h, lo, 0x83000000, 1); };
