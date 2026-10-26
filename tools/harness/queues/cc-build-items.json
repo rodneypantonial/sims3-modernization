@@ -4,7 +4,7 @@
     {
       "id": "bp-ccb-catalog",
       "note": "Load smoke (~8 min with the load). Pass: build_cc_catalog step ok (mins met), bcc-loaded mark, no crash. Read the step answer: wall / floor / wall_objects / fence / stairs / railing / terrain counts (which build kinds the game lists from a cloned package).",
-      "asi": "game-copy/ts3native.asi.allocsites3",
+      "asi": "game-copy/ts3native.asi.allocsites6",
       "ini": { "MemDiag.AllocSites": 1, "MemDiag.AllocSitesSample": 64 },
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,
@@ -36,7 +36,7 @@
     {
       "id": "bp-ccb-cycle",
       "note": "Build-mode CC, 3 phases (repro build-cc-cycle, agent build_cc_cycle; BuildCcBuildingHandlers.cs for 2-3). Pass: cycles_done 5, walls_phase and portals_phase cycles_done 2, no error, walls_painted > 0 and placed > 0, walls_phase per_cycle full walls > start and empty walls == start (left-overs = the Ctrl-drag delete missed), portals_phase full doors > start (repro-jsonl). Marks: 5 x bcc-, 2 x bccw-, 2 x bccp-full / -empty. Read: each tag against its previous cycle; wall_pick_misses, click_misses, pick_misses, aim_misses and fallback_deletes say how much went through the real cursor. Needs free ground for the 10 x 4 room round the home lot centre tile (else: no far wall) and an 8 x 8 or larger free area (else: no free footprint; pass building: [lx0, lz0, w, d]). Window: lead-in ~1 min + until maxS 1200 s (estimated) = 21 min, run 24 min.",
-      "asi": "game-copy/ts3native.asi.allocsites3",
+      "asi": "game-copy/ts3native.asi.allocsites6",
       "ini": { "MemDiag.AllocSites": 1, "MemDiag.AllocSitesSample": 64 },
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,

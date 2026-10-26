@@ -4,7 +4,7 @@
     {
       "id": "bp-cc-lots",
       "note": "Pass: 6 lots x 2 cycles, every check step ok, 12 etcc-full + 12 etcc-empty marks, 0 new script errors, no crash. First failure to expect if it fails: 'no lot-only Library entry named like cclot 0n fits an empty plot' (the save lacks a free 25 x 30 / 40 x 30 residential plot: pick another save or pass lot) or a lot that is not listed at all (then the rewrite broke the Library entry: compare with the source lot's ebf, docs/200 §10 risks).",
-      "asi": "game-copy/ts3native.asi.allocsites2",
+      "asi": "game-copy/ts3native.asi.allocsites6",
       "ini": { "MemDiag.AllocSites": 1, "MemDiag.AllocSitesSample": 64 },
       "save": "Baseline-BP-Spring",
       "releaseDefaults": true,
