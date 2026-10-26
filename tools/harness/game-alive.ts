@@ -6,8 +6,11 @@
 //   node tools/harness/game-alive.ts --self-check
 // A hang (heartbeat frozen, or a stall guard's "nothing moved" with the game and probe up) is captured before the FAIL line,
 // so the game is still alive for it: captureHang below (docs/172 §6).
+// Long blocking steps (docs/67 crash Q): while the last ts3agent mem mark in ts3native.log is an open -ph-import/-ph-place/
+// -ph-bulldoze (no later mark), a frozen heartbeat is excused while the game progresses (ts3native.log size, probe /memory
+// commit MB, TS3W.exe working set); 2 GUARD_MS windows without progress, or PHASE_GRACE_MS in all, fail (graceStep).
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const LIMIT_MS = 60000;
@@ -31,8 +34,45 @@ function lastTriage(): string {
   } catch (e) { return `crash-ledger triage failed: ${String(e).split('\n')[0]}`; }
 }
 
+// the open long step: last mem mark tag in a ts3native.log tail when it is -ph-import/-ph-place/-ph-bulldoze, else null (pure)
+export function openPhase(logTail: string): string | null {
+  const last = [...logTail.matchAll(/ mark ev=([A-Za-z0-9_-]+)/g)].at(-1)?.[1];
+  return last && /-ph-(import|place|bulldoze)$/.test(last) ? last : null;
+}
+
+// heartbeat-freeze grace (pure, covered by --self-check), one call per watchGame check while the heartbeat is frozen.
+// excused: keep waiting; else why ('' = no open step, the plain heartbeat verdict stands). Progress = mark changed.
+export const PHASE_GRACE_MS = 10 * 60000;
+export type GraceState = { since: number | null; mark: string | null; movedAt: number };
+export function graceStep(st: GraceState, s: { now: number; phase: string | null; mark: string }): { excused: boolean; why: string } {
+  if (!s.phase) { st.since = null; return { excused: false, why: '' }; }
+  if (st.since === null || s.mark !== st.mark) { st.movedAt = s.now; st.since ??= s.now; }
+  st.mark = s.mark;
+  if (s.now - st.since > PHASE_GRACE_MS) return { excused: false, why: `long step ${s.phase} still open after ${PHASE_GRACE_MS / 60000} min of heartbeat grace` };
+  if (s.now - st.movedAt >= 2 * GUARD_MS) return { excused: false, why: `long step ${s.phase}: no progress (ts3native.log, commit MB, working set) for ${Math.round((s.now - st.movedAt) / 1000)} s` };
+  return { excused: true, why: '' };
+}
+
+function logTail(bytes = 1 << 20): string {
+  try {
+    const f = join(BIN, 'ts3native.log'), size = statSync(f).size, b = Buffer.alloc(Math.min(bytes, size)), fd = openSync(f, 'r');
+    try { readSync(fd, b, 0, b.length, size - b.length); } finally { closeSync(fd); }
+    return b.toString('latin1');
+  } catch { return ''; }
+}
+
+// progress mark while the heartbeat is frozen: ts3native.log size, probe /memory commit MB, TS3W.exe working set (tasklist)
+async function progressMark(): Promise<string> {
+  let log = 0, ws = '';
+  try { log = statSync(join(BIN, 'ts3native.log')).size; } catch { /* no plugin */ }
+  const m = await fetch('http://127.0.0.1:47891/memory', { signal: AbortSignal.timeout(8000) }).then(r => r.json()).catch(() => null);
+  try { ws = execFileSync('tasklist', ['/NH', '/FO', 'CSV', '/FI', 'IMAGENAME eq TS3W.exe']).toString().split('","').at(-1)?.replace(/\D/g, '') ?? ''; } catch { /* no verdict */ }
+  return [log, typeof m?.commitMB === 'number' ? Math.round(m.commitMB) : '', ws].join('|');
+}
+
 export function watchGame(onDeath?: () => void) {
-  let lastBeat: unknown, lastBeatAt = Date.now(), error = '', dying: Promise<void> | null = null;
+  let lastBeat: unknown, lastBeatAt = Date.now(), error = '', dying: Promise<void> | null = null, busy = false;
+  const grace: GraceState = { since: null, mark: null, movedAt: 0 };
   const check = async (): Promise<void> => {
     if (dying) return dying; // never resolves (exit at its end): a caller's PASS cannot print during the hang capture
     try {
@@ -40,14 +80,26 @@ export function watchGame(onDeath?: () => void) {
       if (hb?.heartbeat === undefined || hb.heartbeat !== lastBeat) { lastBeat = hb?.heartbeat; lastBeatAt = Date.now(); } // no heartbeat field: an answer counts
       error = '';
     } catch (e) { error = String((e as any)?.cause?.code ?? e); }
-    const now = Date.now(), running = gameRunning(), why = deadReason({ running, now, lastBeatAt, error });
-    if (!why) return;
-    console.log(`${stamp()} FAIL: game died at ${stamp(running ? lastBeatAt : now)} (${why})`);
+    const now = Date.now(), running = gameRunning();
+    let why = deadReason({ running, now, lastBeatAt, error });
+    if (!why) { grace.since = null; return; }
+    const hung = running && error !== 'ECONNREFUSED'; // process and probe up: a long step or a hang, not a crash
+    if (hung) { // docs/67 crash Q: EA's Library lot import/place blocks the sim thread for minutes while still progressing
+      const phase = openPhase(logTail()), first = grace.since === null, g = graceStep(grace, { now, phase, mark: await progressMark() });
+      if (g.excused) { if (first) console.log(`${stamp()} heartbeat frozen in long step ${phase}: waiting while the game progresses (cap ${PHASE_GRACE_MS / 60000} min)`); return; }
+      if (g.why) why = `${why}; ${g.why}`;
+    }
+    if (dying) return dying;
+    dying = new Promise<void>(() => {});
+    // capture before the kill, as the header promises (docs/172 §6)
+    const cap = hung ? `\n${await captureHang(hangDir()).catch(e => `hang capture failed: ${e}`)}` : '';
+    console.log(`${stamp()} FAIL: game died at ${stamp(running ? lastBeatAt : now)} (${why})${cap}`);
     console.log(`last crash report (crash-ledger triage):\n${lastTriage()}`);
     onDeath?.();
     process.exit(1);
   };
-  setInterval(check, 10000).unref();
+  // one check at a time: grace sampling and the hang capture outlast the 10 s tick
+  setInterval(() => { if (busy) return; busy = true; check().finally(() => { busy = false; }); }, 10000).unref();
   return { check };
 }
 
@@ -236,6 +288,25 @@ if (process.argv[1]?.endsWith('game-alive.ts') && process.argv.includes('--self-
   const ck2 = { last: null as number | null, misses: 0 };
   clockStep(ck2, tm(5)); assert.equal(clockStep(ck2, null), ''); assert.equal(clockStep(ck2, null), '', 'no reply outside a pause: heartbeat guard decides');
   assert.equal(clockStep(ck2, tm(5)), ''); assert.match(clockStep(ck2, tm(5)), /speed Normal\)$/, 'real stall at speed');
+  // heartbeat grace during a long blocking step (docs/67 crash Q)
+  const tail = (...ev: string[]) => ev.map((e, i) => `diag: mem #${i} mark ev=${e} priv=1\ndiag: memsus #${i} mark ev=${e} cc=1\n`).join('');
+  assert.equal(openPhase(tail('etcc-full', 'etcc-ph-import')), 'etcc-ph-import');
+  assert.equal(openPhase(tail('etcc-ph-place')), 'etcc-ph-place');
+  assert.equal(openPhase(tail('etcc-ph-place', 'etcc-ph-placed')), null, 'placed closes the step');
+  assert.equal(openPhase(tail('etcc-ph-bulldoze', 'etcc-empty')), null, 'any later mark closes it');
+  assert.equal(openPhase(''), null);
+  const gs: GraceState = { since: null, mark: null, movedAt: 0 };
+  assert.deepEqual(graceStep(gs, { now: 0, phase: null, mark: 'a' }), { excused: false, why: '' }, 'no open step: heartbeat verdict stands');
+  assert.equal(graceStep(gs, { now: 60000, phase: 'etcc-ph-place', mark: 'a' }).excused, true);
+  assert.equal(graceStep(gs, { now: 90000, phase: 'etcc-ph-place', mark: 'a' }).excused, true, 'one window without progress');
+  assert.equal(graceStep(gs, { now: 110000, phase: 'etcc-ph-place', mark: 'b' }).excused, true, 'progress resets');
+  let t = 110000;
+  for (let m = 0; t + 10000 <= 60000 + PHASE_GRACE_MS; m++) { t += 10000; assert.equal(graceStep(gs, { now: t, phase: 'etcc-ph-place', mark: String(m) }).excused, true); }
+  assert.match(graceStep(gs, { now: t + 10000, phase: 'etcc-ph-place', mark: 'z' }).why, /still open after 10 min/, 'grace capped');
+  const gs2: GraceState = { since: null, mark: null, movedAt: 0 };
+  graceStep(gs2, { now: 0, phase: 'etcc-ph-import', mark: 'a' });
+  assert.equal(graceStep(gs2, { now: 50000, phase: 'etcc-ph-import', mark: 'a' }).excused, true);
+  assert.match(graceStep(gs2, { now: 60000, phase: 'etcc-ph-import', mark: 'a' }).why, /etcc-ph-import: no progress .* for 60 s/, 'two windows without progress fail');
   assert.equal(deadReason({ running: true, now: 70000, lastBeatAt: 20000 }), '');
   assert.equal(deadReason({ running: false, now: 1, lastBeatAt: 1 }), 'TS3W.exe process gone');
   assert.match(deadReason({ running: true, now: 90000, lastBeatAt: 20000 }), /not answering for 70 s \(heartbeat frozen\)/);
