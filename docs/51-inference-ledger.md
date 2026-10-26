@@ -4855,3 +4855,18 @@ Same columns as §3. Fix branch `fix/allocsites-stale-module` (ts3native 0.36.87
 | I-67-21-2 | 67 §21.1 | AllocSites hook AVs on the profiler's thread helped the stutter profiler's write fault at `0x593590` (not a pure Frida race) | `steady-state.json` x2 on allocsites5 | `bp-cc-steady-same` | no fault | a fault with 0 AllocSites AVs = Frida race: `--no-prof` for AllocSites jobs | inferred |
 | I-67-21-3 | 67 §21.3 | `bp-cc-steady-fresh` hung on a lock taken inside the AllocSites ntdll hooks, or on a first-chance AV under the loader lock | rerun with a hang capture | `bp-cc-steady-fresh` | stacks in `allocsites.cpp` or the loader | other stacks = not ours | inferred |
 | I-67-21-4 | 67 §21.5 | `Baseline-BP-Spring`'s town game bin holds no lot-only entry | `et_lot_cycle` result `entries` | `et-lot-cycle` | 0 entries | | verified (04:34 run + decompiled `BinCommon.GetGameBinInfoList`) |
+
+## 366. Additions 2026-10-26 (docs/202: live-mode fallback for unseen Sims, phases A/B built, C/D designed; ts3native 0.36.89, selftest, no game run)
+
+Same columns as §3.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-202-1 | 202 §1 | A wait behind a route job is caused by the job's follower, so one deadline on unseen followers' jobs caps every `+0x918` wait site behind them | `--ab unseenfb` with `OwnJobWait=1` | `route-ownjob-yield-loop` | on arms: no `sim waited >= 300 ms behind an own job` for an unseen follower | a long wait behind a cut job = overrun too large: lower `DeadlineMs` | inferred |
+| I-202-2 | 202 §2 | `LotManager.ActiveLot` is the lot the camera / player is on | read `ActiveLot` vs camera target lot in a live load | any | equal while the camera follows the household | differs = use the camera target's lot | inferred |
+| I-202-3 | 202 §3.2 | `Route_IsPointRoutable` answers false for a point inside an object footprint, so teleport never lands inside an object | teleport counters + stuck log | SV natural, `unseenfbteleport` | 0 stuck teleported Sims | a stuck Sim at an object position = add a footprint test | inferred |
+| I-202-4 | 202 §3.2 | `Route_Plan` starts from the follower's current position, so the re-plan after a teleport is short | `ufMaxUs` / counter 312 on teleport runs | SV natural | re-plans under 50 ms | long re-plans = start point cached in the route: skip the re-plan, fail instead | inferred |
+| I-202-5 | 202 §3.4 | `Lock_Acquire 0x4E16F0` takes an absolute GetTickCount deadline and returns -2 on timeout (timed acquire exists; call sites pass infinite) | - | - | - | - | verified (docs/18 §246 disassembly, `FbApplyPending` deadline 0) |
+| I-202-6 | 202 §3.5 | The game's flood colours ignore doors, portals and blocked bits, so same colour never proves a path | - | - | - | - | verified (docs/142 §3.2/§3.4, docs/99 §1.8) |
+| I-202-7 | 202 §3.5 | Door lock settings are per household / per Sim and not in the SafeSpot route profile key | decompile `Door` lock fields and `RouteProfile` | - | lock type field per door + no household in the key | key holds household = drop the locked-door refusal | inferred |
+| I-202-8 | 202 §3.5 | No caller of `SimRoutingComponent.DoRoute` reads the path after a successful return | decompile all callers (docs/141 list) | - | no `GetDistanceRemaining` / segment reads after `DoRoute` | a reader = exclude that helper from D | inferred |

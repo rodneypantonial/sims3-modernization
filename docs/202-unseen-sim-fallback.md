@@ -1,0 +1,182 @@
+# Live-mode fallback for unseen Sims ("hitch guard")
+
+2026-10-26. Rodney approved: in **live mode only**, no freeze >= 300 ms may come from routing work for a Sim the player cannot see; target cap ~100-150 ms per event. Remaining hitches should come only from Sims the player can see ("then it is understandable the PC slows down"). Build/Buy, CAS, Edit Town, loading, saving and travel transitions are out of scope.
+
+Design + build of phases B and A (ts3native 0.36.89, ts3fixes switches `unseenfbstuck` / `unseenfbplan` / `unseenfbteleport`, all **off**), selftests only, **no game run**. Ledger §366. Counters: ts3fixes 303-312, ts3native v138 `uf*`. Queue `tools/harness/queues/unseen-fallback.json` (dry-run only).
+
+Tags: [measured] = log or tool output; [verified] = disassembly, decompiled script code or an earlier verified run; [inferred] = joined from design docs, to confirm in game.
+
+## 1. What the hitches are (inputs)
+
+From docs/196 (after P6, release defaults) [measured there]:
+
+| World | Cause | >= 300 ms per 10 min | >= 1 s | Unseen share known? |
+|---|---|---|---|---|
+| SV | stuck-check probe plans, sync on the sim (`StuckCheckDrain`, Foreign, `nojob`) | 4.2 | 2.4 (all SV >= 1 s) | no; the 3 AM check runs for every actor that did not move (townies asleep across town) [inferred: mostly unseen] |
+| IP + SV | sim waits behind the running route job (`+0x918`, gates, destroy) | IP 6.0, SV 3.1 | 0 | no; the wait lasts as long as the rest of the job (SV 464 ms wait behind a 486 ms job) [measured] |
+| IP | sync `ReplanFromPosition` / `Replan` / `Route_Plan` on the sim | 3.4 | 1 | no |
+| IP, SV | locomotion stage, no wait key | IP 1.7, SV 1.4 | 0 | no |
+
+None of these runs split the cause by "seen / unseen" Sim. `[UnseenProbe]` (docs/143 §5, built, queue `unseen-split.json` not run) can: §5 below.
+
+**Key point for the design [inferred from docs/196 §3 #2 and docs/197 §1]:** a wait behind a route job is caused by that job's **follower**, not by the Sim that waits. So "routing work for an unseen Sim" = (a) a sync plan whose route follower is unseen, (b) a route job whose follower is unseen (every sim-thread `+0x918` taker waits for it), (c) the stuck check's throwaway plans for an unseen Sim. One per-route deadline on (a) and (b) caps every wait site (steering, avoidance, slots, placement, gates) behind an unseen Sim's job at once, without touching the sites. The site-level fallbacks (§3.3) are then only for the rest: a visible waiter blocked by... nothing unseen (allowed by the rule), or an unseen waiter blocked by a visible Sim's job (allowed: the cause is visible).
+
+## 2. Scope gate: who counts as "unseen"
+
+Decided in ts3fixes (C#), where every input exists; ts3native only acts on a mark for one route (§3.1). One rule (`UnseenFallback.cs` `UfWhy`, reasons counted):
+
+| # | Test | Source | Why |
+|---|---|---|---|
+| 0 | live mode: `GameStates.IsLiveState` (in-world substate id 0 = `LiveModeState`) and not `IsTravelling`, not `IsWorldShuttingDown` | [verified, decompiled `GameStates.IsLiveState`: `GetInWorldSubState().StateId == 0`; Build, Buy, CAS and Edit Town are other substates] | out-of-scope modes never act; loading has no in-world substate (false); saving runs from live mode but the sim does not tick while it runs [inferred] |
+| 1 | the Sim exists, not destroyed, `SimDescription` set | - | |
+| 2 | not selectable, not in the active household | `IsSelectable`, `Household == Household.ActiveHousehold` | never the player's Sims (selected Sim included) |
+| 3 | not on the active (camera) lot | `LotCurrent != LotManager.ActiveLot` and `!= Household.ActiveHouseholdLot` | the lot the player looks at [inferred: `ActiveLot` = the lot in focus] |
+| 4 | not on screen: `World.IsObjectOnScreen(sim)` false | EA's own test (`IC_World_IsObjectOnScreenImpl 0x78AAB0`); EA's per-agent on-screen byte `+0xC8` is the same frustum source for walking Sims [inferred, docs/143 §3] | the brief's "EA `+0xC8` off": read through the script call, which also covers Sims with no steering agent |
+| 5 | far from viewers: outside the camera reach (`max(80 m, 2 |cam y - target y|)` around camera and target) and 80 m from every active-household Sim | `FarFromViewers` (the trip shortcuts' rule, Fixes.cs) | matches ts3native's `[UnseenThrottle]` classifier + the viewer table |
+| 6 | posture: not riding or ridden, not in a vehicle, not carried, not carrying a child / pet / object | `IsInRidingPosture`, `IsInBeingRiddenPosture`, `Parent is Vehicle`, `Parent is Sim`, posture `Satisfies(CarryingChild / CarryingPet / CarryingObject)` | their routes drive another object too |
+| 7 | not interacting with a visible Sim: the current interaction's target (when a Sim) passes 2, 4 and 5 | `CurrentInteraction.Target` | a social with a visible Sim is seen through that Sim |
+
+Rate limit per Sim (§3.2): after a cut plan that was not recovered by a teleport, the same Sim's plans to the same 1 m destination cell fail at once for 1.5 s real time (no search); a Sim already cut 4 times in 10 s is left alone for the rest of that window (its plans run uncut, as without the switch) so a route the Sim must take is never failed forever.
+
+Shortcut [inferred]: rule 7 reads only the current interaction's target, not linked or queued interactions; a crowd social with a visible Sim through a third Sim is not seen.
+
+## 3. Sites
+
+### 3.1 A: sync route plans and route jobs of unseen Sims (built, phase A)
+
+**Owner Sim:** the route's follower (`Route.Follower`, the same object ts3native reads at route `+0x40/+0x44` [verified, docs/143 §5]). Every script plan funnels through ts3fixes' four `RouteBackoffHook` hooks (`Route.Plan`, `Replan`, `PlanFromPoint`, `ReplanFromPoint`; `ReplanFromPoint` is the script side of `IC_Route_ReplanFromPosition`) [verified, RouteBackoff.cs + decompiled ScriptCore.Route].
+
+**Mark.** Before the plan, when `unseenfbplan` is on and the follower passes §2, ts3fixes sends `GetOption2` with `optHi` top byte `0x83` (bits 63 + 57 + 56, no RouteOption2 name), `optLo` 1 = MARK this route. ts3native (`unseenfb.cpp` `UfMsg`) remembers the handle (sim thread only) and answers 1 when `[UnseenFallback] Enabled=1`, `ufMode` 1 and the deadline exits are installed; else 0 (older ts3native and the game answer 0: the unnamed bit is false). The mark is used by the next of:
+
+- **an async START** of that route (own, owner-task, foreign or A10 kind 1-3): the job gets `ufUs` from its start (the smaller of `ufUs` and any deadline it already had: KindDeadlines, FbJobCapMs, probe), through the exits PlanDeadlineMs already uses on the worker (world A* cost stubs, cell A* and water entry stubs; `g_pdWkTid`) [verified exits, docs/164 §7, docs/178 T1]. The sim thread therefore waits at most ~`ufUs` + the overrun behind an unseen Sim's job, at every `+0x918` site.
+- **a sync IC** of that route on the sim (`SyncIc`: NoStart, Foreign, QueueFull, M1*, NoYield...): a deadline session with `ufUs` (or the smaller existing one), also for own-task plans that `PlanDeadlineOwnMs` 0 exempts. A stuck-check last round (`t_pdScH`) stays exempt (phase B keeps unseen stuck checks from planning at all).
+
+Every exit answers "no path" the way the game's own no-path exit does, so the plan ends as an ordinary failed plan and the script caller runs its own failure branch [verified for these exits: docs/164 §7.2, `bp-plandeadline-ab` PASS, `stuckcheck-cap-verify` PASS]. Nothing new is written in game state; crash-safety is the existing exits'.
+
+**Cut answer.** After the plan returns, ts3fixes asks `optLo` 2 = CUT?: ts3native answers 1 once when that route's last marked plan or job hit its deadline (set at session close on the sim, or at collect from the job's `capped` flag), and clears the mark either way, so a mark never outlives its plan.
+
+**Not marked:** plans inside a stuck check (`sStuckIn`), our own route checks (`sInOwnCheck`: SafeSpot verdicts), `Sim.IsPointInLotSafelyRoutable` (its "false" would send the game to its safe-location logic), non-Sim followers (cars, boats: their driver Sim's rule applies to the driver's plans only), pets and horses.
+
+Default `DeadlineMs` 120 (clamped 50-1000): with the measured overrun of the cut exits (docs/197: probe jobs cut at 300 ended at 303-395 ms, so up to ~100 ms late) a cut event stays under ~220 ms [inferred], under 300 with margin. 150 is the upper end of the brief's range; 120 leaves room for the overrun.
+
+### 3.2 Recovery (built, phase A)
+
+On a cut answer for an unseen Sim:
+
+1. **Teleport (switch `unseenfbteleport`, off even when `unseenfbplan` is on):** only a `Route.Plan` (kind 0) from the Sim's **own** task (its interaction will follow the route), the Sim still passes §2 plus the trip shortcuts' `TownieUnseen` (standing posture, no tomb room), not a pet, the destination (`GetApproximateOriginalDestination`) valid, >= 5 m away, far from viewers and `route.IsPointRoutable(dest)` true (the game's own point test: an object position inside a footprint answers false, so object destinations are skipped) [inferred: `Route_IsPointRoutable` answers for the route's own profile]. Then `PlaceSim` (as the trip shortcuts: dynamic footprint off, position, forward, `MovedSims` entry, one `ShortcutLog` line) and the plan runs once more, marked again, from the destination: a short plan the interaction follows. Counters `unseenfbteleport_shortcuts` / `_no_spot` (names `verify-shortcut.ts` reads).
+2. **Else no-retry window:** the cut result is recorded per (Sim, destination 1 m cell); the same plan inside 1.5 s returns that failure at once (`FailFast`, all result fields, as `failrepeat`) [verified pattern, RouteBackoff.cs]. The game's own failure handling ends or retries the interaction later; no interaction is cancelled by us (the game's route-fail branch does that; a forced cancel was dropped: it would add a second path that can fire mid-animation).
+3. **Held objects:** a Sim carrying anything is excluded by rule 6 and by `TownieUnseen`'s standing test, so no recovery ever moves a held object.
+4. **Logging:** one `ShortcutLog` line per teleport; per cut the counters (no per-cut line: SV's 3 AM can cut dozens a minute; ts3native logs the first 20 cut lines a minute as `route deadline: ...` / long-job lines, as today). Possible stuck Sims stay log-only (`docs/data/stuck-log.md`).
+
+### 3.3 B: stuck-check probe plans (built, phase B)
+
+**Owner Sim:** the `RunStuckCheckHelper` argument (the Sim being checked) [verified, decompiled]. Switch `unseenfbstuck` (off): in `StuckCheckRun` (alarm or our drain task), when the Sim passes §2 and the helper's fields are readable, the check plans nothing and **re-arms itself at the same round** through the game's private `CreateAlarm(sim, mAttempt)` (new helper with the current position, 20-60 sim-minutes later) [verified, decompiled `CreateAlarm`]. A Sim that moves meanwhile ends the check through the game's own position test; a Sim that becomes seen gets the game's normal check (and its reset) at the next alarm. An unseen Sim is never reset by the stuck check while unseen: the player cannot see it standing; Overwatch and our watchdog (if installed / on) still cover a Sim frozen a sim-day. Counters 303 checks deferred, 304 checks run because the Sim was seen.
+
+Crash-safety: the hook returns before the game's body, the same way `stuckcheckbusy` does; re-arm uses the game's own method and alarm.
+
+### 3.4 C1-C4: site-level fallbacks for unseen **waiters** (designed only)
+
+**Static verdict on the lock [verified, docs/18 §246 + our `LockAcquireHook` signature]:** `Lock_Acquire 0x4E16F0` is `fastcall(lock; const DWORD* deadline)` with an absolute `GetTickCount` deadline (`0xFFFFFFFF` = infinite) and returns `-2` on timeout; `FbApplyPending` already uses deadline 0 as a try-lock. So a **timed acquire exists natively**; the game's `+0x918` call sites all pass infinite and have no failure branch, so a timeout must be turned into an answer **at the caller**, skipping the whole locked block. With §3.1 in place these sites wait behind unseen Sims' jobs for at most ~`ufUs`; C1-C4 matter only for waits behind visible Sims' jobs, which the rule allows. So they stay designs until §5 shows an unseen-waiter share worth it.
+
+| Site | Owner Sim (waiter) | Timed wait, then | Fake answer, why safe | Existing design |
+|---|---|---|---|---|
+| C1 steering obstacle query `0x85FE10` (obstacle list call `0x9573B7`, inside `Locomotion_UpdateAgent 0x957210`) | `t_unAgent` owner (unseen.cpp, set for every agent update) | try `+0x918` with deadline now+100 ms at the caller `0x85FD10` | "nothing new": return without appending (empty vector = no notice) [verified docs/81 §4: no caller caches a result, empty = no lot / no obstacles] | docs/81 design (a), docs/143 phase 1 thunk (already skips this call 3 of 4 ticks for unseen Sims) |
+| C2 avoidance `0x846D21` (`RouteFollow_A 0x846B70` from `ObstacleAvoidance 0x847390`) | same agent | same | `0x846B70` returns 0 = no avoidance this tick [verified docs/81 §4 table] | docs/137 `[AvoidRO]` |
+| C3 `IsSlotUnobstructed` (`0x755AB0` -> `0x76F0A0` + `0x831530`) / `IsRouteToObjectUnobstructed` | the IC's Sim argument (script call from the Sim's own task) | timed acquire at `0x831568` | answer "obstructed" (the conservative answer: the script picks another slot or fails the interaction; never "free" for a slot that may be taken) [inferred] | docs/140 `[RouteToObjRO]`, docs/90 `[SlotEnabledRO]` |
+| C4 placement for Sim interactions (gate-12 F-G `0x634F10` -> `0x631F10`, `ObjectFootprintFromTool`) | the interaction's Sim when the caller is a Sim task (`Simulator.CurrentTask`); else not a Sim site (out of scope) | timed wait in the gate at the call site `0x635013` | "spot not free" (the placement search tries the next spot or fails) [inferred]; never in Build/Buy (out of scope: live mode only) | docs/174 `[PlacementRO]` |
+
+Out of scope by the brief: `UpdateSimFootprint` and destroy (they write).
+
+### 3.5 D: pre-emptive teleport (Rodney's idea, design only)
+
+When an unseen Sim (§2) in live mode starts a route whose goal is on a lot and also unseen, plan nothing: wait the time the walk would take, then place the Sim at the route's goal and let the interaction go on. Unlike §3.2 (recovery after a cut plan) this removes the plan itself, so it removes route jobs too.
+
+**(1) Reachability without a search.** The game has no exact O(1) "can this Sim walk there" answer [verified, docs/142 §3.2-§3.4]:
+
+| Data | What it proves | Exact? |
+|---|---|---|
+| Car components of R (our union-find, docs/142 §3.1) | car-only (mode 2) reachability | exact for mode 2 only; pedestrians use modes 1/3 |
+| The game's flood colours (`RTData_BuildComponents 0x66CE10`, modes 1-3, no water/boat flags) | **different colours = no path** | one-sided: the flood follows every record reference regardless of edge byte, blocked flag or mode, and **portals and doors are lot-side, not in R** [verified, docs/142 §3.2 + §3.4 table, docs/99 §1.8]. Same colour does not prove a path: walls, blocked lot edges, doors, locks and room interiors are invisible to it |
+
+So D needs a second, lot-side proof for "same colour": **the SafeSpot verdict cache** (`SpotVerdicts`, Fixes.cs: the game's own `IsPointInLotSafelyRoutable`, a full plan from the 0.5 m goal cell to the lot's corners and edge midpoints, cached one sim-day per lot and exact route profile) [verified, Fixes.cs]. A cached "routable" verdict for the goal cell = the goal is reachable from the lot edge for that route profile; the colour test covers start-to-lot-edge (the world part). The first ask of a cell costs one plan (paid once a sim-day, budgeted as SafeSpot already is); later asks are a dictionary lookup.
+
+Door and lot rules the verdict may not cover, so D refuses them outright [inferred until read in the decompile]:
+- **locked doors**: door lock settings are per household / per Sim (`Door` lock type) [inferred], and the verdict's route profile key holds no household; D refuses any goal lot that has a door with a lock set (per-lot scan cached per load + build/buy epoch, docs/76 events), and any goal in a room behind a door (goal cell indoors: `World.GetRoomId` != 0) unless the lot is a community lot with no locked door.
+- **privacy / visitor rules**: other households' homes (residential lot, not the Sim's `LotHome`) are refused (the game's visitor rules: greeted / not greeted, privacy situations); only community lots and the Sim's own home lot qualify. Apartments, shells, houseboats, resorts, diving lots and tombs refused (as the trip shortcuts already do).
+- **per-Sim portal permissions** (elevators, stairs a toddler or pet cannot use, spa / private rooms of venues): refused by restricting D to adult/teen/YA/elder human Sims (`SimDescription` age, not pet) and outdoor or ground-level goals [inferred].
+
+Unreachable (different colours, a cached "not routable" verdict) = **fail fast**: the route fails at once the way a no-path plan does (`FailFast`), the interaction's own failure branch runs; never a teleport. Unknown (no verdict and the budget spent) = plan normally.
+
+**(2) Timing realism.** Before the move the Sim is held where it stands for the estimated walk time: straight-line distance x a detour factor (1.3) / walk speed (the Sim's walk style speed; [inferred] ~1.5-2 m/s for Walk/FastWalk, read from the route's walk style), converted to sim ticks and slept in the Sim's own task (`Simulator.Sleep` in the interaction's task: a yielding context by construction, as the async plan's `AsyncWait`). The Sim stays standing, visible to the game as "routing" (its interaction is running, so autonomy, schedules and lateness see the time pass as for a walk). Hidden (`SetHiddenFlags`) is not used: unhidden Sims keep their footprint and nobody else's plan routes through a hidden one [inferred]. A hold longer than 2 sim-hours (cross-town on foot) is capped: such trips already go through the trip shortcuts (car / lot trips).
+
+**(3) Camera checks.** At the start (Sim and goal both pass §2 / `FarFromViewers(goal)` / not on screen) and at every wake-up of the hold (each sim-minute) and right before the move. The camera or a household Sim coming near either end cancels the shortcut: the Sim plans normally from where it stands (it lost only the hold time, which a walk would also have used) [inferred: equal or earlier arrival].
+
+**(4) Where to hook.** Not `Route.Plan` (too low: the route object has no interaction, and Plan's caller follows the path right after) but the shared follow funnel `SimRoutingComponent.DoRoute(Route)` [verified as the shared helper, docs/141 §2: 27 direct callers reach it, every interaction `Run` route helper (`RouteToSlot`, `RouteToObjectRadialRange`, `RouteToPoint`, `PlanToLotEx`) goes through it]. There the route has its destinations set and is not planned yet. D: if eligible, hold, place at the goal (the route's destination point and, for a slot destination, the slot's routing position and facing), then return `true` from `DoRoute` with `PlanResult` set to succeeded and no path, as a zero-length route; callers test `DoRoute`'s bool and then animate into the slot [inferred: verify per helper that no caller reads the path, e.g. `GetDistanceRemaining`, after a successful `DoRoute`]. NRaas GoHere replaces `DoRoute` (`SimRoutingComponentEx`, docs/184): D must stand down when GoHere's `DoRoute` is in the chain (MVID / type check), as Overwatch markers already do.
+
+**(5) Side effects and exclusions.**
+- Walk-by socials and encounters (greetings, "walk by" situations, paparazzi, ghosts, pet chases) do not happen off-screen; accepted for unseen pairs only (both ends unseen = nobody to see them) [inferred low impact]; they still happen for Sims on screen.
+- Sidewalk density: fewer townies walking far from the camera; the camera sees the same (they are off-screen). Arrivals at a seen lot are excluded (goal must be unseen), so a party or venue the player watches fills as today.
+- Cars, strollers, bikes, boats: excluded (route options `BeginAsCar` / `EnablePlanningAsCar`, `Parent is Vehicle`, stroller/carried rule 6). Pets and horses as followers or riders: excluded (rule 6, `IsPet`).
+- Multi-Sim group routes (`DoRouteWithFollowers`, social jigs, slaved routes, `SimFollowers` non-empty): excluded.
+- Interactions whose point is the walk: deny list by interaction definition type: jogging, walk the dog / pet, `GoHere` / `GoHereWith`, strolls, sightseeing and "walk to" interactions, sneaking, ghost haunts, parades and NRaas walk interactions. Allow list first (eat, sit, use object, visit rabbit hole slot, open / close shops, work slots), grow it from the counters.
+
+**(6) Expected gain [inferred].** Removes the plan and the route job of every eligible unseen route, not just the long ones: fewer async jobs means fewer `+0x918` holds, so **visible** Sims' steering / avoidance / placement waits shrink as well (docs/196: those waits equal the remaining job length; a job that never runs causes none). Size unknown until `unseen-split.json` gives the unseen follower share of route jobs (docs/150: ~22-25 own jobs/s on BP, ~115 ms/s hold; if half are unseen and eligible, ~50 ms/s of `+0x918` hold goes away). Cost: one colour read + one dictionary lookup per eligible route, and the SafeSpot plans for new cells (budgeted).
+
+**(7) Rank and verify plan.** After B and A: A already caps the hitch; D is the bigger steady-state gain (fewer jobs, also for visible Sims) but has the widest behaviour surface (arrival without a walk, lost encounters, door rules). Order: B -> A -> measure (§5) -> D -> C. Verify: a `verify-shortcut.ts --name unseenfbpre` run per world (BP, IP, SV; another world if it does not fire), counters `unseenfbpre_shortcuts` / `_no_spot` / `_failfast` / `_cancelled` (camera came near), stuck teleported Sims 0, `watchdog`/stuck-log entries for moved Sims 0; then the §6 never-acts-on-seen and not-outside-live checks with D on; then a natural IP + SV pair with `hitch-ab.ts` plus route counts (jobs/s should fall). Effort ~10-16 h + 4-6 game runs; the door-lock and visitor-rule reads in the decompile (~1-2 h) come first.
+
+## 4. Built (phase B + A)
+
+| Part | Where | Default | Counters |
+|---|---|---|---|
+| `unseenfbstuck` | `mods/ts3fixes/src/UnseenFallback.cs` + `FewerPlans.cs` `StuckCheckRun` | off (`kUnseenFallbackStuck`) | 303 deferred, 304 run (seen) |
+| `unseenfbplan` | `UnseenFallback.cs` + `RouteBackoff.cs` 4 hooks | off (`kUnseenFallbackPlan`) | 305 marked, 306 cut, 309 no-retry answers, 310 plans checked but seen, 311 marks refused (no ts3native / off), 312 longest marked plan (ms, wall) |
+| `unseenfbteleport` | `UnseenFallback.cs` | off (`kUnseenFallbackTeleport`) | 307 teleports, 308 no spot |
+| `[UnseenFallback] Enabled=0, DeadlineMs=120` | `native/ts3native/unseenfb.cpp`, hooks in `ts3native.cpp` (`SyncIc`, `AsyncStart`, `ServeAsync`, `IcCollect`, `GetOptionHook`), `plandeadline.cpp` (`PdSkip`, `InstallPlanDeadline`) | off; `--ab unseenfb` flips `ufMode` (`+0x5360`) | v138 `ufMode, ufUs, ufReady, ufMarks, ufMarkRefused, ufSync, ufSyncCut, ufJobs, ufJobCut, ufMaxUs, ufLong, ufCutAsks`; one minute line `unseen fallback: ...` |
+| Pure logic | `UnseenFallbackCore.cs` (window, rate limit, posture decisions) | - | selftest `tools/selftest/unseenfb` |
+
+Agent names (`patches`): `unseenfb_stuck_deferred`, `unseenfb_stuck_seen`, `unseenfb_marked`, `unseenfb_cut`, `unseenfbteleport_shortcuts`, `unseenfbteleport_no_spot`, `unseenfb_noretry`, `unseenfb_seen`, `unseenfb_refused`, `unseenfb_max_ms`.
+
+## 5. Measurement gate (`[UnseenProbe]`, queue `unseen-split.json`, built, not run)
+
+Before any timing claim, the probe must show per site:
+
+| Site | What `unseen-report.ts` must show | Why |
+|---|---|---|
+| A sync plans | `unPlan` / `unPlanUs` by follower class: the unseen share of sync plan ms and of plans >= 300 ms | the plans phase A can cut |
+| A jobs (all `+0x918` sites) | `unWaitUs[class][steering, avoidance, footprint, other]` + the T4 `sim waited N ms behind an own job` lines joined to the job's follower class (needs `OwnJobWait=1`) | the waits phase A caps; class here is the waiter's, so the job follower class must come from the long-job lines |
+| B stuck check | ts3fixes 298-301 and the sync-plan lines with `RunStuckCheckHelper` stacks, split by our rule (counter 303 vs 304 in an on arm) | the share of stuck checks phase B removes |
+| C1-C4 | `unWaitUs` by waiter class for steering, avoidance, other; `HitchAttr` keys `0x85FE10`, `0x846D21`, `0x83156D`, `0x631F40` | the only share C1-C4 could add on top of A |
+
+Gate to build C1-C4: unseen-waiter waits behind **visible** jobs >= 1 per 10 min at >= 300 ms on IP or SV after phase A is on. Gate to ship A/B: §6 tests pass.
+
+## 6. Tests
+
+| Test | Job (queue `unseen-fallback.json`) | Pass |
+|---|---|---|
+| Smoke | 10 min SV with `[UnseenFallback] Enabled=1`, all three switches on | `ufReady` 3, `fixes on: ... (verified)`, no crash |
+| B on the 3 AM check | `stuck-check-3am` repro on SV (`unseenfb-stuck-3am`) with `stuckcheckasync` + `unseenfbstuck` | `unseenfb_stuck_deferred` >= 1, no `RunStuckCheckHelper` sync plan >= 300 ms for an unseen Sim, `stuck_check_reset` 0 for unseen Sims |
+| A on route jobs | `route-ownjob-yield-loop` (SV) and `ip-steer-pass-loop` / `ip-placement-crowd-loop` (IP) with `--ab unseenfb` + `unseenfbplan` | on arms: `ufJobCut` >= 1, no `sim waited >= 300 ms behind an own job` whose follower is unseen; off arms unchanged |
+| Teleport | `unseenfbteleport` on SV natural (verify-shortcut rule: `fixesRequire unseenfbteleport_shortcuts>=5`, stuck teleported Sims 0); manual: `node tools/harness/verify-shortcut.ts --name unseenfbteleport --tries 10 --minutes 15` | fires >= 5, no stuck teleported Sim; other world if it does not fire |
+| Never acts on seen | the agent's `unseenfb_*` counters while the camera follows the household (IP natural, household lot) | marked plans only for Sims off the active lot; `unseenfb_seen` > 0; teleports 0 near the household |
+| Not outside live | the same load into Build mode and Edit Town for 2 min each (manual or `cc-build-stress.json`-style step) | counters 303-312 unchanged while out of live mode |
+| Natural | IP and SV natural on/off pair, judged with `hitch-ab.ts --causes` | no >= 300 ms iteration led by an unseen Sim's plan, job wait or stuck check; visible-led ones may stay |
+
+## 7. Risks
+
+- **Cut a route the Sim needed** (an unseen townie's plan that would have succeeded at 200 ms): its interaction fails; the rate limit (4 cuts in 10 s, then uncut) keeps it from failing forever; `kdAfterOk`-style reading: `unseenfb_cut` vs later success is not counted yet (open).
+- **Teleport** puts a Sim at its route's destination without the walk: a door, a portal or a lot entry may be skipped. Only point-routable destinations, only own-task `Route.Plan`, off by default, verify-shortcut gate.
+- **Mark crossing plans:** a nested plan of another route inside the marked plan's callbacks takes the mark slot; the outer plan then runs uncut (counted as marked, not cut) [shortcut].
+- **Several unseen plans in one tick** each get their own deadline; three cut plans in one sim tick still sum to > 300 ms (rare; counter 312 and ts3native `ufLong` show it). Upgrade: a per-tick budget in `UfMsg` (answer 0 once a tick spent `ufUs`) if natural runs show it.
+- **Seen test cost:** `IsObjectOnScreen` + `FarFromViewers` per plan (cached viewers per tick): cheap next to a plan [inferred].
+
+## 8. Remaining work (wall-clock, Claude with agents)
+
+| Item | Effort | Game runs |
+|---|---|---|
+| Run `unseen-split.json` (measurement gate) | ~10 min setup | 3 jobs, ~35 min |
+| Run `unseen-fallback.json` (smoke + 4 correctness jobs) + triage | ~1 h | ~1.5 h |
+| Natural IP + SV on/off pair, `hitch-ab.ts` verdict | ~30 min | 2 x 2 x 12-30 min |
+| C1 + C2 timed-wait fallbacks (if §5 gate says so) | ~3-5 h | 2 runs |
+| C3 + C4 | ~4-6 h | 2 runs |
+| Per-tick budget (§7) if needed | ~1 h | 1 run |
+| D pre-emptive teleport (§3.5): decompile reads (door locks, visitor rules, `DoRoute` callers), build, verify-shortcut per world | ~10-16 h | 4-6 runs |
