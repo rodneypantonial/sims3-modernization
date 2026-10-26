@@ -18,7 +18,7 @@
 // early: ..."); noiseCheck: false skips that for correctness-only jobs. After the run every enabled feature in ACTIVITY must
 // show its counter rising and profile.fixesOn its 'fixes on: ... (verified)' line, else the run is void. Profile jobs whose ids
 // differ only in the last -part get a WARN pair line (queue log, --dry-run) when profOpts or noSamplers differ (fixesOff left out: on/off arms differ there by design).
-// A real run stops Spotify at the start (Rodney 2026-10-24).
+// Night runs (TS3_NIGHT=1) and --close-spotify stop Spotify at the start; daytime runs leave it alone (Rodney 2026-10-26).
 // Measurement smoke (Rodney 2026-10-25, AGENTS.md Rules): when the selected timing jobs (profile, noiseCheck not false) sum to
 // more than SMOKE_OVER_MIN minutes, a real run first runs one smoke job (queue-level "smoke": {job}, else the first timing job
 // cut to SMOKE_MIN minutes and its first profile.repros item, id <id>-smoke) as a child queue <queue>-smoke, and stops before
@@ -167,7 +167,7 @@ import { mergeFile as mergeCallsites } from '../callsite-db.ts';
 import { asiCheck, fixesCheck, loadDb, logVersionCheck, packageTuning, type Build } from '../builds.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-  'dry-run': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, 'no-smoke': { type: 'boolean' }, port: { type: 'string', default: '47891' },
+  'dry-run': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, 'no-smoke': { type: 'boolean' }, 'close-spotify': { type: 'boolean' }, port: { type: 'string', default: '47891' },
 } });
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const BIN = process.env.TS3_BIN ?? 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\The Sims 3\\Game\\Bin';
@@ -1336,9 +1336,9 @@ if (!values['dry-run'] && process.env.TS3_LIGHTS !== 'on' && existsSync(AFX)) {
   lightsOff();
   setInterval(lightsOff, 60000).unref();
 }
-// Spotify costs CPU beside timing runs: stopped at every real queue start (Rodney 2026-10-24, standing OK; other apps stay
-// behind night-run.ts --close)
-if (!values['dry-run']) {
+// Spotify costs CPU beside timing runs: stopped at night-run starts (TS3_NIGHT=1) or with --close-spotify (Rodney 2026-10-24);
+// daytime runs keep his work apps (Rodney 2026-10-26); other apps stay behind night-run.ts --close
+if (!values['dry-run'] && (process.env.TS3_NIGHT === '1' || values['close-spotify'])) {
   const spotify = () => { try { return execFileSync('tasklist', ['/NH', '/FI', 'IMAGENAME eq Spotify.exe']).toString().split(/\r?\n/).filter(l => /^Spotify\.exe/i.test(l)).length; } catch { return 0; } };
   const n = spotify();
   if (n) { try { execFileSync('taskkill', ['/F', '/T', '/IM', 'Spotify.exe'], { stdio: 'ignore', timeout: 15000 }); } catch { /* checked below */ } }
