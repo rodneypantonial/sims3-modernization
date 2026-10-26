@@ -12,14 +12,14 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.95"
+#define TS3NATIVE_VERSION "0.36.96"
 
 typedef unsigned char u8;
 
 static HANDLE g_log = INVALID_HANDLE_VALUE;
 
 static void Log(const char* fmt, ...) {
-    char buf[512];
+    char buf[1536];  // docs/67 §22.4: was 512, which cut the "mono fault:" script stack after 6 of 16 frames
     va_list ap;
     va_start(ap, fmt);
     int n = _vsnprintf_s(buf, sizeof(buf) - 2, _TRUNCATE, fmt, ap);
@@ -154,9 +154,10 @@ static void XcptRefs(const CONTEXT* c, char* refs, int cap, int max) {
 // free-list object shows heap -> heap there) and the callee MonoMethod (esi). Then the script stack. One line, reads guarded.
 static int FbName(char* d, int room, DWORD method);   // below (LogFallbackStack names)
 static int FbStackText(char* d, int room, int frames);
+static bool GrFaultText(const CONTEXT* c, char* d, int room);  // gcroots.cpp: the task line (docs/67 §22.4)
 static bool MonoFaultText(const CONTEXT* c, char* d, int room) {
     if (c->Eip < 0x00E51000 || c->Eip >= 0x00E5A600) return false;
-    char caller[120] = "?", callee[120] = "-", st[300] = "unreadable";
+    char caller[120] = "?", callee[120] = "-", st[1100] = "unreadable";
     DWORD rm = 0, obj = 0, vt = 0, kl = 0;
     const bool miss = c->Eip >= 0x00E51FC0 && c->Eip < 0x00E520C0;
     __try {
@@ -200,8 +201,11 @@ static LONG CALLBACK XcptLog(EXCEPTION_POINTERS* e) {
     Log("  registers eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX esp %08lX eip %08lX efl %08lX", c->Eax,
         c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp, c->Eip, c->EFlags);
     if (code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_ILLEGAL_INSTRUCTION) P5cRelMatch(c);
-    char mono[512];
-    if (code == EXCEPTION_ACCESS_VIOLATION && MonoFaultText(c, mono, sizeof(mono))) Log("  %s", mono);
+    char mono[1500];
+    if (code == EXCEPTION_ACCESS_VIOLATION && MonoFaultText(c, mono, sizeof(mono))) {
+        Log("  %s", mono);
+        if (GrFaultText(c, mono, sizeof(mono))) Log("  %s", mono);  // docs/67 §22.4: is the task rooted, is the frame scanned
+    }
     // TS3W.exe code (not the start-up AVs in other modules): the released ring once; an illegal instruction counts (wild call)
     if ((code == EXCEPTION_ACCESS_VIOLATION && c->Eip >= 0x00401000 && c->Eip < 0x00F95000) || code == EXCEPTION_ILLEGAL_INSTRUCTION)
         P5cRelDump();
@@ -2279,6 +2283,7 @@ static void P6wLogCounters();  // p6wait.cpp
 static void KdLogCounters();   // plandeadline.cpp (docs/197)
 static void UfLogCounters();   // unseenfb.cpp (docs/202)
 static void AgLogCounters();   // monothread-m5.cpp: [ArenaGuard] (docs/67 §22.2)
+static void GrLogCounters();   // gcroots.cpp: [GcRootCheck] (docs/67 §22.4)
 static void UfcLogCounters();  // unseenfbc.cpp (docs/202 §3.4)
 
 static void MaybeLogCounters(ULONGLONG now) {
@@ -2331,6 +2336,7 @@ static void MaybeLogCounters(ULONGLONG now) {
     if (c.kdReady) KdLogCounters();  // docs/197
     if (c.ufReady) UfLogCounters();  // docs/202
     AgLogCounters();  // docs/67 §22.2 (logs only with [ArenaGuard] on)
+    GrLogCounters();  // docs/67 §22.4 (logs only with [GcRootCheck] on)
     if (c.ufcReady) UfcLogCounters();  // docs/202 §3.4
     if (c.asyncReady)  // docs/183: n / ms / yieldable per site
         Log("route jobs sim waits: runplan %ld/%ld/%ld rtwait %ld/%ld/%ld disc %ld/%ld/%ld collect %ld/%ld/%ld drop %ld/%ld/%ld "
@@ -4403,6 +4409,7 @@ static void UdInfoDir(const unsigned char* info);  // the save folder from the s
 #include "crashfx.h"  // docs/157 §11.7: [CrashForensics] ring core (CfRec / CfFree / CfUse, used by replay.cpp and p4clone.cpp)
 #include "routesnap.cpp"
 #include "autshadow.cpp"
+#include "gcroots.cpp"  // docs/67 §22.4: Crash S task-rooting line + [GcRootCheck] (after autshadow.cpp: autledger's g_lgCtx; memexp.cpp: g_mx)
 #include "snap.cpp"
 #include "pools.cpp"
 #include "replay.cpp"
@@ -4549,6 +4556,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyHeightCache(ini) || keepLog;
         keepLog = ApplyGcThreadCheck(ini) || keepLog;
         keepLog = ApplyMemExp(ini) || keepLog;  // docs/199 (default off)
+        keepLog = ApplyGcRootCheck(ini) || keepLog;  // docs/67 §22.4 (off): after ApplyMemExp, chains its GC_notify_event hook
         keepLog = ApplyThreadStack(ini) || keepLog;  // docs/66 §6: exe IAT CreateThread/_beginthreadex (default off)
         keepLog = ApplyWatchpoint(ini) || keepLog;  // docs/157 §8: vectored handler for WpArm (default off)
         keepLog = ApplyCrashForensics(ini) || keepLog;  // docs/157 §11.7: after [Alloc] (reads its Free detour for the heap check)
