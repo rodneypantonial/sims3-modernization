@@ -34127,5 +34127,119 @@
       },
       "maxMinutes": 14
     }
+  },
+  {
+    "id": "unseenfb-far-crowd-loop-offctl",
+    "bug": "docs/196 §2.1-§2.2: sync plans and the sim's waits behind route jobs lead a third of IP/SV >= 300 ms freezes; the job's follower is often a townie the player cannot see",
+    "fix": "ts3fixes unseenfbplan + ts3native [UnseenFallback] (native switch unseenfb, docs/202 §3.1): plans and jobs of unseen followers cut at DeadlineMs (default 300 ms, 175-300), no-retry window 1.5 s",
+    "save": "Baseline-SV-Spring",
+    "note": "Crash control for docs/67 §22.1: same steps as unseenfb-far-crowd-loop, every arm off (hitch guard never on), so a crash near 6.2 min is the game's own rabbit-hole DoLoop use-after-free.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: unseenfb_marked and ufMarks grow, ufJobCut / ufSyncCut >= 1, long-job lines say capped (UnseenFallback) at ~DeadlineMs to DeadlineMs + 100 ms, no 'sim waited >= 300 ms behind an own job' line for these routes, unseenfb_noretry may grow; off arms: plans run to their end; both: Sims with a cut plan show the route-fail reaction (no stuck Sim at the end of the loop budget)",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "unseenfb": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "unseenfbplan": "$on"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "target": "home"
+          },
+          "waitS": 20,
+          "note": "fire: unseen followers plan cross-town",
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 20,
+          "count": {
+            "result": "sent"
+          }
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 40
+        }
+      ],
+      "arms": [
+        "off",
+        "off",
+        "off",
+        "off"
+      ],
+      "until": { "events": 1000 },
+      "maxMinutes": 12
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbplan": false
+        }
+      },
+      {
+        "cmd": "native_set",
+        "args": {
+          "unseenfb": 0
+        }
+      }
+    ]
   }
 ]
