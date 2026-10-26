@@ -24,7 +24,7 @@ node tools/harness/queue.ts tools/harness/queues/cc-build-stress.json --only bp-
 node tools/harness/queue.ts tools/harness/queues/cc-script.json            # ~35 min, cc-script-100b
 node tools/harness/queue.ts tools/harness/queues/cc-lots.json              # ~45 min, needs the heartbeat-grace harness fix merged
 ```
-Read results with `node tools/memory-report.ts --steady <prefix> <job ts3native.log>` and the `allocsites:` lines (sites growing full-to-full = leak; reservations splitting the largest free block = fragmentation). Typegrowth2 result (`bp-cc-typegrowth2`) not read yet. Disk: ~55 GB free; `cc-1k`/`cc-2k` (4.8 GB) unused, delete only with Rodney's OK.
+Read results with `node tools/memory-report.ts --steady <prefix> <job ts3native.log>` and the `allocsites:` lines (sites growing full-to-full = leak; reservations splitting the largest free block = fragmentation). Typegrowth2 read (docs/199 §7.2): every pass ran, no faults, census median 99 ms (graph passes 200-415 ms: test tool only); no managed class leak, Mono heap flat, managed live +~1 MB per cycle: Error 12 work stays native (rc, EA heap cores, AllocSites). Disk: ~55 GB free; `cc-1k`/`cc-2k` (4.8 GB) unused, delete only with Rodney's OK.
 
 **Open decisions for Rodney:** kind deadlines on or off in v0.2.0 (safe, no measured gain); v0.2.0 release check timing vs the memory work.
 
