@@ -5,9 +5,19 @@
     "asi": "game-copy/ts3native.asi.unseenfb-all10",
     "save": "Baseline-BP-Spring",
     "minCounters": 79,
-    "ini": { "UnseenProbe.Enabled": 1 },
-    "run": { "profile": { "minutes": 10, "seed": 12345 } },
-    "gameArgs": ["-disablestoryprogression"],
+    "ini": {
+      "UnseenProbe.Enabled": 1,
+      "ArenaGuard.TailPad": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
     "timeoutMin": 30
   },
   {
@@ -16,9 +26,20 @@
     "asi": "game-copy/ts3native.asi.unseenfb-all10",
     "save": "Baseline-BP-Spring",
     "minCounters": 79,
-    "ini": { "UnseenProbe.Enabled": 1 },
-    "run": { "profile": { "minutes": 8, "seed": 12345, "repro": "rare-big-crowd" } },
-    "gameArgs": ["-disablestoryprogression"],
+    "ini": {
+      "UnseenProbe.Enabled": 1,
+      "ArenaGuard.TailPad": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 8,
+        "seed": 12345,
+        "repro": "rare-big-crowd"
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
     "timeoutMin": 23
   },
   {
@@ -27,9 +48,19 @@
     "asi": "game-copy/ts3native.asi.unseenfb-all10",
     "save": "Baseline-IP-Spring",
     "minCounters": 79,
-    "ini": { "UnseenProbe.Enabled": 1 },
-    "run": { "profile": { "minutes": 10, "seed": 12345 } },
-    "gameArgs": ["-disablestoryprogression"],
+    "ini": {
+      "UnseenProbe.Enabled": 1,
+      "ArenaGuard.TailPad": 1
+    },
+    "run": {
+      "profile": {
+        "minutes": 10,
+        "seed": 12345
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
     "timeoutMin": 30
   }
 ]

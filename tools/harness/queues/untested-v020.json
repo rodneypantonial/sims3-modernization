@@ -22,8 +22,16 @@
       "RouteAsync.LogFallbackMs": 20,
       "RouteAsync.LogFallbackStack": 16
     },
-    "run": { "profile": { "seed": 12345, "noSamplers": true, "minutes": 10 } },
-    "gameArgs": ["-disablestoryprogression"],
+    "run": {
+      "profile": {
+        "seed": 12345,
+        "noSamplers": true,
+        "minutes": 10
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
     "timeoutMin": 25
   },
   "jobs": [
@@ -35,9 +43,24 @@
       "minCounters": 134,
       "noiseCheck": false,
       "nativeRequire": "watchdogs<=0",
-      "ini": { "HitchAttr.Enabled": 1, "RouteAsync.LogFallbackMs": 20, "RouteAsync.LogFallbackStack": 16 },
-      "run": { "profile": { "seed": 12345, "minutes": 10, "repro": "stuck-check-3am", "fixesOn": "stuckchecknear", "fixesRequire": "stuckchecknear_checks>=1" } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "ArenaGuard.TailPad": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "repro": "stuck-check-3am",
+          "fixesOn": "stuckchecknear",
+          "fixesRequire": "stuckchecknear_checks>=1"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 25
     },
     {
@@ -48,10 +71,32 @@
       "minCounters": 134,
       "noiseCheck": false,
       "nativeRequire": "watchdogs<=0",
-      "logForbid": { "overwatchspread: .* failed": 0 },
-      "ini": { "HitchAttr.Enabled": 1, "HitchAttr.Holders": 1, "RouteAsync.LogFallbackMs": 20 },
-      "run": { "profile": { "seed": 12345, "minutes": 14, "repro": "bp-overwatch-stuckslice-loop", "loopRule": { "until": { "perArm": 3 }, "maxMinutes": 12 }, "fixesRequire": "owstuck_runs>=1,owstuck_slices>=1" } },
-      "gameArgs": ["-disablestoryprogression"],
+      "logForbid": {
+        "overwatchspread: .* failed": 0
+      },
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1,
+        "RouteAsync.LogFallbackMs": 20,
+        "ArenaGuard.TailPad": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 14,
+          "repro": "bp-overwatch-stuckslice-loop",
+          "loopRule": {
+            "until": {
+              "perArm": 3
+            },
+            "maxMinutes": 12
+          },
+          "fixesRequire": "owstuck_runs>=1,owstuck_slices>=1"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -62,9 +107,23 @@
       "minCounters": 134,
       "noiseCheck": false,
       "nativeRequire": "watchdogs<=0",
-      "ini": { "HitchAttr.Enabled": 1, "RouteAsync.LogFallbackMs": 20, "RouteAsync.LogFallbackStack": 16 },
-      "run": { "profile": { "seed": 12345, "minutes": 13, "repro": "ip-boat-houseboat-return-loop", "fixesRequire": "drivertask_rider_sent>=1" } },
-      "gameArgs": ["-disablestoryprogression"],
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "ArenaGuard.TailPad": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 13,
+          "repro": "ip-boat-houseboat-return-loop",
+          "fixesRequire": "drivertask_rider_sent>=1"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
@@ -81,10 +140,20 @@
         "Discourage.DeferFootprint2": 2,
         "Discourage.DeferPrivateFp": 1,
         "HitchAttr.Enabled": 1,
-        "HitchAttr.Holders": 1
+        "HitchAttr.Holders": 1,
+        "ArenaGuard.TailPad": 1
       },
-      "run": { "profile": { "seed": 12345, "minutes": 24, "repro": "sv-private-fp-loop", "noSamplers": true } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 24,
+          "repro": "sv-private-fp-loop",
+          "noSamplers": true
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 45
     },
     {
@@ -102,15 +171,27 @@
         "RouteAsync.Mode": 1,
         "Discourage.Enabled": 1,
         "ProbeSnap.Enabled": 1,
-        "ProbeSnap.DelaySec": 60
+        "ProbeSnap.DelaySec": 60,
+        "ArenaGuard.TailPad": 1
       },
-      "run": { "profile": { "minutes": 10, "seed": 12345, "repro": "pet-guard-cancel" } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "repro": "pet-guard-cancel"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
       "id": "sv-plandeadline-soak",
-      "routingFailFast": {"ms": 300, "scope": "all"},
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "all"
+      },
       "note": "TIMING soak of [RouteAsync] PlanDeadlineMs=300 (docs/164 §7; bp-plandeadline-ab = ship-on, pdHit 32 / pdHitOk 0), first natural run: SV 45 min natural play (autopilot, camera untouched, no repro; SV has the multi-second failing NoStart/Foreign sync plans), pd2 asi (0.36.78: kinddl + docs/164 §7.8 sync-path exemptions) at release defaults plus PlanDeadlineMs only (FailMemo off: one switch under test), light tools as natural-shipped. Pass: no crash, 0 watchdog lines, pdCutSc 0 (tripwire: a cut session that held a stuck-check last round, docs/164 §7.8), no Sim stuck at the end. Read: pdHit / pdHitOk (info only: past the deadline yet succeeded = nothing cut, not a behaviour change) / pdHitUs / pdLateMaxUs / pdOwnExempt / pdExemptSc, route failures (route_replan rows, pdHit - pdHitOk), hitch-ab.ts --causes for sync-plan-led >= 300 / >= 1000 ms vs v0.1.4 SV (docs/161).",
       "asi": "game-copy/ts3native.asi.unseenfb-all10",
       "releaseDefaults": true,
@@ -125,15 +206,27 @@
         "RouteJobPhases.Enabled": 1,
         "RouteJobPhases.SyncPlans": 1,
         "RouteAsync.LogFallbackMs": 20,
-        "RouteAsync.LogFallbackStack": 16
+        "RouteAsync.LogFallbackStack": 16,
+        "ArenaGuard.TailPad": 1
       },
-      "run": { "profile": { "seed": 12345, "noSamplers": true, "minutes": 45 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 45
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 65
     },
     {
       "id": "ip-v020-routing-31",
-      "routingFailFast": {"ms": 300, "scope": "unseen"},
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      },
       "note": "TIMING, combined v0.2.0 routing set, IP 31 min natural play (autopilot, camera untouched, no repro), pd2 asi (0.36.78: kinddl + docs/164 §7.8 sync-path exemptions) at release defaults plus: KindDeadlines=1 (docs/197), PlanDeadlineMs=300 (docs/164 §7), FallbackAsync=1 with what docs/134 §10.5 / §11.3 require for it to ship (FbJobCapMs=300 + FbJobDeadline=1: a foreign job is cut at 300 ms incl. cell A* / water; KindDeadlines replaces both for jobs while on, sync plans keep PlanDeadlineMs), OwnJobWait counters; light tools as natural-shipped. Pass: no crash, 0 watchdog lines, kdReady 1, pdCutSc 0 (docs/164 §7.8 tripwire; pdHitOk is info only), no Sim stuck at the end. Read: stuck Sims; failed plans (route_replan rows, kdAfterFail / (kdAfterOk + kdAfterFail), kdUncutOk, pdHit - pdHitOk, fbjcCapped); kd* per kind ('route kind deadlines' minute line, 'capped (KindDeadlines)' lines); TS3_REPO=<main checkout> node tools/harness/hitch-ab.ts --causes untested-v020-<date>-ip-v020-routing-31 vs natural-shipped ip-shipped-31 (10.5 >= 300 ms per 10 min): >= 300 / >= 1000 per 10 min, p99 / p99.9 / max, route-job-wait and sync-plan led counts.",
       "asi": "game-copy/ts3native.asi.unseenfb-all10",
       "releaseDefaults": true,
@@ -153,10 +246,19 @@
         "RouteJobPhases.Enabled": 1,
         "RouteJobPhases.SyncPlans": 1,
         "RouteAsync.LogFallbackMs": 20,
-        "RouteAsync.LogFallbackStack": 16
+        "RouteAsync.LogFallbackStack": 16,
+        "ArenaGuard.TailPad": 1
       },
-      "run": { "profile": { "seed": 12345, "noSamplers": true, "minutes": 31 } },
-      "gameArgs": ["-disablestoryprogression"],
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 31
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 50
     }
   ]

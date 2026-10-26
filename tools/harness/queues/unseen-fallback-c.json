@@ -22,13 +22,18 @@
         "fixesRequire": "unseenfbsites_lists>=10,unseenfbsites_refused<1"
       }
     },
-    "gameArgs": ["-disablestoryprogression"],
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
     "timeoutMin": 25
   },
   "jobs": [
     {
       "id": "sv-ufc-farwalkers-loop",
-      "routingFailFast": {"ms": 300, "scope": "unseen"},
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      },
       "note": "C1-C4 correctness (positive): forced ABBA on unseenfbc-far-walkers-loop (30 Sims at the farthest community lot, unseen; each loop the active Sim plans cross-town (a visible job) while the crowd walks), 4 loops per arm, cap 16 min; the loop flips ufcMode. Pass: no crash, 0 watchdog lines, ufcTry_0 + ufcTry_1 >= 1 and ufcFake_0 + ufcFake_1 >= 1 (on arms; the off arms add none), ufcMaxWaitUs <= ~120 ms, no hitch >= 300 ms led by 0x85FE10 / 0x846D21 / 0x83156D / 0x631F40 for an unseen waiter in on windows (hitch-ab.ts --causes), no Sim stuck at the end, stuck_check_reset unchanged. Read: ufcTry_2 / ufcTry_3 (C3 / C4 from the crowd's own interactions at the venue: may stay 0 [inferred]), ufcRecover (one wait per job working), ufcStale (list gaps), unseenfbsites_ids per list.",
       "asi": "game-copy/ts3native.asi.unseenfb-all10",
       "releaseDefaults": true,
@@ -43,7 +48,8 @@
         "RouteAsync.LogFallbackMs": 20,
         "RouteAsync.LogFallbackStack": 16,
         "HitchAttr.Enabled": 1,
-        "HitchAttr.Holders": 1
+        "HitchAttr.Holders": 1,
+        "ArenaGuard.TailPad": 1
       },
       "run": {
         "profile": {
@@ -61,12 +67,17 @@
           "fixesRequire": "unseenfbsites_lists>=20"
         }
       },
-      "gameArgs": ["-disablestoryprogression"],
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 36
     },
     {
       "id": "sv-ufc-farwalkers-with-a",
-      "routingFailFast": {"ms": 300, "scope": "unseen"},
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      },
       "note": "The release-candidate pair: the same loop with phase A on in both arms ([UnseenFallback] Enabled=1, unseenfbplan: the unseen crowd's own jobs end < 300 ms: cut at the setting minus the learned overrun, 0.36.94 strict), so the C sites act mainly behind the visible job. Pass as sv-ufc-farwalkers-loop plus ufMarks >= 10; read how many C waits remain behind unseen jobs (ufcTimeout with A on vs the job above).",
       "asi": "game-copy/ts3native.asi.unseenfb-all10",
       "releaseDefaults": true,
@@ -102,12 +113,17 @@
           "fixesRequire": "unseenfbsites_lists>=20,unseenfb_marked>=10"
         }
       },
-      "gameArgs": ["-disablestoryprogression"],
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 36
     },
     {
       "id": "sv-ufc-seen-crowd",
-      "routingFailFast": {"ms": 300, "scope": "unseen"},
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      },
       "note": "Negative (never acts on seen Sims, docs/202 §6): unseenfbc-seen-crowd-loop, the crowd and the household make long no-path jobs on the home lot under the camera. Pass: no crash, ufcFake_0..3 all 0 for the whole job, ufcSeen_0 >= 1 (busy jobs, seen owners counted).",
       "asi": "game-copy/ts3native.asi.unseenfb-all10",
       "releaseDefaults": true,
@@ -118,7 +134,8 @@
       "ini": {
         "UnseenFallback.Sites": 1,
         "RouteAsync.OwnJobWait": 1,
-        "HitchAttr.Enabled": 1
+        "HitchAttr.Enabled": 1,
+        "ArenaGuard.TailPad": 1
       },
       "run": {
         "profile": {
@@ -135,12 +152,17 @@
           "fixesOn": "unseenfbsites"
         }
       },
-      "gameArgs": ["-disablestoryprogression"],
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 30
     },
     {
       "id": "sv-ufc-buildbuy",
-      "routingFailFast": {"ms": 300, "scope": "unseen"},
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      },
       "note": "Not outside live mode (docs/202 §6): bb-cc-cycle (Build/Buy placement cycles on the home lot) with Sites=1 and unseenfbsites on: out of live mode the list is empty (UfWhy kNotLive) or stale, so no site acts. Pass: no crash, ufcFake_0..3 all 0, ufcTry_3 0 (no placement wait answered for anyone).",
       "asi": "game-copy/ts3native.asi.unseenfb-all10",
       "releaseDefaults": true,
@@ -149,7 +171,8 @@
       "noiseCheck": false,
       "nativeRequire": "ufcReady>=63,ufcFake_0<=0,ufcFake_1<=0,ufcFake_2<=0,ufcFake_3<=0,ufcTry_3<=0,watchdogs<=0",
       "ini": {
-        "UnseenFallback.Sites": 1
+        "UnseenFallback.Sites": 1,
+        "ArenaGuard.TailPad": 1
       },
       "run": {
         "profile": {
@@ -160,7 +183,9 @@
           "fixesOn": "unseenfbsites"
         }
       },
-      "gameArgs": ["-disablestoryprogression"],
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
       "timeoutMin": 25
     }
   ]
