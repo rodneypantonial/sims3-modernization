@@ -27229,6 +27229,236 @@
     ]
   },
   {
+    "id": "et-cc-lot-cycle",
+    "bug": "docs/200 §10: library lots full of synthetic CC never placed: per-lot growth with CC objects, patterns and build items",
+    "fix": "measuring only (docs/200 §10)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-26): never run. Needs the queue's ccLots game-copy/cc-synth/lots-cc (tools/cc-lot-gen.ts: 6 Library lots 'CCLot 01..06 <source name>', from the 2 installed lots, every product swapped to a cc-gen clone) and ccSet cc-2k-v2 + cc-build-200 + cc-lots-topup (the clones they name). STRESS (labelled, not a player flow): et_lot_cycle library: true per lot, 2 place + bulldoze cycles each, marks etcc-full / etcc-empty + GC; a check step after each lot fails on: not placed, < 50 objects or < 50 CCGen objects on the lot (cc_objects per cycle in the answer). Lots are 25 x 30 (Breezy) and 40 x 30 (Mansion): the save needs an empty unowned residential plot each fits, else the step fails with 'no lot-only Library entry ... fits'. Read: node tools/mem-report.ts report --log <ts3native.log> (repeated marks etcc-*), script errors in the job row.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in: the [MemDiag] self-test runs 30 s after the first world load"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "library": true,
+          "bin": "cclot 01",
+          "cycles": 2,
+          "min_objects": 50,
+          "min_cc": 50,
+          "prefix": "etcc",
+          "stay": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "et_lot_cycle",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "STRESS (labelled, not a player flow): Library lot 'CCLot 01 ...' (Breezy source) placed twice on one empty plot of its type, etcc-full / -empty each"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "result": true,
+          "check": true
+        },
+        "note": "load check: fails the repro when the lot was not placed, or fewer than 50 objects / 50 CCGen objects landed"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "library": true,
+          "bin": "cclot 02",
+          "cycles": 2,
+          "min_objects": 50,
+          "min_cc": 50,
+          "prefix": "etcc",
+          "stay": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "et_lot_cycle",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "STRESS (labelled, not a player flow): Library lot 'CCLot 02 ...' (Mansion source) placed twice on one empty plot of its type, etcc-full / -empty each"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "result": true,
+          "check": true
+        },
+        "note": "load check: fails the repro when the lot was not placed, or fewer than 50 objects / 50 CCGen objects landed"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "library": true,
+          "bin": "cclot 03",
+          "cycles": 2,
+          "min_objects": 50,
+          "min_cc": 50,
+          "prefix": "etcc",
+          "stay": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "et_lot_cycle",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "STRESS (labelled, not a player flow): Library lot 'CCLot 03 ...' (Breezy source) placed twice on one empty plot of its type, etcc-full / -empty each"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "result": true,
+          "check": true
+        },
+        "note": "load check: fails the repro when the lot was not placed, or fewer than 50 objects / 50 CCGen objects landed"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "library": true,
+          "bin": "cclot 04",
+          "cycles": 2,
+          "min_objects": 50,
+          "min_cc": 50,
+          "prefix": "etcc",
+          "stay": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "et_lot_cycle",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "STRESS (labelled, not a player flow): Library lot 'CCLot 04 ...' (Mansion source) placed twice on one empty plot of its type, etcc-full / -empty each"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "result": true,
+          "check": true
+        },
+        "note": "load check: fails the repro when the lot was not placed, or fewer than 50 objects / 50 CCGen objects landed"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "library": true,
+          "bin": "cclot 05",
+          "cycles": 2,
+          "min_objects": 50,
+          "min_cc": 50,
+          "prefix": "etcc",
+          "stay": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "et_lot_cycle",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "STRESS (labelled, not a player flow): Library lot 'CCLot 05 ...' (Breezy source) placed twice on one empty plot of its type, etcc-full / -empty each"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "result": true,
+          "check": true
+        },
+        "note": "load check: fails the repro when the lot was not placed, or fewer than 50 objects / 50 CCGen objects landed"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "library": true,
+          "bin": "cclot 06",
+          "cycles": 2,
+          "min_objects": 50,
+          "min_cc": 50,
+          "prefix": "etcc",
+          "stay": false
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "et_lot_cycle",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "STRESS (labelled, not a player flow): Library lot 'CCLot 06 ...' (Mansion source) placed twice on one empty plot of its type, etcc-full / -empty each"
+      },
+      {
+        "cmd": "et_lot_cycle",
+        "args": {
+          "result": true,
+          "check": true
+        },
+        "note": "load check: fails the repro when the lot was not placed, or fewer than 50 objects / 50 CCGen objects landed"
+      }
+    ]
+  },
+  {
     "id": "scripted-cc-load",
     "bug": "docs/200 §8: script-heavy CC (one script assembly per item) never loaded: per-assembly memory cost unknown",
     "fix": "measuring only (docs/200 §8)",

@@ -245,7 +245,8 @@ namespace Ts3Agent
             return ToPixels(wp.x, wp.z, double.NaN);
         }
 
-        // et_lot_cycle {cycles?: 4, bin?: lot name part, lot?: lot name | id, dwell_ticks?: 60, prefix?: "et", stay?: false} |
+        // et_lot_cycle {cycles?: 4, bin?: lot name part, lot?: lot name | id, dwell_ticks?: 60, prefix?: "et", stay?: false, library?: false,
+        // cc_name?: "ccgen", min_objects?: 0, min_cc?: 0} |
         // {result: true}: live mode or Edit Town. Enters Edit Town (GameStates.TransitionToEditTown, the Options menu path),
         // then per cycle: a lot-only entry of the game library (EditTownModel.GetGameBinInfoList, no household, no houseboat
         // or port lot; bin = its name contains) placed on an empty unowned plot of the same lot type that it fits
@@ -254,12 +255,17 @@ namespace Ts3Agent
         // (the bulldoze tool's call: kick Sims, BinCommon.BulldozeLot, thumbnails); mark <prefix>-empty + GC. The same plot and
         // bin entry every cycle. Back to live mode at the end unless stay. Lot plots are fixed by the world file (docs/200 §3):
         // this cycles contents on one plot, it cannot add plots.
+        // library: true (docs/200 §10) = the player's Library (EditTownModel.GetExportBinInfoList, ExportBinType.Lot) instead of the
+        // town's game bin; the place tool's BeginPlaceLotContents imports an export entry itself. Per cycle cc_objects = lot objects whose
+        // CatalogName contains cc_name (default "ccgen", the cc-gen clone names); min_objects / min_cc fail the cycle below them.
+        // {result: true, check: true} throws when the run ended with an error (load check step).
         static Dictionary<string, object> sEtResult;
         static object EtLotCycle(Args a)
         {
             if (a.Has("result"))
             {
                 if (sEtResult == null) throw new McpException("no et_lot_cycle started");
+                if (a.Bool("check", false) && (bool)sEtResult["done"] && sEtResult.ContainsKey("error")) throw new McpException("et_lot_cycle failed: " + sEtResult["error"]);
                 return sEtResult;
             }
             if (sEtResult != null && !(bool)sEtResult["done"]) throw new McpException("et_lot_cycle still running");
@@ -268,7 +274,9 @@ namespace Ts3Agent
             int cycles = Math.Max(1, (int)a.Long("cycles", 4));
             uint dwell = (uint)Math.Max(1, a.Long("dwell_ticks", 60));
             string bin = a.Has("bin") ? a.Str("bin").ToLowerInvariant() : null, lotArg = a.Str("lot", null), prefix = a.Str("prefix", "et");
-            bool stay = a.Bool("stay", false);
+            bool stay = a.Bool("stay", false), library = a.Bool("library", false);
+            string ccName = a.Str("cc_name", "ccgen").ToLowerInvariant();
+            int minObjects = (int)a.Long("min_objects", 0), minCc = (int)a.Long("min_cc", 0);
             Dictionary<string, object> r = Util.Obj();
             r["done"] = false;
             r["cycles_done"] = 0;
@@ -289,9 +297,10 @@ namespace Ts3Agent
                     List<Lot> lots = new List<Lot>();
                     foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) lots.Add(l);
                     lots.Sort(delegate(Lot x, Lot y) { return x.LotId.CompareTo(y.LotId); });  // same plot every run
-                    foreach (UIBinInfo bi in m.GetGameBinInfoList())
+                    foreach (UIBinInfo bi in library ? m.GetExportBinInfoList() : m.GetGameBinInfoList())
                     {
                         if (bi.HouseholdId != ulong.MaxValue || bi.IsHouseboatLot || bi.IsPortLot) continue;
+                        if (library && bi.BinType != ExportBinType.Lot) continue;
                         if (bin != null && (bi.LotName ?? "").ToLowerInvariant().IndexOf(bin) < 0) continue;
                         foreach (Lot l in lots)
                         {
@@ -303,7 +312,7 @@ namespace Ts3Agent
                         }
                         if (target != null) { info = bi; break; }
                     }
-                    if (info == null) { r["error"] = "no lot-only library entry" + (bin != null ? " named like '" + bin + "'" : "") + " fits an empty plot of its type" + (lotArg != null ? " named " + lotArg : ""); return; }
+                    if (info == null) { r["error"] = "no lot-only " + (library ? "Library" : "game bin") + " entry" + (bin != null ? " named like '" + bin + "'" : "") + " fits an empty plot of its type" + (lotArg != null ? " named " + lotArg : ""); return; }
                     r["bin"] = info.LotName;
                     r["lot"] = target.Name;
                     r["lot_id"] = Util.Id(target.LotId);
@@ -321,8 +330,18 @@ namespace Ts3Agent
                         pc["placed"] = m.PlaceLotContents(ref angle, ref position, true);
                         m.EndPlaceLotContents();
                         Ticks(dwell);
-                        pc["objects"] = target.GetObjects<GameObject>().Length;
+                        GameObject[] placed = target.GetObjects<GameObject>();
+                        int cc = 0;
+                        foreach (GameObject o in placed) if ((o.CatalogName ?? "").ToLowerInvariant().IndexOf(ccName) >= 0) cc++;
+                        pc["objects"] = placed.Length;
+                        pc["cc_objects"] = cc;
                         MarkGc(prefix + "-full");
+                        if (!(bool)pc["placed"] || placed.Length < minObjects || cc < minCc)
+                        {
+                            r["error"] = "cycle " + c + ": load check failed (placed " + pc["placed"] + ", objects " + placed.Length + " < " + minObjects + " or cc_objects " + cc + " < " + minCc + ")";
+                            m.BulldozeLot(target.LotId);
+                            return;
+                        }
                         m.BulldozeLot(target.LotId);  // yielding context: runs inline (KickSimsOffLotAndBulldoze)
                         Ticks(dwell);
                         pc["objects_after"] = target.GetObjects<GameObject>().Length;

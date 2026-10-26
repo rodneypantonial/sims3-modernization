@@ -125,6 +125,9 @@
 // a second copy of a multi-GB set) into Mods/Packages/cc-synth before the load and back after the job, through the same
 // manifest-first stashContent/restoreContent (direction reversed: the set dir is the source, the manifest sits in Mods/Packages/
 // cc-synth), cache-clear both ways. An interrupted run: --restore-content moves them back; the queue refuses to start until then.
+// ccSet may also be a list of sets (docs/200 §10): each set's files move to Mods/Packages/cc-synth/<set>/ under one manifest.
+// ccLots (docs/200 §10, e.g. "game-copy/cc-synth/lots-cc"): tools/cc-lot-gen.ts ebf_*.package lots COPIED into Documents/Library
+// (manifest first, next to the content stash) and deleted after the job; never overwrites a Library file; --restore-content removes them.
 // Reuses the other harness tools as child processes (cycle.ts, repro.ts, save-matrix.ts, watchdog.ts, crash-ledger.ts, ai-usage.ts).
 // Crash (TS3W.exe gone or "game died"): crash-ledger triage goes in the row, the queue goes on; it stops when the same job has
 // crashed twice (today's rows of this queue count, so a resume remembers) or two jobs crash in a row.
@@ -176,6 +179,7 @@ const USER = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Ar
 // next to the user folder (same volume, so moves are renames), outside Mods so the game never mounts it
 const CONTENT_STASH = process.env.TS3_CONTENT_STASH ?? join(dirname(USER), 'The Sims 3 content-stash');
 const CC_DIR = join(USER, 'Mods', 'Packages', 'cc-synth'); // ccSet packages while a job runs (manifest.json here = installed)
+const LIBRARY = join(USER, 'Library'), LOTS_MANIFEST = join(dirname(USER), 'The Sims 3 cc-lots.json'); // ccLots copies while a job runs
 const FIXES_STATE = join(process.env.LOCALAPPDATA ?? join(homedir(), '.local', 'share'), 'ts3-fixes', 'state.json');
 const base = `http://127.0.0.1:${values.port}`;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -184,7 +188,7 @@ const log = (m: string) => console.log(`${stamp()} queue: ${m}`);
 
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
 type Job = { id: string; note?: string; asi: string; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
-  save?: string; content?: string; ccSet?: string; run: { repro?: string; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
+  save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; run: { repro?: string; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; abOnFirst?: boolean; slice?: number; taskstall?: number; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; envGuard?: boolean; travel?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string } }; gameArgs?: string[]; defaultIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; scriptErrorsMax?: number; timeoutMin?: number; pin?: false | PinOpts;
   saveMatrix?: { fixes?: 'all' | 'shipped' }; fixesBuild?: string; fixesPackage?: string; rerunOf?: string };
 
@@ -279,7 +283,9 @@ export function parseQueue(json: unknown): Job[] {
     if (j.logRequire !== undefined) for (const [re, n] of Object.entries(j.logRequire)) { new RegExp(re); if (!(Number.isInteger(n) && n > 0)) throw new Error(`${at}: logRequire "${re}" must map to a positive integer`); }
     if (j.logForbid !== undefined) for (const [re, n] of Object.entries(j.logForbid)) { new RegExp(re); if (!(Number.isInteger(n) && n >= 0)) throw new Error(`${at}: logForbid "${re}" must map to an integer >= 0`); }
     if (j.scriptErrorsMax !== undefined && !(Number.isInteger(j.scriptErrorsMax) && j.scriptErrorsMax >= 0)) throw new Error(`${at}: scriptErrorsMax must be an integer >= 0`);
-    if (j.ccSet !== undefined && !(typeof j.ccSet === 'string' && /^game-copy\/cc-synth\/[\w.-]+$/.test(j.ccSet))) throw new Error(`${at}: ccSet must be "game-copy/cc-synth/<set>" (a tools/cc-gen.ts output dir)`);
+    const ccDir = (x: unknown) => typeof x === 'string' && /^game-copy\/cc-synth\/[\w.-]+$/.test(x);
+    if (j.ccSet !== undefined && !(ccDir(j.ccSet) || (Array.isArray(j.ccSet) && j.ccSet.length && j.ccSet.every(ccDir) && new Set(j.ccSet.map(x => basename(x))).size === j.ccSet.length))) throw new Error(`${at}: ccSet must be "game-copy/cc-synth/<set>" (a tools/cc-gen.ts output dir) or a list of distinct ones`);
+    if (j.ccLots !== undefined && !ccDir(j.ccLots)) throw new Error(`${at}: ccLots must be "game-copy/cc-synth/<dir>" (a tools/cc-lot-gen.ts output dir)`);
     if (j.content !== undefined && !Object.hasOwn(CONTENT, j.content)) throw new Error(`${at}: content must be one of ${Object.keys(CONTENT).join(', ')}`);
     if (j.pin === undefined && !Array.isArray(json) && (json as any).pin !== undefined) j.pin = (json as any).pin; // queue-level default
     if (j.pin !== undefined && j.pin !== false && typeof j.pin !== 'object') throw new Error(`${at}: pin must be false or { cpus?, priority?, others? }`);
@@ -376,6 +382,34 @@ const move = (from: string, to: string) => {
 };
 const manifestOf = (stash: string) => join(stash, 'manifest.json');
 const ccSetFiles = (dir: string) => readdirSync(dir).filter(f => f.toLowerCase().endsWith('.package')).sort(); // cc-gen writes a flat dir
+// one set: its own dir, flat; several: their parent dir, files as <set>/<file> (Mods/Packages/cc-synth/<set>/; Resource.cfg reads 5 levels)
+export const ccPlan = (set: string | string[], root = ROOT) => typeof set === 'string' ? { dir: join(root, set), files: ccSetFiles(join(root, set)) }
+  : { dir: join(root, 'game-copy', 'cc-synth'), files: set.flatMap(s => ccSetFiles(join(root, s)).map(f => `${basename(s)}/${f}`)) };
+const ccSetReady = (set: string | string[]) => [set].flat().every(s => existsSync(join(ROOT, s)) && ccSetFiles(join(ROOT, s)).length > 0);
+const lotFiles = (dir: string) => readdirSync(dir).filter(f => /^ebf_0x[0-9a-f]{16}\.package$/i.test(f)).sort();
+// ccLots: manifest first, then copies; refuses when a manifest exists or a Library file of the same name exists
+export function installLots(dir: string, lib = LIBRARY, manifest = LOTS_MANIFEST): string[] {
+  if (existsSync(manifest)) throw new Error(`ccLots manifest exists: ${manifest} (run --restore-content)`);
+  const files = lotFiles(dir), clash = files.filter(f => existsSync(join(lib, f)));
+  if (clash.length) throw new Error(`ccLots: already in ${lib}: ${clash.join(', ')}`);
+  mkdirSync(lib, { recursive: true });
+  writeFileSync(manifest, JSON.stringify({ time: new Date().toISOString(), lib, from: dir, files }, null, 1));
+  for (const f of files) copyFileSync(join(dir, f), join(lib, f));
+  return files;
+}
+// deletes only listed copies that still equal their source; manifest goes when nothing is left
+export function removeLots(manifest = LOTS_MANIFEST): { removed: number; problems: string[] } {
+  const m = JSON.parse(readFileSync(manifest, 'utf8')) as { lib: string; from: string; files: string[] }, problems: string[] = [];
+  let removed = 0;
+  for (const f of m.files) {
+    const at = join(m.lib, f);
+    if (!existsSync(at)) continue;
+    if (existsSync(join(m.from, f)) && !readFileSync(at).equals(readFileSync(join(m.from, f)))) { problems.push(`${f} differs from ${m.from}: kept`); continue; }
+    try { rmSync(at); removed++; } catch (e) { problems.push(`${f}: ${String(e).split('\n')[0]}`); }
+  }
+  if (!problems.length) rmSync(manifest);
+  return { removed, problems };
+}
 // manifest first, so an interrupted move can be undone from it
 export function stashContent(mods: string, stash: string, files: string[], meta: object = {}): void {
   if (existsSync(manifestOf(stash))) throw new Error(`content stash manifest exists: ${manifestOf(stash)} (run --restore-content)`);
@@ -1081,6 +1115,28 @@ if (values['self-check']) {
   assert.ok(!existsSync(ccd) && ccSetFiles(set).length === 2, 'back in the set, Mods/Packages/cc-synth gone');
   assert.throws(() => parseQueue([{ id: 'c', asi: 'x', save: 'S', ccSet: '../x', run: { soak: { minutes: 1 } } }]), /ccSet must be/);
   assert.equal(parseQueue([{ id: 'c', asi: 'x', save: 'S', ccSet: 'game-copy/cc-synth/smoke-12', run: { soak: { minutes: 1 } } }])[0].ccSet, 'game-copy/cc-synth/smoke-12');
+  // several sets: one manifest, files under <set>/ in Mods/Packages/cc-synth, all back after
+  const set2 = join(tmp, 'game-copy', 'cc-synth', 'b2'), set1 = join(tmp, 'game-copy', 'cc-synth', 'a1');
+  for (const [d, f] of [[set1, 'ccgen-1-object-00000.package'], [set2, 'ccgen-1-wall-00000.package']]) { mkdirSync(d, { recursive: true }); writeFileSync(join(d, f), f); }
+  const pl = ccPlan(['game-copy/cc-synth/a1', 'game-copy/cc-synth/b2'], tmp);
+  assert.deepEqual(pl.files, ['a1/ccgen-1-object-00000.package', 'b2/ccgen-1-wall-00000.package']);
+  stashContent(pl.dir, ccd, pl.files, {});
+  assert.ok(existsSync(join(ccd, 'b2', 'ccgen-1-wall-00000.package')) && !existsSync(join(set2, 'ccgen-1-wall-00000.package')), 'moved under <set>/');
+  assert.deepEqual(restoreContent(ccd), { restored: 2, problems: [] });
+  assert.ok(!existsSync(ccd) && existsSync(join(set1, 'ccgen-1-object-00000.package')), 'both sets back');
+  assert.throws(() => parseQueue([{ id: 'c', asi: 'x', save: 'S', ccSet: ['game-copy/cc-synth/a', 'game-copy/cc-synth/../a'], run: { soak: { minutes: 1 } } }]), /ccSet must be/);
+  assert.throws(() => parseQueue([{ id: 'c', asi: 'x', save: 'S', ccLots: 'x/lots', run: { soak: { minutes: 1 } } }]), /ccLots must be/);
+  // ccLots: copies in, a player's own Library lot untouched, removed after; a changed copy is kept
+  const lots = join(tmp, 'lots'), lib = join(tmp, 'Library'), lm = join(tmp, 'cc-lots.json'), lotA = 'ebf_0x00000000000000aa.package';
+  mkdirSync(lots, { recursive: true }); mkdirSync(lib, { recursive: true });
+  writeFileSync(join(lots, lotA), 'lot a'); writeFileSync(join(lots, 'manifest.json'), '{}'); writeFileSync(join(lib, 'ebf_0x4ded00f4a88ce110.package'), 'player lot');
+  assert.deepEqual(installLots(lots, lib, lm), [lotA]);
+  assert.throws(() => installLots(lots, lib, lm), /manifest exists/);
+  assert.deepEqual(removeLots(lm), { removed: 1, problems: [] });
+  assert.ok(!existsSync(join(lib, lotA)) && existsSync(join(lib, 'ebf_0x4ded00f4a88ce110.package')) && !existsSync(lm), 'only our copy removed');
+  installLots(lots, lib, lm); writeFileSync(join(lib, lotA), 'changed in game');
+  assert.match(removeLots(lm).problems.join(), /differs/);
+  assert.ok(existsSync(lm), 'manifest kept for a human');
   rmSync(tmp, { recursive: true, force: true });
   // build verification (2026-10-24: the v0.1.5 release check ran an old ts3fixes.package): fixesBuild per job or queue-level
   const fq = parseQueue({ fixesBuild: 'ts3fixes.v0.1.5', jobs: [{ id: 'f1', asi: 'x', save: 'S', run: { soak: { minutes: 1 } } }, { id: 'f2', asi: 'x', save: 'S', fixesBuild: 'other', run: { soak: { minutes: 1 } } }] });
@@ -1166,8 +1222,14 @@ async function ensureSteam() {
 
 if (values['restore-content']) {
   const stashes = [CC_DIR, CONTENT_STASH].filter(d => existsSync(manifestOf(d)));
-  if (!stashes.length) { console.log(`no content stash manifest in ${CONTENT_STASH} or ${CC_DIR}: nothing to restore`); process.exit(0); }
+  if (!stashes.length && !existsSync(LOTS_MANIFEST)) { console.log(`no content stash manifest in ${CONTENT_STASH} or ${CC_DIR}, no ${LOTS_MANIFEST}: nothing to restore`); process.exit(0); }
   if (gameRunning()) { console.error('TS3W.exe is running: close the game first'); process.exit(2); }
+  if (existsSync(LOTS_MANIFEST)) {
+    const r = removeLots();
+    console.log(`removed ${r.removed} ccLots copies from ${LIBRARY}`);
+    for (const p of r.problems) console.error(`  ${p}`);
+    if (r.problems.length) { console.error(`manifest kept: ${LOTS_MANIFEST}; fix by hand, then rerun --restore-content`); process.exit(1); }
+  }
   for (const d of stashes) {
     const r = restoreContent(d);
     console.log(`restored ${r.restored} packages from ${d}`);
@@ -1183,7 +1245,8 @@ const file = positionals[0];
 if (!file) { console.error('usage: node tools/harness/queue.ts <queue.json> [--from id] [--only id,id] [--dry-run] [--no-smoke] | --self-check | --restore-content'); process.exit(2); }
 // an unfinished run's packages are still in the stash: put them back before measuring anything
 const staleDir = [CONTENT_STASH, CC_DIR].find(d => existsSync(manifestOf(d)));
-const stale = staleDir ? `content stash manifest from an unfinished run: ${manifestOf(staleDir)}; run node tools/harness/queue.ts --restore-content` : '';
+const staleFile = staleDir ? manifestOf(staleDir) : existsSync(LOTS_MANIFEST) ? LOTS_MANIFEST : '';
+const stale = staleFile ? `content stash manifest from an unfinished run: ${staleFile}; run node tools/harness/queue.ts --restore-content` : '';
 if (stale && !values['dry-run']) { console.error(`refusing to start: ${stale}`); process.exit(2); }
 const queueName = basename(file).replace(/\.json$/i, '');
 const queueJson = JSON.parse(readFileSync(resolve(file), 'utf8'));
@@ -1248,7 +1311,7 @@ const DEFAULT_INI = join(BIN, 'Default.ini'), S3PP_INI = join(BIN, 'Sims3Perform
 const sha = (p: string) => (existsSync(p) ? createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12) : 'missing');
 // docs/170: jobs with the same key need the same game start (what is written before the launch); reuseOf null = reuse off
 const reuseOf = (j: Job): ReuseOpts | null => parseReuse(j.reuseSession);
-const keyOf = (j: Job) => stableKey({ asi: asiPath(j), sha: sha(asiPath(j)), ini: jobIni(j) ?? {}, fixes: j.fixes ?? null, fixesPackage: j.fixesPackage ?? null, save: saveFile(saveOf(j) ?? ''), content: j.content ?? 'as-is', ccSet: j.ccSet ?? null,
+const keyOf = (j: Job) => stableKey({ asi: asiPath(j), sha: sha(asiPath(j)), ini: jobIni(j) ?? {}, fixes: j.fixes ?? null, fixesPackage: j.fixesPackage ?? null, save: saveFile(saveOf(j) ?? ''), content: j.content ?? 'as-is', ccSet: j.ccSet ?? null, ccLots: j.ccLots ?? null,
   gameArgs: j.gameArgs ?? [], defaultIni: j.defaultIni ?? null, s3ppIni: j.s3ppIni ?? null, s3ssToml: j.s3ssToml ?? null, dxvkConf: j.dxvkConf ?? null, pin: pinConfig(j.pin) ?? null });
 const itemsOf = (j: Job): ReproItem[] | null => (j.run.profile?.repros ? reproItems(j.run.profile.repros) : null);
 // the next job may take over the running game: reuse on for it, same key, a profile run that can share a load
@@ -1315,8 +1378,12 @@ if (values['dry-run']) {
       console.log(`  0 content ${j.content}: game closed, manifest, move ${n} packages now in Mods (${CONTENT[j.content!].join(' + ')} sets) to ${CONTENT_STASH}; cache-clear; back + cache-clear after the job`);
     }
     if (j.ccSet) {
-      const dir = join(ROOT, j.ccSet), n = existsSync(dir) ? ccSetFiles(dir).length : 0;
-      console.log(`  0 ccSet ${j.ccSet}: ${n ? `game closed, manifest, move ${n} packages to ${CC_DIR}; cache-clear; back to the set + cache-clear after the job` : '** MISSING or empty: make it with tools/cc-gen.ts; the job refuses before touching the game **'}`);
+      const n = ccSetReady(j.ccSet) ? ccPlan(j.ccSet).files.length : 0;
+      console.log(`  0 ccSet ${[j.ccSet].flat().join(' + ')}: ${n ? `game closed, manifest, move ${n} packages to ${CC_DIR}; cache-clear; back to the set + cache-clear after the job` : '** MISSING or empty: make it with tools/cc-gen.ts; the job refuses before touching the game **'}`);
+    }
+    if (j.ccLots) {
+      const n = existsSync(join(ROOT, j.ccLots)) ? lotFiles(join(ROOT, j.ccLots)).length : 0;
+      console.log(`  0 ccLots ${j.ccLots}: ${n ? `manifest ${LOTS_MANIFEST}, copy ${n} lots into ${LIBRARY}; deleted after the job` : '** MISSING or empty: make it with tools/cc-lot-gen.ts; the job refuses before touching the game **'}`);
     }
     console.log(`  1 node tools/harness/cycle.ts --restart`);
     console.log(`  2 asi ${j.asi === 'tested' ? 'tested build' : j.asi}${existsSync(a) ? '' : '  ** MISSING: the job refuses before touching the game **'}${staleAsi(j) ? `  ** STALE: ${staleAsi(j)}; the job refuses **` : ''} -> Bin/ts3native.asi`);
@@ -1536,7 +1603,7 @@ const memLine = (m: any) => (m ? `${m.commitMB}/${m.privateMB}/${m.largestFreeMB
 let prevCrashed = !!earlier.at(-1)?.crashed, stopWhy = '', exitCode = 0;
 const ledgerBlocks: string[] = [];  // mono ledger probe (docs/51, mono-ledger-report.ts): printed under the result table at the end
 // the running game and what its start changed; kept across jobs only when reuseSession lets the next job take it over (docs/170 §2)
-let stopPin = () => {}, probe: ReturnType<typeof spawn> | undefined, applied = { install: [] as string[], uninstall: [] as string[] }, launched = false, defaultIniOrig: string | null = null, s3ppIniOrig: string | null = null, s3ssTomlOrig: string | null = null, dxvkConfOrig: string | null = null, stashed = false, ccInstalled = false;
+let stopPin = () => {}, probe: ReturnType<typeof spawn> | undefined, applied = { install: [] as string[], uninstall: [] as string[] }, launched = false, defaultIniOrig: string | null = null, s3ppIniOrig: string | null = null, s3ssTomlOrig: string | null = null, dxvkConfOrig: string | null = null, stashed = false, ccInstalled = false, lotsInstalled = false;
 type Sess = { key: string; reuse: ReuseOpts | null; load: number; windows: number; logOff: number; base: WorldSnap | null; frames: string; carry?: string };
 let sess: Sess | null = null, loads = 0;
 const logSize = () => { try { return statSync(LOG).size; } catch { return 0; } };
@@ -1626,6 +1693,16 @@ async function restoreStart(id: string, logFile: string): Promise<string[]> {
   }
   applied = { install: [], uninstall: [] };
   // content back (game closed above); the next cycle.ts --restart sees the Mods change and clears scriptCache
+  if (lotsInstalled) { // generated library lots out before their CC goes
+    lotsInstalled = false;
+    let why = '';
+    try {
+      const rl = gameRunning() ? { removed: 0, problems: ['TS3W.exe still running'] } : removeLots();
+      log(`${id}: ccLots: ${rl.removed} lots removed from ${LIBRARY}${rl.problems.length ? `; problems: ${rl.problems.slice(0, 3).join('; ')}` : ''}`);
+      if (rl.problems.length) why = `ccLots removal incomplete, manifest kept: ${LOTS_MANIFEST}`;
+    } catch (e) { why = `ccLots removal failed: ${String(e).split('\n')[0]}; run --restore-content`; }
+    if (why) { stopWhy ||= why; errs.push(why); }
+  }
   if (ccInstalled) { // synthetic CC back to its set dir before the content stash comes back
     ccInstalled = false;
     let why = '';
@@ -1677,11 +1754,12 @@ for (const [n, j] of jobs.entries()) {
   const reused = !!sess;
   row.session = reused ? { load: sess!.load, window: sess!.windows, line: `reused session (#${sess!.windows} since load)`, before: sess!.carry ?? null } : { line: 'fresh load' };
   if (reused) log(`${j.id}: ${row.session.line}; game start steps skipped`);
-  else { stopPin = () => {}; probe = undefined; applied = { install: [], uninstall: [] }; launched = false; defaultIniOrig = s3ppIniOrig = s3ssTomlOrig = dxvkConfOrig = null; stashed = false; ccInstalled = false; lastBuild = null; }
+  else { stopPin = () => {}; probe = undefined; applied = { install: [], uninstall: [] }; launched = false; defaultIniOrig = s3ppIniOrig = s3ssTomlOrig = dxvkConfOrig = null; stashed = false; ccInstalled = false; lotsInstalled = false; lastBuild = null; }
   let jobLogOff = 0;
   try {
     if (!existsSync(asiPath(j))) throw new Error(`asi missing: ${j.asi} (refused before touching the game)`);
-    if (j.ccSet && !(existsSync(join(ROOT, j.ccSet)) && ccSetFiles(join(ROOT, j.ccSet)).length)) throw new Error(`ccSet missing or empty: ${j.ccSet} (make it with tools/cc-gen.ts; refused before touching the game)`);
+    if (j.ccSet && !ccSetReady(j.ccSet)) throw new Error(`ccSet missing or empty: ${[j.ccSet].flat().join(' + ')} (make it with tools/cc-gen.ts; refused before touching the game)`);
+    if (j.ccLots && !(existsSync(join(ROOT, j.ccLots)) && lotFiles(join(ROOT, j.ccLots)).length)) throw new Error(`ccLots missing or empty: ${j.ccLots} (make it with tools/cc-lot-gen.ts; refused before touching the game)`);
     if (!reused) { // ---- game start and load (indent kept: the pre-docs/170 body)
     if (j.run.worldimage && !existsSync(String(jobIni(j)!['WorldImage.Helper']))) throw new Error(`worldimage helper missing: ${jobIni(j)!['WorldImage.Helper']} (build: native\\worldimage\\build.cmd; refused before touching the game)`);
     if (staleAsi(j)) console.log(`${stamp()} queue: WARN ${staleAsi(j)} (the tested build is pinned on purpose; rebuild out/ to move it)`);
@@ -1700,13 +1778,21 @@ for (const [n, j] of jobs.entries()) {
     if (j.ccSet) {
       await closeGame();
       if (gameRunning()) throw new Error('ccSet: TS3W.exe still running, nothing moved');
-      const dir = join(ROOT, j.ccSet), files = ccSetFiles(dir);
+      const { dir, files } = ccPlan(j.ccSet);
       ccInstalled = true; // manifest from here on, even if a move below throws
       stashContent(dir, CC_DIR, files, { queue: queueName, job: j.id, ccSet: j.ccSet });
       row.ccSet = j.ccSet; row.ccMoved = files.length;
       log(`${j.id}: ccSet ${j.ccSet}: ${files.length} packages moved to ${CC_DIR}`);
       const rc = await node([fixesTool, 'install', '--only', 'cache-clear'], logFile, deadline);
       if (rc.code !== 0) throw new Error(`install-fixes cache-clear exit ${rc.code}`);
+    }
+    if (j.ccLots) {
+      await closeGame();
+      if (gameRunning()) throw new Error('ccLots: TS3W.exe still running, nothing copied');
+      lotsInstalled = true; // manifest from here on
+      const files = installLots(join(ROOT, j.ccLots));
+      row.ccLots = j.ccLots; row.ccLotsCopied = files.length;
+      log(`${j.id}: ccLots ${j.ccLots}: ${files.length} lots copied to ${LIBRARY}`);
     }
     const r0 = await node([H('cycle.ts'), '--restart'], logFile, deadline);
     if (r0.code !== 0) throw new Error(`cycle.ts --restart exit ${r0.code}`);

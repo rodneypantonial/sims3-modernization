@@ -150,3 +150,47 @@ Goal: two CC kinds the earlier sets lacked: CAS makeup (every worn item rebuilds
 **Queue** `tools/harness/queues/cc-makeup-presets.json` (dry-run ok, not run): `bp-ccp-load` (3 min) -> `bp-ccm-cycle` (10 min) -> `bp-ccp-cycle` (14 min); rctrim asi; ~36 min with loads [estimated].
 
 Open [inferred, the runs check]: the game lists every OBJD material as a preset of the clone (`preset_cc_check` histogram); the Helm design-swap sequence works on a freshly placed object from an agent task (apply_failed, readback_equal); the face composite is rebuilt per Sim with the clone's own overlay textures (text-key rewrite); makeup age/gender coverage leaves few fitting parts for toddlers and children (wear_parts skipped list).
+
+## 10. CC library lots by file rewrite (2026-10-26, built, not run)
+
+Goal (Rodney): lots full of CC without building them in game: take an installed lot, point its objects and Build products at cc-gen clones, install the result in the Library.
+
+**Format** [verified static on both installed lots, Breezy Getaway and Luxurious European Mansion, 2026-10-26; no online source needed]. A `.Sims3Pack` is the launcher XML plus one embedded DBPF package (`tools/install-lot.ts readSims3Pack`); the Library holds that package as `ebf_0x<id>.package` plus a launcher marker (docs/181 §6). Inside the package nothing is XML except the presets and the launcher manifest:
+
+| Resource | What it holds for the rewrite |
+|---|---|
+| `0x34E5247C` lot record (360-680 KB, RefPack) | u32 count + a TGI key table: one MODL `0x01661233` + one OBJD `0x319E4F1D` per product (Mansion: 159 + 171 + 3 others = 333), objects point into it [inferred: by index]; then an ITG table of the package's own per-object presets (`0x044AE110`, `0x033A1435`, `0x0341ACC9`); script class names of the persisted objects |
+| `0x05ED1226` reference store | TGI keys of the Build products: CWAL patterns (18-22), CFEN fences, CSTR stairs, CRAL railings, CTPT terrain paints, next to IMG / complate XML keys |
+| `0x044AE110` presets (510-722) | UTF-16 complate XML; textures as text `key:00B2D882:00000000:<inst>` |
+| `0x033A1435` / `0x0341ACC9` (672-990 each) | binary compositor data with ITG IMG keys and keys of own `0x0341ACC9` |
+| `0x73E93EEB` (instance 0) | the launcher manifest: `keylist` (every key the lot uses; `0:` = game, `1:` = in the package), `dependencylist` (base game + own package id), `lotThumbs` by lot instance, `lotName`, `dimX` / `dimZ` |
+| `0xD063545B` at the lot instance | lot name and description, u32 chars + UTF-16 each |
+| walls `0x312E7545`, compositor `0x0563919E`, terrain layers, thumbnails | no product keys; copied unchanged |
+
+Every reference to the package's own resources is a 16-byte key (0 bare instances in either lot), and no checksum field was found; whether the game re-validates anything on import is [inferred no] until the first run. EA's own 16 base-game lots (FullBuild0, records version `0x20`, names as `World/SV/HouseName:` keys, no `0x73E93EEB`) are not used as sources: their Library form is unknown.
+
+**Tool** `tools/cc-lot-gen.ts` (no deps, `--self-check` on a synthetic fixture; output only under `game-copy/cc-synth/`, git-ignored):
+- Sources: every lot `.Sims3Pack` in `Documents/Downloads` (read only), or `--source`. Lot n = source n mod S, clone pick variant floor(n / S).
+- Mapping per product key (OBJD in the key table, CWAL / CFEN / CSTR / CRAL / CTPT in the reference store): a clone of the SAME source from the sets' manifests (`source` per item; geometry, footprint and slots match), one clone per product inside a lot; every closure key of that source (MODL, IMG, ...) maps to the clone's copy by cc-gen's instance rule (checked against every manifest root first); an EA key two picks claim stays EA's (Breezy 349, Mansion 289). No same-source clone: a same-category clone (OBJD: equal footprint bytes and the same door / window / object kind; CWAL: wall or floor; the other build types by type [inferred compatible]); else EA stays.
+- `--top-up <dir>`: first clones (cc-gen `cloneItem`, unchanged) every product the lots use that no set has, as one more cc-gen-style set. Without it only ~10% of the objects match (the sets have 22 object sources): Breezy 10 same + 12 fallback of 222 OBJDs, Mansion 11 + 13 of 171.
+- Rewrite: same-length key swaps in place in every binary resource (scan of all 4 key orders, one hit per offset) and in the preset XML; every own resource renamed per output lot (new lot instance = its own Library entry; own keys keep their `1:` keylist prefix, lot thumbnails follow); name `CCLot <nn> <source name>` spliced into `0xD063545B` and the manifest; own package id replaced, base-game dependency kept; launcher marker added. Changed resources are stored uncompressed (the launcher does that too); unchanged ones keep their bytes.
+- Built-in read-back per lot: every body decodes at its size, one lot record + marker, no old own instance anywhere, no product key that is neither EA's nor a set clone (a broken swap is caught: self-check), product counts per type CC vs EA from the output, and for clone packages on disk (not moved into Mods by a running queue) the root and every mapped closure key present.
+
+**Generated** (`node tools/cc-lot-gen.ts --count 6 --top-up game-copy/cc-synth/cc-lots-topup`, 101 s): top-up set 317 clones, 0.23 GB (22 products left EA: 18 OBJDs without a catalogue name, e.g. `0x373`, `0x3cb`-`0x3cf`, 1 cc-gen read-back failure, 4 CWALs without wall / floor text). `game-copy/cc-synth/lots-cc`: 6 lots, 54 MB, 0 problems:
+
+| Lots | Source | OBJD CC / total | CWAL | CFEN | CSTR | CRAL | Resources | Clone packages checked |
+|---|---|---|---|---|---|---|---|---|
+| 01, 03, 05 | Breezy Getaway (25 x 30) | 209 / 222 | 18 / 22 | 11 / 11 | 2 / 2 | 1 / 1 | 2,761 | 232 of 241 (3,161 keys) |
+| 02, 04, 06 | Luxurious European Mansion (40 x 30) | 159 / 171 | 17 / 18 | 5 / 5 | 2 / 2 | 1 / 1 | 2,076 | 178 of 184 |
+
+Per lot: ~5,700 / 4,800 texture keys and 358 / 296 model keys swapped to clone copies. Lots from the same source differ in the clones taken from cc-2k-v2 / cc-build-200 (rotated per variant); the top-up clones are shared.
+
+**Harness:**
+- `queue.ts`: `ccSet` takes a list of sets (one manifest, files under `Mods/Packages/cc-synth/<set>/`); `ccLots: "game-copy/cc-synth/lots-cc"` copies the `ebf_*.package` files into `Documents/Library` (manifest `The Sims 3 cc-lots.json` first, never over an existing file) and deletes them after the job (only copies still equal to their source); `--restore-content` removes them too; the queue refuses to start while that manifest exists. Self-check covers both.
+- ts3agent `et_lot_cycle` `library: true` picks from the Library (`GetExportBinInfoList`, `ExportBinType.Lot`; `BeginPlaceLotContents` imports an export entry itself [verified static]), `cc_objects` per cycle (lot objects whose `CatalogName` contains `cc_name`, default `ccgen`), `min_objects` / `min_cc` fail the cycle; `{result: true, check: true}` throws on a failed run.
+- Repro `et-cc-lot-cycle`: per lot (`bin: "cclot 0n"`) 2 place + bulldoze cycles, marks `etcc-full` / `etcc-empty` + GC, then the check step (placed, >= 50 objects, >= 50 CCGen objects).
+- Queue `tools/harness/queues/cc-lots.json` (dry-run ok, not run): `bp-cc-lots`, ccSet cc-2k-v2 + cc-build-200 + cc-lots-topup (3.8 GB), ccLots lots-cc, `scriptErrorsMax` 0, 12 + 12 marks required, ~45 min with the load.
+
+Risks [inferred, first run]: the game may refuse or drop a rewritten Library entry (then the entry is missing from the list: diff its resources with the source ebf; uncompressed resources and renamed own keys are the suspects); objects whose MODL in the key table now names the clone's model while the persisted object state was saved with EA's (the same-source rule keeps geometry, so slots and footprints match); Baseline-BP-Spring may have no empty residential plot of 25 x 30 / 40 x 30 (the step fails with that reason: Story-BP-Mansion places the Mansion, so BP has a 40 x 30 plot somewhere); 13 / 12 objects stay EA per lot.
+
+Fallback if the rewrite turns out not to load (not built, needs Rodney's go): build the lot in game with `place_objects` (CC by catalogue name) on an empty plot, then save it to the Library through Edit Town's save-to-library call.

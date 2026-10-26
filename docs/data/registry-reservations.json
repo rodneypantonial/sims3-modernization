@@ -635,6 +635,16 @@
       "what": "docs/201 [MemDiag] AllocSites hook table and attribution",
       "at": "2026-10-26T00:49:16.357Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-358",
+      "kind": "ledger",
+      "from": 358,
+      "to": 358,
+      "by": "sims-3-modernization",
+      "what": "docs/200 §10 CC library lots by file rewrite (cc-lot-gen)",
+      "at": "2026-10-26T01:01:03.438Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

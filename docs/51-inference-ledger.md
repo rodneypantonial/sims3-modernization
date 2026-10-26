@@ -4770,3 +4770,14 @@ Same columns as §3. Queue `tools/harness/queues/alloc-sites.json` (not run).
 | I-201-3 | 201 §2 | Every reserve and view of every module passes the WoW64 ntdll stubs `NtAllocateVirtualMemory` / `NtMapViewOfSection` (no Ex variants in use) | host selftest round trips [verified]; live: `virtMB + mapMB` vs `diag: mem` private reserved + `map` | the queue | sums within ~10 % (minus regions before load: `rgnMiss`, untracked neighbours) | big gap = an Ex path or kernel-made regions | open |
 | I-201-4 | 201 §4 | The first return address above a heap hook's arguments is the caller; the stack-scan `from` frame is a real caller most of the time | live: `from` addresses decode to call sites in the disassembly for the top rows | the queue | top rows' `from` are call instructions' next addresses in plausible callers | stale frames dominate = add a frame-pointer / unwind walk | open (inferred) |
 | I-201-5 | 201 §5 | The tool costs ~3 ns per unsampled EA heap pair and ~100 ns per sampled pair in the game too | sim-thread budget with and without the switch (not a timing arm: one smoke) | `bp-cc-allocsites` | no visible hitch change | heavy = sample 1 in 256 | open (host selftest measured) |
+
+## 358. Additions 2026-10-26 (docs/200 §10: CC library lots by file rewrite, `tools/cc-lot-gen.ts`; static, no game run)
+
+Same columns as §3. Queue `tools/harness/queues/cc-lots.json` (not run).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-200-10-1 | 200 §10 | The game lists a Library ebf whose own resources are renamed, some stored uncompressed, product keys swapped (no checksum over the lot data) | `bp-cc-lots`: every `cclot 0n` entry found by `et_lot_cycle library: true` | `et-cc-lot-cycle` | 6 of 6 listed and placed | an entry missing = the rewrite broke it | open |
+| I-200-10-2 | 200 §10 | Objects bind to their product through the lot record's TGI key table (MODL + OBJD), so a swapped OBJD key loads the clone | `cc_objects` per cycle (CatalogName `CCGen ...`) | `et-cc-lot-cycle` | cc_objects close to the source's object count (209 / 159 CC products) | cc_objects 0 = objects bind another way | open |
+| I-200-10-3 | 200 §10 | Build products (patterns, fences, stairs, railings) bind through the reference store `0x05ED1226` keys | screenshot / wall pattern query on a placed lot | `et-cc-lot-cycle` | CC patterns on the walls | EA patterns = another binding | open |
+| I-200-10-4 | 200 §10 | A same-source clone keeps the object's footprint and slots, so placement succeeds as for the EA lot | `placed` true and objects >= 50 per cycle | `et-cc-lot-cycle` | placed true each cycle | refused or objects dropped = mismatch | open |
