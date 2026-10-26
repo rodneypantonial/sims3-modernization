@@ -106,3 +106,57 @@ static void UfLogCounters() {
         c.ufMode, c.ufUs / 1000, c.ufMarks, c.ufMarkRefused, c.ufSync, c.ufSyncCut, c.ufJobs, c.ufJobCut, c.ufCutAsks,
         c.ufMaxUs / 1000, c.ufLong);
 }
+
+// docs/202 §2.1 camera queries for ts3fixes (rules 3-5 and the teleport goal; sim thread only: script calls). The camera is
+// read the way [UnseenProbe] reads it (Camera_GetPosition 0x73D410, Camera_GetTarget 0x73D480, frustum 0x96B850, test
+// 0x68D130; UnRefreshCamera), cached for 30 ms (a sim tick or two). Channel 0x83 with a code in optHi bits 16-23 and float bits
+// in optLo: 3 / 4 / 5 = sphere centre x / y / z, 6 = radius, then the answer: 1 = unseen for sure (camera read, not wide, the
+// sphere outside the frustum and its nearest point outside the reach rule max(80 m, 2 |cam y - target y|) of both camera
+// position and target), 0 = seen or unknown. Wide camera (reach >= kUfWideReachM, i.e. the camera 120 m+ above its target)
+// = everything seen. The game and older builds answer 0 (seen): nothing acts. EA's per-agent byte (agent+0xC8, 0x954240 ->
+// 0x980E00, 3x model bounds) uses the same camera frustum; for a point the caller passes the radius (3 m for a Sim-sized goal,
+// the bounding circle for a lot).
+static const float kUfWideReachM = 240.0f;
+static float g_ufQ[4];
+static DWORD g_ufQSet;
+static void UfCamFresh() {
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    if (!g_unCam.ok || (now.QuadPart - g_unCam.at.QuadPart) * 1000 / g_qpf.QuadPart > 30) UnRefreshCamera();
+}
+static u8 UfSphereUnseen(const float* s) {
+    UfCamFresh();
+    if (!g_unCam.ok || g_unCam.reach >= kUfWideReachM) return 0;
+    __declspec(align(16)) float sp[4] = {s[0], s[1], s[2], s[3]};
+    bool on = true;
+    __try {
+        const void* fr = g_unFrustum();
+        on = !fr || g_unInFrustum(fr, NULL, sp) != 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { on = true; }
+    if (on) return 0;
+    for (int k = 0; k < 2; k++) {
+        const float* c = k ? g_unCam.tgt : g_unCam.pos;
+        float d2 = 0;
+        for (int i = 0; i < 3; i++) d2 += (s[i] - c[i]) * (s[i] - c[i]);
+        const float reach = g_unCam.reach + s[3];
+        if (d2 < reach * reach) return 0;
+    }
+    return 1;
+}
+static u8 UfCamMsg(DWORD lo, DWORD hi) {
+    const int code = (int)(hi >> 16 & 0xFF);
+    float f;
+    memcpy(&f, &lo, 4);
+    if (code >= 3 && code <= 5) {
+        g_ufQ[code - 3] = f;
+        g_ufQSet |= 1u << (code - 3);
+        return 1;
+    }
+    if (code != 6) return 0;
+    const bool all = g_ufQSet == 7;
+    g_ufQSet = 0;
+    if (!all || !(f >= 0.0f && f < 1000.0f)) return 0;  // also NaN
+    g_ufQ[3] = f;
+    return UfSphereUnseen(g_ufQ);
+}

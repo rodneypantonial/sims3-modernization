@@ -12228,6 +12228,7 @@ static void TestP5() {
 #include "p5b-test.h"  // TestP5b (P5b, docs/94 §22.9)
 #include "hitchattr-test.h"  // TestHitchAttr ([HitchAttr], docs/96 §9)
 #include "unseen-test.h"  // TestUnseen ([UnseenProbe], docs/143)
+#include "unseenfb-test.h"  // TestUfCam ([UnseenFallback] camera queries, docs/202 §2.1)
 #include "p5c-test.h"  // TestP5cIn (P5c, docs/94 §22.11), run from TestP5b
 #include "p5fault-test.h"  // TestP5Fault (docs/157 fault injection), run from TestP5b
 #include "autshadow-test.h"  // TestAutShadow ([AutShadow] part 1, docs/122 §13: T1, T2, T4)
@@ -13538,6 +13539,7 @@ int main() {
     TestHitchAttr();
     TestLockFastPath();
     TestUnseen();
+    TestUfCam();
     TestUnseenThrottle();
     TestUnseenThrottle2();
     TestUnseenDiag();

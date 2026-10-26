@@ -37,9 +37,55 @@ namespace Ts3Fixes
             Lot lot = s.LotCurrent;
             Sim t = s.CurrentInteraction != null ? s.CurrentInteraction.Target as Sim : null;
             return UnseenFallbackCore.Why(true, true, s.IsSelectable || s.Household == Household.ActiveHousehold,
-                lot != null && (lot == LotManager.ActiveLot || lot == Household.ActiveHouseholdLot),
-                World.IsObjectOnScreen(s), FarFromViewers(s.Position), UfHeld(s),
-                t != null && t != s && (t.IsSelectable || t.Household == Household.ActiveHousehold || World.IsObjectOnScreen(t) || !FarFromViewers(t.Position)));
+                UfLotSeen(lot), World.IsObjectOnScreen(s), UfPosUnseen(s.Position, kUfSimRadiusM), UfHeld(s),
+                t != null && t != s && (t.IsSelectable || t.Household == Household.ActiveHousehold || World.IsObjectOnScreen(t) || !UfPosUnseen(t.Position, kUfSimRadiusM)));
+        }
+
+        // docs/202 §2.1 camera checks. Seen unless ts3native's camera query (unseenfb.cpp UfCamMsg: the game's camera frustum
+        // and the reach rule max(80 m, 2 |cam y - target y|), wide camera = all seen) says unseen; the map view is all seen; plus
+        // our 80 m household rule (FarFromViewers). Without ts3native 0.36.89+ the query answers 0: everything is seen, nothing acts.
+        const float kUfSimRadiusM = 3f;  // EA's per-agent on-screen byte tests 3x the model bounds (docs/143 §3)
+        static bool UfPosUnseen(Vector3 p, float r)
+        {
+            if (CameraController.IsMapViewModeEnabled() || !FarFromViewers(p)) return false;
+            return UfCamAsk(3, p.x) && UfCamAsk(4, p.y) && UfCamAsk(5, p.z) && UfCamAsk(6, r);
+        }
+        static bool UfCamAsk(int code, float f) { return sYieldProbe.GetOption2((Sims3.SimIFace.Route.RouteOption2)(0x8300000000000000UL | (ulong)(uint)code << 48 | Bits(f))); }
+
+        // the camera's lot (the lot under the camera target, LotManager.GetLotAtPoint), the active household's lot, or a lot whose
+        // bounding circle reaches into the view (frustum or reach); the world lot (streets) is judged by position only
+        static bool UfLotSeen(Lot lot)
+        {
+            if (lot == null || lot.IsWorldLot) return false;
+            if (lot == Household.ActiveHouseholdLot || lot == UfCameraLot()) return true;
+            long now = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
+            if (now != sUfLotTick) { sUfLotTick = now; sUfLotSeen.Clear(); }
+            bool seen;
+            if (sUfLotSeen.TryGetValue(lot.LotId, out seen)) return seen;
+            Vector3 c = lot.GetCenterPosition();
+            float r = 0f;
+            Corners k = lot.Corners;
+            if (k != null) for (int i = 0; i < 4; i++) r = Math.Max(r, (k[i] - c).Length());
+            seen = !UfPosUnseen(c, r);
+            sUfLotSeen[lot.LotId] = seen;
+            return seen;
+        }
+        static long sUfLotTick = -1, sUfCamLotTick = -1;
+        static readonly System.Collections.Generic.Dictionary<ulong, bool> sUfLotSeen = new System.Collections.Generic.Dictionary<ulong, bool>();
+        static Lot sUfCamLot;
+        static Lot UfCameraLot()
+        {
+            long now = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
+            if (now != sUfCamLotTick) { sUfCamLotTick = now; sUfCamLot = LotManager.GetLotAtPoint(CameraController.GetTarget()); }
+            return sUfCamLot;
+        }
+
+        // §3.2 / §2.1 (2): a teleport goal must be out of view: the point (Sim-sized), its lot (not the camera's, not in view)
+        static bool UfGoalUnseen(Vector3 goal)
+        {
+            if (!UfPosUnseen(goal, kUfSimRadiusM)) return false;
+            Lot lot = LotManager.GetLotAtPoint(goal);
+            return !UfLotSeen(lot);
         }
 
         // riding, ridden, in a vehicle, carried, or carrying a child, pet or object (their routes move another object too)
@@ -143,7 +189,7 @@ namespace Ts3Fixes
                 r = default(RoutePlanResult);
                 int[] c = PatchCounters();
                 if (dest == Vector3.Origin || dest == Vector3.Invalid || (sim.Position - dest).Length() < kBackoffMinDistance
-                    || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !FarFromViewers(dest) || !IsPointRoutable(dest))
+                    || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(dest) || !IsPointRoutable(dest))  // checked again here, right before the move
                 {
                     c[308]++;
                     return false;
