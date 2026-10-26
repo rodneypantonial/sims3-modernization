@@ -857,6 +857,16 @@
       "what": "Crash S arena chunk tail pad + DR writer watch (docs/67 §22.7)",
       "at": "2026-10-26T11:21:24.698Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-tailpad"
+    },
+    {
+      "id": "ledger-374",
+      "kind": "ledger",
+      "from": 374,
+      "to": 374,
+      "by": "s3m-ufb-tailwatch",
+      "what": "Crash S tail watch filter: DR hits were next-chunk header writes (docs/67 §22.8)",
+      "at": "2026-10-26T11:59:43.782Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-tailwatch"
     }
   ]
 }
