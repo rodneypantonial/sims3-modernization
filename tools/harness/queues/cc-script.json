@@ -1,5 +1,5 @@
 {
-  "note": "NOT RUN (2026-10-26). docs/200 §8 scripted CC (one script assembly per item): game-copy/cc-synth/cc-script-100 (tools/cc-gen-script.ts --count 100 --seed 1 --ep-share 0.5: 100 IL clones of EA object classes, 50 base + 50 EP/SP, 2.4 MB of assemblies, 2,930 cloned clips, 233 MB; moved in before the load and back after; interrupted run: node tools/harness/queue.ts --restore-content). Asi game-copy/ts3native.asi.allocsites2 (0.36.84, docs/201, includes memlite/rctrim/memexp; [MemDiag] AllocSites=1 at 1 in 64 attributes native growth per call site, read with node tools/memory-report.ts <log> section native call sites; ResourceCache trim, SqrtHeapLimit and TypeGrowth off). The user CC stashed in every job (content no-cc), so the arms differ only by the set. STRESS + correctness (noiseCheck false). Order: bp-ccs-nocc (no-CC reference load, mark scc-loaded), bp-ccs-load (load smoke: scripted_cc_check, no new script error, mark scc-loaded), bp-ccs-cycle (repro scripted-cc-cycle). Key read: diag: mem scc-loaded of bp-ccs-load minus bp-ccs-nocc = address space and largest free per 100 loaded assemblies (per assembly = /assemblies of the check answer); per cycle: scc-full / scc-empty repeated marks (node tools/mem-report.ts report --log <job ts3native.log>). ~6 + ~8 + ~20 min with loads.",
+  "note": "Rerun on cc-script-100b (2026-10-26): the 01:56 UTC run crashed both CC jobs at load on cc-script-100 (InitializeArray 0xE7A349 on a NULL field: clone refs to EA <PrivateImplementationDetails>{GUID}, which simler90 core mod's recompiled assemblies name differently; docs/200 §8.1, docs/67 §19); cc-script-100b copies those fields into each clone. docs/200 §8 scripted CC (one script assembly per item): game-copy/cc-synth/cc-script-100b (tools/cc-gen-script.ts --count 100 --seed 1 --ep-share 0.5: 100 IL clones of EA object classes, 50 base + 50 EP/SP, 2.4 MB of assemblies, 2,930 cloned clips, 233 MB; moved in before the load and back after; interrupted run: node tools/harness/queue.ts --restore-content). Asi game-copy/ts3native.asi.allocsites2 (0.36.84, docs/201, includes memlite/rctrim/memexp; [MemDiag] AllocSites=1 at 1 in 64 attributes native growth per call site, read with node tools/memory-report.ts <log> section native call sites; ResourceCache trim, SqrtHeapLimit and TypeGrowth off). The user CC stashed in every job (content no-cc), so the arms differ only by the set. STRESS + correctness (noiseCheck false). Order: bp-ccs-nocc (no-CC reference load, mark scc-loaded), bp-ccs-load (load smoke: scripted_cc_check, no new script error, mark scc-loaded), bp-ccs-cycle (repro scripted-cc-cycle). Key read: diag: mem scc-loaded of bp-ccs-load minus bp-ccs-nocc = address space and largest free per 100 loaded assemblies (per assembly = /assemblies of the check answer); per cycle: scc-full / scc-empty repeated marks (node tools/mem-report.ts report --log <job ts3native.log>). ~6 + ~8 + ~20 min with loads.",
   "jobs": [
     {
       "id": "bp-ccs-nocc",
@@ -40,7 +40,7 @@
       "ini": { "MemDiag.AllocSites": 1, "MemDiag.AllocSitesSample": 64 },
       "save": "Baseline-BP-Spring",
       "content": "no-cc",
-      "ccSet": "game-copy/cc-synth/cc-script-100",
+      "ccSet": "game-copy/cc-synth/cc-script-100b",
       "scriptErrorsMax": 0,
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -75,7 +75,7 @@
       "ini": { "MemDiag.AllocSites": 1, "MemDiag.AllocSitesSample": 64 },
       "save": "Baseline-BP-Spring",
       "content": "no-cc",
-      "ccSet": "game-copy/cc-synth/cc-script-100",
+      "ccSet": "game-copy/cc-synth/cc-script-100b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "logRequire": {

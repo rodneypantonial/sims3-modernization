@@ -22,7 +22,8 @@
 // reflection invoke "Cannot invoke constructor of an abstract class." path; no FieldAccessException class name and no
 // "inaccessible"/visibility message strings in the exe (searched 2026-10-26). Subclass fallback (an empty class deriving from
 // the original leaf class: the object runs EA's code and shares EA's animations) is used only when an item cannot be cloned:
-// data blobs (<PrivateImplementationDetails>), internalcall/pinvoke methods, or an ilasm error; the reason goes in the manifest.
+// field data labels in the cloned classes, internalcall/pinvoke methods, an incomplete <PrivateImplementationDetails> copy
+// (pidSubset), or an ilasm error; the reason goes in the manifest.
 // [inferred, checked by the scripted-cc load smoke] the game binds OBJK scriptClass to a type in a mod assembly by full name
 // (community scripted-object CC does this); a cloned JAZZ under a new instance is found by the new name although its
 // internal name hashes stay the original's (actor/state hashes must stay, the code names actors by the same literals);
@@ -49,7 +50,7 @@ const hex = (n: number | bigint) => n.toString(16);
 // ---------------------------------------------------------------- IL text model (ildasm output)
 export type IlClass = { name: string; asm: string; text: string; ext: string; extBare: boolean; abstract: boolean; sealed: boolean;
   defs: string[]; nested: string[]; blockers: string[] };
-export type IlModule = { asm: string; header: string; classes: Map<string, IlClass> };
+export type IlModule = { asm: string; header: string; classes: Map<string, IlClass>; data: Map<string, string> }; // data: label -> `.data` text
 
 // name in a `.class` line: after the flag words, quoted, or up to the generic parameter list
 const FLAGS = /^(public|private|auto|ansi|beforefieldinit|abstract|sealed|interface|sequential|explicit|serializable|specialname|rtspecialname|import|nested|assembly|family|famandassem|famorassem|unicode|autochar)$/;
@@ -92,7 +93,48 @@ export function parseIl(text: string, asm: string): IlModule {
     classes.set(name, { name, asm, text: block, ext: extName, extBare: !!extName && !extName.startsWith('['), abstract: /\babstract\b/.test(flags),
       sealed: /\bsealed\b/.test(flags), defs, nested, blockers });
   }
-  return { asm, header, classes };
+  // `.data cil <label> = bytearray (<hex lines>)` or `= int8[N]`; a comment after the hex can hold ')', so cut comments first
+  const data = new Map<string, string>(), lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^\.data cil (\w+) = /.exec(lines[i]);
+    if (!m) continue;
+    let j = i;
+    if (/=\s*bytearray\s*\(/.test(lines[i])) while (j < lines.length - 1 && !lines[j].replace(/\/\/[^\r\n]*/, '').includes(')')) j++;
+    data.set(m[1], lines.slice(i, j + 1).map(l => l.replace(/\s*\/\/[^\r\n]*/, '').trimEnd()).join('\n'));
+  }
+  return { asm, header, classes, data };
+}
+
+// The cloned code's refs to the source module's '<PrivateImplementationDetails>{GUID}' (array-init data for ldtoken +
+// InitializeArray, switch-on-string dictionaries) must not cross assemblies: the GUID is per compile, so a recompiled
+// replacement of the EA assembly (simler90's core mod ships its own Sims3GameplayObjects/Systems) has another name, the
+// ref resolves to NULL and InitializeArray faults at 0xE7A349 (docs/200 §8.1, docs/67 §19). Copy the referenced fields, their nested
+// size types and their `.data` blobs into an own type of the same name in the clone (refs stay unprefixed = own module).
+export function pidSubset(mod: IlModule, pid: string, body: string): { text: string; fields: number; problems: string[] } {
+  const esc = pid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), k = mod.classes.get(pid), problems: string[] = [];
+  const names = new Set([...body.matchAll(new RegExp(`${esc}::('[^']+')`, 'g'))].map(m => m[1]));
+  if (!k || !names.size) return { text: '', fields: 0, problems };
+  const fields = k.text.split('\n').filter(l => /^\s+\.field /.test(l) && names.has(/('[^']+')(?:\s+at\s+\w+)?\s*$/.exec(l)?.[1] ?? ''));
+  if (fields.length !== names.size) problems.push(`${pid}: ${names.size - fields.length} referenced fields not found`);
+  const nested = new Map<string, string>(); // quoted nested name -> its class block
+  for (const l of fields) for (const m of l.matchAll(new RegExp(`${esc}/('[^']+')`, 'g'))) {
+    const n = m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const b = new RegExp(`^  \\.class [^\\n]*nested[^\\n]*${n}\\s[\\s\\S]*?^  } // end of class ${n}`, 'm').exec(k.text)?.[0];
+    if (b) nested.set(m[1], b); else problems.push(`${pid}: nested type ${m[1]} missing`);
+  }
+  const blocks = [...nested.values()];
+  const datas = fields.map(l => {
+    const label = /\sat\s+(\w+)\s*$/.exec(l)?.[1];
+    if (!label) return '';
+    const t = [...nested.keys()].find(n => l.includes(`/${n}`)), size = Number(/\.size (\d+)/.exec(t ? nested.get(t)! : '')?.[1]);
+    const d = mod.data.get(label);
+    if (!d) { problems.push(`${pid}: no .data ${label}`); return ''; }
+    const bytes = /bytearray/.test(d) ? (d.replace(/^[^(]*\(/, '').replace(/\).*$/s, '').match(/[0-9A-F]{2}/gi) ?? []).length : Number(/int8\[(\d+)\]/.exec(d)?.[1]);
+    if (bytes !== size) problems.push(`${pid}: .data ${label} has ${bytes} bytes, field type ${size}`);
+    return d;
+  });
+  const text = `\n.class private auto ansi ${pid}\n       extends [mscorlib]System.Object\n{\n${blocks.join('\n')}\n${fields.join('\n')}\n} // end of class ${pid}\n\n${datas.filter(Boolean).join('\n')}\n`;
+  return { text, fields: fields.length, problems };
 }
 
 // OBJK class -> classes to clone: the class, then its same-module bases until one declares interactions (at most 4 classes).
@@ -285,8 +327,11 @@ export function buildItem(c: Ctx, root: Entry, i: number): { res: Resource[]; it
   const header = ensureSimIFace(assemblyHeader(mod, asmName));
   if (!fallback) {
     body = renameLiterals(body, jazzMap, clipMap);
-    const r = rewriteIl(body, map, c.moduleTypes.get(mod.asm)!, mod.asm);
-    rw = r; il = header + r.text;
+    const types = c.moduleTypes.get(mod.asm)!, pid = [...types].find(n => n.startsWith("'<PrivateImplementationDetails>"));
+    const r = rewriteIl(body, map, pid ? new Set([...types].filter(n => n !== pid)) : types, mod.asm);
+    const own = pid ? pidSubset(mod, pid, r.text) : undefined;
+    if (own?.problems.length) fallback = own.problems.join('; ');
+    rw = r; il = header + r.text + (own?.text ?? '');
   }
   let dllPath = join(c.work, `${asmName}.dll`);
   let dll = Buffer.alloc(0);
@@ -488,7 +533,9 @@ function selfCheck() {
     IL_0023:  pop
     IL_0024:  ldsfld     object '<PrivateImplementationDetails>{G}'::'$$m-1'
     IL_0029:  pop
-    IL_002a:  ret
+    IL_002a:  ldtoken    field valuetype '<PrivateImplementationDetails>{G}'/'__StaticArrayInitTypeSize=4' '<PrivateImplementationDetails>{G}'::'$$m-2'
+    IL_002f:  pop
+    IL_0030:  ret
   }
   .method public hidebysig specialname rtspecialname instance void .ctor() cil managed
   {
@@ -534,8 +581,28 @@ function selfCheck() {
 .class private auto ansi '<PrivateImplementationDetails>{G}'
        extends [mscorlib]System.Object
 {
+  .class explicit ansi sealed nested private '__StaticArrayInitTypeSize=4'
+         extends [mscorlib]System.ValueType
+  {
+    .pack 1
+    .size 4
+  } // end of class '__StaticArrayInitTypeSize=4'
+
+  .class explicit ansi sealed nested private '__StaticArrayInitTypeSize=40'
+         extends [mscorlib]System.ValueType
+  {
+    .pack 1
+    .size 40
+  } // end of class '__StaticArrayInitTypeSize=40'
+
   .field static assembly object '$$m-1'
+  .field static assembly valuetype '<PrivateImplementationDetails>{G}'/'__StaticArrayInitTypeSize=4' '$$m-2' at I_00000010
+  .field static assembly valuetype '<PrivateImplementationDetails>{G}'/'__StaticArrayInitTypeSize=40' '$$m-3' at I_00000020
 } // end of class '<PrivateImplementationDetails>{G}'
+
+.data cil I_00000010 = bytearray (
+                 01 02 03 29) // ...)
+.data cil I_00000014 = int8[4]
 `.replace(/\n/g, '\r\n'); // ildasm writes CRLF
   const mod = parseIl(src, 'Fix');
   assert.deepEqual([...mod.classes.keys()], ['Fix.Objects.ToyBase', 'Fix.Objects.ToyBear', 'Fix.Objects.Helper', "'<PrivateImplementationDetails>{G}'"]);
@@ -567,6 +634,16 @@ function selfCheck() {
   assert.match(body, /\[Gp\]Gp\.Sim/, 'foreign refs untouched');
   assert.match(body, /ldsfld\s+object \[Fix\]'<PrivateImplementationDetails>\{G\}'::'\$\$m-1'/, 'quoted module type prefixed, quoted member kept');
   assert.equal(rw.renamed, 6); // 2 .class names, extends, generic args x2, ToyBase::.ctor (comments skipped)
+  // own <PrivateImplementationDetails>: refs stay unprefixed, only referenced fields + their size type + data blob copied
+  const pid = "'<PrivateImplementationDetails>{G}'";
+  assert.equal(mod.data.get('I_00000010'), '.data cil I_00000010 = bytearray (\n                 01 02 03 29)', 'bytearray up to the ) outside the comment');
+  const rwOwn = rewriteIl(renameLiterals(chain.map(k => k.text).join('\r\n'), new Map(), new Map()), map, new Set([...mod.classes.keys()].filter(n => n !== pid)), 'Fix');
+  assert.doesNotMatch(rwOwn.text, /\[Fix\]'<Private/, 'no cross-assembly PID refs');
+  const own = pidSubset(mod, pid, rwOwn.text);
+  assert.deepEqual(own.problems, []); assert.equal(own.fields, 2);
+  assert.match(own.text, /'__StaticArrayInitTypeSize=4'/); assert.doesNotMatch(own.text, /=40'|\$\$m-3/, 'unreferenced field and size type left out');
+  assert.match(own.text, /'\$\$m-2' at I_00000010[\s\S]*\.data cil I_00000010 = bytearray/);
+  assert.match(pidSubset({ ...mod, data: new Map([['I_00000010', '.data cil I_00000010 = int8[2]']]) }, pid, rwOwn.text).problems.join(), /has 2 bytes, field type 4/);
   assert.equal(originOf({ file: 'G/SP3/GameData/Shared/DeltaPackages/p02/DeltaBuild_p02.package' }), 'EP1', 'delta patch -> its pack');
   setProducts(['G/EP2/GameData/Shared/Packages/FullBuild_p04.package']);
   assert.equal(originOf({ file: 'G\\EP9\\GameData\\Shared\\DeltaPackages\\p04\\DeltaBuild_p04.package' }), 'EP2', 'backslash paths');
@@ -586,6 +663,7 @@ function selfCheck() {
       const e1 = ilasm(h + body, join(dir, 'a.dll')); assert.equal(e1, undefined, `clone ilasm: ${e1}`);
       const e2 = ilasm(h + subclassIl(mod, 'Fix.Objects.ToyBear', 'CCGenScript.S1.I00001.ToyBear'), join(dir, 'b.dll')); assert.equal(e2, undefined, `subclass ilasm: ${e2}`);
       const e3 = ilasm(h + body, join(dir, 'c.dll')); assert.equal(e3, undefined);
+      const e4 = ilasm(h + rwOwn.text + own.text, join(dir, 'e.dll')); assert.equal(e4, undefined, `own PID ilasm: ${e4}`);
       const [ma, mc] = [mvid(readFileSync(join(dir, 'a.dll'))), mvid(readFileSync(join(dir, 'c.dll')))];
       assert.match(ma, /^[0-9a-f]{32}$/); assert.notEqual(ma, mc, 'fresh MVID per assembly');
       assert.ok(ilasm(h + body.replace('extends CCGenScript', 'extendz CCGenScript'), join(dir, 'd.dll')), 'ilasm errors are reported');
