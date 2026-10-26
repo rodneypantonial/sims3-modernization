@@ -485,3 +485,49 @@ Crashes M, N and O all came in timing runs with `[CrashForensics]` off, and ever
 | Harness gap | The `game-alive.ts` header says a frozen heartbeat is captured before the FAIL line, but `watchGame` never calls `captureHang`: no `probe-out/queue/cc-lots-*-hang` directory, so no sim stack exists for this stall [verified] |
 | Fix | ts3agent `et_lot_cycle` writes `<prefix>-ph-import`, `-ph-place`, `-ph-placed`, `-ph-bulldoze` marks into `ts3native.log` before each blocking call. These are written inline, with no sim tick needed, so the last mark names the call that stalls. Each cycle also records `import_ms` and `place_ms`. Harness, not done here: excuse the heartbeat while a declared long step runs (say up to 5 min after an `-ph-` mark), and call `captureHang` in `watchGame` before the FAIL line. Until then, `cc-lots.json` fails the same way whenever one placement takes more than 60 s |
 | Effort | ~45 min triage; live: one rerun after the harness change (~45 min) |
+
+## 21. Crash R (2026-10-26 04:23:57 UTC): the stutter profiler's Frida agent writes its hook into a read-only code page, `bp-cc-steady-same` on ts3native 0.36.85 (`asi.allocsites3`); with it the `bp-cc-steady-fresh` load hang and the `bp-cc-edittown` empty game bin
+
+Static only (2026-10-26, a queue was running: no game run, no bisect). Sources: the job logs `probe-out/queue/steady-state-2026-10-26-bp-cc-steady-{same,fresh}*` and `cc-build-stress-2026-10-26-bp-cc-edittown.log`, EA's report `<Documents>/Electronic Arts/The Sims 3/xcpt <machine> 26-10-26 12.23.57.txt`, the probe event logs `probe-out/20261026-121804` and `-122417`, `dumpbin /disasm` on `game-copy/ts3native.asi.allocsites3`, the decompiled `BinCommon` / `Bin` / `EditTownModel`, and the Application event log (no TS3W.exe entry 12:15-12:30 PHT: EA's handler wrote the report, WER did not run). Ledger docs/51 §365.
+
+### 21.1 `bp-cc-steady-same`: a crash 10 s into the profile, not after 24 min
+
+| | |
+|---|---|
+| Timeline | game start 04:18:02, world loaded 04:22:59, ready 04:23:41, change set `5e455c65e6c1` 04:23:54, `profile-world.ts` (`--minutes 24 --repro live-cc-steady-same --no-samplers`) 04:23:55, repro step 1 `time` (45 s lead-in) answered 04:23:56, crash 04:23:57, harness `game died` 04:24:05 [verified job log]. "24 min" is the planned profile length. The repro never got past its lead-in, so zero `lss-*` marks is expected |
+| Report | `ACCESS_VIOLATION writing to address 0x00593590; ... Type: MEM_IMAGE; Protection: PAGE_EXECUTE_READ` at `0xA1032240` in `frida-agent.dll` (`+0x71240`, temp copy `frida-e061b3a3...`). The call stack has only `frida-agent.dll` frames. Stack data holds `0x00593590`, the page `0x00593000` and `0x1000` [verified xcpt file] |
+| Whose write | `0x593590` = `SimRender_TripleBufferSync`, the `publish` stage of `tools/frida/stutter-profile.js` (line 46; `0x593600` `PUBLISH_FRAME` is on the same page). `profile-world.ts` spawns that profiler as a **second** Frida session (`frida_tools.repl -l stutter-profile.js`, line 267) unless `--no-prof`; `--no-samplers` does not stop it. So the stutter profiler was installing its Interceptor hook at `0x593590` 2 s after its spawn, and the page was still read-only when Gum wrote [verified: address, script, spawn path] |
+| Our native code at `0x593590` | none: `[Verify]` (the only ts3native probe there, `fdbSync`) logged `verify disabled (Enabled=0)`; no other ts3native hook and no S3SS / S3PP / Apex row at that address (docs/68, `hook-sites.ts`) [verified log + source grep] |
+| AllocSites | **not on the faulting stack**, but not cleared. Gum allocates its trampolines near the target through `NtAllocateVirtualMemory`, which AllocSites hooks, and the 0.36.85 frame scan still raises first-chance AVs (§21.2). docs/201 §11 already showed an AV inside these hooks on a Frida thread breaking an agent's start. Whether that happened on the profiler's thread at 04:23:56-57 is unknown: all 16 first-chance slots were used at start-up [inferred] |
+| How often | stutter profiler + allocsites3 attached cleanly in 6 other jobs that day (`bp-cc-allocsites`, `bp-bb-allocsites`, `bp-travel-allocsites`, `bp-ccs-nocc` x2, `bp-cc-edittown` 04:28) [verified queue rows]: a race, 1 in 7, the same class as Crash E (§7: a second agent attaching beside our exception-raising code) |
+| Change set | `5e455c65e6c1` added the cc-2k-v2 set and a rebuilt `ts3fixes.package` (`f4233b9651a1 -> f74b292874db`, dirty tree) [verified change ledger]. Neither is on the stack, and the fault came 1 s after the repro started, before any CC step |
+| Verdict | our harness combination: the stutter profiler's second Frida agent faulted while patching `0x593590`. The open contributor is our AllocSites hooks raising first-chance AVs on any thread [inferred]. Not EA code, not a mod |
+
+### 21.2 The AllocSites hooks still fault in 0.36.85 [verified]
+
+Both steady-state `ts3native.log` files fill all 16 first-chance slots at start-up on the main thread with `C0000005 at ts3native+0x11855`, reads of `0x70B9FFFB` (and `0x5100004C`); registers `ecx = esi = 0x70BA0000`, `edi = 0x70B80000`, `eax = 0x70B81008`. `+0x11855` is `mov dl,[ecx-5]` in `AsCallBefore`, called from `AsCodeRetSafe` (`+0x1199D`). The docs/201 §11 fix (0.36.84) only reads a stack word that lies in a cached module's executable range. The cache row for the module at `0x70B80000` covered `0x70BA0000`, but that memory no longer belonged to it: `g_asMods` rows are never dropped after `FreeLibrary`, so once a DLL unloads and its range is free (or holds another image), the scan reads unmapped bytes. The `__except` catches each one, but each is first dispatched through any Frida exceptor (docs/201 §11).
+
+Fix (branch `fix/allocsites-stale-module` `e9bf7460`, worktree `../s3m-fix-allocsites-stale`, not merged; ts3native 0.36.87 = 0.36.86 v4 + this; asi `game-copy/ts3native.asi.allocsites5`): `AsCodeRetSafe` checks with `VirtualQuery` that the pages holding the 6 bytes before the word are committed image pages whose `AllocationBase` is the cached module; otherwise it drops the row (`hi = 0`) and skips the word. Host selftest: `msimg32.dll` cached, unloaded, then the stale address checked directly and as a stack word under a reservation: 0 access violations, row dropped; full `selftest ok`; `tools/selftest-all.ts` 118 PASS. Not shown: that the old code fails the new case (no separate negative build; it is the same read the log shows). Cost: one or two `VirtualQuery` calls per candidate return address, in the reserve / view hooks only (the heap hooks scan exe frames only).
+
+### 21.3 `bp-cc-steady-fresh`: a load hang, not fallout of §21.1
+
+`cycle.ts --save` started the game 04:24:17, agent up 04:25:15, "Mod Scripts Found" accepted 04:25:45, then `load_save: no reply ... (game paused, loading or blocked?)`; the harness detached and killed the game at 04:27:58 [verified]. The machine log shows TS3W.exe CPU 14 % -> 7.6 % -> 0.2 % from ~04:26:30 with the GPU idle: the process sat waiting, not loading [verified numbers; deadlock inferred]. `ts3native.log` ends after the start-up header with no `world load` line and the same 16 start-up AVs as §21.2. No crash report and no WER entry. Nothing from §21.1 carries over: the crashed job saved nothing and caches are cleared before every job; this is the only `no reply to 'load_save'` in the day's queue logs [verified grep]. Suspect: the AllocSites ntdll hooks taking their locks on a thread that holds the loader or heap lock, or a first-chance AV under the loader lock (docs/201 §11 saw a hang before the menu the same way) [inferred; no stack: the harness took no hang capture, see the §20 harness gap].
+
+### 21.4 Queue bug: the steady-state marks could never match [verified]
+
+`tools/harness/queues/steady-state.json` `logRequire` keys read `^diag: mem #d+ mark ev=lss-full ` (the JSON lost the backslash, so `#d+` matches a literal `d`). Even a clean 24 min run would have reported `0 lines (want >= 6)` for all 12 mark checks. Fixed on the branch (`#\\d+`, every key tested against a sample line); no other queue has the pattern.
+
+### 21.5 `bp-cc-edittown`: the town game bin has no lot-only entry [verified]
+
+Both runs (01:48 on allocsites2, 04:34 on allocsites3) ended within 10 s with `cycles_done 0`. The 04:34 result (after plot fix `c0a14d32`, which added the counts) says `no lot-only game bin entry fits an empty unowned plot (0 entries, 82 plots ...)`. So the plot search was not the problem; the entry list was empty. `EditTownModel.GetGameBinInfoList` -> `BinCommon.GetGameBinInfoList` lists `Bin.Singleton.Lots`, and `Bin.AddLot` (a player packing a lot into the town bin, `StoreLotContents`) is its only adder; `Baseline-BP-Spring` has none, so no `ExportBinType.Lot` entry with `HouseholdId == ulong.MaxValue` exists. The repro's game-bin default cannot work on this save. Fix on the branch: repro `et-lot-cycle` uses `library: true, bin: "breezy"` (the installed Breezy Getaway Library lot, 25 x 30, no CC; docs/200 §10). Risk: §20 showed a 10 MB CC Library lot blocking the sim past the 60 s heartbeat; the plain Breezy package is ~2 MB [inferred: well under 60 s, unmeasured].
+
+### 21.6 Reruns
+
+| Job | Needs | Pass |
+|---|---|---|
+| `steady-state.json`, both jobs | branch merged (regex, allocsites5) | 6 x each `lss-*` / `lsf-*` mark; no first-chance AV at `ts3native+` in the start-up section |
+| `bp-cc-steady-same` crash | the same rerun, twice | no `frida-agent.dll` fault. A repeat with allocsites5 and 0 AllocSites AVs = Frida-side race: then pass `--no-prof` for AllocSites jobs, as §7 did for ProbeSnap |
+| `bp-cc-steady-fresh` hang | the same rerun; on a repeat, a hang capture (sim + main stacks) before the kill | world loads; a repeat names the lock |
+| `cc-build-stress --only bp-cc-edittown` | branch merged (repro args, allocsites5) | 5 x `et-empty` |
+
+Effort: ~1.5 h triage + fix; live: ~2 x 60 min (steady-state) + ~15 min (edittown).

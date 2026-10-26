@@ -705,6 +705,16 @@
       "what": "docs/201 §14 allocsites v4: untracked regions, Ex hooks (0.36.86)",
       "at": "2026-10-26T04:40:18.569Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-365",
+      "kind": "ledger",
+      "from": 365,
+      "to": 365,
+      "by": "sims-3-modernization",
+      "what": "docs/67 §21: steady-state Frida crash, AllocSites stale module AVs, edittown game bin",
+      "at": "2026-10-26T04:57:47.267Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
