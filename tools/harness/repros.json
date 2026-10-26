@@ -32001,7 +32001,7 @@
     "bug": "docs/200: Edit Town lot placement / bulldoze never automated: growth per placed and bulldozed lot",
     "fix": "measuring only (docs/200 §5)",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-26): never run. STRESS (labelled, not a player flow): et_lot_cycle (MemStressHandlers.cs): enter Edit Town, then 5 cycles of one lot-only library entry placed on the same empty unowned plot it fits, its lot type first, else any type with the plot type put back after (the place tool's model calls), mark et-full + GC, bulldoze (the bulldoze tool's call), mark et-empty + GC; back to live mode. No CC in the library lots (cc-synth makes objects and CAS parts only): this measures lot contents load / bulldoze, with the CC set loaded. Fails with a reason when no lot-only library entry fits an empty plot. Pass: cycles_done 5, placed true each cycle, objects_after small. Read: node tools/mem-report.ts report --log <job ts3native.log> (repeated marks: each <prefix>-full / -empty against its previous cycle; growth in every cycle after the first = leak lead, only in the first = cache fill; forced GC pairs) and node tools/memory-report.ts <log>.",
+    "note": "UNVERIFIED (static only, 2026-10-26): never run. Library entry Breezy Getaway (library: true, bin: breezy; docs/67 §21: the town game bin of Baseline-BP-Spring holds 0 lot-only entries, so the game-bin pick failed twice on 2026-10-26). STRESS (labelled, not a player flow): et_lot_cycle (MemStressHandlers.cs): enter Edit Town, then 5 cycles of one lot-only library entry placed on the same empty unowned plot it fits, its lot type first, else any type with the plot type put back after (the place tool's model calls), mark et-full + GC, bulldoze (the bulldoze tool's call), mark et-empty + GC; back to live mode. No CC in the library lots (cc-synth makes objects and CAS parts only): this measures lot contents load / bulldoze, with the CC set loaded. Fails with a reason when no lot-only library entry fits an empty plot. Pass: cycles_done 5, placed true each cycle, objects_after small. Read: node tools/mem-report.ts report --log <job ts3native.log> (repeated marks: each <prefix>-full / -empty against its previous cycle; growth in every cycle after the first = leak lead, only in the first = cache fill; forced GC pairs) and node tools/memory-report.ts <log>.",
     "steps": [
       {
         "cmd": "time",
@@ -32011,7 +32011,9 @@
       {
         "cmd": "et_lot_cycle",
         "args": {
-          "cycles": 5
+          "cycles": 5,
+          "library": true,
+          "bin": "breezy"
         },
         "waitS": 10,
         "until": {

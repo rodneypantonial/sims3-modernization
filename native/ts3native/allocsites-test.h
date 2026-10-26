@@ -284,6 +284,28 @@ static void TestAllocSites() {
         }
         RemoveVectoredExceptionHandler(veh);
         assert(g_astAvs == 0);
+        // docs/67 §21: a cached module row outlives FreeLibrary. A stack word in the unloaded module's old code range must
+        // not be read (0.36.85: 16 first-chance AVs per load at AsCallBefore, base-5 of a DLL loaded where one had been);
+        // the stale row is dropped
+        {
+            HMODULE gone = LoadLibraryW(L"msimg32.dll");  // not loaded by the selftest otherwise
+            assert(gone);
+            const DWORD gb = (DWORD)(uintptr_t)gone;
+            DWORD cLo = 0, cHi = 0;
+            assert(AsModOf(gb + 0x40, &cLo, &cHi) == gb && cHi > cLo + 0x40);
+            const DWORD c = cLo + 0x20;
+            assert(FreeLibrary(gone) && !GetModuleHandleW(L"msimg32.dll"));
+            veh = AddVectoredExceptionHandler(1, AstAvCount);
+            g_astAvs = 0;
+            assert(!AsCodeRetSafe(c, gb, cLo, cHi));
+            void* v = AstCallReserveWith(c);
+            assert(v);
+            VirtualFree(v, 0, MEM_RELEASE);
+            DWORD l2 = 0, h2 = 0;
+            assert(AsModOf(c, &l2, &h2) != gb);
+            RemoveVectoredExceptionHandler(veh);
+            assert(g_astAvs == 0);
+        }
         // the stand-in driver module was named from its export directory; a 64 MB private reserve recorded with the driver
         // flag stays out of miRes, the same reserve without it is a mimalloc-sized arena
         assert(AsInDrv((DWORD)(uintptr_t)GetProcAddress(dll, "GetFileVersionInfoW")) && !AsInDrv(AstFn((void*)AstCallReserve)));
