@@ -103,6 +103,13 @@ namespace Ts3Agent
             return list;
         }
 
+        const uint kOpeningCategories = (uint)(BuildBuyProduct.eBuildCategory.kBuildCategoryDoor | BuildBuyProduct.eBuildCategory.kBuildCategoryWindow
+            | BuildBuyProduct.eBuildCategory.kBuildCategoryArch | BuildBuyProduct.eBuildCategory.kBuildCategoryModularArch);
+
+        // door / window / arch: the Build catalogue category, or on the wall (kWFOnWall). IsWallObject alone listed 30 of the
+        // 60 cc-build-200 doors + windows (2026-10-26 bp-ccb-catalog): one of the two kinds has no kWFOnWall flag.
+        static bool IsOpening(BuildBuyProduct p) { return p.IsWallObject || (p.BuildCategoryFlags & kOpeningCategories) != 0; }
+
         // products of a build tool type named like want; Object also takes the Buy catalogue (doors / windows may be in either list)
         static List<BuildBuyProduct> NamedProducts(UserToolUtils.BuildBuyProductType type, string want, bool wallObjects)
         {
@@ -115,7 +122,7 @@ namespace Ts3Agent
             foreach (object o in src)
             {
                 BuildBuyProduct p = o as BuildBuyProduct;
-                if (p == null || (wallObjects && !p.IsWallObject) || (p.CatalogName ?? "").ToLowerInvariant().IndexOf(want) < 0) continue;
+                if (p == null || (wallObjects && !IsOpening(p)) || (p.CatalogName ?? "").ToLowerInvariant().IndexOf(want) < 0) continue;
                 string k = KeyString(p.ProductResourceKey);
                 if (seen.Contains(k)) continue;
                 seen.Add(k);
@@ -134,7 +141,16 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             r["wall"] = PatternPresets(true, want, true).Count;
             r["floor"] = PatternPresets(false, want, true).Count;
-            r["wall_objects"] = NamedProducts(UserToolUtils.BuildBuyProductType.Object, want, true).Count;
+            List<BuildBuyProduct> opens = NamedProducts(UserToolUtils.BuildBuyProductType.Object, want, true);
+            r["wall_objects"] = opens.Count;
+            int doors = 0, windows = 0, onWall = 0;
+            foreach (BuildBuyProduct p in opens)
+            {
+                if ((p.BuildCategoryFlags & (uint)BuildBuyProduct.eBuildCategory.kBuildCategoryDoor) != 0) doors++;
+                if ((p.BuildCategoryFlags & (uint)BuildBuyProduct.eBuildCategory.kBuildCategoryWindow) != 0) windows++;
+                if (p.IsWallObject) onWall++;
+            }
+            r["doors"] = doors; r["windows"] = windows; r["on_wall"] = onWall;
             r["fence"] = NamedProducts(UserToolUtils.BuildBuyProductType.Fence, want, false).Count;
             r["stairs"] = NamedProducts(UserToolUtils.BuildBuyProductType.ModularStairs, want, false).Count;
             r["railing"] = NamedProducts(UserToolUtils.BuildBuyProductType.ModularRailings, want, false).Count;
@@ -142,7 +158,7 @@ namespace Ts3Agent
             List<string> low = new List<string>();
             foreach (string k in new string[] { "wall", "floor", "wall_objects", "fence", "stairs", "railing", "terrain" })
                 if (a.Has("min_" + k) && (int)r[k] < (int)a.Long("min_" + k)) low.Add(k + " " + r[k] + " < " + a.Long("min_" + k));
-            if (low.Count > 0) throw new McpException("build catalogue misses the set: " + string.Join(", ", low.ToArray()));
+            if (low.Count > 0) throw new McpException("build catalogue misses the set: " + string.Join(", ", low.ToArray()) + " (counts: " + Json.Write(r) + ")");
             return r;
         }
 
