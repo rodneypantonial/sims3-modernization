@@ -645,6 +645,16 @@
       "what": "docs/200 §10 CC library lots by file rewrite (cc-lot-gen)",
       "at": "2026-10-26T01:01:03.438Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-359",
+      "kind": "ledger",
+      "from": 359,
+      "to": 359,
+      "by": "allocsites-fix",
+      "what": "docs/201 §11 alloc sites hook fault",
+      "at": "2026-10-26T01:41:12.195Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

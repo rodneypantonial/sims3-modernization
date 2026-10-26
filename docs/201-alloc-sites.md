@@ -109,3 +109,21 @@ Questions the queue answers: per live cycle, which heap / view / reserve sites g
 - G5: heap live bytes are an estimate (address sampling; selftest ±25 % at 20,000 blocks, tighter with more); heap growth inside existing EA cores does not move the largest free block by itself: the `virtual` rows with `at` in `0x4E48F0` / `0x4E50F0` and their `from` are the heap's address-space cost.
 - G6: game cost not measured in the game (selftest numbers only); the call rate per second is unknown.
 - G7: when Apex Radiance is loaded the tool is off, so Apex setups need Apex's own memory analysis (docs/187).
+
+## 11. First run failed: hook frame scan faulted (0.36.82, fixed in 0.36.84)
+
+Queue `alloc-sites` 2026-10-26 01:02-01:10 UTC, asi `game-copy/ts3native.asi.allocsites` (0.36.82), all 3 jobs failed; no WER dump, no EA xcpt file, TS3W.exe still running at each stop (no game crash):
+
+| Job | Failure | Probe log |
+|---|---|---|
+| bp-cc-allocsites | probe server exit after ~60 s | `frida.attach('TS3W.exe')`: `frida.ProtocolError: timeout was reached` |
+| bp-travel-allocsites | `agent answering: not reached within 300 s` | attached; then nothing: one `callsites min 1` line, no further log, GPU 3D 0 %, TS3W ~21 % CPU (hang before the main menu) |
+| bp-bb-allocsites | probe server exit after ~60 s | same attach timeout |
+
+Evidence [verified, the three `ts3native.log` files in `probe-out/queue/alloc-sites-2026-10-26-*`]: all 16 first-chance log slots filled with `C0000005` at `ts3native+0x117D5`, read of `base - 5`: twice on the main thread at start-up (`0x70E9FFFB` = ts3native's own image base - 5) and 14 times on a second thread (`0x6813FFFB` = image base `0x68140000` - 5; that thread starts while Frida attaches, `0x68140000` = Frida's agent DLL [inferred: not named in the log]). `+0x117D5` = `mov dl,[ecx-5]` in `AsCallBefore`, called from `AsCodeRetSafe` in `AsAnyFrames`: the reservation / view hooks scan the stack for return addresses, and a stack word equal to an image base (an HMODULE in a local, the loader's and Frida's injector's normal state) passed the "in an image" test and read the 6 bytes before it, an unmapped page. The `__except` caught every fault, so the code looked safe in the host selftest. Earlier asis on the same jobs that day: 3 first-chance AVs per run, none in this path.
+
+Cause [inferred from the above; not stepped live]: a first-chance AV raised inside `NtAllocateVirtualMemory` / `NtMapViewOfSection` on Frida's injected thread, while it loads the agent (loader lock held) and Gum installs its exception dispatcher hook, goes through Frida's exceptor before our `__except`; the agent never comes up (attach timeout x2) or a thread stays stuck holding the loader lock (travel: the game hung before the menu). Any first-chance exception in a hook on ntdll is unsafe for the same reason (callers include the loader, heap code under its lock, and the exception dispatcher itself).
+
+Fix (0.36.84, `allocsites.cpp`): the hooks never fault. `AsModOf` caches each image's executable-section range (from the section headers, read once per module); a non-exe stack word counts as a return address only when the 8 bytes before it lie in that range (`AsCodeRetSafe(v, cLo, cHi)`), so headers and image bases are never read past. The `__try` stays as a backstop. Host selftest `allocsites-test.h` "no first-chance AV": reservations from a function whose locals hold a DLL base, a header address, the exe base and an exe header address, with a vectored handler counting access violations on the thread: 0 on 0.36.84; the 0.36.82 code fails it (`g_astAvs == 0`, reproduced). New asi `game-copy/ts3native.asi.allocsites2` (the old one is kept); queues `alloc-sites`, `cc-build-items`, `cc-script`, `cc-makeup-presets`, `cc-lots` and `cc-build-stress` job `bp-cc-edittown` point at it.
+
+If the rerun still fails at attach: fallback build = EA heap hooks only (`AllocSitesVirtual=0`, the ntdll hooks off; the `virtual` / `map` rows are then missing, the heap rows stay).

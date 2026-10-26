@@ -4781,3 +4781,13 @@ Same columns as §3. Queue `tools/harness/queues/cc-lots.json` (not run).
 | I-200-10-2 | 200 §10 | Objects bind to their product through the lot record's TGI key table (MODL + OBJD), so a swapped OBJD key loads the clone | `cc_objects` per cycle (CatalogName `CCGen ...`) | `et-cc-lot-cycle` | cc_objects close to the source's object count (209 / 159 CC products) | cc_objects 0 = objects bind another way | open |
 | I-200-10-3 | 200 §10 | Build products (patterns, fences, stairs, railings) bind through the reference store `0x05ED1226` keys | screenshot / wall pattern query on a placed lot | `et-cc-lot-cycle` | CC patterns on the walls | EA patterns = another binding | open |
 | I-200-10-4 | 200 §10 | A same-source clone keeps the object's footprint and slots, so placement succeeds as for the EA lot | `placed` true and objects >= 50 per cycle | `et-cc-lot-cycle` | placed true each cycle | refused or objects dropped = mismatch | open |
+
+## 359. Additions 2026-10-26 (docs/201 §11: `[MemDiag] AllocSites` first run failed, hook frame scan faulted; fixed in 0.36.84)
+
+Same columns as §3. Queue `tools/harness/queues/alloc-sites.json` (0.36.82 run failed, 0.36.84 not run).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-201-11-1 | 201 §11 | The 0.36.82 reserve / view hooks raised first-chance AVs at `ts3native+0x117D5` (`AsCallBefore` reading `image base - 5`) when a stack word equalled an image base | the three job logs; host selftest "no first-chance AV" on the 0.36.82 code | - | 16 log slots with `info 00000000 <base - 5>`; selftest assert fails | - | **verified** (logs + disassembly + selftest repro) |
+| I-201-11-2 | 201 §11 | Those AVs, raised on Frida's injected thread while the agent loads, made Frida's attach time out (cc, bb) and hung the game before the menu (travel) | rerun `alloc-sites` on 0.36.84: attach, agent answering, no `0x117D5`-style AVs in the log | `bp-cc-allocsites` | all 3 jobs reach the repro steps | still failing = fallback `AllocSitesVirtual=0` and look again | inferred |
+| I-201-11-3 | 201 §11 | `0x68140000` in those runs is Frida's agent DLL | module list at attach (probe `/modules`) or a dump | any probe run with the same asi | a `frida-agent` image at that base | - | inferred |

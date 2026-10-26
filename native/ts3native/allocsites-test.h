@@ -55,6 +55,21 @@ static __declspec(noinline) void* AstCallMalloc(DWORD n) { void* r = AstMallocAt
 static __declspec(noinline) void AstCallFree(void* p) { AstFreeAt()(g_astHeap, NULL, p); g_astSink = p; }
 static __declspec(noinline) void* AstCallReserve(SIZE_T n) { void* r = VirtualAlloc(NULL, n, MEM_RESERVE, PAGE_NOACCESS); g_astSink = r; return r; }
 static __declspec(noinline) void* AstCallMap(HANDLE h, SIZE_T n) { void* r = MapViewOfFile(h, FILE_MAP_WRITE, 0, 0, n); g_astSink = r; return r; }
+// a reservation whose stack holds a module base below the caller's frame (an HMODULE in a local, as in Frida's injected
+// agent thread 2026-10-26): the frame scan must not read base-5
+static __declspec(noinline) void* AstCallReserveWith(DWORD word) {
+    volatile DWORD pad[8];
+    for (int i = 0; i < 8; i++) pad[i] = word;
+    void* r = VirtualAlloc(NULL, 1 << 20, MEM_RESERVE, PAGE_NOACCESS);
+    g_astSink = (void*)(uintptr_t)(pad[3] ^ (DWORD)(uintptr_t)r);
+    return r;
+}
+static volatile LONG g_astAvs;
+static DWORD g_astAvThread;
+static LONG CALLBACK AstAvCount(EXCEPTION_POINTERS* e) {
+    if (e->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && GetCurrentThreadId() == g_astAvThread) InterlockedIncrement(&g_astAvs);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
 
 // the site whose caller frame lies in fn's first 0x60 bytes (with live bytes when live is set)
 static int AstFind(LONG kind, void* fn, bool live) {
@@ -198,6 +213,22 @@ static void TestAllocSites() {
         }
         CloseHandle(h);
         assert(g_asRgnMiss == miss0);
+    }
+    // docs/201 §7.2: no first-chance AV in a hook when a stack word is a module base (DLL HMODULE, this exe's base) or
+    // a header address; the reservation is still attributed to its caller
+    {
+        HMODULE dll = LoadLibraryW(L"version.dll");  // not ntdll / kernelbase / kernel32 (those are skipped as system frames)
+        assert(dll);
+        PVOID veh = AddVectoredExceptionHandler(1, AstAvCount);
+        g_astAvThread = GetCurrentThreadId(), g_astAvs = 0;
+        const DWORD words[] = {(DWORD)(uintptr_t)dll, (DWORD)(uintptr_t)dll + 0x40, g_asExeBase, g_asExeBase + 0x80};
+        for (DWORD w : words) {
+            void* v = AstCallReserveWith(w);
+            assert(v && AstFind(AS_VIRT, (void*)AstCallReserveWith, true) > 0);
+            VirtualFree(v, 0, MEM_RELEASE);
+        }
+        RemoveVectoredExceptionHandler(veh);
+        assert(g_astAvs == 0);
     }
     // output: totals, live and grow rows, regions in the previous largest free block, free-block neighbours
     {

@@ -153,28 +153,47 @@ static void AsHeapFrames(DWORD ret, const DWORD* sp, DWORD* f0, DWORD* f1) {
 }
 
 // virtual / map: any module. Image ranges and non-image 64 KB granules are cached (no VirtualQuery per stack word).
-static struct { DWORD lo, hi; } g_asMods[64];
+// A hook must never fault (docs/201 §7.2): these hooks run on every thread, also inside the loader, the heap and Frida's
+// injected agent thread, where a first-chance AV (even one our __except catches) is dispatched through Frida's exceptor
+// and hung the alloc-sites queue 2026-10-26. So only words inside a module's executable sections are read: a stack word
+// equal to an image base (an HMODULE, e.g. the agent's own) used to read base-5, an unmapped page.
+static struct { DWORD lo, hi, cLo, cHi; } g_asMods[64];  // image [lo, hi), executable sections [cLo, cHi)
 static volatile LONG g_asModN;
 static DWORD g_asNotImg[256];  // granule + 1 by (granule & 255)
-static DWORD AsModOf(DWORD v) {  // module base, 0 = not in an image
-    if (v >= g_asTextLo && v < g_asTextHi) return g_asExeBase;
+static DWORD AsModOf(DWORD v, DWORD* cLo, DWORD* cHi) {  // module base, 0 = not in an image
+    if (v >= g_asTextLo && v < g_asTextHi) return *cLo = g_asTextLo, *cHi = g_asTextHi, g_asExeBase;
     for (LONG i = 0, n = g_asModN; i < n && i < 64; i++)
-        if (v >= g_asMods[i].lo && v < g_asMods[i].hi) return g_asMods[i].lo;
+        if (v >= g_asMods[i].lo && v < g_asMods[i].hi) return *cLo = g_asMods[i].cLo, *cHi = g_asMods[i].cHi, g_asMods[i].lo;
     const DWORD g = v >> 16;
     if (g_asNotImg[g & 255] == g + 1) return 0;
     MEMORY_BASIC_INFORMATION m;
     if (v < 0x10000 || !VirtualQuery((void*)(uintptr_t)v, &m, sizeof(m)) || m.Type != MEM_IMAGE) { g_asNotImg[g & 255] = g + 1; return 0; }
     const DWORD base = (DWORD)(uintptr_t)m.AllocationBase;
-    DWORD size = 0;
+    DWORD size = 0, lo = 0xFFFFFFFF, hi = 0;
+    // headers: the image's first page, mapped with the view (no fault; the __try stays as a backstop)
     __try {
         const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(uintptr_t)(base + ((const IMAGE_DOS_HEADER*)(uintptr_t)base)->e_lfanew);
         size = nt->OptionalHeader.SizeOfImage;
+        const IMAGE_SECTION_HEADER* s = IMAGE_FIRST_SECTION(nt);
+        for (int i = 0; i < nt->FileHeader.NumberOfSections && i < 96; i++, s++)
+            if ((s->Characteristics & IMAGE_SCN_MEM_EXECUTE) && s->Misc.VirtualSize) {
+                if (base + s->VirtualAddress < lo) lo = base + s->VirtualAddress;
+                if (base + s->VirtualAddress + s->Misc.VirtualSize > hi) hi = base + s->VirtualAddress + s->Misc.VirtualSize;
+            }
     } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+    if (hi <= lo) lo = hi = 0;  // no code: no frame in this module
     const LONG at = InterlockedIncrement(&g_asModN) - 1;
-    if (at < 64) g_asMods[at].hi = base + size, g_asMods[at].lo = base;  // shortcut: a torn pair is only a missed cache hit
+    if (at < 64) {  // lo last: a reader that sees lo sees the rest; shortcut: a torn row is only a missed cache hit
+        g_asMods[at].cLo = lo, g_asMods[at].cHi = hi, g_asMods[at].hi = base + size;
+        MemoryBarrier();
+        g_asMods[at].lo = base;
+    }
+    *cLo = lo, *cHi = hi;
     return base;
 }
-static bool AsCodeRetSafe(DWORD v) {
+// the 6 bytes before v lie in the module's executable sections (mapped and readable)
+static bool AsCodeRetSafe(DWORD v, DWORD cLo, DWORD cHi) {
+    if (v < cLo + 8 || v >= cHi) return false;
     __try { return AsCallBefore((const u8*)(uintptr_t)v); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 static void AsAnyFrames(const DWORD* sp, DWORD* f0, DWORD* f1) {
@@ -183,8 +202,9 @@ static void AsAnyFrames(const DWORD* sp, DWORD* f0, DWORD* f1) {
     for (int i = 0; i < 160 && sp + i < top && !b; i++) {
         const DWORD v = sp[i];
         if (v < 0x10000 || v == a) continue;
-        const DWORD mod = AsModOf(v);
-        if (!mod || AsSysMod(mod) || !(mod == g_asExeBase ? AsExeRet(v) : AsCodeRetSafe(v))) continue;
+        DWORD cLo = 0, cHi = 0;
+        const DWORD mod = AsModOf(v, &cLo, &cHi);
+        if (!mod || AsSysMod(mod) || !(mod == g_asExeBase ? AsExeRet(v) : AsCodeRetSafe(v, cLo, cHi))) continue;
         if (!a) { a = v, am = mod; continue; }
         if (am == g_asExeBase ? (mod != am || !AsInWrap(a) || !AsInWrap(v)) : mod != am) b = v;
     }
