@@ -111,6 +111,10 @@ static double AstUsPerReserve(int n) {
     return (b.QuadPart - a.QuadPart) * 1e6 / f.QuadPart / n;
 }
 
+// docs/201 §12.1: game caller -> our heap hook -> EA core -> VirtualAlloc; the site must be (core, game caller), not our hook
+static __declspec(noinline) void* AstDummyCore(SIZE_T n) { void* r = VirtualAlloc(NULL, n, MEM_RESERVE, PAGE_NOACCESS); g_astSink = r; return r; }
+static __declspec(noinline) void* AstDummyHook(SIZE_T n) { void* r = AstDummyCore(n); g_astSink = (void*)((uintptr_t)r ^ 1); return r; }
+static __declspec(noinline) void* AstCallViaHook(SIZE_T n) { void* r = AstDummyHook(n); g_astSink = r; return r; }
 static void TestAllocSites() {
     // fixed tables, the dummy entries, this image as "the exe" (frames are taken from its code)
     assert(AsInit());
@@ -213,6 +217,19 @@ static void TestAllocSites() {
         }
         CloseHandle(h);
         assert(g_asRgnMiss == miss0);
+    }
+    // docs/201 §12.1: a frame in our own image (the hook) is skipped: at = the core (allocator range), from = the game caller
+    {
+        g_asWrapLo = AstFn((void*)AstDummyCore), g_asWrapHi = g_asWrapLo + 0x40;  // shortcut: function sizes assumed < 0x40
+        g_asSelfLo = AstFn((void*)AstDummyHook), g_asSelfHi = g_asSelfLo + 0x40;
+        void* v = AstCallViaHook(1 << 20);
+        int s = 0;
+        for (int i = 1; i < kAsSites && !s; i++)
+            if (g_asSite[i].used == 2 && g_asSite[i].kind == AS_VIRT && g_asSite[i].live > 0 && AsInWrap(g_asSite[i].f0)) s = i;
+        const DWORD c = AstFn((void*)AstCallViaHook);
+        assert(v && s > 0 && g_asSite[s].f1 > c && g_asSite[s].f1 < c + 0x60);
+        VirtualFree(v, 0, MEM_RELEASE);
+        g_asWrapLo = g_asWrapHi = g_asSelfLo = g_asSelfHi = 0;
     }
     // docs/201 §7.2: no first-chance AV in a hook when a stack word is a module base (DLL HMODULE, this exe's base) or
     // a header address; the reservation is still attributed to its caller

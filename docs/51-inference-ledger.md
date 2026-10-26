@@ -4805,3 +4805,11 @@ Same columns as §3. Data `probe-out/queue/cc-build-stress-2026-10-26-bp-cc-edit
 | I-201-12-5 | 201 §12.2 | EA cores are released only at heap shutdown (`0x4E4870` from `0x4E5DBF`); trim only decommits | callers of `0x4E4870` (one: `0x4E5DBF`) | - | as stated | - | **verified** (call scan + disassembly) |
 | I-201-12-6 | 201 §12.4 | Boehm sections use `0x203000` = `MEM_WRITE_WATCH` + `MEM_RESERVE` + `MEM_COMMIT`, not `MEM_TOP_DOWN` (corrects docs/08 row 4) | disassembly `0xD70906`-`0xD70910` | - | flags operand `0x203000` | - | **verified** (disassembly) |
 | I-201-12-7 | 201 §12.4 | No `GrowthStepMB` (32 MB) step ran in this job; the 85 Boehm reservations are the 352 MB initial block plus header chunks | allocsites with the attribution fix, or `[GC]` growth log lines | `bp-cc-edittown` | no 32 MB reservation from `0xD70916` | - | inferred |
+
+## 361. Additions 2026-10-26 (docs/201 §12.1: allocsites frames in our own hooks skipped, ts3native 0.36.85; selftest, no game run)
+
+Same columns as §3. Asi `game-copy/ts3native.asi.allocsites3`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-201-12-8 | 201 §12.1 | With our image's return addresses skipped, `k=virtual` rows of EA cores (`at=0x004E4E87`) and direct blocks (`at=0x004E5130`) name the game caller of Malloc / Memalign in `from=`, never `ts3native.asi+...` | host selftest (dummy hook chain) passes; rerun `alloc-sites` / `bp-cc-edittown` on 0.36.85 and grep `from=ts3native` | `bp-cc-allocsites` | no `ts3native.asi+` in any `at=` / `from=`; core rows split by exe caller | rows still name ts3native = another path (e.g. our own allocations), look at that frame | inferred (selftest only) |

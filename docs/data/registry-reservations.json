@@ -665,6 +665,16 @@
       "what": "docs/201 §12 EA core and Boehm reservations, arena feasibility",
       "at": "2026-10-26T02:39:49.449Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-361",
+      "kind": "ledger",
+      "from": 361,
+      "to": 361,
+      "by": "sims-3-modernization",
+      "what": "allocsites own-hook frames skipped (docs/201 §12.1, 0.36.85)",
+      "at": "2026-10-26T02:46:03.149Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

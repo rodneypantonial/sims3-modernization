@@ -32,6 +32,7 @@ static const DWORD kAsBig = 64 * 1024;
 // code ranges (the host selftest points them at its own image)
 static DWORD g_asTextLo = 0x00401000, g_asTextHi = 0x00F95000, g_asExeBase = 0x00400000;
 static DWORD g_asWrapLo = 0x004E3D00, g_asWrapHi = 0x004E9000;  // EA allocator wrappers, cores and debug layer
+static DWORD g_asSelfLo, g_asSelfHi;  // our own image: our hooks' frames are never a site (docs/201 §12.1)
 static DWORD g_asHeapAt[4] = {0x004E69D0, 0x004E6A20, 0x004E6A70, 0x004E5920};  // Malloc, Memalign, Realloc, Free
 static DWORD g_asSys[3][2];  // ntdll, kernelbase, kernel32: [base, end)
 
@@ -142,7 +143,7 @@ static bool AsSysMod(DWORD base) {
 static void AsHeapFrames(DWORD ret, const DWORD* sp, DWORD* f0, DWORD* f1) {
     const DWORD* top = (const DWORD*)(uintptr_t)__readfsdword(4);
     DWORD a = ret, b = 0;
-    bool wrap = AsInWrap(a);
+    bool wrap = AsInWrap(a) || (a >= g_asSelfLo && a < g_asSelfHi);  // a call from our own code: its exe caller instead
     for (int i = 0; i < 48 && sp + i < top && !b; i++) {
         const DWORD v = sp[i];
         if (v == a || AsInWrap(v) || !AsExeRet(v)) continue;
@@ -201,7 +202,7 @@ static void AsAnyFrames(const DWORD* sp, DWORD* f0, DWORD* f1) {
     DWORD a = 0, am = 0, b = 0;
     for (int i = 0; i < 160 && sp + i < top && !b; i++) {
         const DWORD v = sp[i];
-        if (v < 0x10000 || v == a) continue;
+        if (v < 0x10000 || v == a || (v >= g_asSelfLo && v < g_asSelfHi)) continue;  // our heap hook between game frames
         DWORD cLo = 0, cHi = 0;
         const DWORD mod = AsModOf(v, &cLo, &cHi);
         if (!mod || AsSysMod(mod) || !(mod == g_asExeBase ? AsExeRet(v) : AsCodeRetSafe(v, cLo, cHi))) continue;
@@ -657,6 +658,11 @@ static bool ApplyAllocSites(const wchar_t* ini) {
     g_asN = 1u << bits, g_asShift = 32 - bits;  // bits 0 = every block (shift 32)
     g_asTop = Clamp((int)GetPrivateProfileIntW(L"MemDiag", L"AllocSitesTop", 12, ini), 4, 32);
     if (!AsInit()) { Log("FAIL alloc sites: tables (err %lu)", GetLastError()); return false; }
+    HMODULE self = NULL;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(void*)AsMallocHook, &self)) {
+        const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)((const u8*)self + ((const IMAGE_DOS_HEADER*)self)->e_lfanew);
+        g_asSelfLo = (DWORD)(uintptr_t)self, g_asSelfHi = g_asSelfLo + nt->OptionalHeader.SizeOfImage;
+    }
     const int v = GetPrivateProfileIntW(L"MemDiag", L"AllocSitesVirtual", 1, ini) ? AsInstallVirtual() : 0;
     const int h = GetPrivateProfileIntW(L"MemDiag", L"AllocSitesHeap", 1, ini) ? AsInstallHeap() : 0;
     g_asOn = v || h;
