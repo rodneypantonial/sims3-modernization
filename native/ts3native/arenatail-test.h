@@ -76,7 +76,7 @@ static void TestArenaTail() {
     k2[0] = a2 + 0x790, k2[1] = a2 + 0x7BC;
     *(WORD*)(rm + 0x38) = 0x28;
     const LONG near0 = g_atNear, arms0 = g_atArms, hits0 = g_atHits;
-    g_atHitLines = 16;  // count only: the fake rm names nothing
+    g_atHitLines = AT_DIST;  // count only: the fake rm names nothing
     assert(AttCallBump(a1, (DWORD)(uintptr_t)rm) == 1 && g_atNear == near0);  // plenty left: no arm
     assert(AttCallBump(a2, (DWORD)(uintptr_t)rm) == 1 && g_atNear == near0 + 1 && g_atArms == arms0 + 1);  // 0x2C - 0x28 = 4 left
     assert(g_atArmChunk == a2 && g_atArmAddr == a2 + 0x7BC && g_atArmBase == a2 + 0x790 && g_atArmRm == (DWORD)(uintptr_t)rm);
@@ -88,17 +88,25 @@ static void TestArenaTail() {
     AttStore(&k2[0x7BC / 4 + 1], 0);  // end + 4: past every frame
     assert(g_atHits == hits0 + 1 && g_atLastAddr == a2 + 0x7C0 && g_atLastEip > (DWORD)(uintptr_t)AttStore &&
            g_atLastEip < (DWORD)(uintptr_t)AttStore + 0x20);
+    const LONG dist0 = g_atDistN;
+    AttStore(&k2[0x7BC / 4], 0);  // end + 0: the descriptor, same eip and method = same distinct entry
+    assert(g_atHits == hits0 + 2 && g_atLastAddr == a2 + 0x7BC && g_atDistN == dist0 && g_atDist[dist0 - 1].n == 2);
+    AttStore(&k2[0x7BC / 4 + 2], 0);  // end + 8: no longer watched (only end and end + 4)
+    assert(g_atHits == hits0 + 2);
+    // EA's next-chunk header writes (trap eip = one past the write) are filtered at end + 4 only
+    assert(AtHeaderWriter(0x00E563D3, 4) && AtHeaderWriter(0x00E54453, 4) && AtHeaderWriter(0x00D71A14, 4) && AtHeaderWriter(0x00D71BFF, 4));
+    assert(!AtHeaderWriter(0x00E563D3, 0) && !AtHeaderWriter(0x00D71A14, 0) && !AtHeaderWriter(0x00D71C00, 4) && !AtHeaderWriter(0x00E563D1, 4));
     *(WORD*)(rm + 0x38) = 0x28;
     assert(AttCallBump(a2, (DWORD)(uintptr_t)rm) == 1 && g_atArms == arms0 + 1);  // same chunk: not re-armed
     AtArm(0);
-    AttStore(&k2[0x7BC / 4 + 2], 0);
-    assert(g_atHits == hits0 + 1);
+    AttStore(&k2[0x7BC / 4 + 1], 0);
+    assert(g_atHits == hits0 + 2);
     EXCEPTION_RECORD er = {AT_ARM_CODE};
     CONTEXT cx = {};
     EXCEPTION_POINTERS ep = {&er, &cx};
     assert(AtOwnsXcpt(&ep));  // XcptLog skips our arm requests
     RemoveVectoredExceptionHandler(g_atVeh), g_atVeh = NULL;
-    g_atBack = back0, g_atSlow = slow0, g_atArmChunk = g_atArmAddr = 0, g_atHitLines = 0;
+    g_atBack = back0, g_atSlow = slow0, g_atArmChunk = g_atArmAddr = 0, g_atHitLines = 0, g_atDistN = 0;
     printf("arena tail: pad patches all-or-none, own-chunk tail end-0x40, grants keep 64 B before the descriptor, bump near-end arm, DR watch hit "
-           "at end+4 only ok\n");
+           "at end/end+4 only, distinct (eip, method) table, EA next-chunk header writers filtered ok\n");
 }
