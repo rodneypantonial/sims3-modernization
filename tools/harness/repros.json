@@ -27136,7 +27136,7 @@
     "bug": "docs/200 §4: synthetic CC had no Build-mode items (patterns, doors, windows): Build-mode CC growth never stressed",
     "fix": "measuring only (docs/200 §6)",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-26): never run. STRESS (labelled, not a player flow) for game-copy/cc-synth/cc-build-200: catalogue check, then build_cc_cycle (BuildCcHandlers.cs): cycle 1 builds a 10 x 4 room round the home lot centre tile (room tool 25), then per cycle in Build mode: 10 distinct CC wall patterns on the far-wall segments (tool 1, click on the wall face found with PickWallAtWindowPoint), 24 distinct CC floor patterns on interior tiles (tool 2), 3 distinct CC doors / windows on far-wall segments 1, 4, 7 (tool 4), mark bcc-full + GC, sell tool on each opening (missed ones destroyed: fallback_deletes), wall and tiles repainted with the first EA patterns, exit to live, mark bcc-empty + GC. 5 cycles (patterns 0-49 / 0-119 wrap, openings 0-14). Needs free ground for the room on the home lot (else the step fails with the far-wall reason). Pass: cycles_done 5, no error, walls_painted and placed > 0. Read: node tools/mem-report.ts report --log <job ts3native.log> (bcc-full / bcc-empty against the previous cycle) and the per_cycle counts (wall_pick_misses, click_misses, fallback_deletes say how much went through the real cursor).",
+    "note": "UNVERIFIED (static only, 2026-10-26): never run. STRESS (labelled, not a player flow) for game-copy/cc-synth/cc-build-200: catalogue check, then build_cc_cycle (BuildCcHandlers.cs): cycle 1 builds a 10 x 4 room round the home lot centre tile (wall tool 0, room mode 2), then per cycle in Build mode: 10 distinct CC wall patterns on the far-wall segments (tool 1, click on the wall face found with PickWallAtWindowPoint), 24 distinct CC floor patterns on interior tiles (tool 2), 3 distinct CC doors / windows on far-wall segments 1, 4, 7 (tool 4), mark bcc-full + GC, sell tool on each opening (missed ones destroyed: fallback_deletes), wall and tiles repainted with the first EA patterns, exit to live, mark bcc-empty + GC. 5 cycles (patterns 0-49 / 0-119 wrap, openings 0-14). Phase 2 (walls, BuildCcBuildingHandlers.cs, docs/200 §7), 2 building cycles: a 3-level building on the first free 16 x 12 (else 12 x 12, 12 x 8, 8 x 8) home-lot area nearest the centre, 4 x 4 tile rooms (room tool round the footprint, wall-tool runs on the grid lines, floor tool per level), exit, mark bccw-full + GC; phase 3 (portals) inside each building cycle: up to 72 CC + EA doors (alternating) on the x-line wall faces, 2 stairs per level below the top, exit, mark bccp-full + GC, sledgehammer on each (missed: destroyed), exit, mark bccp-empty + GC; then Ctrl-drags remove floors and walls top-down, exit, mark bccw-empty + GC. Counts per mark from the lot APIs (walls_phase / portals_phase per_cycle: walls, floor_tiles, rooms, doors, stairs, ladders, portal_objects; click_misses, pick_misses, aim_misses, left walls in empty). Needs free ground for the room on the home lot (else the step fails with the far-wall reason). Pass: cycles_done 5, walls_phase / portals_phase cycles_done 2, no error, walls_painted and placed > 0, walls_phase full walls > 0 and empty walls back to start, portals_phase full doors > start. Read: node tools/mem-report.ts report --log <job ts3native.log> (bcc-, bccw-, bccp-full / -empty against the previous cycle) and the per_cycle counts (wall_pick_misses, click_misses, fallback_deletes say how much went through the real cursor).",
     "steps": [
       {
         "cmd": "time",
@@ -27161,6 +27161,15 @@
           "walls": 10,
           "floors": 24,
           "openings": 3,
+          "phases": [
+            "patterns",
+            "walls",
+            "portals"
+          ],
+          "building_cycles": 2,
+          "levels": 3,
+          "doors": 72,
+          "stairs": 2,
           "prefix": "bcc"
         },
         "waitS": 5,
@@ -27176,9 +27185,9 @@
             }
           ],
           "everyS": 3,
-          "maxS": 300
+          "maxS": 1200
         },
-        "note": "STRESS (labelled, not a player flow): 5 Build mode cycles x (10 wall + 24 floor patterns + 3 doors / windows)"
+        "note": "STRESS (labelled, not a player flow): 5 Build mode cycles x (10 wall + 24 floor patterns + 3 doors / windows), then 2 building cycles (3 levels, 4 x 4 rooms, up to 72 doors + 4 stairs). maxS: patterns ~200 s + buildings ~2 x 300 s, +50% (estimated, never measured)"
       }
     ]
   },

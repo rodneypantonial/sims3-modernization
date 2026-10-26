@@ -165,19 +165,22 @@ namespace Ts3Agent
             return null;
         }
 
-        static void Drag(double[] p0, double[] p1, uint dwell)
+        static void Drag(double[] p0, double[] p1, uint dwell) { Drag(p0, p1, dwell, 0u); }
+
+        // mods: Sims3.UI.Modifiers (2 = Ctrl), as SceneMgrWindow forwards them
+        static void Drag(double[] p0, double[] p1, uint dwell, uint mods)
         {
-            UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseMove, (float)p0[0], (float)p0[1], 0u, 0u);
+            UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseMove, (float)p0[0], (float)p0[1], 0u, mods);
             Ticks(dwell);
-            UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseDown, (float)p0[0], (float)p0[1], 1000u, 0u);
+            UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseDown, (float)p0[0], (float)p0[1], 1000u, mods);
             for (int s = 1; s <= 8; s++)
             {
                 double t = s / 8.0;
                 UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseMove,
-                    (float)(p0[0] + (p1[0] - p0[0]) * t), (float)(p0[1] + (p1[1] - p0[1]) * t), 0u, 0u);
+                    (float)(p0[0] + (p1[0] - p0[0]) * t), (float)(p0[1] + (p1[1] - p0[1]) * t), 0u, mods);
                 Ticks(1);
             }
-            UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseUp, (float)p1[0], (float)p1[1], 1000u, 0u);
+            UserToolUtils.ForwardUserToolMouseEvent(UserToolUtils.UserToolMouseEventType.kUserToolMouseUp, (float)p1[0], (float)p1[1], 1000u, mods);
             Ticks(dwell);
         }
 
@@ -197,6 +200,11 @@ namespace Ts3Agent
         // <prefix>-full + GC; sell tool click on every placed opening (missed ones destroyed: fallback_deletes), far wall and
         // the painted tiles repainted with the first EA wall / floor pattern (the CC patterns lose their last user); exit to
         // live mode; mark <prefix>-empty + GC. Cycle c takes the patterns / products from (c-1)*count (wraps).
+        // phases?: ["patterns", "walls", "portals"] (default all; portals needs walls). After the pattern cycles,
+        // building_cycles?: 2 cycles of phase 2 (walls: a levels?: 3 floor building, building?: [lx0, lz0, w, d] or the first
+        // free 16 x 12 / 12 x 12 / 12 x 8 / 8 x 8 home-lot area nearest the centre, split into room_size?: 4 tile rooms; marks
+        // <prefix>w-full / -empty) with phase 3 inside (portals: up to doors?: 72 CC + EA doors on the room grid's x-lines and
+        // stairs?: 2 per level below the top; marks <prefix>p-full / -empty). BuildCcBuildingHandlers.cs, docs/200 §7.
         static Dictionary<string, object> sBccResult;
         static object BuildCcCycle(Args a)
         {
@@ -215,9 +223,14 @@ namespace Ts3Agent
             List<BuildBuyPreset> walls = PatternPresets(true, want, true), floors = PatternPresets(false, want, true);
             List<BuildBuyPreset> eaWall = PatternPresets(true, want, false), eaFloor = PatternPresets(false, want, false);
             List<BuildBuyProduct> opens = NamedProducts(UserToolUtils.BuildBuyProductType.Object, want, true);
-            if (nWall > 0 && (walls.Count == 0 || eaWall.Count == 0)) throw new McpException("no CC (" + walls.Count + ") or EA (" + eaWall.Count + ") wall pattern named like '" + want + "'");
-            if (nFloor > 0 && (floors.Count == 0 || eaFloor.Count == 0)) throw new McpException("no CC (" + floors.Count + ") or EA (" + eaFloor.Count + ") floor pattern named like '" + want + "'");
-            if (nOpen > 0 && opens.Count == 0) throw new McpException("no CC door / window named like '" + want + "'");
+            List<string> phases = new List<string>();
+            if (a.Has("phases")) foreach (object o in a.List("phases")) phases.Add(Convert.ToString(o));
+            else phases.AddRange(new string[] { "patterns", "walls", "portals" });
+            bool doPatterns = phases.Contains("patterns"), doWalls = phases.Contains("walls"), doPortals = phases.Contains("portals");
+            if (doPortals && !doWalls) throw new McpException("phase portals needs phase walls (the doors go on its building)");
+            if (doPatterns && nWall > 0 && (walls.Count == 0 || eaWall.Count == 0)) throw new McpException("no CC (" + walls.Count + ") or EA (" + eaWall.Count + ") wall pattern named like '" + want + "'");
+            if (doPatterns && nFloor > 0 && (floors.Count == 0 || eaFloor.Count == 0)) throw new McpException("no CC (" + floors.Count + ") or EA (" + eaFloor.Count + ") floor pattern named like '" + want + "'");
+            if (doPatterns && nOpen > 0 && opens.Count == 0) throw new McpException("no CC door / window named like '" + want + "'");
             List<object> wallProducts = UserToolUtils.GetProductList(UserToolUtils.BuildBuyProductType.Wall);
             BuildBuyProduct wallStyle = wallProducts != null && wallProducts.Count > 0 ? wallProducts[0] as BuildBuyProduct : null;
             LotLocation centreLoc = new LotLocation();
@@ -231,7 +244,10 @@ namespace Ts3Agent
             nWall = Math.Min(nWall, W);
             nFloor = Math.Min(nFloor, W * (D - 1));  // the last interior row stays EA: its tiles sit under the wall picks
             int z1 = z0 + D;
+            Bld bld = doWalls ? NewBuilding(lot, a, want, dwell, wallStyle, eaFloor, new int[] { x0 - 1, z0 - 1, W + 2, D + 2 }) : null;
+            int bCycles = Math.Max(1, (int)a.Long("building_cycles", 2));
             Dictionary<string, object> r = Util.Obj();
+            r["phases"] = phases.ToArray();
             r["done"] = false;
             r["room"] = new object[] { x0, z0, W, D };
             r["cc_wall_patterns"] = walls.Count;
@@ -263,7 +279,7 @@ namespace Ts3Agent
                     Vector3 c00 = TileCorner(lot, x0, z0), cx = TileCorner(lot, x0 + 1, z0), cz = TileCorner(lot, x0, z0 + 1);
                     Vector3 ex = Minus(cx, c00), ez = Minus(cz, c00);  // 1 m along the lot's x / z
                     Vector3 centre = Plus(Plus(c00, ex, W / 2f), ez, D / 2f);
-                    for (int c = 1; c <= cycles; c++)
+                    for (int c = 1; doPatterns && c <= cycles; c++)
                     {
                         Dictionary<string, object> pc = Util.Obj();
                         perCycle.Add(pc);
@@ -282,7 +298,8 @@ namespace Ts3Agent
                         if (farWall < W && c == 1)
                         {
                             if (wallStyle == null) { r["error"] = "no wall product for the room tool"; return; }
-                            Tool(25u, wallStyle.ProductResourceKey, -1);
+                            Tool(0u, wallStyle.ProductResourceKey, -1);
+                            UserToolUtils.SetUserToolMode(2u);  // room, as BuildController's room button (tool 25 = WallDrag was a guess)
                             Drag(ToPixels(c00.x, c00.z, double.NaN), ToPixels(c00.x + ex.x * W + ez.x * D, c00.z + ex.z * W + ez.z * D, double.NaN), dwell);
                             Ticks(30);
                             farWall = 0;
@@ -381,6 +398,7 @@ namespace Ts3Agent
                         MarkGc(prefix + "-empty");
                         r["cycles_done"] = c;
                     }
+                    if (doWalls) BuildingCycles(bld, bCycles, doPortals, prefix + "w", prefix + "p", seen, r);
                 }
                 catch (Exception e) { r["error"] = DescribeError(e); }
                 finally
