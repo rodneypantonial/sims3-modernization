@@ -124,6 +124,32 @@ Unreachable (different colours, a cached "not routable" verdict) = **fail fast**
 
 **(7) Rank and verify plan.** After B and A: A already caps the hitch; D is the bigger steady-state gain (fewer jobs, also for visible Sims) but has the widest behaviour surface (arrival without a walk, lost encounters, door rules). Order: B -> A -> measure (§5) -> D -> C. Verify: a `verify-shortcut.ts --name unseenfbpre` run per world (BP, IP, SV; another world if it does not fire), counters `unseenfbpre_shortcuts` / `_no_spot` / `_failfast` / `_cancelled` (camera came near), stuck teleported Sims 0, `watchdog`/stuck-log entries for moved Sims 0; then the §6 never-acts-on-seen and not-outside-live checks with D on; then a natural IP + SV pair with `hitch-ab.ts` plus route counts (jobs/s should fall). Effort ~10-16 h + 4-6 game runs; the door-lock and visitor-rule reads in the decompile (~1-2 h) come first.
 
+### 3.6 D-arrive / D-leave: split a route at the view edge (design only)
+
+D (§3.5) needs both ends unseen. Most long routes have one end in view (townies walking to the lot the player watches, household guests leaving). Split them so only the hidden part is skipped and the player still sees the Sim walk in or out.
+
+| Case | Start | Goal | What happens |
+|---|---|---|---|
+| D-arrive | unseen (§2) | in view (on the active lot or near the camera) | hold for the hidden leg's walk time (§3.5 (2), distance start -> hand-off), teleport to a hand-off point H just outside the view near the goal lot, then the game plans only the short last leg H -> goal normally (the Sim walks in on screen) |
+| D-leave | in view | far and unseen | plan and walk a short first leg to a hand-off point H just outside the view in the goal's direction (normal plan, short), then once the Sim passes §2 at H: hold for the remaining walk time (H -> goal) and place it at the goal (§3.5 rules), or plan normally if the goal does not qualify |
+
+**Picking H without a long search.** Candidates, cheapest first, none needs an A\*:
+1. **The goal lot's own arrival points** for D-arrive: `Lot.EntryPoint()` (what the trip shortcuts already use), then the cached SafeSpot spots near it (`SpotVerdicts`, verified routable from the lot edge for the Sim's route profile) [verified, Fixes.cs `ShortcutToLot` / `SafeSpot`]. The game's visitor and car arrivals use the lot's entry / street spots (`Lot.EntryPoint`, `StreetParking` spots) [inferred: read the arrival code (`Sim.CreateAndPlaceSim...`, car arrival `GoToLot` with car) in the decompile before relying on it]. Pick the first candidate that is outside the view (not in the camera frustum by `World.IsPointOnScreen`-style test or the 1 m-sphere frustum test natively, and outside the reach rule `max(80 m, 2 |cam y - target y|)` of §2 rule 5 — the same 80 m rule the trip shortcuts use) and on the goal's side.
+2. **Points along the straight line** from the goal towards the start, stepped out in 10 m steps until outside the view; snapped to a world-graph R node (docs/99: R waypoints are the world graph's nodes; reading the nearest R node is a grid lookup, no search [inferred]) and accepted only if `Route.IsPointRoutable` and the **same flood colour** as the goal (docs/142 §3.2: different colour = no path; same colour still allows a wall between, so H must also be a lot entry or open-ground R node, never a point inside a lot).
+3. D-leave mirrors it: candidates from the start towards the goal; the first one outside the view whose colour equals both the start's and the goal's.
+
+No candidate passes = no shortcut, plan normally.
+
+**Re-check at the hand-off.** D-arrive: camera and household checks at the start, during the hold (each sim-minute) and right before the move: the start or H coming into view cancels the shortcut and the Sim plans normally from where it stands. D-leave: when the Sim reaches H, H must be unseen and the goal still qualify, else the Sim plans the rest normally from H (it already walked the visible leg, so nothing visible is lost).
+
+**Wide or zoomed-out camera.** The reach rule grows with camera height (`2 |cam y - target y|`); when the view covers the start and the goal, or no candidate H lies outside it, nothing is shortcut. A zoomed-out map view (map mode) counts as everything visible [inferred: the camera height reach covers it; verify the map-mode camera height in the test].
+
+**Exclusions** as §3.5 (5): multi-Sim groups and followers, cars, bikes, boats, strollers, carried children / pets, horses, walk-the-point interactions; D-leave also excludes a Sim the player selected or directed (Go Here).
+
+**Expected share [inferred until `unseen-split.json` + the docs/151 route-source buckets give it].** The long world A\* plans (the ones that cost 200 ms - seconds: docs/142 §2, docs/197 §2 own Plan p90 460 ms) are the cross-town trips; their hidden middle leg is removed and replaced by one short local plan (H -> goal or start -> H, typically < 50 m, lot-level search). Local plans on the lot the player watches (sit, eat, use object) stay exactly as today. If, as docs/04 F18/§4 suggest, most of the long-plan time is in world A\* between lots, D-arrive/D-leave remove most of that time for routes with one end in view, while D covers routes with both ends unseen.
+
+**Order.** After D: D-arrive and D-leave reuse D's hold, place, exclusion and door rules and only add the hand-off pick and the second visibility check. Order B -> A -> measure -> D -> D-arrive -> D-leave -> C. D-leave last: it changes the plan of a Sim that starts on screen (a route the player may be watching), so it needs the most visual checking. Effort ~6-10 h on top of D + 3-4 game runs (verify-shortcut per world with `unseenfbarrive` / `unseenfbleave` counters, plus a camera-sweep test: pan the camera along the hand-off area during holds and check the cancel counter).
+
 ## 4. Built (phase B + A)
 
 | Part | Where | Default | Counters |
@@ -180,3 +206,4 @@ Gate to build C1-C4: unseen-waiter waits behind **visible** jobs >= 1 per 10 min
 | C3 + C4 | ~4-6 h | 2 runs |
 | Per-tick budget (§7) if needed | ~1 h | 1 run |
 | D pre-emptive teleport (§3.5): decompile reads (door locks, visitor rules, `DoRoute` callers), build, verify-shortcut per world | ~10-16 h | 4-6 runs |
+| D-arrive + D-leave (§3.6) after D | ~6-10 h | 3-4 runs |
