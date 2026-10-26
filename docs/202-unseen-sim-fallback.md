@@ -288,6 +288,41 @@ Before any timing claim, the probe must show per site:
 
 Gate to build C1-C4: unseen-waiter waits behind **visible** jobs >= 1 per 10 min at >= 300 ms on IP or SV after phase A is on. Gate to ship A/B: §6 tests pass.
 
+### 5.1 Measured unseen share (2026-10-26)
+
+Queue `unseen-split` 2026-10-26 (07:15-07:47 UTC), jobs `bp-unseen-play` (10 min), `bp-unseen-big-crowd` (8 min), `ip-unseen-play` (10 min), all PASS; asi `unseenfb-all` (ts3native 0.36.91) with every `[UnseenFallback]` / `unseenfb*` switch **off** (baseline, nothing cut), release ini + `[UnseenProbe] Enabled=1`. No SV job in this queue. Read with `node tools/harness/unseen-report.ts <job>-native.json` and `node tools/harness/hitch-ab.ts [--causes] <tag>`.
+
+**Class used here** = the probe's (docs/143 §5): outside the frustum (1 m sphere) **and** outside reach `max(80 m, 2 |cam y - target y|)` of camera and target. EA's on-screen byte `+0xC8` was off for 100% / 100% / 94% of the "unseen" updates (BP / crowd / IP), so "EA byte off + outside reach" is the same set within 6% [measured]. The probe has no active-household and no seen-lot test (§2 rules 2, 3), so its unseen share is an **upper bound** for the §2 rule [inferred: Sims on the camera lot or a lot in view but > 80 m away count unseen here, seen there].
+
+| Sim-thread work (ms/s or n, share unseen) [measured] | BP play | BP big crowd | IP play |
+|---|---|---|---|
+| agent updates per pass, visible / unseen | 2.3 / 40.0 | 2.7 / 47.2 | 0.1 / 27.6 |
+| locomotion agent updates, ms/s visible / unseen (Sims + cars) | 9.4 / 66.6 = **87.7%** | 5.6 / 56.4 = **91.0%** | 0.7 / 76.7 = **99.1%** |
+| longest single agent update, visible / unseen | 72 / 168 ms | 58 / 162 ms | 91 / 972 ms |
+| footprint updates ms/s | 89.5% | 87.2% | 98.0% |
+| `Route.Plan` IC calls by follower: count / sim ms (other + car-only) | 92.4% / 96.6% of 25.5 ms/s | 93.0% / 90.8% of 19.7 ms/s | 100% / 100% of 10.5 ms/s |
+| car-only plan ms | 99.1% | 99.3% | 100% |
+| `+0x918` waits inside agent updates (steering + avoidance + other), by **waiter** | 84.4% | 91.7% | 98.9% |
+| all `+0x918` waits incl. class 2 (outside an agent update: route ICs, plans, script), by waiter | 28.6% unseen, 66.1% outside, of 78 ms/s | 27.7% / 69.8% of 59 ms/s | 49.1% / 50.4% of 80 ms/s |
+| class flips per second | 2.89 | 1.60 | 0.06 |
+
+All agent times include the probe's own per-agent cost (docs/143 §5): shares, not absolute ms/s. Locomotion + footprint + plans together: 89.9% / 90.9% / 99.1% unseen.
+
+**Hitches by class: not measurable from this queue.** No hitch record carries an agent class. What remains after `hitch-ab.ts` exclusions is short (2.0 / 3.1 / 2.4 profiled minutes: `bp-unseen-play` and `ip-unseen-play` ran the HEAVY samplers, 5.3 / 5.9 min dropped; correctness runs, not timing) [measured]:
+
+| | BP play | BP big crowd | IP play |
+|---|---|---|---|
+| iterations >= 200 / 250 / 300 ms | 1 / 0 / 0 | 0 / 0 / 0 | 23 / 11 / 3 |
+| `--causes` >= 300 | - | - | script `ScriptProxy>Sim` 376, sync `Route_ReplanFromPosition` 327, locomotion 319 |
+| sync plans logged >= 200 ms (`LogFallbackMs` 200) | 0 | 0 | 1 (250-299, `Foreign`, `nojob`; follower class not logged) |
+| longest `route jobs sim waits` | 76 ms | 165 ms | 212 ms |
+
+The only class-tagged length is the longest agent update: every locomotion update >= 100 ms in all three runs belonged to an unseen agent (visible max 58-91 ms) [measured]. So the locomotion-led IP 319 ms iteration and IP's 972 ms update are unseen-led; the share of >= 200/250/300 ms hitches that is unseen is **~90-99% if hitches follow sim ms** [inferred from the ms shares above], not counted per hitch.
+
+**I-202-1 (job follower of a route-job-led wait): not answered.** This queue ran with `OwnJobWait=0`, so no `sim waited N ms behind an own job` lines exist; the waits above are split by waiter, not by the job's follower. Indirect: unseen followers own 92-100% of `Route.Plan` calls and 91-100% of their sim ms, so a job holding `+0x918` is unseen-followed ~9 times in 10 on BP and ~always on IP [inferred: assumes async jobs are in proportion to plan calls]. The class-2 waits (50-70% of all wait ms) are where that join matters most. Close it with `OwnJobWait=1` in an on/off run (`route-ownjob-yield-loop`, §6 "A on route jobs").
+
+**What it means for the 30 / 50 / 70% unseen-share cases** (low / middle / high, used for gain estimates such as §3.5 (6) "if half are unseen"): every measured share of sim-thread routing and locomotion work is above the high case (87.7-99.1% of locomotion ms, 90.8-100% of plan ms). Use **70% as the conservative case** and ~90% as the measured one for BP and IP; the low and middle cases are ruled out for these saves [measured as an upper bound, see the class note]. Gains scale with that: D's "~50 ms/s of `+0x918` hold if half are unseen" (§3.5 (6)) becomes ~70-90 ms/s on BP at the same eligibility [inferred]. Caveats: the §2 rule's lot and household tests can only lower the share; SV is not measured (docs/196's SV stuck-check and job-wait hitches: inferred mostly unseen, §1); IP's camera saw ~0.1 agents per pass, so IP is the far end.
+
 ## 6. Tests
 
 | Test | Job (queue `unseen-fallback.json`) | Pass |
@@ -313,7 +348,7 @@ Gate to build C1-C4: unseen-waiter waits behind **visible** jobs >= 1 per 10 min
 
 | Item | Effort | Game runs |
 |---|---|---|
-| Run `unseen-split.json` (measurement gate) | ~10 min setup | 3 jobs, ~35 min |
+| Run `unseen-split.json` (measurement gate) | done 2026-10-26 (§5.1); per-hitch class and I-202-1 still open (`OwnJobWait=1`) | - |
 | Run `unseen-fallback.json` (smoke + 4 correctness jobs) + triage | ~1 h | ~1.5 h |
 | Natural IP + SV on/off pair, `hitch-ab.ts` verdict | ~30 min | 2 x 2 x 12-30 min |
 | C1-C4 (built 2026-10-26, §3.4.1): run `unseen-fallback-c.json` + triage | ~1 h | ~1.5 h (5 jobs) |
