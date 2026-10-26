@@ -124,6 +124,15 @@ static class UnseenFbTest
         Check(UfPreCore.HandOffAt(0) == UfPreCore.kHandOffGapM && UfPreCore.HandOffAt(n - 1) <= 100f - UfPreCore.kHandOffGapM
             && UfPreCore.HandOffAt(n) > 100f - UfPreCore.kHandOffGapM, "candidates stay kHandOffGapM from both ends");
 
+        // §3.6.4 lot trips: covered kinds unchanged unless unseenfbtriphold; mod subclasses only with unseenfbtrip, always held
+        Check(UfPreCore.TripMode(false, false, false) == 1 && UfPreCore.TripMode(false, true, false) == 1, "covered trip: placed at once as shipped");
+        Check(UfPreCore.TripMode(false, false, true) == 2 && UfPreCore.TripMode(false, true, true) == 2, "covered trip + unseenfbtriphold: held");
+        Check(UfPreCore.TripMode(true, false, false) == 0 && UfPreCore.TripMode(true, false, true) == 0, "mod subclass trip off without unseenfbtrip");
+        Check(UfPreCore.TripMode(true, true, false) == 2, "mod subclass trip with unseenfbtrip: held");
+        Check(UfPreCore.TripScanAssembly("StudentUnionLibrary", "ts3fixes") && !UfPreCore.TripScanAssembly("ts3fixes", "ts3fixes")
+            && !UfPreCore.TripScanAssembly("Sims3GameplaySystems", "ts3fixes") && !UfPreCore.TripScanAssembly("mscorlib", "ts3fixes")
+            && !UfPreCore.TripScanAssembly(null, "ts3fixes"), "scan mod assemblies only");
+
         if (fails > 0) { Console.WriteLine("unseenfb selftest FAILED: " + fails); Environment.Exit(1); }
         Console.WriteLine("unseenfb selftest ok");
     }

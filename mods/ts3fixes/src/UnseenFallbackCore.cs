@@ -63,6 +63,25 @@ namespace Ts3Fixes
             return m < kMinHoldMin ? kMinHoldMin : m > kMaxHoldMin ? kMaxHoldMin : m;
         }
 
+        // docs/202 §3.6.4 lot trips: 0 = no shortcut, 1 = place at once (the trip shortcuts as shipped), 2 = D's walk-time hold, then
+        // place. Kinds the shortcuts already cover (newKind false; their own switch was checked by the caller) keep 1 unless
+        // unseenfbtriphold; kinds they miss (mod subclasses that override the trip's Run) act only with unseenfbtrip, always held.
+        public static int TripMode(bool newKind, bool tripOn, bool holdOn)
+        {
+            if (newKind) return tripOn ? 2 : 0;
+            return holdOn ? 2 : 1;
+        }
+
+        // assemblies scanned for mod subclasses of the trip interactions: not the game's, not the runtime's, not ours
+        static readonly string[] kGameAssemblies = { "mscorlib", "System", "System.Xml", "ScriptCore", "SimIFace", "Sims3GameplaySystems",
+            "Sims3GameplayObjects", "Sims3StoreObjects", "Sims3Metadata", "UI" };
+        public static bool TripScanAssembly(string name, string ours)
+        {
+            if (name == null || name == ours) return false;
+            foreach (string g in kGameAssemblies) if (name == g) return false;
+            return true;
+        }
+
         // interactions whose point is the walk (§3.5 (5)): never shortcut. Matched on the interaction's type full name (nested
         // Definition classes included); every NRaas interaction too (GoHere's own walks, Overwatch/ErrorTrap helpers).
         static readonly string[] kDeny = { "Jog", "Walk", "GoHere", "Stroll", "Sightsee", "Sneak", "Haunt", "Parade", "Chase", "Follow",
