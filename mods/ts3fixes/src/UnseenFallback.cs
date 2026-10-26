@@ -280,6 +280,23 @@ namespace Ts3Fixes
             finally { holds.Remove(id); }
         }
 
+        // docs/202 §3.6.4 lot trips (unseenfbtrip / unseenfbtriphold): D's rules on top of the trip shortcut's own (townie, lot rules,
+        // SafeSpot verdict for `spot`): the Sim's own task in a yielding context, Sim and spot unseen by the camera checks (§2), start
+        // and the destination lot not proven in different flood colours (unknown = allowed, as the shortcuts always were), then the
+        // walk-time hold (UfHold: in transit for our watchdogs and the harness, camera re-checked every sim-minute) and the same
+        // checks again right before the caller places the Sim. false = the caller runs the game's own trip from where the Sim stands.
+        static bool UfTripHold(Sim sim, Lot lot, Vector3 spot)
+        {
+            int[] c = PatchCounters();
+            if (Simulator.CurrentTask != sim.ObjectId || !MayYield()) { c[347]++; return false; }
+            if (UfWhy(sim) != 0 || !UfGoalUnseen(spot)) { c[345]++; return false; }
+            if (UfSameComponent(sim, sim.Position, spot, lot) < 0) { c[346]++; return false; }
+            if (!UfHold(sim, spot, UfPreCore.HoldMinutes((spot - sim.Position).Length())) || sim.HasBeenDestroyed || UfWhy(sim) != 0
+                || !TownieUnseen(sim, null) || !UfGoalUnseen(spot) || LotManager.GetLotAtPoint(spot) != lot) { c[345]++; return false; }
+            c[344]++;
+            return true;
+        }
+
         // phase B (StuckCheckRun): true = deferred (re-armed at the same round, nothing planned)
         static bool UfStuckDefer(object helper, Sim sim)
         {

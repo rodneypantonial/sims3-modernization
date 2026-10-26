@@ -33884,6 +33884,199 @@
     }
   },
   {
+    "id": "unseenfb-trip-far-visit",
+    "bug": "docs/202 §3.6.4: lot trips the trip shortcuts miss still plan the whole cross-town route for townies nobody can see; in this install every community visit runs LynMods VisitCommunityLotLabLecture.Run (overrides VisitCommunityLot.Run, replaces the visit singletons), which skips VisitCommunityLotHook (SV ~2.2, IP ~7.6, BP ~2.8 ms/s of sync plan samples)",
+    "fix": "ts3fixes unseenfbtrip (Fixes.cs VclSubHook0-2 + ShortcutToLot newKind, UnseenFallback.cs UfTripHold): mod subclasses of VisitCommunityLot that override Run get the visit shortcut for instances of the visit singletons, after the D walk-time hold (in transit, camera re-checked each sim-minute, colour refusal), placed at the SafeSpot spot; the mod Run finishes the arrival",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-27): never run. 30 spawned Sims at the farthest community lot (unseen), each loop all get the game community visit to far2 (crowd_visit_lot, player-directed: VisitCommunityLot.Singleton = the mod VisitCommunityLotLabLecture when LynMods University More Shell Entries is installed; the applied log must show VisitCommunityLotLabLecture.Run: ok). Without that mod nothing is patched: unseenfbtrip_runs stays 0 (then add unseenfbtriphold to the arm patches to test the hold through VisitCommunityLotHook). Needs ts3native 0.36.89+ (camera query).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: unseenfbtrip_runs and unseenfbtrip_held / unseenfbtrip_shortcuts grow (or unseenfbtrip_no_spot / _cancelled / _rj_* say why), unseenfbpre_holds grows with them, held Sims show in_transit during the hold and arrive at far2 without a walk, no stuck moved Sim; off arms: the mod Run plans and walks (unseenfbtrip_runs grows, shortcuts not); both: no Overwatch / watchdog reset",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "unseenfbtrip": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_visit_lot",
+          "setup": false,
+          "args": {
+            "lot": "far2"
+          },
+          "waitS": 30,
+          "note": "fire: unseen community visits far -> far2 through the mod subclass",
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 30,
+          "count": {
+            "result": "queued"
+          }
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far",
+            "cancel": true
+          },
+          "waitS": 60,
+          "note": "back to far (ends the visit or the hold)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 30
+      },
+      "maxMinutes": 14
+    }
+  },
+  {
+    "id": "unseenfb-triphold-far-goto",
+    "bug": "docs/202 §3.6.4: the shipped trip shortcuts place an unseen townie on the destination lot at once (no travel time): arrivals come early, and the Sim is never in transit for our detectors",
+    "fix": "ts3fixes unseenfbtriphold (Fixes.cs ShortcutToLot / GoHomeHook / RabbitHoleHook + UnseenFallback.cs UfTripHold): the covered trip kinds hold for the walk time (D rules: own task, camera re-checked each sim-minute, colour refusal, in transit) before the move",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-27): never run. 30 spawned Sims at the farthest community lot, each loop GoToCommunityLot to far2 (crowd_visit_lot how goto: GoToCommunityLotHook, a covered kind). Off arms: the shortcut places them at once (gotocommunity shortcuts grow, unseenfbtrip_held not); on arms: held first (unseenfbtrip_held grows). Needs ts3native 0.36.89+ (camera query).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines; on arms: unseenfbtrip_held grows (or unseenfbtrip_cancelled / _rj_* say why) and unseenfbpre_holds with it, held Sims in_transit; off arms: placed at once; both: no stuck moved Sim, no Overwatch / watchdog reset",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "unseenfbtriphold": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "crowd_visit_lot",
+          "setup": false,
+          "args": {
+            "lot": "far2",
+            "how": "goto"
+          },
+          "waitS": 30,
+          "note": "fire: unseen GoToCommunityLot far -> far2 (covered kind)",
+          "waitUntil": {
+            "quiet": 4000
+          },
+          "minS": 6,
+          "maxS": 30,
+          "count": {
+            "result": "queued"
+          }
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far",
+            "cancel": true
+          },
+          "waitS": 60,
+          "note": "back to far (ends the visit or the hold)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 30
+      },
+      "maxMinutes": 14
+    }
+  },
+  {
     "id": "unseenfb-hold-overwatch",
     "bug": "docs/202 §3.7: a D walk-time hold keeps an unseen Sim standing in the same interaction for up to 2 sim-hours; no stuck detector (NRaas Overwatch V1 Unroutable / Stationary, V2, ErrorTrap, EA stuck check, our watchdog / watchdogidle, harness stuck rule) may reset it or call it stuck for that",
     "fix": "ts3fixes unseenfbpre: holds run in the Sim's own interaction (no plan, no pushed interaction) and are listed in AppDomain ts3fixes.unseenfb.holding; watchdog / watchdogidle and the harness stuck rule (sims_activity in_transit) skip listed Sims; hold capped at 2 sim-hours (< Overwatch V1 pass spacing)",

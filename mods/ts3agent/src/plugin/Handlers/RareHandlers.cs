@@ -19,6 +19,7 @@ namespace Ts3Agent
         {
             Dispatcher.Register("crowd_go", CrowdGo);
             Dispatcher.Register("crowd_do", CrowdDo);
+            Dispatcher.Register("crowd_visit_lot", CrowdVisitLot);
             Dispatcher.Register("kill_sim", KillSim);
             Dispatcher.Register("zombies", Zombies);
             Dispatcher.Register("spawn_traffic", SpawnTraffic);
@@ -646,6 +647,43 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             r["sent"] = sent;
             r["x"] = Util.Round(pos.x); r["z"] = Util.Round(pos.z);
+            return r;
+        }
+
+        // crowd_visit_lot {lot, how?: "visit", autonomous?: false, cancel?: false, max?: 50} (docs/202 §3.6.4): every spawn_sims Sim
+        // queues the game's own lot trip to `lot` (FindLotByName: "far", "far2", "home" or a name), as sim_visit_lot does for one
+        // Sim: VisitCommunityLot.Singleton / VisitLot.Singleton, or with how "goto" GoToCommunityLot / GoToLot. With LynMods
+        // University More Shell Entries installed, VisitCommunityLot.Singleton is its VisitCommunityLotLabLecture (the trip kind the
+        // shortcuts miss, unseenfbtrip). autonomous false = player-directed (skips the autonomous-only visit gates).
+        static object CrowdVisitLot(Args a)
+        {
+            RequireLive();
+            Lot lot = FindLotByName(a.Str("lot"));
+            bool go = string.Equals(a.Str("how", "visit"), "goto", StringComparison.OrdinalIgnoreCase);
+            InteractionDefinition def = go ? (lot.IsCommunityLot ? GoToCommunityLot.Singleton : GoToLot.Singleton)
+                : lot.IsCommunityLot ? VisitCommunityLot.Singleton : VisitLot.Singleton;
+            bool auto = a.Bool("autonomous", false);
+            InteractionPriority pri = new InteractionPriority(auto ? InteractionPriorityLevel.Autonomous : InteractionPriorityLevel.UserDirected);
+            int max = (int)a.Long("max", 50), queued = 0;
+            List<object> sent = new List<object>();
+            foreach (Sim s in SpawnedInWorld())
+            {
+                if (sent.Count >= max) break;
+                try
+                {
+                    if (a.Bool("cancel", false)) s.InteractionQueue.CancelAllInteractions();
+                    bool q = s.InteractionQueue.Add(def.CreateInstance(lot, s, pri, auto, true));
+                    if (q) queued++;
+                    sent.Add(q ? s.FullName : s.FullName + ": not queued");
+                }
+                catch (Exception e) { sent.Add(s.FullName + ": " + e.Message); }
+            }
+            if (sent.Count == 0) throw new McpException("no crowd: spawn_sims first");
+            Dictionary<string, object> r = Util.Obj();
+            r["sent"] = sent;
+            r["queued"] = queued;
+            r["lot"] = lot.Name;
+            r["interaction"] = def.GetType().DeclaringType != null ? def.GetType().DeclaringType.FullName : def.GetType().FullName;
             return r;
         }
 
