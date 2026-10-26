@@ -837,6 +837,16 @@
       "what": "docs/67 §22.5 crash S frame-word mark audit (ts3native 0.36.97)",
       "at": "2026-10-26T10:04:58.129Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-audit"
+    },
+    {
+      "id": "ledger-372",
+      "kind": "ledger",
+      "from": 372,
+      "to": 372,
+      "by": "s3m-ufb-desc-watch",
+      "what": "Crash S chunk descriptor watch and restore (docs/67 §22.6)",
+      "at": "2026-10-26T10:32:49.346Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-desc-watch"
     }
   ]
 }

@@ -16,6 +16,8 @@
 // every stopped mark (GC_notify_event 1, after GC_stop_world, before the final root push) walks the container and
 // checks each state's chain, plus the running task's frames; first 16 mismatches logged; minute line "gc root check:".
 // 0.36.97 (docs/67 §22.5): GrAudit at event 3 (marks complete) checks every rooted frame word's object is marked.
+// 0.36.98 (docs/67 §22.6): the audit splits unmarked words by block stamp (this cycle = EA keeps the block); GrDescWatch at
+// event 1 checks every container, current and pooled chunk's last word against EA's descriptor; RestoreDesc=1 rewrites it.
 
 static const DWORD GR_BUCKETS = 101;
 static const DWORD* g_grDesc = (const DWORD*)(uintptr_t)0x011F424C;  // EA's arena chunk descriptor (0xE695E8), selftest: a fake
@@ -287,6 +289,99 @@ static char GrObj(DWORD p, DWORD* start, int* kind) {
     return *(const DWORD*)(h + 0x1C + off) & bit ? 'M' : '-';
 }
 
+static DWORD GrStamp(DWORD p) {  // block stamp (hdr +0x18, GC_gc_no at the last allocation or mark clear); caller holds SEH
+    const DWORD* bot = (const DWORD*)(uintptr_t)g_mx.top[p >> 22];
+    return *(const DWORD*)(uintptr_t)(bot[(p >> 12) & 0x3FF] + 0x18);
+}
+static LONG g_grWindow;
+
+// --- docs/67 §22.6: chunk descriptor watch at every stopped mark (event 1) ---
+// The 5th Crash S (0.36.97) had its frames' chunk ending in 0 instead of [0x11F424C]: the collector then marks that chunk
+// by descriptor 0 (length 0) and frees what only its frames hold. A frame never covers the last word (0xD71900 and the
+// method-entry bump 0xE563B2 keep frames below end = chunk + 0x7FC), so writing the descriptor back is safe; done before
+// GC_initiate_gc (0xE4C2A0) reads the write-watch bits, so the chunk is rescanned in this stopped mark.
+static LONG g_grDescChecks, g_grDescBadEv1, g_grDescPool, g_grDescFixed, g_grDescLines;
+static int g_grRestoreDesc;
+static DWORD* g_grPool = (DWORD*)(uintptr_t)0x011EE508;  // EA's chunk pool: sentinel node, node {next, prev, chunk}
+
+static DWORD GrDescAt(DWORD chunk) {  // address of chunk's last word (block size from its header); caller holds SEH
+    const DWORD* bot = (const DWORD*)(uintptr_t)g_mx.top[chunk >> 22];
+    return chunk + *(const DWORD*)(uintptr_t)bot[(chunk >> 12) & 0x3FF] * 4 - 4;
+}
+
+// Yielded frames (state +0x140 = deepest saved depth, cells at +0x3C + 4*depth: cell +0 RuntimeMethod, +0x20 arena base)
+// inside chunk c: "Method base+size" each, '*' when the frame ends at the chunk's end (docs/130 §10.5)
+static void GrCellsText(char* d, int room, DWORD state, DWORD c, DWORD end) {
+    int n = 0;
+    d[0] = 0;
+    __try {
+        const int depth = state ? (int)((const DWORD*)(uintptr_t)state)[0x140 / 4] : -1;
+        for (int i = 0; i <= depth && i < 64; i++) {
+            const DWORD* cell = (const DWORD*)(uintptr_t)((const DWORD*)(uintptr_t)state)[0x3C / 4 + i];
+            if (!cell) continue;
+            const DWORD rm = cell[0], base = cell[0x20 / 4];
+            if (base < c + 0xC || base >= end) continue;
+            const DWORD size = *(const WORD*)(uintptr_t)(rm + 0x38);
+            char m[100];
+            FbName(m, sizeof(m), *(const DWORD*)(uintptr_t)(rm + 8));
+            GrAp(d, room, &n, "%s%d:%s %08lX+%lX%s", n ? ", " : "", i, m, base, size, base + size >= end ? "*" : "");
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { GrAp(d, room, &n, " unreadable"); }
+    if (!n) GrAp(d, room, &n, "none");
+}
+
+static void GrDescOne(DWORD state, DWORD c) {  // caller holds SEH
+    g_grDescChecks++;
+    const DWORD at = GrDescAt(c), v = *(const DWORD*)(uintptr_t)at, want = *g_grDesc;
+    if (v == want) return;
+    g_grDescBadEv1++;
+    if (!state) g_grDescPool++;
+    if (g_grDescLines < 8) {
+        g_grDescLines++;
+        const DWORD* w = (const DWORD*)(uintptr_t)at;
+        char m[120] = "pool", cells[400];
+        if (state) FbName(m, sizeof(m), ((const DWORD*)(uintptr_t)state)[0]);
+        GrCellsText(cells, sizeof(cells), state, c, ((const DWORD*)(uintptr_t)c)[1]);
+        Log("gc desc watch: collection %ld: chunk %08lX ends in %08lX (want %08lX)%s, state %08lX (method %s), top %08lX end %08lX, "
+            "words before %08lX %08lX %08lX; saved frames in it (depth:method base+size, * = ends at end) %s",
+            g_grGcs, c, v, want, g_grRestoreDesc ? ", restored" : "", state, m, ((const DWORD*)(uintptr_t)c)[0],
+            ((const DWORD*)(uintptr_t)c)[1], w[-3], w[-2], w[-1], cells);
+    }
+    if (g_grRestoreDesc) *(DWORD*)(uintptr_t)at = want, g_grDescFixed++;
+}
+
+// every chunk of every container state, of the current state and in EA's pool
+static void GrDescWatch(const DWORD* tbl) {
+    DWORD state = 0;
+    __try {
+        for (DWORD b = 0; tbl && b < GR_BUCKETS; b++) {
+            int depth = 0;
+            for (const DWORD* nd = (const DWORD*)(uintptr_t)tbl[b]; nd && depth < 65536; nd = (const DWORD*)(uintptr_t)nd[0], depth++) {
+                int nc, kind;
+                DWORD bad;
+                state = nd[1];
+                if (!state || GrBlock(state, &kind) == 'F' || GrChainBad(state, &nc, &bad)) continue;
+                for (const DWORD* c = (const DWORD*)(uintptr_t)((const DWORD*)(uintptr_t)state)[0x13C / 4]; c; c = (const DWORD*)(uintptr_t)c[2])
+                    GrDescOne(state, (DWORD)(uintptr_t)c);
+            }
+        }
+        state = *g_curState;
+        int nc, kind;
+        DWORD bad;
+        if (state && GrInTable(tbl, state) != 1 && GrBlock(state, &kind) != 'F' && !GrChainBad(state, &nc, &bad))
+            for (const DWORD* c = (const DWORD*)(uintptr_t)((const DWORD*)(uintptr_t)state)[0x13C / 4]; c; c = (const DWORD*)(uintptr_t)c[2])
+                GrDescOne(state, (DWORD)(uintptr_t)c);
+        state = 0;
+        const DWORD sent = *g_grPool;
+        int n = 0;
+        for (const DWORD* nd = sent ? (const DWORD*)(uintptr_t)((const DWORD*)(uintptr_t)sent)[0] : NULL; nd && (DWORD)(uintptr_t)nd != sent && n < 4096;
+             nd = (const DWORD*)(uintptr_t)nd[0], n++)
+            if (nd[2]) GrDescOne(0, nd[2]);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (++g_grAuditFaults <= 4) Log("gc desc watch: collection %ld: read fault at state %08lX", g_grGcs, state);
+    }
+}
+
 static void GrAuditLine(const char* why, DWORD state, DWORD chunk, DWORD at, DWORD val, int kind) {
     if (g_grAuditLines >= 16) return;
     g_grAuditLines++;
@@ -327,8 +422,12 @@ static int GrAudit() {
                     for (DWORD at = chunk + 8; at < c[0]; at += 4) {
                         const DWORD v = *(const DWORD*)(uintptr_t)at;
                         g_grWords++;
-                        if (GrObj(v, &s, &kind) == '-' && kind != 2 && kind != 3)  // 2/3 uncollectable: never swept
-                            g_grUnmarked++, GrAuditLine("frame word to an unmarked object", state, chunk, at, v, kind);
+                        if (GrObj(v, &s, &kind) != '-' || kind == 2 || kind == 3) continue;  // 2/3 uncollectable: never swept
+                        // docs/67 §22.6: EA defers the finish past the mark (0xE49DA0 bumps GC_gc_no, 0xE49F10 finishes on a
+                        // later call); every allocation stamps its block with GC_gc_no (0xE4C1E0, new blocks 0xE48FB0) and
+                        // reclaim skips blocks stamped this cycle (0xE500B6, 0xE50182): such a word is not swept now
+                        if (GrStamp(v) == *g_mx.gcNo) g_grWindow++;
+                        else g_grUnmarked++, GrAuditLine("frame word to an unmarked object", state, chunk, at, v, kind);
                     }
                 }
             }
@@ -345,6 +444,7 @@ static void __cdecl GrNotify(int ev) {
         if (!g_grTid) g_grTid = me;
         else if (me != g_grTid && ++g_grOffThread <= 4) Log("gc root check: collection %ld on thread %lu (first collector %lu)", g_grGcs + 1, me, g_grTid);
         GrOnGc();
+        GrDescWatch(GrTable());  // docs/67 §22.6: before GC_initiate_gc reads the dirty bits
     }
     if (ev == 3) GrAudit();  // top of GC_finish_collection: marks complete, nothing reclaimed yet (docs/199 §2)
     if (g_grNext) g_grNext(ev);
@@ -354,13 +454,17 @@ static void GrLogCounters() {
     if (!g_grNext) return;
     Log("gc root check: collections %ld (task running %ld, other thread %ld), states max %ld, chunks max %ld, mismatches %ld", g_grGcs,
         g_grGcsInTask, g_grOffThread, g_grStatesMax, g_grChunksMax, g_grMismatch);
-    Log("gc frame audit: marks %ld, frame words %ld, unmarked %ld, chunks not marked %ld, descriptors overwritten %ld, read faults %ld",
-        g_grAudits, g_grWords, g_grUnmarked, g_grChunkUnmarked, g_grDescBad, g_grAuditFaults);
+    Log("gc frame audit: marks %ld, frame words %ld, unmarked %ld (block stamped before this cycle: swept), window %ld (block stamped this "
+        "cycle: EA keeps it), chunks not marked %ld, descriptors overwritten %ld, read faults %ld",
+        g_grAudits, g_grWords, g_grUnmarked, g_grWindow, g_grChunkUnmarked, g_grDescBad, g_grAuditFaults);
+    Log("gc desc watch: chunk checks %ld, bad descriptors %ld (pool %ld), restored %ld (RestoreDesc=%d)", g_grDescChecks, g_grDescBadEv1,
+        g_grDescPool, g_grDescFixed, g_grRestoreDesc);
 }
 
 // After ApplyMemExp: chains whatever the GC_notify_event store (or the pointer, if init already ran) holds.
 static bool ApplyGcRootCheck(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"GcRootCheck", L"Enabled", 0, ini)) { Log("gc root check disabled (Enabled=0)"); return false; }
+    g_grRestoreDesc = GetPrivateProfileIntW(L"GcRootCheck", L"RestoreDesc", 0, ini) ? 1 : 0;  // docs/67 §22.6
     static const u8 kStore[6] = {0xC7, 0x05, 0x60, 0x43, 0x23, 0x01};  // mov [GC_notify_event], imm32 (0xD7E62A)
     u8* site = (u8*)(uintptr_t)0x00D7E62A;
     DWORD* slot = (DWORD*)(uintptr_t)0x01234360;
@@ -369,6 +473,6 @@ static bool ApplyGcRootCheck(const wchar_t* ini) {
     if (Readable(slot, 4) && *slot) g_grNext = (GrNotifyFn)(uintptr_t)*slot, ok = Write(slot, &mine, 4);
     else if (Matches(site, kStore, 6)) g_grNext = (GrNotifyFn)(uintptr_t)*(const DWORD*)(site + 6), ok = Write(site + 6, &mine, 4);
     if (!ok) { g_grNext = NULL; Log("SKIP gc root check: GC_notify_event store differs"); return false; }
-    Log("OK   gc root check: GC_notify_event chained (next %08lX)", (DWORD)(uintptr_t)g_grNext);
+    Log("OK   gc root check: GC_notify_event chained (next %08lX), RestoreDesc=%d", (DWORD)(uintptr_t)g_grNext, g_grRestoreDesc);
     return true;
 }

@@ -93,8 +93,11 @@ static void TestGcRoots() {
     const LONG faults0 = g_grAuditFaults;
     assert(GrAudit() == 0 && g_grWords > 0);
     A[5] = H + 0xA00;  // a frame word to an object nobody marked: swept while held
-    const LONG um0 = g_grUnmarked;
+    hdr[0][0x18 / 4] = hdr[1][0x18 / 4] = hdr[2][0x18 / 4] = 5;  // blocks stamped before this cycle (GC_gc_no = dummy = 0)
+    const LONG um0 = g_grUnmarked, win0 = g_grWindow;
     assert(GrAudit() == 1 && g_grUnmarked == um0 + 1);
+    hdr[0][0x18 / 4] = dummy;  // docs/67 §22.6: block stamped this cycle (allocated after the mark): EA keeps it, not a miss
+    assert(GrAudit() == 0 && g_grUnmarked == um0 + 1 && g_grWindow == win0 + 1);
     GrtBit(hdr[0], H + 0xA00, 0x1C);
     assert(GrAudit() == 0);
     D[0x7FC / 4] = 0x00000101;  // a frame value over D's descriptor
@@ -104,6 +107,39 @@ static void TestGcRoots() {
     assert(GrAudit() == 2 && g_grChunkUnmarked >= 1);  // + A's previous-chunk link (A+8) to the unmarked B
     GrtBit(hdr[1], b, 0x1C);
     assert(GrAudit() == 0 && g_grAuditFaults == faults0);  // every walk ran to its end
+
+    // docs/67 §22.6 descriptor watch: S1-S3 chains sound (A, B, C, D), C also in EA's pool; A and C lose their descriptor
+    static DWORD sent[3], pnode[3], cell[9];
+    static u8 rm[0x40];
+    DWORD* poolSave = g_grPool;
+    const DWORD sentVar = (DWORD)(uintptr_t)sent;
+    g_grPool = (DWORD*)&sentVar;
+    sent[0] = (DWORD)(uintptr_t)pnode, pnode[0] = sentVar, pnode[2] = c;
+    *(WORD*)(rm + 0x38) = 0x40, *(u8**)(rm + 8) = meth;
+    cell[0] = (DWORD)(uintptr_t)rm, cell[8] = a + 0x7FC - 0x40;  // S1's saved frame ending at A's end
+    S[0][0x3C / 4] = (DWORD)(uintptr_t)cell;
+    assert(GrAudit() == 0);
+    const LONG chk0 = g_grDescChecks, bad0 = g_grDescBadEv1;
+    GrDescWatch(tbl);
+    assert(g_grDescChecks == chk0 + 5 && g_grDescBadEv1 == bad0);  // A, B, C, D + C in the pool
+    A[0x7FC / 4] = 0, C[0x7FC / 4] = 0;
+    g_grRestoreDesc = 0;
+    GrDescWatch(tbl);
+    assert(g_grDescBadEv1 == bad0 + 3 && g_grDescPool >= 1 && A[0x7FC / 4] == 0);  // A (S1), C (S2), C (pool)
+    char cells[200], wantc[120];
+    GrCellsText(cells, sizeof(cells), (DWORD)(uintptr_t)S[0], a, a + 0x7FC);
+    sprintf_s(wantc, "0:Sims3.Gameplay.Careers.WorkInRabbitHole.InRabbitHole %08lX+40*", a + 0x7FC - 0x40);
+    assert(strstr(cells, wantc));
+    GrCellsText(cells, sizeof(cells), (DWORD)(uintptr_t)S[0], b, b + 0x7FC);
+    assert(!strcmp(cells, "none"));
+    g_grRestoreDesc = 1;
+    const LONG fix0 = g_grDescFixed;
+    GrDescWatch(tbl);
+    assert(g_grDescFixed == fix0 + 2 && A[0x7FC / 4] == fakeDesc && C[0x7FC / 4] == fakeDesc);
+    const LONG bad1 = g_grDescBadEv1;
+    GrDescWatch(tbl);
+    assert(g_grDescBadEv1 == bad1 && g_grDescFixed == fix0 + 2);
+    g_grRestoreDesc = 0, g_grPool = poolSave, S[0][0x3C / 4] = 0;
     hdr[0][0x18 / 4] = 41;  // block stamp for the fault line
 
     C[0] = c + 0x900, GrtBit(hdr[2], d, 0x9C), f[2][4] = a + 0x120;
@@ -133,6 +169,7 @@ static void TestGcRoots() {
     g_mx = mxSave, g_hostPtr = hostSave, g_curState = curSave, g_lgCtx = ctxSave, g_grDesc = descSave;
     g_grLines = 0, g_grGcs = g_grGcsInTask = g_grMismatch = g_grStatesMax = g_grChunksMax = 0;
     g_grAuditLines = 0, g_grAudits = g_grWords = g_grUnmarked = g_grChunkUnmarked = g_grDescBad = g_grAuditFaults = 0;
+    g_grWindow = g_grDescChecks = g_grDescBadEv1 = g_grDescPool = g_grDescFixed = g_grDescLines = 0;
     VirtualFree(heap, 0, MEM_RELEASE);
-    printf("gc roots: container membership, chain checks, frames above top, frame-word mark audit and the fault line on fake structures\n");
+    printf("gc roots: container membership, chain checks, frames above top, frame-word mark audit (stamp split), descriptor watch/restore and the fault line on fake structures\n");
 }
