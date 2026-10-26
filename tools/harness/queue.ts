@@ -2030,7 +2030,7 @@ for (const [n, j] of jobs.entries()) {
       for (const f of fa.fails) { row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f; }
     }
     if (j.minCounters !== undefined) { row.nativeDump = join(OUT, `${queueName}-${date}-${j.id}-native.json`); writeFileSync(row.nativeDump, JSON.stringify({ before: c0, after: c1, maxReset: resetMax && Number(c0?.vfMaxReset) > 0 }, null, 1)); }
-    if (c1?.autshadow?.ledger) {  // [AutShadow] Ledger=1: one line per docs/51 item
+    if (c1?.autshadow?.ledger?.on & 1) {  // [AutShadow] Ledger=1: one line per docs/51 item (block is always exported; on bit 0 = probe ran)
       const lr = ledgerReport(c0, c1, j.run?.profile?.minutes ?? 10);
       row.ledger = lr.lines;
       row.verdict.push(`mono ledger ${lr.ok ? 'ok' : 'INCOMPLETE'}: per-item numbers below the table`);
