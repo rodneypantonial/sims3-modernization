@@ -32,7 +32,7 @@ import { jsonlRows, rowTiming } from './run-verdict.ts'; // cycle with run-verdi
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile'), QUEUE = join(ROOT, 'probe-out', 'queue');
 export const HITCH_MS = 50; // profile-world.ts starts stutter-profile.js with hitchMs 50: faster iterations are not in hitches.jsonl
-export const THRESH = [100, 300, 500, 1000, 2000];
+export const THRESH = [100, 200, 250, 300, 500, 1000, 2000]; // 200/250: noticeable-hitch targets (Rodney 2026-10-26)
 const SKIP_S = 60, SETTLE_S = 15;
 
 type H = Record<string, any> & { t: number; wallMs: number };
@@ -575,7 +575,7 @@ function selfCheck() {
   const s = armStats(a.all);
   // 6900 iterations: p99 rank from the top = 69 > 31 recorded -> bounded; p99.9 rank 6 -> 120 ms; max 1500
   assert.deepEqual(s.p99, { ms: HITCH_MS, bounded: true }); assert.deepEqual(s.p999, { ms: 120, bounded: false });
-  assert.equal(s.max, 1500); assert.deepEqual(s.counts, [31, 1, 1, 1, 0]); assert.equal(s.per10[0], 31 * 600 / 138);
+  assert.equal(s.max, 1500); assert.deepEqual(s.counts, [31, 1, 1, 1, 1, 1, 0]); assert.equal(s.per10[0], 31 * 600 / 138);
   // harness windows: a sampler window over 100-130 s drops 30 rows (QPC 101-130 s) and the hitches in it; a repro step hitch in
   // a kept row leaves the iteration count; a 0-step 1.2 s iteration is a save
   const w = splitRun(rows, [...hs, { t: 150_500, wallMs: 2500, steps: 3 }, { t: 160_500, wallMs: 1200, steps: 0 }], undefined,
