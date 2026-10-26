@@ -32370,6 +32370,50 @@
     ]
   },
   {
+    "id": "ccn-load-mark",
+    "bug": "docs/200 §12: address-space cost per installed CC item at load, by owner, never measured",
+    "fix": "measuring only (docs/200 §12)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-26): never run. Same steps in every cc-count-load job (no CC, cc-1k-v2, cc-2k-v2, real CC), so the arms differ only by the installed set: lead-in, mark ccn-loaded, ~3 min idle in live mode, forced GC (gc-before / gc-after marks). Read with node tools/cc-count-report.ts (gc-after sample).",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in: the [MemDiag] self-test runs 30 s after the first world load"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "ccn-loaded"
+        },
+        "waitS": 135,
+        "note": "idle in live mode to ~3 min after the window start"
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "forced GC: gc-before / gc-after marks"
+      }
+    ]
+  },
+  {
     "id": "makeup-cc-cycle",
     "bug": "docs/200 §9: memory per worn CC makeup (face composite textures rebuilt per Sim) never measured",
     "fix": "measuring only (docs/200 §9)",
