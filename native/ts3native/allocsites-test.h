@@ -164,7 +164,9 @@ static DWORD WINAPI AstStress(void* arg) {
     }
     return 0;
 }
+static HANDLE g_astReady;
 static DWORD WINAPI AstFirstEntry(void* ev) {  // waits, then enters a hook for the first time
+    SetEvent(g_astReady);  // past the loader's thread init (static TLS block from the process heap), in our own code
     WaitForSingleObject((HANDLE)ev, INFINITE);
     VirtualFree(AstCallReserve(1 << 20), 0, MEM_RELEASE);
     return 0;
@@ -436,9 +438,14 @@ static void TestAllocSites() {
         assert(g_astPebAcq && g_astPebRel);
         for (int lockKind = 0; lockKind < 2; lockKind++) {
             HANDLE ev = CreateEventW(NULL, TRUE, FALSE, NULL);
+            g_astReady = CreateEventW(NULL, TRUE, FALSE, NULL);
             HANDLE t = CreateThread(NULL, 0, AstFirstEntry, ev, 0, NULL);
-            assert(ev && t);
-            Sleep(20);  // the thread is through its start-up before the lock is taken
+            assert(ev && g_astReady && t);
+            // the thread is through its start-up before the lock is taken: LdrpAllocateTls takes the process heap lock in
+            // the new thread (crashreport.cpp thread_local), so a fixed Sleep(20) failed on a loaded CI runner (not the hook)
+            const DWORD rw = WaitForSingleObject(g_astReady, 30000);
+            assert(rw == WAIT_OBJECT_0);
+            CloseHandle(g_astReady);
             if (lockKind) HeapLock(GetProcessHeap()); else g_astPebAcq();
             SetEvent(ev);
             const DWORD w = WaitForSingleObject(t, 3000);
