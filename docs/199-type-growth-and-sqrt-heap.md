@@ -86,7 +86,34 @@ The act vs observe pair runs as two loads: a grown heap never shrinks, so an in-
 
 ## 7. Results
 
-Not run. (Fill in: TypeGrowth pass cost and verdict on the player budget; top growing classes and holders; SqrtHeapLimit limit vs 352 MB floor, forced collections and hitches on vs observe, largest-free cost.)
+Queue run 2026-10-26 00:02-01:02 UTC, asi da4bd7ca90e2 (0.36.81), BP, repro `live-cc-cycle`, one load per job (results `docs/data/results/2026-10-26-queue-mem-exp.md`). Only Error 12 effects (address space) count as gains. Fields with `?` in `diag: mem` are unvalidated (`big`, `eaDir`, `gcHeap`, `gcFree`, `gcN`); `big` agrees with the validated `diag: memory at mark` walk line. `gcsize: live=` (mark-bit popcount) is selftest-checked only.
+
+**Jobs [measured].** `bp-cc-typegrowth` FAIL and `bp-cc-sqrtheap-observe` FAIL: the same repro failure at cycle 1 `buy_object` (~9-10 min, profiler 195 / 194 of 900 s): the inventory refused 4 of 25 pool products; both started before fix ea8cbfb8 (00:17 UTC). `bp-cc-sqrtheap-on` PASS. `bp-cc-smallheap` FAIL on the job check only (`gcsize ... grewMB=[1-9]` 0 lines: the rule never grew, see below); no crash, all 3 cycles done.
+
+**Per cycle (gc-after of each mark, MB) [measured].**
+
+| Job | mark | free | big | priv | eaDir? | miCom | gcHeap? |
+|---|---|---|---|---|---|---|---|
+| sqrtheap-on (352) | load | 1694 | 1565 | 1589 | 173 | 67 | 353 |
+| | cycle 1 live-full / -empty / inv-empty | 1546 / 1560 / 1563 | 1419 / 1419 / 1419 | 1812-1820 | 187-188 | 112-113 | 360 |
+| | cycle 2 | 1477 / 1493 / 1471 | 1371 (all) | 1863-1892 | 187-205 | 124-129 | 360 |
+| | cycle 3 | 1464 / 1465 / 1474 | 1339 (all) | 1885-1892 | 184-188 | 131 | 360 |
+| | end (t=1200 s) | 1333 | 1211 | 1896 | 185 | 128 | 360 |
+| smallheap (160) | load | 1829 | 1773 | 1421 | 174 | 62 | 194 |
+| | cycle 1 | 1693 / 1717 / 1710 | 1647 / 1644 / 1647 | 1629-1641 | 184-192 | 108-109 | 200 |
+| | cycle 2 | 1634 / 1647 / 1659 | 1578 / 1576 / 1552 | 1686-1702 | 191-207 | 120 | 200 |
+| | cycle 3 | 1640 / 1644 / 1636 | 1552 (all) | 1706-1712 | 190-195 | 125 | 200 |
+| | end | 1509 | 1408 | 1712 | 192 | 131 | 200 |
+
+Largest free drops every cycle, shrinking steps: on -146 (load to cycle 1, includes first play), -48, -32; small -126, -95, 0; then both lose another ~130-145 MB between the last mark (t~1005 s) and the end sample (cause not read). Removal (`-empty`, `gc-after`) gives back 0-25 MB of free and never any largest-free block: what the cycles take stays.
+
+**Small start heap vs 352 MB [measured, one load each, load-to-load noise ~30 MB on big].** Heap 194 -> 200 MB vs 353 -> 360 MB (-160 MB). Load: free +135, big +208 MB; end: free +176, big +197 MB. Expansions: 160 -> 193 -> 196 -> 200 by the game's own growth path (rule `grewMB` 0 in every line). Forced collections: `gcsize forced` sum 46 vs 12; profiler `gcForced` 75 vs 48, forced ms 5430 vs 3815 (+42%). GC-led hitch iterations (gc >= half of a >= 100 ms iteration) 25 vs 25; GC >= 300 ms in one iteration 10 vs 9, max 371 vs 336 ms. `hitch-ab.ts`: only 1.4 / 1.9 non-repro minutes (stress run), p99 144 / 159, max 408 / 364 ms: no usable natural-play read. Failed expansion: no line with `forced > 0` and heap < limit. **Verdict: `InitialHeapMB=160` is the first measured Error 12 lever here: ~160 MB of address space and ~200 MB of largest free block back, with ~1.5x forced collections and no more GC-led hitches in this run.** Next: repeat both arms (second load each) and a natural-play hitch read before a default change.
+
+**SqrtHeapLimit on vs observe.** Live managed heap is only L = 80-93 MB (`gcsize live`), so M = L + sqrt term stays below the floor: limit = 352.0 in every line of both jobs (160.0, max 165.4 in smallheap). Mode 1 never grew the heap: on = observe in effect (heap 360, gcMs per cycle mean 587 vs 580). No gain to read; the rule only matters with a floor below L + extra. docs/66's "~209 MB live" was heap minus free (includes unswept garbage), not marked bytes [measured contradiction].
+
+**TypeGrowth [measured].** 40 passes, all during load (gc 2-45); then no `typegrowth:` line for the ~96 later cycles (gcN 45 -> 141), cause open (a census fault swallowed by `MxOnGc`'s `__except` without a log line, or `tyMode` reset [inferred]; `tyFaults` not captured). Cost per pass: census median 46 ms with ~36 K objects, 2.2-8.1 s once the world is loaded (540-900 K objects), graph 57-234 ms: far over any player budget; GC count at load end 45 vs ~330 in the other jobs. No cycle data, so no class growing across cycles. End of load, largest targets: `Vector2[]` 583 KB (held by `List<T>`, `DesireCurve`), `ObjectGuid[]` 347 KB (held by `List<T>` <- `DreamNodeInstance`), `Int32[]` 321 KB; ranks are load growth, not leaks.
+
+**Destroyed-but-alive (`memsus alive`) [measured].** Rises ~+4-8 per cycle and does not fall: on 0 -> 5 -> 14 -> 23 -> 31 (end, freed 124), small 4 -> 10 -> 16 -> 22 -> 25; top types are game objects (`Sim`, `CarUsed1`, `Diploma`, `PhoneSmart`, plants), not CC. Tens of objects: no measurable address-space share [inferred].
 
 ## 8. Not built
 
