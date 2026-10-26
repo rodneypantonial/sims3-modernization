@@ -152,6 +152,75 @@ static u8 UfSphereUnseen(const float* s) {
     }
     return 1;
 }
+// docs/202 §3.5 (1): the game's flood colours of the world graph R near a point, for D's same-component test (ts3fixes UfPre).
+// R = world+0x54 (world = the RoutingWorld_Get slot 0x11D9128): w, h, chunk offsets +0x08, records +0x0C, size +0x10, colours
+// built +0x14, per-chunk first colour index +0x18/+0x1C, one signed colour byte per waypoint +0x28/+0x2C [verified, docs/99
+// §1.2/§1.4/§1.8, the reads of EoColour]; record +1 flags (bits 0-4 type), +3 / +4 offset in the chunk in 0.125 m; chunk
+// c = cz * w + cx, 32 m, from the world origin [world+0x964]+0xB4 / +0xB8 [inferred from docs/99 §1.1 and steerro-test's
+// world-origin reads: the first query logs R and the origin once, check it in game]. Colours ignore walls, doors, locks and
+// portals (lot-side, not in R) and water links [verified, docs/142 §3.2/§3.4]: different colours = no land path; the same
+// colour proves nothing about doors (ts3fixes adds the lot-side proof and refuses locked doors).
+// A point's colour: every coloured waypoint (colour >= 0; type 0xE = -1 never floods) within kUfColR m in its chunk and the 8
+// around it; -2 = none or no R, -3 = several colours (ambiguous: unknown). Codes after 3 (x) and 5 (z): 7 = store as A
+// (1 = one colour), 8 = B has A's colour (1 = same), 9 = B's colour differs from A's (1 = proven different). Unknown = 0.
+static u8* const* g_ufWorldSlot = (u8* const*)(uintptr_t)0x011D9128;  // selftest: a fake slot
+static const float kUfColR = 12.0f;
+static int g_ufColA = -2;
+static bool g_ufColLogged;
+static int UfColourAt(float x, float z) {
+    int found = -2;
+    __try {
+        const u8* world = *g_ufWorldSlot;
+        if (!world) return -2;
+        const u8* R = world + 0x54;
+        const u8* wm = *(const u8* const*)(world + 0x964);
+        const DWORD w = *(const DWORD*)R, h = *(const DWORD*)(R + 4);
+        const DWORD* off = *(const DWORD* const*)(R + 8);
+        const u8* rec = *(const u8* const*)(R + 0xC);
+        const DWORD size = *(const DWORD*)(R + 0x10);
+        const DWORD* first = *(const DWORD* const*)(R + 0x18);
+        const DWORD nFirst = (DWORD)(*(const DWORD* const*)(R + 0x1C) - first);
+        const signed char* col = *(const signed char* const*)(R + 0x28);
+        const DWORD nCol = (DWORD)(*(const signed char* const*)(R + 0x2C) - col);
+        if (!wm || !R[0x14] || !off || !rec || !first || !col || w - 1 >= 1024 || h - 1 >= 1024) return -2;
+        const float ox = *(const float*)(wm + 0xB4), oz = *(const float*)(wm + 0xB8);
+        if (!g_ufColLogged) {
+            g_ufColLogged = true;
+            Log("unseenfb colour: R %lux%lu, %lu waypoints coloured, origin (%.1f, %.1f)", w, h, nCol, ox, oz);
+        }
+        const int cx = (int)floorf((x - ox) / 32.0f), cz = (int)floorf((z - oz) / 32.0f);
+        for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++) {
+                const int qx = cx + dx, qz = cz + dz;
+                if (qx < 0 || qz < 0 || qx >= (int)w || qz >= (int)h) continue;
+                const DWORD c = (DWORD)qz * w + (DWORD)qx;
+                if (off[c] + 2 > size || c >= nFirst) continue;
+                const u8* ch = rec + off[c];
+                const DWORD n = *(const unsigned short*)ch;
+                for (DWORD i = 0; i < n; i++) {
+                    const DWORD ro = ((const unsigned short*)(ch + 2))[i];
+                    if (off[c] + ro + 5 > size) continue;
+                    const u8* r = ch + ro;
+                    const float px = ox + qx * 32.0f + r[3] * 0.125f - x, pz = oz + qz * 32.0f + r[4] * 0.125f - z;
+                    if (px * px + pz * pz > kUfColR * kUfColR || first[c] + i >= nCol) continue;
+                    const int k = col[first[c] + i];
+                    if (k < 0) continue;
+                    if (found == -2) found = k;
+                    else if (found != k) return -3;
+                }
+            }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return -2; }
+    return found;
+}
+static u8 UfColourMsg(int code) {
+    const bool xz = (g_ufQSet & 5) == 5;
+    g_ufQSet = 0;
+    const int k = xz ? UfColourAt(g_ufQ[0], g_ufQ[2]) : -2;
+    if (code == 7) return (g_ufColA = k) >= 0 ? 1 : 0;
+    if (g_ufColA < 0 || k < 0) return 0;
+    return (code == 8) == (k == g_ufColA) ? 1 : 0;
+}
+
 static u8 UfCamMsg(DWORD lo, DWORD hi) {
     const int code = (int)(hi >> 16 & 0xFF);
     float f;
@@ -161,6 +230,7 @@ static u8 UfCamMsg(DWORD lo, DWORD hi) {
         g_ufQSet |= 1u << (code - 3);
         return 1;
     }
+    if (code >= 7 && code <= 9) return UfColourMsg(code);
     if (code != 6) return 0;
     const bool all = g_ufQSet == 7;
     g_ufQSet = 0;

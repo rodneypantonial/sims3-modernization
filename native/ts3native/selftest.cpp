@@ -13547,6 +13547,7 @@ int main() {
     TestLockFastPath();
     TestUnseen();
     TestUfCam();
+    TestUfColour();
     TestUnseenThrottle();
     TestUnseenThrottle2();
     TestUnseenDiag();
