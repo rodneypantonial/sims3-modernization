@@ -71,7 +71,7 @@ struct MxState {
 static MxState* g_mxs;  // VirtualAlloc'd (not a GC root region: no heap pointers kept)
 
 // settings
-static int g_tgEvery = 1, g_tgTopK = 8;
+static int g_tgEvery = 1, g_tgTopK = 8, g_tgGraphEvery = 10;
 static double g_tgRankMin = 100.0, g_tgDecay = 0.15;  // Cork RRT defaults (rank threshold 100, f = 15%)
 static double g_shCPerMB = 0.0005;                    // MemBalancer c, as GC-time fraction per MB of extra heap
 static DWORD g_shFloor = 352u << 20, g_shCeil = 1024u << 20, g_shMinExtra = 16u << 20, g_shStepBlocks = 32 * 256;
@@ -86,6 +86,12 @@ static volatile LONGLONG g_shGcUs;  // GC time since the last completed collecti
 static volatile DWORD g_shLimit;    // bytes, 0 = no limit computed yet
 static DWORD g_shLastLog, g_shGrowKBSince, g_shForcedSince;
 static LONG g_mxPass, g_tgPassN;
+
+// a fault aborts the pass (no line); the first few are logged so a silent stop shows (docs/199 §7.1)
+static void MxFault(const char* where) {
+    const LONG n = ++ts3native_counters.tyFaults;
+    if (n <= 8) Log("typegrowth: pass fault in %s (gc=%lu, faults=%ld)%s", where, *g_mx.gcNo, n, n == 8 ? ", not logged again" : "");
+}
 
 static int MxPopcnt(DWORD x) { return (int)__popcnt(x); }
 
@@ -128,15 +134,30 @@ static u64 MxMarkedBytes() {
 
 // ---- class resolution: vtable -> klass, accepted only when klass's runtime info (+0xB8: u16 max domain id, vtables
 // from +4) holds this vtable [verified I-123-28]. Every read is checked against a page-readability cache.
+static LONG g_mxQueries;  // VirtualQuery calls (host bench)
 static u8* g_mxPage;  // 2 bits per 4 KB page: 0 unknown, 1 readable, 2 not
+// One VirtualQuery fills the whole region's pages: per-page queries cost ~7 us each in the game (4,600 regions) and
+// non-vtable first words (pointers, ints, floats) spread over most of the 4 GB, so the census paid 2-8 s per pass
+// (docs/199 §7.1); now at most one query per region touched.
+static int MxQueryRegion(DWORD p) {
+    MEMORY_BASIC_INFORMATION mbi;
+    DWORD lo = p, hi = p + 1;
+    g_mxQueries++;
+    int st = 2;
+    if (VirtualQuery((const void*)(uintptr_t)(p << 12), &mbi, sizeof(mbi))) {
+        st = mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) ? 1 : 2;
+        lo = (DWORD)((uintptr_t)mbi.BaseAddress >> 12), hi = lo + (DWORD)(mbi.RegionSize >> 12);
+        if (hi > (1u << 20) || hi <= lo) hi = 1u << 20;
+        if (lo > p || hi <= p) lo = p, hi = p + 1;
+    }
+    for (DWORD q = lo; q < hi; q++) g_mxPage[q >> 2] = (u8)((g_mxPage[q >> 2] & ~(3 << ((q & 3) * 2))) | (st << ((q & 3) * 2)));
+    return st;
+}
 static bool MxReadable(DWORD a, DWORD n) {
+    if (!n || a + n - 1 < a) return false;  // wraps past 4 GB: runtime info 0xFFFFFFFF faulted every pass after load (§7.1)
     for (DWORD p = a >> 12; p <= (a + n - 1) >> 12; p++) {
-        const int sh = (p & 3) * 2;
-        int st = (g_mxPage[p >> 2] >> sh) & 3;
-        if (!st) {
-            st = Readable((const void*)(uintptr_t)(p << 12), 4096) ? 1 : 2;
-            g_mxPage[p >> 2] = (u8)(g_mxPage[p >> 2] | (st << sh));
-        }
+        int st = (g_mxPage[p >> 2] >> ((p & 3) * 2)) & 3;
+        if (!st) st = MxQueryRegion(p);
         if (st != 1) return false;
     }
     return true;
@@ -310,8 +331,10 @@ static void MxTypeGrowth(LONG gcNo) {
     for (int i = 0; i < s.nCls; i++) MxRank(s.cls[i], g_tgDecay);
     const double cenMs = MxMs(t0);
     QueryPerformanceCounter(&t1);
-    MxPickTargets(g_tgTopK);
-    __try { MxGraph(); } __except (EXCEPTION_EXECUTE_HANDLER) { k.tyFaults++; }
+    // the points-from graph only every TypeGrowthGraphEvery-th pass (0 = never): it walks every word of every live object
+    const bool graph = g_tgGraphEvery > 0 && (g_tgPassN + 1) % g_tgGraphEvery == 0;
+    MxPickTargets(graph ? g_tgTopK : 0);
+    __try { MxGraph(); } __except (EXCEPTION_EXECUTE_HANDLER) { MxFault("graph"); }
     // one hop more for arrays: an array class that holds most of a target becomes a target of its own (List<T> -> T[])
     const int base = s.nTg;
     for (int t = 0; t < base && s.nTg < MX_TOPK * 2; t++) {
@@ -330,7 +353,7 @@ static void MxTypeGrowth(LONG gcNo) {
     }
     if (s.nTg > base) {
         for (int t = 0; t < base; t++) s.cls[s.tg[t].cls].target = -1;  // second pass: only the new array targets
-        __try { MxGraph(); } __except (EXCEPTION_EXECUTE_HANDLER) { k.tyFaults++; }
+        __try { MxGraph(); } __except (EXCEPTION_EXECUTE_HANDLER) { MxFault("graph"); }
         for (int t = 0; t < base; t++) s.cls[s.tg[t].cls].target = t;
     }
     const LONG grUs = UsSince(t1), allUs = UsSince(t0);
@@ -444,12 +467,12 @@ static void MxOnGc() {
             MxTypeGrowth(gcNo);
             L = (double)g_mxs->markedBytes;
         }
-    } __except (EXCEPTION_EXECUTE_HANDLER) { k.tyFaults++; }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { MxFault("census"); }
     const LONG walk0 = UsSince(t0);
     if (sh) {
         __try {
             if (L < 0) L = (double)MxMarkedBytes();
-        } __except (EXCEPTION_EXECUTE_HANDLER) { k.tyFaults++, L = -1; }
+        } __except (EXCEPTION_EXECUTE_HANDLER) { MxFault("marked bytes"), L = -1; }
         if (L >= 0) MxSqrtOnGc(L, gcNo, UsSince(t0) - walk0);
     }
     InterlockedExchangeAdd64(&g_shGcUs, -(LONGLONG)UsSince(t0));  // our walk is not GC work
@@ -505,6 +528,7 @@ static bool ApplyMemExp(const wchar_t* ini) {
     g_tgEvery = GetPrivateProfileIntW(L"MemDiag", L"TypeGrowthEvery", 1, ini);
     g_tgTopK = Clamp(GetPrivateProfileIntW(L"MemDiag", L"TypeGrowthTopK", 8, ini), 0, MX_TOPK);
     g_tgRankMin = MxIniDouble(L"MemDiag", L"TypeGrowthRankMin", 100.0, ini);
+    g_tgGraphEvery = Clamp(GetPrivateProfileIntW(L"MemDiag", L"TypeGrowthGraphEvery", 10, ini), 0, 1000);
     g_shCPerMB = MxIniDouble(L"GC", L"SqrtC", 0.0005, ini);
     g_shFloor = (DWORD)Clamp(GetPrivateProfileIntW(L"GC", L"InitialHeapMB", 256, ini), 40, 1024) << 20;
     g_shCeil = (DWORD)Clamp(GetPrivateProfileIntW(L"GC", L"SqrtCeilingMB", 1024, ini), 64, 2048) << 20;
@@ -537,8 +561,8 @@ static bool ApplyMemExp(const wchar_t* ini) {
     k.tyMode = tg && g_mxs ? 1 : 0;
     k.sqMode = !sh ? 0 : (sh == 1 && g_mxCoeOrig) ? 1 : 2;
     k.mxReady = (hooked ? 1 : 0) | (g_mxs ? 2 : 0) | (g_mxStepOrig ? 4 : 0) | (g_mxCoeOrig ? 8 : 0);
-    Log("mem experiments: TypeGrowth=%ld (every %d, top %d, rank min %.0f) SqrtHeapLimit=%ld (c=%.6f/MB, floor %lu MB, ceiling %lu MB, min extra %lu MB, step %lu MB) ready=0x%lX",
-        k.tyMode, g_tgEvery, g_tgTopK, g_tgRankMin, k.sqMode, g_shCPerMB, g_shFloor >> 20, g_shCeil >> 20, g_shMinExtra >> 20,
+    Log("mem experiments: TypeGrowth=%ld (every %d, top %d, graph every %d, rank min %.0f) SqrtHeapLimit=%ld (c=%.6f/MB, floor %lu MB, ceiling %lu MB, min extra %lu MB, step %lu MB) ready=0x%lX",
+        k.tyMode, g_tgEvery, g_tgTopK, g_tgGraphEvery, g_tgRankMin, k.sqMode, g_shCPerMB, g_shFloor >> 20, g_shCeil >> 20, g_shMinExtra >> 20,
         g_shStepBlocks / 256, k.mxReady);
     return true;
 }

@@ -7,6 +7,83 @@ static DWORD g_mxtHeap;
 static int __cdecl MxtExpand(DWORD blocks) { g_mxtExpands++, g_mxtHeap += blocks * 4096; return 1; }
 static int __cdecl MxtCoeOrig(DWORD, int) { g_mxtOrigCalls++; return 1; }
 
+// cost of one pass on a game-sized fake heap: 6,000 blocks of 32-byte objects (768k live), 4,000 classes, 30% of the
+// objects with a non-vtable first word spread over the whole 4 GB (the in-game census paid one VirtualQuery per such
+// page, 2-8 s per pass). Target <= ~50 ms per pass without the graph (docs/199 §7.1).
+static void TestMemExpBench() {
+    const DWORD NB = 6000, NC = 4000, CH = 4u << 20;
+    u8* raw = (u8*)VirtualAlloc(NULL, NB * 4096 + CH * 2, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    assert(raw);
+    const DWORD base = ((DWORD)(uintptr_t)raw + CH - 1) & ~(CH - 1);
+    const DWORD nbi = (NB * 4096 + CH - 1) / CH;
+    static DWORD top[1024], invalid = 0xDEAD0000, gcNo = 1, hs, w, bf, incr = 1, dg;
+    static u8 map8[4096];
+    for (int i = 0; i < 4096; i++) map8[i] = (u8)((i >> 2) % 8);
+    DWORD* bis = (DWORD*)VirtualAlloc(NULL, nbi * 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    DWORD* hdr = (DWORD*)VirtualAlloc(NULL, NB * 0xA0, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    DWORD* cl = (DWORD*)VirtualAlloc(NULL, NC * 0x100, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    assert(bis && hdr && cl);
+    memset(top, 0, sizeof(top));
+    static DWORD head;
+    head = 0;
+    for (DWORD b = nbi; b-- > 0;) {
+        DWORD* bi = bis + b * 0x800;
+        bi[0x1000 / 4] = head, bi[0x1008 / 4] = (base >> 22) + b, head = (DWORD)(uintptr_t)bi;
+        top[(base >> 22) + b] = (DWORD)(uintptr_t)bi;
+    }
+    for (DWORD c = 0; c < NC; c++) {  // klass +0xB8 -> runtime info (+0 max domain 0, +4 vtable), vtable +0 -> klass
+        DWORD* k = cl + c * 0x40;
+        k[0xB8 / 4] = (DWORD)(uintptr_t)(k + 0x30), k[0x30] = 0, k[0x31] = (DWORD)(uintptr_t)(k + 0x38), k[0x38] = (DWORD)(uintptr_t)k;
+    }
+    DWORD rng = 12345;
+    auto rnd = [&]() { rng = rng * 1664525u + 1013904223u; return rng; };
+    for (DWORD b = 0; b < NB; b++) {
+        DWORD* h = hdr + b * 0x28;
+        const DWORD blk = base + b * 4096;
+        h[0] = 8, h[3] = 0x10, h[4] = (DWORD)(uintptr_t)map8, ((u8*)h)[0x14] = 1;
+        for (int m = 0; m < 32; m++) h[7 + m] = 0x01010101u;  // every 8-word object start marked
+        ((DWORD*)(uintptr_t)top[blk >> 22])[(blk >> 12) & 0x3FF] = (DWORD)(uintptr_t)h;
+        DWORD* o = (DWORD*)(uintptr_t)blk;
+        for (int i = 0; i < 1024; i += 8) {
+            const DWORD r = rnd();
+            o[i] = r % 10 < 3 ? (rnd() & ~3u) : (DWORD)(uintptr_t)(cl + (r >> 8) % NC * 0x40 + 0x38);
+            for (int j = 1; j < 8; j++) o[i + j] = j & 1 ? base + (rnd() % (NB * 128)) * 32 : rnd();
+        }
+    }
+    MxState* st = (MxState*)VirtualAlloc(NULL, sizeof(MxState), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    u8* pg = (u8*)VirtualAlloc(NULL, 1 << 18, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    const MxAddrs saved = g_mx;
+    MxState* savedS = g_mxs;
+    u8* savedP = g_mxPage;
+    g_mx = {top, &head, &invalid, &gcNo, &hs, &w, &bf, &incr, &dg};
+    g_mxs = st, g_mxPage = pg;
+    double cen[3], gr = 0;
+    LONG q = 0;
+    for (int pass = 0; pass < 3; pass++) {
+        LARGE_INTEGER t0;
+        QueryPerformanceCounter(&t0);
+        const LONG q0 = g_mxQueries;
+        MxCensus();
+        cen[pass] = UsSince(t0) / 1000.0, q = g_mxQueries - q0;
+        for (int i = 0; i < st->nCls; i++) MxRank(st->cls[i], 0.15);
+        if (pass == 2) {
+            QueryPerformanceCounter(&t0);
+            for (int i = 0; i < 8; i++) st->cls[i * 97].last = 0;  // 8 growing classes: the graph has targets
+            MxPickTargets(8);
+            MxGraph();
+            gr = UsSince(t0) / 1000.0;
+        }
+    }
+    printf("mem experiments bench: %llu objects, %d classes, %llu rejects, census %.1f / %.1f / %.1f ms (%ld VirtualQuery), graph %.1f ms\n",
+           st->objs, st->nCls, st->rejects, cen[0], cen[1], cen[2], q, gr);
+    assert(st->nCls == (int)NC && st->objs > NB * 128 * 6 / 10 && st->nTg == 8);
+    assert(q < 5000);         // one query per region, not per page (was ~one per garbage page)
+    assert(cen[2] < 250.0);   // loose: host noise; the printed figure is the measurement
+    g_mx = saved, g_mxs = savedS, g_mxPage = savedP;
+    VirtualFree(st, 0, MEM_RELEASE), VirtualFree(pg, 0, MEM_RELEASE), VirtualFree(raw, 0, MEM_RELEASE);
+    VirtualFree(bis, 0, MEM_RELEASE), VirtualFree(hdr, 0, MEM_RELEASE), VirtualFree(cl, 0, MEM_RELEASE);
+}
+
 static void TestMemExp() {
     static_assert(offsetof(Ts3nCounters, tyMode) == 0x52F0 && offsetof(Ts3nCounters, sqMode) == 0x52F4 &&
                       offsetof(Ts3nCounters, sqForced) == 0x5350 && offsetof(Ts3nCounters, mxSpare) == 0x5354 && sizeof(Ts3nCounters) == 5336 * 4,
@@ -151,7 +228,16 @@ static void TestMemExp() {
         assert(k.tyPasses >= 2 && k.sqGcs >= 2 && k.sqLiveKB == (LONG)(MxMarkedBytes() >> 10) && k.tyFaults == 0);
         k.tyMode = tm, k.sqMode = sm;
     }
+    // runtime info 0xFFFFFFFF (the in-game fault after load, docs/199 §7.1): rejected, no wrap past 4 GB
+    {
+        assert(!MxReadable(0xFFFFFFFFu, 4) && !MxReadable(0xFFFFF000u, 0x2000) && !MxReadable(base, 0));
+        static DWORD klassBad[0x40], vtBad[4];
+        klassBad[0xB8 / 4] = 0xFFFFFFFFu, vtBad[0] = (DWORD)(uintptr_t)klassBad;
+        memset(pg, 0, 1 << 18);
+        assert(MxVt((DWORD)(uintptr_t)vtBad) < 0);
+    }
     g_mxs = savedS, g_mxPage = savedP, g_mx = saved;
     VirtualFree(st, 0, MEM_RELEASE), VirtualFree(pg, 0, MEM_RELEASE), VirtualFree(heap, 0, MEM_RELEASE);
+    TestMemExpBench();
     printf("mem experiments: fake Boehm heap block walk, marked bytes, class census (runtime-info check), Cork ratio rank, points-from holders, square-root limit, collect_or_expand grow / forced / observe ok\n");
 }
