@@ -863,7 +863,11 @@ const CASES: Case[] = [
         const nth = TRIPS > 1 ? ` ${t}` : '';
         leg = `trip out${nth}`;
         // autonomy off for the travellers only: University / future take the active Sim alone, a vacation the household
-        const out = await enterWorld(trip[0], trip[1], home, uni || fut ? 'active' : 'household');
+        // trip 2+ to a vacation world: the game refuses Sims back from a vacation ("still recovering", WentToLocation buff);
+        // clear_recovery drops that buff (STRESS shortcut, not a player flow; alloc-sites 2026-10-26 trip 2 failed on it)
+        const again = t > 1 && trip[0] === 'travel_vacation';
+        if (again && t === 2) checks.push({ name: 'vacation cooldown', status: 'info', why: 'trips 2+ clear the WentToLocation buff (stress shortcut)' });
+        const out = await enterWorld(trip[0], again ? { ...trip[1], clear_recovery: true } : trip[1], home, uni || fut ? 'active' : 'household');
         checks.push(...travelSaveChecks(leg, out.travelEvs));
         if (values.stay) { checks.push({ name: 'stay', status: 'info', why: `staying in ${out.world} (--stay)` }); return { fixes, saves, checks }; }
         if (values['mem-marks']) await mark('away');
