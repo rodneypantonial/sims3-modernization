@@ -2,6 +2,7 @@
 #define TS3NATIVE_NO_DLLMAIN
 #define TS3N_FAULTINJ  // docs/157: the P5 / P5b / P5c fault-injection hooks (p4.cpp, p5.cpp), test builds only
 #include "ts3native.cpp"
+static void TestUfStrict();  // unseenfbc-test.h (docs/202 §3.1.1), run from the uf block
 #include <assert.h>
 #include "savecompress-fake.h"
 #include "snap-fake.h"
@@ -1322,6 +1323,7 @@ static void TestFallback() {
         g_icPlanOrig = FbCapIc;
         printf("stuckcheckcap PROBE (docs/163 §10): marked own START cut at PlanDeadlineMs on the worker, one START per mark ok\n");
     }
+
     // docs/202 [UnseenFallback]: a MARK makes the route's next START a job under ufUs (worker deadline slot open); one START
     // per mark, a mark on another route or with ufMode 0 marks nothing; CUT? answers once; sync deadline choice; job end
     {
@@ -1346,7 +1348,7 @@ static void TestFallback() {
         g_fbSeenCap = g_fbjdSeen = -1;
         assert(Uf(kH1, 1) == 1 && g_ufH == kH1 && Start(kH1) && JobFor(kH1)->uf == 1 && g_ufH == 0);
         WaitReady(kH1);
-        assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 300000 && g_fbjdSeen == 1 && g_pdWkTid == 0 && t_ufJob == 0 && k.ufJobs >= 1);
+        assert(IcPlanHook(out, kH1) == out && g_fbSeenCap == 220000 && g_fbjdSeen == 1 && g_pdWkTid == 0 && t_ufJob == 0 && k.ufJobs >= 1);
         Cancel(kH1);
         Uf(kH1, 2);  // clears whatever the fake IC left
         g_ufCutH = 0;
@@ -1369,14 +1371,16 @@ static void TestFallback() {
         assert(GetOptionHook(kH1, 3, 0x83000000, 1) == 0 && g_ufH == 0);  // other optLo: passed to the game (fake answers 0)
         g_ufCutH = kH1;
         assert(Uf(kH1, 2) == 1 && Uf(kH1, 2) == 0);  // once
-        // sync deadline: ufUs, or a smaller PlanDeadlineMs; exempt (< 0) and none (0) take ufUs
-        assert(UfSyncUs(0) == 300000 && UfSyncUs(-1) == 300000 && UfSyncUs(250000) == 250000 && UfSyncUs(400000) == 300000);
+        // sync deadline: the effective cut (setting 300 - start overrun 80 = 220 ms), or a smaller PlanDeadlineMs; exempt (< 0)
+        // and none (0) take the cut
+        assert(UfSyncUs(0) == 220000 && UfSyncUs(-1) == 220000 && UfSyncUs(250000) == 220000 && UfSyncUs(200000) == 200000 &&
+               UfSyncUs(400000) == 220000 && k.ufEffCutUs[0] == 220000 && k.ufOverP99Us[0] == 80000);
         // player setting clamp: ini and runtime (unseenfbus) values outside [50, 175] ms
         assert(UfClampMs(300) == 300 && UfClampMs(200) == 200 && UfClampMs(175) == 175 && UfClampMs(120) == 175 && UfClampMs(-5) == 175 && UfClampMs(301) == 300 && UfClampMs(5000) == 300);
         k.ufUs = 900000;
-        assert(UfUs() == 300000 && UfSyncUs(0) == 300000 && UfSyncUs(200000) == 200000);
+        assert(UfUs() == 300000 && UfSyncUs(0) == 220000 && UfSyncUs(200000) == 200000);
         k.ufUs = 0;
-        assert(UfUs() == 175000);
+        assert(UfUs() == 175000 && UfEffUs(0) == 95000);  // 175 - 80
         k.ufUs = 300000;
         t_pdHitLast = true;
         u8 res[0x40] = {};
@@ -1392,10 +1396,11 @@ static void TestFallback() {
         AsyncJob fj = {};
         *(DWORD*)fj.result = 2;
         const LONG jc0 = k.ufJobCut, lg0 = k.ufLong;
-        UfJobEnd(&fj, true, 350000);
+        UfJobEnd(&fj, true, 350000, -1, 0);
         assert(fj.ufCut == 1 && k.ufJobCut == jc0 + 1 && k.ufLong == lg0 + 1 && k.ufMaxUs >= 350000);
-        UfJobEnd(&fj, false, 1000);
+        UfJobEnd(&fj, false, 1000, -1, 0);
         assert(fj.ufCut == 0);
+        TestUfStrict();
         k.ufMode = um0, k.ufUs = uu0, k.ufReady = ur0, k.pdReady = pr0;
         g_icPlanOrig = FbCapIc;
         printf("unseen fallback (docs/202): MARK -> job under ufUs, one START per mark, CUT? once, sync deadline, job end ok\n");

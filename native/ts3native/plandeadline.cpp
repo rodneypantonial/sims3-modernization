@@ -275,6 +275,8 @@ static void PdClose(bool ok) {
     if (now < s.dl) return;
     const LONGLONG lateUs = (now - s.dl) * 1000000 / g_qpf.QuadPart;  // a test sets dl = 1 ("already past")
     const LONG us = (LONG)((now - s.t0) * 1000000 / g_qpf.QuadPart), late = lateUs > 0x7FFFFFFF ? 0x7FFFFFFF : (LONG)lateUs;
+    t_pdLastLateUs = late;  // docs/202 §3.1.1 (UfSyncEnd): the overrun and the exits that cut this session
+    t_pdLastMask = (s.capped ? 1u : 0u) | (s.skip[0] ? 2u : 0u) | (s.skip[1] ? 4u : 0u);
     InterlockedIncrement(&k.pdHit);
     if (ok) InterlockedIncrement(&k.pdHitOk);
     InterlockedExchangeAdd(&k.pdHitUs, us);

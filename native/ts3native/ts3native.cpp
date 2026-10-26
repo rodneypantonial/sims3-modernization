@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.93"
+#define TS3NATIVE_VERSION "0.36.94"
 
 typedef unsigned char u8;
 
@@ -2183,7 +2183,12 @@ struct Ts3nCounters {
     LONG ufcMaxWaitUs;                 // +0x5418, longest timed acquire
     LONG ufcNoRoute;                   // +0x541C, C3 timeouts with no route part (0x831530 ran its physics checks unlocked, as rtoNoRoute)
     LONG ufcStale;                     // +0x5420, site asks with no fresh list (older than 1.5 s, or out of live mode: nothing acts)
-    LONG ufcSpare[7];                  // +0x5424, reserved with native-v139 (44 int32)
+    // 0.36.94 (docs/202 §3.1.1, strict DeadlineMs), in the v139 reserve: [0] sync plans, [1] route jobs
+    LONG ufEffCutUs[2];                // +0x5424, effective cut point = setting - overrun budget (never below setting / 2)
+    LONG ufOverP99Us[2];               // +0x542C, overrun budget: largest per-exit p99 of deadline-to-return (floor 30 ms, 80 ms to start)
+    LONG ufLockWaits;                  // +0x5434, marked sync plans that took +0x918 with their deadline while a route job was busy
+    LONG ufLockFail;                   // +0x5438, of those, failed before the search (the deadline passed: "no route", then recovery)
+    LONG ufOverSamples;                // +0x543C, cut plans / jobs learned into the overrun budget
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {139,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -2537,11 +2542,19 @@ static DWORD g_ufH;     // docs/202: route handle of the last UnseenFallback MAR
 static DWORD g_ufCutH;  // docs/202: route handle whose marked plan or job was cut, read once by CUT?
 static __declspec(thread) bool t_ufSess, t_pdHitLast;
 static __declspec(thread) LONG t_ufJob;
+// docs/202 §3.1.1: the last closed session's time past its deadline (us) and the exits that cut it (bit 0 world A*, 1 cell,
+// 2 water), for the overrun budget; t_ufLockFail = this marked sync IC failed a plan at its pre-search +0x918 wait
+static __declspec(thread) LONG t_pdLastLateUs;
+static __declspec(thread) unsigned t_pdLastMask;
+static __declspec(thread) bool t_ufLockFail;
 static bool UfTake(DWORD handle);
 static LONG UfSyncUs(LONG pd);
 static LONG UfUs();
+static LONG UfEffUs(int ctx);
+static int UfLockGate(void* world);  // unseenfbc.cpp: RunPlan, 0 = not gated, 1 = held (release), -2 = fail the plan
+static void UfLockRelease(void* world);
 static void UfSyncEnd(DWORD handle, const u8* out, LONG us);
-static void UfJobEnd(AsyncJob* j, bool capped, LONG us);
+static void UfJobEnd(AsyncJob* j, bool capped, LONG us, LONG lateUs, unsigned mask);
 static u8 UfMsg(DWORD handle, DWORD lo);
 static u8 UfCamMsg(DWORD lo, DWORD hi);
 static bool PdPlanBegin();
@@ -3164,7 +3177,7 @@ static void ServeAsync() {
         // docs/202 [UnseenFallback]: an unseen Sim's route (MARK before START) gets ufUs, or the smaller deadline it already had
         t_ufJob = j->uf && k.ufMode == 1 ? 1 : 0;
         if (t_ufJob) {
-            const LONG ufUs = UfUs();  // unseenfb.cpp: clamped to [175, 300] ms however it was set
+            const LONG ufUs = UfEffUs(1);  // unseenfb.cpp: the setting minus the learned job overrun (docs/202 §3.1.1)
             t_fbCapUs = t_fbCapUs && t_fbCapUs < ufUs ? t_fbCapUs : ufUs;
         }
         t_fbDeadline = t_fbCapUs ? t0.QuadPart + (LONGLONG)t_fbCapUs * g_qpf.QuadPart / 1000000 : 0;
@@ -3217,7 +3230,11 @@ static void ServeAsync() {
         InterlockedExchangeAdd(&k.asyncUs, us);
         Max(&k.asyncMaxUs, us);
         if (capped && !j->probe && !t_kdKind && !t_ufJob) InterlockedIncrement(&k.fbjcCapped);  // docs/163 §10 probe / docs/197 kd cuts: own lines and kdCut
-        if (t_ufJob) UfJobEnd(j, capped, us);  // docs/202: ufCut before J_DONE (set below), counters
+        if (t_ufJob) {  // docs/202: ufCut before J_DONE (set below), counters; §3.1.1 overrun = end - deadline, by exit
+            const LONGLONG lateQ = dl ? t0.QuadPart + (LONGLONG)us * g_qpf.QuadPart / 1000000 - dl : -1;
+            const unsigned mask = (t_fbjdCut[0] ? 1u : 0u) | (t_fbjdCut[1] ? 2u : 0u) | (t_fbjdCut[2] ? 4u : 0u);
+            UfJobEnd(j, capped, us, lateQ < 0 ? -1 : (LONG)(lateQ * 1000000 / g_qpf.QuadPart), mask);
+        }
         t_ufJob = 0;
         Max(j->fb ? &k.fbjcMaxUs : &k.ownJobMaxUs, us);
         if (j->af) Max(&k.afJobMaxUs, us);
@@ -3269,6 +3286,15 @@ static bool StartWorker() {
 
 static u8 RunPlan(void* world, void* edx, int* outList, int* starts, int* goals, DWORD agent, DWORD doPlan, u8* opts,
                   int* out1, int* out2, DWORD guidLo, DWORD guidHi) {
+    // docs/202 §3.1.1: a marked unseen sync plan takes +0x918 with its session's deadline before the wait below; past it the
+    // plan fails before the lock (docs/11 Q5: 0 = the pre-lock "Failed, no blocker" path, as the negative cache answers)
+    if (const int g = UfLockGate(world)) {
+        if (g < 0) return 0;
+        u8 r = 0;
+        __try { r = CallPlan(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi); }
+        __finally { UfLockRelease(world); }
+        return r;
+    }
     const DWORD me = GetCurrentThreadId();
     bool viaWorker = ts3native_counters.workerMode == 1;
     // An async job of this thread still runs (it holds the routing lock and may wait for a managed call only this thread can
@@ -3690,7 +3716,7 @@ static u8* SyncIc(int kind, u8* out, DWORD handle, const float* pt, int why, con
             LARGE_INTEGER t0;
             QueryPerformanceCounter(&t0);
             const bool noCut0 = t_pdNoCut, sess0 = t_ufSess;
-            t_pdNoCut = false, t_ufSess = true, t_pdHitLast = false;
+            t_pdNoCut = false, t_ufSess = true, t_pdHitLast = t_ufLockFail = false;
             u8* r = SyncIc0(kind, out, handle, pt, why, entry, ret, ufDl);
             t_pdNoCut = noCut0, t_ufSess = sess0;
             UfSyncEnd(handle, out, UsSince(t0));

@@ -175,6 +175,36 @@ static int UfcTake(int site, void* lock, DWORD lo, DWORD hi) {
     return -2;
 }
 
+// ---- docs/202 §3.1.1: the pre-search +0x918 wait of a marked unseen sync plan (phase A, not a Sites switch) ----
+// Site: Route_PlanLocked 0x82C6E0 takes Lock_Acquire(world+0x918, &INFINITE [0x1021CF0]) before its search, and our detour
+// (RunPlan) waits for a running job before that [verified, docs/11 addendum 2026-10-12 + RunPlan]. A marked session (t_ufSess)
+// instead takes the lock first through 0x4E16F0's deadline form with the session's own deadline (= the effective cut point:
+// the search floor is the learned overrun budget): taken = the plan runs as the game's under that hold (its acquire inside is
+// recursive, no job can start meanwhile); timed out = RunPlan returns 0 before the lock, the planner's own "Failed, no
+// blocker" path (docs/11 Q5 [verified], the negative cache's answer): nothing of the search ran, nothing is written.
+// GetTickCount deadline: up to ~16 ms late, inside the 30 ms overrun floor.
+static int UfLockGate(void* world) {
+    Ts3nCounters& k = ts3native_counters;
+    const DWORD me = GetCurrentThreadId();
+    if (!t_ufSess || !t_pd.open || k.ufMode != 1 || k.workerMode == 1 || g_inInvoke || me != g_async.owner || !world) return 0;
+    void* const lock = (u8*)world + 0x918;
+    if (lock != g_async.lock || !AsyncBusy()) return 0;
+    const LONGLONG rem = t_pd.dl - PdNow();
+    const LONG ms = rem > 0 ? (LONG)(rem * 1000 / g_qpf.QuadPart) : 0;
+    DWORD dl = ms > 0 ? GetTickCount() + (DWORD)ms : 0;
+    if (ms > 0 && (dl == 0 || dl == INFINITE)) dl = 1;  // GetTickCount wrap: never "try" or "infinite" by accident
+    InterlockedIncrement(&k.ufLockWaits);
+    const DWORD key0 = t_waitKey;
+    t_waitKey = 0x0082C6E0;  // the wait keeps the planner's acquire as its key
+    const LONG r = g_ufcAcq(lock, NULL, &dl);
+    t_waitKey = key0;
+    if (r > 0) return 1;
+    InterlockedIncrement(&k.ufLockFail);
+    t_ufLockFail = true;
+    return -2;
+}
+static void UfLockRelease(void* world) { g_ufcRel((u8*)world + 0x918, NULL); }
+
 // ---- C1: steering obstacle list at 0x9573B7 ----
 static UtListFn g_ufcListNext = (UtListFn)(uintptr_t)UT_LIST;
 static void __cdecl UfcListHook(void* part, void* path, void* vec, DWORD a3, DWORD a4) {

@@ -21,7 +21,8 @@ static void TestUnseenFallbackSites() {
     static_assert(offsetof(Ts3nCounters, ufcMode) == 0x5390 && offsetof(Ts3nCounters, ufcReady) == 0x5398 &&
                       offsetof(Ts3nCounters, ufcTry) == 0x53A8 && offsetof(Ts3nCounters, ufcSeen) == 0x53F8 &&
                       offsetof(Ts3nCounters, ufcMaxWaitUs) == 0x5418 && offsetof(Ts3nCounters, ufcStale) == 0x5420 &&
-                      offsetof(Ts3nCounters, ufcSpare) == 0x5424 && sizeof(Ts3nCounters) == 5392 * 4,
+                      offsetof(Ts3nCounters, ufEffCutUs) == 0x5424 && offsetof(Ts3nCounters, ufOverSamples) == 0x543C &&
+                      sizeof(Ts3nCounters) == 5392 * 4,
                   "counters v139 layout after v138 (docs/registry.md)");
     assert(k.version == 139);
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
@@ -226,4 +227,104 @@ static void TestUnseenFallbackSites() {
     memset(g_ufcRecent, 0, sizeof(g_ufcRecent));
     printf("unseen fallback sites (docs/202 §3.4): list channel, C1/C2 agent rules, timed take held/skipped, one wait per job, C3 states and "
            "C4 placement answer by the running task's Sim ok\n");
+}
+
+// TestUfStrict: docs/202 §3.1.1 strict DeadlineMs: overrun learning per path (p99, floor 30 ms, 80 ms until 20 samples, the
+// largest exit per context), the cut never below setting / 2, UfSyncEnd / UfJobEnd feeding it, and the pre-search +0x918 gate
+// of a marked sync plan (deadline form, timed out = RunPlan answers 0 before the lock, counted as a cut). Fakes only.
+static void TestUfStrict() {
+    Ts3nCounters& k = ts3native_counters;
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    static UfOver save[2][3];
+    memcpy(save, g_ufOver, sizeof(save));
+    const LONG us0 = k.ufUs, mode0 = k.ufMode, wm0 = k.workerMode;
+    auto Reset = [] { memset(g_ufOver, 0, sizeof(g_ufOver)); };
+    auto Feed = [](int ctx, unsigned mask, LONG late, int n) { for (int i = 0; i < n; i++) UfOverNote(ctx, mask, late); };
+    k.ufUs = 300000;
+    Reset();
+    assert(UfEffUs(0) == 220000 && UfEffUs(1) == 220000 && k.ufOverP99Us[0] == 80000);  // start value 80 ms
+    // learned: 30 world A* cuts 40 ms late on the sim -> p99 = the 40-44 ms bucket edge; the job context keeps its start value
+    Feed(0, 1, 40000, 30);
+    assert(UfEffUs(0) == 256000 && k.ufOverP99Us[0] == 44000 && UfEffUs(1) == 220000);
+    // a context takes its largest exit; under 20 samples max(80 ms, the largest sample)
+    Feed(0, 2, 120000, 5);
+    assert(UfEffUs(0) == 180000 && k.ufOverP99Us[0] == 120000);
+    Reset();
+    Feed(0, 4, 10000, 3);
+    assert(UfEffUs(0) == 220000);  // few samples, all small: 80 ms
+    // floor 30 ms
+    Reset();
+    Feed(1, 1, 2000, 30);
+    assert(UfEffUs(1) == 270000 && k.ufOverP99Us[1] == 30000);
+    // p99: one outlier in 100 does not move it
+    Reset();
+    Feed(1, 1, 20000, 99), Feed(1, 1, 290000, 1);
+    assert(UfEffUs(1) == 270000);
+    // the cut never goes below setting / 2 (300 -> 150, 175 -> 87.5)
+    Reset();
+    Feed(1, 4, 250000, 30);
+    assert(UfEffUs(1) == 150000);
+    k.ufUs = 175000;
+    assert(UfEffUs(1) == 87500);
+    k.ufUs = 300000;
+    // nothing learned without an exit or when in time
+    Reset();
+    const LONG s0 = k.ufOverSamples;
+    UfOverNote(0, 0, 90000), UfOverNote(1, 1, -1);
+    assert(k.ufOverSamples == s0 && !g_ufOver[0][0].n && !g_ufOver[1][0].n);
+    // UfSyncEnd learns the closed session's overrun by exit; UfJobEnd the job's
+    u8 res[0x40] = {};
+    *(DWORD*)res = 2;
+    t_pdHitLast = true, t_pdLastMask = 2, t_pdLastLateUs = 60000;
+    UfSyncEnd(0x26000001, res, 280000);
+    assert(g_ufOver[0][1].n == 1 && g_ufOver[0][1].maxUs == 60000 && !t_pdLastMask && !t_pdHitLast && g_ufCutH == 0x26000001);
+    g_ufCutH = 0;
+    AsyncJob fj = {};
+    *(DWORD*)fj.result = 2;
+    UfJobEnd(&fj, true, 250000, 50000, 4);
+    assert(g_ufOver[1][2].n == 1 && fj.ufCut == 1);
+
+    // pre-search +0x918 gate (RunPlan)
+    static u8 world[0x1000];
+    const AsyncSlot asyncSave = g_async;
+    const PdSess pdSave = t_pd;
+    const bool sessSave = t_ufSess;
+    g_ufcAcq = UfcFkAcq, g_ufcRel = UfcFkRel;
+    g_async.owner = GetCurrentThreadId(), g_async.lock = world + 0x918, g_async.state = A_RUNNING;
+    k.ufMode = 1, k.workerMode = 0;
+    t_pd.open = true, t_pd.dl = PdNow() + g_qpf.QuadPart / 10;  // 100 ms left
+    t_ufSess = false;
+    const LONG c0 = g_ufcFkCalls, w0 = k.ufLockWaits, f0 = k.ufLockFail;
+    assert(UfLockGate(world) == 0 && g_ufcFkCalls == c0);  // not a marked session
+    t_ufSess = true;
+    static u8 other[0x1000];
+    assert(UfLockGate(other) == 0 && g_ufcFkCalls == c0);  // another world's lock
+    g_async.state = A_IDLE;
+    assert(UfLockGate(world) == 0);  // no job busy: the game's own acquire, nothing to wait for
+    g_async.state = A_RUNNING;
+    // taken within the deadline: held, a finite GetTickCount deadline about 100 ms ahead
+    g_ufcFkR = 1;
+    const DWORD now = GetTickCount();
+    assert(UfLockGate(world) == 1 && g_ufcFkCalls == c0 + 1 && g_ufcFkDl != 0 && g_ufcFkDl != INFINITE &&
+           g_ufcFkDl - now <= 110 && k.ufLockWaits == w0 + 1 && k.ufLockFail == f0 && !t_ufLockFail);
+    // timed out: the plan fails before the lock (RunPlan 0, no release), counted, and UfSyncEnd answers it as a cut
+    g_ufcFkR = -2;
+    const LONG rel0 = g_ufcFkRel;
+    assert(RunPlan(world, NULL, NULL, NULL, NULL, 0, 1, NULL, NULL, NULL, 0, 0) == 0 && k.ufLockFail == f0 + 1 && t_ufLockFail &&
+           g_ufcFkRel == rel0);
+    t_pdHitLast = false;
+    UfSyncEnd(0x26000002, res, 230000);
+    assert(g_ufCutH == 0x26000002 && !t_ufLockFail);
+    g_ufCutH = 0;
+    // deadline already past: a try (deadline 0), never an infinite wait
+    t_pd.dl = PdNow() - 1;
+    assert(UfLockGate(world) == -2 && g_ufcFkDl == 0);
+    t_ufLockFail = false;
+    // restore
+    g_ufcFkR = 1;
+    g_ufcAcq = (LockAcquireFn)(uintptr_t)0x004E16F0, g_ufcRel = (LockReleaseFn)(uintptr_t)0x004E17B0;
+    g_async = asyncSave, t_pd = pdSave, t_ufSess = sessSave;
+    memcpy(g_ufOver, save, sizeof(save));
+    k.ufUs = us0, k.ufMode = mode0, k.workerMode = wm0;
+    printf("unseen fallback strict (docs/202 §3.1.1): overrun p99 per path, floor 30, start 80, cut >= setting / 2, pre-search lock-wait fail ok\n");
 }

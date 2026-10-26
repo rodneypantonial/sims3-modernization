@@ -71,9 +71,58 @@ static bool UfTake(DWORD handle) {
     return UfOn();
 }
 
+// docs/202 §3.1.1 strict DeadlineMs (Rodney 2026-10-26): the whole marked plan or job (its pre-search +0x918 wait included)
+// stays under the setting. The cut point = setting - overrun budget. Per path (ctx 0 sync plan, 1 route job; exit 0 world A*
+// cost stubs, 1 cell A*, 2 water) the budget is the p99 of the measured time from the deadline to the return of plans that
+// exit cut, floor 30 ms; below 20 samples max(80 ms, the largest sample). A context takes the largest of its exits (80 ms
+// with none yet); the cut point never goes below setting / 2.
+// shortcut: one histogram per path for the whole session (no aging); upgrade to a sliding window if loads differ a lot.
+enum { kUfOverBuckets = 76 };                       // 4 ms buckets over 0-300 ms, the last one = 300 ms and more
+static const LONG kUfOverBucketUs = 4000, kUfOverFloorUs = 30000, kUfOverStartUs = 80000;
+static const LONG kUfOverMinN = 20;
+struct UfOver { LONG n, maxUs, hist[kUfOverBuckets]; };
+static UfOver g_ufOver[2][3];  // [ctx][exit]: ctx 0 written on the sim thread only, ctx 1 on the route worker only
+
+static void UfOverNote(int ctx, unsigned mask, LONG lateUs) {
+    if (!(mask & 7) || lateUs < 0) return;
+    const LONG b = lateUs / kUfOverBucketUs < kUfOverBuckets - 1 ? lateUs / kUfOverBucketUs : kUfOverBuckets - 1;
+    for (int e = 0; e < 3; e++) {
+        if (!(mask >> e & 1)) continue;
+        UfOver& o = g_ufOver[ctx][e];
+        o.n++, o.hist[b]++;
+        if (lateUs > o.maxUs) o.maxUs = lateUs;
+    }
+    InterlockedIncrement(&ts3native_counters.ufOverSamples);
+}
+static LONG UfOverP99(const UfOver& o) {
+    if (o.n < kUfOverMinN) return o.maxUs > kUfOverStartUs ? o.maxUs : kUfOverStartUs;
+    const LONG need = o.n - o.n / 100;  // at least 99% of the samples at or below the bucket's upper edge
+    LONG cum = 0, us = o.maxUs;
+    for (LONG b = 0; b < kUfOverBuckets - 1; b++)
+        if ((cum += o.hist[b]) >= need) { us = (b + 1) * kUfOverBucketUs; break; }
+    return us > kUfOverFloorUs ? us : kUfOverFloorUs;
+}
+static LONG UfOverBudget(int ctx) {
+    LONG b = -1;
+    for (int e = 0; e < 3; e++)
+        if (g_ufOver[ctx][e].n) {
+            const LONG p = UfOverP99(g_ufOver[ctx][e]);
+            if (p > b) b = p;
+        }
+    return b < 0 ? kUfOverStartUs : b;
+}
+// the effective cut point of a context (us), published in ufEffCutUs / ufOverP99Us
+static LONG UfEffUs(int ctx) {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG s = UfUs(), b = UfOverBudget(ctx);
+    const LONG eff = s - b < s / 2 ? s / 2 : s - b;
+    k.ufEffCutUs[ctx] = eff, k.ufOverP99Us[ctx] = b;
+    return eff;
+}
+
 // SyncIc: the deadline of a marked sync IC (us), 0 = none of its own (nested in an open session: that one's deadline applies)
 static LONG UfSyncUs(LONG pd) {
-    const LONG uf = UfUs();
+    const LONG uf = UfEffUs(0);
     if (t_pd.open) return 0;
     return pd > 0 && pd < uf ? pd : uf;
 }
@@ -81,15 +130,17 @@ static LONG UfSyncUs(LONG pd) {
 static void UfNote(LONG us) {
     Ts3nCounters& k = ts3native_counters;
     Max(&k.ufMaxUs, us);
-    if (us >= 300000) InterlockedIncrement(&k.ufLong);
+    if (us >= UfUs()) InterlockedIncrement(&k.ufLong);  // strict: the setting, not 300 ms
 }
 
 // SyncIc, after the marked IC: t_pdHitLast from its session's PdClose; a cut plan that still succeeded is not "cut"
 static void UfSyncEnd(DWORD handle, const u8* out, LONG us) {
     Ts3nCounters& k = ts3native_counters;
     InterlockedIncrement(&k.ufSync);
-    const bool cut = t_pdHitLast && *(const DWORD*)out != 1;  // RoutePlanResult type 1 = succeeded
-    t_pdHitLast = false;
+    const bool cut = (t_pdHitLast || t_ufLockFail) && *(const DWORD*)out != 1;  // RoutePlanResult type 1 = succeeded
+    if (t_pdHitLast) UfOverNote(0, t_pdLastMask, t_pdLastLateUs);
+    t_pdHitLast = t_ufLockFail = false;
+    t_pdLastMask = 0;
     if (cut) {
         InterlockedIncrement(&k.ufSyncCut);
         g_ufCutH = handle;
@@ -98,9 +149,11 @@ static void UfSyncEnd(DWORD handle, const u8* out, LONG us) {
 }
 
 // worker, after a marked job's IC (before J_DONE): IcCollect hands ufCut to the CUT? answer
-static void UfJobEnd(AsyncJob* j, bool capped, LONG us) {
+// lateUs = end - deadline (< 0: ended in time), mask = the exits that cut it (bit 0 world A*, 1 cell, 2 water)
+static void UfJobEnd(AsyncJob* j, bool capped, LONG us, LONG lateUs, unsigned mask) {
     Ts3nCounters& k = ts3native_counters;
     InterlockedIncrement(&k.ufJobs);
+    UfOverNote(1, mask, lateUs);
     const bool cut = capped && *(const DWORD*)j->result != 1;
     j->ufCut = cut ? 1 : 0;
     if (cut) InterlockedIncrement(&k.ufJobCut);
@@ -109,10 +162,15 @@ static void UfJobEnd(AsyncJob* j, bool capped, LONG us) {
 
 static void UfLogCounters() {
     const Ts3nCounters& c = ts3native_counters;
-    Log("unseen fallback: mode %ld deadline %ld ms; marks %ld (refused %ld), sync %ld cut %ld, jobs %ld cut %ld, cut answers %ld, "
-        "longest %ld ms, >= 300 ms %ld",
-        c.ufMode, c.ufUs / 1000, c.ufMarks, c.ufMarkRefused, c.ufSync, c.ufSyncCut, c.ufJobs, c.ufJobCut, c.ufCutAsks,
-        c.ufMaxUs / 1000, c.ufLong);
+    Log("unseen fallback: mode %ld deadline %ld ms, cut at %ld ms sync / %ld ms job (overrun p99 %ld / %ld ms: world %ld/%ld "
+        "cell %ld/%ld water %ld/%ld, %ld samples); marks %ld (refused %ld), sync %ld cut %ld (lock waits %ld, lock-wait fails %ld), "
+        "jobs %ld cut %ld, cut answers %ld, longest %ld ms, >= setting %ld",
+        c.ufMode, UfUs() / 1000, UfEffUs(0) / 1000, UfEffUs(1) / 1000, c.ufOverP99Us[0] / 1000, c.ufOverP99Us[1] / 1000,
+        g_ufOver[0][0].n ? UfOverP99(g_ufOver[0][0]) / 1000 : -1, g_ufOver[1][0].n ? UfOverP99(g_ufOver[1][0]) / 1000 : -1,
+        g_ufOver[0][1].n ? UfOverP99(g_ufOver[0][1]) / 1000 : -1, g_ufOver[1][1].n ? UfOverP99(g_ufOver[1][1]) / 1000 : -1,
+        g_ufOver[0][2].n ? UfOverP99(g_ufOver[0][2]) / 1000 : -1, g_ufOver[1][2].n ? UfOverP99(g_ufOver[1][2]) / 1000 : -1,
+        c.ufOverSamples, c.ufMarks, c.ufMarkRefused, c.ufSync, c.ufSyncCut, c.ufLockWaits, c.ufLockFail, c.ufJobs, c.ufJobCut,
+        c.ufCutAsks, c.ufMaxUs / 1000, c.ufLong);
 }
 
 // docs/202 §2.1 camera queries for ts3fixes (rules 3-5 and the teleport goal; sim thread only: script calls). The camera is
