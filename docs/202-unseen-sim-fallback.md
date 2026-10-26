@@ -154,7 +154,7 @@ What runs (`UnseenFallback.cs` `UfPre`, cheapest first):
 | Sim | teen to elder human, not a pet, `TownieUnseen` (standing, no tomb room), not riding / carried / carrying, no `GroupingSituation`, an interaction running, not a `SocialInteraction`, type name not on the deny list (`Jog`, `Walk`, `GoHere`, `Stroll`, `Sightsee`, `Sneak`, `Haunt`, `Parade`, `Chase`, `Follow`, `Wander`, `Leash`, `Patrol`, `Tour`, `Explore`, `Flee`, `Swim`, `Dive`, `Trick`, `Mount`, `Ride`, `Carry`, `Stalk`, every `NRaas*`) | plan normally |
 | route | goal >= 20 m away, no car / boat options, goal lot != the Sim's lot, lot rules above, goal unseen with its lot (`UfGoalUnseen`), outdoor ground goal, caller frame in the helper list, `MayYield` | plan normally |
 | colour | ts3native: start (or its lot's `EntryPoint` when no waypoint is near) and goal (or the goal lot's `EntryPoint`) in one flood colour | different and the route has no water planning: **fail at once** (`FailFast` no path, `UfNotAFailure`, no-retry 1.5 s), 315; unknown: plan normally, 314 |
-| lot side | route profile cacheable, `IsPointRoutable(goal)`, cached SafeSpot verdict "routable" for the goal cell (and the start cell when the Sim is on a lot); a missing verdict costs one `IsPointInLotSafelyRoutable` within SafeSpot's 1-per-tick budget | plan normally, 314 |
+| lot side | route profile cacheable, `IsPointRoutable(goal)`, a "routable" verdict for the goal cell (and the start cell when the Sim is on a lot): from the SafeSpot cache (filled by SafeSpot and the watchdog as before) or from D's own list `SpotVerdicts.PlanOk`. **D never runs a routability plan itself** (fix of risk (a), 2026-10-26): no verdict = this route plans normally (counter 326), and when that normal plan succeeds from off the goal lot it proves the goal cell joins its lot's edge and the start cell can leave its lot [inferred: the path crosses the lot edge], so both cells go into `PlanOk` (counter 327; D-only: SafeSpot and the watchdog never read it; cleared with the lot's verdicts) | not routable: plan normally, 314; none: plan normally, 326 |
 | hold | `UfHold`: Sim id -> end in `AppDomain` `ts3fixes.unseenfb.holding`; `Simulator.Sleep` one sim-minute at a time for `HoldMinutes(distance)` = distance x 1.3 / 2.5 m per sim-minute (min 1, cap 120) [walk speed inferred]; each wake-up: same interaction, not cancelled, no exit reason, not moved, Sim (§2 + `TownieUnseen`) and goal still unseen | give up: plan normally from where it stands, 316 |
 | move | the same checks again in the same tick + `IsPointRoutable(goal)`; `PlaceSim` facing the travel direction (`MovedSims` "unseenfbpre route goal", one `ShortcutLog` line), then the real plan from the goal | plan normally, 316 |
 
@@ -166,9 +166,9 @@ Counters 313 teleports (`unseenfbpre_shortcuts`), 314 no proof (`_no_spot`), 315
 
 Selftests `tools/selftest/unseenfb` (hold minutes, deny list, follow-up callers, in-transit table) and native `TestUfColour`. Repros `unseenfb-pre-far-object` (ABBA loop: 30 Sims at the farthest community lot get `Sit` on a bench of `far2`, the community lot farthest from both the household and `far`; agent `crowd_do`, `crowd_go cancel`) and `unseenfb-hold-overwatch` (holds across two forced Overwatch passes). Queue `tools/harness/queues/unseen-fallback-d.json` (smoke, loop, hold vs detectors, natural verify; dry-run only).
 
-Risks: (a) the first verdict of a goal cell is a full `IsPointInLotSafelyRoutable` plan on the sim thread (lot-level, 1 per tick, cached a sim-day), which can itself be a >= 300 ms hitch once per cell; (b) the hold uses a constant walk speed; (c) arrival skips walk-by encounters and anything on the way (accepted for unseen pairs, §3.5 (5)); (d) one `StackFrame` walk per plan that passed every cheap test.
+Risks: (a) fixed: no sim-thread verdict plans (above); the first eligible route to a new cell is planned normally once; (b) the hold uses a constant walk speed; (c) arrival skips walk-by encounters and anything on the way (accepted for unseen pairs, §3.5 (5)); (d) one `StackFrame` walk per plan that passed every cheap test. Versions: ts3native 0.36.90, ts3fixes 0.1.1 (the build check tells this build apart).
 
-### 3.6 D-arrive / D-leave: split a route at the view edge (design only)
+### 3.6 D-arrive / D-leave: split a route at the view edge (built 2026-10-26 as `unseenfbarrive` / `unseenfbleave`, off, not run: §3.6.1)
 
 D (§3.5) needs both ends unseen. Most long routes have one end in view (townies walking to the lot the player watches, household guests leaving). Split them so only the hidden part is skipped and the player still sees the Sim walk in or out.
 
@@ -193,6 +193,22 @@ No candidate passes = no shortcut, plan normally.
 **Expected share [inferred until `unseen-split.json` + the docs/151 route-source buckets give it].** The long world A\* plans (the ones that cost 200 ms - seconds: docs/142 §2, docs/197 §2 own Plan p90 460 ms) are the cross-town trips; their hidden middle leg is removed and replaced by one short local plan (H -> goal or start -> H, typically < 50 m, lot-level search). Local plans on the lot the player watches (sit, eat, use object) stay exactly as today. If, as docs/04 F18/§4 suggest, most of the long-plan time is in world A\* between lots, D-arrive/D-leave remove most of that time for routes with one end in view, while D covers routes with both ends unseen.
 
 **Order.** After D: D-arrive and D-leave reuse D's hold, place, exclusion and door rules and only add the hand-off pick and the second visibility check. Order B -> A -> measure -> D -> D-arrive -> D-leave -> C. D-leave last: it changes the plan of a Sim that starts on screen (a route the player may be watching), so it needs the most visual checking. Effort ~6-10 h on top of D + 3-4 game runs (verify-shortcut per world with `unseenfbarrive` / `unseenfbleave` counters, plus a camera-sweep test: pan the camera along the hand-off area during holds and check the cancel counter).
+
+#### 3.6.1 As built (ts3fixes `unseenfbarrive`, `unseenfbleave`; static + selftests, no game run)
+
+Same hook, caller-frame rule, Sim rules (`UfPreSim`, standing), car / boat exclusion, hold (`UfHold`, in-transit table) and verdict rule (no sim-thread plan, fill from the normal plan) as D (§3.5.1).
+
+| | D-arrive (`UfArrive`) | D-leave (`UfLeave`) |
+|---|---|---|
+| when | Sim unseen (§2), goal **seen** (`UfGoalUnseen` false), straight distance >= 40 m | Sim seen only through the camera (`SeenButMovable`: camera / household lot, on screen, near a viewer; never the household, held Sims, a seen social partner, out of live mode), goal passes every D goal rule (lot rules, unseen, outdoor ground, routable, verdict), >= 40 m |
+| H | first point from the **goal** towards the Sim | first point from the **start** towards the goal |
+| H rules | every 10 m along the straight line, >= 10 m from both ends: on the street (world lot, never inside a lot), out of view with its lot (`UfGoalUnseen`), outdoor ground, `IsPointRoutable`, same flood colour as the start; the goal (or its lot's entry point) in that colour too | same |
+| skipped leg | start -> H: held for its walk time, then `PlaceSim` at H facing the goal; the real plan H -> goal is returned (walked in view) | H -> goal: the Sim first walks start -> H on its own route (`CreateRoute` + `PlanToPoint(H)` + `DoRoute`, in its own task; `sUfInLeg` keeps our hooks out of that leg), then at H (unseen, within 2 m) is held for the rest and placed at the goal; the real plan from the goal is returned |
+| proofs | start on a lot: verdict for the start cell | goal verdict |
+| falls back | no H / no proof: plan normally (320); seen during the hold: plan normally from the start (316) | no H / no proof: plan normally (322); the leg failed or the Sim is seen at H: plan the rest normally from where it stands (316; the visible part was walked) |
+| counters | 319 hand-offs, 320 no hand-off or proof | 321 teleports, 322 no hand-off or proof |
+
+Shortcuts: H candidates are straight-line points only (no R-node snap, no lot entry or parking spots; upgrade if `_no_spot` stays high); the D-leave leg is a nested `DoRoute` inside the outer `Route.Plan` call of the caller's helper [inferred safe: the outer route is untouched until the plan returns; the leave loop job checks it]. Selftests `tools/selftest/unseenfb` (`SeenButMovable`, hand-off steps). Repros `unseenfb-arrive-home` (far Sims -> a chair on the household lot), `unseenfb-leave-far` (household-lot crowd -> a bench on far2); queue jobs `sv-ufbd-arrive-loop`, `sv-ufbd-leave-loop`, `sv-ufbd-split-verify` (natural, verify-shortcut rule; manual `verify-shortcut.ts --name unseenfbarrive,unseenfbleave`); camera-sweep cancel check by hand during holds.
 
 ### 3.7 Stuck-detector compatibility (required)
 
@@ -224,7 +240,8 @@ Rule (Rodney): a Sim our fallback touches (cut, no-retry answer, deferred stuck 
 | `unseenfbteleport` | `UnseenFallback.cs` | off (`kUnseenFallbackTeleport`) | 307 teleports, 308 no spot |
 | `[UnseenFallback] Enabled=0, DeadlineMs=300` + camera queries (§2.1; selftest `TestUfCam`) | `native/ts3native/unseenfb.cpp`, hooks in `ts3native.cpp` (`SyncIc`, `AsyncStart`, `ServeAsync`, `IcCollect`, `GetOptionHook`), `plandeadline.cpp` (`PdSkip`, `InstallPlanDeadline`) | off; `--ab unseenfb` flips `ufMode` (`+0x5360`) | v138 `ufMode, ufUs, ufReady, ufMarks, ufMarkRefused, ufSync, ufSyncCut, ufJobs, ufJobCut, ufMaxUs, ufLong, ufCutAsks`; one minute line `unseen fallback: ...` |
 | Pure logic | `UnseenFallbackCore.cs` (window, rate limit, posture decisions; `UfPreCore`: hold minutes, deny list, follow-up callers, in-transit table) | - | selftest `tools/selftest/unseenfb` |
-| `unseenfbpre` (D, §3.5.1) | `UnseenFallback.cs` `UfPre` / `UfHold` (in `UfPlan`), `RouteFixes.cs` watchdog skips, ts3native `unseenfb.cpp` colour codes 7-9 (selftest `TestUfColour`) | off (`kUnseenFallbackPre`) | 313-318 (`unseenfbpre_*`), 319-322 reserved |
+| `unseenfbpre` (D, §3.5.1) | `UnseenFallback.cs` `UfPre` / `UfHold` (in `UfPlan`), `RouteFixes.cs` watchdog skips, ts3native `unseenfb.cpp` colour codes 7-9 (selftest `TestUfColour`, 0.36.90) | off (`kUnseenFallbackPre`) | 313-318 (`unseenfbpre_*`), 326 no verdict (normal plan), 327 cells filled from normal plans |
+| `unseenfbarrive` / `unseenfbleave` (§3.6.1) | `UnseenFallback.cs` `UfArrive` / `UfLeave` / `UfHandOff` | off (`kUnseenFallbackArrive`, `kUnseenFallbackLeave`) | 319-322 (`unseenfbarrive_*`, `unseenfbleave_*`) |
 
 Agent names (`patches`): `unseenfb_stuck_deferred`, `unseenfb_stuck_seen`, `unseenfb_marked`, `unseenfb_cut`, `unseenfbteleport_shortcuts`, `unseenfbteleport_no_spot`, `unseenfb_noretry`, `unseenfb_seen`, `unseenfb_refused`, `unseenfb_max_ms`.
 
@@ -273,4 +290,4 @@ Gate to build C1-C4: unseen-waiter waits behind **visible** jobs >= 1 per 10 min
 | C3 + C4 | ~4-6 h | 2 runs |
 | Per-tick budget (§7) if needed | ~1 h | 1 run |
 | D pre-emptive teleport (§3.5): built (§3.5.1); run `unseen-fallback-d.json` + verify-shortcut per world (BP, IP, SV), then the §6 never-acts-on-seen and not-outside-live checks with D on | ~1-2 h triage | 4-6 runs |
-| D-arrive + D-leave (§3.6) after D | ~6-10 h | 3-4 runs |
+| D-arrive + D-leave (§3.6): built (§3.6.1); run the queue jobs + verify-shortcut per world + camera-sweep check | ~1-2 h triage | 3-4 runs |
