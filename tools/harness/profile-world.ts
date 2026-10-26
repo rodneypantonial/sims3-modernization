@@ -271,6 +271,17 @@ if (prof) {
   prof.stdout.on('data', (d: Buffer) => { if (String(d).includes('[ts3prof] stopped early')) profHalted(); });
 }
 const profDone = prof ? new Promise(r => prof.on('exit', r)) : Promise.resolve();
+// Frida 17's Interceptor patches a page as: VirtualProtect RWX, write, VirtualProtect back to RX (gum_memory_patch_code_pages_via_mprotect).
+// Two Frida sessions patching the same page at once race: one sets RX between the other's VirtualProtect and its write, and that write
+// faults (docs/67 §21, Crash R: the profiler's publish hook 0x593590 vs frame-times.js readpair 0x593440 / drain 0x5937B0, page
+// 0x593000). So the side sessions below start only once the profiler is done installing (or gave up, or 30 s passed).
+const profInstalled = prof ? new Promise<void>(r => {
+  let seen = '', done = false;
+  const end = () => { done = true; r(); };
+  const on = (d: Buffer) => { seen += d; if (/\[ts3prof\] hooks installed|NOT PROFILING/.test(seen)) end(); };
+  prof.stdout.on('data', on); prof.stderr.on('data', on); prof.on('exit', end);
+  setTimeout(() => { if (!done) { console.log(`${stamp()} stutter profiler: no install line in 30 s; starting the side sessions anyway`); end(); } }, 30000).unref();
+}) : Promise.resolve();
 // fail fast: the profiler stops itself after -t; one still running 90 s past that is hung, and the run would wait on it forever
 setTimeout(() => { if (prof && prof.exitCode === null && prof.signalCode === null) { console.log(`${stamp()} FAIL: stutter profiler still running 90 s past -t ${secs}; killed (fail-fast guard)`); prof.kill(); } }, (secs + 90) * 1000).unref();
 
@@ -300,6 +311,7 @@ const side = (on: boolean | undefined, file: string, name: string, extra = {}, k
   p.on('exit', r);
   setTimeout(() => { if (p.exitCode === null && p.signalCode === null) { console.log(`${stamp()} FAIL: ${file} still running 90 s past -t ${secs}; killed (fail-fast guard)`); p.kill(); } }, (secs + 90) * 1000).unref();
 }) : Promise.resolve();
+await profInstalled; // no two sessions patching code at once (above)
 const inroomDone = side(values.inroom, 'inroom-reads.js', 'inroom');
 const watchDone = side(values.watchstalk, 'watch-stalk.js', 'watchstalk', values['watchstalk-worker'] ? { worker: true } : {});
 const lr2Done = side(values.livereads2, 'live-reads2.js', 'livereads2');
