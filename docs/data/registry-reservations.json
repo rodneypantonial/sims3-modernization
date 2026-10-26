@@ -817,6 +817,26 @@
       "what": "docs/67 §22.2 crash S static: ArenaGuard, narrowing jobs",
       "at": "2026-10-26T09:05:42.814Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-arena"
+    },
+    {
+      "id": "ledger-370",
+      "kind": "ledger",
+      "from": 370,
+      "to": 370,
+      "by": "s3m-wt-ufbpatch",
+      "what": "Crash S patch host + frame rooting static check (docs/67 §22.3)",
+      "at": "2026-10-26T09:31:09.631Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-wt-ufbpatch"
+    },
+    {
+      "id": "ledger-371",
+      "kind": "ledger",
+      "from": 371,
+      "to": 371,
+      "by": "s3m-ufb-audit",
+      "what": "docs/67 §22.5 crash S frame-word mark audit (ts3native 0.36.97)",
+      "at": "2026-10-26T10:04:58.129Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-audit"
     }
   ]
 }
