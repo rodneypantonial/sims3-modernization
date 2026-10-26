@@ -10,7 +10,7 @@
 // -ph-bulldoze (no later mark), a frozen heartbeat is excused while the game progresses (ts3native.log size, probe /memory
 // commit MB, TS3W.exe working set); 2 GUARD_MS windows without progress, or PHASE_GRACE_MS in all, fail (graceStep).
 import { execFile, execFileSync } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const LIMIT_MS = 60000;
@@ -93,7 +93,8 @@ export function watchGame(onDeath?: () => void) {
     dying = new Promise<void>(() => {});
     // capture before the kill, as the header promises (docs/172 §6)
     const cap = hung ? `\n${await captureHang(hangDir()).catch(e => `hang capture failed: ${e}`)}` : '';
-    console.log(`${stamp()} FAIL: game died at ${stamp(running ? lastBeatAt : now)} (${why})${cap}`);
+    const dmp = running ? `\n${dumpHungGame(why)}` : ''; // probe gone (ECONNREFUSED) or hung: the game gets killed after this
+    console.log(`${stamp()} FAIL: game died at ${stamp(running ? lastBeatAt : now)} (${why})${cap}${dmp}`);
     console.log(`last crash report (crash-ledger triage):\n${lastTriage()}`);
     onDeath?.();
     process.exit(1);
@@ -166,6 +167,7 @@ export function stallGuard(what: string, o: { port?: number; extra?: () => unkno
     const r = stallStep(st, await sampleGame(o.port, o.extra), o.liveOnly);
     if (r) why = `${what}: ${r} for ${Math.round(2 * GUARD_MS / 1000)} s (fail-fast guard)`;
     if (r.startsWith('nothing moved')) why += `; ${await captureHang(hangDir(), { port: o.port }).catch(e => `hang capture failed: ${e}`)}`; // game and probe up: a hang
+    if (r && !r.startsWith('TS3W.exe process gone')) why += `; ${dumpHungGame(`${what}: ${r}`)}`; // hung or probe silent: the caller's failure kills the game
     return why;
   };
 }
@@ -263,6 +265,62 @@ export async function captureHang(dir: string, o: { port?: number; get?: HangGet
   return line;
 }
 
+// ---- Full-memory dump before a kill, no probe needed (docs/201 §15, docs/67 §21: a load deadlocked on a heap/PEB lock left
+// the probe silent and the hang without a stack). Every path that kills a still-running TS3W.exe for a stall, hang or timeout
+// calls dumpHungGame first. Tool: procdump -ma (TS3_PROCDUMP or on PATH), else 32-bit Windows PowerShell calling dbghelp
+// MiniDumpWriteDump (full memory + handles + threads; an x86 dump of the WOW64 game). Dumps go to TS3_DUMP_DIR (default
+// probe-out/dumps, git-ignored: dumps hold personal data, never under docs or committed). One dump per game PID (a second
+// caller for the same hang skips), none when the disk has < 10 GB free, TS3_KILL_DUMP=off turns it off. Synchronous on purpose:
+// callers kill right after it returns. Returns a one-line note for the log.
+export const DUMP_MIN_FREE = 10 * 2 ** 30;
+export const dumpDir = () => process.env.TS3_DUMP_DIR ?? join(import.meta.dirname, '..', '..', 'probe-out', 'dumps');
+const PS32 = 'C:\\Windows\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe';
+
+// what to do (pure, covered by --self-check)
+export function dumpPlan(o: { pid: number | null; freeBytes: number; existing: string[]; procdump: string | null; dir: string; off?: boolean; now?: Date }):
+  { skip: string } | { tool: 'procdump' | 'powershell'; file: string } {
+  if (o.off) return { skip: 'dump off (TS3_KILL_DUMP=off)' };
+  if (!o.pid) return { skip: 'no TS3W.exe running' };
+  if (o.existing.some(f => f.startsWith(`ts3w-${o.pid}-`) && f.endsWith('.dmp'))) return { skip: `already dumped (PID ${o.pid})` };
+  if (o.freeBytes < DUMP_MIN_FREE) return { skip: `disk free ${Math.round(o.freeBytes / 2 ** 30)} GB < 10 GB` };
+  const ts = (o.now ?? new Date()).toISOString().replace(/[-:]/g, '').slice(0, 15);
+  return { tool: o.procdump ? 'procdump' : 'powershell', file: join(o.dir, `ts3w-${o.pid}-${ts}.dmp`) };
+}
+
+const findProcdump = (): string | null => {
+  if (process.env.TS3_PROCDUMP) return existsSync(process.env.TS3_PROCDUMP) ? process.env.TS3_PROCDUMP : null;
+  try { return execFileSync('where', ['procdump'], { timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'] }).toString().split(/\r?\n/)[0].trim() || null; } catch { return null; }
+};
+const gamePid = (image: string): number | null => {
+  try { return Number(/^"[^"]+","(\d+)"/m.exec(execFileSync('tasklist', ['/NH', '/FO', 'CSV', '/FI', `IMAGENAME eq ${image}`], { timeout: 15000 }).toString())?.[1]) || null; } catch { return null; }
+};
+
+export function dumpHungGame(reason: string, o: { pid?: number; image?: string; dir?: string; timeoutMs?: number } = {}): string {
+  const dir = o.dir ?? dumpDir(), timeout = o.timeoutMs ?? 180000;
+  try { mkdirSync(dir, { recursive: true }); } catch { /* statfs below says why */ }
+  let freeBytes = 0, existing: string[] = [];
+  try { const s = statfsSync(dir); freeBytes = s.bavail * s.bsize; existing = readdirSync(dir); } catch { /* no dir: plan skips on 0 free */ }
+  const procdump = findProcdump();
+  const plan = dumpPlan({ pid: o.pid ?? gamePid(o.image ?? 'TS3W.exe'), freeBytes, existing, procdump, dir, off: process.env.TS3_KILL_DUMP === 'off' });
+  const tag = `${stamp()} kill dump (${reason})`;
+  if ('skip' in plan) { console.log(`${tag}: skipped, ${plan.skip}`); return `kill dump skipped: ${plan.skip}`; }
+  const pid = Number(/ts3w-(\d+)-/.exec(plan.file)![1]), t0 = Date.now();
+  let err = '';
+  try {
+    if (plan.tool === 'procdump') execFileSync(procdump!, ['-accepteula', '-ma', String(pid), plan.file], { timeout, stdio: 'ignore', windowsHide: true });
+    else execFileSync(PS32, ['-NoProfile', '-NonInteractive', '-Command', `$ErrorActionPreference='Stop'
+Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;using Microsoft.Win32.SafeHandles;public static class Dh{[DllImport("dbghelp.dll",SetLastError=true)]public static extern bool MiniDumpWriteDump(IntPtr p,uint id,SafeFileHandle f,uint t,IntPtr e,IntPtr u,IntPtr c);}'
+$p=Get-Process -Id ${pid}; $f=[IO.File]::Create('${plan.file.replace(/'/g, "''")}')
+try { if(-not [Dh]::MiniDumpWriteDump($p.Handle,${pid},$f.SafeFileHandle,0x1826,[IntPtr]::Zero,[IntPtr]::Zero,[IntPtr]::Zero)){ throw "MiniDumpWriteDump error $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" } } finally { $f.Close() }`],
+      { timeout, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }); // 0x1826 = FullMemory|HandleData|UnloadedModules|FullMemoryInfo|ThreadInfo
+  } catch (e: any) { err = e?.killed || e?.signal ? `timeout ${Math.round(timeout / 1000)} s` : String(e?.stderr || e?.message || e).trim().split(/\r?\n/)[0]; }
+  let size = 0; try { size = statSync(plan.file).size; } catch { /* none written */ }
+  const line = size && !err ? `kill dump ${plan.tool} ${Math.round(size / 2 ** 20)} MB in ${Math.round((Date.now() - t0) / 1000)} s: ${plan.file}`
+    : `kill dump failed (${plan.tool}: ${err || 'no file'})${size ? `, partial ${plan.file}` : ''}`;
+  console.log(`${tag}: ${line}`);
+  return line;
+}
+
 if (process.argv[1]?.endsWith('game-alive.ts') && process.argv.includes('--self-check')) {
   const assert = (await import('node:assert')).strict;
   const st = { last: null as string | null, misses: 0 }, smp = (mark: string, running = true, answering = true) => ({ running, answering, mark });
@@ -311,6 +369,16 @@ if (process.argv[1]?.endsWith('game-alive.ts') && process.argv.includes('--self-
   assert.equal(deadReason({ running: false, now: 1, lastBeatAt: 1 }), 'TS3W.exe process gone');
   assert.match(deadReason({ running: true, now: 90000, lastBeatAt: 20000 }), /not answering for 70 s \(heartbeat frozen\)/);
   assert.match(deadReason({ running: true, now: 90000, lastBeatAt: 0, error: 'ECONNREFUSED' }), /\(ECONNREFUSED\)/);
+  // kill dump plan: path, procdump vs PowerShell, one per PID, disk floor, off switch
+  const dp = { pid: 4242, freeBytes: 50 * 2 ** 30, existing: [] as string[], procdump: null as string | null, dir: join('probe-out', 'dumps'), now: new Date('2026-10-26T03:04:05Z') };
+  assert.deepEqual(dumpPlan(dp), { tool: 'powershell', file: join('probe-out', 'dumps', 'ts3w-4242-20261026T030405.dmp') });
+  assert.equal((dumpPlan({ ...dp, procdump: 'C:\\t\\procdump.exe' }) as any).tool, 'procdump');
+  assert.match((dumpPlan({ ...dp, existing: ['ts3w-4242-20261026T010000.dmp'] }) as any).skip, /already dumped \(PID 4242\)/);
+  assert.equal((dumpPlan({ ...dp, existing: ['ts3w-42420-20261026T010000.dmp'] }) as any).tool, 'powershell', 'other PID with the same prefix');
+  assert.match((dumpPlan({ ...dp, freeBytes: 9 * 2 ** 30 }) as any).skip, /disk free 9 GB < 10 GB/);
+  assert.match((dumpPlan({ ...dp, pid: null }) as any).skip, /no TS3W\.exe running/);
+  assert.match((dumpPlan({ ...dp, off: true }) as any).skip, /dump off/);
+  assert.match(dumpHungGame('self-check', { image: 'no-such-image-ts3.exe', dir: join((await import('node:os')).tmpdir(), 'ts3-killdump-check') }), /skipped: no TS3W\.exe running/);
   // hang capture against fake probes (fixtures): healthy, dead (refused), hung (never answers)
   const { mkdtempSync, readdirSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os');
   const ring = Buffer.alloc(0x10 + 64 * 32);
