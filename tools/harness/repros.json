@@ -31922,6 +31922,7 @@
     "note": "UNVERIFIED. STRESS (labelled, not a player flow): bb-cc-cycle cut to 2 Buy cycles x 10 objects and 1 Build cycle x 5 objects with one floor repaint, so Build/Buy mode is entered and left 3 times within a 10 min profile. Job must set ccSet (bb_cc_cycle fails with no placeable CCGen product otherwise).",
     "steps": [
       { "cmd": "time", "waitS": 45, "note": "lead-in: the [MemDiag] self-test runs 30 s after the first world load" },
+      { "cmd": "native_mark", "args": { "name": "buy" }, "waitS": 0, "note": "Build/Buy window start (docs/202 §6: C sites count only here)" },
       {
         "cmd": "bb_cc_cycle",
         "args": { "name": "CCGen", "objects": 10, "cycles": 2, "mode": "buy", "prefix": "bb" },
@@ -31929,13 +31930,16 @@
         "until": { "cmd": "bb_cc_cycle", "args": { "result": true }, "all": [{ "path": "done", "equals": true }], "everyS": 3, "maxS": 240 },
         "note": "STRESS: 2 Buy mode cycles x 10 objects"
       },
+      { "cmd": "native_check", "args": { "name": "buy", "require": "ufcTry_0<=0,ufcTry_1<=0,ufcTry_2<=0,ufcTry_3<=0,ufcFake_0<=0,ufcFake_1<=0,ufcFake_2<=0,ufcFake_3<=0" }, "waitS": 0, "note": "no C site acted in Buy mode (window ends <= ~3 s after the cycle: a live-mode try there would also count)" },
+      { "cmd": "native_mark", "args": { "name": "build" }, "waitS": 0, "note": "Build window start" },
       {
         "cmd": "bb_cc_cycle",
         "args": { "name": "CCGen", "objects": 5, "cycles": 1, "skip": 20, "mode": "build", "paint_presets": 1, "prefix": "bbp" },
         "waitS": 5,
         "until": { "cmd": "bb_cc_cycle", "args": { "result": true }, "all": [{ "path": "done", "equals": true }], "everyS": 3, "maxS": 180 },
         "note": "STRESS: 1 Build mode cycle x 5 objects + floor repaint"
-      }
+      },
+      { "cmd": "native_check", "args": { "name": "build", "require": "ufcTry_0<=0,ufcTry_1<=0,ufcTry_2<=0,ufcTry_3<=0,ufcFake_0<=0,ufcFake_1<=0,ufcFake_2<=0,ufcFake_3<=0" }, "waitS": 0, "note": "no C site acted in Build mode" }
     ]
   },
   {

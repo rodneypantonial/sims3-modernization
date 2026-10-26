@@ -153,7 +153,7 @@ import { saveStats } from './save-stats.ts';
 import { matchKnown } from './known-script-errors.ts';
 import { dumpHungGame, GUARD_MS } from './game-alive.ts';
 import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, type FailFast } from './routing-failfast.ts';
-import { checkRequire, parseRequire } from './fixes-require.ts';
+import { checkRequire, flatDelta, parseRequire } from './fixes-require.ts';
 import { parseHitchTasks } from './hitch-tasks.ts';
 import { parseRule } from './frame-lead.ts';
 import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loop.ts';
@@ -505,16 +505,7 @@ export function lastSave(text: string): { result: number; totalMs: number } | nu
 }
 // age-save.ts "HH:MM:SS saved <name>" -> name (checkpoints <name>-dayN, then the final <name>)
 export const savedName = (line: string) => line.match(/^\d\d:\d\d:\d\d saved (\S+)\s*$/)?.[1] ?? null;
-// nativeRequire: every numeric /native field's after - before (arrays as name.i), checked with the fixes-require rules;
-// `*Ready` fields are load-time install flags/masks, so they keep their after value (a delta is always 0: 3 FAILs 2026-10-23)
-export function flatDelta(a: any, b: any): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(b ?? {})) {
-    if (typeof v === 'number' && typeof a?.[k] === 'number') out[k] = /Ready$/.test(k) ? v : v - a[k];
-    else if (Array.isArray(v) && Array.isArray(a?.[k])) v.forEach((x, i) => { if (typeof x === 'number' && typeof a[k][i] === 'number') out[`${k}.${i}`] = x - a[k][i]; });
-  }
-  return out;
-}
+// nativeRequire: flatDelta (fixes-require.ts, shared with the native_mark / native_check repro steps)
 // logRequire: { "<regex>": min lines } over this job's ts3native.log copy; failed rules as text
 export function logFails(text: string, req: Record<string, number>): string[] {
   return Object.entries(req).flatMap(([re, min]) => { const n = text.split(/\r?\n/).filter(l => new RegExp(re).test(l)).length; return n >= min ? [] : [`log /${re}/ ${n} lines (want >= ${min})`]; });

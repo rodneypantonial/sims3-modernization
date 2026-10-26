@@ -73,7 +73,7 @@ import { appendFileSync, closeSync, createWriteStream, existsSync, mkdirSync, op
 import { join, resolve } from 'node:path';
 import { classify } from './shadow-compare-report.ts';
 import { parseArgs } from 'node:util';
-import { checkRequire, numericFields, parseRequire, stepTally } from './fixes-require.ts';
+import { checkRequire, nativeWindowStep, numericFields, parseRequire, stepTally } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
 import { isSetup, runLoop, runStep, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
@@ -437,8 +437,11 @@ const reproFail = async (why: string) => {
   process.exit(1);
 };
 // the note goes into the log line: worst-hitches.ts labels the step's window by its arm ("fire off #3" -> reflect_call off)
+const nativeMarks = new Map<string, any>(); // native_mark / native_check windows (fixes-require.ts nativeWindowStep)
 const reproStep = async (s: any) => {
-  const call = () => s.cmd === 'native_set' ? nativeSet(s.args) : ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : undefined);
+  const call = () => s.cmd === 'native_set' ? nativeSet(s.args)
+    : s.cmd === 'native_mark' || s.cmd === 'native_check' ? nativeWindowStep(s, () => get('native'), nativeMarks)
+    : ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : undefined);
   if (s.pausesClock !== undefined) pauseDeclared = !!s.pausesClock; // the step pauses the clock on purpose until a later step says false
   let r = await call();
   if (s.cmd === 'set_speed') r = await untilUnlocked(call, r, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`),

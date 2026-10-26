@@ -166,14 +166,14 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "note": "Not outside live mode (docs/202 §6): bb-cc-short (Build/Buy placement cycles on the home lot, short form of bb-cc-cycle) with Sites=1 and unseenfbsites on: out of live mode the list is empty (UfWhy kNotLive) or stale, so no site acts. Pass: no crash, ufcFake_0..3 all 0, ufcTry_3 0 (no placement wait answered for anyone). ccSet cc-2k: bb_cc_cycle places only cc-gen products named CCGen (first run 2026-10-26 failed 'no placeable catalogue product named like ccgen' without it, docs/202 §6).",
+      "note": "Not outside live mode (docs/202 §6): bb-cc-short (Build/Buy placement cycles on the home lot, short form of bb-cc-cycle) with Sites=1 and unseenfbsites on: out of live mode the list is empty (UfWhy kNotLive) or stale, so no site acts. Pass: no crash, and the repro's native_check steps: ufcTry_0..3 and ufcFake_0..3 all 0 inside each Build/Buy window (native_mark before the cycle, native_check after it). The whole-job ufcTry_3<=0 rule of the 2026-10-26 runs counted the ~8.5 live-mode minutes after the cycles (C4 28 tries spread over the whole run, all got the lock, 0 fakes; docs/202 §6). ccSet cc-2k: bb_cc_cycle places only cc-gen products named CCGen (first run 2026-10-26 failed 'no placeable catalogue product named like ccgen' without it, docs/202 §6).",
       "asi": "game-copy/ts3native.asi.unseenfb-all13",
       "releaseDefaults": true,
       "save": "Baseline-SV-Spring",
       "ccSet": "game-copy/cc-synth/cc-2k",
       "minCounters": 139,
       "noiseCheck": false,
-      "nativeRequire": "ufcReady>=63,ufcFake_0<=0,ufcFake_1<=0,ufcFake_2<=0,ufcFake_3<=0,ufcTry_3<=0,watchdogs<=0",
+      "nativeRequire": "ufcReady>=63,watchdogs<=0",
       "ini": {
         "UnseenFallback.Sites": 1,
         "ArenaGuard.InitobjFix": 1,
