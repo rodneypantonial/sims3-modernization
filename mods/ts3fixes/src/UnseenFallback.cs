@@ -27,6 +27,7 @@ namespace Ts3Fixes
     {
         static readonly UfLimiter sUf = new UfLimiter();
         static bool sInRoutableCheck;  // inside Sim.IsPointInLotSafelyRoutable (RoutableCacheHook): never marked
+        static bool sUfInLeg;          // D-leave walks its visible leg (UfLeave): plans inside are left to the game
 
         // docs/202 §2; 0 = unseen. GameStates.IsLiveState = in-world substate id 0 (LiveModeState): Build, Buy, CAS and Edit
         // Town are other substates [verified, decompiled].
@@ -174,17 +175,52 @@ namespace Ts3Fixes
         // on a lot with no waypoint near is asked again at its lot's entry point (the lot's street side).
         static int UfSameComponent(Sim sim, Vector3 start, Vector3 dest, Lot goalLot)
         {
-            Lot sl = sim.LotCurrent;
-            if (!UfColourAsk(7, start) && (sl == null || sl.IsWorldLot || !UfColourAsk(7, sl.EntryPoint()))) return 0;
+            return UfColourA(start, sim.LotCurrent) ? UfColourB(dest, goalLot) : 0;
+        }
+        // A = the colour at p (or at its lot's entry point); true = known
+        static bool UfColourA(Vector3 p, Lot lot) { return UfColourAsk(7, p) || (lot != null && !lot.IsWorldLot && UfColourAsk(7, lot.EntryPoint())); }
+        // 1 = p (or its lot's entry point) has A's colour, -1 = proven different, 0 = unknown
+        static int UfColourB(Vector3 p, Lot lot)
+        {
             for (int k = 0; k < 2; k++)
             {
-                Vector3 g = k == 0 ? dest : goalLot.EntryPoint();
+                if (k == 1 && (lot == null || lot.IsWorldLot)) break;
+                Vector3 g = k == 0 ? p : lot.EntryPoint();
                 if (UfColourAsk(8, g)) return 1;
                 if (UfColourAsk(9, g)) return -1;
             }
             return 0;
         }
         static bool UfColourAsk(int code, Vector3 p) { return UfCamAsk(3, p.x) && UfCamAsk(5, p.z) && UfCamAsk(code, 0f); }
+
+        // risk 10c fix: D never runs a sim-thread routability plan to fill a verdict. A cell is proven by the SafeSpot cache
+        // (filled by SafeSpot / the watchdog as before) or by D's own list (SpotVerdicts.PlanOk): a normal plan of a D-eligible Sim
+        // that succeeded from off the goal lot proves the goal cell joins its lot's edge, and the start cell (on its lot) can leave
+        // it [inferred: a path that crosses the lot edge]. PlanOk is read by D only, never by SafeSpot or the watchdog.
+        static bool? UfVerdict(Sim sim, Lot lot, RouteProfile prof, Vector3 pos)
+        {
+            SpotVerdicts v = Verdicts(lot);
+            bool? ok = SpotVerdict(sim, lot, v, prof, pos, false, false, false);
+            if (ok.HasValue) return ok;
+            return v.PlanOk.ContainsKey(KeyOf(prof, pos)) ? (bool?)true : null;
+        }
+        // a D path skipped for a missing verdict: fill it from this route's own plan (UfPlan, after the plan)
+        struct UfFill { public object Route; public Lot GoalLot, StartLot; public Vector3 Goal, Start; public RouteProfile Prof; }
+        static UfFill sUfFill;
+        static void UfFillNote()
+        {
+            UfFill f = sUfFill;
+            int[] c = PatchCounters();
+            for (int k = 0; k < 2; k++)
+            {
+                Lot lot = k == 0 ? f.GoalLot : f.StartLot;
+                if (lot == null || lot.IsWorldLot || (k == 1 && lot == f.GoalLot)) continue;
+                SpotVerdicts v = Verdicts(lot);
+                if (v.PlanOk.Count >= 256) continue;  // shortcut: a full lot list stops growing until its verdicts expire (a sim-day)
+                v.PlanOk[KeyOf(f.Prof, k == 0 ? f.Goal : f.Start)] = true;
+                c[327]++;
+            }
+        }
 
         // ts3fixes.unseenfb.holding: Sim object id -> hold end (sim ticks), read by our watchdogs and the agent (in_transit)
         static System.Collections.Generic.Dictionary<ulong, long> UfHolds()
@@ -261,15 +297,35 @@ namespace Ts3Fixes
             // kind 0 Plan, 1 Replan, 2 PlanFromPoint, 3 ReplanFromPoint (the A10 kinds)
             RoutePlanResult UfPlan(int kind, Vector3 p)
             {
-                bool pre = kind == 0 && ShortcutOn("unseenfbpre");
-                if (!pre && !ShortcutOn("unseenfbplan")) return UfInner(kind, p);
+                RoutePlanResult r = UfPlanBody(kind, p);
+                if (sUfFill.Route != null && ReferenceEquals(sUfFill.Route, this))
+                {
+                    if (r.mType == RoutePlanResultType.Succeeded) UfFillNote();
+                    sUfFill = default(UfFill);
+                }
+                return r;
+            }
+
+            RoutePlanResult UfPlanBody(int kind, Vector3 p)
+            {
+                bool pre = kind == 0 && (ShortcutOn("unseenfbpre") || ShortcutOn("unseenfbarrive"));
+                bool leave = kind == 0 && ShortcutOn("unseenfbleave");
+                if (!pre && !leave && !ShortcutOn("unseenfbplan")) return UfInner(kind, p);
                 IScriptProxy proxy = Follower;
                 Sim sim = proxy != null ? proxy.Target as Sim : null;
-                // never: stuck-check probes (phase B), our own route checks, IsPointInLotSafelyRoutable, non-Sims, pets
-                if (sim == null || sStuckIn || sInOwnCheck || sInRoutableCheck || sim.SimDescription == null || sim.SimDescription.IsPet)
+                // never: stuck-check probes (phase B), our own route checks, IsPointInLotSafelyRoutable, non-Sims, pets, D-leave's own leg
+                if (sim == null || sStuckIn || sInOwnCheck || sInRoutableCheck || sUfInLeg || sim.SimDescription == null || sim.SimDescription.IsPet)
                     return UfInner(kind, p);
                 int[] c = PatchCounters();
-                if (UfWhy(sim) != 0) { c[310]++; return UfInner(kind, p); }
+                int why = UfWhy(sim);
+                if (why != 0)
+                {
+                    RoutePlanResult lr;
+                    if (leave && UnseenFallbackCore.SeenButMovable(why) && UfLeave(sim, GetApproximateOriginalDestination(), out lr)) return lr;
+                    c[310]++;
+                    return UfInner(kind, p);
+                }
+                if (!pre && !ShortcutOn("unseenfbplan")) return UfInner(kind, p);
                 ulong id = sim.ObjectId.Value;
                 Vector3 dest = GetApproximateOriginalDestination();
                 int x = UnseenFallbackCore.Cell(dest.x), y = UnseenFallbackCore.Cell(dest.y), z = UnseenFallbackCore.Cell(dest.z);
@@ -322,11 +378,12 @@ namespace Ts3Fixes
                 if (dest == Vector3.Origin || dest == Vector3.Invalid || Simulator.CurrentTask != sim.ObjectId) return 0;
                 Vector3 start = sim.Position;
                 float dist = (dest - start).Length();
-                if (dist < UfPreCore.kMinDistM || !UfPreSim(sim) || !TownieUnseen(sim, null)) return 0;
-                if (GetOption(RouteOption.EnablePlanningAsCar) || GetOption(RouteOption.BeginAsCar) || GetOption2(RouteOption2.EnablePlanningAsBoat)
-                    || GetOption2(RouteOption2.BeginAsBoat)) return 0;
+                if (dist < UfPreCore.kMinDistM || !UfPreSim(sim) || !TownieUnseen(sim, null) || UfCarOrBoat()) return 0;
+                // goal in view: D-arrive skips only the hidden leg (§3.6)
+                if (!UfGoalUnseen(dest)) return ShortcutOn("unseenfbarrive") ? UfArrive(sim, start, dest, dist, out r) : 0;
+                if (!ShortcutOn("unseenfbpre")) return 0;
                 Lot goalLot = LotManager.GetLotAtPoint(dest);
-                if (goalLot == sim.LotCurrent || !UfPreLot(sim, goalLot) || !UfGoalUnseen(dest) || !UfOutdoorGround(dest)) return 0;
+                if (goalLot == sim.LotCurrent || !UfPreLot(sim, goalLot) || !UfOutdoorGround(dest)) return 0;
                 if (!UfPreCore.FollowsRoute(UfCaller()) || !MayYield()) return 0;
                 int same = UfSameComponent(sim, start, dest, goalLot);
                 if (same < 0 && !GetOption(RouteOption.EnableWaterPlanning))
@@ -338,10 +395,15 @@ namespace Ts3Fixes
                 }
                 RouteProfile prof = ProfileOf(sim);
                 Lot startLot = sim.LotCurrent;
-                if (same <= 0 || !prof.Ok || !IsPointRoutable(dest) || SpotVerdict(sim, goalLot, Verdicts(goalLot), prof, dest, true, false, false) != true
-                    || (startLot != null && !startLot.IsWorldLot && SpotVerdict(sim, startLot, Verdicts(startLot), prof, start, true, false, false) != true))
+                if (same <= 0 || !prof.Ok || !IsPointRoutable(dest)) { c[314]++; return 0; }
+                bool? gv = UfVerdict(sim, goalLot, prof, dest);
+                bool? sv = startLot != null && !startLot.IsWorldLot ? UfVerdict(sim, startLot, prof, start) : true;
+                if (gv == false || sv == false) { c[314]++; return 0; }
+                if (!gv.HasValue || !sv.HasValue)
                 {
-                    c[314]++;
+                    // no verdict: no sim-thread routability plan; the normal plan runs and its success fills D's list
+                    c[326]++;
+                    sUfFill = new UfFill { Route = this, GoalLot = gv.HasValue ? null : goalLot, StartLot = sv.HasValue ? null : startLot, Goal = dest, Start = start, Prof = prof };
                     return 0;
                 }
                 float minutes = UfPreCore.HoldMinutes(dist);
@@ -359,6 +421,114 @@ namespace Ts3Fixes
                 ShortcutLog(sim.FullName + " => route goal (unseenfbpre, " + (int)dist + " m, held " + (int)minutes + " sim-min)");
                 r = PlanBackoff();  // the last metres (slot facing, radial range) from the goal: a short plan the caller follows
                 return 1;
+            }
+
+            bool UfCarOrBoat()
+            {
+                return GetOption(RouteOption.EnablePlanningAsCar) || GetOption(RouteOption.BeginAsCar) || GetOption2(RouteOption2.EnablePlanningAsBoat)
+                    || GetOption2(RouteOption2.BeginAsBoat);
+            }
+
+            // docs/202 §3.6 hand-off point H between `from` and `to` (dist apart): 10 m steps from `from`, the first point that is
+            // out of view with its lot (UfGoalUnseen), on the street (world lot: never inside a lot), outdoors on the ground,
+            // routable for this route and in colour A (set by the caller). shortcut: straight-line candidates only, no R-node snap
+            // or lot entry points; upgrade if unseenfbarrive/leave_no_spot stays high in game.
+            bool UfHandOff(Vector3 from, Vector3 to, float dist, out Vector3 h)
+            {
+                for (int i = 0; i < UfPreCore.HandOffSteps(dist); i++)
+                {
+                    float s = UfPreCore.HandOffAt(i);
+                    h = from + (to - from) * (s / dist);
+                    h.y = World.GetTerrainHeight(h.x, h.z);
+                    Lot hl = LotManager.GetLotAtPoint(h);
+                    if ((hl == null || hl.IsWorldLot) && UfGoalUnseen(h) && UfOutdoorGround(h) && IsPointRoutable(h) && UfColourB(h, null) == 1) return true;
+                }
+                h = Vector3.Invalid;
+                return false;
+            }
+
+            // §3.6 D-arrive (switch unseenfbarrive): the Sim is unseen, the goal is in view. Hold for the walk to H (the first unseen
+            // street point from the goal towards the Sim), place the Sim at H facing the goal, then the real plan H -> goal: the
+            // player sees it walk in. Proofs for the skipped leg: same colour start / H / goal, and a start on a lot has a verdict.
+            int UfArrive(Sim sim, Vector3 start, Vector3 dest, float dist, out RoutePlanResult r)
+            {
+                r = default(RoutePlanResult);
+                int[] c = PatchCounters();
+                if (dist < UfPreCore.kSplitMinDistM || !UfPreCore.FollowsRoute(UfCaller()) || !MayYield()) return 0;
+                RouteProfile prof = ProfileOf(sim);
+                Lot sl = sim.LotCurrent;
+                if (!prof.Ok) return 0;
+                if (sl != null && !sl.IsWorldLot)
+                {
+                    bool? sv = UfVerdict(sim, sl, prof, start);
+                    if (sv == false) { c[320]++; return 0; }
+                    if (!sv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, StartLot = sl, Start = start, Prof = prof }; return 0; }
+                }
+                Vector3 h;
+                if (!UfColourA(start, sl) || UfColourB(dest, LotManager.GetLotAtPoint(dest)) != 1 || !UfHandOff(dest, start, dist, out h)) { c[320]++; return 0; }
+                float minutes = UfPreCore.HoldMinutes((h - start).Length());
+                if (!UfHold(sim, h, minutes) || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(h) || !IsPointRoutable(h))
+                {
+                    c[316]++;
+                    return 0;
+                }
+                Vector3 fwd = dest - h;
+                fwd.y = 0f;
+                fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;
+                PlaceSim(sim, h, fwd, "unseenfbarrive hand-off");
+                c[319]++;
+                ShortcutLog(sim.FullName + " => hand-off (unseenfbarrive, " + (int)(h - start).Length() + " m skipped, held " + (int)minutes + " sim-min)");
+                r = PlanBackoff();  // the visible last leg H -> goal, planned and walked as usual
+                return 1;
+            }
+
+            // §3.6 D-leave (switch unseenfbleave): the Sim starts in view (not the household, not held), the goal qualifies for D
+            // (unseen, community lot or own home without locks, outdoor ground, verdict known). The Sim walks a normal short leg to
+            // H (the first unseen street point towards the goal; its own route, planned and followed here in its own task), then,
+            // still unseen at H, is held for the rest of the walk and placed at the goal; the real plan from the goal is returned.
+            // false = plan normally from where the Sim stands (at the start, or at H after the visible leg: nothing visible lost).
+            bool UfLeave(Sim sim, Vector3 dest, out RoutePlanResult r)
+            {
+                r = default(RoutePlanResult);
+                int[] c = PatchCounters();
+                if (dest == Vector3.Origin || dest == Vector3.Invalid || Simulator.CurrentTask != sim.ObjectId) return false;
+                if (sim.Posture != sim.Standing || !UfPreSim(sim) || UfCarOrBoat()) return false;
+                Vector3 start = sim.Position;
+                float dist = (dest - start).Length();
+                Lot goalLot = LotManager.GetLotAtPoint(dest);
+                if (dist < UfPreCore.kSplitMinDistM || goalLot == sim.LotCurrent || !UfPreLot(sim, goalLot) || !UfGoalUnseen(dest) || !UfOutdoorGround(dest)) return false;
+                if (!UfPreCore.FollowsRoute(UfCaller()) || !MayYield() || !IsPointRoutable(dest)) return false;
+                RouteProfile prof = ProfileOf(sim);
+                if (!prof.Ok) return false;
+                bool? gv = UfVerdict(sim, goalLot, prof, dest);
+                if (gv == false) { c[322]++; return false; }
+                if (!gv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, GoalLot = goalLot, Goal = dest, Prof = prof }; return false; }
+                Vector3 h;
+                if (!UfColourA(start, sim.LotCurrent) || UfColourB(dest, goalLot) != 1 || !UfHandOff(start, dest, dist, out h)) { c[322]++; return false; }
+                bool walked = false;
+                sUfInLeg = true;
+                try
+                {
+                    Route leg = sim.CreateRoute();
+                    leg.PlanToPoint(h);
+                    walked = leg.PlanResult.Succeeded() && sim.DoRoute(leg) && (sim.Position - h).Length() < 2f;
+                }
+                finally { sUfInLeg = false; }
+                if (!walked || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(dest)) { c[316]++; return false; }
+                float minutes = UfPreCore.HoldMinutes((dest - sim.Position).Length());
+                if (!UfHold(sim, dest, minutes) || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(dest) || !IsPointRoutable(dest))
+                {
+                    c[316]++;
+                    return false;
+                }
+                Vector3 fwd = dest - h;
+                fwd.y = 0f;
+                fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;
+                PlaceSim(sim, dest, fwd, "unseenfbleave route goal");
+                c[321]++;
+                ShortcutLog(sim.FullName + " => route goal (unseenfbleave, " + (int)(dest - h).Length() + " m skipped, held " + (int)minutes + " sim-min)");
+                r = PlanBackoff();
+                return true;
             }
 
             // §3.2 item 1: own-task Route.Plan only (the caller follows this route next)

@@ -134,13 +134,15 @@ namespace Ts3Fixes
         // teleports / refused, no-retry answers, plans seen, marks refused, longest marked plan (ms).
         // [313-318] unseenfbpre (UnseenFallback.cs UfPre, docs/202 §3.5): teleports after a walk-time hold / eligible but no reachability
         // proof (planned normally) / proven unreachable (failed at once) / holds given up (seen, moved, interrupted: planned normally) /
-        // holds started / longest hold (sim-minutes); [319-322] reserved for D-arrive / D-leave (§3.6).
+        // holds started / longest hold (sim-minutes); [319-322] unseenfbarrive / unseenfbleave (§3.6): arrive hand-offs / arrive no hand-off
+        // or proof, leave teleports / leave no hand-off or proof; [323-325] other branches; [326-327] D paths skipped for a missing
+        // verdict (normal plan instead, no sim-thread check) / D cells filled from those normal plans (UfFillNote).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[323]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[328]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -231,6 +233,8 @@ namespace Ts3Fixes
                 case "unseenfbplan": return Instantiator.kUnseenFallbackPlan;
                 case "unseenfbteleport": return Instantiator.kUnseenFallbackTeleport;
                 case "unseenfbpre": return Instantiator.kUnseenFallbackPre;
+                case "unseenfbarrive": return Instantiator.kUnseenFallbackArrive;
+                case "unseenfbleave": return Instantiator.kUnseenFallbackLeave;
                 case "spotspread": return true;
                 default: return true;
             }
@@ -432,6 +436,7 @@ namespace Ts3Fixes
             public Sims3.SimIFace.Vector3 LotPos;
             public readonly Dictionary<VerdictKey, bool> Cells = new Dictionary<VerdictKey, bool>(new VerdictKeyComparer());
             public readonly List<Sims3.SimIFace.Vector3> Good = new List<Sims3.SimIFace.Vector3>();
+            public readonly Dictionary<VerdictKey, bool> PlanOk = new Dictionary<VerdictKey, bool>(new VerdictKeyComparer()); // docs/202 D only: cells a normal plan proved (UfFillNote)
             public readonly Dictionary<VerdictKey, Sims3.SimIFace.Vector3> Fwds = new Dictionary<VerdictKey, Sims3.SimIFace.Vector3>(new VerdictKeyComparer()); // facing found with a verified spot (switch safespotreuse)
             public int Next;
         }

@@ -20,6 +20,10 @@ namespace Ts3Fixes
             return targetSeen ? kSocialSeen : kSeen;
         }
 
+        // D-leave (docs/202 §3.6): a Sim the player sees only through the camera (on the camera's / household's lot, on screen,
+        // near a viewer) may start a split route; the household, held Sims, Sims with a seen social partner and out-of-live never
+        public static bool SeenButMovable(int why) { return why == kActiveLot || why == kOnScreen || why == kNearViewers; }
+
         // 1 m destination cell, as RouteBackoff's BackoffKey
         public static int Cell(float f) { return (int)System.Math.Floor(f); }
     }
@@ -29,6 +33,11 @@ namespace Ts3Fixes
     {
         // shortcut: the walk speed is a constant [inferred: ~1.5-2 m/s animation at 1 sim-minute per real second at speed 1,
         // minus stops]; upgrade to the route's walk style speed once a verify run compares hold times with real walks.
+        // D-arrive / D-leave hand-off candidates: every kHandOffStepM along the line, at least kHandOffGapM from both ends
+        public const float kSplitMinDistM = 40f, kHandOffStepM = 10f, kHandOffGapM = 10f;
+        public static int HandOffSteps(float distM) { return distM < 2f * kHandOffGapM ? 0 : (int)((distM - 2f * kHandOffGapM) / kHandOffStepM) + 1; }
+        public static float HandOffAt(int i) { return kHandOffGapM + i * kHandOffStepM; }
+
         public const float kMinDistM = 20f, kDetour = 1.3f, kWalkMPerSimMin = 2.5f, kMinHoldMin = 1f, kMaxHoldMin = 120f;
 
         // straight-line distance x detour / walk speed, in sim-minutes; capped at 2 sim-hours (§3.7: shorter than Overwatch V1's
