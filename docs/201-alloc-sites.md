@@ -1,6 +1,6 @@
 # 201. `[MemDiag] AllocSites`: native address-space growth by call site
 
-Status 2026-10-26: built (ts3native 0.36.85, `native/ts3native/allocsites.cpp`, asi `game-copy/ts3native.asi.allocsites3`), run in the game 2026-10-26 (queue `tools/harness/queues/alloc-sites.json`, results §13; ledger §363). TEST-RUN TOOL: off by default, never a release default. Ledger docs/51 §357.
+Status 2026-10-26: built (ts3native 0.36.85, `native/ts3native/allocsites.cpp`, asi `game-copy/ts3native.asi.allocsites3`), run in the game 2026-10-26 (queue `tools/harness/queues/alloc-sites.json`, results §13; ledger §363). v4 built, not run (0.36.86, asi `game-copy/ts3native.asi.allocsites4`, queue `alloc-sites4.json`: untracked allocations, Ex hooks, §14; ledger §364). TEST-RUN TOOL: off by default, never a release default. Ledger docs/51 §357.
 
 ## 1. Why
 
@@ -30,17 +30,18 @@ Each hook checks the bytes before it writes and chains an existing `jmp` (anothe
 | `NtFreeVirtualMemory` (MEM_RELEASE) | ntdll | 4 args | same | [verified] |
 | `NtMapViewOfSection` (MEM_MAPPED only; images skipped) | ntdll | 10 args | same | [verified] |
 | `NtUnmapViewOfSection`, `NtUnmapViewOfSectionEx` | ntdll | 2 / 3 args | same | [verified: both paths in the selftest] |
+| `NtAllocateVirtualMemoryEx` (VirtualAlloc2), `NtMapViewOfSectionEx` (MapViewOfFile3), 0.36.86 | ntdll, Windows 10 1803+ | 7 / 9 args | same | [verified host selftest on Win11 WoW64: both hooked, round trips counted; §14] |
 
 Coverage: every public EA heap entry. The only direct callers of the cores (`0x4E5E40`, `0x4E51B0`, `0x4E6710`, `0x4E63F0`) are the locked entries themselves, the realloc core and the EA debug layer (`0x4E7B9E`, `0x4E823F`, `0x4E82AF`, `0x4E83FF`, `0x4E843A`, `0x4E846A`) [verified: call scan of `.text`]. The debug layer runs only when `ICoreAllocator_Alloc 0x4E3E40` finds debug allocator id `0x8843221A` through `0x4E44F0` [inferred off in retail]; its blocks would be invisible (gap G1). The ntdll level sees every module: EA cores `0x4E48F0` / direct blocks `0x4E50F0`, Boehm `GC_win32_get_mem 0xD70900` (docs/198), S3SS mimalloc arenas (MSVCR80 `malloc`, so no separate MSVCR80 hook: its arenas show as `virtual` sites in the S3SS module), DXVK `MemoryFilePool` views, NT heap segments, driver memory. `CreateFileMapping` itself is not hooked: a section costs commit, not address space; the view does. The loader's image mappings are skipped (`MEM_IMAGE`).
 
-Not hooked: `NtAllocateVirtualMemoryEx` / `NtMapViewOfSectionEx` (VirtualAlloc2 / MapViewOfFile3, Windows 10+ APIs a 2009 game, DXVK 32-bit and S3SS do not use [inferred]; gap G2). Thread stacks are reserved by the kernel / WoW64 layer and never pass the 32-bit stub (they stay in `stkRes`, docs/190).
+Before 0.36.86 not hooked: `NtAllocateVirtualMemoryEx` / `NtMapViewOfSectionEx` (gap G2, closed in §14). Thread stacks are reserved by the kernel / WoW64 layer and never pass the 32-bit stub (they stay in `stkRes`, docs/190).
 
 Overlap: S3SS hooks MSVCR80 and game code, S3PP patches immediates inside `0x4E48F0`/`0x4E5AA0` (not the entries), Apex FastMemory hooks `0x4E4F90` and `0x4E5306` (docs/187 `apex-hooks.csv`) [verified from those tables]; none of them touch the ntdll stubs [inferred: no ntdll site in docs/68 or apex-hooks.csv]. The Frida probe agent attaches to none of these (`tools/probe/agent.js`) [verified].
 
 ## 3. Sampling and tables
 
 - Heap blocks with chunk size < 64 KB: 1 in N (`AllocSitesSample`, power of two, default 64) by a hash of the block address, weight N. Address-based sampling lets Free decide without a lookup. Blocks >= 64 KB (chunk size word at `p-0xC`, alloc.cpp), every reservation and every view: all, weight 1.
-- Sites: 4,096 slots keyed by (kind, `at`, `from`), insert-only, row 0 = overflow. Per site: live bytes and count (estimated for sampled blocks), allocated and freed totals.
+- Sites: 4,096 slots (16,384 from 0.36.86, §14) keyed by (kind, `at`, `from`), insert-only, row 0 = overflow. Per site: live bytes and count (estimated for sampled blocks), allocated and freed totals.
 - Sampled heap blocks: 256 stripes x 1,024 entries (3 MB), linear probing with backward-shift delete, one try-lock per stripe. Regions: 16,384 entries keyed by base. All tables are reserved at install (~4.5 MB with the per-tag tables, only when on); nothing allocates inside a hook.
 - Locks never block: a bounded spin (64 pauses, then up to ~4,000 `SwitchToThread`) and then the record is dropped (`busy`). A thread suspended by Boehm's stop-the-world while holding a stripe costs a lost record, never a hang.
 - A block leaves the table before the game frees it (free, realloc), so a reused address cannot remove another thread's newer record. A per-thread TLS flag stops recursion.
@@ -103,7 +104,7 @@ Questions the queue answers: per live cycle, which heap / view / reserve sites g
 ## 10. Gaps
 
 - G1: EA debug-layer allocations (`0x4E82E0` / `0x4E84A0` paths) are not seen [inferred inactive].
-- G2: `NtAllocateVirtualMemoryEx` / `NtMapViewOfSectionEx` not hooked [inferred unused].
+- G2: `NtAllocateVirtualMemoryEx` / `NtMapViewOfSectionEx` not hooked [inferred unused]. Closed in 0.36.86 (§14).
 - G3: regions made before ts3native loads (exe image setup, early DLLs) are untracked (`untracked` neighbours, `rgnMiss`).
 - G4: `from` comes from a stack scan (stale return addresses possible); no deeper chain.
 - G5: heap live bytes are an estimate (address sampling; selftest ±25 % at 20,000 blocks, tighter with more); heap growth inside existing EA cores does not move the largest free block by itself: the `virtual` rows with `at` in `0x4E48F0` / `0x4E50F0` and their `from` are the heap's address-space cost.
@@ -250,3 +251,58 @@ Next (measurement before fixes):
 1. Tool: name the untracked regions (at each sample, VirtualQuery the untracked private / map regions >= 1 MB: base, size, protect, `AllocationBase`) and hook `NtAllocateVirtualMemoryEx` / `NtMapViewOfSectionEx` (gap G2); `inbig` by overlap instead of base; site table 16,384; keep `nvoglv32` regions out of `miRes`.
 2. Rerun the travel job (3 trips) for the per-trip Mono sub-heap growth.
 3. Fix candidates to measure: DXVK chunk / mapped-memory settings in `dxvk.conf` for the 128 MB driver reserve [inferred knob, not checked]; Boehm `InitialHeapMB=160` (docs/199 §7, parked); EA core growth to Apex as data (cores are never released, §12.2).
+
+## 14. v4 build: untracked allocations, Ex hooks (0.36.86, built, not run)
+
+Goal: the next run names everything that cuts the largest free block, mainly the untracked 16-32 MB private blocks of §13.3 / §13.5 (Build mode, the save after travel) and the regions `inbig` missed. Code `native/ts3native/allocsites.cpp`, selftest `allocsites-test.h`; asi `game-copy/ts3native.asi.allocsites4` (`native/ts3native/out-allocsites4`); queue `tools/harness/queues/alloc-sites4.json`; ledger §364. Still a TEST-RUN TOOL, off by default; no new ini key, no counter slots (log lines only).
+
+### 14.1 Changes
+
+| # | Change | Why |
+|---|---|---|
+| 1 | **Untracked allocations.** The free-block walk now also groups regions by `AllocationBase` and keeps every allocation >= 1 MB with no record at its base. Per output: one `usum` row (count / MB by type, `new`, `more` = past the 1,024-entry list) and up to 64 `untr` rows | §13: 306 -> 370 MB untracked private, 16 MB blocks splitting the big block with no site |
+| 2 | **`NtAllocateVirtualMemoryEx` / `NtMapViewOfSectionEx`** detoured like the other stubs (`B8` check, chained `jmp`, Ex alloc only after free + alloc are in, Ex map only after the unmaps); missing exports (before Windows 10 1803) are skipped. The on line says `ntdll hooks 7` on Windows 11 | gap G2 |
+| 3 | **MEM_COMMIT at a NULL base** (no `MEM_RESERVE` flag) is recorded as a new reserve, in both alloc hooks. `VirtualAlloc(NULL, n, MEM_COMMIT, ...)` reserves implicitly, and the old hook kept only calls with `MEM_RESERVE` [inferred: a likely source of the untracked blocks; the run will tell]. `*BaseAddress` is read before the call only from this thread's stack or a committed readable page (a hook never faults, §11). A commit inside an existing reserve is not a new region (selftest) | §13 untracked blocks |
+| 4 | **Site table 4,096 -> 16,384**, plus `siteFull=` in the `sum` row (records that went to the overflow row because the table or its 64-slot probe was full). Eviction was not built: a site index is held by every live block and region record, so evicting one would move their bytes. Cost: tables ~4.6 -> ~8 MB reserved and committed at install, statics +~0.3 MB, all only with `AllocSites=1` | CC filled 4,092 of 4,096, BB 4,096 (§13.1) |
+| 5 | **`inbig` by overlap**: a record counts when `[base, base+size)` overlaps the previous window, not only when its base lies inside | the 128 MB `nvoglv32` reserve at CC #24 (§13.1) |
+| 6 | **GPU driver regions labelled, out of `miRes`.** Rodney 2026-10-26: the `nvoglv32` 128 MB reserves (2 x 128 per run) are accepted cost (DXVK saves ~1.75 GB); no driver-specific investigation. A module whose export directory names `nvoglv32.dll`, `amdvlk32.dll` or `igvk32.dll` is a driver; a region whose first frame lies in one gets a flag in its record, and the `diag: mem` walk (`userdiag.cpp`) leaves a 64 / 128 MB private allocation with that flag out of `miRes` / `miCom` (only while AllocSites is on: without the hooks nobody knows the owner, and S3SS mimalloc also makes 128 MB arenas). `memory-report.ts` labels `nvoglv32.dll+...` (and the other two) `(driver)` in every row and neighbour | §13.2: the `miRes` 192 -> 320 jump was the driver |
+| 7 | `tools/memory-report.ts`: parses `usum` / `untr`; prints the last totals, every untracked allocation that was new or at the window (first sighting, owner, `inside the previous largest free block` / `at the largest free block`), and the 8 largest others. TS3W.exe addresses are named only from the §13.2 table (EA tag strings, exact return addresses); the nearest-symbol guess (`ts3w-1.67.symbols.csv`) is gone, it was wrong for these rows | §13 |
+
+### 14.2 Output
+
+```
+allocsites: #36 mark ev=bbp-empty usum private=41/322.5MB map=3/34.0MB image=118/402.1MB new=1 more=0
+allocsites: #36 mark ev=bbp-empty untr r=7 type=private base=0xA9EC0000 MB=16.00 comMB=16.00 prot=0x4 aprot=0x4 owner=? first=#36 new=1 win=in
+```
+
+| Field | Meaning |
+|---|---|
+| `base`, `MB` | the whole allocation (`AllocationBase` and the summed size of its regions), so `base` = AllocationBase |
+| `comMB`, `prot`, `aprot` | committed bytes; `Protect` of the first committed region (incl. `PAGE_GUARD` 0x100); `AllocationProtect` |
+| `owner` | image / view: the mapped file name (file only, docs/188 privacy) or `pagefile-section`; private: `ts3native-allocsites` (our tables, made before the hooks), `ntheap` (an NT heap's first segment, `GetProcessHeaps`), `stack?` (has a guard page [inferred: a thread stack]), else `?` |
+| `first`, `new` | the output that first listed this base + size; `new=1` = not in the previous output (never on the first output) |
+| `win` | `in` = overlaps the previous output's largest free block (it split it); `edge` = touches the current largest free block; `-` |
+
+Rows shown: `win` not `-`, or new, or private / map without a guard page. Images and stacks only when new or at the window (they are counted in `usum`). The walk is the one the `free` rows already did (one `VirtualQuery` pass) plus `K32GetMappedFileNameW` per printed image / view row; `GetProcessHeaps` once.
+
+### 14.3 Host selftest (0.36.86, `out-allocsites4\selftest.exe`) [verified]
+
+- `ntdll hooks 7` on Windows 11 x64 WoW64: `VirtualAlloc2` 8 MB reserve and `MapViewOfFile3` 4 MB view each recorded at their caller and gone after release / unmap.
+- `VirtualAlloc(NULL, 16 MB, MEM_COMMIT)` recorded exactly; a 64 KB commit inside a recorded 8 MB reserve leaves the region count unchanged.
+- `inbig`: a reserve whose base lies 4 MB below the window shows as `inbig r=1`.
+- `untr`: a 4 MB reserve made with the reentrancy flag set (no record) after #10 shows at #11 as `type=private ... MB=4.00 comMB=0.00 ... owner=? first=#11 new=1 win=in`; the tool's own tables show as `owner=ts3native-allocsites first=#7 new=0`; `siteFull=0`; every line < 510 bytes.
+- Driver flag: `version.dll` stands in for a driver (its export name added to the list in the test): its code range is a driver range, the selftest exe's is not; a 64 MB private reserve counts in `miRes` without the flag and not with it.
+- Cost (two runs): EA heap pair +5.1 / +6.4 ns at 1 in 64, +95 / +118 ns every block sampled; reserve + release +0.28 / +0.73 us. Same range as §5.
+
+### 14.4 Queue `alloc-sites4.json`
+
+Copy of `alloc-sites.json` on `allocsites4`, plus `logRequire`: `ntdll hooks 7`, the two Ex `OK` lines, `usum` rows at 3 x `live-empty`, 3 x `home`, 3 x `bbp-empty`. **Dependency:** `bp-travel-allocsites` needs the `clear_recovery` change on branch `fix/memchain-ccb-travel` (commit `79376459`: `save-matrix.ts` passes `clear_recovery` for trips 2+ to a vacation world, ts3agent `TravelHandlers.cs` drops the WentToLocation buff); without it trip 2 fails as on 2026-10-26. That branch is not merged here. Dry run 2026-10-26: 3 of 3 jobs listed, asi version 0.36.86 read back; a real start would refuse at that moment for state outside this queue (a content stash manifest from the running queue, `cc-2k` stashed): run `queue.ts --restore-content` once the running queue ends.
+
+### 14.5 Unverified
+
+- Ex stubs in the game process: the game machine is the same Windows 11 as the selftest, so `B8` stubs are expected [inferred]; a `SKIP alloc sites NtAllocateVirtualMemoryEx` line fails the job (`logForbid`).
+- Whether the untracked 16 MB blocks come from MEM_COMMIT-at-NULL, the Ex entries, or neither (kernel / WoW64-side allocations never pass the 32-bit stubs [inferred]); the `untr` rows at the Build cycles and the post-travel save say which: a block that now has a site was one of the hook gaps, one still listed as `untr` is outside the 32-bit stubs.
+- Placeholders (`MEM_RESERVE_PLACEHOLDER` split / replaced): recorded as one reserve at their base; split pieces stay untracked (shortcut, no 32-bit user known).
+- Owner guesses `stack?` and `ntheap` are heuristics (a fully committed stack has no guard page; NT heap segments after the first are `?`).
+- Driver detection by export name: `nvoglv32.dll` exporting under that name is [inferred]; if not, its regions stay in `miRes` as before (the report still labels them from the module file name).
+- Game cost of the larger tables and the extra walk work per sample: not measured in the game.

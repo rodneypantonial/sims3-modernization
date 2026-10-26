@@ -111,6 +111,15 @@ static double AstUsPerReserve(int n) {
     return (b.QuadPart - a.QuadPart) * 1e6 / f.QuadPart / n;
 }
 
+// docs/201 §14: VirtualAlloc2 / MapViewOfFile3 (NtAllocateVirtualMemoryEx / NtMapViewOfSectionEx), MEM_COMMIT at NULL
+typedef PVOID(WINAPI* AstVa2Fn)(HANDLE, PVOID, SIZE_T, ULONG, ULONG, void*, ULONG);
+typedef PVOID(WINAPI* AstMv3Fn)(HANDLE, HANDLE, PVOID, ULONG64, SIZE_T, ULONG, ULONG, void*, ULONG);
+static AstVa2Fn g_astVa2;
+static AstMv3Fn g_astMv3;
+static __declspec(noinline) void* AstCallReserve2(SIZE_T n) { void* r = g_astVa2(GetCurrentProcess(), NULL, n, MEM_RESERVE, PAGE_NOACCESS, NULL, 0); g_astSink = r; return r; }
+static __declspec(noinline) void* AstCallMap3(HANDLE h, SIZE_T n) { void* r = g_astMv3(h, GetCurrentProcess(), NULL, 0, n, 0, PAGE_READWRITE, NULL, 0); g_astSink = r; return r; }
+static __declspec(noinline) void* AstCallCommit(SIZE_T n) { void* r = VirtualAlloc(NULL, n, MEM_COMMIT, PAGE_READWRITE); g_astSink = r; return r; }
+
 // docs/201 §12.1: game caller -> our heap hook -> EA core -> VirtualAlloc; the site must be (core, game caller), not our hook
 static __declspec(noinline) void* AstDummyCore(SIZE_T n) { void* r = VirtualAlloc(NULL, n, MEM_RESERVE, PAGE_NOACCESS); g_astSink = r; return r; }
 static __declspec(noinline) void* AstDummyHook(SIZE_T n) { void* r = AstDummyCore(n); g_astSink = (void*)((uintptr_t)r ^ 1); return r; }
@@ -118,6 +127,7 @@ static __declspec(noinline) void* AstCallViaHook(SIZE_T n) { void* r = AstDummyH
 static void TestAllocSites() {
     // fixed tables, the dummy entries, this image as "the exe" (frames are taken from its code)
     assert(AsInit());
+    g_asDrvName[3] = "VERSION.dll";  // the export directory name of version.dll: a stand-in GPU driver (docs/201 §14)
     g_astCode = (u8*)VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
     assert(g_astCode);
     AstEntry(0, (void*)AstMallocImpl), AstEntry(1, (void*)AstMemalignImpl), AstEntry(2, (void*)AstReallocImpl), AstEntry(3, (void*)AstFreeImpl);
@@ -141,7 +151,7 @@ static void TestAllocSites() {
     // install: every heap entry and the ntdll stubs this Windows has; call through them
     assert(AsInstallHeap() == 4);
     const int nv = AsInstallVirtual();
-    assert(nv == 4 || nv == 5);
+    assert(nv >= 4 && nv <= 7);
     g_asOn = true;
     assert(g_asMalloc && g_asFree && g_asRealloc && g_asMemalign && g_asNtAlloc && g_asNtFree && g_asNtMap && g_asNtUnmap);
 
@@ -215,6 +225,34 @@ static void TestAllocSites() {
             assert(ux && ux(m, 0));
             assert(g_asSite[sx].live == 0);
         }
+        // docs/201 §14: the Ex entries (Windows 10 1803+) where kernelbase has their callers
+        const HMODULE kb = GetModuleHandleW(L"kernelbase.dll");
+        g_astVa2 = (AstVa2Fn)(void*)GetProcAddress(kb, "VirtualAlloc2");
+        g_astMv3 = (AstMv3Fn)(void*)GetProcAddress(kb, "MapViewOfFile3");
+        if (g_astVa2) {
+            assert(g_asNtAllocEx);
+            void* v2 = AstCallReserve2(8u << 20);
+            const int s2 = AstFind(AS_VIRT, (void*)AstCallReserve2, true);
+            assert(v2 && s2 > 0 && g_asSite[s2].live == 8 << 20 && g_asRgnN == rgn0 + 1);
+            VirtualFree(v2, 0, MEM_RELEASE);
+            assert(g_asSite[s2].live == 0 && g_asRgnN == rgn0);
+        }
+        if (g_astMv3) {
+            assert(g_asNtMapEx);
+            void* m3 = AstCallMap3(h, 4u << 20);
+            const int s3 = AstFind(AS_MAP, (void*)AstCallMap3, true);
+            assert(m3 && s3 > 0 && g_asSite[s3].live == 4 << 20 && g_asRgnN == rgn0 + 1);
+            UnmapViewOfFile(m3);
+            assert(g_asSite[s3].live == 0 && g_asRgnN == rgn0);
+        }
+        // MEM_COMMIT alone at NULL reserves implicitly: recorded; a commit inside a recorded reserve is not a new region
+        void* c = AstCallCommit(16u << 20);
+        const int sc = AstFind(AS_VIRT, (void*)AstCallCommit, true);
+        assert(c && sc > 0 && g_asSite[sc].live == 16 << 20 && g_asRgnN == rgn0 + 1);
+        void* r = AstCallReserve(8u << 20);
+        assert(r && VirtualAlloc(r, 64 * 1024, MEM_COMMIT, PAGE_READWRITE) == r && g_asRgnN == rgn0 + 2);
+        VirtualFree(r, 0, MEM_RELEASE), VirtualFree(c, 0, MEM_RELEASE);
+        assert(g_asSite[sc].live == 0 && g_asRgnN == rgn0);
         CloseHandle(h);
         assert(g_asRgnMiss == miss0);
     }
@@ -246,6 +284,23 @@ static void TestAllocSites() {
         }
         RemoveVectoredExceptionHandler(veh);
         assert(g_astAvs == 0);
+        // the stand-in driver module was named from its export directory; a 64 MB private reserve recorded with the driver
+        // flag stays out of miRes, the same reserve without it is a mimalloc-sized arena
+        assert(AsInDrv((DWORD)(uintptr_t)GetProcAddress(dll, "GetFileVersionInfoW")) && !AsInDrv(AstFn((void*)AstCallReserve)));
+        void* a = AstCallReserve(64u << 20);
+        assert(a && !AsIsDriverRegion((DWORD)(uintptr_t)a));
+        UdMemStat ms = {};
+        ms.gBase = a, ms.gRes = 64ull << 20, ms.gPriv = true;
+        UdMemGroupEnd(ms);
+        assert(ms.miRes == 64ull << 20);
+        const int j = AsRgnFind(g_asRgn, (DWORD)(uintptr_t)a);
+        assert(j >= 0);
+        g_asRgn[j].kind |= kAsDrv;
+        assert(AsIsDriverRegion((DWORD)(uintptr_t)a));
+        ms = {}, ms.gBase = a, ms.gRes = 64ull << 20, ms.gPriv = true;
+        UdMemGroupEnd(ms);
+        assert(ms.miRes == 0);
+        VirtualFree(a, 0, MEM_RELEASE);
     }
     // output: totals, live and grow rows, regions in the previous largest free block, free-block neighbours
     {
@@ -264,6 +319,17 @@ static void TestAllocSites() {
         AsAfterSample(8, "mark", "cyc-empty");
         void* again = AstCallMalloc(5u << 20);  // the next cycle's full mark: cyc rows against #7
         AsAfterSample(9, "mark", "cyc-full");
+        // docs/201 §14: a tracked region whose base lies below the previous window but overlaps it is an inbig row
+        void* ov = AstCallReserve(8u << 20);
+        g_asWinLo = (DWORD)(uintptr_t)ov + (4u << 20), g_asWinHi = g_asWinLo + (64u << 20);
+        AsAfterSample(10, "mark", "ov");
+        // an untracked allocation (made with the reentrancy flag set: no record) made after #10, inside the window
+        TlsSetValue(g_asTls, (void*)1);
+        void* un = VirtualAlloc(NULL, 4u << 20, MEM_RESERVE, PAGE_NOACCESS);
+        TlsSetValue(g_asTls, NULL);
+        assert(un);
+        g_asWinLo = (DWORD)(uintptr_t)un + (1u << 20), g_asWinHi = g_asWinLo + (1u << 20);
+        AsAfterSample(11, "mark", "un");
         UdtLog(buf, sizeof(buf), h);
         g_log = saved;
         CloseHandle(h);
@@ -272,12 +338,22 @@ static void TestAllocSites() {
         assert(strstr(buf, "allocsites: #8 mark ev=cyc-empty free r=1 base=0x") && strstr(buf, " below=") && strstr(buf, " above="));
         assert(strstr(buf, "k=virtual at=0x") && strstr(buf, "k=heap at=0x"));
         assert(strstr(buf, "allocsites: #9 mark ev=cyc-full cyc r=1 k=") && strstr(buf, " since=#7") && !strstr(buf, "#8 mark ev=cyc-empty cyc "));
+        assert(strstr(buf, "allocsites: #10 mark ev=ov inbig r=1 k=virtual at=0x"));
+        char want[96];
+        sprintf_s(want, " type=private base=0x%08lX MB=4.00 comMB=0.00 ", (DWORD)(uintptr_t)un);
+        const char* ur = strstr(buf, want);
+        const char* uw = ur ? strstr(ur, " owner=? first=#11 new=1 win=in") : NULL;
+        assert(uw && uw < strchr(ur, '\n'));
+        assert(strstr(buf, "allocsites: #11 mark ev=un usum private=") && strstr(buf, "owner=ts3native-allocsites first=#7 new=0"));
+        assert(strstr(buf, " siteFull=0 "));
         for (char* s = buf; *s;) {  // every line fits the Log buffer
             char* e = strchr(s, '\n');
             assert(e && e - s < 510);
             s = e + 1;
         }
-        AstCallFree(keep), AstCallFree(more), AstCallFree(again), VirtualFree(v, 0, MEM_RELEASE);
+        AstCallFree(keep), AstCallFree(more), AstCallFree(again), VirtualFree(v, 0, MEM_RELEASE), VirtualFree(ov, 0, MEM_RELEASE);
+        VirtualFree(un, 0, MEM_RELEASE);
+        g_asWinLo = g_asWinHi = 0;
     }
     // chained: an entry that is already a jmp (another tool's detour) keeps working through ours
     {

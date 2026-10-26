@@ -695,6 +695,16 @@
       "what": "docs/201 §13 allocsites3 results 2026-10-26",
       "at": "2026-10-26T04:27:21.923Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-364",
+      "kind": "ledger",
+      "from": 364,
+      "to": 364,
+      "by": "allocsites4",
+      "what": "docs/201 §14 allocsites v4: untracked regions, Ex hooks (0.36.86)",
+      "at": "2026-10-26T04:40:18.569Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

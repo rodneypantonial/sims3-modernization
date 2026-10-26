@@ -162,9 +162,11 @@ struct UdMemStat {
     uintptr_t ownLo, ownLen;  // [MemDiag] self-test view: MEM_MAPPED regions starting in [ownLo, ownLo + ownLen) -> ownMapped
     u64 ownMapped;
 };
+static bool AsIsDriverRegion(DWORD base);  // allocsites.cpp: reserved by a GPU driver (only with [MemDiag] AllocSites on)
 static void UdMemGroupEnd(UdMemStat& s) {  // classify the allocation summed so far
     if (s.gPriv && s.gGuard) s.stkRes += s.gRes, s.stkCom += s.gCom;
-    else if (s.gPriv && (s.gRes == 64ull << 20 || s.gRes == 128ull << 20)) s.miRes += s.gRes, s.miCom += s.gCom;
+    else if (s.gPriv && (s.gRes == 64ull << 20 || s.gRes == 128ull << 20) && !AsIsDriverRegion((DWORD)(uintptr_t)s.gBase))
+        s.miRes += s.gRes, s.miCom += s.gCom;
     s.gBase = NULL, s.gRes = s.gCom = 0, s.gPriv = s.gGuard = false;
 }
 static void UdMemAdd(UdMemStat& s, const MEMORY_BASIC_INFORMATION& m) {

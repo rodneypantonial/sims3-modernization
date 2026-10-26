@@ -9,17 +9,19 @@
 //     prologue 56 57 8B F9 8B B7 E4 04 00 00 at all four [verified disassembly 2026-10-26]. Only cores 0x4E5E40 / 0x4E51B0 /
 //     0x4E6710 / 0x4E63F0 are called past them, from the realloc core and the EA debug layer 0x4E7B9E-0x4E846A (reached
 //     only when ICoreAllocator 0x4E3E40 finds debug allocator id 0x8843221A [inferred off in retail]).
-//   ntdll NtAllocateVirtualMemory / NtFreeVirtualMemory / NtMapViewOfSection / NtUnmapViewOfSection(+Ex): every module's
-//     VirtualAlloc / VirtualFree / MapViewOfFile(Ex) / UnmapViewOfFile ends there (EA cores and direct blocks 0x4E48F0 /
-//     0x4E50F0, Boehm GC_win32_get_mem 0xD70900, S3SS mimalloc arenas, DXVK MemoryFilePool, NT heap segments). WoW64 stubs
-//     start with mov eax,imm32 (B8, 5 bytes, no relative operand) [verified at install per stub, host selftest round trips].
+//   ntdll NtAllocateVirtualMemory(+Ex) / NtFreeVirtualMemory / NtMapViewOfSection(+Ex) / NtUnmapViewOfSection(+Ex): every
+//     module's VirtualAlloc(2) / VirtualFree / MapViewOfFile(Ex, 3) / UnmapViewOfFile ends there (EA cores and direct blocks
+//     0x4E48F0 / 0x4E50F0, Boehm GC_win32_get_mem 0xD70900, S3SS mimalloc arenas, DXVK MemoryFilePool, NT heap segments).
+//     WoW64 stubs start with mov eax,imm32 (B8, 5 bytes, no relative operand) [verified at install per stub, host selftest
+//     round trips]. A MEM_COMMIT without MEM_RESERVE at a NULL base reserves too and is recorded (docs/201 §14).
+// Untracked: each output walks the address space and lists allocations >= 1 MB no record owns (docs/201 §14).
 // Sampling: heap blocks < 64 KB 1 in N by a hash of the block address (so Free knows without a lookup whether to look),
 // weight N; blocks >= 64 KB (chunk size word at p-0xC, alloc.cpp) and every reservation / view, weight 1.
 // Attribution: at = first frame outside the allocator (EA wrappers 0x4E3D00-0x4E9000 skipped) or, for VirtualAlloc /
 // views, the first frame outside ntdll / kernelbase / kernel32; from = the next one (other module, or outside the EA
 // allocator range). Frames come from a stack scan for return addresses preceded by a call [inferred: frameless EA code
 // leaves no ebp chain; a stale return address in an uninitialised local can be picked up].
-// No allocation inside a hook: fixed tables reserved at install (sites 4096, sampled blocks 256 stripes x 1024, regions
+// No allocation inside a hook: fixed tables reserved at install (sites 16384, sampled blocks 256 stripes x 1024, regions
 // 16384), per-stripe try-locks with a bounded spin (a suspended holder - Boehm stop-the-world - costs a dropped record,
 // never a hang), a per-thread reentrancy flag.
 
@@ -48,7 +50,7 @@ struct AsSite {
     LONG64 prevLive;  // output thread only
     LONG prevN;
 };
-static const int kAsSites = 4096;  // [0] = overflow (table full)
+static const int kAsSites = 16384;  // [0] = overflow (table full: siteFull counts the records it took; 4096 filled up, docs/201 §13.1)
 struct AsBlk { DWORD p, w; WORD site, n; };  // n = count weight (1 or N)
 static const int kAsStripes = 256, kAsPerStripe = 1024;
 struct AsRgn { DWORD base, size, site, kind; };
@@ -68,7 +70,7 @@ static LONG* g_asTagCnt;        // [kAsTags][kAsSites]
 static volatile LONG g_asRgnLock;
 static volatile LONG g_asSiteLock;
 static volatile LONG64 g_asSampled, g_asVCalls, g_asVUs;
-static volatile LONG g_asBlocks, g_asRgnN, g_asDrops, g_asBusy, g_asNoFree, g_asRgnMiss, g_asVMaxUs;
+static volatile LONG g_asBlocks, g_asRgnN, g_asDrops, g_asBusy, g_asNoFree, g_asRgnMiss, g_asVMaxUs, g_asFull;
 
 static DWORD AsHash(DWORD p) { return (p >> 4) * 2654435761u; }
 static bool AsSampled(DWORD p) { return g_asShift >= 32 || (AsHash(p) >> g_asShift) == 0; }
@@ -110,6 +112,7 @@ static int AsSiteOf(DWORD f0, DWORD f1, LONG kind) {
         }
         if (s.used == 2 && s.f0 == f0 && s.f1 == f1 && s.kind == kind) return at;
     }
+    InterlockedIncrement(&g_asFull);
     return 0;
 }
 static void AsSiteAdd(int site, LONG64 w, LONG n) {
@@ -160,6 +163,18 @@ static void AsHeapFrames(DWORD ret, const DWORD* sp, DWORD* f0, DWORD* f1) {
 // equal to an image base (an HMODULE, e.g. the agent's own) used to read base-5, an unmapped page.
 static struct { DWORD lo, hi, cLo, cHi; } g_asMods[64];  // image [lo, hi), executable sections [cLo, cHi)
 static volatile LONG g_asModN;
+// GPU driver modules (Vulkan ICDs under DXVK), by the DLL name in their export directory: regions they reserve carry
+// kAsDrv in the record and stay out of the diag: mem miRes / miCom fields (docs/201 §14; the nvoglv32 128 MB reserves are
+// accepted DXVK cost, not mimalloc). shortcut: names of the 32-bit NVIDIA / AMD / Intel ICDs only; add others when seen.
+static const char* g_asDrvName[4] = {"nvoglv32.dll", "amdvlk32.dll", "igvk32.dll", NULL};  // [3]: host selftest
+static struct { DWORD lo, hi; } g_asDrv[8];
+static volatile LONG g_asDrvN;
+static const DWORD kAsDrv = 0x100;  // AsRgn.kind flag
+static bool AsInDrv(DWORD a) {
+    for (LONG i = 0, n = g_asDrvN; i < n && i < 8; i++)
+        if (a >= g_asDrv[i].lo && a < g_asDrv[i].hi) return true;
+    return false;
+}
 static DWORD g_asNotImg[256];  // granule + 1 by (granule & 255)
 static DWORD AsModOf(DWORD v, DWORD* cLo, DWORD* cHi) {  // module base, 0 = not in an image
     if (v >= g_asTextLo && v < g_asTextHi) return *cLo = g_asTextLo, *cHi = g_asTextHi, g_asExeBase;
@@ -171,6 +186,7 @@ static DWORD AsModOf(DWORD v, DWORD* cLo, DWORD* cHi) {  // module base, 0 = not
     if (v < 0x10000 || !VirtualQuery((void*)(uintptr_t)v, &m, sizeof(m)) || m.Type != MEM_IMAGE) { g_asNotImg[g & 255] = g + 1; return 0; }
     const DWORD base = (DWORD)(uintptr_t)m.AllocationBase;
     DWORD size = 0, lo = 0xFFFFFFFF, hi = 0;
+    bool drv = false;
     // headers: the image's first page, mapped with the view (no fault; the __try stays as a backstop)
     __try {
         const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(uintptr_t)(base + ((const IMAGE_DOS_HEADER*)(uintptr_t)base)->e_lfanew);
@@ -181,8 +197,18 @@ static DWORD AsModOf(DWORD v, DWORD* cLo, DWORD* cHi) {  // module base, 0 = not
                 if (base + s->VirtualAddress < lo) lo = base + s->VirtualAddress;
                 if (base + s->VirtualAddress + s->Misc.VirtualSize > hi) hi = base + s->VirtualAddress + s->Misc.VirtualSize;
             }
+        const IMAGE_DATA_DIRECTORY& ex = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];  // inside the image: mapped
+        if (ex.VirtualAddress && ex.VirtualAddress + sizeof(IMAGE_EXPORT_DIRECTORY) <= size) {
+            const DWORD nm = ((const IMAGE_EXPORT_DIRECTORY*)(uintptr_t)(base + ex.VirtualAddress))->Name;
+            for (int i = 0; i < 4 && nm && nm + 16 <= size; i++)
+                if (g_asDrvName[i] && !_stricmp((const char*)(uintptr_t)(base + nm), g_asDrvName[i])) drv = true;
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
     if (hi <= lo) lo = hi = 0;  // no code: no frame in this module
+    if (drv) {
+        const LONG d = InterlockedIncrement(&g_asDrvN) - 1;
+        if (d < 8) g_asDrv[d].hi = base + size, MemoryBarrier(), g_asDrv[d].lo = base;
+    }
     const LONG at = InterlockedIncrement(&g_asModN) - 1;
     if (at < 64) {  // lo last: a reader that sees lo sees the rest; shortcut: a torn row is only a missed cache hit
         g_asMods[at].cLo = lo, g_asMods[at].cHi = hi, g_asMods[at].hi = base + size;
@@ -280,7 +306,7 @@ static void AsRgnAdd(LONG kind, DWORD base, DWORD size, const DWORD* sp) {
         for (int i = 0, j = AsRgnHome(base); i < kAsRgns; i++, j = (j + 1) & (kAsRgns - 1))
             if (!g_asRgn[j].base || g_asRgn[j].base == base) {
                 old = g_asRgn[j];
-                g_asRgn[j] = {base, size, (DWORD)site, (DWORD)kind};
+                g_asRgn[j] = {base, size, (DWORD)site, (DWORD)kind | (AsInDrv(f0) ? kAsDrv : 0)};
                 ok = true;
                 break;
             }
@@ -346,6 +372,11 @@ typedef LONG(NTAPI* AsNtFreeFn)(HANDLE, PVOID*, PSIZE_T, ULONG);
 typedef LONG(NTAPI* AsNtMapFn)(HANDLE, HANDLE, PVOID*, ULONG_PTR, SIZE_T, PLARGE_INTEGER, PSIZE_T, DWORD, ULONG, ULONG);
 typedef LONG(NTAPI* AsNtUnmapFn)(HANDLE, PVOID);
 typedef LONG(NTAPI* AsNtUnmapExFn)(HANDLE, PVOID, ULONG);
+// Windows 10 1803+: VirtualAlloc2 / MapViewOfFile3 (process, *base, *size, type, protect, extended parameters, count)
+typedef LONG(NTAPI* AsNtAllocExFn)(HANDLE, PVOID*, PSIZE_T, ULONG, ULONG, PVOID, ULONG);
+typedef LONG(NTAPI* AsNtMapExFn)(HANDLE, HANDLE, PVOID*, PLARGE_INTEGER, PSIZE_T, ULONG, ULONG, PVOID, ULONG);
+static AsNtAllocExFn g_asNtAllocEx;
+static AsNtMapExFn g_asNtMapEx;
 static AsNtAllocFn g_asNtAlloc;
 static AsNtFreeFn g_asNtFree;
 static AsNtMapFn g_asNtMap;
@@ -353,9 +384,35 @@ static AsNtUnmapFn g_asNtUnmap;
 static AsNtUnmapExFn g_asNtUnmapEx;
 static bool AsSelf(HANDLE h) { return h == (HANDLE)(LONG_PTR)-1 || GetProcessId(h) == GetCurrentProcessId(); }
 
+// a new region: MEM_RESERVE, or MEM_COMMIT alone at a NULL base (the kernel reserves it implicitly; the old hook missed
+// these, a candidate for the untracked 16 MB blocks of docs/201 §13). *base is read before the call only from this
+// thread's stack or a committed readable page: a hook never faults (docs/201 §11).
+static bool AsNewRegion(PVOID* base, ULONG type) {
+    if (type & MEM_RESERVE) return true;
+    if (!(type & MEM_COMMIT) || !base) return false;
+    const DWORD p = (DWORD)(uintptr_t)base;
+    if (!(p >= __readfsdword(8) && p + 4 <= __readfsdword(4))) {
+        MEMORY_BASIC_INFORMATION m;
+        if (!VirtualQuery(base, &m, sizeof(m)) || m.State != MEM_COMMIT || (m.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+            !(m.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) ||
+            (DWORD)(uintptr_t)m.BaseAddress + m.RegionSize < p + 4)
+            return false;
+    }
+    return *base == NULL;
+}
 static LONG NTAPI AsNtAllocHook(HANDLE proc, PVOID* base, ULONG_PTR zb, PSIZE_T size, ULONG type, ULONG prot) {
+    const bool rsv = AsNewRegion(base, type);
     const LONG st = g_asNtAlloc(proc, base, zb, size, type, prot);
-    if (st >= 0 && (type & MEM_RESERVE) && AsSelf(proc))
+    if (st >= 0 && rsv && AsSelf(proc))
+        AsRgnAdd(AS_VIRT, (DWORD)(uintptr_t)*base, (DWORD)*size, (const DWORD*)_AddressOfReturnAddress());
+    return st;
+}
+// shortcut: placeholders (MEM_RESERVE_PLACEHOLDER, split / replaced by later calls) are recorded as one reserve at their
+// base; a view replacing one at the same base takes its record over; split pieces stay untracked (no 32-bit user known)
+static LONG NTAPI AsNtAllocExHook(HANDLE proc, PVOID* base, PSIZE_T size, ULONG type, ULONG prot, PVOID ext, ULONG extN) {
+    const bool rsv = AsNewRegion(base, type);
+    const LONG st = g_asNtAllocEx(proc, base, size, type, prot, ext, extN);
+    if (st >= 0 && rsv && AsSelf(proc))
         AsRgnAdd(AS_VIRT, (DWORD)(uintptr_t)*base, (DWORD)*size, (const DWORD*)_AddressOfReturnAddress());
     return st;
 }
@@ -368,6 +425,16 @@ static LONG NTAPI AsNtMapHook(HANDLE sec, HANDLE proc, PVOID* base, ULONG_PTR zb
     const LONG st = g_asNtMap(sec, proc, base, zb, commit, off, view, inherit, type, prot);
     if (st >= 0 && AsSelf(proc)) {
         MEMORY_BASIC_INFORMATION m;  // images (the loader maps DLLs here) are not the map field
+        if (VirtualQuery(*base, &m, sizeof(m)) && m.Type == MEM_MAPPED)
+            AsRgnAdd(AS_MAP, (DWORD)(uintptr_t)*base, (DWORD)*view, (const DWORD*)_AddressOfReturnAddress());
+    }
+    return st;
+}
+static LONG NTAPI AsNtMapExHook(HANDLE sec, HANDLE proc, PVOID* base, PLARGE_INTEGER off, PSIZE_T view, ULONG type, ULONG prot,
+                                PVOID ext, ULONG extN) {
+    const LONG st = g_asNtMapEx(sec, proc, base, off, view, type, prot, ext, extN);
+    if (st >= 0 && AsSelf(proc)) {
+        MEMORY_BASIC_INFORMATION m;
         if (VirtualQuery(*base, &m, sizeof(m)) && m.Type == MEM_MAPPED)
             AsRgnAdd(AS_MAP, (DWORD)(uintptr_t)*base, (DWORD)*view, (const DWORD*)_AddressOfReturnAddress());
     }
@@ -386,7 +453,7 @@ static LONG NTAPI AsNtUnmapExHook(HANDLE proc, PVOID base, ULONG flags) {
 static u8* g_asTramp;
 static int g_asTrampUsed;
 struct AsPatch { DWORD at; u8 old[5]; };
-static AsPatch g_asPatch[12];
+static AsPatch g_asPatch[16];
 static int g_asPatchN;
 
 static bool AsWrite5(u8* t, const u8* five) {  // one 8-byte locked write when the 5 bytes sit in one aligned qword
@@ -409,7 +476,7 @@ static bool AsWrite5(u8* t, const u8* five) {  // one 8-byte locked write when t
 // (pro NULL: an ntdll system call stub), or an earlier jmp (chained: [Alloc], Frida, another tool).
 static void* AsDetour(const char* name, DWORD at, const u8* pro, int len, void* hook) {
     u8* t = (u8*)(uintptr_t)at;
-    if (!Readable(t, pro ? len : 5) || g_asTrampUsed + 32 > 4096 || g_asPatchN >= 12) { Log("SKIP alloc sites %s: unreadable", name); return NULL; }
+    if (!Readable(t, pro ? len : 5) || g_asTrampUsed + 32 > 4096 || g_asPatchN >= 16) { Log("SKIP alloc sites %s: unreadable", name); return NULL; }
     u8* tr = g_asTramp + g_asTrampUsed;
     const char* how;
     if (t[0] == 0xE9) {
@@ -446,12 +513,14 @@ static void AsUnhookAll() {  // original bytes back, newest first (host selftest
     g_asTrampUsed = 0;
 }
 
+static DWORD g_asMemBase;  // our own tables (made before the hooks: shown as an untracked row, owner ts3native-allocsites)
 static bool AsInit() {
     if (g_asSite) return true;
     g_asTls = TlsAlloc();
     const SIZE_T bytes = sizeof(AsSite) * kAsSites + sizeof(AsBlk) * kAsStripes * kAsPerStripe + sizeof(LONG) * kAsStripes +
                          sizeof(AsRgn) * kAsRgns * 2 + (sizeof(LONG64) + sizeof(LONG)) * kAsTags * kAsSites;
     u8* m = (u8*)VirtualAlloc(NULL, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    g_asMemBase = (DWORD)(uintptr_t)m;
     g_asTramp = (u8*)VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
     if (!m || !g_asTramp || g_asTls == TLS_OUT_OF_INDEXES) return false;
     g_asSite = (AsSite*)m, m += sizeof(AsSite) * kAsSites;
@@ -471,6 +540,15 @@ static bool AsInit() {
     return true;
 }
 static AsRgn* AsRgnCopy() { return g_asRgn + kAsRgns; }
+// userdiag.cpp's walk: a 64 / 128 MB private allocation reserved by a GPU driver is not a mimalloc arena (false while off)
+static bool AsIsDriverRegion(DWORD base) {
+    if (!g_asOn || !g_asDrvN || !AsLock(&g_asRgnLock)) return false;
+    int j = AsRgnHome(base);
+    for (int i = 0; i < kAsRgns && g_asRgn[j].base && g_asRgn[j].base != base; i++) j = (j + 1) & (kAsRgns - 1);
+    const bool d = g_asRgn[j].base == base && (g_asRgn[j].kind & kAsDrv);
+    AsUnlock(&g_asRgnLock);
+    return d;
+}
 
 // all four EA entries or none (a Free we do not see would leave live bytes behind)
 static int AsInstallHeap() {
@@ -496,14 +574,20 @@ static int AsInstallVirtual() {
     void* fm = (void*)GetProcAddress(nt, "NtMapViewOfSection");
     void* fu = (void*)GetProcAddress(nt, "NtUnmapViewOfSection");
     void* fx = (void*)GetProcAddress(nt, "NtUnmapViewOfSectionEx");  // Windows 8+: UnmapViewOfFileEx
+    void* fax = (void*)GetProcAddress(nt, "NtAllocateVirtualMemoryEx");  // Windows 10 1803+: VirtualAlloc2
+    void* fmx = (void*)GetProcAddress(nt, "NtMapViewOfSectionEx");       // Windows 10 1803+: MapViewOfFile3
     int n = 0;
     if (fa && ff && (g_asNtFree = (AsNtFreeFn)AsDetour("NtFreeVirtualMemory", (DWORD)(uintptr_t)ff, NULL, 5, (void*)AsNtFreeHook)) &&
-        (g_asNtAlloc = (AsNtAllocFn)AsDetour("NtAllocateVirtualMemory", (DWORD)(uintptr_t)fa, NULL, 5, (void*)AsNtAllocHook)))
+        (g_asNtAlloc = (AsNtAllocFn)AsDetour("NtAllocateVirtualMemory", (DWORD)(uintptr_t)fa, NULL, 5, (void*)AsNtAllocHook))) {
         n += 2;
+        if (fax && (g_asNtAllocEx = (AsNtAllocExFn)AsDetour("NtAllocateVirtualMemoryEx", (DWORD)(uintptr_t)fax, NULL, 5, (void*)AsNtAllocExHook))) n++;
+    }
     if (fm && fu && (g_asNtUnmap = (AsNtUnmapFn)AsDetour("NtUnmapViewOfSection", (DWORD)(uintptr_t)fu, NULL, 5, (void*)AsNtUnmapHook)) &&
         (!fx || (g_asNtUnmapEx = (AsNtUnmapExFn)AsDetour("NtUnmapViewOfSectionEx", (DWORD)(uintptr_t)fx, NULL, 5, (void*)AsNtUnmapExHook))) &&
-        (g_asNtMap = (AsNtMapFn)AsDetour("NtMapViewOfSection", (DWORD)(uintptr_t)fm, NULL, 5, (void*)AsNtMapHook)))
+        (g_asNtMap = (AsNtMapFn)AsDetour("NtMapViewOfSection", (DWORD)(uintptr_t)fm, NULL, 5, (void*)AsNtMapHook))) {
         n += fx ? 3 : 2;
+        if (fmx && (g_asNtMapEx = (AsNtMapExFn)AsDetour("NtMapViewOfSectionEx", (DWORD)(uintptr_t)fmx, NULL, 5, (void*)AsNtMapExHook))) n++;
+    }
     return n;
 }
 
@@ -526,20 +610,47 @@ static void AsSiteText(int i, char* out, size_t cap) {
     AsWhere(g_asSite[i].f0, a, sizeof(a)), AsWhere(g_asSite[i].f1, b, sizeof(b));
     sprintf_s(out, cap, "k=%s at=%s from=%s", i ? kAsKind[g_asSite[i].kind] : "overflow", a, b);
 }
+static int AsRgnFind(const AsRgn* rc, DWORD base) {  // index of the record at this base in the copy, -1 = untracked
+    for (int j = AsRgnHome(base), i = 0; i < kAsRgns && rc[j].base; i++, j = (j + 1) & (kAsRgns - 1))
+        if (rc[j].base == base) return j;
+    return -1;
+}
 // the allocation next to a free block: a tracked region's site, else the region type (and module for an image)
 static void AsNeighbour(DWORD addr, const AsRgn* rc, char* out, size_t cap) {
     MEMORY_BASIC_INFORMATION m;
     if (!VirtualQuery((void*)(uintptr_t)addr, &m, sizeof(m)) || m.State == MEM_FREE) { strcpy_s(out, cap, "-"); return; }
     const DWORD ab = (DWORD)(uintptr_t)m.AllocationBase;
-    for (int j = AsRgnHome(ab), i = 0; i < kAsRgns && rc[j].base; i++, j = (j + 1) & (kAsRgns - 1))
-        if (rc[j].base == ab) {
-            char s[220];
-            AsSiteText((int)rc[j].site, s, sizeof(s));
-            sprintf_s(out, cap, "{%s}", s);
-            return;
-        }
+    const int j = AsRgnFind(rc, ab);
+    if (j >= 0) {
+        char s[220];
+        AsSiteText((int)rc[j].site, s, sizeof(s));
+        sprintf_s(out, cap, "{%s}", s);
+        return;
+    }
     if (m.Type == MEM_IMAGE) { char s[120]; AsWhere(ab + 0x1000, s, sizeof(s)); sprintf_s(out, cap, "{image %s}", s); return; }
     sprintf_s(out, cap, "{untracked %s 0x%08lX}", m.Type == MEM_MAPPED ? "map" : "private", ab);
+}
+
+// untracked allocations (docs/201 §14): whole allocations (every region with one AllocationBase) >= 1 MB that no record
+// owns, this output's and the previous one's in address order (first = the sample that first showed base + size)
+struct AsUnt { DWORD base, size, com, prot, aprot, type; LONG first; bool guard; };
+static const int kAsUnts = 1024;
+static AsUnt g_asUnt[2][kAsUnts];
+static int g_asUntN[2], g_asUntCur;
+static bool g_asUntHad;  // an earlier output exists (on the first one nothing is "new")
+static void AsOwner(const AsUnt& u, const HANDLE* heaps, DWORD nh, char* out, size_t cap) {
+    if (u.type != MEM_PRIVATE) {  // image or view: the file (name only, docs/188 privacy); a pagefile-backed view has none
+        wchar_t w[MAX_PATH];
+        if (K32GetMappedFileNameW(GetCurrentProcess(), (void*)(uintptr_t)u.base, w, MAX_PATH)) {
+            const wchar_t* f = wcsrchr(w, L'\\');
+            sprintf_s(out, cap, "file:%.60ls", f ? f + 1 : w);
+        } else strcpy_s(out, cap, u.type == MEM_MAPPED ? "pagefile-section" : "?");
+        return;
+    }
+    if (u.base == g_asMemBase) { strcpy_s(out, cap, "ts3native-allocsites"); return; }
+    for (DWORD i = 0; i < nh; i++)
+        if ((DWORD)(uintptr_t)heaps[i] == u.base) { strcpy_s(out, cap, "ntheap"); return; }  // first segment only
+    strcpy_s(out, cap, u.guard ? "stack?" : "?");  // a guard page: a thread stack [inferred]
 }
 
 static void AsAfterSample(LONG n, const char* tag, const char* ev) {
@@ -559,11 +670,11 @@ static void AsAfterSample(LONG n, const char* tag, const char* ev) {
             if (i) kMB[g_asSite[i].kind] += g_asSite[i].live * MB, kN[g_asSite[i].kind] += g_asSite[i].liveN;
         }
     Log("%s sum heapMB=%.1f heapN=%ld virtMB=%.1f virtN=%ld mapMB=%.1f mapN=%ld sites=%d blocks=%ld regions=%ld sampled=%lld "
-        "drops=%ld busy=%ld nofree=%ld rgnMiss=%ld vCalls=%lld vUs=%lld vMaxUs=%ld sample=%lu",
+        "drops=%ld busy=%ld nofree=%ld rgnMiss=%ld siteFull=%ld vCalls=%lld vUs=%lld vMaxUs=%ld sample=%lu",
         head, kMB[AS_HEAP], kN[AS_HEAP], kMB[AS_VIRT], kN[AS_VIRT], kMB[AS_MAP], kN[AS_MAP], ni, g_asBlocks, g_asRgnN, g_asSampled,
-        g_asDrops, g_asBusy, g_asNoFree, g_asRgnMiss, g_asVCalls, g_asVUs, g_asVMaxUs, g_asN);
+        g_asDrops, g_asBusy, g_asNoFree, g_asRgnMiss, g_asFull, g_asVCalls, g_asVUs, g_asVMaxUs, g_asN);
     // top by live bytes, by growth since the previous output, and (with an event tag) by growth since that tag's previous
-    // sample (selection: top <= 32 of <= 4096 sites)
+    // sample (selection: top <= 32 of <= 16384 sites)
     int tg = -1;
     if (ev && *ev) {
         for (int i = 0; i < kAsTags && tg < 0; i++) if (!strcmp(g_asTag[i], ev)) tg = i;
@@ -610,7 +721,7 @@ static void AsAfterSample(LONG n, const char* tag, const char* ev) {
         static LONG inN[kAsSites];
         memset(inB, 0, sizeof(inB)), memset(inN, 0, sizeof(inN));
         for (int j = 0; j < kAsRgns; j++)
-            if (rc[j].base && rc[j].base >= g_asWinLo && rc[j].base < g_asWinHi) inB[rc[j].site] += rc[j].size, inN[rc[j].site]++;
+            if (rc[j].base && rc[j].base < g_asWinHi && rc[j].base + rc[j].size > g_asWinLo) inB[rc[j].site] += rc[j].size, inN[rc[j].site]++;  // overlap: a base below the window counts too (§13.1)
         for (int r = 1; r <= 5; r++) {
             int best = -1;
             for (int i = 0; i < kAsSites; i++) if (inB[i] && (best < 0 || inB[i] > inB[best])) best = i;
@@ -620,27 +731,95 @@ static void AsAfterSample(LONG n, const char* tag, const char* ev) {
             inB[best] = 0;
         }
     }
+    // one walk: the three largest free blocks and the untracked allocations (regions grouped by AllocationBase)
     DWORD fb[3] = {}, fs[3] = {};
+    AsUnt* cu = g_asUnt[g_asUntCur];
+    int nu = 0, more = 0;
+    DWORD ab = 0, aEnd = 0, aCom = 0, aProt = 0, aAProt = 0, aType = 0;
+    bool aGuard = false;
+    auto flush = [&]() {
+        if (ab && aEnd - ab >= (1u << 20) && AsRgnFind(rc, ab) < 0) {
+            if (nu < kAsUnts) cu[nu++] = {ab, aEnd - ab, aCom, aProt, aAProt, aType, n, aGuard};
+            else more++;
+        }
+        ab = 0;
+    };
     SYSTEM_INFO si;
     GetSystemInfo(&si);
     MEMORY_BASIC_INFORMATION m;
     for (uintptr_t a = (uintptr_t)si.lpMinimumApplicationAddress; a < (uintptr_t)si.lpMaximumApplicationAddress;) {
         if (!VirtualQuery((void*)a, &m, sizeof(m))) break;
-        if (m.State == MEM_FREE)
+        const DWORD rb = (DWORD)(uintptr_t)m.BaseAddress, rs = (DWORD)m.RegionSize;
+        if (m.State == MEM_FREE) {
+            flush();
             for (int r = 0; r < 3; r++)
-                if (m.RegionSize > fs[r]) {
+                if (rs > fs[r]) {
                     for (int q = 2; q > r; q--) fb[q] = fb[q - 1], fs[q] = fs[q - 1];
-                    fb[r] = (DWORD)(uintptr_t)m.BaseAddress, fs[r] = (DWORD)m.RegionSize;
+                    fb[r] = rb, fs[r] = rs;
                     break;
                 }
+        } else {
+            if ((DWORD)(uintptr_t)m.AllocationBase != ab) {
+                flush();
+                ab = (DWORD)(uintptr_t)m.AllocationBase, aCom = 0, aProt = 0, aAProt = m.AllocationProtect, aType = m.Type, aGuard = false;
+            }
+            aEnd = rb + rs;
+            if (m.State == MEM_COMMIT) {
+                aCom += rs;
+                if (!aProt) aProt = m.Protect;
+                if (m.Protect & PAGE_GUARD) aGuard = true;
+            }
+        }
         const uintptr_t next = (uintptr_t)m.BaseAddress + m.RegionSize;
         if (next <= a) break;
         a = next;
     }
+    flush();
     for (int r = 0; r < 3 && fs[r]; r++) {
         char lo[240], hi[240];
         AsNeighbour(fb[r] - 1, rc, lo, sizeof(lo)), AsNeighbour(fb[r] + fs[r], rc, hi, sizeof(hi));
         Log("%s free r=%d base=0x%08lX MB=%.1f below=%s above=%s", head, r + 1, fb[r], fs[r] * MB, lo, hi);
+    }
+    // untracked: first-seen sample from the previous list (both in address order), then the summary and the rows that
+    // matter: inside the previous largest free block or touching the current one, new since the previous output, and
+    // every private / map allocation that is not a thread stack (images and stacks only when new or at the window)
+    {
+        const AsUnt* pv = g_asUnt[g_asUntCur ^ 1];
+        const int np = g_asUntN[g_asUntCur ^ 1];
+        static const char* const kTy[3] = {"private", "map", "image"};
+        int cN[3] = {}, newN = 0, shown = 0;
+        double cMB[3] = {};
+        HANDLE heaps[64];
+        DWORD nh = GetProcessHeaps(64, heaps);
+        if (nh > 64) nh = 0;  // more heaps than fit: no ntheap names
+        for (int i = 0; i < nu; i++) {
+            AsUnt& u = cu[i];
+            int lo = 0, hi = np - 1;
+            while (lo <= hi) {
+                const int mid = (lo + hi) >> 1;
+                if (pv[mid].base < u.base) lo = mid + 1;
+                else if (pv[mid].base > u.base) hi = mid - 1;
+                else { if (pv[mid].size == u.size) u.first = pv[mid].first; break; }
+            }
+            const int t = u.type == MEM_MAPPED ? 1 : u.type == MEM_IMAGE ? 2 : 0;
+            cN[t]++, cMB[t] += u.size * MB;
+            if (g_asUntHad && u.first == n) newN++;
+        }
+        Log("%s usum private=%d/%.1fMB map=%d/%.1fMB image=%d/%.1fMB new=%d more=%d", head, cN[0], cMB[0], cN[1], cMB[1], cN[2], cMB[2], newN, more);
+        for (int i = 0; i < nu; i++) {
+            const AsUnt& u = cu[i];
+            const DWORD end = u.base + u.size;
+            const char* win = (g_asWinHi > g_asWinLo && u.base < g_asWinHi && end > g_asWinLo) ? "in"
+                            : (fs[0] && (end == fb[0] || u.base == fb[0] + fs[0])) ? "edge" : "-";
+            const bool isNew = g_asUntHad && u.first == n;
+            if (!isNew && *win == '-' && (u.type == MEM_IMAGE || u.guard)) continue;
+            if (++shown > 64) continue;  // shortcut: at most 64 rows per output; usum counts them all
+            char own[96];
+            AsOwner(u, heaps, nh, own, sizeof(own));
+            Log("%s untr r=%d type=%s base=0x%08lX MB=%.2f comMB=%.2f prot=0x%lX aprot=0x%lX owner=%s first=#%ld new=%d win=%s", head, shown,
+                kTy[u.type == MEM_MAPPED ? 1 : u.type == MEM_IMAGE ? 2 : 0], u.base, u.size * MB, u.com * MB, u.prot, u.aprot, own, u.first, isNew ? 1 : 0, win);
+        }
+        g_asUntN[g_asUntCur] = nu, g_asUntCur ^= 1, g_asUntHad = true;
     }
     g_asWinLo = fb[0], g_asWinHi = fb[0] + fs[0];
     ReleaseSRWLockExclusive(&g_asOutLock);

@@ -11,13 +11,14 @@
 //   - type growth ("typegrowth:" lines, [MemDiag] TypeGrowth, docs/199) and GC size ("gcsize:" lines, [GC] SqrtHeapLimit)
 //   - native call sites ("allocsites:" lines, [MemDiag] AllocSites, docs/201): totals, top sites by live MB, sites whose
 //     live bytes grow from one <prefix>-empty (or any repeated) mark to the next (survive removal), sites still held at a
-//     <prefix>-empty mark after the <prefix>-full one, regions splitting the largest free block; TS3W.exe addresses named
-//     from tools/ghidra/symbols/ts3w-1.67.symbols.csv (nearest named function at or below: a guide, not proof)
+//     <prefix>-empty mark after the <prefix>-full one, regions splitting the largest free block, untracked allocations
+//     (ts3native 0.36.86+); TS3W.exe addresses named only when docs/201 §13.2 named the exact site from its EA tag string
+//     (nearest-symbol guesses were wrong for these rows, docs/201 §13), others stay bare VAs
 // Reuses tools/mem-report.ts's line parser (diag: mem + memsus counts merged by sample number).
 //   node tools/memory-report.ts <ts3native.log> [--json]
 //   node tools/memory-report.ts --self-check
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import assert from 'node:assert/strict';
 import { parseLog, type Sample } from './mem-report.ts';
@@ -40,7 +41,8 @@ type TgPass = { n: number; gc: number; objs: number; mb: number; marked: number;
 // [MemDiag] AllocSites (docs/201): one "allocsites:" sample
 type AsRow = { kind: string; r: number; k: string; at: string; from: string; mb: number; n: number; dmb: number; dn: number; amb: number; fmb: number; since?: number };
 type AsFree = { r: number; base: string; mb: number; below: string; above: string };
-type AsSample = { n: number; tag: string; ev?: string; sum: Record<string, number>; rows: AsRow[]; free: AsFree[] };
+type AsUntr = { r: number; type: string; base: string; mb: number; com: number; prot: string; owner: string; first: number; isNew: boolean; win: string };
+type AsSample = { n: number; tag: string; ev?: string; sum: Record<string, number>; rows: AsRow[]; free: AsFree[]; usum?: Record<string, string>; untr: AsUntr[] };
 type GcSize = { gc: number; mode: number; live: number; limit: number; heap: number; alloc: number; speed: number; gcMs: number; grewMB: number; forced: number; wouldFree: number; walkMs: number };
 
 const kv = (s: string) => Object.fromEntries([...s.matchAll(/(\w+)=(\S+)/g)].map((m) => [m[1], m[2]]));
@@ -82,12 +84,17 @@ export function readLog(text: string) {
       if (pass) pass.holders[x[2]] = topOf(x[3].trim().split(' ').filter(Boolean).join(','));
       continue;
     }
-    x = /^allocsites: #(\d+) (\S+)(?: ev=(\S+))? (sum|live|grow|cyc|inbig|free) (.*)$/.exec(line);
+    x = /^allocsites: #(\d+) (\S+)(?: ev=(\S+))? (sum|live|grow|cyc|inbig|free|usum|untr) (.*)$/.exec(line);
     if (x) {
       const n = +x[1];
       let smp = as.find((a) => a.n === n);
-      if (!smp) as.push(smp = { n, tag: x[2], ev: x[3], sum: {}, rows: [], free: [] });
+      if (!smp) as.push(smp = { n, tag: x[2], ev: x[3], sum: {}, rows: [], free: [], untr: [] });
       if (x[4] === 'sum') smp.sum = Object.fromEntries(Object.entries(kv(x[5])).map(([k, v]) => [k, +v]));
+      else if (x[4] === 'usum') smp.usum = kv(x[5]);
+      else if (x[4] === 'untr') {
+        const v = kv(x[5]);
+        smp.untr.push({ r: +v.r, type: v.type, base: v.base, mb: +v.MB, com: +v.comMB, prot: v.prot, owner: v.owner, first: +v.first.slice(1), isNew: v.new === '1', win: v.win });
+      }
       else if (x[4] === 'free') {
         const f = /r=(\d+) base=(\S+) MB=(\S+) below=(\{[^}]*\}|-) above=(\{[^}]*\}|-)/.exec(x[5]);
         if (f) smp.free.push({ r: +f[1], base: f[2], mb: +f[3], below: f[4], above: f[5] });
@@ -140,25 +147,29 @@ export function modOf(type: string, packages: string[]): string {
 
 const fmt = (x: number) => (Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(1));
 
-// TS3W.exe VA -> nearest named function at or below it (symbol table, docs/201 §4); other modules stay "module+0xoff"
-let SYMS: { a: number; name: string }[] | null = null;
-export function loadSyms(csv?: string) {
-  const f = csv ?? join(import.meta.dirname, 'ghidra', 'symbols', 'ts3w-1.67.symbols.csv');
-  SYMS = existsSync(f) ? readFileSync(f, 'utf8').split(/\r?\n/).slice(1).map((l) => /^0x([0-9A-Fa-f]+),([^,]+),function/.exec(l))
-    .filter((m): m is RegExpExecArray => !!m).map((m) => ({ a: parseInt(m[1], 16), name: m[2] })).sort((x, y) => x.a - y.a) : [];
-}
+// TS3W.exe return addresses named in docs/201 §12-13.2 from the EA allocation tag string in the calling function or the
+// code itself [verified static]; every other address stays a bare VA (the nearest-symbol guess was wrong for these rows)
+export const SITES: Record<string, string> = {
+  '0x004DEC17': 'EAStreamMemory/data', '0x004DEE8C': 'EAStreamMemory/ptr',
+  '0x0072D62B': 'PackedStream/DecompressedRecordData', '0x0072D6C9': 'PackedStream/DecompressedRecordData',
+  '0x0057A593': 'Animation/ClipResource', '0x00578F6D': 'Animation/ClipResource vector',
+  '0x00D71558': 'Scripting/Simulator sub-heap core', '0x00D70A22': 'Mono runtime malloc',
+  '0x005C7906': 'CAS/GeometryResource', '0x005A2FFF': 'CAS/BlendGeometryResource/BlendRegionData',
+  '0x008B452D': 'Audio/ResourceBinary/Data', '0x008B6022': 'Audio/ResourceBinarySampleData',
+  '0x0060D91C': 'Renderer/Texture', '0x00D70916': 'Boehm GC section',
+  '0x004E4E87': 'EA heap new core', '0x004E5130': 'EA heap direct block',
+};
+// GPU driver modules (32-bit Vulkan ICDs under DXVK): their reserves (nvoglv32 128 MB) are accepted DXVK cost, labelled
+// `driver` and not investigated further (docs/201 §14); ts3native 0.36.86 keeps them out of miRes
+export const DRIVERS = /^(nvoglv32|amdvlk32|igvk32)\.dll\+/i;
 export function nameOf(at: string): string {
-  if (!/^0x[0-9A-Fa-f]{8}$/.test(at)) return at;
-  const a = parseInt(at, 16);
-  if (a < 0x401000 || a >= 0xF95000) return at;
-  if (!SYMS) loadSyms();
-  let lo = 0, hi = SYMS!.length - 1, best = -1;
-  while (lo <= hi) { const m = (lo + hi) >> 1; if (SYMS![m].a <= a) best = m, lo = m + 1; else hi = m - 1; }
-  return best >= 0 && a - SYMS![best].a < 0x4000 ? `${at} (${SYMS![best].name}+0x${(a - SYMS![best].a).toString(16)}?)` : at;
+  if (DRIVERS.test(at)) return `${at} (driver)`;
+  const k = /^0x[0-9A-Fa-f]{8}$/.test(at) ? '0x' + at.slice(2).toUpperCase() : '';
+  return SITES[k] ? `${at} (${SITES[k]})` : at;
 }
 const siteKey = (x: AsRow) => `${x.k} ${x.at} < ${x.from}`;
 const siteName = (x: AsRow) => `${x.k} ${nameOf(x.at)} < ${nameOf(x.from)}`;
-const nameIn = (s: string) => s.replace(/=(0x[0-9A-Fa-f]{8})/g, (_m, a) => `=${nameOf(a)}`);
+const nameIn = (s: string) => s.replace(/=(0x[0-9A-Fa-f]{8}|[\w.-]+\.dll\+0x[0-9A-Fa-f]+)/g, (_m, a) => `=${nameOf(a)}`);
 
 // [MemDiag] AllocSites section (docs/201)
 export function allocSitesReport(as: AsSample[]): string[] {
@@ -202,6 +213,22 @@ export function allocSitesReport(as: AsSample[]): string[] {
   const inb = last('inbig').rows.filter((y) => y.kind === 'inbig');
   if (inb.length) out.push(`  regions inside the previous sample's largest free block (they split it): ${inb.map((y) => `${siteName(y)} ${fmt(y.mb)} MB x${y.n}`).join('; ')}`);
   for (const fr of last('free').free) out.push(`  free #${fr.r} ${fr.base} ${fmt(fr.mb)} MB: below ${nameIn(fr.below)}, above ${nameIn(fr.above)}`);
+  // untracked allocations >= 1 MB (0.36.86+): totals of the last sample, then every allocation that showed up after the
+  // first sample or sat inside / at the largest free block (by base + size, first sighting)
+  const us = as.filter((s) => s.usum);
+  if (us.length) {
+    const lu = us[us.length - 1], u = lu.usum!;
+    out.push(`  untracked allocations >= 1 MB at #${lu.n}: private ${u.private}, map ${u.map}, image ${u.image} (count/MB)${+u.more ? `, ${u.more} not listed` : ''}`);
+    const seen = new Map<string, { s: AsSample; x: AsUntr }>();
+    for (const s of us)
+      for (const x of s.untr)
+        if ((x.isNew || x.win !== '-') && !seen.has(`${x.base}+${x.mb}`)) seen.set(`${x.base}+${x.mb}`, { s, x });
+    for (const { s, x } of seen.values())
+      out.push(`    #${s.n} ${s.tag}${s.ev ? ` ${s.ev}` : ''}: ${x.type} ${x.base} ${fmt(x.mb)} MB (commit ${fmt(x.com)}, prot ${x.prot}) owner ${x.owner}` +
+        `${x.isNew ? ', new' : ''}${x.win === 'in' ? ', inside the previous largest free block' : x.win === 'edge' ? ', at the largest free block' : ''}`);
+    const other = lu.untr.filter((x) => !x.isNew && x.win === '-').sort((a, b) => b.mb - a.mb).slice(0, 8);
+    if (other.length) out.push(`    largest other listed at #${lu.n}: ${other.map((x) => `${x.type} ${x.base} ${fmt(x.mb)} MB ${x.owner} since #${x.first}`).join('; ')}`);
+  }
   return out;
 }
 
@@ -376,11 +403,12 @@ function selfCheck() {
   assert.match(tt, /\*Sims3\.Gameplay\.Foo: 100 -> 200 KB, rank 150\.0, phases 3; held by Sims3\.Gameplay\.Foo\[\] 180 KB/);
   assert.match(tt, /GC size .*heap 352 -> 384 .*grown by the rule 32\.0 MB, forced \(collect_or_expand to the game\) 4/);
   // allocsites (docs/201): parse, names, survive-removal across empty marks, held through removal, free neighbours
-  loadSyms(join(import.meta.dirname, 'no-such-file.csv'));  // names off: the check must not depend on the symbol file
-  assert.equal(nameOf('0x004E4931'), '0x004E4931');
-  SYMS = [{ a: 0x4e48f0, name: 'GeneralAllocator_ArenaCore_A' }];
-  assert.equal(nameOf('0x004E4931'), '0x004E4931 (GeneralAllocator_ArenaCore_A+0x41?)');
+  assert.equal(nameOf('0x004E4931'), '0x004E4931');  // no guess: only docs/201 §13.2 sites get a name
+  assert.equal(nameOf('0x004DEC17'), '0x004DEC17 (EAStreamMemory/data)');
+  assert.equal(nameOf('0x004e4e87'), '0x004e4e87 (EA heap new core)');
   assert.equal(nameOf('d3d9.dll+0x1234'), 'd3d9.dll+0x1234');
+  assert.equal(nameOf('nvoglv32.dll+0x8ACB7E'), 'nvoglv32.dll+0x8ACB7E (driver)');
+  assert.equal(nameIn('{k=virtual at=nvoglv32.dll+0x8ACB7E from=-}'), '{k=virtual at=nvoglv32.dll+0x8ACB7E (driver) from=-}');
   const asl = (n: number, ev: string, rows: string[]) => [`allocsites: #${n} mark ev=${ev} sum heapMB=100.0 heapN=5000 virtMB=900.0 virtN=80 mapMB=120.0 mapN=12 sites=300 blocks=4000 regions=92 sampled=9000 drops=0 busy=0 nofree=3 rgnMiss=1 vCalls=500 vUs=2000 vMaxUs=90 sample=64`,
     ...rows.map((x) => `allocsites: #${n} mark ev=${ev} ${x}`)];
   const al = [...lines,
@@ -390,7 +418,10 @@ function selfCheck() {
       'cyc r=1 k=heap at=0x004E4931 from=0x00600000 MB=42.00 n=660 dMB=+3.00 dN=+40 aMB=60.0 fMB=18.0 since=#11',
       'cyc r=2 k=virtual at=0x00D7092A from=0x00E4EF00 MB=32.00 n=1 dMB=+0.10 dN=+0 aMB=64.0 fMB=32.0 since=#11',
       'inbig r=1 k=virtual at=0x00D7092A from=0x00E4EF00 MB=32.00 n=1 win=0x9EFC0000+1211MB',
-      'free r=1 base=0x9F000000 MB=1211.0 below={k=virtual at=0x00D7092A from=0x00E4EF00} above={image ntdll.dll+0x1000}']),
+      'free r=1 base=0x9F000000 MB=1211.0 below={k=virtual at=0x00D7092A from=0x00E4EF00} above={image ntdll.dll+0x1000}',
+      'usum private=40/306.0MB map=3/34.0MB image=50/400.0MB new=1 more=0',
+      'untr r=1 type=private base=0x10000000 MB=8.00 comMB=8.00 prot=0x4 aprot=0x4 owner=ts3native-allocsites first=#10 new=0 win=-',
+      'untr r=2 type=private base=0x9EFC0000 MB=16.00 comMB=16.00 prot=0x4 aprot=0x4 owner=? first=#12 new=1 win=in']),
     ...asl(13, 'live-empty', ['cyc r=1 k=heap at=0x004E4931 from=0x00600000 MB=44.50 n=700 dMB=+2.50 dN=+40 aMB=70.0 fMB=25.5 since=#12'])];
   const ra = readLog(al.join('\n'));
   assert.equal(ra.as.length, 4);
@@ -398,7 +429,11 @@ function selfCheck() {
   assert.equal(ra.as[2].free[0].above, '{image ntdll.dll+0x1000}');
   const at = report(al.join('\n'));
   assert.match(at, /native call sites \(allocsites, docs\/201, 1 in 64 heap blocks < 64 KB\): 4 samples; heap 100 -> 100 MB/);
-  assert.match(at, /mark live-empty x3: growth to the next live-empty mark \(2 steps\); growth here survives removal:\n {4}SURVIVES \+3\.00 \+2\.50 MB \(sum 5\.5, live 44\.5\): heap 0x004E4931 \(GeneralAllocator_ArenaCore_A\+0x41\?\) < 0x00600000/);
+  assert.match(at, /mark live-empty x3: growth to the next live-empty mark \(2 steps\); growth here survives removal:\n {4}SURVIVES \+3\.00 \+2\.50 MB \(sum 5\.5, live 44\.5\): heap 0x004E4931 < 0x00600000/);
+  assert.equal(ra.as[2].untr[1].first, 12);
+  assert.match(at, /untracked allocations >= 1 MB at #12: private 40\/306\.0MB, map 3\/34\.0MB, image 50\/400\.0MB/);
+  assert.match(at, /\n {4}#12 mark live-empty: private 0x9EFC0000 16\.0 MB \(commit 16\.0, prot 0x4\) owner \?, new, inside the previous largest free block/);
+  assert.match(at, /largest other listed at #12: private 0x10000000 8\.0 MB ts3native-allocsites since #10/);
   assert.match(at, /\n {4}\+0\.10 \+0\.00 MB .*virtual 0x00D7092A/);  // one step only: not SURVIVES
   assert.match(at, /held through live removal \(#10 -> #11\): heap 0x004E4931 .* 40\.0 -> 39\.0 MB/);
   assert.doesNotMatch(at, /held through .*d3d9\.dll/);  // the view dropped 32 -> 4
@@ -430,7 +465,6 @@ function selfCheck() {
   assert.match(st, /allocsites growing lss-full -> lss-full .*\(5 steps\): \n {2}\+10\.00 \+2\.00 \+2\.00 \+2\.00 \+2\.00 MB .*heap 0x004E4931/);
   assert.doesNotMatch(st, /d3d9\.dll/);  // grew in cycle 1->2 only
   assert.match(steadyReport(sl.join('\n'), 'nope'), /no nope-full/);
-  SYMS = null;
   console.log('memory-report self-check ok');
 }
 

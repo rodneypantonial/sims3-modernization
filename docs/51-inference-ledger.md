@@ -4834,3 +4834,13 @@ Same columns as §3. Verdicts for §357 from this queue: I-201-1 holds (`nofree=
 | I-201-13-2 | 201 §13.2 | The 128 MB `nvoglv32.dll+0x8ACB7E` reserves are DXVK device memory chunks mapped by the NVIDIA driver | DXVK log / HUD memory stats with the same steps; a `dxvk.conf` chunk setting changes the size | `bp-cc-allocsites` | reserve size follows the DXVK setting | - | inferred |
 | I-201-13-3 | 201 §13.3 | `CAS/GeometryResource` (`0x5C7906`) grows ~5 MB per live cycle and does not settle | 6+ live cycles with the same objects (steady-state queue) | `live-cc-cycle` | growth per cycle stays > 0 after cycle 3 | settles = cache | inferred |
 | I-201-13-4 | 201 §13.3 | The untracked 16 MB private blocks in Build mode and saves come from a path that skips the 32-bit `NtAllocateVirtualMemory` stub | tool: VirtualQuery untracked regions + hook `NtAllocateVirtualMemoryEx` | `bb-cc-cycle` | the Ex hook or another module names them | - | inferred |
+
+## 364. Additions 2026-10-26 (docs/201 §14: `[MemDiag] AllocSites` v4, untracked allocations, Ex hooks, driver regions; ts3native 0.36.86, selftest, no game run)
+
+Same columns as §3. Asi `game-copy/ts3native.asi.allocsites4`, queue `alloc-sites4.json`.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-201-14-1 | 201 §14.1 | The game process's 32-bit ntdll has `B8` stubs for `NtAllocateVirtualMemoryEx` / `NtMapViewOfSectionEx`, so both are hooked | on line in any `alloc-sites4` job | `bp-cc-allocsites` | `ntdll hooks 7` and both `OK ... Ex detour` lines | `SKIP alloc sites Nt...Ex` = other stub bytes: read them, extend the check | inferred (host selftest: hooked on the same Windows 11) |
+| I-201-14-2 | 201 §14.1 | Some of the untracked 16-32 MB private blocks of §13 are `VirtualAlloc(NULL, n, MEM_COMMIT)` (implicit reserve) or Ex-entry allocations that the 0.36.85 hooks did not record | compare §13 untracked blocks (BB Build cycles, the save after travel) with v4: blocks that now have a site vs `untr` rows | `bp-bb-allocsites`, `bp-travel-allocsites` | the Build-cycle and save blocks show as `k=virtual` sites (`inbig` / `free` neighbours) | still `untr` = made outside the 32-bit stubs (kernel / WoW64 side): read `prot`, `comMB`, `first` | inferred |
+| I-201-14-3 | 201 §14.1 | `nvoglv32.dll` names itself `nvoglv32.dll` in its export directory, so its 128 MB reserves carry the driver flag and leave `miRes` | `diag: mem` `miRes` at the sample where the report shows the `nvoglv32` +128 row | `bp-cc-allocsites` | `miRes` does not step +128 there | `miRes` still jumps = export name differs: log it once, add it to the list | inferred |
