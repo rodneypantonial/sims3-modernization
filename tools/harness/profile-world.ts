@@ -246,7 +246,7 @@ const clockGuard = (async () => {
       if (g?.changed?.length) console.log(`${stamp()} test_env guard: ${g.changed.join(', ')} (season ${g.season}, moon ${g.moon_phase})`);
     }
     const t = (await ag('time').catch(() => null))?.result ?? null;
-    const sub = t && /^Pause/i.test(t.speed) ? (await ag('game_state').catch(() => null))?.result?.sub_state : undefined;
+    const sub = t && (/^Pause/i.test(t.speed) || t.minutes_total === st.last) ?(await ag('game_state').catch(() => null))?.result?.sub_state : undefined;
     const why = clockStep(st, t, { subState: sub, declared: pauseDeclared });
     if (!why) continue;
     console.log(`${stamp()} FAIL: ${why} (fail-fast guard)`);

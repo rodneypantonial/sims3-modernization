@@ -71,7 +71,7 @@ export function stallStep(st: { last: string | null; misses: number }, s: GameSa
 
 // sim clock guard step (pure, covered by --self-check), one call per check (30 s apart): '' or why, once 2 checks in a row miss.
 // The clock must move. A pause counts as a miss too (a modal dialog holds the clock), except where the game pauses by design:
-// Build/Buy/CAS/Edit Town lock the speed at Pause (GateHandlers.cs), or a repro step said "pausesClock": true. There the
+// Build/Buy/CAS/Edit Town stop the clock (GateHandlers.cs; Edit Town may still report its old speed), or a repro step said "pausesClock": true. There the
 // agent answering `time` is the progress check, so an agent that stops answering while excused still fails.
 // The agent's enum name is "Pause" (GameSpeed.ToString); "Paused" was compared before 2026-10-26, so no pause was ever excused.
 export const PAUSE_BY_DESIGN = /Build|Buy|CAS|EditTown/i;
@@ -82,11 +82,12 @@ export function clockStep(st: { last: number | null; misses: number; excused?: s
     return st.misses >= 2 ? `agent not answering while paused by design (${st.excused})` : '';
   }
   const paused = /^Pause/i.test(t.speed);
-  st.excused = paused && (o.declared || PAUSE_BY_DESIGN.test(o.subState ?? '')) ? (o.declared ? 'repro step pausesClock' : o.subState) : undefined;
+  // Edit Town stops the clock but keeps the speed it had (bp-cc-edittown 2026-10-26: "speed Triple"): by-design states count at any speed
+  st.excused = PAUSE_BY_DESIGN.test(o.subState ?? '') ? o.subState : paused && o.declared ? 'repro step pausesClock' : undefined;
   const moved = t.minutes_total !== st.last;
   st.last = t.minutes_total;
   st.misses = moved || st.excused ? 0 : st.misses + 1;
-  return st.misses < 2 ? '' : `sim clock stuck at day ${t.day_number ?? '?'} ${t.clock ?? t.minutes_total} for ~60 s (speed ${t.speed}${paused ? `, sub_state ${o.subState ?? '?'}` : ''})`;
+  return st.misses < 2 ? '' : `sim clock stuck at day ${t.day_number ?? '?'} ${t.clock ?? t.minutes_total} for ~60 s (speed ${t.speed}${o.subState ? `, sub_state ${o.subState}` : paused ? ', sub_state ?' : ''})`;
 }
 
 export async function sampleGame(port = 47891, extra?: () => unknown): Promise<GameSample> {
@@ -228,6 +229,7 @@ if (process.argv[1]?.endsWith('game-alive.ts') && process.argv.includes('--self-
   for (let i = 0; i < 5; i++) assert.equal(clockStep(ck, tm(101, 'Pause'), { subState: 'BuildModeState' }), '', 'build mode pause excused');
   assert.equal(clockStep(ck, null), ''); assert.match(clockStep(ck, null), /agent not answering while paused by design \(BuildModeState\)/);
   assert.equal(clockStep(ck, tm(101, 'Pause'), { subState: 'CASFullModeState' }), ''); assert.equal(ck.misses, 0);
+  for (let i = 0; i < 3; i++) assert.equal(clockStep(ck, tm(101, 'Triple'), { subState: 'EditTownState' }), '', 'edit town excused at speed Triple');
   assert.equal(clockStep(ck, tm(101, 'Pause'), { subState: 'LiveModeState', declared: true }), '', 'declared by a repro step');
   assert.equal(clockStep(ck, tm(101, 'Pause'), { subState: 'LiveModeState' }), '');
   assert.match(clockStep(ck, tm(101, 'Pause'), { subState: 'LiveModeState' }), /stuck at day 15 18:20 .*speed Pause, sub_state LiveModeState/, 'live pause still fails');
