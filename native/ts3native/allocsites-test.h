@@ -120,6 +120,56 @@ static __declspec(noinline) void* AstCallReserve2(SIZE_T n) { void* r = g_astVa2
 static __declspec(noinline) void* AstCallMap3(HANDLE h, SIZE_T n) { void* r = g_astMv3(h, GetCurrentProcess(), NULL, 0, n, 0, PAGE_READWRITE, NULL, 0); g_astSink = r; return r; }
 static __declspec(noinline) void* AstCallCommit(SIZE_T n) { void* r = VirtualAlloc(NULL, n, MEM_COMMIT, PAGE_READWRITE); g_astSink = r; return r; }
 
+// docs/201 §15: lock-order stress. Every hook entry while other threads hold the PEB lock, the process heap lock, the
+// loader lock (LoadLibrary / FreeLibrary map and unmap images), NT heap locks (HeapCreate / large HeapAlloc reserve under
+// the heap lock), first TlsSetValue on a high index (heap + PEB lock) on fresh threads, and samples. A hang = deadlock.
+typedef void(NTAPI* AstPebFn)();
+static AstPebFn g_astPebAcq, g_astPebRel;
+static volatile LONG g_astStop, g_astOps;
+static DWORD g_astHighTls = TLS_OUT_OF_INDEXES;
+static HANDLE g_astMapH;
+static DWORD WINAPI AstFresh(void*) {  // a new thread: its first hook entry and its first high-index TlsSetValue
+    VirtualFree(AstCallReserve(1 << 20), 0, MEM_RELEASE);
+    if (g_astHighTls != TLS_OUT_OF_INDEXES) TlsSetValue(g_astHighTls, (void*)1);
+    HeapFree(GetProcessHeap(), 0, HeapAlloc(GetProcessHeap(), 0, 1 << 20));
+    InterlockedIncrement(&g_astOps);
+    return 0;
+}
+static DWORD WINAPI AstStress(void* arg) {
+    const int role = (int)(uintptr_t)arg;
+    for (DWORD i = 0; !g_astStop; i++) {
+        if (role == 0 || role == 1) {  // EA heap, reserve, view, private NT heap growth
+            AstCallFree(AstCallMalloc(i & 1 ? 96 : 256 * 1024));
+            VirtualFree(AstCallReserve(2u << 20), 0, MEM_RELEASE);
+            void* m = AstCallMap(g_astMapH, 1u << 20);
+            if (m) UnmapViewOfFile(m);
+            HANDLE hp = HeapCreate(0, 0, 0);
+            if (hp) { HeapAlloc(hp, 0, 2u << 20), HeapAlloc(hp, 0, 64 * 1024); HeapDestroy(hp); }
+        } else if (role == 2) {  // fresh threads
+            HANDLE t = CreateThread(NULL, 0, AstFresh, NULL, 0, NULL);
+            if (t) WaitForSingleObject(t, INFINITE), CloseHandle(t);
+        } else if (role == 3) {  // loader lock: image map / unmap
+            HMODULE d = LoadLibraryW(L"msimg32.dll");
+            if (d) FreeLibrary(d);
+        } else if (role == 4) {  // PEB lock -> process heap lock (TlsSetValue's order)
+            g_astPebAcq();
+            HeapFree(GetProcessHeap(), 0, HeapAlloc(GetProcessHeap(), 0, (i & 1) ? 1u << 20 : 64));
+            g_astPebRel();
+        } else {  // process heap lock held while hooks run elsewhere
+            HeapLock(GetProcessHeap());
+            SwitchToThread();
+            HeapUnlock(GetProcessHeap());
+        }
+        InterlockedIncrement(&g_astOps);
+    }
+    return 0;
+}
+static DWORD WINAPI AstFirstEntry(void* ev) {  // waits, then enters a hook for the first time
+    WaitForSingleObject((HANDLE)ev, INFINITE);
+    VirtualFree(AstCallReserve(1 << 20), 0, MEM_RELEASE);
+    return 0;
+}
+
 // docs/201 §12.1: game caller -> our heap hook -> EA core -> VirtualAlloc; the site must be (core, game caller), not our hook
 static __declspec(noinline) void* AstDummyCore(SIZE_T n) { void* r = VirtualAlloc(NULL, n, MEM_RESERVE, PAGE_NOACCESS); g_astSink = r; return r; }
 static __declspec(noinline) void* AstDummyHook(SIZE_T n) { void* r = AstDummyCore(n); g_astSink = (void*)((uintptr_t)r ^ 1); return r; }
@@ -187,9 +237,9 @@ static void TestAllocSites() {
     // reentrancy: a call while this thread records is not recorded again
     {
         const LONG64 sampled0 = g_asSampled;
-        TlsSetValue(g_asTls, (void*)1);
+        assert(AsEnter());
         void* b = AstCallMalloc(128 * 1024);
-        TlsSetValue(g_asTls, NULL);
+        AsLeave();
         assert(g_asSampled == sampled0);
         AstCallFree(b);  // not in the table: one nofree, nothing subtracted
     }
@@ -284,6 +334,28 @@ static void TestAllocSites() {
         }
         RemoveVectoredExceptionHandler(veh);
         assert(g_astAvs == 0);
+        // docs/67 §21: a cached module row outlives FreeLibrary. A stack word in the unloaded module's old code range must
+        // not be read (0.36.85: 16 first-chance AVs per load at AsCallBefore, base-5 of a DLL loaded where one had been);
+        // the stale row is dropped
+        {
+            HMODULE gone = LoadLibraryW(L"msimg32.dll");  // not loaded by the selftest otherwise
+            assert(gone);
+            const DWORD gb = (DWORD)(uintptr_t)gone;
+            DWORD cLo = 0, cHi = 0;
+            assert(AsModOf(gb + 0x40, &cLo, &cHi) == gb && cHi > cLo + 0x40);
+            const DWORD c = cLo + 0x20;
+            assert(FreeLibrary(gone) && !GetModuleHandleW(L"msimg32.dll"));
+            veh = AddVectoredExceptionHandler(1, AstAvCount);
+            g_astAvs = 0;
+            assert(!AsCodeRetSafe(c, gb, cLo, cHi));
+            void* v = AstCallReserveWith(c);
+            assert(v);
+            VirtualFree(v, 0, MEM_RELEASE);
+            DWORD l2 = 0, h2 = 0;
+            assert(AsModOf(c, &l2, &h2) != gb);
+            RemoveVectoredExceptionHandler(veh);
+            assert(g_astAvs == 0);
+        }
         // the stand-in driver module was named from its export directory; a 64 MB private reserve recorded with the driver
         // flag stays out of miRes, the same reserve without it is a mimalloc-sized arena
         assert(AsInDrv((DWORD)(uintptr_t)GetProcAddress(dll, "GetFileVersionInfoW")) && !AsInDrv(AstFn((void*)AstCallReserve)));
@@ -324,9 +396,9 @@ static void TestAllocSites() {
         g_asWinLo = (DWORD)(uintptr_t)ov + (4u << 20), g_asWinHi = g_asWinLo + (64u << 20);
         AsAfterSample(10, "mark", "ov");
         // an untracked allocation (made with the reentrancy flag set: no record) made after #10, inside the window
-        TlsSetValue(g_asTls, (void*)1);
+        assert(AsEnter());
         void* un = VirtualAlloc(NULL, 4u << 20, MEM_RESERVE, PAGE_NOACCESS);
-        TlsSetValue(g_asTls, NULL);
+        AsLeave();
         assert(un);
         g_asWinLo = (DWORD)(uintptr_t)un + (1u << 20), g_asWinHi = g_asWinLo + (1u << 20);
         AsAfterSample(11, "mark", "un");
@@ -353,6 +425,57 @@ static void TestAllocSites() {
         }
         AstCallFree(keep), AstCallFree(more), AstCallFree(again), VirtualFree(v, 0, MEM_RELEASE), VirtualFree(ov, 0, MEM_RELEASE);
         VirtualFree(un, 0, MEM_RELEASE);
+        g_asWinLo = g_asWinHi = 0;
+    }
+    // docs/201 §15: a thread's first hook entry while another thread holds the PEB lock / the process heap lock returns
+    // (0.36.87: TlsSetValue on the game's index >= 64 blocked on both), then the lock-order stress with samples
+    {
+        const HMODULE ntm = GetModuleHandleW(L"ntdll.dll");
+        g_astPebAcq = (AstPebFn)(void*)GetProcAddress(ntm, "RtlAcquirePebLock");
+        g_astPebRel = (AstPebFn)(void*)GetProcAddress(ntm, "RtlReleasePebLock");
+        assert(g_astPebAcq && g_astPebRel);
+        for (int lockKind = 0; lockKind < 2; lockKind++) {
+            HANDLE ev = CreateEventW(NULL, TRUE, FALSE, NULL);
+            HANDLE t = CreateThread(NULL, 0, AstFirstEntry, ev, 0, NULL);
+            assert(ev && t);
+            Sleep(20);  // the thread is through its start-up before the lock is taken
+            if (lockKind) HeapLock(GetProcessHeap()); else g_astPebAcq();
+            SetEvent(ev);
+            const DWORD w = WaitForSingleObject(t, 3000);
+            if (lockKind) HeapUnlock(GetProcessHeap()); else g_astPebRel();
+            if (w != WAIT_OBJECT_0) printf("allocsites FAIL: first hook entry blocked on the %s lock held elsewhere\n", lockKind ? "process heap" : "PEB");
+            assert(w == WAIT_OBJECT_0);
+            WaitForSingleObject(t, INFINITE), CloseHandle(t), CloseHandle(ev);
+        }
+        DWORD idx[80];
+        int ni = 0;
+        while (ni < 80 && (idx[ni] = TlsAlloc()) != TLS_OUT_OF_INDEXES && idx[ni] < 64) ni++;
+        if (ni < 80 && idx[ni] != TLS_OUT_OF_INDEXES) g_astHighTls = idx[ni];  // >= 64, like the game's
+        g_astMapH = CreateFileMappingW(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, 1u << 20, NULL);
+        wchar_t tmp[MAX_PATH], lp[MAX_PATH];
+        GetTempPathW(MAX_PATH, tmp);
+        swprintf_s(lp, L"%sts3n-astest-stress-%lu.log", tmp, GetCurrentProcessId());
+        HANDLE lh = CreateFileW(lp, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL);
+        const HANDLE saved = g_log;
+        g_log = lh;
+        g_astStop = 0, g_astOps = 0;
+        HANDLE th[7];
+        const int roles[7] = {0, 1, 2, 2, 3, 4, 5};
+        for (int i = 0; i < 7; i++) th[i] = CreateThread(NULL, 0, AstStress, (void*)(uintptr_t)roles[i], 0, NULL);
+        const DWORD t0 = GetTickCount();
+        LONG nS = 100;
+        while (GetTickCount() - t0 < 1500) AsAfterSample(nS++, "stress", nS & 1 ? "a" : "b");  // samples walk + VirtualQuery + Log
+        g_astStop = 1;
+        const DWORD w = WaitForMultipleObjects(7, th, TRUE, 20000);
+        g_log = saved;
+        if (w == WAIT_TIMEOUT) printf("allocsites FAIL: lock-order stress hung (deadlock), %ld ops\n", g_astOps);
+        assert(w != WAIT_TIMEOUT);
+        for (HANDLE h : th) CloseHandle(h);
+        CloseHandle(lh), CloseHandle(g_astMapH);
+        for (int i = 0; i <= ni && i < 80; i++) if (idx[i] != TLS_OUT_OF_INDEXES) TlsFree(idx[i]);
+        assert(g_astOps > 100 && nS > 101);
+        printf("allocsites lock-order stress: %ld ops on 7 threads + %ld samples in 1.5 s, no hang (busy %ld, drops %ld, high TLS index %lu)\n",
+               g_astOps, nS - 100, g_asBusy, g_asDrops, g_astHighTls);
         g_asWinLo = g_asWinHi = 0;
     }
     // chained: an entry that is already a jmp (another tool's detour) keeps working through ours

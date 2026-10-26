@@ -1,6 +1,6 @@
 # 201. `[MemDiag] AllocSites`: native address-space growth by call site
 
-Status 2026-10-26: built (ts3native 0.36.85, `native/ts3native/allocsites.cpp`, asi `game-copy/ts3native.asi.allocsites3`), run in the game 2026-10-26 (queue `tools/harness/queues/alloc-sites.json`, results §13; ledger §363). v4 built, not run (0.36.86, asi `game-copy/ts3native.asi.allocsites4`, queue `alloc-sites4.json`: untracked allocations, Ex hooks, §14; ledger §364). TEST-RUN TOOL: off by default, never a release default. Ledger docs/51 §357.
+Status 2026-10-26: 0.36.88 (asi `game-copy/ts3native.asi.allocsites6`) fixes a load deadlock in the hooks' reentrancy flag (TLS on an index >= 64, §15). Built (ts3native 0.36.85, `native/ts3native/allocsites.cpp`, asi `game-copy/ts3native.asi.allocsites3`), run in the game 2026-10-26 (queue `tools/harness/queues/alloc-sites.json`, results §13; ledger §363). v4 built, not run (0.36.86, asi `game-copy/ts3native.asi.allocsites4`, queue `alloc-sites4.json`: untracked allocations, Ex hooks, §14; ledger §364). TEST-RUN TOOL: off by default, never a release default. Ledger docs/51 §357.
 
 ## 1. Why
 
@@ -306,3 +306,45 @@ Copy of `alloc-sites.json` on `allocsites4`, plus `logRequire`: `ntdll hooks 7`,
 - Owner guesses `stack?` and `ntheap` are heuristics (a fully committed stack has no guard page; NT heap segments after the first are `?`).
 - Driver detection by export name: `nvoglv32.dll` exporting under that name is [inferred]; if not, its regions stay in `miRes` as before (the report still labels them from the module file name).
 - Game cost of the larger tables and the extra walk work per sample: not measured in the game.
+
+## 15. Load hang with AllocSites on: TLS flag deadlock (0.36.88)
+
+Symptom [measured]: job `bp-cc-steady-fresh` 2026-10-26 ~04:24-04:28 UTC (0.36.85, `allocsites3`) hung at load: TS3W.exe at 0.2 % CPU, `load_save` never answered, no stack captured. A wait at ~0 % CPU is a lock wait, not a spin (every lock of our own is a bounded try-lock, §5).
+
+### 15.1 Lock-order audit of `allocsites.cpp`
+
+| Lock / call | Where | Held while | Verdict |
+|---|---|---|---|
+| stripe try-locks `g_asStripeLock[256]` | `AsBlockAdd` / `AsBlockRemove` | table probe only, no call | safe: bounded (~1 ms, then `busy` + dropped record) |
+| `g_asRgnLock` try-lock | `AsRgnAdd` / `AsRgnRemove` / `AsIsDriverRegion` / output copy | table probe or `memcpy`; `AsInDrv` (pure read) | safe, bounded |
+| `g_asOutLock` (SRW) | `AsAfterSample` only (sample thread) | `Log`, `VirtualQuery` walk, `GetModuleFileNameW`, `K32GetMappedFileNameW`, `GetProcessHeaps` | safe: no hook waits on it; the hooks on that thread skip (reentrancy flag) |
+| `VirtualQuery`, `GetProcessId`, `QueryPerformanceCounter` | hooks (`AsNewRegion`, `AsModOf`, `AsLiveImage`, `AsSelf`, map hooks, `AsRgnAdd`) | | safe: system calls without user-mode locks |
+| module cache | `AsModOf` / `AsDropMod` | lock-free rows, headers read under `__try` | safe: no loader API in a hook (`GetModuleHandleExW` only at install) |
+| frame scan | `AsHeapFrames` / `AsAnyFrames` | reads the own stack + code pages checked by `VirtualQuery` (§11, docs/67 §21) | safe |
+| **`TlsGetValue` / `TlsSetValue` (reentrancy flag)** | `AsEnter` / `AsLeave`, every recording hook | | **deadlock**, below |
+
+The game's `TlsAlloc` indexes are >= 64 (docs/130 G-B1: 102 / 103), so ours is too. `TlsSetValue` on an index >= 64, on a thread's first use, allocates the thread's TLS expansion array from the **process heap** under the **PEB lock** [verified 2026-10-26, scratch probe on this Windows 11: `TEB+0xF94` 0 -> heap pointer after the call; the call blocks while another thread holds `RtlAcquirePebLock`, and blocks while another thread holds `HeapLock(GetProcessHeap())`]. Our hooks run inside `NtAllocateVirtualMemory`, which the NT heap calls with its heap lock held (segment growth, blocks above the virtual threshold). So:
+
+- thread A: holds the process heap lock, grows the heap -> `NtAllocateVirtualMemory` hook -> first `TlsSetValue` -> waits for the PEB lock;
+- thread B: any thread's first `TlsSetValue` on a high index (game, Mono, DXVK, our own) holds the PEB lock -> `RtlAllocateHeap(process heap)` -> waits for A's heap lock.
+
+ABBA, both at 0 % CPU [inferred as the cause of the 04:24 hang: matches the symptom and the load-time burst of new threads; no stack was captured]. Same family: a first hook entry on any thread while a thread suspended by Boehm's stop-the-world holds the process heap or PEB lock waits forever. The bug existed since 0.36.82; 0.36.84-0.36.87 runs that loaded fine only had the timing on their side.
+
+### 15.2 Fix (0.36.88, asi `game-copy/ts3native.asi.allocsites6`)
+
+- The reentrancy flag is a thread id in a 256-slot lock-free table (`g_asIn`, home slot by a hash of `TEB+0x24`, 32 probes, `InterlockedCompareExchange` to claim): no TLS, no allocation, no lock, no system call. A thread holds at most one slot; a full probe run counts `busy` and drops the record (never waits). `TlsAlloc` is gone from `AsInit`.
+- Nothing else changed: the audit found no other call in a hook that takes a user-mode lock or allocates.
+- Queues `steady-state.json` and `cc-build-stress.json` point at `allocsites6`.
+
+### 15.3 Host selftest [verified]
+
+- **First entry under a held lock:** a thread whose first hook entry (a reserve) happens while the main thread holds the PEB lock, then the process heap lock, must finish within 3 s. Negative control: the same selftest with the 0.36.87 TLS flag on an index >= 64 fails with `allocsites FAIL: first hook entry blocked on the PEB lock held elsewhere`.
+- **Lock-order stress, 1.5 s:** 7 threads (2 x EA heap + reserve + view + `HeapCreate` growth, 2 x fresh threads doing a first reserve + first high-index `TlsSetValue` + 1 MB process-heap block, `LoadLibrary` / `FreeLibrary` of `msimg32.dll` (images mapped and unmapped under the loader lock), PEB lock -> process heap allocation, process heap lock held) while the main thread runs `AsAfterSample` back to back. Hang = 20 s timeout = fail. Result: ~2.1 M operations + ~400 samples, no hang, busy 0, drops 0.
+
+### 15.4 Harness: no hang capture on a load stall (report, not changed here)
+
+`cycle.ts` guards the load with `stallGuard('world load')` (`game-alive.ts`). It runs `captureHang` (sim stacks, thread stacks, procdump minidump) only on the verdict `nothing moved`, which needs the probe to answer. In a heap / PEB deadlock the in-process probe stalls too, so the verdict is `probe not answering` and the job fails **without** a capture or dump (consistent with "no stack captured"). Commit `9e8c5089` added the capture before the heartbeat-freeze kill in `watchGame`, same condition (process and probe up). Suggested follow-up on master: also take the procdump minidump (needs no probe) when the verdict is `probe not answering` with TS3W.exe still running.
+
+### 15.5 Unverified
+
+- That the 04:24 hang was this deadlock (no dump). The next steady-state run on `allocsites6` loading cleanly twice is the check; a further load hang with AllocSites on would need the minidump of §15.4.
