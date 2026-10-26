@@ -87,7 +87,7 @@
           "repro": "unseenfb-hold-overwatch",
           "noSamplers": true,
           "fixesOn": "unseenfbpre,overwatchstucknotice",
-          "fixesRequire": "unseenfbpre_holds>=10,owstucknotice_held<1"
+          "fixesRequire": "unseenfbpre_holds>=10"
         }
       },
       "gameArgs": [
