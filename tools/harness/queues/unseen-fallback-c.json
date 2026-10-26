@@ -19,7 +19,8 @@
         "noSamplers": true,
         "minutes": 10,
         "fixesOn": "unseenfbsites",
-        "fixesRequire": "unseenfbsites_lists>=10,unseenfbsites_refused<1"
+        "fixesRequire": "unseenfbsites_lists>=10,unseenfbsites_refused<1",
+        "fixesReport": "unseenfb"
       }
     },
     "gameArgs": [
@@ -65,7 +66,8 @@
           },
           "noSamplers": true,
           "fixesOn": "unseenfbsites",
-          "fixesRequire": "unseenfbsites_lists>=20"
+          "fixesRequire": "unseenfbsites_lists>=20",
+          "fixesReport": "unseenfb"
         }
       },
       "gameArgs": [
@@ -112,7 +114,8 @@
           },
           "noSamplers": true,
           "fixesOn": "unseenfbsites,unseenfbplan",
-          "fixesRequire": "unseenfbsites_lists>=20,unseenfb_marked>=10"
+          "fixesRequire": "unseenfbsites_lists>=20,unseenfb_marked>=10",
+          "fixesReport": "unseenfb"
         }
       },
       "gameArgs": [
@@ -152,7 +155,8 @@
             "maxMinutes": 12
           },
           "noSamplers": true,
-          "fixesOn": "unseenfbsites"
+          "fixesOn": "unseenfbsites",
+          "fixesReport": "unseenfb"
         }
       },
       "gameArgs": [
@@ -185,7 +189,8 @@
           "minutes": 10,
           "repro": "bb-cc-short",
           "noSamplers": true,
-          "fixesOn": "unseenfbsites"
+          "fixesOn": "unseenfbsites",
+          "fixesReport": "unseenfb"
         }
       },
       "gameArgs": [

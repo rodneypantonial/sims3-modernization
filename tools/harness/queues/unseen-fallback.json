@@ -23,7 +23,8 @@
         "seed": 12345,
         "noSamplers": true,
         "minutes": 10,
-        "fixesOn": "unseenfbstuck,unseenfbplan"
+        "fixesOn": "unseenfbstuck,unseenfbplan",
+        "fixesReport": "unseenfb"
       }
     },
     "gameArgs": [
@@ -64,7 +65,8 @@
             "maxMinutes": 10
           },
           "noSamplers": true,
-          "fixesRequire": "unseenfb_stuck_deferred>=30"
+          "fixesRequire": "unseenfb_stuck_deferred>=30",
+          "fixesReport": "unseenfb"
         }
       },
       "gameArgs": [
@@ -107,7 +109,8 @@
             },
             "maxMinutes": 12
           },
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "unseenfb"
         }
       },
       "gameArgs": [
@@ -150,7 +153,8 @@
             },
             "maxMinutes": 12
           },
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "unseenfb"
         }
       },
       "gameArgs": [
@@ -192,7 +196,8 @@
           },
           "noSamplers": true,
           "fixesOn": "unseenfbplan",
-          "fixesRequire": "unseenfb_seen>=30,unseenfbteleport_shortcuts<1"
+          "fixesRequire": "unseenfb_seen>=30,unseenfbteleport_shortcuts<1",
+          "fixesReport": "unseenfb"
         }
       },
       "gameArgs": [
@@ -227,7 +232,8 @@
           "repro": "unseenfb-overwatch-cuts",
           "noSamplers": true,
           "fixesOn": "unseenfbplan,overwatchstucknotice",
-          "fixesRequire": "owprobeplans_hidden>=20"
+          "fixesRequire": "owprobeplans_hidden>=20",
+          "fixesReport": "unseenfb"
         }
       },
       "gameArgs": [
@@ -263,7 +269,8 @@
           "minutes": 30,
           "noSamplers": true,
           "fixesOn": "unseenfbstuck,unseenfbplan,unseenfbteleport",
-          "fixesRequire": "unseenfbteleport_shortcuts>=5"
+          "fixesRequire": "unseenfbteleport_shortcuts>=5",
+          "fixesReport": "unseenfb"
         }
       },
       "gameArgs": [
