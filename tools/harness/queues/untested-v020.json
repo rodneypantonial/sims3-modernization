@@ -227,12 +227,12 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "note": "TIMING, combined v0.2.0 routing set, IP 31 min natural play (autopilot, camera untouched, no repro), pd2 asi (0.36.78: kinddl + docs/164 §7.8 sync-path exemptions) at release defaults plus: KindDeadlines=1 (docs/197), PlanDeadlineMs=300 (docs/164 §7), FallbackAsync=1 with what docs/134 §10.5 / §11.3 require for it to ship (FbJobCapMs=300 + FbJobDeadline=1: a foreign job is cut at 300 ms incl. cell A* / water; KindDeadlines replaces both for jobs while on, sync plans keep PlanDeadlineMs), OwnJobWait counters; light tools as natural-shipped. Pass: no crash, 0 watchdog lines, kdReady 1, pdCutSc 0 (docs/164 §7.8 tripwire; pdHitOk is info only), no Sim stuck at the end. Read: stuck Sims; failed plans (route_replan rows, kdAfterFail / (kdAfterOk + kdAfterFail), kdUncutOk, pdHit - pdHitOk, fbjcCapped); kd* per kind ('route kind deadlines' minute line, 'capped (KindDeadlines)' lines); TS3_REPO=<main checkout> node tools/harness/hitch-ab.ts --causes untested-v020-<date>-ip-v020-routing-31 vs natural-shipped ip-shipped-31 (10.5 >= 300 ms per 10 min): >= 300 / >= 1000 per 10 min, p99 / p99.9 / max, route-job-wait and sync-plan led counts.",
-      "asi": "game-copy/ts3native.asi.unseenfb-all10",
+      "note": "TIMING, combined v0.2.0 routing set (full, as v020-natural ON arms), IP 31 min natural play (autopilot, camera untouched, no repro), all11 asi (0.36.101; earlier pd2/all10: kinddl + docs/164 §7.8 sync-path exemptions) at release defaults plus: KindDeadlines=1 (docs/197), PlanDeadlineMs=300 (docs/164 §7), FallbackAsync=1 with what docs/134 §10.5 / §11.3 require for it to ship (FbJobCapMs=300 + FbJobDeadline=1: a foreign job is cut at 300 ms incl. cell A* / water; KindDeadlines replaces both for jobs while on, sync plans keep PlanDeadlineMs), OwnJobWait counters; hitch guard [UnseenFallback] Enabled=1 DeadlineMs=300 Sites=1 SiteWaitMs=100 + ts3fixes unseenfbstuck,unseenfbplan,unseenfbteleport,unseenfbsites,unseenfbpre,unseenfbarrive,unseenfbleave; spread fixes easpreadlots,easpreadpets,easpreaddecay,overwatchstuckslice; light tools as natural-shipped. Pass: no crash, 0 watchdog lines, kdReady 1, ufMarks > 0, unseenfb_seen 0, pdCutSc 0 (docs/164 §7.8 tripwire; pdHitOk is info only), no Sim stuck at the end. Read: stuck Sims; failed plans (route_replan rows, kdAfterFail / (kdAfterOk + kdAfterFail), kdUncutOk, pdHit - pdHitOk, fbjcCapped); kd* per kind ('route kind deadlines' minute line, 'capped (KindDeadlines)' lines); TS3_REPO=<main checkout> node tools/harness/hitch-ab.ts --causes untested-v020-<date>-ip-v020-routing-31 vs natural-shipped ip-shipped-31 (10.5 >= 300 ms per 10 min): >= 300 / >= 1000 per 10 min, p99 / p99.9 / max, route-job-wait and sync-plan led counts.",
+      "asi": "game-copy/ts3native.asi.unseenfb-all11",
       "releaseDefaults": true,
       "save": "Baseline-IP-Spring",
-      "minCounters": 135,
-      "nativeRequire": "kdReady>=1,pdCutSc<=0,watchdogs<=0",
+      "minCounters": 139,
+      "nativeRequire": "ufReady>=14,ufcReady>=63,ufMarks>=1,kdReady>=1,pdCutSc<=0,watchdogs<=0",
       "ini": {
         "RouteAsync.KindDeadlines": 1,
         "RouteAsync.PlanDeadlineMs": 300,
@@ -247,13 +247,19 @@
         "RouteJobPhases.SyncPlans": 1,
         "RouteAsync.LogFallbackMs": 20,
         "RouteAsync.LogFallbackStack": 16,
-        "ArenaGuard.TailPad": 1
+        "ArenaGuard.TailPad": 1,
+        "UnseenFallback.Enabled": 1,
+        "UnseenFallback.DeadlineMs": 300,
+        "UnseenFallback.Sites": 1,
+        "UnseenFallback.SiteWaitMs": 100
       },
       "run": {
         "profile": {
           "seed": 12345,
           "noSamplers": true,
-          "minutes": 31
+          "minutes": 31,
+          "fixesOn": "easpreadlots,easpreadpets,easpreaddecay,overwatchstuckslice,unseenfbstuck,unseenfbplan,unseenfbteleport,unseenfbsites,unseenfbpre,unseenfbarrive,unseenfbleave",
+          "fixesRequire": "unseenfb_seen<1"
         }
       },
       "gameArgs": [
