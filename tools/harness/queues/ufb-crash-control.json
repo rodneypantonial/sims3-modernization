@@ -30,6 +30,9 @@
           "minutes": 14,
           "repro": "unseenfb-far-crowd-loop-offctl",
           "loopRule": {
+            "until": {
+              "events": 1000
+            },
             "maxMinutes": 12
           },
           "noSamplers": true

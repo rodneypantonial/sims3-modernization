@@ -34224,6 +34224,7 @@
         "off",
         "off"
       ],
+      "until": { "events": 1000 },
       "maxMinutes": 12
     },
     "cleanup": [
