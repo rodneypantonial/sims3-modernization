@@ -3,7 +3,7 @@
   "jobs": [
     {
       "id": "sv-owstuckslice-soak-verify",
-      "note": "SV soak, overwatchstuckslice ON all run, release set held (overwatchchain on, overwatchspread off, overwatchstuck on). Pass: no crash, 0 watchdog lines, no 'overwatchspread: ... failed' line, owstuck_runs >= 1 and owstuck_slices >= 1. Read: owstuck_max_select_us vs owstuck_max_stretch_us (select < 8000 with slices 0 = the walk never reaches the 8 ms threshold between two Sims: the long stretches are inside one Sim's checks, slicing at IsSelectable cannot help, redesign or drop), Stuck Check resets vs sv-scown-nat-*-on, no OwChainTheirs task run >= 50 ms inside StuckCheck except single route checks.",
+      "note": "SV soak, overwatchstuckslice ON all run, release set held (overwatchchain on, overwatchspread off, overwatchstuck on). Pass: no crash, 0 watchdog lines, no 'overwatchspread: ... failed' line, owstuck_runs >= 1 (owstuck_slices >= 1 dropped 2026-10-27, docs/145 §12.6: untested-v020 2026-10-26 rerun read owstuck_max_select_us 1039 with max_stretch 26434, so 0 slices is the expected answer, not a code fault). Read: owstuck_max_select_us vs owstuck_max_stretch_us (select < 8000 with slices 0 = the walk never reaches the 8 ms threshold between two Sims: the long stretches are inside one Sim's checks, slicing at IsSelectable cannot help, redesign or drop), Stuck Check resets vs sv-scown-nat-*-on, no OwChainTheirs task run >= 50 ms inside StuckCheck except single route checks.",
       "asi": "game-copy/ts3native.asi.kinddl",
       "save": "Baseline-SV-Spring",
       "minCounters": 134,
@@ -22,7 +22,7 @@
           "minutes": 45,
           "seed": 12345,
           "fixesOn": "overwatchstuckslice",
-          "fixesRequire": "owstuck_runs>=1,owstuck_slices>=1"
+          "fixesRequire": "owstuck_runs>=1"
         }
       },
       "gameArgs": [

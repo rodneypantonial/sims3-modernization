@@ -4675,7 +4675,7 @@
     "bug": "Design D (docs/84 §2.4) dropped a deferred discourage Remove whose object was destroyed before the drain: the footprint stayed under a dead id (docs/84 §7.2, PetGuardSitutation Remove then Destroy)",
     "fix": "ts3native 0.16.0 fix D-X: [Discourage] DestroyApply=1 (destroy gate applies the queued Removes) + DeadSweep=1 (dead-id sweep 0x635700); needs [RouteAsync] + [RouteGate] Enforce=1 + [Discourage] Enabled=1; A/B in one load with --ab discdestroy (or discourage on the 0.15.x build)",
     "save": "Baseline-BP-Spring",
-    "note": "world-agnostic: any save whose active household has a home lot. pet_guard uses the household's pet or makes a dog (GeneticsPet.MakeRandomPet) next to a random home-lot object; remove_sims removes the dog and the routing Sims. Spawned Sims at ultra speed keep route jobs running so the cancels land during jobs. 8 guard/cancel cycles of ~55 s spread over a 10-min profile, so every --ab slice of 2 min sees about two",
+    "note": "world-agnostic: any save whose active household has a home lot. pet_guard uses the household's pet or makes a dog (GeneticsPet.MakeRandomPet) next to a random home-lot object; remove_sims removes the dog and the routing Sims. Spawned Sims at ultra speed keep route jobs running so the cancels land during jobs. 8 guard/cancel cycles of ~55 s spread over a 10-min profile, so every --ab slice of 2 min sees about two. Until polls send restart:true (2026-10-27, docs/112 §4.2): a guard that ended without its area (untested-v020 2026-10-26: Roxy Dog ran Guard Object on \"Festus 44\", then Dig Hole, area never true) is restarted on a new random target",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -4701,7 +4701,8 @@
         "until": {
           "cmd": "pet_guard",
           "args": {
-            "action": "state"
+            "action": "state",
+            "restart": true
           },
           "all": [
             {
@@ -4731,7 +4732,8 @@
         "until": {
           "cmd": "pet_guard",
           "args": {
-            "action": "state"
+            "action": "state",
+            "restart": true
           },
           "all": [
             {
@@ -4761,7 +4763,8 @@
         "until": {
           "cmd": "pet_guard",
           "args": {
-            "action": "state"
+            "action": "state",
+            "restart": true
           },
           "all": [
             {
@@ -4791,7 +4794,8 @@
         "until": {
           "cmd": "pet_guard",
           "args": {
-            "action": "state"
+            "action": "state",
+            "restart": true
           },
           "all": [
             {
@@ -4821,7 +4825,8 @@
         "until": {
           "cmd": "pet_guard",
           "args": {
-            "action": "state"
+            "action": "state",
+            "restart": true
           },
           "all": [
             {
@@ -4851,7 +4856,8 @@
         "until": {
           "cmd": "pet_guard",
           "args": {
-            "action": "state"
+            "action": "state",
+            "restart": true
           },
           "all": [
             {
@@ -4881,7 +4887,8 @@
         "until": {
           "cmd": "pet_guard",
           "args": {
-            "action": "state"
+            "action": "state",
+            "restart": true
           },
           "all": [
             {
@@ -4911,7 +4918,8 @@
         "until": {
           "cmd": "pet_guard",
           "args": {
-            "action": "state"
+            "action": "state",
+            "restart": true
           },
           "all": [
             {
@@ -31903,6 +31911,30 @@
           "maxS": 240
         },
         "note": "STRESS (labelled, not a player flow): 3 Build mode cycles x 20 objects + floor repaint"
+      }
+    ]
+  },
+  {
+    "id": "bb-cc-short",
+    "bug": "docs/202 §6: [UnseenFallback] Sites must not act outside live mode (Build/Buy)",
+    "fix": "check only (unseen-fallback-c sv-ufc-buildbuy): short form of bb-cc-cycle; needs the job's ccSet (cc-gen set, products named CCGen)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED. STRESS (labelled, not a player flow): bb-cc-cycle cut to 2 Buy cycles x 10 objects and 1 Build cycle x 5 objects with one floor repaint, so Build/Buy mode is entered and left 3 times within a 10 min profile. Job must set ccSet (bb_cc_cycle fails with no placeable CCGen product otherwise).",
+    "steps": [
+      { "cmd": "time", "waitS": 45, "note": "lead-in: the [MemDiag] self-test runs 30 s after the first world load" },
+      {
+        "cmd": "bb_cc_cycle",
+        "args": { "name": "CCGen", "objects": 10, "cycles": 2, "mode": "buy", "prefix": "bb" },
+        "waitS": 5,
+        "until": { "cmd": "bb_cc_cycle", "args": { "result": true }, "all": [{ "path": "done", "equals": true }], "everyS": 3, "maxS": 240 },
+        "note": "STRESS: 2 Buy mode cycles x 10 objects"
+      },
+      {
+        "cmd": "bb_cc_cycle",
+        "args": { "name": "CCGen", "objects": 5, "cycles": 1, "skip": 20, "mode": "build", "paint_presets": 1, "prefix": "bbp" },
+        "waitS": 5,
+        "until": { "cmd": "bb_cc_cycle", "args": { "result": true }, "all": [{ "path": "done", "equals": true }], "everyS": 3, "maxS": 180 },
+        "note": "STRESS: 1 Build mode cycle x 5 objects + floor repaint"
       }
     ]
   },

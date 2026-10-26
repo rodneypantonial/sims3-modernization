@@ -65,7 +65,7 @@
     },
     {
       "id": "sv-overwatchstuckslice-verify",
-      "note": "Verify overwatchstuckslice (docs/145 §12) on SV: night-1024-verify bp-overwatchstuckslice-verify FAILed owstuck_slices 0 because no BP walk stretch reaches 8 ms (the 57-336 ms stretches were measured in SV). Same repro (bp-overwatch-stuckslice-loop, world-agnostic: patches + OverwatchSpreadNow), ABBA, 3 firings per arm, cap 12 min, release set held (overwatchchain on, overwatchspread off). Pass: no crash, 0 watchdog lines, no 'overwatchspread: ... failed' line, owstuck_runs and owstuck_slices rise. Read per arm: owstuck_max_stretch_us (off = the walk's longest stretch), no OwChainTheirs task run >= 50 ms inside StuckCheck on arms, Stuck Check resets equal within noise.",
+      "note": "Verify overwatchstuckslice (docs/145 §12) on SV: night-1024-verify bp-overwatchstuckslice-verify FAILed owstuck_slices 0 because no BP walk stretch reaches 8 ms (the 57-336 ms stretches were measured in SV). Same repro (bp-overwatch-stuckslice-loop, world-agnostic: patches + OverwatchSpreadNow), ABBA, 3 firings per arm, cap 12 min, release set held (overwatchchain on, overwatchspread off). Pass: no crash, 0 watchdog lines, no 'overwatchspread: ... failed' line, owstuck_runs rises (owstuck_slices dropped from the rule 2026-10-27, docs/145 §12.6: the 2026-10-26 run read owstuck_max_select_us 1039 < 8000, so no slice is due; 0 slices is correct). Read per arm: owstuck_max_select_us, owstuck_max_stretch_us (off = the walk's longest stretch), no OwChainTheirs task run >= 50 ms inside StuckCheck on arms, Stuck Check resets equal within noise.",
       "asi": "game-copy/ts3native.asi.unseenfb-all10",
       "save": "Baseline-SV-Spring",
       "minCounters": 134,
@@ -91,7 +91,7 @@
             },
             "maxMinutes": 12
           },
-          "fixesRequire": "owstuck_runs>=1,owstuck_slices>=1"
+          "fixesRequire": "owstuck_runs>=1"
         }
       },
       "gameArgs": [

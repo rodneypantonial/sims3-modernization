@@ -163,10 +163,11 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "note": "Not outside live mode (docs/202 §6): bb-cc-cycle (Build/Buy placement cycles on the home lot) with Sites=1 and unseenfbsites on: out of live mode the list is empty (UfWhy kNotLive) or stale, so no site acts. Pass: no crash, ufcFake_0..3 all 0, ufcTry_3 0 (no placement wait answered for anyone).",
+      "note": "Not outside live mode (docs/202 §6): bb-cc-short (Build/Buy placement cycles on the home lot, short form of bb-cc-cycle) with Sites=1 and unseenfbsites on: out of live mode the list is empty (UfWhy kNotLive) or stale, so no site acts. Pass: no crash, ufcFake_0..3 all 0, ufcTry_3 0 (no placement wait answered for anyone). ccSet cc-2k: bb_cc_cycle places only cc-gen products named CCGen (first run 2026-10-26 failed 'no placeable catalogue product named like ccgen' without it, docs/202 §6).",
       "asi": "game-copy/ts3native.asi.unseenfb-all10",
       "releaseDefaults": true,
       "save": "Baseline-SV-Spring",
+      "ccSet": "game-copy/cc-synth/cc-2k",
       "minCounters": 139,
       "noiseCheck": false,
       "nativeRequire": "ufcReady>=63,ufcFake_0<=0,ufcFake_1<=0,ufcFake_2<=0,ufcFake_3<=0,ufcTry_3<=0,watchdogs<=0",
@@ -178,7 +179,7 @@
         "profile": {
           "seed": 12345,
           "minutes": 10,
-          "repro": "bb-cc-cycle",
+          "repro": "bb-cc-short",
           "noSamplers": true,
           "fixesOn": "unseenfbsites"
         }
@@ -186,7 +187,7 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "timeoutMin": 25
+      "timeoutMin": 35
     }
   ]
 }
