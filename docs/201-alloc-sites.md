@@ -1,6 +1,6 @@
 # 201. `[MemDiag] AllocSites`: native address-space growth by call site
 
-Status 2026-10-26: built (ts3native 0.36.82, `native/ts3native/allocsites.cpp`, asi `game-copy/ts3native.asi.allocsites`), host selftest passes, **not run in the game**. Queue `tools/harness/queues/alloc-sites.json` (not run). TEST-RUN TOOL: off by default, never a release default. Ledger docs/51 §357.
+Status 2026-10-26: built (ts3native 0.36.85, `native/ts3native/allocsites.cpp`, asi `game-copy/ts3native.asi.allocsites3`), run in the game 2026-10-26 (queue `tools/harness/queues/alloc-sites.json`, results §13; ledger §363). TEST-RUN TOOL: off by default, never a release default. Ledger docs/51 §357.
 
 ## 1. Why
 
@@ -162,3 +162,91 @@ Data: `cc-build-stress` job `bp-cc-edittown` 2026-10-26 01:43 UTC, asi `ts3nativ
 | Boehm sections from one region | retarget `0xD70910` (the single EA call) to a sub-allocator over one region reserved with `MEM_WRITE_WATCH` (a reserve-time flag; `GetWriteWatch` on sub-ranges works) | sections are never returned (docs/66 §3.3), `GC_heap_bases` holds at most `0x300`, headers are separate | small gain: the 352 MB is already one block; only ~84 small header chunks would move; `[GC]` growth must stay inside the region | ours (Mono / GC) |
 
 Verdict [inferred]: the address space in this run is not fragmented (largest free 1,548.8 MB at load, 1,451.3 MB at sample #2; the next free block is 16 MB), so this log does not justify either arena. The lever that matches the churn is top-down placement of EA direct blocks (one byte per heap, EA's own code path); that is Apex's area, so it goes to them as a proposal with this data, not a build of ours. First fix the attribution (§12.1) and rerun, so the real callers of the 33 cores and of the direct-block churn are known.
+
+## 13. Results 2026-10-26 [measured]
+
+Queue `alloc-sites` 2026-10-26 from 03:24 UTC, asi `game-copy/ts3native.asi.allocsites3` (ts3native 0.36.85, build e4a6f7f3), S3SS + S3PP + DXVK, Apex not loaded. Logs `probe-out/queue/alloc-sites-2026-10-26-<job>-<hhmm>-ts3native.log`; read with `tools/memory-report.ts` (incl. `--steady live|bb`) plus scripts over the `diag: mem` / `allocsites:` lines. Site names come from the EA allocation tag strings in the calling function (`dumpbin /disasm` on `game-copy/bin/TS3W.exe`) [verified static]; the `memory-report.ts` symbol guesses for these rows (`CopyFolderRecursive+0x1be7?` and similar) are far from their symbols and wrong.
+
+| Job | Result | Marks | Largest free |
+|---|---|---|---|
+| `bp-cc-allocsites` (0324) | PASS | 3 x live-full / live-empty, 3 x inv-full / inv-empty, each with gc-before / gc-after | 1,597 -> 1,237 MB |
+| `bp-travel-allocsites` (0346) | FAIL (1 of 3 trips: one away + one home mark) | base, away, home, gc-after x2 | 1,533 -> 1,464 MB (base 1,485 -> 1,464 after one trip) |
+| `bp-bb-allocsites` (0351) | PASS | 5 x bb-full / bb-empty, 3 x bbp-full / bbp-empty | 1,509 -> 1,198 MB |
+
+### 13.1 Attribution works [measured]
+
+- On line in all three jobs: `EA heap hooks 4/4, ntdll hooks 5` (`NtAllocateVirtualMemory`, `NtFreeVirtualMemory`, `NtMapViewOfSection`, `NtUnmapViewOfSection`, `NtUnmapViewOfSectionEx`).
+- `drops=0 busy=0 nofree=0` at every sample of every job.
+- 0 rows with `at=` or `from=` inside ts3native (the §12.1 fix holds): heap `at=` are game call sites, and the EA core rows (`at=0x004E4E87`) name the heap user in `from=`.
+- Limits seen: the site table is full by the end (CC 4,092 of 4,096, BB 4,096 at #53), so later sites go to the `overflow` row (7.5-9.4 MB); one virtual hook call took up to 51.5 ms (`vMaxUs`, CC load); the `inbig` row tests the region base only, so a region that starts below the window and overlaps it is missed (CC #24, the 128 MB `nvoglv32` reserve).
+
+### 13.2 Names of the sites that matter [verified static unless marked]
+
+| Site (`at` / `from`) | Name (EA tag string or code) | Kind |
+|---|---|---|
+| `0x4DEC17` / `0x4DEE8C` | `Services/EAIO/EAStreamMemory/data`, `.../ptr` (resource data read into memory streams) | heap user; `from=` of 96 MB of EA cores |
+| `0x72D62B` / `0x72D6C9` | `ResourceLoad/PackedStream/DecompressedRecordData` (package record decompression) | `from=` of 80 + 16 MB of EA cores |
+| `0x57A593` / `0x578F6D` | `Animation/ClipResource` (+ `ClipIkInfo`); EASTL vector in the clip code | `from=` of 64 + 48 MB of EA cores |
+| `0xD71510` (call `0xD71553`, ret `0xD71558`) | core supplier of the EA sub-heap **`Scripting/Simulator`** (`[0x11EE51C]`, created in Mono init at `0xD7F306`, callback set at `0xD7F325`): rounds the request up to a power of two, at least 1 MB, and takes it from the main EA heap `[0x11CB864]` | its cores are the `virtual at=0x004E5130 from=0x00D71558` direct blocks (74 -> 98 MB, n=91) |
+| `0xD70A10` (ret `0xD70A22`) via `0xE9A3B3` | Mono runtime malloc wrapper (heap `[0x11D4BC8]`, 102 call sites in `0xE4xxxx`) | heap, 100-107 MB, n ~13,000 |
+| `0x5C7906` | `CAS/GeometryResource` | heap |
+| `0x5A2FFF` | `CAS/BlendGeometryResource/BlendRegionData` | heap |
+| `0x8B452D` / `0x8B6022` | `Audio/ResourceBinary/Data`, `Audio/ResourceBinarySampleData` | heap + direct blocks |
+| `0x60D91C` | `Renderer/Texture` (`DDS_UploadLevels`) | `from=` of DXVK views |
+| `0x00D70916` | Boehm sections (§12.4) | virtual |
+| `nvoglv32.dll+0x8ACB7E` | NVIDIA's 32-bit Vulkan/OpenGL driver under DXVK, 128 MB reserves [community: `nvoglv32.dll` is the NVIDIA Vulkan ICD; inferred: a mapped DXVK memory chunk] | virtual |
+| `d3d9.dll+0x28FEF2`, `ucrtbase.dll+0x2DF5F < d3d9.dll+0x58B80C`, `d3d9.dll+0x11F665` | DXVK views (texture data) and DXVK 16 MB reserves | map / virtual |
+
+The `miRes` / `miCom` fields of `diag: mem` count every 64 / 128 MB private region as mimalloc (`userdiag.cpp`); the 128 MB regions are `nvoglv32` reserves [measured: the `miRes` 192 -> 320 step is the same sample as the `nvoglv32` +128 MB row, CC #24 and BB #53]. So the earlier "mimalloc commit +17 MB" lead is at least partly the driver.
+
+### 13.3 Growth that survives removal and GC [measured]
+
+CC, largest free at `live-empty`: 1,447 -> 1,399 -> 1,231 MB (-48, -168); at `inv-empty`: 1,431 -> 1,269 -> 1,237. Owners from the top-12 live rows (lower bounds), load -> end of CC (big -360 MB):
+
+| Owner | Load -> end | Per live cycle (live-empty to live-empty) |
+|---|---|---|
+| EA heap cores (`0x4E4E87`, permanent, §12.2) | 192 -> 288 MB (+96) | +32, +16 (`from` EAStreamMemory); totals per mark 240 -> 272 -> 288 (steps shrink) |
+| `nvoglv32` 128 MB reserves | 128 -> 256 (+128, once, cycle 2 inv-empty) | 0, +128 |
+| Boehm sections | 374.5 -> 409.5 (+35) | 0, +16.75 |
+| `Scripting/Simulator` heap cores (direct blocks from `0xD71558`) | 74 -> 98 (+24) | +3, +2 |
+| DXVK `d3d9.dll+0x11F665` | +15.8 once (cycle 1) | +15.8, 0 |
+| untracked private (4096 - free - img - map - tracked virtual) | 306 -> 370 (+64, all before the first mark) | 0, 0 |
+| DXVK views (tracked) | 114.5 -> 89.5 (-25) | see §13.4 |
+
+Heap sites (inside existing cores; they cost address space only when they push a heap to a new core) that grow at every `-empty` mark: `CAS/GeometryResource` `0x5C7906` +8.5, +2.5 (live-empty) and +7.0, +5.5 MB (inv-empty), live 30-34 MB; `EAStreamMemory` `0x4DEC17` +13.4, +5.7 (inv-empty), live ~19.5 MB (it also frees: 62 MB summed over 11 gc-after steps); `BlendRegionData` `0x5A2FFF` +10.7 then +0 (fills once); `Scripting/Simulator` +3, +2. Only `CAS/GeometryResource` grows every cycle without settling: ~5 MB per cycle, a leak-or-cache candidate [inferred: 3 cycles are too few to tell].
+
+BB: the 5 Buy cycles lose nothing (big 1,374 MB flat from bb-full #1 to bb-empty #5; `--steady bb`: big and priv flat); the 3 Build cycles lose -32, -16, -16 MB, all to **untracked** private 16 MB blocks placed at the bottom of the largest free block (`0xA9EC0000`, `0xABEC0000`, `0xACEC0000`; two released again by #51). The end drop (-144 MB at #53, after the cycles) is the second `nvoglv32` 128 MB reserve plus EA cores (`ClipResource` +32, +16, `EAStreamMemory` +16).
+
+### 13.4 Map views [measured]
+
+The `map` 112 -> 134 MB per cycle of docs/200 does not repeat: CC `map` swings 78-152 MB with no trend (144 at load, 127 at the end; tracked views 114.5 -> 89.5 MB). All tracked views are DXVK's (`at=d3d9.dll+0x28FEF2`, `0x28FF30`), called from `Renderer/Texture` `0x60D91C`, S3SS `asi+0x322EF`, `SceneQuadtree` `0x7055F1` and unattributed threads. Views come and go: per site the gc-after cycle sums are 39-57 MB while live stays 14-44 MB. A bounded cache [inferred: DXVK's memory-mapped texture data in 32-bit]. Untracked views: ~30-38 MB constant in CC; in BB one ~88 MB untracked view (`0xA4800000`, from bb-full #1 to #51) sat right below the largest free block.
+
+### 13.5 Who splits the largest free block [measured]
+
+The largest free block is the top gap (below `OPENGL32.dll` / driver regions); every other free block is under 9 MB (CC: free 1,312 vs big 1,237 at the end; 113 MB of small holes at load, 75 at the end). So every new reservation over ~8 MB is cut from its bottom edge: bottom-up placement, not scattered holes.
+
+| Run | Sample | Splitter |
+|---|---|---|
+| CC | #2, #15, #28 | EA cores `from=EAStreamMemory` 32, 32, 16 MB |
+| CC | #5 | EA core `from=PackedStream` 16 MB |
+| CC | #9 | DXVK `d3d9.dll+0x11F665` 15.8 MB |
+| CC | #24 | `nvoglv32` 128 MB (missed by `inbig`, base below the window; seen as the new `below` neighbour) |
+| CC | #28 | Boehm 16 MB |
+| CC | #15, #29, #31, #32 | DXVK views 1.4-6.9 MB (given back by the next sample) |
+| BB | #3 | untracked map ~88 MB |
+| BB | #36, #42, #48 | untracked private 16-32 MB |
+| BB | #53 | `nvoglv32` 128 MB |
+| travel | #2, #17 | untracked private 16 MB |
+
+### 13.6 Travel round trip [measured, 1 trip of 3]
+
+Largest free: base 1,485, away 1,501, home 1,497, then -33 at the save after home (1,464, untracked private 16 MB at `0xA3520000` below it), gc-after 1,464. One trip = -21 MB, not the -80 MB of docs/191; the trip itself gave space back, the loss came at the next save. Sites that grew from gc-after #6 to gc-after #20: `Scripting/Simulator` cores +13.05 MB (13 new 1 MB blocks), Mono runtime malloc +10.5 MB (heap, inside those cores [inferred]), `Audio/ResourceBinary` direct blocks +7.7 MB, DXVK views from `Renderer/Texture` +9.1, Boehm +3.25. The Mono sub-heap growth per world switch is the one lead in our area; it needs the 3-trip rerun to show per-trip repetition.
+
+### 13.7 Verdict
+
+Not a per-object leak and not hole fragmentation: the address space goes to **permanent reservations that grow to each new peak**, all placed bottom-up into the one big gap: EA heap cores (EA code; peaks from resource streams, decompression and animation clips; +96 MB in CC), the NVIDIA/DXVK 128 MB driver reserve (+128 once per run, the largest single step), Boehm sections (+35), the `Scripting/Simulator` Mono sub-heap (+24 in CC, +13 per trip) and untracked 16 MB private blocks (Build mode, saves). Heap-level leak candidate: `CAS/GeometryResource` ~5 MB per live cycle [inferred]. Owners: EA cores = Apex area (allocator); `nvoglv32` = DXVK / driver (third party); Boehm + `Scripting/Simulator` = ours (Mono / GC); untracked = unknown.
+
+Next (measurement before fixes):
+1. Tool: name the untracked regions (at each sample, VirtualQuery the untracked private / map regions >= 1 MB: base, size, protect, `AllocationBase`) and hook `NtAllocateVirtualMemoryEx` / `NtMapViewOfSectionEx` (gap G2); `inbig` by overlap instead of base; site table 16,384; keep `nvoglv32` regions out of `miRes`.
+2. Rerun the travel job (3 trips) for the per-trip Mono sub-heap growth.
+3. Fix candidates to measure: DXVK chunk / mapped-memory settings in `dxvk.conf` for the 128 MB driver reserve [inferred knob, not checked]; Boehm `InitialHeapMB=160` (docs/199 §7, parked); EA core growth to Apex as data (cores are never released, §12.2).

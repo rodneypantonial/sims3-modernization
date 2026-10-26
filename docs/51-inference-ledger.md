@@ -4823,3 +4823,14 @@ Same columns as §3. Asi `game-copy/ts3native.asi.allocsites2`.
 | I-67-20-1 | 67 §20 | The `bp-cc-lots` FAIL was a sim-thread stall with the process alive, not a crash | memory.csv / frames.csv to the kill, no xcpt / WER / crash section | `et-cc-lot-cycle` | as stated | - | **verified** (logs) |
 | I-67-20-2 | 67 §20 | The stall is EA's synchronous Library lot import / place (`ImportLotContentsFromExportBin` or `ImportLotContents`) running over 60 s, still progressing | rerun with the `etcc-ph-*` marks and a heartbeat excuse; last mark + `import_ms` / `place_ms` | `et-cc-lot-cycle` | `-ph-place` (or `-ph-import`) followed by `-ph-placed` within minutes, `etcc-full` reached | - | inferred |
 | I-67-20-3 | 67 §20 | The rewritten lot data (lot record `0x34E5247C`, reference store `0x05ED1226`, manifest `0x73E93EEB`) is not the cause | same rerun; control: the unmodified Breezy Library entry with the same step | `et-cc-lot-cycle` | CCLot places, maybe slower than the source | - | inferred |
+
+## 363. Additions 2026-10-26 (docs/201 §13: `[MemDiag] AllocSites` results, queue `alloc-sites`, asi allocsites3)
+
+Same columns as §3. Verdicts for §357 from this queue: I-201-1 holds (`nofree=0`, 4/4 hooks); I-201-3 partly refuted (untracked private 306-435 MB, new untracked 16 MB blocks in Build mode and saves, one ~88 MB untracked view); I-201-4 holds for the top rows (EA tag strings in the calling functions).
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-201-13-1 | 201 §13.2 | `0xD71510` is the core supplier of the EA sub-heap `Scripting/Simulator` (`[0x11EE51C]`), power-of-two blocks of at least 1 MB from the main heap `[0x11CB864]` | static [verified: `0xD7F306` / `0xD7F325`, tag string `0x108BF54`]; live: its direct blocks track the Mono sub-heap size | `bp-travel-allocsites` | `virtual at=0x004E5130 from=0x00D71558` sizes are powers of two >= 1 MB | - | verified (static) |
+| I-201-13-2 | 201 §13.2 | The 128 MB `nvoglv32.dll+0x8ACB7E` reserves are DXVK device memory chunks mapped by the NVIDIA driver | DXVK log / HUD memory stats with the same steps; a `dxvk.conf` chunk setting changes the size | `bp-cc-allocsites` | reserve size follows the DXVK setting | - | inferred |
+| I-201-13-3 | 201 §13.3 | `CAS/GeometryResource` (`0x5C7906`) grows ~5 MB per live cycle and does not settle | 6+ live cycles with the same objects (steady-state queue) | `live-cc-cycle` | growth per cycle stays > 0 after cycle 3 | settles = cache | inferred |
+| I-201-13-4 | 201 §13.3 | The untracked 16 MB private blocks in Build mode and saves come from a path that skips the 32-bit `NtAllocateVirtualMemory` stub | tool: VirtualQuery untracked regions + hook `NtAllocateVirtualMemoryEx` | `bb-cc-cycle` | the Ex hook or another module names them | - | inferred |
