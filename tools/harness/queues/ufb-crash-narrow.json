@@ -1,0 +1,134 @@
+{
+  "jobs": [
+    {
+      "id": "sv-ufb-farcrowd-loop-ctl2",
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      },
+      "note": "Crash S narrowing 1 (docs/67 §22.2): the crashing ABBA (off/on/on/off, both switches) with the control job ini (GcThreadCheck + CrashForensics Light; the control had them, the two crashes did not). Crash near 6.2 min in on #3 = arm implicated with the confound gone, and a minidump of the task frame; pass = the control pass may be timing, not the arm (stop the A/B reading there).",
+      "asi": "game-copy/ts3native.asi.unseenfb-all5",
+      "releaseDefaults": true,
+      "save": "Baseline-SV-Spring",
+      "minCounters": 138,
+      "noiseCheck": false,
+      "nativeRequire": "watchdogs<=0",
+      "ini": {
+        "UnseenFallback.Enabled": 1,
+        "UnseenFallback.DeadlineMs": 300,
+        "RouteAsync.OwnJobWait": 1,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1,
+        "GcThreadCheck.Enabled": 1,
+        "CrashForensics.Light": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 14,
+          "repro": "unseenfb-far-crowd-loop",
+          "loopRule": {
+            "until": {
+              "perArm": 60
+            },
+            "maxMinutes": 12
+          },
+          "noSamplers": true
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 32
+    },
+    {
+      "id": "sv-ufb-farcrowd-loop-guard",
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      },
+      "note": "Crash S narrowing 2 / fix check (docs/67 §22.2): same ABBA with [ArenaGuard] (0.36.95). Read the minute line arena guard: release-all on a non-empty chain N, pooled chunks in use dropped M and the first-8 drop lines. Pass with M >= 1 = EA arena-pool duplicate confirmed and guarded (ship ArenaGuard on); M = 0 = not the arena path (the frame-rooting gap G-B8 stays).",
+      "asi": "game-copy/ts3native.asi.unseenfb-all5",
+      "releaseDefaults": true,
+      "save": "Baseline-SV-Spring",
+      "minCounters": 138,
+      "noiseCheck": false,
+      "nativeRequire": "watchdogs<=0",
+      "ini": {
+        "UnseenFallback.Enabled": 1,
+        "UnseenFallback.DeadlineMs": 300,
+        "RouteAsync.OwnJobWait": 1,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1,
+        "GcThreadCheck.Enabled": 1,
+        "CrashForensics.Light": 1,
+        "ArenaGuard.Enabled": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 14,
+          "repro": "unseenfb-far-crowd-loop",
+          "loopRule": {
+            "until": {
+              "perArm": 60
+            },
+            "maxMinutes": 12
+          },
+          "noSamplers": true
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 32
+    },
+    {
+      "id": "sv-ufb-farcrowd-loop-planonly",
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      },
+      "note": "Crash S narrowing 3 (docs/67 §22.2): only ts3fixes unseenfbplan flips, native [UnseenFallback] mode 0 (marks refused). Run only if job 1 crashed: crash = UfWhy / camera queries suffice; pass = the mark, deadline session or try/finally path.",
+      "asi": "game-copy/ts3native.asi.unseenfb-all5",
+      "releaseDefaults": true,
+      "save": "Baseline-SV-Spring",
+      "minCounters": 138,
+      "noiseCheck": false,
+      "nativeRequire": "watchdogs<=0",
+      "ini": {
+        "UnseenFallback.Enabled": 1,
+        "UnseenFallback.DeadlineMs": 300,
+        "RouteAsync.OwnJobWait": 1,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1,
+        "GcThreadCheck.Enabled": 1,
+        "CrashForensics.Light": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 14,
+          "repro": "unseenfb-far-crowd-loop-planonly",
+          "loopRule": {
+            "until": {
+              "perArm": 60
+            },
+            "maxMinutes": 12
+          },
+          "noSamplers": true
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 32
+    }
+  ]
+}
