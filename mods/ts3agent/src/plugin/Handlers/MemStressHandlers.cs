@@ -238,6 +238,21 @@ namespace Ts3Agent
             return r;
         }
 
+        // BinCommon.GetLotDimensions (internal): side lengths from the lot corners, in tiles
+        static string PlotSize(Lot l)
+        {
+            Corners k = l.Corners;
+            Vector2 o = k.GetVector2Corner(Corner.Origin);
+            return (int)((k.GetVector2Corner(Corner.XAxis) - o).Length() + 0.5f) + "x" + (int)((k.GetVector2Corner(Corner.YAxis) - o).Length() + 0.5f);
+        }
+
+        static string PlotInfo(IEditTownModel m, Lot l)
+        {
+            return Util.Id(l.LotId) + " '" + l.Name + "' " + PlotSize(l) + " " + l.LotType + "/" + (l.LotType == LotType.Residential ? l.ResidentialLotSubType.ToString() : l.CommercialLotSubType.ToString())
+                + (m.LotIsEmpty(l.LotId) ? " empty" : " built") + (m.LotIsOwned(l.LotId) ? " owned" : "") + (l.Household != null ? " household" : "")
+                + (l.IsHouseboatLot() || l.CommercialLotSubType == CommercialLotSubType.kEP10_Port ? " boat/port" : "");
+        }
+
         static double[] TilePixels(Lot lot, int lx, int lz)
         {
             Vector3 wp = Vector3.Zero;
@@ -249,8 +264,9 @@ namespace Ts3Agent
         // cc_name?: "ccgen", min_objects?: 0, min_cc?: 0} |
         // {result: true}: live mode or Edit Town. Enters Edit Town (GameStates.TransitionToEditTown, the Options menu path),
         // then per cycle: a lot-only entry of the game library (EditTownModel.GetGameBinInfoList, no household, no houseboat
-        // or port lot; bin = its name contains) placed on an empty unowned plot of the same lot type that it fits
-        // (LotContentsWillFit) through EditTownPlaceTool.PlaceLotTask's model calls (BeginPlaceLotContents, UpdateRoutingData,
+        // or port lot; bin = its name contains) placed on an empty unowned plot it fits (LotContentsWillFit: smaller on bigger
+        // passes), a plot of its lot type first, else any type (the place call retypes the plot; the old type is put back with
+        // EditTownModel.ChangeLotType after the run, type_restored) through EditTownPlaceTool.PlaceLotTask's model calls (BeginPlaceLotContents, UpdateRoutingData,
         // PlaceLotContents auto rotation / centre, EndPlaceLotContents); mark <prefix>-full + GC; EditTownModel.BulldozeLot
         // (the bulldoze tool's call: kick Sims, BinCommon.BulldozeLot, thumbnails); mark <prefix>-empty + GC. The same plot and
         // bin entry every cycle. Back to live mode at the end unless stay. Lot plots are fixed by the world file (docs/200 §3):
@@ -297,30 +313,59 @@ namespace Ts3Agent
                     List<Lot> lots = new List<Lot>();
                     foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) lots.Add(l);
                     lots.Sort(delegate(Lot x, Lot y) { return x.LotId.CompareTo(y.LotId); });  // same plot every run
+                    List<UIBinInfo> entries = new List<UIBinInfo>();
                     foreach (UIBinInfo bi in library ? m.GetExportBinInfoList() : m.GetGameBinInfoList())
                     {
                         if (bi.HouseholdId != ulong.MaxValue || bi.IsHouseboatLot || bi.IsPortLot) continue;
                         if (library && bi.BinType != ExportBinType.Lot) continue;
                         if (bin != null && (bi.LotName ?? "").ToLowerInvariant().IndexOf(bin) < 0) continue;
-                        foreach (Lot l in lots)
-                        {
-                            if (lotArg != null && l.Name != lotArg && l.LotId.ToString() != lotArg) continue;
-                            if (l.Household != null || l.IsHouseboatLot() || l.CommercialLotSubType == CommercialLotSubType.kEP10_Port) continue;
-                            if (l.LotType != bi.LotType || !m.LotIsEmpty(l.LotId) || m.LotIsOwned(l.LotId) || !m.LotContentsWillFit(bi, l.LotId)) continue;
-                            target = l;
-                            break;
-                        }
-                        if (target != null) { info = bi; break; }
+                        entries.Add(bi);
                     }
-                    if (info == null) { r["error"] = "no lot-only " + (library ? "Library" : "game bin") + " entry" + (bin != null ? " named like '" + bin + "'" : "") + " fits an empty plot of its type" + (lotArg != null ? " named " + lotArg : ""); return; }
+                    // Pass 0: a plot of the entry's lot type; pass 1: any type. BeginPlaceLotContents sets the plot's type to the
+                    // entry's itself (the place tool lets a player drop any lot on any plot), we put the old type back after the run.
+                    // LotContentsWillFit = the game's own fit test: smaller contents on a bigger plot pass (the tool centres them).
+                    for (int pass = 0; pass < 2 && info == null; pass++)
+                        foreach (UIBinInfo bi in entries)
+                        {
+                            foreach (Lot l in lots)
+                            {
+                                if (lotArg != null && l.Name != lotArg && l.LotId.ToString() != lotArg) continue;
+                                if (l.Household != null || l.IsHouseboatLot() || l.CommercialLotSubType == CommercialLotSubType.kEP10_Port) continue;
+                                if ((pass == 0 && l.LotType != bi.LotType) || !m.LotIsEmpty(l.LotId) || m.LotIsOwned(l.LotId) || !m.LotContentsWillFit(bi, l.LotId)) continue;
+                                target = l;
+                                break;
+                            }
+                            if (target != null) { info = bi; break; }
+                        }
+                    if (info == null)
+                    {
+                        List<object> bins = new List<object>(), plots = new List<object>();
+                        foreach (UIBinInfo bi in entries) bins.Add(bi.LotName + " " + (int)(bi.LotSizeX + 0.5f) + "x" + (int)(bi.LotSizeY + 0.5f) + " " + bi.LotType);
+                        foreach (Lot l in lots) plots.Add(PlotInfo(m, l));
+                        r["entries"] = bins;
+                        r["plots"] = plots;
+                        r["error"] = "no lot-only " + (library ? "Library" : "game bin") + " entry" + (bin != null ? " named like '" + bin + "'" : "") + " fits an empty unowned plot" + (lotArg != null ? " named " + lotArg : "")
+                            + " (" + entries.Count + " entries, " + lots.Count + " plots: see entries / plots)";
+                        return;
+                    }
+                    LotType origType = target.LotType;
+                    CommercialLotSubType origCom = target.CommercialLotSubType;
+                    ResidentialLotSubType origRes = target.ResidentialLotSubType;
                     r["bin"] = info.LotName;
                     r["lot"] = target.Name;
                     r["lot_id"] = Util.Id(target.LotId);
-                    r["lot_type"] = target.LotType.ToString();
+                    r["lot_type"] = origType.ToString();
+                    r["lot_size"] = PlotSize(target);
+                    try
+                    {
                     for (int c = 1; c <= cycles; c++)
                     {
                         Dictionary<string, object> pc = Util.Obj();
                         perCycle.Add(pc);
+                        pc["lot_id"] = Util.Id(target.LotId);
+                        pc["lot_size"] = PlotSize(target);
+                        pc["lot_type"] = origType + "/" + (origType == LotType.Residential ? origRes.ToString() : origCom.ToString());
+                        pc["bin"] = info.LotName + " " + (int)(info.LotSizeX + 0.5f) + "x" + (int)(info.LotSizeY + 0.5f) + " " + info.LotType;
                         r["phase"] = "cycle " + c + ": place";
                         int rot;
                         if (!m.BeginPlaceLotContents(info, target.LotId, out rot)) { r["error"] = "cycle " + c + ": BeginPlaceLotContents refused"; return; }
@@ -347,6 +392,13 @@ namespace Ts3Agent
                         pc["objects_after"] = target.GetObjects<GameObject>().Length;
                         MarkGc(prefix + "-empty");
                         r["cycles_done"] = c;
+                    }
+                    }
+                    finally
+                    {
+                        // the plot is bulldozed (empty) on every exit after the pick: put its own lot type back
+                        if (target.LotType != origType || target.CommercialLotSubType != origCom || target.ResidentialLotSubType != origRes)
+                            r["type_restored"] = m.ChangeLotType(target.LotId, false, origType, origCom, origRes);
                     }
                     if (!stay)
                     {
