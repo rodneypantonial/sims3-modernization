@@ -25565,7 +25565,8 @@
       },
       "maxMinutes": 22
     }
-  },
+  }
+,
   {
     "id": "leak-catalogue-loop",
     "bug": "docs/193 L1/L2 (Nexus 242 catalogue leak claim): Build-mode catalogue cells wrap a CustomContentIcon each; UIManager.mCustomControlInstanceDict keeps every wrapped icon for the session (L1, rooted), and each cell layout is freed only by a finalizer after a Boehm collection (L2, collectable but uncollected)",
@@ -27331,6 +27332,750 @@
           "tag": "scc-loaded"
         },
         "waitS": 2
+      }
+    ]
+  },
+  {
+    "id": "makeup-cc-cycle",
+    "bug": "docs/200 §9: memory per worn CC makeup (face composite textures rebuilt per Sim) never measured",
+    "fix": "measuring only (docs/200 §9)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-26): never run. STRESS (labelled, not a player flow) for game-copy/cc-synth/cc-makeup-300 (300 cloned base-game makeup CASPs: 65 lipstick, 17 eye shadow, 32 eyeliner, 48 blush, 138 costume makeup / face paint, own textures each). cas_pool = the set's 300 keys; 3 cycles of: up to 150 town Sims (wear_parts sim town: active household first, then instantiated humans by id) each get one pool part per makeup type that fits their age/gender (Sim i takes the (nth + i)-th fitting part, so Sims wear distinct items while the lists last; up to 750 wears over the 300 items), mark mkp-full + mem_gc, restore_outfit all (previous outfit = original makeup back, agent outfit removed), mark mkp-empty + mem_gc. Pass: every mkp mark present (3 + 3), the first wear_parts of each cycle dressed > 0 (it fails when no pool part fits: = the load smoke for the set). ~2.5 min per cycle [estimated]. Read: node tools/mem-report.ts report --log <job ts3native.log> (repeated marks: each <prefix>-full / -empty against its previous cycle; growth in every cycle after the first = leak lead, only in the first = cache fill; forced GC pairs) and node tools/memory-report.ts <log>.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in: the [MemDiag] self-test runs 30 s after the first world load"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "mkp-loaded"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "cas_pool",
+        "args": {
+          "clear": true,
+          "add": [
+            "34aeecb:0:374601eac93702e3",
+            "34aeecb:0:d2bafdefb52c179a",
+            "34aeecb:0:f7736d8fb8baf436",
+            "34aeecb:0:53f9c7e2050e5029",
+            "34aeecb:0:876d09a5f4ced6a4",
+            "34aeecb:0:fcf390d0624e7559",
+            "34aeecb:0:cde4044323877006",
+            "34aeecb:0:69649fb0956f56a2",
+            "34aeecb:0:3db325e658917af",
+            "34aeecb:0:b6b43b6a55f4010d",
+            "34aeecb:0:93f5957b6ef3175b",
+            "34aeecb:0:f716d7f0bf5acd29",
+            "34aeecb:0:562f99c8442f19ad",
+            "34aeecb:0:f27da6a25ab97c30",
+            "34aeecb:0:930a129ff90ad65b",
+            "34aeecb:0:e5b4b32c23f2a154",
+            "34aeecb:0:46eef3d9c66a0618",
+            "34aeecb:0:d8e84e18482e4090",
+            "34aeecb:0:15886983deb44bb5",
+            "34aeecb:0:432e41a176f90159",
+            "34aeecb:0:97f669f1221b5365",
+            "34aeecb:0:810b16b3ddaaf2c1",
+            "34aeecb:0:a79c1b2e5cc6cd47",
+            "34aeecb:0:fd575db2c866a273",
+            "34aeecb:0:b9cf86846cae7677",
+            "34aeecb:0:d3dc2b39d77233f5",
+            "34aeecb:0:7605a45c5cfae5f6",
+            "34aeecb:0:ec6c9f6a2743c7f7",
+            "34aeecb:0:efa13abaf80e20f0",
+            "34aeecb:0:2de8143bf4fa5be8",
+            "34aeecb:0:2873b2f7488eb9a5",
+            "34aeecb:0:f090399a243c6bc5",
+            "34aeecb:0:eeffce5a08a4ee07",
+            "34aeecb:0:11227602df77e0cb",
+            "34aeecb:0:993e324018190659",
+            "34aeecb:0:ebcaed30331c13ad",
+            "34aeecb:0:a7990cf894d2e26a",
+            "34aeecb:0:e6218f5832960e8a",
+            "34aeecb:0:2490e53631a43655",
+            "34aeecb:0:38c3257bbe4037f8",
+            "34aeecb:0:ea18778bbe49c3f5",
+            "34aeecb:0:cfe6fe3aa9def730",
+            "34aeecb:0:9abf466f85868f08",
+            "34aeecb:0:c5a23bb1e2c1d3fd",
+            "34aeecb:0:28e86bf5b86ccd3b",
+            "34aeecb:0:49bd1e90141188e8",
+            "34aeecb:0:b673e336fb53b9f9",
+            "34aeecb:0:d6a66ca66ba0a619",
+            "34aeecb:0:327d51b03780d429",
+            "34aeecb:0:f88601a80ba0c9fd",
+            "34aeecb:0:de5dc63134adc538",
+            "34aeecb:0:5b148d2ddb0932d",
+            "34aeecb:0:40cb64fe899facc9",
+            "34aeecb:0:65fdccc2b050d554",
+            "34aeecb:0:bd73da0dff95dfc0",
+            "34aeecb:0:baf5bf824b59b283",
+            "34aeecb:0:622253419833c8c4",
+            "34aeecb:0:54986810b4c730a1",
+            "34aeecb:0:3f37bca7244a39fe",
+            "34aeecb:0:25933d46f583e1ff",
+            "34aeecb:0:a7e654cd593184f0",
+            "34aeecb:0:5443b41d888ddb75",
+            "34aeecb:0:e972c3a2a66b84f2",
+            "34aeecb:0:4718c6ded22ac5f7",
+            "34aeecb:0:c5d6212ea259f317",
+            "34aeecb:0:e0b5486ed6a4be90",
+            "34aeecb:0:7a394ae895d7b4aa",
+            "34aeecb:0:92c1e4b42fbc95b1",
+            "34aeecb:0:fdc6167242b65e2",
+            "34aeecb:0:a7b2c4502fa84c6d",
+            "34aeecb:0:fb58dd0c5cb46d2e",
+            "34aeecb:0:2c0842d34e2b163b",
+            "34aeecb:0:1d9175f4a00ffaaa",
+            "34aeecb:0:28c7d6bad99f01f3",
+            "34aeecb:0:8a56d0b187cf1d13",
+            "34aeecb:0:1b6fdf1007583794",
+            "34aeecb:0:473ebf7edea9ed1b",
+            "34aeecb:0:c5bebc4137418b9f",
+            "34aeecb:0:e8c32d7bf480df49",
+            "34aeecb:0:6ab8245b2049147f",
+            "34aeecb:0:491f9202f5d82fc",
+            "34aeecb:0:78649fc8819d1252",
+            "34aeecb:0:32679dd419596d19",
+            "34aeecb:0:3db81b8ae9e88edd",
+            "34aeecb:0:2747622fd53fec41",
+            "34aeecb:0:fffd3e9790679a39",
+            "34aeecb:0:456bc4204c4aba2a",
+            "34aeecb:0:65a80b59c8324c04",
+            "34aeecb:0:24b9d9f260fb9e31",
+            "34aeecb:0:fb138f1fe7bf68ff",
+            "34aeecb:0:91e70bbf8bed368f",
+            "34aeecb:0:c3f484b0ef527600",
+            "34aeecb:0:ee2f93a54be4776b",
+            "34aeecb:0:55d9eb95eaa2f48a",
+            "34aeecb:0:9c3664382efa52d0",
+            "34aeecb:0:87d63ee68109f67b",
+            "34aeecb:0:e13df8afe8a517a3",
+            "34aeecb:0:73fca19cc42f8d7a",
+            "34aeecb:0:9055c88aed6b5eea",
+            "34aeecb:0:269050a641ff9cd4"
+          ]
+        },
+        "waitS": 1,
+        "note": "cc-makeup-300 makeup CASP keys 0-99 (game-copy/cc-synth/cc-makeup-300/manifest.json item roots, cc-gen --kind makeup --seed 1)"
+      },
+      {
+        "cmd": "cas_pool",
+        "args": {
+          "add": [
+            "34aeecb:0:4f8e39c6c592fbc9",
+            "34aeecb:0:e60a0551619e7d2c",
+            "34aeecb:0:b27cf6f9b2891671",
+            "34aeecb:0:b90d2541e360229f",
+            "34aeecb:0:c5de1aa1d52620a1",
+            "34aeecb:0:f3b34b1dd9541c36",
+            "34aeecb:0:be10a9ad60081190",
+            "34aeecb:0:ca2410e02dbb65f3",
+            "34aeecb:0:63bffec3cf43ac49",
+            "34aeecb:0:8aa2e41c864dc045",
+            "34aeecb:0:b052863f6c698d10",
+            "34aeecb:0:70eb6422cd084f66",
+            "34aeecb:0:82a8481478c11c72",
+            "34aeecb:0:f3f281f59bc1cadb",
+            "34aeecb:0:e649825109c79abc",
+            "34aeecb:0:7c760c59651d26d",
+            "34aeecb:0:148f55c87d88e3b",
+            "34aeecb:0:ea5b0b4882b5e007",
+            "34aeecb:0:86f79d3a7ac1ed31",
+            "34aeecb:0:c2e1c68310e1f6f1",
+            "34aeecb:0:85443e5c9398e676",
+            "34aeecb:0:b29b14a89f1a7816",
+            "34aeecb:0:623a0ccb476ff28c",
+            "34aeecb:0:14e605a46e1a7ee9",
+            "34aeecb:0:2dc5ce79554a701b",
+            "34aeecb:0:f40c31a4335f47ce",
+            "34aeecb:0:8fbd1a745f17bae9",
+            "34aeecb:0:6006473c67e2f66f",
+            "34aeecb:0:82c1a025eecc0650",
+            "34aeecb:0:61d167740ce989f6",
+            "34aeecb:0:96aff34430b85322",
+            "34aeecb:0:cbb59f4fb4442932",
+            "34aeecb:0:24d4b2ff8b47728b",
+            "34aeecb:0:cbe4ef8397d16ec4",
+            "34aeecb:0:128011b78f07b41e",
+            "34aeecb:0:7121b61a1b42118",
+            "34aeecb:0:e4e51256fbb2f846",
+            "34aeecb:0:29bb099b81c7e0ea",
+            "34aeecb:0:95cdb2afc5b65981",
+            "34aeecb:0:a33c75e73aee1fd3",
+            "34aeecb:0:1e4d1957f8bd63b9",
+            "34aeecb:0:92db74f5f9e6c423",
+            "34aeecb:0:1e2ff3a4b48f63ea",
+            "34aeecb:0:4ddbb21c91b23ca3",
+            "34aeecb:0:3da5e902d8901e54",
+            "34aeecb:0:6c650f8344cc6d69",
+            "34aeecb:0:c1d9d954f1f4650e",
+            "34aeecb:0:21418063ac872482",
+            "34aeecb:0:9525d82b4141cf0d",
+            "34aeecb:0:6a84f10c6f7e0224",
+            "34aeecb:0:d41efbbabbb056d8",
+            "34aeecb:0:8d732d3723559be6",
+            "34aeecb:0:33cbdb0545f8c54b",
+            "34aeecb:0:37119f3d71e239a7",
+            "34aeecb:0:eecfa2011aefc472",
+            "34aeecb:0:3a953ba23adc652b",
+            "34aeecb:0:2992007f70986a4e",
+            "34aeecb:0:85f9f331319c6bac",
+            "34aeecb:0:fa197191bec24a2f",
+            "34aeecb:0:30455ac6eda85090",
+            "34aeecb:0:fb53d2bc3ab2679a",
+            "34aeecb:0:580831c4719a3f0c",
+            "34aeecb:0:d896b6bb355140bd",
+            "34aeecb:0:df9306b78389df94",
+            "34aeecb:0:44ed00320905c90a",
+            "34aeecb:0:9d247156e0aac8e",
+            "34aeecb:0:50150a83487ba82",
+            "34aeecb:0:f73b16e26f4e8566",
+            "34aeecb:0:ac8a283b9d4277f2",
+            "34aeecb:0:4e73dc9f841b51cb",
+            "34aeecb:0:5a961a143d4b50a2",
+            "34aeecb:0:e1b8e1e310a4120c",
+            "34aeecb:0:2ea251735fba661e",
+            "34aeecb:0:c9f34d1484def98b",
+            "34aeecb:0:61deeddfdc34ec53",
+            "34aeecb:0:63072757aa6a3b0a",
+            "34aeecb:0:3fd779f7296cfa26",
+            "34aeecb:0:c1170ec3b49bd3f9",
+            "34aeecb:0:520b3ea0b380ea1c",
+            "34aeecb:0:5f35d29b1e174191",
+            "34aeecb:0:cb10c912da5fca3b",
+            "34aeecb:0:dbb585a4f67710ff",
+            "34aeecb:0:186da2f569eeee26",
+            "34aeecb:0:2f21cb4a95689ff8",
+            "34aeecb:0:58338c141939b23f",
+            "34aeecb:0:2fe722ee35fe1cad",
+            "34aeecb:0:ff397a3f702960b9",
+            "34aeecb:0:f43a204978aa3b2c",
+            "34aeecb:0:ae390832063f3e2f",
+            "34aeecb:0:9f23f02b64671980",
+            "34aeecb:0:5f9e8bbdf07a86a7",
+            "34aeecb:0:573b9475c277f053",
+            "34aeecb:0:a92fdd579f83d90a",
+            "34aeecb:0:c2174c990af7e31a",
+            "34aeecb:0:d2995d83943b91fb",
+            "34aeecb:0:bb7bcb0f52c094b",
+            "34aeecb:0:73bcbe8f7cd5b391",
+            "34aeecb:0:e0f3c9e83a90c3f5",
+            "34aeecb:0:3b85a9709718ccf1",
+            "34aeecb:0:63a54a9ece7a5b4f"
+          ]
+        },
+        "waitS": 1,
+        "note": "cc-makeup-300 makeup CASP keys 100-199 (game-copy/cc-synth/cc-makeup-300/manifest.json item roots, cc-gen --kind makeup --seed 1)"
+      },
+      {
+        "cmd": "cas_pool",
+        "args": {
+          "add": [
+            "34aeecb:0:69b8178c6123f5aa",
+            "34aeecb:0:1616b110f7028da3",
+            "34aeecb:0:2ee64b48778f7110",
+            "34aeecb:0:542cf51f9a011288",
+            "34aeecb:0:a96d0965df7b7086",
+            "34aeecb:0:5084810b80c60d9a",
+            "34aeecb:0:a0e112fa2b252cbc",
+            "34aeecb:0:9d6948e5b6bf1ca4",
+            "34aeecb:0:8454dce708460552",
+            "34aeecb:0:b02cd8bde778d67a",
+            "34aeecb:0:ebac3f24193ed262",
+            "34aeecb:0:ec4970ac8808bda2",
+            "34aeecb:0:717668ff28240ab9",
+            "34aeecb:0:435b62346034f24",
+            "34aeecb:0:f14a63f0534ed950",
+            "34aeecb:0:2287fe29f497de1",
+            "34aeecb:0:60bf8fc4f71f9b91",
+            "34aeecb:0:d1927c3faf162dc4",
+            "34aeecb:0:5a1efd1cae92ea2a",
+            "34aeecb:0:68a161288ea47d59",
+            "34aeecb:0:addbde870c408629",
+            "34aeecb:0:7c59b784b42e7609",
+            "34aeecb:0:efe0daed1b4fd0fd",
+            "34aeecb:0:b582347ef06aeee1",
+            "34aeecb:0:f91f1d4d9b7b4cdb",
+            "34aeecb:0:1cd8290d957943b2",
+            "34aeecb:0:73ce1ae221596daa",
+            "34aeecb:0:d57e2f26f5394d1b",
+            "34aeecb:0:778f4df8665723af",
+            "34aeecb:0:1916ff726a6ab93c",
+            "34aeecb:0:a1c5e466e8928060",
+            "34aeecb:0:d451f802c8891cdd",
+            "34aeecb:0:c6f8b3152a6b6276",
+            "34aeecb:0:c47bbf90ab1bacb7",
+            "34aeecb:0:32a2690f899f9d91",
+            "34aeecb:0:fe65064d64fa9c30",
+            "34aeecb:0:bdba172c737b0e13",
+            "34aeecb:0:3e4c979b7d7b0d5e",
+            "34aeecb:0:3b1d491d59a41986",
+            "34aeecb:0:9d048d7200e0646d",
+            "34aeecb:0:370e1e553c52ac2e",
+            "34aeecb:0:4eaaef514a9ba205",
+            "34aeecb:0:3d18797f452fe1b2",
+            "34aeecb:0:73379df697fd853d",
+            "34aeecb:0:45ccadf2c619b9b9",
+            "34aeecb:0:5d25b76727229d28",
+            "34aeecb:0:a0492872699b3a65",
+            "34aeecb:0:65b807abdc1525f0",
+            "34aeecb:0:4956db7539b013a0",
+            "34aeecb:0:2bb74ef6ed3d208b",
+            "34aeecb:0:9118702e76ebe93b",
+            "34aeecb:0:d65e7842226a52bf",
+            "34aeecb:0:27bb1237446d52fd",
+            "34aeecb:0:66def6e5be638e73",
+            "34aeecb:0:bb8d18de3daad265",
+            "34aeecb:0:d64515c91245d333",
+            "34aeecb:0:7d799b25cf726e00",
+            "34aeecb:0:81b7863b083d1eec",
+            "34aeecb:0:e26416c4ece4e4d4",
+            "34aeecb:0:ea84fde92f80cd6c",
+            "34aeecb:0:83cce7f2643ee4c2",
+            "34aeecb:0:9af9a0513181740c",
+            "34aeecb:0:ad86204a69e82bd5",
+            "34aeecb:0:74df70ba7208d87b",
+            "34aeecb:0:9d1f067aa1db8594",
+            "34aeecb:0:2e293d279328f237",
+            "34aeecb:0:f078ab3d48bc7a4c",
+            "34aeecb:0:78e09558f16700c5",
+            "34aeecb:0:2519f30e48aa4333",
+            "34aeecb:0:76e1279fa80f6c20",
+            "34aeecb:0:dc2b2aee0dfa31a7",
+            "34aeecb:0:acd0f8123e597846",
+            "34aeecb:0:4cd4bdf3fd8496e2",
+            "34aeecb:0:17a71e7dd2d91a8c",
+            "34aeecb:0:fd916a6b5abf67b7",
+            "34aeecb:0:f1325d0e8ff52002",
+            "34aeecb:0:6be66f23ae34924b",
+            "34aeecb:0:4c25fb4d56f95051",
+            "34aeecb:0:32993b857f5b4563",
+            "34aeecb:0:70bfc0ce1d35fedc",
+            "34aeecb:0:886c477259b625eb",
+            "34aeecb:0:93aff340d1c87f6c",
+            "34aeecb:0:cb36469897375fe6",
+            "34aeecb:0:2e84274bfc52e216",
+            "34aeecb:0:a874981c6db343d4",
+            "34aeecb:0:3fa3dab7b8fa61a",
+            "34aeecb:0:d5d11a3166edeb26",
+            "34aeecb:0:cb9777bc0e8a73ef",
+            "34aeecb:0:d5115734649afa38",
+            "34aeecb:0:75e2a7949762da01",
+            "34aeecb:0:377ecbdf2e42ec90",
+            "34aeecb:0:6db76ad48e260bfc",
+            "34aeecb:0:377ac66ecf75d6f6",
+            "34aeecb:0:f14858d36d6f889e",
+            "34aeecb:0:fd7625a4747ba2c",
+            "34aeecb:0:ba1b30b45c9aace0",
+            "34aeecb:0:f5407f1bff44d8ce",
+            "34aeecb:0:1063301c43a4b34b",
+            "34aeecb:0:4d9a0fbe099b9eed",
+            "34aeecb:0:ca130e8d84feee10"
+          ]
+        },
+        "waitS": 1,
+        "note": "cc-makeup-300 makeup CASP keys 200-299 (game-copy/cc-synth/cc-makeup-300/manifest.json item roots, cc-gen --kind makeup --seed 1)"
+      },
+      {
+        "cmd": "wear_parts",
+        "args": {
+          "sim": "town",
+          "filter": "pool",
+          "body_types": [
+            "Lipstick",
+            "EyeShadow",
+            "EyeLiner",
+            "Blush",
+            "CostumeMakeup"
+          ],
+          "max_sims": 75,
+          "nth": 0
+        },
+        "waitS": 20,
+        "timeoutS": 180,
+        "note": "STRESS (labelled, not a player flow): cycle 1: Sims 0-74 get one synthetic makeup part per type (lipstick, eye shadow, eyeliner, blush, costume makeup / face paint) as a new outfit: the face composite is rebuilt with distinct CC textures"
+      },
+      {
+        "cmd": "wear_parts",
+        "args": {
+          "sim": "town",
+          "filter": "pool",
+          "body_types": [
+            "Lipstick",
+            "EyeShadow",
+            "EyeLiner",
+            "Blush",
+            "CostumeMakeup"
+          ],
+          "skip_sims": 75,
+          "max_sims": 75,
+          "nth": 0
+        },
+        "waitS": 20,
+        "timeoutS": 180,
+        "optional": true,
+        "note": "STRESS (labelled, not a player flow): cycle 1: Sims 75-149 (optional: the world may hold fewer)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "mkp-full"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "restore_outfit",
+        "args": {
+          "sim": "all"
+        },
+        "waitS": 10,
+        "timeoutS": 120,
+        "note": "cycle 1: the outfit worn before (original makeup) back, the agent outfit removed from every dressed Sim"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "mkp-empty"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "wear_parts",
+        "args": {
+          "sim": "town",
+          "filter": "pool",
+          "body_types": [
+            "Lipstick",
+            "EyeShadow",
+            "EyeLiner",
+            "Blush",
+            "CostumeMakeup"
+          ],
+          "max_sims": 75,
+          "nth": 0
+        },
+        "waitS": 20,
+        "timeoutS": 180,
+        "note": "STRESS (labelled, not a player flow): cycle 2: Sims 0-74 get one synthetic makeup part per type (lipstick, eye shadow, eyeliner, blush, costume makeup / face paint) as a new outfit: the face composite is rebuilt with distinct CC textures"
+      },
+      {
+        "cmd": "wear_parts",
+        "args": {
+          "sim": "town",
+          "filter": "pool",
+          "body_types": [
+            "Lipstick",
+            "EyeShadow",
+            "EyeLiner",
+            "Blush",
+            "CostumeMakeup"
+          ],
+          "skip_sims": 75,
+          "max_sims": 75,
+          "nth": 0
+        },
+        "waitS": 20,
+        "timeoutS": 180,
+        "optional": true,
+        "note": "STRESS (labelled, not a player flow): cycle 2: Sims 75-149 (optional: the world may hold fewer)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "mkp-full"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "restore_outfit",
+        "args": {
+          "sim": "all"
+        },
+        "waitS": 10,
+        "timeoutS": 120,
+        "note": "cycle 2: the outfit worn before (original makeup) back, the agent outfit removed from every dressed Sim"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "mkp-empty"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "wear_parts",
+        "args": {
+          "sim": "town",
+          "filter": "pool",
+          "body_types": [
+            "Lipstick",
+            "EyeShadow",
+            "EyeLiner",
+            "Blush",
+            "CostumeMakeup"
+          ],
+          "max_sims": 75,
+          "nth": 0
+        },
+        "waitS": 20,
+        "timeoutS": 180,
+        "note": "STRESS (labelled, not a player flow): cycle 3: Sims 0-74 get one synthetic makeup part per type (lipstick, eye shadow, eyeliner, blush, costume makeup / face paint) as a new outfit: the face composite is rebuilt with distinct CC textures"
+      },
+      {
+        "cmd": "wear_parts",
+        "args": {
+          "sim": "town",
+          "filter": "pool",
+          "body_types": [
+            "Lipstick",
+            "EyeShadow",
+            "EyeLiner",
+            "Blush",
+            "CostumeMakeup"
+          ],
+          "skip_sims": 75,
+          "max_sims": 75,
+          "nth": 0
+        },
+        "waitS": 20,
+        "timeoutS": 180,
+        "optional": true,
+        "note": "STRESS (labelled, not a player flow): cycle 3: Sims 75-149 (optional: the world may hold fewer)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "mkp-full"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "restore_outfit",
+        "args": {
+          "sim": "all"
+        },
+        "waitS": 10,
+        "timeoutS": 120,
+        "note": "cycle 3: the outfit worn before (original makeup) back, the agent outfit removed from every dressed Sim"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "mkp-empty"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "mem_gc",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      }
+    ]
+  },
+  {
+    "id": "preset-cc-load",
+    "bug": "docs/200 §9: does the game list every OBJD material of a cloned object as a design preset?",
+    "fix": "measuring only (docs/200 §9, load smoke)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-26): never run. Load smoke for game-copy/cc-synth/cc-presets-200x6: preset_cc_check reads BuildBuyProduct.PresetAtIndex for every placeable CCGen product; fails below 100 products with >= 6 presets. Read the step answer: products, with_min, presets_histogram.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in: the [MemDiag] self-test runs 30 s after the first world load"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "pcc-loaded"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "preset_cc_check",
+        "args": {
+          "name": "CCGen",
+          "min_presets": 6,
+          "min_products": 100
+        },
+        "note": "load smoke: >= 100 placeable CCGen products list >= 6 design presets (cc-presets-200x6: 200 objects with 6-10 presets each; wall objects are not placeable, so fewer than 200 count)"
+      }
+    ]
+  },
+  {
+    "id": "preset-cc-cycle",
+    "bug": "docs/200 §9: memory per instantiated object design preset (real CC ships 4-10 presets per object, each with own textures) never measured",
+    "fix": "measuring only (docs/200 §9)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-26): never run. STRESS (labelled, not a player flow) for game-copy/cc-synth/cc-presets-200x6. preset_cc_check first (load smoke, as preset-cc-load), then preset_cc_cycle (PresetCcHandlers.cs): 3 cycles x 30 products x 6 presets = 180 objects per cycle over the town (lot town: occupied residential + community lots round-robin, FindGoodLocationNearby from each lot centre), copy k gets design preset k the way the game applies a saved design in live mode (ObjectDesigner.SetObject, DesignModeSwap + Complate.SetupDesignSwap, ApplyToObject, SetPresetInfo, EndDesigning; Helm.ImportContent pattern), so every preset's material and textures are built; mark pcc-full + GC, destroy all, mark pcc-empty + GC. Cycle c takes products 30c.. (wrapping), so cycles 2-3 use other products. Pass: cycles_done 3, no error, applied > 0 every cycle, apply_failed low (errors list the first reasons), readback_equal ~ applied. Read: node tools/mem-report.ts report --log <job ts3native.log> (repeated marks: each <prefix>-full / -empty against its previous cycle; growth in every cycle after the first = leak lead, only in the first = cache fill; forced GC pairs) and node tools/memory-report.ts <log>.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in: the [MemDiag] self-test runs 30 s after the first world load"
+      },
+      {
+        "cmd": "preset_cc_check",
+        "args": {
+          "name": "CCGen",
+          "min_presets": 6,
+          "min_products": 100
+        },
+        "note": "load smoke: >= 100 placeable CCGen products list >= 6 design presets (cc-presets-200x6: 200 objects with 6-10 presets each; wall objects are not placeable, so fewer than 200 count)"
+      },
+      {
+        "cmd": "preset_cc_cycle",
+        "args": {
+          "name": "CCGen",
+          "objects": 30,
+          "presets": 6,
+          "cycles": 3,
+          "lot": "town",
+          "prefix": "pcc"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "preset_cc_cycle",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 900
+        },
+        "note": "STRESS (labelled, not a player flow): 3 cycles x 180 objects (30 products x 6 presets). maxS 900 s (estimated, never measured)"
       }
     ]
   }

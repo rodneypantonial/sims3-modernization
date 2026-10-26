@@ -8,8 +8,10 @@
 //   node tools/cc-gen.ts --count 200 --kind wall:5,floor:5,door:3,window:3,fence,terrain,railing,stairs --out game-copy/cc-synth/cc-build-200
 //   node tools/cc-gen.ts --count 200 --first 2000 --append --kind inv --out game-copy/cc-synth/cc-2k-v2   (Sim-inventory objects added to a set)
 //   node tools/cc-gen.ts --list-sources [--kind objects|cas|build|inv]   default source picks with closure and bytes per item
+//   node tools/cc-gen.ts --count 300 --kind makeup --out game-copy/cc-synth/cc-makeup-300      (CAS makeup + costume makeup, docs/200 §9)
+//   node tools/cc-gen.ts --count 200 --kind presets --presets 6 --out game-copy/cc-synth/cc-presets-200x6   (objects with >= 6 design presets, own textures per preset)
 // --kind: objects | cas | both (objects+cas) | build (wall floor door window fence terrain railing stairs) | all (both + build) |
-// a comma list of kinds, each with an optional :weight (items are dealt round-robin over the expanded list).
+// a comma list of kinds, each with an optional :weight (items are dealt round-robin over the expanded list). inv, makeup, presets: by name only.
 //   node tools/cc-gen.ts --self-check                          synthetic fixture (no EA bytes): closure, rewrite, read-back
 // Game folder: --game or TS3_GAME (default Steam path). Sources: base game Full/DeltaBuild0-2 + Thumbnails (Delta wins).
 //
@@ -29,6 +31,18 @@
 // starts with door / window (doorSingleCountry, windowIntl). CFEN 0x0418FE2A fence, CTPT 0x04ED4BB2 terrain paint, CRAL
 // 0x04C58103 railing, CSTR 0x049CA4CD stairs. Whether the game lists a cloned CWAL in the Build catalogue and draws its own
 // cloned IMGs (the complate XML also names textures by text) is [inferred]: the build-cc-cycle load smoke checks the listing.
+// Makeup (docs/200 §9) [verified on base-game data 2026-10-26]: CASPs whose body type (u32 after the name, a float and a byte) is
+// Lipstick 17, EyeShadow 18, EyeLiner 19, Blush 20 or CostumeMakeup 21 (face paint; SimIFace BodyTypes); 208 base-game CASPs
+// carry makeup-like names, ~2.4 KB each, preset XML = complate CasOverlayMultiTintable naming Face Overlay / Face Specular / Mask
+// IMGs as text keys ("key:00B2D882:00000000:<inst>", UTF-16LE), also listed in the binary ITG list. Every CASP clone now rewrites
+// those text keys too (before 2026-10-26 a cas clone's XML still named the EA textures). Tattoos are left out: the game wears
+// them through TattooTemplate layers (CASUtils DesignPresetMergeTattooTemplates), not as a plain part.
+// Object design presets (docs/200 §9) [verified: all 1,614 base-game group-0 OBJDs parse; format: s3pi CatalogResource.Material,
+// docs/24]: the OBJD material list after its u32 version / TGI offset / TGI size is the preset list (n materials -> n + 1
+// thumbnail groups on most); each material holds its own complate block and its own TGI list, which the block's TGI-index
+// values point into. kind presets clones every IMG a material's list names once per material (fnv64 of seed/kind/item/p<m>/old),
+// so each preset loads its own textures; the game listing every material as a preset is [inferred] (preset_cc_check reads
+// BuildBuyProduct.PresetAtIndex live).
 import assert from 'node:assert/strict';
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
@@ -43,10 +57,14 @@ export const T = {
   CWAL: 0x515ca4cd, CFEN: 0x0418fe2a, CTPT: 0x04ed4bb2, CRAL: 0x04c58103, CSTR: 0x049ca4cd,
 };
 // inv: objects a Sim inventory takes (manifest inventoriable: true), see inventoriableClasses
-export type Kind = 'object' | 'inv' | 'cas' | 'wall' | 'floor' | 'door' | 'window' | 'fence' | 'terrain' | 'railing' | 'stairs';
+export type Kind = 'object' | 'inv' | 'cas' | 'wall' | 'floor' | 'door' | 'window' | 'fence' | 'terrain' | 'railing' | 'stairs' | 'makeup' | 'presets';
 export const BUILD_KINDS: Kind[] = ['wall', 'floor', 'door', 'window', 'fence', 'terrain', 'railing', 'stairs'];
 const ROOT_TYPE: Record<Kind, number> = { object: T.OBJD, inv: T.OBJD, door: T.OBJD, window: T.OBJD, cas: T.CASP, wall: T.CWAL, floor: T.CWAL,
-  fence: T.CFEN, terrain: T.CTPT, railing: T.CRAL, stairs: T.CSTR };
+  fence: T.CFEN, terrain: T.CTPT, railing: T.CRAL, stairs: T.CSTR, makeup: T.CASP, presets: T.OBJD };
+// makeup body types (SimIFace BodyTypes) -> the name wear_parts body_types takes
+export const MAKEUP: Record<number, string> = { 17: 'Lipstick', 18: 'EyeShadow', 19: 'EyeLiner', 20: 'Blush', 21: 'CostumeMakeup' };
+let PRESETS = 6; // kind presets: sources need at least this many design presets (--presets)
+export function setMinPresets(n: number) { PRESETS = n; }
 
 // Inventoriable objects [verified static, decompiled Sims3GameplaySystems Inventory.cs]: Inventory.TryToAdd -> CanAdd ->
 // ValidForThisInventory = the object's ItemComponent allows it (CanAddToInventory) and its ValidInventories hold the owner's
@@ -157,11 +175,41 @@ export function writeStbl(m: Map<bigint, string>): Buffer {
 }
 
 // CASP part name (7-bit length byte, UTF-16BE) behind the presets (u32 chars + UTF-16LE xml + u32 index each) [verified: 3 CASPs]
+const caspNameAt = (b: Buffer) => { let p = 12; for (let i = 0, n = b.readUInt32LE(8); i < n; i++) p += 4 + b.readUInt32LE(p) * 2 + 4; return p; };
 export function caspName(b: Buffer): string {
-  let p = 12;
-  for (let i = 0, n = b.readUInt32LE(8); i < n; i++) p += 4 + b.readUInt32LE(p) * 2 + 4;
-  const len = b[p];
+  const p = caspNameAt(b), len = b[p];
   return Buffer.from(b.subarray(p + 1, p + 1 + len)).swap16().toString('utf16le');
+}
+// body type: u32 after the name, a float sort priority and a byte [verified: 208 base-game makeup CASPs, Lipstick = 17 .. CostumeMakeup = 21]
+export function caspBodyType(b: Buffer): number { const p = caspNameAt(b); return b.readUInt32LE(p + 1 + b[p] + 5); }
+// text keys in the preset XMLs ("key:TTTTTTTT:GGGGGGGG:IIIIIIIIIIIIIIII", UTF-16LE); at = byte offset of the 16 instance digits
+export function caspTextKeys(b: Buffer): { at: number; key: string; type: number; inst: bigint }[] {
+  const out: { at: number; key: string; type: number; inst: bigint }[] = [];
+  let p = 12;
+  for (let k = 0, n = b.readUInt32LE(8); k < n; k++) {
+    const len = b.readUInt32LE(p), s = p + 4;
+    for (const m of b.toString('utf16le', s, s + len * 2).matchAll(/key:([0-9a-f]{8}):([0-9a-f]{8}):([0-9a-f]{16})/gi)) {
+      const type = parseInt(m[1], 16), inst = BigInt(`0x${m[3]}`);
+      out.push({ at: s + (m.index! + 22) * 2, key: keyOf(type, parseInt(m[2], 16), inst), type, inst });
+    }
+    p = s + len * 2 + 4;
+  }
+  return out;
+}
+// OBJD design presets = its material list (format in the header); per material: start, end of its TGI list, start of that list
+export function objdMaterials(b: Buffer): { start: number; end: number; tgi: number }[] {
+  const out: { start: number; end: number; tgi: number }[] = [];
+  let p = 16;
+  for (let i = 0, n = b.readInt32LE(12); i < n; i++) {
+    const start = p;
+    p += b[p] === 1 ? 1 : 5;
+    const oset = b.readUInt32LE(p) + p + 4; p += 6;
+    const tgi = b.readUInt32LE(p) + p + 4, count = b.readInt32LE(tgi);
+    if (tgi + 4 + 16 * count !== oset) throw new Error(`OBJD material ${i}: TGI list end ${tgi + 4 + 16 * count} != ${oset}`);
+    p = oset + 4;
+    out.push({ start, end: oset, tgi });
+  }
+  return out;
 }
 
 type Node = { e: Entry; body?: Buffer; refs: ReturnType<typeof scanRefs> };
@@ -179,7 +227,7 @@ export function closure(ix: Index, root: Entry): Map<string, Node> {
   return out;
 }
 
-export type Item = { i: number; kind: Kind; inventoriable?: true; source: string; name: string; package: string; resources: number; diskBytes: number; memBytes: number; sharedRefs: number; root: string };
+export type Item = { i: number; kind: Kind; inventoriable?: true; makeup?: string; presets?: number; source: string; name: string; package: string; resources: number; diskBytes: number; memBytes: number; sharedRefs: number; root: string };
 // catalogue name + description: first two adjacent English STBL keys (OBJD and every build root) [verified: 5 OBJDs, 230 CWALs]
 function nameAt(b: Buffer, names: Map<bigint, string>) {
   for (let p = 0; p + 16 <= b.length; p++) if (names.has(b.readBigUInt64LE(p)) && names.has(b.readBigUInt64LE(p + 8)) && b.readBigUInt64LE(p) > 0xffffffffn) return p;
@@ -198,13 +246,24 @@ export function cloneItem(ix: Index, root: Entry, i: number, seed: string, names
   const nodes = closure(ix, root);
   const newInst = (old: bigint) => fnv64(`cc-gen/${seed}/${kind}/${i}/${hex(old)}`);
   const res: Resource[] = [];
-  let sharedRefs = 0, name = kind === 'cas' ? caspName(nodes.get(keyOf(root.type, root.group, root.inst))!.body!) : '';
+  const leaf = (e: Entry, instance: bigint): Resource => ({ type: e.type, group: e.group, instance, data: ix.raw(e), ...(e.compressed === 0xffff ? { memSize: e.memSize } : {}) });
+  const rootBody = nodes.get(keyOf(root.type, root.group, root.inst))!.body!;
+  let sharedRefs = 0, name = root.type === T.CASP ? caspName(rootBody) : '';
+  const mats = kind === 'presets' ? objdMaterials(rootBody) : [];
+  const perPreset = new Map<bigint, Entry>(); // presets: each material's own copy of every texture its TGI list names
   for (const n of nodes.values()) {
     const { e } = n;
-    if (!n.body) { res.push({ type: e.type, group: e.group, instance: newInst(e.inst), data: ix.raw(e), ...(e.compressed === 0xffff ? { memSize: e.memSize } : {}) }); continue; }
+    if (!n.body) { res.push(leaf(e, newInst(e.inst))); continue; }
     const b = Buffer.from(n.body);
-    for (const r of n.refs) if (nodes.has(r.key)) b.writeBigUInt64LE(newInst(r.inst), r.at); else sharedRefs++;
-    if (e === root && kind !== 'cas') {
+    for (const r of n.refs) {
+      if (!nodes.has(r.key)) { sharedRefs++; continue; }
+      const m = e === root && r.type === T.IMG ? mats.findIndex(x => r.at >= x.tgi && r.at < x.end) : -1;
+      const ni = m < 0 ? newInst(r.inst) : fnv64(`cc-gen/${seed}/${kind}/${i}/p${m}/${hex(r.inst)}`);
+      if (m >= 0) perPreset.set(ni, nodes.get(r.key)!.e);
+      b.writeBigUInt64LE(ni, r.at);
+    }
+    if (e.type === T.CASP) for (const r of caspTextKeys(b)) if (nodes.has(r.key)) b.write(newInst(r.inst).toString(16).toUpperCase().padStart(16, '0'), r.at, 'utf16le');
+    if (e === root && root.type !== T.CASP) {
       const at = nameAt(b, names);
       if (at < 0) throw new Error(`${kind} ${hex(e.inst)}: no catalogue name key`);
       name = names.get(b.readBigUInt64LE(at))!;
@@ -215,8 +274,10 @@ export function cloneItem(ix: Index, root: Entry, i: number, seed: string, names
     }
     res.push({ type: e.type, group: e.group, instance: newInst(e.inst), data: b });
   }
+  for (const [ni, e] of perPreset) res.push(leaf(e, ni));
   const rootNew = keyOf(root.type, root.group, newInst(root.inst));
-  return { res, item: { i, kind, source: keyOf(root.type, root.group, root.inst), name, resources: res.length,
+  const extra = kind === 'makeup' ? { makeup: MAKEUP[caspBodyType(rootBody)] } : kind === 'presets' ? { presets: mats.length } : {};
+  return { res, item: { i, kind, ...extra, source: keyOf(root.type, root.group, root.inst), name, resources: res.length,
     diskBytes: res.reduce((s, r) => s + r.data.length, 0), memBytes: res.reduce((s, r) => s + (r.memSize ?? r.data.length), 0), sharedRefs, root: rootNew } };
 }
 
@@ -233,6 +294,7 @@ export function verifyPackage(pkg: Buffer, game: Index, oldInsts: Set<bigint>): 
     if (!CONTAINERS.has(e.type)) continue;
     const refs = scanRefs(b, SCANNED, k => game.byKey.has(k) || own.has(k)), keyed = new Set(refs.map(r => r.at));
     for (const r of refs) if (!own.has(r.key) && follow(r.type)) problems.push(`${keyOf(e.type, e.group, e.inst)} still points at EA ${r.key}`);
+    if (e.type === T.CASP) for (const r of caspTextKeys(b)) if (!own.has(r.key) && game.byKey.has(r.key) && follow(r.type)) problems.push(`${keyOf(e.type, e.group, e.inst)} XML still names EA ${r.key}`);
     // a bare old instance outside any key = a reference form the scan does not know. Keys of other game types may share an
     // instance (VPXY -> 0x0C244B35 next to the RIG, MODL -> a missing MLOD at an FTPT's instance [verified: windows, fences]): type at
     // the TGI / ITG / TIG / IGT spot is one the game has = a key that stays shared, not a miss
@@ -245,17 +307,26 @@ export function verifyPackage(pkg: Buffer, game: Index, oldInsts: Set<bigint>): 
   return { keys: [...own], problems };
 }
 
+// a source of kind k (root type checked by the caller): inv by script class, makeup by body type, presets = a plain object with >= PRESETS presets
+function fitsKind(ix: Index, e: Entry, k: Kind, names: Map<bigint, string>) {
+  if (k === 'inv') return isInv(ix, e);
+  if (k === 'makeup') return !!MAKEUP[caspBodyType(ix.body(e))] && !/_burnt/i.test(caspName(ix.body(e))); // burnt face = the fire death state, not makeup
+  if (k === 'presets') return kindOf(e.type, ix.body(e), names) === 'object' && objdMaterials(ix.body(e)).length >= PRESETS;
+  return kindOf(e.type, ix.body(e), names) === k;
+}
+
 // default sources: deterministic picks of small/medium items (bytes on disk per clone in range)
 // build kinds are small (a pattern = a few textures, a fence = one mesh): lower floor
 export function pickSources(ix: Index, kind: Kind, names: Map<bigint, string>, want = 6,
-  minB = ['object', 'inv', 'cas', 'door', 'window'].includes(kind) ? 100_000 : 5_000, maxB = 3_000_000): Entry[] {
+  minB = ['object', 'inv', 'cas', 'door', 'window', 'presets'].includes(kind) ? 100_000 : 5_000, maxB = kind === 'presets' ? 12_000_000 : 3_000_000): Entry[] {
   const pool = [...ix.byKey.values()].filter(e => e.type === ROOT_TYPE[kind] && e.group === 0).sort((a, b) => (a.inst < b.inst ? -1 : 1));
   const out: Entry[] = [], body = new Map<string, number>();
   for (const e of pool) {
     if (out.length >= want) break;
-    const part = kind === 'cas' ? /^[a-z]{2}(Hair|Top|Body)/.exec(caspName(ix.body(e)))?.[1] : 'object';
-    if (!part || (kind === 'cas' && (body.get(part) ?? 0) >= want / 3)) continue; // cas: an even split of hair, top, full body
-    if (kind === 'inv' ? !isInv(ix, e) : kind !== 'object' && kind !== 'cas' && kindOf(e.type, ix.body(e), names) !== kind) continue; // 'object' keeps its old picks (seed-stable sets)
+    const part = kind === 'cas' ? /^[a-z]{2}(Hair|Top|Body)/.exec(caspName(ix.body(e)))?.[1] : kind === 'makeup' && fitsKind(ix, e, kind, names) ? MAKEUP[caspBodyType(ix.body(e))] : kind === 'makeup' ? undefined : 'object';
+    const split = kind === 'cas' ? 3 : kind === 'makeup' ? Object.keys(MAKEUP).length : 0; // an even split of hair, top, full body / of the makeup types
+    if (!part || (split && (body.get(part) ?? 0) >= want / split)) continue;
+    if (!['object', 'cas', 'makeup'].includes(kind) && !fitsKind(ix, e, kind, names)) continue; // 'object' keeps its old picks (seed-stable sets)
     try {
       const { item } = cloneItem(ix, e, 0, 'probe', names, kind);
       if (item.diskBytes < minB || item.diskBytes > maxB) continue;
@@ -286,7 +357,7 @@ export function generate(ix: Index, o: { count: number; kinds: Kind[]; seed: str
   if (old && (old.seed !== o.seed || old.items.some(x => x.i >= first))) throw new Error(`--append: --first ${first} must be past the set's last item and --seed equal (${old.seed})`);
   const items: Item[] = [], seen = new Map<string, string>(), problems: string[] = [];
   // 'object' takes any OBJD source (old behaviour), the build kinds only sources of their own kind
-  const fits = (e: Entry, k: Kind) => e.type === ROOT_TYPE[k] && (k === 'object' || k === 'cas' || (k === 'inv' ? isInv(ix, e) : kindOf(e.type, ix.body(e), o.names) === k));
+  const fits = (e: Entry, k: Kind) => e.type === ROOT_TYPE[k] && (k === 'object' || k === 'cas' || fitsKind(ix, e, k, o.names));
   const byKind = new Map(o.kinds.map(k => [k, o.sources.filter(e => fits(e, k))])), used = new Map<Kind, number>();
   // as if items 0..first-1 came first with the same kind list: --first 1000 --append continues a 1000-item set exactly
   for (let i = 0; i < first; i++) used.set(o.kinds[i % o.kinds.length], (used.get(o.kinds[i % o.kinds.length]) ?? 0) + 1);
@@ -319,7 +390,7 @@ export function parseKinds(s: string): Kind[] {
   const all = ['object', 'cas', ...BUILD_KINDS] as Kind[];
   const named: Record<string, Kind[]> = { objects: ['object'], cas: ['cas'], both: ['object', 'cas'], build: BUILD_KINDS, all };
   if (named[s]) return named[s];
-  all.push('inv'); // by name only: needs --decompiled
+  all.push('inv', 'makeup', 'presets'); // by name only (inv needs --decompiled)
   return s.split(',').flatMap(x => {
     const [k, w = '1'] = x.split(':');
     if (!all.includes(k as Kind) || !/^[1-9]\d*$/.test(w)) throw new Error(`--kind ${x}: objects|cas|both|build|all or a list of ${all.join('|')}[:weight]`);
@@ -435,6 +506,50 @@ function selfCheck() {
     assert.deepEqual(m3.items.slice(4).map(x => [x.i, x.kind, x.inventoriable, x.source]), [[4, 'inv', true, keyOf(T.OBJD, 0, 0x592n)], [5, 'inv', true, keyOf(T.OBJD, 0, 0x592n)]], 'only the bear, flagged');
     assert.ok(!m3.items[1].inventoriable);
     ix2.close();
+    // makeup: a lipstick CASP (body type 17) naming its overlay by an XML text key and in its ITG list; presets: an OBJD whose
+    // 2 materials (presets) both name one texture in their own TGI lists
+    const M = { lip: 0x4444555566667777n, ov: 0x6b246d3c132af8a5n, obj: 0x5a5n, tex: 0x7777888899990000n, n1: 0x5555aaaabbbbccccn, n2: 0x6666aaaabbbbccccn };
+    const i32 = (v: number) => { const b = Buffer.alloc(4); b.writeInt32LE(v); return b; };
+    const xml = Buffer.from(`<preset><value key="Face Overlay" value="key:00B2D882:00000000:${M.ov.toString(16).toUpperCase().padStart(16, '0')}" /></preset>`, 'utf16le');
+    const lname = Buffer.from('afMakeupLipstickTest', 'utf16le').swap16();
+    const lipstick = Buffer.concat([Buffer.from([0x12, 0, 0, 0, 0, 0, 0, 0]), i32(1), i32(xml.length / 2), xml, i32(0), Buffer.from([lname.length]), lname, Buffer.alloc(5), i32(17), itg(T.IMG, 0, M.ov)]);
+    const mat = () => { // u8 type 1, u32 end (rel), u16, u32 list (rel), u32 list size, block, i32 count + TGI, u32
+      const blk = Buffer.from('block'), list = Buffer.concat([i32(1), tgi(T.IMG, 0, M.tex)]), h = Buffer.alloc(15), at = 15 + blk.length;
+      h[0] = 1; h.writeUInt32LE(at + list.length - 5, 1); h.writeUInt32LE(at - 11, 7); h.writeUInt32LE(list.length, 11);
+      return Buffer.concat([h, blk, list, Buffer.alloc(4)]);
+    };
+    const gp3 = join(dir, 'game3.package');
+    writeFileSync(gp3, writePackage([
+      { type: T.CASP, group: 0, instance: M.lip, data: lipstick },
+      { type: T.IMG, group: 0, instance: M.ov, data: Buffer.from('DDS lip overlay') },
+      { type: T.OBJD, group: 0, instance: M.obj, data: Buffer.concat([i32(22), i32(0), i32(0), i32(2), mat(), mat(), k8(M.n1), k8(M.n2)]) },
+      { type: T.IMG, group: 0, instance: M.tex, data: Buffer.from('DDS pattern') },
+      { type: T.STBL, group: 0, instance: 0x0011223344556679n, data: writeStbl(new Map([[M.n1, 'Test Sofa'], [M.n2, 'A sofa']])) },
+    ]));
+    const ix3 = new Index().add(gp3), n3 = englishNames(ix3);
+    const lip = ix3.byKey.get(keyOf(T.CASP, 0, M.lip))!, pobj = ix3.byKey.get(keyOf(T.OBJD, 0, M.obj))!;
+    assert.equal(caspBodyType(ix3.body(lip)), 17, 'CASP body type');
+    assert.equal(objdMaterials(ix3.body(pobj)).length, 2, 'OBJD presets');
+    setMinPresets(2);
+    const out3 = join(dir, 'game-copy', 'cc-synth', 'mp');
+    const m4 = generate(ix3, { count: 2, kinds: ['makeup', 'presets'], seed: 'm', out: out3, sources: [lip, pobj], names: n3 });
+    assert.deepEqual(m4.problems, [], 'makeup / presets read-back');
+    assert.deepEqual(m4.items.map(x => [x.kind, x.makeup, x.presets]), [['makeup', 'Lipstick', undefined], ['presets', undefined, 2]]);
+    const lp = readFileSync(join(out3, m4.items[0].package)), le = readIndex(lp), lc = le.find(x => x.type === T.CASP)!, lb = lp.subarray(lc.offset, lc.offset + lc.fileSize);
+    const tk = caspTextKeys(lb);
+    assert.equal(tk.length, 1);
+    assert.ok(tk[0].inst !== M.ov && le.some(x => x.type === T.IMG && x.inst === tk[0].inst), 'XML text key names the cloned overlay');
+    assert.ok(!le.some(x => x.type === T.STBL), 'makeup: no catalogue string');
+    const pp = readFileSync(join(out3, m4.items[1].package)), pe = readIndex(pp), po = pe.find(x => x.type === T.OBJD)!, pb = pp.subarray(po.offset, po.offset + po.fileSize);
+    const mt = objdMaterials(pb).map(x => pb.readBigUInt64LE(x.tgi + 4 + 8));
+    assert.ok(mt[0] !== mt[1] && mt.every(t => t !== M.tex && pe.some(x => x.type === T.IMG && x.inst === t)), 'each preset its own texture copy');
+    const badL = Buffer.from(lp);
+    badL.write(M.ov.toString(16).toUpperCase().padStart(16, '0'), lc.offset + tk[0].at, 'utf16le');
+    assert.ok(verifyPackage(badL, ix3, new Set()).problems.some(p => /XML still names EA/.test(p)), 'verify catches an EA text key');
+    setMinPresets(3);
+    assert.throws(() => generate(ix3, { count: 1, kinds: ['presets'], seed: 'm', out: out3, sources: [pobj], names: n3 }), /no presets source/, 'too few presets');
+    assert.deepEqual(parseKinds('makeup'), ['makeup']);
+    ix3.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
   console.log('cc-gen self-check done');
 }
@@ -442,9 +557,10 @@ function selfCheck() {
 if (process.argv[1]?.endsWith('cc-gen.ts')) {
   const { values: v } = parseArgs({ options: { count: { type: 'string', default: '10' }, kind: { type: 'string', default: 'both' }, seed: { type: 'string', default: '1' },
     out: { type: 'string' }, source: { type: 'string' }, game: { type: 'string' }, 'list-sources': { type: 'boolean' }, 'self-check': { type: 'boolean' },
-    first: { type: 'string', default: '0' }, append: { type: 'boolean' }, decompiled: { type: 'string', default: join(ROOT, 'game-copy', 'decompiled') } } });
+    first: { type: 'string', default: '0' }, append: { type: 'boolean' }, presets: { type: 'string', default: '6' }, decompiled: { type: 'string', default: join(ROOT, 'game-copy', 'decompiled') } } });
   if (v['self-check']) { selfCheck(); process.exit(0); }
   const kinds = parseKinds(v.kind!);
+  setMinPresets(Number(v.presets));
   if (kinds.includes('inv')) { // class hierarchy of the gameplay DLLs (decompiled, git-ignored)
     const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(d, e.name)) : e.name.endsWith('.cs') ? [join(d, e.name)] : []);
     setInventoriable(inventoriableClasses(['Sims3GameplayObjects', 'Sims3GameplaySystems', 'Sims3StoreObjects'].flatMap(a => files(join(v.decompiled!, a))).map(f => readFileSync(f, 'utf8'))));
@@ -457,9 +573,9 @@ if (process.argv[1]?.endsWith('cc-gen.ts')) {
   const sources = v.source ? v.source.split(',').map(s => { // objd|casp|cwal|cfen|ctpt|cral|cstr:<inst hex>
     const [t, i] = s.split(':'), e = SRC_TYPE[t] === undefined ? undefined : ix.byKey.get(keyOf(SRC_TYPE[t], 0, BigInt(`0x${i}`)));
     if (!e) throw new Error(`source ${s} not in the game index`); return e;
-  }) : [...new Set(kinds)].flatMap(k => pickSources(ix, k, names, k === 'inv' ? 16 : 6));
+  }) : [...new Set(kinds)].flatMap(k => pickSources(ix, k, names, ({ inv: 16, makeup: 200, presets: 24 } as Record<string, number>)[k] ?? 6));
   if (v['list-sources']) {
-    for (const e of sources) { const { item } = cloneItem(ix, e, 0, 'probe', names, e.type === T.OBJD ? kindOf(e.type, ix.body(e), names) : undefined); console.log(`${item.kind} ${hex(e.inst)} "${item.name}" ${item.resources} res, ${(item.diskBytes / 1e6).toFixed(2)} MB disk, ${(item.memBytes / 1e6).toFixed(2)} MB raw, ${item.sharedRefs} shared refs`); }
+    for (const e of sources) { const { item } = cloneItem(ix, e, 0, 'probe', names, new Set(kinds).size === 1 ? kinds[0] : e.type === T.OBJD ? kindOf(e.type, ix.body(e), names) : undefined); console.log(`${item.kind} ${hex(e.inst)} "${item.name}" ${item.resources} res, ${(item.diskBytes / 1e6).toFixed(2)} MB disk, ${(item.memBytes / 1e6).toFixed(2)} MB raw, ${item.sharedRefs} shared refs`); }
     process.exit(0);
   }
   const count = Number(v.count);

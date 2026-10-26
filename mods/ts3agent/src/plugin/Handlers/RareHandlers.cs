@@ -38,6 +38,8 @@ namespace Ts3Agent
             Dispatcher.Register("inv_pool", InvPool);             // BuildCcHandlers.cs: buy_object pool (Sim-inventory CC)
             Dispatcher.Register("scripted_cc_check", ScriptedCcCheck); // ScriptedCcHandlers.cs (docs/200 §8)
             Dispatcher.Register("scripted_cc_cycle", ScriptedCcCycle);
+            Dispatcher.Register("preset_cc_check", PresetCcCheck);   // PresetCcHandlers.cs (docs/200 §9)
+            Dispatcher.Register("preset_cc_cycle", PresetCcCycle);
         }
 
         // mem_mark {tag}: docs/191 module 1 / docs/190 phase 1: asks ts3native [MemDiag] for one "diag: mem" sample tagged
