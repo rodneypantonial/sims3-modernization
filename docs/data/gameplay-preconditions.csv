@@ -79,6 +79,7 @@ put_on,DecorHandlers,Live;Buy,placing an object on a surface,natural,home lot,ha
 async_log,ControlHandlers,Any,none (read),harness,,handler,none
 tick_status,ControlHandlers,Any,none (read),harness,,handler,none
 fresh_world,FreshWorld,MainMenu;Live,New Game with a premade household,natural,not in a world,handler,none
+crowd_do,RareHandlers,Live,none: one pie-menu click per Sim; 30-50 Sims queue one interaction on one object in one tick,stress,spawn_sims Sims (and the household),handler + R-VOL-1,live
 crowd_go,RareHandlers,Live,none: one Go Here per click; 30-50 Sims to one point in one tick,stress,spawn_sims Sims (and the household),handler + R-VOL-1,live
 kill_sim,RareHandlers,Live,none (no vanilla kill command; MasterController-style),cheat,template death role (docs/171 §12),handler + R-LIFE-6,live
 zombies,RareHandlers,Live,none: full-moon zombies come from the game's 20% roll per night (Supernatural),stress,EP Supernatural,handler + R-EP-2,live

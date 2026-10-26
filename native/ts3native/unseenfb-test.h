@@ -75,19 +75,19 @@ static void TestUfColour() {
     assert(UfColourAt(109, 209) == -3);     // 7.1 m from both colours: ambiguous
     assert(UfColourAt(129, 202) == 0);      // the type-0xE waypoint 1 m away is skipped; (140, 204) 11.2 m away counts
     assert(UfColourAt(300, 300) == -2);     // outside the chunks
-    assert(Ask(7, 104, 204) == 1);          // A = colour 0
-    assert(Ask(8, 141, 205) == 1 && Ask(9, 141, 205) == 0);   // same colour across the chunk edge
-    assert(Ask(8, 114, 214) == 0 && Ask(9, 114, 214) == 1);   // proven different
-    assert(Ask(8, 109, 209) == 0 && Ask(9, 109, 209) == 0);   // ambiguous: unknown
-    assert(Ask(8, 400, 400) == 0 && Ask(9, 400, 400) == 0);   // no waypoint: unknown
+    assert(Ask(11, 104, 204) == 1);          // A = colour 0
+    assert(Ask(12, 141, 205) == 1 && Ask(13, 141, 205) == 0);   // same colour across the chunk edge
+    assert(Ask(12, 114, 214) == 0 && Ask(13, 114, 214) == 1);   // proven different
+    assert(Ask(12, 109, 209) == 0 && Ask(13, 109, 209) == 0);   // ambiguous: unknown
+    assert(Ask(12, 400, 400) == 0 && Ask(13, 400, 400) == 0);   // no waypoint: unknown
     GetOptionHook(0, F(141), 0x83030000, 1);
     assert(GetOptionHook(0, 0, 0x83080000, 1) == 0);           // z missing: unknown
-    assert(Ask(7, 400, 400) == 0 && Ask(8, 104, 204) == 0 && Ask(9, 114, 214) == 0);  // no A: unknown
+    assert(Ask(11, 400, 400) == 0 && Ask(12, 104, 204) == 0 && Ask(13, 114, 214) == 0);  // no A: unknown
     R[0x14] = 0;
     assert(UfColourAt(103, 203) == -2);     // colours not built
     R[0x14] = 1;
     slot = NULL;
-    assert(Ask(7, 104, 204) == 0);          // no routing world
+    assert(Ask(11, 104, 204) == 0);          // no routing world
     g_ufWorldSlot = slotSave;
     printf("unseen fallback colour queries (docs/202 §3.5): same / different / ambiguous / none, chunk edge, no R ok\n");
 }
