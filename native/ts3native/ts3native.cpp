@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.91"
+#define TS3NATIVE_VERSION "0.36.92"
 
 typedef unsigned char u8;
 
@@ -148,6 +148,34 @@ static void XcptRefs(const CONTEXT* c, char* refs, int cap, int max) {
         }
     }
 }
+// docs/67 §22 (Crash S): a fault inside the mint interpreter names nothing managed. Interpreter frame [verified, docs/130 §1]:
+// ebp = 0xE53EB0's frame (its helpers keep ebp), [ebp-0x10] = current RuntimeMethod (+8 MonoMethod). In the callvirt miss
+// helper 0xE51FC0-0xE520BF also the receiver [ebp-0x28] with its first two links (object -> vtable -> klass; a Boehm
+// free-list object shows heap -> heap there) and the callee MonoMethod (esi). Then the script stack. One line, reads guarded.
+static int FbName(char* d, int room, DWORD method);   // below (LogFallbackStack names)
+static int FbStackText(char* d, int room, int frames);
+static bool MonoFaultText(const CONTEXT* c, char* d, int room) {
+    if (c->Eip < 0x00E51000 || c->Eip >= 0x00E5A600) return false;
+    char caller[120] = "?", callee[120] = "-", st[300] = "unreadable";
+    DWORD rm = 0, obj = 0, vt = 0, kl = 0;
+    const bool miss = c->Eip >= 0x00E51FC0 && c->Eip < 0x00E520C0;
+    __try {
+        rm = *(const DWORD*)(uintptr_t)(c->Ebp - 0x10);
+        if (rm) FbName(caller, sizeof(caller), *(const DWORD*)(uintptr_t)(rm + 8));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    if (miss) {
+        FbName(callee, sizeof(callee), c->Esi);
+        __try {
+            obj = *(const DWORD*)(uintptr_t)(c->Ebp - 0x28);
+            vt = obj ? *(const DWORD*)(uintptr_t)obj : 0;
+            kl = vt ? *(const DWORD*)(uintptr_t)vt : 0;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+    if (FbStackText(st, sizeof(st), 16) <= 0) strcpy_s(st, "unreadable");
+    sprintf_s(d, room, "mono fault: in %s (rm %08lX)%s%s, receiver %08lX vtable %08lX klass %08lX; script stack: %s", caller, rm,
+              miss ? ", callvirt of " : "", miss ? callee : "", obj, vt, kl, st);
+    return true;
+}
 static DWORD P5cRelMatch(const CONTEXT* c);  // p5c.cpp: registers in an object our graveyard flush released (crash I)
 static void CfOnFault(const EXCEPTION_POINTERS* x);  // crashfx.cpp: [CrashForensics] dump (off unless Enabled=1)
 static void P5cRelDump();  // p5c.cpp: the whole released ring (docs/67 §15), once
@@ -172,6 +200,8 @@ static LONG CALLBACK XcptLog(EXCEPTION_POINTERS* e) {
     Log("  registers eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX esp %08lX eip %08lX efl %08lX", c->Eax,
         c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp, c->Eip, c->EFlags);
     if (code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_ILLEGAL_INSTRUCTION) P5cRelMatch(c);
+    char mono[512];
+    if (code == EXCEPTION_ACCESS_VIOLATION && MonoFaultText(c, mono, sizeof(mono))) Log("  %s", mono);
     // TS3W.exe code (not the start-up AVs in other modules): the released ring once; an illegal instruction counts (wild call)
     if ((code == EXCEPTION_ACCESS_VIOLATION && c->Eip >= 0x00401000 && c->Eip < 0x00F95000) || code == EXCEPTION_ILLEGAL_INSTRUCTION)
         P5cRelDump();

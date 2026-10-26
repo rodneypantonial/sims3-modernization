@@ -219,6 +219,8 @@ Read-only literals in the same sources (no write): `0xF42400` is a size limit, n
 
 Not a site: `0x00F00000` in `ts3native.cpp` is the upper bound of the exe code range the crash logger's stack scan reports (`[Crash] Log=1`, 0.12.1) [verified].
 
+Not sites either: `0x00E51000`, `0x00E51FC0` and `0x00E520C0` in `ts3native.cpp` `MonoFaultText` (0.36.92, docs/67 §22) are the bounds of the mint interpreter range and of its `callvirt` miss helper that the crash logger reads a fault's interpreter frame for; nothing is patched there.
+
 ## 3. Planned sites (not built)
 
 | Source | Address | Kind | Shares with |
