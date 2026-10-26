@@ -132,12 +132,15 @@ namespace Ts3Fixes
         // [302] overwatchstuckslice: longest stretch seen at the IsSelectable hook (us) (OverwatchStuck.cs, docs/145 §12).
         // [303-312] unseen-Sim fallback (UnseenFallback.cs, docs/202): stuck checks deferred / run (seen), plans marked / cut,
         // teleports / refused, no-retry answers, plans seen, marks refused, longest marked plan (ms).
+        // [313-318] unseenfbpre (UnseenFallback.cs UfPre, docs/202 §3.5): teleports after a walk-time hold / eligible but no reachability
+        // proof (planned normally) / proven unreachable (failed at once) / holds given up (seen, moved, interrupted: planned normally) /
+        // holds started / longest hold (sim-minutes); [319-322] reserved for D-arrive / D-leave (§3.6).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[313]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[323]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -227,6 +230,7 @@ namespace Ts3Fixes
                 case "unseenfbstuck": return Instantiator.kUnseenFallbackStuck;
                 case "unseenfbplan": return Instantiator.kUnseenFallbackPlan;
                 case "unseenfbteleport": return Instantiator.kUnseenFallbackTeleport;
+                case "unseenfbpre": return Instantiator.kUnseenFallbackPre;
                 case "spotspread": return true;
                 default: return true;
             }

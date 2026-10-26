@@ -486,7 +486,7 @@ async function checkStuck() {
     const prev = simSeen.get(sim.id);
     const e = prev && prev.key === key ? { key, checks: prev.checks + 1, reported: prev.reported } : { key, checks: 1, reported: false };
     simSeen.set(sim.id, e);
-    if (!e.reported && mayBeStuck(sim.interaction, !!sim.routing) && e.checks >= (sim.routing ? 3 : 6)) {
+    if (!e.reported && mayBeStuck(sim.interaction, !!sim.routing, !!sim.in_transit) && e.checks >= (sim.routing ? 3 : 6)) {
       e.reported = true;
       stuck.push({ ...sim, checks: e.checks, shortcut: moved[sim.name] ?? false });
     }
