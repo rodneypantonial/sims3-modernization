@@ -1484,6 +1484,23 @@ static void TestFallback() {
     assert(FbStackText(st, sizeof(st), 8) == 3 &&
            strcmp(st, "ScriptCore.Route.Plan < Sims3.Gameplay.Actors.Sim+GroupChatB.RouteToGroupTalk < ?") == 0);
     assert(FbStackText(st, sizeof(st), 1) == 1 && strcmp(st, "ScriptCore.Route.Plan") == 0);
+    {   // docs/67 §22 (Crash S): a fault in the callvirt miss helper names caller, callee, receiver links and the script stack
+        static DWORD rm[4], f3[1], f2[1], obj[1], frame[16];
+        rm[2] = (DWORD)(uintptr_t)g_fbMeth[1];  // RuntimeMethod +8 = MonoMethod
+        f2[0] = (DWORD)(uintptr_t)f3, obj[0] = (DWORD)(uintptr_t)f2;  // free-list shape: object -> heap -> heap
+        CONTEXT c = {};
+        c.Eip = 0x00E5201F, c.Esi = (DWORD)(uintptr_t)g_fbMeth[0], c.Ebp = (DWORD)(uintptr_t)(frame + 12);
+        frame[12 - 4] = (DWORD)(uintptr_t)rm, frame[12 - 10] = (DWORD)(uintptr_t)obj;  // [ebp-0x10], [ebp-0x28]
+        char mf[512], want[200];
+        assert(MonoFaultText(&c, mf, sizeof(mf)));
+        sprintf_s(want, "receiver %08lX vtable %08lX klass %08lX;", (DWORD)(uintptr_t)obj, (DWORD)(uintptr_t)f2, (DWORD)(uintptr_t)f3);
+        assert(strstr(mf, "in Sims3.Gameplay.Actors.Sim+GroupChatB.RouteToGroupTalk") && strstr(mf, "callvirt of ScriptCore.Route.Plan") &&
+               strstr(mf, want) && strstr(mf, "script stack: ScriptCore.Route.Plan < "));
+        c.Eip = 0x00E54AEC, c.Ebp = 0x10;  // interpreter body, unreadable frame: still one line, no callee part
+        assert(MonoFaultText(&c, mf, sizeof(mf)) && strstr(mf, "in ? (rm 00000000), receiver 00000000") && !strstr(mf, "callvirt"));
+        c.Eip = 0x00401000;
+        assert(!MonoFaultText(&c, mf, sizeof(mf)));
+    }
     g_fbStackFrames = 8;
     g_rfbLines = 0;
     RfbNote(RFB_NOSTART, 300, "nojob", kH1, NULL);
