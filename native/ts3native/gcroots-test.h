@@ -120,11 +120,11 @@ static void TestGcRoots() {
     S[0][0x3C / 4] = (DWORD)(uintptr_t)cell;
     assert(GrAudit() == 0);
     const LONG chk0 = g_grDescChecks, bad0 = g_grDescBadEv1;
-    GrDescWatch(tbl);
+    assert(GrOnGc(true) == 0);
     assert(g_grDescChecks == chk0 + 5 && g_grDescBadEv1 == bad0);  // A, B, C, D + C in the pool
     A[0x7FC / 4] = 0, C[0x7FC / 4] = 0;
     g_grRestoreDesc = 0;
-    GrDescWatch(tbl);
+    assert(GrOnGc(true) == 0);
     assert(g_grDescBadEv1 == bad0 + 3 && g_grDescPool >= 1 && A[0x7FC / 4] == 0);  // A (S1), C (S2), C (pool)
     char cells[200], wantc[120];
     GrCellsText(cells, sizeof(cells), (DWORD)(uintptr_t)S[0], a, a + 0x7FC);
@@ -134,11 +134,28 @@ static void TestGcRoots() {
     assert(!strcmp(cells, "none"));
     g_grRestoreDesc = 1;
     const LONG fix0 = g_grDescFixed;
-    GrDescWatch(tbl);
+    assert(GrOnGc(true) == 0);
     assert(g_grDescFixed == fix0 + 2 && A[0x7FC / 4] == fakeDesc && C[0x7FC / 4] == fakeDesc);
     const LONG bad1 = g_grDescBadEv1;
-    GrDescWatch(tbl);
+    assert(GrOnGc(true) == 0);
     assert(g_grDescBadEv1 == bad1 && g_grDescFixed == fix0 + 2);
+    // docs/67 §22.6.1 bounds (event 1 runs inside EA's ~1 ms stopped mark): a pool cycle that misses the sentinel stops at
+    // 4096 nodes, a container bucket cycle at GR_STATES_MAX states, an unreadable chunk is reported without VirtualQuery
+    pnode[0] = (DWORD)(uintptr_t)pnode;
+    const LONG chk1 = g_grDescChecks, cap0 = g_grDescPoolCapped;
+    assert(GrOnGc(true) == 0 && g_grDescChecks == chk1 + 4 + 4096 && g_grDescPoolCapped == cap0 + 1);
+    pnode[0] = sentVar;
+    DWORD b0 = 0;
+    while (tbl[b0]) b0++;  // an empty bucket (3 states in 101)
+    static DWORD loopNd[2];
+    loopNd[0] = (DWORD)(uintptr_t)loopNd, loopNd[1] = (DWORD)(uintptr_t)S[0], tbl[b0] = (DWORD)(uintptr_t)loopNd;
+    const LONG chk2 = g_grDescChecks;
+    assert(GrOnGc(true) == 1 && g_grStatesMax == GR_STATES_MAX && g_grDescChecks - chk2 <= 2 * GR_STATES_MAX + 1);
+    assert(GrAudit() == 0);  // its walk stops at the cap too
+    tbl[b0] = 0;
+    S[3][0x13C / 4] = 0x10;
+    assert(!strcmp(GrChainBad((DWORD)(uintptr_t)S[3], &nc, &bad), "chunk unreadable") && bad == 0x10);
+    S[3][0x13C / 4] = 0;
     g_grRestoreDesc = 0, g_grPool = poolSave, S[0][0x3C / 4] = 0;
     hdr[0][0x18 / 4] = 41;  // block stamp for the fault line
 
@@ -169,7 +186,7 @@ static void TestGcRoots() {
     g_mx = mxSave, g_hostPtr = hostSave, g_curState = curSave, g_lgCtx = ctxSave, g_grDesc = descSave;
     g_grLines = 0, g_grGcs = g_grGcsInTask = g_grMismatch = g_grStatesMax = g_grChunksMax = 0;
     g_grAuditLines = 0, g_grAudits = g_grWords = g_grUnmarked = g_grChunkUnmarked = g_grDescBad = g_grAuditFaults = 0;
-    g_grWindow = g_grDescChecks = g_grDescBadEv1 = g_grDescPool = g_grDescFixed = g_grDescLines = 0;
+    g_grWindow = g_grDescChecks = g_grDescBadEv1 = g_grDescPool = g_grDescFixed = g_grDescLines = g_grDescPoolCapped = 0;
     VirtualFree(heap, 0, MEM_RELEASE);
     printf("gc roots: container membership, chain checks, frames above top, frame-word mark audit (stamp split), descriptor watch/restore and the fault line on fake structures\n");
 }

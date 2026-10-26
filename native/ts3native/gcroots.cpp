@@ -16,10 +16,15 @@
 // every stopped mark (GC_notify_event 1, after GC_stop_world, before the final root push) walks the container and
 // checks each state's chain, plus the running task's frames; first 16 mismatches logged; minute line "gc root check:".
 // 0.36.97 (docs/67 §22.5): GrAudit at event 3 (marks complete) checks every rooted frame word's object is marked.
-// 0.36.98 (docs/67 §22.6): the audit splits unmarked words by block stamp (this cycle = EA keeps the block); GrDescWatch at
+// 0.36.98 (docs/67 §22.6): the audit splits unmarked words by block stamp (this cycle = EA keeps the block); the descriptor watch at
 // event 1 checks every container, current and pooled chunk's last word against EA's descriptor; RestoreDesc=1 rewrites it.
+// 0.36.99 (docs/67 §22.6.1): event 1 runs inside EA's abortable stopped mark (stop function 0xD717B0, budget ~1 ms, docs/13
+// Q3): 0.36.98's second container pass plus a VirtualQuery per chunk pushed attempts past it, so after 40 aborts EA
+// finished with never_stop (~700 ms full marks, the agent timed out). One pass now (watch folded into GrOnGc), chunk reads
+// under SEH instead of VirtualQuery, states capped per walk, event-1 time counted (minute line, one line per slow call).
 
 static const DWORD GR_BUCKETS = 101;
+static const int GR_STATES_MAX = 8192;  // per walk over the container (real: ~400); a cyclic bucket list stops here
 static const DWORD* g_grDesc = (const DWORD*)(uintptr_t)0x011F424C;  // EA's arena chunk descriptor (0xE695E8), selftest: a fake
 
 // append to d (room bytes) at *n, truncating (sprintf_s would abort on overflow)
@@ -91,8 +96,9 @@ static const char* GrChainBad(DWORD state, int* chunks, DWORD* bad) {
         for (; c; c = (const DWORD*)(uintptr_t)c[2]) {
             *bad = (DWORD)(uintptr_t)c;
             if (++*chunks > 256) return "chain longer than 256 (loop?)";
-            if (!Readable(c, 12)) return "chunk unreadable";
-            if (c[1] <= (DWORD)(uintptr_t)c + 0xC || c[0] < (DWORD)(uintptr_t)c + 0xC || c[0] > c[1]) return "top outside the chunk";
+            DWORD w[2];  // SEH, not VirtualQuery (Readable): this runs inside EA's ~1 ms stopped mark (docs/67 §22.6.1)
+            __try { w[0] = c[0], w[1] = c[1]; } __except (EXCEPTION_EXECUTE_HANDLER) { return "chunk unreadable"; }
+            if (w[1] <= (DWORD)(uintptr_t)c + 0xC || w[0] < (DWORD)(uintptr_t)c + 0xC || w[0] > w[1]) return "top outside the chunk";
             int kind;
             const char b = GrBlock((DWORD)(uintptr_t)c, &kind);
             if (b == 'F' || b == 'B') return "chunk on a GC free list";
@@ -214,8 +220,12 @@ static void GrMismatch(const char* why, DWORD state, DWORD chunk) {
     Log("gc root check: collection %ld: %s, state %08lX (method %s) chunk %08lX; chain %s", g_grGcs, why, state, m, chunk, ch);
 }
 
-// One stopped mark: returns mismatches found in this call (selftest)
-static int GrOnGc() {
+static void GrDescChain(DWORD state);
+static void GrDescRest(const DWORD* tbl);
+
+// One stopped mark: returns mismatches found in this call (selftest); watch = also the descriptor watch (docs/67 §22.6)
+// in the same container pass
+static int GrOnGc(bool watch = false) {
     const LONG before = g_grMismatch;
     g_grGcs++;
     const DWORD root = GrRootState();
@@ -224,9 +234,8 @@ static int GrOnGc() {
     if (!tbl) return 0;
     LONG states = 0, chunks = 0;
     __try {
-        for (DWORD b = 0; b < GR_BUCKETS; b++) {
-            int depth = 0;
-            for (const DWORD* nd = (const DWORD*)(uintptr_t)tbl[b]; nd && depth < 65536; nd = (const DWORD*)(uintptr_t)nd[0], depth++) {
+        for (DWORD b = 0; b < GR_BUCKETS && states < GR_STATES_MAX; b++) {
+            for (const DWORD* nd = (const DWORD*)(uintptr_t)tbl[b]; nd && states < GR_STATES_MAX; nd = (const DWORD*)(uintptr_t)nd[0]) {
                 int kind, nc;
                 DWORD bad;
                 if (GrBlock((DWORD)(uintptr_t)nd, &kind) == 'F') GrMismatch("container node on a GC free list", nd[1], 0);
@@ -236,12 +245,15 @@ static int GrOnGc() {
                 const char sb = GrBlock(s, &kind);
                 if (sb == 'F' || sb == 'B') { GrMismatch("state on a GC free list", s, 0); continue; }
                 if (const char* why = GrChainBad(s, &nc, &bad)) GrMismatch(why, s, bad);
+                else if (watch) GrDescChain(s);
                 chunks += nc;
             }
         }
+        if (states >= GR_STATES_MAX) GrMismatch("container walk capped (loop?)", 0, 0);
     } __except (EXCEPTION_EXECUTE_HANDLER) { GrMismatch("container unreadable", 0, 0); }
     if (states > g_grStatesMax) g_grStatesMax = states;
     if (chunks > g_grChunksMax) g_grChunksMax = chunks;
+    if (watch) GrDescRest(tbl);
     if (root) {  // the running task: root in the container, live frames below their chunk's top
         if (GrInTable(tbl, root) == 0) GrMismatch("running task's root state not in the container", root, 0);
         DWORD cur = 0;
@@ -300,7 +312,8 @@ static LONG g_grWindow;
 // by descriptor 0 (length 0) and frees what only its frames hold. A frame never covers the last word (0xD71900 and the
 // method-entry bump 0xE563B2 keep frames below end = chunk + 0x7FC), so writing the descriptor back is safe; done before
 // GC_initiate_gc (0xE4C2A0) reads the write-watch bits, so the chunk is rescanned in this stopped mark.
-static LONG g_grDescChecks, g_grDescBadEv1, g_grDescPool, g_grDescFixed, g_grDescLines;
+static LONG g_grDescChecks, g_grDescBadEv1, g_grDescPool, g_grDescFixed, g_grDescLines, g_grDescPoolCapped;
+static LONG g_grEv1Us, g_grEv1MaxUs, g_grEv1Slow;  // event-1 handler time (EA's stopped-mark budget ~1000 us, docs/13 Q3)
 static int g_grRestoreDesc;
 static DWORD* g_grPool = (DWORD*)(uintptr_t)0x011EE508;  // EA's chunk pool: sentinel node, node {next, prev, chunk}
 
@@ -350,33 +363,30 @@ static void GrDescOne(DWORD state, DWORD c) {  // caller holds SEH
     if (g_grRestoreDesc) *(DWORD*)(uintptr_t)at = want, g_grDescFixed++;
 }
 
-// every chunk of every container state, of the current state and in EA's pool
-static void GrDescWatch(const DWORD* tbl) {
+static void GrDescChain(DWORD state) {  // a chain GrChainBad passed (<= 256 chunks)
+    __try {
+        for (const DWORD* c = (const DWORD*)(uintptr_t)((const DWORD*)(uintptr_t)state)[0x13C / 4]; c; c = (const DWORD*)(uintptr_t)c[2])
+            GrDescOne(state, (DWORD)(uintptr_t)c);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (++g_grAuditFaults <= 4) Log("gc desc watch: collection %ld: read fault at state %08lX", g_grGcs, state);
+    }
+}
+
+// the current state when not in the container (GrOnGc's pass covers the rest) and every chunk in EA's pool (<= 4096 nodes)
+static void GrDescRest(const DWORD* tbl) {
     DWORD state = 0;
     __try {
-        for (DWORD b = 0; tbl && b < GR_BUCKETS; b++) {
-            int depth = 0;
-            for (const DWORD* nd = (const DWORD*)(uintptr_t)tbl[b]; nd && depth < 65536; nd = (const DWORD*)(uintptr_t)nd[0], depth++) {
-                int nc, kind;
-                DWORD bad;
-                state = nd[1];
-                if (!state || GrBlock(state, &kind) == 'F' || GrChainBad(state, &nc, &bad)) continue;
-                for (const DWORD* c = (const DWORD*)(uintptr_t)((const DWORD*)(uintptr_t)state)[0x13C / 4]; c; c = (const DWORD*)(uintptr_t)c[2])
-                    GrDescOne(state, (DWORD)(uintptr_t)c);
-            }
-        }
         state = *g_curState;
         int nc, kind;
         DWORD bad;
-        if (state && GrInTable(tbl, state) != 1 && GrBlock(state, &kind) != 'F' && !GrChainBad(state, &nc, &bad))
-            for (const DWORD* c = (const DWORD*)(uintptr_t)((const DWORD*)(uintptr_t)state)[0x13C / 4]; c; c = (const DWORD*)(uintptr_t)c[2])
-                GrDescOne(state, (DWORD)(uintptr_t)c);
+        if (state && GrInTable(tbl, state) != 1 && GrBlock(state, &kind) != 'F' && !GrChainBad(state, &nc, &bad)) GrDescChain(state);
         state = 0;
         const DWORD sent = *g_grPool;
         int n = 0;
         for (const DWORD* nd = sent ? (const DWORD*)(uintptr_t)((const DWORD*)(uintptr_t)sent)[0] : NULL; nd && (DWORD)(uintptr_t)nd != sent && n < 4096;
              nd = (const DWORD*)(uintptr_t)nd[0], n++)
             if (nd[2]) GrDescOne(0, nd[2]);
+        if (n >= 4096) g_grDescPoolCapped++;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         if (++g_grAuditFaults <= 4) Log("gc desc watch: collection %ld: read fault at state %08lX", g_grGcs, state);
     }
@@ -403,9 +413,9 @@ static int GrAudit() {
     DWORD state = 0, chunk = 0;
     __try {
         const DWORD desc = *g_grDesc;
+        int states = 0;
         for (DWORD b = 0; b < GR_BUCKETS; b++) {
-            int depth = 0;
-            for (const DWORD* nd = (const DWORD*)(uintptr_t)tbl[b]; nd && depth < 65536; nd = (const DWORD*)(uintptr_t)nd[0], depth++) {
+            for (const DWORD* nd = (const DWORD*)(uintptr_t)tbl[b]; nd && states < GR_STATES_MAX; nd = (const DWORD*)(uintptr_t)nd[0], states++) {
                 state = nd[1];
                 int nc, kind;
                 DWORD bad;
@@ -443,8 +453,14 @@ static void __cdecl GrNotify(int ev) {
         const DWORD me = GetCurrentThreadId();
         if (!g_grTid) g_grTid = me;
         else if (me != g_grTid && ++g_grOffThread <= 4) Log("gc root check: collection %ld on thread %lu (first collector %lu)", g_grGcs + 1, me, g_grTid);
-        GrOnGc();
-        GrDescWatch(GrTable());  // docs/67 §22.6: before GC_initiate_gc reads the dirty bits
+        LARGE_INTEGER t0;
+        QueryPerformanceCounter(&t0);
+        GrOnGc(true);  // + docs/67 §22.6 descriptor watch: before GC_initiate_gc reads the dirty bits
+        const LONG us = UsSince(t0);
+        g_grEv1Us += us;
+        Max(&g_grEv1MaxUs, us);
+        if (us >= 300 && ++g_grEv1Slow <= 4)  // docs/67 §22.6.1: EA aborts the stopped mark past ~1000 us
+            Log("gc root check: collection %ld: event 1 took %ld us (states max %ld, chunks max %ld)", g_grGcs, us, g_grStatesMax, g_grChunksMax);
     }
     if (ev == 3) GrAudit();  // top of GC_finish_collection: marks complete, nothing reclaimed yet (docs/199 §2)
     if (g_grNext) g_grNext(ev);
@@ -457,8 +473,9 @@ static void GrLogCounters() {
     Log("gc frame audit: marks %ld, frame words %ld, unmarked %ld (block stamped before this cycle: swept), window %ld (block stamped this "
         "cycle: EA keeps it), chunks not marked %ld, descriptors overwritten %ld, read faults %ld",
         g_grAudits, g_grWords, g_grUnmarked, g_grWindow, g_grChunkUnmarked, g_grDescBad, g_grAuditFaults);
-    Log("gc desc watch: chunk checks %ld, bad descriptors %ld (pool %ld), restored %ld (RestoreDesc=%d)", g_grDescChecks, g_grDescBadEv1,
-        g_grDescPool, g_grDescFixed, g_grRestoreDesc);
+    Log("gc desc watch: chunk checks %ld, bad descriptors %ld (pool %ld), restored %ld (RestoreDesc=%d), pool walks capped %ld; event 1 "
+        "time %ld ms, max %ld us, >= 300 us %ld", g_grDescChecks, g_grDescBadEv1, g_grDescPool, g_grDescFixed, g_grRestoreDesc,
+        g_grDescPoolCapped, g_grEv1Us / 1000, g_grEv1MaxUs, g_grEv1Slow);
 }
 
 // After ApplyMemExp: chains whatever the GC_notify_event store (or the pointer, if init already ran) holds.
