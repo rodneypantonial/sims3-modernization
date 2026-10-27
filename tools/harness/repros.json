@@ -34754,5 +34754,274 @@
       },
       "maxMinutes": 12
     }
+  },
+  {
+    "id": "unseenfbfinish-far-walkers-loop",
+    "bug": "docs/202 §3.4.2: C1 / C2's fake answers (\"no obstacles\" / \"nothing to avoid\") for unseen walkers waiting on a busy +0x918 made them walk into things and replan (200-300 ms Route_Replan hitches)",
+    "fix": "ts3native [UnseenFallback] FinishWalk=1 (native switch unseenfbfinish) + ts3fixes unseenfbfinish: a flagged unseen walker is held (agent updates skipped), its remaining walk time passes, then the route ends as succeeded and the Sim is placed at its path end; unflagged unseen Sims get the game's own wait",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-27): never run. As unseenfbc-far-walkers-loop, but the crowd walks far -> far2 (the community lot farthest from the active Sim and far: an unseen end with no household Sim, so the crowd's last subpath is finishable) while the active Sim's Go Here to far holds the route job (a visible job). Arms: on = FinishWalk (unseenfbc 1, unseenfbfinish 1), off = C fake (unseenfbc 1, unseenfbfinish 0).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": true,
+          "unseenfbfinish": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "native_set",
+        "args": {
+          "unseenfbc": 1
+        },
+        "waitS": 1,
+        "note": "C sites on in both arms (the C-fake arm is unseenfbfinish 0)"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines, no stuck Sim at the end; on arms: ufwHolds and ufwClaims grow, unseenfbfinish_shortcuts >= 1, ufcFake_0 / ufcFake_1 unchanged (FinishWalk gives holds or the game's wait, never the fake), ufwRelease_2 / _3 (seen / expired) small next to ufwRelease_0; fewer Route_Replan sync plans and fewer >= 200 ms hitches led by them than the C-fake arm (hitch-ab.ts --causes); stuck_check_reset and Overwatch notices unchanged",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "unseenfbfinish": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 2,
+          "note": "fire: the active Sim plans cross-town (a visible job)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far2"
+          },
+          "waitS": 40,
+          "note": "fire: the unseen crowd walks far -> far2 (an unseen end) while the visible job runs"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far",
+            "household": false
+          },
+          "waitS": 60,
+          "note": "back to the far lot (fixed)"
+        },
+          {
+            "cmd": "go_here",
+            "setup": true,
+            "args": {
+              "target": "home"
+            },
+            "waitS": 2,
+            "note": "the active Sim heads home again, so it never reaches far (the crowd stays unseen)"
+          }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 4
+      },
+      "maxMinutes": 16
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "unseenfbfinish": 0,
+          "unseenfbc": 0
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": false,
+          "unseenfbfinish": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "unseenfbfinish-far-walkers-vs-off-loop",
+    "bug": "docs/202 §3.4.2: C1 / C2's fake answers (\"no obstacles\" / \"nothing to avoid\") for unseen walkers waiting on a busy +0x918 made them walk into things and replan (200-300 ms Route_Replan hitches)",
+    "fix": "ts3native [UnseenFallback] FinishWalk=1 (native switch unseenfbfinish) + ts3fixes unseenfbfinish: a flagged unseen walker is held (agent updates skipped), its remaining walk time passes, then the route ends as succeeded and the Sim is placed at its path end; unflagged unseen Sims get the game's own wait",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-27): never run. As unseenfbc-far-walkers-loop, but the crowd walks far -> far2 (the community lot farthest from the active Sim and far: an unseen end with no household Sim, so the crowd's last subpath is finishable) while the active Sim's Go Here to far holds the route job (a visible job). Arms: on = FinishWalk (unseenfbc 1, unseenfbfinish 1), off = no site fallback at all (unseenfbc 0, unseenfbfinish 0).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": true,
+          "unseenfbfinish": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 90,
+        "note": "away from the household and the camera"
+      }
+    ],
+    "expect": "no crash, 0 watchdog lines, no stuck Sim at the end; on arms: ufwHolds and ufwClaims grow, unseenfbfinish_shortcuts >= 1, ufcFake_0 / ufcFake_1 unchanged (FinishWalk gives holds or the game's wait, never the fake), ufwRelease_2 / _3 (seen / expired) small next to ufwRelease_0; fewer Route_Replan sync plans and fewer >= 200 ms hitches led by them than the off arm (hitch-ab.ts --causes); stuck_check_reset and Overwatch notices unchanged",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "unseenfbc": "$on",
+            "unseenfbfinish": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 2,
+          "note": "fire: the active Sim plans cross-town (a visible job)"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far2"
+          },
+          "waitS": 40,
+          "note": "fire: the unseen crowd walks far -> far2 (an unseen end) while the visible job runs"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "to": "far",
+            "household": false
+          },
+          "waitS": 60,
+          "note": "back to the far lot (fixed)"
+        },
+          {
+            "cmd": "go_here",
+            "setup": true,
+            "args": {
+              "target": "home"
+            },
+            "waitS": 2,
+            "note": "the active Sim heads home again, so it never reaches far (the crowd stays unseen)"
+          }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 4
+      },
+      "maxMinutes": 16
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "unseenfbfinish": 0,
+          "unseenfbc": 0
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbsites": false,
+          "unseenfbfinish": false
+        }
+      }
+    ]
   }
 ]

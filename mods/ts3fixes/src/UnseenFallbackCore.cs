@@ -125,6 +125,43 @@ namespace Ts3Fixes
         }
     }
 
+    // docs/202 §3.4.2 finish the walk (UnseenFallbackFinish.cs, switch unseenfbfinish): pure rules, offline-tested
+    public static class UfFinishCore
+    {
+        public const uint kSimPath = 3328183143u;  // PathType.SimPath: an ordinary walk (no portal, vehicle, boat, water, stroller)
+
+        // remaining planned path length / walk speed, in sim-minutes; no detour factor (it is the path's own length); 0 = finish at
+        // the next check; capped at D's 2 sim-hours (§3.7: shorter than Overwatch V1's pass spacing). NaN or negative = 0.
+        public static float HoldMinutes(float remainingM)
+        {
+            if (!(remainingM > 0f)) return 0f;
+            float m = remainingM / UfPreCore.kWalkMPerSimMin;
+            return m > UfPreCore.kMaxHoldMin ? UfPreCore.kMaxHoldMin : m;
+        }
+
+        // the route can be finished by placing the Sim at its end: the game's own FollowSubPathRouteAction (not a vehicle, boat or
+        // UFO subclass), not killed yet, no slave Sims, the last subpath (no portal, door or stairs left between the Sim and the end:
+        // those are separate subpaths), an ordinary walking path, and no route action queued after it
+        public static bool RouteShape(bool exactType, bool killed, int slaves, uint numPaths, uint pathType, bool actionAfter)
+        {
+            return exactType && !killed && slaves == 0 && numPaths == 1 && pathType == kSimPath && !actionAfter;
+        }
+
+        // D's deny list (interactions whose point is the walk), except a townie's plain Go Here: Rodney 2026-10-27 excludes Go Here
+        // only for the player's Sims, which the scope rule (UfWhy: household, selectable) never lets through; GoHereWith and NRaas
+        // GoHere stay denied (groups, its own walks)
+        public const string kTerrainGoHere = "Sims3.Gameplay.Core.Terrain+GoHere";
+        public static bool Denied(string fullTypeName) { return fullTypeName != kTerrainGoHere && UfPreCore.Denied(fullTypeName); }
+
+        // a claimed hold at a check: 0 keep holding, 1 finish now, 2 give up (the Sim walks on from where it stood)
+        public const int kKeep = 0, kFinish = 1, kGiveUp = 2;
+        public static int Step(bool nativeHeld, bool sameAction, bool stillOk, long now, long until)
+        {
+            if (!nativeHeld || !sameAction || !stillOk) return kGiveUp;
+            return now >= until ? kFinish : kKeep;
+        }
+    }
+
     // docs/202 §2/§3.2 per-Sim limits. Ticks are Environment.TickCount (ms, wraps; NoStartCore.Within handles that).
     //   NoRetry: a cut plan of this Sim to the same 1 m cell inside kNoRetryMs answers with the recorded result, no search.
     //   MayMark: a Sim cut kMaxCuts times inside kWindowMs is not marked again until the window ends (its plans run uncut,
