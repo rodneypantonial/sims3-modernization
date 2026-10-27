@@ -6,7 +6,28 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Long-term goal: offload the sim thread (Rodney, 2026-10-14).** Move everything that can safely leave the game's single busy core (the sim thread) to other cores, so longer saves, more objects and more Sims scale instead of hitting that one core's limit. This needs a major architecture redesign and is a multi-step, long-term track (roadmap: docs/23 #17). Acceptance rule for offload changes: a change that moves measurable work off the sim thread is accepted even with no speed gain today, or a loss of up to ~2% in sim iterations/s, as long as it is stable (no crashes, no new stuck Sims, same results). Measure it as sim-thread ms/s moved off (route ms/s, stage ms/s), not only iterations/s. Losses over ~2% need a plan to win them back.
 
-## HANDOFF 2026-10-27 ~08:00 PHT: v0.2.0 release moved to FRIDAY 2026-10-30 (read first)
+## HANDOFF 2026-10-27 ~16:00 PHT: tonight's runs + where things stand (read first)
+
+**State:** hold ON (`probe-out/queue/hold`), Bin = test asi (`unseenfb-finish`, 0.36.105; install the release asi + ini before playing). Master has: hitch guard A/B/C + camera checks + strict-300, crash S fix (`[ArenaGuard] InitobjFix` + `TailPad`, EA Mono `initobj` clears 12 bytes for 8-byte values; docs/67 §22.9), guard-cost fixes, D for lot trips, finish-the-walk (off), CI-skipped timing selftests. Not merged: `bugfix/ufb-guard-cost-2` (UfSitesLoop per-tick spread), `feature/ufb-loop-break-ladder` (loop breaker steps 1-4, ships ON only after its repros pass).
+
+**Tonight (quiet machine, ~7.5 h), run from a terminal in the repo:**
+```
+node tools/harness/hold.ts off
+node tools/harness/queue.ts tools/harness/queues/kind-deadlines.json --from ip-kd-nat-on
+node tools/harness/queue.ts tools/harness/queues/plandeadline-verify2.json
+node tools/harness/queue.ts tools/harness/queues/ea-spread-ab.json
+node tools/harness/queue.ts tools/harness/queues/untested-v020.json --only sv-plandeadline-soak,ip-v020-routing-31
+node tools/harness/queue.ts tools/harness/queues/kind-deadlines.json --only sv-kd-nat-verify,ip-kd-nat-off
+node tools/harness/queue.ts tools/harness/queues/v020-natural.json
+node tools/harness/hold.ts on "night 10-27 done"
+```
+(The reruns: today's timing jobs ran while Rodney worked, likely noisy. `v020-natural` adds on/off pairs so the gain numbers firm up.)
+
+**Results so far (2026-10-26/27):** IP real play, guard on vs off (2 pairs): >= 300 ms -39%, >= 500 ms -83%, no >= 1 s routing freeze, worst -45%, 200-250 ms band flat, sim speed within noise; SV no change. Finish the walk: works (0 given up) but no gain (IP worse, SV flat) -> stays off. D (helper routes) never acts (rejects: short 10,224, vehicle 2,816); D for lot trips acts (505 per 30 min SV, LynMods visit); trip shortcuts: go-home 54% / rabbit hole 61% shortcut, rest refused. `sv-kd-nat-verify` FAILED (not read). `sv-plandeadline-soak` fail-fast was the 300 ms cap working (limit now 400). Logs: `probe-out/queue/chain-1027-ufw.out`, `chain-1027-resume.out`, the night's queue `*.jsonl` + `docs/data/results/`.
+
+**Thursday (token reset):** read tonight + today's FAIL rows (preliminary only so far), then the build list below; merge + run the loop-breaker repros; release check; publish Friday. Other: Bitdefender false positive (issue #67) report sent 10-27 via the business form; re-scan VirusTotal ~10-30 and post on #67 (Emsisoft form returns 403, skipped).
+
+## HANDOFF 2026-10-27 ~08:00 PHT: v0.2.0 release moved to FRIDAY 2026-10-30
 
 Rodney: test the current features and collect better metrics now; build the remaining gaps on **Thursday 2026-10-29 after the token reset** (he may not have tokens before). Memory and other side tracks stay parked.
 
