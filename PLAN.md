@@ -15,13 +15,13 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 node tools/harness/hold.ts off
 node tools/harness/queue.ts tools/harness/queues/kind-deadlines.json --from ip-kd-nat-on
 node tools/harness/queue.ts tools/harness/queues/plandeadline-verify2.json
-node tools/harness/queue.ts tools/harness/queues/ea-spread-ab.json
+node tools/harness/queue.ts tools/harness/queues/ea-spread-ab.json --from bp-ab-easpread
 node tools/harness/queue.ts tools/harness/queues/untested-v020.json --only sv-plandeadline-soak,ip-v020-routing-31
 node tools/harness/queue.ts tools/harness/queues/kind-deadlines.json --only sv-kd-nat-verify,ip-kd-nat-off
 node tools/harness/queue.ts tools/harness/queues/v020-natural.json
 node tools/harness/hold.ts on "night 10-27 done"
 ```
-(The reruns: today's timing jobs ran while Rodney worked, likely noisy. `v020-natural` adds on/off pairs so the gain numbers firm up.)
+(EA-spread repros lots/pets/decay all PASS 10-27 ~18:00 PHT, `chain-1027-easpread-repros.out`; lots longest tick 6.6 ms in one pass vs ~5 ms target, cap 64 units/tick too high, Thursday. The reruns: today's timing jobs ran while Rodney worked, likely noisy. `v020-natural` adds on/off pairs so the gain numbers firm up.)
 
 **Results so far (2026-10-26/27):** IP real play, guard on vs off (2 pairs): >= 300 ms -39%, >= 500 ms -83%, no >= 1 s routing freeze, worst -45%, 200-250 ms band flat, sim speed within noise; SV no change. Finish the walk: works (0 given up) but no gain (IP worse, SV flat) -> stays off. D (helper routes) never acts (rejects: short 10,224, vehicle 2,816); D for lot trips acts (505 per 30 min SV, LynMods visit); trip shortcuts: go-home 54% / rabbit hole 61% shortcut, rest refused. `sv-kd-nat-verify` FAILED (not read). `sv-plandeadline-soak` fail-fast was the 300 ms cap working (limit now 400). Logs: `probe-out/queue/chain-1027-ufw.out`, `chain-1027-resume.out`, the night's queue `*.jsonl` + `docs/data/results/`.
 
