@@ -31,6 +31,8 @@ node tools/harness/hold.ts on "night 10-27 done"
 
 **bp-ab-easpread (10-27, read 10-28):** in-load A/B, ~2.5 min per arm after exclusions: >= 300 off 1 (490 ms, NRaas `ResetSimTask`, not an EA alarm) / on 0; spreading ran (lots 2 passes 930 ticks max 2.2 ms, decay 3 passes max 2.7 ms, pets 2228 ticks, 0 threw). No EA-alarm hitch in either arm on BP (the game's own pass stalls only on old/large saves, docs/147): safe, no measurable gain here; ships under the rare-case bundle rule if the bundle A/B stays in noise.
 
+**Decision 10-28 (Rodney):** easpreadlots/pets/decay ship ON in v0.2.0 (docs/RELEASE.md row). TODO after the `v020-natural-ip-more` queue ends (a ts3fixes rebuild mid-queue could change its arms): `Instantiator.cs` `kEaSpreadLots/Pets/Decay = true` + `mods/ts3fixes/README.md` rows **on** + include the three ids in the v0.2.0 `release-features.ts --write` list.
+
 **Thursday (token reset):** read tonight + today's FAIL rows (preliminary only so far), then the build list below; merge + run the loop-breaker repros; release check; publish Friday. Other: Bitdefender false positive (issue #67) report sent 10-27 via the business form; re-scan VirusTotal ~10-30 and post on #67 (Emsisoft form returns 403, skipped).
 
 ## HANDOFF 2026-10-27 ~08:00 PHT: v0.2.0 release moved to FRIDAY 2026-10-30
