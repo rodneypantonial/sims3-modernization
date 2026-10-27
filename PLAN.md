@@ -27,6 +27,8 @@ node tools/harness/hold.ts on "night 10-27 done"
 
 **Night 10-27 read (10-28):** `v020-natural` 10-27 pairs undo the 10-26 gain: IP pooled >= 300 per 10 min off 10.9 / on 13.9 (+28%), >= 500 0 / 0.8, max 430 / 558; SV no change. All 4 IP pairs (10-26 + 10-27): >= 300 events off 64 / on 56 (-12%, no clear difference). The 10-27 off arms already sit at ~11 per 10 min (v0.1.4 baseline 21.7): the guard has little left to remove on these saves. SV PlanDeadline soaks stop on steering waits (`0x85FE10`, 503 of 526 ms), not plans.
 
+**ip-kd-nat pair (10-27, read 10-28):** KindDeadlines on vs off, one two-load pair: >= 300 per 10 min 15.3 -> 20.6 (ratio 1.35 [0.88, 2.09], no clear difference), max 1372 -> 1759; the on run's 3 freezes >= 1 s are sim-thread sync `Route_Plan` (no logged fallback), which KindDeadlines does not touch (it cuts async jobs only); route-job waits in on: steering 9, gate-12 F-G 4, gate 0 3. One pair, no gain shown: needs more pairs before KindDeadlines ships on.
+
 **Thursday (token reset):** read tonight + today's FAIL rows (preliminary only so far), then the build list below; merge + run the loop-breaker repros; release check; publish Friday. Other: Bitdefender false positive (issue #67) report sent 10-27 via the business form; re-scan VirusTotal ~10-30 and post on #67 (Emsisoft form returns 403, skipped).
 
 ## HANDOFF 2026-10-27 ~08:00 PHT: v0.2.0 release moved to FRIDAY 2026-10-30
