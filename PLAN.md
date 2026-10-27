@@ -29,6 +29,8 @@ node tools/harness/hold.ts on "night 10-27 done"
 
 **ip-kd-nat pair (10-27, read 10-28):** KindDeadlines on vs off, one two-load pair: >= 300 per 10 min 15.3 -> 20.6 (ratio 1.35 [0.88, 2.09], no clear difference), max 1372 -> 1759; the on run's 3 freezes >= 1 s are sim-thread sync `Route_Plan` (no logged fallback), which KindDeadlines does not touch (it cuts async jobs only); route-job waits in on: steering 9, gate-12 F-G 4, gate 0 3. One pair, no gain shown: needs more pairs before KindDeadlines ships on.
 
+**bp-ab-easpread (10-27, read 10-28):** in-load A/B, ~2.5 min per arm after exclusions: >= 300 off 1 (490 ms, NRaas `ResetSimTask`, not an EA alarm) / on 0; spreading ran (lots 2 passes 930 ticks max 2.2 ms, decay 3 passes max 2.7 ms, pets 2228 ticks, 0 threw). No EA-alarm hitch in either arm on BP (the game's own pass stalls only on old/large saves, docs/147): safe, no measurable gain here; ships under the rare-case bundle rule if the bundle A/B stays in noise.
+
 **Thursday (token reset):** read tonight + today's FAIL rows (preliminary only so far), then the build list below; merge + run the loop-breaker repros; release check; publish Friday. Other: Bitdefender false positive (issue #67) report sent 10-27 via the business form; re-scan VirusTotal ~10-30 and post on #67 (Emsisoft form returns 403, skipped).
 
 ## HANDOFF 2026-10-27 ~08:00 PHT: v0.2.0 release moved to FRIDAY 2026-10-30
