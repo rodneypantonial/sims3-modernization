@@ -33,6 +33,8 @@ node tools/harness/hold.ts on "night 10-27 done"
 
 **Decision 10-28 (Rodney):** easpreadlots/pets/decay ship ON in v0.2.0 (docs/RELEASE.md row). TODO after the `v020-natural-ip-more` queue ends (a ts3fixes rebuild mid-queue could change its arms): `Instantiator.cs` `kEaSpreadLots/Pets/Decay = true` + `mods/ts3fixes/README.md` rows **on** + include the three ids in the v0.2.0 `release-features.ts --write` list.
 
+**sv-ufbd-* read 10-28:** FAILs = (a) repro setup `crowd_do`: no bench/chair on Recurve Strand / Pleasant Rest Graveyard (harness lot pick, not the fix); (b) D pre/arrive shortcut counters 0 in natural play (D helper routes never act, as known). Trip variants PASS. Nothing to rerun; drop pre/arrive/leave/split jobs or fix the seat pick Thursday.
+
 **Thursday (token reset):** read tonight + today's FAIL rows (preliminary only so far), then the build list below; merge + run the loop-breaker repros; release check; publish Friday. Other: Bitdefender false positive (issue #67) report sent 10-27 via the business form; re-scan VirusTotal ~10-30 and post on #67 (Emsisoft form returns 403, skipped).
 
 ## HANDOFF 2026-10-27 ~08:00 PHT: v0.2.0 release moved to FRIDAY 2026-10-30
