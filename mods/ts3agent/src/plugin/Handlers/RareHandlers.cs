@@ -506,7 +506,8 @@ namespace Ts3Agent
         }
 
         // Point for {to}: "pond" = representative point of the world pond nearest the Sim; "ocean" = 10 m into the sea
-        // found on rings of 10..400 m round the Sim; "far" = centre of the community lot farthest from the Sim.
+        // found on rings of 10..400 m round the Sim; "far" = centre of the community lot farthest from the Sim; "far2" = centre of
+        // the community lot farthest from both the Sim and "far" (FindLotByName).
         // Vector3.Invalid when the world has none.
         static Vector3 RarePoint(Sim s, string to)
         {
@@ -532,12 +533,13 @@ namespace Ts3Agent
                 Lot far = FarLot(s);
                 return far != null ? far.GetCenterPosition() : pos;
             }
+            if (to == "far2") return FindLotByName("far2").GetCenterPosition();  // docs/202 §3.4.2: a second unseen lot, never the household's
             if (to == "island")
             {
                 Lot isl = IslandLot(s);
                 return isl != null ? isl.GetCenterPosition() : pos;
             }
-            throw new McpException("to must be pond, ocean, far or island");
+            throw new McpException("to must be pond, ocean, far, far2 or island");
         }
 
         // "island": the community lot whose straight line from the Sim crosses the most sea (samples every 10 m, at least

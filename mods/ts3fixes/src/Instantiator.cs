@@ -88,6 +88,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kUnseenFallbackTripHold = false; // opt-in until verified: the trip shortcuts (go home, visits, lot trips, buildings) hold for the walk time before the move (docs/202 §3.6.4)
         [Tunable] public static bool kUnseenFallbackLoopDetect = false;  // opt-in, logging only: names Sims that restart the same interaction on the same target after failed plans (docs/202 §5.7)
         [Tunable] public static bool kUnseenFallbackLoopBreak = false;   // opt-in until verified: an unseen looping Sim gets motives/moodlets reset and, on an unseen lot the player does not own, the lot tidied over several ticks (docs/202 §5.7)
+        [Tunable] public static bool kUnseenFallbackFinish = false;   // opt-in until verified: an unseen walker that would wait for a busy route lock is held for its remaining walk time, then placed at its route end and the route ends as succeeded (needs ts3native [UnseenFallback] FinishWalk=1 and unseenfbsites; docs/202 §3.4.2)
         [Tunable] public static bool kUnseenFallbackPre = false;      // opt-in until verified: an unseen townie's own walk to an unseen lot goal is held for the walk time, then placed at the goal (no search; docs/202 §3.5)
         [Tunable] public static bool kPrePlanCallback = false;     // opt-in until measured: Route.AboutToPlanCallback runs before an async START, the job's locked-door list survives the original plan's second callback (RouteBackoff.cs PreCb, docs/185 §5)
 

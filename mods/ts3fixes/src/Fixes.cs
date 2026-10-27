@@ -73,6 +73,7 @@ namespace Ts3Fixes
             ApplyRouteSources();
             ApplyDisposeSpread();
             ApplyMemAlive();
+            ApplyUfFinish();
         }
 
         static List<object> AppliedLog() { return (List<object>)AppDomain.CurrentDomain.GetData("ts3fixes.applied"); }
@@ -147,12 +148,17 @@ namespace Ts3Fixes
         // no safe spot (ShortcutToLot idx 341), trips placed after a walk-time hold (any kind) / holds given up or refused (seen at the
         // start, Sim or spot seen, moved or interrupted: the game's trip runs) / refused: start and lot proven in different flood
         // colours / refused: not the Sim's own task or no yielding context.
+        // [348-353] loop detector / breaker (UnseenFallbackLoop.cs, docs/202 §5.7); [354-362] other branches (registry).
+        // [363-370] unseenfbfinish (UnseenFallbackFinish.cs, docs/202 §3.4.2): holds claimed / walks finished at the route end /
+        // not placed at the end (seen or gone at placement: replanned from where it stood) / holds given up (seen, route changed or
+        // ended, not routable: the Sim walks on) / ids flagged finishable / not flagged: route end seen or a household Sim on its lot /
+        // not flagged: route shape (not one open walking subpath, slaves, follow-up actions, Sim rules) / longest hold (sim-minutes).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[354]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[371]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -250,6 +256,7 @@ namespace Ts3Fixes
                 case "unseenfbtriphold": return Instantiator.kUnseenFallbackTripHold;
                 case "unseenfbloopdet": return Instantiator.kUnseenFallbackLoopDetect;
                 case "unseenfbloopbreak": return Instantiator.kUnseenFallbackLoopBreak;
+                case "unseenfbfinish": return Instantiator.kUnseenFallbackFinish;
                 case "spotspread": return true;
                 default: return true;
             }

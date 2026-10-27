@@ -17,6 +17,8 @@ namespace Ts3Fixes
     // Sleep(5) woke every iteration at speed 3), only Sims that are routing or running an interaction (C1 / C2 owners walk,
     // C3 / C4 owners run their own interaction), and a per-Sim verdict cache (UfWhy again only after a 1 m move, a 1 m camera
     // move or 2 s).
+    // docs/202 §3.4.2 (unseenfbfinish, UnseenFallbackFinish.cs): routing Sims that can have their walk finished are flagged after
+    // their id (code 15); after END the claimed holds are checked, finished or given up (codes 16-20).
     // Counters: [323] lists pushed, [324] ids pushed (sum), [325] pushes refused (BEGIN refused or a field refused).
     public static partial class Fixes
     {
@@ -28,6 +30,7 @@ namespace Ts3Fixes
         {
             int gen = ++sUfSitesGen;  // a loop left from an earlier load ends at its next wake-up
             sUfSiteCache.Clear();
+            UfFinishReset();  // docs/202 §3.4.2: holds of an earlier load are gone
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate { UfSitesLoop(gen); }));
         }
 
@@ -78,6 +81,15 @@ namespace Ts3Fixes
             if (!UfSitesSend(7, 0)) { c[325]++; return false; }
             uint n = 0;
             bool live = GameStates.IsLiveState && !GameStates.IsTravelling && !GameStates.IsWorldShuttingDown;
+            // docs/202 §3.4.2: flag walkers whose walk may be finished (UfFinishable), at most kUfFinishEvalMax per push
+            // (code 16 answers 1 only when ts3native has FinishWalk installed)
+            bool finishOn = live && ShortcutOn("unseenfbfinish") && UfSitesSend(16, 0);
+            int finishBudget = finishOn ? kUfFinishEvalMax : 0;
+            // a hold starts only for a Sim flagged in the last list, so last push's flagged Sims keep their place (else an unclaimed
+            // hold could lose its flag to the budget and end at END)
+            sUfFinishPrev.Clear();
+            foreach (Sim f in sUfFinishFlagged) sUfFinishPrev[f.ObjectId.Value] = true;
+            sUfFinishFlagged.Clear();
             if (live)
             {
                 Vector3 cam = CameraController.GetPosition();
@@ -93,12 +105,19 @@ namespace Ts3Fixes
                     // a refused field: the old list stays and goes stale, so nothing acts
                     if (!UfSitesSend(8, (uint)id) || !UfSitesSend(9, (uint)(id >> 32))) { c[325]++; return true; }
                     n++;
+                    bool held = sUfFinish.ContainsKey(id) || sUfFinishPrev.ContainsKey(id);  // held or may be: re-checked every push
+                    if (s.IsRouting && finishOn && (held || finishBudget > 0))
+                    {
+                        if (!held) finishBudget--;
+                        if (UfFinishable(s) && UfSitesSend(15, 1)) { c[367]++; sUfFinishFlagged.Add(s); }
+                    }
                 }
             }
             else sUfSiteCache.Clear();
             if (!UfSitesSend(10, n)) { c[325]++; return true; }
             c[323]++;
             c[324] += (int)n;
+            if (ShortcutOn("unseenfbfinish") || sUfFinish.Count > 0) UfFinishStep();
             if (sUfC4Logged < kUfC4LogMax && UfSitesSend(14, 64)) UfC4Log();
             return true;
         }

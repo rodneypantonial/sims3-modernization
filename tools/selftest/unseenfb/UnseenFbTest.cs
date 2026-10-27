@@ -133,6 +133,27 @@ static class UnseenFbTest
             && !UfPreCore.TripScanAssembly("Sims3GameplaySystems", "ts3fixes") && !UfPreCore.TripScanAssembly("mscorlib", "ts3fixes")
             && !UfPreCore.TripScanAssembly(null, "ts3fixes"), "scan mod assemblies only");
 
+        // docs/202 §3.4.2 finish the walk (UfFinishCore)
+        Check(UfFinishCore.HoldMinutes(0f) == 0f && UfFinishCore.HoldMinutes(-3f) == 0f && UfFinishCore.HoldMinutes(float.NaN) == 0f, "finish: no length = finish at once");
+        Check(System.Math.Abs(UfFinishCore.HoldMinutes(50f) - 50f / UfPreCore.kWalkMPerSimMin) < 0.001f, "finish: remaining length / speed, no detour");
+        Check(UfFinishCore.HoldMinutes(1e6f) == UfPreCore.kMaxHoldMin, "finish: capped at 2 sim-hours");
+        Check(UfFinishCore.RouteShape(true, false, 0, 1, UfFinishCore.kSimPath, false), "finish: last walking subpath");
+        Check(!UfFinishCore.RouteShape(false, false, 0, 1, UfFinishCore.kSimPath, false), "finish: vehicle / boat / UFO subclass");
+        Check(!UfFinishCore.RouteShape(true, true, 0, 1, UfFinishCore.kSimPath, false), "finish: already killed");
+        Check(!UfFinishCore.RouteShape(true, false, 1, 1, UfFinishCore.kSimPath, false), "finish: slaves");
+        Check(!UfFinishCore.RouteShape(true, false, 0, 2, UfFinishCore.kSimPath, false), "finish: a portal / door subpath left");
+        Check(!UfFinishCore.RouteShape(true, false, 0, 0, UfFinishCore.kSimPath, false), "finish: no path");
+        Check(!UfFinishCore.RouteShape(true, false, 0, 1, 1348865362u, false), "finish: portal path");
+        Check(!UfFinishCore.RouteShape(true, false, 0, 1, UfFinishCore.kSimPath, true), "finish: an action queued after");
+        Check(!UfFinishCore.Denied(UfFinishCore.kTerrainGoHere) && UfPreCore.Denied(UfFinishCore.kTerrainGoHere), "finish: a townie's Go Here allowed (D denies it)");
+        Check(UfFinishCore.Denied("Sims3.Gameplay.Core.Terrain+GoHereWith") && UfFinishCore.Denied("NRaas.GoHereSpace.Interactions.GoHereEx")
+            && UfFinishCore.Denied("Sims3.Gameplay.Actors.Sim+GoJogging") && !UfFinishCore.Denied("Sims3.Gameplay.Objects.Seating.Chair+Sit"), "finish: deny list otherwise D's");
+        Check(UfFinishCore.Step(true, true, true, 10, 20) == UfFinishCore.kKeep, "finish: hold until the walk time");
+        Check(UfFinishCore.Step(true, true, true, 20, 20) == UfFinishCore.kFinish, "finish: walk time over");
+        Check(UfFinishCore.Step(false, true, true, 30, 20) == UfFinishCore.kGiveUp, "finish: native released (seen, expired)");
+        Check(UfFinishCore.Step(true, false, true, 30, 20) == UfFinishCore.kGiveUp, "finish: route action changed");
+        Check(UfFinishCore.Step(true, true, false, 30, 20) == UfFinishCore.kGiveUp, "finish: seen at the finish check");
+
         if (fails > 0) { Console.WriteLine("unseenfb selftest FAILED: " + fails); Environment.Exit(1); }
         Console.WriteLine("unseenfb selftest ok");
     }
