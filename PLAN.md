@@ -35,6 +35,8 @@ node tools/harness/hold.ts on "night 10-27 done"
 
 **sv-ufbd-* read 10-28:** FAILs = (a) repro setup `crowd_do`: no bench/chair on Recurve Strand / Pleasant Rest Graveyard (harness lot pick, not the fix); (b) D pre/arrive shortcut counters 0 in natural play (D helper routes never act, as known). Trip variants PASS. Nothing to rerun; drop pre/arrive/leave/split jobs or fix the seat pick Thursday.
 
+**KindDeadlines (Rodney 10-28):** hitch fix, so judge it by repro, not long natural pairs. `sv-kd-loop` 10-27 PASS but the off arm never hitched (max 264 ms, 0 >= 300): repro does not reproduce the own-job wait; fix it (longer no-path jobs / more Sims, check `sim waited ... behind an own job` >= 300 ms off) before any more KindDeadlines runs. Extra IP natural pairs cancelled.
+
 **Thursday (token reset):** read tonight + today's FAIL rows (preliminary only so far), then the build list below; merge + run the loop-breaker repros; release check; publish Friday. Other: Bitdefender false positive (issue #67) report sent 10-27 via the business form; re-scan VirusTotal ~10-30 and post on #67 (Emsisoft form returns 403, skipped).
 
 ## HANDOFF 2026-10-27 ~08:00 PHT: v0.2.0 release moved to FRIDAY 2026-10-30
