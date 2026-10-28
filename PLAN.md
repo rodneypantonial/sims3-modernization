@@ -41,6 +41,8 @@ node tools/harness/hold.ts on "night 10-27 done"
 
 **uf reruns 10-28:** `sv-ufb-overwatch` PASS. `sv-ufc-buildbuy` FAIL again (real): in the Buy-mode window `ufcTry_0=9`, `ufcTry_1=1`, `ufcFake_0=5` (want 0): C sites act out of live mode on a stale list. Cause (static 10-28): `unseenfbc.cpp` `kUfcListAgeMs` 3000 keeps the last live-mode list valid 3 s; in Build/Buy scripts pause, so `UfSitesPush` (UnseenFallbackSites.cs:78, pushes n=0 when not live) cannot run. Shortening the age would disarm the guard during long live hitches. Fix: clear the list on leaving live mode (ts3fixes has no state hook yet; or native: a Build/Buy tool-active / sim-paused check at the C sites). **Thursday, release blocker:** that fix; rebuild; rerun `sv-ufc-buildbuy` + `sv-ufc-farwalkers-loop` (~25 min). If not fixed by the release check: ship `[UnseenFallback] Sites=0` (A/B stay on).
 
+**Apex freeze report (10-28): solved, cause was an incompatibility with S3PP (Rodney), not ts3native + Apex.** Our static pass (Apex ObjMapFind is thread-safe) and 2 x 15 min repro with Apex 2.17.1 (no freeze) fit that. Stash "apex: RouteAsync Mode=0 when Apex ObjectLookupIndex on" is not needed: drop it.
+
 **Thursday (token reset):** read tonight + today's FAIL rows (preliminary only so far), then the build list below; merge + run the loop-breaker repros; release check; publish Friday. Other: Bitdefender false positive (issue #67) report sent 10-27 via the business form; re-scan VirusTotal ~10-30 and post on #67 (Emsisoft form returns 403, skipped).
 
 ## HANDOFF 2026-10-27 ~08:00 PHT: v0.2.0 release moved to FRIDAY 2026-10-30
