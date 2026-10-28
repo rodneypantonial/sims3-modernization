@@ -22,13 +22,13 @@ Routing release: fewer of the long "everyone stops" freezes when Sims plan their
 
 Cells: no fixes -> v0.1.5 -> **v0.2.0**.
 
-| | Sunset Valley | Isla Paradiso |
-|---|---|---|
-| freezes of 300 ms or longer, per 10 minutes | 13.7 -> 4.3 -> **6.8** | 93.9 -> 20.0 -> **13.2** |
-| sim iterations per second | 91.3 -> 73.2 -> **89.0** | 63.2 -> 65.8 -> **73.5** |
-| p99 sim step | 59 -> 67 -> **59 ms** | 168 -> 105 -> **107 ms** |
+| | Bridgeport | Sunset Valley | Isla Paradiso |
+|---|---|---|---|
+| freezes of 300 ms or longer, per 10 minutes | 4.8 -> 5.0 -> **0.0** | 13.7 -> 4.3 -> **5.8** | 93.9 -> 20.0 -> **13.1** |
+| sim iterations per second | 59.3 -> 56.9 -> n/a | 91.3 -> 73.2 -> **87.7** | 63.2 -> 65.8 -> **73.0** |
+| p99 sim step | 79 -> 79 -> **84 ms** | 59 -> 67 -> **57 ms** | 168 -> 105 -> **107 ms** |
 
-v0.2.0 numbers are the mean of several loads (Isla Paradiso 8, Sunset Valley 3); v0.1.5 and no-fixes are one load each, so small differences are within noise. Bridgeport was not re-measured for this release.
+v0.2.0 numbers are the mean of several loads (Isla Paradiso 9, Sunset Valley 4, Bridgeport 1); v0.1.5 and no-fixes are one load each, so small differences are within noise. The Bridgeport v0.2.0 load ran with our profiler's samplers on, which slow the game, so its speed is left out.
 
 ### Good to know
 
