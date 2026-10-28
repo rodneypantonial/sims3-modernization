@@ -62,6 +62,7 @@ namespace Ts3Fixes
                     first = false;
                     lines++;
                 }
+                try { PlayStuckCheck(); } catch (Exception) { }
                 Simulator.Sleep(0);
             }
         }
@@ -75,6 +76,72 @@ namespace Ts3Fixes
             sPlayHooksTried = true;
             try { Patch(typeof(PlayFlowModel), "PlayExisting", new Type[] { typeof(ulong) }, typeof(PlayHooks), "PlayExistingHook", "PlayExistingOrig"); } catch (Exception) { }
             try { Patch(typeof(PlayFlowModel), "PlayBinHousehold", new Type[] { typeof(Sims3.UI.GameEntry.IExportBinContents), typeof(ulong), typeof(bool) }, typeof(PlayHooks), "PlayBinHook", "PlayBinOrig"); } catch (Exception) { }
+            // the picker's Play arrow: EnableNavButtons(false), then a OneShotFunctionTask(PlayGame) that calls PlayExisting
+            try { Patch(typeof(Sims3.UI.GameEntry.PlayFlowInstructions), "EnableNavButtons", new Type[] { typeof(bool) }, typeof(PlayUiHooks), "EnableHook", "EnableOrig"); } catch (Exception) { }
+            try
+            {
+                Type flow = typeof(Sims3.UI.GameEntry.PlayFlowController).Assembly.GetType("Sims3.UI.GameEntry.PlayFlowInWorldFlow");
+                if (flow != null) Patch(flow, "PlayGame", Type.EmptyTypes, typeof(PlayUiHooks), "PlayGameHook", "PlayGameOrig");
+            }
+            catch (Exception) { }
+        }
+
+        // the Play arrow grays the nav buttons and queues PlayGame; reports (v0.2.0-v0.2.4) show PlayExisting never called
+        static int sNavOffAt;          // TickCount when the picker's nav buttons went off, 0 = on
+        static bool sPlayGameRan;
+
+        static string ChosenLot(out ulong lotId)
+        {
+            lotId = ulong.MaxValue;
+            try
+            {
+                object flow = Sims3.UI.GameEntry.PlayFlowController.Singleton != null ? Sims3.UI.GameEntry.PlayFlowController.Singleton.InWorldFlow : null;
+                if (flow == null) return "no in-world flow";
+                System.Reflection.FieldInfo fi = flow.GetType().GetField("mChosenLotInfo", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Sims3.UI.GameEntry.UIBinInfo info = fi != null ? fi.GetValue(flow) as Sims3.UI.GameEntry.UIBinInfo : null;
+                if (info == null) return "no chosen lot";
+                lotId = info.LotId;
+                return "lot " + info.LotId + ", household " + info.HouseholdName + " (" + info.HouseholdId + ")";
+            }
+            catch (Exception e) { return "chosen lot unreadable: " + e.GetType().Name; }
+        }
+
+        // ActionWatch calls this every frame: Play pressed (buttons off) but PlayGame never ran for 10 s -> log, start the
+        // chosen family ourselves and turn the buttons back on
+        static void PlayStuckCheck()
+        {
+            if (sNavOffAt == 0 || sPlayGameRan || !GameStates.IsPlayFlowState || unchecked(System.Environment.TickCount - sNavOffAt) < 10000) return;
+            sNavOffAt = 0;
+            ulong lotId;
+            string chosen = ChosenLot(out lotId);
+            DiagLine("play: PlayGame never ran 10 s after the buttons went off (" + chosen + "); starting the family directly");
+            try { if (lotId != ulong.MaxValue && PlayFlowModel.Singleton != null) PlayFlowModel.Singleton.PlayExisting(lotId); }
+            catch (Exception e) { DiagLine("play: direct start threw " + e.GetType().Name + ": " + e.Message); }
+            try { if (Sims3.UI.GameEntry.PlayFlowInstructions.Singleton != null) Sims3.UI.GameEntry.PlayFlowInstructions.Singleton.EnableNavButtons(true); } catch (Exception) { }
+        }
+
+        public class PlayUiHooks
+        {
+            public void EnableHook(bool enable)
+            {
+                if (GameStates.IsPlayFlowState)
+                {
+                    DiagLine("play: picker buttons " + (enable ? "on" : "off"));
+                    if (!enable) { sNavOffAt = System.Environment.TickCount; if (sNavOffAt == 0) sNavOffAt = 1; sPlayGameRan = false; }
+                    else sNavOffAt = 0;
+                }
+                EnableOrig(enable);
+            }
+            public void EnableOrig(bool enable) { }
+            public void PlayGameHook()
+            {
+                sPlayGameRan = true;
+                ulong lotId;
+                DiagLine("play: PlayGame task ran, picker state " + GameStates.IsPlayFlowState + ", " + ChosenLot(out lotId));
+                try { PlayGameOrig(); DiagLine("play: PlayGame returned"); }
+                catch (Exception e) { DiagLine("play: PlayGame threw " + e.GetType().Name + ": " + e.Message); throw; }
+            }
+            public void PlayGameOrig() { }
         }
 
         public class PlayHooks
