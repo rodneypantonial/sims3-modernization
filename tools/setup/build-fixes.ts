@@ -91,7 +91,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenFallbackStuck value="True" />
     <kUnseenFallbackPlan value="True" />
     <kUnseenFallbackTeleport value="True" />
-    <kUnseenFallbackSites value="True" />
+    <kUnseenFallbackSites value="False" />
     <kUnseenFallbackPre value="True" />
     <kUnseenFallbackArrive value="True" />
     <kUnseenFallbackLeave value="True" />
