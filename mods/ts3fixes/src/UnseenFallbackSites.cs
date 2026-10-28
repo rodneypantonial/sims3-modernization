@@ -47,7 +47,10 @@ namespace Ts3Fixes
                     last = now;
                     try { if (ShortcutOn("unseenfbsites") && !UfSitesPush(now)) return; } catch (Exception) { return; }
                 }
-                uint sleep = UnseenFallbackCore.SitesSleepTicks(t - ticks, unchecked(now - wake), unchecked(last + UnseenFallbackCore.kPushMs - now));
+                // leaving live mode pauses the clock (LiveModeState.Shutdown), so a tick sleep would never wake and the last live
+                // list would stay fresh in Build/Buy for ts3native's 3 s age: yield per frame there so the empty list goes out
+                bool live = GameStates.IsLiveState && !GameStates.IsTravelling && !GameStates.IsWorldShuttingDown;
+                uint sleep = !live ? 0u : UnseenFallbackCore.SitesSleepTicks(t - ticks, unchecked(now - wake), unchecked(last + UnseenFallbackCore.kPushMs - now));
                 ticks = t;
                 wake = now;
                 Simulator.Sleep(sleep);
