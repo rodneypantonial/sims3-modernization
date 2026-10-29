@@ -166,6 +166,18 @@ Out of scope by the brief: `UpdateSimFootprint` and destroy (they write).
 
 **Risks.** (1) A frozen agent's stop completing on its next pass, and `SetPosition` after it holding (no snap-back by the off-screen body), are [inferred]: the first loop job's `MovedSims` positions vs the Sims' positions a few ticks later show it. (2) Walk-by encounters and anything on the way are skipped (accepted for unseen pairs, as D). (3) A held Sim stands for up to its walk time on its path; another unseen walker's avoidance steers round it (as round any standing Sim). (4) The walk speed is D's constant. (5) Ends inside a footprint (`IsPointRoutable` false) are not finished; if they are common, `_no_spot` shows it.
 
+#### 3.4.3 Build/Buy drops the list (ts3native 0.36.111, `unseenfbc.cpp` `UfcFresh`; selftest, not run)
+
+**Bug.** `sv-ufc-buildbuy` (uf reruns 10-28) failed: in the Buy-mode window `ufcTry_0=9`, `ufcTry_1=1`, `ufcFake_0=5` (want 0). The C sites acted out of live mode on the last live-mode list: `kUfcListAgeMs` (3 s) keeps a list valid, and in Build/Buy scripts pause, so `UfSitesPush` cannot push the empty out-of-live list. Shortening the age would disarm the guard during long live hitches (no pushes while the sim thread is stuck), so the age stays.
+
+**Fix (native, no script).** `UfcFresh` (used by every list ask: `UfcListed` for C1-C4, FinishWalk's `UfwOnBusy` and `UfwExpired`) first reads the routing world's own build/buy byte `world+0x97B` through the job lock (`g_async.lock` = `world+0x918`). Set = the list is dropped (`n` 0, stamp 0, `ufcList` 0) and nothing is listed: no try, no fake, FinishWalk holds expire (the Sims walk on). After the exit nothing acts until ts3fixes pushes a fresh live-mode list. In live mode the byte is 0 and behaviour is unchanged. Log line `unseen fallback sites:` gains `lists dropped in build/buy N` (no counter slot: v139 is full).
+
+**Address [verified raw bytes, 1.67 exe].** `RoutingWorld_OnMessage 0x835300`: message `0x4E11976` (Build/Buy enter) stores 1 at `0x835818`; `0x4E119BB` (exit) stores 0 at `0x8357FB`; `RoutingSystem_OnExitBuildBuy 0x835240` starts with `cmp byte [esi+0x97B],0` (also in routegate's byte table). That the object is the world of `g_rgLock` is [inferred] from the shared offsets (`+0x974`, `+0x983`, `+0x8BC`), ledger §381.
+
+**Not covered.** Edit Town and CAS do not write the byte [inferred]; there the 3 s age still applies (the sites need a busy route job; none was seen there so far).
+
+**Tests.** `TestUnseenFallbackSites` §1: a fresh list with the byte set lists nothing, is dropped once, stays empty after the byte clears until the next push; §2: C1 in Build/Buy with a fresh list = the game's call, no take, no fake. Game check: rerun `sv-ufc-buildbuy` + `sv-ufc-farwalkers-loop` with `[UnseenFallback] Sites=1` (release default stays `Sites=0` until both pass).
+
 ### 3.5 D: pre-emptive teleport (Rodney's idea; built 2026-10-26 as `unseenfbpre`, off, not run: §3.5.1)
 
 When an unseen Sim (§2) in live mode starts a route whose goal is on a lot and also unseen, plan nothing: wait the time the walk would take, then place the Sim at the route's goal and let the interaction go on. Unlike §3.2 (recovery after a cut plan) this removes the plan itself, so it removes route jobs too.
