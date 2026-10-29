@@ -166,6 +166,21 @@ namespace Ts3Fixes
         static List<InteractionObjectPair> sNoPostureList;  // the worker's answer when it aborts on an unfilled posture list
         static MethodInfo mCanAnyMeta, mCanFullMeta;
 
+        // Localization.LocalizeString shims, installed first in Fixes.Apply (after the TaskCount hook): anything that localizes
+        // a string before ApplyAutShadow compiles them, and Patch refuses a compiled method (0.36.106: the (String,Object[])
+        // and (Boolean,String,Object[]) overloads were refused in every job, so Modes 1/2 stayed off). Inert until the
+        // switch is on: the hooks call the original unless on the worker or inside a reference run.
+        static readonly List<string> sLocFailed = new List<string>();
+        static bool sLocOk;
+        internal static void ApplyAutShadowLocHooks()
+        {
+            sLocOk = Hook(sLocFailed, typeof(Localization), "LocalizeString", new Type[] { typeof(ulong) }, typeof(AutLocHook), "KeyHook", "KeyOrig")
+                & Hook(sLocFailed, typeof(Localization), "LocalizeString", new Type[] { typeof(string), typeof(object[]) }, typeof(AutLocHook), "StrHook", "StrOrig")
+                & Hook(sLocFailed, typeof(Localization), "LocalizeString", new Type[] { typeof(bool), typeof(string), typeof(object[]) }, typeof(AutLocHook), "FemHook", "FemOrig")
+                & Hook(sLocFailed, typeof(Localization), "LocalizeString", new Type[] { typeof(bool[]), typeof(string), typeof(object[]) }, typeof(AutLocHook), "FemsHook", "FemsOrig");
+            if (!sLocOk) AppliedLog().Add("AutShadow: LocalizeString compiled before ts3fixes loaded (another mod or the game localized first)");
+        }
+
         static void ApplyAutShadow()
         {
             const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -190,13 +205,10 @@ namespace Ts3Fixes
             // Worker shims: Modes 1/2 need every one (TryRequest refuses them otherwise); Mode 0 (count only) runs no managed
             // code off the sim thread and needs none. docs/51 §188: one failed shim used to keep MetaHook out as well, which
             // silenced the requests and the ledger scope with no line saying which patch failed.
-            List<string> failed = new List<string>();
+            List<string> failed = new List<string>(sLocFailed);
             bool ok = Hook(failed, typeof(Sim), "IsAllowedInRoom", new Type[] { typeof(ulong), typeof(int) }, typeof(AutRoomHook), "AllowedHook", "AllowedOrig")
                 & Hook(failed, typeof(Sim), "get_NumSimsDoingGardening", null, typeof(AutGardenHook), "GardenHook", "GardenOrig")
-                & Hook(failed, typeof(Localization), "LocalizeString", new Type[] { typeof(ulong) }, typeof(AutLocHook), "KeyHook", "KeyOrig")
-                & Hook(failed, typeof(Localization), "LocalizeString", new Type[] { typeof(string), typeof(object[]) }, typeof(AutLocHook), "StrHook", "StrOrig")
-                & Hook(failed, typeof(Localization), "LocalizeString", new Type[] { typeof(bool), typeof(string), typeof(object[]) }, typeof(AutLocHook), "FemHook", "FemOrig")
-                & Hook(failed, typeof(Localization), "LocalizeString", new Type[] { typeof(bool[]), typeof(string), typeof(object[]) }, typeof(AutLocHook), "FemsHook", "FemsOrig")
+                & sLocOk
                 & Hook(failed, typeof(OnlineDatingManager), "DidSimsMeetOnline", new Type[] { typeof(ulong), typeof(ulong) }, typeof(AutDatingHook), "MetHook", "MetOrig")
                 & Hook(failed, typeof(MetaAutonomyTuning), "GetSimCountForVenueWithCustomDesireFunction", null, typeof(AutDesireHook), "DesireHook", "DesireOrig")
                 & Hook(failed, typeof(Punishment), "GetPunishmentManagerFromSim", new Type[] { typeof(Sim) }, typeof(AutPunishHook), "PunishHook", "PunishOrig")
@@ -332,13 +344,31 @@ namespace Ts3Fixes
 
         // docs/104 L3: MonoMethod+0x08 (klass) equals the declaring class, read as MonoType.data.klass from TypeHandle.Value
         // [inferred layout; checked below against our own method and our own patch before any verdict is trusted].
+        // MethodInfo.DeclaringType comes from MonoMethod.klass itself (IL: MonoMethod.get_DeclaringType calls the
+        // MonoMethodInfo.get_method_info internal call [verified]; it fills the parent from method->klass [inferred, Mono
+        // 1.2 source]), so after a header swap DeclaringType names the swapped-in class and the klass compare alone always
+        // passed: the self-check's patched CalculateScore looked unswapped (0.36.106, every shadow job off, docs/67). A
+        // method is also required to be one of its declaring class's own MonoMethods: a swapped header points klass at a
+        // class whose method table does not hold this MonoMethod.
         // shortcut: methods of generic classes pass unchecked (an inflated method's klass is the inflated class); add an
         // inflated-class compare if a generic base's Test ever matters.
         static bool L3Ok(MethodBase m)
         {
             Type d = m.DeclaringType;
             if (d == null || d.IsGenericType) return true;
-            return KlassOf(m) == Marshal.ReadIntPtr(d.TypeHandle.Value);
+            return KlassOf(m) == Marshal.ReadIntPtr(d.TypeHandle.Value) && OwnHandles(d).ContainsKey(m.MethodHandle.Value);
+        }
+        static readonly Dictionary<Type, Dictionary<IntPtr, bool>> sOwnHandles = new Dictionary<Type, Dictionary<IntPtr, bool>>();
+        static Dictionary<IntPtr, bool> OwnHandles(Type d)
+        {
+            Dictionary<IntPtr, bool> h;
+            if (sOwnHandles.TryGetValue(d, out h)) return h;
+            const BindingFlags own = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            h = new Dictionary<IntPtr, bool>();
+            foreach (MethodInfo x in d.GetMethods(own)) h[x.MethodHandle.Value] = true;
+            foreach (ConstructorInfo x in d.GetConstructors(own)) h[x.MethodHandle.Value] = true;
+            sOwnHandles[d] = h;
+            return h;
         }
         static IntPtr KlassOf(MethodBase m) { return Marshal.ReadIntPtr(new IntPtr(m.MethodHandle.Value.ToInt32() + 8)); }
 
@@ -382,9 +412,12 @@ namespace Ts3Fixes
         static bool GuardSweep()
         {
             const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic;
-            if (!L3Ok(typeof(Fixes).GetMethod("AutFinish", st)) || (sCalcPatched && L3Ok(typeof(AutonomyT).GetMethod("CalculateScore", new Type[] { typeof(InteractionObjectPair) }))))
+            bool ownOk = L3Ok(typeof(Fixes).GetMethod("AutFinish", st));
+            bool calcSeen = !sCalcPatched || !L3Ok(typeof(AutonomyT).GetMethod("CalculateScore", new Type[] { typeof(InteractionObjectPair) }));
+            if (!ownOk || !calcSeen)
             {
-                AppliedLog().Add("AutShadow: off for the session: L3 klass self-check failed");
+                AppliedLog().Add("AutShadow: off for the session: L3 klass self-check failed (" + (ownOk ? "" : "own method AutFinish reads as swapped; ")
+                    + (calcSeen ? "" : "our patched Autonomy.CalculateScore reads as unswapped") + ")");
                 sSessionOff = true;
                 return false;
             }

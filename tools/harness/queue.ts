@@ -317,6 +317,18 @@ export function parseQueue(json: unknown): Job[] {
 export const fixesApplied = (applied: unknown): string[] => (Array.isArray(applied) ? applied.map(String) : [])
   .filter(l => /^Aut(Shadow|Ledger)\b/.test(l) || (/^[\w.+]+\.\w+: /.test(l) && !/: ok$/.test(l))).slice(0, 40);
 
+// shadow jobs ([AutShadow] Enabled=1 and the autshadow switch on): a job without cuts or snapshot entries, or with ts3fixes
+// "off for the session", measured nothing (mono-cost2 2026-10-29: four shadow jobs PASSED with cuts 0 entries 0, docs/67)
+export function shadowFails(ini: Record<string, unknown>, fixesOn: string | undefined, c0: any, c1: any, applied: string[]): string[] {
+  if (!Number(ini['AutShadow.Enabled']) || !/\bautshadow\b/.test(fixesOn ?? '')) return [];
+  const out: string[] = [], a = c1?.autshadow ?? {};
+  const cuts = Number(a.cuts ?? 0) - Number(c0?.autshadow?.cuts ?? 0), entries = Number(a.entries ?? 0);
+  if (!(cuts > 0) || !(entries > 0)) out.push(`[AutShadow] no data: cuts ${cuts}, entries ${entries}`);
+  const off = applied.find(l => /^AutShadow: off for the session/.test(l));
+  if (off) out.push(off);
+  return out;
+}
+
 // ---- worldimage (docs/123 §8.6): capture job pieces
 const GAME_COPY = join(ROOT, 'game-copy');
 export const underGameCopy = (p: string) => normalize(resolve(ROOT, p)).toLowerCase().startsWith(normalize(GAME_COPY).toLowerCase() + sep);
@@ -1084,6 +1096,15 @@ if (values['self-check']) {
     'AutLedger: ts3native Ledger=0 this load (off)', 'TooltipManager.Simulate at patch time: not started', 'Autonomy.CalculateScore: ok']),
     ['Localization.LocalizeString: already compiled', 'AutShadow: game assemblies = accepted set 1', 'AutLedger: ts3native Ledger=0 this load (off)']);
   assert.deepEqual(fixesApplied(null), []);
+  {  // shadowFails: only shadow jobs, zero cuts/entries and session-off lines fail
+    const on = { 'AutShadow.Enabled': 1 }, good = { autshadow: { cuts: 40, entries: 900 } };
+    assert.deepEqual(shadowFails(on, 'autshadow', { autshadow: { cuts: 0 } }, good, ['AutShadow: game assemblies = accepted set 1']), []);
+    assert.deepEqual(shadowFails({}, 'autshadow', {}, {}, []), []);
+    assert.deepEqual(shadowFails(on, 'autledger', {}, {}, []), []);
+    assert.deepEqual(shadowFails(on, 'x,autshadow', { autshadow: { cuts: 0 } }, { autshadow: { cuts: 0, entries: 0 } }, ['AutShadow: off for the session: L3 klass self-check failed']),
+      ['[AutShadow] no data: cuts 0, entries 0', 'AutShadow: off for the session: L3 klass self-check failed']);
+    assert.deepEqual(shadowFails(on, 'autshadow', { autshadow: { cuts: 5 } }, { autshadow: { cuts: 5, entries: 10 } }, []), ['[AutShadow] no data: cuts 0, entries 10']);
+  }
   assert.equal(g11Gate('Baseline-IP', 31.2), 'G11 go (IP needs >= 30 ms/s)');
   assert.equal(g11Gate('Baseline-IP.sims3', 29), 'G11 stop (IP needs >= 30 ms/s)');
   assert.equal(g11Gate('Baseline-BP', 15), 'G11 go (BP needs >= 15 ms/s)');
@@ -2070,6 +2091,7 @@ for (const [n, j] of jobs.entries()) {
     if (c1?.autshadow || /\baut/.test(j.run.profile?.fixesOn ?? '')) {
       row.fixesApplied = fixesApplied((await agent('patches'))?.result?.applied);
       log(`${j.id}: ts3fixes.applied: ${row.fixesApplied.join(' | ') || '(no AutShadow/AutLedger or refused-patch lines)'}`);
+      for (const f of shadowFails(rowIni(j), j.run.profile?.fixesOn, c0, c1, row.fixesApplied)) { row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f; }
     }
     row.counters ={ before: pickCounters(c0, sections), after: pickCounters(c1, sections) };
     row.counters.delta = delta(row.counters.before, row.counters.after);

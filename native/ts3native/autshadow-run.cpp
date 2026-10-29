@@ -332,7 +332,7 @@ static void __cdecl AsIcSetRefs(void* empty, void* fmtExc) {
     if (empty) ts3native_autshadow.rooted |= 4;
     if (fmtExc) ts3native_autshadow.rooted |= 8;
 }
-// MonoString {vtable, sync, length, UTF-16} [inferred Mono 1.x layout, as AsStrKey]: one line to autshadow.jsonl
+// EA's MonoString {vtable, length, UTF-16 at +8} [verified, as AsStrKey]: one line to autshadow.jsonl
 static void __cdecl AsIcLog(const DWORD* s) {
     Ts3nAutShadow& k = ts3native_autshadow;
     if (!s || k.logLines >= 100000) return;
@@ -341,9 +341,9 @@ static void __cdecl AsIcLog(const DWORD* s) {
         g_asJsonl = CreateFileW(g_asJsonlPath, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
         if (g_asJsonl == INVALID_HANDLE_VALUE) { g_asJsonlPath[0] = 0; return; }
     }
-    const LONG len = (LONG)s[2];
+    const LONG len = (LONG)s[1];
     char buf[4096];
-    int n = len > 0 && len < 1300 ? WideCharToMultiByte(CP_UTF8, 0, (const wchar_t*)(s + 3), len, buf, sizeof(buf) - 2, NULL, NULL) : 0;
+    int n = len > 0 && len < 1300 ? WideCharToMultiByte(CP_UTF8, 0, (const wchar_t*)(s + 2), len, buf, sizeof(buf) - 2, NULL, NULL) : 0;
     if (n <= 0) return;
     buf[n++] = '\n';
     DWORD w;

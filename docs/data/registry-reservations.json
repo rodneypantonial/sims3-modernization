@@ -907,6 +907,16 @@
       "what": "MonoThread P4 stale frame global breaks RouteAsync CanYield",
       "at": "2026-10-29T04:38:49.699Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-378",
+      "kind": "ledger",
+      "from": 378,
+      "to": 378,
+      "by": "sims-3-modernization",
+      "what": "AutShadow L3 self-check and EA MonoString layout (mono-cost2 crash)",
+      "at": "2026-10-29T06:26:17.531Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

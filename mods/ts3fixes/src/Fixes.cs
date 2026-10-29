@@ -38,6 +38,7 @@ namespace Ts3Fixes
             AppDomain.CurrentDomain.SetData("ts3fixes.applied", new List<object>());
             PatchCounters();
             ApplyTaskCountHook();  // first: the setter must not have run yet
+            ApplyAutShadowLocHooks();  // next: any localized string before ApplyAutShadow compiles them (inert while autshadow is off)
             Patch(typeof(GoHome), "Run", typeof(GoHomeHook), "RunHook", "RunOrig");
             Patch(typeof(RabbitHole), "RouteNearEntranceAndEnterRabbitHole", typeof(RabbitHoleHook), "EnterHook", "EnterOrig");
             Patch(typeof(VisitCommunityLot), "Run", typeof(VisitCommunityLotHook), "RunHook", "RunOrig");

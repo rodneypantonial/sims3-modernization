@@ -39,7 +39,8 @@ static AsU64 __cdecl AfLotLoc(float x, float, float z, DWORD* out, DWORD room) {
     out[0] = (DWORD)(int)x, out[1] = (DWORD)(int)z, out[2] = room;
     return 0x700000000ull + (DWORD)(int)x / 10;
 }
-struct AsFakeStr { DWORD vt, sync; LONG len; wchar_t c[16]; };
+// EA's MonoString {vtable, length, UTF-16 chars at +8} (mono_string_new_size 0xEA3FB3, docs/67): no sync word
+struct AsFakeStr { DWORD vt; LONG len; wchar_t c[16]; };
 // like 0x741230: the out is written only when the option exists (odd length here)
 static char __cdecl AfOption(const AsFakeStr* s, DWORD* out) { if (s->len & 1) *out = (DWORD)s->len * 3 + s->c[0]; return (char)(s->len & 1); }
 // fake MT (stands for 0x4FA990 / 0x4FAA70: same this-relative thiscall contract, a simpler generator)
@@ -147,7 +148,7 @@ static char __cdecl AfObjReg(DWORD id, void* fn, LONG prio) {
 }
 
 static AsFakeStr AfStr(const wchar_t* s) {
-    AsFakeStr r = {0x51, 0, (LONG)wcslen(s), {0}};
+    AsFakeStr r = {0x51, (LONG)wcslen(s), {0}};
     wcscpy_s(r.c, s);
     return r;
 }

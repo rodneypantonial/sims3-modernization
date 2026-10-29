@@ -294,13 +294,22 @@ static void AsReindex(AsTab& t) {
     for (int i = 0; i < t.n; i++) AsIndexAdd(t, i);
 }
 
-// MonoString {vtable, sync, int length, UTF-16 chars} (Mono 1.x layout [inferred]): keyed by content, not identity.
+// EA's MonoString {vtable, int length at +4, UTF-16 chars at +8} [verified: mono_string_new_size 0xEA3FB3 stores the
+// vtable at +0 and the length at +4, the terminator at +8 + 2*len; the 0.36.106 crash, docs/67 §24, read +8 as
+// the length]. Keyed by content, not identity. A length past kAsStrMax is no string of ours: returns 0, the caller does
+// not key the call (a memo key of 0 would answer another option).
 // shortcut: a 32-bit content hash stands for the string; a collision would answer a different option's memo (none seen
 // offline), upgrade to the full content if the memo ever holds long keys
+static const LONG kAsStrMax = 4096;
+static volatile LONG g_asBadStrLogged;
 static DWORD AsStrKey(DWORD s) {
-    if (!s) return 0;
-    const LONG len = *(const LONG*)(uintptr_t)(s + 8);
-    const u8* c = (const u8*)(uintptr_t)(s + 12);
+    if (!s) return 1;  // null string: its own key, never 0
+    const LONG len = *(const LONG*)(uintptr_t)(s + 4);
+    if (len < 0 || len > kAsStrMax) {
+        if (!InterlockedExchange(&g_asBadStrLogged, 1)) Log("AutShadow: string argument 0x%08X with length %ld not keyed (once)", s, len);
+        return 0;
+    }
+    const u8* c = (const u8*)(uintptr_t)(s + 8);
     DWORD h = 0x811C9DC5u ^ (DWORD)len;
     for (LONG i = 0; i < len * 2; i++) { h ^= c[i]; h *= 0x1000193u; }
     return h | 1;
@@ -316,7 +325,10 @@ static int AsKeyOf(const AsDesc& d, const DWORD* args, DWORD* key) {
     for (int i = 0; i < d.nArg && n < AS_KEY; i++) {
         int j = 0;
         while (j < d.nOut && d.outIdx[j] != i) j++;
-        if (j == d.nOut) key[n++] = (d.strMask >> i) & 1 ? AsStrKey(a[i]) : a[i];
+        if (j == d.nOut) {
+            if (!((d.strMask >> i) & 1)) key[n++] = a[i];
+            else if (!(key[n++] = AsStrKey(a[i]))) return -1;  // not a string we can key: no memo row, no answer
+        }
         else if (d.owner == AO_MEMO)
             for (int q = 0; q < d.outSz[j] / 4 && n < AS_KEY; q++) key[n++] = ((const DWORD*)(uintptr_t)a[i])[q];
     }
@@ -508,6 +520,7 @@ static int AsWorkerAnswer(DWORD idx, DWORD* args, AsRet* r) {
     AsTab& t = g_as->v[v];
     DWORD key[AS_KEY];
     const int n = AsKeyOf(*d, args, key);
+    if (n < 0) { AsAbort(d->reason, idx); return fp; }
     const int i = AsFind(t, (int)idx, key, n);
     if (i < 0 || (t.e[i].flags & AE_NOPAY)) {
         InterlockedIncrement(&k.workerMisses);
@@ -551,6 +564,7 @@ static int AsSimMemo(DWORD idx, DWORD* args, AsRet* r) {
     DWORD key[AS_KEY];
     const int n = AsKeyOf(d, args, key);  // before the call: out in-values are part of the key
     AsCallRaw(g_asOrig[idx], args, d.nArg + (d.kind == AK_STRUCT), r, fp);
+    if (n < 0) return fp;  // unkeyable string: the game's answer, nothing recorded
     int i = AsFind(g_as->m, (int)idx, key, n);
     if (i < 0 && (i = AsInsert((int)idx, key, n, 0)) >= 0) ts3native_autshadow.memoRecords++;
     if (i >= 0) {
