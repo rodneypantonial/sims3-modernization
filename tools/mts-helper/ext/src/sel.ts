@@ -90,6 +90,21 @@ const mtsSel = {
     };
   },
 
+  /** Download page file list: getfile links on modthesims.info / chii.modthesims.info, name = link text.
+   *  TODO(live): written from the getfile.php?file=<id> link form; check the file table once logged in. */
+  getfiles(html: string) {
+    const seen = new Set<string>();
+    const out: { file: string; name: string; url: string }[] = [];
+    for (const m of html.matchAll(/href=["']((?:https:\/\/(?:chii\.)?modthesims\.info)?\/getfile\.php\?file=(\d+)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/g)) {
+      const name = text(m[3]).replace(/\s+/g, ' ').trim();
+      if (!name || seen.has(m[2])) continue;
+      seen.add(m[2]);
+      const url = decode(m[1]);
+      out.push({ file: m[2], name, url: url.startsWith('/') ? `https://modthesims.info${url}` : url });
+    }
+    return out;
+  },
+
   /** Comments in the download's chat view (showthread.php?t=<id>&chat=1) [verified page 1]. The page parameter
    *  (&page=N) and the page links are vBulletin defaults: TODO(live) on a download with more than one page. */
   comments(html: string) {

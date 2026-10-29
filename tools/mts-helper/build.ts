@@ -7,7 +7,8 @@
 //   node tools/mts-helper/build.ts --self-check  build into a temp dir, check the manifest's files exist, and scan the
 //                                                sources for the hard rules (README "Rules"): content scripts never
 //                                                submit, click, POST, read cookies or tokens; the worker and poller
-//                                                only talk to 127.0.0.1; the manifest only reaches the MTS hosts.
+//                                                only talk to 127.0.0.1; the manifest only reaches the MTS hosts;
+//                                                downloads only from bg.ts, only getfile links on MTS hosts.
 // Node >= 22.18, zero dependencies.
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
@@ -118,7 +119,14 @@ export function audit(): string[] {
   }
   const man = JSON.parse(readFileSync(join(HERE, 'ext', 'manifest.json'), 'utf8'));
   const perms = [...man.permissions, ...man.host_permissions];
-  if (perms.some((p: string) => !['storage', 'offscreen', 'http://127.0.0.1/*'].includes(p))) bad.push(`manifest: extra permission in ${perms.join(', ')}`);
+  if (perms.some((p: string) => !['storage', 'offscreen', 'downloads', 'http://127.0.0.1/*'].includes(p))) bad.push(`manifest: extra permission in ${perms.join(', ')}`);
+  // downloads: only bg.ts, one chrome.downloads.download call, no prompt, behind the getfile-on-MTS-hosts check and a live job
+  for (const f of ['sel.ts', 'job.ts', 'wizard-main.ts', 'poll.ts', 'options.ts']) if (/chrome\.downloads/.test(code(f))) bad.push(`${f}: uses chrome.downloads`);
+  const bg = code('bg.ts'), calls = [...bg.matchAll(/chrome\.downloads\.download\(/g)].length;
+  if (calls > 1) bad.push(`bg.ts: ${calls} chrome.downloads.download calls (1 allowed)`);
+  if (calls && !(/saveAs: false/.test(bg) && /if \(!isGetfile\(m\.url\)\) return/.test(bg) && /job\.cmd !== 'download-files'/.test(bg)
+    && /FILE_HOSTS = \['modthesims\.info', 'chii\.modthesims\.info'\]/.test(bg) && /pathname === '\/getfile\.php'/.test(bg)))
+    bad.push('bg.ts: chrome.downloads.download without the getfile/MTS host/live job checks or with a save prompt');
   for (const cs of man.content_scripts) for (const m of cs.matches) if (!/^https:\/\/(wizard\.)?modthesims\.info\/\*$/.test(m)) bad.push(`manifest: content script on ${m}`);
   if (man.externally_connectable || man.web_accessible_resources) bad.push('manifest: exposes the extension to web pages');
   return bad;

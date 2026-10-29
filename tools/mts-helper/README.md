@@ -1,12 +1,12 @@
 # MTS helper
 
-A Chrome extension plus a command line for working with ModTheSims (modthesims.info) from this repo: check the login, search downloads and forums, read a download's stats and comments, list your own uploads, read your private messages, and prepare (never send) comments, replies, PMs, contact messages and upload-wizard drafts. Site map: `docs/mts-site-map.md`.
+A Chrome extension plus a command line for working with ModTheSims (modthesims.info) from this repo: check the login, search downloads and forums, read a download's stats and comments, list your own uploads, read your private messages, download a mod's files into your Downloads folder (one file at a time, slowly), list the Most Downloaded game mods, and prepare (never send) comments, replies, PMs, contact messages and upload-wizard drafts. Site map: `docs/mts-site-map.md`.
 
 ## Rules (enforced in code)
 
 - **Your own browser only.** Jobs run in your own logged-in Chrome profile. The helper never logs in, never stores or logs passwords, cookies or `securitytoken` values, and has no `cookies` permission.
-- **Talks to three places only:** `modthesims.info`, `wizard.modthesims.info` (content scripts, in the tab) and the CLI on `127.0.0.1`. The service worker and the poller talk to `127.0.0.1` only.
-- **Reads on demand, human pacing.** Nothing polls the site in the background. A job starts only when you run a command; one job at a time (lock file), at least ~3 s between site requests (plus jitter), at most 5 comment pages per command.
+- **Talks to three places only:** `modthesims.info`, `wizard.modthesims.info` (content scripts, in the tab) and the CLI on `127.0.0.1`. The service worker and the poller talk to `127.0.0.1` only. The one exception: `download-files` has the worker start Chrome's own download (the `downloads` permission) of a `getfile.php?file=<n>` link on `modthesims.info` or `chii.modthesims.info`, only for a live `download-files` job, never with a save prompt, into `Downloads/mts-compat/<download id>/` (`build.ts --self-check` checks that this is the only download call and that the checks stay in front of it).
+- **Reads on demand, human pacing.** Nothing polls the site in the background. A job starts only when you run a command; one job at a time (lock file), at least ~3 s between site requests (plus jitter), at most 5 comment pages per command; files at least 30 s apart, list items at least 60 s apart, stop at the first error.
 - **Writes are never sent automatically.** Draft commands open the site's own form in a visible tab, fill it, outline the filled fields and stop. You read it and press the site's button yourself. The CLI has no send command, and the content scripts contain no submit, click or POST (checked by `node tools/mts-helper/build.ts --self-check`).
 
 The extension's local poller asks `127.0.0.1:47831` once a second for a job offer from the CLI. That is a local connection, never a request to MTS.
@@ -37,7 +37,14 @@ node tools/mts-helper/cli/mts.ts draft reply <thread or post url|thread id> --fi
 node tools/mts-helper/cli/mts.ts draft pm --to <name> --title <title> --file text.txt
 node tools/mts-helper/cli/mts.ts draft contact --subject <subject> --file text.txt
 node tools/mts-helper/cli/mts.ts upload-draft --from listing.json [--print]
+node tools/mts-helper/cli/mts.ts download-files <url|id> [--only <name part>,...]   # the page's files -> Downloads/mts-compat/<id>/
+node tools/mts-helper/cli/mts.ts top-mods [--game ts3] [--category gamemods] [--pages n] [--out list.json]   # Most Downloaded, 1 page per job
+node tools/mts-helper/cli/mts.ts download-list --from list.json [--only ...]     # download-files per item, resumable
 ```
+
+`download-files` skips names already in the item's folder and reports `files` (name, saved path under `mts-compat/`, bytes), `skipped`, `listed`. `download-list` takes `top-mods` output (or any `[id|url|{id}]` list), waits >= 60 s between items, writes `.mts-files.json` into each finished item's folder and skips those on a rerun, so a stopped list resumes where it stopped. `--downloads <dir>` if Chrome saves somewhere other than `~/Downloads`. Files land outside the repo; copy what the compatibility scan needs into `game-copy/compat-mods/` yourself.
+
+**After pulling the download commands:** rebuild (`node tools/mts-helper/build.ts`) and press the extension's reload arrow once; Chrome may show the new "Manage your downloads" permission. Not checked live yet (TODO(live)): the getfile link markup on a logged-in download page (`sel.ts getfiles`) and the Most Downloaded cards (`/downloads/ts3/414/page/<n>/?csort=7`, same card markup as search).
 
 Options: `--profile <dir>`, `--timeout <s>`. Member ids are never printed.
 

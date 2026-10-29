@@ -12,7 +12,8 @@
   },
   "permissions": [
     "storage",
-    "offscreen"
+    "offscreen",
+    "downloads"
   ],
   "host_permissions": [
     "http://127.0.0.1/*"

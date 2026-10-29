@@ -3,6 +3,8 @@
 // 127.0.0.1 server for that token and gets the job back (cli/handoff.ts). Any other link has no live token: nothing runs.
 // Reads: same-origin GETs only, through get() (one request at a time, >= 3 s apart). Drafts: fill the site's own form
 // in this visible tab and stop; this file never submits a form, clicks a button or sends a POST.
+// download-files: asks bg.ts to save this page's getfile links (chrome.downloads, MTS hosts only), one file at a time,
+// >= 30 s apart, stopping at the first error.
 // The token leaves the address bar at once and is dropped once the result is delivered.
 
 declare const mtsSel: any; // sel.ts, loaded first in the same world
@@ -28,6 +30,8 @@ type Job = { cmd: string; args: Record<string, unknown>; draft?: boolean };
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const int = (v: unknown, d: number) => (Number.isInteger(v) && (v as number) > 0 ? (v as number) : d);
 const page = () => document.documentElement.outerHTML;
+const FILE_GAP_MS = 30000;
+const words = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && x !== '').map((x) => x.toLowerCase());
 const needLogin = () => { if (!mtsSel.loggedIn(page())) throw new Error('not logged in: log in to modthesims.info in this Chrome profile, then rerun'); };
 
 function banner(msg: string) {
@@ -54,7 +58,7 @@ function fill(sel: string, value: string): string {
   return sel;
 }
 
-async function run(job: Job): Promise<Record<string, unknown>> {
+async function run(job: Job, cb: string): Promise<Record<string, unknown>> {
   const a = job.args, F = mtsSel.FORM;
   switch (job.cmd) {
     case 'whoami': {
@@ -62,6 +66,7 @@ async function run(job: Job): Promise<Record<string, unknown>> {
       return { loggedIn, ...(a.name && loggedIn ? { name: mtsSel.selfUser(page())?.name ?? null } : {}) };
     }
     // Read jobs: the CLI opened this tab on the page to read (cli/mts.ts jobUrl), so page 1 costs no extra request.
+    case 'top-mods': return { page: int(a.page, 1), results: mtsSel.cards(page()) };
     case 'search-downloads': return { page: int(a.page, 1), results: mtsSel.cards(page()) };
     case 'search-forums': needLogin(); return { results: mtsSel.forumResults(page()) }; // guest search answers 401 [verified]
     case 'download': {
@@ -76,6 +81,27 @@ async function run(job: Job): Promise<Record<string, unknown>> {
         if (p >= pages) break;
       }
       return { id: String(a.id), url: `https://modthesims.info/download.php?t=${a.id}`, ...info, comments: { total, pages, from, items } };
+    }
+    case 'download-files': {
+      const listed = mtsSel.getfiles(page());
+      if (!listed.length) throw new Error('no getfile links on this page (not logged in, or the file table changed: sel.ts getfiles)');
+      const only = words(a.only), skip = new Set(words(a.skip));
+      const want = listed.filter((f: { name: string }) => !only.length || only.some((o) => f.name.toLowerCase().includes(o)));
+      const files: unknown[] = [], skipped: string[] = [];
+      for (const f of want) {
+        if (skip.has(f.name.toLowerCase())) { skipped.push(f.name); continue; }
+        if (files.length) await sleep(FILE_GAP_MS + Math.random() * 5000);
+        const r = await chrome.runtime.sendMessage({ mtsDownload: { cb, url: f.url, name: f.name } }).catch(() => null);
+        if (!r?.ok) return { ok: false, error: `${f.name}: ${r?.error ?? 'no answer from the extension'}`, id: String(a.id), files, skipped, listed: listed.length };
+        let st: any = null;
+        for (let t0 = Date.now(); Date.now() - t0 < 900000; await sleep(2000)) {
+          st = await chrome.runtime.sendMessage({ mtsDownloadState: r.downloadId }).catch(() => null);
+          if (!st || st.state !== 'in_progress') break;
+        }
+        if (st?.state !== 'complete') return { ok: false, error: `${f.name}: ${st?.error ?? st?.state ?? 'no state'}`, id: String(a.id), files, skipped, listed: listed.length };
+        files.push({ name: f.name, saved: st.filename, bytes: st.bytes });
+      }
+      return { id: String(a.id), files, skipped, listed: listed.length, matched: want.length };
     }
     case 'my-uploads': {
       needLogin();
@@ -133,7 +159,7 @@ function done(filled: string[]) {
   const job = (await chrome.runtime.sendMessage({ mtsVerify: cb }).catch(() => null)) as Job | null;
   if (!job || typeof job.cmd !== 'string') { sessionStorage.removeItem(MTS_CB); return; }
   let out: Record<string, unknown>;
-  try { out = { ok: true, cmd: job.cmd, ...(await run({ ...job, args: job.args ?? {} })) }; }
+  try { out = { ok: true, cmd: job.cmd, ...(await run({ ...job, args: job.args ?? {} }, cb)) }; }
   catch (e) { out = { ok: false, cmd: job.cmd, error: String((e as Error)?.message ?? e) }; }
   const sent = await chrome.runtime.sendMessage({ mtsSave: { cb, json: JSON.stringify(out) } }).catch(() => false);
   sessionStorage.removeItem(MTS_CB);

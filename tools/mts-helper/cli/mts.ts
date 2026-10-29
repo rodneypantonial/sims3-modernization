@@ -13,11 +13,16 @@
 //   node tools/mts-helper/cli/mts.ts draft pm --to <name> --title <title> --file text.txt
 //   node tools/mts-helper/cli/mts.ts draft contact --subject <subject> --file text.txt
 //   node tools/mts-helper/cli/mts.ts upload-draft --from listing.json [--print]
+//   node tools/mts-helper/cli/mts.ts download-files <url|id> [--only <name part>[,<name part>...]] [--downloads <dir>]
+//   node tools/mts-helper/cli/mts.ts top-mods [--game ts3] [--category gamemods] [--pages n<=20] [--out list.json]
+//   node tools/mts-helper/cli/mts.ts download-list --from list.json [--only ...] [--downloads <dir>]
+// download-files saves the page's getfile links with Chrome into <Downloads>/mts-compat/<id>/ (one file at a time, >= 30 s
+// apart, stop at the first error); download-list runs it per list item, >= 60 s between items, skipping items already done.
 // Options: --profile <Chrome profile dir> (default $MTS_CHROME_PROFILE or Default), --timeout <s>, --self-check.
 // Exit 0 = result printed, 1 = error (job or usage), 3 = no result in time (Chrome/extension/login needs the user).
 // Node >= 22.18, zero dependencies.
-import { readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { openJob, profileDir } from './chrome.ts';
@@ -28,9 +33,13 @@ const GAP_MS = 3000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const enc = encodeURIComponent;
 const GAMES: Record<string, number> = { all: 0, ts2: 1, ts3: 2, ts4: 4 }; // downloads.php gs bits [verified: search form radios]
+// Most Downloaded listing: /downloads/<game>/<category id>/page/<n>/?csort=7 [verified 2026-10-29 for ts3 game mods = 414]
+const TOP_CATEGORIES: Record<string, Record<string, number>> = { ts3: { gamemods: 414 } };
+const ITEM_GAP_MS = 60000;
+const DONE = '.mts-files.json'; // written by download-list into an item's folder once its files are saved
 
 export type Job = { cmd: string; args: Record<string, unknown>; url: string; draft?: boolean };
-type Opts = Partial<Record<'query' | 'tag' | 'game' | 'user' | 'page' | 'pages' | 'file' | 'to' | 'title' | 'subject' | 'from', string>> & { name?: boolean };
+type Opts = Partial<Record<'query' | 'tag' | 'game' | 'user' | 'page' | 'pages' | 'file' | 'to' | 'title' | 'subject' | 'from' | 'only' | 'category', string>> & { name?: boolean; skip?: string[] };
 
 const fail = (msg: string): never => { throw new Error(msg); };
 const posInt = (v: string | undefined, d: number) => { if (v === undefined) return d; const n = Number(v); return Number.isInteger(n) && n > 0 ? n : fail(`not a positive number: ${v}`); };
@@ -101,6 +110,16 @@ export function makeJob(pos: string[], o: Opts): Job {
       const id = downloadId(sub ?? fail('download <url|id>'));
       return { cmd, args: { id, page, pages: Math.min(posInt(o.pages, 1), 5) }, url: `${SITE}/download.php?t=${id}` };
     }
+    case 'download-files': {
+      const id = downloadId(sub ?? fail('download-files <url|id>'));
+      const only = (o.only ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+      return { cmd, args: { id, only, skip: o.skip ?? [] }, url: `${SITE}/download.php?t=${id}` };
+    }
+    case 'top-mods': {
+      const game = (o.game ?? 'ts3').toLowerCase(), cat = (o.category ?? 'gamemods').toLowerCase();
+      const c = TOP_CATEGORIES[game]?.[cat] ?? fail(`top-mods: only ${Object.entries(TOP_CATEGORIES).map(([g, cs]) => Object.keys(cs).map((k) => `--game ${g} --category ${k}`)).join(', ')}`);
+      return { cmd, args: { page }, url: `${SITE}/downloads/${game}/${c}/page/${page}/?csort=7` };
+    }
     case 'my-uploads': return { cmd, args: { page }, url: `${SITE}/` };
     case 'inbox': return { cmd, args: { page }, url: `${SITE}/private.php${page > 1 ? `?folderid=0&page=${page}` : ''}` };
     case 'pm': {
@@ -140,15 +159,9 @@ async function lock(): Promise<() => void> {
   return () => { try { writeFileSync(last, String(Date.now())); unlinkSync(f); } catch { /* already gone */ } };
 }
 
-async function main(argv: string[]) {
-  const { values: v, positionals } = parseArgs({ args: argv, allowPositionals: true, options: Object.fromEntries([
-    ...['query', 'tag', 'game', 'user', 'page', 'pages', 'file', 'to', 'title', 'subject', 'from', 'profile', 'timeout'].map((k) => [k, { type: 'string' }]),
-    ['name', { type: 'boolean' }], ['print', { type: 'boolean' }], ['self-check', { type: 'boolean' }],
-  ]) as any });
-  if (v['self-check']) return selfCheck();
-  const job = makeJob(positionals, v as Opts);
-  if (v.print) { console.log(JSON.stringify(job.args, null, 2)); return; } // upload-draft dry run: the overlay only
-  const timeoutS = posInt(v.timeout as string | undefined, job.draft ? 60 : 120), profile = profileDir(v.profile as string | undefined);
+/** Runs one job in Chrome; the parsed result, or null when none came in time (exit code 3 set). */
+async function runJob(job: Job, v: Record<string, unknown>): Promise<any> {
+  const timeoutS = posInt(v.timeout as string | undefined, job.cmd === 'download-files' ? 3600 : job.draft ? 60 : 120), profile = profileDir(v.profile as string | undefined);
   const release = await lock();
   try {
     const h = await handoff({ cmd: job.cmd, args: job.args, draft: !!job.draft });
@@ -160,11 +173,71 @@ async function main(argv: string[]) {
     if (out === null) {
       console.error(`no result after ${timeoutS}s: check Chrome profile "${profile}" has the MTS helper loaded (tools/mts-helper/README.md) and is logged in to modthesims.info, then rerun`);
       process.exitCode = 3;
-      return;
+      return null;
     }
-    console.log(JSON.stringify(JSON.parse(out), null, 2));
-    if (JSON.parse(out).ok === false) process.exitCode = 1;
+    const r = JSON.parse(out);
+    if (r.ok === false) process.exitCode = 1;
+    return r;
   } finally { release(); }
+}
+
+/** download-list input: an array of items or { items }, each a download id, url or { id | url }. */
+export function listIds(l: any): number[] {
+  const items: any[] = Array.isArray(l) ? l : Array.isArray(l?.items) ? l.items : fail('list: an array or { items: [...] }');
+  return [...new Set(items.map((x) => downloadId(String(typeof x === 'object' && x !== null ? x.id ?? x.url ?? '' : x))))];
+}
+/** File names already saved in an item's folder (lower case), and whether download-list finished that item. */
+export function present(dir: string): { names: string[]; done: boolean } {
+  if (!existsSync(dir)) return { names: [], done: false };
+  const all = readdirSync(dir);
+  return { names: all.filter((f) => f !== DONE && !/\.(crdownload|tmp)$/i.test(f)).map((f) => f.toLowerCase()), done: all.includes(DONE) };
+}
+
+async function main(argv: string[]) {
+  const { values: v, positionals } = parseArgs({ args: argv, allowPositionals: true, options: Object.fromEntries([
+    ...['query', 'tag', 'game', 'user', 'page', 'pages', 'file', 'to', 'title', 'subject', 'from', 'profile', 'timeout', 'only', 'category', 'out', 'downloads']
+      .map((k) => [k, { type: 'string' }]),
+    ['name', { type: 'boolean' }], ['print', { type: 'boolean' }], ['self-check', { type: 'boolean' }],
+  ]) as any });
+  if (v['self-check']) return selfCheck();
+  const root = join((v.downloads as string | undefined) ?? join(homedir(), 'Downloads'), 'mts-compat'); // Chrome's default folder
+  const cmd = positionals[0];
+  if (cmd === 'top-mods') {
+    const pages = Math.min(posInt(v.pages as string | undefined, 1), 20), items: unknown[] = [];
+    for (let p = 1; p <= pages; p++) {
+      const r = await runJob(makeJob(['top-mods'], { ...(v as Opts), page: String(p) }), v);
+      if (!r?.ok) { console.error(`page ${p}: ${r?.error ?? 'no result'}`); break; }
+      if (!r.results.length) break;
+      items.push(...r.results.map((x: any, i: number) => ({ rank: items.length + i + 1, ...x })));
+    }
+    const out = (v.out as string | undefined) ?? 'mts-top-mods.json';
+    writeFileSync(out, JSON.stringify({ source: makeJob(['top-mods'], v as Opts).url, items }, null, 2) + '\n');
+    console.log(`${items.length} downloads -> ${out}`);
+    return;
+  }
+  if (cmd === 'download-list') {
+    const ids = listIds(JSON.parse(readFileSync((v.from as string | undefined) ?? fail('download-list --from list.json'), 'utf8')));
+    let hit = false, n = 0;
+    for (const id of ids) {
+      const dir = join(root, String(id)), have = present(dir);
+      if (have.done) { console.log(`${id}: done before, skipped`); continue; }
+      if (hit) await sleep(ITEM_GAP_MS + Math.random() * 15000);
+      hit = true;
+      const r = await runJob(makeJob(['download-files', String(id)], { ...(v as Opts), skip: have.names }), v);
+      if (!r?.ok) { console.error(`${id}: ${r?.error ?? 'no result'}; stopped (rerun to resume)`); process.exitCode ||= 1; return; }
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, DONE), JSON.stringify({ id, files: r.files, skipped: r.skipped }, null, 2) + '\n');
+      console.log(`${id}: ${r.files.length} saved, ${r.skipped.length} already there (${r.listed} listed)`);
+      n++;
+    }
+    console.log(`${n} of ${ids.length} items downloaded now`);
+    return;
+  }
+  const skip = cmd === 'download-files' && positionals[1] ? present(join(root, String(downloadId(positionals[1])))).names : undefined;
+  const job = makeJob(positionals, { ...(v as Opts), skip });
+  if (v.print) { console.log(JSON.stringify(job.args, null, 2)); return; } // upload-draft dry run: the overlay only
+  const r = await runJob(job, v);
+  if (r) console.log(JSON.stringify(r, null, 2));
 }
 
 async function selfCheck() {
@@ -228,6 +301,23 @@ async function selfCheck() {
   assert.throws(() => j('pm x'), /positive number/);
   assert.throws(() => j('send pm'), /unknown command/);
   assert.equal(j('whoami').args.name, false);
+  assert.deepEqual(j('download-files https://modthesims.info/d/123/x.html', { only: 'a.zip, B ' }).args, { id: 123, only: ['a.zip', 'B'], skip: [] });
+  assert.equal(j('top-mods', { page: '3' }).url, `${SITE}/downloads/ts3/414/page/3/?csort=7`);
+  assert.throws(() => j('top-mods', { category: 'cc' }), /only --game ts3 --category gamemods/);
+  assert.deepEqual(listIds({ items: [{ id: '5', url: 'x' }, { url: 'https://modthesims.info/d/7/y.html' }, 9, '5'] }), [5, 7, 9]);
+  assert.throws(() => listIds({}), /array/);
+  const tmp = mkdtempSync(join(tmpdir(), 'mts-dl-'));
+  try {
+    assert.deepEqual(present(join(tmp, 'none')), { names: [], done: false });
+    writeFileSync(join(tmp, 'Mod.ZIP'), ''); writeFileSync(join(tmp, 'b.package.crdownload'), '');
+    assert.deepEqual(present(tmp), { names: ['mod.zip'], done: false });
+    writeFileSync(join(tmp, DONE), '{}');
+    assert.equal(present(tmp).done, true);
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+  const files = S.getfiles(`<a href="/getfile.php?file=111">Mod_A.zip</a> <a href="https://chii.modthesims.info/getfile.php?file=112&amp;x=1"><b>Mod B</b>.package</a>
+    <a href="/getfile.php?file=111">Mod_A.zip</a><a href="https://evil.example/getfile.php?file=1">x</a><a href="/download.php?t=1">page</a>`);
+  assert.deepEqual(files, [{ file: '111', name: 'Mod_A.zip', url: 'https://modthesims.info/getfile.php?file=111' },
+    { file: '112', name: 'Mod B.package', url: 'https://chii.modthesims.info/getfile.php?file=112&x=1' }]);
 
   const ov = wizardOverlay({ title: ' My mod ', description: '[b]Hi[/b]\r\n', packs: ['World Adventures', 'World Adventures'], keywords: ['a', ' ', 'b'],
     credits: { required: [{ what: 'Tool', by: 'Someone', url: 'https://example.com/t' }] }, relatedUploads: 'x' });
