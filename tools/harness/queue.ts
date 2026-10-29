@@ -335,6 +335,9 @@ export function shadowFails(ini: Record<string, unknown>, fixesOn: string | unde
     const cls = Object.keys(fix ?? {}).filter(k => /^autshadow_a[0-3]$/.test(k));
     const cmp = cls.reduce((sum, k) => sum + dv(k), 0);
     if (!(cmp > 0)) out.push(`[AutShadow] Mode R void: ${cmp} compared pairs (${cls.length ? cls.join('+') : 'no autshadow_a0..a3 counters'}; a4 ${dv('autshadow_a4')}, a5 ${dv('autshadow_a5')})`);
+    // since mono-cost7 (A1-A3 0 on BP and IP, docs/122 §14.16) any worker answer that differs from the reference is a regression
+    const mis = ['autshadow_a1', 'autshadow_a2', 'autshadow_a3'].filter(k => dv(k) > 0);
+    if (mis.length) out.push(`[AutShadow] Mode R mismatch: ${mis.map(k => `${k.slice(10).toUpperCase()} ${dv(k)}`).join(', ')} (must be 0)`);
     const n = (k: string) => Number(a[k] ?? 0) - Number(c0?.autshadow?.[k] ?? 0);
     const refRuns = n('refRuns'), workRuns = n('workRuns');
     if (refRuns > 0) {
@@ -1129,6 +1132,8 @@ if (values['self-check']) {
     const okR = { autshadow: { ...ip4.autshadow, workUs: 953 * 2000, overrun: 3 } };
     assert.deepEqual(shadowFails(r1, 'autshadow', {}, okR, [], { autshadow_a0: { before: 0, after: 4000 }, autshadow_a3: z }), []);
     assert.deepEqual(shadowFails(on, 'autshadow', {}, ip4, []), []);  // Mode 0: no compare rule
+    assert.deepEqual(shadowFails(r1, 'autshadow', {}, okR, [], { autshadow_a0: { before: 0, after: 4000 }, autshadow_a1: { before: 2, after: 5 }, autshadow_a3: { before: 0, after: 1 } }),
+      ['[AutShadow] Mode R mismatch: A1 3, A3 1 (must be 0)']);
   }
   assert.equal(g11Gate('Baseline-IP', 31.2), 'G11 go (IP needs >= 30 ms/s)');
   assert.equal(g11Gate('Baseline-IP.sims3', 29), 'G11 stop (IP needs >= 30 ms/s)');
