@@ -967,6 +967,26 @@
       "what": "AutShadow mono-cost6 mismatch causes, A4 split, cut cost (docs/122 §14.15)",
       "at": "2026-10-29T10:41:57.570Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-384",
+      "kind": "ledger",
+      "from": 384,
+      "to": 384,
+      "by": "agent-crash-1029",
+      "what": "docs/67 §25 bp-simbudget-v024 sim stall (not a crash)",
+      "at": "2026-10-29T12:11:15.470Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-385",
+      "kind": "ledger",
+      "from": 385,
+      "to": 385,
+      "by": "agent-golive-1029",
+      "what": "docs/124 go-live plan update after Mode R 10-29",
+      "at": "2026-10-29T12:11:15.704Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
