@@ -957,6 +957,16 @@
       "what": "AutShadow answer table full: memo rows fill 1024 at load, resize + LRU (docs/122 §14.14)",
       "at": "2026-10-29T09:56:47.985Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-383",
+      "kind": "ledger",
+      "from": 383,
+      "to": 383,
+      "by": "sims-3-modernization",
+      "what": "AutShadow mono-cost6 mismatch causes, A4 split, cut cost (docs/122 §14.15)",
+      "at": "2026-10-29T10:41:57.570Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

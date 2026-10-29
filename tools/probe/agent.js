@@ -1697,6 +1697,11 @@ rpc.exports = {
         ['evicted', 'evictedMemo', 'ringDropped', 'memoAged', 'entriesMax', 'learnWantMax', 'memoRows', 'refreshMax', 'learnBacklog']
           .forEach((n, i) => { a[n] = rd(481 + i); });
       }
+      if (v >= 8) { // v8: +0x7A8..+0x7F8 cut phases, body calls by cause, cold ICs, FPU state (docs/122 §14.15)
+        ['cutLearnUs', 'cutPrepUs', 'cutRefreshUs', 'cutAgeUs', 'cutAuditUs', 'cutPublishUs', 'bodyNew', 'bodyObj', 'bodyList', 'bodyCut',
+          'bodyNewUs', 'bodyObjUs', 'bodyListUs', 'bodyCutUs', 'coldSkips', 'coldReads', 'coldIcs', 'simX87', 'workX87', 'simCsr', 'workCsr', 'parentRows']
+          .forEach((n, i) => { a[n] = rd(490 + i); });
+      }
       r.autshadow = a;
     }
     return r;

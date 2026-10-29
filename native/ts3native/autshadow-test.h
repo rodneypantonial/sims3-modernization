@@ -162,7 +162,7 @@ static void AfCheckPublished() {
     LONG xn = 0;
     for (int i = 0; i < t.n; i++) {
         const AsDesc& d = *g_asDescOf[t.e[i].ic];
-        if (d.owner == AO_MEMO || d.kind == AK_REF) continue;
+        if (d.owner == AO_MEMO || d.kind == AK_REF || (t.e[i].flags & AE_COLD)) continue;  // a cold row is never answered
         AsEnt x = t.e[i];
         AsRefresh(x.ic, x, g_as->poolTmp, &xn);
         assert(AsSame(d, t.e[i], t.pool, x, g_as->poolTmp));
@@ -564,7 +564,7 @@ static void TestAutLedger() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, lgOn) == 0x13C && offsetof(Ts3nAutShadow, lgIn) == 0x158 && offsetof(Ts3nAutShadow, lgSleep) == 0x17C &&
            offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && offsetof(Ts3nAutShadow, abort2) == 0x760 && offsetof(Ts3nAutShadow, rngPauseDraws) == 0x76C && offsetof(Ts3nAutShadow, abortRoute) == 0x770 &&
-           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 7);  // registry v3-v6 (v7: TestAutShadowFull)
+           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 8);  // registry v3-v6 (v7, v8: TestAutShadowFull)
     assert(AsIcConfig(5) == 0 && AsIcConfig(7) == 0 && AsLgWatchOf("ScriptCore.Queries::Query_GetObjects") < 0);  // Ledger=0: inert
     g_asLedger = true;
     const u8* base = (const u8*)GetModuleHandleW(NULL);
@@ -656,7 +656,9 @@ static void TestAutLedger() {
 // filled all 1,024 rows at load and 98.8% of the worker's aborts were `row` misses that could never be learned.
 static void TestAutShadowFull() {
     Ts3nAutShadow& k = ts3native_autshadow;
-    assert(offsetof(Ts3nAutShadow, evicted) == 0x784 && offsetof(Ts3nAutShadow, learnBacklog) == 0x7A4 && sizeof(Ts3nAutShadow) == 0x7A8 && k.version == 7);
+    assert(offsetof(Ts3nAutShadow, evicted) == 0x784 && offsetof(Ts3nAutShadow, learnBacklog) == 0x7A4 && offsetof(Ts3nAutShadow, cutLearnUs) == 0x7A8 &&
+           offsetof(Ts3nAutShadow, bodyN) == 0x7C0 && offsetof(Ts3nAutShadow, coldSkips) == 0x7E0 && offsetof(Ts3nAutShadow, workCsr) == 0x7F8 &&
+           sizeof(Ts3nAutShadow) == 0x800 && k.version == 8);
     const LONG full0 = k.full, ev0 = k.evicted;
     const int audit0 = g_asAudit;
     g_asAudit = 0;  // the timed cut below is the production cut (Audit=50 adds a bounded 1,024-row slice every 50th)
@@ -711,6 +713,84 @@ static void TestAutShadowFull() {
            "(%ld body calls, tracked %d), %u bytes\n", g_as->m.n, k.evicted, k.evictedMemo, k.memoRows, (t1.QuadPart - t0.QuadPart) * 1000000 / f.QuadPart,
            (t3.QuadPart - t2.QuadPart) * 1000000 / f.QuadPart, k.refreshed - r0, g_asTracked ? 1 : 0, (unsigned)sizeof(AsMem));
     g_asAudit = audit0;
+}
+
+// docs/122 §14.15: ColdIc=1 leaves stale rows of ICs the worker does not read unrefreshed and publishes them cold; a worker
+// read aborts (never a stale answer) and the IC is refreshed from the next cut. Plus the worker's FPU state around a job.
+static void TestAutShadowCold() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    const int audit0 = g_asAudit;
+    g_asAudit = 1;  // every cut audits a slice: cold rows are skipped, refreshed ones must match
+    g_asColdIc = 1;
+    g_asWorkerTid = 0;
+    const DWORD key3[2] = {3, 5};
+    auto hidden = []() {  // one worker read of object 3's hidden flags
+        g_asWorkerTid = GetCurrentThreadId();
+        AsWorkerBegin();
+        const DWORD h = ((DWORD(__cdecl*)(DWORD, DWORD))AfSlot(AF_HIDDEN))(3, 5);
+        AsWorkerEnd();
+        g_asWorkerTid = 0;
+        return h;
+    };
+    for (int i = 1; i <= 64; i++) AsAddRow(AfId(i), false);
+    AsCut();
+    // a Sim parented to an object with no rows (a seat, a vehicle): the object gets rows at the cut after the parent answer
+    const DWORD key70[2] = {70, 5};
+    const LONG pr0 = k.parentRows;
+    g_asIcHit[AF_PARENT] = g_asCut;  // the worker reads parents (hot under ColdIc)
+    g_afo[1].parent = AfId(70);
+    AsAddRowKind(AfId(1), 2);
+    AsObjEvDirty(&g_afo[1], NULL);
+    AsCut();
+    assert(AsFind(g_as->m, AF_POS, key70, 2) < 0);
+    AsCut();
+    assert(k.parentRows >= pr0 + 1 && AsFind(g_as->v[g_asPub], AF_POS, key70, 2) >= 0 && AsFind(g_as->v[g_asPub], AF_PARENT, key70, 2) >= 0);
+    g_afo[1].parent = 0;
+    AsObjEvDirty(&g_afo[1], NULL);
+    AsCut();
+    g_asIcHit[AF_HIDDEN] = 0;  // never read: cold
+    const LONG skips0 = k.coldSkips, reads0 = k.coldReads, refr0 = k.refreshed, mis0 = k.auditMis[0];
+    g_afo[3].hidden ^= 1;
+    AsObjEvDirty(&g_afo[3], NULL);
+    AsCut();
+    int at = AsFind(g_as->v[g_asPub], AF_HIDDEN, key3, 2);
+    assert(at >= 0 && (g_as->v[g_asPub].e[at].flags & AE_COLD) && k.coldSkips > skips0 && k.coldIcs >= 1);
+    assert(k.refreshed - refr0 > 0);  // the hot ICs of the dirty object were refreshed
+    assert(hidden() == 0 && AsAborted() == AS_AB_ROW && k.coldReads == reads0 + 1);
+    AsResetAbort();
+    AsCut();  // the heat record: the IC is hot, its cold rows are refreshed now
+    at = AsFind(g_as->v[g_asPub], AF_HIDDEN, key3, 2);
+    assert(at >= 0 && !(g_as->v[g_asPub].e[at].flags & AE_COLD) && g_asIcHit[AF_HIDDEN] == g_asCut);
+    assert(hidden() == g_afo[3].hidden && AsAborted() == -1 && k.auditMis[0] == mis0);
+    AfCheckPublished();
+    // hot ICs stay refreshed on change
+    g_afo[3].hidden ^= 1;
+    AsObjEvDirty(&g_afo[3], NULL);
+    AsCut();
+    assert(hidden() == g_afo[3].hidden && AsAborted() == -1 && k.auditMis[0] == mis0);
+    g_asColdIc = 0;
+    AsCut();
+    g_asAudit = audit0;
+    // FPU: the job runs with the sim's x87 control word and MXCSR, the worker's own come back after it
+    void* const work0 = g_asMWork;
+    g_asMWork = (void*)(uintptr_t)0x5151;
+    const unsigned short cw0 = GetX87();
+    const unsigned int csr0 = _mm_getcsr();
+    g_asSimCw = 0x007F, g_asSimCsr = csr0 | 0x8000;  // 24-bit precision, flush to zero
+    const LONG runEpoch0 = g_asRunEpoch;
+    g_asRunEpoch = g_asEpoch;
+    AsJobHook(0, g_asMWork);
+    assert(GetX87() == 0x007F && _mm_getcsr() == (csr0 | 0x8000) && k.workX87 == cw0 && k.workCsr == (LONG)csr0);
+    AsJobHook(1, g_asMWork);
+    assert(GetX87() == cw0 && _mm_getcsr() == csr0 && !g_asFpuSet);
+    g_asSimCw = 0;  // no cut captured: the worker keeps its own state
+    AsJobHook(0, g_asMWork);
+    assert(GetX87() == cw0 && !g_asFpuSet);
+    AsJobHook(1, g_asMWork);
+    assert(GetX87() == cw0);
+    g_asMWork = work0, g_asRunEpoch = runEpoch0;
+    InterlockedExchange(&g_asStop, 0);
+    printf("autshadow cold ICs: %ld rows skipped, %ld cold reads; FPU state applied and restored around the job\n", k.coldSkips, k.coldReads);
 }
 
 static void TestAutShadow() {
@@ -815,6 +895,8 @@ static void TestAutShadow() {
     assert(k.learned == learned0 + 7);  // row 5:40 (Objects_GetPosition), list (3, lot 2, flags 1), slot, query 1 and 9, global 2 and 4
     const DWORD rk[2] = {40, 5};
     assert(AsFind(g_as->v[g_asPub], AF_POS, rk, 2) >= 0 && AsFind(g_as->v[g_asPub], AF_PARENT, rk, 2) >= 0);  // + its parent entry
+    const int hid = AsFind(g_as->v[g_asPub], AF_HIDDEN, rk, 2);  // + its other object rows, learned (docs/122 §14.15)
+    assert(hid >= 0 && (g_as->v[g_asPub].e[hid].flags & AE_LEARNED) && AsFind(g_as->v[g_asPub], AF_TOMB, rk, 2) >= 0);
     // docs/125: the slot and query keys answer from this cut on and follow changes that fire no event (AO_CUT)
     for (int round = 0; round < 2; round++) {
         th = CreateThread(NULL, 0, AfWorker2, NULL, 0, NULL);
@@ -898,4 +980,5 @@ static void TestAutShadow() {
     TestAutShadowRun();
     TestAutLedger();
     TestAutShadowFull();
+    TestAutShadowCold();
 }

@@ -165,7 +165,7 @@ namespace Ts3Fixes
         static bool sSharedGuardHit;
 
         // Private game members, read on the sim thread (request) and, for reference fields only, by the worker shims.
-        static FieldInfo fLotsKnown, fGardening, fAllowedRooms, fRoomCallbacks, fDatingRecords, fAcceptedDates, fPostureList;
+        static FieldInfo fLotsKnown, fAllowedRooms, fRoomCallbacks, fDatingRecords, fAcceptedDates, fPostureList;
         static List<InteractionObjectPair> sNoPostureList;  // the worker's answer when it aborts on an unfilled posture list
         static MethodInfo mCanAnyMeta, mCanFullMeta;
 
@@ -222,7 +222,6 @@ namespace Ts3Fixes
             try
             {
                 fLotsKnown = typeof(AutonomyT).GetField("mLotsKnownAbout", all);
-                fGardening = typeof(Sim).GetField("sNumSimsDoingGardening", all);
                 fAllowedRooms = typeof(Sim).GetField("mAllowedRooms", all);
                 fRoomCallbacks = typeof(Lot).GetField("mRoomRestrictionCheckCallbacks", all);
                 fDatingRecords = typeof(OnlineDatingManager).GetField("mActiveRecords", all);
@@ -232,7 +231,7 @@ namespace Ts3Fixes
                 mCanFullMeta = typeof(AutonomyT).GetMethod("CanRunFullMetaAutonomy", all);
                 fPostureList = typeof(Sims3.Gameplay.ActorSystems.Posture).GetField("mInteractions", all);
                 sNoPostureList = new List<InteractionObjectPair>();
-                if (fLotsKnown == null || fGardening == null || fAllowedRooms == null || fRoomCallbacks == null || fDatingRecords == null
+                if (fLotsKnown == null || fAllowedRooms == null || fRoomCallbacks == null || fDatingRecords == null
                     || fAcceptedDates == null || mCanAnyMeta == null || mCanFullMeta == null || fPostureList == null)
                     throw new MissingMemberException("private member not found");
             }
@@ -619,7 +618,10 @@ namespace Ts3Fixes
             Array.Clear(sGameHas, 0, sGameHas.Length);
             try
             {
-                sGardening = (int)fGardening.GetValue(null);
+                // through the getter (the game's own, our hook passes through off the worker): it recounts when the count is
+                // older than kMinutesbetweenNumGardeningsimsUpdates. The raw field read here (0.36.110) gave the worker the
+                // old count while the game's B13 or the reference recounted (mono-cost6: GoToGarden meta 300 vs 259, docs/122 §14.15).
+                sGardening = Sim.NumSimsDoingGardening;
                 AutShadowNative.AddRow(actor.ObjectId.Value, 1);
                 if ((bool)mCanFullMeta.Invoke(a, null))
                 {
@@ -761,6 +763,9 @@ namespace Ts3Fixes
             for (int i = 0; i < sReq.Pairs; i++)
             {
                 int o = sReq.PairObj[i];
+                // docs/122 §5.1: A0-A5 are over allow-listed pairs; a pair off the allow-list (definition or implementor -1)
+                // is skipped on both sides by design and counted only in [116] (0.36.110 counted it as A4: 24,355 of 30,395 BP)
+                if (sReq.Def[i] == -1 || sReq.ObjImpl[o] == -1) continue;
                 int k = AutShadowCore.Classify(sRef.Code[i], sRef.Score[i], sRef.Meta[o], sWork.Code[i], sWork.Score[i], sWork.Meta[o]);
                 if (k < 0) continue;
                 c[106 + k]++; n[k]++;

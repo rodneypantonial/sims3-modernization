@@ -178,11 +178,22 @@ static void AsReference() {
     AsMax(k.refMaxUs, us);
 }
 
+// FPU state (docs/122 §14.15): the worker scores with the sim thread's x87 control word and MXCSR, as route jobs do
+// (ts3native.cpp ServePlan). mono-cost6: 44 A1/A2 pairs off by 1-200 ULP with bit-equal inputs [inferred: precision
+// control; simX87/workX87 show both words].
+static unsigned short g_asSimCw, g_asWorkCw;
+static unsigned int g_asSimCsr, g_asWorkCsr;
+static bool g_asFpuSet;  // worker: its own state is saved and the sim's applied (phase 0 seen with a captured state)
+
 // worker, around each M5 job (only ours count): hold the published version, time the run
 static void __cdecl AsJobHook(int phase, void* method) {
     if (method != g_asMWork) return;
     Ts3nAutShadow& k = ts3native_autshadow;
     if (phase == 0) {
+        g_asWorkCw = GetX87(), g_asWorkCsr = _mm_getcsr();
+        k.workX87 = g_asWorkCw, k.workCsr = (LONG)g_asWorkCsr;
+        g_asFpuSet = g_asSimCw != 0;  // 0 = no cut captured yet
+        if (g_asFpuSet) SetX87(g_asSimCw), _mm_setcsr(g_asSimCsr);
         InterlockedExchange(&g_asHeld, g_asPub);  // AsWorkerBegin without clearing stop: the sim may have set it already
         if (g_asRunEpoch != g_asEpoch) InterlockedExchange(&g_asStop, 1);  // the world moved between cut and start
         g_asRngUnitW = -1, g_asRngLiveW = false;
@@ -190,6 +201,7 @@ static void __cdecl AsJobHook(int phase, void* method) {
         QueryPerformanceCounter(&g_asJob0);
         return;
     }
+    if (g_asFpuSet) SetX87(g_asWorkCw), _mm_setcsr(g_asWorkCsr), g_asFpuSet = false;
     const LONG us = AsUs(g_asJob0);
     InterlockedExchangeAdd(&k.workUs, us);
     if (us > k.workMaxUs) InterlockedExchange(&k.workMaxUs, us);
@@ -221,6 +233,8 @@ static void __cdecl AsSimLeave() {
     AsReference();
     if (!AsWorkerIdle()) { k.noWorker++; AsFinish(AS_LAST_NOWORKER); return; }
     g_asWorkerTid = g_mtWorkerTid;
+    g_asSimCw = GetX87(), g_asSimCsr = _mm_getcsr();
+    k.simX87 = g_asSimCw, k.simCsr = (LONG)g_asSimCsr;
     g_asLast = AS_LAST_OK;
     g_asJobExc = 0;
     g_asJobIn = 0;
@@ -421,6 +435,7 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     g_asWarmIn = ini ? GetPrivateProfileIntW(L"AutShadow", L"WarmIn", 20, ini) : 20;
     g_asDump = ini ? GetPrivateProfileIntW(L"AutShadow", L"DumpOnMismatch", 0, ini) : 0;
     g_asWaitUs = ini ? GetPrivateProfileIntW(L"AutShadow", L"WindowWaitUs", 0, ini) : 0;
+    g_asColdIc = ini ? GetPrivateProfileIntW(L"AutShadow", L"ColdIc", 0, ini) : 0;
     if (g_asWaitUs < 0 || g_asWaitUs > 20000) g_asWaitUs = g_asWaitUs < 0 ? 0 : 20000;  // a test knob: never more than 20 ms per frame
     if (ini) {
         wcscpy_s(g_asJsonlPath, ini);

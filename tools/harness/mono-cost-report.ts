@@ -86,8 +86,17 @@ export function costLines(i: Input): string[] {
       .filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]);
     const abSum = ab.reduce((t, [, n]) => t + n, 0);
     L.push(`- worker aborts by reason: ${ab.length ? ab.slice(0, 5).map(([r, n]) => `${r} ${n} (${(n * 100 / abSum).toFixed(1)}%)`).join(', ') : NA} [measured]`);
+    // docs/122 §5.1: A4 target < 20% of allow-listed pairs (ts3fixes from docs/122 §14.15 leaves off-allow-list skips out of A0-A5)
+    const all = a.every(x => x !== undefined) ? a.reduce((s, x) => s! + x!, 0)! : undefined, skips = fx(i, 'autshadow_skips');
+    L.push(`- A4 share: ${all ? `${(a[4]! * 100 / all).toFixed(1)}% of ${all} classified pairs (target < 20%)` : NA}; skipped pairs ${skips ?? NA} [measured]`);
     L.push(`- answer table: ${as.entries ?? NA} rows after the last cut, learned ${d(N, 'autshadow', 'learned') ?? NA}, learnDropped ${d(N, 'autshadow', 'learnDropped') ?? NA}, inserts refused ${d(N, 'autshadow', 'full') ?? NA}` +
       (as.version >= 7 ? `; max ${as.entriesMax} rows, memo ${as.memoRows}, evicted ${d(N, 'autshadow', 'evicted') ?? NA} (memo ${d(N, 'autshadow', 'evictedMemo') ?? NA}), ring dropped ${d(N, 'autshadow', 'ringDropped') ?? NA}, most new keys at one cut ${as.learnWantMax}, most body calls at one cut ${as.refreshMax}` : '') + ' [measured]');
+    if (as.version >= 8) {  // docs/122 §14.15: where the cut time goes
+      const cuts = d(N, 'autshadow', 'cuts'), per = (k: string) => { const x = d(N, 'autshadow', k); return x === undefined || !cuts ? NA : f1(x / cuts); };
+      L.push(`- cut per cut (us): learn ${per('cutLearnUs')}, prep ${per('cutPrepUs')}, refresh ${per('cutRefreshUs')}, age ${per('cutAgeUs')}, audit ${per('cutAuditUs')}, publish ${per('cutPublishUs')}; ` +
+        `body calls per cut (us per cut): new ${per('bodyNew')} (${per('bodyNewUs')}), object ${per('bodyObj')} (${per('bodyObjUs')}), list ${per('bodyList')} (${per('bodyListUs')}), per-cut ${per('bodyCut')} (${per('bodyCutUs')}); ` +
+        `Sim parent objects learned ${d(N, 'autshadow', 'parentRows') ?? NA}; cold: ${d(N, 'autshadow', 'coldSkips') ?? NA} rows skipped, ${d(N, 'autshadow', 'coldReads') ?? NA} reads, ${as.coldIcs} ICs; x87 sim 0x${(as.simX87 >>> 0).toString(16)} worker 0x${(as.workX87 >>> 0).toString(16)}, MXCSR sim 0x${(as.simCsr >>> 0).toString(16)} worker 0x${(as.workCsr >>> 0).toString(16)} [measured]`);
+    }
   }
   // stop rule: sim-side cost of the worker path = cut + snapshot + GC lock waits (all threads: conservative) [measured] +
   // uncontended lock entries x LOCK_ENTRY_NS + sim guard calls x GUARD_NS [inferred]; the Mode R reference and the
@@ -139,7 +148,7 @@ function selfCheck() {
       workerStarts: 1, workerRunUs: 1_200_000, lockWaitUs: 2_400_000, lockWaits: 50, lockedCalls: 1000, lockedWorker: 300, workerJobs: 400, workerExceptions: 0 },
       autshadow: { ...as0, cutSite: 2, cutMaxUs: 4000, snapBytes: 9000, req: 500, cuts: 500, cutUs: 600_000, cutReq: 500, refUs: 3_000_000, workUs: 1_200_000, workRuns: 400, busy: 3, abortTotal: 60, overrun: 40, noWorker: 0 } } };
   const fix = { autshadow_a0: { before: 0, after: 297 }, autshadow_a1: { before: 0, after: 3 }, autshadow_a2: { before: 0, after: 0 }, autshadow_a3: { before: 0, after: 0 },
-    autshadow_a4: { before: 0, after: 60 }, autshadow_a5: { before: 0, after: 40 } };
+    autshadow_a4: { before: 0, after: 60 }, autshadow_a5: { before: 0, after: 40 }, autshadow_skips: { before: 0, after: 900 } };
   const out = costLines({ tag: run.tag, minutes: 10, budget: analyze(run), native, fix }).join('\n');
   assert.match(out, /Mono interpreter \(sim thread\): 269\.5 ms\/s .*autonomy search/); // script 690 - route 90 - waits 60 - forced GC 1 = 539, 1 of 2 samples Mono
   assert.match(out, /GC \(mark \+ finalizers\): 6\.0 ms\/s \[measured\]/);
@@ -148,12 +157,18 @@ function selfCheck() {
   assert.match(out, /reference re-score .*: 5\.0 ms\/s/);
   assert.match(out, /posted 500, .*compared 300, fell back 100/);
   assert.match(out, /Mode R match rate: 99\.0% bit-equal/);
+  assert.match(out, /A4 share: 15\.0% of 400 classified pairs \(target < 20%\); skipped pairs 900/);
   // 1000 entries x 68 ns, no guard calls: inferred 0.0; measured 5.0 -> STOP
   assert.match(out, /worker adds 5\.0 ms\/s to the sim \(stop rule: >= 5\): 5\.0 \[measured.* \+ 0\.0 \[inferred.* STOP$/m);
   // 580k entries/s x 68 ns = 39.4 ms/s, 100k guard calls/s x 17 ns = 1.7 ms/s (inferred); window waits 120 ms / 600 s
   const busy = { before: native.before, after: { ...native.after, mtprobe: { ...native.after.mtprobe, version: 5, lazyGate: 0, lazyOn: 0, lazyOff: 0, lockedCalls: 580_000 * 600 },
     autshadow: { ...native.after.autshadow, version: 7, guardSim: 100_000 * 600, windowWaits: 40, windowWaitUs: 120_000,
       abort: { row: 900, other: 100 }, entries: 3000, entriesMax: 8192, memoRows: 2048, evicted: 500, evictedMemo: 100, ringDropped: 0, learnWantMax: 256, refreshMax: 700 } } };
+  const v8 = { before: busy.before, after: { ...busy.after, autshadow: { ...busy.after.autshadow, version: 8, cutLearnUs: 5_000, cutPrepUs: 10_000, cutRefreshUs: 400_000,
+    cutAgeUs: 5_000, cutAuditUs: 20_000, cutPublishUs: 60_000, bodyNew: 1000, bodyObj: 50_000, bodyList: 10_000, bodyCut: 5_000, bodyNewUs: 3_000, bodyObjUs: 150_000,
+    bodyListUs: 200_000, bodyCutUs: 40_000, coldSkips: 7000, coldReads: 3, coldIcs: 30, simX87: 0x7f, workX87: 0x27f, simCsr: 0x1f80, workCsr: 0x1f80, parentRows: 4 } } };
+  const out3 = costLines({ tag: 'v8', minutes: 10, native: v8, fix }).join('\n');
+  assert.match(out3, /cut per cut \(us\): learn 10\.0, prep 20\.0, refresh 800\.0, age 10\.0, audit 40\.0, publish 120\.0; body calls per cut \(us per cut\): new 2\.0 \(6\.0\), object 100\.0 \(300\.0\), list 20\.0 \(400\.0\), per-cut 10\.0 \(80\.0\); Sim parent objects learned 4; cold: 7000 rows skipped, 3 reads, 30 ICs; x87 sim 0x7f worker 0x27f/);
   const out2 = costLines({ tag: 'z', minutes: 10, native: busy, fix }).join('\n');
   assert.match(out2, /GC lock uncontended entries: 580\.0k\/s x 68 ns = 39\.4 ms\/s \[inferred.*lazy gate off/);
   assert.match(out2, /guard thunks on the sim: 100\.0k calls\/s x 17 ns = 1\.7 ms\/s \[inferred/);

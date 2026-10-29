@@ -119,8 +119,25 @@ struct Ts3nAutShadow {
     LONG memoRows;        // +0x79C, memo rows after the last cut
     LONG refreshMax;      // +0x7A0, most body calls in one cut
     LONG learnBacklog;    // +0x7A4, ring records left for the next cut (per-cut learn cap) after the last cut
+    // v8: cut phases, body calls by cause, cold ICs, FPU state (docs/122 §14.15; mono-cost6 BP: 3.2 ms per cut)
+    LONG cutLearnUs;      // +0x7A8, sums (us) per cut phase: learn ring + used fold
+    LONG cutPrepUs;       // +0x7AC, epoch, world constants, dirty set, parent propagation
+    LONG cutRefreshUs;    // +0x7B0, body calls and the payload pool
+    LONG cutAgeUs;        // +0x7B4, aging, stale marks, reindex
+    LONG cutAuditUs;      // +0x7B8, audit slice (Audit=N)
+    LONG cutPublishUs;    // +0x7BC, copy into the published version
+    LONG bodyN[4];        // +0x7C0, body calls at cuts by cause: 0 new row or full rebuild, 1 object dirty or reachable Sim, 2 list generation, 3 per-cut row
+    LONG bodyUs[4];       // +0x7D0, their time (sum, us)
+    LONG coldSkips;       // +0x7E0, stale rows of cold ICs left unrefreshed (ColdIc=1), published cold
+    LONG coldReads;       // +0x7E4, worker reads of a cold row (abort with the IC's reason; the IC is hot from the next cut)
+    LONG coldIcs;         // +0x7E8, descriptor ICs cold at the last cut
+    LONG simX87;          // +0x7EC, x87 control word of the sim thread at the last cut (the worker runs with it)
+    LONG workX87;         // +0x7F0, the worker thread's own x87 control word (restored after each job)
+    LONG simCsr;          // +0x7F4, MXCSR of the sim thread at the last cut
+    LONG workCsr;         // +0x7F8, the worker's own MXCSR
+    LONG parentRows;      // +0x7FC, objects a Sim is parented to that got object rows at a cut (before any worker read)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {7};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {8};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -251,7 +268,14 @@ static const int AS_MEMO = AS_CAP / 4;  // memo rows (the sim's own calls) never
 static const LONG AS_AGE = 100;         // learned and memo rows unused this many cuts are dropped
 static LONG g_asMemoN;                  // memo rows in the master (sim thread)
 static const LONG AS_QUERY_MAX = 256;  // Query_GetObjects answers kept up to this length (docs/125 §4)
-enum { AE_LEARNED = 1, AE_FRESH = 2, AE_NOPAY = 4, AE_STALE = 8 };
+enum { AE_LEARNED = 1, AE_FRESH = 2, AE_NOPAY = 4, AE_STALE = 8, AE_COLD = 16 };
+// ColdIc=1 (docs/122 §14.15): a keyed row of an IC the worker has not read for AS_HOT cuts is not refreshed when stale; it
+// is published cold (a worker read aborts with the IC's reason and makes the IC hot from the next cut). mono-cost6 BP
+// refreshed ~870 rows per cut, 11 per object row, most of them for ICs the allow-listed closures never read.
+static int g_asColdIc;
+static const LONG AS_HOT = 1000;
+static LONG g_asIcHit[AS_MAXIC];  // cut of the IC's last worker read (0 = never)
+static const DWORD AS_LEARN_SIM = 0x80000000u, AS_LEARN_HEAT = 0x40000000u;  // ring record flags (idx field)
 struct AsEnt {
     WORD ic; u8 nKey; u8 flags;
     DWORD key[AS_KEY];
@@ -590,14 +614,25 @@ static int AsWorkerAnswer(DWORD idx, DWORD* args, AsRet* r) {
     if (i < 0 || (t.e[i].flags & AE_NOPAY)) {
         InterlockedIncrement(&k.workerMisses);
         if (i < 0 && d->owner != AO_MEMO) AsLearn(idx, key, n);  // memo keys can only come from the sim's own calls
+        static volatile LONG s_missLogged;  // which keys miss (docs/122 §14.15: mono-cost6 `row` = Slots_GetParentIdImpl)
+        if (InterlockedIncrement(&s_missLogged) <= 48)
+            Log("autshadow miss %s key %08lX %08lX %08lX %08lX%s", g_asName[idx] ? g_asName[idx] : "-", n > 0 ? key[0] : 0, n > 1 ? key[1] : 0,
+                n > 2 ? key[2] : 0, n > 3 ? key[3] : 0, i >= 0 ? " (no payload)" : "");
         AsAbort(d->reason, idx);
         return fp;
     }
     const AsEnt& e = t.e[i];
     t.used[i] = 1;
+    if (e.flags & AE_COLD) {  // not refreshed at this cut (ColdIc): no answer; the IC is hot from the next cut on
+        InterlockedIncrement(&k.workerMisses);
+        InterlockedIncrement(&k.coldReads);
+        AsLearn(idx | AS_LEARN_HEAT, key, 0);
+        AsAbort(d->reason, idx);
+        return fp;
+    }
     if (e.flags & AE_STALE) {  // Sim the request could not reach: not refreshed at this cut (docs/122 §2.3 simstale)
         const DWORD owner[2] = {(DWORD)e.owner, (DWORD)(e.owner >> 32)};
-        AsLearn(idx | 0x80000000u, owner, 2);
+        AsLearn(idx | AS_LEARN_SIM, owner, 2);
         AsAbort(AS_AB_SIMSTALE, idx);
         return fp;
     }
@@ -735,6 +770,7 @@ static void AsFoldUsed(AsTab& t, bool clear) {
     for (int i = 0; i < t.n; i++) {
         if (!t.used[i]) continue;
         const int m = AsFind(g_as->m, t.e[i].ic, t.e[i].key, t.e[i].nKey);
+        g_asIcHit[t.e[i].ic] = g_asCut;  // ColdIc: the IC stays hot
         if (m >= 0) {
             g_as->m.e[m].lastUsed = g_asCut;
             // LRU: an object row in use keeps its parent row (the dirty propagation needs it; re-added if evicted)
@@ -753,11 +789,20 @@ static bool AsSame(const AsDesc& d, const AsEnt& a, const DWORD* poolA, const As
     return !a.r[0] == !b.r[0] && a.payN == b.payN && !memcmp(poolA + a.pay, poolB + b.pay, a.payN * 4);
 }
 
-// add an object's parent entry when a learned key names an object we have no parent for (the dirty propagation needs it)
 static int g_asIcRng = -1;     // guard index of Random_NextDoubleImpl (the reference's draws, docs/125 §2)
-static void AsEnsureParent(AsU64 id) {
-    const DWORD key[2] = {(DWORD)id, (DWORD)(id >> 32)};
-    if (g_asIcParent >= 0 && AsFind(g_as->m, g_asIcParent, key, 2) < 0) AsInsert(g_asIcParent, key, 2, 0);
+// a learned key names an object: add its parent entry (the dirty propagation needs it) and, as learned rows, its other
+// (ulong) object rows, so a new object costs one worker abort instead of one per IC it reads (docs/122 §14.15: mono-cost6
+// `row` aborts were all first reads of an object, Slots_GetParentIdImpl first)
+static void AsLearnObject(AsU64 id) {
+    const DWORD key[3] = {(DWORD)id, (DWORD)(id >> 32), 0};
+    for (int i = 0; i < g_asIcN; i++) {
+        const AsDesc* d = g_asDescOf[i];
+        if (!d || d->owner != AO_OBJ || (d->nArg != 2 && d != &kAsDesc[7])) continue;  // as AsAddRowKind
+        for (DWORD b = 0; b < (d->nArg == 3 ? 2u : 1u); b++) {
+            const DWORD k3[3] = {key[0], key[1], b};
+            if (AsFind(g_as->m, i, k3, d->nArg) < 0) AsInsert(i, k3, d->nArg, i == g_asIcParent ? 0 : AE_LEARNED);
+        }
+    }
 }
 
 // The request's rows (actor, Sims, meta objects, doors). kind 0 = object (refreshed when dirty), 1 = Sim the request can
@@ -787,6 +832,9 @@ LONG AsCut() {
     Ts3nAutShadow& k = ts3native_autshadow;
     LARGE_INTEGER t0, t1, f;
     QueryPerformanceCounter(&t0);
+    QueryPerformanceFrequency(&f);
+    const double usPerTick = 1e6 / (double)f.QuadPart;
+    auto us = [usPerTick](const LARGE_INTEGER& a, const LARGE_INTEGER& b) { return (LONG)((b.QuadPart - a.QuadPart) * usPerTick); };
     AsTab& m = g_as->m;
     g_asCut++;
     k.guardSim = g_asSimCalls;
@@ -797,20 +845,28 @@ LONG AsCut() {
     const LONG head = g_asRingHead, tEnd = head - g_asRingTail > AS_LEARN_CUT ? g_asRingTail + AS_LEARN_CUT : head;
     for (LONG t = g_asRingTail; t != tEnd; t++) {
         const AsLearnRec& r = g_asRing[t & (AS_RING - 1)];
-        if (r.idx & 0x80000000u) {  // a worker read of a stale Sim row: refresh that Sim from now on
+        if (r.idx & AS_LEARN_SIM) {  // a worker read of a stale Sim row: refresh that Sim from now on
             AsSetAdd(g_as->learnSims, r.key[0] | (AsU64)r.key[1] << 32);
-        } else if (AsFind(m, (int)r.idx, r.key, r.n) < 0 && (++want, AsInsert((int)r.idx, r.key, r.n, AE_LEARNED) >= 0)) {
-            k.learned++;
-            const AsDesc& d = *g_asDescOf[r.idx];
-            if (d.owner == AO_OBJ) AsEnsureParent(m.e[m.n - 1].owner);
-            // shortcut: the System.Type pointer, not its name (no class-name call wired); match it in a dump if needed
-            if (d.reason == AS_AB_QUERY && k.learned <= 64) Log("autshadow learned %s key 0x%08lX", g_asName[r.idx], r.key[0]);
+        } else if (r.idx & AS_LEARN_HEAT) {  // a worker read of a cold row: its IC is refreshed from this cut on
+            g_asIcHit[r.idx & (AS_MAXIC - 1)] = g_asCut;
+        } else {
+            g_asIcHit[r.idx] = g_asCut;  // a miss: the IC is read, so hot
+            int at = -1;
+            if (AsFind(m, (int)r.idx, r.key, r.n) < 0 && (++want, (at = AsInsert((int)r.idx, r.key, r.n, AE_LEARNED)) >= 0)) {
+                k.learned++;
+                const AsDesc& d = *g_asDescOf[r.idx];
+                if (d.owner == AO_OBJ && m.e[at].owner) AsLearnObject(m.e[at].owner);  // `at`, not m.n - 1: the insert may evict
+                // shortcut: the System.Type pointer, not its name (no class-name call wired); match it in a dump if needed
+                if (d.reason == AS_AB_QUERY && k.learned <= 64) Log("autshadow learned %s key 0x%08lX", g_asName[r.idx], r.key[0]);
+            }
         }
         MemoryBarrier();
         g_asRingTail = t + 1;
     }
     if (want > k.learnWantMax) k.learnWantMax = want;
     k.learnBacklog = head - g_asRingTail;
+    LARGE_INTEGER tp[6];  // phase ends: learn, prep, refresh, age, audit (publish = t1)
+    QueryPerformanceCounter(&tp[0]);
     // what changed: the epoch (or no tracking) refreshes everything; else dirty objects, their children, list generation
     const LONG epoch = g_asEpoch;
     const bool full = epoch != g_asEpochSeen || !g_asTracked;
@@ -846,16 +902,41 @@ LONG AsCut() {
             if (AsSetHas(g_as->work, parent) && !AsSetHas(g_as->work, e.owner)) { AsSetAdd(g_as->work, e.owner); added = 1; }
         }
     }
+    // docs/122 §14.15: what a Sim is parented to (seat, bed, vehicle, carrier) gets object rows before the worker asks; the
+    // previous cut's parent answers pick them (only which rows exist, never an answer: new rows are refreshed below)
+    if (g_asIcParent >= 0) {
+        AsU64 par[32];
+        int nw = 0;
+        for (int i = 0; i < m.n && nw < 32; i++) {
+            const AsEnt& e = m.e[i];
+            if (e.ic != g_asIcParent || (e.flags & (AE_FRESH | AE_COLD)) || !(AsSetHas(g_as->always, e.owner) || AsSetHas(g_as->sims, e.owner))) continue;
+            const AsU64 p = e.r[0] | (AsU64)e.r[1] << 32;
+            const DWORD pk[2] = {(DWORD)p, (DWORD)(p >> 32)};
+            if (p && AsFind(m, g_asIcParent, pk, 2) < 0) par[nw++] = p;
+        }
+        for (int j = 0; j < nw; j++) AsLearnObject(par[j]), k.parentRows++;  // a full table evicts (LRU), as learning does
+    }
+    QueryPerformanceCounter(&tp[1]);
     const LONG gen = g_asListGen, refreshed0 = k.refreshed;
     LONG poolN = 0;
     for (int i = 0; i < m.n; i++) {
         AsEnt& e = m.e[i];
         const AsDesc& d = *g_asDescOf[e.ic];
         if (d.owner == AO_MEMO) continue;
-        const bool stale = full || (e.flags & AE_FRESH) || d.owner == AO_CUT || (d.owner == AO_OBJ && AsSetHas(g_as->work, e.owner)) ||
-                           (d.owner == AO_LIST && e.gen != gen);
-        if (stale) AsRefresh(e.ic, e, g_as->poolTmp, &poolN);
-        else if (e.payN) {  // keep the payload: move it to the new pool
+        // cause: 0 new row or full rebuild (or cold until now), 1 dirty object / reachable Sim, 2 list generation, 3 per-cut row
+        const int why = full || (e.flags & (AE_FRESH | AE_COLD)) ? 0 : d.owner == AO_CUT ? 3 :
+                        d.owner == AO_OBJ && AsSetHas(g_as->work, e.owner) ? 1 : d.owner == AO_LIST && e.gen != gen ? 2 : -1;
+        const bool cold = why >= 0 && g_asColdIc && e.nKey && !(g_asIcHit[e.ic] && g_asCut - g_asIcHit[e.ic] <= AS_HOT);
+        if (cold) e.flags |= AE_COLD, k.coldSkips++;
+        if (why >= 0 && !cold) {
+            LARGE_INTEGER r0, r1;
+            QueryPerformanceCounter(&r0);
+            AsRefresh(e.ic, e, g_as->poolTmp, &poolN);
+            QueryPerformanceCounter(&r1);
+            e.flags &= ~AE_COLD;
+            k.bodyN[why]++;
+            k.bodyUs[why] += us(r0, r1);
+        } else if (e.payN) {  // keep the payload: move it to the new pool (a cold row's is never answered)
             memcpy(g_as->poolTmp + poolN, m.pool + e.pay, e.payN * 4);
             e.pay = poolN, poolN += e.payN;
         }
@@ -863,6 +944,7 @@ LONG AsCut() {
     memcpy(m.pool, g_as->poolTmp, poolN * 4);
     m.poolN = poolN;
     if (k.refreshed - refreshed0 > k.refreshMax) k.refreshMax = k.refreshed - refreshed0;
+    QueryPerformanceCounter(&tp[2]);
     // learned keys and memo rows unused for AS_AGE cuts
     int w = 0;
     for (int i = 0; i < m.n; i++) {
@@ -891,6 +973,7 @@ LONG AsCut() {
         m.n = w;
         AsReindex(m);
     }
+    QueryPerformanceCounter(&tp[3]);
     // audit (invariant S-A, docs/122 §2.4): every Nth cut, the incremental answers against a fresh body call
     if (g_asAudit && g_asCut % g_asAudit == 0) {
         k.auditN++;
@@ -902,7 +985,7 @@ LONG AsCut() {
             const int i = (s_auditAt + j) % m.n;
             const AsEnt& e = m.e[i];
             const AsDesc& d = *g_asDescOf[e.ic];
-            if (d.owner == AO_MEMO) continue;
+            if (d.owner == AO_MEMO || (e.flags & AE_COLD)) continue;  // a cold row is never answered
             if (d.kind == AK_REF) { k.auditSkipped++; continue; }
             AsEnt x = e;
             LONG xn = 0;
@@ -916,6 +999,7 @@ LONG AsCut() {
         }
         s_auditAt += nAudit;
     }
+    QueryPerformanceCounter(&tp[4]);
     // publish into the version the worker does not hold
     const LONG pub = g_asPub;
     const LONG v = pub < 0 ? 0 : (g_asHeld == (pub ^ 1) ? pub : pub ^ 1);
@@ -932,11 +1016,15 @@ LONG AsCut() {
     k.listGen = gen;
     k.cuts++;
     QueryPerformanceCounter(&t1);
-    QueryPerformanceFrequency(&f);
-    const LONG us = (LONG)((t1.QuadPart - t0.QuadPart) * 1000000 / f.QuadPart);
-    k.cutUs += us;
-    if (us > k.cutMaxUs) k.cutMaxUs = us;
-    return us;
+    k.cutLearnUs += us(t0, tp[0]), k.cutPrepUs += us(tp[0], tp[1]), k.cutRefreshUs += us(tp[1], tp[2]);
+    k.cutAgeUs += us(tp[2], tp[3]), k.cutAuditUs += us(tp[3], tp[4]), k.cutPublishUs += us(tp[4], t1);
+    LONG cold = 0;
+    for (int i = 0; i < g_asIcN; i++) cold += g_asDescOf[i] && !(g_asIcHit[i] && g_asCut - g_asIcHit[i] <= AS_HOT);
+    k.coldIcs = g_asColdIc ? cold : 0;
+    const LONG total = us(t0, t1);
+    k.cutUs += total;
+    if (total > k.cutMaxUs) k.cutMaxUs = total;
+    return total;
 }
 
 #include "autshadow-run.cpp"  // part 2: request, cut, reference, worker, window, AutShadowNative ICs (docs/122 §14)
