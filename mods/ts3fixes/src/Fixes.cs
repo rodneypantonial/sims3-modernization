@@ -77,6 +77,7 @@ namespace Ts3Fixes
             ApplyMemAlive();
             ApplyUfFinish();
             ApplySeasonImposter();
+            ApplyEaFixes();
         }
 
         static List<object> AppliedLog() { return (List<object>)AppDomain.CurrentDomain.GetData("ts3fixes.applied"); }
@@ -158,7 +159,9 @@ namespace Ts3Fixes
         // not flagged: route shape (not one open walking subpath, slaves, follow-up actions, Sim rules) / longest hold (sim-minutes).
         // [373-379] seasonimposter (SeasonImposter.cs, issue #82): lots queued / warm rebuilds in play / cold rebuilds in play
         // (seasonimpostercold) / rebuilt at a save or travel flush / dropped (lot gone, world unload, threw) / longest rebuild ms /
-        // most waiting.
+        // most waiting. [380-390] EA fixes (EaFixes.cs, issues #86-#90): preferredservice extra entries removed / stale entries
+        // re-picked / swept at save, socialworkeronlot visits deferred / dropped, eanullguards bribe / topic / motives / carry,
+        // showstagethrowables items destroyed, firepitchair chairs destroyed.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
@@ -265,6 +268,11 @@ namespace Ts3Fixes
                 case "unseenfbfinish": return Instantiator.kUnseenFallbackFinish;
                 case "seasonimposter": return Instantiator.kSeasonImposter;
                 case "seasonimpostercold": return Instantiator.kSeasonImposterCold;
+                case "preferredservice": return Instantiator.kPreferredService;
+                case "socialworkeronlot": return Instantiator.kSocialWorkerOnLot;
+                case "eanullguards": return Instantiator.kEaNullGuards;
+                case "showstagethrowables": return Instantiator.kShowStageThrowables;
+                case "firepitchair": return Instantiator.kFirePitChair;
                 case "spotspread": return true;
                 default: return true;
             }

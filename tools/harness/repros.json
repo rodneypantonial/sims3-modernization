@@ -35785,5 +35785,225 @@
       "minutes": 6
     },
     "expect": "game's path: one stall per changed lot (>= 250 ms when cold); ours: no stall in the alarm, seasonimposter_queued >= 1; cold on: seasonimposter_cold >= 1 with one lot per stall; save: seasonimposter_flushed >= 1, queue empty after, seasonimposter_dropped 0. No ScriptError."
+  },
+  {
+    "id": "bp-eafixes-check",
+    "bug": "issues #86 (Service.RemovePreferredSim removes only the first entry naming a Sim), #88 (VelvetRopes.ChargeSimForBribe with no bribe table, ActiveTopic.AddToSim(null), CarrySystem.EnterWhileHolding(sim, null)), #90 (ThrownObjectInfo made items never destroyed)",
+    "fix": "ts3fixes EaFixes.cs: preferredservice, eanullguards, showstagethrowables, firepitchair (default off)",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-29). Direct calls with the null or empty state, each off then on. Stress-labelled: \"bribe\" runs every rope's nightly cleanup (the 3 AM call) first; \"carry\" with the guard off lets EA's bug run on the active Sim (it acquires its carry state machine, then throws). \"throwdb\" rebuilds the show stage throwables table (built once per world load from PostWorldInitializers; same 30 entries).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "eanullguards": false,
+          "preferredservice": false,
+          "showstagethrowables": false,
+          "firepitchair": false
+        },
+        "note": "applied log lists Service.RemovePreferredSim, Service.FindSimForAssignment, VelvetRopes.ChargeSimForBribe, ActiveTopic.AddToSim x4, Motives.CreateMotives, CarrySystem.EnterWhileHolding, ThrownObjectList.CreateThrowableObjectDb, ThrownObjectInfo.CreateObjectFromMedatorName, WatchTheShow.PerformInventoryActions, RouteToLot.Init x4: ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "topic"
+          ]
+        },
+        "note": "off: threw 4"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "bribe"
+          ]
+        },
+        "note": "off: threw = ropes (0 ropes on this save = nothing to test)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "carry"
+          ]
+        },
+        "note": "off: threw 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "prefdup"
+          ]
+        },
+        "note": "off: after 2 (EA removes the first only)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "pref"
+          ]
+        },
+        "note": "stale entries per service on this save (no change)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "throwdb"
+          ]
+        },
+        "note": "off: out-of-world objects +30 (one per ThrownObjectInfo)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "eanullguards": true,
+          "preferredservice": true,
+          "showstagethrowables": true,
+          "firepitchair": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "topic"
+          ]
+        },
+        "note": "on: threw 0, eanullguards_topic +4"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "bribe"
+          ]
+        },
+        "note": "on: threw 0, eanullguards_bribe +ropes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "carry"
+          ]
+        },
+        "note": "on: threw 0, eanullguards_carry +1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "prefdup"
+          ]
+        },
+        "note": "on: after 0, preferredservice_extra >= 2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "prefsweep"
+          ]
+        },
+        "note": "on: = the stale count above; pref again shows 0 stale"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "pref"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "throwdb"
+          ]
+        },
+        "note": "on: +0, showstagethrowables_destroyed +30"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "chairs"
+          ]
+        },
+        "note": "fire pit test chairs destroyed (0 if no pit made one this session)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "orphans"
+          ]
+        },
+        "note": "out-of-world objects by type; no ShowStage throwable types left from this session"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "eanullguards": false,
+          "preferredservice": false,
+          "showstagethrowables": false,
+          "firepitchair": false
+        },
+        "note": "counters"
+      }
+    ],
+    "expect": "off: topic threw 4, carry threw 1, bribe threw = ropes, prefdup after 2, throwdb +30; on: all threw 0, prefdup after 0, throwdb +0 with showstagethrowables_destroyed 30, prefsweep = the stale count; counters as noted. Motives (#88 row 3) and socialworkeronlot (#87) have no direct check here: see bp-socialworker-onlot."
+  },
+  {
+    "id": "bp-socialworker-onlot",
+    "bug": "issue #87: SocialWorker*Situation WaitToRoute.Init goes to RouteToLot at once when the worker is already on the lot, inside the situation's constructor; child abuse then sleeps (ShiftKidsToNewHouseholds / MoveSimDescriptionToNewHousehold): NotSupportedException \"yield in a non-yielding context\", a half-built situation left in Situation.sAllSituations",
+    "fix": "ts3fixes socialworkeronlot (EaFixes.cs, default off): that on-lot RouteToLot.Init runs 1 sim-minute later from a yielding alarm, if the situation is still in that state",
+    "save": "Baseline-BP",
+    "note": "NATURAL ONLY (no forced trigger built): forcing a child abuse visit takes the household's children; the on-lot case needs a social worker already on the lot (e.g. there for a neglected pet). This entry only reads state: \"swstate\" lists social worker situations and their state; a SocialWorker*Situation/RouteToLot that stays with the worker idle is the bug's leftover. Watch socialworkeronlot_deferred / _dropped in long natural runs with the switch on.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "socialworkeronlot": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.EaFixCheck",
+          "args": [
+            "swstate"
+          ]
+        },
+        "note": "social worker situations now"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "socialworkeronlot_deferred / _dropped"
+      }
+    ],
+    "expect": "swstate lists no SocialWorker*Situation/RouteToLot that stays for more than a few sim-hours; with the switch on, every deferred visit runs (socialworkeronlot_dropped only when the situation ended first) and no NotSupportedException from SocialWorker* in ScriptError files."
   }
 ]

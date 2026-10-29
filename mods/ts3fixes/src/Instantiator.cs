@@ -93,6 +93,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kPrePlanCallback = false;     // opt-in until measured: Route.AboutToPlanCallback runs before an async START, the job's locked-door list survives the original plan's second callback (RouteBackoff.cs PreCb, docs/185 §5)
         [Tunable] public static bool kSeasonImposter = false;      // opt-in until measured: lot imposter rebuilds after a season change queued, one per 2 s for lots near the player, the rest at the next save (SeasonImposter.cs, issue #82)
         [Tunable] public static bool kSeasonImposterCold = false;  // with kSeasonImposter: lots away from the player rebuilt in play too, one per 2 s, nearest first (else at the next save)
+        [Tunable] public static bool kPreferredService = false;    // opt-in, changes save data: service 'regular Sim' entries whose Sim left the pool dropped and re-picked (EaFixes.cs, issue #86)
+        [Tunable] public static bool kSocialWorkerOnLot = false;   // opt-in until verified: a social worker already on the lot starts the visit 1 sim-minute later from a yielding alarm, not inside a constructor (EaFixes.cs, issue #87)
+        [Tunable] public static bool kEaNullGuards = false;        // opt-in until verified: four EA null guards (bribe table, AddToSim(null), householdless pet motives, EnterWhileHolding(null)) (EaFixes.cs, issue #88)
+        [Tunable] public static bool kShowStageThrowables = false; // opt-in, changes save data: show stage throwable items made only to read a cost are destroyed (EaFixes.cs, issue #90)
+        [Tunable] public static bool kFirePitChair = false;        // opt-in, changes save data: fire pit test chairs destroyed before a save (EaFixes.cs, issue #90)
 
         public const string Version = "0.1.1";
 
