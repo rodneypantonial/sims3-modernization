@@ -511,6 +511,9 @@ static void* __cdecl MtFrameAt(DWORD depth, DWORD* outMethod, LONG* outPos) {
     return NULL;
 }
 
+// This thread's P4 frame slot as memory (TEB TlsSlots +0xE10, index < 64): what fs:[0xE10 + 4*slot] in the stubs names.
+static DWORD* MtFrameSlot() { return (DWORD*)(uintptr_t)(__readfsdword(0x18) + 0xE10 + 4 * g_mtSlotF); }
+
 // Allocates the slot pair (indexes < 64: the value then sits at fs:[0xE10 + 4*index]) and builds the stubs into `stubs`.
 // sites[i] is where block i lives (the game addresses, or test copies). The calling thread's slots get the globals' values.
 static bool MtBuildP4(u8* stubs, const DWORD* sites, const DWORD* globals) {
@@ -552,6 +555,9 @@ static void MtInstallP4() {
     for (int i = 0; i < 3; i++)
         if (MtJmpTo(kMtBlocks[i].addr, stubs + i * 64, kMtBlocks[i].len)) m.p4Ready |= 1 << i;
     if (MtJmpTo(MT_FRAME_AT, (const void*)MtFrameAt, 5)) m.p4Ready |= 8;
+    // docs/51 §377: the global stays stale once the entry block writes the slot; our readers of the current state
+    // (CanYield for [RouteAsync] START/JobYield, gcroots.cpp) follow the sim thread's slot (P4 installs on the sim thread)
+    if (m.p4Ready & 1) g_curState = MtFrameSlot();
     Log("OK   mono thread P4: frame globals -> TLS %lu/%lu (fs:0x%X/0x%X), blocks 0x%lX of 0xF", g_mtSlotF, g_mtSlotA,
         0xE10 + 4 * g_mtSlotF, 0xE10 + 4 * g_mtSlotA, (DWORD)m.p4Ready);
 }

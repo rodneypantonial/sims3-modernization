@@ -897,6 +897,16 @@
       "what": "docs/202 §5.7 E loop detector + loop breaker",
       "at": "2026-10-26T22:22:48.444Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-guard-cost"
+    },
+    {
+      "id": "ledger-377",
+      "kind": "ledger",
+      "from": 377,
+      "to": 377,
+      "by": "sims-3-modernization",
+      "what": "MonoThread P4 stale frame global breaks RouteAsync CanYield",
+      "at": "2026-10-29T04:38:49.699Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

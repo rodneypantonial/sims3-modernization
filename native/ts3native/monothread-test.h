@@ -352,6 +352,7 @@ static void TestMonoThreadM5() {
     const DWORD globals[2] = {0x1111, 0x2222};
     assert(MtBuildP4(stubs, at, globals) && g_mtSlotF < 64 && g_mtSlotA < 64);
     assert(TlsGetValue(g_mtSlotF) == (void*)0x1111 && TlsGetValue(g_mtSlotA) == (void*)0x2222);
+    assert(*MtFrameSlot() == 0x1111);  // MtInstallP4 points g_curState here (CanYield after P4)
     for (int i = 0; i < 3; i++) assert(MtJmpTo(at[i], stubs + i * 64, kMtBlocks[i].len));
     // entry: saves the old pair (frame to [ebp-0x60], array in ECX), sets frame = [ebp+8], array = ebp-0x4C74
     static DWORD frameBuf[64];

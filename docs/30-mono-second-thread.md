@@ -102,6 +102,7 @@ Two threads in the interpreter overwrite each other's values, and the non-nested
 - Replace `0xE534E0` with a C function that reads the two values from the TLS slot (98 bytes, simple logic, see the table).
 - The TLS slot `[0x11F4160]` (interpreter `ThreadContext`) is already per thread (docs/29) and needs nothing.
 - Patch time: at enable, on the sim thread at a tick boundary, before any worker exists. No thread is inside these blocks then, except possibly a thread preempted inside one; the blocks are short and only the sim thread runs managed code at that point [inferred]. The patch stays in until exit.
+- **Our own readers of `[0x11F4170]` follow the slot (0.36.106, docs/51 §377).** After P4 the game never writes the global again, so it keeps the value from install time. ts3native reads it in `CanYield` (`[RouteAsync]` START and `JobYield`) and in `gcroots.cpp` (Crash S task line, `[GcRootCheck]`). With the stale value `CanYield` was false for every START: bp-mt-gates-off (2026-10-29, asi rel020) refused all plans as NoYield (0 jobs started, `invokeHook 0`, `usfDeferred 0`). `MtInstallP4` now points `g_curState` at the sim thread's own TEB slot (`fs:[0x18] + 0xE10 + 4*slot`) once the entry block is in. Switches off: nothing changes (P4 never installs).
 
 ## 5. How a worker enters managed code
 

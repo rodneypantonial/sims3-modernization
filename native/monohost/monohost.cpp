@@ -987,6 +987,7 @@ namespace mt {
 static DWORD g_mainTid;
 struct Ts3nCounters { LONG mtMode, mtReady, mtSimTid, mtSimRegistered, mtThreads, mtPushCalls, mtCtxFails, mtStacksPushed; };
 static Ts3nCounters ts3native_counters;
+static DWORD* g_curState = (DWORD*)(uintptr_t)0x011F4170;  // ts3native's current-state pointer, repointed by MtInstallP4
 static void Log(const char* fmt, ...) {
     char buf[512];
     va_list a;
