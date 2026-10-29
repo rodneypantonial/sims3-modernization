@@ -21,7 +21,12 @@ static int g_asMode = -1, g_asSample = 4, g_asWarmIn = 20, g_asDump, g_asWaitUs;
 static void* g_asMFinish;  // MonoMethod* of AutShadow's finish / reference / work (SetMethods)
 static void* g_asMRef;
 static void* g_asMWork;
-static volatile LONG g_asReqId;         // posted request, 0 = none
+static volatile LONG g_asReqId;         // posted request (the batch's first), 0 = none
+// docs/122 §14.18 shared cut: every request posted before the cut joins it (one snapshot, one reference call and one worker
+// job for all of them; ts3fixes compares each request against its own rows). AS_BATCH_MAX = ts3fixes kMaxReq.
+static const int AS_BATCH_MAX = 4;
+static int g_asBatchN;                  // requests in the posted batch
+static LONG g_asFrame, g_asNoteFrame;   // ends of frame (AsSimLeave), and the frame of the last B13 note
 static volatile LONG g_asRun;           // AS_RUN_*
 static LONG g_asLast = AS_LAST_OK;      // what LastRun() tells finish
 static LONG g_asRunEpoch, g_asTrack0, g_asWaitTicks;
@@ -154,6 +159,7 @@ static void AsFinish(LONG status) {
     if (g_asMFinish && !AsInvoke(g_asMFinish, NULL)) k.finishExc++;
     InterlockedExchange(&g_asRun, AS_RUN_IDLE);
     InterlockedExchange(&g_asReqId, 0);
+    g_asBatchN = 0;
 }
 
 // the reference run on the sim thread: same driver, same cut, script RNG put back afterwards (docs/122 §3.4)
@@ -214,6 +220,7 @@ static bool AsWorkerIdle() { return g_mtWorker && ts3native_mtprobe.workerState 
 // return of MonoScriptHost_Simulate (sim thread): finish a run whose job ended, else cut for a posted request
 static void __cdecl AsSimLeave() {
     Ts3nAutShadow& k = ts3native_autshadow;
+    k.simTicks = ++g_asFrame;
     if (g_asRun == AS_RUN_WAIT) {
         if (g_mtBusy) { k.waitTicks++; return; }  // the job (or a skip) has not left the worker yet
         LONG st = g_asLast;
@@ -227,6 +234,9 @@ static void __cdecl AsSimLeave() {
     AsCut();
     g_asRngSeedV[g_asPub] = AsRngCutSeed();
     k.cutReq++;
+    k.batchReqs += g_asBatchN;
+    if (g_asBatchN > 1) k.batchCuts++;
+    AsMax(k.batchMax, g_asBatchN);
     k.cutSite = g_asPumpCut ? 2 : 1;
     g_asRunEpoch = g_asEpoch;
     if (g_asMode == 0 || !g_asMRef || !g_asMWork) { k.noWorker++; AsFinish(AS_LAST_NOWORKER); return; }
@@ -294,7 +304,7 @@ static void __cdecl AsSimEnter() {
 
 // ---- AutShadowNative internal calls (ts3fixes, docs/122 §3.5; registered at the first Simulate tick) ----
 static int AsLgConfig(int key);
-static int __cdecl AsIcVersion() { return 5; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture; 5: Redirect
+static int __cdecl AsIcVersion() { return 6; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture; 5: Redirect; 6: shared cut, ListType*, Note
 static int __cdecl AsIcConfig(int key) {
     switch (key) {
         case 0: return g_asMode;
@@ -313,9 +323,10 @@ static void __cdecl AsIcResetAbort() { if (AsIcIsWorker()) AsResetAbort(); }
 static int __cdecl AsIcStopped() { return AsIcIsWorker() && g_asStop != 0; }
 static int __cdecl AsIcBegin() {
     if (g_asMode < 0 || !g_as || !g_asMFinish || AsIcIsWorker()) return 0;
-    if (g_asRun != AS_RUN_IDLE || g_asReqId) { ts3native_autshadow.busy++; return 0; }
-    memset(&g_as->always, 0, sizeof(AsSet));  // reachable Sims are per request
-    g_asActor = 0;
+    if (g_asRun != AS_RUN_IDLE || (g_asReqId && g_asBatchN >= AS_BATCH_MAX)) { ts3native_autshadow.busy++; return 0; }
+    if (g_asReqId) { g_asNextActor = true; return 1; }  // joins the posted batch's cut (docs/122 §14.18)
+    AsSetClear(g_as->always);  // reachable Sims are per batch
+    g_asActor = 0, g_asActorN = 0, g_asNextActor = false;
     return 1;
 }
 static void __cdecl AsIcAddRow(DWORD lo, DWORD hi, int kind) {
@@ -323,8 +334,38 @@ static void __cdecl AsIcAddRow(DWORD lo, DWORD hi, int kind) {
 }
 static void __cdecl AsIcPost(int id) {
     if (AsIcIsWorker() || g_asRun != AS_RUN_IDLE || g_asMode < 0) return;
-    InterlockedExchange(&g_asReqId, id ? id : 1);
+    if (g_asReqId) g_asBatchN++;
+    else g_asBatchN = 1, InterlockedExchange(&g_asReqId, id ? id : 1);
+    g_asNextActor = false;
     ts3native_autshadow.req++;
+}
+// docs/122 §14.18: every game B13 call (sampled or not): the go-live request rate, and frames with at least one (the
+// go-live cut rate with shared cuts)
+static void __cdecl AsIcNote() {
+    if (AsIcIsWorker()) return;
+    Ts3nAutShadow& k = ts3native_autshadow;
+    k.metaCalls++;
+    if (g_asNoteFrame != g_asFrame + 1) g_asNoteFrame = g_asFrame + 1, k.metaTicks++;  // +1: frame 0 counts too
+}
+// list kinds (docs/122 §14.18): the next list type ts3fixes has not classified (its System.Type object), else null; then
+// ListTypeSet(type, 1 = some Sim is of this type, 0 = none). Sim thread only; each type is asked once.
+static void* __cdecl AsIcListTypeNext() {
+    if (AsIcIsWorker()) return NULL;
+    for (int i = 0; i < g_asLTypeN; i++) {
+        AsLType& t = g_asLTypes[i];
+        if (t.cls || t.asked) continue;
+        t.asked = 1;
+        if (t.type) return (void*)(uintptr_t)t.type;
+    }
+    return NULL;
+}
+static void __cdecl AsIcListTypeSet(void* type, int simCapable) {
+    if (AsIcIsWorker()) return;
+    AsLType* t = AsLTypeOf((DWORD)(uintptr_t)type, false);
+    if (!t || t->cls) return;
+    t->cls = simCapable ? 2 : 1;
+    ts3native_autshadow.listTypes++;
+    if (!simCapable) ts3native_autshadow.listTypesSimFree++;
 }
 static int __cdecl AsIcLastRun() { return g_asLast; }
 // a new RNG unit (unit >= 0): on the worker its own stream, in the reference the host MT's; elsewhere nothing (the live
@@ -419,6 +460,9 @@ static void AsRegisterIcs() {
         {"Ts3Fixes.AutShadowNative::RngUnit", (const void*)AsIcRngUnit},
         {"Ts3Fixes.AutShadowNative::RngPause", (const void*)AsIcRngPause},
         {"Ts3Fixes.AutShadowNative::Redirect", (const void*)AsIcRedirect},
+        {"Ts3Fixes.AutShadowNative::Note", (const void*)AsIcNote},
+        {"Ts3Fixes.AutShadowNative::ListTypeNext", (const void*)AsIcListTypeNext},
+        {"Ts3Fixes.AutShadowNative::ListTypeSet", (const void*)AsIcListTypeSet},
     };
     if (!g_asAddIc) return;
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);

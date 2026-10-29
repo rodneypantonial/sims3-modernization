@@ -48,6 +48,11 @@ namespace Ts3Fixes
         // version 5 (docs/122 §14.12): RuntimeMethod rotation for a worker shim whose target was transformed before ts3fixes
         // loaded; Mode 1/2 only. 0 done, -1 mode or state, -2 no RuntimeMethod, -3 not transformed, -4 layout mismatch
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Redirect(IntPtr target, IntPtr hook, IntPtr stub);
+        // version 6 (docs/122 §14.18): Begin joins a posted request's cut (shared cut, up to kMaxReq); Note counts every game
+        // B13 call (the go-live rates); ListTypeNext/ListTypeSet classify each list query type once (can a Sim be one?)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Note();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern object ListTypeNext();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void ListTypeSet(object type, int simCapable);
     }
 
     // [AutShadow] pilot part 2, managed half (docs/122 §1.2, §3.5, §4, §5, §12.5). Shadow only: the worker's scores are
@@ -84,6 +89,13 @@ namespace Ts3Fixes
             public readonly int[] PairObj = new int[kMaxPairs];
             public readonly int[] Def = new int[kMaxPairs];         // definition index; -1 not allow-listed, -2 mod guard, -3 sf
             public readonly bool[] Acb = new bool[kMaxPairs];       // the pair's tuning has AlwaysChooseBest (docs/124 rule 3 side list)
+            // per request (docs/122 §14.18: a shared cut holds several): scored lots and bake sales (Reachable, worker hooks),
+            // the pair index and the game's own scores (L report, first request of a batch only)
+            public readonly Dictionary<ulong, bool> Lots = new Dictionary<ulong, bool>();
+            public readonly List<Vector3> BakeSales = new List<Vector3>();
+            public readonly Dictionary<InteractionObjectPair, int> PairIndex = new Dictionary<InteractionObjectPair, int>();
+            public readonly float[] GameScore = new float[kMaxPairs];
+            public readonly bool[] GameHas = new bool[kMaxPairs];
         }
 
         public sealed class Result
@@ -96,14 +108,16 @@ namespace Ts3Fixes
             public readonly float[] Meta = new float[kMaxObjs];
         }
 
-        // Rooted request and results (docs/122 §4.2), allocated at startup on the sim thread and reused.
-        static readonly Request sReq = new Request();
-        static readonly Result sRef = new Result(), sWork = new Result();
-        static readonly float[] sGameScore = new float[kMaxPairs];
-        static readonly bool[] sGameHas = new bool[kMaxPairs];
-        static readonly Dictionary<InteractionObjectPair, int> sPairIndex = new Dictionary<InteractionObjectPair, int>();
-        static readonly Dictionary<ulong, bool> sReqLots = new Dictionary<ulong, bool>();
-        static readonly List<Vector3> sBakeSales = new List<Vector3>();
+        // Rooted requests and results (docs/122 §4.2), allocated at startup on the sim thread and reused. A shared cut (docs/122
+        // §14.18, kMaxReq = ts3native AS_BATCH_MAX) serves sReqN requests; sReq/sRef/sWork point at the one being built,
+        // scored or compared (the worker hooks read sReq).
+        const int kMaxReq = 4;
+        static readonly Request[] sReqs = { new Request(), new Request(), new Request(), new Request() };
+        static readonly Result[] sRefs = { new Result(), new Result(), new Result(), new Result() };
+        static readonly Result[] sWorks = { new Result(), new Result(), new Result(), new Result() };
+        static Request sReq = sReqs[0];
+        static Result sRef = sRefs[0], sWork = sWorks[0];
+        static int sReqN;
         static readonly string sEmpty = "";
         static readonly Exception sFmtException = new FormatException("autshadow");
         static readonly int[] sReasons = new int[23];
@@ -339,7 +353,7 @@ namespace Ts3Fixes
         internal static void AutShadowWorldLoad()
         {
             sLedger = 0;
-            sProbe = 0; sPosted = false; sInWork = false; sGameAut = null; sWarmIn = 0; sLogged = 0; sWorkReady = sGameDone = false;
+            sProbe = 0; sPosted = false; sInWork = false; sGameAut = null; sWarmIn = 0; sLogged = 0; sWorkReady = sGameDone = false; sReqN = 0;
             sSweptAtLoad = false;
             if (sSessionOff || !ShortcutOn("autshadow")) return;
             try { sSweptAtLoad = GuardSweep(); }
@@ -356,7 +370,7 @@ namespace Ts3Fixes
             int v;
             try { v = AutShadowNative.Version(); }
             catch (Exception) { AppliedLog().Add("AutShadow: no ts3native internal calls this load (off)"); return false; }
-            if (v != 5) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 5 (off)"); return false; }
+            if (v != 6) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 6 (off)"); return false; }
             try
             {
                 if (!sSweptAtLoad && !GuardSweep()) return false;
@@ -597,7 +611,11 @@ namespace Ts3Fixes
 
         static void TryRequest(AutonomyT a, CommodityKind c)
         {
-            if (++sCalls % sSample != 0 || sPosted || sGameAut != null || !Ready()) return;
+            if (sProbe > 0) AutShadowNative.Note();  // every B13 call: the go-live request rate (docs/122 §14.18)
+            // a posted request's cut is shared by every later B13 before it (docs/122 §14.18); a new batch is sampled
+            bool join = sPosted;
+            if (join ? sReqN >= kMaxReq || a == sGameAut : (++sCalls % sSample != 0 || sGameAut != null)) return;
+            if (!Ready()) return;
             int mode = AutShadowNative.Config(0);
             if (mode < 0 || (mode > 0 && (!sHooksOk || !sWarmOk))) return;  // Modes 1/2 run managed code on the worker: every shim in and warm
             sSample = Math.Max(1, AutShadowNative.Config(1));
@@ -609,18 +627,21 @@ namespace Ts3Fixes
             if (actor == null || !(bool)mCanAnyMeta.Invoke(a, null)) return;
             int[] cnt = PatchCounters();
             if (!AutShadowNative.Begin()) { cnt[119]++; return; }
-            Request q = sReq;
+            if (!join) sReqN = 0;
+            int at = sReqN;
+            Request q = sReq = sReqs[at];
             q.Id = ++sNextId; q.Mode = mode; q.Actor = actor; q.Aut = a; q.C = c;
             q.SearchType = a.CurrentSearchType; q.Flags = a.GetInteractionFlagsForCurrentSearch(); q.Hours = SimClock.HoursPassedOfDay;
             q.Objs = q.Pairs = 0;
-            sRef.Id = sWork.Id = -1;
-            sPairIndex.Clear(); sReqLots.Clear(); sBakeSales.Clear();
-            Array.Clear(sGameHas, 0, sGameHas.Length);
+            sRefs[at].Id = sWorks[at].Id = -1;
+            q.PairIndex.Clear(); q.Lots.Clear(); q.BakeSales.Clear();
+            Array.Clear(q.GameHas, 0, q.GameHas.Length);
             try
             {
                 // through the getter (the game's own, our hook passes through off the worker): it recounts when the count is
                 // older than kMinutesbetweenNumGardeningsimsUpdates. The raw field read here (0.36.110) gave the worker the
                 // old count while the game's B13 or the reference recounted (mono-cost6: GoToGarden meta 300 vs 259, docs/122 §14.15).
+                // Mode R reads it again at the cut (AutReference, docs/122 §14.18); this read serves Mode W.
                 sGardening = Sim.NumSimsDoingGardening;
                 AutShadowNative.AddRow(actor.ObjectId.Value, 1);
                 if ((bool)mCanFullMeta.Invoke(a, null))
@@ -640,11 +661,30 @@ namespace Ts3Fixes
             }
             catch (Exception e) { cnt[121]++; AutNote("request: " + e.Message); }
             PreWarm(actor);
+            ClassifyListTypes();
             q.Start[q.Objs] = q.Pairs;
             sPosted = true;
-            sGameAut = a; sGameDone = sWorkReady = false;
+            sReqN = at + 1;
+            if (at == 0) { sGameAut = a; sGameDone = sWorkReady = false; }  // L report: the batch's first request only
             cnt[118]++;
             AutShadowNative.Post(q.Id);
+        }
+
+        // docs/122 §14.18 list kinds: each list query type ts3native has seen, once, sim thread. A Sim can be one when the type
+        // is Sim or a base or interface of it, or derives from it (a mod subclass); then Sim moves refresh its lists.
+        static void ClassifyListTypes()
+        {
+            try
+            {
+                for (int n = 0; n < 64; n++)
+                {
+                    object o = AutShadowNative.ListTypeNext();
+                    if (o == null) return;
+                    Type t = o as Type;
+                    AutShadowNative.ListTypeSet(o, t == null || t.IsAssignableFrom(typeof(Sim)) || typeof(Sim).IsAssignableFrom(t) ? 1 : 0);
+                }
+            }
+            catch (Exception e) { PatchCounters()[121]++; AutNote("list types: " + e.Message); }
         }
 
         static void AddObj(Request q, IMetaObject m)
@@ -656,8 +696,8 @@ namespace Ts3Fixes
             q.ObjImpl[o] = ImplVerdict(m.GetType());
             AutShadowNative.AddRow(m.ObjectId.Value, 0);
             Lot lot = m as Lot ?? m.LotCurrent;
-            if (lot != null) { sReqLots[lot.LotId] = true; if (lot != m) AutShadowNative.AddRow(lot.ObjectId.Value, 0); }
-            if (m is BakeSaleTable) sBakeSales.Add(m.Position);
+            if (lot != null) { q.Lots[lot.LotId] = true; if (lot != m) AutShadowNative.AddRow(lot.ObjectId.Value, 0); }
+            if (m is BakeSaleTable) q.BakeSales.Add(m.Position);
             ArrayList ads = m.MetaAds;
             if (ads == null) return;
             for (int i = 0; i < ads.Count && q.Pairs < kMaxPairs; i++)
@@ -672,7 +712,7 @@ namespace Ts3Fixes
                 InteractionTuning tun = iop.Tuning;
                 q.Acb[p] = tun != null && tun.AlwaysChooseBest;
                 if (q.Def[p] >= 0 && tun != null && tun.ScoringFunction != null && !SfAllowed(tun.ScoringFunction)) { q.Def[p] = -3; PatchCounters()[122]++; }
-                sPairIndex[iop] = p;
+                q.PairIndex[iop] = p;
             }
         }
 
@@ -695,7 +735,7 @@ namespace Ts3Fixes
             try
             {
                 if (actor.LotCurrent != null) actor.IsAllowedInRoom(actor.LotCurrent.LotId, 0);
-                foreach (ulong lot in sReqLots.Keys) actor.IsAllowedInRoom(lot, 0);
+                foreach (ulong lot in sReq.Lots.Keys) actor.IsAllowedInRoom(lot, 0);
                 int n = 0;
                 for (Sims3.Gameplay.ActorSystems.Posture p = actor.Posture; p != null && n++ < 8; p = p.PreviousPosture)
                     if (p.Interactions == null) break;
@@ -707,11 +747,11 @@ namespace Ts3Fixes
         static bool Reachable(Sim s)
         {
             Lot l = s.LotCurrent;
-            if (l != null && sReqLots.ContainsKey(l.LotId)) return true;
-            if (sBakeSales.Count == 0) return false;
+            if (l != null && sReq.Lots.ContainsKey(l.LotId)) return true;
+            if (sReq.BakeSales.Count == 0) return false;
             Vector3 p = s.Position;
             float r2 = BakeSaleTable.kMetaAutonomyDesiredRadius * BakeSaleTable.kMetaAutonomyDesiredRadius;
-            foreach (Vector3 b in sBakeSales) if ((p - b).LengthSqr() <= r2) return true;
+            foreach (Vector3 b in sReq.BakeSales) if ((p - b).LengthSqr() <= r2) return true;
             return false;
         }
 
@@ -720,23 +760,38 @@ namespace Ts3Fixes
         static void AutReference()
         {
             if (!sPosted) return;
-            if (sReq.Mode == 2)
+            if (sReqs[0].Mode == 2)
             {
                 if (sWarmIn >= sWarmInMax) return;
                 sWarmIn++;
                 PatchCounters()[117]++;
             }
+            // mono-cost9 BP A2 (docs/122 §14.18): GoToGarden meta 300 (worker) vs 250.2 (reference). The worker used the count
+            // read at the request (B13 prefix: no Sim gardening); by the cut at the end of the frame the reference read a count
+            // > 0. Both now use the count at the cut, the instant the snapshot stands for (through the getter: a recount it
+            // does happens here, and the reference's own calls find it fresh).
+            if (sReqs[0].Mode == 1) sGardening = Sim.NumSimsDoingGardening;
             sInRef = true;
-            try { ScoreMeta(sReq, sRef); }
+            try { for (int i = 0; i < sReqN; i++) { sReq = sReqs[i]; sRef = sRefs[i]; ScoreMeta(sReq, sRef); } }
             finally { sInRef = false; }
         }
 
-        // Worker thread: no counters, no logs, no Simulator calls; everything it learns goes into sWork.
+        // Worker thread: no counters, no logs, no Simulator calls; everything it learns goes into sWorks. A stop leaves the
+        // rest of the batch unscored (Done stays false: no compare).
         static void AutWork()
         {
             if (!sPosted) return;
             sInWork = true;
-            try { ScoreMeta(sReq, sWork); }
+            try
+            {
+                for (int i = 0; i < sReqN; i++)
+                {
+                    sWorks[i].Id = -1; sWorks[i].Done = false;
+                    if (i > 0 && AutShadowNative.Stopped()) continue;
+                    sReq = sReqs[i]; sWork = sWorks[i];
+                    ScoreMeta(sReq, sWork);
+                }
+            }
             finally { sInWork = false; }
         }
 
@@ -745,16 +800,22 @@ namespace Ts3Fixes
             if (!sPosted) return;
             sPosted = false;
             sInWork = false;
-            int lr = AutShadowNative.LastRun();
+            int lr = AutShadowNative.LastRun(), n = sReqN;
+            sReqN = 0;
             int[] c = PatchCounters();
-            c[121] += (sRef.Id == sReq.Id ? sRef.Exceptions : 0) + (sWork.Id == sReq.Id ? sWork.Exceptions : 0) + (lr == 5 ? 1 : 0);
-            if (lr == 1 || lr == 2 || (lr == 0 && !sWork.Done)) { c[111]++; return; }
-            if (lr != 0 || sWork.Id != sReq.Id) return;
-            for (int i = 0; i < sReq.Pairs; i++)
-                if (sWork.Code[i] == AutShadowCore.kSkip) { c[116]++; if (sReq.Def[i] == -2 || sReq.ObjImpl[sReq.PairObj[i]] == -2) c[120]++; }
-            if (sReq.Mode == 1 && sRef.Id == sReq.Id && sRef.Done) CompareR(c);
-            sWorkReady = true;
-            TryLReport();
+            if (lr == 5) c[121]++;
+            for (int k = 0; k < n; k++)  // each request against its own rows and its own reference (docs/122 §14.18)
+            {
+                sReq = sReqs[k]; sRef = sRefs[k]; sWork = sWorks[k];
+                c[121] += (sRef.Id == sReq.Id ? sRef.Exceptions : 0) + (sWork.Id == sReq.Id ? sWork.Exceptions : 0);
+                if (lr == 1 || lr == 2 || (lr == 0 && !sWork.Done)) { c[111]++; continue; }
+                if (lr != 0 || sWork.Id != sReq.Id) continue;
+                for (int i = 0; i < sReq.Pairs; i++)
+                    if (sWork.Code[i] == AutShadowCore.kSkip) { c[116]++; if (sReq.Def[i] == -2 || sReq.ObjImpl[sReq.PairObj[i]] == -2) c[120]++; }
+                if (sReq.Mode == 1 && sRef.Id == sReq.Id && sRef.Done) CompareR(c);
+                if (k == 0) { sWorkReady = true; TryLReport(); }
+            }
+            sReq = sReqs[0]; sRef = sRefs[0]; sWork = sWorks[0];
         }
 
         static void CompareR(int[] c)
@@ -811,7 +872,7 @@ namespace Ts3Fixes
         {
             if (!sWorkReady || !sGameDone) return;
             sWorkReady = sGameDone = false;
-            AutShadowCore.LReport r = AutShadowCore.Report(sGameScore, sGameHas, sWork.Score, sWork.Code, sReq.Pairs);
+            AutShadowCore.LReport r = AutShadowCore.Report(sReqs[0].GameScore, sReqs[0].GameHas, sWorks[0].Score, sWorks[0].Code, sReqs[0].Pairs);
             int[] c = PatchCounters();
             c[112] += r.Pairs; c[113] += r.Equal; c[114] += r.TestAgree;
             if (r.Top1Agree) c[115]++;
@@ -945,7 +1006,8 @@ namespace Ts3Fixes
                 if (sGameAut == null || (object)this != sGameAut) return ScoreOrig(iop);
                 float s = ScoreOrig(iop);
                 int i;
-                if (iop != null && sPairIndex.TryGetValue(iop, out i)) { sGameScore[i] = s; sGameHas[i] = true; }
+                Request q = sReqs[0];  // the batch's first request (sGameAut's)
+                if (iop != null && q.PairIndex.TryGetValue(iop, out i)) { q.GameScore[i] = s; q.GameHas[i] = true; }
                 return s;
             }
             public float ScoreOrig(InteractionObjectPair iop) { return 0f; } // receives Autonomy.CalculateScore(iop)'s original header

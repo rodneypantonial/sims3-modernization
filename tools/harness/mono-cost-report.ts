@@ -105,6 +105,22 @@ export function costLines(i: Input): string[] {
           `resync cuts ${d(N, 'autshadow', 'dirtyUnknown') ?? NA}; list audit ${per('listAuditN')} rows (${per('listAuditUs')} us), misses ${d(N, 'autshadow', 'listMissed') ?? NA}, tripped ${as.dirtyTripped ?? NA}; ` +
           `tier cache: classified ${per('tierClassN')} Sims, camera moves ${d(N, 'autshadow', 'tierCamInval') ?? NA}, holds ${d(N, 'autshadow', 'tierHold') ?? NA}; ` +
           `list tiers: ${per('listT2Wait')} rows waiting, ${per('listT2Ref')} lot refreshes, tier-1 lots ${as.t1Lots ?? NA} [measured]`);
+      if (as.version >= 11)  // docs/122 §14.18: list kinds, lot-vector prints, tier triggers, shared cuts
+        L.push(`- list kinds per cut: Sim-free rows kept ${per('simFreeKept')}, Sim marks ${per('simMarks')} (types ${as.listTypesSimFree ?? NA} Sim-free of ${as.listTypes ?? NA}); ` +
+          `unplaced touches ${per('unplaced')}, lot-vector prints ${per('liteLots')} (${per('liteUs')} us), their marks ${per('liteMarks')}; ` +
+          `resyncs ${d(N, 'autshadow', 'resyncTouch') ?? NA} touch list / ${d(N, 'autshadow', 'resyncMap') ?? NA} map full, map rows ${as.olRows ?? NA}, compactions ${d(N, 'autshadow', 'olCompact') ?? NA}; ` +
+          `tiers kept ${per('tierKept')} Sims; shared cuts ${d(N, 'autshadow', 'batchCuts') ?? NA}, ${per('batchReqs')} requests per cut (max ${as.batchMax ?? NA}) [measured]`);
+    }
+    // docs/122 §14.18 go-live estimate [inferred]: the scoring a worker would take off the sim (reference us per request x
+    // every B13 call x the answered share) minus what it costs the sim (one shared cut per frame with a B13 call, guard thunks)
+    const calls13 = d(N, 'autshadow', 'metaCalls'), ticks13 = d(N, 'autshadow', 'metaTicks'), breq = d(N, 'autshadow', 'batchReqs'), refUs = d(N, 'autshadow', 'refUs');
+    const allC = a.every(x => x !== undefined) ? a.reduce((t, x) => t! + x!, 0)! : 0, cutsN = d(N, 'autshadow', 'cuts');
+    if (as.version >= 11 && calls13 && breq && refUs !== undefined && cutsN && allC) {
+      const moved = refUs / 1000 / breq * (calls13 / secs) * (1 - a[4]! / allC), cutMs = (cutUs ?? 0) / 1000 / cutsN * (ticks13 ?? 0) / secs;
+      const g = (guard ?? 0) * GUARD_NS / 1e6 / secs, net = moved - cutMs - g, share = moved > 0 ? cutMs * 100 / moved : Infinity;
+      L.push(`- go-live estimate [inferred]: scoring moved ${f1(moved)} ms/s (${f1(refUs / 1000 / breq)} ms per request x ${f1(calls13 / secs)} B13 calls/s x ${(100 - a[4]! * 100 / allC).toFixed(1)}% answered) - cut ${f1(cutMs)} ms/s ` +
+        `(${f1((ticks13 ?? 0) / secs)} cuts/s x ${f1((cutUs ?? 0) / cutsN / 1000)} ms) - guard ${f1(g)} ms/s = net ${f1(net)} ms/s; cut = ${share.toFixed(0)}% of the scoring moved ` +
+        `(gate <= 25%: ${share <= 25 ? 'PASS' : 'FAIL'}); GC lock entries are [MonoThread]'s, in the stop-rule line, not here`);
     }
   }
   // stop rule: sim-side cost of the worker path = cut + snapshot + GC lock waits (all threads: conservative) [measured] +
@@ -185,6 +201,14 @@ function selfCheck() {
     objResolved: 40_000, objResolveUs: 20_000, dirtyUnknown: 3, listAuditN: 500, listAuditUs: 20_000, listMissed: 0, dirtyTripped: 0, tierClassN: 50_000,
     tierCamInval: 7, tierHold: 12, listT2Wait: 600, listT2Ref: 100, t1Lots: 5 } } };
   const out5 = costLines({ tag: 'v10', minutes: 10, native: v10, fix }).join('\n');
+  // v11: 600 s, 500 cuts, refUs 3 s over 500 batch requests = 6 ms each; 3000 B13 calls = 5/s; A4 60 of 400 = 15%; moved 6 x 5 x 0.85 =
+  // 25.5 ms/s; cut 1.2 ms x 1000 ticks / 600 s = 2.0 ms/s; guard 1.7 ms/s; net 21.8, cut 8% of moved
+  const v11 = { before: v10.before, after: { ...v10.after, autshadow: { ...v10.after.autshadow, version: 11, simMarks: 5000, simFreeKept: 3000, listTypes: 12, listTypesSimFree: 9,
+    unplaced: 400, liteLots: 10_000, liteUs: 5_000, liteMarks: 50, resyncTouch: 1, resyncMap: 0, olCompact: 0, olRows: 9000, tierKept: 30_000, batchCuts: 20, batchReqs: 500,
+    batchMax: 3, metaCalls: 3000, metaTicks: 1000, simTicks: 20_000 } } };
+  const out6 = costLines({ tag: 'v11', minutes: 10, native: v11, fix }).join('\n');
+  assert.match(out6, /list kinds per cut: Sim-free rows kept 6\.0, Sim marks 10\.0 \(types 9 Sim-free of 12\); unplaced touches 0\.8, lot-vector prints 20\.0 \(10\.0 us\), their marks 0\.1; resyncs 1 touch list \/ 0 map full, map rows 9000, compactions 0; tiers kept 60\.0 Sims; shared cuts 20, 1\.0 requests per cut \(max 3\)/);
+  assert.match(out6, /go-live estimate \[inferred\]: scoring moved 25\.5 ms\/s \(6\.0 ms per request x 5\.0 B13 calls\/s x 85\.0% answered\) - cut 2\.0 ms\/s \(1\.7 cuts\/s x 1\.2 ms\) - guard 1\.7 ms\/s = net 21\.8 ms\/s; cut = 8% of the scoring moved \(gate <= 25%: PASS\)/);
   assert.match(out5, /dirty lots \(CutLean=2\) per cut: rows kept 16\.0, refreshed 4\.0, lots marked 2\.0, objects placed 80\.0 \(40\.0 us\); resync cuts 3; list audit 1\.0 rows \(40\.0 us\), misses 0, tripped 0; tier cache: classified 100\.0 Sims, camera moves 7, holds 12; list tiers: 1\.2 rows waiting, 0\.2 lot refreshes, tier-1 lots 5/);
   assert.match(out4, /lists \(CutLean\) per cut: kept by print 8\.0, prints 4\.0 \(20\.0 us\), refreshed same 0\.2; Sim tiers \(TierMs 1500\) per cut: tier 1 10\.0 Sims, body 40\.0 \(120\.0 us\); tier 2 6\.0 Sims, 4\.0 waiting \(stale\), body 8\.0 \(24\.0 us\); classify 16\.0 us; aging runs 62/);
   const out2 = costLines({ tag: 'z', minutes: 10, native: busy, fix }).join('\n');

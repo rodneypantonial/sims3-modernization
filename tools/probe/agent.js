@@ -1712,6 +1712,11 @@ rpc.exports = {
           'dirtyTripped', 'tierClassN', 'tierCamInval', 'tierHold', 'listT2Wait', 'listT2Ref', 't1Lots']
           .forEach((n, i) => { a[n] = rd(526 + i); });
       }
+      if (v >= 11) { // v11: +0x878..+0x8C0 list kinds, lot-vector prints, tier triggers, shared cuts, go-live rates (docs/122 §14.18)
+        ['simMarks', 'simFreeKept', 'listTypes', 'listTypesSimFree', 'unplaced', 'liteLots', 'liteUs', 'liteMarks', 'resyncTouch',
+          'resyncMap', 'olCompact', 'olRows', 'tierKept', 'batchCuts', 'batchReqs', 'batchMax', 'metaCalls', 'metaTicks', 'simTicks']
+          .forEach((n, i) => { a[n] = rd(542 + i); });
+      }
       r.autshadow = a;
     }
     return r;
