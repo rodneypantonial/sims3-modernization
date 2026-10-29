@@ -987,6 +987,76 @@
       "what": "docs/124 go-live plan update after Mode R 10-29",
       "at": "2026-10-29T12:11:15.704Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-371",
+      "kind": "fixes",
+      "from": 371,
+      "to": 372,
+      "by": "agent bugfix/uf-posture-cycle-hook-frames",
+      "what": "issue #89: UfHeld posture chain loop/runaway cut; posturepopcycle pops taken through the unwind",
+      "at": "2026-10-29T12:25:48.694Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a19aa78cecc86cd1e"
+    },
+    {
+      "id": "ledger-386",
+      "kind": "ledger",
+      "from": 386,
+      "to": 386,
+      "by": "agent bugfix/uf-posture-cycle-hook-frames",
+      "what": "issue #92: interpreter frames added by ts3fixes hooks",
+      "at": "2026-10-29T12:25:48.926Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a19aa78cecc86cd1e"
+    },
+    {
+      "id": "ledger-387",
+      "kind": "ledger",
+      "from": 387,
+      "to": 387,
+      "by": "agent-monocost8",
+      "what": "AutShadow change-only list refresh and Sim tiers (0.36.114)",
+      "at": "2026-10-29T13:24:50.133Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-388",
+      "kind": "ledger",
+      "from": 388,
+      "to": 388,
+      "by": "agent-affinity-1029",
+      "what": "docs/203 thread affinity and spin loops (Mjolnir_IV check)",
+      "at": "2026-10-29T13:44:11.005Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-373",
+      "kind": "fixes",
+      "from": 373,
+      "to": 379,
+      "by": "agent feature/seasons-spread-ea-fixes",
+      "what": "issue #82 seasonimposter: lots queued, warm rebuilds in play, cold rebuilds in play, rebuilt at save/travel flush, dropped, longest rebuild ms, most waiting",
+      "at": "2026-10-29T13:55:44.399Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a4f6bed55ef40a97a"
+    },
+    {
+      "id": "fixes-380",
+      "kind": "fixes",
+      "from": 380,
+      "to": 390,
+      "by": "agent feature/seasons-spread-ea-fixes",
+      "what": "issues #86-#90 EA fixes: preferredservice x3, socialworkeronlot x2, eanullguards x4, showstagethrowables, firepitchair",
+      "at": "2026-10-29T13:55:44.641Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a4f6bed55ef40a97a"
+    },
+    {
+      "id": "ledger-389",
+      "kind": "ledger",
+      "from": 389,
+      "to": 389,
+      "by": "sims-3-modernization",
+      "what": "AutShadow dirty lots, tier cache, list tiers (docs/122 §14.17)",
+      "at": "2026-10-29T14:32:27.394Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
