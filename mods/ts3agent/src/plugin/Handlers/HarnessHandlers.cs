@@ -37,6 +37,7 @@ namespace Ts3Agent
             RegisterRouteFreeze();
             RegisterStory();
             RegisterHouseholds();
+            RegisterStartPaths();
             Dispatcher.Register("patch_test", PatchTest);
             Dispatcher.Register("method_handle", MethodHandle);
             Dispatcher.Register("patch_test_cold", PatchTestCold);
@@ -317,6 +318,8 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             if (modal == null) { r["open"] = false; return r; }
             r["open"] = true;
+            // a start-path step answers this dialog itself (StartPathHandlers: purchase confirm, Edit Town place dialog)
+            if (HarnessOwnsDialog()) { r["title"] = null; r["clicked"] = "(left to a harness step)"; return r; }
             List<string> texts = new List<string>();
             CollectTexts(modal, texts, 0);
             r["title"] = texts.Count > 0 ? texts[0] : null;

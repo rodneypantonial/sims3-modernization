@@ -78,6 +78,15 @@ static void TestUnseenFallbackSites() {
     const LONG stale0 = k.ufcStale;
     assert(!UfcListed(farLo, farHi) && k.ufcStale == stale0 + 1);
     assert(Push(true) == 1);
+    // docs/202 §3.4.3: Build/Buy (world+0x97B set) drops a fresh list with no push; after the exit nothing is listed until
+    // the next push
+    const LONG bb0 = g_ufcBbDrops;
+    fakeWorld[0x97B] = 1;
+    assert(!UfcListed(farLo, farHi) && !UfcListed(nearLo, nearHi) && g_ufcList.n == 0 && k.ufcList == 0 && g_ufcBbDrops == bb0 + 1);
+    assert(!UfcListed(farLo, farHi) && g_ufcBbDrops == bb0 + 1);  // dropped once
+    fakeWorld[0x97B] = 0;
+    assert(!UfcListed(farLo, farHi));
+    assert(Push(true) == 1 && UfcListed(farLo, farHi) && UfcListed(nearLo, nearHi));
 
     // 2. C1: the agent update context (unseen class, walking Sim, own part), its owner by id
     static u8 agentBuf[0x110];
@@ -122,6 +131,13 @@ static void TestUnseenFallbackSites() {
     t_unCls = 1, C1(), t_unCls = 2;
     *(DWORD*)(ownerBuf + 8) = 0x999, C1(), *(DWORD*)(ownerBuf + 8) = farLo;
     assert(g_ufcFkCalls == 0 && g_ufcFkNext == 10 && k.ufcSeen[0] == seen0 + 6);
+    // Build/Buy with a fresh list (sv-ufc-buildbuy): no take, no fake, the game's call
+    const LONG fakeBb = k.ufcFake[0];
+    fakeWorld[0x97B] = 1, g_ufcFkNext = 0;
+    C1();
+    assert(g_ufcFkCalls == 0 && g_ufcFkNext == 1 && k.ufcFake[0] == fakeBb && k.ufcSeen[0] == seen0 + 7);
+    fakeWorld[0x97B] = 0;
+    assert(Push(true) == 1);
 
     // 3. C2: RouteFollow_A's answer under the hold, or 0 on timeout
     g_ufcAvA = UfcFkAvA;

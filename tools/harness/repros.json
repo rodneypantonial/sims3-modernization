@@ -35023,5 +35023,580 @@
         }
       }
     ]
+  },
+  {
+    "id": "start-picker-existing",
+    "bug": "v0.2.0-v0.2.4: the family picker Play arrow on an existing family grayed out and never loaded the family (UI single task never ran); no release job took this path",
+    "fix": "none under test: release-check coverage of the start-of-game path (the v0.2.2 UfHold and v0.2.4 single-task fixes stay covered)",
+    "save": "menu",
+    "note": "UNVERIFIED (static only, 2026-10-29): never run. Release-check start-of-game path (PLAN.md \"Release-check gap found 10-29\"; agent StartPathHandlers.cs). Correctness only: pass = every step and its until condition met (repro.ts FAILs on the first miss and prints the last picker_state / result), the queue job adds no crash and scriptErrorsMax 0.",
+    "expect": "family picker up, a UI single task runs, Play on an existing family (PlayFlowInWorldFlow single task -> PlayExisting) reaches live mode with that household active within 5 min, still live 30 s later",
+    "steps": [
+      {
+        "cmd": "load_world",
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "New Game > Bridgeport: the family picker (PlayFlowController) is up and its model initialised (after any fly-through)"
+      },
+      {
+        "cmd": "ui_single_task_probe",
+        "waitS": 5,
+        "until": {
+          "cmd": "ui_single_task_result",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "a UI single task runs here (UIManager.TaskCount 1); a counted endless script task (v0.2.0-v0.2.5 Play arrow hang) FAILs this step"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "approve the first family in town (by name) and press Play"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      }
+    ]
+  },
+  {
+    "id": "start-picker-bin",
+    "bug": "release check never placed a library (bin) household: PlayFlowImportFlow PlayGame is a UI single task -> PlayBinHousehold",
+    "fix": "none under test: release-check coverage of the start-of-game path (the v0.2.2 UfHold and v0.2.4 single-task fixes stay covered)",
+    "save": "menu",
+    "note": "UNVERIFIED (static only, 2026-10-29): never run. Release-check start-of-game path (PLAN.md \"Release-check gap found 10-29\"; agent StartPathHandlers.cs). Correctness only: pass = every step and its until condition met (repro.ts FAILs on the first miss and prints the last picker_state / result), the queue job adds no crash and scriptErrorsMax 0.",
+    "expect": "a household-only library entry approved, an empty lot bought unfurnished, Play (single task) reaches live mode with that household active within 5 min",
+    "steps": [
+      {
+        "cmd": "load_world",
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "New Game > Bridgeport: the family picker (PlayFlowController) is up and its model initialised (after any fly-through)"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3
+      },
+      {
+        "cmd": "picker_lot",
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "click the first empty residential lot the household can buy; picker_confirm answers the purchase dialog (unfurnished, Purchase) until the flow is ready to play"
+      },
+      {
+        "cmd": "ui_single_task_probe",
+        "waitS": 5,
+        "until": {
+          "cmd": "ui_single_task_result",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "a UI single task runs here (UIManager.TaskCount 1); a counted endless script task (v0.2.0-v0.2.5 Play arrow hang) FAILs this step"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      }
+    ]
+  },
+  {
+    "id": "start-cas-new-family",
+    "bug": "release check never created a family in CAS and moved it in (PlayFlowModel.GotoCAS -> CAS Done -> PlayFlowCASFlow -> PlayBinHousehold)",
+    "fix": "none under test: release-check coverage of the start-of-game path (the v0.2.2 UfHold and v0.2.4 single-task fixes stay covered)",
+    "save": "menu",
+    "note": "UNVERIFIED (static only, 2026-10-29): never run. Release-check start-of-game path (PLAN.md \"Release-check gap found 10-29\"; agent StartPathHandlers.cs). Correctness only: pass = every step and its until condition met (repro.ts FAILs on the first miss and prints the last picker_state / result), the queue job adds no crash and scriptErrorsMax 0.",
+    "expect": "CAS opens from the picker, Done returns to the picker CAS flow, an empty lot bought, Play reaches live mode with an active household within 5 min",
+    "steps": [
+      {
+        "cmd": "load_world",
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "New Game > Bridgeport: the family picker (PlayFlowController) is up and its model initialised (after any fly-through)"
+      },
+      {
+        "cmd": "picker_cas",
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "CASFullModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        },
+        "note": "Create a new household: CAS with its starting Sim [inferred: CAS from the picker always starts with one Sim]"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "flow",
+              "equals": "PlayFlowCASFlow"
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Done: ReturnFromCAS, the picker reopens in its CAS flow with the new household"
+      },
+      {
+        "cmd": "picker_lot",
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "click the first empty residential lot the household can buy; picker_confirm answers the purchase dialog (unfurnished, Purchase) until the flow is ready to play"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      }
+    ]
+  },
+  {
+    "id": "start-new-save-reload",
+    "bug": "release check never made a new save from the main menu and loaded it back",
+    "fix": "none under test: release-check coverage of the start-of-game path (the v0.2.2 UfHold and v0.2.4 single-task fixes stay covered)",
+    "save": "menu",
+    "note": "UNVERIFIED (static only, 2026-10-29): never run. Release-check start-of-game path (PLAN.md \"Release-check gap found 10-29\"; agent StartPathHandlers.cs). Correctness only: pass = every step and its until condition met (repro.ts FAILs on the first miss and prints the last picker_state / result), the queue job adds no crash and scriptErrorsMax 0.",
+    "expect": "new game > existing family > live; save as RC-StartNew (save_in_progress false within 3 min); load RC-StartNew back (reload) and reach live mode with an active household within 15 min",
+    "steps": [
+      {
+        "cmd": "load_world",
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "New Game > Bridgeport: the family picker (PlayFlowController) is up and its model initialised (after any fly-through)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RC-StartNew"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "scratch name, never a Baseline save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "RC-StartNew.sims3",
+          "reload": true
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      }
+    ]
+  },
+  {
+    "id": "start-edit-town-move-lot",
+    "bug": "v0.2.4 fix: Edit Town Move lot never placed (EditTownMoveRotateTool.PlaceTask is a UI single task); no release job moved a lot",
+    "fix": "none under test: release-check coverage of the start-of-game path (the v0.2.2 UfHold and v0.2.4 single-task fixes stay covered)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-29): never run. Release-check start-of-game path (PLAN.md \"Release-check gap found 10-29\"; agent StartPathHandlers.cs). Correctness only: pass = every step and its until condition met (repro.ts FAILs on the first miss and prints the last picker_state / result), the queue job adds no crash and scriptErrorsMax 0.",
+    "expect": "Edit Town opens, the move tool picks a built residential lot without household and an empty plot it fits, PlaceTask runs (its place dialog opens), Accept places it (old plot empty, new plot built) within 3 min, back to live mode",
+    "steps": [
+      {
+        "cmd": "et_move_lot",
+        "args": {
+          "action": "enter"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "EditTownState"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "et_move_lot",
+        "args": {},
+        "waitS": 2,
+        "until": {
+          "cmd": "et_move_lot",
+          "args": {
+            "action": "result"
+          },
+          "all": [
+            {
+              "path": "place_task_ran",
+              "equals": true
+            },
+            {
+              "path": "placed",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180
+        },
+        "note": "two map clicks of the Move tool; result polls press Accept on the place dialog"
+      },
+      {
+        "cmd": "enter_live_mode",
+        "waitS": 5,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      }
+    ]
+  },
+  {
+    "id": "start-switch-family",
+    "bug": "release check never switched the active family through the picker (GameStates.TransitionToPlayFlow, InWorldChangeHousehold -> PlayFlowInWorldFlow single task)",
+    "fix": "none under test: release-check coverage of the start-of-game path (the v0.2.2 UfHold and v0.2.4 single-task fixes stay covered)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-29): never run. Release-check start-of-game path (PLAN.md \"Release-check gap found 10-29\"; agent StartPathHandlers.cs). Correctness only: pass = every step and its until condition met (repro.ts FAILs on the first miss and prints the last picker_state / result), the queue job adds no crash and scriptErrorsMax 0.",
+    "expect": "the picker opens from live mode, a UI single task runs, Play on another family reaches live mode with that household active within 5 min",
+    "steps": [
+      {
+        "cmd": "enter_play_flow",
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "ui_single_task_probe",
+        "waitS": 5,
+        "until": {
+          "cmd": "ui_single_task_result",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "a UI single task runs here (UIManager.TaskCount 1); a counted endless script task (v0.2.0-v0.2.5 Play arrow hang) FAILs this step"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "the first other family in town by name"
+      }
+    ]
+  },
+  {
+    "id": "start-travel-university",
+    "bug": "release check: the travel family start (University arrival, PlayFlowModel.PlayWithTravelHousehold) only ran inside the save matrix",
+    "fix": "none under test: release-check coverage of the start-of-game path (the v0.2.2 UfHold and v0.2.4 single-task fixes stay covered)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-29): never run. Release-check start-of-game path (PLAN.md \"Release-check gap found 10-29\"; agent StartPathHandlers.cs). Correctness only: pass = every step and its until condition met (repro.ts FAILs on the first miss and prints the last picker_state / result), the queue job adds no crash and scriptErrorsMax 0.",
+    "expect": "University trip, the arrival picker (PlayFlowUniversityTravelFlow) up, a UI single task runs there, the dorm move-in reaches live mode with the household within 20 min",
+    "steps": [
+      {
+        "cmd": "travel_university",
+        "args": {
+          "days": 2
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "flow",
+              "equals": "PlayFlowUniversityTravelFlow"
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200
+        },
+        "note": "the real queued trip; the arrival waits in the play-flow lot picker"
+      },
+      {
+        "cmd": "ui_single_task_probe",
+        "waitS": 5,
+        "until": {
+          "cmd": "ui_single_task_result",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "a UI single task runs here (UIManager.TaskCount 1); a counted endless script task (v0.2.0-v0.2.5 Play arrow hang) FAILs this step"
+      },
+      {
+        "cmd": "uni_move_in",
+        "waitS": 10,
+        "until": {
+          "cmd": "uni_move_in",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600
+        },
+        "note": "PlayWithTravelHousehold on the first dorm; polled until live with the household"
+      }
+    ]
   }
 ]
