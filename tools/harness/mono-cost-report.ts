@@ -100,6 +100,11 @@ export function costLines(i: Input): string[] {
         L.push(`- lists (CutLean) per cut: kept by print ${per('listPrintSkips')}, prints ${per('listLots')} (${per('listPrintUs')} us), refreshed same ${per('listSame')}; ` +
           `Sim tiers (TierMs ${as.tierMs}) per cut: tier 1 ${per('tier1Sims')} Sims, body ${per('tier1Body')} (${per('tier1BodyUs')} us); tier 2 ${per('tier2Sims')} Sims, ` +
           `${per('tier2Stale')} waiting (stale), body ${per('tier2Body')} (${per('tier2BodyUs')} us); classify ${per('tierClassUs')} us; aging runs ${d(N, 'autshadow', 'ageRuns') ?? NA} [measured]`);
+      if (as.version >= 10)  // docs/122 §14.17: dirty lots (CutLean=2), ListAudit net, tier cache, list tiers
+        L.push(`- dirty lots (CutLean=2) per cut: rows kept ${per('dirtyKept')}, refreshed ${per('dirtyRows')}, lots marked ${per('dirtyLots')}, objects placed ${per('objResolved')} (${per('objResolveUs')} us); ` +
+          `resync cuts ${d(N, 'autshadow', 'dirtyUnknown') ?? NA}; list audit ${per('listAuditN')} rows (${per('listAuditUs')} us), misses ${d(N, 'autshadow', 'listMissed') ?? NA}, tripped ${as.dirtyTripped ?? NA}; ` +
+          `tier cache: classified ${per('tierClassN')} Sims, camera moves ${d(N, 'autshadow', 'tierCamInval') ?? NA}, holds ${d(N, 'autshadow', 'tierHold') ?? NA}; ` +
+          `list tiers: ${per('listT2Wait')} rows waiting, ${per('listT2Ref')} lot refreshes, tier-1 lots ${as.t1Lots ?? NA} [measured]`);
     }
   }
   // stop rule: sim-side cost of the worker path = cut + snapshot + GC lock waits (all threads: conservative) [measured] +
@@ -176,6 +181,11 @@ function selfCheck() {
   const v9 = { before: v8.before, after: { ...v8.after, autshadow: { ...v8.after.autshadow, version: 9, listPrintSkips: 4000, listPrintUs: 10_000, listLots: 2000, listSame: 100,
     tierMs: 1500, tier1Sims: 5000, tier2Sims: 3000, tier2Stale: 2000, tier1Body: 20_000, tier2Body: 4000, tier1BodyUs: 60_000, tier2BodyUs: 12_000, tierClassUs: 8000, ageRuns: 62 } } };
   const out4 = costLines({ tag: 'v9', minutes: 10, native: v9, fix }).join('\n');
+  const v10 = { before: v9.before, after: { ...v9.after, autshadow: { ...v9.after.autshadow, version: 10, dirtyLots: 1000, dirtyRows: 2000, dirtyKept: 8000,
+    objResolved: 40_000, objResolveUs: 20_000, dirtyUnknown: 3, listAuditN: 500, listAuditUs: 20_000, listMissed: 0, dirtyTripped: 0, tierClassN: 50_000,
+    tierCamInval: 7, tierHold: 12, listT2Wait: 600, listT2Ref: 100, t1Lots: 5 } } };
+  const out5 = costLines({ tag: 'v10', minutes: 10, native: v10, fix }).join('\n');
+  assert.match(out5, /dirty lots \(CutLean=2\) per cut: rows kept 16\.0, refreshed 4\.0, lots marked 2\.0, objects placed 80\.0 \(40\.0 us\); resync cuts 3; list audit 1\.0 rows \(40\.0 us\), misses 0, tripped 0; tier cache: classified 100\.0 Sims, camera moves 7, holds 12; list tiers: 1\.2 rows waiting, 0\.2 lot refreshes, tier-1 lots 5/);
   assert.match(out4, /lists \(CutLean\) per cut: kept by print 8\.0, prints 4\.0 \(20\.0 us\), refreshed same 0\.2; Sim tiers \(TierMs 1500\) per cut: tier 1 10\.0 Sims, body 40\.0 \(120\.0 us\); tier 2 6\.0 Sims, 4\.0 waiting \(stale\), body 8\.0 \(24\.0 us\); classify 16\.0 us; aging runs 62/);
   const out2 = costLines({ tag: 'z', minutes: 10, native: busy, fix }).join('\n');
   assert.match(out2, /GC lock uncontended entries: 580\.0k\/s x 68 ns = 39\.4 ms\/s \[inferred.*lazy gate off/);

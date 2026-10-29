@@ -1707,6 +1707,11 @@ rpc.exports = {
           'tier1BodyUs', 'tier2BodyUs', 'tierClassUs', 'ageRuns']
           .forEach((n, i) => { a[n] = rd(512 + i); });
       }
+      if (v >= 10) { // v10: +0x838..+0x874 dirty lots (CutLean=2), ListAudit, tier cache, list tiers (docs/122 §14.17)
+        ['dirtyLots', 'dirtyRows', 'dirtyKept', 'objResolved', 'objResolveUs', 'dirtyUnknown', 'listAuditN', 'listAuditUs', 'listMissed',
+          'dirtyTripped', 'tierClassN', 'tierCamInval', 'tierHold', 'listT2Wait', 'listT2Ref', 't1Lots']
+          .forEach((n, i) => { a[n] = rd(526 + i); });
+      }
       r.autshadow = a;
     }
     return r;

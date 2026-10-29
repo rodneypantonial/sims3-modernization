@@ -149,8 +149,25 @@ struct Ts3nAutShadow {
     LONG tierBodyUs[2];   // +0x828, their time (sum, us)
     LONG tierClassUs;     // +0x830, Sim classification time (camera, frustum, viewers; sum, us)
     LONG ageRuns;         // +0x834, cuts that ran the aging pass (every cut, or every AS_AGE_EVERY-th with CutLean=1)
+    // v10: dirty lots (CutLean=2), tier cache, list tiers (docs/122 §14.17; mono-cost8 BP: prints 0.92 of 1.98 ms per cut)
+    LONG dirtyLots;       // +0x838, lots marked dirty (membership or room) by the object-lot map (sum over cuts)
+    LONG dirtyRows;       // +0x83C, list rows refreshed because their lot was dirty
+    LONG dirtyKept;       // +0x840, list rows kept with no print and no body call (lot clean)
+    LONG objResolved;     // +0x844, touched objects resolved at cuts (lot and room read; sum)
+    LONG objResolveUs;    // +0x848, their time (sum, us)
+    LONG dirtyUnknown;    // +0x84C, resync cuts: a touch could not be placed (map or touch list full, no component, unknown destroy)
+    LONG listAuditN;      // +0x850, list rows audited against a fresh body call (ListAudit=N per cut)
+    LONG listAuditUs;     // +0x854, their time (sum, us)
+    LONG listMissed;      // +0x858, audited list rows that differed: a missed event (dirty mode trips off, list rows abort one cut)
+    LONG dirtyTripped;    // +0x85C, 1 = dirty mode off for the session (back to CutLean=1 prints)
+    LONG tierClassN;      // +0x860, Sim tier classifications (sum; TierClassMs cache)
+    LONG tierCamInval;    // +0x864, cuts where a camera move reclassified every Sim
+    LONG tierHold;        // +0x868, tier-2 Sims or lots promoted to tier 1 for AS_TIER_HOLD cuts by a worker read
+    LONG listT2Wait;      // +0x86C, dirty list rows of tier-2 lots left unrefreshed (published distrusted: a read aborts `list`)
+    LONG listT2Ref;       // +0x870, tier-2 lots refreshed at their TierMs interval
+    LONG t1Lots;          // +0x874, tier-1 lots at the last cut (lots of the actor and of tier-1 Sims)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {9};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {10};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -281,14 +298,16 @@ static const int AS_MEMO = AS_CAP / 4;  // memo rows (the sim's own calls) never
 static const LONG AS_AGE = 100;         // learned and memo rows unused this many cuts are dropped
 static LONG g_asMemoN;                  // memo rows in the master (sim thread)
 static const LONG AS_QUERY_MAX = 256;  // Query_GetObjects answers kept up to this length (docs/125 §4)
-enum { AE_LEARNED = 1, AE_FRESH = 2, AE_NOPAY = 4, AE_STALE = 8, AE_COLD = 16 };
+// AE_DISTRUST (CutLean=2): no answer at this cut (a dirty list row of a tier-2 lot waiting, or the whole list column after a
+// missed event): a worker read aborts with the IC's reason and promotes the lot; cleared by the next refresh
+enum { AE_LEARNED = 1, AE_FRESH = 2, AE_NOPAY = 4, AE_STALE = 8, AE_COLD = 16, AE_DISTRUST = 32 };
 // ColdIc=1 (docs/122 §14.15): a keyed row of an IC the worker has not read for AS_HOT cuts is not refreshed when stale; it
 // is published cold (a worker read aborts with the IC's reason and makes the IC hot from the next cut). mono-cost6 BP
 // refreshed ~870 rows per cut, 11 per object row, most of them for ICs the allow-listed closures never read.
 static int g_asColdIc;
 static const LONG AS_HOT = 1000;
 static LONG g_asIcHit[AS_MAXIC];  // cut of the IC's last worker read (0 = never)
-static const DWORD AS_LEARN_SIM = 0x80000000u, AS_LEARN_HEAT = 0x40000000u;  // ring record flags (idx field)
+static const DWORD AS_LEARN_SIM = 0x80000000u, AS_LEARN_HEAT = 0x40000000u, AS_LEARN_LOT = 0x20000000u;  // ring record flags (idx field)
 struct AsEnt {
     WORD ic; u8 nKey; u8 flags;
     DWORD key[AS_KEY];
@@ -311,6 +330,10 @@ struct AsTab {
     u8 used[AS_CAP];
 };
 struct AsSet { AsU64 k[4096]; LONG n; };  // open addressing, 0 = empty (object id 0 is not an object)
+// CutLean=2 object-lot map: per object id, the pointer from its last object event and the lot and room read at the last
+// cut that resolved it (seen = lot known). Never deleted (gone = destroyed); cleared at each epoch.
+struct AsOl { AsU64 id, lot; const void* obj; DWORD room; u8 seen, gone, touched; };
+static const int AS_OL = 32768, AS_OL_MAX = 24576, AS_TOUCH = 4096;
 struct AsMem {
     AsTab m, v[2];           // master (sim thread), published versions (worker)
     DWORD poolTmp[AS_POOL];  // rooted too (holds fresh array payloads during a cut)
@@ -318,6 +341,11 @@ struct AsMem {
     AsSet dirty, always, work;
     AsSet sims, learnSims;   // part 2: Sims the request cannot reach (stale unless refreshed), Sims a worker read promoted
     AsSet t2skip, t2ref;     // TierMs: tier-2 Sims left unrefreshed at this cut, tier-2 Sims refreshed at it
+    AsSet lotDirty, lotRoom, t1Lots;  // CutLean=2, per cut: lots whose membership / some room changed; tier-1 lots
+    AsOl ol[AS_OL];
+    LONG olN, touchN;        // map rows used; touched rows since the last cut (under g_asDirtyLock)
+    int touch[AS_TOUCH];
+    bool olOver;             // a touch was lost or could not be placed: the next cut resyncs
 };
 static AsMem* g_as;  // ~3.9 MB (docs/122 §14.14), allocated only with [AutShadow] Enabled=1
 static bool AsAlloc() { return g_as || (g_as = (AsMem*)VirtualAlloc(NULL, sizeof(AsMem), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) != NULL; }
@@ -449,7 +477,7 @@ static void AsRefresh(int idx, AsEnt& e, DWORD* pool, LONG* poolN) {
     e.r[0] = r.lo, e.r[1] = r.hi, e.f = r.f;
     AsMaskRet(d, e.r);
     if (d.kind == AK_REF && &e >= g_as->m.e && &e < g_as->m.e + AS_CAP) g_as->m.refs[&e - g_as->m.e] = e.r[0];  // rooted at once
-    e.flags &= ~(AE_FRESH | AE_NOPAY);
+    e.flags &= ~(AE_FRESH | AE_NOPAY | AE_DISTRUST);
     e.gen = g_asListGen;
     e.pay = e.payN = 0;
     if (d.kind == AK_ARRAY && r.lo) {  // MonoArray {vtable, sync, max_length, bounds, data at +16} [verified in monohost, docs/122 §14.4]
@@ -540,27 +568,89 @@ static bool AsSetHas(const AsSet& s, AsU64 id) {
 static volatile LONG g_asDirtyLock;
 
 static void AsEpochBump() { InterlockedIncrement(&g_asEpoch); }
-static void AsDirty(AsU64 id) {
+static AsU64 AsObjId(const void* obj) { return obj ? *(const AsU64*)((const u8*)obj + 8) : 0; }  // object id at +0x08 (docs/45 §2)
+
+// ---- CutLean=2: dirty lots from the object events (docs/122 §14.17) ----
+// Every object event of ours (added 4, destroy 5/6, scene 0x0B/0x0C, transform 0x0E, child 0x12, visual 0x18, parent 0x21)
+// notes the object in the object-lot map. At the cut the touched objects are resolved: their world component's lot (+8)
+// and room (+0x20), the reads the list walker makes (AsLotPrintGame); a new lot marks the old and the new lot's membership
+// dirty, a new room marks the lot's room rows dirty, a destroy marks the last lot, a first sight marks its lot. A list row
+// is re-checked only when its lot is dirty. [inferred: every lot or room change of an object comes with one of those
+// events between two cuts (SetPosition publishes the transform, 0x0E, before world event 0x11, docs/76 §3); an object in a
+// lot's vector has that lot in its component.] The safety net is ListAudit=N rows per cut against a fresh body call: a miss
+// distrusts every list row for one cut (worker reads abort `list`) and switches the session back to CutLean=1 prints.
+static int g_asLean;
+static bool AsObjLotGame(const void* obj, AsU64* lot, DWORD* room);
+static bool (*g_asObjLot)(const void*, AsU64*, DWORD*) = AsObjLotGame;  // selftest: fake objects
+static AsOl* AsOlSlot(AsU64 id, bool add) {
+    for (DWORD h = (DWORD)(id ^ id >> 29) * 0x9E3779B1u, i = 0; i < (DWORD)AS_OL; i++) {
+        AsOl& o = g_as->ol[(h + i) & (AS_OL - 1)];
+        if (o.id == id) return &o;
+        if (!o.id) {
+            if (!add || g_as->olN >= AS_OL_MAX) return NULL;
+            g_as->olN++;
+            memset(&o, 0, sizeof(o));
+            o.id = id;
+            return &o;
+        }
+    }
+    return NULL;
+}
+// under g_asDirtyLock; gone = destroy (5 before, 6 after): the pointer is never read again
+static void AsObjNote(const void* obj, bool gone) {
+    if (g_asLean != 2 || !obj) return;
+    const AsU64 id = AsObjId(obj);
+    if (!id) return;
+    AsOl* o = AsOlSlot(id, true);
+    if (!o) { g_as->olOver = true; return; }
+    if (gone) {
+        if (!o->gone && !o->seen) {  // destroyed before any cut placed it: its lot now (event 5: the object is still whole)
+            AsU64 lot; DWORD room;
+            if (g_asObjLot(obj, &lot, &room) && lot) o->lot = lot, o->seen = 1; else g_as->olOver = true;
+        }
+        o->gone = 1, o->obj = NULL;
+    } else if (!o->gone) o->obj = obj;
+    if (!o->touched) {
+        if (g_as->touchN >= AS_TOUCH) { g_as->olOver = true; return; }
+        o->touched = 1;
+        g_as->touch[g_as->touchN++] = (int)(o - g_as->ol);
+    }
+}
+static void AsDirtyObj(const void* obj, bool gone) {
+    const AsU64 id = AsObjId(obj);
     while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
     const bool ok = AsSetAdd(g_as->dirty, id);
+    AsObjNote(obj, gone);
     InterlockedExchange(&g_asDirtyLock, 0);
     if (!ok) { ts3native_autshadow.dirtyOverflow++; AsEpochBump(); }
 }
-static AsU64 AsObjId(const void* obj) { return obj ? *(const AsU64*)((const u8*)obj + 8) : 0; }  // object id at +0x08 (docs/45 §2)
+// unseen.cpp AsTierOf: a Sim found for classification gets its lot placed at the next cut (tier-1 lots, docs/122 §14.17)
+static void AsObjSeen(const void* obj) {
+    if (g_asLean != 2 || !g_as || !obj) return;
+    while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
+    AsObjNote(obj, false);
+    InterlockedExchange(&g_asDirtyLock, 0);
+}
 // object-event handlers (docs/76 §3.3): fn(object, data), return 1 so the chain goes on
-static char __cdecl AsObjEvDirty(void* obj, void*) { InterlockedIncrement(&ts3native_autshadow.objEvents); AsDirty(AsObjId(obj)); return 1; }
+static char __cdecl AsObjEvDirty(void* obj, void*) { InterlockedIncrement(&ts3native_autshadow.objEvents); AsDirtyObj(obj, false); return 1; }
 static char __cdecl AsObjEvList(void* obj, void*) {
     InterlockedIncrement(&ts3native_autshadow.objEvents);
     InterlockedIncrement(&g_asListGen);
-    AsDirty(AsObjId(obj));
+    AsDirtyObj(obj, false);
     return 1;
 }
-static const DWORD kAsObjIds[] = {4, 6, 0x0B, 0x0C, 0x0E, 0x12, 0x18, 0x21};  // docs/122 §2.2 object rows, docs/79 0x12
+static char __cdecl AsObjEvGone(void* obj, void*) {
+    InterlockedIncrement(&ts3native_autshadow.objEvents);
+    InterlockedIncrement(&g_asListGen);
+    AsDirtyObj(obj, true);
+    return 1;
+}
+static const DWORD kAsObjIds[] = {4, 5, 6, 0x0B, 0x0C, 0x0E, 0x12, 0x18, 0x21};  // docs/122 §2.2 object rows, docs/79 0x12, §14.17 5
 
 static void AsObjRegister() {
     Ts3nAutShadow& k = ts3native_autshadow;
     for (DWORD id : kAsObjIds) {
-        void* fn = id == 4 || id == 6 ? (void*)AsObjEvList : (void*)AsObjEvDirty;
+        void* fn = id == 4 ? (void*)AsObjEvList : id == 5 || id == 6 ? (void*)AsObjEvGone : (void*)AsObjEvDirty;
         if (!SnObjListed(id, fn) && !g_snObjReg(id, fn, 0x7FFFFFFF)) { Log("FAIL autshadow object event 0x%lX node", id); continue; }
         k.ready |= 8;
     }
@@ -643,6 +733,13 @@ static int AsWorkerAnswer(DWORD idx, DWORD* args, AsRet* r) {
         InterlockedIncrement(&k.workerMisses);
         InterlockedIncrement(&k.coldReads);
         AsLearn(idx | AS_LEARN_HEAT, key, 0);
+        AsAbort(d->reason, idx);
+        return fp;
+    }
+    if (e.flags & AE_DISTRUST) {  // CutLean=2: a list row not vouched for at this cut; its lot is tier 1 from the next cut
+        const DWORD owner[2] = {(DWORD)e.owner, (DWORD)(e.owner >> 32)};
+        InterlockedIncrement(&k.workerMisses);
+        AsLearn(idx | AS_LEARN_LOT, owner, 2);
         AsAbort(d->reason, idx);
         return fp;
     }
@@ -863,7 +960,6 @@ static void* const* g_asWmPP = (void* const*)(uintptr_t)0x011ECBC4;
 static AsFindLotFn g_asFindLot = (AsFindLotFn)(uintptr_t)0x00C62D40;
 static AsCompFn g_asComp = (AsCompFn)(uintptr_t)0x00935770;
 static const DWORD* g_asCompBit = (const DWORD*)(uintptr_t)0x011ECF08;
-static int g_asLean;
 static const LONG AS_AGE_EVERY = 8;  // CutLean=1: aging and its reindex every 8th cut (unused rows live up to 7 cuts longer)
 static void AsMix(AsU64& h, DWORD v) { h ^= v; h *= 0x100000001B3ull; }
 static void AsMixVec(const u8* owner, AsU64 lot, bool world, AsU64* p) {
@@ -918,6 +1014,81 @@ static bool AsPrintOf(AsU64 lot, int room, AsU64* out) {
     return g_asPrint[i].ok;
 }
 
+// CutLean=2: the walker's per-object reads (component lot +8, room +0x20); no component = not placeable (resync)
+static bool AsObjLotGame(const void* obj, AsU64* lot, DWORD* room) {
+    __try {
+        const u8* c = g_asComp(obj, NULL, *g_asCompBit);
+        if (!c) return false;
+        *lot = *(const AsU64*)(c + 8), *room = *(const DWORD*)(c + 0x20);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static bool g_asOlUnknown;  // this cut: a touch could not be placed; every list row goes through the print and the map resyncs
+static bool g_asDirtyTrip;  // a ListAudit miss: dirty mode off for the session
+static int g_asListAudit = 1;
+static void AsLotMark(AsU64 lot, bool member) {
+    if (!lot) return;
+    AsSet& s = member ? g_as->lotDirty : g_as->lotRoom;
+    if (!AsSetHas(s, lot)) { if (!AsSetAdd(s, lot)) g_asOlUnknown = true; else ts3native_autshadow.dirtyLots++; }
+}
+// one map row against the object now; mark = what changed (false during a resync: the prints decide that cut)
+static void AsOlPlace(AsOl& o, const void* obj, bool mark) {
+    AsU64 lot = 0;
+    DWORD room = 0;
+    bool ok = false;
+    if (obj) __try { ok = AsObjId(obj) == o.id; } __except (EXCEPTION_EXECUTE_HANDLER) { ok = false; }
+    ok = ok && g_asObjLot(obj, &lot, &room);
+    if (!ok) {  // destroyed, reused or no component: the last known lot loses it; never placed = cannot say where
+        if (mark) { if (o.seen) AsLotMark(o.lot, true); else g_asOlUnknown = true; }
+        o.seen = 0;
+        return;
+    }
+    if (mark) {
+        if (!o.seen) AsLotMark(lot, true);
+        else if (lot != o.lot) AsLotMark(o.lot, true), AsLotMark(lot, true);
+        else if (room != o.room) AsLotMark(lot, false);
+    }
+    o.lot = lot, o.room = room, o.seen = 1;
+}
+static void AsOlResolve(bool clear) {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    static struct { int slot; const void* obj; } s_t[AS_TOUCH];
+    memset(&g_as->lotDirty, 0, sizeof(AsSet)), memset(&g_as->lotRoom, 0, sizeof(AsSet));
+    g_asOlUnknown = false;
+    if (g_asLean != 2) return;
+    LARGE_INTEGER a, b;
+    QueryPerformanceCounter(&a);
+    while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
+    if (clear) memset(g_as->ol, 0, sizeof(g_as->ol)), g_as->olN = 0, g_as->touchN = 0;  // epoch: every row is refreshed anyway
+    const int n = g_as->touchN;
+    for (int i = 0; i < n; i++) {
+        AsOl& o = g_as->ol[g_as->touch[i]];
+        s_t[i].slot = g_as->touch[i], s_t[i].obj = o.obj, o.touched = 0;
+    }
+    g_as->touchN = 0;
+    const bool over = g_as->olOver;
+    g_as->olOver = false;
+    InterlockedExchange(&g_asDirtyLock, 0);
+    // shortcut: map rows are written here and by destroy notes without the lock (both on the sim thread, docs/76 §3.3);
+    // a destroy note racing this pass from another thread could lose its lot mark (the ListAudit net catches it)
+    for (int i = 0; i < n; i++) {
+        AsOl& o = g_as->ol[s_t[i].slot];
+        if (o.gone) { if (o.seen) AsLotMark(o.lot, true); o.seen = 0; continue; }
+        AsOlPlace(o, s_t[i].obj, true);
+    }
+    k.objResolved += n;
+    if (over || g_asOlUnknown) {  // resync: place every live row now; this cut's list rows are judged by print
+        g_asOlUnknown = true;
+        k.dirtyUnknown++;
+        for (int i = 0; i < AS_OL; i++) {
+            AsOl& o = g_as->ol[i];
+            if (o.id && !o.gone) AsOlPlace(o, o.obj, false);
+        }
+    }
+    QueryPerformanceCounter(&b);
+    k.objResolveUs += (LONG)((b.QuadPart - a.QuadPart) * g_asPrintUsPerTick);
+}
+
 // ---- TierMs > 0: Sim tiers (docs/122 §14.16) ----
 // Tier 2 = a far unseen Sim by the [UnseenThrottle] rule (unseen.cpp AsTierOf: not on screen, beyond the camera reach,
 // not within 80 m of an active-household Sim from ts3fixes' viewer push, a fresh viewer table); everything else tier 1.
@@ -929,26 +1100,57 @@ static int AsTierOf(AsU64 id);  // unseen.cpp; id 0 = start of a cut (camera ref
 static int (*g_asTierFn)(AsU64) = AsTierOf;  // selftest: a fake rule
 static DWORD(WINAPI* g_asNowMs)() = GetTickCount;
 static LONG g_asTierMs;
-static const DWORD AS_TIER_CLASS_MS = 500;  // a Sim's tier is kept this long before it is classified again
-struct AsTierEnt { AsU64 id; DWORD refMs, clsMs; u8 tier; };
+// tier cache (docs/122 §14.17): a Sim's tier is kept TierClassMs (default 1,000) before it is classified again, or until the
+// camera moves (AsTierOf(0) = 1); a worker read of a waiting Sim or lot holds it at tier 1 for AS_TIER_HOLD cuts
+static LONG g_asTierClassMs = 1000;
+static const LONG AS_TIER_HOLD = 32;
+struct AsTierEnt { AsU64 id; DWORD refMs, clsMs; LONG visitCut, holdCut; u8 tier; };
 static AsTierEnt g_asTierTab[1024];
 static AsTierEnt* AsTierSlot(AsU64 id) {
     for (DWORD h = (DWORD)(id ^ id >> 29) * 0x9E3779B1u, i = 0; i < 1024; i++) {
         AsTierEnt& t = g_asTierTab[(h + i) & 1023];
         if (t.id == id) return &t;
-        if (!t.id) { t.id = id, t.refMs = t.clsMs = 0, t.tier = 0; return &t; }
+        if (!t.id) { memset(&t, 0, sizeof(t)); t.id = id; return &t; }
     }
     return NULL;  // full: tier 1
 }
-static void AsTierSet(const AsSet& s, DWORD now) {
+static void AsT1Lot(AsU64 id) {  // CutLean=2 + TierMs: the lot a tier-1 Sim was last placed on is a tier-1 lot
+    if (g_asLean != 2) return;
+    const AsOl* o = AsOlSlot(id, false);
+    if (o && o->seen) AsSetAdd(g_as->t1Lots, o->lot);
+}
+// list tiers: a dirty row of a lot with no tier-1 Sim (and no hold) is refreshed at most every TierMs
+struct AsLotTier { AsU64 lot; DWORD refMs; LONG refCut, holdCut; };
+static AsLotTier g_asLotTier[512];
+static AsLotTier* AsLotTierSlot(AsU64 lot) {
+    for (DWORD h = (DWORD)(lot ^ lot >> 29) * 0x9E3779B1u, i = 0; i < 512; i++) {
+        AsLotTier& t = g_asLotTier[(h + i) & 511];
+        if (t.lot == lot) return &t;
+        if (!t.lot) { memset(&t, 0, sizeof(t)); t.lot = lot; return &t; }
+    }
+    return NULL;  // full: tier 1
+}
+static bool AsLotDue(AsU64 lot, DWORD now) {
+    if (AsSetHas(g_as->t1Lots, lot)) return true;
+    AsLotTier* t = AsLotTierSlot(lot);
+    if (!t || t->holdCut >= g_asCut || t->refCut == g_asCut) return true;
+    if (t->refMs && now - t->refMs < (DWORD)g_asTierMs) return false;
+    t->refMs = now ? now : 1, t->refCut = g_asCut;
+    ts3native_autshadow.listT2Ref++;
+    return true;
+}
+static void AsTierSet(const AsSet& s, DWORD now, bool camMoved) {
     Ts3nAutShadow& k = ts3native_autshadow;
     for (int i = 0; i < 4096; i++) {
         const AsU64 id = s.k[i];
-        if (!id || id == g_asActor || AsSetHas(g_as->t2skip, id) || AsSetHas(g_as->t2ref, id)) continue;
+        if (!id || id == g_asActor) continue;
         AsTierEnt* t = AsTierSlot(id);
-        if (!t) { k.tier1Sims++; continue; }
-        if (!t->clsMs || now - t->clsMs >= AS_TIER_CLASS_MS) t->tier = (u8)(g_asTierFn(id) == 1), t->clsMs = now ? now : 1;
-        if (!t->tier) { k.tier1Sims++; t->refMs = now; continue; }
+        if (!t) { k.tier1Sims++; AsT1Lot(id); continue; }
+        if (t->visitCut == g_asCut) continue;  // in another set too: once per cut
+        t->visitCut = g_asCut;
+        if (!t->clsMs || camMoved || now - t->clsMs >= (DWORD)g_asTierClassMs)
+            t->tier = (u8)(g_asTierFn(id) == 1), t->clsMs = now ? now : 1, k.tierClassN++;
+        if (!t->tier || t->holdCut >= g_asCut) { k.tier1Sims++; t->refMs = now; AsT1Lot(id); continue; }
         k.tier2Sims++;
         if (!t->refMs || now - t->refMs >= (DWORD)g_asTierMs) { t->refMs = now ? now : 1; AsSetAdd(g_as->t2ref, id); }
         else { AsSetAdd(g_as->t2skip, id); k.tier2Stale++; }
@@ -957,14 +1159,53 @@ static void AsTierSet(const AsSet& s, DWORD now) {
 static void AsTierCut() {
     memset(&g_as->t2skip, 0, sizeof(AsSet));
     memset(&g_as->t2ref, 0, sizeof(AsSet));
+    memset(&g_as->t1Lots, 0, sizeof(AsSet));
     if (g_asTierMs <= 0) return;
     LARGE_INTEGER a, b;
     QueryPerformanceCounter(&a);
-    g_asTierFn(0);
+    const bool cam = g_asTierFn(0) == 1;  // the camera moved: every cached tier is classified again
+    ts3native_autshadow.tierCamInval += cam;
     const DWORD now = g_asNowMs();
-    AsTierSet(g_as->always, now), AsTierSet(g_as->learnSims, now), AsTierSet(g_as->sims, now);
+    AsT1Lot(g_asActor);
+    AsTierSet(g_as->always, now, cam), AsTierSet(g_as->learnSims, now, cam), AsTierSet(g_as->sims, now, cam);
+    ts3native_autshadow.t1Lots = g_as->t1Lots.n;
     QueryPerformanceCounter(&b);
     ts3native_autshadow.tierClassUs += (LONG)((b.QuadPart - a.QuadPart) * g_asPrintUsPerTick);
+}
+
+// CutLean=2 safety net (docs/122 §14.17): ListAudit list rows per cut (rotating) against a fresh body call. A difference is
+// a missed event: every list row is distrusted for this cut (worker reads abort `list`), their generation is moved off so
+// the CutLean=1 print path re-checks each one from the next cut on, and dirty mode stays off for the session.
+static void AsListAudit(LONG gen) {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    AsTab& m = g_as->m;
+    static int s_at;
+    LARGE_INTEGER a, b;
+    QueryPerformanceCounter(&a);
+    int done = 0;
+    bool miss = false;
+    for (int j = 0; j < m.n && done < g_asListAudit; j++) {
+        if (s_at >= m.n) s_at = 0;
+        AsEnt& e = m.e[s_at++];
+        const AsDesc& d = *g_asDescOf[e.ic];
+        if (d.owner != AO_LIST || (e.flags & (AE_FRESH | AE_COLD | AE_DISTRUST | AE_NOPAY))) continue;
+        AsEnt x = e;
+        LONG xn = 0;
+        AsRefresh(e.ic, x, g_as->poolTmp, &xn);
+        k.refreshed--, k.listAuditN++, done++;
+        if (!AsSame(d, e, m.pool, x, g_as->poolTmp)) {
+            miss = true;
+            k.listMissed++;
+            if (k.listMissed <= 16) Log("autshadow list audit miss: %s lot 0x%08lX%08lX room %ld (dirty mode off)", g_asName[e.ic], (DWORD)(e.owner >> 32), (DWORD)e.owner, (LONG)e.key[3]);
+        }
+    }
+    if (miss) {
+        g_asDirtyTrip = true, k.dirtyTripped = 1;
+        for (int i = 0; i < m.n; i++)
+            if (g_asDescOf[m.e[i].ic]->owner == AO_LIST) m.e[i].flags |= AE_DISTRUST, m.e[i].gen = gen ^ 0x40000000, m.e[i].lp = 0;
+    }
+    QueryPerformanceCounter(&b);
+    k.listAuditUs += (LONG)((b.QuadPart - a.QuadPart) * g_asPrintUsPerTick);
 }
 
 LONG AsCut() {
@@ -986,7 +1227,13 @@ LONG AsCut() {
     for (LONG t = g_asRingTail; t != tEnd; t++) {
         const AsLearnRec& r = g_asRing[t & (AS_RING - 1)];
         if (r.idx & AS_LEARN_SIM) {  // a worker read of a stale Sim row: refresh that Sim from now on
-            AsSetAdd(g_as->learnSims, r.key[0] | (AsU64)r.key[1] << 32);
+            const AsU64 id = r.key[0] | (AsU64)r.key[1] << 32;
+            AsSetAdd(g_as->learnSims, id);
+            AsTierEnt* te = g_asTierMs > 0 ? AsTierSlot(id) : NULL;  // TierMs: tier 1 for AS_TIER_HOLD cuts (docs/122 §14.17)
+            if (te) te->holdCut = g_asCut + AS_TIER_HOLD, k.tierHold++;
+        } else if (r.idx & AS_LEARN_LOT) {  // a worker read of a distrusted list row: its lot is tier 1 for a while
+            AsLotTier* lt = AsLotTierSlot(r.key[0] | (AsU64)r.key[1] << 32);
+            if (lt) lt->holdCut = g_asCut + AS_TIER_HOLD, k.tierHold++;
         } else if (r.idx & AS_LEARN_HEAT) {  // a worker read of a cold row: its IC is refreshed from this cut on
             g_asIcHit[r.idx & (AS_MAXIC - 1)] = g_asCut;
         } else {
@@ -1010,6 +1257,7 @@ LONG AsCut() {
     // what changed: the epoch (or no tracking) refreshes everything; else dirty objects, their children, list generation
     const LONG epoch = g_asEpoch;
     const bool full = epoch != g_asEpochSeen || !g_asTracked;
+    const bool newEpoch = epoch != g_asEpochSeen;
     if (epoch != g_asEpochSeen) {
         k.epochs++;
         int w = 0;  // lot names may change with lot events: forget them
@@ -1061,11 +1309,16 @@ LONG AsCut() {
         }
         for (int j = 0; j < nw; j++) AsLearnObject(par[j]), k.parentRows++;  // a full table evicts (LRU), as learning does
     }
+    AsOlResolve(newEpoch);  // CutLean=2: touched objects placed, dirty lots (before the tiers: tier-1 lots read the map)
     AsTierCut();  // TierMs: which Sims of the work set wait (t2skip) and which tier-2 Sims are due (t2ref)
     g_asPrintN = 0;
     QueryPerformanceCounter(&tp[1]);
     const LONG gen = g_asListGen, refreshed0 = k.refreshed;
     const bool tiers = g_asTierMs > 0;
+    // CutLean=2 (docs/122 §14.17): list rows by dirty lot; a resync cut (or after a trip) judges every list row by print
+    const bool dirtyMode = g_asLean == 2 && !g_asDirtyTrip && !g_asOlUnknown && !full;
+    const bool printAll = g_asLean == 2 && !g_asDirtyTrip && g_asOlUnknown;
+    const DWORD nowMs = tiers ? g_asNowMs() : 0;
     LONG poolN = 0, stale = 0;
     for (int i = 0; i < m.n; i++) {
         AsEnt& e = m.e[i];
@@ -1077,9 +1330,19 @@ LONG AsCut() {
         // cause: 0 new row or full rebuild (or cold until now), 1 dirty object / reachable Sim, 2 list generation, 3 per-cut row
         int why = full || (e.flags & (AE_FRESH | AE_COLD)) ? 0 : d.owner == AO_CUT ? 3 :
                   inWork && !t2 ? 1 : d.owner == AO_LIST && e.gen != gen ? 2 : -1;
+        bool t2wait = false;
+        if (d.owner == AO_LIST && why != 0) {
+            if (dirtyMode) {
+                const bool dl = (e.flags & AE_DISTRUST) || AsSetHas(g_as->lotDirty, e.owner) ||
+                                (e.nKey >= 4 && e.key[3] != 0xFFFFFFFFu && AsSetHas(g_as->lotRoom, e.owner));
+                why = dl ? 2 : -1;
+                if (!dl) k.dirtyKept++;
+                else if (tiers && !AsLotDue(e.owner, nowMs)) why = -1, t2wait = true;
+            } else if (printAll) why = 2;
+        }
         AsU64 lp = 0;
         bool lpOk = false;
-        if (g_asLean && d.owner == AO_LIST && why >= 0 && e.nKey >= 4) {
+        if (g_asLean && !dirtyMode && d.owner == AO_LIST && why >= 0 && e.nKey >= 4) {
             lpOk = AsPrintOf(e.owner, (int)e.key[3], &lp);
             if (why == 2 && lpOk && lp == e.lp) { why = -1, e.gen = gen; k.listPrintSkips++; }  // same walker input: same answer
         }
@@ -1095,6 +1358,7 @@ LONG AsCut() {
             e.lp = lpOk ? lp : 0;
             k.bodyN[why]++;
             k.bodyUs[why] += us(r0, r1);
+            if (dirtyMode && why == 2) k.dirtyRows++;
             if (why == 2 && g_asLean && AsSame(d, old, m.pool, e, g_as->poolTmp)) k.listSame++;
             if (obj && tiers && why == 1) {
                 const int tier = AsSetHas(g_as->t2ref, e.owner);
@@ -1105,6 +1369,7 @@ LONG AsCut() {
             memcpy(g_as->poolTmp + poolN, m.pool + e.pay, e.payN * 4);
             e.pay = poolN, poolN += e.payN;
         }
+        if (t2wait) e.flags |= AE_DISTRUST, k.listT2Wait++;  // dirty, not refreshed: no answer until its lot is due
         // Sim rows not refreshed this cut are published stale (docs/122 §2.3; TierMs: the waiting tier-2 Sims too)
         const bool st = obj && !full && (t2 ? why < 0 : AsSetHas(g_as->sims, e.owner) && !inWork);
         e.flags = (u8)(st ? e.flags | AE_STALE : e.flags & ~AE_STALE);
@@ -1114,6 +1379,7 @@ LONG AsCut() {
     k.stale = stale;
     memcpy(m.pool, g_as->poolTmp, poolN * 4);
     m.poolN = poolN;
+    if (dirtyMode && g_asListAudit > 0) AsListAudit(gen);
     if (k.refreshed - refreshed0 > k.refreshMax) k.refreshMax = k.refreshed - refreshed0;
     QueryPerformanceCounter(&tp[2]);
     // learned keys and memo rows unused for AS_AGE cuts (CutLean=1: every AS_AGE_EVERY-th cut, so the reindex is rare)
@@ -1148,7 +1414,7 @@ LONG AsCut() {
             const int i = (s_auditAt + j) % m.n;
             const AsEnt& e = m.e[i];
             const AsDesc& d = *g_asDescOf[e.ic];
-            if (d.owner == AO_MEMO || (e.flags & (AE_COLD | AE_STALE))) continue;  // a cold or stale row is never answered
+            if (d.owner == AO_MEMO || (e.flags & (AE_COLD | AE_STALE | AE_DISTRUST))) continue;  // never answered
             if (d.kind == AK_REF) { k.auditSkipped++; continue; }
             AsEnt x = e;
             LONG xn = 0;

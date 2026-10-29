@@ -564,7 +564,7 @@ static void TestAutLedger() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, lgOn) == 0x13C && offsetof(Ts3nAutShadow, lgIn) == 0x158 && offsetof(Ts3nAutShadow, lgSleep) == 0x17C &&
            offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && offsetof(Ts3nAutShadow, abort2) == 0x760 && offsetof(Ts3nAutShadow, rngPauseDraws) == 0x76C && offsetof(Ts3nAutShadow, abortRoute) == 0x770 &&
-           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 9);  // registry v3-v6 (v7, v8: TestAutShadowFull)
+           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 10);  // registry v3-v6 (v7, v8: TestAutShadowFull)
     assert(AsIcConfig(5) == 0 && AsIcConfig(7) == 0 && AsLgWatchOf("ScriptCore.Queries::Query_GetObjects") < 0);  // Ledger=0: inert
     g_asLedger = true;
     const u8* base = (const u8*)GetModuleHandleW(NULL);
@@ -658,7 +658,7 @@ static void TestAutShadowFull() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, evicted) == 0x784 && offsetof(Ts3nAutShadow, learnBacklog) == 0x7A4 && offsetof(Ts3nAutShadow, cutLearnUs) == 0x7A8 &&
            offsetof(Ts3nAutShadow, bodyN) == 0x7C0 && offsetof(Ts3nAutShadow, coldSkips) == 0x7E0 && offsetof(Ts3nAutShadow, workCsr) == 0x7F8 &&
-           sizeof(Ts3nAutShadow) == 0x838 && k.version == 9);
+           sizeof(Ts3nAutShadow) == 0x878 && k.version == 10);
     const LONG full0 = k.full, ev0 = k.evicted;
     const int audit0 = g_asAudit;
     g_asAudit = 0;  // the timed cut below is the production cut (Audit=50 adds a bounded 1,024-row slice every 50th)
@@ -812,7 +812,7 @@ static void AfCheckAnswerable() {
     LONG xn = 0;
     for (int i = 0; i < t.n; i++) {
         const AsDesc& d = *g_asDescOf[t.e[i].ic];
-        if (d.owner == AO_MEMO || d.kind == AK_REF || (t.e[i].flags & (AE_COLD | AE_STALE))) continue;
+        if (d.owner == AO_MEMO || d.kind == AK_REF || (t.e[i].flags & (AE_COLD | AE_STALE | AE_DISTRUST))) continue;
         AsEnt x = t.e[i];
         AsRefresh(x.ic, x, g_as->poolTmp, &xn);
         assert(AsSame(d, t.e[i], t.pool, x, g_as->poolTmp));
@@ -938,18 +938,21 @@ static void TestAutShadowLean() {
     pos(9, p, &ok);
     AfWorld(&g_afo[9], want);
     assert(ok && !memcmp(p, want, 12));
-    for (int c = 0; c < 3; c++) {  // 500 ms later each: 9 waits (stale, abort simstale), the actor 2 is refreshed every cut
-        g_afNow += 400;
+    for (int c = 0; c < 3; c++) {  // 400 ms later each: 9 waits (stale, abort simstale) once, then the read holds it at
+        g_afNow += 400;              // tier 1 (docs/122 §14.17); the actor 2 is refreshed every cut
         g_afo[9].local[0] += 3, g_afo[2].local[0] += 3;
         AsObjEvDirty(&g_afo[9], NULL), AsObjEvDirty(&g_afo[2], NULL);
         AsCut();
-        assert(pos(9, p, &ok) == AS_AB_SIMSTALE && !ok);
+        const int r9 = pos(9, p, &ok);
+        AfWorld(&g_afo[9], want);
+        assert(c == 0 ? r9 == AS_AB_SIMSTALE && !ok : ok && !memcmp(p, want, 12));
         pos(2, p, &ok);
         AfWorld(&g_afo[2], want);
         assert(ok && !memcmp(p, want, 12));
         AfCheckAnswerable();
     }
-    assert(k.tier2Stale >= t2s0 + 3);
+    assert(k.tier2Stale >= t2s0 + 1 && k.tierHold >= 1);
+    memset(g_asTierTab, 0, sizeof(g_asTierTab));  // the hold ends
     g_afNow += 400;  // 1,600 ms after the last refresh: due again
     AsCut();
     pos(9, p, &ok);
@@ -989,10 +992,252 @@ static void TestAutShadowLean() {
     AsCut();
 }
 
+// T9 (docs/122 §14.17): CutLean=2 dirty lots from object events, the ListAudit net (a missed event makes list reads abort,
+// then the session goes back to prints), list tiers (a dirty far lot waits distrusted, a worker read holds it at tier 1),
+// the tier cache (TierClassMs, camera move, hold). Invariant as T8: no answerable row ever differs from the body.
+static bool g_afLotFail;
+static bool AfObjLot(const void* o, AsU64* lot, DWORD* room) {
+    const AsFakeObj* f = (const AsFakeObj*)o;
+    *lot = f->lot, *room = f->hidden;
+    return !g_afLotFail;
+}
+static bool g_afCam;
+static int AfTier2(AsU64 id) { if (!id) { const bool c = g_afCam; g_afCam = false; return c ? 1 : 0; } return AfTier(id); }
+static int AfListRead(DWORD ic, DWORD type, DWORD lot, DWORD fl) {  // worker read; returns the abort reason or -1 (then checked)
+    g_asWorkerTid = GetCurrentThreadId();
+    AsWorkerBegin();
+    DWORD got;
+    if (ic == AF_ONLOT) got = (DWORD)(uintptr_t)((DWORD*(__cdecl*)(DWORD, DWORD, DWORD, DWORD))AfSlot(AF_ONLOT))(type, lot, 0, fl);
+    else got = ((DWORD(__cdecl*)(DWORD, DWORD, DWORD, DWORD))AfSlot(AF_COUNT))(type, lot, 0, fl);
+    AsWorkerEnd();
+    g_asWorkerTid = 0;
+    const int r = AsAborted();
+    AsResetAbort();
+    if (r == -1) {
+        if (ic == AF_COUNT) assert(got == AfCount(type, lot, 0, fl));
+        else {
+            const DWORD* arr = (const DWORD*)(uintptr_t)got;
+            const DWORD* fresh = AfOnLot(type, lot, 0, fl);
+            assert(arr && arr[2] == fresh[2] && !memcmp(arr + 4, fresh + 4, fresh[2] * 4));
+        }
+    }
+    return r;
+}
+static int AfSimRead(int i) {  // worker position read of fake Sim i; -1 = answered (checked against the body)
+    float p[3], want[3];
+    g_asWorkerTid = GetCurrentThreadId();
+    AsWorkerBegin();
+    ((float*(__cdecl*)(float*, DWORD, DWORD))AfSlot(AF_POS))(p, (DWORD)i, 5);
+    AsWorkerEnd();
+    g_asWorkerTid = 0;
+    const int r = AsAborted();
+    AsResetAbort();
+    AfWorld(&g_afo[i], want);
+    if (r == -1) assert(!memcmp(p, want, 12));
+    return r;
+}
+static LONG AfLotRows(DWORD lot, bool roomOnly) {  // list rows of a lot in the master (room rows only: room != -1)
+    LONG n = 0;
+    for (int i = 0; i < g_as->m.n; i++) {
+        const AsEnt& e = g_as->m.e[i];
+        n += g_asDescOf[e.ic]->owner == AO_LIST && e.owner == lot && (!roomOnly || e.key[3] != 0xFFFFFFFFu);
+    }
+    return n;
+}
+static int AfFirstOn(DWORD lot, int not1 = 0) { int i = 1; while (i <= 64 && (g_afo[i].lot != lot || i == not1)) i++; assert(i <= 64); return i; }
+static void TestAutShadowDirty() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    const int audit0 = g_asAudit;
+    g_asAudit = 1;
+    g_asLean = 2, g_asLotPrint = AfPrint, g_asObjLot = AfObjLot, g_asListAudit = 0, g_asColdIc = 0;
+    for (int i = 1; i <= 64; i++) g_afo[i].lot = 1 + i % 4;
+    AsEpochBump();
+    AsCut();
+    for (DWORD lot = 1; lot <= 4; lot++) {
+        const DWORD a[4] = {3, lot, 0, 0}, b[4] = {4, lot, 0, 1};
+        if (AsFind(g_as->m, AF_ONLOT, a, 4) < 0) AsInsert(AF_ONLOT, a, 4, 0);
+        if (AsFind(g_as->m, AF_COUNT, b, 4) < 0) AsInsert(AF_COUNT, b, 4, 0);
+    }
+    const DWORD rm1[4] = {3, 3, 0, 0xFFFFFFFFu};  // a room -1 row on lot 3
+    if (AsFind(g_as->m, AF_ONLOT, rm1, 4) < 0) AsInsert(AF_ONLOT, rm1, 4, 0);
+    for (int i = 1; i <= 64; i++) AsObjEvDirty(&g_afo[i], NULL);
+    AsCut();  // new rows, every object placed (first sight: their lots dirty)
+    AsCut();  // nothing touched
+    LONG body = k.bodyN[2];
+    const LONG kept0 = k.dirtyKept, prints0 = k.listLots;
+    AsWorldEvent(0x11);  // the generation moves, no object event: no print, no body
+    AsCut();
+    assert(k.bodyN[2] == body && k.dirtyKept >= kept0 + 9 && k.listLots == prints0);
+    g_afo[5].local[0] += 1;  // a move inside its lot and room: placed, nothing dirty
+    AsObjEvDirty(&g_afo[5], NULL);
+    AsCut();
+    assert(k.bodyN[2] == body && k.dirtyUnknown == 0);
+    AfCheckAnswerable();
+    // a lot change 1 -> 2: the old and the new lot's rows (2 + 2), not the others
+    const int mv = AfFirstOn(1);
+    g_afo[mv].lot = 2;
+    AsObjEvDirty(&g_afo[mv], NULL);
+    AsCut();
+    assert(k.bodyN[2] == body + AfLotRows(1, false) + AfLotRows(2, false));
+    body = k.bodyN[2];
+    assert(AfListRead(AF_ONLOT, 3, 2, 0) == -1 && AfListRead(AF_COUNT, 4, 1, 1) == -1);
+    // a room change on lot 3: its two room rows, not its room -1 row
+    const int rc = AfFirstOn(3);
+    g_afo[rc].hidden ^= 1;
+    AsObjEvDirty(&g_afo[rc], NULL);
+    AsCut();
+    assert(k.bodyN[2] == body + AfLotRows(3, true) && AfLotRows(3, true) < AfLotRows(3, false));
+    body = k.bodyN[2];
+    AfCheckAnswerable();
+    // a destroy (event 5): the lot it was placed on
+    const int gone = AfFirstOn(4);
+    AsObjEvGone(&g_afo[gone], NULL);
+    g_afo[gone].lot = 0;
+    AsCut();
+    assert(k.bodyN[2] == body + AfLotRows(4, false) && AfListRead(AF_ONLOT, 3, 4, 0) == -1);
+    AsEpochBump();  // forget the destroyed id (the map clears at the epoch)
+    AsCut();
+    // destroyed before any cut placed it: its lot is read at the event
+    const int early = AfFirstOn(1);
+    AsObjEvGone(&g_afo[early], NULL);
+    g_afo[early].lot = 0;
+    const LONG unk0 = k.dirtyUnknown;
+    AsCut();
+    assert(k.dirtyUnknown == unk0 && AfListRead(AF_ONLOT, 3, 1, 0) == -1);
+    // an object that cannot be placed: resync cut, every list row judged by print
+    AsEpochBump();
+    AsCut();
+    g_afLotFail = true;
+    g_afo[early].lot = 3;
+    AsObjEvDirty(&g_afo[early], NULL);
+    AsCut();
+    g_afLotFail = false;
+    assert(k.dirtyUnknown == unk0 + 1 && AfListRead(AF_ONLOT, 3, 3, 0) == -1);
+    AfCheckAnswerable();
+    AsEpochBump();
+    AsCut();
+    for (int i = 1; i <= 64; i++) AsObjEvDirty(&g_afo[i], NULL);
+    AsCut();
+    // the safety net: a lot change with no event. ListAudit finds it, every list row aborts this cut, prints from the next
+    g_asListAudit = 64;
+    const int miss = AfFirstOn(1);
+    g_afo[miss].lot = 4;
+    assert(k.listMissed == 0 && !g_asDirtyTrip);
+    AsCut();
+    assert(k.listMissed >= 1 && g_asDirtyTrip && k.dirtyTripped == 1 && k.auditMis[0] == 0);
+    assert(AfListRead(AF_ONLOT, 3, 4, 0) == AS_AB_LIST && AfListRead(AF_COUNT, 4, 1, 1) == AS_AB_LIST);
+    AsCut();
+    assert(AfListRead(AF_ONLOT, 3, 4, 0) == -1 && AfListRead(AF_COUNT, 4, 1, 1) == -1);
+    AfCheckAnswerable();
+    const LONG missed = k.listMissed;
+    g_asDirtyTrip = false, k.dirtyTripped = 0;
+    AsEpochBump();
+    AsCut();
+    for (int i = 1; i <= 64; i++) AsObjEvDirty(&g_afo[i], NULL);
+    AsCut();
+    // list tiers: the actor stands on lot 1 (tier 1), lot 3 has no tier-1 Sim
+    g_asTierMs = 1500, g_asTierFn = AfTier2, g_asNowMs = AfNow;
+    g_afNow = 50000;
+    memset(g_afFar, 1, sizeof(g_afFar));
+    const int act = AfFirstOn(1);
+    memset(&g_as->always, 0, sizeof(AsSet));
+    g_asActor = 0;
+    AsAddRowKind(AfId(act), 1);
+    AsCut();
+    assert(AsSetHas(g_as->t1Lots, 1) && !AsSetHas(g_as->t1Lots, 3) && k.t1Lots >= 1);
+    auto moveOnto = [act](DWORD lot) { int i = 1; while (g_afo[i].lot == lot || g_afo[i].lot == 0 || i == act) i++; g_afo[i].lot = lot; AsObjEvDirty(&g_afo[i], NULL); };
+    moveOnto(3);  // first dirty sight of lot 3: due
+    g_afNow += 300;
+    AsCut();
+    assert(AfListRead(AF_ONLOT, 3, 3, 0) == -1);
+    const LONG wait0 = k.listT2Wait, hold0 = k.tierHold;
+    moveOnto(3);  // 300 ms later: waits, distrusted
+    g_afNow += 300;
+    AsCut();
+    assert(k.listT2Wait > wait0 && AfListRead(AF_ONLOT, 3, 3, 0) == AS_AB_LIST);
+    moveOnto(1);  // the actor's lot is never held back
+    g_afNow += 300;
+    AsCut();  // the read above holds lot 3: refreshed now
+    assert(k.tierHold > hold0 && AfListRead(AF_ONLOT, 3, 3, 0) == -1 && AfListRead(AF_ONLOT, 3, 1, 0) == -1);
+    AfCheckAnswerable();
+    // tier cache: no reclassification inside TierClassMs; a camera move or the interval classifies again
+    g_afNow += 2000;
+    AsCut();
+    const LONG cls0 = k.tierClassN, cam0 = k.tierCamInval;
+    g_afNow += 400;
+    AsCut();
+    assert(k.tierClassN == cls0);
+    g_afCam = true;
+    g_afNow += 100;
+    AsCut();
+    assert(k.tierCamInval == cam0 + 1 && k.tierClassN > cls0);
+    const LONG cls1 = k.tierClassN;
+    g_afNow += 1100;
+    AsCut();
+    assert(k.tierClassN > cls1);
+    // hold: a worker read of a waiting tier-2 Sim keeps it tier 1 (refreshed every cut) for AS_TIER_HOLD cuts
+    const int farSim = act == 2 ? 3 : 2;
+    AsAddRowKind(AfId(farSim), 1);
+    g_afNow += 2000;
+    AsCut();  // due: refreshed
+    g_afNow += 300;
+    g_afo[farSim].local[0] += 2;
+    AsObjEvDirty(&g_afo[farSim], NULL);
+    AsCut();  // waits
+    assert(AfSimRead(farSim) == AS_AB_SIMSTALE);
+    for (int c = 0; c < 3; c++) {
+        g_afNow += 300;
+        g_afo[farSim].local[0] += 2;
+        AsObjEvDirty(&g_afo[farSim], NULL);
+        AsCut();
+        assert(AfSimRead(farSim) == -1);
+    }
+    // random sequences (as T8, every change with its event): no answerable row ever differs, no audit miss
+    g_asListAudit = 4;
+    memset(g_afFar, 0, sizeof(g_afFar));
+    for (DWORD seed = 21; seed <= 23; seed++) {
+        DWORD x = seed * 2654435761u;
+        auto rnd = [&x](DWORD n) { x = x * 1664525u + 1013904223u; return (x >> 8) % n; };
+        for (int step = 0; step < 2000; step++) {
+            const int i = 1 + (int)rnd(64);
+            AsFakeObj& o = g_afo[i];
+            switch (rnd(9)) {
+                case 0: case 1: o.local[0] += 1.5f; AsObjEvDirty(&o, NULL); break;
+                case 2: o.hidden ^= 1; AsObjEvDirty(&o, NULL); break;
+                case 3: g_afFar[i] = !g_afFar[i]; break;
+                case 4: o.lot = 1 + rnd(4); if (rnd(2)) AsObjEvList(&o, NULL); else { AsObjEvDirty(&o, NULL); AsWorldEvent(0x11); } break;
+                case 5: AsWorldEvent(0x11); break;
+                case 6: AsAddRowKind(AfId(i), rnd(2) ? 1 : 2); break;
+                case 7: if (rnd(4) == 0) g_afCam = true; break;
+                default: { const DWORD key[4] = {3 + rnd(2), 1 + rnd(4), 0, rnd(2)}; AsLearn(rnd(2) ? AF_ONLOT : AF_COUNT, key, 4); } break;
+            }
+            if (step % 7 == 6) {
+                g_afNow += 300;
+                AsCut();
+                assert(k.auditMis[0] == 0 && k.listMissed == missed && !g_asDirtyTrip);
+                if (step % 35 == 34) AfCheckAnswerable();
+            }
+        }
+    }
+    assert(k.dirtyKept > 0 && k.dirtyRows > 0 && k.listAuditN > 0 && k.objResolved > 0 && k.full == 0);
+    printf("autshadow dirty lots: %ld rows kept, %ld refreshed, %ld lots marked, %ld objects placed (%ld us), %ld resyncs, %ld list audits, %ld misses; "
+           "tier cache %ld classifications, %ld camera moves, %ld holds, %ld lot waits, %ld lot refreshes\n",
+           k.dirtyKept, k.dirtyRows, k.dirtyLots, k.objResolved, k.objResolveUs, k.dirtyUnknown, k.listAuditN, k.listMissed,
+           k.tierClassN, k.tierCamInval, k.tierHold, k.listT2Wait, k.listT2Ref);
+    g_asLean = 0, g_asLotPrint = AsLotPrintGame, g_asObjLot = AsObjLotGame, g_asListAudit = 1, g_asDirtyTrip = false;
+    g_asTierMs = 0, g_asTierFn = AsTierOf, g_asNowMs = GetTickCount;
+    memset(g_asTierTab, 0, sizeof(g_asTierTab)), memset(g_asLotTier, 0, sizeof(g_asLotTier));
+    memset(g_afFar, 0, sizeof(g_afFar));
+    g_asAudit = audit0;
+    AsEpochBump();
+    AsCut();
+}
+
 static void TestAutShadow() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, abort) == 0x7C && offsetof(Ts3nAutShadow, mode) == 0xCC && offsetof(Ts3nAutShadow, lgOn) == 0x13C);
-    assert(offsetof(Ts3nAutShadow, listPrintSkips) == 0x800 && offsetof(Ts3nAutShadow, ageRuns) == 0x834);  // registry v9  // registry v1, v2 (v3: TestAutLedger)
+    assert(offsetof(Ts3nAutShadow, listPrintSkips) == 0x800 && offsetof(Ts3nAutShadow, ageRuns) == 0x834);
+    assert(offsetof(Ts3nAutShadow, dirtyLots) == 0x838 && offsetof(Ts3nAutShadow, t1Lots) == 0x874);  // registry v10  // registry v9  // registry v1, v2 (v3: TestAutLedger)
     assert(AsKindOfName("ScriptCore.World::World_GetSunriseTime") == 'f' && AsKindOfName("ScriptCore.Random::Random_NextDoubleImpl") == 'd' &&
            AsKindOfName("ScriptCore.Objects::Objects_GetPosition") == 's' && AsKindOfName("ScriptCore.Fake::Fake_UnlistedImpl") == 0);
     for (int i = 1; i < (int)(sizeof(kAsKindNames) / sizeof(kAsKindNames[0])); i++) assert(strcmp(kAsKindNames[i - 1], kAsKindNames[i]) < 0);
@@ -1022,8 +1267,8 @@ static void TestAutShadow() {
     g_snObjHeads = g_afObjHeads, g_snObjReg = AfObjReg;
     AsWorldEvent(7);
     AsWorldEvent(7);
-    assert(g_afNodeN == 8 && (k.ready & 0xC) == 0xC && g_asTracked);
-    assert(SnObjListed(4, (void*)AsObjEvList) && SnObjListed(0x21, (void*)AsObjEvDirty) && !SnObjListed(0x21, (void*)AsObjEvList));
+    assert(g_afNodeN == 9 && (k.ready & 0xC) == 0xC && g_asTracked);
+    assert(SnObjListed(4, (void*)AsObjEvList) && SnObjListed(5, (void*)AsObjEvGone) && SnObjListed(6, (void*)AsObjEvGone) && SnObjListed(0x21, (void*)AsObjEvDirty) && !SnObjListed(0x21, (void*)AsObjEvList));
     g_snObjHeads = heads, g_snObjReg = reg;
 
     // fake world: 64 objects on 4 lots
@@ -1179,4 +1424,5 @@ static void TestAutShadow() {
     TestAutShadowFull();
     TestAutShadowCold();
     TestAutShadowLean();
+    TestAutShadowDirty();
 }
