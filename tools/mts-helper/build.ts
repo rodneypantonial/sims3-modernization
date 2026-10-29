@@ -2,6 +2,8 @@
 // bundler, no npm package) plus ext/manifest.json and ext/*.html. Chrome loads build/ext unpacked (README.md).
 // build/ is git-ignored.
 //   node tools/mts-helper/build.ts               build
+//   node tools/mts-helper/build.ts --fetch-icon  also fetch MTS's site icon once into build/icon-cache (git-ignored:
+//                                                their branding stays out of the repo) and use it as the extension icon
 //   node tools/mts-helper/build.ts --self-check  build into a temp dir, check the manifest's files exist, and scan the
 //                                                sources for the hard rules (README "Rules"): content scripts never
 //                                                submit, click, POST, read cookies or tokens; the worker and poller
@@ -10,7 +12,8 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import zlib from 'node:zlib';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is still tagged experimental
 const HERE = import.meta.dirname;
@@ -27,7 +30,64 @@ export function build(out = OUT): string[] {
     written.push(f.replace(/\.ts$/, '.js'));
   }
   for (const f of readdirSync(join(HERE, 'ext')).filter((f) => /\.(json|html)$/.test(f))) { copyFileSync(join(HERE, 'ext', f), join(out, f)); written.push(f); }
+  // MTS's own site icon (their branding: fetched into the git-ignored cache by --fetch-icon, never committed)
+  if (existsSync(ICON_CACHE)) {
+    const pngs = icoToPngs(readFileSync(ICON_CACHE));
+    if (pngs.size) {
+      mkdirSync(join(out, 'icons'), { recursive: true });
+      const icons: Record<string, string> = {};
+      for (const [size, png] of pngs) { writeFileSync(join(out, 'icons', `${size}.png`), png); icons[size] = `icons/${size}.png`; written.push(icons[size]); }
+      const man = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+      man.icons = icons;
+      man.action = { default_icon: icons, default_title: 'MTS helper' };
+      writeFileSync(join(out, 'manifest.json'), JSON.stringify(man, null, 2) + '\n');
+    }
+  }
   return written;
+}
+
+const ICON_CACHE = join(HERE, 'build', 'icon-cache', 'favicon.ico');
+const ICON_URL = 'https://modthesims.info/favicon.ico';
+
+/** ICO (PNG or BMP entries, 32/24/8/4/1 bpp) -> PNG per square size; no dependencies. */
+export function icoToPngs(ico: Buffer): Map<number, Buffer> {
+  const out = new Map<number, Buffer>();
+  if (ico.length < 6 || ico.readUInt16LE(2) !== 1) return out;
+  for (let i = 0; i < ico.readUInt16LE(4); i++) {
+    const e = 6 + 16 * i;
+    const size = ico.readUInt32LE(e + 8), off = ico.readUInt32LE(e + 12);
+    const data = ico.subarray(off, off + size);
+    if (data.subarray(0, 4).toString('hex') === '89504e47') { out.set(ico[e] || 256, Buffer.from(data)); continue; }
+    const w = data.readInt32LE(4), h = data.readInt32LE(8) / 2, bpp = data.readUInt16LE(14);
+    const pal = bpp <= 8 ? data.subarray(data.readUInt32LE(0), data.readUInt32LE(0) + 4 * (data.readUInt32LE(32) || 1 << bpp)) : null;
+    const pix = data.readUInt32LE(0) + (pal ? pal.length : 0);
+    const stride = Math.ceil((w * bpp) / 32) * 4, mStride = Math.ceil(w / 32) * 4, mask = pix + stride * h;
+    const rgba = Buffer.alloc(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const row = pix + (h - 1 - y) * stride, o = (y * w + x) * 4;
+      let b: number, g: number, r: number, a = 255;
+      if (bpp === 32) { const p = row + x * 4; [b, g, r, a] = [data[p], data[p + 1], data[p + 2], data[p + 3]]; }
+      else if (bpp === 24) { const p = row + x * 3; [b, g, r] = [data[p], data[p + 1], data[p + 2]]; }
+      else { const bit = x * bpp, idx = (data[row + (bit >> 3)] >> (8 - bpp - (bit & 7))) & ((1 << bpp) - 1); [b, g, r] = [pal![idx * 4], pal![idx * 4 + 1], pal![idx * 4 + 2]]; }
+      if (bpp !== 32 && (data[mask + (h - 1 - y) * mStride + (x >> 3)] >> (7 - (x & 7))) & 1) a = 0;
+      rgba.set([r, g, b, a], o);
+    }
+    out.set(w, png(w, h, rgba));
+  }
+  return out;
+}
+
+function png(w: number, h: number, rgba: Buffer): Buffer {
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) rgba.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4);
+  const chunk = (type: string, body: Buffer) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(body.length);
+    const tb = Buffer.concat([Buffer.from(type, 'ascii'), body]);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(tb) >>> 0);
+    return Buffer.concat([len, tb, crc]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w); ihdr.writeUInt32BE(h, 4); ihdr.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
 const code = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\/ .*$/gm, '');
@@ -76,9 +136,23 @@ if (resolve(process.argv[1] ?? '') === import.meta.filename) {
       const { Script } = await import('node:vm');
       for (const f of need.filter((f: string) => f.endsWith('.js'))) new Script(readFileSync(join(dir, f), 'utf8'), { filename: f }); // parses as a classic script
       assert.deepEqual(audit(), []);
+      // icon converter: a 2x2 32 bpp BMP entry -> a PNG of size 2 with the same pixels
+      const bmp = Buffer.alloc(40 + 16 + 4); bmp.writeUInt32LE(40); bmp.writeInt32LE(2, 4); bmp.writeInt32LE(4, 8); bmp.writeUInt16LE(32, 14);
+      bmp.set([0, 0, 255, 255, 0, 255, 0, 255, 255, 0, 0, 255, 255, 255, 255, 128], 40);
+      const ico = Buffer.alloc(22); ico.writeUInt16LE(1, 2); ico.writeUInt16LE(1, 4); ico[6] = 2; ico[7] = 2; ico.writeUInt32LE(bmp.length, 14); ico.writeUInt32LE(22, 18);
+      const p = icoToPngs(Buffer.concat([ico, bmp])).get(2)!;
+      assert.equal(p.subarray(1, 4).toString(), 'PNG');
+      const px = zlib.inflateSync(p.subarray(41, 41 + p.readUInt32BE(33)));
+      assert.deepEqual([...px.subarray(1, 9)], [0, 0, 255, 255, 255, 255, 255, 128]); // top row = last BMP row, BGRA -> RGBA
     } finally { rmSync(dir, { recursive: true, force: true }); }
     console.log('build ok, rules ok');
   } else {
+    if (process.argv.includes('--fetch-icon')) {
+      const r = await fetch(ICON_URL);
+      if (!r.ok) throw new Error(`icon fetch ${r.status}`);
+      mkdirSync(dirname(ICON_CACHE), { recursive: true });
+      writeFileSync(ICON_CACHE, Buffer.from(await r.arrayBuffer()));
+    }
     const files = build();
     console.log(`built ${files.length} files into ${OUT}`);
   }
