@@ -178,6 +178,16 @@ Out of scope by the brief: `UpdateSimFootprint` and destroy (they write).
 
 **Tests.** `TestUnseenFallbackSites` §1: a fresh list with the byte set lists nothing, is dropped once, stays empty after the byte clears until the next push; §2: C1 in Build/Buy with a fresh list = the game's call, no take, no fake. Game check: rerun `sv-ufc-buildbuy` + `sv-ufc-farwalkers-loop` with `[UnseenFallback] Sites=1` (release default stays `Sites=0` until both pass).
 
+#### 3.4.4 Build/Buy span watch (ts3native 0.36.117, `unseenfbc.cpp` `UfcBbPoll`; selftest, not run; ledger §390)
+
+**Run.** `ufc-sites-verify` 2026-10-29 on `asi.merge113` (log line `ts3native 0.36.113` [verified]): `sv-ufc-farwalkers-loop` PASS, `sv-ufc-buildbuy` FAIL in the Build window only: `ufcTry_0=15`, `ufcTry_1=3`, `ufcFake_0=14`, `ufcFake_1=2`; the Buy window (2 cycles) was 0. Whole run: `lists dropped in build/buy 0`.
+
+**Cause.** Every C try asks `UfcFresh`, which refuses while `+0x97B` reads set, and the drop count stays 0 only if no ask ever saw the byte set with a list present: so all 18 tries ran with the byte clear [verified from the code path + log]. Build/Buy pauses the sim (`LotManager.EnterBuildBuyMode` locks the game speed at Pause unless it is locked already [verified, decompiled script]), so no site asks inside it at all. The tries came from the live-mode ticks the window also holds [inferred, no per-try timestamps]: the Build window opens right after Buy cycle 2's exit (unseen Sims replan at once: `ufplan` lines follow `RoutingSystem_OnExitBuildBuy` in the log) and ends <= ~3 s after the Build exit (§6 limit). Not excluded until a run shows `ufcBb_0 >= 1`: the byte not being set live (I-202-381-1/2 stay inferred).
+
+**Change.** A 10 ms poll thread (started with Sites) watches the byte. (1) An entry sets a pending drop, so the pre-entry list is dropped at the first ask after the exit even though no site asked inside; a push after the exit (byte clear) clears it. (2) Counters in the v140 spare slots (+0x5474, no layout change): `ufcBb[0]` spans seen, `ufcBb[1]` C tries between two polls that both saw the byte set (must stay 0), `ufcBb[2]` tries in the 3 s after an exit (live mode, read only). Log lines on each entry / exit (64 max) and on the `unseen fallback sites:` line. Live mode unchanged (the byte is 0; the pending flag is clear after the first live push).
+
+**Test.** `bb-cc-short` `native_check`: Buy `ufcBb_0>=2,ufcBb_1<=0`, Build `ufcBb_0>=1,ufcBb_1<=0`; `ufcTry`/`ufcFake`/`ufcBb_2` reported, not judged. `ufcBb_0 >= 1` is the live proof that the byte is the Build/Buy state. Selftest `TestUnseenFallbackSites` §1 (poll fixture: entry, inside, exit, tail, pending drop, push clears). Not covered: the few transition frames before the byte is set (the sim still ticks until the pause) and Edit Town / CAS (§3.4.3).
+
 ### 3.5 D: pre-emptive teleport (Rodney's idea; built 2026-10-26 as `unseenfbpre`, off, not run: §3.5.1)
 
 When an unseen Sim (§2) in live mode starts a route whose goal is on a lot and also unseen, plan nothing: wait the time the walk would take, then place the Sim at the route's goal and let the interaction go on. Unlike §3.2 (recovery after a cut plan) this removes the plan itself, so it removes route jobs too.

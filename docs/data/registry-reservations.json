@@ -1057,6 +1057,16 @@
       "what": "AutShadow dirty lots, tier cache, list tiers (docs/122 §14.17)",
       "at": "2026-10-29T14:32:27.394Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-390",
+      "kind": "ledger",
+      "from": 390,
+      "to": 390,
+      "by": "sims-3-modernization",
+      "what": "UnseenFallback Sites Build/Buy window: poll watch of world+0x97B (0.36.117)",
+      "at": "2026-10-29T15:37:05.978Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

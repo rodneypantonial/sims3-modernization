@@ -36418,7 +36418,7 @@
     "bug": "docs/202 §6: [UnseenFallback] Sites must not act outside live mode (Build/Buy)",
     "fix": "check only (unseen-fallback-c sv-ufc-buildbuy): short form of bb-cc-cycle; needs the job's ccSet (cc-gen set, products named CCGen)",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED. STRESS (labelled, not a player flow): bb-cc-cycle cut to 2 Buy cycles x 10 objects and 1 Build cycle x 5 objects with one floor repaint, so Build/Buy mode is entered and left 3 times within a 10 min profile. Job must set ccSet (bb_cc_cycle fails with no placeable CCGen product otherwise).",
+    "note": "UNVERIFIED. Needs ts3native >= 0.36.117 (ufcBb counters; an older asi fails the ufcBb_0 rule). STRESS (labelled, not a player flow): bb-cc-cycle cut to 2 Buy cycles x 10 objects and 1 Build cycle x 5 objects with one floor repaint, so Build/Buy mode is entered and left 3 times within a 10 min profile. Job must set ccSet (bb_cc_cycle fails with no placeable CCGen product otherwise).",
     "steps": [
       {
         "cmd": "time",
@@ -36463,10 +36463,10 @@
         "cmd": "native_check",
         "args": {
           "name": "buy",
-          "require": "ufcTry_0<=0,ufcTry_1<=0,ufcTry_2<=0,ufcTry_3<=0,ufcFake_0<=0,ufcFake_1<=0,ufcFake_2<=0,ufcFake_3<=0"
+          "require": "ufcBb_0>=2,ufcBb_1<=0,ufcBb_2>=0,ufcTry_0>=0,ufcTry_1>=0,ufcFake_0>=0,ufcFake_1>=0"
         },
         "waitS": 0,
-        "note": "no C site acted in Buy mode (window ends <= ~3 s after the cycle: a live-mode try there would also count)"
+        "note": "Buy window (docs/202 §3.4.4, ts3native >= 0.36.117): the native poll saw both Buy spans (world+0x97B set: ufcBb_0 >= 2) and no C-site try while the byte stayed set (ufcBb_1 = 0). ufcBb_2 (tries in the 3 s after an exit) and ufcTry/ufcFake are read only: the window also holds live-mode ticks before the entry and after the exit (10-29 build window: 15 C1 tries, lists dropped 0)"
       },
       {
         "cmd": "native_mark",
@@ -36508,10 +36508,10 @@
         "cmd": "native_check",
         "args": {
           "name": "build",
-          "require": "ufcTry_0<=0,ufcTry_1<=0,ufcTry_2<=0,ufcTry_3<=0,ufcFake_0<=0,ufcFake_1<=0,ufcFake_2<=0,ufcFake_3<=0"
+          "require": "ufcBb_0>=1,ufcBb_1<=0,ufcBb_2>=0,ufcTry_0>=0,ufcTry_1>=0,ufcFake_0>=0,ufcFake_1>=0"
         },
         "waitS": 0,
-        "note": "no C site acted in Build mode"
+        "note": "Build window: as the Buy check, one span (ufcBb_0 >= 1, ufcBb_1 = 0)"
       }
     ]
   },

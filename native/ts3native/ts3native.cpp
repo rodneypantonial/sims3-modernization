@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.115"
+#define TS3NATIVE_VERSION "0.36.117"
 
 typedef unsigned char u8;
 
@@ -2210,7 +2210,8 @@ struct Ts3nCounters {
                                        //          (unclaimed 3 s, held 10 min, no fresh list, mode off)
     LONG ufwMaxHeld;                   // +0x546C, most holds at once
     LONG ufwFull;                      // +0x5470, holds refused: all 32 slots in use (the game's own wait)
-    LONG ufwSpare[3];                  // +0x5474
+    LONG ufcBb[3];                     // +0x5474, 0.36.117 (docs/202 §3.4.4, was spare): [0] Build/Buy spans seen (world+0x97B,
+                                       // 10 ms poll), [1] C-site tries while it stayed set (must stay 0), [2] tries in the 3 s after an exit
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {140,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
