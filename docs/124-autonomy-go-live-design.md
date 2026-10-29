@@ -14,8 +14,8 @@ Tags: **[verified, docs/N]** = verified there, not re-read here; **[inferred]** 
 - **RNG:** the decision draws (D2 choice, D4 interrupt chance) stay on the sim thread. Pet actors abort on the worker (`rng`) and score live, in B13 order. What changes are the tooltip draws in `Localization.FillInTokens` for pairs whose `Test` failed on the worker: vanilla makes them and throws the text away, go-live skips them. Picks stay **equal in distribution**, not path-equal; seeded runs (docs/27 `seed_rng`) repeat only within one go-live setting.
 - **Mods:** everything docs/122 §4.1 and §14.5 guard (assembly MVIDs, per-method L3 integrity, exact runtime types) plus the consumer path itself: 18 methods, 13 of them new (§13.5); a hit there turns go-live off for the load. Side searches from mods (NRaas StoryProgression and others) never reach the hand-off and invalidate an in-flight result, as vanilla aborts a parked search.
 - **Gates:** G7 dry apply (predicted top 10 vs the game's own search on the same tick), G8 behaviour in distribution (seeded on/off), G9 cost and stability (clean-night ABBA plus two clean runs per world).
-- **Effort:** ~10-18 h on top of the pilot, **9-11 game jobs and 1-2 clean nights** (§10). Net sim-thread effect -18 to +10 ms/s [inferred, §8.3]: an offload step under the 2% rule, not a speed win, as docs/59 §3.3 and docs/97 §1 already said.
-- **Top risks:** net cost (M5 fixed cost plus the per-search cut at `Sample=1`), staleness bias in which pairs reach the top 10, and M5 in game (the worker has not interpreted in the game yet; the P4 TLS fix landed in 2f4c595) (§11).
+- **Effort:** ~10-18 h on top of the pilot, **9-11 game jobs and 1-2 clean nights** (§10). Net sim-thread effect -18 to +10 ms/s [inferred, §8.3]: an offload step under the 2% rule, not a speed win, as docs/59 §3.3 and docs/97 §1 already said. **Superseded 2026-10-29 by §14** (Mode R measured in game): the M5 GC lock cost goes away with `LazyGate=1`, the per-search cut is now the deciding cost; plan S1-S6 ~12-23 h, ~18-20 game jobs, 1-2 clean nights; net +4 to +18 ms/s if the cut reaches <= 0.5 ms per search, -11 to +10 ms/s at today's cut [inferred].
+- **Top risks:** net cost (M5 fixed cost plus the per-search cut at `Sample=1`), staleness bias in which pairs reach the top 10, and M5 in game (the worker has not interpreted in the game yet; the P4 TLS fix landed in 2f4c595) (§11). Update 2026-10-29: the worker has interpreted in game (mono-cost6: 1,691 jobs, 0 exceptions, 0 crashes); the cut is now risk 1 (§14.3).
 
 ## 1. Starting point
 
@@ -349,3 +349,82 @@ So the only same-identity change of actor state that moves a `Test` verdict in t
 The docs/122 request already lists them: `AutShadow.TryRequest` (ts3fixes) adds, after the public meta objects and `mLotsKnownAbout` (only when `CanRunFullMetaAutonomy`), the actor's `LotCurrent`, `LotHome` when it differs from `LotCurrent`, and `CareerLocation`, all only when `CanRunLocalAutonomy`: the same 4 sites and order as B13 (§13.1). `AddObj` also rows each object's lot. No change to the object list. Two small differences, both safe: `AddObj` skips destroyed objects on every site (B13 checks only in the public loop) and stops at `kMaxObjs`; such an object is "not in the request" and runs the game's B14.
 
 The go-live change to the request is the §3.1 compare, not objects: `Request` gains the age and species bits, `LotCurrent` (already read for the list; stored for the §3.1 lot rule), `LotHome`, `Household`, `IsSelectable`, `AssignedRole`, `Occupation`, `JobCount`, `CurrentJob`, `CareerLocation` and the chip flag, filled in `TryRequest` before `Post`.
+
+## 14. Go-live plan after the first in-game Mode R (2026-10-29)
+
+Static update from measured runs; no build or game run for this section. Ledger: docs/51 §385. Sources: docs/122 §14.12-§14.15 (Mode R rounds mono-cost3 to mono-cost6), docs/30 §15 (GC lock entry cost, lazy gate), docs/51 §376-§383, PLAN.md "Mono goal 2026-10-29", reports `probe-out/queue/monocost5-1029-report.txt` and `monocost6-1029-report.txt` (`tools/harness/mono-cost-report.ts`), and the v0.2.4 release sim budget `probe-out/queue/simbudget-v024-report.txt` (docs/160). mono-cost7 (0.36.112: x87/MXCSR fix, `ColdIc=1`, cut phase counters) is running in tonight's chain; its numbers are not in this section.
+
+### 14.1 What Mode R proved [measured unless marked]
+
+All from mono-cost6 (`[AutShadow] Mode=1 Sample=4 WindowWaitUs=5000`, `[MonoThread]` P3+P4, LazyGate off), BP rerun and IP, 10 min each, 0 crashes, 0 worker exceptions.
+
+| Fact | BP | IP | Note |
+|---|---|---|---|
+| Worker jobs (requests) | 835 | 856 | ~1.6 per s at `Sample=4`; 0 `Begin busy`, 0 `noWorker` |
+| Compared pairs, bit-equal (A0 of compared) | 25,071 of 25,112 = **99.84%** | 36,775 of 36,793 = **99.95%** | A3 0 on both worlds |
+| A1 / A2 | 8 / 33 | 6 / 12 | all in two groups: G1 x87/MXCSR rounding (1-~200 ULP, cause inferred, fixed in 0.36.112) and G2 gardening count read (verified, fixed); docs/122 §14.15 |
+| Hit rate = compared share of allow-listed pairs | 78.7% (A4 21.3%) | 84.2% (A4 15.5%) | off-allow-list skips (BP 26,813, IP 39,033) are out of A0-A5 since 0.36.112; G-A4 limit is A4 < 20% |
+| A4 by reason (pairs) | row 4,784, desirefn 1,423, rain 308, simstale 142, list 111 | row 4,504, desirefn 1,344, rain 712, simstale 27, list 66 | `row` = first reads of objects with no rows (0.36.112 adds object and Sim-parent rows); `desirefn` = H5, `rain` = H11 by design |
+| Overruns (worker not done at window close) | 12 (1.4%) | 104 (12%) | with the 5 ms window wait (Mode R only); go-live consumes one tick later (§2) |
+| Answer table | max 6,817 rows, evicted 0, refused 0 | max 5,011 rows, evicted 0, refused 0 | 8,192-row table is large enough on both worlds |
+| Lazy GC lock, idle worker (`bp-mt-idle-worker-lazy`, mono-cost5) | **0 locked entries** in 529 s (vs 290.6 M = 484k/s with the gate always on, `bp-mt-idle-worker-rerun`) | - | lazy gate with jobs has not run yet: mono-cost6/7 run LazyGate off |
+
+What it does not prove yet: the x87 fix (A1 = A2 = 0) and the cut split (mono-cost7, running); the lazy gate under jobs; anything about the apply step (G7-G9).
+
+### 14.2 Measured costs on the sim thread
+
+Per request = per sampled meta search at `Sample=4`. "At Sample=1" multiplies by 4 [inferred: sampling is 1 in 4 of eligible searches, so cost and moved work scale together].
+
+| Cost | BP | IP | Kind | Paid by go-live? |
+|---|---|---|---|---|
+| Cut + snapshot | 4.3 ms/s, avg **3.07 ms** per cut (max 16.5 ms) | 2.3 ms/s, avg **1.63 ms** (max 5.5 ms) | measured | **yes**, once per search: 17.2 / 9.2 ms/s at Sample=1 [inferred] |
+| Guard thunks (all EA ICs) | 104.2k calls/s x 17 ns = 1.8 ms/s | 93.6k calls/s x 17 ns = 1.6 ms/s | calls measured, ns from selftest = inferred | yes, fixed (independent of Sample) |
+| GC lock, gate always on | 555k entries/s x 68 ns = 37.8 ms/s | 536k/s = 36.4 ms/s | entries measured, ns selftest (docs/30 §15) = inferred | no: go-live requires `LazyGate=1` |
+| GC lock, lazy gate | idle: 0 entries [measured]; with jobs: locked only while the worker runs, ~2% of the second at Sample=1, so ~11k entries/s, ~0.8 ms/s [inferred] | same | contended waits measured at Sample=4: 21 waits, ~0 ms | yes, small |
+| Reference re-score | 5.6 ms/s (~3.5 ms per request) | 7.1 ms/s (~4.4 ms) | measured | **no**: Mode R test cost only (it is the work go-live moves) |
+| Window wait (`WindowWaitUs` 5000) | 4.6 ms/s | 6.2 ms/s | measured | **no**: Mode R test cost only; go-live does not wait |
+| Worker scoring (on the worker thread) | 4.5 ms/s (~2.9 ms per job) | 6.1 ms/s (~3.7 ms) | measured | not a sim cost |
+
+The mono-cost report's stop-rule line ("worker adds 40-44 ms/s, STOP") is the gate-always-on configuration; it is not the go-live configuration. With the lazy gate the fixed cost falls to guard + lock ~2.4-2.6 ms/s [inferred], and the cut becomes the cost that decides.
+
+### 14.3 Expected gain [inferred]
+
+Work moved off the sim thread = the eligible meta scoring the reference measures (5.6-7.1 ms/s at Sample=4, so **22-28 ms/s at Sample=1**, matching §8.3's ~23 and ~50-60% of the 44-51 ms/s autonomy-search owner in the v0.2.4 sim budget) times the hit rate (79-84%): **~18-24 ms/s**. Costs at Sample=1: cut (above), guard 1.6-1.8, lazy lock ~0.2-1, live re-score of the selected bands at apply 2-6 (§8.3, pairs per search still unmeasured), request build 1-3.
+
+| Cut per search | Cut ms/s at Sample=1 | Net on the sim thread |
+|---|---|---|
+| today (1.6-3.1 ms) | 9-17 | **-11 to +10** |
+| ColdIc estimate (~1.0-1.3 ms BP, docs/122 §14.15) | 4-8 | **-2 to +15** |
+| target <= 0.5 ms | <= 3.3 | **+4 to +18** |
+
+All three rows are [inferred]; the cut row is the only one with a measured input that mono-cost7 replaces. PLAN.md's goal (>= ~10 ms/s net) needs the target row.
+
+### 14.4 Build plan, gates and stop rules
+
+| Step | Work | Gate (pass) | Stop rule | Agent hours | Game jobs |
+|---|---|---|---|---|---|
+| S0 (running) | mono-cost7 Mode R: x87 fix, ColdIc, cut phases | G-A4: A2 = A3 = 0, A1 = 0 or explained, A4 < 20% of allow-listed pairs on BP and IP; 0 crashes; second clean run per world (crash rule) | an A2/A3 record that the snapshot cannot explain: fix before S1 | - | 2 (+2 reruns) |
+| S1 cut to budget | from mono-cost7's split: per-lot list generation if `bodyListUs` leads, cold rows, row churn; then one Mode R round with `[MonoThread] LazyGate=1` (first lazy run with jobs) | **G-C**: cut avg <= 0.5 ms per search on BP and IP; lazy `lockedCalls` only inside job windows (<= ~20k/s), `lazyOn` = `lazyOff` +-1, 0 GC crashes, Mode R still G-A4 | **cut > 1 ms per search on BP after 2 cut rounds: stop go-live** (net cannot clear noise at Sample=1); keep `[AutShadow]` as a correctness tool and move to docs/139 fast paths | 2-4 | 2-4 |
+| S2 build Mode=3 | §10 rows: native ready-at-window-close, `ObjStale` IC, `VerifyEvery`, `Dry`; ts3fixes B13 yield + resume checks, bands, B14 consumer, actor field compare, tuning generation; offline selftests | selftests + `tools/selftest-all.ts` green | - | 6-10 | 0 |
+| S3 G7 dry apply | `Mode=3 Dry=1` BP, IP, SV + `bp-autlive-edit` | G7 (§8): top 10 equal >= 99%, top 1 >= 99.5%, every diff has a cause; 0 crashes in 2 clean runs | top-10 match < 99% after widening `TopN`/`Margin` once: stop (one-tick view too stale) | 1-3 | 4-6 |
+| S4 G9a cost first | clean-night ABBA `--ab autlive`, Sample=1, BP + IP, sim-budget report per arm (docs/160) | net sim-thread ms/s gain (off - on, sim busy ms/s; autonomy-search owner down) outside the noise band of the pooled ABBA pairs, it/s not down > 2% | **PLAN.md rule: no net gain outside the noise band in 2 build rounds = ship off** | 1-3 (fix round) | 2 per round |
+| S5 G8 behaviour | seeded on/off, BP + IP, 2 x 30 min each | G8 (§8) | a biased definition: exclude it, rerun once | 1-2 | 4 |
+| S6 G9b stability | 2 clean runs per world (BP, IP, SV) with one save + reload during a meta burst | 0 crashes in 6 runs, `asUnguarded` 0, `asWorkerClassInit` 0 | any crash: crash rule, then rerun | 1-2 | 6 |
+| **Total** | | | | **~12-23 h** | **~18-20 jobs**, 1-2 clean nights (S4) |
+
+Order change against §8: the cost check (S4) runs before the behaviour gate (S5), because cost, not correctness, is what can kill go-live (Mode R already shows bit-equal scores). Noise band: single 10-min runs are not enough to judge 10 ms/s. The BP Mono bucket ranged 325-378 ms/s across three mono-cost5 arms with the same features off [measured], so S4 judges by pooled ABBA pair differences (both orders), like `hitch-ab.ts` does for hitches.
+
+### 14.5 Next offload candidates, ranked by the v0.2.4 owner split
+
+The Mono script owners on the v0.2.4 release build (sim-budget, BP / IP / SV ms/s, measured) are Sim interaction step 79 / 52 / 71, SimUpdate (motives, buffs) 57 / 61 / 63, Lot.Simulate / reactions 51 / 67 / 50, autonomy search 44 / 51 / 50 and native event callbacks 31 / 24 / 28. docs/129's candidates map onto them. Their movable ms/s and hours are from the 10-17/18 runs, not re-measured on v0.2.4 [inferred].
+
+| Rank | Candidate | Owner today (ms/s) | Movable ms/s | Hours | Note |
+|---|---|---|---|---|---|
+| 1 | Autonomy meta scoring (this plan) | autonomy search 44-51 | ~18-24 | 12-23 | pays the cut, guard and lock that later candidates share |
+| 2 | Sim environment score (docs/129 §2.1) | SimUpdate 57-63 | ~14 | 8-12 | read-only precompute; adds rows to the cut, so it needs S1's cut budget |
+| 3 | Reaction broadcaster candidate set | Lot.Simulate / reactions 50-67 | ~10 | 7-10 | read-only precompute with a radius margin |
+| 4 | Motive decay | SimUpdate 57-63 | ~7 | 6-9 | shadow-then-apply |
+| 5 | Zombies on lot / closest visible lot | Lot.Simulate (IP ~6) / camera | ~3.5 / ~2.7 | 4-6 / 3-5 | small |
+| 1b | Autonomy local phase (docs/126 tier 2) | autonomy search | +27-31% of scoring on top of rank 1 | 14-22 | after rank 1 is live |
+
+Not movable with this machinery: Sim interaction step (writes) and native event callbacks (order-dependent), together ~75-110 ms/s of the Mono bucket (docs/129 §1). If S1 or S4 stops the plan, the interpreter fast paths (docs/139: sub-run fusion ~2-8 ms/s, call/return ~15-30 ms/s [inferred]) are the next Mono source of sim-thread time, with no worker, cut or staleness risk.
