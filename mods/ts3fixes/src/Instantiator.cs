@@ -91,6 +91,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kUnseenFallbackFinish = false;   // opt-in until verified: an unseen walker that would wait for a busy route lock is held for its remaining walk time, then placed at its route end and the route ends as succeeded (needs ts3native [UnseenFallback] FinishWalk=1 and unseenfbsites; docs/202 §3.4.2)
         [Tunable] public static bool kUnseenFallbackPre = false;      // opt-in until verified: an unseen townie's own walk to an unseen lot goal is held for the walk time, then placed at the goal (no search; docs/202 §3.5)
         [Tunable] public static bool kPrePlanCallback = false;     // opt-in until measured: Route.AboutToPlanCallback runs before an async START, the job's locked-door list survives the original plan's second callback (RouteBackoff.cs PreCb, docs/185 §5)
+        [Tunable] public static bool kSeasonImposter = false;      // opt-in until measured: lot imposter rebuilds after a season change queued, one per 2 s for lots near the player, the rest at the next save (SeasonImposter.cs, issue #82)
+        [Tunable] public static bool kSeasonImposterCold = false;  // with kSeasonImposter: lots away from the player rebuilt in play too, one per 2 s, nearest first (else at the next save)
 
         public const string Version = "0.1.1";
 

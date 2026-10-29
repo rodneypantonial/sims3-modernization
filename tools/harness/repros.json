@@ -35598,5 +35598,192 @@
         "note": "PlayWithTravelHousehold on the first dorm; polled until live with the household"
       }
     ]
+  },
+  {
+    "id": "bp-seasonimposter-loop",
+    "bug": "issue #82: a season change ends SeasonalLotMarker.SetSeason / EventLotMarker.SetLayout with World.RegenImposter for a community or inactive lot; the sim thread waits for the main-thread imposter job (docs/44 §6, LotImposter_WaitOrPump 0xAD97E0): 0.3-1.4 s per cold lot [community], and the 3 AM kicks fire every lot's 1-sim-minute ChangeSeason alarm together",
+    "fix": "ts3fixes seasonimposter (SeasonImposter.cs, tuning kSeasonImposter, default off): RegenImposter in live mode queues the lot; our task rebuilds warm lots (home, player Sim on it, under the camera) one per 2 s, cold lots only with seasonimpostercold (nearest first, one per 2 s), the rest before the next save",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-29): never run. Stress-labelled: \"regen\" calls EA's two calls (RegenImposter + SetImposterMode(false)) for 4 community lots away from the player in one task tick, like 4 kicked lots whose alarms fire together. Lots are cold only on their first rebuild; later off arms are 4 warm rebuilds (~100-380 ms each [community]) in one tick, still >= 300 ms summed [inferred]. Needs /taskstall or [HitchAttr] to name the frames.",
+    "expect": "off arms: one iteration >= 300 ms per firing (4 rebuilds in one tick); on arms: seasonimposter_queued +4 per firing, seasonimposter_max_depth 4 (same lots queued once), seasonimposter_warm / _cold 0 (lots stay queued: not warm, cold off), no iteration >= 300 ms from the firing. Cleanup flush: seasonimposter_flushed 4, seasonimposter_max_ms = one lot's wait. No crash, no ScriptError.",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "seasonimposter": "$on",
+            "seasonimpostercold": false
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SeasonImposterNow",
+            "args": [
+              "regen",
+              4
+            ]
+          },
+          "setup": false,
+          "waitS": 20,
+          "note": "fire: 4 lots' rebuilds requested in one tick"
+        },
+        {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SeasonImposterNow",
+            "args": [
+              "queue",
+              0
+            ]
+          },
+          "setup": true,
+          "waitS": 1,
+          "note": "on arms: the same 4 ids, queued once"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 4
+      },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SeasonImposterNow",
+          "args": [
+            "flush",
+            0
+          ]
+        },
+        "waitS": 10,
+        "note": "every queued lot rebuilt now (one hitch, outside the arms)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "seasonimposter": false,
+          "seasonimpostercold": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "bp-seasonimposter-season",
+    "bug": "issue #82 on the game's own path: Lot.MagicallyChangeSeason -> 1-sim-minute yielding alarm -> Lot.ChangeSeason -> SeasonalLotMarker.UpdateSeason -> SetSeason (item swap, resets, LotSnowUpdate) -> RegenImposter",
+    "fix": "ts3fixes seasonimposter + seasonimpostercold (SeasonImposter.cs, default off); the save flush in DisposeSaveHook",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-29). Stress-labelled: \"season\" sets each picked lot's marker to another recorded season, then calls the 3 AM kick (same final items, the game's whole season-change body runs, Sims on those community lots are reset and sent home as at a real change). Needs Seasons and community lots with a SeasonalLotMarker (Bridgeport festival lot); \"season: 0 lots\" = nothing to test on this save. Run under /taskstall 250.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "seasonimposter": false
+        },
+        "note": "applied log must list World.RegenImposter: ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SeasonImposterNow",
+          "args": [
+            "season",
+            2
+          ]
+        },
+        "waitS": 90,
+        "note": "the game's path: one /taskstall line per lot under Lot.ChangeSeason with World.RegenImposter on top"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "seasonimposter": true,
+          "seasonimpostercold": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SeasonImposterNow",
+          "args": [
+            "season",
+            2
+          ]
+        },
+        "waitS": 90,
+        "note": "ours: seasonimposter_queued >= 1, no stall under Lot.ChangeSeason"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SeasonImposterNow",
+          "args": [
+            "queue",
+            0
+          ]
+        },
+        "note": "the queued ids"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "seasonimpostercold": true
+        },
+        "waitS": 20,
+        "note": "cold drain: seasonimposter_cold +1 per 2 s, one lot per stall line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SeasonImposterNow",
+          "args": [
+            "season",
+            2
+          ]
+        },
+        "waitS": 90,
+        "note": "queue again for the save flush"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "seasonimpostercold": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SeasonImposter-Scratch"
+        },
+        "waitS": 60,
+        "note": "a scratch save name: never the loaded Baseline save; seasonimposter_flushed >= 1 before the write"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "seasonimposter": false
+        },
+        "note": "counters"
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "seasonimposter_queued",
+      "min": 1,
+      "minutes": 6
+    },
+    "expect": "game's path: one stall per changed lot (>= 250 ms when cold); ours: no stall in the alarm, seasonimposter_queued >= 1; cold on: seasonimposter_cold >= 1 with one lot per stall; save: seasonimposter_flushed >= 1, queue empty after, seasonimposter_dropped 0. No ScriptError."
   }
 ]

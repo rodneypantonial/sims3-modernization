@@ -163,6 +163,7 @@ namespace Ts3Fixes
             public bool SaveHook(bool synchronous, bool forceUseSaveName, bool forceSaveAs)
             {
                 try { PatchCounters(); DisposeSpreadFlush(); } catch (Exception) { } // never block a save
+                try { SeasonImposterFlush(); } catch (Exception) { } // seasonimposter: the save holds fresh imposters (SeasonImposter.cs)
                 return SaveOrig(synchronous, forceUseSaveName, forceSaveAs);
             }
             public bool SaveOrig(bool synchronous, bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGame(bool, bool, bool)
