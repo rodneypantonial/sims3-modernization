@@ -47,15 +47,21 @@ const mtsSel = {
   selfUser(html: string): { id: string; name: string } | null {
     const i = html.search(/login\.php\?do=logout/);
     if (i < 0) return null;
-    const ms = [...html.slice(Math.max(0, i - 4000), i).matchAll(/href="(?:https:\/\/modthesims\.info)?\/m\/(\d+)\/?"[^>]*>([^<]+)</g)];
+    // live navbar (2026-10-29): user menu "My Profile" -> /member.php?u=<id>, then Edit Profile ... Logout
+    const ms = [...html.slice(Math.max(0, i - 4000), i).matchAll(/href="(?:https:\/\/modthesims\.info)?\/(?:m\/|member\.php\?u=)(\d+)\/?"[^>]*>([^<]+)</g)];
     const m = ms.at(-1);
-    return m ? { id: m[1], name: decode(m[2]).trim() } : null;
+    if (!m) return null;
+    const text = decode(m[2]).trim();
+    // the menu link says "My Profile"; the name then comes from the navbar greeting when the page has one
+    const name = /^my profile$/i.test(text) ? decode(/Welcome,?\s*(?:<[^>]+>)*\s*([^<!,]+)/i.exec(html)?.[1] ?? '').trim() : text;
+    return { id: m[1], name };
   },
 
   /** Download cards on downloads.php / /downloads/... listings [verified: smol-card-component markup]. */
   cards(html: string) {
     return html.split(/class="smol-card-component"/).slice(1).map((c) => {
-      const link = /href='\/d\/(\d+)\/([^']+?)\.html'/.exec(c);
+      // the server writes href='...'; the rendered DOM the job reads (outerHTML) re-serializes it as href="..."
+      const link = /href=["']\/d\/(\d+)\/([^"']+?)\.html["']/.exec(c);
       if (!link) return null;
       return {
         id: link[1],

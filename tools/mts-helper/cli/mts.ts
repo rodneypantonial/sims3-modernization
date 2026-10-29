@@ -182,6 +182,7 @@ async function selfCheck() {
     id: '123', url: 'https://modthesims.info/d/123/some-mod.html', title: 'Some & Mod', creator: 'Creator', date: '27th Aug 2026 at 11:46am',
     game: 'Sims 3', comments: 5, views: 1100, favourited: 2, category: 'Mods > Gameplay' });
   assert.equal(S.cards(`${card}${card}`).length, 2);
+  assert.equal(S.cards(card.replaceAll("'", '"'))[0]?.id, '123'); // rendered DOM (outerHTML) uses double quotes
   const dl = `<section id="scroll_title"><h1> <img src="x"/> Bike speeds! *6 flavors*</h1></section><div id="statistics_bar"><span>Downloaded <span class="bold">5,837</span> times</span>
     <span><span id="numthanksf" class="bold">525</span> Thanks</span><span><span class="bold">53</span> Favourited</span><span><span class="bold">38,231</span> Views</span></div>
     <script>iframe.src = '/showthread.php?t=355834&chat=1&goto=newpost&fromdownload=1';</script>`;
@@ -199,6 +200,7 @@ async function selfCheck() {
   assert.equal(S.loggedIn('<a href="/login.php?do=logout&amp;logouthash=x">Log out</a>'), true);
   assert.deepEqual(S.selfUser('<a href="/m/42">Me</a> <a href="/private.php">PMs</a> <a href="/login.php?do=logout">Log out</a>'), { id: '42', name: 'Me' });
   assert.equal(S.selfUser('<a href="/m/42">Me</a>'), null);
+  assert.deepEqual(S.selfUser('<a href="/member.php?u=42">My Profile</a><a href="/profile.php?do=editprofile">Edit Profile</a><a href="/login.php?do=logout&amp;logouthash=x">Logout</a>'), { id: '42', name: '' });
   const res = S.forumResults(`<a href="/showthread.php?t=590143">Guidelines</a><div id="searchresults"><a href="showthread.php?p=77#post77">Re: Bike &amp; speed</a>
     <a href="showthread.php?t=55" id="thread_title_55">Bike speed</a><a href="showthread.php?t=55">Bike speed</a></div>`);
   assert.deepEqual(res.map((r: any) => `${r.kind}:${r.id}:${r.title}`), ['post:77:Re: Bike & speed', 'thread:55:Bike speed']);
