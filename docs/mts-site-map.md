@@ -44,3 +44,9 @@ Download pages are `/d/<id>/<slug>.html`. The comment box is the "Thanks" box: t
 - Contact the site team: `POST /sendmessage.php` with `do=docontactus`, `name`, `email`, `subject` (choice) / `other_subject`, `message`.
 - Staff list: `/showgroups.php`. Creator issues forum `/fd.php?f=492`, creator feedback `/f/473/`, site issues `/f/24/`; wizard help: MTS Discord `#wizard-discussion`.
 - Rules `/t/517758`, FAQ `/t/517769`.
+
+## Helper
+
+Built on this map: `tools/mts-helper/` (Chrome extension in the maintainer's own profile + CLI `node tools/mts-helper/cli/mts.ts`): whoami, download and forum search, download stats and comments, own uploads, inbox and PM read, form drafts (comment, reply, PM, contact) that are filled but never sent, and upload-wizard drafts loaded through the wizard's own import. Install, rules and the first live check: `tools/mts-helper/README.md`.
+
+Confirmed while building it (2026-10-29, read-only): guests see the navbar login form (`vb_login_username`); downloads search = `downloads.php?showType=1&gs=<bits>&p=<page>&tag=<text>` (gs: 1 Sims 2, 2 Sims 3, 4 Sims 4), cards `smol-card-component`; a creator's uploads `/downloads/all/?u=<member>`; download stats in `#statistics_bar`; comments in `showthread.php?t=<id>&chat=1` (`article#post<id>`, thread id = download id); guest forum search answers 401; the wizard needs login, its import (`#importData` textarea + `importData()`) reads title, description, keywords, CC credit rows `{what, by, at, imadethis}`, `games` (pack ids from `/api/epicons.php?game=TS3`) and the session fields `posthash` / `poststarttime`.

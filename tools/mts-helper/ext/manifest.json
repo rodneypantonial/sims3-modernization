@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "MTS helper (sims-3-modernization)",
+  "version": "1.0",
+  "description": "Reads and form drafts on modthesims.info for the repo's MTS CLI, in your own logged-in Chrome. Never sends a post, message or upload.",
+  "background": {
+    "service_worker": "bg.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
+  },
+  "permissions": [
+    "storage",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://modthesims.info/*",
+        "https://wizard.modthesims.info/*"
+      ],
+      "js": [
+        "sel.js",
+        "job.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://wizard.modthesims.info/*"
+      ],
+      "js": [
+        "wizard-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

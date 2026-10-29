@@ -1,0 +1,14 @@
+{
+  "game": "TS3",
+  "title": "Example mod title",
+  "description": "[b]What it does[/b]\nOne paragraph in BBCode.\n\n[b]Install[/b]\nPut the files into Mods/Packages.",
+  "packs": ["World Adventures", "Ambitions"],
+  "keywords": ["performance", "stutter"],
+  "credits": {
+    "required": [{ "what": "Required tool name", "by": "Its author", "url": "https://example.com/tool" }],
+    "included": [],
+    "meshes": []
+  },
+  "relatedUploads": "",
+  "customInstall": ""
+}
