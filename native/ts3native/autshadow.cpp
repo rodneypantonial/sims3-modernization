@@ -106,8 +106,11 @@ struct Ts3nAutShadow {
     LONG abortRoute;      // +0x770, abort reason AS_AB_ROUTE (22): a ScriptCore.Route IC on the worker
     LONG cutSite;         // +0x774, where the last request cut ran: 0 none, 1 Simulate loop-back (window ~0), 2 after the sim pump
     LONG overrunIdle;     // +0x778, of the overruns, those where the worker had not entered the job yet (scheduling, not scoring)
+    // v6: bounded window close (WindowWaitUs, docs/122 §14.13): the sim waits at the next Simulate entry for a running job
+    LONG windowWaits;     // +0x77C, window closes where the sim waited for the worker
+    LONG windowWaitUs;    // +0x780, their wait (sum, us; a sim-thread test cost, like refUs)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {5};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {6};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };

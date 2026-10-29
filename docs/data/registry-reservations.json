@@ -927,6 +927,16 @@
       "what": "AutShadow warm-up dating dictionary + LocalizeString RuntimeMethod redirect (0.36.108)",
       "at": "2026-10-29T07:15:41.697Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-380",
+      "kind": "ledger",
+      "from": 380,
+      "to": 380,
+      "by": "sims-3-modernization",
+      "what": "mono-cost4 void Mode R: G-M5 interface over-match, window overrun, GC lock entry cost, lazy gate",
+      "at": "2026-10-29T08:28:32.200Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

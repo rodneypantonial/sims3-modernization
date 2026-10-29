@@ -299,6 +299,7 @@ static u8 g_t5Host[0x1800];
 static u8* g_t5HostPtr = g_t5Host;
 static double g_t5R[4], g_t5W[3];  // docs/125: draws per unit in the reference and on the worker
 static volatile LONG g_t5WNoUnit;
+static DWORD WINAPI AfT5Release(void*) { Sleep(20); InterlockedExchange(&g_t5Block, 0); return 0; }
 static double AfT5Draw() { return ((double(__cdecl*)())AfSlot(AF_RAND))(); }
 static void __cdecl AfT5AddIc(const char* name, const void*) { g_t5Ics += !strncmp(name, "Ts3Fixes.AutShadowNative::", 26); }
 static void __cdecl AfT5AddRoots(void* lo, void* hi) { g_t5Roots++; assert((u8*)hi - (u8*)lo >= (int)sizeof(DWORD) * AS_POOL); }
@@ -471,6 +472,19 @@ static void TestAutShadowRun() {
     MtWaitFor(&g_mtBusy, 0);
     AsSimLeave();
     assert(g_t5Finish == 5 && g_t5Last == AS_LAST_EPOCH);
+    // v6 WindowWaitUs (docs/122 §14.13): the sim waits at the window close for a job that ends in time: no overrun, no stop
+    AfT5Request(145);
+    AsSimLeave();
+    HANDLE rel = CreateThread(NULL, 0, AfT5Release, NULL, 0, NULL);  // clears g_t5Block after 20 ms
+    const LONG ov0 = k.overrun;
+    g_asWaitUs = 2000000;
+    AsSimEnter();
+    g_asWaitUs = 0;
+    assert(k.overrun == ov0 && k.windowWaits == 1 && k.windowWaitUs >= 5000 && !g_mtBusy && g_asRun == AS_RUN_WAIT && !g_asStop);
+    WaitForSingleObject(rel, INFINITE);
+    CloseHandle(rel);
+    AsSimLeave();
+    assert(g_t5Finish == 6 && g_t5Last == AS_LAST_OK);
     g_t5Block = 0;
     // the worker refuses the job while EA memory tracking is on
     g_mtFakeTrack = 1;
@@ -479,7 +493,7 @@ static void TestAutShadowRun() {
     MtWaitFor(&g_mtBusy, 0);
     AsSimEnter();
     AsSimLeave();
-    assert(g_t5Finish == 6 && g_t5Last == AS_LAST_REFUSED && k.workRefused == 1);
+    assert(g_t5Finish == 7 && g_t5Last == AS_LAST_REFUSED && k.workRefused == 1);
     g_mtFakeTrack = 0;
     ts3native_counters.mtMode = 0;
     MtM5Tick();
@@ -487,18 +501,18 @@ static void TestAutShadowRun() {
     // no idle worker in Mode 1: reference only, then finish
     AfT5Request(46);
     AsSimLeave();
-    assert(g_t5Finish == 7 && g_t5Last == AS_LAST_NOWORKER && k.refRuns == 6 && k.rngDraws == 6);
+    assert(g_t5Finish == 8 && g_t5Last == AS_LAST_NOWORKER && k.refRuns == 7 && k.rngDraws == 7);
     // docs/51 I-188-3: the loop-back cuts until the post-pump hook fires; from then on only the post-pump point does
     assert(k.cutSite == 1 && !g_asPumpCut);
     AfT5Request(47);
     AsSimPump();
-    assert(g_t5Finish == 8 && k.cutSite == 2 && g_asPumpCut && k.cutReq == 8);
+    assert(g_t5Finish == 9 && k.cutSite == 2 && g_asPumpCut && k.cutReq == 9);
     AfT5Request(48);
     AsSimLeaveLoop();  // loop-back: nothing (request still pending)
-    assert(k.cutReq == 8 && g_asReqId == 48);
+    assert(k.cutReq == 9 && g_asReqId == 48);
     AsSimEnter();
     AsSimPump();
-    assert(g_t5Finish == 9 && k.cutReq == 9 && g_asReqId == 0);
+    assert(g_t5Finish == 10 && k.cutReq == 10 && g_asReqId == 0);
     g_asPumpCut = false;
 
     // AutShadowNative.Log -> autshadow.jsonl
@@ -550,7 +564,7 @@ static void TestAutLedger() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, lgOn) == 0x13C && offsetof(Ts3nAutShadow, lgIn) == 0x158 && offsetof(Ts3nAutShadow, lgSleep) == 0x17C &&
            offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && offsetof(Ts3nAutShadow, abort2) == 0x760 && offsetof(Ts3nAutShadow, rngPauseDraws) == 0x76C && offsetof(Ts3nAutShadow, abortRoute) == 0x770 &&
-           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && sizeof(Ts3nAutShadow) == 0x77C && k.version == 5);  // registry v3, v4, v5
+           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && sizeof(Ts3nAutShadow) == 0x784 && k.version == 6);  // registry v3-v6
     assert(AsIcConfig(5) == 0 && AsIcConfig(7) == 0 && AsLgWatchOf("ScriptCore.Queries::Query_GetObjects") < 0);  // Ledger=0: inert
     g_asLedger = true;
     const u8* base = (const u8*)GetModuleHandleW(NULL);

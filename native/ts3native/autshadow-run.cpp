@@ -17,7 +17,7 @@
 
 enum { AS_RUN_IDLE, AS_RUN_WINDOW, AS_RUN_WAIT };
 enum { AS_LAST_OK, AS_LAST_STOPPED, AS_LAST_EPOCH, AS_LAST_NOWORKER, AS_LAST_REFUSED, AS_LAST_EXC };
-static int g_asMode = -1, g_asSample = 4, g_asWarmIn = 20, g_asDump;
+static int g_asMode = -1, g_asSample = 4, g_asWarmIn = 20, g_asDump, g_asWaitUs;  // g_asWaitUs: WindowWaitUs (0 = no wait)
 static void* g_asMFinish;  // MonoMethod* of AutShadow's finish / reference / work (SetMethods)
 static void* g_asMRef;
 static void* g_asMWork;
@@ -257,6 +257,17 @@ static void __cdecl AsSimEnter() {
         const LONG us = AsUs(g_asWin0);
         k.windowUs += us;
         AsMax(k.windowMaxUs, us);
+        // WindowWaitUs > 0 (shadow tests only): the sim waits here, before any script work of the frame, for the job to end.
+        // mono-cost4 IP: window 6.5 us average (no limiter sleep), the worker never entered a job (overrunIdle 953 of 953).
+        if (g_mtBusy && g_asWaitUs > 0) {
+            LARGE_INTEGER w0;
+            QueryPerformanceCounter(&w0);
+            for (int spin = 0; g_mtBusy && AsUs(w0) < g_asWaitUs; spin++) {
+                if (spin < 64) YieldProcessor();
+                else SwitchToThread();
+            }
+            k.windowWaits++, k.windowWaitUs += AsUs(w0);
+        }
         if (g_mtBusy) {
             InterlockedExchange(&g_asStop, 1);
             k.overrun++;
@@ -409,6 +420,8 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     g_asSample = ini ? GetPrivateProfileIntW(L"AutShadow", L"Sample", 4, ini) : 4;
     g_asWarmIn = ini ? GetPrivateProfileIntW(L"AutShadow", L"WarmIn", 20, ini) : 20;
     g_asDump = ini ? GetPrivateProfileIntW(L"AutShadow", L"DumpOnMismatch", 0, ini) : 0;
+    g_asWaitUs = ini ? GetPrivateProfileIntW(L"AutShadow", L"WindowWaitUs", 0, ini) : 0;
+    if (g_asWaitUs < 0 || g_asWaitUs > 20000) g_asWaitUs = g_asWaitUs < 0 ? 0 : 20000;  // a test knob: never more than 20 ms per frame
     if (ini) {
         wcscpy_s(g_asJsonlPath, ini);
         wchar_t* slash = wcsrchr(g_asJsonlPath, L'\\');

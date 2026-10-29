@@ -55,8 +55,12 @@ struct Ts3nMtProbe {
     LONG lockStale;          // +0x84, locked hook frames left without their exit (longjmp/unwind), dropped and their lock entry released
     // v4: GC_oom_fn wrapper (docs/120 §10.5)
     LONG lockOomReleased;    // +0x88, shadow entries (and lock recursions) the OOM thread released before calling 0xE78610
+    // v5: lazy gate (LazyGate=1, docs/30 §15): the gate is on only from a job's dispatch until the sim sees it finished
+    LONG lazyGate;           // +0x8C, 1 = LazyGate=1 in effect
+    LONG lazyOn;             // +0x90, gate switched on by MtSubmit (sim thread, tick boundary)
+    LONG lazyOff;            // +0x94, gate switched off at a tick boundary with the worker idle
 };
-extern "C" __declspec(dllexport) Ts3nMtProbe ts3native_mtprobe = {4};
+extern "C" __declspec(dllexport) Ts3nMtProbe ts3native_mtprobe = {5};
 
 static const DWORD MT_COLLECT_A = 0x00E4A050, MT_COLLECT_B = 0x00E4A0B0;
 
@@ -575,6 +579,7 @@ struct MtJob { void* method; void* obj; void** params; };
 static MtJob g_mtJob;
 static HANDLE g_mtWorker, g_mtJobEv;
 static volatile LONG g_mtStopReq, g_mtBusy;
+static bool g_mtLazyGate;  // [MonoThread] LazyGate=1 (default off: the gate stays on while a worker exists)
 static void* g_mtDomain;
 // worker, around each job: phase 0 before the invoke, 1 after, 2 after with a managed exception ([AutShadow] part 2)
 static void(__cdecl* g_mtJobHook)(int phase, void* method);
@@ -647,6 +652,7 @@ static bool MtStartWorker() {
 static bool MtStopWorker(DWORD waitMs) {
     Ts3nMtProbe& m = ts3native_mtprobe;
     if (!g_mtWorker) return true;
+    if (g_mtLazyGate) InterlockedExchange(&m.locking, 1);  // the worker unregisters under the lock, as it registered
     g_mtStopReq = 1;
     SetEvent(g_mtJobEv);
     if (WaitForSingleObject(g_mtWorker, waitMs) != WAIT_OBJECT_0) { m.workerStopFails++; return false; }
@@ -658,11 +664,27 @@ static bool MtStopWorker(DWORD waitMs) {
 
 // Sim thread: hand one job to the idle worker. The arguments must stay alive and rooted until seq moves (a managed
 // static or a GC_malloc_uncollectable cell; docs/120 §1.2). Methods must have run once on the sim thread (docs/30 §5 step 6).
+// LazyGate=1: the gate goes on here, before the worker can see the job (SetEvent is a full barrier), so every GC/alloc
+// entry the worker makes in the job takes the lock. Only from the sim thread outside every GC and interpreter function
+// (its callers: [AutShadow]'s post-pump / loop-back dispatch, monohost's driver): no unlocked GC frame of the sim is open
+// when the hooks start locking. MtLazyOff turns it off again.
 bool MtSubmit(void* method, void* obj, void** params) {  // external: no game caller until the MtProbe step
     if (!g_mtWorker || ts3native_mtprobe.workerState != 2 || InterlockedCompareExchange(&g_mtBusy, 1, 0) != 0) return false;
+    if (g_mtLazyGate && !ts3native_mtprobe.locking) InterlockedExchange(&ts3native_mtprobe.locking, 1), ts3native_mtprobe.lazyOn++;
     g_mtJob.method = method, g_mtJob.obj = obj, g_mtJob.params = params;
     SetEvent(g_mtJobEv);
     return true;
+}
+
+// LazyGate=1, sim thread at a tick boundary (outside every GC and interpreter function): gate off once the worker is idle.
+// g_mtBusy goes 0 only after the invoke returned, i.e. after every locked hook frame of the job left through its thunk and
+// released the lock; the worker then only waits on g_mtJobEv (no GC entry) until the next MtSubmit turns the gate on again.
+// A GC on the sim with the gate off still stops and scans the idle worker (P2): its stack holds no live job references.
+static void MtLazyOff() {
+    Ts3nMtProbe& m = ts3native_mtprobe;
+    if (!g_mtLazyGate || !g_mtWorker || m.workerState != 2 || g_mtBusy || !m.locking) return;
+    InterlockedExchange(&m.locking, 0);
+    m.lazyOff++;
 }
 
 // --- F1: ScriptHost_NativeToManaged 0xD8A8E0 on the worker (docs/122 §12.5, docs/120 §8 F1, §9.4) ---
@@ -768,4 +790,5 @@ static void MtM5Tick() {
         MtStopWorker(1000);
     }
     if (g_mtWorker && m.workerState == -1) MtStopWorker(1000);  // registration failed: thread already gone
+    MtLazyOff();
 }
