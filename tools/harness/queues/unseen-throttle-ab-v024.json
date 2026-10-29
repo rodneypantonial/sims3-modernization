@@ -1,5 +1,5 @@
 {
-  "note": "Re-pin of unseen-throttle-ab.json (asi 0313) to the current build asi.merge113 (0.36.113) for the throttle A/B (Rodney 2026-10-29: throttling = ms/s for the next release). ",
+  "note": "Re-pin of unseen-throttle-ab.json (asi 0313) to the current build asi.merge113 (0.36.113) for the throttle A/B (Rodney 2026-10-29: throttling = ms/s for the next release). 2026-10-29: bp-ut-stuck-off/-on run with noSamplers (heavy tools out of timing queues, docs/168 §9).",
   "jobs": [
     {
       "id": "bp-ut-play",
@@ -107,7 +107,7 @@
     },
     {
       "id": "bp-ut-stuck-off",
-      "note": "[UnseenThrottle] stuck-Sim check, reference arm: release defaults with [UnseenThrottle] off (Enabled=0) and [UnseenProbe] on, BP 15 min, seed 12345, no --ab. Correctness only, daytime OK. Read the end-of-run stuck Sims (docs/TESTING.md rule) as the reference for bp-ut-stuck-on.",
+      "note": "[UnseenThrottle] stuck-Sim check, reference arm: release defaults with [UnseenThrottle] off (Enabled=0) and [UnseenProbe] on, BP 15 min, seed 12345, no --ab. Correctness only, daytime OK. Read the end-of-run stuck Sims (docs/TESTING.md rule) as the reference for bp-ut-stuck-on. Stack samplers off (noSamplers: heavy, docs/168 §9), so the queue smoke does not STOP the A/B.",
       "asi": "game-copy/ts3native.asi.merge113",
       "save": "Baseline-BP-Spring",
       "minCounters": 79,
@@ -118,7 +118,8 @@
       "run": {
         "profile": {
           "minutes": 15,
-          "seed": 12345
+          "seed": 12345,
+          "noSamplers": true
         }
       },
       "gameArgs": [
@@ -128,7 +129,7 @@
     },
     {
       "id": "bp-ut-stuck-on",
-      "note": "[UnseenThrottle] stuck-Sim check, throttle on for the whole run (Enabled=1, utMode 1 from the start, no --ab), otherwise as bp-ut-stuck-off. Pass: no crash, 0 watchdog lines, utSkipped > 0, stuck Sims at the end no more than bp-ut-stuck-off (docs/TESTING.md: at most one more, and none standing at a door or route goal it was walking to while unseen); new cases go to docs/data/stuck-log.md with the utWhy mix of the run.",
+      "note": "[UnseenThrottle] stuck-Sim check, throttle on for the whole run (Enabled=1, utMode 1 from the start, no --ab), otherwise as bp-ut-stuck-off. Pass: no crash, 0 watchdog lines, utSkipped > 0, stuck Sims at the end no more than bp-ut-stuck-off (docs/TESTING.md: at most one more, and none standing at a door or route goal it was walking to while unseen); new cases go to docs/data/stuck-log.md with the utWhy mix of the run. Stack samplers off (noSamplers: heavy, docs/168 §9), so the queue smoke does not STOP the A/B.",
       "asi": "game-copy/ts3native.asi.merge113",
       "save": "Baseline-BP-Spring",
       "minCounters": 79,
@@ -140,7 +141,8 @@
       "run": {
         "profile": {
           "minutes": 15,
-          "seed": 12345
+          "seed": 12345,
+          "noSamplers": true
         }
       },
       "gameArgs": [
