@@ -379,11 +379,22 @@ namespace Ts3Fixes
             }
 
             // kind 0 Plan, 1 Replan, 2 PlanFromPoint, 3 ReplanFromPoint (the A10 kinds)
+            // Issue #92 (docs/51 §386): every frame above the original plan counts against Mono's 63-frame limit for whatever the
+            // plan calls back into (AboutToPlan / PostPlan callbacks, door asks, mod handlers). UfPlanBody only decides and returns
+            // false when the plan is not ours, so the common plan runs from here: UfPlanBody and UfInner are off the stack then.
             RoutePlanResult UfPlan(int kind, Vector3 p)
             {
                 int t0 = System.Environment.TickCount;
                 sUfLastWhy = -1; sUfLastMarked = sUfLastCut = false; sUfLastSim = null;
-                RoutePlanResult r = UfPlanBody(kind, p);
+                RoutePlanResult r;
+                if (!UfPlanBody(kind, p, out r))
+                    switch (kind)  // UfInner, inlined
+                    {
+                        case 0: r = PlanBackoff(); break;
+                        case 1: r = ReplanAsync(); break;
+                        case 2: r = PlanFromPointAsync(p); break;
+                        default: r = ReplanFromPointAsync(p); break;
+                    }
                 UfSlowPlanLog(kind, unchecked(System.Environment.TickCount - t0));
                 UfLoopNote(Follower, r);  // docs/202 §5.7 E (unseenfbloopdet)
                 if (sUfFill.Route != null && ReferenceEquals(sUfFill.Route, this))
@@ -394,47 +405,46 @@ namespace Ts3Fixes
                 return r;
             }
 
-            RoutePlanResult UfPlanBody(int kind, Vector3 p)
+            // false = not ours: the caller (UfPlan) runs the plan; true = r is the plan's result
+            bool UfPlanBody(int kind, Vector3 p, out RoutePlanResult r)
             {
+                r = default(RoutePlanResult);
                 bool pre = kind == 0 && (ShortcutOn("unseenfbpre") || ShortcutOn("unseenfbarrive"));
                 bool leave = kind == 0 && ShortcutOn("unseenfbleave");
-                if (!pre && !leave && !ShortcutOn("unseenfbplan")) return UfInner(kind, p);
+                if (!pre && !leave && !ShortcutOn("unseenfbplan")) return false;
                 IScriptProxy proxy = Follower;
                 Sim sim = proxy != null ? proxy.Target as Sim : null;
                 // never: stuck-check probes (phase B), our own route checks, IsPointInLotSafelyRoutable, non-Sims, pets, D-leave's own leg
                 if (sim == null || sStuckIn || sInOwnCheck || sInRoutableCheck || sUfInLeg || sim.SimDescription == null || sim.SimDescription.IsPet)
-                    return UfInner(kind, p);
+                    return false;
                 int[] c = PatchCounters();
                 int why = UfWhy(sim);
                 sUfLastWhy = why; sUfLastSim = sim;
                 if (why != 0)
                 {
-                    RoutePlanResult lr;
-                    if (leave && UnseenFallbackCore.SeenButMovable(why) && UfLeave(sim, GetApproximateOriginalDestination(), out lr)) return lr;
+                    if (leave && UnseenFallbackCore.SeenButMovable(why) && UfLeave(sim, GetApproximateOriginalDestination(), out r)) return true;
                     c[310]++;
-                    return UfInner(kind, p);
+                    return false;
                 }
-                if (!pre && !ShortcutOn("unseenfbplan")) return UfInner(kind, p);
+                if (!pre && !ShortcutOn("unseenfbplan")) return false;
                 ulong id = sim.ObjectId.Value;
                 Vector3 dest = GetApproximateOriginalDestination();
                 int x = UnseenFallbackCore.Cell(dest.x), y = UnseenFallbackCore.Cell(dest.y), z = UnseenFallbackCore.Cell(dest.z);
                 int t0 = System.Environment.TickCount;
                 object prev;
-                if (sUf.NoRetry(id, x, y, z, t0, out prev)) { c[309]++; sUfNotFail = kind == 0; return FailFast((RoutePlanResult)prev); }
-                if (!sUf.MayMark(id, t0)) return UfInner(kind, p);
+                if (sUf.NoRetry(id, x, y, z, t0, out prev)) { c[309]++; sUfNotFail = kind == 0; r = FailFast((RoutePlanResult)prev); return true; }
+                if (!sUf.MayMark(id, t0)) return false;
                 if (pre)
                 {
-                    RoutePlanResult pr;
-                    int v = UfPre(sim, dest, out pr);
-                    if (v == 2) { sUf.Cut(id, x, y, z, System.Environment.TickCount, pr); return pr; }  // proven unreachable: no-retry window
-                    if (v == 1) return pr;
+                    int v = UfPre(sim, dest, out r);
+                    if (v == 2) { sUf.Cut(id, x, y, z, System.Environment.TickCount, r); return true; }  // proven unreachable: no-retry window
+                    if (v == 1) return true;
                 }
-                if (!ShortcutOn("unseenfbplan")) return UfInner(kind, p);
-                if (!UfSend(1)) { c[311]++; return UfInner(kind, p); }
+                if (!ShortcutOn("unseenfbplan")) return false;
+                if (!UfSend(1)) { c[311]++; return false; }
                 c[305]++;
                 sUfLastMarked = true;
                 bool cut = false;
-                RoutePlanResult r;
                 // docs/202 §3.7: Overwatch's Stuck Check V2 (OnPostPlan, inside the original plan) must not count a cut plan as the
                 // Sim's route failure: the same (Sim, task) hide owprobeplans uses for EA's stuck-check probes (OverwatchProbe.cs)
                 ulong task = Simulator.CurrentTask.Value;
@@ -443,16 +453,16 @@ namespace Ts3Fixes
                 finally { cut = UfSend(2); sOwProbe.Exit(id, task); }
                 int ms = unchecked(System.Environment.TickCount - t0);
                 if (ms > c[312]) c[312] = ms;
-                if (!cut || r.mType == RoutePlanResultType.Succeeded) return r;
+                if (!cut || r.mType == RoutePlanResultType.Succeeded) return true;
                 c[306]++;
                 sUfLastCut = true;
                 UfGuardNote(id, "cut (kind " + kind + ")");
                 UfNotAFailure(id, dest);
                 if (kind != 0) sUfNotFail = false;  // only Route.Plan (PlanHook) reads it
                 RoutePlanResult tr;
-                if (kind == 0 && ShortcutOn("unseenfbteleport") && Simulator.CurrentTask == sim.ObjectId && UfTeleport(sim, dest, out tr)) return tr;
+                if (kind == 0 && ShortcutOn("unseenfbteleport") && Simulator.CurrentTask == sim.ObjectId && UfTeleport(sim, dest, out tr)) { r = tr; return true; }
                 sUf.Cut(id, x, y, z, System.Environment.TickCount, r);
-                return r;
+                return true;
             }
 
             // docs/202 §3.5 D (switch unseenfbpre): an unseen townie's own Route.Plan, made by a RoutingComponent helper that follows
