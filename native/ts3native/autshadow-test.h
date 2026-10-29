@@ -710,6 +710,30 @@ static void TestAutShadow() {
     assert(((char(__cdecl*)(const AsFakeStr*, DWORD*))AfSlot(AF_OPTION))(&s5, &out) == 0 && out == 42 && k.memoRecords == 2);
     const LONG sim0 = g_asSimCalls;
     assert(((AsU64(__cdecl*)(DWORD, DWORD))AfSlot(AF_PARENT))(9, 5) == AfId(3) && g_asSimCalls == sim0 + 1);  // pass-through
+    {  // guard thunk pass-through cost on the sim (mono-cost-report: guardSim x ns): 2M calls through the thunk vs the original
+        typedef AsU64(__cdecl * ParentFn)(DWORD, DWORD);
+        const ParentFn thunk = (ParentFn)AfSlot(AF_PARENT);
+        ParentFn orig = NULL;
+        for (int i = 0; i < g_asIcN; i++)
+            if (g_asName[i] && !strcmp(g_asName[i], (const char*)g_asFakeTab[AF_PARENT * 2 + 1])) orig = (ParentFn)g_asOrig[i];
+        assert(orig && orig != thunk);
+        const int N = 2000000;
+        LARGE_INTEGER f, t0, t1;
+        QueryPerformanceFrequency(&f);
+        double best[2] = {1e30, 1e30};
+        volatile AsU64 sink = 0;
+        for (int rep = 0; rep < 3; rep++)
+            for (int via = 0; via < 2; via++) {
+                const ParentFn fn = via ? thunk : orig;
+                QueryPerformanceCounter(&t0);
+                for (int i = 0; i < N; i++) sink = sink + fn(9, 5);
+                QueryPerformanceCounter(&t1);
+                const double ns = (double)(t1.QuadPart - t0.QuadPart) * 1e9 / (double)f.QuadPart / N;
+                if (ns < best[via]) best[via] = ns;
+            }
+        printf("autshadow guard: sim pass-through %.1f ns per call via the thunk, %.1f ns direct, +%.1f ns per guarded call (best of 3 x %d)\n",
+               best[1], best[0], best[1] - best[0], N);
+    }
     assert(((float(__cdecl*)())AfSlot(AF_SUNRISE))() == 6.0f && ((double(__cdecl*)())AfSlot(AF_RAND))() == 0.25);
     g_asAudit = 1;
     AsCut();
