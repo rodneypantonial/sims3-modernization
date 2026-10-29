@@ -1693,6 +1693,10 @@ rpc.exports = {
         Object.assign(a, { cutSite: rd(477), overrunIdle: rd(478) });
       }
       if (v >= 6) Object.assign(a, { windowWaits: rd(479), windowWaitUs: rd(480) }); // v6: +0x77C, +0x780 (WindowWaitUs, docs/122 §14.13)
+      if (v >= 7) { // v7: +0x784..+0x7A4 table sizing and LRU eviction (docs/122 §14.14)
+        ['evicted', 'evictedMemo', 'ringDropped', 'memoAged', 'entriesMax', 'learnWantMax', 'memoRows', 'refreshMax', 'learnBacklog']
+          .forEach((n, i) => { a[n] = rd(481 + i); });
+      }
       r.autshadow = a;
     }
     return r;

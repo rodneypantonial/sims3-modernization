@@ -109,8 +109,18 @@ struct Ts3nAutShadow {
     // v6: bounded window close (WindowWaitUs, docs/122 §14.13): the sim waits at the next Simulate entry for a running job
     LONG windowWaits;     // +0x77C, window closes where the sim waited for the worker
     LONG windowWaitUs;    // +0x780, their wait (sum, us; a sim-thread test cost, like refUs)
+    // v7: table sizing and LRU eviction (docs/122 §14.14; mono-cost5 BP: 1,024 memo rows filled the table before the first cut)
+    LONG evicted;         // +0x784, rows evicted (least recently used first) because the table or the memo quota was full
+    LONG evictedMemo;     // +0x788, of those, memo rows
+    LONG ringDropped;     // +0x78C, learn records dropped because the worker's learn ring was full (also in learnDropped)
+    LONG memoAged;        // +0x790, memo rows dropped after AS_AGE cuts with no sim or worker use
+    LONG entriesMax;      // +0x794, high-water of master rows
+    LONG learnWantMax;    // +0x798, most new keys asked for at one cut (ring records not already listed)
+    LONG memoRows;        // +0x79C, memo rows after the last cut
+    LONG refreshMax;      // +0x7A0, most body calls in one cut
+    LONG learnBacklog;    // +0x7A4, ring records left for the next cut (per-cut learn cap) after the last cut
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {6};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {7};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -233,7 +243,13 @@ int AsAborted() { return g_asAbortReason; }  // part 2: the driver checks after 
 void AsResetAbort() { InterlockedExchange(&g_asAbortReason, -1); }
 
 // ---- answer tables ----
-static const int AS_CAP = 1024, AS_IDX = 2048, AS_POOL = 8192, AS_KEY = 8;
+// sizes (docs/122 §14.14): mono-cost5 BP had 1,024 rows full of memo rows before the first cut (memoRecords 1,024, full
+// 4,486 at load) and every learned key refused; 8,192 rows with memo rows capped at a quarter and LRU eviction, ~3.9 MB
+// for AsMem (master + two published versions), allocated only with Enabled=1
+static const int AS_CAP = 8192, AS_IDX = 16384, AS_POOL = 32768, AS_KEY = 8;
+static const int AS_MEMO = AS_CAP / 4;  // memo rows (the sim's own calls) never take more than this
+static const LONG AS_AGE = 100;         // learned and memo rows unused this many cuts are dropped
+static LONG g_asMemoN;                  // memo rows in the master (sim thread)
 static const LONG AS_QUERY_MAX = 256;  // Query_GetObjects answers kept up to this length (docs/125 §4)
 enum { AE_LEARNED = 1, AE_FRESH = 2, AE_NOPAY = 4, AE_STALE = 8 };
 struct AsEnt {
@@ -264,7 +280,7 @@ struct AsMem {
     AsSet dirty, always, work;
     AsSet sims, learnSims;   // part 2: Sims the request cannot reach (stale unless refreshed), Sims a worker read promoted
 };
-static AsMem* g_as;  // ~0.6 MB, allocated only with [AutShadow] Enabled=1
+static AsMem* g_as;  // ~3.9 MB (docs/122 §14.14), allocated only with [AutShadow] Enabled=1
 static bool AsAlloc() { return g_as || (g_as = (AsMem*)VirtualAlloc(NULL, sizeof(AsMem), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) != NULL; }
 static volatile LONG g_asPub = -1, g_asHeld = -1;
 static LONG g_asCut;              // cuts so far (sim)
@@ -409,9 +425,48 @@ static void AsRefresh(int idx, AsEnt& e, DWORD* pool, LONG* poolN) {
     ts3native_autshadow.refreshed++;
 }
 
+// LRU eviction (docs/122 §14.14): drops the eighth of the rows least recently used by the sim or the worker (memo rows
+// only, when the memo quota is hit), so a full table keeps the keys the allow-listed definitions use instead of refusing
+// every new key. Zero-argument rows (world constants, re-added at every cut) stay. Sim thread only (the worker reads the
+// published versions); one O(n) pass plus a reindex per eighth of the table.
+static void AsEvict(bool memoOnly) {
+    AsTab& m = g_as->m;
+    Ts3nAutShadow& k = ts3native_autshadow;
+    LONG hist[64] = {0}, cand = 0;
+    auto age = [](const AsEnt& e) { const LONG a = g_asCut - e.lastUsed; return a < 0 ? 0 : a > 63 ? 63 : a; };
+    auto isCand = [memoOnly](const AsEnt& e) { return e.nKey && (!memoOnly || g_asDescOf[e.ic]->owner == AO_MEMO); };
+    for (int i = 0; i < m.n; i++) if (isCand(m.e[i])) hist[age(m.e[i])]++, cand++;
+    if (!cand) return;
+    const LONG want = max(cand / 8, 1L);
+    LONG T = 63, got = 0;
+    while (T > 0 && got + hist[T] < want) got += hist[T--];
+    LONG atT = want - got;  // rows of age T still to drop (the newest of the dropped ones)
+    int w = 0;
+    for (int i = 0; i < m.n; i++) {
+        const AsEnt& e = m.e[i];
+        if (isCand(e)) {
+            const LONG a = age(e);
+            if (a > T || (a == T && atT-- > 0)) {
+                k.evicted++;
+                if (g_asDescOf[e.ic]->owner == AO_MEMO) k.evictedMemo++, g_asMemoN--;
+                continue;
+            }
+        }
+        m.refs[w] = m.refs[i], m.e[w++] = e;
+    }
+    memset(m.refs + w, 0, (m.n - w) * 4);
+    m.n = w;
+    AsReindex(m);
+}
+
 static int AsInsert(int idx, const DWORD* key, int n, int flags) {
     AsTab& m = g_as->m;
+    const bool memo = g_asDescOf[idx]->owner == AO_MEMO;
+    if (memo && g_asMemoN >= AS_MEMO) AsEvict(true);
+    if (m.n >= AS_CAP) AsEvict(false);
     if (m.n >= AS_CAP) { ts3native_autshadow.full++; return -1; }
+    if (memo) g_asMemoN++;
+    if (m.n + 1 > ts3native_autshadow.entriesMax) ts3native_autshadow.entriesMax = m.n + 1;
     AsEnt& e = m.e[m.n];
     memset(&e, 0, sizeof(e));
     e.ic = (WORD)idx, e.nKey = (u8)n, e.flags = (u8)(flags | AE_FRESH);
@@ -482,13 +537,20 @@ static void AsWorldEvent(DWORD id) {
 
 // ---- worker side ----
 struct AsLearnRec { DWORD idx; int n; DWORD key[AS_KEY]; };
-static AsLearnRec g_asRing[64];
+// 1,024 records: mono-cost5 BP worker runs missed ~944 keys each and the 64-deep ring dropped 672,605 (docs/122 §14.14);
+// the cut takes at most AS_LEARN_CUT per cut (each new key is one body call), the rest waits in the ring
+static const LONG AS_RING = 1024, AS_LEARN_CUT = 256;
+static AsLearnRec g_asRing[AS_RING];
 static volatile LONG g_asRingHead, g_asRingTail;  // head: worker, tail: sim
 
 static void AsLearn(DWORD idx, const DWORD* key, int n) {
     const LONG h = g_asRingHead;
-    if (h - g_asRingTail >= 64) { InterlockedIncrement(&ts3native_autshadow.learnDropped); return; }
-    AsLearnRec& r = g_asRing[h & 63];
+    if (h - g_asRingTail >= AS_RING) {
+        InterlockedIncrement(&ts3native_autshadow.learnDropped);
+        InterlockedIncrement(&ts3native_autshadow.ringDropped);
+        return;
+    }
+    AsLearnRec& r = g_asRing[h & (AS_RING - 1)];
     r.idx = idx, r.n = n;
     memcpy(r.key, key, n * 4);
     MemoryBarrier();
@@ -572,6 +634,7 @@ static int AsSimMemo(DWORD idx, DWORD* args, AsRet* r) {
     if (i < 0 && (i = AsInsert((int)idx, key, n, 0)) >= 0) ts3native_autshadow.memoRecords++;
     if (i >= 0) {
         AsEnt& e = g_as->m.e[i];
+        e.lastUsed = g_asCut;  // LRU: the sim's own use keeps a memo row
         e.r[0] = r->lo, e.r[1] = r->hi, e.f = r->f;
         AsMaskRet(d, e.r);
         if (d.kind == AK_REF) g_as->m.refs[i] = e.r[0];  // rooted column (memo strings live until the next cut's rebuild)
@@ -662,11 +725,21 @@ static __declspec(naked) void AsFmtHook() {
 }
 
 // ---- the cut (sim thread; part 2 calls it at the return of MonoScriptHost_Simulate with a request pending) ----
+static int g_asIcParent = -1;  // guard index of Slots_GetParentIdImpl
+static void AsTouchParent(AsU64 id) {
+    const DWORD key[2] = {(DWORD)id, (DWORD)(id >> 32)};
+    const int p = AsFind(g_as->m, g_asIcParent, key, 2);
+    if (p >= 0) g_as->m.e[p].lastUsed = g_asCut; else AsInsert(g_asIcParent, key, 2, 0);
+}
 static void AsFoldUsed(AsTab& t, bool clear) {
     for (int i = 0; i < t.n; i++) {
         if (!t.used[i]) continue;
         const int m = AsFind(g_as->m, t.e[i].ic, t.e[i].key, t.e[i].nKey);
-        if (m >= 0) g_as->m.e[m].lastUsed = g_asCut;
+        if (m >= 0) {
+            g_as->m.e[m].lastUsed = g_asCut;
+            // LRU: an object row in use keeps its parent row (the dirty propagation needs it; re-added if evicted)
+            if (t.e[i].owner && g_asDescOf[t.e[i].ic]->owner == AO_OBJ && g_asIcParent >= 0 && t.e[i].ic != g_asIcParent) AsTouchParent(t.e[i].owner);
+        }
         if (clear) t.used[i] = 0;
     }
 }
@@ -681,7 +754,6 @@ static bool AsSame(const AsDesc& d, const AsEnt& a, const DWORD* poolA, const As
 }
 
 // add an object's parent entry when a learned key names an object we have no parent for (the dirty propagation needs it)
-static int g_asIcParent = -1;  // guard index of Slots_GetParentIdImpl
 static int g_asIcRng = -1;     // guard index of Random_NextDoubleImpl (the reference's draws, docs/125 §2)
 static void AsEnsureParent(AsU64 id) {
     const DWORD key[2] = {(DWORD)id, (DWORD)(id >> 32)};
@@ -702,7 +774,9 @@ void AsAddRowKind(AsU64 id, int kind) {
         if (!d || d->owner != AO_OBJ || (d->nArg != 2 && d != &kAsDesc[7])) continue;  // (ulong) ICs, plus GetTask(id, false/true)
         for (DWORD b = 0; b < (d->nArg == 3 ? 2u : 1u); b++) {
             DWORD k3[3] = {key[0], key[1], b};
-            if (AsFind(g_as->m, i, k3, d->nArg) < 0) AsInsert(i, k3, d->nArg, 0);
+            const int f = AsFind(g_as->m, i, k3, d->nArg);
+            if (f >= 0) g_as->m.e[f].lastUsed = g_asCut;  // LRU: a request's own rows stay
+            else AsInsert(i, k3, d->nArg, 0);
         }
     }
     if (sim) AsSetAdd(g_as->always, id);
@@ -719,11 +793,13 @@ LONG AsCut() {
     // worker hits since the last cut keep learned keys alive
     for (int v = 0; v < 2; v++) AsFoldUsed(g_as->v[v], v != g_asHeld);
     // learned keys from the worker's misses
-    for (LONG t = g_asRingTail; t != g_asRingHead; t++) {
-        const AsLearnRec& r = g_asRing[t & 63];
+    LONG want = 0;
+    const LONG head = g_asRingHead, tEnd = head - g_asRingTail > AS_LEARN_CUT ? g_asRingTail + AS_LEARN_CUT : head;
+    for (LONG t = g_asRingTail; t != tEnd; t++) {
+        const AsLearnRec& r = g_asRing[t & (AS_RING - 1)];
         if (r.idx & 0x80000000u) {  // a worker read of a stale Sim row: refresh that Sim from now on
             AsSetAdd(g_as->learnSims, r.key[0] | (AsU64)r.key[1] << 32);
-        } else if (AsFind(m, (int)r.idx, r.key, r.n) < 0 && AsInsert((int)r.idx, r.key, r.n, AE_LEARNED) >= 0) {
+        } else if (AsFind(m, (int)r.idx, r.key, r.n) < 0 && (++want, AsInsert((int)r.idx, r.key, r.n, AE_LEARNED) >= 0)) {
             k.learned++;
             const AsDesc& d = *g_asDescOf[r.idx];
             if (d.owner == AO_OBJ) AsEnsureParent(m.e[m.n - 1].owner);
@@ -733,6 +809,8 @@ LONG AsCut() {
         MemoryBarrier();
         g_asRingTail = t + 1;
     }
+    if (want > k.learnWantMax) k.learnWantMax = want;
+    k.learnBacklog = head - g_asRingTail;
     // what changed: the epoch (or no tracking) refreshes everything; else dirty objects, their children, list generation
     const LONG epoch = g_asEpoch;
     const bool full = epoch != g_asEpochSeen || !g_asTracked;
@@ -740,7 +818,12 @@ LONG AsCut() {
         k.epochs++;
         int w = 0;  // lot names may change with lot events: forget them
         for (int i = 0; i < m.n; i++) if (!g_asDescOf[m.e[i].ic]->lotClear) m.refs[w] = m.refs[i], m.e[w++] = m.e[i];
-        if (w != m.n) { m.n = w; AsReindex(m); }
+        if (w != m.n) {
+            m.n = w;
+            AsReindex(m);
+            g_asMemoN = 0;
+            for (int i = 0; i < m.n; i++) g_asMemoN += g_asDescOf[m.e[i].ic]->owner == AO_MEMO;
+        }
     }
     g_asEpochSeen = epoch;
     static const DWORD none[1] = {0};
@@ -763,7 +846,7 @@ LONG AsCut() {
             if (AsSetHas(g_as->work, parent) && !AsSetHas(g_as->work, e.owner)) { AsSetAdd(g_as->work, e.owner); added = 1; }
         }
     }
-    const LONG gen = g_asListGen;
+    const LONG gen = g_asListGen, refreshed0 = k.refreshed;
     LONG poolN = 0;
     for (int i = 0; i < m.n; i++) {
         AsEnt& e = m.e[i];
@@ -779,12 +862,19 @@ LONG AsCut() {
     }
     memcpy(m.pool, g_as->poolTmp, poolN * 4);
     m.poolN = poolN;
-    // learned keys unused for 100 cuts
+    if (k.refreshed - refreshed0 > k.refreshMax) k.refreshMax = k.refreshed - refreshed0;
+    // learned keys and memo rows unused for AS_AGE cuts
     int w = 0;
     for (int i = 0; i < m.n; i++) {
-        if ((m.e[i].flags & AE_LEARNED) && g_asCut - m.e[i].lastUsed > 100) { k.learnDropped++; continue; }
-        m.refs[w] = m.refs[i], m.e[w++] = m.e[i];
+        const bool memo = g_asDescOf[m.e[i].ic]->owner == AO_MEMO;
+        if (((m.e[i].flags & AE_LEARNED) || (memo && m.e[i].nKey)) && g_asCut - m.e[i].lastUsed > AS_AGE) {
+            if (memo) k.memoAged++, g_asMemoN--; else k.learnDropped++;
+            continue;
+        }
+        if (w != i) m.refs[w] = m.refs[i], m.e[w] = m.e[i];  // no self-copies: the table is ~1 MB at 8,192 rows
+        w++;
     }
+    k.memoRows = g_asMemoN;
     // the rooted column matches the entries again; Sim rows not refreshed this cut are published stale (docs/122 §2.3)
     LONG stale = 0;
     for (int i = 0; i < w; i++) {
@@ -804,7 +894,12 @@ LONG AsCut() {
     // audit (invariant S-A, docs/122 §2.4): every Nth cut, the incremental answers against a fresh body call
     if (g_asAudit && g_asCut % g_asAudit == 0) {
         k.auditN++;
-        for (int i = 0; i < m.n; i++) {
+        // a rotating slice of at most 1,024 rows per audit cut: the cost stays bounded with the 8,192-row table
+        static int s_auditAt;
+        const int nAudit = min(m.n, 1024);
+        if (s_auditAt >= m.n) s_auditAt = 0;
+        for (int j = 0; j < nAudit; j++) {
+            const int i = (s_auditAt + j) % m.n;
             const AsEnt& e = m.e[i];
             const AsDesc& d = *g_asDescOf[e.ic];
             if (d.owner == AO_MEMO) continue;
@@ -819,6 +914,7 @@ LONG AsCut() {
                     Log("autshadow audit S1: %s owner 0x%08lX%08lX key0 0x%08lX", g_asName[e.ic], (DWORD)(e.owner >> 32), (DWORD)e.owner, e.key[0]);
             }
         }
+        s_auditAt += nAudit;
     }
     // publish into the version the worker does not hold
     const LONG pub = g_asPub;

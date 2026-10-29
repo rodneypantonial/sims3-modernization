@@ -81,6 +81,13 @@ export function costLines(i: Input): string[] {
     const fell = a[4] !== undefined && a[5] !== undefined ? a[4]! + a[5]! : undefined;
     L.push(`- jobs: posted ${req ?? NA}, Begin busy ${d(N, 'autshadow', 'busy') ?? NA}, worker runs ${runs ?? NA}, compared ${cmp ?? NA}, fell back ${fell ?? NA} (aborted/skipped ${a[4] ?? NA}, overrun/epoch ${a[5] ?? NA}; native abortTotal ${d(N, 'autshadow', 'abortTotal') ?? NA}, overrun ${d(N, 'autshadow', 'overrun') ?? NA}, noWorker ${d(N, 'autshadow', 'noWorker') ?? NA}) [measured]`);
     L.push(`- Mode R match rate: ${as.mode === 1 && cmp ? `${(a[0]! * 100 / cmp).toFixed(1)}% bit-equal (A0 ${a[0]} of ${cmp}; A1 ${a[1]}, A2 ${a[2]}, A3 ${a[3]}; A2/A3 must be 0)` : NA} [measured]`);
+    // worker aborts by reason (abort[] + abort2 + abortRoute, read by agent.js into one map) and the answer table (v7, docs/122 §14.14)
+    const ab0 = N?.before?.autshadow?.abort ?? {}, ab = Object.entries(as.abort ?? {}).map(([r, n]) => [r, (n as number) - (ab0[r] ?? 0)] as [string, number])
+      .filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]);
+    const abSum = ab.reduce((t, [, n]) => t + n, 0);
+    L.push(`- worker aborts by reason: ${ab.length ? ab.slice(0, 5).map(([r, n]) => `${r} ${n} (${(n * 100 / abSum).toFixed(1)}%)`).join(', ') : NA} [measured]`);
+    L.push(`- answer table: ${as.entries ?? NA} rows after the last cut, learned ${d(N, 'autshadow', 'learned') ?? NA}, learnDropped ${d(N, 'autshadow', 'learnDropped') ?? NA}, inserts refused ${d(N, 'autshadow', 'full') ?? NA}` +
+      (as.version >= 7 ? `; max ${as.entriesMax} rows, memo ${as.memoRows}, evicted ${d(N, 'autshadow', 'evicted') ?? NA} (memo ${d(N, 'autshadow', 'evictedMemo') ?? NA}), ring dropped ${d(N, 'autshadow', 'ringDropped') ?? NA}, most new keys at one cut ${as.learnWantMax}, most body calls at one cut ${as.refreshMax}` : '') + ' [measured]');
   }
   // stop rule: sim-side cost of the worker path = cut + snapshot + GC lock waits (all threads: conservative) [measured] +
   // uncontended lock entries x LOCK_ENTRY_NS + sim guard calls x GUARD_NS [inferred]; the Mode R reference and the
@@ -145,11 +152,14 @@ function selfCheck() {
   assert.match(out, /worker adds 5\.0 ms\/s to the sim \(stop rule: >= 5\): 5\.0 \[measured.* \+ 0\.0 \[inferred.* STOP$/m);
   // 580k entries/s x 68 ns = 39.4 ms/s, 100k guard calls/s x 17 ns = 1.7 ms/s (inferred); window waits 120 ms / 600 s
   const busy = { before: native.before, after: { ...native.after, mtprobe: { ...native.after.mtprobe, version: 5, lazyGate: 0, lazyOn: 0, lazyOff: 0, lockedCalls: 580_000 * 600 },
-    autshadow: { ...native.after.autshadow, version: 6, guardSim: 100_000 * 600, windowWaits: 40, windowWaitUs: 120_000 } } };
+    autshadow: { ...native.after.autshadow, version: 7, guardSim: 100_000 * 600, windowWaits: 40, windowWaitUs: 120_000,
+      abort: { row: 900, other: 100 }, entries: 3000, entriesMax: 8192, memoRows: 2048, evicted: 500, evictedMemo: 100, ringDropped: 0, learnWantMax: 256, refreshMax: 700 } } };
   const out2 = costLines({ tag: 'z', minutes: 10, native: busy, fix }).join('\n');
   assert.match(out2, /GC lock uncontended entries: 580\.0k\/s x 68 ns = 39\.4 ms\/s \[inferred.*lazy gate off/);
   assert.match(out2, /guard thunks on the sim: 100\.0k calls\/s x 17 ns = 1\.7 ms\/s \[inferred/);
   assert.match(out2, /window waits 40, 0\.2 ms\/s/);
+  assert.match(out2, /worker aborts by reason: row 900 \(90\.0%\), other 100 \(10\.0%\)/);
+  assert.match(out2, /answer table: 3000 rows .*max 8192 rows, memo 2048, evicted 500 \(memo 100\)/);
   assert.match(out2, /worker adds 46\.1 ms\/s .*: 5\.0 \[measured.* \+ 41\.1 \[inferred/);
   // newest row per job id across families; a rerun replaces its job; --tag keeps one family; rows without a profile skipped
   const rows = [{ queue: 'mono-cost3', job: 'ip-r', profileTag: 'a', time: '2026-10-29T01:00:00Z' }, { queue: 'mono-cost4', job: 'ip-r', profileTag: 'b', time: '2026-10-29T02:00:00Z' },

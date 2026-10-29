@@ -937,6 +937,26 @@
       "what": "mono-cost4 void Mode R: G-M5 interface over-match, window overrun, GC lock entry cost, lazy gate",
       "at": "2026-10-29T08:28:32.200Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-381",
+      "kind": "ledger",
+      "from": 381,
+      "to": 381,
+      "by": "agent-a33ad31ce562ef5f0",
+      "what": "UnseenFallback Sites build/buy byte world+0x97B",
+      "at": "2026-10-29T09:47:01.430Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a33ad31ce562ef5f0"
+    },
+    {
+      "id": "ledger-382",
+      "kind": "ledger",
+      "from": 382,
+      "to": 382,
+      "by": "agent-mono-cost6",
+      "what": "AutShadow answer table full: memo rows fill 1024 at load, resize + LRU (docs/122 §14.14)",
+      "at": "2026-10-29T09:56:47.985Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

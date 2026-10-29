@@ -564,7 +564,7 @@ static void TestAutLedger() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, lgOn) == 0x13C && offsetof(Ts3nAutShadow, lgIn) == 0x158 && offsetof(Ts3nAutShadow, lgSleep) == 0x17C &&
            offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && offsetof(Ts3nAutShadow, abort2) == 0x760 && offsetof(Ts3nAutShadow, rngPauseDraws) == 0x76C && offsetof(Ts3nAutShadow, abortRoute) == 0x770 &&
-           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && sizeof(Ts3nAutShadow) == 0x784 && k.version == 6);  // registry v3-v6
+           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 7);  // registry v3-v6 (v7: TestAutShadowFull)
     assert(AsIcConfig(5) == 0 && AsIcConfig(7) == 0 && AsLgWatchOf("ScriptCore.Queries::Query_GetObjects") < 0);  // Ledger=0: inert
     g_asLedger = true;
     const u8* base = (const u8*)GetModuleHandleW(NULL);
@@ -650,6 +650,67 @@ static void TestAutLedger() {
     task = 0;
     printf("autshadow ledger: in %ld/%ld/%ld/%ld, out %ld, dropped %ld, ticks %ld, sleep(0) %ld/%ld, sleep(1) 3+ %ld\n", k.lgIn[0],
            k.lgIn[1], k.lgIn[2], k.lgIn[3], k.lgOut[0], k.lgDropped, k.lgTicks, k.lgSleep[0], k.lgSleep[1], k.lgSleep[7]);
+}
+
+// T6 (docs/122 §14.14): a full table evicts least recently used rows instead of refusing keys. mono-cost5 BP: memo rows
+// filled all 1,024 rows at load and 98.8% of the worker's aborts were `row` misses that could never be learned.
+static void TestAutShadowFull() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    assert(offsetof(Ts3nAutShadow, evicted) == 0x784 && offsetof(Ts3nAutShadow, learnBacklog) == 0x7A4 && sizeof(Ts3nAutShadow) == 0x7A8 && k.version == 7);
+    const LONG full0 = k.full, ev0 = k.evicted;
+    const int audit0 = g_asAudit;
+    g_asAudit = 0;  // the timed cut below is the production cut (Audit=50 adds a bounded 1,024-row slice every 50th)
+    g_asWorkerTid = 0;
+    // memo flood on the sim: distinct out in-values are distinct keys; the quota holds, older memo rows go first
+    const AsFakeStr s = AfStr(L"Abc");
+    for (DWORD i = 0; i < (DWORD)AS_MEMO * 2; i++) {
+        DWORD out = 0x10000 + i;
+        assert(((char(__cdecl*)(const AsFakeStr*, DWORD*))AfSlot(AF_OPTION))(&s, &out) == 1 && out == 3 * 3 + L'A');
+    }
+    assert(g_asMemoN <= AS_MEMO && k.evictedMemo > 0 && k.full == full0);
+    AsCut();
+    // junk keys asked once each: more than the table holds, learned through the ring at AS_LEARN_CUT per cut
+    auto ask = [](DWORD lo) { return ((short(__cdecl*)(DWORD, DWORD))AfSlot(AF_TOMB))(lo, 7); };
+    auto run = [&](DWORD lo0, DWORD n) {  // one worker run asking n keys; returns the hits
+        const LONG h0 = k.workerHits;
+        g_asWorkerTid = GetCurrentThreadId();
+        AsWorkerBegin();
+        for (DWORD i = 0; i < n; i++) { ask(lo0 + i); AsResetAbort(); }
+        AsWorkerEnd();
+        g_asWorkerTid = 0;
+        return k.workerHits - h0;
+    };
+    for (DWORD r = 0; r < 12; r++) {
+        run(100000 + r * (DWORD)AS_RING, (DWORD)AS_RING);
+        for (int c = 0; c < AS_RING / AS_LEARN_CUT; c++) AsCut();
+    }
+    assert(k.evicted > ev0 && k.entriesMax == AS_CAP && k.full == full0 && k.learnWantMax == AS_LEARN_CUT);
+    // a working set the definitions keep asking for: learned within a few cuts and then answered, despite the full table
+    const DWORD W = 900;
+    LONG hits = 0;
+    LARGE_INTEGER t0 = {}, t1 = {}, f;
+    for (int c = 0; c < 8; c++) {
+        hits = run(5000000, W);
+        if (c == 7) QueryPerformanceCounter(&t0);
+        AsCut();
+        if (c == 7) QueryPerformanceCounter(&t1);
+    }
+    QueryPerformanceFrequency(&f);
+    assert(hits == (LONG)W && k.full == full0 && g_as->m.n <= AS_CAP);
+    // and the next flood keeps the working set: it was used at the last cut, the junk was not
+    run(9000000, (DWORD)AS_RING);
+    for (int c = 0; c < AS_RING / AS_LEARN_CUT; c++) AsCut();
+    hits = run(5000000, W);
+    assert(hits == (LONG)W);
+    const LONG r0 = k.refreshed;
+    LARGE_INTEGER t2, t3;
+    QueryPerformanceCounter(&t2);
+    AsCut();
+    QueryPerformanceCounter(&t3);
+    printf("autshadow full table: %ld rows, %ld evicted (%ld memo), %ld memo rows, cut at a full table %lld us after a run, %lld us idle "
+           "(%ld body calls, tracked %d), %u bytes\n", g_as->m.n, k.evicted, k.evictedMemo, k.memoRows, (t1.QuadPart - t0.QuadPart) * 1000000 / f.QuadPart,
+           (t3.QuadPart - t2.QuadPart) * 1000000 / f.QuadPart, k.refreshed - r0, g_asTracked ? 1 : 0, (unsigned)sizeof(AsMem));
+    g_asAudit = audit0;
 }
 
 static void TestAutShadow() {
@@ -836,4 +897,5 @@ static void TestAutShadow() {
            k.cutMaxUs, k.entries, k.auditN, k.abortTotal);
     TestAutShadowRun();
     TestAutLedger();
+    TestAutShadowFull();
 }
