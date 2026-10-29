@@ -12,7 +12,7 @@
 #include <emmintrin.h>
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 
-#define TS3NATIVE_VERSION "0.36.113"
+#define TS3NATIVE_VERSION "0.36.114"
 
 typedef unsigned char u8;
 

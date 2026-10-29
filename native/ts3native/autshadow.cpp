@@ -136,8 +136,21 @@ struct Ts3nAutShadow {
     LONG simCsr;          // +0x7F4, MXCSR of the sim thread at the last cut
     LONG workCsr;         // +0x7F8, the worker's own MXCSR
     LONG parentRows;      // +0x7FC, objects a Sim is parented to that got object rows at a cut (before any worker read)
+    // v9: change-only list refresh (CutLean=1) and Sim tiers (TierMs > 0) (docs/122 §14.16; mono-cost7 BP: lists 1.98 of 2.6 ms per cut)
+    LONG listPrintSkips;  // +0x800, list rows whose generation moved but whose lot input print did not: no body call
+    LONG listPrintUs;     // +0x804, time computing lot prints (sum, us)
+    LONG listLots;        // +0x808, lot prints computed (sum over cuts)
+    LONG listSame;        // +0x80C, list rows refreshed by a print change whose answer came out the same (print too coarse)
+    LONG tierMs;          // +0x810, TierMs in force (0 = tiers off)
+    LONG tier1Sims;       // +0x814, Sims classified tier 1 (sum over cuts)
+    LONG tier2Sims;       // +0x818, Sims classified tier 2 (far unseen; sum over cuts)
+    LONG tier2Stale;      // +0x81C, tier-2 Sims left unrefreshed at a cut (rows published stale: a worker read aborts simstale)
+    LONG tierBodyN[2];    // +0x820, Sim row body calls at cuts by tier
+    LONG tierBodyUs[2];   // +0x828, their time (sum, us)
+    LONG tierClassUs;     // +0x830, Sim classification time (camera, frustum, viewers; sum, us)
+    LONG ageRuns;         // +0x834, cuts that ran the aging pass (every cut, or every AS_AGE_EVERY-th with CutLean=1)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {8};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {9};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -287,6 +300,7 @@ struct AsEnt {
     LONG pay, payN;   // array answer in the pool: vtable, length, elements (payN 0 = null array)
     LONG gen;         // list generation at the refresh
     LONG lastUsed;    // cut of the last worker hit
+    AsU64 lp;         // list rows (CutLean=1): the lot input print at the refresh (AsLotPrint)
 };
 struct AsTab {
     LONG n, poolN;
@@ -303,11 +317,13 @@ struct AsMem {
     DWORD keep[4];           // rooted: empty string, F2 exception
     AsSet dirty, always, work;
     AsSet sims, learnSims;   // part 2: Sims the request cannot reach (stale unless refreshed), Sims a worker read promoted
+    AsSet t2skip, t2ref;     // TierMs: tier-2 Sims left unrefreshed at this cut, tier-2 Sims refreshed at it
 };
 static AsMem* g_as;  // ~3.9 MB (docs/122 §14.14), allocated only with [AutShadow] Enabled=1
 static bool AsAlloc() { return g_as || (g_as = (AsMem*)VirtualAlloc(NULL, sizeof(AsMem), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)) != NULL; }
 static volatile LONG g_asPub = -1, g_asHeld = -1;
 static LONG g_asCut;              // cuts so far (sim)
+static AsU64 g_asActor;           // the current request's actor (TierMs: always tier 1); cleared by Begin
 static volatile LONG g_asEpoch = 1, g_asListGen;
 static LONG g_asEpochSeen;
 
@@ -825,6 +841,130 @@ void AsAddRowKind(AsU64 id, int kind) {
         }
     }
     if (sim) AsSetAdd(g_as->always, id);
+    if (sim && !g_asActor) g_asActor = id;  // the request's first reachable Sim is its actor (ts3fixes adds it first)
+}
+
+// ---- CutLean=1: change-only list refresh (docs/122 §14.16) ----
+// Query_CountObjectsOnLot 0x749BC0 / Query_GetObjectsOnLot 0x749D30 (type, lot, room) = walker 0x7499B0 (ids), then host
+// +0xC4 / +0xC0 (count / array of the ids' managed objects of `type`) [verified disassembly]. The walker reads: the lot
+// found by id (0xC62D40, thiscall(mgr [0x11ECBC4]; lo, hi, 0), ret 0xC), its object vector {begin, end} at lot +0x14 (ids at
+// object +8/+0xC; with room != -1 only those whose world component (0x935770, thiscall(obj; [0x11ECF08]), ret 4) has
+// room +0x20 == room), then the world lot's vector ([mgr +0xB0] +0x14): objects whose component lot +8/+0xC is the lot
+// (room != -1: EA's 0/1 flag compare against the room, docs/127 §5). The print hashes exactly those reads in walk order
+// (ids, plus component rooms for room rows), so an equal print = an equal id list = the body's answer again, as long as
+// an id keeps its managed object and class [inferred: host +0xC0's id -> object map; no rebinding of a listed id is
+// known; the audit (Audit=N) and Mode R A1-A3 would show one]. World event 0x11 (~1,000/s on BP, mostly room changes of
+// walking Sims) moves the global generation at almost every cut; room changes leave the room -1 print alone.
+// shortcut: one walk per lot and cut (the world lot's vector walked once per lot, as each body call does); share one world
+// walk across lots if listPrintUs shows it
+typedef void*(__fastcall* AsFindLotFn)(void* mgr, void* edx, DWORD lo, DWORD hi, DWORD z);
+typedef const u8*(__fastcall* AsCompFn)(const void* obj, void* edx, DWORD bit);
+static void* const* g_asWmPP = (void* const*)(uintptr_t)0x011ECBC4;
+static AsFindLotFn g_asFindLot = (AsFindLotFn)(uintptr_t)0x00C62D40;
+static AsCompFn g_asComp = (AsCompFn)(uintptr_t)0x00935770;
+static const DWORD* g_asCompBit = (const DWORD*)(uintptr_t)0x011ECF08;
+static int g_asLean;
+static const LONG AS_AGE_EVERY = 8;  // CutLean=1: aging and its reindex every 8th cut (unused rows live up to 7 cuts longer)
+static void AsMix(AsU64& h, DWORD v) { h ^= v; h *= 0x100000001B3ull; }
+static void AsMixVec(const u8* owner, AsU64 lot, bool world, AsU64* p) {
+    const void* const* b = *(const void* const* const*)(owner + 0x14);
+    const void* const* e = *(const void* const* const*)(owner + 0x18);
+    for (; b && b < e; b++) {
+        const u8* o = (const u8*)*b;
+        if (!o) { AsMix(p[0], 0), AsMix(p[1], 0); continue; }
+        const u8* c = g_asComp(o, NULL, *g_asCompBit);
+        if (world && (!c || *(const AsU64*)(c + 8) != lot)) continue;
+        const DWORD lo = *(const DWORD*)(o + 8), hi = *(const DWORD*)(o + 0xC);
+        AsMix(p[0], lo), AsMix(p[0], hi), AsMix(p[1], lo), AsMix(p[1], hi);
+        AsMix(p[1], c ? *(const DWORD*)(c + 0x20) : 0xDEADu);
+    }
+}
+// p[0] = print of a room -1 call, p[1] = of a room call; false = could not read (refresh)
+static bool AsLotPrintGame(AsU64 lot, AsU64* p) {
+    p[0] = p[1] = 0xCBF29CE484222325ull;
+    __try {
+        void* mgr = *g_asWmPP;
+        if (!mgr) return true;
+        const u8* L = (const u8*)g_asFindLot(mgr, NULL, (DWORD)lot, (DWORD)(lot >> 32), 0);
+        AsMix(p[0], L ? 1 : 2), AsMix(p[1], L ? 1 : 2);
+        if (!L) return true;  // no lot: the walker returns no ids
+        AsMixVec(L, lot, false, p);
+        AsMix(p[0], 0xFFFFFFFFu), AsMix(p[1], 0xFFFFFFFFu);
+        const u8* W = *(const u8* const*)((const u8*)mgr + 0xB0);
+        if (W) AsMixVec(W, lot, true, p);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static bool (*g_asLotPrint)(AsU64, AsU64*) = AsLotPrintGame;  // selftest: a fake world
+static struct { AsU64 lot, p[2]; bool ok; } g_asPrint[64];
+static int g_asPrintN;
+static double g_asPrintUsPerTick;
+static bool AsPrintOf(AsU64 lot, int room, AsU64* out) {
+    int i = 0;
+    while (i < g_asPrintN && g_asPrint[i].lot != lot) i++;
+    if (i == g_asPrintN) {
+        AsU64 p[2];
+        LARGE_INTEGER a, b;
+        QueryPerformanceCounter(&a);
+        const bool ok = g_asLotPrint(lot, p);
+        QueryPerformanceCounter(&b);
+        ts3native_autshadow.listLots++;
+        ts3native_autshadow.listPrintUs += (LONG)((b.QuadPart - a.QuadPart) * g_asPrintUsPerTick);
+        if (i == 64) { *out = p[room != -1]; return ok; }  // cache full: not cached
+        g_asPrint[i].lot = lot, g_asPrint[i].p[0] = p[0], g_asPrint[i].p[1] = p[1], g_asPrint[i].ok = ok;
+        g_asPrintN++;
+    }
+    *out = g_asPrint[i].p[room != -1];
+    return g_asPrint[i].ok;
+}
+
+// ---- TierMs > 0: Sim tiers (docs/122 §14.16) ----
+// Tier 2 = a far unseen Sim by the [UnseenThrottle] rule (unseen.cpp AsTierOf: not on screen, beyond the camera reach,
+// not within 80 m of an active-household Sim from ts3fixes' viewer push, a fresh viewer table); everything else tier 1.
+// A tier-2 Sim's rows are refreshed at most every TierMs; at the cuts in between they are published stale, so a worker
+// read aborts (simstale) and the game scores that pair itself: never an old answer. The request's actor stays tier 1.
+// shortcut: native rule only (no household, seen-lot or social-target test of ts3fixes UfWhy, no "near a visible Sim");
+// the camera reach and the household viewers cover most of it, add the rest over GetOption2 if tier-2 aborts show it
+static int AsTierOf(AsU64 id);  // unseen.cpp; id 0 = start of a cut (camera refresh)
+static int (*g_asTierFn)(AsU64) = AsTierOf;  // selftest: a fake rule
+static DWORD(WINAPI* g_asNowMs)() = GetTickCount;
+static LONG g_asTierMs;
+static const DWORD AS_TIER_CLASS_MS = 500;  // a Sim's tier is kept this long before it is classified again
+struct AsTierEnt { AsU64 id; DWORD refMs, clsMs; u8 tier; };
+static AsTierEnt g_asTierTab[1024];
+static AsTierEnt* AsTierSlot(AsU64 id) {
+    for (DWORD h = (DWORD)(id ^ id >> 29) * 0x9E3779B1u, i = 0; i < 1024; i++) {
+        AsTierEnt& t = g_asTierTab[(h + i) & 1023];
+        if (t.id == id) return &t;
+        if (!t.id) { t.id = id, t.refMs = t.clsMs = 0, t.tier = 0; return &t; }
+    }
+    return NULL;  // full: tier 1
+}
+static void AsTierSet(const AsSet& s, DWORD now) {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    for (int i = 0; i < 4096; i++) {
+        const AsU64 id = s.k[i];
+        if (!id || id == g_asActor || AsSetHas(g_as->t2skip, id) || AsSetHas(g_as->t2ref, id)) continue;
+        AsTierEnt* t = AsTierSlot(id);
+        if (!t) { k.tier1Sims++; continue; }
+        if (!t->clsMs || now - t->clsMs >= AS_TIER_CLASS_MS) t->tier = (u8)(g_asTierFn(id) == 1), t->clsMs = now ? now : 1;
+        if (!t->tier) { k.tier1Sims++; t->refMs = now; continue; }
+        k.tier2Sims++;
+        if (!t->refMs || now - t->refMs >= (DWORD)g_asTierMs) { t->refMs = now ? now : 1; AsSetAdd(g_as->t2ref, id); }
+        else { AsSetAdd(g_as->t2skip, id); k.tier2Stale++; }
+    }
+}
+static void AsTierCut() {
+    memset(&g_as->t2skip, 0, sizeof(AsSet));
+    memset(&g_as->t2ref, 0, sizeof(AsSet));
+    if (g_asTierMs <= 0) return;
+    LARGE_INTEGER a, b;
+    QueryPerformanceCounter(&a);
+    g_asTierFn(0);
+    const DWORD now = g_asNowMs();
+    AsTierSet(g_as->always, now), AsTierSet(g_as->learnSims, now), AsTierSet(g_as->sims, now);
+    QueryPerformanceCounter(&b);
+    ts3native_autshadow.tierClassUs += (LONG)((b.QuadPart - a.QuadPart) * g_asPrintUsPerTick);
 }
 
 LONG AsCut() {
@@ -893,86 +1033,109 @@ LONG AsCut() {
     InterlockedExchange(&g_asDirtyLock, 0);
     for (int i = 0; i < 4096; i++) if (g_as->always.k[i]) AsSetAdd(g_as->work, g_as->always.k[i]);
     for (int i = 0; i < 4096; i++) if (g_as->learnSims.k[i]) AsSetAdd(g_as->work, g_as->learnSims.k[i]);
-    for (int pass = 0, added = 1; added && pass < 64; pass++) {  // children and grandchildren via our parent entries (docs/79)
-        added = 0;
+    // parent rows once into a compact array (one table scan instead of one per pass, docs/122 §14.16)
+    static struct AsPar { AsU64 owner, parent; u8 flags; } s_par[AS_CAP];
+    int nPar = 0;
+    if (g_asIcParent >= 0)
         for (int i = 0; i < m.n; i++) {
             const AsEnt& e = m.e[i];
-            if (g_asDescOf[e.ic] != &kAsDesc[0]) continue;
-            const AsU64 parent = e.r[0] | (AsU64)e.r[1] << 32;
-            if (AsSetHas(g_as->work, parent) && !AsSetHas(g_as->work, e.owner)) { AsSetAdd(g_as->work, e.owner); added = 1; }
+            if (e.ic == g_asIcParent) s_par[nPar].owner = e.owner, s_par[nPar].parent = e.r[0] | (AsU64)e.r[1] << 32, s_par[nPar++].flags = e.flags;
         }
+    for (int pass = 0, added = 1; added && pass < 64; pass++) {  // children and grandchildren via our parent entries (docs/79)
+        added = 0;
+        for (int j = 0; j < nPar; j++)
+            if (AsSetHas(g_as->work, s_par[j].parent) && !AsSetHas(g_as->work, s_par[j].owner)) { AsSetAdd(g_as->work, s_par[j].owner); added = 1; }
     }
     // docs/122 §14.15: what a Sim is parented to (seat, bed, vehicle, carrier) gets object rows before the worker asks; the
     // previous cut's parent answers pick them (only which rows exist, never an answer: new rows are refreshed below)
     if (g_asIcParent >= 0) {
         AsU64 par[32];
         int nw = 0;
-        for (int i = 0; i < m.n && nw < 32; i++) {
-            const AsEnt& e = m.e[i];
-            if (e.ic != g_asIcParent || (e.flags & (AE_FRESH | AE_COLD)) || !(AsSetHas(g_as->always, e.owner) || AsSetHas(g_as->sims, e.owner))) continue;
-            const AsU64 p = e.r[0] | (AsU64)e.r[1] << 32;
+        for (int j = 0; j < nPar && nw < 32; j++) {
+            if ((s_par[j].flags & (AE_FRESH | AE_COLD)) || !(AsSetHas(g_as->always, s_par[j].owner) || AsSetHas(g_as->sims, s_par[j].owner))) continue;
+            const AsU64 p = s_par[j].parent;
             const DWORD pk[2] = {(DWORD)p, (DWORD)(p >> 32)};
-            if (p && AsFind(m, g_asIcParent, pk, 2) < 0) par[nw++] = p;
+            bool dup = false;
+            for (int q = 0; q < nw; q++) dup |= par[q] == p;
+            if (p && !dup && AsFind(m, g_asIcParent, pk, 2) < 0) par[nw++] = p;
         }
         for (int j = 0; j < nw; j++) AsLearnObject(par[j]), k.parentRows++;  // a full table evicts (LRU), as learning does
     }
+    AsTierCut();  // TierMs: which Sims of the work set wait (t2skip) and which tier-2 Sims are due (t2ref)
+    g_asPrintN = 0;
     QueryPerformanceCounter(&tp[1]);
     const LONG gen = g_asListGen, refreshed0 = k.refreshed;
-    LONG poolN = 0;
+    const bool tiers = g_asTierMs > 0;
+    LONG poolN = 0, stale = 0;
     for (int i = 0; i < m.n; i++) {
         AsEnt& e = m.e[i];
         const AsDesc& d = *g_asDescOf[e.ic];
-        if (d.owner == AO_MEMO) continue;
+        if (d.owner == AO_MEMO) { m.refs[i] = d.kind == AK_REF ? e.r[0] : 0; continue; }
+        const bool obj = d.owner == AO_OBJ;
+        const bool inWork = obj && AsSetHas(g_as->work, e.owner);
+        const bool t2 = obj && tiers && AsSetHas(g_as->t2skip, e.owner);
         // cause: 0 new row or full rebuild (or cold until now), 1 dirty object / reachable Sim, 2 list generation, 3 per-cut row
-        const int why = full || (e.flags & (AE_FRESH | AE_COLD)) ? 0 : d.owner == AO_CUT ? 3 :
-                        d.owner == AO_OBJ && AsSetHas(g_as->work, e.owner) ? 1 : d.owner == AO_LIST && e.gen != gen ? 2 : -1;
+        int why = full || (e.flags & (AE_FRESH | AE_COLD)) ? 0 : d.owner == AO_CUT ? 3 :
+                  inWork && !t2 ? 1 : d.owner == AO_LIST && e.gen != gen ? 2 : -1;
+        AsU64 lp = 0;
+        bool lpOk = false;
+        if (g_asLean && d.owner == AO_LIST && why >= 0 && e.nKey >= 4) {
+            lpOk = AsPrintOf(e.owner, (int)e.key[3], &lp);
+            if (why == 2 && lpOk && lp == e.lp) { why = -1, e.gen = gen; k.listPrintSkips++; }  // same walker input: same answer
+        }
         const bool cold = why >= 0 && g_asColdIc && e.nKey && !(g_asIcHit[e.ic] && g_asCut - g_asIcHit[e.ic] <= AS_HOT);
         if (cold) e.flags |= AE_COLD, k.coldSkips++;
         if (why >= 0 && !cold) {
+            const AsEnt old = e;
             LARGE_INTEGER r0, r1;
             QueryPerformanceCounter(&r0);
             AsRefresh(e.ic, e, g_as->poolTmp, &poolN);
             QueryPerformanceCounter(&r1);
             e.flags &= ~AE_COLD;
+            e.lp = lpOk ? lp : 0;
             k.bodyN[why]++;
             k.bodyUs[why] += us(r0, r1);
+            if (why == 2 && g_asLean && AsSame(d, old, m.pool, e, g_as->poolTmp)) k.listSame++;
+            if (obj && tiers && why == 1) {
+                const int tier = AsSetHas(g_as->t2ref, e.owner);
+                if (tier || AsSetHas(g_as->always, e.owner) || AsSetHas(g_as->learnSims, e.owner) || AsSetHas(g_as->sims, e.owner))
+                    k.tierBodyN[tier]++, k.tierBodyUs[tier] += us(r0, r1);
+            }
         } else if (e.payN) {  // keep the payload: move it to the new pool (a cold row's is never answered)
             memcpy(g_as->poolTmp + poolN, m.pool + e.pay, e.payN * 4);
             e.pay = poolN, poolN += e.payN;
         }
+        // Sim rows not refreshed this cut are published stale (docs/122 §2.3; TierMs: the waiting tier-2 Sims too)
+        const bool st = obj && !full && (t2 ? why < 0 : AsSetHas(g_as->sims, e.owner) && !inWork);
+        e.flags = (u8)(st ? e.flags | AE_STALE : e.flags & ~AE_STALE);
+        stale += st;
+        m.refs[i] = d.kind == AK_REF ? e.r[0] : 0;  // the rooted column matches the entries
     }
+    k.stale = stale;
     memcpy(m.pool, g_as->poolTmp, poolN * 4);
     m.poolN = poolN;
     if (k.refreshed - refreshed0 > k.refreshMax) k.refreshMax = k.refreshed - refreshed0;
     QueryPerformanceCounter(&tp[2]);
-    // learned keys and memo rows unused for AS_AGE cuts
-    int w = 0;
-    for (int i = 0; i < m.n; i++) {
-        const bool memo = g_asDescOf[m.e[i].ic]->owner == AO_MEMO;
-        if (((m.e[i].flags & AE_LEARNED) || (memo && m.e[i].nKey)) && g_asCut - m.e[i].lastUsed > AS_AGE) {
-            if (memo) k.memoAged++, g_asMemoN--; else k.learnDropped++;
-            continue;
+    // learned keys and memo rows unused for AS_AGE cuts (CutLean=1: every AS_AGE_EVERY-th cut, so the reindex is rare)
+    if (!g_asLean || g_asCut % AS_AGE_EVERY == 0) {
+        k.ageRuns++;
+        int w = 0;
+        for (int i = 0; i < m.n; i++) {
+            const bool memo = g_asDescOf[m.e[i].ic]->owner == AO_MEMO;
+            if (((m.e[i].flags & AE_LEARNED) || (memo && m.e[i].nKey)) && g_asCut - m.e[i].lastUsed > AS_AGE) {
+                if (memo) k.memoAged++, g_asMemoN--; else k.learnDropped++;
+                continue;
+            }
+            if (w != i) m.refs[w] = m.refs[i], m.e[w] = m.e[i];  // no self-copies: the table is ~1 MB at 8,192 rows
+            w++;
         }
-        if (w != i) m.refs[w] = m.refs[i], m.e[w] = m.e[i];  // no self-copies: the table is ~1 MB at 8,192 rows
-        w++;
-    }
+        memset(m.refs + w, 0, (AS_CAP - w) * 4);
+        if (w != m.n) {  // payload offsets stay valid: the pool is not compacted again until the next cut
+            m.n = w;
+            AsReindex(m);
+        }
+    } else memset(m.refs + m.n, 0, (AS_CAP - m.n) * 4);
     k.memoRows = g_asMemoN;
-    // the rooted column matches the entries again; Sim rows not refreshed this cut are published stale (docs/122 §2.3)
-    LONG stale = 0;
-    for (int i = 0; i < w; i++) {
-        AsEnt& e = m.e[i];
-        const AsDesc& d = *g_asDescOf[e.ic];
-        m.refs[i] = d.kind == AK_REF ? e.r[0] : 0;
-        const bool st = d.owner == AO_OBJ && !full && AsSetHas(g_as->sims, e.owner) && !AsSetHas(g_as->work, e.owner);
-        e.flags = (u8)(st ? e.flags | AE_STALE : e.flags & ~AE_STALE);
-        stale += st;
-    }
-    memset(m.refs + w, 0, (AS_CAP - w) * 4);
-    k.stale = stale;
-    if (w != m.n) {  // payload offsets stay valid: the pool is not compacted again until the next cut
-        m.n = w;
-        AsReindex(m);
-    }
     QueryPerformanceCounter(&tp[3]);
     // audit (invariant S-A, docs/122 §2.4): every Nth cut, the incremental answers against a fresh body call
     if (g_asAudit && g_asCut % g_asAudit == 0) {
@@ -985,7 +1148,7 @@ LONG AsCut() {
             const int i = (s_auditAt + j) % m.n;
             const AsEnt& e = m.e[i];
             const AsDesc& d = *g_asDescOf[e.ic];
-            if (d.owner == AO_MEMO || (e.flags & AE_COLD)) continue;  // a cold row is never answered
+            if (d.owner == AO_MEMO || (e.flags & (AE_COLD | AE_STALE))) continue;  // a cold or stale row is never answered
             if (d.kind == AK_REF) { k.auditSkipped++; continue; }
             AsEnt x = e;
             LONG xn = 0;

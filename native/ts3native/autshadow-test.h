@@ -564,7 +564,7 @@ static void TestAutLedger() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, lgOn) == 0x13C && offsetof(Ts3nAutShadow, lgIn) == 0x158 && offsetof(Ts3nAutShadow, lgSleep) == 0x17C &&
            offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && offsetof(Ts3nAutShadow, abort2) == 0x760 && offsetof(Ts3nAutShadow, rngPauseDraws) == 0x76C && offsetof(Ts3nAutShadow, abortRoute) == 0x770 &&
-           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 8);  // registry v3-v6 (v7, v8: TestAutShadowFull)
+           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 9);  // registry v3-v6 (v7, v8: TestAutShadowFull)
     assert(AsIcConfig(5) == 0 && AsIcConfig(7) == 0 && AsLgWatchOf("ScriptCore.Queries::Query_GetObjects") < 0);  // Ledger=0: inert
     g_asLedger = true;
     const u8* base = (const u8*)GetModuleHandleW(NULL);
@@ -658,7 +658,7 @@ static void TestAutShadowFull() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, evicted) == 0x784 && offsetof(Ts3nAutShadow, learnBacklog) == 0x7A4 && offsetof(Ts3nAutShadow, cutLearnUs) == 0x7A8 &&
            offsetof(Ts3nAutShadow, bodyN) == 0x7C0 && offsetof(Ts3nAutShadow, coldSkips) == 0x7E0 && offsetof(Ts3nAutShadow, workCsr) == 0x7F8 &&
-           sizeof(Ts3nAutShadow) == 0x800 && k.version == 8);
+           sizeof(Ts3nAutShadow) == 0x838 && k.version == 9);
     const LONG full0 = k.full, ev0 = k.evicted;
     const int audit0 = g_asAudit;
     g_asAudit = 0;  // the timed cut below is the production cut (Audit=50 adds a bounded 1,024-row slice every 50th)
@@ -793,9 +793,206 @@ static void TestAutShadowCold() {
     printf("autshadow cold ICs: %ld rows skipped, %ld cold reads; FPU state applied and restored around the job\n", k.coldSkips, k.coldReads);
 }
 
+// T8 (docs/122 §14.16): CutLean=1 change-only lists and TierMs Sim tiers. Invariant: every published row the worker may
+// answer (not memo, ref, cold or stale) equals a fresh body call, after random event sequences; a stale tier-2 row aborts.
+static AsU64 AfPrintMix(AsU64 h, DWORD v) { h ^= v; return h * 0x100000001B3ull; }
+static bool g_afPrintFail;
+static bool AfPrint(AsU64 lot, AsU64* p) {  // the fake bodies read g_afo[i].lot (and nothing else that changes)
+    p[0] = p[1] = 0xCBF29CE484222325ull;
+    for (int i = 1; i <= 64; i++)
+        if (g_afo[i].lot == (DWORD)lot) p[0] = AfPrintMix(p[0], i), p[1] = AfPrintMix(AfPrintMix(p[1], i), g_afo[i].hidden);
+    return !g_afPrintFail;
+}
+static DWORD g_afNow = 1000;
+static DWORD WINAPI AfNow() { return g_afNow; }
+static bool g_afFar[65];
+static int AfTier(AsU64 id) { return id && (DWORD)(id >> 32) == 5 && (DWORD)id <= 64 && g_afFar[(DWORD)id] ? 1 : 0; }
+static void AfCheckAnswerable() {
+    const AsTab& t = g_as->v[g_asPub];
+    LONG xn = 0;
+    for (int i = 0; i < t.n; i++) {
+        const AsDesc& d = *g_asDescOf[t.e[i].ic];
+        if (d.owner == AO_MEMO || d.kind == AK_REF || (t.e[i].flags & (AE_COLD | AE_STALE))) continue;
+        AsEnt x = t.e[i];
+        AsRefresh(x.ic, x, g_as->poolTmp, &xn);
+        assert(AsSame(d, t.e[i], t.pool, x, g_as->poolTmp));
+        xn = 0;
+    }
+}
+// the game print (AsLotPrintGame) on fake EA structures: lot vector +0x14, world lot [mgr +0xB0], component lot +8, room +0x20
+struct AfGComp { DWORD pad[2]; AsU64 lot; DWORD pad2[4]; DWORD room; };
+struct AfGObj { DWORD vt, pad, idLo, idHi; AfGComp* comp; };
+struct AfGLot { u8 pad[0x14]; AfGObj** b; AfGObj** e; };
+static AfGObj g_agObj[8];
+static AfGComp g_agComp[8];
+static AfGObj* g_agVec[2][8];
+static AfGLot g_agLot[2];  // [0] lot 0x700000001, [1] the world lot
+static u8 g_agMgr[0xB4];
+static void* g_agMgrP = g_agMgr;
+static DWORD g_agBit = 0x40;
+static const u8* __fastcall AfGCompFn(const void* o, void*, DWORD bit) { assert(bit == 0x40); return (const u8*)((const AfGObj*)o)->comp; }
+static void* __fastcall AfGFind(void* mgr, void*, DWORD lo, DWORD hi, DWORD z) { assert(mgr == g_agMgr && !z); return lo == 1 && hi == 7 ? &g_agLot[0] : NULL; }
+static void TestAutShadowLotPrint() {
+    for (int i = 0; i < 8; i++) g_agObj[i].idLo = 100 + i, g_agObj[i].idHi = 5, g_agObj[i].comp = &g_agComp[i], g_agComp[i].room = 3;
+    for (int i = 0; i < 3; i++) g_agVec[0][i] = &g_agObj[i];  // objects 0-2 on the lot
+    for (int i = 0; i < 4; i++) g_agVec[1][i] = &g_agObj[4 + i], g_agComp[4 + i].lot = i < 2 ? 0x700000001ull : 0x700000002ull;  // Sims 4, 5 on it
+    g_agLot[0].b = g_agVec[0], g_agLot[0].e = g_agVec[0] + 3, g_agLot[1].b = g_agVec[1], g_agLot[1].e = g_agVec[1] + 4;
+    *(void**)(g_agMgr + 0xB0) = &g_agLot[1];
+    void* const* wm = g_asWmPP; const AsFindLotFn fl = g_asFindLot; const AsCompFn cf = g_asComp; const DWORD* cb = g_asCompBit;
+    g_asWmPP = &g_agMgrP, g_asFindLot = AfGFind, g_asComp = AfGCompFn, g_asCompBit = &g_agBit;
+    AsU64 a[2], b[2], c[2];
+    const AsU64 L = 0x700000001ull;
+    assert(AsLotPrintGame(L, a) && AsLotPrintGame(L, b) && a[0] == b[0] && a[1] == b[1] && a[0] != a[1]);
+    g_agComp[6].room = 9;  // a room change of a world object on another lot: no change
+    g_agComp[1].room = 9;  // a room change on the lot: room calls only
+    assert(AsLotPrintGame(L, b) && b[0] == a[0] && b[1] != a[1]);
+    g_agComp[6].lot = L;   // a Sim walks onto the lot
+    assert(AsLotPrintGame(L, c) && c[0] != b[0] && c[1] != b[1]);
+    g_agComp[6].lot = 0x700000002ull;
+    g_agLot[0].e = g_agVec[0] + 2;  // an object leaves the lot vector
+    assert(AsLotPrintGame(L, c) && c[0] != b[0]);
+    g_agLot[0].e = g_agVec[0] + 3;
+    g_agVec[0][0] = &g_agObj[1], g_agVec[0][1] = &g_agObj[0];  // same objects, other order: other answer order
+    assert(AsLotPrintGame(L, c) && c[0] != b[0]);
+    g_agVec[0][0] = &g_agObj[0], g_agVec[0][1] = &g_agObj[1];
+    assert(AsLotPrintGame(L, c) && c[0] == b[0] && c[1] == b[1]);
+    AsU64 n1[2], n2[2];  // no such lot: one fixed print, not the empty lot's
+    assert(AsLotPrintGame(0x700000003ull, n1) && AsLotPrintGame(0x700000004ull, n2) && n1[0] == n2[0] && n1[0] != c[0]);
+    g_asWmPP = wm, g_asFindLot = fl, g_asComp = cf, g_asCompBit = cb;
+}
+static void TestAutShadowLean() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    TestAutShadowLotPrint();
+    const int audit0 = g_asAudit;
+    g_asAudit = 1;
+    g_asLean = 1, g_asLotPrint = AfPrint;
+    g_asTierMs = 1500, g_asTierFn = AfTier, g_asNowMs = AfNow;
+    g_asColdIc = 0;
+    const DWORD lk[4] = {3, 2, 0, 0}, lk1[4] = {4, 2, 0, 1};
+    if (AsFind(g_as->m, AF_ONLOT, lk, 4) < 0) AsInsert(AF_ONLOT, lk, 4, 0);
+    if (AsFind(g_as->m, AF_COUNT, lk1, 4) < 0) AsInsert(AF_COUNT, lk1, 4, 0);
+    AsCut();
+    // a list read on the worker: the body's answer, or an abort (never another answer)
+    auto onLot = [](DWORD type, DWORD lot, DWORD fl, bool* ok) {
+        g_asWorkerTid = GetCurrentThreadId();
+        AsWorkerBegin();
+        const DWORD* arr = ((DWORD*(__cdecl*)(DWORD, DWORD, DWORD, DWORD))AfSlot(AF_ONLOT))(type, lot, 0, fl);
+        AsWorkerEnd();
+        g_asWorkerTid = 0;
+        *ok = AsAborted() == -1;
+        AsResetAbort();
+        const DWORD* fresh = AfOnLot(type, lot, 0, fl);
+        if (*ok) assert(arr && arr[2] == fresh[2] && !memcmp(arr + 4, fresh + 4, fresh[2] * 4));
+        return arr;
+    };
+    bool ok;
+    onLot(3, 2, 0, &ok);
+    assert(ok);
+    // the generation moves (world event 0x11, a room change) but no object changes lot: no body call
+    const LONG skip0 = k.listPrintSkips, list0 = k.bodyN[2];
+    AsWorldEvent(0x11);
+    AsCut();
+    assert(k.listPrintSkips >= skip0 + 2 && k.bodyN[2] == list0 && k.auditMis[0] == 0);
+    onLot(3, 2, 0, &ok);
+    assert(ok);
+    // an object moves onto lot 2: refreshed, the worker gets the new answer
+    int mover = 1;
+    while (g_afo[mover].lot == 2) mover++;
+    g_afo[mover].lot = 2;
+    AsWorldEvent(0x11);
+    AsCut();
+    assert(k.bodyN[2] >= list0 + 2);
+    onLot(3, 2, 0, &ok);
+    assert(ok);
+    // a print that cannot be read refreshes
+    g_afPrintFail = true;
+    const LONG list1 = k.bodyN[2];
+    AsWorldEvent(0x11);
+    AsCut();
+    assert(k.bodyN[2] >= list1 + 2);
+    g_afPrintFail = false;
+    // tiers: object 9 is a far unseen Sim the request reaches, object 2 the actor (far too, stays tier 1)
+    g_afFar[9] = g_afFar[2] = true;
+    memset(&g_as->always, 0, sizeof(AsSet));
+    g_asActor = 0;
+    AsAddRowKind(AfId(2), 1);
+    AsAddRowKind(AfId(9), 1);
+    assert(g_asActor == AfId(2));
+    auto pos = [](DWORD i, float* out, bool* ok) {
+        g_asWorkerTid = GetCurrentThreadId();
+        AsWorkerBegin();
+        out[0] = out[1] = out[2] = -1;
+        ((float*(__cdecl*)(float*, DWORD, DWORD))AfSlot(AF_POS))(out, i, 5);
+        AsWorkerEnd();
+        g_asWorkerTid = 0;
+        *ok = AsAborted() == -1;
+        const int r = AsAborted();
+        AsResetAbort();
+        return r;
+    };
+    float p[3], want[3];
+    g_afNow = 10000;
+    const LONG t2s0 = k.tier2Stale, t2b0 = k.tierBodyN[1];
+    AsCut();  // first sight: due
+    assert(k.tier2Sims >= 1 && k.tierBodyN[1] > t2b0);
+    pos(9, p, &ok);
+    AfWorld(&g_afo[9], want);
+    assert(ok && !memcmp(p, want, 12));
+    for (int c = 0; c < 3; c++) {  // 500 ms later each: 9 waits (stale, abort simstale), the actor 2 is refreshed every cut
+        g_afNow += 400;
+        g_afo[9].local[0] += 3, g_afo[2].local[0] += 3;
+        AsObjEvDirty(&g_afo[9], NULL), AsObjEvDirty(&g_afo[2], NULL);
+        AsCut();
+        assert(pos(9, p, &ok) == AS_AB_SIMSTALE && !ok);
+        pos(2, p, &ok);
+        AfWorld(&g_afo[2], want);
+        assert(ok && !memcmp(p, want, 12));
+        AfCheckAnswerable();
+    }
+    assert(k.tier2Stale >= t2s0 + 3);
+    g_afNow += 400;  // 1,600 ms after the last refresh: due again
+    AsCut();
+    pos(9, p, &ok);
+    AfWorld(&g_afo[9], want);
+    assert(ok && !memcmp(p, want, 12));
+    // T2-style random sequences with both on: no answerable row ever differs from the body
+    for (DWORD seed = 11; seed <= 13; seed++) {
+        DWORD x = seed * 2654435761u;
+        auto rnd = [&x](DWORD n) { x = x * 1664525u + 1013904223u; return (x >> 8) % n; };
+        for (int step = 0; step < 2000; step++) {
+            const int i = 1 + (int)rnd(64);
+            AsFakeObj& o = g_afo[i];
+            switch (rnd(8)) {
+                case 0: case 1: o.local[0] += 1.5f; AsObjEvDirty(&o, NULL); break;
+                case 2: o.hidden ^= 1; AsObjEvDirty(&o, NULL); break;
+                case 3: g_afFar[i] = !g_afFar[i]; break;
+                case 4: o.lot = 1 + rnd(4); if (rnd(2)) AsObjEvList(&o, NULL); else { AsObjEvDirty(&o, NULL); AsWorldEvent(0x11); } break;
+                case 5: AsWorldEvent(0x11); break;  // a room change: generation only
+                case 6: AsAddRowKind(AfId(i), rnd(2) ? 1 : 2); break;
+                default: { const DWORD key[4] = {3 + rnd(2), 1 + rnd(4), 0, rnd(2)}; AsLearn(rnd(2) ? AF_ONLOT : AF_COUNT, key, 4); } break;
+            }
+            if (step % 7 == 6) {
+                g_afNow += 300;
+                AsCut();
+                assert(k.auditMis[0] == 0);
+                if (step % 35 == 34) AfCheckAnswerable();
+            }
+        }
+    }
+    assert(k.listPrintSkips > skip0 && k.tier2Stale > t2s0 && k.ageRuns > 0 && k.full == 0);
+    printf("autshadow lean: %ld list rows kept by print (%ld prints, %ld us), %ld refreshed same; tiers %ld/%ld Sims, %ld tier-2 waits, Sim body calls %ld/%ld\n",
+           k.listPrintSkips, k.listLots, k.listPrintUs, k.listSame, k.tier1Sims, k.tier2Sims, k.tier2Stale, k.tierBodyN[0], k.tierBodyN[1]);
+    g_asLean = 0, g_asLotPrint = AsLotPrintGame;
+    g_asTierMs = 0, g_asTierFn = AsTierOf, g_asNowMs = GetTickCount;
+    memset(g_asTierTab, 0, sizeof(g_asTierTab));
+    g_asAudit = audit0;
+    AsCut();
+}
+
 static void TestAutShadow() {
     Ts3nAutShadow& k = ts3native_autshadow;
-    assert(offsetof(Ts3nAutShadow, abort) == 0x7C && offsetof(Ts3nAutShadow, mode) == 0xCC && offsetof(Ts3nAutShadow, lgOn) == 0x13C);  // registry v1, v2 (v3: TestAutLedger)
+    assert(offsetof(Ts3nAutShadow, abort) == 0x7C && offsetof(Ts3nAutShadow, mode) == 0xCC && offsetof(Ts3nAutShadow, lgOn) == 0x13C);
+    assert(offsetof(Ts3nAutShadow, listPrintSkips) == 0x800 && offsetof(Ts3nAutShadow, ageRuns) == 0x834);  // registry v9  // registry v1, v2 (v3: TestAutLedger)
     assert(AsKindOfName("ScriptCore.World::World_GetSunriseTime") == 'f' && AsKindOfName("ScriptCore.Random::Random_NextDoubleImpl") == 'd' &&
            AsKindOfName("ScriptCore.Objects::Objects_GetPosition") == 's' && AsKindOfName("ScriptCore.Fake::Fake_UnlistedImpl") == 0);
     for (int i = 1; i < (int)(sizeof(kAsKindNames) / sizeof(kAsKindNames[0])); i++) assert(strcmp(kAsKindNames[i - 1], kAsKindNames[i]) < 0);
@@ -981,4 +1178,5 @@ static void TestAutShadow() {
     TestAutLedger();
     TestAutShadowFull();
     TestAutShadowCold();
+    TestAutShadowLean();
 }

@@ -315,6 +315,7 @@ static int __cdecl AsIcBegin() {
     if (g_asMode < 0 || !g_as || !g_asMFinish || AsIcIsWorker()) return 0;
     if (g_asRun != AS_RUN_IDLE || g_asReqId) { ts3native_autshadow.busy++; return 0; }
     memset(&g_as->always, 0, sizeof(AsSet));  // reachable Sims are per request
+    g_asActor = 0;
     return 1;
 }
 static void __cdecl AsIcAddRow(DWORD lo, DWORD hi, int kind) {
@@ -436,6 +437,11 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     g_asDump = ini ? GetPrivateProfileIntW(L"AutShadow", L"DumpOnMismatch", 0, ini) : 0;
     g_asWaitUs = ini ? GetPrivateProfileIntW(L"AutShadow", L"WindowWaitUs", 0, ini) : 0;
     g_asColdIc = ini ? GetPrivateProfileIntW(L"AutShadow", L"ColdIc", 0, ini) : 0;
+    g_asLean = ini ? GetPrivateProfileIntW(L"AutShadow", L"CutLean", 0, ini) : 0;  // docs/122 §14.16
+    g_asTierMs = ini ? GetPrivateProfileIntW(L"AutShadow", L"TierMs", 0, ini) : 0;
+    if (g_asTierMs < 0 || g_asTierMs > 60000) g_asTierMs = g_asTierMs < 0 ? 0 : 60000;
+    k.tierMs = g_asTierMs;
+    g_asPrintUsPerTick = g_asUsPerTick;
     if (g_asWaitUs < 0 || g_asWaitUs > 20000) g_asWaitUs = g_asWaitUs < 0 ? 0 : 20000;  // a test knob: never more than 20 ms per frame
     if (ini) {
         wcscpy_s(g_asJsonlPath, ini);

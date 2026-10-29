@@ -96,6 +96,10 @@ export function costLines(i: Input): string[] {
       L.push(`- cut per cut (us): learn ${per('cutLearnUs')}, prep ${per('cutPrepUs')}, refresh ${per('cutRefreshUs')}, age ${per('cutAgeUs')}, audit ${per('cutAuditUs')}, publish ${per('cutPublishUs')}; ` +
         `body calls per cut (us per cut): new ${per('bodyNew')} (${per('bodyNewUs')}), object ${per('bodyObj')} (${per('bodyObjUs')}), list ${per('bodyList')} (${per('bodyListUs')}), per-cut ${per('bodyCut')} (${per('bodyCutUs')}); ` +
         `Sim parent objects learned ${d(N, 'autshadow', 'parentRows') ?? NA}; cold: ${d(N, 'autshadow', 'coldSkips') ?? NA} rows skipped, ${d(N, 'autshadow', 'coldReads') ?? NA} reads, ${as.coldIcs} ICs; x87 sim 0x${(as.simX87 >>> 0).toString(16)} worker 0x${(as.workX87 >>> 0).toString(16)}, MXCSR sim 0x${(as.simCsr >>> 0).toString(16)} worker 0x${(as.workCsr >>> 0).toString(16)} [measured]`);
+      if (as.version >= 9)  // docs/122 §14.16: change-only lists (CutLean) and Sim tiers (TierMs)
+        L.push(`- lists (CutLean) per cut: kept by print ${per('listPrintSkips')}, prints ${per('listLots')} (${per('listPrintUs')} us), refreshed same ${per('listSame')}; ` +
+          `Sim tiers (TierMs ${as.tierMs}) per cut: tier 1 ${per('tier1Sims')} Sims, body ${per('tier1Body')} (${per('tier1BodyUs')} us); tier 2 ${per('tier2Sims')} Sims, ` +
+          `${per('tier2Stale')} waiting (stale), body ${per('tier2Body')} (${per('tier2BodyUs')} us); classify ${per('tierClassUs')} us; aging runs ${d(N, 'autshadow', 'ageRuns') ?? NA} [measured]`);
     }
   }
   // stop rule: sim-side cost of the worker path = cut + snapshot + GC lock waits (all threads: conservative) [measured] +
@@ -169,6 +173,10 @@ function selfCheck() {
     bodyListUs: 200_000, bodyCutUs: 40_000, coldSkips: 7000, coldReads: 3, coldIcs: 30, simX87: 0x7f, workX87: 0x27f, simCsr: 0x1f80, workCsr: 0x1f80, parentRows: 4 } } };
   const out3 = costLines({ tag: 'v8', minutes: 10, native: v8, fix }).join('\n');
   assert.match(out3, /cut per cut \(us\): learn 10\.0, prep 20\.0, refresh 800\.0, age 10\.0, audit 40\.0, publish 120\.0; body calls per cut \(us per cut\): new 2\.0 \(6\.0\), object 100\.0 \(300\.0\), list 20\.0 \(400\.0\), per-cut 10\.0 \(80\.0\); Sim parent objects learned 4; cold: 7000 rows skipped, 3 reads, 30 ICs; x87 sim 0x7f worker 0x27f/);
+  const v9 = { before: v8.before, after: { ...v8.after, autshadow: { ...v8.after.autshadow, version: 9, listPrintSkips: 4000, listPrintUs: 10_000, listLots: 2000, listSame: 100,
+    tierMs: 1500, tier1Sims: 5000, tier2Sims: 3000, tier2Stale: 2000, tier1Body: 20_000, tier2Body: 4000, tier1BodyUs: 60_000, tier2BodyUs: 12_000, tierClassUs: 8000, ageRuns: 62 } } };
+  const out4 = costLines({ tag: 'v9', minutes: 10, native: v9, fix }).join('\n');
+  assert.match(out4, /lists \(CutLean\) per cut: kept by print 8\.0, prints 4\.0 \(20\.0 us\), refreshed same 0\.2; Sim tiers \(TierMs 1500\) per cut: tier 1 10\.0 Sims, body 40\.0 \(120\.0 us\); tier 2 6\.0 Sims, 4\.0 waiting \(stale\), body 8\.0 \(24\.0 us\); classify 16\.0 us; aging runs 62/);
   const out2 = costLines({ tag: 'z', minutes: 10, native: busy, fix }).join('\n');
   assert.match(out2, /GC lock uncontended entries: 580\.0k\/s x 68 ns = 39\.4 ms\/s \[inferred.*lazy gate off/);
   assert.match(out2, /guard thunks on the sim: 100\.0k calls\/s x 17 ns = 1\.7 ms\/s \[inferred/);

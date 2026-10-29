@@ -326,7 +326,7 @@ static DWORD g_utInHave;
 static float g_utInCur[3];
 static u8 UtViewerMsg(DWORD lo, DWORD hi) {
     Ts3nCounters& k = ts3native_counters;
-    if (!g_utOn) return 0;
+    if (!g_utOn && !(g_asTierMs > 0 && ((hi >> 16) & 0xFF) <= 5)) return 0;  // the viewer table also feeds [AutShadow] TierMs
     const DWORD code = (hi >> 16) & 0xFF;
     if (code == 1) { g_utInOpen = true, g_utIn.n = 0, g_utInHave = 0; return 1; }
     // snap-back watch (unseen_snapback): 6 arm with the object id's low half (record cleared), 7 its high half (armed);
@@ -391,6 +391,25 @@ static int UtViewerWhy(const float* p) {
         if (d2 < UT_VIEWER_M * UT_VIEWER_M) return UTW_VIEWER;
     }
     return -1;
+}
+
+// [AutShadow] TierMs (autshadow.cpp, docs/122 §14.16): 1 = tier 2 (a far unseen Sim: off screen, beyond the camera reach, no
+// active-household viewer within 80 m in a fresh table), 0 = tier 1 (also when anything is unknown). id 0: start of a cut.
+static int AsTierOf(AsU64 id) {
+    if (!id) { UnRefreshCamera(); return 0; }
+    if (!g_unCam.ok) return 0;
+    float p[3];
+    void* obj = NULL;
+    __try {
+        void* mgr = *g_unObjMgr;
+        obj = mgr ? g_unFind(mgr, NULL, (DWORD)id, (DWORD)(id >> 32)) : NULL;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+    if (!obj || UnObjClass(obj, NULL, p) != 1) return 0;
+    const bool need = g_utNeedViewers;
+    g_utNeedViewers = true;  // no fresh viewer table: tier 1 (never far by error)
+    const int why = UtViewerWhy(p);
+    g_utNeedViewers = need;
+    return why < 0 ? 1 : 0;
 }
 
 // Snap-backs to full rate caused by becoming visible (v80 utSnap / utSnapMaxMs, parts 0 list, 1 avoidance, 2 footprint,

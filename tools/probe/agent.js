@@ -1702,6 +1702,11 @@ rpc.exports = {
           'bodyNewUs', 'bodyObjUs', 'bodyListUs', 'bodyCutUs', 'coldSkips', 'coldReads', 'coldIcs', 'simX87', 'workX87', 'simCsr', 'workCsr', 'parentRows']
           .forEach((n, i) => { a[n] = rd(490 + i); });
       }
+      if (v >= 9) { // v9: +0x800..+0x834 change-only lists (CutLean) and Sim tiers (TierMs) (docs/122 §14.16)
+        ['listPrintSkips', 'listPrintUs', 'listLots', 'listSame', 'tierMs', 'tier1Sims', 'tier2Sims', 'tier2Stale', 'tier1Body', 'tier2Body',
+          'tier1BodyUs', 'tier2BodyUs', 'tierClassUs', 'ageRuns']
+          .forEach((n, i) => { a[n] = rd(512 + i); });
+      }
       r.autshadow = a;
     }
     return r;
