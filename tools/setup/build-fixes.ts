@@ -102,6 +102,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenFallbackFinish value="False" />
     <kPosturePopCycle value="False" />
     <kOverwatchIgnoreStuckProbes value="True" />
+    <kSeasonImposter value="False" />
+    <kSeasonImposterCold value="False" />
+    <kPreferredService value="False" />
+    <kSocialWorkerOnLot value="False" />
+    <kEaNullGuards value="False" />
+    <kShowStageThrowables value="False" />
+    <kFirePitChair value="False" />
   </Current_Tuning>
 </base>
 `;
