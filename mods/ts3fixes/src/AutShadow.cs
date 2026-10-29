@@ -536,21 +536,40 @@ namespace Ts3Fixes
             }
             bool[] hit = new bool[AutShadowLists.Slots.Length];
             List<string> log = new List<string>();
-            PatchCounters()[126] = AutShadowCore.OverrideCensus(mod.ToArray(), delegate(Type t) { return t != null && isMod.ContainsKey(t.Assembly); },
-                AutShadowLists.Slots, hit, log);
+            int exempt;
+            Type[] modTypes = mod.ToArray();
+            // docs/122 §14.13: definition-receiver slots are covered by the exact-type check (mono-cost4: NRaas' own
+            // BaseDefinition implementing InteractionDefinition.Test skipped all 12 v0 definitions); subclasses skip instead
+            PatchCounters()[126] = AutShadowCore.OverrideCensus(modTypes, delegate(Type t) { return t != null && isMod.ContainsKey(t.Assembly); },
+                AutShadowLists.Slots, hit, log, AutShadowCore.OnScoredDefinition, out exempt);
             for (int i = 0; i < log.Count && i < 10; i++) AppliedLog().Add("AutShadow: mod guard G-M5: " + log[i]);
+            if (exempt > 0) AppliedLog().Add("AutShadow: G-M5: " + exempt + " mod overrides of definition slots covered by the exact-type check (not skipped)");
+            Type[] owners = new Type[AutShadowLists.Owners.Length];
+            foreach (KeyValuePair<Type, int> e in sDefIndex)
+            {
+                int o = Array.IndexOf(AutShadowLists.Owners, kDefNames[e.Value]);
+                if (o >= 0) owners[o] = e.Key;
+            }
+            bool[] derived = new bool[owners.Length];
+            List<string> dlog = new List<string>();
+            AutShadowCore.DerivedOwners(modTypes, owners, derived, dlog);
             Array.Clear(sImplGuardHit, 0, sImplGuardHit.Length);
             for (int o = 0; o < AutShadowLists.Owners.Length; o++)
             {
                 bool any = false;
                 foreach (string s in AutShadowLists.OwnerSlots[o].Split(','))
                     if (s.Length > 0 && hit[int.Parse(s)]) any = true;
+                if (derived[o])
+                {
+                    foreach (string l in dlog) if (l.StartsWith(AutShadowLists.Owners[o] + " ")) AppliedLog().Add("AutShadow: G-M5 skips " + l);
+                    any = true;
+                }
+                else if (any) AppliedLog().Add("AutShadow: G-M5 skips " + AutShadowLists.Owners[o] + " (overridden closure slot)");
                 if (!any) continue;
                 int k = Array.IndexOf(kDefNames, AutShadowLists.Owners[o]), m = -1;
                 for (int i = 0; i < kImpl.Length; i++) if (kImpl[i].FullName == AutShadowLists.Owners[o]) m = i;
                 if (k >= 0) sDefGuardHit[k] = true;
                 if (m >= 0) sImplGuardHit[m] = true;
-                AppliedLog().Add("AutShadow: G-M5 skips " + AutShadowLists.Owners[o]);
             }
         }
 
