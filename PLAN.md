@@ -22,7 +22,7 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 **v0.2.0 published 2026-10-28 ~20:40 PHT** (public PR #74 + #75, tag v0.2.0 on 98e2e5d7; assets ts3native-v0.2.0.zip = asi 0.36.105 + release ini, ts3fixes.package = rel020 5692b8c9). Night 10-28: release metrics (3x15 min per town + 45 min IP soak), v0.1.5 compare (worktree ../s3m-v015: delete its game-copy/probe-out junctions before removing it), SV 45 min soak; then update the CHANGELOG / release-notes numbers (SV >= 300 ms 4.3 -> 5.8 is one v0.1.5 load vs 4, +20% sim speed; check with the 3-vs-3). publish-public.ts bug: after a re-tag it watches the old failed run of the same tag name.
 
-**v0.2.4 published 2026-10-29 ~08:30 PHT** (family picker Play hang since v0.2.0: ts3fixes world-load loops were `Sims3.Gameplay.OneShotFunctionTask`s, counted in `UIManager.TaskCount`, and EA single tasks (picker/import/university Play, Edit Town lot place) run only at count 1; all ts3fixes tasks now `LoopTask`, `TaskCountHook` logs changes; commit c6fd29c3, asi unchanged 0.36.105). Open: player confirmation of the real arrow click, Edit Town lot move check.
+**v0.2.4 published 2026-10-29 ~08:30 PHT** (family picker Play hang since v0.2.0: ts3fixes world-load loops were `Sims3.Gameplay.OneShotFunctionTask`s, counted in `UIManager.TaskCount`, and EA single tasks (picker/import/university Play, Edit Town lot place) run only at count 1; all ts3fixes tasks now `LoopTask`, `TaskCountHook` logs changes; commit c6fd29c3, asi unchanged 0.36.105). Confirmed working by a player 2026-10-29 (real arrow click).
 
 ## HANDOFF 2026-10-27 ~16:00 PHT: tonight's runs + where things stand (read first)
 
