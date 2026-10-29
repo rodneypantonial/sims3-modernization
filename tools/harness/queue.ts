@@ -319,13 +319,29 @@ export const fixesApplied = (applied: unknown): string[] => (Array.isArray(appli
 
 // shadow jobs ([AutShadow] Enabled=1 and the autshadow switch on): a job without cuts or snapshot entries, or with ts3fixes
 // "off for the session", measured nothing (mono-cost2 2026-10-29: four shadow jobs PASSED with cuts 0 entries 0, docs/67)
-export function shadowFails(ini: Record<string, unknown>, fixesOn: string | undefined, c0: any, c1: any, applied: string[]): string[] {
+// Mode R (AutShadow.Mode 1, docs/122 §14.13): also FAIL when ts3fixes compared 0 pairs (autshadow_a0..a3 deltas from the
+// row's fixActivity counters; none present = 0) or the worker spent implausibly little per run (< max(50 us, 2% of the
+// reference per run) with reference runs): mono-cost4 ip-autshadow-r "passed" with a5 953, worker 14 us per run
+export function shadowFails(ini: Record<string, unknown>, fixesOn: string | undefined, c0: any, c1: any, applied: string[],
+  fix?: Record<string, { before?: number; after?: number }>): string[] {
   if (!Number(ini['AutShadow.Enabled']) || !/\bautshadow\b/.test(fixesOn ?? '')) return [];
   const out: string[] = [], a = c1?.autshadow ?? {};
   const cuts = Number(a.cuts ?? 0) - Number(c0?.autshadow?.cuts ?? 0), entries = Number(a.entries ?? 0);
   if (!(cuts > 0) || !(entries > 0)) out.push(`[AutShadow] no data: cuts ${cuts}, entries ${entries}`);
   const off = applied.find(l => /^AutShadow: off for the session/.test(l));
   if (off) out.push(off);
+  if (Number(ini['AutShadow.Mode']) === 1) {
+    const dv = (k: string) => Number(fix?.[k]?.after ?? 0) - Number(fix?.[k]?.before ?? 0);
+    const cls = Object.keys(fix ?? {}).filter(k => /^autshadow_a[0-3]$/.test(k));
+    const cmp = cls.reduce((sum, k) => sum + dv(k), 0);
+    if (!(cmp > 0)) out.push(`[AutShadow] Mode R void: ${cmp} compared pairs (${cls.length ? cls.join('+') : 'no autshadow_a0..a3 counters'}; a4 ${dv('autshadow_a4')}, a5 ${dv('autshadow_a5')})`);
+    const n = (k: string) => Number(a[k] ?? 0) - Number(c0?.autshadow?.[k] ?? 0);
+    const refRuns = n('refRuns'), workRuns = n('workRuns');
+    if (refRuns > 0) {
+      const refPer = n('refUs') / refRuns, workPer = workRuns > 0 ? n('workUs') / workRuns : 0, floor = Math.max(50, 0.02 * refPer);
+      if (workPer < floor) out.push(`[AutShadow] Mode R void: worker ${workPer.toFixed(1)} us per run (${workRuns} runs) < ${floor.toFixed(0)} us (reference ${refPer.toFixed(0)} us per run; overrun ${n('overrun')}, overrunIdle ${n('overrunIdle')})`);
+    }
+  }
   return out;
 }
 
@@ -1104,6 +1120,15 @@ if (values['self-check']) {
     assert.deepEqual(shadowFails(on, 'x,autshadow', { autshadow: { cuts: 0 } }, { autshadow: { cuts: 0, entries: 0 } }, ['AutShadow: off for the session: L3 klass self-check failed']),
       ['[AutShadow] no data: cuts 0, entries 0', 'AutShadow: off for the session: L3 klass self-check failed']);
     assert.deepEqual(shadowFails(on, 'autshadow', { autshadow: { cuts: 5 } }, { autshadow: { cuts: 5, entries: 10 } }, []), ['[AutShadow] no data: cuts 0, entries 10']);
+    // Mode R: mono-cost4 ip-autshadow-r (a5 953, worker 13485 us over 953 runs, reference 2208084 us) fails twice
+    const r1 = { ...on, 'AutShadow.Mode': 1 }, z = { before: 0, after: 0 };
+    const ip4 = { autshadow: { cuts: 953, entries: 1024, refRuns: 953, refUs: 2_208_084, workRuns: 953, workUs: 13_485, overrun: 953, overrunIdle: 953 } };
+    const f4 = shadowFails(r1, 'autshadow', {}, ip4, [], { autshadow_a0: z, autshadow_a1: z, autshadow_a2: z, autshadow_a3: z, autshadow_a5: { before: 0, after: 953 } });
+    assert.equal(f4.length, 2); assert.match(f4[0], /Mode R void: 0 compared pairs .*a5 953/); assert.match(f4[1], /worker 14\.2 us per run \(953 runs\) < 50 us/);
+    assert.match(shadowFails(r1, 'autshadow', {}, ip4, [])[0], /no autshadow_a0\.\.a3 counters/);
+    const okR = { autshadow: { ...ip4.autshadow, workUs: 953 * 2000, overrun: 3 } };
+    assert.deepEqual(shadowFails(r1, 'autshadow', {}, okR, [], { autshadow_a0: { before: 0, after: 4000 }, autshadow_a3: z }), []);
+    assert.deepEqual(shadowFails(on, 'autshadow', {}, ip4, []), []);  // Mode 0: no compare rule
   }
   assert.equal(g11Gate('Baseline-IP', 31.2), 'G11 go (IP needs >= 30 ms/s)');
   assert.equal(g11Gate('Baseline-IP.sims3', 29), 'G11 stop (IP needs >= 30 ms/s)');
@@ -2091,7 +2116,7 @@ for (const [n, j] of jobs.entries()) {
     if (c1?.autshadow || /\baut/.test(j.run.profile?.fixesOn ?? '')) {
       row.fixesApplied = fixesApplied((await agent('patches'))?.result?.applied);
       log(`${j.id}: ts3fixes.applied: ${row.fixesApplied.join(' | ') || '(no AutShadow/AutLedger or refused-patch lines)'}`);
-      for (const f of shadowFails(rowIni(j), j.run.profile?.fixesOn, c0, c1, row.fixesApplied)) { row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f; }
+      for (const f of shadowFails(rowIni(j), j.run.profile?.fixesOn, c0, c1, row.fixesApplied, row.fixActivity?.counters)) { row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f; }
     }
     row.counters ={ before: pickCounters(c0, sections), after: pickCounters(c1, sections) };
     row.counters.delta = delta(row.counters.before, row.counters.after);

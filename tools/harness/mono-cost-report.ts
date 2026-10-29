@@ -1,15 +1,16 @@
 // Mono cost report (PLAN.md "Mono goal 2026-10-29"; queue tools/harness/queues/mono-cost.json): per run, what the Mono script
 // engine costs the sim thread, and with [MonoThread] / [AutShadow] on, what the worker and the shadow scorer add. Reads only.
-//   node tools/harness/mono-cost-report.ts [probe-out/queue/<queue>-<date>.jsonl | <tag> ...] [--minutes 10]
-//     default: the newest probe-out/queue/mono-cost-*.jsonl; a bare tag reads probe-out/queue/<tag>-native.json (no ts3fixes
-//     counters) and assumes --minutes for the window
+//   node tools/harness/mono-cost-report.ts [probe-out/queue/<queue>-<date>.jsonl | <tag> ...] [--tag <family>] [--minutes 10]
+//     default: every probe-out/queue/mono-cost*-<date>.jsonl family (mono-cost, mono-cost2, ... mono-cost5, later ones), the
+//     newest row per job id (a rerun counts for its job); --tag mono-cost5 keeps one family. A bare tag reads
+//     probe-out/queue/<tag>-native.json (no ts3fixes counters) and assumes --minutes for the window
 //   node tools/harness/mono-cost-report.ts --self-check
 // Sources: sim-budget-report.ts analyze() on the profile files (Mono bucket, managed-sample owners, GC); the queue's /native
 // dump {before, after}: ts3native_mtprobe (v4) and ts3native_autshadow (v5) deltas over the play window; ts3fixes autshadow_a0..a5
 // (Mode R classes, docs/122 §5) from the queue row's fixActivity. Counter rates use the profile length as the window [inferred
 // window]: /native has no clock. Set TS3_REPO=<main checkout> when running from a git worktree.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyze, load, type Run } from './sim-budget-report.ts';
@@ -17,6 +18,12 @@ import { analyze, load, type Run } from './sim-budget-report.ts';
 const ROOT = process.env.TS3_REPO ?? join(import.meta.dirname, '..', '..');
 const QUEUE = join(ROOT, 'probe-out', 'queue');
 export const STOP_MS = 5; // PLAN.md stop rule: the shadow worker alone adds >= ~5 ms/s of sim cost -> no apply step
+// [measured, selftest] docs/30 §15: uncontended P3 lock entry, gate on minus gate off (runs: 68.4, 54.9, 69.8, 68.3 ns);
+// per entry in game [inferred]: the same order, not measured
+export const LOCK_ENTRY_NS = 68;
+// [measured, selftest] TestAutShadow: sim-thread IC call through a guard thunk minus the direct call (+17.1 ns); memo ICs
+// (AsCallEntry) cost more and are counted the same [inferred lower bound]
+export const GUARD_NS = 17;
 
 type Budget = ReturnType<typeof analyze>;
 export type Input = { tag: string; minutes: number; budget?: Budget; budgetWhy?: string; native?: { before?: any; after?: any };
@@ -57,26 +64,31 @@ export function costLines(i: Input): string[] {
     L.push(`- [MonoThread] p3Sites ${mt.p3Sites}, p4Ready ${mt.p4Ready}, locking ${mt.locking}, workerState ${mt.workerState}; tripwires lockOverflow ${mt.lockOverflow}, workerCtxSet ${mt.workerCtxSet}, n2mOverflow ${mt.n2mOverflow}, lockStale ${mt.lockStale ?? NA}`);
     L.push(`- worker busy: ${worker ? perS(runUs) : NA} [measured], ${d(N, 'mtprobe', 'workerJobs') ?? NA} jobs, ${d(N, 'mtprobe', 'workerExceptions') ?? NA} exceptions`);
     L.push(`- GC lock (covers the hooked GC/alloc entries): waits ${perS(waitUs)} [measured, every thread], ${d(N, 'mtprobe', 'lockWaits') ?? NA} waits, max ${mt.lockMaxWaitUs} us; entries ${calls ?? NA} (worker ${callsW ?? NA})`);
+    if (calls !== undefined) L.push(`- GC lock uncontended entries: ${f1(calls / secs / 1000)}k/s x ${LOCK_ENTRY_NS} ns = ${perS(calls * LOCK_ENTRY_NS / 1000)} [inferred: measured entries x selftest ns, docs/30 §15]${mt.version >= 5 ? `; lazy gate ${mt.lazyGate ? 'on' : 'off'}, on ${d(N, 'mtprobe', 'lazyOn') ?? NA}, off ${d(N, 'mtprobe', 'lazyOff') ?? NA}` : ''}`);
   }
   // 4. [AutShadow]
   const as = N?.after?.autshadow;
   const req = d(N, 'autshadow', 'req'), cutUs = d(N, 'autshadow', 'cutUs'), cutReq = d(N, 'autshadow', 'cutReq');
+  const guard = d(N, 'autshadow', 'guardSim');
   if (!as || !(as.mode >= 0 && (req ?? 0) + (d(N, 'autshadow', 'cuts') ?? 0) > 0)) L.push(`- [AutShadow]: ${NA} (${!as ? 'no autshadow block' : as.mode < 0 ? 'mode -1: no Simulate slot stub' : 'no requests or cuts'})`);
   else {
     const runs = d(N, 'autshadow', 'workRuns');
     L.push(`- [AutShadow] mode ${as.mode}, cut site ${as.cutSite}: cut + snapshot ${perS(cutUs)} [measured], ${cutReq ?? NA} request cuts, avg ${cutReq ? f1((cutUs ?? 0) / cutReq) : NA} us, max ${as.cutMaxUs} us, last snapshot ${as.snapBytes} B`,
-      `- reference re-score on the sim (Mode R test cost, not paid by an apply step): ${perS(d(N, 'autshadow', 'refUs'))} [measured]; worker scoring ${perS(d(N, 'autshadow', 'workUs'))} [measured]`);
+      `- reference re-score on the sim (Mode R test cost, not paid by an apply step): ${perS(d(N, 'autshadow', 'refUs'))} [measured]; worker scoring ${perS(d(N, 'autshadow', 'workUs'))} [measured]${as.version >= 6 ? `; window waits ${d(N, 'autshadow', 'windowWaits') ?? NA}, ${perS(d(N, 'autshadow', 'windowWaitUs'))} (WindowWaitUs test cost) [measured]` : ''}`,
+      `- guard thunks on the sim: ${guard === undefined ? NA : `${f1(guard / secs / 1000)}k calls/s x ${GUARD_NS} ns = ${perS(guard * GUARD_NS / 1000)}`} [inferred: measured calls x selftest ns]`);
     const a = [0, 1, 2, 3, 4, 5].map(k => fx(i, `autshadow_a${k}`));
     const cmp = a.slice(0, 4).every(x => x !== undefined) ? a.slice(0, 4).reduce((s, x) => s! + x!, 0)! : undefined;
     const fell = a[4] !== undefined && a[5] !== undefined ? a[4]! + a[5]! : undefined;
     L.push(`- jobs: posted ${req ?? NA}, Begin busy ${d(N, 'autshadow', 'busy') ?? NA}, worker runs ${runs ?? NA}, compared ${cmp ?? NA}, fell back ${fell ?? NA} (aborted/skipped ${a[4] ?? NA}, overrun/epoch ${a[5] ?? NA}; native abortTotal ${d(N, 'autshadow', 'abortTotal') ?? NA}, overrun ${d(N, 'autshadow', 'overrun') ?? NA}, noWorker ${d(N, 'autshadow', 'noWorker') ?? NA}) [measured]`);
     L.push(`- Mode R match rate: ${as.mode === 1 && cmp ? `${(a[0]! * 100 / cmp).toFixed(1)}% bit-equal (A0 ${a[0]} of ${cmp}; A1 ${a[1]}, A2 ${a[2]}, A3 ${a[3]}; A2/A3 must be 0)` : NA} [measured]`);
   }
-  // stop rule: sim-side cost of the worker path = cut + snapshot + GC lock waits (all threads: conservative); the Mode R
-  // reference and the uncontended lock entry cost are left out [inferred small for the latter]
+  // stop rule: sim-side cost of the worker path = cut + snapshot + GC lock waits (all threads: conservative) [measured] +
+  // uncontended lock entries x LOCK_ENTRY_NS + sim guard calls x GUARD_NS [inferred]; the Mode R reference and the
+  // WindowWaitUs wait are test costs and stay out
   if (worker || as?.mode >= 1) {
-    const x = (cutUs ?? 0) / 1000 / secs + (waitUs ?? 0) / 1000 / secs;
-    L.push(`- worker adds ${f1(x)} ms/s to the sim (stop rule: >= ${STOP_MS}) [measured: cut ${cutUs === undefined ? NA : 'yes'} + GC lock waits ${waitUs === undefined ? NA : 'yes'}; uncontended lock entries and Mode R reference left out]${x >= STOP_MS ? ' STOP' : ''}`);
+    const meas = (cutUs ?? 0) / 1000 / secs + (waitUs ?? 0) / 1000 / secs;
+    const inf = ((calls ?? 0) * LOCK_ENTRY_NS + (guard ?? 0) * GUARD_NS) / 1e6 / secs, x = meas + inf;
+    L.push(`- worker adds ${f1(x)} ms/s to the sim (stop rule: >= ${STOP_MS}): ${f1(meas)} [measured: cut ${cutUs === undefined ? NA : 'yes'} + GC lock waits ${waitUs === undefined ? NA : 'yes'}] + ${f1(inf)} [inferred: lock entries ${calls === undefined ? NA : `x ${LOCK_ENTRY_NS} ns`} + guard calls ${guard === undefined ? NA : `x ${GUARD_NS} ns`}]; Mode R reference and window waits left out${x >= STOP_MS ? ' STOP' : ''}`);
   }
   return L;
 }
@@ -86,10 +98,23 @@ function withBudget(i: Input): Input {
   try { return { ...i, budget: analyze(load(i.tag)) }; } catch (e) { return { ...i, budgetWhy: String((e as Error).message ?? e) }; }
 }
 const readJson = (f?: string) => f && existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : undefined;
+const rowInput = (r: any, minutes: number) => withBudget({ tag: r.profileTag, minutes: r.run?.profile?.minutes ?? minutes,
+  native: readJson(r.nativeDump) ?? readJson(join(QUEUE, `${r.profileTag}-native.json`)), fix: r.fixActivity?.counters });
 export function inputs(arg: string, minutes: number): Input[] {
-  if (arg.endsWith('.jsonl')) return jsonl(arg).filter(r => r.profileTag).map(r => withBudget({ tag: r.profileTag, minutes: r.run?.profile?.minutes ?? minutes,
-    native: readJson(r.nativeDump) ?? readJson(join(QUEUE, `${r.profileTag}-native.json`)), fix: r.fixActivity?.counters }));
+  if (arg.endsWith('.jsonl')) return jsonl(arg).filter(r => r.profileTag).map(r => rowInput(r, minutes));
   return [withBudget({ tag: arg, minutes, native: readJson(join(QUEUE, `${arg}-native.json`)) })];
+}
+// queue files of every mono-cost family (mono-cost-<date>.jsonl, mono-cost2-..., later ones); family = the part before the date
+export const FAMILY_RE = /^(mono-cost\d*)-(\d{4}-\d\d-\d\d)\.jsonl$/;
+// newest row per job id (a rerun counts for the job it reruns), optionally one family; rows sorted by job start time
+export function newestPerJob(rows: any[], family?: string): any[] {
+  const best = new Map<string, any>();
+  for (const r of rows) {
+    if (!r?.profileTag || (family && (r.queue ?? '') !== family)) continue;
+    const id = String(r.rerunOf ?? r.job), o = best.get(id);
+    if (!o || String(r.time) > String(o.time)) best.set(id, r);
+  }
+  return [...best.values()].sort((a, b) => String(a.time) < String(b.time) ? -1 : 1);
 }
 
 function selfCheck() {
@@ -116,7 +141,23 @@ function selfCheck() {
   assert.match(out, /reference re-score .*: 5\.0 ms\/s/);
   assert.match(out, /posted 500, .*compared 300, fell back 100/);
   assert.match(out, /Mode R match rate: 99\.0% bit-equal/);
-  assert.match(out, /worker adds 5\.0 ms\/s to the sim \(stop rule: >= 5\).* STOP$/m);
+  // 1000 entries x 68 ns, no guard calls: inferred 0.0; measured 5.0 -> STOP
+  assert.match(out, /worker adds 5\.0 ms\/s to the sim \(stop rule: >= 5\): 5\.0 \[measured.* \+ 0\.0 \[inferred.* STOP$/m);
+  // 580k entries/s x 68 ns = 39.4 ms/s, 100k guard calls/s x 17 ns = 1.7 ms/s (inferred); window waits 120 ms / 600 s
+  const busy = { before: native.before, after: { ...native.after, mtprobe: { ...native.after.mtprobe, version: 5, lazyGate: 0, lazyOn: 0, lazyOff: 0, lockedCalls: 580_000 * 600 },
+    autshadow: { ...native.after.autshadow, version: 6, guardSim: 100_000 * 600, windowWaits: 40, windowWaitUs: 120_000 } } };
+  const out2 = costLines({ tag: 'z', minutes: 10, native: busy, fix }).join('\n');
+  assert.match(out2, /GC lock uncontended entries: 580\.0k\/s x 68 ns = 39\.4 ms\/s \[inferred.*lazy gate off/);
+  assert.match(out2, /guard thunks on the sim: 100\.0k calls\/s x 17 ns = 1\.7 ms\/s \[inferred/);
+  assert.match(out2, /window waits 40, 0\.2 ms\/s/);
+  assert.match(out2, /worker adds 46\.1 ms\/s .*: 5\.0 \[measured.* \+ 41\.1 \[inferred/);
+  // newest row per job id across families; a rerun replaces its job; --tag keeps one family; rows without a profile skipped
+  const rows = [{ queue: 'mono-cost3', job: 'ip-r', profileTag: 'a', time: '2026-10-29T01:00:00Z' }, { queue: 'mono-cost4', job: 'ip-r', profileTag: 'b', time: '2026-10-29T02:00:00Z' },
+    { queue: 'mono-cost4', job: 'ip-r-rerun', rerunOf: 'ip-r', profileTag: 'c', time: '2026-10-29T03:00:00Z' }, { queue: 'mono-cost', job: 'bp-gates', profileTag: 'd', time: '2026-10-29T00:00:00Z' },
+    { queue: 'mono-cost4', job: 'x', time: '2026-10-29T04:00:00Z' }];
+  assert.deepEqual(newestPerJob(rows).map(r => r.profileTag), ['d', 'c']);
+  assert.deepEqual(newestPerJob(rows, 'mono-cost3').map(r => r.profileTag), ['a']);
+  assert.ok(FAMILY_RE.test('mono-cost-2026-10-29.jsonl') && FAMILY_RE.test('mono-cost12-2026-11-01.jsonl') && !FAMILY_RE.test('mono-cost4-2026-10-29-ip-r-native.json') && !FAMILY_RE.test('mono-ledger-2026-10-29.jsonl'));
   // absent counters print n/a, never a number; no worker = no stop-rule line
   const bare = costLines({ tag: 'x', minutes: 10, budgetWhy: 'no x-<secs>-seconds.csv' }).join('\n');
   assert.match(bare, /Mono interpreter: n\/a; GC: n\/a/); assert.match(bare, /\[MonoThread\]: n\/a/); assert.match(bare, /\[AutShadow\]: n\/a/);
@@ -132,12 +173,15 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   if (args.includes('--self-check')) selfCheck();
   else {
     const mi = args.indexOf('--minutes'), minutes = mi >= 0 ? Number(args[mi + 1]) : 10;
-    let files = args.filter((a, k) => !a.startsWith('--') && !(mi >= 0 && k === mi + 1));
-    if (!files.length) {
-      const q = existsSync(QUEUE) ? readdirSync(QUEUE).filter(f => /^mono-cost-\d{4}-\d\d-\d\d\.jsonl$/.test(f)).map(f => join(QUEUE, f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs) : [];
-      if (!q.length) { console.error(`no mono-cost-*.jsonl in ${QUEUE} (run tools/harness/queues/mono-cost.json, or pass a jsonl or tags)`); process.exit(2); }
-      files = [q[0]];
+    const ti = args.indexOf('--tag'), family = ti >= 0 ? args[ti + 1] : undefined;
+    const files = args.filter((a, k) => !a.startsWith('--') && !(mi >= 0 && k === mi + 1) && !(ti >= 0 && k === ti + 1));
+    let ins: Input[];
+    if (files.length) ins = files.flatMap(a => inputs(a, minutes));
+    else {
+      const q = existsSync(QUEUE) ? readdirSync(QUEUE).filter(f => FAMILY_RE.test(f) && (!family || FAMILY_RE.exec(f)![1] === family)).map(f => join(QUEUE, f)) : [];
+      if (!q.length) { console.error(`no ${family ?? 'mono-cost*'}-<date>.jsonl in ${QUEUE} (run a tools/harness/queues/mono-cost*.json, or pass a jsonl or tags)`); process.exit(2); }
+      ins = newestPerJob(q.flatMap(jsonl), family).map(r => rowInput(r, minutes));
     }
-    console.log(files.flatMap(a => inputs(a, minutes)).map(i => costLines(i).join('\n')).join('\n\n'));
+    console.log(ins.map(i => costLines(i).join('\n')).join('\n\n'));
   }
 }
