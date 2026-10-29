@@ -99,7 +99,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 341-347 | reserved (ufbd-trip, `fixes-341`) | docs/202 §3.6.4 unseenfbtrip / unseenfbtriphold: mod lot-trip subclass runs/shortcuts/no spot, trip holds done/given up, colour refusals, no yield |
 | 348-353 | `UnseenFallbackLoop.cs`, `unseenfbloopdet` / `unseenfbloopbreak` (`fixes-348`) | docs/202 §5.7 E: loops flagged, Sim fixes, lot fixes finished, lot fixes stopped (scope), lot steps, breaks refused (Sim seen) |
 | 363-370 | `UnseenFallbackFinish.cs`, `unseenfbfinish` (`fixes-363`) | docs/202 §3.4.2 finish the walk: holds claimed, walks finished (`unseenfbfinish_shortcuts`), not placed (`_no_spot`), given up (`_cancelled`), flagged, not flagged for the end (`_rj_end`), not flagged for the route or Sim (`_rj_route`), longest hold sim-minutes |
-| **371+** | next free | reserve here  |
+| 371-372 | `UnseenFallback.cs` `UfHeld` / `PosturePop.cs` `posturepopcycle` (`fixes-371`) | issue #89: posture chains that did not end within 16 postures (`posture_chain_loops`, held), pops sent down the setter's unwind (`posturepopcycle_unwinds`) |
+| **373+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

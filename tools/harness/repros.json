@@ -35598,5 +35598,36 @@
         "note": "PlayWithTravelHousehold on the first dorm; polled until live with the household"
       }
     ]
+  },
+  {
+    "id": "posture-pop-loop-check",
+    "bug": "issue #89: EA Sim.set_Posture takes its Compatible branch on a pop (new posture = current.PreviousPosture), so the two postures point at each other; every later Posture.Satisfies on that Sim recurses to StackOverflowException (reported: a Sim who entered a car while carrying a toddler, then a second vehicle posture, then a reset or GetOut). ts3fixes UfHeld walked that chain through Satisfies (GoHomeHook -> ... -> RouteBackoffHook.ReplanFromPoint -> UfPlan -> UfPlanBody -> UfWhy -> UfHeld)",
+    "fix": "ts3fixes UfHeld walks the chain itself, bounded at 16 postures, a longer chain = held (counter 371 posture_chain_loops, always on); switch posturepopcycle (default off): such a pop runs the setter's unwind instead (counter 372 posturepopcycle_unwinds, PosturePop.cs)",
+    "save": "Baseline-IP",
+    "note": "STATIC ONLY (2026-10-29): no agent action builds the looped chain (needs a toddler carried into a car, a second vehicle posture and a pop); the cause is verified in the decompiled setter, the reported path is the issue's stack. This entry is the read-only check the reporter proposed: run it in any natural or soak job (or after a family car trip) and read 'looped'. Offline: tools/selftest/unseenfb (posture chain model: loop without the guard, none with it, bounded walk).",
+    "expect": "posture_chain_check: looped empty and deepest small (< 8); with posturepopcycle off a looped Sim shows posture_chain_loops > 0 in patches and no StackOverflowException from UfHeld; with it on posturepopcycle_unwinds counts the pops it rerouted and looped stays empty",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "posturepopcycle": true
+        },
+        "waitS": 1,
+        "note": "the setter fix on for the rest of the job (its pops show as posturepopcycle_unwinds)"
+      },
+      {
+        "cmd": "posture_chain_check",
+        "waitS": 1,
+        "note": "read-only: Sims whose PreviousPosture chain does not end within 16 postures"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "posturepopcycle": false
+        }
+      }
+    ]
   }
 ]
