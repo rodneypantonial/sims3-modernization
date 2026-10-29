@@ -1067,6 +1067,26 @@
       "what": "UnseenFallback Sites Build/Buy window: poll watch of world+0x97B (0.36.117)",
       "at": "2026-10-29T15:37:05.978Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-391",
+      "kind": "ledger",
+      "from": 391,
+      "to": 391,
+      "by": "sims-3-modernization",
+      "what": "AutShadow list kinds, lot-vector prints, tier triggers, shared cut, gardening A2 (0.36.116)",
+      "at": "2026-10-29T15:40:02.293Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-392",
+      "kind": "ledger",
+      "from": 392,
+      "to": 392,
+      "by": "agent-issue98-99",
+      "what": "docs/67 §26-27: issues #98/#99 contributor crashes (ConformToRouteController actor, thumbnail pose buffer)",
+      "at": "2026-10-29T23:49:50.752Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

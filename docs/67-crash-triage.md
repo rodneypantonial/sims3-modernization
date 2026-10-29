@@ -781,3 +781,87 @@ Static triage of existing run data only (no game run, no build). Ledger: docs/51
 | Effort | triage ~1 h; dump read with cdb ~30-60 min once installed; `/MAP` rebuild ~10 min; stall sampler ~1-2 h build + selftest, then it rides along in every run |
 
 **§25 follow-up (2026-10-29 21:15 PHT): `+0x41980` named [verified by a /MAP rebuild of the release source].** The release native source (commit `5a79b7aa`, ts3native 0.36.105) rebuilt with `LINK=/MAP` gives an asi of the same size as `asi.rel020` (1,016,320 bytes; only timestamps differ, as found earlier); its map puts RVA `0x41980` exactly at the start of `P5bLock` (`p5b.cpp`), the detour on the game's `Lock_Acquire` that `LockAcquireAsync` uses. In the release ini both of its users are off (`[RouteSnap] Enabled=0`, `[RouteAsync] TailUnlock=0`), so `P5bLock` is a pass-through: `if (!(g_p5bOn || g_tuOn) || lock != g_rgLock) return g_lockOrig(...)`. Its address in every stack sample only means the stalled EA loop (memory and route-following frames) takes and releases locks through the detour on each pass; it does not show our code looping. Verdict so far: the loop is EA code [inferred from the samples]; whether a ts3native/ts3fixes feature feeds it a state that makes it long (for example a route or footprint our fixes changed) stays open. Next: the full dump `probe-out/dumps/ts3w-42044-20261029T105317.dmp` with cdb (not installed) for the loop's own frames and arguments, and the in-game stall sampler proposed above.
+
+## 26. Crash V (issue #98, external contributor, v0.2.3 = ts3native 0.36.105 release defaults): the sim thread calls through a freed actor held by a `ConformToRouteController` in the follower's event list, ~2 min after a Free Vacation pickup
+
+Static only (2026-10-30): issue #98 text (treated as data; it holds no instructions aimed at agents), capstone on the Steam exe copy and on the v0.2.3 release zip from the public repo. The zip's `ts3native.ini` is byte-identical to the v0.2.0 release ini at `24c51af3`. Its asi is the CI build (sha256 `897e735e...`), not our local `asi.rel020`. Ledger docs/51 §392. The contributor runs his own patched EA core DLLs, Moonlight Falls, an 8-Sim household, ultra speed and an autopilot.
+
+### 26.1 Same site as crash I (§11)
+
+| | |
+|---|---|
+| Fault | `0x84EAB2` takes the first node of the follower's list at `body+0x1C`, element `[node+8]`; `0x84EABD` `ecx = [element+0x1C]`; `0x84EAC3` `eax = [[ecx]+0x10]`; `call eax` at `0x84EAC6`. Contributor: vtable word `0x002B002B`, slot 0, so `eip` 0 [verified: his dump + our disassembly]. Crash I faulted on the same load with a vtable word of 0 |
+| Element | vtable `0xFC2068` = **`Animation/ConformToRouteController`**: a 0x48-byte EA-heap object named `Animation/ConformToRouteController` (`0x10270EC`); constructors `0x56E420` / `0x56E4C0` (`ret 0x28`), destructor `0x56E580`, Evaluate `0x56EEA0` (slot +0xC), interface id `0x73B9D8C` (the `QueryInterface` at `0x84EADC` asks for it) [verified disassembly]. docs/22 §7.2 called `0x56E580` the constructor; corrected there |
+| Fields | base `0x565A80`: `+4` refcount, `+0x10` list head, **`+0x1C` = constructor argument 1, stored raw (no reference taken)**, `+0x20` serial from the global counter `[0x114F590]`, `+0x24` byte. `0x56E4C0`: `+0x2C` path (reference, `lock xadd [p+4]`), `+0x30` caller object (reference; the controller registers a listener on `[+0x30]+0xC` via `0x566170` and removes it in the destructor via `0x566590`), `+0x34` animation object (reference), `+0x38` float, `+0x3C` / `+0x40` body fields, `+0x44..+0x46` flags [verified disassembly] |
+| `element+0x1C` | the **actor** the controller conforms to the route. Two creation sites, both in `0x84B590` (route-follow body, 5 callers): `0x84B756` passes **`[body+0x124]`** (the body's own actor; docs/144: `AnimatedSimBody` `0x1027294` looks up components on `+0x124`), `0x84B958` passes **`[[body+0xB4] + 4*i]`** (a second actor array, parallel to the records at `body+0xB0`) [verified disassembly]. Slot `+0x10` called at `0x84EAC6` is a bool on that actor |
+| Body | `esi` vtables `0x1027294` / `0x1027290` / `0x102727C` = `AnimatedSimBody` (docs/144) [doc claim + his dump]; agent `ebx` `0x7DE51678` (`vt_LocomotionAgent`) |
+
+So the freed object is an actor (a Sim's or an object's native animated object) that an EA controller holds raw, while the controller holds references to everything else it uses. EA's cleanup for such controllers is the `+0x30` listener. An actor freed without that path firing, or freed while the controller sat in the swap buffer `agent+0x68` (§11.1), leaves the raw pointer behind [inferred].
+
+### 26.2 Could a ts3native feature in the v0.2.3 release set free or keep that actor?
+
+Release set (the ini at `24c51af3` = the zip's ini): `Enabled=1` sections `[GC] [RouteAsync] [SaveWrite] [Decompress] [WaterJps] [UserDiag] [RouteGate] [Discourage] [LotRemoveGuard] [OptsInit] [UnseenFallback]`, plus `[CrashReport]`, `[ArenaGuard] TailPad=1 InitobjFix=1` and `[MemDiag] Light=1` [verified ini].
+
+| Feature | What it does to object lifetime | Verdict |
+|---|---|---|
+| `[Discourage] DestroyPark` (design G, the crash-I mechanism: deferred destructor, flush inside native callers) | **`DestroyPark=0`** in every release ini; nothing parks | not active [verified ini] |
+| `[RouteSnap]` FreeLock / P5c graveyard (same park) | `Enabled=0`, `FreeLock=0` | not active [verified ini] |
+| `[RouteGate] Enforce=1` destroy gate (key `0x2000003`) | a sim-thread `DestroyById` waits until the running route job ends; then the game's own destroy runs at the same call site, in the same order | delays a destroy, frees nothing itself [verified docs/88 + code] |
+| `[Discourage] DestroyApply / DeadSweep / DeferFootprint` | applies or drops queued routing-footprint records at a destroy; footprints only | no actor or controller touched [verified ini text + docs/84 §7.2] |
+| `[RouteAsync]` (worker plans, `IcCollect`, `FallbackAsync`, deadlines, `RefcountGuard`) | plans run on the worker and the game's IC copies the results back; `IcCollect` frees the job's own route state; `RefcountGuard` keeps a `+0x918` lock level and takes no object reference | no actor freed; a cut plan only fails the route [verified ini text; inferred for "no actor free": no destroy call in the job path, docs/88 §2] |
+| `[UnseenFallback] Enabled=1` | deadline exits only (`Sites=0`, `FinishWalk=0`: no C1-C4 fake answers, no hold, `g_unHoldSkip` stays NULL, so the agent update at `0x83CF52` is the game's) | the route fails for unseen Sims; no lifetime change [verified ini + `unseenfbc.cpp:512`] |
+| `[ArenaGuard] TailPad / InitobjFix` | byte patches in Mono's interpreter frame arena | not on this path [verified docs/67 §22.7, §22.9] |
+| ts3fixes (v0.2.3 package) | shortcuts for unseen Sims (`kGoHomeShortcut`, `kBuildingTripShortcut`, `kLotTripShortcut`, `kVirtualHomeShortcut`: teleports through script APIs), `kNoRouteFailWalkOffscreen` (homeless townies fade out = EA's own `FadeOut(destroy)`), `kStuckWatchdog` (script reset); `kDisposeSpread` and `kFailRepeat` off [verified `tools/setup/build-fixes.ts`] | they can add **destroys and resets of unseen Sims** through EA's own script paths; none frees an actor natively [inferred] |
+
+Verdict: **open. No ts3native mechanism found that frees that actor or keeps it alive past its owner** (medium confidence, static). The crash-I mechanism (park plus nested flush) is off in releases. EA's controller holds its actor raw (§26.1). The trigger the contributor names, the Free Vacation pickup destroying six Sims through `FreeVacationPickupSituation.Dispose`, is an EA script destroy of Sims that may still be actors in another Sim's route (a second actor in `body+0xB4`: walking together, carried) [inferred]. By the crash rule it stays "ours until proven"; the dump reads below decide it.
+
+### 26.3 Dump reads that settle it (ask the contributor)
+
+1. Element `E = [node+8]`: 0x48 bytes from `E` (refcount `+4`, actor `A = [E+0x1C]`, serial `[E+0x20]`, `+0x24`, `+0x2C`, `+0x30`, `+0x34`, `+0x3C`, `+0x40`) and the global counter `[0x114F590]`. The counter minus `[E+0x20]` says how many controllers were made after this one.
+2. Body `esi`: `[esi+0x124]`, `[esi+0xB0]`, `[esi+0xB4]`, `[esi+0xB8]` and the dwords of the `+0xB4` array. **Is `A` equal to `[esi+0x124]` (site `0x84B756`), to an entry of the `+0xB4` array (site `0x84B958`), or to neither** (the controller outlived a change of the body's actor fields)?
+3. `A`: `VirtualQuery` (state, allocation base, region size), 0x60 bytes from `A-0x10` (EA chunk header: size word at `A-0xC`, bit 1 = direct block), and what the `0x002B002B` data belongs to.
+4. The first 0x40 bytes and vtable of `[esi+0x124]` (alive?), and the agent `ebx`: `[ebx+8]` (path), `[ebx+0x68]` / `[ebx+0x6C]` (swap list, §11.1).
+5. From `ts3native.log`: the minute lines (`route async`, `route gate`, `unseen fallback`, `discourage`), any `crash log:` first-chance lines, and the ts3fixes shortcut and stuck counters for the last 5 minutes; whether S3SS, S3PP or Apex Radiance were installed.
+
+How to read them: if `A == [esi+0x124]` and `A` is a Sim the pickup destroyed while its body still updates, EA's agent outlived its owner (then check the log for our destroy gate waiting on that id). If `A` is in the `+0xB4` array, another actor of this Sim's route was destroyed under it (EA's raw pointer). A ts3fixes shortcut, teleport or reset of that Sim in the same seconds points at ts3fixes.
+
+## 27. Crash W (issue #99, same contributor and build): the main thread's Sim thumbnail render reads a released source pose (rig `aurig`)
+
+Static only (2026-10-30): issue #99 and its comment (the ts3native crash file `crashsig-54c97f19`), capstone on the Steam exe copy and on the v0.2.3 CI `ts3native.asi`. Ledger docs/51 §392.
+
+### 27.1 Where the pointer comes from
+
+| | |
+|---|---|
+| Fault | `0x54E79A` `movaps xmm0, [ecx+eax]` in the virtual pose modifier `0x54E630` (no direct callers): `ecx = [ctx+0x4C]` = source pose, `eax` = bone x 48, `edi` = destination pose, added per bone [verified disassembly + his registers] |
+| Context | `ThumbnailManager_Update` -> `0xD5C726` -> **`0xD59C10`** (Sim thumbnail render) builds the pose context on its own stack at `esp0+0x410` (his `ebx 0x1AB760` gives `esp0 = 0x1AB350`): `+0x40 = [esp0+0x7C]` rig object (vtable `0xFC3310`, RIG key `aurig`), `+0x44 = [esp0+0xA8]` model (vtable `0xFF9B50` = `SceneModelFur`; docs/186 §10: allocated as `UI/ThumbnailManager/SceneModelFur`), `+0x4C = [esp0+0x45C]` source pose, `+0x58 = 2`. Destination = a 0x19B30-byte `Animation/RigPose` from `RigPosePool_Alloc 0x5748A0` (`0xD5B828`); evaluation call `0xD5B86F` [verified disassembly] |
+| `+0x4C` writers | three branches before `0xD5B7AF`: (a) `0xD5B745-0xD5B77A`: lookup `0x5E0FD0` into a local RefPtr at `esp0+0x28`, copy `[obj+0xC]` to `+0x4C`, then **`RefPtr_Release 0x7460F0` on that local before the pose is evaluated**; (b) `0xD5B705`: `[[list + 4*i]+0xC]`; (c) `0xD5B788`: `[[model->0x6F4A50()]+0x24]+0xC` [verified disassembly]. In every branch the pose pointer is a raw `+0xC` field of an object the render holds no reference to; in (a) it drops its own reference first |
+| The freed block | pages from `0xA078E000` are `MEM_FREE`; the pose starts at page offset `0x700`. EA's `Free` of a direct (large) block calls `VirtualFree(MEM_RELEASE)` at once (`0x4E5306`, docs/201) [verified disassembly], so a stale read of a large EA block faults in vanilla too. A direct block's user pointer sits just after its 64 KB-aligned base, so this pose lies inside a larger released region (a resource or pose blob, an EA core, or another allocator's block) [inferred] |
+
+### 27.2 His question: does ts3native change when large blocks go back to the OS?
+
+**No, not with the v0.2.0-v0.2.4 release defaults** [verified: release ini + 0.36.105 code]:
+
+- `[Alloc]` (a thread cache in front of EA's Malloc/Free) is `Enabled=0`: no detour on `0x4E69D0` / `0x4E6A20` / `0x4E5920`. When on, it caches only chunks up to 1 KB and never direct blocks (docs/15).
+- `[MemDiag] AllocSites=0`: no hooks on EA's heap entries or on `NtFreeVirtualMemory`. `Light=1` only reads (a `VirtualQuery` walk, heap counters `+0x488` / `+0x48C`) on the memory worker.
+- `[CrashForensics] Enabled=0`, `[ResourceCache] TrimAfterCleanup=0`, `[SaveCompress] Enabled=0`, `[ThreadStack] Enabled=0`, `[D3DMultithreaded] Enabled=0`, `[Verify] Enabled=0`. No release feature hooks the thumbnail manager, the pose code, the rig or outfit code, or the resource cache.
+- `[Decompress]` writes into the game's own output buffer; allocation and free stay EA's.
+- `[GC] InitialHeapMB / GrowthStepMB` only size Boehm's managed heap, and Boehm never unmaps (docs/198). Side effect: fewer collections, so managed finalizers that release native handles run at other times [inferred: timing only].
+- `[ArenaGuard] TailPad / InitobjFix` patch Mono's interpreter frame arena, not EA's heaps.
+
+EA's own allocator releases big blocks at once (`0x4E5306`). Apex Radiance hooks that site (docs/187), so the timing differs with Apex installed. S3SS's mimalloc owns only `msvcr80` `malloc` / `free`, not EA's heaps (docs/15).
+
+### 27.3 `ts3native+0x1C992` in his crash file
+
+In the v0.2.3 CI asi, `0x1001C992` is the return address after `call __security_check_cookie` (`0x1001C98D`) in the epilogue of `CfOnFault 0x1001C140` (the [CrashForensics] dump; it returns at once when that is off). Only the vectored handler `XcptLog 0x100817D0` calls it (call at `0x100818BB`), and only for an access violation or `0xC000001D` outside ts3native [verified disassembly of the release asi]. It is **not a call-path frame**: it is a stale word that an earlier first-chance exception on the main thread left behind, now inside a caller's uninitialised locals [inferred]. So the main thread took at least one earlier first-chance access violation or illegal instruction in that process and survived it; `ts3native.log` lists the first 16 (`crash log:` lines). Our local `asi.rel020` (a different toolchain build) has other bytes there: always map offsets against the shipped zip.
+
+### 27.4 Verdict and dump reads
+
+Verdict: **an EA-side lifetime race, not caused by a ts3native release feature** [inferred; medium-high confidence for "not our allocator", the owner of the free still open]. The render keeps raw pose pointers (§27.1). Candidates for the free: the contributor's pack-up path on the sim thread (`GenerateCrossWorldThumbnail(force)`, then dispose and outfit uncache) and his own core's outfit changes. Ask:
+
+1. Frame check: `[0x1AB3CC]` should be `0x7CFCCB80` and `[0x1AB3F8]` `0x7E850E80` (confirms `esp0 = 0x1AB350`).
+2. Branch (a): `[0x1AB378]` (the RefPtr local) and, if non-zero, 0x20 bytes of that object (refcount `+4`; is `+0xC` `0xA078E700`?). `[0x1AB450]` (`esp0+0x100`) and its `+0x20C` / `+0x210` vector.
+3. `VirtualQuery(0xA078E000)`: the free region's base and size, and the regions just below and above (allocation base, size, state, type). A free region that starts on a 64 KB boundary, with a size matching an EA direct block or core, says whose block it was.
+4. `[0x1AB3D4]` (the destination RigPose object) and whether `0x37C7D9E0` is alive.
+5. `ts3native.log`: the `crash log:` first-chance lines, the `diag: mem` lines (EA direct blocks) and the `save:` / `diag:` lines of the last minutes; his core's `SimOutfit.Uncache` log lines in the seconds before; whether S3SS, S3PP or Apex were installed.
+6. One run with EA's stock core DLLs and the same autopilot (his `IsValid` outfit drop is his only change on outfits).

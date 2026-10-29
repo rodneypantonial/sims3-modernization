@@ -155,7 +155,7 @@ If Evaluate is under ~1% of sim-thread time, drop the idea. If it is above ~2%, 
 
 ### 7.2 One new hazard in Evaluate: cross-actor reads
 
-The controller with vtable `0xFC2068` (constructor `0x56E580`; Evaluate `0x56EEA0`, 352 lines of quaternion math) looks up a component of **another object** (`0x935770(DAT_011E9138)` on a target, then its transform through `vtable+0x10/+0x3C`) during Evaluate. This looks like a look-at / aim or attach controller [inferred from the math and the lookup]. Its result depends on the target's transform, which another worker may be writing in the same phase. So those actors must either evaluate serially after the parallel batch, or read the target's previous-tick transform (EA's own order may already give that, unverified).
+The controller with vtable `0xFC2068` (correction 2026-10-30, docs/67 §26: this is `Animation/ConformToRouteController`, constructors `0x56E420` / `0x56E4C0`, `0x56E580` is its destructor [verified disassembly]; Evaluate `0x56EEA0`, 352 lines of quaternion math) looks up a component of **another object** (`0x935770(DAT_011E9138)` on a target, then its transform through `vtable+0x10/+0x3C`) during Evaluate. This looks like a look-at / aim or attach controller [inferred from the math and the lookup]. Its result depends on the target's transform, which another worker may be writing in the same phase. So those actors must either evaluate serially after the parallel batch, or read the target's previous-tick transform (EA's own order may already give that, unverified).
 
 ### 7.3 Verdict after H3
 
