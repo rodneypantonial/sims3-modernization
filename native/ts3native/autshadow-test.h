@@ -366,7 +366,7 @@ static void TestAutShadowRun() {
     assert(g_mtOnEnter == AsSimEnter && g_mtOnLeave == AsSimLeaveLoop && g_mtJobHook == AsJobHook && g_asMode == 0 && g_sppN == 0);
     // ICs register at the first Simulate entry; Begin refuses until the methods are set
     AsSimEnter();
-    assert(g_t5Ics == 16 && k.icRegistered == 16 && AsIcVersion() == 4 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
+    assert(g_t5Ics == 17 && k.icRegistered == 17 && AsIcVersion() == 5 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
     assert(!AsIcBegin());
     AsIcSetMethods((void*)1, (void*)2, (void*)3);
     const DWORD emptyStr[4] = {0x51, 0, 0, 0};
@@ -378,7 +378,7 @@ static void TestAutShadowRun() {
     g_mtInvoke = AfT5Invoke;
     AfT5Request(40);
     AsSimLeave();
-    assert(g_t5Ics == 16 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
+    assert(g_t5Ics == 17 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
     assert(k.cutReq == 1 && k.refRuns == 0 && k.noWorker == 1 && g_t5Finish == 1 && g_t5Last == AS_LAST_NOWORKER && g_asRun == AS_RUN_IDLE);
 
     // Mode 1 on the M5 worker
@@ -386,7 +386,29 @@ static void TestAutShadowRun() {
     ts3native_counters.mtMode = 1;
     MtM5Tick();
     MtWaitFor(&m.workerState, 2);
-    g_asMode = 1;
+    // Redirect (version 5): Mode 0 refuses; Mode 1 rotates the RuntimeMethod bodies target -> stub, hook -> target
+    {
+        DWORD mm[3][10] = {}, rm[3][18] = {};
+        for (int i = 0; i < 3; i++) {
+            mm[i][5] = (DWORD)(uintptr_t)rm[i], rm[i][2] = (DWORD)(uintptr_t)mm[i], rm[i][16] = 2, rm[i][17] = 0x100;
+            rm[i][0] = 0xC0DE0 + i, rm[i][5] = 0xDA7A0 + i;
+        }
+        u8* const t = (u8*)mm[0], * const h = (u8*)mm[1], * const st = (u8*)mm[2];
+        assert(AsIcRedirect(t, h, st) == -1 && rm[0][0] == 0xC0DE0);
+        g_asMode = 1;
+        rm[2][17] = 0;
+        assert(AsIcRedirect(t, h, st) == -3 && rm[0][0] == 0xC0DE0);
+        rm[2][17] = 0x100, rm[1][16] = 3;
+        assert(AsIcRedirect(t, h, st) == -4 && rm[0][0] == 0xC0DE0);
+        rm[1][16] = 2, mm[2][5] = 0;
+        assert(AsIcRedirect(t, h, st) == -2);
+        mm[2][5] = (DWORD)(uintptr_t)rm[2];
+        assert(AsIcRedirect(t, h, st) == 0);
+        assert(rm[0][0] == 0xC0DE1 && rm[0][5] == 0xDA7A1 && rm[0][2] == (DWORD)(uintptr_t)mm[1]);  // target runs the hook
+        assert(rm[2][0] == 0xC0DE0 && rm[2][5] == 0xDA7A0 && rm[2][2] == (DWORD)(uintptr_t)mm[0]);  // stub runs the original
+        assert(rm[1][0] == 0xC0DE1);
+        assert(AsIcRedirect(t, h, st) == -4);  // a second call finds the target's back pointer moved: refused
+    }
     assert(AsIcConfig(4) == 1);
     g_afRandMt = 1;
     AfT5Request(41);

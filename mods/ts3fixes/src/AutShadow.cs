@@ -45,6 +45,9 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void RngUnit(int unit);
         // version 4 (docs/125 addendum §4.1): 1 opens, 0 closes a bracket in which the reference draws from a scratch stream
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void RngPause(int on);
+        // version 5 (docs/122 §14.12): RuntimeMethod rotation for a worker shim whose target was transformed before ts3fixes
+        // loaded; Mode 1/2 only. 0 done, -1 mode or state, -2 no RuntimeMethod, -3 not transformed, -4 layout mismatch
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Redirect(IntPtr target, IntPtr hook, IntPtr stub);
     }
 
     // [AutShadow] pilot part 2, managed half (docs/122 §1.2, §3.5, §4, §5, §12.5). Shadow only: the worker's scores are
@@ -171,14 +174,46 @@ namespace Ts3Fixes
         // and (Boolean,String,Object[]) overloads were refused in every job, so Modes 1/2 stayed off). Inert until the
         // switch is on: the hooks call the original unless on the worker or inside a reference run.
         static readonly List<string> sLocFailed = new List<string>();
-        static bool sLocOk;
+        static bool sLocOk, sShimsOk, sWarmOk;
+        static readonly Type[][] kLocSigs = { new Type[] { typeof(ulong) }, new Type[] { typeof(string), typeof(object[]) },
+            new Type[] { typeof(bool), typeof(string), typeof(object[]) }, new Type[] { typeof(bool[]), typeof(string), typeof(object[]) } };
+        static readonly string[] kLocHooks = { "KeyHook", "StrHook", "FemHook", "FemsHook" }, kLocStubs = { "KeyOrig", "StrOrig", "FemOrig", "FemsOrig" };
+        static readonly bool[] sLocPatched = new bool[4];
         internal static void ApplyAutShadowLocHooks()
         {
-            sLocOk = Hook(sLocFailed, typeof(Localization), "LocalizeString", new Type[] { typeof(ulong) }, typeof(AutLocHook), "KeyHook", "KeyOrig")
-                & Hook(sLocFailed, typeof(Localization), "LocalizeString", new Type[] { typeof(string), typeof(object[]) }, typeof(AutLocHook), "StrHook", "StrOrig")
-                & Hook(sLocFailed, typeof(Localization), "LocalizeString", new Type[] { typeof(bool), typeof(string), typeof(object[]) }, typeof(AutLocHook), "FemHook", "FemOrig")
-                & Hook(sLocFailed, typeof(Localization), "LocalizeString", new Type[] { typeof(bool[]), typeof(string), typeof(object[]) }, typeof(AutLocHook), "FemsHook", "FemsOrig");
+            sLocOk = true;
+            for (int i = 0; i < 4; i++)
+                sLocOk &= sLocPatched[i] = Hook(sLocFailed, typeof(Localization), "LocalizeString", kLocSigs[i], typeof(AutLocHook), kLocHooks[i], kLocStubs[i]);
             if (!sLocOk) AppliedLog().Add("AutShadow: LocalizeString compiled before ts3fixes loaded (another mod or the game localized first)");
+        }
+
+        // docs/122 §14.12: an overload mint transformed before ts3fixes loaded cannot take the header swap (its callers are
+        // bound to its RuntimeMethod). With Mode 1/2 only, ts3native rotates the RuntimeMethod bodies (target -> stub,
+        // hook -> target) once per session. Hook and stub are transformed first by one call (off the worker the hook calls the
+        // stub, whose own body returns null); a target not transformed yet (-3) is called once with an empty key.
+        static void LocRedirect()
+        {
+            if (sLocOk || AutShadowNative.Config(0) < 1) return;
+            const BindingFlags all = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            object[] none = new object[0];
+            object[][] args = { new object[] { 0UL }, new object[] { "", none }, new object[] { false, "", none }, new object[] { new bool[1], "", none } };
+            bool ok = true;
+            for (int i = 0; i < 4; i++)
+            {
+                if (sLocPatched[i]) continue;
+                MethodInfo t = typeof(Localization).GetMethod("LocalizeString", all, null, kLocSigs[i], null);
+                MethodInfo h = typeof(AutLocHook).GetMethod(kLocHooks[i], all), st = typeof(AutLocHook).GetMethod(kLocStubs[i], all);
+                h.Invoke(null, args[i]);
+                int r = AutShadowNative.Redirect(t.MethodHandle.Value, h.MethodHandle.Value, st.MethodHandle.Value);
+                if (r == -3) { t.Invoke(null, args[i]); r = AutShadowNative.Redirect(t.MethodHandle.Value, h.MethodHandle.Value, st.MethodHandle.Value); }
+                sLocPatched[i] = r == 0;
+                ok &= r == 0;
+                string sig = "";
+                foreach (Type a in kLocSigs[i]) sig += (sig.Length > 0 ? "," : "") + a.Name;
+                AppliedLog().Add("AutShadow: Localization.LocalizeString(" + sig + ") " + (r == 0 ? "redirected (RuntimeMethod)" : "redirect refused " + r));
+            }
+            sLocOk = ok;
+            sHooksOk = sShimsOk && sLocOk && sCalcPatched;
         }
 
         static void ApplyAutShadow()
@@ -208,7 +243,6 @@ namespace Ts3Fixes
             List<string> failed = new List<string>(sLocFailed);
             bool ok = Hook(failed, typeof(Sim), "IsAllowedInRoom", new Type[] { typeof(ulong), typeof(int) }, typeof(AutRoomHook), "AllowedHook", "AllowedOrig")
                 & Hook(failed, typeof(Sim), "get_NumSimsDoingGardening", null, typeof(AutGardenHook), "GardenHook", "GardenOrig")
-                & sLocOk
                 & Hook(failed, typeof(OnlineDatingManager), "DidSimsMeetOnline", new Type[] { typeof(ulong), typeof(ulong) }, typeof(AutDatingHook), "MetHook", "MetOrig")
                 & Hook(failed, typeof(MetaAutonomyTuning), "GetSimCountForVenueWithCustomDesireFunction", null, typeof(AutDesireHook), "DesireHook", "DesireOrig")
                 & Hook(failed, typeof(Punishment), "GetPunishmentManagerFromSim", new Type[] { typeof(Sim) }, typeof(AutPunishHook), "PunishHook", "PunishOrig")
@@ -217,7 +251,8 @@ namespace Ts3Fixes
                 & Hook(failed, typeof(SimRoutingComponent), "CreateRoute", new Type[] { typeof(Sims3.SimIFace.CAS.CASAgeGenderFlags) }, typeof(AutRouteHook), "AgsHook", "AgsOrig")
                 & Hook(failed, typeof(SimRoutingComponent), "CreateRouteAsAdult", null, typeof(AutRouteHook), "AdultHook", "AdultOrig");
             sCalcPatched = Hook(failed, typeof(AutonomyT), "CalculateScore", new Type[] { typeof(InteractionObjectPair) }, typeof(AutScoreHook), "ScoreHook", "ScoreOrig");
-            sHooksOk = ok && sCalcPatched;
+            sShimsOk = ok;
+            sHooksOk = ok && sLocOk && sCalcPatched;
             // B13: requests (any mode) and the ledger scope (autledger) both enter here; it passes through while both are off
             if (!Hook(failed, typeof(AutonomyT), "ScoreInteractionsForMetaAutonomy", null, typeof(AutMetaHook), "MetaHook", "MetaOrig"))
                 AppliedLog().Add("AutShadow: B13 hook (Autonomy.ScoreInteractionsForMetaAutonomy) not patched: no requests, no ledger scopes");
@@ -322,14 +357,12 @@ namespace Ts3Fixes
             int v;
             try { v = AutShadowNative.Version(); }
             catch (Exception) { AppliedLog().Add("AutShadow: no ts3native internal calls this load (off)"); return false; }
-            if (v != 4) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 4 (off)"); return false; }
+            if (v != 5) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 5 (off)"); return false; }
             try
             {
                 if (!sSweptAtLoad && !GuardSweep()) return false;
                 // Warm-up: nothing is pending, so each returns at once; it transforms them on the sim thread first.
                 AutFinish(); AutReference(); AutWork();
-                AutRoomHook.Warm(); AutDatingHook.Warm(); AutRouteHook.Warm();
-                sRain.TargetIsSim(); AutShadowCore.RainShelter(false, sRain, 0, 0); if (Sims3.Gameplay.Seasons.SeasonsManager.Enabled) sRain.Weather();
                 sSample = Math.Max(1, AutShadowNative.Config(1));
                 sWarmInMax = AutShadowNative.Config(2);
                 AutShadowNative.SetRefs(sEmpty, sFmtException);
@@ -338,8 +371,20 @@ namespace Ts3Fixes
                     typeof(Fixes).GetMethod("AutReference", st).MethodHandle.Value, typeof(Fixes).GetMethod("AutWork", st).MethodHandle.Value);
             }
             catch (Exception e) { AppliedLog().Add("AutShadow: warm-up failed: " + e.Message); return false; }
+            // Worker shims (Modes 1/2 only): a failed warm-up keeps those modes off for the load, Mode 0 still counts
+            // (mono-cost3: the dating warm-up threw and no request was ever posted, docs/122 §14.12).
+            sWarmOk = WarmShim("room", AutRoomHook.Warm) & WarmShim("dating", AutDatingHook.Warm) & WarmShim("route", AutRouteHook.Warm)
+                & WarmShim("rain", delegate { sRain.TargetIsSim(); AutShadowCore.RainShelter(false, sRain, 0, 0); if (Sims3.Gameplay.Seasons.SeasonsManager.Enabled) sRain.Weather(); });
+            try { LocRedirect(); }
+            catch (Exception e) { AppliedLog().Add("AutShadow: LocalizeString redirect failed: " + e.Message); }
             sProbe = 1;
             return true;
+        }
+        delegate void WarmFn();
+        static bool WarmShim(string name, WarmFn f)
+        {
+            try { f(); return true; }
+            catch (Exception e) { AppliedLog().Add("AutShadow: warm-up of " + name + " failed: " + e.Message + "; Modes 1/2 off, Mode 0 (count only) still runs"); return false; }
         }
 
         // docs/104 L3: MonoMethod+0x08 (klass) equals the declaring class, read as MonoType.data.klass from TypeHandle.Value
@@ -536,7 +581,7 @@ namespace Ts3Fixes
         {
             if (++sCalls % sSample != 0 || sPosted || sGameAut != null || !Ready()) return;
             int mode = AutShadowNative.Config(0);
-            if (mode < 0 || (mode > 0 && !sHooksOk)) return;  // Modes 1/2 run managed code on the worker: every shim must be in
+            if (mode < 0 || (mode > 0 && (!sHooksOk || !sWarmOk))) return;  // Modes 1/2 run managed code on the worker: every shim in and warm
             sSample = Math.Max(1, AutShadowNative.Config(1));
             // G-M4: again after a MonoPatcher ForceJIT byte change or a ts3agent patch_* swap (it sets the flag)
             bool resweep = AppDomain.CurrentDomain.GetData("ts3fixes.autshadow.resweep") != null;
@@ -954,12 +999,16 @@ namespace Ts3Fixes
             public static bool MetOrig(ulong a, ulong b) { return false; } // receives OnlineDatingManager.DidSimsMeetOnline's original header
 
             // I-122-37: the game never calls IDictionary.Contains/indexer on this dictionary type; run them once on the sim thread.
+            // Dictionary<ulong, OnlineDatingRecord>'s IDictionary.Add refuses a null value ("not of type", mono-cost3) and its
+            // indexer throws on a missing key, so the warm-up holds one real record (private parameterless constructor).
             internal static void Warm()
             {
                 IDictionary d = Activator.CreateInstance(fDatingRecords.FieldType) as IDictionary;
                 if (d == null) return;
-                d.Add(1UL, null);
+                d.Add(1UL, Activator.CreateInstance(fAcceptedDates.DeclaringType, true));
                 Accepted(d, 1UL, 2UL);
+                Accepted(d, 2UL, 1UL);
+                new List<ulong>(1).Contains(2UL);
             }
 
             static bool Accepted(IDictionary recs, ulong owner, ulong other)

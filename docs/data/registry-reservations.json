@@ -917,6 +917,16 @@
       "what": "AutShadow L3 self-check and EA MonoString layout (mono-cost2 crash)",
       "at": "2026-10-29T06:26:17.531Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-379",
+      "kind": "ledger",
+      "from": 379,
+      "to": 379,
+      "by": "sims-3-modernization",
+      "what": "AutShadow warm-up dating dictionary + LocalizeString RuntimeMethod redirect (0.36.108)",
+      "at": "2026-10-29T07:15:41.697Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

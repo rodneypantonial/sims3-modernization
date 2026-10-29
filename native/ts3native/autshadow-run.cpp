@@ -269,7 +269,7 @@ static void __cdecl AsSimEnter() {
 
 // ---- AutShadowNative internal calls (ts3fixes, docs/122 §3.5; registered at the first Simulate tick) ----
 static int AsLgConfig(int key);
-static int __cdecl AsIcVersion() { return 4; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture
+static int __cdecl AsIcVersion() { return 5; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture; 5: Redirect
 static int __cdecl AsIcConfig(int key) {
     switch (key) {
         case 0: return g_asMode;
@@ -321,6 +321,29 @@ static void __cdecl AsIcRngPause(int on) {
         memcpy(host + AS_RNG_OFF, g_asRngPaused, AS_RNG_LEN);
     }
 }
+// Version 5 (docs/122 §15): a worker shim for a method mint transformed before ts3fixes could swap its MonoMethod header
+// (Localization.LocalizeString overloads, refused "already compiled"). Callers bind the callee's RuntimeMethod pointer when
+// they are transformed (docs/04 F8), so the redirect rotates the three 0x48-byte RuntimeMethod bodies in place: the stub's
+// gets the target's (original code), the target's gets the hook's (every bound caller now runs the hook). MonoMethod+0x14
+// = RuntimeMethod, RuntimeMethod +8 MonoMethod, +0x40 param count, +0x44 bit 0x100 = transformed (docs/133, I-186-2).
+// Only with Mode 1/2 (the shim matters only on the worker), sim thread, no run in flight. Returns 0 done, -1 mode/state,
+// -2 no RuntimeMethod, -3 one not transformed, -4 back pointer or param count differs.
+static int __cdecl AsIcRedirect(u8* target, u8* hook, u8* stub) {
+    if (g_asMode < 1 || AsIcIsWorker() || g_asRun != AS_RUN_IDLE || !target || !hook || !stub) return -1;
+    u8* const rm[3] = {*(u8**)(target + 0x14), *(u8**)(hook + 0x14), *(u8**)(stub + 0x14)};
+    const u8* const mm[3] = {target, hook, stub};
+    for (int i = 0; i < 3; i++) {
+        if (!rm[i]) return -2;
+        if (!(*(DWORD*)(rm[i] + 0x44) & 0x100)) return -3;
+        if (*(const u8**)(rm[i] + 8) != mm[i] || rm[i][0x40] != rm[0][0x40]) return -4;
+    }
+    u8 orig[0x48];
+    memcpy(orig, rm[0], sizeof(orig));
+    memcpy(rm[0], rm[1], sizeof(orig));
+    memcpy(rm[2], orig, sizeof(orig));
+    Log("autshadow: RuntimeMethod redirect 0x%p -> hook 0x%p (original body in stub 0x%p)", rm[0], rm[1], rm[2]);
+    return 0;
+}
 static void __cdecl AsIcSetMethods(void* finish, void* reference, void* work) {
     if (AsIcIsWorker() || g_asRun != AS_RUN_IDLE) return;
     g_asMFinish = finish, g_asMRef = reference, g_asMWork = work;
@@ -369,6 +392,7 @@ static void AsRegisterIcs() {
         {"Ts3Fixes.AutShadowNative::Log", (const void*)AsIcLog},
         {"Ts3Fixes.AutShadowNative::RngUnit", (const void*)AsIcRngUnit},
         {"Ts3Fixes.AutShadowNative::RngPause", (const void*)AsIcRngPause},
+        {"Ts3Fixes.AutShadowNative::Redirect", (const void*)AsIcRedirect},
     };
     if (!g_asAddIc) return;
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
