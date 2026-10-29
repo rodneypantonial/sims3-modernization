@@ -76,6 +76,7 @@ namespace Ts3Fixes
             ApplyDisposeSpread();
             ApplyMemAlive();
             ApplyUfFinish();
+            ApplyPosturePop();
         }
 
         static List<object> AppliedLog() { return (List<object>)AppDomain.CurrentDomain.GetData("ts3fixes.applied"); }
@@ -155,12 +156,14 @@ namespace Ts3Fixes
         // not placed at the end (seen or gone at placement: replanned from where it stood) / holds given up (seen, route changed or
         // ended, not routable: the Sim walks on) / ids flagged finishable / not flagged: route end seen or a household Sim on its lot /
         // not flagged: route shape (not one open walking subpath, slaves, follow-up actions, Sim rules) / longest hold (sim-minutes).
+        // [371] UfHeld posture chains that did not end within 16 postures (a loop: held, issue #89, UnseenFallback.cs), [372] posturepopcycle:
+        // pops sent down the setter's unwind instead of Compatible (PosturePop.cs, issue #89).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[371]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[373]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -259,6 +262,7 @@ namespace Ts3Fixes
                 case "unseenfbloopdet": return Instantiator.kUnseenFallbackLoopDetect;
                 case "unseenfbloopbreak": return Instantiator.kUnseenFallbackLoopBreak;
                 case "unseenfbfinish": return Instantiator.kUnseenFallbackFinish;
+                case "posturepopcycle": return Instantiator.kPosturePopCycle;
                 case "spotspread": return true;
                 default: return true;
             }

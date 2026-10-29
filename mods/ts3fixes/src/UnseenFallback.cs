@@ -112,13 +112,23 @@ namespace Ts3Fixes
             return !UfLotSeen(lot);
         }
 
-        // riding, ridden, in a vehicle, carried, or carrying a child, pet or object (their routes move another object too)
+        // riding, ridden, in a vehicle, carried, or carrying a child, pet or object (their routes move another object too).
+        // Issue #89: the posture chain is walked here, bounded, instead of through Posture.Satisfies, which recurses down
+        // PreviousPosture with no end check: EA's Sim.set_Posture can leave two postures pointing at each other on a pop
+        // (PosturePopHook below), and Satisfies then overflows the interpreter stack. Same answer as the four Satisfies calls
+        // (Satisfaction > 0 at any posture of the chain, Satisfies is not virtual) [verified, decompiled]; a chain that does not end
+        // within kPostureChainCap postures is a broken state: held, so nothing of ours moves or fakes this Sim. Counter [371].
         static bool UfHeld(Sim s)
         {
             if (s.IsInRidingPosture || s.IsInBeingRiddenPosture || s.Parent is Vehicle || s.Parent is Sim) return true;
-            var p = s.Posture;
-            return p != null && (p.Satisfies(CommodityKind.CarryingChild, null) || p.Satisfies(CommodityKind.CarryingPet, null)
-                || p.Satisfies(CommodityKind.CarryingObject, null) || p.Satisfies(CommodityKind.BeingRidden, null));
+            int n = 0;
+            for (Sims3.Gameplay.ActorSystems.Posture p = s.Posture; p != null; p = p.PreviousPosture)
+            {
+                if (!UnseenFallbackCore.ChainStepOk(++n)) { PatchCounters()[371]++; return true; }
+                if (p.Satisfaction(CommodityKind.CarryingChild, null) > 0f || p.Satisfaction(CommodityKind.CarryingPet, null) > 0f
+                    || p.Satisfaction(CommodityKind.CarryingObject, null) > 0f || p.Satisfaction(CommodityKind.BeingRidden, null) > 0f) return true;
+            }
+            return false;
         }
 
         // docs/202 §3.7: a cut plan (or a no-retry answer) is not a route failure of the Sim: our watchdog's route-fail count
