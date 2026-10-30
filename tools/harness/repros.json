@@ -22900,7 +22900,7 @@
     "bug": "docs/185 §2 (I-319-3/4): ts3fixes sends the async START before the original Route.Plan runs AboutToPlanCallback, so the job plans without that plan's callback inputs, and the late SimRoutingComponent.AboutToPlanRouteCallback clears LockedDoorsDuringPlan the job just filled: a FailedBecauseDestinationPortalLocked plan then fails in place instead of the Sim walking to the locked door (DoRouteFailForDoor); may add Overwatch StuckCheck V2 counts (I-319-7)",
     "fix": "ts3fixes preplancb (RouteBackoff.cs PreCb, docs/185 §5, tuning kPrePlanCallback, default off; built 2026-10-24, not run): AboutToPlanCallback runs before the START, the job's LockedDoorsDuringPlan is put back after the original Plan's second callback emptied it. Arms A/B show today's difference, arm C (routeasync 1 + preplancb) should match arm A",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED: first run bp-preplancb-order (night-1024-new, 2026-10-24) invalid, all 6 visits queued:false: autonomous VisitLot fails Lot.CommonVisitTest (Wogan already on an autonomous visit, Johnny going home from one: visit-frequency / LastVisitedSomeone gates); visits now autonomous: false (player-directed, cancels their own queued autonomy) and stepsRequire fails the job unless all 6 queue (docs/185 §6.1). Second run (verify-preplancb-order, 2026-10-25) still 0 of 6 (2026-10-25 00:xx): Def_TestFailed 'This is a private residence. Please use the Electronic Gate to ring the household.' = the home is a celebrity lot (Electronic Gate), CanVisitCelebrityLot needs liking > 25 with an adult at home: modify_relationship setup steps added (docs/185 §6.2). Third run (2026-10-25 01:39) 5 of 6 queued: arm C second visitor (Johnny) refused by the same gate 30 s after Wogan passed it (no adult at home with liking > 25 at that moment, or his liking fell); liking re-set before arm C, the queue requires preplancb_doors_restored >= 1 (the order case: a locked-door list the late callback cleared, put back) (docs/185 §6.3). Built from bp-door-lock (same @door root and lock type). Visitor townies Wogan Hemlock and Johnny Jones plan into the active household's home from their own visit task (own START when routeasync is 1). Arm A routeasync 0 (every plan sync, vanilla order), arm B routeasync 1. Watch each visitor after the visit: walks to the locked door and shows the locked-door reaction (vanilla) vs fails where it stands. If they never plan into the locked room, send them with sim_visit_lot how visit or pick the door with @door from a Sim standing inside. Fourth run (2026-10-25 07:30) 3 of 6: both first visits reached the home (both on Air Spray 30 s later), so the swap visits were refused without a tooltip (visitor already on the lot), and arm C's second visit hit the gate again: visitors are sent home before the swap pass and before arm C, the household's other adult (Lala) gets the same liking, and stepsRequire counts per arm (step tally visit_a / visit_b / visit_c, each >= 1 queued: every arm planned at least one visit into the locked home) (docs/185 §6.4).",
+    "note": "UNVERIFIED: first run bp-preplancb-order (night-1024-new, 2026-10-24) invalid, all 6 visits queued:false: autonomous VisitLot fails Lot.CommonVisitTest (Wogan already on an autonomous visit, Johnny going home from one: visit-frequency / LastVisitedSomeone gates); visits now autonomous: false (player-directed, cancels their own queued autonomy) and stepsRequire fails the job unless all 6 queue (docs/185 §6.1). Second run (verify-preplancb-order, 2026-10-25) still 0 of 6 (2026-10-25 00:xx): Def_TestFailed 'This is a private residence. Please use the Electronic Gate to ring the household.' = the home is a celebrity lot (Electronic Gate), CanVisitCelebrityLot needs liking > 25 with an adult at home: modify_relationship setup steps added (docs/185 §6.2). Third run (2026-10-25 01:39) 5 of 6 queued: arm C second visitor (Johnny) refused by the same gate 30 s after Wogan passed it (no adult at home with liking > 25 at that moment, or his liking fell); liking re-set before arm C, the queue requires preplancb_doors_restored >= 1 (the order case: a locked-door list the late callback cleared, put back) (docs/185 §6.3). Built from bp-door-lock (same @door root and lock type). Visitor townies Wogan Hemlock and Johnny Jones plan into the active household's home from their own visit task (own START when routeasync is 1). Arm A routeasync 0 (every plan sync, vanilla order), arm B routeasync 1. Watch each visitor after the visit: walks to the locked door and shows the locked-door reaction (vanilla) vs fails where it stands. If they never plan into the locked room, send them with sim_visit_lot how visit or pick the door with @door from a Sim standing inside. Fourth run (2026-10-25 07:30) 3 of 6: both first visits reached the home (both on Air Spray 30 s later), so the swap visits were refused without a tooltip (visitor already on the lot), and arm C's second visit hit the gate again: visitors are sent home before the swap pass and before arm C, the household's other adult (Lala) gets the same liking, and stepsRequire counts per arm (step tally visit_a / visit_b / visit_c, each >= 1 queued: every arm planned at least one visit into the locked home) (docs/185 §6.4). Fifth run (verify-preplancb-order 2026-10-25 13:47) PASS with arm C unread: no sim_details after arm C or the swap visits; every visit now has a sim_details step tallied detail_a/b/c and stepsRequire needs detail_c.in_world>=2 (both arm C outcomes recorded) (docs/185 §6.5).",
     "steps": [
       {
         "cmd": "reflect_call",
@@ -22979,7 +22979,8 @@
         },
         "waitS": 1,
         "optional": true,
-        "note": "position / current interaction after the failure"
+        "note": "position / current interaction after the failure; arm A outcome (docs/185 §6.5: lot + queue = walked to the door or failed in place)",
+        "tally": "detail_a"
       },
       {
         "cmd": "native_set",
@@ -23006,7 +23007,9 @@
           "sim": "Johnny Jones"
         },
         "waitS": 1,
-        "optional": true
+        "optional": true,
+        "tally": "detail_b",
+        "note": "arm B outcome (docs/185 §6.5: lot + queue = walked to the door or failed in place)"
       },
       {
         "cmd": "sim_go_home",
@@ -23038,6 +23041,16 @@
         "tally": "visit_b"
       },
       {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 1,
+        "optional": true,
+        "tally": "detail_b",
+        "note": "arm B outcome after the visit (docs/185 §6.5: lot + queue = walked to the locked door or failed in place; stepsRequire needs it for arm C)"
+      },
+      {
         "cmd": "native_set",
         "args": {
           "routeasync": 0
@@ -23054,6 +23067,16 @@
         "waitS": 30,
         "note": "swap: Johnny in arm A",
         "tally": "visit_a"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Johnny Jones"
+        },
+        "waitS": 1,
+        "optional": true,
+        "tally": "detail_a",
+        "note": "arm A outcome after the visit (docs/185 §6.5: lot + queue = walked to the locked door or failed in place; stepsRequire needs it for arm C)"
       },
       {
         "cmd": "native_set",
@@ -23141,6 +23164,16 @@
         "tally": "visit_c"
       },
       {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 1,
+        "optional": true,
+        "tally": "detail_c",
+        "note": "arm C outcome after the visit (docs/185 §6.5: lot + queue = walked to the locked door or failed in place; stepsRequire needs it for arm C)"
+      },
+      {
         "cmd": "sim_visit_lot",
         "args": {
           "sim": "Johnny Jones",
@@ -23150,6 +23183,16 @@
         "waitS": 30,
         "note": "arm C, second visitor",
         "tally": "visit_c"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Johnny Jones"
+        },
+        "waitS": 1,
+        "optional": true,
+        "tally": "detail_c",
+        "note": "arm C outcome after the visit (docs/185 §6.5: lot + queue = walked to the locked door or failed in place; stepsRequire needs it for arm C)"
       },
       {
         "cmd": "patches",
@@ -23207,7 +23250,7 @@
       "routeasync",
       "preplancb"
     ],
-    "stepsRequire": "visit_a.queued>=1,visit_b.queued>=1,visit_c.queued>=1"
+    "stepsRequire": "visit_a.queued>=1,visit_b.queued>=1,visit_c.queued>=1,detail_c.in_world>=2"
   },
   {
     "id": "owprobeplans-stuckcheck-ab",
@@ -38363,7 +38406,7 @@
     "bug": "docs/196 §2.1 / docs/202 §3.5: every route plan of a townie the player cannot see still runs a world A* (and a route job that holds +0x918 for visible Sims too); cross-lot plans of unseen Sims cost 200 ms to seconds",
     "fix": "ts3fixes unseenfbpre (UnseenFallback.cs UfPre, docs/202 §3.5 D): an unseen townie's own walk to an unseen outdoor goal on another lot (RoutingComponent.RouteTo* helpers only) plans nothing: same flood colour (ts3native colour query) + cached SafeSpot verdicts, walk-time hold in its own task, placed at the goal, short plan from there",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims walk to the farthest community lot (start seen: D refuses), then each loop they get Sit on a bench of far2 (the community lot farthest from both the household and far): own-task RouteToSlot plans of unseen Sims with both ends unseen. crowd_do takes the first object (named first, outdoor first) whose menu offers one of the interactions, else any object on the lot (2026-10-27: far2 differs per run, Recurve Strand had no Bench, Pleasant Rest Graveyard none either). Needs ts3native built from feature/unseenfb-d (colour codes 7-9; older builds answer unknown = D never acts). 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3).",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims walk to the farthest community lot (start seen: D refuses), then each loop they get Sit on a bench of far2 (the community lot farthest from both the household and far): own-task RouteToSlot plans of unseen Sims with both ends unseen. crowd_do takes the first object (named first, outdoor first) whose menu offers one of the interactions, else any object on the lot (2026-10-27: far2 differs per run, Recurve Strand had no Bench, Pleasant Rest Graveyard none either). Needs ts3native built from feature/unseenfb-d (colour codes 7-9; older builds answer unknown = D never acts). 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3). 2026-10-30 (docs/202 §3.6.5): target is a viewable object (View = ViewObjects.CreateRouteToObject + RouteToObject, the plan-then-DoRoute pair D now accepts); Sit on a bench plans in SimRoutingComponent.PlanToUnusedPart (not a D follower), so a run whose crowd_do answer says interaction Sit cannot fire D. Before 10-30 D refused every plan at gate 336 (caller read returned our own UfFollows frame).",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -38419,8 +38462,8 @@
           "setup": false,
           "args": {
             "lot": "farobj",
-            "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
-            "interaction": "Sit|View|Admire|Swing|Read"
+            "object": "Sculpture|Statue|Fountain|Painting|Art",
+            "interaction": "View|Sit|Admire|Swing|Read"
           },
           "waitS": 30,
           "note": "fire: unseen own-task RouteToSlot plans far -> far2",
@@ -38654,7 +38697,7 @@
     "bug": "docs/202 §3.7: a D walk-time hold keeps an unseen Sim standing in the same interaction for up to 2 sim-hours; no stuck detector (NRaas Overwatch V1 Unroutable / Stationary, V2, ErrorTrap, EA stuck check, our watchdog / watchdogidle, harness stuck rule) may reset it or call it stuck for that",
     "fix": "ts3fixes unseenfbpre: holds run in the Sim's own interaction (no plan, no pushed interaction) and are listed in AppDomain ts3fixes.unseenfb.holding; watchdog / watchdogidle and the harness stuck rule (sims_activity in_transit) skip listed Sims; hold capped at 2 sim-hours (< Overwatch V1 pass spacing)",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. Needs NRaas Overwatch installed (Stuck Check V1 + V2 on), ts3native built from feature/unseenfb-d. far -> far2 holds are long (distance x 1.3 / 2.5 m per sim-minute, cap 120 sim-minutes): two Overwatch passes are forced inside the holds (reflect_call NRaas.Overwatch.OnTimer); our watchdog's 10 sim-minute checks run on their own. 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3).",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. Needs NRaas Overwatch installed (Stuck Check V1 + V2 on), ts3native built from feature/unseenfb-d. far -> far2 holds are long (distance x 1.3 / 2.5 m per sim-minute, cap 120 sim-minutes): two Overwatch passes are forced inside the holds (reflect_call NRaas.Overwatch.OnTimer); our watchdog's 10 sim-minute checks run on their own. 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3). 2026-10-30 (docs/202 §3.6.5): target is a viewable object (View = ViewObjects.CreateRouteToObject + RouteToObject, the plan-then-DoRoute pair D now accepts); Sit on a bench plans in SimRoutingComponent.PlanToUnusedPart (not a D follower), so a run whose crowd_do answer says interaction Sit cannot fire D. Before 10-30 D refused every plan at gate 336 (caller read returned our own UfFollows frame).",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -38697,8 +38740,8 @@
         "cmd": "crowd_do",
         "args": {
           "lot": "farobj",
-          "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
-          "interaction": "Sit|View|Admire|Swing|Read"
+          "object": "Sculpture|Statue|Fountain|Painting|Art",
+          "interaction": "View|Sit|Admire|Swing|Read"
         },
         "waitS": 20,
         "note": "holds start (both ends unseen)"
@@ -38739,7 +38782,7 @@
     "bug": "docs/202 §3.6: a townie walking from far away to a spot the player watches plans the whole cross-town route (world A*, a route job holding +0x918) although only the last part is visible",
     "fix": "ts3fixes unseenfbarrive (UnseenFallback.cs UfArrive, docs/202 §3.6): hold for the hidden leg, place at the first unseen street point H from the goal towards the Sim (same flood colour as start and goal), real plan H -> goal walked in view",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims at the farthest community lot (unseen) each loop get Sit (or another slot / radial-range interaction) on an outdoor object of far2 with the camera pointed at it (crowd_do look: true; far2 = camera lot = goal in view). 2026-10-27: the household lot target failed in sv-ufbd-arrive-loop (ungreeted townies get no Sit on the household chair). Needs ts3native 0.36.90 (colour codes 7-9). 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3).",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims at the farthest community lot (unseen) each loop get Sit (or another slot / radial-range interaction) on an outdoor object of far2 with the camera pointed at it (crowd_do look: true; far2 = camera lot = goal in view). 2026-10-27: the household lot target failed in sv-ufbd-arrive-loop (ungreeted townies get no Sit on the household chair). Needs ts3native 0.36.90 (colour codes 7-9). 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3). 2026-10-30 (docs/202 §3.6.5): target is a viewable object (View = ViewObjects.CreateRouteToObject + RouteToObject, the plan-then-DoRoute pair D now accepts); Sit on a bench plans in SimRoutingComponent.PlanToUnusedPart (not a D follower), so a run whose crowd_do answer says interaction Sit cannot fire D. Before 10-30 D refused every plan at gate 336 (caller read returned our own UfFollows frame).",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -38795,8 +38838,8 @@
           "setup": false,
           "args": {
             "lot": "farobj",
-            "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
-            "interaction": "Sit|View|Admire|Swing|Read",
+            "object": "Sculpture|Statue|Fountain|Painting|Art",
+            "interaction": "View|Sit|Admire|Swing|Read",
             "look": true
           },
           "waitS": 40,
@@ -38838,7 +38881,7 @@
     "bug": "docs/202 §3.6: a townie leaving the lot the player watches for a far spot plans and walks the whole cross-town route; only the first part is visible",
     "fix": "ts3fixes unseenfbleave (UnseenFallback.cs UfLeave, docs/202 §3.6): walk a normal short leg to the first unseen street point H towards the goal, then hold for the rest and place at the goal (D rules for the goal), real plan from there",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims on the household lot (in view) each loop get Sit on a bench of far2 (goal unseen, D rules: community lot without locks, outdoor). crowd_do picks the first far2 object offering one of the interactions (outdoor first). A missing verdict skips the first tries (unseenfbpre_no_verdict) and fills D's list from their normal plans (unseenfbpre_filled), so later loops shortcut. Needs ts3native 0.36.90. 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3).",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims on the household lot (in view) each loop get Sit on a bench of far2 (goal unseen, D rules: community lot without locks, outdoor). crowd_do picks the first far2 object offering one of the interactions (outdoor first). A missing verdict skips the first tries (unseenfbpre_no_verdict) and fills D's list from their normal plans (unseenfbpre_filled), so later loops shortcut. Needs ts3native 0.36.90. 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3). 2026-10-30 (docs/202 §3.6.5): target is a viewable object (View = ViewObjects.CreateRouteToObject + RouteToObject, the plan-then-DoRoute pair D now accepts); Sit on a bench plans in SimRoutingComponent.PlanToUnusedPart (not a D follower), so a run whose crowd_do answer says interaction Sit cannot fire D. Before 10-30 D refused every plan at gate 336 (caller read returned our own UfFollows frame).",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -38894,8 +38937,8 @@
           "setup": false,
           "args": {
             "lot": "farobj",
-            "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
-            "interaction": "Sit|View|Admire|Swing|Read"
+            "object": "Sculpture|Statue|Fountain|Painting|Art",
+            "interaction": "View|Sit|Admire|Swing|Read"
           },
           "waitS": 60,
           "note": "fire: starts in view, goal unseen",
