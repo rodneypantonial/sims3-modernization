@@ -263,6 +263,7 @@ static void SatbBegin(DWORD workerTid, LONG jobUs) {
     g_satbWTid = workerTid;  // probe too: the worker's own stores and loads are never counted as the sim's
     g_satbWArenaN = 0;
     g_satbLive = 1;
+    if (g_satbMode == SATB_ACT) g_mtNoSharedFallback = 1, g_mtFallbackExc = g_asFmtExc;  // X03: no F1 fallback onto the sim's chain
     SatbSwap(true);
     QueryPerformanceCounter(&g_satbT0);
     Ts3nAutShadow& k = ts3native_autshadow;
@@ -285,6 +286,7 @@ static void SatbEnd() {
     if (g_satbMode <= SATB_OFF || !g_satbLive) return;
     SatbOff();
     g_satbLive = 0;
+    g_mtNoSharedFallback = 0;
     if (InterlockedExchange(&g_satbTimerArmed, 0)) SatbJobSnap();  // the tick ended within one job length
     Ts3nAutShadow& k = ts3native_autshadow;
     k.satbSpanUs += SatbUs(g_satbT0);
@@ -1171,6 +1173,50 @@ static void __cdecl SatbFieldStore(DWORD, DWORD* ptr, DWORD v) {
     }
     *ptr = v;
 }
+// ---- cold paths under concurrency (docs/206 §8, docs/data/satb-races.csv X11, X13): runtime growth that is unlocked or
+// lock-ordered against a quiescent sim (method transform, native-call thunk hash, vtable creation incl. the special-static
+// registry, class-init slow path, image load). Entry detours (act only): on the worker, the current object gives up and the
+// job stops (the warm-up reference should have run every one of these first; each hit is counted, the op in
+// satbWGiveUpOp = 0xC000 + site); on the sim during a span, vtable creation waits for the worker to leave first.
+struct SatbColdSite { DWORD at; u8 len; u8 bytes[8]; };
+static const SatbColdSite kSatbCold[5] = {
+    {0x00E643B0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x78}},              // transform (IL -> mint)
+    {0x00E51400, 6, {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x14}},              // tramp_create_thunk (thunk hash [0x11F4128])
+    {0x00EA1E30, 5, {0x83, 0xEC, 0x30, 0x56, 0x57}},                    // vtable creation (statics, special-static hash)
+    {0x00EA3370, 8, {0x83, 0xEC, 0x18, 0x53, 0x8B, 0x5C, 0x24, 0x20}},  // class init slow path (a .cctor runs)
+    {0x00D6FCB0, 6, {0x81, 0xEC, 0x24, 0x02, 0x00, 0x00}},              // image load (temp string refcount [0x11CB920])
+};
+static void* g_satbColdNext[5];
+static void __cdecl SatbColdEnter(int site) {
+    if (!g_satbLive || g_satbMode != SATB_ACT) return;
+    if (GetCurrentThreadId() == g_satbWTid) SatbWGiveUp(0xC000 + site);
+    else if (site == 2 && g_satbOn) SatbSimWait(SATB_ST_CLASS);
+}
+#define SATB_COLD_HOOK(i)                                  \
+    static __declspec(naked) void SatbCold##i() {          \
+        __asm { pushad }                                   \
+        __asm { pushfd }                                   \
+        __asm { push i }                                   \
+        __asm { call SatbColdEnter }                       \
+        __asm { add esp, 4 }                               \
+        __asm { popfd }                                    \
+        __asm { popad }                                    \
+        __asm { jmp dword ptr [g_satbColdNext + i * 4] }   \
+    }
+SATB_COLD_HOOK(0)
+SATB_COLD_HOOK(1)
+SATB_COLD_HOOK(2)
+SATB_COLD_HOOK(3)
+SATB_COLD_HOOK(4)
+static int SatbInstallCold() {
+    static void (*const hooks[5])() = {SatbCold0, SatbCold1, SatbCold2, SatbCold3, SatbCold4};
+    int n = 0;
+    for (int i = 0; i < 5; i++)
+        if (!g_satbColdNext[i] && (g_satbColdNext[i] = InstallDetour("satb cold path", kSatbCold[i].at, kSatbCold[i].bytes, kSatbCold[i].len,
+                                                                     (void*)hooks[i])) != NULL) n++;
+    return n;
+}
+
 static DWORD* g_satbRtTable = (DWORD*)(uintptr_t)0x010B5838;  // mono's icall function table (613 entries)
 static const int SATB_RT_TABLE_N = 613;
 // before any runtime icall is resolved (DllMain; monohost: before its first managed call). Returns entries swapped.
@@ -1221,7 +1267,8 @@ static const SatbOpRow kSatbOps[] = {
     {0x1C0, SATB_K_SUPER, 0xE5904D, 0x39},
 };
 static const int SATB_NOPS = (int)(sizeof(kSatbOps) / sizeof(kSatbOps[0]));
-static int g_satbIcMapped, g_satbRtSwapped;
+static int g_satbIcMapped, g_satbRtSwapped, g_satbColdN;
+static void __cdecl SatbN2mRefused() { SatbWGiveUp(0xD8A8E0); }  // X03
 // [AutShadow] Satb=0/1/2. ini NULL: monohost / selftest set g_satbMode themselves. Returns the mode in force.
 static int SatbInstall(int mode) {
     Ts3nAutShadow& k = ts3native_autshadow;
@@ -1247,6 +1294,7 @@ static int SatbInstall(int mode) {
     g_asSatbIcFn = SatbIcSim;
     g_satbIcMapped = SatbMapIcs();
     g_mtPushExtra = SatbPushRoots;
+    if (g_satbMode == SATB_ACT) g_satbColdN = SatbInstallCold(), g_mtNoFallbackHook = SatbN2mRefused;
     if (g_satbMode == SATB_PROBE && !g_satbTimerEv) {
         g_satbTimerEv = CreateEventW(NULL, FALSE, FALSE, NULL);
         HANDLE th = g_satbTimerEv ? CreateThread(NULL, 64 << 10, SatbTimerMain, NULL, 0, NULL) : NULL;

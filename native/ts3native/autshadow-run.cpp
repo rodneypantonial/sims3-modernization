@@ -643,9 +643,9 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     if (satb > 0 && slotStub && g_asMode >= 1) {
         g_satbRtSwapped = SatbInstallRt();
         const int m = SatbInstall(satb);
-        Log("%s autshadow satb: Satb=%d -> mode %d (%s), %d runtime icall entries wrapped, %d EA ICs with byref/array arguments checked",
+        Log("%s autshadow satb: Satb=%d -> mode %d (%s), %d runtime icall entries wrapped, %d EA ICs with byref/array arguments checked, %d cold-path detours (act)",
             m > 0 && g_satbRtSwapped > 0 ? "OK  " : "FAIL", satb, m, m == SATB_ACT ? "act: concurrent worker, read redirect" :
-            m == SATB_PROBE ? "probe: store counts, no concurrency" : "off", g_satbRtSwapped, g_satbIcMapped);
+            m == SATB_PROBE ? "probe: store counts, no concurrency" : "off", g_satbRtSwapped, g_satbIcMapped, g_satbColdN);
     }
     g_satbWorkerBusy = AsSatbBusy;
     if (!slotStub) return;
