@@ -28,6 +28,8 @@ export const GUARD_NS = 17;
 // load stub (thread test, worker path not taken). [measured, monohost AS satb cost line, best of 20: 4.9-6.0 ns per store
 // at 18% first writes, 9.1 ns per load after its own stores; split 4 + 6 per word: docs/206 §7.6]
 export const SATB_STORE_NS = 4, SATB_WORD_NS = 6, SATB_LOAD_NS = 9;
+// docs/206 §11 (0.36.136): per-opcode load thunks (direct jumps, own cache lines); monohost 3.30 ns a load incl. the score's own stores [measured, upper bound]
+export const SATB_LOAD_THUNK_NS = 3.3;
 // docs/124 §15: Test share of meta pair scoring (docs/75 meta samples: base path + Test frames vs score overrides), TopN, per-search fixed ms
 export const TAU = 0.7, TOPN = 10, CONSUME_FIXED_MS = 0.15;
 
@@ -254,9 +256,13 @@ export function satbLines(N: Input['native'], secs: number): string[] {
     `(byref/array ICs ${g('satbIcCallsAll') ?? NA}, shared ${g('satbIcShared') ?? NA}), runtime writers ${g('satbRtCalls') ?? NA} (unlogged ${g('satbRtWaits') ?? NA}), big ${g('satbBig') ?? NA}, overflow ${g('satbOverflow') ?? NA}` +
     // v16 (docs/206 §9): IC byref/array arguments logged instead of waits; the unsized runtime writers left by site
     (as?.version >= 16 ? `; v16: IC arguments logged ${g('satbIcLogged') ?? NA} (${g('satbIcLogWords') ?? NA} words, ${f1(per('satbJobIcLogged'))} a job span), ` +
-      `not logged ${g('satbIcShared') ?? NA}; runtime waits MonoField.SetValue ${g('satbRtFset') ?? NA}, PtrToStructure ${g('satbRtPtrStruct') ?? NA}` : ''),
+      `not logged ${g('satbIcShared') ?? NA}; runtime calls MonoField.SetValue ${g('satbRtFset') ?? NA}, PtrToStructure(object) ${g('satbRtPtrStruct') ?? NA} ` +
+      `(0.36.136+: logged, only 'unlogged' above waits; 0.36.133-135: each one waits)` : ''),
   `- Satb barrier at go-live [inferred]: ${jobsS === undefined ? NA : f1(jobsS)} jobs/s x (${f1(nsJob / 1000)} us barrier: stores x ${SATB_STORE_NS} + words x ${SATB_WORD_NS} + loads x ${SATB_LOAD_NS} ns` +
-    ` + waits ${f1(waitMs)} ms) = ${ms === undefined ? NA : `${f1(ms)} ms/s`}: ${verdict} (gate <= ${SATB_GATE_MS} ms/s and <= 20k words a job; stop > ${SATB_STOP_MS} ms/s or > 4 MB)`];
+    ` + waits ${f1(waitMs)} ms) = ${ms === undefined ? NA : `${f1(ms)} ms/s`}: ${verdict} (gate <= ${SATB_GATE_MS} ms/s and <= 20k words a job; stop > ${SATB_STOP_MS} ms/s or > 4 MB)`,
+  // docs/206 §11: the same counts with 0.36.136's load thunks (the loads' share is most of the barrier in satb-s0b)
+  `- Satb barrier with 0.36.136 load thunks [inferred]: loads x ${SATB_LOAD_THUNK_NS} ns -> ` +
+    `${jobsS === undefined ? NA : `${f1(jobsS * ((nsJob - ld * (SATB_LOAD_NS - SATB_LOAD_THUNK_NS)) / 1e6 + waitMs))} ms/s`}`];
 }
 
 const jsonl = (f: string) => readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
@@ -361,7 +367,7 @@ function selfCheck() {
     satbJobIcLogged: 300, satbRtFset: 2, satbRtPtrStruct: 0, freshTop1Ans: 1, freshTop10Ans: 3, refFreshTop1: 2, refFreshTop10: 4, refPassA4: 15,
     pairT: [200_000, 30_000, 50_000, 10_000], pairN: [1000, 1000, 500, 500] } } };
   const out16 = costLines({ tag: 'v16', minutes: 10, native: v16, fix }).join('\n');
-  assert.match(out16, /v16: IC arguments logged 900 \(4000 words, 3\.0 a job span\), not logged 10; runtime waits MonoField\.SetValue 2, PtrToStructure 0/);
+  assert.match(out16, /v16: IC arguments logged 900 \(4000 words, 3\.0 a job span\), not logged 10; runtime calls MonoField\.SetValue 2, PtrToStructure\(object\) 0 \(0\.36\.136\+/);
   assert.match(out16, /over pairs both answered top pick changes 2\.0%, top-10 set changes 6\.0%; cut-time reference vs fresh \(all pairs, staleness\) top pick 4\.0%, top-10 set 8\.0%; reference passes among worker-A4 pairs 25\.0% \(15 of 60\)/);
   assert.match(out16, /game C2 per pair \(sampled searches\) \[measured\]: allow-listed pass 20\.0 us \(1000\), fail 3\.0 us \(1000\); off-list pass 10\.0 us \(500\), fail 2\.0 us \(500\)/);
   assert.match(out16, /pair cost 20\.0 us \[measured C2\]/);

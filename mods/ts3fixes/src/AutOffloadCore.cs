@@ -19,5 +19,16 @@ namespace Ts3Fixes
             }
             return 1;
         }
+
+        // docs/208 §8.1 due pick: keep the `max` largest keys in descending order (ties keep the earlier one); returns the
+        // new count. items moves with keys.
+        public static int InsertTop(float[] keys, object[] items, int n, int max, float f, object item)
+        {
+            int at = n < max ? n++ : max;
+            if (at == max) { if (f <= keys[max - 1]) return n; at = max - 1; }
+            while (at > 0 && keys[at - 1] < f) { keys[at] = keys[at - 1]; items[at] = items[at - 1]; at--; }
+            keys[at] = f; items[at] = item;
+            return n;
+        }
     }
 }

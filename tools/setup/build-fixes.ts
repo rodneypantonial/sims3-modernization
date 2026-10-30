@@ -71,6 +71,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenThrottleEvery value="4" />
     <kUnseenBroadcastEvery value="16" />
     <kUnseenCarThrottle value="False" />
+    <kWakeHooks value="False" />
+    <kWakePark value="False" />
+    <kWakePoll value="False" />
+    <kWakeParkTicks value="12" />
+    <kWakePollTicks value="30" />
     <kUnseenCarEvery value="4" />
     <kOverwatchSpread value="False" />
     <kOverwatchChain value="True" />
@@ -118,6 +123,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAgeUpKeepOutfits value="False" />
     <kDeadRefGuards value="False" />
     <kDeadRefSweep value="False" />
+    <kVacExport value="False" />
+    <kVacStoreGuard value="False" />
+    <kVacReturnSkip value="False" />
+    <kVacTeenDelete value="False" />
+    <kVacExitReturn value="False" />
+    <kVacListenerNull value="False" />
+    <kVacImportFix value="False" />
   </Current_Tuning>
 </base>
 `;
