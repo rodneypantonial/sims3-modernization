@@ -8,11 +8,11 @@ Tags: **[verified]** = tool output over the call-graph index of the Steam 1.67 a
 
 | Candidate | Closure verdict (driver roots, CHA 5 hops) | Built | Movable ms/s [inferred] | Blockers |
 |---|---|---|---|---|
-| Environment score (`SimUpdate.CalculateSimEnvironmentScore`, read part) | **ready with 2 new rows**: 0 yield, 0 event, 0 static write, only local field writes; 16 ICs: 9 pilot rows, `World_GetInformationAboutRoomImpl` (a-cut) and `World_TreesWithinRadialRangeImpl` (a) added as cut rows, 3 rare portal-object ICs abort | Mode R + dry checks, switch `autoffenv` (off) | ~8-10 (of 18; events, reactions and buffs stay) | apply needs the worker window of docs/206 (Satb act) and requests timed to each Sim's next update (§2.5) |
-| Broadcaster candidate set (`ReactionBroadcaster.GetInRadiusSims`, filters) | **ready**: 0 yield, 0 event, 0 static write; `World_CanSeeObjectImpl` (b) only behind line of sight and could-see, which stay on the sim thread; `Objects_GetHeightAboveFloor` (a, tomb branch) aborts | Mode R + dry apply rebuild, switch `autoffbcast` (off) | ~4 with today's range query row; ~10 with a Sim-position answer (§3.4) | the range query is a cut row the sim thread fills (its cost moves into the cut, not off the thread); query order is not reproducible (§3.3) |
+| Environment score (`SimUpdate.CalculateSimEnvironmentScore`, read part) | **ready with 2 new rows**: 0 yield, 0 event, 0 static write, only local field writes; 16 ICs: 9 pilot rows, `World_GetInformationAboutRoomImpl` (a-cut) and `World_TreesWithinRadialRangeImpl` (a) added as cut rows, 3 rare portal-object ICs abort | Mode R + dry checks, switch `autoffenv` (off); apply `autoffenvapply` (§8, off) | ~8-10 (of 18; events, reactions and buffs stay) | apply needs the worker window of docs/206 (Satb act) and requests timed to each Sim's next update (§2.5) |
+| Broadcaster candidate set (`ReactionBroadcaster.GetInRadiusSims`, filters) | **ready**: 0 yield, 0 event, 0 static write; `World_CanSeeObjectImpl` (b) only behind line of sight and could-see, which stay on the sim thread; `Objects_GetHeightAboveFloor` (a, tomb branch) aborts | Mode R + dry apply rebuild, switch `autoffbcast` (off); Sim-position range answer and apply `autoffbcastapply` (§8, off) | ~4 with the range query row; ~9-10 with the Sim-position answer (§3.4, §8.4) | the range query is a cut row the sim thread fills (its cost moves into the cut, not off the thread); query order is not reproducible (§3.3) |
 | Motive decay (`Motive.UpdateMotiveWithDecay`) | **blocked as a pure function**: writes the motive's own `Decay`, `Motives.EnergyGainRate`, temperature buff timeouts, the at-work fun delta; two posture overrides (`InSwingPosture`, `InWalkerPosture`) reach yields, events and destroys | design only | ~3-5 after the exclusions (§4) | per-motive input writes inside the same update loop; the time step is unknown at the cut; needs a clone per motive |
 
-ts3native **0.36.132** (0.36.130 = the Satb branch, 0.36.131 left to the venue memo branch). ts3fixes counters 448-465. Queue `tools/harness/queues/offload3-moder.json` (smoke + 4 Mode R jobs, not run).
+ts3native **0.36.132** (0.36.130 = the Satb branch, 0.36.131 left to the venue memo branch). ts3fixes counters 448-465. Queue `tools/harness/queues/offload3-moder.json` (smoke + 4 Mode R jobs, not run). §8 (2026-10-30): requests by due time, env and bcast apply, the Sim-position range answer; counters 481-490, queue `tools/harness/queues/offload3-act.json` (not run).
 
 ## 1. Method
 
@@ -155,3 +155,43 @@ Commands (after the off3 asi and package are parked in `game-copy/`): `node tool
 ## 7. Ledger
 
 docs/51 §402: I-402-1 (row layouts), I-402-2 (`RoomInfo` fill at the cut can wait on `+0x918`), I-402-3 (env interleaving does not change the score), I-402-4 (lazy posture getters idempotent), I-402-5 (broadcaster order equal in distribution), I-402-6 (2 m margin covers a tick).
+
+## 8. Apply and the Sim-position range answer (2026-10-30, ts3fixes `AutOffload.cs`, with ts3native 0.36.136, ledger §404, not run)
+
+Built on the docs/206 Satb act mode (`[AutShadow] Satb=2`: the job submitted at the cut keeps running while the sim runs the next tick). Everything is behind new switches, default off: `autoffenvapply`, `autoffbcastapply`, `autoffnoref`. Mode R (`autoffenv`, `autoffbcast`) and `autoffdry` keep their meaning.
+
+### 8.1 Requests: Sims whose environment update is due next
+
+Mode R took the 8 Sims whose update had just run (the hook's ring), so their answer was a full period old at their next update. The `CalculateSimEnvironmentScore` hook now records, per Sim, the tick of its last update and its last period (ticks between two updates; `mTimePassedEnvironment` is private, and a reflection read per Sim per request would cost ~1 us each). The request takes the 8 Sims with the largest share of their period passed, at least half (`kEnvDueMin`), largest first (`AutOffloadCore.InsertTop`, selftest `tools/selftest/autoffload`). A Sim seen once has no period yet and waits for its second update. Cost on the sim: one dictionary pass per request (~50 Sims, no reflection) [inferred, ~0.1 ms/s].
+
+### 8.2 Environment score apply (`autoffenvapply`)
+
+- **Worker output** (`EnvRes`): besides the score bits and flags, the scan's sequence in the game's order: every other Sim the scan meets (reactions) and every object that gets environment events (outside: in-range objects on a lot, not environment objects, outside; inside: the room's objects plus the lot's aromainators), up to 256 (`kEnvSeq`; more = not applied); the room info (puddles, burnt tiles, size, covered floor share); the context (lot, room, position, flag 32 = scanned, not in a rabbit hole). Mode R compares all of it (A0 needs the same sequence by reference).
+- **Ready store.** `OffFinish` copies each accepted answer (A0, or with `autoffnoref` every finished worker answer) into a sim-only store (`sEnvReady`, 16 slots; a newer cut replaces a Sim's older answer). The worker's own arrays are rewritten by the next job, which with Satb runs during the next tick; the old dry check read them directly, a race under Satb=2 that the store also closes.
+- **At the Sim's update** (the hook): a ready answer for the Sim, at most 240 ticks old and unused, applies when the Sim is where the cut saw it: same lot (and residential flag), same rabbit-hole state, same inside/outside and room, outside within 1 m (`kEnvMoveMax`, the range query's centre). Then `EnvApply` runs `CalculateSimEnvironmentScore` with the scan replaced: the sequence in order on the sim thread with the live state (`SendObjectEnvironmentUpdateEvents`, `DoSimEnvironmentUpdateInternal` through closed delegates on the game's private methods, the game's own rabbit-hole / outside / servo checks per Sim; destroyed entries skipped), the inside branch's puddle event, empty-room early return, unfinished-room and darkness buffs from the stored room info, then everything after the scan in the game's order and the `Decoration` / `Dirtiness` writes from the worker's scores. Otherwise the game's method runs (`apply_stale`, `apply_none`).
+- **Not checked** [inferred, I-404-1]: objects added, removed or changed on the lot between the cut and the update (no lot generation on the managed side). `autoffdry` measures it: at each applied update the live driver runs too, and `apply_dry_eq` counts applied answers equal to it.
+
+### 8.3 Broadcaster candidates from Sim positions, and the apply (`autoffbcastapply`)
+
+- **Range answer** (the docs/122 §2.2 design for Sim range queries): `BcCandidates` no longer calls `Queries.GetObjects<Sim>` (the native range query, a cut row the sim thread filled per broadcaster at every cut). It walks `LotManager.Actors` (a managed list, logged by Satb like any other) and keeps every in-world Sim within radius + buffer + 2 m (`kBcMargin`) + 1 m (`kBcFoot`: the native query tests footprint bounds, the answer has centres [inferred, I-404-3]) on the ground plane, from the Sims' position rows; then the game's filters as before. A mod Sim subclass inside that radius aborts the item. Worker and reference run the same driver, so Mode R A1 = A2 = 0 still holds; the order is the actor list's, not the quadtree's (I-402-5: equal in distribution).
+- **Ready store** `sBcReady` as for env, keyed by broadcaster; it also keeps the broadcasting object's position at the cut.
+- **At the game's `GetInRadiusSims`** (apply on): a ready answer at most 15 ticks old (`kBcApplyTicks`: what the 2 m margin covers of walking [inferred, I-404-4]) whose broadcaster moved under 0.5 m since the cut is rebuilt on the sim thread: per candidate, live line of sight and could-see when the params ask, then within the pulse radius, or reacting and within the query radius + 1 m; returned instead of the game's query. Otherwise the game's own call. With `autoffdry` the game's own call also runs: `dry_eq` = same Sims, `dry_order` (counter 490) = same Sims in the same order.
+
+### 8.4 Modelled gain [inferred]
+
+| | Moved off the sim thread | Stays on the sim thread | Net at 100% apply |
+|---|---|---|---|
+| env (of ~18 ms/s BP, ~17 IP) | range query, lot and room object lists, aromainator lists, per-object scores, tree counts, contributing score: ~58% (docs/129 §2.1 samples 22 + 11 + 7 + 10 + 5 of 95) | events and reactions over the sequence (~1-2 ms/s), the post-scan buffs (elevator check, `AddElementPaused`; ~2 ms/s as today), the due pick (~0.1), the cut rows the worker learns (room info, trees: filled at the cut, ~0.5) | **~7-8 ms/s** x the apply share |
+| bcast (of ~16 ms/s BP, ~13 IP) | the range query (40 of 78 samples: no longer a cut row) and the filters (room, tomb, species, CanReact, list) | line of sight and could-see (~15%), the per-candidate distance and the dictionary (~1 ms/s), actor position rows at the cut (~60 Sims x ~1 us a cut, ~0.5 ms/s, mostly shared with autonomy rows) | **~9-10 ms/s** x the apply share |
+
+With Mode R on, the reference at the cut repeats the worker's work on the sim thread; timing runs set `autoffnoref` (answers kept unchecked) and `autoffdry` off. The apply share is unknown until `offload3-act.json`: env `applied / (applied + apply_none + apply_stale)`, bcast likewise.
+
+### 8.5 Counters, switches, queue
+
+| What | Where |
+|---|---|
+| Switches (agent `patches`, default off) | `autoffenvapply`, `autoffbcastapply`, `autoffnoref` (plus §5's) |
+| Counters 481-485 | env: ready (answers kept), applied, apply_none (due update, no answer), apply_stale (answer, context changed), apply_dry_eq (applied answer = live driver, with `autoffdry`) |
+| Counters 486-490 | bcast: ready, applied, apply_none, apply_stale, dry_order (same Sims and order as the game) |
+| Changed meaning | 465 `autoff_bcast_dry_eq` = same Sims (any order); 455-456 read the ready store |
+| Queue | `tools/harness/queues/offload3-act.json` (smoke + env BP/IP + bcast BP/IP, Satb=2, Mode R + apply + dry; gated on `satb-act.json` and `offload3-moder.json` passing; not run) |
