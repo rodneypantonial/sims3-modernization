@@ -36,8 +36,12 @@ const realKill = (pid: number) => { try { execFileSync('taskkill', ['/T', '/F', 
 
 // classification (exported for the self-check)
 const CHAIN = /([\w.-]*(?:chain-[\w.-]*|mono-loop[\w.-]*|probe-out[\\/]queue[\\/][\w.-]+)\.sh)\b/;
-export function classify(ps: Proc[], self = process.pid) {
-  const pids = new Set(ps.map(p => p.pid));
+export function classify(all: Proc[], self = process.pid) {
+  // never list or kill ourselves or our ancestors (the calling shell's command line names the chain script too)
+  const byPid = new Map(all.map(p => [p.pid, p])), mine = new Set<number>();
+  for (let p = self; p && !mine.has(p); p = byPid.get(p)?.ppid ?? 0) mine.add(p);
+  const ps = all.filter(p => !mine.has(p.pid));
+  const pids = new Set(all.map(p => p.pid));
   const bashes = ps.filter(p => /^(bash|sh)(\.exe)?$/i.test(p.name) && CHAIN.test(p.cmd));
   // nohup'd scripts show as a bash with a bash parent running the same script: keep the outermost
   const chains = bashes.filter(p => !bashes.some(q => q.pid === p.ppid)).map(p => ({ ...p, script: basename(CHAIN.exec(p.cmd)![1].replace(/\\/g, '/')) }));
@@ -128,6 +132,8 @@ function env(): Env {
 }
 
 if (import.meta.main) {
+  const die = (e: any) => { console.error(`track: ERROR ${e?.stack ?? e}`); process.exit(1); };
+  process.on('uncaughtException', die); process.on('unhandledRejection', die);
   const args = process.argv.slice(2), afterJob = args.includes('--after-job');
   const [cmd, ...rest] = args.filter(a => a !== '--after-job');
   if (cmd === '--self-check') {
@@ -149,6 +155,9 @@ if (import.meta.main) {
       assert.deepEqual(c.chains.map(p => [p.pid, p.script]), [[10, 'chain-mono.sh']], 'outermost chain bash only');
       assert.deepEqual(c.queues.map(p => p.queue), ['mono-x']);
       assert.deepEqual(c.tails.map(t => t.orphan), [true, false]);
+      // caller chain: bash 30 (cmd names the script) -> node 31 = self: neither listed
+      const caller = [...ps, { pid: 30, ppid: 1, name: 'bash.exe', cmd: 'bash -c "node track.ts switch probe-out/queue/mono-loop.sh"' }, { pid: 31, ppid: 30, name: 'node.exe', cmd: 'node track.ts' }];
+      assert.deepEqual(classify(caller, 31).chains.map(p => p.pid), [10], 'self and ancestors excluded');
       // stale job-running (dead pid) + stale main.lock (no build process)
       writeFileSync(join(d, 'job-running'), 'j1 777'); mkdirSync(join(d, 'main.lock'));
       assert.ok(status(e).some(l => /DEAD/.test(l)) && status(e).some(l => /main\.lock: .*STALE/.test(l)));
