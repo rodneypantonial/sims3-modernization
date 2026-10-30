@@ -152,10 +152,12 @@ export function costLines(i: Input): string[] {
       const winUs = d(N, 'autshadow', 'windowUs'), waits = d(N, 'autshadow', 'windowWaits'), waitUs = d(N, 'autshadow', 'windowWaitUs');
       const runs = d(N, 'autshadow', 'workRuns'), workUs = d(N, 'autshadow', 'workUs'), over = d(N, 'autshadow', 'overrun');
       if (winUs !== undefined && runs && workUs !== undefined && waits && waitUs !== undefined) {
-        const waitMs = waitUs / 1000 / waits * (calls13 / secs);
-        L.push(`- worker window [measured]: ${f1(winUs / runs)} us a window vs ${f1(workUs / runs / 1000)} ms a job, overruns ${over ?? NA} of ${runs} ` +
-          `(${f1((over ?? 0) * 100 / runs)}%) at the test wait; go-live in the same window [inferred]: no wait = nearly every job falls back, ` +
-          `or the sim waits ${f1(waitUs / 1000 / waits)} ms a request x ${f1(calls13 / secs)}/s = ${f1(waitMs)} ms/s: net ${f1(net - waitMs)} ms/s`);
+        const waitMs = waitUs / 1000 / waits * (calls13 / secs), ticks = d(N, 'autshadow', 'simTicks');
+        L.push(`- worker window [measured]: quiescent gap (cut end to the next Simulate entry, docs/124 §2/§3.4) ${f1(winUs / runs)} us vs ${f1(workUs / runs / 1000)} ms a job` +
+          `${ticks ? `; post to resume ~1 tick = ${f1(secs * 1000 / ticks)} ms [inferred]` : ''}; overruns ${over ?? NA} of ${runs} ` +
+          `(${f1((over ?? 0) * 100 / runs)}%) at the test wait; go-live with in-place reads [inferred]: no wait = nearly every job falls back, ` +
+          `or the sim waits ${f1(waitUs / 1000 / waits)} ms a request x ${f1(calls13 / secs)}/s = ${f1(waitMs)} ms/s: net ${f1(net - waitMs)} ms/s ` +
+          `(cut-time reads or a copied heap would let the job use the tick, docs/122 §14.20)`);
       }
     }
   }
@@ -261,7 +263,7 @@ function selfCheck() {
     /consume side \[measured\]: pass share 25\.0% \(5000 of 20000 classified pairs pass Test\); fresh re-score \(FreshEvery 8\): 50 searches, 1000 pairs, 3\.0% differ, top pick changes 4\.0%, top-10 changes 10\.0%, 5\.0 ms each \(test cost\); KeepPartial 1: 12 overrun searches kept/);
   const v13w = { before: v13.before, after: { ...v13.after, autshadow: { ...v13.after.autshadow, windowUs: 4_000 } } };
   assert.match(costLines({ tag: 'v13w', minutes: 10, native: v13w, fix }).join('\n'),
-    /worker window \[measured\]: 10\.0 us a window vs 3\.0 ms a job, overruns 40 of 400 \(10\.0%\) at the test wait; .*sim waits 3\.0 ms a request x 5\.0\/s = 15\.0 ms\/s: net /);
+    /worker window \[measured\]: quiescent gap .* 10\.0 us vs 3\.0 ms a job.*overruns 40 of 400 \(10\.0%\) at the test wait; .*sim waits 3\.0 ms a request x 5\.0\/s = 15\.0 ms\/s: net /);
   assert.match(out8, /typed marks per cut: 6\.0 marks, 5\.0 list rows kept; classified 45 of 50 asked \(5 no object, 20\.0 us per request on the sim thread\); typed audits 200, misses 0 \(must be 0\); lot-vector prints typed 0\.8 \(0\.6 no list type\)/);
   assert.match(out7, /dirtying per cut, lots marked \/ list rows refreshed by cause: first 2\.0\/1\.0, new 0\.0\/0\.0, lot 0\.0\/0\.0, .*kid 0\.0\/0\.0; marks by event: 0x4 0\.0, .*0x0E 2\.0, .*; seeding: 30 lots, 4000 objects \(5\.0 us per cut\), 0 in part; lot-vector suspects 3; RowHot 200: 100\.0 rows cold per cut, 40 cold reads/);
   assert.match(out6, /go-live estimate \[inferred\]: scoring moved 25\.5 ms\/s \(6\.0 ms per request x 5\.0 B13 calls\/s x 85\.0% answered\) - cut 2\.0 ms\/s \(1\.7 cuts\/s x 1\.2 ms\) - guard 1\.7 ms\/s = net 21\.8 ms\/s; cut = 8% of the scoring moved \(gate <= 25%: PASS\)/);
