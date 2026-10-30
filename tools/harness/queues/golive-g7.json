@@ -1,10 +1,10 @@
 {
-  "note": "golive-g7: docs/124 §17 G7 dry apply, NOT RUN. [AutShadow] Mode=3 Dry=1: every eligible meta search posts, waits for the worker (Satb=2: the job runs on through the next tick; Satb off: in the window, WindowWaitUs 5000) and computes what consume would send (band 1 = the worker's top 10 passing pairs, off-list ads, live objects, the §16.1 bands), then runs the game's own B13 unchanged and compares the queue it builds with the one consume would have built (top-10 set, top 1). Nothing is used. ts3native 0.36.143 (asi satb7: 0.36.142 go-live + docs/206 Satb native writers and cold warm-up) + ts3fixes package golive2 (golive1 never posted: B14 not patched, own B13 swap read as a mod; docs/124 §17.8) (build-fixes.ts --on kAutLive: the B14 hook is patched only in that package). Correctness queue, daytime allowed. Read: node tools/harness/mono-cost-report.ts <queue jsonl> (\"go-live\" lines; G7 line with Dry=1) and the Satb act line; records: autshadow.jsonl dry-diff / live-drop next to ts3native.ini.",
+  "note": "golive-g7: docs/124 §17 G7 dry apply, NOT RUN. [AutShadow] Mode=3 Dry=1: every eligible meta search posts, waits for the worker (Satb=2: the job runs on through the next tick; Satb off: in the window, WindowWaitUs 5000) and computes what consume would send (band 1 = the worker's top 10 passing pairs, off-list ads, live objects, the §16.1 bands), then runs the game's own B13 unchanged and compares the queue it builds with the one consume would have built (top-10 set, top 1). Nothing is used. ts3native 0.36.143 (asi satb7: 0.36.142 go-live + docs/206 Satb native writers and cold warm-up) + ts3fixes.package.golive3 (golive1 never posted: B14 not patched, own B13 swap read as a mod; docs/124 §17.8) (build-fixes.ts --on kAutLive: the B14 hook is patched only in that package). Correctness queue, daytime allowed. Read: node tools/harness/mono-cost-report.ts <queue jsonl> (\"go-live\" lines; G7 line with Dry=1) and the Satb act line; records: autshadow.jsonl dry-diff / live-drop next to ts3native.ini.",
   "smoke": {
     "id": "bp-golive-g7-smoke",
     "note": "Smoke (4 min BP, Satb=2, Dry=1): PASS = 0 crashes; ts3native.log \"autshadow go-live: Mode=3 ... Dry=1\"; -native.json alOn 3, al eligible > 0, al posted > 0, al dry > 0, drySimMis 0; ts3fixes applied log has \"AutShadow: go-live Mode 3 (dry)\" and no \"go-live off\". A FAIL stops the queue.",
-    "asi": "game-copy/ts3native.asi.satb7",
-    "fixesPackage": "game-copy/ts3fixes.package.golive2",
+    "asi": "game-copy/ts3native.asi.satb8",
+    "fixesPackage": "game-copy/ts3fixes.package.golive3",
     "save": "Baseline-BP-Spring",
     "minCounters": 90,
     "ini": {
@@ -64,8 +64,8 @@
     {
       "id": "bp-golive-g7-satb",
       "note": "G7 BP, Satb=2 (the go-live configuration), 10 min natural play. PASS (docs/124 §8 G7, §16.3): 0 crashes; -native.json autshadow alOn 3 (Mode 3 + Dry), al dry >= 2,000 searches per world over the queue; top-10 set equal >= 99% and top 1 equal >= 99.5% (report \"G7 dry apply\"); game queue replay mismatches (drySimMis) 0; every miss has a cause (dryMissStale = a worker-failed pair now passes, dryMissBand = ranked below the bands; dryMissOther must be ~0: read the dry-diff records); verify cuts: A1-A3 0, live off by verify 0; fallbacks sized by reason (wait, stopped, epoch, lot, actor fields). Fail: widen TopN/Margin once or add the missing invalidation (docs/124 §14.4 S3 stop rule). Crash rule: a crash stops the queue; triage against ts3native 0.36.143 from the [Crash] Log lines before any rerun; two clean runs per world before a verdict.",
-      "asi": "game-copy/ts3native.asi.satb7",
-      "fixesPackage": "game-copy/ts3fixes.package.golive2",
+      "asi": "game-copy/ts3native.asi.satb8",
+      "fixesPackage": "game-copy/ts3fixes.package.golive3",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -124,8 +124,8 @@
     {
       "id": "ip-golive-g7-satb",
       "note": "G7 IP, Satb=2, 10 min natural play. PASS (docs/124 §8 G7, §16.3): 0 crashes; -native.json autshadow alOn 3 (Mode 3 + Dry), al dry >= 2,000 searches per world over the queue; top-10 set equal >= 99% and top 1 equal >= 99.5% (report \"G7 dry apply\"); game queue replay mismatches (drySimMis) 0; every miss has a cause (dryMissStale = a worker-failed pair now passes, dryMissBand = ranked below the bands; dryMissOther must be ~0: read the dry-diff records); verify cuts: A1-A3 0, live off by verify 0; fallbacks sized by reason (wait, stopped, epoch, lot, actor fields). Fail: widen TopN/Margin once or add the missing invalidation (docs/124 §14.4 S3 stop rule). Crash rule: a crash stops the queue; triage against ts3native 0.36.143 from the [Crash] Log lines before any rerun; two clean runs per world before a verdict.",
-      "asi": "game-copy/ts3native.asi.satb7",
-      "fixesPackage": "game-copy/ts3fixes.package.golive2",
+      "asi": "game-copy/ts3native.asi.satb8",
+      "fixesPackage": "game-copy/ts3fixes.package.golive3",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {
@@ -184,8 +184,8 @@
     {
       "id": "bp-golive-g7-nosatb",
       "note": "G7 BP, Satb off (worker in the window, WindowWaitUs 5000): the staleness and fallback share without concurrency, next to bp-golive-g7-satb. PASS (docs/124 §8 G7, §16.3): 0 crashes; -native.json autshadow alOn 3 (Mode 3 + Dry), al dry >= 2,000 searches per world over the queue; top-10 set equal >= 99% and top 1 equal >= 99.5% (report \"G7 dry apply\"); game queue replay mismatches (drySimMis) 0; every miss has a cause (dryMissStale = a worker-failed pair now passes, dryMissBand = ranked below the bands; dryMissOther must be ~0: read the dry-diff records); verify cuts: A1-A3 0, live off by verify 0; fallbacks sized by reason (wait, stopped, epoch, lot, actor fields). Fail: widen TopN/Margin once or add the missing invalidation (docs/124 §14.4 S3 stop rule).",
-      "asi": "game-copy/ts3native.asi.satb7",
-      "fixesPackage": "game-copy/ts3fixes.package.golive2",
+      "asi": "game-copy/ts3native.asi.satb8",
+      "fixesPackage": "game-copy/ts3fixes.package.golive3",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -244,8 +244,8 @@
     {
       "id": "ip-golive-g7-nosatb",
       "note": "G7 IP, Satb off (WindowWaitUs 5000). PASS (docs/124 §8 G7, §16.3): 0 crashes; -native.json autshadow alOn 3 (Mode 3 + Dry), al dry >= 2,000 searches per world over the queue; top-10 set equal >= 99% and top 1 equal >= 99.5% (report \"G7 dry apply\"); game queue replay mismatches (drySimMis) 0; every miss has a cause (dryMissStale = a worker-failed pair now passes, dryMissBand = ranked below the bands; dryMissOther must be ~0: read the dry-diff records); verify cuts: A1-A3 0, live off by verify 0; fallbacks sized by reason (wait, stopped, epoch, lot, actor fields). Fail: widen TopN/Margin once or add the missing invalidation (docs/124 §14.4 S3 stop rule).",
-      "asi": "game-copy/ts3native.asi.satb7",
-      "fixesPackage": "game-copy/ts3fixes.package.golive2",
+      "asi": "game-copy/ts3native.asi.satb8",
+      "fixesPackage": "game-copy/ts3fixes.package.golive3",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {
@@ -304,8 +304,8 @@
     {
       "id": "bp-golive-g7-crowd",
       "note": "G7 BP on the crowd-in-view repro aut-live-crowd-view (30 spawned Sims idle on the visible home lot, waves every 150 s; memory offload-goal: offload is judged on crowded visible scenes), Satb=2, 15 min. PASS (docs/124 §8 G7, §16.3): 0 crashes; -native.json autshadow alOn 3 (Mode 3 + Dry), al dry >= 2,000 searches per world over the queue; top-10 set equal >= 99% and top 1 equal >= 99.5% (report \"G7 dry apply\"); game queue replay mismatches (drySimMis) 0; every miss has a cause (dryMissStale = a worker-failed pair now passes, dryMissBand = ranked below the bands; dryMissOther must be ~0: read the dry-diff records); verify cuts: A1-A3 0, live off by verify 0; fallbacks sized by reason (wait, stopped, epoch, lot, actor fields). Fail: widen TopN/Margin once or add the missing invalidation (docs/124 §14.4 S3 stop rule).",
-      "asi": "game-copy/ts3native.asi.satb7",
-      "fixesPackage": "game-copy/ts3fixes.package.golive2",
+      "asi": "game-copy/ts3native.asi.satb8",
+      "fixesPackage": "game-copy/ts3fixes.package.golive3",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -365,8 +365,8 @@
     {
       "id": "bp-golive-g7-satb-2",
       "note": "Second clean run of bp-golive-g7-satb (crash rule). PASS (docs/124 §8 G7, §16.3): 0 crashes; -native.json autshadow alOn 3 (Mode 3 + Dry), al dry >= 2,000 searches per world over the queue; top-10 set equal >= 99% and top 1 equal >= 99.5% (report \"G7 dry apply\"); game queue replay mismatches (drySimMis) 0; every miss has a cause (dryMissStale = a worker-failed pair now passes, dryMissBand = ranked below the bands; dryMissOther must be ~0: read the dry-diff records); verify cuts: A1-A3 0, live off by verify 0; fallbacks sized by reason (wait, stopped, epoch, lot, actor fields). Fail: widen TopN/Margin once or add the missing invalidation (docs/124 §14.4 S3 stop rule).",
-      "asi": "game-copy/ts3native.asi.satb7",
-      "fixesPackage": "game-copy/ts3fixes.package.golive2",
+      "asi": "game-copy/ts3native.asi.satb8",
+      "fixesPackage": "game-copy/ts3fixes.package.golive3",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -425,8 +425,8 @@
     {
       "id": "ip-golive-g7-satb-2",
       "note": "Second clean run of ip-golive-g7-satb (crash rule). PASS (docs/124 §8 G7, §16.3): 0 crashes; -native.json autshadow alOn 3 (Mode 3 + Dry), al dry >= 2,000 searches per world over the queue; top-10 set equal >= 99% and top 1 equal >= 99.5% (report \"G7 dry apply\"); game queue replay mismatches (drySimMis) 0; every miss has a cause (dryMissStale = a worker-failed pair now passes, dryMissBand = ranked below the bands; dryMissOther must be ~0: read the dry-diff records); verify cuts: A1-A3 0, live off by verify 0; fallbacks sized by reason (wait, stopped, epoch, lot, actor fields). Fail: widen TopN/Margin once or add the missing invalidation (docs/124 §14.4 S3 stop rule).",
-      "asi": "game-copy/ts3native.asi.satb7",
-      "fixesPackage": "game-copy/ts3fixes.package.golive2",
+      "asi": "game-copy/ts3native.asi.satb8",
+      "fixesPackage": "game-copy/ts3fixes.package.golive3",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {
