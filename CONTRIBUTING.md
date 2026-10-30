@@ -103,6 +103,8 @@ Keep the hardware line even if you think it does not matter: results from differ
 
 Run `node tools/selftest-all.ts` before committing any change under `tools/` or `mods/**/*.ts|js` (no npm, ~20 s). It compile-checks every script (TypeScript parsed by Node's type stripping, nothing executed) and runs every script's self-check, 4 at a time; exit 1 on a compile error, a failing check, or a new script that has neither a self-check nor an entry with a reason in its `NO_SELF_CHECK` list. CI runs `node tools/selftest-all.ts --ci`, which skips the `LOCAL_ONLY` checks (Windows csc, game copy); `--only 'tools/harness/*.ts'` narrows a run, `--list` shows how each script is checked. A new script gets a self-check (a few asserts with fixtures, no game); one that drives the live game or needs local game files goes on `NO_SELF_CHECK` with the reason.
 
+Porting to another exe build (EA app / Origin): `node tools/exe-addr-map.ts --other <exe>` maps every native address from the Steam 1.67 exe (docs/68 §7); never commit its output.
+
 Native and C# builds are checked separately: `native\ts3native\build.cmd` (VS 2022 x86, `/W4 /WX`, runs `out\selftest.exe`; the CI `native` job), `node tools/setup/build-fixes.ts` (ts3fixes against the game DLLs, local), and the C# offline tests `node tools/selftest/<name>/run.ts` (Windows csc; part of `selftest-all.ts` locally).
 - Comments say why, not what. Match the style of the file you edit.
 - Small PRs merge faster. A PR that bundles several fixes will be asked to split, unless it is a measured bundle run.
