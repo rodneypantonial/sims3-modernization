@@ -59,6 +59,10 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern object ListTypeAt(int i);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ObjClassTake(ulong[] ids);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void ObjClassSet(ulong id, int mask, int n);
+        // version 8 (docs/122 §14.21, docs/124 §15): Fresh(1/0) brackets a fresh sim-thread re-score at the finish (script RNG
+        // saved and put back, per-unit streams with the cut's seed); Stat(which, add) adds to ts3native's consume-side counters
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Fresh(int on);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Stat(int which, int add);
     }
 
     // [AutShadow] pilot part 2, managed half (docs/122 §1.2, §3.5, §4, §5, §12.5). Shadow only: the worker's scores are
@@ -107,7 +111,7 @@ namespace Ts3Fixes
         public sealed class Result
         {
             public int Id = -1, Exceptions;
-            public bool Done;
+            public bool Done, Partial;  // Partial: stopped at a window close; Done then means "the finished objects are valid" (KeepPartial)
             public readonly float[] Score = new float[kMaxPairs];
             public readonly int[] Code = new int[kMaxPairs];
             public readonly int[] Reason = new int[kMaxPairs];
@@ -133,7 +137,8 @@ namespace Ts3Fixes
         static bool sPosted, sInWork, sInRef, sSessionOff, sHooksOk, sCalcPatched, sWorkReady, sGameDone;
         static AutonomyT sGameAut;           // the autonomy whose B13 is being recorded (sim thread)
         static int sProbe;                   // per load: 0 not probed, 1 on, -1 off
-        static int sNextId, sCalls, sSample = 4, sWarmIn, sWarmInMax = 20, sLogged, sGardening;
+        static int sNextId, sCalls, sSample = 4, sWarmIn, sWarmInMax = 20, sLogged, sGardening, sFreshEvery;
+        static bool sKeepPartial;
         static int sForceJitBytes = -1;
 
         // Allow-list (docs/data/autonomy-allow.csv 'in' rows; assembly 0 = Sims3GameplaySystems, 1 = Sims3GameplayObjects).
@@ -376,13 +381,15 @@ namespace Ts3Fixes
             int v;
             try { v = AutShadowNative.Version(); }
             catch (Exception) { AppliedLog().Add("AutShadow: no ts3native internal calls this load (off)"); return false; }
-            if (v != 7) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 7 (off)"); return false; }
+            if (v != 8) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 8 (off)"); return false; }
             try
             {
                 if (!sSweptAtLoad && !GuardSweep()) return false;
                 // Warm-up: nothing is pending, so each returns at once; it transforms them on the sim thread first.
                 AutFinish(); AutReference(); AutWork();
                 sSample = Math.Max(1, AutShadowNative.Config(1));
+                sFreshEvery = AutShadowNative.Config(11);
+                sKeepPartial = AutShadowNative.Config(12) != 0;
                 sWarmInMax = AutShadowNative.Config(2);
                 AutShadowNative.SetRefs(sEmpty, sFmtException);
                 const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic;
@@ -845,19 +852,72 @@ namespace Ts3Fixes
             {
                 sReq = sReqs[k]; sRef = sRefs[k]; sWork = sWorks[k];
                 c[121] += (sRef.Id == sReq.Id ? sRef.Exceptions : 0) + (sWork.Id == sReq.Id ? sWork.Exceptions : 0);
-                if (lr == 1 || lr == 2 || (lr == 0 && !sWork.Done)) { c[111]++; continue; }
-                if (lr != 0 || sWork.Id != sReq.Id) continue;
+                // KeepPartial (docs/122 §14.21): an overrun (LastRun 1) whose worker result says Done kept the objects it
+                // finished before the stop; those are compared, the rest are A4 `stop`. An epoch drop (2) stays dropped.
+                bool partial = lr == 1 && sKeepPartial && sWork.Done && sWork.Partial && sWork.Id == sReq.Id;
+                if (!partial && (lr == 1 || lr == 2 || (lr == 0 && !sWork.Done))) { c[111]++; continue; }
+                if ((lr != 0 && !partial) || sWork.Id != sReq.Id) continue;
+                if (partial) AutShadowNative.Stat(6, 1);
                 for (int i = 0; i < sReq.Pairs; i++)
                     if (sWork.Code[i] == AutShadowCore.kSkip) { c[116]++; if (sReq.Def[i] == -2 || sReq.ObjImpl[sReq.PairObj[i]] == -2) c[120]++; }
-                if (sReq.Mode == 1 && sRef.Id == sReq.Id && sRef.Done) CompareR(c);
+                if (sReq.Mode == 1 && sRef.Id == sReq.Id && sRef.Done) { CompareR(c); FreshCheck(); }
                 if (k == 0) { sWorkReady = true; TryLReport(); }
             }
             sReq = sReqs[0]; sRef = sRefs[0]; sWork = sWorks[0];
         }
 
+        // docs/124 §15 stale-score check (Mode R, FreshEvery = 1 in N finishes): the same request scored again now, on the sim
+        // thread at the finish (>= 1 tick after the cut; go-live's consume point is inside the next tick), against the
+        // worker's cut-time result: pairs both answered, pairs whose code or score differ, searches whose top passing pair or
+        // top-10 passing pairs (identity and order) differ. Counts only; the bit-exact A0-A3 compare is untouched.
+        static readonly Result sFresh = new Result();
+        static int sFreshN;
+        static void FreshCheck()
+        {
+            int every = sFreshEvery;
+            if (every <= 0 || ++sFreshN % every != 0) return;
+            AutShadowNative.Fresh(1);
+            sInRef = true;
+            try { sGardening = Sim.NumSimsDoingGardening; ScoreMeta(sReq, sFresh); }
+            catch (Exception) { sFresh.Done = false; }
+            finally { sInRef = false; AutShadowNative.Fresh(0); }
+            if (!sFresh.Done) return;
+            int both = 0, diff = 0;
+            for (int i = 0; i < sReq.Pairs; i++)
+            {
+                if (sReq.Def[i] < 0 || sReq.ObjImpl[sReq.PairObj[i]] < 0) continue;
+                int a = sWork.Code[i], b = sFresh.Code[i];
+                if ((a != AutShadowCore.kPass && a != AutShadowCore.kTestFailed) || (b != AutShadowCore.kPass && b != AutShadowCore.kTestFailed)) continue;
+                both++;
+                if (a != b || AutShadowCore.Bits(sWork.Score[i]) != AutShadowCore.Bits(sFresh.Score[i])) diff++;
+            }
+            int[] tw = Top(sWork, 10), tf = Top(sFresh, 10);
+            bool top1 = tw[0] != tf[0], top10 = false;
+            for (int j = 0; j < 10; j++) if (tw[j] != tf[j]) top10 = true;
+            AutShadowNative.Stat(2, both); AutShadowNative.Stat(3, diff);
+            AutShadowNative.Stat(4, top1 ? 1 : 0); AutShadowNative.Stat(5, top10 ? 1 : 0);
+        }
+        // indexes of the n best passing allow-listed pairs by score (ties: lower index), -1 padded
+        static int[] Top(Result r, int n)
+        {
+            int[] t = new int[n];
+            for (int j = 0; j < n; j++) t[j] = -1;
+            for (int i = 0; i < sReq.Pairs; i++)
+            {
+                if (sReq.Def[i] < 0 || sReq.ObjImpl[sReq.PairObj[i]] < 0 || r.Code[i] != AutShadowCore.kPass) continue;
+                int at = n;
+                while (at > 0 && (t[at - 1] < 0 || r.Score[i] > r.Score[t[at - 1]])) at--;
+                if (at >= n) continue;
+                for (int j = n - 1; j > at; j--) t[j] = t[j - 1];
+                t[at] = i;
+            }
+            return t;
+        }
+
         static void CompareR(int[] c)
         {
             int[] n = new int[6];
+            int pass = 0, cls = 0;
             for (int i = 0; i < sReq.Pairs; i++)
             {
                 int o = sReq.PairObj[i];
@@ -867,6 +927,8 @@ namespace Ts3Fixes
                 int k = AutShadowCore.Classify(sRef.Code[i], sRef.Score[i], sRef.Meta[o], sWork.Code[i], sWork.Score[i], sWork.Meta[o]);
                 if (k < 0) continue;
                 c[106 + k]++; n[k]++;
+                cls++;
+                if (sWork.Code[i] == AutShadowCore.kPass) pass++;
                 if (k == AutShadowCore.A4)
                 {
                     int r = sWork.Code[i] == AutShadowCore.kAbort ? sWork.Reason[i] : sRef.Code[i] == AutShadowCore.kAbort ? sRef.Reason[i] : -1;
@@ -874,6 +936,7 @@ namespace Ts3Fixes
                 }
                 else if (k != AutShadowCore.A0 && sLogged < kMaxLogPerLoad) { sLogged++; LogPair(i, k); }
             }
+            AutShadowNative.Stat(0, pass); AutShadowNative.Stat(1, cls);  // docs/124 §15 pass share
             if (ShortcutOn("autshadowverify"))
                 AutShadowNative.Log("{\"t\":\"req\",\"req\":" + sReq.Id + ",\"actor\":" + sReq.Actor.ObjectId.Value + ",\"objs\":" + sReq.Objs + ",\"pairs\":" + sReq.Pairs
                     + ",\"a\":[" + n[0] + "," + n[1] + "," + n[2] + "," + n[3] + "," + n[4] + "]}");
@@ -928,7 +991,7 @@ namespace Ts3Fixes
         // no events. Abort reasons are read after each meta object; a stop from the sim abandons the rest (A5).
         public static void ScoreMeta(Request q, Result r)
         {
-            r.Id = q.Id; r.Exceptions = 0; r.Done = false;
+            r.Id = q.Id; r.Exceptions = 0; r.Done = false; r.Partial = false;
             for (int o = 0; o < q.Objs; o++)
             {
                 int s = q.Start[o], e = q.Start[o + 1];
@@ -936,6 +999,7 @@ namespace Ts3Fixes
                 if (AutShadowNative.Stopped())
                 {
                     for (int i = s; i < q.Pairs; i++) { r.Code[i] = AutShadowCore.kAbort; r.Reason[i] = kReasonStop; r.Score[i] = 0f; }
+                    r.Partial = true; r.Done = sKeepPartial;
                     return;
                 }
                 for (int i = s; i < e; i++) { r.Score[i] = 0f; r.Code[i] = AutShadowCore.kSkip; r.Reason[i] = -1; }
@@ -957,6 +1021,16 @@ namespace Ts3Fixes
                 {
                     for (int i = s; i < e; i++) if (q.Def[i] >= 0) { r.Code[i] = AutShadowCore.kAbort; r.Reason[i] = ab; }
                     AutShadowNative.ResetAbort();
+                }
+                // docs/122 §14.21 KeepPartial: an object is valid only if the stop was still clear after its last read (x86:
+                // loads stay in order, the sim sets stop before it writes anything), so the stop test comes after the object;
+                // the object it was inside of is aborted `stop` with the rest. Off the worker Stopped() is always false.
+                if (sKeepPartial && AutShadowNative.Stopped())
+                {
+                    for (int i = s; i < q.Pairs; i++) { r.Code[i] = AutShadowCore.kAbort; r.Reason[i] = kReasonStop; r.Score[i] = 0f; }
+                    r.Meta[o] = 0f;
+                    r.Partial = true; r.Done = true;
+                    return;
                 }
             }
             r.Done = true;

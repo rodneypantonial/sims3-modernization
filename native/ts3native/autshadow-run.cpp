@@ -184,6 +184,46 @@ static void AsReference() {
     AsMax(k.refMaxUs, us);
 }
 
+// docs/122 §14.21 / docs/124 §15: a fresh re-score at the finish (sim thread, >= 1 tick after the cut), bracketed as the
+// reference is: the script RNG is saved and put back, RngUnit draws per-unit streams with the cut's seed, so only the world
+// change between the cut and now can make a score differ. on = 1 opens, 0 closes (time into freshUs).
+static int __cdecl AsIcIsWorker();
+static int g_asFreshEvery, g_asKeepPartial;
+static LARGE_INTEGER g_asFreshT0;
+static u8 g_asFreshRng[AS_RNG_LEN];
+static bool g_asFreshOpen;
+static void __cdecl AsIcFresh(int on) {
+    if (AsIcIsWorker() || !g_asFreshEvery) return;
+    Ts3nAutShadow& k = ts3native_autshadow;
+    u8* host = g_asHostPtr ? *g_asHostPtr : NULL;
+    u8* rng = host ? host + AS_RNG_OFF : NULL;
+    const int ri = g_asIcRng;
+    if (on && !g_asFreshOpen) {
+        g_asFreshOpen = true;
+        if (rng) memcpy(g_asFreshRng, rng, AS_RNG_LEN);
+        const DWORD seed = g_asPub >= 0 ? g_asRngSeedV[g_asPub] : 0;
+        if (rng && ri >= 0 && seed && !g_asInRef) {
+            g_asRngOrig = g_asOrig[ri], g_asRngSeedS = seed, g_asRngPendS = -1, g_asInRef = true;
+            g_asOrig[ri] = (void*)AsRngSimDraw;
+        }
+        QueryPerformanceCounter(&g_asFreshT0);
+    } else if (!on && g_asFreshOpen) {
+        g_asFreshOpen = false;
+        if (g_asInRef && ri >= 0) g_asOrig[ri] = g_asRngOrig, g_asInRef = false, g_asRngPendS = -1;
+        g_asRngPause = 0;
+        if (rng) memcpy(rng, g_asFreshRng, AS_RNG_LEN);
+        k.freshReqs++, k.freshUs += AsUs(g_asFreshT0);
+    }
+}
+// ts3fixes' Mode R consume-side stats (docs/124 §15): 0 pass, 1 classified, 2 fresh pairs, 3 differ, 4 top-1, 5 top-10,
+// 6 partial overrun runs kept
+static void __cdecl AsIcStat(int which, int add) {
+    if (AsIcIsWorker()) return;
+    Ts3nAutShadow& k = ts3native_autshadow;
+    LONG* const f[] = {&k.passPairs, &k.classPairs, &k.freshPairs, &k.freshDiff, &k.freshTop1, &k.freshTop10, &k.partialKept};
+    if (which >= 0 && which < 7) *f[which] += add;
+}
+
 // FPU state (docs/122 §14.15): the worker scores with the sim thread's x87 control word and MXCSR, as route jobs do
 // (ts3native.cpp ServePlan). mono-cost6: 44 A1/A2 pairs off by 1-200 ULP with bit-equal inputs [inferred: precision
 // control; simX87/workX87 show both words].
@@ -304,7 +344,7 @@ static void __cdecl AsSimEnter() {
 
 // ---- AutShadowNative internal calls (ts3fixes, docs/122 §3.5; registered at the first Simulate tick) ----
 static int AsLgConfig(int key);
-static int __cdecl AsIcVersion() { return 7; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture; 5: Redirect; 6: shared cut, ListType*, Note; 7: ObjClass*, ListTypeCount/At
+static int __cdecl AsIcVersion() { return 8; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture; 5: Redirect; 6: shared cut, ListType*, Note; 7: ObjClass*, ListTypeCount/At; 8: Fresh, Stat
 static int __cdecl AsIcConfig(int key) {
     switch (key) {
         case 0: return g_asMode;
@@ -312,6 +352,8 @@ static int __cdecl AsIcConfig(int key) {
         case 2: return g_asWarmIn;
         case 3: return g_asDump;
         case 4: return AsWorkerIdle() ? 1 : 0;
+        case 11: return g_asFreshEvery;  // docs/122 §14.21: re-score 1 in N finishes fresh (0 = off)
+        case 12: return g_asKeepPartial;  // docs/122 §14.21: an overrun run keeps the meta objects it finished before the stop
         default: return AsLgConfig(key);  // 5-10: ledger probe (autledger.cpp)
     }
 }
@@ -508,6 +550,8 @@ static void AsRegisterIcs() {
         {"Ts3Fixes.AutShadowNative::ListTypeAt", (const void*)AsIcListTypeAt},
         {"Ts3Fixes.AutShadowNative::ObjClassTake", (const void*)AsIcObjClassTake},
         {"Ts3Fixes.AutShadowNative::ObjClassSet", (const void*)AsIcObjClassSet},
+        {"Ts3Fixes.AutShadowNative::Fresh", (const void*)AsIcFresh},
+        {"Ts3Fixes.AutShadowNative::Stat", (const void*)AsIcStat},
     };
     if (!g_asAddIc) return;
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
@@ -543,6 +587,14 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     // docs/122 §14.21: RunSkip=1 skips clean runs of object rows whole in the refresh loop and publishes only changed runs
     g_asRunSkip = ini ? (GetPrivateProfileIntW(L"AutShadow", L"RunSkip", 0, ini) ? 1 : 0) : 0;
     k.runSkip = g_asRunSkip;
+    // docs/122 §14.21: FreshEvery=N re-scores 1 in N Mode R finishes on the sim thread (stale-score check, test cost); 0 = off
+    g_asFreshEvery = ini ? GetPrivateProfileIntW(L"AutShadow", L"FreshEvery", 0, ini) : 0;
+    if (g_asFreshEvery < 0 || g_asFreshEvery > 1000) g_asFreshEvery = 0;
+    k.freshEvery = g_asFreshEvery;
+    // docs/122 §14.21: KeepPartial=1: an overrun keeps the meta objects the worker finished before the stop (ts3fixes checks
+    // the stop flag after each object; an object it was inside of is aborted `stop`), instead of dropping the whole search
+    g_asKeepPartial = ini ? (GetPrivateProfileIntW(L"AutShadow", L"KeepPartial", 0, ini) ? 1 : 0) : 0;
+    k.keepPartial = g_asKeepPartial;
     g_asPrintUsPerTick = g_asUsPerTick;
     if (g_asWaitUs < 0 || g_asWaitUs > 20000) g_asWaitUs = g_asWaitUs < 0 ? 0 : 20000;  // a test knob: never more than 20 ms per frame
     if (ini) {

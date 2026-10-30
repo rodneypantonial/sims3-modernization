@@ -1728,8 +1728,9 @@ rpc.exports = {
         ['clsAsked', 'clsSet', 'clsNone', 'typedMarks', 'typedKept', 'typedAuditN', 'typedAuditMis', 'liteTyped', 'liteTypedNone', 'clsUs']
           .forEach((n, i) => { a[n] = rd(594 + i); });
       }
-      if (v >= 14) { // v14: +0x970..+0x990 RunSkip and delta publish (docs/122 §14.21)
-        ['runSkip', 'runN', 'runSkips', 'rowSkips', 'runBuilds', 'icStampMoves', 'pubDelta', 'pubRows', 'runCheckMis']
+      if (v >= 14) { // v14: +0x970..+0x9BC RunSkip, delta publish, pass share, fresh re-score, KeepPartial (docs/122 §14.21)
+        ['runSkip', 'runN', 'runSkips', 'rowSkips', 'runBuilds', 'icStampMoves', 'pubDelta', 'pubRows', 'runCheckMis',
+          'passPairs', 'classPairs', 'freshReqs', 'freshPairs', 'freshDiff', 'freshTop1', 'freshTop10', 'freshUs', 'freshEvery', 'partialKept', 'keepPartial']
           .forEach((n, i) => { a[n] = rd(604 + i); });
       }
       r.autshadow = a;

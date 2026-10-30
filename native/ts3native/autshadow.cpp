@@ -219,6 +219,18 @@ struct Ts3nAutShadow {
     LONG pubDelta;        // +0x988, publishes that copied only changed runs
     LONG pubRows;         // +0x98C, rows copied by publishes (all of them on a full publish)
     LONG runCheckMis;     // +0x990, selftest RunSkip check: skippable runs a walk changed (must stay 0)
+    // v14 cont.: Mode R consume-side counters from ts3fixes (docs/122 §14.21, docs/124 §15), added through Stat()
+    LONG passPairs;       // +0x994, classified allow-listed pairs the worker scored as passing Test (code pass)
+    LONG classPairs;      // +0x998, classified allow-listed pairs (A0-A5): pass share = passPairs / classPairs
+    LONG freshReqs;       // +0x99C, searches re-scored fresh on the sim thread at the finish (FreshEvery sample, >= 1 tick after the cut)
+    LONG freshPairs;      // +0x9A0, pairs answered by both the worker and the fresh run
+    LONG freshDiff;       // +0x9A4, of those, a different code or score (bits)
+    LONG freshTop1;       // +0x9A8, re-scored searches whose top passing pair differs
+    LONG freshTop10;      // +0x9AC, re-scored searches whose top-10 passing pairs differ (identity or order)
+    LONG freshUs;         // +0x9B0, fresh re-score time on the sim (sum, us; a Mode R test cost)
+    LONG freshEvery;      // +0x9B4, [AutShadow] FreshEvery in force (1 in N finishes; 0 = off)
+    LONG partialKept;     // +0x9B8, overrun runs whose meta objects finished before the stop were compared (KeepPartial)
+    LONG keepPartial;     // +0x9BC, [AutShadow] KeepPartial in force
 };
 extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {14};
 

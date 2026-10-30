@@ -128,6 +128,13 @@ export function costLines(i: Input): string[] {
         const g = (n: string) => d(N, 'autshadow', n) ?? NA;
         L.push(`- run skip (RunSkip ${as.runSkip ?? NA}) per cut: ${per('runSkips')} runs / ${per('rowSkips')} rows skipped of ${as.runN ?? NA} runs; ` +
           `rebuilds ${g('runBuilds')}, IC stamp moves ${g('icStampMoves')}; delta publishes ${g('pubDelta')}, ${per('pubRows')} rows copied [measured]`);
+        // docs/124 §15: the pass share p, and the stale-score check (a fresh re-score >= 1 tick after the cut vs the worker's)
+        const pp = d(N, 'autshadow', 'passPairs'), cp = d(N, 'autshadow', 'classPairs'), fr = d(N, 'autshadow', 'freshReqs') ?? 0;
+        const fp = d(N, 'autshadow', 'freshPairs') ?? 0, pct = (x: number | undefined, y: number) => y > 0 && x !== undefined ? `${(x * 100 / y).toFixed(1)}%` : NA;
+        L.push(`- consume side [measured]: pass share ${cp ? pct(pp, cp) : NA} (${pp ?? NA} of ${cp ?? NA} classified pairs pass Test); fresh re-score ` +
+          `(FreshEvery ${as.freshEvery ?? NA}): ${fr} searches, ${fp} pairs, ${pct(d(N, 'autshadow', 'freshDiff'), fp)} differ, top pick changes ` +
+          `${pct(d(N, 'autshadow', 'freshTop1'), fr)}, top-10 changes ${pct(d(N, 'autshadow', 'freshTop10'), fr)}, ${fr ? f1((d(N, 'autshadow', 'freshUs') ?? 0) / fr / 1000) : NA} ms each (test cost); ` +
+          `KeepPartial ${as.keepPartial ?? NA}: ${d(N, 'autshadow', 'partialKept') ?? NA} overrun searches kept their finished objects`);
       }
     }
     // docs/122 §14.18 go-live estimate [inferred]: the scoring a worker would take off the sim (reference us per request x
@@ -246,9 +253,12 @@ function selfCheck() {
     typedMarks: 3000, typedKept: 2500, typedAuditN: 200, typedAuditMis: 0, liteTyped: 400, liteTypedNone: 300, clsUs: 10_000 } } };
   const out8 = costLines({ tag: 'v13', minutes: 10, native: v13, fix }).join('\n');
   const v14 = { before: v13.before, after: { ...v13.after, autshadow: { ...v13.after.autshadow, version: 14, runSkip: 1, runN: 1200, runSkips: 400_000,
-    rowSkips: 1_500_000, runBuilds: 70, icStampMoves: 9, pubDelta: 430, pubRows: 1_000_000, runCheckMis: 0 } } };
+    rowSkips: 1_500_000, runBuilds: 70, icStampMoves: 9, pubDelta: 430, pubRows: 1_000_000, runCheckMis: 0,
+    passPairs: 5000, classPairs: 20_000, freshReqs: 50, freshPairs: 1000, freshDiff: 30, freshTop1: 2, freshTop10: 5, freshUs: 250_000, freshEvery: 8, partialKept: 12, keepPartial: 1 } } };
   assert.match(costLines({ tag: 'v14', minutes: 10, native: v14, fix }).join('\n'),
     /run skip \(RunSkip 1\) per cut: 800\.0 runs \/ 3000\.0 rows skipped of 1200 runs; rebuilds 70, IC stamp moves 9; delta publishes 430, 2000\.0 rows copied/);
+  assert.match(costLines({ tag: 'v14', minutes: 10, native: v14, fix }).join('\n'),
+    /consume side \[measured\]: pass share 25\.0% \(5000 of 20000 classified pairs pass Test\); fresh re-score \(FreshEvery 8\): 50 searches, 1000 pairs, 3\.0% differ, top pick changes 4\.0%, top-10 changes 10\.0%, 5\.0 ms each \(test cost\); KeepPartial 1: 12 overrun searches kept/);
   const v13w = { before: v13.before, after: { ...v13.after, autshadow: { ...v13.after.autshadow, windowUs: 4_000 } } };
   assert.match(costLines({ tag: 'v13w', minutes: 10, native: v13w, fix }).join('\n'),
     /worker window \[measured\]: 10\.0 us a window vs 3\.0 ms a job, overruns 40 of 400 \(10\.0%\) at the test wait; .*sim waits 3\.0 ms a request x 5\.0\/s = 15\.0 ms\/s: net /);

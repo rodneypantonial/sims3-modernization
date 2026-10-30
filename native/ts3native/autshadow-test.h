@@ -374,11 +374,22 @@ static void TestAutShadowRun() {
     g_asMtInit = AfMtInit, g_asMtNext = AfMtNext, g_asDetFlag = &g_afDet;
     AsInstallRun(NULL, true);
     assert(g_asRunSkip == 0 && k.runSkip == 0);  // ini default off; the tests keep it on (with its check)
+    // docs/122 §14.21: FreshEvery / KeepPartial default off; Stat adds to the consume-side counters; Fresh is inert when off
+    assert(AsIcConfig(11) == 0 && AsIcConfig(12) == 0 && k.freshEvery == 0 && k.keepPartial == 0);
+    {
+        const LONG p0 = k.passPairs, c0 = k.classPairs, k0 = k.partialKept, f0 = k.freshReqs;
+        AsIcStat(0, 3), AsIcStat(1, 10), AsIcStat(6, 1), AsIcStat(7, 99), AsIcFresh(1), AsIcFresh(0);
+        assert(k.passPairs == p0 + 3 && k.classPairs == c0 + 10 && k.partialKept == k0 + 1 && k.freshReqs == f0);
+        g_asFreshEvery = 8;
+        AsIcFresh(1), AsIcFresh(1), AsIcFresh(0), AsIcFresh(0);  // nested opens and closes count once
+        assert(k.freshReqs == f0 + 1 && !g_asInRef && !g_asFreshOpen);
+        g_asFreshEvery = 0;
+    }
     g_asRunSkip = 1;
     assert(g_mtOnEnter == AsSimEnter && g_mtOnLeave == AsSimLeaveLoop && g_mtJobHook == AsJobHook && g_asMode == 0 && g_sppN == 0);
     // ICs register at the first Simulate entry; Begin refuses until the methods are set
     AsSimEnter();
-    assert(g_t5Ics == 24 && k.icRegistered == 24 && AsIcVersion() == 7 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
+    assert(g_t5Ics == 26 && k.icRegistered == 26 && AsIcVersion() == 8 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
     assert(!AsIcBegin());
     AsIcSetMethods((void*)1, (void*)2, (void*)3);
     const DWORD emptyStr[4] = {0x51, 0, 0, 0};
@@ -390,7 +401,7 @@ static void TestAutShadowRun() {
     g_mtInvoke = AfT5Invoke;
     AfT5Request(40);
     AsSimLeave();
-    assert(g_t5Ics == 24 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
+    assert(g_t5Ics == 26 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
     assert(k.cutReq == 1 && k.refRuns == 0 && k.noWorker == 1 && g_t5Finish == 1 && g_t5Last == AS_LAST_NOWORKER && g_asRun == AS_RUN_IDLE);
     assert(k.batchReqs == 1 && k.batchCuts == 0 && k.simTicks == 1);
     {  // shared cut (docs/122 §14.18): requests posted before the cut join it, one cut and one finish; a full batch is busy
@@ -699,7 +710,7 @@ static void TestAutShadowFull() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, evicted) == 0x784 && offsetof(Ts3nAutShadow, learnBacklog) == 0x7A4 && offsetof(Ts3nAutShadow, cutLearnUs) == 0x7A8 &&
            offsetof(Ts3nAutShadow, bodyN) == 0x7C0 && offsetof(Ts3nAutShadow, coldSkips) == 0x7E0 && offsetof(Ts3nAutShadow, workCsr) == 0x7F8 &&
-           sizeof(Ts3nAutShadow) == 0x994 && k.version == 14);
+           sizeof(Ts3nAutShadow) == 0x9C0 && k.version == 14);
     const LONG full0 = k.full, ev0 = k.evicted;
     const int audit0 = g_asAudit;
     g_asAudit = 0;  // the timed cut below is the production cut (Audit=50 adds a bounded 1,024-row slice every 50th)
@@ -1936,7 +1947,9 @@ static void TestAutShadow() {
     assert(offsetof(Ts3nAutShadow, markBy) == 0x8C4 && offsetof(Ts3nAutShadow, markEv) == 0x8E4 && offsetof(Ts3nAutShadow, rowWhy) == 0x908 &&
            offsetof(Ts3nAutShadow, seedLots) == 0x928 && offsetof(Ts3nAutShadow, rowColdReads) == 0x944);  // registry v12
     assert(offsetof(Ts3nAutShadow, clsAsked) == 0x948 && offsetof(Ts3nAutShadow, liteTypedNone) == 0x968 && offsetof(Ts3nAutShadow, clsUs) == 0x96C && sizeof(AsOl) == 40);  // registry v13
-    assert(offsetof(Ts3nAutShadow, runSkip) == 0x970 && offsetof(Ts3nAutShadow, pubRows) == 0x98C && offsetof(Ts3nAutShadow, runCheckMis) == 0x990);  // registry v14
+    assert(offsetof(Ts3nAutShadow, runSkip) == 0x970 && offsetof(Ts3nAutShadow, pubRows) == 0x98C && offsetof(Ts3nAutShadow, runCheckMis) == 0x990 &&
+           offsetof(Ts3nAutShadow, passPairs) == 0x994 && offsetof(Ts3nAutShadow, freshEvery) == 0x9B4 &&
+           offsetof(Ts3nAutShadow, keepPartial) == 0x9BC);  // registry v14
     // docs/122 §14.21: every test below runs with RunSkip on and its check: a run judged skippable is walked anyway and must
     // come out unchanged (runCheckMis 0 at the end); T13 then runs the real skip and the delta publish
     g_asRunSkip = 1, g_asRunSkipCheck = true;
