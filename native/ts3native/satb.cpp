@@ -1276,7 +1276,7 @@ static int SatbInstall(int mode) {
     if (mode <= 0) return 0;
     if (!SatbAlloc()) { Log("FAIL autshadow satb: no memory for the log"); return 0; }
     for (int i = 0; i < SATB_NOPS; i++)
-        if (g_satbTable[kSatbOps[i].op] != kSatbOps[i].handler) {
+        if (g_satbTable[kSatbOps[i].op] != kSatbOps[i].handler && !McOwns(kSatbOps[i].op, g_satbTable[kSatbOps[i].op])) {  // [MonoFast] CallPath callvirt: chained
             Log("SKIP autshadow satb: jump-table entry 0x%03X is 0x%08lX, not the game's 0x%08lX (another hook owns it)", kSatbOps[i].op,
                 g_satbTable[kSatbOps[i].op], kSatbOps[i].handler);
             k.satbMode = -1;
@@ -1286,7 +1286,9 @@ static int SatbInstall(int mode) {
     if (!VirtualProtect((void*)g_satbTable, SATB_NOP * 4, PAGE_EXECUTE_READWRITE, &old)) { k.satbMode = -1; return 0; }
     for (int i = 0; i < SATB_NOPS; i++) {
         const SatbOpRow& o = kSatbOps[i];
-        g_satbOrig[o.op] = (void*)(uintptr_t)o.handler, g_satbKind[o.op] = o.kind, g_satbBase[o.op] = o.base;
+        // the entry as found: the game's handler, or [MonoFast] CallPath's callvirt (mintcall.cpp, installed before us), which the
+        // sim side then keeps; the worker side never reaches it (SatbWCallvirtTail runs EA's tail without the inline cache)
+        g_satbOrig[o.op] = (void*)(uintptr_t)g_satbTable[o.op], g_satbKind[o.op] = o.kind, g_satbBase[o.op] = o.base;
         g_satbMine[o.op] = o.kind == SATB_K_STORE ? (void*)SatbStoreStub : o.kind == SATB_K_LOAD ? (void*)SatbLoadStub : (void*)SatbSuperStub;
     }
     g_satbMode = mode >= 2 ? SATB_ACT : SATB_PROBE;
