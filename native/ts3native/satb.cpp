@@ -46,6 +46,7 @@ static SatbLine g_satbSimLoadsL;          // sim loads through the load thunks (
 static DWORD g_satbGcNo0;                 // GC_gc_no at SatbBegin (docs/206 §15, weak handles)
 static volatile const DWORD* g_satbGcNo = (volatile const DWORD*)(uintptr_t)0x011F2F90;  // GC_gc_no (docs/66 §6.1); selftest repoints
 static void SatbLogTicks();               // below: Simulator/SimClock sSimTickCnt at the cut
+static DWORD g_satbWStaticAt;             // below (SatbWStaticView): worker static copies, reset per span
 static LONG g_satbPageN, g_satbJobWords;  // pages / words first marked in this job
 static void SatbHookGrow();               // below: the worker's arena chunks taken during a job
 static void SatbGiveOpLog();              // below: worker give-ups by op, logged at span end
@@ -316,6 +317,7 @@ static void SatbBegin(DWORD workerTid, LONG jobUs) {
     g_satbWTid = workerTid;  // probe too: the worker's own stores and loads are never counted as the sim's
     g_satbWTidL.v = workerTid;
     g_satbGcNo0 = *g_satbGcNo;
+    g_satbWStaticAt = 0;  // the worker's static copies (SatbWStaticView)
     SatbLogTicks();  // docs/206 §15: the tick statics at the cut
     g_satbWArenaN = 0;
     g_satbLive = 1;
@@ -1627,13 +1629,35 @@ static void __cdecl SatbStaticSet(DWORD cf, DWORD val) {
     }
     ((SatbStvFn)(uintptr_t)0x00E52350)(type, val, dest, 0);
 }
+// worker, address-of a static the sim changed since the cut: the caller gets a worker-private copy holding the cut bytes
+// (it reads through the pointer, or writes into the copy, never into the shared static); an unchanged static keeps its own
+// address. satb7 (0.36.143) gave up here instead, and the tick statics are logged at every cut (row 1), so every job
+// whose SimClock body took their address stopped: bp-satb-act-1 1,009 of 1,017 jobs stale (docs/206 §16). Copies live
+// until the next span (SatbBegin resets the buffer; the worker is idle then).
+static u8 g_satbWStatic[16384];
+static LONG g_satbWStaticCopies;
+static DWORD SatbWStaticView(DWORD a, DWORD n) {
+    if (!SatbWAnyLogged(a, n)) return a;
+    const DWORD at = (g_satbWStaticAt + 7) & ~7u;
+    if (at + n > sizeof(g_satbWStatic)) return 0;
+    u8* p = g_satbWStatic + at;
+    g_satbWStaticAt = at + n;
+    memcpy(p, (const void*)(uintptr_t)a, n);
+    SatbWPatchCopy(a, n, p);
+    g_satbWStaticCopies++;
+    return (DWORD)(uintptr_t)p;
+}
 static void __cdecl SatbStaticAddrOf(DWORD cf, DWORD* out) {
     bool sp;
-    const DWORD a = SatbStaticAddr(cf, &sp);
+    DWORD a = SatbStaticAddr(cf, &sp);
     if (!sp && g_satbOn) {
         const DWORD n = SatbTypeSize(*(const DWORD*)(uintptr_t)cf);
         if (SatbSimSide()) { if (n) SatbRtLog(a, n); else SatbRtUnknown(); }
-        else if (SatbWorkerSide() && (!n || SatbWAnyLogged(a, n))) SatbWGiveUp(0xD89C60);
+        else if (SatbWorkerSide()) {
+            const DWORD v = n ? SatbWStaticView(a, n) : 0;
+            if (v) a = v;
+            else SatbWGiveUp(0xD89C60);  // unknown size or the copy buffer full
+        }
     }
     *out = a;
 }

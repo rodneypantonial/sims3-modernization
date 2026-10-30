@@ -349,6 +349,18 @@ static void TestSatbNativeWriters() {
     g_snRm[9] = 0x1000, g_snFrame[3] = (DWORD)(uintptr_t)g_snObj;  // any other body on an object nobody logged
     SatbBindCall((DWORD)(uintptr_t)g_snFrame, 0);
     assert(g_snCalls == 6 && ts3native_autshadow.satbWGiveUp == give0 && g_snObj[5] == 0x7777);
+    // docs/206 §16: address-of a static struct the sim changed since the cut: the worker gets a private copy with the cut
+    // bytes (no give-up); an unchanged static keeps its own address
+    {
+        static DWORD stat[4] = {1, 2, 3, 4}, quiet[2] = {5, 6};
+        g_satbWStaticAt = 0;
+        assert(SatbLogWord((DWORD)(uintptr_t)&stat[1]) && SatbLogWord((DWORD)(uintptr_t)&stat[2]));
+        stat[1] = 20, stat[2] = 30;  // the sim's stores after the cut
+        const DWORD* sv = (const DWORD*)(uintptr_t)SatbWStaticView((DWORD)(uintptr_t)stat, 16);
+        assert(sv && sv != stat && sv[0] == 1 && sv[1] == 2 && sv[2] == 3 && sv[3] == 4 && stat[1] == 20);
+        assert(SatbWStaticView((DWORD)(uintptr_t)quiet, 8) == (DWORD)(uintptr_t)quiet && ts3native_autshadow.satbWGiveUp == give0);
+        g_satbWStaticAt = 0;
+    }
     g_satbBindNext = next0, g_satbOn = 0;
     g_satbMode = mode0, g_satbWTid = wtid0, g_curState = cur0;
     SatbReset();

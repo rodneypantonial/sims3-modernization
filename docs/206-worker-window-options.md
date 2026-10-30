@@ -410,3 +410,13 @@ Cold give-ups (PR #107 review tier A): ts3fixes' warm-up now runs `AutShadowNati
 Proof job for row 1: `autofftick` (ts3fixes, counters 534-537): one Mode R item reads `SimClock.CurrentTicks`, `Hours24` and the day at the cut on both sides. With Satb=2 the worker runs into the next tick, so without the cut log it reads tick t+1: A2 (`off-tick` record). `satb-act.json` job `bp-satb-act-tick`.
 
 Tests: selftest `TestSatbNativeWriters` (PriorityQueue fields + items, Rehash fields, ElapsedTime float, tick statics at the cut on the sim; `Fx` store taken back, a private ref and an unchanged `this` run on the worker); monohost cannot run binder bodies (the binder misses in a bare host, docs/119 §9.4), so the static helpers and the binder hook are covered by the selftest fakes and the act run only.
+
+## 16. satb7 regression: the worker gave up on every static address-of (2026-10-31, ts3native 0.36.144, not run)
+
+satb7 (0.36.143) [measured, `probe-out/queue/mono-loop-report.txt`, `satb-act-2026-10-30-bp-satb-act-{1,tick}-*-ts3native.log`]: no crash, A1-A3 0, the tick proof clean (`autoff_tick_a2` 0), binder bodies seen on the sim (PriorityQueue.Add, Hashtable.Rehash), only the `Dictionary`2.get_Count` cold give-up left; but 1,009 of 1,017 jobs stale (tick job 1,046 of 1,059), 2,227 / 5,264 give-ups all at op `0xD89C60`, compared down to 1,333 / 2,270 (was 30-34k).
+
+Cause [inferred from the counts and the code]: §15 made the worker give up on any address-of (`0xD89C60`) whose static had a logged word. The tick statics are logged at every cut (row 1), so every job whose SimClock body took the address of `sSimTickCnt` (or any static the sim wrote during the job) stopped.
+
+0.36.144 (`SatbWStaticView`): the worker gets the address of a worker-private copy of the field (size by MonoType) with the cut bytes put back from the log; an unchanged static keeps its own address. The caller reads the cut value; a worker store through the pointer lands in the copy, never in the shared static (a later address-of makes a fresh copy from the log, so a worker write through one copy is not seen by the next: no game body does write-then-reread across two helper calls in the closure [inferred, not checked]). Copies use a 16 KB buffer reset at each span start; full or an unknown size still gives up. Selftest: `TestSatbNativeWriters` reads a 16-byte static the sim changed through the view (cut bytes, shared static untouched) and an unchanged one (own address).
+
+Queue: `satb-act.json` uses `game-copy/ts3native.asi.satb8` + `game-copy/ts3fixes.package.satb8` (ts3fixes unchanged since satb7).
