@@ -666,3 +666,18 @@ golive-g7 on golive1 (bp/ip Satb=2, bp Satb off) failed with "[AutShadow] no dat
 - `mod guard: ...AutMetaHook.ScoreInteractionsForMetaAutonomy replaced` -> `consumer path swapped: off`: `OwnSwap` looked our swaps up by the `MethodInfo` object `Fixes.Patch` used, and `GetMethods` hands out other objects, so our own B13 swap read as a foreign mod. Fix: `sPatched` is keyed by `MethodHandle.Value` (the `MonoMethod*`). This also makes `AllL3Ok` accept our venuememo swap as docs/122 §14.24.7 intended.
 
 Native unchanged from 0.36.142; the queues now pin asi `game-copy/ts3native.asi.satb7` (0.36.143 = 0.36.142 + the docs/206 Satb native writers and cold warm-up, same contract 10) with package `game-copy/ts3fixes.package.golive2` (built from the same master).
+
+### 17.9 Every tuning-gated patch moved out of `Fixes.Apply` (2026-10-31, ts3fixes, offline)
+
+§17.8's ordering bug is general: anything in the `Fixes.Apply` call tree that reads a `[Tunable]` sees the C# default. Static scan of that tree (every method reachable from `Apply`, `Instantiator.k*` and `ShortcutOn` reads) [verified in source]:
+
+| Tuning | C# default / shipped tuning | Patch gated in `Apply` | Turned on by tuning | Effect before the fix |
+|---|---|---|---|---|
+| `kAutLive` | False / False | B14 `Autonomy.ScoreInteractionsForMetaObject` | `--on kAutLive` = `game-copy/ts3fixes.package.golive2` (golive-g7/act/ab) | never patched; fixed in §17.8 (golive1 runs void) |
+| `kVenueMemo` | False / False | venue score hook `Lot.HowMuchItWantsSimToCome` | `--on kVenueMemo` = `game-copy/ts3fixes.package.venuememo` (queues `venue-memo-ab`, `venue-memo-verify`; repro `venue-memo`) | never patched: the venuememo arm ran only the `GetTuning` memo |
+| `kWakeHooks` / `kWakePark` / `kWakePoll` | False / False | 7 WakePark hooks (docs/211) | `--on kWakeHooks` = `game-copy/ts3fixes.package.wakehooks` (queues `wake-probe`, `wake-park-ab`; repros `wake-park-loop`, `wake-park-travel`) | never patched: wakeprobe/wakepark/wakepoll counters would stay 0 |
+| `kWalkStyleComparer` | True / True | walk-style comparer hook | (on by default) | always patched: a player's `False` was ignored |
+
+Past results: only golive-g7 round 1 (2026-10-30, 4 jobs, already void in §17.8). `probe-out/queue` holds no run of `venue-memo-*`, `wake-probe` or `wake-park-ab` and no `venuememo`/`wake*` applied lines [verified 2026-10-31], so no other measured result was invalid. Every other tuning in the tree is read per call by its hook (unaffected).
+
+Fix: `Fixes.ApplyTuned` (once) installs the venue score hook, the WakePark hooks and B14, called from `World.OnStartupAppEventHandler` when `kInstantiator` is already True (every ts3fixes tuning sets it, so the fields are written) and else at the first world load (first in the world-load handler, before `AutShadowWorldLoad`'s guard sweep). WakePark is all or none (`NotPatchable` checks the seven targets first: wakepoll's parked wait needs the `AddExitReason` hook). The walk-style hook stays in `Apply` (routing may compile `Compare` early) and reads `kWalkStyleComparer` per call, falling back to the game's method via a `CompareOrig` stub. Each gated patch logs `tuned: <tuning> on: <what> patched|MISSING` in `ts3fixes.applied`; `queue.ts` `tunedFails` fails any profile/soak job with a `MISSING` line. Not verified in game: whether app startup fires after our tuning is parsed (ts3agent notes it can fire first; then the world-load path runs) and that none of the WakePark targets is compiled before the first world load ends [inferred]; the first `wake-probe` run shows it (a `MISSING` line fails the job).
