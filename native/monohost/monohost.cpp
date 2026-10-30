@@ -1879,7 +1879,8 @@ static void McBench() {
     double best[2][6];
     int sums[2][6];
     for (auto& b : best) for (double& x : b) x = 1e9;
-    SetThreadAffinityMask(GetCurrentThread(), 1 << 2);
+    char cv[8] = "";
+    SetThreadAffinityMask(GetCurrentThread(), (DWORD_PTR)1 << (GetEnvironmentVariableA("MONOHOST_MCCORE", cv, sizeof(cv)) ? atoi(cv) : 2));
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
     char rv[16] = "";
     const int reps = GetEnvironmentVariableA("MONOHOST_MCREPS", rv, sizeof(rv)) ? atoi(rv) : 25;

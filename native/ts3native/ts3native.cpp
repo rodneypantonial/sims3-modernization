@@ -2241,9 +2241,9 @@ struct Ts3nCounters {
     // (counts are plain increments from every interpreting thread: approximate under two threads)
     volatile LONG mcSwitch;            // +0x54E0, switch (--ab mintcall): 0 = every call bails to EA's handler, 1 = fast path
     LONG mcReady;                      // +0x54E4, 3 = installed, 7 = installed in verify mode, -1 = refused (log says why)
-    LONG mcCall;                       // +0x54E8, fast calls (0xEA)
-    LONG mcCallvirt;                   // +0x54EC, fast callvirts (0xEC, inline-cache hit)
-    LONG mcRet;                        // +0x54F0, fast returns (ret + ret.void)
+    LONG mcCall;                       // +0x54E8, fast calls (0xEA); counted in verify mode only (no per-call cost in CallPath=1)
+    LONG mcCallvirt;                   // +0x54EC, fast callvirts (0xEC, inline-cache hit); verify mode only
+    LONG mcRet;                        // +0x54F0, fast returns (ret + ret.void); verify mode only
     LONG mcBailCall;                   // +0x54F4, calls left to EA's path (switch off, alloca, transform, native body, arena, remoting)
     LONG mcBailCallvirt;               // +0x54F8, callvirts left to EA's path (also cache misses, value-type receivers)
     LONG mcBailRet;                    // +0x54FC, returns left to EA's path (depth 0, exception, newobj, yield, arena chunk change)

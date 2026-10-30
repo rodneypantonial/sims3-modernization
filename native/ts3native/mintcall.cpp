@@ -57,7 +57,6 @@ static void __cdecl McVPre(int kind, DWORD* regs);
 // [ebp-0x48] args, [ebp-0x50] this, [ebp-0x54] return slot already written. Mirrors 0xE56287-0xE5642E + 0xE54B44.
 static __declspec(naked) void McPush() {
     __asm {
-        mov dword ptr [ebp - 0x28], 0
         mov ecx, [ebp - 8]
         mov [edx - 0x130], ecx          // rec[d]: caller MonoInvocation, ip, sp, the two area pointers
         mov [edx - 0x12C], edi
@@ -205,17 +204,12 @@ static __declspec(naked) void McCall() {  // 0xEA
         cmp g_mcVerify, 0
         jne c_pre
     c_go:
-#ifndef MC_NOCNT
-        inc MC_CTR.mcCall
-#endif
         mov ecx, [ebp - 8]
         mov [ecx + 0x1C], edi           // throw ip
         mov ecx, [ebp - 0xC]
         mov [esi], ecx
         mov [ebp - 0x54], esi           // return slot
-        mov [ebp - 0x58], ebx
         add edi, 4
-        mov [ebp - 4], edi
         mov esi, [ebp - 0x48]
         test dword ptr [ebx + 0x44], 0x200
         jz c_push
@@ -246,7 +240,6 @@ static __declspec(naked) void McCallvirt() {  // 0xEC (con.callvirt / con.boxcal
         mov ecx, [ecx + 0x14]
         movzx eax, word ptr [edi + 2]
         lea eax, [ecx + eax * 4]        // inline cache pair (class, RuntimeMethod)
-        mov [ebp - 0x24], eax
         movzx edx, word ptr [edi + 6]
         mov edx, [ecx + edx * 4]        // declared method (parameter count)
         movzx ecx, byte ptr [edx + 0x40]
@@ -293,17 +286,12 @@ static __declspec(naked) void McCallvirt() {  // 0xEC (con.callvirt / con.boxcal
         cmp g_mcVerify, 0
         jne v_pre
     v_go:
-#ifndef MC_NOCNT
-        inc MC_CTR.mcCallvirt
-#endif
         mov ecx, [ebp - 8]
         mov [ecx + 0x1C], edi
         mov ecx, [ebp - 0xC]
         mov [esi], ecx
         mov [ebp - 0x54], esi
-        mov [ebp - 0x58], ebx
         add edi, 8
-        mov [ebp - 4], edi
         mov esi, [ebp - 0x48]
         sub esi, 8
         jmp McPush
@@ -349,9 +337,6 @@ static __declspec(naked) void McRet() {  // 0x06: 8-byte value -> the return slo
         cmp g_mcVerify, 0
         jne r_pre
     r_go:
-#ifndef MC_NOCNT
-        inc MC_CTR.mcRet
-#endif
         mov ebx, [ecx + 8]
         mov edx, [esi - 8]
         mov [ebx], edx
@@ -387,9 +372,6 @@ static __declspec(naked) void McRetVoid() {  // 0x07
         cmp g_mcVerify, 0
         jne w_pre
     w_go:
-#ifndef MC_NOCNT
-        inc MC_CTR.mcRet
-#endif
         jmp McRetTail
     w_pre:
         pushad
@@ -416,15 +398,13 @@ static __declspec(naked) void McRetTail() {
         mov [edx + 0x140], ebx
         imul ebx, ebx, 0x130
         lea ebx, [ebp + ebx - 0x4C74]   // caller record
-        mov edx, [ebp - 0x2C]
-        mov [ebp - 0x34], edx
+        push dword ptr [ebp - 0x2C]     // callee record (EA keeps it in [ebp-0x34])
         mov edi, [ebx + 4]
         mov esi, [ebx + 8]
         mov edx, [ebx]                  // caller MonoInvocation
         mov [ebp - 8], edx
         mov [ebp - 4], edi
         mov [ebp - 0x2C], ebx
-        mov [ebp - 0x28], ecx
         mov edx, [edx + 4]
         mov [ebp - 0x10], edx
         mov edx, [ebx + 0xC]
@@ -434,15 +414,14 @@ static __declspec(naked) void McRetTail() {
         mov edx, [ebp + 0xC]
         push dword ptr [ebp - 8]
         pop dword ptr [edx + 8]         // ThreadContext +8 = caller frame
-        mov [ebp - 0x1C], eax           // arena pop
-        mov edx, [ecx + 0x10]
+        mov edx, [ecx + 0x10]           // arena pop
         mov [eax], edx
         mov dword ptr [ecx + 0x10], 0
         mov edx, [ecx + 4]
         cmp byte ptr [edx + 0x44], 1    // no value to push
+        pop edx                         // (flags kept)
         je t_next
-        mov edx, [ebp - 0x34]           // EA copies from the callee record's MonoInvocation return slot
-        mov edx, [edx]
+        mov edx, [edx]                  // EA copies from the callee record's MonoInvocation return slot
         mov edx, [edx + 8]
         mov eax, [edx]
         mov [esi], eax
@@ -498,6 +477,8 @@ static bool McVAdd(McV& v, DWORD at, DWORD n) {
 static void __cdecl McVPre(int kind, DWORD* regs) {
     McRegs* r = (McRegs*)regs;
     McV& v = *g_mcv;
+    // fast calls are counted here only (verify mode): an increment per call costs ~1-2 ns in the fast path [measured offline]
+    InterlockedIncrement(kind == 2 ? &MC_CTR.mcCall : kind == 3 ? &MC_CTR.mcCallvirt : &MC_CTR.mcRet);
     if (v.state || ++g_mcvN % g_mcvEvery) return;
     if (InterlockedCompareExchange(&v.state, 3, 0) != 0) return;  // another thread is verifying a call
     g_mcvTid = GetCurrentThreadId();
@@ -554,6 +535,15 @@ static __declspec(naked) void McVPost() {
     }
 }
 
+// ves_exec frame slots every reader writes first in its own handler (call / callvirt / calli / newobj before the common
+// push, frame return, exception search; tools: docs/139 §8.2 scan) [verified]: dead across a dispatch, so the fast path
+// leaves them (they hold EA's temporaries: method, args, this, return slot, cache pair, newobj flag, callee record, chunk)
+static bool McScratch(DWORD negOff) {
+    switch (negOff) {
+    case 0x18: case 0x1C: case 0x24: case 0x28: case 0x34: case 0x48: case 0x50: case 0x54: case 0x58: return true;
+    default: return false;
+    }
+}
 static void McVLog(const McV& v, const char* what, DWORD at, DWORD fast, DWORD ea) {
     if (g_mcvLogged++ >= 16) return;
     Log("mintcall verify MISMATCH kind %d rm 0x%08lX ip 0x%08lX: %s at 0x%08lX fast 0x%08lX stock 0x%08lX", v.kind, v.rm, v.r0.edi, what, at, fast, ea);
@@ -571,7 +561,7 @@ static void __cdecl McVCheck(DWORD* regs) {
         const u8* now = v.rg[i].at;
         const u8* fast = v.a + v.rg[i].off;
         for (DWORD k = 0; k < v.rg[i].n; k++)
-            if (now[k] != fast[k]) {
+            if (now[k] != fast[k] && !(i == 0 && McScratch(MC_VFRAME - (k & ~3u)))) {
                 const DWORD w = k & ~3u;
                 DWORD fw = 0, ew = 0;
                 const DWORD m = v.rg[i].n - w < 4 ? v.rg[i].n - w : 4;
