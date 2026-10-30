@@ -540,6 +540,9 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     if (g_asRowHot < 0 || g_asRowHot > 100000) g_asRowHot = 0;
     else if (g_asRowHot && g_asRowHot < 16) g_asRowHot = 16;
     k.rowHot = g_asRowHot;
+    // docs/122 §14.21: RunSkip=1 skips clean runs of object rows whole in the refresh loop and publishes only changed runs
+    g_asRunSkip = ini ? (GetPrivateProfileIntW(L"AutShadow", L"RunSkip", 0, ini) ? 1 : 0) : 0;
+    k.runSkip = g_asRunSkip;
     g_asPrintUsPerTick = g_asUsPerTick;
     if (g_asWaitUs < 0 || g_asWaitUs > 20000) g_asWaitUs = g_asWaitUs < 0 ? 0 : 20000;  // a test knob: never more than 20 ms per frame
     if (ini) {

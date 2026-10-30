@@ -373,6 +373,8 @@ static void TestAutShadowRun() {
     g_asAddIc = AfT5AddIc, g_asAddRoots = AfT5AddRoots, g_asGcMalloc = AfT5Malloc, g_asHostPtr = &g_t5HostPtr;
     g_asMtInit = AfMtInit, g_asMtNext = AfMtNext, g_asDetFlag = &g_afDet;
     AsInstallRun(NULL, true);
+    assert(g_asRunSkip == 0 && k.runSkip == 0);  // ini default off; the tests keep it on (with its check)
+    g_asRunSkip = 1;
     assert(g_mtOnEnter == AsSimEnter && g_mtOnLeave == AsSimLeaveLoop && g_mtJobHook == AsJobHook && g_asMode == 0 && g_sppN == 0);
     // ICs register at the first Simulate entry; Begin refuses until the methods are set
     AsSimEnter();
@@ -603,7 +605,7 @@ static void TestAutLedger() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, lgOn) == 0x13C && offsetof(Ts3nAutShadow, lgIn) == 0x158 && offsetof(Ts3nAutShadow, lgSleep) == 0x17C &&
            offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && offsetof(Ts3nAutShadow, abort2) == 0x760 && offsetof(Ts3nAutShadow, rngPauseDraws) == 0x76C && offsetof(Ts3nAutShadow, abortRoute) == 0x770 &&
-           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 13);  // registry v3-v6 (v7, v8: TestAutShadowFull)
+           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 14);  // registry v3-v6 (v7, v8: TestAutShadowFull)
     assert(AsIcConfig(5) == 0 && AsIcConfig(7) == 0 && AsLgWatchOf("ScriptCore.Queries::Query_GetObjects") < 0);  // Ledger=0: inert
     g_asLedger = true;
     const u8* base = (const u8*)GetModuleHandleW(NULL);
@@ -697,7 +699,7 @@ static void TestAutShadowFull() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, evicted) == 0x784 && offsetof(Ts3nAutShadow, learnBacklog) == 0x7A4 && offsetof(Ts3nAutShadow, cutLearnUs) == 0x7A8 &&
            offsetof(Ts3nAutShadow, bodyN) == 0x7C0 && offsetof(Ts3nAutShadow, coldSkips) == 0x7E0 && offsetof(Ts3nAutShadow, workCsr) == 0x7F8 &&
-           sizeof(Ts3nAutShadow) == 0x970 && k.version == 13);
+           sizeof(Ts3nAutShadow) == 0x994 && k.version == 14);
     const LONG full0 = k.full, ev0 = k.evicted;
     const int audit0 = g_asAudit;
     g_asAudit = 0;  // the timed cut below is the production cut (Audit=50 adds a bounded 1,024-row slice every 50th)
@@ -1853,6 +1855,78 @@ static void TestAutShadowTyped() {
     AsCut();
 }
 
+// T13 (docs/122 §14.21): RunSkip for real (no check walk) and the delta publish. Every earlier test ran with the check
+// (skippable runs walked anyway, runCheckMis must be 0); here clean runs are really skipped and versions get only the
+// walked runs: published rows still equal fresh bodies, answerable rows too, under ColdIc, RowHot, worker reads,
+// Sim rows, learned rows, epochs and aging.
+static void TestAutShadowRunSkip() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    assert(k.runCheckMis == 0 && k.runSkips > 0);  // the check walks of T1-T12
+    const int audit0 = g_asAudit;
+    g_asRunSkipCheck = false;
+    g_asAudit = 1;
+    g_asLean = 2, g_asLotPrint = AfPrint, g_asObjLot = AfObjLot, g_asLotLite = AfLite, g_asSeed = AfSeed, g_asListAudit = 1, g_asColdIc = 1, g_asTierMs = 0, g_asRowHot = 16;
+    g_afNoComp = 0;
+    AsSetClear(g_as->simIds), AsSetClear(g_as->always), AsSetClear(g_as->sims), AsSetClear(g_as->learnSims);
+    for (int i = 1; i <= 64; i++) g_afo[i].lot = 1 + i % 4, g_afo[i].parent = 0, g_afo[i].hidden = 0, g_afIsSim[i] = i <= 8;
+    for (int i = 1; i <= 40; i++) AsAddRowKind(AfId(i), i <= 2 ? 1 : i <= 8 ? 2 : 0);
+    AsEpochBump();
+    AsCut();
+    AsCut();
+    // a clean cut: the object runs are skipped, the publish copies only what was walked
+    const LONG rs0 = k.runSkips, pd0 = k.pubDelta, pr0 = k.pubRows;
+    AsCut();
+    AsCut();
+    assert(k.runSkips > rs0 && k.pubDelta >= pd0 + 1 && k.pubRows - pr0 < 2 * g_as->m.n);
+    AfCheckPublished();
+    AfCheckAnswerable();
+    // one object changes: its run is walked, the change is published in the version the worker reads next
+    g_afo[30].local[0] += 3;
+    AsObjEvDirty(&g_afo[30], NULL);
+    AsCut();
+    AfCheckPublished();
+    AsCut();
+    AfCheckPublished();  // the other version too (it had not seen the walk)
+    // random steps: moves, rooms, adds, learned keys, worker reads (hot and cold rows), Sim rows, epochs
+    const LONG missed = k.listMissed;
+    for (DWORD seed = 61; seed <= 63; seed++) {
+        DWORD x = seed * 2654435761u;
+        auto rnd = [&x](DWORD n) { x = x * 1664525u + 1013904223u; return (x >> 8) % n; };
+        for (int step = 0; step < 2000; step++) {
+            const int i = 1 + (int)rnd(64);
+            AsFakeObj& f = g_afo[i];
+            switch (rnd(10)) {
+                case 0: f.local[0] += 1.5f; AsObjEvDirty(&f, NULL); break;
+                case 1: f.hidden ^= 1; AsObjEvDirty(&f, NULL); break;
+                case 2: f.lot = 1 + rnd(4); AsObjEvDirty(&f, NULL); break;
+                case 3: { const DWORD key[2] = {(DWORD)(1 + rnd(64)), 5}; AsLearn(rnd(2) ? AF_POS : AF_TOMB, key, 2); } break;
+                case 4: AfSimRead(1 + (int)rnd(64)); break;  // a worker read: hot rows stay, a cold row gets hot
+                case 5: if (i <= 8) AsAddRowKind(AfId(i), rnd(2) ? 1 : 2); break;
+                case 6: { const DWORD key[4] = {3 + rnd(2), 1 + rnd(4), 0, rnd(2)}; AsLearn(rnd(2) ? AF_ONLOT : AF_COUNT, key, 4); } break;
+                case 7: AsWorldEvent(0x11); break;
+                default: if (rnd(32) == 0) AsEpochBump(); break;
+            }
+            if (step % 7 == 6) {
+                AsCut();
+                assert(k.auditMis[0] == 0 && k.listMissed == missed);
+                if (step % 35 == 34) AfCheckPublished(), AfCheckAnswerable();
+            }
+        }
+    }
+    assert(k.full == 0 && k.runSkips > rs0 && k.pubDelta > pd0);
+    printf("autshadow runskip: %ld runs (last cut), %ld skipped (%ld rows), %ld rebuilds, %ld IC stamp moves, %ld delta publishes (%ld rows copied), %ld check misses\n",
+           k.runN, k.runSkips, k.rowSkips, k.runBuilds, k.icStampMoves, k.pubDelta, k.pubRows, k.runCheckMis);
+    g_asRowHot = 0;
+    memset(g_afIsSim, 0, sizeof(g_afIsSim));
+    g_asLean = 0, g_asLotPrint = AsLotPrintGame, g_asObjLot = AsObjLotGame, g_asLotLite = AsLotLiteGame, g_asSeed = AsSeedGame, g_asListAudit = 1;
+    AsSetClear(g_as->always), AsSetClear(g_as->sims), AsSetClear(g_as->learnSims);
+    g_asActor = 0, g_asActorN = 0;
+    g_asAudit = audit0;
+    g_asRunSkipCheck = true;
+    AsEpochBump();
+    AsCut();
+}
+
 static void TestAutShadow() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, abort) == 0x7C && offsetof(Ts3nAutShadow, mode) == 0xCC && offsetof(Ts3nAutShadow, lgOn) == 0x13C);
@@ -1862,6 +1936,10 @@ static void TestAutShadow() {
     assert(offsetof(Ts3nAutShadow, markBy) == 0x8C4 && offsetof(Ts3nAutShadow, markEv) == 0x8E4 && offsetof(Ts3nAutShadow, rowWhy) == 0x908 &&
            offsetof(Ts3nAutShadow, seedLots) == 0x928 && offsetof(Ts3nAutShadow, rowColdReads) == 0x944);  // registry v12
     assert(offsetof(Ts3nAutShadow, clsAsked) == 0x948 && offsetof(Ts3nAutShadow, liteTypedNone) == 0x968 && offsetof(Ts3nAutShadow, clsUs) == 0x96C && sizeof(AsOl) == 40);  // registry v13
+    assert(offsetof(Ts3nAutShadow, runSkip) == 0x970 && offsetof(Ts3nAutShadow, pubRows) == 0x98C && offsetof(Ts3nAutShadow, runCheckMis) == 0x990);  // registry v14
+    // docs/122 §14.21: every test below runs with RunSkip on and its check: a run judged skippable is walked anyway and must
+    // come out unchanged (runCheckMis 0 at the end); T13 then runs the real skip and the delta publish
+    g_asRunSkip = 1, g_asRunSkipCheck = true;
     assert(AsKindOfName("ScriptCore.World::World_GetSunriseTime") == 'f' && AsKindOfName("ScriptCore.Random::Random_NextDoubleImpl") == 'd' &&
            AsKindOfName("ScriptCore.Objects::Objects_GetPosition") == 's' && AsKindOfName("ScriptCore.Fake::Fake_UnlistedImpl") == 0);
     for (int i = 1; i < (int)(sizeof(kAsKindNames) / sizeof(kAsKindNames[0])); i++) assert(strcmp(kAsKindNames[i - 1], kAsKindNames[i]) < 0);
@@ -2054,4 +2132,5 @@ static void TestAutShadow() {
     TestAutShadowKinds();
     TestAutShadowSeed();
     TestAutShadowTyped();
+    TestAutShadowRunSkip();
 }

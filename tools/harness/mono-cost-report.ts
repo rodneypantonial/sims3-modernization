@@ -124,6 +124,11 @@ export function costLines(i: Input): string[] {
           `(${g('clsNone')} no object, ${per('clsUs')} us per request on the sim thread); typed audits ${g('typedAuditN')}, misses ${g('typedAuditMis')} (must be 0); lot-vector prints typed ` +
           `${per('liteTyped')} (${per('liteTypedNone')} no list type) [measured]`);
       }
+      if (as.version >= 14) {  // docs/122 §14.21: RunSkip (clean runs skipped whole) and the delta publish
+        const g = (n: string) => d(N, 'autshadow', n) ?? NA;
+        L.push(`- run skip (RunSkip ${as.runSkip ?? NA}) per cut: ${per('runSkips')} runs / ${per('rowSkips')} rows skipped of ${as.runN ?? NA} runs; ` +
+          `rebuilds ${g('runBuilds')}, IC stamp moves ${g('icStampMoves')}; delta publishes ${g('pubDelta')}, ${per('pubRows')} rows copied [measured]`);
+      }
     }
     // docs/122 §14.18 go-live estimate [inferred]: the scoring a worker would take off the sim (reference us per request x
     // every B13 call x the answered share) minus what it costs the sim (one shared cut per frame with a B13 call, guard thunks)
@@ -240,6 +245,10 @@ function selfCheck() {
   const v13 = { before: v12.before, after: { ...v12.after, autshadow: { ...v12.after.autshadow, version: 13, clsAsked: 50, clsSet: 45, clsNone: 5,
     typedMarks: 3000, typedKept: 2500, typedAuditN: 200, typedAuditMis: 0, liteTyped: 400, liteTypedNone: 300, clsUs: 10_000 } } };
   const out8 = costLines({ tag: 'v13', minutes: 10, native: v13, fix }).join('\n');
+  const v14 = { before: v13.before, after: { ...v13.after, autshadow: { ...v13.after.autshadow, version: 14, runSkip: 1, runN: 1200, runSkips: 400_000,
+    rowSkips: 1_500_000, runBuilds: 70, icStampMoves: 9, pubDelta: 430, pubRows: 1_000_000, runCheckMis: 0 } } };
+  assert.match(costLines({ tag: 'v14', minutes: 10, native: v14, fix }).join('\n'),
+    /run skip \(RunSkip 1\) per cut: 800\.0 runs \/ 3000\.0 rows skipped of 1200 runs; rebuilds 70, IC stamp moves 9; delta publishes 430, 2000\.0 rows copied/);
   const v13w = { before: v13.before, after: { ...v13.after, autshadow: { ...v13.after.autshadow, windowUs: 4_000 } } };
   assert.match(costLines({ tag: 'v13w', minutes: 10, native: v13w, fix }).join('\n'),
     /worker window \[measured\]: 10\.0 us a window vs 3\.0 ms a job, overruns 40 of 400 \(10\.0%\) at the test wait; .*sim waits 3\.0 ms a request x 5\.0\/s = 15\.0 ms\/s: net /);

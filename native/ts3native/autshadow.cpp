@@ -209,8 +209,18 @@ struct Ts3nAutShadow {
     LONG liteTyped;       // +0x964, lot-vector print changes marked with the classes of the cut's unplaceable objects
     LONG liteTypedNone;   // +0x968, of those, no list type among the classes (no mark)
     LONG clsUs;           // +0x96C, ts3fixes' classification time (ObjClassTake to the batch's last ObjClassSet; sum, us; sim thread at the request)
+    // v14: run skip and delta publish (docs/122 §14.21)
+    LONG runSkip;         // +0x970, [AutShadow] RunSkip in force
+    LONG runN;            // +0x974, row runs at the last cut (an object's rows in a row, or other rows together)
+    LONG runSkips;        // +0x978, runs skipped whole (clean object, nothing that changes their outcome)
+    LONG rowSkips;        // +0x97C, rows in them
+    LONG runBuilds;       // +0x980, run table rebuilds (rows moved: eviction, epoch filter, aging)
+    LONG icStampMoves;    // +0x984, cuts where an IC's hot state (or ColdIc/RowHot) changed: runs with cold rows are walked again
+    LONG pubDelta;        // +0x988, publishes that copied only changed runs
+    LONG pubRows;         // +0x98C, rows copied by publishes (all of them on a full publish)
+    LONG runCheckMis;     // +0x990, selftest RunSkip check: skippable runs a walk changed (must stay 0)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {13};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {14};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -411,6 +421,7 @@ struct AsMem {
     // docs/122 §14.19: lots whose objects are in the map (until the epoch); pointers of unplaceable objects destroyed or
     // created since the last cut (window: event side, under g_asDirtyLock; cut: what the lot-vector prints test)
     AsSet seeded, suspectW, suspect;
+    AsSet readCold;  // docs/122 §14.21, per cut: owners of cold object rows the worker read (their runs are walked)
     AsOl ol[AS_OL];
     LONG olN, touchN;        // map rows used; touched rows since the last cut (under g_asDirtyLock)
     int touch[AS_TOUCH];
@@ -449,7 +460,10 @@ static void AsIndexAdd(AsTab& t, int at) {
         if (!s) { s = (WORD)(at + 1); return; }
     }
 }
+static LONG g_asRowsGen;  // docs/122 §14.21: moves whenever master rows move (eviction, epoch filter, aging): the runs are rebuilt
+static bool g_asReadColdOver;  // the readCold set overflowed this cut: runs with cold rows are walked
 static void AsReindex(AsTab& t) {
+    if (g_as && &t == &g_as->m) g_asRowsGen++;
     memset(t.idx, 0, sizeof(t.idx));
     for (int i = 0; i < t.n; i++) AsIndexAdd(t, i);
 }
@@ -1020,6 +1034,7 @@ static void AsFoldUsed(AsTab& t, bool clear) {
             AsEnt& me = g_as->m.e[m];
             if (g_asDescOf[me.ic]->owner == AO_OBJ) {  // RowHot (docs/122 §14.19): the row is hot from this cut
                 if ((t.e[i].flags & AE_COLD) && (icHot || !g_asColdIc) && g_asRowHot) ts3native_autshadow.rowColdReads++;
+                if (((t.e[i].flags | me.flags) & AE_COLD) && !AsSetAdd(g_as->readCold, me.owner)) g_asReadColdOver = true;  // its run's outcome may change (RunSkip)
                 me.lastRead = g_asCut;
             }
             g_as->m.e[m].lastUsed = g_asCut;
@@ -1655,6 +1670,57 @@ static void AsListAudit(LONG gen) {
     k.listAuditUs += (LONG)((b.QuadPart - a.QuadPart) * g_asPrintUsPerTick);
 }
 
+// ---- RunSkip (docs/122 §14.21): runs of rows, skipped whole when nothing can change their outcome ----
+// mono-cost11 BP: the refresh loop itself (bodies and the audit aside) was ~0.24 ms a cut for ~5,000 rows of 128 bytes,
+// most of them object rows of clean objects that only get their flags rewritten. A run = one object's consecutive rows
+// (AsAddRowKind and AsLearnObject insert them together), or consecutive rows of other kinds. A walked run keeps a summary;
+// at a later cut a "plain" run (object rows only, no payload, none fresh or stale) is skipped whole when its object is in
+// none of the per-cut sets the loop reads (work, t2skip, sims), the cut is not full, and, if it has cold rows, neither the
+// IC hot states (with ColdIc and RowHot) nor a worker read of one of its cold rows changed since it was walked. Then
+// every row would take the path it took last time with nothing to write: why -1 for a hot row (flags unchanged), cold
+// again for a cold one (the counters it added then are added again). [verified by reading the loop; selftest T13 runs
+// every random test with RunSkip on and compares against RunSkip off]
+// Delta publish: a version gets only the runs walked since that version was last published (plus rows appended since);
+// a skipped run's rows are bitwise what that version already holds. Fields the worker never reads (lastUsed, lastRead)
+// may lag there.
+struct AsRunRec { int start, end; AsU64 owner; LONG coldN, rowColdN, stamp, walked; int par; u8 plain, stale; };
+static AsRunRec g_asRuns[AS_CAP];
+static int g_asRunN, g_asRunEnd;
+static LONG g_asRunGen = -1, g_asIcStamp;
+static int g_asRunSkip;  // [AutShadow] RunSkip=1
+static AsU64 g_asIcBitsHash;
+static bool g_asRunSkipCheck;  // selftest: walk the runs RunSkip would skip and count any change (runCheckMis)
+static AsEnt g_asRunCheckE[256];
+static DWORD g_asRunCheckR[256];
+static LONG g_asPubCut[2] = {-1, -1}, g_asPubGen[2] = {-1, -1}, g_asPubN[2];
+static void AsRunsSync() {
+    AsTab& m = g_as->m;
+    if (g_asRunGen != g_asRowsGen || m.n < g_asRunEnd) g_asRunN = 0, g_asRunEnd = 0, g_asRunGen = g_asRowsGen, ts3native_autshadow.runBuilds++;
+    for (int i = g_asRunEnd; i < m.n;) {
+        const bool obj = g_asDescOf[m.e[i].ic]->owner == AO_OBJ;
+        const AsU64 o = m.e[i].owner;
+        int j = i + 1;
+        if (obj) while (j < m.n && m.e[j].owner == o && g_asDescOf[m.e[j].ic]->owner == AO_OBJ) j++;
+        else while (j < m.n && g_asDescOf[m.e[j].ic]->owner != AO_OBJ) j++;
+        AsRunRec& r = g_asRuns[g_asRunN++];
+        r.start = i, r.end = j, r.owner = obj ? o : 0, r.coldN = r.rowColdN = 0, r.stamp = -1, r.walked = -1, r.par = -1, r.plain = 0, r.stale = 0;
+        i = j;
+    }
+    g_asRunEnd = m.n;
+    ts3native_autshadow.runN = g_asRunN;
+}
+// the IC hot states the cold test reads, with the switches it reads: a change walks every run with cold rows again
+static void AsIcStampCut() {
+    AsU64 h = 0xCBF29CE484222325ull;
+    AsMix(h, (DWORD)g_asColdIc), AsMix(h, (DWORD)g_asRowHot), AsMix(h, (DWORD)g_asIcN);
+    DWORD bits = 0;
+    for (int i = 0; i < g_asIcN; i++) {
+        if (g_asIcHit[i] && g_asCut - g_asIcHit[i] <= AS_HOT) bits |= 1u << (i & 31);
+        if ((i & 31) == 31 || i == g_asIcN - 1) AsMix(h, bits), bits = 0;
+    }
+    if (h != g_asIcBitsHash) g_asIcBitsHash = h, g_asIcStamp++, ts3native_autshadow.icStampMoves++;
+}
+
 LONG AsCut() {
     if (!g_as) return 0;
     Ts3nAutShadow& k = ts3native_autshadow;
@@ -1772,10 +1838,39 @@ LONG AsCut() {
     // are made once per owner run instead of three per row (~4,650 rows a cut on BP)
     AsU64 cOwner = 0;
     bool cWork = false, cT2 = false, cSims = false, cActor = false;
-    for (int i = 0; i < m.n; i++) {
+    AsRunsSync();
+    AsIcStampCut();
+    const bool skipOk = g_asRunSkip && !full;
+    for (int ri = 0; ri < g_asRunN; ri++) {
+    AsRunRec& run = g_asRuns[ri];
+    if (ri + 1 < g_asRunN) _mm_prefetch((const char*)&m.e[g_asRuns[ri + 1].start], _MM_HINT_T0);
+    bool checking = false;  // selftest (g_asRunSkipCheck): a run judged skippable is walked anyway and must come out unchanged
+    const AsU64 o = run.owner;
+    const bool skip = skipOk && run.plain && !run.stale && run.walked >= 0 && (!run.coldN || (run.stamp == g_asIcStamp && !g_asReadColdOver)) &&
+                      !AsSetHas(g_as->work, o) && !(tiers && AsSetHas(g_as->t2skip, o)) && !AsSetHas(g_as->sims, o) &&
+                      !(run.coldN && (AsSetHas(g_as->readCold, o) || AsIsActor(o)));
+    if (skip) {
+        k.runSkips++, k.rowSkips += run.end - run.start;
+        if (g_asRunSkipCheck && run.end - run.start <= 256) {
+            checking = true;
+            memcpy(g_asRunCheckE, m.e + run.start, (run.end - run.start) * sizeof(AsEnt));
+            memcpy(g_asRunCheckR, m.refs + run.start, (run.end - run.start) * 4);
+        } else {
+            k.coldSkips += run.coldN, k.rowColdSkips += run.rowColdN;
+            if (run.par >= 0) {
+                const AsEnt& p = m.e[run.par];
+                g_asPar[g_asParN].owner = p.owner, g_asPar[g_asParN].parent = p.r[0] | (AsU64)p.r[1] << 32, g_asPar[g_asParN++].flags = p.flags;
+            }
+            continue;
+        }
+    }
+    const LONG cold0 = k.coldSkips, rowCold0 = k.rowColdSkips;
+    bool plain = run.owner != 0, anyStale = false;
+    run.par = -1;
+    for (int i = run.start; i < run.end; i++) {
         AsEnt& e = m.e[i];
         const AsDesc& d = *g_asDescOf[e.ic];
-        if (d.owner == AO_MEMO) { m.refs[i] = d.kind == AK_REF ? e.r[0] : 0; continue; }
+        if (d.owner == AO_MEMO) { m.refs[i] = d.kind == AK_REF ? e.r[0] : 0; plain = false; continue; }
         const bool obj = d.owner == AO_OBJ;
         if (obj && e.owner != cOwner) {
             cOwner = e.owner;
@@ -1857,8 +1952,23 @@ LONG AsCut() {
         e.flags = (u8)(st ? e.flags | AE_STALE : e.flags & ~AE_STALE);
         stale += st;
         m.refs[i] = d.kind == AK_REF ? e.r[0] : 0;  // the rooted column matches the entries
-        if (e.ic == g_asIcParent) g_asPar[g_asParN].owner = e.owner, g_asPar[g_asParN].parent = e.r[0] | (AsU64)e.r[1] << 32, g_asPar[g_asParN++].flags = e.flags;
+        if (e.ic == g_asIcParent) g_asPar[g_asParN].owner = e.owner, g_asPar[g_asParN].parent = e.r[0] | (AsU64)e.r[1] << 32, g_asPar[g_asParN++].flags = e.flags, run.par = i;
+        if (!obj || e.payN || (e.flags & AE_FRESH)) plain = false;
+        anyStale |= st;
     }
+    if (checking) {  // the walk of a run judged skippable: rows, rooted column and cold counts as the skip would leave them
+        const int n = run.end - run.start;
+        if (memcmp(g_asRunCheckE, m.e + run.start, n * sizeof(AsEnt)) || memcmp(g_asRunCheckR, m.refs + run.start, n * 4) ||
+            k.coldSkips - cold0 != run.coldN || k.rowColdSkips - rowCold0 != run.rowColdN || !plain || anyStale) {
+            k.runCheckMis++;
+            if (k.runCheckMis <= 8) Log("autshadow run check: owner 0x%08lX%08lX rows %d changed by a walk (cut %ld)", (DWORD)(o >> 32), (DWORD)o, n, g_asCut);
+        }
+        continue;  // the summary stays: the skip would not have walked it (delta publish sees it as skipped)
+    }
+    run.plain = plain, run.stale = anyStale, run.walked = g_asCut, run.stamp = g_asIcStamp;
+    run.coldN = k.coldSkips - cold0, run.rowColdN = k.rowColdSkips - rowCold0;
+    }
+    AsSetClear(g_as->readCold), g_asReadColdOver = false;
     k.stale = stale;
     memcpy(m.pool, g_as->poolTmp, poolN * 4);
     m.poolN = poolN;
@@ -1918,10 +2028,28 @@ LONG AsCut() {
     const LONG pub = g_asPub;
     const LONG v = pub < 0 ? 0 : (g_asHeld == (pub ^ 1) ? pub : pub ^ 1);
     AsTab& t = g_as->v[v];
+    // RunSkip delta publish (docs/122 §14.21): the same rows in the same places as this version's last publish (no row
+    // moved since, only appended): copy the runs walked since then and the appended rows; else everything
+    const bool delta = g_asRunSkip && g_asPubGen[v] == g_asRowsGen && g_asRunGen == g_asRowsGen && g_asPubN[v] <= m.n && g_asRunEnd == m.n;
+    if (delta) {
+        LONG rows = 0;
+        for (int ri = 0; ri < g_asRunN; ri++) {
+            const AsRunRec& r = g_asRuns[ri];
+            if (r.walked <= g_asPubCut[v] && r.end <= g_asPubN[v]) continue;
+            memcpy(t.e + r.start, m.e + r.start, (r.end - r.start) * sizeof(AsEnt));
+            memcpy(t.refs + r.start, m.refs + r.start, (r.end - r.start) * 4);
+            rows += r.end - r.start;
+        }
+        memset(t.refs + m.n, 0, (AS_CAP - m.n) * 4);
+        k.pubDelta++, k.pubRows += rows;
+    } else {
+        memcpy(t.e, m.e, m.n * sizeof(AsEnt));
+        memcpy(t.refs, m.refs, sizeof(t.refs));
+        k.pubRows += m.n;
+    }
+    g_asPubCut[v] = g_asCut, g_asPubGen[v] = g_asRowsGen, g_asPubN[v] = m.n;
     t.n = m.n, t.poolN = m.poolN;
-    memcpy(t.e, m.e, m.n * sizeof(AsEnt));
     memcpy(t.idx, m.idx, sizeof(t.idx));
-    memcpy(t.refs, m.refs, sizeof(t.refs));
     memcpy(t.pool, m.pool, m.poolN * 4);
     memset(t.used, 0, sizeof(t.used));
     InterlockedExchange(&g_asPub, v);
