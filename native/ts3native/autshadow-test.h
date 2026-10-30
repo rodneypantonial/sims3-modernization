@@ -389,7 +389,7 @@ static void TestAutShadowRun() {
     assert(g_mtOnEnter == AsSimEnter && g_mtOnLeave == AsSimLeaveLoop && g_mtJobHook == AsJobHook && g_asMode == 0 && g_sppN == 0);
     // ICs register at the first Simulate entry; Begin refuses until the methods are set
     AsSimEnter();
-    assert(g_t5Ics == 28 && k.icRegistered == 28 && AsIcVersion() == 9 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
+    assert(g_t5Ics == 31 && k.icRegistered == 31 && AsIcVersion() == 10 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
     assert(!AsIcBegin());
     AsIcSetMethods((void*)1, (void*)2, (void*)3);
     const DWORD emptyStr[4] = {0x51, 0, 0, 0};
@@ -401,7 +401,7 @@ static void TestAutShadowRun() {
     g_mtInvoke = AfT5Invoke;
     AfT5Request(40);
     AsSimLeave();
-    assert(g_t5Ics == 28 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
+    assert(g_t5Ics == 31 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
     assert(k.cutReq == 1 && k.refRuns == 0 && k.noWorker == 1 && g_t5Finish == 1 && g_t5Last == AS_LAST_NOWORKER && g_asRun == AS_RUN_IDLE);
     assert(k.batchReqs == 1 && k.batchCuts == 0 && k.simTicks == 1);
     {  // shared cut (docs/122 §14.18): requests posted before the cut join it, one cut and one finish; a full batch is busy
@@ -616,7 +616,7 @@ static void TestAutLedger() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, lgOn) == 0x13C && offsetof(Ts3nAutShadow, lgIn) == 0x158 && offsetof(Ts3nAutShadow, lgSleep) == 0x17C &&
            offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && offsetof(Ts3nAutShadow, abort2) == 0x760 && offsetof(Ts3nAutShadow, rngPauseDraws) == 0x76C && offsetof(Ts3nAutShadow, abortRoute) == 0x770 &&
-           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 19 && offsetof(Ts3nAutShadow, satbMode) == 0x9C0 && offsetof(Ts3nAutShadow, satbWGiveUpOp) == 0xA5C &&
+           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 20 && offsetof(Ts3nAutShadow, satbMode) == 0x9C0 && offsetof(Ts3nAutShadow, satbWGiveUpOp) == 0xA5C &&
            offsetof(Ts3nAutShadow, satbIcLogged) == 0xA60 && offsetof(Ts3nAutShadow, refPassA4) == 0xA84 && offsetof(Ts3nAutShadow, pairT) == 0xA88 && offsetof(Ts3nAutShadow, pairN) == 0xA98 &&
            offsetof(Ts3nAutShadow, transOn) == 0xAA8 && offsetof(Ts3nAutShadow, runNo) == 0xAE4 && offsetof(Ts3nAutShadow, clsGoneSkip) == 0xAF8 &&
            offsetof(Ts3nAutShadow, seOn) == 0xAFC && offsetof(Ts3nAutShadow, tmOn) == 0xB10 && offsetof(Ts3nAutShadow, gdOn) == 0xB20 && offsetof(Ts3nAutShadow, gdOver) == 0xB40 &&
@@ -714,7 +714,7 @@ static void TestAutShadowFull() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, evicted) == 0x784 && offsetof(Ts3nAutShadow, learnBacklog) == 0x7A4 && offsetof(Ts3nAutShadow, cutLearnUs) == 0x7A8 &&
            offsetof(Ts3nAutShadow, bodyN) == 0x7C0 && offsetof(Ts3nAutShadow, coldSkips) == 0x7E0 && offsetof(Ts3nAutShadow, workCsr) == 0x7F8 &&
-           sizeof(Ts3nAutShadow) == 0xB8C && k.version == 19);
+           sizeof(Ts3nAutShadow) == 0xC8C && offsetof(Ts3nAutShadow, alOn) == 0xB8C && k.version == 20);
     const LONG full0 = k.full, ev0 = k.evicted;
     const int audit0 = g_asAudit;
     g_asAudit = 0;  // the timed cut below is the production cut (Audit=50 adds a bounded 1,024-row slice every 50th)
@@ -2599,6 +2599,61 @@ static void TestAutShadowCost17() {
     AsCut();
 }
 
+// docs/124 §17 go-live (Mode 3), native half: the reference runs only at every VerifyEvery-th cut, the Config words the
+// consumer compares (frame, epoch, cut frame), LiveStat, and the ObjStale watch map (stamps after the cut, unwatched =
+// stale, a reset makes older cuts stale). No worker here: each run finishes NOWORKER at the cut.
+static bool AfGwLot(const void*, AsU64* lot, DWORD* room) { *lot = 77, *room = 0; return true; }
+static void TestAutShadowLive() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    g_mtInvoke = AfT5Invoke, g_asHostPtr = &g_t5HostPtr;
+    g_asMode = 3, g_asLiveVerify = 4;
+    AsIcSetMethods((void*)1, (void*)2, (void*)3);
+    assert(AsIcConfig(13) == 10 && AsIcConfig(14) == 3 && AsIcConfig(15) == 0 && AsIcConfig(16) == 3 && AsIcConfig(17) == 4 && AsIcConfig(18) == 0);
+    const LONG ref0 = k.refRuns, cut0 = k.alCuts, ver0 = k.alVerify;
+    for (int r = 0; r < 8; r++) {
+        AfT5Request(300 + r);
+        AsSimLeave();
+        assert(g_asRun == AS_RUN_IDLE && AsIcConfig(22) == AsIcConfig(19) && AsIcConfig(21) == AsIcConfig(20));
+        assert(AsIcConfig(23) == (k.alCuts % 4 == 0 ? 1 : 0));
+    }
+    assert(k.alCuts == cut0 + 8 && k.alVerify - ver0 == 2 && k.refRuns - ref0 == 2);
+    AsEpochBump();
+    assert(AsIcConfig(20) != AsIcConfig(21));  // the consumer's epoch rule sees a move after the cut
+    const LONG s0 = k.al[5];
+    AsIcLiveStat(5, 2), AsIcLiveStat(56, 1), AsIcLiveStat(-1, 1);
+    assert(k.al[5] == s0 + 2);
+    // watch map
+    const LONG f = g_asGwNow;
+    AsIcLiveWatch(0x1234, 0, 0), AsIcLiveWatch(77, 0, 1);
+    assert(!AsIcObjStale(0x1234, 0, 0, f) && !AsIcObjStale(77, 0, 1, f));
+    assert(AsIcObjStale(77, 0, 0, f) && AsIcObjStale(0x9999, 0, 0, f));  // object 77 and 0x9999 not watched: stale
+    AsGwTouch(0x1234);  // an event in the frame in progress (f + 1)
+    assert(AsIcObjStale(0x1234, 0, 0, f) && !AsIcObjStale(0x1234, 0, 0, f + 1));
+    bool (*lot0)(const void*, AsU64*, DWORD*) = g_asObjLot;
+    g_asObjLot = AfGwLot;
+    AsU64 fake[2] = {0, 0x5555};  // object id at +8
+    AsIcLiveWatch(0x5555, 0, 0);
+    g_asGwNow = f + 1;
+    AsGwEvent(fake, false);  // a transform: the object only
+    assert(AsIcObjStale(0x5555, 0, 0, f + 1) && !AsIcObjStale(77, 0, 1, f + 1));
+    AsGwEvent(fake, true);   // an add or destroy: its lot too
+    assert(AsIcObjStale(77, 0, 1, f + 1) && !AsIcObjStale(77, 0, 1, f + 2));
+    g_asObjLot = lot0;
+    const LONG resets0 = k.alWatchResets;
+    for (DWORD i = 1; i <= (DWORD)AS_GW_MAX + 1; i++) AsIcLiveWatch(0x100000 + i, 0, 0);
+    const DWORD last = 0x100000 + AS_GW_MAX + 1;
+    assert(k.alWatchResets == resets0 + 1 && g_asGwN >= 1 && g_asGwN < 16 && g_asGwReset == g_asGwNow + 1);
+    const LONG nAfter = g_asGwN;
+    assert(AsIcObjStale(last, 0, 0, g_asGwNow) && !AsIcObjStale(last, 0, 0, g_asGwNow + 1) && AsIcObjStale(0x1234, 0, 0, g_asGwNow + 1));
+    g_asMode = 1;
+    AsIcLiveWatch(0x4444, 0, 0);  // only Mode 3 watches
+    assert(g_asGwN == nAfter);
+    memset(g_asGwId, 0, sizeof(g_asGwId)), g_asGwN = 0, g_asGwReset = 0;
+    g_asMode = -1, g_asLiveVerify = 50;
+    printf("autshadow live: %ld Mode 3 cuts, %ld verified, %ld stale queries (%ld stale), %ld watch resets\n", k.alCuts, k.alVerify,
+           k.alStaleQ, k.alStaleHit, k.alWatchResets);
+}
+
 static void TestAutShadow() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, abort) == 0x7C && offsetof(Ts3nAutShadow, mode) == 0xCC && offsetof(Ts3nAutShadow, lgOn) == 0x13C);
@@ -2810,4 +2865,5 @@ static void TestAutShadow() {
     TestAutShadowCost15();
     TestAutShadowCost16();
     TestAutShadowCost17();
+    TestAutShadowLive();
 }

@@ -187,6 +187,7 @@ export function costLines(i: Input): string[] {
       }
     }
     if (as.version >= 15 && as.satbMode) L.push(...satbLines(N, secs));
+    if (as.version >= 20 && as.alOn) L.push(...liveLines(N, secs));
     // docs/122 §14.18 go-live estimate [inferred]: the scoring a worker would take off the sim (reference us per request x
     // every B13 call x the answered share) minus what it costs the sim (one shared cut per frame with a B13 call, guard thunks)
     const calls13 = d(N, 'autshadow', 'metaCalls'), ticks13 = d(N, 'autshadow', 'metaTicks'), breq = d(N, 'autshadow', 'batchReqs'), refUs = d(N, 'autshadow', 'refUs');
@@ -247,6 +248,44 @@ export function costLines(i: Input): string[] {
   return L;
 }
 
+// docs/124 §17 go-live ([AutShadow] Mode=3, autshadow v20): ts3fixes AutLive.cs al[] slots (kS*). One line of searches and
+// drops, one of the consume itself (objects, pairs through C1, bands, drift), one of G7 (Dry=1) or of the acting checks.
+export const AL = { eligible: 0, posted: 1, consumed: 2, dry: 3, notPosted: 4, wait: 5, stopped: 6, epochRun: 7, noWorker: 8, exc: 9, epoch: 10,
+  lot: 11, actor: 12, state: 13, interrupted: 14, destroyed: 15, notInReq: 16, invalid: 17, stale: 18, ident: 19, acb: 20, late: 21, objConsumed: 22,
+  band1: 23, bandPairs: 24, offList: 25, band2: 26, band3: 27, bandFull: 28, whyCount: 29, whyMargin: 30, drift0: 31, dryTop10: 36, dryTop1: 37,
+  drySimMis: 38, applyUs: 39, waitTicks: 40, verifyOff: 41, candidates: 42, head: 43, dryMissStale: 44, dryMissBand: 45, guardOff: 46,
+  verifyRuns: 47, verifyTop1: 48, verifyTop10: 49, filterDiff: 50, other: 51, dryOffList: 52, dryMissOther: 53 } as const;
+export function liveLines(N: Input['native'], secs: number): string[] {
+  const al = d1(N, 'al'), as = N?.after?.autshadow;
+  if (!al) return ['- go-live: n/a (no al counters)'];
+  const v = (k: keyof typeof AL) => al[AL[k]] ?? 0, pc = (x: number, y: number) => y > 0 ? `${(x * 100 / y).toFixed(1)}%` : NA;
+  const used = v('consumed') + v('dry'), drops = v('wait') + v('stopped') + v('epochRun') + v('noWorker') + v('exc') + v('epoch') + v('lot') + v('actor') +
+    v('state') + v('head') + v('other');
+  const objs = v('objConsumed') + v('notInReq') + v('invalid') + v('stale') + v('ident') + v('acb') + v('late');
+  const dr = [0, 1, 2, 3, 4].map(i => al[AL.drift0 + i] ?? 0);
+  const L = [`- go-live (${(as?.alOn ?? 0) & 2 ? 'Dry, G7' : 'acting'}) [measured]: ${v('eligible')} eligible searches (${f1(v('eligible') / secs)}/s), posted ${v('posted')}, ` +
+      `not posted ${v('notPosted')} (sampling, busy, guard); used ${used} (${pc(used, v('posted'))}); fell back ${drops}: not ready in MaxWait ${v('wait')}, ` +
+      `run stopped ${v('stopped')}, epoch in run ${v('epochRun')}, no worker/refused ${v('noWorker')}, exception ${v('exc')}, epoch since cut ${v('epoch')}, ` +
+      `lot ${v('lot')}, actor fields ${v('actor')}, head interaction ${v('head')}, game state ${v('state')}, other ${v('other')}; game returns after our ` +
+      `yield: interrupted ${v('interrupted')}, destroyed ${v('destroyed')}; wait ${v('posted') ? f1(v('waitTicks') / v('posted')) : NA} ticks a search; ` +
+      `consumer time ${used ? f1(v('applyUs') / used) : NA} us a search (${f1(v('applyUs') / 1000 / secs)} ms/s); verify cuts ${d(N, 'autshadow', 'alVerify') ?? NA} ` +
+      `(top-1 same ${v('verifyTop1')} / top-10 same ${v('verifyTop10')} of ${v('verifyRuns')}), live off: verify ${v('verifyOff')}, guard ${v('guardOff')}`,
+    `- go-live objects [measured]: ${objs} B14 calls in used searches: consumed ${pc(v('objConsumed'), objs)}, game's B14 for not in request ${v('notInReq')}, ` +
+      `worker abort/off-list implementor ${v('invalid')}, stale (ObjStale ${d(N, 'autshadow', 'alStaleHit') ?? NA} of ${d(N, 'autshadow', 'alStaleQ') ?? NA} queries) ` +
+      `${v('stale')}, ads changed ${v('ident')}, AlwaysChooseBest ${v('acb')}, late (B13 yielded) ${v('late')}; pairs through C1: band 1 ${v('band1')}, bands 2+ ` +
+      `${v('bandPairs')}, off-list ${v('offList')}, worker-filtered ${v('filterDiff')} (candidates ${v('candidates')}, ${used ? f1(v('candidates') / used) : NA} a search); ` +
+      `bands fired: 2 ${v('band2')}, 3 ${v('band3')}, full ${v('bandFull')} (count rule ${v('whyCount')}, margin rule ${v('whyMargin')}); drift per search ` +
+      `0: ${dr[0]}, <1%: ${dr[1]}, <5%: ${dr[2]}, <20%: ${dr[3]}, more: ${dr[4]}`];
+  if ((as?.alOn ?? 0) & 2) {
+    const n = v('dry');
+    L.push(`- G7 dry apply [measured]: ${n} searches compared: top-10 set equal ${pc(v('dryTop10'), n)}, top 1 equal ${pc(v('dryTop1'), n)} ` +
+      `(gate >= 99% / >= 99.5%); game queue replay mismatches ${v('drySimMis')} (must be 0); missed top-10 pairs by cause: worker failed Test ` +
+      `(stale reject) ${v('dryMissStale')}, ranked below the bands ${v('dryMissBand')}, other ${v('dryMissOther')}; off-list C1 calls ${v('dryOffList')} ` +
+      `(dry-diff records in autshadow.jsonl)`);
+  }
+  return L;
+}
+
 // docs/206 §7 S0 gate [inferred model from measured counts]: per job at go-live (one shared cut per frame with a B13 call,
 // Sample=1) the sim pays every store in the job span through the barrier, the first write of each word again, and the
 // thread test on every load stub; unlogged events (an IC with a shared pointer argument, a runtime writer we cannot log)
@@ -294,7 +333,7 @@ export function inputs(arg: string, minutes: number): Input[] {
   return [withBudget({ tag: arg, minutes, native: readJson(join(QUEUE, `${arg}-native.json`)) })];
 }
 // queue files of every mono-cost family (mono-cost-<date>.jsonl, mono-cost2-..., later ones); family = the part before the date
-export const FAMILY_RE = /^(mono-cost\d*|satb-s\d+[a-z]?)-(\d{4}-\d\d-\d\d)\.jsonl$/;
+export const FAMILY_RE = /^(mono-cost\d*|satb-s\d+[a-z]?|golive-[a-z0-9]+)-(\d{4}-\d\d-\d\d)\.jsonl$/;
 // newest row per job id (a rerun counts for the job it reruns), optionally one family; rows sorted by job start time
 export function newestPerJob(rows: any[], family?: string): any[] {
   const best = new Map<string, any>();
@@ -434,6 +473,19 @@ function selfCheck() {
   assert.deepEqual(newestPerJob(rows, 'mono-cost3').map(r => r.profileTag), ['a']);
   assert.ok(FAMILY_RE.test('mono-cost-2026-10-29.jsonl') && FAMILY_RE.test('mono-cost12-2026-11-01.jsonl') && !FAMILY_RE.test('mono-cost4-2026-10-29-ip-r-native.json') && !FAMILY_RE.test('mono-ledger-2026-10-29.jsonl'));
   assert.ok(FAMILY_RE.exec('satb-s0b-2026-10-31.jsonl')?.[1] === 'satb-s0b' && FAMILY_RE.exec('satb-s0-2026-10-30.jsonl')?.[1] === 'satb-s0');
+  assert.ok(FAMILY_RE.exec('golive-g7-2026-10-31.jsonl')?.[1] === 'golive-g7');
+  {  // docs/124 §17 go-live lines from the v20 al[] slots (deltas after - before)
+    const al0 = Array(56).fill(0), al1 = Array(56).fill(0);
+    Object.assign(al1, { [AL.eligible]: 100, [AL.posted]: 90, [AL.dry]: 80, [AL.wait]: 4, [AL.epoch]: 6, [AL.objConsumed]: 30, [AL.stale]: 10,
+      [AL.dryTop10]: 79, [AL.dryTop1]: 80, [AL.dryMissBand]: 1, [AL.waitTicks]: 180 });
+    const nat = { before: { autshadow: { version: 20, alOn: 3, al: al0 } }, after: { autshadow: { version: 20, alOn: 3, al: al1, alVerify: 2 } } };
+    const lv = liveLines(nat, 600).join('\n');
+    assert.match(lv, /go-live \(Dry, G7\) \[measured\]: 100 eligible searches .* used 80 \(88\.9%\); fell back 10: not ready in MaxWait 4/);
+    assert.match(lv, /wait 2\.0 ticks a search/);
+    assert.match(lv, /consumed 75\.0%/);
+    assert.match(lv, /G7 dry apply \[measured\]: 80 searches compared: top-10 set equal 98\.8%, top 1 equal 100\.0%/);
+    assert.match(liveLines({ after: { autshadow: { version: 20 } } }, 600).join(''), /go-live: n\/a/);
+  }
   // absent counters print n/a, never a number; no worker = no stop-rule line
   const bare = costLines({ tag: 'x', minutes: 10, budgetWhy: 'no x-<secs>-seconds.csv' }).join('\n');
   assert.match(bare, /Mono interpreter: n\/a; GC: n\/a/); assert.match(bare, /\[MonoThread\]: n\/a/); assert.match(bare, /\[AutShadow\]: n\/a/);

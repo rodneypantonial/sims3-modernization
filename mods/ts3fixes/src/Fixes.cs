@@ -251,6 +251,9 @@ namespace Ts3Fixes
                 case "doormirror": return Instantiator.kDoorMirror;
                 case "autshadow": return Instantiator.kAutShadow;
                 case "autoffenv": case "autoffbcast": case "autoffdry": return false; // docs/208 offload Mode R (AutOffload.cs): test runs only
+                // docs/208 §8 apply switches: unset read true here (default branch) while the agent showed them off
+                case "autoffenvapply": case "autoffbcastapply": case "autoffnoref": return false;
+                case "autlive": return false; // docs/124 §17 go-live consume ([AutShadow] Mode=3): test runs only
                 case "replandefer": return Instantiator.kReplanDefer;
                 case "replanspread": return Instantiator.kReplanSpread;
                 case "autshadowverify": return false; // verify switch: test runs only

@@ -342,8 +342,19 @@ struct Ts3nAutShadow {
     LONG tcCapped;        // +0xB78, Sim classifications deferred by the cap (kept their cached tier this cut)
     LONG gdWhy[4];        // +0xB7C, gone marks with no usable record: no record, record names another lot, another room
                           //         (arrays still take it since 0.36.138), lot full (8) or window lost
+    // v20: go-live consume (docs/124 §17, Mode=3)
+    LONG alOn;            // +0xB8C, [AutShadow] Mode=3 in force (bit 0), Dry=1 (bit 1)
+    LONG alCuts;          // +0xB90, Mode 3 cuts
+    LONG alVerify;        // +0xB94, of those, cuts that also ran the sim-thread reference (VerifyEvery)
+    LONG alWatchN;        // +0xB98, watched ids (meta objects and lots of live requests) now
+    LONG alWatchResets;   // +0xB9C, watch map resets (full): queries for an older cut answer stale
+    LONG alStaleQ;        // +0xBA0, ObjStale queries
+    LONG alStaleHit;      // +0xBA4, of those, answered stale (an event on the object or its lot since the cut, or not watched)
+    LONG alStaleEv;       // +0xBA8, watch stamps set by object events
+    LONG al[56];          // +0xBAC, ts3fixes go-live counters by slot (AutLive.cs kS*, docs/124 §17.3)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {19};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {20};
+static_assert(offsetof(Ts3nAutShadow, alOn) == 0xB8C && offsetof(Ts3nAutShadow, al) == 0xBAC, "autshadow v20 layout");
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -1015,9 +1026,72 @@ static void AsObjSeen(const void* obj) {
 // object-event handlers (docs/76 §3.3): fn(object, data), return 1 so the chain goes on. One handler per event id (B = its
 // index in kAsObjIds) so a touch knows which events it carries (docs/122 §14.19 attribution, new-object suspects).
 static const DWORD kAsObjIds[] = {4, 5, 6, 0x0B, 0x0C, 0x0E, 0x12, 0x18, 0x21};  // docs/122 §2.2 object rows, docs/79 0x12, §14.17 5
+
+// ---- go-live object staleness (docs/124 §3.2, §17; Mode 3) ----
+// ts3fixes watches each live request's meta objects (by object id) and their lots (by LotId, key tagged with bit 63). An
+// object event on a watched object (destroy, scene, transform, child, visibility, parent), or an add/destroy of an object
+// whose world component is on a watched lot, stamps the key with the frame in progress. ObjStale(key, cut frame) answers
+// 1 when the stamp is after the cut (that object runs the game's B14), when the key is not watched, or when the map was
+// reset after the cut. Not seen [inferred, I-124-16]: an object moving onto or off a lot without add/destroy (world event
+// 0x11 carries no object) - accepted staleness (docs/124 §3.3), sized by G7.
+static const int AS_GW = 8192, AS_GW_MAX = 6144;
+static AsU64 g_asGwId[AS_GW];
+static LONG g_asGwStamp[AS_GW];
+static LONG g_asGwN, g_asGwReset, g_asGwNow;  // g_asGwNow: frames ended (AsSimLeave), so the frame in progress is +1
+static volatile LONG g_asGwLock;
+static const AsU64 AS_GW_LOT = 1ull << 63;
+static int AsGwSlot(AsU64 id, bool add) {  // under g_asGwLock
+    for (DWORD h = (DWORD)(id ^ id >> 29) * 0x9E3779B1u, i = 0; i < (DWORD)AS_GW; i++) {
+        const int s = (int)((h + i) & (AS_GW - 1));
+        if (g_asGwId[s] == id) return s;
+        if (!g_asGwId[s]) {
+            if (!add) return -1;
+            g_asGwId[s] = id, g_asGwStamp[s] = 0, g_asGwN++;
+            return s;
+        }
+    }
+    return -1;
+}
+static void AsGwWatch(AsU64 id) {
+    if (!id) return;
+    Ts3nAutShadow& k = ts3native_autshadow;
+    while (InterlockedExchange(&g_asGwLock, 1)) YieldProcessor();
+    if (g_asGwN >= AS_GW_MAX && AsGwSlot(id, false) < 0) {
+        memset(g_asGwId, 0, sizeof(g_asGwId));
+        g_asGwN = 0, g_asGwReset = g_asGwNow + 1, k.alWatchResets++;
+    }
+    AsGwSlot(id, true);
+    k.alWatchN = g_asGwN;
+    InterlockedExchange(&g_asGwLock, 0);
+}
+static void AsGwTouch(AsU64 id) {
+    if (!id) return;
+    while (InterlockedExchange(&g_asGwLock, 1)) YieldProcessor();
+    const int s = AsGwSlot(id, false);
+    if (s >= 0) g_asGwStamp[s] = g_asGwNow + 1, ts3native_autshadow.alStaleEv++;
+    InterlockedExchange(&g_asGwLock, 0);
+}
+static int AsGwStale(AsU64 id, LONG cutFrame) {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    while (InterlockedExchange(&g_asGwLock, 1)) YieldProcessor();
+    const int s = AsGwSlot(id, false);
+    const int stale = g_asGwReset > cutFrame || s < 0 || g_asGwStamp[s] > cutFrame;
+    InterlockedExchange(&g_asGwLock, 0);
+    k.alStaleQ++, k.alStaleHit += stale;
+    return stale;
+}
+static void AsGwEvent(const void* obj, bool lotToo) {
+    if (!g_asGwN || !obj) return;
+    AsGwTouch(AsObjId(obj));
+    AsU64 lot = 0;
+    DWORD room = 0;
+    if (lotToo && g_asObjLot(obj, &lot, &room) && lot) AsGwTouch(lot ^ AS_GW_LOT);
+}
+
 template <int B> static char __cdecl AsObjEv(void* obj, void*) {
     InterlockedIncrement(&ts3native_autshadow.objEvents);
     const bool add = B == 0, gone = B == 1 || B == 2;  // ids 4; 5, 6
+    AsGwEvent(obj, add || gone);  // before AsDirtyObj: a gone object still has its component here
     InterlockedExchangeAdd(&g_asListGen, add || gone ? 1 : 0);
     AsDirtyObj(obj, gone, (WORD)(1u << B));
     return 1;
@@ -2895,7 +2969,7 @@ static bool ApplyAutShadow(const wchar_t* ini) {
         k.guardSlots && g_asFmtTramp && g_snJmp[SN_WEV] && g_asMode >= 0 ? "OK  " : "PART", guard, k.guardSlots, k.guardChained,
         k.guardSkipped, k.descIcs, AS_NDESC, g_asFmtTramp ? "on" : "SKIPPED", g_snJmp[SN_WEV] ? "from routesnap's World_FireEvent detour" :
         "OFF ([RouteSnap] Count=0: every cut rebuilds in full)", g_asMode,
-        g_asMode < 0 ? "no cut: needs [MonoThread] Enabled=1" : g_asMode == 0 ? "count only" : g_asMode == 1 ? "R: reference + worker" : "W: worker",
+        g_asMode < 0 ? "no cut: needs [MonoThread] Enabled=1" : g_asMode == 0 ? "count only" : g_asMode == 1 ? "R: reference + worker" : g_asMode == 2 ? "W: worker" : "live: the game uses the worker's answers (docs/124 §17)",
         g_asSample, g_asWarmIn, g_asLedger ? 1 : 0);
     return true;
 }

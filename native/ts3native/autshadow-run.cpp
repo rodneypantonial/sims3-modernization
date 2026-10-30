@@ -36,6 +36,10 @@ static bool g_asPumpCut;                // the post-pump hook fired: the loop-ba
 static LARGE_INTEGER g_asWin0, g_asJob0;
 static double g_asUsPerTick;
 static int g_asSatbTicks;  // Satb act: ends of frame the job has been in flight
+// Mode 3 go-live (docs/124 §17): ts3fixes reads these through Config 13-18; VerifyEvery runs the reference at every Nth cut
+static int g_asLiveTopN = 10, g_asLiveBands = 3, g_asLiveMarginPm, g_asLiveMaxWait = 3, g_asLiveVerify = 50, g_asLiveDry;
+static LONG g_asCutFrame;   // the frame count at the last cut (frames are counted at their end, AsSimLeave)
+static int g_asLiveRefRan;  // the last cut ran the reference (Mode 3: VerifyEvery)
 static HANDLE g_asJsonl = INVALID_HANDLE_VALUE;
 static wchar_t g_asJsonlPath[MAX_PATH];
 // game addresses; selftest and monohost point them at fakes or the host's copies
@@ -238,6 +242,21 @@ static void __cdecl AsIcPairT1(int kind, int t0) {
     k.pairT[kind] += (LONG)((DWORD)(t.LowPart - (DWORD)t0) * g_asUsPerTick * 10.0), k.pairN[kind]++;
 }
 
+// contract 10 (docs/124 §17): go-live counters by slot (ts3fixes AutLive.cs kS*), sim thread only
+static void __cdecl AsIcLiveStat(int which, int add) {
+    if (AsIcIsWorker() || which < 0 || which >= (int)(sizeof(ts3native_autshadow.al) / sizeof(LONG))) return;
+    ts3native_autshadow.al[which] += add;
+}
+// watch a live request's meta object (isLot 0: object id) or a lot (isLot 1: LotId) for ObjStale (autshadow.cpp AsGwWatch)
+static void __cdecl AsIcLiveWatch(DWORD lo, DWORD hi, int isLot) {
+    if (AsIcIsWorker() || g_asMode != 3) return;
+    AsGwWatch((lo | (AsU64)hi << 32) ^ (isLot ? AS_GW_LOT : 0));
+}
+static int __cdecl AsIcObjStale(DWORD lo, DWORD hi, int isLot, int cutFrame) {
+    if (AsIcIsWorker()) return 1;
+    return AsGwStale((lo | (AsU64)hi << 32) ^ (isLot ? AS_GW_LOT : 0), cutFrame);
+}
+
 // FPU state (docs/122 §14.15): the worker scores with the sim thread's x87 control word and MXCSR, as route jobs do
 // (ts3native.cpp ServePlan). mono-cost6: 44 A1/A2 pairs off by 1-200 ULP with bit-equal inputs [inferred: precision
 // control; simX87/workX87 show both words].
@@ -280,6 +299,7 @@ static bool AsWorkerIdle() { return g_mtWorker && ts3native_mtprobe.workerState 
 static void __cdecl AsSimLeave() {
     Ts3nAutShadow& k = ts3native_autshadow;
     k.simTicks = ++g_asFrame;
+    g_asGwNow = g_asFrame;  // go-live watch stamps: events from here on belong to the next frame
     if (g_satbMode == SATB_PROBE && g_satbLive) SatbEnd();  // probe: the span was this tick (from the Simulate entry)
     if (g_asRun == AS_RUN_WAIT) {
         if (g_mtBusy) {  // the job (or a skip) has not left the worker yet
@@ -312,8 +332,15 @@ static void __cdecl AsSimLeave() {
     AsMax(k.batchMax, g_asBatchN);
     k.cutSite = g_asPumpCut ? 2 : 1;
     g_asRunEpoch = g_asEpoch;
+    g_asCutFrame = g_asFrame;
     if (g_asMode == 0 || !g_asMRef || !g_asMWork) { k.noWorker++; AsFinish(AS_LAST_NOWORKER); return; }
-    AsReference();
+    if (g_asMode == 3) {  // go-live: the reference is a sampled check only (docs/124 §7.1 VerifyEvery)
+        k.alCuts++;
+        g_asLiveRefRan = g_asLiveVerify > 0 && k.alCuts % g_asLiveVerify == 0;
+        if (g_asLiveRefRan) k.alVerify++, AsReference();
+    } else {
+        AsReference();
+    }
     if (!AsWorkerIdle()) { k.noWorker++; AsFinish(AS_LAST_NOWORKER); return; }
     g_asWorkerTid = g_mtWorkerTid;
     g_asSimCw = GetX87(), g_asSimCsr = _mm_getcsr();
@@ -389,7 +416,7 @@ static void __cdecl AsSimEnter() {
 
 // ---- AutShadowNative internal calls (ts3fixes, docs/122 §3.5; registered at the first Simulate tick) ----
 static int AsLgConfig(int key);
-static int __cdecl AsIcVersion() { return 9; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture; 5: Redirect; 6: shared cut, ListType*, Note; 7: ObjClass*, ListTypeCount/At; 8: Fresh; 9: Stat 7-11, PairT0/PairT1, Stat
+static int __cdecl AsIcVersion() { return 10; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture; 5: Redirect; 6: shared cut, ListType*, Note; 7: ObjClass*, ListTypeCount/At; 8: Fresh; 9: Stat 7-11, PairT0/PairT1, Stat; 10: LiveStat, LiveWatch, ObjStale, Config 13-23 (go-live)
 static int __cdecl AsIcConfig(int key) {
     switch (key) {
         case 0: return g_asMode;
@@ -399,6 +426,18 @@ static int __cdecl AsIcConfig(int key) {
         case 4: return AsWorkerIdle() ? 1 : 0;
         case 11: return g_asFreshEvery;  // docs/122 §14.21: re-score 1 in N finishes fresh (0 = off)
         case 12: return g_asKeepPartial;  // docs/122 §14.21: an overrun run keeps the meta objects it finished before the stop
+        // docs/124 §17 go-live (Mode 3): settings, then the frame and epoch words the consumer's checks compare
+        case 13: return g_asLiveTopN;
+        case 14: return g_asLiveBands;
+        case 15: return g_asLiveMarginPm;
+        case 16: return g_asLiveMaxWait;
+        case 17: return g_asLiveVerify;
+        case 18: return g_asLiveDry;
+        case 19: return g_asFrame;     // frames ended so far
+        case 20: return g_asEpoch;     // world epoch now
+        case 21: return g_asRunEpoch;  // world epoch at the last cut
+        case 22: return g_asCutFrame;  // frame count at the last cut
+        case 23: return g_asLiveRefRan;
         default: return AsLgConfig(key);  // 5-10: ledger probe (autledger.cpp)
     }
 }
@@ -603,6 +642,9 @@ static void AsRegisterIcs() {
         {"Ts3Fixes.AutShadowNative::Stat", (const void*)AsIcStat},
         {"Ts3Fixes.AutShadowNative::PairT0", (const void*)AsIcPairT0},
         {"Ts3Fixes.AutShadowNative::PairT1", (const void*)AsIcPairT1},
+        {"Ts3Fixes.AutShadowNative::LiveStat", (const void*)AsIcLiveStat},
+        {"Ts3Fixes.AutShadowNative::LiveWatch", (const void*)AsIcLiveWatch},
+        {"Ts3Fixes.AutShadowNative::ObjStale", (const void*)AsIcObjStale},
     };
     if (!g_asAddIc) return;
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
@@ -698,8 +740,25 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
         if (slash) wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - g_asJsonlPath), L"autshadow.jsonl");
         else g_asJsonlPath[0] = 0;
     }
-    g_asMode = slotStub ? (mode < 0 || mode > 2 ? 0 : mode) : -1;
+    g_asMode = slotStub ? (mode < 0 || mode > 3 ? 0 : mode) : -1;
     k.mode = g_asMode;
+    // docs/124 §17 go-live keys (Mode 3 only; clamped so a typo cannot turn the consumer into a full re-score)
+    if (ini && g_asMode == 3) {
+        g_asLiveTopN = GetPrivateProfileIntW(L"AutShadow", L"TopN", 10, ini);
+        g_asLiveBands = GetPrivateProfileIntW(L"AutShadow", L"Bands", 3, ini);
+        g_asLiveMarginPm = GetPrivateProfileIntW(L"AutShadow", L"Margin", 0, ini);
+        g_asLiveMaxWait = GetPrivateProfileIntW(L"AutShadow", L"MaxWait", 3, ini);
+        g_asLiveVerify = GetPrivateProfileIntW(L"AutShadow", L"VerifyEvery", 50, ini);
+        g_asLiveDry = GetPrivateProfileIntW(L"AutShadow", L"Dry", 0, ini) ? 1 : 0;
+        g_asLiveTopN = g_asLiveTopN < 1 ? 1 : g_asLiveTopN > 64 ? 64 : g_asLiveTopN;
+        g_asLiveBands = g_asLiveBands < 1 ? 1 : g_asLiveBands > 8 ? 8 : g_asLiveBands;
+        g_asLiveMarginPm = g_asLiveMarginPm < 0 ? 0 : g_asLiveMarginPm > 1000 ? 1000 : g_asLiveMarginPm;
+        g_asLiveMaxWait = g_asLiveMaxWait < 1 ? 1 : g_asLiveMaxWait > 16 ? 16 : g_asLiveMaxWait;
+        g_asLiveVerify = g_asLiveVerify < 0 ? 0 : g_asLiveVerify > 100000 ? 100000 : g_asLiveVerify;
+        Log("autshadow go-live: Mode=3 TopN=%d Bands=%d Margin=%d/1000 MaxWait=%d VerifyEvery=%d Dry=%d (docs/124 §17)", g_asLiveTopN,
+            g_asLiveBands, g_asLiveMarginPm, g_asLiveMaxWait, g_asLiveVerify, g_asLiveDry);
+    }
+    k.alOn = g_asMode == 3 ? 1 | g_asLiveDry << 1 : 0;
     // docs/206 §7: Satb=1 probe (S0 store counts in one job length of the next tick, no concurrency), 2 act (the worker runs
     // concurrently with the next tick and reads the cut through the log); needs Mode >= 1 and the worker (default 0)
     const int satb = ini ? GetPrivateProfileIntW(L"AutShadow", L"Satb", 0, ini) : 0;

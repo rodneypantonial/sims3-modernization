@@ -44493,5 +44493,227 @@
       "wakepark",
       "wakepoll"
     ]
+  },
+  {
+    "id": "aut-live-crowd-view",
+    "bug": "none (offload scenario, memory offload-goal 2026-10-30): a crowd in view is where the sim thread carries the most work and where offload must pay; autonomy meta searches of 30+ idle Sims on the visible home lot",
+    "fix": "measurement and correctness: [AutShadow] Mode=3 go-live consume (docs/124 §17; ts3fixes switch autlive, --ab autlive) and its G7 dry compare",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-10-31, never run). World-neutral. 30 spawned Sims inside the first ~62 s (a 5-min warm-up slice holds them), household needs maxed (free time: meta searches), then the crowd is sent back onto the active home lot every 150 s: in between, every Sim stands idle in view and autonomy scores the meta objects (visit, go to lot, go home). The default camera after load looks at the active lot [inferred]. Fixed 150 s cycle so every ABBA slice sees the same phase. Watch commitMB (docs/66). Steps past the window end are skipped.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 1,
+        "note": "household needs to max: their searches are free-time meta searches too"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 1: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 2: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 3: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 4: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 5: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 6: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 7: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 8: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 9: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 10: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 11: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 12: the crowd back onto the active home lot (in view); between waves they idle and run autonomy"
+      }
+    ],
+    "expect": "no crash, no script error; crowd_go sends 30+ Sims each wave; go-live counters (mono-cost-report \"go-live\" lines) show eligible searches > 0 every slice; it/s per slice within ~15% (steady state); no Sim stuck at the end"
+  },
+  {
+    "id": "aut-live-save",
+    "bug": "none (go-live stability, docs/124 §9 \"Save, travel, build/buy during a search\"): a save while meta searches are parked waiting for the worker",
+    "fix": "[AutShadow] Mode=3 go-live: the game-state rule drops a parked search, the world load releases every parked search (AutShadowWorldLoad)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-10-31, never run). 20 spawned Sims idle on the home lot (meta searches in flight), then two saves 60 s apart under scratch names; the job ends in live mode. Correctness only.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 90
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "GoLive-Test-BP-1"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "GoLive-Test-BP-2"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "expect": "both saves complete; no crash, hang or script error; go-live keeps consuming after each save (al consumed rises after the saves)",
+    "switches": [
+      "autlive"
+    ]
   }
 ]

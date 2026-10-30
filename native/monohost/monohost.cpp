@@ -1378,7 +1378,7 @@ static int AsG2() {
     mt::g_asMode = 1;  // R: reference on this thread, then the worker
     mt::MtTick();      // first Simulate entry: the AutShadowNative ICs register
     const int ver = I32(TA("Setup", 0, NULL));
-    if (!Check("AS-install", guards && k.descIcs == nIc && k.icRegistered == 28 && ver == 9 && p.workerState == 2,
+    if (!Check("AS-install", guards && k.descIcs == nIc && k.icRegistered == 31 && ver == 10 && p.workerState == 2,
                "guards %d (%ld descriptor ICs), AutShadowNative ICs %ld, Setup -> Version %d, worker state %ld", guards, k.descIcs,
                k.icRegistered, ver, p.workerState))
         return 160;
@@ -1443,6 +1443,26 @@ static int AsG2() {
     const bool stopped = k.overrun > over0 ? AsGet(5) == a5b + 1 && AsGet(11) == 1 : AsGet(11) == 0;  // a fast worker may finish first
     Check("AS-overrun", posted && !mt::g_mtBusy && mt::g_asRun == 0 && stopped && AsGet(13) == 0,
           "request posted %d, overrun %ld, last status %d, worker idle %d", posted, k.overrun - over0, AsGet(11), !mt::g_mtBusy);
+    {  // docs/124 §17 go-live (Mode 3): every request reaches the worker and the finish; the reference only at every 4th cut
+        const LONG ref0 = k.refRuns, wr0 = k.workRuns, ver0 = k.alVerify;
+        const int runs0 = AsGet(6);
+        mt::g_asMode = 3, mt::g_asLiveVerify = 4;
+        int okReq = 0;
+        for (int r = 0; r < 8; r++) {
+            int lid = 20000 + r;
+            void* la[1] = {&lid};
+            okReq += I32(TA("Request", 1, la)) == 1;
+            mt::MtSimLeave();
+            for (int s = 0; s < 5000 && mt::g_mtBusy; s++) Sleep(1);
+            mt::MtTick();
+            mt::MtSimLeave();
+        }
+        mt::g_asMode = 1, mt::g_asLiveVerify = 50;
+        Check("AS-live-verify", okReq == 8 && k.workRuns - wr0 == 8 && AsGet(6) - runs0 == 8 && k.refRuns - ref0 == 2 && k.alVerify - ver0 == 2 &&
+                                    mt::g_asRun == 0,
+              "Mode 3: %d requests, worker runs %ld, finished runs %d, reference runs %ld (VerifyEvery 4: want 2)", okReq, k.workRuns - wr0,
+              AsGet(6) - runs0, k.refRuns - ref0);
+    }
     char sv[4] = "";
     GetEnvironmentVariableA("MONOHOST_SATB", sv, sizeof(sv));
     if (sv[0] == '1') {

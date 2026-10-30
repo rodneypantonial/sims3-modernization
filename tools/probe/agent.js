@@ -1774,6 +1774,11 @@ rpc.exports = {
           .forEach((n, i) => { a[n] = rd(721 + i); });
         a.gdWhy = [0, 1, 2, 3].map(i => rd(735 + i)); // no record, another lot, another room, lot full / window lost
       }
+      if (v >= 20) { // v20: +0xB8C..+0xC88 go-live consume, [AutShadow] Mode=3 (docs/124 §17); al = ts3fixes AutLive.cs slots kS*
+        ['alOn', 'alCuts', 'alVerify', 'alWatchN', 'alWatchResets', 'alStaleQ', 'alStaleHit', 'alStaleEv']
+          .forEach((n, i) => { a[n] = rd(739 + i); });
+        a.al = Array.from({ length: 56 }, (_, i) => rd(747 + i));
+      }
       r.autshadow = a;
     }
     return r;
