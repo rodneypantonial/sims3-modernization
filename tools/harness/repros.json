@@ -42903,5 +42903,251 @@
         "note": "compaction_* counters into the job log"
       }
     ]
+  },
+  {
+    "id": "wake-park-loop",
+    "bug": "EA's LOD limits what an unseen Sim computes, not how often its script tasks wake: low-LOD SimUpdate passes every tick, exit-reason polls every tick (docs/209 #94, docs/210)",
+    "fix": "ts3fixes WakePark.cs (docs/210; hooks only in the kWakeHooks test package, node tools/setup/build-fixes.ts --on kWakeHooks -> game-copy/ts3fixes.package.wakehooks): wakeprobe counts, wakepark parks unseen low-LOD SimUpdate passes kWakeParkTicks (12) ticks, wakepoll sleeps unseen exit-reason polls up to kWakePollTicks (30) capped at the deadline and woken by AddExitReason",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. Forces unseen low-LOD Sims (30 spawned walkers sent to the farthest lot while camera and household stay home), then the safety cases of docs/210 §5: camera jumps (view-change wake-all), pause, save, back to play, switches off. Never the Baseline save: the save goes to a scratch name.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "wakeprobe": true,
+          "wakepark": true,
+          "wakepoll": true
+        },
+        "waitS": 1,
+        "note": "applied list: InteractionQueue.UpdateTimer, Sim.get_IsActiveSim, Sim.DoInteraction, Sim.WaitForExitReason, Sim.AddExitReason, Autonomy.get_IsRunningHighLODSimulation, Lot.UpdateReactions: ok"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 30
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 20,
+        "note": "walkers leave the view: unseen low-LOD Sims"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120,
+        "note": "wake_parks and wake_poll_long rise; wake_su_pass_unseen_lo falls toward 1 pass in 12 ticks per unseen low-LOD Sim"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "order": "far",
+          "lots": 6,
+          "dwellS": 8
+        },
+        "waitS": 60,
+        "note": "view changes: wake_wakeall rises; Sims at the jumped-to lots run every tick again (seen)"
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 20,
+        "note": "paused: parked tasks stay asleep like the game's own sleeps; no hang, UI responsive"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "WakePark-Scratch"
+        },
+        "waitS": 90,
+        "note": "save with parked tasks and parked waits: must succeed (SimUpdate is Persistable(false); waits are interaction tasks the save never waits on)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "wakepark": false,
+          "wakepoll": false
+        },
+        "waitS": 30,
+        "note": "off half: parks and long polls flat, every Sim back to the game's cadence within 30 ticks"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "wake_parks",
+      "min": 1,
+      "minutes": 3
+    },
+    "expect": "no crash or hang; save succeeds; on half: wake_parks > 0, wake_poll_long > 0, wake_poll_woken > 0, wake_poll_over <= 1, wake_wakeall > 0 after the jumps, wake_park_refused only around the save; no new script errors; stuck Sims logged only (no more walkers left standing than in the off half); off half: wake_parks / wake_poll_long flat",
+    "switches": [
+      "wakeprobe",
+      "wakepark",
+      "wakepoll"
+    ]
+  },
+  {
+    "id": "wake-park-travel",
+    "bug": "Parked SimUpdate tasks and parked exit-reason waits across a world switch (docs/210 §5: travel tears every task down; the tables are dropped at world quit and load)",
+    "fix": "ts3fixes WakePark.cs (docs/210; hooks only in the kWakeHooks test package, node tools/setup/build-fixes.ts --on kWakeHooks -> game-copy/ts3fixes.package.wakehooks): wakeprobe counts, wakepark parks unseen low-LOD SimUpdate passes kWakeParkTicks (12) ticks, wakepoll sleeps unseen exit-reason polls up to kWakePollTicks (30) capped at the deadline and woken by AddExitReason",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. Vacation trip out and back with all three switches on; never writes a Baseline save (save-matrix copy as leak-travel-roundtrip-x3).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "wakeprobe": true,
+          "wakepark": true,
+          "wakepoll": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "parks running before the trip"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "needs at max (a tired Sim drops the queued trip)"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "world switch with parked tasks"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "France: wake_parks rises again (new world, fresh tables)"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "travel_home",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "both world switches complete; no crash, hang or script error; wake_parks rises in every world; wake_poll_over <= 1",
+    "switches": [
+      "wakeprobe",
+      "wakepark",
+      "wakepoll"
+    ]
   }
 ]

@@ -72,6 +72,7 @@ namespace Ts3Fixes
             ApplyAutOffload();
             ApplyReplanDefer();
             ApplyUnseenThrottle();
+            ApplyWakePark();
             ApplyEaSpread();
             ApplySeasonMarkerCache();
             ApplyRouteSources();
@@ -182,12 +183,13 @@ namespace Ts3Fixes
         // skipped / failed, queue entries recorded, re-pushed, not pushed, not restorable, pushes that threw; [439] restores finished.
         // [440-447] venue memo (VenueMemo.cs, docs/122 §14.24): GetTuning memo hits, misses, verify mismatches, clears; venue
         // scores by the hook's steps, passed to the game's method, verify mismatches, verify checks.
+        // [491-533] unseen wake-ups (WakePark.cs, docs/210: wakeprobe / wakepark / wakepoll): see the header of WakePark.cs.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[466]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[534]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -255,6 +257,9 @@ namespace Ts3Fixes
                 case "unseenmotives": return Instantiator.kUnseenMotiveThrottle;
                 case "unseenbroadcast": return Instantiator.kUnseenBroadcastThrottle;
                 case "unseenprobe": return false; // probe switch: test runs only
+                case "wakeprobe": return false; // probe switch: test runs only (WakePark.cs, docs/210)
+                case "wakepark": return Instantiator.kWakePark;
+                case "wakepoll": return Instantiator.kWakePoll;
                 case "easpreadlots": return Instantiator.kEaSpreadLots;
                 case "easpreadpets": return Instantiator.kEaSpreadPets;
                 case "easpreaddecay": return Instantiator.kEaSpreadDecay;

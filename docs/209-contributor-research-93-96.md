@@ -66,8 +66,8 @@ Actionable: add EA-core reserved/committed to `[MemDiag] Light` (two dword reads
 
 | # | Action | Owner | Gain | Estimate |
 |---|---|---|---|---|
-| 1 | Unseen wake-up probe (no skips): SimUpdate passes, exit-reason polls, idle passes, `UpdateReactions` calls per second by seen/unseen x LOD; one BP + one IP job | ours | decides ~10-40 ms/s of new targets | ~1-2 h build + 2 game runs |
-| 2 | If the probe confirms: `unseensimupdate` switch (park after `UpdateTimer`, sim-time cap, snap-back) + `WaitForExitReason` deadline-capped poll with `AddExitReason` wake | ours | ~5-20 + ~1.5-7.5 ms/s BP [inferred] | ~3-5 h + save/pause checks + per-switch A/B |
+| 1 | Unseen wake-up probe (no skips): SimUpdate passes, exit-reason polls, idle passes, `UpdateReactions` calls per second by seen/unseen x LOD; one BP + one IP job | ours | decides ~10-40 ms/s of new targets | **built** (docs/210, `wakeprobe`, queue `wake-probe.json`, not run) |
+| 2 | If the probe confirms: `unseensimupdate` switch (park after `UpdateTimer`, sim-time cap, snap-back) + `WaitForExitReason` deadline-capped poll with `AddExitReason` wake | ours | ~5-20 + ~1.5-7.5 ms/s BP [inferred] | **built** (docs/210, `wakepark` / `wakepoll`, queue `wake-park-ab.json`, not run) |
 | 3 | Doc corrections: docs/129 §2.1/§2.3 -> docs/208; docs/144 pulse rate per sim-minute; docs/190 #21/Q2 and docs/193 §3.4 CAS guard bit | ours | correctness | ~30 min |
 | 4 | `[MemDiag] Light`: EA-core reserved/committed field; note DXVK `rc` vs address space | ours (diag) | better Error 12 triage | ~1 h + smoke |
 | 5 | `EarlyOutMotiveUpdate` rider + `Curve.m_x` reader audit + G-M5 mod census for the new virtuals, folded into the docs/208 motive design | ours | ~2.3 ms/s on top of decay [inferred] | ~1-2 h static |
