@@ -1189,6 +1189,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+**Resume 2026-10-31 (tests paused for G7 gate fixes):** G7 go-live dry (satb8 + golive3) 7 of 7 PASS, top-10 99.6-99.9%, top 1 99.3-99.7% (4 jobs under 99.5) and 1 replay mismatch (bp crowd), both inferred metric artifacts: exact ties (`AutLiveCore` `TopId`/`Heap.MinAt` slot order vs the game's strict-compare min-heap [verified]) and AlwaysChooseBest pairs in the replay. Corrected go-live net estimate (report fix `ed69986e`): BP 5.9-7.0, IP 14.9-17.2, BP crowd 4.3 ms/s (cut gate FAIL). Next: tie-aware compare + exact heap + `autshadow.jsonl` copy (package golive4), rerun `golive-g7.json` on Rodney's go, then `golive-act`/`golive-ab`, crowd cost guard. Correctness gates must pass; cost gates are guidance. Chains now hand over with `track.ts wait-chain` (`efe8cfd3`).
+
 **Install:** Steam `C:\Program Files (x86)\Steam\steamapps\common\The Sims 3` (`TS3W.exe` SHA-256 `10b2423e…0609`, LAA). Fixes via `tools/setup/install-fixes.ts` (DXVK 3.1.1, UAL `wininet.dll`, S3SS 1.6.3, MonoPatcher 0.3.0, NRaas ErrorTrap/Overwatch, simler90 core, Catalogue Lag Fix, House Boat Fix, Smooth Patch, 5 routing fixes, Resource.cfg, no-intro, Options.ini, `graphicsrules-vram`). Experiments (off by default): `user-cc` (143 CC packages, Store repacks excluded), `cache-budget --cache-budget-mb N`. `check-conflicts.ts`: 0 clash.
 
 **Backups (D:\Sims3-backup):** `2026-10-11\` original user folder incl. CC; `pre-fixes-2026-10-11\` pristine Game\Bin + user folder; `options-redetect\` Options.ini/DeviceConfig before re-detection; `test-saves\`. Installer undo: `install-fixes.ts uninstall [--only id]` (backups in `%LOCALAPPDATA%\ts3-fixes`).
