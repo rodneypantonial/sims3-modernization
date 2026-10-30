@@ -193,9 +193,11 @@ export function costLines(i: Input): string[] {
     const calls13 = d(N, 'autshadow', 'metaCalls'), ticks13 = d(N, 'autshadow', 'metaTicks'), breq = d(N, 'autshadow', 'batchReqs'), refUs = d(N, 'autshadow', 'refUs');
     const allC = a.every(x => x !== undefined) ? a.reduce((t, x) => t! + x!, 0)! : 0, cutsN = d(N, 'autshadow', 'cuts');
     if (as.version >= 11 && calls13 && breq && refUs !== undefined && cutsN && allC) {
-      const moved = refUs / 1000 / breq * (calls13 / secs) * (1 - a[4]! / allC), cutMs = (cutUs ?? 0) / 1000 / cutsN * (ticks13 ?? 0) / secs;
+      // reference ms per request: refUs only covers the runs that did a reference (Mode 3 VerifyEvery cuts), so divide by refRuns
+      const refRuns = d(N, 'autshadow', 'refRuns'), refMs = refUs / 1000 / (refRuns ? refRuns : breq);
+      const moved = refMs * (calls13 / secs) * (1 - a[4]! / allC), cutMs = (cutUs ?? 0) / 1000 / cutsN * (ticks13 ?? 0) / secs;
       const g = (guard ?? 0) * GUARD_NS / 1e6 / secs, net = moved - cutMs - g, share = moved > 0 ? cutMs * 100 / moved : Infinity;
-      L.push(`- go-live estimate [inferred]: scoring moved ${f1(moved)} ms/s (${f1(refUs / 1000 / breq)} ms per request x ${f1(calls13 / secs)} B13 calls/s x ${(100 - a[4]! * 100 / allC).toFixed(1)}% answered) - cut ${f1(cutMs)} ms/s ` +
+      L.push(`- go-live estimate [inferred]: scoring moved ${f1(moved)} ms/s (${f1(refMs)} ms per request x ${f1(calls13 / secs)} B13 calls/s x ${(100 - a[4]! * 100 / allC).toFixed(1)}% answered) - cut ${f1(cutMs)} ms/s ` +
         `(${f1((ticks13 ?? 0) / secs)} cuts/s x ${f1((cutUs ?? 0) / cutsN / 1000)} ms) - guard ${f1(g)} ms/s = net ${f1(net)} ms/s; cut = ${share.toFixed(0)}% of the scoring moved ` +
         `(gate <= 25%: ${share <= 25 ? 'PASS' : 'FAIL'}); GC lock entries are [MonoThread]'s, in the stop-rule line, not here`);
       // docs/122 §14.20: the worker only runs in the window (cut end to the next Simulate entry); when that is far shorter
@@ -226,7 +228,7 @@ export function costLines(i: Input): string[] {
       // a selected pair's live C1 cost: the game's C2 time of an allow-listed passing pair when the v16 timer has it [measured],
       // else the R-based model R/P x (TAU + (1 - TAU)/p) [inferred]
       const pt = d1(N, 'pairT'), pn = d1(N, 'pairN'), cMeas = pn && pn[0] > 0 ? pt![0] / pn[0] / 1e4 : undefined;
-      const at = ps.map(p => { const c = cMeas ?? refUs / 1000 / breq / P * (TAU + (1 - TAU) / p), cost = (n: number) => base - rate * (1 - ov) * n * c;
+      const at = ps.map(p => { const c = cMeas ?? refMs / P * (TAU + (1 - TAU) / p), cost = (n: number) => base - rate * (1 - ov) * n * c;
         return { b1: cost(Math.min(TOPN, p * P * ans)), all: cost(p * P * ans), nb: base / (rate * (1 - ov) * c) }; });
       if (P > 0) L.push(`- go-live after consume [inferred]: overrun ${(ov * 100).toFixed(1)}% of searches, before consume ${f1(base)} ms/s; live C1, top ${TOPN} + bands, ` +
         `pass share ${passN !== undefined ? `${ps[0].toFixed(2)} of answered [measured]` : `${ps.join('/')} (no pass counter)`}, pair cost ${cMeas !== undefined ? `${f1(cMeas * 1000)} us [measured C2]` : 'R model'}: ` +
@@ -451,6 +453,11 @@ function selfCheck() {
   // consume: P = 360 / 500 = 0.72, overrun 40 / 500 = 8%; base 0.92 x 25.5 - 2.0 - 1.7 - 5 x 0.15 = 19.0; p = 0.25: a pair 6 / 0.72 x 1.9 =
   // 15.83 ms, 0.153 selected, consume 5 x 0.92 x 0.153 x 15.83 = 11.1, net 7.9; break-even N 19.0 / (5 x 0.92 x 15.83) = 0.3
   assert.match(out6, /go-live after consume \[inferred\]: overrun 8\.0% of searches, before consume 19\.0 ms\/s; live C1, top 10 \+ bands, pass share 0\.25\/0\.5\/0\.75\/1 \(no pass counter\), pair cost R model: net 7\.9\/.* ms\/s with band 1 only, 7\.9\/.* with every band; break-even N 0\.3\/.* \(0\.7 allow-listed pairs per search\)/);
+  // Mode 3 VerifyEvery: only 50 of the 500 requests ran the reference (0.3 s = 6 ms each): same per-request cost, same go-live lines
+  const v11r = { before: { ...v11.before, autshadow: { ...(v11.before as any).autshadow, refRuns: 0 } },
+    after: { ...v11.after, autshadow: { ...v11.after.autshadow, refUs: 300_000, refRuns: 50 } } };
+  const out6r = costLines({ tag: 'v11r', minutes: 10, native: v11r, fix }).join('\n');
+  for (const re of [/- go-live estimate .*/, /- go-live after consume .*/]) assert.equal(out6r.match(re)?.[0], out6.match(re)?.[0]);
   // pass counter 180 of 300 answered (400 - 40 A5 - 60 A4) = 0.6 (docs/122 §14.23: A4 leaves the denominator instead of being
   // discounted twice): a pair 6 / 0.72 x (0.7 + 0.3 / 0.6) = 10.0 ms, 0.6 x 0.72 x 0.85 = 0.367 selected, consume
   // 5 x 0.92 x 0.367 x 10.0 = 16.9, net 2.1; break-even 19.0 / 46.0 = 0.4
