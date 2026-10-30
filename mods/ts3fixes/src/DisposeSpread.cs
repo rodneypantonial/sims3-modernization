@@ -166,6 +166,7 @@ namespace Ts3Fixes
                 try { SeasonImposterFlush(); } catch (Exception) { } // seasonimposter: the save holds fresh imposters (SeasonImposter.cs)
                 try { PreferredServiceSweep(); } catch (Exception) { } // preferredservice (EaFixes.cs)
                 try { FirePitChairSweep(); } catch (Exception) { } // firepitchair (EaFixes.cs)
+                try { DeadRefSavePass(); } catch (Exception) { } // deadrefsweep: cheap final pass, the rest is spread hourly (DeadRefs.cs)
                 return SaveOrig(synchronous, forceUseSaveName, forceSaveAs);
             }
             public bool SaveOrig(bool synchronous, bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGame(bool, bool, bool)
