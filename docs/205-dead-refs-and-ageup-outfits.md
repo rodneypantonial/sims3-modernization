@@ -152,7 +152,7 @@ Queue `tools/harness/queues/deadrefs-ageup.json` (correctness and save matrix, n
 2. `bp-deadrefs-check` (repro `bp-deadrefs-check`): `Relationship.Get` and `IsAgingStateValid` on a made-up never-valid
    description, off then on; one spread pass; every gone count 0 after it; longest slice <= ~3 ms.
 3. `bp-deadrefs-saves` and 4. `ip-deadrefs-saves` (repro `bp-deadrefs-saves`, two worlds): the save matrix cases for a
-   save-data change with all three switches on: new save, overwrite twice, back-to-back, unpaused, build mode, reload in
+   save-data change with all three switches on: new save, overwrite twice, back-to-back, unpaused, reload in
    the same session + 60 s play, save after reload.
 5. `bp-deadrefs-travel`: travel to France with the switches on; both passes refuse while away, the guards still answer.
 

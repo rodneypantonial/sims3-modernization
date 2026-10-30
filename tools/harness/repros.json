@@ -40808,7 +40808,7 @@
     "bug": "issues #91 / #100: save-path changes (deadrefsweep removes holder entries before and between saves; ageupkeepoutfits keeps outfits) need the save test matrix",
     "fix": "ts3fixes DeadRefs.cs deadrefguards + deadrefsweep, EaFixes.cs ageupkeepoutfits (default off), docs/205",
     "save": "Baseline-BP",
-    "note": "UNVERIFIED (static only, 2026-10-30). Save matrix cases for a save-data change, all with the three switches on: new save, overwrite twice (same name), back-to-back, unpaused at speed 3 (ultra), build mode, then reload the first save in the same session and play 60 s. The byte-identical matrix case does not apply (the fix changes save data by design).",
+    "note": "UNVERIFIED (static only, 2026-10-30). Save matrix cases for a save-data change, all with the three switches on: new save, overwrite twice (same name), back-to-back, unpaused at speed 3 (ultra; build-mode saves are not a player path: realism rule), then reload the first save in the same session and play 60 s. The byte-identical matrix case does not apply (the fix changes save data by design).",
     "steps": [
       {
         "cmd": "patches",
@@ -40904,29 +40904,6 @@
         },
         "waitS": 30,
         "note": "unpaused at speed 3 (ultra)"
-      },
-      {
-        "cmd": "build_mode",
-        "args": {
-          "on": true
-        },
-        "waitS": 15,
-        "note": "build mode on the home lot"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "DeadRefs-BP-4"
-        },
-        "waitS": 30,
-        "note": "in build mode (the save pass runs; the spread pass stands down outside live mode)"
-      },
-      {
-        "cmd": "build_mode",
-        "args": {
-          "on": false
-        },
-        "waitS": 10
       },
       {
         "cmd": "load_save",

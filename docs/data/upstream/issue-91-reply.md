@@ -20,4 +20,4 @@ Not built yet:
 
 The "valid but householdless at save" descriptions you trace at the end can't be caught by a validity sweep. We'd be glad to hear what orphans them.
 
-Counters are `deadrefguards_*` and `deadrefsweep_*`, including slices, longest slice and longest save pass. The checks are in repros `bp-deadrefs-check` and `bp-deadrefs-saves` (save matrix: overwrite, back-to-back, unpaused, build mode, reload). Not run in game yet. Your ErrorTrap "SimDescription Removed" count per load on the long Bridgeport chain, with both switches on, would be the best end-to-end test if you have time.
+Counters are `deadrefguards_*` and `deadrefsweep_*`, including slices, longest slice and longest save pass. The checks are in repros `bp-deadrefs-check` and `bp-deadrefs-saves` (save matrix: overwrite, back-to-back, unpaused, reload). Not run in game yet. Your ErrorTrap "SimDescription Removed" count per load on the long Bridgeport chain, with both switches on, would be the best end-to-end test if you have time.
