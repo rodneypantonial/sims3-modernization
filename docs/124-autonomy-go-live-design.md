@@ -576,3 +576,17 @@ Objects not in the request, a whole-object `AlwaysChooseBest` hit, and `late` ob
 | IP rerun | +2.3 / +2.4 / +3.7 / +4.4 | +2.3 / -0.9 / -4.2 / -7.4 | 8.7 / 12.8 / 15.1 / 16.6 |
 
 The result depends on how often bands fire. The exact rule (`Margin` 0, `drift`) should fire rarely if one-tick drift is small, but nothing measures that yet; Mode R's tie share and G7's `alBandWhy` measure it. IP's numbers also depend on the overrun fix (before consume: +23.4 at 17% overruns, +11.1 at 44%). The lazy GC lock (~0.2-1 ms/s) is still to subtract. BP stays below the ~10 ms/s goal at any pass share. IP reaches it only with a pass share >= ~0.5, few band fires and overruns near the first run's 17%.
+
+### 16.5 Note after mono-cost13 (2026-10-30)
+
+The first runs with the consume counters change three inputs of this section; docs/122 §14.23 has the numbers.
+- **Staleness is small, and the top-pick figure is an artifact** [verified in the code, derived from the counters]. After about one tick, 0.24% (BP) and 0.07% (IP) of the pairs both sides answered differ. The 20.9-27.5% top-1 and 82-98% top-10 "changes" come from `FreshCheck` ranking each side's own passing pairs: the worker's A4 objects are missing on its side, and the top-10 compare counts padding slots. Staleness can explain at most 7.7% (BP) and 3.3% (IP) of searches. With `drift` that small, band 2+ (§16.1) should rarely fire; G7's `alBandWhy` still confirms it.
+- **Pass share:** 11.9% BP and 5.6% IP of answered pairs. Worker aborts fall on objects with passing pairs more often than average.
+- **"Scoring moved" is an upper bound by 1.4-1.7x** [measured shares, inferred scale]. R includes the driver's per-object `HowMuchItWantsSimToCome` (~47% of R), which vanilla never runs (§13.2). Vanilla's whole meta B14, off-list ads included, is ~0.6-0.7 x R per search. Pair cost: `Test` ~60-70%, venue score ~25-34%; no route cost. With that, design A (this section) nets about -5 to +3 ms/s on BP and -1 to +9 on IP, not +4.6 / +16.1. The report formula also discounts aborts twice (small net effect).
+- **Before S2:**
+  1. Add the docs/122 §14.23 counters (answered-only top compare, reference-vs-fresh top, reference passes among A4 pairs, per-pair C2 timer by allow-list and pass/fail).
+  2. Build docs/97 AM-1/R3 (exact memos of the pure venue parts: cheaper vanilla and cheaper live C1).
+  3. Get the BP cut to <= ~0.4 ms.
+  4. Reconsider the input-checked score reuse (docs/122 §14.23 design C), which keeps scores exact and gains roughly what the dropped Test-only option would.
+  
+  BP above ~10 ms/s needs step 3 plus design C (or B).
