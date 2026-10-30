@@ -116,7 +116,7 @@ export function addInclude(text: string): string {
 export function sourceFiles(dir = SRC): string[] {
     return readdirSync(dir).filter((f) => /\.(cpp|h)$/.test(f) && !/test/.test(f) && f !== "ts3addr.h").sort();
 }
-const generated = (text: string) => /generated (by|from)/i.test(text.split("\n").slice(0, 3).join("\n"));
+export const generated = (text: string) => /generated (by|from)/i.test(text.split("\n").slice(0, 3).join("\n"));
 
 // ---- gen: Steam -> other pairs for TS3A_TABLE ----
 export function gen(csv: string, needed: number[], allowInferred: boolean, src = "map"): { header: string; errors: string[]; inferred: number } {
