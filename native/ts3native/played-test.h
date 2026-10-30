@@ -35,7 +35,7 @@ static void TestPlayed() {
     txt = "1\n2\n3\n4\n5\n";
     n = PlParse(txt, strlen(txt), ids, 4, &bad);  // cap: the rest dropped, not counted as bad
     assert(n == 4 && bad == 0);
-    static const char junk[] = {(char)0xFF, (char)0xFE, 0, 'x', '\n', '5'};  // binary garbage: skipped, never a crash
-    n = PlParse(junk, sizeof(junk), ids, 4, &bad);
+    static const char junk[] = "\xFF\xFE\0x\n5";  // binary garbage: skipped, never a crash
+    n = PlParse(junk, sizeof(junk) - 1, ids, 4, &bad);
     assert(n == 1 && ids[0] == 5 && bad == 1);
 }
