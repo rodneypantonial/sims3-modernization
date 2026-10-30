@@ -1,4 +1,4 @@
-// docs/204: how much sim-thread interpreter time sits in managed methods that never yield (compile candidates for an
+// docs/207: how much sim-thread interpreter time sits in managed methods that never yield (compile candidates for an
 // ahead-of-time / at-load compiler of non-yielding methods, docs/29 option d).
 // Usage (cwd = repo root with game-copy/ and probe-out/; static, reads only):
 //   node tools/compile-candidates.ts --run bp=<a-managed.jsonl>[+<b.jsonl>] --run ip=... --mono bp=334.3,ip=335.7,sv=358.0
