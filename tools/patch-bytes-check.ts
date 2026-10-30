@@ -297,7 +297,7 @@ export function check(r: Pe, o: Pe, exp: Expect[]): Res[] {
     });
 }
 
-function sourceTexts(): [string, string][] {
+export function sourceTexts(): [string, string][] {
     return readdirSync(SRC).filter((f) => /\.(cpp|h)$/.test(f) && !/test/.test(f)).sort().map((f) => [f, readFileSync(join(SRC, f), "utf8")]);
 }
 
