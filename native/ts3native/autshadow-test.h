@@ -27,9 +27,11 @@ static short __cdecl AfTomb(DWORD lo, DWORD) { g_afRefreshProbe++; return (short
 static float __cdecl AfSunrise() { return g_afSunrise; }
 static float __cdecl AfSea() { return g_afSea; }
 static bool g_afIsSim[65];  // T10 (docs/122 §14.18): list type 5 is Sim-free (its bodies skip these), every other type keeps them
+static DWORD g_afCls[65];   // T12 (docs/122 §14.20): list types 8 and 9 hold only objects with bit (type - 8) set
+static bool AfTypeHas(DWORD type, int i) { return !(type == 5 && g_afIsSim[i]) && !(type >= 8 && !(g_afCls[i] >> (type - 8) & 1)); }
 static DWORD __cdecl AfCount(DWORD type, DWORD lotLo, DWORD, DWORD flags) {
     DWORD n = 0;
-    for (int i = 1; i <= 64; i++) n += g_afo[i].lot == lotLo && (!flags || i % 2 == 0) && !(type == 5 && g_afIsSim[i]);
+    for (int i = 1; i <= 64; i++) n += g_afo[i].lot == lotLo && (!flags || i % 2 == 0) && AfTypeHas(type, i);
     return n * 16 + (type & 15);
 }
 static DWORD* __cdecl AfOnLot(DWORD type, DWORD lotLo, DWORD, DWORD flags) {
@@ -37,7 +39,7 @@ static DWORD* __cdecl AfOnLot(DWORD type, DWORD lotLo, DWORD, DWORD flags) {
     if (g_afArenaAt + 80 > (1 << 16)) g_afArenaAt = 0;
     DWORD* a = g_afArena + g_afArenaAt;
     DWORD n = 0;
-    for (int i = 1; i <= 64; i++) if (g_afo[i].lot == lotLo && (!flags || i % 2 == 0) && !(type == 5 && g_afIsSim[i])) a[4 + n++] = i;
+    for (int i = 1; i <= 64; i++) if (g_afo[i].lot == lotLo && (!flags || i % 2 == 0) && AfTypeHas(type, i)) a[4 + n++] = i;
     a[0] = 0xA0000 + type, a[1] = 0, a[2] = n, a[3] = 0;
     g_afArenaAt += 4 + n;
     return a;
@@ -374,7 +376,7 @@ static void TestAutShadowRun() {
     assert(g_mtOnEnter == AsSimEnter && g_mtOnLeave == AsSimLeaveLoop && g_mtJobHook == AsJobHook && g_asMode == 0 && g_sppN == 0);
     // ICs register at the first Simulate entry; Begin refuses until the methods are set
     AsSimEnter();
-    assert(g_t5Ics == 20 && k.icRegistered == 20 && AsIcVersion() == 6 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
+    assert(g_t5Ics == 24 && k.icRegistered == 24 && AsIcVersion() == 7 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
     assert(!AsIcBegin());
     AsIcSetMethods((void*)1, (void*)2, (void*)3);
     const DWORD emptyStr[4] = {0x51, 0, 0, 0};
@@ -386,7 +388,7 @@ static void TestAutShadowRun() {
     g_mtInvoke = AfT5Invoke;
     AfT5Request(40);
     AsSimLeave();
-    assert(g_t5Ics == 20 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
+    assert(g_t5Ics == 24 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
     assert(k.cutReq == 1 && k.refRuns == 0 && k.noWorker == 1 && g_t5Finish == 1 && g_t5Last == AS_LAST_NOWORKER && g_asRun == AS_RUN_IDLE);
     assert(k.batchReqs == 1 && k.batchCuts == 0 && k.simTicks == 1);
     {  // shared cut (docs/122 §14.18): requests posted before the cut join it, one cut and one finish; a full batch is busy
@@ -1675,6 +1677,182 @@ static void TestAutShadowSeed() {
     AsCut();
 }
 
+// T12 (docs/122 §14.20): typed marks. ts3fixes' classification stands in AfClassify (the fake bodies' own type rule, or a
+// liar that reports a type-8 object as none of 8/9); a classified object's move, add, destroy or lot-vector change refreshes
+// only the rows of its types; the typed ListAudit catches the liar; random steps: no answerable row differs, no miss.
+static bool g_afClsLie[65];
+static void AfClassify() {
+    DWORD arr[4 + 2 * 16];  // MonoArray of ulong: max_length at +8, elements at +16
+    arr[0] = arr[1] = arr[3] = 0, arr[2] = 16;
+    for (int n; (n = AsIcObjClassTake(arr)) > 0;)
+        for (int j = 0; j < n; j++) {
+            const AsU64 id = *(const AsU64*)(arr + 4 + 2 * j);
+            const DWORD i = (DWORD)id;
+            if ((DWORD)(id >> 32) != 5 || i < 1 || i > 64) { AsIcObjClassSet((DWORD)id, (DWORD)(id >> 32), 0, 0); continue; }
+            const int nt = min(AsIcListTypeCount(), 32);
+            DWORD mask = 0;
+            for (int t = 0; t < nt; t++) {
+                const DWORD type = (DWORD)(uintptr_t)AsIcListTypeAt(t);
+                if (g_afClsLie[i] ? type < 8 : AfTypeHas(type, (int)i)) mask |= 1u << t;
+            }
+            AsIcObjClassSet(i, 5, (int)mask, nt);
+        }
+}
+static LONG AfLotRowsOf(DWORD lot, int obj) {  // list rows of a lot whose type can hold fake object obj
+    LONG n = 0;
+    for (int i = 0; i < g_as->m.n; i++) {
+        const AsEnt& e = g_as->m.e[i];
+        n += g_asDescOf[e.ic]->owner == AO_LIST && e.owner == lot && AfTypeHas(e.key[0], obj);
+    }
+    return n;
+}
+static int AfPropOn(DWORD lot, DWORD cls) { int i = 1; while (i <= 64 && (g_afo[i].lot != lot || g_afCls[i] != cls || i == 59 || i == 60)) i++; assert(i <= 64); return i; }
+static void TestAutShadowTyped() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    const int audit0 = g_asAudit;
+    g_asAudit = 1;
+    g_asLean = 2, g_asLotPrint = AfPrint, g_asObjLot = AfObjLot3, g_asLotLite = AfLite, g_asSeed = AfSeed, g_asListAudit = 0, g_asColdIc = 0, g_asTierMs = 0, g_asRowHot = 0;
+    g_afNoComp = 0;
+    AsSetClear(g_as->simIds), AsSetClear(g_as->always), AsSetClear(g_as->sims), AsSetClear(g_as->learnSims);
+    for (int i = 1; i <= 64; i++) {
+        g_afo[i].lot = 1 + i % 4, g_afo[i].parent = 0, g_afo[i].hidden = 0, g_afIsSim[i] = false, g_afClsLie[i] = false;
+        g_afCls[i] = i % 3 == 0 ? 1 : i % 3 == 1 ? 2 : 0;  // type 8, type 9, a prop of neither
+    }
+    g_afo[59].lot = g_afo[60].lot = 8;  // lot 8: no list rows (never seeded)
+    for (DWORD lot = 1; lot <= 4; lot++) {
+        const DWORD a[4] = {8, lot, 0, 0xFFFFFFFFu}, b[4] = {9, lot, 0, 1}, c[4] = {3, lot, 0, 0xFFFFFFFFu};
+        if (AsFind(g_as->m, AF_ONLOT, a, 4) < 0) AsInsert(AF_ONLOT, a, 4, 0);
+        if (AsFind(g_as->m, AF_COUNT, b, 4) < 0) AsInsert(AF_COUNT, b, 4, 0);
+        if (AsFind(g_as->m, AF_ONLOT, c, 4) < 0) AsInsert(AF_ONLOT, c, 4, 0);
+    }
+    const DWORD l7[4] = {8, 7, 0, 0xFFFFFFFFu};  // lot 7: one type-8 row only (the liar's target)
+    if (AsFind(g_as->m, AF_ONLOT, l7, 4) < 0) AsInsert(AF_ONLOT, l7, 4, 0);
+    AfClassify();  // ids queued by the earlier tests: their classes die with the epoch below
+    AsEpochBump();
+    AsCut();
+    AsCut();
+    AfCheckAnswerable();
+    // 1. an unclassified prop moves 1 -> 2: every row of both lots (the old mark) and it is queued; classified, it moves back:
+    // only the rows of types it can be (3, 4: every object), types 8/9 kept
+    const int P = AfPropOn(1, 0);
+    LONG body = k.bodyN[2];
+    g_afo[P].lot = 2;
+    AsObjEvDirty(&g_afo[P], NULL);
+    const LONG all12 = AfLotRows(1, false) + AfLotRows(2, false), want1 = AfLotRowsOf(1, P) + AfLotRowsOf(2, P);  // before the cut (aging)
+    AsCut();
+    assert(k.bodyN[2] == body + all12);
+    const LONG set0 = k.clsSet;
+    AfClassify();
+    assert(k.clsSet == set0 + 1 && AsOlSlot(AfId(P), false)->clsN > 0);
+    body = k.bodyN[2];
+    LONG kept0 = k.typedKept, tm0 = k.typedMarks;
+    g_afo[P].lot = 1;
+    AsObjEvDirty(&g_afo[P], NULL);
+    AsCut();
+    assert(k.bodyN[2] == body + want1 && k.typedKept == kept0 + all12 - want1 && k.typedMarks == tm0 + 2);
+    assert(AfListRead(AF_ONLOT, 8, 1, 0xFFFFFFFFu) == -1 && AfListRead(AF_COUNT, 9, 2, 1) == -1);
+    AfCheckAnswerable();
+    // 2. a new type-8 object (event 4, queued at the event, classified before the cut) walks onto lot 3: type 8/3/4 rows only
+    g_afCls[60] = 1;
+    g_afo[60].lot = 3;
+    AsObjEvList(&g_afo[60], NULL);
+    AfClassify();
+    body = k.bodyN[2];
+    const LONG new0 = k.markBy[AS_MC_NEW], want2 = AfLotRowsOf(3, 60);
+    assert(want2 < AfLotRows(3, false));  // the type-9 row is not of its types
+    AsCut();
+    assert(k.bodyN[2] == body + want2 && k.markBy[AS_MC_NEW] == new0 + 1);
+    assert(AfListRead(AF_ONLOT, 8, 3, 0xFFFFFFFFu) == -1);
+    // 3. the classified prop is destroyed: its lot's rows of types 3/4 only (cause gone)
+    body = k.bodyN[2];
+    const LONG gone0 = k.markBy[AS_MC_GONE], want3 = AfLotRowsOf(1, P);
+    AsObjEvGone(&g_afo[P], NULL);
+    g_afo[P].lot = 0;
+    AsCut();
+    assert(k.bodyN[2] == body + want3 && k.markBy[AS_MC_GONE] == gone0 + 1);
+    AfCheckAnswerable();
+    // 4. a classified prop loses its component and moves 3 -> 4: its lost mark and the lot-vector print marks are typed
+    const int Q = AfPropOn(3, 0);
+    g_afo[Q].lot = 2;
+    AsObjEvDirty(&g_afo[Q], NULL);
+    AsCut();  // unclassified: the old mark, queued
+    AfClassify();
+    g_afNoComp = Q;
+    g_afo[Q].lot = 4;
+    AsObjEvDirty(&g_afo[Q], NULL);
+    body = k.bodyN[2];
+    const LONG lt0 = k.liteTyped;
+    kept0 = k.typedKept;
+    LONG most = 0;
+    for (DWORD lot = 1; lot <= 4; lot++) most += AfLotRowsOf(lot, Q);
+    const LONG least = AfLotRowsOf(2, Q) + AfLotRowsOf(4, Q);
+    AsCut();
+    assert(k.liteTyped > lt0 && k.typedKept > kept0 && k.bodyN[2] - body >= least && k.bodyN[2] - body <= most);
+    AfCheckAnswerable();
+    g_afNoComp = 0;
+    AsObjEvDirty(&g_afo[Q], NULL);
+    AsCut();
+    AfCheckAnswerable();
+    // 5. negative control: a type-8 object classified as none of 8/9 moves onto lot 7 (one type-8 row): the row is kept
+    // typed, the typed ListAudit (odd cuts) finds it, every list read aborts, the session goes to prints
+    g_asListAudit = 1;
+    g_afCls[59] = 1, g_afClsLie[59] = true;
+    AsObjEvList(&g_afo[59], NULL);  // new on lot 8 (no rows): queued
+    AfClassify();
+    AsCut();
+    if (g_asCut & 1) AsCut();  // the next cut is odd
+    const LONG tam0 = k.typedAuditMis, tan0 = k.typedAuditN, lm0 = k.listMissed;
+    g_afo[59].lot = 7;
+    AsObjEvDirty(&g_afo[59], NULL);
+    AsCut();
+    assert(k.typedAuditN == tan0 + 1 && k.typedAuditMis == tam0 + 1 && k.listMissed == lm0 + 1 && g_asDirtyTrip);
+    assert(AfListRead(AF_ONLOT, 8, 7, 0xFFFFFFFFu) == AS_AB_LIST);
+    g_asDirtyTrip = false, k.dirtyTripped = 0, g_afClsLie[59] = false;
+    g_afo[P].lot = 1;
+    AsEpochBump();  // destroyed ids and the liar's class are forgotten
+    AsCut();
+    AfClassify();
+    AfCheckAnswerable();
+    // 6. random steps with classification before every cut (as ts3fixes at each request): no answerable row differs, no miss
+    g_asListAudit = 4;
+    const LONG missed = k.listMissed, unk0 = k.dirtyUnknown, ta0 = k.typedAuditN;
+    kept0 = k.typedKept;
+    for (DWORD seed = 51; seed <= 53; seed++) {
+        DWORD x = seed * 2654435761u;
+        auto rnd = [&x](DWORD n) { x = x * 1664525u + 1013904223u; return (x >> 8) % n; };
+        for (int step = 0; step < 2000; step++) {
+            const int i = 1 + (int)rnd(64);
+            AsFakeObj& f = g_afo[i];
+            switch (rnd(9)) {
+                case 0: f.local[0] += 1.5f; AsObjEv<7>(&f, NULL); break;
+                case 1: f.lot = 1 + rnd(4); AsObjEvDirty(&f, NULL); break;
+                case 2: f.hidden ^= 1; AsObjEvDirty(&f, NULL); break;
+                case 3: f.lot = 1 + rnd(5); AsObjEvList(&f, NULL); break;  // lot 5: no list rows
+                case 4: g_afNoComp = rnd(3) ? 0 : i; break;
+                case 5: f.lot = 1 + rnd(4); AsObjEvDirty(&f, NULL); AsWorldEvent(0x11); break;
+                case 6: { static const DWORD ty[3] = {3, 8, 9}; const DWORD key[4] = {ty[rnd(3)], 1 + rnd(4), 0, rnd(2) ? 0xFFFFFFFFu : rnd(2)}; AsLearn(rnd(2) ? AF_ONLOT : AF_COUNT, key, 4); } break;
+                case 7: f.lot = 1 + rnd(4); AsObjEvList(&f, NULL); AsObjEvDirty(&f, NULL); break;
+                default: if (rnd(16) == 0) AsEpochBump(); break;
+            }
+            if (step % 7 == 6) {
+                AfClassify();
+                AsCut();
+                assert(k.auditMis[0] == 0 && k.listMissed == missed && !g_asDirtyTrip && k.dirtyUnknown == unk0);
+                if (step % 35 == 34) AfCheckAnswerable();
+            }
+        }
+    }
+    assert(k.full == 0 && k.typedKept > kept0 && k.typedAuditN > ta0);
+    printf("autshadow typed: %ld classified (%ld asked, %ld none), %ld typed marks, %ld rows kept, %ld typed audits (%ld misses), %ld lite typed (%ld none)\n",
+           k.clsSet, k.clsAsked, k.clsNone, k.typedMarks, k.typedKept, k.typedAuditN, k.typedAuditMis, k.liteTyped, k.liteTypedNone);
+    g_afNoComp = 0;
+    memset(g_afCls, 0, sizeof(g_afCls));
+    g_asLean = 0, g_asLotPrint = AsLotPrintGame, g_asObjLot = AsObjLotGame, g_asLotLite = AsLotLiteGame, g_asSeed = AsSeedGame, g_asListAudit = 1;
+    g_asAudit = audit0;
+    AsEpochBump();
+    AsCut();
+}
+
 static void TestAutShadow() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, abort) == 0x7C && offsetof(Ts3nAutShadow, mode) == 0xCC && offsetof(Ts3nAutShadow, lgOn) == 0x13C);
@@ -1682,7 +1860,8 @@ static void TestAutShadow() {
     assert(offsetof(Ts3nAutShadow, dirtyLots) == 0x838 && offsetof(Ts3nAutShadow, t1Lots) == 0x874);  // registry v10  // registry v9  // registry v1, v2 (v3: TestAutLedger)
     assert(offsetof(Ts3nAutShadow, simMarks) == 0x878 && offsetof(Ts3nAutShadow, simTicks) == 0x8C0);  // registry v11
     assert(offsetof(Ts3nAutShadow, markBy) == 0x8C4 && offsetof(Ts3nAutShadow, markEv) == 0x8E4 && offsetof(Ts3nAutShadow, rowWhy) == 0x908 &&
-           offsetof(Ts3nAutShadow, seedLots) == 0x928 && offsetof(Ts3nAutShadow, rowColdReads) == 0x944 && sizeof(AsOl) == 32);  // registry v12
+           offsetof(Ts3nAutShadow, seedLots) == 0x928 && offsetof(Ts3nAutShadow, rowColdReads) == 0x944);  // registry v12
+    assert(offsetof(Ts3nAutShadow, clsAsked) == 0x948 && offsetof(Ts3nAutShadow, liteTypedNone) == 0x968 && offsetof(Ts3nAutShadow, clsUs) == 0x96C && sizeof(AsOl) == 40);  // registry v13
     assert(AsKindOfName("ScriptCore.World::World_GetSunriseTime") == 'f' && AsKindOfName("ScriptCore.Random::Random_NextDoubleImpl") == 'd' &&
            AsKindOfName("ScriptCore.Objects::Objects_GetPosition") == 's' && AsKindOfName("ScriptCore.Fake::Fake_UnlistedImpl") == 0);
     for (int i = 1; i < (int)(sizeof(kAsKindNames) / sizeof(kAsKindNames[0])); i++) assert(strcmp(kAsKindNames[i - 1], kAsKindNames[i]) < 0);
@@ -1874,4 +2053,5 @@ static void TestAutShadow() {
     TestAutShadowDirty();
     TestAutShadowKinds();
     TestAutShadowSeed();
+    TestAutShadowTyped();
 }

@@ -304,7 +304,7 @@ static void __cdecl AsSimEnter() {
 
 // ---- AutShadowNative internal calls (ts3fixes, docs/122 §3.5; registered at the first Simulate tick) ----
 static int AsLgConfig(int key);
-static int __cdecl AsIcVersion() { return 6; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture; 5: Redirect; 6: shared cut, ListType*, Note
+static int __cdecl AsIcVersion() { return 7; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture; 5: Redirect; 6: shared cut, ListType*, Note; 7: ObjClass*, ListTypeCount/At
 static int __cdecl AsIcConfig(int key) {
     switch (key) {
         case 0: return g_asMode;
@@ -332,8 +332,10 @@ static int __cdecl AsIcBegin() {
 static void __cdecl AsIcAddRow(DWORD lo, DWORD hi, int kind) {
     if (!AsIcIsWorker() && g_asRun == AS_RUN_IDLE) AsAddRowKind(lo | (AsU64)hi << 32, kind);
 }
+static void AsClsFlush();
 static void __cdecl AsIcPost(int id) {
     if (AsIcIsWorker() || g_asRun != AS_RUN_IDLE || g_asMode < 0) return;
+    AsClsFlush();  // the request's classification (docs/122 §14.20) ended before its Post
     if (g_asReqId) g_asBatchN++;
     else g_asBatchN = 1, InterlockedExchange(&g_asReqId, id ? id : 1);
     g_asNextActor = false;
@@ -366,6 +368,45 @@ static void __cdecl AsIcListTypeSet(void* type, int simCapable) {
     t->cls = simCapable ? 2 : 1;
     ts3native_autshadow.listTypes++;
     if (!simCapable) ts3native_autshadow.listTypesSimFree++;
+}
+// typed marks (docs/122 §14.20), sim thread: the list types in AsLTypeOf order (ts3fixes keeps them by index), the queued
+// object ids into a ulong[] (MonoArray: max_length +8, elements +16), and each object's class (bit i = of list type i,
+// n = types it was tested against; n 0 = no script object yet, it stays unknown)
+static int __cdecl AsIcListTypeCount() { return AsIcIsWorker() ? 0 : g_asLTypeN; }
+static void* __cdecl AsIcListTypeAt(int i) { return AsIcIsWorker() || i < 0 || i >= g_asLTypeN ? NULL : (void*)(uintptr_t)g_asLTypes[i].type; }
+// newest first (the ids a cut's marks queued come before older event-4 ones); ts3fixes takes one buffer (32) per request,
+// so the sim-thread cost per request is bounded; clsUs = Take to the last Set of that batch (the managed classification)
+static LARGE_INTEGER g_asClsT0, g_asClsT1;
+static void AsClsFlush() {
+    if (g_asClsT0.QuadPart && g_asClsT1.QuadPart > g_asClsT0.QuadPart)
+        ts3native_autshadow.clsUs += (LONG)((g_asClsT1.QuadPart - g_asClsT0.QuadPart) * g_asUsPerTick);
+    g_asClsT0.QuadPart = g_asClsT1.QuadPart = 0;
+}
+static int __cdecl AsIcObjClassTake(void* arr) {
+    if (AsIcIsWorker() || !arr || !g_as) return 0;
+    AsClsFlush();
+    const LONG cap = *(const LONG*)((const u8*)arr + 8);
+    AsU64* out = (AsU64*)((u8*)arr + 16);
+    while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
+    const LONG n = min(cap, g_asClsQN);
+    for (LONG i = 0; i < n; i++) {
+        out[i] = g_asClsQ[--g_asClsQN];
+        if (AsOl* o = AsOlSlot(out[i], false)) o->clsQ = 0;
+    }
+    InterlockedExchange(&g_asDirtyLock, 0);
+    ts3native_autshadow.clsAsked += n;
+    if (n) QueryPerformanceCounter(&g_asClsT0), g_asClsT1 = g_asClsT0;
+    return (int)n;
+}
+static void __cdecl AsIcObjClassSet(DWORD lo, DWORD hi, int mask, int n) {
+    if (AsIcIsWorker() || !g_as) return;
+    QueryPerformanceCounter(&g_asClsT1);
+    if (n <= 0) { ts3native_autshadow.clsNone++; return; }
+    while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
+    AsOl* o = AsOlSlot(lo | (AsU64)hi << 32, false);
+    if (o && !o->gone) o->cls = (DWORD)mask, o->clsN = (u8)min(n, 32);
+    InterlockedExchange(&g_asDirtyLock, 0);
+    ts3native_autshadow.clsSet++;
 }
 static int __cdecl AsIcLastRun() { return g_asLast; }
 // a new RNG unit (unit >= 0): on the worker its own stream, in the reference the host MT's; elsewhere nothing (the live
@@ -463,6 +504,10 @@ static void AsRegisterIcs() {
         {"Ts3Fixes.AutShadowNative::Note", (const void*)AsIcNote},
         {"Ts3Fixes.AutShadowNative::ListTypeNext", (const void*)AsIcListTypeNext},
         {"Ts3Fixes.AutShadowNative::ListTypeSet", (const void*)AsIcListTypeSet},
+        {"Ts3Fixes.AutShadowNative::ListTypeCount", (const void*)AsIcListTypeCount},
+        {"Ts3Fixes.AutShadowNative::ListTypeAt", (const void*)AsIcListTypeAt},
+        {"Ts3Fixes.AutShadowNative::ObjClassTake", (const void*)AsIcObjClassTake},
+        {"Ts3Fixes.AutShadowNative::ObjClassSet", (const void*)AsIcObjClassSet},
     };
     if (!g_asAddIc) return;
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);

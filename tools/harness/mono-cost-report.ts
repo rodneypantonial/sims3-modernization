@@ -118,6 +118,12 @@ export function costLines(i: Input): string[] {
           `lot-vector suspects ${d(N, 'autshadow', 'liteSuspect') ?? NA}; RowHot ${as.rowHot ?? NA}: ${per('rowColdSkips')} rows cold per cut, ` +
           `${d(N, 'autshadow', 'rowColdReads') ?? NA} cold reads [measured]`);
       }
+      if (as.version >= 13) {  // docs/122 §14.20: typed marks (classified objects dirty only the rows of their types)
+        const g = (n: string) => d(N, 'autshadow', n) ?? NA;
+        L.push(`- typed marks per cut: ${per('typedMarks')} marks, ${per('typedKept')} list rows kept; classified ${g('clsSet')} of ${g('clsAsked')} asked ` +
+          `(${g('clsNone')} no object, ${per('clsUs')} us per request on the sim thread); typed audits ${g('typedAuditN')}, misses ${g('typedAuditMis')} (must be 0); lot-vector prints typed ` +
+          `${per('liteTyped')} (${per('liteTypedNone')} no list type) [measured]`);
+      }
     }
     // docs/122 §14.18 go-live estimate [inferred]: the scoring a worker would take off the sim (reference us per request x
     // every B13 call x the answered share) minus what it costs the sim (one shared cut per frame with a B13 call, guard thunks)
@@ -129,6 +135,16 @@ export function costLines(i: Input): string[] {
       L.push(`- go-live estimate [inferred]: scoring moved ${f1(moved)} ms/s (${f1(refUs / 1000 / breq)} ms per request x ${f1(calls13 / secs)} B13 calls/s x ${(100 - a[4]! * 100 / allC).toFixed(1)}% answered) - cut ${f1(cutMs)} ms/s ` +
         `(${f1((ticks13 ?? 0) / secs)} cuts/s x ${f1((cutUs ?? 0) / cutsN / 1000)} ms) - guard ${f1(g)} ms/s = net ${f1(net)} ms/s; cut = ${share.toFixed(0)}% of the scoring moved ` +
         `(gate <= 25%: ${share <= 25 ? 'PASS' : 'FAIL'}); GC lock entries are [MonoThread]'s, in the stop-rule line, not here`);
+      // docs/122 §14.20: the worker only runs in the window (cut end to the next Simulate entry); when that is far shorter
+      // than a job, Mode R makes the sim wait (WindowWaitUs). Go-live with the same window either waits too or falls back
+      const winUs = d(N, 'autshadow', 'windowUs'), waits = d(N, 'autshadow', 'windowWaits'), waitUs = d(N, 'autshadow', 'windowWaitUs');
+      const runs = d(N, 'autshadow', 'workRuns'), workUs = d(N, 'autshadow', 'workUs'), over = d(N, 'autshadow', 'overrun');
+      if (winUs !== undefined && runs && workUs !== undefined && waits && waitUs !== undefined) {
+        const waitMs = waitUs / 1000 / waits * (calls13 / secs);
+        L.push(`- worker window [measured]: ${f1(winUs / runs)} us a window vs ${f1(workUs / runs / 1000)} ms a job, overruns ${over ?? NA} of ${runs} ` +
+          `(${f1((over ?? 0) * 100 / runs)}%) at the test wait; go-live in the same window [inferred]: no wait = nearly every job falls back, ` +
+          `or the sim waits ${f1(waitUs / 1000 / waits)} ms a request x ${f1(calls13 / secs)}/s = ${f1(waitMs)} ms/s: net ${f1(net - waitMs)} ms/s`);
+      }
     }
   }
   // stop rule: sim-side cost of the worker path = cut + snapshot + GC lock waits (all threads: conservative) [measured] +
@@ -221,6 +237,13 @@ function selfCheck() {
   const v12 = { before: v11.before, after: { ...v11.after, autshadow: { ...v11.after.autshadow, version: 12, ...z8, ...z9, markFirst: 1000, rowFirst: 500,
     markEv0E: 1000, seedLots: 30, seedObjs: 4000, seedUs: 2500, seedFull: 0, liteSuspect: 3, rowHot: 200, rowColdSkips: 50_000, rowColdReads: 40 } } };
   const out7 = costLines({ tag: 'v12', minutes: 10, native: v12, fix }).join('\n');
+  const v13 = { before: v12.before, after: { ...v12.after, autshadow: { ...v12.after.autshadow, version: 13, clsAsked: 50, clsSet: 45, clsNone: 5,
+    typedMarks: 3000, typedKept: 2500, typedAuditN: 200, typedAuditMis: 0, liteTyped: 400, liteTypedNone: 300, clsUs: 10_000 } } };
+  const out8 = costLines({ tag: 'v13', minutes: 10, native: v13, fix }).join('\n');
+  const v13w = { before: v13.before, after: { ...v13.after, autshadow: { ...v13.after.autshadow, windowUs: 4_000 } } };
+  assert.match(costLines({ tag: 'v13w', minutes: 10, native: v13w, fix }).join('\n'),
+    /worker window \[measured\]: 10\.0 us a window vs 3\.0 ms a job, overruns 40 of 400 \(10\.0%\) at the test wait; .*sim waits 3\.0 ms a request x 5\.0\/s = 15\.0 ms\/s: net /);
+  assert.match(out8, /typed marks per cut: 6\.0 marks, 5\.0 list rows kept; classified 45 of 50 asked \(5 no object, 20\.0 us per request on the sim thread\); typed audits 200, misses 0 \(must be 0\); lot-vector prints typed 0\.8 \(0\.6 no list type\)/);
   assert.match(out7, /dirtying per cut, lots marked \/ list rows refreshed by cause: first 2\.0\/1\.0, new 0\.0\/0\.0, lot 0\.0\/0\.0, .*kid 0\.0\/0\.0; marks by event: 0x4 0\.0, .*0x0E 2\.0, .*; seeding: 30 lots, 4000 objects \(5\.0 us per cut\), 0 in part; lot-vector suspects 3; RowHot 200: 100\.0 rows cold per cut, 40 cold reads/);
   assert.match(out6, /go-live estimate \[inferred\]: scoring moved 25\.5 ms\/s \(6\.0 ms per request x 5\.0 B13 calls\/s x 85\.0% answered\) - cut 2\.0 ms\/s \(1\.7 cuts\/s x 1\.2 ms\) - guard 1\.7 ms\/s = net 21\.8 ms\/s; cut = 8% of the scoring moved \(gate <= 25%: PASS\)/);
   assert.match(out5, /dirty lots \(CutLean=2\) per cut: rows kept 16\.0, refreshed 4\.0, lots marked 2\.0, objects placed 80\.0 \(40\.0 us\); resync cuts 3; list audit 1\.0 rows \(40\.0 us\), misses 0, tripped 0; tier cache: classified 100\.0 Sims, camera moves 7, holds 12; list tiers: 1\.2 rows waiting, 0\.2 lot refreshes, tier-1 lots 5/);

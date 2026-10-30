@@ -53,6 +53,12 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Note();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern object ListTypeNext();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void ListTypeSet(object type, int simCapable);
+        // version 7 (docs/122 §14.20): typed marks. The list types by native index, the object ids waiting for a class, and
+        // each object's class (bit i = it is of list type i, n = types tested; n 0 = no script object yet)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ListTypeCount();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern object ListTypeAt(int i);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ObjClassTake(ulong[] ids);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void ObjClassSet(ulong id, int mask, int n);
     }
 
     // [AutShadow] pilot part 2, managed half (docs/122 §1.2, §3.5, §4, §5, §12.5). Shadow only: the worker's scores are
@@ -370,7 +376,7 @@ namespace Ts3Fixes
             int v;
             try { v = AutShadowNative.Version(); }
             catch (Exception) { AppliedLog().Add("AutShadow: no ts3native internal calls this load (off)"); return false; }
-            if (v != 6) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 6 (off)"); return false; }
+            if (v != 7) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 7 (off)"); return false; }
             try
             {
                 if (!sSweptAtLoad && !GuardSweep()) return false;
@@ -662,6 +668,7 @@ namespace Ts3Fixes
             catch (Exception e) { cnt[121]++; AutNote("request: " + e.Message); }
             PreWarm(actor);
             ClassifyListTypes();
+            ClassifyObjects();
             q.Start[q.Objs] = q.Pairs;
             sPosted = true;
             sReqN = at + 1;
@@ -685,6 +692,36 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception e) { PatchCounters()[121]++; AutNote("list types: " + e.Message); }
+        }
+
+        // docs/122 §14.20 typed marks: objects ts3native queued (new ones, and those whose move marked every list type) are
+        // tested once against each list type, as the list ICs filter: the object's script target by IsInstanceOfType
+        // [inferred, I-396-1]. Sim thread, before the cut; an object with no target yet stays unknown (every type).
+        static readonly List<Type> sListTypes = new List<Type>();
+        // one batch of 32 per request (newest first: ids a cut's marks queued): the sim-thread cost per request stays bounded
+        static readonly ulong[] sClsIds = new ulong[32];
+        static void ClassifyObjects()
+        {
+            try
+            {
+                int nt = Math.Min(AutShadowNative.ListTypeCount(), 32);
+                while (sListTypes.Count < nt) sListTypes.Add(AutShadowNative.ListTypeAt(sListTypes.Count) as Type);
+                int n = AutShadowNative.ObjClassTake(sClsIds);
+                for (int j = 0; j < n; j++)
+                {
+                    IScriptProxy p = Simulator.GetProxy(new ObjectGuid(sClsIds[j]));
+                    object o = p != null ? p.Target : null;
+                    if (o == null) { AutShadowNative.ObjClassSet(sClsIds[j], 0, 0); continue; }
+                    int mask = 0;
+                    for (int i = 0; i < nt; i++)
+                    {
+                        Type t = sListTypes[i];
+                        if (t == null || t.IsInstanceOfType(o)) mask |= 1 << i;
+                    }
+                    AutShadowNative.ObjClassSet(sClsIds[j], mask, nt);
+                }
+            }
+            catch (Exception e) { PatchCounters()[121]++; AutNote("object classes: " + e.Message); }
         }
 
         static void AddObj(Request q, IMetaObject m)

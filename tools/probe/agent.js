@@ -1724,6 +1724,10 @@ rpc.exports = {
         ['seedLots', 'seedObjs', 'seedUs', 'seedFull', 'liteSuspect', 'rowHot', 'rowColdSkips', 'rowColdReads']
           .forEach((n, i) => { a[n] = rd(586 + i); });
       }
+      if (v >= 13) { // v13: +0x948..+0x96C typed marks (docs/122 §14.20)
+        ['clsAsked', 'clsSet', 'clsNone', 'typedMarks', 'typedKept', 'typedAuditN', 'typedAuditMis', 'liteTyped', 'liteTypedNone', 'clsUs']
+          .forEach((n, i) => { a[n] = rd(594 + i); });
+      }
       r.autshadow = a;
     }
     return r;

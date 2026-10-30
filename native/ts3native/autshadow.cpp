@@ -198,8 +198,19 @@ struct Ts3nAutShadow {
     LONG rowHot;          // +0x93C, RowHot in force (0 = off)
     LONG rowColdSkips;    // +0x940, object rows not refreshed because the worker has not read them for RowHot cuts (published cold)
     LONG rowColdReads;    // +0x944, worker reads of such rows (abort with the IC's reason; the row is hot from the next cut)
+    // v13: typed marks (docs/122 §14.20): objects classified against the list types, marks only for the types they can be
+    LONG clsAsked;        // +0x948, object ids handed to ts3fixes for classification (ObjClassTake)
+    LONG clsSet;          // +0x94C, of those, classified (ObjClassSet with a managed object)
+    LONG clsNone;         // +0x950, of those, no managed object yet (the object stays unknown: untyped marks)
+    LONG typedMarks;      // +0x954, lot marks made typed (the object's class known: only rows of its types are dirtied)
+    LONG typedKept;       // +0x958, list rows kept because their lot's typed marks exclude their type
+    LONG typedAuditN;     // +0x95C, ListAudit checks spent on such rows (every other cut with one)
+    LONG typedAuditMis;   // +0x960, of those, a different answer (also in listMissed: trips the session to prints)
+    LONG liteTyped;       // +0x964, lot-vector print changes marked with the classes of the cut's unplaceable objects
+    LONG liteTypedNone;   // +0x968, of those, no list type among the classes (no mark)
+    LONG clsUs;           // +0x96C, ts3fixes' classification time (ObjClassTake to the batch's last ObjClassSet; sum, us; sim thread at the request)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {12};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {13};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -377,7 +388,9 @@ static bool AsSetAdd(AsSet& s, AsU64 id);
 // (docs/122 §14.18); cleared at each epoch.
 // unpl: last placement failed; placedCut: last cut a touch placed it (tier move trigger); ev: object events of the pending
 // touch (AS_EV_* bits, docs/122 §14.19 attribution)
-struct AsOl { AsU64 id, lot; const void* obj; DWORD room; LONG placedCut; u8 seen : 1, gone : 1, touched : 1, unpl : 1; u8 pad; WORD ev; };
+// cls/clsN (docs/122 §14.20): bit i = the object is of list type i (AsLTypeOf order), known for types 0..clsN-1 (clsN 0 =
+// not classified); clsQ: waiting in the classification queue
+struct AsOl { AsU64 id, lot; const void* obj; DWORD room; LONG placedCut; u8 seen : 1, gone : 1, touched : 1, unpl : 1, clsQ : 1; u8 clsN; WORD ev; DWORD cls; };
 // 65,536 rows (2 MB): the seeded rows of every list lot (docs/122 §14.19) come on top of mono-cost10 BP's 17,655 touched rows
 static const int AS_OL = 65536, AS_OL_MAX = 49152, AS_TOUCH = 4096;
 enum { AS_EV_ADD = 1, AS_EV_GONE = 2 };  // bit i = kAsObjIds[i]
@@ -681,6 +694,29 @@ static AsOl* AsOlSlot(AsU64 id, bool add) {
     }
     return NULL;
 }
+// ---- typed marks (docs/122 §14.20): which list types an object can be ----
+// mono-cost11 BP: every list body (6.9 a cut, 0.43 ms) answered the same; the lots were marked by short-lived props
+// (created, parented to a Sim, destroyed: the `new`/`gone` causes) and by lot-vector prints re-marking those lots (`lite`).
+// A list answer is the ids' managed objects of the row's type (§14.18 kinds, I-391-1), so an object that is none of the
+// row's type cannot enter or leave it, and its add or removal leaves the order of the others [inferred, I-396-1: the same
+// rule as the Sim-free kinds, which ListAudit and Mode R kept exact over mono-cost10/11]. ts3fixes classifies an object
+// once against the list types (ObjClassTake/ObjClassSet at each request, sim thread: Type.IsInstanceOfType on the
+// object's script target); a mark by a classified object dirties only the rows of its types. Queued: new objects (event 4)
+// and every object whose mark found no class. Unknown = every type (the old mark).
+static AsU64 g_asClsQ[512];
+static LONG g_asClsQN;
+static void AsClsWant(AsOl& o) {  // under g_asDirtyLock
+    if (o.clsN || o.clsQ || o.gone || g_asClsQN >= 512) return;
+    o.clsQ = 1;
+    g_asClsQ[g_asClsQN++] = o.id;
+}
+static void AsClsWantLocked(AsOl& o) {
+    while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
+    AsClsWant(o);
+    InterlockedExchange(&g_asDirtyLock, 0);
+}
+// the types this object can be: bit i for list type i; types it was not classified against (i >= clsN) count as possible
+static DWORD AsOlMask(const AsOl& o) { return !o.clsN ? 0xFFFFFFFFu : o.cls | (o.clsN >= 32 ? 0 : ~((1u << o.clsN) - 1)); }
 // under g_asDirtyLock; gone = destroy (5 before, 6 after): the pointer is never read again; ev = AS_EV_* bit of the event
 static void AsObjNote(const void* obj, bool gone, WORD ev) {
     if (g_asLean != 2 || !obj) return;
@@ -698,7 +734,10 @@ static void AsObjNote(const void* obj, bool gone, WORD ev) {
             else ts3native_autshadow.unplaced++, AsSetAdd(g_as->suspectW, (AsU64)(uintptr_t)obj);
         }
         o->gone = 1, o->obj = NULL;
-    } else if (!o->gone) o->obj = obj;
+    } else if (!o->gone) {
+        o->obj = obj;
+        if (ev & AS_EV_ADD) AsClsWant(*o);  // classified at the next request, before the cut that would mark it `new`
+    }
     if (!o->touched) o->ev = 0;
     o->ev |= ev;
     if (!o->touched) {
@@ -1162,34 +1201,77 @@ static void AsLotWhy(AsU64 lot, int cause) {
     g_asLotWhy[i].why |= 1u << cause;
 }
 static DWORD AsLotWhyOf(AsU64 lot) { for (int i = 0; i < g_asLotWhyN; i++) if (g_asLotWhy[i].lot == lot) return g_asLotWhy[i].why; return 0; }
-static void AsLotMark(AsU64 lot, bool member, bool sim = false, int cause = AS_MC_LITE, WORD ev = 0, const AsOl* o = NULL) {
+// typed marks of this cut (docs/122 §14.20): per lot, the list types (bits) whose rows a classified object's change can
+// touch, for membership (mem) and room rows (room); any* = some typed mark (types past 32 are never classified: possible)
+struct AsLotTy { AsU64 lot; DWORD mem, room; u8 memAny, roomAny; };
+static AsLotTy g_asLotTy[256];
+static int g_asLotTyN;
+static AsLotTy* AsLotTyOf(AsU64 lot, bool add) {
+    for (int i = 0; i < g_asLotTyN; i++) if (g_asLotTy[i].lot == lot) return &g_asLotTy[i];
+    if (!add || g_asLotTyN >= 256) return NULL;
+    AsLotTy& t = g_asLotTy[g_asLotTyN++];
+    memset(&t, 0, sizeof(t));
+    t.lot = lot;
+    return &t;
+}
+static int AsLTypeIdx(DWORD type) { for (int i = 0; i < g_asLTypeN; i++) if (g_asLTypes[i].type == type) return i; return -1; }
+static void AsMarkLog(int cause, AsU64 lot, bool member, WORD ev, const AsOl* o, DWORD mask) {
+    static int s_logged;  // which objects dirty lots: id, cause, events, the object's vtable (its native kind), typed mask
+    if (!o || s_logged >= 32) return;
+    DWORD vt = 0;
+    if (o->obj) __try { vt = *(const DWORD*)o->obj; } __except (EXCEPTION_EXECUTE_HANDLER) { vt = 0; }
+    s_logged++;
+    Log("autshadow mark %s lot 0x%08lX%08lX%s by 0x%08lX%08lX events 0x%03X vtable 0x%08lX types 0x%08lX", kAsMcName[cause], (DWORD)(lot >> 32),
+        (DWORD)lot, member ? "" : " (room)", (DWORD)(o->id >> 32), (DWORD)o->id, ev, vt, mask);
+}
+// mask = the list types the change can touch (0xFFFFFFFF = all: the plain sets); sim = the Sim sets (mask ignored)
+static void AsLotMark(AsU64 lot, bool member, bool sim = false, int cause = AS_MC_LITE, WORD ev = 0, const AsOl* o = NULL, DWORD mask = 0xFFFFFFFFu) {
     if (!lot) return;
     Ts3nAutShadow& k = ts3native_autshadow;
     AsSet& s = sim ? (member ? g_as->lotDirtySim : g_as->lotRoomSim) : (member ? g_as->lotDirty : g_as->lotRoom);
     if (member) { AsLite* t = AsLiteSlot(lot, false); if (t) t->cut[sim] = -1; }
     if (!sim) AsLotWhy(lot, cause);
     if (AsSetHas(s, lot)) return;
+    if (!sim && mask != 0xFFFFFFFFu) {  // typed (docs/122 §14.20); the lot table full: the plain mark below
+        const bool had = AsLotTyOf(lot, false) != NULL;
+        if (AsLotTy* t = AsLotTyOf(lot, true)) {
+            (member ? t->mem : t->room) |= mask;
+            (member ? t->memAny : t->roomAny) = 1;
+            k.typedMarks++;
+            if (!had) {
+                k.dirtyLots++, k.markBy[cause]++;
+                for (int b = 0; b < 9; b++) if (ev >> b & 1) k.markEv[b]++;
+            }
+            AsMarkLog(cause, lot, member, ev, o, mask);
+            return;
+        }
+    }
     if (!AsSetAdd(s, lot)) { g_asOlUnknown = true; return; }
     if (sim) { k.simMarks++; return; }
-    k.dirtyLots++, k.markBy[cause]++;
-    for (int b = 0; b < 9; b++) if (ev >> b & 1) k.markEv[b]++;
-    static int s_logged;  // which objects dirty lots: id, cause, events, the object's vtable (its native kind)
-    if (o && s_logged < 32) {
-        DWORD vt = 0;
-        if (o->obj) __try { vt = *(const DWORD*)o->obj; } __except (EXCEPTION_EXECUTE_HANDLER) { vt = 0; }
-        s_logged++;
-        Log("autshadow mark %s lot 0x%08lX%08lX%s by 0x%08lX%08lX events 0x%03X vtable 0x%08lX", kAsMcName[cause], (DWORD)(lot >> 32),
-            (DWORD)lot, member ? "" : " (room)", (DWORD)(o->id >> 32), (DWORD)o->id, ev, vt);
+    if (!AsLotTyOf(lot, false)) {  // a lot typed-marked earlier this cut was counted then
+        k.dirtyLots++, k.markBy[cause]++;
+        for (int b = 0; b < 9; b++) if (ev >> b & 1) k.markEv[b]++;
     }
+    AsMarkLog(cause, lot, member, ev, o, mask);
 }
 // docs/122 §14.18 list kinds: a Sim's change goes to the Sim sets (read only by list rows whose type can hold a Sim), an
 // object's to the plain sets (read by every list row). A Sim with a child in our parent rows marks both: the child moves
 // with it [inferred: no own event for a carried child's lot or room is known; its lot-vector membership is covered by the
 // lot-vector print, its room by this rule only for children we have rows for; ListAudit is the net for the rest].
-static void AsObjMark(const AsOl& o, AsU64 lot, bool member, int cause) {
+// docs/122 §14.20: an object's mark is typed by its class; an unclassified object marks every type and is queued.
+static void AsObjMark(AsOl& o, AsU64 lot, bool member, int cause) {
     const bool sim = AsSetHas(g_as->simIds, o.id), kid = sim && AsSetHas(g_as->kids, o.id);
-    if (!sim || kid) AsLotMark(lot, member, false, kid ? AS_MC_KID : cause, o.ev, &o);
+    if (!sim && !o.clsN) AsClsWantLocked(o);
+    if (!sim || kid) AsLotMark(lot, member, false, kid ? AS_MC_KID : cause, o.ev, &o, kid ? 0xFFFFFFFFu : AsOlMask(o));
     if (sim) AsLotMark(lot, member, true, cause, o.ev, &o);
+}
+// the cut's unplaceable objects (docs/122 §14.20): a lot-vector print change is theirs, so its mark takes their classes
+static DWORD g_asLiteMask;
+static bool g_asLiteAll;
+static void AsLiteObj(AsOl& o) {
+    if (!o.clsN && !AsSetHas(g_as->simIds, o.id)) AsClsWantLocked(o);
+    if (!o.clsN || AsSetHas(g_as->simIds, o.id)) g_asLiteAll = true;
+    else g_asLiteMask |= AsOlMask(o);
 }
 // one map row against the object now; mark = what changed (false during a resync or a seeding: no marks)
 static void AsOlPlace(AsOl& o, const void* obj, bool mark) {
@@ -1204,6 +1286,7 @@ static void AsOlPlace(AsOl& o, const void* obj, bool mark) {
         if (mark) {
             if (o.seen) AsObjMark(o, o.lot, true, AS_MC_LOST); else ts3native_autshadow.unplaced++;
             g_asLiteDue = true;
+            AsLiteObj(o);
             // a new object with no component may sit in a vector slot whose memory held another object (the prints hash
             // pointers, docs/122 §14.19): its pointer is a suspect this cut
             if (obj && (o.ev & AS_EV_ADD)) AsSetAdd(g_as->suspect, (AsU64)(uintptr_t)obj);
@@ -1212,7 +1295,7 @@ static void AsOlPlace(AsOl& o, const void* obj, bool mark) {
         return;
     }
     // placed again after an unplaceable stretch: where it sat meanwhile only a lot vector knows (the prints run this cut)
-    if (o.unpl && mark) g_asLiteDue = true;
+    if (o.unpl && mark) g_asLiteDue = true, AsLiteObj(o);
     o.unpl = 0;
     if (mark) {
         // docs/122 §14.19: with seeding, an object of a list lot already has its row, so a first sight here is an object
@@ -1344,7 +1427,16 @@ static void AsLotLites() {
             const bool base = t && ok && t->cut[s] >= 0;
             if (!base || p[s] != t->p[s]) {
                 const bool had = AsSetHas(s ? g_as->lotDirtySim : g_as->lotDirty, lot);
-                AsLotMark(lot, true, s == 1);
+                // docs/122 §14.20: the object part changed (or has no baseline: a mark since the last print) through this
+                // cut's unplaceable objects only: every other lot-vector change came with an event and was marked at its own
+                // cut (typed by its object), and every earlier unplaceable one ran the prints at its cut. So the mark takes
+                // their classes; none of a list type = no mark (rows of types past 32 still refresh: memAny)
+                if (s == 0 && t && ok && !g_asLiteAll && !g_asOlUnknown) {
+                    k.liteTyped++;
+                    if (g_asLiteMask) AsLotMark(lot, true, false, AS_MC_LITE, 0, NULL, g_asLiteMask);
+                    else if (AsLotTy* ty = AsLotTyOf(lot, true)) ty->memAny = 1, k.liteTypedNone++;  // a typed-kept candidate for the audit
+                    else AsLotMark(lot, true, false);
+                } else AsLotMark(lot, true, s == 1);
                 if (!had && base) k.liteMarks++;
             }
             if (t) t->p[s] = p[s], t->cut[s] = ok ? g_asCut : -1;  // after the mark: this print is the new baseline
@@ -1378,6 +1470,7 @@ static void AsOlResolve(bool clear) {
     AsSetClear(g_as->suspect);
     g_asOlUnknown = false;
     g_asLotWhyN = 0;
+    g_asLotTyN = 0, g_asLiteMask = 0, g_asLiteAll = false;
     if (g_asLean != 2) return;
     LARGE_INTEGER a, b;
     QueryPerformanceCounter(&a);
@@ -1401,7 +1494,7 @@ static void AsOlResolve(bool clear) {
     // a destroy note racing this pass from another thread could lose its lot mark (the ListAudit net catches it)
     for (int i = 0; i < n; i++) {
         AsOl& o = g_as->ol[s_t[i].slot];
-        if (o.gone) { if (o.seen) AsObjMark(o, o.lot, true, AS_MC_GONE); else g_asLiteDue = true; o.seen = 0; continue; }
+        if (o.gone) { if (o.seen) AsObjMark(o, o.lot, true, AS_MC_GONE); else g_asLiteDue = true, AsLiteObj(o); o.seen = 0; continue; }
         AsOlPlace(o, s_t[i].obj, true);
     }
     k.objResolved += n;
@@ -1522,6 +1615,9 @@ static void AsTierCut() {
 // CutLean=2 safety net (docs/122 §14.17): ListAudit list rows per cut (rotating) against a fresh body call. A difference is
 // a missed event: every list row is distrusted for this cut (worker reads abort `list`), their generation is moved off so
 // the CutLean=1 print path re-checks each one from the next cut on, and dirty mode stays off for the session.
+// docs/122 §14.20: list rows kept this cut because typed marks excluded their type (refresh-loop indexes, first 8)
+static int g_asTyKept[8];
+static LONG g_asTyKeptN;
 static void AsListAudit(LONG gen) {
     Ts3nAutShadow& k = ts3native_autshadow;
     AsTab& m = g_as->m;
@@ -1530,19 +1626,24 @@ static void AsListAudit(LONG gen) {
     QueryPerformanceCounter(&a);
     int done = 0;
     bool miss = false;
+    // every other cut with a typed-kept row, one audit goes to such a row (the new rule's own check, same cost)
+    const int ty = g_asTyKeptN && (g_asCut & 1) ? g_asTyKept[(g_asCut >> 1) % min(g_asTyKeptN, 8L)] : -1;
     for (int j = 0; j < m.n && done < g_asListAudit; j++) {
-        if (s_at >= m.n) s_at = 0;
-        AsEnt& e = m.e[s_at++];
+        const bool typed = j == 0 && ty >= 0;
+        if (!typed && s_at >= m.n) s_at = 0;
+        AsEnt& e = m.e[typed ? ty : s_at++];
         const AsDesc& d = *g_asDescOf[e.ic];
         if (d.owner != AO_LIST || (e.flags & (AE_FRESH | AE_COLD | AE_DISTRUST | AE_NOPAY))) continue;
         AsEnt x = e;
         LONG xn = 0;
         AsRefresh(e.ic, x, g_as->poolTmp, &xn);
         k.refreshed--, k.listAuditN++, done++;
+        if (typed) k.typedAuditN++;
         if (!AsSame(d, e, m.pool, x, g_as->poolTmp)) {
             miss = true;
             k.listMissed++;
-            if (k.listMissed <= 16) Log("autshadow list audit miss: %s lot 0x%08lX%08lX room %ld (dirty mode off)", g_asName[e.ic], (DWORD)(e.owner >> 32), (DWORD)e.owner, (LONG)e.key[3]);
+            if (typed) k.typedAuditMis++;
+            if (k.listMissed <= 16) Log("autshadow list audit miss%s: %s lot 0x%08lX%08lX room %ld (dirty mode off)", typed ? " (typed)" : "", g_asName[e.ic], (DWORD)(e.owner >> 32), (DWORD)e.owner, (LONG)e.key[3]);
         }
     }
     if (miss) {
@@ -1666,7 +1767,7 @@ LONG AsCut() {
     const bool printAll = g_asLean == 2 && !g_asDirtyTrip && g_asOlUnknown;
     const DWORD nowMs = tiers ? g_asNowMs() : 0;
     LONG poolN = 0, stale = 0;
-    g_asParN = 0;
+    g_asParN = 0, g_asTyKeptN = 0;
     // docs/122 §14.19: an object's rows sit together (AsAddRowKind, AsLearnObject insert them in a run), so the set lookups
     // are made once per owner run instead of three per row (~4,650 rows a cut on BP)
     AsU64 cOwner = 0;
@@ -1691,12 +1792,26 @@ LONG AsCut() {
             if (dirtyMode) {
                 const bool room = e.nKey >= 4 && e.key[3] != 0xFFFFFFFFu;
                 bool dl = (e.flags & AE_DISTRUST) || AsSetHas(g_as->lotDirty, e.owner) || (room && AsSetHas(g_as->lotRoom, e.owner));
+                bool tyKept = false;
+                if (!dl && g_asLotTyN) {  // docs/122 §14.20: typed marks dirty only the rows of the marking objects' types
+                    if (const AsLotTy* ty = AsLotTyOf(e.owner, false)) {
+                        const int ti = AsLTypeIdx(e.key[0]);
+                        const DWORD bits = ty->mem | (room ? ty->room : 0);
+                        dl = ti < 0 || ti >= 32 ? (ty->memAny || (room && ty->roomAny)) : (bits >> ti & 1) != 0;
+                        tyKept = !dl;
+                    }
+                }
                 if (!dl && (AsSetHas(g_as->lotDirtySim, e.owner) || (room && AsSetHas(g_as->lotRoomSim, e.owner)))) {
                     if (AsLTypeSimFree(e.key[0])) k.simFreeKept++;  // docs/122 §14.18: no Sim is of this type
                     else dl = true;
                 }
                 why = dl ? 2 : -1;
                 if (!dl) k.dirtyKept++;
+                if (!dl && tyKept) {
+                    k.typedKept++;
+                    if (g_asTyKeptN < 8) g_asTyKept[g_asTyKeptN] = i;
+                    g_asTyKeptN++;
+                }
                 else if (tiers && !AsLotDue(e.owner, nowMs)) why = -1, t2wait = true;
             } else if (printAll) why = 2;
         }
