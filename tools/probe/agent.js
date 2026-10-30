@@ -1762,6 +1762,11 @@ rpc.exports = {
           'lwFall', 'lwChecks', 'lwMis', 'runNoPlain', 'runNoStale', 'runNoWalked', 'runNoSets', 'runNoCold', 'clsGoneSkip']
           .forEach((n, i) => { a[n] = rd(682 + i); });
       }
+      if (v >= 18) { // v18: +0xAFC..+0xB40 Sim rows by events, tier moves by lot/room, audit every Nth cut, gone delta (docs/122 §14.27)
+        ['seOn', 'seKept', 'seChecks', 'seMis', 'seIcOff', 'tmOn', 'tmKept', 'laEvery', 'laSkips', 'gdOn', 'gdRecs', 'gdNoRec', 'gdRows',
+          'gdFall', 'gdIncons', 'gdChecks', 'gdMis', 'gdOver']
+          .forEach((n, i) => { a[n] = rd(703 + i); });
+      }
       r.autshadow = a;
     }
     return r;

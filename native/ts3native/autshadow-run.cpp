@@ -657,6 +657,23 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     k.transOn = g_asTransient, k.hcOn = g_asHostCls, k.lwOn = g_asListWalk;
     if (ini) Log("autshadow cut: RunSkip=%d Transient=%d HostCls=%d ListWalk=%d ListWalkCheck=%d (docs/122 §14.21, §14.26)", g_asRunSkip,
                  g_asTransient, g_asHostCls, g_asListWalk, g_asListWalkCheck);
+    // docs/122 §14.27 (mono-cost16): SimEvRows=1 a reachable Sim's rows of the SimEvIcs ICs refresh on its object events
+    // (SimEvCheck=N: every Nth kept row against the body); TierMoveLot=1 a Sim's move re-classifies it only across a lot or
+    // room; ListAuditEvery=N the audit at every Nth dirty cut; GoneDelta=1 a destroy is removed from the stored list answers
+    // (GoneDeltaCheck=N: every Nth delta row against the body)
+    g_asSimEv = ini ? (GetPrivateProfileIntW(L"AutShadow", L"SimEvRows", 0, ini) ? 1 : 0) : 0;
+    g_asSimEvCheck = ini ? GetPrivateProfileIntW(L"AutShadow", L"SimEvCheck", 8, ini) : 8;
+    if (g_asSimEvCheck < 0 || g_asSimEvCheck > 100000) g_asSimEvCheck = 8;
+    g_asSimEvIcs = ini ? (DWORD)GetPrivateProfileIntW(L"AutShadow", L"SimEvIcs", 0x27, ini) : 0x27;
+    g_asTierMoveLot = ini ? (GetPrivateProfileIntW(L"AutShadow", L"TierMoveLot", 0, ini) ? 1 : 0) : 0;
+    g_asListAuditEvery = ini ? GetPrivateProfileIntW(L"AutShadow", L"ListAuditEvery", 1, ini) : 1;
+    if (g_asListAuditEvery < 1 || g_asListAuditEvery > 64) g_asListAuditEvery = g_asListAuditEvery < 1 ? 1 : 64;
+    g_asGoneDelta = ini ? (GetPrivateProfileIntW(L"AutShadow", L"GoneDelta", 0, ini) ? 1 : 0) : 0;
+    g_asGoneDeltaCheck = ini ? GetPrivateProfileIntW(L"AutShadow", L"GoneDeltaCheck", 8, ini) : 8;
+    if (g_asGoneDeltaCheck < 0 || g_asGoneDeltaCheck > 100000) g_asGoneDeltaCheck = 8;
+    k.seOn = g_asSimEv, k.tmOn = g_asTierMoveLot, k.laEvery = g_asListAuditEvery, k.gdOn = g_asGoneDelta;
+    if (ini) Log("autshadow cut16: SimEvRows=%d SimEvIcs=0x%lX SimEvCheck=%d TierMoveLot=%d ListAuditEvery=%d GoneDelta=%d GoneDeltaCheck=%d (docs/122 §14.27)",
+                 g_asSimEv, g_asSimEvIcs, g_asSimEvCheck, g_asTierMoveLot, g_asListAuditEvery, g_asGoneDelta, g_asGoneDeltaCheck);
     g_asPrintUsPerTick = g_asUsPerTick;
     if (g_asWaitUs < 0 || g_asWaitUs > 20000) g_asWaitUs = g_asWaitUs < 0 ? 0 : 20000;  // a test knob: never more than 20 ms per frame
     if (ini) {

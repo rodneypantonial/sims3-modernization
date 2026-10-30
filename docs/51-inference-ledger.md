@@ -5253,3 +5253,11 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-403-2 | 122 §14.26.3 | An id's script handle and class do not change while the object lives, and the handle outlives destroy event 5, so the host filter at event 5 equals the one at the rows' last refresh | handle released in the destructor (`ScriptComponent_ReleaseScriptObject 0x94EE30`, docs/50 H); excluded ids (host `+0xBFC`) count as unknown | inferred: `typedAuditMis` 0, `listMissed` 0, Mode R A1-A3 0 in mono-cost15 |
 | I-403-3 | 122 §14.26.6 | mono-cost15 BP cut ~0.55-0.75 ms (list rows ~80-150 us, loop ~100-150, publish ~35-45) | mono-cost13 phases minus the expected cuts of points 1-5 | inferred: mono-cost15 cut per cut |
 | I-403-4 | 122 §14.26.5 | RunSkip skipped almost nothing because rows cold since their insert keep `AE_FRESH` and made every object run "not plain" | the plain test in the loop; 157 rows skipped a cut | inferred: `runNo` (not plain share) and `rowSkips` in mono-cost15 |
+
+## 406. AutShadow cut round 5: Sim rows by events, tier moves by lot, audit every other cut, gone delta (2026-10-30, docs/122 §14.27, ts3native 0.36.135)
+
+| ID | Doc | Claim | Basis | Tag |
+|---|---|---|---|---|
+| I-406-1 | 122 §14.27.1 | A reachable Sim with no object event since the last cut and a parent answer of 0 has the same parent, position, hidden-flags and stays-after-evict answers as at the last cut | docs/79 §10c/§10d: the parent writers fire `0x21`, every local-transform writer publishes `0x0E` [verified there]; hidden flags and stays-after-evict rest on the same rule the object rows already use | inferred: `seMis` 0 with `SimEvCheck=8`, Mode R A1-A3 0 in mono-cost16 |
+| I-406-2 | 122 §14.27 | mono-cost16 BP cut ~0.66-0.76 ms | mono-cost15 BP measured 0.86 ms minus SimEvRows ~15-35, TierMoveLot ~15-35, ListAuditEvery=2 ~29, GoneDelta ~40-100 us | inferred: mono-cost16 cut per cut |
+| I-406-3 | 122 §14.27.4 | An object's owner at `+0x30` is the lot pointer `FindLot` returns (lot part) or the world lot `[mgr +0xB0]` (world part), and the handle map node `+0xC` is the managed object `+0xC0` puts in its array | §14.26 container and host filter reads [verified disassembly]; pointer identity of the owner with `FindLot`'s answer not checked live | inferred: `gdIncons` 0, `gdMis` 0 in mono-cost16 |

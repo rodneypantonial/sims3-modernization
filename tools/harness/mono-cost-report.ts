@@ -165,6 +165,14 @@ export function costLines(i: Input): string[] {
           `checks ${g('lwChecks')}, misses ${g('lwMis')} (must be 0); runs walked by reason: not plain ${per('runNoPlain')}, stale ${per('runNoStale')}, ` +
           `new ${per('runNoWalked')}, per-cut sets ${per('runNoSets')}, cold gate ${per('runNoCold')}; class asks skipped ${g('clsGoneSkip')}`);
       }
+      if (as.version >= 18) {  // docs/122 §14.27: Sim rows by events, tier moves by lot/room, audit every Nth cut, gone delta
+        const g = (n: string) => d(N, 'autshadow', n) ?? NA;
+        L.push(`- mono-cost16 per cut [measured]: SimEvRows ${as.seOn ?? NA}: ${per('seKept')} Sim rows kept by events, checks ${g('seChecks')}, ` +
+          `misses ${g('seMis')} (must be 0; ICs off 0x${((as.seIcOff ?? 0) >>> 0).toString(16)}); TierMoveLot ${as.tmOn ?? NA}: ${per('tmKept')} re-classifications ` +
+          `skipped (same lot and room); ListAuditEvery ${as.laEvery ?? NA}: ${g('laSkips')} dirty cuts without audit; GoneDelta ${as.gdOn ?? NA}: ` +
+          `${per('gdRows')} rows by delta, ${per('gdFall')} to the body, records ${g('gdRecs')} (${g('gdNoRec')} lots without, ${g('gdOver')} lost), ` +
+          `inconsistent ${g('gdIncons')}, checks ${g('gdChecks')}, misses ${g('gdMis')} (must be 0)`);
+      }
     }
     if (as.version >= 15 && as.satbMode) L.push(...satbLines(N, secs));
     // docs/122 §14.18 go-live estimate [inferred]: the scoring a worker would take off the sim (reference us per request x
@@ -362,6 +370,11 @@ function selfCheck() {
     lwChecks: 375, lwMis: 0, runNoPlain: 100, runNoStale: 200, runNoWalked: 50, runNoSets: 300, runNoCold: 10, clsGoneSkip: 77 } } };
   assert.match(costLines({ tag: 'v17', minutes: 10, native: v17, fix }).join('\n'),
     /mono-cost15 per cut \[measured\]: Transient 1: 4\.0 objects .*HostCls 1: 900 classified by the host filter, 100 no handle, 0 second map only \(8\.0 us\); ListWalk 1: 6\.0 rows from 2\.0 lot walks \(walk 60\.0 us, host 40\.0 us\), 0 to the body, checks 375, misses 0 .*not plain 0\.2, stale 0\.4, new 0\.1, per-cut sets 0\.6, cold gate 0\.0; class asks skipped 77/);
+  const v18 = { before: v17.before, after: { ...v17.after, autshadow: { ...v17.after.autshadow, version: 18, seOn: 1, seKept: 4000, seChecks: 500,
+    seMis: 0, seIcOff: 0, tmOn: 1, tmKept: 1000, laEvery: 2, laSkips: 250, gdOn: 1, gdRecs: 300, gdNoRec: 20, gdRows: 600, gdFall: 40,
+    gdIncons: 0, gdChecks: 75, gdMis: 0, gdOver: 0 } } };
+  assert.match(costLines({ tag: 'v18', minutes: 10, native: v18, fix }).join('\n'),
+    /mono-cost16 per cut \[measured\]: SimEvRows 1: 8\.0 Sim rows kept by events, checks 500, misses 0 \(must be 0; ICs off 0x0\); TierMoveLot 1: 2\.0 re-classifications skipped \(same lot and room\); ListAuditEvery 2: 250 dirty cuts without audit; GoneDelta 1: 1\.2 rows by delta, 0\.1 to the body, records 300 \(20 lots without, 0 lost\), inconsistent 0, checks 75, misses 0 \(must be 0\)/);
   const v13w = { before: v13.before, after: { ...v13.after, autshadow: { ...v13.after.autshadow, windowUs: 4_000 } } };
   assert.match(costLines({ tag: 'v13w', minutes: 10, native: v13w, fix }).join('\n'),
     /worker window \[measured\]: quiescent gap .* 10\.0 us vs 3\.0 ms a job.*overruns 40 of 400 \(10\.0%\) at the test wait; .*sim waits 3\.0 ms a request x 5\.0\/s = 15\.0 ms\/s: net /);

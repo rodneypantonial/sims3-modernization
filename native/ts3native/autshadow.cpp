@@ -306,8 +306,27 @@ struct Ts3nAutShadow {
     LONG lwMis;           // +0xAE0, of those, a different answer (ListWalk off for the session; must stay 0)
     LONG runNo[5];        // +0xAE4, RunSkip on: walked runs by first reason: not plain, stale, never walked, in a per-cut set, cold gate
     LONG clsGoneSkip;     // +0xAF8, class queue ids dropped at the request (object gone or classified since)
+    // v18: mono-cost16 cut round (docs/122 §14.27)
+    LONG seOn;            // +0xAFC, [AutShadow] SimEvRows in force
+    LONG seKept;          // +0xB00, reachable-Sim rows kept by events (no object event, no parent, not the actor): no body
+    LONG seChecks;        // +0xB04, SimEvCheck: such rows answered by the body anyway and compared
+    LONG seMis;           // +0xB08, of those, a different answer (that IC refreshes every cut again for the session; must be 0)
+    LONG seIcOff;         // +0xB0C, bit i: IC i taken out of SimEvRows by a check miss
+    LONG tmOn;            // +0xB10, [AutShadow] TierMoveLot in force
+    LONG tmKept;          // +0xB14, Sim re-classifications skipped: placed by a touch, same lot and room as at its classification
+    LONG laEvery;         // +0xB18, [AutShadow] ListAuditEvery in force (1 = every dirty cut)
+    LONG laSkips;         // +0xB1C, dirty cuts that ran no ListAudit (ListAuditEvery)
+    LONG gdOn;            // +0xB20, [AutShadow] GoneDelta in force (1 on, -1 tripped by a check miss)
+    LONG gdRecs;          // +0xB24, destroy records taken at event 5 (managed object, classes, vector part, room)
+    LONG gdNoRec;         // +0xB28, gone marks with no usable record (that lot's rows go to the body this cut)
+    LONG gdRows;          // +0xB2C, list rows answered by removing the destroyed objects from the stored answer
+    LONG gdFall;          // +0xB30, gone-only list rows sent to the body (class or part unknown, empty result, no payload)
+    LONG gdIncons;        // +0xB34, array rows where the element and the record's classes disagree (sent to the body)
+    LONG gdChecks;        // +0xB38, GoneDeltaCheck: delta rows also answered by the body and compared
+    LONG gdMis;           // +0xB3C, of those, a different answer (GoneDelta off for the session; must be 0)
+    LONG gdOver;          // +0xB40, destroy records lost to a full window (their lots go to the body)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {17};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {18};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -518,6 +537,8 @@ struct AsMem {
     // created since the last cut (window: event side, under g_asDirtyLock; cut: what the lot-vector prints test)
     AsSet seeded, suspectW, suspect;
     AsSet readCold;  // docs/122 §14.21, per cut: owners of cold object rows the worker read (their runs are walked)
+    // docs/122 §14.27 SimEvRows, per cut: ids with an object event since the last cut; Sims whose parent answer is a known 0
+    AsSet evDirty, simFree;
     AsOl ol[AS_OL];
     LONG olN, touchN;        // map rows used; touched rows since the last cut (under g_asDirtyLock)
     int touch[AS_TOUCH];
@@ -889,6 +910,20 @@ static void AsHostClsInto(AsOl& o) {
     QueryPerformanceCounter(&b);
     ts3native_autshadow.hcUs += (LONG)((b.QuadPart - a.QuadPart) * g_asPrintUsPerTick);
 }
+// ---- GoneDelta (docs/122 §14.27): a destroyed object leaves the stored list answers as a delta ----
+// The erase is order-keeping (0xC70150 -> 0x5C0970, docs/122 §14.26 [verified]), so a destroy changes a list row only by
+// that object: an array row loses its managed object (the host's handle map +0x1658, node +0xC, is what +0xC0 lists), a
+// count row loses 1 when the object passed the row's type and room filter. At event 5 (the object still whole, sim thread)
+// a record keeps the managed object, the host's classes (count filter +0xC4 per list type), the vector part (owner +0x30:
+// the lot itself = lot part, the world lot = world part) and the component lot and room. A gone mark at the cut takes the
+// record when it names the lot and room the map had; any gone mark of a lot without one makes that lot's rows bodies.
+struct AsGdRec { AsU64 id, lot; DWORD mobj, room, cls; u8 clsN, part; };  // part 0 lot vector, 1 world vector, 2 unknown
+static int g_asGoneDelta, g_asGoneDeltaCheck = 8;
+static AsGdRec g_asGdWin[256];  // event side, under g_asDirtyLock
+static LONG g_asGdWinN;
+static bool g_asGdWinOver;
+static bool AsGdRecGame(const void* obj, AsU64 id, AsGdRec* r);  // after the walker's addresses (below)
+static bool (*g_asGdRecFn)(const void*, AsU64, AsGdRec*) = AsGdRecGame;  // selftest: fake objects and host
 // under g_asDirtyLock; gone = destroy (5 before, 6 after): the pointer is never read again; ev = AS_EV_* bit of the event;
 // hcN/hcM: the host's classes taken at event 5 (HostCls, outside the lock)
 static void AsObjNote(const void* obj, bool gone, WORD ev, int hcN = 0, DWORD hcM = 0) {
@@ -938,8 +973,14 @@ static void AsDirtyObj(const void* obj, bool gone, WORD ev) {
             if (hcN) ts3native_autshadow.hcKnown--;  // counted once, where the row takes it (AsObjNote)
         }
     }
+    AsGdRec gr = {};  // GoneDelta: the destroy record (sim thread, outside the lock: it calls the host)
+    const bool grOk = g_asGoneDelta > 0 && g_asLean == 2 && (ev & 2) && id && (!g_mtSimTid || GetCurrentThreadId() == g_mtSimTid) && g_asGdRecFn(obj, id, &gr);
     while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
     const bool ok = AsSetAdd(g_as->dirty, id);
+    if (grOk) {
+        if (g_asGdWinN < 256) g_asGdWin[g_asGdWinN++] = gr, ts3native_autshadow.gdRecs++;
+        else g_asGdWinOver = true, ts3native_autshadow.gdOver++;
+    }
     AsObjNote(obj, gone, ev, hcN, hcM);
     InterlockedExchange(&g_asDirtyLock, 0);
     if (!ok) { ts3native_autshadow.dirtyOverflow++; AsEpochBump(); }
@@ -1472,6 +1513,115 @@ static bool AsRefreshList(AsEnt& e, DWORD* pool, LONG* poolN) {
     return true;
 }
 
+// ---- GoneDelta (docs/122 §14.27, see AsGdRec above): the record, the cut's lots, the delta ----
+// false = no record (no handle in +0x1658, on the exclusion list +0xBFC, no managed object): the gone mark goes to the body
+static bool AsGdRecGame(const void* obj, AsU64 id, AsGdRec* r) {
+    memset(r, 0, sizeof(*r));
+    r->id = id, r->part = 2;
+    __try {
+        const u8* host = (const u8*)(uintptr_t)*g_asHostPP;
+        if (!host) return false;
+        const u8* n = AsHostNode(host + 0x1658, id);
+        if (!n || !(r->mobj = *(const DWORD*)(n + 0xC))) return false;
+        DWORD m = 0;
+        const int nt = g_asHostClsFn(id, &m);  // 0 = excluded or unknown: an array row may hold it from before, no record
+        if (!nt) return false;
+        r->cls = m, r->clsN = (u8)nt;
+        AsU64 lot = 0;
+        DWORD room = 0;
+        if (!g_asObjLot(obj, &lot, &room)) return true;  // no component: lot 0, no gone mark of a placed lot can take it
+        r->lot = lot, r->room = room;
+        void* mgr = *g_asWmPP;
+        const void* owner = *(const void* const*)((const u8*)obj + 0x30);  // the container (0x68EC50 [verified])
+        if (!mgr || !owner) return true;
+        if (owner == g_asFindLot(mgr, NULL, (DWORD)lot, (DWORD)(lot >> 32), 0)) r->part = 0;
+        else if (owner == *(const void* const*)((const u8*)mgr + 0xB0)) r->part = 1;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+// the walker's room rule for one record: 1 in the row's walk, 0 not, -1 unknown (AsLwIds: lot part by component room, world
+// part by EA's flag compare)
+static int AsGdInGame(const AsGdRec& r, DWORD room) {
+    if (r.part > 1) return -1;
+    if (room == 0xFFFFFFFFu) return 1;
+    return r.part == 0 ? r.room == room : (DWORD)(r.room == room) == room;
+}
+static int (*g_asGdIn)(const AsGdRec&, DWORD) = AsGdInGame;  // selftest: the fake bodies' room rule
+static int AsLTypeIdx(DWORD type);
+static DWORD g_asGdUnit = 1;  // selftest: the fake count body counts in 16s
+static AsGdRec g_asGdCut[256];
+static int g_asGdCutN;
+static bool g_asGdCutOver;
+struct AsGdLot { AsU64 lot; int idx[8]; int n; bool bad; };
+static AsGdLot g_asGdLot[64];
+static int g_asGdLotN;
+static AsGdLot* AsGdLotOf(AsU64 lot, bool add) {
+    for (int i = 0; i < g_asGdLotN; i++) if (g_asGdLot[i].lot == lot) return &g_asGdLot[i];
+    if (!add || g_asGdLotN >= 64) return NULL;
+    AsGdLot& l = g_asGdLot[g_asGdLotN++];
+    l.lot = lot, l.n = 0, l.bad = false;
+    return &l;
+}
+// a gone mark of object o on its last placed lot and room (AsOlResolve): its record, or the lot goes to the body this cut
+static void AsGdNote(const AsOl& o) {
+    if (g_asGoneDelta <= 0) return;
+    AsGdLot* l = AsGdLotOf(o.lot, true);
+    if (!l) return;  // a lot past 64: no entry, so its rows go to the body (AsGoneDelta finds none)
+    int j = 0;
+    while (j < g_asGdCutN && g_asGdCut[j].id != o.id) j++;
+    if (g_asGdCutOver || j == g_asGdCutN || g_asGdCut[j].lot != o.lot || g_asGdCut[j].room != o.room || l->n >= 8) {
+        if (!l->bad) ts3native_autshadow.gdNoRec++;
+        l->bad = true;
+        return;
+    }
+    l->idx[l->n++] = j;
+}
+// the row's new answer from its stored one minus this cut's destroyed objects of its lot; false = the body answers.
+// Only for rows dirtied by gone marks alone (the caller checks the lot's causes and the Sim marks)
+static bool AsGoneDelta(AsEnt& e, const AsDesc& d, const DWORD* poolOld, DWORD* poolNew, LONG* poolN) {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    const AsGdLot* l = AsGdLotOf(e.owner, false);
+    const int ti = AsLTypeIdx(e.key[0]);
+    if (!l || l->bad || !l->n || e.nKey < 4 || ti < 0 || ti >= 32 || (e.flags & (AE_NOPAY | AE_DISTRUST | AE_FRESH | AE_COLD))) return false;
+    const DWORD room = e.key[3];
+    if (d.kind == AK_INT) {
+        DWORD sub = 0;
+        for (int j = 0; j < l->n; j++) {
+            const AsGdRec& r = g_asGdCut[l->idx[j]];
+            const int in = g_asGdIn(r, room);
+            if (r.clsN <= ti || in < 0) return false;
+            if (in && (r.cls >> ti & 1)) sub += g_asGdUnit;
+        }
+        if (e.r[0] < sub) return false;
+        e.r[0] -= sub;
+    } else if (d.kind == AK_ARRAY) {
+        if (!e.r[0] || e.payN < 2) return false;
+        const DWORD* src = poolOld + e.pay;
+        const LONG len = (LONG)src[1];
+        if (len < 0 || 2 + len != e.payN || *poolN + 2 + len > AS_POOL) return false;
+        DWORD* dst = poolNew + *poolN;
+        LONG w = 0;
+        int found[8] = {0};
+        for (LONG x = 0; x < len; x++) {
+            int hit = -1;
+            for (int j = 0; j < l->n && hit < 0; j++) if (src[2 + x] == g_asGdCut[l->idx[j]].mobj) hit = j;
+            if (hit >= 0) found[hit]++;
+            else dst[2 + w++] = src[2 + x];
+        }
+        for (int j = 0; j < l->n; j++) {  // the record's classes and room say whether the row held it: they must agree
+            const AsGdRec& r = g_asGdCut[l->idx[j]];
+            const int in = g_asGdIn(r, room);
+            if (found[j] > 1 || (r.clsN > ti && in >= 0 && ((r.cls >> ti & 1) && in) != (found[j] == 1))) { k.gdIncons++; return false; }
+        }
+        if (!w) return false;  // an empty result: only the body tells null (no ids at all) from an empty array
+        dst[0] = src[0], dst[1] = (DWORD)w;
+        e.pay = *poolN, e.payN = 2 + w, *poolN += 2 + w;
+    } else return false;
+    e.gen = g_asListGen;
+    k.gdRows++;
+    return true;
+}
+
 // CutLean=2: the walker's per-object reads (component lot +8, room +0x20); no component = not placeable (resync)
 static bool AsObjLotGame(const void* obj, AsU64* lot, DWORD* room) {
     __try {
@@ -1484,6 +1634,9 @@ static bool AsObjLotGame(const void* obj, AsU64* lot, DWORD* room) {
 static bool g_asOlUnknown;  // this cut: touches were lost (touch list or map full); every list row goes through the print and the map resyncs
 static bool g_asDirtyTrip;  // a ListAudit miss: dirty mode off for the session
 static int g_asListAudit = 1;
+// ListAuditEvery=N (docs/122 §14.27): the audit runs at every Nth dirty cut only. A missed event leaves its row wrong until
+// the row is refreshed, so the rotating audit still finds it, N times later; the typed-row share stays one audit in two
+static int g_asListAuditEvery = 1;
 // lot-vector print baselines (below): per lot, the print of each part (0 objects, 1 Sims) and the cut it was taken at;
 // -1 = no baseline (a membership mark since then: the rows were refreshed against a state the print never saw)
 struct AsLite { AsU64 lot, p[2]; LONG cut[2]; };
@@ -1784,6 +1937,7 @@ static void AsOlResolve(bool clear) {
     g_asOlUnknown = false;
     g_asLotWhyN = 0;
     g_asLotTyN = 0, g_asLiteMask = 0, g_asLiteAll = false;
+    g_asGdLotN = 0;
     if (g_asLean != 2) return;
     LARGE_INTEGER a, b;
     QueryPerformanceCounter(&a);
@@ -1802,6 +1956,9 @@ static void AsOlResolve(bool clear) {
     g_as->olOver = g_as->olFull = false;
     for (LONG i = 0; i < g_as->suspectW.n; i++) AsSetAdd(g_as->suspect, g_as->suspectW.k[g_as->suspectW.at[i]]);
     AsSetClear(g_as->suspectW);
+    g_asGdCutN = g_asGdWinN, g_asGdCutOver = g_asGdWinOver;  // GoneDelta: this window's destroy records
+    memcpy(g_asGdCut, g_asGdWin, g_asGdWinN * sizeof(AsGdRec));
+    g_asGdWinN = 0, g_asGdWinOver = false;
     InterlockedExchange(&g_asDirtyLock, 0);
     // shortcut: map rows are written here and by destroy notes without the lock (both on the sim thread, docs/76 §3.3);
     // a destroy note racing this pass from another thread could lose its lot mark (the ListAudit net catches it)
@@ -1809,7 +1966,7 @@ static void AsOlResolve(bool clear) {
         AsOl& o = g_as->ol[s_t[i].slot];
         if (o.gone) {
             if (o.trans) k.transObjs++, o.trans = 0;  // docs/122 §14.26: lived between two cuts only, no lot changed for it
-            else if (o.seen) AsObjMark(o, o.lot, true, AS_MC_GONE);
+            else if (o.seen) AsObjMark(o, o.lot, true, AS_MC_GONE), AsGdNote(o);
             else g_asLiteDue = true, AsLiteObj(o);
             o.seen = 0;
             continue;
@@ -1853,7 +2010,12 @@ static LONG g_asTierMs;
 // camera moves (AsTierOf(0) = 1); a worker read of a waiting Sim or lot holds it at tier 1 for AS_TIER_HOLD cuts
 static LONG g_asTierClassMs = 1000;
 static const LONG AS_TIER_HOLD = 32;
-struct AsTierEnt { AsU64 id; DWORD refMs, clsMs; LONG visitCut, holdCut, clsCut; u8 tier; };
+// clsLot/clsRoom (TierMoveLot, docs/122 §14.27): where the object-lot map had the Sim at its last classification
+struct AsTierEnt { AsU64 id; DWORD refMs, clsMs; LONG visitCut, holdCut, clsCut; u8 tier; AsU64 clsLot; DWORD clsRoom; };
+// TierMoveLot=1 (docs/122 §14.27): a Sim placed by a touch counts as moved only when its lot or room changed since its
+// classification; a walk inside one room waits for the 4 x TierClassMs timer or a camera move. Exact by construction: a
+// tier only gates refreshes (a tier-2 row is published stale and a worker read of it aborts), never an answer
+static int g_asTierMoveLot;
 static AsTierEnt g_asTierTab[1024];
 static AsTierEnt* AsTierSlot(AsU64 id) {
     for (DWORD h = (DWORD)(id ^ id >> 29) * 0x9E3779B1u, i = 0; i < 1024; i++) {
@@ -1904,11 +2066,15 @@ static void AsTierSet(const AsSet& s, DWORD now, bool camMoved, bool workOnly) {
         t->visitCut = g_asCut;
         if (workOnly && t->clsMs && !AsSetHas(g_as->work, id)) { k.tierKept++; if (!t->tier) AsT1Lot(id); continue; }
         const AsOl* o = g_asLean == 2 ? AsOlSlot(id, false) : NULL;
-        const bool moved = !o || o->placedCut > t->clsCut;
+        bool moved = !o || o->placedCut > t->clsCut;
         const DWORD age = now - t->clsMs;
-        if (!t->clsMs || camMoved || age >= (DWORD)g_asTierClassMs * (moved ? 1 : 4))
+        if (moved && o && g_asTierMoveLot && t->clsMs && !camMoved && o->seen && o->lot == t->clsLot && o->room == t->clsRoom && age >= (DWORD)g_asTierClassMs &&
+            age < (DWORD)g_asTierClassMs * 4)
+            moved = false, k.tmKept++;  // the timer alone would have classified it again
+        if (!t->clsMs || camMoved || age >= (DWORD)g_asTierClassMs * (moved ? 1 : 4)) {
             t->tier = (u8)(g_asTierFn(id) == 1), t->clsMs = now ? now : 1, t->clsCut = g_asCut, k.tierClassN++;
-        else k.tierKept++;
+            t->clsLot = o && o->seen ? o->lot : 0, t->clsRoom = o && o->seen ? o->room : 0xFFFFFFFFu;
+        } else k.tierKept++;
         if (!t->tier || t->holdCut >= g_asCut) { k.tier1Sims++; t->refMs = now; AsT1Lot(id); continue; }
         k.tier2Sims++;
         if (!t->refMs || now - t->refMs >= (DWORD)g_asTierMs) { t->refMs = now ? now : 1; AsSetAdd(g_as->t2ref, id); }
@@ -1941,12 +2107,14 @@ static void AsListAudit(LONG gen) {
     Ts3nAutShadow& k = ts3native_autshadow;
     AsTab& m = g_as->m;
     static int s_at;
+    static LONG s_runs;  // ListAuditEvery > 1: audits counted instead of cuts, so the typed share does not depend on N's parity
     LARGE_INTEGER a, b;
     QueryPerformanceCounter(&a);
     int done = 0;
     bool miss = false;
+    const LONG t = g_asListAuditEvery > 1 ? s_runs++ : g_asCut;
     // every other cut with a typed-kept row, one audit goes to such a row (the new rule's own check, same cost)
-    const int ty = g_asTyKeptN && (g_asCut & 1) ? g_asTyKept[(g_asCut >> 1) % min(g_asTyKeptN, 8L)] : -1;
+    const int ty = g_asTyKeptN && (t & 1) ? g_asTyKept[(t >> 1) % min(g_asTyKeptN, 8L)] : -1;
     for (int j = 0; j < m.n && done < g_asListAudit; j++) {
         const bool typed = j == 0 && ty >= 0;
         if (!typed && s_at >= m.n) s_at = 0;
@@ -2025,6 +2193,19 @@ static void AsIcStampCut() {
     if (h != g_asIcBitsHash) g_asIcBitsHash = h, g_asIcStamp++, ts3native_autshadow.icStampMoves++;
 }
 
+// ---- SimEvRows (docs/122 §14.27): a reachable Sim's rows refreshed on its own object events ----
+// Kind-1 Sims (AsAddRowKind) were refreshed at every cut (docs/122 §2.3 "Sims always dirty"; mono-cost13 BP 96 us a cut).
+// The object rows of every other object are refreshed only on object events (docs/76, docs/79), and the same events cover
+// a Sim: its parent (0x21 at each of the three writers), its position while it has no parent (root motion, script and
+// steering moves all publish 0x0E), its hidden flags. SimEvRows=1 keeps a reachable Sim's rows of the SimEvIcs ICs (bit =
+// descriptor index; default 0x27: parent, position, hidden flags, stays-after-evict) when the Sim had no object event since
+// the last cut, has a parent answer of a known 0 (a parented Sim's world position moves with the parent chain), is no
+// actor and no learned Sim. Left out by default: tomb room (routing room updates may lag the transform), outfit, task and
+// slot contents (no object event is known for them). SimEvCheck=N: every Nth kept row is answered by the body anyway and
+// compared; a difference keeps the body's answer and takes that IC out of SimEvRows for the session (seIcOff).
+static int g_asSimEv, g_asSimEvCheck = 8;
+static DWORD g_asSimEvIcs = 0x27;
+
 LONG AsCut() {
     if (!g_as) return 0;
     Ts3nAutShadow& k = ts3native_autshadow;
@@ -2094,7 +2275,11 @@ LONG AsCut() {
     }
     while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
     AsSetClear(g_as->work);  // set walks by the used-slot list (docs/122 §14.18), not 4,096 slots or 32 KB copies
-    for (LONG i = 0; i < g_as->dirty.n; i++) AsSetAdd(g_as->work, g_as->dirty.k[g_as->dirty.at[i]]);
+    AsSetClear(g_as->evDirty);
+    for (LONG i = 0; i < g_as->dirty.n; i++) {
+        AsSetAdd(g_as->work, g_as->dirty.k[g_as->dirty.at[i]]);
+        if (g_asSimEv > 0) AsSetAdd(g_as->evDirty, g_as->dirty.k[g_as->dirty.at[i]]);
+    }
     AsSetClear(g_as->dirty);
     InterlockedExchange(&g_asDirtyLock, 0);
     for (LONG i = 0; i < g_as->always.n; i++) AsSetAdd(g_as->work, g_as->always.k[g_as->always.at[i]]);
@@ -2126,6 +2311,10 @@ LONG AsCut() {
     }
     AsSetClear(g_as->kids);  // Sims with a child in our parent rows: their moves mark every list kind (docs/122 §14.18)
     for (int j = 0; j < nPar; j++) if (s_par[j].parent && AsSetHas(g_as->simIds, s_par[j].parent)) AsSetAdd(g_as->kids, s_par[j].parent);
+    AsSetClear(g_as->simFree);  // SimEvRows: reachable Sims whose last parent answer is a refreshed 0
+    if (g_asSimEv > 0)
+        for (int j = 0; j < nPar; j++)
+            if (!s_par[j].parent && !(s_par[j].flags & (AE_FRESH | AE_COLD | AE_STALE)) && AsSetHas(g_as->always, s_par[j].owner)) AsSetAdd(g_as->simFree, s_par[j].owner);
     AsOlResolve(newEpoch);  // CutLean=2: touched objects placed, dirty lots (before the tiers: tier-1 lots read the map)
     AsTierCut();  // TierMs: which Sims of the work set wait (t2skip) and which tier-2 Sims are due (t2ref)
     g_asPrintN = 0;
@@ -2142,7 +2331,7 @@ LONG AsCut() {
     // docs/122 §14.19: an object's rows sit together (AsAddRowKind, AsLearnObject insert them in a run), so the set lookups
     // are made once per owner run instead of three per row (~4,650 rows a cut on BP)
     AsU64 cOwner = 0;
-    bool cWork = false, cT2 = false, cSims = false, cActor = false;
+    bool cWork = false, cT2 = false, cSims = false, cActor = false, cQuiet = false;
     AsRunsSync();
     AsIcStampCut();
     const bool skipOk = g_asRunSkip && !full;
@@ -2184,13 +2373,15 @@ LONG AsCut() {
             cOwner = e.owner;
             cWork = AsSetHas(g_as->work, cOwner), cT2 = tiers && AsSetHas(g_as->t2skip, cOwner), cSims = AsSetHas(g_as->sims, cOwner);
             cActor = AsIsActor(cOwner);
+            cQuiet = g_asSimEv > 0 && !full && !cActor && AsSetHas(g_as->simFree, cOwner) && !AsSetHas(g_as->evDirty, cOwner) &&
+                     !AsSetHas(g_as->learnSims, cOwner);  // simFree holds only reachable Sims
         }
         const bool inWork = obj && cWork;
         const bool t2 = obj && cT2;
         // cause: 0 new row or full rebuild (or cold until now), 1 dirty object / reachable Sim, 2 list generation, 3 per-cut row
         int why = full || (e.flags & (AE_FRESH | AE_COLD)) ? 0 : d.owner == AO_CUT ? 3 :
                   inWork && !t2 ? 1 : d.owner == AO_LIST && e.gen != gen ? 2 : -1;
-        bool t2wait = false;
+        bool t2wait = false, gdOk = false;
         if (d.owner == AO_LIST && why != 0) {
             if (dirtyMode) {
                 const bool room = e.nKey >= 4 && e.key[3] != 0xFFFFFFFFu;
@@ -2216,6 +2407,9 @@ LONG AsCut() {
                     if (g_asTyKeptN < 8) g_asTyKept[g_asTyKeptN] = i;
                     g_asTyKeptN++;
                 }
+                // GoneDelta (docs/122 §14.27): dirty through this cut's gone marks alone (no other cause, no Sim mark, trusted)
+                gdOk = why == 2 && g_asGoneDelta > 0 && !(e.flags & AE_DISTRUST) && AsLotWhyOf(e.owner) == 1u << AS_MC_GONE &&
+                       !AsSetHas(g_as->lotDirtySim, e.owner) && !AsSetHas(g_as->lotRoomSim, e.owner);
             } else if (printAll) why = 2;
         }
         AsU64 lp = 0;
@@ -2229,11 +2423,33 @@ LONG AsCut() {
         if (!cold && why >= 0 && g_asRowHot && obj && e.nKey && !full && e.ic != g_asIcParent && !cActor && g_asCut - e.lastRead > g_asRowHot)
             cold = true, k.rowColdSkips++;
         if (cold) e.flags |= AE_COLD, k.coldSkips++;
+        bool seCheck = false;  // SimEvRows (docs/122 §14.27): a quiet reachable Sim's row of an event-covered IC keeps its answer
+        int seBit = -1;
+        if (why == 1 && !cold && cQuiet && &d >= kAsDesc && &d < kAsDesc + 32 && (seBit = (int)(&d - kAsDesc), g_asSimEvIcs >> seBit & 1)) {
+            static LONG s_seN;
+            if (g_asSimEvCheck > 0 && ++s_seN % g_asSimEvCheck == 0) seCheck = true, k.seChecks++;
+            else why = -1, k.seKept++;
+        }
         if (why >= 0 && !cold) {
             const AsEnt old = e;
             LARGE_INTEGER r0, r1;
             QueryPerformanceCounter(&r0);
-            if (g_asListWalk > 0 && d.owner == AO_LIST && AsRefreshList(e, g_as->poolTmp, &poolN)) {
+            const bool gd = gdOk && g_asGoneDelta > 0 && AsGoneDelta(e, d, m.pool, g_as->poolTmp, &poolN);
+            if (gdOk && g_asGoneDelta > 0 && !gd) k.gdFall++;
+            if (gd) {
+                static LONG s_gdN;
+                if (g_asGoneDeltaCheck > 0 && ++s_gdN % g_asGoneDeltaCheck == 0) {  // the body answers too: must be the same
+                    AsEnt x = old;
+                    AsRefresh(x.ic, x, g_as->poolTmp, &poolN);
+                    k.refreshed--, k.gdChecks++;
+                    if (!AsSame(d, e, g_as->poolTmp, x, g_as->poolTmp)) {
+                        k.gdMis++, g_asGoneDelta = -1, k.gdOn = -1;
+                        if (k.gdMis <= 8) Log("autshadow gone delta miss: %s lot 0x%08lX%08lX room %ld (GoneDelta off)", g_asName[e.ic], (DWORD)(e.owner >> 32), (DWORD)e.owner, (LONG)e.key[3]);
+                        e = x;  // the body's answer (its payload is in poolTmp too)
+                        m.refs[i] = d.kind == AK_REF ? e.r[0] : 0;
+                    }
+                }
+            } else if (g_asListWalk > 0 && d.owner == AO_LIST && AsRefreshList(e, g_as->poolTmp, &poolN)) {
                 static LONG s_lwN;
                 if (g_asListWalkCheck > 0 && ++s_lwN % g_asListWalkCheck == 0) {  // the body answers too: must be the same
                     AsEnt x = old;
@@ -2248,6 +2464,10 @@ LONG AsCut() {
                 }
             } else AsRefresh(e.ic, e, g_as->poolTmp, &poolN);
             QueryPerformanceCounter(&r1);
+            if (seCheck && !AsSame(d, old, m.pool, e, g_as->poolTmp)) {  // a change with no event: this IC leaves SimEvRows
+                k.seMis++, k.seIcOff |= 1 << seBit, g_asSimEvIcs &= ~(1u << seBit);
+                if (k.seMis <= 8) Log("autshadow sim event miss: %s of Sim 0x%08lX%08lX changed with no object event (IC off for SimEvRows)", g_asName[e.ic], (DWORD)(e.owner >> 32), (DWORD)e.owner);
+            }
             e.flags &= ~AE_COLD;
             if (d.owner == AO_LIST) e.lp = lpOk ? lp : 0;  // object rows keep lastRead in the union
             k.bodyN[why]++;
@@ -2296,7 +2516,11 @@ LONG AsCut() {
     k.stale = stale;
     memcpy(m.pool, g_as->poolTmp, poolN * 4);
     m.poolN = poolN;
-    if (dirtyMode && g_asListAudit > 0) AsListAudit(gen);
+    if (dirtyMode && g_asListAudit > 0) {
+        static LONG s_dirtyCuts;
+        if (g_asListAuditEvery <= 1 || s_dirtyCuts++ % g_asListAuditEvery == 0) AsListAudit(gen);
+        else k.laSkips++;
+    }
     if (k.refreshed - refreshed0 > k.refreshMax) k.refreshMax = k.refreshed - refreshed0;
     QueryPerformanceCounter(&tp[2]);
     // learned keys and memo rows unused for AS_AGE cuts (CutLean=1: every AS_AGE_EVERY-th cut, so the reindex is rare)
