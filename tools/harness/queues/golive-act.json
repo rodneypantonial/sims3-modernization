@@ -4,7 +4,7 @@
     "id": "bp-golive-act-smoke",
     "note": "Smoke (4 min BP, acting): PASS = 0 crashes; alOn 1; al consumed > 0; ts3fixes applied log \"AutShadow: go-live Mode 3 (acting)\" with no \"go-live off\". A FAIL stops the queue.",
     "asi": "game-copy/ts3native.asi.satb8",
-    "fixesPackage": "game-copy/ts3fixes.package.golive3",
+    "fixesPackage": "game-copy/ts3fixes.package.golive4",
     "save": "Baseline-BP-Spring",
     "minCounters": 90,
     "ini": {
@@ -65,7 +65,7 @@
       "id": "bp-golive-act-1",
       "note": "Acting BP, 10 min natural play. PASS: 0 crashes, no freeze, no ScriptError_*.xml from the go-live path (consumer frames AutLive / AutB14Hook / AutMetaHook in a script error = FAIL); -native.json alOn 1, al consumed > 0 and >= 80% of al posted (else size the fallbacks by reason first), verify cuts > 0 with A1-A3 0 and live off by verify 0, guard off 0; pairs through C1 per used search ~ band 1 + off-list (report \"go-live objects\"); behaviour: Sims keep acting (sims_activity / the crowd leaves for venues and comes back each wave as in the off load), no new stuck Sim (log only, docs/data/stuck-log.md), autonomous pushes continue (sim-budget autonomy owner present every minute). Crash rule: a crash stops the queue; triage against ts3native 0.36.143 from the [Crash] Log lines before any rerun; two clean runs per world before a verdict.",
       "asi": "game-copy/ts3native.asi.satb8",
-      "fixesPackage": "game-copy/ts3fixes.package.golive3",
+      "fixesPackage": "game-copy/ts3fixes.package.golive4",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -125,7 +125,7 @@
       "id": "ip-golive-act-1",
       "note": "Acting IP, 10 min natural play. PASS: 0 crashes, no freeze, no ScriptError_*.xml from the go-live path (consumer frames AutLive / AutB14Hook / AutMetaHook in a script error = FAIL); -native.json alOn 1, al consumed > 0 and >= 80% of al posted (else size the fallbacks by reason first), verify cuts > 0 with A1-A3 0 and live off by verify 0, guard off 0; pairs through C1 per used search ~ band 1 + off-list (report \"go-live objects\"); behaviour: Sims keep acting (sims_activity / the crowd leaves for venues and comes back each wave as in the off load), no new stuck Sim (log only, docs/data/stuck-log.md), autonomous pushes continue (sim-budget autonomy owner present every minute). Crash rule: a crash stops the queue; triage against ts3native 0.36.143 from the [Crash] Log lines before any rerun; two clean runs per world before a verdict.",
       "asi": "game-copy/ts3native.asi.satb8",
-      "fixesPackage": "game-copy/ts3fixes.package.golive3",
+      "fixesPackage": "game-copy/ts3fixes.package.golive4",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {
@@ -185,7 +185,7 @@
       "id": "bp-golive-act-crowd",
       "note": "Acting BP on the crowd-in-view repro aut-live-crowd-view, 20 min (waves every 150 s). PASS: 0 crashes, no freeze, no ScriptError_*.xml from the go-live path (consumer frames AutLive / AutB14Hook / AutMetaHook in a script error = FAIL); -native.json alOn 1, al consumed > 0 and >= 80% of al posted (else size the fallbacks by reason first), verify cuts > 0 with A1-A3 0 and live off by verify 0, guard off 0; pairs through C1 per used search ~ band 1 + off-list (report \"go-live objects\"); behaviour: Sims keep acting (sims_activity / the crowd leaves for venues and comes back each wave as in the off load), no new stuck Sim (log only, docs/data/stuck-log.md), autonomous pushes continue (sim-budget autonomy owner present every minute). Crash rule: a crash stops the queue; triage against ts3native 0.36.143 from the [Crash] Log lines before any rerun; two clean runs per world before a verdict.",
       "asi": "game-copy/ts3native.asi.satb8",
-      "fixesPackage": "game-copy/ts3fixes.package.golive3",
+      "fixesPackage": "game-copy/ts3fixes.package.golive4",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -246,7 +246,7 @@
       "id": "bp-golive-act-save",
       "note": "Acting BP with two saves while searches are parked (repro aut-live-save, docs/124 §9). PASS: 0 crashes, no freeze, no ScriptError_*.xml from the go-live path (consumer frames AutLive / AutB14Hook / AutMetaHook in a script error = FAIL); -native.json alOn 1, al consumed > 0 and >= 80% of al posted (else size the fallbacks by reason first), verify cuts > 0 with A1-A3 0 and live off by verify 0, guard off 0; pairs through C1 per used search ~ band 1 + off-list (report \"go-live objects\"); behaviour: Sims keep acting (sims_activity / the crowd leaves for venues and comes back each wave as in the off load), no new stuck Sim (log only, docs/data/stuck-log.md), autonomous pushes continue (sim-budget autonomy owner present every minute). Crash rule: a crash stops the queue; triage against ts3native 0.36.143 from the [Crash] Log lines before any rerun; two clean runs per world before a verdict. Also: both saves load-free and complete, al consumed rises after each save.",
       "asi": "game-copy/ts3native.asi.satb8",
-      "fixesPackage": "game-copy/ts3fixes.package.golive3",
+      "fixesPackage": "game-copy/ts3fixes.package.golive4",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -307,7 +307,7 @@
       "id": "bp-golive-act-2",
       "note": "Second clean run of bp-golive-act-1 (crash rule). PASS: 0 crashes, no freeze, no ScriptError_*.xml from the go-live path (consumer frames AutLive / AutB14Hook / AutMetaHook in a script error = FAIL); -native.json alOn 1, al consumed > 0 and >= 80% of al posted (else size the fallbacks by reason first), verify cuts > 0 with A1-A3 0 and live off by verify 0, guard off 0; pairs through C1 per used search ~ band 1 + off-list (report \"go-live objects\"); behaviour: Sims keep acting (sims_activity / the crowd leaves for venues and comes back each wave as in the off load), no new stuck Sim (log only, docs/data/stuck-log.md), autonomous pushes continue (sim-budget autonomy owner present every minute). Crash rule: a crash stops the queue; triage against ts3native 0.36.143 from the [Crash] Log lines before any rerun; two clean runs per world before a verdict.",
       "asi": "game-copy/ts3native.asi.satb8",
-      "fixesPackage": "game-copy/ts3fixes.package.golive3",
+      "fixesPackage": "game-copy/ts3fixes.package.golive4",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -367,7 +367,7 @@
       "id": "ip-golive-act-2",
       "note": "Second clean run of ip-golive-act-1 (crash rule). PASS: 0 crashes, no freeze, no ScriptError_*.xml from the go-live path (consumer frames AutLive / AutB14Hook / AutMetaHook in a script error = FAIL); -native.json alOn 1, al consumed > 0 and >= 80% of al posted (else size the fallbacks by reason first), verify cuts > 0 with A1-A3 0 and live off by verify 0, guard off 0; pairs through C1 per used search ~ band 1 + off-list (report \"go-live objects\"); behaviour: Sims keep acting (sims_activity / the crowd leaves for venues and comes back each wave as in the off load), no new stuck Sim (log only, docs/data/stuck-log.md), autonomous pushes continue (sim-budget autonomy owner present every minute). Crash rule: a crash stops the queue; triage against ts3native 0.36.143 from the [Crash] Log lines before any rerun; two clean runs per world before a verdict.",
       "asi": "game-copy/ts3native.asi.satb8",
-      "fixesPackage": "game-copy/ts3fixes.package.golive3",
+      "fixesPackage": "game-copy/ts3fixes.package.golive4",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {
