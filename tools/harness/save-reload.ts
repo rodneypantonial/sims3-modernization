@@ -188,7 +188,7 @@ try {
   const st = await ag('game_state');
   if (!st.ok || st.result.sub_state !== 'LiveModeState') throw new Error(`needs a world in live mode (${st.error ?? st.result?.sub_state})`);
   if (values.control) {
-    if (String(st.result.load_file ?? '').replace(/\.sims3$/i, '') !== NAME) throw new Error(`control needs ${NAME} loaded, not ${st.result.load_file}`);
+    if (!String(st.result.load_file ?? '').includes(NAME)) throw new Error(`control needs ${NAME} loaded, not ${st.result.load_file}`);
     try {
       const startedAt = execFileSync('powershell', ['-NoProfile', '-Command', "(Get-Process TS3W).StartTime.ToUniversalTime().ToString('o')"], { timeout: 15000 }).toString().trim();
       out.phases.restartMs = Date.now() - Date.parse(startedAt);
