@@ -802,3 +802,85 @@ The IP noise rerun had 252 overruns of 570 (44%). Both runs had a quiet machine 
 ### 14.22 Satb: the worker reads the cut while the sim runs on (ts3native 0.36.125, not run)
 
 docs/206 §7: `[AutShadow] Satb=1` (probe, S0: the sim's stores in one job length of the next tick, no concurrency) and `Satb=2` (act: the job runs on through the next ticks, the sim logs every word it first writes, the worker's loads take the logged cut values; no window wait, no stop at the window close; any write the log cannot cover stops the worker first and ends the run `STOPPED` for KeepPartial). Offline in monohost: 120 concurrent jobs with the main thread mutating the managed world, A0 6,000 of 6,000, negative control A2 ~2,000. Queue `satb-s0.json` (S0 gate, docs/206 §5); an act Mode R queue only after it passes.
+
+### 14.23 mono-cost13 consume side: the top-pick anomaly, where pair cost sits, consume options (2026-10-30, offline)
+
+Inputs: the two mono-cost13 Mode R runs (ts3native 0.36.123, 10 min, A0 22,409 BP / 35,651 IP, A1-A3 0; `probe-out/queue/mono-cost13-2026-10-30-*-native.json`, `node tools/harness/mono-cost-report.ts --tag mono-cost13`), the managed samples of the Mode R runs mono-cost3 to mono-cost13 (`probe-out/profile/*-managed.jsonl`), the ts3fixes code (`AutShadow.cs` `FreshCheck`, `Top`, `ScoreMeta`, `ScorePair`, `CompareR`), native `AsIcFresh` and `managed-callgraph.ts`. No game run, no build.
+
+**1. Why the top pick "changes" when almost no score does.**
+
+What `FreshEvery` compares [verified in the code]: the same request (same actor, objects, pairs and allow-list verdicts) scored again on the sim thread at the finish, with the script RNG saved and put back and the per-unit streams reseeded with the cut's seed (`AsIcFresh`). So the draws inside scoring are the same on both sides, and ties rank the same way on both sides (strict "greater", lower pair index first). `freshDiff` counts only pairs both sides answered (pass or `Test` failed). `freshTop1`/`freshTop10` do not: `Top` ranks each side's own passing pairs. A worker abort is per meta object (`ScoreMeta` marks every allow-listed ad of the object `kAbort`), so an aborted object's pairs are missing from the worker's list and present in the fresh list whenever they pass. `freshTop10` also compares all ten slots, padding included. With 3.6 (BP) and 2.7 (IP) worker passes per search, the list is rarely full, so any extra passing pair on one side counts as a top-10 change.
+
+Breakdown [measured counters, derived bounds]:
+
+| | BP | IP |
+|---|---|---|
+| fresh searches / pairs both answered | 91 / 2,945 | 91 / 4,374 |
+| pairs whose code or score differ | 7 (0.24%) | 3 (0.07%) |
+| top-10 changes / of which at most from those pairs | 89 / 7 | 75 / 3 |
+| top-10 changes only explainable by one-sided pairs | >= 82 (90% of searches) | >= 72 (79%) |
+| top-1 changes / one-sided at least | 19 / 12 | 25 / 22 |
+| worker A4 pairs per search (share of classified) | 8.4 (21.6%) | 9.4 (16.2%) |
+
+The one-sided sources are the worker's A4 aborts (`row` 66-68%, `desirefn` 16-20%, `simstale` ~9%, `rain` 4-5%), `stop` (41 BP, 2 KeepPartial searches) and a fresh-side exception. The last one is not seen: the fresh side answered more pairs per search (32.4 BP, 48.1 IP) than the worker (30.6, 48.6 incl. its aborts). Ruled out: RNG (reseeded), tie order (same rule), EA's own pick (D2 draws after B13, outside both lists), objects added or removed (same request; a destroyed object would abort the fresh side, the opposite direction). **So one-tick staleness moves the top pair in at most 7.7% (BP) and 3.3% (IP) of searches, and real score drift is the 0.24% / 0.07% of pairs.** The 20.9% / 27.5% top-1 and 97.8% / 82.4% top-10 figures measure abort membership, not staleness [derived from the counters and the code].
+
+Side finding [inferred]: worker aborts fall on objects that hold passing pairs more often than average. If aborted pairs passed at the answered rate (2,671 of 22,409 = 11.9% BP, 1,991 of 35,651 = 5.6% IP), about 65% / 42% of searches would hold one; at least 90% / 79% do (pairs treated as independent, a rough model). The reasons fit: `desirefn` fires in the venue's desire function, `rain` only after `Test` passed, `simstale` on lots with Sims. Two consequences: the pass share over answered pairs is 11.9% / 5.6%, not 9.3% / 4.7% (`classPairs` includes A4 pairs), and aborted objects cost more than average, so "answered x R" in the go-live line overstates the answered share of the cost.
+
+**Counter bugs** [verified in the code]: (a) `freshTop1`/`freshTop10` as described above. (b) `mono-cost-report.ts` "go-live after consume" takes p = `passPairs` / classified (A4 included) and then selects p x P x answered, which discounts the aborts twice (BP 2.86 selected pairs a search instead of the measured 3.64). The per-pair cost uses the same low p, so it is overstated by about the same factor, and the net moves by less than 0.5 ms/s. Fix both in the next round anyway.
+
+**Counters that settle it** (next ts3fixes/ts3native round; `Stat` has 7 slots, so this is a contract bump): `freshTop1Ans`/`freshTop10Ans` = top over the pairs both sides answered, as a set compare over the shorter list; `refFreshTop1`/`refFreshTop10` = the cut-time reference against fresh over all pairs (both on the sim thread, no aborts: the staleness of the full set go-live would see); `refPassA4` = reference passes among worker-A4 pairs (gives the bias above and the true pass share directly).
+
+**2. Where the pair cost sits.**
+
+Vanilla meta pair time [measured shares]. Samples under `Autonomy.ScoreInteractionsForMetaObject` (the game's B14), pooled over the 37 mono-cost3 to mono-cost13 runs, 1,231 samples. mono-cost2 is left out: its two BP runs held 360 samples in the celebrity count (`Lot.GetNumberOfCelebritiesAtThisLot`, `SimDescription.IsCelebrity`), a state no later run shows.
+
+| | BP (711) | IP (520) |
+|---|---|---|
+| `Test` (definition `Test`: availability, common tests, venue tests) | 69.9% | 59.4% |
+| venue score = `HowMuchItWantsSimToCome` via `MetaInteractionScoredByVenue.CalculateScore` (passing pairs only, docs/124 §13.2) | 24.6% | 33.5% |
+| C1/B14 overhead (check table, parameters, `MetaAds`) | 5.5% | 7.1% |
+
+So τ = 0.7 (docs/124 §15.3) holds for BP; IP is nearer 0.6.
+- **Venue score** (349 samples): `GetDesiredNumSimsForMetaObject` 54% (Sim-independent, docs/97 §3), `Array.IndexOf` over venue lists 11%, `GetIntensity` ~10%, `MetaAutonomyManager.GetTuning` ~7%; the rest is `NumSimsGoingToOrAtThisLot`, the gig schedule and resort checks.
+- **`Test`** (806 samples): `CheckAvailabilityOnLot` 30%, `VisitCommunityLot.SharedVisitVenueTests` 13%, `CommonTests` > `IsAllowedInRoom` 11%, tomb/fog rooms 6%, `Lot.CountObjects` 4%, scuba 4%.
+- **No route, distance or path frame** in any of the 1,374 meta samples (vanilla and reference): meta scoring has no route-cost estimate. An IC is the leaf of ~12% of the samples (`GetParentId`, `Query_CountObjectsOnLot`, `Query_GetObjectsOnLot`).
+
+Per pair, BP [inferred from the shares and the per-search cost below]: a failing pair costs its `Test`, ~30-50 us. A passing pair adds one venue score, ~100-200 us, so it costs ~4-6 times a failing one. Passing pairs carry ~30-35% of vanilla's meta pair time, not most of it. The low break-even N (4.2 BP, 5.3 IP) does not mean passing pairs dominate. It comes from a small gain per search before consume (BP 14.3 ms/s / 8.3 searches/s = 1.7 ms) and from a per-pair cost taken from R.
+
+**R is not vanilla's cost** [measured shares; scale inferred]:
+- The driver (worker and reference alike) calls `HowMuchItWantsSimToCome` once per meta object before its pairs (`r.Meta[o]`, kept for Mode R's meta compare). Vanilla calls it only inside passing pairs.
+- In the reference samples (143, mono-cost3 to mono-cost13): per-object `HowMuchItWantsSimToCome` 47%, `Test` 46%, per-pair score 2%, rest 5%.
+- Calibration: reference sample counts against `refUs`, vanilla sample counts against B13 calls (`metaTicks`). Mode R runs mono-cost5 to mono-cost13: BP 174 vanilla / 37 reference samples, 27,646 B13 calls, 4,036 reference runs; IP 142 / 32, 27,084, 3,679.
+- Result: vanilla's whole meta B14 costs ~2.9 ms per search on BP and ~3.0 ms on IP, i.e. 0.69 x R and 0.60 x R (±~20%: 32-37 reference samples). That already includes the off-list ads (BP 33 a search next to 39 allow-listed, IP 52 next to 58).
+- So "scoring moved" (R x answered x rate = 26.6 / 36.6 ms/s) overstates what the sim thread can save by at least 1.4-1.7x. Upper bound with all of vanilla's B14 counted as moved: 18.8 / 22.4 ms/s.
+
+**3. Consume options with these numbers** [inferred].
+
+Fixed sim costs (mono-cost13): cut 9.3 / 5.5 ms/s, guard thunks 1.6 / 1.5, request and resume 0.15 ms x rate = 1.25 / 1.3. Moved: s x V x answered x rate, where V = vanilla B14 per search and s = the allow-listed share of V (0.75-1). The venue score of the allow-listed passes is 0.5-1 of vanilla's venue score per search: BP 0.71 ms, IP 1.02 ms. `Test` of a selected pair: BP ~28 us, IP ~16 us (vanilla average).
+
+| Design | What still runs live on the sim | Exact | BP net ms/s | IP net ms/s |
+|---|---|---|---|---|
+| A. As designed (docs/124 §16): live C1 for band 1 | `Test` + venue score of every worker pass (3.6 / 2.7 a search, all inside band 1) | yes | about -5 to +3 | about -1 to +9 |
+| B. Live `Test`, worker score (docs/124 §15.5 option) | `Test` of the passes (~0.1 / ~0.04 ms a search) | validity yes; score from the cut: 0.24% / 0.07% of pairs differ, top moves in <= 7.7% / 3.3% of searches | +1 to +6 | +8 to +14 |
+| C. Worker score reused only when its inputs are unchanged, else live C1 | `Test` + an input check per pass; live venue score for the ~0.2% that changed | yes, if the input set is complete (audit 1 in N against a live score) | B minus the check (~0.2) | B minus ~0.2 |
+| D. Sim-thread memos of the pure venue parts (docs/97 R1 `GetTuning` world memo, `Array.IndexOf` venue lists; R3 `GetDesiredNumSimsForMetaObject` per venue and curve step) | none: makes vanilla and the live C1 cheaper | exact for `GetTuning`/lists; R3 exact only once the step of the desired-population curve is read | on vanilla, every search: ~1 (exact part) to ~3.5 (with R3); adds ~0.5-3 to A | ~1.5 to ~5.5; adds ~1-4 to A |
+| E. Cut <= 0.4 ms (docs/206 Satb or more cut work) | none | yes | +6 to any row | +2 to any row |
+
+How the rows come out:
+- **A:** moved (14-19 BP, 17-22 IP) minus the passes' C1 (BP 0.46-0.81 ms x 8.3, IP 0.55-1.06 ms x 8.8) minus the fixed costs (12.2 / 8.3).
+- **B:** keeps only the passes' `Test` (0.8 / 0.35 ms/s).
+- **C:** needs the read set of `MetaInteractionScoredByVenue.CalculateScore` per venue type (docs/97 §4: lot counters, situations, gig schedule, clock). A check is cheap only for inputs that are plain reads (counts, flags, the hour step). Where the input is the expensive part itself, as `GetDesiredNumSimsForMetaObject` is, C falls back to D.
+- **D:** the venue score's pure share (`GetTuning` + lists ~18%, plus `GetDesiredNumSimsForMetaObject` 54% under R3) times vanilla's venue score per search times the B13 rate. It needs no worker.
+- **E:** (1.12 - 0.4) ms x 8.3 BP; (0.63 - 0.4) x 8.8 IP.
+- **Combined:** B or C with E gives BP ~+7 to +12 and IP ~+10 to +16. A with D and E gives BP ~+2 to +12, IP ~+2 to +15. BP above ~10 ms/s needs E plus B or C, and even then only toward the upper bound of the moved range.
+
+**Ranked:**
+1. **Counters first** (§1 list, plus a per-pair timer in the C2 hook `AutScoreHook.ScoreHook`: time per pair split by allow-listed/off-list and pass/fail). This replaces τ, s and the R-based moved with measured per-world values. It is cheap, and every row above hinges on it.
+2. **D**: exact, cuts vanilla on every search with or without go-live, already specified as docs/97 AM-1/R3.
+3. **E**: the largest fixed cost on BP.
+4. **C**: the exact way to B's gain.
+5. **B**: only if Rodney reopens scores from the cut. Its main objection (top pick 20.9-27.5% different) is the counter artifact of §1; the measured drift is 0.07-0.24% of pairs, and D2 still draws among the top 10 as in vanilla.
+
+Also for go-live: the worker does not need the per-object `HowMuchItWantsSimToCome` (44-49% of the job by the reference samples). A go-live switch that skips it shortens jobs by about that much (fewer overruns, shorter Satb runs). Mode R keeps it for the meta compare.
+
+**Unrelated, seen while reading:** IP `auditMis` 2 (`Objects_GetPosition` and `Slots_GetParentIdImpl` of one object, ts3native log). It is not new with RunSkip: mono-cost10/11 had 2-6 per run without it. Mode R A1-A3 stayed 0. It stays an open audit item.
