@@ -106,6 +106,28 @@ Worker: per motive, run `UpdateMotiveWithDecay` through a closed delegate on a *
 
 Verdict: not built. Revisit after env and bcast go live and the docs/206 window exists; first step would be a Mode R with clones to measure blocker 1 and 2 hit rates.
 
+### 4.3 Riders from docs/209 #93 (static, 2026-10-30)
+
+**`Motive.EarlyOutMotiveUpdate` (~2.3 ms/s [inferred: 12 of the 132 pooled `Motive.Update` samples, docs/129 §2.3]).** The first call in `Motive.Update`; it decides whether the motive skips its update this pass. Checks in order: lifetime-reward and trait maxima (Steel Bladder for bladder, Maintenance Master for a bot's maintenance), the static-needs cheat for selectable Sims, `AutonomyRestrictions.IsMotiveDecayEnabled` (static mood-contributor flag, the description's `MotivesDontDecay`, the autonomy level), and for fatigue the Athletic skill's "prevent fatigue" test (current interaction's definition type vs body builder / fitness nut). [verified, decompile]
+
+- **The decision is pure; the method is not.** The two maxima branches and the cheat branch call `Motives.ForceSetMax` on the Sim before they return true (a write); `motiveDecayEnabled` is an out value the caller passes on. Every read is a field, trait lookup, skill lookup, current interaction or static flag; no IC, yield, event or RNG [verified, decompile].
+- **Rider design.** The worker returns one code per motive: 0 = run the update, 1 = skip, 2 = force max then skip, plus the `motiveDecayEnabled` bit. The sim thread consumes it at `Motive.Update` entry and runs `ForceSetMax` itself for code 2. Staleness: traits (`HasTrait`), `IsSelectable`, the cheat static, autonomy level and the current interaction can change between cut and update; the fatigue check reads `CurrentInteraction`, which changes every few ticks. Exact by the same generation rule as §4.2 blocker 3 (trait add/remove, selectable change, interaction start/end bump a per-Sim generation; mismatch = run the game's check) [inferred]. Fatigue rows can simply stay on the sim thread (one commodity of ~20).
+- **Gain.** ~2.3 ms/s is the whole method; with the fatigue row and the consume cost kept on the sim thread ~1.5-2 ms/s [inferred]. Rides on the motive clone path of §4.2 (same cut, same generation hooks); alone it is too small for its own build.
+
+**`Curve.Fx` shared-field write audit (`Curve.m_x`).** `Curve.Fx(float)` wraps its argument for looping curves, stores it in the instance field `m_x`, then interpolates from the local value only [verified, decompile]. So two threads that call `Fx` on the same tuning curve (decay curves, auto-satisfy curves are shared per commodity tuning) race on a 4-byte store, but `Fx`'s own result never reads the field back. Readers of `m_x`: the `Curve.X` property and the no-argument `Fx()`; `managed-callgraph.ts callers` finds **no caller** of `Curve::get_X` or `Curve::set_X` in the game assemblies or in the 74 installed mod assemblies (`--mods`), and no source call of `Fx()` [verified, index + grep]. `MotiveSatisfactionCurve.TrySetXToValueForY` writes and reads `m_x` within one call and has no caller [verified]. Verdict: the hidden write is a dead store for every installed reader; harmless on the worker as long as no reader appears (guard: the docs/132 scan should flag any mod that calls `Curve.get_X` / `Fx()`) [verified for this install].
+
+**Mod census for the new virtuals (docs/132 G-M5 style, `managed-callgraph.ts overrides --mods` over the 171 installed packages / 74 mod assemblies).** [verified, index; bodies read in the decompiled store objects, same type names as the store-update assemblies, inferred identical]
+
+| Virtual | Overrides (game + mods) | Mod-assembly overrides | Effect on the worker |
+|---|---|---|---|
+| `Posture.GetPostureMotiveDecayUpdate` | 17 (13 game + 4 store-update assemblies; §4.1's "14 game" counted the two writers among them) | `BabySwing+InSwingPosture`, `WalkerClassic+InWalkerPosture` (both writing, already excluded in §4.1), `PlaypenClassic+InPlaypenPosture` and `BabyDragon+CarryingDragonPosture` (both return 0: read-only) | skip Sims with the two writing postures; the other two are safe |
+| `GameObject.GetEnvironmentScore` | 52 | `MagicCauldronRegency`, `PartyStatue`, `PeaShooter`, `PlaypenClassic`, `SpellBook`: constants or a field/handle test, then base | read-only: safe for the env scan |
+| `BuffInstance.OnTimeOutUpdated` | 12 | none | game set only |
+| `ReactionBroadcaster.RoomCheck` | 1 | none | game set only |
+| `InteractionInstance.GetTargetLot` | 27 | NRaas `BaseInteraction<T>` (Overwatch; `Target as Lot`, else base), `RoutineMachine+TeleportBase` (field or world lot) | read-only: safe |
+
+No new mod override writes. The `AutShadow.AddObj` scoring-function check (docs/128) stays the runtime guard; a mod added later that overrides one of these five needs the scan rerun.
+
 ## 5. Counters, switches, files
 
 | What | Where |
