@@ -58,9 +58,9 @@ The report prints, per world:
 - the gap left 10 min later (`sr-reload10` / `sr-direct10` minus `sr-ctl10`).
 
 **Go / no-go for building the feature:**
-- **Go:** on BP and IP, the largest free block closes at least **60%** of the restart gap at the reload mark and still at least 50% at +10 min.
-- **Stop:** under **30%**. Shelve the idea; the player advice stays "restart the game".
-- **In between:** the fields show which owner keeps its memory over a reload (rc, gcHeap, eaDir, mapped, pools), and that owner gets its own release step in the Compaction (an Apex-area item, coordinated with Apex, issue #32).
+- **Go (Rodney, 2026-10-30):** any real gain. Even ~10% of the restart gap back is worth building, because memory decides how long a player can keep playing before Error 12; the point is that play only ends at the true limit, not early because of wasted or fragmented allocations. There is no 60% / 30% bar.
+- **Stop:** only when the reload gives back nothing measurable (inside run-to-run noise at both marks), or costs more than it returns 10 min later.
+- **Either way:** the fields show which owner keeps its memory over a reload (rc, gcHeap, eaDir, mapped, pools), and that owner gets its own release step in the Compaction (an Apex-area item, coordinated with Apex, issue #32).
 
 The faster route that still closes as much becomes the Compaction route (expected: direct, unless the menu route's statics clear is the difference).
 
@@ -201,7 +201,7 @@ Total ~9-15 h of work plus ~6-9 game runs (about one night) after the §2 data s
 
 ## 10. Decisions for Rodney
 
-1. Go/no-go rule in §2 (60% / 30%).
+1. Go/no-go rule in §2: decided 2026-10-30, any measurable gain is a go (no 60% / 30% bar).
 2. Trigger option (§7): 1 + 2 first, 3 later?
 3. Loading screen with "Compacting..." text (chosen) vs a last-frame screenshot overlay (rejected here: needs a D3D present hook in Apex's area).
 4. Talk to Apex about a shared threshold or an export before building (§8).
