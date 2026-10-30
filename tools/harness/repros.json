@@ -41249,7 +41249,7 @@
     "bug": "No multi-generation test save exists for the aggressive save cleanup (docs/14 §8): needs dead Sims in graves (some in the mausoleum), aged-up children, memories and a few sim days of story",
     "fix": "test save builder for ts3fixes savecleanupaggressive (SaveCleanupSpread.cs)",
     "save": "Baseline-BP",
-    "note": "UNVERIFIED (built 2026-10-30, never run). Builds the scratch save MultiGen-Test-BP from Baseline-BP (Baseline-BP itself is never overwritten). Elders are made friends of the active Sim before they die so EA keeps their graves (GrimReaperSituation: significant relationship -> AddGraveToRandomMausoleum, else the grave is destroyed). Steps marked optional may fail on some households (pregnancy needs a female YA/adult with a partner). Run the cleanup switches off.",
+    "note": "UNVERIFIED (built 2026-10-30, never run). Builds the scratch save MultiGen-Test-BP from Baseline-BP (Baseline-BP itself is never overwritten). Elders are made friends of the active Sim before they die so EA keeps their graves (GrimReaperSituation: significant relationship -> AddGraveToRandomMausoleum, else the grave is destroyed). Steps marked optional may fail on some households (pregnancy needs a female YA/adult with a partner). Run the cleanup switches off. Robust on Baseline-BP (2026-10-30): the young adult comes from a non-selectable teen (no Lifetime Wish dialog), two elders die (one friend keeps a grave, one acquaintance does not), autopilot answers popups between steps.",
     "steps": [
       {
         "cmd": "patches",
@@ -41277,6 +41277,15 @@
           "lifespan": "short"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "note": "clears popups (newborn naming, notices) so the clock never sits behind a modal; speed left to the steps"
       },
       {
         "cmd": "make_sim",
@@ -41322,6 +41331,15 @@
         "optional": true
       },
       {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "teen",
+          "count": 1
+        },
+        "waitS": 1,
+        "note": "a teen outside the active household: a selectable Sim's teen -> young adult opens the Lifetime Wish dialog, which pauses the game (2026-10-30 run: clock guard FAIL)"
+      },
+      {
         "cmd": "age_up",
         "args": {
           "sim": "picked:1"
@@ -41334,9 +41352,10 @@
         "cmd": "pick_sims",
         "args": {
           "age": "elder",
-          "count": 5
+          "count": 2
         },
-        "waitS": 1
+        "waitS": 1,
+        "note": "Baseline-BP has 2 instantiated townie elders (2026-10-30 run: count 5 found 2)"
       },
       {
         "cmd": "modify_relationship",
@@ -41353,16 +41372,6 @@
         "args": {
           "sim": "active",
           "other": "picked:2",
-          "state": "Friend",
-          "liking": 40
-        },
-        "optional": true
-      },
-      {
-        "cmd": "modify_relationship",
-        "args": {
-          "sim": "active",
-          "other": "picked:3",
           "state": "Acquaintance",
           "liking": 10
         },
@@ -41388,33 +41397,6 @@
         "optional": true
       },
       {
-        "cmd": "age_up",
-        "args": {
-          "sim": "picked:3",
-          "confirm_elder_death": true
-        },
-        "waitS": 90,
-        "optional": true
-      },
-      {
-        "cmd": "age_up",
-        "args": {
-          "sim": "picked:4",
-          "confirm_elder_death": true
-        },
-        "waitS": 90,
-        "optional": true
-      },
-      {
-        "cmd": "age_up",
-        "args": {
-          "sim": "picked:5",
-          "confirm_elder_death": true
-        },
-        "waitS": 90,
-        "optional": true
-      },
-      {
         "cmd": "pregnancy_advance",
         "args": {
           "sim": "active",
@@ -41431,6 +41413,13 @@
         },
         "waitS": 300,
         "note": "a few sim days of story progression, deaths finish, graves move"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": false
+        },
+        "note": "off before the count and the save"
       },
       {
         "cmd": "reflect_call",
