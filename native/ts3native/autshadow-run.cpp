@@ -35,6 +35,7 @@ static volatile LONG g_asJobIn;         // the worker entered the current job (p
 static bool g_asPumpCut;                // the post-pump hook fired: the loop-back no longer cuts
 static LARGE_INTEGER g_asWin0, g_asJob0;
 static double g_asUsPerTick;
+static int g_asSatbTicks;  // Satb act: ends of frame the job has been in flight
 static HANDLE g_asJsonl = INVALID_HANDLE_VALUE;
 static wchar_t g_asJsonlPath[MAX_PATH];
 // game addresses; selftest and monohost point them at fakes or the host's copies
@@ -228,6 +229,7 @@ static void __cdecl AsIcStat(int which, int add) {
 // (ts3native.cpp ServePlan). mono-cost6: 44 A1/A2 pairs off by 1-200 ULP with bit-equal inputs [inferred: precision
 // control; simX87/workX87 show both words].
 static unsigned short g_asSimCw, g_asWorkCw;
+static volatile LONG g_asLastJobUs;  // the last job's run time (Satb probe span length)
 static unsigned int g_asSimCsr, g_asWorkCsr;
 static bool g_asFpuSet;  // worker: its own state is saved and the sim's applied (phase 0 seen with a captured state)
 
@@ -241,7 +243,8 @@ static void __cdecl AsJobHook(int phase, void* method) {
         g_asFpuSet = g_asSimCw != 0;  // 0 = no cut captured yet
         if (g_asFpuSet) SetX87(g_asSimCw), _mm_setcsr(g_asSimCsr);
         InterlockedExchange(&g_asHeld, g_asPub);  // AsWorkerBegin without clearing stop: the sim may have set it already
-        if (g_asRunEpoch != g_asEpoch) InterlockedExchange(&g_asStop, 1);  // the world moved between cut and start
+        // the world moved between cut and start; with Satb act the worker reads the cut through the log, so a move is fine
+        if (g_asRunEpoch != g_asEpoch && !(g_satbMode == SATB_ACT && g_satbLive)) InterlockedExchange(&g_asStop, 1);
         g_asRngUnitW = -1, g_asRngLiveW = false;
         InterlockedExchange(&g_asJobIn, 1);
         QueryPerformanceCounter(&g_asJob0);
@@ -252,18 +255,35 @@ static void __cdecl AsJobHook(int phase, void* method) {
     InterlockedExchangeAdd(&k.workUs, us);
     if (us > k.workMaxUs) InterlockedExchange(&k.workMaxUs, us);
     if (phase == 2) InterlockedIncrement(&k.workExc), InterlockedExchange(&g_asJobExc, 1);
+    g_asLastJobUs = us;
+    if (g_satbMode == SATB_ACT) SatbOff();  // the job left: the sim stops paying the barrier at once (the log stays until the next cut)
     AsWorkerEnd();
 }
 
+static bool __cdecl AsSatbBusy() { return g_mtBusy != 0; }
 static bool AsWorkerIdle() { return g_mtWorker && ts3native_mtprobe.workerState == 2 && !g_mtBusy; }
 
 // return of MonoScriptHost_Simulate (sim thread): finish a run whose job ended, else cut for a posted request
 static void __cdecl AsSimLeave() {
     Ts3nAutShadow& k = ts3native_autshadow;
     k.simTicks = ++g_asFrame;
+    if (g_satbMode == SATB_PROBE && g_satbLive) SatbEnd();  // probe: the span was this tick (from the Simulate entry)
     if (g_asRun == AS_RUN_WAIT) {
-        if (g_mtBusy) { k.waitTicks++; return; }  // the job (or a skip) has not left the worker yet
+        if (g_mtBusy) {  // the job (or a skip) has not left the worker yet
+            k.waitTicks++;
+            if (g_satbLive && g_satbMode == SATB_ACT) {
+                k.satbConcTicks++;
+                if (++g_asSatbTicks >= 8 && !g_asStop) { InterlockedExchange(&g_asStop, 1); k.overrun++; if (g_asLast == AS_LAST_OK) g_asLast = AS_LAST_STOPPED; }
+            }
+            return;
+        }
         LONG st = g_asLast;
+        if (g_satbMode == SATB_ACT && g_satbLive) {
+            SatbEnd();  // worker idle: accounting, roots off
+            // an unlogged write (the sim stopped the worker first) or a worker give-up: the objects finished before the stop
+            // stay valid (ts3fixes checks the stop flag after each object, KeepPartial), as for an overrun
+            if (g_satbStale && st == AS_LAST_OK) st = AS_LAST_STOPPED;
+        }
         if (g_asJobExc) st = AS_LAST_EXC;
         else if (ts3native_mtprobe.workerTrackSkips != g_asTrack0) st = AS_LAST_REFUSED, k.workRefused++;
         AsFinish(st);
@@ -292,7 +312,8 @@ static void __cdecl AsSimLeave() {
     InterlockedExchange(&g_asStop, 0);
     InterlockedExchange(&g_asRun, AS_RUN_WINDOW);
     QueryPerformanceCounter(&g_asWin0);
-    if (!MtSubmit(g_asMWork, NULL, NULL)) { k.workRefused++; AsFinish(AS_LAST_REFUSED); return; }
+    if (g_satbMode == SATB_ACT) SatbBegin(g_mtWorkerTid, 0), g_asSatbTicks = 0;  // barrier on before the worker can read
+    if (!MtSubmit(g_asMWork, NULL, NULL)) { SatbEnd(); k.workRefused++; AsFinish(AS_LAST_REFUSED); return; }
     k.workRuns++;
 }
 // loop-back end of frame (g_mtOnLeave): cuts only while the post-pump hook has not fired
@@ -312,7 +333,8 @@ static void __cdecl AsSimEnter() {
     Ts3nAutShadow& k = ts3native_autshadow;
     if (!k.icRegistered) AsRegisterIcs();
     AsLgTick();
-    if (g_asRun != AS_RUN_IDLE && g_asRunEpoch != g_asEpoch && g_asLast == AS_LAST_OK) {
+    const bool satbAct = g_satbMode == SATB_ACT && g_satbLive;  // the worker reads the cut through the log: no stop, no wait
+    if (g_asRun != AS_RUN_IDLE && g_asRunEpoch != g_asEpoch && g_asLast == AS_LAST_OK && !satbAct) {
         InterlockedExchange(&g_asStop, 1);
         k.epochDrops++;
         g_asLast = AS_LAST_EPOCH;
@@ -323,6 +345,11 @@ static void __cdecl AsSimEnter() {
         AsMax(k.windowMaxUs, us);
         // WindowWaitUs > 0 (shadow tests only): the sim waits here, before any script work of the frame, for the job to end.
         // mono-cost4 IP: window 6.5 us average (no limiter sleep), the worker never entered a job (overrunIdle 953 of 953).
+        if (satbAct) {
+            if (g_mtBusy) k.satbConc++;  // the job runs on while this tick's script runs
+            InterlockedExchange(&g_asRun, AS_RUN_WAIT);
+            return;
+        }
         if (g_mtBusy && g_asWaitUs > 0) {
             LARGE_INTEGER w0;
             QueryPerformanceCounter(&w0);
@@ -339,6 +366,11 @@ static void __cdecl AsSimEnter() {
             if (g_asLast == AS_LAST_OK) g_asLast = AS_LAST_STOPPED;
         }
         InterlockedExchange(&g_asRun, AS_RUN_WAIT);
+        // probe (S0): the stores this tick's script makes in one job length from here are what a concurrent job would log
+        if (g_satbMode == SATB_PROBE) {
+            const LONG runs = k.workRuns, avg = runs ? k.workUs / runs : 0;
+            SatbBegin(g_mtWorkerTid, g_mtBusy ? avg : (g_asLastJobUs ? g_asLastJobUs : avg));
+        }
     }
 }
 
@@ -605,6 +637,17 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     }
     g_asMode = slotStub ? (mode < 0 || mode > 2 ? 0 : mode) : -1;
     k.mode = g_asMode;
+    // docs/206 §7: Satb=1 probe (S0 store counts in one job length of the next tick, no concurrency), 2 act (the worker runs
+    // concurrently with the next tick and reads the cut through the log); needs Mode >= 1 and the worker (default 0)
+    const int satb = ini ? GetPrivateProfileIntW(L"AutShadow", L"Satb", 0, ini) : 0;
+    if (satb > 0 && slotStub && g_asMode >= 1) {
+        g_satbRtSwapped = SatbInstallRt();
+        const int m = SatbInstall(satb);
+        Log("%s autshadow satb: Satb=%d -> mode %d (%s), %d runtime icall entries wrapped, %d EA ICs with byref/array arguments checked, %d cold-path detours (act)",
+            m > 0 && g_satbRtSwapped > 0 ? "OK  " : "FAIL", satb, m, m == SATB_ACT ? "act: concurrent worker, read redirect" :
+            m == SATB_PROBE ? "probe: store counts, no concurrency" : "off", g_satbRtSwapped, g_satbIcMapped, g_satbColdN);
+    }
+    g_satbWorkerBusy = AsSatbBusy;
     if (!slotStub) return;
     g_mtOnEnter = AsSimEnter;
     g_mtOnLeave = AsSimLeaveLoop;
