@@ -5177,3 +5177,15 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-398-3 | 206 §2.5 | At least one managed callback (route event 57/58 or SACS event) fires in most native spans (`0xD81A41`..`0xD81CF5`) on BP and IP, so a stop-on-callback window is far shorter than the span | callbacks verified to exist; frequency not measured | probe: managed entries per span | >= 1 in most spans | most spans have none | inferred |
 | I-398-4 | 206 §3.3 | Log-then-store on the sim thread and load-then-check on the worker give the worker cut-time values under x86 TSO (single writer, entry value written before its key) | x86 ordering rules | ts3native concurrent fixture; Mode R with Satb=1 | A1-A3 0 | any A1-A3 the audit ties to a logged word | inferred |
 | I-398-5 | 206 §3.4 | The copy-on-first-write barrier costs ~1-2.5 ms/s at Sample=1 (stores 2.4% of mint handler samples, ~35-55k sim stores/s while jobs run, a third first writes) | mint-opcodes.csv handler samples; mono-cost6 request rate x4 | S0 store-rate probe | first-write words <= ~20k a job, modelled cost <= ~3 ms/s | > ~5 ms/s | inferred |
+
+## 399. Satb copy on first write: barrier, redirect, offline proof (2026-10-30, docs/206 §7, ts3native 0.36.125)
+
+| ID | Doc | Claim | Basis | Tag |
+|---|---|---|---|---|
+| I-399-1 | 206 §7.1 | 37 store opcodes in 26 mint handlers write heap/static/frame memory; 41 load opcodes in 28 handlers plus `con.callvirt`/`con.boxcallvirt`, `getchr`, `strlen` read it; no superinstruction stores to the heap; 13 superinstructions load | capstone over the Steam exe, docs/data/satb-handlers.csv | verified |
+| I-399-2 | 206 §7.1 | EA's peephole `0xE5C660` replaces only a run's first opcode word (`0xE5C8F0`), so dispatching the base sequence's first opcode at the same ip is equivalent | disassembly; monohost act run with de-fused superinstructions bit-exact | verified |
+| I-399-3 | 206 §7.1 | Frame arena chunks are GC heap objects from one shared unlocked pool; primitive statics live in the domain mempool | `0xD718A0` refill, `0xEA1E30` static data | verified |
+| I-399-4 | 206 §7.1 | `GC_all_interior_pointers` is 1, so a word address pushed as a root keeps its object alive | `[0x11949B4]` and its only writer `0xE4E1D5` | verified |
+| I-399-5 | 206 §7.4 | With `Satb=2` the worker scores the cut bit-exactly while another thread mutates the world it reads with every store kind and the runtime writers and collects | monohost AS-satb-exact 6,000 of 6,000, negative control A2 ~2,000 | verified (offline) |
+| I-399-6 | 206 §7.2 | EA IC bodies write managed memory only through their pointer arguments and the hidden struct-return slot (mint's eval stack); native field writes go through `0xE69820` | docs/206 §2.2 item 5, docs/118 D11 | inferred |
+| I-399-7 | 206 §7.5 | The game's sim pays ~4 ns per store, ~6 ns per first-written word and ~9 ns per load while a job runs | monohost bench (noisy); S0 probe gives the counts | inferred |

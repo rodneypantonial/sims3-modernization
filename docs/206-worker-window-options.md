@@ -1,6 +1,6 @@
 # 206. Worker window options: where the `[AutShadow]` worker can run
 
-Written 2026-10-30. Static analysis and offline tools only: no game run, no queue. It answers the go-live finding of docs/122 §14.20 (commit f24fcd58): the worker reads managed state in place, which is allowed only in the quiescent gap between a `MonoScriptHost_Simulate` iteration's sim pump and the next iteration's first script stage. That gap is 8.4-10.2 us on average (max 45-56 us), while a worker job takes 3.3-4.6 ms (BP/IP) [measured, mono-cost11]. The post-to-resume span is a whole tick (~26-32 ms), but tick t+1's script tasks write managed objects the worker reads. Rodney asked for three options, each with a verdict, numbers, cost, exactness and risks, and one recommendation.
+Written 2026-10-30. Static analysis and offline tools only: no game run, no queue. **Option 2b built 2026-10-30 (ts3native 0.36.125, `[AutShadow] Satb`, off): §7; S0 probe queue `satb-s0.json` not run.** It answers the go-live finding of docs/122 §14.20 (commit f24fcd58): the worker reads managed state in place, which is allowed only in the quiescent gap between a `MonoScriptHost_Simulate` iteration's sim pump and the next iteration's first script stage. That gap is 8.4-10.2 us on average (max 45-56 us), while a worker job takes 3.3-4.6 ms (BP/IP) [measured, mono-cost11]. The post-to-resume span is a whole tick (~26-32 ms), but tick t+1's script tasks write managed objects the worker reads. Rodney asked for three options, each with a verdict, numbers, cost, exactness and risks, and one recommendation.
 
 Inputs: docs/124 (§2 timeline, §3.4, §14; there is no §15/§16 on master yet, docs/122 §14.20-§14.21 point at a planned §15), docs/122 §14.20-§14.21, docs/123 (world image), docs/121, docs/126, docs/127 (closures), docs/131 (glue race set), docs/41 and docs/36 (frame and sim loop), docs/82 and docs/143 (locomotion), docs/22 (animation), docs/61 and docs/73 (events), docs/160 and `probe-out/queue/simbudget-v024-report.txt` (sim budget, v0.2.4 release, 2026-10-29), docs/57, docs/198 and docs/30 (GC), docs/130 and `docs/data/mint-opcodes.csv` (interpreter). New tool: `tools/worker-read-set.ts` -> `docs/data/worker-read-set.csv`. Disassembly with capstone over the Steam 1.67 `TS3W.exe` copy in `game-copy/bin`; managed code from the decompiled class library in `game-copy/decompiled` (read, not copied).
 
@@ -199,3 +199,68 @@ Option 1 is not worth building; a single probe counting managed entries per nati
 | I-398-3 | At least one managed callback (route event 57/58 or SACS event) fires in most native spans on BP/IP | inferred |
 | I-398-4 | Log-then-store on the sim and load-then-check on the worker give cut values under x86 TSO | inferred |
 | I-398-5 | 2b barrier cost ~1-2.5 ms/s at Sample=1 (stores 2.4% of handler samples, ~35-55k stores/s while a job runs) | inferred, S0 probe |
+
+## 7. Implementation (ts3native 0.36.125, `[AutShadow] Satb`, built and proven offline, not run in game)
+
+Rodney approved 2b on 2026-10-30. Code: `native/ts3native/satb.cpp` (included by `autshadow.cpp`; monohost gets it the same way), the flow in `autshadow-run.cpp`, the guard-thunk IC check in `autshadow.cpp` `AsGuardEntry`, the GC root push hook `g_mtPushExtra` in `monothread.cpp`. Handler facts: `docs/data/satb-handlers.csv` (130 rows, every one from the disassembly) [verified]. Ledger docs/51 §399. Everything is off by default (`Satb=0`).
+
+### 7.1 Facts the design had to change [verified, docs/data/satb-handlers.csv]
+
+| docs/206 §3 said | Found | Consequence |
+|---|---|---|
+| 35 store opcodes in 24 handlers | 37 in 26: `strmfld`/`strmfld.vt` (0x64/0x65) were missing | both wrapped |
+| 42 loads in 29 handlers | 41 in 28 (ldfld 11/9, ldrmfld 2/2, ldsfld 4/4, ldind 11/10, ldobj, ldelem 11/1, ldelem.any.vt); plus hidden loads in `con.callvirt`/`con.boxcallvirt` (0xED/0xEE: the `this` slot holds an address), `getchr`/`strlen` (strings are written in place by `InternalStrcpy`) | all redirected; `con.callvirt` is emulated up to the callvirt join `0xE54ABF` |
+| a page bitmap of the Boehm heap marks shared memory | the interpreter's frame arena chunks are GC objects (`0xD718A0`, `GC_malloc_explicitly_typed`) from one shared, unlocked pool; primitive statics live in the domain mempool (not a heap section) | no address range separates shared from private: the barrier logs every word a store writes, except the sim's own stack and current arena chain (`SatbSimPrivate`, a cost filter); a chunk the worker takes during a job (it may hold log entries from the sim's earlier use) is excluded on the worker side (`SatbGrowWrap` on P3's grow slot `g_mtTramp[13]`) |
+| objects freed during the job could be reused | `GC_all_interior_pointers` = 1 (`[0x11949B4]`) | the used log entries (word address + old value) are pushed as roots at every stopped mark: logged words' objects and old pointers stay alive until the job ends |
+| superinstructions need their own load handlers | EA's peephole writes only the first word (`0xE5C8F0`); operands and later words stay in place | on the worker a load superinstruction (13) dispatches its base sequence's first opcode at the same ip |
+| GC headers are outside the sections | (unchanged) | the GC never writes cut-reachable words |
+
+### 7.2 What runs where
+
+| Path | Sim thread (barrier) | Worker (redirect) |
+|---|---|---|
+| mint store opcodes (37) | stub: decode target and size (`SatbStoreRange`), log each word not yet logged, then the game's handler | scalar kinds emulated: a word the sim logged takes the worker's bytes in its log entry (the worker's view; the sim's memory keeps the sim's value), other words live, then a re-check (closes the race with a concurrent first write); vt/blk/ref kinds with a logged word: skipped, object aborted, job stopped |
+| mint load opcodes (41 + 0xED/0xEE + getchr/strlen) | thread test, then the game's handler (counted in `satbLoads`) | emulated: live bytes, compiler barrier, then each logged word's value; x87 `fld`/`fstp` for r4/r8 as the handlers do; `stackval_from_data` `0xE521A0` for typed cases; null / out-of-range / class-init / thread-static paths go to the game's handler |
+| load superinstructions (13) | game's handler | base sequence |
+| mono runtime icalls (static table `0x10B5838`, 45 entries, patched before Mono resolves them) | writers log the destination range (Array.Clear/FastCopy/SetValue, Buffer.BlockCopy/SetByte, String.InternalStrcpy x4/InternalCopyTo, Interlocked.*, InitializeArray, Marshal.Write*); unsized writers (MonoField.SetValue, Marshal.copy_from_unmanaged, PtrToStructure) stop the worker first | readers patched from the log after the copy (FastCopy, Clone, BlockCopy, GetGenericValue, InternalStrcpy, CopyTo); GetValue, MemberwiseClone, MonoField.GetValue: the object gives up on a logged word |
+| EA field store `0xE69820` (`*(arg2) = arg3`) | logs the word | a logged word goes into the entry |
+| EA ICs with byref/array parameters (180, `native/ts3native/satb-ics.h` from `tools/satb-ic-classes.ts`) | an argument dword pointing outside the sim's stack/arena = the body may write shared memory with an unknown size: stop the worker first | answered from snapshot rows as before (docs/122) |
+
+Unknown sizes, a full log (65,534 words) and single stores over 1,024 words: the sim sets the stop flag and waits for the worker to leave (`SatbSimWait`, 100 ms cap, then the job is dropped as stale) before the write lands. The run ends `STOPPED`, so ts3fixes' KeepPartial keeps exactly the objects finished before the stop. The worker never reads a word whose cut value was lost.
+
+### 7.3 Modes and flow
+
+- **`Satb=1` probe (S0).** No concurrency: the worker runs in the window as in mono-cost13 (`WindowWaitUs`). At the window close the store stubs go in for the rest of the tick; a high-resolution timer thread snapshots the counts one job length (the last job's run time) after the span start (`satbJob*`), the whole tick is counted too (`satbStores`, `satbWords`). The worker's own stores and loads are never counted. Read with `mono-cost-report.ts`: "Satb probe per job span" and the go-live model line with the §5 verdict.
+- **`Satb=2` act.** `AsSimLeave` (cut site 2): cut, reference, `SatbBegin` (epochs move on, stubs in, IC check on), submit. `AsSimEnter` (next Simulate entry): no wait, no stop, no epoch drop; the job keeps running while the sim runs the tick (`satbConc`). The worker's job hook swaps the stubs back at its end (the sim pays the barrier only while the job runs); the next end of frame after that finishes the run (`SatbEnd`, roots off). A job still running after 8 ends of frame gets the stop flag. Any Satb event (stop-and-wait, give-up, conflict that could not be emulated) turns `AS_LAST_OK` into `AS_LAST_STOPPED`.
+- Jump-table entries are checked against the game's handlers at install (`kSatbOps`); another hook on any of them makes Satb refuse (`satbMode` -1).
+
+### 7.4 Offline proof (monohost, `MONOHOST_SATB=1`, 2026-10-30) [measured]
+
+| Check | Result |
+|---|---|
+| ts3native selftest `TestSatbLog` | first values kept, partial words merged, overflow at 65,534, 8/16-bit epoch wraps; writer (log, then store) vs reader (load, then merge) 4 M stores, ~1 M reads, 0 wrong |
+| `AS-satb-exact` (act): the worker scores `SatbWorld` (every field/static/array/byref/ldobj/remoting/collection read, plus List copy, Clone, Array.Copy, BlockCopy) while the main ("sim") thread mutates it with every store kind and the runtime writers and collects every 8 mutations | 120 of 120 jobs concurrent, ~7,000 mutations during jobs, **A0 6,000 of 6,000 bit-equal to the reference at the cut, A1-A3 0**, ~1.5 M log hits, ~0.46 M worker copy fixes, 0 give-ups, 6,000 worker stores kept in log entries (NumberFormatInfo flags both threads write) |
+| `AS-satb-negative`: the same flow, no barrier | A2 ~2,000 of 2,000 (the test sees the writes) |
+| `AS-satb-overflow`: a 70,000-word write during a job | overflow 1, the sim waited once, A5, A1-A3 0 |
+| `AS-satb-probe`: 20 jobs in the window, then the next tick | 20 spans timed, ~550 stores / ~370 words per span, 0 worker redirects, A1-A3 0 |
+| G-A2, M5 and the rest of the host selftest | 42 of 42 PASS (the host harness had drifted from ts3native; fixed in the same commit) |
+
+### 7.5 Cost [measured, monohost, best of 20, other load on the machine]
+
+Sim thread with a span on: 4.9-8.5 ns per store at ~18% first writes, ~5-18 ns per load through the thread test (noisy). The report models `stores x 4 + words x 6 + loads x 9 ns` per job span plus half a job per unlogged event, times the go-live cut rate (`metaTicks`/s). The game numbers come from the S0 probe.
+
+### 7.6 Next steps and gates
+
+1. **Queue `satb-s0.json`** (BP + IP, 2 x 10 min, asi `game-copy/ts3native.asi.satb1`, ts3fixes package mc13): `node tools/harness/queue.ts tools/harness/queues/satb-s0.json`, then `node tools/harness/mono-cost-report.ts --tag satb-s0`. Gate (§5): <= 3 ms/s and <= 20k words a job; stop rule > 5 ms/s or a log > 4 MB (then no act queue). Also read `satbIcShared` and `satbRtWaits` per span: each is a stop-and-wait in act mode.
+2. **Only after S0 PASS:** an act queue (`satb-r1`, not written yet on purpose): mono-cost13 keys with `Satb=2`, `WindowWaitUs=0`; gates A1-A3 = 0 on BP and IP, `satbWGiveUp` and `satbStale` small (they are fallbacks, not errors), two clean runs per world (crash rule), then docs/124 S2-S6.
+3. **Audit mode: not built.** A read-record audit (worker records its reads, checks them against the log and live memory at the job end) was tried and gives false positives from the worker's own memory: objects it allocates and drops during the job (a concurrent sim collection reuses them), its own frame arena and words it writes after reading. A sound audit (here or with the docs/123 world image) needs the worker's allocations recorded (a post-call hook on the P3 lock stubs for the allocation entries) [design]; until then Mode R (`Satb=2`, A1-A3) is the gate.
+4. **Races (S4):** §8.
+
+### 7.7 Risks
+
+1. An unlisted native writer into managed memory (a runtime icall or EA body not in §7.2): wrong worker reads; Mode R A1-A3 would show it, the barrier would not.
+2. Concurrent interpretation makes docs/131's open glue races live (§8).
+3. Worker-side native reads not redirected: mono string icalls that scan chars (`InternalIndexOf` and friends) on a StringBuilder buffer the sim rewrites in the same job; `ValueType.InternalEquals`/`GetHashCode` (boxes are immutable unless written through `unbox` + store, which the barrier logs).
+4. Interlocked 64-bit icalls run under a critical section, not a lock prefix (not atomic against the 32-bit ones) [verified]; harmless today (no managed thread pairs), a note for the M6 worker.
+5. The callvirt inline cache is written with two plain stores (`0xE54B1D`, `0xE54B22`); a concurrent reader can see the new class with the old target (§8).
+6. Probe accuracy: the span starts at the Simulate entry after the window, which is where a concurrent job would also begin to overlap the sim's script; the job length used is the worker's own run time.
