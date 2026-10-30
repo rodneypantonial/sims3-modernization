@@ -256,7 +256,7 @@ export const AL = { eligible: 0, posted: 1, consumed: 2, dry: 3, notPosted: 4, w
   lot: 11, actor: 12, state: 13, interrupted: 14, destroyed: 15, notInReq: 16, invalid: 17, stale: 18, ident: 19, acb: 20, late: 21, objConsumed: 22,
   band1: 23, bandPairs: 24, offList: 25, band2: 26, band3: 27, bandFull: 28, whyCount: 29, whyMargin: 30, drift0: 31, dryTop10: 36, dryTop1: 37,
   drySimMis: 38, applyUs: 39, waitTicks: 40, verifyOff: 41, candidates: 42, head: 43, dryMissStale: 44, dryMissBand: 45, guardOff: 46,
-  verifyRuns: 47, verifyTop1: 48, verifyTop10: 49, filterDiff: 50, other: 51, dryOffList: 52, dryMissOther: 53 } as const;
+  verifyRuns: 47, verifyTop1: 48, verifyTop10: 49, filterDiff: 50, other: 51, dryOffList: 52, dryMissOther: 53, c2Rehomed: 54, dryTop1Tie: 55 } as const;
 export function liveLines(N: Input['native'], secs: number): string[] {
   const al = d1(N, 'al'), as = N?.after?.autshadow;
   if (!al) return ['- go-live: n/a (no al counters)'];
@@ -281,9 +281,10 @@ export function liveLines(N: Input['native'], secs: number): string[] {
   if ((as?.alOn ?? 0) & 2) {
     const n = v('dry');
     L.push(`- G7 dry apply [measured]: ${n} searches compared: top-10 set equal ${pc(v('dryTop10'), n)}, top 1 equal ${pc(v('dryTop1'), n)} ` +
-      `(gate >= 99% / >= 99.5%); game queue replay mismatches ${v('drySimMis')} (must be 0); missed top-10 pairs by cause: worker failed Test ` +
+      `(up to ties at the top score; ${v('dryTop1Tie')} equal only by a tie) (gate >= 99% / >= 99.5%); game queue replay mismatches ${v('drySimMis')} ` +
+      `(must be 0; C2 calls kept across a B13 yield ${v('c2Rehomed')}); missed top-10 pairs by cause: worker failed Test ` +
       `(stale reject) ${v('dryMissStale')}, ranked below the bands ${v('dryMissBand')}, other ${v('dryMissOther')}; off-list C1 calls ${v('dryOffList')} ` +
-      `(dry-diff records in autshadow.jsonl)`);
+      `(dry-diff / dry-sim-mis records in autshadow.jsonl)`);
   }
   return L;
 }
@@ -484,13 +485,14 @@ function selfCheck() {
   {  // docs/124 §17 go-live lines from the v20 al[] slots (deltas after - before)
     const al0 = Array(56).fill(0), al1 = Array(56).fill(0);
     Object.assign(al1, { [AL.eligible]: 100, [AL.posted]: 90, [AL.dry]: 80, [AL.wait]: 4, [AL.epoch]: 6, [AL.objConsumed]: 30, [AL.stale]: 10,
-      [AL.dryTop10]: 79, [AL.dryTop1]: 80, [AL.dryMissBand]: 1, [AL.waitTicks]: 180 });
+      [AL.dryTop10]: 79, [AL.dryTop1]: 80, [AL.dryTop1Tie]: 3, [AL.c2Rehomed]: 7, [AL.dryMissBand]: 1, [AL.waitTicks]: 180 });
     const nat = { before: { autshadow: { version: 20, alOn: 3, al: al0 } }, after: { autshadow: { version: 20, alOn: 3, al: al1, alVerify: 2 } } };
     const lv = liveLines(nat, 600).join('\n');
     assert.match(lv, /go-live \(Dry, G7\) \[measured\]: 100 eligible searches .* used 80 \(88\.9%\); fell back 10: not ready in MaxWait 4/);
     assert.match(lv, /wait 2\.0 ticks a search/);
     assert.match(lv, /consumed 75\.0%/);
-    assert.match(lv, /G7 dry apply \[measured\]: 80 searches compared: top-10 set equal 98\.8%, top 1 equal 100\.0%/);
+    assert.match(lv, /G7 dry apply \[measured\]: 80 searches compared: top-10 set equal 98\.8%, top 1 equal 100\.0% \(up to ties at the top score; 3 equal only by a tie\)/);
+    assert.match(lv, /replay mismatches 0 \(must be 0; C2 calls kept across a B13 yield 7\)/);
     assert.match(liveLines({ after: { autshadow: { version: 20 } } }, 600).join(''), /go-live: n\/a/);
   }
   // absent counters print n/a, never a number; no worker = no stop-rule line

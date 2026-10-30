@@ -45,12 +45,12 @@ namespace Ts3Fixes
             kSBandFull = 28, kSWhyCount = 29, kSWhyMargin = 30, kSDrift0 = 31 /* 31-35: drift bins */, kSDryTop10 = 36, kSDryTop1 = 37,
             kSDrySimMis = 38, kSApplyUs = 39, kSWaitTicks = 40, kSVerifyOff = 41, kSCandidates = 42, kSDropHead = 43,
             kSDryMissStale = 44, kSDryMissBand = 45, kSGuardOff = 46, kSVerifyRuns = 47, kSVerifyTop1 = 48, kSVerifyTop10 = 49,
-            kSPairsFilterDiff = 50, kSDropOther = 51, kSDryOffList = 52, kSDryMissOther = 53;
+            kSPairsFilterDiff = 50, kSDropOther = 51, kSDryOffList = 52, kSDryMissOther = 53, kSC2Rehomed = 54, kSDryTop1Tie = 55;
         const int kLiveMaxLogPerReason = 20, kDryMaxLog = 50;
 
         public sealed class LiveSearch
         {
-            public bool InUse, Ready, Ok, Abandoned, Dry, Late;
+            public bool InUse, Ready, Ok, Abandoned, Dry, Late, Active;  // Active: its game B13 or bands run (may be parked in a B13 yield)
             public int Id, LastRun, Objs, Pairs, CutEpoch, CutFrame, PostFrame, ReadyFrame, ResumeFrame;
             public AutonomyT Aut;
             public Sim Actor;
@@ -110,6 +110,23 @@ namespace Ts3Fixes
 
         static readonly LiveSearch[] sLive = new LiveSearch[8];
         static LiveSearch sLiveCur;     // the search whose game B13 runs now with the consumer on (sim thread)
+        static int sLiveActive;         // searches with Active set
+
+        // the active search of this autonomy: sLiveCur, else the short list (a B13 that yielded lost sLiveCur to another
+        // search; its later C2 / B14 calls still belong to it)
+        static LiveSearch LiveOf(object aut)
+        {
+            LiveSearch L = sLiveCur;
+            if (L != null && (object)L.Aut == aut) return L;
+            if (sLiveActive == 0) return null;
+            for (int i = 0; i < sLive.Length; i++)
+            {
+                L = sLive[i];
+                if (L != null && L.Active && (object)L.Aut == aut) return L;
+            }
+            return null;
+        }
+        static void LiveActive(LiveSearch L, bool on) { if (L.Active != on) { L.Active = on; sLiveActive += on ? 1 : -1; } }
         static bool sLiveMode, sLiveOff, sB14Ok, sLiveGuardOk;
         static int sLiveTopN = 10, sLiveBands = 3, sLiveMaxWait = 3;
         static float sLiveMargin;
@@ -197,6 +214,7 @@ namespace Ts3Fixes
             L.ObjIndex.Clear(); L.PairIndex.Clear(); L.OtherId.Clear();
             L.Aut = null; L.Actor = null; L.LotCur = L.LotHome = null; L.Household = L.Role = L.Occ = L.Job = null; L.Career = null;
             L.Ready = L.Ok = L.Abandoned = L.Late = false; L.EvN = 0; L.Objs = L.Pairs = 0;
+            LiveActive(L, false);
             L.InUse = false;
         }
         static void LiveAbandon(LiveSearch L) { if (L.Ready) LiveRelease(L); else L.Abandoned = true; }
@@ -306,6 +324,7 @@ namespace Ts3Fixes
             AutLiveCore.Heap before = L.Dry ? Snapshot(L, bs) : null;
             L.ResumeFrame = AutShadowNative.Config(19);
             sLiveCur = L;
+            LiveActive(L, true);  // cleared by LiveRelease
             int r;
             try
             {
@@ -437,6 +456,9 @@ namespace Ts3Fixes
             if (p >= 0) { L.Live[p] = s; L.LiveHas[p] = true; }
             if (L.Dry)
             {
+                // AlwaysChooseBest pairs go to BestScores' side list, never the queue [verified, decompiled BestScores.Add]
+                InteractionTuning tun = iop != null ? iop.Tuning : null;
+                if (tun != null && tun.AlwaysChooseBest) return;
                 int id = p;
                 if (p < 0)
                 {
@@ -499,6 +521,14 @@ namespace Ts3Fixes
             return x;
         }
 
+        // [[id,score],...] in slot order
+        static StringBuilder Entries(StringBuilder s, AutLiveCore.Heap h)
+        {
+            s.Append('[');
+            for (int i = 0; i < h.N; i++) s.Append(i > 0 ? ",[" : "[").Append(h.Id[i]).Append(',').Append(h.S[i].ToString("R")).Append(']');
+            return s.Append(']');
+        }
+
         static void DryCompare(LiveSearch L, BestScores bs, AutLiveCore.Heap before)
         {
             AutLiveCore.Heap game = Snapshot(L, bs), van = Copy(before), pred = Copy(before);
@@ -523,17 +553,35 @@ namespace Ts3Fixes
             if (fired > 0) LiveStat(L.Bands.LastWhy == 1 ? kSWhyCount : kSWhyMargin);  // the last band's rule
             LiveStat(kSDrift0 + AutLiveCore.DriftBin(L.Bands.DriftMax));
             AutShadowNative.LiveStat(kSDryOffList, offList);
-            if (!van.SameSet(game)) LiveStat(kSDrySimMis);
-            bool top10 = pred.SameSet(game), top1 = pred.TopId() == game.TopId();
+            if (!van.SameSet(game))
+            {
+                LiveStat(kSDrySimMis);
+                if (sDryLogged < kDryMaxLog)
+                {
+                    sDryLogged++;
+                    StringBuilder m = new StringBuilder(512);
+                    m.Append("{\"t\":\"dry-sim-mis\",\"req\":").Append(L.Id).Append(",\"events\":").Append(L.EvN).Append(",\"before\":");
+                    Entries(m, before).Append(",\"van\":");
+                    Entries(m, van).Append(",\"game\":");
+                    Entries(m, game).Append('}');
+                    AutShadowNative.Log(m.ToString());
+                }
+            }
+            // top 1 up to ties: same top score and the game's top entry among ours at that score (which of several equal tops
+            // sits first in slot order is heap order, not a different pick) [inferred: the choice weighs entries by score only]
+            bool top10 = pred.SameSet(game), top1 = pred.SameTop(game);
             if (top10) LiveStat(kSDryTop10);
             if (top1) LiveStat(kSDryTop1);
+            if (top1 && pred.TopId() != game.TopId()) LiveStat(kSDryTop1Tie);
             if (top10 && top1) return;
             StringBuilder s = sDryLogged < kDryMaxLog ? new StringBuilder(512) : null;
             if (s != null)
             {
                 sDryLogged++;
                 s.Append("{\"t\":\"dry-diff\",\"req\":").Append(L.Id).Append(",\"actor\":").Append(L.Actor.ObjectId.Value)
-                 .Append(",\"top1\":").Append(top1 ? 1 : 0).Append(",\"drift\":").Append(L.Bands.DriftMax.ToString("R"))
+                 .Append(",\"top1\":").Append(top1 ? 1 : 0).Append(",\"predTop\":[").Append(pred.TopId()).Append(',').Append(pred.TopScore().ToString("R"))
+                 .Append("],\"gameTop\":[").Append(game.TopId()).Append(',').Append(game.TopScore().ToString("R"))
+                 .Append("],\"ties\":").Append(game.CountAt(game.TopScore())).Append(",\"drift\":").Append(L.Bands.DriftMax.ToString("R"))
                  .Append(",\"bands\":").Append(fired).Append(",\"miss\":[");
             }
             bool first = true;
@@ -586,8 +634,8 @@ namespace Ts3Fixes
         {
             public void B14Hook(IMetaObject m, CommodityKind c)
             {
-                LiveSearch L = sLiveCur;
-                if (L == null || (object)this != (object)L.Aut) { B14Orig(m, c); return; }
+                LiveSearch L = LiveOf(this);
+                if (L == null) { B14Orig(m, c); return; }
                 LiveB14(L, (AutonomyT)(object)this, m, c, this);
             }
             public void B14Orig(IMetaObject m, CommodityKind c) { } // receives Autonomy.ScoreInteractionsForMetaObject's original header
