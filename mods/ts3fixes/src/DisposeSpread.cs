@@ -167,7 +167,9 @@ namespace Ts3Fixes
                 try { PreferredServiceSweep(); } catch (Exception) { } // preferredservice (EaFixes.cs)
                 try { FirePitChairSweep(); } catch (Exception) { } // firepitchair (EaFixes.cs)
                 try { DeadRefSavePass(); } catch (Exception) { } // deadrefsweep: cheap final pass, the rest is spread hourly (DeadRefs.cs)
-                return SaveOrig(synchronous, forceUseSaveName, forceSaveAs);
+                bool saved = SaveOrig(synchronous, forceUseSaveName, forceSaveAs);
+                try { PlayedSyncKey(); } catch (Exception) { } // Save As: the played-household sidecar follows the new name (PlayedHouseholds.cs)
+                return saved;
             }
             public bool SaveOrig(bool synchronous, bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGame(bool, bool, bool)
         }

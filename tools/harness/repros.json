@@ -41409,7 +41409,7 @@
     "bug": "Rotation play: households the player plays in turn count as \"outside the active household\" and would get the aggressive save cleanup (docs/14 §8.6)",
     "fix": "ts3fixes PlayedHouseholds.cs: persisted played-household set, lighter tier within kPlayedGenerations",
     "save": "MultiGen-Test-BP",
-    "note": "UNVERIFIED (built 2026-10-30, never run). switch_household @other / @previous rotates through two households; the played set must survive a save and reload (PlayedStore, [PersistableStatic]). Every cleanup action logs \"savecleanup: <part> tier=... hh=... played=... gen=... near=...\" in ts3native.log; the queue fails any tier=aggr line with near=1.",
+    "note": "UNVERIFIED (built 2026-10-30, never run). switch_household @other / @previous rotates through two households; the played set must survive a save and reload: it is read back from the sidecar file (Documents/Electronic Arts/The Sims 3/ts3native/played/<save>.txt, native played.cpp), never from the save. Every cleanup action logs \"savecleanup: <part> tier=... hh=... played=... gen=... near=...\" in ts3native.log; the queue fails any tier=aggr line with near=1.",
     "steps": [
       {
         "cmd": "patches",

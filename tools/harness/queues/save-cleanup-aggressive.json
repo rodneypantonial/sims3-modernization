@@ -42,7 +42,7 @@
     },
     {
       "id": "bp-multigen-rotation",
-      "note": "Rotation (10 min): repro bp-multigen-rotation on MultiGen-Test-BP. Pass: played_households 2 before and after the reload (the set is saved with the game), played_households_added >= 1, pass finishes, no ts3native.log line with tier=aggr and near=1 (logForbid: any aggressive action on a played household within kPlayedGenerations = FAIL), saves ok, no ScriptError",
+      "note": "Rotation (10 min): repro bp-multigen-rotation on MultiGen-Test-BP. Pass: played_households 2 before and after the reload, read back from the sidecar file, not the save (logRequire: native \"played: <key>: 2 households read\" after the reload, \"played: added hh=\", and the Save As copy \"played: N households copied from\"), played_households_added >= 1, pass finishes, no ts3native.log line with tier=aggr and near=1 (logForbid: any aggressive action on a played household within kPlayedGenerations = FAIL), saves ok, no ScriptError",
       "asi": "game-copy/ts3native.asi.rel020",
       "save": "MultiGen-Test-BP",
       "noiseCheck": false,
@@ -58,7 +58,12 @@
           "repro": "bp-multigen-rotation"
         }
       },
-      "timeoutMin": 30
+      "timeoutMin": 30,
+      "logRequire": {
+        "played: \\S+: 2 households read": 1,
+        "played: added hh=": 1,
+        "played: \\d+ households copied from": 1
+      }
     },
     {
       "id": "bp-multigen-ab",

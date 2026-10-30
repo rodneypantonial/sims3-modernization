@@ -89,6 +89,14 @@ namespace Ts3Fixes
             int[] c = PatchCounters();
             if (sCleanupWatch == null) sCleanupWatch = StopWatch.Create(StopWatch.TickStyles.Microseconds);
             bool aggr = AggressiveCleanupOn(), basic = aggr || SaveCleanupOn();
+            try { PlayedSyncKey(); } catch (Exception) { }
+            if (aggr && !sPlayedStoreReady)
+            {
+                // without the played-household store we cannot tell rotation households apart: aggressive parts stand down
+                aggr = false;
+                c[415]++;
+                DiagLine("savecleanup: aggressive tier off this pass: played-household store unavailable (ts3native / [UserDiag])");
+            }
             int cap = Instantiator.kSnapshotCap, keepNpc = Math.Max(0, Instantiator.kAggressiveSnapshotKeep);
             Dictionary<ResourceKey, object> owner = new Dictionary<ResourceKey, object>();
             Dictionary<ResourceKey, bool> shared = new Dictionary<ResourceKey, bool>();
@@ -317,6 +325,7 @@ namespace Ts3Fixes
                 case "cleanse":
                 {
                     string why = SpreadCleanupUnsafe();
+                    if (why == null && !sPlayedStoreReady) why = "played-household store unavailable";
                     if (why != null || !AggressiveCleanupOn()) return "cleanse: refused (" + (why ?? "switch off") + ")";
                     int n = 0;
                     sPlayedNear = BuildPlayedNear();
@@ -333,7 +342,7 @@ namespace Ts3Fixes
             int npcSnaps = 0, history = 0, buried = 0, cleanable = 0, outfits = 0, quietPairs = 0;
             Household active = Household.ActiveHousehold;
             sPlayedNear = BuildPlayedNear();
-            string played = "played households " + (PlayedStore.sPlayedHouseholds != null ? PlayedStore.sPlayedHouseholds.Count : -1)
+            string played = "played households " + sPlayed.Count + (sPlayedStoreReady ? " (store " + sPlayedKey + ")" : " (store unavailable: aggressive tier off)")
                 + ", Sims within " + Instantiator.kPlayedGenerations + " generations " + sPlayedNear.Count;
             foreach (SimDescription d in SnapshotHolderSims())
             {

@@ -30,6 +30,25 @@ namespace Ts3Fixes
             return Array.IndexOf(kDeadRemovableOutfits, category) >= 0;
         }
 
+        // Sidecar file key of the played-household store (native played.cpp, §8.6): the save's file name without folders,
+        // characters outside [A-Za-z0-9._-] as '_', at most 100; no save yet -> "unsaved_<world>" (memory only until saved).
+        public static string PlayedKey(string saveId, string world)
+        {
+            string s = saveId == null ? "" : saveId.Trim();
+            int slash = Math.Max(s.LastIndexOf('\\'), s.LastIndexOf('/'));
+            if (slash >= 0) s = s.Substring(slash + 1);
+            if (s.Length == 0) s = "unsaved_" + (string.IsNullOrEmpty(world) ? "world" : world);
+            char[] k = s.ToCharArray();
+            for (int i = 0; i < k.Length; i++)
+            {
+                char c = k[i];
+                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-')) k[i] = '_';
+            }
+            s = new string(k);
+            if (s[0] == '.') s = "_" + s.Substring(1);
+            return s.Length > 100 ? s.Substring(0, 100) : s;
+        }
+
         // Quiet long enough for the aggressive relationship rule: days since the last talk, or since the state began when
         // the pair never talked (WhenLastTalked unset). A clock that went back counts as not quiet.
         public static bool QuietFor(bool neverTalked, double daysSinceTalk, double daysInState, double quietDays)
