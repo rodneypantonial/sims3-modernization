@@ -68,6 +68,81 @@ namespace MonoHostTest
             return acc;
         }
 
+        // ---- docs/207 P0: per-method loops for the method compiler (MONOHOST_JIT). Each case calls one compile candidate
+        // (or a trivial twin pair for the switch cost) n times and returns a checksum that must not depend on the JIT.
+        // JitId/JitOut/JitSum are on the compile list; their *Plain twins (same bodies) never are.
+        public static int JitId(int x) { return x; }
+        public static int JitPlain(int x) { return x; }
+        public static int JitOut(int x) { return JitPlain(x) + 1; }
+        public static int JitOutPlain(int x) { return JitPlain(x) + 1; }
+        public static int JitSum(int[] a) { int s = 0; for (int i = 0; i < a.Length; i++) s += a[i] ^ i; return s; }
+        public static int JitSumPlain(int[] a) { int s = 0; for (int i = 0; i < a.Length; i++) s += a[i] ^ i; return s; }
+
+        static System.Collections.Generic.Dictionary<int, Shape> s_map;
+        static System.Collections.Generic.Dictionary<ulong, int> s_mapU;
+        static System.Collections.Generic.Dictionary<ObjectGuid, int> s_mapG;
+        static System.Collections.Generic.List<Shape> s_list;
+        static int[] s_arr;
+        static void JitSetup()
+        {
+            if (s_map != null) return;
+            s_map = new System.Collections.Generic.Dictionary<int, Shape>();
+            s_mapU = new System.Collections.Generic.Dictionary<ulong, int>();
+            s_mapG = new System.Collections.Generic.Dictionary<ObjectGuid, int>();
+            s_list = new System.Collections.Generic.List<Shape>();
+            s_arr = new int[64];
+            for (int i = 0; i < 256; i++)
+            {
+                Shape s;
+                if (i % 3 == 0) { Rect r = new Rect(); r.H = i + 1; s = r; } else s = new Sq();
+                s.W = i;
+                s_map[i * 7] = s;
+                s_mapU[(ulong)i * 0x100000001UL] = i;
+                s_mapG[new ObjectGuid((ulong)i * 977UL)] = i;
+                s_list.Add(s);
+                if (i < 64) s_arr[i] = i * 3;
+            }
+        }
+
+        public static int JitBench(int c, int n)
+        {
+            JitSetup();
+            int acc = 0;
+            Shape sh;
+            int v;
+            switch (c)
+            {
+                case 0: for (int r = 0; r < n; r++) if (s_map.TryGetValue((r & 255) * 7 + (r >> 8 & 1), out sh)) acc += sh.W; break;
+                case 1: for (int r = 0; r < n; r++) if (s_mapU.TryGetValue((ulong)(r & 511) * 0x100000001UL, out v)) acc += v; break;
+                case 2: for (int r = 0; r < n; r++) if (s_mapG.TryGetValue(new ObjectGuid((ulong)(r & 511) * 977UL), out v)) acc += v; break;
+                case 3: for (int r = 0; r < n; r += 256) foreach (Shape s in s_list) acc += s.W; break;
+                case 4: for (int r = 0; r < n; r++) acc += s_list[r & 255].W + s_list.Count; break;
+                case 5:
+                {
+                    System.Collections.Generic.List<int> l = new System.Collections.Generic.List<int>();
+                    for (int r = 0; r < n; r++) { if ((r & 127) == 0) l = new System.Collections.Generic.List<int>(); l.Add(r); acc += l.Count; }
+                    break;
+                }
+                case 6: for (int r = 0; r < n; r++) { object d = (DayOfWeek)(r % 7); if (d.Equals(DayOfWeek.Monday)) acc += 5; acc += d.GetHashCode(); } break;
+                case 7: for (int r = 0; r < n; r++) if (s_list[r & 255].GetType() == typeof(Rect)) acc += 3; break;
+                case 8: { int[] a = new int[1]; for (int r = 0; r < n; r++) { if ((r & 63) == 0) a = new int[1]; Array.Resize(ref a, (r & 63) + 1); acc += a.Length; } break; }
+                case 9: for (int r = 0; r < n; r++) acc += Array.IndexOf(s_arr, (r & 63) * 3); break;
+                case 10: { ObjectGuid g0 = new ObjectGuid(5UL); for (int r = 0; r < n; r++) if (new ObjectGuid((ulong)(r & 7)) != g0) acc++; break; }
+                case 11: for (int r = 0; r < n; r++) acc += (int)Sims3.SimIFace.CAS.CASUtils.CASAGSAvailabilityFlagsFromCASAgeGenderFlags((Sims3.SimIFace.CAS.CASAgeGenderFlags)(1 << (r & 15))); break;
+                case 12: for (int r = 0; r < n; r += 256) foreach (System.Collections.Generic.KeyValuePair<int, Shape> kv in s_map) acc += kv.Key; break;
+                case 13: for (int r = 0; r < n; r++) { int k = (r & 255) * 7; if (s_map.ContainsKey(k)) { s_map[k] = s_list[r & 255]; acc++; } } break;
+                case 14: for (int r = 0; r < n; r++) acc += JitId(r); break;
+                case 15: for (int r = 0; r < n; r++) acc += JitPlain(r); break;
+                case 16: for (int r = 0; r < n; r++) acc += JitOut(r); break;
+                case 17: for (int r = 0; r < n; r++) acc += JitOutPlain(r); break;
+                case 18: for (int r = 0; r < n; r += 64) acc += JitSum(s_arr); break;
+                case 19: for (int r = 0; r < n; r += 64) acc += JitSumPlain(s_arr); break;
+                case 20: for (int r = 0; r < n; r++) acc += r; break;  // loop alone (subtracted per call)
+                default: return -1;
+            }
+            return acc;
+        }
+
         // ---- M1.4: a graph kept alive only through a GC handle ----
         static Node Build(int n, int seed)
         {

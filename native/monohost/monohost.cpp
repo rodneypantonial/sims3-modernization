@@ -12,6 +12,7 @@
 // It also runs the M2 stubs (docs/119 §12; "m13 <hostdata> m2" for the sweep alone) and the M5 proof (docs/120 §8: the
 // unchanged ts3native [MonoThread] code with a worker; both threads interpreting at once, docs/120 §9).
 // docs/139 (env, selftest mode): MONOHOST_MINT=count|threaded|nocheck, MONOHOST_MINTFUSE=sub, MONOHOST_MINTBENCH=<n>.
+// docs/207 §7 (env, selftest mode): MONOHOST_JIT=off|dump|on|verify method compiler prototype (monohost-jit.cpp).
 // Never point it at the installed game: the exe is only mapped, but keep EA files out of git (copy under game-copy/).
 #include <windows.h>
 #include <stdio.h>
@@ -68,7 +69,7 @@ static int RunChild() {
     }
     ResumeThread(pi.hThread);
     DWORD rc = 2;
-    if (WaitForSingleObject(pi.hProcess, 120000) == WAIT_TIMEOUT) {  // fail fast: init takes seconds
+    if (WaitForSingleObject(pi.hProcess, GetEnvironmentVariableA("MONOHOST_JIT", NULL, 0) ? 900000 : 120000) == WAIT_TIMEOUT) {  // fail fast: init takes seconds
         printf("child timed out after 120 s\n");
         TerminateProcess(pi.hProcess, 4);
     }
@@ -1010,6 +1011,11 @@ static bool Write(void* addr, const void* bytes, size_t n) {
     FlushInstructionCache(GetCurrentProcess(), addr, n);
     return true;
 }
+// ts3native pieces the included files call (monothread-m5 arena guard detours, autshadow FPU state, locowin shims): host no-ops
+static void* InstallDetour(const char*, DWORD, const u8*, size_t, void*) { return NULL; }
+static unsigned short GetX87() { unsigned short cw; __asm { fnstcw cw } return cw; }
+static void SetX87(unsigned short cw) { __asm { fldcw cw } }
+static void (*const kHxShims[7])() = {NULL};
 #include "../ts3native/simloop.cpp"  // the per-iteration hook ApplyMonoThread adds (the host never runs Simulate)
 #include "../ts3native/monothread.cpp"
 // [AutShadow] (docs/122 §13-§14) on top of M5: routesnap's pieces it touches, as no-ops (no routing in the host)
@@ -1019,8 +1025,8 @@ static bool SnObjListed(DWORD, void*) { return true; }
 static const int SN_IC_N = 1, SN_WEV = 0;
 static void (*const kSnIcShims[SN_IC_N])() = {NULL};
 static void* g_snJmp[1];
-static void* InstallDetour(const char*, DWORD, const u8*, size_t, void*) { return NULL; }
 #include "../ts3native/autshadow.cpp"
+static int AsTierOf(AsU64) { return 0; }  // unseen.cpp is not in the host: no tier-2 Sims
 #pragma warning(pop)
 }  // namespace mt
 
@@ -1625,16 +1631,21 @@ static void MintBench() {
     Log("mintbench mode %d n %d: best %.1f ms, checksum %d\n", g_mintMode, n, best, sum);
 }
 
+#include "monohost-jit.cpp"  // docs/207 P0 method compiler (MONOHOST_JIT)
+
 static int SelfTest(void* domain) {
     int rc = M13(domain);
     MintDump("m13");  // docs/139: the .cctor sweep = EA script code; the rest is HostTest code
     if (!rc) rc = M14();
     if (!rc) rc = M15();
+    JitAtomic(false);  // docs/207 verify: M5 installs P3 detours on the GC entry points
     if (!rc) rc = M5();
     if (!rc) rc = GuardSweepTest();  // after M5: M5-arena-dedupe expects M1.5's arena state
     MintDump("selftest-rest");
-    if (!rc) MintBench();
+    // docs/207: the JIT runs go on past an early stop (M5's [AutShadow] install check belongs to another lane)
+    if (!rc || g_jitMode) MintBench();
     MintDump("bench");
+    if (!rc || g_jitMode) JitBenchRun();
     Log("SELFTEST %s: %d passed, %d failed%s\n", g_fail || rc ? "FAILED" : "OK", g_pass, g_fail, rc ? " (stopped early)" : "");
     return rc ? rc : g_fail;
 }
@@ -1666,7 +1677,7 @@ static int Run(const wchar_t* exe) {
         if (!Jmp(p.at, p.to)) { Log("STEP 2 FAIL: patch 0x%08lX\n", p.at); return 20; }
     Log("STEP 2 OK: eglib g_malloc/g_malloc0/g_free/g_strdup/g_realloc and GeneralAllocator alloc/free/realloc -> host CRT\n");
     Log("STEP 3 OK: image loader 0xD6FCB0 and config path 0xD6FC40 detoured (assemblies from %s)\n", g_asmDir);
-    if (!InstallMint() || !InstallSubFuse()) { Log("STEP 3 FAIL: mint instrumentation (docs/139)\n"); return 30; }
+    if (!InstallMint() || !InstallSubFuse() || !InstallJit()) { Log("STEP 3 FAIL: mint instrumentation (docs/139)\n"); return 30; }
 
     void* domain = ((InterpInit)0xE5A680)("MonoEngine");
     void* corlib = *(void**)(uintptr_t)0x1220E40;          // mono_defaults.corlib
