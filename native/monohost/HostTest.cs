@@ -77,6 +77,17 @@ namespace MonoHostTest
         public static int JitOutPlain(int x) { return JitPlain(x) + 1; }
         public static int JitSum(int[] a) { int s = 0; for (int i = 0; i < a.Length; i++) s += a[i] ^ i; return s; }
         public static int JitSumPlain(int[] a) { int s = 0; for (int i = 0; i < a.Length; i++) s += a[i] ^ i; return s; }
+        // docs/207 §8 inlining: a compiled loop calling tiny instance methods (getter + arithmetic, Equals-style compare)
+        public class IGet
+        {
+            public int V, W;
+            public int Sum2(int x) { return V + x; }
+            public bool Eq(int x) { return W == x; }
+            public int Mix(int x, int y) { return (V ^ x) - y; }
+        }
+        static IGet s_ig = new IGet();
+        public static int JitInl(IGet o, int n) { int acc = 0; for (int i = 0; i < n; i++) { acc += o.Sum2(i) + o.Mix(i, 3); if (o.Eq(i & 15)) acc++; } return acc; }
+        public static int JitInlPlain(IGet o, int n) { int acc = 0; for (int i = 0; i < n; i++) { acc += o.Sum2(i) + o.Mix(i, 3); if (o.Eq(i & 15)) acc++; } return acc; }
 
         static System.Collections.Generic.Dictionary<int, Shape> s_map;
         static System.Collections.Generic.Dictionary<ulong, int> s_mapU;
@@ -138,6 +149,8 @@ namespace MonoHostTest
                 case 18: for (int r = 0; r < n; r += 64) acc += JitSum(s_arr); break;
                 case 19: for (int r = 0; r < n; r += 64) acc += JitSumPlain(s_arr); break;
                 case 20: for (int r = 0; r < n; r++) acc += r; break;  // loop alone (subtracted per call)
+                case 21: for (int r = 0; r < n; r += 64) acc += JitInl(s_ig, 64); break;
+                case 22: for (int r = 0; r < n; r += 64) acc += JitInlPlain(s_ig, 64); break;
                 default: return -1;
             }
             return acc;
