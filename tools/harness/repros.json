@@ -40611,5 +40611,208 @@
         }
       }
     ]
+  },
+  {
+    "id": "ea-conform-actor-destroy-loop",
+    "bug": "issue #98 / docs/67 §26 (crash V, same site as crash I §11): an Animation/ConformToRouteController in a route-follow body's list keeps its actor (an AnimationComponent +8) raw at +0x1C; the actor is destroyed while the controller is still listed and 0x84EA00 (also 0x849570, 0x853500) calls [[actor]+0x10] through freed memory",
+    "fix": "ts3native 0.36.121 [EaCrashFixes] ConformActor=1 (eafix.cpp, docs/67 §26.4, counters v141 ca*): live AnimationComponent set from the ctor/dtor call sites; a destroyed, null or freed actor gets the game's own 'controller done' answer",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. Mass destroy of walking Sims, three rounds, ultra speed so route jobs and follow ticks run around the destroys. The contributor's trigger (Free Vacation pickup) has no agent action; remove_sims is the nearest destroy of many routing Sims at once. Run with ConformActor=0 and =1 in separate jobs (ini switch only); kill_sim pick routing adds a second destroy path (as rare-death-walk).",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20,
+        "note": "round 1: 8 townies near the active lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 4,
+        "note": "everyone walks: route-follow bodies with live controllers"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15,
+        "note": "all spawned Sims destroyed at once while they walk (as FreeVacationPickupSituation.Dispose destroys six)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20,
+        "note": "round 2: 8 townies near the active lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 4,
+        "note": "everyone walks: route-follow bodies with live controllers"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15,
+        "note": "all spawned Sims destroyed at once while they walk (as FreeVacationPickupSituation.Dispose destroys six)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20,
+        "note": "round 3: 8 townies near the active lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 4,
+        "note": "everyone walks: route-follow bodies with live controllers"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15,
+        "note": "all spawned Sims destroyed at once while they walk (as FreeVacationPickupSituation.Dispose destroys six)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 4
+      },
+      {
+        "cmd": "kill_sim",
+        "args": {
+          "pick": "routing"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash in either arm; with ConformActor=1: caOn 3, caLive rises and falls with the spawns, caSkip[1] counts controllers of destroyed Sims (0 is possible: the race may not fire), log lines 'ea fix: ConformActor ... skipped' name them; caOther shows how many asks go to other actor types"
+  },
+  {
+    "id": "ea-thumb-pose-pack-loop",
+    "bug": "issue #99 / docs/67 §27 (crash W): the Sim thumbnail render 0xD59C10 branch (a) releases its reference to the pose's owner (0x7460F0 at 0xD5B77A) before the source pose is evaluated (0xD5B86F); a free of the owner in between (pack-up / outfit uncache on the sim thread) leaves a released pose (read fault at 0x54E79A)",
+    "fix": "ts3native 0.36.121 [EaCrashFixes] ThumbPose=1 (eafix.cpp, docs/67 §27.5, counters v141 tp*): the reference is kept until after the evaluation",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. The contributor's trigger (GenerateCrossWorldThumbnail(force) during his pack-up, then dispose and outfit uncache) has no agent action; this loop runs household thumbnails while spawned Sims are destroyed. tpHeld > 0 proves branch (a) ran; tpLastRef > 0 counts renders where ours was the last reference (the game would have read a released owner).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 15,
+        "note": "round 1"
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 2,
+          "household": true,
+          "maxS": 10
+        },
+        "waitS": 2,
+        "note": "Sim thumbnails render on the main thread (0xD59C10) while the next step destroys Sims and uncaches their outfits"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 15,
+        "note": "round 2"
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 2,
+          "household": true,
+          "maxS": 10
+        },
+        "waitS": 2,
+        "note": "Sim thumbnails render on the main thread (0xD59C10) while the next step destroys Sims and uncaches their outfits"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 15,
+        "note": "round 3"
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 2,
+          "household": true,
+          "maxS": 10
+        },
+        "waitS": 2,
+        "note": "Sim thumbnails render on the main thread (0xD59C10) while the next step destroys Sims and uncaches their outfits"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "status": true
+        },
+        "waitS": 0,
+        "optional": true
+      }
+    ],
+    "expect": "no crash in either arm; with ThumbPose=1: tpOn 1, tpHeld > 0 when branch (a) ran, tpNoSlot 0"
   }
 ]
