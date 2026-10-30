@@ -502,6 +502,8 @@ namespace MonoHostTest
         public object O; public SVec V; public SObj Next; public string S; public bool B; public char C;
     }
     public class SRemote : MarshalByRefObject { public int X; public SVec V; }
+    // docs/206 §10: written by Marshal.PtrToStructure(ptr, object) on the main thread (0.36.136 logs its fields)
+    [StructLayout(LayoutKind.Sequential)] public class SPod { public int A; public double B; public short C; }
     public static class SatbWorld
     {
         public const int N = 64;
@@ -515,6 +517,13 @@ namespace MonoHostTest
         public static System.Collections.Generic.Dictionary<int, int> sDict;
         public static SRemote sRemote;
         public static int Mutations;
+        // docs/206 §10: reflection writes (MonoField.SetValueInternal: instance and static, int / long / struct / enum) and
+        // PtrToStructure into an existing object, both on the main thread while the worker scores
+        public enum SKind : byte { A = 1, B = 2, C = 200 }
+        public static int sReflI4; public static SVec sReflV; public static SKind sReflE;
+        public static SPod sPod;
+        static IntPtr sPodMem;
+        static System.Reflection.FieldInfo fI8, fV, fE, fsI4, fsV, fsE;
 
         public static void Setup()
         {
@@ -535,6 +544,13 @@ namespace MonoHostTest
             for (int i = 0; i < 40; i++) sDict[i] = i * 7;
             sRemote = new SRemote(); sRemote.X = 11; sRemote.V.y = 2.5f;
             sI4 = 1; sI8 = 2; sR8 = 3.5; sR4 = 4.5f; sObj = sObjs[1]; sVec.y = 7; sStr = "abc"; sI2 = -5; sU1 = 200;
+            sReflI4 = 3; sReflV.z = 9; sReflE = SKind.B;
+            sPod = new SPod(); sPod.A = 1; sPod.B = 2.5; sPod.C = 3;
+            sPodMem = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(SPod)));
+            Marshal.StructureToPtr(sPod, sPodMem, false);
+            const System.Reflection.BindingFlags bf = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static;
+            fI8 = typeof(SObj).GetField("I8", bf); fV = typeof(SObj).GetField("V", bf); fE = typeof(SatbWorld).GetField("sReflE", bf);
+            fsI4 = typeof(SatbWorld).GetField("sReflI4", bf); fsV = typeof(SatbWorld).GetField("sReflV", bf); fsE = fE;
         }
         static void Fill(SObj o, int i)
         {
@@ -584,6 +600,7 @@ namespace MonoHostTest
             int dv;
             h = H(h, sDict.Count); if (sDict.TryGetValue(salt % 50, out dv)) h = H(h, dv);
             h = H(h, sRemote.X); h = H(h, (double)sRemote.V.y);
+            h = H(h, sReflI4); h = VecH(h, sReflV); h = H(h, (int)sReflE); h = H(h, sPod.A); h = H(h, sPod.B); h = H(h, sPod.C);
             // worker-side native copies of shared arrays (Array.Copy through List<T>(IEnumerable) / CopyTo, Clone, BlockCopy)
             System.Collections.Generic.List<SObj> copy = new System.Collections.Generic.List<SObj>(sList);
             h = H(h, copy.Count); if (copy.Count > 0) h = H(h, copy[salt % copy.Count].I2);
@@ -616,6 +633,12 @@ namespace MonoHostTest
             if ((seed & 15) == 5) Buffer.BlockCopy(sLongs, 8, sBytes, 0, 16);
             if ((seed & 15) == 9) Array.Copy(sDoubles, 1, sDoubles, 0, N - 1);
             sRemote.X = seed; sRemote.V.y = seed;
+            // reflection (instance long and struct, static int / struct / enum) and PtrToStructure into the shared SPod
+            SVec rv = new SVec(); rv.y = seed; rv.tag = seed + 1;
+            fI8.SetValue(sObjs[(i + 10) % N], (long)seed * 7); fV.SetValue(sObjs[(i + 11) % N], rv);
+            fsI4.SetValue(null, seed); fsV.SetValue(null, rv); fsE.SetValue(null, (SKind)(seed & 0xFF));
+            Marshal.WriteInt32(sPodMem, 0, seed); Marshal.WriteInt64(sPodMem, 8, BitConverter.DoubleToInt64Bits(seed * 0.5)); Marshal.WriteInt16(sPodMem, 16, (short)seed);
+            Marshal.PtrToStructure(sPodMem, sPod);
             o.I4 += sObjs[(i + 9) % N].I4;  // a read on the main thread after its own writes
         }
         static void WriteRefI4(ref int x, int v) { x = v; }

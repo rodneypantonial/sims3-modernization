@@ -278,8 +278,8 @@ struct Ts3nAutShadow {
     LONG satbIcLogged;    // +0xA60, IC byref/array arguments into shared memory whose range was logged before the body (no wait)
     LONG satbIcLogWords;  // +0xA64, words they logged (also in satbWords)
     LONG satbJobIcLogged; // +0xA68, probe: of satbIcLogged, within one job length
-    LONG satbRtFset;      // +0xA6C, MonoField.SetValueInternal on the sim in spans (not sized: act waits; also in satbRtWaits)
-    LONG satbRtPtrStruct; // +0xA70, Marshal.PtrToStructure on the sim in spans (not sized: act waits; also in satbRtWaits)
+    LONG satbRtFset;      // +0xA6C, MonoField.SetValueInternal on the sim in spans (0.36.136: field range logged; unknown kind waits, in satbRtWaits)
+    LONG satbRtPtrStruct; // +0xA70, PtrToStructure(intptr, object) on the sim in spans (0.36.136: the object's fields logged; new-object entry not counted)
     LONG freshTop1Ans;    // +0xA74, fresh re-scores whose top pair differs over the pairs both sides answered
     LONG freshTop10Ans;   // +0xA78, ... whose top-10 sets differ over those pairs (compared over the shorter list)
     LONG refFreshTop1;    // +0xA7C, fresh re-scores whose top pair differs from the cut-time reference's (all pairs, no aborts)

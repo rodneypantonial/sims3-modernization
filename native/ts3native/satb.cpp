@@ -38,6 +38,11 @@ static volatile DWORD g_satbE8, g_satbE16;  // current job epochs (0 = no job ye
 static volatile LONG g_satbLive;         // a job may read the log: push the entries as roots
 static volatile LONG g_satbStale;        // SATB_ST_* seen in this job (act: the job was stopped before the event)
 static volatile DWORD g_satbWTid;        // worker thread id the stubs test (0 = none)
+// docs/206 §11: the sim's load path reads the worker id and counts its loads on every heap load of a span; both sit on their
+// own cache lines (the neighbours above are written by the worker during a job: a shared line would bounce per load)
+struct __declspec(align(64)) SatbLine { volatile DWORD v; DWORD pad[15]; };
+static SatbLine g_satbWTidL;              // = g_satbWTid (set together in SatbBegin), read by the load thunks
+static SatbLine g_satbSimLoadsL;          // sim loads through the load thunks (folded into satbLoads when read)
 static LONG g_satbPageN, g_satbJobWords;  // pages / words first marked in this job
 static void SatbHookGrow();               // below: the worker's arena chunks taken during a job
 static volatile LONG g_satbWArenaN;      // chunks the worker took in this job (SatbHookGrow)
@@ -270,7 +275,7 @@ static volatile LONG g_satbTimerUs, g_satbTimerArmed;
 static LONG g_satbBase0[6];  // stores, words, pages, loads, unlogged IC / runtime events, IC arguments logged at span start
 static void SatbSnapNow(LONG* out) {
     const Ts3nAutShadow& k = ts3native_autshadow;
-    out[0] = k.satbStores, out[1] = k.satbWords, out[2] = k.satbPages, out[3] = k.satbLoads, out[4] = k.satbIcShared + k.satbRtWaits;
+    out[0] = k.satbStores, out[1] = k.satbWords, out[2] = k.satbPages, out[3] = (LONG)g_satbSimLoadsL.v, out[4] = k.satbIcShared + k.satbRtWaits;
     out[5] = k.satbIcLogged;
 }
 static void SatbJobSnap() {
@@ -303,6 +308,7 @@ static void SatbBegin(DWORD workerTid, LONG jobUs) {
     SatbReset();
     SatbHookGrow();
     g_satbWTid = workerTid;  // probe too: the worker's own stores and loads are never counted as the sim's
+    g_satbWTidL.v = workerTid;
     g_satbWArenaN = 0;
     g_satbLive = 1;
     if (g_satbMode == SATB_ACT) g_mtNoSharedFallback = 1, g_mtFallbackExc = g_asFmtExc;  // X03: no F1 fallback onto the sim's chain
@@ -331,6 +337,7 @@ static void SatbEnd() {
     g_mtNoSharedFallback = 0;
     if (InterlockedExchange(&g_satbTimerArmed, 0)) SatbJobSnap();  // the tick ended within one job length
     Ts3nAutShadow& k = ts3native_autshadow;
+    k.satbLoads = (LONG)g_satbSimLoadsL.v;
     k.satbSpanUs += SatbUs(g_satbT0);
     SatbMax(k.satbMaxWords, g_satbJobWords);
     SatbMax(k.satbMaxPages, g_satbPageN);
@@ -920,16 +927,13 @@ static __declspec(naked) void SatbStoreStub() {
         jmp dword ptr [g_satbHead]
     }
 }
-static __declspec(naked) void SatbLoadStub() {
+// Load opcodes: the sim pays this test on every heap load of a span (S0b: 16.6k / 19.7k loads a job at ~9 ns = most of the
+// barrier). Per-opcode thunks (SatbMakeLoadThunk, docs/206 §11) do it with direct jumps: ecx (not live at handler entry)
+// takes the thread id, the worker id and the count live on their own cache lines, and the jump to the game's handler is a
+// direct `jmp rel32` per opcode instead of one shared `jmp [g_satbOrig + edx*4]` that all 41 load opcodes went through.
+// SatbLoadStub is the same test with the shared jump (used when the thunk page cannot be allocated).
+static __declspec(naked) void SatbLoadWorker() {
     __asm {
-        push eax
-        mov eax, dword ptr fs:[0x24]
-        cmp eax, dword ptr [g_satbWTid]
-        pop eax
-        je worker
-        add dword ptr [ts3native_autshadow + 0x9DC], 1  // satbLoads (sim thread only)
-        jmp dword ptr [g_satbOrig + edx * 4]
-    worker:
         pushad
         push esp
         call SatbWorkerLoad
@@ -951,6 +955,34 @@ static __declspec(naked) void SatbLoadStub() {
         jmp dword ptr [g_satbNre]
     }
 }
+static __declspec(naked) void SatbLoadStub() {
+    __asm {
+        mov ecx, dword ptr fs:[0x24]
+        cmp ecx, dword ptr [g_satbWTidL]
+        je worker
+        add dword ptr [g_satbSimLoadsL], 1  // sim loads (sim thread only)
+        jmp dword ptr [g_satbOrig + edx * 4]
+    worker:
+        jmp SatbLoadWorker
+    }
+}
+// One thunk per wrapped load opcode (32 bytes): mov ecx, fs:[0x24]; cmp ecx, [tid]; je worker; add [count], 1; jmp handler.
+static u8* g_satbThunks;  // RWX page, SATB_NOP x 32 bytes worst case (only load opcodes get one)
+static void SatbPutRel(u8* at, const void* target) { *(DWORD*)at = (DWORD)(uintptr_t)target - (DWORD)(uintptr_t)(at + 4); }
+static void* SatbMakeLoadThunk(DWORD op, const void* handler, const void* worker, volatile DWORD* tid, volatile DWORD* count) {
+    if (!g_satbThunks) g_satbThunks = (u8*)VirtualAlloc(NULL, SATB_NOP * 32, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!g_satbThunks) return NULL;
+    u8* t = g_satbThunks + op * 32;
+    static const u8 kHead[7] = {0x64, 0x8B, 0x0D, 0x24, 0x00, 0x00, 0x00};  // mov ecx, fs:[0x24]
+    memcpy(t, kHead, 7);
+    t[7] = 0x3B, t[8] = 0x0D, *(DWORD*)(t + 9) = (DWORD)(uintptr_t)tid;          // cmp ecx, [tid]
+    t[13] = 0x0F, t[14] = 0x84, SatbPutRel(t + 15, worker);                      // je worker
+    t[19] = 0x83, t[20] = 0x05, *(DWORD*)(t + 21) = (DWORD)(uintptr_t)count, t[25] = 1;  // add dword [count], 1
+    t[26] = 0xE9, SatbPutRel(t + 27, handler);                                    // jmp handler
+    t[31] = 0xCC;
+    FlushInstructionCache(GetCurrentProcess(), t, 32);
+    return t;
+}
 // worker: a superinstruction runs as its base sequence (EA's peephole replaced only the first word, docs/data/satb-handlers.csv)
 static __declspec(naked) void SatbSuperStub() {
     __asm {
@@ -967,8 +999,6 @@ static __declspec(naked) void SatbSuperStub() {
         jmp dword ptr [g_satbOrig + edx * 4]
     }
 }
-// (ts3native_autshadow + 0x9DC) must stay satbLoads
-static_assert(offsetof(Ts3nAutShadow, satbLoads) == 0x9DC, "SatbLoadStub counts into satbLoads");
 
 // ---- the worker's arena chunks taken during a job: a chunk the sim used earlier in the job can come back through the
 // shared pool [verified: 0xD71900 takes the pool head], with log entries at addresses that are now the worker's frame.
@@ -1168,11 +1198,66 @@ static __declspec(naked) void SatbRtCmpxD() {  // CompareExchange(ref double, do
         jmp dword ptr [g_satbRt + 104]
     }
 }
-// MonoField.SetValueInternal: field = this[+8]; instance fields at obj + field[+8], statics in the vtable's data, size by the
-// field type (docs/data/satb-handlers.csv). Not sized: the MonoClassField layout beyond +8 and the static path were not read.
-// Kept as a wait (docs/206 §9), counted per site (satbRtFset).
+// MonoField.SetValueInternal 0xE7B320 (this, obj, value) [verified, disassembly, docs/206 §10]: cf = this[+8] (MonoClassField:
+// +0 MonoType*, +8 offset, +0x14 parent class). Static (type attrs +4 & 0x10): vtable = mono_class_vtable(this->vtable->domain,
+// cf->parent) 0xEA2AD0, dest = vtable[+0xC] + offset (0xEA12E0); instance: dest = obj + offset (0xEA1290). set_value 0xEA10A0
+// writes by the MonoType: byref flag = a pointer; the kind byte +6 (table 0xEA1274); enum = its base type; valuetype and a
+// valuetype generic instance = mono_class_value_size (class +0x54 instance size - 4-byte header, 0xE6F5A0). Logged before the
+// call (0.36.136); an unknown kind or a class whose size is not set yet still waits (satbRtWaits).
+typedef DWORD(__cdecl* SatbPtrFn1)(DWORD);
+typedef DWORD(__cdecl* SatbPtrFn2)(DWORD, DWORD);
+static SatbPtrFn1 g_satbClassOfType = (SatbPtrFn1)(uintptr_t)0x00E70D50;  // mono_class_from_mono_type
+static SatbPtrFn2 g_satbClassVtable = (SatbPtrFn2)(uintptr_t)0x00EA2AD0;  // mono_class_vtable(domain, class): finds or makes it
+static DWORD SatbValueSize(DWORD klass) {  // mono_class_value_size without its init call: 0 = layout not set yet
+    const u8* k = (const u8*)(uintptr_t)klass;
+    return k && (k[0x14] & 4) && *(const DWORD*)(k + 0x54) > 4 ? *(const DWORD*)(k + 0x54) - 4 : 0;
+}
+static DWORD SatbTypeSize(DWORD type) {
+    const u8* t = (const u8*)(uintptr_t)type;
+    if (*(const DWORD*)(t + 4) & 0x40000000) return 4;  // byref: the slot holds a pointer
+    u8 kind = t[6];
+    const DWORD data = *(const DWORD*)t;  // class (valuetype) or generic class (generic instance)
+    if (kind == 0x15) {  // generic instance: the container's own kind
+        if (((const u8*)(uintptr_t)*(const DWORD*)(uintptr_t)(data + 4))[0xA6] == 0x11) return SatbValueSize(g_satbClassOfType(type));
+        return 4;
+    }
+    if (kind == 0x11) {
+        if (!(((const u8*)(uintptr_t)data)[0x14] & 0x10)) return SatbValueSize(g_satbClassOfType(type));
+        kind = ((const u8*)(uintptr_t)*(const DWORD*)(uintptr_t)(data + 4))[6];  // enum: the base type's kind
+    }
+    switch (kind) {
+    case 0x02: case 0x04: case 0x05: return 1;                  // bool, i1, u1
+    case 0x03: case 0x06: case 0x07: return 2;                  // char, i2, u2
+    case 0x0A: case 0x0B: case 0x0D: return 8;                  // i8, u8, r8
+    case 0x08: case 0x09: case 0x0C: case 0x0E: case 0x0F: case 0x12: case 0x14: case 0x18: case 0x19: case 0x1B: case 0x1C:
+    case 0x1D: return 4;                                        // i4 u4 r4 string ptr class array i u fnptr object szarray
+    default: return 0;                                          // the game's set_value refuses these: unknown, wait
+    }
+}
+// [dest, dest + size) the call writes; 0 size = unknown
+static DWORD SatbFieldDest(DWORD self, DWORD obj, DWORD* size) {
+    const DWORD cf = *(const DWORD*)(uintptr_t)(self + 8), type = cf ? *(const DWORD*)(uintptr_t)cf : 0;
+    *size = 0;
+    if (!type) return 0;
+    const DWORD off = *(const DWORD*)(uintptr_t)(cf + 8);
+    DWORD base = obj;
+    if (*(const DWORD*)(uintptr_t)(type + 4) & 0x10) {  // static: the class's vtable data (made now if missing, as the call does)
+        const DWORD dom = *(const DWORD*)(uintptr_t)(*(const DWORD*)(uintptr_t)self + 8);
+        const DWORD vt = g_satbClassVtable(dom, *(const DWORD*)(uintptr_t)(cf + 0x14));
+        base = vt ? *(const DWORD*)(uintptr_t)(vt + 0xC) : 0;
+    }
+    if (base < 0x10000) return 0;  // null object: the call throws, nothing to log
+    *size = SatbTypeSize(type);
+    return base + off;
+}
 static DWORD __cdecl SatbRtFieldSet(DWORD self, DWORD obj, DWORD value) {
-    if (SatbSimSide()) ts3native_autshadow.satbRtFset++, SatbRtUnknown();  // reflection: the worker leaves first
+    if (SatbSimSide()) {
+        ts3native_autshadow.satbRtFset++;
+        DWORD n = 0;
+        const DWORD at = self ? SatbFieldDest(self, obj, &n) : 0;
+        if (n) SatbRtLog(at, n);
+        else if (at || !self) SatbRtUnknown();  // a kind or layout not sized: the worker leaves first
+    }
     return SATB_RT(SRT_FSET, SatbRt3)(self, obj, value);
 }
 static DWORD __cdecl SatbRtFieldGet(DWORD self, DWORD obj) {
@@ -1202,9 +1287,20 @@ static DWORD __cdecl SatbRtCloneObj(DWORD obj) {
     }
     return r;
 }
-// PtrToStructure (intptr, object) writes an existing object, (intptr, Type) a new one; which entry is which was not read: both wait
-static DWORD __cdecl SatbRtPtrToStruct(DWORD a, DWORD b) { if (SatbSimSide()) ts3native_autshadow.satbRtPtrStruct++, SatbRtUnknown(); return SATB_RT(SRT_PTRTOSTRUCT, SatbRt2)(a, b); }
-static DWORD __cdecl SatbRtPtrToStruct2(DWORD a, DWORD b) { if (SatbSimSide()) ts3native_autshadow.satbRtPtrStruct++, SatbRtUnknown(); return SATB_RT(SRT_PTRTOSTRUCT2, SatbRt2)(a, b); }
+// Marshal.PtrToStructure [verified, disassembly, docs/206 §10]: 0xE99A50 = (intptr, object): writes the existing object, through
+// the class's ptr-to-struct wrapper (0xE99770) run by mono_runtime_invoke 0xEA1090 = the interpreter (its stores pass the store
+// stubs too); value types are refused before (kind 0x11 check). Logged: the object's fields [obj + 4, obj + instance size).
+// 0xE99B10 = (intptr, Type): mono_object_new 0xEA36F0, then the same wrapper on the new object (no cut word: nothing to log).
+static DWORD __cdecl SatbRtPtrToStruct(DWORD a, DWORD b) {
+    if (SatbSimSide() && b >= 0x10000) {
+        ts3native_autshadow.satbRtPtrStruct++;
+        const DWORD klass = **(const DWORD* const*)(uintptr_t)b, size = klass ? *(const DWORD*)(uintptr_t)(klass + 0x54) : 0;
+        if (size > 4) SatbRtLog(b + 4, size - 4);
+        else SatbRtUnknown();
+    }
+    return SATB_RT(SRT_PTRTOSTRUCT, SatbRt2)(a, b);
+}
+static DWORD __cdecl SatbRtPtrToStruct2(DWORD a, DWORD b) { return SATB_RT(SRT_PTRTOSTRUCT2, SatbRt2)(a, b); }  // new object only
 static void* const kSatbRtWrap[SRT_N] = {(void*)SatbRtClear, (void*)SatbRtFastCopy, (void*)SatbRtSetValue, (void*)SatbRtGetValue,
     (void*)SatbRtGetGeneric, (void*)SatbRtClone, (void*)SatbRtBlockCopy, (void*)SatbRtSetByte, (void*)SatbRtStrcpy1, (void*)SatbRtStrcpy2,
     (void*)SatbRtStrcpy3, (void*)SatbRtStrcpy4, (void*)SatbRtCopyTo, (void*)SatbRtInc, (void*)SatbRtDec, (void*)SatbRtXchg,
@@ -1341,7 +1437,12 @@ static int SatbInstall(int mode) {
         // sim side then keeps; the worker side never reaches it (SatbWCallvirtTail runs EA's tail without the inline cache)
         g_satbOrig[o.op] = (void*)(uintptr_t)g_satbTable[o.op], g_satbKind[o.op] = o.kind, g_satbBase[o.op] = o.base;
         g_satbMine[o.op] = o.kind == SATB_K_STORE ? (void*)SatbStoreStub : o.kind == SATB_K_LOAD ? (void*)SatbLoadStub : (void*)SatbSuperStub;
+        if (o.kind == SATB_K_LOAD) {  // docs/206 §11: direct-jump thunk per opcode (the shared stub if the page is refused)
+            void* t = SatbMakeLoadThunk(o.op, g_satbOrig[o.op], (void*)SatbLoadWorker, &g_satbWTidL.v, &g_satbSimLoadsL.v);
+            if (t) g_satbMine[o.op] = t;
+        }
     }
+    Log("autshadow satb: load thunks %s", g_satbThunks ? "per opcode" : "refused (shared stub)");
     g_satbMode = mode >= 2 ? SATB_ACT : SATB_PROBE;
     k.satbMode = g_satbMode;
     g_asSatbIcFn = SatbIcSim;
