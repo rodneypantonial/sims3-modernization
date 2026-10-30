@@ -406,6 +406,7 @@ namespace Ts3Fixes
                 if (!sSweptAtLoad && !GuardSweep()) return false;
                 // Warm-up: nothing is pending, so each returns at once; it transforms them on the sim thread first.
                 AutFinish(); AutReference(); AutWork();
+                ColdWarm();
                 sSample = Math.Max(1, AutShadowNative.Config(1));
                 sFreshEvery = AutShadowNative.Config(11);
                 sKeepPartial = AutShadowNative.Config(12) != 0;
@@ -1136,6 +1137,7 @@ namespace Ts3Fixes
         // score (weather does not change inside a search); the sim thread scores them as the game does.
         static bool RainShelterBranch(Request q, InteractionObjectPair iop)
         {
+            if (iop == null) return false;  // ColdWarm's call
             sRain.Target = iop.Target;
             if (sRain.Target == null) return false;
             return AutShadowCore.RainShelter(q.SearchType == AutonomySearchType.Autonomy, sRain,
@@ -1150,6 +1152,26 @@ namespace Ts3Fixes
             public bool TargetOutside() { return Target.IsOutside; }
         }
         static readonly RainProbe sRain = new RainProbe();  // worker only (one run at a time)
+
+        // docs/206 §15 (PR #107 review, tier A): the methods only the worker reached first. satb5/satb6 runs gave up on these 7
+        // every session (cold transform / native-call thunk on the worker): run each once here on the sim thread at the
+        // warm-up, where they do nothing. Abort / ResetAbort / IsWorker act only on the worker (ts3native 0.36.143: Abort too).
+        // The Dictionary`2.get_Count instance is not named by the log yet: not warmed here.
+        static void ColdWarm()
+        {
+            try
+            {
+                AutShadowNative.IsWorker();
+                AutShadowNative.ResetAbort();
+                AutShadowNative.Abort(0);
+                RainShelterBranch(null, null);
+                sRain.SeasonsOn();
+                foreach (Sim s in LotManager.Actors)
+                    if (s != null && s.InWorld) { sRain.Target = s; sRain.TargetOutside(); break; }
+            }
+            catch (Exception) { }
+            finally { sRain.Target = null; }
+        }
 
         // ---- hooks ----
 

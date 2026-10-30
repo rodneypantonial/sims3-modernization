@@ -283,6 +283,79 @@ static void TestSatbArenaChunks() {
     printf("satb arena chunks: 500 grows over 3 chunks = 3 entries, 200 more distinct = 203 (cap %ld), ranges kept\n", SATB_WARENA);
 }
 
+// docs/206 §15: native writers. Sim: PriorityQueue bodies log the object's fields and its items array, Rehash the fields,
+// ElapsedTime*(ref float) the float; the tick statics are logged at the cut (fake host). Worker: Curve.Fx's m_x store is
+// taken back, a body on a private ref runs, a body on an unchanged `this` runs without a give-up.
+static DWORD g_snKlass[0x18], g_snArrKlass[0x18], g_snObj[8], g_snArr[4 + 8], g_snRm[12], g_snFrame[10], g_snArgs[2];
+static DWORD g_snFloat, g_snTick[2][2], g_snHost[0xC30 / 4];
+static LONG g_snCalls;
+static void __cdecl SatbTestBody(DWORD frame, DWORD) {
+    g_snCalls++;
+    const DWORD self = *(const DWORD*)(uintptr_t)(frame + 0xC);
+    if (self) *(DWORD*)(uintptr_t)(self + 0x14) = 0x7777;  // Fx-like: caches its argument in m_x
+}
+static void TestSatbNativeWriters() {
+    const int mode0 = g_satbMode;
+    const DWORD wtid0 = g_satbWTid;
+    DWORD* const cur0 = g_curState;
+    static DWORD noState = 0;
+    void* const next0 = g_satbBindNext;
+    g_satbMode = SATB_ACT, g_satbWTid = 0, g_curState = &noState, g_satbOn = 1;
+    g_satbBindNext = (void*)SatbTestBody;
+    *(DWORD*)((u8*)g_snKlass + 0x54) = 4 + 12;                              // object: 3 fields
+    ((u8*)g_snArrKlass)[0x10] = 1, *(DWORD*)((u8*)g_snArrKlass + 0x5C) = 16;  // QueueItem[]: rank 1, 16-byte elements
+    static DWORD vtObj[1], vtArr[1];
+    vtObj[0] = (DWORD)(uintptr_t)g_snKlass, vtArr[0] = (DWORD)(uintptr_t)g_snArrKlass;
+    g_snObj[0] = (DWORD)(uintptr_t)vtObj, g_snObj[1] = (DWORD)(uintptr_t)g_snArr, g_snObj[2] = 2, g_snObj[3] = 1;
+    g_snArr[0] = (DWORD)(uintptr_t)vtArr, g_snArr[2] = 2;                   // max_length 2: 32 bytes of elements
+    g_snFrame[1] = (DWORD)(uintptr_t)g_snRm, g_snFrame[3] = (DWORD)(uintptr_t)g_snObj, g_snFrame[5] = (DWORD)(uintptr_t)g_snArgs;
+    DWORD v;
+    // sim: PriorityQueue.Add (matched on +0x28): 3 field words + 8 element words
+    SatbReset();
+    g_snRm[10] = kSatbBodies[SB_PQ_ADD];
+    SatbBindCall((DWORD)(uintptr_t)g_snFrame, 0);
+    assert(g_snCalls == 1 && g_satbN == 3 + 8 && SatbFind((DWORD)(uintptr_t)&g_snObj[1], &v) && SatbFind((DWORD)(uintptr_t)&g_snArr[4 + 7], &v));
+    // sim: Hashtable.Rehash (matched on +0x24): fields only
+    SatbReset();
+    g_snRm[10] = 0, g_snRm[9] = kSatbBodies[SB_HT_REHASH];
+    SatbBindCall((DWORD)(uintptr_t)g_snFrame, 0);
+    assert(g_snCalls == 2 && g_satbN == 3);
+    // sim: ElapsedTimeInMinutes(ref float): the float
+    SatbReset();
+    g_snRm[9] = kSatbBodies[SB_ELAPSED_MIN], g_snArgs[0] = (DWORD)(uintptr_t)&g_snFloat, g_snFrame[3] = 0;
+    SatbBindCall((DWORD)(uintptr_t)g_snFrame, 0);
+    assert(g_snCalls == 3 && g_satbN == 1 && SatbFind((DWORD)(uintptr_t)&g_snFloat, &v));
+    // the tick statics at the cut (fake host +0xC20 / +0xC24)
+    SatbReset();
+    const DWORD host0 = g_mtHostThis;
+    g_snHost[0xC20 / 4] = (DWORD)(uintptr_t)g_snTick[0], g_snHost[0xC24 / 4] = (DWORD)(uintptr_t)g_snTick[1];
+    g_mtHostThis = (DWORD)(uintptr_t)g_snHost;
+    g_snTick[0][0] = 100, g_snTick[1][0] = 100;
+    SatbLogTicks();
+    g_snTick[0][0] = 101, g_snTick[1][0] = 101;  // the sim's raw store at the next Simulate
+    assert(g_satbN == 4 && SatbFind((DWORD)(uintptr_t)&g_snTick[1][0], &v) && v == 100);
+    g_mtHostThis = host0;
+    // worker: Curve.Fx's m_x store taken back; a private ref runs the body; an unchanged `this` runs, no give-up
+    SatbReset();
+    g_satbWTid = GetCurrentThreadId();
+    const LONG give0 = ts3native_autshadow.satbWGiveUp;
+    g_snRm[9] = kSatbBodies[SB_CURVE_FX], g_snFrame[3] = (DWORD)(uintptr_t)g_snObj, g_snObj[5] = 0x1234;
+    SatbBindCall((DWORD)(uintptr_t)g_snFrame, 0);
+    assert(g_snCalls == 4 && g_snObj[5] == 0x1234);
+    DWORD local = 0;
+    g_snRm[9] = kSatbBodies[SB_ELAPSED_HRS], g_snArgs[0] = (DWORD)(uintptr_t)&local, g_snFrame[3] = 0;
+    SatbBindCall((DWORD)(uintptr_t)g_snFrame, 0);
+    assert(g_snCalls == 5);
+    g_snRm[9] = 0x1000, g_snFrame[3] = (DWORD)(uintptr_t)g_snObj;  // any other body on an object nobody logged
+    SatbBindCall((DWORD)(uintptr_t)g_snFrame, 0);
+    assert(g_snCalls == 6 && ts3native_autshadow.satbWGiveUp == give0 && g_snObj[5] == 0x7777);
+    g_satbBindNext = next0, g_satbOn = 0;
+    g_satbMode = mode0, g_satbWTid = wtid0, g_curState = cur0;
+    SatbReset();
+    printf("satb native writers: PriorityQueue fields + items, Rehash fields, ElapsedTime ref float, tick statics at the cut "
+           "logged (sim); Curve.Fx m_x taken back, private ref and unchanged this run (worker)\n");
+}
+
 static void TestSatbLog() {
     assert(SatbAlloc());
     // single thread: the first write's value is kept, bytes of a partly covered word are merged
@@ -347,4 +420,5 @@ static void TestSatbLog() {
     TestSatbRtWriters();
     TestSatbLoadThunk();
     TestSatbArenaChunks();
+    TestSatbNativeWriters();
 }
