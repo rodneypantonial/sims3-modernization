@@ -87,7 +87,7 @@ function check(user: string) {
   const conflicts: { path: string; of: string; MB: number }[] = [];
   for (const d of CONFLICT_DIRS) {
     const dir = join(user, d);
-    if (!existsSync(dir)) continue;
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) continue; // an empty FeaturedItems file is a known store-ads blocker
     const names = readdirSync(dir);
     const set = new Set(names.map(n => n.toLowerCase()));
     for (const n of names) {
@@ -153,7 +153,7 @@ function selfTest() {
   assert.ok(!globMatch('Packages/*.package', 'Packages/hair.package.bak'));
   const sib = new Set(['compositorcache.package', 'compositorcache-laptop-g3.package', 'featureditems', 'featureditems-laptop-m15']);
   assert.equal(conflictBase('compositorCache-LAPTOP-G3.package', sib), 'compositorCache.package');
-  assert.equal(conflictBase('FeaturedItems-LAPTOP-M15', sib), 'FeaturedItems');
+  assert.equal(conflictBase('FeaturedItems-<pc>', sib), 'FeaturedItems');
   assert.equal(conflictBase('simCompositorCache.package', sib), null);
   console.log('self-test ok');
 }
