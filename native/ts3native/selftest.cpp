@@ -12298,6 +12298,7 @@ static void TestP5() {
 #include "p5c-test.h"  // TestP5cIn (P5c, docs/94 §22.11), run from TestP5b
 #include "p5fault-test.h"  // TestP5Fault (docs/157 fault injection), run from TestP5b
 #include "satb-test.h"  // TestSatbLog ([AutShadow] Satb log, docs/206 §7)
+#include "mintcall-test.h"  // TestMintCall ([MonoFast] CallPath, docs/139 §8)
 #include "autshadow-test.h"  // TestAutShadow ([AutShadow] part 1, docs/122 §13: T1, T2, T4)
 #include "threadstack-test.h"  // TestThreadStack ([ThreadStack], docs/66 §6)
 #include "userdiag-test.h"  // TestUserDiag ([UserDiag], docs/188)
@@ -13616,6 +13617,7 @@ int main() {
     TestUnseenThrottle2();
     TestUnseenDiag();
     TestSatbLog();
+    TestMintCall();
     TestAutShadow();
     TestThreadStack();
     TestCrashReport();

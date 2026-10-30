@@ -1598,6 +1598,9 @@ rpc.exports = {
       // v140 (docs/202 §3.4.2, unseenfbc.cpp): [UnseenFallback] FinishWalk holds (release reasons: finished, given up, seen, expired)
       if (c.readS32() >= 140) f.push('ufwMode', 'ufwReady', 'ufwFlagged', 'ufwHolds', 'ufwPlainWait', 'ufwHeldTicks', 'ufwClaims',
         ...n('ufwRelease', 4), 'ufwMaxHeld', 'ufwFull', ...n('ufwSpare', 3));
+      // v143 [MonoFast] CallPath (docs/139 §8, mintcall.cpp); v141 / v142 are other branches' slots (zeros in its build)
+      if (c.readS32() >= 143) f.push(...n('v141Reserved', 12), ...n('v142Reserved', 12), 'mcSwitch', 'mcReady', 'mcCall', 'mcCallvirt',
+        'mcRet', 'mcBailCall', 'mcBailCallvirt', 'mcBailRet', 'mcVerified', 'mcMismatch', 'mcVSkipped', 'mcVerifyEvery', 'mcFirstBad', ...n('mcSpare', 3));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
