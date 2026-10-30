@@ -141,6 +141,22 @@ namespace Ts3Fixes
             foreach (string f in kFollowers) if (m == f) return true;
             return false;
         }
+        // the same with the frame above it: ViewObjects.CreateRouteToObject plans (a second plan only for a pool goal) and returns the
+        // route; only ViewObjects.RouteToObject then calls DoRoute on it at once [verified, decompiled]. Its other callers
+        // (Trampoline compares two routes, InteriorDesigner, Aromainator) stay refused.
+        const string kViewObjects = "Sims3.Gameplay.InteractionsShared.ViewObjects.";
+        public static bool FollowsRoute(string frame, string above)
+        {
+            return FollowsRoute(frame) || (frame == kViewObjects + "CreateRouteToObject" && above == kViewObjects + "RouteToObject");
+        }
+
+        // our own frames between the plan hook and D's caller read (UfFollows, UfCaller, UfPre's helpers in Fixes): never the caller.
+        // Before 2026-10-30 UfCaller returned UfFollows itself, so gate 336 refused every plan (10-27 run: unseenfbpre_callers
+        // = "6 Ts3Fixes.Fixes.UfFollows")
+        public static bool OwnFrame(string fullType, string method)
+        {
+            return fullType == "Ts3Fixes.Fixes" && method != null && method.StartsWith("Uf");
+        }
 
         // RoutingComponent.RouteToLot plans through Lot.PlanToLot (static) -> Lot.PlanToLot / PlanToLotEx [verified, decompiled]:
         // those frames are skipped when D reads the caller, so RouteToLot is the frame FollowsRoute sees; lot trips (VisitLot.Run
