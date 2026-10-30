@@ -616,10 +616,11 @@ static void TestAutLedger() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, lgOn) == 0x13C && offsetof(Ts3nAutShadow, lgIn) == 0x158 && offsetof(Ts3nAutShadow, lgSleep) == 0x17C &&
            offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && offsetof(Ts3nAutShadow, abort2) == 0x760 && offsetof(Ts3nAutShadow, rngPauseDraws) == 0x76C && offsetof(Ts3nAutShadow, abortRoute) == 0x770 &&
-           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 18 && offsetof(Ts3nAutShadow, satbMode) == 0x9C0 && offsetof(Ts3nAutShadow, satbWGiveUpOp) == 0xA5C &&
+           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 19 && offsetof(Ts3nAutShadow, satbMode) == 0x9C0 && offsetof(Ts3nAutShadow, satbWGiveUpOp) == 0xA5C &&
            offsetof(Ts3nAutShadow, satbIcLogged) == 0xA60 && offsetof(Ts3nAutShadow, refPassA4) == 0xA84 && offsetof(Ts3nAutShadow, pairT) == 0xA88 && offsetof(Ts3nAutShadow, pairN) == 0xA98 &&
            offsetof(Ts3nAutShadow, transOn) == 0xAA8 && offsetof(Ts3nAutShadow, runNo) == 0xAE4 && offsetof(Ts3nAutShadow, clsGoneSkip) == 0xAF8 &&
-           offsetof(Ts3nAutShadow, seOn) == 0xAFC && offsetof(Ts3nAutShadow, tmOn) == 0xB10 && offsetof(Ts3nAutShadow, gdOn) == 0xB20 && offsetof(Ts3nAutShadow, gdOver) == 0xB40);  // registry v3-v6 (v7, v8: TestAutShadowFull), v15 Satb, v16, v17 mono-cost15, v18 mono-cost16
+           offsetof(Ts3nAutShadow, seOn) == 0xAFC && offsetof(Ts3nAutShadow, tmOn) == 0xB10 && offsetof(Ts3nAutShadow, gdOn) == 0xB20 && offsetof(Ts3nAutShadow, gdOver) == 0xB40 &&
+           offsetof(Ts3nAutShadow, idOn) == 0xB44 && offsetof(Ts3nAutShadow, seLearnOn) == 0xB64 && offsetof(Ts3nAutShadow, gdWhy) == 0xB7C);  // registry v3-v6 (v7, v8: TestAutShadowFull), v15 Satb, v16, v17 mono-cost15, v18 mono-cost16, v19 mono-cost17
     assert(AsIcConfig(5) == 0 && AsIcConfig(7) == 0 && AsLgWatchOf("ScriptCore.Queries::Query_GetObjects") < 0);  // Ledger=0: inert
     g_asLedger = true;
     const u8* base = (const u8*)GetModuleHandleW(NULL);
@@ -713,7 +714,7 @@ static void TestAutShadowFull() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, evicted) == 0x784 && offsetof(Ts3nAutShadow, learnBacklog) == 0x7A4 && offsetof(Ts3nAutShadow, cutLearnUs) == 0x7A8 &&
            offsetof(Ts3nAutShadow, bodyN) == 0x7C0 && offsetof(Ts3nAutShadow, coldSkips) == 0x7E0 && offsetof(Ts3nAutShadow, workCsr) == 0x7F8 &&
-           sizeof(Ts3nAutShadow) == 0xB44 && k.version == 18);
+           sizeof(Ts3nAutShadow) == 0xB8C && k.version == 19);
     const LONG full0 = k.full, ev0 = k.evicted;
     const int audit0 = g_asAudit;
     g_asAudit = 0;  // the timed cut below is the production cut (Audit=50 adds a bounded 1,024-row slice every 50th)
@@ -2402,6 +2403,202 @@ static void TestAutShadowCost16() {
     AsCut();
 }
 
+// T16 (docs/122 §14.28): mono-cost17. A faithful fake host for partial id lists (the filter per id: the fake bodies' type
+// rule, and their room rule through the row's room) and a walk whose world-part rooms give the bodies' room sets (room 0:
+// all, room 1: even ids, room -1: all, the host keeps the even ones). (a) IdsDelta: same ids = no host call, new objects
+// (anywhere in walk order, not only at the end) = the old answer plus them, every row checked against the full host call;
+// (b) random steps with adds, moves, room changes, destroys, learned rows: no answerable row differs, no IdsDelta miss;
+// (c) SimEvLearn / SimEvSeated; (d) TierClassMax defers and catches up; (e) GoneLoose: moved then destroyed, array rows
+// still take the delta, count rows go to the body.
+static DWORD AfIdsAnswer(bool get, DWORD type, AsU64 lot, DWORD room, const AsU64* ids, int n) {
+    if (!n) return 0;
+    if (g_afArenaAt + 80 > (1 << 16)) g_afArenaAt = 0;
+    DWORD* a = g_afArena + g_afArenaAt;
+    DWORD m = 0;
+    for (int j = 0; j < n; j++) {
+        const DWORD i = (DWORD)ids[j];
+        assert((DWORD)(ids[j] >> 32) == 5 && i >= 1 && i <= 64 && g_afo[i].lot == (DWORD)lot);
+        if (AfTypeHas(type, (int)i) && (room == 0 || i % 2 == 0)) { if (get) a[4 + m] = i; m++; }
+    }
+    if (!get) return m * 16 + (type & 15);
+    a[0] = 0xA0000 + type, a[1] = 0, a[2] = m, a[3] = 0;
+    g_afArenaAt += 4 + m;
+    return (DWORD)(uintptr_t)a;
+}
+static DWORD AfIdsCount(DWORD type, AsU64 lot, DWORD room, const AsU64* ids, int n) {
+    const DWORD* a = (const DWORD*)(uintptr_t)AfIdsAnswer(true, type, lot, room, ids, n);
+    return a ? a[2] : 0;
+}
+static bool AfLwWalk2(AsLwLot& w) {  // every object of the lot in the world part: room 1 for even ids, 2 for odd
+    for (int i = 1; i <= 64; i++)
+        if (g_afo[i].lot == (DWORD)w.lot) g_asLwId[g_asLwUsed] = AfId(i), g_asLwRoom[g_asLwUsed++] = i % 2 ? 2 : 1, w.nWorld++;
+    return true;
+}
+static void TestAutShadowCost17() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    const int audit0 = g_asAudit;
+    g_asAudit = 1;
+    g_asLean = 2, g_asLotPrint = AfPrint, g_asObjLot = AfObjLot3, g_asLotLite = AfLite, g_asSeed = AfSeed, g_asListAudit = 2, g_asColdIc = 0, g_asTierMs = 0, g_asRowHot = 0;
+    g_afNoComp = 0;
+    AsSetClear(g_as->simIds), AsSetClear(g_as->always), AsSetClear(g_as->sims), AsSetClear(g_as->learnSims);
+    g_asActor = 0, g_asActorN = 0;
+    for (int i = 1; i <= 64; i++) {
+        g_afo[i].lot = i > 56 ? 8 : 1 + i % 4, g_afo[i].parent = 0, g_afo[i].hidden = 0, g_afIsSim[i] = i == 5 || i == 9, g_afClsLie[i] = false, g_afNoHandle[i] = false;
+        g_afCls[i] = g_afIsSim[i] ? 0 : i % 3 == 0 ? 1 : i % 3 == 1 ? 2 : 0;
+    }
+    g_asListWalk = 1, g_asListWalkCheck = 0, g_asLwWalk = AfLwWalk2, g_asLwAnswer = AfIdsAnswer, g_asIdsCount = AfIdsCount, g_asGdUnit = 16;
+    g_asIdsDelta = 1, g_asIdsDeltaCheck = 1;
+    for (DWORD lot = 1; lot <= 4; lot++) {  // room rows too (room 0: every object, room 1: the even ones)
+        const DWORD a0[4] = {8, lot, 0, 0}, a1[4] = {8, lot, 0, 1}, a2[4] = {3, lot, 0, 0xFFFFFFFFu};
+        if (AsFind(g_as->m, AF_COUNT, a0, 4) < 0) AsInsert(AF_COUNT, a0, 4, 0);
+        if (AsFind(g_as->m, AF_ONLOT, a1, 4) < 0) AsInsert(AF_ONLOT, a1, 4, 0);
+        if (AsFind(g_as->m, AF_ONLOT, a2, 4) < 0) AsInsert(AF_ONLOT, a2, 4, 0);
+    }
+    AfClassify();
+    AsEpochBump();
+    AsCut();
+    AsCut();
+    AfCheckAnswerable();
+    // (a) the same ids: a room change (the fake room is the hidden flag) dirties room rows, the walk ids stay
+    const LONG same0 = k.idSame, chk0 = k.idChecks;
+    g_afo[12].hidden ^= 1;
+    AsObjEvDirty(&g_afo[12], NULL);
+    AsCut();
+    assert(k.idSame > same0 && k.idChecks > chk0 && k.idMis == 0 && g_asIdsDelta == 1);
+    AfCheckAnswerable();
+    // new objects: one, then two on one lot (positions from the host's count of the old ids after each: no end-of-vector rule)
+    const LONG app0 = k.idApp;
+    g_afo[58].lot = 2;
+    AsObjEvList(&g_afo[58], NULL);
+    AsCut();
+    assert(k.idApp > app0 && k.idMis == 0);
+    AfCheckAnswerable();
+    const LONG app1 = k.idApp;
+    g_afo[59].lot = 3, g_afo[60].lot = 3;
+    AsObjEvList(&g_afo[59], NULL), AsObjEvList(&g_afo[60], NULL);
+    AsCut();
+    assert(k.idApp > app1 && k.idMis == 0);
+    AfCheckAnswerable();
+    const LONG fall0 = k.idFall;  // a new object and a move on one lot: the host answers
+    g_afo[61].lot = 4, g_afo[13].lot = 4;
+    AsObjEvList(&g_afo[61], NULL), AsObjEvDirty(&g_afo[13], NULL);
+    AsCut();
+    assert(k.idFall > fall0 && k.idMis == 0);
+    AfCheckAnswerable();
+    // (b) random steps, IdsDelta checked 1 in 3
+    g_asIdsDeltaCheck = 3;
+    bool dead[65] = {}, inMap[65] = {};
+    for (int i = 1; i <= 64; i++) inMap[i] = g_afo[i].lot >= 1 && g_afo[i].lot <= 4;
+    const LONG missed = k.listMissed, unk0 = k.dirtyUnknown, sa0 = k.idSame + k.idApp;
+    for (DWORD seed = 91; seed <= 93; seed++) {
+        DWORD x = seed * 2654435761u;
+        auto rnd = [&x](DWORD n) { x = x * 1664525u + 1013904223u; return (x >> 8) % n; };
+        for (int step = 0; step < 2000; step++) {
+            const int i = 1 + (int)rnd(64);
+            AsFakeObj& f = g_afo[i];
+            if (dead[i] || g_afIsSim[i]) continue;
+            switch (rnd(9)) {
+                case 0: f.lot = 1 + rnd(4); AsObjEvDirty(&f, NULL); inMap[i] = true; break;
+                case 1: f.hidden ^= 1; AsObjEvDirty(&f, NULL); inMap[i] = true; break;
+                case 2: case 3: if (!inMap[i]) { f.lot = 1 + rnd(4); AsObjEvList(&f, NULL); inMap[i] = true; } break;  // new objects
+                case 4: if (rnd(3) == 0) { AsObjEvGone(&f, NULL); f.lot = 0; dead[i] = true; } break;
+                case 5: { static const DWORD ty[3] = {3, 8, 9}; const DWORD key[4] = {ty[rnd(3)], 1 + rnd(4), 0, rnd(2) ? 0xFFFFFFFFu : rnd(2)}; AsLearn(rnd(2) ? AF_ONLOT : AF_COUNT, key, 4); } break;
+                default: if (rnd(40) == 0) {  // an epoch: the dead and some objects come back off the list lots, as new objects later
+                        AsEpochBump();
+                        for (int q = 1; q <= 64; q++) if (dead[q] || (!g_afIsSim[q] && rnd(8) == 0)) g_afo[q].lot = 5 + q % 3, dead[q] = false, inMap[q] = false;
+                    } break;
+            }
+            if (step % 7 == 6) {
+                if (rnd(2)) AfClassify();
+                AsCut();
+                assert(k.auditMis[0] == 0 && k.listMissed == missed && !g_asDirtyTrip && k.dirtyUnknown == unk0 && k.idMis == 0 && g_asIdsDelta == 1);
+                if (step % 35 == 34) AfCheckAnswerable();
+            }
+        }
+    }
+    assert(k.full == 0 && k.idSame + k.idApp > sa0);
+    for (int i = 1; i <= 64; i++) if (dead[i] || g_afo[i].lot == 0) g_afo[i].lot = 1 + i % 4;
+    AsEpochBump();
+    AsCut();
+    AfCheckAnswerable();
+    // (c) SimEvLearn and SimEvSeated: Sim 5 promoted by a worker read, Sim 9 on object 2 (a root, no Sim)
+    g_asSimEv = 1, g_asSimEvCheck = 0, g_asSimEvIcs = 0x27;
+    AsAddRowKind(AfId(1), 1);  // the actor
+    AsAddRowKind(AfId(5), 2), AsAddRowKind(AfId(9), 2);
+    AsSetAdd(g_as->learnSims, AfId(5)), AsSetAdd(g_as->learnSims, AfId(9));
+    g_afo[9].parent = AfId(2);
+    AsObjEvDirty(&g_afo[9], NULL);
+    AsCut();
+    AsCut();
+    LONG kept0 = k.seKept, lk0 = k.seLearnKept, sk0 = k.seSeatKept;
+    AsCut();
+    assert(k.seKept == kept0);  // SimEvLearn / SimEvSeated off: promoted Sims refresh every cut
+    g_asSimEvLearn = 1;
+    AsCut();
+    assert(k.seLearnKept == lk0 + 3 && k.seSeatKept == sk0 && k.seKept == kept0 + 3);  // Sim 5: parent, position, hidden flags
+    g_asSimEvSeated = 1;
+    AsCut();
+    assert(k.seSeatKept == sk0 + 2 && k.seLearnKept == lk0 + 3 + 5);  // Sim 9: parent and hidden flags (SimSeatIcs), not position
+    AfCheckAnswerable();
+    kept0 = k.seKept;
+    g_afo[2].local[0] += 1;  // the seat moves (an event on it): Sim 9's rows are refreshed, Sim 5's kept
+    AsObjEvDirty(&g_afo[2], NULL);
+    AsCut();
+    assert(k.seKept == kept0 + 3);
+    AfCheckAnswerable();
+    g_asSimEv = 0, g_asSimEvLearn = 0, g_asSimEvSeated = 0, g_afo[9].parent = 0;
+    AsObjEvDirty(&g_afo[9], NULL);
+    AsSetClear(g_as->learnSims), AsSetClear(g_as->always), AsSetClear(g_as->sims);
+    g_asActor = 0, g_asActorN = 0;
+    AsCut();
+    // (d) TierClassMax: a camera move with 2 Sims due and a cap of 1: one waits a cut
+    AsAddRowKind(AfId(1), 1), AsAddRowKind(AfId(5), 1), AsAddRowKind(AfId(9), 1);
+    memset(g_asTierTab, 0, sizeof(g_asTierTab));
+    g_asTierMs = 1500, g_asTierFn = AfTier2, g_asNowMs = AfNow, g_asTierClassMs = 1000, g_afNow = 200000;
+    AsCut();
+    g_asTierClassMax = 1;
+    LONG cls0 = k.tierClassN;
+    const LONG cap0 = k.tcCapped;
+    g_afCam = true;
+    AsCut();
+    assert(k.tierClassN == cls0 + 1 && k.tcCapped == cap0 + 1);
+    AsCut();
+    assert(k.tierClassN == cls0 + 2);  // the deferred one
+    g_asTierMs = 0, g_asTierFn = AsTierOf, g_asNowMs = GetTickCount, g_asTierClassMax = 0;
+    AsSetClear(g_as->always), AsSetClear(g_as->simIds);
+    g_asActor = 0, g_asActorN = 0;
+    AfCheckAnswerable();
+    // (e) GoneLoose: moved then destroyed in one window; every delta row checked
+    g_asIdsDelta = 0, g_asListWalk = 0;
+    g_asGoneDelta = 1, g_asGoneDeltaCheck = 1, g_asGdRecFn = AfGdRec, g_asGdIn = AfGdIn, g_asGoneLoose = 1;
+    AsEpochBump();
+    AsCut();
+    AsCut();
+    int M = 1;
+    while (M <= 64 && (g_afo[M].lot != 1 || M % 2 || g_afCls[M] != 1)) M++;  // even, type 8, on lot 1
+    assert(M <= 64);
+    const LONG rows0 = k.gdRows, why1 = k.gdWhy[1];
+    g_afo[M].lot = 2;
+    AsObjEvDirty(&g_afo[M], NULL);
+    AsObjEvGone(&g_afo[M], NULL);
+    g_afo[M].lot = 0;
+    AsCut();
+    assert(k.gdWhy[1] == why1 + 1 && k.gdRows > rows0 && k.gdMis == 0 && g_asGoneDelta == 1);
+    AfCheckAnswerable();
+    printf("autshadow mono-cost17: %ld rows same ids, %ld rows plus new (%ld small host calls), %ld to the host, %ld checks, %ld misses; "
+           "%ld promoted / %ld seated Sim rows kept; %ld classifications deferred; gone without record %ld/%ld/%ld/%ld\n",
+           k.idSame, k.idApp, k.idCalls, k.idFall, k.idChecks, k.idMis, k.seLearnKept, k.seSeatKept, k.tcCapped, k.gdWhy[0], k.gdWhy[1], k.gdWhy[2], k.gdWhy[3]);
+    for (int i = 1; i <= 64; i++) if (g_afo[i].lot == 0) g_afo[i].lot = 1 + i % 4;
+    memset(g_afCls, 0, sizeof(g_afCls)), memset(g_afIsSim, 0, sizeof(g_afIsSim));
+    g_asGoneDelta = 0, g_asGoneDeltaCheck = 8, g_asGdRecFn = AsGdRecGame, g_asGdIn = AsGdInGame, g_asGdUnit = 1, g_asGoneLoose = 0;
+    g_asIdsDelta = 0, g_asIdsDeltaCheck = 8, g_asIdsCount = AsIdsCountGame;
+    g_asListWalk = 0, g_asListWalkCheck = 8, g_asLwWalk = AsLwWalkGame, g_asLwAnswer = AsLwAnswerGame;
+    g_asLean = 0, g_asLotPrint = AsLotPrintGame, g_asObjLot = AsObjLotGame, g_asLotLite = AsLotLiteGame, g_asSeed = AsSeedGame, g_asListAudit = 1;
+    g_asAudit = audit0;
+    AsEpochBump();
+    AsCut();
+}
+
 static void TestAutShadow() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, abort) == 0x7C && offsetof(Ts3nAutShadow, mode) == 0xCC && offsetof(Ts3nAutShadow, lgOn) == 0x13C);
@@ -2612,4 +2809,5 @@ static void TestAutShadow() {
     TestAutShadowRunSkip();
     TestAutShadowCost15();
     TestAutShadowCost16();
+    TestAutShadowCost17();
 }

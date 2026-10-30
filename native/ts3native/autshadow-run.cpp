@@ -674,6 +674,22 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     k.seOn = g_asSimEv, k.tmOn = g_asTierMoveLot, k.laEvery = g_asListAuditEvery, k.gdOn = g_asGoneDelta;
     if (ini) Log("autshadow cut16: SimEvRows=%d SimEvIcs=0x%lX SimEvCheck=%d TierMoveLot=%d ListAuditEvery=%d GoneDelta=%d GoneDeltaCheck=%d (docs/122 §14.27)",
                  g_asSimEv, g_asSimEvIcs, g_asSimEvCheck, g_asTierMoveLot, g_asListAuditEvery, g_asGoneDelta, g_asGoneDeltaCheck);
+    // docs/122 §14.28 (mono-cost17): IdsDelta=1 list rows answered from their stored answer when the walk ids are the same or
+    // the same plus this cut's new objects (IdsDeltaCheck=N: every Nth against the full host call); SimEvLearn=1 / SimEvSeated=1
+    // SimEvRows for promoted Sims / Sims on a non-Sim root parent (SimSeatIcs); TierClassMax=N classifications a cut;
+    // GoneLoose=1 a destroy record naming another lot or room still drops the element from array rows
+    g_asIdsDelta = ini ? (GetPrivateProfileIntW(L"AutShadow", L"IdsDelta", 0, ini) ? 1 : 0) : 0;
+    g_asIdsDeltaCheck = ini ? GetPrivateProfileIntW(L"AutShadow", L"IdsDeltaCheck", 8, ini) : 8;
+    if (g_asIdsDeltaCheck < 0 || g_asIdsDeltaCheck > 100000) g_asIdsDeltaCheck = 8;
+    g_asSimEvLearn = ini ? (GetPrivateProfileIntW(L"AutShadow", L"SimEvLearn", 0, ini) ? 1 : 0) : 0;
+    g_asSimEvSeated = ini ? (GetPrivateProfileIntW(L"AutShadow", L"SimEvSeated", 0, ini) ? 1 : 0) : 0;
+    g_asSimSeatIcs = ini ? (DWORD)GetPrivateProfileIntW(L"AutShadow", L"SimSeatIcs", 0x25, ini) : 0x25;
+    g_asTierClassMax = ini ? GetPrivateProfileIntW(L"AutShadow", L"TierClassMax", 0, ini) : 0;
+    if (g_asTierClassMax < 0 || g_asTierClassMax > 4096) g_asTierClassMax = 0;
+    g_asGoneLoose = ini ? (GetPrivateProfileIntW(L"AutShadow", L"GoneLoose", 0, ini) ? 1 : 0) : 0;
+    k.idOn = g_asIdsDelta, k.seLearnOn = g_asSimEvLearn, k.seSeatOn = g_asSimEvSeated, k.tcMax = g_asTierClassMax;
+    if (ini) Log("autshadow cut17: IdsDelta=%d IdsDeltaCheck=%d SimEvLearn=%d SimEvSeated=%d SimSeatIcs=0x%lX TierClassMax=%d GoneLoose=%d (docs/122 §14.28)",
+                 g_asIdsDelta, g_asIdsDeltaCheck, g_asSimEvLearn, g_asSimEvSeated, g_asSimSeatIcs, g_asTierClassMax, g_asGoneLoose);
     g_asPrintUsPerTick = g_asUsPerTick;
     if (g_asWaitUs < 0 || g_asWaitUs > 20000) g_asWaitUs = g_asWaitUs < 0 ? 0 : 20000;  // a test knob: never more than 20 ms per frame
     if (ini) {

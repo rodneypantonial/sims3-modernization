@@ -1767,6 +1767,12 @@ rpc.exports = {
           'gdFall', 'gdIncons', 'gdChecks', 'gdMis', 'gdOver']
           .forEach((n, i) => { a[n] = rd(703 + i); });
       }
+      if (v >= 19) { // v19: +0xB44..+0xB88 ids delta on list rows, Sim event rows for promoted/seated Sims, tier cap, gone reasons (docs/122 §14.28)
+        ['idOn', 'idSame', 'idApp', 'idCalls', 'idFall', 'idChecks', 'idMis', 'idUs', 'seLearnOn', 'seSeatOn', 'seLearnKept', 'seSeatKept',
+          'tcMax', 'tcCapped']
+          .forEach((n, i) => { a[n] = rd(721 + i); });
+        a.gdWhy = [0, 1, 2, 3].map(i => rd(735 + i)); // no record, another lot, another room, lot full / window lost
+      }
       r.autshadow = a;
     }
     return r;

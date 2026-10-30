@@ -175,6 +175,14 @@ export function costLines(i: Input): string[] {
           `${per('gdRows')} rows by delta, ${per('gdFall')} to the body, records ${g('gdRecs')} (${g('gdNoRec')} lots without, ${g('gdOver')} lost), ` +
           `inconsistent ${g('gdIncons')}, checks ${g('gdChecks')}, misses ${g('gdMis')} (must be 0)`);
       }
+      if (as.version >= 19) {  // docs/122 §14.28: ids delta, Sim event rows for promoted / seated Sims, tier cap, why gone marks had no record
+        const g = (n: string) => d(N, 'autshadow', n) ?? NA, gw = d1(N, 'gdWhy');
+        L.push(`- mono-cost17 per cut [measured]: IdsDelta ${as.idOn ?? NA}: ${per('idSame')} rows same ids, ${per('idApp')} rows plus new objects ` +
+          `(${per('idCalls')} small host calls), ${per('idFall')} to the host, ${per('idUs')} us; checks ${g('idChecks')}, misses ${g('idMis')} (must be 0); ` +
+          `SimEvLearn ${as.seLearnOn ?? NA} / SimEvSeated ${as.seSeatOn ?? NA}: ${per('seLearnKept')} / ${per('seSeatKept')} rows kept; ` +
+          `TierClassMax ${as.tcMax ?? NA}: ${per('tcCapped')} classifications deferred; gone marks without a record: ` +
+          (gw ? `none ${gw[0]}, other lot ${gw[1]}, other room ${gw[2]}, full ${gw[3]}` : NA));
+      }
     }
     if (as.version >= 15 && as.satbMode) L.push(...satbLines(N, secs));
     // docs/122 §14.18 go-live estimate [inferred]: the scoring a worker would take off the sim (reference us per request x
@@ -381,6 +389,11 @@ function selfCheck() {
     gdIncons: 0, gdChecks: 75, gdMis: 0, gdOver: 0 } } };
   assert.match(costLines({ tag: 'v18', minutes: 10, native: v18, fix }).join('\n'),
     /mono-cost16 per cut \[measured\]: SimEvRows 1: 8\.0 Sim rows kept by events, checks 500, misses 0 \(must be 0; ICs off 0x0\); TierMoveLot 1: 2\.0 re-classifications skipped \(same lot and room\); ListAuditEvery 2: 250 dirty cuts without audit; GoneDelta 1: 1\.2 rows by delta, 0\.1 to the body, records 300 \(20 lots without, 0 lost\), inconsistent 0, checks 75, misses 0 \(must be 0\)/);
+  const v19 = { before: v18.before, after: { ...v18.after, autshadow: { ...v18.after.autshadow, version: 19, idOn: 1, idSame: 2000, idApp: 500,
+    idCalls: 1500, idFall: 250, idChecks: 300, idMis: 0, idUs: 5000, seLearnOn: 1, seSeatOn: 1, seLearnKept: 10_000, seSeatKept: 2000,
+    tcMax: 16, tcCapped: 100, gdWhy: [10, 20, 30, 0] } } };
+  assert.match(costLines({ tag: 'v19', minutes: 10, native: v19, fix }).join('\n'),
+    /mono-cost17 per cut \[measured\]: IdsDelta 1: 4\.0 rows same ids, 1\.0 rows plus new objects \(3\.0 small host calls\), 0\.5 to the host, 10\.0 us; checks 300, misses 0 \(must be 0\); SimEvLearn 1 \/ SimEvSeated 1: 20\.0 \/ 4\.0 rows kept; TierClassMax 16: 0\.2 classifications deferred; gone marks without a record: none 10, other lot 20, other room 30, full 0/);
   const v13w = { before: v13.before, after: { ...v13.after, autshadow: { ...v13.after.autshadow, windowUs: 4_000 } } };
   assert.match(costLines({ tag: 'v13w', minutes: 10, native: v13w, fix }).join('\n'),
     /worker window \[measured\]: quiescent gap .* 10\.0 us vs 3\.0 ms a job.*overruns 40 of 400 \(10\.0%\) at the test wait; .*sim waits 3\.0 ms a request x 5\.0\/s = 15\.0 ms\/s: net /);
