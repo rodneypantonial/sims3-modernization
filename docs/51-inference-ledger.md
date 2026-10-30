@@ -5201,6 +5201,16 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-399-6 | 206 §7.2 | EA IC bodies write managed memory only through their pointer arguments and the hidden struct-return slot (mint's eval stack); native field writes go through `0xE69820` | docs/206 §2.2 item 5, docs/118 D11 | inferred |
 | I-399-7 | 206 §7.5 | The game's sim pays ~4 ns per store, ~6 ns per first-written word and ~9 ns per load while a job runs | monohost bench (noisy); S0 probe gives the counts | inferred |
 
+## 401. Satb IC arguments: the S0 wait events and their fix (2026-10-30, docs/206 §9, ts3native 0.36.133)
+
+| ID | Doc | Claim | Basis | Tag |
+|---|---|---|---|---|
+| I-401-1 | 206 §9.1 | satb-s0's 5.0 (BP) / 6.5 (IP) "unlogged events" per job span are almost all the EA IC check, not runtime writers: whole run `satbIcShared` 102,962 of 102,962 byref/array IC calls (BP; IP 53,815 of 53,815) vs `satbRtWaits` 323 / 221 | satb-s0 native.json | verified (measured) |
+| I-401-2 | 206 §9.1 | 0.36.125's check read every argument dword up to the last byref/array parameter (`dw` in satb-ics.h) and called any value >= 0x10000 outside the sim's stack/arena a shared pointer: object ids (ulong), floats, ints and enums before the byref counted, so every call of such an IC "waited" | satb.cpp `SatbIcSim` + satb-ic-classes.ts `classify` (0.36.125); the 100% share above | verified (code) |
+| I-401-3 | 206 §9.2 | None of the 180 byref/array ICs returns a struct, so their first stack dword is the first parameter (no hidden result pointer) | game-copy/monohost/hostdata.txt kind `s`: 0 of 180 | verified |
+| I-401-4 | 206 §9.2 | A byref parameter's native body writes at most the parameter type's size; an array parameter's body writes only inside its elements and does not change its length; a byref array may get a new array in its slot or the held array's elements written | MSVC struct layout of the field lists (PathData 32, PondInfo 128 with 8-byte alignment of 64-bit fields) | inferred (Mode R A1-A3 with `Satb=2` checks it) |
+| I-401-5 | 206 §9.3 | Marshal.copy_from_unmanaged writes only dest's elements [startIndex, startIndex + length) | docs/data/satb-handlers.csv row (signature, size column) | inferred |
+
 ## 395. Issues #91 / #100: EA dead-reference holders and the age-up outfit wipe (2026-10-30, docs/205; static, no game run)
 
 | ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |

@@ -281,3 +281,47 @@ Sim thread with a span on: 4.9-8.5 ns per store at ~18% first writes, ~5-18 ns p
 Corrections to docs/131 (from the CSV): the race set cannot see per-method state (the callvirt cache); four rows labelled P3 are not under the P3 lock (`[0x11F2F98]`, `GC_dont_gc` `[0x11F30A8]`, `0x1222470`, `0x1222408`; all benign today: only the sim writes them); `[0x11EE514]` is not reachable from the worker; I-131-4 (only Boehm calls `0xD70900`) verified (single caller `0xE4EEFB`).
 
 Before an act queue: S0 PASS, then Mode R with `Satb=2` (§7.6) and these counters read per run: `satbWGiveUp` with `satbWGiveUpOp` (0xC000+ = a cold path the warm-up missed; 0xD8A8E0 = F1 overflow), `satbWaitTimeouts` (a class-init lock between the threads), `satbStale`.
+
+## 9. S0 result and the IC argument fix (2026-10-30, ts3native 0.36.133, ledger §401, not run)
+
+### 9.1 What satb-s0 showed [measured, `node tools/harness/mono-cost-report.ts --tag satb-s0`]
+
+| Per job span | BP (3.2 ms, 796 spans) | IP (4.2 ms, 818 spans) |
+|---|---|---|
+| sim stores / first-written words / loads | 1,340 / 194 (max 10,557) / 10,119 | 2,900 / 308 (max 9,454) / 17,364 |
+| barrier without waits (stores x 4 + words x 6 + loads x 9 ns) | 97.6 us | 169.7 us |
+| unlogged events (IC shared pointer + runtime writer) | 5.0 | 6.5 |
+| model at go-live (8.9 / 10.2 jobs/s, a wait = half a job) | 72.9 ms/s: STOP | 142.3 ms/s: STOP |
+
+The log itself is cheap (~0.9 / ~1.7 ms/s); the waits are the whole verdict. Whole run: `satbIcShared` 102,962 of 102,962 byref/array IC calls (BP) and 53,815 of 53,815 (IP), runtime writers not logged 323 / 221 (`satbRtWaits`). So the events were the IC check, and it fired on every call of such an IC [verified, I-401-1]. Cause: 0.36.125 scanned every argument dword up to the last byref/array parameter (`dw` in `satb-ics.h`) and treated any value >= 0x10000 outside the sim's stack and arena as a shared pointer. An object id (ulong), a float or an enum before the byref parameter always qualified [verified, I-401-2]. The counters do not name the ICs; the managed samples of the two runs (time, not calls) show which byref/array ICs the sim spends time in: BP `World_FindPlaceOnRoad` / `World_FindPlaceOnRoadOffScreen` (11 samples each), `Simulator_CreateObjectImpl` 3, `RouteManager_AddPrivateFootprint` 2; IP `World_FindGoodLocation` 8, `RouteManager_IsOkToIdleAtCurrentLocation` 5 (all sized below) [measured samples; call counts inferred]. 0.36.133 adds per-IC log lines (below).
+
+Also from the run: the GC lock line (36 ms/s of uncontended entries) is `[MonoThread] LazyGate` off in `satb-s0.json`; the queues now set `LazyGate=1` (gate on only while a job runs, docs/30 §15).
+
+### 9.2 Fix: log each byref/array argument's range (0.36.133)
+
+`tools/satb-ic-classes.ts` now emits, per IC, the argument dword of each byref/array parameter, its kind and its size (`satb-ics.h`). None of the 180 ICs returns a struct, so no hidden result pointer shifts the arguments [verified, I-401-3]. On the sim, during a span, `SatbIcSim` reads only those dwords:
+
+| Kind | Count (180 ICs) | Logged before the body runs |
+|---|---|---|
+| byref `T&` | 184 | `sizeof(T)`: primitives, Vector3 12, Quaternion 16, ResourceKey 16, LotLocation 12, Matrix44 64, PathData 32, PondInfo 128, PackageId 16 (field lists; MSVC alignment of 64-bit fields [inferred]) |
+| array `T[]` | 98 | the elements: `max_length` (+8) x element size (table, else Mono's `0xE6B690`), data from +0x10 |
+| byref array `T[]&` | 41 | the slot (a new array may land there) and the held array's elements |
+| layout unknown | 0 | (a wait; the four ICs with an unsized by-value struct before the byref now have sizes: RouteAnimationSpec 16, CASPart 72, PackageId 16) |
+
+A null argument or one into the sim's own stack or arena is skipped. A range over `SATB_IC_MAXW` = 16,384 words or a full log still waits (counted in `satbIcShared`, act: `SatbSimWait`). Sizes are [inferred, I-401-4]: the native body writes at most its parameter type, arrays only inside their elements; Mode R with `Satb=2` (A1-A3) is the check.
+
+Runtime writers: `Marshal.copy_from_unmanaged` now logs dest's elements [inferred, I-401-5]. **Still waits** (unsized, counted per site): `MonoField.SetValueInternal` (reflection: the `MonoClassField` layout past +8 and the static-data path were not read, the size depends on the field type) in `satbRtFset`, and both `PtrToStructure` entries (which of `0xE99A50`/`0xE99B10` writes an existing object was not read) in `satbRtPtrStruct`. Both are rare in play [inferred: 323 / 221 runtime waits per whole run vs ~0.5 M runtime writer calls].
+
+Per-site data: `ts3native.log` lines `autshadow satb ic logged: <IC> xN` and `autshadow satb ic wait: <IC> xN` at the 1st, 10th, 100th, ... call of each IC; counters (autshadow v16) `satbIcLogged`, `satbIcLogWords`, `satbJobIcLogged`, `satbRtFset`, `satbRtPtrStruct`. Selftest `TestSatbIcArgs` (in `TestSatbLog`): heap byrefs logged, private and null skipped, the ulong id before them never read, ulong[] / byref-array ranges, an oversized array waits, copy_from_unmanaged's destination logged.
+
+### 9.3 Modelled barrier after the fix [inferred]
+
+Left as waits per job span: oversized IC ranges (none seen: the job span's largest log was ~10.5k words) and the unsized runtime writers. Scaled by the job span's share of the whole-tick stores (BP 5.0%, IP 12.7%): ~0.02 (BP) and ~0.03 (IP) waits per job.
+
+| | BP | IP |
+|---|---|---|
+| barrier per job (S0 counts) + IC log words (5.0 / 6.5 arguments x ~5 words x 6 ns) | 97.6 + ~0.2 us | 169.7 + ~0.2 us |
+| waits per job x half a job | 0.02 x 1.6 ms = 0.03 ms | 0.03 x 2.1 ms = 0.07 ms |
+| x go-live jobs/s | 8.9 -> **~1.2 ms/s** | 10.2 -> **~2.5 ms/s** |
+
+Both under the 3 ms/s gate if the counts hold; IP is close to it and depends on the residual runtime waits. Queue `satb-s0b.json` measures it (asi `game-copy/ts3native.asi.satb2`, ts3fixes `mc14` for contract 9): `node tools/harness/queue.ts tools/harness/queues/satb-s0b.json`, then `node tools/harness/mono-cost-report.ts --tag satb-s0b`.

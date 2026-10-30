@@ -188,32 +188,72 @@ static void SatbSimRange(DWORD addr, DWORD n) {
         if (!SatbLogWord(w)) { ts3native_autshadow.satbOverflow++; SatbSimWait(SATB_ST_FULL); return; }
 }
 
-// ---- EA ICs on the sim during a span (guard thunk, autshadow.cpp AsGuardEntry): a byref/out or array argument into
-// shared memory can be written by the body with a size we do not know: wait for the worker (act), count (probe).
-// An argument in a thread's stack or the interpreter's frame arena is private (not a shared page). [inferred: EA IC bodies
-// write managed memory only through their pointer arguments and the hidden struct-return slot, which mint puts on its
-// eval stack; native field writes go through 0xE69820, hooked in SatbInstallRt]
+// ---- EA ICs on the sim during a span (guard thunk, autshadow.cpp AsGuardEntry): the body can write managed memory through
+// its byref/out and array arguments. Each such argument into shared memory has its writable range logged before the body
+// runs (docs/206 §9): byref = the parameter type's size, array = its elements, byref array = the slot and the current
+// array's elements. Only the parameter's own argument dword is read (satb-ics.h: dword index, kind, size; 0.36.125 scanned
+// every dword up to the last byref parameter, so object ids and floats >= 0x10000 counted as shared pointers: S0 BP 102,962
+// of 102,962 calls). A range the log cannot take (over SATB_IC_MAXW words, log full) or a parameter of unknown layout: wait
+// for the worker (act), count (probe). An argument in a thread's stack or the interpreter's frame arena is private.
+// [inferred: EA IC bodies write managed memory only through their pointer arguments and the hidden struct-return slot, which
+// mint puts on its eval stack (no IC of the 180 returns a struct); native field writes go through 0xE69820, hooked in
+// SatbInstallRt; an array argument's length and element size do not change during the call]
 #include "satb-ics.h"
-static u8 g_satbIcDw[AS_MAXIC];  // dwords to scan per guard index (0 = no byref/array parameter)
+static const DWORD SATB_IC_MAXW = 16384;  // one IC argument logs at most this many words (the log holds SATB_CAP)
+static short g_satbIcRow[AS_MAXIC];       // kSatbIcs row + 1 per guard index (0 = no byref/array parameter, also before the mapping)
+static LONG g_satbIcSiteLog[AS_MAXIC], g_satbIcSiteWait[AS_MAXIC];  // per IC: arguments logged / waits (log lines at 1, 10, 100, ...)
+static void SatbIcSiteNote(DWORD idx, LONG* tab, const char* what) {
+    const LONG n = ++tab[idx];
+    for (LONG p = 1; p <= n && p <= 100000000; p *= 10)
+        if (n == p) { Log("autshadow satb ic %s: %s x%ld", what, g_asName[idx] ? g_asName[idx] : "?", n); break; }
+}
+// sim: log [addr, addr + n) for an IC argument; false = the log cannot take it (the caller waits)
+static bool SatbIcRange(DWORD addr, DWORD n) {
+    const DWORD lo = addr & ~3u, hi = (addr + n + 3) & ~3u;
+    if ((hi - lo) / 4 > SATB_IC_MAXW) return false;
+    Ts3nAutShadow& k = ts3native_autshadow;
+    for (DWORD w = lo; w < hi; w += 4) {
+        if (!SatbLogWord(w)) { k.satbOverflow++; return false; }
+        k.satbIcLogWords++;
+    }
+    return true;
+}
+static DWORD SatbEs(DWORD arr);  // below (runtime icalls): an array's element size from its class
+// sim: one byref/array argument p: 1 logged, 0 cannot be logged (wait), -1 nothing to log (null or private)
+static int SatbIcArgLog(const SatbIcArg& a, DWORD p) {
+    if (p < 0x10000 || SatbSimPrivate(p)) return -1;  // null (the body throws or skips it) or a local of the sim's own frame
+    if (a.kind == 1) return SatbIcRange(p, a.size);
+    if (a.kind == 3) {  // byref array: the slot (a new array may land there), then the elements of the array it holds now
+        if (!SatbIcRange(p, 4)) return 0;
+        if ((p = *(const DWORD*)(uintptr_t)p) < 0x10000 || SatbSimPrivate(p)) return 1;
+    }
+    const DWORD es = a.size ? a.size : SatbEs(p), len = *(const DWORD*)(uintptr_t)(p + 8);  // MonoArray: max_length +8, data +0x10
+    if (!es || (unsigned __int64)len * es > SATB_IC_MAXW * 4) return 0;
+    return !len || SatbIcRange(p + 0x10, len * es);
+}
 static void __cdecl SatbIcSim(DWORD idx, const DWORD* args) {
     if (GetCurrentThreadId() == g_satbWTid || idx >= (DWORD)AS_MAXIC) return;
     Ts3nAutShadow& k = ts3native_autshadow;
     k.satbIcCalls++;
-    const int n = g_satbIcDw[idx];
-    if (!n) return;
+    const int row = g_satbIcRow[idx] - 1;
+    if (row < 0) return;
     k.satbIcCallsAll++;
-    for (int i = 0; i < n; i++) {
-        const DWORD p = args[i];
-        if (p >= 0x10000 && !SatbSimPrivate(p)) { k.satbIcShared++; SatbSimWait(SATB_ST_IC); return; }
+    const SatbIcRow& r = kSatbIcs[row];
+    for (int i = 0; i < r.n; i++) {
+        const SatbIcArg& a = r.a[i];
+        const int got = a.kind == 4 ? 0 : SatbIcArgLog(a, args[a.at]);  // kind 4: layout unknown, the argument cannot be found
+        if (got < 0) continue;
+        if (!got) { k.satbIcShared++, SatbIcSiteNote(idx, g_satbIcSiteWait, "wait"); SatbSimWait(SATB_ST_IC); return; }
+        k.satbIcLogged++, SatbIcSiteNote(idx, g_satbIcSiteLog, "logged");
     }
 }
 static int SatbMapIcs() {
     int n = 0;
-    for (int i = 0; i < g_asIcN && i < AS_MAXIC; i++) {
-        g_satbIcDw[i] = 0;
-        if (!g_asName[i]) continue;
+    for (int i = 0; i < AS_MAXIC; i++) {
+        g_satbIcRow[i] = 0;
+        if (i >= g_asIcN || !g_asName[i]) continue;
         for (int j = 0; j < SATB_NICS; j++)
-            if (!strcmp(g_asName[i], kSatbIcs[j].name)) { g_satbIcDw[i] = kSatbIcs[j].dw; n++; break; }
+            if (!strcmp(g_asName[i], kSatbIcs[j].name)) { g_satbIcRow[i] = (short)(j + 1); n++; break; }
     }
     return n;
 }
@@ -227,18 +267,20 @@ static void __cdecl SatbPushRoots() {
 // ---- probe timer (S0): the counts at one job length after the span start ----
 static HANDLE g_satbTimerEv;
 static volatile LONG g_satbTimerUs, g_satbTimerArmed;
-static LONG g_satbBase0[5];  // stores, words, pages, loads, unlogged IC / runtime events at span start
+static LONG g_satbBase0[6];  // stores, words, pages, loads, unlogged IC / runtime events, IC arguments logged at span start
 static void SatbSnapNow(LONG* out) {
     const Ts3nAutShadow& k = ts3native_autshadow;
     out[0] = k.satbStores, out[1] = k.satbWords, out[2] = k.satbPages, out[3] = k.satbLoads, out[4] = k.satbIcShared + k.satbRtWaits;
+    out[5] = k.satbIcLogged;
 }
 static void SatbJobSnap() {
     Ts3nAutShadow& k = ts3native_autshadow;
-    LONG now[5];
+    LONG now[6];
     SatbSnapNow(now);
     k.satbJobSpans++, k.satbJobUs += g_satbTimerUs;
     k.satbJobStores += now[0] - g_satbBase0[0], k.satbJobWords += now[1] - g_satbBase0[1];
     k.satbJobPages += now[2] - g_satbBase0[2], k.satbJobLoads += now[3] - g_satbBase0[3], k.satbJobIc += now[4] - g_satbBase0[4];
+    k.satbJobIcLogged += now[5] - g_satbBase0[5];
     SatbMax(k.satbJobMaxWords, now[1] - g_satbBase0[1]);
 }
 static DWORD WINAPI SatbTimerMain(void*) {
@@ -1126,15 +1168,23 @@ static __declspec(naked) void SatbRtCmpxD() {  // CompareExchange(ref double, do
         jmp dword ptr [g_satbRt + 104]
     }
 }
+// MonoField.SetValueInternal: field = this[+8]; instance fields at obj + field[+8], statics in the vtable's data, size by the
+// field type (docs/data/satb-handlers.csv). Not sized: the MonoClassField layout beyond +8 and the static path were not read.
+// Kept as a wait (docs/206 §9), counted per site (satbRtFset).
 static DWORD __cdecl SatbRtFieldSet(DWORD self, DWORD obj, DWORD value) {
-    if (SatbSimSide()) SatbRtUnknown();  // reflection: field and size not decoded; the worker leaves first
+    if (SatbSimSide()) ts3native_autshadow.satbRtFset++, SatbRtUnknown();  // reflection: the worker leaves first
     return SATB_RT(SRT_FSET, SatbRt3)(self, obj, value);
 }
 static DWORD __cdecl SatbRtFieldGet(DWORD self, DWORD obj) {
     if (SatbWorkerSide()) SatbWGiveUp(0xE7B150);  // reflection read on the worker: not redirected
     return SATB_RT(SRT_FGET, SatbRt2)(self, obj);
 }
-static DWORD __cdecl SatbRtMcopy(DWORD a, DWORD b, DWORD c, DWORD d) { if (SatbSimSide()) SatbRtUnknown(); return SATB_RT(SRT_MCOPY, SatbRt4)(a, b, c, d); }
+// Marshal.copy_from_unmanaged(src, startIndex, dest array, length): writes dest's elements [startIndex, startIndex + length)
+// (docs/data/satb-handlers.csv: length x element size); the body checks the bounds and throws before writing [inferred]
+static DWORD __cdecl SatbRtMcopy(DWORD src, DWORD start, DWORD dest, DWORD len) {
+    if (SatbSimSide() && dest) { const DWORD es = SatbEs(dest); SatbRtLog(dest + 0x10 + start * es, len * es); }
+    return SATB_RT(SRT_MCOPY, SatbRt4)(src, start, dest, len);
+}
 static DWORD __cdecl SatbRtMwB(DWORD p, DWORD o, DWORD v) { if (SatbSimSide()) SatbRtLog(p + o, 1); return SATB_RT(SRT_MWB, SatbRt3)(p, o, v); }
 static DWORD __cdecl SatbRtMw16(DWORD p, DWORD o, DWORD v) { if (SatbSimSide()) SatbRtLog(p + o, 2); return SATB_RT(SRT_MW16, SatbRt3)(p, o, v); }
 static DWORD __cdecl SatbRtMw32(DWORD p, DWORD o, DWORD v) { if (SatbSimSide()) SatbRtLog(p + o, 4); return SATB_RT(SRT_MW32, SatbRt3)(p, o, v); }
@@ -1152,8 +1202,9 @@ static DWORD __cdecl SatbRtCloneObj(DWORD obj) {
     }
     return r;
 }
-static DWORD __cdecl SatbRtPtrToStruct(DWORD a, DWORD b) { if (SatbSimSide()) SatbRtUnknown(); return SATB_RT(SRT_PTRTOSTRUCT, SatbRt2)(a, b); }
-static DWORD __cdecl SatbRtPtrToStruct2(DWORD a, DWORD b) { if (SatbSimSide()) SatbRtUnknown(); return SATB_RT(SRT_PTRTOSTRUCT2, SatbRt2)(a, b); }
+// PtrToStructure (intptr, object) writes an existing object, (intptr, Type) a new one; which entry is which was not read: both wait
+static DWORD __cdecl SatbRtPtrToStruct(DWORD a, DWORD b) { if (SatbSimSide()) ts3native_autshadow.satbRtPtrStruct++, SatbRtUnknown(); return SATB_RT(SRT_PTRTOSTRUCT, SatbRt2)(a, b); }
+static DWORD __cdecl SatbRtPtrToStruct2(DWORD a, DWORD b) { if (SatbSimSide()) ts3native_autshadow.satbRtPtrStruct++, SatbRtUnknown(); return SATB_RT(SRT_PTRTOSTRUCT2, SatbRt2)(a, b); }
 static void* const kSatbRtWrap[SRT_N] = {(void*)SatbRtClear, (void*)SatbRtFastCopy, (void*)SatbRtSetValue, (void*)SatbRtGetValue,
     (void*)SatbRtGetGeneric, (void*)SatbRtClone, (void*)SatbRtBlockCopy, (void*)SatbRtSetByte, (void*)SatbRtStrcpy1, (void*)SatbRtStrcpy2,
     (void*)SatbRtStrcpy3, (void*)SatbRtStrcpy4, (void*)SatbRtCopyTo, (void*)SatbRtInc, (void*)SatbRtDec, (void*)SatbRtXchg,

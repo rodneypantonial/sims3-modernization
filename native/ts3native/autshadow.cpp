@@ -242,7 +242,7 @@ struct Ts3nAutShadow {
     LONG satbLoads;       // +0x9DC, sim loads that passed a load stub (probe: counted; act: the thread test)
     LONG satbSpanUs;      // +0x9E0, barrier-on time (sum, us)
     LONG satbIcCalls;     // +0x9E4, sim IC calls in spans (guarded EA ICs)
-    LONG satbIcShared;    // +0x9E8, of those, a byref or array argument into shared memory (act: the sim waits for the worker)
+    LONG satbIcShared;    // +0x9E8, of those, a byref or array argument into shared memory not logged (v16: too big or log full; act: the sim waits for the worker)
     LONG satbRtCalls;     // +0x9EC, sim runtime writers in spans (Array.Copy dest, Buffer, String.InternalStrcpy, field helper)
     LONG satbRtWaits;     // +0x9F0, of those, ranges not logged (unknown or too big; act: wait)
     LONG satbBig;         // +0x9F4, single stores over 1024 words (act: wait)
@@ -273,8 +273,23 @@ struct Ts3nAutShadow {
     LONG satbWArenaIgn;   // +0xA54, act: worker log hits inside an arena chunk it took during the job (its own frame: live value kept)
     LONG satbWGiveUp;     // +0xA58, act: worker loads it could not redirect (the object is aborted `stop`, the job stops)
     LONG satbWGiveUpOp;   // +0xA5C, act: the last such opcode (diagnostic)
+    // v16 (0.36.133): Satb IC arguments logged instead of waited for, unsized runtime writers by site (docs/206 §9); Mode R
+    // consume counters from ts3fixes Stat 7-11 and PairT (docs/122 §14.23, contract 9)
+    LONG satbIcLogged;    // +0xA60, IC byref/array arguments into shared memory whose range was logged before the body (no wait)
+    LONG satbIcLogWords;  // +0xA64, words they logged (also in satbWords)
+    LONG satbJobIcLogged; // +0xA68, probe: of satbIcLogged, within one job length
+    LONG satbRtFset;      // +0xA6C, MonoField.SetValueInternal on the sim in spans (not sized: act waits; also in satbRtWaits)
+    LONG satbRtPtrStruct; // +0xA70, Marshal.PtrToStructure on the sim in spans (not sized: act waits; also in satbRtWaits)
+    LONG freshTop1Ans;    // +0xA74, fresh re-scores whose top pair differs over the pairs both sides answered
+    LONG freshTop10Ans;   // +0xA78, ... whose top-10 sets differ over those pairs (compared over the shorter list)
+    LONG refFreshTop1;    // +0xA7C, fresh re-scores whose top pair differs from the cut-time reference's (all pairs, no aborts)
+    LONG refFreshTop10;   // +0xA80, ... whose top-10 sets differ from the reference's
+    LONG refPassA4;       // +0xA84, reference passes among worker-A4 pairs
+    LONG pairT[4];        // +0xA88, game C2 (Autonomy.CalculateScore) time per pair of a sampled search (sum, 100 ns): allow-listed
+                          //         pass, allow-listed fail (score 0), off-list pass, off-list fail
+    LONG pairN[4];        // +0xA98, their pairs
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {15};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {16};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };

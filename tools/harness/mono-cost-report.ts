@@ -42,6 +42,11 @@ function d(nat: Input['native'], block: string, k: string): number | undefined {
   const a = nat?.after?.[block]?.[k], b = nat?.before?.[block]?.[k];
   return typeof a === 'number' ? a - (typeof b === 'number' ? b : 0) : undefined;
 }
+// delta of an array counter of the autshadow block (pairT, pairN); undefined when absent
+function d1(nat: Input['native'], k: string): number[] | undefined {
+  const a = nat?.after?.autshadow?.[k], b = nat?.before?.autshadow?.[k];
+  return Array.isArray(a) ? a.map((x: number, j: number) => x - (Array.isArray(b) ? b[j] ?? 0 : 0)) : undefined;
+}
 const fx = (i: Input, k: string) => { const c = i.fix?.[k]; return typeof c?.after === 'number' ? c.after - (c.before ?? 0) : undefined; };
 
 export function costLines(i: Input): string[] {
@@ -141,6 +146,16 @@ export function costLines(i: Input): string[] {
           `(FreshEvery ${as.freshEvery ?? NA}): ${fr} searches, ${fp} pairs, ${pct(d(N, 'autshadow', 'freshDiff'), fp)} differ, top pick changes ` +
           `${pct(d(N, 'autshadow', 'freshTop1'), fr)}, top-10 changes ${pct(d(N, 'autshadow', 'freshTop10'), fr)}, ${fr ? f1((d(N, 'autshadow', 'freshUs') ?? 0) / fr / 1000) : NA} ms each (test cost); ` +
           `KeepPartial ${as.keepPartial ?? NA}: ${d(N, 'autshadow', 'partialKept') ?? NA} overrun searches kept their finished objects`);
+        if (as.version >= 16) {  // docs/122 §14.23: answered-only top compare, reference vs fresh, reference passes among A4 pairs
+          const a4 = a[4], rp = d(N, 'autshadow', 'refPassA4');
+          L.push(`- consume side, v16 [measured]: over pairs both answered top pick changes ${pct(d(N, 'autshadow', 'freshTop1Ans'), fr)}, top-10 set ` +
+            `changes ${pct(d(N, 'autshadow', 'freshTop10Ans'), fr)}; cut-time reference vs fresh (all pairs, staleness) top pick ` +
+            `${pct(d(N, 'autshadow', 'refFreshTop1'), fr)}, top-10 set ${pct(d(N, 'autshadow', 'refFreshTop10'), fr)}; reference passes among ` +
+            `worker-A4 pairs ${a4 ? pct(rp, a4) : NA} (${rp ?? NA} of ${a4 ?? NA}), pass share over answered ${cp && a4 !== undefined && pp !== undefined ? pct(pp, cp - a4) : NA}`);
+          const pt = d1(N, 'pairT'), pn = d1(N, 'pairN'), us = (j: number) => pn && pn[j] ? f1(pt![j] / pn[j] / 10) : NA;
+          if (pn) L.push(`- game C2 per pair (sampled searches) [measured]: allow-listed pass ${us(0)} us (${pn[0]}), fail ${us(1)} us (${pn[1]}); ` +
+            `off-list pass ${us(2)} us (${pn[2]}), fail ${us(3)} us (${pn[3]})`);
+        }
       }
     }
     if (as.version >= 15 && as.satbMode) L.push(...satbLines(N, secs));
@@ -175,11 +190,18 @@ export function costLines(i: Input): string[] {
       // shortcut: pass counter name assumed (native autshadow passPairs or ts3fixes autshadow_pass); align when it lands
       const P = (allC - a[5]!) / breq, ov = (d(N, 'autshadow', 'overrun') ?? 0) / (req || breq), rate = calls13 / secs;
       const passN = d(N, 'autshadow', 'passPairs') ?? fx(i, 'autshadow_pass'), ans = 1 - a[4]! / allC;
-      const base = (1 - ov) * moved - cutMs - g - rate * CONSUME_FIXED_MS, ps = passN !== undefined ? [passN / (allC - a[5]!)] : [0.25, 0.5, 0.75, 1];
-      const at = ps.map(p => { const c = refUs / 1000 / breq / P * (TAU + (1 - TAU) / p), cost = (n: number) => base - rate * (1 - ov) * n * c;
+      // p = passes among answered pairs: passPairs counts worker passes, which are answered by definition, so the A4 pairs leave
+      // the denominator; selected = p x P x answered (0.36.129 and older took p over all classified pairs and then x answered:
+      // the aborts were discounted twice, docs/122 §14.23)
+      const base = (1 - ov) * moved - cutMs - g - rate * CONSUME_FIXED_MS, ps = passN !== undefined ? [passN / (allC - a[5]! - a[4]!)] : [0.25, 0.5, 0.75, 1];
+      // a selected pair's live C1 cost: the game's C2 time of an allow-listed passing pair when the v16 timer has it [measured],
+      // else the R-based model R/P x (TAU + (1 - TAU)/p) [inferred]
+      const pt = d1(N, 'pairT'), pn = d1(N, 'pairN'), cMeas = pn && pn[0] > 0 ? pt![0] / pn[0] / 1e4 : undefined;
+      const at = ps.map(p => { const c = cMeas ?? refUs / 1000 / breq / P * (TAU + (1 - TAU) / p), cost = (n: number) => base - rate * (1 - ov) * n * c;
         return { b1: cost(Math.min(TOPN, p * P * ans)), all: cost(p * P * ans), nb: base / (rate * (1 - ov) * c) }; });
       if (P > 0) L.push(`- go-live after consume [inferred]: overrun ${(ov * 100).toFixed(1)}% of searches, before consume ${f1(base)} ms/s; live C1, top ${TOPN} + bands, ` +
-        `pass share ${passN !== undefined ? `${ps[0].toFixed(2)} [measured]` : `${ps.join('/')} (no pass counter)`}: net ${at.map(x => f1(x.b1)).join('/')} ms/s with band 1 only, ` +
+        `pass share ${passN !== undefined ? `${ps[0].toFixed(2)} of answered [measured]` : `${ps.join('/')} (no pass counter)`}, pair cost ${cMeas !== undefined ? `${f1(cMeas * 1000)} us [measured C2]` : 'R model'}: ` +
+        `net ${at.map(x => f1(x.b1)).join('/')} ms/s with band 1 only, ` +
         `${at.map(x => f1(x.all)).join('/')} with every band; break-even N ${at.map(x => f1(x.nb)).join('/')} (${f1(P)} allow-listed pairs per search)`);
     }
   }
@@ -213,7 +235,10 @@ export function satbLines(N: Input['native'], secs: number): string[] {
   return [`- Satb probe per job span (${f1(us / 1000)} ms, ${spans} spans) [measured]: ${f1(st)} sim stores, ${f1(w)} words first written (max ${as?.satbJobMaxWords ?? NA}, ` +
     `${f1(maxMB)} MB log), ${f1(per('satbJobPages'))} pages, ${f1(ld)} sim loads, ${f1(ev)} unlogged events (IC shared pointer / runtime writer); whole tick: ` +
     `${f1((g('satbStores') ?? 0) / (g('satbSpans') || 1))} stores, ${f1((g('satbWords') ?? 0) / (g('satbSpans') || 1))} words; IC calls ${g('satbIcCalls') ?? NA} ` +
-    `(byref/array ICs ${g('satbIcCallsAll') ?? NA}, shared ${g('satbIcShared') ?? NA}), runtime writers ${g('satbRtCalls') ?? NA} (unlogged ${g('satbRtWaits') ?? NA}), big ${g('satbBig') ?? NA}, overflow ${g('satbOverflow') ?? NA}`,
+    `(byref/array ICs ${g('satbIcCallsAll') ?? NA}, shared ${g('satbIcShared') ?? NA}), runtime writers ${g('satbRtCalls') ?? NA} (unlogged ${g('satbRtWaits') ?? NA}), big ${g('satbBig') ?? NA}, overflow ${g('satbOverflow') ?? NA}` +
+    // v16 (docs/206 §9): IC byref/array arguments logged instead of waits; the unsized runtime writers left by site
+    (as?.version >= 16 ? `; v16: IC arguments logged ${g('satbIcLogged') ?? NA} (${g('satbIcLogWords') ?? NA} words, ${f1(per('satbJobIcLogged'))} a job span), ` +
+      `not logged ${g('satbIcShared') ?? NA}; runtime waits MonoField.SetValue ${g('satbRtFset') ?? NA}, PtrToStructure ${g('satbRtPtrStruct') ?? NA}` : ''),
   `- Satb barrier at go-live [inferred]: ${jobsS === undefined ? NA : f1(jobsS)} jobs/s x (${f1(nsJob / 1000)} us barrier: stores x ${SATB_STORE_NS} + words x ${SATB_WORD_NS} + loads x ${SATB_LOAD_NS} ns` +
     ` + waits ${f1(waitMs)} ms) = ${ms === undefined ? NA : `${f1(ms)} ms/s`}: ${verdict} (gate <= ${SATB_GATE_MS} ms/s and <= 20k words a job; stop > ${SATB_STOP_MS} ms/s or > 4 MB)`];
 }
@@ -230,7 +255,7 @@ export function inputs(arg: string, minutes: number): Input[] {
   return [withBudget({ tag: arg, minutes, native: readJson(join(QUEUE, `${arg}-native.json`)) })];
 }
 // queue files of every mono-cost family (mono-cost-<date>.jsonl, mono-cost2-..., later ones); family = the part before the date
-export const FAMILY_RE = /^(mono-cost\d*|satb-s\d+)-(\d{4}-\d\d-\d\d)\.jsonl$/;
+export const FAMILY_RE = /^(mono-cost\d*|satb-s\d+[a-z]?)-(\d{4}-\d\d-\d\d)\.jsonl$/;
 // newest row per job id (a rerun counts for the job it reruns), optionally one family; rows sorted by job start time
 export function newestPerJob(rows: any[], family?: string): any[] {
   const best = new Map<string, any>();
@@ -315,6 +340,15 @@ function selfCheck() {
   const out15 = costLines({ tag: 'v15', minutes: 10, native: v15, fix }).join('\n');
   assert.match(out15, /Satb probe per job span \(4\.0 ms, 100 spans\) \[measured\]: 300\.0 sim stores, 100\.0 words first written \(max 900, 0\.0 MB log\), 20\.0 pages, 2000\.0 sim loads, 0\.1 unlogged events/);
   assert.match(out15, /Satb barrier at go-live \[inferred\]: 5\.0 jobs\/s x \(19\.8 us barrier: .* \+ waits 0\.2 ms\) = 1\.1 ms\/s: PASS/);
+  // v16 (docs/206 §9, docs/122 §14.23): IC arguments logged, runtime waits by site, answered-only / reference tops, C2 pair timer
+  const v16 = { before: v15.before, after: { ...v15.after, autshadow: { ...v15.after.autshadow, version: 16, satbIcLogged: 900, satbIcLogWords: 4000,
+    satbJobIcLogged: 300, satbRtFset: 2, satbRtPtrStruct: 0, freshTop1Ans: 1, freshTop10Ans: 3, refFreshTop1: 2, refFreshTop10: 4, refPassA4: 15,
+    pairT: [200_000, 30_000, 50_000, 10_000], pairN: [1000, 1000, 500, 500] } } };
+  const out16 = costLines({ tag: 'v16', minutes: 10, native: v16, fix }).join('\n');
+  assert.match(out16, /v16: IC arguments logged 900 \(4000 words, 3\.0 a job span\), not logged 10; runtime waits MonoField\.SetValue 2, PtrToStructure 0/);
+  assert.match(out16, /over pairs both answered top pick changes 2\.0%, top-10 set changes 6\.0%; cut-time reference vs fresh \(all pairs, staleness\) top pick 4\.0%, top-10 set 8\.0%; reference passes among worker-A4 pairs 25\.0% \(15 of 60\)/);
+  assert.match(out16, /game C2 per pair \(sampled searches\) \[measured\]: allow-listed pass 20\.0 us \(1000\), fail 3\.0 us \(1000\); off-list pass 10\.0 us \(500\), fail 2\.0 us \(500\)/);
+  assert.match(out16, /pair cost 20\.0 us \[measured C2\]/);
   const v13w = { before: v13.before, after: { ...v13.after, autshadow: { ...v13.after.autshadow, windowUs: 4_000 } } };
   assert.match(costLines({ tag: 'v13w', minutes: 10, native: v13w, fix }).join('\n'),
     /worker window \[measured\]: quiescent gap .* 10\.0 us vs 3\.0 ms a job.*overruns 40 of 400 \(10\.0%\) at the test wait; .*sim waits 3\.0 ms a request x 5\.0\/s = 15\.0 ms\/s: net /);
@@ -323,10 +357,12 @@ function selfCheck() {
   assert.match(out6, /go-live estimate \[inferred\]: scoring moved 25\.5 ms\/s \(6\.0 ms per request x 5\.0 B13 calls\/s x 85\.0% answered\) - cut 2\.0 ms\/s \(1\.7 cuts\/s x 1\.2 ms\) - guard 1\.7 ms\/s = net 21\.8 ms\/s; cut = 8% of the scoring moved \(gate <= 25%: PASS\)/);
   // consume: P = 360 / 500 = 0.72, overrun 40 / 500 = 8%; base 0.92 x 25.5 - 2.0 - 1.7 - 5 x 0.15 = 19.0; p = 0.25: a pair 6 / 0.72 x 1.9 =
   // 15.83 ms, 0.153 selected, consume 5 x 0.92 x 0.153 x 15.83 = 11.1, net 7.9; break-even N 19.0 / (5 x 0.92 x 15.83) = 0.3
-  assert.match(out6, /go-live after consume \[inferred\]: overrun 8\.0% of searches, before consume 19\.0 ms\/s; live C1, top 10 \+ bands, pass share 0\.25\/0\.5\/0\.75\/1 \(no pass counter\): net 7\.9\/.* ms\/s with band 1 only, 7\.9\/.* with every band; break-even N 0\.3\/.* \(0\.7 allow-listed pairs per search\)/);
-  // pass counter 180 of 360 = 0.5: a pair 6 / 0.72 x 1.3 = 10.83 ms, 0.306 selected, consume 15.25, net 3.8; break-even 19.0 / 49.8 = 0.4
+  assert.match(out6, /go-live after consume \[inferred\]: overrun 8\.0% of searches, before consume 19\.0 ms\/s; live C1, top 10 \+ bands, pass share 0\.25\/0\.5\/0\.75\/1 \(no pass counter\), pair cost R model: net 7\.9\/.* ms\/s with band 1 only, 7\.9\/.* with every band; break-even N 0\.3\/.* \(0\.7 allow-listed pairs per search\)/);
+  // pass counter 180 of 300 answered (400 - 40 A5 - 60 A4) = 0.6 (docs/122 §14.23: A4 leaves the denominator instead of being
+  // discounted twice): a pair 6 / 0.72 x (0.7 + 0.3 / 0.6) = 10.0 ms, 0.6 x 0.72 x 0.85 = 0.367 selected, consume
+  // 5 x 0.92 x 0.367 x 10.0 = 16.9, net 2.1; break-even 19.0 / 46.0 = 0.4
   const outP = costLines({ tag: 'v11p', minutes: 10, native: v11, fix: { ...fix, autshadow_pass: { before: 0, after: 180 } } }).join('\n');
-  assert.match(outP, /pass share 0\.50 \[measured\]: net 3\.8 ms\/s with band 1 only, 3\.8 with every band; break-even N 0\.4 /);
+  assert.match(outP, /pass share 0\.60 of answered \[measured\], pair cost R model: net 2\.1 ms\/s with band 1 only, 2\.1 with every band; break-even N 0\.4 /);
   assert.match(out5, /dirty lots \(CutLean=2\) per cut: rows kept 16\.0, refreshed 4\.0, lots marked 2\.0, objects placed 80\.0 \(40\.0 us\); resync cuts 3; list audit 1\.0 rows \(40\.0 us\), misses 0, tripped 0; tier cache: classified 100\.0 Sims, camera moves 7, holds 12; list tiers: 1\.2 rows waiting, 0\.2 lot refreshes, tier-1 lots 5/);
   assert.match(out4, /lists \(CutLean\) per cut: kept by print 8\.0, prints 4\.0 \(20\.0 us\), refreshed same 0\.2; Sim tiers \(TierMs 1500\) per cut: tier 1 10\.0 Sims, body 40\.0 \(120\.0 us\); tier 2 6\.0 Sims, 4\.0 waiting \(stale\), body 8\.0 \(24\.0 us\); classify 16\.0 us; aging runs 62/);
   const out2 = costLines({ tag: 'z', minutes: 10, native: busy, fix }).join('\n');
@@ -343,6 +379,7 @@ function selfCheck() {
   assert.deepEqual(newestPerJob(rows).map(r => r.profileTag), ['d', 'c']);
   assert.deepEqual(newestPerJob(rows, 'mono-cost3').map(r => r.profileTag), ['a']);
   assert.ok(FAMILY_RE.test('mono-cost-2026-10-29.jsonl') && FAMILY_RE.test('mono-cost12-2026-11-01.jsonl') && !FAMILY_RE.test('mono-cost4-2026-10-29-ip-r-native.json') && !FAMILY_RE.test('mono-ledger-2026-10-29.jsonl'));
+  assert.ok(FAMILY_RE.exec('satb-s0b-2026-10-31.jsonl')?.[1] === 'satb-s0b' && FAMILY_RE.exec('satb-s0-2026-10-30.jsonl')?.[1] === 'satb-s0');
   // absent counters print n/a, never a number; no worker = no stop-rule line
   const bare = costLines({ tag: 'x', minutes: 10, budgetWhy: 'no x-<secs>-seconds.csv' }).join('\n');
   assert.match(bare, /Mono interpreter: n\/a; GC: n\/a/); assert.match(bare, /\[MonoThread\]: n\/a/); assert.match(bare, /\[AutShadow\]: n\/a/);

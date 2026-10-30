@@ -217,12 +217,25 @@ static void __cdecl AsIcFresh(int on) {
     }
 }
 // ts3fixes' Mode R consume-side stats (docs/124 §15): 0 pass, 1 classified, 2 fresh pairs, 3 differ, 4 top-1, 5 top-10,
-// 6 partial overrun runs kept
+// 6 partial overrun runs kept; contract 9 (docs/122 §14.23): 7 / 8 top-1 / top-10 over the pairs both sides answered,
+// 9 / 10 top-1 / top-10 of the cut-time reference vs fresh, 11 reference passes among worker-A4 pairs
 static void __cdecl AsIcStat(int which, int add) {
     if (AsIcIsWorker()) return;
     Ts3nAutShadow& k = ts3native_autshadow;
-    LONG* const f[] = {&k.passPairs, &k.classPairs, &k.freshPairs, &k.freshDiff, &k.freshTop1, &k.freshTop10, &k.partialKept};
-    if (which >= 0 && which < 7) *f[which] += add;
+    LONG* const f[] = {&k.passPairs, &k.classPairs, &k.freshPairs, &k.freshDiff, &k.freshTop1, &k.freshTop10, &k.partialKept,
+                       &k.freshTop1Ans, &k.freshTop10Ans, &k.refFreshTop1, &k.refFreshTop10, &k.refPassA4};
+    if (which >= 0 && which < (int)(sizeof(f) / sizeof(f[0]))) *f[which] += add;
+}
+// contract 9: the game's C2 time per pair (ts3fixes AutScoreHook, sampled searches). PairT0 = the low 32 bits of the
+// performance counter; PairT1(kind, t0) adds now - t0 to pairT[kind] in 100 ns units (0 allow-listed pass, 1 allow-listed
+// fail, 2 off-list pass, 3 off-list fail). Sim thread only (C2 runs there); nested calls are fine (t0 lives in the caller).
+static int __cdecl AsIcPairT0() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return (int)t.LowPart; }
+static void __cdecl AsIcPairT1(int kind, int t0) {
+    if (AsIcIsWorker() || kind < 0 || kind > 3) return;
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    Ts3nAutShadow& k = ts3native_autshadow;
+    k.pairT[kind] += (LONG)((DWORD)(t.LowPart - (DWORD)t0) * g_asUsPerTick * 10.0), k.pairN[kind]++;
 }
 
 // FPU state (docs/122 §14.15): the worker scores with the sim thread's x87 control word and MXCSR, as route jobs do
@@ -376,7 +389,7 @@ static void __cdecl AsSimEnter() {
 
 // ---- AutShadowNative internal calls (ts3fixes, docs/122 §3.5; registered at the first Simulate tick) ----
 static int AsLgConfig(int key);
-static int __cdecl AsIcVersion() { return 8; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture; 5: Redirect; 6: shared cut, ListType*, Note; 7: ObjClass*, ListTypeCount/At; 8: Fresh, Stat
+static int __cdecl AsIcVersion() { return 9; }  // 3: RngUnit (docs/125); 4: RngPause, abort reasons rain/posture; 5: Redirect; 6: shared cut, ListType*, Note; 7: ObjClass*, ListTypeCount/At; 8: Fresh; 9: Stat 7-11, PairT0/PairT1, Stat
 static int __cdecl AsIcConfig(int key) {
     switch (key) {
         case 0: return g_asMode;
@@ -584,6 +597,8 @@ static void AsRegisterIcs() {
         {"Ts3Fixes.AutShadowNative::ObjClassSet", (const void*)AsIcObjClassSet},
         {"Ts3Fixes.AutShadowNative::Fresh", (const void*)AsIcFresh},
         {"Ts3Fixes.AutShadowNative::Stat", (const void*)AsIcStat},
+        {"Ts3Fixes.AutShadowNative::PairT0", (const void*)AsIcPairT0},
+        {"Ts3Fixes.AutShadowNative::PairT1", (const void*)AsIcPairT1},
     };
     if (!g_asAddIc) return;
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
@@ -643,7 +658,7 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     if (satb > 0 && slotStub && g_asMode >= 1) {
         g_satbRtSwapped = SatbInstallRt();
         const int m = SatbInstall(satb);
-        Log("%s autshadow satb: Satb=%d -> mode %d (%s), %d runtime icall entries wrapped, %d EA ICs with byref/array arguments checked, %d cold-path detours (act)",
+        Log("%s autshadow satb: Satb=%d -> mode %d (%s), %d runtime icall entries wrapped, %d EA ICs with byref/array arguments logged per argument, %d cold-path detours (act)",
             m > 0 && g_satbRtSwapped > 0 ? "OK  " : "FAIL", satb, m, m == SATB_ACT ? "act: concurrent worker, read redirect" :
             m == SATB_PROBE ? "probe: store counts, no concurrency" : "off", g_satbRtSwapped, g_satbIcMapped, g_satbColdN);
     }

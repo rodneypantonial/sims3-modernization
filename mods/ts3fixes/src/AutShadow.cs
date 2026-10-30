@@ -63,6 +63,11 @@ namespace Ts3Fixes
         // saved and put back, per-unit streams with the cut's seed); Stat(which, add) adds to ts3native's consume-side counters
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Fresh(int on);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Stat(int which, int add);
+        // version 9 (docs/122 §14.23): Stat 7-11 (answered-only top compare, reference vs fresh top, reference passes among
+        // worker-A4 pairs); PairT0() = a timestamp, PairT1(kind, t0) adds the time since t0 to the C2 per-pair timer of kind
+        // (0 allow-listed pass, 1 allow-listed fail, 2 off-list pass, 3 off-list fail)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PairT0();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void PairT1(int kind, int t0);
     }
 
     // [AutShadow] pilot part 2, managed half (docs/122 §1.2, §3.5, §4, §5, §12.5). Shadow only: the worker's scores are
@@ -381,7 +386,7 @@ namespace Ts3Fixes
             int v;
             try { v = AutShadowNative.Version(); }
             catch (Exception) { AppliedLog().Add("AutShadow: no ts3native internal calls this load (off)"); return false; }
-            if (v != 8) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 8 (off)"); return false; }
+            if (v != 9) { AppliedLog().Add("AutShadow: ts3native contract version " + v + ", want 9 (off)"); return false; }
             try
             {
                 if (!sSweptAtLoad && !GuardSweep()) return false;
@@ -886,28 +891,52 @@ namespace Ts3Fixes
             finally { sInRef = false; AutShadowNative.Fresh(0); }
             if (!sFresh.Done) return;
             int both = 0, diff = 0;
+            bool[] ans = new bool[sReq.Pairs];
             for (int i = 0; i < sReq.Pairs; i++)
             {
                 if (sReq.Def[i] < 0 || sReq.ObjImpl[sReq.PairObj[i]] < 0) continue;
                 int a = sWork.Code[i], b = sFresh.Code[i];
                 if ((a != AutShadowCore.kPass && a != AutShadowCore.kTestFailed) || (b != AutShadowCore.kPass && b != AutShadowCore.kTestFailed)) continue;
                 both++;
+                ans[i] = true;
                 if (a != b || AutShadowCore.Bits(sWork.Score[i]) != AutShadowCore.Bits(sFresh.Score[i])) diff++;
             }
-            int[] tw = Top(sWork, 10), tf = Top(sFresh, 10);
+            int[] tw = Top(sWork, 10, null), tf = Top(sFresh, 10, null);
             bool top1 = tw[0] != tf[0], top10 = false;
             for (int j = 0; j < 10; j++) if (tw[j] != tf[j]) top10 = true;
             AutShadowNative.Stat(2, both); AutShadowNative.Stat(3, diff);
             AutShadowNative.Stat(4, top1 ? 1 : 0); AutShadowNative.Stat(5, top10 ? 1 : 0);
+            // docs/122 §14.23: (a) the same compare over the pairs both sides answered only (worker aborts drop out), the top-10
+            // as sets over the shorter list; (b) the cut-time reference against fresh over all pairs (both on the sim thread, no
+            // aborts: the one-tick staleness of the whole set go-live would see), top-10 as sets incl. padding
+            int[] twa = Top(sWork, 10, ans), tfa = Top(sFresh, 10, ans);
+            int k = Math.Min(Count(twa), Count(tfa));
+            AutShadowNative.Stat(7, k > 0 && twa[0] != tfa[0] ? 1 : 0);
+            AutShadowNative.Stat(8, SameSet(twa, tfa, k) ? 0 : 1);
+            if (sRef.Id == sReq.Id && sRef.Done)
+            {
+                int[] tr = Top(sRef, 10, null);
+                AutShadowNative.Stat(9, tr[0] != tf[0] ? 1 : 0);
+                AutShadowNative.Stat(10, SameSet(tr, tf, 10) ? 0 : 1);
+            }
         }
-        // indexes of the n best passing allow-listed pairs by score (ties: lower index), -1 padded
-        static int[] Top(Result r, int n)
+        static int Count(int[] t) { int n = 0; while (n < t.Length && t[n] >= 0) n++; return n; }
+        static bool SameSet(int[] a, int[] b, int k)
+        {
+            int[] x = new int[k], y = new int[k];
+            Array.Copy(a, x, k); Array.Copy(b, y, k);
+            Array.Sort(x); Array.Sort(y);
+            for (int j = 0; j < k; j++) if (x[j] != y[j]) return false;
+            return true;
+        }
+        // indexes of the n best passing allow-listed pairs by score (ties: lower index), -1 padded; only = pairs to consider (null: all)
+        static int[] Top(Result r, int n, bool[] only)
         {
             int[] t = new int[n];
             for (int j = 0; j < n; j++) t[j] = -1;
             for (int i = 0; i < sReq.Pairs; i++)
             {
-                if (sReq.Def[i] < 0 || sReq.ObjImpl[sReq.PairObj[i]] < 0 || r.Code[i] != AutShadowCore.kPass) continue;
+                if (sReq.Def[i] < 0 || sReq.ObjImpl[sReq.PairObj[i]] < 0 || r.Code[i] != AutShadowCore.kPass || (only != null && !only[i])) continue;
                 int at = n;
                 while (at > 0 && (t[at - 1] < 0 || r.Score[i] > r.Score[t[at - 1]])) at--;
                 if (at >= n) continue;
@@ -920,7 +949,7 @@ namespace Ts3Fixes
         static void CompareR(int[] c)
         {
             int[] n = new int[6];
-            int pass = 0, cls = 0;
+            int pass = 0, cls = 0, refPassA4 = 0;
             for (int i = 0; i < sReq.Pairs; i++)
             {
                 int o = sReq.PairObj[i];
@@ -934,12 +963,14 @@ namespace Ts3Fixes
                 if (sWork.Code[i] == AutShadowCore.kPass) pass++;
                 if (k == AutShadowCore.A4)
                 {
-                    int r = sWork.Code[i] == AutShadowCore.kAbort ? sWork.Reason[i] : sRef.Code[i] == AutShadowCore.kAbort ? sRef.Reason[i] : -1;
+                    if (sRef.Code[i] == AutShadowCore.kPass) refPassA4++;  // docs/122 §14.23: the true pass share and the abort bias
+                    int r =sWork.Code[i] == AutShadowCore.kAbort ? sWork.Reason[i] : sRef.Code[i] == AutShadowCore.kAbort ? sRef.Reason[i] : -1;
                     if (r >= 0 && r < sReasons.Length) sReasons[r]++;
                 }
                 else if (k != AutShadowCore.A0 && sLogged < kMaxLogPerLoad) { sLogged++; LogPair(i, k); }
             }
             AutShadowNative.Stat(0, pass); AutShadowNative.Stat(1, cls);  // docs/124 §15 pass share
+            AutShadowNative.Stat(11, refPassA4);
             if (ShortcutOn("autshadowverify"))
                 AutShadowNative.Log("{\"t\":\"req\",\"req\":" + sReq.Id + ",\"actor\":" + sReq.Actor.ObjectId.Value + ",\"objs\":" + sReq.Objs + ",\"pairs\":" + sReq.Pairs
                     + ",\"a\":[" + n[0] + "," + n[1] + "," + n[2] + "," + n[3] + "," + n[4] + "]}");
@@ -1112,16 +1143,25 @@ namespace Ts3Fixes
             public int MetaOrig(CommodityKind c) { return 0; } // receives Autonomy.ScoreInteractionsForMetaAutonomy's original header
         }
 
-        // C2 entry used by C1: records what the game scored for the sampled search (same answer returned).
+        // C2 entry used by C1: records what the game scored for the sampled search (same answer returned), and times each
+        // pair (docs/122 §14.23): allow-listed (in the request with an allow-listed definition and implementor) or off-list,
+        // pass (score != 0) or fail (a failed Test scores 0 in C2) [inferred: a passing pair can also score 0 and counts as fail]
         public class AutScoreHook
         {
             public float ScoreHook(InteractionObjectPair iop)
             {
                 if (sGameAut == null || (object)this != sGameAut) return ScoreOrig(iop);
+                int t0 = AutShadowNative.PairT0();
                 float s = ScoreOrig(iop);
                 int i;
                 Request q = sReqs[0];  // the batch's first request (sGameAut's)
-                if (iop != null && q.PairIndex.TryGetValue(iop, out i)) { q.GameScore[i] = s; q.GameHas[i] = true; }
+                bool listed = false;
+                if (iop != null && q.PairIndex.TryGetValue(iop, out i))
+                {
+                    q.GameScore[i] = s; q.GameHas[i] = true;
+                    listed = q.Def[i] >= 0 && q.ObjImpl[q.PairObj[i]] >= 0;
+                }
+                AutShadowNative.PairT1((listed ? 0 : 2) + (s != 0f ? 0 : 1), t0);
                 return s;
             }
             public float ScoreOrig(InteractionObjectPair iop) { return 0f; } // receives Autonomy.CalculateScore(iop)'s original header

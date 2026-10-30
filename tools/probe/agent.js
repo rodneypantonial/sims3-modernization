@@ -1750,6 +1750,13 @@ rpc.exports = {
           'satbJobMaxWords', 'satbJobUs', 'satbIcCallsAll', 'satbSimArena', 'satbWArenaIgn', 'satbWGiveUp', 'satbWGiveUpOp']
           .forEach((n, i) => { a[n] = rd(624 + i); });
       }
+      if (v >= 16) { // v16: +0xA60..+0xAA4 Satb IC arguments logged, unsized runtime writers by site (docs/206 §9); consume counters (docs/122 §14.23)
+        ['satbIcLogged', 'satbIcLogWords', 'satbJobIcLogged', 'satbRtFset', 'satbRtPtrStruct', 'freshTop1Ans', 'freshTop10Ans',
+          'refFreshTop1', 'refFreshTop10', 'refPassA4']
+          .forEach((n, i) => { a[n] = rd(664 + i); });
+        a.pairT = [0, 1, 2, 3].map(i => rd(674 + i)); // C2 time per pair (100 ns): allow-listed pass, fail, off-list pass, fail
+        a.pairN = [0, 1, 2, 3].map(i => rd(678 + i));
+      }
       r.autshadow = a;
     }
     return r;

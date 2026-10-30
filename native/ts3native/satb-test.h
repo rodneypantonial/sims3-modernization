@@ -22,6 +22,76 @@ static DWORD WINAPI SatbTestReader(void*) {
     return 0;
 }
 
+// docs/206 §9: EA IC byref/array arguments into shared memory are logged per argument (only the parameter's own dword is
+// read: an object id or float next to it is never taken for a pointer); private locals, nulls skipped; too big = wait.
+// Marshal.copy_from_unmanaged logs its destination elements.
+static DWORD g_sbVec[3] = {11, 12, 13}, g_sbF = 14, g_sbVt[1], g_sbArr8[4 + 2 * 5], g_sbArr4[4 + 3], g_sbSlot, g_sbBigArr[4];
+static DWORD __cdecl SatbTestEs(const void*) { return 4; }
+static DWORD __cdecl SatbTestMcopy(DWORD, DWORD, DWORD, DWORD) { return 0; }
+static int SatbTestRow(const char* name) {
+    for (int j = 0; j < SATB_NICS; j++) if (!strcmp(kSatbIcs[j].name, name)) return j;
+    assert(!"satb-ics.h row missing");
+    return -1;
+}
+static void TestSatbIcArgs() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    const int mode0 = g_satbMode;
+    const DWORD wtid0 = g_satbWTid;
+    g_satbMode = SATB_PROBE, g_satbWTid = 0;  // probe: a wait only counts
+    static DWORD noState = 0;  // no interpreter state: only the stack is private
+    DWORD* const cur0 = g_curState;
+    g_curState = &noState;
+    const int IDX = 3;
+    const short row0 = g_satbIcRow[IDX];
+    SatbReset();
+    const LONG lg0 = k.satbIcLogged, sh0 = k.satbIcShared, w0 = k.satbIcLogWords;
+    DWORD v;
+    // byref Vector3 (heap) + byref Vector3 (the caller's stack: private) + byref float; the ulong route id before them looks
+    // like a pointer and must not be read (0.36.125 scanned it)
+    g_satbIcRow[IDX] = (short)(1 + SatbTestRow("ScriptCore.Route::Route_GetPointAtDistanceOnRoute"));
+    DWORD local[3] = {1, 2, 3};
+    const DWORD a1[5] = {0x00012345, 0x00ABCDEF, (DWORD)(uintptr_t)g_sbVec, (DWORD)(uintptr_t)local, (DWORD)(uintptr_t)&g_sbF};
+    SatbIcSim(IDX, a1);
+    assert(k.satbIcLogged == lg0 + 2 && k.satbIcShared == sh0 && k.satbIcLogWords == w0 + 4 && g_satbN == 4);
+    assert(SatbFind((DWORD)(uintptr_t)&g_sbVec[2], &v) && v == 13 && SatbFind((DWORD)(uintptr_t)&g_sbF, &v) && v == 14);
+    assert(!SatbFind((DWORD)(uintptr_t)local, &v) && !SatbFind(0x00012344, &v));
+    // ulong[] (element size from the table): 5 elements = 10 words; a null array is skipped
+    g_satbIcRow[IDX] = (short)(1 + SatbTestRow("ScriptCore.Route::Route_SetLockKeys"));
+    g_sbArr8[2] = 5;
+    const DWORD a2[2] = {0, (DWORD)(uintptr_t)g_sbArr8}, a2n[2] = {0, 0};
+    SatbIcSim(IDX, a2), SatbIcSim(IDX, a2n);
+    assert(k.satbIcLogged == lg0 + 3 && k.satbIcLogWords == w0 + 14 && SatbFind((DWORD)(uintptr_t)&g_sbArr8[4 + 9], &v) &&
+           !SatbFind((DWORD)(uintptr_t)&g_sbArr8[2], &v));
+    // byref array: the slot, then the elements of the array it holds (3 x 4 bytes)
+    g_satbIcRow[IDX] = (short)(1 + SatbTestRow("ScriptCore.Route::Route_InsertCustomPathAtIndex"));
+    g_sbArr4[2] = 3, g_sbSlot = (DWORD)(uintptr_t)g_sbArr4;
+    const DWORD a3[3] = {0x00F00000, 0x00F00001, (DWORD)(uintptr_t)&g_sbSlot};
+    SatbIcSim(IDX, a3);
+    assert(k.satbIcLogged == lg0 + 4 && k.satbIcLogWords == w0 + 18 && SatbFind((DWORD)(uintptr_t)&g_sbSlot, &v) &&
+           SatbFind((DWORD)(uintptr_t)&g_sbArr4[6], &v));
+    // an array over SATB_IC_MAXW words: not logged, a wait (counted in probe mode); the header is all that is read
+    g_satbIcRow[IDX] = (short)(1 + SatbTestRow("ScriptCore.Route::Route_SetLockKeys"));
+    g_sbBigArr[2] = SATB_IC_MAXW;  // x 8 bytes = 2 x SATB_IC_MAXW words
+    const DWORD a4[2] = {0, (DWORD)(uintptr_t)g_sbBigArr};
+    SatbIcSim(IDX, a4);
+    assert(k.satbIcShared == sh0 + 1 && k.satbIcLogged == lg0 + 4 && (g_satbStale & SATB_ST_IC));
+    // Marshal.copy_from_unmanaged(src, 2, dest, 3): dest elements 2..4 (element size from the class)
+    const SatbEsFn es0 = g_satbElemSize;
+    void* const mc0 = g_satbRt[SRT_MCOPY];
+    g_satbElemSize = SatbTestEs, g_satbRt[SRT_MCOPY] = (void*)SatbTestMcopy, g_satbOn = 1;
+    static DWORD dest[4 + 6];  // heap-like (static): a stack array would be the sim's private memory
+    dest[0] = (DWORD)(uintptr_t)g_sbVt, dest[2] = 6;
+    const LONG rt0 = k.satbRtWaits, n0 = g_satbN;
+    SatbRtMcopy(0x1000, 2, (DWORD)(uintptr_t)dest, 3);
+    assert(k.satbRtWaits == rt0 && g_satbN == n0 + 3 && SatbFind((DWORD)(uintptr_t)&dest[4 + 2], &v) && SatbFind((DWORD)(uintptr_t)&dest[4 + 4], &v) &&
+           !SatbFind((DWORD)(uintptr_t)&dest[4 + 5], &v));
+    g_satbOn = 0, g_satbElemSize = es0, g_satbRt[SRT_MCOPY] = mc0;
+    g_satbIcRow[IDX] = row0, g_satbMode = mode0, g_satbWTid = wtid0, g_curState = cur0;
+    SatbReset();
+    printf("satb IC arguments: byref/array/byref-array ranges logged (%ld words), private and null skipped, ids next to them never read, "
+           "oversized array waits, copy_from_unmanaged destination logged\n", k.satbIcLogWords - w0);
+}
+
 static void TestSatbLog() {
     assert(SatbAlloc());
     // single thread: the first write's value is kept, bytes of a partly covered word are merged
@@ -82,4 +152,5 @@ static void TestSatbLog() {
     printf("satb log: first values kept, partial words merged, overflow at %lu, epoch wraps clean; writer/reader %ld stores, %ld reads, %ld wrong\n",
            SATB_CAP, stores, g_sbReads, g_sbBad);
     assert(g_sbBad == 0 && g_sbReads > 1000);
+    TestSatbIcArgs();
 }
