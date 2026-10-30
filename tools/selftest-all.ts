@@ -67,6 +67,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/savercount/run.ts': CSC,
   'tools/selftest/screenfit/run.ts': CSC,
   'tools/selftest/seasonimposter/run.ts': CSC,
+  'tools/selftest/compaction/run.ts': CSC,
   'tools/selftest/deadrefs/run.ts': CSC,
   'tools/selftest/savecleanup/run.ts': CSC,
   'tools/selftest/slicequeue/run.ts': CSC,
