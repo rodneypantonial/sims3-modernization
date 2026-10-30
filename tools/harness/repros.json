@@ -41562,28 +41562,6 @@
         "note": "unpaused save"
       },
       {
-        "cmd": "build_mode",
-        "args": {
-          "on": true
-        },
-        "waitS": 15
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "MultiGen-BP-aggr3"
-        },
-        "waitS": 60,
-        "note": "save in build mode (pass refused there: not live)"
-      },
-      {
-        "cmd": "build_mode",
-        "args": {
-          "on": false
-        },
-        "waitS": 10
-      },
-      {
         "cmd": "load_save",
         "args": {
           "file": "MultiGen-BP-aggr.sims3",
