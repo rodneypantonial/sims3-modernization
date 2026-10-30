@@ -108,7 +108,7 @@
     },
     {
       "id": "bp-mcall-autshadow-r",
-      "note": "Fast path (CallPath=1) under [AutShadow] Mode R: mono-cost13's bp-autshadow-r keys (asi.mcall1 carries the same [AutShadow] code plus Satb, Satb off) with the ts3fixes package mc13. Pass: mono-cost13's gates (A1-A3 = 0, no crash), mcReady 3, mcCall > 0. Read with node tools/harness/mono-cost-report.ts --tag mintcall-verify.",
+      "note": "Fast path (CallPath=1) under [AutShadow] Mode R: mono-cost13's bp-autshadow-r keys (asi.mcall1 carries the same [AutShadow] code plus Satb, Satb off) with the ts3fixes package mc13. Pass: mono-cost13's gates (A1-A3 = 0, no crash), mcReady 3 (fast calls are not counted in CallPath=1; bails are). Read with node tools/harness/mono-cost-report.ts --tag mintcall-verify.",
       "asi": "game-copy/ts3native.asi.mcall1",
       "fixesPackage": "game-copy/ts3fixes.package.mc13",
       "save": "Baseline-BP-Spring",

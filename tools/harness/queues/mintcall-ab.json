@@ -44,7 +44,7 @@
   "jobs": [
     {
       "id": "bp-mcall-ab",
-      "note": "BP Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcCall + mcCallvirt + mcRet grow only in on slices. Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
+      "note": "BP Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcBailCall + mcBailCallvirt grow with every call in off slices and drop to the real bails (cache misses, new frame slots) in on slices (fast calls are counted in verify mode only). Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
       "asi": "game-copy/ts3native.asi.mcall1",
       "save": "Baseline-BP-Spring",
       "minCounters": 143,
@@ -86,7 +86,7 @@
     },
     {
       "id": "bp-mcall-ab-onfirst",
-      "note": "On-first twin of bp-mcall-ab (slice order swapped: warm-up on, then on,off,off,on). BP Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcCall + mcCallvirt + mcRet grow only in on slices. Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
+      "note": "On-first twin of bp-mcall-ab (slice order swapped: warm-up on, then on,off,off,on). BP Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcBailCall + mcBailCallvirt grow with every call in off slices and drop to the real bails (cache misses, new frame slots) in on slices (fast calls are counted in verify mode only). Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
       "asi": "game-copy/ts3native.asi.mcall1",
       "save": "Baseline-BP-Spring",
       "minCounters": 143,
@@ -129,7 +129,7 @@
     },
     {
       "id": "ip-mcall-ab",
-      "note": "IP Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcCall + mcCallvirt + mcRet grow only in on slices. Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
+      "note": "IP Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcBailCall + mcBailCallvirt grow with every call in off slices and drop to the real bails (cache misses, new frame slots) in on slices (fast calls are counted in verify mode only). Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
       "asi": "game-copy/ts3native.asi.mcall1",
       "save": "Baseline-IP-Spring",
       "minCounters": 143,
@@ -171,7 +171,7 @@
     },
     {
       "id": "ip-mcall-ab-onfirst",
-      "note": "On-first twin of ip-mcall-ab (slice order swapped: warm-up on, then on,off,off,on). IP Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcCall + mcCallvirt + mcRet grow only in on slices. Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
+      "note": "On-first twin of ip-mcall-ab (slice order swapped: warm-up on, then on,off,off,on). IP Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcBailCall + mcBailCallvirt grow with every call in off slices and drop to the real bails (cache misses, new frame slots) in on slices (fast calls are counted in verify mode only). Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
       "asi": "game-copy/ts3native.asi.mcall1",
       "save": "Baseline-IP-Spring",
       "minCounters": 143,
@@ -214,7 +214,7 @@
     },
     {
       "id": "ip-mcall-ab-2",
-      "note": "Second off-first IP job (IP is the script-heaviest world and the noisiest A/B): same as ip-mcall-ab, pooled with it. IP Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcCall + mcCallvirt + mcRet grow only in on slices. Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
+      "note": "Second off-first IP job (IP is the script-heaviest world and the noisiest A/B): same as ip-mcall-ab, pooled with it. IP Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcBailCall + mcBailCallvirt grow with every call in off slices and drop to the real bails (cache misses, new frame slots) in on slices (fast calls are counted in verify mode only). Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
       "asi": "game-copy/ts3native.asi.mcall1",
       "save": "Baseline-IP-Spring",
       "minCounters": 143,
@@ -256,7 +256,7 @@
     },
     {
       "id": "sv-mcall-ab",
-      "note": "SV Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcCall + mcCallvirt + mcRet grow only in on slices. Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
+      "note": "SV Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcBailCall + mcBailCallvirt grow with every call in off slices and drop to the real bails (cache misses, new frame slots) in on slices (fast calls are counted in verify mode only). Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
       "asi": "game-copy/ts3native.asi.mcall1",
       "save": "Baseline-SV-Spring",
       "minCounters": 143,
@@ -298,7 +298,7 @@
     },
     {
       "id": "sv-mcall-ab-onfirst",
-      "note": "On-first twin of sv-mcall-ab (slice order swapped: warm-up on, then on,off,off,on). SV Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcCall + mcCallvirt + mcRet grow only in on slices. Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
+      "note": "On-first twin of sv-mcall-ab (slice order swapped: warm-up on, then on,off,off,on). SV Spring 10 min, seed 12345, sim-budget release ini + HitchAttr + [MonoFast] CallPath=1, flipped per 2-min slice by --ab mintcall (mcSwitch 0 = every call through EA's path plus one indirect jump, 1 = fast path). Pass: no crash, 0 watchdog lines, mcReady 3, mcBailCall + mcBailCallvirt grow with every call in off slices and drop to the real bails (cache misses, new frame slots) in on slices (fast calls are counted in verify mode only). Read: sim it/s and Mono ms/s per arm (sim-budget-report.ts / hitch-ab.ts --causes), expected -15..-30 ms/s of Mono time on (docs/139 §8.5, inferred).",
       "asi": "game-copy/ts3native.asi.mcall1",
       "save": "Baseline-SV-Spring",
       "minCounters": 143,
