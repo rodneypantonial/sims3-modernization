@@ -5,6 +5,7 @@
       "id": "bp-autshadow-r",
       "note": "1/2 Mode R on 0.36.122 (docs/122 §14.20). PASS = 0 crashes, no freeze; compared pairs > 0, autshadow_a1 == 0, autshadow_a2 == 0 and autshadow_a3 == 0 (any A1-A3 FAILs: queue.ts shadowFails), a4 < 22% of compared pairs; -native.json autshadow v13: learned > 0, auditMis 0, listMissed 0, typedAuditMis 0 (> 0 = an object's class or the no-reorder rule I-396-1 is wrong: read the 'list audit miss (typed)' log lines), dirtyTripped 0, seedFull 0, clsSet > 0, typedAuditN > 0, workExc 0, refExc 0, finishExc 0; mtprobe: workerExceptions 0, n2mOverflow 0, lockOverflow 0, workerCtxSet 0; ts3fixes log: no 'AutShadow: ts3native contract version' line (wants 7), no 'object classes:' exception note. Read: the typed marks line (typedKept, liteTyped), the dirtying line (rowWhy gone/new/lite ~0 expected), list bodies per cut (BP 6.9 -> ~1-2 expected), cut per cut (BP ~0.7-0.85 ms, IP ~0.5-0.6), the go-live estimate line (cut share <= 25%), A5 overruns (IP ~0 with WindowWaitUs 10000). Any crash: stop and triage against 0.36.119.",
       "asi": "game-copy/ts3native.asi.mc12",
+      "fixesPackage": "game-copy/ts3fixes.package.mc12",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -51,6 +52,7 @@
       "id": "ip-autshadow-r",
       "note": "2/2 Mode R on 0.36.122 (docs/122 §14.20). PASS = 0 crashes, no freeze; compared pairs > 0, autshadow_a1 == 0, autshadow_a2 == 0 and autshadow_a3 == 0 (any A1-A3 FAILs: queue.ts shadowFails), a4 < 22% of compared pairs; -native.json autshadow v13: learned > 0, auditMis 0, listMissed 0, typedAuditMis 0 (> 0 = an object's class or the no-reorder rule I-396-1 is wrong: read the 'list audit miss (typed)' log lines), dirtyTripped 0, seedFull 0, clsSet > 0, typedAuditN > 0, workExc 0, refExc 0, finishExc 0; mtprobe: workerExceptions 0, n2mOverflow 0, lockOverflow 0, workerCtxSet 0; ts3fixes log: no 'AutShadow: ts3native contract version' line (wants 7), no 'object classes:' exception note. Read: the typed marks line (typedKept, liteTyped), the dirtying line (rowWhy gone/new/lite ~0 expected), list bodies per cut (BP 6.9 -> ~1-2 expected), cut per cut (BP ~0.7-0.85 ms, IP ~0.5-0.6), the go-live estimate line (cut share <= 25%), A5 overruns (IP ~0 with WindowWaitUs 10000). Any crash: stop and triage against 0.36.119. Run after 1/2 passed.",
       "asi": "game-copy/ts3native.asi.mc12",
+      "fixesPackage": "game-copy/ts3fixes.package.mc12",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {

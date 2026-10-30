@@ -5,6 +5,7 @@
       "id": "bp-autshadow-r",
       "note": "1/2 Mode R on 0.36.123 (docs/122 §14.21). PASS = 0 crashes, no freeze; compared pairs > 0, autshadow_a1 == 0, autshadow_a2 == 0 and autshadow_a3 == 0 (any A1-A3 FAILs: queue.ts shadowFails), a4 < 22% of compared pairs; -native.json autshadow v14: runSkip 1, runSkips > 0, pubDelta > 0, runCheckMis 0, auditMis 0 (Audit=50 compares master rows with fresh bodies: a skipped run that should have changed shows here; a bad delta publish shows as A1-A3), listMissed 0, typedAuditMis 0, dirtyTripped 0, workExc 0, refExc 0, finishExc 0; mtprobe: workerExceptions 0, n2mOverflow 0, lockOverflow 0, workerCtxSet 0. consume side: classPairs > 0, freshReqs > 0, partialKept > 0 on IP with A1-A3 still 0 (contract Version 8). Read: the run skip line, the consume side line (pass share p per world for docs/124 §15; stale-score: pairs differing, top pick / top-10 changes) (rows skipped per cut, rows copied per publish), cut per cut vs mono-cost12 (refresh and publish phases: BP ~-0.12..-0.18 ms expected), the typed marks line, the go-live and worker window lines. Any crash: stop and triage against 0.36.122.",
       "asi": "game-copy/ts3native.asi.mc13",
+      "fixesPackage": "game-copy/ts3fixes.package.mc13",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -54,6 +55,7 @@
       "id": "ip-autshadow-r",
       "note": "2/2 Mode R on 0.36.123 (docs/122 §14.21). PASS = 0 crashes, no freeze; compared pairs > 0, autshadow_a1 == 0, autshadow_a2 == 0 and autshadow_a3 == 0 (any A1-A3 FAILs: queue.ts shadowFails), a4 < 22% of compared pairs; -native.json autshadow v14: runSkip 1, runSkips > 0, pubDelta > 0, runCheckMis 0, auditMis 0 (Audit=50 compares master rows with fresh bodies: a skipped run that should have changed shows here; a bad delta publish shows as A1-A3), listMissed 0, typedAuditMis 0, dirtyTripped 0, workExc 0, refExc 0, finishExc 0; mtprobe: workerExceptions 0, n2mOverflow 0, lockOverflow 0, workerCtxSet 0. consume side: classPairs > 0, freshReqs > 0, partialKept > 0 on IP with A1-A3 still 0 (contract Version 8). Read: the run skip line, the consume side line (pass share p per world for docs/124 §15; stale-score: pairs differing, top pick / top-10 changes) (rows skipped per cut, rows copied per publish), cut per cut vs mono-cost12 (refresh and publish phases: BP ~-0.12..-0.18 ms expected), the typed marks line, the go-live and worker window lines. Any crash: stop and triage against 0.36.122. Run after 1/2 passed.",
       "asi": "game-copy/ts3native.asi.mc13",
+      "fixesPackage": "game-copy/ts3fixes.package.mc13",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {
