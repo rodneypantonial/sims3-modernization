@@ -9,14 +9,14 @@ Tags: **[verified, docs/N]** = verified there, not re-read here; **[inferred]** 
 ## Summary
 
 - **Hand-off point [design]:** the meta phase of a manager search. At entry of `Autonomy.ScoreInteractionsForMetaAutonomy` (docs/59 B13), the existing ts3fixes B13 hook (docs/122 §14.5) posts the request and yields once (`Sleep(0)`, the same kind of yield B13 already makes at its Y2 sites). The cut runs at the return of `MonoScriptHost_Simulate` `0xD81840` of that tick [verified, docs/122 §14.1], the worker scores in the native tail, and the result is marked ready at the top of the next Simulate. When the manager task resumes in tick t+1, the hook runs the **game's own B13** (`Orig`). A new hook on **B14 `ScoreInteractionsForMetaObject`** consumes the result per meta object: for an object with a valid worker result it sends only the selected ads through the game's own C1 `CalculateScoreAndAddToCandidates`, so they are tested and scored **live** and enter `BestScores` exactly as in vanilla. Every other object runs the game's B14 unchanged.
-- **Selected ads = the worker's top N (default 20) passing pairs** across the whole meta list (none of the 12 definitions has `AlwaysChooseBest` in the shipped tuning, §13.3; a pair whose runtime tuning has it sends its object to the game's B14), plus a margin check that pulls in the next band when the live scores come out lower than the worker predicted. `BestScores` keeps the top 10 (docs/59 D1), so every candidate D2 draws from has been tested and scored on live state. Staleness can only drop a pair the worker rejected or ranked low on a one-tick-old view; the next search sees it again.
+- **Selected ads = the worker's top N (default 10 since 2026-10-30, §16.1; was 20) passing pairs** across the whole meta list (none of the 12 definitions has `AlwaysChooseBest` in the shipped tuning, §13.3; a pair whose runtime tuning has it sends its object to the game's B14), plus a margin check that pulls in the next band when the live scores come out lower than the worker predicted. `BestScores` keeps the top 10 (docs/59 D1), so every candidate D2 draws from has been tested and scored on live state. Staleness can only drop a pair the worker rejected or ranked low on a one-tick-old view; the next search sees it again.
 - **Staleness:** result level (age > 1 tick, checked again at every B14 call because B13 can yield between objects, §13.1; world epoch, actor destroyed, lot or LOD change, head interaction, interrupted search, an actor field compare instead of an event listener, §13.4; tuning generation, save/travel/build) means the whole result is dropped and the game's B13 runs as today. Object level (object events `6`, `0x0B`/`0x0C`, `0x18`, `0x21`, `0x12` for the object; per-lot generation from object events `4`/`6` and world event `0x11`; lot events `0x0D`-`0x10`, `0x46`) means that object runs the game's B14. Pair level is covered by the live re-test of every selected pair.
 - **RNG:** the decision draws (D2 choice, D4 interrupt chance) stay on the sim thread. Pet actors abort on the worker (`rng`) and score live, in B13 order. What changes are the tooltip draws in `Localization.FillInTokens` for pairs whose `Test` failed on the worker: vanilla makes them and throws the text away, go-live skips them. Picks stay **equal in distribution**, not path-equal; seeded runs (docs/27 `seed_rng`) repeat only within one go-live setting.
 - **Mods:** everything docs/122 §4.1 and §14.5 guard (assembly MVIDs, per-method L3 integrity, exact runtime types) plus the consumer path itself: 18 methods, 13 of them new (§13.5); a hit there turns go-live off for the load. Side searches from mods (NRaas StoryProgression and others) never reach the hand-off and invalidate an in-flight result, as vanilla aborts a parked search.
 - **Gates:** G7 dry apply (predicted top 10 vs the game's own search on the same tick), G8 behaviour in distribution (seeded on/off), G9 cost and stability (clean-night ABBA plus two clean runs per world).
 - **Effort:** ~10-18 h on top of the pilot, **9-11 game jobs and 1-2 clean nights** (§10). Net sim-thread effect -18 to +10 ms/s [inferred, §8.3]: an offload step under the 2% rule, not a speed win, as docs/59 §3.3 and docs/97 §1 already said. **Superseded 2026-10-29 by §14** (Mode R measured in game): the M5 GC lock cost goes away with `LazyGate=1`, the per-search cut is now the deciding cost; plan S1-S6 ~12-23 h, ~18-20 game jobs, 1-2 clean nights; net +4 to +18 ms/s if the cut reaches <= 0.5 ms per search, -11 to +10 ms/s at today's cut [inferred]. **Gate G-C changed 2026-10-29 (§14.3a):** cut cost <= ~25% of the scoring it moves, both per second at the go-live rate, instead of a fixed <= 0.5 ms per search.
 - **Top risks:** net cost (M5 fixed cost plus the per-search cut at `Sample=1`), staleness bias in which pairs reach the top 10, and M5 in game (the worker has not interpreted in the game yet; the P4 TLS fix landed in 2f4c595) (§11). Update 2026-10-29: the worker has interpreted in game (mono-cost6: 1,691 jobs, 0 exceptions, 0 crashes); the cut is now risk 1 (§14.3).
-- **Consume cost (2026-10-30, §15, offline from mono-cost11):** live C1 for the top 20 pairs costs ~9-20 ms/s on the sim, and IP overruns (17-44% of searches) cost another 8-16. Net after consume at `TopN` 20 is BP -4.9 to +1.3 and IP -3.6 to +8.2 ms/s; the range is the pass share, which nothing counts yet. Break-even N is BP 8-16 and IP 9-30. `TopN` 10 gives BP +1 to +5 and IP +2 to +16 [inferred]. Before S2: count the pass share, make 10 the default `TopN`, fix the IP overruns.
+- **Consume cost (2026-10-30, §15, offline from mono-cost11):** live C1 for the top 20 pairs costs ~9-20 ms/s on the sim, and IP overruns (17-44% of searches) cost another 8-16. Net after consume at `TopN` 20 is BP -4.9 to +1.3 and IP -3.6 to +8.2 ms/s; the range is the pass share, which nothing counts yet. Break-even N is BP 8-16 and IP 9-30. `TopN` 10 gives BP +1 to +5 and IP +2 to +16 [inferred]. Before S2: count the pass share, make 10 the default `TopN`, fix the IP overruns. **Decided 2026-10-30 (§16):** `TopN` 10 with an exact band rule, a per-ad rule for mixed meta objects, scores stay exact (no Test-only option). Net with band 1 only: BP +1.0 to +4.9, IP +2.3 to +15.7 ms/s [inferred].
 
 ## 1. Starting point
 
@@ -72,15 +72,15 @@ Why the consumer is B14 and not a new B13 [design]: the game's B13 keeps every r
 | Object not in the request (list changed) | game's B14 |
 | Object invalidated since the cut (§3.2) | game's B14 |
 | Object `skip` or aborted on the worker (A4 reason: `rng`, `row`, `pos`, `memo`, `query`, `sf`, `privacy`, `roomcache`, `simstale`, `exc` ...) | game's B14 |
-| Object has an ad of a non-allow-listed definition or a mod type | game's B14 (re-scores the allow-listed ads too; small) |
-| Valid, all ads allow-listed | for each **selected** ad of this object, in `MetaAds` order: identity check (same ad reference, same `MetaAds` count as at the cut, else game's B14 for the object), then the game's C1 with the same pair object B14 would pass. Unselected ads: nothing |
+| Object has an ad of a non-allow-listed definition or a mod type | ~~game's B14 (re-scores the allow-listed ads too; small)~~ Changed 2026-10-30 (§16.2): no full-object fallback; the per-ad rule of §16.2 sends the non-allow-listed ads through C1 and takes the allow-listed ones from the worker |
+| Valid | for each **selected** ad of this object, in `MetaAds` order: identity check (same ad reference, same `MetaAds` count as at the cut, else game's B14 for the object), then the game's C1 with the same pair object B14 would pass. Unselected ads: nothing |
 
 C1 does the check-table dedupe (C1a), C2 (live `Test` + score) and `BestScores.Add` [verified, docs/59 C1]. So `BestScores` and `InteractionCheckTable` are filled by the game's code with live values; the hook only chooses which pairs reach C1. The worker already applied B14's commodity filter (`Tradeoff.SatisfiesCommodity` / `MetaAdSatisfiesCommodity`) to the same commodity kind [verified as built, docs/122 §14.5], so every selected ad passed it.
 
 ### 2.5 Selection (computed once, at resume, before the game's B13)
 
 1. Collect worker pairs with code 0 (pass) from valid objects, sort by worker score.
-2. Select the top `TopN` (default 20, twice the `BestScores` capacity of 10 [verified, docs/59 D1]).
+2. Select the top `TopN` (default 20, twice the `BestScores` capacity of 10 [verified, docs/59 D1]). **Changed 2026-10-30:** default 10, and the band rule of step 4 is replaced by §16.1.
 3. ~~For each allow-listed definition whose tuning has `AlwaysChooseBest`: also select its best pair.~~ Dropped after S4 [verified, §13.3]: none of the 12 has it in the shipped tuning, so the per-definition best-pair rule is replaced by the guard row of §2.4 (an object with such an ad runs the game's B14, which keeps `BestScores`' remembered-best handling exactly as vanilla).
 4. **Margin check** (after the game's B13 returns, still in the hook): let `s10` = the 10th live score in `BestScores` (or the lowest if fewer than 10) and `w` = the best worker score among unselected pairs. If `w × (1 + Margin) ≥ s10` (default `Margin` = 0.05 [design; G7 sets it]), send the next `TopN` band through C1 (same identity checks), up to `Bands` (default 3); after that, the game's B14 for every remaining valid object. Counted (`alBand2`, `alBand3`, `alBandFull`).
 
@@ -164,7 +164,7 @@ The fallback is always the game's own code on the sim thread: the game's B13 (re
 
 ### 7.1 Switches
 
-- Ini `[AutShadow]`: `Mode=3` (live; 0/1/2 as docs/122 §4.3). New keys, all ignored unless `Mode=3`: `TopN=20`, `Margin=0.05`, `Bands=3`, `MaxAge=1`, `VerifyEvery=50` (every 50th live search also runs the Mode R reference at the cut with the MT saved and restored; an A2/A3 there turns live off for the session), `Dry=0` (G7: compute and compare, do not use; §8.1). `Sample` is honoured (1 = every eligible search; larger = staged roll-out).
+- Ini `[AutShadow]`: `Mode=3` (live; 0/1/2 as docs/122 §4.3). New keys, all ignored unless `Mode=3`: `TopN=10`, `Margin=0` (both changed 2026-10-30, §16.1; were 20 and 0.05), `Bands=3`, `MaxAge=1`, `VerifyEvery=50` (every 50th live search also runs the Mode R reference at the cut with the MT saved and restored; an A2/A3 there turns live off for the session), `Dry=0` (G7: compute and compare, do not use; §8.1). `Sample` is honoured (1 = every eligible search; larger = staged roll-out).
 - ts3fixes switch `autlive` (on/off for `--ab`), off by default; tuning `kAutLive` false. AGENTS.md rule: every new switch defaults off; nothing here changes save data.
 
 ### 7.2 Counters (reserve in `docs/registry.md` at build time, not here)
@@ -498,3 +498,80 @@ All values in ms/s. Break-even N = the number of live C1 pairs per search at whi
   4. Mixed objects: the B14 consumer should send off-list ads through C1 itself (vanilla behaviour, same commodity filter) instead of handing the whole object to the game's B14. Otherwise the moved share shrinks by an amount Mode R does not measure.
 - **Option for Rodney, not designed:** re-run only `Test` live and keep the worker's score for selected pairs that still pass (BP about +2 to +9, IP +2 to +18 ms/s at `TopN` 10-20). It drops the vanilla-exact score: the scores come from the one-tick-old view (bit-equal in Mode R on the same view, §14.1). G7's "live scores of the shared pairs bit-equal" check would then measure staleness instead.
 - With the lazy GC lock (~0.2-1 ms/s) and the unmeasured band and mixed-object costs still to subtract, the honest band is: BP about -6 to +5 and IP about -4 to +16 ms/s after consume at `TopN` 10-20 [inferred]. Go-live is a viable offload step under the 2% rule only with `TopN` 10 and IP overruns fixed.
+
+## 16. Consume design after the consume check (2026-10-30)
+
+Rodney's decision on §15.5: `TopN` 10 with margin bands as the safety net, mixed meta objects handled per ad, a pass-share counter in Mode R (another agent is adding it), and the IP overruns fixed by the cut work. Scores stay exact: every pair that can reach `BestScores` is tested and scored live by the game's C1. The Test-only option is dropped. This section replaces §2.5 steps 2 and 4 and the mixed-object row of §2.4. Static design, no build.
+
+### 16.1 Band 1 and the band rule [design]
+
+**Band 1.** At resume, before the game's B13 runs (§2.5 step 1), the hook sorts the worker's passing pairs (code 0) from valid objects by worker score, highest first. Ties keep request order, which is B13's object order and then `MetaAds` order. Band 1 is the first `TopN` = 10 of that list. 10 is the `BestScores` capacity [verified, docs/59 D1], so band 1 is exactly the set the worker says belongs in the top 10 if nothing changed since the cut. Band 1 pairs reach C1 inside the game's B13, through the B14 consumer, in `MetaAds` order per object (§16.2).
+
+**Which live scores the band rule reads.** While band 1 runs, the hook records the live score of each selected pair. It uses the C2 wrapper that Mode W already installs (`AutScoreHook.ScoreHook` on `Autonomy.CalculateScore`, docs/122 §14.5), which writes the game's own result for a pair that is in the request [verified as built: `ts3fixes/src/AutShadow.cs`]. A pair whose live `Test` fails scores 0 there, as in vanilla [verified, AutShadowCore L report comment].
+
+**The band rule.** It runs after the game's B13 returns, in the hook's postfix, still in the manager task and before D2 picks. Let:
+- `s10` = the lowest score in `BestScores`. It holds local and meta pairs, and the go-home and B16 pairs B13 adds itself.
+- `cnt` = the number of entries in `BestScores`.
+- `w` = the worker score of the best pair not yet sent to C1.
+- `drift` = the largest relative drop from worker score to live score over the pairs sent so far, max(0, (worker - live) / worker). A pair that failed live counts as drift 1.
+
+Band k+1 (the next 10 in the sorted list) goes through C1 when either of these holds:
+- (a) `cnt` < 10 and unsent passing pairs remain. In vanilla every remaining passing pair would enter `BestScores`, so one could be picked.
+- (b) `w` x (1 + `drift` + `Margin`) >= `s10`. An unsent pair might beat the 10th live score, either because live scores moved down since the cut (that is what `drift` measures) or because of a tie: vanilla's heap keeps either of two equal scores depending on add order, so `>=` sends ties.
+
+`Margin` defaults to 0 [design]. With `drift` 0 (band 1 scored live exactly as on the worker, the Mode R result on the same view, §14.1), the rule fires only when the 11th worker score ties or beats the 10th live one. That is the exact condition: with a fixed state, an unsent pair cannot enter the top 10. G7 may raise `Margin` if it finds top-10 misses that `drift` does not explain, meaning a pair the worker ranked low whose live score rose (the §3.3 case).
+
+After each band the hook re-evaluates `s10`, `cnt`, `w` and `drift`. After `Bands` = 3 bands, every remaining worker-passing pair goes through C1 (`alBandFull`). Worker-failed and worker-filtered pairs never go through C1. Their live verdict is the only thing go-live does not compute, as before (§2.5, §5).
+
+**How bands 2-3 reach C1.** They do not go through B14, because the game's B13 has already returned. The hook calls C1 `CalculateScoreAndAddToCandidates` itself with the pair objects saved in the request, each after the same checks the B14 consumer makes: object not stale (`ObjStale`), same ad reference, same `MetaAds` count. C1's check table (C1a) drops a pair that already reached C1 in this search, for example through a lot B13 visits twice (§13.1) [verified, docs/59 C1a]. Band order differs from vanilla's add order only for these late pairs. `BestScores` keeps the top 10 by score whatever the add order, apart from exact ties, which rule (b) already sends. So the set D2 draws from matches vanilla [inferred, G7 checks it].
+
+**After a B13 yield** (the `late` case, §13.1): objects after the yield run the game's B14 (unchanged). Band pairs from objects before the yield still go through C1 in the postfix. Their scores are live, only their selection is older, and `drift` covers that.
+
+**Counters** (added to §7.2): `alBand2`, `alBand3`, `alBandFull` as before; new `alBandWhy[2]` (count rule a, margin rule b), `alDriftMax` (histogram of `drift` per search), and `alPairsC1` split by band.
+
+### 16.2 Mixed meta objects: per-ad rule at B14 [design]
+
+A mixed meta object has ads of allow-listed definitions and ads that are not allow-listed: definitions off the allow-list, or exact runtime types that the mod guard rejects (§6). Mode R already scores such objects per pair. Off-list pairs are skipped (`kSkip`) and the allow-listed pairs of the same object are scored and compared [verified: `ScoreMeta` skips only pairs with no allow-listed definition, and the whole object only when its implementor is off the list (`ObjImpl` < 0)]. The 29-43 skipped pairs per search in mono-cost11 are those off-list pairs. The old §2.4 row sent the whole object back to the game's B14 and lost the allow-listed half; that is gone.
+
+**Code points.**
+- **B14 hook** (`Autonomy.ScoreInteractionsForMetaObject`, one caller, B13 [verified, §13.1]). The consumer replaces the body for objects in the request with a valid result. It walks the object's `MetaAds` in order and first applies B14's own commodity filter (`Tradeoff.SatisfiesCommodity`, else `MetaAdSatisfiesCommodity` for meta definitions), the same filter the worker driver copies [verified as built, `ScorePair`]. Then for each ad:
+
+| Ad | Action |
+|---|---|
+| filtered out by the commodity check | nothing (as vanilla) |
+| not allow-listed (definition off the list, or a guarded mod type) | **C1** with the same pair object vanilla's B14 would pass |
+| allow-listed, the object's worker result valid, pair selected (band 1) | identity check, then **C1** |
+| allow-listed, valid, not selected (worker failed, or ranked below band 1) | nothing now; it may come back in a later band (§16.1) |
+| allow-listed, but the object aborted or skipped on the worker, or stale | **C1** (live, as vanilla) for every allow-listed ad of this object |
+
+- **C1 per-ad entry.** The hook calls `CalculateScoreAndAddToCandidates` (C1) once per ad that the table sends there. That runs C1a, C2 and `BestScores.Add`, exactly the per-ad call vanilla's B14 makes [verified, docs/59 B14/C1]. No other entry is used, so the check table, `BestScores` and the remembered-best handling stay the game's.
+
+Objects not in the request, a whole-object `AlwaysChooseBest` hit, and `late` objects still run the game's own B14 unchanged (§2.4). Everything an off-list ad does runs on the sim thread live, as in vanilla. No off-list code reaches the worker, so the mod guard (§6) needs no new row; the 18-method L3 list of §13.5 gains nothing, because the consumer calls C1, which is already on it.
+
+**Cost.** Off-list ads go through C1 in go-live and in vanilla alike, so they are cost-neutral. The moved estimate (allow-listed answered scoring, §15) needs no mixed-object correction under this rule. Under the old rule it would have shrunk by an unmeasured amount.
+
+### 16.3 What Mode R and G7 must check
+
+- **Mode R** (before S2, with the pass counter round):
+  - The pass share per request: worker code 0 among classified pairs (the other agent's counter; `mono-cost-report.ts` reads it when present).
+  - Mixed objects split out: the number of objects with both kinds of ad, and A0-A5 over the allow-listed pairs of those objects. They must stay A1-A3 = 0 like the rest; an allow-listed pair's score may not depend on its off-list neighbours.
+  - Over each request, the share of searches where the worker's 11th passing score ties or is within 1% of its 10th. That is the band rule's fire rate with `drift` 0 and an early read of band cost.
+- **G7 dry apply** (`Dry=1`, §8.1):
+  - (1) Top-10 equality as §8 says. The predicted set is built from band 1 (+ bands the rule fires) scored with C2 under MT save/restore, plus the game's own scores for the off-list ads of mixed objects, taken from the Mode W C1 record hook.
+  - (2) Off-list completeness: every off-list ad that vanilla's B14 sent to C1 in that search is in the consumer's C1 set exactly once (`alOffListC1` = the game's off-list C1 count per search; any difference is a G7 failure record with the pair).
+  - (3) Bands: `alBandWhy` counts and the `drift` histogram. Every top-10 miss must have a cause: `drift` under-estimated, a §3.3 rise, or a stale object.
+  - (4) Cost: band 2+ fire rate per search. Per §16.4 a rate near every search wipes out the gain, which stops go-live by the S4 rule.
+- **G9 / S4** as §14.4, judged with the report line below.
+
+### 16.4 Net after consume with `TopN` 10 [inferred]
+
+`mono-cost-report.ts` "go-live after consume" now uses `TopN` 10 and prints two bounds: band 1 only, and every band firing (all passing answered pairs re-scored live). It takes the pass share from the Mode R pass counter when the native JSON or ts3fixes counters have it; otherwise it prints the 0.25-1 range. mono-cost11, ms/s, pass share 0.25 / 0.5 / 0.75 / 1:
+
+| Run | Band 1 only | Every band | Break-even N |
+|---|---|---|---|
+| BP | +1.3 / +2.5 / +4.1 / +4.9 | +1.3 / -3.0 / -7.2 / -11.4 | 8.5 / 12.5 / 14.7 / 16.2 |
+| BP rerun | +1.0 / +2.4 / +4.0 / +4.8 | +1.0 / -3.3 / -7.6 / -12.0 | 8.4 / 12.3 / 14.5 / 15.9 |
+| IP | +8.7 / +13.3 / +14.9 / +15.7 | +8.2 / +2.6 / -3.0 / -8.7 | 15.9 / 23.2 / 27.4 / 30.2 |
+| IP rerun | +2.3 / +2.4 / +3.7 / +4.4 | +2.3 / -0.9 / -4.2 / -7.4 | 8.7 / 12.8 / 15.1 / 16.6 |
+
+The result depends on how often bands fire. The exact rule (`Margin` 0, `drift`) should fire rarely if one-tick drift is small, but nothing measures that yet; Mode R's tie share and G7's `alBandWhy` measure it. IP's numbers also depend on the overrun fix (before consume: +23.4 at 17% overruns, +11.1 at 44%). The lazy GC lock (~0.2-1 ms/s) is still to subtract. BP stays below the ~10 ms/s goal at any pass share. IP reaches it only with a pass share >= ~0.5, few band fires and overruns near the first run's 17%.

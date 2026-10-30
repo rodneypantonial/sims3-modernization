@@ -25,7 +25,7 @@ export const LOCK_ENTRY_NS = 68;
 // (AsCallEntry) cost more and are counted the same [inferred lower bound]
 export const GUARD_NS = 17;
 // docs/124 §15: Test share of meta pair scoring (docs/75 meta samples: base path + Test frames vs score overrides), TopN, per-search fixed ms
-export const TAU = 0.7, TOPN = 20, CONSUME_FIXED_MS = 0.15;
+export const TAU = 0.7, TOPN = 10, CONSUME_FIXED_MS = 0.15;
 
 type Budget = ReturnType<typeof analyze>;
 export type Input = { tag: string; minutes: number; budget?: Budget; budgetWhy?: string; native?: { before?: any; after?: any };
@@ -131,16 +131,21 @@ export function costLines(i: Input): string[] {
       L.push(`- go-live estimate [inferred]: scoring moved ${f1(moved)} ms/s (${f1(refUs / 1000 / breq)} ms per request x ${f1(calls13 / secs)} B13 calls/s x ${(100 - a[4]! * 100 / allC).toFixed(1)}% answered) - cut ${f1(cutMs)} ms/s ` +
         `(${f1((ticks13 ?? 0) / secs)} cuts/s x ${f1((cutUs ?? 0) / cutsN / 1000)} ms) - guard ${f1(g)} ms/s = net ${f1(net)} ms/s; cut = ${share.toFixed(0)}% of the scoring moved ` +
         `(gate <= 25%: ${share <= 25 ? 'PASS' : 'FAIL'}); GC lock entries are [MonoThread]'s, in the stop-rule line, not here`);
-      // docs/124 §15 consume cost [inferred]: go-live re-runs the game's C1 (live Test + score) for the top TOPN passing answered
-      // pairs of each search; a selected pair costs R/P x (TAU + (1 - TAU) / p): its Test (share TAU of the pair scoring, docs/75)
-      // plus the score share the passing pairs carry (pass share p has no counter yet, so the line spans p). Overrun searches
-      // (native overrun / req) move nothing but pay the cut; CONSUME_FIXED_MS = post, Sleep(0), resume checks, selection.
+      // docs/124 §15-16 consume cost [inferred]: go-live re-runs the game's C1 (live Test + score) for band 1 = the top TOPN passing
+      // answered pairs of each search, and for further bands only when §16.1's rule fires (bounds: band 1 only / every passing
+      // pair). A selected pair costs R/P x (TAU + (1 - TAU) / p): its Test (share TAU of the pair scoring, docs/75) plus the score
+      // share the passing pairs carry. Off-allow-list ads of mixed objects go through C1 as in vanilla (§16.2): cost-neutral, so
+      // "moved" stays the allow-listed answered scoring. Pass share p from the Mode R pass counter when present, else the range.
+      // Overrun searches (native overrun / req) move nothing but pay the cut; CONSUME_FIXED_MS = post, Sleep(0), resume, selection.
+      // shortcut: pass counter name assumed (native autshadow passPairs or ts3fixes autshadow_pass); align when it lands
       const P = (allC - a[5]!) / breq, ov = (d(N, 'autshadow', 'overrun') ?? 0) / (req || breq), rate = calls13 / secs;
-      const base = (1 - ov) * moved - cutMs - g - rate * CONSUME_FIXED_MS, ps = [0.25, 0.5, 0.75, 1];
-      const at = ps.map(p => { const c = refUs / 1000 / breq / P * (TAU + (1 - TAU) / p);
-        return { net: base - rate * (1 - ov) * Math.min(TOPN, p * P * (1 - a[4]! / allC)) * c, nb: base / (rate * (1 - ov) * c) }; });
-      if (P > 0) L.push(`- go-live after consume [inferred]: overrun ${(ov * 100).toFixed(1)}% of searches, before consume ${f1(base)} ms/s; live C1 for the top ${TOPN} ` +
-        `at pass share ${ps.join('/')}: net ${at.map(x => f1(x.net)).join('/')} ms/s, break-even N ${at.map(x => f1(x.nb)).join('/')} (${f1(P)} allow-listed pairs per search)`);
+      const passN = d(N, 'autshadow', 'passPairs') ?? fx(i, 'autshadow_pass'), ans = 1 - a[4]! / allC;
+      const base = (1 - ov) * moved - cutMs - g - rate * CONSUME_FIXED_MS, ps = passN !== undefined ? [passN / (allC - a[5]!)] : [0.25, 0.5, 0.75, 1];
+      const at = ps.map(p => { const c = refUs / 1000 / breq / P * (TAU + (1 - TAU) / p), cost = (n: number) => base - rate * (1 - ov) * n * c;
+        return { b1: cost(Math.min(TOPN, p * P * ans)), all: cost(p * P * ans), nb: base / (rate * (1 - ov) * c) }; });
+      if (P > 0) L.push(`- go-live after consume [inferred]: overrun ${(ov * 100).toFixed(1)}% of searches, before consume ${f1(base)} ms/s; live C1, top ${TOPN} + bands, ` +
+        `pass share ${passN !== undefined ? `${ps[0].toFixed(2)} [measured]` : `${ps.join('/')} (no pass counter)`}: net ${at.map(x => f1(x.b1)).join('/')} ms/s with band 1 only, ` +
+        `${at.map(x => f1(x.all)).join('/')} with every band; break-even N ${at.map(x => f1(x.nb)).join('/')} (${f1(P)} allow-listed pairs per search)`);
     }
   }
   // stop rule: sim-side cost of the worker path = cut + snapshot + GC lock waits (all threads: conservative) [measured] +
@@ -237,7 +242,10 @@ function selfCheck() {
   assert.match(out6, /go-live estimate \[inferred\]: scoring moved 25\.5 ms\/s \(6\.0 ms per request x 5\.0 B13 calls\/s x 85\.0% answered\) - cut 2\.0 ms\/s \(1\.7 cuts\/s x 1\.2 ms\) - guard 1\.7 ms\/s = net 21\.8 ms\/s; cut = 8% of the scoring moved \(gate <= 25%: PASS\)/);
   // consume: P = 360 / 500 = 0.72, overrun 40 / 500 = 8%; base 0.92 x 25.5 - 2.0 - 1.7 - 5 x 0.15 = 19.0; p = 0.25: a pair 6 / 0.72 x 1.9 =
   // 15.83 ms, 0.153 selected, consume 5 x 0.92 x 0.153 x 15.83 = 11.1, net 7.9; break-even N 19.0 / (5 x 0.92 x 15.83) = 0.3
-  assert.match(out6, /go-live after consume \[inferred\]: overrun 8\.0% of searches, before consume 19\.0 ms\/s; live C1 for the top 20 at pass share 0\.25\/0\.5\/0\.75\/1: net 7\.9\/.*, break-even N 0\.3\/.* \(0\.7 allow-listed pairs per search\)/);
+  assert.match(out6, /go-live after consume \[inferred\]: overrun 8\.0% of searches, before consume 19\.0 ms\/s; live C1, top 10 \+ bands, pass share 0\.25\/0\.5\/0\.75\/1 \(no pass counter\): net 7\.9\/.* ms\/s with band 1 only, 7\.9\/.* with every band; break-even N 0\.3\/.* \(0\.7 allow-listed pairs per search\)/);
+  // pass counter 180 of 360 = 0.5: a pair 6 / 0.72 x 1.3 = 10.83 ms, 0.306 selected, consume 15.25, net 3.8; break-even 19.0 / 49.8 = 0.4
+  const outP = costLines({ tag: 'v11p', minutes: 10, native: v11, fix: { ...fix, autshadow_pass: { before: 0, after: 180 } } }).join('\n');
+  assert.match(outP, /pass share 0\.50 \[measured\]: net 3\.8 ms\/s with band 1 only, 3\.8 with every band; break-even N 0\.4 /);
   assert.match(out5, /dirty lots \(CutLean=2\) per cut: rows kept 16\.0, refreshed 4\.0, lots marked 2\.0, objects placed 80\.0 \(40\.0 us\); resync cuts 3; list audit 1\.0 rows \(40\.0 us\), misses 0, tripped 0; tier cache: classified 100\.0 Sims, camera moves 7, holds 12; list tiers: 1\.2 rows waiting, 0\.2 lot refreshes, tier-1 lots 5/);
   assert.match(out4, /lists \(CutLean\) per cut: kept by print 8\.0, prints 4\.0 \(20\.0 us\), refreshed same 0\.2; Sim tiers \(TierMs 1500\) per cut: tier 1 10\.0 Sims, body 40\.0 \(120\.0 us\); tier 2 6\.0 Sims, 4\.0 waiting \(stale\), body 8\.0 \(24\.0 us\); classify 16\.0 us; aging runs 62/);
   const out2 = costLines({ tag: 'z', minutes: 10, native: busy, fix }).join('\n');
