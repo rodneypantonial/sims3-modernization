@@ -1,4 +1,4 @@
-# 210. Unseen wake-ups: probe, parked SimUpdate passes, parked exit-reason polls
+# 211. Unseen wake-ups: probe, parked SimUpdate passes, parked exit-reason polls
 
 docs/209 #94 (contributor research) found that EA's LOD limits what an unseen Sim computes, not how often its script tasks wake. This note builds its actions 1 and 2: a no-skip probe of those wake-ups (`wakeprobe`) and two switches that cut them for unseen Sims (`wakepark`, `wakepoll`). All three are ts3fixes only (no native change), default off, built and selftested offline, **not run in game**.
 
@@ -46,7 +46,7 @@ Class = `UfWhy` (docs/202 rule: live mode, not selectable or active household, n
 
 Not timed here: the wake itself (native scheduler + interpreter resume). `sim-budget-report.ts` gives the managed side by owner (SimUpdate, interaction step); the A/B gives the real gain. `wake-report.ts --wake-us N` prices each removable wake for the estimate line (default 3 us [inferred]).
 
-**Cost.** Probe on: one cache lookup and counter per pass, `UfWhy` once per 60 ticks per seen Sim, two stopwatch reads per timed call: ~1-4 ms/s [inferred], measured by `bp-wakeprobe-cost` (+ on-first). Hooks present but off (kWakeHooks package): two extra calls per pass and the switch test every 256 calls, ~1-3 ms/s [inferred]; the same in both arms of every docs/210 A/B and absent from players' installs (hooks not patched with the tunings off).
+**Cost.** Probe on: one cache lookup and counter per pass, `UfWhy` once per 60 ticks per seen Sim, two stopwatch reads per timed call: ~1-4 ms/s [inferred], measured by `bp-wakeprobe-cost` (+ on-first). Hooks present but off (kWakeHooks package): two extra calls per pass and the switch test every 256 calls, ~1-3 ms/s [inferred]; the same in both arms of every docs/211 A/B and absent from players' installs (hooks not patched with the tunings off).
 
 ## 3. `wakepark`: unseen low-LOD SimUpdate passes
 

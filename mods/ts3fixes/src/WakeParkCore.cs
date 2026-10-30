@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
-    // Game-independent parts of the unseen wake-up probe and the two park switches (WakePark.cs, docs/210), kept free of game
+    // Game-independent parts of the unseen wake-up probe and the two park switches (WakePark.cs, docs/211), kept free of game
     // types so the offline self-test (tools/selftest/wakepark) compiles them alone.
     public static class WakeParkCore
     {

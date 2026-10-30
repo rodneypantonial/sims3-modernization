@@ -1,5 +1,5 @@
 // Usage: node tools/selftest/wakepark/run.ts  (compiles this with mods/ts3fixes/src/WakeParkCore.cs)
-// Offline self-check of the docs/210 wake-up switches: the parked exit-reason poll returns the same (result, tick) as the
+// Offline self-check of the docs/211 wake-up switches: the parked exit-reason poll returns the same (result, tick) as the
 // game's one-tick poll for every deadline and reason schedule when AddExitReason wakes it, and no later than the game when
 // the wake is missed (only up to k ticks late on the reason, never past the deadline); the park length; the verdict cache
 // (unseen verdicts age out after one park, epochs drop all); the waiter table (one per Sim, mask match); the view-change rule.

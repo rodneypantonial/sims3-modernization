@@ -83,6 +83,7 @@ namespace Ts3Fixes
             ApplySeasonImposter();
             ApplyEaFixes();
             ApplyDeadRefs();
+            ApplyEaVacation();
             ApplyCompaction();  // docs/204: hooks only with ts3native [Compaction] Enabled=1 or 2
         }
 
@@ -183,7 +184,11 @@ namespace Ts3Fixes
         // skipped / failed, queue entries recorded, re-pushed, not pushed, not restorable, pushes that threw; [439] restores finished.
         // [440-447] venue memo (VenueMemo.cs, docs/122 §14.24): GetTuning memo hits, misses, verify mismatches, clears; venue
         // scores by the hook's steps, passed to the game's method, verify mismatches, verify checks.
-        // [491-533] unseen wake-ups (WakePark.cs, docs/210: wakeprobe / wakepark / wakepoll): see the header of WakePark.cs.
+        // [466-480] free vacation (EaVacation.cs, issue #97, docs/210): vacexport adults exported / dream managers from the export,
+        // vacstoreguard slots re-added / stores that threw / bring-backs scheduled at load / dead-pickup trips ended at load,
+        // vacreturnskip adults skipped / returns ended, vacteendelete deletions deferred / teens rejoined / returns from the check,
+        // vacexitreturn adults brought back at exit, vaclistenernull null states skipped, vacimportfix ids refreshed / expiry skipped.
+        // [491-533] unseen wake-ups (WakePark.cs, docs/211: wakeprobe / wakepark / wakepoll): see the header of WakePark.cs.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
@@ -257,7 +262,7 @@ namespace Ts3Fixes
                 case "unseenmotives": return Instantiator.kUnseenMotiveThrottle;
                 case "unseenbroadcast": return Instantiator.kUnseenBroadcastThrottle;
                 case "unseenprobe": return false; // probe switch: test runs only
-                case "wakeprobe": return false; // probe switch: test runs only (WakePark.cs, docs/210)
+                case "wakeprobe": return false; // probe switch: test runs only (WakePark.cs, docs/211)
                 case "wakepark": return Instantiator.kWakePark;
                 case "wakepoll": return Instantiator.kWakePoll;
                 case "easpreadlots": return Instantiator.kEaSpreadLots;
@@ -306,6 +311,13 @@ namespace Ts3Fixes
                 case "deadrefguards": return Instantiator.kDeadRefGuards;
                 case "deadrefsweep": return Instantiator.kDeadRefSweep;
                 case "savecleanupaggressive": return Instantiator.kSaveCleanupAggressive;
+                case "vacexport": return Instantiator.kVacExport;
+                case "vacstoreguard": return Instantiator.kVacStoreGuard;
+                case "vacreturnskip": return Instantiator.kVacReturnSkip;
+                case "vacteendelete": return Instantiator.kVacTeenDelete;
+                case "vacexitreturn": return Instantiator.kVacExitReturn;
+                case "vaclistenernull": return Instantiator.kVacListenerNull;
+                case "vacimportfix": return Instantiator.kVacImportFix;
                 case "compactionfail": return false;  // test only (Compaction.cs, docs/204 §6): the reload throws after the screen is up
                 case "spotspread": return true;
                 default: return true;

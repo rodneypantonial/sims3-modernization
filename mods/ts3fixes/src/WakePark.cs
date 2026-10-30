@@ -11,7 +11,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // Unseen wake-ups (docs/210, docs/209 #94 actions 1-2). EA's LOD cuts what an unseen Sim computes, not how often its script
+    // Unseen wake-ups (docs/211, docs/209 #94 actions 1-2). EA's LOD cuts what an unseen Sim computes, not how often its script
     // tasks wake: every low-LOD Sim's SimUpdate task wakes every tick (Sleep(0)), every looping interaction polls its exit
     // reason every tick (Sim.WaitForExitReason: Sleep(1)), idle Sims loop every 2-20 ticks, every commercial lot runs
     // UpdateReactions every tick.

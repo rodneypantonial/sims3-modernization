@@ -123,6 +123,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAgeUpKeepOutfits value="False" />
     <kDeadRefGuards value="False" />
     <kDeadRefSweep value="False" />
+    <kVacExport value="False" />
+    <kVacStoreGuard value="False" />
+    <kVacReturnSkip value="False" />
+    <kVacTeenDelete value="False" />
+    <kVacExitReturn value="False" />
+    <kVacListenerNull value="False" />
+    <kVacImportFix value="False" />
   </Current_Tuning>
 </base>
 `;
