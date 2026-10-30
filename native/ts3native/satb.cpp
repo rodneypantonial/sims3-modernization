@@ -45,6 +45,7 @@ static SatbLine g_satbWTidL;              // = g_satbWTid (set together in SatbB
 static SatbLine g_satbSimLoadsL;          // sim loads through the load thunks (folded into satbLoads when read)
 static LONG g_satbPageN, g_satbJobWords;  // pages / words first marked in this job
 static void SatbHookGrow();               // below: the worker's arena chunks taken during a job
+static void SatbGiveOpLog();              // below: worker give-ups by op, logged at span end
 static volatile LONG g_satbWArenaN;      // chunks the worker took in this job (SatbHookGrow)
 
 static bool SatbAlloc() {
@@ -342,6 +343,7 @@ static void SatbEnd() {
     SatbMax(k.satbMaxWords, g_satbJobWords);
     SatbMax(k.satbMaxPages, g_satbPageN);
     if (g_satbStale) k.satbStale++;
+    SatbGiveOpLog();
 }
 
 // ---- decode (docs/data/satb-handlers.csv, every row from the disassembly). The stubs pass their pushad frame:
@@ -483,9 +485,23 @@ static void __cdecl SatbSimStore(DWORD* r) {
 }
 
 // ---- worker side (act) ----
+// give-ups by op (docs/206 §12: satb-act's last-op counter hid the mix): the worker counts, the sim logs at span end
+static volatile LONG g_satbGiveOp[16], g_satbGiveN[16], g_satbGiveLogged[16];
+static void SatbGiveOpNote(DWORD op) {
+    for (int i = 0; i < 16; i++) {
+        if (!g_satbGiveOp[i]) InterlockedCompareExchange(&g_satbGiveOp[i], (LONG)op, 0);
+        if (g_satbGiveOp[i] == (LONG)op) { InterlockedIncrement(&g_satbGiveN[i]); return; }
+    }
+}
+static void SatbGiveOpLog() {  // sim, worker idle: 'autshadow satb give-up: op 0x... xN' at 1, 10, 100, ...
+    for (int i = 0; i < 16 && g_satbGiveOp[i]; i++)
+        for (LONG n = g_satbGiveN[i], p = 1; p <= n && p <= 100000000; p *= 10)
+            if (p > g_satbGiveLogged[i]) { g_satbGiveLogged[i] = p; Log("autshadow satb give-up: op 0x%lX x%ld", g_satbGiveOp[i], n); }
+}
 static void SatbWGiveUp(DWORD op) {  // this object's reads are no longer the cut's: abort it and stop the job (KeepPartial)
     Ts3nAutShadow& k = ts3native_autshadow;
     k.satbWGiveUp++, k.satbWGiveUpOp = (LONG)op;
+    SatbGiveOpNote(op);
     InterlockedOr(&g_satbStale, SATB_ST_GIVEUP);
     InterlockedExchange(&g_asStop, 1);
     AsAbort(AS_AB_STOP, (DWORD)-1);
@@ -1208,6 +1224,7 @@ typedef DWORD(__cdecl* SatbPtrFn1)(DWORD);
 typedef DWORD(__cdecl* SatbPtrFn2)(DWORD, DWORD);
 static SatbPtrFn1 g_satbClassOfType = (SatbPtrFn1)(uintptr_t)0x00E70D50;  // mono_class_from_mono_type
 static SatbPtrFn2 g_satbClassVtable = (SatbPtrFn2)(uintptr_t)0x00EA2AD0;  // mono_class_vtable(domain, class): finds or makes it
+static SatbPtrFn1 g_satbIsNullable = (SatbPtrFn1)(uintptr_t)0x00E6AD10;   // mono_class_is_nullable(class) [verified, 0xE7B259]
 static DWORD SatbValueSize(DWORD klass) {  // mono_class_value_size without its init call: 0 = layout not set yet
     const u8* k = (const u8*)(uintptr_t)klass;
     return k && (k[0x14] & 4) && *(const DWORD*)(k + 0x54) > 4 ? *(const DWORD*)(k + 0x54) - 4 : 0;
@@ -1260,9 +1277,30 @@ static DWORD __cdecl SatbRtFieldSet(DWORD self, DWORD obj, DWORD value) {
     }
     return SATB_RT(SRT_FSET, SatbRt3)(self, obj, value);
 }
+// MonoField.GetValueInternal 0xE7B150 (this, obj) [verified, disassembly, docs/206 §12]: the same cf; a reference-kind field
+// (string, class, array, object, szarray, reference generic instance; table 0xE7B304 entry 1) returns the field's pointer
+// as read (0xEA1350 instance / 0xEA2510 static); a value kind (primitives, i/u, valuetype, enum) returns a new box with the
+// field's bytes at box + 4; Nullable<T> (0xE6AD10) goes through mono_nullable_box 0xEA3AC0. On the worker the result is
+// patched to the cut: a logged pointer is answered from the log, a logged value is copied into the box from the log.
+// Nullable / other generic structs, pointers and unknown kinds with a logged word: give up as before (satbWGiveUp).
+// bp-satb-act-1 (0.36.136): 4,336 give-ups at 0xE7B150 from ts3fixes' worker-side FieldInfo.GetValue reads stopped all 1,087
+// jobs (satbStale 1,087, A4 `stop` 99%).
 static DWORD __cdecl SatbRtFieldGet(DWORD self, DWORD obj) {
-    if (SatbWorkerSide()) SatbWGiveUp(0xE7B150);  // reflection read on the worker: not redirected
-    return SATB_RT(SRT_FGET, SatbRt2)(self, obj);
+    const DWORD r = SATB_RT(SRT_FGET, SatbRt2)(self, obj);
+    if (!SatbWorkerSide() || !self) return r;
+    DWORD n = 0;
+    const DWORD at = SatbFieldDest(self, obj, &n);  // static: the vtable the call just used (a lookup now)
+    if (at && n && !SatbWAnyLogged(at, n)) return r;  // the common case: the field was not written since the cut
+    const DWORD cf = *(const DWORD*)(uintptr_t)(self + 8), type = *(const DWORD*)(uintptr_t)cf;
+    const u8 kind = ((const u8*)(uintptr_t)type)[6];
+    const bool ref = kind == 0x0E || kind == 0x12 || kind == 0x14 || kind == 0x1C || kind == 0x1D ||
+                     (kind == 0x15 && ((const u8*)(uintptr_t)*(const DWORD*)(uintptr_t)(*(const DWORD*)(uintptr_t)type + 4))[0xA6] != 0x11);
+    const bool val = (kind >= 0x02 && kind <= 0x0D) || kind == 0x18 || kind == 0x19 || kind == 0x11;
+    DWORD old;
+    if (at && n == 4 && ref && !(at & 3) && SatbFind(at, &old)) { ts3native_autshadow.satbWRtFix++; return old; }
+    if (at && n && val && r && !g_satbIsNullable(g_satbClassOfType(type))) { SatbWPatchCopy(at, n, (u8*)(uintptr_t)(r + 4)); return r; }
+    SatbWGiveUp(0xE7B150);
+    return r;
 }
 // Marshal.copy_from_unmanaged(src, startIndex, dest array, length): writes dest's elements [startIndex, startIndex + length)
 // (docs/data/satb-handlers.csv: length x element size); the body checks the bounds and throws before writing [inferred]

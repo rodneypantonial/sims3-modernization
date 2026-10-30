@@ -285,6 +285,8 @@ Integration 2026-10-30 (int129): **0.36.129** is the combined source (counters v
 
 0.36.136 (2026-10-30, docs/206 §10, docs/208 §8; 0.36.135 = `[MemDiag]` EA heap cores, docs/209): Satb sizes `MonoField.SetValueInternal` and `PtrToStructure(object)` (logged, no wait); autshadow v16 fields keep their slots, `satbRtFset` / `satbRtPtrStruct` now count sized calls (waits only in `satbRtWaits`). No new native counters; ts3fixes 481-490 (AutOffload apply).
 
+0.36.139 (2026-10-30, docs/206 §12): Satb worker answers `MonoField.GetValue` from the cut (no give-up), give-ups logged by op; no counter change (0.36.138 = mono-cost17).
+
 0.36.137 (2026-10-30, docs/122 §14.27, mono-cost16): `[AutShadow]` SimEvRows, TierMoveLot, ListAuditEvery, GoneDelta (all off by default); autshadow v18, no ts3fixes change, no main counter version.
 
 0.36.138 (2026-10-30, docs/122 §14.28, mono-cost17): `[AutShadow]` IdsDelta, SimEvLearn, SimEvSeated, TierClassMax, GoneLoose (all off by default); autshadow v19, no ts3fixes change, no main counter version.

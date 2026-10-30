@@ -105,6 +105,9 @@ static DWORD __cdecl SatbTestClassOfType(DWORD type) {
 static DWORD __cdecl SatbTestVtable(DWORD, DWORD) { return (DWORD)(uintptr_t)g_sfVtStatic; }
 static DWORD __cdecl SatbTestRt3(DWORD, DWORD, DWORD) { return 0; }
 static DWORD __cdecl SatbTestRt2(DWORD, DWORD) { return 0; }
+static DWORD g_sfGetRet;
+static DWORD __cdecl SatbTestFget(DWORD, DWORD) { return g_sfGetRet; }
+static DWORD __cdecl SatbTestNotNullable(DWORD) { return 0; }
 static void TestSatbRtWriters() {
     Ts3nAutShadow& k = ts3native_autshadow;
     const int mode0 = g_satbMode;
@@ -171,6 +174,33 @@ static void TestSatbRtWriters() {
                SatbFind((DWORD)(uintptr_t)&g_sfPod[5], &v) && !SatbFind((DWORD)(uintptr_t)&g_sfPod[0], &v) && !SatbFind((DWORD)(uintptr_t)&g_sfPod[6], &v));
         SatbRtPtrToStruct2(0x1000, 0x2000);
         assert(k.satbRtPtrStruct == p0 + 1 && g_satbN == 5 && k.satbRtWaits == w0);
+    }
+    {   // docs/206 §12: MonoField.GetValue on the worker (act) answers the cut: a reference field from the log, a value field's
+        // box patched from the log; a field not written since the cut is the call's own result, no give-up
+        void* const fget0 = g_satbRt[SRT_FGET];
+        const SatbPtrFn1 nul0 = g_satbIsNullable;
+        g_satbRt[SRT_FGET] = (void*)SatbTestFget, g_satbIsNullable = SatbTestNotNullable;
+        static DWORD ty[2], cf[6], rf[3], box[4];
+        rf[0] = (DWORD)(uintptr_t)vtRf, rf[2] = (DWORD)(uintptr_t)cf, cf[0] = (DWORD)(uintptr_t)ty;
+        g_satbMode = SATB_ACT, g_satbWTid = GetCurrentThreadId();
+        const LONG give0 = k.satbWGiveUp;
+        // reference (class) field at +8: the sim logged it, then wrote a new pointer
+        SatbReset();
+        ty[0] = 0, ty[1] = 0x12u << 16, cf[2] = 8;
+        g_sfObj[2] = 0x11110000;
+        assert(SatbLogWord((DWORD)(uintptr_t)&g_sfObj[2]));
+        g_sfObj[2] = 0x22220000, g_sfGetRet = 0x22220000;
+        assert(SatbRtFieldGet((DWORD)(uintptr_t)rf, (DWORD)(uintptr_t)g_sfObj) == 0x11110000);
+        // double field at +16: the box (header + 8 bytes) gets the cut bytes
+        ty[1] = 0x0Du << 16, cf[2] = 16;
+        g_sfObj[4] = 1, g_sfObj[5] = 2;
+        assert(SatbLogWord((DWORD)(uintptr_t)&g_sfObj[4]) && SatbLogWord((DWORD)(uintptr_t)&g_sfObj[5]));
+        g_sfObj[4] = 7, g_sfObj[5] = 8, box[1] = 7, box[2] = 8, g_sfGetRet = (DWORD)(uintptr_t)box;
+        assert(SatbRtFieldGet((DWORD)(uintptr_t)rf, (DWORD)(uintptr_t)g_sfObj) == (DWORD)(uintptr_t)box && box[1] == 1 && box[2] == 2);
+        // a field nobody wrote: the live answer as is
+        ty[1] = 0x08u << 16, cf[2] = 24, g_sfGetRet = 0x33330000;
+        assert(SatbRtFieldGet((DWORD)(uintptr_t)rf, (DWORD)(uintptr_t)g_sfObj) == 0x33330000 && k.satbWGiveUp == give0);
+        g_satbRt[SRT_FGET] = fget0, g_satbIsNullable = nul0;
     }
     g_satbOn = 0, g_satbClassOfType = cot0, g_satbClassVtable = vt0;
     g_satbRt[SRT_FSET] = rt0[0], g_satbRt[SRT_PTRTOSTRUCT] = rt0[1], g_satbRt[SRT_PTRTOSTRUCT2] = rt0[2];

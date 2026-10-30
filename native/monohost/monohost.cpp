@@ -1253,9 +1253,14 @@ static int AsSatb() {
     Check("AS-satb-exact", ok, "worker scored the cut while this thread mutated the world in %d of %d jobs: A0 %d of %d, A1-A3 %d, "
           "log hits %ld, give-ups %ld", conc, rounds, a0, runs * perRun, a1 + a2 + a3, k.satbWHits - hits0, k.satbWGiveUp - give0);
     // docs/206 §10 (0.36.136): reflection field sets and PtrToStructure(ptr, object) in the mutator are logged, never a wait
-    Check("AS-satb-rtwriters", ok && k.satbRtFset - fset0 > 0 && k.satbRtPtrStruct - pts0 > 0 && k.satbRtWaits == rtw0,
-          "MonoField.SetValue %ld, PtrToStructure(object) %ld during spans, runtime waits %ld (A0 above covers their words)",
-          k.satbRtFset - fset0, k.satbRtPtrStruct - pts0, k.satbRtWaits - rtw0);
+    // docs/206 §12 (bp-satb-act-1: every job stopped): a Satb=2 job submitted at the cut keeps running through the next
+    // Simulate entry and is never stopped: no stale job, no A4/A5, every concurrent job compared
+    Check("AS-satb-survive", stuck == 0 && k.satbStale == stale0 && a4 == 0 && a5 == 0 && abandoned == 0 && k.satbConc - conc0 > 0 && a0 == runs * perRun,
+          "jobs running at the next Simulate entry %ld, stopped (stale) %ld, A0 %d of %d, A4 %d A5 %d", k.satbConc - conc0, k.satbStale - stale0, a0, runs * perRun, a4, a5);
+    // docs/206 §12: the worker's reflection reads (Score) are answered from the cut, never a give-up
+    Check("AS-satb-rtwriters", ok && k.satbRtFset - fset0 > 0 && k.satbRtPtrStruct - pts0 > 0 && k.satbRtWaits == rtw0 && k.satbWGiveUp == give0,
+          "MonoField.SetValue %ld, PtrToStructure(object) %ld during spans, runtime waits %ld, worker give-ups %ld (GetValue reads answered from the cut)",
+          k.satbRtFset - fset0, k.satbRtPtrStruct - pts0, k.satbRtWaits - rtw0, k.satbWGiveUp - give0);
 
     // barrier cost on this thread [measured]: the same mutation and score loops with a span on (no job) vs off; ns per
     // store through the stub (first writes included) and per load through the thread test

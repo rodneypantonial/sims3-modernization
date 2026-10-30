@@ -523,7 +523,7 @@ namespace MonoHostTest
         public static int sReflI4; public static SVec sReflV; public static SKind sReflE;
         public static SPod sPod;
         static IntPtr sPodMem;
-        static System.Reflection.FieldInfo fI8, fV, fE, fsI4, fsV, fsE;
+        static System.Reflection.FieldInfo fI8, fV, fE, fsI4, fsV, fsE, fNext;
 
         public static void Setup()
         {
@@ -551,6 +551,7 @@ namespace MonoHostTest
             const System.Reflection.BindingFlags bf = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static;
             fI8 = typeof(SObj).GetField("I8", bf); fV = typeof(SObj).GetField("V", bf); fE = typeof(SatbWorld).GetField("sReflE", bf);
             fsI4 = typeof(SatbWorld).GetField("sReflI4", bf); fsV = typeof(SatbWorld).GetField("sReflV", bf); fsE = fE;
+            fNext = typeof(SObj).GetField("Next", bf);
         }
         static void Fill(SObj o, int i)
         {
@@ -601,6 +602,10 @@ namespace MonoHostTest
             h = H(h, sDict.Count); if (sDict.TryGetValue(salt % 50, out dv)) h = H(h, dv);
             h = H(h, sRemote.X); h = H(h, (double)sRemote.V.y);
             h = H(h, sReflI4); h = VecH(h, sReflV); h = H(h, (int)sReflE); h = H(h, sPod.A); h = H(h, sPod.B); h = H(h, sPod.C);
+            // docs/206 §12: reflection reads on the worker (MonoField.GetValue: instance long / struct / reference, static int / enum)
+            SObj ro = sObjs[(salt + 10) % N];
+            h = H(h, (long)fI8.GetValue(ro)); h = VecH(h, (SVec)fV.GetValue(sObjs[(salt + 11) % N])); h = H(h, ((SObj)fNext.GetValue(ro)).I4);
+            h = H(h, (int)fsI4.GetValue(null)); h = H(h, (int)(SKind)fsE.GetValue(null));
             // worker-side native copies of shared arrays (Array.Copy through List<T>(IEnumerable) / CopyTo, Clone, BlockCopy)
             System.Collections.Generic.List<SObj> copy = new System.Collections.Generic.List<SObj>(sList);
             h = H(h, copy.Count); if (copy.Count > 0) h = H(h, copy[salt % copy.Count].I2);

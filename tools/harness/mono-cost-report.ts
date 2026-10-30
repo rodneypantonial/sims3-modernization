@@ -250,6 +250,10 @@ export const SATB_GATE_MS = 3, SATB_STOP_MS = 5;
 export function satbLines(N: Input['native'], secs: number): string[] {
   const g = (k: string) => d(N, 'autshadow', k), as = N?.after?.autshadow;
   const spans = g('satbJobSpans'), ticks13 = g('metaTicks');
+  // act (Satb=2, docs/206 §7.3): no probe spans; what matters is whether jobs ran through the next tick unstopped
+  if (as?.satbMode === 2) return [`- Satb act: ${g('satbSpans') ?? NA} spans, jobs still running at the next Simulate entry ${g('satbConc') ?? NA}, ` +
+    `stopped/stale ${g('satbStale') ?? NA}, worker give-ups ${g('satbWGiveUp') ?? NA} (last op 0x${(as?.satbWGiveUpOp ?? 0).toString(16)}; ts3native.log 'autshadow satb give-up' by op), ` +
+    `sim waits ${g('satbWaits') ?? NA} (timeouts ${g('satbWaitTimeouts') ?? NA}), worker log hits ${g('satbWHits') ?? NA} of ${g('satbWLoads') ?? NA} loads, sim loads ${g('satbLoads') ?? NA}`];
   if (!spans) return [`- Satb (mode ${as?.satbMode}): no job spans timed (satbJobSpans 0)`];
   const per = (k: string) => (g(k) ?? 0) / spans;
   const st = per('satbJobStores'), w = per('satbJobWords'), ld = per('satbJobLoads'), ev = per('satbJobIc'), us = per('satbJobUs');
