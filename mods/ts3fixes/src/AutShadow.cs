@@ -191,7 +191,7 @@ namespace Ts3Fixes
             "Sims3.Gameplay.Objects.CookingObjects.SitHereForEating::EatHereScoringFunction",
             "Sims3.Gameplay.Abstracts.GameObject::SitInteractionModifier", "Sims3.Gameplay.Objects.Plumbing.Sink::GetBrushTeethScore" };
         static int sMvidSet = -1;            // accepted pair this session
-        static readonly Dictionary<MethodBase, Type> sPatched = new Dictionary<MethodBase, Type>();  // our own swaps (Fixes.Patch)
+        static readonly Dictionary<IntPtr, Type> sPatched = new Dictionary<IntPtr, Type>();  // our own swaps (Fixes.Patch), by MonoMethod*
         static bool[] sImplGuardHit = new bool[7];  // G-M5: an implementor closure dispatches through an overridden slot
         static readonly Type[] kImpl = { typeof(Lot), typeof(RabbitHole), typeof(HomeMetaObject), typeof(WorkMetaObject),
                                          typeof(GardeningMetaObject), typeof(WorldPondHelper), typeof(BakeSaleTable) };
@@ -286,11 +286,6 @@ namespace Ts3Fixes
                 & Hook(failed, typeof(SimRoutingComponent), "CreateRoute", Type.EmptyTypes, typeof(AutRouteHook), "RouteHook", "RouteOrig")
                 & Hook(failed, typeof(SimRoutingComponent), "CreateRoute", new Type[] { typeof(Sims3.SimIFace.CAS.CASAgeGenderFlags) }, typeof(AutRouteHook), "AgsHook", "AgsOrig")
                 & Hook(failed, typeof(SimRoutingComponent), "CreateRouteAsAdult", null, typeof(AutRouteHook), "AdultHook", "AdultOrig");
-            // docs/124 §17: B14, the go-live consumer (passes through unless a Mode 3 search of that autonomy is in its game B13).
-            // Only in kAutLive packages: the pass-through costs one interpreter frame under every meta B14 (docs/130 §11 budget)
-            if (Instantiator.kAutLive)
-                sB14Ok = Hook(failed, typeof(AutonomyT), "ScoreInteractionsForMetaObject", new Type[] { typeof(IMetaObject), typeof(CommodityKind) },
-                    typeof(AutB14Hook), "B14Hook", "B14Orig");
             sCalcPatched = Hook(failed, typeof(AutonomyT), "CalculateScore", new Type[] { typeof(InteractionObjectPair) }, typeof(AutScoreHook), "ScoreHook", "ScoreOrig");
             sShimsOk = ok;
             sHooksOk = ok && sLocOk && sCalcPatched;
@@ -383,6 +378,7 @@ namespace Ts3Fixes
             sLedger = 0;
             sProbe = 0; sPosted = false; sInWork = false; sGameAut = null; sWarmIn = 0; sLogged = 0; sWorkReady = sGameDone = false; sReqN = 0;
             sSweptAtLoad = false;
+            ApplyAutLiveB14();
             sLiveCur = null;  // docs/124 §17: searches parked across the load never resume
             foreach (LiveSearch L in sLive) if (L != null && L.InUse) LiveRelease(L);
             if (sSessionOff || !ShortcutOn("autshadow")) return;
@@ -390,6 +386,22 @@ namespace Ts3Fixes
             catch (Exception e) { AutNote("load sweep: " + e.Message); }
         }
         static bool sSweptAtLoad;
+
+        // docs/124 §17: B14, the go-live consumer (passes through unless a Mode 3 search of that autonomy is in its game B13).
+        // Only in kAutLive packages: the pass-through costs one interpreter frame under every meta B14 (docs/130 §11 budget).
+        // Patched at the first world load, not in Fixes.Apply: Apply runs in Instantiator's static constructor, which the
+        // tuning loader triggers before it sets the [Tunable] fields, so a tuning read there is always the C# default
+        // (golive-g7 2026-10-30: "B14 hook missing" with the kAutLive package). No meta search has run before the first
+        // load finishes [inferred: autonomy runs in the world]; a refusal ("already compiled") is logged and go-live stays off.
+        static bool sB14Tried;
+        static void ApplyAutLiveB14()
+        {
+            if (sB14Tried || !Instantiator.kAutLive) return;
+            sB14Tried = true;
+            sB14Ok = Patch(typeof(AutonomyT), "ScoreInteractionsForMetaObject", new Type[] { typeof(IMetaObject), typeof(CommodityKind) },
+                typeof(AutB14Hook), "B14Hook", "B14Orig");
+            if (!sB14Ok) AppliedLog().Add("AutShadow: go-live B14 hook not patched at the first world load: go-live off for the session");
+        }
 
         // ---- probe, warm-up, mod guard (sim thread) ----
 
@@ -472,7 +484,8 @@ namespace Ts3Fixes
         static bool OwnSwap(MethodBase m)
         {
             Type hook;
-            return sPatched.TryGetValue(m, out hook) && KlassOf(m) == Marshal.ReadIntPtr(hook.TypeHandle.Value);
+            // golive-g7 2026-10-30: keyed by the MethodInfo object, every lookup from GetMethods missed (a new object), so our B13 swap read as a mod
+            return sPatched.TryGetValue(m.MethodHandle.Value, out hook) && KlassOf(m) == Marshal.ReadIntPtr(hook.TypeHandle.Value);
         }
         static bool AllL3Ok(Type t, string[] names, Type[][] sigs)
         {

@@ -345,7 +345,7 @@ namespace Ts3Fixes
                     throw new InvalidOperationException("already compiled");
                 if (stub != null) SwapMethod(hook.GetMethod(stub, all), t);
                 SwapMethod(t, r);
-                sPatched[t] = hook;  // docs/128 G-M4: our own swap, accepted by the closure sweep
+                sPatched[t.MethodHandle.Value] = hook;  // docs/128 G-M4: our own swap, accepted by the closure sweep (by MonoMethod: GetMethods hands out other MethodInfo objects)
                 AppliedLog().Add(target.Name + "." + method + ": ok");
                 return true;
             }

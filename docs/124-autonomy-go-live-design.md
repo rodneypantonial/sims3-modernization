@@ -643,7 +643,7 @@ Not built from the design: the tuning-generation and LOD rules (step 3), the pic
 - monohost `AS-live-verify`: 8 Mode 3 requests through the real worker, 2 references (VerifyEvery 4), every result finished; `AS-install` wants 31 ICs and contract 10.
 - `node tools/harness/mono-cost-report.ts --self-check` (the go-live lines); `tools/selftest/autshadow` unchanged.
 
-### 17.6 Queues (not run; asi `game-copy/ts3native.asi.golive1`, package `game-copy/ts3fixes.package.golive1` = `build-fixes.ts --on kAutLive`)
+### 17.6 Queues (not run; asi `game-copy/ts3native.asi.golive1`, package `game-copy/ts3fixes.package.golive2` = `build-fixes.ts --on kAutLive`)
 
 | Queue | Jobs | Gate |
 |---|---|---|
@@ -658,3 +658,11 @@ Not built from the design: the tuning-generation and LOD rules (step 3), the pic
 3. `ObjStale` misses lot changes without add/destroy (I-408-3), and there is no tuning-generation rule: both only change which pairs are selected, never a pushed score (every pair in `BestScores` is scored live).
 4. A parked search holds its `LiveSearch` slot until its task resumes; 8 slots; reclaimed 64 frames after the finish.
 5. The net gain is still the §16.4 / docs/122 §14.23 estimate (BP -5 to +3, IP -1 to +9 ms/s with design A; satb6's report line ~15 ms/s): the A/B decides.
+
+### 17.8 golive-g7 round 1: nothing posted (2026-10-31, ts3fixes fix, package golive2)
+
+golive-g7 on golive1 (bp/ip Satb=2, bp Satb off) failed with "[AutShadow] no data: cuts 0": `metaCalls` 0, every `al` slot 0, native Mode 3 and Dry up [measured, `probe-out/queue/golive-g7-2026-10-30-*`]. The ts3fixes applied log named both causes [verified there]:
+- `go-live ... B14 hook missing: off`: the B14 patch was never attempted. `Fixes.Apply` runs in `Instantiator`'s static constructor, which the tuning loader triggers before it writes the `[Tunable]` fields, so `kAutLive` read there is always the C# default (False) even in the `--on kAutLive` package [inferred from the log: no B14 patch line at all with the package's tuning hash equal to the expected one]. Fix: the B14 patch moves to the first world load (`ApplyAutLiveB14` from `AutShadowWorldLoad`, once per session; a refusal is logged). The same ordering hits every tuning-gated patch in `Apply` (`kVenueMemo`'s venue score hook, `kWalkStyleComparer`): not changed here.
+- `mod guard: ...AutMetaHook.ScoreInteractionsForMetaAutonomy replaced` -> `consumer path swapped: off`: `OwnSwap` looked our swaps up by the `MethodInfo` object `Fixes.Patch` used, and `GetMethods` hands out other objects, so our own B13 swap read as a foreign mod. Fix: `sPatched` is keyed by `MethodHandle.Value` (the `MonoMethod*`). This also makes `AllL3Ok` accept our venuememo swap as docs/122 §14.24.7 intended.
+
+Native unchanged (asi golive1); package `game-copy/ts3fixes.package.golive2`.
