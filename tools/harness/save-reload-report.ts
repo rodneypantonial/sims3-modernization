@@ -14,7 +14,9 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 type Mark = { memory?: Record<string, number> | null; diag?: Record<string, number | null> | null };
-export type Run = { world: string; mode: 'play' | 'control'; started: string; phases: Record<string, number>; saves: { label: string; wallMs: number; nativeMs: number | null }[]; marks: Record<string, Mark>; errors: string[] };
+type Peak = { reads: number; bigBefore: number | null; minBig: number | null; bigNeedMB: number | null; commitPeakMB: number | null; minFree: number | null };
+export type Run = { world: string; mode: 'play' | 'control'; started: string; phases: Record<string, number>; saves: { label: string; wallMs: number; nativeMs: number | null; peak?: Peak }[];
+  marks: Record<string, Mark>; errors: string[]; reloadPeak?: { menu?: Peak; direct?: Peak } };
 
 // field -> value at a mark: the probe's /memory first (verified walk), else the diag: mem field of the mark line
 export const FIELDS: [string, (m: Mark) => number | null | undefined][] = [
@@ -33,6 +35,7 @@ export function closes(before: number | null, after: number | null, ctl: number 
 const MARKS = ['sr-pre', 'sr-save', 'sr-reload', 'sr-reload10', 'sr-direct', 'sr-direct10', 'sr-ctl', 'sr-ctl10'];
 const n = (x: number | null) => (x === null ? '-' : String(Math.round(x)));
 const pct = (x: number | null) => (x === null ? '-' : `${Math.round(x * 100)}%`);
+const pk = (p?: Peak) => (p ? `largest free ${n(p.bigBefore)} -> low ${n(p.minBig)} MB (need ${n(p.bigNeedMB)}), commit peak +${n(p.commitPeakMB)}, free low ${n(p.minFree)}, ${p.reads} reads` : '-');
 const s = (ms: number | null | undefined) => (typeof ms === 'number' ? `${(ms / 1000).toFixed(1)} s` : '-');
 
 export function render(play: Run | undefined, ctl: Run | undefined): string {
@@ -43,6 +46,9 @@ export function render(play: Run | undefined, ctl: Run | undefined): string {
     `  menu route (b): cycle ${s(play?.phases.reloadCycleMs)} = save ${s(sv('reloadSave')?.wallMs)} + unload ${s(play?.phases.menuMs)} + menu ${s(play?.phases.menuToLoadMs)} + load ${s(play?.phases.loadMs)}`,
     `  direct route (b2, ReloadWorld): cycle ${s(play?.phases.directCycleMs)} = save ${s(sv('directSave')?.wallMs)} + unload/load ${s(play?.phases.directLoadMs)}`,
     `  full restart + load (control, upper bound): ${s(ctl?.phases.restartMs)}`,
+    '  address-space need (docs/204 §3 threshold; /memory read back to back, a lower bound):',
+    ...(play?.saves ?? []).map(x => `    save ${x.label}: ${pk(x.peak)}`),
+    ...(['menu', 'direct'] as const).filter(k => play?.reloadPeak?.[k]).map(k => `    ${k} unload + load: ${pk(play!.reloadPeak![k])}`),
     '', `  MB            ${MARKS.map(m => m.replace('sr-', '').padStart(8)).join('')}   closes: menu  direct   left @10: menu  direct`);
   for (const [name, f] of FIELDS) {
     const at = (t: string) => v(t.startsWith('sr-ctl') ? ctl : play, t, f);
@@ -59,7 +65,8 @@ function selfCheck() {
   const mk = (big: number, com: number, rc: number): Mark => ({ memory: { largestFreeMB: big, commitMB: com }, diag: { rc, gcHeap: null } });
   const play: Run = { world: 'BP', mode: 'play', started: '2026-10-30T02:00:00Z', errors: [],
     phases: { reloadCycleMs: 95000, menuMs: 20000, menuToLoadMs: 1000, loadMs: 60000, directCycleMs: 80000, directLoadMs: 66000 },
-    saves: [{ label: 'normal', wallMs: 12000, nativeMs: 11500 }, { label: 'reloadSave', wallMs: 13000, nativeMs: 12000 }, { label: 'directSave', wallMs: 14000, nativeMs: 13000 }],
+    reloadPeak: { menu: { reads: 90, bigBefore: 600, minBig: 420, bigNeedMB: 180, commitPeakMB: 150, minFree: 1100 } },
+    saves: [{ label: 'normal', wallMs: 12000, nativeMs: 11500, peak: { reads: 30, bigBefore: 600, minBig: 520, bigNeedMB: 80, commitPeakMB: 60, minFree: 1200 } }, { label: 'reloadSave', wallMs: 13000, nativeMs: 12000 }, { label: 'directSave', wallMs: 14000, nativeMs: 13000 }],
     marks: { 'sr-pre': mk(600, 2400, 400), 'sr-reload': mk(900, 2000, 200), 'sr-reload10': mk(850, 2100, 250), 'sr-direct': mk(880, 2050, 210), 'sr-direct10': mk(860, 2100, 250) } };
   const ctl: Run = { world: 'BP', mode: 'control', started: '2026-10-30T03:00:00Z', errors: [], phases: { restartMs: 150000 }, saves: [],
     marks: { 'sr-ctl': mk(1000, 1900, 150), 'sr-ctl10': mk(950, 2000, 200) } };
@@ -71,6 +78,8 @@ function selfCheck() {
   assert.match(t, /commit\s+2400 .* 80%/); // (2000 - 2400) / (1900 - 2400)
   assert.match(t, /menu route \(b\): cycle 95\.0 s = save 13\.0 s \+ unload 20\.0 s/);
   assert.match(t, /full restart \+ load \(control, upper bound\): 150\.0 s/);
+  assert.match(t, /save normal: largest free 600 -> low 520 MB \(need 80\), commit peak \+60/);
+  assert.match(t, /menu unload \+ load: largest free 600 -> low 420 MB \(need 180\)/);
   assert.doesNotMatch(t, /gcHeap/); // all null: row dropped
   console.log('save-reload-report self-check ok');
 }

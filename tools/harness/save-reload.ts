@@ -50,6 +50,9 @@ function selfCheck() {
   assert.equal(markFields(log, 'sr-save')?.big, 590);
   assert.equal(markFields(log, 'sr-none'), null);
   assert.ok(scratchOk('SaveReload-BP') && !scratchOk('Baseline-BP-Spring') && !scratchOk('a b'));
+  const pk = peakOf({ largestFreeMB: 900, commitMB: 2000 }, [{ largestFreeMB: 880, commitMB: 2050, freeMB: 1500 }, { largestFreeMB: 640, commitMB: 2300, freeMB: 1300 }, null]);
+  assert.deepEqual([pk.reads, pk.minBig, pk.bigNeedMB, pk.minFree, pk.commitPeakMB], [3, 640, 260, 1300, 300]);
+  assert.equal(peakOf(null, []).bigNeedMB, null);
   console.log('save-reload self-check ok');
 }
 
@@ -134,12 +137,32 @@ async function visit() {
   out.visits.push(v); flush();
   log(`visit: ${v.failed.length ? v.failed.join('; ') : 'CAS + Buy ok'}`);
 }
+// address-space peak of a phase (docs/204 §3 threshold): the probe's /memory read back to back (the probe walks the game from
+// outside, so it reads while the game thread is busy saving or loading; ~0.3-1 s per read [inferred], so a peak shorter than
+// that can be missed: a lower bound of the need). need = largest free before - lowest largest free during.
+export function peakOf(before: any, rows: any[]) {
+  const big = rows.map(r => r?.largestFreeMB).filter((x): x is number => typeof x === 'number');
+  const com = rows.map(r => r?.commitMB).filter((x): x is number => typeof x === 'number');
+  const free = rows.map(r => r?.freeMB).filter((x): x is number => typeof x === 'number');
+  const minBig = big.length ? Math.min(...big) : null, maxCom = com.length ? Math.max(...com) : null;
+  return { reads: rows.length, bigBefore: before?.largestFreeMB ?? null, minBig, bigNeedMB: minBig !== null && typeof before?.largestFreeMB === 'number' ? before.largestFreeMB - minBig : null,
+    minFree: free.length ? Math.min(...free) : null, commitBefore: before?.commitMB ?? null, maxCommit: maxCom,
+    commitPeakMB: maxCom !== null && typeof before?.commitMB === 'number' ? maxCom - before.commitMB : null };
+}
+async function sampler() {
+  const before = await get('memory'), rows: any[] = [];
+  let on = true;
+  const loop = (async () => { while (on) { const m = await get('memory'); if (m) rows.push(m); await sleep(200); } })();
+  return async () => { on = false; await loop; return peakOf(before, rows); };
+}
+
 // one save, timed: wall ms from save_game to save_in_progress false (seen true first, or the async_log line), native ms from the log
 async function save(label: string) {
   await ag('autopilot', { enabled: false }); // it would unpause during the save
   await ag('set_speed', { speed: 'pause' });
   for (let i = 0; i < 5 && (await ag('auto_dialog')).result?.open; i++) await sleep(1500);
   const off = logSize(), done0 = ((await ag('async_log')).result ?? []).filter((l: string) => l.startsWith(`save ${NAME} -> `)).length;
+  const stop = await sampler();
   const t0 = Date.now(), r = await ag('save_game', { name: NAME }); // always by name: after a load SaveName can be empty (EA then opens the Save As dialog); the same name overwrites, as EA's AutoSave does
   if (!r.ok) throw new Error(`save ${label}: ${r.error}`);
   let seen = false;
@@ -150,9 +173,10 @@ async function save(label: string) {
     return done || (seen && st.ok && !st.result.save_in_progress);
   });
   await sleep(2000); // the save: end line follows the script side by a moment
+  const peak = await stop();
   const end = saveEnds(logFrom(off)).at(-1) ?? null;
-  out.saves.push({ label, wallMs, nativeMs: end?.ms ?? null, result: end?.result ?? null });
-  log(`save ${label}: wall ${wallMs} ms, native ${end?.ms ?? '?'} ms, result ${end?.result ?? '?'}`);
+  out.saves.push({ label, wallMs, nativeMs: end?.ms ?? null, result: end?.result ?? null, peak });
+  log(`save ${label}: wall ${wallMs} ms, native ${end?.ms ?? '?'} ms, result ${end?.result ?? '?'}; largest free ${peak.bigBefore} -> low ${peak.minBig} MB (need ${peak.bigNeedMB}), commit peak +${peak.commitPeakMB} MB, ${peak.reads} reads`);
   if (end && end.result !== 1) throw new Error(`save ${label}: native result ${end.result}`);
   out.phases[`${label}Ms`] = Date.now() - t0;
   flush();
@@ -181,6 +205,7 @@ try {
     // (b) menu route
     const tc = Date.now();
     await save('reloadSave');
+    const stopM = await sampler();
     const r1 = await ag('main_menu');
     if (!r1.ok) throw new Error(`main_menu: ${r1.error}`);
     out.phases.menuMs = await until('unload to the main menu', 600, async () => (await get('agentstatus'))?.worldLoaded === false && (await ag('game_state')).result?.in_world === false);
@@ -191,6 +216,7 @@ try {
     tl = Date.now();
     out.phases.loadMs = await until('reload', 900, inLive, 1000);
     out.phases.reloadCycleMs = Date.now() - tc;
+    out.reloadPeak = { menu: await stopM() }; // unload + load: the compaction itself must not run out of address space
     log(`menu route: unload ${out.phases.menuMs} ms, load ${out.phases.loadMs} ms, cycle ${out.phases.reloadCycleMs} ms (save included)`);
     await ag('quiet_ui', { memories_off: true });
     await mark('sr-reload');
@@ -199,11 +225,13 @@ try {
     if (!values['no-direct']) { // (b2) EA's in-game Load (ReloadWorld): unload and load with no main menu step
       const td = Date.now();
       await save('directSave');
+      const stopD = await sampler();
       const r2 = await ag('load_save', { file: `${NAME}.sims3`, reload: true });
       if (!r2.ok) throw new Error(`load_save reload: ${r2.error}`);
       await until('direct reload: world unloading', 300, async () => (await get('agentstatus'))?.worldLoaded === false, 250);
       out.phases.directLoadMs = await until('direct reload', 900, inLive, 1000);
       out.phases.directCycleMs = Date.now() - td;
+      out.reloadPeak.direct = await stopD();
       log(`direct route: cycle ${out.phases.directCycleMs} ms (save included)`);
       await mark('sr-direct');
       await play(Number(values.after));
