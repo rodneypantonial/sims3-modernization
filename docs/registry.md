@@ -285,6 +285,8 @@ Integration 2026-10-30 (int129): **0.36.129** is the combined source (counters v
 
 0.36.136 (2026-10-30, docs/206 §10, docs/208 §8; 0.36.135 = `[MemDiag]` EA heap cores, docs/209): Satb sizes `MonoField.SetValueInternal` and `PtrToStructure(object)` (logged, no wait); autshadow v16 fields keep their slots, `satbRtFset` / `satbRtPtrStruct` now count sized calls (waits only in `satbRtWaits`). No new native counters; ts3fixes 481-490 (AutOffload apply).
 
+0.36.141 (2026-10-30, docs/30 §16, docs/206 §14): `[MonoThread] LazyEarly`, mtprobe v6 (sim lock waits, early gate-offs), Satb cold-transform names logged; no main counter version.
+
 0.36.140 (2026-10-30, docs/206 §13): Satb worker arena chunk list deduplicated (256 distinct), no counter change.
 
 0.36.139 (2026-10-30, docs/206 §12): Satb worker answers `MonoField.GetValue` from the cut (no give-up), give-ups logged by op; no counter change (0.36.138 = mono-cost17).
@@ -306,7 +308,8 @@ Separate append-only struct of `LONG` for the second Mono thread (M5 build, docs
 | v3 | 0.36.6 (P3 OOM branch, built as 0.36.4) | 0x84 | `lockStale` (locked P3 hook frames left by `longjmp`/unwind, dropped at the thread's next hooked enter/exit and their lock entry released; docs/120 §10, I-120-8) |
 | v4 | 0.36.6 (P3 OOM branch, built as 0.36.5) | 0x88 | `lockOomReleased` (P3 shadow entries and lock recursions the out-of-memory thread released in the `GC_oom_fn` wrapper before calling `0xE78610`; taken back if it returns without `longjmp`; `p3Ready` bit 5 = slot wrapped; docs/120 §10.5) |
 | v5 | 0.36.109 (docs/30 §15; read by agent.js) | 0x8C-0x97 | `lazyGate` (+0x8C; 1 = `[MonoThread] LazyGate=1`), `lazyOn` (dispatches that turned the gate on in `MtSubmit`), `lazyOff` (tick boundaries that turned it off with the worker idle) |
-| **v6** | next | 0x98- | reserve here (the MtProbe job and Verify fields of docs/30 §7: `mtMismatches`, stress list) |
+| v6 | 0.36.141 (docs/30 §16; read by agent.js) | 0x98-0xA7 | `simLockWaits` (+0x98; of `lockWaits`, threads other than the worker), `simLockWaitUs`, `simLockMaxWaitUs` (+0xA0), `lazyEarlyOff` (+0xA4; `LazyEarly=1`: gate off at a depth-0 sim entry once the worker is idle) |
+| **v7** | next | 0xA8- | reserve here (the MtProbe job and Verify fields of docs/30 §7: `mtMismatches`, stress list) |
 
 ## ts3native `ts3native_autshadow` export (`Ts3nAutShadow` in `native/ts3native/autshadow.cpp`)
 

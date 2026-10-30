@@ -76,7 +76,9 @@ export function costLines(i: Input): string[] {
   else {
     L.push(`- [MonoThread] p3Sites ${mt.p3Sites}, p4Ready ${mt.p4Ready}, locking ${mt.locking}, workerState ${mt.workerState}; tripwires lockOverflow ${mt.lockOverflow}, workerCtxSet ${mt.workerCtxSet}, n2mOverflow ${mt.n2mOverflow}, lockStale ${mt.lockStale ?? NA}`);
     L.push(`- worker busy: ${worker ? perS(runUs) : NA} [measured], ${d(N, 'mtprobe', 'workerJobs') ?? NA} jobs, ${d(N, 'mtprobe', 'workerExceptions') ?? NA} exceptions`);
-    L.push(`- GC lock (covers the hooked GC/alloc entries): waits ${perS(waitUs)} [measured, every thread], ${d(N, 'mtprobe', 'lockWaits') ?? NA} waits, max ${mt.lockMaxWaitUs} us; entries ${calls ?? NA} (worker ${callsW ?? NA})`);
+    L.push(`- GC lock (covers the hooked GC/alloc entries): waits ${perS(waitUs)} [measured, every thread], ${d(N, 'mtprobe', 'lockWaits') ?? NA} waits, max ${mt.lockMaxWaitUs} us; entries ${calls ?? NA} (worker ${callsW ?? NA})` +
+      // v6 (docs/30 §16): the sim's own waits, and gate-offs at the first sim entry after a job (LazyEarly)
+      (mt.version >= 6 ? `; sim waits ${perS(d(N, 'mtprobe', 'simLockWaitUs'))}, ${d(N, 'mtprobe', 'simLockWaits') ?? NA} waits, max ${mt.simLockMaxWaitUs} us; early gate-offs ${d(N, 'mtprobe', 'lazyEarlyOff') ?? NA}` : ''));
     if (calls !== undefined) L.push(`- GC lock uncontended entries: ${f1(calls / secs / 1000)}k/s x ${LOCK_ENTRY_NS} ns = ${perS(calls * LOCK_ENTRY_NS / 1000)} [inferred: measured entries x selftest ns, docs/30 §15]${mt.version >= 5 ? `; lazy gate ${mt.lazyGate ? 'on' : 'off'}, on ${d(N, 'mtprobe', 'lazyOn') ?? NA}, off ${d(N, 'mtprobe', 'lazyOff') ?? NA}` : ''}`);
   }
   // 4. [AutShadow]
@@ -231,12 +233,15 @@ export function costLines(i: Input): string[] {
         `${at.map(x => f1(x.all)).join('/')} with every band; break-even N ${at.map(x => f1(x.nb)).join('/')} (${f1(P)} allow-listed pairs per search)`);
     }
   }
-  // stop rule: sim-side cost of the worker path = cut + snapshot + GC lock waits (all threads: conservative) [measured] +
-  // uncontended lock entries x LOCK_ENTRY_NS + sim guard calls x GUARD_NS [inferred]; the Mode R reference and the
-  // WindowWaitUs wait are test costs and stay out
+  // stop rule: sim-side cost of the worker path = cut + snapshot + GC lock waits [measured] + uncontended lock entries x
+  // LOCK_ENTRY_NS + sim guard calls x GUARD_NS [inferred]; the Mode R reference and the WindowWaitUs wait are test costs and
+  // stay out. mtprobe v6 (docs/30 §16): only the sim's waits and the sim's entries (the worker's are on the worker's core);
+  // before v6 every thread's (conservative).
   if (worker || as?.mode >= 1) {
-    const meas = (cutUs ?? 0) / 1000 / secs + (waitUs ?? 0) / 1000 / secs;
-    const inf = ((calls ?? 0) * LOCK_ENTRY_NS + (guard ?? 0) * GUARD_NS) / 1e6 / secs, x = meas + inf;
+    const v6 = (mt?.version ?? 0) >= 6, simWaitUs = v6 ? d(N, 'mtprobe', 'simLockWaitUs') : waitUs;
+    const simCalls = v6 && calls !== undefined ? calls - (callsW ?? 0) : calls;
+    const meas = (cutUs ?? 0) / 1000 / secs + (simWaitUs ?? 0) / 1000 / secs;
+    const inf = ((simCalls ?? 0) * LOCK_ENTRY_NS + (guard ?? 0) * GUARD_NS) / 1e6 / secs, x = meas + inf;
     L.push(`- worker adds ${f1(x)} ms/s to the sim (stop rule: >= ${STOP_MS}): ${f1(meas)} [measured: cut ${cutUs === undefined ? NA : 'yes'} + GC lock waits ${waitUs === undefined ? NA : 'yes'}] + ${f1(inf)} [inferred: lock entries ${calls === undefined ? NA : `x ${LOCK_ENTRY_NS} ns`} + guard calls ${guard === undefined ? NA : `x ${GUARD_NS} ns`}]; Mode R reference and window waits left out${x >= STOP_MS ? ' STOP' : ''}`);
   }
   return L;
