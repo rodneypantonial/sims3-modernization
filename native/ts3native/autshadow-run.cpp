@@ -442,7 +442,9 @@ static int __cdecl AsIcConfig(int key) {
     }
 }
 static int __cdecl AsIcIsWorker() { return g_asWorkerTid && GetCurrentThreadId() == g_asWorkerTid; }
-static void __cdecl AsIcAbort(int reason) { AsManagedAbort(reason); }
+// worker only, like Aborted/ResetAbort/Stopped: a sim-thread call is a no-op, so ts3fixes can warm the IC up on the sim at
+// load (docs/206 §15: Abort was one of the 7 cold give-ups); every ts3fixes caller is already behind OnWorker()
+static void __cdecl AsIcAbort(int reason) { if (AsIcIsWorker()) AsManagedAbort(reason); }
 // the abort word and the stop flag belong to the worker's run: on any other thread they read as clear
 static int __cdecl AsIcAborted() { return AsIcIsWorker() ? AsAborted() : -1; }
 static void __cdecl AsIcResetAbort() { if (AsIcIsWorker()) AsResetAbort(); }
@@ -765,9 +767,9 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     if (satb > 0 && slotStub && g_asMode >= 1) {
         g_satbRtSwapped = SatbInstallRt();
         const int m = SatbInstall(satb);
-        Log("%s autshadow satb: Satb=%d -> mode %d (%s), %d runtime icall entries wrapped, %d EA ICs with byref/array arguments logged per argument, %d cold-path detours (act)",
+        Log("%s autshadow satb: Satb=%d -> mode %d (%s), %d runtime icall entries wrapped, %d EA ICs with byref/array arguments logged per argument, %d cold-path detours, %d native-writer detours (act: binder bodies, static helpers; docs/206 §15)",
             m > 0 && g_satbRtSwapped > 0 ? "OK  " : "FAIL", satb, m, m == SATB_ACT ? "act: concurrent worker, read redirect" :
-            m == SATB_PROBE ? "probe: store counts, no concurrency" : "off", g_satbRtSwapped, g_satbIcMapped, g_satbColdN);
+            m == SATB_PROBE ? "probe: store counts, no concurrency" : "off", g_satbRtSwapped, g_satbIcMapped, g_satbColdN, g_satbNativeN);
     }
     g_satbWorkerBusy = AsSatbBusy;
     if (!slotStub) return;
