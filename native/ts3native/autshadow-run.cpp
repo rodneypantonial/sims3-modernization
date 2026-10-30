@@ -490,6 +490,11 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     if (g_asListAudit < 0 || g_asListAudit > 64) g_asListAudit = g_asListAudit < 0 ? 0 : 64;
     g_asTierClassMs = ini ? GetPrivateProfileIntW(L"AutShadow", L"TierClassMs", 1000, ini) : 1000;
     if (g_asTierClassMs < 100 || g_asTierClassMs > 10000) g_asTierClassMs = g_asTierClassMs < 100 ? 100 : 10000;
+    // docs/122 §14.19: RowHot=N (0 = off, else 16-100,000 cuts) object rows unread by the worker for N cuts wait cold
+    g_asRowHot = ini ? GetPrivateProfileIntW(L"AutShadow", L"RowHot", 0, ini) : 0;
+    if (g_asRowHot < 0 || g_asRowHot > 100000) g_asRowHot = 0;
+    else if (g_asRowHot && g_asRowHot < 16) g_asRowHot = 16;
+    k.rowHot = g_asRowHot;
     g_asPrintUsPerTick = g_asUsPerTick;
     if (g_asWaitUs < 0 || g_asWaitUs > 20000) g_asWaitUs = g_asWaitUs < 0 ? 0 : 20000;  // a test knob: never more than 20 ms per frame
     if (ini) {

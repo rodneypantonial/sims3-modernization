@@ -1717,6 +1717,13 @@ rpc.exports = {
           'resyncMap', 'olCompact', 'olRows', 'tierKept', 'batchCuts', 'batchReqs', 'batchMax', 'metaCalls', 'metaTicks', 'simTicks']
           .forEach((n, i) => { a[n] = rd(542 + i); });
       }
+      if (v >= 12) { // v12: +0x8C4..+0x944 dirtying causes, seeded map, pointer lot-vector prints, RowHot (docs/122 §14.19)
+        const mc = ['First', 'New', 'Lot', 'Room', 'Gone', 'Lost', 'Lite', 'Kid'], ev = ['4', '5', '6', '0B', '0C', '0E', '12', '18', '21'];
+        mc.forEach((n, i) => { a['mark' + n] = rd(561 + i); a['row' + n] = rd(578 + i); });
+        ev.forEach((n, i) => { a['markEv' + n] = rd(569 + i); });
+        ['seedLots', 'seedObjs', 'seedUs', 'seedFull', 'liteSuspect', 'rowHot', 'rowColdSkips', 'rowColdReads']
+          .forEach((n, i) => { a[n] = rd(586 + i); });
+      }
       r.autshadow = a;
     }
     return r;

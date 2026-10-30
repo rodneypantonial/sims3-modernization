@@ -186,8 +186,20 @@ struct Ts3nAutShadow {
     LONG metaCalls;       // +0x8B8, game B13 calls seen by ts3fixes (every call, sampled or not: the go-live request rate)
     LONG metaTicks;       // +0x8BC, Simulate ticks with at least one B13 call (the go-live cut rate with shared cuts)
     LONG simTicks;        // +0x8C0, Simulate ticks (AsSimEnter)
+    // v12: dirtying causes, seeded object-lot map, pointer lot-vector prints, row heat (docs/122 §14.19)
+    LONG markBy[8];       // +0x8C4, plain lot marks that dirtied a lot, by cause AS_MC_* (first sight of an old / a new object, lot change, room change, destroy, lost component, lot-vector print, a Sim's child)
+    LONG markEv[9];       // +0x8E4, the same marks by object event in the touch (4, 5, 6, 0x0B, 0x0C, 0x0E, 0x12, 0x18, 0x21)
+    LONG rowWhy[8];       // +0x908, list rows refreshed for a dirty lot, by the causes that marked the lot (a row counts once per cause)
+    LONG seedLots;        // +0x928, lots whose objects were seeded into the object-lot map (new list lot or epoch)
+    LONG seedObjs;        // +0x92C, map rows they added
+    LONG seedUs;          // +0x930, seeding time (sum, us)
+    LONG seedFull;        // +0x934, lots seeded only in part (map near full: those objects keep the first-sight mark)
+    LONG liteSuspect;     // +0x938, lot-vector prints that met a pointer of a destroyed or new unplaceable object (lot marked)
+    LONG rowHot;          // +0x93C, RowHot in force (0 = off)
+    LONG rowColdSkips;    // +0x940, object rows not refreshed because the worker has not read them for RowHot cuts (published cold)
+    LONG rowColdReads;    // +0x944, worker reads of such rows (abort with the IC's reason; the row is hot from the next cut)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {11};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {12};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -326,6 +338,10 @@ enum { AE_LEARNED = 1, AE_FRESH = 2, AE_NOPAY = 4, AE_STALE = 8, AE_COLD = 16, A
 // refreshed ~870 rows per cut, 11 per object row, most of them for ICs the allow-listed closures never read.
 static int g_asColdIc;
 static const LONG AS_HOT = 1000;
+// RowHot=N (docs/122 §14.19): the same per row: an object row the worker has not read for N cuts is not refreshed and is
+// published cold (a read aborts with the IC's reason and makes the row hot from the next cut). The actors' rows and the
+// parent rows (the dirty propagation reads them) are always refreshed. 0 = off.
+static LONG g_asRowHot;
 static LONG g_asIcHit[AS_MAXIC];  // cut of the IC's last worker read (0 = never)
 static const DWORD AS_LEARN_SIM = 0x80000000u, AS_LEARN_HEAT = 0x40000000u, AS_LEARN_LOT = 0x20000000u;  // ring record flags (idx field)
 struct AsEnt {
@@ -339,7 +355,10 @@ struct AsEnt {
     LONG pay, payN;   // array answer in the pool: vtable, length, elements (payN 0 = null array)
     LONG gen;         // list generation at the refresh
     LONG lastUsed;    // cut of the last worker hit
-    AsU64 lp;         // list rows (CutLean=1): the lot input print at the refresh (AsLotPrint)
+    union {
+        AsU64 lp;       // list rows (CutLean=1): the lot input print at the refresh (AsLotPrint)
+        LONG lastRead;  // object rows (RowHot, docs/122 §14.19): cut of the last worker read of this row (not request adds)
+    };
 };
 struct AsTab {
     LONG n, poolN;
@@ -356,8 +375,15 @@ static bool AsSetAdd(AsSet& s, AsU64 id);
 // CutLean=2 object-lot map: per object id, the pointer from its last object event and the lot and room read at the last
 // cut that resolved it (seen = lot known). Destroyed rows (gone) are dropped by a compaction when the map fills
 // (docs/122 §14.18); cleared at each epoch.
-struct AsOl { AsU64 id, lot; const void* obj; DWORD room; LONG placedCut; u8 seen, gone, touched, unpl; };  // unpl: last placement failed  // placedCut: last cut a touch placed it (tier move trigger)
-static const int AS_OL = 32768, AS_OL_MAX = 24576, AS_TOUCH = 4096;
+// unpl: last placement failed; placedCut: last cut a touch placed it (tier move trigger); ev: object events of the pending
+// touch (AS_EV_* bits, docs/122 §14.19 attribution)
+struct AsOl { AsU64 id, lot; const void* obj; DWORD room; LONG placedCut; u8 seen : 1, gone : 1, touched : 1, unpl : 1; u8 pad; WORD ev; };
+// 65,536 rows (2 MB): the seeded rows of every list lot (docs/122 §14.19) come on top of mono-cost10 BP's 17,655 touched rows
+static const int AS_OL = 65536, AS_OL_MAX = 49152, AS_TOUCH = 4096;
+enum { AS_EV_ADD = 1, AS_EV_GONE = 2 };  // bit i = kAsObjIds[i]
+// dirtying causes (docs/122 §14.19, counters markBy/rowWhy)
+enum { AS_MC_FIRST, AS_MC_NEW, AS_MC_LOT, AS_MC_ROOM, AS_MC_GONE, AS_MC_LOST, AS_MC_LITE, AS_MC_KID, AS_MC_N };
+static const char* const kAsMcName[AS_MC_N] = {"first", "new", "lot", "room", "gone", "lost", "lite", "kid"};
 struct AsMem {
     AsTab m, v[2];           // master (sim thread), published versions (worker)
     DWORD poolTmp[AS_POOL];  // rooted too (holds fresh array payloads during a cut)
@@ -369,6 +395,9 @@ struct AsMem {
     // docs/122 §14.18: the same marks from Sim moves (only list rows whose type can hold a Sim read them); every Sim id a
     // request listed (kept until the epoch); Sims with a child in our parent rows (their moves mark both); lots with list rows
     AsSet lotDirtySim, lotRoomSim, simIds, kids, listLots, simPtrs;  // simPtrs: per cut, the object pointers of known Sims
+    // docs/122 §14.19: lots whose objects are in the map (until the epoch); pointers of unplaceable objects destroyed or
+    // created since the last cut (window: event side, under g_asDirtyLock; cut: what the lot-vector prints test)
+    AsSet seeded, suspectW, suspect;
     AsOl ol[AS_OL];
     LONG olN, touchN;        // map rows used; touched rows since the last cut (under g_asDirtyLock)
     int touch[AS_TOUCH];
@@ -593,6 +622,7 @@ static int AsInsert(int idx, const DWORD* key, int n, int flags) {
     if ((d.owner == AO_OBJ || d.owner == AO_LIST) && d.at + 1 < n) e.owner = key[d.at] | (AsU64)key[d.at + 1] << 32;
     if (d.owner == AO_LIST && n >= 4) AsLTypeOf(key[0], true), AsSetAdd(g_as->listLots, e.owner);  // §14.18 kinds, lot prints
     e.lastUsed = g_asCut;
+    if (d.owner == AO_OBJ) e.lastRead = g_asCut;  // RowHot: a new row is hot for RowHot cuts
     AsIndexAdd(m, m.n);
     return m.n++;
 }
@@ -651,8 +681,8 @@ static AsOl* AsOlSlot(AsU64 id, bool add) {
     }
     return NULL;
 }
-// under g_asDirtyLock; gone = destroy (5 before, 6 after): the pointer is never read again
-static void AsObjNote(const void* obj, bool gone) {
+// under g_asDirtyLock; gone = destroy (5 before, 6 after): the pointer is never read again; ev = AS_EV_* bit of the event
+static void AsObjNote(const void* obj, bool gone, WORD ev) {
     if (g_asLean != 2 || !obj) return;
     const AsU64 id = AsObjId(obj);
     if (!id) return;
@@ -662,22 +692,26 @@ static void AsObjNote(const void* obj, bool gone) {
         if (!o->gone && !o->seen) {  // destroyed before any cut placed it: its lot now (event 5: the object is still whole)
             AsU64 lot; DWORD room;
             // no lot: no component, so no lot's world-vector part held it; a lot vector that did is caught by its
-            // lot-vector print at the cut (docs/122 §14.18), no resync
-            if (g_asObjLot(obj, &lot, &room) && lot) o->lot = lot, o->seen = 1; else ts3native_autshadow.unplaced++;
+            // lot-vector print at the cut (docs/122 §14.18), no resync; its pointer is a suspect there (§14.19: the prints
+            // hash pointers, and the memory may come back as another object in the same vector slot)
+            if (g_asObjLot(obj, &lot, &room) && lot) o->lot = lot, o->seen = 1;
+            else ts3native_autshadow.unplaced++, AsSetAdd(g_as->suspectW, (AsU64)(uintptr_t)obj);
         }
         o->gone = 1, o->obj = NULL;
     } else if (!o->gone) o->obj = obj;
+    if (!o->touched) o->ev = 0;
+    o->ev |= ev;
     if (!o->touched) {
         if (g_as->touchN >= AS_TOUCH) { g_as->olOver = true; return; }
         o->touched = 1;
         g_as->touch[g_as->touchN++] = (int)(o - g_as->ol);
     }
 }
-static void AsDirtyObj(const void* obj, bool gone) {
+static void AsDirtyObj(const void* obj, bool gone, WORD ev) {
     const AsU64 id = AsObjId(obj);
     while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
     const bool ok = AsSetAdd(g_as->dirty, id);
-    AsObjNote(obj, gone);
+    AsObjNote(obj, gone, ev);
     InterlockedExchange(&g_asDirtyLock, 0);
     if (!ok) { ts3native_autshadow.dirtyOverflow++; AsEpochBump(); }
 }
@@ -685,30 +719,28 @@ static void AsDirtyObj(const void* obj, bool gone) {
 static void AsObjSeen(const void* obj) {
     if (g_asLean != 2 || !g_as || !obj) return;
     while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
-    AsObjNote(obj, false);
+    AsObjNote(obj, false, 0);
     InterlockedExchange(&g_asDirtyLock, 0);
 }
-// object-event handlers (docs/76 §3.3): fn(object, data), return 1 so the chain goes on
-static char __cdecl AsObjEvDirty(void* obj, void*) { InterlockedIncrement(&ts3native_autshadow.objEvents); AsDirtyObj(obj, false); return 1; }
-static char __cdecl AsObjEvList(void* obj, void*) {
-    InterlockedIncrement(&ts3native_autshadow.objEvents);
-    InterlockedIncrement(&g_asListGen);
-    AsDirtyObj(obj, false);
-    return 1;
-}
-static char __cdecl AsObjEvGone(void* obj, void*) {
-    InterlockedIncrement(&ts3native_autshadow.objEvents);
-    InterlockedIncrement(&g_asListGen);
-    AsDirtyObj(obj, true);
-    return 1;
-}
+// object-event handlers (docs/76 §3.3): fn(object, data), return 1 so the chain goes on. One handler per event id (B = its
+// index in kAsObjIds) so a touch knows which events it carries (docs/122 §14.19 attribution, new-object suspects).
 static const DWORD kAsObjIds[] = {4, 5, 6, 0x0B, 0x0C, 0x0E, 0x12, 0x18, 0x21};  // docs/122 §2.2 object rows, docs/79 0x12, §14.17 5
+template <int B> static char __cdecl AsObjEv(void* obj, void*) {
+    InterlockedIncrement(&ts3native_autshadow.objEvents);
+    const bool add = B == 0, gone = B == 1 || B == 2;  // ids 4; 5, 6
+    InterlockedExchangeAdd(&g_asListGen, add || gone ? 1 : 0);
+    AsDirtyObj(obj, gone, (WORD)(1u << B));
+    return 1;
+}
 
 static void AsObjRegister() {
     Ts3nAutShadow& k = ts3native_autshadow;
-    for (DWORD id : kAsObjIds) {
-        void* fn = id == 4 ? (void*)AsObjEvList : id == 5 || id == 6 ? (void*)AsObjEvGone : (void*)AsObjEvDirty;
-        if (!SnObjListed(id, fn) && !g_snObjReg(id, fn, 0x7FFFFFFF)) { Log("FAIL autshadow object event 0x%lX node", id); continue; }
+    static void* const fns[] = {(void*)AsObjEv<0>, (void*)AsObjEv<1>, (void*)AsObjEv<2>, (void*)AsObjEv<3>, (void*)AsObjEv<4>,
+                                (void*)AsObjEv<5>, (void*)AsObjEv<6>, (void*)AsObjEv<7>, (void*)AsObjEv<8>};
+    static_assert(sizeof(fns) / sizeof(fns[0]) == sizeof(kAsObjIds) / sizeof(kAsObjIds[0]), "one handler per event id");
+    for (int b = 0; b < (int)(sizeof(kAsObjIds) / sizeof(kAsObjIds[0])); b++) {
+        const DWORD id = kAsObjIds[b];
+        if (!SnObjListed(id, fns[b]) && !g_snObjReg(id, fns[b], 0x7FFFFFFF)) { Log("FAIL autshadow object event 0x%lX node", id); continue; }
         k.ready |= 8;
     }
 }
@@ -931,6 +963,9 @@ static __declspec(naked) void AsFmtHook() {
 
 // ---- the cut (sim thread; part 2 calls it at the return of MonoScriptHost_Simulate with a request pending) ----
 static int g_asIcParent = -1;  // guard index of Slots_GetParentIdImpl
+struct AsPar { AsU64 owner, parent; u8 flags; };
+static AsPar g_asPar[AS_CAP];  // the parent rows as the last refresh loop left them (docs/122 §14.19)
+static int g_asParN;
 static void AsTouchParent(AsU64 id) {
     const DWORD key[2] = {(DWORD)id, (DWORD)(id >> 32)};
     const int p = AsFind(g_as->m, g_asIcParent, key, 2);
@@ -940,8 +975,14 @@ static void AsFoldUsed(AsTab& t, bool clear) {
     for (int i = 0; i < t.n; i++) {
         if (!t.used[i]) continue;
         const int m = AsFind(g_as->m, t.e[i].ic, t.e[i].key, t.e[i].nKey);
+        const bool icHot = g_asIcHit[t.e[i].ic] && g_asCut - g_asIcHit[t.e[i].ic] <= AS_HOT;
         g_asIcHit[t.e[i].ic] = g_asCut;  // ColdIc: the IC stays hot
         if (m >= 0) {
+            AsEnt& me = g_as->m.e[m];
+            if (g_asDescOf[me.ic]->owner == AO_OBJ) {  // RowHot (docs/122 §14.19): the row is hot from this cut
+                if ((t.e[i].flags & AE_COLD) && (icHot || !g_asColdIc) && g_asRowHot) ts3native_autshadow.rowColdReads++;
+                me.lastRead = g_asCut;
+            }
             g_as->m.e[m].lastUsed = g_asCut;
             // LRU: an object row in use keeps its parent row (the dirty propagation needs it; re-added if evicted)
             if (t.e[i].owner && g_asDescOf[t.e[i].ic]->owner == AO_OBJ && g_asIcParent >= 0 && t.e[i].ic != g_asIcParent) AsTouchParent(t.e[i].owner);
@@ -1111,25 +1152,46 @@ static AsLite* AsLiteSlot(AsU64 lot, bool add) {
     return NULL;  // full: no baseline (the lot is marked whenever prints run)
 }
 static bool g_asLiteDue;  // this cut placed a touch that could not be placed: the lot-vector prints run
-static void AsLotMark(AsU64 lot, bool member, bool sim = false) {
+// docs/122 §14.19 attribution: per lot marked at this cut, the causes (AS_MC_* bits); rows refreshed for the lot count them
+static struct { AsU64 lot; DWORD why; } g_asLotWhy[256];
+static int g_asLotWhyN;
+static void AsLotWhy(AsU64 lot, int cause) {
+    int i = 0;
+    while (i < g_asLotWhyN && g_asLotWhy[i].lot != lot) i++;
+    if (i == g_asLotWhyN) { if (i == 256) return; g_asLotWhy[g_asLotWhyN++] = {lot, 0}; }  // shortcut: over 256 lots a cut, the rest unattributed
+    g_asLotWhy[i].why |= 1u << cause;
+}
+static DWORD AsLotWhyOf(AsU64 lot) { for (int i = 0; i < g_asLotWhyN; i++) if (g_asLotWhy[i].lot == lot) return g_asLotWhy[i].why; return 0; }
+static void AsLotMark(AsU64 lot, bool member, bool sim = false, int cause = AS_MC_LITE, WORD ev = 0, const AsOl* o = NULL) {
     if (!lot) return;
+    Ts3nAutShadow& k = ts3native_autshadow;
     AsSet& s = sim ? (member ? g_as->lotDirtySim : g_as->lotRoomSim) : (member ? g_as->lotDirty : g_as->lotRoom);
     if (member) { AsLite* t = AsLiteSlot(lot, false); if (t) t->cut[sim] = -1; }
+    if (!sim) AsLotWhy(lot, cause);
     if (AsSetHas(s, lot)) return;
-    if (!AsSetAdd(s, lot)) g_asOlUnknown = true;
-    else if (sim) ts3native_autshadow.simMarks++;
-    else ts3native_autshadow.dirtyLots++;
+    if (!AsSetAdd(s, lot)) { g_asOlUnknown = true; return; }
+    if (sim) { k.simMarks++; return; }
+    k.dirtyLots++, k.markBy[cause]++;
+    for (int b = 0; b < 9; b++) if (ev >> b & 1) k.markEv[b]++;
+    static int s_logged;  // which objects dirty lots: id, cause, events, the object's vtable (its native kind)
+    if (o && s_logged < 32) {
+        DWORD vt = 0;
+        if (o->obj) __try { vt = *(const DWORD*)o->obj; } __except (EXCEPTION_EXECUTE_HANDLER) { vt = 0; }
+        s_logged++;
+        Log("autshadow mark %s lot 0x%08lX%08lX%s by 0x%08lX%08lX events 0x%03X vtable 0x%08lX", kAsMcName[cause], (DWORD)(lot >> 32),
+            (DWORD)lot, member ? "" : " (room)", (DWORD)(o->id >> 32), (DWORD)o->id, ev, vt);
+    }
 }
 // docs/122 §14.18 list kinds: a Sim's change goes to the Sim sets (read only by list rows whose type can hold a Sim), an
 // object's to the plain sets (read by every list row). A Sim with a child in our parent rows marks both: the child moves
 // with it [inferred: no own event for a carried child's lot or room is known; its lot-vector membership is covered by the
 // lot-vector print, its room by this rule only for children we have rows for; ListAudit is the net for the rest].
-static void AsObjMark(AsU64 id, AsU64 lot, bool member) {
-    const bool sim = AsSetHas(g_as->simIds, id);
-    if (!sim || AsSetHas(g_as->kids, id)) AsLotMark(lot, member, false);
-    if (sim) AsLotMark(lot, member, true);
+static void AsObjMark(const AsOl& o, AsU64 lot, bool member, int cause) {
+    const bool sim = AsSetHas(g_as->simIds, o.id), kid = sim && AsSetHas(g_as->kids, o.id);
+    if (!sim || kid) AsLotMark(lot, member, false, kid ? AS_MC_KID : cause, o.ev, &o);
+    if (sim) AsLotMark(lot, member, true, cause, o.ev, &o);
 }
-// one map row against the object now; mark = what changed (false during a resync: the prints decide that cut)
+// one map row against the object now; mark = what changed (false during a resync or a seeding: no marks)
 static void AsOlPlace(AsOl& o, const void* obj, bool mark) {
     AsU64 lot = 0;
     DWORD room = 0;
@@ -1139,7 +1201,13 @@ static void AsOlPlace(AsOl& o, const void* obj, bool mark) {
     if (mark) o.placedCut = g_asCut;
     if (!ok) {  // destroyed, reused or no component: the last known lot loses it; never placed = only a lot vector can hold
         // it (no component, no world-vector part), and the lot-vector prints below catch that (docs/122 §14.18: no resync)
-        if (mark) { if (o.seen) AsObjMark(o.id, o.lot, true); else ts3native_autshadow.unplaced++; g_asLiteDue = true; }
+        if (mark) {
+            if (o.seen) AsObjMark(o, o.lot, true, AS_MC_LOST); else ts3native_autshadow.unplaced++;
+            g_asLiteDue = true;
+            // a new object with no component may sit in a vector slot whose memory held another object (the prints hash
+            // pointers, docs/122 §14.19): its pointer is a suspect this cut
+            if (obj && (o.ev & AS_EV_ADD)) AsSetAdd(g_as->suspect, (AsU64)(uintptr_t)obj);
+        }
         o.seen = 0, o.unpl = 1;
         return;
     }
@@ -1147,11 +1215,80 @@ static void AsOlPlace(AsOl& o, const void* obj, bool mark) {
     if (o.unpl && mark) g_asLiteDue = true;
     o.unpl = 0;
     if (mark) {
-        if (!o.seen) AsObjMark(o.id, lot, true);
-        else if (lot != o.lot) AsObjMark(o.id, o.lot, true), AsObjMark(o.id, lot, true);
-        else if (room != o.room) AsObjMark(o.id, lot, false);
+        // docs/122 §14.19: with seeding, an object of a list lot already has its row, so a first sight here is an object
+        // that was on no list lot (or a new one): only its new lot can have changed
+        if (!o.seen) AsObjMark(o, lot, true, o.ev & AS_EV_ADD ? AS_MC_NEW : AS_MC_FIRST);
+        else if (lot != o.lot) AsObjMark(o, o.lot, true, AS_MC_LOT), AsObjMark(o, lot, true, AS_MC_LOT);
+        else if (room != o.room) AsObjMark(o, lot, false, AS_MC_ROOM);
     }
     o.lot = lot, o.room = room, o.seen = 1;
+}
+
+// ---- seeding (docs/122 §14.19) ----
+// Before 0.36.119 an object's first touch since the epoch marked its lot, because its earlier lot was unknown: on BP the map
+// grew by ~28 rows a cut (17,655 rows over 631 cuts), mostly objects that never moved (visual or state events), and every
+// list row of their lots was refreshed for nothing (mono-cost10: 7.3 list bodies a cut, every one with the same answer).
+// Seeding puts every object of a lot with list rows into the map (lot and room as the walker reads them) at the cut the lot
+// gets its first list row or after an epoch, i.e. the cut those rows are refreshed in, so a later touch compares with the
+// state the rows hold: no mark unless it moved. An object with no row then was on no list lot, and its first touch marks
+// only its new lot (also exact for the old lot, which the old rule never marked) [inferred: the event coverage of §14.17;
+// an object in a lot's vector has that lot in its component].
+static void AsSeedObj(const void* obj) {
+    const AsU64 id = obj ? AsObjId(obj) : 0;
+    if (!id || AsOlSlot(id, false)) return;  // a row: current (every change since came with a touch)
+    if (g_as->olN >= AS_OL_MAX - 1024) { g_as->olFull = true; return; }  // headroom for touches; the lot is counted in part
+    AsOl* o = AsOlSlot(id, true);
+    if (!o) return;
+    o->obj = obj;
+    AsOlPlace(*o, obj, false);
+    ts3native_autshadow.seedObjs++;
+}
+// the lot's own vector (lot +0x14) and the world lot's objects whose component names one of the lots (AsLotPrintGame)
+static bool AsSeedGame(const AsSet& lots) {
+    __try {
+        void* mgr = *g_asWmPP;
+        if (!mgr) return true;
+        for (LONG i = 0; i < lots.n; i++) {
+            const AsU64 lot = lots.k[lots.at[i]];
+            const u8* L = (const u8*)g_asFindLot(mgr, NULL, (DWORD)lot, (DWORD)(lot >> 32), 0);
+            if (!L) continue;
+            const void* const* b = *(const void* const* const*)(L + 0x14);
+            const void* const* e = *(const void* const* const*)(L + 0x18);
+            for (; b && b < e; b++) AsSeedObj(*b);
+        }
+        const u8* W = *(const u8* const*)((const u8*)mgr + 0xB0);
+        if (!W) return true;
+        const void* const* b = *(const void* const* const*)(W + 0x14);
+        const void* const* e = *(const void* const* const*)(W + 0x18);
+        for (; b && b < e; b++) {
+            const u8* c = *b ? g_asComp(*b, NULL, *g_asCompBit) : NULL;
+            if (c && AsSetHas(lots, *(const AsU64*)(c + 8))) AsSeedObj(*b);
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static bool (*g_asSeed)(const AsSet&) = AsSeedGame;  // selftest: a fake world
+static void AsSeedLots() {  // under g_asDirtyLock (rows are added)
+    Ts3nAutShadow& k = ts3native_autshadow;
+    static AsSet s_need;
+    AsSetClear(s_need);
+    for (LONG i = 0; i < g_as->listLots.n; i++) {
+        const AsU64 lot = g_as->listLots.k[g_as->listLots.at[i]];
+        if (!AsSetHas(g_as->seeded, lot)) AsSetAdd(s_need, lot);
+    }
+    if (!s_need.n) return;
+    LARGE_INTEGER a, b;
+    QueryPerformanceCounter(&a);
+    const bool full0 = g_as->olFull;
+    g_as->olFull = false;
+    // a walk that faulted or a map near full leaves some objects unseeded: they keep the first-sight mark (the pre-0.36.119
+    // rule); the lots count as seeded either way, so a fault is not retried (and paid) at every cut
+    const bool ok = g_asSeed(s_need);
+    for (LONG i = 0; i < s_need.n; i++) AsSetAdd(g_as->seeded, s_need.k[s_need.at[i]]), k.seedLots++;
+    if (!ok || g_as->olFull) k.seedFull += s_need.n;
+    g_as->olFull = full0;
+    QueryPerformanceCounter(&b);
+    k.seedUs += (LONG)((b.QuadPart - a.QuadPart) * g_asPrintUsPerTick);
 }
 
 // ---- lot-vector prints (docs/122 §14.18) ----
@@ -1163,6 +1300,11 @@ static void AsOlPlace(AsOl& o, const void* obj, bool mark) {
 // verified offline only]. A baseline stays valid until a membership mark (the rows then refresh against a state the print
 // did not see): between its cut and now every lot-vector change was either marked by an event or made by an unplaceable
 // touch, and every cut with one of those runs the prints. A lot with no baseline is marked once.
+// docs/122 §14.19: pointers only (mono-cost10 BP: 6.5 prints a cut cost 123 us, one id read per object). The ids caught a
+// pointer reused by another object in the same slot; that needs a destroy and an add, and the reuse is caught without
+// them: a destroyed object that was placed marks its lot (no baseline survives there), and the pointer of a destroyed
+// unplaced object or of a new unplaceable one is a suspect at the cut (g_as->suspect): a vector holding it moves its print
+// (a cut nonce) [inferred: an object's id at +8 never changes while it lives (AsOlPlace's reuse test relies on the same)].
 static bool AsLotLiteGame(AsU64 lot, AsU64* p) {
     p[0] = p[1] = 0xCBF29CE484222325ull;
     __try {
@@ -1172,11 +1314,12 @@ static bool AsLotLiteGame(AsU64 lot, AsU64* p) {
         if (!L) { AsMix(p[0], 2); return true; }
         const void* const* b = *(const void* const* const*)(L + 0x14);
         const void* const* e = *(const void* const* const*)(L + 0x18);
+        const bool sus = g_as->suspect.n > 0;
         for (; b && b < e; b++) {
-            const u8* o = (const u8*)*b;
-            AsU64& h = p[o && AsSetHas(g_as->simPtrs, (AsU64)(uintptr_t)o)];
-            AsMix(h, (DWORD)(uintptr_t)o);
-            if (o) AsMix(h, *(const DWORD*)(o + 8)), AsMix(h, *(const DWORD*)(o + 0xC));
+            const AsU64 o = (AsU64)(uintptr_t)*b;
+            AsU64& h = p[o && AsSetHas(g_as->simPtrs, o)];
+            AsMix(h, (DWORD)o);
+            if (sus && AsSetHas(g_as->suspect, o)) AsMix(p[0], 0x5EED0000u ^ (DWORD)g_asCut), AsMix(p[1], 0x5EED0000u ^ (DWORD)g_asCut), ts3native_autshadow.liteSuspect++;
         }
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
@@ -1232,13 +1375,17 @@ static void AsOlResolve(bool clear) {
     static struct { int slot; const void* obj; } s_t[AS_TOUCH];
     static LONG s_compactCut = -1000;
     AsSetClear(g_as->lotDirty), AsSetClear(g_as->lotRoom), AsSetClear(g_as->lotDirtySim), AsSetClear(g_as->lotRoomSim);
+    AsSetClear(g_as->suspect);
     g_asOlUnknown = false;
+    g_asLotWhyN = 0;
     if (g_asLean != 2) return;
     LARGE_INTEGER a, b;
     QueryPerformanceCounter(&a);
     while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
-    if (clear) memset(g_as->ol, 0, sizeof(g_as->ol)), g_as->olN = 0, g_as->touchN = 0, memset(g_asLite, 0, sizeof(g_asLite));  // epoch: every row is refreshed anyway
-    else if (g_as->olN > AS_OL_MAX - 4096 && g_asCut - s_compactCut >= 64) AsOlCompact(), s_compactCut = g_asCut;
+    if (clear) {  // epoch: every row is refreshed anyway; the lots are seeded again below
+        memset(g_as->ol, 0, sizeof(g_as->ol)), g_as->olN = 0, g_as->touchN = 0, memset(g_asLite, 0, sizeof(g_asLite));
+        AsSetClear(g_as->seeded), AsSetClear(g_as->suspectW);
+    } else if (g_as->olN > AS_OL_MAX - 4096 && g_asCut - s_compactCut >= 64) AsOlCompact(), s_compactCut = g_asCut;
     const int n = g_as->touchN;
     for (int i = 0; i < n; i++) {
         AsOl& o = g_as->ol[g_as->touch[i]];
@@ -1247,15 +1394,21 @@ static void AsOlResolve(bool clear) {
     g_as->touchN = 0;
     const bool over = g_as->olOver, mapFull = g_as->olFull;
     g_as->olOver = g_as->olFull = false;
+    for (LONG i = 0; i < g_as->suspectW.n; i++) AsSetAdd(g_as->suspect, g_as->suspectW.k[g_as->suspectW.at[i]]);
+    AsSetClear(g_as->suspectW);
     InterlockedExchange(&g_asDirtyLock, 0);
     // shortcut: map rows are written here and by destroy notes without the lock (both on the sim thread, docs/76 §3.3);
     // a destroy note racing this pass from another thread could lose its lot mark (the ListAudit net catches it)
     for (int i = 0; i < n; i++) {
         AsOl& o = g_as->ol[s_t[i].slot];
-        if (o.gone) { if (o.seen) AsObjMark(o.id, o.lot, true); else g_asLiteDue = true; o.seen = 0; continue; }
+        if (o.gone) { if (o.seen) AsObjMark(o, o.lot, true, AS_MC_GONE); else g_asLiteDue = true; o.seen = 0; continue; }
         AsOlPlace(o, s_t[i].obj, true);
     }
     k.objResolved += n;
+    // docs/122 §14.19: objects of lots that got list rows (or all, after an epoch) into the map, before the rows refresh
+    while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
+    AsSeedLots();
+    InterlockedExchange(&g_asDirtyLock, 0);
     if (over) {  // lost touches only (touch list or map full): place every live row now; this cut's list rows go by print
         g_asOlUnknown = true;
         k.dirtyUnknown++;
@@ -1475,14 +1628,11 @@ LONG AsCut() {
     InterlockedExchange(&g_asDirtyLock, 0);
     for (LONG i = 0; i < g_as->always.n; i++) AsSetAdd(g_as->work, g_as->always.k[g_as->always.at[i]]);
     for (LONG i = 0; i < g_as->learnSims.n; i++) AsSetAdd(g_as->work, g_as->learnSims.k[g_as->learnSims.at[i]]);
-    // parent rows once into a compact array (one table scan instead of one per pass, docs/122 §14.16)
-    static struct AsPar { AsU64 owner, parent; u8 flags; } s_par[AS_CAP];
-    int nPar = 0;
-    if (g_asIcParent >= 0)
-        for (int i = 0; i < m.n; i++) {
-            const AsEnt& e = m.e[i];
-            if (e.ic == g_asIcParent) s_par[nPar].owner = e.owner, s_par[nPar].parent = e.r[0] | (AsU64)e.r[1] << 32, s_par[nPar++].flags = e.flags;
-        }
+    // parent rows in a compact array (docs/122 §14.16), filled by the previous cut's refresh loop (docs/122 §14.19: a
+    // separate scan of the ~600 KB table cost tens of us). Rows added since are fresh (parent 0, skipped below as before);
+    // rows dropped since stay one cut longer, which only refreshes a child more or marks a Sim's lots for both kinds.
+    const int nPar = g_asParN;
+    const AsPar* const s_par = g_asPar;
     for (int pass = 0, added = 1; added && pass < 64; pass++) {  // children and grandchildren via our parent entries (docs/79)
         added = 0;
         for (int j = 0; j < nPar; j++)
@@ -1516,13 +1666,23 @@ LONG AsCut() {
     const bool printAll = g_asLean == 2 && !g_asDirtyTrip && g_asOlUnknown;
     const DWORD nowMs = tiers ? g_asNowMs() : 0;
     LONG poolN = 0, stale = 0;
+    g_asParN = 0;
+    // docs/122 §14.19: an object's rows sit together (AsAddRowKind, AsLearnObject insert them in a run), so the set lookups
+    // are made once per owner run instead of three per row (~4,650 rows a cut on BP)
+    AsU64 cOwner = 0;
+    bool cWork = false, cT2 = false, cSims = false, cActor = false;
     for (int i = 0; i < m.n; i++) {
         AsEnt& e = m.e[i];
         const AsDesc& d = *g_asDescOf[e.ic];
         if (d.owner == AO_MEMO) { m.refs[i] = d.kind == AK_REF ? e.r[0] : 0; continue; }
         const bool obj = d.owner == AO_OBJ;
-        const bool inWork = obj && AsSetHas(g_as->work, e.owner);
-        const bool t2 = obj && tiers && AsSetHas(g_as->t2skip, e.owner);
+        if (obj && e.owner != cOwner) {
+            cOwner = e.owner;
+            cWork = AsSetHas(g_as->work, cOwner), cT2 = tiers && AsSetHas(g_as->t2skip, cOwner), cSims = AsSetHas(g_as->sims, cOwner);
+            cActor = AsIsActor(cOwner);
+        }
+        const bool inWork = obj && cWork;
+        const bool t2 = obj && cT2;
         // cause: 0 new row or full rebuild (or cold until now), 1 dirty object / reachable Sim, 2 list generation, 3 per-cut row
         int why = full || (e.flags & (AE_FRESH | AE_COLD)) ? 0 : d.owner == AO_CUT ? 3 :
                   inWork && !t2 ? 1 : d.owner == AO_LIST && e.gen != gen ? 2 : -1;
@@ -1546,7 +1706,10 @@ LONG AsCut() {
             lpOk = AsPrintOf(e.owner, (int)e.key[3], &lp);
             if (why == 2 && lpOk && lp == e.lp) { why = -1, e.gen = gen; k.listPrintSkips++; }  // same walker input: same answer
         }
-        const bool cold = why >= 0 && g_asColdIc && e.nKey && !(g_asIcHit[e.ic] && g_asCut - g_asIcHit[e.ic] <= AS_HOT);
+        bool cold = why >= 0 && g_asColdIc && e.nKey && !(g_asIcHit[e.ic] && g_asCut - g_asIcHit[e.ic] <= AS_HOT);
+        // RowHot (docs/122 §14.19): an object row the worker has not read for RowHot cuts waits cold (never answered)
+        if (!cold && why >= 0 && g_asRowHot && obj && e.nKey && !full && e.ic != g_asIcParent && !cActor && g_asCut - e.lastRead > g_asRowHot)
+            cold = true, k.rowColdSkips++;
         if (cold) e.flags |= AE_COLD, k.coldSkips++;
         if (why >= 0 && !cold) {
             const AsEnt old = e;
@@ -1555,14 +1718,18 @@ LONG AsCut() {
             AsRefresh(e.ic, e, g_as->poolTmp, &poolN);
             QueryPerformanceCounter(&r1);
             e.flags &= ~AE_COLD;
-            e.lp = lpOk ? lp : 0;
+            if (d.owner == AO_LIST) e.lp = lpOk ? lp : 0;  // object rows keep lastRead in the union
             k.bodyN[why]++;
             k.bodyUs[why] += us(r0, r1);
-            if (dirtyMode && why == 2) k.dirtyRows++;
+            if (dirtyMode && why == 2) {
+                k.dirtyRows++;
+                const DWORD w = AsLotWhyOf(e.owner);
+                for (int c = 0; c < AS_MC_N; c++) if (w >> c & 1) k.rowWhy[c]++;
+            }
             if (why == 2 && g_asLean && AsSame(d, old, m.pool, e, g_as->poolTmp)) k.listSame++;
             if (obj && tiers && why == 1) {
                 const int tier = AsSetHas(g_as->t2ref, e.owner);
-                if (tier || AsSetHas(g_as->always, e.owner) || AsSetHas(g_as->learnSims, e.owner) || AsSetHas(g_as->sims, e.owner))
+                if (tier || AsSetHas(g_as->always, e.owner) || AsSetHas(g_as->learnSims, e.owner) || cSims)
                     k.tierBodyN[tier]++, k.tierBodyUs[tier] += us(r0, r1);
             }
         } else if (e.payN) {  // keep the payload: move it to the new pool (a cold row's is never answered)
@@ -1571,10 +1738,11 @@ LONG AsCut() {
         }
         if (t2wait) e.flags |= AE_DISTRUST, k.listT2Wait++;  // dirty, not refreshed: no answer until its lot is due
         // Sim rows not refreshed this cut are published stale (docs/122 §2.3; TierMs: the waiting tier-2 Sims too)
-        const bool st = obj && !full && (t2 ? why < 0 : AsSetHas(g_as->sims, e.owner) && !inWork);
+        const bool st = obj && !full && (t2 ? why < 0 : cSims && !inWork);
         e.flags = (u8)(st ? e.flags | AE_STALE : e.flags & ~AE_STALE);
         stale += st;
         m.refs[i] = d.kind == AK_REF ? e.r[0] : 0;  // the rooted column matches the entries
+        if (e.ic == g_asIcParent) g_asPar[g_asParN].owner = e.owner, g_asPar[g_asParN].parent = e.r[0] | (AsU64)e.r[1] << 32, g_asPar[g_asParN++].flags = e.flags;
     }
     k.stale = stale;
     memcpy(m.pool, g_as->poolTmp, poolN * 4);

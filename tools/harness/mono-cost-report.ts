@@ -110,6 +110,14 @@ export function costLines(i: Input): string[] {
           `unplaced touches ${per('unplaced')}, lot-vector prints ${per('liteLots')} (${per('liteUs')} us), their marks ${per('liteMarks')}; ` +
           `resyncs ${d(N, 'autshadow', 'resyncTouch') ?? NA} touch list / ${d(N, 'autshadow', 'resyncMap') ?? NA} map full, map rows ${as.olRows ?? NA}, compactions ${d(N, 'autshadow', 'olCompact') ?? NA}; ` +
           `tiers kept ${per('tierKept')} Sims; shared cuts ${d(N, 'autshadow', 'batchCuts') ?? NA}, ${per('batchReqs')} requests per cut (max ${as.batchMax ?? NA}) [measured]`);
+      if (as.version >= 12) {  // docs/122 §14.19: what dirties lots, seeding, pointer lot-vector prints, RowHot
+        const mc = ['First', 'New', 'Lot', 'Room', 'Gone', 'Lost', 'Lite', 'Kid'], ev = ['4', '5', '6', '0B', '0C', '0E', '12', '18', '21'];
+        L.push(`- dirtying per cut, lots marked / list rows refreshed by cause: ${mc.map(n => `${n.toLowerCase()} ${per('mark' + n)}/${per('row' + n)}`).join(', ')}; ` +
+          `marks by event: ${ev.map(n => `0x${n} ${per('markEv' + n)}`).join(', ')}; seeding: ${d(N, 'autshadow', 'seedLots') ?? NA} lots, ` +
+          `${d(N, 'autshadow', 'seedObjs') ?? NA} objects (${per('seedUs')} us per cut), ${d(N, 'autshadow', 'seedFull') ?? NA} in part; ` +
+          `lot-vector suspects ${d(N, 'autshadow', 'liteSuspect') ?? NA}; RowHot ${as.rowHot ?? NA}: ${per('rowColdSkips')} rows cold per cut, ` +
+          `${d(N, 'autshadow', 'rowColdReads') ?? NA} cold reads [measured]`);
+      }
     }
     // docs/122 §14.18 go-live estimate [inferred]: the scoring a worker would take off the sim (reference us per request x
     // every B13 call x the answered share) minus what it costs the sim (one shared cut per frame with a B13 call, guard thunks)
@@ -208,6 +216,12 @@ function selfCheck() {
     batchMax: 3, metaCalls: 3000, metaTicks: 1000, simTicks: 20_000 } } };
   const out6 = costLines({ tag: 'v11', minutes: 10, native: v11, fix }).join('\n');
   assert.match(out6, /list kinds per cut: Sim-free rows kept 6\.0, Sim marks 10\.0 \(types 9 Sim-free of 12\); unplaced touches 0\.8, lot-vector prints 20\.0 \(10\.0 us\), their marks 0\.1; resyncs 1 touch list \/ 0 map full, map rows 9000, compactions 0; tiers kept 60\.0 Sims; shared cuts 20, 1\.0 requests per cut \(max 3\)/);
+  const z8 = Object.fromEntries(['First', 'New', 'Lot', 'Room', 'Gone', 'Lost', 'Lite', 'Kid'].flatMap(n => [['mark' + n, 0], ['row' + n, 0]]));
+  const z9 = Object.fromEntries(['4', '5', '6', '0B', '0C', '0E', '12', '18', '21'].map(n => ['markEv' + n, 0]));
+  const v12 = { before: v11.before, after: { ...v11.after, autshadow: { ...v11.after.autshadow, version: 12, ...z8, ...z9, markFirst: 1000, rowFirst: 500,
+    markEv0E: 1000, seedLots: 30, seedObjs: 4000, seedUs: 2500, seedFull: 0, liteSuspect: 3, rowHot: 200, rowColdSkips: 50_000, rowColdReads: 40 } } };
+  const out7 = costLines({ tag: 'v12', minutes: 10, native: v12, fix }).join('\n');
+  assert.match(out7, /dirtying per cut, lots marked \/ list rows refreshed by cause: first 2\.0\/1\.0, new 0\.0\/0\.0, lot 0\.0\/0\.0, .*kid 0\.0\/0\.0; marks by event: 0x4 0\.0, .*0x0E 2\.0, .*; seeding: 30 lots, 4000 objects \(5\.0 us per cut\), 0 in part; lot-vector suspects 3; RowHot 200: 100\.0 rows cold per cut, 40 cold reads/);
   assert.match(out6, /go-live estimate \[inferred\]: scoring moved 25\.5 ms\/s \(6\.0 ms per request x 5\.0 B13 calls\/s x 85\.0% answered\) - cut 2\.0 ms\/s \(1\.7 cuts\/s x 1\.2 ms\) - guard 1\.7 ms\/s = net 21\.8 ms\/s; cut = 8% of the scoring moved \(gate <= 25%: PASS\)/);
   assert.match(out5, /dirty lots \(CutLean=2\) per cut: rows kept 16\.0, refreshed 4\.0, lots marked 2\.0, objects placed 80\.0 \(40\.0 us\); resync cuts 3; list audit 1\.0 rows \(40\.0 us\), misses 0, tripped 0; tier cache: classified 100\.0 Sims, camera moves 7, holds 12; list tiers: 1\.2 rows waiting, 0\.2 lot refreshes, tier-1 lots 5/);
   assert.match(out4, /lists \(CutLean\) per cut: kept by print 8\.0, prints 4\.0 \(20\.0 us\), refreshed same 0\.2; Sim tiers \(TierMs 1500\) per cut: tier 1 10\.0 Sims, body 40\.0 \(120\.0 us\); tier 2 6\.0 Sims, 4\.0 waiting \(stale\), body 8\.0 \(24\.0 us\); classify 16\.0 us; aging runs 62/);

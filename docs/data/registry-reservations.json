@@ -1087,6 +1087,16 @@
       "what": "docs/67 §26-27: issues #98/#99 contributor crashes (ConformToRouteController actor, thumbnail pose buffer)",
       "at": "2026-10-29T23:49:50.752Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-393",
+      "kind": "ledger",
+      "from": 393,
+      "to": 393,
+      "by": "sims-3-modernization",
+      "what": "docs/122 §14.19 mono-cost11 BP cut round: seeding, causes, pointer prints, RowHot",
+      "at": "2026-10-29T23:58:03.500Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
