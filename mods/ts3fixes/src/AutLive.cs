@@ -45,7 +45,7 @@ namespace Ts3Fixes
             kSBandFull = 28, kSWhyCount = 29, kSWhyMargin = 30, kSDrift0 = 31 /* 31-35: drift bins */, kSDryTop10 = 36, kSDryTop1 = 37,
             kSDrySimMis = 38, kSApplyUs = 39, kSWaitTicks = 40, kSVerifyOff = 41, kSCandidates = 42, kSDropHead = 43,
             kSDryMissStale = 44, kSDryMissBand = 45, kSGuardOff = 46, kSVerifyRuns = 47, kSVerifyTop1 = 48, kSVerifyTop10 = 49,
-            kSPairsFilterDiff = 50, kSDropOther = 51, kSDryOffList = 52, kSDryMissOther = 53;
+            kSPairsFilterDiff = 50, kSDropOther = 51, kSDryOffList = 52, kSDryMissOther = 53, kSDryTop1Tie = 55;
         const int kLiveMaxLogPerReason = 20, kDryMaxLog = 50;
 
         public sealed class LiveSearch
@@ -524,16 +524,21 @@ namespace Ts3Fixes
             LiveStat(kSDrift0 + AutLiveCore.DriftBin(L.Bands.DriftMax));
             AutShadowNative.LiveStat(kSDryOffList, offList);
             if (!van.SameSet(game)) LiveStat(kSDrySimMis);
-            bool top10 = pred.SameSet(game), top1 = pred.TopId() == game.TopId();
+            // top 1 up to ties: same top score and the game's top entry among ours at that score (which of several equal tops
+            // sits first in slot order is heap order, not a different pick) [inferred: the choice weighs entries by score only]
+            bool top10 = pred.SameSet(game), top1 = pred.SameTop(game);
             if (top10) LiveStat(kSDryTop10);
             if (top1) LiveStat(kSDryTop1);
+            if (top1 && pred.TopId() != game.TopId()) LiveStat(kSDryTop1Tie);
             if (top10 && top1) return;
             StringBuilder s = sDryLogged < kDryMaxLog ? new StringBuilder(512) : null;
             if (s != null)
             {
                 sDryLogged++;
                 s.Append("{\"t\":\"dry-diff\",\"req\":").Append(L.Id).Append(",\"actor\":").Append(L.Actor.ObjectId.Value)
-                 .Append(",\"top1\":").Append(top1 ? 1 : 0).Append(",\"drift\":").Append(L.Bands.DriftMax.ToString("R"))
+                 .Append(",\"top1\":").Append(top1 ? 1 : 0).Append(",\"predTop\":[").Append(pred.TopId()).Append(',').Append(pred.TopScore().ToString("R"))
+                 .Append("],\"gameTop\":[").Append(game.TopId()).Append(',').Append(game.TopScore().ToString("R"))
+                 .Append("],\"ties\":").Append(game.CountAt(game.TopScore())).Append(",\"drift\":").Append(L.Bands.DriftMax.ToString("R"))
                  .Append(",\"bands\":").Append(fired).Append(",\"miss\":[");
             }
             bool first = true;

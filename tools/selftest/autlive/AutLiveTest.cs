@@ -24,6 +24,31 @@ static class AutLiveTest
         h.Add(8, 4f);
         Check("equal to the minimum: ignored (strict)", !h.Has(8));
         Check("top", h.TopId() == 1);
+        // heap order and ties as the game's PriorityQueue
+        h = new AutLiveCore.Heap(3);
+        h.Add(1, 2f); h.Add(2, 2f);
+        Check("sift up: an equal child stays below", h.Id[0] == 1 && h.Id[1] == 2);
+        h.Add(3, 1f);
+        Check("sift up: strictly smaller rises to the root", h.Id[0] == 3 && h.Id[2] == 1);
+        h = new AutLiveCore.Heap(3);
+        h.Add(1, 1f); h.Add(2, 2f); h.Add(3, 2f);
+        h.Add(4, 3f);  // root replaced; children tie at 2: the right one (3) moves up
+        Check("sift down: equal children take the right", h.Id[0] == 3 && h.Id[1] == 2 && h.Id[2] == 4);
+        h.Add(5, 4f);  // min tie 2/2: the root (3) goes, not the first 2 in insertion order
+        Check("min tie: the root minimum is evicted", h.Has(2) && !h.Has(3) && h.Has(4) && h.Has(5));
+        h = new AutLiveCore.Heap(3);
+        h.Add(1, 1f); h.Add(2, 3f); h.Add(3, 3f);
+        h.Add(4, 3f);  // root 1 replaced by 3: children equal to it, no swap
+        Check("sift down: no swap with an equal child", h.Id[0] == 4);
+        Check("top ties", h.TopScore() == 3f && h.CountAt(3f) == 3 && h.TopId() == 4);
+        AutLiveCore.Heap h2 = new AutLiveCore.Heap(3);
+        h2.Add(2, 3f); h2.Add(3, 3f); h2.Add(4, 3f);
+        Check("same top up to ties", h2.SameTop(h) && h.SameTop(h2) && h2.TopId() != h.TopId());
+        h2 = new AutLiveCore.Heap(3); h2.Add(9, 3f);
+        Check("top id must be among the other's top entries", !h2.SameTop(h) && !h.SameTop(h2));
+        AutLiveCore.Heap h3 = new AutLiveCore.Heap(3);
+        for (int i = 0; i < h.N; i++) h3.Add(h.Id[i], h.S[i]);
+        Check("copy in slot order keeps the slot order", h3.Id[0] == h.Id[0] && h3.Id[1] == h.Id[1] && h3.Id[2] == h.Id[2]);
         // rule
         Check("count rule", AutLiveCore.Fires(9, 10, 1f, 0f, 0f, 100f) == 1);
         Check("tie fires", AutLiveCore.Fires(10, 10, 2f, 0f, 0f, 2f) == 2);
