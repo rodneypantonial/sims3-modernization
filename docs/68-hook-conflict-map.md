@@ -355,3 +355,18 @@ Consequences:
 5. **Install in `DllMain` only.** No code writes after start-up; a late change is an atomic swap of a data pointer, like the `runtime_invoke` slot.
 6. **Coordinate with the mod when we must share.** If our fix replaces a community patch (#3), the installer turns that patch off in its config and ts3native refuses to install while the mod's switch is on, so both can never be live.
 7. **Prove the community patches still install.** A run with the new switch on must show the S3SS lines (`Object throttle installed`, `SmoothPatchPrecise ... Successfully installed`) and the S3PP lines (`four scheduler seams armed`, `[STBL509] active`, `[MTEH] ... armed`) in their logs. A missing line is a failed run under the stop-on-error rule.
+
+## 7. Porting addresses to another exe build
+
+Every address here is for the Steam TS3W.exe 1.67, the only exe we support. To port a fix to another build (EA app / Origin 1.69 or a later patch), start from an address map instead of re-finding each site:
+
+```
+node tools/exe-addr-map.ts --other "<path>\TS3W.exe" [--ref game-copy/bin/TS3W.exe] [--addrs sites.txt] [--all]
+```
+
+- Default address list = every code address our native sources name (`tools/hook-sites.ts`); `--addrs` takes one hex address per line with an optional label.
+- Per address it takes a byte window of the Steam exe, turns relocated dwords (`.reloc`) and call/jmp rel32 operands into wildcards, searches the other exe's code sections and grows the window until one match is left. Kinds: `exact` (same bytes), `masked` (unique with wildcards), `near` (ambiguous, one candidate shares the nearest unique neighbour's delta), `ambiguous N`, `missing` (with a neighbour-delta `hint`). Data and code pointers read by matched code (globals, IAT slots, call targets) are mapped too (`ref` rows with votes; `ref-conflict` = the copies disagree).
+- It prints a summary line and only the problem rows; the full map goes to `out/exe-addr-map/<exe>.csv` (gitignored: it is derived from EA bytes, never commit it). `.json` for `--out` writes JSON.
+- Treat `masked` and `near` as [inferred] until the patch's expected-bytes check passes on the new exe; `missing` and `ambiguous` need a manual look (start at `hint`). `funcOff` (offset from the function start) is a padding-based guess.
+- Steam vs Steam (2026-10-31): 857 of 857 addresses `exact` at the same address, 212 refs, 0 conflicts, ~3 s.
+- Limits: no string or import-name anchors; a function the other build recompiled differently (other register allocation, inlining) shows as `missing`; data addresses are only found when a matched window reads them.
