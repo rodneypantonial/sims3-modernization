@@ -475,10 +475,14 @@ static int __cdecl AsIcObjClassTake(void* arr) {
     const LONG cap = *(const LONG*)((const u8*)arr + 8);
     AsU64* out = (AsU64*)((u8*)arr + 16);
     while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
-    const LONG n = min(cap, g_asClsQN);
-    for (LONG i = 0; i < n; i++) {
-        out[i] = g_asClsQ[--g_asClsQN];
-        if (AsOl* o = AsOlSlot(out[i], false)) o->clsQ = 0;
+    LONG n = 0;
+    while (n < cap && g_asClsQN) {
+        const AsU64 id = g_asClsQ[--g_asClsQN];
+        AsOl* o = AsOlSlot(id, false);
+        if (o) o->clsQ = 0;
+        // docs/122 §14.26: destroyed (transients, mostly) or classified by the host since it was queued: nothing to ask
+        if (o && (o->gone || o->clsN)) { ts3native_autshadow.clsGoneSkip++; continue; }
+        out[n++] = id;
     }
     InterlockedExchange(&g_asDirtyLock, 0);
     ts3native_autshadow.clsAsked += n;
@@ -642,6 +646,17 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     // the stop flag after each object; an object it was inside of is aborted `stop`), instead of dropping the whole search
     g_asKeepPartial = ini ? (GetPrivateProfileIntW(L"AutShadow", L"KeepPartial", 0, ini) ? 1 : 0) : 0;
     k.keepPartial = g_asKeepPartial;
+    // docs/122 §14.26 (mono-cost15): Transient=1 objects created and destroyed between two cuts mark nothing; HostCls=1 the
+    // host's own list filter classifies objects at their marks and at destroy; ListWalk=1 one lot walk per cut feeds every
+    // list row of the lot (ListWalkCheck=N: every Nth also against the body, 0 = never)
+    g_asTransient = ini ? (GetPrivateProfileIntW(L"AutShadow", L"Transient", 0, ini) ? 1 : 0) : 0;
+    g_asHostCls = ini ? (GetPrivateProfileIntW(L"AutShadow", L"HostCls", 0, ini) ? 1 : 0) : 0;
+    g_asListWalk = ini ? (GetPrivateProfileIntW(L"AutShadow", L"ListWalk", 0, ini) ? 1 : 0) : 0;
+    g_asListWalkCheck = ini ? GetPrivateProfileIntW(L"AutShadow", L"ListWalkCheck", 8, ini) : 8;
+    if (g_asListWalkCheck < 0 || g_asListWalkCheck > 100000) g_asListWalkCheck = 8;
+    k.transOn = g_asTransient, k.hcOn = g_asHostCls, k.lwOn = g_asListWalk;
+    if (ini) Log("autshadow cut: RunSkip=%d Transient=%d HostCls=%d ListWalk=%d ListWalkCheck=%d (docs/122 §14.21, §14.26)", g_asRunSkip,
+                 g_asTransient, g_asHostCls, g_asListWalk, g_asListWalkCheck);
     g_asPrintUsPerTick = g_asUsPerTick;
     if (g_asWaitUs < 0 || g_asWaitUs > 20000) g_asWaitUs = g_asWaitUs < 0 ? 0 : 20000;  // a test knob: never more than 20 ms per frame
     if (ini) {

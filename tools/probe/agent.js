@@ -1757,6 +1757,11 @@ rpc.exports = {
         a.pairT = [0, 1, 2, 3].map(i => rd(674 + i)); // C2 time per pair (100 ns): allow-listed pass, fail, off-list pass, fail
         a.pairN = [0, 1, 2, 3].map(i => rd(678 + i));
       }
+      if (v >= 17) { // v17: +0xAA8..+0xAF8 transient objects, host classes, shared list walk, RunSkip reasons (docs/122 §14.26)
+        ['transOn', 'transObjs', 'hcOn', 'hcKnown', 'hcNoHandle', 'hcMap2', 'hcUs', 'lwOn', 'lwRows', 'lwWalks', 'lwWalkUs', 'lwHostUs',
+          'lwFall', 'lwChecks', 'lwMis', 'runNoPlain', 'runNoStale', 'runNoWalked', 'runNoSets', 'runNoCold', 'clsGoneSkip']
+          .forEach((n, i) => { a[n] = rd(682 + i); });
+      }
       r.autshadow = a;
     }
     return r;

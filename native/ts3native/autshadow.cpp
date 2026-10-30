@@ -288,8 +288,26 @@ struct Ts3nAutShadow {
     LONG pairT[4];        // +0xA88, game C2 (Autonomy.CalculateScore) time per pair of a sampled search (sum, 100 ns): allow-listed
                           //         pass, allow-listed fail (score 0), off-list pass, off-list fail
     LONG pairN[4];        // +0xA98, their pairs
+    // v17: mono-cost15 cut round (docs/122 §14.26)
+    LONG transOn;         // +0xAA8, [AutShadow] Transient in force
+    LONG transObjs;       // +0xAAC, objects created and destroyed between two cuts: no mark, no print (Transient=1)
+    LONG hcOn;            // +0xAB0, [AutShadow] HostCls in force
+    LONG hcKnown;         // +0xAB4, objects classified by the host's own list filter (at a mark or at destroy event 5)
+    LONG hcNoHandle;      // +0xAB8, no script handle in the host's map: unknown (every type, ts3fixes asked)
+    LONG hcMap2;          // +0xABC, only in the host's second map (+0x1678): unknown
+    LONG hcUs;            // +0xAC0, host classification time (sum, us; sim thread)
+    LONG lwOn;            // +0xAC4, [AutShadow] ListWalk in force (1 on, -1 tripped by a check miss)
+    LONG lwRows;          // +0xAC8, list rows answered by the shared lot walk + one host call
+    LONG lwWalks;         // +0xACC, lot walks (one per lot and cut)
+    LONG lwWalkUs;        // +0xAD0, their time (sum, us)
+    LONG lwHostUs;        // +0xAD4, host +0xC0/+0xC4 time of those rows (sum, us)
+    LONG lwFall;          // +0xAD8, list rows sent to the body (walk failed, buffer full, room row over a lot object with no component)
+    LONG lwChecks;        // +0xADC, ListWalkCheck: rows also answered by the body and compared
+    LONG lwMis;           // +0xAE0, of those, a different answer (ListWalk off for the session; must stay 0)
+    LONG runNo[5];        // +0xAE4, RunSkip on: walked runs by first reason: not plain, stale, never walked, in a per-cut set, cold gate
+    LONG clsGoneSkip;     // +0xAF8, class queue ids dropped at the request (object gone or classified since)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {16};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {17};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -477,7 +495,8 @@ static bool AsSetAdd(AsSet& s, AsU64 id);
 // touch (AS_EV_* bits, docs/122 §14.19 attribution)
 // cls/clsN (docs/122 §14.20): bit i = the object is of list type i (AsLTypeOf order), known for types 0..clsN-1 (clsN 0 =
 // not classified); clsQ: waiting in the classification queue
-struct AsOl { AsU64 id, lot; const void* obj; DWORD room; LONG placedCut; u8 seen : 1, gone : 1, touched : 1, unpl : 1, clsQ : 1; u8 clsN; WORD ev; DWORD cls; };
+// trans (docs/122 §14.26): created and destroyed since the last cut (Transient=1): the cut drops it without a mark
+struct AsOl { AsU64 id, lot; const void* obj; DWORD room; LONG placedCut; u8 seen : 1, gone : 1, touched : 1, unpl : 1, clsQ : 1, trans : 1; u8 clsN; WORD ev; DWORD cls; };
 // 65,536 rows (2 MB): the seeded rows of every list lot (docs/122 §14.19) come on top of mono-cost10 BP's 17,655 touched rows
 static const int AS_OL = 65536, AS_OL_MAX = 49152, AS_TOUCH = 4096;
 enum { AS_EV_ADD = 1, AS_EV_GONE = 2 };  // bit i = kAsObjIds[i]
@@ -626,6 +645,7 @@ static void AsMaskRet(const AsDesc& d, DWORD* r) {
 }
 
 // the body's answer for entry e, into e itself; payload appended to pool (AE_NOPAY when it does not fit)
+static void AsStoreAnswer(const AsDesc& d, AsEnt& e, const AsRet& r, DWORD* pool, LONG* poolN);
 static void AsRefresh(int idx, AsEnt& e, DWORD* pool, LONG* poolN) {
     const AsDesc& d = *g_asDescOf[idx];
     DWORD a[1 + 8 + 5];
@@ -638,6 +658,10 @@ static void AsRefresh(int idx, AsEnt& e, DWORD* pool, LONG* poolN) {
     }
     AsRet r = {0, 0, 0};
     AsCallRaw(g_asOrig[idx], a, n, &r, d.kind == AK_FP);
+    AsStoreAnswer(d, e, r, pool, poolN);
+}
+// the body's (or the shared list walk's, docs/122 §14.26) result r into entry e
+static void AsStoreAnswer(const AsDesc& d, AsEnt& e, const AsRet& r, DWORD* pool, LONG* poolN) {
     e.r[0] = r.lo, e.r[1] = r.hi, e.f = r.f;
     AsMaskRet(d, e.r);
     if (d.kind == AK_REF && &e >= g_as->m.e && &e < g_as->m.e + AS_CAP) g_as->m.refs[&e - g_as->m.e] = e.r[0];  // rooted at once
@@ -808,15 +832,76 @@ static void AsClsWantLocked(AsOl& o) {
 }
 // the types this object can be: bit i for list type i; types it was not classified against (i >= clsN) count as possible
 static DWORD AsOlMask(const AsOl& o) { return !o.clsN ? 0xFFFFFFFFu : o.cls | (o.clsN >= 32 ? 0 : ~((1u << o.clsN) - 1)); }
-// under g_asDirtyLock; gone = destroy (5 before, 6 after): the pointer is never read again; ev = AS_EV_* bit of the event
-static void AsObjNote(const void* obj, bool gone, WORD ev) {
+// ---- docs/122 §14.26 (mono-cost15) ----
+// Transient=1: an object created (event 4) and destroyed (5/6) between two cuts leaves every lot's object vector as it was:
+// the containers add by push_back (0xC71340: owner set once, append at the end) and remove by an order-keeping erase
+// (0xC70150 -> 0x5C0970: memmove of the tail, end -= 4) [verified disassembly], so the other objects keep their order, and it
+// was in no list answer (none was refreshed while it lived). No mark, no lot-vector print, no suspect.
+static double g_asPrintUsPerTick;  // us per QPC tick (set at install)
+static int g_asTransient;
+// HostCls=1: an object is classified by the host's own list filter when a mark needs its class (at the cut) or at its
+// destroy (event 5, still whole): MonoScriptHost +0xC4 (0xD74C00, the Count IC's filter: handle map +0x1658 lookup,
+// isinst, 0xD71F40) with one id per list type. The array filter (+0xC0, 0xD798F0) also takes ids found only in the second
+// map (+0x1678): those stay unknown, as do ids with no handle [verified disassembly]. [inferred, I-403-2: an id's handle and
+// class do not change while the object lives and the handle outlives event 5; the typed ListAudit rows and Mode R check it]
+static int g_asHostCls;
+static const DWORD* const g_asHostPP = (const DWORD*)(uintptr_t)0x011D4BBC;  // MonoScriptHost* (the getter 0x7692B0 reads it)
+typedef DWORD(__fastcall* AsHostListFn)(void* host, void* edx, DWORD type, const AsU64* ids, DWORD n);  // thiscall, ret 0xC
+// the host's id -> handle maps (0xD726F0): {?, buckets +4, bucket count +8}; node {id lo, id hi, ?, handle +0xC, next +0x10}
+static const u8* AsHostNode(const u8* map, AsU64 id) {
+    const DWORD cnt = *(const DWORD*)(map + 8);
+    if (!cnt) return NULL;
+    for (const u8* n = (*(const u8* const* const*)(map + 4))[(DWORD)id % cnt]; n; n = *(const u8* const*)(n + 0x10))
+        if (*(const DWORD*)n == (DWORD)id && *(const DWORD*)(n + 4) == (DWORD)(id >> 32)) return n;
+    return NULL;
+}
+// 1..32 = list types tested (bit i: the host would list the id for type i), 0 = unknown
+static int AsHostClsGame(AsU64 id, DWORD* mask) {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    const int nt = min(g_asLTypeN, 32);
+    if (!nt) return 0;
+    __try {
+        u8* host = (u8*)(uintptr_t)*g_asHostPP;
+        if (!host) return 0;
+        if (!AsHostNode(host + 0x1658, id)) { (AsHostNode(host + 0x1678, id) ? k.hcMap2 : k.hcNoHandle)++; return 0; }
+        // the filter's last test (0xD71F40): ids on the host's list at +0xBFC (std::list, id at node +8/+0xC) are never
+        // listed. An id on it is unknown here, not "no type": it may have been listed at the rows' last refresh
+        const u8* const head = host + 0xBFC;
+        int guard = 0;
+        for (const u8* n = *(const u8* const*)head; n && n != head && guard < 1 << 20; n = *(const u8* const*)n, guard++)
+            if (*(const AsU64*)(n + 8) == id) { k.hcNoHandle++; return 0; }
+        if (guard >= 1 << 20) return 0;
+        const AsHostListFn count = *(const AsHostListFn*)(*(const u8* const*)host + 0xC4);
+        DWORD m = 0;
+        for (int i = 0; i < nt; i++) if (count(host, NULL, g_asLTypes[i].type, &id, 1)) m |= 1u << i;
+        *mask = m;
+        return nt;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+static int (*g_asHostClsFn)(AsU64, DWORD*) = AsHostClsGame;  // selftest: a fake host
+static void AsHostClsInto(AsOl& o) {
+    if (!g_asHostCls || o.clsN) return;
+    LARGE_INTEGER a, b;
+    QueryPerformanceCounter(&a);
+    DWORD m = 0;
+    const int n = g_asHostClsFn(o.id, &m);
+    if (n) o.cls = m, o.clsN = (u8)n, ts3native_autshadow.hcKnown++;
+    QueryPerformanceCounter(&b);
+    ts3native_autshadow.hcUs += (LONG)((b.QuadPart - a.QuadPart) * g_asPrintUsPerTick);
+}
+// under g_asDirtyLock; gone = destroy (5 before, 6 after): the pointer is never read again; ev = AS_EV_* bit of the event;
+// hcN/hcM: the host's classes taken at event 5 (HostCls, outside the lock)
+static void AsObjNote(const void* obj, bool gone, WORD ev, int hcN = 0, DWORD hcM = 0) {
     if (g_asLean != 2 || !obj) return;
     const AsU64 id = AsObjId(obj);
     if (!id) return;
     AsOl* o = AsOlSlot(id, true);
     if (!o) { g_as->olOver = true, g_as->olFull = true; return; }
+    if (hcN && !o->clsN && !o->gone) o->cls = hcM, o->clsN = (u8)hcN, ts3native_autshadow.hcKnown++;
     if (gone) {
-        if (!o->gone && !o->seen) {  // destroyed before any cut placed it: its lot now (event 5: the object is still whole)
+        // born since the last cut (its add is among this window's events) and never placed by a cut: a transient
+        if (g_asTransient && !o->gone && !o->seen && o->touched && (o->ev & AS_EV_ADD)) o->trans = 1;
+        else if (!o->gone && !o->seen) {  // destroyed before any cut placed it: its lot now (event 5: the object is still whole)
             AsU64 lot; DWORD room;
             // no lot: no component, so no lot's world-vector part held it; a lot vector that did is caught by its
             // lot-vector print at the cut (docs/122 §14.18), no resync; its pointer is a suspect there (§14.19: the prints
@@ -839,9 +924,23 @@ static void AsObjNote(const void* obj, bool gone, WORD ev) {
 }
 static void AsDirtyObj(const void* obj, bool gone, WORD ev) {
     const AsU64 id = AsObjId(obj);
+    int hcN = 0;
+    DWORD hcM = 0;
+    // HostCls: the destroy event 5 is the last moment the host still lists the object; a row a later cut marks `gone` keeps
+    // these classes. Sim thread only (the host maps are the sim's); skipped for rows already classified and transients.
+    if (g_asHostCls && g_asLean == 2 && (ev & 2) && id && (!g_mtSimTid || GetCurrentThreadId() == g_mtSimTid)) {
+        const AsOl* o = AsOlSlot(id, false);
+        if (!o || (!o->clsN && !o->gone && !(g_asTransient && !o->seen && o->touched && (o->ev & AS_EV_ADD)))) {
+            AsOl tmp = {};
+            tmp.id = id;
+            AsHostClsInto(tmp);
+            hcN = tmp.clsN, hcM = tmp.cls;
+            if (hcN) ts3native_autshadow.hcKnown--;  // counted once, where the row takes it (AsObjNote)
+        }
+    }
     while (InterlockedExchange(&g_asDirtyLock, 1)) YieldProcessor();
     const bool ok = AsSetAdd(g_as->dirty, id);
-    AsObjNote(obj, gone, ev);
+    AsObjNote(obj, gone, ev, hcN, hcM);
     InterlockedExchange(&g_asDirtyLock, 0);
     if (!ok) { ts3native_autshadow.dirtyOverflow++; AsEpochBump(); }
 }
@@ -1251,7 +1350,6 @@ static bool AsLotPrintGame(AsU64 lot, AsU64* p) {
 static bool (*g_asLotPrint)(AsU64, AsU64*) = AsLotPrintGame;  // selftest: a fake world
 static struct { AsU64 lot, p[2]; bool ok; } g_asPrint[64];
 static int g_asPrintN;
-static double g_asPrintUsPerTick;
 static bool AsPrintOf(AsU64 lot, int room, AsU64* out) {
     int i = 0;
     while (i < g_asPrintN && g_asPrint[i].lot != lot) i++;
@@ -1269,6 +1367,109 @@ static bool AsPrintOf(AsU64 lot, int room, AsU64* out) {
     }
     *out = g_asPrint[i].p[room != -1];
     return g_asPrint[i].ok;
+}
+
+// ---- ListWalk (docs/122 §14.26): one walk per lot and cut, one host call per list row ----
+// mono-cost13 BP: 7.1 list bodies a cut at ~57 us, each re-walking the lot vector and the whole world-lot vector (the print
+// cost of §14.17, ~34 us a lot). The walker 0x7499B0 [verified disassembly] pushes, for (lot, room): the lot's own vector
+// in order (lot +0x14; room != -1: only objects whose world component room +0x20 == room; a null object or component
+// faults in EA's code), then the world lot's vector ([mgr +0xB0] +0x14): non-null objects with a component whose lot +8/+0xC
+// is the lot (room != -1: EA's flag compare `(room == component room) == room`); ids at object +8/+0xC. The ICs then call
+// the host (+0xC0 array for Query_GetObjectsOnLot, +0xC4 count for Query_CountObjectsOnLot) with (type, ids, n), or
+// answer 0 for no ids. Here a lot is walked once per cut (both parts, with each entry's room), every row of it takes its
+// ids from that walk, and the host is called as the IC calls it. ListWalkCheck=N: every Nth such row is also answered by
+// the body and compared (a difference turns ListWalk off for the session); ListAudit keeps comparing with the body.
+static int g_asListWalk, g_asListWalkCheck = 8;
+static const int AS_LW_IDS = 32768, AS_LW_LOTS = 64;
+struct AsLwLot { AsU64 lot; int at, nLot, nWorld; bool ok, noLot; };
+static AsLwLot g_asLw[AS_LW_LOTS];
+static int g_asLwN, g_asLwUsed;
+static AsU64 g_asLwId[AS_LW_IDS];
+static DWORD g_asLwRoom[AS_LW_IDS];  // lot part: the component's room, 0xFFFFFFFE = no component (room rows go to the body)
+static AsU64 g_asLwTmp[AS_LW_IDS];
+static bool AsLwWalkGame(AsLwLot& w) {
+    __try {
+        void* mgr = *g_asWmPP;
+        if (!mgr) { w.noLot = true; return true; }
+        const u8* L = (const u8*)g_asFindLot(mgr, NULL, (DWORD)w.lot, (DWORD)(w.lot >> 32), 0);
+        if (!L) { w.noLot = true; return true; }
+        for (const void* const* b = *(const void* const* const*)(L + 0x14), * const* e = *(const void* const* const*)(L + 0x18); b && b < e; b++) {
+            const u8* o = (const u8*)*b;
+            if (!o || g_asLwUsed >= AS_LW_IDS) return false;
+            const u8* c = g_asComp(o, NULL, *g_asCompBit);
+            g_asLwId[g_asLwUsed] = *(const AsU64*)(o + 8), g_asLwRoom[g_asLwUsed++] = c ? *(const DWORD*)(c + 0x20) : 0xFFFFFFFEu;
+            w.nLot++;
+        }
+        const u8* W = *(const u8* const*)((const u8*)mgr + 0xB0);
+        if (!W) return true;
+        for (const void* const* b = *(const void* const* const*)(W + 0x14), * const* e = *(const void* const* const*)(W + 0x18); b && b < e; b++) {
+            const u8* o = (const u8*)*b;
+            if (!o) continue;
+            const u8* c = g_asComp(o, NULL, *g_asCompBit);
+            if (!c || *(const AsU64*)(c + 8) != w.lot) continue;
+            if (g_asLwUsed >= AS_LW_IDS) return false;
+            g_asLwId[g_asLwUsed] = *(const AsU64*)(o + 8), g_asLwRoom[g_asLwUsed++] = *(const DWORD*)(c + 0x20);
+            w.nWorld++;
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static bool (*g_asLwWalk)(AsLwLot&) = AsLwWalkGame;  // selftest: a fake world
+static DWORD AsLwAnswerGame(bool get, DWORD type, AsU64, DWORD, const AsU64* ids, int n) {
+    if (!n) return 0;  // the ICs skip the host call for no ids
+    u8* host = (u8*)(uintptr_t)*g_asHostPP;
+    const AsHostListFn fn = *(const AsHostListFn*)(*(const u8* const*)host + (get ? 0xC0 : 0xC4));
+    return fn(host, NULL, type, ids, (DWORD)n);
+}
+static DWORD (*g_asLwAnswer)(bool, DWORD, AsU64, DWORD, const AsU64*, int) = AsLwAnswerGame;  // selftest: a fake host
+// the row's ids from its lot's walk this cut; -1 = the body answers (walk failed, or EA's walk would fault)
+static int AsLwIds(AsU64 lot, DWORD room) {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    int i = 0;
+    while (i < g_asLwN && g_asLw[i].lot != lot) i++;
+    if (i == g_asLwN) {
+        if (i == AS_LW_LOTS) return -1;
+        AsLwLot& w = g_asLw[g_asLwN++];
+        w.lot = lot, w.at = g_asLwUsed, w.nLot = w.nWorld = 0, w.noLot = false;
+        LARGE_INTEGER a, b;
+        QueryPerformanceCounter(&a);
+        w.ok = g_asLwWalk(w);
+        QueryPerformanceCounter(&b);
+        k.lwWalks++, k.lwWalkUs += (LONG)((b.QuadPart - a.QuadPart) * g_asPrintUsPerTick);
+    }
+    const AsLwLot& w = g_asLw[i];
+    if (!w.ok) return -1;
+    if (w.noLot) return 0;
+    int n = 0;
+    for (int j = w.at; j < w.at + w.nLot; j++) {
+        if (room != 0xFFFFFFFFu) {
+            if (g_asLwRoom[j] == 0xFFFFFFFEu) return -1;
+            if (g_asLwRoom[j] != room) continue;
+        }
+        g_asLwTmp[n++] = g_asLwId[j];
+    }
+    for (int j = w.at + w.nLot; j < w.at + w.nLot + w.nWorld; j++) {
+        if (room != 0xFFFFFFFFu && (DWORD)(g_asLwRoom[j] == room) != room) continue;
+        g_asLwTmp[n++] = g_asLwId[j];
+    }
+    return n;
+}
+// a list row answered from the shared walk; false = not done (the caller calls the body)
+static bool AsRefreshList(AsEnt& e, DWORD* pool, LONG* poolN) {
+    const AsDesc& d = *g_asDescOf[e.ic];
+    Ts3nAutShadow& k = ts3native_autshadow;
+    if (e.nKey < 4) return false;
+    const int n = AsLwIds(e.owner, e.key[3]);
+    if (n < 0) { k.lwFall++; return false; }
+    LARGE_INTEGER a, b;
+    QueryPerformanceCounter(&a);
+    AsRet r = {0, 0, 0};
+    r.lo = g_asLwAnswer(d.kind == AK_ARRAY, e.key[0], e.owner, e.key[3], g_asLwTmp, n);
+    QueryPerformanceCounter(&b);
+    k.lwHostUs += (LONG)((b.QuadPart - a.QuadPart) * g_asPrintUsPerTick);
+    AsStoreAnswer(d, e, r, pool, poolN);
+    k.lwRows++;
+    return true;
 }
 
 // CutLean=2: the walker's per-object reads (component lot +8, room +0x20); no component = not placeable (resync)
@@ -1404,6 +1605,8 @@ static void AsOlPlace(AsOl& o, const void* obj, bool mark) {
         o.seen = 0, o.unpl = 1;
         return;
     }
+    // HostCls (docs/122 §14.26): a live, verified object about to be marked gets the host's classes first
+    if (mark && !o.clsN && (!o.seen || lot != o.lot || room != o.room) && !AsSetHas(g_as->simIds, o.id)) AsHostClsInto(o);
     // placed again after an unplaceable stretch: where it sat meanwhile only a lot vector knows (the prints run this cut)
     if (o.unpl && mark) g_asLiteDue = true, AsLiteObj(o);
     o.unpl = 0;
@@ -1604,7 +1807,13 @@ static void AsOlResolve(bool clear) {
     // a destroy note racing this pass from another thread could lose its lot mark (the ListAudit net catches it)
     for (int i = 0; i < n; i++) {
         AsOl& o = g_as->ol[s_t[i].slot];
-        if (o.gone) { if (o.seen) AsObjMark(o, o.lot, true, AS_MC_GONE); else g_asLiteDue = true, AsLiteObj(o); o.seen = 0; continue; }
+        if (o.gone) {
+            if (o.trans) k.transObjs++, o.trans = 0;  // docs/122 §14.26: lived between two cuts only, no lot changed for it
+            else if (o.seen) AsObjMark(o, o.lot, true, AS_MC_GONE);
+            else g_asLiteDue = true, AsLiteObj(o);
+            o.seen = 0;
+            continue;
+        }
         AsOlPlace(o, s_t[i].obj, true);
     }
     k.objResolved += n;
@@ -1920,6 +2129,7 @@ LONG AsCut() {
     AsOlResolve(newEpoch);  // CutLean=2: touched objects placed, dirty lots (before the tiers: tier-1 lots read the map)
     AsTierCut();  // TierMs: which Sims of the work set wait (t2skip) and which tier-2 Sims are due (t2ref)
     g_asPrintN = 0;
+    g_asLwN = g_asLwUsed = 0;  // ListWalk: lots are walked again at each cut
     QueryPerformanceCounter(&tp[1]);
     const LONG gen = g_asListGen, refreshed0 = k.refreshed;
     const bool tiers = g_asTierMs > 0;
@@ -1941,9 +2151,12 @@ LONG AsCut() {
     if (ri + 1 < g_asRunN) _mm_prefetch((const char*)&m.e[g_asRuns[ri + 1].start], _MM_HINT_T0);
     bool checking = false;  // selftest (g_asRunSkipCheck): a run judged skippable is walked anyway and must come out unchanged
     const AsU64 o = run.owner;
-    const bool skip = skipOk && run.plain && !run.stale && run.walked >= 0 && (!run.coldN || (run.stamp == g_asIcStamp && !g_asReadColdOver)) &&
-                      !AsSetHas(g_as->work, o) && !(tiers && AsSetHas(g_as->t2skip, o)) && !AsSetHas(g_as->sims, o) &&
-                      !(run.coldN && (AsSetHas(g_as->readCold, o) || AsIsActor(o)));
+    // docs/122 §14.26: the first reason a run is walked (mono-cost13 BP skipped 157 of ~5,900 rows a cut)
+    const int no = !skipOk ? -1 : !run.plain ? 0 : run.stale ? 1 : run.walked < 0 ? 2 :
+                   AsSetHas(g_as->work, o) || (tiers && AsSetHas(g_as->t2skip, o)) || AsSetHas(g_as->sims, o) ? 3 :
+                   run.coldN && (run.stamp != g_asIcStamp || g_asReadColdOver || AsSetHas(g_as->readCold, o) || AsIsActor(o)) ? 4 : 5;
+    if (no >= 0 && no < 5) k.runNo[no]++;
+    const bool skip = no == 5;
     if (skip) {
         k.runSkips++, k.rowSkips += run.end - run.start;
         if (g_asRunSkipCheck && run.end - run.start <= 256) {
@@ -2020,7 +2233,20 @@ LONG AsCut() {
             const AsEnt old = e;
             LARGE_INTEGER r0, r1;
             QueryPerformanceCounter(&r0);
-            AsRefresh(e.ic, e, g_as->poolTmp, &poolN);
+            if (g_asListWalk > 0 && d.owner == AO_LIST && AsRefreshList(e, g_as->poolTmp, &poolN)) {
+                static LONG s_lwN;
+                if (g_asListWalkCheck > 0 && ++s_lwN % g_asListWalkCheck == 0) {  // the body answers too: must be the same
+                    AsEnt x = old;
+                    AsRefresh(x.ic, x, g_as->poolTmp, &poolN);
+                    k.refreshed--, k.lwChecks++;
+                    if (!AsSame(d, e, g_as->poolTmp, x, g_as->poolTmp)) {
+                        k.lwMis++, g_asListWalk = -1, k.lwOn = -1;
+                        if (k.lwMis <= 8) Log("autshadow list walk miss: %s lot 0x%08lX%08lX room %ld (ListWalk off)", g_asName[e.ic], (DWORD)(e.owner >> 32), (DWORD)e.owner, (LONG)e.key[3]);
+                        e = x;  // the body's answer (its payload is in poolTmp too)
+                        m.refs[i] = d.kind == AK_REF ? e.r[0] : 0;
+                    }
+                }
+            } else AsRefresh(e.ic, e, g_as->poolTmp, &poolN);
             QueryPerformanceCounter(&r1);
             e.flags &= ~AE_COLD;
             if (d.owner == AO_LIST) e.lp = lpOk ? lp : 0;  // object rows keep lastRead in the union
@@ -2048,7 +2274,10 @@ LONG AsCut() {
         stale += st;
         m.refs[i] = d.kind == AK_REF ? e.r[0] : 0;  // the rooted column matches the entries
         if (e.ic == g_asIcParent) g_asPar[g_asParN].owner = e.owner, g_asPar[g_asParN].parent = e.r[0] | (AsU64)e.r[1] << 32, g_asPar[g_asParN++].flags = e.flags, run.par = i;
-        if (!obj || e.payN || (e.flags & AE_FRESH)) plain = false;
+        // docs/122 §14.26: a row cold since its insert keeps AE_FRESH (never refreshed) but takes the cold path again at the
+        // next cut like any cold row (the IC stamp, readCold and the actor test cover what could warm it); mono-cost13 BP had
+        // such a row in almost every object run, so RunSkip skipped 157 rows a cut
+        if (!obj || e.payN || (e.flags & (AE_FRESH | AE_COLD)) == AE_FRESH) plain = false;
         anyStale |= st;
     }
     if (checking) {  // the walk of a run judged skippable: rows, rooted column and cold counts as the skip would leave them

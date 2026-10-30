@@ -157,6 +157,14 @@ export function costLines(i: Input): string[] {
             `off-list pass ${us(2)} us (${pn[2]}), fail ${us(3)} us (${pn[3]})`);
         }
       }
+      if (as.version >= 17) {  // docs/122 §14.26: transients, host classes, the shared list walk, why runs are walked
+        const g = (n: string) => d(N, 'autshadow', n) ?? NA;
+        L.push(`- mono-cost15 per cut [measured]: Transient ${as.transOn ?? NA}: ${per('transObjs')} objects made and destroyed between cuts (no mark); ` +
+          `HostCls ${as.hcOn ?? NA}: ${g('hcKnown')} classified by the host filter, ${g('hcNoHandle')} no handle, ${g('hcMap2')} second map only (${per('hcUs')} us); ` +
+          `ListWalk ${as.lwOn ?? NA}: ${per('lwRows')} rows from ${per('lwWalks')} lot walks (walk ${per('lwWalkUs')} us, host ${per('lwHostUs')} us), ${g('lwFall')} to the body, ` +
+          `checks ${g('lwChecks')}, misses ${g('lwMis')} (must be 0); runs walked by reason: not plain ${per('runNoPlain')}, stale ${per('runNoStale')}, ` +
+          `new ${per('runNoWalked')}, per-cut sets ${per('runNoSets')}, cold gate ${per('runNoCold')}; class asks skipped ${g('clsGoneSkip')}`);
+      }
     }
     if (as.version >= 15 && as.satbMode) L.push(...satbLines(N, secs));
     // docs/122 §14.18 go-live estimate [inferred]: the scoring a worker would take off the sim (reference us per request x
@@ -349,6 +357,11 @@ function selfCheck() {
   assert.match(out16, /over pairs both answered top pick changes 2\.0%, top-10 set changes 6\.0%; cut-time reference vs fresh \(all pairs, staleness\) top pick 4\.0%, top-10 set 8\.0%; reference passes among worker-A4 pairs 25\.0% \(15 of 60\)/);
   assert.match(out16, /game C2 per pair \(sampled searches\) \[measured\]: allow-listed pass 20\.0 us \(1000\), fail 3\.0 us \(1000\); off-list pass 10\.0 us \(500\), fail 2\.0 us \(500\)/);
   assert.match(out16, /pair cost 20\.0 us \[measured C2\]/);
+  const v17 = { before: v16.before, after: { ...v16.after, autshadow: { ...v16.after.autshadow, version: 17, transOn: 1, transObjs: 2000, hcOn: 1,
+    hcKnown: 900, hcNoHandle: 100, hcMap2: 0, hcUs: 4000, lwOn: 1, lwRows: 3000, lwWalks: 1000, lwWalkUs: 30_000, lwHostUs: 20_000, lwFall: 0,
+    lwChecks: 375, lwMis: 0, runNoPlain: 100, runNoStale: 200, runNoWalked: 50, runNoSets: 300, runNoCold: 10, clsGoneSkip: 77 } } };
+  assert.match(costLines({ tag: 'v17', minutes: 10, native: v17, fix }).join('\n'),
+    /mono-cost15 per cut \[measured\]: Transient 1: 4\.0 objects .*HostCls 1: 900 classified by the host filter, 100 no handle, 0 second map only \(8\.0 us\); ListWalk 1: 6\.0 rows from 2\.0 lot walks \(walk 60\.0 us, host 40\.0 us\), 0 to the body, checks 375, misses 0 .*not plain 0\.2, stale 0\.4, new 0\.1, per-cut sets 0\.6, cold gate 0\.0; class asks skipped 77/);
   const v13w = { before: v13.before, after: { ...v13.after, autshadow: { ...v13.after.autshadow, windowUs: 4_000 } } };
   assert.match(costLines({ tag: 'v13w', minutes: 10, native: v13w, fix }).join('\n'),
     /worker window \[measured\]: quiescent gap .* 10\.0 us vs 3\.0 ms a job.*overruns 40 of 400 \(10\.0%\) at the test wait; .*sim waits 3\.0 ms a request x 5\.0\/s = 15\.0 ms\/s: net /);

@@ -616,8 +616,9 @@ static void TestAutLedger() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, lgOn) == 0x13C && offsetof(Ts3nAutShadow, lgIn) == 0x158 && offsetof(Ts3nAutShadow, lgSleep) == 0x17C &&
            offsetof(Ts3nAutShadow, lgCls) == 0x1A0 && offsetof(Ts3nAutShadow, lgCall) == 0x260 && offsetof(Ts3nAutShadow, abort2) == 0x760 && offsetof(Ts3nAutShadow, rngPauseDraws) == 0x76C && offsetof(Ts3nAutShadow, abortRoute) == 0x770 &&
-           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 16 && offsetof(Ts3nAutShadow, satbMode) == 0x9C0 && offsetof(Ts3nAutShadow, satbWGiveUpOp) == 0xA5C &&
-           offsetof(Ts3nAutShadow, satbIcLogged) == 0xA60 && offsetof(Ts3nAutShadow, refPassA4) == 0xA84 && offsetof(Ts3nAutShadow, pairT) == 0xA88 && offsetof(Ts3nAutShadow, pairN) == 0xA98);  // registry v3-v6 (v7, v8: TestAutShadowFull), v15 Satb, v16
+           offsetof(Ts3nAutShadow, overrunIdle) == 0x778 && offsetof(Ts3nAutShadow, windowWaitUs) == 0x780 && k.version == 17 && offsetof(Ts3nAutShadow, satbMode) == 0x9C0 && offsetof(Ts3nAutShadow, satbWGiveUpOp) == 0xA5C &&
+           offsetof(Ts3nAutShadow, satbIcLogged) == 0xA60 && offsetof(Ts3nAutShadow, refPassA4) == 0xA84 && offsetof(Ts3nAutShadow, pairT) == 0xA88 && offsetof(Ts3nAutShadow, pairN) == 0xA98 &&
+           offsetof(Ts3nAutShadow, transOn) == 0xAA8 && offsetof(Ts3nAutShadow, runNo) == 0xAE4 && offsetof(Ts3nAutShadow, clsGoneSkip) == 0xAF8);  // registry v3-v6 (v7, v8: TestAutShadowFull), v15 Satb, v16, v17 mono-cost15
     assert(AsIcConfig(5) == 0 && AsIcConfig(7) == 0 && AsLgWatchOf("ScriptCore.Queries::Query_GetObjects") < 0);  // Ledger=0: inert
     g_asLedger = true;
     const u8* base = (const u8*)GetModuleHandleW(NULL);
@@ -711,7 +712,7 @@ static void TestAutShadowFull() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, evicted) == 0x784 && offsetof(Ts3nAutShadow, learnBacklog) == 0x7A4 && offsetof(Ts3nAutShadow, cutLearnUs) == 0x7A8 &&
            offsetof(Ts3nAutShadow, bodyN) == 0x7C0 && offsetof(Ts3nAutShadow, coldSkips) == 0x7E0 && offsetof(Ts3nAutShadow, workCsr) == 0x7F8 &&
-           sizeof(Ts3nAutShadow) == 0xAA8 && k.version == 16);
+           sizeof(Ts3nAutShadow) == 0xAFC && k.version == 17);
     const LONG full0 = k.full, ev0 = k.evicted;
     const int audit0 = g_asAudit;
     g_asAudit = 0;  // the timed cut below is the production cut (Audit=50 adds a bounded 1,024-row slice every 50th)
@@ -1943,6 +1944,242 @@ static void TestAutShadowRunSkip() {
     AsCut();
 }
 
+// T14 (docs/122 §14.26): mono-cost15. (a) the shared list walk's game reads on the T8 fake EA structures (lot part, world
+// part, EA's room flag compare, faults); (b) a transient object marks nothing, a longer-lived one does; (c) host classes at
+// a mark and at destroy type the marks without ts3fixes; (d) ListWalk answers equal the bodies (check every row), a lying
+// host trips it off; (e) random steps with transients, destroys, host classes and the walk: no answerable row differs.
+static bool g_afNoHandle[65];
+static int AfHostCls(AsU64 id, DWORD* mask) {
+    const DWORD i = (DWORD)id;
+    if ((DWORD)(id >> 32) != 5 || i < 1 || i > 64 || g_afNoHandle[i]) return 0;
+    const int nt = min(g_asLTypeN, 32);
+    DWORD m = 0;
+    for (int t = 0; t < nt; t++) if (AfTypeHas(g_asLTypes[t].type, (int)i)) m |= 1u << t;
+    *mask = m;
+    return nt;
+}
+static bool AfLwWalk(AsLwLot& w) {  // the fake bodies' world: every object of the lot, in index order (lot part)
+    for (int i = 1; i <= 64; i++)
+        if (g_afo[i].lot == (DWORD)w.lot) g_asLwId[g_asLwUsed] = AfId(i), g_asLwRoom[g_asLwUsed++] = 0, w.nLot++;
+    return true;
+}
+static int g_afLwLie;  // > 0: the Nth answer from now is off by one
+static DWORD AfLwAnswer(bool get, DWORD type, AsU64 lot, DWORD room, const AsU64* ids, int n) {
+    // the fake bodies apply their own room rule; the ids must be the lot's objects (room -1: all of them)
+    int want = 0;
+    for (int i = 1; i <= 64; i++) want += g_afo[i].lot == (DWORD)lot;
+    assert(room != 0xFFFFFFFFu || n == want);
+    for (int j = 0; j < n; j++) assert(g_afo[(DWORD)ids[j]].lot == (DWORD)lot);
+    DWORD r = get ? (DWORD)(uintptr_t)AfOnLot(type, (DWORD)lot, 0, room) : AfCount(type, (DWORD)lot, 0, room);
+    if (g_afLwLie > 0 && --g_afLwLie == 0) r = get ? (DWORD)(uintptr_t)AfOnLot(type ^ 1, (DWORD)lot, 0, room) : r + 16;
+    return r;
+}
+static void TestAutShadowLwGame() {  // (a) AsLwWalkGame + AsLwIds on fake EA structures
+    for (int i = 0; i < 8; i++) g_agObj[i].idLo = 100 + i, g_agObj[i].idHi = 5, g_agObj[i].comp = &g_agComp[i], g_agComp[i].lot = 0;
+    const AsU64 L = 0x700000001ull;
+    for (int i = 0; i < 3; i++) g_agVec[0][i] = &g_agObj[i], g_agComp[i].lot = L;
+    g_agComp[0].room = 3, g_agComp[1].room = 9, g_agComp[2].room = 3;
+    for (int i = 0; i < 4; i++) g_agVec[1][i] = &g_agObj[4 + i];
+    g_agComp[4].lot = L, g_agComp[4].room = 1;  // world objects on the lot: room 1 and room 0
+    g_agComp[5].lot = L, g_agComp[5].room = 0;
+    g_agComp[6].lot = 0x700000002ull, g_agComp[6].room = 1;  // another lot
+    g_agComp[7].lot = L, g_agComp[7].room = 3;
+    g_agLot[0].b = g_agVec[0], g_agLot[0].e = g_agVec[0] + 3, g_agLot[1].b = g_agVec[1], g_agLot[1].e = g_agVec[1] + 4;
+    *(void**)(g_agMgr + 0xB0) = &g_agLot[1];
+    void* const* wm = g_asWmPP; const AsFindLotFn fl = g_asFindLot; const AsCompFn cf = g_asComp; const DWORD* cb = g_asCompBit;
+    g_asWmPP = &g_agMgrP, g_asFindLot = AfGFind, g_asComp = AfGCompFn, g_asCompBit = &g_agBit;
+    auto ids = [&](AsU64 lot, DWORD room, const char* want) {  // want: the low id digits after 100, e.g. "0124"
+        g_asLwN = g_asLwUsed = 0;
+        const int n = AsLwIds(lot, room);
+        assert(n == (int)strlen(want));
+        for (int j = 0; j < n; j++) assert(g_asLwTmp[j] == (0x500000000ull | (100u + (DWORD)(want[j] - '0'))));
+    };
+    ids(L, 0xFFFFFFFFu, "012457");  // lot part in order, then the world objects whose component names L
+    ids(L, 3, "02");       // lot part by room; world part: (room == 3) is 0 or 1, never 3
+    ids(L, 1, "4");        // world part: (room == 1) == 1 only for component room 1
+    ids(L, 0, "47");       // world part: (room == 0) == 0 for component rooms != 0
+    ids(0x700000003ull, 0xFFFFFFFFu, "");  // no such lot: no ids (the IC answers 0)
+    g_agObj[1].comp = NULL;  // a lot object with no component: room rows go to the body (EA's walk faults), room -1 does not
+    g_asLwN = g_asLwUsed = 0;
+    assert(AsLwIds(L, 3) == -1);
+    ids(L, 0xFFFFFFFFu, "012457");
+    g_agObj[1].comp = &g_agComp[1];
+    g_agVec[0][1] = NULL;  // a null object in the lot vector: the body (EA's walk faults)
+    g_asLwN = g_asLwUsed = 0;
+    assert(AsLwIds(L, 0xFFFFFFFFu) == -1);
+    g_agVec[0][1] = &g_agObj[1];
+    *(void**)(g_agMgr + 0xB0) = NULL;  // no world lot: the lot part only
+    ids(L, 0xFFFFFFFFu, "012");
+    g_asWmPP = wm, g_asFindLot = fl, g_asComp = cf, g_asCompBit = cb;
+    g_asLwN = g_asLwUsed = 0;
+}
+static void TestAutShadowCost15() {
+    Ts3nAutShadow& k = ts3native_autshadow;
+    TestAutShadowLwGame();
+    const int audit0 = g_asAudit;
+    g_asAudit = 1;
+    g_asLean = 2, g_asLotPrint = AfPrint, g_asObjLot = AfObjLot3, g_asLotLite = AfLite, g_asSeed = AfSeed, g_asListAudit = 0, g_asColdIc = 0, g_asTierMs = 0, g_asRowHot = 0;
+    g_afNoComp = 0;
+    AsSetClear(g_as->simIds), AsSetClear(g_as->always), AsSetClear(g_as->sims), AsSetClear(g_as->learnSims);
+    for (int i = 1; i <= 64; i++) {
+        g_afo[i].lot = 1 + i % 4, g_afo[i].parent = 0, g_afo[i].hidden = 0, g_afIsSim[i] = false, g_afClsLie[i] = false, g_afNoHandle[i] = false;
+        g_afCls[i] = i % 3 == 0 ? 1 : i % 3 == 1 ? 2 : 0;
+    }
+    for (int i = 57; i <= 64; i++) g_afo[i].lot = 8;  // off every list lot: never seeded, so a first event makes their map row
+    for (DWORD lot = 1; lot <= 4; lot++) {
+        const DWORD a[4] = {8, lot, 0, 0xFFFFFFFFu}, b[4] = {9, lot, 0, 1}, c[4] = {3, lot, 0, 0xFFFFFFFFu};
+        if (AsFind(g_as->m, AF_ONLOT, a, 4) < 0) AsInsert(AF_ONLOT, a, 4, 0);
+        if (AsFind(g_as->m, AF_COUNT, b, 4) < 0) AsInsert(AF_COUNT, b, 4, 0);
+        if (AsFind(g_as->m, AF_ONLOT, c, 4) < 0) AsInsert(AF_ONLOT, c, 4, 0);
+    }
+    AfClassify();  // the queue of earlier tests
+    AsEpochBump();
+    AsCut();
+    AsCut();
+    AfCheckAnswerable();
+    // (b) Transient=0: an object made and destroyed between two cuts marks its lot (gone); Transient=1: nothing, counted
+    g_asTransient = 0;
+    LONG body = k.bodyN[2], gone0 = k.markBy[AS_MC_GONE];
+    g_afo[57].lot = 2;
+    AsObjEvList(&g_afo[57], NULL);
+    AsObjEvDirty(&g_afo[57], NULL);
+    AsObjEvGone(&g_afo[57], NULL);
+    g_afo[57].lot = 0;
+    AsCut();
+    assert(k.markBy[AS_MC_GONE] == gone0 + 1 && k.bodyN[2] > body);
+    g_asTransient = 1;
+    body = k.bodyN[2], gone0 = k.markBy[AS_MC_GONE];
+    LONG trans0 = k.transObjs, dirty0 = k.dirtyLots, unpl0 = k.unplaced;
+    g_afo[58].lot = 3;
+    AsObjEvList(&g_afo[58], NULL);
+    AsObjEvDirty(&g_afo[58], NULL);
+    AsObjEvGone(&g_afo[58], NULL);
+    g_afo[58].lot = 0;
+    g_afo[59].lot = 4;  // one with no component: no unplaced touch either (no print, no suspect)
+    g_afNoComp = 59;
+    AsObjEvList(&g_afo[59], NULL);
+    AsObjEvGone(&g_afo[59], NULL);
+    g_afo[59].lot = 0;
+    AsCut();
+    g_afNoComp = 0;
+    assert(k.transObjs == trans0 + 2 && k.markBy[AS_MC_GONE] == gone0 && k.dirtyLots == dirty0 && k.unplaced == unpl0 && k.bodyN[2] == body);
+    AfCheckAnswerable();
+    // a cut between its add and its destroy: no transient, the destroy marks
+    g_afo[60].lot = 1;
+    AsObjEvList(&g_afo[60], NULL);
+    AsCut();
+    gone0 = k.markBy[AS_MC_GONE], trans0 = k.transObjs;
+    AsObjEvGone(&g_afo[60], NULL);
+    g_afo[60].lot = 0;
+    AsCut();
+    assert(k.markBy[AS_MC_GONE] == gone0 + 1 && k.transObjs == trans0);
+    AfCheckAnswerable();
+    // (c) HostCls: an unclassified prop's move is typed by the host's filter at the cut; a destroyed one's at event 5
+    g_asHostCls = 1, g_asHostClsFn = AfHostCls;
+    AfClassify();
+    AsEpochBump();
+    AsCut();
+    int P = AfPropOn(1, 0);  // a prop of neither 8 nor 9, seeded, never classified
+    assert(!AsOlSlot(AfId(P), false)->clsN);
+    body = k.bodyN[2];
+    LONG hc0 = k.hcKnown;
+    g_afo[P].lot = 2;
+    AsObjEvDirty(&g_afo[P], NULL);
+    LONG want = AfLotRowsOf(1, P) + AfLotRowsOf(2, P);
+    assert(want < AfLotRows(1, false) + AfLotRows(2, false));
+    AsCut();
+    assert(k.bodyN[2] == body + want && k.hcKnown == hc0 + 1);
+    AfCheckAnswerable();
+    const int Q = AfPropOn(3, 1);  // a type-8 object: destroyed, its gone mark keeps type 8 (classes taken at event 5)
+    assert(!AsOlSlot(AfId(Q), false)->clsN);
+    body = k.bodyN[2], hc0 = k.hcKnown;
+    want = AfLotRowsOf(3, Q);
+    AsObjEvGone(&g_afo[Q], NULL);
+    g_afo[Q].lot = 0;
+    AsCut();
+    assert(k.bodyN[2] == body + want && k.hcKnown == hc0 + 1);
+    AfCheckAnswerable();
+    const int R = AfPropOn(4, 0);  // no script handle: unknown, the old untyped mark
+    g_afNoHandle[R] = true;
+    body = k.bodyN[2];
+    const LONG nh0 = k.hcNoHandle;
+    want = AfLotRows(4, false) + AfLotRows(1, false);
+    g_afo[R].lot = 1;
+    AsObjEvDirty(&g_afo[R], NULL);
+    AsCut();
+    assert(k.bodyN[2] == body + want);
+    (void)nh0;  // the fake host has no map counters
+    AfCheckAnswerable();
+    // (d) ListWalk with the fake world and host: every row checked against the body; a lying host turns it off
+    g_asListWalk = 1, g_asListWalkCheck = 1, g_asLwWalk = AfLwWalk, g_asLwAnswer = AfLwAnswer;
+    AsEpochBump();
+    AsCut();
+    const LONG lw0 = k.lwRows, lc0 = k.lwChecks;
+    assert(k.lwRows > 0 && k.lwMis == 0 && k.lwChecks == k.lwRows && g_asListWalk == 1);
+    const int S = AfPropOn(2, 1);
+    g_afo[S].lot = 3;
+    AsObjEvDirty(&g_afo[S], NULL);
+    AsCut();
+    assert(k.lwRows > lw0 && k.lwChecks > lc0 && k.lwMis == 0);
+    AfCheckAnswerable();
+    g_afLwLie = 1;
+    AsEpochBump();
+    AsCut();
+    assert(k.lwMis == 1 && g_asListWalk == -1 && k.lwOn == -1);
+    AfCheckAnswerable();  // the body's answer was kept
+    // (e) random steps: transients, destroys, moves, adds, host classes (some objects without a handle), ListWalk checked
+    k.lwMis = 0, g_asListWalk = 1, k.lwOn = 1, g_asListWalkCheck = 3, g_afLwLie = 0;
+    g_asListAudit = 4;
+    bool dead[65] = {}, inMap[65] = {};
+    const LONG missed = k.listMissed, unk0 = k.dirtyUnknown, tr0 = k.transObjs, lwr0 = k.lwRows;
+    auto revive = [&]() {  // an epoch forgets every row: the dead come back as new objects off the list lots
+        for (int i = 1; i <= 64; i++) { if (dead[i]) g_afo[i].lot = 5 + i % 3, dead[i] = false; inMap[i] = g_afo[i].lot >= 1 && g_afo[i].lot <= 4; }
+    };
+    AsEpochBump();
+    revive();
+    AsCut();
+    for (DWORD seed = 71; seed <= 73; seed++) {
+        DWORD x = seed * 2654435761u;
+        auto rnd = [&x](DWORD n) { x = x * 1664525u + 1013904223u; return (x >> 8) % n; };
+        for (int step = 0; step < 2000; step++) {
+            const int i = 1 + (int)rnd(64);
+            AsFakeObj& f = g_afo[i];
+            if (dead[i]) continue;
+            switch (rnd(10)) {
+                case 0: f.lot = 1 + rnd(4); AsObjEvDirty(&f, NULL); inMap[i] = true; break;
+                case 1: f.hidden ^= 1; AsObjEvDirty(&f, NULL); inMap[i] = true; break;
+                case 2: if (!inMap[i]) {  // a transient: made (on a list lot), maybe moved, destroyed before the next cut
+                        f.lot = 1 + rnd(4); AsObjEvList(&f, NULL);
+                        if (rnd(2)) f.lot = 1 + rnd(4), AsObjEvDirty(&f, NULL);
+                        AsObjEvGone(&f, NULL); f.lot = 0; dead[i] = true;
+                    } break;
+                case 3: AsObjEvGone(&f, NULL); f.lot = 0; dead[i] = true; break;
+                case 4: g_afNoHandle[i] = rnd(4) == 0; break;
+                case 5: if (!inMap[i]) { f.lot = 1 + rnd(4); AsObjEvList(&f, NULL); inMap[i] = true; } break;  // a new object
+                case 6: { static const DWORD ty[3] = {3, 8, 9}; const DWORD key[4] = {ty[rnd(3)], 1 + rnd(4), 0, rnd(2) ? 0xFFFFFFFFu : rnd(2)}; AsLearn(rnd(2) ? AF_ONLOT : AF_COUNT, key, 4); } break;
+                case 7: f.lot = 1 + rnd(4); AsObjEvDirty(&f, NULL); AsWorldEvent(0x11); inMap[i] = true; break;
+                default: if (rnd(24) == 0) { AsEpochBump(); revive(); } break;
+            }
+            if (step % 7 == 6) {
+                if (rnd(2)) AfClassify();  // ts3fixes' requests are not at every cut
+                AsCut();
+                assert(k.auditMis[0] == 0 && k.listMissed == missed && !g_asDirtyTrip && k.dirtyUnknown == unk0 && k.lwMis == 0 && g_asListWalk == 1);
+                if (step % 35 == 34) AfCheckAnswerable();
+            }
+        }
+    }
+    assert(k.full == 0 && k.transObjs > tr0 && k.lwRows > lwr0);
+    printf("autshadow mono-cost15: %ld transients, %ld host classes (%ld no handle), %ld walk rows (%ld walks, %ld checks, %ld misses, %ld to the body), %ld class asks skipped\n",
+           k.transObjs, k.hcKnown, k.hcNoHandle, k.lwRows, k.lwWalks, k.lwChecks, k.lwMis, k.lwFall, k.clsGoneSkip);
+    for (int i = 1; i <= 64; i++) if (dead[i] || g_afo[i].lot == 0) g_afo[i].lot = 1 + i % 4;
+    memset(g_afCls, 0, sizeof(g_afCls)), memset(g_afNoHandle, 0, sizeof(g_afNoHandle));
+    g_asTransient = 0, g_asHostCls = 0, g_asHostClsFn = AsHostClsGame, g_asListWalk = 0, g_asListWalkCheck = 8, g_asLwWalk = AsLwWalkGame, g_asLwAnswer = AsLwAnswerGame;
+    g_asLean = 0, g_asLotPrint = AsLotPrintGame, g_asObjLot = AsObjLotGame, g_asLotLite = AsLotLiteGame, g_asSeed = AsSeedGame, g_asListAudit = 1;
+    g_asAudit = audit0;
+    AsEpochBump();
+    AsCut();
+}
+
 static void TestAutShadow() {
     Ts3nAutShadow& k = ts3native_autshadow;
     assert(offsetof(Ts3nAutShadow, abort) == 0x7C && offsetof(Ts3nAutShadow, mode) == 0xCC && offsetof(Ts3nAutShadow, lgOn) == 0x13C);
@@ -2151,4 +2388,5 @@ static void TestAutShadow() {
     TestAutShadowSeed();
     TestAutShadowTyped();
     TestAutShadowRunSkip();
+    TestAutShadowCost15();
 }
