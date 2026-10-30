@@ -66,6 +66,7 @@ namespace Ts3Fixes
             ApplyUiCaches();
             ApplyNameCache();
             ApplyScriptHotSpots();
+            ApplyVenueMemo();
             ApplyDoorMirror();
             ApplyAutShadow();
             ApplyAutOffload();
@@ -179,6 +180,8 @@ namespace Ts3Fixes
         // (PlayedHouseholds.cs, docs/14 §8.6): set size, ids added, lighter-tier pictures removed, aggressive actions skipped.
         // [427-438] Compaction (Compaction.cs, docs/204): saves seen, compactions started, offers, accepted, declined, refused by state,
         // skipped / failed, queue entries recorded, re-pushed, not pushed, not restorable, pushes that threw; [439] restores finished.
+        // [440-447] venue memo (VenueMemo.cs, docs/122 §14.24): GetTuning memo hits, misses, verify mismatches, clears; venue
+        // scores by the hook's steps, passed to the game's method, verify mismatches, verify checks.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
@@ -227,6 +230,8 @@ namespace Ts3Fixes
                 case "namecache": return Instantiator.kSimNameCache;
                 case "detailprio": return Instantiator.kDetailPriorityCache;
                 case "hoursmemo": return Instantiator.kHoursMemo;
+                case "venuememo": return Instantiator.kVenueMemo;
+                case "venuememoverify": return false; // verify switch: test runs only
                 case "caneearly": return Instantiator.kCaneEarlyOut;
                 case "tooltipthrottle": return Instantiator.kTooltipThrottle;
                 case "detailprioverify": case "hoursmemoverify": return false; // verify switches: test runs only, no tuning

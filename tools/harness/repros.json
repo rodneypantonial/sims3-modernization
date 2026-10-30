@@ -2642,6 +2642,100 @@
     "expect": "switch on: hoursmemo_hits >> hoursmemo_misses (repeat questions in a tick); hoursmemo_mismatches 0 (a bachelor party started on a bar mid-tick is the only allowed cause; start one by hand on a bar lot to see it); venues open and close at the same hours as with the switch off; no script errors"
   },
   {
+    "id": "venue-memo",
+    "bug": "Meta venue score (Lot.HowMuchItWantsSimToCome per venue type, every passing meta pair) re-scans MetaAutonomyManager.GetTuning's world restriction lists and boxes every element of the rain/hail venue list on each call: ~18% of the venue score, which is 25% (BP) / 34% (IP) of vanilla meta pair time (docs/122 §14.23)",
+    "fix": "ts3fixes VenueMemo.cs (switch venuememo, tuning kVenueMemo, default off): GetTuning kept per venue type for one world pair (non-null answers only, cleared at world quit), venue score steps run with a typed scan of the same live rain/hail array; off the sim thread the game's methods run. venuememoverify checks 1 call in 8 against the game's method (docs/122 §14.24)",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "venuememo": true,
+          "venuememoverify": true
+        },
+        "waitS": 1,
+        "note": "applied list: MetaAutonomyManager.GetTuning: ok, Lot.HowMuchItWantsSimToCome: ok"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 5,
+        "note": "townies with meta (community lot) autonomy: more venue scores"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90,
+        "note": "meta searches: venuememo_scores and venuememo_tuning_hits rise"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "venuememo": false,
+          "venuememoverify": false
+        },
+        "waitS": 30,
+        "note": "B half: game's methods; counters flat"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "venuememo_scores",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "switch on: venuememo_tuning_hits >> venuememo_tuning_misses, venuememo_scores > 0, venuememo_score_checks > 0, venuememo_tuning_mismatches 0 and venuememo_score_mismatches 0 (any mismatch: stop and triage, the design claims exact), venuememo_passed 0; B half: counters flat; no script errors"
+  },
+  {
+    "id": "venue-memo-verify",
+    "bug": "venuememo (docs/122 §14.24) claims exact answers; a missed input would show as a different GetTuning reference or venue score",
+    "fix": "venuememo + venuememoverify on for the whole load (1 call in 8 also runs the game's method, the game's answer is returned, mismatches counted)",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "venuememo": true,
+          "venuememoverify": true
+        },
+        "waitS": 1,
+        "note": "applied list: both venue memo patches ok"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 5,
+        "note": "more meta autonomy"
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "venuememo_score_checks",
+      "min": 1,
+      "minutes": 3
+    },
+    "expect": "end of run: venuememo_tuning_mismatches 0, venuememo_score_mismatches 0, venuememo_score_checks > 50, venuememo_passed 0; no script errors"
+  },
+  {
     "id": "cane-early-out",
     "bug": "Cane.SimRequiresCaneWalk searches the Sim's inventory (Inventory.FindAll<Cane>) before testing the walk style, though only Run/FastWalk/FastJog/Jog/FastRun can answer true; asked per route sub-path and portal: 0.75% of managed samples (docs/74 §6.2)",
     "fix": "ts3fixes ScriptHotSpots.cs CaneEarlyOutHook (switch caneearly, tuning kCaneEarlyOut, default off): any other style answers false at once (identical answer), the five call the game's method",
