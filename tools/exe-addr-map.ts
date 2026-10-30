@@ -16,6 +16,10 @@
 // candidate has the delta of the nearest unique neighbour), ambiguous N, missing (hint = neighbour delta).
 // Data and code pointers read by matched code (relocated dwords, call targets) are mapped too: rows of kind ref
 // with votes; an --addrs address outside code is answered from them.
+// When no window matches, a fuzzy pass also wildcards displacements, immediates and branch operands (decoded,
+// tools/exe-port-diff.ts); every mapped site's window is then diffed field by field: kind offset-changed = a
+// displacement or immediate differs (`[reg+0x918]` -> `[reg+0x91C]`), grouped in <out>.offsets.csv. Vtables found in
+// both exes are mapped by vote with their slot shifts in <out>.vtables.csv; the ones our sources name are reported.
 // shortcut: funcOff walks back to the previous 16-aligned start after int3/ret padding; approximate, a hint only.
 // shortcut: no string/IAT-name anchors; add them if a real port leaves many sites missing.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
@@ -23,14 +27,15 @@ import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { scan } from "./hook-sites.ts";
+import { fuzzyMask, fieldDiffs, groupDiffs, groupLine, mapVtables, shiftRuns, type Pe, type FieldDiff } from "./exe-port-diff.ts";
+import { scanText, sourceFiles } from "./addr-codemod.ts";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CAP = 256;       // max bytes on each side of the address
 const MAXCAND = 64;    // candidates kept for the neighbour tie-break
 
-type Pe = { base: number; img: Buffer; exec: [number, number][]; mask: Uint8Array; relocs: Set<number> };
 type Site = { va: number; label: string; where: string };
-type Row = { ref: number; new: number | null; kind: string; count: number; lo: number; hi: number; cands: number[]; funcOff: string; label: string; where: string; hint?: number };
+type Row = { ref: number; new: number | null; kind: string; count: number; lo: number; hi: number; cands: number[]; funcOff: string; label: string; where: string; hint?: number; diffs?: FieldDiff[] };
 
 export function parsePe(buf: Buffer): Pe {
     const pe = buf.readUInt32LE(0x3c);
@@ -67,22 +72,23 @@ export function parsePe(buf: Buffer): Pe {
 const sectionOf = (pe: Pe, rva: number) => pe.exec.find(([a, b]) => rva >= a && rva < b);
 
 // candidate window starts in `o` for ref window [lo, hi)
-function search(r: Pe, o: Pe, lo: number, hi: number): number[] {
+// m = wildcard mask indexed from mb (r.mask, or a fuzzy mask over one site's region)
+function search(r: Pe, o: Pe, lo: number, hi: number, m: Uint8Array = r.mask, mb = 0): number[] {
     let bs = lo, bl = 0;  // longest concrete run = indexOf anchor
-    for (let i = lo; i < hi;) { if (r.mask[i]) { i++; continue; } let j = i; while (j < hi && !r.mask[j]) j++; if (j - i > bl) { bs = i; bl = j - i; } i = j; }
+    for (let i = lo; i < hi;) { if (m[i - mb]) { i++; continue; } let j = i; while (j < hi && !m[j - mb]) j++; if (j - i > bl) { bs = i; bl = j - i; } i = j; }
     if (bl === 0) return [];
     const needle = r.img.subarray(bs, bs + bl), out: number[] = [];
     for (const [a, b] of o.exec) {
         const hay = o.img.subarray(a, b);
         for (let p = hay.indexOf(needle); p >= 0; p = hay.indexOf(needle, p + 1)) {
             const start = a + p - (bs - lo);
-            if (start >= a && start + (hi - lo) <= b && verify(r, o, lo, hi, start)) out.push(start);
+            if (start >= a && start + (hi - lo) <= b && verify(r, o, lo, hi, start, m, mb)) out.push(start);
         }
     }
     return out;
 }
-const verify = (r: Pe, o: Pe, lo: number, hi: number, start: number) => {
-    for (let i = lo; i < hi; i++) if (!r.mask[i] && r.img[i] !== o.img[start + i - lo]) return false;
+const verify = (r: Pe, o: Pe, lo: number, hi: number, start: number, m: Uint8Array = r.mask, mb = 0) => {
+    for (let i = lo; i < hi; i++) if (!m[i - mb] &&r.img[i] !== o.img[start + i - lo]) return false;
     return true;
 };
 
@@ -100,12 +106,20 @@ function mapSite(r: Pe, o: Pe, s: Site): Row {
     const row: Row = { ref: s.va, new: null, kind: "missing", count: 0, lo: 0, hi: 0, cands: [], funcOff: "?", label: s.label, where: s.where };
     if (!sec) { row.kind = "not-code"; return row; }
     row.funcOff = funcOff(r, rva);
-    // shapes: [before, after] growth; centered first, then one side only (a change right at the site)
+    if (shapes(r, o, rva, sec, row, r.mask, 0)) return row;
+    // fuzzy: displacements, immediates and branch operands wildcarded too; taken only when unique
+    const flo = Math.max(sec[0], rva - CAP), fz = { ...row };
+    if (shapes(r, o, rva, sec, fz, fuzzyMask(r, flo, Math.min(sec[1], rva + CAP), rva), flo) && fz.count === 1) { fz.kind = "offset-changed"; return fz; }
+    return row;  // mapAll sets the final kind from the field diffs
+}
+
+// shapes: [before, after] growth; centered first, then one side only (a change right at the site)
+function shapes(r: Pe, o: Pe, rva: number, sec: [number, number], row: Row, m: Uint8Array, mb: number): boolean {
     for (const [b0, a0] of [[8, 16], [0, 24], [24, 0]]) {
         let b = b0, a = a0, cands: number[] | null = null, last: number[] = [];
         for (;;) {
             const lo = Math.max(sec[0], rva - b), hi = Math.min(sec[1], rva + a);
-            const c = cands === null ? search(r, o, lo, hi) : cands.map((x) => x + (lo - row.lo)).filter((x) => verify(r, o, lo, hi, x));
+            const c = cands === null ? search(r, o, lo, hi, m, mb) : cands.map((x) => x + (lo - row.lo)).filter((x) => verify(r, o, lo, hi, x, m, mb));
             if (c.length === 0) break;
             cands = c; last = c; row.lo = lo; row.hi = hi;
             if (c.length === 1 || (b >= CAP || b0 === 0) && (a >= CAP || a0 === 0)) break;
@@ -117,10 +131,10 @@ function mapSite(r: Pe, o: Pe, s: Site): Row {
                 row.new = o.base + row.cands[0];
                 row.kind = r.img.subarray(row.lo, row.hi).equals(o.img.subarray(last[0], last[0] + row.hi - row.lo)) ? "exact" : "masked";
             } else row.kind = "ambiguous";
-            return row;
+            return true;
         }
     }
-    return row;
+    return false;
 }
 
 export type RefVote = { ref: number; new: number; votes: number; conflicts: number };
@@ -128,7 +142,7 @@ export type RefVote = { ref: number; new: number; votes: number; conflicts: numb
 export function mapAll(r: Pe, o: Pe, sites: Site[]): { rows: Row[]; refs: RefVote[] } {
     const rows = sites.map((s) => s.va - r.base < r.img.length && sectionOf(r, s.va - r.base) ? mapSite(r, o, s) : { ref: s.va, new: null, kind: "not-code", count: 0, lo: 0, hi: 0, cands: [], funcOff: "?", label: s.label, where: s.where } as Row);
     // neighbour tie-break / hint: delta of the nearest unique rows on both sides
-    const uniq = rows.filter((x) => x.kind === "exact" || x.kind === "masked").sort((a, b) => a.ref - b.ref);
+    const uniq = rows.filter((x) => x.kind === "exact" || x.kind === "masked" || x.kind === "offset-changed").sort((a, b) => a.ref - b.ref);
     const near = (va: number) => {
         let i = uniq.findIndex((u) => u.ref > va);
         if (i < 0) i = uniq.length;
@@ -148,6 +162,11 @@ export function mapAll(r: Pe, o: Pe, sites: Site[]): { rows: Row[]; refs: RefVot
     for (const x of rows) {
         if (x.new === null) continue;
         const d = x.new - o.base - (x.ref - r.base);
+        // field diffs over the window plus the site's own first bytes (a one-sided window can end at the site)
+        const rva = x.ref - r.base;
+        x.diffs = fieldDiffs(r, o, Math.min(x.lo, rva), Math.min(sectionOf(r, rva)![1], Math.max(x.hi, rva + 16)), d, rva);
+        if (x.diffs.length) x.kind = "offset-changed";
+        else if (x.kind === "offset-changed") x.kind = "masked";
         for (let i = x.lo; i + 4 <= x.hi; i++) {
             if (r.relocs.has(i)) vote(r.img.readUInt32LE(i), o.img.readUInt32LE(i + d));
             else if (i > x.lo && r.mask[i] && !r.mask[i - 1] && (r.img[i - 1] === 0xe8 || r.img[i - 1] === 0xe9))
@@ -179,8 +198,43 @@ export function readAddrs(text: string): Site[] {
     }).filter((s) => !isNaN(s.va));
 }
 
+// struct offset groups and vtable slot shifts (tools/exe-port-diff.ts): one summary line each plus problem rows;
+// full lists in <base>.offsets.csv and <base>.vtables.csv
+function portReport(r: Pe, o: Pe, rows: Row[], refs: RefVote[], base: string, all: boolean) {
+    const groups = groupDiffs(rows.flatMap((x) => x.diffs ?? []));
+    writeFileSync(base + ".offsets.csv", "kind,old,new,count,sites\n" + groups.map((g) => [g.kind, g.old, g.new, g.count, g.sites.map(hex).join(" ")].join(",")).join("\n") + "\n");
+    for (const g of groups.slice(0, all ? Infinity : 20)) console.log(`offset ${groupLine(g)} x${g.count} at ${g.sites.slice(0, 4).map(hex).join(" ")}${g.sites.length > 4 ? " ..." : ""}`);
+    console.log(`offset diffs: ${groups.reduce((s, g) => s + g.count, 0)} instructions in ${groups.length} groups -> ${base}.offsets.csv`);
+    const known = new Map<number, number>();
+    for (const x of rows) if (x.new !== null && x.kind !== "ref" && x.kind !== "not-code") known.set(x.ref, x.new);
+    for (const x of refs) if (!x.conflicts && !known.has(x.ref)) known.set(x.ref, x.new);
+    const ds = rows.filter((x) => x.kind === "exact" || x.kind === "masked").map((x) => x.new! - x.ref).sort((a, b) => a - b);
+    const vm = mapVtables(r, o, known, ds.length ? ds[ds.length >> 1] : 0);
+    // vtables our sources name (a literal anywhere inside one: its start or a slot)
+    const named = new Map<number, Set<number>>();
+    for (const f of sourceFiles()) for (const x of scanText(readFileSync(join(repo, "native", "ts3native", f), "utf8"), f)) {
+        if (x.sect === ".text") continue;
+        const v = vm.find((v) => x.addr >= v.ref && x.addr < v.ref + 4 * v.slots && (x.addr - v.ref) % 4 === 0);
+        if (v) named.set(v.ref, (named.get(v.ref) ?? new Set()).add(x.addr));
+    }
+    const line = (v: typeof vm[number]) => {
+        const slots = [...(named.get(v.ref) ?? [])].sort((a, b) => a - b).map((a) => {
+            const i = (a - v.ref) / 4, s = v.slotShift[i];
+            return `${hex(a)} slot ${i} -> ${v.new === null || s === null ? "?" : hex(v.new + 4 * (i + s))}`;
+        });
+        return `vtable ${hex(v.ref)} -> ${hex(v.new) || "?"} slots ${v.slots}/${v.newSlots} votes ${v.votes}${v.ties ? ` ties ${v.ties}` : ""}: ${shiftRuns(v.slotShift)}${slots.length ? "; named " + slots.join(", ") : ""}`;
+    };
+    const bad = (v: typeof vm[number]) => v.new === null || v.slots !== v.newSlots || v.slotShift.some((s) => s !== 0)
+        || [...(named.get(v.ref) ?? [])].some((a) => v.slotShift[(a - v.ref) / 4] === null);
+    writeFileSync(base + ".vtables.csv", "ref,new,slots,newSlots,votes,ties,named,shifts\n" + vm.map((v) =>
+        [hex(v.ref), hex(v.new), v.slots, v.newSlots, v.votes, v.ties, [...(named.get(v.ref) ?? [])].map(hex).join(" "), `"${shiftRuns(v.slotShift)}"`].join(",")).join("\n") + "\n");
+    const used = vm.filter((v) => named.has(v.ref));
+    for (const v of all ? used : used.filter(bad)) console.log(line(v));
+    console.log(`vtables: ${vm.length} in ref, ${vm.filter((v) => v.new !== null).length} mapped, ${vm.filter(bad).length} shifted or unmapped; named by sources ${used.length}: ${used.filter(bad).length} shifted or unmapped -> ${base}.vtables.csv`);
+}
+
 // ---- self-check fixture: minimal PE32 with .text, .data, .reloc ----
-function makePe(text: Buffer, relocRvas: number[], base = 0x400000): Buffer {
+export function makePe(text: Buffer, relocRvas: number[], base = 0x400000): Buffer {
     const blocks: Buffer[] = [];
     const pages = [...new Set(relocRvas.map((r) => r & ~0xfff))].sort((a, b) => a - b);
     for (const pg of pages) {
@@ -224,6 +278,8 @@ function selfCheck(refPath?: string) {
     const ptrs = [0x500, 0x900, 0x1800, 0x2500, 0x2800, 0x5200, 0x5600, 0x5a00];
     ptrs.forEach((p, i) => ref.writeUInt32LE(0x407000 + i * 16, p));
     ref[0x2000] = 0xe8; ref.writeInt32LE(0x800 - 0x2005, 0x2001);
+    // 26 x `mov eax,[ecx+disp32]` at 0x2B84; the one at 0x2BFC (site) reads +0x918
+    for (let k = 0; k < 26; k++) Buffer.from([0x8b, 0x81, 0, 0, 0, 0]).copy(ref, 0x2b84 + 6 * k), ref.writeUInt32LE(k === 20 ? 0x918 : 0x100 + 4 * k, 0x2b86 + 6 * k);
     // other: 0x40 bytes inserted at 0x1000, 0x80 bytes changed around 0x5800 (site there = missing),
     // .data one page up (pointers relocated)
     const ins = 0x40;
@@ -232,11 +288,12 @@ function selfCheck(refPath?: string) {
     ptrs.forEach((p, i) => other.writeUInt32LE(0x408000 + i * 16, shift(p)));
     other.writeInt32LE(0x800 - shift(0x2005), shift(0x2001));
     for (let i = 0x57c0; i < 0x5840; i++) other[shift(i)] ^= 0x5a;
+    other.writeUInt32LE(0x91c, shift(0x2b86 + 6 * 20)); other.writeUInt32LE(0x348, shift(0x2b86 + 6 * 18));  // field offsets moved on both sides of the site
     const otherFull = Buffer.concat([other, Buffer.alloc(0x1000, 0xcc)]);  // pushes .data one page up
     const r = parsePe(makePe(ref, ptrs.map((p) => 0x1000 + p)));
     const o = parsePe(makePe(otherFull, ptrs.map((p) => 0x1000 + shift(p))));
     const va = (off: number) => 0x401000 + off;
-    const sites = [0x300, 0x904, 0x1f00, 0x2003, 0x2500, 0x3100, 0x5800].map((off) => ({ va: va(off), label: "", where: "" }));
+    const sites = [0x300, 0x904, 0x1f00, 0x2003, 0x2500, 0x2bfc, 0x3100, 0x5800].map((off) => ({ va: va(off), label: "", where: "" }));
     const { rows, refs } = mapAll(r, o, sites);
     const get = (off: number) => rows.find((x) => x.ref === va(off))!;
     const ok = (c: boolean, what: string) => { if (!c) { console.error(`exe-addr-map self-check FAILED: ${what}`, rows.map((x) => `${hex(x.ref)} ${x.kind} ${hex(x.new)}`)); process.exit(1); } };
@@ -246,6 +303,10 @@ function selfCheck(refPath?: string) {
     ok(get(0x2003).new === va(0x2043) && get(0x2003).kind === "masked", "inside a call operand = masked +0x40");
     ok(get(0x3100).kind === "near" && get(0x3100).new === va(0x3140), "duplicated block resolved by neighbour delta");
     ok(get(0x5800).kind === "missing" && get(0x5800).hint === va(0x5840), "destroyed bytes = missing with hint");
+    const oc = get(0x2bfc), og = groupDiffs(rows.flatMap((x) => x.diffs ?? [])).map(groupLine);
+    ok(oc.kind === "offset-changed" && oc.new === va(0x2c3c), "displacements changed both sides = offset-changed (fuzzy)");
+    ok(og.includes("disp 0x918 -> 0x91C") && og.includes("disp 0x148 -> 0x348") && og.length === 2, `offset groups (${og.join("; ")})`);
+    ok(rows.filter((x) => x !== oc).every((x) => !x.diffs?.length), "no offset diffs elsewhere");
     ok(refs.some((v) => v.ref === 0x407010 && v.new === 0x408010 && v.conflicts === 0), "data pointer mapped (.data +0x1000)");
     ok(refs.some((v) => v.ref === va(0x800) && v.new === va(0x800)), "call target mapped");
     const alone = mapAll(r, o, [{ va: va(0x3100), label: "", where: "" }]).rows[0];
@@ -260,6 +321,7 @@ function selfCheck(refPath?: string) {
     const id = mapAll(pe, pe, some).rows;
     const same = id.filter((x) => x.new === x.ref).length;
     ok(same >= some.length - 2, `identity on the Steam exe: ${same}/${some.length}`);
+    ok(id.every((x) => !x.diffs?.length), "identity: no offset diffs");
     console.log(`exe-addr-map self-check: Steam identity ${same}/${some.length} ok`);
 }
 
@@ -284,5 +346,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
         if (!v.all && problems.length > 40) console.log(`... ${problems.length - 40} more problem rows in the map file`);
         const identity = rows.filter((x) => x.new === x.ref).length;
         console.log(`${rows.length} addresses: ${[...kinds].map(([k, n]) => `${k} ${n}`).join(", ")}; same address ${identity}; refs ${refs.length} (${refs.filter((x) => x.conflicts).length} with conflicts) -> ${out}`);
+        portReport(r, o, rows, refs, out.replace(/\.(csv|json)$/, ""), !!v.all);
     }
 }
