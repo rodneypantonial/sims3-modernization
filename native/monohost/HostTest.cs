@@ -619,6 +619,118 @@ namespace MonoHostTest
         static CctorSleeper() { Simulator.Sleep(1); X = 5; }
     }
 
+    // ---- docs/139 §8: call/return fast path (MONOHOST_MINTCALL). Same results in every mode; CallBench times one call kind.
+    public class CBase
+    {
+        public int V;
+        public virtual int Get() { return V; }
+        public int Plain() { return V; }
+        public virtual long Wide(long x) { return x * 3 + V; }
+    }
+    public class CDer : CBase
+    {
+        public override int Get() { return V + 1; }
+        public override long Wide(long x) { return x - V; }
+    }
+    public interface ICnt { int Next(int x); }
+    public struct CVal : ICnt
+    {
+        public int A;
+        public int Next(int x) { A += x; return A; }
+        public override string ToString() { return "v" + A; }
+    }
+    public class CObj : ICnt
+    {
+        public int B;
+        public CObj(int b) { B = Twice(b); }
+        static int Twice(int b) { return b + b; }
+        public int Next(int x) { B ^= x; return B; }
+    }
+    public struct CBig { public long P, Q; public double R; }
+    public static class CallTest
+    {
+        public static int Depth;
+        static int Id(int x) { return x + 1; }
+        static void Nop() { }
+        static long L(long a, long b) { return a * 31 + b; }
+        static double D(double a) { return a * 0.5 + 1.0; }
+        static CBig Big(int i) { CBig b; b.P = i; b.Q = -i; b.R = i * 0.25; return b; }
+        static int Rec(int n) { Depth++; return n <= 0 ? 0 : 1 + Rec(n - 1); }
+        static int Thrower(int n, int at)
+        {
+            try { if (n == at) throw new InvalidOperationException("at " + n); return Thrower(n + 1, at) + 1; }
+            finally { Depth += n; }
+        }
+        static int Catcher(int at)
+        {
+            try { return Thrower(0, at); }
+            catch (InvalidOperationException e) { return e.Message.Length * 1000 + (e.StackTrace == null ? 0 : e.StackTrace.Length); }
+        }
+        static int NullCall(CBase o) { try { return o.Get(); } catch (NullReferenceException) { return -7; } }
+        static int Overflow()
+        {
+            Depth = 0;
+            try { return Rec(10000); } catch (Exception e) { return -1000 - e.GetType().Name.Length; }
+        }
+
+        // every call shape the fast path takes or bails on; returns a checksum (compare across MONOHOST_MINTCALL modes)
+        public static int Run(int n)
+        {
+            int acc = 0;
+            CBase[] objs = { new CBase(), new CDer(), new CBase(), new CDer() };
+            for (int i = 0; i < objs.Length; i++) objs[i].V = i * 7;
+            for (int r = 0; r < n; r++)
+            {
+                acc += Id(r);
+                Nop();
+                acc ^= (int)L(r, acc);
+                acc += (int)D(r);
+                CBig b = Big(r);
+                acc += (int)(b.P - b.Q) + (int)b.R;
+                CBase o = objs[r & 3];
+                acc += o.Get() + o.Plain() + (int)o.Wide(r);  // the r & 3 site alternates types: cache misses
+                acc += objs[1].Get();                         // monomorphic site
+                CVal v = new CVal();
+                acc += v.Next(r) + ((ICnt)v).Next(1) + v.ToString().Length;  // value-type receiver, boxed interface call
+                ICnt c = new CObj(r);
+                acc += c.Next(5);
+                acc += Rec(r % 40);
+                acc ^= Catcher(r % 9);
+                acc += NullCall((r & 7) == 0 ? null : o);
+            }
+            acc += Overflow() + Depth;
+            return acc;
+        }
+
+        public static int CallBench(int n, int kind)
+        {
+            CBase o = new CDer();
+            o.V = 3;
+            int acc = 0;
+            if (kind == 0) for (int i = 0; i < n; i++) acc += i;
+            else if (kind == 1) for (int i = 0; i < n; i++) acc += Id(i);
+            else if (kind == 2) for (int i = 0; i < n; i++) { Nop(); acc += i; }
+            else if (kind == 3) for (int i = 0; i < n; i++) acc += o.Get();
+            else if (kind == 4) for (int i = 0; i < n; i++) acc += o.Plain();
+            return acc;
+        }
+
+        // M1.5-style task: yields 5 frames deep, the frames between must come back intact after each resume
+        static int Deep(int d, int i)
+        {
+            if (d == 0) { Simulator.Sleep((uint)(i + 1)); return i; }
+            int x = d * 10;
+            int r = Deep(d - 1, i);
+            return r + x;
+        }
+        public static int SleepDeep(int n)
+        {
+            int acc = 0;
+            for (int i = 0; i < n; i++) acc += Deep(5, i) + Id(i);
+            return acc;  // sum(i + 150 + i + 1)
+        }
+    }
+
     public class CctorSleeper2
     {
         public static int X;
