@@ -41763,5 +41763,94 @@
       "savecleanup",
       "savecleanupaggressive"
     ]
+  },
+  {
+    "id": "save-reload-menu",
+    "bug": "docs/204: does unloading the world to the main menu and loading the same save in the same process give back address space (largest free block, commit) like a full restart?",
+    "fix": "measuring only (docs/204 §2, agent main_menu; the full measurement is queue tools/harness/queues/save-reload-memory.json via save-reload.ts)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. Short direct version of save-reload.ts (no play phase): marks sr-pre, saves to the scratch SaveReload-Repro (new file, the Baseline is never written), mark sr-save, main_menu (EA Quit to Main Menu without the dialog), load_save SaveReload-Repro from the menu, mark sr-reload. Realism: natural (Save As, Quit to Main Menu, Load Game). Read: node tools/mem-report.ts report --log <job ts3native.log> (events: mark ev=sr-pre / sr-save / sr-reload).",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[MemDiag] / [UserDiag] up after the world load"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "sr-pre"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveReload-Repro"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "sr-save"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "world unload to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "SaveReload-Repro.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "in-process load of the same save"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "sr-reload"
+        },
+        "waitS": 15
+      }
+    ],
+    "expect": "saves, unloads and loads back into live mode; diag: mem marks sr-pre, sr-save, sr-reload (sr-reload largest free vs sr-pre = what the in-process reload gives back)"
   }
 ]
