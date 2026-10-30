@@ -68,6 +68,7 @@ namespace Ts3Fixes
             ApplyScriptHotSpots();
             ApplyDoorMirror();
             ApplyAutShadow();
+            ApplyAutOffload();
             ApplyReplanDefer();
             ApplyUnseenThrottle();
             ApplyEaSpread();
@@ -183,7 +184,7 @@ namespace Ts3Fixes
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[440]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[466]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -235,6 +236,7 @@ namespace Ts3Fixes
                 case "wildflowertask": return Instantiator.kWildflowerTask;
                 case "doormirror": return Instantiator.kDoorMirror;
                 case "autshadow": return Instantiator.kAutShadow;
+                case "autoffenv": case "autoffbcast": case "autoffdry": return false; // docs/208 offload Mode R (AutOffload.cs): test runs only
                 case "replandefer": return Instantiator.kReplanDefer;
                 case "replanspread": return Instantiator.kReplanSpread;
                 case "autshadowverify": return false; // verify switch: test runs only

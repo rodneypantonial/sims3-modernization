@@ -345,6 +345,12 @@ static const AsDesc kAsDesc[] = {
     // shortcut: AO_CUT reruns each key's body at every cut (~25-100 us per key, docs/127 §7.1) instead of only when the
     // global container changed; add the container trigger if the cut time shows it
     AS_D("ScriptCore.Queries::Query_GetGlobalObjects", AO_CUT, AK_ARRAY, 1, 4, 0, AS_AB_QUERY),
+    // docs/208 env driver: learned keys re-asked at every cut like the rows above. (ulong lot, int room, int def) ->
+    // RoomInfo (6 dwords, 24 B: st[16] runs on into out[24], unused by an IC without out parameters; static_assert below).
+    // docs/131 §9: the body may run the lazy terrain footprint update under +0x918, so it is filled at the cut (sim thread)
+    // only, never by the worker. (ulong obj, Vector3, float) -> uint tree count.
+    AS_D("ScriptCore.World::World_GetInformationAboutRoomImpl", AO_CUT, AK_STRUCT, 4, 24, 0, AS_AB_OTHER),
+    AS_D("ScriptCore.World::World_TreesWithinRadialRangeImpl", AO_CUT, AK_INT, 6, 4, 0, AS_AB_OTHER),
 };
 static const int AS_NDESC = sizeof(kAsDesc) / sizeof(kAsDesc[0]);
 
@@ -435,6 +441,8 @@ struct AsEnt {
         LONG lastRead;  // object rows (RowHot, docs/122 §14.19): cut of the last worker read of this row (not request adds)
     };
 };
+// docs/208: World_GetInformationAboutRoomImpl's 24-byte RoomInfo is written through e.st and runs on into e.out
+static_assert(offsetof(AsEnt, out) == offsetof(AsEnt, st) + 16 && sizeof(((AsEnt*)0)->out) >= 8, "AsEnt st/out layout");
 struct AsTab {
     LONG n, poolN;
     AsEnt e[AS_CAP];

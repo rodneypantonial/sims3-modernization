@@ -681,6 +681,7 @@ namespace Ts3Fixes
             sReqN = at + 1;
             if (at == 0) { sGameAut = a; sGameDone = sWorkReady = false; }  // L report: the batch's first request only
             cnt[118]++;
+            if (at == 0) OffRequest();  // docs/208: env / broadcaster items ride the batch's cut (AutOffload.cs)
             AutShadowNative.Post(q.Id);
         }
 
@@ -816,7 +817,7 @@ namespace Ts3Fixes
             // does happens here, and the reference's own calls find it fresh).
             if (sReqs[0].Mode == 1) sGardening = Sim.NumSimsDoingGardening;
             sInRef = true;
-            try { for (int i = 0; i < sReqN; i++) { sReq = sReqs[i]; sRef = sRefs[i]; ScoreMeta(sReq, sRef); } }
+            try { for (int i = 0; i < sReqN; i++) { sReq = sReqs[i]; sRef = sRefs[i]; ScoreMeta(sReq, sRef); } OffScore(false); }
             finally { sInRef = false; }
         }
 
@@ -835,6 +836,7 @@ namespace Ts3Fixes
                     sReq = sReqs[i]; sWork = sWorks[i];
                     ScoreMeta(sReq, sWork);
                 }
+                OffScore(true);  // docs/208 (AutOffload.cs)
             }
             finally { sInWork = false; }
         }
@@ -863,6 +865,7 @@ namespace Ts3Fixes
                 if (sReq.Mode == 1 && sRef.Id == sReq.Id && sRef.Done) { CompareR(c); FreshCheck(); }
                 if (k == 0) { sWorkReady = true; TryLReport(); }
             }
+            OffFinish(lr);  // docs/208 (AutOffload.cs)
             sReq = sReqs[0]; sRef = sRefs[0]; sWork = sWorks[0];
         }
 

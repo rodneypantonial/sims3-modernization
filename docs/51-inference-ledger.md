@@ -5212,3 +5212,15 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-395-5 | 205 §2.1 | `AgingManager.IsAgingStateValid` checks only null; `Dispose` leaves the state when `AgingEnabled` was already false | decompiled `AgingManager`, `SimDescription.AgingEnabled` setter | `bp-deadrefs-check` aging | off: valid True on an invalid description | - | **verified** (static) |
 | I-395-6 | 205 §2.3 | The hourly spread pass keeps every slice <= ~2 ms (one phase gather per tick is the outlier) | `EaSpreadCore.kSliceUs`, gathers are one `GetObjects` / one dictionary walk | `bp-deadrefs-check`, `bp-deadrefs-saves` (`deadrefsweep_max_slice_us`) | max slice <= ~3,000 us on BP and IP | > 5,000 us (split the gather) | inferred |
 | I-395-7 | 205 §2.1 | The reporter's per-holder counts (60 of 67 relationship keys, 47 of 107 react times, 103 -> 7 removed per load) | ErrorTrap load scans on their save | none (no long save of ours) | - | - | **community** |
+
+## 402. Offload of environment score, broadcaster candidate sets, motive decay (2026-10-30, docs/208, ts3native 0.36.132)
+
+| ID | Doc | Claim | Basis | Tag |
+|---|---|---|---|---|
+| I-402-1 | 208 §2.2 | `World_GetInformationAboutRoomImpl` takes (hidden RoomInfo*, ulong lot, int room, int def) = 4 dwords after the pointer, `World_TreesWithinRadialRangeImpl` (ulong obj, Vector3, float) = 6 dwords | managed extern signatures; the struct-return convention of the verified rows | inferred: `Audit=50` and Mode R in `offload3-moder.json` |
+| I-402-2 | 208 §2.2 | Filling the `RoomInfo` row at the cut can wait on `+0x918` (lazy terrain footprint update, docs/131 §9) but cannot race: it runs on the sim thread like the game's own call | docs/131 §9 closure | inferred: cut time per learned key in the Mode R runs |
+| I-402-3 | 208 §2.4 | The events and Sim reactions interleaved with the environment scan do not change the score the game writes (Decoration / Dirtiness) | closure: the reactions write buffs and relationship flags, not object scores | inferred: `autoff_env_game_eq` / `autoff_env_dry` |
+| I-402-4 | 208 §3.1 | The lazy posture getters reached by the broadcaster filters (`PetSurfacePosture.get_Container` and two more) fill an idempotent cache: the worker reading them after the reference is race-free | decompiled getters | inferred |
+| I-402-5 | 208 §3.3 | The broadcaster dictionary order (native query traversal) differs from the cut's order often enough to matter only through `MaxSimsToProcessPerTick`; behaviour equal in distribution | docs/20 row 8 (footprint quadtree) | inferred: `autoff_bcast_dry_eq` |
+| I-402-6 | 208 §3.2 | A 2 m radius margin covers the Sims that enter the pulse radius between the cut and the next pulse | walking speed x ~1 tick | inferred: `autoff_bcast_dry_eq` |
+| I-402-7 | 208 §4.1 | `Motive.UpdateMotiveWithDecay` writes `Motive.Decay`, `Motives.EnergyGainRate`, temperature buff timeouts and the at-work fun delta, and two posture overrides reach yields and destroys (refutes I-129-3 "no write" as worded) | `tools/offload3-closure.ts` (field writes, CHA 5 hops) | verified (static) |
