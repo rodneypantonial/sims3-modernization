@@ -497,8 +497,41 @@ static SatbFromDataFn g_satbFromData = (SatbFromDataFn)(uintptr_t)0x00E521A0;  /
 typedef int(__cdecl* SatbIsVtFn)(const void* klass);
 static SatbIsVtFn g_satbIsVt = (SatbIsVtFn)(uintptr_t)0x00E52160;              // ldobj's value-type test (reads only)
 
-// 1 = emulated (r[] advanced, continue at the dispatch head); 2 = con.callvirt load done (continue at the callvirt join);
-// 0 = the game's handler (an exception path, a thread static,
+// The callvirt inline cache (data item pair: class, target) is written with two plain stores (0xE54B1D, 0xE54B22): a
+// thread reading it while another writes can pair the new class with the old target [verified, docs/data/satb-handlers.csv].
+// The worker therefore never reads or writes it: its callvirt family runs the tail of the handler from 0xE54ABF here and
+// looks the target up itself (0xE51FC0: ecx = receiver, ebx = RuntimeMethod, eax = target [verified]), then continues at
+// 0xE54B28 (eax = receiver) as a hit would. 3 = continue at 0xE54B28, 4 = null receiver (0xE593DF, as the handler).
+static DWORD g_satbVLookup = 0x00E51FC0;
+static __declspec(naked) DWORD __cdecl SatbVLookup(DWORD /*recv*/, DWORD /*rm*/) {
+    __asm {
+        push ebx
+        mov ecx, [esp + 8]
+        mov ebx, [esp + 12]
+        call dword ptr [g_satbVLookup]
+        pop ebx
+        ret
+    }
+}
+enum { SR_EAX = 7 };
+static int SatbWCallvirtTail(DWORD* r, const u8* rm) {
+    const DWORD ebp = r[SR_EBP];
+    DWORD esi = r[SR_ESI];
+    *(DWORD*)(uintptr_t)esi = SatbVtsp(r);
+    *(DWORD*)(uintptr_t)(ebp - 0x54) = esi;
+    esi -= rm[0x40] * 8;
+    *(DWORD*)(uintptr_t)(ebp - 0x48) = esi;
+    const DWORD recv = *(const DWORD*)(uintptr_t)(esi - 8);
+    esi -= 8;
+    *(DWORD*)(uintptr_t)(ebp - 0x28) = recv, *(DWORD*)(uintptr_t)(ebp - 0x50) = recv;
+    r[SR_ESI] = esi, r[SR_EAX] = recv;
+    if (!recv || !*(const DWORD*)(uintptr_t)recv) return 4;
+    *(DWORD*)(uintptr_t)(ebp - 0x58) = SatbVLookup(recv, (DWORD)(uintptr_t)rm);
+    return 3;
+}
+
+// 1 = emulated (r[] advanced, continue at the dispatch head); 3 / 4 = callvirt family after its load, without the inline
+// cache (continue at 0xE54B28 / the null path 0xE593DF); 0 = the game's handler (an exception path, a thread static,
 // probe mode, or a give-up)
 static int __cdecl SatbWorkerLoad(DWORD* r) {
     if (g_satbMode != SATB_ACT) return 0;
@@ -687,7 +720,19 @@ static int __cdecl SatbWorkerLoad(DWORD* r) {
             SatbWRead(addr, n, b);
             g_satbFromData(klass + 0xA0, (void*)(uintptr_t)slot, b, 0);
         }
-        return 2;
+        return SatbWCallvirtTail(r, rm);
+    }
+    case 0xEC: {  // callvirt: the prefix of 0xE549EB, then the tail without the inline cache
+        const DWORD ip0 = r[SR_EDI], ebp = r[SR_EBP];
+        const u8* rm = SatbItem(r, *(const WORD*)(uintptr_t)(ip0 + 6));
+        const DWORD recv = *(const DWORD*)(uintptr_t)(r[SR_ESI] - rm[0x40] * 8 - 8);
+        if (!recv || !*(const DWORD*)(uintptr_t)recv) return 0;  // the handler's null path comes before its cache
+        *(DWORD*)(uintptr_t)(*(const DWORD*)(uintptr_t)(ebp - 8) + 0x1C) = ip0;
+        *(DWORD*)(uintptr_t)(ebp - 0x24) = (DWORD)(uintptr_t)&((const DWORD*)(uintptr_t)*(const DWORD*)(uintptr_t)(*(const DWORD*)(uintptr_t)(ebp - 0x10) + 0x14))[SatbW1(r)];
+        *(DWORD*)(uintptr_t)(ebp - 0x58) = (DWORD)(uintptr_t)rm;
+        r[SR_EDI] = ip0 + 8;
+        *(DWORD*)(uintptr_t)(ebp - 4) = r[SR_EDI];
+        return SatbWCallvirtTail(r, rm);
     }
     }
     return 0;
@@ -801,7 +846,8 @@ static int __cdecl SatbWorkerStore(DWORD* r) {
 }
 
 static DWORD g_satbWRet;                    // SatbWorkerLoad's answer for the stub (worker thread only)
-static DWORD g_satbJoin = 0x00E54ABF;       // callvirt's common path after the constrained-call load [verified]
+static DWORD g_satbJoin = 0x00E54B28;       // callvirt after its cache step (eax = receiver) [verified]
+static DWORD g_satbNre = 0x00E593DF;        // callvirt's null-receiver path [verified]
 // ---- stubs (naked; entry state of every handler: eax = edx = opcode, edi ip, esi sp; flags dead, ebx/ecx not live
 // [verified]; every path back into a game handler keeps eax and edx) ----
 static __declspec(naked) void SatbStoreStub() {
@@ -848,12 +894,17 @@ static __declspec(naked) void SatbLoadStub() {
         popad
         cmp dword ptr [g_satbWRet], 1
         je done
-        ja join
+        cmp dword ptr [g_satbWRet], 3
+        je join
+        cmp dword ptr [g_satbWRet], 4
+        je nre
         jmp dword ptr [g_satbOrig + edx * 4]
     done:
         jmp dword ptr [g_satbHead]
     join:
         jmp dword ptr [g_satbJoin]
+    nre:
+        jmp dword ptr [g_satbNre]
     }
 }
 // worker: a superinstruction runs as its base sequence (EA's peephole replaced only the first word, docs/data/satb-handlers.csv)
@@ -1161,7 +1212,7 @@ static const SatbOpRow kSatbOps[] = {
     {0xFE, SATB_K_LOAD, 0xE560CD}, {0x105, SATB_K_LOAD, 0xE573D7}, {0x106, SATB_K_LOAD, 0xE573D7}, {0x107, SATB_K_LOAD, 0xE573D7},
     {0x108, SATB_K_LOAD, 0xE573D7}, {0x109, SATB_K_LOAD, 0xE573D7}, {0x10A, SATB_K_LOAD, 0xE573D7}, {0x10B, SATB_K_LOAD, 0xE573D7},
     {0x10C, SATB_K_LOAD, 0xE573D7}, {0x10D, SATB_K_LOAD, 0xE573D7}, {0x10E, SATB_K_LOAD, 0xE573D7}, {0x10F, SATB_K_LOAD, 0xE573D7},
-    {0x111, SATB_K_LOAD, 0xE57382}, {0x196, SATB_K_LOAD, 0xE572CE}, {0x197, SATB_K_LOAD, 0xE57303}, {0xED, SATB_K_LOAD, 0xE549EB},
+    {0x111, SATB_K_LOAD, 0xE57382}, {0x196, SATB_K_LOAD, 0xE572CE}, {0x197, SATB_K_LOAD, 0xE57303}, {0xEC, SATB_K_LOAD, 0xE549EB}, {0xED, SATB_K_LOAD, 0xE549EB},
     {0xEE, SATB_K_LOAD, 0xE549EB},
     {0x1AB, SATB_K_SUPER, 0xE58A73, 0x24}, {0x1AD, SATB_K_SUPER, 0xE58AC2, 0x24}, {0x1AF, SATB_K_SUPER, 0xE58B18, 0x46},
     {0x1B0, SATB_K_SUPER, 0xE58B71, 0xA6}, {0x1B3, SATB_K_SUPER, 0xE58BD6, 0x24}, {0x1B4, SATB_K_SUPER, 0xE58C0A, 0x75},
