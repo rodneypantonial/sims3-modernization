@@ -41125,8 +41125,23 @@
         "args": {
           "name": "DeadRefs-BP-2"
         },
-        "waitS": 5,
-        "note": "back-to-back: right after the previous save returns"
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 1,
+          "maxS": 180
+        },
+        "note": "back-to-back: the next save goes in as soon as this one is written and its dialog closed (2026-10-30: a fixed 5 s wait met an open dialog the moment a 10.6 s save ended, most likely the save's own [inferred from timing])"
       },
       {
         "cmd": "save_game",
