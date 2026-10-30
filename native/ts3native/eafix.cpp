@@ -32,109 +32,108 @@ static const u8 kCaAsk[11] = {0x8B, 0x48, 0x1C, 0x8B, 0x11, 0x50, 0x8B, 0x42, 0x
 static const DWORD CA_CTOR_SITE = 0x0093F90D, CA_CTOR = 0x0093E5C0;  // AnimationComponent ctor (thiscall, owner; ret 4)
 static const DWORD CA_DTOR_SITE = 0x00942E73, CA_DTOR = 0x00941CD0;  // AnimationComponent dtor (thiscall, no args)
 static const DWORD CA_ANIM_VT8 = 0x010433EC;                          // AnimationComponent +8 interface vtable
-static DWORD g_caRdLo = 0x00F95000, g_caRdHi = 0x01146000;            // .rdata (vtables); selftest: its own range
-static DWORD g_caTxLo = 0x00401000, g_caTxHi = 0x00F95000;            // .text
+static DWORD g_ecaRdLo = 0x00F95000, g_ecaRdHi = 0x01146000;            // .rdata (vtables); selftest: its own range
+static DWORD g_ecaTxLo = 0x00401000, g_ecaTxHi = 0x00F95000;            // .text
 
 typedef void*(__fastcall* CaCtorFn)(u8* comp, void* edx, void* owner);
 typedef void(__fastcall* CaDtorFn)(u8* comp);
 typedef bool(__fastcall* CaAskFn)(u8* actor, void* edx, u8* ctl);
-static CaCtorFn g_caCtor = (CaCtorFn)(uintptr_t)CA_CTOR;
-static CaDtorFn g_caDtor = (CaDtorFn)(uintptr_t)CA_DTOR;
-static bool g_caOn;
-static volatile LONG g_caLogged;
+static CaCtorFn g_ecaCtor = (CaCtorFn)(uintptr_t)CA_CTOR;
+static CaDtorFn g_ecaDtor = (CaDtorFn)(uintptr_t)CA_DTOR;
+static volatile LONG g_ecaLogged;
 
 // Live set: open addressing, linear probe, 1 = tombstone. Full (more than half live) = tracking stops for the session and
 // the guard calls the game for every actor it cannot prove dead by its vtable word (caOverflow).
 static const DWORD CA_CAP = 1u << 17, CA_TOMB = 1;
-static DWORD* g_caSet;
-static DWORD g_caUsed, g_caLive;  // used = live + tombstones
-static SRWLOCK g_caLock = SRWLOCK_INIT;
-static volatile bool g_caFull;
+static DWORD* g_ecaSet;
+static DWORD g_ecaUsed, g_ecaLive;  // used = live + tombstones
+static SRWLOCK g_ecaLock = SRWLOCK_INIT;
+static volatile bool g_ecaFull;
 
 static inline DWORD CaSlot(DWORD p) { return ((p >> 3) * 0x9E3779B1u) >> 15; }  // 17 bits
 
 static bool CaHas(DWORD p) {
-    AcquireSRWLockShared(&g_caLock);
+    AcquireSRWLockShared(&g_ecaLock);
     bool hit = false;
     for (DWORD i = CaSlot(p), n = 0; n < CA_CAP; i = (i + 1) & (CA_CAP - 1), n++) {
-        const DWORD k = g_caSet[i];
+        const DWORD k = g_ecaSet[i];
         if (k == p) { hit = true; break; }
         if (!k) break;
     }
-    ReleaseSRWLockShared(&g_caLock);
+    ReleaseSRWLockShared(&g_ecaLock);
     return hit;
 }
 
 static void CaInsertLocked(DWORD* set, DWORD p) {
     DWORD i = CaSlot(p);
     while (set[i] > CA_TOMB) i = (i + 1) & (CA_CAP - 1);
-    if (!set[i]) g_caUsed++;
+    if (!set[i]) g_ecaUsed++;
     set[i] = p;
 }
 
 static void CaAdd(DWORD p) {
-    if (g_caFull) return;
-    AcquireSRWLockExclusive(&g_caLock);
+    if (g_ecaFull) return;
+    AcquireSRWLockExclusive(&g_ecaLock);
     for (DWORD i = CaSlot(p), n = 0; n < CA_CAP; i = (i + 1) & (CA_CAP - 1), n++) {  // a reused address that missed its dtor
-        if (g_caSet[i] == p) { ReleaseSRWLockExclusive(&g_caLock); return; }
-        if (!g_caSet[i]) break;
+        if (g_ecaSet[i] == p) { ReleaseSRWLockExclusive(&g_ecaLock); return; }
+        if (!g_ecaSet[i]) break;
     }
-    if (g_caLive + 1 > CA_CAP / 2) {
-        g_caFull = true, ts3native_counters.caOverflow = 1;
-        ReleaseSRWLockExclusive(&g_caLock);
+    if (g_ecaLive + 1 > CA_CAP / 2) {
+        g_ecaFull = true, ts3native_counters.caOverflow = 1;
+        ReleaseSRWLockExclusive(&g_ecaLock);
         Log("ea fix: ConformActor: more than %lu live AnimationComponents, tracking stopped (unknown actors get the game's call)", CA_CAP / 2);
         return;
     }
-    if (g_caUsed + 1 > CA_CAP / 4 * 3) {  // rebuild without tombstones (rare: only after many destroys)
+    if (g_ecaUsed + 1 > CA_CAP / 4 * 3) {  // rebuild without tombstones (rare: only after many destroys)
         DWORD* fresh = (DWORD*)VirtualAlloc(NULL, CA_CAP * 4, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
         if (fresh) {
-            DWORD* old = g_caSet;
-            g_caSet = fresh, g_caUsed = 0;
+            DWORD* old = g_ecaSet;
+            g_ecaSet = fresh, g_ecaUsed = 0;
             for (DWORD i = 0; i < CA_CAP; i++)
                 if (old[i] > CA_TOMB) CaInsertLocked(fresh, old[i]);
             VirtualFree(old, 0, MEM_RELEASE);
         }
     }
-    CaInsertLocked(g_caSet, p);
-    const LONG live = (LONG)++g_caLive;
+    CaInsertLocked(g_ecaSet, p);
+    const LONG live = (LONG)++g_ecaLive;
     ts3native_counters.caLive = live;
     if (live > ts3native_counters.caMaxLive) ts3native_counters.caMaxLive = live;
-    ReleaseSRWLockExclusive(&g_caLock);
+    ReleaseSRWLockExclusive(&g_ecaLock);
 }
 
 static void CaDel(DWORD p) {
-    if (g_caFull) return;
-    AcquireSRWLockExclusive(&g_caLock);
+    if (g_ecaFull) return;
+    AcquireSRWLockExclusive(&g_ecaLock);
     for (DWORD i = CaSlot(p), n = 0; n < CA_CAP; i = (i + 1) & (CA_CAP - 1), n++) {
-        if (g_caSet[i] == p) { g_caSet[i] = CA_TOMB, ts3native_counters.caLive = (LONG)--g_caLive; break; }
-        if (!g_caSet[i]) break;
+        if (g_ecaSet[i] == p) { g_ecaSet[i] = CA_TOMB, ts3native_counters.caLive = (LONG)--g_ecaLive; break; }
+        if (!g_ecaSet[i]) break;
     }
-    ReleaseSRWLockExclusive(&g_caLock);
+    ReleaseSRWLockExclusive(&g_ecaLock);
 }
 
 static void* __fastcall CaCtorHook(u8* comp, void*, void* owner) {
-    void* r = g_caCtor(comp, NULL, owner);
+    void* r = g_ecaCtor(comp, NULL, owner);
     CaAdd((DWORD)(uintptr_t)comp);
     return r;
 }
 
 static void __fastcall CaDtorHook(u8* comp) {
     CaDel((DWORD)(uintptr_t)comp);  // before the body: from here on the component counts as gone
-    g_caDtor(comp);
+    g_ecaDtor(comp);
 }
 
 // 0 = call the game (live, or a type we cannot judge); 1-3 = skip reason (index + 1 into caSkip).
 static int CaDead(u8* a, DWORD* vtOut) {
     *vtOut = 0;
     if (!a) return 1;
-    if (!g_caFull && CaHas((DWORD)(uintptr_t)a - 8)) return 0;
+    if (!g_ecaFull && CaHas((DWORD)(uintptr_t)a - 8)) return 0;
     DWORD vt = 0, fn = 0;
     __try { vt = *(const volatile DWORD*)a; } __except (EXCEPTION_EXECUTE_HANDLER) { return 3; }
     *vtOut = vt;
-    if (vt == CA_ANIM_VT8) return g_caFull ? 0 : 2;
-    if (vt < g_caRdLo || vt >= g_caRdHi || (vt & 3)) return 3;
+    if (vt == CA_ANIM_VT8) return g_ecaFull ? 0 : 2;
+    if (vt < g_ecaRdLo || vt >= g_ecaRdHi || (vt & 3)) return 3;
     __try { fn = ((const volatile DWORD*)(uintptr_t)vt)[4]; } __except (EXCEPTION_EXECUTE_HANDLER) { return 3; }
-    if (fn < g_caTxLo || fn >= g_caTxHi) return 3;
+    if (fn < g_ecaTxLo || fn >= g_ecaTxHi) return 3;
     ts3native_counters.caOther++;  // sim thread; a lost count under a race is fine
     return 0;
 }
@@ -146,7 +145,7 @@ static bool __stdcall CaGuard(u8* ctl) {
     const int why = CaDead(a, &vt);
     if (!why) return ((CaAskFn)(uintptr_t)(*(const DWORD* const*)a)[4])(a, NULL, ctl);  // the game's own call
     InterlockedIncrement(&ts3native_counters.caSkip[why - 1]);
-    if (InterlockedIncrement(&g_caLogged) <= 8) {
+    if (InterlockedIncrement(&g_ecaLogged) <= 8) {
         static const char* const kWhy[3] = {"null actor", "AnimationComponent destroyed", "vtable unreadable or outside the exe"};
         DWORD cvt = 0, serial = 0;
         __try { cvt = *(const DWORD*)ctl, serial = *(const DWORD*)(ctl + 0x20); } __except (EXCEPTION_EXECUTE_HANDLER) {}
@@ -170,8 +169,8 @@ static bool ApplyConformActor(const wchar_t* ini) {
     bool ok = FpCallOk(CA_CTOR_SITE, CA_CTOR) && FpCallOk(CA_DTOR_SITE, CA_DTOR);
     for (DWORD s : CA_ASK_SITES) ok = ok && Matches((const void*)(uintptr_t)s, kCaAsk, sizeof(kCaAsk));
     if (!ok) { Log("SKIP ea fix: ConformActor: a site's bytes differ (another mod or a probe build owns it): not installed"); return false; }
-    g_caSet = (DWORD*)VirtualAlloc(NULL, CA_CAP * 4, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    if (!g_caSet) { Log("FAIL ea fix: ConformActor: no memory for the live set"); return false; }
+    g_ecaSet = (DWORD*)VirtualAlloc(NULL, CA_CAP * 4, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!g_ecaSet) { Log("FAIL ea fix: ConformActor: no memory for the live set"); return false; }
     // the set hooks first: no AnimationComponent exists yet (we run before the exe's entry point)
     if (!FpRedirect(CA_CTOR_SITE, (const void*)&CaCtorHook) || !FpRedirect(CA_DTOR_SITE, (const void*)&CaDtorHook)) {
         Log("FAIL ea fix: ConformActor: cannot write the constructor / destructor call sites");
@@ -179,7 +178,6 @@ static bool ApplyConformActor(const wchar_t* ini) {
     }
     int n = 0;
     for (DWORD s : CA_ASK_SITES) n += CaPatchAsk((u8*)(uintptr_t)s);
-    g_caOn = true;
     ts3native_counters.caOn = n;
     Log("OK   ea fix: ConformActor (docs/67 §26.4): live AnimationComponent set + %d of 3 controller ask sites guarded", n);
     return true;  // keep the log open for the skip lines

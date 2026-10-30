@@ -61,16 +61,16 @@ static void TestEaCrashFixes() {
     assert(k.version == 141);
 
     // ---- ConformActor ----
-    const DWORD rd0 = g_caRdLo, rd1 = g_caRdHi, tx0 = g_caTxLo, tx1 = g_caTxHi;
-    g_caRdLo = (DWORD)(uintptr_t)g_eaVts, g_caRdHi = g_caRdLo + sizeof(g_eaVts);
-    g_caTxLo = 0x10000, g_caTxHi = 0xFFFF0000;
+    const DWORD rd0 = g_ecaRdLo, rd1 = g_ecaRdHi, tx0 = g_ecaTxLo, tx1 = g_ecaTxHi;
+    g_ecaRdLo = (DWORD)(uintptr_t)g_eaVts, g_ecaRdHi = g_ecaRdLo + sizeof(g_eaVts);
+    g_ecaTxLo = 0x10000, g_ecaTxHi = 0xFFFF0000;
     g_eaVts[0][4] = g_eaVts[1][4] = (DWORD)(uintptr_t)&EaFakeAsk;
     g_eaVts[2][4] = 0x10;
-    const CaCtorFn ctor0 = g_caCtor;
-    const CaDtorFn dtor0 = g_caDtor;
-    g_caCtor = &EaFakeCtor, g_caDtor = &EaFakeDtor;
-    if (!g_caSet) g_caSet = (DWORD*)VirtualAlloc(NULL, CA_CAP * 4, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    assert(g_caSet && !g_caLive);
+    const CaCtorFn ctor0 = g_ecaCtor;
+    const CaDtorFn dtor0 = g_ecaDtor;
+    g_ecaCtor = &EaFakeCtor, g_ecaDtor = &EaFakeDtor;
+    if (!g_ecaSet) g_ecaSet = (DWORD*)VirtualAlloc(NULL, CA_CAP * 4, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    assert(g_ecaSet && !g_ecaLive);
     memset(k.caSkip, 0, sizeof(k.caSkip)), k.caOther = 0;
 
     alignas(8) static u8 comp[0x40], other[0x10], badSlot[0x10], ctl[0x48];
@@ -130,10 +130,10 @@ static void TestEaCrashFixes() {
     for (DWORD i = 0; i < 1000; i++) CaAdd(0x20000000 + i * 0x40);
     for (DWORD i = 0; i < 1000; i += 2) CaDel(0x20000000 + i * 0x40);
     for (DWORD i = 0; i < 1000; i++) assert(CaHas(0x20000000 + i * 0x40) == ((i & 1) == 1));
-    assert(!CaHas(0x10000008) && k.caLive == 500 && k.caMaxLive >= 500 && !g_caFull && g_caUsed < CA_CAP / 4 * 3);
-    memset(g_caSet, 0, CA_CAP * 4), g_caUsed = g_caLive = 0, k.caLive = k.caMaxLive = 0;
+    assert(!CaHas(0x10000008) && k.caLive == 500 && k.caMaxLive >= 500 && !g_ecaFull && g_ecaUsed < CA_CAP / 4 * 3);
+    memset(g_ecaSet, 0, CA_CAP * 4), g_ecaUsed = g_ecaLive = 0, k.caLive = k.caMaxLive = 0;
     memset(k.caSkip, 0, sizeof(k.caSkip)), k.caOther = 0;
-    g_caCtor = ctor0, g_caDtor = dtor0, g_caRdLo = rd0, g_caRdHi = rd1, g_caTxLo = tx0, g_caTxHi = tx1;
+    g_ecaCtor = ctor0, g_ecaDtor = dtor0, g_ecaRdLo = rd0, g_ecaRdHi = rd1, g_ecaTxLo = tx0, g_ecaTxHi = tx1;
 
     // ---- ThumbPose ----
     const TpReleaseFn rel0 = g_tpRelease;
