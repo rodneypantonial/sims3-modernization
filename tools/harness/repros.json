@@ -22900,7 +22900,7 @@
     "bug": "docs/185 §2 (I-319-3/4): ts3fixes sends the async START before the original Route.Plan runs AboutToPlanCallback, so the job plans without that plan's callback inputs, and the late SimRoutingComponent.AboutToPlanRouteCallback clears LockedDoorsDuringPlan the job just filled: a FailedBecauseDestinationPortalLocked plan then fails in place instead of the Sim walking to the locked door (DoRouteFailForDoor); may add Overwatch StuckCheck V2 counts (I-319-7)",
     "fix": "ts3fixes preplancb (RouteBackoff.cs PreCb, docs/185 §5, tuning kPrePlanCallback, default off; built 2026-10-24, not run): AboutToPlanCallback runs before the START, the job's LockedDoorsDuringPlan is put back after the original Plan's second callback emptied it. Arms A/B show today's difference, arm C (routeasync 1 + preplancb) should match arm A",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED: first run bp-preplancb-order (night-1024-new, 2026-10-24) invalid, all 6 visits queued:false: autonomous VisitLot fails Lot.CommonVisitTest (Wogan already on an autonomous visit, Johnny going home from one: visit-frequency / LastVisitedSomeone gates); visits now autonomous: false (player-directed, cancels their own queued autonomy) and stepsRequire fails the job unless all 6 queue (docs/185 §6.1). Second run (verify-preplancb-order, 2026-10-25) still 0 of 6 (2026-10-25 00:xx): Def_TestFailed 'This is a private residence. Please use the Electronic Gate to ring the household.' = the home is a celebrity lot (Electronic Gate), CanVisitCelebrityLot needs liking > 25 with an adult at home: modify_relationship setup steps added (docs/185 §6.2). Third run (2026-10-25 01:39) 5 of 6 queued: arm C second visitor (Johnny) refused by the same gate 30 s after Wogan passed it (no adult at home with liking > 25 at that moment, or his liking fell); liking re-set before arm C, the queue requires preplancb_doors_restored >= 1 (the order case: a locked-door list the late callback cleared, put back) (docs/185 §6.3). Built from bp-door-lock (same @door root and lock type). Visitor townies Wogan Hemlock and Johnny Jones plan into the active household's home from their own visit task (own START when routeasync is 1). Arm A routeasync 0 (every plan sync, vanilla order), arm B routeasync 1. Watch each visitor after the visit: walks to the locked door and shows the locked-door reaction (vanilla) vs fails where it stands. If they never plan into the locked room, send them with sim_visit_lot how visit or pick the door with @door from a Sim standing inside. Fourth run (2026-10-25 07:30) 3 of 6: both first visits reached the home (both on Air Spray 30 s later), so the swap visits were refused without a tooltip (visitor already on the lot), and arm C's second visit hit the gate again: visitors are sent home before the swap pass and before arm C, the household's other adult (Lala) gets the same liking, and stepsRequire counts per arm (step tally visit_a / visit_b / visit_c, each >= 1 queued: every arm planned at least one visit into the locked home) (docs/185 §6.4).",
+    "note": "UNVERIFIED: first run bp-preplancb-order (night-1024-new, 2026-10-24) invalid, all 6 visits queued:false: autonomous VisitLot fails Lot.CommonVisitTest (Wogan already on an autonomous visit, Johnny going home from one: visit-frequency / LastVisitedSomeone gates); visits now autonomous: false (player-directed, cancels their own queued autonomy) and stepsRequire fails the job unless all 6 queue (docs/185 §6.1). Second run (verify-preplancb-order, 2026-10-25) still 0 of 6 (2026-10-25 00:xx): Def_TestFailed 'This is a private residence. Please use the Electronic Gate to ring the household.' = the home is a celebrity lot (Electronic Gate), CanVisitCelebrityLot needs liking > 25 with an adult at home: modify_relationship setup steps added (docs/185 §6.2). Third run (2026-10-25 01:39) 5 of 6 queued: arm C second visitor (Johnny) refused by the same gate 30 s after Wogan passed it (no adult at home with liking > 25 at that moment, or his liking fell); liking re-set before arm C, the queue requires preplancb_doors_restored >= 1 (the order case: a locked-door list the late callback cleared, put back) (docs/185 §6.3). Built from bp-door-lock (same @door root and lock type). Visitor townies Wogan Hemlock and Johnny Jones plan into the active household's home from their own visit task (own START when routeasync is 1). Arm A routeasync 0 (every plan sync, vanilla order), arm B routeasync 1. Watch each visitor after the visit: walks to the locked door and shows the locked-door reaction (vanilla) vs fails where it stands. If they never plan into the locked room, send them with sim_visit_lot how visit or pick the door with @door from a Sim standing inside. Fourth run (2026-10-25 07:30) 3 of 6: both first visits reached the home (both on Air Spray 30 s later), so the swap visits were refused without a tooltip (visitor already on the lot), and arm C's second visit hit the gate again: visitors are sent home before the swap pass and before arm C, the household's other adult (Lala) gets the same liking, and stepsRequire counts per arm (step tally visit_a / visit_b / visit_c, each >= 1 queued: every arm planned at least one visit into the locked home) (docs/185 §6.4). Fifth run (verify-preplancb-order 2026-10-25 13:47) PASS with arm C unread: no sim_details after arm C or the swap visits; every visit now has a sim_details step tallied detail_a/b/c and stepsRequire needs detail_c.in_world>=2 (both arm C outcomes recorded) (docs/185 §6.5).",
     "steps": [
       {
         "cmd": "reflect_call",
@@ -22979,7 +22979,8 @@
         },
         "waitS": 1,
         "optional": true,
-        "note": "position / current interaction after the failure"
+        "note": "position / current interaction after the failure; arm A outcome (docs/185 §6.5: lot + queue = walked to the door or failed in place)",
+        "tally": "detail_a"
       },
       {
         "cmd": "native_set",
@@ -23006,7 +23007,9 @@
           "sim": "Johnny Jones"
         },
         "waitS": 1,
-        "optional": true
+        "optional": true,
+        "tally": "detail_b",
+        "note": "arm B outcome (docs/185 §6.5: lot + queue = walked to the door or failed in place)"
       },
       {
         "cmd": "sim_go_home",
@@ -23038,6 +23041,16 @@
         "tally": "visit_b"
       },
       {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 1,
+        "optional": true,
+        "tally": "detail_b",
+        "note": "arm B outcome after the visit (docs/185 §6.5: lot + queue = walked to the locked door or failed in place; stepsRequire needs it for arm C)"
+      },
+      {
         "cmd": "native_set",
         "args": {
           "routeasync": 0
@@ -23054,6 +23067,16 @@
         "waitS": 30,
         "note": "swap: Johnny in arm A",
         "tally": "visit_a"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Johnny Jones"
+        },
+        "waitS": 1,
+        "optional": true,
+        "tally": "detail_a",
+        "note": "arm A outcome after the visit (docs/185 §6.5: lot + queue = walked to the locked door or failed in place; stepsRequire needs it for arm C)"
       },
       {
         "cmd": "native_set",
@@ -23141,6 +23164,16 @@
         "tally": "visit_c"
       },
       {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 1,
+        "optional": true,
+        "tally": "detail_c",
+        "note": "arm C outcome after the visit (docs/185 §6.5: lot + queue = walked to the locked door or failed in place; stepsRequire needs it for arm C)"
+      },
+      {
         "cmd": "sim_visit_lot",
         "args": {
           "sim": "Johnny Jones",
@@ -23150,6 +23183,16 @@
         "waitS": 30,
         "note": "arm C, second visitor",
         "tally": "visit_c"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "Johnny Jones"
+        },
+        "waitS": 1,
+        "optional": true,
+        "tally": "detail_c",
+        "note": "arm C outcome after the visit (docs/185 §6.5: lot + queue = walked to the locked door or failed in place; stepsRequire needs it for arm C)"
       },
       {
         "cmd": "patches",
@@ -23207,7 +23250,7 @@
       "routeasync",
       "preplancb"
     ],
-    "stepsRequire": "visit_a.queued>=1,visit_b.queued>=1,visit_c.queued>=1"
+    "stepsRequire": "visit_a.queued>=1,visit_b.queued>=1,visit_c.queued>=1,detail_c.in_world>=2"
   },
   {
     "id": "owprobeplans-stuckcheck-ab",
@@ -38363,7 +38406,7 @@
     "bug": "docs/196 §2.1 / docs/202 §3.5: every route plan of a townie the player cannot see still runs a world A* (and a route job that holds +0x918 for visible Sims too); cross-lot plans of unseen Sims cost 200 ms to seconds",
     "fix": "ts3fixes unseenfbpre (UnseenFallback.cs UfPre, docs/202 §3.5 D): an unseen townie's own walk to an unseen outdoor goal on another lot (RoutingComponent.RouteTo* helpers only) plans nothing: same flood colour (ts3native colour query) + cached SafeSpot verdicts, walk-time hold in its own task, placed at the goal, short plan from there",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims walk to the farthest community lot (start seen: D refuses), then each loop they get Sit on a bench of far2 (the community lot farthest from both the household and far): own-task RouteToSlot plans of unseen Sims with both ends unseen. crowd_do takes the first object (named first, outdoor first) whose menu offers one of the interactions, else any object on the lot (2026-10-27: far2 differs per run, Recurve Strand had no Bench, Pleasant Rest Graveyard none either). Needs ts3native built from feature/unseenfb-d (colour codes 7-9; older builds answer unknown = D never acts). 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3).",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims walk to the farthest community lot (start seen: D refuses), then each loop they get Sit on a bench of far2 (the community lot farthest from both the household and far): own-task RouteToSlot plans of unseen Sims with both ends unseen. crowd_do takes the first object (named first, outdoor first) whose menu offers one of the interactions, else any object on the lot (2026-10-27: far2 differs per run, Recurve Strand had no Bench, Pleasant Rest Graveyard none either). Needs ts3native built from feature/unseenfb-d (colour codes 7-9; older builds answer unknown = D never acts). 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3). 2026-10-30 (docs/202 §3.6.5): target is a viewable object (View = ViewObjects.CreateRouteToObject + RouteToObject, the plan-then-DoRoute pair D now accepts); Sit on a bench plans in SimRoutingComponent.PlanToUnusedPart (not a D follower), so a run whose crowd_do answer says interaction Sit cannot fire D. Before 10-30 D refused every plan at gate 336 (caller read returned our own UfFollows frame).",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -38419,8 +38462,8 @@
           "setup": false,
           "args": {
             "lot": "farobj",
-            "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
-            "interaction": "Sit|View|Admire|Swing|Read"
+            "object": "Sculpture|Statue|Fountain|Painting|Art",
+            "interaction": "View|Sit|Admire|Swing|Read"
           },
           "waitS": 30,
           "note": "fire: unseen own-task RouteToSlot plans far -> far2",
@@ -38654,7 +38697,7 @@
     "bug": "docs/202 §3.7: a D walk-time hold keeps an unseen Sim standing in the same interaction for up to 2 sim-hours; no stuck detector (NRaas Overwatch V1 Unroutable / Stationary, V2, ErrorTrap, EA stuck check, our watchdog / watchdogidle, harness stuck rule) may reset it or call it stuck for that",
     "fix": "ts3fixes unseenfbpre: holds run in the Sim's own interaction (no plan, no pushed interaction) and are listed in AppDomain ts3fixes.unseenfb.holding; watchdog / watchdogidle and the harness stuck rule (sims_activity in_transit) skip listed Sims; hold capped at 2 sim-hours (< Overwatch V1 pass spacing)",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. Needs NRaas Overwatch installed (Stuck Check V1 + V2 on), ts3native built from feature/unseenfb-d. far -> far2 holds are long (distance x 1.3 / 2.5 m per sim-minute, cap 120 sim-minutes): two Overwatch passes are forced inside the holds (reflect_call NRaas.Overwatch.OnTimer); our watchdog's 10 sim-minute checks run on their own. 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3).",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. Needs NRaas Overwatch installed (Stuck Check V1 + V2 on), ts3native built from feature/unseenfb-d. far -> far2 holds are long (distance x 1.3 / 2.5 m per sim-minute, cap 120 sim-minutes): two Overwatch passes are forced inside the holds (reflect_call NRaas.Overwatch.OnTimer); our watchdog's 10 sim-minute checks run on their own. 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3). 2026-10-30 (docs/202 §3.6.5): target is a viewable object (View = ViewObjects.CreateRouteToObject + RouteToObject, the plan-then-DoRoute pair D now accepts); Sit on a bench plans in SimRoutingComponent.PlanToUnusedPart (not a D follower), so a run whose crowd_do answer says interaction Sit cannot fire D. Before 10-30 D refused every plan at gate 336 (caller read returned our own UfFollows frame).",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -38697,8 +38740,8 @@
         "cmd": "crowd_do",
         "args": {
           "lot": "farobj",
-          "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
-          "interaction": "Sit|View|Admire|Swing|Read"
+          "object": "Sculpture|Statue|Fountain|Painting|Art",
+          "interaction": "View|Sit|Admire|Swing|Read"
         },
         "waitS": 20,
         "note": "holds start (both ends unseen)"
@@ -38739,7 +38782,7 @@
     "bug": "docs/202 §3.6: a townie walking from far away to a spot the player watches plans the whole cross-town route (world A*, a route job holding +0x918) although only the last part is visible",
     "fix": "ts3fixes unseenfbarrive (UnseenFallback.cs UfArrive, docs/202 §3.6): hold for the hidden leg, place at the first unseen street point H from the goal towards the Sim (same flood colour as start and goal), real plan H -> goal walked in view",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims at the farthest community lot (unseen) each loop get Sit (or another slot / radial-range interaction) on an outdoor object of far2 with the camera pointed at it (crowd_do look: true; far2 = camera lot = goal in view). 2026-10-27: the household lot target failed in sv-ufbd-arrive-loop (ungreeted townies get no Sit on the household chair). Needs ts3native 0.36.90 (colour codes 7-9). 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3).",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims at the farthest community lot (unseen) each loop get Sit (or another slot / radial-range interaction) on an outdoor object of far2 with the camera pointed at it (crowd_do look: true; far2 = camera lot = goal in view). 2026-10-27: the household lot target failed in sv-ufbd-arrive-loop (ungreeted townies get no Sit on the household chair). Needs ts3native 0.36.90 (colour codes 7-9). 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3). 2026-10-30 (docs/202 §3.6.5): target is a viewable object (View = ViewObjects.CreateRouteToObject + RouteToObject, the plan-then-DoRoute pair D now accepts); Sit on a bench plans in SimRoutingComponent.PlanToUnusedPart (not a D follower), so a run whose crowd_do answer says interaction Sit cannot fire D. Before 10-30 D refused every plan at gate 336 (caller read returned our own UfFollows frame).",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -38795,8 +38838,8 @@
           "setup": false,
           "args": {
             "lot": "farobj",
-            "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
-            "interaction": "Sit|View|Admire|Swing|Read",
+            "object": "Sculpture|Statue|Fountain|Painting|Art",
+            "interaction": "View|Sit|Admire|Swing|Read",
             "look": true
           },
           "waitS": 40,
@@ -38838,7 +38881,7 @@
     "bug": "docs/202 §3.6: a townie leaving the lot the player watches for a far spot plans and walks the whole cross-town route; only the first part is visible",
     "fix": "ts3fixes unseenfbleave (UnseenFallback.cs UfLeave, docs/202 §3.6): walk a normal short leg to the first unseen street point H towards the goal, then hold for the rest and place at the goal (D rules for the goal), real plan from there",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims on the household lot (in view) each loop get Sit on a bench of far2 (goal unseen, D rules: community lot without locks, outdoor). crowd_do picks the first far2 object offering one of the interactions (outdoor first). A missing verdict skips the first tries (unseenfbpre_no_verdict) and fills D's list from their normal plans (unseenfbpre_filled), so later loops shortcut. Needs ts3native 0.36.90. 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3).",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-26): never run. 30 spawned Sims on the household lot (in view) each loop get Sit on a bench of far2 (goal unseen, D rules: community lot without locks, outdoor). crowd_do picks the first far2 object offering one of the interactions (outdoor first). A missing verdict skips the first tries (unseenfbpre_no_verdict) and fills D's list from their normal plans (unseenfbpre_filled), so later loops shortcut. Needs ts3native 0.36.90. 2026-10-27 D rerun: far2 (Recurve Strand) had 2 objects and neither offered these: crowd_do lot 'farobj' now takes the community lots ranked as far2 (far excluded), outdoor objects only, the first lot with one that offers an interaction (docs/202 §3.6.3). 2026-10-30 (docs/202 §3.6.5): target is a viewable object (View = ViewObjects.CreateRouteToObject + RouteToObject, the plan-then-DoRoute pair D now accepts); Sit on a bench plans in SimRoutingComponent.PlanToUnusedPart (not a D follower), so a run whose crowd_do answer says interaction Sit cannot fire D. Before 10-30 D refused every plan at gate 336 (caller read returned our own UfFollows frame).",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -38894,8 +38937,8 @@
           "setup": false,
           "args": {
             "lot": "farobj",
-            "object": "Bench|Chair|Seat|Picnic|Swing|Sculpture|Painting",
-            "interaction": "Sit|View|Admire|Swing|Read"
+            "object": "Sculpture|Statue|Fountain|Painting|Art",
+            "interaction": "View|Sit|Admire|Swing|Read"
           },
           "waitS": 60,
           "note": "fire: starts in view, goal unseen",
@@ -40611,5 +40654,1181 @@
         }
       }
     ]
+  },
+  {
+    "id": "ea-conform-actor-destroy-loop",
+    "bug": "issue #98 / docs/67 §26 (crash V, same site as crash I §11): an Animation/ConformToRouteController in a route-follow body's list keeps its actor (an AnimationComponent +8) raw at +0x1C; the actor is destroyed while the controller is still listed and 0x84EA00 (also 0x849570, 0x853500) calls [[actor]+0x10] through freed memory",
+    "fix": "ts3native 0.36.121 [EaCrashFixes] ConformActor=1 (eafix.cpp, docs/67 §26.4, counters v141 ca*): live AnimationComponent set from the ctor/dtor call sites; a destroyed, null or freed actor gets the game's own 'controller done' answer",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. Mass destroy of walking Sims, three rounds, ultra speed so route jobs and follow ticks run around the destroys. The contributor's trigger (Free Vacation pickup) has no agent action; remove_sims is the nearest destroy of many routing Sims at once. Run with ConformActor=0 and =1 in separate jobs (ini switch only); kill_sim pick routing adds a second destroy path (as rare-death-walk).",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20,
+        "note": "round 1: 8 townies near the active lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 4,
+        "note": "everyone walks: route-follow bodies with live controllers"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15,
+        "note": "all spawned Sims destroyed at once while they walk (as FreeVacationPickupSituation.Dispose destroys six)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20,
+        "note": "round 2: 8 townies near the active lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 4,
+        "note": "everyone walks: route-follow bodies with live controllers"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15,
+        "note": "all spawned Sims destroyed at once while they walk (as FreeVacationPickupSituation.Dispose destroys six)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20,
+        "note": "round 3: 8 townies near the active lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 4,
+        "note": "everyone walks: route-follow bodies with live controllers"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15,
+        "note": "all spawned Sims destroyed at once while they walk (as FreeVacationPickupSituation.Dispose destroys six)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home"
+        },
+        "waitS": 4
+      },
+      {
+        "cmd": "kill_sim",
+        "args": {
+          "pick": "routing"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "no crash in either arm; with ConformActor=1: caOn 3, caLive rises and falls with the spawns, caSkip[1] counts controllers of destroyed Sims (0 is possible: the race may not fire), log lines 'ea fix: ConformActor ... skipped' name them; caOther shows how many asks go to other actor types"
+  },
+  {
+    "id": "ea-thumb-pose-pack-loop",
+    "bug": "issue #99 / docs/67 §27 (crash W): the Sim thumbnail render 0xD59C10 branch (a) releases its reference to the pose's owner (0x7460F0 at 0xD5B77A) before the source pose is evaluated (0xD5B86F); a free of the owner in between (pack-up / outfit uncache on the sim thread) leaves a released pose (read fault at 0x54E79A)",
+    "fix": "ts3native 0.36.121 [EaCrashFixes] ThumbPose=1 (eafix.cpp, docs/67 §27.5, counters v141 tp*): the reference is kept until after the evaluation",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. The contributor's trigger (GenerateCrossWorldThumbnail(force) during his pack-up, then dispose and outfit uncache) has no agent action; this loop runs household thumbnails while spawned Sims are destroyed. tpHeld > 0 proves branch (a) ran; tpLastRef > 0 counts renders where ours was the last reference (the game would have read a released owner).",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 15,
+        "note": "round 1"
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 2,
+          "household": true,
+          "maxS": 10
+        },
+        "waitS": 2,
+        "note": "Sim thumbnails render on the main thread (0xD59C10) while the next step destroys Sims and uncaches their outfits"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 15,
+        "note": "round 2"
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 2,
+          "household": true,
+          "maxS": 10
+        },
+        "waitS": 2,
+        "note": "Sim thumbnails render on the main thread (0xD59C10) while the next step destroys Sims and uncaches their outfits"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 15,
+        "note": "round 3"
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "lots": 2,
+          "household": true,
+          "maxS": 10
+        },
+        "waitS": 2,
+        "note": "Sim thumbnails render on the main thread (0xD59C10) while the next step destroys Sims and uncaches their outfits"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 15
+      },
+      {
+        "cmd": "thumbnails",
+        "args": {
+          "status": true
+        },
+        "waitS": 0,
+        "optional": true
+      }
+    ],
+    "expect": "no crash in either arm; with ThumbPose=1: tpOn 1, tpHeld > 0 when branch (a) ran, tpNoSlot 0"
+  },
+  {
+    "id": "bp-ageup-outfits-check",
+    "bug": "issue #100: a failed or cancelled age-up (SimBuilderTask.Simulate catch-all, then FinishOutfitSwap with empty NewOutfits) wipes every outfit of the description",
+    "fix": "ts3fixes EaFixes.cs: ageupkeepoutfits (default off), docs/205",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-30). Stress-labelled and destructive with the switch off: \"abort\" starts and at once stops the age-up builder of one householder townie without a Sim object (the AgingManager.CancelAgingAlarmsForSim path), so EA wipes that townie's outfits. Run off first, then on with a second townie (abort picks the first that still has outfits).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupkeepoutfits": false
+        },
+        "note": "applied log lists SimBuilderTask.FinishOutfitSwap: ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "empty"
+          ]
+        },
+        "note": "descriptions with no Naked and no Everyday outfit before (save state)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "abort"
+          ]
+        },
+        "note": "off: names the townie and its outfit count"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: outfits 0 (EA wiped them), age unchanged",
+        "waitS": 5
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "abort"
+          ]
+        },
+        "note": "on: another townie"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: outfits = the count before, age unchanged; ageupkeepoutfits_kept +1, ts3native.log line \"ageupkeepoutfits: ... OperationCanceledException\"",
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "empty"
+          ]
+        },
+        "note": "the off-arm townie now listed (+1 vs before)"
+      }
+    ]
+  },
+  {
+    "id": "bp-deadrefs-check",
+    "bug": "issue #91: EA holders keep disposed SimDescriptions and destroyed Sims (Relationship.Get(d) re-adds a key for an invalid d, AgingManager states and alarms, LookAtManager react times, coworkers, topics, fish, Sim fields, passengers, horseshoe)",
+    "fix": "ts3fixes DeadRefs.cs: deadrefguards, deadrefsweep (default off), docs/205",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-30). relget/aging use a made-up never-valid SimDescription (its relationship key removed again). sweep runs the hourly spread pass at once; read deadrefsweep_* counters after ~20 s. Natural leftovers need a long save: on a fresh save the counts may be 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "deadrefguards": false,
+          "deadrefsweep": false
+        },
+        "note": "applied log lists Relationship.Get and AgingManager.IsAgingStateValid: ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "relget"
+          ]
+        },
+        "note": "off: key added True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "aging"
+          ]
+        },
+        "note": "off: valid True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "gone entries per holder before, and safe"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "deadrefguards": true,
+          "deadrefsweep": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "relget"
+          ]
+        },
+        "note": "on: key added False, deadrefguards_relget +1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "aging"
+          ]
+        },
+        "note": "on: valid False, deadrefguards_aging +1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "on: started True (safe)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "after the pass: every gone count 0; deadrefsweep_passes +1, deadrefsweep_max_slice_us <= ~3000, deadrefsweep_refused 0",
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "savepass"
+          ]
+        },
+        "note": "on: -0 of each (the spread pass took them), us small; deadrefsweep_max_save_us"
+      }
+    ]
+  },
+  {
+    "id": "bp-deadrefs-saves",
+    "bug": "issues #91 / #100: save-path changes (deadrefsweep removes holder entries before and between saves; ageupkeepoutfits keeps outfits) need the save test matrix",
+    "fix": "ts3fixes DeadRefs.cs deadrefguards + deadrefsweep, EaFixes.cs ageupkeepoutfits (default off), docs/205",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-30). Save matrix cases for a save-data change, all with the three switches on: new save, overwrite twice (same name), back-to-back, unpaused at speed 3 (ultra; build-mode saves are not a player path: realism rule), then reload the first save in the same session and play 60 s. The byte-identical matrix case does not apply (the fix changes save data by design).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupkeepoutfits": true,
+          "deadrefguards": true,
+          "deadrefsweep": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "before: gone entries per holder"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "waitS": 30,
+        "note": "spread pass now"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "after the pass: 0 gone, safe"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-1"
+        },
+        "waitS": 30,
+        "note": "new save; deadrefsweep_max_save_us small, deadrefsweep_refused 0"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-1"
+        },
+        "waitS": 30,
+        "note": "overwrite 1 (.backup = the previous file)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-1"
+        },
+        "waitS": 30,
+        "note": "overwrite 2"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-2"
+        },
+        "waitS": 5,
+        "note": "back-to-back: right after the previous save returns"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-2"
+        },
+        "waitS": 30,
+        "note": "back-to-back 2"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-3"
+        },
+        "waitS": 30,
+        "note": "unpaused at speed 3 (ultra)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "DeadRefs-BP-1.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "DeadRefs-BP-1.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload the first save in this session (switches stay on: AppDomain data)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "waitS": 5,
+        "note": "right after load: \"safe\" or refused; no pass acted before Fixup (deadrefsweep_refused may rise, relkeys unchanged)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "60 s play after reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "after 60 s: households intact, safe"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-5"
+        },
+        "waitS": 30,
+        "note": "save after reload"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 3
+    },
+    "expect": "every save returns ok within 120 s; no ScriptError or ErrorTrap reset that a switches-off run of the same steps does not have; the reload keeps every household and relationship count of the active household; DeadRefs-BP-5 loads clean (second load, by hand or the travel job)",
+    "switches": [
+      "ageupkeepoutfits",
+      "deadrefguards",
+      "deadrefsweep"
+    ]
+  },
+  {
+    "id": "bp-multigen-build",
+    "bug": "No multi-generation test save exists for the aggressive save cleanup (docs/14 §8): needs dead Sims in graves (some in the mausoleum), aged-up children, memories and a few sim days of story",
+    "fix": "test save builder for ts3fixes savecleanupaggressive (SaveCleanupSpread.cs)",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (built 2026-10-30, never run). Builds the scratch save MultiGen-Test-BP from Baseline-BP (Baseline-BP itself is never overwritten). Elders are made friends of the active Sim before they die so EA keeps their graves (GrimReaperSituation: significant relationship -> AddGraveToRandomMausoleum, else the grave is destroyed). Steps marked optional may fail on some households (pregnancy needs a female YA/adult with a partner). Run the cleanup switches off.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "savecleanup": false,
+          "savecleanupaggressive": false
+        },
+        "waitS": 90,
+        "note": "let load-time relationship and MiniSim churn settle (bp-save-cleanup note)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "baseline counts"
+      },
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": true,
+          "lifespan": "short"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "make_sim",
+        "args": {
+          "age": "Child"
+        },
+        "waitS": 10,
+        "optional": true,
+        "note": "joins the active household when the active Sim is at home"
+      },
+      {
+        "cmd": "make_sim",
+        "args": {
+          "age": "Elder"
+        },
+        "waitS": 10,
+        "optional": true
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "child",
+          "count": 3,
+          "townies": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:1"
+        },
+        "waitS": 40,
+        "optional": true,
+        "note": "child -> teen: grow-up memory with a picture for selectable Sims"
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:2"
+        },
+        "waitS": 40,
+        "optional": true
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:1"
+        },
+        "waitS": 40,
+        "optional": true,
+        "note": "teen -> young adult"
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "elder",
+          "count": 5
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
+          "sim": "active",
+          "other": "picked:1",
+          "state": "Friend",
+          "liking": 40
+        },
+        "optional": true
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
+          "sim": "active",
+          "other": "picked:2",
+          "state": "Friend",
+          "liking": 40
+        },
+        "optional": true
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
+          "sim": "active",
+          "other": "picked:3",
+          "state": "Acquaintance",
+          "liking": 10
+        },
+        "optional": true
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:1",
+          "confirm_elder_death": true
+        },
+        "waitS": 90,
+        "optional": true,
+        "note": "old-age death (GrimReaper situation)"
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:2",
+          "confirm_elder_death": true
+        },
+        "waitS": 90,
+        "optional": true
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:3",
+          "confirm_elder_death": true
+        },
+        "waitS": 90,
+        "optional": true
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:4",
+          "confirm_elder_death": true
+        },
+        "waitS": 90,
+        "optional": true
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:5",
+          "confirm_elder_death": true
+        },
+        "waitS": 90,
+        "optional": true
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "args": {
+          "sim": "active",
+          "to": "birth"
+        },
+        "waitS": 60,
+        "optional": true,
+        "note": "birth in the active household"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 300,
+        "note": "a few sim days of story progression, deaths finish, graves move"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "expect buried > 0 and (cleanable or outfits) > 0; record the line in the job notes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-Test-BP"
+        },
+        "waitS": 60
+      }
+    ],
+    "watch": {
+      "seconds": 60
+    },
+    "expect": "every non-optional step ok; final count shows buried >= 3 and removable outfits > 0; MultiGen-Test-BP saved; no ScriptError",
+    "switches": []
+  },
+  {
+    "id": "bp-multigen-aggr",
+    "bug": "Long multi-generation saves keep memory pictures of former household members, per-Sim histories, outfits of the dead, buried Sims nobody is tied to and quiet friend-level NPC pairs (docs/09 §4b, docs/14 §8)",
+    "fix": "ts3fixes savecleanupaggressive (kSaveCleanupAggressive, off): SaveCleanupSpread.cs, ~2 ms slices",
+    "save": "MultiGen-Test-BP",
+    "note": "UNVERIFIED (built 2026-10-30, never run). Save MultiGen-Test-BP comes from repro bp-multigen-build. MultiGen-BP-off is the size reference (same game state, cleanup off); compare with node tools/harness/save-stats.ts MultiGen-BP-off MultiGen-BP-aggr. Read savecleanup_spread_max_slice_us (spread rule ~2 ms) and judge hitches with tools/harness/hitch-ab.ts. With NRaas Overwatch loaded the pass skips the cleanse part (savecleanupaggressive_cleanse_overwatch +1); the \"cleanse\" check runs it once anyway, on this scratch save only.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "savecleanup": false,
+          "savecleanupaggressive": false
+        },
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-off"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savecleanupaggressive": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 90,
+        "note": "spread pass: read savecleanup_spread_* and savecleanupaggressive_* counters after it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "npc pictures <= keep x Sims, read-book entries 0 for dead / outside the household, removable outfits 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "cleanse"
+          ]
+        },
+        "waitS": 5,
+        "note": "cleanable graves gone (test check)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 60,
+        "note": "second pass removes about 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-aggr"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-aggr"
+        },
+        "waitS": 60,
+        "note": "overwrite"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-aggr2"
+        },
+        "waitS": 60,
+        "note": "unpaused save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "MultiGen-BP-aggr.sims3",
+          "reload": true
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "waitS": 5,
+        "note": "after reload: counts equal the pre-save line (households, sims unchanged except disposed dead)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120,
+        "note": "play on: ghosts at night, no ScriptError"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-aggr4"
+        },
+        "waitS": 60
+      }
+    ],
+    "watch": {
+      "seconds": 120
+    },
+    "expect": "pass finishes (savecleanup_spread_passes +1, _refused 0), max slice <= ~3000 us, second pass ~0; every save ok within 120 s; reload reaches live mode with the active household intact; MultiGen-BP-aggr smaller than MultiGen-BP-off; no ScriptError, no ErrorTrap reset that the off arm does not have",
+    "switches": [
+      "savecleanup",
+      "savecleanupaggressive"
+    ]
+  },
+  {
+    "id": "bp-multigen-rotation",
+    "bug": "Rotation play: households the player plays in turn count as \"outside the active household\" and would get the aggressive save cleanup (docs/14 §8.6)",
+    "fix": "ts3fixes PlayedHouseholds.cs: persisted played-household set, lighter tier within kPlayedGenerations",
+    "save": "MultiGen-Test-BP",
+    "note": "UNVERIFIED (built 2026-10-30, never run). switch_household @other / @previous rotates through two households; the played set must survive a save and reload: it is read back from the sidecar file (Documents/Electronic Arts/The Sims 3/ts3native/played/<save>.txt, native played.cpp), never from the save. Every cleanup action logs \"savecleanup: <part> tier=... hh=... played=... gen=... near=...\" in ts3native.log; the queue fails any tier=aggr line with near=1.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "savecleanup": false,
+          "savecleanupaggressive": false
+        },
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "played households 1 (the loaded active one) unless the save already holds a set"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@other"
+        },
+        "waitS": 30,
+        "note": "Edit Town \"Change Active Household\": kHouseholdSelected adds it (played_households_added +1)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@previous"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "played households 2"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-rot"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "MultiGen-BP-rot.sims3",
+          "reload": true
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "waitS": 5,
+        "note": "after reload: still played households 2 (persisted), log line \"savecleanup: played households 2 at load\""
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savecleanupaggressive": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 90,
+        "note": "savecleanupaggressive_played_skipped > 0 when the other household has quiet friends, history or graves; no tier=aggr line with near=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "cleanse"
+          ]
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-rot2"
+        },
+        "waitS": 60
+      }
+    ],
+    "watch": {
+      "seconds": 60
+    },
+    "expect": "played households 2 before and after the reload; pass finishes; no ts3native.log line with tier=aggr and near=1; saves ok; no ScriptError",
+    "switches": [
+      "savecleanup",
+      "savecleanupaggressive"
+    ]
+  },
+  {
+    "id": "save-reload-menu",
+    "bug": "docs/204: does unloading the world to the main menu and loading the same save in the same process give back address space (largest free block, commit) like a full restart?",
+    "fix": "measuring only (docs/204 §2, agent main_menu; the full measurement is queue tools/harness/queues/save-reload-memory.json via save-reload.ts)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. Short direct version of save-reload.ts (no play phase): marks sr-pre, saves to the scratch SaveReload-Repro (new file, the Baseline is never written), mark sr-save, main_menu (EA Quit to Main Menu without the dialog), load_save SaveReload-Repro from the menu, mark sr-reload. Realism: natural (Save As, Quit to Main Menu, Load Game). Read: node tools/mem-report.ts report --log <job ts3native.log> (events: mark ev=sr-pre / sr-save / sr-reload).",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[MemDiag] / [UserDiag] up after the world load"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "sr-pre"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SaveReload-Repro"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "sr-save"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "world unload to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "SaveReload-Repro.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "in-process load of the same save"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "sr-reload"
+        },
+        "waitS": 15
+      }
+    ],
+    "expect": "saves, unloads and loads back into live mode; diag: mem marks sr-pre, sr-save, sr-reload (sr-reload largest free vs sr-pre = what the in-process reload gives back)"
   }
 ]

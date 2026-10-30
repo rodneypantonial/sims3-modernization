@@ -191,14 +191,18 @@ namespace Ts3Fixes
 
         // first managed frame above the route funnels and our hooks ("FullType.Method"), as routesrc reads it; Lot.PlanToLot(Ex)
         // is skipped too, so RoutingComponent.RouteToLot (plans through Lot.PlanToLot) is seen as the caller
-        static string UfCaller()
+        static string UfCaller(out string above)
         {
+            above = null;
             for (int i = 1; i < 32; i++)
             {
                 System.Reflection.MethodBase m = new System.Diagnostics.StackFrame(i, false).GetMethod();
                 if (m == null) return null;
                 string ft = m.DeclaringType != null ? m.DeclaringType.FullName : null;
-                if (!RouteSrcCore.IsPassThrough(ft, m.Name) && !UfPreCore.PlanToLotFrame(ft, m.Name)) return ft + "." + m.Name;
+                if (RouteSrcCore.IsPassThrough(ft, m.Name) || UfPreCore.PlanToLotFrame(ft, m.Name) || UfPreCore.OwnFrame(ft, m.Name)) continue;
+                System.Reflection.MethodBase n = new System.Diagnostics.StackFrame(i + 1, false).GetMethod();
+                if (n != null) above = (n.DeclaringType != null ? n.DeclaringType.FullName : null) + "." + n.Name;
+                return ft + "." + m.Name;
             }
             return null;
         }
@@ -208,8 +212,8 @@ namespace Ts3Fixes
         // would reach
         static bool UfFollows()
         {
-            string f = UfCaller();
-            if (UfPreCore.FollowsRoute(f)) return true;
+            string above, f = UfCaller(out above);
+            if (UfPreCore.FollowsRoute(f, above)) return true;
             var d = AppDomain.CurrentDomain.GetData("ts3fixes.unseenfb.callers") as System.Collections.Generic.Dictionary<string, int>;
             if (d == null) { d = new System.Collections.Generic.Dictionary<string, int>(); AppDomain.CurrentDomain.SetData("ts3fixes.unseenfb.callers", d); }
             int n;

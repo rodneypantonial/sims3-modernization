@@ -825,6 +825,27 @@ Verdict: **open. No ts3native mechanism found that frees that actor or keeps it 
 
 How to read them: if `A == [esi+0x124]` and `A` is a Sim the pickup destroyed while its body still updates, EA's agent outlived its owner (then check the log for our destroy gate waiting on that id). If `A` is in the `+0xB4` array, another actor of this Sim's route was destroyed under it (EA's raw pointer). A ts3fixes shortcut, teleport or reset of that Sim in the same seconds points at ts3fixes.
 
+### 26.4 Fix: `[EaCrashFixes] ConformActor` (0.36.121, eafix.cpp, counters v141 `ca*`, off by default; ledger docs/51 §394)
+
+Rule: EA's bug or not, we fix it. What the actor is, and what the call asks [verified disassembly, 2026-10-30]:
+
+| | |
+|---|---|
+| Actor type | `[body+0x124]` is the owner's **AnimationComponent `+8` interface**: the agent step `0x956850` looks up component bit `[0x11DC484]` (`g_CompBit_Animation`, `0x935770`), adds 8 (`0x956A2C`) and passes it as argument 2 of the `AnimatedSimBody` constructor `0x84EFF0` (stored at `0x84F0FC`). Interface vtable `0x10433EC`; the component's ctor is `0x93E5C0` (only caller `0x93F90D`, the descriptor ctor `0x93F900`), its destructor `0x941CD0` (only caller the deleting dtor `0x942E70` at `0x942E73`, vtable `0x104341C` slot 11). The dtor leaves `0x10433EC` at `+8`: a destroyed component still looks like one until its memory is reused. The `+0xB4` entries' type is not proven [inferred: the same interface of the walked-with object] |
+| The call | slot `+0x10` = `0x93E130`: true when the component's rig (`[comp+0x24]+0xB0`) still runs the controller's serial `[ctl+0x20]` (`0x5828B0`), else false; `ret 4` |
+| Callers | three walkers of the body's controller list, each with the same 11 bytes `mov ecx,[eax+1Ch] / mov edx,[ecx] / push eax / mov eax,[edx+10h] / call eax`: `0x84EABD` (the crash site), `0x849588` (`0x849570`: false skips the listener registration), `0x853521` (`0x853500`). In `0x84EA00` and `0x853500` false unlinks the node, unregisters the listener (`0x566590`) and releases the controller: EA's own cleanup of a finished controller |
+
+Design: the three asks become `push eax; call CaGuard; nop5` (stdcall, pops the controller like the thiscall did). `CaGuard` calls the game's slot unchanged when the actor is a live AnimationComponent (its `actor - 8` is in a live set kept by call-site hooks on `0x93F90D` and `0x942E73`; the set is filled from process start, before any object exists). Otherwise it answers false ("controller done") when the actor is NULL, when its vtable word is `0x10433EC` but the component is not live (destroyed), or when the word is unreadable (SEH), outside `.rdata` or names a slot `+0x10` outside `.text` (freed memory: `0x002B002B` in #98, 0 in crash I). Any other in-image vtable gets the game's call (another actor type; `caOther` counts them, so a run shows whether `+0xB4` holds other types). The guard writes no game state; the only read of possibly freed memory is the actor's first dword under SEH. All five sites or none (the guard without the set would call every live component dead). The set: 131072 slots (512 KB), open addressing with tombstones, rebuilt when 3/4 used, SRW lock (ctor/dtor any thread, asks on the sim thread); above 65536 live components tracking stops (`caOverflow`) and unknown actors get the game's call.
+
+Behaviour with live actors: identical (same call, same answer). With a destroyed actor: the controller is dropped by EA's own path instead of a call through freed memory. Residual risks: a freed actor whose block now holds another object with a valid vtable (not an AnimationComponent) still gets the call, as in vanilla; a controller whose actor died while it sat in the agent's swap buffer (`agent+0x68`, §11.1) is caught at the next walk after the splice back, which is where crash I faulted.
+
+| | |
+|---|---|
+| Counters (v141) | `caOn` (sites guarded, 3), `caSkip[3]` (null, destroyed AnimationComponent, bad vtable), `caOther`, `caLive`, `caMaxLive`, `caOverflow`; log `ea fix: ConformActor: controller ... skipped` for the first 8 |
+| Tests (offline) | selftest `TestEaCrashFixes`: live component -> the game's call and its answer; destroyed (dtor hook, vtable word left as EA leaves it) -> false, no call; same address re-constructed -> live again; null, released page, `0x002B002B`, 0 -> false; another type -> called; slot outside `.text` -> false; the 11 game bytes run before and after `CaPatchAsk` on an executable copy; 200,000 add/remove pairs with rebuilds, membership exact |
+| Repro | `tools/harness/repros.json` `ea-conform-actor-destroy-loop`: 8 spawned Sims walk home at ultra speed and are all removed mid-walk, three rounds, plus a `kill_sim` of a routing Sim (the Free Vacation pickup itself has no agent action). Off/on in separate jobs; on: `caSkip[1]` names destroyed actors (0 possible: the race may not fire) |
+| Conflicts | none with S3SS / S3PP / Apex (docs/68); probe builds with `/DTS3N_VCSITES2`/`5` list `0x85352A` inside the third ask: do not combine |
+
 ## 27. Crash W (issue #99, same contributor and build): the main thread's Sim thumbnail render reads a released source pose (rig `aurig`)
 
 Static only (2026-10-30): issue #99 and its comment (the ts3native crash file `crashsig-54c97f19`), capstone on the Steam exe copy and on the v0.2.3 CI `ts3native.asi`. Ledger docs/51 §392.
@@ -865,3 +886,16 @@ Verdict: **an EA-side lifetime race, not caused by a ts3native release feature**
 4. `[0x1AB3D4]` (the destination RigPose object) and whether `0x37C7D9E0` is alive.
 5. `ts3native.log`: the `crash log:` first-chance lines, the `diag: mem` lines (EA direct blocks) and the `save:` / `diag:` lines of the last minutes; his core's `SimOutfit.Uncache` log lines in the seconds before; whether S3SS, S3PP or Apex were installed.
 6. One run with EA's stock core DLLs and the same autopilot (his `IsValid` outfit drop is his only change on outfits).
+
+### 27.5 Fix: `[EaCrashFixes] ThumbPose` (0.36.121, eafix.cpp, counters v141 `tp*`, off by default; ledger docs/51 §394)
+
+Branch (a) of `0xD59C10` keeps its object in a scoped RefPtr at `F+0x28` (`F` = the render's esp after its prologue, 16-aligned) and ends that scope with `RefPtr_Release 0x7460F0` at `0xD5B77A` (release only: decrement, deleting destructor at 0; the local is not cleared and not used again) [verified]. From there to the evaluation call `0xD5B86F` every path is straight (pose pool alloc `0x5748A0`, `0x74B950` / `0x574F50` both `ret 4`, the evaluator thunk `0x54C570`), and at `0xD5B874` the stack is `F` again (`[esp+0x18]` is the loop index stored at `0xD5B8B5`, `[esp+0x6E0]` the evaluator) [verified].
+
+Design: the release call at `0xD5B77A` is retargeted to `TpDefer` (same register contract: `ecx` = the RefPtr, no stack arguments), which keeps the object in a slot keyed by thread and frame (`ecx - 0x28`) instead of releasing it. The 7-byte `mov ecx,[esp+0ACh]` at `0xD5B874` becomes `call TpAfterStub; nop2`: the stub saves every register, releases this frame's kept object through the same `0x7460F0` (same thread, a few calls later), restores the registers and runs the moved instruction (flags are dead there). Branches (b) and (c) keep nothing and are unchanged; they also hold no reference to their pose's owner, which this fix does not change (residual risk, no crash seen there). 8 slots (main and sim thread each use one); all taken = the game's order (`tpNoSlot`). Both sites or none; the release point is written first.
+
+| | |
+|---|---|
+| Counters (v141) | `tpOn`, `tpHeld` (branch (a) renders kept), `tpLastRef` (ours was the last reference at the release: the game would have evaluated a pose whose owner was already released), `tpNoSlot` |
+| Tests (offline) | selftest `TestEaCrashFixes`: last reference kept across the evaluation and freed after it, another frame releases nothing, a shared owner is released without `tpLastRef`, an empty RefPtr keeps nothing, full slots release at once; the naked stub run on a real stack (frame match, release, `ecx` = the moved load, `eax`/`ebx`/`esi`/`edi` kept); patch on dummy bytes (foreign bytes: nothing written) |
+| Repro | `tools/harness/repros.json` `ea-thumb-pose-pack-loop`: household thumbnails while 8 spawned Sims are removed, three rounds (the contributor's cross-world thumbnail during pack-up has no agent action). `tpHeld > 0` shows branch (a) ran |
+| Conflicts | none with S3SS / S3PP / Apex at `0xD5B77A` / `0xD5B874` (docs/68) |

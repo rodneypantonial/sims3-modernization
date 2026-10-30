@@ -1595,11 +1595,17 @@ rpc.exports = {
       if (c.readS32() >= 139) f.push('ufcMode', 'ufcWaitMs', 'ufcReady', 'ufcList', 'ufcPushes', 'ufcPushBad', ...n('ufcTry', 4), ...n('ufcGot', 4),
         ...n('ufcTimeout', 4), ...n('ufcFake', 4), ...n('ufcRecover', 4), ...n('ufcSeen', 4), ...n('ufcWaitUs', 4), 'ufcMaxWaitUs', 'ufcNoRoute',
         'ufcStale', ...n('ufcSpare', 7));
-      // v140 (docs/202 §3.4.2, unseenfbc.cpp): [UnseenFallback] FinishWalk holds (release reasons: finished, given up, seen, expired)
+      // v140 (docs/202 §3.4.2, unseenfbc.cpp): [UnseenFallback] FinishWalk holds (release reasons: finished, given up, seen, expired);
+      // ufcBb_<i> (0.36.117, docs/202 §3.4.4, were ufwSpare): 0 Build/Buy spans, 1 C tries while world+0x97B set, 2 tries in the 3 s tail
       if (c.readS32() >= 140) f.push('ufwMode', 'ufwReady', 'ufwFlagged', 'ufwHolds', 'ufwPlainWait', 'ufwHeldTicks', 'ufwClaims',
-        ...n('ufwRelease', 4), 'ufwMaxHeld', 'ufwFull', ...n('ufwSpare', 3));
-      // v143 [MonoFast] CallPath (docs/139 §8, mintcall.cpp); v141 / v142 are other branches' slots (zeros in its build)
-      if (c.readS32() >= 143) f.push(...n('v141Reserved', 12), ...n('v142Reserved', 12), 'mcSwitch', 'mcReady', 'mcCall', 'mcCallvirt',
+        ...n('ufwRelease', 4), 'ufwMaxHeld', 'ufwFull', ...n('ufcBb', 3));
+      // v141 (docs/67 §26.4 / §27.5, eafix.cpp): [EaCrashFixes] ConformActor (caSkip_<i>: 0 null actor, 1 destroyed, 2 bad vtable) + ThumbPose
+      if (c.readS32() >= 141) f.push('caOn', ...n('caSkip', 3), 'caOther', 'caLive', 'caMaxLive', 'caOverflow', 'tpOn', 'tpHeld', 'tpLastRef', 'tpNoSlot');
+      // v142 (docs/203 §6, ts3native.cpp RwStartWait): [RouteAsync] WorkerWait, the route worker's job-start wait
+      if (c.readS32() >= 142) f.push('rwMode', 'rwBlocked', 'rwBlockUs', 'rwSleep0', 'rwSpinExits', 'rwWaits', 'rwWakes', 'rwTimeouts',
+        'rwSignals', 'rwMaxBlockUs', 'rwWorkerCpuMs', 'rwSpare');
+      // v143 [MonoFast] CallPath (docs/139 §8, mintcall.cpp)
+      if (c.readS32() >= 143) f.push('mcSwitch', 'mcReady', 'mcCall', 'mcCallvirt',
         'mcRet', 'mcBailCall', 'mcBailCallvirt', 'mcBailRet', 'mcVerified', 'mcMismatch', 'mcVSkipped', 'mcVerifyEvery', 'mcFirstBad', ...n('mcSpare', 3));
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));

@@ -126,6 +126,15 @@ static class UnseenFbTest
         Check(!UfPreCore.FollowsRoute("Sims3.Gameplay.ObjectComponents.RoutingComponent.RouteToDynamicObjectRadiusWithCondition")
             && !UfPreCore.FollowsRoute("Sims3.Gameplay.Core.Lot.PlanToLotEx") && !UfPreCore.FollowsRoute("Sims3.Gameplay.Actors.Sim.IsPointInLotSafelyRoutable")
             && !UfPreCore.FollowsRoute(null), "plan-only and moving-target callers refused");
+        const string vo = "Sims3.Gameplay.InteractionsShared.ViewObjects.";
+        Check(UfPreCore.FollowsRoute(vo + "CreateRouteToObject", vo + "RouteToObject")
+            && UfPreCore.FollowsRoute("Sims3.Gameplay.ObjectComponents.RoutingComponent.RouteToSlot", null)
+            && !UfPreCore.FollowsRoute(vo + "CreateRouteToObject", "Sims3.Gameplay.Objects.HobbiesSkills.Trampoline+Jump.Run")
+            && !UfPreCore.FollowsRoute(vo + "CreateRouteToObject", null) && !UfPreCore.FollowsRoute(vo + "RouteToObject", vo + "Run"),
+            "ViewObjects: plan + DoRoute pair only");
+        Check(UfPreCore.OwnFrame("Ts3Fixes.Fixes", "UfFollows") && UfPreCore.OwnFrame("Ts3Fixes.Fixes", "UfCaller")
+            && !UfPreCore.OwnFrame("Ts3Fixes.Fixes", "RouteSrcNote") && !UfPreCore.OwnFrame("Sims3.Gameplay.Actors.Sim", "UfFollows")
+            && !UfPreCore.OwnFrame(null, "UfFollows"), "own Uf* frames skipped by the caller read (10-27: callers = UfFollows)");
         Check(UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.Lot", "PlanToLot") && UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.Lot", "PlanToLotEx")
             && !UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.Lot", "AddLotEntryPointDestinations") && !UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.LotManager", "PlanToLot")
             && !UfPreCore.PlanToLotFrame(null, "PlanToLot"), "RouteToLot: only Lot.PlanToLot(Ex) frames skipped");

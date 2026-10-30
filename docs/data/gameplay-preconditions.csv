@@ -15,6 +15,7 @@ play_existing,HarnessHandlers,EditTown;Map,New game family picker > Play arrow o
 ui_single_task_probe,HarnessHandlers,Any,none (harness check: queues a UI single task like the Play arrow),harness,none,handler + Sims3.UI.OneShotFunctionTask singleTask,none
 ui_single_task_result,HarnessHandlers,Any,none (harness check: result of ui_single_task_probe),harness,none,handler,none
 quit_game,HarnessHandlers,Any,Options > Quit,natural,,handler,none
+main_menu,HarnessHandlers,Live,Options > Quit to Main Menu > Quit without Saving (save_game first),natural,in a world; not in CAS / Build / Buy; no save running,handler,none
 auto_dialog,HarnessHandlers,Any,answering a popup (player clicks OK/Cancel),natural,,handler,none
 enter_live_mode,HarnessHandlers,Live;Build;Buy;EditTown;CAS,Live button / Play from Edit Town,natural,,handler + R-MODE-1,none
 reflect_call_async,HarnessHandlers,Any,none (raw script call),cheat,a raw call can do anything: label the repro by what the path does,handler,none

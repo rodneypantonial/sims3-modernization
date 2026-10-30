@@ -665,6 +665,8 @@ static int McInstall(int mode, DWORD every) {
     return mode >= 2 ? 2 : 1;
 }
 // monohost timing: put the four game entries back (true) or ours (false); not in verify mode
+#pragma warning(push)
+#pragma warning(disable : 4505)  // only monohost calls it
 static void McRestoreStock(bool stock) {
     if (g_mcVerify || MC_CTR.mcReady <= 0) return;
     DWORD* table = (DWORD*)(uintptr_t)MC_TABLE;
@@ -673,6 +675,7 @@ static void McRestoreStock(bool stock) {
     for (int i = 0; i < 4; i++) InterlockedExchange((volatile LONG*)&table[MC_OPS[i]], (LONG)(stock ? MC_EA[i] : (DWORD)(uintptr_t)kMcMine[i]));
     VirtualProtect(table, MC_NOP * 4, old, &old);
 }
+#pragma warning(pop)
 
 // ts3native.ini [MonoFast] CallPath=0 (default) | 1 fast path (in-load A/B: --ab mintcall flips mcSwitch) | 2 verify,
 // VerifyEvery=<n> (verify mode: every n-th eligible call runs both ways; default 16). true = installed (keep the log).
