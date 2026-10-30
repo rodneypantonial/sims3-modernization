@@ -2429,10 +2429,10 @@ static DWORD AfIdsCount(DWORD type, AsU64 lot, DWORD room, const AsU64* ids, int
     const DWORD* a = (const DWORD*)(uintptr_t)AfIdsAnswer(true, type, lot, room, ids, n);
     return a ? a[2] : 0;
 }
-static bool AfLwWalk2(AsLwLot& w) {  // every object of the lot in the world part: room 1 for even ids, 2 for odd
+static bool AfLwWalk2(AsLwLot& w) {  // every object of the lot in the world part, room 1: rows of room 0, 1 and -1 get every id, the host applies the room rule
     for (int i = 1; i <= 64; i++)
-        if (g_afo[i].lot == (DWORD)w.lot) g_asLwId[g_asLwUsed] = AfId(i), g_asLwRoom[g_asLwUsed++] = i % 2 ? 2 : 1, w.nWorld++;
-    return true;
+        if (g_afo[i].lot == (DWORD)w.lot) g_asLwId[g_asLwUsed] = AfId(i), g_asLwRoom[g_asLwUsed++] = 1, w.nWorld++;
+    return w.nWorld > 0;  // an empty lot: the body (the fake bodies answer an empty array or a count, the IC 0)
 }
 static void TestAutShadowCost17() {
     Ts3nAutShadow& k = ts3native_autshadow;
