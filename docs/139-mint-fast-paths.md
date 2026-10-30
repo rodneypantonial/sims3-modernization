@@ -178,17 +178,17 @@ Verify mode (`MONOHOST_MINTCALL=verify`, in game `[MonoFast] CallPath=2`): every
 
 Covered by the tests: static, instance, virtual, interface and value-type calls, wide / struct returns (`ret.vt` stays EA's), cache misses, throw through `finally` with the stack trace text in the checksum, null receivers, the 63-frame limit (`StackOverflowException` caught), a task yielding 6 frames deep (save / resume of every frame) with collections between resumes, two interpreting threads (M5), and the conservative GC's view (every live word compared at each call). Not covered offline: the game's own script mix (the in-game verify queue below).
 
-### 8.4 Cost [measured offline; the benches ran with a game correctness job on the machine: noisy, rerun on a quiet machine]
+### 8.4 Cost [measured offline; quiet machine 2026-10-30 07:08-07:13 UTC under a hold, plus earlier noisy runs for the spread]
 
 | | EA | fast path |
 |---|---|---|
 | static call + return (instructions on the hit path, incl. dispatch) | 209 | ~191 (-9%) |
 | virtual call (cache hit) + return | 233 | ~201 (-14%) |
-| `CallBench` static call, ns per call (best of 41, pinned, interleaved) | 14.7-15.3 | 14.4-16.2 (within noise) |
-| `CallBench` virtual call | 14.3-15.3 | 12.8-15.4 (0 to -10%) |
-| `MintBench(1000)` | 99.5-116.0 ms | -4% to -7% |
-| `JitBench` per op, interpreted (docs/207 cases): `Dictionary<int,Shape>.TryGetValue` / `Dictionary<ObjectGuid,int>.TryGetValue` / `ContainsKey + set_Item` | 187 / 283 / 396 ns | 163 / 252 / 364 ns (-13% / -11% / -8%) |
-| `MintBench(3000)` interpreted (JitBench harness) | 310.3 ms | 297.8 ms (-4.0%) |
+| `CallBench` static call, ns per call (best of 41, pinned, stock and fast interleaved in one process); quiet | 14.34 | 14.63 (+2%; noisy runs -1% to +9%) |
+| `CallBench` virtual call (cache hit); quiet | 14.17 | 13.14 (-7.3%; noisy runs 0 to -10%) |
+| `MintBench(1000)`, same interleaving; quiet | 95.5 ms | 91.0 ms (-4.7%; noisy runs +2% to -7%) |
+| `JitBench` per op, interpreted (docs/207 cases): `Dictionary<int,Shape>.TryGetValue` / `Dictionary<ObjectGuid,int>.TryGetValue` / `ContainsKey + set_Item`; quiet, separate processes | 174 / 260 / 376 ns | 149 / 237 / 337 ns (-14% / -9% / -10%) |
+| `MintBench(3000)` interpreted (JitBench harness, separate processes: ±5% process to process) | 286.1 ms | 272.4 / 285.4 ms (two processes: -5% / 0%) |
 
 Per-call increments of a counter cost ~1-2 ns in this path, so fast calls are counted in verify mode only (bails always). **The gain is far below §5's estimate:** a bit-exact frame keeps nearly every store EA makes (the protocol is store-bound: ~60 cycles for ~210 instructions, IPC ~3.5), so cutting the spills and reloads buys ~10-15% of the call side and nothing on the return side.
 

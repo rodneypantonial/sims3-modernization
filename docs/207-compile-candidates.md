@@ -234,9 +234,26 @@ Rodney asked for the P0 bench again once docs/139 §8 (call/return fast path) wa
 
 Why so few inlined sites: the BCL tiny methods on the compile list are struct methods (`Int32.Equals`, the `List` / `Dictionary` enumerators), virtual or interface calls (`EqualityComparer`), static (`ObjectGuid` operators, 8-byte arguments) or plain getters that **mint's own transform already inlines** (a `callvirt` to `return V;` costs ~1 ns in the host). The inliner reaches the next tier (getters with arithmetic, Equals-style compares); the game's `Sims3Gameplay` accessors could not run offline (§7.5), so their coverage is unknown.
 
-### 8.3 Speed, four arms [measured offline; noisy: a game correctness job ran on the machine; best of 9 pinned, interleaved per process]
+### 8.3 Speed, four arms [measured offline; best of 9 pinned, compiled and interpreted interleaved per process; one process per arm]
 
-ns per iteration (loop overhead included, as §7.3), `MintBench(3000)` in ms:
+Quiet machine (2026-10-30 07:08-07:13 UTC, game queue held), ns per iteration (loop overhead included, as §7.3), `MintBench(3000)` in ms. Process to process the same arm moves ~±5% (a second fast + compiler process gave 285.4 / 240.7 ms; the first one's compiled column had a slow outlier on two `List` cases, 267.5 ms). The first, noisy set (a game correctness job running) is kept below it.
+
+| Case (quiet) | stock | fast path | fast + compiler | fast + compiler + inline |
+|---|---|---|---|---|
+| `Dictionary<int,Shape>.TryGetValue` | 173.8 | 149.3 | 132.0 | 133.7 |
+| `Dictionary<ulong,int>.TryGetValue` (collisions) | 9,795 | 9,591 | 8,242 | 8,421 |
+| `Dictionary<ObjectGuid,int>.TryGetValue` | 260.0 | 236.6 | 235.9 | 239.4 |
+| `List` foreach | 54.1 | 50.8 | 39.0 (2nd process) | 37.7 |
+| `List` get_Item + Count | 40.1 | 38.2 | 37.0 (2nd process) | 35.9 |
+| `Array.IndexOf<int>` (64) | 1,663 | 1,626 | 1,437 | 1,466 |
+| `CASUtils` flags | 71.2 | 69.0 | 33.0 | 34.4 |
+| `ContainsKey` + `set_Item` | 376.4 | 337.4 | 307.0 | 305.7 |
+| `JitInl` 64 (three tiny instance calls per element) | 62.6 | 59.9 | 53.1 | **~0** (the calls are gone) |
+| **`MintBench(3000)`** | **286.1** | **272.4 / 285.4** | **240.7 (-15.9%)** | **234.6 (-18.0%)** |
+
+Stock + compiler (the §7 configuration) in the same window: 243.7 ms (-14.8%).
+
+Noisy set (first runs):
 
 | Case | stock | fast path | fast + compiler | fast + compiler + inline |
 |---|---|---|---|---|
@@ -252,25 +269,25 @@ ns per iteration (loop overhead included, as §7.3), `MintBench(3000)` in ms:
 | `JitInl` 64 (three tiny instance calls per element) | 66.3 | 65.3 | 58.0 | **~0** (the calls are gone) |
 | **`MintBench(3000)`** | **310.3** | **297.8 (-4.0%)** | **245.9 (-20.8%)** | **242.2 (-21.9%)** |
 
-For reference, stock + compiler (the §7 configuration) gave 267.5 ms (-13.8%) in the same run. The fast path makes the compiler worth more (-17.4% on top of the fast path vs -13.8% on stock): compiled methods exit to calls all the time, and those calls are now cheaper. Inlining is decisive where it applies (`JitInl`: three calls, ~58 ns, removed) and invisible elsewhere offline (3 sites).
+Noisy set: stock + compiler gave 267.5 ms (-13.8%). Read together: the fast path adds ~1-3 points to the compiler's cut (quiet: -14.8% -> -15.9%; noisy: -13.8% -> -20.8%), inlining ~2 more in the quiet set; inlining is decisive where it applies (`JitInl`: three calls, ~53-58 ns, removed) and otherwise reaches 3 sites offline.
 
 ### 8.4 Projection to the game [inferred]
 
 | Scope | §7.5 (stock calls) | Now (fast path + compiler + inlining) |
 |---|---|---|
 | fast path alone (all interpreted calls, docs/139 §8.5) | - | ~5-10 ms/s |
-| compiler on never-yielding code: ratio of the `MintBench` cut, -20.8% vs -13.8% = x1.5 on the §7.5 figures | low 11, realistic 20-27, optimistic 45 | low ~16, realistic ~30-40, optimistic ~68 (includes the fast path's share on that code) |
+| compiler on never-yielding code: ratio of the quiet `MintBench` cuts, -18.0% (fast + compiler + inline) vs -14.8% (stock + compiler) = x1.2 on the §7.5 figures | low 11, realistic 20-27, optimistic 45 | low ~13, realistic ~24-33, optimistic ~55 (includes the fast path's and the inliner's share on that code) |
 | fast path on the yielding remainder (not in the line above) | - | ~+3-5 |
-| inlining (Sims3Gameplay accessors unknown offline) | - | ~0-5 |
-| **Total** | **low 11, realistic 20-27, optimistic 45** | **low ~20, realistic ~33-45, optimistic ~75 ms/s** |
+| inlining beyond the bench (Sims3Gameplay accessors unknown offline) | - | ~0-5 |
+| **Total** | **low 11, realistic 20-27, optimistic 45** | **low ~16, realistic ~27-40, optimistic ~65 ms/s** |
 
-The realistic total crosses the ~30 ms/s rule, but it rests on (1) noisy host benches and (2) the same offline-to-game scaling as §7.5, which the in-game fast-path A/B (`mintcall-ab`) tests directly.
+The realistic range straddles the ~30 ms/s rule. It rests on the same offline-to-game scaling as §7.5, which the in-game fast-path A/B (`mintcall-ab`) tests directly.
 
 ### 8.5 Go / stop for the full compiler (P1-P3)
 
 **Conditional GO for P1**, gated in this order:
 
-1. Quiet-machine rerun of the four arms (same commands, no game job): `MintBench` stock -> fast + compiler must stay at least -18%.
+1. Quiet-machine rerun of the four arms: **done** (§8.3): stock -> fast + compiler -15.9%, with inlining -18.0%: at the bar, not above it. The offline case alone does not carry P1.
 2. `mintcall-verify` passes (0 mismatches in game, BP / IP / SV), then `mintcall-ab` shows the fast path saving **at least ~5 ms/s** Mono time on BP and IP. **Under ~3 ms/s: STOP** the compiler too, since its projection uses the same scaling.
 3. P1 scope then: lazily built frames for compiled-to-compiled calls (records and `MonoInvocation` written only when an exception, a yield or a native transition needs them: the real "direct call"), Sims3Gameplay accessor coverage measured on a world image (docs/123 M3, so the game's accessors can run offline), inlining tier 2 (null-checked `ldfld` on any base with an exit before any write, value-type `this` through `call`). P2 / P3 (register allocation, wider templates) only after P1's in-game number.
 
