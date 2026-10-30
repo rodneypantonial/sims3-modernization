@@ -81,7 +81,7 @@ The hook runs the game's loop itself (check, sleep, clock, until the deadline) a
 
 | What | Where | Status |
 |---|---|---|
-| Poll equivalence, park length, cache ageing, waiter table, view-change rule | `node tools/selftest/wakepark/run.ts` | built |
+| Poll equivalence, park length, cache ageing, waiter table, view-change rule | `node tools/selftest/wakepark/run.ts` | passes (2026-10-30); ts3fixes and ts3agent compile against the 1.67 DLLs |
 | Report math | `node tools/harness/wake-report.ts --self-check` | passes |
 | Forced unseen walkers + camera jumps + pause + save + off half | repro `wake-park-loop` | built, not run |
 | Travel out and back with all switches on | repro `wake-park-travel` | built, not run |
