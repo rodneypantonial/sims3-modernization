@@ -44,6 +44,7 @@ static void(__cdecl* g_mtOnEnter)();
 static void(__cdecl* g_mtOnLeave)();
 static DWORD g_mtSimRet;     // the caller's return address while a hooked Simulate runs (sim thread only)
 static DWORD g_mtSimRetThunk;
+static void(__cdecl* g_mtPushExtra)();  // [AutShadow] Satb: the log's old values and words (satb.cpp), world stopped
 
 // GC root hook. Runs inside the mark with other threads suspended (one may hold the CRT heap or a game lock):
 // no allocation, no Log, no lock, no CRT call.
@@ -74,6 +75,7 @@ static void __cdecl MtPushOtherRoots() {
         }
         if (lo && lo < base) { g_mtPushStack(lo, base); k.mtStacksPushed++; }
     }
+    if (g_mtPushExtra) g_mtPushExtra();
 }
 
 static int MtFind(DWORD tid) {

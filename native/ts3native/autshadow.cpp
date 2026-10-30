@@ -231,8 +231,50 @@ struct Ts3nAutShadow {
     LONG freshEvery;      // +0x9B4, [AutShadow] FreshEvery in force (1 in N finishes; 0 = off)
     LONG partialKept;     // +0x9B8, overrun runs whose meta objects finished before the stop were compared (KeepPartial)
     LONG keepPartial;     // +0x9BC, [AutShadow] KeepPartial in force
+    // v15: Satb, copy on first write (docs/206 §7, satb.cpp). Span = barrier on: probe = one job length of the next tick, act = the job
+    LONG satbMode;        // +0x9C0, [AutShadow] Satb in force (0 off, 1 probe, 2 act; -1 refused: table entries differ)
+    LONG satbSpans;       // +0x9C4, barrier spans
+    LONG satbStores;      // +0x9C8, sim store dispatches through the barrier (whole span)
+    LONG satbWords;       // +0x9CC, words logged (first post-cut write of a shared word)
+    LONG satbPages;       // +0x9D0, 4 KB pages first marked
+    LONG satbMaxWords;    // +0x9D4, most words in one span
+    LONG satbMaxPages;    // +0x9D8, most pages in one span
+    LONG satbLoads;       // +0x9DC, sim loads that passed a load stub (probe: counted; act: the thread test)
+    LONG satbSpanUs;      // +0x9E0, barrier-on time (sum, us)
+    LONG satbIcCalls;     // +0x9E4, sim IC calls in spans (guarded EA ICs)
+    LONG satbIcShared;    // +0x9E8, of those, a byref or array argument into shared memory (act: the sim waits for the worker)
+    LONG satbRtCalls;     // +0x9EC, sim runtime writers in spans (Array.Copy dest, Buffer, String.InternalStrcpy, field helper)
+    LONG satbRtWaits;     // +0x9F0, of those, ranges not logged (unknown or too big; act: wait)
+    LONG satbBig;         // +0x9F4, single stores over 1024 words (act: wait)
+    LONG satbOverflow;    // +0x9F8, spans whose log filled (act: wait)
+    LONG satbWaits;       // +0x9FC, act: sim waits for the worker to leave (any of the above)
+    LONG satbWaitUs;      // +0xA00, act: their time (sum, us)
+    LONG satbWaitTimeouts;  // +0xA04, act: waits given up after 100 ms (the job's result is dropped as stale)
+    LONG satbWLoads;      // +0xA08, act: worker loads through the redirect
+    LONG satbWHits;       // +0xA0C, act: of those, a logged (cut) value used
+    LONG satbWStores;     // +0xA10, act: worker stores checked
+    LONG satbWConflict;   // +0xA14, act: worker stores to a word the sim had changed (into its log entry: the worker's view; kinds not emulated: skipped, job stopped)
+    LONG satbWRtFix;      // +0xA18, act: worker runtime reads patched from the log (Array.Copy source ...)
+    LONG satbConc;        // +0xA1C, act: jobs still running at the next Simulate entry (the sim ran script concurrently)
+    LONG satbConcTicks;   // +0xA20, act: sim ends of frame while a job was in flight
+    LONG satbStale;       // +0xA24, act: jobs finished as stale (overflow, unknown writer, conflict, timeout)
+    LONG satbSwapUs;      // +0xA28, max table swap time (in + out)
+    // probe: the counts at one job length after the span start (the high-resolution timer thread's snapshot)
+    LONG satbJobSpans;    // +0xA2C, spans the timer snapshotted
+    LONG satbJobStores;   // +0xA30
+    LONG satbJobWords;    // +0xA34
+    LONG satbJobPages;    // +0xA38
+    LONG satbJobLoads;    // +0xA3C
+    LONG satbJobIc;       // +0xA40, IC calls with a shared pointer argument, plus runtime writers not logged
+    LONG satbJobMaxWords; // +0xA44
+    LONG satbJobUs;       // +0xA48, the job lengths used (sum, us)
+    LONG satbIcCallsAll;  // +0xA4C, IC calls in spans of ICs with byref or array parameters (whether shared or not)
+    LONG satbSimArena;    // +0xA50, sim stores into its own stack or current arena chain (not logged: the worker never reads them)
+    LONG satbWArenaIgn;   // +0xA54, act: worker log hits inside an arena chunk it took during the job (its own frame: live value kept)
+    LONG satbWGiveUp;     // +0xA58, act: worker loads it could not redirect (the object is aborted `stop`, the job stops)
+    LONG satbWGiveUpOp;   // +0xA5C, act: the last such opcode (diagnostic)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {14};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {15};
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -978,6 +1020,10 @@ static __declspec(naked) void AsCallEntry() {
         ret
     }
 }
+// [AutShadow] Satb (satb.cpp, docs/206 §7.3): while a barrier span is on, every other thread's IC call is checked first
+// for pointer arguments into shared memory (the body may write there)
+static volatile LONG g_asSatbIc;
+static void(__cdecl* g_asSatbIcFn)(DWORD idx, const DWORD* args);
 static __declspec(naked) void AsGuardEntry() {
     __asm {
         push eax
@@ -985,11 +1031,25 @@ static __declspec(naked) void AsGuardEntry() {
         cmp eax, dword ptr [g_asWorkerTid]
         je worker
         add dword ptr [g_asSimCalls], 1
+        cmp dword ptr [g_asSatbIc], 0
+        jne satb
+    pass:
         mov eax, [esp + 4]
         mov eax, dword ptr [g_asOrig + eax * 4]
         mov [esp + 4], eax
         pop eax
         ret
+    satb:  // [esp] eax, [esp+4] index, [esp+8] return, [esp+12] first argument
+        pushad
+        pushfd
+        lea ecx, [esp + 36 + 12]
+        push ecx
+        push dword ptr [esp + 36 + 4 + 4]
+        call dword ptr [g_asSatbIcFn]
+        add esp, 8
+        popfd
+        popad
+        jmp pass
     worker:
         pop eax
         jmp AsCallEntry
@@ -2081,6 +2141,7 @@ LONG AsCut() {
     return total;
 }
 
+#include "satb.cpp"           // [AutShadow] Satb: copy on first write while the worker runs (docs/206 §7)
 #include "autshadow-run.cpp"  // part 2: request, cut, reference, worker, window, AutShadowNative ICs (docs/122 §14)
 #include "autledger.cpp"      // mono ledger probe on the guard thunks ([AutShadow] Ledger=1, docs/51)
 
