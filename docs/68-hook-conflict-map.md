@@ -370,3 +370,20 @@ node tools/exe-addr-map.ts --other "<path>\TS3W.exe" [--ref game-copy/bin/TS3W.e
 - Treat `masked` and `near` as [inferred] until the patch's expected-bytes check passes on the new exe; `missing` and `ambiguous` need a manual look (start at `hint`). `funcOff` (offset from the function start) is a padding-based guess.
 - Steam vs Steam (2026-10-31): 857 of 857 addresses `exact` at the same address, 212 refs, 0 conflicts, ~3 s.
 - Limits: no string or import-name anchors; a function the other build recompiled differently (other register allocation, inlining) shows as `missing`; data addresses are only found when a matched window reads them.
+
+### 7.1 Address macro codemod (`TS3A`)
+
+Today every address in ts3native is a plain hex literal, so a port means editing each one. `tools/addr-codemod.ts` does that refactor mechanically (not applied yet: the refactor waits until after Mono, docs/23 #18):
+
+```
+node tools/addr-codemod.ts                 # dry run: counts per file, unsure rows; all rows -> out/addr-codemod/scan.csv
+node tools/addr-codemod.ts --apply         # 0x00D7E560 -> TS3A(0x00D7E560), idempotent; adds ts3addr.h to ts3native.cpp
+node tools/addr-codemod.ts gen --map out/exe-addr-map/<exe>.csv [--allow-inferred]
+```
+
+- Scope: `native/ts3native/*.cpp|*.h` without tests and generated headers (`vcallsites*.h`: fix their generator). Literals in the Steam 1.67 code range (the `hook-sites.ts` range) or `.rdata`/`.data`/`.tls` (IAT included) from the exe's section table; comments and strings skipped.
+- Kinds: `wrap`; `unsure` (page-aligned values = section bounds, sizes or the base; all-F masks; the FNV prime; size/mask/count names next to it): decide by hand; `manual` (case labels, inline asm, `#if`, inside `[]`, template arguments): left as literals.
+- `native/ts3native/ts3addr.h`: `TS3A(x)` = `(x)` by default, so the Steam build stays byte-identical. With `/DTS3A_TABLE` it is a constexpr binary search over `native/ts3native/out/ts3addr-table.h` (written by `gen`, gitignored, derived from EA bytes), forced to compile time: static initializers stay constant and an address missing from the table fails the build.
+- `gen` takes only `exact`/`masked` rows; `near` and `ref` rows (data addresses) need `--allow-inferred` and stay [inferred] until the patch's expected-bytes check passes; `missing`, `ambiguous` and `ref-conflict` always fail.
+- Scan 2026-10-31: 1,393 literals to wrap (1,027 distinct addresses: code 1,210, `.data` 153, `.rdata` 94 literals), 47 unsure, 17 manual (12 case labels in `apex.cpp`, 5 inline asm in `mintcall.cpp`); 4 generated headers skipped (5,917 rows). A trial `--apply` (reverted, not committed) rewrote 79 files and a second scan found 0 left to wrap.
+- Limits: addresses built at run time (base + offset), the generated headers and the manual rows still need a hand port; `monohost` and `worldimage` are not scanned; byte identity and the `TS3A_TABLE` header are not yet compile-checked.
