@@ -43049,5 +43049,1203 @@
         "note": "compaction_* counters into the job log"
       }
     ]
+  },
+  {
+    "id": "bp-vacation-roundtrip",
+    "bug": "issue #97 rows 1, 2, 6, 7: the free vacation pickup destroys the adults without the travel export; they come back with fresh dreams, no opportunities, no travel moodlets (store NRE / RestoreState(null) / stale ids / tick-0 expiry on the import path)",
+    "save": "Baseline-BP",
+    "fix": "ts3fixes EaVacation.cs (all default off), docs/210",
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 3
+    },
+    "switches": [
+      "vacexport",
+      "vacstoreguard",
+      "vacreturnskip",
+      "vacteendelete",
+      "vacexitreturn",
+      "vaclistenernull",
+      "vacimportfix"
+    ],
+    "note": "UNVERIFIED (static only, 2026-10-30). Stress-labelled: the trip starts without its dialog (ParentsLeavingTownSituation.Create, as the dialog's yes does). Off arm then on arm in one load (neither loses Sims). Rows 6/7 only fire when an adult holds an opportunity at the pickup: read \"opportunities\" in the start line; with 0 the import path is not exercised (vaclistenernull_skipped / vacimportfix_* stay 0, not a fail).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": false,
+          "vacstoreguard": false,
+          "vacreturnskip": false,
+          "vacteendelete": false,
+          "vacexitreturn": false,
+          "vaclistenernull": false,
+          "vacimportfix": false
+        },
+        "waitS": 1,
+        "note": "applied log: FreeVacationPickupSituation.Dispose, Sim.SetupSelectableSimManagers, OpportunityHistory.StoreOpportunityForTravel, ParentsAreBack.BringAdultsBackToWorld, ParentsLeavingTownSituation.OnParticipantDeleted / CleanUp, 5x RestoreState, OpportunityManager.AddOpportunityFromTravel: ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "maketeen"
+          ]
+        },
+        "waitS": 45,
+        "note": "precondition: the active household needs a teen and an adult in the world; a child is aged up if there is no teen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "household teens >= 1, adults >= 1, no trip"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "note": "off: before counts per adult (dreams, opportunities, buffs, inventory)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 150,
+        "note": "the taxi drives up, the adults get in, the pickup Dispose destroys their Sims (kPickupMaxTime 60 sim-minutes caps it)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "trip ParentsAreAway, pickup False, every stored adult \"no Sim\"; if an adult still has a Sim the pickup is not done: wait longer, not a fail of the switch"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "back"
+          ]
+        },
+        "note": "EA's debug bring-back path (ParentsNeedToReturn -> ParentsAreBack)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "GoHome of the re-created adults"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "compare"
+          ]
+        },
+        "note": "off (EA): dreams = a fresh set (count may differ), opportunities 0, inventory equal"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": true,
+          "vacstoreguard": true,
+          "vacreturnskip": true,
+          "vacteendelete": true,
+          "vacexitreturn": true,
+          "vaclistenernull": true,
+          "vacimportfix": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "note": "on: before counts"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 150,
+        "note": "the taxi drives up, the adults get in, the pickup Dispose destroys their Sims (kPickupMaxTime 60 sim-minutes caps it)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "trip ParentsAreAway, pickup False, every stored adult \"no Sim\"; if an adult still has a Sim the pickup is not done: wait longer, not a fail of the switch"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "on: vacexport_exported = adults"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "back"
+          ]
+        },
+        "note": "EA's debug bring-back path (ParentsNeedToReturn -> ParentsAreBack)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "GoHome of the re-created adults"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "compare"
+          ]
+        },
+        "note": "on: dreams equal before/now, opportunities equal (or minus ones really past their deadline), inventory equal; vacexport_dreams = adults; no ScriptError"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "read vac* counters"
+      }
+    ],
+    "expect": "off arm loses dreams and opportunities; on arm keeps them; no ScriptError, trip ends (info: no trip) in both arms"
+  },
+  {
+    "id": "bp-vacation-exit",
+    "bug": "issue #97 row 5: an Exit of the trip while the parents are away (NRaas ResetSituations, AutonomyManager.Shutdown) clears the statics and nobody comes back",
+    "save": "Baseline-BP",
+    "fix": "ts3fixes EaVacation.cs (all default off), docs/210",
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 3
+    },
+    "switches": [
+      "vacexport",
+      "vacstoreguard",
+      "vacreturnskip",
+      "vacteendelete",
+      "vacexitreturn",
+      "vaclistenernull",
+      "vacimportfix"
+    ],
+    "note": "UNVERIFIED (static only, 2026-10-30). Stress-labelled: the trip starts without its dialog (ParentsLeavingTownSituation.Create, as the dialog's yes does). On arm first; the off arm loses the adults for the rest of the session (EA's bug), so it runs last.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": false,
+          "vacstoreguard": false,
+          "vacreturnskip": false,
+          "vacteendelete": false,
+          "vacexitreturn": true,
+          "vaclistenernull": false,
+          "vacimportfix": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "maketeen"
+          ]
+        },
+        "waitS": 45,
+        "note": "precondition: the active household needs a teen and an adult in the world; a child is aged up if there is no teen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "household teens >= 1, adults >= 1, no trip"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 150,
+        "note": "the taxi drives up, the adults get in, the pickup Dispose destroys their Sims (kPickupMaxTime 60 sim-minutes caps it)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "trip ParentsAreAway, pickup False, every stored adult \"no Sim\"; if an adult still has a Sim the pickup is not done: wait longer, not a fail of the switch"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "exit"
+          ]
+        },
+        "note": "on: stored null"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "waitS": 5,
+        "note": "on: no trip; household adults back in the world (vacexitreturn_back = adults)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexitreturn": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 150,
+        "note": "the taxi drives up, the adults get in, the pickup Dispose destroys their Sims (kPickupMaxTime 60 sim-minutes caps it)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "trip ParentsAreAway, pickup False, every stored adult \"no Sim\"; if an adult still has a Sim the pickup is not done: wait longer, not a fail of the switch"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "exit"
+          ]
+        },
+        "note": "off (EA): stored null"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "waitS": 5,
+        "note": "off: no trip and the adults have no Sim (lost until something instantiates them)"
+      }
+    ],
+    "expect": "on: every adult re-created on the home lot with its inventory; off: adults gone; no ScriptError"
+  },
+  {
+    "id": "bp-vacation-teendelete",
+    "bug": "issue #97 row 4: deleting a teen's Sim while the parents are away runs the whole return inside the teen's Dispose",
+    "save": "Baseline-BP",
+    "fix": "ts3fixes EaVacation.cs (all default off), docs/210",
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 3
+    },
+    "switches": [
+      "vacexport",
+      "vacstoreguard",
+      "vacreturnskip",
+      "vacteendelete",
+      "vacexitreturn",
+      "vaclistenernull",
+      "vacimportfix"
+    ],
+    "note": "UNVERIFIED (static only, 2026-10-30). Stress-labelled: the trip starts without its dialog (ParentsLeavingTownSituation.Create, as the dialog's yes does). \"teendelete\" destroys the trip teen's Sim and re-creates it at the same spot (what a reset mod does). On arm first.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": false,
+          "vacstoreguard": false,
+          "vacreturnskip": false,
+          "vacteendelete": true,
+          "vacexitreturn": false,
+          "vaclistenernull": false,
+          "vacimportfix": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "maketeen"
+          ]
+        },
+        "waitS": 45,
+        "note": "precondition: the active household needs a teen and an adult in the world; a child is aged up if there is no teen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "household teens >= 1, adults >= 1, no trip"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 150,
+        "note": "the taxi drives up, the adults get in, the pickup Dispose destroys their Sims (kPickupMaxTime 60 sim-minutes caps it)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "trip ParentsAreAway, pickup False, every stored adult \"no Sim\"; if an adult still has a Sim the pickup is not done: wait longer, not a fail of the switch"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "teendelete"
+          ]
+        },
+        "note": "on: trip still ParentsAreAway, vacteendelete_deferred 1"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 40,
+        "note": "10 sim-minutes"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "on: trip ParentsAreAway, teens >= 1 (vacteendelete_rejoined 1), adults still away"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "back"
+          ]
+        },
+        "note": "EA's debug bring-back path (ParentsNeedToReturn -> ParentsAreBack)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "GoHome of the re-created adults"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "on: no trip, adults back"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacteendelete": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 150,
+        "note": "the taxi drives up, the adults get in, the pickup Dispose destroys their Sims (kPickupMaxTime 60 sim-minutes caps it)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "trip ParentsAreAway, pickup False, every stored adult \"no Sim\"; if an adult still has a Sim the pickup is not done: wait longer, not a fail of the switch"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "teendelete"
+          ]
+        },
+        "note": "off (EA): the return ran inside the Dispose: trip exited or ParentsAreBack; a ScriptError here is the reported defect"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "waitS": 30,
+        "note": "off: whether the adults came back"
+      }
+    ],
+    "expect": "on: the trip survives the delete and returns normally; off: EA returns (or loses the adults) from inside the Dispose"
+  },
+  {
+    "id": "bp-vacation-orphan",
+    "bug": "issue #97 row 3: the return re-creates a stored adult who died or left the household; a householdless one throws in Motives.CreateMotives and the trip sticks in ParentsAreBack",
+    "save": "Baseline-BP",
+    "fix": "ts3fixes EaVacation.cs (all default off), docs/210",
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 3
+    },
+    "switches": [
+      "vacexport",
+      "vacstoreguard",
+      "vacreturnskip",
+      "vacteendelete",
+      "vacexitreturn",
+      "vaclistenernull",
+      "vacimportfix"
+    ],
+    "note": "UNVERIFIED (static only, 2026-10-30). Stress-labelled: the trip starts without its dialog (ParentsLeavingTownSituation.Create, as the dialog's yes does). \"orphan\" takes a stored adult out of the household (the dead-elder state: no household). On arm first; the off arm expects one ScriptError (NullReferenceException from Sim.OnCreation) and a stuck trip.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": false,
+          "vacstoreguard": false,
+          "vacreturnskip": true,
+          "vacteendelete": false,
+          "vacexitreturn": false,
+          "vaclistenernull": false,
+          "vacimportfix": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "maketeen"
+          ]
+        },
+        "waitS": 45,
+        "note": "precondition: the active household needs a teen and an adult in the world; a child is aged up if there is no teen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "household teens >= 1, adults >= 1, no trip"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 150,
+        "note": "the taxi drives up, the adults get in, the pickup Dispose destroys their Sims (kPickupMaxTime 60 sim-minutes caps it)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "trip ParentsAreAway, pickup False, every stored adult \"no Sim\"; if an adult still has a Sim the pickup is not done: wait longer, not a fail of the switch"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "orphan"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "back"
+          ]
+        },
+        "note": "EA's debug bring-back path (ParentsNeedToReturn -> ParentsAreBack)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "GoHome of the re-created adults"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "on: no trip; vacreturnskip_skipped 1; the other adults back; ts3native.log \"vacreturnskip: ... left the household\""
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacreturnskip": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 150,
+        "note": "the taxi drives up, the adults get in, the pickup Dispose destroys their Sims (kPickupMaxTime 60 sim-minutes caps it)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "trip ParentsAreAway, pickup False, every stored adult \"no Sim\"; if an adult still has a Sim the pickup is not done: wait longer, not a fail of the switch"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "orphan"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "back"
+          ]
+        },
+        "note": "EA's debug bring-back path (ParentsNeedToReturn -> ParentsAreBack)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "GoHome of the re-created adults"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "off (EA): ScriptError NullReferenceException in Motives.CreateMotives; trip stuck in ParentsAreBack, stored not null"
+      }
+    ],
+    "expect": "on: clean return without the orphan; off: NRE and a stuck trip"
+  },
+  {
+    "id": "bp-vacation-saves",
+    "bug": "issue #97 row 2 load repair + save matrix: trips stuck in a save (no alarm, no teen, dead pickup) get going again at load; vacexport writes EA travel fields that a save carries",
+    "save": "Baseline-BP",
+    "fix": "ts3fixes EaVacation.cs (all default off), docs/210",
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 3
+    },
+    "switches": [
+      "vacexport",
+      "vacstoreguard",
+      "vacreturnskip",
+      "vacteendelete",
+      "vacexitreturn",
+      "vaclistenernull",
+      "vacimportfix"
+    ],
+    "note": "UNVERIFIED (static only, 2026-10-30). Stress-labelled: the trip starts without its dialog (ParentsLeavingTownSituation.Create, as the dialog's yes does). Save matrix with every vac switch on: save while the taxi is on its way (the reporter's open case), new, overwrite x2, back-to-back, unpaused at ultra, reload of the pickup save + play, reload of the stalled save + repair + play, save after reload. The byte-identical case does not apply (a trip in progress changes save data by design; our own state is never saved).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vacexport": true,
+          "vacstoreguard": true,
+          "vacreturnskip": true,
+          "vacteendelete": true,
+          "vacexitreturn": true,
+          "vaclistenernull": true,
+          "vacimportfix": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "maketeen"
+          ]
+        },
+        "waitS": 45,
+        "note": "precondition: the active household needs a teen and an adult in the world; a child is aged up if there is no teen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "household teens >= 1, adults >= 1, no trip"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 10,
+        "note": "pickup starts"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Vacation-BP-0"
+        },
+        "waitS": 30,
+        "note": "save while the taxi is on its way (adults still have Sims, pickup True)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 150,
+        "note": "the taxi drives up, the adults get in, the pickup Dispose destroys their Sims (kPickupMaxTime 60 sim-minutes caps it)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "trip ParentsAreAway, pickup False, every stored adult \"no Sim\"; if an adult still has a Sim the pickup is not done: wait longer, not a fail of the switch"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "stall"
+          ]
+        },
+        "note": "trip alarms removed: it never returns on its own (stuck-trip state)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Vacation-BP-1"
+        },
+        "waitS": 30,
+        "note": "new save, parents away, trip stalled"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Vacation-BP-1"
+        },
+        "waitS": 30,
+        "note": "overwrite 1"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Vacation-BP-1"
+        },
+        "waitS": 30,
+        "note": "overwrite 2"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Vacation-BP-2"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 1,
+          "maxS": 180
+        },
+        "note": "back-to-back"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Vacation-BP-2"
+        },
+        "waitS": 30,
+        "note": "back-to-back 2"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Vacation-BP-3"
+        },
+        "waitS": 30,
+        "note": "unpaused at ultra"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Vacation-BP-0.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Vacation-BP-0.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload the pickup save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "pickup save: trip ParentsAreAway, pickup True or the taxi gone; vacstoreguard_load_* unchanged unless the pickup died"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 150,
+        "note": "the pickup finishes after the reload (or the repair ended / scheduled it)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "trip ParentsAreAway, pickup False, every stored adult \"no Sim\"; if an adult still has a Sim the pickup is not done: wait longer, not a fail of the switch"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "back"
+          ]
+        },
+        "note": "EA's debug bring-back path (ParentsNeedToReturn -> ParentsAreBack)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "GoHome of the re-created adults"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "pickup save: no trip, adults back"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Vacation-BP-1.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Vacation-BP-1.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload the stalled save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "stalled save: trip ParentsAreAway, adults no Sim; vacstoreguard_load_bringback 1, ts3native.log \"vacstoreguard: load: trip stuck\""
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 180,
+        "note": "60 sim-minutes for the repair alarm, then GoHome"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacationCheck",
+          "args": [
+            "info"
+          ]
+        },
+        "note": "stalled save: no trip; adults back with their dreams (DnPExportData was saved) and opportunities; moodlets are not saved (TravelBuffs is Persistable(false))"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Vacation-BP-5"
+        },
+        "waitS": 30,
+        "note": "save after reload"
+      }
+    ],
+    "expect": "every save ok within 120 s; both reloads reach live mode; the stalled trip returns within ~60 sim-minutes of the load; no ScriptError, crash or hang"
   }
 ]
