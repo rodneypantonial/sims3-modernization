@@ -103,7 +103,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 373-379 | `SeasonImposter.cs`, `seasonimposter` / `seasonimpostercold` (`fixes-373`) | issue #82: lots queued (`seasonimposter_queued`), warm rebuilds in play (`_warm`), cold rebuilds in play (`_cold`), rebuilt at a save/travel flush (`_flushed`), dropped (`_dropped`), longest rebuild ms (`_max_ms`), most waiting (`_max_depth`) |
 | 380-390 | `EaFixes.cs` (`fixes-380`) | issues #86-#90: `preferredservice` extra entries removed / re-picked / swept at save, `socialworkeronlot` deferred / dropped, `eanullguards` bribe / topic / motives / carry, `showstagethrowables` destroyed, `firepitchair` destroyed |
 | 391-410 | `EaFixes.cs` `ageupkeepoutfits` + `DeadRefs.cs` `deadrefguards` / `deadrefsweep` (`fixes-391`, docs/205) | issue #100: swaps skipped (`ageupkeepoutfits_kept`), no-outfit descriptions at the last count (`_nooutfit`); issue #91: `deadrefguards_relget` / `_aging` refusals, `deadrefsweep_relkeys` / `_relentries` / `_aging` / `_alarmowners` / `_react` / `_coworkers` / `_topics` / `_fishers` / `_simfields` / `_passengers` removed, `_passes`, `_slices`, `_max_slice_us`, `_total_ms`, `_max_save_us`, `_refused` |
-| **411+** | next free | reserve here  |
+| 411-422 | reserved (agent-save-cleanup-aggressive, `fixes-411`) | savecleanup spread pass + savecleanupaggressive: passes, slices, max slice us, total ms, refused, non-household snapshots, aggressive pairs, history entries, dead outfits, dead disposed, cleanse Overwatch stand-downs, dead passport lists seen |
+| **423+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
