@@ -1,5 +1,5 @@
 {
-  "note": "docs/14 §8: savecleanupaggressive (kSaveCleanupAggressive, off) and the save cleanup as one spread pass (SaveCleanupSpread.cs). Built 2026-10-30, never run. Day run, stop on any FAIL, crash or ScriptError from our code (triage against the change ledger first). Job 1 builds the scratch multi-generation save MultiGen-Test-BP from Baseline-BP (Baseline-BP is never overwritten); jobs 2-3 need it. Job 2 = off/on in one load + save matrix (new, overwrite, unpaused, build mode, reload + play, save after reload); after it compare sizes: node tools/harness/save-stats.ts MultiGen-BP-off MultiGen-BP-aggr. Job 3 = hitch A/B in one load, judged with node tools/harness/hitch-ab.ts (pass: no new frames >= 100 ms in on slices, savecleanup_spread_max_slice_us <= ~3000). Job 4 = Isla Paradiso second world on the off/on repro's first half (no multi-generation material there: checks the spread pass and the basic parts on a natural save).",
+  "note": "docs/14 §8: savecleanupaggressive (kSaveCleanupAggressive, off) and the save cleanup as one spread pass (SaveCleanupSpread.cs). Built 2026-10-30, never run. Day run, stop on any FAIL, crash or ScriptError from our code (triage against the change ledger first). Job 1 builds the scratch multi-generation save MultiGen-Test-BP from Baseline-BP (Baseline-BP is never overwritten); jobs 2-5 need it. Job 2 = off/on in one load + save matrix (new, overwrite, unpaused, build mode, reload + play, save after reload); after it compare sizes: node tools/harness/save-stats.ts MultiGen-BP-off MultiGen-BP-aggr. Job 4 = hitch A/B in one load, judged with node tools/harness/hitch-ab.ts (pass: no new frames >= 100 ms in on slices, savecleanup_spread_max_slice_us <= ~3000). Job 3 = rotation: two households played in turn, the played set across save + reload, no aggressive action on a played household (logForbid on the per-action log lines, every job). Job 5 = Isla Paradiso second world on the off/on repro's first half (no multi-generation material there: checks the spread pass and the basic parts on a natural save).",
   "jobs": [
     {
       "id": "bp-multigen-build",
@@ -7,8 +7,17 @@
       "asi": "game-copy/ts3native.asi.rel020",
       "save": "Baseline-BP",
       "noiseCheck": false,
-      "logForbid": { "^FAIL\\b": 0 },
-      "run": { "profile": { "minutes": 24, "seed": 12345, "noSamplers": true, "repro": "bp-multigen-build" } },
+      "logForbid": {
+        "^FAIL\\b": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 24,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "bp-multigen-build"
+        }
+      },
       "timeoutMin": 45
     },
     {
@@ -17,18 +26,60 @@
       "asi": "game-copy/ts3native.asi.rel020",
       "save": "MultiGen-Test-BP",
       "noiseCheck": false,
-      "logForbid": { "^FAIL\\b": 0 },
-      "run": { "profile": { "minutes": 14, "seed": 12345, "noSamplers": true, "repro": "bp-multigen-aggr" } },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "savecleanup: .*tier=aggr.*near=1": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 14,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "bp-multigen-aggr"
+        }
+      },
       "timeoutMin": 35
+    },
+    {
+      "id": "bp-multigen-rotation",
+      "note": "Rotation (10 min): repro bp-multigen-rotation on MultiGen-Test-BP. Pass: played_households 2 before and after the reload (the set is saved with the game), played_households_added >= 1, pass finishes, no ts3native.log line with tier=aggr and near=1 (logForbid: any aggressive action on a played household within kPlayedGenerations = FAIL), saves ok, no ScriptError",
+      "asi": "game-copy/ts3native.asi.rel020",
+      "save": "MultiGen-Test-BP",
+      "noiseCheck": false,
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "savecleanup: .*tier=aggr.*near=1": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "bp-multigen-rotation"
+        }
+      },
+      "timeoutMin": 30
     },
     {
       "id": "bp-multigen-ab",
       "note": "Hitch A/B in one load (10 min, 2-min slices) on MultiGen-Test-BP: savecleanup + savecleanupaggressive alternating, natural 2:00 alarm fires only (a pass decides its parts when it starts; one started in an on slice may finish in the next). Pass: hitch-ab.ts shows no more frames >= 100 ms in on slices than off slices, worst-hitches.ts --min 100 has no iteration led by SaveCleanupSpreadRun, savecleanup_spread_max_slice_us <= ~3000",
       "asi": "game-copy/ts3native.asi.rel020",
       "save": "MultiGen-Test-BP",
-      "run": { "profile": { "minutes": 10, "seed": 12345, "ab": "savecleanup,savecleanupaggressive", "slice": 2 } },
-      "gameArgs": ["-disablestoryprogression"],
-      "timeoutMin": 30
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "ab": "savecleanup,savecleanupaggressive",
+          "slice": 2
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 30,
+      "logForbid": {
+        "savecleanup: .*tier=aggr.*near=1": 0
+      }
     },
     {
       "id": "ip-multigen-aggr",
@@ -36,8 +87,18 @@
       "asi": "game-copy/ts3native.asi.rel020",
       "save": "Baseline-IP",
       "noiseCheck": false,
-      "logForbid": { "^FAIL\\b": 0 },
-      "run": { "profile": { "minutes": 14, "seed": 12345, "noSamplers": true, "repro": "bp-multigen-aggr" } },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "savecleanup: .*tier=aggr.*near=1": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 14,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "bp-multigen-aggr"
+        }
+      },
       "timeoutMin": 35
     }
   ]

@@ -44,6 +44,7 @@ namespace Ts3Fixes
         // Called on every world load (Instantiator). The alarm is NeverPersisted, so it is not written into the save.
         public static void StartSaveCleanup()
         {
+            try { PlayedWorldLoad(); } catch (Exception) { } // played households are recorded even while every cleanup is off
             if (AlarmManager.Global == null) return;
             if (sCleanupAlarm != AlarmHandle.kInvalidHandle) AlarmManager.Global.RemoveAlarm(sCleanupAlarm);
             sCleanupTask = ObjectGuid.InvalidObjectGuid;
@@ -290,7 +291,12 @@ namespace Ts3Fixes
             {
                 SimDescription b = inner.Key;
                 if (b == null || a.SimDescriptionId >= b.SimDescriptionId || !NpcForCleanup(b, active)) continue; // each pair once
-                if (WeakPair(inner.Value, a, b) || (aggressive && QuietFriendPair(inner.Value, a, b))) drop.Add(inner.Value);
+                if (WeakPair(inner.Value, a, b)) drop.Add(inner.Value);
+                else if (aggressive && QuietFriendPair(inner.Value, a, b))
+                {
+                    if (PlayedGen(a) >= 0 || PlayedGen(b) >= 0) PatchCounters()[426]++; // played households get the lighter tier
+                    else drop.Add(inner.Value);
+                }
             }
             int n = 0;
             foreach (Relationship r in drop)
@@ -299,9 +305,11 @@ namespace Ts3Fixes
                 if (!Relationship.sAllRelationships.TryGetValue(r.SimDescriptionA, out da) || !da.ContainsKey(r.SimDescriptionB)) continue;
                 if (!Relationship.sAllRelationships.TryGetValue(r.SimDescriptionB, out db) || !db.ContainsKey(r.SimDescriptionA)) continue;
                 bool weak = WeakPair(r, r.SimDescriptionA, r.SimDescriptionB);
+                SimDescription sa = r.SimDescriptionA, sb = r.SimDescriptionB;
                 Relationship.RemoveRelationship(r);
                 n++;
                 if (!weak) PatchCounters()[417]++; // removed by the aggressive rule only
+                CleanupAct("pair", weak ? "basic" : "aggr", sa, sb);
             }
             return n;
         }

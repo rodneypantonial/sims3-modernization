@@ -41403,5 +41403,142 @@
       "savecleanup",
       "savecleanupaggressive"
     ]
+  },
+  {
+    "id": "bp-multigen-rotation",
+    "bug": "Rotation play: households the player plays in turn count as \"outside the active household\" and would get the aggressive save cleanup (docs/14 §8.6)",
+    "fix": "ts3fixes PlayedHouseholds.cs: persisted played-household set, lighter tier within kPlayedGenerations",
+    "save": "MultiGen-Test-BP",
+    "note": "UNVERIFIED (built 2026-10-30, never run). switch_household @other / @previous rotates through two households; the played set must survive a save and reload (PlayedStore, [PersistableStatic]). Every cleanup action logs \"savecleanup: <part> tier=... hh=... played=... gen=... near=...\" in ts3native.log; the queue fails any tier=aggr line with near=1.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "savecleanup": false,
+          "savecleanupaggressive": false
+        },
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "played households 1 (the loaded active one) unless the save already holds a set"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@other"
+        },
+        "waitS": 30,
+        "note": "Edit Town \"Change Active Household\": kHouseholdSelected adds it (played_households_added +1)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@previous"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "played households 2"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-rot"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "MultiGen-BP-rot.sims3",
+          "reload": true
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "waitS": 5,
+        "note": "after reload: still played households 2 (persisted), log line \"savecleanup: played households 2 at load\""
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savecleanupaggressive": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 90,
+        "note": "savecleanupaggressive_played_skipped > 0 when the other household has quiet friends, history or graves; no tier=aggr line with near=1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "cleanse"
+          ]
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-rot2"
+        },
+        "waitS": 60
+      }
+    ],
+    "watch": {
+      "seconds": 60
+    },
+    "expect": "played households 2 before and after the reload; pass finishes; no ts3native.log line with tier=aggr and near=1; saves ok; no ScriptError",
+    "switches": [
+      "savecleanup",
+      "savecleanupaggressive"
+    ]
   }
 ]

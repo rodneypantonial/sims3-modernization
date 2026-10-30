@@ -37,6 +37,9 @@ namespace Ts3Fixes
     // stopped, [416] pictures removed by 1, [417] pairs removed by 4 only, [418] history entries removed, [419] dead
     // outfits removed, [420] dead Sims disposed, [421] cleanse passes skipped for Overwatch, [422] dead Sims still holding
     // a passport inventory list at the last pass (counted, never touched). Parts (a)-(d) keep their counters [40]-[55].
+    // Played households (PlayedHouseholds.cs, §8.6): Sims within kPlayedGenerations of a living member of a household that was
+    // ever active get the lighter tier (pictures capped at kPlayedSnapshotKeep, no 2, 3 or 4; 5 still applies); every action
+    // logs one ts3native.log line with household id, played flag and generation distance.
     public static partial class Fixes
     {
         static ObjectGuid sCleanupTask = ObjectGuid.InvalidObjectGuid;
@@ -95,6 +98,7 @@ namespace Ts3Fixes
             if (aggr && !cleanse) c[421]++;
 
             List<CleanupPhase> phases = new List<CleanupPhase>();
+            phases.Add(new CleanupPhase(delegate { sPlayedNear = BuildPlayedNear(); return new List<object>(); }, delegate(object o) { })); // §8.6, timed as a slice
             if (cap > 0 || aggr)
                 phases.Add(new CleanupPhase(delegate { return ToObjects(SnapshotHolderSims()); },
                     delegate(object o) { AddSnapshotHolders(o as SimDescription, owner, shared); }));
@@ -105,7 +109,7 @@ namespace Ts3Fixes
                         SimDescription d = o as SimDescription;
                         if (d == null || d.Household != Household.ActiveHousehold) return; // the player switched households mid-pass
                         int r = CapSnapshotsFor(d, cap, shared, ref kept);
-                        if (r > 0) c[53] += r;
+                        if (r > 0) { c[53] += r; CleanupAct("pictures-" + r, "cap", d); }
                     }));
             if (aggr)
                 phases.Add(new CleanupPhase(delegate { return ToObjects(SnapshotHolderSims()); },
@@ -113,8 +117,11 @@ namespace Ts3Fixes
                     {
                         SimDescription d = o as SimDescription;
                         if (!OutsideActive(d)) return;
-                        int r = CapSnapshotsFor(d, keepNpc, shared, ref kept);
-                        if (r > 0) c[416] += r;
+                        bool light = PlayedGen(d) >= 0; // played household within kPlayedGenerations: the larger cap
+                        int r = CapSnapshotsFor(d, light ? Math.Max(0, Instantiator.kPlayedSnapshotKeep) : keepNpc, shared, ref kept);
+                        if (r <= 0) return;
+                        c[light ? 425 : 416] += r;
+                        CleanupAct("pictures-" + r, light ? "light" : "aggr", d);
                     }));
             if (basic)
             {
@@ -128,7 +135,11 @@ namespace Ts3Fixes
                     },
                     delegate(object o) { if (PruneMiniSim((ulong)o, keep)) c[41]++; }));
                 phases.Add(new CleanupPhase(delegate { return ToObjects(Household.EverySimDescription()); },
-                    delegate(object o) { c[52] += TrimLifeEventLists(o as SimDescription); }));
+                    delegate(object o)
+                    {
+                        int r = TrimLifeEventLists(o as SimDescription);
+                        if (r > 0) { c[52] += r; CleanupAct("emptylists-" + r, "basic", o as SimDescription); }
+                    }));
                 phases.Add(new CleanupPhase(delegate { return Objects<Sim>(); },
                     delegate(object o) { c[55] += RouteAdaptorCleanSim(o as Sim); }));
             }
@@ -193,6 +204,7 @@ namespace Ts3Fixes
         static int TrimHistory(SimDescription d)
         {
             if (!OutsideActive(d)) return 0;
+            if (PlayedGen(d) >= 0) { PatchCounters()[426]++; return 0; } // lighter tier: played Sims keep their history
             int n = 0;
             if (d.ReadBookDataList != null) { n += d.ReadBookDataList.Count; d.ReadBookDataList.Clear(); } // ReadBookData re-adds on the next read
             OpportunityHistory h = d.OpportunityHistory;
@@ -208,6 +220,7 @@ namespace Ts3Fixes
                 d.SpoiledGiftHistory = null; // what AgingState does at teen age-up; GiveGift recreates it on demand
             }
             if (d.IsDead && d.GameObjectRelationships != null) { n += d.GameObjectRelationships.Count; d.GameObjectRelationships.Clear(); }
+            if (n > 0) CleanupAct("history-" + n, "aggr", d);
             return n;
         }
 
@@ -240,6 +253,7 @@ namespace Ts3Fixes
                         n++;
                     }
                 }
+            if (n > 0) CleanupAct("outfits-" + n, "dead", d); // every buried Sim's, played or not (like the active household's dead)
             return n;
         }
 
@@ -251,6 +265,8 @@ namespace Ts3Fixes
             Inventory inv = Inventory.ParentInventory(stone);
             if (inv == null || !(inv.Owner is IMausoleum)) return false; // only stored graves; placed ones are the player's
             if (HasLiveCloseFamily(d.Genealogy) || TiedToActive(d)) return false;
+            if (PlayedGen(d) >= 0) { PatchCounters()[426]++; return false; } // within kPlayedGenerations of a played household
+            CleanupAct("cleanse", "aggr", d); // logged first: the description is disposed with the grave
             stone.Destroy(); // GameObject.Destroy leaves the inventory, Urnstone.Dispose disposes the description
             return true;
         }
@@ -303,6 +319,7 @@ namespace Ts3Fixes
                     string why = SpreadCleanupUnsafe();
                     if (why != null || !AggressiveCleanupOn()) return "cleanse: refused (" + (why ?? "switch off") + ")";
                     int n = 0;
+                    sPlayedNear = BuildPlayedNear();
                     foreach (Urnstone s in Sims3.Gameplay.Queries.GetObjects<Urnstone>()) if (CleanseDead(s)) n++;
                     PatchCounters()[420] += n;
                     return "cleanse: -" + n + " dead Sims" + (OverwatchLoaded() ? " (test check; Overwatch loaded, the pass skips this part)" : "");
@@ -315,6 +332,9 @@ namespace Ts3Fixes
         {
             int npcSnaps = 0, history = 0, buried = 0, cleanable = 0, outfits = 0, quietPairs = 0;
             Household active = Household.ActiveHousehold;
+            sPlayedNear = BuildPlayedNear();
+            string played = "played households " + (PlayedStore.sPlayedHouseholds != null ? PlayedStore.sPlayedHouseholds.Count : -1)
+                + ", Sims within " + Instantiator.kPlayedGenerations + " generations " + sPlayedNear.Count;
             foreach (SimDescription d in SnapshotHolderSims())
             {
                 if (!OutsideActive(d)) continue;
@@ -329,17 +349,17 @@ namespace Ts3Fixes
                 buried++;
                 foreach (uint cat in SaveCleanupCore.kDeadRemovableOutfits) outfits += d.GetOutfitCount((Sims3.SimIFace.CAS.OutfitCategories)cat);
                 Inventory inv = Inventory.ParentInventory(s);
-                if (inv != null && inv.Owner is IMausoleum && !HasLiveCloseFamily(d.Genealogy) && !TiedToActive(d)) cleanable++;
+                if (inv != null && inv.Owner is IMausoleum && !HasLiveCloseFamily(d.Genealogy) && !TiedToActive(d) && PlayedGen(d) < 0) cleanable++;
             }
             foreach (KeyValuePair<SimDescription, Dictionary<SimDescription, Relationship>> kv in Relationship.sAllRelationships)
             {
                 if (!NpcForCleanup(kv.Key, active) || kv.Value == null) continue;
                 foreach (KeyValuePair<SimDescription, Relationship> inner in kv.Value)
-                    if (inner.Key != null && kv.Key.SimDescriptionId < inner.Key.SimDescriptionId && NpcForCleanup(inner.Key, active) && QuietFriendPair(inner.Value, kv.Key, inner.Key)) quietPairs++;
+                    if (inner.Key != null && kv.Key.SimDescriptionId < inner.Key.SimDescriptionId && NpcForCleanup(inner.Key, active) && PlayedGen(kv.Key) < 0 && PlayedGen(inner.Key) < 0 && QuietFriendPair(inner.Value, kv.Key, inner.Key)) quietPairs++;
             }
             return "count: npc pictures " + npcSnaps + " (keep " + Instantiator.kAggressiveSnapshotKeep + " each), read-book entries " + history
                 + ", buried " + buried + " (removable outfits " + outfits + ", cleanable " + cleanable + (OverwatchLoaded() ? ", Overwatch loaded: cleanse off" : "") + ")"
-                + ", quiet friend-or-weaker pairs " + quietPairs + " | " + (SpreadCleanupUnsafe() ?? "safe") + " | " + LifeEventCounts() + " | " + SaveCleanupCounts();
+                + ", quiet friend-or-weaker pairs " + quietPairs + " | " + played + " | " + (SpreadCleanupUnsafe() ?? "safe") + " | " + LifeEventCounts() + " | " + SaveCleanupCounts();
         }
 
         // 4: friend or weaker, no ties, not talked for kAggressiveQuietDays sim days (or never, with the state that old).

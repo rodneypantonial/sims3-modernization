@@ -24,6 +24,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kSaveCleanupAggressive = false; // opt-in, changes save data: long multi-generation saves, on top of kSaveCleanup (spread pass, docs/14 §8)
         [Tunable] public static int kAggressiveSnapshotKeep = 10;  // ... newest memory pictures kept per Sim outside the active household
         [Tunable] public static float kAggressiveQuietDays = 56f;  // ... friend-or-weaker NPC pairs not talked for this many sim days are dropped (2 years of 4 default 7-day seasons)
+        [Tunable] public static int kPlayedGenerations = 2;        // ... Sims within this many parent/child steps of a living member of a played household get the lighter tier
+        [Tunable] public static int kPlayedSnapshotKeep = 40;      // ... newest memory pictures kept per Sim under the lighter tier
         [Tunable] public static bool kRouteFailureBackoff = true;  // unseen townies do not re-plan a route that just failed (30 sim-minutes)
         [Tunable] public static bool kNoStationDetourOffscreen = true; // unseen townies keep their route instead of a subway/hover train detour
         [Tunable] public static bool kPortalAdaptorLeak = true;    // ocean/houseboat portals no longer leave a dead route callback on the Sim

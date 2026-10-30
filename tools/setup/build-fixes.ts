@@ -36,6 +36,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSaveCleanupAggressive value="False" />
     <kAggressiveSnapshotKeep value="10" />
     <kAggressiveQuietDays value="56" />
+    <kPlayedGenerations value="2" />
+    <kPlayedSnapshotKeep value="40" />
     <kNoStationDetourOffscreen value="True" />
     <kPortalAdaptorLeak value="True" />
     <kCasGrid value="False" />
