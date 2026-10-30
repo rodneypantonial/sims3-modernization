@@ -34,8 +34,8 @@ const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CAP = 256;       // max bytes on each side of the address
 const MAXCAND = 64;    // candidates kept for the neighbour tie-break
 
-type Site = { va: number; label: string; where: string };
-type Row = { ref: number; new: number | null; kind: string; count: number; lo: number; hi: number; cands: number[]; funcOff: string; label: string; where: string; hint?: number; diffs?: FieldDiff[] };
+export type Site = { va: number; label: string; where: string };
+export type Row = { ref: number; new: number | null; kind: string; count: number; lo: number; hi: number; cands: number[]; funcOff: string; label: string; where: string; hint?: number; diffs?: FieldDiff[] };
 
 export function parsePe(buf: Buffer): Pe {
     const pe = buf.readUInt32LE(0x3c);
@@ -92,7 +92,7 @@ const verify = (r: Pe, o: Pe, lo: number, hi: number, start: number, m: Uint8Arr
     return true;
 };
 
-function funcOff(pe: Pe, rva: number): string {
+export function funcOff(pe: Pe, rva: number): string {
     const sec = sectionOf(pe, rva)!;
     for (let p = rva & ~15; p > sec[0] && rva - p < 0x4000; p -= 16) {
         const b1 = pe.img[p - 1], b2 = pe.img[p - 2];
@@ -137,11 +137,8 @@ function shapes(r: Pe, o: Pe, rva: number, sec: [number, number], row: Row, m: U
     return false;
 }
 
-export type RefVote = { ref: number; new: number; votes: number; conflicts: number };
-
-export function mapAll(r: Pe, o: Pe, sites: Site[]): { rows: Row[]; refs: RefVote[] } {
-    const rows = sites.map((s) => s.va - r.base < r.img.length && sectionOf(r, s.va - r.base) ? mapSite(r, o, s) : { ref: s.va, new: null, kind: "not-code", count: 0, lo: 0, hi: 0, cands: [], funcOff: "?", label: s.label, where: s.where } as Row);
-    // neighbour tie-break / hint: delta of the nearest unique rows on both sides
+// neighbour tie-break / hint: delta of the nearest unique rows on both sides (cands = RVAs in the other exe)
+export function tieBreak(rows: Row[], obase: number) {
     const uniq = rows.filter((x) => x.kind === "exact" || x.kind === "masked" || x.kind === "offset-changed").sort((a, b) => a.ref - b.ref);
     const near = (va: number) => {
         let i = uniq.findIndex((u) => u.ref > va);
@@ -152,10 +149,17 @@ export function mapAll(r: Pe, o: Pe, sites: Site[]): { rows: Row[]; refs: RefVot
         if (x.kind !== "ambiguous" && x.kind !== "missing") continue;
         const ds = near(x.ref);
         if (x.kind === "ambiguous") {
-            const hit = x.cands.filter((c) => ds.includes(o.base + c - x.ref));
-            if (hit.length === 1) { x.kind = "near"; x.new = o.base + hit[0]; }
+            const hit = x.cands.filter((c) => ds.includes(obase + c - x.ref));
+            if (hit.length === 1) { x.kind = "near"; x.new = obase + hit[0]; }
         } else if (ds.length) x.hint = x.ref + ds[0];
     }
+}
+
+export type RefVote = { ref: number; new: number; votes: number; conflicts: number };
+
+export function mapAll(r: Pe, o: Pe, sites: Site[]): { rows: Row[]; refs: RefVote[] } {
+    const rows = sites.map((s) => s.va - r.base < r.img.length && sectionOf(r, s.va - r.base) ? mapSite(r, o, s) : { ref: s.va, new: null, kind: "not-code", count: 0, lo: 0, hi: 0, cands: [], funcOff: "?", label: s.label, where: s.where } as Row);
+    tieBreak(rows, o.base);
     // pointers read by matched code: relocated dwords and call/jmp targets inside the matched window
     const votes = new Map<number, Map<number, number>>();
     const vote = (a: number, b: number) => { const m = votes.get(a) ?? new Map(); m.set(b, (m.get(b) ?? 0) + 1); votes.set(a, m); };
@@ -183,7 +187,7 @@ export function mapAll(r: Pe, o: Pe, sites: Site[]): { rows: Row[]; refs: RefVot
 
 const hex = (a: number | null | undefined) => (a === null || a === undefined ? "" : "0x" + a.toString(16).toUpperCase().padStart(8, "0"));
 
-function defaultSites(): Site[] {
+export function defaultSites(): Site[] {
     const src = join(repo, "native", "ts3native");
     const hits = readdirSync(src).filter((f) => f.endsWith(".cpp") && !/test/.test(f)).flatMap((f) => scan(readFileSync(join(src, f), "utf8"), f.replace(/\.cpp$/, "")));
     const by = new Map<number, Site>();
