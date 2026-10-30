@@ -1807,12 +1807,12 @@ LONG AsCut() {
                 }
                 why = dl ? 2 : -1;
                 if (!dl) k.dirtyKept++;
+                else if (tiers && !AsLotDue(e.owner, nowMs)) why = -1, t2wait = true;
                 if (!dl && tyKept) {
                     k.typedKept++;
                     if (g_asTyKeptN < 8) g_asTyKept[g_asTyKeptN] = i;
                     g_asTyKeptN++;
                 }
-                else if (tiers && !AsLotDue(e.owner, nowMs)) why = -1, t2wait = true;
             } else if (printAll) why = 2;
         }
         AsU64 lp = 0;
