@@ -7523,6 +7523,152 @@
     "expect": "no crash; crowd_go sends 30+ Sims each wave; no Sim stuck at the end (profile stuck list)"
   },
   {
+    "id": "crowd-steady",
+    "bug": "none (A/B scenario): rare-big-crowd as a steady state for in-load --ab (the 2026-10-30 unseen-throttle-ab-v024 crowd pair was confounded: the first counted arm ran during the waves at ~30 it/s, the second after remove_sims at ~140 it/s)",
+    "fix": "measurement only: [UnseenThrottle] A/B (unseen-throttle-ab-v2.json)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-10-30, never run). World-neutral. 30 spawned Sims in the first ~62 s (inside a 5-min warm-up slice), then a fixed 300 s cycle (home 150 s, far lot 150 s) x 6 = 31 min, no remove_sims: every 5-min ABBA slice sees the same crowd and the same wave phase. Watch commitMB (docs/66). Steps past the window end are skipped (profile-world halts them); the game is closed at job end.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 1: everyone onto the active home lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 2: everyone to one far lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 3: everyone onto the active home lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 4: everyone to one far lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 5: everyone onto the active home lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 6: everyone to one far lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 7: everyone onto the active home lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 8: everyone to one far lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 9: everyone onto the active home lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 10: everyone to one far lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 11: everyone onto the active home lot"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far",
+          "household": true
+        },
+        "waitS": 150,
+        "note": "wave 12: everyone to one far lot"
+      }
+    ],
+    "expect": "no crash; crowd_go sends 30+ Sims each wave; it/s per counted slice within ~15% of each other (steady state); no Sim stuck at the end"
+  },
+  {
     "id": "rare-world-walk",
     "bug": "none (probe coverage): docs/117 §2.11, walking and routing in another world (University campus, a vacation world) after a real trip",
     "fix": "measurement only: probe coverage (docs/117), [ProbeSnap] pass 2 or [RouteSnap] Count=1 writer counters",
