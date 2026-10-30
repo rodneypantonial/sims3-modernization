@@ -1227,7 +1227,7 @@ static int AsSatb() {
     TA("ResetCounts", 0, NULL);
     const LONG hits0 = k.satbWHits, loads0 = k.satbWLoads, words0 = k.satbWords, give0 = k.satbWGiveUp, conf0 = k.satbWConflict,
                rt0 = k.satbRtCalls, fix0 = k.satbWRtFix, conc0 = k.satbConc, stale0 = k.satbStale, waits0 = k.satbWaits, ign0 = k.satbWArenaIgn,
-               st0 = k.satbStores, fset0 = k.satbRtFset, pts0 = k.satbRtPtrStruct, rtw0 = k.satbRtWaits;
+               st0 = k.satbStores, fset0 = k.satbRtFset, pts0 = k.satbRtPtrStruct, rtw0 = k.satbRtWaits, grows0 = mt::g_satbWGrows;
     const int stuck = AsSatbRounds(rounds, &seed, &conc, &muts);
     const int a0 = AsGet(0), a1 = AsGet(1), a2 = AsGet(2), a3 = AsGet(3), a4 = AsGet(4), a5 = AsGet(5), runs = AsGet(6), rng = AsGet(8), other = AsGet(9),
               abandoned = AsGet(12), errLen = AsGet(13);
@@ -1256,7 +1256,8 @@ static int AsSatb() {
     // docs/206 §12 (bp-satb-act-1: every job stopped): a Satb=2 job submitted at the cut keeps running through the next
     // Simulate entry and is never stopped: no stale job, no A4/A5, every concurrent job compared
     Check("AS-satb-survive", stuck == 0 && k.satbStale == stale0 && a4 == 0 && a5 == 0 && abandoned == 0 && k.satbConc - conc0 > 0 && a0 == runs * perRun,
-          "jobs running at the next Simulate entry %ld, stopped (stale) %ld, A0 %d of %d, A4 %d A5 %d", k.satbConc - conc0, k.satbStale - stale0, a0, runs * perRun, a4, a5);
+          "jobs running at the next Simulate entry %ld, stopped (stale) %ld, A0 %d of %d, A4 %d A5 %d; worker arena grows %ld (docs/206 §13: deep paths, same chunks)",
+          k.satbConc - conc0, k.satbStale - stale0, a0, runs * perRun, a4, a5, mt::g_satbWGrows - grows0);
     // docs/206 §12: the worker's reflection reads (Score) are answered from the cut, never a give-up
     Check("AS-satb-rtwriters", ok && k.satbRtFset - fset0 > 0 && k.satbRtPtrStruct - pts0 > 0 && k.satbRtWaits == rtw0 && k.satbWGiveUp == give0,
           "MonoField.SetValue %ld, PtrToStructure(object) %ld during spans, runtime waits %ld, worker give-ups %ld (GetValue reads answered from the cut)",

@@ -563,6 +563,15 @@ namespace MonoHostTest
         static int H(int h, int v) { return (h ^ v) * 16777619; }
         static int H(int h, long v) { return H(H(h, (int)v), (int)(v >> 32)); }
         static int H(int h, double v) { return H(h, BitConverter.DoubleToInt64Bits(v)); }
+        // big locals: each frame takes ~0.5 KB of the arena, so a 50-deep path needs several chunks
+        public struct SBig { public double a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, d0, d1; }
+        static int Deep(int d, int x)
+        {
+            SBig p = new SBig(), q = new SBig();
+            p.a0 = x; p.d1 = d; q = p; q.b5 = p.a0 + p.d1;
+            if (d <= 0) return x;
+            return Deep(d - 1, (int)q.b5 + x) + 1;
+        }
         static int ReadRefI4(ref int x) { return x; }
         static long ReadRefI8(ref long x) { return x; }
         static double ReadRefR8(ref double x) { return x; }
@@ -606,6 +615,8 @@ namespace MonoHostTest
             SObj ro = sObjs[(salt + 10) % N];
             h = H(h, (long)fI8.GetValue(ro)); h = VecH(h, (SVec)fV.GetValue(sObjs[(salt + 11) % N])); h = H(h, ((SObj)fNext.GetValue(ro)).I4);
             h = H(h, (int)fsI4.GetValue(null)); h = H(h, (int)(SKind)fsE.GetValue(null));
+            // docs/206 §13: deep call paths on the worker grow the frame arena again and again (same pool chunks)
+            for (int r = 0; r < 2; r++) h = H(h, Deep(50, salt + r));  // the interpreter's depth limit is 63 (docs/130 §1)
             // worker-side native copies of shared arrays (Array.Copy through List<T>(IEnumerable) / CopyTo, Clone, BlockCopy)
             System.Collections.Generic.List<SObj> copy = new System.Collections.Generic.List<SObj>(sList);
             h = H(h, copy.Count); if (copy.Count > 0) h = H(h, copy[salt % copy.Count].I2);

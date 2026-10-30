@@ -265,6 +265,24 @@ static void TestSatbLoadThunk() {
            best[0], best[1]);
 }
 
+// docs/206 §13: the worker's arena chunk list counts distinct chunks: the same pool chunk taken again by a later grow
+// (deep call paths) is one entry, its widest end kept; a word in any listed chunk is the worker's own frame.
+static void TestSatbArenaChunks() {
+    const LONG n0 = g_satbWArenaN;
+    g_satbWArenaN = 0;
+    static DWORD c[4][64];
+    for (int round = 0; round < 500; round++) {
+        const int i = round % 3;
+        SatbWArenaAdd((DWORD)(uintptr_t)c[i], (DWORD)(uintptr_t)&c[i][round % 2 ? 64 : 32]);
+    }
+    assert(g_satbWArenaN == 3);  // 0.36.139 counted 500 entries and gave up past 64
+    assert(SatbWInArena((DWORD)(uintptr_t)&c[0][60]) && SatbWInArena((DWORD)(uintptr_t)&c[2][0]) && !SatbWInArena((DWORD)(uintptr_t)&c[3][0]));
+    for (int i = 0; i < 200; i++) SatbWArenaAdd(0x40000000u + (DWORD)i * 0x1000, 0x40000800u + (DWORD)i * 0x1000);
+    assert(g_satbWArenaN == 203 && SatbWInArena(0x400C7100) && !SatbWInArena(0x400C7900));
+    g_satbWArenaN = n0;
+    printf("satb arena chunks: 500 grows over 3 chunks = 3 entries, 200 more distinct = 203 (cap %ld), ranges kept\n", SATB_WARENA);
+}
+
 static void TestSatbLog() {
     assert(SatbAlloc());
     // single thread: the first write's value is kept, bytes of a partly covered word are merged
@@ -328,4 +346,5 @@ static void TestSatbLog() {
     TestSatbIcArgs();
     TestSatbRtWriters();
     TestSatbLoadThunk();
+    TestSatbArenaChunks();
 }

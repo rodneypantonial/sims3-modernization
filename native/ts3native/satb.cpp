@@ -507,7 +507,8 @@ static void SatbWGiveUp(DWORD op) {  // this object's reads are no longer the cu
     AsAbort(AS_AB_STOP, (DWORD)-1);
 }
 // arena chunks the worker took during this job (filled by SatbGrowWrap; the worker is the only writer)
-static DWORD g_satbWArena[64][2];
+static const LONG SATB_WARENA = 256;  // distinct chunks a job can take (0.36.140: deduplicated; was 64 grows)
+static DWORD g_satbWArena[SATB_WARENA][2];
 static bool SatbWInArena(DWORD a) {
     for (LONG i = 0; i < g_satbWArenaN; i++) if (a >= g_satbWArena[i][0] && a < g_satbWArena[i][1]) return true;
     return false;
@@ -1021,13 +1022,25 @@ static __declspec(naked) void SatbSuperStub() {
 // P3 sends grow through g_mtTramp[13] on both gate paths; after it, the state's chain head is the chunk in use. ----
 typedef void*(__cdecl* SatbGrowFn)(DWORD* state, DWORD size);
 static SatbGrowFn g_satbGrowNext;
+static LONG g_satbWGrows;  // worker grows in act spans (monohost reads it)
+// worker: one chunk taken by a grow. satb-act on satb4 (0.36.139): ~11,100 give-ups at 0xD71900, the 64-entry list filled
+// within a job because every grow was a new entry, while a deep call path takes the same few pool chunks again and again
+// (a return gives its chunk back to the pool head, the next grow takes it) [inferred from the counts: 1,121 jobs, a
+// handful of chunks in the pool]. A chunk already listed is not added again; a list past SATB_WARENA distinct chunks still
+// gives up (its frames could not be told from logged words).
+static void SatbWArenaAdd(DWORD lo, DWORD hi) {
+    const LONG n = g_satbWArenaN;
+    for (LONG i = 0; i < n; i++)
+        if (g_satbWArena[i][0] == lo) { if (hi > g_satbWArena[i][1]) g_satbWArena[i][1] = hi; return; }
+    if (n < SATB_WARENA) g_satbWArena[n][0] = lo, g_satbWArena[n][1] = hi, g_satbWArenaN = n + 1;
+    else SatbWGiveUp(0xD71900);
+}
 static void* __cdecl SatbGrowWrap(DWORD* st, DWORD size) {
     void* r = g_satbGrowNext(st, size);
     if (g_satbLive && st && GetCurrentThreadId() == g_satbWTid) {
         const DWORD* c = (const DWORD*)(uintptr_t)st[0x13C / 4];
-        const LONG n = g_satbWArenaN;
-        if (c && n < 64) g_satbWArena[n][0] = (DWORD)(uintptr_t)c, g_satbWArena[n][1] = c[1], g_satbWArenaN = n + 1;
-        else if (c) SatbWGiveUp(0xD71900);  // more than 64 chunks in one job: cannot tell its frames from logged words
+        g_satbWGrows++;
+        if (c) SatbWArenaAdd((DWORD)(uintptr_t)c, c[1]);
     }
     return r;
 }
