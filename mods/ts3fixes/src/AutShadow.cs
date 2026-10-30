@@ -1226,9 +1226,10 @@ namespace Ts3Fixes
         {
             public float ScoreHook(InteractionObjectPair iop)
             {
-                LiveSearch L = sLiveCur;  // docs/124 §17: a go-live search's live scores (drift, dry compare)
-                if (L != null && (object)this == (object)L.Aut)
+                LiveSearch L = LiveOf(this);  // docs/124 §17: a go-live search's live scores (drift, dry compare)
+                if (L != null)
                 {
+                    if (L != sLiveCur) LiveStat(kSC2Rehomed);
                     float ls = ScoreOrig(iop);
                     LiveScored(L, iop, ls);
                     return ls;
