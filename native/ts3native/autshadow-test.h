@@ -1784,7 +1784,7 @@ static void TestAutShadowTyped() {
     const LONG lt0 = k.liteTyped;
     kept0 = k.typedKept;
     LONG most = 0;
-    for (DWORD lot = 1; lot <= 4; lot++) most += AfLotRowsOf(lot, Q);
+    for (DWORD lot = 1; lot <= 16; lot++) most += AfLotRowsOf(lot, Q);  // every list lot may lack a baseline (typed by Q)
     const LONG least = AfLotRowsOf(2, Q) + AfLotRowsOf(4, Q);
     AsCut();
     assert(k.liteTyped > lt0 && k.typedKept > kept0 && k.bodyN[2] - body >= least && k.bodyN[2] - body <= most);
