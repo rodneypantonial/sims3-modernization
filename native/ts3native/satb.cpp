@@ -46,6 +46,7 @@ static SatbLine g_satbSimLoadsL;          // sim loads through the load thunks (
 static LONG g_satbPageN, g_satbJobWords;  // pages / words first marked in this job
 static void SatbHookGrow();               // below: the worker's arena chunks taken during a job
 static void SatbGiveOpLog();              // below: worker give-ups by op, logged at span end
+static void SatbColdNameLog();            // below: methods the worker transformed first, named at span end
 static volatile LONG g_satbWArenaN;      // chunks the worker took in this job (SatbHookGrow)
 
 static bool SatbAlloc() {
@@ -344,6 +345,7 @@ static void SatbEnd() {
     SatbMax(k.satbMaxPages, g_satbPageN);
     if (g_satbStale) k.satbStale++;
     SatbGiveOpLog();
+    SatbColdNameLog();
 }
 
 // ---- decode (docs/data/satb-handlers.csv, every row from the disassembly). The stubs pass their pushad frame:
@@ -1385,18 +1387,37 @@ static const SatbColdSite kSatbCold[5] = {
     {0x00D6FCB0, 6, {0x81, 0xEC, 0x24, 0x02, 0x00, 0x00}},              // image load (temp string refcount [0x11CB920])
 };
 static void* g_satbColdNext[5];
-static void __cdecl SatbColdEnter(int site) {
+// docs/206 §14: the methods the worker transforms first (site 0: arg0 = RuntimeMethod, +8 = MonoMethod [verified, 0xE643B7])
+// are kept by the worker and named on the sim at span end (SatbGiveOpLog), so the warm-up can be given them
+static volatile LONG g_satbColdRmN;
+static DWORD g_satbColdRm[16];
+static LONG g_satbColdNamed;
+static void __cdecl SatbColdEnter(int site, DWORD arg0) {
     if (!g_satbLive || g_satbMode != SATB_ACT) return;
-    if (GetCurrentThreadId() == g_satbWTid) SatbWGiveUp(0xC000 + site);
-    else if (site == 2 && g_satbOn) SatbSimWait(SATB_ST_CLASS);
+    if (GetCurrentThreadId() == g_satbWTid) {
+        if (site == 0 && arg0 && g_satbColdRmN < 16) g_satbColdRm[g_satbColdRmN] = arg0, g_satbColdRmN++;
+        SatbWGiveUp(0xC000 + site);
+    } else if (site == 2 && g_satbOn) SatbSimWait(SATB_ST_CLASS);
+}
+// sim, worker idle (SatbEnd): 'autshadow satb cold transform on the worker: <method>' once per method (warm-up list input).
+// 0xE72010 = mono_method_full_name(method, signature) [verified args, docs/130 G-I1]; its string is not freed (a few per run).
+typedef const char*(__cdecl* SatbNameFn)(DWORD method, int signature);
+static SatbNameFn g_satbMethodName = (SatbNameFn)(uintptr_t)0x00E72010;
+static void SatbColdNameLog() {
+    for (; g_satbColdNamed < g_satbColdRmN; g_satbColdNamed++) {
+        const DWORD rm = g_satbColdRm[g_satbColdNamed], mm = rm ? *(const DWORD*)(uintptr_t)(rm + 8) : 0;
+        const char* nm = mm ? g_satbMethodName(mm, 0) : NULL;
+        Log("autshadow satb cold transform on the worker: %s (runtime method %08lX)", nm ? nm : "?", rm);
+    }
 }
 #define SATB_COLD_HOOK(i)                                  \
     static __declspec(naked) void SatbCold##i() {          \
         __asm { pushad }                                   \
         __asm { pushfd }                                   \
+        __asm { push dword ptr [esp + 40] }                \
         __asm { push i }                                   \
         __asm { call SatbColdEnter }                       \
-        __asm { add esp, 4 }                               \
+        __asm { add esp, 8 }                               \
         __asm { popfd }                                    \
         __asm { popad }                                    \
         __asm { jmp dword ptr [g_satbColdNext + i * 4] }   \
