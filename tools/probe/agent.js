@@ -1739,6 +1739,14 @@ rpc.exports = {
           'passPairs', 'classPairs', 'freshReqs', 'freshPairs', 'freshDiff', 'freshTop1', 'freshTop10', 'freshUs', 'freshEvery', 'partialKept', 'keepPartial']
           .forEach((n, i) => { a[n] = rd(604 + i); });
       }
+      if (v >= 15) { // v15: +0x9C0..+0xA4C Satb, copy on first write (docs/206 §7)
+        ['satbMode', 'satbSpans', 'satbStores', 'satbWords', 'satbPages', 'satbMaxWords', 'satbMaxPages', 'satbLoads', 'satbSpanUs',
+          'satbIcCalls', 'satbIcShared', 'satbRtCalls', 'satbRtWaits', 'satbBig', 'satbOverflow', 'satbWaits', 'satbWaitUs',
+          'satbWaitTimeouts', 'satbWLoads', 'satbWHits', 'satbWStores', 'satbWConflict', 'satbWRtFix', 'satbConc', 'satbConcTicks',
+          'satbStale', 'satbSwapUs', 'satbJobSpans', 'satbJobStores', 'satbJobWords', 'satbJobPages', 'satbJobLoads', 'satbJobIc',
+          'satbJobMaxWords', 'satbJobUs', 'satbIcCallsAll', 'satbSimArena', 'satbWArenaIgn', 'satbWGiveUp', 'satbWGiveUpOp']
+          .forEach((n, i) => { a[n] = rd(624 + i); });
+      }
       r.autshadow = a;
     }
     return r;

@@ -707,14 +707,26 @@ static LONG g_mtN2mDepth;   // the worker's nesting (only the worker uses these)
 static bool g_mtN2mPrivate = true;
 
 // returns false when the private stack is full or a record cannot be made (the caller then takes the game's path)
+// [AutShadow] Satb act (docs/206 §8, docs/data/satb-races.csv X03): the sim interprets while the worker runs, so the game's
+// shared call-record chain [0x11EE5A4] is the sim's; a worker overflow must not fall back to it. satb.cpp sets the flag for
+// a span and the hook (the object gives up, the job stops); the call returns with the preallocated exception instead.
+static volatile LONG g_mtNoSharedFallback;
+static void* g_mtFallbackExc;
+static void(__cdecl* g_mtNoFallbackHook)();
+static bool MtN2mRefuse(void** exc) {
+    if (!g_mtNoSharedFallback) return false;
+    if (exc) *exc = g_mtFallbackExc;
+    if (g_mtNoFallbackHook) g_mtNoFallbackHook();
+    return true;
+}
 static bool __cdecl MtN2mWorker(void* rm, void* self, void* args, void* ret, void** exc, u8* ctx) {
     Ts3nMtProbe& m = ts3native_mtprobe;
     const LONG d = g_mtN2mDepth;
-    if (d >= 32) { m.n2mOverflow++; return false; }
+    if (d >= 32) { m.n2mOverflow++; return MtN2mRefuse(exc); }
     if (!g_mtN2mRec[d]) {
         u8* r = (u8*)g_mtUncoll(0x150);
         u8* b = (u8*)g_mtUncoll(0x28);
-        if (!r || !b) { m.n2mOverflow++; return false; }
+        if (!r || !b) { m.n2mOverflow++; return MtN2mRefuse(exc); }
         *(void**)(r + 0x30) = b;
         g_mtN2mRec[d] = r;
     }

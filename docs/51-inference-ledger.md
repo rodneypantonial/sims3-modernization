@@ -5178,3 +5178,25 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-394-4 | 67 §26.4 | The `+0xB4` actors (site `0x84B958`) are AnimationComponent interfaces too | none | `ea-conform-actor-destroy-loop` | `caOther` 0 | `caOther` > 0 (other types exist; they keep the game's call) | **inferred** |
 | I-394-5 | 67 §27.5 | Between `0xD5B77A` and `0xD5B874` the path is straight and the stack is back at the render's frame `F` at `0xD5B874`; `0x7460F0` releases without clearing the local | disassembly (`ret 4` of `0x74B950`/`0x574F50`, `[esp+0x18]` loop index at `0xD5B8B5`) | `ea-thumb-pose-pack-loop` | `tpHeld` equal to the releases in TpAfter (no slot left full) | a kept slot never released | **verified** (static) |
 | I-394-6 | 67 §27.5 | Keeping the owner's reference across the evaluation keeps the source pose `[obj+0xC]` alive | owner/pose relation inferred from §27.1 | `ea-thumb-pose-pack-loop` | no crash W with `tpLastRef` > 0 | crash W with ThumbPose=1 | **inferred** |
+
+## 398. Worker window options: native span, copy on first write, copied heap (2026-10-30, docs/206, static)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-398-1 | 206 §2.2 | The SACS walker event push `0x742710` calls the script host slot `+0x134` (as `World_FireEvent` does, = `ScriptHost_InvokeDelegate`) with the queue's delegate, so `EventQueue.OnNativeEvent` runs synchronously inside `Animation_SACSPass` and the pre-locomotion step `0x7FD520`; docs/22 §1/§3 "C# drains that queue later" is refuted | disassembly of `0x742710` (call at `0x7428B0`), direct-call path `0x571AD0`/`0x7FD520` -> `0x94E9C0` -> `0x804580` -> `0x801D90` -> `0x742710`; decompiled `ScriptCore.EventQueue` | any probe counting `InvokeDelegate` calls inside the SACS pass | calls > 0 | 0 calls over a run with animated Sims | verified |
+| I-398-2 | 206 §2.2 | The rig pose path `0x940430` -> `0x5813C0` -> `0x581270` -> `0x5809D0` calls a script host slot from `Animation_UpdateActors` | direct call to `ScriptHost_GetWorld` at `0x5809E1`; slot not read | read the slot | slot reaches `0xD75FA0`/`0xD7D2F0` | a non-managed slot | verified call, target open |
+| I-398-3 | 206 §2.5 | At least one managed callback (route event 57/58 or SACS event) fires in most native spans (`0xD81A41`..`0xD81CF5`) on BP and IP, so a stop-on-callback window is far shorter than the span | callbacks verified to exist; frequency not measured | probe: managed entries per span | >= 1 in most spans | most spans have none | inferred |
+| I-398-4 | 206 §3.3 | Log-then-store on the sim thread and load-then-check on the worker give the worker cut-time values under x86 TSO (single writer, entry value written before its key) | x86 ordering rules | ts3native concurrent fixture; Mode R with Satb=1 | A1-A3 0 | any A1-A3 the audit ties to a logged word | inferred |
+| I-398-5 | 206 §3.4 | The copy-on-first-write barrier costs ~1-2.5 ms/s at Sample=1 (stores 2.4% of mint handler samples, ~35-55k sim stores/s while jobs run, a third first writes) | mint-opcodes.csv handler samples; mono-cost6 request rate x4 | S0 store-rate probe | first-write words <= ~20k a job, modelled cost <= ~3 ms/s | > ~5 ms/s | inferred |
+
+## 399. Satb copy on first write: barrier, redirect, offline proof (2026-10-30, docs/206 §7, ts3native 0.36.125)
+
+| ID | Doc | Claim | Basis | Tag |
+|---|---|---|---|---|
+| I-399-1 | 206 §7.1 | 37 store opcodes in 26 mint handlers write heap/static/frame memory; 41 load opcodes in 28 handlers plus `con.callvirt`/`con.boxcallvirt`, `getchr`, `strlen` read it; no superinstruction stores to the heap; 13 superinstructions load | capstone over the Steam exe, docs/data/satb-handlers.csv | verified |
+| I-399-2 | 206 §7.1 | EA's peephole `0xE5C660` replaces only a run's first opcode word (`0xE5C8F0`), so dispatching the base sequence's first opcode at the same ip is equivalent | disassembly; monohost act run with de-fused superinstructions bit-exact | verified |
+| I-399-3 | 206 §7.1 | Frame arena chunks are GC heap objects from one shared unlocked pool; primitive statics live in the domain mempool | `0xD718A0` refill, `0xEA1E30` static data | verified |
+| I-399-4 | 206 §7.1 | `GC_all_interior_pointers` is 1, so a word address pushed as a root keeps its object alive | `[0x11949B4]` and its only writer `0xE4E1D5` | verified |
+| I-399-5 | 206 §7.4 | With `Satb=2` the worker scores the cut bit-exactly while another thread mutates the world it reads with every store kind and the runtime writers and collects | monohost AS-satb-exact 6,000 of 6,000, negative control A2 ~2,000 | verified (offline) |
+| I-399-6 | 206 §7.2 | EA IC bodies write managed memory only through their pointer arguments and the hidden struct-return slot (mint's eval stack); native field writes go through `0xE69820` | docs/206 §2.2 item 5, docs/118 D11 | inferred |
+| I-399-7 | 206 §7.5 | The game's sim pays ~4 ns per store, ~6 ns per first-written word and ~9 ns per load while a job runs | monohost bench (noisy); S0 probe gives the counts | inferred |

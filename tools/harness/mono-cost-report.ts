@@ -24,6 +24,10 @@ export const LOCK_ENTRY_NS = 68;
 // [measured, selftest] TestAutShadow: sim-thread IC call through a guard thunk minus the direct call (+17.1 ns); memo ICs
 // (AsCallEntry) cost more and are counted the same [inferred lower bound]
 export const GUARD_NS = 17;
+// docs/206 §7 Satb barrier on the sim thread: per store through the stub, extra per first-written word, per load through a
+// load stub (thread test, worker path not taken). [measured, monohost AS satb cost line, best of 20: 4.9-6.0 ns per store
+// at 18% first writes, 9.1 ns per load after its own stores; split 4 + 6 per word: docs/206 §7.6]
+export const SATB_STORE_NS = 4, SATB_WORD_NS = 6, SATB_LOAD_NS = 9;
 
 type Budget = ReturnType<typeof analyze>;
 export type Input = { tag: string; minutes: number; budget?: Budget; budgetWhy?: string; native?: { before?: any; after?: any };
@@ -137,6 +141,7 @@ export function costLines(i: Input): string[] {
           `KeepPartial ${as.keepPartial ?? NA}: ${d(N, 'autshadow', 'partialKept') ?? NA} overrun searches kept their finished objects`);
       }
     }
+    if (as.version >= 15 && as.satbMode) L.push(...satbLines(N, secs));
     // docs/122 §14.18 go-live estimate [inferred]: the scoring a worker would take off the sim (reference us per request x
     // every B13 call x the answered share) minus what it costs the sim (one shared cut per frame with a B13 call, guard thunks)
     const calls13 = d(N, 'autshadow', 'metaCalls'), ticks13 = d(N, 'autshadow', 'metaTicks'), breq = d(N, 'autshadow', 'batchReqs'), refUs = d(N, 'autshadow', 'refUs');
@@ -172,6 +177,30 @@ export function costLines(i: Input): string[] {
   return L;
 }
 
+// docs/206 §7 S0 gate [inferred model from measured counts]: per job at go-live (one shared cut per frame with a B13 call,
+// Sample=1) the sim pays every store in the job span through the barrier, the first write of each word again, and the
+// thread test on every load stub; unlogged events (an IC with a shared pointer argument, a runtime writer we cannot log)
+// cost a wait for the worker. Gate: <= SATB_GATE_MS ms/s and <= 20k words per job; stop above SATB_STOP_MS or a 4 MB log.
+export const SATB_GATE_MS = 3, SATB_STOP_MS = 5;
+export function satbLines(N: Input['native'], secs: number): string[] {
+  const g = (k: string) => d(N, 'autshadow', k), as = N?.after?.autshadow;
+  const spans = g('satbJobSpans'), ticks13 = g('metaTicks');
+  if (!spans) return [`- Satb (mode ${as?.satbMode}): no job spans timed (satbJobSpans 0)`];
+  const per = (k: string) => (g(k) ?? 0) / spans;
+  const st = per('satbJobStores'), w = per('satbJobWords'), ld = per('satbJobLoads'), ev = per('satbJobIc'), us = per('satbJobUs');
+  const jobsS = ticks13 !== undefined ? ticks13 / secs : undefined;
+  const nsJob = st * SATB_STORE_NS + w * SATB_WORD_NS + ld * SATB_LOAD_NS, waitMs = ev * us / 2 / 1000;  // a wait ~ half a job [inferred]
+  const ms = jobsS === undefined ? undefined : jobsS * (nsJob / 1e6 + waitMs);
+  const maxMB = (as?.satbJobMaxWords ?? 0) * 8 / 1048576;
+  const verdict = ms === undefined ? NA : ms > SATB_STOP_MS || maxMB > 4 ? 'STOP (docs/206 §5 stop rule)' : ms <= SATB_GATE_MS && w <= 20_000 ? 'PASS' : 'between gate and stop: report';
+  return [`- Satb probe per job span (${f1(us / 1000)} ms, ${spans} spans) [measured]: ${f1(st)} sim stores, ${f1(w)} words first written (max ${as?.satbJobMaxWords ?? NA}, ` +
+    `${f1(maxMB)} MB log), ${f1(per('satbJobPages'))} pages, ${f1(ld)} sim loads, ${f1(ev)} unlogged events (IC shared pointer / runtime writer); whole tick: ` +
+    `${f1((g('satbStores') ?? 0) / (g('satbSpans') || 1))} stores, ${f1((g('satbWords') ?? 0) / (g('satbSpans') || 1))} words; IC calls ${g('satbIcCalls') ?? NA} ` +
+    `(byref/array ICs ${g('satbIcCallsAll') ?? NA}, shared ${g('satbIcShared') ?? NA}), runtime writers ${g('satbRtCalls') ?? NA} (unlogged ${g('satbRtWaits') ?? NA}), big ${g('satbBig') ?? NA}, overflow ${g('satbOverflow') ?? NA}`,
+  `- Satb barrier at go-live [inferred]: ${jobsS === undefined ? NA : f1(jobsS)} jobs/s x (${f1(nsJob / 1000)} us barrier: stores x ${SATB_STORE_NS} + words x ${SATB_WORD_NS} + loads x ${SATB_LOAD_NS} ns` +
+    ` + waits ${f1(waitMs)} ms) = ${ms === undefined ? NA : `${f1(ms)} ms/s`}: ${verdict} (gate <= ${SATB_GATE_MS} ms/s and <= 20k words a job; stop > ${SATB_STOP_MS} ms/s or > 4 MB)`];
+}
+
 const jsonl = (f: string) => readFileSync(f, 'utf8').split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
 function withBudget(i: Input): Input {
   try { return { ...i, budget: analyze(load(i.tag)) }; } catch (e) { return { ...i, budgetWhy: String((e as Error).message ?? e) }; }
@@ -184,7 +213,7 @@ export function inputs(arg: string, minutes: number): Input[] {
   return [withBudget({ tag: arg, minutes, native: readJson(join(QUEUE, `${arg}-native.json`)) })];
 }
 // queue files of every mono-cost family (mono-cost-<date>.jsonl, mono-cost2-..., later ones); family = the part before the date
-export const FAMILY_RE = /^(mono-cost\d*)-(\d{4}-\d\d-\d\d)\.jsonl$/;
+export const FAMILY_RE = /^(mono-cost\d*|satb-s\d+)-(\d{4}-\d\d-\d\d)\.jsonl$/;
 // newest row per job id (a rerun counts for the job it reruns), optionally one family; rows sorted by job start time
 export function newestPerJob(rows: any[], family?: string): any[] {
   const best = new Map<string, any>();
@@ -261,6 +290,14 @@ function selfCheck() {
     /run skip \(RunSkip 1\) per cut: 800\.0 runs \/ 3000\.0 rows skipped of 1200 runs; rebuilds 70, IC stamp moves 9; delta publishes 430, 2000\.0 rows copied/);
   assert.match(costLines({ tag: 'v14', minutes: 10, native: v14, fix }).join('\n'),
     /consume side \[measured\]: pass share 25\.0% \(5000 of 20000 classified pairs pass Test\); fresh re-score \(FreshEvery 8\): 50 searches, 1000 pairs, 3\.0% differ, top pick changes 4\.0%, top-10 changes 10\.0%, 5\.0 ms each \(test cost\); KeepPartial 1: 12 overrun searches kept/);
+  // docs/206 §7 Satb probe: 100 spans of 4 ms, 300 stores / 100 words / 2,000 loads / 0.1 events a span, 5 cuts/s
+  const v15 = { before: v14.before, after: { ...v14.after, autshadow: { ...v14.after.autshadow, version: 15, satbMode: 1, satbJobSpans: 100,
+    satbJobStores: 30_000, satbJobWords: 10_000, satbJobPages: 2_000, satbJobLoads: 200_000, satbJobIc: 10, satbJobUs: 400_000, satbJobMaxWords: 900,
+    satbSpans: 100, satbStores: 90_000, satbWords: 25_000, satbIcCalls: 5000, satbIcCallsAll: 300, satbIcShared: 10, satbRtCalls: 40, satbRtWaits: 0,
+    satbBig: 0, satbOverflow: 0, metaTicks: 3000 } } };
+  const out15 = costLines({ tag: 'v15', minutes: 10, native: v15, fix }).join('\n');
+  assert.match(out15, /Satb probe per job span \(4\.0 ms, 100 spans\) \[measured\]: 300\.0 sim stores, 100\.0 words first written \(max 900, 0\.0 MB log\), 20\.0 pages, 2000\.0 sim loads, 0\.1 unlogged events/);
+  assert.match(out15, /Satb barrier at go-live \[inferred\]: 5\.0 jobs\/s x \(19\.8 us barrier: .* \+ waits 0\.2 ms\) = 1\.1 ms\/s: PASS/);
   const v13w = { before: v13.before, after: { ...v13.after, autshadow: { ...v13.after.autshadow, windowUs: 4_000 } } };
   assert.match(costLines({ tag: 'v13w', minutes: 10, native: v13w, fix }).join('\n'),
     /worker window \[measured\]: quiescent gap .* 10\.0 us vs 3\.0 ms a job.*overruns 40 of 400 \(10\.0%\) at the test wait; .*sim waits 3\.0 ms a request x 5\.0\/s = 15\.0 ms\/s: net /);
