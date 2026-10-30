@@ -60,7 +60,7 @@ export const worst = (ls: Label[]): Label => LABELS[Math.max(0, ...ls.map(l => L
 const NEXT: Record<string, (a: any) => string> = {
   build_mode: a => a?.on === false ? 'Live' : 'Build', buy_open: () => 'Buy', buy_close: () => 'Live', cas_open: () => 'CAS',
   cas_close: () => 'Live', enter_live_mode: () => 'Live', travel_vacation: () => 'Travel', travel_university: () => 'Travel',
-  travel_future: () => 'Travel', travel_home: () => 'Live', fresh_world: () => 'Live', load_save: () => 'Live',
+  travel_future: () => 'Travel', travel_home: () => 'Live', fresh_world: () => 'Live', load_save: () => 'Live', main_menu: () => 'MainMenu',
   // start-of-game paths (StartPathHandlers.cs): the family picker is the map view
   load_world: a => (a?.state === 'PlayFlow' ? 'Map' : a?.state === 'EditTown' ? 'EditTown' : 'Live'), enter_play_flow: () => 'Map',
   picker_play: () => 'Live', picker_nav: a => ((a?.nav ?? 'Play') === 'Play' ? 'Live' : 'Map'), picker_cas: () => 'CAS',
