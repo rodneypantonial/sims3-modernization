@@ -17,7 +17,8 @@ export type Proc = { pid: number; ppid: number; name: string; cmd: string; start
 type Env = { dir: string; procs: () => Proc[]; kill: (pid: number) => void; sleepMs: number; log: (m: string) => void };
 
 const read = (f: string) => { try { return readFileSync(f, 'utf8').trim(); } catch { return null; } };
-const ageMin = (f: string) => { try { return (Date.now() - statSync(f).mtimeMs) / 60000; } catch { return -1; } };
+// max(0): clock skew on a fresh dir gave < 0, read as "absent"
+const ageMin = (f: string) => { try { return Math.max(0, Date.now() - statSync(f).mtimeMs) / 60000; } catch { return -1; } };
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 function mainQueueDir() {
