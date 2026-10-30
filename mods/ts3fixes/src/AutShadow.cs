@@ -451,13 +451,20 @@ namespace Ts3Fixes
         // names[i] with parameter types sigs[i], resolved exactly (docs/124 §13.5): another overload with the same name is
         // not covered, so our own hook on Autonomy.CalculateScore(InteractionObjectPair) never vouches for its sibling.
         // A signature t does not have counts as a guard hit (a wrong list must not pass silently).
+        // our own swap (Fixes.Patch recorded it in sPatched, and the method's class is still our hook type): not a foreign mod.
+        // AllL3Ok and ClosureSweep both accept it, so [AutShadow] keeps Lot meta objects with the venuememo hook installed.
+        static bool OwnSwap(MethodBase m)
+        {
+            Type hook;
+            return sPatched.TryGetValue(m, out hook) && KlassOf(m) == Marshal.ReadIntPtr(hook.TypeHandle.Value);
+        }
         static bool AllL3Ok(Type t, string[] names, Type[][] sigs)
         {
             for (int i = 0; i < names.Length; i++)
             {
                 MethodInfo m = AutShadowCore.FindExact(t, names[i], sigs[i]);
                 if (m == null) { AppliedLog().Add("AutShadow: mod guard: " + t.FullName + "." + names[i] + " signature not found"); return false; }
-                if (!L3Ok(m)) { AppliedLog().Add("AutShadow: mod guard: " + m.DeclaringType.FullName + "." + m.Name + " replaced"); return false; }
+                if (!L3Ok(m) && !OwnSwap(m)) { AppliedLog().Add("AutShadow: mod guard: " + m.DeclaringType.FullName + "." + m.Name + " replaced"); return false; }
             }
             return true;
         }
@@ -537,8 +544,7 @@ namespace Ts3Fixes
             foreach (KeyValuePair<string, MethodBase> e in got)
             {
                 if (L3Ok(e.Value)) continue;
-                Type hook;
-                if (sPatched.TryGetValue(e.Value, out hook) && KlassOf(e.Value) == Marshal.ReadIntPtr(hook.TypeHandle.Value)) continue;
+                if (OwnSwap(e.Value)) continue;
                 if (foreign++ < 10) AppliedLog().Add("AutShadow: mod guard G-M4: " + e.Key + " swapped");
             }
             sw.Stop();
