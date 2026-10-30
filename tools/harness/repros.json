@@ -41845,5 +41845,980 @@
       }
     ],
     "expect": "saves, unloads and loads back into live mode; diag: mem marks sr-pre, sr-save, sr-reload (sr-reload largest free vs sr-pre = what the in-process reload gives back)"
+  },
+  {
+    "id": "compaction-optin-bp",
+    "bug": "docs/204 Compaction, opt-in path on Bridgeport: a save under the threshold reloads the same save in-process behind the loading screen and restores speed, panel, selected Sim, camera and visible Sims' queues",
+    "fix": "ts3native 0.36.128 [Compaction] + ts3fixes Compaction.cs (opt-in, Enabled=1)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Saves Compaction-BP (new), the compaction reloads it (direct route), then 2 min of play and one more Save over Compaction-BP (not armed again: verdict no). Read: ts3native.log \"compaction:\" lines (verdict COMPACT, begin #1, done #1, +N min), \"ts3fixes: compaction: restored ...\" and the compaction_* counters (requeued vs requeue_skipped vs not_restorable).",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compaction-BP"
+        },
+        "waitS": 5,
+        "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "compaction_restored",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "save + unload + load + restore done"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Compaction-BP.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "time",
+        "waitS": 120,
+        "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      },
+      {
+        "cmd": "save_game",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "Save over the current file"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      }
+    ]
+  },
+  {
+    "id": "compaction-offer-accept-bp",
+    "bug": "docs/204 Compaction, offered path on Bridgeport: the \"Compact now?\" dialog after a low save, answered Compact",
+    "fix": "ts3native 0.36.128 [Compaction] Enabled=2 + ts3fixes Compaction.cs",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=2, ThresholdMB=4000, MinMinutes=0. Autopilot keeps playing but leaves dialogs alone. Read: compaction_offered 1, compaction_accepted 1, compaction_restored 1; log verdict COMPACT, begin, done.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": false
+        },
+        "note": "our dialog is answered by the step below"
+      },
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compaction-BP"
+        },
+        "waitS": 5,
+        "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "pending_dialogs",
+          "all": [
+            {
+              "path": "open",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "the offer is up"
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "Compact"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "compaction_restored",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "reload + restore done"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Compaction-BP.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "time",
+        "waitS": 120,
+        "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      }
+    ]
+  },
+  {
+    "id": "compaction-offer-decline-bp",
+    "bug": "docs/204 Compaction, offered path on Bridgeport answered Not now: the game plays on, no reload; the next low save does not ask again (the arm is used up)",
+    "fix": "ts3native 0.36.128 [Compaction] Enabled=2 + ts3fixes Compaction.cs",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=2, ThresholdMB=4000, MinMinutes=0. Read: compaction_declined 1, compaction_started 0, log \"the player chose Not now\" then \"verdict no ... not armed\" for the second save, no \"compaction: begin\".",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": false
+        }
+      },
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compaction-BP"
+        },
+        "waitS": 5,
+        "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "pending_dialogs",
+          "all": [
+            {
+              "path": "open",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "Not now"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "compaction_declined",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 120
+        },
+        "note": "declined counted"
+      },
+      {
+        "cmd": "time",
+        "waitS": 60,
+        "note": "plays on in the same load"
+      },
+      {
+        "cmd": "save_game",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "Save over the current file"
+      },
+      {
+        "cmd": "time",
+        "waitS": 10,
+        "until": {
+          "cmd": "pending_dialogs",
+          "all": [
+            {
+              "path": "open",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        },
+        "note": "no second offer"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      }
+    ]
+  },
+  {
+    "id": "compaction-refused-build-bp",
+    "bug": "docs/204 Compaction refused by state on Bridgeport: a save made in Build mode never compacts (EA refuses Quit to Main Menu there too)",
+    "fix": "ts3native 0.36.128 [Compaction] + ts3fixes Compaction.cs CpStateOk",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Read: compaction_refused_state >= 1, compaction_started 0, no \"compaction: verdict\" line for the build-mode save (the verdict is not asked, so the arm stays), game back in live mode.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compaction-BP"
+        },
+        "waitS": 5,
+        "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "compaction_refused_state",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600
+        },
+        "note": "the save task saw build mode"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Compaction-BP.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      }
+    ]
+  },
+  {
+    "id": "compaction-abort-bp",
+    "bug": "docs/204 §6 Compaction failure path on Bridgeport: the reload throws after the loading screen is up; the screen goes, play goes on in the same load, Compaction is off for the session",
+    "fix": "ts3fixes Compaction.cs (test switch compactionfail)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Read: compaction_failed 1, compaction_restored 0, log \"compaction: skipped or failed (reload threw): off for this session\", the second save's verdict \"off for the session\", the game in live mode and alive (2 min play), no \"compaction: done\".",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "compactionfail": true
+        }
+      },
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compaction-BP"
+        },
+        "waitS": 5,
+        "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "compaction_failed",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600
+        },
+        "note": "abort counted"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Compaction-BP.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "time",
+        "waitS": 120,
+        "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "compactionfail": false
+        }
+      },
+      {
+        "cmd": "save_game",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "Save over the current file"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      }
+    ]
+  },
+  {
+    "id": "compaction-optin-ip",
+    "bug": "docs/204 Compaction, opt-in path on Isla Paradiso: a save under the threshold reloads the same save in-process behind the loading screen and restores speed, panel, selected Sim, camera and visible Sims' queues",
+    "fix": "ts3native 0.36.128 [Compaction] + ts3fixes Compaction.cs (opt-in, Enabled=1)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Saves Compaction-IP (new), the compaction reloads it (direct route), then 2 min of play and one more Save over Compaction-IP (not armed again: verdict no). Read: ts3native.log \"compaction:\" lines (verdict COMPACT, begin #1, done #1, +N min), \"ts3fixes: compaction: restored ...\" and the compaction_* counters (requeued vs requeue_skipped vs not_restorable).",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compaction-IP"
+        },
+        "waitS": 5,
+        "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "compaction_restored",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "save + unload + load + restore done"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Compaction-IP.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "time",
+        "waitS": 120,
+        "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      },
+      {
+        "cmd": "save_game",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "Save over the current file"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      }
+    ]
+  },
+  {
+    "id": "compaction-offer-accept-ip",
+    "bug": "docs/204 Compaction, offered path on Isla Paradiso: the \"Compact now?\" dialog after a low save, answered Compact",
+    "fix": "ts3native 0.36.128 [Compaction] Enabled=2 + ts3fixes Compaction.cs",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=2, ThresholdMB=4000, MinMinutes=0. Autopilot keeps playing but leaves dialogs alone. Read: compaction_offered 1, compaction_accepted 1, compaction_restored 1; log verdict COMPACT, begin, done.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": false
+        },
+        "note": "our dialog is answered by the step below"
+      },
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compaction-IP"
+        },
+        "waitS": 5,
+        "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "pending_dialogs",
+          "all": [
+            {
+              "path": "open",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "the offer is up"
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "Compact"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "compaction_restored",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "reload + restore done"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Compaction-IP.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "time",
+        "waitS": 120,
+        "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      }
+    ]
+  },
+  {
+    "id": "compaction-offer-decline-ip",
+    "bug": "docs/204 Compaction, offered path on Isla Paradiso answered Not now: the game plays on, no reload; the next low save does not ask again (the arm is used up)",
+    "fix": "ts3native 0.36.128 [Compaction] Enabled=2 + ts3fixes Compaction.cs",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=2, ThresholdMB=4000, MinMinutes=0. Read: compaction_declined 1, compaction_started 0, log \"the player chose Not now\" then \"verdict no ... not armed\" for the second save, no \"compaction: begin\".",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": false
+        }
+      },
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compaction-IP"
+        },
+        "waitS": 5,
+        "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "pending_dialogs",
+          "all": [
+            {
+              "path": "open",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "Not now"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "compaction_declined",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 120
+        },
+        "note": "declined counted"
+      },
+      {
+        "cmd": "time",
+        "waitS": 60,
+        "note": "plays on in the same load"
+      },
+      {
+        "cmd": "save_game",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "Save over the current file"
+      },
+      {
+        "cmd": "time",
+        "waitS": 10,
+        "until": {
+          "cmd": "pending_dialogs",
+          "all": [
+            {
+              "path": "open",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        },
+        "note": "no second offer"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      }
+    ]
+  },
+  {
+    "id": "compaction-refused-build-ip",
+    "bug": "docs/204 Compaction refused by state on Isla Paradiso: a save made in Build mode never compacts (EA refuses Quit to Main Menu there too)",
+    "fix": "ts3native 0.36.128 [Compaction] + ts3fixes Compaction.cs CpStateOk",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Read: compaction_refused_state >= 1, compaction_started 0, no \"compaction: verdict\" line for the build-mode save (the verdict is not asked, so the arm stays), game back in live mode.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compaction-IP"
+        },
+        "waitS": 5,
+        "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "compaction_refused_state",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600
+        },
+        "note": "the save task saw build mode"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Compaction-IP.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      }
+    ]
+  },
+  {
+    "id": "compaction-abort-ip",
+    "bug": "docs/204 §6 Compaction failure path on Isla Paradiso: the reload throws after the loading screen is up; the screen goes, play goes on in the same load, Compaction is off for the session",
+    "fix": "ts3fixes Compaction.cs (test switch compactionfail)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Read: compaction_failed 1, compaction_restored 0, log \"compaction: skipped or failed (reload threw): off for this session\", the second save's verdict \"off for the session\", the game in live mode and alive (2 min play), no \"compaction: done\".",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "compactionfail": true
+        }
+      },
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compaction-IP"
+        },
+        "waitS": 5,
+        "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "compaction_failed",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600
+        },
+        "note": "abort counted"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Compaction-IP.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "time",
+        "waitS": 120,
+        "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "compactionfail": false
+        }
+      },
+      {
+        "cmd": "save_game",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "Save over the current file"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      }
+    ]
+  },
+  {
+    "id": "compaction-menu-bp",
+    "bug": "docs/204 Compaction, main-menu route on Bridgeport: Quit to Main Menu + load of the just-saved file from the MainMenuState start (EA return-to-menu statics cleared)",
+    "fix": "ts3native 0.36.128 [Compaction] Route=1 + ts3fixes Compaction.cs (MainMenuState.Startup hook)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000, MinMinutes=0, Route=1. Read: log \"begin #1 (main menu route)\", no \"MainMenuState hook is missing\" line, compaction_restored 1; note whether the main menu showed for a frame.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compaction-BP"
+        },
+        "waitS": 5,
+        "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "compaction_restored",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "unload to the menu + load + restore"
+      },
+      {
+        "cmd": "time",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Compaction-BP.sims3"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "back in live mode on the compacted file"
+      },
+      {
+        "cmd": "time",
+        "waitS": 120,
+        "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
+      },
+      {
+        "cmd": "patches",
+        "note": "compaction_* counters into the job log"
+      }
+    ]
   }
 ]
