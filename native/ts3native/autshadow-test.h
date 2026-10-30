@@ -1719,7 +1719,7 @@ static LONG AfLotRowsOf(DWORD lot, int obj) {  // list rows of a lot whose type 
     }
     return n;
 }
-static int AfPropOn(DWORD lot, DWORD cls) { int i = 1; while (i <= 64 && (g_afo[i].lot != lot || g_afCls[i] != cls || i == 59 || i == 60)) i++; assert(i <= 64); return i; }
+static int AfPropOn(DWORD lot, DWORD cls) { int i = 1; while (i <= 64 && (g_afo[i].lot != lot || g_afCls[i] != cls || i == 58 || i == 60)) i++; assert(i <= 64); return i; }
 static void TestAutShadowTyped() {
     Ts3nAutShadow& k = ts3native_autshadow;
     const int audit0 = g_asAudit;
@@ -1731,7 +1731,7 @@ static void TestAutShadowTyped() {
         g_afo[i].lot = 1 + i % 4, g_afo[i].parent = 0, g_afo[i].hidden = 0, g_afIsSim[i] = false, g_afClsLie[i] = false;
         g_afCls[i] = i % 3 == 0 ? 1 : i % 3 == 1 ? 2 : 0;  // type 8, type 9, a prop of neither
     }
-    g_afo[59].lot = g_afo[60].lot = 8;  // lot 8: no list rows (never seeded)
+    g_afo[58].lot = g_afo[60].lot = 8;  // lot 8: no list rows (never seeded); 58 is even: the room -1 rows hold even objects only
     for (DWORD lot = 1; lot <= 4; lot++) {
         const DWORD a[4] = {8, lot, 0, 0xFFFFFFFFu}, b[4] = {9, lot, 0, 1}, c[4] = {3, lot, 0, 0xFFFFFFFFu};
         if (AsFind(g_as->m, AF_ONLOT, a, 4) < 0) AsInsert(AF_ONLOT, a, 4, 0);
@@ -1740,6 +1740,9 @@ static void TestAutShadowTyped() {
     }
     const DWORD l7[4] = {8, 7, 0, 0xFFFFFFFFu};  // lot 7: one type-8 row only (the liar's target)
     if (AsFind(g_as->m, AF_ONLOT, l7, 4) < 0) AsInsert(AF_ONLOT, l7, 4, 0);
+    // types 8 and 9 hold no Sim (as ts3fixes' ListTypeSet would say): the lot-vector prints' Sim part with no baseline
+    // (step 4) marks only Sim-capable rows
+    for (DWORD t = 8; t <= 9; t++) { AsLType* lt = AsLTypeOf(t, false); assert(lt); lt->cls = 1, lt->asked = 1; }
     AfClassify();  // ids queued by the earlier tests: their classes die with the epoch below
     AsEpochBump();
     AsCut();
@@ -1809,18 +1812,18 @@ static void TestAutShadowTyped() {
     // 5. negative control: a type-8 object classified as none of 8/9 moves onto lot 7 (one type-8 row): the row is kept
     // typed, the typed ListAudit (odd cuts) finds it, every list read aborts, the session goes to prints
     g_asListAudit = 1;
-    g_afCls[59] = 1, g_afClsLie[59] = true;
-    AsObjEvList(&g_afo[59], NULL);  // new on lot 8 (no rows): queued
+    g_afCls[58] = 1, g_afClsLie[58] = true;
+    AsObjEvList(&g_afo[58], NULL);  // new on lot 8 (no rows): queued
     AfClassify();
     AsCut();
     if (g_asCut & 1) AsCut();  // the next cut is odd
     const LONG tam0 = k.typedAuditMis, tan0 = k.typedAuditN, lm0 = k.listMissed;
-    g_afo[59].lot = 7;
-    AsObjEvDirty(&g_afo[59], NULL);
+    g_afo[58].lot = 7;
+    AsObjEvDirty(&g_afo[58], NULL);
     AsCut();
     assert(k.typedAuditN == tan0 + 1 && k.typedAuditMis == tam0 + 1 && k.listMissed == lm0 + 1 && g_asDirtyTrip);
     assert(AfListRead(AF_ONLOT, 8, 7, 0xFFFFFFFFu) == AS_AB_LIST);
-    g_asDirtyTrip = false, k.dirtyTripped = 0, g_afClsLie[59] = false;
+    g_asDirtyTrip = false, k.dirtyTripped = 0, g_afClsLie[58] = false;
     g_afo[P].lot = 1;
     AsEpochBump();  // destroyed ids and the liar's class are forgotten
     AsCut();
@@ -1911,7 +1914,7 @@ static void TestAutShadowRunSkip() {
                 case 1: f.hidden ^= 1; AsObjEvDirty(&f, NULL); break;
                 case 2: f.lot = 1 + rnd(4); AsObjEvDirty(&f, NULL); break;
                 case 3: { const DWORD key[2] = {(DWORD)(1 + rnd(64)), 5}; AsLearn(rnd(2) ? AF_POS : AF_TOMB, key, 2); } break;
-                case 4: AfSimRead(1 + (int)rnd(64)); break;  // a worker read: hot rows stay, a cold row gets hot
+                case 4: f.lot = 1 + rnd(4); AsObjEvList(&f, NULL); break;
                 case 5: if (i <= 8) AsAddRowKind(AfId(i), rnd(2) ? 1 : 2); break;
                 case 6: { const DWORD key[4] = {3 + rnd(2), 1 + rnd(4), 0, rnd(2)}; AsLearn(rnd(2) ? AF_ONLOT : AF_COUNT, key, 4); } break;
                 case 7: AsWorldEvent(0x11); break;
@@ -1920,6 +1923,7 @@ static void TestAutShadowRunSkip() {
             if (step % 7 == 6) {
                 AsCut();
                 assert(k.auditMis[0] == 0 && k.listMissed == missed);
+                for (int r = 0; r < 3; r++) AfSimRead(1 + (int)rnd(64));  // worker reads right after the cut (hot rows stay, cold rows get hot)
                 if (step % 35 == 34) AfCheckPublished(), AfCheckAnswerable();
             }
         }
