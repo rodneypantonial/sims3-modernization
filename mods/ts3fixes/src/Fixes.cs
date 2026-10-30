@@ -79,6 +79,7 @@ namespace Ts3Fixes
             ApplyPosturePop();
             ApplySeasonImposter();
             ApplyEaFixes();
+            ApplyDeadRefs();
         }
 
         static List<object> AppliedLog() { return (List<object>)AppDomain.CurrentDomain.GetData("ts3fixes.applied"); }
@@ -164,13 +165,18 @@ namespace Ts3Fixes
         // (seasonimpostercold) / rebuilt at a save or travel flush / dropped (lot gone, world unload, threw) / longest rebuild ms /
         // most waiting. [380-390] EA fixes (EaFixes.cs, issues #86-#90): preferredservice extra entries removed / stale entries
         // re-picked / swept at save, socialworkeronlot visits deferred / dropped, eanullguards bribe / topic / motives / carry,
-        // showstagethrowables items destroyed, firepitchair chairs destroyed.
+        // showstagethrowables items destroyed, firepitchair chairs destroyed. [391-392] ageupkeepoutfits (EaFixes.cs, issue #100):
+        // outfit swaps skipped after a failed build / descriptions with no Naked and no Everyday outfit at the last count.
+        // [393-410] dead references (DeadRefs.cs, issue #91): deadrefguards Get refusals / aging states refused; deadrefsweep
+        // relationship keys / relationship entries / aging states / alarm owners / react times / coworker-boss-chess / topics /
+        // fishers / Sim fields / passenger-horseshoe entries removed, passes finished, slices, longest slice us, total ms,
+        // longest save pass us, refused or stopped.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[391]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[411]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -277,6 +283,9 @@ namespace Ts3Fixes
                 case "eanullguards": return Instantiator.kEaNullGuards;
                 case "showstagethrowables": return Instantiator.kShowStageThrowables;
                 case "firepitchair": return Instantiator.kFirePitChair;
+                case "ageupkeepoutfits": return Instantiator.kAgeUpKeepOutfits;
+                case "deadrefguards": return Instantiator.kDeadRefGuards;
+                case "deadrefsweep": return Instantiator.kDeadRefSweep;
                 case "spotspread": return true;
                 default: return true;
             }

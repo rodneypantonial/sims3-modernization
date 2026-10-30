@@ -109,6 +109,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kEaNullGuards value="False" />
     <kShowStageThrowables value="False" />
     <kFirePitChair value="False" />
+    <kAgeUpKeepOutfits value="False" />
+    <kDeadRefGuards value="False" />
+    <kDeadRefSweep value="False" />
   </Current_Tuning>
 </base>
 `;

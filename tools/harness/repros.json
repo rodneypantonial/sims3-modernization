@@ -40857,5 +40857,376 @@
       }
     ],
     "expect": "no crash in either arm; with ThumbPose=1: tpOn 1, tpHeld > 0 when branch (a) ran, tpNoSlot 0"
+  },
+  {
+    "id": "bp-ageup-outfits-check",
+    "bug": "issue #100: a failed or cancelled age-up (SimBuilderTask.Simulate catch-all, then FinishOutfitSwap with empty NewOutfits) wipes every outfit of the description",
+    "fix": "ts3fixes EaFixes.cs: ageupkeepoutfits (default off), docs/205",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-30). Stress-labelled and destructive with the switch off: \"abort\" starts and at once stops the age-up builder of one householder townie without a Sim object (the AgingManager.CancelAgingAlarmsForSim path), so EA wipes that townie's outfits. Run off first, then on with a second townie (abort picks the first that still has outfits).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupkeepoutfits": false
+        },
+        "note": "applied log lists SimBuilderTask.FinishOutfitSwap: ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "empty"
+          ]
+        },
+        "note": "descriptions with no Naked and no Everyday outfit before (save state)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "abort"
+          ]
+        },
+        "note": "off: names the townie and its outfit count"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: outfits 0 (EA wiped them), age unchanged",
+        "waitS": 5
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "abort"
+          ]
+        },
+        "note": "on: another townie"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: outfits = the count before, age unchanged; ageupkeepoutfits_kept +1, ts3native.log line \"ageupkeepoutfits: ... OperationCanceledException\"",
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpCheck",
+          "args": [
+            "empty"
+          ]
+        },
+        "note": "the off-arm townie now listed (+1 vs before)"
+      }
+    ]
+  },
+  {
+    "id": "bp-deadrefs-check",
+    "bug": "issue #91: EA holders keep disposed SimDescriptions and destroyed Sims (Relationship.Get(d) re-adds a key for an invalid d, AgingManager states and alarms, LookAtManager react times, coworkers, topics, fish, Sim fields, passengers, horseshoe)",
+    "fix": "ts3fixes DeadRefs.cs: deadrefguards, deadrefsweep (default off), docs/205",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-30). relget/aging use a made-up never-valid SimDescription (its relationship key removed again). sweep runs the hourly spread pass at once; read deadrefsweep_* counters after ~20 s. Natural leftovers need a long save: on a fresh save the counts may be 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "deadrefguards": false,
+          "deadrefsweep": false
+        },
+        "note": "applied log lists Relationship.Get and AgingManager.IsAgingStateValid: ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "relget"
+          ]
+        },
+        "note": "off: key added True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "aging"
+          ]
+        },
+        "note": "off: valid True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "gone entries per holder before, and safe"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "deadrefguards": true,
+          "deadrefsweep": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "relget"
+          ]
+        },
+        "note": "on: key added False, deadrefguards_relget +1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "aging"
+          ]
+        },
+        "note": "on: valid False, deadrefguards_aging +1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "on: started True (safe)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "after the pass: every gone count 0; deadrefsweep_passes +1, deadrefsweep_max_slice_us <= ~3000, deadrefsweep_refused 0",
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "savepass"
+          ]
+        },
+        "note": "on: -0 of each (the spread pass took them), us small; deadrefsweep_max_save_us"
+      }
+    ]
+  },
+  {
+    "id": "bp-deadrefs-saves",
+    "bug": "issues #91 / #100: save-path changes (deadrefsweep removes holder entries before and between saves; ageupkeepoutfits keeps outfits) need the save test matrix",
+    "fix": "ts3fixes DeadRefs.cs deadrefguards + deadrefsweep, EaFixes.cs ageupkeepoutfits (default off), docs/205",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-10-30). Save matrix cases for a save-data change, all with the three switches on: new save, overwrite twice (same name), back-to-back, unpaused at speed 3 (ultra; build-mode saves are not a player path: realism rule), then reload the first save in the same session and play 60 s. The byte-identical matrix case does not apply (the fix changes save data by design).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupkeepoutfits": true,
+          "deadrefguards": true,
+          "deadrefsweep": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "before: gone entries per holder"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "waitS": 30,
+        "note": "spread pass now"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "after the pass: 0 gone, safe"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-1"
+        },
+        "waitS": 30,
+        "note": "new save; deadrefsweep_max_save_us small, deadrefsweep_refused 0"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-1"
+        },
+        "waitS": 30,
+        "note": "overwrite 1 (.backup = the previous file)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-1"
+        },
+        "waitS": 30,
+        "note": "overwrite 2"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-2"
+        },
+        "waitS": 5,
+        "note": "back-to-back: right after the previous save returns"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-2"
+        },
+        "waitS": 30,
+        "note": "back-to-back 2"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-3"
+        },
+        "waitS": 30,
+        "note": "unpaused at speed 3 (ultra)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "DeadRefs-BP-1.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "DeadRefs-BP-1.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "reload the first save in this session (switches stay on: AppDomain data)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "waitS": 5,
+        "note": "right after load: \"safe\" or refused; no pass acted before Fixup (deadrefsweep_refused may rise, relkeys unchanged)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "60 s play after reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "after 60 s: households intact, safe"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "DeadRefs-BP-5"
+        },
+        "waitS": 30,
+        "note": "save after reload"
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 3
+    },
+    "expect": "every save returns ok within 120 s; no ScriptError or ErrorTrap reset that a switches-off run of the same steps does not have; the reload keeps every household and relationship count of the active household; DeadRefs-BP-5 loads clean (second load, by hand or the travel job)",
+    "switches": [
+      "ageupkeepoutfits",
+      "deadrefguards",
+      "deadrefsweep"
+    ]
   }
 ]

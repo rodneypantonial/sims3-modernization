@@ -16,6 +16,7 @@ using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Socializing;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
+using Sims3.SimIFace.CAS;
 
 namespace Ts3Fixes
 {
@@ -45,6 +46,12 @@ namespace Ts3Fixes
     //   firepitchair (#90): FirePit.mTestChair is [Persistable(false)] but the out-of-world chair itself is saved: one orphan
     //     per pit per session. Fix: before a save each pit's chair is destroyed and the field cleared (made again lazily).
     //     Changes save data: opt-in. [390] chairs destroyed.
+    //   ageupkeepoutfits (#100, docs/205): SimBuilderTask.Simulate catches every exception of the outfit build (incl. the
+    //     OperationCanceledException it throws itself once Stop set Abort: AgingManager.Enabled = false, CancelAgingAlarmsForSim)
+    //     and still calls FinishOutfitSwap, which removes every outfit of every category and adds NewOutfits back: after an
+    //     early failure nothing comes back. Fix: FinishOutfitSwap returns at once when the task Failed or NewOutfits holds no
+    //     outfit; the old outfits stay, the Sim keeps its age (EA's age-up paths already stop on Failed). [391] swaps skipped,
+    //     [392] descriptions with no Naked and no Everyday outfit at the last count (no safe source to rebuild: counted, logged).
     public static partial class Fixes
     {
         const BindingFlags kInstAll = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -58,6 +65,10 @@ namespace Ts3Fixes
         static readonly MethodInfo sSwInitPetAdopt = SwInit(typeof(SocialWorkerPetAdoptionSituation.RouteToLot), typeof(SocialWorkerPetAdoptionSituation));
         static readonly MethodInfo sSwInitPutUp = SwInit(typeof(SocialWorkerPetPutUpSituation.RouteToLot), typeof(SocialWorkerPetPutUpSituation));
         static bool sSwRunning;               // our deferred RouteToLot.Init: the hook passes it to the game
+        static readonly FieldInfo sSbtFailed = typeof(SimBuilderTask).GetField("Failed", kInstAll);
+        static readonly FieldInfo sSbtFailure = typeof(SimBuilderTask).GetField("FailureException", kInstAll);
+        static readonly FieldInfo sSbtDesc = typeof(SimBuilderTask).GetField("SimDescription", kInstAll);
+        static readonly FieldInfo sSbtNew = typeof(SimBuilderTask).GetField("NewOutfits", kInstAll);
 
         static void ApplyEaFixes()
         {
@@ -77,6 +88,96 @@ namespace Ts3Fixes
             Patch(typeof(ThrownObjectList), "CreateThrowableObjectDb", typeof(ThrowHook), "DbHook", "DbOrig");
             Patch(typeof(ThrownObjectInfo), "CreateObjectFromMedatorName", new Type[] { typeof(Sims3.Gameplay.Objects.Quality) }, typeof(ThrowHook), "MakeHook", "MakeOrig");
             Patch(typeof(ShowStage.WatchTheShow), "PerformInventoryActions", typeof(ThrowHook), "PerformHook", "PerformOrig");
+            Patch(typeof(SimBuilderTask), "FinishOutfitSwap", typeof(AgeUpOutfitHook), "SwapHook", "SwapOrig");
+        }
+
+        // ---- ageupkeepoutfits (#100) ----
+
+        public class AgeUpOutfitHook
+        {
+            public void SwapHook()
+            {
+                object task = this; // `this` is really a SimBuilderTask
+                if (ShortcutOn("ageupkeepoutfits") && sSbtFailed != null && sSbtNew != null)
+                {
+                    bool failed = (bool)sSbtFailed.GetValue(task);
+                    int made = 0;
+                    System.Collections.IDictionary outfits = sSbtNew.GetValue(task) as System.Collections.IDictionary;
+                    if (outfits != null) foreach (System.Collections.ICollection l in outfits.Values) if (l != null) made += l.Count;
+                    if (failed || made == 0)
+                    {
+                        PatchCounters()[391]++;
+                        SimDescription d = sSbtDesc != null ? sSbtDesc.GetValue(task) as SimDescription : null;
+                        Exception e = sSbtFailure != null ? sSbtFailure.GetValue(task) as Exception : null;
+                        ShortcutLog("ageupkeepoutfits: " + (d != null ? d.FullName + " (" + d.Age + ")" : "?") + " kept its outfits; builder "
+                            + (failed ? "failed: " + (e != null ? e.GetType().Name + " " + e.Message : "no exception") : "made no outfit"));
+                        return;
+                    }
+                }
+                SwapOrig();
+            }
+            public void SwapOrig() { } // receives SimBuilderTask.FinishOutfitSwap's original header
+        }
+
+        // Household and urnstone descriptions with no Naked and no Everyday outfit (the #100 end state); [392] = this count.
+        public static List<SimDescription> NoOutfitDescriptions()
+        {
+            List<SimDescription> l = new List<SimDescription>();
+            foreach (SimDescription d in Household.EverySimDescription())
+                if (d != null && d.IsValidDescription && d.GetOutfitCount(OutfitCategories.Naked) == 0 && d.GetOutfitCount(OutfitCategories.Everyday) == 0) l.Add(d);
+            PatchCounters()[392] = l.Count;
+            return l;
+        }
+
+        static SimDescription sAgeUpTarget;
+
+        // Agent checks for #100 (repro bp-ageup-outfits-check). Stress-labelled: "abort" really cancels a townie's age-up
+        // builder, so with the switch off that townie loses every outfit (EA's bug), on a test save only.
+        //   "abort":  a householder townie without a Sim object, aging on, below Elder, with outfits: its builder started and
+        //             stopped at once (AgingState.StartSimBuilderTask then AbortSimBuilderTask, the CancelAgingAlarmsForSim path).
+        //   "result": that townie's outfit counts now (read a few ticks after "abort").
+        //   "empty":  descriptions with no Naked and no Everyday outfit, by name.
+        public static string AgeUpCheck(string what)
+        {
+            switch (what)
+            {
+                case "abort":
+                {
+                    MethodInfo start = typeof(AgingState).GetMethod("StartSimBuilderTask", kInstAll, null, Type.EmptyTypes, null);
+                    MethodInfo abort = typeof(AgingState).GetMethod("AbortSimBuilderTask", kInstAll);
+                    if (start == null || abort == null) return "abort: AgingState methods not found";
+                    foreach (SimDescription d in Household.EverySimDescription())
+                    {
+                        if (d == null || !d.IsValidDescription || d.CreatedSim != null || d.AgingState == null || !d.AgingEnabled || d.Elder) continue;
+                        if (d.Household == null || d.Household == Household.ActiveHousehold || d.Household.IsSpecialHousehold) continue;
+                        if (d.GetOutfitCount(OutfitCategories.Everyday) == 0) continue;
+                        sAgeUpTarget = d;
+                        int before = OutfitTotal(d);
+                        start.Invoke(d.AgingState, null);
+                        abort.Invoke(d.AgingState, null);
+                        return "abort: " + d.FullName + " (" + d.Age + ") outfits before " + before;
+                    }
+                    return "abort: no householder townie without a Sim object, aging on, below Elder";
+                }
+                case "result":
+                    if (sAgeUpTarget == null) return "result: run abort first";
+                    return "result: " + sAgeUpTarget.FullName + " outfits " + OutfitTotal(sAgeUpTarget) + " (everyday " + sAgeUpTarget.GetOutfitCount(OutfitCategories.Everyday) + "), age " + sAgeUpTarget.Age;
+                case "empty":
+                {
+                    List<string> names = new List<string>();
+                    foreach (SimDescription d in NoOutfitDescriptions()) names.Add(d.FullName + " (" + d.Age + (d.CreatedSim != null ? ", Sim" : "") + ")");
+                    return "empty: " + names.Count + (names.Count > 0 ? " " + string.Join(", ", names.ToArray()) : "");
+                }
+                default: return "unknown check " + what + " (abort, result, empty)";
+            }
+        }
+
+        static int OutfitTotal(SimDescription d)
+        {
+            int n = 0;
+            foreach (OutfitCategories c in Enum.GetValues(typeof(OutfitCategories)))
+                if ((c & OutfitCategories.CategoryMask) != 0) n += d.GetOutfitCount(c);
+            return n;
         }
 
         // ---- preferredservice (#86) ----
