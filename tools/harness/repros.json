@@ -41005,5 +41005,403 @@
       "deadrefguards",
       "deadrefsweep"
     ]
+  },
+  {
+    "id": "bp-multigen-build",
+    "bug": "No multi-generation test save exists for the aggressive save cleanup (docs/14 §8): needs dead Sims in graves (some in the mausoleum), aged-up children, memories and a few sim days of story",
+    "fix": "test save builder for ts3fixes savecleanupaggressive (SaveCleanupSpread.cs)",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (built 2026-10-30, never run). Builds the scratch save MultiGen-Test-BP from Baseline-BP (Baseline-BP itself is never overwritten). Elders are made friends of the active Sim before they die so EA keeps their graves (GrimReaperSituation: significant relationship -> AddGraveToRandomMausoleum, else the grave is destroyed). Steps marked optional may fail on some households (pregnancy needs a female YA/adult with a partner). Run the cleanup switches off.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "savecleanup": false,
+          "savecleanupaggressive": false
+        },
+        "waitS": 90,
+        "note": "let load-time relationship and MiniSim churn settle (bp-save-cleanup note)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "baseline counts"
+      },
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": true,
+          "lifespan": "short"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "make_sim",
+        "args": {
+          "age": "Child"
+        },
+        "waitS": 10,
+        "optional": true,
+        "note": "joins the active household when the active Sim is at home"
+      },
+      {
+        "cmd": "make_sim",
+        "args": {
+          "age": "Elder"
+        },
+        "waitS": 10,
+        "optional": true
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "child",
+          "count": 3,
+          "townies": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:1"
+        },
+        "waitS": 40,
+        "optional": true,
+        "note": "child -> teen: grow-up memory with a picture for selectable Sims"
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:2"
+        },
+        "waitS": 40,
+        "optional": true
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:1"
+        },
+        "waitS": 40,
+        "optional": true,
+        "note": "teen -> young adult"
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "elder",
+          "count": 5
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
+          "sim": "active",
+          "other": "picked:1",
+          "state": "Friend",
+          "liking": 40
+        },
+        "optional": true
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
+          "sim": "active",
+          "other": "picked:2",
+          "state": "Friend",
+          "liking": 40
+        },
+        "optional": true
+      },
+      {
+        "cmd": "modify_relationship",
+        "args": {
+          "sim": "active",
+          "other": "picked:3",
+          "state": "Acquaintance",
+          "liking": 10
+        },
+        "optional": true
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:1",
+          "confirm_elder_death": true
+        },
+        "waitS": 90,
+        "optional": true,
+        "note": "old-age death (GrimReaper situation)"
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:2",
+          "confirm_elder_death": true
+        },
+        "waitS": 90,
+        "optional": true
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:3",
+          "confirm_elder_death": true
+        },
+        "waitS": 90,
+        "optional": true
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:4",
+          "confirm_elder_death": true
+        },
+        "waitS": 90,
+        "optional": true
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "sim": "picked:5",
+          "confirm_elder_death": true
+        },
+        "waitS": 90,
+        "optional": true
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "args": {
+          "sim": "active",
+          "to": "birth"
+        },
+        "waitS": 60,
+        "optional": true,
+        "note": "birth in the active household"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 300,
+        "note": "a few sim days of story progression, deaths finish, graves move"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "expect buried > 0 and (cleanable or outfits) > 0; record the line in the job notes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-Test-BP"
+        },
+        "waitS": 60
+      }
+    ],
+    "watch": {
+      "seconds": 60
+    },
+    "expect": "every non-optional step ok; final count shows buried >= 3 and removable outfits > 0; MultiGen-Test-BP saved; no ScriptError",
+    "switches": []
+  },
+  {
+    "id": "bp-multigen-aggr",
+    "bug": "Long multi-generation saves keep memory pictures of former household members, per-Sim histories, outfits of the dead, buried Sims nobody is tied to and quiet friend-level NPC pairs (docs/09 §4b, docs/14 §8)",
+    "fix": "ts3fixes savecleanupaggressive (kSaveCleanupAggressive, off): SaveCleanupSpread.cs, ~2 ms slices",
+    "save": "MultiGen-Test-BP",
+    "note": "UNVERIFIED (built 2026-10-30, never run). Save MultiGen-Test-BP comes from repro bp-multigen-build. MultiGen-BP-off is the size reference (same game state, cleanup off); compare with node tools/harness/save-stats.ts MultiGen-BP-off MultiGen-BP-aggr. Read savecleanup_spread_max_slice_us (spread rule ~2 ms) and judge hitches with tools/harness/hitch-ab.ts. With NRaas Overwatch loaded the pass skips the cleanse part (savecleanupaggressive_cleanse_overwatch +1); the \"cleanse\" check runs it once anyway, on this scratch save only.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "savecleanup": false,
+          "savecleanupaggressive": false
+        },
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-off"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "savecleanupaggressive": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 90,
+        "note": "spread pass: read savecleanup_spread_* and savecleanupaggressive_* counters after it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "note": "npc pictures <= keep x Sims, read-book entries 0 for dead / outside the household, removable outfits 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "cleanse"
+          ]
+        },
+        "waitS": 5,
+        "note": "cleanable graves gone (test check)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 60,
+        "note": "second pass removes about 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-aggr"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-aggr"
+        },
+        "waitS": 60,
+        "note": "overwrite"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-aggr2"
+        },
+        "waitS": 60,
+        "note": "unpaused save"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-aggr3"
+        },
+        "waitS": 60,
+        "note": "save in build mode (pass refused there: not live)"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "MultiGen-BP-aggr.sims3",
+          "reload": true
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SaveCleanupAggressiveCheck",
+          "args": [
+            "count"
+          ]
+        },
+        "waitS": 5,
+        "note": "after reload: counts equal the pre-save line (households, sims unchanged except disposed dead)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120,
+        "note": "play on: ghosts at night, no ScriptError"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MultiGen-BP-aggr4"
+        },
+        "waitS": 60
+      }
+    ],
+    "watch": {
+      "seconds": 120
+    },
+    "expect": "pass finishes (savecleanup_spread_passes +1, _refused 0), max slice <= ~3000 us, second pass ~0; every save ok within 120 s; reload reaches live mode with the active household intact; MultiGen-BP-aggr smaller than MultiGen-BP-off; no ScriptError, no ErrorTrap reset that the off arm does not have",
+    "switches": [
+      "savecleanup",
+      "savecleanupaggressive"
+    ]
   }
 ]
