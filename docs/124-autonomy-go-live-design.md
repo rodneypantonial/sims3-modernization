@@ -16,6 +16,7 @@ Tags: **[verified, docs/N]** = verified there, not re-read here; **[inferred]** 
 - **Gates:** G7 dry apply (predicted top 10 vs the game's own search on the same tick), G8 behaviour in distribution (seeded on/off), G9 cost and stability (clean-night ABBA plus two clean runs per world).
 - **Effort:** ~10-18 h on top of the pilot, **9-11 game jobs and 1-2 clean nights** (§10). Net sim-thread effect -18 to +10 ms/s [inferred, §8.3]: an offload step under the 2% rule, not a speed win, as docs/59 §3.3 and docs/97 §1 already said. **Superseded 2026-10-29 by §14** (Mode R measured in game): the M5 GC lock cost goes away with `LazyGate=1`, the per-search cut is now the deciding cost; plan S1-S6 ~12-23 h, ~18-20 game jobs, 1-2 clean nights; net +4 to +18 ms/s if the cut reaches <= 0.5 ms per search, -11 to +10 ms/s at today's cut [inferred]. **Gate G-C changed 2026-10-29 (§14.3a):** cut cost <= ~25% of the scoring it moves, both per second at the go-live rate, instead of a fixed <= 0.5 ms per search.
 - **Top risks:** net cost (M5 fixed cost plus the per-search cut at `Sample=1`), staleness bias in which pairs reach the top 10, and M5 in game (the worker has not interpreted in the game yet; the P4 TLS fix landed in 2f4c595) (§11). Update 2026-10-29: the worker has interpreted in game (mono-cost6: 1,691 jobs, 0 exceptions, 0 crashes); the cut is now risk 1 (§14.3).
+- **Consume cost (2026-10-30, §15, offline from mono-cost11):** live C1 for the top 20 pairs costs ~9-20 ms/s on the sim, and IP overruns (17-44% of searches) cost another 8-16. Net after consume at `TopN` 20 is BP -4.9 to +1.3 and IP -3.6 to +8.2 ms/s; the range is the pass share, which nothing counts yet. Break-even N is BP 8-16 and IP 9-30. `TopN` 10 gives BP +1 to +5 and IP +2 to +16 [inferred]. Before S2: count the pass share, make 10 the default `TopN`, fix the IP overruns.
 
 ## 1. Starting point
 
@@ -432,3 +433,68 @@ The Mono script owners on the v0.2.4 release build (sim-budget, BP / IP / SV ms/
 | 1b | Autonomy local phase (docs/126 tier 2) | autonomy search | +27-31% of scoring on top of rank 1 | 14-22 | after rank 1 is live |
 
 Not movable with this machinery: Sim interaction step (writes) and native event callbacks (order-dependent), together ~75-110 ms/s of the Mono bucket (docs/129 §1). If S1 or S4 stops the plan, the interpreter fast paths (docs/139: sub-run fusion ~2-8 ms/s, call/return ~15-30 ms/s [inferred]) are the next Mono source of sim-thread time, with no worker, cut or staleness risk.
+
+## 15. Offline consume cost check (2026-10-30)
+
+Question: does the go-live net gain that Mode R predicts (report line "go-live estimate": BP ~+14, IP ~+27-31 ms/s = scoring moved - cut - guard) survive the work go-live keeps on the sim thread, mainly the game's C1 (live `Test` + score into `BestScores`) for the worker's selected pairs (§2.4-§2.5)? Offline only: no build, no game run. Inputs are the four mono-cost11 Mode R runs (0.36.119, `bp-autshadow-r`, `ip-autshadow-r` and their reruns, 10 min each, A1-A3 0). Report: `node tools/harness/mono-cost-report.ts probe-out/queue/mono-cost11-2026-10-30.jsonl`, new line "go-live after consume".
+
+Why no monohost measurement: monohost (docs/119) loads the script assemblies without a world. C1 needs a live actor, lots and meta objects, and the docs/123 world image that would provide them is not built. So the per-pair cost comes from Mode R's sim-thread reference (`refUs`), which runs the same `Test` and score bodies on the real heap, and everything below that depends on it is **[inferred]**.
+
+### 15.1 Sim-thread steps go-live adds or keeps
+
+| Step (§) | When | Covered by | Cost used here |
+|---|---|---|---|
+| B13 prefix: eligibility, request build (`AddRow` per meta object), `Post` (§2.2-2.3) | per eligible search | not timed apart (Mode R pays it inside the manager task today) | in the fixed 0.15 ms per search [inferred] |
+| `Simulator.Sleep(0)`, resume, B17-equivalent checks, actor field compare (~10 reads) (§2.2, §3.1) | per search | no counter | in the fixed 0.15 ms |
+| Selection sort, `ObjStale` per meta object, identity check per selected ad (§2.4-2.5, §3.2) | per search | no counter (`alApplyUs` planned, §7.2) | in the fixed 0.15 ms |
+| Cut at the `0xD81840` return | per frame with a B13 call | `cutUs`/`cuts` x `metaTicks` [measured] | BP 1.19-1.30 ms per cut, 8.7-9.4 ms/s; IP 0.69-0.73 ms, 5.1-6.0 ms/s |
+| Guard thunks | every EA IC call | `guardSim` [measured] x 17 ns [inferred] | 1.3-1.6 ms/s |
+| Lazy GC lock | worker windows | mono-cost11 ran `LazyGate` off | not in the numbers (~0.2-1 ms/s, §14.2) |
+| **Live C1 for the selected pairs** (§2.4) | per selected pair | no counter (`alPairsC1` planned, §7.2) | §15.3 |
+| Margin bands 2-3 (§2.5) | when the live 10th score is close | `alBand2`/`alBand3` planned | not in the numbers (each band = up to another `TopN` pairs) |
+| Game's B13 after a dropped result (§3.1, §4) | per dropped search | overruns: `overrun`/`req` [measured]; other drop reasons have no counter yet | overrun searches move nothing and still pay the cut |
+| Game's B14 per object (abort, skip, stale; §2.4) | per object | A4 share [measured], already out of "scoring moved" | - |
+| Game's B14 for an object with an off-allow-list ad (§2.4 "mixed") | per object | not counted: Mode R skips off-list pairs per pair (29-43 skipped pairs per search next to 32-48 classified) | not in the numbers: lowers the moved share by an unmeasured amount |
+
+### 15.2 Inputs per run [measured]
+
+| Run | Scoring per search R | Allow-listed pairs per search P | Per pair | Answered | B13 calls/s | Overrun searches |
+|---|---|---|---|---|---|---|
+| BP | 4.20 ms | 38.8 | 108 us | 79.0% | 7.4 | 0.7% |
+| BP rerun | 4.31 ms | 38.4 | 112 us | 80.2% | 7.3 | 1.3% |
+| IP | 5.19 ms | 48.0 | 108 us | 86.1% | 8.7 | 17.3% |
+| IP rerun | 5.55 ms | 32.3 | 172 us | 85.9% | 7.0 | 44.2% |
+
+P counts the classified pairs (pass, `Test` failed, aborted) that passed the commodity filter; overrun searches classify none, which is why the IP rerun shows fewer pairs per search and a higher per-pair cost.
+
+### 15.3 Model [inferred]
+
+- A selected pair costs R/P x (τ + (1 - τ)/p): its own `Test`, plus the score share, which only passing pairs carry. τ = 0.7 = the `Test` side of meta pair scoring in the docs/75 manager samples. Of 670 meta samples, about 460 are in `CheckAvailability`, `CommonTests`, the `VisitCommunityLot`/`VisitLot`/garden `Test` frames and other base checks, and 156 are in the venue score override, which calls `HowMuchItWantsSimToCome` only for passing pairs (§13.2). The sample counts are measured; splitting them into Test and score is inferred. Moving τ to 0.6 or 0.8 changes the nets below by about 2 ms/s.
+- The pass share p (worker code 0 among classified pairs) has **no counter**: Mode R logs per-pair codes only for A1-A3 records. So every result spans p = 0.25 / 0.5 / 0.75 / 1.
+- Selected pairs per search = min(`TopN`, p x P x answered). The C1 check-table and `BestScores.Add` overhead is paid by selected pairs as in vanilla. Unselected pairs skip it, a saving left out here, so the estimate is conservative on that side.
+- Net = (1 - overrun) x moved - cut - guard - 0.15 ms x searches/s - searches/s x (1 - overrun) x selected x pair cost.
+- Upper-bound caveats: R includes one `HowMuchItWantsSimToCome` per meta object that the worker driver makes and vanilla does not (vanilla only calls it inside passing pairs, §13.2), so R and "moved" are upper bounds. The Mode R overrun rate comes from a run that executes the reference on the sim before submit and waits up to 5 ms at window close. Go-live does neither, so its overrun rate may differ.
+
+### 15.4 Results [inferred]
+
+| Run | Before consume (report line) | Before consume, with overruns | Consume at `TopN` 20, p = 0.25/0.5/0.75/1 | **Net at `TopN` 20** | Break-even N | Net at `TopN` 10 |
+|---|---|---|---|---|---|---|
+| BP | +14.1 | +12.8 | 11.5 / 15.7 / 17.4 / 15.8 | **+1.3 / -3.0 / -4.6 / -3.0** | 8.5 / 12.5 / 14.7 / 16.2 | +1.3 / +2.5 / +4.1 / +4.9 |
+| BP rerun | +14.3 | +12.8 | 11.8 / 16.1 / 17.7 / 16.1 | **+1.0 / -3.3 / -4.9 / -3.3** | 8.4 / 12.3 / 14.5 / 15.9 | +1.0 / +2.4 / +4.0 / +4.8 |
+| IP | +31.4 | +23.4 | 15.2 / 20.2 / 17.1 / 15.5 | **+8.2 / +3.3 / +6.4 / +7.9** | 15.9 / 23.2 / 27.4 / 30.2 | +8.7 / +13.3 / +14.9 / +15.7 |
+| IP rerun | +26.8 | +11.1 | 8.8 / 12.0 / 14.7 / 13.3 | **+2.3 / -0.9 / -3.6 / -2.3** | 8.7 / 12.8 / 15.1 / 16.6 | +2.3 / +2.4 / +3.7 / +4.4 |
+
+All values in ms/s. Break-even N = the number of live C1 pairs per search at which net reaches 0. When fewer pairs pass than N, nothing more is selected, so a low p can stay positive even above its break-even N.
+
+### 15.5 What it means
+
+- **Overruns:** on BP they are small (0.7-1.3% of searches, about -1 ms/s). On IP (17-44%) they cost 8-16 ms/s, more than the cut. An overrun search pays the cut and then the game's whole B13. IP's worker `stop` aborts (11-22% of aborts) belong to the same window problem.
+- **Consume at the designed `TopN` = 20 takes 9-20 ms/s:** that wipes out the BP gain (net -4.9 to +1.3) and leaves IP at -3.6 to +8.2. Neither world reaches the PLAN.md goal (>= ~10 ms/s), and the S4 cost gate (§14.4) would most likely fail on BP. The cause: a search has about 8-40 passing pairs, and `TopN` 20 (twice the `BestScores` capacity of 10) re-runs most of them live, score phase included. What is left as saving is the failing pairs' `Test` and the passing pairs below the band.
+- **Break-even N:** BP 8-16, IP 9-30 (lower when overruns are high). `TopN` 20 is above the BP break-even for every pass share except the lowest.
+- **Before S2 (build Mode=3), in order:**
+  1. Count the pass share: add one Mode R counter (worker pairs with code pass per request) in the next ts3fixes build round. That turns the p range into one number per world.
+  2. Make `TopN` 10 (the `BestScores` capacity) the default and keep the margin bands as the safety net: BP +1 to +5, IP +2 to +16 ms/s. G7 then shows how often band 2 fires; each band adds up to another 10 live pairs.
+  3. Bring the IP overrun rate down (worker window length and `stop` causes) before any go-live run. It is worth more than any consume lever.
+  4. Mixed objects: the B14 consumer should send off-list ads through C1 itself (vanilla behaviour, same commodity filter) instead of handing the whole object to the game's B14. Otherwise the moved share shrinks by an amount Mode R does not measure.
+- **Option for Rodney, not designed:** re-run only `Test` live and keep the worker's score for selected pairs that still pass (BP about +2 to +9, IP +2 to +18 ms/s at `TopN` 10-20). It drops the vanilla-exact score: the scores come from the one-tick-old view (bit-equal in Mode R on the same view, §14.1). G7's "live scores of the shared pairs bit-equal" check would then measure staleness instead.
+- With the lazy GC lock (~0.2-1 ms/s) and the unmeasured band and mixed-object costs still to subtract, the honest band is: BP about -6 to +5 and IP about -4 to +16 ms/s after consume at `TopN` 10-20 [inferred]. Go-live is a viable offload step under the 2% rule only with `TopN` 10 and IP overruns fixed.
