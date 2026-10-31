@@ -82,7 +82,7 @@ Edit a summary in docs/index.md (the source), then rerun; areas come from keywor
 - [98-routing-inroom-search](98-routing-inroom-search.md): in-room quadtree A* spec
 - [99-routing-world-graph-nodes](99-routing-world-graph-nodes.md): world graph R and search node
 
-## Mono and scripts (55)
+## Mono and scripts (56)
 
 - [04a-script-layer-stutter](04a-script-layer-stutter.md): script (C#) side of stutter: scheduler, autonomy and routing retry loops
 - [08-resource-offload-design](08-resource-offload-design.md): offload design
@@ -123,6 +123,7 @@ Edit a summary in docs/index.md (the source), then rerun; areas come from keywor
 - [214-autonomy-cold-paths](214-autonomy-cold-paths.md): (static closure + one 30-min live probe, `[AutShadow]` warm-up) first-time Mono work reachable from autonomy scoring after load (`docs/data/autonomy-cold-paths.csv`, 910 rows: live 352 + 136 Autonomy.Update-only, static not-run 422; `tools/autonomy-cold-paths.ts`, read-only probe `tools/frida/cold-paths.js` on transform/vtable/cctor/thunk/image/classinit/icall/finalizer); transforms never stop in 30 min (70% in the first 4, 47-465/min at 21-30), lazy icall + thunk on a scoring stack (`World_HasFloorFeaturesWorldPosImpl`, min 23), 11 `.cctor`s, 62 mod rows; verdict = abort on cold (method/class/vtable/icall flags) + pre-transform warm-up, no early `.cctor`s
 - [216-autshadow-abort-ranking](216-autshadow-abort-ranking.md): (existing G7 + satb-act data, static) `[AutShadow]` worker aborts ranked by sim scoring time lost (`docs/data/autshadow-abort-ranking.csv`); all aborts together ~1.0-1.5 ms/s BP, ~1.0-2.6 IP, ~3.9-8.0 crowd (row, desirefn, rain, stop, simstale); `desirefn` fires mostly in the driver's per-object meta score that go-live does not need (skip it in Mode 3: also ~45% shorter jobs, fewer `stop`); no per-definition abort record (design §5); shared cuts: exactly 1 B13 call per tick with one in all 14 jobs, saving 0
 - [217-golive-late-bucket](217-golive-late-bucket.md): Go-live "late" bucket: what it is made of and how to move it to the worker
+- [221-mint-float-templates](221-mint-float-templates.md): (contributor, PR #129, Unicorn emulation, no build or game run) compiled templates for the 84 mint float opcodes that match EA bit for bit (`tools/emu/specs/mint_float.py`: 49,152 cases, 0 mismatches); keep x87 for arithmetic, `neg`, r4 stores and `conv.r4.r8` (SSE2 `mulsd`/`divsd` differ on subnormals); compares can drop EA's `_isnan` calls; `fisttp` for `conv.u4/i8/u8.r8` needs one real-CPU check
 - [27-seeded-rng](27-seeded-rng.md): where the script RNG is seeded (`[Config] SimulatorRandomSeed`, else RDTSC), `System.Random()` sites in sim play, `seed_rng` switch design
 - [28-sim-thread-map](28-sim-thread-map.md): every known chunk of sim-thread work by owner, cost and offload blocker, ranked (docs/23 #17 step 1)
 - [29-mono-jit](29-mono-jit.md): embedded Mono 1.2.3 (mint interpreter, no JIT), JIT vs hot-method and runtime fast paths, second managed thread verdict (GC scans one stack)
