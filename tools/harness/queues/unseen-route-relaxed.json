@@ -1,5 +1,5 @@
 {
-  "note": "docs/202 §3.9 unseenroute (relaxed unseen routing, Rodney 2026-10-31): unseen townies skip the plan whenever exactness is the only reason (D without verdict / colour-known / lot-kind / walk-only proofs; fast-leg travel time for drive/boat/subway/hover-capable routes; snap-back when the goal turns seen mid-hold); also the gate-332 fix shared by D, D-arrive, D-leave (EnablePlanningAsBoat no longer refused: kit issue #135). NOT RUN. Package game-copy/ts3fixes.package.unseenroute1 (ts3fixes, switch off by default; built from feature/unseen-route-relaxed); asi = game-copy/ts3native.asi.rel025a (0.36.149, no native change); ts3agent from source (cycle.ts: camera_to_tagged key + unseenroute_* names). Order = cheapest decisive first: smoke (acts at all) -> forced loops SV car trip, IP walk across, SV snap-back (correctness, routing fail-fast on unseen) -> BP/IP/SV natural 10 min in-load A/B (hitch counts with hitch-ab.ts). stopQueueOnFail: the first FAIL row stops the queue.",
+  "note": "docs/202 §3.9 unseenroute (relaxed unseen routing, Rodney 2026-10-31): unseen townies skip the plan whenever exactness is the only reason (D without verdict / colour-known / lot-kind / walk-only proofs; fast-leg travel time for drive/boat/subway/hover-capable routes; snap-back when the goal turns seen mid-hold); also the gate-332 fix shared by D, D-arrive, D-leave (EnablePlanningAsBoat no longer refused: kit issue #135). NOT RUN. Package game-copy/ts3fixes.package.unseenroute1 (ts3fixes, switch off by default; built from feature/unseen-route-relaxed); asi = game-copy/ts3native.asi.rel025a (0.36.149, no native change); ts3agent from source (cycle.ts: camera_to_tagged key + unseenroute_* names). Order = cheapest decisive first: smoke (acts at all) -> forced loops SV car trip, IP walk across, SV snap-back (correctness, routing fail-fast on unseen) -> BP/IP/SV natural 10 min in-load A/B (hitch counts with hitch-ab.ts). stopQueueOnFail: the first FAIL row stops the queue. Lock split (Rodney 2026-10-31, docs/202 §3.9.5): bp/ip-ur-lock-ab measure +0x918 waits by waiter class and holds by holder per arm (probes on, not timing).",
   "stopQueueOnFail": true,
   "smoke": {
     "id": "sv-ur-smoke",
@@ -310,6 +310,98 @@
         }
       },
       "timeoutMin": 30
+    },
+    {
+      "id": "bp-ur-lock-ab",
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      },
+      "asi": "game-copy/ts3native.asi.rel025a",
+      "releaseDefaults": true,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenroute1",
+      "minCounters": 138,
+      "ini": {
+        "RouteAsync.LogFallbackMs": 20,
+        "HitchAttr.Enabled": 1,
+        "ArenaGuard.InitobjFix": 1,
+        "ArenaGuard.TailPad": 1,
+        "UnseenProbe.Enabled": 1,
+        "HitchAttr.Holders": 1
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "stopQueueOnFail": true,
+      "note": "MEASUREMENT (not timing: the probe costs per agent), BP natural 10 min, in-load --ab unseenroute, 2-min slices: +0x918 waits by waiter class (unseen / visible / outside an agent update; [UnseenProbe], node tools/harness/unseen-report.ts <job>-native.json per arm) and holds by holder ([HitchAttr] Holders=1, hoWaits / holder keys) on vs off. Baseline (docs/202 §5.1, all off): unseen waiters 28.6% BP / 27.7% crowd / 49.1% IP of all +0x918 wait ms. Expect [inferred, §3.9.5]: the on arm's unseen-waiter share falls by the acted share of unseen trips (stand-and-place takes no steering / avoidance query and no route job); ghost (not built) would remove the footprint re-inserts too. Pass: no crash, 0 watchdog lines, unseenroute_acts > 0 by 6 min.",
+      "save": "Baseline-BP-Spring",
+      "earlyGates": [
+        {
+          "afterSec": 360,
+          "counter": "fixes:unseenroute_acts",
+          "op": ">",
+          "value": 0,
+          "why": "unseenroute never acted: read unseenfbpre_rj_* (fixesReport unseenfb) for the gate that refuses"
+        }
+      ],
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "ab": "unseenroute",
+          "slice": 2,
+          "noSamplers": true,
+          "fixesReport": "unseenfb"
+        }
+      },
+      "timeoutMin": 30,
+      "noiseCheck": false
+    },
+    {
+      "id": "ip-ur-lock-ab",
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      },
+      "asi": "game-copy/ts3native.asi.rel025a",
+      "releaseDefaults": true,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenroute1",
+      "minCounters": 138,
+      "ini": {
+        "RouteAsync.LogFallbackMs": 20,
+        "HitchAttr.Enabled": 1,
+        "ArenaGuard.InitobjFix": 1,
+        "ArenaGuard.TailPad": 1,
+        "UnseenProbe.Enabled": 1,
+        "HitchAttr.Holders": 1
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "stopQueueOnFail": true,
+      "note": "MEASUREMENT (not timing: the probe costs per agent), IP natural 10 min, in-load --ab unseenroute, 2-min slices: +0x918 waits by waiter class (unseen / visible / outside an agent update; [UnseenProbe], node tools/harness/unseen-report.ts <job>-native.json per arm) and holds by holder ([HitchAttr] Holders=1, hoWaits / holder keys) on vs off. Baseline (docs/202 §5.1, all off): unseen waiters 28.6% BP / 27.7% crowd / 49.1% IP of all +0x918 wait ms. Expect [inferred, §3.9.5]: the on arm's unseen-waiter share falls by the acted share of unseen trips (stand-and-place takes no steering / avoidance query and no route job); ghost (not built) would remove the footprint re-inserts too. Pass: no crash, 0 watchdog lines, unseenroute_acts > 0 by 6 min.",
+      "save": "Baseline-IP-Spring",
+      "earlyGates": [
+        {
+          "afterSec": 360,
+          "counter": "fixes:unseenroute_acts",
+          "op": ">",
+          "value": 0,
+          "why": "unseenroute never acted: read unseenfbpre_rj_* (fixesReport unseenfb) for the gate that refuses"
+        }
+      ],
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "ab": "unseenroute",
+          "slice": 2,
+          "noSamplers": true,
+          "fixesReport": "unseenfb"
+        }
+      },
+      "timeoutMin": 30,
+      "noiseCheck": false
     }
   ]
 }
