@@ -537,6 +537,25 @@ Repros (`tools/harness/repros.json`, all forced ABBA loops, UNVERIFIED): `unseen
 - **Natural play:** the reach is the follow-helper own-task share. From §3.8.7 (0.5-1.1% of plan samples SV / IP; 94% of unseen kind-0 plans >= 300 ms run in another task), relaxed D removes **~0-5% of routing-led hitches >= 300 ms**: IP ~260 -> ~245-260 per 10 min, SV 58 -> ~55-58, BP 3 -> 2-3; **~0-1 ms/s** sim time per world (BP / IP / SV), and >= 1 s freezes unchanged unless a sync fallback was an own-task helper plan. Dropping the exactness proofs alone does not reach the 68-97% unseen share: that needs the other-task plans (open question 1) or ghost (§3.8).
 - Risk: Sims arrive at places they could not reach (no verdict / unknown colour): a fenced yard with an open gate is fine, a goal cut off by walls on the street side is not. Watch `no stuck Sim` and the stuck log; a cached false verdict still refuses.
 
+#### 3.9.5 Unseen travellers stop taking `+0x918` (Rodney 2026-10-31; design only, not built)
+
+Goal: an unseen relaxed Sim takes **no** `+0x918` while it travels unseen. The lock stays for every caller that touches the routing world (safety); only unseen callers go away.
+
+| `+0x918` taker of a travelling Sim | Today with `unseenroute` (stand-and-place) | Ghost travel (to build) |
+|---|---|---|
+| route plan / route job (world A*, `RouteFollow`) | gone: no plan, no job [verified, source: `UfPre` returns before any plan] | gone |
+| steering obstacle query `0x82EDB0` / `0x82F0B0` via `0x9573B7` (per tick, walking Sims) | gone while held: a standing Sim has no route to follow, so no locomotion behaviour asks [inferred: docs/143 §3, steering runs only for agents following a path] | gone (the Sim follows no path) |
+| avoidance `0x846D21` (`RouteFollow_A`) | gone while held [inferred, same reason] | gone |
+| `UpdateSimFootprint` `0x833560` re-inserts (event `0x21`, footprint / hidden-flag ICs, both animation passes, docs/89) | rare while held (the Sim stands; idle animation passes may still re-insert) [inferred]; one re-insert at placement | **removed once at ghost start** (the game's own footprint remove under the normal locked path), skipped while ghosted (`0x833560` callers return early for ghost-flagged Sims: ts3native, flag pushed over GetOption2 `0x83`), **re-inserted once** at snap-back or arrival under the normal locked path |
+
+Expected share [inferred]: unseen waiters were 28.6% (BP) / 27.7% (big crowd) / 49.1% (IP) of all `+0x918` wait ms, and 84-99% of the waits inside agent updates (§5.1, probe class = upper bound). Stand-and-place already removes the plan, job, steering and avoidance share **for the trips it acts on**; that reach is the own-task follow-helper share (§3.9.4), so the measured drop will be a small part of those 28-49% until other-task plans are covered. Ghost adds the footprint share (footprint updates were 87-98% unseen, §5.1) for ghosted Sims only. Measurement: queue jobs `bp-ur-lock-ab` / `ip-ur-lock-ab` (`[UnseenProbe]` waits by waiter class + `[HitchAttr] Holders=1` holds by holder, on vs off, probes on so not timing).
+
+Risks:
+- **Visible Sims walk through a ghost's spot.** With no footprint, visible Sims' steering and placement treat the spot as free: a visible Sim can stand on or path through where the ghost "is". Acceptable while the ghost is unseen (nobody sees the overlap); at snap-back the ghost may be inside another Sim or object.
+- **Snap-back / arrival needs a free spot.** Re-inserting the footprint where something now stands would overlap. Placement must check the spot (the game's `IsPointRoutable` plus a footprint-free test, or `FindGoodLocation`-style search near the point) before the re-insert, falling back to the next snap candidate or to the goal's nearest free point; never re-insert over another footprint.
+- **Stale footprint state.** Every exit (seen, reset, interaction cancelled, Sim destroyed, travel, save, Build/Buy) must re-insert or drop the ghost flag exactly once, or a Sim keeps no footprint (walked through for the rest of the session) or gets two. Save while ghosted: re-insert first (no mod data in saves).
+- **Route jobs already running** for the Sim when it turns ghost must finish or be cancelled before the remove (the job may hold pointers to its footprint: docs/88 destroy waits).
+
 ## 4. Built (phase B + A)
 
 | Part | Where | Default | Counters |
