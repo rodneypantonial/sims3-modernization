@@ -85,8 +85,9 @@ namespace Ts3Fixes
             if (!instanceNull || !armedTarget || bit == kShelterNone) return -1;
             return bit == kSheltered ? 1 : 0;
         }
-        // after the score: the pair counts only if exactly the one CreateInstance call was skipped and the hook answered it
-        public static bool ShelterDone(int skips, bool answered) { return skips == 1 && answered; }
+        // after the score: the pair counts if the branch was not reached (no skip, no answer: meta CalculateScore outside local
+        // autonomy) or exactly the one CreateInstance call was skipped and the hook answered it; anything else aborts `rain`
+        public static bool ShelterDone(int skips, bool answered) { return skips == 0 ? !answered : skips == 1 && answered; }
 
         // ---- docs/128 G-M4 / G-M5: method keys in the call-graph index format (tools/managed-callgraph.ts sigType) ----
 
