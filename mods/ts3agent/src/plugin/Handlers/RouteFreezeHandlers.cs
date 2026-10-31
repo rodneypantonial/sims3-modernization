@@ -19,6 +19,7 @@ namespace Ts3Agent
             Dispatcher.Register("strand_crowd", StrandCrowd);
             Dispatcher.Register("stuck_check_fire", StuckCheckFire);
             Dispatcher.Register("crowd_unreachable", CrowdUnreachable);
+            Dispatcher.Register("fenced_place", FencedPlace);
             Dispatcher.Register("crowd_sea_lot", CrowdSeaLot);
         }
 
@@ -124,6 +125,38 @@ namespace Ts3Agent
             r["skipped_home_lot"] = skippedHome;
             r["attempt"] = attempt;
             r["delay_min"] = delay;
+            return r;
+        }
+
+        // fenced_place {lot?: "far", tries?: 60, max?: 5}: docs/202 §3.9.7 (D) repro. Places up to `max` spawn_sims Sims on a spot of
+        // `lot` that fails IsPointInLotSafelyRoutable (fenced / enclosed, as crowd_unreachable finds it) and lists them as placed
+        // by ts3fixes unseenroute (AppDomain "ts3fixes.unseenroute.placed"), as a wrong relaxed placement would leave them; tags the
+        // spot for camera_to_tagged {key: "ts3fixes.unseenroute.fenced"}. When such a Sim is seen and plans, D must move it out.
+        static object FencedPlace(Args a)
+        {
+            RequireLive();
+            Lot lot = RouteLot(a, "far");
+            if (lot.IsWorldLot) throw new McpException("needs a non-world lot");
+            List<Vector3> spots = UnroutableSpots(Util.ActiveSim(), lot, (int)a.Long("tries", 60), 4);
+            if (spots.Count == 0) throw new McpException("no unroutable spot on " + lot.Name + " (try another lot or more tries)");
+            Vector3 p = spots[0];
+            var placed = AppDomain.CurrentDomain.GetData("ts3fixes.unseenroute.placed") as Dictionary<ulong, bool>;
+            if (placed == null) { placed = new Dictionary<ulong, bool>(); AppDomain.CurrentDomain.SetData("ts3fixes.unseenroute.placed", placed); }
+            List<object> names = new List<object>();
+            int max = (int)a.Long("max", 5);
+            foreach (Sim s in SpawnedInWorld())
+            {
+                if (names.Count >= max) break;
+                s.InteractionQueue.CancelAllInteractions();
+                s.SetPosition(p);
+                placed[s.ObjectId.Value] = true;
+                names.Add(s.FullName);
+            }
+            AppDomain.CurrentDomain.SetData("ts3fixes.unseenroute.fenced", new float[] { p.x, p.y, p.z });
+            Dictionary<string, object> r = Util.Obj();
+            r["lot"] = lot.Name;
+            r["spot"] = new List<object> { p.x, p.y, p.z };
+            r["sent"] = names;
             return r;
         }
 

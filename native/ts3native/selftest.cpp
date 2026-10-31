@@ -12295,6 +12295,7 @@ static void TestP5() {
 #include "p5b-test.h"  // TestP5b (P5b, docs/94 §22.9)
 #include "hitchattr-test.h"  // TestHitchAttr ([HitchAttr], docs/96 §9)
 #include "unseen-test.h"  // TestUnseen ([UnseenProbe], docs/143)
+#include "ghost-test.h"   // TestUnseenGhost ([UnseenGhost], docs/202 §3.9.5)
 #include "unseenfb-test.h"  // TestUfCam ([UnseenFallback] camera queries, docs/202 §2.1)
 #include "unseenfbc-test.h"  // TestUnseenFallbackSites ([UnseenFallback] Sites C1-C4, docs/202 §3.4)
 #include "p5c-test.h"  // TestP5cIn (P5c, docs/94 §22.11), run from TestP5b
@@ -13615,6 +13616,7 @@ int main() {
     TestHitchAttr();
     TestLockFastPath();
     TestUnseen();
+    TestUnseenGhost();
     TestUfCam();
     TestUnseenFallbackSites();
     TestUfColour();
