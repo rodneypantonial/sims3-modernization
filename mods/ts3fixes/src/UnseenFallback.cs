@@ -460,7 +460,7 @@ namespace Ts3Fixes
                 catch (Exception) { }
                 try
                 {
-                    int now = Environment.TickCount;
+                    int now = System.Environment.TickCount;
                     if (!inEdit && unchecked(now - sUrSweepAt) >= 1000) { sUrSweepAt = now; UrPlacedSweep(); }  // §3.9.7 (D) on becoming visible
                 }
                 catch (Exception) { }
