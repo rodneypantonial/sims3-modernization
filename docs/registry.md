@@ -290,6 +290,8 @@ Integration 2026-10-30 (int129): **0.36.129** is the combined source (counters v
 
 0.36.144 (2026-10-31, docs/206 §16): Satb worker address-of on a changed static reads a cut-time copy (no give-up); no counter change.
 
+0.36.145 (2026-10-31, docs/216 §5-§6): per-IC abort counts (stop excluded, `row` split) in `autshadow abortic` log lines every 2,048 request cuts (not in the counter block); first build with the go-live cost guard's `AutShadowNative.Config` keys 24-30 (docs/124 §17.10); no counter change.
+
 0.36.143 (2026-10-31, docs/206 §15): Satb native writers (tick statics at the cut, binder body hook `0xE525C0`, static helpers, 4 more runtime icalls), `AsIcAbort` worker-only; no counter change; ts3fixes 534-537 (autofftick).
 
 0.36.141 (2026-10-30, docs/30 §16, docs/206 §14): `[MonoThread] LazyEarly`, mtprobe v6 (sim lock waits, early gate-offs), Satb cold-transform names logged; no main counter version.

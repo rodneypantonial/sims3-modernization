@@ -467,9 +467,42 @@ static int AsKindOfName(const char* name) {
     return 0;
 }
 
+// docs/216 §5: aborts per IC (stop excluded) and of those `row`; top 24 in an "autshadow abortic" line every 2,048 cuts
+static LONG g_asAbortIc[AS_MAXIC], g_asAbortIcRow[AS_MAXIC];
+static void AsAbortIcLog() {
+    int top[24], n = 0;
+    for (int i = 0; i < g_asIcN; i++) {
+        const LONG v = g_asAbortIc[i];
+        if (!v) continue;
+        int j = n;
+        if (n < 24) n++;
+        else if (g_asAbortIc[top[23]] >= v) continue;
+        else j = 23;
+        for (; j > 0 && g_asAbortIc[top[j - 1]] < v; j--) top[j] = top[j - 1];
+        top[j] = i;
+    }
+    if (!n) return;
+    char buf[1100];
+    int len = 0;
+    for (int t = 0; t < n; t++) {
+        const char* nm = g_asName[top[t]] ? g_asName[top[t]] : "-";
+        const char* c = strstr(nm, "::");
+        if (c) nm = c + 2;
+        const int w = (int)strcspn(nm, "(");
+        const int m = _snprintf_s(buf + len, sizeof(buf) - len, _TRUNCATE, "%s%.*s=%ld/%ld", t ? " " : "", w, nm, g_asAbortIc[top[t]], g_asAbortIcRow[top[t]]);
+        if (m < 0) break;  // full: the rest are smaller
+        len += m;
+    }
+    Log("autshadow abortic @%ld cuts (ic=aborts/row): %s", ts3native_autshadow.cutReq, buf);
+}
+
 static void AsAbort(int reason, DWORD idx) {
     Ts3nAutShadow& k = ts3native_autshadow;
     InterlockedIncrement(&k.abortTotal);
+    if (idx < (DWORD)g_asIcN && reason != AS_AB_STOP) {
+        InterlockedIncrement(&g_asAbortIc[idx]);
+        if (reason == AS_AB_ROW) InterlockedIncrement(&g_asAbortIcRow[idx]);
+    }
     InterlockedIncrement(reason < 20 ? &k.abort[reason] : reason < AS_AB_ROUTE ? &k.abort2[reason - 20] : &k.abortRoute);
     InterlockedCompareExchange(&g_asAbortReason, reason, -1);
     if (InterlockedIncrement(&g_asLogged) <= 64)

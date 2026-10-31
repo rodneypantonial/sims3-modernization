@@ -327,6 +327,7 @@ static void __cdecl AsSimLeave() {
     AsCut();
     g_asRngSeedV[g_asPub] = AsRngCutSeed();
     k.cutReq++;
+    if ((k.cutReq & 2047) == 0) AsAbortIcLog();
     k.batchReqs += g_asBatchN;
     if (g_asBatchN > 1) k.batchCuts++;
     AsMax(k.batchMax, g_asBatchN);

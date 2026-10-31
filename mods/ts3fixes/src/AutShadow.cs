@@ -92,7 +92,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kMaxObjs = 1024, kMaxPairs = 8192, kMaxLogPerLoad = 200;
-        const int kReasonExc = 12, kReasonStop = 13, kReasonRain = 20, kReasonPosture = 21;
+        const int kReasonExc = 12, kReasonStop = 13, kReasonDesire = 15, kReasonRain = 20, kReasonPosture = 21;
 
         public sealed class Request
         {
@@ -122,7 +122,7 @@ namespace Ts3Fixes
 
         public sealed class Result
         {
-            public int Id = -1, Exceptions;
+            public int Id = -1, Exceptions, DesireDriver;  // DesireDriver: objects whose first abort was desirefn in the driver's meta score (docs/216 §5)
             public bool Done, Partial;  // Partial: stopped at a window close; Done then means "the finished objects are valid" (KeepPartial)
             public readonly float[] Score = new float[kMaxPairs];
             public readonly int[] Code = new int[kMaxPairs];
@@ -911,6 +911,7 @@ namespace Ts3Fixes
                 if (!partial && (lr == 1 || lr == 2 || (lr == 0 && !sWork.Done))) { c[111]++; continue; }
                 if ((lr != 0 && !partial) || sWork.Id != sReq.Id) continue;
                 if (partial) AutShadowNative.Stat(6, 1);
+                CountAborts();
                 for (int i = 0; i < sReq.Pairs; i++)
                     if (sWork.Code[i] == AutShadowCore.kSkip) { c[116]++; if (sReq.Def[i] == -2 || sReq.ObjImpl[sReq.PairObj[i]] == -2) c[120]++; }
                 if (sReq.Mode == 1 && sRef.Id == sReq.Id && sRef.Done) { CompareR(c); FreshCheck(); }
@@ -920,6 +921,56 @@ namespace Ts3Fixes
             }
             OffFinish(lr);  // docs/208 (AutOffload.cs)
             sReq = sReqs[0]; sRef = sRefs[0]; sWork = sWorks[0];
+        }
+
+        // docs/216 §5 abort record: aborted pairs of every used worker result (both modes) per (reason, definition) and per
+        // (reason, implementor), plus the desirefn split (objects aborted in the driver's meta score vs pairs); one capped
+        // autshadow.jsonl line ({"t":"abortdef"}, cumulative per session) every 1,000 used results. Sim thread only.
+        static readonly Dictionary<int, int> sAbortDef = new Dictionary<int, int>(), sAbortImpl = new Dictionary<int, int>();
+        static int sAbortRecN, sDesireDriver, sDesirePairs;
+
+        static void CountAborts()
+        {
+            sDesireDriver += sWork.DesireDriver;
+            int n;
+            for (int i = 0; i < sReq.Pairs; i++)
+            {
+                if (sWork.Code[i] != AutShadowCore.kAbort || sReq.Def[i] < 0) continue;
+                int r = sWork.Reason[i] & 0xFF;
+                if (r == kReasonDesire) sDesirePairs++;
+                int kd = r << 16 | sReq.Def[i], ki = r << 16 | (sReq.ObjImpl[sReq.PairObj[i]] & 0xFFFF);
+                sAbortDef[kd] = sAbortDef.TryGetValue(kd, out n) ? n + 1 : 1;
+                sAbortImpl[ki] = sAbortImpl.TryGetValue(ki, out n) ? n + 1 : 1;
+            }
+            if (++sAbortRecN % 1000 == 0) LogAbortRec();
+        }
+
+        static void LogAbortRec()
+        {
+            StringBuilder b = new StringBuilder(1300);
+            b.Append("{\"t\":\"abortdef\",\"n\":").Append(sAbortRecN).Append(",\"desire\":[").Append(sDesireDriver).Append(',').Append(sDesirePairs).Append("],\"def\":[");
+            AppendTopAborts(b, sAbortDef, true, 900);
+            b.Append("],\"impl\":[");
+            AppendTopAborts(b, sAbortImpl, false, 1250);  // native line limit 1300 (AsIcLog)
+            b.Append("]}");
+            AutShadowNative.Log(b.ToString());
+        }
+
+        // [reason, short type name, pairs], most first, until the line would pass cap
+        static void AppendTopAborts(StringBuilder b, Dictionary<int, int> d, bool def, int cap)
+        {
+            List<KeyValuePair<int, int>> l = new List<KeyValuePair<int, int>>(d);
+            l.Sort(delegate(KeyValuePair<int, int> x, KeyValuePair<int, int> y) { return y.Value.CompareTo(x.Value); });
+            int start = b.Length;
+            foreach (KeyValuePair<int, int> e in l)
+            {
+                int k = e.Key & 0xFFFF;
+                string name = def ? (k < kDefNames.Length ? kDefNames[k] : "?") : (k < kImpl.Length ? kImpl[k].Name : "?");
+                name = name.Substring(name.LastIndexOf('.') + 1);
+                string item = (b.Length > start ? "," : "") + "[" + (e.Key >> 16) + ",\"" + name + "\"," + e.Value + "]";
+                if (b.Length + item.Length > cap) break;
+                b.Append(item);
+            }
         }
 
         // docs/124 §15 stale-score check (Mode R, FreshEvery = 1 in N finishes): the same request scored again now, on the sim
@@ -1073,7 +1124,7 @@ namespace Ts3Fixes
         // no events. Abort reasons are read after each meta object; a stop from the sim abandons the rest (A5).
         public static void ScoreMeta(Request q, Result r)
         {
-            r.Id = q.Id; r.Exceptions = 0; r.Done = false; r.Partial = false;
+            r.Id = q.Id; r.Exceptions = 0; r.DesireDriver = 0; r.Done = false; r.Partial = false;
             for (int o = 0; o < q.Objs; o++)
             {
                 int s = q.Start[o], e = q.Start[o + 1];
@@ -1089,7 +1140,13 @@ namespace Ts3Fixes
                 try
                 {
                     AutShadowNative.RngUnit(o << 16);  // docs/125: one RNG stream per meta score and per pair
-                    r.Meta[o] = q.Obj[o].HowMuchItWantsSimToCome(q.Actor, q.Hours);
+                    // docs/216 fix #2: go-live (Mode 3) never reads Meta[] (only Mode R's Classify does), so neither side scores
+                    // it there: the H5 desirefn aborts it caused go and the worker job is ~45% shorter (docs/122 §14.23)
+                    if (q.Mode != 3)
+                    {
+                        r.Meta[o] = q.Obj[o].HowMuchItWantsSimToCome(q.Actor, q.Hours);
+                        if (AutShadowNative.Aborted() == kReasonDesire) r.DesireDriver++;
+                    }
                     for (int i = s; i < e; i++)
                         if (q.Def[i] >= 0) { AutShadowNative.RngUnit((o << 16) | (i - s + 1)); r.Code[i] = ScorePair(q, q.Pair[i], out r.Score[i]); }
                 }
