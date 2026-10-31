@@ -8,6 +8,8 @@
 //     | {profile: {minutes, seed?, repro?, mainstack?}} | {routelock: {minutes, speed?}} | {age: {days, checkpoint, keepAlive?, save?}}, gameArgs?: ["-disablestoryprogression"], defaultIni?: { "Config.SimulatorRandomSeed": n },
 //     s3ppIni?: { "Patches.MonoTypeEHashProbe": 0 }, s3ssToml?: { "patches.LotStreamingOptimizations.enabled": false }, minCounters?: 20, timeoutMin?,
 //     pin?: false | { cpus?: "4-15", priority?: "High", others?: boolean | [names] } }   (also queue-level beside "jobs"; pin.ts)
+// pinReason: why a job pins a game-copy asi / fixesPackage (release or baseline arm, published-release check, a job about one old
+// build); without it, an asi older than the source or a game-copy package older than the ts3fixes source gets a WARN pin line.
 // pin (default on, TS3_PIN=off): while the game is up TS3W.exe runs on the game CPUs at High priority and heavy user apps on
 // the rest, put back after each job and on exit (pin.ts). Every job samples machine load (machine-load.ts) into
 // <queue>-<date>-<job>-machine.jsonl: row.machine (full line), row.noise (low|medium|high) and the short form in the md note.
@@ -171,7 +173,7 @@ import { earlyNoise, startMachineLoad, summarize as loadSummary } from './machin
 import { jsonlRows, queueFile, rowTiming, timingText } from './run-verdict.ts';
 import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni } from './hitch-ab.ts';
 import { mergeFile as mergeCallsites } from '../callsite-db.ts';
-import { asiCheck, fixesCheck, loadDb, logVersionCheck, packageTuning, type Build } from '../builds.ts';
+import { asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, type Build } from '../builds.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   'dry-run': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, 'no-smoke': { type: 'boolean' }, 'close-spotify': { type: 'boolean' }, port: { type: 'string', default: '47891' },
@@ -197,7 +199,7 @@ const log = (m: string) => console.log(`${stamp()} queue: ${m}`);
 type Job = { id: string; note?: string; asi: string; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; run: { repro?: string; saveReload?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; abOnFirst?: boolean; slice?: number; taskstall?: number; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; envGuard?: boolean; travel?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string } }; gameArgs?: string[]; defaultIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; routingFailFast?: FailFast; scriptErrorsMax?: number; timeoutMin?: number; pin?: false | PinOpts;
-  saveMatrix?: { fixes?: 'all' | 'shipped' }; fixesBuild?: string; fixesPackage?: string; rerunOf?: string };
+  saveMatrix?: { fixes?: 'all' | 'shipped' }; fixesBuild?: string; fixesPackage?: string; pinReason?: string; rerunOf?: string };
 
 export function parseQueue(json: unknown): Job[] {
   const jobs = Array.isArray(json) ? json : (json as any)?.jobs;
@@ -285,6 +287,7 @@ export function parseQueue(json: unknown): Job[] {
     // fixesPackage: a shipped ts3fixes.package (path from the repo root) installed over cycle.ts's build/ copy before each start (repro jobs: the start-path controls, release-validate *-v016)
     if (j.fixesPackage !== undefined && (typeof j.fixesPackage !== 'string' || !j.fixesPackage || j.fixesBuild !== undefined || !(j.run?.profile || j.run?.soak || j.run?.repro)))
       throw new Error(`${at}: fixesPackage must be a path, only on profile/soak/repro jobs, not with fixesBuild`);
+    if (j.pinReason !== undefined && (typeof j.pinReason !== 'string' || !j.pinReason.trim())) throw new Error(`${at}: pinReason must be a non-empty text (why this job pins its asi/package)`);
     if (fridaAttach(j) && (j.callSites || Number(j.ini?.['ProbeSnap.CallSites']))) throw new Error(`${at}: ProbeSnap.CallSites with a second Frida agent (${fridaAttach(j)}): int3 traps + agent attach crashed the game (docs/67 §7); set run.profile.noProf (and drop the side probe) or callSites false`);
     if (j.timeoutMin !== undefined && !(j.timeoutMin > 0)) throw new Error(`${at}: timeoutMin must be > 0`);
     if (j.minCounters !== undefined && !(Number.isInteger(j.minCounters) && j.minCounters > 0)) throw new Error(`${at}: minCounters must be a positive integer (a counters version)`);
@@ -740,6 +743,21 @@ export function pairWarnings(jobs: Job[]): string[] {
   }));
   return out;
 }
+// stale pins (Rodney 2026-10-31): a job that pins a parked asi older than the source build, or a game-copy ts3fixes.package
+// older than the last ts3fixes source change, tests an old build; a warning (queue log, --dry-run), never a refusal.
+// Deliberate pins (release/baseline arm, a published-release check, a job about one old build) say why in pinReason.
+const verKey = (v: string) => { const m = /^(\d+)\.(\d+)\.(\d+)([a-z]?)$/.exec(v); return m ? [+m[1], +m[2], +m[3], m[4]] as const : null; };
+export const verOlder = (a: string, b: string) => { const x = verKey(a), y = verKey(b); if (!x || !y) return false; for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i]; return false; };
+export function pinWarnings(jobs: Job[], src: string | undefined, asiVer: (path: string) => string | undefined, pkgStale: (path: string) => boolean): string[] {
+  const out: string[] = [];
+  for (const j of jobs.filter(j => !j.pinReason)) {
+    const v = j.asi === 'tested' ? undefined : asiVer(j.asi);
+    if (v && src && verOlder(v, src)) out.push(`WARN pin ${j.id}: asi ${j.asi} is ts3native ${v}, source is ${src}: "asi": "tested" runs the source build; else set pinReason`);
+    if (j.fixesPackage?.startsWith('game-copy/') && pkgStale(j.fixesPackage))
+      out.push(`WARN pin ${j.id}: fixesPackage ${j.fixesPackage} is older than the last ts3fixes source change: build-fixes.ts [--on kX] -> build/ts3fixes[-on-kX].package; else set pinReason`);
+  }
+  return out;
+}
 // logForbid: { "<regex>": max lines }; failed rules as text
 export function logForbidFails(text: string, forb: Record<string, number>): string[] {
   return Object.entries(forb).flatMap(([re, max]) => { const n = text.split(/\r?\n/).filter(l => new RegExp(re).test(l)).length; return n <= max ? [] : [`log /${re}/ ${n} lines (want <= ${max})`]; });
@@ -1029,6 +1047,13 @@ if (values['self-check']) {
   assert.deepEqual(pairWarnings(parseQueue([pj('sv-soak-v014', { profOpts: { tasks: false } }), pj('sv-soak-cand'), pj('bp-soak-cand', { noSamplers: true }), pj('solo')])),
     ['WARN pair sv-soak-v014 / sv-soak-cand differ in profiler tools: profOpts {"tasks":false} vs - (cost known? else not comparable)']);
   assert.deepEqual(pairWarnings(parseQueue([pj('ip-a-on', { fixesOff: 'x' }), pj('ip-a-off', { fixesOff: 'y' })])), []);
+  // stale pins: older asi / stale game-copy package warn, pinReason, tested, same version and build/ packages do not
+  assert.ok(verOlder('0.36.105', '0.36.148') && verOlder('0.36.37', '0.36.37a') && !verOlder('0.36.148', '0.36.148') && !verOlder('0.37.0', '0.36.148'));
+  const pw = pinWarnings(parseQueue([pj('old', { minutes: 5 }), { ...pj('rel'), asi: 'game-copy/ts3native.asi.rel020', pinReason: 'v0.2.0 release arm' }, pj('t'), { ...pj('same'), asi: 'game-copy/ts3native.asi.now' },
+    { ...pj('pkg'), fixesPackage: 'game-copy/ts3fixes.package.x' }, { ...pj('bld'), fixesPackage: 'build/ts3fixes-on-kX.package' }].map((j, i) => (i === 0 ? { ...j, asi: 'game-copy/ts3native.asi.old' } : j))),
+    '0.36.148', p => (p.endsWith('.now') ? '0.36.148' : '0.36.105'), () => true);
+  assert.equal(pw.length, 2); assert.match(pw[0], /^WARN pin old: .*0\.36\.105, source is 0\.36\.148/); assert.match(pw[1], /^WARN pin pkg: fixesPackage/);
+  assert.throws(() => parseQueue([{ ...pj('e'), pinReason: ' ' }]), /pinReason/);
   // ABBA set and two-load pair: paired across on/off and across repeats; a same-stem stranger (-x) and a longer id are not
   assert.deepEqual(pairWarnings(parseQueue([pj('bp-pc-off-1'), pj('bp-pc-on-1', { noSamplers: true }), pj('bp-pc-x'), pj('bp-pc-on-2', { noSamplers: true })])),
     ['WARN pair bp-pc-off-1 / bp-pc-on-1 differ in profiler tools: noSamplers - vs true (cost known? else not comparable)',
@@ -1429,7 +1454,10 @@ if (!values['dry-run'] && (process.env.TS3_NIGHT === '1' || values['close-spotif
   if (n) { try { execFileSync('taskkill', ['/F', '/T', '/IM', 'Spotify.exe'], { stdio: 'ignore', timeout: 15000 }); } catch { /* checked below */ } }
   log(n ? `Spotify: ${n} processes stopped${spotify() ? ` (${spotify()} still running)` : ''}` : 'Spotify: not running');
 }
-const pairs = pairWarnings(all);
+let fixesSrcAt = 0; // last commit time of the ts3fixes source (ms), for the stale package pin warning
+try { fixesSrcAt = 1000 * Number(execFileSync('git', ['-C', ROOT, 'log', '-1', '--format=%ct', '--', 'mods/ts3fixes', 'tools/setup/build-fixes.ts']).toString().trim()); } catch { /* not a repo */ }
+const pairs = [...pairWarnings(all), ...pinWarnings(all, SRC_VERSION, p => (existsSync(resolve(ROOT, p)) ? asiVersion(readFileSync(resolve(ROOT, p))) : undefined),
+  p => existsSync(resolve(ROOT, p)) && statSync(resolve(ROOT, p)).mtimeMs < fixesSrcAt)];
 
 // measurement smoke (header): planned here so --dry-run shows it, run below before the queue touches the machine
 const smoke = values['no-smoke'] || timingMinutes(jobs) <= SMOKE_OVER_MIN ? null : smokeJob(queueJson, jobs);
