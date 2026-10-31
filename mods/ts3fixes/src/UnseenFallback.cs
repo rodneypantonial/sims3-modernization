@@ -392,7 +392,20 @@ namespace Ts3Fixes
             }
         }
         static readonly UrGhostLedger sUrGhosts = new UrGhostLedger();
-        static readonly System.Collections.Generic.Dictionary<ulong, bool> sUrGhostFp = new System.Collections.Generic.Dictionary<ulong, bool>();
+        static readonly UrEvLog sUrEv = new UrEvLog();
+        static int sUrLoadMs;
+        // §3.9.9: one rate-limited line per event for ts3native.log (DiagLine), sim-minute + wall ms since load + Sim id hash
+        static void UrEv(string kind, ulong simId)
+        {
+            try
+            {
+                int now = System.Environment.TickCount;
+                if (!sUrEv.May(kind, now)) return;
+                double min = Sims3.Gameplay.Utilities.SimClock.CurrentTicks / (double)Sims3.Gameplay.Utilities.SimClock.ConvertToTicks(1f, Sims3.Gameplay.Utilities.TimeUnit.Minutes);
+                DiagLine(UrEvLog.Format(kind, min, unchecked(now - sUrLoadMs), simId));
+            }
+            catch (Exception) { }
+        }
         static bool UrNative(int code, uint v) { return sYieldProbe.GetOption2((Sims3.SimIFace.Route.RouteOption2)(0x8300000000000000UL | (ulong)(uint)code << 48 | v)); }
 
         // §3.9.5 ghost start: ts3native [UnseenGhost] takes the id (codes 21 + 22; 0 = not installed or off: no ghost), then the
@@ -402,26 +415,21 @@ namespace Ts3Fixes
             ulong id = sim.ObjectId.Value;
             if (sim.SimRoutingComponent == null || !UrNative(21, (uint)id) || !UrNative(22, (uint)(id >> 32))) return false;
             if (!sUrGhosts.Start(id)) return false;
-            bool prior = sim.SimRoutingComponent.IsDynamicFootprintEnabled();
-            sUrGhostFp[id] = prior;
-            if (prior) sim.SimRoutingComponent.DisableDynamicFootprint();
+            // §3.9.9: the native skip is active here (UrNative above is false otherwise), so the footprint toggles are not called:
+            // they can wait on the +0x918 lock while a route job runs, and nothing is removed, so nothing needs a re-insert
             PatchCounters()[657]++;
+            UrEv("ghost-start", id);
             return true;
         }
-        // every ghost exit: off the native set first (code 23), then the footprint back once if it was on
+        // every ghost exit: off the native set first (code 23); the footprint was never toggled (§3.9.9)
         static void UrGhostEnd(Sim sim)
         {
             ulong id = sim.ObjectId.Value;
             UrNative(21, (uint)id);
             UrNative(23, (uint)(id >> 32));
             if (!sUrGhosts.End(id)) return;
-            bool prior;
-            if (sUrGhostFp.TryGetValue(id, out prior))
-            {
-                sUrGhostFp.Remove(id);
-                if (prior && !sim.HasBeenDestroyed && sim.SimRoutingComponent != null) sim.SimRoutingComponent.EnableDynamicFootprint();
-            }
             PatchCounters()[658]++;
+            UrEv("ghost-exit", id);
         }
 
         // §3.9.7 (C) cache upkeep: cleared at world load; a lot edited in Build/Buy loses its entries, Edit Town clears all. Polled
@@ -430,6 +438,7 @@ namespace Ts3Fixes
         internal static void StartUrEditWatch()
         {
             int gen = ++sUrEditGen;
+            sUrLoadMs = System.Environment.TickCount;
             sUrC.Clear();
             sUrPlaced.Clear();
             Simulator.AddObject(new LoopTask(delegate { UrEditLoop(gen); }));
@@ -464,7 +473,8 @@ namespace Ts3Fixes
                     if (!inEdit && unchecked(now - sUrSweepAt) >= 1000) { sUrSweepAt = now; UrPlacedSweep(); }  // §3.9.7 (D) on becoming visible
                 }
                 catch (Exception) { }
-                Simulator.Sleep(inEdit || ShortcutOn("unseenroute") || sUrPlaced.Count > 0 ? 0u : 60u);
+                // §3.9.9: about 1 s between checks while the switch is on (was every frame); the sweep itself already ran once a second
+                Simulator.Sleep(inEdit ? 0u : ShortcutOn("unseenroute") || sUrPlaced.Count > 0 ? 1000u : 60u);
             }
         }
 
@@ -484,12 +494,14 @@ namespace Ts3Fixes
             int act = prof.Ok ? UrCore.PlacedVerdict(SpotVerdict(sim, lot, Verdicts(lot), prof, sim.Position, true, false, false)) : UrCore.kPlacedDrop;
             if (act == UrCore.kPlacedKeep) return false;
             c[655]++;
+            UrEv("sweep-check", sim.ObjectId.Value);
             if (act == UrCore.kPlacedDrop) return true;
             Vector3 e = lot.EntryPoint();
             e.y = World.GetTerrainHeight(e.x, e.z);
             if (!sim.CreateRoute().IsPointRoutable(e)) return true;
             PlaceSim(sim, e, sim.ForwardVector, "unseenroute repair");
             c[656]++;
+            UrEv("placement", sim.ObjectId.Value);
             ShortcutLog(sim.FullName + " => repair (unseenroute, unreachable spot on " + lot.Name + ")");
             return true;
         }
@@ -815,8 +827,10 @@ namespace Ts3Fixes
                     UfMoveGroup(sim, place, fwd);
                     if (sUrPlaced.Count >= 256) sUrPlaced.Clear();
                     sUrPlaced[sim.ObjectId.Value] = true;  // §3.9.7 (D): checked when it is seen and plans again
+                    UrEv("placement", sim.ObjectId.Value);
                 }
                 c[313]++;
+                if (relaxed) UrEv("act", sim.ObjectId.Value);
                 ShortcutLog(sim.FullName + " => route goal (unseenfbpre, " + (int)dist + " m, held " + (int)minutes + " sim-min)");
                 r = PlanBackoff();  // the last metres (slot facing, radial range) from the goal: a short plan the caller follows
                 return 1;

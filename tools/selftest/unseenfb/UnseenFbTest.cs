@@ -46,6 +46,14 @@ static class UnseenFbTest
         Check(u.MayMark(1, 1001 + UfLimiter.kWindowMs), "cap ends with the window");
         u.Cut(1, 5, 0, 7, 1001 + UfLimiter.kWindowMs, "fail-B");
         Check(u.MayMark(1, 1002 + UfLimiter.kWindowMs), "new window counts from 1");
+        // docs/202 §3.9.9 per-event log limiter + line format
+        UrEvLog ev = new UrEvLog();
+        for (int i = 0; i < UrEvLog.kMax; i++) Check(ev.May("act", 5000 + i), "ev line " + i);
+        Check(!ev.May("act", 5100) && ev.Dropped == 1, "ev capped per kind in the window");
+        Check(ev.May("ghost-start", 5100), "ev cap is per kind");
+        Check(ev.May("act", 5000 + UrEvLog.kWindowMs), "ev window reopens");
+        Check(ev.May("wrap", int.MaxValue - 10) && ev.May("wrap", unchecked(int.MaxValue + 20)), "ev tick wrap");
+        Check(UrEvLog.Format("act", 12.34, 5678, 0x0000000100000002UL) == "ur: act sim-min=12.3 wall-ms=5678 sim=00000003", "ev format: " + UrEvLog.Format("act", 12.34, 5678, 0x0000000100000002UL));
         // wrap of Environment.TickCount
         UfLimiter w = new UfLimiter();
         w.Cut(9, 0, 0, 0, int.MaxValue - 100, "wrap");
