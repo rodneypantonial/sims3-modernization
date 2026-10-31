@@ -577,6 +577,7 @@ namespace Ts3Fixes
             if (!ClosureSweep()) for (int k = 0; k < sDefGuardHit.Length; k++) sDefGuardHit[k] = true;
             sLiveGuardOk = LiveGuard();
             Census();
+            ApplyIlOwners();
             sImplVerdict.Clear();
             return true;
         }
@@ -593,7 +594,7 @@ namespace Ts3Fixes
             List<Assembly> asms = new List<Assembly>();
             foreach (string n in kGameModules) { Assembly a = GameAssembly(n); if (a != null) asms.Add(a); }
             Dictionary<string, MethodBase> got = AutShadowCore.Resolve(asms.ToArray(), AutShadowLists.Methods);
-            int foreign = 0, hashed = 0, ilBad = 0, knownBad = 0;
+            int foreign = 0, hashed = 0, ilBad = 0, knownBad = 0, maskAll = 0, maskUnknown = 0;
             long ilUs = 0;
             Dictionary<Module, Dictionary<int, string>> names = new Dictionary<Module, Dictionary<int, string>>();
             Dictionary<string, bool> known = new Dictionary<string, bool>();
@@ -617,10 +618,12 @@ namespace Ts3Fixes
                 if (ok) continue;
                 Assembly a = e.Value.DeclaringType.Assembly;
                 string mv = Mvid(a);
-                if (known.ContainsKey(mv)) knownBad++;
+                int mi = Array.IndexOf(AutShadowLists.Methods, e.Key), om = mi >= 0 ? AutShadowLists.MethodOwners[mi] : -1;
+                maskAll |= om;
+                if (known.ContainsKey(mv)) knownBad++; else maskUnknown |= om;
                 if (ilBad++ >= 10) continue;
                 AppliedLog().Add("AutShadow: mod guard G-M6: " + e.Key + " in " + a.GetName().Name + " (MVID " + mv + ") differs from every checked build (IL hash "
-                    + h.ToString("x16") + ")");
+                    + h.ToString("x16") + "): skips the definitions whose closure reaches it");
                 if (ilBad > 3 && !ShortcutOn("gm6trace")) continue;
                 // token names as the runtime sees them; compare with ILH_TRACE=<key> node tools/autshadow-il-hashes.ts --one <dir>
                 List<string> tr = new List<string>();
@@ -641,8 +644,30 @@ namespace Ts3Fixes
             sw.Dispose();
             if (got.Count != AutShadowLists.Methods.Length)
                 AppliedLog().Add("AutShadow: G-M4 sweep: " + got.Count + " of " + AutShadowLists.Methods.Length + " closure methods found (rest not in these assemblies)");
-            if (fault ? ilBad > knownBad : ilBad > 0) AppliedLog().Add("AutShadow: mod guard G-M6: " + ilBad + " closure methods not from a checked build" + (fault ? " (" + (ilBad - knownBad) + " on unknown MVIDs)" : "") + ": all definitions skipped this load");
-            return foreign == 0 && (fault ? ilBad == knownBad : ilBad == 0);
+            // applied after Census (it resets the implementor marks): only the owners whose closure reaches a miss
+            sIlOwnerMask = fault ? maskUnknown : maskAll;
+            return foreign == 0;
+        }
+
+        // G-M6: definitions / implementors whose closure reaches a method not from a checked build; [606] = owners skipped
+        static int sIlOwnerMask;
+        static void ApplyIlOwners()
+        {
+            int n = 0;
+            for (int o = 0; o < AutShadowLists.Owners.Length; o++)
+            {
+                if ((sIlOwnerMask & (1 << o)) == 0) continue;
+                MarkOwner(o);
+                n++;
+                AppliedLog().Add("AutShadow: G-M6 skips " + AutShadowLists.Owners[o] + " (its closure reaches a method not from a checked build)");
+            }
+            PatchCounters()[606] = n;
+        }
+        static void MarkOwner(int o)
+        {
+            int k = Array.IndexOf(kDefNames, AutShadowLists.Owners[o]);
+            if (k >= 0) sDefGuardHit[k] = true;
+            for (int i = 0; i < kImpl.Length; i++) if (kImpl[i].FullName == AutShadowLists.Owners[o]) sImplGuardHit[i] = true;
         }
 
         // G-M5 (docs/128 §5): types from assemblies that are not game modules (and not ts3fixes: our hook holders are never
@@ -692,11 +717,7 @@ namespace Ts3Fixes
                     any = true;
                 }
                 else if (any) AppliedLog().Add("AutShadow: G-M5 skips " + AutShadowLists.Owners[o] + " (overridden closure slot)");
-                if (!any) continue;
-                int k = Array.IndexOf(kDefNames, AutShadowLists.Owners[o]), m = -1;
-                for (int i = 0; i < kImpl.Length; i++) if (kImpl[i].FullName == AutShadowLists.Owners[o]) m = i;
-                if (k >= 0) sDefGuardHit[k] = true;
-                if (m >= 0) sImplGuardHit[m] = true;
+                if (any) MarkOwner(o);
             }
         }
 
