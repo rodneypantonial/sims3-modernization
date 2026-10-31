@@ -458,7 +458,50 @@ namespace Ts3Fixes
                     }
                 }
                 catch (Exception) { }
-                Simulator.Sleep(inEdit || ShortcutOn("unseenroute") ? 0u : 60u);
+                try
+                {
+                    int now = Environment.TickCount;
+                    if (!inEdit && unchecked(now - sUrSweepAt) >= 1000) { sUrSweepAt = now; UrPlacedSweep(); }  // §3.9.7 (D) on becoming visible
+                }
+                catch (Exception) { }
+                Simulator.Sleep(inEdit || ShortcutOn("unseenroute") || sUrPlaced.Count > 0 ? 0u : 60u);
+            }
+        }
+
+        // §3.9.7 (D) safety net: a Sim this switch placed is seen again: on a lot, its spot must join the lot's edge (the SafeSpot
+        // check, one real check if not cached); not joined = move it to the lot's street entry point, its next plans run exactly
+        // from there. Run when it becomes visible (UrPlacedSweep, about once a second) and, before that, at its next plan while
+        // seen (UfPlanBody). 2026-11-01 sv-ur-fenced-repair: the plan-only trigger never fired (unseenroute_d_check 0: the fenced
+        // Sims made no Route.Plan while seen).
+        static void UrRepairSim(Sim sim)
+        {
+            int[] c = PatchCounters();
+            c[655]++;
+            Lot lot = sim.LotCurrent;
+            if (lot == null || lot.IsWorldLot || sim.HasBeenDestroyed) return;  // street placements passed B's colour test
+            RouteProfile prof = ProfileOf(sim);
+            if (!prof.Ok || SpotVerdict(sim, lot, Verdicts(lot), prof, sim.Position, true, false, false) != false) return;
+            Vector3 e = lot.EntryPoint();
+            e.y = World.GetTerrainHeight(e.x, e.z);
+            if (!sim.CreateRoute().IsPointRoutable(e)) return;
+            PlaceSim(sim, e, sim.ForwardVector, "unseenroute repair");
+            c[656]++;
+            ShortcutLog(sim.FullName + " => repair (unseenroute, unreachable spot on " + lot.Name + ")");
+        }
+        static int sUrSweepAt;
+        static void UrPlacedSweep()
+        {
+            var placed = sUrPlaced;
+            if (placed.Count == 0 || !GameStates.IsLiveState) return;
+            System.Collections.Generic.List<ulong> ids = new System.Collections.Generic.List<ulong>(placed.Keys);
+            foreach (ulong id in ids)
+            {
+                Sim s = GameObject.GetObject(new ObjectGuid(id)) as Sim;
+                bool exists = s != null && !s.HasBeenDestroyed && s.InWorld;
+                int act = UrCore.PlacedCheck(exists, exists && UfWhy(s) != 0);
+                if (act == UrCore.kPlacedKeep) continue;
+                placed.Remove(id);
+                if (act == UrCore.kPlacedCheck) UrRepairSim(s);
             }
         }
 
@@ -610,7 +653,7 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 int why = UfWhy(sim);
                 sUfLastWhy = why; sUfLastSim = sim;
-                if (why != 0 && sUrPlaced.Count > 0 && sUrPlaced.Remove(sim.ObjectId.Value)) UrRepair(sim);  // §3.9.7 (D)
+                if (why != 0 && sUrPlaced.Count > 0 && sUrPlaced.Remove(sim.ObjectId.Value)) UrRepairSim(sim);  // §3.9.7 (D)
                 if (why != 0)
                 {
                     if (leave && UnseenFallbackCore.SeenButMovable(why) && UfLeave(sim, GetApproximateOriginalDestination(), out r)) return true;
@@ -812,25 +855,6 @@ namespace Ts3Fixes
                     if (IsPointRoutable(q)) PlaceSim(m, q, fwd, "unseenroute group");
                 }
                 if (i > 0) PatchCounters()[649]++;
-            }
-
-            // §3.9.7 (D) safety net: a Sim this switch placed is seen again and plans: on a lot, its spot must join the lot's edge
-            // (the SafeSpot check, one real check if not cached); not joined = move it to the lot's street entry point and let this
-            // plan run exactly from there
-            void UrRepair(Sim sim)
-            {
-                int[] c = PatchCounters();
-                c[655]++;
-                Lot lot = sim.LotCurrent;
-                if (lot == null || lot.IsWorldLot || sim.HasBeenDestroyed) return;  // street placements passed B's colour test
-                RouteProfile prof = ProfileOf(sim);
-                if (!prof.Ok || SpotVerdict(sim, lot, Verdicts(lot), prof, sim.Position, true, false, false) != false) return;
-                Vector3 e = lot.EntryPoint();
-                e.y = World.GetTerrainHeight(e.x, e.z);
-                if (!IsPointRoutable(e)) return;
-                PlaceSim(sim, e, sim.ForwardVector, "unseenroute repair");
-                c[656]++;
-                ShortcutLog(sim.FullName + " => repair (unseenroute, unreachable spot on " + lot.Name + ")");
             }
 
             // §3.9.7b: the first routable outdoor point 1-8 m from an unroutable goal, on the line towards the start

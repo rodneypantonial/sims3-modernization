@@ -182,6 +182,9 @@ static class UnseenFbTest
         Check(!UrCore.StartLotCounts(true) && UrCore.StartLotCounts(false), "relaxed lots: the start lot counts only indoors");
         Check(UrCore.NearGoalAt(0) == 1f && UrCore.NearGoalAt(5) == 8f && UrCore.NearGoalAt(6) < 0f && UrCore.NearGoalAt(-1) < 0f,
             "object goals: placement tried 1-8 m back towards the start (sv-ur-car-loop: View goals are inside the statue's footprint)");
+        Check(UrCore.PlacedCheck(true, false) == UrCore.kPlacedKeep && UrCore.PlacedCheck(true, true) == UrCore.kPlacedCheck
+            && UrCore.PlacedCheck(false, true) == UrCore.kPlacedDrop && UrCore.PlacedCheck(false, false) == UrCore.kPlacedDrop,
+            "D: a placed Sim is checked when it becomes visible, without waiting for a plan (sv-ur-fenced-repair)");
         UrGhostLedger gl = new UrGhostLedger();
         Check(gl.Start(7) && !gl.Start(7) && gl.Live == 1, "ghost: one start per Sim");
         Check(gl.End(7) && !gl.End(7) && gl.Live == 0, "ghost: every start ends exactly once (the footprint re-insert)");
