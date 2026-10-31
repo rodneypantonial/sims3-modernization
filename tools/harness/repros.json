@@ -45343,5 +45343,223 @@
     "switches": [
       "autshadow"
     ]
+  },
+  {
+    "id": "aut-unseen-snapback",
+    "bug": "none (docs/222 snap-back check)",
+    "fix": "ts3fixes autunseen: a Sim turning seen leaves the direct path at once; its queued direct pick keeps only if a live Test passes (AutLive.cs FlipCheck)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-10-31, never run). Needs ts3agent with camera_to_tagged and ts3fixes with autunseen on. The far corner coordinates are a guess for BP (world ~0..2000); any spot away from the active lot works. Watch autunseen_flip_kept / autunseen_flip_cancel / autunseen_snap_*.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 120,
+        "note": "camera to a far corner: most townies unseen (UfWhy 0), their meta searches take the direct path"
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {},
+        "waitS": 15,
+        "note": "camera onto the Sim whose direct pick was pushed last: next search exact, its queued pick re-tested"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera to a far corner: most townies unseen (UfWhy 0), their meta searches take the direct path"
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {},
+        "waitS": 15,
+        "note": "camera onto the Sim whose direct pick was pushed last: next search exact, its queued pick re-tested"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera to a far corner: most townies unseen (UfWhy 0), their meta searches take the direct path"
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {},
+        "waitS": 15,
+        "note": "camera onto the Sim whose direct pick was pushed last: next search exact, its queued pick re-tested"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera to a far corner: most townies unseen (UfWhy 0), their meta searches take the direct path"
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {},
+        "waitS": 15,
+        "note": "camera onto the Sim whose direct pick was pushed last: next search exact, its queued pick re-tested"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera to a far corner: most townies unseen (UfWhy 0), their meta searches take the direct path"
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {},
+        "waitS": 15,
+        "note": "camera onto the Sim whose direct pick was pushed last: next search exact, its queued pick re-tested"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera to a far corner: most townies unseen (UfWhy 0), their meta searches take the direct path"
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {},
+        "waitS": 15,
+        "note": "camera onto the Sim whose direct pick was pushed last: next search exact, its queued pick re-tested"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera to a far corner: most townies unseen (UfWhy 0), their meta searches take the direct path"
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {},
+        "waitS": 15,
+        "note": "camera onto the Sim whose direct pick was pushed last: next search exact, its queued pick re-tested"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera to a far corner: most townies unseen (UfWhy 0), their meta searches take the direct path"
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {},
+        "waitS": 15,
+        "note": "camera onto the Sim whose direct pick was pushed last: next search exact, its queued pick re-tested"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera to a far corner: most townies unseen (UfWhy 0), their meta searches take the direct path"
+      }
+    ],
+    "expect": "autunseen_flip_kept + autunseen_flip_cancel > 0, autunseen_exc 0, no script error"
   }
 ]
