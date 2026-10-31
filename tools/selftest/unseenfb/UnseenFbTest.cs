@@ -185,6 +185,9 @@ static class UnseenFbTest
         Check(UrCore.PlacedCheck(true, false) == UrCore.kPlacedKeep && UrCore.PlacedCheck(true, true) == UrCore.kPlacedCheck
             && UrCore.PlacedCheck(false, true) == UrCore.kPlacedDrop && UrCore.PlacedCheck(false, false) == UrCore.kPlacedDrop,
             "D: a placed Sim is checked when it becomes visible, without waiting for a plan (sv-ur-fenced-repair)");
+        Check(UrCore.PlacedVerdict(null) == UrCore.kPlacedKeep && UrCore.PlacedVerdict(true) == UrCore.kPlacedDrop
+            && UrCore.PlacedVerdict(false) == UrCore.kPlacedRepair,
+            "D: no verdict (check budget spent) keeps the Sim listed for the next sweep (sv-ur-fenced-repair, unseenroute5)");
         UrGhostLedger gl = new UrGhostLedger();
         Check(gl.Start(7) && !gl.Start(7) && gl.Live == 1, "ghost: one start per Sim");
         Check(gl.End(7) && !gl.End(7) && gl.Live == 0, "ghost: every start ends exactly once (the footprint re-insert)");

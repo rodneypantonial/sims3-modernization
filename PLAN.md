@@ -25,6 +25,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Go-live crowd cost guard built 2026-10-31 (docs/124 §17.10, not run):** ts3fixes `AutLiveCore.CostGuard` + switch `autliveguard` (default on with `autlive` acting): a window's sim-side cost (cut, sim GC lock waits and entries, consumer + band-1 C1 time) above the scoring saved (reference us per request x consumed share) stops posting for a doubling hold, hysteresis 1000/800 per mille; counters 538-541; needs the next ts3native (Config 24-30) and a `--on kAutLive` package; queue `golive-guard.json` after golive-act.
 
+**unseenroute6 fix 2026-11-01 (docs/202 §3.9.7e):** fenced repair FAIL again on unseenroute5 (d_check 12, d_repair 0): the sweep dropped listed Sims that got no SafeSpot verdict (one full check per tick, shared with the watchdog). They now stay listed until a verdict. Package `game-copy/ts3fixes.package.unseenroute6` (e18c919dabe0, build 20:29:36 UTC under the unseen2 hold after bp-ur-nat-ab); queue unseen-route-relaxed points at it.
+
 **unseenroute5 fix 2026-11-01 (docs/202 §3.9.7d):** car / walk-across / snap-back loops PASS on unseenroute4; fenced repair FAIL (d_check 0: the fenced Sims never planned while seen). D now also checks a placed Sim when it becomes visible (sweep about once a second). Package `game-copy/ts3fixes.package.unseenroute5` (b4818bbf9045, tuning ab526be65bcc; hold 19:04-19:35 UTC waiting, builds 19:35:28 (compile error, hold released) and 19:35:36-19:35:42).
 
 **ip-ur-walk-across-loop fix 2026-11-01 (docs/202 §3.9.7c):** 2 acts because crowd_do fell back to Sit on Port Pepper (not a D follower); D repros now offer View|Admire|Swing only, repro-loop self-check guards it; no build change (queue stays on unseenroute4).

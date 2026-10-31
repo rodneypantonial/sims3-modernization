@@ -248,6 +248,10 @@ namespace Ts3Fixes
         // §3.9.7 (D) sweep over the placed Sims: gone = drop, seen = drop and run the reachability check, unseen = keep
         public const int kPlacedKeep = 0, kPlacedDrop = 1, kPlacedCheck = 2;
         public static int PlacedCheck(bool exists, bool seen) { return !exists ? kPlacedDrop : seen ? kPlacedCheck : kPlacedKeep; }
+        // after the SafeSpot check of a seen placed Sim: no verdict (the shared one-check-per-tick budget is spent: the watchdog,
+        // SafeSpot or another listed Sim of the same sweep) keeps it listed for the next sweep; reachable = drop; unreachable = repair
+        public const int kPlacedRepair = 3;
+        public static int PlacedVerdict(bool? spotOk) { return spotOk == null ? kPlacedKeep : spotOk.Value ? kPlacedDrop : kPlacedRepair; }
 
         // §3.9.6 groups move together: only the leader's plan acts, and only when every member is unseen and relaxed
         public static bool GroupOk(bool isLeader, int members, int membersOk) { return isLeader && members > 0 && membersOk == members; }

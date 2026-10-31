@@ -473,20 +473,25 @@ namespace Ts3Fixes
         // from there. Run when it becomes visible (UrPlacedSweep, about once a second) and, before that, at its next plan while
         // seen (UfPlanBody). 2026-11-01 sv-ur-fenced-repair: the plan-only trigger never fired (unseenroute_d_check 0: the fenced
         // Sims made no Route.Plan while seen).
-        static void UrRepairSim(Sim sim)
+        // true = done (drop it from the list); false = no verdict this tick, keep it listed (2026-11-01 unseenroute5 rerun:
+        // d_check 12, d_repair 0: the sweep dropped every listed Sim of one pass although only one check per tick may run)
+        static bool UrRepairSim(Sim sim)
         {
             int[] c = PatchCounters();
-            c[655]++;
             Lot lot = sim.LotCurrent;
-            if (lot == null || lot.IsWorldLot || sim.HasBeenDestroyed) return;  // street placements passed B's colour test
+            if (lot == null || lot.IsWorldLot || sim.HasBeenDestroyed) { c[655]++; return true; }  // street placements passed B's colour test
             RouteProfile prof = ProfileOf(sim);
-            if (!prof.Ok || SpotVerdict(sim, lot, Verdicts(lot), prof, sim.Position, true, false, false) != false) return;
+            int act = prof.Ok ? UrCore.PlacedVerdict(SpotVerdict(sim, lot, Verdicts(lot), prof, sim.Position, true, false, false)) : UrCore.kPlacedDrop;
+            if (act == UrCore.kPlacedKeep) return false;
+            c[655]++;
+            if (act == UrCore.kPlacedDrop) return true;
             Vector3 e = lot.EntryPoint();
             e.y = World.GetTerrainHeight(e.x, e.z);
-            if (!sim.CreateRoute().IsPointRoutable(e)) return;
+            if (!sim.CreateRoute().IsPointRoutable(e)) return true;
             PlaceSim(sim, e, sim.ForwardVector, "unseenroute repair");
             c[656]++;
             ShortcutLog(sim.FullName + " => repair (unseenroute, unreachable spot on " + lot.Name + ")");
+            return true;
         }
         static int sUrSweepAt;
         static void UrPlacedSweep()
@@ -499,9 +504,8 @@ namespace Ts3Fixes
                 Sim s = GameObject.GetObject(new ObjectGuid(id)) as Sim;
                 bool exists = s != null && !s.HasBeenDestroyed && s.InWorld;
                 int act = UrCore.PlacedCheck(exists, exists && UfWhy(s) != 0);
-                if (act == UrCore.kPlacedKeep) continue;
+                if (act == UrCore.kPlacedKeep || (act == UrCore.kPlacedCheck && !UrRepairSim(s))) continue;
                 placed.Remove(id);
-                if (act == UrCore.kPlacedCheck) UrRepairSim(s);
             }
         }
 
@@ -653,7 +657,7 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 int why = UfWhy(sim);
                 sUfLastWhy = why; sUfLastSim = sim;
-                if (why != 0 && sUrPlaced.Count > 0 && sUrPlaced.Remove(sim.ObjectId.Value)) UrRepairSim(sim);  // §3.9.7 (D)
+                if (why != 0 && sUrPlaced.Count > 0 && sUrPlaced.ContainsKey(sim.ObjectId.Value) && UrRepairSim(sim)) sUrPlaced.Remove(sim.ObjectId.Value);  // §3.9.7 (D)
                 if (why != 0)
                 {
                     if (leave && UnseenFallbackCore.SeenButMovable(why) && UfLeave(sim, GetApproximateOriginalDestination(), out r)) return true;
