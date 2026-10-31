@@ -1,5 +1,5 @@
 {
-  "note": "rain-h11 (2026-10-31, docs/127 §4.1 H11 shelter answer, NOT RUN): ts3native 0.36.148 = game-copy/ts3native.asi.rainh11 (SatbRainSkip, RainArm, autshadow counters v21), ts3fixes --on kAutLive = game-copy/ts3fixes.package.rainh11 (AutShelterHook, shelter bit at request and cut). Both jobs BP in forced Moderate rain (repro aut-rain-bp, STRESS label: forced weather; noEnv), Satb=2 (the skip needs the act span). Correctness only (20 min, no smoke). Order: Mode R exactness first, then Mode 3 Dry. Stop by hand at a FAIL. Same build carries the per-search feature mask (docs/124 §17.11): needs the ts3agent rebuilt from this branch for the feat_* counter names.",
+  "note": "rain-h11 (2026-10-31, docs/127 §4.1 H11 shelter answer, NOT RUN): ts3native 0.36.148 = game-copy/ts3native.asi.rainh11 (SatbRainSkip, RainArm, autshadow counters v21), ts3fixes --on kAutLive = game-copy/ts3fixes.package.rainh11 (AutShelterHook, shelter bit at request and cut). Both jobs BP in forced Moderate rain (repro aut-rain-bp, STRESS label: forced weather; noEnv), Satb=2 (the skip needs the act span). Correctness only (20 min, no smoke). Round-7 verdict: PreLearn off (thrashes the table), TierReqLots on. Order: Mode R exactness first, then Mode 3 Dry. Stop by hand at a FAIL. Same build carries the per-search feature mask (docs/124 §17.11): needs the ts3agent rebuilt from this branch for the feat_* counter names.",
   "jobs": [
     {
       "id": "bp-rain-moder",
@@ -37,14 +37,14 @@
         "AutShadow.KeepPartial": 1,
         "AutShadow.Satb": 2,
         "MonoThread.LazyEarly": 1,
-        "AutShadow.PreLearn": 1,
+        "AutShadow.PreLearn": 0,
         "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
         "OK   mono thread P4": 1,
-        "autshadow r7: PreLearn=1 TierReqLots=1": 1,
-        "ts3native 0.36.148": 1
+        "ts3native 0.36.148": 1,
+        "autshadow r7: PreLearn=0 TierReqLots=1": 1
       },
       "run": {
         "profile": {
@@ -102,15 +102,15 @@
         "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
         "AutShadow.WindowWaitUs": 0,
-        "AutShadow.PreLearn": 1,
+        "AutShadow.PreLearn": 0,
         "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
         "OK   mono thread P4": 1,
         "autshadow go-live: Mode=3": 1,
-        "autshadow r7: PreLearn=1 TierReqLots=1": 1,
-        "ts3native 0.36.148": 1
+        "ts3native 0.36.148": 1,
+        "autshadow r7: PreLearn=0 TierReqLots=1": 1
       },
       "run": {
         "profile": {

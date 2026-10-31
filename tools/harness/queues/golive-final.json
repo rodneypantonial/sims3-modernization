@@ -41,7 +41,9 @@
       "AutShadow.VerifyEvery": 50,
       "AutShadow.Dry": 1,
       "AutShadow.Satb": 2,
-      "AutShadow.WindowWaitUs": 0
+      "AutShadow.WindowWaitUs": 0,
+      "AutShadow.PreLearn": 0,
+      "AutShadow.TierReqLots": 1
     },
     "logRequire": {
       "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -105,7 +107,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -168,7 +172,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -231,7 +237,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -294,7 +302,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -358,7 +368,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -422,7 +434,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -486,7 +500,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -549,7 +565,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -612,7 +630,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -675,7 +695,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -738,7 +760,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -801,7 +825,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -864,7 +890,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -928,7 +956,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -992,7 +1022,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1056,7 +1088,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1120,7 +1154,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1183,7 +1219,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1246,7 +1284,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1312,7 +1352,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1379,7 +1421,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1441,7 +1485,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1504,7 +1550,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1566,7 +1614,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1629,7 +1679,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1693,7 +1745,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1757,7 +1811,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1821,7 +1877,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1885,7 +1943,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
@@ -1949,7 +2009,9 @@
         "AutShadow.VerifyEvery": 50,
         "AutShadow.Dry": 0,
         "AutShadow.Satb": 2,
-        "AutShadow.WindowWaitUs": 0
+        "AutShadow.WindowWaitUs": 0,
+        "AutShadow.PreLearn": 0,
+        "AutShadow.TierReqLots": 1
       },
       "logRequire": {
         "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
