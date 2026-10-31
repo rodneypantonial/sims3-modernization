@@ -529,7 +529,7 @@ Counters 641-646 (`unseenroute_acts`, `_no_verdict`, `_colour_unknown`, `_fast`,
 
 #### 3.9.3 Tests
 
-Repros (`tools/harness/repros.json`, all forced ABBA loops, UNVERIFIED): `unseenroute-car-trip` (SV, far -> far2-ranked object, cross-town plans with car / boat options), `unseenroute-walk-across` (IP, islands: boat planning, different colours), `unseenroute-snapback` (SV, camera onto the hold's goal = `snap_mid`, onto the Sim = `snap_stand`). Queue `tools/harness/queues/unseen-route-relaxed.json` (asi `rel025a`, package `game-copy/ts3fixes.package.unseenroute1`, `stopQueueOnFail`): smoke (acts > 0 by 450 s, early gate) -> the three loops (routing fail-fast 300 ms scope unseen, `fixesRequire unseenroute_acts`) -> BP / IP / SV natural 10 min in-load `--ab unseenroute` (early gate acts > 0 by 360 s; judge with `hitch-ab.ts`, counts >= 300 / >= 1000 ms per 10 min, `--causes`).
+Repros (`tools/harness/repros.json`, all forced ABBA loops, UNVERIFIED): `unseenroute-car-trip` (SV, far -> far2-ranked object, cross-town plans with car / boat options), `unseenroute-walk-across` (IP, islands: boat planning, different colours), `unseenroute-snapback` (SV, camera onto the hold's goal = `snap_mid`, onto the Sim = `snap_stand`). Queue `tools/harness/queues/unseen-route-relaxed.json` (asi `rel025a`, package `game-copy/ts3fixes.package.unseenroute1` = sha256 951391f35ec5, builds.ts `unseenroute1`, `stopQueueOnFail`): smoke (acts > 0 by 450 s, early gate) -> the three loops (routing fail-fast 300 ms scope unseen, `fixesRequire unseenroute_acts`) -> BP / IP / SV natural 10 min in-load `--ab unseenroute` (early gate acts > 0 by 360 s; judge with `hitch-ab.ts`, counts >= 300 / >= 1000 ms per 10 min, `--causes`).
 
 #### 3.9.4 Expected gain [inferred]
 
