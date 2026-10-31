@@ -45919,7 +45919,7 @@
     "bug": "docs/202 §3.9.7: a relaxed placement without a verdict (B pass on a public lot with a fenced corner) could leave a Sim on a spot it cannot walk out of; seen later, it would stand stuck",
     "fix": "ts3fixes unseenroute UrRepair (D): a placed Sim that is seen and plans gets the SafeSpot check; unreachable = moved to the lot entry point, then the plan runs exactly from there",
     "save": "Baseline-SV-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-31): never run. Needs ts3agent with fenced_place and camera_to_tagged key. fenced_place error = no unroutable spot on the far lot: rerun on another world or pick a lot with a fenced corner.",
+    "note": "FAIL x3 (unseenroute4-6) until the 2026-11-01 repro fix (docs/202 §3.9.7f): fenced_place now asserts the spot fails IsPointInLotSafelyRoutable for every placed Sim and the lot entry is routable for each, and moves the camera onto the spot before placing them. fenced_place error = no such spot on the far lot (the error lists rejected spots): rerun on another world or pick a lot with a fenced corner.",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -45949,7 +45949,7 @@
           "max": 5
         },
         "waitS": 5,
-        "note": "5 Sims on an unroutable spot, listed as relaxed placements"
+        "note": "5 Sims on a spot unreachable for each of them (asserted), camera on it first, listed as relaxed placements"
       },
       {
         "cmd": "camera_to_tagged",
