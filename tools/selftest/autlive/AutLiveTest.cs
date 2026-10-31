@@ -282,5 +282,19 @@ static class AutLiveTest
         g = new AutLiveCore.CostGuard(); g.Own = true; sFrame = 1000;
         Run(g, 400, 0, 1500, 1000, 0, true);
         Check("own guard: no vanilla rate = no decision", g.LastPm == -1 && g.Skips == 0);
+        // docs/222 §8 pacing: skipped ads x vanilla us per ad charged to B13's 1 ms timer; forced = the charge took it over
+        AutLiveCore.Pace pc = new AutLiveCore.Pace();
+        Check("pace: no rate = no charge", pc.Charge(0, 10, 0.2, 1) == 0 && pc.ChargedMs == 0 && !pc.Forced);
+        Check("pace: no skipped ads = no charge", pc.Charge(30, 0, 0.2, 1) == 0);
+        Check("pace: 10 ads x 30 us = 0.3 ms", Math.Abs(pc.Charge(30, 10, 0.2, 1) - 0.3) < 1e-9 && !pc.Forced);
+        // timer now 0.2 + 0.3 = 0.5 (+ real 0.1 = 0.6): 20 ads x 30 us = 0.6 ms takes it to 1.2, real 0.3 = forced
+        Check("pace: charge over the limit with real time under it = forced", Math.Abs(pc.Charge(30, 20, 0.6, 1) - 0.6) < 1e-9 && pc.Forced
+            && Math.Abs(pc.ChargedMs - 0.9) < 1e-9);
+        pc.Slice();
+        Check("pace: a new slice clears", pc.ChargedMs == 0 && !pc.Forced);
+        pc.Charge(30, 5, 1.5, 1);
+        Check("pace: real time already over the limit = not forced", !pc.Forced);
+        pc.Slice(); pc.Charge(30, 10, 0.3, 1); pc.Charge(30, 1, 0.9, 1);
+        Check("pace: forced only when this charge crosses (0.9 + 0.03 stays under)", !pc.Forced);
     }
 }

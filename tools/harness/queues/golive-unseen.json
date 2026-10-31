@@ -749,9 +749,9 @@
           "why": "G-M6 IL hash mismatch: every definition skipped for the load (registry 603)"
         }
       ],
-      "note": "Behaviour pair, vanilla-picks arm: autlive on with AutShadow Dry=1 (the game makes every pick; G8 counters count), autunseen off; same seed as -on. Compare with -on.",
+      "note": "Behaviour pair, vanilla-picks arm: autlive on with AutShadow Dry=1 (the game makes every pick; G8 counters count), autunseen off; same seed as -on. Compare with -on. unseen2 (docs/222 §8): pacing on with autunseen (autunseenpace, tuning default on) + G8 split by actor class; judge per-search rates per class (report \"G8 per search by actor class\") apart from the cadence line (\"G8 cadence\").",
       "asi": "game-copy/ts3native.asi.golive-final",
-      "fixesPackage": "game-copy/ts3fixes.package.unseen1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseen2",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -852,9 +852,9 @@
           "why": "unseen-direct exception (D2, snap-back or scope check): stop and triage"
         }
       ],
-      "note": "Behaviour pair BP, unseen-direct arm (same seed as -off). PASS vs -off (docs/222 §5 G8u): autonomous pushes per Sim-hour within +-5%, no-pick searches per Sim-hour within +-5 points, MakeSimGoHome fallbacks within +-10%, stuck Sims not up; per-definition pick shares (picks lines) chi-square p >= 0.001; 0 crashes.",
+      "note": "Behaviour pair BP, unseen-direct arm (same seed as -off). PASS vs -off (docs/222 §5 G8u): autonomous pushes per Sim-hour within +-5%, no-pick searches per Sim-hour within +-5 points, MakeSimGoHome fallbacks within +-10%, stuck Sims not up; per-definition pick shares (picks lines) chi-square p >= 0.001; 0 crashes. unseen2 (docs/222 §8): pacing on with autunseen (autunseenpace, tuning default on) + G8 split by actor class; judge per-search rates per class (report \"G8 per search by actor class\") apart from the cadence line (\"G8 cadence\").",
       "asi": "game-copy/ts3native.asi.golive-final",
-      "fixesPackage": "game-copy/ts3fixes.package.unseen1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseen2",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -934,9 +934,9 @@
           "why": "G-M6 IL hash mismatch: every definition skipped for the load (registry 603)"
         }
       ],
-      "note": "Behaviour pair, vanilla-picks arm: autlive on with AutShadow Dry=1 (the game makes every pick; G8 counters count), autunseen off; same seed as -on. Compare with -on.",
+      "note": "Behaviour pair, vanilla-picks arm: autlive on with AutShadow Dry=1 (the game makes every pick; G8 counters count), autunseen off; same seed as -on. Compare with -on. unseen2 (docs/222 §8): pacing on with autunseen (autunseenpace, tuning default on) + G8 split by actor class; judge per-search rates per class (report \"G8 per search by actor class\") apart from the cadence line (\"G8 cadence\").",
       "asi": "game-copy/ts3native.asi.golive-final",
-      "fixesPackage": "game-copy/ts3fixes.package.unseen1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseen2",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {
@@ -1037,9 +1037,9 @@
           "why": "unseen-direct exception (D2, snap-back or scope check): stop and triage"
         }
       ],
-      "note": "Behaviour pair IP, unseen-direct arm (same seed as -off). PASS vs -off (docs/222 §5 G8u): autonomous pushes per Sim-hour within +-5%, no-pick searches per Sim-hour within +-5 points, MakeSimGoHome fallbacks within +-10%, stuck Sims not up; per-definition pick shares (picks lines) chi-square p >= 0.001; 0 crashes.",
+      "note": "Behaviour pair IP, unseen-direct arm (same seed as -off). PASS vs -off (docs/222 §5 G8u): autonomous pushes per Sim-hour within +-5%, no-pick searches per Sim-hour within +-5 points, MakeSimGoHome fallbacks within +-10%, stuck Sims not up; per-definition pick shares (picks lines) chi-square p >= 0.001; 0 crashes. unseen2 (docs/222 §8): pacing on with autunseen (autunseenpace, tuning default on) + G8 split by actor class; judge per-search rates per class (report \"G8 per search by actor class\") apart from the cadence line (\"G8 cadence\").",
       "asi": "game-copy/ts3native.asi.golive-final",
-      "fixesPackage": "game-copy/ts3fixes.package.unseen1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseen2",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {

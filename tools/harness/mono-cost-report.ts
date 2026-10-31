@@ -311,7 +311,31 @@ export function unseenLines(fix: Input['fix'] | undefined, secs: number, dry: bo
     `(guard thunks and the D2 Test excluded: fixed / in "cost" only via consumer); guard ${fv('autunseen_guard_windows')} windows, ` +
     `${fv('autunseen_guard_skipwindows')} skip windows, ${fv('autunseen_guard_skipped')} searches skipped, last window ` +
     `${typeof pm !== 'number' || pm < 0 ? 'n/a (no vanilla rate yet)' : `${pm} per mille`}`);
+  // docs/222 §8 pacing (ts3fixes 659-660, switch autunseenpace): skipped ads' vanilla cost charged to B13's 1 ms yield timer
+  if (has('autunseen_pace_us')) {
+    const pus = fv('autunseen_pace_us'), pf = fv('autunseen_pace_forced');
+    L.push(`- unseen-direct pacing (autunseenpace, docs/222 §8) [measured]: ${f1(pus / 1000)} ms charged to the yield timer ` +
+      `(${direct ? f1(pus / direct) : NA} us a direct search), yields brought forward ${pf} (${direct ? f1(pf / direct) : NA} a direct search)` +
+      `${pus === 0 ? '; 0 = switch off, no vanilla B14 rate yet, or nothing consumed' : ''}`);
+  }
   return L;
+}
+
+// docs/222 §8 G8 by actor class (ts3fixes 661-669): per-search outcome rates per class, kept apart from the cadence (searches per
+// Sim-hour), which go-live pacing changes. Absent counters (older build) = no lines.
+export function g8ClassLines(fix: Input['fix'] | undefined): string[] {
+  if (typeof fix?.g8_unseen_searches?.after !== 'number') return [];
+  const fv = (k: string) => { const c = fix?.[k]; return typeof c?.after === 'number' ? c.after - (c.before ?? 0) : 0; };
+  const pc = (x: number, y: number) => y > 0 ? `${(x * 100 / y).toFixed(1)}%` : NA, per = (x: number, y: number) => y > 0 ? (x / y).toFixed(3) : NA;
+  const cls = (c: string) => {
+    const n = fv(`g8_${c}_searches`), np = fv(`g8_${c}_null_picks`);
+    return `${c} ${n} searches: no-pick share ${pc(np, n)}, GoHome per no-pick ${per(fv(`g8_${c}_gohome`), np)}, pushes per search ${per(fv(`g8_${c}_pushes`), n)}`;
+  };
+  const sh = fv('g8_simhours_x100') / 100, ush = fv('g8_unseen_simhours_x100') / 100, ssh = sh - ush;
+  const nu = fv('g8_unseen_searches'), ns = fv('g8_seen_searches'), rate = (n: number, h: number) => h > 0 ? f1(n / h) : NA;
+  return [`- G8 per search by actor class (class at the push / no-pick) [measured]: ${cls('unseen')}; ${cls('seen')}`,
+    `- G8 cadence [measured]: searches per Sim-hour all ${rate(nu + ns, sh)} (${f1(sh)} Sim-hours), unseen ${rate(nu, ush)} (${f1(ush)} unseen Sim-hours), ` +
+      `seen ${rate(ns, ssh)} (${f1(ssh)}; class from the hourly sample)`];
 }
 export function liveLines(N: Input['native'], secs: number, fix?: Input['fix']): string[] {
   const al = d1(N, 'al'), as = N?.after?.autshadow;
@@ -365,6 +389,7 @@ export function liveLines(N: Input['native'], secs: number, fix?: Input['fix']):
     L.push(`- G8 behaviour [measured]: ${fv('g8_pushes')} autonomous pushes over ${f1(sh)} Sim-hours (${sh > 0 ? f1(fv('g8_pushes') / sh) : NA} per Sim-hour), ` +
       `no-pick searches ${fv('g8_null_picks')}, MakeSimGoHome fallbacks ${fv('g8_gohome')}; request-to-push latency (Mode 3 searches, ticks 0/1/2/3/4+) ` +
       `${lat.join('/')}, median ${med} ticks; picks per definition: {"t":"picks"} lines in autshadow.jsonl`);
+    L.push(...g8ClassLines(fix));
   }
   // per-search feature mask (ts3fixes 575-601, AutLiveCore.Feat): which features the searches that went wrong had; absent = no line
   const fb = featLine(fix);
@@ -620,6 +645,10 @@ function selfCheck() {
     assert.match(uo, /unseen-direct \(autunseen, docs\/222\) \[measured\]: eligible searches seen at the post \(exact path\) 20, unseen posted 80 \(unseen share 80\.0%\); direct 70, .*ads inserted 700 \(10\.0 a search\).*D2 live Test pass 60 \/ fail 20 \(25\.0% fail, 100\.0 us a Test\)/);
     assert.match(uo, /unseen-direct cost \[measured\]: own sim cost 1\.0 ms\/s .* saved 3\.0 ms\/s \(game B14 5\.0 us per ad x consumed ads\) = net 2\.0 ms\/s .*last window 333 per mille/);
     assert.doesNotMatch(liveLines(act, 600, gfix).join('\n'), /unseen-direct/);
+    assert.doesNotMatch(uo, /pacing/);
+    const po = liveLines(act, 600, { ...ufix, autunseen_pace_us: uz(35_000), autunseen_pace_forced: uz(14) }).join('\n');
+    assert.match(po, /unseen-direct pacing \(autunseenpace, docs\/222 §8\) \[measured\]: 35\.0 ms charged to the yield timer \(500\.0 us a direct search\), yields brought forward 14 \(0\.2 a direct search\)$/m);
+    assert.match(liveLines(act, 600, { ...ufix, autunseen_pace_us: uz(0), autunseen_pace_forced: uz(0) }).join('\n'), /0 = switch off/);
     assert.match(unseenLines({ autunseen_posted: uz(0), autunseen_dry_runs: uz(40), autunseen_dry_top10: uz(40), autunseen_dry_top1: uz(39), autunseen_dry_seen_runs: uz(10) }, 600, true).join('\n'),
       /unseen actors 40 searches compared, top-10 set equal 100\.0%, top 1 equal 97\.5%; seen actors 10 searches; unseen share of compared 80\.0%/);
     assert.doesNotMatch(liveLines(nat, 600, gfix).join('\n'), /cost guard/);
@@ -633,6 +662,12 @@ function selfCheck() {
     assert.match(ll, /late objects consumed 90 .*age 1\/2\/3\+ ticks 60\/25\/5/);
     assert.match(ll, /120 autonomous pushes over 40\.0 Sim-hours \(3\.0 per Sim-hour\), no-pick searches 7, MakeSimGoHome fallbacks 3; .* 10\/20\/50\/5\/1, median 2 ticks/);
     assert.doesNotMatch(liveLines(act, 600, gfix).join('\n'), /late consume|G8 behaviour/);
+    assert.doesNotMatch(ll, /G8 cadence/);
+    const cfix = { ...lfix, g8_unseen_searches: z(300), g8_unseen_pushes: z(240), g8_unseen_null_picks: z(30), g8_unseen_gohome: z(12),
+      g8_seen_searches: z(100), g8_seen_pushes: z(90), g8_seen_null_picks: z(5), g8_seen_gohome: z(1), g8_unseen_simhours_x100: z(3000) };
+    const cl = liveLines(act, 600, cfix).join('\n');
+    assert.match(cl, /G8 per search by actor class .*: unseen 300 searches: no-pick share 10\.0%, GoHome per no-pick 0\.400, pushes per search 0\.800; seen 100 searches: no-pick share 5\.0%, GoHome per no-pick 0\.200, pushes per search 0\.900/);
+    assert.match(cl, /G8 cadence \[measured\]: searches per Sim-hour all 10\.0 \(40\.0 Sim-hours\), unseen 10\.0 \(30\.0 unseen Sim-hours\), seen 10\.0 \(10\.0;/);
     // per-search feature mask line: deltas per bit, bits with nothing left out, absent counters = no line
     const ffix: any = {};
     for (const b of FEAT_BITS) for (const k of ['searches', 'mis', 'drop']) ffix[`feat_${b}_${k}`] = z(0);
