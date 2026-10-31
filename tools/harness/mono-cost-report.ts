@@ -201,12 +201,12 @@ export function costLines(i: Input): string[] {
       const b14Us = fx(i, 'autlive_b14_us'), b14Ads = fx(i, 'autlive_b14_ads'), alc = d1(N, 'al');
       const objsAll = alc ? [AL.objConsumed, AL.notInReq, AL.invalid, AL.stale, AL.ident, AL.acb, AL.late].reduce((t, k) => t + (alc[k] ?? 0), 0) : 0;
       const ansSh = 1 - a[4]! / allC, consSh = objsAll > 0 ? (alc![AL.objConsumed] ?? 0) / objsAll : ansSh;
-      const vanMs = b14Us !== undefined && b14Ads ? b14Us / b14Ads / 1000 * (allC - a[5]!) / breq : undefined;
+      const vanMs = b14Us !== undefined && b14Ads ? b14Us / b14Ads / 1000 * (allC - a[5]!) / (refRuns ? refRuns : breq) : undefined;
       const moved = vanMs !== undefined ? vanMs * (calls13 / secs) * consSh : refMs * (calls13 / secs) * ansSh;
       const cutMs = (cutUs ?? 0) / 1000 / cutsN * (ticks13 ?? 0) / secs;
       const g = (guard ?? 0) * GUARD_NS / 1e6 / secs, net = moved - cutMs - g, share = moved > 0 ? cutMs * 100 / moved : Infinity;
       const how = vanMs !== undefined
-        ? `vanilla B14 ${f1(b14Us! / b14Ads!)} us per ad x ${f1((allC - a[5]!) / breq)} allow-listed ads per request x ${f1(calls13 / secs)} B13 calls/s x ${(consSh * 100).toFixed(1)}% ${objsAll > 0 ? 'consumed' : 'answered'}`
+        ? `vanilla B14 ${f1(b14Us! / b14Ads!)} us per ad x ${f1((allC - a[5]!) / (refRuns ? refRuns : breq))} allow-listed ads per request x ${f1(calls13 / secs)} B13 calls/s x ${(consSh * 100).toFixed(1)}% ${objsAll > 0 ? 'consumed' : 'answered'}`
         : `${f1(refMs)} ms per request x ${f1(calls13 / secs)} B13 calls/s x ${(ansSh * 100).toFixed(1)}% answered`;
       L.push(`- go-live estimate [inferred]: scoring moved ${f1(moved)} ms/s (${how}) - cut ${f1(cutMs)} ms/s ` +
         `(${f1((ticks13 ?? 0) / secs)} cuts/s x ${f1((cutUs ?? 0) / cutsN / 1000)} ms) - guard ${f1(g)} ms/s = net ${f1(net)} ms/s; cut = ${share.toFixed(0)}% of the scoring moved ` +
@@ -230,7 +230,7 @@ export function costLines(i: Input): string[] {
       // "moved" stays the allow-listed answered scoring. Pass share p from the Mode R pass counter when present, else the range.
       // Overrun searches (native overrun / req) move nothing but pay the cut; CONSUME_FIXED_MS = post, Sleep(0), resume, selection.
       // shortcut: pass counter name assumed (native autshadow passPairs or ts3fixes autshadow_pass); align when it lands
-      const P = (allC - a[5]!) / breq, ov = (d(N, 'autshadow', 'overrun') ?? 0) / (req || breq), rate = calls13 / secs;
+      const P = (allC - a[5]!) / (d(N, 'autshadow', 'refRuns') || breq), ov = (d(N, 'autshadow', 'overrun') ?? 0) / (req || breq), rate = calls13 / secs;
       const passN = d(N, 'autshadow', 'passPairs') ?? fx(i, 'autshadow_pass'), ans = 1 - a[4]! / allC;
       // p = passes among answered pairs: passPairs counts worker passes, which are answered by definition, so the A4 pairs leave
       // the denominator; selected = p x P x answered (0.36.129 and older took p over all classified pairs and then x answered:
@@ -554,7 +554,9 @@ function selfCheck() {
   const v11r = { before: { ...v11.before, autshadow: { ...(v11.before as any).autshadow, refRuns: 0 } },
     after: { ...v11.after, autshadow: { ...v11.after.autshadow, refUs: 300_000, refRuns: 50 } } };
   const out6r = costLines({ tag: 'v11r', minutes: 10, native: v11r, fix }).join('\n');
-  for (const re of [/- go-live estimate .*/, /- go-live after consume .*/]) assert.equal(out6r.match(re)?.[0], out6.match(re)?.[0]);
+  // A0-A5 are counted only on reference runs (CompareR, AutShadow.cs:1019/1159), so pairs per request divide by refRuns: 360 / 50 = 7.2
+  assert.equal(out6r.match(/- go-live estimate .*/)?.[0], out6.match(/- go-live estimate .*/)?.[0]);
+  assert.match(out6r, /- go-live after consume .*\(7\.2 allow-listed pairs per search\)/);
   // pass counter 180 of 300 answered (400 - 40 A5 - 60 A4) = 0.6 (docs/122 §14.23: A4 leaves the denominator instead of being
   // discounted twice): a pair 6 / 0.72 x (0.7 + 0.3 / 0.6) = 10.0 ms, 0.6 x 0.72 x 0.85 = 0.367 selected, consume
   // 5 x 0.92 x 0.367 x 10.0 = 16.9, net 2.1; break-even 19.0 / 46.0 = 0.4
