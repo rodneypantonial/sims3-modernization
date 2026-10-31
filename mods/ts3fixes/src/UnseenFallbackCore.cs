@@ -245,6 +245,10 @@ namespace Ts3Fixes
         static readonly float[] kNearGoalM = { 1f, 2f, 3f, 4f, 6f, 8f };
         public static float NearGoalAt(int i) { return i >= 0 && i < kNearGoalM.Length ? kNearGoalM[i] : -1f; }
 
+        // §3.9.7 (D) sweep over the placed Sims: gone = drop, seen = drop and run the reachability check, unseen = keep
+        public const int kPlacedKeep = 0, kPlacedDrop = 1, kPlacedCheck = 2;
+        public static int PlacedCheck(bool exists, bool seen) { return !exists ? kPlacedDrop : seen ? kPlacedCheck : kPlacedKeep; }
+
         // §3.9.6 groups move together: only the leader's plan acts, and only when every member is unseen and relaxed
         public static bool GroupOk(bool isLeader, int members, int membersOk) { return isLeader && members > 0 && membersOk == members; }
     }
