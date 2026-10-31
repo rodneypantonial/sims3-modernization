@@ -195,9 +195,20 @@ export function costLines(i: Input): string[] {
     if (as.version >= 11 && calls13 && breq && refUs !== undefined && cutsN && allC) {
       // reference ms per request: refUs only covers the runs that did a reference (Mode 3 VerifyEvery cuts), so divide by refRuns
       const refRuns = d(N, 'autshadow', 'refRuns'), refMs = refUs / 1000 / (refRuns ? refRuns : breq);
-      const moved = refMs * (calls13 / secs) * (1 - a[4]! / allC), cutMs = (cutUs ?? 0) / 1000 / cutsN * (ticks13 ?? 0) / secs;
+      // docs/222 §6: moved = the game's own B14 time for the allow-listed ads (ts3fixes vanilla B14 rate, us per ad, x
+      // allow-listed ads per request) x the consumed share (go-live: consumed objects of all B14 calls; shadow modes: the
+      // answered share). Without the rate (older ts3fixes): the R model (worker reference us per request x answered).
+      const b14Us = fx(i, 'autlive_b14_us'), b14Ads = fx(i, 'autlive_b14_ads'), alc = d1(N, 'al');
+      const objsAll = alc ? [AL.objConsumed, AL.notInReq, AL.invalid, AL.stale, AL.ident, AL.acb, AL.late].reduce((t, k) => t + (alc[k] ?? 0), 0) : 0;
+      const ansSh = 1 - a[4]! / allC, consSh = objsAll > 0 ? (alc![AL.objConsumed] ?? 0) / objsAll : ansSh;
+      const vanMs = b14Us !== undefined && b14Ads ? b14Us / b14Ads / 1000 * (allC - a[5]!) / breq : undefined;
+      const moved = vanMs !== undefined ? vanMs * (calls13 / secs) * consSh : refMs * (calls13 / secs) * ansSh;
+      const cutMs = (cutUs ?? 0) / 1000 / cutsN * (ticks13 ?? 0) / secs;
       const g = (guard ?? 0) * GUARD_NS / 1e6 / secs, net = moved - cutMs - g, share = moved > 0 ? cutMs * 100 / moved : Infinity;
-      L.push(`- go-live estimate [inferred]: scoring moved ${f1(moved)} ms/s (${f1(refMs)} ms per request x ${f1(calls13 / secs)} B13 calls/s x ${(100 - a[4]! * 100 / allC).toFixed(1)}% answered) - cut ${f1(cutMs)} ms/s ` +
+      const how = vanMs !== undefined
+        ? `vanilla B14 ${f1(b14Us! / b14Ads!)} us per ad x ${f1((allC - a[5]!) / breq)} allow-listed ads per request x ${f1(calls13 / secs)} B13 calls/s x ${(consSh * 100).toFixed(1)}% ${objsAll > 0 ? 'consumed' : 'answered'}`
+        : `${f1(refMs)} ms per request x ${f1(calls13 / secs)} B13 calls/s x ${(ansSh * 100).toFixed(1)}% answered`;
+      L.push(`- go-live estimate [inferred]: scoring moved ${f1(moved)} ms/s (${how}) - cut ${f1(cutMs)} ms/s ` +
         `(${f1((ticks13 ?? 0) / secs)} cuts/s x ${f1((cutUs ?? 0) / cutsN / 1000)} ms) - guard ${f1(g)} ms/s = net ${f1(net)} ms/s; cut = ${share.toFixed(0)}% of the scoring moved ` +
         `(gate <= 25%: ${share <= 25 ? 'PASS' : 'FAIL'}); GC lock entries are [MonoThread]'s, in the stop-rule line, not here`);
       // docs/122 §14.20: the worker only runs in the window (cut end to the next Simulate entry); when that is far shorter
@@ -270,6 +281,38 @@ export function featLine(fix?: Input['fix']): string | null {
     .map(x => `${x.b} ${x.n} searches / ${x.m} mismatches (${x.n > 0 ? `${(x.m * 100 / x.n).toFixed(1)}%` : NA}) / ${x.g} give-ups`);
   return `- go-live feature mask [measured]: ${parts.length ? parts.join('; ') : 'no search had a feature bit'} (feat/feats fields on dry-diff, dry-sim-mis, dry-nocmp, live-drop, live-use records)`;
 }
+// docs/222 unseen-direct (ts3fixes 611-640, switch autunseen): searches by path, direct consume, D2 live Test, snap-back,
+// own cost vs vanilla scoring saved, per-path guard; Dry: top-10/top-1 by actor class. Absent counters = no lines.
+export function unseenLines(fix: Input['fix'] | undefined, secs: number, dry: boolean): string[] {
+  const has = (k: string) => typeof fix?.[k]?.after === 'number';
+  if (!has('autunseen_posted')) return [];
+  const fv = (k: string) => { const c = fix?.[k]; return typeof c?.after === 'number' ? c.after - (c.before ?? 0) : 0; };
+  const pc = (x: number, y: number) => y > 0 ? `${(x * 100 / y).toFixed(1)}%` : NA;
+  const L: string[] = [];
+  if (dry) {
+    const n = fv('autunseen_dry_runs'), ns = fv('autunseen_dry_seen_runs');
+    if (n + ns > 0) L.push(`- unseen-direct Dry by actor class (docs/222) [measured]: unseen actors ${n} searches compared, top-10 set equal ` +
+      `${pc(fv('autunseen_dry_top10'), n)}, top 1 equal ${pc(fv('autunseen_dry_top1'), n)}; seen actors ${ns} searches; unseen share of compared ${pc(n, n + ns)}`);
+    return L;
+  }
+  const posted = fv('autunseen_posted'), direct = fv('autunseen_direct'), seen = fv('autunseen_seen_post');
+  const tp = fv('autunseen_test_pass'), tf = fv('autunseen_test_fail'), pairs = fv('autunseen_pairs');
+  L.push(`- unseen-direct (autunseen, docs/222) [measured]: eligible searches seen at the post (exact path) ${seen}, unseen posted ${posted} ` +
+    `(unseen share ${pc(posted, posted + seen)}); direct ${direct}, snap-back at the resume ${fv('autunseen_snap_resume')}, at a later slice ` +
+    `${fv('autunseen_snap_slice')}, dropped (exact fallback) ${fv('autunseen_dropped')}; objects to the game's B14 ${fv('autunseen_obj_game')}; ` +
+    `ads inserted ${pairs} (${direct ? f1(pairs / direct) : NA} a search), off-list C1 ${fv('autunseen_offlist')}; D2 live Test pass ${tp} / fail ${tf} ` +
+    `(${pc(tf, tp + tf)} fail, ${tp + tf ? f1(fv('autunseen_test_us') / (tp + tf)) : NA} us a Test), vanilla fallbacks ${fv('autunseen_vanilla')}, ` +
+    `no pick ${fv('autunseen_nopick')}; queued picks tagged ${fv('autunseen_tagged')}, at the flip kept ${fv('autunseen_flip_kept')} / cancelled ` +
+    `${fv('autunseen_flip_cancel')}; exceptions ${fv('autunseen_exc')}`);
+  const cost = fv('autunseen_cost_us'), saved = fv('autunseen_saved_us'), ads = fv('autlive_b14_ads');
+  const pm = fix?.autunseen_guard_ratio_pm?.after;
+  L.push(`- unseen-direct cost [measured]: own sim cost ${f1(cost / 1000 / secs)} ms/s (consumer + cut + GC lock waits) vs vanilla scoring saved ` +
+    `${f1(saved / 1000 / secs)} ms/s (game B14 ${ads ? f1(fv('autlive_b14_us') / ads) : NA} us per ad x consumed ads) = net ${f1((saved - cost) / 1000 / secs)} ms/s ` +
+    `(guard thunks and the D2 Test excluded: fixed / in "cost" only via consumer); guard ${fv('autunseen_guard_windows')} windows, ` +
+    `${fv('autunseen_guard_skipwindows')} skip windows, ${fv('autunseen_guard_skipped')} searches skipped, last window ` +
+    `${typeof pm !== 'number' || pm < 0 ? 'n/a (no vanilla rate yet)' : `${pm} per mille`}`);
+  return L;
+}
 export function liveLines(N: Input['native'], secs: number, fix?: Input['fix']): string[] {
   const al = d1(N, 'al'), as = N?.after?.autshadow;
   if (!al) return ['- go-live: n/a (no al counters)'];
@@ -302,6 +345,7 @@ export function liveLines(N: Input['native'], secs: number, fix?: Input['fix']):
       `${sk} eligible searches skipped (${pc(sk, v('eligible'))} of eligible); last window cost = ` +
       `${typeof pm !== 'number' || pm < 0 ? 'n/a (no reference yet)' : `${pm} per mille of the scoring saved (${pm > 1000 ? 'above' : 'at or below'} break-even)`}`);
   }
+  L.push(...unseenLines(fix, secs, dry));
   const fv = (k: string) => { const c = fix?.[k]; return typeof c?.after === 'number' ? c.after - (c.before ?? 0) : 0; };
   // docs/217 L1 autlivelate (ts3fixes 550-565): absent or 0 slices = switch off / older build, no line
   if (fv('autlivelate_slices') > 0) {
@@ -447,6 +491,8 @@ function selfCheck() {
     unplaced: 400, liteLots: 10_000, liteUs: 5_000, liteMarks: 50, resyncTouch: 1, resyncMap: 0, olCompact: 0, olRows: 9000, tierKept: 30_000, batchCuts: 20, batchReqs: 500,
     batchMax: 3, metaCalls: 3000, metaTicks: 1000, simTicks: 20_000 } } };
   const out6 = costLines({ tag: 'v11', minutes: 10, native: v11, fix }).join('\n');
+  const out6v = costLines({ tag: 'v11v', minutes: 10, native: v11, fix: { ...fix, autlive_b14_us: { before: 0, after: 50_000 }, autlive_b14_ads: { before: 0, after: 10_000 } } }).join('\n');
+  assert.match(out6v, /go-live estimate \[inferred\]: scoring moved 0\.0 ms\/s \(vanilla B14 5\.0 us per ad x 0\.7 allow-listed ads per request x 5\.0 B13 calls\/s x 85\.0% answered\)/);
   assert.match(out6, /list kinds per cut: Sim-free rows kept 6\.0, Sim marks 10\.0 \(types 9 Sim-free of 12\); unplaced touches 0\.8, lot-vector prints 20\.0 \(10\.0 us\), their marks 0\.1; resyncs 1 touch list \/ 0 map full, map rows 9000, compactions 0; tiers kept 60\.0 Sims; shared cuts 20, 1\.0 requests per cut \(max 3\)/);
   const z8 = Object.fromEntries(['First', 'New', 'Lot', 'Room', 'Gone', 'Lost', 'Lite', 'Kid'].flatMap(n => [['mark' + n, 0], ['row' + n, 0]]));
   const z9 = Object.fromEntries(['4', '5', '6', '0B', '0C', '0E', '12', '18', '21'].map(n => ['markEv' + n, 0]));
@@ -560,6 +606,20 @@ function selfCheck() {
     assert.match(liveLines(act, 600, gfix).join('\n'), /go-live cost guard \[measured\]: 10 windows, 3 skip windows, 25 eligible searches skipped \(25\.0% of eligible\); last window cost = 1250 per mille of the scoring saved \(above break-even\)/);
     assert.match(liveLines(act, 600, { ...gfix, autliveguard_ratio_pm: { after: -1 } }).join('\n'), /last window cost = n\/a \(no reference yet\)/);
     assert.doesNotMatch(liveLines(act, 600).join('\n'), /cost guard/);
+    // docs/222 unseen-direct lines
+    const uz = (after: number) => ({ before: 0, after });
+    const ufix = { autunseen_posted: uz(80), autunseen_seen_post: uz(20), autunseen_direct: uz(70), autunseen_snap_resume: uz(5),
+      autunseen_snap_slice: uz(2), autunseen_dropped: uz(5), autunseen_obj_game: uz(30), autunseen_pairs: uz(700), autunseen_offlist: uz(140),
+      autunseen_test_pass: uz(60), autunseen_test_fail: uz(20), autunseen_test_us: uz(8000), autunseen_vanilla: uz(4), autunseen_nopick: uz(6),
+      autunseen_tagged: uz(50), autunseen_flip_kept: uz(3), autunseen_flip_cancel: uz(1), autunseen_exc: uz(0), autunseen_cost_us: uz(600_000),
+      autunseen_saved_us: uz(1_800_000), autlive_b14_us: uz(50_000), autlive_b14_ads: uz(10_000), autunseen_guard_windows: uz(4),
+      autunseen_guard_skipwindows: uz(0), autunseen_guard_skipped: uz(0), autunseen_guard_ratio_pm: { before: -1, after: 333 } };
+    const uo = liveLines(act, 600, ufix).join('\n');
+    assert.match(uo, /unseen-direct \(autunseen, docs\/222\) \[measured\]: eligible searches seen at the post \(exact path\) 20, unseen posted 80 \(unseen share 80\.0%\); direct 70, .*ads inserted 700 \(10\.0 a search\).*D2 live Test pass 60 \/ fail 20 \(25\.0% fail, 100\.0 us a Test\)/);
+    assert.match(uo, /unseen-direct cost \[measured\]: own sim cost 1\.0 ms\/s .* saved 3\.0 ms\/s \(game B14 5\.0 us per ad x consumed ads\) = net 2\.0 ms\/s .*last window 333 per mille/);
+    assert.doesNotMatch(liveLines(act, 600, gfix).join('\n'), /unseen-direct/);
+    assert.match(unseenLines({ autunseen_posted: uz(0), autunseen_dry_runs: uz(40), autunseen_dry_top10: uz(40), autunseen_dry_top1: uz(39), autunseen_dry_seen_runs: uz(10) }, 600, true).join('\n'),
+      /unseen actors 40 searches compared, top-10 set equal 100\.0%, top 1 equal 97\.5%; seen actors 10 searches; unseen share of compared 80\.0%/);
     assert.doesNotMatch(liveLines(nat, 600, gfix).join('\n'), /cost guard/);
     // docs/217 L1 late line and docs/124 §8 G8 line from ts3fixes counters (deltas); absent = no line
     const z = (after: number) => ({ before: 0, after });

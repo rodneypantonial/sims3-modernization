@@ -137,7 +137,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 605 | `AutShadow.cs` ClosureSweep (`fixes-605`, G-M6) | guard faults (`autshadow_gm6_faults`): > 3 closure methods on `AutShadowIlHashes.KnownMvids` modules hash differently = hash/runtime disagreement, IL check ignored for the load (MVID + L3 only), loud log line |
 | 606 | `AutShadow.cs` ApplyIlOwners (`fixes-606`, G-M6) | owners (definitions + implementors) skipped this load because their closure reaches a method not from a checked build (`autshadow_gm6_owners_skipped`; `AutShadowLists.MethodOwners`); array `new int[607]` |
 | 607-610 | reserved (aut-rain-attrib, `fixes-607`) | H11 rain abort paths: arm refused (no act span), arm refused (not worker), hook abort, done-rule abort |
-| **611+** | next free | reserve here  |
+| 611-640 | reserved (golive-unseen, `fixes-611`) | [AutShadow] unseen-direct go-live (docs/222): scope/snap counters, direct consume, D2 live Test, per-path guard, dry by class |
+| **641+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

@@ -423,6 +423,10 @@ namespace Ts3Fixes
             bool push = Patch(typeof(AutonomyT), "ConsiderPerformingAutonomousAction", new Type[] { typeof(InteractionInstance) },
                 typeof(AutPushHook), "PushHook", "PushOrig");
             TunedLog("kAutLive", push, "G8 push counter hook");
+            // docs/222 unseen-direct: D2 hook (pass-through unless the autonomy's meta search was direct; switch autunseen)
+            sChooseOk = sB14Ok && Patch(typeof(AutonomyT), "AssignProbabilitiesAndChooseInteraction", Type.EmptyTypes,
+                typeof(AutChooseHook), "ChooseHook", "ChooseOrig");
+            TunedLog("kAutLive", sChooseOk, "unseen-direct D2 hook");
         }
 
         // ---- probe, warm-up, mod guard (sim thread) ----
