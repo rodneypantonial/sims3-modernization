@@ -58,6 +58,8 @@ namespace Gm
             finally { sF--; }
         }
         public int Switchy(int k) { switch (k) { case 0: return 1; case 1: return 5; case 2: return 9; default: mS = "d"; return Run(k, mS).Length; } }
+        public static string Pick(int a) { return null; }
+        public static T Pick<T>(int a) where T : class { return null; }  // same SigKey as Pick(int), declared after it
         public System.Collections.Generic.List<int> Gen() { System.Collections.Generic.List<int> l = new System.Collections.Generic.List<int>(); l.Add(1); return l; }
     }
 }
@@ -215,6 +217,8 @@ static class AutShadowTest
         AutShadowCore.SwapNames[runM.MethodHandle.Value] = "Orig::Run(int,string)";
         Check(AutShadowCore.ResolveName(runM.Module, runM.MetadataToken) == "Orig::Run(int,string)", "G-M6: swapped callee keeps its recorded name");
         AutShadowCore.SwapNames.Clear();
+        System.Collections.Generic.Dictionary<string, MethodBase> pk = AutShadowCore.Resolve(new Assembly[] { typeof(Gm.IlSample).Assembly }, new string[] { "Gm.IlSample::Pick(int)" });
+        Check(pk.Count == 1 && !pk["Gm.IlSample::Pick(int)"].IsGenericMethodDefinition, "Resolve: a generic overload with the same SigKey does not replace the listed method");
         // e2e lines for run.ts: the runtime side (reflection) of the fixture methods
         System.Collections.Generic.Dictionary<Module, System.Collections.Generic.Dictionary<int, string>> cache = new System.Collections.Generic.Dictionary<Module, System.Collections.Generic.Dictionary<int, string>>();
         foreach (string mn in new string[] { "Run", "Switchy", "Gen" })

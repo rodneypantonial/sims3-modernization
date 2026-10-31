@@ -295,7 +295,9 @@ namespace Ts3Fixes
                         foreach (MemberInfo mi in t.GetMember(n, MemberTypes.Method | MemberTypes.Constructor, decl))
                         {
                             MethodBase m = mi as MethodBase;
-                            if (m == null) continue;
+                            // the lists name generic methods with `n: GetObject<T>(ObjectGuid) has GetObject(ObjectGuid)'s SigKey
+                            // and overwrote it (rain-h11 2026-10-31: G-M6 hashed and G-M4 L3-checked the generic one)
+                            if (m == null || m.IsGenericMethodDefinition) continue;
                             string k = SigKey(m);
                             if (want.ContainsKey(k)) res[k] = m;
                         }
