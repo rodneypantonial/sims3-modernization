@@ -593,19 +593,39 @@ namespace Ts3Fixes
             List<Assembly> asms = new List<Assembly>();
             foreach (string n in kGameModules) { Assembly a = GameAssembly(n); if (a != null) asms.Add(a); }
             Dictionary<string, MethodBase> got = AutShadowCore.Resolve(asms.ToArray(), AutShadowLists.Methods);
-            int foreign = 0;
+            int foreign = 0, hashed = 0, ilBad = 0;
+            long ilUs = 0;
+            Dictionary<Module, Dictionary<int, string>> names = new Dictionary<Module, Dictionary<int, string>>();
             foreach (KeyValuePair<string, MethodBase> e in got)
             {
-                if (L3Ok(e.Value)) continue;
-                if (OwnSwap(e.Value)) continue;
-                if (foreign++ < 10) AppliedLog().Add("AutShadow: mod guard G-M4: " + e.Key + " swapped");
+                if (!L3Ok(e.Value))
+                {
+                    // shortcut: our own swaps are not hashed (the body read is ours); the original under it is not checked
+                    if (!OwnSwap(e.Value) && foreign++ < 10) AppliedLog().Add("AutShadow: mod guard G-M4: " + e.Key + " swapped");
+                    continue;
+                }
+                // G-M6: the body must equal the one in a checked build (MVIDs do not prove it: PR #112, docs/215 §4)
+                long t0 = (long)sw.GetElapsedTime();
+                ulong h = 0;
+                bool ok;
+                try { h = AutShadowCore.MethodIlHash(e.Key, e.Value, names); ok = Array.BinarySearch<ulong>(AutShadowIlHashes.Known, h) >= 0; }
+                catch (Exception) { ok = false; }
+                ilUs += (long)sw.GetElapsedTime() - t0;
+                hashed++;
+                if (!ok && ilBad++ < 10)
+                {
+                    Assembly a = e.Value.DeclaringType.Assembly;
+                    AppliedLog().Add("AutShadow: mod guard G-M6: " + e.Key + " in " + a.GetName().Name + " (MVID " + Mvid(a) + ") differs from every checked build (IL hash "
+                        + h.ToString("x16") + "): all definitions skipped");
+                }
             }
             sw.Stop();
             c[123] = got.Count; c[124] = (int)sw.GetElapsedTime(); c[125] = foreign;
+            c[602] = hashed; c[603] = ilBad; c[604] = (int)ilUs;
             sw.Dispose();
             if (got.Count != AutShadowLists.Methods.Length)
                 AppliedLog().Add("AutShadow: G-M4 sweep: " + got.Count + " of " + AutShadowLists.Methods.Length + " closure methods found (rest not in these assemblies)");
-            return foreign == 0;
+            return foreign == 0 && ilBad == 0;
         }
 
         // G-M5 (docs/128 §5): types from assemblies that are not game modules (and not ts3fixes: our hook holders are never
