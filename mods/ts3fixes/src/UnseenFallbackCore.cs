@@ -271,6 +271,17 @@ namespace Ts3Fixes
         public void Clear() { mMap.Clear(); }
     }
 
+    // §3.9.6 plans in progress per script task: a plan nested in another plan's callback runs in the same task (depth 2);
+    // plans of other tasks that run while one task sleeps inside its plan are not nested
+    public sealed class UrTaskDepth
+    {
+        readonly Dictionary<ulong, int> mDepth = new Dictionary<ulong, int>();
+        public int Enter(ulong task) { int d; mDepth.TryGetValue(task, out d); mDepth[task] = ++d; return d; }
+        public void Exit(ulong task) { int d; if (!mDepth.TryGetValue(task, out d)) return; if (d <= 1) mDepth.Remove(task); else mDepth[task] = d - 1; }
+        public int Depth(ulong task) { int d; return mDepth.TryGetValue(task, out d) ? d : 0; }
+        public int Tasks { get { return mDepth.Count; } }
+    }
+
     // §3.9.5 ghost ledger: every ghost start must end exactly once (the footprint re-insert); a second start or an end without
     // a start is refused and counted by the caller
     public sealed class UrGhostLedger

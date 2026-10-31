@@ -323,9 +323,12 @@ namespace Ts3Fixes
         // for the Sim and the goal. false = given up: seen, moved, reset, exit reason or another interaction (the caller plans
         // normally). Never pushes an interaction of its own (§3.7: the queue head stays what the game and mods read).
         // ---- docs/202 §3.9.5-§3.9.7 unseenroute2 state (memory only, never in saves) ----
-        static int sUfPlanDepth;
+        // plans in progress per script task (§3.9.6 nested-plan test). Per task, not one static count: a plan's task sleeps inside
+        // UfPlan (route job AsyncWait, D's hold), other tasks plan meanwhile, and a global count called all of them nested
+        // (2026-10-31 sv-ur-car-loop: unseenroute_rj_nested 371-1060 per arm, 0 acts)
+        static readonly UrTaskDepth sUfPlanDepth = new UrTaskDepth();
         struct UrLearn { public object Route; public ulong G, S; }
-        static UrLearn sUrLearn;
+        static readonly System.Collections.Generic.Dictionary<object, UrLearn> sUrLearn = new System.Collections.Generic.Dictionary<object, UrLearn>();  // per route: other tasks plan while one waits
         static readonly UrCCache sUrC = new UrCCache();
         // Sims this switch placed (§3.9.7 D), AppDomain "ts3fixes.unseenroute.placed" so the agent's fenced_place repro can add one
         static System.Collections.Generic.Dictionary<ulong, bool> sUrPlaced
@@ -510,7 +513,8 @@ namespace Ts3Fixes
                 int t0 = System.Environment.TickCount;
                 sUfLastWhy = -1; sUfLastMarked = sUfLastCut = false; sUfLastSim = null;
                 RoutePlanResult r;
-                sUfPlanDepth++;  // §3.9.6: > 1 = a plan inside another plan's callback (PostPlan / AboutToPlan): never relaxed
+                ulong task = Simulator.CurrentTask.Value;
+                sUfPlanDepth.Enter(task);  // §3.9.6: > 1 in this task = a plan inside another plan's callback (PostPlan / AboutToPlan)
                 try
                 {
                     if (!UfPlanBody(kind, p, out r))
@@ -522,12 +526,13 @@ namespace Ts3Fixes
                             default: r = ReplanFromPointAsync(p); break;
                         }
                 }
-                finally { sUfPlanDepth--; }
-                if (sUrLearn.Route != null && ReferenceEquals(sUrLearn.Route, this))  // §3.9.7 (C): this plan's result is the lesson
+                finally { sUfPlanDepth.Exit(task); }
+                UrLearn ln;
+                if (sUrLearn.Count > 0 && sUrLearn.TryGetValue(this, out ln))  // §3.9.7 (C): this plan's result is the lesson
                 {
-                    if (r.mType == RoutePlanResultType.Succeeded) sUrC.Set(sUrLearn.G, sUrLearn.S, true);
-                    else if (r.mType == RoutePlanResultType.FailedBecauseNoPathToDestination && !sUfLastCut) sUrC.Set(sUrLearn.G, sUrLearn.S, false);
-                    sUrLearn = default(UrLearn);
+                    sUrLearn.Remove(this);
+                    if (r.mType == RoutePlanResultType.Succeeded) sUrC.Set(ln.G, ln.S, true);
+                    else if (r.mType == RoutePlanResultType.FailedBecauseNoPathToDestination && !sUfLastCut) sUrC.Set(ln.G, ln.S, false);
                 }
                 UfSlowPlanLog(kind, unchecked(System.Environment.TickCount - t0));
                 UfLoopNote(Follower, r);  // docs/202 §5.7 E (unseenfbloopdet)
@@ -619,7 +624,7 @@ namespace Ts3Fixes
                 // helper) acts when relaxed: the hold sleeps that task as the real DoRoute would; never inside another plan
                 bool other = Simulator.CurrentTask != sim.ObjectId;
                 if (dest == Vector3.Origin || dest == Vector3.Invalid || (other && !relaxed)) return UfRj(328);
-                if (sUfPlanDepth > 1) { c[648]++; return UfRj(328); }
+                if (sUfPlanDepth.Depth(Simulator.CurrentTask.Value) > 1) { c[648]++; return UfRj(328); }
                 Vector3 start = sim.Position;
                 float dist = (dest - start).Length();
                 if (dist < UfPreCore.kMinDistM) return UfRj(329);
@@ -720,7 +725,8 @@ namespace Ts3Fixes
                 if (cv == true) { c[654]++; return true; }
                 if (cv == false) { c[314]++; return false; }
                 c[653]++;
-                sUrLearn = new UrLearn { Route = this, G = gk, S = sk };
+                if (sUrLearn.Count >= 256) sUrLearn.Clear();
+                sUrLearn[this] = new UrLearn { Route = this, G = gk, S = sk };
                 return false;
             }
 
