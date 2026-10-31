@@ -70,6 +70,7 @@ namespace Ts3Fixes
             // consumed allow-listed ads
             public bool Direct, Snapped, UnseenDry;
             public int Cut0, Wait0, SavedPairs;
+            public readonly AutLiveCore.Pace Pace = new AutLiveCore.Pace();  // docs/222 §8, per B13 slice of a direct search
             public AutonomyT Aut;
             public Sim Actor;
             public IMetaObject[] Obj = new IMetaObject[64];
@@ -172,7 +173,10 @@ namespace Ts3Fixes
             kCUnNoPick = 623, kCUnTagged = 624, kCUnFlipKept = 625, kCUnFlipCancel = 626, kCUnGuardWin = 627, kCUnGuardSkipWin = 628,
             kCUnGuardSkipped = 629, kCUnGuardPm = 630, kCUnCostUs = 631, kCUnSavedUs = 632, kCB14Pairs = 633, kCB14Us = 634,
             kCUnDryRuns = 635, kCUnDryTop10 = 636, kCUnDryTop1 = 637, kCUnExc = 638, kCUnDrySeenRuns = 639, kCUnTestUs = 640;
+        // docs/222 §8 (fixes-659): pacing = us charged to B13's yield timer for skipped ads, yields the charge brought forward
+        const int kCUnPaceUs = 659, kCUnPaceForced = 660;
         const int kUnRedraws = 1, kUnMaxTags = 64, kB14SampleMask = 7;
+        static StopWatch sMetaTimer;             // Autonomy.sUpdateTimer (B13's 1 ms yield timer, docs/59 Y2); null = no pacing
         static readonly AutLiveCore.CostGuard sGuardU = new AutLiveCore.CostGuard();
         static readonly AutLiveCore.B14Rate sB14Rate = new AutLiveCore.B14Rate();
         static bool sChooseOk;                   // the D2 hook is patched (AutShadow.ApplyAutLiveB14); without it no direct search
@@ -202,6 +206,8 @@ namespace Ts3Fixes
             fInterrupted = typeof(AutonomyT).GetField("mAutonomySearchWasInterrupted", inst);
             fInspection = typeof(AutonomyT).GetField("IsRunningAutonomyForInspectionWindow", inst);
             fBestScores = typeof(AutonomyT).GetField("mBestScores", inst);
+            FieldInfo fTimer = typeof(AutonomyT).GetField("sUpdateTimer", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            sMetaTimer = fTimer != null ? fTimer.GetValue(null) as StopWatch : null;
             if (fInterrupted == null || fInspection == null || fBestScores == null)
             {
                 AppliedLog().Add("AutShadow: go-live off: a private Autonomy field was not found");
@@ -230,7 +236,8 @@ namespace Ts3Fixes
                 + sLiveMargin + " MaxWait " + sLiveMaxWait + "; cost guard " + (sLiveDry ? "n/a (dry)" : !sGuardNative ? "off (ts3native without cost keys)"
                 : "Off " + sGuard.OffPm + " On " + sGuard.OnPm + " MinSearches " + sGuard.MinSearches + " MinFrames " + sGuard.MinFrames + " Hold " + sGuard.Hold)
                 + (sB14Ok ? "" : "; B14 hook missing: off") + (sLiveGuardOk ? "" : "; consumer path swapped: off")
-                + (sChooseOk ? "; unseen-direct ready (switch autunseen)" : "; unseen-direct off (D2 hook missing)"));
+                + (sChooseOk ? "; unseen-direct ready (switch autunseen)" : "; unseen-direct off (D2 hook missing)")
+                + (sMetaTimer != null ? "; pacing ready (switch autunseenpace)" : "; pacing off (Autonomy.sUpdateTimer not found)"));
         }
 
         // 1 = consume, -1 = Mode 3 with autlive off (the game's search, no request), 0 = not Mode 3 (shadow modes as before)
@@ -405,7 +412,7 @@ namespace Ts3Fixes
             if (why != 0) { if (L.Direct) uk[kCUnDropped]++; GuardAdd(L, us); LiveDrop(L, why); LiveRelease(L); AutShadowNative.LiveStat(kSApplyUs, (int)us); return h.MetaOrig(c); }
             // snap-back at the resume: seen now = this search runs the exact path
             if (L.Direct && !AutLiveCore.Unseen.Stay(SafeUfWhy(a.Actor))) { L.Direct = false; uk[kCUnSnapResume]++; }
-            if (L.Direct) { sDirectPairs.Clear(); sDirectSeen.Clear(); sDirectInst = null; sDirectAut = null; }
+            if (L.Direct) { sDirectPairs.Clear(); sDirectSeen.Clear(); sDirectInst = null; sDirectAut = null; L.Pace.Slice(); }
             BestScores bs = (BestScores)fBestScores.GetValue(a);
             AutLiveCore.Heap before = L.Dry ? Snapshot(L, bs) : null;
             L.ResumeFrame = L.SliceFrame = AutShadowNative.Config(19);
@@ -920,8 +927,12 @@ namespace Ts3Fixes
         // pushes, searches with no pick, the MakeSimGoHome fallback RunAutonomy takes next (its own condition, read-only
         // getters), Sim-hours (instantiated Sims x sim hours, x100, sampled per sim hour), request-to-push latency in ticks from
         // the B13 entry (Mode 3 searches only; bins 0, 1, 2, 3, 4+), and a {"t":"picks"} autshadow.jsonl line (cumulative pushes
-        // per definition type, most first) every kPicksEvery pushes.
+        // per definition, "DeclaringType.Definition", most first) every kPicksEvery pushes.
+        // docs/222 §8 (fixes-661): the same by actor class at the push / no-pick (UfWhy 0 = unseen, else seen): searches (every
+        // ConsiderPerformingAutonomousAction), pushes, no-pick, GoHome; unseen 661-664, seen 665-668; unseen Sim-hours x100 669
+        // (the hourly sample's unseen actors), so per-search rates and the cadence (searches per Sim-hour) split by class.
         const int kCPushes = 566, kCNullPicks = 567, kCGoHome = 568, kCSimHours100 = 569, kCLatency0 = 570, kPicksEvery = 500;
+        const int kCG8Unseen = 661, kCG8Seen = 665, kCG8UnseenHours100 = 669;  // + 0 searches, 1 pushes, 2 no-pick, 3 GoHome
         static readonly Dictionary<object, int> sMetaStart = new Dictionary<object, int>();  // autonomy -> frame of its B13 entry
         static readonly Dictionary<string, int> sPicks = new Dictionary<string, int>();
         static float sG8Hours = -1f;
@@ -941,30 +952,36 @@ namespace Ts3Fixes
             if (sG8Hours < 0f || h < sG8Hours) sG8Hours = h;
             else if (h - sG8Hours >= 1f)
             {
-                int n = 0;
-                foreach (Sim s in LotManager.Actors) if (s != null) n++;
+                int n = 0, nu = 0;
+                foreach (Sim s in LotManager.Actors) if (s != null) { n++; if (SafeUfWhy(s) == 0) nu++; }
                 k[kCSimHours100] += (int)(n * (h - sG8Hours) * 100f);
+                k[kCG8UnseenHours100] += (int)(nu * (h - sG8Hours) * 100f);
                 sG8Hours = h;
             }
             int f0;
             bool timed = sMetaStart.TryGetValue(a, out f0);
             if (timed) sMetaStart.Remove(a);
             Sim actor = a.Actor;
+            int cls = SafeUfWhy(actor) == 0 ? kCG8Unseen : kCG8Seen;
+            k[cls]++;
             if (best == null)
             {
-                k[kCNullPicks]++;
+                k[kCNullPicks]++; k[cls + 2]++;
                 if (actor != null && !actor.HasBeenDestroyed && actor.LotCurrent != null && actor.Service == null && !actor.IsSelectable
-                    && !actor.IsSimInSituationWhichRulesOutMetaAutonomy) k[kCGoHome]++;
+                    && !actor.IsSimInSituationWhichRulesOutMetaAutonomy) { k[kCGoHome]++; k[cls + 3]++; }
                 return;
             }
             if (!pushed) return;
-            k[kCPushes]++;
+            k[kCPushes]++; k[cls + 1]++;
             if (timed) k[kCLatency0 + Math.Max(0, Math.Min(AutShadowNative.Config(19) - f0, 4))]++;
-            string def = best.InteractionDefinition != null ? best.InteractionDefinition.GetType().Name : "?";
+            string def = best.InteractionDefinition != null ? DefKey(best.InteractionDefinition.GetType()) : "?";
             int c;
             sPicks[def] = sPicks.TryGetValue(def, out c) ? c + 1 : 1;
             if (++sPushN % kPicksEvery == 0 && sProbe > 0) LogPicks();
         }
+
+        // most definitions are a nested "Definition": the owning interaction names it
+        static string DefKey(Type t) { return t.DeclaringType != null ? t.DeclaringType.Name + "." + t.Name : t.Name; }
 
         static void LogPicks()
         {
@@ -974,7 +991,7 @@ namespace Ts3Fixes
             b.Append("{\"t\":\"picks\",\"n\":").Append(sPushN).Append(",\"def\":[");
             for (int i = 0; i < all.Count; i++)
             {
-                string d = all[i].Key.Length > 48 ? all[i].Key.Substring(0, 48) : all[i].Key;
+                string d = all[i].Key.Length > 64 ? all[i].Key.Substring(0, 64) : all[i].Key;
                 if (b.Length + d.Length + 16 > 1250) break;  // native line limit 1300 (AsIcLog)
                 b.Append(i > 0 ? ",[\"" : "[\"").Append(JsonEsc(d)).Append("\",").Append(all[i].Value).Append(']');
             }
@@ -1016,6 +1033,8 @@ namespace Ts3Fixes
             if (f != L.SliceFrame)
             {
                 L.SliceFrame = f;
+                if (L.Pace.Forced) k[kCUnPaceForced]++;
+                L.Pace.Slice();
                 if (!L.Snapped && f != L.ResumeFrame && !AutLiveCore.Unseen.Stay(SafeUfWhy(L.Actor))) { L.Snapped = true; k[kCUnSnapSlice]++; }
             }
             if (L.Snapped) { k[kCUnObjGame]++; B14Timed(L, m, c, h, kCLateGameUs); return; }
@@ -1027,6 +1046,7 @@ namespace Ts3Fixes
             L.Consumed[o] = true;
             LiveStat(kSObjConsumed);
             BestScores bs = (BestScores)fBestScores.GetValue(a);
+            int saved0 = L.SavedPairs;
             for (int p = L.Start[o]; p < L.Start[o + 1]; p++)
             {
                 InteractionObjectPair iop = L.Pair[p];
@@ -1040,6 +1060,21 @@ namespace Ts3Fixes
                 bs.Add(iop, L.W[p]);
                 k[kCUnPairs]++;
             }
+            if (L.SavedPairs > saved0 && sMetaTimer != null && ShortcutOn("autunseenpace")) PaceCharge(L, L.SavedPairs - saved0);
+        }
+
+        // docs/222 §8: the skipped ads' vanilla cost onto B13's yield timer, so the meta loop yields on vanilla's schedule. The
+        // native Set writes only the stored part (start tick kept), so a running watch is stopped (stored += running), set and
+        // restarted [verified: disassembly 0x4F3460 set, 0x4F3220 stop, 0x408700 start].
+        static void PaceCharge(LiveSearch L, int ads)
+        {
+            StopWatch t = sMetaTimer;
+            bool run = t.IsRunning();
+            if (run) t.Stop();
+            float ms = t.GetElapsedTimeFloat();
+            double add = L.Pace.Charge(sB14Rate.PerPair, ads, ms, 1.0);
+            if (add > 0) { t.SetElapsedTimeFloat(ms + (float)add); PatchCounters()[kCUnPaceUs] += (int)(add * 1000.0); }
+            if (run) t.Start();
         }
 
         static int DirectIndex(InteractionInstance inst)

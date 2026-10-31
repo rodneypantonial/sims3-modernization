@@ -301,6 +301,27 @@ namespace Ts3Fixes
             public static int AfterFail(int fails, int redraws) { return fails <= redraws ? kRedraw : kVanilla; }
         }
 
+        // docs/222 §8 pacing: a direct search skips the allow-listed ads' C1/C2, so B13's 1 ms yield timer (Autonomy.sUpdateTimer)
+        // runs out later and the search ends in fewer ticks than vanilla. Each consumed object charges its skipped ads x the
+        // vanilla B14 us per ad to the timer. Per slice: ChargedMs since the slice start; Forced = at the last charge the real
+        // time (timer minus charges) was still within the limit and the charge took it over (a yield the charge brought forward;
+        // approximate: game-scored work after the last charge is not seen).
+        public sealed class Pace
+        {
+            public double ChargedMs;
+            public bool Forced;
+            public void Slice() { ChargedMs = 0; Forced = false; }
+            // timerMs = the timer before this charge; returns the ms to add (0 = no rate yet or nothing skipped)
+            public double Charge(double usPerAd, int ads, double timerMs, double limitMs)
+            {
+                if (usPerAd <= 0 || ads <= 0) return 0;
+                double add = usPerAd * ads / 1000.0;
+                Forced = timerMs - ChargedMs <= limitMs && timerMs + add > limitMs;
+                ChargedMs += add;
+                return add;
+            }
+        }
+
         // vanilla B14 cost per meta ad (us), from the game's own B14 calls (sampled pass-through and objects a go-live search
         // hands to the game); the per-path cost guard's saved side (docs/222 §6.3). Rate 0 until MinPairs ads were timed.
         public sealed class B14Rate
