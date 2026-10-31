@@ -747,13 +747,6 @@
           "op": "==",
           "value": 0,
           "why": "G-M6 IL hash mismatch: every definition skipped for the load (registry 603)"
-        },
-        {
-          "afterSec": 150,
-          "counter": "autshadow.req",
-          "op": ">",
-          "value": 0,
-          "why": "worker never posted (no [AutShadow] request)"
         }
       ],
       "note": "Behaviour pair BP, vanilla arm (autlive off: the game's own search; same seed as -on). Compare with bp-gu-g8-on.",
@@ -939,13 +932,6 @@
           "op": "==",
           "value": 0,
           "why": "G-M6 IL hash mismatch: every definition skipped for the load (registry 603)"
-        },
-        {
-          "afterSec": 150,
-          "counter": "autshadow.req",
-          "op": ">",
-          "value": 0,
-          "why": "worker never posted (no [AutShadow] request)"
         }
       ],
       "note": "Behaviour pair IP, vanilla arm (autlive off: the game's own search; same seed as -on). Compare with ip-gu-g8-on.",
