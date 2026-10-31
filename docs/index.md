@@ -1,6 +1,6 @@
 # Docs index
 
-One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions load it only when needed. Add new docs here, not to `CLAUDE.md`.
+One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions load it only when needed. Add new docs here, not to `CLAUDE.md`. Search: `node tools/docs-find.ts <words>` (`--addr`, `--switch`); by area: `docs/index-by-area.md` (generated from this file by `node tools/docs-find.ts --write-index`).
 
 - `docs/01-existing-fixes-comparison.md`: every known fix compared, with what each actually changes
 - `docs/02-baseline-install-guide.md`: layer-by-layer install and the measurement table (tests A to E)
