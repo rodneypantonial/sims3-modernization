@@ -467,7 +467,7 @@ static int AsKindOfName(const char* name) {
     return 0;
 }
 
-// docs/216 §5: aborts per IC (stop excluded) and of those `row`; top 24 in an "autshadow abortic" line every 2,048 cuts
+// docs/216 §5: aborts per IC (stop excluded) and of those `row`; top 24 in an "autshadow abortic" line every 256 cuts
 static LONG g_asAbortIc[AS_MAXIC], g_asAbortIcRow[AS_MAXIC];
 static void AsAbortIcLog() {
     int top[24], n = 0;
