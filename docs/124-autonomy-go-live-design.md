@@ -623,7 +623,7 @@ Built offline from §2, §3, §16 and the docs/206 Satb act mode (`Satb=2`; satb
 8. **Verify** (`VerifyEvery`): the native cut runs the reference on that cut only; `AutFinish` runs Mode R's `CompareR` (A0-A5 counters as before) and compares the worker's and the reference's top 1 and top-10 set over pairs both answered; an A2/A3 turns go-live off for the session.
 9. **Consumer-path guard** (§13.5): L3 by exact signature over `ScoreInteractionsOnObjects`, B13, `YieldIfPossible`, B14, C1, C2, `AssignProbabilitiesAndChooseInteraction()`, `InteractionObjectPair.get_Tuning`, `BestScores.Add` / `AddInteractionOnlyIfBest` / `ChooseInteraction` / `ChooseInteractions`; our own swaps (B13, B14, C2) pass as own swaps. A hit = go-live off for the load. `BestScores..ctor` is not checked (the resolver takes methods only).
 
-Not built from the design: the tuning-generation and LOD rules (step 3), the pick histogram per definition (§7.2; G8 territory), the `aut-live-pet` / `-interrupt` / `-venue-hour` repros (§8.2; `interrupted` is counted in every run).
+Not built from the design: the tuning-generation and LOD rules (step 3), the pick histogram per definition (§7.2; G8 territory). The `aut-live-pet` / `-interrupt` / `-venue-hour` repros (§8.2) were added 2026-10-31 with `golive-final.json` (§17.6).
 
 ### 17.3 Native (0.36.142)
 
@@ -650,6 +650,9 @@ Not built from the design: the tuning-generation and LOD rules (step 3), the pic
 | `golive-g7.json` | smoke 4 min; BP and IP 10 min with Satb=2 and with Satb off (`WindowWaitUs` 5000); BP crowd in view (`aut-live-crowd-view`, 15 min); second clean BP/IP Satb=2 runs | G7 (§8): top-10 >= 99 %, top 1 >= 99.5 % over >= 2,000 searches per world, `drySimMis` 0, every miss with a cause |
 | `golive-act.json` (after G7) | smoke; BP, IP 10 min; BP crowd 20 min; BP with two saves (`aut-live-save`); second clean runs | 0 crashes, no script error, consumed >= 80 % of posted, verify A1-A3 0, Sims keep acting |
 | `golive-ab.json` (after act) | measurement smoke (1-min slices); BP, IP 10 min `--ab autlive` 2-min slices both orders; BP crowd in view 25 min, 5-min slices, both orders | S4 (§14.4): sim ms/s off - on outside the pooled noise band, autonomy-search owner down, it/s not down > 2 % |
+| `golive-final.json` (the single go-live run, 2026-10-31, asi/package placeholders `golive-final`) | smoke (Dry, read-back of the go-live and Satb log lines); G7 BP, IP, SV, crowd, `bp-autlive-edit`, `aut-live-venue-hour`, second runs; act smoke, BP, IP, crowd, `aut-live-save`, `aut-live-pet`, `aut-live-interrupt`, second runs; guard crowd both orders; G8 seeded off/on pairs BP + IP 30 min; G9b `aut-live-save-reload` SV, BP, IP x 2 (30 jobs, ~445 profile min, ~9.5 h) | G7, act, §17.10 guard, G8, G9b in that order; stops by hand at a failed gate (queue.ts stops only on crash rules); `golive-ab.json` stays a separate clean-night timing queue |
+
+G8 tooling gap [verified 2026-10-31]: no counter for autonomous pushes per Sim-hour, `MakeSimGoHome` fallbacks or the per-definition pick histogram (§7.2), and `rng-compare.ts` groups seeded vs unseeded only; golive-final's G8 jobs judge picks from the 30 s `sims_activity` samples (interaction changes, a proxy) and the mean wait ticks (al slot 40), and report the go-home rule as not measured. New agent commands for the §8.2 repros (not built yet): `aut_interrupt` (Generic `FindBestActionForCommodity` for every Sim whose manager search is parked: sets `mAutonomySearchWasInterrupted`), `venue_hours` (read-only, `Lot.GetHoursOfOperation` boundaries and crossings).
 
 ### 17.7 Risks
 
