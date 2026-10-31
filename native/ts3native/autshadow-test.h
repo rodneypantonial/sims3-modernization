@@ -2298,6 +2298,40 @@ static void TestAutShadowCost16() {
     g_afNow += 4000;
     AsCut();
     assert(k.tierClassN == cls0 + 2);  // the 4 x TierClassMs timer
+    {  // 0.36.147 TierReqLots: a tier-2 Sim on a scored lot (AddRow kind 3) refreshes; off again = published stale
+        const bool far0 = g_afFar[3];
+        g_afFar[3] = true;
+        g_afNow += 5000;
+        AsCut();  // classified tier 2, refreshed (TierMs passed)
+        const AsOl* ol = AsOlSlot(AfId(3), false);
+        assert(ol && ol->seen && ol->lot);
+        const AsU64 lot3 = ol->lot;
+        g_asTierReqLots = 1;
+        AsAddRowKind(lot3, 3);
+        assert(AsSetHas(g_as->reqLots, lot3) && !AsSetHas(g_as->simIds, lot3) && !AsSetHas(g_as->always, lot3));
+        const LONG r0 = g_asReqLotT1, st0 = k.tier2Stale;
+        g_afNow += 100;
+        AsCut();
+        assert(g_asReqLotT1 == r0 + 1 && k.tier2Stale == st0);
+        g_asTierReqLots = 0;
+        g_afNow += 100;
+        AsCut();
+        assert(k.tier2Stale == st0 + 1);
+        AsSetClear(g_as->reqLots);
+        g_afFar[3] = far0;
+    }
+    {  // 0.36.147 PreLearn: learned parent + GetTask rows once per object
+        const LONG r0 = g_asPreLearnRows, o0 = g_asPreLearnObjs;
+        AsPreLearnObject(AfId(61));
+        const LONG got = g_asPreLearnRows - r0;
+        printf("autshadow prelearn: %ld rows for a new object (parent ic %d, task ic %d), table %d rows\n", got, g_asIcParent, g_asIcTask, g_as->m.n);
+        assert(got <= (g_asIcParent >= 0) + (g_asIcTask >= 0 ? 2 : 0) && g_asPreLearnObjs == o0 + (got > 0));
+        const DWORD kp[2] = {(DWORD)AfId(61), (DWORD)(AfId(61) >> 32)};
+        const int pf = g_asIcParent >= 0 ? AsFind(g_as->m, g_asIcParent, kp, 2) : -1;
+        assert(g_asIcParent < 0 || pf < 0 || (g_as->m.e[pf].flags & AE_LEARNED) || got < 3);  // a new parent row is a learned row
+        AsPreLearnObject(AfId(61));
+        assert(g_asPreLearnRows == r0 + got && g_asPreLearnObjs == o0 + (got > 0));
+    }
     AfCheckAnswerable();
     g_asTierMs = 0, g_asTierFn = AsTierOf, g_asNowMs = GetTickCount, g_asTierMoveLot = 0;
     g_asActor = 0, g_asActorN = 0;

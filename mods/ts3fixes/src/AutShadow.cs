@@ -385,6 +385,7 @@ namespace Ts3Fixes
             catch (Exception e) { AutNote("load sweep: " + e.Message); }
         }
         static bool sSweptAtLoad;
+        static bool sReqLotRows;
 
         // docs/124 §17: B14, the go-live consumer (passes through unless a Mode 3 search of that autonomy is in its game B13).
         // Only in kAutLive packages: the pass-through costs one interpreter frame under every meta B14 (docs/130 §11 budget).
@@ -400,6 +401,10 @@ namespace Ts3Fixes
                 typeof(AutB14Hook), "B14Hook", "B14Orig");
             if (!sB14Ok) AppliedLog().Add("AutShadow: go-live B14 hook not patched once the tuning was set: go-live off for the session");
             TunedLog("kAutLive", sB14Ok, "go-live B14 hook");
+            // docs/124 §8 G8 counters (AutLive.cs AutPushHook): pass-through on the push decision, both autlive arms
+            bool push = Patch(typeof(AutonomyT), "ConsiderPerformingAutonomousAction", new Type[] { typeof(InteractionInstance) },
+                typeof(AutPushHook), "PushHook", "PushOrig");
+            TunedLog("kAutLive", push, "G8 push counter hook");
         }
 
         // ---- probe, warm-up, mod guard (sim thread) ----
@@ -422,6 +427,7 @@ namespace Ts3Fixes
                 sFreshEvery = AutShadowNative.Config(11);
                 sKeepPartial = AutShadowNative.Config(12) != 0;
                 sWarmInMax = AutShadowNative.Config(2);
+                sReqLotRows = AutShadowNative.Config(31) == 1;  // ts3native 0.36.147+: AddRow kind 3 (older: would read it as a Sim)
                 AutShadowNative.SetRefs(sEmpty, sFmtException);
                 const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic;
                 AutShadowNative.SetMethods(typeof(Fixes).GetMethod("AutFinish", st).MethodHandle.Value,
@@ -790,7 +796,13 @@ namespace Ts3Fixes
             q.ObjImpl[o] = ImplVerdict(m.GetType());
             AutShadowNative.AddRow(m.ObjectId.Value, 0);
             Lot lot = m as Lot ?? m.LotCurrent;
-            if (lot != null) { q.Lots[lot.LotId] = true; if (lot != m) AutShadowNative.AddRow(lot.ObjectId.Value, 0); }
+            if (lot != null)
+            {
+                // docs/216 simstale: the scored lot to ts3native (kind 3 = LotId; its tier-2 Sims refresh at this cut)
+                if (sReqLotRows && !q.Lots.ContainsKey(lot.LotId)) AutShadowNative.AddRow(lot.LotId, 3);
+                q.Lots[lot.LotId] = true;
+                if (lot != m) AutShadowNative.AddRow(lot.ObjectId.Value, 0);
+            }
             if (m is BakeSaleTable) q.BakeSales.Add(m.Position);
             ArrayList ads = m.MetaAds;
             if (ads == null) return;
@@ -1240,6 +1252,33 @@ namespace Ts3Fixes
             }
             catch (Exception) { }
             finally { sRain.Target = null; }
+            // docs/214 + golive-dfn cold log: Mode 3 runs the reference only on VerifyEvery cuts, so the load warm-up's
+            // AutReference returns before ScoreMeta / ScorePair / OffScore and the worker transformed them first. Each runs
+            // once here with nothing to score (an empty request; ScorePair's null pair throws before any game call).
+            try
+            {
+                AutShadowNative.Stopped();
+                AutShadowNative.Aborted();
+                AutShadowNative.RngUnit(-1);  // negative unit: a no-op on every thread
+                Request q = new Request();
+                q.Objs = q.Pairs = 0;
+                ScoreMeta(q, new Result());
+                if (!sOffPosted) OffScore(false);  // returns at once with nothing posted
+                float s;
+                try { ScorePair(q, null, out s); } catch (NullReferenceException) { }
+            }
+            catch (Exception) { }
+            // the AutRoomHook.Cached closed Dictionary`2.get_Count instance (a lot's mRoomRestrictionCheckCallbacks through
+            // ICollection.Count): AutRoomHook.Warm returns before it (lot 0)
+            try
+            {
+                foreach (Lot lot in LotManager.AllLots)
+                {
+                    ICollection cb = lot != null ? fRoomCallbacks.GetValue(lot) as ICollection : null;
+                    if (cb != null) { int n = cb.Count; break; }
+                }
+            }
+            catch (Exception) { }
         }
 
         // ---- hooks ----
@@ -1257,6 +1296,7 @@ namespace Ts3Fixes
                     int live = LiveWanted();  // docs/124 §17: Mode 3 = go-live (autlive on) or the game's search (off), never a shadow request
                     if (live != 0)
                     {
+                        MetaStart(a);  // G8 request-to-push latency (AutLive.cs)
                         bool sc = LedgerOpen();
                         try { return live > 0 ? LiveMeta(this, a, c) : MetaOrig(c); }
                         finally { if (sc) LedgerClose(); }

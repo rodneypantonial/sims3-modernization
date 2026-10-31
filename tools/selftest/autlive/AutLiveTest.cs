@@ -140,6 +140,7 @@ static class AutLiveTest
         Console.WriteLine("autlive: " + exactRuns + " exact runs (misses " + exactMiss + "), scaled misses " + scaledMiss + ", noisy +-20%: "
             + noisyMiss + " of " + noisyRuns + " differ (not asserted), bands fired " + fired);
         GuardTests();
+        LateTests();
         Console.WriteLine(sFail == 0 ? "autlive selftest: PASS" : "autlive selftest: " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;
     }
@@ -159,6 +160,18 @@ static class AutLiveTest
             g.Add(consumerUs, share);
         }
         return skipped;
+    }
+
+    // docs/217 L1: the late-slice rule
+    static void LateTests()
+    {
+        Check("late: next slice within LateTicks consumes", AutLiveCore.LateSlice(false, 101, 100, 3, 0) == AutLiveCore.kLateOk);
+        Check("late: slice at exactly LateTicks consumes", AutLiveCore.LateSlice(false, 103, 100, 3, 0) == AutLiveCore.kLateOk);
+        Check("late: slice past LateTicks falls back (age)", AutLiveCore.LateSlice(false, 104, 100, 3, 0) == AutLiveCore.kLateAge);
+        Check("late: LateTicks 0 never consumes a later slice", AutLiveCore.LateSlice(false, 101, 100, 0, 0) == AutLiveCore.kLateAge);
+        Check("late: frame before the resume (wrap or reuse) falls back", AutLiveCore.LateSlice(false, 99, 100, 3, 0) == AutLiveCore.kLateAge);
+        Check("late: failed resume check falls back (check)", AutLiveCore.LateSlice(false, 101, 100, 3, 10) == AutLiveCore.kLateCheck);
+        Check("late: a given-up search stays given up", AutLiveCore.LateSlice(true, 101, 100, 3, 0) == AutLiveCore.kLateSticky);
     }
 
     static void GuardTests()

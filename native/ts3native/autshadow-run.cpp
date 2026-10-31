@@ -448,6 +448,7 @@ static int __cdecl AsIcConfig(int key) {
         case 28: return ts3native_mtprobe.lockedCalls - ts3native_mtprobe.lockedWorker;  // the sim's locked GC entries
         case 29: return ts3native_autshadow.refUs;
         case 30: return ts3native_autshadow.refRuns;
+        case 31: return 1;  // 0.36.147: AddRow kind 3 (a request's scored LotId) is understood (older builds read kind != 0 as a Sim)
         default: return AsLgConfig(key);  // 5-10: ledger probe (autledger.cpp)
     }
 }
@@ -464,6 +465,7 @@ static int __cdecl AsIcBegin() {
     if (g_asRun != AS_RUN_IDLE || (g_asReqId && g_asBatchN >= AS_BATCH_MAX)) { ts3native_autshadow.busy++; return 0; }
     if (g_asReqId) { g_asNextActor = true; return 1; }  // joins the posted batch's cut (docs/122 §14.18)
     AsSetClear(g_as->always);  // reachable Sims are per batch
+    AsSetClear(g_as->reqLots);  // scored lots too (TierReqLots, PreLearn)
     g_asActor = 0, g_asActorN = 0, g_asNextActor = false;
     return 1;
 }
@@ -744,6 +746,11 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     k.idOn = g_asIdsDelta, k.seLearnOn = g_asSimEvLearn, k.seSeatOn = g_asSimEvSeated, k.tcMax = g_asTierClassMax;
     if (ini) Log("autshadow cut17: IdsDelta=%d IdsDeltaCheck=%d SimEvLearn=%d SimEvSeated=%d SimSeatIcs=0x%lX TierClassMax=%d GoneLoose=%d (docs/122 §14.28)",
                  g_asIdsDelta, g_asIdsDeltaCheck, g_asSimEvLearn, g_asSimEvSeated, g_asSimSeatIcs, g_asTierClassMax, g_asGoneLoose);
+    // docs/216 rows 1 and 5 (0.36.147): PreLearn=1 learned parent/GetTask rows for objects placed on listed or scored lots;
+    // TierReqLots=1 tier-2 Sims on the request's scored lots refresh at the cut
+    g_asPreLearn = ini ? (GetPrivateProfileIntW(L"AutShadow", L"PreLearn", 0, ini) ? 1 : 0) : 0;
+    g_asTierReqLots = ini ? (GetPrivateProfileIntW(L"AutShadow", L"TierReqLots", 0, ini) ? 1 : 0) : 0;
+    if (ini) Log("autshadow r7: PreLearn=%d TierReqLots=%d (docs/216 row, simstale)", g_asPreLearn, g_asTierReqLots);
     g_asPrintUsPerTick = g_asUsPerTick;
     if (g_asWaitUs < 0 || g_asWaitUs > 20000) g_asWaitUs = g_asWaitUs < 0 ? 0 : 20000;  // a test knob: never more than 20 ms per frame
     if (ini) {

@@ -63,6 +63,8 @@ namespace Ts3Fixes
         [Tunable] public static int kAutLiveGuardOnPm = 800;       // ... the window after a skip must come in at or under this (hysteresis)
         [Tunable] public static int kAutLiveGuardMinSearches = 40; // ... a window holds at least this many eligible searches
         [Tunable] public static int kAutLiveGuardMinFrames = 300;  // ... and at least this many frames
+        [Tunable] public static bool kAutLiveLate = false;         // docs/217 L1: go-live keeps consuming after B13 yields (resume checks re-run per slice, ObjStale per object); runtime switch autlivelate
+        [Tunable] public static int kAutLiveLateTicks = 3;         // ... a later slice consumes only up to this many ticks after the resume
         [Tunable] public static int kAutLiveGuardHold = 600;       // ... frames without posting after a skip window, doubled per skip in a row (16 x max)
         [Tunable] public static bool kHoursMemo = false;           // opt-in until measured: a lot's opening hours are worked out once per sim tick (ScriptHotSpots.cs, docs/74)
         [Tunable] public static bool kUnseenEnvThrottle = false;   // opt-in until measured: unseen high-LOD Sims score their surroundings one time in kUnseenThrottleEvery (UnseenThrottle.cs, docs/144)
