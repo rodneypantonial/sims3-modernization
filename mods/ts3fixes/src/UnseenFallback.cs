@@ -23,6 +23,12 @@ namespace Ts3Fixes
     // Counters: [303] stuck checks deferred, [304] stuck checks run (Sim seen), [305] plans marked, [306] marked plans cut,
     // [307] teleports, [308] teleports refused (no spot), [309] no-retry answers, [310] plans checked but seen,
     // [311] marks refused (no ts3native, [UnseenFallback] off or not installed), [312] longest marked plan (ms, wall).
+    //   unseenroute      (docs/202 §3.9, Rodney 2026-10-31): D without the exactness proofs for unseen Sims (UfPre with relaxed =
+    //                    true): no verdict or unknown colour still acts, drive/boat/subway-capable routes get a fast-leg travel
+    //                    time, any unlocked lot or the street, same-lot outdoor trips; a hold that ends because the goal turned
+    //                    seen places the still-unseen Sim at a plausible point of the trip and plans exactly from there.
+    //                    Safety stays: own task, yielding context, follow-helper callers, routable outdoor ground, no vehicle
+    //                    starters, no household or seen Sim, proven-different colours. Counters [641-646].
     public static partial class Fixes
     {
         static readonly UfLimiter sUf = new UfLimiter();
@@ -166,6 +172,16 @@ namespace Ts3Fixes
         {
             if (lot == null || lot.IsWorldLot || lot == Household.ActiveHouseholdLot) return false;
             if (!lot.IsCommunityLot && lot != sim.LotHome) return false;
+            return UfLotOpen(lot);
+        }
+        // docs/202 §3.9 relaxed: the street (world lot) or any lot but the active household's that passes the special-lot and
+        // door rules (an outdoor goal needs no door, but a fenced yard's gate does)
+        static bool UfRelaxedLot(Lot lot)
+        {
+            return lot == null || lot.IsWorldLot || (lot != Household.ActiveHouseholdLot && UfLotOpen(lot));
+        }
+        static bool UfLotOpen(Lot lot)
+        {
             if (lot.IsApartmentLot || lot.BuildableShells.Length > 0 || !HouseboatOk(lot)) return false;
             if (lot.CommercialLotSubType == CommercialLotSubType.kEP10_Resort || lot.CommercialLotSubType == CommercialLotSubType.kEP10_Diving) return false;
             long now = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
@@ -291,6 +307,7 @@ namespace Ts3Fixes
         // time; the Sim stands, its interaction runs on and its time passes as for a walk. Every wake-up re-checks the camera rule
         // for the Sim and the goal. false = given up: seen, moved, reset, exit reason or another interaction (the caller plans
         // normally). Never pushes an interaction of its own (§3.7: the queue head stays what the game and mods read).
+        static string sUfHoldWhy;  // why the last UfHold ended (docs/202 §3.9 snap-back reads "seen or moved")
         static bool UfHold(Sim sim, Vector3 dest, float minutes)
         {
             int[] c = PatchCounters();
@@ -326,6 +343,7 @@ namespace Ts3Fixes
             }
             finally
             {
+                sUfHoldWhy = why;
                 holds.Remove(id);
                 // pauses and family starts are what hung the Play step on v0.2.0/v0.2.1: always log them
                 UfHoldLog(sim, cur, "end: " + why + " after " + (System.Environment.TickCount - t0) + " ms", why == "not live" || why == "family started");
@@ -413,7 +431,7 @@ namespace Ts3Fixes
             bool UfPlanBody(int kind, Vector3 p, out RoutePlanResult r)
             {
                 r = default(RoutePlanResult);
-                bool pre = kind == 0 && (ShortcutOn("unseenfbpre") || ShortcutOn("unseenfbarrive"));
+                bool pre = kind == 0 && (ShortcutOn("unseenfbpre") || ShortcutOn("unseenfbarrive") || ShortcutOn("unseenroute"));
                 bool leave = kind == 0 && ShortcutOn("unseenfbleave");
                 if (!pre && !leave && !ShortcutOn("unseenfbplan")) return false;
                 IScriptProxy proxy = Follower;
@@ -488,18 +506,20 @@ namespace Ts3Fixes
                 if (dist < UfPreCore.kMinDistM) return UfRj(329);
                 if (!UfPreSim(sim)) return UfRj(330);
                 if (!TownieUnseen(sim, null)) return UfRj(331);
-                if (UfCarOrBoat()) return UfRj(332);
+                // §3.9 unseenroute: the exactness proofs (verdict, known colour, lot kind, walk-only) are dropped; safety rules stay
+                bool relaxed = ShortcutOn("unseenroute");
+                if (UfCarOrBoat(relaxed)) return UfRj(332);
                 // goal in view: D-arrive skips only the hidden leg (§3.6)
                 if (!UfGoalUnseen(dest)) return ShortcutOn("unseenfbarrive") ? UfArrive(sim, start, dest, dist, out r) : 0;
-                if (!ShortcutOn("unseenfbpre")) return 0;
+                if (!relaxed && !ShortcutOn("unseenfbpre")) return 0;
                 Lot goalLot = LotManager.GetLotAtPoint(dest);
-                if (goalLot == sim.LotCurrent) return UfRj(333);
-                if (!UfPreLot(sim, goalLot)) return UfRj(334);
+                if (goalLot == sim.LotCurrent && !(relaxed && UfOutdoorGround(start))) return UfRj(333);
+                if (relaxed ? !UfRelaxedLot(goalLot) || !UfRelaxedLot(sim.LotCurrent) : !UfPreLot(sim, goalLot)) return UfRj(334);
                 if (!UfOutdoorGround(dest)) return UfRj(335);
                 if (!UfFollows()) return UfRj(336);
                 if (!MayYield()) return UfRj(337);
                 int same = UfSameComponent(sim, start, dest, goalLot);
-                if (same < 0 && !GetOption(RouteOption.EnableWaterPlanning))
+                if (same < 0 && !GetOption(RouteOption.EnableWaterPlanning) && !GetOption2(RouteOption2.EnablePlanningAsBoat))
                 {
                     c[315]++;
                     UfNotAFailure(sim.ObjectId.Value, dest);
@@ -508,24 +528,42 @@ namespace Ts3Fixes
                 }
                 RouteProfile prof = ProfileOf(sim);
                 Lot startLot = sim.LotCurrent;
-                if (same <= 0) { c[314]++; return UfRj(338); }
+                if (same < 0 || (same == 0 && !relaxed)) { c[314]++; return UfRj(338); }
                 if (!prof.Ok || !IsPointRoutable(dest)) { c[314]++; return UfRj(339); }
-                bool? gv = UfVerdict(sim, goalLot, prof, dest);
+                bool? gv = goalLot != null && !goalLot.IsWorldLot ? UfVerdict(sim, goalLot, prof, dest) : true;
                 bool? sv = startLot != null && !startLot.IsWorldLot ? UfVerdict(sim, startLot, prof, start) : true;
                 if (gv == false || sv == false) { c[314]++; return 0; }
-                if (!gv.HasValue || !sv.HasValue)
+                if ((!gv.HasValue || !sv.HasValue) && !relaxed)
                 {
                     // no verdict: no sim-thread routability plan; the normal plan runs and its success fills D's list
                     c[326]++;
                     sUfFill = new UfFill { Route = this, GoalLot = gv.HasValue ? null : goalLot, StartLot = sv.HasValue ? null : startLot, Goal = dest, Start = start, Prof = prof };
                     return 0;
                 }
-                float minutes = UfPreCore.HoldMinutes(dist);
+                float minutes = relaxed ? UfPreCore.TravelMinutes(dist, UfFastLegs()) : UfPreCore.HoldMinutes(dist);
+                if (relaxed)
+                {
+                    if (minutes < UfPreCore.HoldMinutes(dist)) c[644]++;
+                    // agent camera_to_tagged (snap-back repro): the held Sim, and the goal as a point
+                    AppDomain.CurrentDomain.SetData("ts3fixes.unseenroute.tagged", sim.ObjectId.Value);
+                    AppDomain.CurrentDomain.SetData("ts3fixes.unseenroute.goal", new float[] { dest.x, dest.y, dest.z });
+                }
+                long held0 = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
                 // after the hold, right before the move: the Sim and the goal still unseen (same tick), the goal still free ground
                 if (!UfHold(sim, dest, minutes) || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(dest) || !IsPointRoutable(dest))
                 {
                     c[316]++;
+                    if (relaxed && sUfHoldWhy == "time up" && !UfGoalUnseen(dest)) sUfHoldWhy = "seen or moved";  // the goal turned seen at the last check
+                    if (relaxed)
+                        return UfSnap(sim, start, dest, dist, UfPreCore.TripShare(Sims3.Gameplay.Utilities.SimClock.CurrentTicks - held0,
+                            Sims3.Gameplay.Utilities.SimClock.ConvertToTicks(minutes, Sims3.Gameplay.Utilities.TimeUnit.Minutes)), out r);
                     return 0;  // plans normally from where it stands: it lost only the hold, which the walk would have used too
+                }
+                if (relaxed)
+                {
+                    c[641]++;
+                    if (!gv.HasValue || !sv.HasValue) c[642]++;
+                    if (same == 0) c[643]++;
                 }
                 Vector3 fwd = dest - start;
                 fwd.y = 0f;
@@ -537,10 +575,47 @@ namespace Ts3Fixes
                 return 1;
             }
 
-            bool UfCarOrBoat()
+            bool UfCarOrBoat(bool relaxed)
             {
                 return UfPreCore.VehicleRoute(GetOption(RouteOption.BeginAsCar), GetOption(RouteOption.DisablePlanningAsPedestrian),
-                    GetOption2(RouteOption2.EnablePlanningAsBoat), GetOption2(RouteOption2.BeginAsBoat));
+                    GetOption2(RouteOption2.BeginAsBoat), relaxed);
+            }
+            // §3.9: the planner may pick a drive, a subway / hover-train leg or a boat for this route
+            bool UfFastLegs()
+            {
+                return GetOption(RouteOption.EnablePlanningAsCar) || GetOption(RouteOption.EnableSubwayPlanning)
+                    || GetOption2(RouteOption2.EnableHoverTrainPlanning) || GetOption2(RouteOption2.EnablePlanningAsBoat);
+            }
+
+            // §3.9 snap-back: a relaxed hold ended because the goal turned seen while the Sim itself is still unseen. Place it at the
+            // first point from the share of the trip done back towards the start that is unseen, on the street, outdoor ground,
+            // routable and in the start's colour, then plan exactly from there (the player sees it walk in). 1 = placed (r = the
+            // plan from there), 0 = no such point or the Sim is seen: it plans from where it stands, as before (counted).
+            int UfSnap(Sim sim, Vector3 start, Vector3 dest, float dist, float share, out RoutePlanResult r)
+            {
+                r = default(RoutePlanResult);
+                int[] c = PatchCounters();
+                if (sUfHoldWhy == "seen or moved" && !sim.HasBeenDestroyed && (sim.Position - start).LengthSqr() <= 0.01f && UfWhy(sim) == 0
+                    && UfColourA(start, sim.LotCurrent))
+                    for (int i = 0; ; i++)
+                    {
+                        float d = UfPreCore.SnapAt(i, share, dist);
+                        if (d < 0f) break;
+                        Vector3 h = start + (dest - start) * (d / dist);
+                        h.y = World.GetTerrainHeight(h.x, h.z);
+                        Lot hl = LotManager.GetLotAtPoint(h);
+                        if ((hl != null && !hl.IsWorldLot) || !UfGoalUnseen(h) || !UfOutdoorGround(h) || !IsPointRoutable(h) || UfColourB(h, null) != 1) continue;
+                        Vector3 fwd = dest - h;
+                        fwd.y = 0f;
+                        fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;
+                        PlaceSim(sim, h, fwd, "unseenroute snap-back");
+                        c[645]++;
+                        ShortcutLog(sim.FullName + " => snap-back (unseenroute, " + (int)d + " of " + (int)dist + " m)");
+                        r = PlanBackoff();
+                        return 1;
+                    }
+                c[646]++;
+                return 0;
             }
 
             // docs/202 §3.6 hand-off point H between `from` and `to` (dist apart): 10 m steps from `from`, the first point that is
@@ -611,7 +686,7 @@ namespace Ts3Fixes
                 if (dest == Vector3.Origin || dest == Vector3.Invalid || Simulator.CurrentTask != sim.ObjectId) return UfNo(328);
                 if (sim.Posture != sim.Standing) return UfNo(331);
                 if (!UfPreSim(sim)) return UfNo(330);
-                if (UfCarOrBoat()) return UfNo(332);
+                if (UfCarOrBoat(false)) return UfNo(332);
                 Vector3 start = sim.Position;
                 float dist = (dest - start).Length();
                 Lot goalLot = LotManager.GetLotAtPoint(dest);

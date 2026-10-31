@@ -391,19 +391,22 @@ namespace Ts3Agent
         // camera_to_tagged {height?, back?}: docs/222 snap-back repro. Moves the camera onto the Sim whose autonomous pick
         // ts3fixes' unseen-direct path pushed last (AppDomain data "ts3fixes.autunseen.tagged" = its ObjectId), so the Sim
         // turns seen while that pick is still queued. No tag yet or the Sim is gone: camera unchanged, found false.
+        // key: another AppDomain tag, e.g. "ts3fixes.unseenroute.tagged" (docs/202 §3.9: the Sim of the last relaxed hold) or a
+        // point tag (float[3] x, y, z), e.g. "ts3fixes.unseenroute.goal" (that hold's goal: the goal turns seen, the Sim does not).
         static object CameraToTagged(Args a)
         {
             RequireLive();
             Dictionary<string, object> r = Util.Obj();
-            object d = AppDomain.CurrentDomain.GetData("ts3fixes.autunseen.tagged");
+            object d = AppDomain.CurrentDomain.GetData(a.Has("key") ? a.Str("key") : "ts3fixes.autunseen.tagged");
             ulong id = d is ulong ? (ulong)d : 0UL;
             Sim s = id != 0UL ? GameObject.GetObject(new ObjectGuid(id)) as Sim : null;
-            r["found"] = s != null && !s.HasBeenDestroyed;
-            if (s == null || s.HasBeenDestroyed) return r;
+            float[] pt = d as float[];
+            r["found"] = (s != null && !s.HasBeenDestroyed) || (pt != null && pt.Length == 3);
+            if (!(bool)r["found"]) return r;
             float h = (float)a.Double("height", 12), back = (float)a.Double("back", 12);
-            Vector3 t = s.Position;
+            Vector3 t = s != null ? s.Position : new Vector3(pt[0], pt[1], pt[2]);
             CameraController.SetPositionAndTarget(new Vector3(t.x, t.y + h, t.z - back), t);
-            r["sim"] = s.FullName;
+            if (s != null) r["sim"] = s.FullName;
             r["target"] = Pos(t);
             return r;
         }

@@ -500,6 +500,43 @@ Effort (wall-clock, Claude with agents): logging + caller queue first (~30 min b
 
 Risks: (1) the footprint re-insert on each physical step may still take `+0x918` (inferred no with the dynamic footprint off): the first loop job's `+0x918` wait keys show it; fall back to steps only at snap / H. (2) A straight or sidewalk line crosses gardens, fences and lots the real path would avoid: harmless while unseen, but a snap can place a Sim in a back yard (a routable point, then a real plan out). (3) The constant walk speed (D's). (4) Walk-by encounters lost (accepted for unseen pairs, §3.5 (5)). (5) Other-task plans (the big unseen share) stay out of reach until their callers are named. (6) The `own task` / `other task` test (`Simulator.CurrentTask == ObjectId`) is itself unverified as "the Sim's interaction task" [inferred]; the caller queue settles it.
 
+### 3.9 Relaxed unseen routing (`unseenroute`, Rodney 2026-10-31; ts3fixes only, built, not run)
+
+Rodney's decision (2026-10-31): for **unseen** Sims (§2 scope rule, `UfWhy` == 0, `TownieUnseen`) routing drops its **exactness** guards (same path, same walk timing, a real plan for every trip); every **safety** guard stays for every Sim (the `+0x918` lock, QL-shared clones, tripwires, refcount guard, and in ts3fixes: the Sim's own task, a yielding context, follow-helper callers, routable outdoor ground, no Sim in a vehicle). Visible Sims and the active household stay exact.
+
+#### 3.9.1 Why D never acted on the kit run (issue #135, kit build 962f8f2) [verified]
+
+| Gate | Evidence | Verdict |
+|---|---|---|
+| **332 vehicle refused ~96-97% of the plans that reached it** | Kit Q5 counters (4 SV jobs): 332 = 1,457-1,932 per job; every gate after it together (333 + 334 + 336) = 51-68, and 338 / 339 / 326 / 327 = 0 [measured, issue #135]. Source at 962f8f2: `UfPreCore.VehicleRoute` refuses `EnablePlanningAsBoat`. `SimRoutingComponent.SetRouteOptions` with EP10 (Island Paradise) installed sets `EnablePlanningAsBoat = boat != null \|\| childOrAbove` (child-or-older, not scuba / CPR / Grim Reaper / riding) on every Sim route [verified, decompiled]. Same mistake as §3.6.6's `EnablePlanningAsCar`: a "may plan" option, not a vehicle start. Of all marked unseen plans that is 21-28% (1,825 / 6,500 in `sv-ufbd3-pre-loop`); the earlier gates take most of the rest (329 short 50-58%, 330 Sim 9-17%). The few that passed are Sims without the option (reaper, mermaid groups) [inferred]. | **Fixed for D, D-arrive, D-leave:** `VehicleRoute` checks `BeginAsCar`, `BeginAsBoat`, `DisablePlanningAsPedestrian` only (selftest). Gate 315's fail-fast for proven-different colours now also needs `EnablePlanningAsBoat` off (a boat may reach another island). |
+| After 332: first visit to a goal cell only fills the verdict (326 -> 327) | §3.6.6; `minFirings: 2` loops with 30 Sims per firing can end after the fill firing [inferred, kit note] | Relaxed mode acts without a verdict (below). |
+| Entry reach (the real ceiling) | §3.8.7: 2,295 of 2,453 named unseen kind-0 plans >= 300 ms run in **another task** (gate 328), follow-helper plans are 0.5-1.1% of plan samples in SV / IP natural play [measured, existing logs] | Not an exactness guard: the hold needs the Sim's own task. Stays (open question 1). |
+
+#### 3.9.2 What `unseenroute` changes (UnseenFallback.cs `UfPre` with `relaxed`, `UfSnap`)
+
+| D rule | `unseenfbpre` | `unseenroute` (relaxed) | Kind |
+|---|---|---|---|
+| 328 own task, 336 follow-helper caller, 337 yielding context, 330 Sim rules (teen+, human, not held / grouped / social, deny list), 331 townie unseen, 335 goal outdoor ground, 339 goal routable | refuse | refuse (unchanged) | safety / behaviour |
+| 332 vehicle | car / boat start or no walk | car / boat start only (the vehicle would not move with the Sim); no-walk routes get the fast-leg time | safety |
+| 333 goal on the Sim's lot | refuse | allowed when start and goal are outdoor ground | exactness |
+| 334 lot kind | community lot or own home only | the street (world lot) or any lot but the active household's; apartments, shells, moving houseboats, resort, diving lots and locked / single-gender / one-way doors stay refused, for the goal **and** the start lot | exactness (kind) / safety (doors) |
+| 338 colour | unknown = refuse | unknown = act (counter 643); proven different = fail fast without water / boat planning, else plan normally | exactness |
+| 326 verdict | missing = plan normally and fill | missing = act (counter 642); a cached **false** verdict still refuses | exactness |
+| hold time | walk: straight line x 1.3 / 2.5 m per sim-minute, 1-120 sim-min | `TravelMinutes`: for >= 150 m and a route that may drive, take the subway / hover train or a boat: min(walk, 3 + distance x 1.3 / 10 m per sim-minute) (counter 644) [inferred speeds, shortcut noted in code] | exactness |
+| hold ends early | plan from where the Sim stands | **snap-back** (`UfSnap`): only when the goal turned seen and the Sim itself is still unseen and has not moved: the first point from the share of the trip done back towards the start (10 m steps, 10 m from both ends) that is on the street, unseen, outdoor ground, routable and in the start's flood colour; the Sim is placed there facing the goal and plans exactly from there (counter 645, the player sees it walk in). A Sim that is itself seen is never moved: it plans from where it stands (646) | exactness, safe |
+
+Counters 641-646 (`unseenroute_acts`, `_no_verdict`, `_colour_unknown`, `_fast`, `_snap_mid`, `_snap_stand`; reservation `fixes-641`), switch `unseenroute` (tuning `kUnseenRouteRelaxed`, off), gate counters 328-340 shared with D. Selftest `tools/selftest/unseenfb` (`VehicleRoute` both modes, `TravelMinutes`, `TripShare`, `SnapAt`). The agent's `camera_to_tagged` takes `key` (Sim id or a float[3] point): ts3fixes tags the last relaxed hold's Sim (`ts3fixes.unseenroute.tagged`) and goal (`ts3fixes.unseenroute.goal`). Ghost walk (§3.8) is not built: placement stays stand-then-place.
+
+#### 3.9.3 Tests
+
+Repros (`tools/harness/repros.json`, all forced ABBA loops, UNVERIFIED): `unseenroute-car-trip` (SV, far -> far2-ranked object, cross-town plans with car / boat options), `unseenroute-walk-across` (IP, islands: boat planning, different colours), `unseenroute-snapback` (SV, camera onto the hold's goal = `snap_mid`, onto the Sim = `snap_stand`). Queue `tools/harness/queues/unseen-route-relaxed.json` (asi `rel025a`, package `game-copy/ts3fixes.package.unseenroute1`, `stopQueueOnFail`): smoke (acts > 0 by 450 s, early gate) -> the three loops (routing fail-fast 300 ms scope unseen, `fixesRequire unseenroute_acts`) -> BP / IP / SV natural 10 min in-load `--ab unseenroute` (early gate acts > 0 by 360 s; judge with `hitch-ab.ts`, counts >= 300 / >= 1000 ms per 10 min, `--causes`).
+
+#### 3.9.4 Expected gain [inferred]
+
+- **Forced repros:** every own-task follow-helper cross-lot plan of an unseen Sim disappears (no world A*, no route job, no `+0x918` hold): the on arms should lose most route jobs of the crowd and the `rtLock` waits behind them (§3.6.6: 461-695 ms frames in the off arm).
+- **Natural play:** the reach is the follow-helper own-task share. From §3.8.7 (0.5-1.1% of plan samples SV / IP; 94% of unseen kind-0 plans >= 300 ms run in another task), relaxed D removes **~0-5% of routing-led hitches >= 300 ms**: IP ~260 -> ~245-260 per 10 min, SV 58 -> ~55-58, BP 3 -> 2-3; **~0-1 ms/s** sim time per world (BP / IP / SV), and >= 1 s freezes unchanged unless a sync fallback was an own-task helper plan. Dropping the exactness proofs alone does not reach the 68-97% unseen share: that needs the other-task plans (open question 1) or ghost (§3.8).
+- Risk: Sims arrive at places they could not reach (no verdict / unknown colour): a fenced yard with an open gate is fine, a goal cut off by walls on the street side is not. Watch `no stuck Sim` and the stuck log; a cached false verdict still refuses.
+
 ## 4. Built (phase B + A)
 
 | Part | Where | Default | Counters |

@@ -150,13 +150,44 @@ namespace Ts3Fixes
             return FollowsRoute(frame) || (frame == kViewObjects + "CreateRouteToObject" && above == kViewObjects + "RouteToObject");
         }
 
-        // §3.5 (5) vehicles, gate 332: refuse a route that starts in a car or boat, may plan as a boat, or may not walk.
-        // EnablePlanningAsCar alone is NOT a car route: SimRoutingComponent.SetRouteOptions sets it on every child-or-older
-        // Sim's route [verified, decompiled], so refusing it refused every D candidate (10-30 run: 2083 at 332, 0 acts). It
-        // only lets the planner pick a drive; the flood colours cover car and walk modes, so the proofs still hold.
-        public static bool VehicleRoute(bool beginAsCar, bool noPedestrian, bool planAsBoat, bool beginAsBoat)
+        // §3.5 (5) vehicles, gate 332: refuse a route that starts in a car or boat, or may not walk.
+        // EnablePlanningAsCar and EnablePlanningAsBoat alone are NOT vehicle routes: SimRoutingComponent.SetRouteOptions sets
+        // the car option on every child-or-older Sim's route and, with Island Paradise installed, EnablePlanningAsBoat = (on a
+        // boat || child-or-older, not scuba / CPR / reaper / rider) [verified, decompiled]. Refusing either refused nearly every
+        // D candidate (10-30 run: 2083 at 332; kit run 2026-10-31, issue #135: 1457-1932 per job, 0 acts). They only let the
+        // planner pick a drive or a boat leg; walking stays allowed. relaxed (docs/202 §3.9, unseenroute): only a Sim that
+        // starts in a vehicle is refused (its vehicle would not move with it); no-walk routes get the fast-leg estimate.
+        public static bool VehicleRoute(bool beginAsCar, bool noPedestrian, bool beginAsBoat, bool relaxed)
         {
-            return beginAsCar || noPedestrian || planAsBoat || beginAsBoat;
+            return beginAsCar || beginAsBoat || (noPedestrian && !relaxed);
+        }
+
+        // docs/202 §3.9 relaxed hold: a route that may drive, take the subway / hover train or a boat and is long enough that the
+        // game would pick that leg is held for min(walk, overhead + distance x detour / fast speed). shortcut: one fast speed
+        // for car, taxi, subway, hover train and boat [inferred, not measured]; upgrade per mode once a verify run compares holds
+        // with the game's own trips.
+        public const float kFastMinDistM = 150f, kFastMPerSimMin = 10f, kFastOverheadMin = 3f;
+        public static float TravelMinutes(float distM, bool fastLegs)
+        {
+            float walk = HoldMinutes(distM);
+            if (!fastLegs || !(distM >= kFastMinDistM)) return walk;
+            float fast = kFastOverheadMin + distM * kDetour / kFastMPerSimMin;
+            return fast < walk ? (fast < kMinHoldMin ? kMinHoldMin : fast) : walk;
+        }
+
+        // docs/202 §3.9 snap-back: the share of the trip done when a hold ends early (0..1; no hold length = 0)
+        public static float TripShare(long heldTicks, long holdTicks)
+        {
+            if (holdTicks <= 0 || heldTicks <= 0) return 0f;
+            return heldTicks >= holdTicks ? 1f : (float)heldTicks / holdTicks;
+        }
+        // snap-back candidates: distance from the start of the i-th point, from the share done back towards the start in
+        // kHandOffStepM steps, never closer than kHandOffGapM to either end; < 0 = no more candidates
+        public static float SnapAt(int i, float share, float distM)
+        {
+            float d = share * distM - i * kHandOffStepM;
+            if (d > distM - kHandOffGapM) d = distM - kHandOffGapM - i * kHandOffStepM;
+            return d >= kHandOffGapM ? d : -1f;
         }
 
         // our own frames between the plan hook and D's caller read (UfFollows, UfCaller, UfPre's helpers in Fixes): never the caller.
