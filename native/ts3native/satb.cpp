@@ -609,6 +609,29 @@ static int SatbWCallvirtTail(DWORD* r, const u8* rm) {
     return 3;
 }
 
+// docs/127 H11 shelter answer (worker, act only): ts3fixes arms one callvirt (AutShadowNative.RainArm: receiver = the pair's
+// definition, site = the interface method InteractionDefinition.CreateInstance(IGameObject, IActor, InteractionPriority,
+// bool, bool)) right before it scores a rain/hail outdoor pair. The matching callvirt in Autonomy.CalculateScoreForObjectInteraction
+// is not made: receiver and arguments are popped and a null reference is the result, as if the callee had returned null
+// (the callee writes its result into the receiver's slot, sp = that slot + 8 [inferred: mint 1.2 call convention, as
+// SatbWCallvirtTail]; a valuetype argument's vt stack goes with the VTRESULT after the call). So no InteractionInstance,
+// no InteractionInstance.sNextId++ on the worker; ts3fixes' IsShelteredFromPrecipitation hook answers from the cut's bit.
+static DWORD g_asRainDef, g_asRainMm;  // worker only: armed receiver and site MonoMethod (0 = disarmed)
+// per-search feature mask, native bits (ts3fixes AutLiveCore.Feat maps them): cut work and job deltas (autshadow-run.cpp)
+enum { AS_FEAT_PRELEARN = 1, AS_FEAT_TIERREQ = 2, AS_FEAT_SATB = 4, AS_FEAT_COLD = 8 };
+static LONG g_asJobBits, g_asLastJobBits, g_asJobLoads0, g_asJobCold0, g_asMarkReq, g_asMarkMask;
+static char g_asMarkDef[64];
+static LONG g_asRainSkips;
+static int SatbRainSkip(DWORD* r, const u8* rm) {
+    const DWORD at = r[SR_ESI] - rm[0x40] * 8 - 8;  // receiver slot = the result slot
+    *(DWORD*)(uintptr_t)at = 0, *(DWORD*)(uintptr_t)(at + 4) = 0;
+    r[SR_ESI] = at;
+    SatbAdvance(r, 8, 8);  // callvirt is 4 words (op, cache, -, method item)
+    g_asRainDef = 0, g_asRainSkips++;
+    ts3native_autshadow.rainSkip++;
+    return 1;
+}
+
 // 1 = emulated (r[] advanced, continue at the dispatch head); 3 / 4 = callvirt family after its load, without the inline
 // cache (continue at 0xE54B28 / the null path 0xE593DF); 0 = the game's handler (an exception path, a thread static,
 // probe mode, or a give-up)
@@ -805,6 +828,7 @@ static int __cdecl SatbWorkerLoad(DWORD* r) {
         const DWORD ip0 = r[SR_EDI], ebp = r[SR_EBP];
         const u8* rm = SatbItem(r, *(const WORD*)(uintptr_t)(ip0 + 6));
         const DWORD recv = *(const DWORD*)(uintptr_t)(r[SR_ESI] - rm[0x40] * 8 - 8);
+        if (g_asRainDef && recv == g_asRainDef && *(const DWORD*)(rm + 8) == g_asRainMm) return SatbRainSkip(r, rm);  // H11
         if (!recv || !*(const DWORD*)(uintptr_t)recv) return 0;  // the handler's null path comes before its cache
         *(DWORD*)(uintptr_t)(*(const DWORD*)(uintptr_t)(ebp - 8) + 0x1C) = ip0;
         *(DWORD*)(uintptr_t)(ebp - 0x24) = (DWORD)(uintptr_t)&((const DWORD*)(uintptr_t)*(const DWORD*)(uintptr_t)(*(const DWORD*)(uintptr_t)(ebp - 0x10) + 0x14))[SatbW1(r)];
@@ -1429,12 +1453,14 @@ static void* g_satbColdNext[5];
 // docs/206 §14: the methods the worker transforms first (site 0: arg0 = RuntimeMethod, +8 = MonoMethod [verified, 0xE643B7])
 // are kept by the worker and named on the sim at span end (SatbGiveOpLog), so the warm-up can be given them
 static volatile LONG g_satbColdRmN;
+static volatile LONG g_satbColdGiveUps;  // worker cold-path give-ups (all sites), read by the feature mask
 static DWORD g_satbColdRm[16];
 static LONG g_satbColdNamed;
 static void __cdecl SatbColdEnter(int site, DWORD arg0) {
     if (!g_satbLive || g_satbMode != SATB_ACT) return;
     if (GetCurrentThreadId() == g_satbWTid) {
         if (site == 0 && arg0 && g_satbColdRmN < 16) g_satbColdRm[g_satbColdRmN] = arg0, g_satbColdRmN++;
+        g_satbColdGiveUps++;  // per-search feature mask: a cold give-up in this job
         SatbWGiveUp(0xC000 + site);
     } else if (site == 2 && g_satbOn) SatbSimWait(SATB_ST_CLASS);
 }

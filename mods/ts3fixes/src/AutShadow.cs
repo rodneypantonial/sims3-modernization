@@ -74,6 +74,12 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void LiveStat(int which, int add);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void LiveWatch(ulong id, int isLot);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ObjStale(ulong id, int isLot, int cutFrame);
+        // 0.36.148, Config(32) == 1 (docs/127 §4.1 H11 shelter answer, worker only, -1 elsewhere): def != null arms the next
+        // callvirt of site on def (not made, null result), 1 armed / 0 not; def null disarms and answers the calls skipped
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int RainArm(object def, IntPtr site);
+        // 0.36.148, Config(34) == 1: the last search's request id, feature mask (AutLiveCore.Feat) and top definition for the
+        // crash log; Config(33) = the last finished job's native feature bits
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void SearchMark(int req, int mask, string def);
     }
 
     // [AutShadow] pilot part 2, managed half (docs/122 §1.2, §3.5, §4, §5, §12.5). Shadow only: the worker's scores are
@@ -110,6 +116,7 @@ namespace Ts3Fixes
             public readonly int[] PairObj = new int[kMaxPairs];
             public readonly int[] Def = new int[kMaxPairs];         // definition index; -1 not allow-listed, -2 mod guard, -3 sf
             public readonly bool[] Acb = new bool[kMaxPairs];       // the pair's tuning has AlwaysChooseBest (docs/124 rule 3 side list)
+            public readonly byte[] Shelter = new byte[kMaxObjs];   // H11 shelter bit per meta object (AutShadowCore.kShelter*, docs/127 §4.1)
             // per request (docs/122 §14.18: a shared cut holds several): scored lots and bake sales (Reachable, worker hooks),
             // the pair index and the game's own scores (L report, first request of a batch only)
             public readonly Dictionary<ulong, bool> Lots = new Dictionary<ulong, bool>();
@@ -122,7 +129,7 @@ namespace Ts3Fixes
 
         public sealed class Result
         {
-            public int Id = -1, Exceptions, DesireDriver;  // DesireDriver: objects whose first abort was desirefn in the driver's meta score (docs/216 §5)
+            public int Id = -1, Exceptions, DesireDriver, RainUsed;  // RainUsed: pairs answered from the cut's shelter bit (feature mask)  // DesireDriver: objects whose first abort was desirefn in the driver's meta score (docs/216 §5)
             public bool Done, Partial;  // Partial: stopped at a window close; Done then means "the finished objects are valid" (KeepPartial)
             public readonly float[] Score = new float[kMaxPairs];
             public readonly int[] Code = new int[kMaxPairs];
@@ -287,6 +294,12 @@ namespace Ts3Fixes
                 & Hook(failed, typeof(SimRoutingComponent), "CreateRoute", new Type[] { typeof(Sims3.SimIFace.CAS.CASAgeGenderFlags) }, typeof(AutRouteHook), "AgsHook", "AgsOrig")
                 & Hook(failed, typeof(SimRoutingComponent), "CreateRouteAsAdult", null, typeof(AutRouteHook), "AdultHook", "AdultOrig");
             sCalcPatched = Hook(failed, typeof(AutonomyT), "CalculateScore", new Type[] { typeof(InteractionObjectPair) }, typeof(AutScoreHook), "ScoreHook", "ScoreOrig");
+            // H11 shelter answer (docs/127 §4.1): optional; without it rain pairs abort `rain` as before
+            sShelterHooked = Hook(failed, typeof(Sims3.Gameplay.Seasons.SeasonsManager), "IsShelteredFromPrecipitation",
+                new Type[] { typeof(IGameObject), typeof(InteractionInstance) }, typeof(AutShelterHook), "ShelterHook", "ShelterOrig");
+            MethodInfo site = typeof(InteractionDefinition).GetMethod("CreateInstance",
+                new Type[] { typeof(IGameObject), typeof(IActor), typeof(InteractionPriority), typeof(bool), typeof(bool) });
+            sCreateSite = site != null ? site.MethodHandle.Value : IntPtr.Zero;
             sShimsOk = ok;
             sHooksOk = ok && sLocOk && sCalcPatched;
             // B13: requests (any mode) and the ledger scope (autledger) both enter here; it passes through while both are off
@@ -428,6 +441,10 @@ namespace Ts3Fixes
                 sKeepPartial = AutShadowNative.Config(12) != 0;
                 sWarmInMax = AutShadowNative.Config(2);
                 sReqLotRows = AutShadowNative.Config(31) == 1;  // ts3native 0.36.147+: AddRow kind 3 (older: would read it as a Sim)
+                // ts3native 0.36.148+ with Satb=2 (act): rain pairs answered from the cut's shelter bit (older or Satb off: abort)
+                sRainAnswer = sShelterHooked && sCreateSite != IntPtr.Zero && AutShadowNative.Config(32) == 1;
+                AppliedLog().Add("AutShadow: H11 shelter answer " + (sRainAnswer ? "on" : "off (rain pairs abort)"));
+                sFeatNative = AutShadowNative.Config(34) == 1;  // 0.36.148+: Config(33) job bits and SearchMark
                 AutShadowNative.SetRefs(sEmpty, sFmtException);
                 const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic;
                 AutShadowNative.SetMethods(typeof(Fixes).GetMethod("AutFinish", st).MethodHandle.Value,
@@ -730,6 +747,7 @@ namespace Ts3Fixes
             ClassifyListTypes();
             ClassifyObjects();
             q.Start[q.Objs] = q.Pairs;
+            ShelterFill(q);
             if (L != null) LiveFill(L, q);
             sPosted = true;
             sReqN = at + 1;
@@ -877,6 +895,7 @@ namespace Ts3Fixes
             // > 0. Both now use the count at the cut, the instant the snapshot stands for (through the getter: a recount it
             // does happens here, and the reference's own calls find it fresh).
             if (sReqs[0].Mode == 1 || sReqs[0].Mode == 3) sGardening = Sim.NumSimsDoingGardening;  // Mode 3: verify cuts only
+            for (int i = 0; i < sReqN; i++) ShelterFill(sReqs[i]);  // H11: the bit at the cut, the instant the reference reads
             sInRef = true;
             try { for (int i = 0; i < sReqN; i++) { sReq = sReqs[i]; sRef = sRefs[i]; ScoreMeta(sReq, sRef); } OffScore(false); }
             finally { sInRef = false; }
@@ -1136,7 +1155,8 @@ namespace Ts3Fixes
         // no events. Abort reasons are read after each meta object; a stop from the sim abandons the rest (A5).
         public static void ScoreMeta(Request q, Result r)
         {
-            r.Id = q.Id; r.Exceptions = 0; r.DesireDriver = 0; r.Done = false; r.Partial = false;
+            r.Id = q.Id; r.Exceptions = 0; r.DesireDriver = 0; r.RainUsed = 0; r.Done = false; r.Partial = false;
+            sCurRes = r;
             for (int o = 0; o < q.Objs; o++)
             {
                 int s = q.Start[o], e = q.Start[o + 1];
@@ -1160,7 +1180,7 @@ namespace Ts3Fixes
                         if (AutShadowNative.Aborted() == kReasonDesire) r.DesireDriver++;
                     }
                     for (int i = s; i < e; i++)
-                        if (q.Def[i] >= 0) { AutShadowNative.RngUnit((o << 16) | (i - s + 1)); r.Code[i] = ScorePair(q, q.Pair[i], out r.Score[i]); }
+                        if (q.Def[i] >= 0) { AutShadowNative.RngUnit((o << 16) | (i - s + 1)); r.Code[i] = ScorePair(q, o, q.Pair[i], out r.Score[i]); }
                 }
                 catch (Exception)
                 {
@@ -1187,7 +1207,7 @@ namespace Ts3Fixes
             r.Done = true;
         }
 
-        static int ScorePair(Request q, InteractionObjectPair iop, out float score)
+        static int ScorePair(Request q, int o, InteractionObjectPair iop, out float score)
         {
             score = 0f;
             Tradeoff t = iop.Tradeoff;
@@ -1204,9 +1224,17 @@ namespace Ts3Fixes
             InteractionInstanceParameters p = new InteractionInstanceParameters(iop, q.Actor, new InteractionPriority(InteractionPriorityLevel.Autonomous), q.SearchType, flags);
             GreyedOutTooltipCallback tip = null;
             if (iop.InteractionDefinition.Test(ref p, ref tip) != InteractionTestResult.Pass) return AutShadowCore.kTestFailed;
-            if (OnWorker() && RainShelterBranch(q, iop)) { AutShadowNative.Abort(kReasonRain); return AutShadowCore.kAbort; }
+            bool rain = false;
+            if (OnWorker() && RainShelterBranch(q, iop))
+            {
+                if (!RainArmPair(q, o, iop)) { AutShadowNative.Abort(kReasonRain); return AutShadowCore.kAbort; }
+                rain = true;
+            }
+            bool ok = true;
             IOverridesCalculateScore ov = iop.InteractionDefinition as IOverridesCalculateScore;
-            score = ov != null ? ov.CalculateScore(iop, q.Aut) : q.Aut.CalculateScoreForObjectInteraction(iop);
+            try { score = ov != null ? ov.CalculateScore(iop, q.Aut) : q.Aut.CalculateScoreForObjectInteraction(iop); }
+            finally { if (rain) ok = RainDisarm(); }  // always disarmed: an armed receiver must never outlive its pair
+            if (!ok) { score = 0f; AutShadowNative.Abort(kReasonRain); return AutShadowCore.kAbort; }
             return AutShadowCore.kPass;
         }
 
@@ -1234,6 +1262,73 @@ namespace Ts3Fixes
         }
         static readonly RainProbe sRain = new RainProbe();  // worker only (one run at a time)
 
+        // H11 shelter answer (docs/127 §4.1). Sim thread, at the request and again at the cut (AutReference): one bit per meta
+        // object = what IsShelteredFromPrecipitation(target, instance) answers for it (the position test; Sims, indoors and
+        // ICanCountAsBeingIndoors targets get none). Worker: ScorePair arms ts3native on the pair's definition, the game's
+        // CreateInstance call in the branch is not made (null instance, no InteractionInstance.sNextId++ on the worker),
+        // and AutShelterHook answers from the bit. Anything off that path aborts `rain` as before.
+        static bool sShelterHooked, sRainAnswer;
+        static Result sCurRes;      // the result ScoreMeta fills (worker: RainUsed for the feature mask)
+        static IntPtr sCreateSite;  // InteractionDefinition.CreateInstance(IGameObject, IActor, InteractionPriority, bool, bool)
+        static object sRainObj;     // worker only: the armed pair's target
+        static byte sRainBit;
+        static bool sRainUsed;
+
+        static void ShelterFill(Request q)
+        {
+            if (!sRainAnswer) return;
+            Array.Clear(q.Shelter, 0, q.Objs);
+            try
+            {
+                if (!Sims3.Gameplay.Seasons.SeasonsManager.Enabled) return;
+                Sims3.SimIFace.Enums.Weather w = Sims3.Gameplay.Seasons.SeasonsManager.CurrentWeather;
+                if (w != Sims3.SimIFace.Enums.Weather.Rain && w != Sims3.SimIFace.Enums.Weather.Hail) return;
+                for (int o = 0; o < q.Objs; o++)
+                {
+                    IMetaObject m = q.Obj[o];
+                    if (m == null || m.HasBeenDestroyed) continue;
+                    bool sim = m is Sim, indoorsCapable = m is ICanCountAsBeingIndoors, outside = !sim && !indoorsCapable && m.IsOutside;
+                    q.Shelter[o] = AutShadowCore.ShelterBit(true, sim, indoorsCapable, outside,
+                        outside && Sims3.Gameplay.Seasons.SeasonsManager.IsShelteredFromPrecipitation(m.Position));
+                }
+            }
+            catch (Exception e) { Array.Clear(q.Shelter, 0, q.Objs); PatchCounters()[121]++; AutNote("shelter: " + e.Message); }
+        }
+
+        // worker: arm the pair's CreateInstance skip (false = abort `rain`)
+        static bool RainArmPair(Request q, int o, InteractionObjectPair iop)
+        {
+            if (!sRainAnswer || q == null || iop == null || o < 0 || o >= q.Objs || (object)q.Obj[o] != (object)iop.Target) return false;
+            byte b = q.Shelter[o];
+            if (b == AutShadowCore.kShelterNone) return false;
+            sRainObj = iop.Target; sRainBit = b; sRainUsed = false;
+            if (AutShadowNative.RainArm(iop.InteractionDefinition, sCreateSite) == 1) return true;
+            sRainObj = null;
+            return false;
+        }
+        static bool RainDisarm()
+        {
+            bool ok = AutShadowCore.ShelterDone(AutShadowNative.RainArm(null, IntPtr.Zero), sRainUsed);
+            if (ok && sCurRes != null) sCurRes.RainUsed++;
+            sRainObj = null; sRainBit = 0; sRainUsed = false;
+            return ok;
+        }
+
+        // SeasonsManager.IsShelteredFromPrecipitation(IGameObject, InteractionInstance): the game's method off the worker; on
+        // the worker the armed target's skipped call (null instance) gets the cut bit, anything else aborts `rain`.
+        public static class AutShelterHook
+        {
+            public static bool ShelterHook(IGameObject obj, InteractionInstance ii)
+            {
+                if (!OnWorker()) return ShelterOrig(obj, ii);
+                int a = AutShadowCore.ShelterAnswer(ii == null, obj != null && (object)obj == sRainObj, sRainBit);
+                if (a < 0) { AutShadowNative.Abort(kReasonRain); return false; }
+                sRainUsed = true;
+                return a == 1;
+            }
+            public static bool ShelterOrig(IGameObject obj, InteractionInstance ii) { return false; } // receives the game's original header
+        }
+
         // docs/206 §15 (PR #107 review, tier A): the methods only the worker reached first. satb5/satb6 runs gave up on these 7
         // every session (cold transform / native-call thunk on the worker): run each once here on the sim thread at the
         // warm-up, where they do nothing. Abort / ResetAbort / IsWorker act only on the worker (ts3native 0.36.143: Abort too).
@@ -1246,9 +1341,17 @@ namespace Ts3Fixes
                 AutShadowNative.ResetAbort();
                 AutShadowNative.Abort(0);
                 RainShelterBranch(null, null);
+                RainArmPair(null, -1, null);
+                RainDisarm();  // RainArm on the sim thread: -1, a no-op (transforms the IC thunk here)
+                AutShadowCore.ShelterAnswer(true, false, 0);  // worker-only callee of the hook
                 sRain.SeasonsOn();
                 foreach (Sim s in LotManager.Actors)
-                    if (s != null && s.InWorld) { sRain.Target = s; sRain.TargetOutside(); break; }
+                    if (s != null && s.InWorld)
+                    {
+                        sRain.Target = s; sRain.TargetOutside();
+                        if (sShelterHooked) Sims3.Gameplay.Seasons.SeasonsManager.IsShelteredFromPrecipitation(s, null);  // hook body, sim side
+                        break;
+                    }
             }
             catch (Exception) { }
             finally { sRain.Target = null; }
@@ -1265,7 +1368,7 @@ namespace Ts3Fixes
                 ScoreMeta(q, new Result());
                 if (!sOffPosted) OffScore(false);  // returns at once with nothing posted
                 float s;
-                try { ScorePair(q, null, out s); } catch (NullReferenceException) { }
+                try { ScorePair(q, 0, null, out s); } catch (NullReferenceException) { }
             }
             catch (Exception) { }
             // the AutRoomHook.Cached closed Dictionary`2.get_Count instance (a lot's mRoomRestrictionCheckCallbacks through

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using System.Text;
 using Sims3.Gameplay;
@@ -61,6 +62,7 @@ namespace Ts3Fixes
             public int Id, LastRun, Objs, Pairs, CutEpoch, CutFrame, PostFrame, ReadyFrame, ResumeFrame;
             // docs/217 L1 (switch autlivelate, read at the resume): frame of the slice last checked, its verdict
             public bool LateOn, LateOk;
+            public int Feat;  // per-search feature mask (AutLiveCore.Feat), set at the finish, late bit at a late consume
             public int SliceFrame;
             public AutonomyT Aut;
             public Sim Actor;
@@ -255,7 +257,7 @@ namespace Ts3Fixes
         {
             L.Size(q.Objs, q.Pairs);
             L.Id = q.Id; L.Aut = q.Aut; L.Actor = q.Actor; L.Objs = q.Objs; L.Pairs = q.Pairs;
-            L.Ready = L.Ok = L.Abandoned = L.Late = false; L.Dry = sLiveDry; L.EvN = 0;
+            L.Ready = L.Ok = L.Abandoned = L.Late = false; L.Dry = sLiveDry; L.EvN = 0; L.Feat = 0;
             L.ObjIndex.Clear(); L.PairIndex.Clear(); L.OtherId.Clear();
             for (int o = 0; o < q.Objs; o++)
             {
@@ -304,6 +306,7 @@ namespace Ts3Fixes
             for (int p = 0; p < L.Pairs; p++) { L.Code[p] = w.Code[p]; L.W[p] = w.Score[p]; }
             L.LastRun = lastRun;
             L.Ok = valid && w.Id == q.Id;
+            L.Feat = AutLiveCore.Feat.Build(sFeatNative ? AutShadowNative.Config(33) : 0, w.RainUsed, true, sGuard.Probation, w.Partial);
             L.CutEpoch = AutShadowNative.Config(21);
             L.CutFrame = AutShadowNative.Config(22);
             L.ReadyFrame = AutShadowNative.Config(19);
@@ -359,7 +362,7 @@ namespace Ts3Fixes
             L.LateOn = ShortcutOn("autlivelate"); L.LateOk = false;
             sLiveCur = L;
             LiveActive(L, true);  // cleared by LiveRelease
-            int r, req = L.Id;
+            int r, req = L.Id, feat = 0;
             bool dry = L.Dry, compared = false;
             string exc = null;
             try
@@ -382,6 +385,8 @@ namespace Ts3Fixes
             {
                 if (sLiveCur == L) sLiveCur = null;
                 if (!dry) share = ConsumedShare(L);
+                feat = L.Feat;
+                try { SearchEnd(L, dry, share); } catch (Exception) { PatchCounters()[121]++; }
                 LiveRelease(L);
             }
             LiveStat(dry ? kSDryRuns : kSConsumed);
@@ -389,8 +394,9 @@ namespace Ts3Fixes
             if (dry && !compared)
             {
                 LiveStat(kSDryNoCmp);
+                AutLiveCore.Feat.Count(PatchCounters(), kCFeatDrop, feat);
                 if (sDryNoCmpLogged++ < kDryMaxLog)
-                    AutShadowNative.Log("{\"t\":\"dry-nocmp\",\"req\":" + req + ",\"r\":" + r + ",\"exc\":\""
+                    AutShadowNative.Log("{\"t\":\"dry-nocmp\",\"req\":" + req + ",\"r\":" + r + AutLiveCore.Feat.Json(feat) + ",\"exc\":\""
                         + (exc == null ? "" : JsonEsc(exc.Length > 300 ? exc.Substring(0, 300) : exc)) + "\"}");
             }
             AutShadowNative.LiveStat(kSApplyUs, (int)us);
@@ -432,8 +438,34 @@ namespace Ts3Fixes
         static void LiveDrop(LiveSearch L, int why)
         {
             LiveStat(why);
+            int[] k = PatchCounters();
+            AutLiveCore.Feat.Count(k, kCFeatSearches, L.Feat);
+            AutLiveCore.Feat.Count(k, kCFeatDrop, L.Feat);
+            if (sFeatNative) AutShadowNative.SearchMark(L.Id, L.Feat, null);
             if (why < sLiveLogged.Length && sLiveLogged[why]++ < kLiveMaxLogPerReason)
-                AutShadowNative.Log("{\"t\":\"live-drop\",\"why\":" + why + ",\"req\":" + L.Id + ",\"lastRun\":" + L.LastRun + "}");
+                AutShadowNative.Log("{\"t\":\"live-drop\",\"why\":" + why + ",\"req\":" + L.Id + ",\"lastRun\":" + L.LastRun + AutLiveCore.Feat.Json(L.Feat) + "}");
+        }
+
+        // ---- per-search feature mask (AutLiveCore.Feat; fixes-575: 575-583 searches, 584-592 mismatches, 593-601 give-ups, per bit) ----
+        const int kCFeatSearches = 575, kCFeatMis = 584, kCFeatDrop = 593, kLiveUseMaxLog = 50;
+        static bool sFeatNative;  // ts3native 0.36.148+: Config(33) job bits, SearchMark
+        static int sLiveUseLogged;
+        // a used search's end (sim thread): per-bit search count, the crash-log mark (top worker pick's definition), and for an
+        // acting search a capped live-use record with its mask (the dry records carry the mask themselves)
+        static void SearchEnd(LiveSearch L, bool dry, double share)
+        {
+            AutLiveCore.Feat.Count(PatchCounters(), kCFeatSearches, L.Feat);
+            int top = -1;
+            for (int p = 0; p < L.Pairs; p++)
+                if (L.Code[p] == AutShadowCore.kPass && (top < 0 || L.W[p] > L.W[top])) top = p;
+            string def = top >= 0 && L.Pair[top] != null && L.Pair[top].InteractionDefinition != null ? L.Pair[top].InteractionDefinition.GetType().Name : null;
+            if (sFeatNative) AutShadowNative.SearchMark(L.Id, L.Feat, def);
+            if (!dry && sLiveUseLogged < kLiveUseMaxLog)
+            {
+                sLiveUseLogged++;
+                AutShadowNative.Log("{\"t\":\"live-use\",\"req\":" + L.Id + ",\"share\":" + share.ToString("0.###", CultureInfo.InvariantCulture)
+                    + ",\"top\":\"" + JsonEsc(def ?? "") + "\"" + AutLiveCore.Feat.Json(L.Feat) + "}");
+            }
         }
 
         // §3.1 result level; 0 = use it
@@ -497,7 +529,7 @@ namespace Ts3Fixes
             if (why != 0) { LiveStat(why); B14Timed(L, m, c, h, kCInvalidGameUs); return; }
             L.Consumed[o] = true;
             LiveStat(kSObjConsumed);
-            if (late) { int[] k = PatchCounters(); k[kCLateConsumed]++; k[kCLateAge1 + Math.Min(f - L.ResumeFrame, 3) - 1]++; }
+            if (late) { L.Feat |= 1 << AutLiveCore.Feat.Late; int[] k = PatchCounters(); k[kCLateConsumed]++; k[kCLateAge1 + Math.Min(f - L.ResumeFrame, 3) - 1]++; }
             for (int p = L.Start[o]; p < L.Start[o + 1]; p++)
                 if (L.Def[p] >= 0 && L.Code[p] == AutShadowCore.kPass) L.Eligible[p] = true;
             if (L.Dry) { B14Timed(L, m, c, h, kCConsumedUs); return; }  // the game scores every ad; the C2 hook records what consume would have sent
@@ -672,14 +704,16 @@ namespace Ts3Fixes
             if (fired > 0) LiveStat(L.Bands.LastWhy == 1 ? kSWhyCount : kSWhyMargin);  // the last band's rule
             LiveStat(kSDrift0 + AutLiveCore.DriftBin(L.Bands.DriftMax));
             AutShadowNative.LiveStat(kSDryOffList, offList);
+            bool mis = false;
             if (!van.SameSet(game))
             {
+                mis = true;
                 LiveStat(kSDrySimMis);
                 if (sDryLogged < kDryMaxLog)
                 {
                     sDryLogged++;
                     StringBuilder m = new StringBuilder(512);
-                    m.Append("{\"t\":\"dry-sim-mis\",\"req\":").Append(L.Id).Append(",\"events\":").Append(L.EvN).Append(",\"before\":");
+                    m.Append("{\"t\":\"dry-sim-mis\",\"req\":").Append(L.Id).Append(AutLiveCore.Feat.Json(L.Feat)).Append(",\"events\":").Append(L.EvN).Append(",\"before\":");
                     Entries(m, before).Append(",\"van\":");
                     Entries(m, van).Append(",\"game\":");
                     Entries(m, game).Append('}');
@@ -692,6 +726,7 @@ namespace Ts3Fixes
             if (top10) LiveStat(kSDryTop10);
             if (top1) LiveStat(kSDryTop1);
             if (top1 && pred.TopId() != game.TopId()) LiveStat(kSDryTop1Tie);
+            if (mis || !(top10 && top1)) AutLiveCore.Feat.Count(PatchCounters(), kCFeatMis, L.Feat);  // once per search
             if (top10 && top1) return;
             // every unequal search is counted by cause (game entries we miss, our entries the game lacks); records: the first
             // kDryDiffFirst per load, then 1 in kDryDiffEvery, each under the native line limit (AsIcLog drops >= 1300 chars)
@@ -699,7 +734,7 @@ namespace Ts3Fixes
             StringBuilder s = sDryUnequal <= kDryDiffFirst || sDryUnequal % kDryDiffEvery == 0 ? new StringBuilder(1024) : null;
             if (s != null)
             {
-                s.Append("{\"t\":\"dry-diff\",\"n\":").Append(sDryUnequal).Append(",\"req\":").Append(L.Id)
+                s.Append("{\"t\":\"dry-diff\",\"n\":").Append(sDryUnequal).Append(",\"req\":").Append(L.Id).Append(AutLiveCore.Feat.Json(L.Feat))
                  .Append(",\"actor\":").Append(L.Actor != null ? L.Actor.ObjectId.Value : 0UL)
                  .Append(",\"top10\":").Append(top10 ? 1 : 0).Append(",\"top1\":").Append(top1 ? 1 : 0)
                  .Append(",\"predTop\":[").Append(pred.TopId()).Append(',').Append(pred.TopScore().ToString("R"))

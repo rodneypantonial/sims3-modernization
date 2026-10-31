@@ -45289,5 +45289,59 @@
     "switches": [
       "autlive"
     ]
+  },
+  {
+    "id": "aut-rain-bp",
+    "bug": "[AutShadow] worker aborts reason rain (docs/216 #3: BP 0.05-0.08, IP 0.09-0.23, crowd 0.85-1.75 ms/s): with Seasons on and rain or hail, Autonomy.CalculateScoreForObjectInteraction creates a throwaway InteractionInstance for an outdoor target (InteractionInstance.sNextId++, docs/127 H11), so the worker aborted every rainy outdoor pair",
+    "fix": "docs/127 §4.1 H11 shelter answer: shelter bit per meta object at the cut, the CreateInstance callvirt not made on the worker (ts3native 0.36.148 SatbRainSkip, Satb=2 only), ts3fixes AutShelterHook answers IsShelteredFromPrecipitation from the bit",
+    "save": "Baseline-BP-Spring",
+    "note": "STRESS (forced weather): the agent forces Moderate rain for 48 sim-hours (test_env fixed, the game's own ForceRequestRainWithIntensity), again after 5 min; needs profile.noEnv (no test_env guard). Natural play otherwise: Sims run autonomy on Bridgeport's meta objects (lots, rabbit holes: outdoor targets). Seasons (EP8) is installed in the test setup (test_env reports seasons). UNVERIFIED (2026-10-31, never run).",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "weather": "rain",
+          "intensity": "Moderate",
+          "weather_hours": 48,
+          "moon_phase": 4
+        },
+        "waitS": 5,
+        "note": "rain, 48 sim-hours"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1,
+        "note": "log: weather must read Rain"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "spring",
+          "weather": "rain",
+          "intensity": "Moderate",
+          "weather_hours": 48,
+          "moon_phase": 4
+        },
+        "waitS": 300,
+        "note": "again after 5 min: a weather change in between is overridden"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "read"
+        },
+        "waitS": 1
+      }
+    ],
+    "expect": "weather reads Rain at both reads; -native.json autshadow rainArm > 0 and rainSkip ~= rainArm, rainMiss ~0, abort2[0] (rain) ~0; Mode R A1-A3 0",
+    "switches": [
+      "autshadow"
+    ]
   }
 ]
