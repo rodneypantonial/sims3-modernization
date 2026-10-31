@@ -925,7 +925,7 @@ namespace Ts3Fixes
 
         // docs/216 §5 abort record: aborted pairs of every used worker result (both modes) per (reason, definition) and per
         // (reason, implementor), plus the desirefn split (objects aborted in the driver's meta score vs pairs); one capped
-        // autshadow.jsonl line ({"t":"abortdef"}, cumulative per session) every 1,000 used results. Sim thread only.
+        // autshadow.jsonl line ({"t":"abortdef"}, cumulative per session) every 250 used results. Sim thread only.
         static readonly Dictionary<int, int> sAbortDef = new Dictionary<int, int>(), sAbortImpl = new Dictionary<int, int>();
         static int sAbortRecN, sDesireDriver, sDesirePairs;
 
@@ -942,7 +942,7 @@ namespace Ts3Fixes
                 sAbortDef[kd] = sAbortDef.TryGetValue(kd, out n) ? n + 1 : 1;
                 sAbortImpl[ki] = sAbortImpl.TryGetValue(ki, out n) ? n + 1 : 1;
             }
-            if (++sAbortRecN % 1000 == 0) LogAbortRec();
+            if (++sAbortRecN % 250 == 0) LogAbortRec();
         }
 
         static void LogAbortRec()
