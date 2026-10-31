@@ -168,7 +168,8 @@
         "profile": {
           "seed": 12345,
           "minutes": 10,
-          "fixesOn": "autshadow,autlive,autlivelate"
+          "fixesOn": "autshadow,autlive,autlivelate",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -232,7 +233,8 @@
           "seed": 12345,
           "minutes": 15,
           "fixesOn": "autshadow,autlive,autlivelate",
-          "repro": "aut-live-crowd-view"
+          "repro": "aut-live-crowd-view",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [

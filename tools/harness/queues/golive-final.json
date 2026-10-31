@@ -54,7 +54,8 @@
         "seed": 12345,
         "minutes": 4,
         "fixesOn": "autshadow,autlive",
-        "noSamplers": true
+        "noSamplers": true,
+        "fixesReport": "g8_"
       }
     },
     "gameArgs": [
@@ -117,7 +118,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -179,7 +181,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -241,7 +244,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -304,7 +308,8 @@
           "minutes": 15,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-crowd-view"
+          "repro": "aut-live-crowd-view",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -367,7 +372,8 @@
           "minutes": 12,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "bp-autlive-edit"
+          "repro": "bp-autlive-edit",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -430,7 +436,8 @@
           "minutes": 12,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-venue-hour"
+          "repro": "aut-live-venue-hour",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -492,7 +499,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -554,7 +562,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -616,7 +625,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -678,7 +688,8 @@
           "seed": 12345,
           "minutes": 4,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -740,7 +751,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -802,7 +814,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -865,7 +878,8 @@
           "minutes": 20,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-crowd-view"
+          "repro": "aut-live-crowd-view",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -928,7 +942,8 @@
           "minutes": 8,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-save"
+          "repro": "aut-live-save",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -991,7 +1006,8 @@
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-pet"
+          "repro": "aut-live-pet",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1054,7 +1070,8 @@
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-interrupt"
+          "repro": "aut-live-interrupt",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1116,7 +1133,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1178,7 +1196,8 @@
           "seed": 12345,
           "minutes": 10,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1243,7 +1262,8 @@
           "noSamplers": true,
           "repro": "aut-live-crowd-view",
           "ab": "autliveguard",
-          "slice": 5
+          "slice": 5,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1309,7 +1329,8 @@
           "repro": "aut-live-crowd-view",
           "ab": "autliveguard",
           "slice": 5,
-          "abOnFirst": true
+          "abOnFirst": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1433,7 +1454,8 @@
           "seed": 12345,
           "minutes": 30,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1557,7 +1579,8 @@
           "seed": 12345,
           "minutes": 30,
           "fixesOn": "autshadow,autlive",
-          "noSamplers": true
+          "noSamplers": true,
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1620,7 +1643,8 @@
           "minutes": 14,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-save-reload"
+          "repro": "aut-live-save-reload",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1683,7 +1707,8 @@
           "minutes": 14,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-save-reload"
+          "repro": "aut-live-save-reload",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1746,7 +1771,8 @@
           "minutes": 14,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-save-reload"
+          "repro": "aut-live-save-reload",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1809,7 +1835,8 @@
           "minutes": 14,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-save-reload"
+          "repro": "aut-live-save-reload",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1872,7 +1899,8 @@
           "minutes": 14,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-save-reload"
+          "repro": "aut-live-save-reload",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
@@ -1935,7 +1963,8 @@
           "minutes": 14,
           "fixesOn": "autshadow,autlive",
           "noSamplers": true,
-          "repro": "aut-live-save-reload"
+          "repro": "aut-live-save-reload",
+          "fixesReport": "g8_"
         }
       },
       "gameArgs": [
