@@ -167,6 +167,16 @@ static class UnseenFbTest
         Check(cc.Count <= UrCCache.kMax, "C: bounded");
         Check(UrCore.HitPm(0, 0) == -1 && UrCore.HitPm(3, 1) == 750 && UrCore.HitPm(0, 4) == 0, "C hit rate per mille");
         Check(UrCore.GroupOk(true, 3, 3) && !UrCore.GroupOk(true, 3, 2) && !UrCore.GroupOk(false, 3, 3) && !UrCore.GroupOk(true, 0, 0), "groups: leader, all or none");
+        // nested-plan test per task (2026-10-31 fix: a global count made every plan nested while another task slept in its plan)
+        UrTaskDepth td = new UrTaskDepth();
+        td.Enter(1);                                   // task 1 plans, then sleeps (route job wait / D hold)
+        Check(td.Enter(2) == 1 && td.Depth(2) == 1, "depth: another task's plan meanwhile is not nested");
+        td.Exit(2);
+        Check(td.Enter(1) == 2 && td.Depth(1) == 2, "depth: a plan inside task 1's own plan (callback) is nested");
+        td.Exit(1); td.Exit(1);
+        Check(td.Depth(1) == 0 && td.Depth(2) == 0 && td.Tasks == 0, "depth: every exit balances, no leak");
+        td.Exit(3);
+        Check(td.Depth(3) == 0 && td.Tasks == 0, "depth: an exit without an enter is ignored");
         UrGhostLedger gl = new UrGhostLedger();
         Check(gl.Start(7) && !gl.Start(7) && gl.Live == 1, "ghost: one start per Sim");
         Check(gl.End(7) && !gl.End(7) && gl.Live == 0, "ghost: every start ends exactly once (the footprint re-insert)");
