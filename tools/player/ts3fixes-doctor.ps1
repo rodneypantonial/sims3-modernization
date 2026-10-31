@@ -107,6 +107,21 @@ foreach ($c in $cands) {
     }
   }
 }
+if ($games.Count -eq 0 -and -not $Yes) {
+  Write-Host ''
+  Write-Host 'Could not find your game folder. Paste the folder that contains TS3W.exe (for example D:\Games\The Sims 3\Game\Bin),'
+  $typed = Read-Host 'or press Enter to skip'
+  $typed = $typed.Trim('"', ' ')
+  if ($typed) {
+    foreach ($bin in (Join-Path $typed 'Game\Bin'), $typed) {
+      if ((Test-Path (Join-Path $bin 'TS3W.exe')) -or (Test-Path (Join-Path $bin 'TS3.exe'))) {
+        $games += if ((Split-Path $bin -Leaf) -eq 'Bin') { (Resolve-Path (Split-Path (Split-Path $bin -Parent) -Parent)).Path } else { (Resolve-Path $bin).Path }
+        break
+      }
+    }
+    if ($games.Count -eq 0) { Say "No TS3W.exe or TS3.exe in $typed" }
+  }
+}
 if ($games.Count -eq 0) { Say 'Game folder not found automatically. Run again with -GameDir "<your The Sims 3 folder>" to include it.'; Issue 'Game folder not found: ts3native.asi and copies inside the game folder were not checked.' }
 foreach ($g in $games) { Say "game folder: $g" }
 
@@ -174,7 +189,8 @@ foreach ($u in $userDirs) {
     $p = Join-Path $u.FullName $n
     if (Test-Path $p) { Say ("  {0} ({1:N0} KB)" -f $p, ((Get-Item $p).Length / 1KB)); $moves.Add($p) }
   }
-  if (Test-Path (Join-Path $u.FullName 'scriptCache.package')) { Issue 'scriptCache.package exists: it can keep an old ts3fixes running after an update. Clearing the caches is part of the fix.' }
+  $sc = Join-Path $u.FullName 'scriptCache.package'
+  if ((Test-Path $sc) -and (Get-Item $sc).Length -gt 0) { Issue 'scriptCache.package exists: it can keep an old ts3fixes running after an update. Clearing the caches is part of the fix.' }
 }
 
 Say ''
