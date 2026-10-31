@@ -38703,7 +38703,7 @@
           "args": {
             "lot": "farobj",
             "object": "Sculpture|Statue|Fountain|Painting|Art",
-            "interaction": "View|Sit|Admire|Swing|Read"
+            "interaction": "View|Admire|Swing"
           },
           "waitS": 30,
           "note": "fire: unseen own-task View plans (ViewObjects / ViewPlant RouteToPointRadialRange) far -> far2",
@@ -38981,7 +38981,7 @@
         "args": {
           "lot": "farobj",
           "object": "Sculpture|Statue|Fountain|Painting|Art",
-          "interaction": "View|Sit|Admire|Swing|Read"
+          "interaction": "View|Admire|Swing"
         },
         "waitS": 20,
         "note": "holds start (both ends unseen)"
@@ -39079,7 +39079,7 @@
           "args": {
             "lot": "farobj",
             "object": "Sculpture|Statue|Fountain|Painting|Art",
-            "interaction": "View|Sit|Admire|Swing|Read",
+            "interaction": "View|Admire|Swing",
             "look": true
           },
           "waitS": 40,
@@ -39178,7 +39178,7 @@
           "args": {
             "lot": "farobj",
             "object": "Sculpture|Statue|Fountain|Painting|Art",
-            "interaction": "View|Sit|Admire|Swing|Read"
+            "interaction": "View|Admire|Swing"
           },
           "waitS": 60,
           "note": "fire: starts in view, goal unseen",
@@ -45624,7 +45624,7 @@
           "args": {
             "lot": "farobj",
             "object": "Sculpture|Statue|Fountain|Painting|Art",
-            "interaction": "View|Sit|Admire|Swing|Read"
+            "interaction": "View|Admire|Swing"
           },
           "waitS": 30,
           "note": "fire: unseen own-task View plans (ViewObjects / ViewPlant RouteToPointRadialRange) far -> far2",
@@ -45665,7 +45665,7 @@
     "bug": "docs/202 §3.9 / docs/161 / docs/163: unseen Sims own 68-97% of route-plan time in >= 300 ms routing hitches; D (unseenfbpre) never acted because gate 332 refused every child-or-older route (EnablePlanningAsBoat is set on all of them with Island Paradise installed, kit run issue #135) and the exactness proofs (verdict fill, known colour, lot kind) refused the rest",
     "fix": "ts3fixes unseenroute (UnseenFallback.cs UfPre relaxed + UfSnap, docs/202 §3.9): an unseen townie's own followed plan to an unseen outdoor goal plans nothing: hold for the travel time (walk, or the fast-leg estimate when the route may drive / take the subway / hover train / a boat), place at the goal, short exact plan from there; snap-back mid-trip when the goal turns seen. Safety rules unchanged",
     "save": "Baseline-IP-Spring",
-    "note": "UNVERIFIED (static + selftest only, 2026-10-31): never run. Isla Paradiso (islands, water and boat planning on every adult route): 30 spawned Sims to the farthest community lot, then View on an outdoor object of a far2-ranked lot: unseen walks across the world, some to other islands (different flood colour + boat planning = planned normally, never failed fast).",
+    "note": "UNVERIFIED (static + selftest only, 2026-10-31): never run. Isla Paradiso (islands, water and boat planning on every adult route): 30 spawned Sims to the farthest community lot, then View on an outdoor object of a far2-ranked lot: unseen walks across the world, some to other islands (different flood colour + boat planning = planned normally, never failed fast). 2026-11-01 (docs/202 §3.9.7c): on Isla Paradiso crowd_do picked Sit on a dining chair at Port Pepper (Sit plans in PlanToUnusedPart, not a D follower: 2 acts in the 2026-10-31 run); D repros now offer View|Admire|Swing only, so crowd_do moves on to a lot with a viewable object.",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -45722,7 +45722,7 @@
           "args": {
             "lot": "farobj",
             "object": "Sculpture|Statue|Fountain|Painting|Art",
-            "interaction": "View|Sit|Admire|Swing|Read"
+            "interaction": "View|Admire|Swing"
           },
           "waitS": 30,
           "note": "fire: unseen own-task View plans (ViewObjects / ViewPlant RouteToPointRadialRange) far -> far2",
@@ -45820,7 +45820,7 @@
           "args": {
             "lot": "farobj",
             "object": "Sculpture|Statue|Fountain|Painting|Art",
-            "interaction": "View|Sit|Admire|Swing|Read"
+            "interaction": "View|Admire|Swing"
           },
           "waitS": 30,
           "note": "fire: unseen own-task View plans (ViewObjects / ViewPlant RouteToPointRadialRange) far -> far2",
