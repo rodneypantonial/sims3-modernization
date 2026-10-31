@@ -140,7 +140,12 @@ namespace Ts3Fixes
         static readonly int[] sLiveLogged = new int[64];
         static int sDryLogged, sDryUnequal, sDryNoCmpLogged;  // dry-sim-mis records; unequal searches (dry-diff sampling); dry-nocmp records
         static FieldInfo fInterrupted, fInspection, fBestScores;
-        static StopWatch sLiveSw;
+        static StopWatch sLiveSw, sLiveB14Sw;
+        // docs/124 §17.10 crowd cost guard (AutLiveCore.CostGuard; switch autliveguard, default kAutLiveGuard = on); acting only
+        static readonly AutLiveCore.CostGuard sGuard = new AutLiveCore.CostGuard();
+        static bool sGuardNative;  // ts3native answers the cost keys (Config 24 = 1)
+        static int sGuardLogged;
+        const int kGuardMinRefRuns = 3, kCWindows = 538, kCSkipWindows = 539, kCSkipped = 540, kCRatioPm = 541;
 
         static void LiveStat(int slot) { AutShadowNative.LiveStat(slot, 1); }
 
@@ -167,8 +172,18 @@ namespace Ts3Fixes
                 return;
             }
             if (sLiveSw == null) sLiveSw = StopWatch.Create(StopWatch.TickStyles.Microseconds);
+            if (sLiveB14Sw == null) sLiveB14Sw = StopWatch.Create(StopWatch.TickStyles.Microseconds);
+            sGuard.Reset();
+            sGuard.OffPm = Instantiator.kAutLiveGuardOffPm; sGuard.OnPm = Instantiator.kAutLiveGuardOnPm;
+            sGuard.MinSearches = Instantiator.kAutLiveGuardMinSearches; sGuard.MinFrames = Instantiator.kAutLiveGuardMinFrames;
+            sGuard.Hold = Instantiator.kAutLiveGuardHold;
+            sGuardNative = AutShadowNative.Config(24) == 1;
+            sGuardLogged = 0;
+            PatchCounters()[kCRatioPm] = -1;
             AppliedLog().Add("AutShadow: go-live Mode 3 (" + (sLiveDry ? "dry" : "acting") + ") TopN " + sLiveTopN + " Bands " + sLiveBands + " Margin "
-                + sLiveMargin + " MaxWait " + sLiveMaxWait + (sB14Ok ? "" : "; B14 hook missing: off") + (sLiveGuardOk ? "" : "; consumer path swapped: off"));
+                + sLiveMargin + " MaxWait " + sLiveMaxWait + "; cost guard " + (sLiveDry ? "n/a (dry)" : !sGuardNative ? "off (ts3native without cost keys)"
+                : "Off " + sGuard.OffPm + " On " + sGuard.OnPm + " MinSearches " + sGuard.MinSearches + " MinFrames " + sGuard.MinFrames + " Hold " + sGuard.Hold)
+                + (sB14Ok ? "" : "; B14 hook missing: off") + (sLiveGuardOk ? "" : "; consumer path swapped: off"));
         }
 
         // 1 = consume, -1 = Mode 3 with autlive off (the game's search, no request), 0 = not Mode 3 (shadow modes as before)
@@ -298,6 +313,7 @@ namespace Ts3Fixes
         {
             if (!LiveEligible(a)) return h.MetaOrig(c);
             LiveStat(kSEligible);
+            if (!GuardAllow()) return h.MetaOrig(c);
             LiveSearch L = null;
             try
             {
@@ -306,6 +322,7 @@ namespace Ts3Fixes
             }
             catch (Exception e) { PatchCounters()[121]++; AutNote("go-live request: " + e.Message); }
             if (L == null) { LiveStat(kSNotPosted); return h.MetaOrig(c); }
+            double share = 0;  // guard: consumed share of the allow-listed pairs (0 = dropped)
             LiveStat(kSPosted);
             int waited = 0;
             while (true)
@@ -316,7 +333,7 @@ namespace Ts3Fixes
                 if ((bool)fInterrupted.GetValue(a)) { fInterrupted.SetValue(a, false); LiveAbandon(L); LiveStat(kSInterrupted); return 1; }
                 if (a.Actor == null || a.Actor.HasBeenDestroyed) { LiveAbandon(L); LiveStat(kSDestroyed); return 2; }
                 if (L.Ready) break;
-                if (waited >= sLiveMaxWait) { LiveAbandon(L); LiveDrop(L, kSDropWait); AutShadowNative.LiveStat(kSWaitTicks, waited); return h.MetaOrig(c); }
+                if (waited >= sLiveMaxWait) { LiveAbandon(L); LiveDrop(L, kSDropWait); AutShadowNative.LiveStat(kSWaitTicks, waited); sGuard.Add(0, 0); return h.MetaOrig(c); }
             }
             AutShadowNative.LiveStat(kSWaitTicks, waited);
             uint us = 0;
@@ -325,7 +342,7 @@ namespace Ts3Fixes
             try { why = LiveCheck(L, a); if (why == 0) LiveSelect(L); }
             catch (Exception e) { why = kSDropOther; PatchCounters()[121]++; AutNote("go-live check: " + e.Message); }
             us += sLiveSw.GetElapsedTime();
-            if (why != 0) { LiveDrop(L, why); LiveRelease(L); AutShadowNative.LiveStat(kSApplyUs, (int)us); return h.MetaOrig(c); }
+            if (why != 0) { LiveDrop(L, why); LiveRelease(L); AutShadowNative.LiveStat(kSApplyUs, (int)us); sGuard.Add(us, 0); return h.MetaOrig(c); }
             BestScores bs = (BestScores)fBestScores.GetValue(a);
             AutLiveCore.Heap before = L.Dry ? Snapshot(L, bs) : null;
             L.ResumeFrame = AutShadowNative.Config(19);
@@ -353,6 +370,7 @@ namespace Ts3Fixes
             finally
             {
                 if (sLiveCur == L) sLiveCur = null;
+                if (!dry) share = ConsumedShare(L);
                 LiveRelease(L);
             }
             LiveStat(dry ? kSDryRuns : kSConsumed);
@@ -365,7 +383,39 @@ namespace Ts3Fixes
                         + (exc == null ? "" : JsonEsc(exc.Length > 300 ? exc.Substring(0, 300) : exc)) + "\"}");
             }
             AutShadowNative.LiveStat(kSApplyUs, (int)us);
+            if (!dry) sGuard.Add(us, share);
             return r;
+        }
+
+        // docs/124 §17.10: false = skip this eligible search (no post: the game's B13). Measures in both switch states; skips
+        // only with autliveguard on. Dry (G7) and a ts3native without the cost keys: always post.
+        static bool GuardAllow()
+        {
+            if (sLiveDry || !sGuardNative) return true;
+            int[] k = PatchCounters();
+            bool act = ShortcutOn("autliveguard");
+            int now = AutShadowNative.Config(19);
+            if (!sGuard.Allow(now, act)) { k[kCSkipped]++; return false; }
+            int refRuns = AutShadowNative.Config(30);
+            double refPer = refRuns >= kGuardMinRefRuns ? (uint)AutShadowNative.Config(29) / (double)refRuns : 0;
+            int r = sGuard.Tick(now, AutShadowNative.Config(25), AutShadowNative.Config(27), AutShadowNative.Config(28), refPer, act);
+            if (r == 0) return true;
+            k[kCWindows]++; k[kCRatioPm] = sGuard.LastPm;
+            if (r == 1) return true;
+            k[kCSkipWindows]++; k[kCSkipped]++;
+            if (sGuardLogged++ < kLiveMaxLogPerReason)
+                AutShadowNative.Log("{\"t\":\"live-guard\",\"pm\":" + sGuard.LastPm + ",\"holdFrames\":" + (sGuard.Until - now) + ",\"frame\":" + now + "}");
+            return false;
+        }
+
+        // the share of the request's allow-listed pairs whose object the B14 hook consumed (the game did not score them itself;
+        // band pairs it re-scored are in the consumer time)
+        static double ConsumedShare(LiveSearch L)
+        {
+            int all = 0, used = 0;
+            for (int p = 0; p < L.Pairs; p++)
+                if (L.Def[p] >= 0) { all++; if (L.Consumed[L.PairObj[p]]) used++; }
+            return all > 0 ? used / (double)all : 0;
         }
 
         static void LiveDrop(LiveSearch L, int why)
@@ -433,6 +483,7 @@ namespace Ts3Fixes
             for (int p = L.Start[o]; p < L.Start[o + 1]; p++)
                 if (L.Def[p] >= 0 && L.Code[p] == AutShadowCore.kPass) L.Eligible[p] = true;
             if (L.Dry) { h.B14Orig(m, c); return; }  // the game scores every ad; the C2 hook records what consume would have sent
+            sLiveB14Sw.Restart();
             for (int p = L.Start[o]; p < L.Start[o + 1]; p++)
             {
                 InteractionObjectPair iop = L.Pair[p];
@@ -441,6 +492,7 @@ namespace Ts3Fixes
                 else if (L.Code[p] == AutShadowCore.kFiltered) { LiveStat(kSPairsFilterDiff); a.CalculateScoreAndAddToCandidates(iop); }
                 else if (L.Sel[p]) { L.Sent[p] = true; LiveStat(kSPairsBand1); a.CalculateScoreAndAddToCandidates(iop); }
             }
+            sGuard.CostUs += sLiveB14Sw.GetElapsedTime();  // the band-1 / off-list C1 calls: a consume cost outside kSApplyUs
         }
 
         // B14's own commodity filter (the same as the worker driver's ScorePair)

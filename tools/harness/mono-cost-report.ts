@@ -187,7 +187,7 @@ export function costLines(i: Input): string[] {
       }
     }
     if (as.version >= 15 && as.satbMode) L.push(...satbLines(N, secs));
-    if (as.version >= 20 && as.alOn) L.push(...liveLines(N, secs));
+    if (as.version >= 20 && as.alOn) L.push(...liveLines(N, secs, i.fix));
     // docs/122 §14.18 go-live estimate [inferred]: the scoring a worker would take off the sim (reference us per request x
     // every B13 call x the answered share) minus what it costs the sim (one shared cut per frame with a B13 call, guard thunks)
     const calls13 = d(N, 'autshadow', 'metaCalls'), ticks13 = d(N, 'autshadow', 'metaTicks'), breq = d(N, 'autshadow', 'batchReqs'), refUs = d(N, 'autshadow', 'refUs');
@@ -259,7 +259,7 @@ export const AL = { eligible: 0, posted: 1, consumed: 2, dry: 3, notPosted: 4, w
   verifyRuns: 47, verifyTop1: 48, verifyTop10: 49, filterDiff: 50, other: 51, dryOffList: 52, dryMissOther: 53, c2Rehomed: 54, dryTop1Tie: 55,
   // Dry=1 only: AutLive.cs kSDryNoCmp / kSDryExtra reuse the acting-only slots consumed / band1 (al[] is 56 fixed in autshadow v20)
   dryNoCmp: 2, dryExtra: 23 } as const;
-export function liveLines(N: Input['native'], secs: number): string[] {
+export function liveLines(N: Input['native'], secs: number, fix?: Input['fix']): string[] {
   const al = d1(N, 'al'), as = N?.after?.autshadow;
   if (!al) return ['- go-live: n/a (no al counters)'];
   const v = (k: keyof typeof AL) => al[AL[k]] ?? 0, pc = (x: number, y: number) => y > 0 ? `${(x * 100 / y).toFixed(1)}%` : NA;
@@ -281,6 +281,16 @@ export function liveLines(N: Input['native'], secs: number): string[] {
       `${v('bandPairs')}, off-list ${v('offList')}, worker-filtered ${v('filterDiff')} (candidates ${v('candidates')}, ${used ? f1(v('candidates') / used) : NA} a search); ` +
       `bands fired: 2 ${v('band2')}, 3 ${v('band3')}, full ${v('bandFull')} (count rule ${v('whyCount')}, margin rule ${v('whyMargin')}); drift per search ` +
       `0: ${dr[0]}, <1%: ${dr[1]}, <5%: ${dr[2]}, <20%: ${dr[3]}, more: ${dr[4]}`];
+  // docs/124 §17.10 cost guard (ts3fixes 538-541, acting only): windows, skips, the last window's cost per mille of the scoring
+  // saved (a gauge: the after value, not a delta). Absent on a ts3fixes before the guard.
+  const gw = fix?.autliveguard_windows;
+  if (!dry && gw && typeof gw.after === 'number') {
+    const dv = (k: string) => { const c = fix?.[k]; return typeof c?.after === 'number' ? c.after - (c.before ?? 0) : 0; };
+    const pm = fix?.autliveguard_ratio_pm?.after, sk = dv('autliveguard_skipped');
+    L.push(`- go-live cost guard [measured]: ${dv('autliveguard_windows')} windows, ${dv('autliveguard_skipwindows')} skip windows, ` +
+      `${sk} eligible searches skipped (${pc(sk, v('eligible'))} of eligible); last window cost = ` +
+      `${typeof pm !== 'number' || pm < 0 ? 'n/a (no reference yet)' : `${pm} per mille of the scoring saved (${pm > 1000 ? 'above' : 'at or below'} break-even)`}`);
+  }
   if (dry) {
     // compared = dry searches minus those whose compare never ran (game B13 returned interrupted/destroyed, compare exception)
     const n = v('dry') - v('dryNoCmp'), causes = v('dryMissStale') + v('dryMissBand') + v('dryMissOther') + v('dryExtra');
@@ -509,6 +519,14 @@ function selfCheck() {
     Object.assign(al1, { [AL.dryNoCmp]: 0, [AL.dryExtra]: 0, [AL.dryMissBand]: 0, [AL.dryTop10]: 70, [AL.dryTop1]: 70 });
     assert.match(liveLines(nat, 600).join('\n'), /lacks 0; 10 unequal with no counted cause/);
     assert.match(liveLines({ after: { autshadow: { version: 20 } } }, 600).join(''), /go-live: n\/a/);
+    // §17.10 cost guard line: acting only, deltas for windows/skips/skipped, the ratio gauge as is
+    const act = { before: { autshadow: { version: 20, alOn: 1, al: al0 } }, after: { autshadow: { version: 20, alOn: 1, al: al1 } } };
+    const gfix = { autliveguard_windows: { before: 2, after: 12 }, autliveguard_skipwindows: { before: 0, after: 3 },
+      autliveguard_skipped: { before: 0, after: 25 }, autliveguard_ratio_pm: { before: -1, after: 1250 } };
+    assert.match(liveLines(act, 600, gfix).join('\n'), /go-live cost guard \[measured\]: 10 windows, 3 skip windows, 25 eligible searches skipped \(25\.0% of eligible\); last window cost = 1250 per mille of the scoring saved \(above break-even\)/);
+    assert.match(liveLines(act, 600, { ...gfix, autliveguard_ratio_pm: { after: -1 } }).join('\n'), /last window cost = n\/a \(no reference yet\)/);
+    assert.doesNotMatch(liveLines(act, 600).join('\n'), /cost guard/);
+    assert.doesNotMatch(liveLines(nat, 600, gfix).join('\n'), /cost guard/);
   }
   // absent counters print n/a, never a number; no worker = no stop-rule line
   const bare = costLines({ tag: 'x', minutes: 10, budgetWhy: 'no x-<secs>-seconds.csv' }).join('\n');

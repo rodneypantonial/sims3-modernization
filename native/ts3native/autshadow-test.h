@@ -390,6 +390,8 @@ static void TestAutShadowRun() {
     // ICs register at the first Simulate entry; Begin refuses until the methods are set
     AsSimEnter();
     assert(g_t5Ics == 31 && k.icRegistered == 31 && AsIcVersion() == 10 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
+    // docs/124 §17.10 cost-guard keys: marker, then the counters as they stand
+    assert(AsIcConfig(24) == 1 && AsIcConfig(25) == k.cutUs && AsIcConfig(26) == k.cuts && AsIcConfig(29) == k.refUs && AsIcConfig(30) == k.refRuns);
     assert(!AsIcBegin());
     AsIcSetMethods((void*)1, (void*)2, (void*)3);
     const DWORD emptyStr[4] = {0x51, 0, 0, 0};
