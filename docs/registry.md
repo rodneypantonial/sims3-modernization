@@ -115,7 +115,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 534-537 | `AutOffload.cs` (`fixes-534`, docs/206 §15), `autofftick` | Mode R tick item: 534 items, 535 A0 (worker read the cut's tick), 536 A2 (`off-tick` record), 537 unfinished / not compared; agent `autoff_tick_*`; array `new int[538]` |
 | 534-537 | reserved (satb7, `fixes-534`) | docs/206 §15 autofftick: Mode R tick item: items, A0, A2, aborted/unfinished |
 | 538-541 | `AutLive.cs` (`fixes-538`, docs/124 §17.10), `autliveguard` | go-live cost guard: 538 windows closed (`autliveguard_windows`), 539 skip windows (`_skipwindows`), 540 eligible searches skipped (`_skipped`), 541 last window's cost per mille of the scoring saved (`_ratio_pm`, a gauge; -1 = no reference yet); array `new int[542]` |
-| **542+** | next free | reserve here  |
+| 542-549 | reserved (ghost-walk, `fixes-542`) | docs/202 §3.8 D-ghost: ghosts started, finished, snapped by camera, no handoff point, refused route shape, last leg failed, physical steps, longest ghost sim-min |
+| **550+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
