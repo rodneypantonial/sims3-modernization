@@ -177,6 +177,11 @@ static class UnseenFbTest
         Check(td.Depth(1) == 0 && td.Depth(2) == 0 && td.Tasks == 0, "depth: every exit balances, no leak");
         td.Exit(3);
         Check(td.Depth(3) == 0 && td.Tasks == 0, "depth: an exit without an enter is ignored");
+        Check(!UrCore.DoorRefuses(false, true, false) && !UrCore.DoorRefuses(false, false, true) && UrCore.DoorRefuses(true, false, false),
+            "relaxed lots: only a lock refuses (single-gender / one-way doors do not: sv-ur-car-loop beaches)");
+        Check(!UrCore.StartLotCounts(true) && UrCore.StartLotCounts(false), "relaxed lots: the start lot counts only indoors");
+        Check(UrCore.NearGoalAt(0) == 1f && UrCore.NearGoalAt(5) == 8f && UrCore.NearGoalAt(6) < 0f && UrCore.NearGoalAt(-1) < 0f,
+            "object goals: placement tried 1-8 m back towards the start (sv-ur-car-loop: View goals are inside the statue's footprint)");
         UrGhostLedger gl = new UrGhostLedger();
         Check(gl.Start(7) && !gl.Start(7) && gl.Live == 1, "ghost: one start per Sim");
         Check(gl.End(7) && !gl.End(7) && gl.Live == 0, "ghost: every start ends exactly once (the footprint re-insert)");

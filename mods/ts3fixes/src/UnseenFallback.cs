@@ -191,9 +191,60 @@ namespace Ts3Fixes
         }
         // docs/202 §3.9 relaxed: the street (world lot) or any lot but the active household's that passes the special-lot and
         // door rules (an outdoor goal needs no door, but a fenced yard's gate does)
-        static bool UfRelaxedLot(Lot lot)
+        // 2026-11-01 (docs/202 §3.9.7b): the relaxed goal needs no door at all (outdoor ground), so only a lock refuses its lot
+        // (Rodney: locked lots refuse); single-gender doors (beach changing rooms, gym and pool locker rooms) and one-way rooms
+        // refused every beach and park goal of sv-ur-car-loop. The start lot counts only when the Sim stands indoors (it may sit
+        // behind a lock); outdoors it walks off the lot as it walked on. null = ok, else the refusal reason (gate 334 detail).
+        static string UfRelaxedLotWhy(Lot lot, string side, bool check)
         {
-            return lot == null || lot.IsWorldLot || (lot != Household.ActiveHouseholdLot && UfLotOpen(lot));
+            if (!check || lot == null || lot.IsWorldLot) return null;
+            if (lot == Household.ActiveHouseholdLot) return side + ":household lot";
+            if (lot.IsApartmentLot) return side + ":apartment";
+            if (lot.BuildableShells.Length > 0) return side + ":shell";
+            if (!HouseboatOk(lot)) return side + ":houseboat";
+            if (lot.CommercialLotSubType == CommercialLotSubType.kEP10_Resort || lot.CommercialLotSubType == CommercialLotSubType.kEP10_Diving) return side + ":resort/diving";
+            return UfLotLocked(lot) ? side + ":locked door" : null;  // start side: asked only when the Sim stands indoors (UrCore.StartLotCounts)
+        }
+        static bool UfLotLocked(Lot lot)
+        {
+            long now = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
+            UfDoors e;
+            if (sUrLocks.TryGetValue(lot.LotId, out e) && e.At <= now && now - e.At < kUfDoorTicks) return !e.Open;
+            e.At = now;
+            e.Open = true;
+            foreach (CommonDoor d in lot.GetObjects<CommonDoor>())
+                if (d == null || UrCore.DoorRefuses(d.LockType != CommonDoor.tLock.Anybody, d is DoorSingleGender, d.OneWayRoomDestinationId != 0)) { e.Open = false; break; }
+            if (sUrLocks.Count >= 256) sUrLocks.Clear();
+            sUrLocks[lot.LotId] = e;
+            return !e.Open;
+        }
+        static readonly System.Collections.Generic.Dictionary<ulong, UfDoors> sUrLocks = new System.Collections.Generic.Dictionary<ulong, UfDoors>();
+
+        // relaxed refusal details "gate:reason" (AppDomain ts3fixes.unseenroute.rj, agent unseenroute_rj_detail; 64 keys): which
+        // rule keeps relaxed D from acting, so a failed run names it (2026-11-01: sv-ur-car-loop had only per-gate totals)
+        static int UrRj(int slot, string why)
+        {
+            var d = AppDomain.CurrentDomain.GetData("ts3fixes.unseenroute.rj") as System.Collections.Generic.Dictionary<string, int>;
+            if (d == null) { d = new System.Collections.Generic.Dictionary<string, int>(); AppDomain.CurrentDomain.SetData("ts3fixes.unseenroute.rj", d); }
+            string k = slot + ":" + (why ?? "?");
+            int n;
+            if (d.TryGetValue(k, out n) || d.Count < 64) d[k] = n + 1;
+            return UfRj(slot);
+        }
+        // why UfPreSim refused (only asked after a refusal)
+        static string UfPreSimWhy(Sim s, bool relaxed)
+        {
+            SimDescription d = s.SimDescription;
+            if (d == null) return "no description";
+            if (d.IsPet) return "pet";
+            if (!(relaxed ? d.ChildOrAbove : d.TeenOrAbove)) return "age";
+            if (!s.IsHuman) return "not human";
+            if (UfHeld(s)) return "held";
+            if (s.GetSituationOfType<Sims3.Gameplay.Situations.GroupingSituation>() != null) return "group";
+            Sims3.Gameplay.Interactions.InteractionInstance cur = s.CurrentInteraction;
+            if (cur == null) return "no interaction";
+            if (cur is Sims3.Gameplay.Socializing.SocialInteraction) return "social";
+            return "deny:" + cur.GetType().Name;
         }
         static bool UfLotOpen(Lot lot)
         {
@@ -628,18 +679,24 @@ namespace Ts3Fixes
                 Vector3 start = sim.Position;
                 float dist = (dest - start).Length();
                 if (dist < UfPreCore.kMinDistM) return UfRj(329);
-                if (!UfPreSim(sim, relaxed)) return UfRj(330);
+                if (!UfPreSim(sim, relaxed)) return relaxed ? UrRj(330, UfPreSimWhy(sim, true)) : UfRj(330);
                 if (!TownieUnseen(sim, null)) return UfRj(331);
                 if (UfCarOrBoat(relaxed)) return UfRj(332);
                 // goal in view: D-arrive skips only the hidden leg (§3.6)
                 if (!UfGoalUnseen(dest)) return ShortcutOn("unseenfbarrive") ? UfArrive(sim, start, dest, dist, out r) : 0;
                 if (!relaxed && !ShortcutOn("unseenfbpre")) return 0;
                 Lot goalLot = LotManager.GetLotAtPoint(dest);
-                if (goalLot == sim.LotCurrent && !(relaxed && UfOutdoorGround(start))) return UfRj(333);
-                if (relaxed ? !UfRelaxedLot(goalLot) || !UfRelaxedLot(sim.LotCurrent) : !UfPreLot(sim, goalLot)) return UfRj(334);
-                if (!UfOutdoorGround(dest)) return UfRj(335);
+                bool startOut = UfOutdoorGround(start);
+                if (goalLot == sim.LotCurrent && !(relaxed && startOut)) return relaxed ? UrRj(333, "start indoors") : UfRj(333);
+                if (relaxed)
+                {
+                    string lw = UfRelaxedLotWhy(goalLot, "goal", true) ?? UfRelaxedLotWhy(sim.LotCurrent, "start", UrCore.StartLotCounts(startOut));
+                    if (lw != null) return UrRj(334, lw);
+                }
+                else if (!UfPreLot(sim, goalLot)) return UfRj(334);
+                if (!UfOutdoorGround(dest)) return relaxed ? UrRj(335, "goal indoors or raised") : UfRj(335);
                 if (!UfFollows()) return UfRj(336);
-                if (!MayYield()) return UfRj(337);
+                if (!MayYield()) return relaxed ? UrRj(337, "no yield") : UfRj(337);
                 int same = UfSameComponent(sim, start, dest, goalLot);
                 if (same < 0 && !GetOption(RouteOption.EnableWaterPlanning) && !GetOption2(RouteOption2.EnablePlanningAsBoat))
                 {
@@ -651,7 +708,16 @@ namespace Ts3Fixes
                 RouteProfile prof = ProfileOf(sim);
                 Lot startLot = sim.LotCurrent;
                 if (same < 0 || (same == 0 && !relaxed)) { c[314]++; return UfRj(338); }
-                if (!prof.Ok || !IsPointRoutable(dest)) { c[314]++; return UfRj(339); }
+                // §3.9.7b (2026-11-01): a goal on an object (View on a statue or tree: RouteToPointRadialRange's original destination
+                // is the object's own position, inside its footprint) is not routable itself; relaxed places the Sim on the first
+                // routable outdoor point on the line back towards the start (1-8 m) and the short plan from there does the last
+                // metres. sv-ur-car-loop (unseenroute3): every View plan stopped here (339 +21, 314 +19 in the on arms, 0 acts).
+                Vector3 place = dest;
+                if (!prof.Ok || !(IsPointRoutable(dest) || (relaxed && UfNearGoal(dest, start, out place))))
+                {
+                    c[314]++;
+                    return relaxed ? UrRj(339, prof.Ok ? "goal unroutable, no spot near" : "no route profile") : UfRj(339);
+                }
                 bool? gv = goalLot != null && !goalLot.IsWorldLot ? UfVerdict(sim, goalLot, prof, dest) : true;
                 bool? sv = startLot != null && !startLot.IsWorldLot ? UfVerdict(sim, startLot, prof, start) : true;
                 if (gv == false || sv == false) { c[314]++; return 0; }
@@ -676,7 +742,7 @@ namespace Ts3Fixes
                 try { held = UfHold(sim, dest, minutes); }
                 finally { if (ghost) UrGhostEnd(sim); }  // every exit: off the native set first, then the footprint back once
                 // after the hold, right before the move: the Sim and the goal still unseen (same tick), the goal still free ground
-                if (!held || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(dest) || !IsPointRoutable(dest))
+                if (!held || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(dest) || !IsPointRoutable(place))
                 {
                     c[316]++;
                     if (relaxed && sUfHoldWhy == "time up" && !UfGoalUnseen(dest)) sUfHoldWhy = "seen or moved";  // the goal turned seen at the last check
@@ -696,10 +762,10 @@ namespace Ts3Fixes
                 Vector3 fwd = dest - start;
                 fwd.y = 0f;
                 fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;
-                PlaceSim(sim, dest, fwd, "unseenfbpre route goal");
+                PlaceSim(sim, place, fwd, "unseenfbpre route goal");
                 if (relaxed)
                 {
-                    UfMoveGroup(sim, dest, fwd);
+                    UfMoveGroup(sim, place, fwd);
                     if (sUrPlaced.Count >= 256) sUrPlaced.Clear();
                     sUrPlaced[sim.ObjectId.Value] = true;  // §3.9.7 (D): checked when it is seen and plans again
                 }
@@ -765,6 +831,26 @@ namespace Ts3Fixes
                 PlaceSim(sim, e, sim.ForwardVector, "unseenroute repair");
                 c[656]++;
                 ShortcutLog(sim.FullName + " => repair (unseenroute, unreachable spot on " + lot.Name + ")");
+            }
+
+            // §3.9.7b: the first routable outdoor point 1-8 m from an unroutable goal, on the line towards the start
+            bool UfNearGoal(Vector3 dest, Vector3 start, out Vector3 p)
+            {
+                p = dest;
+                Vector3 dir = start - dest;
+                dir.y = 0f;
+                float len = dir.Length();
+                if (len < 0.01f) return false;
+                dir = dir / len;
+                for (int i = 0; ; i++)
+                {
+                    float d = UrCore.NearGoalAt(i);
+                    if (d < 0f) break;
+                    Vector3 q = dest + dir * d;
+                    q.y = World.GetTerrainHeight(q.x, q.z);
+                    if (IsPointRoutable(q) && UfOutdoorGround(q)) { p = q; return true; }
+                }
+                return false;
             }
 
             bool UfCarOrBoat(bool relaxed)

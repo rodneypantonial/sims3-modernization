@@ -236,6 +236,15 @@ namespace Ts3Fixes
         // C hit rate per mille (agent: unseenroute_c_hit_pm); -1 = nothing asked yet
         public static int HitPm(int hits, int learns) { int n = hits + learns; return n <= 0 ? -1 : (int)((long)hits * 1000 / n); }
 
+        // §3.9.7b relaxed lot rules (2026-11-01): an outdoor goal needs no door, so only a lock refuses a lot; single-gender and
+        // one-way doors do not (they refused every beach / park goal of sv-ur-car-loop). The start lot counts only when the Sim
+        // stands indoors.
+        public static bool DoorRefuses(bool locked, bool singleGender, bool oneWay) { return locked; }
+        public static bool StartLotCounts(bool startOutdoor) { return !startOutdoor; }
+        // §3.9.7b placement near an unroutable (object) goal: distances tried back towards the start; < 0 = no more
+        static readonly float[] kNearGoalM = { 1f, 2f, 3f, 4f, 6f, 8f };
+        public static float NearGoalAt(int i) { return i >= 0 && i < kNearGoalM.Length ? kNearGoalM[i] : -1f; }
+
         // §3.9.6 groups move together: only the leader's plan acts, and only when every member is unseen and relaxed
         public static bool GroupOk(bool isLeader, int members, int membersOk) { return isLeader && members > 0 && membersOk == members; }
     }
