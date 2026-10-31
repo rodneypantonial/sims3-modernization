@@ -213,6 +213,9 @@ namespace Ts3Fixes
             if (mb != null) return mb.IsGenericMethod || mb.IsGenericMethodDefinition ? null : mi.DeclaringType.FullName + "::" + mb.Name + ParamsKey(mb);
             return m is FieldInfo ? mi.DeclaringType.FullName + "::" + mi.Name : null;
         }
+        // Fixes.Patch records each target's name before it swaps the MonoMethod header (klass and signature become the hook's,
+        // so ResolveMember on a caller's token names the hook; rain-h11 2026-10-31: 15 closure callers of our hooks mismatched).
+        public static readonly System.Collections.Generic.Dictionary<IntPtr, string> SwapNames = new System.Collections.Generic.Dictionary<IntPtr, string>();
         public static string ResolveName(Module mod, int tok)
         {
             try
@@ -221,7 +224,12 @@ namespace Ts3Fixes
                 {
                     case 0x70: return mod.ResolveString(tok);
                     case 0x01: case 0x02: return MemberName(mod.ResolveType(tok));
-                    case 0x04: case 0x06: case 0x0A: return MemberName(mod.ResolveMember(tok));
+                    case 0x04: case 0x06: case 0x0A:
+                        MemberInfo mi = mod.ResolveMember(tok);
+                        // a header-swapped callee (Fixes.Patch) reads as its hook class: name it as before the swap
+                        string sw;
+                        if (mi is MethodBase && SwapNames.TryGetValue(((MethodBase)mi).MethodHandle.Value, out sw)) return sw;
+                        return MemberName(mi);
                 }
             }
             catch (Exception) { }
@@ -229,6 +237,11 @@ namespace Ts3Fixes
         }
         // The runtime side: body from reflection, names through a per-module cache (shared callees resolve once).
         public static ulong MethodIlHash(string key, MethodBase m, System.Collections.Generic.Dictionary<Module, System.Collections.Generic.Dictionary<int, string>> cache)
+        {
+            return MethodIlHash(key, m, cache, null);
+        }
+        // trace: "token name" per token operand (G-M6 triage; tools/autshadow-il-hashes.ts ILH_TRACE prints the same)
+        public static ulong MethodIlHash(string key, MethodBase m, System.Collections.Generic.Dictionary<Module, System.Collections.Generic.Dictionary<int, string>> cache, System.Collections.Generic.List<string> trace)
         {
             MethodBody b = m.GetMethodBody();
             if (b == null) return IlHash(key, null, null, null, null);
@@ -250,6 +263,7 @@ namespace Ts3Fixes
             {
                 string s;
                 if (!names.TryGetValue(tok, out s)) names[tok] = s = ResolveName(mod, tok);
+                if (trace != null) trace.Add(tok.ToString("x8") + " " + (s ?? "-"));
                 return s;
             });
         }

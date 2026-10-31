@@ -593,9 +593,11 @@ namespace Ts3Fixes
             List<Assembly> asms = new List<Assembly>();
             foreach (string n in kGameModules) { Assembly a = GameAssembly(n); if (a != null) asms.Add(a); }
             Dictionary<string, MethodBase> got = AutShadowCore.Resolve(asms.ToArray(), AutShadowLists.Methods);
-            int foreign = 0, hashed = 0, ilBad = 0;
+            int foreign = 0, hashed = 0, ilBad = 0, knownBad = 0;
             long ilUs = 0;
             Dictionary<Module, Dictionary<int, string>> names = new Dictionary<Module, Dictionary<int, string>>();
+            Dictionary<string, bool> known = new Dictionary<string, bool>();
+            foreach (string raw in AutShadowIlHashes.KnownMvids) known[AutShadowCore.GuidNFromRaw(raw)] = true;
             foreach (KeyValuePair<string, MethodBase> e in got)
             {
                 if (!L3Ok(e.Value))
@@ -612,12 +614,26 @@ namespace Ts3Fixes
                 catch (Exception) { ok = false; }
                 ilUs += (long)sw.GetElapsedTime() - t0;
                 hashed++;
-                if (!ok && ilBad++ < 10)
-                {
-                    Assembly a = e.Value.DeclaringType.Assembly;
-                    AppliedLog().Add("AutShadow: mod guard G-M6: " + e.Key + " in " + a.GetName().Name + " (MVID " + Mvid(a) + ") differs from every checked build (IL hash "
-                        + h.ToString("x16") + "): all definitions skipped");
-                }
+                if (ok) continue;
+                Assembly a = e.Value.DeclaringType.Assembly;
+                string mv = Mvid(a);
+                if (known.ContainsKey(mv)) knownBad++;
+                if (ilBad++ >= 10) continue;
+                AppliedLog().Add("AutShadow: mod guard G-M6: " + e.Key + " in " + a.GetName().Name + " (MVID " + mv + ") differs from every checked build (IL hash "
+                    + h.ToString("x16") + ")");
+                if (ilBad > 3 && !ShortcutOn("gm6trace")) continue;
+                // token names as the runtime sees them; compare with ILH_TRACE=<key> node tools/autshadow-il-hashes.ts --one <dir>
+                List<string> tr = new List<string>();
+                try { AutShadowCore.MethodIlHash(e.Key, e.Value, new Dictionary<Module, Dictionary<int, string>>(), tr); } catch (Exception x) { tr.Add("threw " + x.Message); }
+                AppliedLog().Add("AutShadow: G-M6 trace " + e.Key + ": " + string.Join("; ", tr.ToArray()));
+            }
+            // many mismatches on modules whose MVID a checked build has = our hash disagrees with the runtime, not a mod change
+            bool fault = knownBad > 3;
+            if (fault)
+            {
+                c[605]++;
+                AppliedLog().Add("AutShadow: G-M6 GUARD FAULT: " + knownBad + " closure methods on checked-build MVIDs hash differently (hash/runtime disagreement, not a mod): "
+                    + "IL check ignored this load, MVID + L3 guards only; report it");
             }
             sw.Stop();
             c[123] = got.Count; c[124] = (int)sw.GetElapsedTime(); c[125] = foreign;
@@ -625,7 +641,8 @@ namespace Ts3Fixes
             sw.Dispose();
             if (got.Count != AutShadowLists.Methods.Length)
                 AppliedLog().Add("AutShadow: G-M4 sweep: " + got.Count + " of " + AutShadowLists.Methods.Length + " closure methods found (rest not in these assemblies)");
-            return foreign == 0 && ilBad == 0;
+            if (fault ? ilBad > knownBad : ilBad > 0) AppliedLog().Add("AutShadow: mod guard G-M6: " + ilBad + " closure methods not from a checked build" + (fault ? " (" + (ilBad - knownBad) + " on unknown MVIDs)" : "") + ": all definitions skipped this load");
+            return foreign == 0 && (fault ? ilBad == knownBad : ilBad == 0);
         }
 
         // G-M5 (docs/128 §5): types from assemblies that are not game modules (and not ts3fixes: our hook holders are never

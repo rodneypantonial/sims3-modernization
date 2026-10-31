@@ -9,7 +9,9 @@
 //     default builds: EA (game-copy/assemblies) and simler90 UPDATE242 (game-copy/simler90-242/dll SGS + SGO over EA);
 //     --set adds a build = the given DLLs over EA's (mod copies of game assemblies: extract with tools/extract-assemblies.ts).
 //     --check: compare with the committed file instead of writing it (exit 1 when they differ).
-//     NRaas ErrorTrap ScriptCore (VersionStamp 100, 2026-10-31): 0 new hashes over EA, so not a default build.
+//     NRaas ErrorTrap ScriptCore: game-copy/errortrap/ScriptCore.dll (extract-assemblies from NRaas_ErrorTrap.package); 0 new
+//     hashes over EA, but its MVID goes into KnownMvids (guard-fault rule).
+//     ILH_TRACE=<key prefix> with --one <dir>: token names on stderr (compare with the game's "G-M6 trace" lines).
 //   node tools/autshadow-il-hashes.ts --hash-file <x.dll|exe> <key>...   hashes of methods of one file (selftest e2e)
 //   node tools/autshadow-il-hashes.ts --self-check
 import { execFileSync } from 'node:child_process';
@@ -66,7 +68,7 @@ export function ilHash(key: string, il: Buffer | null, eh: number[], ehCatch: (s
 }
 
 // ---------- names from metadata (AutShadowCore.MemberName / ResolveName) ----------
-async function hashMethods(dir: string, keys: string[]): Promise<{ hashes: Record<string, string>; missing: string[]; stubs: string[] }> {
+async function hashMethods(dir: string, keys: string[]): Promise<{ hashes: Record<string, string>; missing: string[]; stubs: string[]; mvids: string[] }> {
   const cg = await import('./managed-callgraph.ts');
   const skipped: string[] = [];
   const { asms, baseOf } = cg.typeModel(dir, skipped);
@@ -120,11 +122,13 @@ async function hashMethods(dir: string, keys: string[]): Promise<{ hashes: Recor
     return null;
   }
   const VA = (a: Asm, r: number) => { for (const s of a.sections) if (r >= s.va && r < s.va + s.size) return r - s.va + s.raw; throw new Error(`${a.name}: rva 0x${r.toString(16)}`); };
+  // ILH_TRACE=<key prefix>: token names on stderr, to compare with the game's "AutShadow: G-M6 trace" lines
+  const trace = (key: string, t: number, n: string | null) => { if (process.env.ILH_TRACE != null && key.startsWith(process.env.ILH_TRACE)) console.error(`iltrace ${key} ${t.toString(16).padStart(8, '0')} ${n ?? '-'}`); return n; };
   function hashOne(key: string, m: Method): bigint {
     const a = m.asm, b = a.buf;
     if (!m.rva || m.impl & 0x1003 || m.flags & 0x2400) return ilHash(key, null, [], [], () => null);
     const p = VA(a, m.rva);
-    if ((b[p] & 3) === 2) return ilHash(key, b.subarray(p + 1, p + 1 + (b[p] >> 2)), [], [], (t) => tokName(a, t));
+    if ((b[p] & 3) === 2) return ilHash(key, b.subarray(p + 1, p + 1 + (b[p] >> 2)), [], [], (t) => trace(key, t, tokName(a, t)));
     const flags = b.readUInt16LE(p), code = p + (flags >> 12) * 4, size = b.readUInt32LE(p + 4);
     const eh: number[] = [], ehCatch: (string | null)[] = [];
     if (flags & 0x08) {
@@ -141,14 +145,14 @@ async function hashMethods(dir: string, keys: string[]): Promise<{ hashes: Recor
         q = (q + len + 3) & ~3;
       }
     }
-    return ilHash(key, b.subarray(code, code + size), eh, ehCatch, (t) => tokName(a, t));
+    return ilHash(key, b.subarray(code, code + size), eh, ehCatch, (t) => trace(key, t, tokName(a, t)));
   }
   const byKey = new Map<string, Method>();
   const ordered = [...asms].sort((x, y) => (ORDER.indexOf(x.name) + 1 || 99) - (ORDER.indexOf(y.name) + 1 || 99));
   for (const a of ordered) for (const m of a.methods) if (m && !byKey.has(m.id)) byKey.set(m.id, m);
   const hashes: Record<string, string> = {}, missing: string[] = [];
   for (const k of keys) { const m = byKey.get(k); if (m) hashes[k] = hashOne(k, m).toString(16).padStart(16, '0'); else missing.push(k); }
-  return { hashes, missing, stubs: [...stubs] };
+  return { hashes, missing, stubs: [...stubs], mvids: asms.filter((a) => ORDER.includes(a.name)).map((a) => a.mvid) };
 }
 
 // ---------- main ----------
@@ -158,7 +162,7 @@ const listKeys = () => {
   return [...src.slice(src.indexOf('Methods = {'), src.indexOf('Slots = {')).matchAll(/"([^"]*)"/g)].map((m) => m[1]);
 };
 // One build per child process: managed-callgraph keeps one global type model.
-function runBuild(label: string, overlay: string[]): { label: string; hashes: Record<string, string>; missing: string[]; stubs: string[] } {
+function runBuild(label: string, overlay: string[]): { label: string; hashes: Record<string, string>; missing: string[]; stubs: string[]; mvids: string[] } {
   const dir = mkdtempSync(join(tmpdir(), 'ilh-'));
   try {
     for (const f of readdirSync(EA).filter((n) => n.endsWith('.dll'))) copyFileSync(join(EA, f), join(dir, f));
@@ -194,12 +198,14 @@ if (argv[0] === '--one') {
   const keys = listKeys();
   const builds: [string, string[]][] = [['EA Steam 1.67', []]];
   if (existsSync(join(SIMLER, 'Sims3GameplaySystems.dll'))) builds.push(['simler90 Gameplay Core Mod UPDATE242 (Steam)', ['Sims3GameplaySystems.dll', 'Sims3GameplayObjects.dll'].map((f) => join(SIMLER, f))]);
+  if (existsSync(join(ROOT, 'game-copy/errortrap/ScriptCore.dll'))) builds.push(['NRaas ErrorTrap ScriptCore (VersionStamp 100)', [join(ROOT, 'game-copy/errortrap/ScriptCore.dll')]]);
   for (let i = 0; i < argv.length; i++) if (argv[i] === '--set') { const [l, fs] = argv[++i].split('='); builds.push([l, fs.split(',')]); }
-  const all = new Set<string>(), lines: string[] = [];
+  const all = new Set<string>(), mvids = new Set<string>(), lines: string[] = [];
   for (const [label, overlay] of builds) {
     const r = runBuild(label, overlay);
     const before = all.size;
     for (const h of Object.values(r.hashes)) all.add(h);
+    for (const m of r.mvids) mvids.add(m);
     lines.push(`${label}: ${Object.keys(r.hashes).length} of ${keys.length} methods, ${all.size - before} new hashes`);
     if (r.missing.length) lines.push(`  missing: ${r.missing.length} (${r.missing.slice(0, 3).join('; ')})`);
     if (r.stubs.length) lines.push(`  unresolved refs to known types: ${r.stubs.length} (${r.stubs.slice(0, 3).join('; ')})`);
@@ -217,6 +223,10 @@ namespace Ts3Fixes
         // AutShadowCore.IlHash of every AutShadowLists.Methods entry per build, sorted (Array.BinarySearch)
         public static readonly ulong[] Known = {
 ${body.join('\n')}
+        };
+        // module MVIDs of those builds (raw metadata hex): > 3 misses on these = G-M6 guard fault (our hash), not a mod
+        public static readonly string[] KnownMvids = {
+${[...mvids].sort().map((m) => `            "${m}",`).join('\n')}
         };
     }
 }
