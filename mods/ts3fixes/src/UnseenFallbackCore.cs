@@ -215,6 +215,29 @@ namespace Ts3Fixes
         }
     }
 
+    // docs/202 §3.9.9 per-event timestamps (unseenroute7): one log line per act / ghost start / ghost exit / placement / sweep
+    // check, at most kMax per kind in a kWindowMs window (the rest are counted, not logged), so a hitch can be matched to an action
+    public sealed class UrEvLog
+    {
+        public const int kMax = 6, kWindowMs = 1000;
+        readonly System.Collections.Generic.Dictionary<string, int[]> mKinds = new System.Collections.Generic.Dictionary<string, int[]>();  // kind -> { window start ms, count }
+        public int Dropped;
+        public bool May(string kind, int nowMs)
+        {
+            int[] k;
+            if (!mKinds.TryGetValue(kind, out k)) { k = new int[] { nowMs, 0 }; mKinds[kind] = k; }
+            if (unchecked(nowMs - k[0]) >= kWindowMs || unchecked(nowMs - k[0]) < 0) { k[0] = nowMs; k[1] = 0; }
+            if (k[1] >= kMax) { Dropped++; return false; }
+            k[1]++;
+            return true;
+        }
+        // "ur: act sim-min=1234.5 wall-ms=56789 sim=1a2b3c4d"; the id hash keeps the full Sim id out of the log
+        public static string Format(string kind, double simMin, int wallMs, ulong simId)
+        {
+            return "ur: " + kind + " sim-min=" + simMin.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " wall-ms=" + wallMs + " sim=" + ((uint)(simId ^ (simId >> 32))).ToString("x8");
+        }
+    }
+
     // docs/202 §3.9.6-§3.9.8 unseenroute2 rules (Rodney 2026-10-31), offline-tested by tools/selftest/unseenfb.
     public static class UrCore
     {
