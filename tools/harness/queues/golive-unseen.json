@@ -811,7 +811,8 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 50,
-      "pinReason": "docs/222 is ts3fixes-only: the golive-final ts3native (0.36.148, Config keys 24-30 + Satb act) is the tested base"
+      "pinReason": "docs/222 is ts3fixes-only: the golive-final ts3native (0.36.148, Config keys 24-30 + Satb act) is the tested base",
+      "shadowCheck": false
     },
     {
       "id": "bp-gu-g8-on",
@@ -996,7 +997,8 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 50,
-      "pinReason": "docs/222 is ts3fixes-only: the golive-final ts3native (0.36.148, Config keys 24-30 + Satb act) is the tested base"
+      "pinReason": "docs/222 is ts3fixes-only: the golive-final ts3native (0.36.148, Config keys 24-30 + Satb act) is the tested base",
+      "shadowCheck": false
     },
     {
       "id": "ip-gu-g8-on",
