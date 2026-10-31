@@ -73,6 +73,8 @@ What is missing to target fixes by definition: per abort, which IC, which implem
 
 ## 6. Next build
 
+**Built 2026-10-31 (ts3native 0.36.145 = `game-copy/ts3native.asi.satb9`, ts3fixes `--on kAutLive` = `game-copy/ts3fixes.package.golive6`; queue `tools/harness/queues/golive-dfn.json`):** item 1 without the venue-type log. Mode 3 (`q.Mode == 3`) skips the driver's `HowMuchItWantsSimToCome` on both sides (worker and VerifyEvery reference: `Meta[]` stays 0 on both, so the compare is unchanged); Mode R unchanged. Records: ts3fixes `{"t":"abortdef"}` lines in `autshadow.jsonl` every 1,000 used worker results (cumulative: `desire` = [objects aborted `desirefn` in the driver meta score, `desirefn` pairs], `def` / `impl` = [reason index, short type name, aborted pairs], most first, capped at 1,250 chars); native `autshadow abortic @N cuts (ic=aborts/row)` lines in `ts3native.log` every 2,048 cuts (top 24 ICs, `stop` excluded).
+
 1. ts3fixes: Mode 3 skips the driver's per-object `HowMuchItWantsSimToCome` (Mode R unchanged) + the §5 record (`abortdef`, `desirefn` caller split, venue-type log) + native `abortIc[]`. One build, one G7-style BP + crowd job.
 2. Then by the record: `row` pre-learn / longer age, the `rain` shelter bit (needs a rain save), tier-2 refresh on scored lots.
 3. Bigger than all of these: the "late" B14 bucket (63-72% of B14 calls in used searches) is a consume-timing question, not abort coverage; it belongs to the docs/124 hand-off design.

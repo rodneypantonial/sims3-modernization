@@ -222,6 +222,18 @@ static DWORD WINAPI AfWorker(void*) {
     assert(((DWORD(__cdecl*)(DWORD, DWORD, DWORD, DWORD))AfSlot(AF_COUNT))(3, 2, 0, 1) == 0);
     assert(AsAborted() == AS_AB_ROW);  // first reason wins
     AsResetAbort();
+    {  // docs/216 §5 per-IC record: stop not counted, row counted twice; counters restored for the checks below
+        const Ts3nAutShadow k0 = k;
+        const int n0 = g_asIcN;
+        if (g_asIcN < 3) g_asIcN = 3;
+        const LONG a0 = g_asAbortIc[2], r0 = g_asAbortIcRow[2];
+        AsAbort(AS_AB_ROW, 2), AsAbort(AS_AB_STOP, 2), AsAbort(AS_AB_MEMO, 2), AsAbort(AS_AB_ROW, (DWORD)-1);
+        assert(g_asAbortIc[2] == a0 + 2 && g_asAbortIcRow[2] == r0 + 1);
+        AsAbortIcLog();
+        g_asAbortIc[2] = a0, g_asAbortIcRow[2] = r0, g_asIcN = n0;
+        k = k0;
+        AsResetAbort();
+    }
     float c[3] = {1, 1, 1};
     assert(((float*(__cdecl*)(float*))AfSlot(AF_CAMPOS))(c) == c && c[0] == 1);  // unlisted 's'
     assert(((DWORD(__cdecl*)(DWORD))AfSlot(AF_UNLISTED))(5) == 0 && AsAborted() == AS_AB_IC);
