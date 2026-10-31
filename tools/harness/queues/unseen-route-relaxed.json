@@ -1,5 +1,5 @@
 {
-  "note": "docs/202 §3.9 unseenroute (relaxed unseen routing, Rodney 2026-10-31): unseen townies skip the plan whenever exactness is the only reason (D without verdict / colour-known / lot-kind / walk-only proofs; fast-leg travel time for drive/boat/subway/hover-capable routes; snap-back when the goal turns seen mid-hold); also the gate-332 fix shared by D, D-arrive, D-leave (EnablePlanningAsBoat no longer refused: kit issue #135). NOT RUN. Package game-copy/ts3fixes.package.unseenroute1 (ts3fixes, switch off by default; built from feature/unseen-route-relaxed); asi = game-copy/ts3native.asi.rel025a (0.36.149, no native change); ts3agent from source (cycle.ts: camera_to_tagged key + unseenroute_* names). Order = cheapest decisive first: smoke (acts at all) -> forced loops SV car trip, IP walk across, SV snap-back (correctness, routing fail-fast on unseen) -> BP/IP/SV natural 10 min in-load A/B (hitch counts with hitch-ab.ts). stopQueueOnFail: the first FAIL row stops the queue. Lock split (Rodney 2026-10-31, docs/202 §3.9.5): bp/ip-ur-lock-ab measure +0x918 waits by waiter class and holds by holder per arm (probes on, not timing).",
+  "note": "docs/202 §3.9 unseenroute (relaxed unseen routing, Rodney 2026-10-31): unseen townies skip the plan whenever exactness is the only reason (D without verdict / colour-known / lot-kind / walk-only proofs; fast-leg travel time for drive/boat/subway/hover-capable routes; snap-back when the goal turns seen mid-hold); also the gate-332 fix shared by D, D-arrive, D-leave (EnablePlanningAsBoat no longer refused: kit issue #135). NOT RUN. Package game-copy/ts3fixes.package.unseenroute2 (switch unseenroute off by default); built from feature/unseen-route-relaxed); asi = game-copy/ts3native.asi.unseenroute2 (0.36.150, [UnseenGhost] Enabled=1 in every job: it acts only for ts3fixes unseenroute holds); ts3agent from source (cycle.ts: camera_to_tagged key + unseenroute_* names). Order = cheapest decisive first: smoke (acts at all) -> forced loops SV car trip, IP walk across, SV snap-back (correctness, routing fail-fast on unseen) -> BP/IP/SV natural 10 min in-load A/B (hitch counts with hitch-ab.ts). stopQueueOnFail: the first FAIL row stops the queue. Lock split (Rodney 2026-10-31, docs/202 §3.9.5): bp/ip-ur-lock-ab measure +0x918 waits by waiter class and holds by holder per arm (probes on, not timing). unseenroute2 (2026-10-31): other-task plans, children and groups, B/C/D reachability (§3.9.6-§3.9.7), ghosts take no +0x918 (§3.9.5); sv-ur-fenced-repair checks D.",
   "stopQueueOnFail": true,
   "smoke": {
     "id": "sv-ur-smoke",
@@ -7,15 +7,16 @@
       "ms": 300,
       "scope": "unseen"
     },
-    "asi": "game-copy/ts3native.asi.rel025a",
+    "asi": "game-copy/ts3native.asi.unseenroute2",
     "releaseDefaults": true,
-    "fixesPackage": "game-copy/ts3fixes.package.unseenroute1",
-    "minCounters": 138,
+    "fixesPackage": "game-copy/ts3fixes.package.unseenroute2",
+    "minCounters": 145,
     "ini": {
       "RouteAsync.LogFallbackMs": 20,
       "HitchAttr.Enabled": 1,
       "ArenaGuard.InitobjFix": 1,
-      "ArenaGuard.TailPad": 1
+      "ArenaGuard.TailPad": 1,
+      "UnseenGhost.Enabled": 1
     },
     "gameArgs": [
       "-disablestoryprogression"
@@ -59,15 +60,16 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "asi": "game-copy/ts3native.asi.rel025a",
+      "asi": "game-copy/ts3native.asi.unseenroute2",
       "releaseDefaults": true,
-      "fixesPackage": "game-copy/ts3fixes.package.unseenroute1",
-      "minCounters": 138,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenroute2",
+      "minCounters": 145,
       "ini": {
         "RouteAsync.LogFallbackMs": 20,
         "HitchAttr.Enabled": 1,
         "ArenaGuard.InitobjFix": 1,
-        "ArenaGuard.TailPad": 1
+        "ArenaGuard.TailPad": 1,
+        "UnseenGhost.Enabled": 1
       },
       "gameArgs": [
         "-disablestoryprogression"
@@ -102,15 +104,16 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "asi": "game-copy/ts3native.asi.rel025a",
+      "asi": "game-copy/ts3native.asi.unseenroute2",
       "releaseDefaults": true,
-      "fixesPackage": "game-copy/ts3fixes.package.unseenroute1",
-      "minCounters": 138,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenroute2",
+      "minCounters": 145,
       "ini": {
         "RouteAsync.LogFallbackMs": 20,
         "HitchAttr.Enabled": 1,
         "ArenaGuard.InitobjFix": 1,
-        "ArenaGuard.TailPad": 1
+        "ArenaGuard.TailPad": 1,
+        "UnseenGhost.Enabled": 1
       },
       "gameArgs": [
         "-disablestoryprogression"
@@ -145,15 +148,16 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "asi": "game-copy/ts3native.asi.rel025a",
+      "asi": "game-copy/ts3native.asi.unseenroute2",
       "releaseDefaults": true,
-      "fixesPackage": "game-copy/ts3fixes.package.unseenroute1",
-      "minCounters": 138,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenroute2",
+      "minCounters": 145,
       "ini": {
         "RouteAsync.LogFallbackMs": 20,
         "HitchAttr.Enabled": 1,
         "ArenaGuard.InitobjFix": 1,
-        "ArenaGuard.TailPad": 1
+        "ArenaGuard.TailPad": 1,
+        "UnseenGhost.Enabled": 1
       },
       "gameArgs": [
         "-disablestoryprogression"
@@ -183,20 +187,59 @@
       "timeoutMin": 35
     },
     {
+      "id": "sv-ur-fenced-repair",
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      },
+      "asi": "game-copy/ts3native.asi.unseenroute2",
+      "releaseDefaults": true,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenroute2",
+      "minCounters": 145,
+      "ini": {
+        "RouteAsync.LogFallbackMs": 20,
+        "HitchAttr.Enabled": 1,
+        "ArenaGuard.InitobjFix": 1,
+        "ArenaGuard.TailPad": 1,
+        "UnseenGhost.Enabled": 1
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "stopQueueOnFail": true,
+      "note": "Correctness, docs/202 §3.9.7 (D) safety net: repro unseenroute-fenced-repair (5 spawned Sims placed on an unroutable fenced spot of the far lot and listed as relaxed placements, then the camera looks at them). Pass: no crash, 0 watchdog lines, unseenroute_d_check >= 1 and unseenroute_d_repair >= 1 (moved to the lot entry, then exact plans), no stuck Sim at the end.",
+      "save": "Baseline-SV-Spring",
+      "noiseCheck": false,
+      "nativeRequire": "watchdogs<=0",
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 8,
+          "repro": "unseenroute-fenced-repair",
+          "noSamplers": true,
+          "fixesOn": "unseenroute",
+          "fixesRequire": "unseenroute_d_repair>=1",
+          "fixesReport": "unseenfb"
+        }
+      },
+      "timeoutMin": 25
+    },
+    {
       "id": "bp-ur-nat-ab",
       "routingFailFast": {
         "ms": 300,
         "scope": "unseen"
       },
-      "asi": "game-copy/ts3native.asi.rel025a",
+      "asi": "game-copy/ts3native.asi.unseenroute2",
       "releaseDefaults": true,
-      "fixesPackage": "game-copy/ts3fixes.package.unseenroute1",
-      "minCounters": 138,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenroute2",
+      "minCounters": 145,
       "ini": {
         "RouteAsync.LogFallbackMs": 20,
         "HitchAttr.Enabled": 1,
         "ArenaGuard.InitobjFix": 1,
-        "ArenaGuard.TailPad": 1
+        "ArenaGuard.TailPad": 1,
+        "UnseenGhost.Enabled": 1
       },
       "gameArgs": [
         "-disablestoryprogression"
@@ -231,15 +274,16 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "asi": "game-copy/ts3native.asi.rel025a",
+      "asi": "game-copy/ts3native.asi.unseenroute2",
       "releaseDefaults": true,
-      "fixesPackage": "game-copy/ts3fixes.package.unseenroute1",
-      "minCounters": 138,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenroute2",
+      "minCounters": 145,
       "ini": {
         "RouteAsync.LogFallbackMs": 20,
         "HitchAttr.Enabled": 1,
         "ArenaGuard.InitobjFix": 1,
-        "ArenaGuard.TailPad": 1
+        "ArenaGuard.TailPad": 1,
+        "UnseenGhost.Enabled": 1
       },
       "gameArgs": [
         "-disablestoryprogression"
@@ -274,15 +318,16 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "asi": "game-copy/ts3native.asi.rel025a",
+      "asi": "game-copy/ts3native.asi.unseenroute2",
       "releaseDefaults": true,
-      "fixesPackage": "game-copy/ts3fixes.package.unseenroute1",
-      "minCounters": 138,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenroute2",
+      "minCounters": 145,
       "ini": {
         "RouteAsync.LogFallbackMs": 20,
         "HitchAttr.Enabled": 1,
         "ArenaGuard.InitobjFix": 1,
-        "ArenaGuard.TailPad": 1
+        "ArenaGuard.TailPad": 1,
+        "UnseenGhost.Enabled": 1
       },
       "gameArgs": [
         "-disablestoryprogression"
@@ -317,17 +362,18 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "asi": "game-copy/ts3native.asi.rel025a",
+      "asi": "game-copy/ts3native.asi.unseenroute2",
       "releaseDefaults": true,
-      "fixesPackage": "game-copy/ts3fixes.package.unseenroute1",
-      "minCounters": 138,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenroute2",
+      "minCounters": 145,
       "ini": {
         "RouteAsync.LogFallbackMs": 20,
         "HitchAttr.Enabled": 1,
         "ArenaGuard.InitobjFix": 1,
         "ArenaGuard.TailPad": 1,
         "UnseenProbe.Enabled": 1,
-        "HitchAttr.Holders": 1
+        "HitchAttr.Holders": 1,
+        "UnseenGhost.Enabled": 1
       },
       "gameArgs": [
         "-disablestoryprogression"
@@ -363,17 +409,18 @@
         "ms": 300,
         "scope": "unseen"
       },
-      "asi": "game-copy/ts3native.asi.rel025a",
+      "asi": "game-copy/ts3native.asi.unseenroute2",
       "releaseDefaults": true,
-      "fixesPackage": "game-copy/ts3fixes.package.unseenroute1",
-      "minCounters": 138,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenroute2",
+      "minCounters": 145,
       "ini": {
         "RouteAsync.LogFallbackMs": 20,
         "HitchAttr.Enabled": 1,
         "ArenaGuard.InitobjFix": 1,
         "ArenaGuard.TailPad": 1,
         "UnseenProbe.Enabled": 1,
-        "HitchAttr.Holders": 1
+        "HitchAttr.Holders": 1,
+        "UnseenGhost.Enabled": 1
       },
       "gameArgs": [
         "-disablestoryprogression"

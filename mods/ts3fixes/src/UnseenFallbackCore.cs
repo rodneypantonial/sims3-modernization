@@ -215,6 +215,72 @@ namespace Ts3Fixes
         }
     }
 
+    // docs/202 §3.9.6-§3.9.8 unseenroute2 rules (Rodney 2026-10-31), offline-tested by tools/selftest/unseenfb.
+    public static class UrCore
+    {
+        // §3.9.7 (B): relaxed without a verdict only when the start and the goal are proven in one flood colour and the goal is
+        // on the street (world lot) or a public (community) lot, outdoors (checked by the caller)
+        public static bool BPass(int sameColour, bool streetGoal, bool communityGoal) { return sameColour == 1 && (streetGoal || communityGoal); }
+
+        // §3.9.7 (C) cache keys, coarse so a verdict repeats: a lot goal = its lot id; a street goal = its 64 m street area
+        // (bit 63 set). The start side = the start lot id, 0 on the street.
+        public const float kAreaM = 64f;
+        public static ulong GoalKey(ulong lotId, bool street, float x, float z)
+        {
+            if (!street) return lotId & 0x7FFFFFFFFFFFFFFFUL;
+            uint ax = (uint)((int)System.Math.Floor(x / kAreaM) & 0xFFFFF), az = (uint)((int)System.Math.Floor(z / kAreaM) & 0xFFFFF);
+            return 0x8000000000000000UL | (ulong)ax << 20 | az;
+        }
+        public static ulong StartKey(ulong lotId, bool street) { return street ? 0UL : lotId & 0x7FFFFFFFFFFFFFFFUL; }
+
+        // C hit rate per mille (agent: unseenroute_c_hit_pm); -1 = nothing asked yet
+        public static int HitPm(int hits, int learns) { int n = hits + learns; return n <= 0 ? -1 : (int)((long)hits * 1000 / n); }
+
+        // §3.9.6 groups move together: only the leader's plan acts, and only when every member is unseen and relaxed
+        public static bool GroupOk(bool isLeader, int members, int membersOk) { return isLeader && members > 0 && membersOk == members; }
+    }
+
+    // §3.9.7 (C): learned reachability per (goal key, start key); in memory only (no save data), cleared on world load and
+    // for a lot edited in Build/Buy (Edit Town: all)
+    public sealed class UrCCache
+    {
+        public const int kMax = 2048;
+        struct K { public ulong G, S; }
+        sealed class Cmp : IEqualityComparer<K>
+        {
+            public bool Equals(K a, K b) { return a.G == b.G && a.S == b.S; }
+            public int GetHashCode(K k) { return (k.G ^ (k.G >> 32) ^ (k.S * 31) ^ (k.S >> 32)).GetHashCode(); }
+        }
+        readonly Dictionary<K, bool> mMap = new Dictionary<K, bool>(new Cmp());
+        public int Count { get { return mMap.Count; } }
+        public bool? Get(ulong goal, ulong start) { bool v; return mMap.TryGetValue(new K { G = goal, S = start }, out v) ? (bool?)v : null; }
+        public void Set(ulong goal, ulong start, bool ok)
+        {
+            if (mMap.Count >= kMax) mMap.Clear();  // shortcut: a full cache starts over (it re-learns one plan per key)
+            mMap[new K { G = goal, S = start }] = ok;
+        }
+        // drop every entry whose goal or start is this lot
+        public int ClearLot(ulong lotId)
+        {
+            ulong k = lotId & 0x7FFFFFFFFFFFFFFFUL;
+            List<K> drop = new List<K>();
+            foreach (K x in mMap.Keys) if (x.G == k || x.S == k) drop.Add(x);
+            foreach (K x in drop) mMap.Remove(x);
+            return drop.Count;
+        }
+        public void Clear() { mMap.Clear(); }
+    }
+
+    // §3.9.5 ghost ledger: every ghost start must end exactly once (the footprint re-insert); a second start or an end without
+    // a start is refused and counted by the caller
+    public sealed class UrGhostLedger
+    {
+        readonly Dictionary<ulong, bool> mLive = new Dictionary<ulong, bool>();
+        public int Live { get { return mLive.Count; } }
+        public bool Start(ulong id) { if (mLive.ContainsKey(id)) return false; mLive[id] = true; return true; }
+        public bool End(ulong id) { return mLive.Remove(id); }
+    }
+
     // docs/202 §3.4.2 finish the walk (UnseenFallbackFinish.cs, switch unseenfbfinish): pure rules, offline-tested
     public static class UfFinishCore
     {

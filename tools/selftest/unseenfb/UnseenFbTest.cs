@@ -151,6 +151,26 @@ static class UnseenFbTest
         Check(UfPreCore.SnapAt(0, 0.5f, 200f) == 100f && UfPreCore.SnapAt(1, 0.5f, 200f) == 90f && UfPreCore.SnapAt(9, 0.5f, 200f) == 10f
             && UfPreCore.SnapAt(10, 0.5f, 200f) < 0f, "snap-back candidates walk back to the start gap");
         Check(UfPreCore.SnapAt(0, 1f, 200f) == 190f && UfPreCore.SnapAt(0, 0.01f, 200f) < 0f && UfPreCore.SnapAt(0, 0.5f, 15f) < 0f, "snap-back: never inside the end gaps");
+        // docs/202 §3.9.6-§3.9.7 unseenroute2
+        Check(UrCore.BPass(1, true, false) && UrCore.BPass(1, false, true) && !UrCore.BPass(1, false, false) && !UrCore.BPass(0, true, true)
+            && !UrCore.BPass(-1, true, false), "B: same colour and street / public lot only");
+        Check(UrCore.GoalKey(77, false, 5f, 5f) == 77 && UrCore.GoalKey(77, false, 999f, -3f) == 77, "C key: a lot goal is its lot, any cell");
+        Check(UrCore.GoalKey(0, true, 10f, 10f) == UrCore.GoalKey(0, true, 60f, 1f) && UrCore.GoalKey(0, true, 10f, 10f) != UrCore.GoalKey(0, true, 70f, 10f)
+            && UrCore.GoalKey(0, true, -1f, 5f) != UrCore.GoalKey(0, true, 1f, 5f) && (UrCore.GoalKey(0, true, 1f, 1f) >> 63) == 1, "C key: 64 m street areas, flagged");
+        Check(UrCore.StartKey(9, false) == 9 && UrCore.StartKey(9, true) == 0, "C start side: lot or street");
+        UrCCache cc = new UrCCache();
+        Check(cc.Get(1, 2) == null, "C: unknown first");
+        cc.Set(1, 2, true); cc.Set(1, 0, false); cc.Set(5, 1, true);
+        Check(cc.Get(1, 2) == true && cc.Get(1, 0) == false && cc.Get(2, 1) == null, "C: learned per (goal, start)");
+        Check(cc.ClearLot(1) == 3 && cc.Count == 0, "C: a Build/Buy edit of a lot drops it as goal and as start");
+        for (int k = 0; k < UrCCache.kMax + 5; k++) cc.Set((ulong)k + 10, 0, true);
+        Check(cc.Count <= UrCCache.kMax, "C: bounded");
+        Check(UrCore.HitPm(0, 0) == -1 && UrCore.HitPm(3, 1) == 750 && UrCore.HitPm(0, 4) == 0, "C hit rate per mille");
+        Check(UrCore.GroupOk(true, 3, 3) && !UrCore.GroupOk(true, 3, 2) && !UrCore.GroupOk(false, 3, 3) && !UrCore.GroupOk(true, 0, 0), "groups: leader, all or none");
+        UrGhostLedger gl = new UrGhostLedger();
+        Check(gl.Start(7) && !gl.Start(7) && gl.Live == 1, "ghost: one start per Sim");
+        Check(gl.End(7) && !gl.End(7) && gl.Live == 0, "ghost: every start ends exactly once (the footprint re-insert)");
+        Check(!gl.End(8), "ghost: an end without a start is refused");
         Check(UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.Lot", "PlanToLot") && UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.Lot", "PlanToLotEx")
             && !UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.Lot", "AddLotEntryPointDestinations") && !UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.LotManager", "PlanToLot")
             && !UfPreCore.PlanToLotFrame(null, "PlanToLot"), "RouteToLot: only Lot.PlanToLot(Ex) frames skipped");

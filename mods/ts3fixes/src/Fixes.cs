@@ -237,12 +237,17 @@ namespace Ts3Fixes
         // [641-646] unseenroute (UnseenFallback.cs UfPre relaxed / UfSnap, docs/202 §3.9): relaxed acts (placed at the goal after
         // the hold), acts without a verdict, acts with the colour unknown, holds shortened by the fast-leg estimate, snap-backs placed
         // mid-trip (exact plan from there), snap-backs that planned from where the Sim stood.
+        // [647-658] unseenroute2 (UnseenFallback.cs, docs/202 §3.9.5-§3.9.7): acts of plans made in another task, plans refused
+        // inside another plan's callback, group acts (members placed with the leader), groups refused (a member seen, held or
+        // not human; or a member's own plan), child acts, B passes (street / public lot, same colour), C learn plans (real plan,
+        // result cached), C cached hits, D checks (a placed Sim seen again), D repairs (moved to the lot entry), ghost starts
+        // (ts3native [UnseenGhost] took the id, footprint removed), ghost exits (off the native set, footprint back).
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[647]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[659]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
