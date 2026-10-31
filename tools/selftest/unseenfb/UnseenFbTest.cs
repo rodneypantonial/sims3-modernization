@@ -137,8 +137,20 @@ static class UnseenFbTest
             && !UfPreCore.OwnFrame(null, "UfFollows"), "own Uf* frames skipped by the caller read (10-27: callers = UfFollows)");
         // the game's default Sim route (EnablePlanningAsCar on, the rest off) is not a vehicle route (10-30: 2083 refused at 332)
         Check(!UfPreCore.VehicleRoute(false, false, false, false) && UfPreCore.VehicleRoute(true, false, false, false)
-            && UfPreCore.VehicleRoute(false, true, false, false) && UfPreCore.VehicleRoute(false, false, true, false)
-            && UfPreCore.VehicleRoute(false, false, false, true), "gate 332: drive-capable walks pass, car/boat/no-walk refused");
+            && UfPreCore.VehicleRoute(false, true, false, false) && UfPreCore.VehicleRoute(false, false, true, false),
+            "gate 332: drive/boat-capable walks pass (planning options are not checked), car/boat starters and no-walk refused");
+        // docs/202 §3.9 relaxed: only vehicle starters refused
+        Check(UfPreCore.VehicleRoute(true, false, false, true) && UfPreCore.VehicleRoute(false, false, true, true)
+            && !UfPreCore.VehicleRoute(false, true, false, true), "relaxed 332: vehicle starters refused, no-walk routes pass");
+        Check(System.Math.Abs(UfPreCore.TravelMinutes(100f, true) - UfPreCore.HoldMinutes(100f)) < 0.001f, "relaxed: short trips walk even with fast legs");
+        Check(System.Math.Abs(UfPreCore.TravelMinutes(600f, false) - UfPreCore.HoldMinutes(600f)) < 0.001f, "relaxed: no fast legs = walk time");
+        float ft = UfPreCore.TravelMinutes(600f, true);
+        Check(ft < UfPreCore.HoldMinutes(600f) && System.Math.Abs(ft - (UfPreCore.kFastOverheadMin + 600f * UfPreCore.kDetour / UfPreCore.kFastMPerSimMin)) < 0.001f,
+            "relaxed: long trip with fast legs = overhead + distance x detour / fast speed");
+        Check(UfPreCore.TripShare(0, 100) == 0f && UfPreCore.TripShare(50, 100) == 0.5f && UfPreCore.TripShare(500, 100) == 1f && UfPreCore.TripShare(5, 0) == 0f, "snap-back share");
+        Check(UfPreCore.SnapAt(0, 0.5f, 200f) == 100f && UfPreCore.SnapAt(1, 0.5f, 200f) == 90f && UfPreCore.SnapAt(9, 0.5f, 200f) == 10f
+            && UfPreCore.SnapAt(10, 0.5f, 200f) < 0f, "snap-back candidates walk back to the start gap");
+        Check(UfPreCore.SnapAt(0, 1f, 200f) == 190f && UfPreCore.SnapAt(0, 0.01f, 200f) < 0f && UfPreCore.SnapAt(0, 0.5f, 15f) < 0f, "snap-back: never inside the end gaps");
         Check(UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.Lot", "PlanToLot") && UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.Lot", "PlanToLotEx")
             && !UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.Lot", "AddLotEntryPointDestinations") && !UfPreCore.PlanToLotFrame("Sims3.Gameplay.Core.LotManager", "PlanToLot")
             && !UfPreCore.PlanToLotFrame(null, "PlanToLot"), "RouteToLot: only Lot.PlanToLot(Ex) frames skipped");
