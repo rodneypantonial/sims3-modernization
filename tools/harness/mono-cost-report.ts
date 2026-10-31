@@ -291,6 +291,26 @@ export function liveLines(N: Input['native'], secs: number, fix?: Input['fix']):
       `${sk} eligible searches skipped (${pc(sk, v('eligible'))} of eligible); last window cost = ` +
       `${typeof pm !== 'number' || pm < 0 ? 'n/a (no reference yet)' : `${pm} per mille of the scoring saved (${pm > 1000 ? 'above' : 'at or below'} break-even)`}`);
   }
+  const fv = (k: string) => { const c = fix?.[k]; return typeof c?.after === 'number' ? c.after - (c.before ?? 0) : 0; };
+  // docs/217 L1 autlivelate (ts3fixes 550-565): absent or 0 slices = switch off / older build, no line
+  if (fv('autlivelate_slices') > 0) {
+    const lc = fv('autlivelate_consumed'), late = v('late'), ref = ['age', 'epoch', 'state', 'lot', 'head', 'actor', 'other'].map(r => `${r} ${fv(`autlivelate_ref_${r}`)}`);
+    const per = (us: string, n: number) => n > 0 ? `${f1(fv(us) / n)} us` : NA;
+    L.push(`- go-live late consume (autlivelate, docs/217 L1) [measured]: ${fv('autlivelate_slices')} later slices checked, refused: ${ref.join(', ')}; ` +
+      `late objects consumed ${lc} (late-consumed share ${pc(lc, lc + late)} of late B14 calls), stale on re-query ${fv('autlivelate_stale')}; ` +
+      `age 1/2/3+ ticks ${fv('autlivelate_age1')}/${fv('autlivelate_age2')}/${fv('autlivelate_age3')}; B14 per object: consumed ` +
+      `${per('autlivelate_us_consumed', v('objConsumed'))}, game's B14 late ${per('autlivelate_us_late_game', late)} ` +
+      `(${f1(fv('autlivelate_us_late_game') / 1000 / secs)} ms/s), game's B14 invalid/stale/ident ${per('autlivelate_us_invalid_game', v('invalid') + v('stale') + v('ident'))}`);
+  }
+  // docs/124 §8 G8 (ts3fixes 566-574, kAutLive packages, both autlive arms)
+  if (fix?.g8_pushes && typeof fix.g8_pushes.after === 'number') {
+    const sh = fv('g8_simhours_x100') / 100, lat = [0, 1, 2, 3, 4].map(i => fv(`g8_lat${i}`)), ln = lat.reduce((a, b) => a + b, 0);
+    let acc = 0, med: string = NA;
+    for (let i = 0; i < 5 && ln > 0; i++) { acc += lat[i]; if (acc * 2 >= ln) { med = i === 4 ? '4+' : String(i); break; } }
+    L.push(`- G8 behaviour [measured]: ${fv('g8_pushes')} autonomous pushes over ${f1(sh)} Sim-hours (${sh > 0 ? f1(fv('g8_pushes') / sh) : NA} per Sim-hour), ` +
+      `no-pick searches ${fv('g8_null_picks')}, MakeSimGoHome fallbacks ${fv('g8_gohome')}; request-to-push latency (Mode 3 searches, ticks 0/1/2/3/4+) ` +
+      `${lat.join('/')}, median ${med} ticks; picks per definition: {"t":"picks"} lines in autshadow.jsonl`);
+  }
   if (dry) {
     // compared = dry searches minus those whose compare never ran (game B13 returned interrupted/destroyed, compare exception)
     const n = v('dry') - v('dryNoCmp'), causes = v('dryMissStale') + v('dryMissBand') + v('dryMissOther') + v('dryExtra');
@@ -527,6 +547,16 @@ function selfCheck() {
     assert.match(liveLines(act, 600, { ...gfix, autliveguard_ratio_pm: { after: -1 } }).join('\n'), /last window cost = n\/a \(no reference yet\)/);
     assert.doesNotMatch(liveLines(act, 600).join('\n'), /cost guard/);
     assert.doesNotMatch(liveLines(nat, 600, gfix).join('\n'), /cost guard/);
+    // docs/217 L1 late line and docs/124 §8 G8 line from ts3fixes counters (deltas); absent = no line
+    const z = (after: number) => ({ before: 0, after });
+    const lfix = { autlivelate_slices: z(40), autlivelate_ref_age: z(5), autlivelate_ref_epoch: z(3), autlivelate_consumed: z(90),
+      autlivelate_stale: z(2), autlivelate_age1: z(60), autlivelate_age2: z(25), autlivelate_age3: z(5), autlivelate_us_late_game: z(6000),
+      g8_pushes: z(120), g8_simhours_x100: z(4000), g8_null_picks: z(7), g8_gohome: z(3), g8_lat0: z(10), g8_lat1: z(20), g8_lat2: z(50), g8_lat3: z(5), g8_lat4: z(1) };
+    const ll = liveLines(act, 600, lfix).join('\n');
+    assert.match(ll, /40 later slices checked, refused: age 5, epoch 3, state 0/);
+    assert.match(ll, /late objects consumed 90 .*age 1\/2\/3\+ ticks 60\/25\/5/);
+    assert.match(ll, /120 autonomous pushes over 40\.0 Sim-hours \(3\.0 per Sim-hour\), no-pick searches 7, MakeSimGoHome fallbacks 3; .* 10\/20\/50\/5\/1, median 2 ticks/);
+    assert.doesNotMatch(liveLines(act, 600, gfix).join('\n'), /late consume|G8 behaviour/);
   }
   // absent counters print n/a, never a number; no worker = no stop-rule line
   const bare = costLines({ tag: 'x', minutes: 10, budgetWhy: 'no x-<secs>-seconds.csv' }).join('\n');

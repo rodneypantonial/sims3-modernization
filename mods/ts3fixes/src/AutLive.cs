@@ -12,6 +12,7 @@ using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 using AutonomyT = Sims3.Gameplay.Autonomy.Autonomy;
 
@@ -58,6 +59,9 @@ namespace Ts3Fixes
         {
             public bool InUse, Ready, Ok, Abandoned, Dry, Late, Active;  // Active: its game B13 or bands run (may be parked in a B13 yield)
             public int Id, LastRun, Objs, Pairs, CutEpoch, CutFrame, PostFrame, ReadyFrame, ResumeFrame;
+            // docs/217 L1 (switch autlivelate, read at the resume): frame of the slice last checked, its verdict
+            public bool LateOn, LateOk;
+            public int SliceFrame;
             public AutonomyT Aut;
             public Sim Actor;
             public IMetaObject[] Obj = new IMetaObject[64];
@@ -146,6 +150,12 @@ namespace Ts3Fixes
         static bool sGuardNative;  // ts3native answers the cost keys (Config 24 = 1)
         static int sGuardLogged;
         const int kGuardMinRefRuns = 3, kCWindows = 538, kCSkipWindows = 539, kCSkipped = 540, kCRatioPm = 541;
+        // docs/217 L1 autlivelate (fixes-550): later B13 slices checked, refused by reason, late objects consumed / stale,
+        // consumed late objects by age (1, 2, 3+ ticks after the resume), B14 us by class (consumed, game's B14 for late, for
+        // invalid/stale/ident objects; counted only with autlivelate on)
+        const int kCLateSlices = 550, kCLateRefAge = 551, kCLateRefEpoch = 552, kCLateRefState = 553, kCLateRefLot = 554, kCLateRefHead = 555,
+            kCLateRefActor = 556, kCLateRefOther = 557, kCLateConsumed = 558, kCLateStale = 559, kCLateAge1 = 560, kCConsumedUs = 563,
+            kCLateGameUs = 564, kCInvalidGameUs = 565;
 
         static void LiveStat(int slot) { AutShadowNative.LiveStat(slot, 1); }
 
@@ -345,7 +355,8 @@ namespace Ts3Fixes
             if (why != 0) { LiveDrop(L, why); LiveRelease(L); AutShadowNative.LiveStat(kSApplyUs, (int)us); sGuard.Add(us, 0); return h.MetaOrig(c); }
             BestScores bs = (BestScores)fBestScores.GetValue(a);
             AutLiveCore.Heap before = L.Dry ? Snapshot(L, bs) : null;
-            L.ResumeFrame = AutShadowNative.Config(19);
+            L.ResumeFrame = L.SliceFrame = AutShadowNative.Config(19);
+            L.LateOn = ShortcutOn("autlivelate"); L.LateOk = false;
             sLiveCur = L;
             LiveActive(L, true);  // cleared by LiveRelease
             int r, req = L.Id;
@@ -473,16 +484,23 @@ namespace Ts3Fixes
             int o;
             if (m == null || !L.ObjIndex.TryGetValue(m, out o)) { LiveStat(kSObjNotInReq); h.B14Orig(m, c); return; }
             L.Visited[o] = true;
-            // B13 yielded (Y2) since the resume: the rest of this search is older than one tick
-            if (L.Late || AutShadowNative.Config(19) != L.ResumeFrame) { L.Late = true; LiveStat(kSObjLate); h.B14Orig(m, c); return; }
+            // B13 yielded (Y2) since the resume: the rest of this search is older than one tick. autlivelate (docs/217 L1):
+            // a later slice still consumes when it passes the resume checks again and is at most kAutLiveLateTicks old
+            int f = AutShadowNative.Config(19);
+            bool late = L.Late || f != L.ResumeFrame;
+            if (late && !(L.LateOn && LateSliceOk(L, a, f))) { L.Late = true; LiveStat(kSObjLate); B14Timed(L, m, c, h, kCLateGameUs); return; }
             int why = L.ObjWhy[o];
+            // the resume-time ObjStale answer is older than this slice: ask again (object, then its lot)
+            if (late && why == 0 && (AutShadowNative.ObjStale(L.ObjKey[o], 0, L.CutFrame) != 0
+                || (L.LotKey[o] != 0UL && AutShadowNative.ObjStale(L.LotKey[o], 1, L.CutFrame) != 0))) { why = kSObjStale; PatchCounters()[kCLateStale]++; }
             if (why == 0 && !SameAds(L, o, m.MetaAds)) why = kSObjIdent;
-            if (why != 0) { LiveStat(why); h.B14Orig(m, c); return; }
+            if (why != 0) { LiveStat(why); B14Timed(L, m, c, h, kCInvalidGameUs); return; }
             L.Consumed[o] = true;
             LiveStat(kSObjConsumed);
+            if (late) { int[] k = PatchCounters(); k[kCLateConsumed]++; k[kCLateAge1 + Math.Min(f - L.ResumeFrame, 3) - 1]++; }
             for (int p = L.Start[o]; p < L.Start[o + 1]; p++)
                 if (L.Def[p] >= 0 && L.Code[p] == AutShadowCore.kPass) L.Eligible[p] = true;
-            if (L.Dry) { h.B14Orig(m, c); return; }  // the game scores every ad; the C2 hook records what consume would have sent
+            if (L.Dry) { B14Timed(L, m, c, h, kCConsumedUs); return; }  // the game scores every ad; the C2 hook records what consume would have sent
             sLiveB14Sw.Restart();
             for (int p = L.Start[o]; p < L.Start[o + 1]; p++)
             {
@@ -492,7 +510,40 @@ namespace Ts3Fixes
                 else if (L.Code[p] == AutShadowCore.kFiltered) { LiveStat(kSPairsFilterDiff); a.CalculateScoreAndAddToCandidates(iop); }
                 else if (L.Sel[p]) { L.Sent[p] = true; LiveStat(kSPairsBand1); a.CalculateScoreAndAddToCandidates(iop); }
             }
-            sGuard.CostUs += sLiveB14Sw.GetElapsedTime();  // the band-1 / off-list C1 calls: a consume cost outside kSApplyUs
+            uint us = sLiveB14Sw.GetElapsedTime();
+            sGuard.CostUs += us;  // the band-1 / off-list C1 calls: a consume cost outside kSApplyUs
+            if (L.LateOn) PatchCounters()[kCConsumedUs] += (int)us;
+        }
+
+        // docs/217 L1: the slice verdict, once per B13 time slice (its first B14 call); a refusal is sticky (L.Late)
+        static bool LateSliceOk(LiveSearch L, AutonomyT a, int f)
+        {
+            if (f == L.SliceFrame) return L.LateOk;
+            L.SliceFrame = f;
+            int[] k = PatchCounters();
+            k[kCLateSlices]++;
+            int chk = 0;
+            if (!L.Late && f - L.ResumeFrame >= 0 && f - L.ResumeFrame <= Instantiator.kAutLiveLateTicks)
+            {
+                try { chk = LiveCheck(L, a); }
+                catch (Exception e) { chk = kSDropOther; k[121]++; AutNote("go-live late check: " + e.Message); }
+            }
+            int v = AutLiveCore.LateSlice(L.Late, f, L.ResumeFrame, Instantiator.kAutLiveLateTicks, chk);
+            L.LateOk = v == AutLiveCore.kLateOk;
+            if (v == AutLiveCore.kLateAge) k[kCLateRefAge]++;
+            else if (v == AutLiveCore.kLateCheck)
+                k[chk == kSDropEpoch ? kCLateRefEpoch : chk == kSDropState ? kCLateRefState : chk == kSDropLot ? kCLateRefLot
+                    : chk == kSDropHead ? kCLateRefHead : chk == kSDropActor ? kCLateRefActor : kCLateRefOther]++;
+            return L.LateOk;
+        }
+
+        // the game's B14, timed into a ts3fixes us slot when autlivelate is on (B14 cost by class, docs/217 §4)
+        static void B14Timed(LiveSearch L, IMetaObject m, CommodityKind c, AutB14Hook h, int slot)
+        {
+            if (!L.LateOn) { h.B14Orig(m, c); return; }
+            sLiveB14Sw.Restart();
+            h.B14Orig(m, c);
+            PatchCounters()[slot] += (int)sLiveB14Sw.GetElapsedTime();
         }
 
         // B14's own commodity filter (the same as the worker driver's ScorePair)
@@ -734,6 +785,83 @@ namespace Ts3Fixes
             LiveStat(kSVerifyRuns);
             if (tw[0] == tr[0]) LiveStat(kSVerifyTop1);
             if (Count(tw) == Count(tr) && SameSet(tw, tr, k)) LiveStat(kSVerifyTop10);
+        }
+
+        // ---- docs/124 §8 G8 behaviour counters (kAutLive packages, both autlive arms; fixes-550 slots 566-574) ----
+        // ConsiderPerformingAutonomousAction (private, one caller: RunAutonomy with addToQueue) passes through; after it:
+        // pushes, searches with no pick, the MakeSimGoHome fallback RunAutonomy takes next (its own condition, read-only
+        // getters), Sim-hours (instantiated Sims x sim hours, x100, sampled per sim hour), request-to-push latency in ticks from
+        // the B13 entry (Mode 3 searches only; bins 0, 1, 2, 3, 4+), and a {"t":"picks"} autshadow.jsonl line (cumulative pushes
+        // per definition type, most first) every kPicksEvery pushes.
+        const int kCPushes = 566, kCNullPicks = 567, kCGoHome = 568, kCSimHours100 = 569, kCLatency0 = 570, kPicksEvery = 500;
+        static readonly Dictionary<object, int> sMetaStart = new Dictionary<object, int>();  // autonomy -> frame of its B13 entry
+        static readonly Dictionary<string, int> sPicks = new Dictionary<string, int>();
+        static float sG8Hours = -1f;
+        static int sPushN;
+
+        static void MetaStart(AutonomyT a)
+        {
+            if (!sLiveMode) return;
+            if (sMetaStart.Count > 256) sMetaStart.Clear();  // searches that never reached the push (destroyed Sims) keep no autonomy alive
+            sMetaStart[a] = AutShadowNative.Config(19);
+        }
+
+        static void G8Note(AutonomyT a, InteractionInstance best, bool pushed)
+        {
+            int[] k = PatchCounters();
+            float h = SimClock.ElapsedTime(TimeUnit.Hours);
+            if (sG8Hours < 0f || h < sG8Hours) sG8Hours = h;
+            else if (h - sG8Hours >= 1f)
+            {
+                int n = 0;
+                foreach (Sim s in LotManager.Actors) if (s != null) n++;
+                k[kCSimHours100] += (int)(n * (h - sG8Hours) * 100f);
+                sG8Hours = h;
+            }
+            int f0;
+            bool timed = sMetaStart.TryGetValue(a, out f0);
+            if (timed) sMetaStart.Remove(a);
+            Sim actor = a.Actor;
+            if (best == null)
+            {
+                k[kCNullPicks]++;
+                if (actor != null && !actor.HasBeenDestroyed && actor.LotCurrent != null && actor.Service == null && !actor.IsSelectable
+                    && !actor.IsSimInSituationWhichRulesOutMetaAutonomy) k[kCGoHome]++;
+                return;
+            }
+            if (!pushed) return;
+            k[kCPushes]++;
+            if (timed) k[kCLatency0 + Math.Max(0, Math.Min(AutShadowNative.Config(19) - f0, 4))]++;
+            string def = best.InteractionDefinition != null ? best.InteractionDefinition.GetType().Name : "?";
+            int c;
+            sPicks[def] = sPicks.TryGetValue(def, out c) ? c + 1 : 1;
+            if (++sPushN % kPicksEvery == 0 && sProbe > 0) LogPicks();
+        }
+
+        static void LogPicks()
+        {
+            List<KeyValuePair<string, int>> all = new List<KeyValuePair<string, int>>(sPicks);
+            all.Sort(delegate (KeyValuePair<string, int> x, KeyValuePair<string, int> y) { return y.Value.CompareTo(x.Value); });
+            StringBuilder b = new StringBuilder(1300);
+            b.Append("{\"t\":\"picks\",\"n\":").Append(sPushN).Append(",\"def\":[");
+            for (int i = 0; i < all.Count; i++)
+            {
+                string d = all[i].Key.Length > 48 ? all[i].Key.Substring(0, 48) : all[i].Key;
+                if (b.Length + d.Length + 16 > 1250) break;  // native line limit 1300 (AsIcLog)
+                b.Append(i > 0 ? ",[\"" : "[\"").Append(JsonEsc(d)).Append("\",").Append(all[i].Value).Append(']');
+            }
+            AutShadowNative.Log(b.Append("]}").ToString());
+        }
+
+        public class AutPushHook
+        {
+            public bool PushHook(InteractionInstance best)
+            {
+                bool r = PushOrig(best);
+                try { G8Note((AutonomyT)(object)this, best, r); } catch (Exception) { PatchCounters()[121]++; }
+                return r;
+            }
+            public bool PushOrig(InteractionInstance best) { return false; } // receives Autonomy.ConsiderPerformingAutonomousAction's original header
         }
 
         // B14 (private, void, one caller: B13). Passes through unless a live search of this autonomy is in its game B13.

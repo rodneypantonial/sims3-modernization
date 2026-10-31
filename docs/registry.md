@@ -116,7 +116,9 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 534-537 | reserved (satb7, `fixes-534`) | docs/206 §15 autofftick: Mode R tick item: items, A0, A2, aborted/unfinished |
 | 538-541 | `AutLive.cs` (`fixes-538`, docs/124 §17.10), `autliveguard` | go-live cost guard: 538 windows closed (`autliveguard_windows`), 539 skip windows (`_skipwindows`), 540 eligible searches skipped (`_skipped`), 541 last window's cost per mille of the scoring saved (`_ratio_pm`, a gauge; -1 = no reference yet); array `new int[542]` |
 | 542-549 | reserved (ghost-walk, `fixes-542`) | docs/202 §3.8 D-ghost: ghosts started, finished, snapped by camera, no handoff point, refused route shape, last leg failed, physical steps, longest ghost sim-min |
-| **550+** | next free | reserve here  |
+| 550-565 | `AutLive.cs` (`fixes-550`, docs/217 L1), `autlivelate` | late slices checked (`autlivelate_slices`), refused by age / epoch / state / lot / head / actor / other (`_ref_*`), late objects consumed (`_consumed`) / stale (`_stale`), consumed by age 1 / 2 / 3+ ticks (`_age1..3`), B14 us consumed / game late / game invalid (`_us_*`, only with the switch on) |
+| 566-574 | `AutLive.cs` (`fixes-550`, docs/124 §8 G8), kAutLive packages | pushes (`g8_pushes`), no-pick searches (`g8_null_picks`), `MakeSimGoHome` fallbacks (`g8_gohome`), Sim-hours x100 (`g8_simhours_x100`), request-to-push latency 0-4+ ticks (`g8_lat0..4`, Mode 3 searches); array `new int[575]` |
+| **575+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
@@ -292,6 +294,8 @@ Integration 2026-10-30 (int129): **0.36.129** is the combined source (counters v
 0.36.144 (2026-10-31, docs/206 §16): Satb worker address-of on a changed static reads a cut-time copy (no give-up); no counter change.
 
 0.36.146 (2026-10-31): docs/216 records every 256 cuts (native) / 250 results (ts3fixes); no counter change.
+
+0.36.147 (2026-10-31, mono round 7): `[AutShadow] PreLearn` / `TierReqLots` (docs/216 rows 1 and 5, off by default, counts in the `autshadow r7` log line), `AutShadowNative.Config(31)` = 1 marks AddRow kind 3 (a request's scored LotId); no struct change, contract stays 10, no counter version.
 
 0.36.145 (2026-10-31, docs/216 §5-§6): per-IC abort counts (stop excluded, `row` split) in `autshadow abortic` log lines every 2,048 request cuts (not in the counter block); first build with the go-live cost guard's `AutShadowNative.Config` keys 24-30 (docs/124 §17.10); no counter change.
 

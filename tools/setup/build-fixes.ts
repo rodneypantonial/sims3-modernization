@@ -62,6 +62,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAutLiveGuardOnPm value="800" />
     <kAutLiveGuardMinSearches value="40" />
     <kAutLiveGuardMinFrames value="300" />
+    <kAutLiveLate value="False" />
+    <kAutLiveLateTicks value="3" />
     <kAutLiveGuardHold value="600" />
     <kSafeSpotReuse value="False" />
     <kWildflowerProbe value="False" />

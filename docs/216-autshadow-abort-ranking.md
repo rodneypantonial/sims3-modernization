@@ -78,5 +78,7 @@ What is missing to target fixes by definition: per abort, which IC, which implem
 **Result (queue golive-dfn, `docs/data/results/2026-10-31-queue-golive-dfn.md`) [measured]:** BP crowd Mode 3 Dry vs G7 crowd: worker 57.7 -> 23.5 ms/s, 6.9 -> 2.9 ms per job, aborts 76,567 -> 23,576 (desirefn 22,700 -> 6,877, stop 6,320 -> 928), verify cuts A1-A3 0, G7 top-10/top-1 100%. `desirefn` is not ~0: no driver aborts are left, the rest come from the venue score of passing pairs, ~90% `ShowVenue+AutonomouslyAttendShow+Definition` on `RabbitHole` (fix B). BP Mode R stays exact (A0 27,075).
 
 1. ts3fixes: Mode 3 skips the driver's per-object `HowMuchItWantsSimToCome` (Mode R unchanged) + the §5 record (`abortdef`, `desirefn` caller split, venue-type log) + native `abortIc[]`. One build, one G7-style BP + crowd job.
+**`desirefn` fix B parked (2026-10-31, Rodney): < 1 ms/s** (remaining ~3.5 aborts/s in the crowd, ~0.3-0.6 ms/s; the `ShowVenue+AutonomouslyAttendShow` venue scores stay on the sim thread through the existing abort fallback).
+
 2. Then by the record: `row` pre-learn / longer age, the `rain` shelter bit (needs a rain save), tier-2 refresh on scored lots.
 3. Bigger than all of these: the "late" B14 bucket (63-72% of B14 calls in used searches) is a consume-timing question, not abort coverage; it belongs to the docs/124 hand-off design.

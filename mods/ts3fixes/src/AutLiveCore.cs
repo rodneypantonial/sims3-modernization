@@ -89,6 +89,18 @@ namespace Ts3Fixes
         // histogram bins: 0 exact, < 1%, < 5%, < 20%, more
         public static int DriftBin(float d) { return d <= 0f ? 0 : d < 0.01f ? 1 : d < 0.05f ? 2 : d < 0.2f ? 3 : 4; }
 
+        // docs/217 L1 late consume: the verdict at the first B14 of a B13 time slice after the resume. late = sticky give-up
+        // of an earlier slice; age = frames since the resume; check = LiveCheck's reason at this slice (0 = still valid).
+        // 0 = consume this slice, 1 = too old (lateTicks), 2 = the resume checks failed now, 3 = already given up.
+        public const int kLateOk = 0, kLateAge = 1, kLateCheck = 2, kLateSticky = 3;
+        public static int LateSlice(bool late, int frame, int resumeFrame, int lateTicks, int check)
+        {
+            if (late) return kLateSticky;
+            int age = frame - resumeFrame;
+            if (age < 0 || age > lateTicks) return kLateAge;
+            return check != 0 ? kLateCheck : kLateOk;
+        }
+
         // candidate pair indexes by score, highest first, ties by index; returns the count (insertion sort: 5-40 a search)
         public static int Order(float[] score, bool[] cand, int n, int[] order)
         {
