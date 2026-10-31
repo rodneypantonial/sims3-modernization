@@ -749,7 +749,7 @@
           "why": "G-M6 IL hash mismatch: every definition skipped for the load (registry 603)"
         }
       ],
-      "note": "Behaviour pair BP, vanilla arm (autlive off: the game's own search; same seed as -on). Compare with bp-gu-g8-on.",
+      "note": "Behaviour pair, vanilla-picks arm: autlive on with AutShadow Dry=1 (the game makes every pick; G8 counters count), autunseen off; same seed as -on. Compare with -on.",
       "asi": "game-copy/ts3native.asi.golive-final",
       "fixesPackage": "game-copy/ts3fixes.package.unseen1",
       "save": "Baseline-BP-Spring",
@@ -786,7 +786,7 @@
         "AutShadow.Margin": 0,
         "AutShadow.MaxWait": 3,
         "AutShadow.VerifyEvery": 50,
-        "AutShadow.Dry": 0,
+        "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
         "AutShadow.WindowWaitUs": 0,
         "AutShadow.PreLearn": 0,
@@ -802,7 +802,7 @@
         "profile": {
           "seed": 12345,
           "minutes": 30,
-          "fixesOn": "autshadow",
+          "fixesOn": "autshadow,autlive",
           "noSamplers": true,
           "fixesReport": "g8_"
         }
@@ -811,8 +811,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 50,
-      "pinReason": "docs/222 is ts3fixes-only: the golive-final ts3native (0.36.148, Config keys 24-30 + Satb act) is the tested base",
-      "shadowCheck": false
+      "pinReason": "docs/222 is ts3fixes-only: the golive-final ts3native (0.36.148, Config keys 24-30 + Satb act) is the tested base"
     },
     {
       "id": "bp-gu-g8-on",
@@ -935,7 +934,7 @@
           "why": "G-M6 IL hash mismatch: every definition skipped for the load (registry 603)"
         }
       ],
-      "note": "Behaviour pair IP, vanilla arm (autlive off: the game's own search; same seed as -on). Compare with ip-gu-g8-on.",
+      "note": "Behaviour pair, vanilla-picks arm: autlive on with AutShadow Dry=1 (the game makes every pick; G8 counters count), autunseen off; same seed as -on. Compare with -on.",
       "asi": "game-copy/ts3native.asi.golive-final",
       "fixesPackage": "game-copy/ts3fixes.package.unseen1",
       "save": "Baseline-IP-Spring",
@@ -972,7 +971,7 @@
         "AutShadow.Margin": 0,
         "AutShadow.MaxWait": 3,
         "AutShadow.VerifyEvery": 50,
-        "AutShadow.Dry": 0,
+        "AutShadow.Dry": 1,
         "AutShadow.Satb": 2,
         "AutShadow.WindowWaitUs": 0,
         "AutShadow.PreLearn": 0,
@@ -988,7 +987,7 @@
         "profile": {
           "seed": 12345,
           "minutes": 30,
-          "fixesOn": "autshadow",
+          "fixesOn": "autshadow,autlive",
           "noSamplers": true,
           "fixesReport": "g8_"
         }
@@ -997,8 +996,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 50,
-      "pinReason": "docs/222 is ts3fixes-only: the golive-final ts3native (0.36.148, Config keys 24-30 + Satb act) is the tested base",
-      "shadowCheck": false
+      "pinReason": "docs/222 is ts3fixes-only: the golive-final ts3native (0.36.148, Config keys 24-30 + Satb act) is the tested base"
     },
     {
       "id": "ip-gu-g8-on",
