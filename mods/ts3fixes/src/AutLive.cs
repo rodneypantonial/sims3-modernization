@@ -34,7 +34,8 @@ namespace Ts3Fixes
     //   5. after B13 (still in the manager task, before D2): the §16.1 bands through C1 (AutLiveCore.Bands).
     // Dry=1 (G7): steps 1-3 as live, then the game's own B13 unchanged; its C1 calls are recorded and replayed with and
     // without what consume would hold back (AutLiveCore.Heap), compared with the game's queue: top-10 set and top 1.
-    // Counters: ts3native ts3native_autshadow.al[] (LiveStat, slots kS* below). Records: autshadow.jsonl live-drop, dry-diff.
+    // Counters: ts3native ts3native_autshadow.al[] (LiveStat, slots kS* below). Records: autshadow.jsonl live-drop, dry-diff,
+    // dry-sim-mis, dry-nocmp.
     public static partial class Fixes
     {
         // al[] slots (docs/124 §17.3, docs/registry.md autshadow v20)
@@ -46,7 +47,12 @@ namespace Ts3Fixes
             kSDrySimMis = 38, kSApplyUs = 39, kSWaitTicks = 40, kSVerifyOff = 41, kSCandidates = 42, kSDropHead = 43,
             kSDryMissStale = 44, kSDryMissBand = 45, kSGuardOff = 46, kSVerifyRuns = 47, kSVerifyTop1 = 48, kSVerifyTop10 = 49,
             kSPairsFilterDiff = 50, kSDropOther = 51, kSDryOffList = 52, kSDryMissOther = 53, kSC2Rehomed = 54, kSDryTop1Tie = 55;
-        const int kLiveMaxLogPerReason = 20, kDryMaxLog = 50;
+        // Dry only: kSDryRuns searches whose compare never ran (game B13 returned 1/2 = interrupted/destroyed, or a compare
+        // exception), and our predicted top-10 entries the game's queue does not hold (the set differs with no missed pair).
+        // shortcut: they reuse acting-only slots (Consumed, PairsBand1: never counted with Dry=1) because al[] is fixed at 56 in
+        // ts3native autshadow v20; give them own slots at the next autshadow layout bump.
+        const int kSDryNoCmp = kSConsumed, kSDryExtra = kSPairsBand1;
+        const int kLiveMaxLogPerReason = 20, kDryMaxLog = 50, kDryDiffFirst = 200, kDryDiffEvery = 16, kLogMaxChars = 1100;
 
         public sealed class LiveSearch
         {
@@ -132,7 +138,7 @@ namespace Ts3Fixes
         static float sLiveMargin;
         static bool sLiveDry;
         static readonly int[] sLiveLogged = new int[64];
-        static int sDryLogged;
+        static int sDryLogged, sDryUnequal, sDryNoCmpLogged;  // dry-sim-mis records; unequal searches (dry-diff sampling); dry-nocmp records
         static FieldInfo fInterrupted, fInspection, fBestScores;
         static StopWatch sLiveSw;
 
@@ -143,7 +149,7 @@ namespace Ts3Fixes
         {
             sLiveMode = AutShadowNative.Config(0) == 3;
             Array.Clear(sLiveLogged, 0, sLiveLogged.Length);
-            sDryLogged = 0;
+            sDryLogged = sDryUnequal = sDryNoCmpLogged = 0;
             if (!sLiveMode) return;
             sLiveTopN = AutShadowNative.Config(13);
             sLiveBands = AutShadowNative.Config(14);
@@ -325,7 +331,9 @@ namespace Ts3Fixes
             L.ResumeFrame = AutShadowNative.Config(19);
             sLiveCur = L;
             LiveActive(L, true);  // cleared by LiveRelease
-            int r;
+            int r, req = L.Id;
+            bool dry = L.Dry, compared = false;
+            string exc = null;
             try
             {
                 r = h.MetaOrig(c);
@@ -335,10 +343,10 @@ namespace Ts3Fixes
                     sLiveSw.Restart();
                     try
                     {
-                        if (L.Dry) DryCompare(L, bs, before);
+                        if (L.Dry) { DryCompare(L, bs, before); compared = true; }
                         else LiveBands(L, a, bs);
                     }
-                    catch (Exception e) { PatchCounters()[121]++; AutNote("go-live bands: " + e.Message); }
+                    catch (Exception e) { PatchCounters()[121]++; exc = e.GetType().Name + ": " + e.Message; AutNote("go-live bands: " + e.Message); }
                     us += sLiveSw.GetElapsedTime();
                 }
             }
@@ -347,7 +355,15 @@ namespace Ts3Fixes
                 if (sLiveCur == L) sLiveCur = null;
                 LiveRelease(L);
             }
-            LiveStat(L.Dry ? kSDryRuns : kSConsumed);
+            LiveStat(dry ? kSDryRuns : kSConsumed);
+            // a dry search counted without a compare would read as unequal in the G7 rates: count and record it on its own
+            if (dry && !compared)
+            {
+                LiveStat(kSDryNoCmp);
+                if (sDryNoCmpLogged++ < kDryMaxLog)
+                    AutShadowNative.Log("{\"t\":\"dry-nocmp\",\"req\":" + req + ",\"r\":" + r + ",\"exc\":\""
+                        + (exc == null ? "" : JsonEsc(exc.Length > 300 ? exc.Substring(0, 300) : exc)) + "\"}");
+            }
             AutShadowNative.LiveStat(kSApplyUs, (int)us);
             return r;
         }
@@ -574,17 +590,24 @@ namespace Ts3Fixes
             if (top1) LiveStat(kSDryTop1);
             if (top1 && pred.TopId() != game.TopId()) LiveStat(kSDryTop1Tie);
             if (top10 && top1) return;
-            StringBuilder s = sDryLogged < kDryMaxLog ? new StringBuilder(512) : null;
+            // every unequal search is counted by cause (game entries we miss, our entries the game lacks); records: the first
+            // kDryDiffFirst per load, then 1 in kDryDiffEvery, each under the native line limit (AsIcLog drops >= 1300 chars)
+            sDryUnequal++;
+            StringBuilder s = sDryUnequal <= kDryDiffFirst || sDryUnequal % kDryDiffEvery == 0 ? new StringBuilder(1024) : null;
             if (s != null)
             {
-                sDryLogged++;
-                s.Append("{\"t\":\"dry-diff\",\"req\":").Append(L.Id).Append(",\"actor\":").Append(L.Actor.ObjectId.Value)
-                 .Append(",\"top1\":").Append(top1 ? 1 : 0).Append(",\"predTop\":[").Append(pred.TopId()).Append(',').Append(pred.TopScore().ToString("R"))
+                s.Append("{\"t\":\"dry-diff\",\"n\":").Append(sDryUnequal).Append(",\"req\":").Append(L.Id)
+                 .Append(",\"actor\":").Append(L.Actor != null ? L.Actor.ObjectId.Value : 0UL)
+                 .Append(",\"top10\":").Append(top10 ? 1 : 0).Append(",\"top1\":").Append(top1 ? 1 : 0)
+                 .Append(",\"predTop\":[").Append(pred.TopId()).Append(',').Append(pred.TopScore().ToString("R"))
                  .Append("],\"gameTop\":[").Append(game.TopId()).Append(',').Append(game.TopScore().ToString("R"))
-                 .Append("],\"ties\":").Append(game.CountAt(game.TopScore())).Append(",\"drift\":").Append(L.Bands.DriftMax.ToString("R"))
-                 .Append(",\"bands\":").Append(fired).Append(",\"miss\":[");
+                 .Append("],\"ties\":").Append(game.CountAt(game.TopScore())).Append(",\"predTies\":").Append(pred.CountAt(pred.TopScore()))
+                 .Append(",\"drift\":").Append(L.Bands.DriftMax.ToString("R")).Append(",\"bands\":").Append(fired).Append(",\"pred\":");
+                Entries(s, pred).Append(",\"game\":");
+                Entries(s, game).Append(",\"miss\":[");
             }
-            bool first = true;
+            int cause = 0, extra = 0;
+            bool first = true, trunc = false;
             for (int i = 0; i < game.N; i++)
             {
                 int id = game.Id[i];
@@ -592,17 +615,49 @@ namespace Ts3Fixes
                 int why = id < 0 ? kSDryMissOther : L.Code[id] == AutShadowCore.kTestFailed ? kSDryMissStale
                     : L.Code[id] == AutShadowCore.kPass && !L.Sent[id] ? kSDryMissBand : kSDryMissOther;
                 LiveStat(why);
+                if (cause == 0) cause = why;
                 if (s == null) continue;
+                if (s.Length > kLogMaxChars) { trunc = true; continue; }
                 if (!first) s.Append(',');
                 first = false;
                 s.Append("{\"id\":").Append(id).Append(",\"live\":").Append(game.S[i].ToString("R"));
-                if (id >= 0)
-                    s.Append(",\"def\":\"").Append(L.Pair[id].InteractionDefinition != null ? L.Pair[id].InteractionDefinition.GetType().Name : "?")
-                     .Append("\",\"code\":").Append(L.Code[id]).Append(",\"work\":").Append(L.W[id].ToString("R")).Append(",\"sel\":").Append(L.Sel[id] ? 1 : 0);
+                if (id >= 0) PairFields(s, L, id);
                 s.Append('}');
             }
-            if (s != null) { s.Append("]}"); AutShadowNative.Log(s.ToString()); }
+            if (s != null) s.Append("],\"extra\":[");
+            first = true;
+            for (int i = 0; i < pred.N; i++)
+            {
+                int id = pred.Id[i];
+                if (game.Has(id)) continue;
+                extra++;
+                LiveStat(kSDryExtra);
+                if (s == null) continue;
+                if (s.Length > kLogMaxChars) { trunc = true; continue; }
+                if (!first) s.Append(',');
+                first = false;
+                s.Append("{\"id\":").Append(id).Append(",\"pred\":").Append(pred.S[i].ToString("R"));
+                if (id >= 0) PairFields(s, L, id);
+                s.Append('}');
+            }
+            if (s == null) return;
+            // cause: the first missed pair's bucket, else extra (our set holds entries the game's lacks), else top1 (same set)
+            s.Append("],\"cause\":\"").Append(cause == kSDryMissStale ? "stale" : cause == kSDryMissBand ? "band" : cause != 0 ? "other"
+                : extra > 0 ? "extra" : "top1").Append('"');
+            if (trunc) s.Append(",\"trunc\":1");
+            AutShadowNative.Log(s.Append('}').ToString());
         }
+
+        static void PairFields(StringBuilder s, LiveSearch L, int id)
+        {
+            string def = L.Pair[id] != null && L.Pair[id].InteractionDefinition != null ? L.Pair[id].InteractionDefinition.GetType().Name : "?";
+            if (def.Length > 48) def = def.Substring(0, 48);
+            s.Append(",\"def\":\"").Append(def).Append("\",\"code\":").Append(L.Code[id]).Append(",\"work\":").Append(L.W[id].ToString("R"))
+             .Append(",\"sel\":").Append(L.Sel[id] ? 1 : 0).Append(",\"sent\":").Append(L.Sent[id] ? 1 : 0)
+             .Append(",\"lv\":").Append(L.LiveHas[id] ? L.Live[id].ToString("R") : "null");
+        }
+
+        static string JsonEsc(string v) { return v.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " "); }
 
         // AutFinish in Mode 3 on a cut that ran the reference (VerifyEvery): top picks of worker vs reference over the pairs both
         // answered; an A2/A3 from CompareR turns go-live off for the session

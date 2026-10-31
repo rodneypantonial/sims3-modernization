@@ -256,12 +256,15 @@ export const AL = { eligible: 0, posted: 1, consumed: 2, dry: 3, notPosted: 4, w
   lot: 11, actor: 12, state: 13, interrupted: 14, destroyed: 15, notInReq: 16, invalid: 17, stale: 18, ident: 19, acb: 20, late: 21, objConsumed: 22,
   band1: 23, bandPairs: 24, offList: 25, band2: 26, band3: 27, bandFull: 28, whyCount: 29, whyMargin: 30, drift0: 31, dryTop10: 36, dryTop1: 37,
   drySimMis: 38, applyUs: 39, waitTicks: 40, verifyOff: 41, candidates: 42, head: 43, dryMissStale: 44, dryMissBand: 45, guardOff: 46,
-  verifyRuns: 47, verifyTop1: 48, verifyTop10: 49, filterDiff: 50, other: 51, dryOffList: 52, dryMissOther: 53, c2Rehomed: 54, dryTop1Tie: 55 } as const;
+  verifyRuns: 47, verifyTop1: 48, verifyTop10: 49, filterDiff: 50, other: 51, dryOffList: 52, dryMissOther: 53, c2Rehomed: 54, dryTop1Tie: 55,
+  // Dry=1 only: AutLive.cs kSDryNoCmp / kSDryExtra reuse the acting-only slots consumed / band1 (al[] is 56 fixed in autshadow v20)
+  dryNoCmp: 2, dryExtra: 23 } as const;
 export function liveLines(N: Input['native'], secs: number): string[] {
   const al = d1(N, 'al'), as = N?.after?.autshadow;
   if (!al) return ['- go-live: n/a (no al counters)'];
   const v = (k: keyof typeof AL) => al[AL[k]] ?? 0, pc = (x: number, y: number) => y > 0 ? `${(x * 100 / y).toFixed(1)}%` : NA;
-  const used = v('consumed') + v('dry'), drops = v('wait') + v('stopped') + v('epochRun') + v('noWorker') + v('exc') + v('epoch') + v('lot') + v('actor') +
+  const dry = ((as?.alOn ?? 0) & 2) !== 0;
+  const used = (dry ? 0 : v('consumed')) + v('dry'), drops = v('wait') + v('stopped') + v('epochRun') + v('noWorker') + v('exc') + v('epoch') + v('lot') + v('actor') +
     v('state') + v('head') + v('other');
   const objs = v('objConsumed') + v('notInReq') + v('invalid') + v('stale') + v('ident') + v('acb') + v('late');
   const dr = [0, 1, 2, 3, 4].map(i => al[AL.drift0 + i] ?? 0);
@@ -274,17 +277,20 @@ export function liveLines(N: Input['native'], secs: number): string[] {
       `(top-1 same ${v('verifyTop1')} / top-10 same ${v('verifyTop10')} of ${v('verifyRuns')}), live off: verify ${v('verifyOff')}, guard ${v('guardOff')}`,
     `- go-live objects [measured]: ${objs} B14 calls in used searches: consumed ${pc(v('objConsumed'), objs)}, game's B14 for not in request ${v('notInReq')}, ` +
       `worker abort/off-list implementor ${v('invalid')}, stale (ObjStale ${d(N, 'autshadow', 'alStaleHit') ?? NA} of ${d(N, 'autshadow', 'alStaleQ') ?? NA} queries) ` +
-      `${v('stale')}, ads changed ${v('ident')}, AlwaysChooseBest ${v('acb')}, late (B13 yielded) ${v('late')}; pairs through C1: band 1 ${v('band1')}, bands 2+ ` +
+      `${v('stale')}, ads changed ${v('ident')}, AlwaysChooseBest ${v('acb')}, late (B13 yielded) ${v('late')}; pairs through C1: band 1 ${dry ? 'n/a (Dry)' : v('band1')}, bands 2+ ` +
       `${v('bandPairs')}, off-list ${v('offList')}, worker-filtered ${v('filterDiff')} (candidates ${v('candidates')}, ${used ? f1(v('candidates') / used) : NA} a search); ` +
       `bands fired: 2 ${v('band2')}, 3 ${v('band3')}, full ${v('bandFull')} (count rule ${v('whyCount')}, margin rule ${v('whyMargin')}); drift per search ` +
       `0: ${dr[0]}, <1%: ${dr[1]}, <5%: ${dr[2]}, <20%: ${dr[3]}, more: ${dr[4]}`];
-  if ((as?.alOn ?? 0) & 2) {
-    const n = v('dry');
-    L.push(`- G7 dry apply [measured]: ${n} searches compared: top-10 set equal ${pc(v('dryTop10'), n)}, top 1 equal ${pc(v('dryTop1'), n)} ` +
+  if (dry) {
+    // compared = dry searches minus those whose compare never ran (game B13 returned interrupted/destroyed, compare exception)
+    const n = v('dry') - v('dryNoCmp'), causes = v('dryMissStale') + v('dryMissBand') + v('dryMissOther') + v('dryExtra');
+    const noCause = n > v('dryTop10') && causes === 0 ? `; ${n - v('dryTop10')} unequal with no counted cause (a build before dry-nocmp: searches never compared)` : '';
+    L.push(`- G7 dry apply [measured]: ${n} searches compared (not compared ${v('dryNoCmp')}: game B13 returned interrupted/destroyed or compare ` +
+      `exception, dry-nocmp records): top-10 set equal ${pc(v('dryTop10'), n)}, top 1 equal ${pc(v('dryTop1'), n)} ` +
       `(up to ties at the top score; ${v('dryTop1Tie')} equal only by a tie) (gate >= 99% / >= 99.5%); game queue replay mismatches ${v('drySimMis')} ` +
       `(must be 0; C2 calls kept across a B13 yield ${v('c2Rehomed')}); missed top-10 pairs by cause: worker failed Test ` +
-      `(stale reject) ${v('dryMissStale')}, ranked below the bands ${v('dryMissBand')}, other ${v('dryMissOther')}; off-list C1 calls ${v('dryOffList')} ` +
-      `(dry-diff / dry-sim-mis records in autshadow.jsonl)`);
+      `(stale reject) ${v('dryMissStale')}, ranked below the bands ${v('dryMissBand')}, other ${v('dryMissOther')}; our top-10 entries the game's queue ` +
+      `lacks ${v('dryExtra')}${noCause}; off-list C1 calls ${v('dryOffList')} (dry-diff / dry-sim-mis / dry-nocmp records in autshadow.jsonl)`);
   }
   return L;
 }
@@ -491,8 +497,17 @@ function selfCheck() {
     assert.match(lv, /go-live \(Dry, G7\) \[measured\]: 100 eligible searches .* used 80 \(88\.9%\); fell back 10: not ready in MaxWait 4/);
     assert.match(lv, /wait 2\.0 ticks a search/);
     assert.match(lv, /consumed 75\.0%/);
-    assert.match(lv, /G7 dry apply \[measured\]: 80 searches compared: top-10 set equal 98\.8%, top 1 equal 100\.0% \(up to ties at the top score; 3 equal only by a tie\)/);
+    assert.match(lv, /G7 dry apply \[measured\]: 80 searches compared \(not compared 0: [^)]*\): top-10 set equal 98\.8%, top 1 equal 100\.0% \(up to ties at the top score; 3 equal only by a tie\)/);
     assert.match(lv, /replay mismatches 0 \(must be 0; C2 calls kept across a B13 yield 7\)/);
+    assert.match(lv, /ranked below the bands 1, other 0; our top-10 entries the game's queue lacks 0; off-list/);
+    // searches never compared leave the rate denominator; slot 2 is not "consumed" in Dry; unequal with no cause is flagged
+    Object.assign(al1, { [AL.dryNoCmp]: 5, [AL.dryExtra]: 2, [AL.dryTop10]: 74, [AL.dryTop1]: 75 });
+    const lv2 = liveLines(nat, 600).join('\n');
+    assert.match(lv2, /used 80 \(88\.9%\)/);
+    assert.match(lv2, /75 searches compared \(not compared 5: .*\): top-10 set equal 98\.7%, top 1 equal 100\.0%/);
+    assert.match(lv2, /lacks 2; off-list/);
+    Object.assign(al1, { [AL.dryNoCmp]: 0, [AL.dryExtra]: 0, [AL.dryMissBand]: 0, [AL.dryTop10]: 70, [AL.dryTop1]: 70 });
+    assert.match(liveLines(nat, 600).join('\n'), /lacks 0; 10 unequal with no counted cause/);
     assert.match(liveLines({ after: { autshadow: { version: 20 } } }, 600).join(''), /go-live: n\/a/);
   }
   // absent counters print n/a, never a number; no worker = no stop-rule line
