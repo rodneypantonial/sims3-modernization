@@ -18,6 +18,43 @@ namespace Ts3Fixes
     {
         public const int kCap = 10;
 
+        // Per-search feature mask (Rodney 2026-10-31: a wrong pick or crash names the feature without bisecting). One bit per
+        // feature that touched this search. Native bits come from Config(33) (ts3native AS_FEAT_*: 1 PreLearn rows at the cut,
+        // 2 TierReqLots refresh at the cut, 4 Satb redirected loads in the job, 8 cold give-up in the job).
+        public static class Feat
+        {
+            public const int Late = 0, PreLearn = 1, TierReqLots = 2, Rain = 3, DesireSkip = 4, Satb = 5, Guard = 6, Cold = 7, Partial = 8, N = 9;
+            public static readonly string[] Names = { "late", "prelearn", "tierreqlots", "rain", "desirefn", "satb", "guard", "cold", "partial" };
+            // at the finish: native = Config(33); rain = pairs answered from the cut's shelter bit; mode3 = the desirefn skip ran
+            // (Mode 3 never scores the driver's meta); guard = posted in the cost guard's probation window; partial = KeepPartial
+            public static int Build(int native, int rainPairs, bool mode3, bool guardProbation, bool partial)
+            {
+                int m = 0;
+                if ((native & 1) != 0) m |= 1 << PreLearn;
+                if ((native & 2) != 0) m |= 1 << TierReqLots;
+                if ((native & 4) != 0) m |= 1 << Satb;
+                if ((native & 8) != 0) m |= 1 << Cold;
+                if (rainPairs > 0) m |= 1 << Rain;
+                if (mode3) m |= 1 << DesireSkip;
+                if (guardProbation) m |= 1 << Guard;
+                if (partial) m |= 1 << Partial;
+                return m;
+            }
+            public static string Text(int mask)
+            {
+                string t = "";
+                for (int b = 0; b < N; b++) if ((mask & (1 << b)) != 0) t += (t.Length > 0 ? "|" : "") + Names[b];
+                return t;
+            }
+            // JSON fields for a record: ,"feat":"0x109","feats":"late|rain|partial"
+            public static string Json(int mask) { return ",\"feat\":\"0x" + mask.ToString("X3") + "\",\"feats\":\"" + Text(mask) + "\""; }
+            // one count per set bit into c[slot + bit] (counter blocks of N slots)
+            public static void Count(int[] c, int slot, int mask)
+            {
+                for (int b = 0; b < N; b++) if ((mask & (1 << b)) != 0 && slot + b < c.Length) c[slot + b]++;
+            }
+        }
+
         public sealed class Heap
         {
             public readonly int[] Id;

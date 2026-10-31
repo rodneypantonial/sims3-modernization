@@ -283,6 +283,84 @@ static void TestSatbArenaChunks() {
     printf("satb arena chunks: 500 grows over 3 chunks = 3 entries, 200 more distinct = 203 (cap %ld), ranges kept\n", SATB_WARENA);
 }
 
+// docs/127 H11 shelter answer: an armed worker callvirt (receiver + site MonoMethod) is not made: receiver and 5 arguments
+// popped, null pushed in the receiver's slot, ip past the 4-word callvirt (mirror too), armed once. Not armed, another site
+// or another receiver: the normal path (a null receiver here, so it stops at the handler's null path). RainArm: worker
+// only, act span only, disarm answers the skips and counts an armed call that never came.
+static void TestSatbRainSkip() {
+    const int mode0 = g_satbMode;
+    const LONG on0 = g_satbOn;
+    const DWORD wtid0 = g_asWorkerTid;
+    Ts3nAutShadow& k = ts3native_autshadow;
+    const LONG arm0 = k.rainArm, skip0 = k.rainSkip, miss0 = k.rainMiss;
+    static DWORD obj[2], cls[1], mm[1], other[1];
+    static u8 rm[0x48], rmFrame[0x48];
+    static DWORD items[4], frame[8];
+    static WORD ip[8];
+    static DWORD stack[2 * 8];
+    obj[0] = (DWORD)(uintptr_t)cls;
+    *(DWORD*)(rm + 8) = (DWORD)(uintptr_t)mm, rm[0x40] = 5;
+    items[3] = (DWORD)(uintptr_t)rm;
+    *(DWORD*)(rmFrame + 0x14) = (DWORD)(uintptr_t)items;
+    const DWORD ebp = (DWORD)(uintptr_t)&frame[6];
+    frame[6 - 4] = (DWORD)(uintptr_t)rmFrame;  // [ebp-0x10]
+    ip[0] = 0xEC, ip[1] = 0, ip[3] = 3, ip[4] = 0x1C1;
+    g_satbMode = SATB_ACT, g_satbOn = 1;
+    DWORD r[8];
+    for (int round = 0; round < 4; round++) {
+        for (int i = 0; i < 16; i++) stack[i] = 0xA0 + i;
+        stack[2] = round == 3 ? 0 : (DWORD)(uintptr_t)obj;  // receiver slot (slot 1); slot 0 = the caller's
+        memset(r, 0, sizeof(r));
+        r[SR_EDI] = (DWORD)(uintptr_t)ip, r[SR_ESI] = (DWORD)(uintptr_t)&stack[2 * 7], r[SR_EBP] = ebp, r[SR_EDX] = 0xEC;
+        g_asRainDef = round == 0 ? (DWORD)(uintptr_t)obj : round == 2 ? (DWORD)(uintptr_t)other : 0;
+        g_asRainMm = (DWORD)(uintptr_t)(round == 1 ? other : mm);
+        if (round == 1) g_asRainDef = (DWORD)(uintptr_t)obj;
+        const LONG s0 = g_asRainSkips;
+        if (round == 0) {
+            assert(SatbWorkerLoad(r) == 1);
+            assert(r[SR_ESI] == (DWORD)(uintptr_t)&stack[4] && stack[2] == 0 && stack[3] == 0 && stack[0] == 0xA0);
+            assert(r[SR_EDI] == (DWORD)(uintptr_t)&ip[4] && frame[6 - 1] == r[SR_EDI]);
+            assert(g_asRainDef == 0 && g_asRainSkips == s0 + 1);
+        } else if (round == 3) {  // armed for another receiver, this one null: not skipped, the handler's null path
+            g_asRainDef = (DWORD)(uintptr_t)obj;
+            assert(SatbWorkerLoad(r) == 0 && g_asRainSkips == s0 && g_asRainDef == (DWORD)(uintptr_t)obj);
+        }
+        // rounds 1-2 (other site, other receiver) would continue into the game's own target lookup: only the match test
+        else assert(!(g_asRainDef && stack[2] == g_asRainDef && *(const DWORD*)(rm + 8) == g_asRainMm));
+    }
+    g_asRainDef = 0, g_asRainSkips = 0;
+    // RainArm
+    assert(AsIcRainArm(obj, mm) == -1);  // not the worker
+    g_asWorkerTid = GetCurrentThreadId();
+    assert(AsIcRainArm(obj, mm) == 1 && g_asRainDef == (DWORD)(uintptr_t)obj && k.rainArm == arm0 + 1);
+    g_asRainDef = 0, g_asRainSkips = 1;  // as SatbRainSkip leaves it
+    assert(AsIcRainArm(NULL, NULL) == 1 && g_asRainSkips == 0 && k.rainMiss == miss0);
+    assert(AsIcRainArm(obj, mm) == 1 && AsIcRainArm(NULL, NULL) == 0 && k.rainMiss == miss0 + 1 && g_asRainDef == 0);
+    g_satbOn = 0;
+    assert(AsIcRainArm(obj, mm) == 0 && g_asRainDef == 0);  // no act span: not armed
+    g_satbOn = 1, g_satbMode = SATB_PROBE;
+    assert(AsIcRainArm(obj, mm) == 0 && AsIcConfig(32) == 0);
+    g_satbMode = SATB_ACT;
+    assert(AsIcConfig(32) == 1 && k.rainSkip == skip0 + 1);
+    g_asWorkerTid = wtid0, g_satbMode = mode0, g_satbOn = on0;
+    {  // per-search feature mask: names, the crash-log mark (MonoString copied, ASCII), Config(33)
+        char t[128];
+        assert(AsFeatText(0x109, t, sizeof(t)) > 0 && !strcmp(t, "late|rain|partial"));
+        assert(AsFeatText(0, t, sizeof(t)) == 0 && !t[0]);
+        static DWORD str[2 + 2];
+        str[1] = 3;
+        WORD* w = (WORD*)&str[2];
+        w[0] = 'A', w[1] = 'b', w[2] = 0x263A;
+        const LONG r0 = g_asMarkReq, m0 = g_asMarkMask, lb0 = g_asLastJobBits;
+        AsIcSearchMark(7, 0x109, str);
+        assert(g_asMarkReq == 7 && g_asMarkMask == 0x109 && !strcmp(g_asMarkDef, "Ab?"));
+        g_asLastJobBits = AS_FEAT_SATB | AS_FEAT_COLD;
+        assert(AsIcConfig(33) == 12);
+        g_asMarkReq = r0, g_asMarkMask = m0, g_asLastJobBits = lb0, g_asMarkDef[0] = 0;
+    }
+    printf("satb rain skip: armed callvirt popped (receiver + 5 args), null pushed, ip +8, once; other site/receiver/null not; RainArm worker+act only, miss counted\n");
+}
+
 // docs/206 §15: native writers. Sim: PriorityQueue bodies log the object's fields and its items array, Rehash the fields,
 // ElapsedTime*(ref float) the float; the tick statics are logged at the cut (fake host). Worker: Curve.Fx's m_x store is
 // taken back, a body on a private ref runs, a body on an unchanged `this` runs without a give-up.
@@ -433,4 +511,5 @@ static void TestSatbLog() {
     TestSatbLoadThunk();
     TestSatbArenaChunks();
     TestSatbNativeWriters();
+    TestSatbRainSkip();
 }

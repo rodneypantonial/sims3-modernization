@@ -141,6 +141,21 @@ static class AutLiveTest
             + noisyMiss + " of " + noisyRuns + " differ (not asserted), bands fired " + fired);
         GuardTests();
         LateTests();
+        // per-search feature mask: native bits mapped, managed bits, names, JSON, per-bit counts
+        {
+            int m = AutLiveCore.Feat.Build(1 | 4 | 8, 2, true, false, true);
+            Check("feat build", m == ((1 << AutLiveCore.Feat.PreLearn) | (1 << AutLiveCore.Feat.Satb) | (1 << AutLiveCore.Feat.Cold)
+                | (1 << AutLiveCore.Feat.Rain) | (1 << AutLiveCore.Feat.DesireSkip) | (1 << AutLiveCore.Feat.Partial)));
+            Check("feat build empty", AutLiveCore.Feat.Build(0, 0, false, false, false) == 0);
+            Check("feat tierreqlots + guard", AutLiveCore.Feat.Build(2, 0, false, true, false) == ((1 << AutLiveCore.Feat.TierReqLots) | (1 << AutLiveCore.Feat.Guard)));
+            Check("feat text", AutLiveCore.Feat.Text(0x109) == "late|rain|partial" && AutLiveCore.Feat.Text(0) == "");
+            Check("feat json", AutLiveCore.Feat.Json(0x109) == ",\"feat\":\"0x109\",\"feats\":\"late|rain|partial\"");
+            Check("feat names = N", AutLiveCore.Feat.Names.Length == AutLiveCore.Feat.N);
+            int[] c = new int[20];
+            AutLiveCore.Feat.Count(c, 5, 0x109);
+            AutLiveCore.Feat.Count(c, 15, 0x1FF);  // past the end: no throw, cut at the array
+            Check("feat count", c[5] == 1 && c[8] == 1 && c[13] == 1 && c[6] == 0 && c[15] == 1 && c[19] == 1);
+        }
         Console.WriteLine(sFail == 0 ? "autlive selftest: PASS" : "autlive selftest: " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;
     }

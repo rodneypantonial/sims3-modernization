@@ -259,6 +259,17 @@ export const AL = { eligible: 0, posted: 1, consumed: 2, dry: 3, notPosted: 4, w
   verifyRuns: 47, verifyTop1: 48, verifyTop10: 49, filterDiff: 50, other: 51, dryOffList: 52, dryMissOther: 53, c2Rehomed: 54, dryTop1Tie: 55,
   // Dry=1 only: AutLive.cs kSDryNoCmp / kSDryExtra reuse the acting-only slots consumed / band1 (al[] is 56 fixed in autshadow v20)
   dryNoCmp: 2, dryExtra: 23 } as const;
+export const FEAT_BITS = ['late', 'prelearn', 'tierreqlots', 'rain', 'desirefn', 'satb', 'guard', 'cold', 'partial'] as const;
+// one line: per feature bit, searches that had it, mismatches (dry unequal or replay mismatch) and give-ups (fallbacks, dry-nocmp)
+// among them, with the mismatch rate; bits no search had are left out. Records: "feat"/"feats" fields in autshadow.jsonl.
+export function featLine(fix?: Input['fix']): string | null {
+  const dv = (k: string) => { const c = fix?.[k]; return typeof c?.after === 'number' ? c.after - (c.before ?? 0) : null; };
+  if (dv('feat_late_searches') === null) return null;
+  const parts = FEAT_BITS.map(b => ({ b, n: dv(`feat_${b}_searches`) ?? 0, m: dv(`feat_${b}_mis`) ?? 0, g: dv(`feat_${b}_drop`) ?? 0 }))
+    .filter(x => x.n > 0 || x.m > 0 || x.g > 0)
+    .map(x => `${x.b} ${x.n} searches / ${x.m} mismatches (${x.n > 0 ? `${(x.m * 100 / x.n).toFixed(1)}%` : NA}) / ${x.g} give-ups`);
+  return `- go-live feature mask [measured]: ${parts.length ? parts.join('; ') : 'no search had a feature bit'} (feat/feats fields on dry-diff, dry-sim-mis, dry-nocmp, live-drop, live-use records)`;
+}
 export function liveLines(N: Input['native'], secs: number, fix?: Input['fix']): string[] {
   const al = d1(N, 'al'), as = N?.after?.autshadow;
   if (!al) return ['- go-live: n/a (no al counters)'];
@@ -311,6 +322,9 @@ export function liveLines(N: Input['native'], secs: number, fix?: Input['fix']):
       `no-pick searches ${fv('g8_null_picks')}, MakeSimGoHome fallbacks ${fv('g8_gohome')}; request-to-push latency (Mode 3 searches, ticks 0/1/2/3/4+) ` +
       `${lat.join('/')}, median ${med} ticks; picks per definition: {"t":"picks"} lines in autshadow.jsonl`);
   }
+  // per-search feature mask (ts3fixes 575-601, AutLiveCore.Feat): which features the searches that went wrong had; absent = no line
+  const fb = featLine(fix);
+  if (fb) L.push(fb);
   if (dry) {
     // compared = dry searches minus those whose compare never ran (game B13 returned interrupted/destroyed, compare exception)
     const n = v('dry') - v('dryNoCmp'), causes = v('dryMissStale') + v('dryMissBand') + v('dryMissOther') + v('dryExtra');
@@ -557,6 +571,15 @@ function selfCheck() {
     assert.match(ll, /late objects consumed 90 .*age 1\/2\/3\+ ticks 60\/25\/5/);
     assert.match(ll, /120 autonomous pushes over 40\.0 Sim-hours \(3\.0 per Sim-hour\), no-pick searches 7, MakeSimGoHome fallbacks 3; .* 10\/20\/50\/5\/1, median 2 ticks/);
     assert.doesNotMatch(liveLines(act, 600, gfix).join('\n'), /late consume|G8 behaviour/);
+    // per-search feature mask line: deltas per bit, bits with nothing left out, absent counters = no line
+    const ffix: any = {};
+    for (const b of FEAT_BITS) for (const k of ['searches', 'mis', 'drop']) ffix[`feat_${b}_${k}`] = z(0);
+    ffix.feat_rain_searches = z(200); ffix.feat_rain_mis = z(3); ffix.feat_rain_drop = z(1); ffix.feat_satb_searches = { before: 10, after: 410 };
+    const fl = liveLines(act, 600, ffix).join('\n');
+    assert.match(fl, /feature mask \[measured\]: rain 200 searches \/ 3 mismatches \(1\.5%\) \/ 1 give-ups; satb 400 searches \/ 0 mismatches \(0\.0%\) \/ 0 give-ups \(/);
+    assert.doesNotMatch(fl, /late \d+ searches/);
+    assert.equal(featLine({}), null);
+    assert.doesNotMatch(liveLines(act, 600, gfix).join('\n'), /feature mask/);
   }
   // absent counters print n/a, never a number; no worker = no stop-rule line
   const bare = costLines({ tag: 'x', minutes: 10, budgetWhy: 'no x-<secs>-seconds.csv' }).join('\n');

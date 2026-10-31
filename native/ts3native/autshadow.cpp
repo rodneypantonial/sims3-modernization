@@ -352,9 +352,14 @@ struct Ts3nAutShadow {
     LONG alStaleHit;      // +0xBA4, of those, answered stale (an event on the object or its lot since the cut, or not watched)
     LONG alStaleEv;       // +0xBA8, watch stamps set by object events
     LONG al[56];          // +0xBAC, ts3fixes go-live counters by slot (AutLive.cs kS*, docs/124 §17.3)
+    // v21: docs/127 H11 shelter answer (satb.cpp SatbRainSkip, ts3fixes AutShelterHook)
+    LONG rainArm;         // +0xC8C, rain/hail outdoor pairs the worker armed (RainArm with a definition)
+    LONG rainSkip;        // +0xC90, of those, CreateInstance calls not made (null result)
+    LONG rainMiss;        // +0xC94, armed but the call never came (disarmed with no skip: ts3fixes aborts the pair `rain`)
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {20};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {21};
 static_assert(offsetof(Ts3nAutShadow, alOn) == 0xB8C && offsetof(Ts3nAutShadow, al) == 0xBAC, "autshadow v20 layout");
+static_assert(offsetof(Ts3nAutShadow, rainArm) == 0xC8C && sizeof(Ts3nAutShadow) == 0xC98, "autshadow v21 layout");
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
