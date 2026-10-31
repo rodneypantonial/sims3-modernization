@@ -58,6 +58,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kErrorTrapSpread = false;     // opt-in until measured: NRaas ErrorTrap's load-up inventory check skips the name lookup for objects without an inventory and spreads over ticks; off by itself with a spreading ErrorTrap build (ErrorTrapSpread.cs, docs/146)
         [Tunable] public static bool kVenueMemo = false;           // opt-in until measured: meta venue score with GetTuning kept per world and the rain/hail list scanned without boxing (VenueMemo.cs, docs/122 §14.24)
         [Tunable] public static bool kAutLive = false;             // test packages only: patch B14 (Autonomy.ScoreInteractionsForMetaObject) once the tuning is set (Fixes.ApplyTuned) for the [AutShadow] Mode=3 go-live consumer; the runtime switch is autlive (AutLive.cs, docs/124 §17)
+        [Tunable] public static bool kAutLiveGuard = true;         // go-live crowd cost guard (docs/124 §17.10): with autlive acting, skip posting for a while when a window's sim-side cost tops the scoring it saved; runtime switch autliveguard (A/B off arm)
+        [Tunable] public static int kAutLiveGuardOffPm = 1000;     // ... skip when cost > this per mille of the scoring saved
+        [Tunable] public static int kAutLiveGuardOnPm = 800;       // ... the window after a skip must come in at or under this (hysteresis)
+        [Tunable] public static int kAutLiveGuardMinSearches = 40; // ... a window holds at least this many eligible searches
+        [Tunable] public static int kAutLiveGuardMinFrames = 300;  // ... and at least this many frames
+        [Tunable] public static int kAutLiveGuardHold = 600;       // ... frames without posting after a skip window, doubled per skip in a row (16 x max)
         [Tunable] public static bool kHoursMemo = false;           // opt-in until measured: a lot's opening hours are worked out once per sim tick (ScriptHotSpots.cs, docs/74)
         [Tunable] public static bool kUnseenEnvThrottle = false;   // opt-in until measured: unseen high-LOD Sims score their surroundings one time in kUnseenThrottleEvery (UnseenThrottle.cs, docs/144)
         [Tunable] public static bool kUnseenMotiveThrottle = false; // opt-in until measured: unseen high-LOD Sims update needs, moodlets and mood every kUnseenThrottleEvery sim-minutes, same totals (docs/144)

@@ -139,7 +139,82 @@ static class AutLiveTest
         Check("one scale factor: consume queue = game queue in every run", scaledMiss == 0);
         Console.WriteLine("autlive: " + exactRuns + " exact runs (misses " + exactMiss + "), scaled misses " + scaledMiss + ", noisy +-20%: "
             + noisyMiss + " of " + noisyRuns + " differ (not asserted), bands fired " + fired);
+        GuardTests();
         Console.WriteLine(sFail == 0 ? "autlive selftest: PASS" : "autlive selftest: " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;
+    }
+
+    // docs/124 §17.10 cost guard. One eligible search every 10 frames; the native cumulative words grow by the search's cut us
+    // (wait and entries fixed per search). Returns searches skipped; sets sFrame.
+    static int sFrame, sCut, sSkips2;
+    static int Run(AutLiveCore.CostGuard g, int searches, int cutUs, double consumerUs, double share, double refUs, bool act)
+    {
+        int skipped = 0;
+        for (int i = 0; i < searches; i++, sFrame += 10)
+        {
+            if (!g.Allow(sFrame, act)) { skipped++; continue; }
+            int r = g.Tick(sFrame, sCut, 0, 0, refUs, act);
+            if (r == 2) { sSkips2++; skipped++; continue; }
+            sCut = unchecked(sCut + cutUs);
+            g.Add(consumerUs, share);
+        }
+        return skipped;
+    }
+
+    static void GuardTests()
+    {
+        // window: 40 searches and 300 frames (one search every 10 frames: 40 searches = 400 frames)
+        AutLiveCore.CostGuard g = new AutLiveCore.CostGuard();
+        sFrame = 1000; sCut = 0;
+        Run(g, 39, 2000, 0, 1, 1000, true);
+        Check("guard: no decision before MinSearches", g.Windows == 0);
+        g = new AutLiveCore.CostGuard(); sFrame = 1000;
+        Run(g, 400, 2000, 0, 0, 0, true);
+        Check("guard: no reference = no decision, ratio -1", g.Windows > 0 && g.Skips == 0 && g.LastPm == -1);
+        // cheap: 500 us cost per search vs 1000 us saved -> 500 pm, stays on
+        g = new AutLiveCore.CostGuard(); sFrame = 1000;
+        Check("guard: cheap stays on", Run(g, 400, 400, 100, 1, 1000, true) == 0 && g.Skips == 0 && g.LastPm == 500);
+        // the BP crowd G7 numbers per search [docs/124 §17.10]: cost ~2.66 ms (36.5 ms/s at 13.7/s) vs saved ~2.98 ms -> ~894 pm, on
+        g = new AutLiveCore.CostGuard(); sFrame = 1000;
+        Check("guard: crowd G7 (~894 pm) stays on at OffPm 1000", Run(g, 400, 2660, 0, 1, 2980, true) == 0 && g.LastPm >= 890 && g.LastPm <= 895);
+        // expensive: 1500 pm -> skip for Hold frames (600 = 60 searches), then probation
+        g = new AutLiveCore.CostGuard(); sFrame = 1000; sSkips2 = 0;
+        int sk = Run(g, 40, 1500, 0, 1, 1000, true);
+        Check("guard: expensive skips at the window end", g.Skips == 1 && g.Skipping && g.LastPm == 1500 && sk == 1 && g.Until == sFrame - 10 + 600);
+        sk = Run(g, 59, 1500, 0, 1, 1000, true);
+        Check("guard: skips through the hold", sk == 59 && g.Skipping);
+        // probation at 900 pm (between OnPm 800 and OffPm 1000): skips again with the hold doubled
+
+        Run(g, 1, 900, 0, 1, 1000, true);
+        Check("guard: probation after the hold", !g.Skipping && g.Probation);
+        Run(g, 39, 900, 0, 1, 1000, true);
+        Check("guard: hysteresis: 900 pm after a skip skips again, hold doubled", g.Skips == 2 && g.Skipping && g.Until - (sFrame - 10) == 1200);
+        Run(g, 120, 700, 0, 1, 1000, true);
+        Run(g, 41, 700, 0, 1, 1000, true);
+        Check("guard: 700 pm in probation: back on, hold reset", !g.Skipping && !g.Probation && g.Shift == 0 && g.LastPm == 700);
+        // a skip window in the on state needs > OffPm: 900 pm stays on
+        Run(g, 41, 900, 0, 1, 1000, true);
+        Check("guard: 900 pm in the on state stays on", !g.Skipping && g.Skips == 2);
+        // hold doubles up to 16 x
+        g = new AutLiveCore.CostGuard(); sFrame = 1000;
+        for (int i = 0; i < 7; i++) { Run(g, 41, 3000, 0, 1, 1000, true); while (g.Skipping) Run(g, 1, 3000, 0, 1, 1000, true); }
+        Check("guard: hold capped at 16 x", g.Shift == AutLiveCore.CostGuard.kMaxShift && g.Skips >= 5);
+        // nothing consumed (every search dropped) with a reference: cost with no saving -> skip
+        g = new AutLiveCore.CostGuard(); sFrame = 1000;
+        Run(g, 41, 500, 0, 0, 1000, true);
+        Check("guard: nothing saved = skip", g.Skipping && g.LastPm == 1000000);
+        // switch off (A/B arm): measured, never skips; turning it off mid-skip ends the skip
+        g = new AutLiveCore.CostGuard(); sFrame = 1000;
+        Check("guard: act off never skips", Run(g, 400, 3000, 0, 1, 1000, false) == 0 && g.Skips == 0 && g.LastPm == 3000);
+        g = new AutLiveCore.CostGuard(); sFrame = 1000;
+        Run(g, 41, 3000, 0, 1, 1000, true);
+        Check("guard: off mid-skip posts again", g.Skipping && g.Allow(sFrame, false) && !g.Skipping);
+        // consumer time and wrapping native words count; MinFrames holds a window open
+        g = new AutLiveCore.CostGuard(); sFrame = 1000; sCut = int.MaxValue - 10000;
+        Run(g, 41, 400, 600, 1, 1000, true);
+        Check("guard: wrapped cut counter + consumer time = 1000 pm", g.LastPm == 1000 && !g.Skipping);
+        g = new AutLiveCore.CostGuard(); g.MinFrames = 100000; sFrame = 1000;
+        Run(g, 400, 3000, 0, 1, 1000, true);
+        Check("guard: MinFrames keeps the window open", g.Windows == 0);
     }
 }

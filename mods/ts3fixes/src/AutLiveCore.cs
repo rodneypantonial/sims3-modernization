@@ -164,5 +164,62 @@ namespace Ts3Fixes
             }
             return b.Fired;
         }
+
+        // docs/124 §17.10 crowd cost guard. A window (>= MinSearches eligible searches and >= MinFrames frames) sets the
+        // sim-side cost go-live adds (cut + snapshot, the sim's GC lock waits, the sim's locked GC entries x EntryNs, our
+        // consumer time incl. the band-1 C1 calls) against the scoring it saved (reference us per request x the consumed share
+        // of each used search's allow-listed pairs). Cost above OffPm per mille of saved: no posting for Hold frames, so the
+        // game's own B13 runs (the existing fallback); Hold doubles on each skip in a row, up to 2^kMaxShift x. The window after
+        // a skip must come in at or under OnPm (hysteresis) or it skips again. No reference yet (refUsPerReq <= 0): no
+        // decision. act false (switch autliveguard off): measured and reported, never skips.
+        public sealed class CostGuard
+        {
+            public const int kMaxShift = 4;
+            public int OffPm = 1000, OnPm = 800, MinSearches = 40, MinFrames = 300, Hold = 600;
+            public double EntryNs = 68;          // docs/30 §15 selftest ns per locked GC entry [inferred, as mono-cost-report.ts]
+            public bool Skipping, Probation;     // Probation: the first window after a skip (OnPm applies)
+            public int Shift, Until, WinStart = -1, Searches, LastPm = -1, Windows, Skips;
+            public double CostUs, SavedReq;      // SavedReq: requests' worth of reference scoring saved in the window
+            int mCut0, mWait0, mEnt0;
+
+            public void Reset() { Skipping = Probation = false; Shift = 0; WinStart = -1; LastPm = -1; }
+
+            // an eligible search at frame now: false = skip it (the game's B13)
+            public bool Allow(int now, bool act)
+            {
+                if (Skipping && act && now - Until < 0) return false;
+                if (Skipping) { Skipping = false; Probation = true; WinStart = -1; }
+                return true;
+            }
+
+            // per posted search: consumer us, share of its allow-listed pairs the game did not score itself (0 = dropped)
+            public void Add(double consumerUs, double savedShare) { CostUs += consumerUs; SavedReq += savedShare; }
+
+            // per allowed search, before it posts; cut/wait/entries = the native cumulative words (wrapping ints). Returns 0 =
+            // window running, 1 = closed and stays on, 2 = closed and skips from now
+            public int Tick(int now, int cutUs, int waitUs, int entries, double refUsPerReq, bool act)
+            {
+                if (WinStart < 0) { WinStart = now; mCut0 = cutUs; mWait0 = waitUs; mEnt0 = entries; Searches = 0; CostUs = SavedReq = 0; }
+                Searches++;
+                if (Searches < MinSearches || now - WinStart < MinFrames) return 0;
+                Windows++;
+                double cost = CostUs + unchecked(cutUs - mCut0) + unchecked(waitUs - mWait0) + unchecked(entries - mEnt0) * EntryNs / 1000;
+                double saved = refUsPerReq * SavedReq;
+                int r = 1;
+                if (refUsPerReq <= 0) LastPm = -1;  // no reference yet: no decision
+                else
+                {
+                    LastPm = saved > 0 ? (int)Math.Min(cost * 1000 / saved, 1e6) : 1000000;
+                    if (LastPm > (Probation ? OnPm : OffPm) && act)
+                    {
+                        Skipping = true; Until = now + (Hold << Shift); Skips++; r = 2;
+                        if (Shift < kMaxShift) Shift++;
+                    }
+                    else { Probation = false; Shift = 0; }  // passed (or guard off): the next skip starts at Hold again
+                }
+                WinStart = now; mCut0 = cutUs; mWait0 = waitUs; mEnt0 = entries; Searches = 0; CostUs = SavedReq = 0;
+                return r;
+            }
+        }
     }
 }

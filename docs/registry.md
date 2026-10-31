@@ -114,7 +114,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 491-533 | `WakePark.cs` (`fixes-491`, `fixes-530`, docs/211), `wakeprobe` / `wakepark` / `wakepoll` | 491-494 SimUpdate passes by class (seen high-LOD, seen low-LOD, unseen high-LOD, unseen low-LOD; agent `wake_su_pass_seen_hi` .. `_unseen_lo`), 495-498 their timed us (`wake_su_us_*`), 530-533 timed passes (`wake_su_samples_*`), 499-502 exit-reason polls by class (`wake_poll_*`), 503-504 waits seen / unseen, 505-508 idle passes by class (`wake_idle_*`), 509-512 `Lot.UpdateReactions` calls full lot seen / unseen, broadcasters-only seen / unseen (`wake_react_*`), 513-516 their timed us (1 in 16 by count), 517 timed samples dropped (yielded), 518 verdicts asked, 519 their timed us (1 in 16), 520 parks, 521 park ticks asked, 522 parks woken early, 523 view-change wake-alls, 524 parks refused (save), 525 long polls, 526 polls woken by `AddExitReason`, 527 parked waits ended at the deadline, 528 second waiter on a Sim, 529 most ticks past a deadline; array `new int[534]` |
 | 534-537 | `AutOffload.cs` (`fixes-534`, docs/206 §15), `autofftick` | Mode R tick item: 534 items, 535 A0 (worker read the cut's tick), 536 A2 (`off-tick` record), 537 unfinished / not compared; agent `autoff_tick_*`; array `new int[538]` |
 | 534-537 | reserved (satb7, `fixes-534`) | docs/206 §15 autofftick: Mode R tick item: items, A0, A2, aborted/unfinished |
-| **538+** | next free | reserve here  |
+| 538-541 | `AutLive.cs` (`fixes-538`, docs/124 §17.10), `autliveguard` | go-live cost guard: 538 windows closed (`autliveguard_windows`), 539 skip windows (`_skipwindows`), 540 eligible searches skipped (`_skipped`), 541 last window's cost per mille of the scoring saved (`_ratio_pm`, a gauge; -1 = no reference yet); array `new int[542]` |
+| **542+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
@@ -302,6 +303,8 @@ Integration 2026-10-30 (int129): **0.36.129** is the combined source (counters v
 0.36.138 (2026-10-30, docs/122 §14.28, mono-cost17): `[AutShadow]` IdsDelta, SimEvLearn, SimEvSeated, TierClassMax, GoneLoose (all off by default); autshadow v19, no ts3fixes change, no main counter version.
 
 0.36.142 (2026-10-31, docs/124 §17): `[AutShadow] Mode=3` go-live consume (TopN, Bands, Margin, MaxWait, VerifyEvery, Dry; off by default), ObjStale watch map; autshadow v20, ts3fixes contract 10 (`LiveStat`, `LiveWatch`, `ObjStale`; counters in native `al[]`, no ts3fixes counter slots), no main counter version.
+
+Next ts3native build after 0.36.143 (docs/124 §17.10, not built yet): `AutShadowNative.Config` keys 24-30 for the ts3fixes go-live cost guard (24 = 1 marker, cut us, cuts, the sim's GC lock wait us, the sim's locked GC entries, reference us, reference runs); no struct change, contract stays 10, no counter version.
 
 Adding a version: append fields at the end of `Ts3nCounters` under a `// vN: ...` comment, set the first initializer value to N, update the "read N int32 (vN)" comment above the struct, bump `TS3NATIVE_VERSION`, add the `if (c.readS32() >= N) f.push(...)` line in `tools/probe/agent.js`, and add the row here. Runtime switches are `volatile LONG` and written by the probe (`/native?...`).
 

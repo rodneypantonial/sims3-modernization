@@ -438,6 +438,15 @@ static int __cdecl AsIcConfig(int key) {
         case 21: return g_asRunEpoch;  // world epoch at the last cut
         case 22: return g_asCutFrame;  // frame count at the last cut
         case 23: return g_asLiveRefRan;
+        // docs/124 §17.10 go-live cost guard (ts3fixes AutLiveCore.CostGuard): 24 = 1 marks these keys (older builds answer 0),
+        // then the cumulative sim-side cost and reference words it takes window deltas of (wrap like the LONG counters)
+        case 24: return 1;
+        case 25: return ts3native_autshadow.cutUs;
+        case 26: return ts3native_autshadow.cuts;
+        case 27: return ts3native_mtprobe.simLockWaitUs;
+        case 28: return ts3native_mtprobe.lockedCalls - ts3native_mtprobe.lockedWorker;  // the sim's locked GC entries
+        case 29: return ts3native_autshadow.refUs;
+        case 30: return ts3native_autshadow.refRuns;
         default: return AsLgConfig(key);  // 5-10: ledger probe (autledger.cpp)
     }
 }
