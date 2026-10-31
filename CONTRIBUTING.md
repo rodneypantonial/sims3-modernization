@@ -106,6 +106,8 @@ Run `node tools/selftest-all.ts` before committing any change under `tools/` or 
 
 Player reports: `node tools/player-log-digest.ts <ts3native.log | doctor zip>` gives one screen per log (exe class, versions and builds, machine, add-ons, mods with known overlaps, session events, exceptions, issues; docs/188 §8). Read it before asking the player for more.
 
+Crashes: `node tools/crash-symbolize.ts <ts3native.log | crash report> --build <dir with ts3native.asi + .map>` names every frame (TS3W.exe from the symbols CSV, ts3native from the linker map `build.cmd` writes; docs/135 §7).
+
 Porting to another exe build (EA app / Origin): one entry, `node tools/port-run.ts --exe <exe>` or `--zip <player report>` (map, expected bytes, TS3A table; one screen, `out/port/<id>/problems.csv`, last line `AI needed: ...`; `--build` prints the build and smoke commands, `--ghidra-names` writes Ghidra names; docs/68 §7.5). Its stages: `node tools/exe-addr-map.ts --other <exe>` maps every native address from the Steam 1.67 exe and reports struct offset changes and vtable slot shifts (docs/68 §7, §7.2); `node tools/patch-bytes-check.ts --other <exe>` checks every expected original byte sequence at the mapped sites (§7.3); never commit their output. Without the exe (EA app players): the player runs `tools/port-probe/Run-PortProbe.cmd` and sends the zip; `node tools/port-report.ts <zip>` turns it into the same map (§7.4).
 Address literals: `node tools/addr-codemod.ts` (dry run) lists every TS3W address literal in ts3native; `--apply` wraps them as `TS3A(0x...)` and `gen --map` builds the `/DTS3A_TABLE` lookup for another exe (docs/68 §7.1). Wrap new addresses in `TS3A()` once the refactor has landed.
 
