@@ -202,7 +202,8 @@ static class AutShadowTest
         Check(AutShadowCore.ShelterAnswer(false, true, AutShadowCore.kSheltered) == -1, "shelter answer: a real instance: abort");
         Check(AutShadowCore.ShelterAnswer(true, false, AutShadowCore.kSheltered) == -1, "shelter answer: another object: abort");
         Check(AutShadowCore.ShelterAnswer(true, true, AutShadowCore.kShelterNone) == -1, "shelter answer: no cut bit: abort");
-        Check(AutShadowCore.ShelterDone(1, true) && !AutShadowCore.ShelterDone(0, true) && !AutShadowCore.ShelterDone(1, false) && !AutShadowCore.ShelterDone(2, true), "shelter done: one skip and one answer only");
+        Check(AutShadowCore.ShelterDone(1, true) && !AutShadowCore.ShelterDone(0, true) && !AutShadowCore.ShelterDone(1, false) && !AutShadowCore.ShelterDone(2, true), "shelter done: one skip and one answer");
+        Check(AutShadowCore.ShelterDone(0, false), "shelter done: branch not reached (meta CalculateScore outside local autonomy): valid");
         // G-M6 (PR #112): IlHash pinned on the vector tools/autshadow-il-hashes.ts --self-check pins too
         byte[] il = { 0x02, 0x28, 1, 0, 0, 0x0a, 0x72, 1, 0, 0, 0x70, 0x2b, 5, 0x45, 1, 0, 0, 0, 2, 0, 0, 0, 0xfe, 0x15, 2, 0, 0, 0x1b, 0x2a };
         AutShadowCore.TokenName nm = delegate(int t) { return t == 0x0a000001 ? "System.String::Concat(string,string)" : t == 0x70000001 ? "hi" : null; };

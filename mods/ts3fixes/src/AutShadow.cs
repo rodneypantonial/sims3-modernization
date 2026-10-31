@@ -1318,10 +1318,12 @@ namespace Ts3Fixes
         // worker: arm the pair's CreateInstance skip (false = abort `rain`)
         static bool RainArmPair(Request q, int o, InteractionObjectPair iop)
         {
-            if (!sRainAnswer || q == null || iop == null || o < 0 || o >= q.Objs || (object)q.Obj[o] != (object)iop.Target) return false;
-            byte b = q.Shelter[o];
-            if (b == AutShadowCore.kShelterNone) return false;
-            sRainObj = iop.Target; sRainBit = b; sRainUsed = false;
+            if (!sRainAnswer || q == null || iop == null || o < 0 || o >= q.Objs) return false;
+            // armed even with no bit (rain-h11 bp-rain-moder: rainArm 2203, rainSkip 0): the meta definitions' CalculateScore
+            // returns 0 outside local autonomy and never reaches the branch [verified, decompiled MetaInteractionDefinition],
+            // so most rain pairs need no answer at all; the hook aborts `rain` only if the branch is reached with no bit
+            sRainObj = iop.Target; sRainUsed = false;
+            sRainBit = (object)q.Obj[o] == (object)iop.Target ? q.Shelter[o] : AutShadowCore.kShelterNone;
             if (AutShadowNative.RainArm(iop.InteractionDefinition, sCreateSite) == 1) return true;
             sRainObj = null;
             return false;
