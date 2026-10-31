@@ -209,6 +209,12 @@ static class AutShadowTest
         ulong vh = AutShadowCore.IlHash("K::M()", il, new int[] { 0, 0, 5, 5, 3, 0, 2, 0, 8, 8, 2, 0 }, new string[] { "System.Exception", null }, nm);
         Check(vh == 0x3214442e9ad01960UL, "G-M6 vector hash " + vh.ToString("x16"));
         Check(AutShadowCore.IlHash("K::M()", il, new int[0], new string[0], delegate(int t) { return t == 0x70000001 ? "ho" : nm(t); }) != AutShadowCore.IlHash("K::M()", il, new int[0], new string[0], nm), "G-M6: string text in the hash");
+        // a header-swapped callee is named as before the swap (Fixes.Patch records it; rain-h11 2026-10-31)
+        MethodBase runM = typeof(Gm.IlSample).GetMethod("Run");
+        Check(AutShadowCore.ResolveName(runM.Module, runM.MetadataToken) == "Gm.IlSample::Run(int,string)", "G-M6: method token name " + AutShadowCore.ResolveName(runM.Module, runM.MetadataToken));
+        AutShadowCore.SwapNames[runM.MethodHandle.Value] = "Orig::Run(int,string)";
+        Check(AutShadowCore.ResolveName(runM.Module, runM.MetadataToken) == "Orig::Run(int,string)", "G-M6: swapped callee keeps its recorded name");
+        AutShadowCore.SwapNames.Clear();
         // e2e lines for run.ts: the runtime side (reflection) of the fixture methods
         System.Collections.Generic.Dictionary<Module, System.Collections.Generic.Dictionary<int, string>> cache = new System.Collections.Generic.Dictionary<Module, System.Collections.Generic.Dictionary<int, string>>();
         foreach (string mn in new string[] { "Run", "Switchy", "Gen" })
