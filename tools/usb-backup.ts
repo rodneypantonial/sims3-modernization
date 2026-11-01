@@ -1,6 +1,6 @@
 // Copy the local-only files (everything .gitignore keeps out of git) to a USB drive, so a second machine can pick them up.
 // Incremental: a file is copied when it is missing on the drive or its size/mtime differ; nothing is ever deleted there.
-//   node tools/usb-backup.ts --dest <drive or folder> [--sets saves,mods,probe,gamecopy,downloads,memory] [--dry-run]
+//   node tools/usb-backup.ts --dest <drive or folder> [--sets saves,mods,probe,gamecopy,downloads,memory] [--dry-run] [--rar] [--exfat]
 //   node tools/usb-backup.ts --self-check
 // Sets (all by default):
 //   saves      <Documents>/Electronic Arts/The Sims 3/Saves (test saves) + the *.ini settings in that folder
@@ -12,6 +12,7 @@
 // The drive keeps EA game bytes (Ghidra project, decompiled code, pinned builds): personal use only, never share it.
 // Close Ghidra before copying game-copy/ghidra (its lock files are skipped; a database in use may copy half-written).
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, statfsSync, utimesSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 
@@ -83,6 +84,7 @@ function main() {
   for (const { p } of plans) for (const s of p.skipped) console.log(`  skipped: ${s}`);
   if (need > free) { console.log('STOP: not enough free space; pick fewer sets with --sets'); process.exit(1); }
   if (dry) { console.log('dry run: nothing copied'); return; }
+  if (process.argv.includes('--rar')) return rarSets(sets, destRoot);
   let done = 0, failed = 0;
   for (const { s, p } of plans) {
     for (const f of p.files) {
@@ -100,6 +102,27 @@ function main() {
     + 'Restore: copy each folder back to its source (see the header of tools/usb-backup.ts).\n');
   console.log(`done: ${gb(done)} copied, ${failed} failed`);
   if (failed) process.exitCode = 1;
+}
+
+// --rar: one RAR archive per set instead of a file copy (smaller: logs and the Ghidra database shrink most, packages and
+// saves little). Volumes of 3,900 MB fit FAT32; low priority (-ri1) and 2 threads so a running game is less disturbed.
+// shortcut: full archive every run (no incremental update of multi-volume archives); use the plain copy for frequent runs.
+export function rarArgs(set: Set, destRoot: string): string[] {
+  const a = ['a', '-r', '-m3', '-mt2', '-ri1', '-v3900m', '-ep1', '-y', '-idq'];
+  if (set.name === 'gamecopy') a.push('-x*\\ghidra-*\\*', '-x*.lock');
+  const src = set.filesOnly ? join(set.src, '*.ini') : join(set.src, '*');
+  if (set.filesOnly) a.splice(1, 1);
+  return [...a, join(destRoot, `${set.name}.rar`), src];
+}
+
+function rarSets(sets: Set[], destRoot: string) {
+  const rar = ['C:\\Program Files\\WinRAR\\Rar.exe', 'C:\\Program Files (x86)\\WinRAR\\Rar.exe'].find(p => existsSync(p)) ?? 'rar';
+  for (const s of sets) {
+    if (!existsSync(s.src)) { console.log(`${s.name}: skipped, ${s.src} not found`); continue; }
+    console.log(`${s.name}: archiving...`);
+    try { execFileSync(rar, rarArgs(s, destRoot), { stdio: 'inherit' }); console.log(`${s.name}: done`); }
+    catch (e) { process.exitCode = 1; console.log(`${s.name}: FAILED ${(e as Error).message}`); }
+  }
 }
 
 function selfCheck() {
@@ -123,6 +146,8 @@ function selfCheck() {
     writeFileSync(join(src, 'Options.ini'), 'o');
     ok(plan(ini, dst, true).files.length === 1, 'settings set takes only top-level ini files');
   } finally { rmSync(tmp, { recursive: true, force: true }); }
+  const ra = rarArgs({ name: 'gamecopy', src: 'G', skip: skipGameCopy }, 'D');
+  ok(ra.includes('-v3900m') && ra.includes('-x*\\ghidra-*\\*') && ra.at(-2) === join('D', 'gamecopy.rar'), 'rar args: FAT32 volumes, agent copies excluded');
   console.log(`usb-backup self-check: ${k} checks${process.exitCode ? ', FAILED' : ', ok'}`);
 }
 
