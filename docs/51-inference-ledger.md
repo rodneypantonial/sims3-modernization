@@ -5397,6 +5397,13 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-908-3 | 510 §3 | Catching it keeps the Sim's update going | the hook returns normally to Autonomy.Update | `buff-update-check` expect alive | passes | throws | verified: `buff-update-check` run 2 PASS (2026-11-01, docs/510 §5) |
 | I-908-4 | 510 §3 | After a catch, EA's method run again with no time passed finishes the walk and repeats nothing | IL of UpdateBuffs and the OnTimeOutUpdated overrides (time-gated or state-gated; pregnancy pauses its buff) | `buff-update-check` on arm | expect caught: walked again +1, same Sim | the second walk throws, or a buff acts twice | verified: `buff-update-check` run 3 PASS, walked again +1 (2026-11-01, docs/510 §5) |
 
+## 911. A service car with no car routing component drives to a lot, `carnoroute` (2026-11-01, docs/513; static + self-test)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-911-1 | 513 §1 | DriveFromPointToMatrix on a destroyed car throws NullReferenceException (its CarRoutingComponent is null) | IL of DriveFromPointToMatrix and Vehicle.CarRoutingComponent; the build 33 log | `car-no-route-check` off arm | expect thrown passes | the destroyed car keeps its component, or the method returns | verified: `car-no-route-check` run 2 PASS (2026-11-01, docs/513 §4) |
+| I-911-2 | 513 §1 | Returning false is handled by both callers; the teleport callback skips a destroyed car | IL of DriveFromPointToMatrixWithinTime, TeleportCarHelper.Callback and DriveToLotInCar | `car-no-route-check` on arm | expect false passes | throws | verified for the call itself (run 2: false, no exception); the callers' handling of false is IL only |
+
 ## 901. Issue #101: the career uniform backup is uncached again and again, `uniformbackup` (2026-10-31, docs/502; static + self-test; the bug sequence and a player-side script patch ran live)
 
 | ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
