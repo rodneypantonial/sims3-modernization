@@ -156,7 +156,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 659-669 | `AutLive.cs` unseen-direct pacing + G8 by class (`fixes-659`, docs/222 §8) | 659 us charged to B13's yield timer (`autunseen_pace_us`), 660 yields brought forward (`autunseen_pace_forced`); G8 by actor class: unseen searches / pushes / no-pick / GoHome 661-664 (`g8_unseen_*`), seen 665-668 (`g8_seen_*`), unseen Sim-hours x100 669; array `new int[670]` |
 | 670-679 | reserved (autunseen-defcmp, `fixes-670`) | docs/222 §9 autunseencmp (Dry): unseen actors' worker Test/score vs the game's C2 per pair on every slice: searches, pairs, worker-fail/game-pass, worker-pass/game-fail, both pass, both fail, late-slice pairs, late-slice mismatches, objects skipped, snapped slices |
 | 680-682 | `OutfitWait.cs` (`fixes-680`, issue #115, docs/224), `outfitwaitpoll` | built 2026-10-31 (self-test only): 680 outfit waits not ready after 60 sim-minutes, now polled once per sim-minute (`outfitwaitpoll_stale`), 681 minute polls (`_polls`), 682 stale waits that later became ready (`_ended`); array `new int[683]` |
-| **683+** | next free | reserve here  |
+| 683-684 | reserved (pr-r6-import, `fixes-683`) | bakesaleseller (PR #147, held: not imported yet) |
+| **685+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
