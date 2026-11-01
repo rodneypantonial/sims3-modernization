@@ -5404,6 +5404,14 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-911-1 | 513 §1 | DriveFromPointToMatrix on a destroyed car throws NullReferenceException (its CarRoutingComponent is null) | IL of DriveFromPointToMatrix and Vehicle.CarRoutingComponent; the build 33 log | `car-no-route-check` off arm | expect thrown passes | the destroyed car keeps its component, or the method returns | verified: `car-no-route-check` run 2 PASS (2026-11-01, docs/513 §4) |
 | I-911-2 | 513 §1 | Returning false is handled by both callers; the teleport callback skips a destroyed car | IL of DriveFromPointToMatrixWithinTime, TeleportCarHelper.Callback and DriveToLotInCar | `car-no-route-check` on arm | expect false passes | throws | verified for the call itself (run 2: false, no exception); the callers' handling of false is IL only |
 
+## 907. A conversation turn held by a Sim that never takes it, `convturn` (2026-11-01, docs/509; static + self-test)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-907-1 | 509 §1 | A turn held by a townie that runs no local autonomy never moves: only the Sim on turn scores socials, only local Sims call the scoring, and only a pick moves the turn | IL of ScoreSocialsOnSims, RunAutonomy and the three stores of mWhoseTurn; the contributor's census (30 and 21 checks in a row) | none yet (the repro's Sims are both local) | a census or log of one conversation whose holder is off screen and whose turn never moves | the turn moving without a pick | open |
+| I-907-2 | 509 §2 | Giving the asker the turn before EA's ScoreSocialsOnSims makes EA score as on the asker's own turn, and the conversation goes on | the method's first test reads only WhoseTurn; EA's own turn changes are plain stores | `conversation-turn-check` on arm | expect taken passes and the state step shows a later social | expect taken throws, or no social follows | turn move verified (run 9, 2026-11-01); a later social not seen (33 sim min after the take, both Sims busy): open |
+| I-907-3 | 509 §2 | A local holder that spoke recently and is idle or in a social is never passed over | ConvTurnCore.Stuck; self-test (named cases) | none in game: in a conversation the repro joins, the holder is busy with a non-social, which counts as stuck (run 8) | a live conversation whose talking holder keeps the turn with the switch on | seen +1 on such a holder | open |
+
 ## 901. Issue #101: the career uniform backup is uncached again and again, `uniformbackup` (2026-10-31, docs/502; static + self-test; the bug sequence and a player-side script patch ran live)
 
 | ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |

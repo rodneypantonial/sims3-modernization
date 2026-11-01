@@ -47655,5 +47655,147 @@
       }
     ],
     "cleanup": []
+  },
+  {
+    "id": "conversation-turn-check",
+    "bug": "issue #166 build 19: a conversation's turn passes only when the Sim on turn selects a social, and SocialComponent.ScoreSocialsOnSims scores only on the Sim's own turn; a townie on turn that runs no local autonomy (off screen, on a world lot) never scores, so the conversation never advances",
+    "fix": "ts3fixes ConvTurn.cs: convturn (default off), docs/509",
+    "save": "Baseline-BP",
+    "note": "Builds the stuck state on a real conversation of the active household (two of its Sims on one lot; Tiara and Lala Angelista in Baseline-BP): the check gives the turn to the other member and backdates the last social by 20 sim minutes (a silent holder), then runs the hook's check in the same call, as EA's ScoreSocialsOnSims would. The off-screen holder of the live bug is not built (both Sims are local); that part is [inferred] from the IL and the census of the original report.",
+    "expect": "off: expect stuck sees the stuck turn once and leaves it with the holder. on: expect taken sees it once and gives the turn to the asker; the conversation then goes on (state). Each expect step throws otherwise; pick throws when no conversation formed.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "convturn": false
+        },
+        "note": "applied log lists SocialComponent.ScoreSocialsOnSims: ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ConvTurnCheck",
+          "args": [
+            "start"
+          ]
+        },
+        "note": "picks two Sims of the active household on one lot; throws when there are none",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ConvTurnCheck",
+          "args": [
+            "chat"
+          ]
+        },
+        "note": "puts the two in one conversation with EA's JoinConversationWith; throws when they are not in one afterwards",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ConvTurnCheck",
+          "args": [
+            "pick"
+          ]
+        },
+        "note": "off: names the asker; throws when no Sim of the active household is in a conversation",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ConvTurnCheck",
+          "args": [
+            "expect stuck"
+          ]
+        },
+        "note": "off: seen +1, taken +0, the turn stays with the holder (throws otherwise)",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "convturn": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ConvTurnCheck",
+          "args": [
+            "chat"
+          ]
+        },
+        "note": "on: the same two in one conversation again (EA may have ended the off arm's); throws when they are not in one afterwards",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ConvTurnCheck",
+          "args": [
+            "pick"
+          ]
+        },
+        "note": "on: names the asker; throws when no Sim of the active household is in a conversation",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ConvTurnCheck",
+          "args": [
+            "expect taken"
+          ]
+        },
+        "note": "on: seen +1, taken +1, the turn is the asker's (throws otherwise)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ConvTurnCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "on: the conversation went on after the take (a social picked by the asker resets the minutes since the last social)",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ConvTurnCheck",
+          "args": [
+            "stop"
+          ]
+        },
+        "note": "done",
+        "waitS": 1
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ConvTurnCheck",
+          "args": [
+            "stop"
+          ]
+        },
+        "note": "forgets the Sim",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "convturn": false
+        }
+      }
+    ]
   }
 ]
