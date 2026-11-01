@@ -96,6 +96,8 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.Gameplay.Skills.Cooking), "IsMenuMaven", typeof(MenuMavenHook), "IsHook", "IsOrig");
             Patch(typeof(Services), "get_AllServices", typeof(NullServiceHook), "GetHook", "GetOrig");
             Patch(typeof(Services), "PostWorldLoadStartup", typeof(NullServiceHook), "StartupHook", "StartupOrig");
+            Patch(typeof(RabbitHole), "AnimateDoorOpen", typeof(RabbitHoleDoorHook), "OpenHook", "OpenOrig");
+            Patch(typeof(RabbitHole), "AnimateDoorClose", typeof(RabbitHoleDoorHook), "CloseHook", "CloseOrig");
         }
 
         // ---- ageupkeepoutfits (#100) ----
