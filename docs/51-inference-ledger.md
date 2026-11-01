@@ -5412,6 +5412,14 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-907-2 | 509 §2 | Giving the asker the turn before EA's ScoreSocialsOnSims makes EA score as on the asker's own turn, and the conversation goes on | the method's first test reads only WhoseTurn; EA's own turn changes are plain stores | `conversation-turn-check` on arm | expect taken passes and the state step shows a later social | expect taken throws, or no social follows | turn move verified (run 9, 2026-11-01); a later social not seen (33 sim min after the take, both Sims busy): open |
 | I-907-3 | 509 §2 | A local holder that spoke recently and is idle or in a social is never passed over | ConvTurnCore.Stuck; self-test (named cases) | none in game: in a conversation the repro joins, the holder is busy with a non-social, which counts as stuck (run 8) | a live conversation whose talking holder keeps the turn with the switch on | seen +1 on such a holder | open |
 
+## 912. A taxi, limo, bus or fire-truck driver built from a pooled description that is gone, `npcdriverpool` (2026-11-01, docs/514; static + self-test)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-912-1 | 514 §1 | CreateNpcDriver hands out a pooled description with no Sim without checking that it is valid and in the NPC household | IL of CreateNpcDriver and ReleaseNpcDriver; the player's run 21 log (ErrorTrap: "Valid: False", "No Household") | `npc-driver-pool-check` off arm | expect handed out passes | EA skips or drops the bad entry itself | verified: `npc-driver-pool-check` run 1 PASS (2026-11-01, docs/514 §4): EA popped it and threw |
+| I-912-2 | 514 §1 | Such a description with no household makes Motives.CreateMotives and SimDescription.Instantiate throw NullReferenceException | the run 21 stacks | `npc-driver-pool-check` off arm | the off arm's outcome is NullReferenceException | a driver is built from it with no exception | verified for the exception type (run 1); the throwing methods are from the run 21 log only |
+| I-912-3 | 514 §2 | Popping the bad entries off the top lets EA make a new driver with no error | IL of CreateNpcDriver (an empty pool makes a new driver); the player's build 37 run 23 | `npc-driver-pool-check` on arm | expect dropped passes | throws, or EA still hands out the bad entry | verified: run 1 PASS (a new driver, the bad entry off the pool) |
+
 ## 901. Issue #101: the career uniform backup is uncached again and again, `uniformbackup` (2026-10-31, docs/502; static + self-test; the bug sequence and a player-side script patch ran live)
 
 | ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
