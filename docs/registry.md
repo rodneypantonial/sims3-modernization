@@ -13,6 +13,19 @@ Shared numbers that two PRs must never both take. Test tools, logs and results f
 3. Two PRs that reserved the same number: the first merged keeps it, the other rebases onto the next free one.
 4. Gaps stay gaps (slots 19-20): old logs and results already read them as zero.
 
+## Contributor ranges
+
+The public repo lags the private one, so contributor PRs (currently alexvixell35-stack / Dalexlol) take new numbers only from their own ranges and never clash with ours. Existing numbers stay where they are.
+
+| Kind | Contributor range | Maintainers use |
+|---|---|---|
+| `docs/NNN-*.md` | 500-599 | below 500 |
+| docs/51 inference ledger `## N.` | §900-999 | below 900 |
+| ts3fixes counter slots | 2000-2199 | below 2000 |
+| ts3native counter version blocks | v900+ | below v900 |
+
+`node tools/registry.ts reserve --contributor <doc|ledger|fixes|native> ...` hands out the next free number of the range (same arguments as the normal `reserve`; without `--contributor` the ranges are skipped). ts3native version strings (`TS3NATIVE_VERSION`, changelog headings) are assigned by the maintainers at merge: a contributor PR writes "next version" and does not change the define. `tools/pr-preflight.ts` flags numbers outside the ranges and a changed version string (`--maintainer` turns that check off).
+
 ## Checking a branch before the PR
 
 `node tools/pr-preflight.ts` (or `--pr <n>` for an open PR; `--base` defaults to `origin/main`) compares the branch with the base from their merge-base and lists only the problems:
