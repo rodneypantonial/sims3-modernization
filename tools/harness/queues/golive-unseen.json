@@ -646,15 +646,15 @@
           "minutes": 10,
           "fixesOn": "autshadow,autlive,autunseen,autunseencmp",
           "noSamplers": true,
-          "fixesReport": "autunseen_,g8_"
+          "fixesReport": "autunseen_,g8_",
+          "fixesOff": "autunseenrh"
         }
       },
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 30,
-      "pinReason": "docs/222 is ts3fixes-only: the golive-final ts3native (0.36.148, Config keys 24-30 + Satb act) is the tested base",
-      "fixesOff": "autunseenrh"
+      "pinReason": "docs/222 is ts3fixes-only: the golive-final ts3native (0.36.148, Config keys 24-30 + Satb act) is the tested base"
     },
     {
       "id": "sv-gu-dry",
