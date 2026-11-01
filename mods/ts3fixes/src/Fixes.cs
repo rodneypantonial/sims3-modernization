@@ -260,6 +260,7 @@ namespace Ts3Fixes
         // [2029] eggspot (EggSpot.cs, docs/508): egg positions refused because they are off the hunt lot.
         // [2030] graduationtable (GraduationTable.cs, docs/508): graduation waiting-loop ticks that found no table.
         // [2035-2036] jazzparam (JazzParam.cs, issue #166 build 21, docs/511): UpdateJazzParameter NullReferenceExceptions with no posture, caught.
+        // [2033-2034] buffupdate (BuffUpdate.cs, issue #166 build 20, docs/510): out-of-sync exceptions from UpdateBuffs, caught.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
@@ -400,6 +401,7 @@ namespace Ts3Fixes
                 case "eggspot": return Instantiator.kEggSpot;
                 case "graduationtable": return Instantiator.kGraduationTable;
                 case "jazzparam": return Instantiator.kJazzParam;
+                case "buffupdate": return Instantiator.kBuffUpdate;
                 case "deadrefsweep": return Instantiator.kDeadRefSweep;
                 case "savecleanupaggressive": return Instantiator.kSaveCleanupAggressive;
                 case "vacexport": return Instantiator.kVacExport;

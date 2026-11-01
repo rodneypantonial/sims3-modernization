@@ -5388,6 +5388,15 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-909-1 | 511 §1 | UpdateJazzParameter throws NullReferenceException for a Sim with no posture | IL: the posture half has no check; the report's exception | `jazz-param-check` off arm | expect thrown passes | no exception with the posture away | verified: `jazz-param-check` run 1 PASS (2026-11-01, docs/511 §4) |
 | I-909-2 | 511 §2 | Catching it changes nothing else: the interaction half already ran | IL order of the two halves | `jazz-param-check` on arm | expect caught and expect control pass | either throws | verified: `jazz-param-check` run 1 PASS (2026-11-01, docs/511 §4) |
 
+## 908. The buff update walks a table that its own buffs change, `buffupdate` (2026-11-01, docs/510; static + self-test)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-908-1 | 510 §1 | A buff added inside UpdateBuffs's walk (the suntan's kBronzed listener) makes the walk throw out of sync | IL of UpdateBuffs, BuffInstanceSuntan.OnTimeOutUpdated and EventTracker.ProcessEvent (listeners run at once); the report's exception | `buff-update-check` off arm | expect thrown passes | the listener runs and nothing is thrown | verified: `buff-update-check` runs 1 and 2 (2026-11-01, docs/510 §5) |
+| I-908-2 | 510 §2 | The exception ends the Sim's update task: its motives stop | IL: no handler in Autonomy.Update or SimUpdate.Simulate; ScriptCore's proxy rethrows after DisplayScriptError returns false | `buff-update-check` off state step | motives did not move | motives moved | refuted with ErrorTrap: the Sim object is replaced and the new one runs (run 2, docs/510 §2); without ErrorTrap not tested |
+| I-908-3 | 510 §3 | Catching it keeps the Sim's update going | the hook returns normally to Autonomy.Update | `buff-update-check` expect alive | passes | throws | verified: `buff-update-check` run 2 PASS (2026-11-01, docs/510 §5) |
+| I-908-4 | 510 §3 | After a catch, EA's method run again with no time passed finishes the walk and repeats nothing | IL of UpdateBuffs and the OnTimeOutUpdated overrides (time-gated or state-gated; pregnancy pauses its buff) | `buff-update-check` on arm | expect caught: walked again +1, same Sim | the second walk throws, or a buff acts twice | verified: `buff-update-check` run 3 PASS, walked again +1 (2026-11-01, docs/510 §5) |
+
 ## 901. Issue #101: the career uniform backup is uncached again and again, `uniformbackup` (2026-10-31, docs/502; static + self-test; the bug sequence and a player-side script patch ran live)
 
 | ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |

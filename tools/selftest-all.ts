@@ -69,6 +69,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/photosession/run.ts': CSC,
   'tools/selftest/rabbitholedoor/run.ts': CSC,
   'tools/selftest/jazzparam/run.ts': CSC,
+  'tools/selftest/buffupdate/run.ts': CSC,
   'tools/selftest/reftable/run.ts': { why: 'Windows csc + game ScriptCore.dll', needs: 'game-copy/assemblies/ScriptCore.dll' },
   'tools/selftest/replandefer/run.ts': CSC,
   'tools/selftest/routesrc/run.ts': CSC,
