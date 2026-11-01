@@ -1833,6 +1833,26 @@
       "what": "rabbitholedoor (PR #167)",
       "at": "2026-11-01T10:31:43.365Z",
       "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+    },
+    {
+      "id": "doc-506",
+      "kind": "doc",
+      "from": 506,
+      "to": 506,
+      "by": "dalexlol",
+      "what": "IL patch spec + patcher design (round 7 task 5)",
+      "at": "2026-11-01T11:35:34.000Z",
+      "worktree": "C:\\Users\\<user>\\scratchpad\\s3mod_ilp"
+    },
+    {
+      "id": "doc-507",
+      "kind": "doc",
+      "from": 507,
+      "to": 507,
+      "by": "dalexlol",
+      "what": "Compiler groundwork: monohost-jit adapter + opcode table (round 7 task 3)",
+      "at": "2026-11-01T11:47:48.000Z",
+      "worktree": "C:\\Users\\<user>\\scratchpad\\s3mod_cgw"
     }
   ]
 }
