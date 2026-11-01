@@ -85,7 +85,7 @@ Edit a summary in docs/index.md (the source), then rerun; areas come from keywor
 - [98-routing-inroom-search](98-routing-inroom-search.md): in-room quadtree A* spec
 - [99-routing-world-graph-nodes](99-routing-world-graph-nodes.md): world graph R and search node
 
-## Mono and scripts (62)
+## Mono and scripts (63)
 
 - [04a-script-layer-stutter](04a-script-layer-stutter.md): script (C#) side of stutter: scheduler, autonomy and routing retry loops
 - [08-resource-offload-design](08-resource-offload-design.md): offload design
@@ -137,6 +137,7 @@ Edit a summary in docs/index.md (the source), then rerun; areas come from keywor
 - [28-sim-thread-map](28-sim-thread-map.md): every known chunk of sim-thread work by owner, cost and offload blocker, ranked (docs/23 #17 step 1)
 - [29-mono-jit](29-mono-jit.md): embedded Mono 1.2.3 (mint interpreter, no JIT), JIT vs hot-method and runtime fast paths, second managed thread verdict (GC scans one stack)
 - [30-mono-second-thread](30-mono-second-thread.md): design for `[MonoThread]`: GC thread registration, multi-stack root scan, gated GC lock, per-thread interpreter frame globals, first proof on copied input
+- [507-compiler-groundwork](507-compiler-groundwork.md): (contributor round 7 task 3, static) `monohost-jit.cpp` can compile into ts3native behind an 8-function adapter (Log, Write, dispatcher for the transform `0xE643B0` shared with satb, op names, script-thread check, ini config, memory, `#ifdef MONOHOST` test drivers); gap: compiled stores bypass the satb barrier. Opcode table `docs/data/jit-opcode-table.csv` (`tools/jit-opcode-table.ts`): 153 covered / 136 generatable / 160 hand, exits 12.5 / 8.3 / 13.0 ms/s.
 - [56-mono-interp-state](56-mono-interp-state.md): Mono interpreter thread state
 - [58-mono-caches-loader](58-mono-caches-loader.md): Mono caches/loader
 - [59-autonomy](59-autonomy.md): autonomy (call graph, read/write sets, snapshot go/no-go)

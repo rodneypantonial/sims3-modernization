@@ -1107,6 +1107,16 @@
       "what": "IL patch spec + patcher design (round 7 task 5)",
       "at": "2026-11-01T11:35:34.000Z",
       "worktree": "C:\\Users\\<user>\\scratchpad\\s3mod_ilp"
+    },
+    {
+      "id": "doc-507",
+      "kind": "doc",
+      "from": 507,
+      "to": 507,
+      "by": "dalexlol",
+      "what": "Compiler groundwork: monohost-jit adapter + opcode table (round 7 task 3)",
+      "at": "2026-11-01T11:47:48.000Z",
+      "worktree": "C:\\Users\\<user>\\scratchpad\\s3mod_cgw"
     }
   ]
 }
