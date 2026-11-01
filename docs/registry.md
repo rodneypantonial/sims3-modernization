@@ -175,7 +175,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 2035-2036 | `JazzParam.cs` (`fixes-2035`, contributor range 2000-2199, issue #166 build 21, docs/511), `jazzparam` | built 2026-11-01: `Sim.UpdateJazzParameter` NullReferenceExceptions with no posture, also with the switch off (`jazzparam_seen`); caught, switch on only (`jazzparam_caught`); array `new int[2037]` |
 | 2039-2040 | `CarNoRoute.cs` (`fixes-2039`, contributor range 2000-2199, issue #166 build 33, docs/513), `carnoroute` | built 2026-11-01: car drives with no car routing component, also with the switch off (`carnoroute_seen`); returned false, switch on only (`carnoroute_false`); array `new int[2041]` |
 | 2041-2042 | `NpcDriverPool.cs` (`fixes-2041`, contributor range 2000-2199, issue #166 build 37, docs/514), `npcdriverpool` | built 2026-11-01: calls that found a bad pooled driver description EA would hand out, also with the switch off (`npcdriverpool_seen`); entries dropped, switch on only (`npcdriverpool_dropped`); array `new int[2043]` |
-| **687+** | next free | reserve here  |
+| 687-689 | `RouteFailLog.cs` (`fixes-687`, docs/226), `routefaillog` (logging only, on) | built 2026-11-02: `routefail:` lines (failed plan / DoRoute of an active-household Sim, `routefaillog_routefail`), `showoff:` lines (every plan, jig and DoRoute inside `Sim+DoShowOffMove`, `routefaillog_showoff`), lines dropped by the cap of 30/min and 400/session (`routefaillog_capped`) |
+| **690+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

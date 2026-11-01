@@ -1903,6 +1903,26 @@
       "what": "events batch 1 claims (docs/508)",
       "at": "2026-11-01T12:14:50.000Z",
       "worktree": "C:\\Users\\<user>\\scratchpad\\s3mod_fest"
+    },
+    {
+      "id": "fixes-687",
+      "kind": "fixes",
+      "from": 687,
+      "to": 689,
+      "by": "showoffbadges",
+      "what": "routefaillog: active-household failed route plans / DoRoutes logged, lines over cap (showoff-badges-route)",
+      "at": "2026-11-01T22:33:05.114Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-226",
+      "kind": "doc",
+      "from": 226,
+      "to": 226,
+      "by": "showoffbadges",
+      "what": "Show Off Badges route failure triage (routefaillog, showoff-badges-route)",
+      "at": "2026-11-01T22:33:05.304Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
