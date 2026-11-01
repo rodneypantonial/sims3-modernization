@@ -159,6 +159,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 683-684 | `BakeSale.cs` (`fixes-683`, issue #102, docs/225), `bakesaleseller` | built 2026-10-31: 683 seller reads that found a deleted seller (`bakesaleseller_reads`), 684 orphaned NPC tables given a new clean-up alarm at load (`_rearmed`); array `new int[685]` |
 | 685 | `AutLive.cs` (`fixes-685`, docs/222 §10), `autunseenrh` | built 2026-11-01 (unseen4): unseen-direct pairs with a RabbitHole target sent to the game's C1; in Dry the same pairs skipped (counted) by autunseencmp (`autunseen_rh_game`); array `new int[687]` |
 | 686 | `AutLive.cs` (`fixes-686`, docs/222 §10), `autunseencmp` | built 2026-11-01 (unseen4): worker-pass/game-fail compare pairs whose worker score is 0 (BestScores drops both; `autunseen_cmp_wpgf_w0`) |
+| 2000-2001 | `MenuMaven.cs` (`fixes-2000`, contributor range 2000-2199, docs/501), `menumaven` | built 2026-11-01: 2000 `IsMenuMaven` calls answered by the live recipe count (`menumaven_reads`), 2001 of them true (`menumaven_done`); array `new int[2002]` |
 | 2002 | `UniformBackup.cs` (`fixes-2002`, contributor range 2000-2199, issue #101, docs/502), `uniformbackup` | built 2026-10-31: career uniform backups that EA uncached and left in `Occupation.backupOutfit`, cleared (`uniformbackup_cleared`); array `new int[2003]` (2000-2001 reserved by PR #153) |
 | **687+** | next free | reserve here  |
 
