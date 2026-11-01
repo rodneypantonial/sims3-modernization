@@ -133,6 +133,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kPhotoSession = false;       // opt-in until verified: a greeting-card photo session drops expected Sims that are not at it, so the booth is not left in use (PhotoSession.cs, docs/508)
         [Tunable] public static bool kEggSpot = false;            // opt-in until verified: the egg hunt places its eggs only on the hunt lot (EggSpot.cs, docs/508)
         [Tunable] public static bool kGraduationTable = false;    // opt-in until verified: a graduation waiting loop with no graduation table ends instead of throwing (GraduationTable.cs, docs/508)
+        [Tunable] public static bool kJazzParam = false;           // opt-in until verified: a jazz parameter for a Sim with no posture no longer throws out of a music buff's add or remove (JazzParam.cs, docs/511)
         [Tunable] public static bool kBakeSaleSeller = false;      // opt-in until verified: a bake sale table's deleted seller reads as no seller, an orphaned NPC table gets its clean-up alarm back (BakeSale.cs, issue #102)
         [Tunable] public static bool kDeadRefSweep = false;        // opt-in, changes save data: EA holders of disposed descriptions / destroyed Sims cleaned, spread hourly + cheap pre-save pass (DeadRefs.cs, issue #91)
         [Tunable] public static bool kVacExport = false;           // opt-in until verified: free vacation adults keep dreams, opportunities, travel moodlets (EaVacation.cs, issue #97 row 1)

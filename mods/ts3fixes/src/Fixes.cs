@@ -259,12 +259,13 @@ namespace Ts3Fixes
         // [2026-2028] photosession (PhotoSession.cs, docs/508): expected Sims dropped, sessions ended by the hook, sessions ended at world load.
         // [2029] eggspot (EggSpot.cs, docs/508): egg positions refused because they are off the hunt lot.
         // [2030] graduationtable (GraduationTable.cs, docs/508): graduation waiting-loop ticks that found no table.
+        // [2035-2036] jazzparam (JazzParam.cs, issue #166 build 21, docs/511): UpdateJazzParameter NullReferenceExceptions with no posture, caught.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[2031]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[2037]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -398,6 +399,7 @@ namespace Ts3Fixes
                 case "photosession": return Instantiator.kPhotoSession;
                 case "eggspot": return Instantiator.kEggSpot;
                 case "graduationtable": return Instantiator.kGraduationTable;
+                case "jazzparam": return Instantiator.kJazzParam;
                 case "deadrefsweep": return Instantiator.kDeadRefSweep;
                 case "savecleanupaggressive": return Instantiator.kSaveCleanupAggressive;
                 case "vacexport": return Instantiator.kVacExport;
