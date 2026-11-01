@@ -136,6 +136,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirePitChair value="False" />
     <kAgeUpKeepOutfits value="False" />
     <kOutfitWaitPoll value="False" />
+    <kUniformBackup value="False" />
     <kDeadRefGuards value="False" />
     <kBakeSaleSeller value="False" />
     <kDeadRefSweep value="False" />
