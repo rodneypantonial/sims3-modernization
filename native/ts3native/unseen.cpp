@@ -313,6 +313,7 @@ enum { UTW_OFF, UTW_NOAGENT, UTW_VISIBLE, UTW_EAON, UTW_STATE, UTW_LINKED, UTW_V
 enum { UTW_KIND = UTW_N, UTW_TIMER, UTW_NEWPATH, UTW_CAP, UTW_SLOT, UTW_N2 };
 static bool g_utOn;
 static bool g_utNeedViewers = true;
+static bool g_aaOn;  // [UnseenAnim] installed (unseenanim.cpp): it reads the household table below too
 static float g_utNearM = 15.0f, g_utPortalM = 3.0f;  // 15 m = [0xF9A62C], the avoidance near-goal default
 static const float UT_VIEWER_M = 80.0f;                // ts3fixes kShortcutMinDistance
 static const DWORD UT_VIEWER_AGE_MS = 2000;
@@ -329,7 +330,7 @@ static DWORD g_utInHave;
 static float g_utInCur[3];
 static u8 UtViewerMsg(DWORD lo, DWORD hi) {
     Ts3nCounters& k = ts3native_counters;
-    if (!g_utOn && !(g_asTierMs > 0 && ((hi >> 16) & 0xFF) <= 5)) return 0;  // the viewer table also feeds [AutShadow] TierMs
+    if (!g_utOn && !((g_asTierMs > 0 || g_aaOn) && ((hi >> 16) & 0xFF) <= 5)) return 0;  // the viewer table also feeds [AutShadow] TierMs and [UnseenAnim]
     const DWORD code = (hi >> 16) & 0xFF;
     if (code == 1) { g_utInOpen = true, g_utIn.n = 0, g_utInHave = 0; return 1; }
     // snap-back watch (unseen_snapback): 6 arm with the object id's low half (record cleared), 7 its high half (armed);

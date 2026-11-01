@@ -1905,6 +1905,27 @@
       "worktree": "C:\\Users\\<user>\\scratchpad\\s3mod_fest"
     },
     {
+      "id": "native-v147",
+      "kind": "native",
+      "version": 147,
+      "from": 21904,
+      "to": 21999,
+      "by": "unseenanim",
+      "what": "[UnseenAnim] U-A1 docs/144 §3.4",
+      "at": "2026-11-01T22:31:33.997Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-417",
+      "kind": "ledger",
+      "from": 417,
+      "to": 417,
+      "by": "unseenanim",
+      "what": "U-A1 unseen anim throttle (docs/144 §3.4)",
+      "at": "2026-11-01T22:31:34.255Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
       "id": "fixes-687",
       "kind": "fixes",
       "from": 687,

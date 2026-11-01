@@ -5381,6 +5381,16 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-416-7 | 67 §30.5 | The bit is cleared by a blocked-flag write (`0x82A200` or `0x82B6F3`) through a waypoint past its chunk's count: (1753, 13) and (1563, 20) land exactly on the two words in the shipped layout | exe scan for bit-15 clears; `--mem-image` search over all out-of-range pairs | PortalFlagRefs=1, WorldAStarRefs=0 on Baseline-IP | no crash, skip lines name (1753, 13) / (1563, 20), `waSkip` 0 with both on | a crash or A\* skips with PortalFlagRefs on (a third writer) | partly verified (67 §30.6: writer 1 skips (1563, 20) live; run 177 still crashed with the switch on, so not the whole cause) |
 | I-416-8 | 67 §30.5 | The stale pairs come from waypoints a lot update added and removed while a portal or lot waypoint kept the reference | both pairs 2 past their chunk's count | a watchpoint on the portal id / chunk counts during load | the count of chunk 1753 / 1563 drops while a portal still holds the id | the pairs are wrong from the save's first lot load | inferred |
 
+## 417. U-A1 unseen-Sim animation throttle, `[UnseenAnim]` (2026-11-02, docs/144 §3.4, ts3native 0.36.153; static + selftest, not run)
+
+| ID | Doc | Claim | Basis | Probe or repro | Expect | Refuted if | Tag |
+|---|---|---|---|---|---|---|---|
+| I-417-1 | 144 §3.4 | `0x571C3C` is the only pose call for actors without a root-motion track (`0x93E190` false); root-motion actors are posed only in the 1/30 s sub-step loops `0x571D20` / `0x571DDC` | disassembly `0x571B90`-`0x571E24`, `0x93E190`, `0x582830`, `0x5681C0` | (done) | | | verified (static) |
+| I-417-2 | 144 §3.4 | A summed dt up to 250 game ms at `0x571C3C` behaves as EA's own large fast-speed dt (no clamp or sub-step needed for non-root-motion tracks) | EA passes the whole tick's dt there at every speed; `0x940430` clamp not read | `bp-ua-correct` + A/B jobs | no crash, no stuck pose, `aaDebtMaxUs` <= 250,000 | a crash or a frozen / looping pose on an unseen Sim seen again | inferred |
+| I-417-3 | 144 §3.4 | Delaying an unseen Sim's clip events, footprint refresh and transform publish by up to Every-1 passes leaves no stuck Sim and no lost interaction | docs/22 §2 content of `0x940430`; docs/143 §8.3 footprint collapse | `bp-ua-stuck-off` vs `-on` | stuck Sims equal within one | more stuck Sims on, a Sim parked short of a goal | inferred |
+| I-417-4 | 144 §3.4 | The unseen Sims' non-root-motion pose calls are >= ~3 ms/s of the 42-56 ms/s pose pass | animPose medians (400 runs); 94.4% unseen agents (docs/143) | smoke `aaUs_1` per second | >= 3 ms/s on BP or IP | under 3 ms/s on both: drop U-A1 | inferred |
+| I-417-5 | 144 §3.4 | A Sim classed visible runs its owed pose time in the same pass (snap-back) | rule + `TestUnseenAnim` | `bp-ua-snapback` | `aaSnap` > 0, no crash | an owed Sim seen frozen | verified (selftest); live open |
+
 ## 901. Issue #101: the career uniform backup is uncached again and again, `uniformbackup` (2026-10-31, docs/502; static + self-test; the bug sequence and a player-side script patch ran live)
 
 | ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
