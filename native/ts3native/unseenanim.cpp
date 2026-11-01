@@ -93,6 +93,8 @@ static void __fastcall AaPoseThunk(void* actor, void* edx, float dt) {
         auto& v = g_aaVis[g_aaCur];
         if (v.n < AA_VMAX) memcpy(v.pos[v.n++], pos, 12); else v.full = true;
     }
+    if (c == 0 && g_utWatch.armed && !g_utWatch.animFlipped && UtWatched(owner))  // unseen_snapback (code 24): the owed pose time at the flip
+        g_utWatch.animFlipped = true, g_utWatch.animOwed = owed;
     if (c != 1 || k.aaMode != 1) {
         if (owed > 0) InterlockedIncrement(c == 0 ? &k.aaSnap : k.aaMode != 1 ? &k.aaFlushOff : &k.aaHold[AAH_NOCLASS]);
         if (mine) s->owed = 0;

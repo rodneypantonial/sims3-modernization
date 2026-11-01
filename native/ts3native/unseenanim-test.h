@@ -54,8 +54,13 @@ static void TestUnseenAnim() {
     while (g_aaSlot[((uintptr_t)aFar >> 4) & (AA_SLOTS - 1)].owed == 0) pass(aFar);
     const float owed = g_aaSlot[((uintptr_t)aFar >> 4) & (AA_SLOTS - 1)].owed;
     const LONG snap0 = k.aaSnap;
+    const auto watchSave = g_utWatch;  // unseen_snapback code 24: the watched Sim's owed pose time at its first visible call
+    memset(&g_utWatch, 0, sizeof g_utWatch);
+    memcpy(&g_utWatch.lo, &farSim.pos[2], 4), memcpy(&g_utWatch.hi, &farSim.pos[3], 4), g_utWatch.armed = true;
     farSim.pos[0] = 5;
     assert(pass(aFar) == 1 && g_aaFakeDt[0] > owed + dt - 1e-5f && k.aaSnap == snap0 + 1);
+    assert(g_utWatch.animFlipped && g_utWatch.animOwed == owed);
+    g_utWatch = watchSave;
     assert(g_aaSlot[((uintptr_t)aFar >> 4) & (AA_SLOTS - 1)].owed == 0);
     farSim.pos[0] = 500;
     // holds: near a Sim visible last pass (8 m), parented, household viewer within 80 m, stale table, debt cap
