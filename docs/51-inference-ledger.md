@@ -5381,45 +5381,6 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-416-7 | 67 §30.5 | The bit is cleared by a blocked-flag write (`0x82A200` or `0x82B6F3`) through a waypoint past its chunk's count: (1753, 13) and (1563, 20) land exactly on the two words in the shipped layout | exe scan for bit-15 clears; `--mem-image` search over all out-of-range pairs | PortalFlagRefs=1, WorldAStarRefs=0 on Baseline-IP | no crash, skip lines name (1753, 13) / (1563, 20), `waSkip` 0 with both on | a crash or A\* skips with PortalFlagRefs on (a third writer) | partly verified (67 §30.6: writer 1 skips (1563, 20) live; run 177 still crashed with the switch on, so not the whole cause) |
 | I-416-8 | 67 §30.5 | The stale pairs come from waypoints a lot update added and removed while a portal or lot waypoint kept the reference | both pairs 2 past their chunk's count | a watchpoint on the portal id / chunk counts during load | the count of chunk 1753 / 1563 drops while a portal still holds the id | the pairs are wrong from the save's first lot load | inferred |
 
-## 909. A jazz parameter for a Sim with no posture, `jazzparam` (2026-11-01, docs/511; static + self-test)
-
-| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
-|----|-----|-------|----------|-----------|----------|---------|---------|
-| I-909-1 | 511 §1 | UpdateJazzParameter throws NullReferenceException for a Sim with no posture | IL: the posture half has no check; the report's exception | `jazz-param-check` off arm | expect thrown passes | no exception with the posture away | verified: `jazz-param-check` run 1 PASS (2026-11-01, docs/511 §4) |
-| I-909-2 | 511 §2 | Catching it changes nothing else: the interaction half already ran | IL order of the two halves | `jazz-param-check` on arm | expect caught and expect control pass | either throws | verified: `jazz-param-check` run 1 PASS (2026-11-01, docs/511 §4) |
-
-## 908. The buff update walks a table that its own buffs change, `buffupdate` (2026-11-01, docs/510; static + self-test)
-
-| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
-|----|-----|-------|----------|-----------|----------|---------|---------|
-| I-908-1 | 510 §1 | A buff added inside UpdateBuffs's walk (the suntan's kBronzed listener) makes the walk throw out of sync | IL of UpdateBuffs, BuffInstanceSuntan.OnTimeOutUpdated and EventTracker.ProcessEvent (listeners run at once); the report's exception | `buff-update-check` off arm | expect thrown passes | the listener runs and nothing is thrown | verified: `buff-update-check` runs 1 and 2 (2026-11-01, docs/510 §5) |
-| I-908-2 | 510 §2 | The exception ends the Sim's update task: its motives stop | IL: no handler in Autonomy.Update or SimUpdate.Simulate; ScriptCore's proxy rethrows after DisplayScriptError returns false | `buff-update-check` off state step | motives did not move | motives moved | refuted with ErrorTrap: the Sim object is replaced and the new one runs (run 2, docs/510 §2); without ErrorTrap not tested |
-| I-908-3 | 510 §3 | Catching it keeps the Sim's update going | the hook returns normally to Autonomy.Update | `buff-update-check` expect alive | passes | throws | verified: `buff-update-check` run 2 PASS (2026-11-01, docs/510 §5) |
-| I-908-4 | 510 §3 | After a catch, EA's method run again with no time passed finishes the walk and repeats nothing | IL of UpdateBuffs and the OnTimeOutUpdated overrides (time-gated or state-gated; pregnancy pauses its buff) | `buff-update-check` on arm | expect caught: walked again +1, same Sim | the second walk throws, or a buff acts twice | verified: `buff-update-check` run 3 PASS, walked again +1 (2026-11-01, docs/510 §5) |
-
-## 911. A service car with no car routing component drives to a lot, `carnoroute` (2026-11-01, docs/513; static + self-test)
-
-| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
-|----|-----|-------|----------|-----------|----------|---------|---------|
-| I-911-1 | 513 §1 | DriveFromPointToMatrix on a destroyed car throws NullReferenceException (its CarRoutingComponent is null) | IL of DriveFromPointToMatrix and Vehicle.CarRoutingComponent; the build 33 log | `car-no-route-check` off arm | expect thrown passes | the destroyed car keeps its component, or the method returns | verified: `car-no-route-check` run 2 PASS (2026-11-01, docs/513 §4) |
-| I-911-2 | 513 §1 | Returning false is handled by both callers; the teleport callback skips a destroyed car | IL of DriveFromPointToMatrixWithinTime, TeleportCarHelper.Callback and DriveToLotInCar | `car-no-route-check` on arm | expect false passes | throws | verified for the call itself (run 2: false, no exception); the callers' handling of false is IL only |
-
-## 907. A conversation turn held by a Sim that never takes it, `convturn` (2026-11-01, docs/509; static + self-test)
-
-| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
-|----|-----|-------|----------|-----------|----------|---------|---------|
-| I-907-1 | 509 §1 | A turn held by a townie that runs no local autonomy never moves: only the Sim on turn scores socials, only local Sims call the scoring, and only a pick moves the turn | IL of ScoreSocialsOnSims, RunAutonomy and the three stores of mWhoseTurn; the contributor's census (30 and 21 checks in a row) | none yet (the repro's Sims are both local) | a census or log of one conversation whose holder is off screen and whose turn never moves | the turn moving without a pick | open |
-| I-907-2 | 509 §2 | Giving the asker the turn before EA's ScoreSocialsOnSims makes EA score as on the asker's own turn, and the conversation goes on | the method's first test reads only WhoseTurn; EA's own turn changes are plain stores | `conversation-turn-check` on arm | expect taken passes and the state step shows a later social | expect taken throws, or no social follows | turn move verified (run 9, 2026-11-01); a later social not seen (33 sim min after the take, both Sims busy): open |
-| I-907-3 | 509 §2 | A local holder that spoke recently and is idle or in a social is never passed over | ConvTurnCore.Stuck; self-test (named cases) | none in game: in a conversation the repro joins, the holder is busy with a non-social, which counts as stuck (run 8) | a live conversation whose talking holder keeps the turn with the switch on | seen +1 on such a holder | open |
-
-## 912. A taxi, limo, bus or fire-truck driver built from a pooled description that is gone, `npcdriverpool` (2026-11-01, docs/514; static + self-test)
-
-| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
-|----|-----|-------|----------|-----------|----------|---------|---------|
-| I-912-1 | 514 §1 | CreateNpcDriver hands out a pooled description with no Sim without checking that it is valid and in the NPC household | IL of CreateNpcDriver and ReleaseNpcDriver; the player's run 21 log (ErrorTrap: "Valid: False", "No Household") | `npc-driver-pool-check` off arm | expect handed out passes | EA skips or drops the bad entry itself | verified: `npc-driver-pool-check` run 1 PASS (2026-11-01, docs/514 §4): EA popped it and threw |
-| I-912-2 | 514 §1 | Such a description with no household makes Motives.CreateMotives and SimDescription.Instantiate throw NullReferenceException | the run 21 stacks | `npc-driver-pool-check` off arm | the off arm's outcome is NullReferenceException | a driver is built from it with no exception | verified for the exception type (run 1); the throwing methods are from the run 21 log only |
-| I-912-3 | 514 §2 | Popping the bad entries off the top lets EA make a new driver with no error | IL of CreateNpcDriver (an empty pool makes a new driver); the player's build 37 run 23 | `npc-driver-pool-check` on arm | expect dropped passes | throws, or EA still hands out the bad entry | verified: run 1 PASS (a new driver, the bad entry off the pool) |
-
 ## 901. Issue #101: the career uniform backup is uncached again and again, `uniformbackup` (2026-10-31, docs/502; static + self-test; the bug sequence and a player-side script patch ran live)
 
 | ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
@@ -5472,3 +5433,50 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-906-4 | 508 §2 | `EggHuntController.IsValidEggPosition` accepts an outdoor routable point off the hunt lot | IL (no lot test in the check) | `egg-spot-check` off arm | the point off the hunt lot is accepted | it is refused | open |
 | I-906-5 | 508 §2 | An egg off the hunt lot throws on pick-up and the hunt never ends | IL (`PickUpEgg.Run` reads the egg lot's `CurrEggHuntController`) | none yet (needs a live hunt) | a pick-up error from an off-lot egg | off-lot eggs picked up cleanly | open (inferred) |
 | I-906-6 | 508 §3 | With no graduation table, both graduation `WaitingLoopDel` methods throw `NullReferenceException`; with `graduationtable` on they return with `StageComplete` on the actor | IL (no null check, unlike `WatchingLoopDel`) | `graduation-table-check` off and on arms | off: 2 NREs; on: 2 returns, `StageComplete`, counter 2030 +2 | any other outcome | open |
+
+## 907. A conversation turn held by a Sim that never takes it, `convturn` (2026-11-01, docs/509; static + self-test)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-907-1 | 509 §1 | A turn held by a townie that runs no local autonomy never moves: only the Sim on turn scores socials, only local Sims call the scoring, and only a pick moves the turn | IL of ScoreSocialsOnSims, RunAutonomy and the three stores of mWhoseTurn; the contributor's census (30 and 21 checks in a row) | none yet (the repro's Sims are both local) | a census or log of one conversation whose holder is off screen and whose turn never moves | the turn moving without a pick | open |
+| I-907-2 | 509 §2 | Giving the asker the turn before EA's ScoreSocialsOnSims makes EA score as on the asker's own turn, and the conversation goes on | the method's first test reads only WhoseTurn; EA's own turn changes are plain stores | `conversation-turn-check` on arm | expect taken passes and the state step shows a later social | expect taken throws, or no social follows | turn move verified (run 9, 2026-11-01); a later social not seen (33 sim min after the take, both Sims busy): open |
+| I-907-3 | 509 §2 | A local holder that spoke recently and is idle or in a social is never passed over | ConvTurnCore.Stuck; self-test (named cases) | none in game: in a conversation the repro joins, the holder is busy with a non-social, which counts as stuck (run 8) | a live conversation whose talking holder keeps the turn with the switch on | seen +1 on such a holder | open |
+
+## 908. The buff update walks a table that its own buffs change, `buffupdate` (2026-11-01, docs/510; static + self-test)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-908-1 | 510 §1 | A buff added inside UpdateBuffs's walk (the suntan's kBronzed listener) makes the walk throw out of sync | IL of UpdateBuffs, BuffInstanceSuntan.OnTimeOutUpdated and EventTracker.ProcessEvent (listeners run at once); the report's exception | `buff-update-check` off arm | expect thrown passes | the listener runs and nothing is thrown | verified: `buff-update-check` runs 1 and 2 (2026-11-01, docs/510 §5) |
+| I-908-2 | 510 §2 | The exception ends the Sim's update task: its motives stop | IL: no handler in Autonomy.Update or SimUpdate.Simulate; ScriptCore's proxy rethrows after DisplayScriptError returns false | `buff-update-check` off state step | motives did not move | motives moved | refuted with ErrorTrap: the Sim object is replaced and the new one runs (run 2, docs/510 §2); without ErrorTrap not tested |
+| I-908-3 | 510 §3 | Catching it keeps the Sim's update going | the hook returns normally to Autonomy.Update | `buff-update-check` expect alive | passes | throws | verified: `buff-update-check` run 2 PASS (2026-11-01, docs/510 §5) |
+| I-908-4 | 510 §3 | After a catch, EA's method run again with no time passed finishes the walk and repeats nothing | IL of UpdateBuffs and the OnTimeOutUpdated overrides (time-gated or state-gated; pregnancy pauses its buff) | `buff-update-check` on arm | expect caught: walked again +1, same Sim | the second walk throws, or a buff acts twice | verified: `buff-update-check` run 3 PASS, walked again +1 (2026-11-01, docs/510 §5) |
+
+## 909. A jazz parameter for a Sim with no posture, `jazzparam` (2026-11-01, docs/511; static + self-test)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-909-1 | 511 §1 | UpdateJazzParameter throws NullReferenceException for a Sim with no posture | IL: the posture half has no check; the report's exception | `jazz-param-check` off arm | expect thrown passes | no exception with the posture away | verified: `jazz-param-check` run 1 PASS (2026-11-01, docs/511 §4) |
+| I-909-2 | 511 §2 | Catching it changes nothing else: the interaction half already ran | IL order of the two halves | `jazz-param-check` on arm | expect caught and expect control pass | either throws | verified: `jazz-param-check` run 1 PASS (2026-11-01, docs/511 §4) |
+
+## 911. A service car with no car routing component drives to a lot, `carnoroute` (2026-11-01, docs/513; static + self-test)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-911-1 | 513 §1 | DriveFromPointToMatrix on a destroyed car throws NullReferenceException (its CarRoutingComponent is null) | IL of DriveFromPointToMatrix and Vehicle.CarRoutingComponent; the build 33 log | `car-no-route-check` off arm | expect thrown passes | the destroyed car keeps its component, or the method returns | verified: `car-no-route-check` run 2 PASS (2026-11-01, docs/513 §4) |
+| I-911-2 | 513 §1 | Returning false is handled by both callers; the teleport callback skips a destroyed car | IL of DriveFromPointToMatrixWithinTime, TeleportCarHelper.Callback and DriveToLotInCar | `car-no-route-check` on arm | expect false passes | throws | verified for the call itself (run 2: false, no exception); the callers' handling of false is IL only |
+
+## 912. A taxi, limo, bus or fire-truck driver built from a pooled description that is gone, `npcdriverpool` (2026-11-01, docs/514; static + self-test)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-912-1 | 514 §1 | CreateNpcDriver hands out a pooled description with no Sim without checking that it is valid and in the NPC household | IL of CreateNpcDriver and ReleaseNpcDriver; the player's run 21 log (ErrorTrap: "Valid: False", "No Household") | `npc-driver-pool-check` off arm | expect handed out passes | EA skips or drops the bad entry itself | verified: `npc-driver-pool-check` run 1 PASS (2026-11-01, docs/514 §4): EA popped it and threw |
+| I-912-2 | 514 §1 | Such a description with no household makes Motives.CreateMotives and SimDescription.Instantiate throw NullReferenceException | the run 21 stacks | `npc-driver-pool-check` off arm | the off arm's outcome is NullReferenceException | a driver is built from it with no exception | verified for the exception type (run 1); the throwing methods are from the run 21 log only |
+| I-912-3 | 514 §2 | Popping the bad entries off the top lets EA make a new driver with no error | IL of CreateNpcDriver (an empty pool makes a new driver); the player's build 37 run 23 | `npc-driver-pool-check` on arm | expect dropped passes | throws, or EA still hands out the bad entry | verified: run 1 PASS (a new driver, the bad entry off the pool) |
+
+## 913. Book.StopUsingBook drops the reader's carry state machine without an exit, `bookcarry` (2026-11-01, docs/515; static + live probe + self-test)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-913-1 | 515 §1 | In the standing and sitting branch with the book put in the inventory, StopUsingBook clears Sim.CarryStateMachine and never asks that carry machine to exit | IL of StopUsingBook, GetBook, CarrySystem.PickUp, ExitAndKeepHolding, ExitCarry; probe log: 303 such calls, all dropped | `book-carry-check` off arm | expect left passes | the machine is ended or released by EA | verified: run 4 off arm (seen +1, driver held) |
+| I-913-2 | 515 §1 | The dropped machine is what keeps a Sim's arms in the hold pose | an earlier dispose that ended one stuck Sim's pose | a read with the switch off on a Sim whose pose was restarted | the arms stick after the read | the arms stay normal | refuted: run 4, the player saw the arms normal after an off read, with the dropped machine kept alive |
+| I-913-3 | 515 §2 | Ending and disposing the dropped machine after EA's method throws nothing and releases it | the on arm of `book-carry-check` | `book-carry-check` on arm | expect ended passes | an exception, or the driver still held | verified: run 4 on arm (ended +1, driver released) |
