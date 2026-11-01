@@ -5355,6 +5355,15 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-414-5 | 224 §4 | Natural stale waits on Baseline-BP and LR are not aborts: the swap of a Sim's own outfit change is late by more than 60 sim-minutes for another reason | the stale-wait lines: `aborted False`, task `Sim`; about a third become ready later | a stale-wait line with the Sim's outfit state and its delayed-swap state | the swap is pending and never streams (Sim off screen or off lot) | the swap was cancelled another way | open |
 | I-414-4 | 224 §2 | Returning from a stale wait without `mReady` would be unsafe: `ChangeOutfit` would run `Sim.DoOutfitDelayedSwap` with the pending outfit the abort cleared | IL: `AbortOutfitDelayedSwap` sets `mPendingOutfitInfo` to `None`; `DoOutfitDelayedSwap` copies pending to visible | none (not built) | n/a | n/a | open (design note) |
 
+## 415. Issue #102: a bake sale table keeps a deleted seller, `bakesaleseller` (2026-10-31, docs/225; static + self-test; the same fix ran live as a player-side script patch, 2 sessions; repro passed in game 2026-10-31, §4)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-415-1 | 225 §1 | A seller deleted while tending stays `mSeller`, and `HasSeller` stays true | IL: only `StopTending` and the table reset clear `mSeller`; #102 live read of the orphaned table | `bake-sale-dead-seller-check` off arm | `HasSeller` True with a destroyed seller | `HasSeller` False in the off arm | **verified** (2026-10-31 `bp-bake-sale-check` off arm) |
+| I-415-2 | 225 §1 | With that seller, EA's clean-up handler throws after removing its alarm, so the NPC table is never destroyed | IL: alarm removed first, then `HasSeller`, then the seller's queue; #102 live: table with no alarm | same, off arm `cleanup` | handler threw `NullReferenceException`, table kept | handler returns or destroys the table | **verified** (same run: threw, table there 3 s later) |
+| I-415-3 | 225 §2 | With the switch on, the handler sees no seller and destroys the table, and the load-time re-arm gives an orphaned NPC table EA's alarm back | core-patch live run (#102, 2 sessions) | same, on arm | `HasSeller` False, re-armed 1, table destroyed | handler throws, or no alarm | **verified** (same run, on arm: table destroyed, proxy gone 3 s after the handler) |
+| I-415-4 | 225 §3 | A Sim disposed the way `remove_sims` does has a null `InteractionQueue`, like the #102 seller | not read | same, `state` | queue null | queue set (then the off arm cannot throw) | **verified** (queue null in both arms) |
+
 ## 416. Crash Y: world A\* neighbour pair outside the routing graph, `[EaCrashFixes] WorldAStarRefs` (2026-10-31, docs/67 §30, ts3native 0.36.151; 5 crash files + static + selftest)
 
 | ID | Doc | Claim | Basis | Probe or repro | Expect | Refuted if | Tag |
