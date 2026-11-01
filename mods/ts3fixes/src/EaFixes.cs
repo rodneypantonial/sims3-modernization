@@ -94,6 +94,8 @@ namespace Ts3Fixes
             Patch(typeof(BakeSaleTable), "get_HasSeller", typeof(BakeSaleHook), "HasSellerHook", "HasSellerOrig");
             Patch(typeof(BakeSaleTable), "OnStartup", typeof(BakeSaleHook), "StartupHook", "StartupOrig");
             Patch(typeof(Sims3.Gameplay.Skills.Cooking), "IsMenuMaven", typeof(MenuMavenHook), "IsHook", "IsOrig");
+            Patch(typeof(Services), "get_AllServices", typeof(NullServiceHook), "GetHook", "GetOrig");
+            Patch(typeof(Services), "PostWorldLoadStartup", typeof(NullServiceHook), "StartupHook", "StartupOrig");
         }
 
         // ---- ageupkeepoutfits (#100) ----
