@@ -44268,7 +44268,21 @@
       {
         "cmd": "spawn_sims",
         "args": {
-          "count": 30
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
         },
         "waitS": 20
       },
