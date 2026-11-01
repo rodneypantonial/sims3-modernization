@@ -46,7 +46,7 @@ static void AaRun(void* actor, void* edx, float dt, int cls) {
     InterlockedExchangeAdd(&k.aaUs[cls], UsSince(t0));
 }
 
-static bool AaNearVisible(const float* p) {
+static bool AaNearVisibleBody(const float* p) {
     const auto& v = g_aaVis[g_aaCur ^ 1];
     for (int i = 0; i < v.n; i++) {
         float d2 = 0;
@@ -55,6 +55,7 @@ static bool AaNearVisible(const float* p) {
     }
     return false;
 }
+static bool AaNearVisible(const float* p) { return g_ucOn ? UcTime(UC_NEARVIS, [&] { return AaNearVisibleBody(p); }) : AaNearVisibleBody(p); }
 
 // -1 = may skip; else the hold reason
 static int AaHoldWhy(bool parented, const float* pos, const AaSlot* s, bool mine, float owed, float dt) {

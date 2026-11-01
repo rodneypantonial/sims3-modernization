@@ -12297,6 +12297,7 @@ static void TestP5() {
 #include "unseen-test.h"  // TestUnseen ([UnseenProbe], docs/143)
 #include "ghost-test.h"   // TestUnseenGhost ([UnseenGhost], docs/202 §3.9.5)
 #include "unseenanim-test.h"  // TestUnseenAnim ([UnseenAnim], docs/144 §3.4)
+#include "unseencost-test.h"  // TestUnseenCost ([UnseenCost] probe, docs/227)
 #include "unseenfb-test.h"  // TestUfCam ([UnseenFallback] camera queries, docs/202 §2.1)
 #include "unseenfbc-test.h"  // TestUnseenFallbackSites ([UnseenFallback] Sites C1-C4, docs/202 §3.4)
 #include "p5c-test.h"  // TestP5cIn (P5c, docs/94 §22.11), run from TestP5b
@@ -13620,6 +13621,7 @@ int main() {
     TestUnseen();
     TestUnseenGhost();
     TestUnseenAnim();
+    TestUnseenCost();
     TestUfCam();
     TestUnseenFallbackSites();
     TestUfColour();

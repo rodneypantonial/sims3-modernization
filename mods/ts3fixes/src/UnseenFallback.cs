@@ -59,15 +59,22 @@ namespace Ts3Fixes
         // already calls seen (docs/202 §5.4b).
         static int UfWhy(Sim s)
         {
+            long t = UcBegin(kUcUfWhy, s != null ? s.ObjectId.Value : 0);  // docs/227 probe
+            int r = UfWhyBody(s);
+            UcEnd(kUcUfWhy, t);
+            return r;
+        }
+        static int UfWhyBody(Sim s)
+        {
             if (!GameStates.IsLiveState || GameStates.IsTravelling || GameStates.IsWorldShuttingDown) return UnseenFallbackCore.kNotLive;
             if (s == null || s.HasBeenDestroyed || s.SimDescription == null) return UnseenFallbackCore.kGone;
             if (s.IsSelectable || s.Household == Household.ActiveHousehold) return UnseenFallbackCore.kHousehold;
             if (UfLotSeen(s.LotCurrent)) return UnseenFallbackCore.kActiveLot;
-            if (World.IsObjectOnScreen(s)) return UnseenFallbackCore.kOnScreen;
+            if (UcOnScreen(s)) return UnseenFallbackCore.kOnScreen;
             if (!UfPosUnseen(s.Position, kUfSimRadiusM)) return UnseenFallbackCore.kNearViewers;
             if (UfHeld(s)) return UnseenFallbackCore.kHeld;
             Sim t = s.CurrentInteraction != null ? s.CurrentInteraction.Target as Sim : null;
-            return t != null && t != s && (t.IsSelectable || t.Household == Household.ActiveHousehold || World.IsObjectOnScreen(t) || !UfPosUnseen(t.Position, kUfSimRadiusM))
+            return t != null && t != s && (t.IsSelectable || t.Household == Household.ActiveHousehold || UcOnScreen(t) || !UfPosUnseen(t.Position, kUfSimRadiusM))
                 ? UnseenFallbackCore.kSocialSeen : UnseenFallbackCore.kSeen;
         }
 
@@ -77,14 +84,28 @@ namespace Ts3Fixes
         const float kUfSimRadiusM = 3f;  // EA's per-agent on-screen byte tests 3x the model bounds (docs/143 §3)
         static bool UfPosUnseen(Vector3 p, float r)
         {
+            long t = UcBegin(kUcPos, 0);  // docs/227 probe
+            bool res = UfPosUnseenBody(p, r);
+            UcEnd(kUcPos, t);
+            return res;
+        }
+        static bool UfPosUnseenBody(Vector3 p, float r)
+        {
             if (CameraController.IsMapViewModeEnabled() || !FarFromViewers(p)) return false;
             return UfCamAsk(3, p.x) && UfCamAsk(4, p.y) && UfCamAsk(5, p.z) && UfCamAsk(6, r);
         }
-        static bool UfCamAsk(int code, float f) { return sYieldProbe.GetOption2((Sims3.SimIFace.Route.RouteOption2)(0x8300000000000000UL | (ulong)(uint)code << 48 | Bits(f))); }
+        static bool UfCamAsk(int code, float f) { UcCount(kUcCamAsk); return sYieldProbe.GetOption2((Sims3.SimIFace.Route.RouteOption2)(0x8300000000000000UL | (ulong)(uint)code << 48 | Bits(f))); }
 
         // the camera's lot (the lot under the camera target, LotManager.GetLotAtPoint), the active household's lot, or a lot whose
         // bounding circle reaches into the view (frustum or reach); the world lot (streets) is judged by position only
         static bool UfLotSeen(Lot lot)
+        {
+            long t = UcBegin(kUcLot, 0);  // docs/227 probe
+            bool r = UfLotSeenBody(lot);
+            UcEnd(kUcLot, t);
+            return r;
+        }
+        static bool UfLotSeenBody(Lot lot)
         {
             if (lot == null || lot.IsWorldLot) return false;
             if (lot == Household.ActiveHouseholdLot || lot == UfCameraLot()) return true;
@@ -112,6 +133,13 @@ namespace Ts3Fixes
 
         // §3.2 / §2.1 (2): a teleport goal must be out of view: the point (Sim-sized), its lot (not the camera's, not in view)
         static bool UfGoalUnseen(Vector3 goal)
+        {
+            long t = UcBegin(kUcGoal, 0);  // docs/227 probe
+            bool r = UfGoalUnseenBody(goal);
+            UcEnd(kUcGoal, t);
+            return r;
+        }
+        static bool UfGoalUnseenBody(Vector3 goal)
         {
             if (!UfPosUnseen(goal, kUfSimRadiusM)) return false;
             Lot lot = LotManager.GetLotAtPoint(goal);

@@ -94,7 +94,7 @@ static int UnClassify(const float* p, bool onScreen) {
     return d2t < r2 || d2p < r2 ? 0 : 1;
 }
 
-static void UnRefreshCamera() {
+static void UnRefreshCameraBody() {
     __declspec(align(16)) float a[4] = {}, b[4] = {};
     g_unCam.ok = false;
     __try {
@@ -109,9 +109,13 @@ static void UnRefreshCamera() {
     if (!g_unCam.ok) InterlockedIncrement(&ts3native_counters.unCamFail);
     QueryPerformanceCounter(&g_unCam.at);
 }
+static void UnRefreshCamera() {
+    if (!g_ucOn) { UnRefreshCameraBody(); return; }
+    UcTime(UC_CAMERA, [] { UnRefreshCameraBody(); return 0; });  // docs/227 probe
+}
 
 // class of an object (0 visible, 1 unseen) and its kind (0 Sim, 1 other); -1 = no transform or a fault
-static int UnObjClass(void* obj, int* kind, float* posOut = NULL, bool* parented = NULL) {
+static int UnObjClassBody(void* obj, int* kind, float* posOut, bool* parented) {
     __declspec(align(16)) float pos[4], sphere[4];
     __try {
         void* tc = obj ? g_unComp(obj, NULL, *g_unBitTransform) : NULL;
@@ -127,6 +131,11 @@ static int UnObjClass(void* obj, int* kind, float* posOut = NULL, bool* parented
         if (kind) *kind = g_unComp(obj, NULL, *g_unBitSim) ? 0 : 1;
         return UnClassify(sphere, on);
     } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+}
+static int UnObjClass(void* obj, int* kind, float* posOut = NULL, bool* parented = NULL) {
+    if (!g_ucOn) return UnObjClassBody(obj, kind, posOut, parented);
+    if (GetCurrentThreadId() == g_unSimTid) UcNoteMain(obj, ts3native_counters.unPasses);  // docs/227 repeat ratio
+    return UcTime(UC_CLASS, [&] { return UnObjClassBody(obj, kind, posOut, parented); });
 }
 
 static bool g_utRateOn, g_utFpOn;  // [UnseenThrottle] phase 2 parts installed (Rate=1, Footprint=1)
@@ -387,7 +396,7 @@ static u8 UtViewerMsg(DWORD lo, DWORD hi) {
 }
 
 // near a viewer (ts3fixes FarFromViewers' household part), or no fresh table while NeedViewers=1; -1 = neither
-static int UtViewerWhy(const float* p) {
+static int UtViewerWhyBody(const float* p) {
     if (!g_utView.at || GetTickCount() - g_utView.at > UT_VIEWER_AGE_MS) return g_utNeedViewers ? UTW_NOVIEW : -1;
     for (int i = 0; i < g_utView.n; i++) {
         float d2 = 0;
@@ -396,6 +405,7 @@ static int UtViewerWhy(const float* p) {
     }
     return -1;
 }
+static int UtViewerWhy(const float* p) { return g_ucOn ? UcTime(UC_VIEWER, [&] { return UtViewerWhyBody(p); }) : UtViewerWhyBody(p); }
 
 // [AutShadow] TierMs (autshadow.cpp, docs/122 §14.16): 1 = tier 2 (a far unseen Sim: off screen, beyond the camera reach, no
 // active-household viewer within 80 m in a fresh table), 0 = tier 1 (also when anything is unknown). id 0: start of a cut.
@@ -586,7 +596,7 @@ static int UtPathWhy(u8* agent, void* path, float nearM, float portalM) {
 // why this call runs (UTW_*), or -1 to skip it. Rules (docs/143 §4): visible by the probe's rule or EA's byte, not a
 // walking Sim, linked agent, near a viewer; the first call after any of those (or a path reason) held, or of an agent not
 // seen before; the agent's stagger turn ((pass + owner id) % N == 0); near goal or portal.
-static int UtWhy(u8* part, void* path) {
+static int UtWhyBody(u8* part, void* path) {
     Ts3nCounters& k = ts3native_counters;
     if (k.utMode != 1) return UTW_OFF;
     u8* agent = t_unAgent;
@@ -616,6 +626,8 @@ static int UtWhy(u8* part, void* path) {
     *slot = (void*)((uintptr_t)agent | (held >= 0 ? 1 : 0));
     return why;
 }
+
+static int UtWhy(u8* part, void* path) { return g_ucOn ? UcTime(UC_LIST, [&] { return UtWhyBody(part, path); }) : UtWhyBody(part, path); }
 
 static void __cdecl UtListThunk(void* part, void* path, void* vec, DWORD a3, DWORD a4) {
     Ts3nCounters& k = ts3native_counters;

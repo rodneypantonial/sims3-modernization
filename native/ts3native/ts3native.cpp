@@ -13,7 +13,7 @@
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 #include <psapi.h>  // K32GetMappedFileNameW (XcptOtherModule)
 
-#define TS3NATIVE_VERSION "0.36.153"
+#define TS3NATIVE_VERSION "0.36.154"
 
 typedef unsigned char u8;
 
@@ -2317,8 +2317,22 @@ struct Ts3nCounters {
     LONG aaFlushOff;                   // +0x55C8, owed time run because the switch was off
     LONG aaHold[8];                    // +0x55CC, unseen runs held: parented, near a visible Sim, near household, no household table, slot taken, debt cap, visible list full, unclassified with debt
     LONG aaDebtMaxUs;                  // +0x55EC, largest owed game time, us
+    // v148 (0.36.154, docs/227, unseencost.cpp): [UnseenCost] probe; per site UC_*: 0 UnObjClass, 1 UtWhy (list), 2 UtViewerWhy,
+    // 3 UfcAgentUnseen, 4 UfcTaskSimUnseen, 5 UfcListed, 6 AaNearVisible, 7 UnRefreshCamera
+    LONG ucReady;                      // +0x55F0, 1 = [UnseenCost] Enabled=1
+    LONG ucN[8];                       // +0x55F4, calls per site
+    LONG ucTop[8];                     // +0x5614, of those: not nested in another timed site (sum these for a total)
+    LONG ucSampled[8];                 // +0x5634, calls timed (every 16th per site)
+    LONG ucUs[8];                      // +0x5654, their time, us (QPC, inclusive of nested sites)
+    LONG ucAsks;                       // +0x5674, UnObjClass asks on the sim thread
+    LONG ucDistinct;                   // +0x5678, distinct objects summed over locomotion passes (unPasses)
+    LONG ucPasses;                     // +0x567C, passes with asks
+    LONG ucSelfN;                      // +0x5680, calibration calls through the wrapper (the probe's own cost)
+    LONG ucSelfNs;                     // +0x5684, their time, ns
+    LONG ucFloorN;                     // +0x5688, bare QPC pairs timed
+    LONG ucFloorNs;                    // +0x568C, their time, ns (subtracted from each sample)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {147,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {148,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -4601,7 +4615,9 @@ static_assert(offsetof(Ts3nCounters, ghReady) == 0x5530 && offsetof(Ts3nCounters
 static_assert(offsetof(Ts3nCounters, waOn) == 0x5570 && offsetof(Ts3nCounters, waSkip) == 0x5574 && offsetof(Ts3nCounters, pfOn) == 0x5580 &&
               offsetof(Ts3nCounters, pfSkip) == 0x5584, "v146 layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, aaReady) == 0x5590 && offsetof(Ts3nCounters, aaN) == 0x55A4 && offsetof(Ts3nCounters, aaHold) == 0x55CC &&
-              offsetof(Ts3nCounters, aaDebtMaxUs) == 0x55EC && sizeof(Ts3nCounters) == 5500 * 4, "v147 layout (docs/registry.md)");
+              offsetof(Ts3nCounters, aaDebtMaxUs) == 0x55EC, "v147 layout (docs/registry.md)");
+static_assert(offsetof(Ts3nCounters, ucReady) == 0x55F0 && offsetof(Ts3nCounters, ucAsks) == 0x5674 && offsetof(Ts3nCounters, ucFloorNs) == 0x568C &&
+              sizeof(Ts3nCounters) == 5540 * 4, "v148 layout (docs/registry.md)");
 #include "autshadow.cpp"
 #include "gcroots.cpp"  // docs/67 §22.4: Crash S task-rooting line + [GcRootCheck] (after autshadow.cpp: autledger's g_lgCtx; memexp.cpp: g_mx)
 #include "snap.cpp"
@@ -4626,6 +4642,7 @@ static_assert(offsetof(Ts3nCounters, aaReady) == 0x5590 && offsetof(Ts3nCounters
 #include "hitchattr.cpp"
 #include "movedwait.cpp"  // docs/178 §9: [MovedWaits] (after hitchattr.cpp: HaFrame)
 #include "p6wait.cpp"  // docs/189 phase 0: [P6Waits] (after movedwait.cpp)
+#include "unseencost.cpp"    // docs/227: [UnseenCost] probe (before unseen.cpp: its sites use UcTime)
 #include "unseen.cpp"
 #include "worldimage.cpp"
 #include "crashreport.cpp"
@@ -4791,6 +4808,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyUnseenProbe(ini) || keepLog;  // docs/143: locomotion work split visible / unseen (observe only)
         keepLog = ApplyUnseenFallbackSites(ini) || keepLog;  // docs/202 §3.4: after the probe / throttle (shares their agent site and slots)
         keepLog = ApplyUnseenGhost(ini) || keepLog;  // docs/202 §3.9.5: last, a layer below every 0x833560 owner
+        keepLog = ApplyUnseenCost(ini) || keepLog;   // docs/227: before the unseen hooks fire (no call sites of its own)
         keepLog = ApplyUnseenAnim(ini) || keepLog;   // docs/144 §3.4: the animation pass and pose call sites (no other owner)
         keepLog = ApplyRouteJobPhases(ini) || keepLog;  // docs/150 §7: after every owner of a phase site (observe only)
         keepLog = ApplyCellMemoProbe(ini) || keepLog;   // docs/150 §12: after [RouteJobPhases] (its job window and cell A* frame)

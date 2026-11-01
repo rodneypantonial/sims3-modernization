@@ -1617,6 +1617,9 @@ rpc.exports = {
       // nearVis, viewer, noView, slot, cap, visFull, noClass
       if (c.readS32() >= 147) f.push('aaReady', 'aaMode', 'aaVisSims', 'aaPasses', 'aaPassUs', ...n('aaN', 3), ...n('aaUs', 3), 'aaSkipped',
         'aaOwedRuns', 'aaSnap', 'aaFlushOff', ...n('aaHold', 8), 'aaDebtMaxUs');
+      // v148 [UnseenCost] probe (docs/227, unseencost.cpp); sites 0 class, 1 list, 2 viewer, 3 agent, 4 taskSim, 5 listed, 6 nearVis, 7 camera
+      if (c.readS32() >= 148) f.push('ucReady', ...n('ucN', 8), ...n('ucTop', 8), ...n('ucSampled', 8), ...n('ucUs', 8), 'ucAsks', 'ucDistinct',
+        'ucPasses', 'ucSelfN', 'ucSelfNs', 'ucFloorN', 'ucFloorNs');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

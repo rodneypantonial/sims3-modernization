@@ -266,6 +266,8 @@ namespace Ts3Fixes
         // [2031-2032] convturn (ConvTurn.cs, issue #166 build 19, docs/509): stuck conversation turns seen by a scoring call, turns taken.
         // [2041-2042] npcdriverpool (NpcDriverPool.cs, issue #166 build 37, docs/514): bad pooled driver descriptions EA would hand out, dropped.
         // [687-689] routefaillog (RouteFailLog.cs, docs/226): routefail lines, showoff lines, lines dropped by the cap.
+        // [690-743] unseencost (UnseenCost.cs, docs/227): unseen-check calls / top-level / timed / us per site, interop calls,
+        // Sim asks vs distinct Sims per tick, the probe's own calibrated cost.
         // [2043-2044] bookcarry (BookCarry.cs, docs/515): carry state machines Book.StopUsingBook dropped without an exit, ended.
         static int[] sCountersCache;
         static int[] PatchCounters()
@@ -351,6 +353,7 @@ namespace Ts3Fixes
                 case "unseenbroadcast": return Instantiator.kUnseenBroadcastThrottle;
                 case "unseenprobe": return false; // probe switch: test runs only
                 case "wakeprobe": return false; // probe switch: test runs only (WakePark.cs, docs/211)
+                case "unseencost": return false; // probe switch: test runs only (UnseenCost.cs, docs/227)
                 case "wakepark": return Instantiator.kWakePark;
                 case "wakepoll": return Instantiator.kWakePoll;
                 case "easpreadlots": return Instantiator.kEaSpreadLots;
@@ -502,6 +505,13 @@ namespace Ts3Fixes
             // active household. Houseboats and apartment shells keep their own arrival code.
             bool Unseen(Sims3.Gameplay.Actors.Sim sim, Lot home)
             {
+                long t = UcBegin(kUcGoHome, sim != null ? sim.ObjectId.Value : 0);  // docs/227 probe
+                bool r = UnseenBody(sim, home);
+                UcEnd(kUcGoHome, t);
+                return r;
+            }
+            bool UnseenBody(Sims3.Gameplay.Actors.Sim sim, Lot home)
+            {
                 if (home == null || !TownieUnseen(sim, SimFollowers)) return false;
                 // GoHome.Run may add the household horse as a follower after this point; keep pet households on foot
                 if (sim.Household != null && sim.Household.Pets.Count > 0) return false;
@@ -513,6 +523,13 @@ namespace Ts3Fixes
 
         // Outside the camera's reach (a radius that grows as the camera zooms out) and not near any active-household Sim.
         static bool FarFromViewers(Sims3.SimIFace.Vector3 p)
+        {
+            long t = UcBegin(kUcFar, 0);  // docs/227 probe
+            bool r = FarFromViewersBody(p);
+            UcEnd(kUcFar, t);
+            return r;
+        }
+        static bool FarFromViewersBody(Sims3.SimIFace.Vector3 p)
         {
             RefreshViewers();
             if ((p - sCamTarget).Length() < sReach || (p - sCamPos).Length() < sReach) return false;
@@ -529,9 +546,16 @@ namespace Ts3Fixes
         static int sViewerCount;
         static void RefreshViewers()
         {
+            long t = UcBegin(kUcRefresh, 0);  // docs/227 probe
+            RefreshViewersBody();
+            UcEnd(kUcRefresh, t);
+        }
+        static void RefreshViewersBody()
+        {
             long now = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
             if (now == sViewTick) return;
             sViewTick = now;
+            UcCount(kUcViewRead);
             sCamTarget = CameraController.GetTarget();
             sCamPos = CameraController.GetPosition();
             sReach = Math.Max(kShortcutMinDistance, 2f * Math.Abs(sCamPos.y - sCamTarget.y));
@@ -741,10 +765,17 @@ namespace Ts3Fixes
         // A townie on its own, on foot, standing, and not near anything the player can see. Shared by the trip shortcuts.
         static bool TownieUnseen(Sims3.Gameplay.Actors.Sim sim, List<Sims3.Gameplay.Actors.Sim> followers)
         {
+            long t = UcBegin(kUcTownie, sim != null ? sim.ObjectId.Value : 0);  // docs/227 probe
+            bool r = TownieUnseenBody(sim, followers);
+            UcEnd(kUcTownie, t);
+            return r;
+        }
+        static bool TownieUnseenBody(Sims3.Gameplay.Actors.Sim sim, List<Sims3.Gameplay.Actors.Sim> followers)
+        {
             if (sim == null || sim.IsSelectable || sim.Household == Household.ActiveHousehold) return false;
             if (followers != null && followers.Count > 0) return false;
             if (sim.Posture != sim.Standing || sim.IsInRidingPosture || sim.IsInBeingRiddenPosture) return false;
-            if (Sims3.Gameplay.Controllers.TombRoomManager.IsObjectInATombRoom(sim) || World.IsObjectOnScreen(sim)) return false;
+            if (Sims3.Gameplay.Controllers.TombRoomManager.IsObjectInATombRoom(sim) || UcOnScreen(sim)) return false;
             return FarFromViewers(sim.Position);
         }
 
@@ -788,7 +819,7 @@ namespace Ts3Fixes
                     Lot lot = proxy.LotCurrent;
                     Sims3.SimIFace.Vector3 door = proxy.GetPositionOfSlot(proxy.EnterSlots[0]);
                     if (lot != null && !lot.IsWorldLot && a.LotCurrent != lot && (a.Position - door).Length() > kShortcutMinDistance
-                        && !World.IsObjectOnScreen(proxy) && FarFromViewers(door))
+                        && !UcOnScreen(proxy) && FarFromViewers(door))
                     {
                         Sims3.SimIFace.Vector3 pos, fwd;
                         if (SafeSpot(a, lot, door, out pos, out fwd)
@@ -890,7 +921,9 @@ namespace Ts3Fixes
                     int key = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(b);
                     if (FarFromViewers(o.Position))
                     {
+                        long ut = UcBegin(kUcGate, 0);  // docs/227 probe
                         bool run = sBroadcastGate.Unseen(key, Math.Max(1, Instantiator.kUnseenBroadcastEvery));
+                        UcEnd(kUcGate, ut);
                         NoteGateClears(c);
                         if (!run) { c[23]++; c[153]++; return; }
                         c[152]++;

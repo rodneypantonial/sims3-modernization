@@ -360,6 +360,17 @@ namespace Ts3Agent
                 r["wake_parks"] = c[520]; r["wake_park_ticks"] = c[521]; r["wake_park_early"] = c[522]; r["wake_wakeall"] = c[523]; r["wake_park_refused"] = c[524];
                 r["wake_poll_long"] = c[525]; r["wake_poll_woken"] = c[526]; r["wake_poll_deadline"] = c[527]; r["wake_poll_shared"] = c[528]; r["wake_poll_over"] = c[529];
             }
+            if (c.Length > 743) // UnseenCost.cs (docs/227): unseen-check cost probe (unseencost); unseen-cost-report.ts reads these
+            {
+                string[] us = { "far", "refresh", "simunseen", "townie", "gohome", "pos", "lot", "goal", "dispose", "gate", "ufwhy" };
+                for (int i = 0; i < us.Length; i++)
+                {
+                    r["unseencost_" + us[i] + "_calls"] = c[690 + 4 * i]; r["unseencost_" + us[i] + "_top"] = c[691 + 4 * i];
+                    r["unseencost_" + us[i] + "_timed"] = c[692 + 4 * i]; r["unseencost_" + us[i] + "_us"] = c[693 + 4 * i];
+                }
+                string[] ux = { "onscreen", "camask", "viewread", "sim_asks", "sim_distinct", "ticks", "self_n", "self_us", "floor_n", "floor_us" };
+                for (int i = 0; i < ux.Length; i++) r["unseencost_" + ux[i]] = c[734 + i];
+            }
             Dictionary<string, int> ufCallers = d.GetData("ts3fixes.unseenfb.callers") as Dictionary<string, int>; // caller frames D refused (gate 336)
             if (ufCallers != null) { List<object> l = new List<object>(); foreach (KeyValuePair<string, int> kv in ufCallers) l.Add(kv.Value + " " + kv.Key); r["unseenfbpre_callers"] = l; }
             Dictionary<string, int> urRj = d.GetData("ts3fixes.unseenroute.rj") as Dictionary<string, int>; // relaxed D refusals "gate:reason" (docs/202 §3.9.7b)
