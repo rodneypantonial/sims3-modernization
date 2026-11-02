@@ -894,10 +894,10 @@
         },
         {
           "afterSec": 200,
-          "counter": "ucN_0",
+          "counter": "utbHits",
           "op": ">",
           "value": 0,
-          "why": "no UnObjClass call counted"
+          "why": "table answers counted (lazy table answers UnObjClass asks; the old-rule probe site ucN_0 stays 0 with Check=0)"
         },
         {
           "afterSec": 200,
@@ -914,7 +914,7 @@
           "why": "unseenrm2 asi not loaded (no v152 utbTtlMode) or RefreshTicks switch not set"
         }
       ],
-      "nativeRequire": "utbBuilds>=1,utbHits>=1,ucN_0>=1"
+      "nativeRequire": "utbBuilds>=1,utbHits>=1,ucAsks>=1"
     },
     {
       "id": "ip-utb2-cost",
@@ -981,10 +981,10 @@
         },
         {
           "afterSec": 200,
-          "counter": "ucN_0",
+          "counter": "utbHits",
           "op": ">",
           "value": 0,
-          "why": "no UnObjClass call counted"
+          "why": "table answers counted (lazy table answers UnObjClass asks; the old-rule probe site ucN_0 stays 0 with Check=0)"
         },
         {
           "afterSec": 200,
@@ -1001,7 +1001,7 @@
           "why": "unseenrm2 asi not loaded (no v152 utbTtlMode) or RefreshTicks switch not set"
         }
       ],
-      "nativeRequire": "utbBuilds>=1,utbHits>=1,ucN_0>=1"
+      "nativeRequire": "utbBuilds>=1,utbHits>=1,ucAsks>=1"
     },
     {
       "id": "bp-utb2-copy-ab",
