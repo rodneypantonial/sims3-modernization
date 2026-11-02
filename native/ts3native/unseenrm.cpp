@@ -40,6 +40,8 @@
 // in both arms (the off arm counts would-coarse actors and their drift: symmetric overhead). Drift = transform after the last
 // call vs the locomotion agent's own transform write this step (steering slot 0x10445C0 -> 0x954580 recorded per owner);
 // Place=1 replays that write after each coarse call. rmMode nonzero = the ini Mode (--ab unseenrm writes 1).
+// v155 (docs/228 §11.6): the camera jump hold also starts at the script camera ICs (map view, lerp/focus to a Sim or lot,
+// position set, follow, tether, lock; detours at their entries, CamIc=1), before the camera moves; rmReady bit 4 = all 11.
 typedef void(__fastcall* RmStepFn)(void* actor, void* edx, float dt);  // 0x942C00 / 0x940430, thiscall(entry; float), ret 4
 typedef bool(__fastcall* RmTestFn)(void* actor);                       // 0x93E190
 typedef void(__fastcall* RmInsFn)(void* list, void* edx, void* entry);  // 0x5718C0, thiscall(list; entry), ret 4: link at the head
@@ -313,7 +315,71 @@ static void* Rm2Owner(void* actor) {
     __try { return *(void* const*)((const u8*)actor + 4); } __except (EXCEPTION_EXECUTE_HANDLER) { ts3native_counters.rm2Faults++; return NULL; }
 }
 
-// camera per pass (pos, tgt, reach as unseen.cpp g_unCam, sec since the last pass): speed for the lead, jump = hold all exact
+// Script camera ICs (docs/228 §11.6, counters v155 rm2CamIc*): ScriptCore.CameraController internal calls, cdecl, all
+// arguments on the stack (Vector3 = 3 floats by value) [verified: script binding table names + Steam 1.67 disassembly of each
+// body; arg index of the lerp time from its fld]. Hooked only with Mode 2 (ini CamIc=1, default). Each hit asks "all exact"
+// for CamIcPasses + the call's lerp time x 30 passes (lerp time capped at 10 s), taken by Rm2CamStep at the next pass start,
+// so the hold starts before the camera can move (the IC runs in the script phase; the camera moves on the main thread
+// later). The target position is not needed: the hold is all-exact, a superset of "near the target". The 20 m/pass
+// heuristic stays as the fallback (main-thread moves, ICs not hooked). Thread (I-420-6): the hold is an atomic max, so a
+// caller off the sim thread is safe; rm2CamIcOff counts such calls.
+struct Rm2CamIcSite { DWORD addr; u8 len; u8 pro[6]; signed char durArg; const char* name; };
+enum { RM2_IC_N = 11 };
+static const Rm2CamIcSite kRm2CamIc[RM2_IC_N] = {
+    {0x0073D550, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, -1, "IC_Camera_SetPositionAndTarget"},           // (pos, target)
+    {0x0073D840, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, 3, "IC_Camera_RequestLerpToTarget"},             // (target, time, swing)
+    {0x0073D950, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, 6, "IC_Camera_RequestLerpToPositionAndTarget"},  // (pos, target, time, swing)
+    {0x0073DB00, 5, {0xE8, 0x8B, 0xD8, 0x22, 0x00}, 4, "IC_Camera_FocusOnLot"},                            // (lot u64, zoom, pitch, time)
+    {0x0073DB70, 5, {0xE8, 0x1B, 0xD8, 0x22, 0x00}, 4, "IC_Camera_FocusOnLotForBuildBuy"},                 // (lot u64, zoom, pitch, time, tol)
+    {0x0073DC20, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, -1, "IC_Camera_EnableObjectFollow"},             // (obj u64, offset)
+    {0x0073DDC0, 5, {0xE8, 0xCB, 0xD5, 0x22, 0x00}, -1, "IC_Camera_TetherToLot"},                          // (lot u64, immediate)
+    {0x0073DE60, 5, {0xE8, 0x2B, 0xD5, 0x22, 0x00}, -1, "IC_Camera_TetherToObject"},                       // (obj u64)
+    {0x0073DEF0, 6, {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0}, 8, "IC_Camera_Lock"},                            // (obj u64, offset, zoom, pitch, yaw, time)
+    {0x0073DFB0, 5, {0xE8, 0xDB, 0xD3, 0x22, 0x00}, 0, "IC_Camera_EnableMapViewMode"},                     // (time)
+    {0x0073E000, 5, {0xE8, 0x8B, 0xD3, 0x22, 0x00}, 2, "IC_Camera_DisableMapViewMode"},                    // (zoom, pitch, time)
+};
+static void* g_rm2IcTramp[RM2_IC_N];
+static volatile LONG g_rm2IcHold;  // passes asked by the camera ICs since the last pass start (atomic max; any thread)
+// from the IC stubs: i = site, args = the IC's stack arguments
+static void __cdecl Rm2CamIcHit(int i, const DWORD* args) {
+    Ts3nCounters& k = ts3native_counters;
+    InterlockedIncrement(&k.rm2CamIc[i]);
+    if (g_aaTid && GetCurrentThreadId() != g_aaTid) InterlockedIncrement(&k.rm2CamIcOff);
+    LONG n = g_rm2.camIcPasses > 0 ? g_rm2.camIcPasses : 1;
+    if (kRm2CamIc[i].durArg >= 0) {
+        const float s = *(const float*)(args + kRm2CamIc[i].durArg);
+        if (s > 0 && s <= 10.0f) n += (LONG)(s * 30.0f + 0.5f);  // NaN fails both tests
+    }
+    for (LONG cur = g_rm2IcHold; cur < n; cur = g_rm2IcHold)
+        if (InterlockedCompareExchange(&g_rm2IcHold, n, cur) == cur) break;
+}
+// eax/ecx/edx are free at these cdecl entries (each body writes them before any read [verified disassembly])
+#define RM2_IC_STUB(i) static __declspec(naked) void Rm2IcStub##i() { __asm lea eax, [esp + 4] __asm push eax __asm push i \
+    __asm call Rm2CamIcHit __asm add esp, 8 __asm jmp dword ptr [g_rm2IcTramp + i * 4] }
+RM2_IC_STUB(0) RM2_IC_STUB(1) RM2_IC_STUB(2) RM2_IC_STUB(3) RM2_IC_STUB(4) RM2_IC_STUB(5) RM2_IC_STUB(6) RM2_IC_STUB(7)
+RM2_IC_STUB(8) RM2_IC_STUB(9) RM2_IC_STUB(10)
+static void (*const kRm2IcStubs[RM2_IC_N])() = {Rm2IcStub0, Rm2IcStub1, Rm2IcStub2, Rm2IcStub3, Rm2IcStub4, Rm2IcStub5,
+                                                Rm2IcStub6, Rm2IcStub7, Rm2IcStub8, Rm2IcStub9, Rm2IcStub10};
+// detours at the eleven IC entries; a leading `call rel32` is re-targeted in the trampoline (as rtsites.cpp); returns the count
+static int Rm2InstallCamIc() {
+    int n = 0;
+    for (int i = 0; i < RM2_IC_N; i++) {
+        char name[80];
+        sprintf_s(name, "%s (unseen root motion camera IC)", kRm2CamIc[i].name);
+        u8* tr = (u8*)InstallDetour(name, kRm2CamIc[i].addr, kRm2CamIc[i].pro, kRm2CamIc[i].len, (void*)kRm2IcStubs[i]);
+        if (!tr) continue;
+        if (tr[0] == 0xE8) {
+            const u8* callee = (const u8*)(uintptr_t)kRm2CamIc[i].addr + 5 + *(const LONG*)(kRm2CamIc[i].pro + 1);
+            *(LONG*)(tr + 1) = (LONG)(callee - (tr + 5));
+        }
+        g_rm2IcTramp[i] = tr;
+        n++;
+    }
+    return n;
+}
+
+// camera per pass (pos, tgt, reach as unseen.cpp g_unCam, sec since the last pass): speed for the lead, jump = hold all exact;
+// a script camera IC since the last pass (g_rm2IcHold) holds too
 static void Rm2CamStep(const float* pos, const float* tgt, float reach, bool ok, float sec) {
     Ts3nCounters& k = ts3native_counters;
     auto& c = g_rm2Cam;
@@ -327,8 +393,11 @@ static void Rm2CamStep(const float* pos, const float* tgt, float reach, bool ok,
     } else if (ok) jump = true;  // camera found again (load, after a lost camera)
     if (jump) {
         if (ok) k.rm2CamJump++;
-        c.hold = g_rm2.camIcPasses > 0 ? g_rm2.camIcPasses : 1;
+        const int h = g_rm2.camIcPasses > 0 ? g_rm2.camIcPasses : 1;
+        if (c.hold < h) c.hold = h;  // max: never shortens a longer script camera IC hold
     }
+    const LONG ic = InterlockedExchange(&g_rm2IcHold, 0);  // a script camera IC since the last pass (Rm2CamIcHit)
+    if (ic > c.hold) c.hold = ic;
     const float sp = !jump && sec > 0.001f ? d / sec : 0;
     c.speed = sp > c.speed * 0.8f ? sp : c.speed * 0.8f;  // decay: a pan that pauses one pass keeps its lead
     if (c.speed > 100.0f) c.speed = 100.0f;
@@ -641,6 +710,7 @@ static __declspec(naked) void RmSubStub() {
 // [UnseenRootMotion] Enabled=1 (needs [UnseenAnim] Enabled=1 installed first): the four probe call sites, or none; Shortlist=1
 // also the jump at 0x571C83 (Mode 1 runs only with it); Mode = start value of rmMode (0, 1, 2); Mode=2 also hooks the
 // steering slot 0x10445C0 (route record for drift / Place; checked to hold 0x954580, else skipped and Mode 2 runs without it)
+// and, with CamIc=1 (default), the eleven script camera IC entries (kRm2CamIc)
 static bool ApplyUnseenRootMotion(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"UnseenRootMotion", L"Enabled", 0, ini)) return false;
     Ts3nCounters& k = ts3native_counters;
@@ -687,6 +757,11 @@ static bool ApplyUnseenRootMotion(const wchar_t* ini) {
                 RM2_STEER_SLOT, Readable(slot, 4) ? *slot : 0, RM2_STEER);
         else if (Write(slot, &hook, 4)) k.rmReady |= 8;
         else Log("FAIL unseen root motion Mode 2 route record: write at 0x%08lX (err %lu)", RM2_STEER_SLOT, GetLastError());
+        if (in(L"CamIc", 1, 0, 1)) {  // script camera ICs (docs/228 §11.6); each one alone, the 20 m heuristic covers the rest
+            const int n = Rm2InstallCamIc();
+            if (n == RM2_IC_N) k.rmReady |= 16;
+            Log("%s unseen root motion Mode 2 camera ICs: %d of %d hooked", n == RM2_IC_N ? "OK  " : "SKIP", n, (int)RM2_IC_N);
+        }
     }
     k.rmMode = mode == 2 ? 2 : mode == 1 && (k.rmReady & 2) ? 1 : 0;
     Log("OK   unseen root motion: ready 0x%lX, mode %ld (ini %d); probe 1 pass in 16 timed; Mode 1 = sub-steps over the walk-1 "

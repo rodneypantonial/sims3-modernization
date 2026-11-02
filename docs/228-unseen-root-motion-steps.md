@@ -453,7 +453,7 @@ default: only `[UnseenRootMotion] Mode=2` turns it on. Mode 1 is unchanged (its 
   pass, max 100 m/s, `rm2CamSpeedMax`). No camera = exact.
 - **Jumps**: a camera position or target move, or a reach change, of more than 20 m between two anim passes, or the camera
   found again, holds every Sim exact for `CamIcPasses` passes (`rm2CamJump`, `rm2CamHold`). The script camera IC hook of
-  §4.2 is **not built** (IC addresses not mapped; no Ghidra while the queue ran). It is also less needed than §4.2 assumed:
+  §4.2 is built since 0.36.162 (§11.6); the 20 m rule stays as the fallback. It is also less needed than §4.2 assumed:
   the camera is read at the pass start (after `UnRefreshCamera`) and owed steps never leave the pass, so the first pass that
   sees the new camera is already exact for the Sims it reaches (I-420-19).
 
@@ -491,4 +491,48 @@ default: only `[UnseenRootMotion] Mode=2` turns it on. Mode 1 is unchanged (its 
   gate), `bp-urm2-snapback` (repro `unseen-rm-snapback`: camera onto unseen Sims, map-view-height jumps, portrait-like
   jumps onto populated lots), `bp-urm2-stuck-off` / `-on`, 4 in-load A/Bs (BP, IP, both orders) judged by root-motion pose
   ms/s (x16 `rmUs_*`, unseen class x16 `rmUs_1`), `aaPassUs` and hitch counts, not it/s; `bp-urm2-drift-place` last.
-- Ledger: docs/51 I-420-15..20.
+- Ledger: docs/51 I-420-15..20 (I-420-21..22 for §11.6).
+
+### 11.6 Script camera IC hooks (2026-11-02, ts3native 0.36.162, counters v155; written while a timing queue ran: NOT compiled, NOT run)
+
+**Map** [verified: names from the script binding table (`tools/ghidra/symbols/ts3w-1.67.symbols.csv`, `ScriptCore.CameraController::Camera_*`);
+entry bytes, calling convention and argument slots from a capstone disassembly of the Steam 1.67 `TS3W.exe` (14,510,400 bytes); managed
+signatures from the decompiled `ScriptCore.CameraController`]. All are cdecl (plain `ret`, caller pops), every argument on the stack,
+`Vector3` as three floats by value; each body first gets the camera through `0x96B390` -> `0xF20C20` -> `0x96B6D0` and returns
+without effect when there is none. "Time" = the lerp-time slot (dword index of the stack arguments, from the body's `fld`).
+
+| IC | VA | Entry bytes (len) | Arguments (time slot) | UI path |
+|---|---|---|---|---|
+| `IC_Camera_SetPositionAndTarget` | `0x73D550` | `55 8B EC 83 E4 F0` (6) | pos, target | agent `camera`, `camera_jumps` |
+| `IC_Camera_RequestLerpToTarget` | `0x73D840` | `55 8B EC 83 E4 F0` (6) | target, time (3), swing | portrait click: `HudModel.MoveCameraToSim` -> `Camera.FocusOnSim` |
+| `IC_Camera_RequestLerpToPositionAndTarget` | `0x73D950` | `55 8B EC 83 E4 F0` (6) | pos, target, time (6), swing | scripted focus |
+| `IC_Camera_FocusOnLot` | `0x73DB00` | `E8 8B D8 22 00` (5, call rel32) | lot u64, zoom, pitch, time (4) | lot focus, `Camera.SetView` |
+| `IC_Camera_FocusOnLotForBuildBuy` | `0x73DB70` | `E8 1B D8 22 00` (5) | lot u64, zoom, pitch, time (4), tolerance | build/buy entry |
+| `IC_Camera_EnableObjectFollow` | `0x73DC20` | `55 8B EC 83 E4 F0` (6) | object u64, offset | `Camera.FollowSim` (routing Sim after a portrait click) |
+| `IC_Camera_TetherToLot` | `0x73DDC0` | `E8 CB D5 22 00` (5) | lot u64, immediate | lot tether |
+| `IC_Camera_TetherToObject` | `0x73DE60` | `E8 2B D5 22 00` (5) | object u64 | object tether |
+| `IC_Camera_Lock` | `0x73DEF0` | `55 8B EC 83 E4 F0` (6) | object u64, offset, zoom, pitch, yaw, time (8) | scripted lock |
+| `IC_Camera_EnableMapViewMode` | `0x73DFB0` | `E8 DB D3 22 00` (5) | time (0) | map button: `CameraModel.ToggleMapView` -> `Camera.ToggleMapView` |
+| `IC_Camera_DisableMapViewMode` | `0x73E000` | `E8 8B D3 22 00` (5) | zoom, pitch, time (2) | same, leaving map view |
+
+Not hooked (no jump): getters, `RequestLerpToZoomAndRotation` (zoom/rotation only), `DisableObjectFollow`, `Untether`, `Unlock`,
+`IsMapViewModeEnabled`, NHood plop, photo mode, houseboat follow, shake.
+
+**Hook** (`unseenrm.cpp` `kRm2CamIc`, Mode 2 with ini `CamIc=1`, the default): `InstallDetour` at each entry (a leading `call rel32` is
+re-targeted in the trampoline, as `rtsites.cpp` does for `0xEC1180`); a naked stub passes the site index and the argument pointer to
+`Rm2CamIcHit` (eax/ecx/edx are free at these entries: each body writes them before reading), which counts the call (`rm2CamIc[i]`)
+and asks an all-exact hold of `CamIcPasses` + lerp time x 30 passes (lerp time used only when 0 < t <= 10 s) as an atomic max in
+`g_rm2IcHold`. `Rm2CamStep` takes it at the next anim pass start, before the camera can move (the IC runs in the script phase, the
+camera moves on the main thread later, §4.1). The target position is not used: the hold is all-exact, a superset of "Sims near the
+new target"; the lerp time covers lerps longer than `CamIcPasses`. A 20 m jump during a longer IC hold keeps the longer hold (max).
+`rmReady` bit 4 = all 11 hooked (a partial install logs `SKIP ... n of 11` and the 20 m rule covers the rest).
+
+**Thread** (I-420-6): ICs run on whatever thread runs the script; the hold is atomic either way, and `rm2CamIcOff` counts calls off
+the anim-pass thread (`g_aaTid`), which answers I-420-6 in the first run.
+
+**Conflicts**: no S3SS / S3PP / Apex / MonoPatcher site at `0x73D550`-`0x73E05F` (docs/68 grep and `docs/data/apex-sites.csv`).
+
+**Repro**: ts3agent `map_view {on}` (the map button's `CameraModel.ToggleMapView`) and `focus_sim {pick, index}` (the portrait's
+`HudModel.MoveCameraToSim`) replace the 600 m camera set in `unseen-rm-snapback`; queue job `bp-urm2-snapback` moves to the
+`unseenrm4` build and gates on `rmReady == 29`, `rm2CamIc_9 + rm2CamIc_10 > 0` and `rm2CamIc_1 > 0`. Self-test: v155 layout, hold
+max with a jump, lerp-time slot, NaN and > 10 s ignored.

@@ -254,7 +254,7 @@ static int Rm2FakeWhy(void* a) { return a == g_rm2FakeAct[0] ? g_rm2FakeWhy[0] :
 static void TestUnseenRootMotion2() {
     static_assert(offsetof(Ts3nCounters, rm2Why) == 0x5984 && offsetof(Ts3nCounters, rm2Elig) == 0x59C4 &&
                   offsetof(Ts3nCounters, rm2DriftN) == 0x5A00 && offsetof(Ts3nCounters, rm2Faults) == 0x5A48 &&
-                  offsetof(Ts3nCounters, rm2EndN) == 0x5A4C && offsetof(Ts3nCounters, rm2End30) == 0x5A54 && sizeof(Ts3nCounters) == 0x5A5C, "counters v154 layout after v153 (docs/registry.md)");
+                  offsetof(Ts3nCounters, rm2EndN) == 0x5A4C && offsetof(Ts3nCounters, rm2End30) == 0x5A54 && sizeof(Ts3nCounters) == 0x5A8C, "counters v154 layout after v153 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     static Ts3nCounters saved;
     memcpy(&saved, &k, sizeof k);
@@ -423,6 +423,28 @@ static void TestUnseenRootMotion2() {
     Rm2CamStep(cpos, ctgt, 300, false, 0.05f);
     assert(g_rm2Cam.hold == 3 && k.rm2CamJump == jumps + 3);
     assert(fabsf(Rm2MarginR(100, 0) - 16.0f) < 1e-4f && fabsf(Rm2MarginR(0, 5) - 6.0f) < 1e-4f);
+    // v155 script camera ICs: a hit asks CamIcPasses + lerp time x 30 (atomic max), the next pass start takes it; a jump
+    // during a longer IC hold keeps the longer one; NaN / > 10 s lerp times add nothing
+    static_assert(offsetof(Ts3nCounters, rm2CamIc) == 0x5A5C && offsetof(Ts3nCounters, rm2CamIcOff) == 0x5A88 &&
+                  sizeof(Ts3nCounters) == 0x5A8C && RM2_IC_N == 11, "counters v155 layout after v154 (docs/registry.md)");
+    for (int i = 0; i < 4; i++) Rm2CamStep(cpos, ctgt, 300, true, 0.05f);
+    assert(g_rm2Cam.hold == 0);
+    const LONG ic1 = k.rm2CamIc[1], ic9 = k.rm2CamIc[9];
+    DWORD icArgs[4] = {0, 0, 0, 0};
+    const float half = 0.5f, nan = sqrtf(-1.0f), big = 60.0f;
+    memcpy(&icArgs[3], &half, 4);
+    Rm2CamIcHit(1, icArgs);  // RequestLerpToTarget(target, 0.5 s): 3 + 15
+    memcpy(&icArgs[0], &nan, 4);
+    Rm2CamIcHit(9, icArgs);  // EnableMapViewMode(NaN): 3, smaller, kept 18
+    assert(g_rm2IcHold == 18 && k.rm2CamIc[1] == ic1 + 1 && k.rm2CamIc[9] == ic9 + 1 && g_rm2Cam.hold == 0);
+    cpos[0] += 50, ctgt[0] += 50;  // a jump in the same pass: max(3, 18)
+    Rm2CamStep(cpos, ctgt, 300, true, 0.05f);
+    assert(g_rm2Cam.hold == 18 && g_rm2IcHold == 0);
+    memcpy(&icArgs[0], &big, 4);
+    Rm2CamIcHit(9, icArgs);  // 60 s: ignored, 3 < 17 left
+    Rm2CamStep(cpos, ctgt, 300, true, 0.05f);
+    assert(g_rm2Cam.hold == 17);
+    g_rm2IcHold = 0;
     memset(&g_rm2Cam, 0, sizeof g_rm2Cam);
 
     g_rmTsOrig = tsSave, g_rmPoseOrig = poseSave, g_rmTest = testSave, g_rmStepC = cSave, g_rmRemC = rSave, g_rm2WhyFn = Rm2WhyGame;

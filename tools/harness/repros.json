@@ -48759,9 +48759,9 @@
   {
     "id": "unseen-rm-snapback",
     "bug": "none (fix check, Rodney 2026-11-02: unseen Sims with coarse root-motion steps must look exact when the camera reaches them): docs/228 §11",
-    "fix": "ts3native [UnseenRootMotion] Mode 2 (Mode=2): almost-visible margin + lead, camera-jump hold (rm2CamJump, rm2CamHold, CamIcPasses), owed steps never leave the pass, snap of owed steps at a switch-off (rm2Snap, rm2SnapMaxCm)",
+    "fix": "ts3native [UnseenRootMotion] Mode 2 (Mode=2): almost-visible margin + lead, camera-jump hold (script camera ICs rm2CamIc + 20 m fallback rm2CamJump, rm2CamHold, CamIcPasses), owed steps never leave the pass, snap of owed steps at a switch-off (rm2Snap, rm2SnapMaxCm)",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-11-02): never run. Needs the unseenrm3 build with [UnseenRootMotion] Mode=2 and [UnseenAnim] Enabled=1. Ultra speed: merges need k > 1 sub-steps per pass. Portrait clicks are approximated by camera_jumps onto populated lots (instant jumps onto Sims), map view by a 600 m camera set. Only the in-game camera moves.",
+    "note": "UNVERIFIED (static only, 2026-11-02): never run. Needs the unseenrm3 build with [UnseenRootMotion] Mode=2 and [UnseenAnim] Enabled=1. Ultra speed: merges need k > 1 sub-steps per pass. Map view and portrait clicks go through the UI paths (map_view, focus_sim: the script camera ICs Mode 2 hooks, docs/228 §11.6); camera_jumps add instant lot jumps (SetPositionAndTarget). Only the in-game camera moves.",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -48796,21 +48796,45 @@
         "note": "camera onto unseen Sims one by one (no require step: its pass rule is [UnseenThrottle] Rate)"
       },
       {
-        "cmd": "camera",
+        "cmd": "map_view",
         "args": {
-          "pos": {
-            "x": 1000,
-            "y": 600,
-            "z": 0
-          },
-          "target": {
-            "x": 1000,
-            "y": 0,
-            "z": 1000
-          }
+          "on": true
         },
-        "waitS": 20,
-        "note": "map-view-height jump (the agent has no map-view toggle without a save; a 600 m camera set moves position, target and reach at once, as map view does)"
+        "waitS": 10,
+        "note": "map-view button path: CameraController.EnableMapViewMode (script camera IC hooked by Mode 2)"
+      },
+      {
+        "cmd": "map_view",
+        "args": {
+          "on": false
+        },
+        "waitS": 10,
+        "note": "back from map view: DisableMapViewMode"
+      },
+      {
+        "cmd": "focus_sim",
+        "args": {
+          "pick": "far",
+          "index": 0
+        },
+        "waitS": 8,
+        "note": "portrait-click path onto the farthest walker: RequestLerpToTarget (+ FollowSim when routing)"
+      },
+      {
+        "cmd": "focus_sim",
+        "args": {
+          "pick": "far",
+          "index": 1
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "focus_sim",
+        "args": {
+          "pick": "far",
+          "index": 2
+        },
+        "waitS": 8
       },
       {
         "cmd": "camera_jumps",
@@ -48831,21 +48855,20 @@
         "optional": true
       },
       {
-        "cmd": "camera",
+        "cmd": "map_view",
         "args": {
-          "pos": {
-            "x": 1000,
-            "y": 600,
-            "z": 0
-          },
-          "target": {
-            "x": 1000,
-            "y": 0,
-            "z": 1000
-          }
+          "on": true
         },
-        "waitS": 20,
-        "note": "map-view-height jump (the agent has no map-view toggle without a save; a 600 m camera set moves position, target and reach at once, as map view does)"
+        "waitS": 10,
+        "note": "map-view button path: CameraController.EnableMapViewMode (script camera IC hooked by Mode 2)"
+      },
+      {
+        "cmd": "map_view",
+        "args": {
+          "on": false
+        },
+        "waitS": 10,
+        "note": "back from map view: DisableMapViewMode"
       },
       {
         "cmd": "camera_jumps",
@@ -48871,6 +48894,6 @@
         "waitS": 40
       }
     ],
-    "expect": "no crash; native rm2CamJump > 0 and rm2CamHold > 0, rm2Coarse > 0, rm2SnapMaxCm < 100, rm2Faults 0; screenshots at the jumps show no frozen or jumping Sims"
+    "expect": "no crash; native rm2CamIc_9 > 0 and rm2CamIc_10 > 0 (map view on/off), rm2CamIc_1 > 0 (portrait lerp), rm2CamIcOff 0, rm2CamHold > 0, rm2Coarse > 0, rm2SnapMaxCm < 100, rm2Faults 0; screenshots at the jumps show no frozen or jumping Sims"
   }
 ]

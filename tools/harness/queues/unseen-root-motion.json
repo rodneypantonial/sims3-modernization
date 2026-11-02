@@ -990,8 +990,8 @@
     },
     {
       "id": "bp-urm2-snapback",
-      "note": "Mode 2 snap-back: repro unseen-rm-snapback with Mode=2 the whole run (camera onto unseen Sims, a map-view-height camera jump, portrait-like jumps onto populated lots). Pass: rm2CamJump > 0 at the jumps, rm2CamHold > 0, rm2Coarse > 0, rm2SnapMaxCm < 100, no visible pose freeze or position jump in the screenshots at the flips (manual look), rm2Faults 0, no crash.",
-      "asi": "game-copy/ts3native.asi.unseenrm3",
+      "note": "Mode 2 snap-back: repro unseen-rm-snapback with Mode=2 the whole run (camera onto unseen Sims, map view on/off and portrait clicks through the UI paths (map_view, focus_sim -> script camera ICs), instant lot jumps). Pass: rm2CamJump > 0 at the jumps, rm2CamHold > 0, rm2Coarse > 0, rm2SnapMaxCm < 100, no visible pose freeze or position jump in the screenshots at the flips (manual look), rm2Faults 0, no crash.",
+      "asi": "game-copy/ts3native.asi.unseenrm4",
       "save": "Baseline-BP-Spring",
       "fixesPackage": "game-copy/ts3fixes.package.unseenrm2",
       "ini": {
@@ -1032,7 +1032,8 @@
         "UnseenRootMotion.LeadMs": 500,
         "UnseenRootMotion.HystPasses": 8,
         "UnseenRootMotion.CamIcPasses": 30,
-        "UnseenRootMotion.Place": 0
+        "UnseenRootMotion.Place": 0,
+        "UnseenRootMotion.CamIc": 1
       },
       "run": {
         "profile": {
@@ -1045,7 +1046,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 31,
-      "pinReason": "unseenrm3 = ts3native 0.36.161 on fix/rm-shortlist-late (Mode 1 late-start fix v153 + Mode 2 coarse unseen Sims v154, docs/228 §10-11); ts3fixes unchanged since unseenrm2 (same package)",
+      "pinReason": "unseenrm4 = ts3native 0.36.162 on fix/rm-shortlist-late (v155 script camera IC hooks on top of unseenrm3: Mode 2 camera hold starts at the map-view / focus / lerp ICs, docs/228 §11.6); NOT BUILT yet; ts3fixes unchanged since unseenrm2; ts3agent needs the map_view / focus_sim commands (same build window)",
       "earlyGates": [
         {
           "afterSec": 200,
@@ -1058,8 +1059,8 @@
           "afterSec": 200,
           "counter": "rmReady",
           "op": "==",
-          "value": 13,
-          "why": "[UnseenRootMotion] Mode 2 not installed as configured (want probe sites + Mode 2 + steering slot 0x10445C0 = 13)"
+          "value": 29,
+          "why": "[UnseenRootMotion] Mode 2 not installed as configured (want probe sites + Mode 2 + steering slot 0x10445C0 + all 11 camera ICs = 29)"
         },
         {
           "afterSec": 200,
@@ -1088,6 +1089,20 @@
           "op": ">",
           "value": 0,
           "why": "no camera jump detected by 10 min (the repro jumps from ~5 min: I-420-19)"
+        },
+        {
+          "afterSec": 600,
+          "counter": "rm2CamIc_9+rm2CamIc_10",
+          "op": ">",
+          "value": 0,
+          "why": "map view on/off never reached the hooked ICs EnableMapViewMode / DisableMapViewMode by 10 min (map_view step or hook)"
+        },
+        {
+          "afterSec": 600,
+          "counter": "rm2CamIc_1",
+          "op": ">",
+          "value": 0,
+          "why": "portrait-click path never reached IC_Camera_RequestLerpToTarget by 10 min (focus_sim step or hook)"
         }
       ]
     },
