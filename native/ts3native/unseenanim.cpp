@@ -306,6 +306,13 @@ static void __fastcall AaPoseThunk(void* actor, void* edx, float dt) {
     AaRun(actor, edx, dt + owed, 1);
 }
 
+// [UnseenRootMotion] (unseenrm.cpp, docs/228) shares this pass hook: g_rmOn is set by its Apply; RmPassBegin returns true for a
+// sampled pass (which needs the agent grid below for its zone split)
+static bool g_rmOn;
+static bool RmPassBegin(float dt);
+static void RmPassClock(const LARGE_INTEGER& t0);
+static void RmPassEnd();
+
 static void __fastcall AaPassThunk(void* list, void* edx, float dt) {
     Ts3nCounters& k = ts3native_counters;
     g_aaTid = GetCurrentThreadId();
@@ -314,12 +321,15 @@ static void __fastcall AaPassThunk(void* list, void* edx, float dt) {
     k.aaVisSims = g_aaVis[g_aaCur].n;
     g_aaCur ^= 1;
     g_aaVis[g_aaCur].n = 0, g_aaVis[g_aaCur].full = false;
-    if (g_aoOn || g_aoStats) AoWalk();  // Objects: this pass's agent grid (positions before the pass)
+    const bool rmSample = g_rmOn && RmPassBegin(dt);
+    if (g_aoOn || g_aoStats || rmSample) AoWalk();  // Objects: this pass's agent grid (positions before the pass)
     UnRefreshCamera();  // the locomotion pass refreshes it too; the anim pass must not depend on [UnseenProbe] being on
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
+    if (g_rmOn) RmPassClock(t0);
     g_aaPassOrig(list, edx, dt);
     InterlockedExchangeAdd(&k.aaPassUs, UsSince(t0));
+    if (g_rmOn) RmPassEnd();
 }
 
 // [UnseenAnim] Enabled=1: both call sites, or neither
