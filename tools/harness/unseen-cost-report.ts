@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 type Pair = { before?: number | null; after?: number };
-export const SCRIPT = ['far', 'refresh', 'simunseen', 'townie', 'gohome', 'pos', 'lot', 'goal', 'dispose', 'gate', 'ufwhy'];
+export const SCRIPT = ['far', 'refresh', 'simunseen', 'townie', 'gohome', 'pos', 'lot', 'goal', 'dispose', 'gate', 'ufwhy', 'utfetch', 'utlookup'];  // utfetch, utlookup: counters 750-757 (docs/227 §9), nested in the Sim checks
 export const NATIVE = ['UnObjClass', 'UtWhy(list)', 'UtViewerWhy', 'UfcAgentUnseen', 'UfcTaskSimUnseen', 'UfcListed', 'AaNearVisible', 'UnRefreshCamera'];
 export const TOTAL_MS = 2, REPEAT_HIGH = 3;
 

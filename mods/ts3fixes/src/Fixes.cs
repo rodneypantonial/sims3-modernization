@@ -267,7 +267,7 @@ namespace Ts3Fixes
         // [2041-2042] npcdriverpool (NpcDriverPool.cs, issue #166 build 37, docs/514): bad pooled driver descriptions EA would hand out, dropped.
         // [687-689] routefaillog (RouteFailLog.cs, docs/226): routefail lines, showoff lines, lines dropped by the cap.
         // [690-743] unseencost (UnseenCost.cs, docs/227): unseen-check calls / top-level / timed / us per site, interop calls,
-        // Sim asks vs distinct Sims per tick, the probe's own calibrated cost.
+        // Sim asks vs distinct Sims per tick, the probe's own calibrated cost. [750-757] unseencost sites utfetch + utlookup (docs/227 §9).
         // [2043-2044] bookcarry (BookCarry.cs, docs/515): carry state machines Book.StopUsingBook dropped without an exit, ended.
         // [2037-2038] ageupabort (AgeUpAbort.cs, issue #166 build 32, docs/512): deferred age-up builds aborted during instantiation, caught.
         static int[] sCountersCache;
@@ -356,6 +356,7 @@ namespace Ts3Fixes
                 case "wakeprobe": return false; // probe switch: test runs only (WakePark.cs, docs/211)
                 case "unseencost": return false; // probe switch: test runs only (UnseenCost.cs, docs/227)
                 case "unseenposcache": return false; // new perf cache (UnseenTable.cs, docs/227 §7): off until verified
+                case "unseentablecopy": return false; // A/B baseline (UnseenTable.cs, docs/227 §9): on = the per-tick copy of every row
                 case "wakepark": return Instantiator.kWakePark;
                 case "wakepoll": return Instantiator.kWakePoll;
                 case "easpreadlots": return Instantiator.kEaSpreadLots;

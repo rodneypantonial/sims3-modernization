@@ -1,12 +1,15 @@
 // TestUnseenTable ([UnseenTable], unseentable.cpp, docs/227 §6). Included by selftest.cpp after unseenanim-test.h (uses
-// unseen-test.h's fakes). Fakes only; no game code runs. Checks: one build per tick from a fake agent list (duplicate owner
-// once), UnObjClass answers from the table (class, kind, position, parent), a miss and mode 0 run the old rule, Check counts
-// a stale row as an unsafe mismatch, the next tick rebuilds, Fetch returns the rows sorted by id with the documented bits,
-// PosUnseen answers as viewer codes 3-6.
+// unseen-test.h's fakes). Fakes only; no game code runs. Checks: lazy rows (one row per object at its first ask, later asks
+// are lazy hits, an object off the agent list gets a row too), answers (class, kind, position, parent), mode 0 and another
+// thread run the old rule, Check counts a stale row as an unsafe mismatch, the next tick starts a new generation, Fetch walks
+// the fake agent list once (duplicate owner once) and returns the listed rows sorted by id with the documented bits, a broken
+// list fetches nothing but keeps the native rows, Bits (§9) answers one listed row with the fetch's bits and computes only
+// that row (not listed / broken list = -2, mode 0 / other thread = -1), RefreshTicks keeps rows for N pumps unless the camera moves or a world
+// loads (utbForced) and the unseentablettl switch, PosUnseen answers as viewer codes 3-6.
 static void TestUnseenTable() {
     Ts3nCounters& k = ts3native_counters;
     static_assert(offsetof(Ts3nCounters, utbReady) == 0x5690 && offsetof(Ts3nCounters, utbListCap) == 0x56CC &&
-                  sizeof(Ts3nCounters) == 5716 * 4, "counters v149 layout (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 5721 * 4, "counters v149 + v152 layout (docs/registry.md)");
     static Ts3nCounters saved;
     memcpy(&saved, &k, sizeof(k));
     const UnCompFn compSave = g_unComp;
@@ -43,17 +46,19 @@ static void TestUnseenTable() {
     *(u8**)(sys + 0x40) = ag[0] + 0x40;
     g_unLocoSys = &sysPtr;
     g_utbRadius = 3.0f, g_utbTid = GetCurrentThreadId(), g_utbClass = UtbClass, g_utbBuilt = 0, g_utbTick = 5;
-    k.utbMode = 1, k.utbCheck = 1;
-    const LONG builds0 = k.utbBuilds;
+    k.utbMode = 1, k.utbCheck = 1, k.utbTtlMode = 1, g_utbRefreshTicks = 1;
+    const LONG builds0 = k.utbBuilds, calc0 = k.utbRowCalc;
 
     int kind = -1;
     float pos[3] = {};
     bool par = true;
     assert(UnObjClass(&simF, &kind, pos, &par) == 1 && kind == 0 && pos[0] == 500 && !par && k.utbBuilds == builds0 + 1);
-    assert(k.utbRows == 3 && UnObjClass(&simV, &kind) == 0 && kind == 0 && k.utbBuilds == builds0 + 1);  // same tick: no rebuild
+    assert(k.utbRows == 1 && k.utbRowCalc == calc0 + 1 && k.utbLazyHits == 0);  // lazy: only the asked row
+    assert(UnObjClass(&simV, &kind) == 0 && kind == 0 && k.utbBuilds == builds0 + 1 && k.utbRows == 2);  // same tick: no rebuild
     assert(UnObjClass(&car, &kind, NULL, &par) == 1 && kind == 1 && par && k.utbHits == 3);
     const LONG miss0 = k.utbMiss;
-    assert(UnObjClass(&lost, &kind) == 1 && k.utbMiss == miss0 + 1);  // not on the list: the old rule answers
+    assert(UnObjClass(&lost, &kind) == 1 && k.utbMiss == miss0 && k.utbRows == 4);  // off the list: a row too
+    assert(UnObjClass(&simV, &kind) == 0 && k.utbLazyHits == 1 && k.utbRowCalc == calc0 + 4);
     assert(k.utbMisUnsafe == 0 && k.utbMisSafe == 0);
     simF.pos[0] = 5;  // on screen later in the same tick: the row still says unseen, Check counts it
     assert(UnObjClass(&simF, &kind) == 1 && k.utbMisUnsafe == 1);
@@ -68,6 +73,7 @@ static void TestUnseenTable() {
     ids.max = 8, bits.max = 8;
     const int n = UtbIcFetch(&ids, &bits);
     assert(n == 3 && ids.v[0] < ids.v[1] && ids.v[1] < ids.v[2] && k.utbFetches > 0);
+    assert(UnObjClass(&car, &kind) == 1 && k.utbLazyHits == 3 && UtbIcFetch(&ids, &bits) == 3 && k.utbRows == 3);  // one walk
     float z7 = 7;
     DWORD z7b;
     memcpy(&z7b, &z7, 4);
@@ -80,20 +86,50 @@ static void TestUnseenTable() {
     assert((bits.v[iv] & (UTB_VALID | UTB_SIM | UTB_ONR | UTB_REACH | UTB_UNSEEN)) == (UTB_VALID | UTB_SIM | UTB_ONR | UTB_REACH));
     assert((bits.v[ifar] & (UTB_VALID | UTB_SIM | UTB_ONR | UTB_REACH | UTB_UNSEEN | UTB_VIEWER | UTB_FRESH)) ==
            (UTB_VALID | UTB_SIM | UTB_UNSEEN | UTB_VIEWER | UTB_FRESH));
+    // Bits (§9, no copy): a new generation walks the list but computes only the asked row; the same bits as the fetch
+    const DWORD vLo = (DWORD)ids.v[iv], vHi = (DWORD)(ids.v[iv] >> 32), fLo = (DWORD)ids.v[ifar], fHi = (DWORD)(ids.v[ifar] >> 32);
+    const LONG fBits = bits.v[ifar], vBits = bits.v[iv];
+    g_utbTick++;
+    assert(UtbIcBits(fLo, fHi) == fBits && k.utbRows == 1);
+    assert(UtbIcBits(vLo, vHi) == vBits && k.utbRows == 2 && UtbIcBits(fLo, fHi) == fBits && k.utbRows == 2);
+    assert(UtbIcBits(1234, 0) == -2 && UtbIcFetch(&ids, &bits) == 3 && k.utbRows == 3);  // not listed; the fetch adds car only
     // mode 0: no table, the old rule and no fetch
     k.utbMode = 0;
     const LONG hits0 = k.utbHits;
-    assert(UnObjClass(&simF, &kind) == 1 && k.utbHits == hits0 && UtbIcFetch(&ids, &bits) == -1);
+    assert(UnObjClass(&simF, &kind) == 1 && k.utbHits == hits0 && UtbIcFetch(&ids, &bits) == -1 && UtbIcBits(fLo, fHi) == -1);
     k.utbMode = 1;
     // another thread never reads the table
     g_utbTid = GetCurrentThreadId() + 1;
-    assert(UnObjClass(&simF, &kind) == 1 && k.utbHits == hits0 && UtbIcFetch(&ids, &bits) == -1);
-    // a broken list (owner read faults) leaves an empty table: every ask runs the old rule
+    assert(UnObjClass(&simF, &kind) == 1 && k.utbHits == hits0 && UtbIcFetch(&ids, &bits) == -1 && UtbIcBits(fLo, fHi) == -1);
+    // RefreshTicks 4: rows live 4 pumps; a camera move > 1 m or a world load starts a generation early; switch off = per pump
     g_utbTid = GetCurrentThreadId();
+    g_utbRefreshTicks = 4;
+    g_utbWorlds++, g_utbTick++;  // a world load: a generation at once (1 pump after the last one)
+    const LONG f = k.utbForced;
+    LONG b = k.utbBuilds;
+    UnObjClass(&simV, &kind);
+    assert(k.utbForced == f + 1 && k.utbBuilds == b + 1);
+    const LONG forced0 = k.utbForced;
+    b = k.utbBuilds;
+    g_utbTick++;
+    assert(UnObjClass(&simV, &kind) == 0 && k.utbBuilds == b && k.utbForced == forced0);  // kept
+    g_unFakeCam[0][0] = 0.5f, g_utbTick++;
+    assert(UnObjClass(&simV, &kind) == 0 && k.utbBuilds == b);  // moved < 1 m: kept
+    g_unFakeCam[0][0] = 5, g_utbTick++;
+    assert(UnObjClass(&simV, &kind) == 0 && k.utbBuilds == b + 1 && k.utbForced == forced0 + 1);
+    g_utbWorlds++, g_utbTick++;
+    assert(UnObjClass(&simV, &kind) == 0 && k.utbBuilds == b + 2 && k.utbForced == forced0 + 2);
+    for (int t = 0; t < 4; t++) g_utbTick++, UnObjClass(&simV, &kind);
+    assert(k.utbBuilds == b + 3 && k.utbForced == forced0 + 2);  // due after 4 pumps
+    k.utbTtlMode = 0, g_utbTick++;
+    assert(UnObjClass(&simV, &kind) == 0 && k.utbBuilds == b + 4 && k.utbForced == forced0 + 2);
+    g_unFakeCam[0][0] = 0, g_utbRefreshTicks = 1, k.utbTtlMode = 1;
+    // a broken list (owner read faults): the fetch returns nothing, native rows still answer
     *(u8**)(ag[1] + 0x40) = (u8*)(uintptr_t)0x40;  // next node 0x40: its owner at 0x4 faults
     g_utbTick++;
-    const LONG faults0 = k.utbFaults;
-    assert(UnObjClass(&simV, &kind) == 0 && k.utbFaults == faults0 + 1 && k.utbRows == 0);
+    const LONG faults0 = k.utbFaults, hits1 = k.utbHits;
+    assert(UtbIcFetch(&ids, &bits) == 0 && k.utbFaults == faults0 + 1 && UtbIcBits(vLo, vHi) == -2);
+    assert(UnObjClass(&simV, &kind) == 0 && k.utbHits == hits1 + 1);
     assert(UtbReadyMsg(26) == 1);
     // PosUnseen: the same answer as viewer codes 3-6 (UfCamMsg), in one call; short array or bad radius = seen
     {
@@ -116,7 +152,7 @@ static void TestUnseenTable() {
         assert(UtbIcPosUnseen(&q) == 0 && UtbIcPosUnseen(NULL) == 0);
     }
 
-    g_utbClass = NULL, g_utbTid = 0, g_utbBuilt = 0, g_utbN = 0, g_utbGen++;
+    g_utbClass = NULL, g_utbTid = 0, g_utbBuilt = 0, g_utbN = 0, g_utbGen++, g_utbGenTick = 0, g_utbRefreshTicks = 1;
     g_unLocoSys = sysSave;
     g_utView = viewSave;
     g_ucOn = ucSave;
