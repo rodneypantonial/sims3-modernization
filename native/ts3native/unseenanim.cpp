@@ -108,7 +108,7 @@ static LONG g_aoEvery = 4;
 static float g_aoUseM = 8.0f, g_aoRadius = 5.0f;
 static DWORD g_aoAsks, g_aoPre, g_aoFreezeAt = 65536;
 static struct { void* vt; LONG n; } g_aoVt[AO_VT];
-static struct { void* owner[AO_AMAX]; float x[AO_AMAX], z[AO_AMAX]; short next[AO_AMAX]; short head[AO_CELLS]; int n; bool ok; } g_aoAg;
+static struct { void* owner[AO_AMAX]; void* agent[AO_AMAX]; float x[AO_AMAX], z[AO_AMAX]; short next[AO_AMAX]; short head[AO_CELLS]; int n; bool ok; } g_aoAg;
 struct AoInfo { int cls, kind, nearK; float pos[3]; bool par, sacs, idOk; DWORD lo, hi; };  // nearK, not near: windows.h macro
 
 static int AoCellOf(float v) { return (int)floorf(v / g_aoUseM); }
@@ -126,7 +126,7 @@ static void AoWalkBody() {
         __declspec(align(16)) float p[4];
         const float* q = g_unPos(tc, NULL, p);
         const int i = g_aoAg.n++, h = AoHash(AoCellOf(q[0]), AoCellOf(q[2]));
-        g_aoAg.owner[i] = owner, g_aoAg.x[i] = q[0], g_aoAg.z[i] = q[2];
+        g_aoAg.owner[i] = owner, g_aoAg.agent[i] = node - 0x40, g_aoAg.x[i] = q[0], g_aoAg.z[i] = q[2];
         g_aoAg.next[i] = g_aoAg.head[h], g_aoAg.head[h] = (short)i;
     }
 }
@@ -154,6 +154,18 @@ static int AoNear(const void* owner, const float* p) {
                 if (n > best) best = n;
             }
     return best;
+}
+
+// the owner's locomotion agent from this pass's grid (positions at the pass start, 3x3 cells around p), NULL = none or no grid
+// ([UnseenRootMotion] Mode 2: route and goal tests)
+static void* AoAgentOf(const void* owner, const float* p) {
+    if (!g_aoAg.ok) return NULL;
+    const int cx = AoCellOf(p[0]), cz = AoCellOf(p[2]);
+    for (int dx = -1; dx <= 1; dx++)
+        for (int dz = -1; dz <= 1; dz++)
+            for (int i = g_aoAg.head[AoHash(cx + dx, cz + dz)]; i >= 0; i = g_aoAg.next[i])
+                if (g_aoAg.owner[i] == owner) return g_aoAg.agent[i];
+    return NULL;
 }
 
 // owner-vtable bucket 0-7, 8 = other, -1 = not fixed yet (counted in g_aoVt) or unreadable
@@ -307,7 +319,7 @@ static void __fastcall AaPoseThunk(void* actor, void* edx, float dt) {
 }
 
 // [UnseenRootMotion] (unseenrm.cpp, docs/228) shares this pass hook: g_rmOn is set by its Apply; RmPassBegin returns true for a
-// sampled pass (which needs the agent grid below for its zone split)
+// sampled pass (which needs the agent grid below for its zone split) and on every pass with Mode 2 configured (route tests)
 static bool g_rmOn;
 static bool RmPassBegin(float dt);
 static void RmPassClock(const LARGE_INTEGER& t0);

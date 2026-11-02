@@ -48755,5 +48755,122 @@
       }
     ],
     "cleanup": []
+  },
+  {
+    "id": "unseen-rm-snapback",
+    "bug": "none (fix check, Rodney 2026-11-02: unseen Sims with coarse root-motion steps must look exact when the camera reaches them): docs/228 §11",
+    "fix": "ts3native [UnseenRootMotion] Mode 2 (Mode=2): almost-visible margin + lead, camera-jump hold (rm2CamJump, rm2CamHold, CamIcPasses), owed steps never leave the pass, snap of owed steps at a switch-off (rm2Snap, rm2SnapMaxCm)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-11-02): never run. Needs the unseenrm3 build with [UnseenRootMotion] Mode=2 and [UnseenAnim] Enabled=1. Ultra speed: merges need k > 1 sub-steps per pass. Portrait clicks are approximated by camera_jumps onto populated lots (instant jumps onto Sims), map view by a 600 m camera set. Only the in-game camera moves.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2,
+        "note": "Mode 2 merges only when a pass has several 1/30 s sub-steps (k ~10 at catch-up, docs/228 §10.1)"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 20,
+        "note": "unseen walkers mid-route"
+      },
+      {
+        "cmd": "unseen_snapback",
+        "args": {
+          "count": 4
+        },
+        "waitS": 180,
+        "optional": true,
+        "note": "camera onto unseen Sims one by one (no require step: its pass rule is [UnseenThrottle] Rate)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1000,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 20,
+        "note": "map-view-height jump (the agent has no map-view toggle without a save; a 600 m camera set moves position, target and reach at once, as map view does)"
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "order": "populated",
+          "lots": 6,
+          "dwellS": 8,
+          "loops": 2
+        },
+        "waitS": 110,
+        "note": "portrait-like instant jumps onto lots with Sims"
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1000,
+            "y": 600,
+            "z": 0
+          },
+          "target": {
+            "x": 1000,
+            "y": 0,
+            "z": 1000
+          }
+        },
+        "waitS": 20,
+        "note": "map-view-height jump (the agent has no map-view toggle without a save; a 600 m camera set moves position, target and reach at once, as map view does)"
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "order": "far",
+          "lots": 4,
+          "dwellS": 8,
+          "loops": 1
+        },
+        "waitS": 40,
+        "note": "jumps across town"
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 40
+      }
+    ],
+    "expect": "no crash; native rm2CamJump > 0 and rm2CamHold > 0, rm2Coarse > 0, rm2SnapMaxCm < 100, rm2Faults 0; screenshots at the jumps show no frozen or jumping Sims"
   }
 ]

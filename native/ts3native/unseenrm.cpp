@@ -29,15 +29,26 @@
 // to the candidates. 1 Mode 1 pass in 64 is an audit: every walk runs EA's body for every entry and counts a find the rules
 // above would have skipped (rmSlMiss, must stay 0; e.g. a controller with a root-motion clip linked into a tree). Only
 // fallback left: shortlist full (> 512) before the first step = the whole pass to EA's code at 0x571C8E.
-// Mode 2 (coarse unseen Sims, docs/228 §5.2): ini keys read and logged only; rmMode 2 runs as Mode 0.
+// Mode 2 (coarse unseen Sims, docs/228 §11, counters v154 rm2*, ini Mode=2; Rodney 2026-11-02): on EA's own loop (no shortlist),
+// RmStepThunk / RmRemThunk run one pose call per MergeSteps sub-steps with the summed dt for an unseen Sim with root motion
+// that no exact zone holds (Rm2WhyGame: camera jump hold, visible, almost visible = view widened by MarginPct + camera speed x
+// LeadMs, parented / horse / group link, SACS actor, root motion started this or last pass, NearVisM of a visible Sim, active
+// household or no table, no locomotion agent, no route or not walking, GoalM of the goal, PortalM of a portal, then
+// HystPasses passes in a row before coarse). Owed steps never leave the pass: the actor's last call of the pass (its k-th
+// sub-step, or the remainder walk) runs whatever it owes, so the pose published after the pass is time-exact; an actor that
+// turns exact mid-pass (switch off) first runs its owed steps one 1/30 s step each (snap). Decision once per actor per pass,
+// in both arms (the off arm counts would-coarse actors and their drift: symmetric overhead). Drift = transform after the last
+// call vs the locomotion agent's own transform write this step (steering slot 0x10445C0 -> 0x954580 recorded per owner);
+// Place=1 replays that write after each coarse call. rmMode nonzero = the ini Mode (--ab unseenrm writes 1).
 typedef void(__fastcall* RmStepFn)(void* actor, void* edx, float dt);  // 0x942C00 / 0x940430, thiscall(entry; float), ret 4
 typedef bool(__fastcall* RmTestFn)(void* actor);                       // 0x93E190
 typedef void(__fastcall* RmInsFn)(void* list, void* edx, void* entry);  // 0x5718C0, thiscall(list; entry), ret 4: link at the head
 typedef void(__fastcall* RmRelFn)(void* owner, void* edx, int del);   // owner vtable +0, thiscall(owner; 1)
+typedef void(__fastcall* Rm2SteerFn)(void* self, void* edx, const float* q16, const float* p16);  // 0x954580, ret 8, movaps reads
 static const DWORD RM_TS_CALL = 0x00571BF3, RM_TS = 0x00942C00, RM_FLAG_CALL = 0x00571C4C, RM_FLAG = 0x00C0FD60,
                    RM_STEP_CALL = 0x00571D20, RM_REM_CALL = 0x00571DDC, RM_POSE = 0x00940430, RM_TEST = 0x0093E190,
                    RM_SUB_AT = 0x00571C83, RM_SUB_EA = 0x00571C8E, RM_SUB_DONE = 0x00571E0A, RM_INS_CALL = 0x009402E3,
-                   RM_INS = 0x005718C0, RM_CLIP_AT = 0x00569CC9;
+                   RM_INS = 0x005718C0, RM_CLIP_AT = 0x00569CC9, RM2_STEER_SLOT = 0x010445C0, RM2_STEER = 0x00954580;
 // 0x571C83: cmp byte ptr [esp+13h],0 / je 0x571E0A
 static const u8 kRmSubPro[11] = {0x80, 0x7C, 0x24, 0x13, 0x00, 0x0F, 0x84, 0x7C, 0x01, 0x00, 0x00};
 static RmStepFn g_rmTsOrig = (RmStepFn)(uintptr_t)RM_TS, g_rmPoseOrig = (RmStepFn)(uintptr_t)RM_POSE;
@@ -63,7 +74,12 @@ static DWORD g_rmPassN;
 static LARGE_INTEGER g_rmT0, g_rmTw1;
 static LONGLONG g_rmPoseTk, g_rmOwnTk;  // sampled pass: ticks in root-motion pose calls, in the probe's own reads
 static u64 g_rmCarry[72];               // per counter: sub-us remainder (ticks x 1e6 mod qpf), so short calls add up
-static struct { LONG mergeSteps, goalM, portalM, nearVisM, marginPct, leadMs, hystPasses, camIcPasses, place; } g_rm2;  // Mode 2 stub
+static struct { LONG mergeSteps, goalM, portalM, nearVisM, marginPct, leadMs, hystPasses, camIcPasses, place; bool on; } g_rm2;  // Mode 2 (ini Mode=2)
+// effective mode: rmMode 0 = probe; nonzero = the ini mode (Mode 2 configured: 2, else 1 only as before; a 2 without Mode 2 = 0)
+static int RmEff() {
+    const LONG m = ts3native_counters.rmMode;
+    return !m ? 0 : g_rm2.on ? 2 : m == 1 ? 1 : 0;
+}
 
 static unsigned RmHash(const void* p) { return ((unsigned)((uintptr_t)p >> 4) * 2654435761u) >> 22; }  // 10 bits = RM_SET
 static bool RmHas(void* const* t, const void* p) {
@@ -88,6 +104,9 @@ static void RmTime(LONG* ctr, LONGLONG ticks, u64 scale = 1000000) {
 }
 static LONGLONG RmNow() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
 static bool RmOnThread() { return g_rmIn && GetCurrentThreadId() == g_aaTid; }
+static void Rm2PassBegin(float dt);  // Mode 2 (below)
+static void Rm2PassCam(const LARGE_INTEGER& t);
+static void Rm2PassEnd();
 
 // EA's sub-step count for this dt (same float ops as 0x571C8E..0x571D5F) and whether the remainder walk runs
 static int RmStepsFor(float d, bool* rem) {
@@ -109,6 +128,7 @@ static bool RmPassBegin(float dt) {
     g_rmSlN = 0, g_rmSlFull = false, g_rmNodes = 0, g_rmDt = dt, g_rmPoseTk = g_rmOwnTk = 0;
     if (g_rmCandN) memset(g_rmCand, 0, sizeof g_rmCand), g_rmCandN = 0;
     g_rmAllFull = false, g_rmAudit = (g_rmPassN & 63) == 8, g_rmDirty = g_rmClipN = 0;  // 8: never a sampled (timed) pass
+    if (g_rm2.on) Rm2PassBegin(dt);
     if (g_rmSample) {  // the probe's floor: 4 bare QPC pairs
         Ts3nCounters& k = ts3native_counters;
         for (int i = 0; i < 4; i++) {
@@ -117,13 +137,17 @@ static bool RmPassBegin(float dt) {
         }
         k.rmFloorN += 4;
     }
-    return g_rmSample;
+    return g_rmSample || g_rm2.on;  // true = AaPassThunk builds the agent grid (zones; Mode 2 needs it every pass)
 }
-static void RmPassClock(const LARGE_INTEGER& t0) { g_rmT0 = g_rmTw1 = t0, g_rmIn = true; }
+static void RmPassClock(const LARGE_INTEGER& t0) {
+    g_rmT0 = g_rmTw1 = t0, g_rmIn = true;
+    if (g_rm2.on) Rm2PassCam(t0);  // after AaPassThunk's UnRefreshCamera
+}
 static void RmPassEnd() {
     Ts3nCounters& k = ts3native_counters;
     const LONGLONG end = RmNow();
     g_rmIn = false;
+    if (g_rm2.on) Rm2PassEnd();
     k.rmPasses++;
     k.rmSlClip += g_rmClipN;
     bool rem;
@@ -230,8 +254,291 @@ static void RmPose(void* actor, void* edx, float dt) {
     }
     g_rmOwnTk += (t0 - a) + (RmNow() - t1);
 }
-static void __fastcall RmStepThunk(void* actor, void* edx, float dt) { RmPose(actor, edx, dt); }  // 0x571D20
-static void __fastcall RmRemThunk(void* actor, void* edx, float dt) { RmPose(actor, edx, dt); }   // 0x571DDC
+// ---- Mode 2: coarse root-motion steps for unseen Sims (docs/228 §11, counters v154 rm2*) ----
+// Exact reasons, first that holds (rm2Why_*): not a Sim, camera jump hold, unclassified, visible, almost visible (margin),
+// parented / horse / group link, SACS actor, root motion started this or last pass, near a visible Sim, household / no
+// table, no agent, no route / not walking, goal band, portal band, slot taken (another actor owes in this hash slot),
+// hysteresis (fewer than HystPasses eligible passes in a row).
+enum { RM2_NOTSIM, RM2_CAM, RM2_NOCLASS, RM2_VISIBLE, RM2_MARGIN, RM2_PARENT, RM2_SACS, RM2_STARTED, RM2_NEARVIS, RM2_VIEWER,
+       RM2_NOAGENT, RM2_NOROUTE, RM2_GOAL, RM2_PORTAL, RM2_SLOT, RM2_HYST, RM2_N };
+enum { RM2_VMAX = 64, RM2_ROUTES = 256 };
+static const float RM2_JUMP_M = 20.0f;   // shortcut: camera move per pass that counts as a jump (map view, portrait snap); tune from rm2CamSpeedMax
+static const float RM2_HALF_FOV = 0.6f;  // shortcut: tan(half view angle) [inferred], turns MarginPct into a sphere radius per metre
+struct Rm2Slot { void* actor; DWORD pass; LONG streak; int why, n, owedN; float owed; bool arm; };  // arm: decided in the coarse arm
+static Rm2Slot g_rm2Slot[RM_SET];  // keyed by actor address (RmHash); the actor is never dereferenced through it
+static int g_rm2Open;              // slots holding owed steps this pass
+static int g_rm2Steps;             // EA's sub-step count this pass
+static bool g_rm2Rem;              // and whether the remainder walk runs
+static float g_rm2DtCarry, g_rm2LostCarry;  // sub-ms remainders of rm2DtMs / rm2LostMs
+static struct { float pos[RM2_VMAX][3]; int n; bool full; } g_rm2Vis[2];  // visible Sims with root motion: [g_rm2VisCur] this pass
+static int g_rm2VisCur;
+static struct { float pos[3], tgt[3], reach, speed; bool have; int hold; LONGLONG at; } g_rm2Cam;
+struct Rm2Route { __declspec(align(16)) float q[4]; __declspec(align(16)) float p[4]; void* owner; void* self; DWORD pass; };
+static Rm2Route g_rm2Route[RM2_ROUTES];  // the locomotion agent's last transform write per owner (steering slot 0x10445C0)
+static Rm2SteerFn g_rm2SteerOrig = (Rm2SteerFn)(uintptr_t)RM2_STEER;
+static int Rm2WhyGame(void* actor);
+static int (*g_rm2WhyFn)(void* actor) = Rm2WhyGame;  // selftest swaps in a fake
+
+static float Rm2Dist(const float* a, const float* b) {
+    const float x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
+    return sqrtf(x * x + y * y + z * z);
+}
+static void Rm2AddMs(LONG* ctr, float* carry, float sec) {
+    *carry += sec * 1000.0f;
+    const LONG ms = (LONG)*carry;
+    *ctr += ms, *carry -= (float)ms;
+}
+
+// steering slot 0x10445C0 (0x954580, thiscall(self; q*, p*), ret 8; owner = [self-4]): record, then EA's write
+static void __fastcall Rm2SteerThunk(void* self, void* edx, const float* q, const float* p) {
+    if (g_rm2.on && GetCurrentThreadId() == g_aaTid) {
+        Ts3nCounters& k = ts3native_counters;
+        __try {
+            void* owner = *(void* const*)((const u8*)self - 4);
+            Rm2Route& r = g_rm2Route[RmHash(owner) & (RM2_ROUTES - 1)];
+            memcpy(r.q, q, 16), memcpy(r.p, p, 16), r.owner = owner, r.self = self, r.pass = g_rmPassN;
+            k.rm2RouteRecs++;
+            const float n2 = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+            if (!(n2 > 0.81f && n2 < 1.21f)) k.rm2QuatBad++;  // arg order check: arg 1 must be a unit quaternion (I-420-17)
+        } __except (EXCEPTION_EXECUTE_HANDLER) { k.rm2Faults++; }
+    }
+    g_rm2SteerOrig(self, edx, q, p);
+}
+// the write the agent made in the locomotion pass just before this anim pass (stamped with the previous pass number)
+static Rm2Route* Rm2RouteOf(void* owner) {
+    Rm2Route* r = &g_rm2Route[RmHash(owner) & (RM2_ROUTES - 1)];
+    return owner && r->owner == owner && r->pass + 1 == g_rmPassN ? r : NULL;
+}
+static void* Rm2Owner(void* actor) {
+    __try { return *(void* const*)((const u8*)actor + 4); } __except (EXCEPTION_EXECUTE_HANDLER) { ts3native_counters.rm2Faults++; return NULL; }
+}
+
+// camera per pass (pos, tgt, reach as unseen.cpp g_unCam, sec since the last pass): speed for the lead, jump = hold all exact
+static void Rm2CamStep(const float* pos, const float* tgt, float reach, bool ok, float sec) {
+    Ts3nCounters& k = ts3native_counters;
+    auto& c = g_rm2Cam;
+    if (c.hold > 0) c.hold--;
+    float d = 0;
+    bool jump = !ok;
+    if (ok && c.have) {
+        const float dp = Rm2Dist(pos, c.pos), dt = Rm2Dist(tgt, c.tgt), dr = fabsf(reach - c.reach);
+        d = dp > dt ? dp : dt;
+        jump = d > RM2_JUMP_M || dr > RM2_JUMP_M;
+    } else if (ok) jump = true;  // camera found again (load, after a lost camera)
+    if (jump) {
+        if (ok) k.rm2CamJump++;
+        c.hold = g_rm2.camIcPasses > 0 ? g_rm2.camIcPasses : 1;
+    }
+    const float sp = !jump && sec > 0.001f ? d / sec : 0;
+    c.speed = sp > c.speed * 0.8f ? sp : c.speed * 0.8f;  // decay: a pan that pauses one pass keeps its lead
+    if (c.speed > 100.0f) c.speed = 100.0f;
+    Max(&k.rm2CamSpeedMax, (LONG)(c.speed * 100.0f));
+    if (ok) memcpy(c.pos, pos, 12), memcpy(c.tgt, tgt, 12), c.reach = reach;
+    c.have = ok;
+    if (c.hold > 0) k.rm2CamHold++;
+}
+static void Rm2PassCam(const LARGE_INTEGER& t) {
+    const float sec = g_rm2Cam.at && g_qpf.QuadPart ? (float)(t.QuadPart - g_rm2Cam.at) / (float)g_qpf.QuadPart : 0;
+    g_rm2Cam.at = t.QuadPart;
+    Rm2CamStep(g_unCam.pos, g_unCam.tgt, g_unCam.reach, g_unCam.ok, sec);
+}
+// sphere radius of the widened view at distance d from the camera: 1 m (the classifier's) + MarginPct of the half width + lead
+static float Rm2MarginR(float d, float lead) { return 1.0f + d * RM2_HALF_FOV * (float)g_rm2.marginPct / 100.0f + lead; }
+// inside the view widened by MarginPct and camera speed x LeadMs, or the camera reach widened the same way; no camera = true
+static bool Rm2InMargin(const float* p) {
+    if (!g_unCam.ok) return true;
+    const float lead = g_rm2Cam.speed * (float)g_rm2.leadMs / 1000.0f;
+    const float rw = g_unCam.reach * (1.0f + (float)g_rm2.marginPct / 100.0f) + lead;
+    if (Rm2Dist(p, g_unCam.tgt) < rw || Rm2Dist(p, g_unCam.pos) < rw) return true;
+    __try {
+        __declspec(align(16)) float sph[4] = {p[0], p[1] + 1.0f, p[2], Rm2MarginR(Rm2Dist(p, g_unCam.pos), lead)};
+        const void* fr = g_unFrustum();
+        return !fr || g_unInFrustum(fr, NULL, sph) != 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { ts3native_counters.rm2Faults++; return true; }
+}
+// within NearVisM of a Sim visible last pass ([UnseenAnim]'s list: non-root-motion poses; ours: root-motion ones); full = true
+static bool Rm2NearVis(const float* p) {
+    const float r2 = (float)(g_rm2.nearVisM * g_rm2.nearVisM);
+    const auto& a = g_aaVis[g_aaCur ^ 1];
+    const auto& b = g_rm2Vis[g_rm2VisCur ^ 1];
+    if (a.full || b.full) return true;
+    for (int i = 0; i < a.n; i++) {
+        const float x = p[0] - a.pos[i][0], y = p[1] - a.pos[i][1], z = p[2] - a.pos[i][2];
+        if (x * x + y * y + z * z < r2) return true;
+    }
+    for (int i = 0; i < b.n; i++) {
+        const float x = p[0] - b.pos[i][0], y = p[1] - b.pos[i][1], z = p[2] - b.pos[i][2];
+        if (x * x + y * y + z * z < r2) return true;
+    }
+    return false;
+}
+// first exact reason for a root-motion actor this pass, or -1 (coarse-eligible); cheapest tests first
+static int Rm2WhyGame(void* actor) {
+    Ts3nCounters& k = ts3native_counters;
+    void* owner = Rm2Owner(actor);
+    __try {
+        if (!owner || !g_unComp(owner, NULL, *g_unBitSim)) return RM2_NOTSIM;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { k.rm2Faults++; return RM2_NOTSIM; }
+    if (g_rm2Cam.hold > 0) return RM2_CAM;
+    int kind = 0;
+    bool par = false;
+    float pos[3];
+    const int c = UnObjClass(owner, &kind, pos, &par);
+    if (c < 0) return RM2_NOCLASS;
+    if (c == 0) {
+        auto& v = g_rm2Vis[g_rm2VisCur];
+        if (v.n < RM2_VMAX) memcpy(v.pos[v.n++], pos, 12); else v.full = true;
+        return RM2_VISIBLE;
+    }
+    if (Rm2InMargin(pos)) return RM2_MARGIN;
+    if (par || UtHeldObj(owner)) return RM2_PARENT;
+    __try {
+        const u8* sc = (const u8*)g_unComp(owner, NULL, *g_aaBitSacs);
+        if (sc && *(void* const*)(sc + 8) != *(void* const*)(sc + 0xC)) return RM2_SACS;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { k.rm2Faults++; return RM2_SACS; }
+    if (g_rmSlFull || !RmHas(g_rmSet[g_rmCur], actor) || !RmHas(g_rmSet[g_rmCur ^ 1], actor)) return RM2_STARTED;
+    if (Rm2NearVis(pos)) return RM2_NEARVIS;
+    if (UtViewerWhy(pos) >= 0) return RM2_VIEWER;
+    u8* agent = (u8*)AoAgentOf(owner, pos);
+    void* path = NULL;
+    if (!agent) return RM2_NOAGENT;
+    __try {
+        if (*(void* const*)(agent + 4) != owner) return RM2_NOAGENT;  // the grid is from the pass start: still this owner's agent
+        if (UtGroupLinked(agent)) return RM2_PARENT;
+        if (*(const DWORD*)(agent + 0x94) != 1) return RM2_NOROUTE;  // 1 = a walking Sim (unseen.cpp UTW_STATE)
+        path = *(void* const*)(agent + 0x10);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { k.rm2Faults++; return RM2_NOAGENT; }
+    if (!path) return RM2_NOROUTE;
+    const int w = UtPathWhy(agent, path, (float)g_rm2.goalM, (float)g_rm2.portalM);
+    return w == UTW_NEAR ? RM2_GOAL : w == UTW_PORTAL ? RM2_PORTAL : w >= 0 ? RM2_NOROUTE : -1;
+}
+
+// this pass's slot for the actor, decided once per pass; NULL = the hash slot holds another actor's owed steps (exact)
+static void Rm2EndDrift(void* actor, int arm);
+static Rm2Slot* Rm2Decide(void* actor, bool coarseArm) {
+    Ts3nCounters& k = ts3native_counters;
+    Rm2Slot* s = &g_rm2Slot[RmHash(actor)];
+    if (s->actor == actor && s->pass == g_rmPassN) return s;
+    if (s->actor != actor && s->pass == g_rmPassN && s->owedN > 0) { k.rm2Why[RM2_SLOT]++; return NULL; }
+    const bool cont = s->actor == actor && s->pass + 1 == g_rmPassN;  // root motion on the last pass too
+    const bool wasElig = cont && s->why < 0, wasArm = s->arm;
+    if (!cont) s->actor = actor, s->streak = 0;
+    s->pass = g_rmPassN, s->n = s->owedN = 0, s->owed = 0, s->arm = coarseArm;
+    int why = g_rm2WhyFn(actor);
+    if (why == RM2_GOAL && wasElig) Rm2EndDrift(actor, wasArm ? 1 : 0);  // route end after eligible travel
+    if (why >= 0) s->streak = 0;
+    else if (s->streak < 0x7FFF) s->streak++;
+    if (why < 0 && s->streak <= g_rm2.hystPasses) why = RM2_HYST;
+    s->why = why;
+    if (why >= 0) k.rm2Why[why]++;
+    else k.rm2Elig++, k.rm2CoarsePasses += coarseArm ? 1 : 0;
+    return s;
+}
+// drift at the actor's last call of the pass: transform vs this step's agent write; arm 0 exact, 1 coarse; buckets <5, <10,
+// <20, <30, <50, >=50 cm
+static void Rm2Drift(void* actor, int arm) {
+    Ts3nCounters& k = ts3native_counters;
+    void* owner = Rm2Owner(actor);
+    if (!owner) return;
+    const Rm2Route* r = Rm2RouteOf(owner);
+    float p[3];
+    if (!r) { k.rm2RouteStale++; return; }
+    if (!RmPosOf(actor, p)) return;
+    const LONG cm = (LONG)(Rm2Dist(p, r->p) * 100.0f + 0.5f);
+    k.rm2DriftN[arm * 6 + (cm < 5 ? 0 : cm < 10 ? 1 : cm < 20 ? 2 : cm < 30 ? 3 : cm < 50 ? 4 : 5)]++;
+    Max(&k.rm2DriftMaxCm[arm], cm);
+}
+// route end (goal band after an eligible pass): transform before this pass's first step vs this step's agent write
+static void Rm2EndDrift(void* actor, int arm) {
+    Ts3nCounters& k = ts3native_counters;
+    void* owner = Rm2Owner(actor);
+    const Rm2Route* r = owner ? Rm2RouteOf(owner) : NULL;
+    float p[3];
+    if (!r || !RmPosOf(actor, p)) return;
+    k.rm2EndN[arm]++;
+    if (Rm2Dist(p, r->p) >= 0.3f) k.rm2End30[arm]++;
+}
+// Place=1: replay the agent's write of this step (0x954580 -> 0x959720 on the owner's transform); never parented (an exact zone)
+static void Rm2Place(void* actor) {
+    Ts3nCounters& k = ts3native_counters;
+    void* owner = Rm2Owner(actor);
+    const Rm2Route* r = owner ? Rm2RouteOf(owner) : NULL;
+    if (!r) return;
+    __declspec(align(16)) float q[4], p[4];
+    memcpy(q, r->q, 16), memcpy(p, r->p, 16);
+    __try { g_rm2SteerOrig(r->self, NULL, q, p); k.rm2Placed++; } __except (EXCEPTION_EXECUTE_HANDLER) { k.rm2Faults++; }
+}
+// the actor turned exact with owed steps: run them one EA step each before its normal step
+static void Rm2Snap(void* actor, Rm2Slot* s) {
+    Ts3nCounters& k = ts3native_counters;
+    float p0[3], p1[3];
+    const bool ok = RmPosOf(actor, p0);
+    const int n = s->owedN;
+    s->owedN = 0, s->owed = 0, g_rm2Open--;
+    for (int i = 0; i < n; i++) RmPose(actor, NULL, *g_rmStepC);
+    k.rm2Snap++, k.rm2SnapSteps += n;
+    if (ok && RmPosOf(actor, p1)) {
+        const LONG cm = (LONG)(Rm2Dist(p0, p1) * 100.0f + 0.5f);
+        k.rm2SnapCm += cm;
+        Max(&k.rm2SnapMaxCm, cm);
+    }
+}
+// one root-motion pose call of EA's sub-step (isRem = the remainder walk) under Mode 2
+static void Rm2Step(void* actor, void* edx, float dt, bool isRem) {
+    Ts3nCounters& k = ts3native_counters;
+    if (!RmOnThread()) { RmPose(actor, edx, dt); return; }
+    const bool arm = RmEff() == 2;
+    Rm2Slot* s = Rm2Decide(actor, arm);
+    if (!s) { RmPose(actor, edx, dt); return; }
+    s->n++;
+    const bool last = isRem || (!g_rm2Rem && s->n >= g_rm2Steps);
+    if (s->why >= 0 || !arm) {
+        if (s->owedN) Rm2Snap(actor, s);
+        RmPose(actor, edx, dt);
+        if (last && s->why < 0) Rm2Drift(actor, 0);
+        return;
+    }
+    if (!last && s->owedN + 1 < g_rm2.mergeSteps) {  // owe this step (time kept, run with a later call this pass)
+        if (!s->owedN++) g_rm2Open++;
+        s->owed += dt, k.rm2Owed++;
+        return;
+    }
+    const float owed = s->owed;
+    if (s->owedN) g_rm2Open--;
+    s->owedN = 0, s->owed = 0;
+    RmPose(actor, edx, dt + owed);
+    k.rm2Coarse++;
+    Rm2AddMs(&k.rm2DtMs, &g_rm2DtCarry, owed);
+    __try {
+        if (!g_rmTest(actor)) k.rm2EndInMerge++;  // root motion ended inside the merged step (EA still holds the owner ref)
+    } __except (EXCEPTION_EXECUTE_HANDLER) { k.rm2Faults++; }
+    if (last) Rm2Drift(actor, 1);
+    if (g_rm2.place) Rm2Place(actor);
+}
+static void Rm2PassBegin(float dt) {
+    g_rm2Steps = RmStepsFor(dt, &g_rm2Rem);
+    g_rm2VisCur ^= 1;
+    g_rm2Vis[g_rm2VisCur].n = 0, g_rm2Vis[g_rm2VisCur].full = false;
+}
+// owed steps not run by the pass end (the actor got no last call: unlinked, or its root motion ended from outside): dropped
+static void Rm2PassEnd() {
+    if (!g_rm2Open) return;
+    Ts3nCounters& k = ts3native_counters;
+    for (int i = 0; i < RM_SET; i++) {
+        Rm2Slot& s = g_rm2Slot[i];
+        if (s.pass != g_rmPassN || !s.owedN) continue;
+        k.rm2Lost++;
+        Rm2AddMs(&k.rm2LostMs, &g_rm2LostCarry, s.owed);
+        s.owedN = 0, s.owed = 0;
+    }
+    g_rm2Open = 0;
+}
+static void __fastcall RmStepThunk(void* actor, void* edx, float dt) {  // 0x571D20
+    if (g_rm2.on) Rm2Step(actor, edx, dt, false); else RmPose(actor, edx, dt);
+}
+static void __fastcall RmRemThunk(void* actor, void* edx, float dt) {  // 0x571DDC
+    if (g_rm2.on) Rm2Step(actor, edx, dt, true); else RmPose(actor, edx, dt);
+}
 
 // ---- Mode 1: the sub-step walks over the walk-1 shortlist ----
 static void RmCandAdd(void* e) {
@@ -303,7 +610,7 @@ static void RmSlWalk(u8* list, float step) {
 // them (Mode 1 off, not the sim thread's pass, or the walk-1 shortlist overflowed: rmSlFallback_1)
 static int __cdecl RmSubSteps(u8* list, float* dt) {
     Ts3nCounters& k = ts3native_counters;
-    if (k.rmMode != 1 || !RmOnThread()) return 0;
+    if (RmEff() != 1 || !RmOnThread()) return 0;
     if (g_rmSlFull) { k.rmSlFallback[1]++; return 0; }
     k.rmSlPasses++;
     if (g_rmAudit) k.rmSlAudit++;
@@ -332,7 +639,8 @@ static __declspec(naked) void RmSubStub() {
 }
 
 // [UnseenRootMotion] Enabled=1 (needs [UnseenAnim] Enabled=1 installed first): the four probe call sites, or none; Shortlist=1
-// also the jump at 0x571C83 (Mode 1 runs only with it); Mode = start value of rmMode (0, 1; 2 is logged and runs as 0)
+// also the jump at 0x571C83 (Mode 1 runs only with it); Mode = start value of rmMode (0, 1, 2); Mode=2 also hooks the
+// steering slot 0x10445C0 (route record for drift / Place; checked to hold 0x954580, else skipped and Mode 2 runs without it)
 static bool ApplyUnseenRootMotion(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"UnseenRootMotion", L"Enabled", 0, ini)) return false;
     Ts3nCounters& k = ts3native_counters;
@@ -370,12 +678,22 @@ static bool ApplyUnseenRootMotion(const wchar_t* ini) {
         }
     }
     const int mode = in(L"Mode", 0, 0, 2);
-    k.rmMode = mode == 1 && (k.rmReady & 2) ? 1 : 0;
+    if (mode == 2) {  // Mode 2 runs on EA's loop (the four probe sites); the steering slot only feeds drift and Place
+        g_rm2.on = true, k.rmReady |= 4;
+        DWORD* slot = (DWORD*)(uintptr_t)RM2_STEER_SLOT;
+        const DWORD hook = (DWORD)(uintptr_t)Rm2SteerThunk;
+        if (!Readable(slot, 4) || *slot != RM2_STEER)
+            Log("SKIP unseen root motion Mode 2 route record: vtable slot 0x%08lX holds 0x%08lX, not 0x%08lX (no drift, no Place)",
+                RM2_STEER_SLOT, Readable(slot, 4) ? *slot : 0, RM2_STEER);
+        else if (Write(slot, &hook, 4)) k.rmReady |= 8;
+        else Log("FAIL unseen root motion Mode 2 route record: write at 0x%08lX (err %lu)", RM2_STEER_SLOT, GetLastError());
+    }
+    k.rmMode = mode == 2 ? 2 : mode == 1 && (k.rmReady & 2) ? 1 : 0;
     Log("OK   unseen root motion: ready 0x%lX, mode %ld (ini %d); probe 1 pass in 16 timed; Mode 1 = sub-steps over the walk-1 "
-        "shortlist + late starts (insert 0x9402E3, clip 0x569CC9, bit 15; audit 1 pass in 64) (--ab unseenrm, needs Shortlist=1)%s", k.rmReady, k.rmMode, mode,
-        mode == 2 ? "; Mode 2 (coarse unseen Sims) is not built, runs as 0" : "");
-    Log("     unseen root motion Mode 2 keys (not wired): MergeSteps=%ld GoalM=%ld PortalM=%ld NearVisM=%ld MarginPct=%ld LeadMs=%ld "
-        "HystPasses=%ld CamIcPasses=%ld Place=%ld", g_rm2.mergeSteps, g_rm2.goalM, g_rm2.portalM, g_rm2.nearVisM, g_rm2.marginPct,
-        g_rm2.leadMs, g_rm2.hystPasses, g_rm2.camIcPasses, g_rm2.place);
+        "shortlist + late starts (insert 0x9402E3, clip 0x569CC9, bit 15; audit 1 pass in 64) (--ab unseenrm, needs Shortlist=1); "
+        "Mode 2 = coarse root-motion steps for unseen Sims (--ab unseenrm, on = 2)", k.rmReady, k.rmMode, mode);
+    Log("     unseen root motion Mode 2%s: MergeSteps=%ld GoalM=%ld PortalM=%ld NearVisM=%ld MarginPct=%ld LeadMs=%ld "
+        "HystPasses=%ld CamIcPasses=%ld Place=%ld", g_rm2.on ? "" : " keys (Mode != 2: not used)", g_rm2.mergeSteps, g_rm2.goalM,
+        g_rm2.portalM, g_rm2.nearVisM, g_rm2.marginPct, g_rm2.leadMs, g_rm2.hystPasses, g_rm2.camIcPasses, g_rm2.place);
     return true;
 }

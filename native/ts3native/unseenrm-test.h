@@ -240,3 +240,196 @@ static void TestUnseenRootMotion() {
     printf("unseen root motion: step count, shortlist = EA's calls (unchanged, inserted, unlinked, clip start later/earlier, "
            "bit 15, audit miss), fallbacks (off, full), refcount, late, flips, sample ok\n");
 }
+
+// TestUnseenRootMotion2: Mode 2 (docs/228 §11) decision and merge mechanics on fakes. The game-side reasons (Rm2WhyGame) are
+// replaced by a scripted reason per actor; actors have no owner (no drift, no snap distance, no game reads). Checks: v154
+// layout; RmEff (Mode 1 unchanged without Mode 2); hysteresis (HystPasses exact passes before coarse, reset by a reason);
+// merge schedule and time kept (k = 10: 4c, 4c, 2c; with the remainder walk: 4c, 4c, 2c + rem); an exact actor = EA's calls;
+// off arm = EA's calls but counted eligible; snap (switch off mid-pass: owed steps one 1/30 s step each, then the step); lost
+// owed steps at the pass end; slot taken by another actor's owed steps = exact; camera found / jump / lost holds, lead
+// speed, margin radius.
+static int g_rm2FakeWhy[2];
+static u8 g_rm2FakeAct[2][0x30];
+static int Rm2FakeWhy(void* a) { return a == g_rm2FakeAct[0] ? g_rm2FakeWhy[0] : a == g_rm2FakeAct[1] ? g_rm2FakeWhy[1] : -1; }
+static void TestUnseenRootMotion2() {
+    static_assert(offsetof(Ts3nCounters, rm2Why) == 0x5984 && offsetof(Ts3nCounters, rm2Elig) == 0x59C4 &&
+                  offsetof(Ts3nCounters, rm2DriftN) == 0x5A00 && offsetof(Ts3nCounters, rm2Faults) == 0x5A48 &&
+                  offsetof(Ts3nCounters, rm2EndN) == 0x5A4C && offsetof(Ts3nCounters, rm2End30) == 0x5A54 && sizeof(Ts3nCounters) == 0x5A5C, "counters v154 layout after v153 (docs/registry.md)");
+    Ts3nCounters& k = ts3native_counters;
+    static Ts3nCounters saved;
+    memcpy(&saved, &k, sizeof k);
+    const RmStepFn tsSave = g_rmTsOrig, poseSave = g_rmPoseOrig;
+    const RmTestFn testSave = g_rmTest;
+    const float *cSave = g_rmStepC, *rSave = g_rmRemC;
+    const DWORD tidSave = g_aaTid;
+    const auto rm2Save = g_rm2;
+    static const float c30 = 1.0f / 30, c60 = 1.0f / 60;
+    g_rmTsOrig = RmFakeTs, g_rmPoseOrig = RmFakePose, g_rmTest = RmFakeTest, g_rmStepC = &c30, g_rmRemC = &c60, g_rm2WhyFn = Rm2FakeWhy;
+    g_aaTid = GetCurrentThreadId(), g_rmFakeTrigger = NULL;
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    static u8 rig[0xB4];
+    *(void**)(rig + 0xB0) = rig;
+    memset(g_rm2FakeAct, 0, sizeof g_rm2FakeAct);
+    for (auto& a : g_rm2FakeAct) *(DWORD*)(a + 0x2C) = 1, *(void**)(a + 0x24) = rig;  // root motion, owner NULL
+    u8* const a0 = g_rm2FakeAct[0];
+    u8* const a1 = g_rm2FakeAct[1];
+
+    // RmEff: without Mode 2, Mode 1 as before (2 = off); with Mode 2 every nonzero switch value = 2
+    g_rm2.on = false, k.rmMode = 1;
+    assert(RmEff() == 1);
+    k.rmMode = 2;
+    assert(RmEff() == 0);
+    g_rm2.on = true, k.rmMode = 1;
+    assert(RmEff() == 2);
+    k.rmMode = 0;
+    assert(RmEff() == 0);
+
+    g_rm2.mergeSteps = 4, g_rm2.hystPasses = 2, g_rm2.camIcPasses = 3, g_rm2.marginPct = 25, g_rm2.leadMs = 500, g_rm2.place = 0;
+    memset(g_rm2Slot, 0, sizeof g_rm2Slot), g_rm2Open = 0, g_rm2DtCarry = g_rm2LostCarry = 0;
+    k.rmMode = 2;
+    auto begin = [&](float dt) {  // pass start as AaPassThunk does it
+        RmPassBegin(dt);
+        LARGE_INTEGER t;
+        QueryPerformanceCounter(&t);
+        RmPassClock(t);
+        g_rmFakeN = 0;
+    };
+    // one pass of EA's loop for a0 and a1: dt = n x 1/30 + rem; a0 gets calls only while stop < 0 or fewer than stop; the
+    // switch goes off before a0's call number flip and back to 2 after the pass
+    auto run = [&](int n, float rem, int stop = -1, int flip = -1) {
+        const float dt = (float)n * c30 + rem;
+        begin(dt);
+        RmFlagThunk(a0), RmFlagThunk(a1);
+        float d = dt;
+        int calls = 0;
+        while (d >= c30) {
+            d -= c30;
+            if (stop < 0 || calls < stop) {
+                if (calls == flip) k.rmMode = 0;
+                RmStepThunk(a0, NULL, c30), calls++;
+            }
+            RmStepThunk(a1, NULL, c30);
+        }
+        if (d >= c60) RmRemThunk(a0, NULL, d), RmRemThunk(a1, NULL, d);
+        RmPassEnd();
+        k.rmMode = 2;
+    };
+    // a0's calls in the last pass: count, sum of dt, each dt in 1/30 steps (rounded)
+    auto calls0 = [&](float* sum, int* steps, int max) {
+        int n = 0;
+        *sum = 0;
+        for (int i = 0; i < g_rmFakeN && i < 64; i++)
+            if (g_rmFakeLog[i].a == a0) {
+                if (n < max) steps[n] = (int)(g_rmFakeLog[i].dt / c30 + 0.5f);
+                *sum += g_rmFakeLog[i].dt, n++;
+            }
+        return n;
+    };
+    float sum;
+    int st[16];
+
+    // hysteresis: a0 eligible, a1 exact (SACS); passes 1-2 exact (hyst), pass 3 coarse 4c 4c 2c, a1 always EA's 10 calls
+    g_rm2FakeWhy[0] = -1, g_rm2FakeWhy[1] = RM2_SACS;
+    const LONG hyst = k.rm2Why[RM2_HYST], sacs = k.rm2Why[RM2_SACS], elig = k.rm2Elig, cp = k.rm2CoarsePasses;
+    run(10, 0);
+    assert(calls0(&sum, st, 16) == 10 && g_rmFakeN == 20);
+    run(10, 0);
+    assert(calls0(&sum, st, 16) == 10 && k.rm2Why[RM2_HYST] == hyst + 2 && k.rm2Why[RM2_SACS] == sacs + 2 && k.rm2Elig == elig);
+    const LONG co = k.rm2Coarse, ow = k.rm2Owed;
+    run(10, 0);
+    assert(calls0(&sum, st, 16) == 3 && st[0] == 4 && st[1] == 4 && st[2] == 2 && fabsf(sum - 10 * c30) < 1e-5f && g_rmFakeN == 13);
+    assert(k.rm2Coarse == co + 3 && k.rm2Owed == ow + 7 && k.rm2Elig == elig + 1 && k.rm2CoarsePasses == cp + 1 && g_rm2Open == 0);
+    // with the remainder walk: 4c, 4c, then 2c + rem in the remainder call
+    run(10, 0.02f);
+    assert(calls0(&sum, st, 16) == 3 && st[0] == 4 && st[1] == 4 && fabsf(sum - (10 * c30 + 0.02f)) < 1e-5f);
+    // k = 1: nothing to merge, one call with its own dt
+    run(1, 0);
+    assert(calls0(&sum, st, 16) == 1 && st[0] == 1);
+
+    // off arm: EA's calls, still counted eligible, not coarse
+    const LONG elig2 = k.rm2Elig, cp2 = k.rm2CoarsePasses;
+    k.rmMode = 0;
+    begin(10 * c30);
+    RmFlagThunk(a0), RmFlagThunk(a1);
+    for (int i = 0; i < 10; i++) RmStepThunk(a0, NULL, c30);
+    RmPassEnd();
+    assert(g_rmFakeN == 10 && k.rm2Elig == elig2 + 1 && k.rm2CoarsePasses == cp2);
+    k.rmMode = 2;
+
+    // snap: switch off before a0's 3rd call (2 owed): 2 single steps, then the step, then EA's 7 = 10 calls of 1/30 s
+    run(10, 0);  // the off pass broke nothing: still coarse
+    assert(calls0(&sum, st, 16) == 3);
+    const LONG snap = k.rm2Snap, snapSteps = k.rm2SnapSteps;
+    run(10, 0, -1, 2);
+    assert(calls0(&sum, st, 16) == 10 && fabsf(sum - 10 * c30) < 1e-5f && k.rm2Snap == snap + 1 && k.rm2SnapSteps == snapSteps + 2);
+    for (int i = 0; i < 10; i++) assert(st[i] == 1);
+
+    // lost: a0 gets 2 calls (both owed) and then none: dropped at the pass end, counted
+    const LONG lost = k.rm2Lost, lostMs = k.rm2LostMs;
+    run(10, 0, 2);
+    assert(calls0(&sum, st, 16) == 0 && k.rm2Lost == lost + 1 && k.rm2LostMs >= lostMs + 66 && g_rm2Open == 0);
+
+    // a reason resets the streak: one goal pass, then HystPasses exact passes again, then coarse
+    g_rm2FakeWhy[0] = RM2_GOAL;
+    run(10, 0);
+    assert(calls0(&sum, st, 16) == 10);
+    g_rm2FakeWhy[0] = -1;
+    run(10, 0);
+    run(10, 0);
+    assert(calls0(&sum, st, 16) == 10);
+    run(10, 0);
+    assert(calls0(&sum, st, 16) == 3);
+
+    // slot taken: two actors with the same hash; the first owes a step, the second runs exact this pass
+    static u8 pool[1 << 18];
+    static int seen[RM_SET];
+    u8 *pa = NULL, *pb = NULL;
+    memset(seen, 0xFF, sizeof seen);
+    for (int i = 0; i < (int)(sizeof pool / 0x40) && !pb; i++) {
+        const unsigned h = RmHash(pool + i * 0x40);
+        if (seen[h] >= 0) pa = pool + seen[h] * 0x40, pb = pool + i * 0x40;
+        else seen[h] = i;
+    }
+    assert(pa && pb && RmHash(pa) == RmHash(pb));
+    for (int i = 0; i < 3; i++) {  // pa: 3 eligible passes in a row (past the hysteresis)
+        begin(c30);
+        RmStepThunk(pa, NULL, c30);
+        RmPassEnd();
+    }
+    const LONG slot = k.rm2Why[RM2_SLOT], lost2 = k.rm2Lost;
+    begin(10 * c30);
+    RmStepThunk(pa, NULL, c30);  // owed
+    RmStepThunk(pb, NULL, c30);  // slot taken: exact
+    assert(g_rmFakeN == 1 && g_rmFakeLog[0].a == pb && k.rm2Why[RM2_SLOT] == slot + 1);
+    RmPassEnd();
+    assert(k.rm2Lost == lost2 + 1);
+
+    // camera: found = hold CamIcPasses; small moves count it down and set the lead speed; a 50 m move = jump; a reach jump
+    // (map view) = jump; lost = hold, not a jump
+    memset(&g_rm2Cam, 0, sizeof g_rm2Cam);
+    float cpos[3] = {0, 10, 0}, ctgt[3] = {0, 0, 20};
+    const LONG jumps = k.rm2CamJump;
+    Rm2CamStep(cpos, ctgt, 80, true, 0);
+    assert(g_rm2Cam.hold == 3 && k.rm2CamJump == jumps + 1);
+    for (int i = 0; i < 3; i++) cpos[0] += 1, ctgt[0] += 1, Rm2CamStep(cpos, ctgt, 80, true, 0.05f);
+    assert(g_rm2Cam.hold == 0 && g_rm2Cam.speed > 19 && g_rm2Cam.speed < 21);
+    cpos[0] += 50, ctgt[0] += 50;
+    Rm2CamStep(cpos, ctgt, 80, true, 0.05f);
+    assert(g_rm2Cam.hold == 3 && k.rm2CamJump == jumps + 2);
+    for (int i = 0; i < 3; i++) Rm2CamStep(cpos, ctgt, 80, true, 0.05f);
+    assert(g_rm2Cam.hold == 0);
+    Rm2CamStep(cpos, ctgt, 300, true, 0.05f);
+    assert(g_rm2Cam.hold == 3 && k.rm2CamJump == jumps + 3);
+    Rm2CamStep(cpos, ctgt, 300, false, 0.05f);
+    assert(g_rm2Cam.hold == 3 && k.rm2CamJump == jumps + 3);
+    assert(fabsf(Rm2MarginR(100, 0) - 16.0f) < 1e-4f && fabsf(Rm2MarginR(0, 5) - 6.0f) < 1e-4f);
+    memset(&g_rm2Cam, 0, sizeof g_rm2Cam);
+
+    g_rmTsOrig = tsSave, g_rmPoseOrig = poseSave, g_rmTest = testSave, g_rmStepC = cSave, g_rmRemC = rSave, g_rm2WhyFn = Rm2WhyGame;
+    g_aaTid = tidSave, g_rmIn = false, g_rm2 = rm2Save;
+    memset(g_rm2Slot, 0, sizeof g_rm2Slot), g_rm2Open = 0, g_rm2DtCarry = g_rm2LostCarry = 0, memset(g_rm2Vis, 0, sizeof g_rm2Vis);
+    memset(g_rmSet, 0, sizeof g_rmSet), memset(g_rmCand, 0, sizeof g_rmCand), g_rmCandN = 0, memset(g_rmCarry, 0, sizeof g_rmCarry);
+    memcpy(&k, &saved, sizeof k);
+    printf("unseen root motion Mode 2: layout, RmEff, hysteresis, merge 4/4/2 (+remainder, k=1), off arm, snap, lost, reason "
+           "reset, slot taken, camera found/jump/reach/lost, margin radius ok\n");
+}
