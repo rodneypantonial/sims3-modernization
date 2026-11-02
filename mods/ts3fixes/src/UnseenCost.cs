@@ -12,12 +12,16 @@ namespace Ts3Fixes
     // Begin/End pairs (+ Sim notes) on scratch counters and one bare clock pair (the floor every sample carries).
     // Counters: [690 + 4 i] calls, [+1] top-level, [+2] timed, [+3] timed us for site i 0..10; [734] IsObjectOnScreen, [735]
     // UfCamAsk, [736] RefreshViewers reads; [737] Sim asks, [738] distinct Sims summed over ticks, [739] ticks with the probe on;
-    // [740] calibration pairs, [741] their us, [742] floor pairs, [743] their us.
+    // [740] calibration pairs, [741] their us, [742] floor pairs, [743] their us; [750-757] sites 11-12 (utfetch, utlookup).
     public static partial class Fixes
     {
         const int kUcBase = 690, kUcSites = 11;
         const int kUcFar = 0, kUcRefresh = 1, kUcSimUnseen = 2, kUcTownie = 3, kUcGoHome = 4, kUcPos = 5, kUcLot = 6, kUcGoal = 7,
             kUcDispose = 8, kUcGate = 9, kUcUfWhy = 10;
+        // docs/227 §9: the unseen table's script reads, counters [750 + 4 (i - 11)]: 11 utfetch (the copy path's per-tick Fetch),
+        // 12 utlookup (one row per ask: a Bits IC, or the copy path's binary search)
+        const int kUcBase2 = 750, kUcUtFetch = 11, kUcUtLookup = 12;
+        static int UcAt(int site) { return site < kUcSites ? kUcBase + 4 * site : kUcBase2 + 4 * (site - kUcSites); }
         const int kUcOnScreen = 734, kUcCamAsk = 735, kUcViewRead = 736, kUcSimAsks = 737, kUcSimDistinct = 738, kUcTicks = 739,
             kUcSelfN = 740, kUcSelfUs = 741, kUcFloorN = 742, kUcFloorUs = 743;
         // the switch is read once per sim tick (ShortcutOn is a dictionary lookup; some sites run ~1000 times/s)
@@ -48,7 +52,7 @@ namespace Ts3Fixes
         static long UcBegin(int site, ulong simId)
         {
             if (!UcOn()) return -2;
-            return UcBeginIn(PatchCounters(), sUcSims, kUcBase + 4 * site, simId);
+            return UcBeginIn(PatchCounters(), sUcSims, UcAt(site), simId);
         }
 
         static long UcBeginIn(int[] c, Dictionary<ulong, bool> sims, int at, ulong simId)
@@ -66,7 +70,7 @@ namespace Ts3Fixes
             return (++c[at] & 15) == 0 ? (long)sUcSw.GetElapsedTime() : -1;
         }
 
-        static void UcEnd(int site, long t0) { if (t0 != -2) UcEndIn(PatchCounters(), kUcBase + 4 * site, t0); }
+        static void UcEnd(int site, long t0) { if (t0 != -2) UcEndIn(PatchCounters(), UcAt(site), t0); }
 
         static void UcEndIn(int[] c, int at, long t0)
         {

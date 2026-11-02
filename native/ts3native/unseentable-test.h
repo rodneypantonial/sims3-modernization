@@ -3,7 +3,8 @@
 // are lazy hits, an object off the agent list gets a row too), answers (class, kind, position, parent), mode 0 and another
 // thread run the old rule, Check counts a stale row as an unsafe mismatch, the next tick starts a new generation, Fetch walks
 // the fake agent list once (duplicate owner once) and returns the listed rows sorted by id with the documented bits, a broken
-// list fetches nothing but keeps the native rows, RefreshTicks keeps rows for N pumps unless the camera moves or a world
+// list fetches nothing but keeps the native rows, Bits (§9) answers one listed row with the fetch's bits and computes only
+// that row (not listed / broken list = -2, mode 0 / other thread = -1), RefreshTicks keeps rows for N pumps unless the camera moves or a world
 // loads (utbForced) and the unseentablettl switch, PosUnseen answers as viewer codes 3-6.
 static void TestUnseenTable() {
     Ts3nCounters& k = ts3native_counters;
@@ -85,14 +86,21 @@ static void TestUnseenTable() {
     assert((bits.v[iv] & (UTB_VALID | UTB_SIM | UTB_ONR | UTB_REACH | UTB_UNSEEN)) == (UTB_VALID | UTB_SIM | UTB_ONR | UTB_REACH));
     assert((bits.v[ifar] & (UTB_VALID | UTB_SIM | UTB_ONR | UTB_REACH | UTB_UNSEEN | UTB_VIEWER | UTB_FRESH)) ==
            (UTB_VALID | UTB_SIM | UTB_UNSEEN | UTB_VIEWER | UTB_FRESH));
+    // Bits (§9, no copy): a new generation walks the list but computes only the asked row; the same bits as the fetch
+    const DWORD vLo = (DWORD)ids.v[iv], vHi = (DWORD)(ids.v[iv] >> 32), fLo = (DWORD)ids.v[ifar], fHi = (DWORD)(ids.v[ifar] >> 32);
+    const LONG fBits = bits.v[ifar], vBits = bits.v[iv];
+    g_utbTick++;
+    assert(UtbIcBits(fLo, fHi) == fBits && k.utbRows == 1);
+    assert(UtbIcBits(vLo, vHi) == vBits && k.utbRows == 2 && UtbIcBits(fLo, fHi) == fBits && k.utbRows == 2);
+    assert(UtbIcBits(1234, 0) == -2 && UtbIcFetch(&ids, &bits) == 3 && k.utbRows == 3);  // not listed; the fetch adds car only
     // mode 0: no table, the old rule and no fetch
     k.utbMode = 0;
     const LONG hits0 = k.utbHits;
-    assert(UnObjClass(&simF, &kind) == 1 && k.utbHits == hits0 && UtbIcFetch(&ids, &bits) == -1);
+    assert(UnObjClass(&simF, &kind) == 1 && k.utbHits == hits0 && UtbIcFetch(&ids, &bits) == -1 && UtbIcBits(fLo, fHi) == -1);
     k.utbMode = 1;
     // another thread never reads the table
     g_utbTid = GetCurrentThreadId() + 1;
-    assert(UnObjClass(&simF, &kind) == 1 && k.utbHits == hits0 && UtbIcFetch(&ids, &bits) == -1);
+    assert(UnObjClass(&simF, &kind) == 1 && k.utbHits == hits0 && UtbIcFetch(&ids, &bits) == -1 && UtbIcBits(fLo, fHi) == -1);
     // RefreshTicks 4: rows live 4 pumps; a camera move > 1 m or a world load starts a generation early; switch off = per pump
     g_utbTid = GetCurrentThreadId();
     g_utbRefreshTicks = 4;
@@ -120,8 +128,8 @@ static void TestUnseenTable() {
     *(u8**)(ag[1] + 0x40) = (u8*)(uintptr_t)0x40;  // next node 0x40: its owner at 0x4 faults
     g_utbTick++;
     const LONG faults0 = k.utbFaults, hits1 = k.utbHits;
-    assert(UtbIcFetch(&ids, &bits) == 0 && k.utbFaults == faults0 + 1);
-    assert(UnObjClass(&simV, &kind) == 0 && k.utbHits == hits1 + 1 && k.utbLazyHits > 3);  // simV's row came from the walk
+    assert(UtbIcFetch(&ids, &bits) == 0 && k.utbFaults == faults0 + 1 && UtbIcBits(vLo, vHi) == -2);
+    assert(UnObjClass(&simV, &kind) == 0 && k.utbHits == hits1 + 1);
     assert(UtbReadyMsg(26) == 1);
     // PosUnseen: the same answer as viewer codes 3-6 (UfCamMsg), in one call; short array or bad radius = seen
     {

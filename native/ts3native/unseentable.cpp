@@ -11,7 +11,8 @@
 // Rows are lazy (§8): native UnObjClass computes an object's row at its first ask in the generation (class only: UnObjClassBody,
 // the old native rule) and answers later asks from it. The script fetch walks the locomotion agent list (sentinel
 // [0x11D9140]+0x40, node at agent+0x40, owner at agent+4; next pointer at node+0 [inferred, ledger I-418-4]) once per
-// generation, computes missing rows and adds bits 1-4 to each listed one:
+// generation and keeps the listed owners sorted by object id (§9: no rows computed in the walk); a listed object's row and
+// bits 1-4 are computed at its first script ask (Bits) or by the copy fetch (Fetch, every listed row):
 //   bit 0  class by the old native rule (UnObjClassBody: 1 m sphere on screen or within the camera reach) - 1 = unseen
 //   bit 1  on screen with a sphere of RadiusM + 1 m 1 m above the position (default 3: UfWhy's kUfSimRadiusM; wider than the
 //          1 m rule and than World.IsObjectOnScreen's model bounds for a Sim [inferred]); EA's sphere-vs-frustum test
@@ -20,15 +21,16 @@
 //          (unseenfb.cpp kUfWideReachM) or no camera: UfSphereUnseen's rule, at least FarFromViewers' reach
 //   bit 3  within 80 m of an active-household Sim (ts3fixes' viewer push, UtViewerWhyBody), bit 4 that table is fresh (2 s)
 //   bit 5  parented (vehicle, horse, carried), bit 6 a Sim, bit 7 a valid row; bits 8-9 internal (never fetched)
+// Script reads (§9, ts3fixes switch unseentablecopy): Bits(id) answers one Sim's row by a binary search of the listed owners
+// (no copy; per ask one IC + ~10 compares, inferred < 0.5 us); Fetch copies every listed row (the §6 path, the A/B baseline).
 // Answers (utbMode 1 = the runtime switch, --ab unseentable): UnObjClass returns bit 0 with the row's kind, position and
 // parent flag (the position at the first ask, earlier in the same tick); a row without a transform answers -1 as the old
-// rule would. Another thread, mode 0 or a full table (1024 rows) runs the old rule. The script fetch (UnseenTableNative::Fetch,
-// one call per script tick) copies the listed rows sorted by object id; ts3fixes' Sim checks read bits 1-4 (UnseenTable.cs)
-// and keep their own extra rules.
+// rule would. Another thread, mode 0 or a full table (1024 rows) runs the old rule. ts3fixes' Sim checks read bits 1-4
+// (UnseenTable.cs, Bits per ask or the Fetch copy per tick) and keep their own extra rules.
 // Check=1: every table answer also runs the old rule; utbMisUnsafe = table unseen but old visible, utbMisSafe = the reverse.
 enum { UTB_ROWS = 1024, UTB_HASH = 2048, UTB_WALK = 4096 };
 enum { UTB_UNSEEN = 1, UTB_ONR = 2, UTB_REACH = 4, UTB_VIEWER = 8, UTB_FRESH = 16, UTB_PARENT = 32, UTB_SIM = 64, UTB_VALID = 128,
-       UTB_FULL = 256, UTB_LISTED = 512 };  // FULL: bits 1-4 computed; LISTED: on the agent list (fetched)
+       UTB_FULL = 256, UTB_BAD = 512 };  // FULL: bits 1-4 computed; BAD: bits 1-4 faulted (never answered to the script)
 struct UtbRow { void* obj; DWORD lo, hi; float pos[3]; LONG bits; };
 static UtbRow g_utbRow[UTB_ROWS];
 static int g_utbN;
@@ -37,7 +39,8 @@ static DWORD g_utbTick = 1, g_utbBuilt, g_utbGen, g_utbSortedGen;
 static DWORD g_utbTid;
 static float g_utbRadius = 3.0f;
 static bool g_utbIcOk;
-static int g_utbSorted[UTB_ROWS], g_utbListN;  // listed row indices by object id (built at the first fetch of a generation)
+static struct UtbListed { void* obj; DWORD lo, hi; } g_utbList[UTB_WALK];  // the agent list's owners by object id, no duplicates
+static int g_utbListN;  // (walked at the first script read of a generation)
 
 static int UtbFind(const void* obj) {
     for (DWORD h = ((uintptr_t)obj >> 4) & (UTB_HASH - 1), n = 0; n < UTB_HASH; h = (h + 1) & (UTB_HASH - 1), n++) {
@@ -143,6 +146,7 @@ static bool UtbFull(UtbRow& r) {
     return true;
 }
 
+// the owners' object ids (+8/+0xC); an owner whose id read faults is left out
 static void UtbWalk(bool* cap) {
     const u8* sys = *g_unLocoSys;
     u8* const sent = sys ? (u8*)sys + 0x40 : NULL;
@@ -150,18 +154,18 @@ static void UtbWalk(bool* cap) {
     for (u8* node = sent ? *(u8* const*)sent : NULL; node && node != sent && walked < UTB_WALK; node = *(u8* const*)node, walked++) {
         void* owner = *(void* const*)(node - 0x40 + 4);
         if (!owner) continue;
-        const int i = UtbRowGet(owner, NULL);
-        if (i < 0) { *cap = true; return; }
-        UtbRow& r = g_utbRow[i];
-        if (!(r.bits & UTB_VALID) || r.bits & UTB_LISTED) continue;  // no transform, or listed twice
-        if (!(r.bits & UTB_FULL) && !UtbFull(r)) continue;
-        r.bits |= UTB_LISTED;
-        g_utbSorted[g_utbListN++] = i;
+        UtbListed& e = g_utbList[g_utbListN];
+        __try {
+            e.lo = *(const DWORD*)((const u8*)owner + 8), e.hi = *(const DWORD*)((const u8*)owner + 0xC);
+        } __except (EXCEPTION_EXECUTE_HANDLER) { continue; }
+        e.obj = owner, g_utbListN++;
     }
     if (walked == UTB_WALK) *cap = true;
 }
 
-// the fetch's list walk, once per generation: missing rows, bits 1-4, the listed rows sorted by object id
+static unsigned __int64 UtbId(const UtbListed& e) { return e.lo | (unsigned __int64)e.hi << 32; }
+
+// the walk, once per generation: the listed owners sorted by object id, duplicates (an owner listed twice) dropped
 static void UtbList() {
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER t0;
@@ -170,14 +174,36 @@ static void UtbList() {
     g_utbListN = 0;
     bool fault = false, cap = false;
     __try { UtbWalk(&cap); } __except (EXCEPTION_EXECUTE_HANDLER) { fault = true; }
-    if (fault) g_utbListN = 0, k.utbFaults++;  // nothing fetched this tick (the script's own rules answer); native rows stay
+    if (fault) g_utbListN = 0, k.utbFaults++;  // nothing listed this generation (the script's own rules answer); native rows stay
     if (cap) k.utbListCap++;
-    qsort(g_utbSorted, (size_t)g_utbListN, sizeof(int), [](const void* a, const void* b) {
-        const UtbRow &x = g_utbRow[*(const int*)a], &y = g_utbRow[*(const int*)b];
-        const unsigned __int64 u = x.lo | (unsigned __int64)x.hi << 32, v = y.lo | (unsigned __int64)y.hi << 32;
+    qsort(g_utbList, (size_t)g_utbListN, sizeof(UtbListed), [](const void* a, const void* b) {
+        const unsigned __int64 u = UtbId(*(const UtbListed*)a), v = UtbId(*(const UtbListed*)b);
         return u < v ? -1 : u > v ? 1 : 0;
     });
+    int m = 0;
+    for (int i = 0; i < g_utbListN; i++)
+        if (!m || UtbId(g_utbList[i]) != UtbId(g_utbList[m - 1])) g_utbList[m++] = g_utbList[i];
+    g_utbListN = m;
     InterlockedExchangeAdd(&k.utbBuildUs, UsSince(t0));
+}
+
+// listed owner e's row with bits 1-4 (computed at its first use in the generation); -1 = table full, -2 = no transform or a
+// fault (the script's own rules answer)
+static int UtbListedRow(int e) {
+    const int i = UtbRowGet(g_utbList[e].obj, NULL);
+    if (i < 0) return -1;
+    UtbRow& r = g_utbRow[i];
+    if (!(r.bits & UTB_VALID) || r.bits & UTB_BAD) return -2;
+    if (!(r.bits & UTB_FULL) && !UtbFull(r)) { r.bits |= UTB_BAD; return -2; }
+    return i;
+}
+
+// a script read: sim thread and mode 1, the generation begun and its owners listed
+static bool UtbScriptReady() {
+    if (ts3native_counters.utbMode != 1 || GetCurrentThreadId() != g_utbTid) return false;
+    if (g_utbBuilt != g_utbTick) UtbBegin();
+    if (g_utbSortedGen != g_utbGen) UtbList();
+    return true;
 }
 
 // g_utbClass (unseen.cpp UnObjClass): -2 = no answer
@@ -206,24 +232,41 @@ static int UtbClass(void* obj, int* kind, float* posOut, bool* parented) {
     return c;
 }
 
-// UnseenTableNative::Fetch(ulong[] ids, int[] bits) (MonoArray: max_length +8, elements +16, as AsIcObjClassTake): the listed
-// rows by object id; -1 = no table (mode 0, not the sim thread)
+// UnseenTableNative::Fetch(ulong[] ids, int[] bits) (MonoArray: max_length +8, elements +16, as AsIcObjClassTake): every
+// listed row by object id (ts3fixes unseentablecopy, the §6 path); -1 = no table (mode 0, not the sim thread)
 static int __cdecl UtbIcFetch(void* ids, void* bits) {
     Ts3nCounters& k = ts3native_counters;
-    if (k.utbMode != 1 || !ids || !bits || GetCurrentThreadId() != g_utbTid) { k.utbFetchOff++; return -1; }
-    if (g_utbBuilt != g_utbTick) UtbBegin();
-    if (g_utbSortedGen != g_utbGen) UtbList();
+    if (!ids || !bits || !UtbScriptReady()) { k.utbFetchOff++; return -1; }
     const LONG capI = *(const LONG*)((const u8*)ids + 8), capB = *(const LONG*)((const u8*)bits + 8);
     unsigned __int64* outI = (unsigned __int64*)((u8*)ids + 16);
     LONG* outB = (LONG*)((u8*)bits + 16);
     int n = 0;
-    for (; n < g_utbListN && n < capI && n < capB; n++) {
-        const UtbRow& r = g_utbRow[g_utbSorted[n]];
+    for (int e = 0; e < g_utbListN && n < capI && n < capB; e++) {
+        const int i = UtbListedRow(e);
+        if (i == -1) { k.utbListCap++; break; }
+        if (i < 0) continue;
+        const UtbRow& r = g_utbRow[i];
         outI[n] = r.lo | (unsigned __int64)r.hi << 32, outB[n] = r.bits & 0xFF;
+        n++;
     }
     k.utbFetches++;
     k.utbFetchRows += n;
     return n;
+}
+
+// UnseenTableNative::Bits(ulong id) (a ulong IC argument arrives as DWORD lo, hi, as AsIcAddRow): the listed object's row
+// bits 0-7, no copy (§9); -1 = no table (mode 0, not the sim thread), -2 = not listed, no transform or a fault
+static int __cdecl UtbIcBits(DWORD lo, DWORD hi) {
+    if (!UtbScriptReady()) { ts3native_counters.utbFetchOff++; return -1; }
+    const unsigned __int64 id = lo | (unsigned __int64)hi << 32;
+    int a = 0, b = g_utbListN;
+    while (a < b) {
+        const int m = (a + b) >> 1;
+        if (UtbId(g_utbList[m]) < id) a = m + 1; else b = m;
+    }
+    if (a == g_utbListN || UtbId(g_utbList[a]) != id) return -2;
+    const int i = UtbListedRow(a);
+    return i < 0 ? -2 : g_utbRow[i].bits & 0xFF;
 }
 
 // UnseenTableNative::PosUnseen(float[] q), q = x, y, z, radius (MonoArray: max_length +8, elements +16): unseenfb.cpp's camera
@@ -236,7 +279,7 @@ static int __cdecl UtbIcPosUnseen(void* q) {
     return UfSphereUnseen(f);
 }
 
-// viewer channel code 25: 1 = the ICs are registered (ts3fixes may call Fetch and PosUnseen); 26: 1 = Check is on (ts3fixes compares too)
+// viewer channel code 25: 1 = the ICs are registered (ts3fixes may call Fetch, Bits and PosUnseen); 26: 1 = Check is on (ts3fixes compares too)
 static u8 UtbReadyMsg(DWORD code) { return code == 26 ? (ts3native_counters.utbCheck ? 1 : 0) : g_utbIcOk ? 1 : 0; }
 
 static void __cdecl UtbPump() {
@@ -244,6 +287,7 @@ static void __cdecl UtbPump() {
     if (!g_utbIcOk && g_asAddIc) {  // first pump: Mono is up (as AsSimEnter's registration at the first Simulate)
         g_asAddIc("Ts3Fixes.UnseenTableNative::Fetch", (const void*)UtbIcFetch);
         g_asAddIc("Ts3Fixes.UnseenTableNative::PosUnseen", (const void*)UtbIcPosUnseen);
+        g_asAddIc("Ts3Fixes.UnseenTableNative::Bits", (const void*)UtbIcBits);
         g_utbIcOk = true;
         ts3native_counters.utbReady |= 2;
     }
