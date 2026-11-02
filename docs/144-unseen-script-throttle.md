@@ -126,6 +126,17 @@ Rodney 2026-11-02: the five script-side unseen throttles showed no gain beyond n
 
 **Queue** `tools/harness/queues/unseen-anim-ab.json` (not run): smoke (BP 4 min, `--ab unseenanim` 1-min slices: arm split, `aaMode` read back, `aaSkipped` only in on slices, `aaUs` split), correctness (BP 12 min mode on the whole run with the `unseen-snapback` camera repro: `aaSnap` > 0, no crash; stuck pair off/on 15 min), then the 10-min in-load A/B on BP and IP in both orders. Verdict: pose-pass ms/s (`aaPassUs`, animPose) and sim ms/s off minus on per world, pooled over both orders; hitch counts; stuck Sims not above off.
 
+### 3.5 Which gate blocks U-A1, and the CapPasses loosening (2026-11-02, built, not run)
+
+**Gate breakdown [measured, counters v147, `probe-out/profile/unseen-anim-ab-2026-11-0{1,2}-bp-ua-ab{,-r2}-ab-native.jsonl`, per-slice deltas, on slices only].** The pass sees ~17,500 pose asks/s, but **~14,400/s are non-Sim actors** (`aaN_2`, never decimated) and ~200/s visible Sims (`aaN_0`). Of the ~3,200/s unseen-Sim asks (`aaN_1`): debt cap `aaHold[5]` **2,590-3,300/s (~90%)**, parented `aaHold[0]` ~150/s, household viewer `aaHold[2]` 0-360/s, near a visible Sim ~1-4/s, slot taken ~3/s, no table / visible list full / unclassified 0; skipped `aaSkipped` 24-72/s. Root-motion actors never reach `0x571C3C` (I-417-1), so "root-motion track" is not a gate here, and the 80 m household radius is not what blocks on BP.
+
+**Why the cap.** The cap fires with no debt: `owed + dt > MaxOwedMs` with owed 0 means one pass already carries > 250 game ms at the harness speed [inferred from the counters: cap holds ~60x the skips; dt itself is not counted]. So MaxOwedMs=250 allows no skip at all at that speed, and the ~9.5 ms/s `aaUs_1` stayed the same on vs off.
+
+**Loosening (ini `CapPasses`, `HardCapMs`, off by default).** CapPasses = N (2-8): the cap becomes max(MaxOwedMs, N x this pass's dt), never above HardCapMs (default 1500, 250-3000). One step then sums at most N passes' time, the same bound in passes that the 250 ms gave at speed 1; all other holds unchanged (parented, near visible, household 80 m, no table, slot). Safety rests on I-418-1 (a step of up to N x EA's own fast-speed dt behaves like EA's dt). Expected: most of the ~2,800 cap holds/s turn into skips at Every=4, ~6-7 ms/s of `aaUs_1` [inferred, ceiling]. Self-test `TestUnseenAnim` adds a 0.3 s-pass case.
+
+**Not built.** (a) Root-motion sub-steps (`0x571D20` / `0x571DDC`, 1/30 s each): pass `aaPassUs` ~59 ms/s vs ~18 ms/s in the timed `0x571C3C` calls, so ~41 ms/s sits in the time steps and sub-step loops; at > 250 ms per pass that is >= 8 sub-step poses per moving actor. Decimating them (fewer, larger sub-steps for unseen moving Sims) changes root-motion integration and needs the loop's disassembly read first (I-418-3). (b) Non-Sim actors (`aaN_2` 14,400/s, ~7 ms/s): owners unknown (doors, fountains, cars?), needs a per-owner-type count before any rule.
+
+
 ## 4. As built (ts3fixes, offline)
 
 | Part | What |

@@ -93,6 +93,21 @@ static void TestUnseenAnim() {
     const LONG cap0 = k.aaHold[AAH_CAP];
     for (int i = 0; i < 8; i++) { AaPassThunk(NULL, NULL, 0.1f); g_aaFakeN = 0; AaPoseThunk(aFar, NULL, 0.1f); }  // fast speed
     assert(k.aaHold[AAH_CAP] > cap0 && k.aaDebtMaxUs <= 250000);
+    // CapPasses=4 (docs/144 §3.5): a 0.3 s pass (over MaxOwedMs alone) still skips; the step stays <= 4 passes and HardCapMs
+    while (g_aaSlot[((uintptr_t)aFar >> 4) & (AA_SLOTS - 1)].owed > 0) pass(aFar);
+    g_aaCapPasses = 4, g_aaHardCap = 1.5f;
+    const LONG skip0 = k.aaSkipped;
+    float maxStep = 0;
+    for (int i = 0; i < 8; i++) {
+        AaPassThunk(NULL, NULL, 0.3f);
+        g_aaFakeN = 0;
+        AaPoseThunk(aFar, NULL, 0.3f);
+        if (g_aaFakeN && g_aaFakeDt[0] > maxStep) maxStep = g_aaFakeDt[0];
+    }
+    assert(k.aaSkipped >= skip0 + 5 && maxStep < 4 * 0.3f + 1e-4f && maxStep > 0.3f + 1e-4f);
+    assert(AaCap(0.3f) == 1.2f && AaCap(0.01f) == 0.25f && AaCap(1.0f) == 1.5f);
+    g_aaCapPasses = 0;
+    assert(AaCap(0.3f) == 0.25f);
     // switch off: the owed time runs at the next call, then every pass
     while (g_aaSlot[((uintptr_t)aFar >> 4) & (AA_SLOTS - 1)].owed == 0) pass(aFar);
     k.aaMode = 0;
