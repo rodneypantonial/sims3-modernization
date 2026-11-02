@@ -1,6 +1,9 @@
 # 228. Root-motion sub-steps for unseen Sims: fewer, bigger steps with exact zones (design + probe plan)
 
-Status 2026-11-02: static analysis and design only (Ghidra headless read-only on the Steam 1.67 project, capstone on
+Status 2026-11-02 (later): **Mode 0 probe and Mode 1 shortlist written, not built, not run** (ts3native 0.36.157,
+`unseenrm.cpp`, counters v151 `rm*` 0x5830-0x594F, `[UnseenRootMotion]` all off, queue
+`tools/harness/queues/unseen-root-motion.json`; §9). Mode 2 is a stub (ini keys read and logged). Earlier:
+static analysis and design only (Ghidra headless read-only on the Steam 1.67 project, capstone on
 `game-copy/Bin/TS3W.exe`; no build, no game run). Goal (Rodney, 2026-11-02): "root motion with all the checks" for unseen
 Sims. Follows docs/144 §3.4-3.6 (`[UnseenAnim]`, which never touches the root-motion sub-steps) and closes I-418-3's
 "read the loop first". Ledger docs/51 §420. Marks as in docs/04: **[verified]** = read in the disassembly by us,
@@ -286,3 +289,40 @@ Gain then = `coarse-eligible rmUs x (1 - 1/MergeSteps)` (Mode 2) and `~rmWalkUs 
 - Path point function for §2.2 option 3 (only if `rmDeltaCm` shows coarse Sims leave their route).
 - Setter of `[actor+0x2C]` bit 15 (forced root-motion) and bit 14 (one-shot Evaluate skip): not looked up.
 - Whether the camera ICs run on the sim thread (I-420-6): one log line per call with the thread id in the probe build.
+
+## 9. Build 2026-11-02 (ts3native 0.36.157, written; not compiled while a game queue ran)
+
+- **Sites.** `PatchCalls` at `0x571BF3` (`0x942C00`), `0x571C4C` (`0xC0FD60`), `0x571D20` / `0x571DDC` (`0x940430`); all
+  four or none. `Shortlist=1` adds an 11-byte `jmp` at `0x571C83` (bytes `80 7C 24 13 00 0F 84 7C 01 00 00` checked) to a
+  naked stub: flag byte `[esp+0x13]` clear = `0x571E0A` as EA; else `RmSubSteps(edi = list, &[esp+0x1C] = dt)`, 1 = done
+  (`0x571E0A`), 0 = EA's code at `0x571C8E` runs whatever dt is left. `0x942C00` ends `ret 4` [verified]; `0xC0FD60` is a
+  bare `ret`, no stack argument, so the flag thunk is `__fastcall(actor)` and calls nothing. Pass start/end come from
+  `[UnseenAnim]`'s `AaPassThunk` (its Enabled=1 is required; Apply refuses otherwise).
+- **Mode 0 (probe).** Every pass: k histogram from EA's own float loop on the pass dt (§1.2), remainder passes, walk-1
+  actors (time-step calls) and root-motion actors (flag calls, deduplicated in a 1024-slot set), walks, pose calls and
+  `rmLateRm` (a pose call for an actor not flagged in walk 1 = root motion started mid-pass, the one case Mode 1 does not
+  step), flips vs the last pass. 1 pass in 16: QPC around each time step and each root-motion pose call (sub-us remainders
+  kept per counter), walk 1 = pass start to the last time-step return, tail = last time-step return to pass end; `rmWalkUs`
+  = tail minus pose calls minus the probe's own class/position reads (measured); drains alone = the tail of passes with no
+  root motion (`rmTailUs_0 / rmTailN_0`). Class and zones per call for Sims via `UnObjClass`; zones (first that holds):
+  parented, SACS state machine, root motion started this pass, near a Sim visible last pass, household / no household
+  table, owner not a locomotion agent, none, no agent grid. **Goal and portal bands (§3) are not mapped, so zone "none" is
+  an upper bound for Mode 2.** `rmDeltaCm` = position change across the call (owner transform before/after). Floor: 4 bare
+  QPC pairs per sampled pass (`rmFloorNs`).
+- **Mode 1 (shortlist).** Design changed from §5.2's "loop over the shortlist with a linked check": each walk follows EA's
+  live cursor protocol over the real list (cursor at list `+0x10` = next entry before any call, so unlinks behave as in
+  EA) and runs the refcount pair, `0x93E190` and the pose only for actors in the walk-1 set. No stored pointer is ever
+  dereferenced, so a freed actor cannot be touched (I-420-5 is no longer needed). Guards: shortlist full (> 512), or the
+  list's node count / address XOR differs from walk 1's before the first step = whole pass to EA; after each walk the
+  same check plus "every flagged actor seen", else the remaining steps go to EA with the remaining dt (never mid-walk, so
+  no actor is stepped twice). Saved per non-root-motion actor and walk: two locked refcount ops and `0x93E190` (track
+  scan with a vcall per track); left: two loads and a hash probe. Not identical to EA only for an actor whose root motion
+  starts after its walk-1 test (counted by Mode 0's `rmLateRm`; the queue's probe jobs say whether it is 0).
+- **Mode 2.** Ini keys `MergeSteps, GoalM, PortalM, NearVisM, MarginPct, LeadMs` (ms instead of `LeadS`, the ini reader
+  is integer), `HystPasses, CamIcPasses, Place` read and logged; `Mode=2` runs as 0. Built only after the probe shows
+  coarse-eligible time >= ~3 ms/s (§6).
+- **Self-test** `unseenrm-test.h` (`TestUnseenRootMotion`, fakes only): k from `k x 1/30`, shortlist walks = EA's pose
+  calls in order and dt (reference loop of `0x571C8E..0x571E08`), refcount pair and release, fallbacks (off, full, list
+  changed since walk 1, unlink inside a walk: EA's remaining steps from the handed-back dt give EA's calls), `rmLateRm`,
+  flips, one sampled pass. The naked stub is not covered offline (smoke job).
+

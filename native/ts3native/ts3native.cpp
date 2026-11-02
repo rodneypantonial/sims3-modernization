@@ -13,7 +13,7 @@
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 #include <psapi.h>  // K32GetMappedFileNameW (XcptOtherModule)
 
-#define TS3NATIVE_VERSION "0.36.156"
+#define TS3NATIVE_VERSION "0.36.157"
 
 typedef unsigned char u8;
 
@@ -275,7 +275,7 @@ static void ApplyGc(const wchar_t* ini) {
 }
 
 // --- Phase 2: negative cache for failed route plans (docs/11 Q5, docs/15 phase 2) ---
-// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5500 int32 (v147 [UnseenAnim] after v146, version field 147; v146 [EaCrashFixes] WorldAStarRefs + PortalFlagRefs after v145, version field 146; v145 [UnseenGhost] after v144; v144 [EaCrashFixes] MintDivGuard after v143, version field 144; v143 [MonoFast] CallPath after v142, version field 143; v142 [RouteAsync] WorkerWait after v141; v141 [EaCrashFixes] after v140, version field 141; v140 [UnseenFallback] FinishWalk holds after v139, version field 140; v139 [UnseenFallback] C1-C4 site fallbacks after v138, version field 139; v138 [UnseenFallback] after v137, version field 138; v137 [MemDiag] TypeGrowth + [GC] SqrtHeapLimit after v136 [ResourceCache] trim, version field 137; v135 PlanDeadlineMs sync-path exemptions after v134, version field 135; v134 [RouteAsync] KindDeadlines after v133; v133 [RouteSnap] LotUseReadout after v132; v132 [RouteSnap] PoolChunkMB / EpochHeap after v131; v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
+// Counters for test tools: Frida `Module.findExportByName('ts3native.asi', 'ts3native_counters')`, read 5716 int32 (v151 [UnseenRootMotion] after v150, version field 151; v147 [UnseenAnim] after v146, version field 147; v146 [EaCrashFixes] WorldAStarRefs + PortalFlagRefs after v145, version field 146; v145 [UnseenGhost] after v144; v144 [EaCrashFixes] MintDivGuard after v143, version field 144; v143 [MonoFast] CallPath after v142, version field 143; v142 [RouteAsync] WorkerWait after v141; v141 [EaCrashFixes] after v140, version field 141; v140 [UnseenFallback] FinishWalk holds after v139, version field 140; v139 [UnseenFallback] C1-C4 site fallbacks after v138, version field 139; v138 [UnseenFallback] after v137, version field 138; v137 [MemDiag] TypeGrowth + [GC] SqrtHeapLimit after v136 [ResourceCache] trim, version field 137; v135 PlanDeadlineMs sync-path exemptions after v134, version field 135; v134 [RouteAsync] KindDeadlines after v133; v133 [RouteSnap] LotUseReadout after v132; v132 [RouteSnap] PoolChunkMB / EpochHeap after v131; v129 [RouteSnap] StaleLotFp after reserved v126-v128, version field 129; v125 [RouteSnap] StaleLot after reserved v123 / v124, version field 125; v119 [IdleCheckRO] after v118, version field 119; v118 [GoalValidRO] slots kept, other branch; v117 CrashForensics ObjResLog after v116, version field 117; v116 CrashForensics EffectLog after v115, version field 116; v115 CrashForensics DrawGuards / OurEvents after v114, version field 115; v114 CrashForensics after v113, version field 114; v113 DeferPrivateFp after v112, version field 113; v112 P6 take kinds + Mode=2 cut sharing + per-job phase split after v111, version field 112; v111 watchpoint constructor-pair count + follow + replay audit rebase hold after v110, version field 111; v110 [Watchpoint] lot arm + child z / parent +0x30 writer probes after v109, version field 110; v109 job yield + sim job waits by site after v108, version field 109; v108 gate site 16 after v107; v107 PlanDrain after v106; v106 P5 steps 2-4 after v105 (layout of merge eaef8a1b; zeros without it); v105 RecsUnlocked after v104, version field 105; v104 refcount guard after v103; v103 job deadline + own waits + goal-step split after v102; v102 goal split + GoalGen D1 + H2 IC window after v101, version field 102; v101 foreign kinds after v100; v100 placement RO after v99; v99 plan deadline + fail memo after v98; v98 lock holders after v97; v97 sync plan phases after v96; v96 host-call split + DoorMemo after v93; v93 route-to-object RO appended after v95 at the 2026-10-22 0325 merge, version field stays 95; v95 F-G held-out count after v94, v94 design U phase 2 after v92, v92 route allocator sites after v91, v91 [Gate0RO] after v90, v90 replan dedupe after v88, all at the 2026-10-22 integration merge; version field 95; v88 cell memo probe appended after v89; v89 tail unlock; v87 route job phases; v86; v77 AvoidRO before v78, v79 unseen probe + throttle after v78, v80 unseen throttle phase 2, v81 foreign job cap, v83 unseen diagnostics, v84 foreign job split, v85 H2 counters, v86 acting early-out, no v52, v58 or v82 fields in this build).
 struct Ts3nCounters {
     LONG version;      // layout version, 4
     LONG enabled;      // 1 when the Route_PlanLocked detour is installed
@@ -2369,8 +2369,48 @@ struct Ts3nCounters {
     LONG aoDebtMaxUs;                  // +0x5824, largest owed game time, us
     LONG aoAgents;                     // +0x5828, agents in the last pass's grid
     LONG aoWalkFail;                   // +0x582C, agent walks that faulted, hit the cap or had no list (every object held that pass)
+    // v151 (0.36.157, docs/228 §5-6, unseenrm.cpp): [UnseenRootMotion] root-motion sub-step probe (Mode 0) + shortlist (Mode 1);
+    // sampled = 1 pass in 16 (timed, classed); class 0 visible Sim (or unclassified), 1 unseen Sim, 2 non-Sim actor
+    LONG rmReady;                      // +0x5830, bit 0 = probe sites patched (0x571BF3, 0x571C4C, 0x571D20, 0x571DDC), bit 1 = shortlist jump at 0x571C83
+    volatile LONG rmMode;              // +0x5834, switch (--ab unseenrm): 0 = probe only, 1 = shortlist sub-step walks, 2 = reserved (coarse, not built: runs as 0)
+    LONG rmPasses;                     // +0x5838, anim passes seen (pass hook 0xD81C73, needs [UnseenAnim])
+    LONG rmPassesRm;                   // +0x583C, of those: some actor had root motion in walk 1 (EA ran the sub-steps)
+    LONG rmK[8];                       // +0x5840, passes by k = sub-steps EA's loop takes for this dt: 0, 1, 2, 3, 4-5, 6-7, 8-9, 10+
+    LONG rmRem;                        // +0x5860, passes whose remainder after the k steps is >= 1/60 (the 0x571DDC walk)
+    LONG rmWalks;                      // +0x5864, sub-step + remainder walks run (passes with root motion only)
+    LONG rmCallsAll;                   // +0x5868, root-motion pose calls at 0x571D20 / 0x571DDC (every pass)
+    LONG rmLateRm;                     // +0x586C, of those: actor not flagged in walk 1 (root motion started mid-pass; Mode 1 would not step it)
+    LONG rmActSum;                     // +0x5870, actors walked in walk 1 (time-step calls), summed over passes
+    LONG rmActMax;                     // +0x5874, most in one pass
+    LONG rmRmSum;                      // +0x5878, root-motion actors flagged in walk 1 (0x571C4C), summed
+    LONG rmRmMax;                      // +0x587C, most in one pass
+    LONG rmSampled;                    // +0x5880, sampled passes
+    LONG rmW1Us;                       // +0x5884, sampled: pass start to the last time-step return (walk 1 incl. its non-root-motion pose calls), us
+    LONG rmTsN;                        // +0x5888, sampled: time-step calls timed (0x942C00 at 0x571BF3)
+    LONG rmTsUs;                       // +0x588C, their time, us
+    LONG rmTailN[2];                   // +0x5890, sampled passes: without root motion (tail = drains only), with
+    LONG rmTailUs[2];                  // +0x5898, their time from the last time-step return to pass end, us
+    LONG rmSWalks;                     // +0x58A0, sampled: sub-step + remainder walks run (EA's or the shortlist's)
+    LONG rmWalkUs;                     // +0x58A4, sampled root-motion passes: tail minus the timed root-motion pose calls, us (walks + drains)
+    LONG rmN[3];                       // +0x58A8, sampled: root-motion pose calls by class
+    LONG rmUs[3];                      // +0x58B4, their time, us
+    LONG rmZoneN[8];                   // +0x58C0, sampled unseen-Sim calls by first exact zone: parented, SACS, root motion started this pass, near a visible Sim, household / no table, not a locomotion agent, none (coarse candidate), no agent grid
+    LONG rmZoneUs[8];                  // +0x58E0, their time, us
+    LONG rmDeltaN[2];                  // +0x5900, sampled Sim calls with a readable transform: visible, unseen
+    LONG rmDeltaCm[2];                 // +0x5908, summed position change across the call, cm
+    LONG rmDeltaMaxCm;                 // +0x5910, largest one
+    LONG rmFlips;                      // +0x5914, root motion started or ended vs the previous pass (shortlist set difference)
+    LONG rmFloorN;                     // +0x5918, bare QPC pairs timed (the probe's own cost per timed call)
+    LONG rmFloorNs;                    // +0x591C, their time, ns
+    LONG rmSlPasses;                   // +0x5920, Mode 1: passes whose sub-steps ran over the shortlist
+    LONG rmSlSteps;                    // +0x5924, Mode 1: walks run over the shortlist
+    LONG rmSlFallback[4];              // +0x5928, Mode 1 passes handed back to EA's walk: list changed during a walk, shortlist full, walk-1 count off, fault
+    LONG rmSlUs;                       // +0x5938, sampled Mode 1 passes: the pre-walk list check (guard cost, also inside rmWalkUs), us
+    LONG rmSlMax;                      // +0x593C, longest shortlist
+    LONG rmFaults;                     // +0x5940, faults caught in the probe's reads (class, transform)
+    LONG rmSpare[3];                   // +0x5944
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {150,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {151,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -4661,7 +4701,11 @@ static_assert(offsetof(Ts3nCounters, utbReady) == 0x5690 && offsetof(Ts3nCounter
               "v149 layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, aoReady) == 0x56D0 && offsetof(Ts3nCounters, aoKindN) == 0x56DC &&
               offsetof(Ts3nCounters, aoBktVt) == 0x5718 && offsetof(Ts3nCounters, aoHold) == 0x57FC &&
-              offsetof(Ts3nCounters, aoWalkFail) == 0x582C && sizeof(Ts3nCounters) == 5644 * 4, "v150 layout (docs/registry.md)");
+              offsetof(Ts3nCounters, aoWalkFail) == 0x582C, "v150 layout (docs/registry.md)");
+static_assert(offsetof(Ts3nCounters, rmReady) == 0x5830 && offsetof(Ts3nCounters, rmK) == 0x5840 && offsetof(Ts3nCounters, rmTailN) == 0x5890 &&
+              offsetof(Ts3nCounters, rmZoneN) == 0x58C0 && offsetof(Ts3nCounters, rmDeltaN) == 0x5900 &&
+              offsetof(Ts3nCounters, rmSlFallback) == 0x5928 && offsetof(Ts3nCounters, rmSpare) == 0x5944 &&
+              sizeof(Ts3nCounters) == 5716 * 4, "v151 layout (docs/registry.md)");
 #include "autshadow.cpp"
 #include "gcroots.cpp"  // docs/67 §22.4: Crash S task-rooting line + [GcRootCheck] (after autshadow.cpp: autledger's g_lgCtx; memexp.cpp: g_mx)
 #include "snap.cpp"
@@ -4699,6 +4743,7 @@ static_assert(offsetof(Ts3nCounters, aoReady) == 0x56D0 && offsetof(Ts3nCounters
 #include "unseenfbc.cpp"     // docs/202 §3.4: [UnseenFallback] Sites C1-C4 (after unseen.cpp, rtoro.cpp, fgro.cpp)
 #include "ghost.cpp"         // docs/202 §3.9.5: [UnseenGhost] (after unseenfbc.cpp: agent site, 0x833560 layers)
 #include "unseenanim.cpp"    // docs/144 §3.4: [UnseenAnim] U-A1 (after unseen.cpp: classifier, household table)
+#include "unseenrm.cpp"      // docs/228: [UnseenRootMotion] (after unseenanim.cpp: pass hook, classifier, visible list)
 #include "unseentable.cpp"   // docs/227 §6: [UnseenTable] (after unseen.cpp: classifier; simloop.cpp SimPumpAdd; autshadow-run.cpp g_asAddIc)
 
 // the world A* cost-function stubs: [RouteBudget] on, or a deadline feature with [RouteBudget] off (budgetMode then stays 0:
@@ -4855,6 +4900,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyUnseenGhost(ini) || keepLog;  // docs/202 §3.9.5: last, a layer below every 0x833560 owner
         keepLog = ApplyUnseenCost(ini) || keepLog;   // docs/227: before the unseen hooks fire (no call sites of its own)
         keepLog = ApplyUnseenAnim(ini) || keepLog;   // docs/144 §3.4: the animation pass and pose call sites (no other owner)
+        keepLog = ApplyUnseenRootMotion(ini) || keepLog;   // docs/228: needs [UnseenAnim]'s pass hook (applied just above)
         keepLog = ApplyUnseenTable(ini) || keepLog;  // docs/227 §6: no call sites; a sim-pump callback and the UnObjClass hook
         keepLog = ApplyRouteJobPhases(ini) || keepLog;  // docs/150 §7: after every owner of a phase site (observe only)
         keepLog = ApplyCellMemoProbe(ini) || keepLog;   // docs/150 §12: after [RouteJobPhases] (its job window and cell A* frame)
