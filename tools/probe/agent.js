@@ -1631,13 +1631,25 @@ rpc.exports = {
         ...n('aoHold', 8), ...n('aoNear', 2), 'aoDebtMaxUs', 'aoAgents', 'aoWalkFail');
       // v151 [UnseenRootMotion] (docs/228, unseenrm.cpp); rmK buckets k 0,1,2,3,4-5,6-7,8-9,10+; rmTail* 0 = pass without root
       // motion, 1 = with; rmN/rmUs class 0 visible Sim, 1 unseen Sim, 2 non-Sim; rmZone: parent, sacs, started, nearVis, viewer,
-      // noAgent, none, noGrid; rmDelta* 0 visible, 1 unseen; rmSlFallback: changed, full, walk1Off, fault
+      // noAgent, none, noGrid; rmDelta* 0 visible, 1 unseen; rmSlFallback: changed, full, walk1Off, fault (since v153 only full counts)
       if (c.readS32() >= 151) f.push('rmReady', 'rmMode', 'rmPasses', 'rmPassesRm', ...n('rmK', 8), 'rmRem', 'rmWalks', 'rmCallsAll', 'rmLateRm',
         'rmActSum', 'rmActMax', 'rmRmSum', 'rmRmMax', 'rmSampled', 'rmW1Us', 'rmTsN', 'rmTsUs', ...n('rmTailN', 2), ...n('rmTailUs', 2), 'rmSWalks',
         'rmWalkUs', ...n('rmN', 3), ...n('rmUs', 3), ...n('rmZoneN', 8), ...n('rmZoneUs', 8), ...n('rmDeltaN', 2), ...n('rmDeltaCm', 2), 'rmDeltaMaxCm',
         'rmFlips', 'rmFloorN', 'rmFloorNs', 'rmSlPasses', 'rmSlSteps', ...n('rmSlFallback', 4), 'rmSlUs', 'rmSlMax', 'rmFaults', ...n('rmSpare', 3));
       // v152 [UnseenTable] lazy rows + RefreshTicks (docs/227 §8)
       if (c.readS32() >= 152) f.push('utbRowCalc', 'utbRowSampUs10', 'utbTtlMode', 'utbLazyHits', 'utbForced');
+      // v153 [UnseenRootMotion] Mode 1 late starts (docs/228 §10): insert hook, clip dirty, bit 15, audit (rmSlMiss must be 0)
+      if (c.readS32() >= 153) f.push('rmSlIns', 'rmSlClip', 'rmSlFullWalks', 'rmSlLate', 'rmSlBit15', 'rmSlAudit', 'rmSlMiss', 'rmSlCandFull');
+      // v154 [UnseenRootMotion] Mode 2 coarse unseen Sims (docs/228 §11); rm2Why: notSim, camJump, noClass, visible, margin, parent, sacs,
+      // started, nearVis, viewer, noAgent, noRoute, goal, portal, slot, hyst; rm2DriftN_<arm*6+bucket>: arm 0 exact, 1 coarse;
+      // buckets <5, <10, <20, <30, <50, >=50 cm; rm2EndN / rm2End30: route ends per arm of the last eligible pass (>= 30 cm apart)
+      if (c.readS32() >= 154) f.push(...n('rm2Why', 16), 'rm2Elig', 'rm2CoarsePasses', 'rm2Coarse', 'rm2Owed', 'rm2DtMs', 'rm2Snap', 'rm2SnapSteps',
+        'rm2SnapCm', 'rm2SnapMaxCm', 'rm2Lost', 'rm2LostMs', 'rm2EndInMerge', 'rm2CamJump', 'rm2CamHold', 'rm2CamSpeedMax', ...n('rm2DriftN', 12),
+        ...n('rm2DriftMaxCm', 2), 'rm2RouteRecs', 'rm2RouteStale', 'rm2QuatBad', 'rm2Placed', 'rm2Faults', ...n('rm2EndN', 2), ...n('rm2End30', 2));
+      // v155 Mode 2 script camera ICs (docs/228 §11.6): rm2CamIc_<i> = SetPositionAndTarget, RequestLerpToTarget,
+      // RequestLerpToPositionAndTarget, FocusOnLot, FocusOnLotForBuildBuy, EnableObjectFollow, TetherToLot, TetherToObject, Lock,
+      // EnableMapViewMode, DisableMapViewMode; rm2CamIcOff = calls off the sim thread
+      if (c.readS32() >= 155) f.push(...n('rm2CamIc', 11), 'rm2CamIcOff');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

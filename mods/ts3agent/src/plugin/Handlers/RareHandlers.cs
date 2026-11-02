@@ -24,6 +24,8 @@ namespace Ts3Agent
             Dispatcher.Register("zombies", Zombies);
             Dispatcher.Register("spawn_traffic", SpawnTraffic);
             Dispatcher.Register("unseen_snapback", UnseenSnapback);
+            Dispatcher.Register("map_view", MapView);            // docs/228 §11.6: the UI's camera paths (script camera ICs)
+            Dispatcher.Register("focus_sim", FocusSim);
             Dispatcher.Register("unseen_water_check", UnseenWaterCheck);
             Dispatcher.Register("unseen_horse_ride", UnseenHorseRide);
             Dispatcher.Register("unseen_water_watch", UnseenWaterWatch);
@@ -629,6 +631,44 @@ namespace Ts3Agent
             Terrain.GoHere gh = ii as Terrain.GoHere;
             if (gh != null) gh.SetDestination(pos, false);
             if (!s.InteractionQueue.Add(ii)) throw new McpException("could not queue Go Here for " + s.FullName);
+        }
+
+        // map_view {on?: bool}: the map-view button's path (CameraModel.ToggleMapView -> Camera.ToggleMapView ->
+        // CameraController.EnableMapViewMode / DisableMapViewMode, the script camera ICs ts3native [UnseenRootMotion] hooks,
+        // docs/228 §11.6). on given and already in that state: nothing. Returns the state before and after.
+        static object MapView(Args a)
+        {
+            RequireLive();
+            Dictionary<string, object> r = Util.Obj();
+            bool before = CameraController.IsMapViewModeEnabled();
+            r["before"] = before;
+            if (!a.Has("on") || a.Bool("on", !before) != before) Sims3.UI.Responder.Instance.CameraModel.ToggleMapView();
+            r["after"] = CameraController.IsMapViewModeEnabled();
+            r["pos"] = Pos(CameraController.GetPosition());
+            return r;
+        }
+
+        // focus_sim {pick?: "far" | "near", index?: 0}: the portrait click's path (HudModel.MoveCameraToSim -> Camera.FocusOnSim
+        // -> CameraController.RequestLerpToTarget, plus FollowSim for a routing Sim) onto a spawn_sims Sim; pick far (default)
+        // = the index-th farthest from the camera target (an unseen Sim, so Mode 2's camera-IC hold is what keeps it exact),
+        // near = nearest. found false: no spawn_sims Sim in the world.
+        static object FocusSim(Args a)
+        {
+            RequireLive();
+            Dictionary<string, object> r = Util.Obj();
+            List<Sim> sims = SpawnedInWorld();
+            Vector3 t = CameraController.GetTarget();
+            bool near = a.Str("pick", "far") == "near";
+            sims.Sort(delegate (Sim x, Sim y) { int c = (x.Position - t).Length().CompareTo((y.Position - t).Length()); return near ? c : -c; });
+            int i = (int)a.Long("index", 0);
+            r["found"] = i >= 0 && i < sims.Count;
+            if (!(bool)r["found"]) return r;
+            Sim s = sims[i];
+            r["sim"] = s.FullName;
+            r["dist"] = (double)(s.Position - t).Length();
+            r["routing"] = s.SimRoutingComponent != null && s.SimRoutingComponent.IsRouting;
+            Sims3.UI.Responder.Instance.HudModel.MoveCameraToSim(s.ObjectId);
+            return r;
         }
 
         // Sims spawn_sims made that are in the world now.

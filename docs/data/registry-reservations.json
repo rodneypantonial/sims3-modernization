@@ -2179,6 +2179,39 @@
       "what": "EA-laptop / 1.69 port lane (239)",
       "at": "2026-11-02T04:20:23.797Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v153",
+      "kind": "native",
+      "version": 153,
+      "from": 22884,
+      "to": 22915,
+      "by": "fix/rm-shortlist-late",
+      "what": "[UnseenRootMotion] Mode 1 late starts: insert hook, clip dirty, bit 15, audit walks (docs/228 §10)",
+      "at": "2026-11-02T05:37:05.406Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-rmfix"
+    },
+    {
+      "id": "native-v154",
+      "kind": "native",
+      "version": 154,
+      "from": 22916,
+      "to": 23131,
+      "by": "fix/rm-shortlist-late",
+      "what": "docs/228 §11 [UnseenRootMotion] Mode 2 coarse unseen Sims (rm2*): decisions per reason, merges, snaps, lost, camera, drift, route ends, route records",
+      "at": "2026-11-02T06:13:33.247Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-rmfix"
+    },
+    {
+      "id": "native-v155",
+      "kind": "native",
+      "version": 155,
+      "from": 23132,
+      "to": 23179,
+      "by": "fix/rm-shortlist-late",
+      "what": "docs/228 §11.x [UnseenRootMotion] Mode 2 script camera IC hooks: rm2CamIc[11] per IC, rm2CamIcOff",
+      "at": "2026-11-02T06:21:43.789Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-rmfix"
     }
   ]
 }

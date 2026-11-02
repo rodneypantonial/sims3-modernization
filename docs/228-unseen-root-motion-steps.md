@@ -1,8 +1,9 @@
 # 228. Root-motion sub-steps for unseen Sims: fewer, bigger steps with exact zones (design + probe plan)
 
-Status 2026-11-02 (later): **Mode 0 probe and Mode 1 shortlist written, not built, not run** (ts3native 0.36.157,
+Status 2026-11-02 (latest): **Mode 2 (coarse unseen Sims) written in 0.36.161, counters v154 `rm2*`, built, untested** (§11;
+not compiled, not run). Before: **Mode 0 probe and Mode 1 shortlist written, not built, not run** (ts3native 0.36.157,
 `unseenrm.cpp`, counters v151 `rm*` 0x5830-0x594F, `[UnseenRootMotion]` all off, queue
-`tools/harness/queues/unseen-root-motion.json`; §9). Mode 2 is a stub (ini keys read and logged). Earlier:
+`tools/harness/queues/unseen-root-motion.json`; §9). Mode 2 was a stub until §11. Earlier:
 static analysis and design only (Ghidra headless read-only on the Steam 1.67 project, capstone on
 `game-copy/Bin/TS3W.exe`; no build, no game run). Goal (Rodney, 2026-11-02): "root motion with all the checks" for unseen
 Sims. Follows docs/144 §3.4-3.6 (`[UnseenAnim]`, which never touches the root-motion sub-steps) and closes I-418-3's
@@ -28,7 +29,7 @@ Sims. Follows docs/144 §3.4-3.6 (`[UnseenAnim]`, which never touches the root-m
   while any actor still needs the step.
 - **Gain estimate (updated, inferred).** BP pass 58-62 ms/s, 36.6-38.1 passes/s, non-root-motion pose calls 18.1-18.6 ms/s
   [measured, bp-ua-ab / -onfirst / -r2, mode on and off pooled, §2.3]. The other ~41 ms/s is walk 1 + sub-step walks +
-  root-motion pose calls; the split is not known. With ~500 actors per pass and ~1.25 sub-steps per pass, the walks
+  root-motion pose calls; the split is not known. With ~500 actors per pass and ~1.25 sub-steps per pass (wrong: the v151 smoke measured ~10, §10), the walks
   alone plausibly take 10-30 ms/s, leaving 10-30 ms/s of root-motion pose calls. Rodney was told 6-15 ms/s; the
   honest range is **~0-12 ms/s on BP**, most likely 2-8: it shrinks with the share of root-motion time spent in exact
   zones (doors, slots, object entry, near goal), which is not known and may be most of it (§3). A second,
@@ -72,6 +73,9 @@ The step body computes `fStack_44 = k x [0x108B1A0]` (= 1/30) where `k` is the t
   is rare [inferred: never observed, the probe counts it];
 - the largest root-motion step EA ever takes is 1/30 s; the largest non-root-motion step (`0x571C3C`) is 10/30 s;
 - the "~1.25 sub-steps per pass" in the brief equals a mean `k` of ~1.25 (not counted by v147-v150; §6 adds it).
+  **Refuted 2026-11-02 by the v151 smoke (§10.1):** `rmK_7` (the `k >= 10` bucket, the catch-up cap) = 8,651 of 8,970
+  passes and 9.9 walks per root-motion pass, so `k` is ~10 on almost every pass; docs/144 §3.5's large-dt reading
+  (I-418-2) was right.
 
 **Cross-check with I-418-2.** docs/144 §3.5 reads the `[UnseenAnim]` debt cap as "one pass already carries > 250 ms",
 i.e. `k >= 8` on most passes. A mean `k` of ~1.25 contradicts that; if both hold, the cap firing has another cause
@@ -228,7 +232,8 @@ Apex hook none of these (docs/144 §3.4, docs/68).
   patch; build only if the probe shows walk cost >= ~3 ms/s.
 - **Mode 2 (coarse unseen Sims)**: at `0x571D20` / `0x571DDC`, a coarse Sim owes the step instead of running it, and
   runs the owed sum when `owed >= MergeSteps x 1/30` or at its first exact pass (snap). Time is conserved, never
-  dropped. Cross-pass debt is needed because a mean `k` of ~1.25 leaves nothing to merge inside one pass. After a coarse
+  dropped. Cross-pass debt is needed because a mean `k` of ~1.25 leaves nothing to merge inside one pass (`k` is ~10
+  in fact, §10.1; Mode 2 is not built, §10.4). After a coarse
   call, the §2.3 override when the probe has shown it is needed (`Place=1`).
 - Holds (exact): every §3 zone, visible or within the margin, household / camera reach, no fresh unseen table, actor
   not a Sim (objects stay with `[UnseenAnim] Objects`), first pass after any hold, debt slot taken.
@@ -287,7 +292,8 @@ Gain then = `coarse-eligible rmUs x (1 - 1/MergeSteps)` (Mode 2) and `~rmWalkUs 
 
 - The root-motion share by state (§2.1 reading a vs b): probe question 3-4.
 - Path point function for §2.2 option 3 (only if `rmDeltaCm` shows coarse Sims leave their route).
-- Setter of `[actor+0x2C]` bit 15 (forced root-motion) and bit 14 (one-shot Evaluate skip): not looked up.
+- Setter of `[actor+0x2C]` bit 15 (forced root-motion) and bit 14 (one-shot Evaluate skip): not looked up. Not needed
+  for Mode 1 since v153: the walk reads bit 15 of every entry directly (§10.3).
 - Whether the camera ICs run on the sim thread (I-420-6): one log line per call with the thread id in the probe build.
 
 ## 9. Build 2026-11-02 (ts3native 0.36.157, written; not compiled while a game queue ran)
@@ -326,3 +332,207 @@ Gain then = `coarse-eligible rmUs x (1 - 1/MergeSteps)` (Mode 2) and `~rmWalkUs 
   changed since walk 1, unlink inside a walk: EA's remaining steps from the handed-back dt give EA's calls), `rmLateRm`,
   flips, one sampled pass. The naked stub is not covered offline (smoke job).
 
+## 10. Smoke result and the late-start fix (2026-11-02, ts3native 0.36.160, counters v153; written, not compiled)
+
+### 10.1 v151 smoke (BP, 4 min, `--ab unseenrm`, Mode 1 on in the on slices) [measured]
+
+| Counter | Value | Reading |
+|---|---|---|
+| `rmPasses` / `rmPassesRm` | 8,970 / 6,185 | root motion in walk 1 on 69% of passes |
+| `rmK_7` (`k >= 10`) | 8,651 of 8,970 | `k` is the catch-up cap on almost every pass; §1.2's "~1.25" was wrong, docs/144 §3.5 right |
+| `rmWalks / rmPassesRm` | 61,215 / 6,185 = 9.9 | sub-step walks per root-motion pass |
+| `rmActSum / rmWalks` | ~71 (max 533) | actors per walk |
+| `rmRmSum / rmPassesRm` | 13,079 / 6,185 = ~2.1 (max 8) | root-motion actors per pass |
+| `rmLateRm` | 1,729 | pose calls for actors not flagged in walk 1: v151 Mode 1 did not step them (not identical to EA) |
+| `rmSlFallback_2` / `rmSlPasses` | 1,187 / 3,259 (36%) | reason 2 = the list's node count or address XOR at the sub-step start differed from walk 1's |
+| sampled walk | ~17.5 us per walk | ~4.5 ms/s for all sub-step walks: Mode 1's ceiling |
+| root-motion pose calls | ~10 ms/s | all classes |
+| unseen-Sim class | ~1.9 ms/s | below the ~3 ms/s bar for Mode 2 (§6 question 3) |
+
+### 10.2 What reason 2 and the late starts are [verified disassembly, Steam 1.67]
+
+- The anim pass walks the list at `[0x11CD800] + 0` (`0xD81C61..0xD81C73`, ecx = the manager). Entries enter it only
+  through `0x5718C0` (thiscall(list; entry)), which links the entry **at the head**, called once, from the anim
+  component's activation `0x9402C0` at `0x9402E3` (`[entry+0x2C]` bit 31 clear; bit 31 set goes to the list at `+8`
+  through `0x5718E0`, the SACS pass's list). Activation sets `+0x2C |= 0x100`; `0x940310` unlinks (`0x571900`, moves
+  the cursor when it is the unlinked entry). There is no "iterating, defer the insert" check: the `+0x28 |= 8` flag is
+  only set and cleared in `0x571B90` / `0x571AD0`.
+- So an actor activated during a pass (by another actor's time step or pose call, e.g. a clip starting on an idle Sim)
+  sits before the cursor: walk 1 never time-steps or tests it, but EA's sub-step walks test it and step it if it has
+  root motion. That changes the node count and XOR = **reason 2**, and it is one source of `rmLateRm`. Removals alone
+  also tripped reason 2 though they are harmless to a live-cursor walk.
+- The other source: an actor already tested in walk 1 gains root motion later in the pass. `0x93E190` is bit 15 of
+  `[entry+0x2C]`, else (with a rig and a TrackManager `[rig+0xB0]`) `0x582830`: any track's vtable `+0x2C`. The `+0x2C`
+  getters of the controller vtables (`0xFC1AA0..0xFC2548`, scan of `mov [reg], imm` constructors) are ClipController
+  `0x5681C0` (byte `+0x5FB`), composites that OR their children's `+0x2C` (`0x566010` children `+0x3C` / `+0x50`,
+  `0x56A1D0` `+0x2C` / `+0x30`, `0x56E310` `+0x30`, `0x570060` `+0x2C`) and constant false (`0x620D60`). `+0x5FB` is
+  written in two places: `0x5688BA` (a reset of the flag block) and `0x569CC9` in the clip assign `0x569C50`
+  (`mov [esi+0x5FB], al` from clip flag bit 1). So root motion turns on by a clip assignment, by bit 15, or by linking a
+  controller that already holds a root-motion clip into a tree [the last one: no writer list, inferred possible].
+
+### 10.3 Mode 1 since v153 (behaviour-identical by construction for the hooked paths)
+
+- **Insert hook**: `call 0x5718C0` at `0x9402E3` -> `RmInsThunk` (calls EA's, then, on the sim thread inside a pass, adds
+  the entry to a per-pass candidate set, `rmSlIns`). Candidates get EA's full per-actor body in every walk.
+- **Clip hook**: `mov [esi+0x5FB], al` at `0x569CC9` (6 bytes checked) -> `call RmClipStub; nop`; the stub does the
+  store and, when `al` is set, marks the pass dirty (`rmSlClip`). Flags are dead after the store (mov, mov, test).
+- **Bit 15**: read directly from every entry in every walk (one load next to the link already read).
+- **Walk rule**: EA's body (refcount pair, `0x93E190`, pose) runs for an entry that is flagged in walk 1, a candidate or
+  has bit 15; for every entry when the walk is dirty (a root-motion clip was assigned since the last walk start, or by
+  a pose call earlier in this walk; the flag then stays set so the next walk covers the entries before that point),
+  an audit walk, or the candidate set is full (512, `rmSlCandFull`). A find that was not flagged or a candidate is
+  added to the candidates (`rmSlLate`; `rmSlBit15` when bit 15 alone found it); `rmLateRm` counts the late calls.
+- **Removed**: the pre-walk node count / XOR check (reasons 2 and 3) and the per-walk check (reason 0): the walk
+  follows the live list with EA's cursor, removals are harmless and insertions are hooked. Left: reason 1 (walk-1
+  shortlist > 512) hands the whole pass to EA's code.
+- **Audit**: Mode 1 pass 8 of every 64 (never a timed pass) runs every walk full, which is EA's behaviour, and counts in
+  `rmSlMiss` a root-motion actor the rules would have skipped (a path no hook covers, e.g. a controller linked into a
+  tree with its clip assigned in an earlier pass). **`rmSlMiss` must be 0** for the "identical" claim; if not, the
+  next step is a hook on that path, or Mode 1 stays off.
+- `rmSlUs` (the removed pre-walk check) stays 0 from v153.
+- Install order (`Shortlist=1`): bytes at `0x571C83` and `0x569CC9` checked, insert call patched, clip store patched,
+  then the jump at `0x571C83`; any failure = no jump, Mode 1 unavailable.
+
+### 10.4 Expected effect [inferred, to be measured]
+
+- Fallbacks: reason 2 (36% of shortlist passes) -> 0; reason 1 stays at ~0 (max 8 root-motion actors seen).
+- Full walks: about 2 per root-motion clip assignment in a pass (the dirty walk and the next) plus the audit's ~10 walks
+  per 64 passes (~1.6% of walks). With ~1-5 such assignments per second against ~255 walks/s, ~2-6% of walks run full;
+  a full walk costs what EA's walk costs (+ a hash probe per entry).
+- Saving: the ~4.5 ms/s walk ceiling x ~0.95 minus the skip loop's own cost (link load, bit-15 load, one or two hash
+  probes per entry, ~71 entries per walk) = **~3-4 ms/s on BP at k ~10** (v151's ~64% of passes gave at most ~2.9 ms/s,
+  and stepped differently from EA). Lower `k` (normal speed) scales it down: it is per walk.
+- **Mode 2 decision**: not built (later the same day built on Rodney's approval: §11). The unseen-Sim root-motion class is ~1.9 ms/s on BP, below the ~3 ms/s bar of §6 q3,
+  and coarse-eligible time is a share of that. Keys stay read and logged, `Mode=2` runs as 0.
+- Next run: the queue's Mode 1 jobs on the 0.36.160 build; pass lines `rmSlMiss` 0, `rmSlFallback_2` 0, `rmSlIns` /
+  `rmSlClip` / `rmSlFullWalks` read for the full-walk share (the queue file still names the v151 fallback counters).
+- Self-test `unseenrm-test.h` (v153): shortlist = EA's calls for an unchanged list, an entry linked after walk 1 through
+  the insert hook, an unlink inside a walk, a root-motion start by a pose call on a later and on an earlier actor
+  (dirty), a bit-15 start, an audit pass that steps an unhooked start and counts `rmSlMiss`; off, full, refcount,
+  `rmLateRm`, flips, sampled pass. The naked stubs are not covered offline.
+
+## 11. Mode 2: coarse root-motion steps for unseen Sims (2026-11-02, ts3native 0.36.161, counters v154; built, untested)
+
+Status: **written, not compiled, not run** (a game queue ran; no build, selftest or Ghidra). Rodney approved building it
+with the checks below despite §10.4's bar (probe, Mode 0, 10 min: BP root-motion pose calls ~11.9 ms/s, unseen-Sim class
+~2.2 ms/s; IP ~7.2 ms/s with ~7.0 ms/s unseen; `k >= 10` on almost every pass; ~1.5-2.5 root-motion actors per pass). Off by
+default: only `[UnseenRootMotion] Mode=2` turns it on. Mode 1 is unchanged (its code paths only run with `Mode=1`).
+
+### 11.1 What it does
+
+- **Where**: the existing thunks at `0x571D20` / `0x571DDC` on EA's own sub-step loop (no shortlist; `Shortlist=0` in the
+  queue). `rmMode` nonzero = the ini mode, so `--ab unseenrm` (writes 1) gives Mode 2 in the on slices; `RmEff()` keeps
+  Mode 1's meaning when `Mode=2` is not configured.
+- **Merge**: per root-motion actor and pass, the first call decides exact or coarse (once per pass, in both arms). A coarse
+  actor owes a sub-step (the call returns without posing) until `MergeSteps` steps are owed, then runs one
+  `0x940430(owed + step)`. Its **last call of the pass** (the `k`-th sub-step, or the remainder walk) always runs what it
+  owes, so time is kept exactly, no step exceeds the pass's remaining dt, and **owed steps never cross a pass**: the pose
+  published after the pass is time-exact. At `k = 10`, `MergeSteps = 4`: calls of 4/30, 4/30, 2/30 s instead of ten 1/30 s.
+  At `k <= 1` (normal speed) nothing merges.
+- **Snap**: an actor that turns exact with owed steps (only possible mid-pass when the switch goes off) runs them as single
+  1/30 s steps before its normal step (`rm2Snap`, `rm2SnapSteps`, move across them `rm2SnapCm` / `rm2SnapMaxCm`). Owed
+  steps of an actor that gets no last call (unlinked, or its root motion ended from outside) are dropped and counted
+  (`rm2Lost`, `rm2LostMs`).
+- **Exact reasons** (`Rm2WhyGame`, first that holds, `rm2Why_*`): not a Sim; camera-jump hold; unclassified; visible
+  (`UnObjClass`); almost visible (§11.2); parented / ridden horse (`UtHeldObj`) / group-linked agent; actor in a running
+  SACS state machine (multi-actor animation, I-419-1); root motion started this or last pass (not in both walk-1 sets: the
+  first steps of a clip); within `NearVisM` of a Sim visible last pass (`[UnseenAnim]`'s list plus our visible root-motion
+  Sims); within 80 m of an active-household Sim or no fresh household table (`UtViewerWhy`); no locomotion agent (agent
+  grid, re-checked `[agent+4] == owner`); agent not walking (`[agent+0x94] != 1`) or no path; within `GoalM` of the route
+  goal or `PortalM` of a portal (`UtPathWhy`, docs/143 bands, I-207-2, I-420-20); hash slot holding another actor's owed
+  steps; fewer than `HystPasses` eligible passes in a row (hysteresis; any reason resets it).
+- **Not covered**: "root motion about to end" (the clip end time is not mapped). A clip that ends inside a merged step is
+  counted (`rm2EndInMerge`: `0x93E190` false after the call) and loses at most `MergeSteps - 1` steps of root motion and
+  event timing (§5.3 risk), measured by the drift jobs.
+
+### 11.2 Camera
+
+- **Margin**: the frustum test (`0x68D130`) on a sphere of radius `1 m + d x 0.6 x MarginPct / 100 + lead` at the Sim (d =
+  distance to the camera; 0.6 = tan of half the view angle [inferred]), and the camera reach widened by `MarginPct` plus the
+  lead; lead = camera speed x `LeadMs` (speed from the camera position / target move between passes, decaying x0.8 per
+  pass, max 100 m/s, `rm2CamSpeedMax`). No camera = exact.
+- **Jumps**: a camera position or target move, or a reach change, of more than 20 m between two anim passes, or the camera
+  found again, holds every Sim exact for `CamIcPasses` passes (`rm2CamJump`, `rm2CamHold`). The script camera IC hook of
+  §4.2 is built since 0.36.162 (§11.6); the 20 m rule stays as the fallback. It is also less needed than §4.2 assumed:
+  the camera is read at the pass start (after `UnRefreshCamera`) and owed steps never leave the pass, so the first pass that
+  sees the new camera is already exact for the Sims it reaches (I-420-19).
+
+### 11.3 Drift reference and Place
+
+- The locomotion agent's own transform write (steering slot `0x10445C0` -> `0x954580`, thiscall(self; q*, p*), `ret 8`,
+  owner `[self-4]`, both `movaps` reads [verified bytes, I-420-16]) is recorded per owner (`rm2RouteRecs`; slot checked
+  to hold `0x954580`, `rmReady` bit 3). It is the route-expected position of option 1 in §2.2 (I-420-18). `rm2QuatBad`
+  checks the argument order (I-420-17).
+- **Drift**: at each eligible actor's last call of a pass, transform vs this step's agent write, per arm (0 exact = off
+  slices, 1 coarse), buckets < 5 / 10 / 20 / 30 / 50 / >= 50 cm (`rm2DriftN`, `rm2DriftMaxCm`); no write this step =
+  `rm2RouteStale`. **Route ends**: when an actor eligible last pass reaches the goal band, transform before its first step
+  vs the agent write (`rm2EndN`, `rm2End30` per arm of that last pass).
+- **Place=1** (test arm, default 0): after each merged call, replay the agent's write of this step (`0x954580` -> `0x959720`
+  on the owner's transform; never parented, an exact zone). Does nothing when the agent did not write this step.
+
+### 11.4 Cost and expected effect [inferred]
+
+- Per root-motion actor and pass: one decision (class, margin frustum test, SACS read, two hash probes, visible-list scan,
+  viewer scan, grid lookup, `UtPathWhy` = `0x8469F0` + 2 vcalls) in both arms; with Mode 2 configured the agent grid is
+  built every pass (it was 1 pass in 16). Per merged call: one `0x93E190`. Per agent update: one record in the steering
+  thunk.
+- Ceiling: the coarse-eligible share of the unseen class (2.2 ms/s BP, 7.0 ms/s IP) x (1 - calls per pass after merging
+  / k) = x0.7 at k = 10. The exact zones decide the eligible share (§2.1 reading a vs b); on IP the unseen class is most of
+  the root-motion time, so IP is where a gain can show.
+
+### 11.5 Tests
+
+- Self-test `TestUnseenRootMotion2` (`unseenrm-test.h`, fakes; game-side reasons replaced by a scripted reason per actor):
+  v154 layout, `RmEff`, hysteresis and its reset, merge schedule 4/4/2 with time kept (also with the remainder walk and at
+  k = 1), off arm = EA's calls but counted eligible, snap at a switch-off, lost steps, slot taken, camera found / jump /
+  reach jump / lost, margin radius. Not covered offline: `Rm2WhyGame` (game reads), the steering thunk, drift and Place.
+- Queue `unseen-root-motion.json` (all jobs moved to the `unseenrm3` build): `bp-urm2-smoke` (4 min, read-back, coarse
+  only in on slices, snap bound, early gates), `bp-urm2-drift` (10 min A/B, p99 drift and route ends per arm, gross-drift
+  gate), `bp-urm2-snapback` (repro `unseen-rm-snapback`: camera onto unseen Sims, map-view-height jumps, portrait-like
+  jumps onto populated lots), `bp-urm2-stuck-off` / `-on`, 4 in-load A/Bs (BP, IP, both orders) judged by root-motion pose
+  ms/s (x16 `rmUs_*`, unseen class x16 `rmUs_1`), `aaPassUs` and hitch counts, not it/s; `bp-urm2-drift-place` last.
+- Ledger: docs/51 I-420-15..20 (I-420-21..22 for §11.6).
+
+### 11.6 Script camera IC hooks (2026-11-02, ts3native 0.36.162, counters v155; written while a timing queue ran: NOT compiled, NOT run)
+
+**Map** [verified: names from the script binding table (`tools/ghidra/symbols/ts3w-1.67.symbols.csv`, `ScriptCore.CameraController::Camera_*`);
+entry bytes, calling convention and argument slots from a capstone disassembly of the Steam 1.67 `TS3W.exe` (14,510,400 bytes); managed
+signatures from the decompiled `ScriptCore.CameraController`]. All are cdecl (plain `ret`, caller pops), every argument on the stack,
+`Vector3` as three floats by value; each body first gets the camera through `0x96B390` -> `0xF20C20` -> `0x96B6D0` and returns
+without effect when there is none. "Time" = the lerp-time slot (dword index of the stack arguments, from the body's `fld`).
+
+| IC | VA | Entry bytes (len) | Arguments (time slot) | UI path |
+|---|---|---|---|---|
+| `IC_Camera_SetPositionAndTarget` | `0x73D550` | `55 8B EC 83 E4 F0` (6) | pos, target | agent `camera`, `camera_jumps` |
+| `IC_Camera_RequestLerpToTarget` | `0x73D840` | `55 8B EC 83 E4 F0` (6) | target, time (3), swing | portrait click: `HudModel.MoveCameraToSim` -> `Camera.FocusOnSim` |
+| `IC_Camera_RequestLerpToPositionAndTarget` | `0x73D950` | `55 8B EC 83 E4 F0` (6) | pos, target, time (6), swing | scripted focus |
+| `IC_Camera_FocusOnLot` | `0x73DB00` | `E8 8B D8 22 00` (5, call rel32) | lot u64, zoom, pitch, time (4) | lot focus, `Camera.SetView` |
+| `IC_Camera_FocusOnLotForBuildBuy` | `0x73DB70` | `E8 1B D8 22 00` (5) | lot u64, zoom, pitch, time (4), tolerance | build/buy entry |
+| `IC_Camera_EnableObjectFollow` | `0x73DC20` | `55 8B EC 83 E4 F0` (6) | object u64, offset | `Camera.FollowSim` (routing Sim after a portrait click) |
+| `IC_Camera_TetherToLot` | `0x73DDC0` | `E8 CB D5 22 00` (5) | lot u64, immediate | lot tether |
+| `IC_Camera_TetherToObject` | `0x73DE60` | `E8 2B D5 22 00` (5) | object u64 | object tether |
+| `IC_Camera_Lock` | `0x73DEF0` | `55 8B EC 83 E4 F0` (6) | object u64, offset, zoom, pitch, yaw, time (8) | scripted lock |
+| `IC_Camera_EnableMapViewMode` | `0x73DFB0` | `E8 DB D3 22 00` (5) | time (0) | map button: `CameraModel.ToggleMapView` -> `Camera.ToggleMapView` |
+| `IC_Camera_DisableMapViewMode` | `0x73E000` | `E8 8B D3 22 00` (5) | zoom, pitch, time (2) | same, leaving map view |
+
+Not hooked (no jump): getters, `RequestLerpToZoomAndRotation` (zoom/rotation only), `DisableObjectFollow`, `Untether`, `Unlock`,
+`IsMapViewModeEnabled`, NHood plop, photo mode, houseboat follow, shake.
+
+**Hook** (`unseenrm.cpp` `kRm2CamIc`, Mode 2 with ini `CamIc=1`, the default): `InstallDetour` at each entry (a leading `call rel32` is
+re-targeted in the trampoline, as `rtsites.cpp` does for `0xEC1180`); a naked stub passes the site index and the argument pointer to
+`Rm2CamIcHit` (eax/ecx/edx are free at these entries: each body writes them before reading), which counts the call (`rm2CamIc[i]`)
+and asks an all-exact hold of `CamIcPasses` + lerp time x 30 passes (lerp time used only when 0 < t <= 10 s) as an atomic max in
+`g_rm2IcHold`. `Rm2CamStep` takes it at the next anim pass start, before the camera can move (the IC runs in the script phase, the
+camera moves on the main thread later, §4.1). The target position is not used: the hold is all-exact, a superset of "Sims near the
+new target"; the lerp time covers lerps longer than `CamIcPasses`. A 20 m jump during a longer IC hold keeps the longer hold (max).
+`rmReady` bit 4 = all 11 hooked (a partial install logs `SKIP ... n of 11` and the 20 m rule covers the rest).
+
+**Thread** (I-420-6): ICs run on whatever thread runs the script; the hold is atomic either way, and `rm2CamIcOff` counts calls off
+the anim-pass thread (`g_aaTid`), which answers I-420-6 in the first run.
+
+**Conflicts**: no S3SS / S3PP / Apex / MonoPatcher site at `0x73D550`-`0x73E05F` (docs/68 grep and `docs/data/apex-sites.csv`).
+
+**Repro**: ts3agent `map_view {on}` (the map button's `CameraModel.ToggleMapView`) and `focus_sim {pick, index}` (the portrait's
+`HudModel.MoveCameraToSim`) replace the 600 m camera set in `unseen-rm-snapback`; queue job `bp-urm2-snapback` moves to the
+`unseenrm4` build and gates on `rmReady == 29`, `rm2CamIc_9 + rm2CamIc_10 > 0` and `rm2CamIc_1 > 0`. Self-test: v155 layout, hold
+max with a jump, lerp-time slot, NaN and > 10 s ignored.
