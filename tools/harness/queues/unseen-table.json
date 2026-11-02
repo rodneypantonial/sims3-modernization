@@ -1076,7 +1076,7 @@
           "why": "unseenrm2 asi not loaded (no v152 utbTtlMode) or RefreshTicks switch not set"
         }
       ],
-      "nativeRequire": "utbBuilds>=1,utbRowCalc>=1,ucN_0>=1"
+      "nativeRequire": "utbBuilds>=1,utbRowCalc>=1,ucAsks>=1"
     },
     {
       "id": "bp-utb2-ttl-ab",
@@ -1151,7 +1151,7 @@
           "why": "unseenrm2 asi not loaded (no v152 utbTtlMode) or RefreshTicks switch not set"
         }
       ],
-      "nativeRequire": "utbBuilds>=1,utbRowCalc>=1,ucN_0>=1"
+      "nativeRequire": "utbBuilds>=1,utbRowCalc>=1,ucAsks>=1"
     }
   ]
 }
