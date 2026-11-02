@@ -153,6 +153,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/mts-helper/ext/src/sel.ts': MTS_EXT,
   'tools/mts-helper/ext/src/wizard-main.ts': MTS_EXT,
   'tools/probe/agent.js': `${FRIDA}; its g11 and vcache blocks run in tools/probe/g11-check.mjs and vcache-check.mjs`,
+  'tools/probe/ep-gate-probe.js': `${FRIDA} (EA app 1.69 gate probe, docs/234)`,
   'tools/probe/gc-read.mjs': LIVE,
   'tools/probe/managed-sample.mjs': LIVE,
   'tools/probe/profile-compare.mjs': 'prints local profile runs side by side; no logic to test',
