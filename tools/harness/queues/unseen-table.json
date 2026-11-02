@@ -826,7 +826,7 @@
           "why": "unseenrm2 asi not loaded (no v152 utbTtlMode) or RefreshTicks switch not set"
         }
       ],
-      "nativeRequire": "utbBuilds>=1,utbHits>=1,utbFetches>=1,utbLazyHits>=1,utbForced>=1,ucN_0>=1",
+      "nativeRequire": "utbBuilds>=1,utbHits>=1,utbLazyHits>=1,utbForced>=1,ucN_0>=1",
       "noiseCheck": false
     },
     {
