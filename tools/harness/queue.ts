@@ -587,7 +587,15 @@ const COUNTERS: Record<string, RegExp> = {
   RouteAsync: /^async\w*$/, RouteBudget: /^budget\w*$/, SaveWrite: /^save\w*$/, Decompress: /^decompress\w*$/, Alloc: /^alloc\w*$/,
   WaterJps: /^waterJps\w*$/, SaveFlush: /^flush\w*$/, SaveCompress: /^compress\w*$/, HeightCache: /^height\w*$/, GcThreadCheck: /^gc\w*$/,
   LotStream: /^(ls[A-Z]\w*|lot[A-Z]\w*|pump[A-Z]\w*|sync[A-Z]\w*|objScene\w*)$/, Verify: /^vf\w*$/, UnseenCost: /^uc[A-Z]\w*$/,
+  UnseenAnim: /^(aa[A-Z]\w*|ao[A-Z]\w*)$/, UnseenRootMotion: /^rm[A-Z]\w*$/, UnseenTable: /^utb[A-Z]\w*$/,
 };
+// a COUNTERS section the job turns on (<Sec>.Enabled non-zero) whose fields never reached the row: FAIL, so a no-data run
+// (2026-11-02: bp/ip-uao-hist, UnseenAnim had no entry here) can't PASS again
+export function counterGaps(ini: Record<string, unknown>, after: Record<string, unknown> | null): string[] {
+  if (!after) return [];
+  return Object.keys(COUNTERS).filter(s => Number(ini[`${s}.Enabled`]) && !Object.keys(after).some(k => COUNTERS[s].test(k)))
+    .map(s => `counters not recorded: ${s}`);
+}
 // minCounters gate on the /native answer after the load: '' = go, else why the job refuses
 export function counterGate(c: Record<string, unknown> | null, min?: number): string {
   if (min === undefined) return '';
@@ -1027,6 +1035,12 @@ if (values['self-check']) {
   assert.deepEqual(pickCounters(c, ['Alloc']), { version: 14, allocHitsK: 10, allocMode: 1 });
   assert.deepEqual(pickCounters(c, ['HeightCache', 'SaveFlush', 'GC']), { version: 14, heightHits: 3, flushJobs: 2 });
   assert.equal(pickCounters(null, ['Alloc']), null);
+  // unseen sections reach the row; an enabled section with no recorded field fails the job
+  const u = { version: 152, aoKindN0: 3, aaPasses: 2, rmPasses: 1, utbRowCalc: 4, ucReady: 1, auMode: 1 };
+  assert.deepEqual(pickCounters(u, ['UnseenAnim', 'UnseenRootMotion', 'UnseenTable']), { version: 152, aoKindN0: 3, aaPasses: 2, rmPasses: 1, utbRowCalc: 4 });
+  assert.deepEqual(counterGaps({ 'UnseenAnim.Enabled': 1, 'UnseenRootMotion.Enabled': 0 }, pickCounters(u, ['UnseenAnim'])), []);
+  assert.deepEqual(counterGaps({ 'UnseenAnim.Enabled': 1, 'UnseenTable.Enabled': 1 }, { version: 152, aaPasses: 2 }), ['counters not recorded: UnseenTable']);
+  assert.deepEqual(counterGaps({ 'UnseenTable.Enabled': 1 }, null), []);
   // Verify group (docs/51): every vf* key, nothing else
   const v = { version: 20, vfEnabled: 1, vfThreadsOffMain: 3, vfRaceCellSwap: 0, verbose: 1, lotAdds: 2 };
   assert.deepEqual(pickCounters(v, ['Verify']), { version: 20, vfEnabled: 1, vfThreadsOffMain: 3, vfRaceCellSwap: 0 });
@@ -2308,6 +2322,7 @@ for (const [n, j] of jobs.entries()) {
     }
     row.counters ={ before: pickCounters(c0, sections), after: pickCounters(c1, sections) };
     row.counters.delta = delta(row.counters.before, row.counters.after);
+    for (const f of counterGaps(j.ini ?? {}, row.counters.after)) { row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f; }
   } catch (e) { row.error = String((e as Error).message ?? e); log(`${j.id}: ${row.error}`); }
   noiseGuard = null; routeGuard = null; gateGuard = null;
   if (stopLoad) { stopLoad(); const ml = loadSummary(machineFile); Object.assign(row, { machine: ml.line, noise: ml.noise, noiseNote: ml.short, machineLog: machineFile }); log(`${j.id}: ${ml.line}`); }
