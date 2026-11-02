@@ -818,7 +818,8 @@
         "UnseenRootMotion.LeadMs": 500,
         "UnseenRootMotion.HystPasses": 8,
         "UnseenRootMotion.CamIcPasses": 30,
-        "UnseenRootMotion.Place": 0
+        "UnseenRootMotion.Place": 0,
+        "UnseenRootMotion.SacsHold": 2
       },
       "run": {
         "profile": {
@@ -892,7 +893,147 @@
           "why": "steering write argument order wrong (I-420-17)"
         }
       ],
-      "minCounters": 156
+      "minCounters": 156,
+      "report": [
+        "rm2Why_",
+        "rm2CamIc_",
+        "rm2Quat",
+        "rm2Sacs"
+      ]
+    },
+    {
+      "id": "bp-urm2-smoke-sacs0",
+      "note": "Mode 2 smoke with SacsHold=0 (docs/228 §11.7), comparison arm for bp-urm2-smoke (SacsHold=2): same load, slices and gates; the SACS reason is off, so rm2Why_6 must stay 0 and rm2Elig shows how many unseen root-motion Sims the SACS test holds. Correctness only (multi-actor Sims may go coarse here); never a timing arm. rm2SacsDrv_* / rm2SacsAct_* (v157) give the driver and bound-actor histograms of the same decisions. Needs the next build (counters v157; unseenrm5 ignores SacsHold).",
+      "asi": "game-copy/ts3native.asi.unseenrm5",
+      "save": "Baseline-BP-Spring",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm5",
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1,
+        "UnseenAnim.Enabled": 1,
+        "UnseenAnim.Mode": 0,
+        "UnseenAnim.CapPasses": 4,
+        "UnseenAnim.HardCapMs": 1500,
+        "UnseenAnim.Objects": 0,
+        "UnseenAnim.ObjStats": 0,
+        "UnseenAnim.ObjMode": 0,
+        "UnseenRootMotion.Enabled": 1,
+        "UnseenRootMotion.Mode": 2,
+        "UnseenRootMotion.Shortlist": 0,
+        "UnseenRootMotion.MergeSteps": 4,
+        "UnseenRootMotion.GoalM": 3,
+        "UnseenRootMotion.PortalM": 3,
+        "UnseenRootMotion.NearVisM": 10,
+        "UnseenRootMotion.MarginPct": 25,
+        "UnseenRootMotion.LeadMs": 500,
+        "UnseenRootMotion.HystPasses": 8,
+        "UnseenRootMotion.CamIcPasses": 30,
+        "UnseenRootMotion.Place": 0,
+        "UnseenRootMotion.SacsHold": 0
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 4,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
+          "ab": "unseenrm",
+          "slice": 1
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 15,
+      "pinReason": "unseenrm5 = ts3native 0.36.163 on master (counters v156): unseenrm4 + 11-02 drain-crash triage ([UnseenAnim] stale owed-time drop aaStale + list reset aaSlotReset, drain-destroy fault dump, forensics dump on C0000096) + [UnseenRootMotion] audit-miss log and full-walk hold (rmSlMissHold)",
+      "earlyGates": [
+        {
+          "afterSec": 150,
+          "counter": "aaReady",
+          "op": "==",
+          "value": 3,
+          "why": "[UnseenAnim] call sites not both patched (the pass hook [UnseenRootMotion] needs)"
+        },
+        {
+          "afterSec": 150,
+          "counter": "rmReady",
+          "op": "==",
+          "value": 29,
+          "why": "[UnseenRootMotion] Mode 2 not fully in (rmReady != 29: probe sites 1 + Mode 2 4 + steering slot 8 + 11 camera ICs 16)"
+        },
+        {
+          "afterSec": 150,
+          "counter": "rm2Faults",
+          "op": "<=",
+          "value": 0,
+          "why": "Mode 2 read or call faulted (rm2Faults)"
+        },
+        {
+          "afterSec": 200,
+          "counter": "rm2Elig",
+          "op": ">",
+          "value": 0,
+          "why": "no coarse-eligible unseen root-motion Sim (every one held exact: read rm2Why_*)"
+        },
+        {
+          "afterSec": 200,
+          "counter": "rm2Coarse",
+          "op": ">",
+          "value": 0,
+          "why": "the on slices never merged a root-motion step"
+        },
+        {
+          "afterSec": 150,
+          "counter": "rm2SnapMaxCm",
+          "op": "<",
+          "value": 100,
+          "why": "a snap moved a Sim 1 m or more (owed steps too big)"
+        },
+        {
+          "afterSec": 200,
+          "counter": "rm2RouteRecs",
+          "op": ">",
+          "value": 0,
+          "why": "steering slot hooked but no agent write recorded"
+        },
+        {
+          "afterSec": 200,
+          "counter": "rm2QuatBad",
+          "op": "<=",
+          "value": 0,
+          "why": "steering write argument order wrong (I-420-17)"
+        },
+        {
+          "afterSec": 200,
+          "counter": "rm2Why_6",
+          "op": "<=",
+          "value": 0,
+          "why": "SacsHold=0 not in force (rm2Why_6 counted)"
+        }
+      ],
+      "minCounters": 157,
+      "report": [
+        "rm2Why_",
+        "rm2CamIc_",
+        "rm2Quat",
+        "rm2Sacs"
+      ]
     },
     {
       "id": "bp-urm2-drift",
@@ -938,7 +1079,8 @@
         "UnseenRootMotion.LeadMs": 500,
         "UnseenRootMotion.HystPasses": 8,
         "UnseenRootMotion.CamIcPasses": 30,
-        "UnseenRootMotion.Place": 0
+        "UnseenRootMotion.Place": 0,
+        "UnseenRootMotion.SacsHold": 2
       },
       "run": {
         "profile": {
@@ -998,7 +1140,13 @@
           "why": "steering write argument order wrong (I-420-17): drift and Place read the wrong vector"
         }
       ],
-      "minCounters": 156
+      "minCounters": 156,
+      "report": [
+        "rm2Why_",
+        "rm2CamIc_",
+        "rm2Quat",
+        "rm2Sacs"
+      ]
     },
     {
       "id": "bp-urm2-snapback",
@@ -1045,7 +1193,8 @@
         "UnseenRootMotion.HystPasses": 8,
         "UnseenRootMotion.CamIcPasses": 30,
         "UnseenRootMotion.Place": 0,
-        "UnseenRootMotion.CamIc": 1
+        "UnseenRootMotion.CamIc": 1,
+        "UnseenRootMotion.SacsHold": 2
       },
       "run": {
         "profile": {
@@ -1117,7 +1266,13 @@
           "why": "portrait-click path never reached IC_Camera_RequestLerpToTarget by 10 min (focus_sim step or hook)"
         }
       ],
-      "minCounters": 156
+      "minCounters": 156,
+      "report": [
+        "rm2Why_",
+        "rm2CamIc_",
+        "rm2Quat",
+        "rm2Sacs"
+      ]
     },
     {
       "id": "bp-urm2-stuck-off",
@@ -1163,7 +1318,8 @@
         "UnseenRootMotion.LeadMs": 500,
         "UnseenRootMotion.HystPasses": 8,
         "UnseenRootMotion.CamIcPasses": 30,
-        "UnseenRootMotion.Place": 0
+        "UnseenRootMotion.Place": 0,
+        "UnseenRootMotion.SacsHold": 2
       },
       "run": {
         "profile": {
@@ -1194,7 +1350,13 @@
           "why": "[UnseenRootMotion] probe sites not patched (Mode 0 = 1)"
         }
       ],
-      "minCounters": 156
+      "minCounters": 156,
+      "report": [
+        "rm2Why_",
+        "rm2CamIc_",
+        "rm2Quat",
+        "rm2Sacs"
+      ]
     },
     {
       "id": "bp-urm2-stuck-on",
@@ -1240,7 +1402,8 @@
         "UnseenRootMotion.LeadMs": 500,
         "UnseenRootMotion.HystPasses": 8,
         "UnseenRootMotion.CamIcPasses": 30,
-        "UnseenRootMotion.Place": 0
+        "UnseenRootMotion.Place": 0,
+        "UnseenRootMotion.SacsHold": 2
       },
       "run": {
         "profile": {
@@ -1285,7 +1448,13 @@
           "why": "no merged root-motion call by 5 min"
         }
       ],
-      "minCounters": 156
+      "minCounters": 156,
+      "report": [
+        "rm2Why_",
+        "rm2CamIc_",
+        "rm2Quat",
+        "rm2Sacs"
+      ]
     },
     {
       "id": "bp-urm2-ab",
@@ -1331,7 +1500,8 @@
         "UnseenRootMotion.LeadMs": 500,
         "UnseenRootMotion.HystPasses": 8,
         "UnseenRootMotion.CamIcPasses": 30,
-        "UnseenRootMotion.Place": 0
+        "UnseenRootMotion.Place": 0,
+        "UnseenRootMotion.SacsHold": 2
       },
       "run": {
         "profile": {
@@ -1378,7 +1548,13 @@
           "why": "no merged root-motion call by 5 min (the on arm never went coarse)"
         }
       ],
-      "minCounters": 156
+      "minCounters": 156,
+      "report": [
+        "rm2Why_",
+        "rm2CamIc_",
+        "rm2Quat",
+        "rm2Sacs"
+      ]
     },
     {
       "id": "bp-urm2-ab-onfirst",
@@ -1424,7 +1600,8 @@
         "UnseenRootMotion.LeadMs": 500,
         "UnseenRootMotion.HystPasses": 8,
         "UnseenRootMotion.CamIcPasses": 30,
-        "UnseenRootMotion.Place": 0
+        "UnseenRootMotion.Place": 0,
+        "UnseenRootMotion.SacsHold": 2
       },
       "run": {
         "profile": {
@@ -1472,7 +1649,13 @@
           "why": "no merged root-motion call by 5 min (the on arm never went coarse)"
         }
       ],
-      "minCounters": 156
+      "minCounters": 156,
+      "report": [
+        "rm2Why_",
+        "rm2CamIc_",
+        "rm2Quat",
+        "rm2Sacs"
+      ]
     },
     {
       "id": "ip-urm2-ab",
@@ -1518,7 +1701,8 @@
         "UnseenRootMotion.LeadMs": 500,
         "UnseenRootMotion.HystPasses": 8,
         "UnseenRootMotion.CamIcPasses": 30,
-        "UnseenRootMotion.Place": 0
+        "UnseenRootMotion.Place": 0,
+        "UnseenRootMotion.SacsHold": 2
       },
       "run": {
         "profile": {
@@ -1565,7 +1749,13 @@
           "why": "no merged root-motion call by 5 min (the on arm never went coarse)"
         }
       ],
-      "minCounters": 156
+      "minCounters": 156,
+      "report": [
+        "rm2Why_",
+        "rm2CamIc_",
+        "rm2Quat",
+        "rm2Sacs"
+      ]
     },
     {
       "id": "ip-urm2-ab-onfirst",
@@ -1611,7 +1801,8 @@
         "UnseenRootMotion.LeadMs": 500,
         "UnseenRootMotion.HystPasses": 8,
         "UnseenRootMotion.CamIcPasses": 30,
-        "UnseenRootMotion.Place": 0
+        "UnseenRootMotion.Place": 0,
+        "UnseenRootMotion.SacsHold": 2
       },
       "run": {
         "profile": {
@@ -1659,7 +1850,13 @@
           "why": "no merged root-motion call by 5 min (the on arm never went coarse)"
         }
       ],
-      "minCounters": 156
+      "minCounters": 156,
+      "report": [
+        "rm2Why_",
+        "rm2CamIc_",
+        "rm2Quat",
+        "rm2Sacs"
+      ]
     },
     {
       "id": "bp-urm2-drift-place",
@@ -1705,7 +1902,8 @@
         "UnseenRootMotion.LeadMs": 500,
         "UnseenRootMotion.HystPasses": 8,
         "UnseenRootMotion.CamIcPasses": 30,
-        "UnseenRootMotion.Place": 1
+        "UnseenRootMotion.Place": 1,
+        "UnseenRootMotion.SacsHold": 2
       },
       "run": {
         "profile": {
@@ -1765,7 +1963,13 @@
           "why": "steering write argument order wrong (I-420-17): drift and Place read the wrong vector"
         }
       ],
-      "minCounters": 156
+      "minCounters": 156,
+      "report": [
+        "rm2Why_",
+        "rm2CamIc_",
+        "rm2Quat",
+        "rm2Sacs"
+      ]
     }
   ]
 }

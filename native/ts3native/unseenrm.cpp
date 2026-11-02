@@ -47,7 +47,7 @@ typedef void(__fastcall* RmStepFn)(void* actor, void* edx, float dt);  // 0x942C
 typedef bool(__fastcall* RmTestFn)(void* actor);                       // 0x93E190
 typedef void(__fastcall* RmInsFn)(void* list, void* edx, void* entry);  // 0x5718C0, thiscall(list; entry), ret 4: link at the head
 typedef void(__fastcall* RmRelFn)(void* owner, void* edx, int del);   // owner vtable +0, thiscall(owner; 1)
-typedef void(__fastcall* Rm2SteerFn)(void* self, void* edx, const float* q16, const float* p16);  // 0x954580, ret 8, movaps reads
+typedef void(__fastcall* Rm2SteerFn)(void* self, void* edx, const float* p16, const float* q16);  // 0x954580, ret 8, movaps reads
 static const DWORD RM_TS_CALL = 0x00571BF3, RM_TS = 0x00942C00, RM_FLAG_CALL = 0x00571C4C, RM_FLAG = 0x00C0FD60,
                    RM_STEP_CALL = 0x00571D20, RM_REM_CALL = 0x00571DDC, RM_POSE = 0x00940430, RM_TEST = 0x0093E190,
                    RM_SUB_AT = 0x00571C83, RM_SUB_EA = 0x00571C8E, RM_SUB_DONE = 0x00571E0A, RM_INS_CALL = 0x009402E3,
@@ -83,7 +83,7 @@ static DWORD g_rmPassN;
 static LARGE_INTEGER g_rmT0, g_rmTw1;
 static LONGLONG g_rmPoseTk, g_rmOwnTk;  // sampled pass: ticks in root-motion pose calls, in the probe's own reads
 static u64 g_rmCarry[72];               // per counter: sub-us remainder (ticks x 1e6 mod qpf), so short calls add up
-static struct { LONG mergeSteps, goalM, portalM, nearVisM, marginPct, leadMs, hystPasses, camIcPasses, place; bool on; } g_rm2;  // Mode 2 (ini Mode=2)
+static struct { LONG mergeSteps, goalM, portalM, nearVisM, marginPct, leadMs, hystPasses, camIcPasses, place, sacsHold; bool on; } g_rm2;  // Mode 2 (ini Mode=2)
 // effective mode: rmMode 0 = probe; nonzero = the ini mode (Mode 2 configured: 2, else 1 only as before; a 2 without Mode 2 = 0)
 static int RmEff() {
     const LONG m = ts3native_counters.rmMode;
@@ -301,8 +301,10 @@ static void Rm2AddMs(LONG* ctr, float* carry, float sec) {
     *ctr += ms, *carry -= (float)ms;
 }
 
-// steering slot 0x10445C0 (0x954580, thiscall(self; q*, p*), ret 8; owner = [self-4]): record, then EA's write
-static void __fastcall Rm2SteerThunk(void* self, void* edx, const float* q, const float* p) {
+// steering slot 0x10445C0 (0x954580, thiscall(self; p*, q*), ret 8; owner = [self-4]): record, then EA's write. Arg order
+// [verified Steam 1.67 disassembly, I-420-17]: 0x954580 builds {[arg2], [arg1]} for 0x959720 -> 0x959670, which compares
+// +0 on 4 lanes (movmskps == 0xF, transform +0x10 = rotation) and +0x10 on 3 lanes (& 7, transform +0x20 = position)
+static void __fastcall Rm2SteerThunk(void* self, void* edx, const float* p, const float* q) {
     if (g_rm2.on && GetCurrentThreadId() == g_aaTid) {
         Ts3nCounters& k = ts3native_counters;
         __try {
@@ -311,10 +313,10 @@ static void __fastcall Rm2SteerThunk(void* self, void* edx, const float* q, cons
             memcpy(r.q, q, 16), memcpy(r.p, p, 16), r.owner = owner, r.self = self, r.pass = g_rmPassN;
             k.rm2RouteRecs++;
             const float n2 = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
-            if (!(n2 > 0.81f && n2 < 1.21f)) k.rm2QuatBad++;  // arg order check: arg 1 must be a unit quaternion (I-420-17)
+            if (!(n2 > 0.81f && n2 < 1.21f)) k.rm2QuatBad++;  // arg order check: arg 2 must be a unit quaternion (I-420-17)
         } __except (EXCEPTION_EXECUTE_HANDLER) { k.rm2Faults++; }
     }
-    g_rm2SteerOrig(self, edx, q, p);
+    g_rm2SteerOrig(self, edx, p, q);
 }
 // the write the agent made in the locomotion pass just before this anim pass (stamped with the previous pass number)
 static Rm2Route* Rm2RouteOf(void* owner) {
@@ -451,6 +453,34 @@ static bool Rm2NearVis(const float* p) {
     }
     return false;
 }
+// SACS hold (docs/228 §11.7, I-419-1). Component [0x11E90F0] +8/+0xC = mDrivers (StateMachineDriver*, refcount +4); per
+// driver the actor slots at +0x10/+0x14 ({name hash, slot*}, 8 bytes; 0x8040B0 / 0x800470 / 0x800740), slot +8 = actor
+// holder, holder +0x10/+0x14 = bound object id (0x581F70 writes [obj+8]/[obj+0xC], 0x581560 tests it) [verified Steam 1.67
+// disassembly]. Histograms per decision: drivers 0..3+, most bound actors in one driver 0..4+. Mode 2 = hold when one
+// driver binds 2+ actors (the Sim plus an object / Sim), 1 = old test (any driver), 0 = never; caller catches faults
+static bool Rm2SacsHold(const u8* sc, LONG mode) {
+    Ts3nCounters& k = ts3native_counters;
+    int n = 0, best = 0;
+    if (sc) {
+        void* const* d = *(void* const* const*)(sc + 8);
+        void* const* const de = *(void* const* const*)(sc + 0xC);
+        for (; d < de && n < 64; d++, n++) {
+            const u8* drv = (const u8*)*d;
+            if (!drv) continue;
+            const u8* s = *(const u8* const*)(drv + 0x10);
+            const u8* const se = *(const u8* const*)(drv + 0x14);
+            int a = 0;
+            for (int i = 0; s < se && i < 64; s += 8, i++) {
+                const u8* slot = *(const u8* const*)(s + 4);
+                const u8* h = slot ? *(const u8* const*)(slot + 8) : NULL;
+                if (h && (*(const DWORD*)(h + 0x10) | *(const DWORD*)(h + 0x14))) a++;
+            }
+            if (a > best) best = a;
+        }
+    }
+    k.rm2SacsDrv[n < 3 ? n : 3]++, k.rm2SacsAct[best < 4 ? best : 4]++;
+    return mode == 2 ? best >= 2 : mode == 1 && n > 0;
+}
 // first exact reason for a root-motion actor this pass, or -1 (coarse-eligible); cheapest tests first
 static int Rm2WhyGame(void* actor) {
     Ts3nCounters& k = ts3native_counters;
@@ -472,8 +502,7 @@ static int Rm2WhyGame(void* actor) {
     if (Rm2InMargin(pos)) return RM2_MARGIN;
     if (par || UtHeldObj(owner)) return RM2_PARENT;
     __try {
-        const u8* sc = (const u8*)g_unComp(owner, NULL, *g_aaBitSacs);
-        if (sc && *(void* const*)(sc + 8) != *(void* const*)(sc + 0xC)) return RM2_SACS;
+        if (Rm2SacsHold((const u8*)g_unComp(owner, NULL, *g_aaBitSacs), g_rm2.sacsHold)) return RM2_SACS;
     } __except (EXCEPTION_EXECUTE_HANDLER) { k.rm2Faults++; return RM2_SACS; }
     if (g_rmSlFull || !RmHas(g_rmSet[g_rmCur], actor) || !RmHas(g_rmSet[g_rmCur ^ 1], actor)) return RM2_STARTED;
     if (Rm2NearVis(pos)) return RM2_NEARVIS;
@@ -545,7 +574,7 @@ static void Rm2Place(void* actor) {
     if (!r) return;
     __declspec(align(16)) float q[4], p[4];
     memcpy(q, r->q, 16), memcpy(p, r->p, 16);
-    __try { g_rm2SteerOrig(r->self, NULL, q, p); k.rm2Placed++; } __except (EXCEPTION_EXECUTE_HANDLER) { k.rm2Faults++; }
+    __try { g_rm2SteerOrig(r->self, NULL, p, q); k.rm2Placed++; } __except (EXCEPTION_EXECUTE_HANDLER) { k.rm2Faults++; }
 }
 // the actor turned exact with owed steps: run them one EA step each before its normal step
 static void Rm2Snap(void* actor, Rm2Slot* s) {
@@ -755,6 +784,7 @@ static bool ApplyUnseenRootMotion(const wchar_t* ini) {
     g_rm2.mergeSteps = in(L"MergeSteps", 4, 2, 8), g_rm2.goalM = in(L"GoalM", 3, 0, 30), g_rm2.portalM = in(L"PortalM", 3, 0, 30);
     g_rm2.nearVisM = in(L"NearVisM", 10, 0, 50), g_rm2.marginPct = in(L"MarginPct", 25, 0, 100), g_rm2.leadMs = in(L"LeadMs", 500, 0, 3000);
     g_rm2.hystPasses = in(L"HystPasses", 8, 0, 64), g_rm2.camIcPasses = in(L"CamIcPasses", 30, 0, 300), g_rm2.place = in(L"Place", 0, 0, 1);
+    g_rm2.sacsHold = k.rm2SacsHold = in(L"SacsHold", 2, 0, 2);
     const CallSite sites[] = {{RM_TS_CALL, RM_TS, (void*)RmTsThunk}, {RM_FLAG_CALL, RM_FLAG, (void*)RmFlagThunk},
                               {RM_STEP_CALL, RM_POSE, (void*)RmStepThunk}, {RM_REM_CALL, RM_POSE, (void*)RmRemThunk}};
     if (!PatchCalls("unseen root motion (0x571BF3, 0x571C4C, 0x571D20, 0x571DDC)", sites, 4)) return true;

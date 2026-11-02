@@ -498,7 +498,7 @@ default: only `[UnseenRootMotion] Mode=2` turns it on. Mode 1 is unchanged (its 
 
 ### 11.3 Drift reference and Place
 
-- The locomotion agent's own transform write (steering slot `0x10445C0` -> `0x954580`, thiscall(self; q*, p*), `ret 8`,
+- The locomotion agent's own transform write (steering slot `0x10445C0` -> `0x954580`, thiscall(self; p*, q*) since 0.36.164 (§11.7), `ret 8`,
   owner `[self-4]`, both `movaps` reads [verified bytes, I-420-16]) is recorded per owner (`rm2RouteRecs`; slot checked
   to hold `0x954580`, `rmReady` bit 3). It is the route-expected position of option 1 in §2.2 (I-420-18). `rm2QuatBad`
   checks the argument order (I-420-17).
@@ -575,3 +575,32 @@ the anim-pass thread (`g_aaTid`), which answers I-420-6 in the first run.
 `HudModel.MoveCameraToSim`) replace the 600 m camera set in `unseen-rm-snapback`; queue job `bp-urm2-snapback` moves to the
 `unseenrm4` build and gates on `rmReady == 29`, `rm2CamIc_9 + rm2CamIc_10 > 0` and `rm2CamIc_1 > 0`. Self-test: v155 layout, hold
 max with a jump, lerp-time slot, NaN and > 10 s ignored.
+
+### 11.7 Smoke findings: steer argument order and the SACS hold (2026-11-02, ts3native 0.36.164, counters v157; written while a timing queue ran: NOT compiled, NOT run)
+
+The unseenrm5 Mode 2 smoke (`probe-out/queue/unseen-root-motion-2026-11-02-bp-urm2-smoke-native.json`, "after") had `rm2Elig` 0:
+`rm2Why_6` (SACS) caught 9560 decisions, every unseen root-motion Sim past the camera / visibility / margin / parent tests. And
+`rm2QuatBad` == `rm2RouteRecs` (284640): every recorded steering write failed the unit-quaternion check.
+
+**Steer argument order [verified Steam 1.67 disassembly, I-420-17].** `0x954580(self; arg1, arg2)` copies `[arg2]` to a local +0 and
+`[arg1]` to +0x10 and passes the local to `0x959720` -> `0x959670`. That compares local +0 with the transform's +0x10 on all four lanes
+(`movmskps` == 0xF: a quaternion) and local +0x10 with +0x20 on three lanes (`and edx, 7`: a position), then stores both. So arg1 = position,
+arg2 = rotation. `Rm2SteerThunk` / `Rm2SteerFn` now take (p, q), record them in `Rm2Route.p` / `.q` and call EA's in the same order; Place
+replays (p, q). Self-test: a synthetic write (p = (10, 20, 30), q = 90 deg about z) leaves `rm2QuatBad` unchanged and reaches the fake
+original as (p, q); swapped arguments count one bad.
+
+**SACS component [verified layout, meaning I-419-1 / I-420-23].** `[0x11E90F0]` +8 / +0xC is `mDrivers`: refcounted SACS state-machine
+drivers (+4 refcount; `0x94E9C0` updates each with `0x804580`, `0x94E940` drops finished ones with `0x8006F0`). Each driver keeps its actor
+slots at +0x10 / +0x14 as {name hash, slot*} pairs (`0x8040B0`, `0x800470`, `0x800740`); slot +8 is the actor holder and holder +0x10 / +0x14
+the bound object id (`SACS_SetActorImpl 0x767890` -> `0x804110` -> `0x581F70` writes `[obj+8]` / `[obj+0xC]`; `0x581560` reads it back to the
+object). A Sim is in a driver whenever script runs a state machine on it, so "vector non-empty" held every Sim.
+
+**New test** (`Rm2SacsHold`, ini `[UnseenRootMotion] SacsHold=`): 2 (default) = exact while one driver binds 2+ actors (the Sim plus an
+object, prop or other Sim); 1 = the old test (any driver); 0 = off. Loops are capped at 64 drivers / 64 slots; a fault counts `rm2Faults`
+and holds exact. Counters v157 (+0x5A98): `rm2SacsHold` (ini value in force), `rm2SacsDrv[4]` (decisions at the SACS test by driver count
+0 / 1 / 2 / 3+), `rm2SacsAct[5]` (by the most bound actors in one driver 0 / 1 / 2 / 3 / 4+), counted in every SacsHold mode.
+
+**Queue** (`unseen-root-motion.json`): every Mode 2 job sets `SacsHold=2` and `report` [`rm2Why_`, `rm2CamIc_`, `rm2Quat`, `rm2Sacs`], so an
+early-gate FAIL line names the non-zero reason counters (queue.ts `reportCounters`). `bp-urm2-smoke-sacs0` = the smoke with `SacsHold=0`
+(correctness only, `minCounters` 157, gate `rm2Why_6` <= 0) for the comparison. Read the histograms first: if `rm2SacsAct_2+` covers almost
+every decision, the 2-actor test is as useless as the old one (I-419-1 refutes) and the next step is to name the driver's state machine.
