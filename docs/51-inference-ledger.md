@@ -5468,6 +5468,13 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-909-1 | 511 §1 | UpdateJazzParameter throws NullReferenceException for a Sim with no posture | IL: the posture half has no check; the report's exception | `jazz-param-check` off arm | expect thrown passes | no exception with the posture away | verified: `jazz-param-check` run 1 PASS (2026-11-01, docs/511 §4) |
 | I-909-2 | 511 §2 | Catching it changes nothing else: the interaction half already ran | IL order of the two halves | `jazz-param-check` on arm | expect caught and expect control pass | either throws | verified: `jazz-param-check` run 1 PASS (2026-11-01, docs/511 §4) |
 
+## 910. A deferred age-up aborted while the Sim is instantiated, `ageupabort` (2026-11-01, docs/512; static + self-test)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-910-1 | 512 §1 | AbortSimBuilderTask during PreInstantiateSim's wait makes the wait throw NullReferenceException, and Instantiate creates no Sim | IL of PreInstantiateSim, AbortSimBuilderTask and Instantiate; the report's exception | `age-up-abort-check` off arm | expect thrown passes | the method returns or another exception comes out | verified: `age-up-abort-check` run 1 PASS (2026-11-01, docs/512 §4) |
+| I-910-2 | 512 §2 | Catching it leaves the age and the outfit key unchanged and the age-up deferred | IL order: the flag, the key and the age are set only after the wait | `age-up-abort-check` on arm | expect caught passes | throws | verified for the age and the outfit key (run 1, docs/512 §4); the deferred flag is not observed (the arm restores it) |
+
 ## 911. A service car with no car routing component drives to a lot, `carnoroute` (2026-11-01, docs/513; static + self-test)
 
 | ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
