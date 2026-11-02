@@ -531,36 +531,59 @@ namespace Ts3Fixes
             UcEnd(kUcFar, t);
             return r;
         }
+        // docs/227 probe run 2 (bp-uc-probe): 3.55 us a call. Now squared distances in plain floats (Vector3 operator- and
+        // Length() are calls, Length a double sqrt), the tick test inline (RefreshViewers only on a new tick), and a per-tick
+        // answer cache by the exact position (the answer only depends on the point and this tick's viewers: same answer, up to
+        // float rounding exactly at the 80 m / reach edge). Broadcasters, lots and doors ask the same points many times a tick.
         static bool FarFromViewersBody(Sims3.SimIFace.Vector3 p)
         {
-            RefreshViewers();
-            if ((p - sCamTarget).Length() < sReach || (p - sCamPos).Length() < sReach) return false;
+            long now = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
+            if (now != sViewTick) RefreshViewers(now);
+            bool r;
+            uint bx = Bits(p.x), by = Bits(p.y), bz = Bits(p.z);
+            if (sFarCache.Get(now, bx, by, bz, 0, out r)) return r;
+            r = FarCompute(p.x, p.y, p.z);
+            sFarCache.Put(now, bx, by, bz, 0, r);
+            return r;
+        }
+        static bool FarCompute(float x, float y, float z)
+        {
+            float dx = x - sCamTarget.x, dy = y - sCamTarget.y, dz = z - sCamTarget.z;
+            if (dx * dx + dy * dy + dz * dz < sReach2) return false;
+            dx = x - sCamPos.x; dy = y - sCamPos.y; dz = z - sCamPos.z;
+            if (dx * dx + dy * dy + dz * dz < sReach2) return false;
+            const float kMin2 = kShortcutMinDistance * kShortcutMinDistance;
             for (int i = 0; i < sViewerCount; i++)
-                if ((p - sViewers[i]).Length() < kShortcutMinDistance) return false;
+            {
+                dx = x - sViewers[i].x; dy = y - sViewers[i].y; dz = z - sViewers[i].z;
+                if (dx * dx + dy * dy + dz * dz < kMin2) return false;
+            }
             return true;
         }
+        static readonly UcPosCache sFarCache = new UcPosCache();
 
         // Camera and active-household positions, read once per sim tick (the broadcaster hook alone asks ~800 times/s).
         static long sViewTick = -1;
         static Sims3.SimIFace.Vector3 sCamTarget, sCamPos;
-        static float sReach;
+        static float sReach, sReach2;
         static Sims3.SimIFace.Vector3[] sViewers = new Sims3.SimIFace.Vector3[16];
         static int sViewerCount;
-        static void RefreshViewers()
+        // the caller tests the tick (probe run 2: 1373 calls/s at 0.77 us, almost all the same-tick early return plus the probe
+        // pair around it); the refresh site now times only the real reads
+        static void RefreshViewers(long now)
         {
             long t = UcBegin(kUcRefresh, 0);  // docs/227 probe
-            RefreshViewersBody();
+            RefreshViewersBody(now);
             UcEnd(kUcRefresh, t);
         }
-        static void RefreshViewersBody()
+        static void RefreshViewersBody(long now)
         {
-            long now = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
-            if (now == sViewTick) return;
             sViewTick = now;
             UcCount(kUcViewRead);
             sCamTarget = CameraController.GetTarget();
             sCamPos = CameraController.GetPosition();
             sReach = Math.Max(kShortcutMinDistance, 2f * Math.Abs(sCamPos.y - sCamTarget.y));
+            sReach2 = sReach * sReach;
             sViewerCount = 0;
             if (Household.ActiveHousehold == null) return;
             foreach (Sims3.Gameplay.Actors.Sim s in Household.ActiveHousehold.AllActors)

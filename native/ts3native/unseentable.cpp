@@ -159,13 +159,24 @@ static int __cdecl UtbIcFetch(void* ids, void* bits) {
     return n;
 }
 
-// viewer channel code 25: 1 = the ICs are registered (ts3fixes may call Fetch); 26: 1 = Check is on (ts3fixes compares too)
+// UnseenTableNative::PosUnseen(float[] q), q = x, y, z, radius (MonoArray: max_length +8, elements +16): unseenfb.cpp's camera
+// query in one call instead of the four viewer-channel codes 3-6 (ts3fixes UfPosUnseen, docs/227 probe run 2: 1379 calls/s);
+// the same answer as code 6 after 3-5 (1 = unseen for sure, 0 = seen or unknown). Codes 3-6 stay for older ts3fixes.
+static int __cdecl UtbIcPosUnseen(void* q) {
+    if (!q || *(const LONG*)((const u8*)q + 8) < 4) return 0;
+    const float* f = (const float*)((const u8*)q + 16);
+    if (!(f[3] >= 0.0f && f[3] < 1000.0f)) return 0;  // as code 6, also NaN
+    return UfSphereUnseen(f);
+}
+
+// viewer channel code 25: 1 = the ICs are registered (ts3fixes may call Fetch and PosUnseen); 26: 1 = Check is on (ts3fixes compares too)
 static u8 UtbReadyMsg(DWORD code) { return code == 26 ? (ts3native_counters.utbCheck ? 1 : 0) : g_utbIcOk ? 1 : 0; }
 
 static void __cdecl UtbPump() {
     g_utbTid = GetCurrentThreadId();
     if (!g_utbIcOk && g_asAddIc) {  // first pump: Mono is up (as AsSimEnter's registration at the first Simulate)
         g_asAddIc("Ts3Fixes.UnseenTableNative::Fetch", (const void*)UtbIcFetch);
+        g_asAddIc("Ts3Fixes.UnseenTableNative::PosUnseen", (const void*)UtbIcPosUnseen);
         g_utbIcOk = true;
         ts3native_counters.utbReady |= 2;
     }

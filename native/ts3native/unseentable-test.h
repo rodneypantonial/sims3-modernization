@@ -1,7 +1,8 @@
 // TestUnseenTable ([UnseenTable], unseentable.cpp, docs/227 §6). Included by selftest.cpp after unseenanim-test.h (uses
 // unseen-test.h's fakes). Fakes only; no game code runs. Checks: one build per tick from a fake agent list (duplicate owner
 // once), UnObjClass answers from the table (class, kind, position, parent), a miss and mode 0 run the old rule, Check counts
-// a stale row as an unsafe mismatch, the next tick rebuilds, Fetch returns the rows sorted by id with the documented bits.
+// a stale row as an unsafe mismatch, the next tick rebuilds, Fetch returns the rows sorted by id with the documented bits,
+// PosUnseen answers as viewer codes 3-6.
 static void TestUnseenTable() {
     Ts3nCounters& k = ts3native_counters;
     static_assert(offsetof(Ts3nCounters, utbReady) == 0x5690 && offsetof(Ts3nCounters, utbListCap) == 0x56CC &&
@@ -94,6 +95,26 @@ static void TestUnseenTable() {
     const LONG faults0 = k.utbFaults;
     assert(UnObjClass(&simV, &kind) == 0 && k.utbFaults == faults0 + 1 && k.utbRows == 0);
     assert(UtbReadyMsg(26) == 1);
+    // PosUnseen: the same answer as viewer codes 3-6 (UfCamMsg), in one call; short array or bad radius = seen
+    {
+        g_unFakeCam[0][0] = 0, g_unFakeCam[0][1] = 30, g_unFakeCam[0][2] = 0;
+        memset(g_unFakeCam[1], 0, 12);
+        g_unCam.ok = false;
+        auto F = [](float f) { DWORD d; memcpy(&d, &f, 4); return d; };
+        __declspec(align(16)) static struct { void* vt; void* sync; LONG max; LONG pad; float v[4]; } q;
+        const float cases[][4] = {{200, 0, 0, 3}, {5, 0, 300, 3}, {60, 0, 0, 3}, {200, 0, 0, 150}, {200, 0, 0, -1}};
+        int ones = 0;
+        for (const auto& c : cases) {
+            UfCamMsg(F(c[0]), 0x83030000), UfCamMsg(F(c[1]), 0x83040000), UfCamMsg(F(c[2]), 0x83050000);
+            const int old = UfCamMsg(F(c[3]), 0x83060000);
+            q.max = 4, memcpy(q.v, c, 16);
+            assert(UtbIcPosUnseen(&q) == old);
+            ones += old;
+        }
+        assert(ones == 1);  // only the first case is unseen
+        q.max = 3, q.v[0] = 200, q.v[1] = 0, q.v[2] = 0, q.v[3] = 3;
+        assert(UtbIcPosUnseen(&q) == 0 && UtbIcPosUnseen(NULL) == 0);
+    }
 
     g_utbClass = NULL, g_utbTid = 0, g_utbBuilt = 0, g_utbN = 0, g_utbGen++;
     g_unLocoSys = sysSave;

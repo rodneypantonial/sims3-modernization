@@ -56,3 +56,14 @@ From `node tools/harness/unseen-cost-report.ts unseen-cost-probe-<date>-<job>` o
 
 **Queue `tools/harness/queues/unseen-table.json`:** smoke, `bp-utb-check` (snap-back repro) and `ip-utb-check` (Check=1, all Sim consumers on), then 4 in-load A/Bs (`--ab unseentable`, probe on in both arms). Stop rule: unsafe mismatches >= 0.1% or `utbMiss` >= 20% of native asks.
 
+
+## 7. Probe run 2 and cheap cuts (2026-11-02, branch `feature/unseen-table`, not built)
+
+**Run 2 [measured, `unseen-cost-probe-2026-11-02-bp-uc-probe`, all unseen consumers on]:** script 9.7 ms/s, native 0.47. Per site (ms/s incl. nested, calls/s, mean us): `FarFromViewers` 4.88 (1373, 3.55; 849/s top level, mostly broadcasters, lots, doors), `RefreshViewers` 1.05 (1373, 0.77, one real read per tick), `UfWhy` 4.26 (134, 31.7), `UfLotSeen` 2.94 (194, 15.2), `UfPosUnseen` 2.09 (347, 6.0, 4 `UfCamAsk` each = 1379/s), `TownieUnseen` 1.71, gate 1.48 (677, 2.18), `UfGoalUnseen` 1.30 (63, 20.7).
+
+**Cuts (expected savings inferred; the next probe run shows the real per-site cost, every probe site kept):**
+- `FarFromViewers`: squared distances in plain floats (no `Vector3` operator calls, no double sqrt), `sReach²` per tick, the tick test inline so `RefreshViewers` (and its probe pair) runs once per tick, and a per-tick answer cache by the exact point (`UcPosCache`, 256 direct-mapped slots). Same answer (the point and this tick's viewers decide it), up to float rounding exactly at the edge. Plain, no switch.
+- `UfPosUnseen`: one `UnseenTableNative.PosUnseen(float[4])` IC (unseentable.cpp, registered with `Fetch`, same answer as viewer codes 3-6, selftest in `TestUnseenTable`) instead of four `UfCamAsk`; no `[UnseenTable]` or an older ts3native = the four calls. Codes 3-6 stay.
+- Switch `unseenposcache` (default on; off = old code), because ts3native's camera can refresh within a tick: per-tick answer caches of `UfPosUnseen` (point + radius) and `UfGoalUnseen` (goal), and `UfLotSeen`'s lot shape (centre with its terrain-height IC, bounding radius) kept per lot while its four corners stay put (cleared per world load; a build-mode terraform under the centre keeps the old height).
+- `UfWhy`: the interaction target Sim reads its table row (as the Sim itself since §6) instead of `IsObjectOnScreen` + `UfPosUnseen`; no row = old tests, Check compares.
+- Left: `UfHeld` (posture chain, 4 `Satisfaction` calls per posture; no cheaper equal answer), `TownieUnseen` and the gate (already on the table since §6).

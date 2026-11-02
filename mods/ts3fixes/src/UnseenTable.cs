@@ -11,6 +11,8 @@ namespace Ts3Fixes
     {
         // the table's rows sorted by object id: ids[i] and bits[i] (unseentable.cpp UTB_*); -1 = no table (switch off)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Fetch(ulong[] ids, int[] bits);
+        // unseenfb.cpp's camera query in one call (q = x, y, z, radius): the answer of viewer codes 3-6 (1 = unseen for sure)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PosUnseen(float[] q);
     }
 
     // The central per-tick unseen table, script side (docs/227 §6): one Fetch per sim tick, and the Sim checks (SimUnseen,
@@ -32,7 +34,42 @@ namespace Ts3Fixes
         static int sUtbState;         // 0 = not asked since the world load, 1 = ICs ready, -1 = none this load
         static bool sUtbCheck;
 
-        internal static void UtbWorldLoad() { sUtbState = 0; sUtbTick = long.MinValue; sUtbN = -1; }
+        internal static void UtbWorldLoad() { sUtbState = 0; sUtbTick = long.MinValue; sUtbN = -1; sUtbPosIc = 0; sUfLotGeo.Clear(); }
+
+        // ts3native's ICs are registered (code 25), asked once per world load
+        static bool UtbIcReady()
+        {
+            if (sUtbState == 0)
+            {
+                sUtbState = ViewerSend(25, 0) ? 1 : -1;
+                sUtbCheck = sUtbState == 1 && ViewerSend(26, 0);
+            }
+            return sUtbState == 1;
+        }
+
+        // UfPosUnseen's camera query: one PosUnseen IC instead of four UfCamAsk (codes 3-6), same answer. 0 / 1, or -1 = no IC
+        // (no [UnseenTable], or an older ts3native that registers Fetch only: then the old four calls for the rest of the load)
+        static readonly float[] sUtbQ = new float[4];
+        static int sUtbPosIc;  // 0 = untried this load, 1 = works, -1 = missing
+        static int UtbPosUnseen(float x, float y, float z, float r)
+        {
+            if (sUtbPosIc < 0 || !UtbIcReady()) return -1;
+            sUtbQ[0] = x; sUtbQ[1] = y; sUtbQ[2] = z; sUtbQ[3] = r;
+            try { int a = UtbPosIcCall(sUtbQ); sUtbPosIc = 1; return a != 0 ? 1 : 0; }
+            catch (Exception) { sUtbPosIc = -1; return -1; }
+        }
+        // own method: a missing IC throws when this one is compiled, so the caller can catch it
+        [MethodImpl(MethodImplOptions.NoInlining)] static int UtbPosIcCall(float[] q) { return UnseenTableNative.PosUnseen(q); }
+
+        // switch for the per-tick answer caches that can differ from the old code within one tick (UfPosUnseen, UfGoalUnseen:
+        // ts3native's camera may refresh mid-tick; UfLotSeen's lot shapes); read once per tick. "unseenposcache" off = old code
+        static long sUpcTick = long.MinValue;
+        static bool sUpcOn;
+        static bool UpcOn(long now)
+        {
+            if (now != sUpcTick) { sUpcTick = now; sUpcOn = ShortcutOn("unseenposcache"); }
+            return sUpcOn;
+        }
 
         static bool UtbFetch()
         {
@@ -40,12 +77,7 @@ namespace Ts3Fixes
             if (now == sUtbTick) return sUtbN >= 0;
             sUtbTick = now;
             sUtbN = -1;
-            if (sUtbState == 0)
-            {
-                sUtbState = ViewerSend(25, 0) ? 1 : -1;
-                sUtbCheck = sUtbState == 1 && ViewerSend(26, 0);
-            }
-            if (sUtbState != 1) return false;
+            if (!UtbIcReady()) return false;
             try { sUtbN = UnseenTableNative.Fetch(sUtbIds, sUtbBits); }
             catch (Exception) { sUtbState = -1; return false; }
             if (sUtbN >= 0) PatchCounters()[kUtbTicks]++;
@@ -73,6 +105,34 @@ namespace Ts3Fixes
             c[kUtbCompared]++;
             if (table != old) c[table ? kUtbMisUnsafe : kUtbMisSafe]++;
             return table;
+        }
+    }
+
+    // docs/227: per-tick answers of a position test, direct-mapped by the exact float bits (a hit = the same x, y, z, r this
+    // tick; another point in the slot is a miss and overwrites it). Entries carry their tick, so a new tick empties it.
+    sealed class UcPosCache
+    {
+        const int kN = 256;
+        readonly long[] mTick = new long[kN];
+        readonly uint[] mKey = new uint[kN * 4];
+        readonly bool[] mVal = new bool[kN];
+        int mAt;
+
+        public UcPosCache() { for (int i = 0; i < kN; i++) mTick[i] = long.MinValue; }
+
+        public bool Get(long now, uint x, uint y, uint z, uint r, out bool v)
+        {
+            int i = mAt = (int)(unchecked(x * 73856093u ^ y * 19349663u ^ z * 83492791u ^ r * 2654435761u) >> 24);
+            int k = i * 4;
+            v = mVal[i];
+            return mTick[i] == now && mKey[k] == x && mKey[k + 1] == y && mKey[k + 2] == z && mKey[k + 3] == r;
+        }
+
+        // right after a Get miss with the same key
+        public void Put(long now, uint x, uint y, uint z, uint r, bool v)
+        {
+            int i = mAt, k = i * 4;
+            mTick[i] = now; mKey[k] = x; mKey[k + 1] = y; mKey[k + 2] = z; mKey[k + 3] = r; mVal[i] = v;
         }
     }
 }
