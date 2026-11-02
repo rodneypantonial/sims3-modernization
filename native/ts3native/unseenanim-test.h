@@ -2,11 +2,111 @@
 // Fakes only; no game code runs. Checks: objects and visible Sims run every pass; an unseen Sim runs every Every-th pass
 // with the summed dt (no time lost); snap-back on visible with the owed time; holds (parented, near a visible Sim, near a
 // household viewer, no household table, debt cap); switch off flushes the debt; a reused actor address drops the old debt.
+// Objects (TestUnseenAnimObjects): unseen object skips with time kept, snap-back, SACS / agent / no list / parent holds,
+// ObjRadiusM sphere, switch-off flush, histogram freeze, off = pass-through.
 // UnFakeObj (unseen-test.h): +0 pos, sim flag, +0x30 parent; the owner id at +8/+0xC overlaps pos[2], pos[3]
 static float g_aaFakeDt[16];
 static int g_aaFakeN;
 static void __fastcall AaFakePose(void*, void*, float dt) { if (g_aaFakeN < 16) g_aaFakeDt[g_aaFakeN] = dt; g_aaFakeN++; }
 static void __fastcall AaFakePass(void*, void*, float) {}
+
+// Objects (docs/144 §3.6): an owner with SACS bit kAoBitSacs gets a non-empty state-machine vector when it is
+// g_aoFakeSacsOwner; the frustum fake here honours the sphere radius (ObjRadiusM test); one fake locomotion agent.
+static const DWORD kAoBitSacs = 0x40;
+static void* g_aoFakeSacsOwner;
+static void* g_aoFakeSacs[4] = {NULL, NULL, &g_aoFakeSacs[0], &g_aoFakeSacs[1]};  // +8 begin != +0xC end
+static void* g_aoFakeSacsEmpty[4];
+static void* __fastcall AoFakeComp(void* obj, void* edx, DWORD bit) {
+    if (bit == kAoBitSacs) return obj == g_aoFakeSacsOwner ? (void*)g_aoFakeSacs : (void*)g_aoFakeSacsEmpty;
+    return UnFakeComp(obj, edx, bit);
+}
+static u8 __fastcall AoFakeIn(const void*, void*, const float* s) { return s[0] - s[3] < 10 && s[0] + s[3] > -10; }
+
+// called from TestUnseenAnim with its fakes in place (camera at (0,30,0), fresh far household table, aaMode 1)
+static void TestUnseenAnimObjects() {
+    Ts3nCounters& k = ts3native_counters;
+    u8* const* sysSave = g_unLocoSys;
+    const DWORD* sacsSave = g_aaBitSacs;
+    const UnInFrustumFn inSave = g_unInFrustum;
+    static u8 aoSys[0x48], aoAgent[0x48];
+    static u8* aoSysPtr;
+    aoSysPtr = aoSys;
+    auto agents = [&](void* owner) {
+        if (owner) *(void**)(aoAgent + 4) = owner, *(u8**)(aoAgent + 0x40) = aoSys + 0x40, *(u8**)(aoSys + 0x40) = aoAgent + 0x40;
+        else *(u8**)(aoSys + 0x40) = aoSys + 0x40;
+    };
+    g_unLocoSys = &aoSysPtr, g_aaBitSacs = &kAoBitSacs, g_unComp = AoFakeComp, g_unInFrustum = AoFakeIn;
+    agents(NULL);
+    memset(g_aaSlot, 0, sizeof g_aaSlot), memset(g_aaVis, 0, sizeof g_aaVis), memset(g_aoVt, 0, sizeof g_aoVt);
+    g_aoOn = g_aoStats = true, g_aoEvery = 4, g_aoUseM = 8, g_aoRadius = 5, g_aoFreezeAt = 32, g_aoAsks = g_aoPre = 0;
+    g_aaCapPasses = 0, k.aoMode = 1, k.aoFrozen = 0;
+    memset(k.aoBktVt, 0, sizeof k.aoBktVt);
+    __declspec(align(16)) static UnFakeObj fountain = {{500, 0, 300, 1}, false}, big = {{14, 0, 200, 1}, false},
+                                         walker = {{503, 0, 302, 1}, true};
+    static u8 aFtn[0x30], aBig[0x30];
+    *(void**)(aFtn + 4) = &fountain, *(void**)(aBig + 4) = &big;
+    const float dt = 0.02f;
+    AaSlot* s = &g_aaSlot[((uintptr_t)aFtn >> 4) & (AA_SLOTS - 1)];
+    auto pass = [&](void* actor) { AaPassThunk(NULL, NULL, dt); g_aaFakeN = 0; AaPoseThunk(actor, NULL, dt); return g_aaFakeN; };
+    auto runs8 = [&](void* actor) { int r = 0; for (int i = 0; i < 8; i++) r += pass(actor); return r; };
+    // an unseen object with nothing near: 2 runs in 8 passes, no time lost
+    float ran = 0;
+    int runs = 0;
+    for (int i = 0; i < 8; i++) { if (pass(aFtn)) runs++, ran += g_aaFakeDt[0]; }
+    assert(runs == 2 && k.aoSkipped >= 6 && ran + s->owed > 8 * dt - 1e-5f && ran + s->owed < 8 * dt + 1e-5f);
+    // seen again: runs this pass with what it owes
+    while (s->owed == 0) pass(aFtn);
+    float owed = s->owed;
+    const LONG snap0 = k.aoSnap;
+    fountain.pos[0] = 5;
+    assert(pass(aFtn) == 1 && g_aaFakeDt[0] > owed + dt - 1e-5f && k.aoSnap == snap0 + 1 && s->owed == 0);
+    fountain.pos[0] = 500;
+    // holds, every pass: in a SACS state machine, a Sim agent within UseM, the owner is an agent, no agent list, parented
+    g_aoFakeSacsOwner = &fountain;
+    LONG h0 = k.aoHold[AOH_SACS];
+    assert(runs8(aFtn) == 8 && k.aoHold[AOH_SACS] == h0 + 8);
+    g_aoFakeSacsOwner = NULL;
+    agents(&walker);
+    h0 = k.aoHold[AOH_AGENT];
+    assert(runs8(aFtn) == 8 && k.aoHold[AOH_AGENT] == h0 + 8);
+    agents(&fountain);
+    assert(runs8(aFtn) == 8 && k.aoHold[AOH_AGENT] == h0 + 16);
+    walker.pos[0] = 520;  // 20 m away (outside UseM and the cell window): skips again, counted in aoNear
+    agents(&walker);
+    LONG n0 = k.aoNear[0] + k.aoNear[1];
+    assert(runs8(aFtn) == 2 && k.aoNear[0] + k.aoNear[1] > n0);
+    aoSysPtr = NULL;
+    const LONG wf0 = k.aoWalkFail;
+    assert(runs8(aFtn) == 8 && k.aoWalkFail == wf0 + 8);
+    aoSysPtr = aoSys;
+    static u8 parent[4];
+    fountain.parent = parent;
+    h0 = k.aoHold[AOH_PARENT];
+    assert(runs8(aFtn) == 8 && k.aoHold[AOH_PARENT] == h0 + 8);
+    fountain.parent = NULL;
+    // a big model 200 m away whose origin is off screen but whose ObjRadiusM sphere is on screen: seen, never skipped
+    const LONG sk0 = k.aoSkipped;
+    assert(runs8(aBig) == 8 && k.aoSkipped == sk0);
+    // switch off: the owed time runs at the next call, then every pass
+    while (s->owed == 0) pass(aFtn);
+    owed = s->owed;
+    k.aoMode = 0;
+    const LONG off0 = k.aoFlushOff;
+    assert(pass(aFtn) == 1 && g_aaFakeDt[0] > owed + dt - 1e-5f && k.aoFlushOff == off0 + 1 && runs8(aFtn) == 8);
+    // histogram: buckets fixed after 32 asks (the fake owner's "vtable" is its x float), kinds and buckets sampled
+    LONG kn = 0, bn = 0;
+    for (int i = 0; i < 10; i++) kn += k.aoKindN[i / 2][i % 2];
+    for (int i = 0; i < 9; i++) bn += k.aoBktN[i];
+    assert(k.aoFrozen >= 32 && k.aoBktVt[0] != 0 && kn > 0 && bn > 0 && k.aoKindN[AOK_PLAIN][1] > 0);
+    // Objects and ObjStats off: plain pass-through
+    g_aoOn = g_aoStats = false;
+    const LONG skip1 = k.aoSkipped, n2 = k.aaN[2];
+    assert(runs8(aFtn) == 8 && k.aoSkipped == skip1 && k.aaN[2] == n2 + 8);
+
+    k.aoMode = 0, g_aoFreezeAt = 65536, g_aoAsks = g_aoPre = 0;
+    memset(g_aoVt, 0, sizeof g_aoVt);
+    g_unLocoSys = sysSave, g_aaBitSacs = sacsSave, g_unInFrustum = inSave, g_unComp = UnFakeComp;
+}
 
 static void TestUnseenAnim() {
     Ts3nCounters& k = ts3native_counters;
@@ -123,6 +223,7 @@ static void TestUnseenAnim() {
     AaPoseThunk(aFar, NULL, dt);
     assert(g_aaFakeN == 0 ? s->owed > dt - 1e-5f && s->owed < dt + 1e-5f : g_aaFakeDt[0] == dt);
     assert(k.aaPasses > 0 && k.aaN[0] > 0 && k.aaN[1] > 0 && k.aaN[2] > 0);
+    TestUnseenAnimObjects();
 
     memset(g_aaSlot, 0, sizeof g_aaSlot);
     memset(g_aaVis, 0, sizeof g_aaVis);

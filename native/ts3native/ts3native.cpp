@@ -13,7 +13,7 @@
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 #include <psapi.h>  // K32GetMappedFileNameW (XcptOtherModule)
 
-#define TS3NATIVE_VERSION "0.36.155"
+#define TS3NATIVE_VERSION "0.36.156"
 
 typedef unsigned char u8;
 
@@ -2348,8 +2348,29 @@ struct Ts3nCounters {
     LONG utbFetchOff;                  // +0x56C4, fetches refused (mode 0, not the sim thread)
     LONG utbFaults;                    // +0x56C8, table builds that faulted (table left empty: every ask uses the old rule)
     LONG utbListCap;                   // +0x56CC, builds that stopped at the row cap (1024)
+    // v150 (0.36.156, docs/144 §3.6, unseenanim.cpp): [UnseenAnim] Objects / ObjStats, non-Sim pose calls at 0x571C3C;
+    // kinds 0 no transform, 1 locomotion agent, 2 parented, 3 in a SACS state machine, 4 plain; sampled = 1 ask in 16
+    LONG aoReady;                      // +0x56D0, bit 0 = Objects=1 (gate built), bit 1 = ObjStats=1 (histogram)
+    volatile LONG aoMode;              // +0x56D4, switch (--ab unseenobj): 1 = unseen non-Sim actors skip ObjEvery-1 of ObjEvery calls
+    LONG aoFrozen;                     // +0x56D8, asks when the 8 vtable buckets were fixed (0 = not yet)
+    LONG aoKindN[5][2];                // +0x56DC, sampled asks per kind: seen, unseen
+    LONG aoKindUs[5];                  // +0x5704, their pose time, us (0 for a skipped call)
+    LONG aoBktVt[8];                   // +0x5718, owner vtable of each bucket (top 8 by asks at the freeze)
+    LONG aoBktN[9];                    // +0x5738, asks per bucket after the freeze (all asks), [8] = other
+    LONG aoBktS[9][2];                 // +0x575C, sampled asks per bucket: seen, unseen
+    LONG aoBktUs[9];                   // +0x57A4, their pose time, us
+    LONG aoBktSacs[9];                 // +0x57C8, sampled asks whose owner is in a SACS state machine
+    LONG aoSkipped;                    // +0x57EC, non-Sim pose calls skipped (dt owed)
+    LONG aoOwedRuns;                   // +0x57F0, runs with owed time (ObjEvery-th pass or a hold)
+    LONG aoSnap;                       // +0x57F4, runs with owed time because the object was seen again
+    LONG aoFlushOff;                   // +0x57F8, owed time run because the switch was off
+    LONG aoHold[8];                    // +0x57FC, unseen runs held: parented, SACS, agent (self, within UseM, no list), near visible Sim, household, slot, cap, unclassified
+    LONG aoNear[2];                    // +0x581C, skip candidates: nearest agent within the 3x3 UseM cell window (UseM-2 UseM), none there
+    LONG aoDebtMaxUs;                  // +0x5824, largest owed game time, us
+    LONG aoAgents;                     // +0x5828, agents in the last pass's grid
+    LONG aoWalkFail;                   // +0x582C, agent walks that faulted, hit the cap or had no list (every object held that pass)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {149,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {150,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -4636,8 +4657,11 @@ static_assert(offsetof(Ts3nCounters, aaReady) == 0x5590 && offsetof(Ts3nCounters
 static_assert(offsetof(Ts3nCounters, ucReady) == 0x55F0 && offsetof(Ts3nCounters, ucAsks) == 0x5674 && offsetof(Ts3nCounters, ucFloorNs) == 0x568C &&
               offsetof(Ts3nCounters, utbFaults) == 0x56C8, "v148 layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, utbReady) == 0x5690 && offsetof(Ts3nCounters, utbMode) == 0x5694 &&
-              offsetof(Ts3nCounters, utbMisUnsafe) == 0x56B4 && offsetof(Ts3nCounters, utbListCap) == 0x56CC &&
-              sizeof(Ts3nCounters) == 5556 * 4, "v149 layout (docs/registry.md)");
+              offsetof(Ts3nCounters, utbMisUnsafe) == 0x56B4 && offsetof(Ts3nCounters, utbListCap) == 0x56CC,
+              "v149 layout (docs/registry.md)");
+static_assert(offsetof(Ts3nCounters, aoReady) == 0x56D0 && offsetof(Ts3nCounters, aoKindN) == 0x56DC &&
+              offsetof(Ts3nCounters, aoBktVt) == 0x5718 && offsetof(Ts3nCounters, aoHold) == 0x57FC &&
+              offsetof(Ts3nCounters, aoWalkFail) == 0x582C && sizeof(Ts3nCounters) == 5644 * 4, "v150 layout (docs/registry.md)");
 #include "autshadow.cpp"
 #include "gcroots.cpp"  // docs/67 §22.4: Crash S task-rooting line + [GcRootCheck] (after autshadow.cpp: autledger's g_lgCtx; memexp.cpp: g_mx)
 #include "snap.cpp"

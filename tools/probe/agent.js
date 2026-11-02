@@ -1623,6 +1623,12 @@ rpc.exports = {
       // v149 [UnseenTable] (docs/227 §6, unseentable.cpp)
       if (c.readS32() >= 149) f.push('utbReady', 'utbMode', 'utbCheck', 'utbBuilds', 'utbBuildUs', 'utbRows', 'utbRowsMax', 'utbHits',
         'utbMiss', 'utbMisUnsafe', 'utbMisSafe', 'utbFetches', 'utbFetchRows', 'utbFetchOff', 'utbFaults', 'utbListCap');
+      // v150 [UnseenAnim] Objects / ObjStats (docs/144 §3.6, unseenanim.cpp); aoKindN_<kind>_<unseen>, aoBktS_<bucket>_<unseen>;
+      // kinds 0 no transform, 1 agent, 2 parented, 3 SACS, 4 plain; bucket 8 = other; aoHold: parent, sacs, agent, nearVis,
+      // viewer, slot, cap, noClass
+      if (c.readS32() >= 150) f.push('aoReady', 'aoMode', 'aoFrozen', ...n('aoKindN', 10, 2), ...n('aoKindUs', 5), ...n('aoBktVt', 8),
+        ...n('aoBktN', 9), ...n('aoBktS', 18, 2), ...n('aoBktUs', 9), ...n('aoBktSacs', 9), 'aoSkipped', 'aoOwedRuns', 'aoSnap', 'aoFlushOff',
+        ...n('aoHold', 8), ...n('aoNear', 2), 'aoDebtMaxUs', 'aoAgents', 'aoWalkFail');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
