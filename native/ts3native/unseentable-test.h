@@ -1,0 +1,106 @@
+// TestUnseenTable ([UnseenTable], unseentable.cpp, docs/227 §6). Included by selftest.cpp after unseenanim-test.h (uses
+// unseen-test.h's fakes). Fakes only; no game code runs. Checks: one build per tick from a fake agent list (duplicate owner
+// once), UnObjClass answers from the table (class, kind, position, parent), a miss and mode 0 run the old rule, Check counts
+// a stale row as an unsafe mismatch, the next tick rebuilds, Fetch returns the rows sorted by id with the documented bits.
+static void TestUnseenTable() {
+    Ts3nCounters& k = ts3native_counters;
+    static_assert(offsetof(Ts3nCounters, utbReady) == 0x5690 && offsetof(Ts3nCounters, utbListCap) == 0x56CC &&
+                  sizeof(Ts3nCounters) == 5556 * 4, "counters v149 layout (docs/registry.md)");
+    static Ts3nCounters saved;
+    memcpy(&saved, &k, sizeof(k));
+    const UnCompFn compSave = g_unComp;
+    const UnPosFn posSave = g_unPos;
+    const UnFrustumFn frSave = g_unFrustum;
+    const UnInFrustumFn inSave = g_unInFrustum;
+    const UnCamFn cpSave = g_unCamPos, ctSave = g_unCamTgt;
+    const DWORD *btSave = g_unBitTransform, *bsSave = g_unBitSim;
+    u8* const* sysSave = g_unLocoSys;
+    const auto viewSave = g_utView;
+    const bool ucSave = g_ucOn;
+    g_ucOn = false;
+    g_unComp = UnFakeComp, g_unPos = UnFakePos, g_unFrustum = UnFakeFrustum, g_unInFrustum = UnFakeIn;
+    g_unCamPos = UnFakeCamPos, g_unCamTgt = UnFakeCamTgt, g_unBitTransform = &kUnBitT, g_unBitSim = &kUnBitS;
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    g_unFakeCam[0][0] = 0, g_unFakeCam[0][1] = 30, g_unFakeCam[0][2] = 0;  // reach 80 around the origin, screen |x| < 10
+    memset(g_unFakeCam[1], 0, 12);
+    // household Sim 50 m from the simF Sim, fresh table
+    g_utView.n = 1, g_utView.pos[0][0] = 450, g_utView.pos[0][1] = 0, g_utView.pos[0][2] = 7, g_utView.at = (GetTickCount() - 1) | 1;
+
+    // owner id at +8/+0xC = pos[2], pos[3] (float bits): simV id lo 0, simF id lo bits(7.0f)
+    __declspec(align(16)) static UnFakeObj simV = {{2, 0, 0, 1}, true}, simF = {{500, 0, 7, 1}, true}, car = {{-300, 0, 3, 1}, false},
+                                         lost = {{600, 0, 9, 1}, true};
+    static u8 parent[4];
+    car.parent = parent;
+    // agent list: sentinel at sys+0x40; agents with owner at +4 and node at +0x40 (next pointer at node+0); simF twice
+    static u8 sys[0x80], ag[4][0x50];
+    static u8* sysPtr = sys;
+    void* owners[4] = {&simV, &simF, &car, &simF};
+    for (int i = 0; i < 4; i++) {
+        *(void**)(ag[i] + 4) = owners[i];
+        *(u8**)(ag[i] + 0x40) = i < 3 ? ag[i + 1] + 0x40 : sys + 0x40;
+    }
+    *(u8**)(sys + 0x40) = ag[0] + 0x40;
+    g_unLocoSys = &sysPtr;
+    g_utbRadius = 3.0f, g_utbTid = GetCurrentThreadId(), g_utbClass = UtbClass, g_utbBuilt = 0, g_utbTick = 5;
+    k.utbMode = 1, k.utbCheck = 1;
+    const LONG builds0 = k.utbBuilds;
+
+    int kind = -1;
+    float pos[3] = {};
+    bool par = true;
+    assert(UnObjClass(&simF, &kind, pos, &par) == 1 && kind == 0 && pos[0] == 500 && !par && k.utbBuilds == builds0 + 1);
+    assert(k.utbRows == 3 && UnObjClass(&simV, &kind) == 0 && kind == 0 && k.utbBuilds == builds0 + 1);  // same tick: no rebuild
+    assert(UnObjClass(&car, &kind, NULL, &par) == 1 && kind == 1 && par && k.utbHits == 3);
+    const LONG miss0 = k.utbMiss;
+    assert(UnObjClass(&lost, &kind) == 1 && k.utbMiss == miss0 + 1);  // not on the list: the old rule answers
+    assert(k.utbMisUnsafe == 0 && k.utbMisSafe == 0);
+    simF.pos[0] = 5;  // on screen later in the same tick: the row still says unseen, Check counts it
+    assert(UnObjClass(&simF, &kind) == 1 && k.utbMisUnsafe == 1);
+    g_utbTick++;  // next pump
+    assert(UnObjClass(&simF, &kind) == 0 && k.utbBuilds == builds0 + 2 && k.utbMisUnsafe == 1);
+    simF.pos[0] = 500;
+    g_utbTick++;
+
+    // the script fetch: MonoArray max_length +8, elements +16
+    __declspec(align(16)) static struct { void* vt; void* sync; LONG max; LONG pad; unsigned __int64 v[8]; } ids;
+    __declspec(align(16)) static struct { void* vt; void* sync; LONG max; LONG pad; LONG v[8]; } bits;
+    ids.max = 8, bits.max = 8;
+    const int n = UtbIcFetch(&ids, &bits);
+    assert(n == 3 && ids.v[0] < ids.v[1] && ids.v[1] < ids.v[2] && k.utbFetches > 0);
+    float z7 = 7;
+    DWORD z7b;
+    memcpy(&z7b, &z7, 4);
+    int iv = -1, ifar = -1;
+    for (int i = 0; i < n; i++) {
+        if ((DWORD)ids.v[i] == 0) iv = i;
+        if ((DWORD)ids.v[i] == z7b) ifar = i;
+    }
+    assert(iv >= 0 && ifar >= 0);
+    assert((bits.v[iv] & (UTB_VALID | UTB_SIM | UTB_ONR | UTB_REACH | UTB_UNSEEN)) == (UTB_VALID | UTB_SIM | UTB_ONR | UTB_REACH));
+    assert((bits.v[ifar] & (UTB_VALID | UTB_SIM | UTB_ONR | UTB_REACH | UTB_UNSEEN | UTB_VIEWER | UTB_FRESH)) ==
+           (UTB_VALID | UTB_SIM | UTB_UNSEEN | UTB_VIEWER | UTB_FRESH));
+    // mode 0: no table, the old rule and no fetch
+    k.utbMode = 0;
+    const LONG hits0 = k.utbHits;
+    assert(UnObjClass(&simF, &kind) == 1 && k.utbHits == hits0 && UtbIcFetch(&ids, &bits) == -1);
+    k.utbMode = 1;
+    // another thread never reads the table
+    g_utbTid = GetCurrentThreadId() + 1;
+    assert(UnObjClass(&simF, &kind) == 1 && k.utbHits == hits0 && UtbIcFetch(&ids, &bits) == -1);
+    // a broken list (owner read faults) leaves an empty table: every ask runs the old rule
+    g_utbTid = GetCurrentThreadId();
+    *(u8**)(ag[1] + 0x40) = (u8*)(uintptr_t)0x40;  // next node 0x40: its owner at 0x4 faults
+    g_utbTick++;
+    const LONG faults0 = k.utbFaults;
+    assert(UnObjClass(&simV, &kind) == 0 && k.utbFaults == faults0 + 1 && k.utbRows == 0);
+    assert(UtbReadyMsg(26) == 1);
+
+    g_utbClass = NULL, g_utbTid = 0, g_utbBuilt = 0, g_utbN = 0, g_utbGen++;
+    g_unLocoSys = sysSave;
+    g_utView = viewSave;
+    g_ucOn = ucSave;
+    g_unComp = compSave, g_unPos = posSave, g_unFrustum = frSave, g_unInFrustum = inSave;
+    g_unCamPos = cpSave, g_unCamTgt = ctSave, g_unBitTransform = btSave, g_unBitSim = bsSave;
+    memcpy(&k, &saved, sizeof(k));
+    printf("selftest unseen table ok\n");
+}

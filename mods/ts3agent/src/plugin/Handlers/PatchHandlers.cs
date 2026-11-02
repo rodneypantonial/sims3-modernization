@@ -372,6 +372,11 @@ namespace Ts3Agent
                 string[] ux = { "onscreen", "camask", "viewread", "sim_asks", "sim_distinct", "ticks", "self_n", "self_us", "floor_n", "floor_us" };
                 for (int i = 0; i < ux.Length; i++) r["unseencost_" + ux[i]] = c[734 + i];
             }
+            if (c.Length > 749) // UnseenTable.cs (docs/227 §6): the central unseen table, script side (native [UnseenTable], --ab unseentable)
+            {
+                string[] ut = { "ticks", "answers", "norow", "mis_unsafe", "mis_safe", "compared" };
+                for (int i = 0; i < ut.Length; i++) r["unseentable_" + ut[i]] = c[744 + i];
+            }
             Dictionary<string, int> ufCallers = d.GetData("ts3fixes.unseenfb.callers") as Dictionary<string, int>; // caller frames D refused (gate 336)
             if (ufCallers != null) { List<object> l = new List<object>(); foreach (KeyValuePair<string, int> kv in ufCallers) l.Add(kv.Value + " " + kv.Key); r["unseenfbpre_callers"] = l; }
             Dictionary<string, int> urRj = d.GetData("ts3fixes.unseenroute.rj") as Dictionary<string, int>; // relaxed D refusals "gate:reason" (docs/202 §3.9.7b)

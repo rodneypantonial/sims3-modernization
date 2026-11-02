@@ -1,0 +1,464 @@
+{
+  "note": "unseen-table: docs/227 §6 [UnseenTable] (ts3native 0.36.155 v149 + ts3fixes UnseenTable.cs 744-749, off by default), NOT RUN. Build feature/unseen-table (both commits), copy native/ts3native/out-*/ts3native.asi to game-copy/ts3native.asi.unseentable1 and the ts3fixes package to game-copy/ts3fixes.package.unseentable1. Order: smoke (auto), bp-utb-check + ip-utb-check (correctness + mismatch counters, Check=1), then the 4 in-load A/Bs (Check=0, probe on in both arms). Stop rule: unsafe mismatches >= 0.1% or utbMiss >= 20% in a check job = stop, triage the rule difference (static first) before the A/Bs. Run: node tools/harness/queue.ts tools/harness/queues/unseen-table.json",
+  "smoke": {
+    "note": "Measurement smoke (AGENTS.md): BP Spring 4 min, --ab unseentable 1-min slices, Check=0. Pass: both arms in the per-arm split, unseentable read back off / on per slice, utbReady 3, utbBuilds and utbFetches grow only in on slices, unseentable_answers > 0, heavy tools off (HitchAttr + the light UnseenCost probe), no crash. A FAIL stops the queue.",
+    "asi": "game-copy/ts3native.asi.unseentable1",
+    "save": "Baseline-BP-Spring",
+    "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+    "ini": {
+      "SlotEnabledRO.Enabled": 1,
+      "SlotEnabledRO.Mode": 1,
+      "SlotEnabledRO.Shadow": 0,
+      "UnseenThrottle.Enabled": 1,
+      "UnseenThrottle.List": 1,
+      "RouteAsync.FallbackAsync": 1,
+      "RouteAsync.M1Retry": 1,
+      "RouteAsync.SyncCapMs": 1000,
+      "RouteAsync.FbJobCapMs": 300,
+      "RouteAsync.LogFallbackMs": 20,
+      "RouteAsync.LogFallbackStack": 16,
+      "RouteAsync.TailUnlock": 1,
+      "RouteAsync.ReplanDedupe": 1,
+      "RouteAsync.H2": 1,
+      "RouteEarlyOut.Enabled": 1,
+      "RouteEarlyOut.Mode": 2,
+      "RouteEarlyOut.Act": 1,
+      "RouteEarlyOut.LogMs": 200,
+      "HitchAttr.Enabled": 1,
+      "UnseenAnim.Enabled": 1,
+      "UnseenAnim.Mode": 1,
+      "UnseenCost.Enabled": 1,
+      "UnseenTable.Enabled": 1,
+      "UnseenTable.Mode": 0,
+      "UnseenTable.Check": 0
+    },
+    "run": {
+      "profile": {
+        "seed": 12345,
+        "minutes": 4,
+        "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread,unseencost",
+        "ab": "unseentable",
+        "slice": 1,
+        "fixesReport": "unseencost",
+        "fixesRequire": "unseencost_ticks>=1,unseentable_answers>=1"
+      }
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "timeoutMin": 15,
+    "pinReason": "unseentable1 = ts3native 0.36.155 from feature/unseen-table (master 0.36.154 + [UnseenAnim] CapPasses + [UnseenTable] v149, docs/227 §6) + ts3fixes from the same branch (UnseenTable.cs, counters 744-749)",
+    "nativeRequire": "utbBuilds>=1,utbFetches>=1,ucN_0>=1",
+    "earlyGates": [
+      {
+        "afterSec": 150,
+        "counter": "utbReady",
+        "op": "==",
+        "value": 3,
+        "why": "[UnseenTable] not installed or ICs not registered (utbReady != 3)"
+      },
+      {
+        "afterSec": 150,
+        "counter": "ucReady",
+        "op": "==",
+        "value": 1,
+        "why": "[UnseenCost] not installed (ucReady != 1)"
+      }
+    ]
+  },
+  "jobs": [
+    {
+      "id": "bp-utb-check",
+      "note": "Correctness + mismatch check: repro unseen-snapback (the in-game camera jumps onto unseen Sims), [UnseenTable] Mode=1 Check=1 the whole run (every table answer also runs the old rule), [UnseenAnim] + [UnseenThrottle] on so UnObjClass has its consumers. Pass: no crash, utbFaults 0, utbMiss / (utbHits + utbMiss) < 20% (else the agent-list walk misses Sims, I-418-4), unsafe mismatches utbMisUnsafe / utbHits < 0.1% and unseentable_mis_unsafe / unseentable_compared < 0.1% (I-418-5; safe-direction mismatches are expected: wider sphere and reach), unseen_snapback summary passes.",
+      "asi": "game-copy/ts3native.asi.unseentable1",
+      "save": "Baseline-BP-Spring",
+      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "ini": {
+        "UnseenProbe.Enabled": 1,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.Every": 4,
+        "HitchAttr.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "UnseenThrottle.Avoid": 1,
+        "UnseenThrottle.Footprint": 1,
+        "UnseenThrottle.Rate": 1,
+        "UnseenThrottle.AvoidNearM": 3,
+        "UnseenThrottle.FpMs": 500,
+        "UnseenThrottle.RateNearM": 3,
+        "UnseenAnim.Enabled": 1,
+        "UnseenAnim.Mode": 1,
+        "UnseenCost.Enabled": 1,
+        "UnseenTable.Enabled": 1,
+        "UnseenTable.Mode": 1,
+        "UnseenTable.Check": 1
+      },
+      "run": {
+        "profile": {
+          "minutes": 16,
+          "seed": 12345,
+          "repro": "unseen-snapback",
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread,unseencost,unseenenv,unseenmotives,disposespread,unseenfbplan",
+          "fixesReport": "unseencost",
+          "fixesRequire": "unseentable_answers>=1,unseentable_compared>=1"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 40,
+      "pinReason": "unseentable1 = ts3native 0.36.155 from feature/unseen-table (master 0.36.154 + [UnseenAnim] CapPasses + [UnseenTable] v149, docs/227 §6) + ts3fixes from the same branch (UnseenTable.cs, counters 744-749)",
+      "earlyGates": [
+        {
+          "afterSec": 150,
+          "counter": "utbReady",
+          "op": "==",
+          "value": 3,
+          "why": "[UnseenTable] not installed or ICs not registered (utbReady != 3)"
+        },
+        {
+          "afterSec": 150,
+          "counter": "ucReady",
+          "op": "==",
+          "value": 1,
+          "why": "[UnseenCost] not installed (ucReady != 1)"
+        }
+      ],
+      "nativeRequire": "utbBuilds>=1,utbHits>=1,utbFetches>=1,ucN_0>=1"
+    },
+    {
+      "id": "ip-utb-check",
+      "note": "Mismatch check on IP: Baseline-IP 10 min, no --ab, [UnseenTable] Mode=1 Check=1; pass rules as bp-utb-check (no snap-back repro).",
+      "asi": "game-copy/ts3native.asi.unseentable1",
+      "save": "Baseline-IP",
+      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1,
+        "UnseenAnim.Enabled": 1,
+        "UnseenAnim.Mode": 1,
+        "UnseenCost.Enabled": 1,
+        "UnseenTable.Enabled": 1,
+        "UnseenTable.Mode": 1,
+        "UnseenTable.Check": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread,unseencost,unseenenv,unseenmotives,disposespread,unseenfbplan",
+          "fixesReport": "unseencost",
+          "fixesRequire": "unseentable_answers>=1,unseentable_compared>=1"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 28,
+      "pinReason": "unseentable1 = ts3native 0.36.155 from feature/unseen-table (master 0.36.154 + [UnseenAnim] CapPasses + [UnseenTable] v149, docs/227 §6) + ts3fixes from the same branch (UnseenTable.cs, counters 744-749)",
+      "earlyGates": [
+        {
+          "afterSec": 150,
+          "counter": "utbReady",
+          "op": "==",
+          "value": 3,
+          "why": "[UnseenTable] not installed or ICs not registered (utbReady != 3)"
+        },
+        {
+          "afterSec": 150,
+          "counter": "ucReady",
+          "op": "==",
+          "value": 1,
+          "why": "[UnseenCost] not installed (ucReady != 1)"
+        }
+      ],
+      "nativeRequire": "utbBuilds>=1,utbHits>=1,utbFetches>=1,ucN_0>=1"
+    },
+    {
+      "id": "bp-utb-ab",
+      "note": "[UnseenTable] in-load A/B, 10 min, --ab unseentable 2-min slices, off first, Check=0, [UnseenCost] probe on in both arms (per-site unseen-check cost old vs table: unseen-cost-report.ts). Verdict: script + native unseen-check ms/s off minus on (minus utbBuildUs), sim ms/s, hitch-ab.ts counts; gain needs > noise, else keep only for the one-rule consistency.",
+      "asi": "game-copy/ts3native.asi.unseentable1",
+      "save": "Baseline-BP-Spring",
+      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1,
+        "UnseenAnim.Enabled": 1,
+        "UnseenAnim.Mode": 1,
+        "UnseenCost.Enabled": 1,
+        "UnseenTable.Enabled": 1,
+        "UnseenTable.Mode": 0,
+        "UnseenTable.Check": 0
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread,unseencost",
+          "ab": "unseentable",
+          "slice": 2,
+          "fixesReport": "unseencost",
+          "fixesRequire": "unseencost_ticks>=1"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 28,
+      "pinReason": "unseentable1 = ts3native 0.36.155 from feature/unseen-table (master 0.36.154 + [UnseenAnim] CapPasses + [UnseenTable] v149, docs/227 §6) + ts3fixes from the same branch (UnseenTable.cs, counters 744-749)",
+      "earlyGates": [
+        {
+          "afterSec": 150,
+          "counter": "utbReady",
+          "op": "==",
+          "value": 3,
+          "why": "[UnseenTable] not installed or ICs not registered (utbReady != 3)"
+        },
+        {
+          "afterSec": 150,
+          "counter": "ucReady",
+          "op": "==",
+          "value": 1,
+          "why": "[UnseenCost] not installed (ucReady != 1)"
+        }
+      ],
+      "nativeRequire": "ucN_0>=1,ucAsks>=1"
+    },
+    {
+      "id": "bp-utb-ab-onfirst",
+      "note": "[UnseenTable] in-load A/B, 10 min, --ab unseentable 2-min slices, on first, Check=0, [UnseenCost] probe on in both arms (per-site unseen-check cost old vs table: unseen-cost-report.ts). Verdict: script + native unseen-check ms/s off minus on (minus utbBuildUs), sim ms/s, hitch-ab.ts counts; gain needs > noise, else keep only for the one-rule consistency.",
+      "asi": "game-copy/ts3native.asi.unseentable1",
+      "save": "Baseline-BP-Spring",
+      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1,
+        "UnseenAnim.Enabled": 1,
+        "UnseenAnim.Mode": 1,
+        "UnseenCost.Enabled": 1,
+        "UnseenTable.Enabled": 1,
+        "UnseenTable.Mode": 0,
+        "UnseenTable.Check": 0
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread,unseencost",
+          "ab": "unseentable",
+          "slice": 2,
+          "abOnFirst": true,
+          "fixesReport": "unseencost",
+          "fixesRequire": "unseencost_ticks>=1"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 28,
+      "pinReason": "unseentable1 = ts3native 0.36.155 from feature/unseen-table (master 0.36.154 + [UnseenAnim] CapPasses + [UnseenTable] v149, docs/227 §6) + ts3fixes from the same branch (UnseenTable.cs, counters 744-749)",
+      "earlyGates": [
+        {
+          "afterSec": 150,
+          "counter": "utbReady",
+          "op": "==",
+          "value": 3,
+          "why": "[UnseenTable] not installed or ICs not registered (utbReady != 3)"
+        },
+        {
+          "afterSec": 150,
+          "counter": "ucReady",
+          "op": "==",
+          "value": 1,
+          "why": "[UnseenCost] not installed (ucReady != 1)"
+        }
+      ],
+      "nativeRequire": "ucN_0>=1,ucAsks>=1"
+    },
+    {
+      "id": "ip-utb-ab",
+      "note": "[UnseenTable] in-load A/B, 10 min, --ab unseentable 2-min slices, off first, Check=0, [UnseenCost] probe on in both arms (per-site unseen-check cost old vs table: unseen-cost-report.ts). Verdict: script + native unseen-check ms/s off minus on (minus utbBuildUs), sim ms/s, hitch-ab.ts counts; gain needs > noise, else keep only for the one-rule consistency.",
+      "asi": "game-copy/ts3native.asi.unseentable1",
+      "save": "Baseline-IP",
+      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1,
+        "UnseenAnim.Enabled": 1,
+        "UnseenAnim.Mode": 1,
+        "UnseenCost.Enabled": 1,
+        "UnseenTable.Enabled": 1,
+        "UnseenTable.Mode": 0,
+        "UnseenTable.Check": 0
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread,unseencost",
+          "ab": "unseentable",
+          "slice": 2,
+          "fixesReport": "unseencost",
+          "fixesRequire": "unseencost_ticks>=1"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 28,
+      "pinReason": "unseentable1 = ts3native 0.36.155 from feature/unseen-table (master 0.36.154 + [UnseenAnim] CapPasses + [UnseenTable] v149, docs/227 §6) + ts3fixes from the same branch (UnseenTable.cs, counters 744-749)",
+      "earlyGates": [
+        {
+          "afterSec": 150,
+          "counter": "utbReady",
+          "op": "==",
+          "value": 3,
+          "why": "[UnseenTable] not installed or ICs not registered (utbReady != 3)"
+        },
+        {
+          "afterSec": 150,
+          "counter": "ucReady",
+          "op": "==",
+          "value": 1,
+          "why": "[UnseenCost] not installed (ucReady != 1)"
+        }
+      ],
+      "nativeRequire": "ucN_0>=1,ucAsks>=1"
+    },
+    {
+      "id": "ip-utb-ab-onfirst",
+      "note": "[UnseenTable] in-load A/B, 10 min, --ab unseentable 2-min slices, on first, Check=0, [UnseenCost] probe on in both arms (per-site unseen-check cost old vs table: unseen-cost-report.ts). Verdict: script + native unseen-check ms/s off minus on (minus utbBuildUs), sim ms/s, hitch-ab.ts counts; gain needs > noise, else keep only for the one-rule consistency.",
+      "asi": "game-copy/ts3native.asi.unseentable1",
+      "save": "Baseline-IP",
+      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1,
+        "UnseenAnim.Enabled": 1,
+        "UnseenAnim.Mode": 1,
+        "UnseenCost.Enabled": 1,
+        "UnseenTable.Enabled": 1,
+        "UnseenTable.Mode": 0,
+        "UnseenTable.Check": 0
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread,unseencost",
+          "ab": "unseentable",
+          "slice": 2,
+          "abOnFirst": true,
+          "fixesReport": "unseencost",
+          "fixesRequire": "unseencost_ticks>=1"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 28,
+      "pinReason": "unseentable1 = ts3native 0.36.155 from feature/unseen-table (master 0.36.154 + [UnseenAnim] CapPasses + [UnseenTable] v149, docs/227 §6) + ts3fixes from the same branch (UnseenTable.cs, counters 744-749)",
+      "earlyGates": [
+        {
+          "afterSec": 150,
+          "counter": "utbReady",
+          "op": "==",
+          "value": 3,
+          "why": "[UnseenTable] not installed or ICs not registered (utbReady != 3)"
+        },
+        {
+          "afterSec": 150,
+          "counter": "ucReady",
+          "op": "==",
+          "value": 1,
+          "why": "[UnseenCost] not installed (ucReady != 1)"
+        }
+      ],
+      "nativeRequire": "ucN_0>=1,ucAsks>=1"
+    }
+  ]
+}

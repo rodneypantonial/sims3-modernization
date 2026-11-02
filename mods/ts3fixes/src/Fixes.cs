@@ -777,7 +777,10 @@ namespace Ts3Fixes
             if (sim == null || sim.IsSelectable || sim.Household == Household.ActiveHousehold) return false;
             if (followers != null && followers.Count > 0) return false;
             if (sim.Posture != sim.Standing || sim.IsInRidingPosture || sim.IsInBeingRiddenPosture) return false;
-            if (Sims3.Gameplay.Controllers.TombRoomManager.IsObjectInATombRoom(sim) || UcOnScreen(sim)) return false;
+            if (Sims3.Gameplay.Controllers.TombRoomManager.IsObjectInATombRoom(sim)) return false;
+            int b = UtbBits(sim);  // docs/227 §6 central table
+            if (b >= 0) return sUtbCheck ? UtbCompare(UtbUnseen(b), !UcOnScreen(sim) && FarFromViewers(sim.Position)) : UtbUnseen(b);
+            if (UcOnScreen(sim)) return false;
             return FarFromViewers(sim.Position);
         }
 

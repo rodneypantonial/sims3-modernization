@@ -70,8 +70,20 @@ namespace Ts3Fixes
             if (s == null || s.HasBeenDestroyed || s.SimDescription == null) return UnseenFallbackCore.kGone;
             if (s.IsSelectable || s.Household == Household.ActiveHousehold) return UnseenFallbackCore.kHousehold;
             if (UfLotSeen(s.LotCurrent)) return UnseenFallbackCore.kActiveLot;
-            if (UcOnScreen(s)) return UnseenFallbackCore.kOnScreen;
-            if (!UfPosUnseen(s.Position, kUfSimRadiusM)) return UnseenFallbackCore.kNearViewers;
+            // docs/227 §6 central table: on screen (bit 1) = kOnScreen, reach or household (bits 2, 3) = kNearViewers; the map
+            // view (all seen) and a Sim without a row keep the old tests
+            int b = CameraController.IsMapViewModeEnabled() ? -1 : UtbBits(s);
+            if (b >= 0)
+            {
+                int w = (b & kUtbOnScreen) != 0 ? UnseenFallbackCore.kOnScreen : (b & (kUtbReach | kUtbViewer)) != 0 ? UnseenFallbackCore.kNearViewers : -1;
+                if (sUtbCheck) UtbCompare(w < 0, !UcOnScreen(s) && UfPosUnseen(s.Position, kUfSimRadiusM));
+                if (w >= 0) return w;
+            }
+            else
+            {
+                if (UcOnScreen(s)) return UnseenFallbackCore.kOnScreen;
+                if (!UfPosUnseen(s.Position, kUfSimRadiusM)) return UnseenFallbackCore.kNearViewers;
+            }
             if (UfHeld(s)) return UnseenFallbackCore.kHeld;
             Sim t = s.CurrentInteraction != null ? s.CurrentInteraction.Target as Sim : null;
             return t != null && t != s && (t.IsSelectable || t.Household == Household.ActiveHousehold || UcOnScreen(t) || !UfPosUnseen(t.Position, kUfSimRadiusM))
