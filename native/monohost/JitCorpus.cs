@@ -1413,134 +1413,134 @@ namespace MonoHostTest
             try { h = M(h, JitKL.CallStruct(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 158: // Acc GameObject.GetComponent
-                {
-            for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.GetComponentCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 159: // Acc InteractionObjectPair.Equals
-                {
-            for (int i = 0; i < 7; i++) try { h = M(h, JitAcc.IopEqualsCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 160: // Acc GameObject.GetObject
-                {
-            for (int i = 0; i < 3; i++) try { h = M(h, JitAcc.GetObjectCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 161: // Acc SimClock.ElapsedTimeInMinutes
-                {
-            for (int i = 0; i < 35; i++) try { h = M(h, JitAcc.ElapsedMinutesCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 162: // Acc GameObject.get_Parent
-                {
-            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.ParentCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 163: // Acc ScriptObject.get_ObjectId
-                {
-            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.ObjectIdCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 164: // Acc GameObject.get_LotCurrent
-                {
-            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.LotCurrentCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 165: // Acc Household.Members.GetActorsOfType
-                {
-            for (int i = 0; i < 5; i++) try { h = M(h, JitAcc.ActorsOfTypeCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 166: // Acc RoutingComponent.get_IsRouting
-                {
-            for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.IsRoutingCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 167: // Acc Lot.get_CommercialLotSubType
-                {
-            for (int i = 0; i < 6; i++) try { h = M(h, JitAcc.LotSubTypeCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 168: // Acc ListSorted`1.GetEnumerator
-                {
-            for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.ListSortedCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 169: // Acc DesireCurve.GetYFromX
-                {
-            for (int i = 0; i < 12; i++) try { h = M(h, JitAcc.DesireCurveCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 170: // Acc Sim.get_SimDescription
-                {
-            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.SimDescriptionCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 171: // Acc Lot.get_ShouldSimulate
-                {
-            for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.ShouldSimulateCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 172: // Acc SimDescription.get_Age
-                {
-            for (int i = 0; i < 5; i++) try { h = M(h, JitAcc.AgeCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 173: // Acc Corners.get_Item
-                {
-            for (int i = 0; i < 5; i++) try { h = M(h, JitAcc.CornersCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 174: // Acc Household.EveryHumanSimDescription
-                {
-            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.EveryHumanCase(i)); } catch (Exception e) { h = X(h, e); }
-                    return h;
-                }
-                case 175: // JitKL.CallChain (lazy chain: a lazy body with two lazy calls, and a chain of three)
+                case 158: // JitKL.CallChain (lazy chain: a lazy body with two lazy calls, and a chain of three)
                 {
             try { h = M(h, JitKL.CallChain(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 176: // JitKL.CallChainInst (chain through a non-virtual callvirt; null receiver: NullReferenceException in the middle frame)
+                case 159: // JitKL.CallChainInst (chain through a non-virtual callvirt; null receiver: NullReferenceException in the middle frame)
                 {
             JitKL p = new JitKL(); p.v = 5; try { h = M(h, JitKL.CallChainInst(p, 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CallChainInst(null, 3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 177: // JitKL.CallChainArr (IndexOutOfRangeException two lazy frames down; CatchChain catches it in the compiled caller)
+                case 160: // JitKL.CallChainArr (IndexOutOfRangeException two lazy frames down; CatchChain catches it in the compiled caller)
                 {
             int[] a = new int[] { 4, 5, 6 }; try { h = M(h, JitKL.CallChainArr(a, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CallChainArr(a, 5)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CatchChain(a, 7)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CatchChain(a, 0)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 178: // JitKL.DeepChain (lazy chain under recursion at depth 30 / 70)
+                case 161: // JitKL.DeepChain (lazy chain under recursion at depth 30 / 70)
                 {
             try { h = M(h, JitKL.DeepChain(30, 4)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.DeepChain(70, -9)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 179: // JitKV.CallVirt (class-guarded callvirt: base class, derived class, null receiver)
+                case 162: // JitKV.CallVirt (class-guarded callvirt: base class, derived class, null receiver)
                 {
             try { h = M(h, JitKV.CallVirt(new JitKV(), 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKV.CallVirt(new JitKV2(), 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKV.CallVirt(null, 3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 180: // JitKV.CallVirtPoly (two classes at one site: every call misses the cache and takes the normal exit)
+                case 163: // JitKV.CallVirtPoly (two classes at one site: every call misses the cache and takes the normal exit)
                 {
             JitKV[] a = new JitKV[] { new JitKV(), new JitKV2() }; try { h = M(h, JitKV.CallVirtPoly(a, 40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 181: // JitKV.CallVirtThrow (DivideByZeroException in a class-guarded lazy callee)
+                case 164: // JitKV.CallVirtThrow (DivideByZeroException in a class-guarded lazy callee)
                 {
             try { h = M(h, JitKV.CallVirt(new JitKV3(), 6)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 182: // JitKV.CallVirtChain (a guarded lazy callee makes a guarded lazy call; null inner receiver)
+                case 165: // JitKV.CallVirtChain (a guarded lazy callee makes a guarded lazy call; null inner receiver)
                 {
             try { h = M(h, JitKV.CallVirtChain(new JitKV2(), new JitKV(), 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKV.CallVirtChain(new JitKV(), null, 3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 183: // JitKL.CallCon (con.call: a constrained call on a value type in a generic method)
+                case 166: // JitKL.CallCon (con.call: a constrained call on a value type in a generic method)
                 {
             try { h = M(h, JitKL.CallCon(40)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 167: // Acc GameObject.GetComponent
+                {
+            for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.GetComponentCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 168: // Acc InteractionObjectPair.Equals
+                {
+            for (int i = 0; i < 7; i++) try { h = M(h, JitAcc.IopEqualsCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 169: // Acc GameObject.GetObject
+                {
+            for (int i = 0; i < 3; i++) try { h = M(h, JitAcc.GetObjectCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 170: // Acc SimClock.ElapsedTimeInMinutes
+                {
+            for (int i = 0; i < 35; i++) try { h = M(h, JitAcc.ElapsedMinutesCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 171: // Acc GameObject.get_Parent
+                {
+            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.ParentCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 172: // Acc ScriptObject.get_ObjectId
+                {
+            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.ObjectIdCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 173: // Acc GameObject.get_LotCurrent
+                {
+            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.LotCurrentCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 174: // Acc Household.Members.GetActorsOfType
+                {
+            for (int i = 0; i < 5; i++) try { h = M(h, JitAcc.ActorsOfTypeCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 175: // Acc RoutingComponent.get_IsRouting
+                {
+            for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.IsRoutingCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 176: // Acc Lot.get_CommercialLotSubType
+                {
+            for (int i = 0; i < 6; i++) try { h = M(h, JitAcc.LotSubTypeCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 177: // Acc ListSorted`1.GetEnumerator
+                {
+            for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.ListSortedCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 178: // Acc DesireCurve.GetYFromX
+                {
+            for (int i = 0; i < 12; i++) try { h = M(h, JitAcc.DesireCurveCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 179: // Acc Sim.get_SimDescription
+                {
+            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.SimDescriptionCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 180: // Acc Lot.get_ShouldSimulate
+                {
+            for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.ShouldSimulateCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 181: // Acc SimDescription.get_Age
+                {
+            for (int i = 0; i < 5; i++) try { h = M(h, JitAcc.AgeCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 182: // Acc Corners.get_Item
+                {
+            for (int i = 0; i < 5; i++) try { h = M(h, JitAcc.CornersCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 183: // Acc Household.EveryHumanSimDescription
+                {
+            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.EveryHumanCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
             }
