@@ -2027,6 +2027,26 @@
       "what": "unseenobj",
       "at": "2026-11-02T01:24:10.068Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseenobj"
+    },
+    {
+      "id": "doc-228",
+      "kind": "doc",
+      "from": 228,
+      "to": 228,
+      "by": "rm-agent",
+      "what": "unseen root-motion coarse steps",
+      "at": "2026-11-02T01:50:25.592Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-420",
+      "kind": "ledger",
+      "from": 420,
+      "to": 420,
+      "by": "rm-agent",
+      "what": "unseen root-motion coarse steps",
+      "at": "2026-11-02T01:50:25.824Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
