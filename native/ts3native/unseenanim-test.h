@@ -87,6 +87,16 @@ static void TestUnseenAnimObjects() {
     // a big model 200 m away whose origin is off screen but whose ObjRadiusM sphere is on screen: seen, never skipped
     const LONG sk0 = k.aoSkipped;
     assert(runs8(aBig) == 8 && k.aoSkipped == sk0);
+    // crash triage 2026-11-02: debt of an actor not asked for > 2 x ObjEvery passes is dropped, not paid; a new list clears all
+    while (s->owed == 0) pass(aFtn);
+    const LONG st0 = k.aaStale, rs0 = k.aaSlotReset;
+    for (int i = 0; i < 9; i++) AaPassThunk(NULL, NULL, dt);
+    pass(aFtn);
+    assert(k.aaStale == st0 + 1 && s->owed < dt + 1e-5f);
+    while (s->owed == 0) pass(aFtn);
+    static u8 list2[4];
+    AaPassThunk(list2, NULL, dt), AaPassThunk(NULL, NULL, dt);  // first list from none is not counted, list2 -> NULL is
+    assert(k.aaSlotReset == rs0 + 1 && s->owed == 0 && s->actor == NULL);
     // switch off: the owed time runs at the next call, then every pass
     while (s->owed == 0) pass(aFtn);
     owed = s->owed;

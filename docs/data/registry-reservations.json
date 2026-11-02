@@ -2212,6 +2212,27 @@
       "what": "docs/228 §11.x [UnseenRootMotion] Mode 2 script camera IC hooks: rm2CamIc[11] per IC, rm2CamIcOff",
       "at": "2026-11-02T06:21:43.789Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-rmfix"
+    },
+    {
+      "id": "native-v156",
+      "kind": "native",
+      "version": 156,
+      "from": 23180,
+      "to": 23191,
+      "by": "unseenrm5-crash",
+      "what": "docs/144 §3.5 [UnseenAnim] aaSlotReset, aaStale (crash triage 11-02) + docs/228 [UnseenRootMotion] rmSlMissHold",
+      "at": "2026-11-02T07:48:19.556Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-421",
+      "kind": "ledger",
+      "from": 421,
+      "to": 421,
+      "by": "unseenrm5-crash",
+      "what": "docs/144 §3.5 drain crash 11-02",
+      "at": "2026-11-02T08:06:15.827Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

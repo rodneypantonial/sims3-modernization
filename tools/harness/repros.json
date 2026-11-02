@@ -48895,5 +48895,78 @@
       }
     ],
     "expect": "no crash; native rm2CamIc_9 > 0 and rm2CamIc_10 > 0 (map view on/off), rm2CamIc_1 > 0 (portrait lerp), rm2CamIcOff 0, rm2CamHold > 0, rm2Coarse > 0, rm2SnapMaxCm < 100, rm2Faults 0; screenshots at the jumps show no frozen or jumping Sims"
+  },
+  {
+    "id": "ua1-churn-loop",
+    "bug": "2026-11-02 drain crash (docs/144 §3.5.1): a render-message destroy in FrameDb_DrainEvents called a freed manager on the [UnseenAnim] build; U-A1 owed-time paths never ran against Sims and objects that are created and destroyed off screen",
+    "fix": "ts3native 0.36.163 [UnseenAnim] stale owed-time drop (aaStale) + list reset (aaSlotReset), drain fault dump; run with [UnseenAnim] Mode 1 CapPasses=4 (and Objects=1 for the object arm)",
+    "save": "Baseline-BP-Spring",
+    "expect": "no crash; aaSkipped and aoSkipped rise; aaStale may rise; no drain fault line in ts3native.log",
+    "note": "Loop form of alloc-churn-loop without CAS: 8 Sims spawned at non-active households' home lots (off screen from the active lot), 30 EA objects placed town-wide (lot town), removed, Sims removed. Ends on quiet. UNVERIFIED until its first run.",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "spawn_sims",
+          "setup": false,
+          "args": {
+            "count": 8
+          },
+          "waitS": 30,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 5,
+          "maxS": 30
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 30,
+            "lot": "town"
+          },
+          "waitS": 40,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 5,
+          "maxS": 40,
+          "count": {
+            "result": "tracked"
+          }
+        },
+        {
+          "cmd": "remove_objects",
+          "setup": false,
+          "args": {},
+          "waitS": 20,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 2,
+          "maxS": 20
+        },
+        {
+          "cmd": "remove_sims",
+          "setup": false,
+          "args": {},
+          "waitS": 30,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 2,
+          "maxS": 30,
+          "note": "fire: Sims and their objects released"
+        }
+      ],
+      "arms": [
+        "on"
+      ],
+      "until": {
+        "events": 120
+      },
+      "maxMinutes": 15
+    }
   }
 ]

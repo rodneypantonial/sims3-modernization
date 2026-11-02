@@ -30,7 +30,8 @@ static AaPoseFn g_aaPoseOrig = (AaPoseFn)(uintptr_t)AA_POSE;
 static AaPassFn g_aaPassOrig = (AaPassFn)(uintptr_t)AA_PASS;
 enum { AA_VMAX = 64, AA_SLOTS = 4096 };  // 4096: non-Sim actors share the table since Objects (~480 per pass on BP)
 enum { AAH_PARENT, AAH_NEARVIS, AAH_VIEWER, AAH_NOVIEW, AAH_SLOT, AAH_CAP, AAH_VISFULL, AAH_NOCLASS, AAH_N };
-struct AaSlot { void* actor; DWORD lo, hi; float owed; };
+struct AaSlot { void* actor; DWORD lo, hi; float owed; DWORD pass; };  // pass: last pass the actor was asked (stale check)
+static_assert(offsetof(Ts3nCounters, aaSlotReset) == 0x5A8C && offsetof(Ts3nCounters, rmSlMissHold) == 0x5A94, "counters v156 (docs/registry.md)");
 static AaSlot g_aaSlot[AA_SLOTS];
 static struct { float pos[AA_VMAX][3]; int n; bool full; } g_aaVis[2];  // [g_aaCur] = this pass, other = last pass
 static int g_aaCur;
@@ -43,6 +44,33 @@ static float g_aaMaxOwed = 0.25f, g_aaNearVis2 = 100.0f;  // MaxOwedMs 250, Near
 // max(MaxOwedMs, N x this pass's dt), i.e. at most N passes' time in one step, never above HardCapMs.
 static LONG g_aaCapPasses = 0;
 static float g_aaHardCap = 1.5f;
+// Crash triage 2026-11-02 (docs/144 §3.5): owed time is only ever paid inside EA's own call for the same actor in EA's walk
+// of the live list (the walk holds an owner reference across it), so a destroyed actor is never posed by us [verified, this
+// file]. Two stale cases remain and are closed here: an actor that left the list (lot / world change) and came back at the
+// same address with the same owner (debt older than 2 x Every passes is dropped, aaStale) and a new actor list (table cleared,
+// aaSlotReset). Pose-path render messages carry the owner handle and no payload manager (0x958430, 0x940310), see §3.5.
+// Event ring for the exception handler (AaDrainFaultDump): the last 64 skip / owed-run / snap / drop decisions, sim thread.
+enum { AAE_SKIP, AAE_OWEDRUN, AAE_SNAP, AAE_FLUSHOFF, AAE_STALE, AAE_RESET, AAE_N };
+static const char* const kAaEv[AAE_N] = {"skip", "owed-run", "snap", "flush-off", "stale-drop", "reset"};
+struct AaEv { void* actor; DWORD lo, hi, pass; LONG owedUs; u8 act, obj; };
+static AaEv g_aaEv[64];
+static DWORD g_aaEvN;
+static void* g_aaList;
+static void AaEvAdd(int act, const void* actor, DWORD lo, DWORD hi, float owed, bool obj) {
+    AaEv& e = g_aaEv[g_aaEvN++ & 63];
+    e.actor = (void*)actor, e.lo = lo, e.hi = hi, e.pass = g_aaPass, e.owedUs = (LONG)(owed * 1e6f), e.act = (u8)act, e.obj = obj;
+}
+// slot for this actor; a debt the actor has not touched for > 2 x Every passes is dropped (it left the actor list)
+static AaSlot* AaSlotOf(void* actor, DWORD every) {
+    AaSlot* s = &g_aaSlot[((uintptr_t)actor >> 4) & (AA_SLOTS - 1)];
+    if (s->actor && s->owed > 0 && g_aaPass - s->pass > 2 * every) {  // any holder: a stale debt also blocks the slot (AAH_SLOT)
+        InterlockedIncrement(&ts3native_counters.aaStale);
+        AaEvAdd(AAE_STALE, s->actor, s->lo, s->hi, s->owed, false);
+        s->actor = NULL, s->owed = 0;
+    }
+    if (s->actor == actor) s->pass = g_aaPass;
+    return s;
+}
 static float AaCap(float dt) {
     if (g_aaCapPasses <= 0) return g_aaMaxOwed;
     const float c = (float)g_aaCapPasses * dt;
@@ -245,7 +273,7 @@ static void AaObj(void* actor, void* edx, float dt, void* owner) {
     const bool gate = g_aoOn && k.aoMode == 1, sample = g_aoStats && (++g_aoAsks & 15) == 0;
     const int b = g_aoStats ? AoBucket(owner) : -1;
     if (b >= 0) k.aoBktN[b]++;
-    AaSlot* s = &g_aaSlot[((uintptr_t)actor >> 4) & (AA_SLOTS - 1)];
+    AaSlot* s = AaSlotOf(actor, (DWORD)g_aoEvery);
     if (!gate && !sample && !(s->actor == actor && s->owed > 0)) { AaRun(actor, edx, dt, 2); return; }
     AoInfo o;
     AoInfoOf(owner, &o);
@@ -254,9 +282,10 @@ static void AaObj(void* actor, void* edx, float dt, void* owner) {
     const float owed = mine ? s->owed : 0;
     const int why = gate ? AoHoldWhy(&o, s, mine, owed, dt) : -2;
     if (why == -1 && (g_aaPass + (DWORD)((uintptr_t)actor >> 4)) % (DWORD)g_aoEvery != 0) {
-        if (!mine) s->actor = actor, s->lo = o.lo, s->hi = o.hi;
+        if (!mine) s->actor = actor, s->lo = o.lo, s->hi = o.hi, s->pass = g_aaPass;
         s->owed = owed + dt;
         k.aoSkipped++;
+        AaEvAdd(AAE_SKIP, actor, o.lo, o.hi, s->owed, true);
         Max(&k.aoDebtMaxUs, (LONG)(s->owed * 1e6f));
         if (sample) AoSample(b, &o, 0);
         return;
@@ -266,6 +295,7 @@ static void AaObj(void* actor, void* edx, float dt, void* owner) {
         if (!gate) k.aoFlushOff++;
         else if (why == AOH_SEEN) k.aoSnap++;
         else k.aoOwedRuns++;
+        AaEvAdd(!gate ? AAE_FLUSHOFF : why == AOH_SEEN ? AAE_SNAP : AAE_OWEDRUN, actor, o.lo, o.hi, owed, true);
     }
     if (mine) s->owed = 0;
     const LONG us = AaRun(actor, edx, dt + owed, 2);
@@ -288,7 +318,7 @@ static void __fastcall AaPoseThunk(void* actor, void* edx, float dt) {
     float pos[3] = {};
     bool parented = false;
     const int c = UnObjClass(owner, &kind, pos, &parented);
-    AaSlot* s = &g_aaSlot[((uintptr_t)actor >> 4) & (AA_SLOTS - 1)];
+    AaSlot* s = AaSlotOf(actor, (DWORD)g_aaEvery);
     if (s->actor == actor && (s->lo != lo || s->hi != hi)) s->actor = NULL, s->owed = 0;  // address reused by another Sim
     const bool mine = s->actor == actor;
     const float owed = mine ? s->owed : 0;
@@ -299,21 +329,25 @@ static void __fastcall AaPoseThunk(void* actor, void* edx, float dt) {
     if (c == 0 && g_utWatch.armed && !g_utWatch.animFlipped && UtWatched(owner))  // unseen_snapback (code 24): the owed pose time at the flip
         g_utWatch.animFlipped = true, g_utWatch.animOwed = owed;
     if (c != 1 || k.aaMode != 1) {
-        if (owed > 0) InterlockedIncrement(c == 0 ? &k.aaSnap : k.aaMode != 1 ? &k.aaFlushOff : &k.aaHold[AAH_NOCLASS]);
+        if (owed > 0) {
+            InterlockedIncrement(c == 0 ? &k.aaSnap : k.aaMode != 1 ? &k.aaFlushOff : &k.aaHold[AAH_NOCLASS]);
+            AaEvAdd(c == 0 ? AAE_SNAP : k.aaMode != 1 ? AAE_FLUSHOFF : AAE_OWEDRUN, actor, lo, hi, owed, false);
+        }
         if (mine) s->owed = 0;
         AaRun(actor, edx, dt + owed, c == 1 ? 1 : 0);
         return;
     }
     const int why = AaHoldWhy(parented, pos, s, mine, owed, dt);
     if (why < 0 && (g_aaPass + (DWORD)((uintptr_t)actor >> 4)) % (DWORD)g_aaEvery != 0) {
-        if (!mine) s->actor = actor, s->lo = lo, s->hi = hi;
+        if (!mine) s->actor = actor, s->lo = lo, s->hi = hi, s->pass = g_aaPass;
         s->owed = owed + dt;
         InterlockedIncrement(&k.aaSkipped);
+        AaEvAdd(AAE_SKIP, actor, lo, hi, s->owed, false);
         Max(&k.aaDebtMaxUs, (LONG)(s->owed * 1e6f));
         return;
     }
     if (why >= 0) InterlockedIncrement(&k.aaHold[why]);
-    if (owed > 0) InterlockedIncrement(&k.aaOwedRuns);
+    if (owed > 0) InterlockedIncrement(&k.aaOwedRuns), AaEvAdd(AAE_OWEDRUN, actor, lo, hi, owed, false);
     if (mine) s->owed = 0;
     AaRun(actor, edx, dt + owed, 1);
 }
@@ -328,6 +362,10 @@ static void RmPassEnd();
 static void __fastcall AaPassThunk(void* list, void* edx, float dt) {
     Ts3nCounters& k = ts3native_counters;
     g_aaTid = GetCurrentThreadId();
+    if (list != g_aaList) {  // a new actor list (world load / unload): no debt carries over
+        if (g_aaList) InterlockedIncrement(&k.aaSlotReset), AaEvAdd(AAE_RESET, list, 0, 0, 0, false);
+        memset(g_aaSlot, 0, sizeof g_aaSlot), g_aaList = list;
+    }
     g_aaPass++;
     InterlockedIncrement(&k.aaPasses);
     k.aaVisSims = g_aaVis[g_aaCur].n;
@@ -383,4 +421,35 @@ static bool ApplyUnseenAnim(const wchar_t* ini) {
         "state machine, not agents, no agent within UseM: summed over ObjEvery passes (--ab unseenobj)", g_aaOn ? "OK  " : "FAIL",
         k.aoReady, k.aoMode, g_aoEvery, (int)g_aoUseM, (int)g_aoRadius);
     return true;
+}
+
+// Exception handler hook (ts3native.cpp XcptLog, crash triage 2026-11-02): a wild call (eip in no module) whose return address
+// is the render-message destroy in FrameDb_DrainEvents (0x59386B: `ecx=[msg+4]; call [[ecx]](msg+0x10)`, docs/144 §3.5): the
+// message (pushed arg = msg+0x10), 32 bytes at its payload manager and our last 64 [UnseenAnim] decisions. Reads guarded.
+static void AaHex(const char* what, DWORD at, int n) {
+    char d[3 * 0x50 + 1] = "";
+    int len = 0;
+    for (int i = 0; i < n; i++) {
+        u8 v;
+        __try { v = *(const u8*)(uintptr_t)(at + i); } __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(d + len, sizeof d - len, " unreadable"); break; }
+        len += sprintf_s(d + len, sizeof d - len, i % 4 ? "%02X" : " %02X", v);
+    }
+    Log("  drain fault: %s 0x%08lX:%s", what, at, d);
+}
+static void AaDrainFaultDump(const CONTEXT* c) {
+    static volatile LONG once;
+    DWORD ret = 0, arg = 0;
+    __try { ret = *(const DWORD*)(uintptr_t)c->Esp, arg = *(const DWORD*)(uintptr_t)(c->Esp + 4); } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
+    if (ret != 0x0059386B && ret != 0x00593880) return;  // 0x593880: the same destroy for a chunk's last message
+    if (InterlockedIncrement(&once) > 2) return;
+    const DWORD msg = arg - 0x10;
+    Log("  drain fault: render message destroy in FrameDb_DrainEvents (ret 0x%08lX), message 0x%08lX, manager (ecx) 0x%08lX, "
+        "[UnseenAnim] %s pass %lu events %lu", ret, msg, c->Ecx, g_aaOn ? "on" : "off", g_aaPass, g_aaEvN);
+    AaHex("message", msg, 0x50);
+    AaHex("manager", c->Ecx, 32);
+    for (DWORD i = 0; i < 64 && i < g_aaEvN; i++) {
+        const AaEv& e = g_aaEv[(g_aaEvN - 1 - i) & 63];
+        Log("  aa event -%lu: %s %s actor %08lX owner %08lX%08lX owed %ld us pass %lu", i, e.act < AAE_N ? kAaEv[e.act] : "?",
+            e.obj ? "obj" : "sim", (DWORD)(uintptr_t)e.actor, e.hi, e.lo, e.owedUs, e.pass);
+    }
 }

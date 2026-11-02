@@ -69,6 +69,11 @@ static bool g_rmSlFull, g_rmIn, g_rmSample;
 static void* g_rmCand[RM_SET];  // this pass: entries linked during it and late root-motion finds (EA's body in every walk)
 static int g_rmCandN;
 static bool g_rmAllFull, g_rmAudit;  // candidates full: every later walk runs EA's body; audit pass (Mode 1, 1 in 64)
+// audit miss (rmSlMiss, 2026-11-02 smoke: 1 in 62 audits): the rest of that pass and the 63 passes up to the next audit run EA's
+// full walks (rmSlMissHold counts them), so a late-start path no hook covers is posed as EA does until an audit comes back clean
+static DWORD g_rmMissHold;
+static int g_rmWalkN;  // walks this pass (1 = first sub-step), for the miss log
+static volatile LONG g_rmMissLogs;
 static volatile LONG g_rmDirty, g_rmClipN;  // RmClipStub: a root-motion clip was assigned (since pass start)
 static LONG g_rmNodes;
 static float g_rmDt;
@@ -130,6 +135,8 @@ static bool RmPassBegin(float dt) {
     g_rmSlN = 0, g_rmSlFull = false, g_rmNodes = 0, g_rmDt = dt, g_rmPoseTk = g_rmOwnTk = 0;
     if (g_rmCandN) memset(g_rmCand, 0, sizeof g_rmCand), g_rmCandN = 0;
     g_rmAllFull = false, g_rmAudit = (g_rmPassN & 63) == 8, g_rmDirty = g_rmClipN = 0;  // 8: never a sampled (timed) pass
+    g_rmWalkN = 0;
+    if (g_rmMissHold) g_rmMissHold--, g_rmAllFull = true, ts3native_counters.rmSlMissHold++;
     if (g_rm2.on) Rm2PassBegin(dt);
     if (g_rmSample) {  // the probe's floor: 4 bare QPC pairs
         Ts3nCounters& k = ts3native_counters;
@@ -632,6 +639,24 @@ static __declspec(naked) void RmClipStub() {
         ret
     }
 }
+// audit miss: log the path (first 16) and run EA's full walks for the rest of this pass and up to the next audit
+static void RmMiss(const u8* e, const u8* owner) {
+    g_rmAllFull = true, g_rmMissHold = 63;
+    if (InterlockedIncrement(&g_rmMissLogs) > 16) return;
+    DWORD lo = 0, hi = 0, vt = 0, fl = 0, rig = 0, tm = 0;
+    int sim = -1;
+    __try {
+        fl = *(const DWORD*)(e + 0x2C), rig = *(const DWORD*)(e + 0x24);
+        if (rig) tm = *(const DWORD*)(uintptr_t)(rig + 0xB0);
+        if (owner) vt = *(const DWORD*)owner, lo = *(const DWORD*)(owner + 8), hi = *(const DWORD*)(owner + 0xC);
+        if (owner) sim = g_unComp((void*)owner, NULL, *g_unBitSim) ? 1 : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    Log("unseen root motion: audit miss: actor %08lX owner %08lX handle %08lX%08lX vtable %08lX sim %d, flags [+0x2C] %08lX (bit 15 %d, "
+        "bit 31 %d), rig %08lX tracks %08lX; root-motion clip assigns this pass %ld (dirty %ld), in last pass's set %d, pass %lu walk %d "
+        "(audit %d); EA's full walks until the next audit", (DWORD)(uintptr_t)e, (DWORD)(uintptr_t)owner, hi, lo, vt,
+        sim, fl, (int)(fl >> 15 & 1), (int)(fl >> 31), rig, tm, g_rmClipN, g_rmDirty,
+        RmHas(g_rmSet[g_rmCur ^ 1], (void*)e) ? 1 : 0, g_rmPassN, g_rmWalkN, g_rmAudit ? 1 : 0);
+}
 // One walk with EA's cursor protocol (cursor at list +0x10 always points at the next entry, so an entry unlinked by a pose
 // call is skipped as in EA). EA's per-actor body runs for flagged actors, candidates and bit-15 actors; for every entry when
 // the walk is full (audit, candidates full) or dirty (a root-motion clip was assigned since the last walk start, or by a
@@ -642,6 +667,7 @@ static void RmSlWalk(u8* list, float step) {
     bool dirty = g_rmDirty != 0;
     g_rmDirty = 0;
     if (full || dirty) k.rmSlFullWalks++;
+    g_rmWalkN++;
     u8* const sent = list - 0x18;
     u8** const cur = (u8**)(list + 0x10);
     u8* const head = *(u8**)list;
@@ -662,7 +688,7 @@ static void RmSlWalk(u8* list, float step) {
                 if (!known) {  // a late find (rmLateRm counts the calls)
                     k.rmSlLate++;
                     if (b15 && !full && !dirty) k.rmSlBit15++;
-                    if (!b15 && !dirty && !g_rmAllFull) k.rmSlMiss++;  // only an audit walk gets here
+                    if (!b15 && !dirty && !g_rmAllFull) k.rmSlMiss++, RmMiss(e, owner);  // only an audit walk gets here
                     RmCandAdd(e);
                 }
                 RmPose(e, NULL, step);

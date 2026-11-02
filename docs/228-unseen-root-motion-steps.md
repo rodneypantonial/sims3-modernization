@@ -411,6 +411,10 @@ Gain then = `coarse-eligible rmUs x (1 - 1/MergeSteps)` (Mode 2) and `~rmWalkUs 
   (dirty), a bit-15 start, an audit pass that steps an unhooked start and counts `rmSlMiss`; off, full, refcount,
   `rmLateRm`, flips, sampled pass. The naked stubs are not covered offline.
 
+### 10.5 Audit miss (2026-11-02 unseenrm4 smoke; 0.36.163, counters v156)
+
+The unseenrm4 smoke PASSed with `rmSlMiss` 1 in 62 audits (`rmLateRm` 770, `rmSlClip` 4,471, `rmSlFullWalks` 2,296, fallbacks 0): one root-motion actor was neither flagged in walk 1, a candidate, nor bit 15, nor caught by a clip assignment, so a normal Mode 1 pass would have skipped its sub-steps. Path unknown (I-421-7). Since 0.36.163 a miss logs one line (first 16: actor, owner and handle, owner vtable, Sim or not, flags `[+0x2C]` with bits 15 / 31, rig and TrackManager, root-motion clip assigns this pass and the dirty flag, in last pass's set, pass and walk index) and is made safe: the rest of that pass and the 63 passes up to the next audit run EA's full walks (`rmSlMissHold`), so the uncovered path is posed as EA does until an audit comes back clean. Gain is lost only for those passes.
+
 ## 11. Mode 2: coarse root-motion steps for unseen Sims (2026-11-02, ts3native 0.36.161, counters v154; built, untested)
 
 Status: **written, not compiled, not run** (a game queue ran; no build, selftest or Ghidra). Rodney approved building it

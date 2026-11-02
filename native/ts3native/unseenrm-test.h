@@ -201,6 +201,12 @@ static void TestUnseenRootMotion() {
     // audit pass (pass 8 of 64): a start no hook sees is stepped as EA does and counted as a miss
     const LONG aud = k.rmSlAudit;
     assert(versus(RMF_START_SILENT, ent[1], ent[3], 7) == 1 && k.rmSlAudit == aud + 1 && k.rmSlMiss == miss + 1);
+    // the miss holds EA's full walks up to the next audit (2026-11-02 smoke rmSlMiss=1): next pass starts all-full, counted
+    const LONG mh = k.rmSlMissHold;
+    assert(g_rmMissHold == 63 && g_rmMissLogs >= 1);
+    g_rmMissHold = 1, RmPassBegin(c30);
+    assert(g_rmAllFull && g_rmMissHold == 0 && k.rmSlMissHold == mh + 1);
+    RmPassEnd(), g_rmMissLogs = 0;
     g_rmFakeAct = 0, g_rmFakeTrigger = NULL;
 
     // Mode 0 probe: a pose call for an actor not flagged in walk 1 counts as late root motion; calls pass through
@@ -254,7 +260,7 @@ static int Rm2FakeWhy(void* a) { return a == g_rm2FakeAct[0] ? g_rm2FakeWhy[0] :
 static void TestUnseenRootMotion2() {
     static_assert(offsetof(Ts3nCounters, rm2Why) == 0x5984 && offsetof(Ts3nCounters, rm2Elig) == 0x59C4 &&
                   offsetof(Ts3nCounters, rm2DriftN) == 0x5A00 && offsetof(Ts3nCounters, rm2Faults) == 0x5A48 &&
-                  offsetof(Ts3nCounters, rm2EndN) == 0x5A4C && offsetof(Ts3nCounters, rm2End30) == 0x5A54 && sizeof(Ts3nCounters) == 0x5A8C, "counters v154 layout after v153 (docs/registry.md)");
+                  offsetof(Ts3nCounters, rm2EndN) == 0x5A4C && offsetof(Ts3nCounters, rm2End30) == 0x5A54 && sizeof(Ts3nCounters) == 0x5A98, "counters v154 layout after v153 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     static Ts3nCounters saved;
     memcpy(&saved, &k, sizeof k);
@@ -426,7 +432,7 @@ static void TestUnseenRootMotion2() {
     // v155 script camera ICs: a hit asks CamIcPasses + lerp time x 30 (atomic max), the next pass start takes it; a jump
     // during a longer IC hold keeps the longer one; NaN / > 10 s lerp times add nothing
     static_assert(offsetof(Ts3nCounters, rm2CamIc) == 0x5A5C && offsetof(Ts3nCounters, rm2CamIcOff) == 0x5A88 &&
-                  sizeof(Ts3nCounters) == 0x5A8C && RM2_IC_N == 11, "counters v155 layout after v154 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 0x5A98 && RM2_IC_N == 11, "counters v155 layout after v154 (docs/registry.md)");
     for (int i = 0; i < 4; i++) Rm2CamStep(cpos, ctgt, 300, true, 0.05f);
     assert(g_rm2Cam.hold == 0);
     const LONG ic1 = k.rm2CamIc[1], ic9 = k.rm2CamIc[9];

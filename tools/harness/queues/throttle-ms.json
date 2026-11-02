@@ -3,10 +3,10 @@
   "smoke": {
     "id": "smoke",
     "note": "Measurement smoke: BP 5 min, --ab unseenbroadcast,unseenmotives,wakepark 1-min slices. Pass: both arms in the per-arm split (arm-ms.ts shows on and off rows), the three switches read back per slice (profile-world.ts), utbReady 3, unseen_broadcast_run/skipped, unseen_motive_calls and wake_parks > 0, heavy tools off, no crash. A FAIL stops the queue.",
-    "asi": "game-copy/ts3native.asi.unseenrm4",
+    "asi": "game-copy/ts3native.asi.unseenrm5",
     "save": "Baseline-BP-Spring",
-    "fixesPackage": "game-copy/ts3fixes.package.unseenrm4-wakehooks",
-    "minCounters": 155,
+    "fixesPackage": "game-copy/ts3fixes.package.unseenrm5-wakehooks",
+    "minCounters": 156,
     "ini": {
       "SlotEnabledRO.Enabled": 1,
       "SlotEnabledRO.Mode": 1,
@@ -56,7 +56,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 20,
-    "pinReason": "unseenrm4 = ts3native 0.36.162 on master 6de5f011 (counters v155; [UnseenTable] lazy rows + RefreshTicks v152, zero-copy reads) + ts3fixes from the same master built with --on kWakeHooks (build/ts3fixes-on-kWakeHooks.package: the docs/211 wake hooks wakepark needs)",
+    "pinReason": "unseenrm5 = ts3native 0.36.163 on master (counters v156): unseenrm4 + 11-02 drain-crash triage ([UnseenAnim] stale owed-time drop aaStale + list reset aaSlotReset, drain-destroy fault dump, forensics dump on C0000096) + [UnseenRootMotion] audit-miss log and full-walk hold (rmSlMissHold)",
     "earlyGates": [
       {
         "afterSec": 150,
@@ -107,10 +107,10 @@
     {
       "id": "bp-thr-bundle",
       "note": "Bundle A/B --ab unseenbroadcast,unseenmotives,wakepark (one set, all three flip together), BP, off first, 10 min, 2-min slices. Table v2 + caches on in both arms (UnseenTable Mode=1 RefreshTicks=4, unseenposcache); unseenenv and wakepoll off (fixesOff). Verdict: summed ms/s per arm (script + route + animPose + locomotion), node tools/harness/arm-ms.ts throttle-ms-<date>-<job>; hitches only as a no-regression guard.",
-      "asi": "game-copy/ts3native.asi.unseenrm4",
+      "asi": "game-copy/ts3native.asi.unseenrm5",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.unseenrm4-wakehooks",
-      "minCounters": 155,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm5-wakehooks",
+      "minCounters": 156,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -160,7 +160,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm4 = ts3native 0.36.162 on master 6de5f011 (counters v155; [UnseenTable] lazy rows + RefreshTicks v152, zero-copy reads) + ts3fixes from the same master built with --on kWakeHooks (build/ts3fixes-on-kWakeHooks.package: the docs/211 wake hooks wakepark needs)",
+      "pinReason": "unseenrm5 = ts3native 0.36.163 on master (counters v156): unseenrm4 + 11-02 drain-crash triage ([UnseenAnim] stale owed-time drop aaStale + list reset aaSlotReset, drain-destroy fault dump, forensics dump on C0000096) + [UnseenRootMotion] audit-miss log and full-walk hold (rmSlMissHold)",
       "earlyGates": [
         {
           "afterSec": 150,
@@ -210,10 +210,10 @@
     {
       "id": "bp-thr-bundle-onfirst",
       "note": "Bundle A/B --ab unseenbroadcast,unseenmotives,wakepark (one set, all three flip together), BP, on first, 10 min, 2-min slices. Table v2 + caches on in both arms (UnseenTable Mode=1 RefreshTicks=4, unseenposcache); unseenenv and wakepoll off (fixesOff). Verdict: summed ms/s per arm (script + route + animPose + locomotion), node tools/harness/arm-ms.ts throttle-ms-<date>-<job>; hitches only as a no-regression guard.",
-      "asi": "game-copy/ts3native.asi.unseenrm4",
+      "asi": "game-copy/ts3native.asi.unseenrm5",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.unseenrm4-wakehooks",
-      "minCounters": 155,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm5-wakehooks",
+      "minCounters": 156,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -264,7 +264,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm4 = ts3native 0.36.162 on master 6de5f011 (counters v155; [UnseenTable] lazy rows + RefreshTicks v152, zero-copy reads) + ts3fixes from the same master built with --on kWakeHooks (build/ts3fixes-on-kWakeHooks.package: the docs/211 wake hooks wakepark needs)",
+      "pinReason": "unseenrm5 = ts3native 0.36.163 on master (counters v156): unseenrm4 + 11-02 drain-crash triage ([UnseenAnim] stale owed-time drop aaStale + list reset aaSlotReset, drain-destroy fault dump, forensics dump on C0000096) + [UnseenRootMotion] audit-miss log and full-walk hold (rmSlMissHold)",
       "earlyGates": [
         {
           "afterSec": 150,
@@ -314,10 +314,10 @@
     {
       "id": "ip-thr-bundle",
       "note": "Bundle A/B --ab unseenbroadcast,unseenmotives,wakepark (one set, all three flip together), IP, off first, 10 min, 2-min slices. Table v2 + caches on in both arms (UnseenTable Mode=1 RefreshTicks=4, unseenposcache); unseenenv and wakepoll off (fixesOff). Verdict: summed ms/s per arm (script + route + animPose + locomotion), node tools/harness/arm-ms.ts throttle-ms-<date>-<job>; hitches only as a no-regression guard.",
-      "asi": "game-copy/ts3native.asi.unseenrm4",
+      "asi": "game-copy/ts3native.asi.unseenrm5",
       "save": "Baseline-IP",
-      "fixesPackage": "game-copy/ts3fixes.package.unseenrm4-wakehooks",
-      "minCounters": 155,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm5-wakehooks",
+      "minCounters": 156,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -367,7 +367,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm4 = ts3native 0.36.162 on master 6de5f011 (counters v155; [UnseenTable] lazy rows + RefreshTicks v152, zero-copy reads) + ts3fixes from the same master built with --on kWakeHooks (build/ts3fixes-on-kWakeHooks.package: the docs/211 wake hooks wakepark needs)",
+      "pinReason": "unseenrm5 = ts3native 0.36.163 on master (counters v156): unseenrm4 + 11-02 drain-crash triage ([UnseenAnim] stale owed-time drop aaStale + list reset aaSlotReset, drain-destroy fault dump, forensics dump on C0000096) + [UnseenRootMotion] audit-miss log and full-walk hold (rmSlMissHold)",
       "earlyGates": [
         {
           "afterSec": 150,
@@ -417,10 +417,10 @@
     {
       "id": "ip-thr-bundle-onfirst",
       "note": "Bundle A/B --ab unseenbroadcast,unseenmotives,wakepark (one set, all three flip together), IP, on first, 10 min, 2-min slices. Table v2 + caches on in both arms (UnseenTable Mode=1 RefreshTicks=4, unseenposcache); unseenenv and wakepoll off (fixesOff). Verdict: summed ms/s per arm (script + route + animPose + locomotion), node tools/harness/arm-ms.ts throttle-ms-<date>-<job>; hitches only as a no-regression guard.",
-      "asi": "game-copy/ts3native.asi.unseenrm4",
+      "asi": "game-copy/ts3native.asi.unseenrm5",
       "save": "Baseline-IP",
-      "fixesPackage": "game-copy/ts3fixes.package.unseenrm4-wakehooks",
-      "minCounters": 155,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm5-wakehooks",
+      "minCounters": 156,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -471,7 +471,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm4 = ts3native 0.36.162 on master 6de5f011 (counters v155; [UnseenTable] lazy rows + RefreshTicks v152, zero-copy reads) + ts3fixes from the same master built with --on kWakeHooks (build/ts3fixes-on-kWakeHooks.package: the docs/211 wake hooks wakepark needs)",
+      "pinReason": "unseenrm5 = ts3native 0.36.163 on master (counters v156): unseenrm4 + 11-02 drain-crash triage ([UnseenAnim] stale owed-time drop aaStale + list reset aaSlotReset, drain-destroy fault dump, forensics dump on C0000096) + [UnseenRootMotion] audit-miss log and full-walk hold (rmSlMissHold)",
       "earlyGates": [
         {
           "afterSec": 150,
@@ -521,10 +521,10 @@
     {
       "id": "bp-thr-unseenbroadcast-ab",
       "note": "Per-switch A/B --ab unseenbroadcast alone, BP, off first, 10 min, 2-min slices; the other two throttles off; table v2 + caches on in both arms. Verdict: summed ms/s per arm (arm-ms.ts); hitches no-regression only.",
-      "asi": "game-copy/ts3native.asi.unseenrm4",
+      "asi": "game-copy/ts3native.asi.unseenrm5",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.unseenrm4-wakehooks",
-      "minCounters": 155,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm5-wakehooks",
+      "minCounters": 156,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -574,7 +574,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm4 = ts3native 0.36.162 on master 6de5f011 (counters v155; [UnseenTable] lazy rows + RefreshTicks v152, zero-copy reads) + ts3fixes from the same master built with --on kWakeHooks (build/ts3fixes-on-kWakeHooks.package: the docs/211 wake hooks wakepark needs)",
+      "pinReason": "unseenrm5 = ts3native 0.36.163 on master (counters v156): unseenrm4 + 11-02 drain-crash triage ([UnseenAnim] stale owed-time drop aaStale + list reset aaSlotReset, drain-destroy fault dump, forensics dump on C0000096) + [UnseenRootMotion] audit-miss log and full-walk hold (rmSlMissHold)",
       "earlyGates": [
         {
           "afterSec": 150,
@@ -610,10 +610,10 @@
     {
       "id": "ip-thr-unseenbroadcast-ab",
       "note": "Per-switch A/B --ab unseenbroadcast alone, IP, off first, 10 min, 2-min slices; the other two throttles off; table v2 + caches on in both arms. Verdict: summed ms/s per arm (arm-ms.ts); hitches no-regression only.",
-      "asi": "game-copy/ts3native.asi.unseenrm4",
+      "asi": "game-copy/ts3native.asi.unseenrm5",
       "save": "Baseline-IP",
-      "fixesPackage": "game-copy/ts3fixes.package.unseenrm4-wakehooks",
-      "minCounters": 155,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm5-wakehooks",
+      "minCounters": 156,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -663,7 +663,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm4 = ts3native 0.36.162 on master 6de5f011 (counters v155; [UnseenTable] lazy rows + RefreshTicks v152, zero-copy reads) + ts3fixes from the same master built with --on kWakeHooks (build/ts3fixes-on-kWakeHooks.package: the docs/211 wake hooks wakepark needs)",
+      "pinReason": "unseenrm5 = ts3native 0.36.163 on master (counters v156): unseenrm4 + 11-02 drain-crash triage ([UnseenAnim] stale owed-time drop aaStale + list reset aaSlotReset, drain-destroy fault dump, forensics dump on C0000096) + [UnseenRootMotion] audit-miss log and full-walk hold (rmSlMissHold)",
       "earlyGates": [
         {
           "afterSec": 150,
@@ -699,10 +699,10 @@
     {
       "id": "bp-thr-wakepark-ab",
       "note": "Per-switch A/B --ab wakepark alone, BP, off first, 10 min, 2-min slices; the other two throttles off; table v2 + caches on in both arms. Verdict: summed ms/s per arm (arm-ms.ts); hitches no-regression only.",
-      "asi": "game-copy/ts3native.asi.unseenrm4",
+      "asi": "game-copy/ts3native.asi.unseenrm5",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.unseenrm4-wakehooks",
-      "minCounters": 155,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm5-wakehooks",
+      "minCounters": 156,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -752,7 +752,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm4 = ts3native 0.36.162 on master 6de5f011 (counters v155; [UnseenTable] lazy rows + RefreshTicks v152, zero-copy reads) + ts3fixes from the same master built with --on kWakeHooks (build/ts3fixes-on-kWakeHooks.package: the docs/211 wake hooks wakepark needs)",
+      "pinReason": "unseenrm5 = ts3native 0.36.163 on master (counters v156): unseenrm4 + 11-02 drain-crash triage ([UnseenAnim] stale owed-time drop aaStale + list reset aaSlotReset, drain-destroy fault dump, forensics dump on C0000096) + [UnseenRootMotion] audit-miss log and full-walk hold (rmSlMissHold)",
       "earlyGates": [
         {
           "afterSec": 150,
@@ -788,10 +788,10 @@
     {
       "id": "ip-thr-wakepark-ab",
       "note": "Per-switch A/B --ab wakepark alone, IP, off first, 10 min, 2-min slices; the other two throttles off; table v2 + caches on in both arms. Verdict: summed ms/s per arm (arm-ms.ts); hitches no-regression only.",
-      "asi": "game-copy/ts3native.asi.unseenrm4",
+      "asi": "game-copy/ts3native.asi.unseenrm5",
       "save": "Baseline-IP",
-      "fixesPackage": "game-copy/ts3fixes.package.unseenrm4-wakehooks",
-      "minCounters": 155,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm5-wakehooks",
+      "minCounters": 156,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -841,7 +841,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm4 = ts3native 0.36.162 on master 6de5f011 (counters v155; [UnseenTable] lazy rows + RefreshTicks v152, zero-copy reads) + ts3fixes from the same master built with --on kWakeHooks (build/ts3fixes-on-kWakeHooks.package: the docs/211 wake hooks wakepark needs)",
+      "pinReason": "unseenrm5 = ts3native 0.36.163 on master (counters v156): unseenrm4 + 11-02 drain-crash triage ([UnseenAnim] stale owed-time drop aaStale + list reset aaSlotReset, drain-destroy fault dump, forensics dump on C0000096) + [UnseenRootMotion] audit-miss log and full-walk hold (rmSlMissHold)",
       "earlyGates": [
         {
           "afterSec": 150,
@@ -877,10 +877,10 @@
     {
       "id": "bp-thr-motives-needs",
       "note": "unseenmotives correctness (docs/144 needs/stuck check): unseenmotives on for 20 min (no A/B), table v2 + caches on. Pass: no crash, 0 watchdog lines, stuck Sims within docs/TESTING.md (compare with bp-rel-play), unseen_motive_critical / (unseen_motive_unseen - unseen_motive_skipped) not above the off halves of the bundle jobs, unseen_gate_restarts 0 or a few. Correctness job, daytime OK.",
-      "asi": "game-copy/ts3native.asi.unseenrm4",
+      "asi": "game-copy/ts3native.asi.unseenrm5",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.unseenrm4-wakehooks",
-      "minCounters": 155,
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm5-wakehooks",
+      "minCounters": 156,
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -929,7 +929,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 40,
-      "pinReason": "unseenrm4 = ts3native 0.36.162 on master 6de5f011 (counters v155; [UnseenTable] lazy rows + RefreshTicks v152, zero-copy reads) + ts3fixes from the same master built with --on kWakeHooks (build/ts3fixes-on-kWakeHooks.package: the docs/211 wake hooks wakepark needs)",
+      "pinReason": "unseenrm5 = ts3native 0.36.163 on master (counters v156): unseenrm4 + 11-02 drain-crash triage ([UnseenAnim] stale owed-time drop aaStale + list reset aaSlotReset, drain-destroy fault dump, forensics dump on C0000096) + [UnseenRootMotion] audit-miss log and full-walk hold (rmSlMissHold)",
       "earlyGates": [
         {
           "afterSec": 150,
