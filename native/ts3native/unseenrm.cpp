@@ -27,7 +27,8 @@
 // (the only clip write of the ClipController flag, `mov [esi+0x5FB],al` at 0x569CC9, replaced by `call RmClipStub; nop`)
 // marks the pass dirty, and the next walk (and the rest of the current one) runs EA's body for every entry, adding new finds
 // to the candidates. 1 Mode 1 pass in 64 is an audit: every walk runs EA's body for every entry and counts a find the rules
-// above would have skipped (rmSlMiss, must stay 0; e.g. a controller with a root-motion clip linked into a tree). Only
+// above would have skipped (rmSlMiss, must stay 0; e.g. a controller with a root-motion clip linked into a tree). v156+:
+// last pass's root-motion set is on the shortlist too (§10.6: the unseenrm5 misses were all in it, walk 1's test no). Only
 // fallback left: shortlist full (> 512) before the first step = the whole pass to EA's code at 0x571C8E.
 // Mode 2 (coarse unseen Sims, docs/228 §11, counters v154 rm2*, ini Mode=2; Rodney 2026-11-02): on EA's own loop (no shortlist),
 // RmStepThunk / RmRemThunk run one pose call per MergeSteps sub-steps with the summed dt for an unseen Sim with root motion
@@ -63,7 +64,7 @@ static const float* g_rmRemC = (const float*)(uintptr_t)0x00FC25C4;   // 1/60, r
 static DWORD g_rmJmpEa = RM_SUB_EA, g_rmJmpDone = RM_SUB_DONE;
 enum { RM_SET = 1024, RM_SLMAX = 512 };
 enum { RMZ_PARENT, RMZ_SACS, RMZ_STARTED, RMZ_NEARVIS, RMZ_VIEWER, RMZ_NOAGENT, RMZ_NONE, RMZ_NOGRID };
-static void* g_rmSet[2][RM_SET];  // walk-1 root-motion actors: [g_rmCur] this pass, other = last pass (compared, never read)
+static void* g_rmSet[2][RM_SET];  // walk-1 root-motion actors: [g_rmCur] this pass, other = last pass (also on the shortlist)
 static int g_rmCur, g_rmSlN, g_rmPrevN;
 static bool g_rmSlFull, g_rmIn, g_rmSample;
 static void* g_rmCand[RM_SET];  // this pass: entries linked during it and late root-motion finds (EA's body in every walk)
@@ -72,6 +73,7 @@ static bool g_rmAllFull, g_rmAudit;  // candidates full: every later walk runs E
 // audit miss (rmSlMiss, 2026-11-02 smoke: 1 in 62 audits): the rest of that pass and the 63 passes up to the next audit run EA's
 // full walks (rmSlMissHold counts them), so a late-start path no hook covers is posed as EA does until an audit comes back clean
 static DWORD g_rmMissHold;
+static bool g_rmHeld;  // this pass is a hold pass (rmSlMissHold counts it in RmSubSteps: Mode 1 passes only, not --ab off slices)
 static int g_rmWalkN;  // walks this pass (1 = first sub-step), for the miss log
 static volatile LONG g_rmMissLogs;
 static volatile LONG g_rmDirty, g_rmClipN;  // RmClipStub: a root-motion clip was assigned (since pass start)
@@ -136,7 +138,8 @@ static bool RmPassBegin(float dt) {
     if (g_rmCandN) memset(g_rmCand, 0, sizeof g_rmCand), g_rmCandN = 0;
     g_rmAllFull = false, g_rmAudit = (g_rmPassN & 63) == 8, g_rmDirty = g_rmClipN = 0;  // 8: never a sampled (timed) pass
     g_rmWalkN = 0;
-    if (g_rmMissHold) g_rmMissHold--, g_rmAllFull = true, ts3native_counters.rmSlMissHold++;
+    g_rmHeld = g_rmMissHold != 0;
+    if (g_rmHeld) g_rmMissHold--, g_rmAllFull = true;
     if (g_rm2.on) Rm2PassBegin(dt);
     if (g_rmSample) {  // the probe's floor: 4 bare QPC pairs
         Ts3nCounters& k = ts3native_counters;
@@ -658,7 +661,8 @@ static void RmMiss(const u8* e, const u8* owner) {
         RmHas(g_rmSet[g_rmCur ^ 1], (void*)e) ? 1 : 0, g_rmPassN, g_rmWalkN, g_rmAudit ? 1 : 0);
 }
 // One walk with EA's cursor protocol (cursor at list +0x10 always points at the next entry, so an entry unlinked by a pose
-// call is skipped as in EA). EA's per-actor body runs for flagged actors, candidates and bit-15 actors; for every entry when
+// call is skipped as in EA). EA's per-actor body runs for flagged actors, candidates, last pass's root-motion actors and
+// bit-15 actors (a superset: an entry EA's test says no for gets only the refcount pair and the test, as in EA); for every entry when
 // the walk is full (audit, candidates full) or dirty (a root-motion clip was assigned since the last walk start, or by a
 // pose call earlier in this walk: then the flag stays set, so the next walk covers the entries before that point).
 static void RmSlWalk(u8* list, float step) {
@@ -678,8 +682,10 @@ static void RmSlWalk(u8* list, float step) {
         *cur = nx ? nx - 0x18 : NULL;
         if (!dirty && g_rmDirty) dirty = true, k.rmSlFullWalks += full ? 0 : 1;
         const bool known = RmHas(g_rmSet[g_rmCur], e) || (g_rmCandN && RmHas(g_rmCand, e));  // flagged in walk 1 or a candidate
+        // last pass's root-motion actors (docs/228 §10.6, I-228-12: walk 1 says no, a later walk says yes; 5 of 5 unseenrm5 misses)
+        const bool prev = !known && RmHas(g_rmSet[g_rmCur ^ 1], e);
         const bool b15 = (*(const DWORD*)(e + 0x2C) & 0x8000) != 0;
-        if (!known && !b15 && !full && !dirty) continue;
+        if (!known && !prev && !b15 && !full && !dirty) continue;
         u8* const owner = *(u8**)(e + 4);
         if (owner) InterlockedIncrement((LONG*)(owner + 4));
         if (g_rmTest(e)) {
@@ -688,7 +694,7 @@ static void RmSlWalk(u8* list, float step) {
                 if (!known) {  // a late find (rmLateRm counts the calls)
                     k.rmSlLate++;
                     if (b15 && !full && !dirty) k.rmSlBit15++;
-                    if (!b15 && !dirty && !g_rmAllFull) k.rmSlMiss++, RmMiss(e, owner);  // only an audit walk gets here
+                    if (!prev && !b15 && !dirty && !g_rmAllFull) k.rmSlMiss++, RmMiss(e, owner);  // only an audit walk gets here
                     RmCandAdd(e);
                 }
                 RmPose(e, NULL, step);
@@ -709,6 +715,7 @@ static int __cdecl RmSubSteps(u8* list, float* dt) {
     if (g_rmSlFull) { k.rmSlFallback[1]++; return 0; }
     k.rmSlPasses++;
     if (g_rmAudit) k.rmSlAudit++;
+    if (g_rmHeld) k.rmSlMissHold++;
     const float c = *g_rmStepC;
     float d = *dt;
     while (d >= c) d -= c, RmSlWalk(list, c);

@@ -6,7 +6,9 @@
 // (0x5718C0). Checks: EA's step count for k ticks; the Mode 1 shortlist walks call the pose in exactly EA's order with EA's
 // dts (reference loop below) for an unchanged list, an entry linked after walk 1 (insert hook), an unlink inside a walk, a
 // root-motion start by a pose call after the victim's walk-1 test (clip dirty; victim later and earlier in the list), a
-// bit-15 start, and an audit pass that steps an unhooked start and counts it in rmSlMiss; off and full shortlist hand
+// bit-15 start, an unhooked start of an actor in last pass's root-motion set (stepped, no miss: v156 superset, docs/228
+// §10.6), and an audit pass that steps an unhooked start and counts it in rmSlMiss, then the 63-pass hold (counted in Mode 1
+// passes); off and full shortlist hand
 // everything to EA; refcount pair and release as EA; rmLateRm; flips; one sampled pass (v153, docs/228 §10).
 struct RmFakeOwner { void** vt; LONG ref; };
 static LONG g_rmFakeRel;
@@ -198,14 +200,21 @@ static void TestUnseenRootMotion() {
     // bit 15 set by a pose call, no clip assignment: found by the bit read
     const LONG b15 = k.rmSlBit15;
     assert(versus(RMF_START_B15, ent[1], ent[3], 0) == 1 && k.rmSlBit15 >= b15 + 1);
+    // unhooked start of an actor in last pass's root-motion set (unseenrm5 misses: walk 1 no, a sub-step yes): on the
+    // shortlist through last pass's set, stepped as EA does, a late find, no miss (and no audit needed)
+    const LONG late3 = k.rmSlLate;
+    RmAdd(g_rmSet[g_rmCur], ent[3]);  // becomes "last pass" at the next RmPassBegin
+    assert(versus(RMF_START_SILENT, ent[1], ent[3], 0) == 1 && k.rmSlMiss == miss && k.rmSlLate >= late3 + 1);
     // audit pass (pass 8 of 64): a start no hook sees is stepped as EA does and counted as a miss
     const LONG aud = k.rmSlAudit;
     assert(versus(RMF_START_SILENT, ent[1], ent[3], 7) == 1 && k.rmSlAudit == aud + 1 && k.rmSlMiss == miss + 1);
     // the miss holds EA's full walks up to the next audit (2026-11-02 smoke rmSlMiss=1): next pass starts all-full, counted
     const LONG mh = k.rmSlMissHold;
     assert(g_rmMissHold == 63 && g_rmMissLogs >= 1);
-    g_rmMissHold = 1, RmPassBegin(c30);
-    assert(g_rmAllFull && g_rmMissHold == 0 && k.rmSlMissHold == mh + 1);
+    build(6), g_rmMissHold = 1, g_rmFakeN = 0;
+    walk1(c30);
+    float dh = c30;
+    assert(g_rmAllFull && g_rmMissHold == 0 && g_rmHeld && RmSubSteps(list, &dh) == 1 && k.rmSlMissHold == mh + 1);
     RmPassEnd(), g_rmMissLogs = 0;
     g_rmFakeAct = 0, g_rmFakeTrigger = NULL;
 
