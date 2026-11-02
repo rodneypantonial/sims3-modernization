@@ -123,7 +123,8 @@
           "why": "[UnseenCost] not installed (ucReady != 1)"
         }
       ],
-      "nativeRequire": "utbBuilds>=1,utbHits>=1,utbFetches>=1,ucN_0>=1"
+      "nativeRequire": "utbBuilds>=1,utbHits>=1,utbFetches>=1,ucN_0>=1",
+      "noiseCheck": false
     },
     {
       "id": "ip-utb-check",
@@ -188,7 +189,8 @@
           "why": "[UnseenCost] not installed (ucReady != 1)"
         }
       ],
-      "nativeRequire": "utbBuilds>=1,utbHits>=1,utbFetches>=1,ucN_0>=1"
+      "nativeRequire": "utbBuilds>=1,utbHits>=1,utbFetches>=1,ucN_0>=1",
+      "noiseCheck": false
     },
     {
       "id": "bp-utb-ab",

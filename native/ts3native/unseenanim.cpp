@@ -22,12 +22,13 @@
 // clip events of non-root-motion tracks (sound, VFX, SACS script events, AnimationDone), the routing notify / footprint
 // refresh (0x947590 -> 0x833560) and the transform publish to the render side; time is summed, not dropped.
 // Timing: every call at the site is timed by class (aaN / aaUs), the whole pass too (aaPassUs), in both arms.
+// Non-Sim actors (Objects / ObjStats, counters v150 ao*): see the Objects block below AaHoldWhy.
 typedef void(__fastcall* AaPoseFn)(void* actor, void* edx, float dt);
 typedef void(__fastcall* AaPassFn)(void* list, void* edx, float dt);
 static const DWORD AA_PASS_CALL = 0x00D81C73, AA_PASS = 0x00571B90, AA_POSE_CALL = 0x00571C3C, AA_POSE = 0x00940430;
 static AaPoseFn g_aaPoseOrig = (AaPoseFn)(uintptr_t)AA_POSE;
 static AaPassFn g_aaPassOrig = (AaPassFn)(uintptr_t)AA_PASS;
-enum { AA_VMAX = 64, AA_SLOTS = 1024 };
+enum { AA_VMAX = 64, AA_SLOTS = 4096 };  // 4096: non-Sim actors share the table since Objects (~480 per pass on BP)
 enum { AAH_PARENT, AAH_NEARVIS, AAH_VIEWER, AAH_NOVIEW, AAH_SLOT, AAH_CAP, AAH_VISFULL, AAH_NOCLASS, AAH_N };
 struct AaSlot { void* actor; DWORD lo, hi; float owed; };
 static AaSlot g_aaSlot[AA_SLOTS];
@@ -48,13 +49,15 @@ static float AaCap(float dt) {
     return c < g_aaMaxOwed ? g_aaMaxOwed : c > g_aaHardCap ? g_aaHardCap : c;
 }
 
-static void AaRun(void* actor, void* edx, float dt, int cls) {
+static LONG AaRun(void* actor, void* edx, float dt, int cls) {
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     g_aaPoseOrig(actor, edx, dt);
+    const LONG us = UsSince(t0);
     InterlockedIncrement(&k.aaN[cls]);
-    InterlockedExchangeAdd(&k.aaUs[cls], UsSince(t0));
+    InterlockedExchangeAdd(&k.aaUs[cls], us);
+    return us;
 }
 
 static bool AaNearVisibleBody(const float* p) {
@@ -80,6 +83,183 @@ static int AaHoldWhy(bool parented, const float* pos, const AaSlot* s, bool mine
     return -1;
 }
 
+// ---- Objects (docs/144 §3.6, counters v150 ao*, Rodney 2026-11-02 "also handle non sim objects") ----
+// bp-ua-ab: ~14,400 of ~17,500 pose asks/s at 0x571C3C are non-Sim actors (aaN_2, ~7 ms/s). ObjStats=1: per owner kind and
+// per owner-vtable bucket (top 8 after the first g_aoFreezeAt asks, then fixed for the run; others = bucket 8) the asks, and
+// on 1 ask in 16 the class (seen / unseen), the pose us and whether the owner sits in a SACS state machine. Objects=1: an
+// unseen non-Sim actor's call is summed over ObjEvery passes like an unseen Sim's (same slot table, owed time, CapPasses cap,
+// NearVisM / household holds), except when it may be animating with a Sim or be route-relevant (holds below).
+// SACS link [verified disassembly 0x571AD0 / 0x94E9C0, meaning inferred I-419-1]: the SACS pass looks up component
+// [0x11E90F0] on the actor's owner and runs 0x94E9C0 on it, which walks a vector (+8 begin, +0xC end) of state machines and
+// updates each (0x804580). A non-empty vector = the object is an actor in a running state machine (an interaction with a
+// Sim, a door or elevator cycle, a SACS-driven ambient object): held; a fault reading it also holds.
+// Locomotion agents [inferred I-419-2]: the agent list (sentinel [0x11D9140]+0x40, as unseentable.cpp) is walked once per
+// pass into a 2D grid; an owner that is itself an agent (car, boat, bicycle) or has any agent (any Sim, seen or not) within
+// UseM is held. That is the route-relevance rule: doors, gates and elevators have no native type test we know, but animate
+// only with a Sim at them (I-419-3). A failed or capped walk holds every object.
+// Objects are classed by UnObjClass (table row or the 1 m rule), then once more with an ObjRadiusM sphere on screen (big
+// models whose origin is off screen stay exact).
+static const DWORD* g_aaBitSacs = (const DWORD*)(uintptr_t)0x011E90F0;
+enum { AO_KINDS = 5, AO_BKT = 8, AO_VT = 64, AO_AMAX = 1024, AO_CELLS = 256, AO_WALK = 4096 };
+enum { AOK_NOCLASS, AOK_AGENT, AOK_PARENT, AOK_SACS, AOK_PLAIN };
+enum { AOH_PARENT, AOH_SACS, AOH_AGENT, AOH_NEARVIS, AOH_VIEWER, AOH_SLOT, AOH_CAP, AOH_NOCLASS, AOH_N, AOH_SEEN = AOH_N };
+static bool g_aoOn, g_aoStats;
+static LONG g_aoEvery = 4;
+static float g_aoUseM = 8.0f, g_aoRadius = 5.0f;
+static DWORD g_aoAsks, g_aoPre, g_aoFreezeAt = 65536;
+static struct { void* vt; LONG n; } g_aoVt[AO_VT];
+static struct { void* owner[AO_AMAX]; float x[AO_AMAX], z[AO_AMAX]; short next[AO_AMAX]; short head[AO_CELLS]; int n; bool ok; } g_aoAg;
+struct AoInfo { int cls, kind, nearK; float pos[3]; bool par, sacs, idOk; DWORD lo, hi; };  // nearK, not near: windows.h macro
+
+static int AoCellOf(float v) { return (int)floorf(v / g_aoUseM); }
+static int AoHash(int ix, int iz) { return (int)(((unsigned)ix * 73856093u) ^ ((unsigned)iz * 19349663u)) & (AO_CELLS - 1); }
+static void AoWalkBody() {
+    const u8* sys = *g_unLocoSys;
+    if (!sys) { g_aoAg.ok = false; return; }
+    u8* const sent = (u8*)sys + 0x40;
+    int walked = 0;
+    for (u8* node = *(u8* const*)sent; node && node != sent; node = *(u8* const*)node) {
+        if (++walked > AO_WALK || g_aoAg.n == AO_AMAX) { g_aoAg.ok = false; return; }
+        void* owner = *(void* const*)(node - 0x40 + 4);
+        void* tc = owner ? g_unComp(owner, NULL, *g_unBitTransform) : NULL;
+        if (!tc) continue;
+        __declspec(align(16)) float p[4];
+        const float* q = g_unPos(tc, NULL, p);
+        const int i = g_aoAg.n++, h = AoHash(AoCellOf(q[0]), AoCellOf(q[2]));
+        g_aoAg.owner[i] = owner, g_aoAg.x[i] = q[0], g_aoAg.z[i] = q[2];
+        g_aoAg.next[i] = g_aoAg.head[h], g_aoAg.head[h] = (short)i;
+    }
+}
+static void AoWalk() {
+    Ts3nCounters& k = ts3native_counters;
+    memset(g_aoAg.head, 0xFF, sizeof g_aoAg.head);  // -1 = empty cell
+    g_aoAg.n = 0, g_aoAg.ok = true;
+    __try { AoWalkBody(); } __except (EXCEPTION_EXECUTE_HANDLER) { g_aoAg.ok = false; }
+    if (!g_aoAg.ok) k.aoWalkFail++;
+    k.aoAgents = g_aoAg.n;
+}
+// 3 = the owner is a locomotion agent itself, 2 = an agent within UseM (2D), 1 = one in the 3x3 cell window only, 0 = none,
+// -1 = no usable agent list
+static int AoNear(const void* owner, const float* p) {
+    if (!g_aoAg.ok) return -1;
+    const int cx = AoCellOf(p[0]), cz = AoCellOf(p[2]);
+    const float r2 = g_aoUseM * g_aoUseM;
+    int best = 0;
+    for (int dx = -1; dx <= 1; dx++)
+        for (int dz = -1; dz <= 1; dz++)
+            for (int i = g_aoAg.head[AoHash(cx + dx, cz + dz)]; i >= 0; i = g_aoAg.next[i]) {
+                if (g_aoAg.owner[i] == owner) return 3;
+                const float ex = g_aoAg.x[i] - p[0], ez = g_aoAg.z[i] - p[2];
+                const int n = ex * ex + ez * ez < r2 ? 2 : 1;
+                if (n > best) best = n;
+            }
+    return best;
+}
+
+// owner-vtable bucket 0-7, 8 = other, -1 = not fixed yet (counted in g_aoVt) or unreadable
+static int AoBucket(void* owner) {
+    Ts3nCounters& k = ts3native_counters;
+    void* vt;
+    __try { vt = *(void* const*)owner; } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+    if (k.aoFrozen) {
+        for (int i = 0; i < AO_BKT; i++)
+            if (k.aoBktVt[i] == (LONG)(uintptr_t)vt) return i;
+        return AO_BKT;
+    }
+    for (DWORD h = ((uintptr_t)vt >> 3) & (AO_VT - 1), n = 0; n < AO_VT; h = (h + 1) & (AO_VT - 1), n++) {
+        if (g_aoVt[h].vt == vt) { g_aoVt[h].n++; break; }
+        if (!g_aoVt[h].vt) { g_aoVt[h].vt = vt, g_aoVt[h].n = 1; break; }
+    }  // shortcut: a 65th vtable before the freeze is not counted; fine for a top-8 pick
+    if (++g_aoPre >= g_aoFreezeAt) {
+        for (int b = 0; b < AO_BKT; b++) {
+            int best = -1;
+            for (int i = 0; i < AO_VT; i++)
+                if (g_aoVt[i].vt && g_aoVt[i].n > 0 && (best < 0 || g_aoVt[i].n > g_aoVt[best].n)) best = i;
+            if (best < 0) break;
+            k.aoBktVt[b] = (LONG)(uintptr_t)g_aoVt[best].vt, g_aoVt[best].n = -1;
+        }
+        k.aoFrozen = (LONG)g_aoPre;
+    }
+    return -1;
+}
+
+static void AoInfoOf(void* owner, AoInfo* o) {
+    int kd = 1;
+    o->par = false, o->sacs = true, o->idOk = false, o->lo = o->hi = 0;
+    o->cls = UnObjClass(owner, &kd, o->pos, &o->par);
+    __try {
+        o->lo = *(const DWORD*)((const u8*)owner + 8), o->hi = *(const DWORD*)((const u8*)owner + 0xC), o->idOk = true;
+        const u8* sc = (const u8*)g_unComp(owner, NULL, *g_aaBitSacs);
+        o->sacs = sc && *(void* const*)(sc + 8) != *(void* const*)(sc + 0xC);
+        if (o->cls == 1) {  // a big model: ObjRadiusM sphere 1 m up, on screen = seen
+            __declspec(align(16)) float sph[4] = {o->pos[0], o->pos[1] + 1.0f, o->pos[2], g_aoRadius};
+            const void* fr = g_unFrustum();
+            if (!fr || g_unInFrustum(fr, NULL, sph)) o->cls = 0;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        o->sacs = true;
+        if (o->cls == 1) o->cls = 0;
+    }
+    o->nearK = o->cls >= 0 ? AoNear(owner, o->pos) : -1;
+    o->kind = o->cls < 0 ? AOK_NOCLASS : o->nearK == 3 ? AOK_AGENT : o->par ? AOK_PARENT : o->sacs ? AOK_SACS : AOK_PLAIN;
+}
+
+// -1 = may skip; AOH_SEEN = visible (snap-back); else the hold reason
+static int AoHoldWhy(const AoInfo* o, const AaSlot* s, bool mine, float owed, float dt) {
+    if (o->cls < 0) return AOH_NOCLASS;
+    if (o->cls == 0) return AOH_SEEN;
+    if (o->par) return AOH_PARENT;
+    if (o->nearK < 0 || o->nearK >= 2) return AOH_AGENT;
+    if (o->sacs) return AOH_SACS;
+    const int w = AaHoldWhy(false, o->pos, s, mine, owed, dt);
+    if (w < 0) { InterlockedIncrement(&ts3native_counters.aoNear[o->nearK == 1 ? 0 : 1]); return -1; }
+    if (w == AAH_NEARVIS || w == AAH_VISFULL) return AOH_NEARVIS;
+    if (w == AAH_VIEWER || w == AAH_NOVIEW) return AOH_VIEWER;
+    return w == AAH_SLOT ? AOH_SLOT : AOH_CAP;
+}
+
+static void AoSample(int b, const AoInfo* o, LONG us) {
+    Ts3nCounters& k = ts3native_counters;
+    const int c = o->cls == 1 ? 1 : 0;
+    k.aoKindN[o->kind][c]++, k.aoKindUs[o->kind] += us;
+    if (b < 0) return;
+    k.aoBktS[b][c]++, k.aoBktUs[b] += us;
+    if (o->sacs) k.aoBktSacs[b]++;
+}
+
+// one non-Sim pose call at 0x571C3C (sim thread)
+static void AaObj(void* actor, void* edx, float dt, void* owner) {
+    Ts3nCounters& k = ts3native_counters;
+    const bool gate = g_aoOn && k.aoMode == 1, sample = g_aoStats && (++g_aoAsks & 15) == 0;
+    const int b = g_aoStats ? AoBucket(owner) : -1;
+    if (b >= 0) k.aoBktN[b]++;
+    AaSlot* s = &g_aaSlot[((uintptr_t)actor >> 4) & (AA_SLOTS - 1)];
+    if (!gate && !sample && !(s->actor == actor && s->owed > 0)) { AaRun(actor, edx, dt, 2); return; }
+    AoInfo o;
+    AoInfoOf(owner, &o);
+    if (s->actor == actor && (!o.idOk || s->lo != o.lo || s->hi != o.hi)) s->actor = NULL, s->owed = 0;  // address reused
+    const bool mine = s->actor == actor;
+    const float owed = mine ? s->owed : 0;
+    const int why = gate ? AoHoldWhy(&o, s, mine, owed, dt) : -2;
+    if (why == -1 && (g_aaPass + (DWORD)((uintptr_t)actor >> 4)) % (DWORD)g_aoEvery != 0) {
+        if (!mine) s->actor = actor, s->lo = o.lo, s->hi = o.hi;
+        s->owed = owed + dt;
+        k.aoSkipped++;
+        Max(&k.aoDebtMaxUs, (LONG)(s->owed * 1e6f));
+        if (sample) AoSample(b, &o, 0);
+        return;
+    }
+    if (why >= 0 && why < AOH_N) k.aoHold[why]++;
+    if (owed > 0) {
+        if (!gate) k.aoFlushOff++;
+        else if (why == AOH_SEEN) k.aoSnap++;
+        else k.aoOwedRuns++;
+    }
+    if (mine) s->owed = 0;
+    const LONG us = AaRun(actor, edx, dt + owed, 2);
+    if (sample) AoSample(b, &o, us);
+}
+
 static void __fastcall AaPoseThunk(void* actor, void* edx, float dt) {
     Ts3nCounters& k = ts3native_counters;
     if (GetCurrentThreadId() != g_aaTid) { g_aaPoseOrig(actor, edx, dt); return; }
@@ -91,7 +271,7 @@ static void __fastcall AaPoseThunk(void* actor, void* edx, float dt) {
         sim = owner && g_unComp(owner, NULL, *g_unBitSim) != NULL;
         if (sim) lo = *(const DWORD*)((const u8*)owner + 8), hi = *(const DWORD*)((const u8*)owner + 0xC);
     } __except (EXCEPTION_EXECUTE_HANDLER) { sim = false; }
-    if (!sim) { AaRun(actor, edx, dt, 2); return; }
+    if (!sim) { if (owner) AaObj(actor, edx, dt, owner); else AaRun(actor, edx, dt, 2); return; }
     int kind = 1;
     float pos[3] = {};
     bool parented = false;
@@ -134,6 +314,7 @@ static void __fastcall AaPassThunk(void* list, void* edx, float dt) {
     k.aaVisSims = g_aaVis[g_aaCur].n;
     g_aaCur ^= 1;
     g_aaVis[g_aaCur].n = 0, g_aaVis[g_aaCur].full = false;
+    if (g_aoOn || g_aoStats) AoWalk();  // Objects: this pass's agent grid (positions before the pass)
     UnRefreshCamera();  // the locomotion pass refreshes it too; the anim pass must not depend on [UnseenProbe] being on
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
@@ -161,9 +342,23 @@ static bool ApplyUnseenAnim(const wchar_t* ini) {
         k.aaReady = 3;
         g_aaOn = true;  // unseen.cpp UtViewerMsg: accept the household table without [UnseenThrottle]
         k.aaMode = GetPrivateProfileIntW(L"UnseenAnim", L"Mode", 1, ini) == 1 ? 1 : 0;
+        // Objects (docs/144 §3.6): non-Sim actors, own switch aoMode (--ab unseenobj); ObjStats = the owner histogram only
+        const int objEvery = (int)GetPrivateProfileIntW(L"UnseenAnim", L"ObjEvery", 4, ini);
+        const int useM = (int)GetPrivateProfileIntW(L"UnseenAnim", L"UseM", 8, ini);
+        const int radM = (int)GetPrivateProfileIntW(L"UnseenAnim", L"ObjRadiusM", 5, ini);
+        g_aoEvery = objEvery < 2 ? 2 : objEvery > 8 ? 8 : objEvery;
+        g_aoUseM = (float)(useM < 2 ? 2 : useM > 30 ? 30 : useM);
+        g_aoRadius = (float)(radM < 1 ? 1 : radM > 20 ? 20 : radM);
+        g_aoOn = GetPrivateProfileIntW(L"UnseenAnim", L"Objects", 0, ini) != 0;
+        g_aoStats = GetPrivateProfileIntW(L"UnseenAnim", L"ObjStats", 0, ini) != 0;
+        k.aoReady = (g_aoOn ? 1 : 0) | (g_aoStats ? 2 : 0);
+        k.aoMode = g_aoOn && GetPrivateProfileIntW(L"UnseenAnim", L"ObjMode", 1, ini) == 1 ? 1 : 0;
     }
     Log("%s unseen anim: ready 0x%lX, mode %ld, Every=%ld MaxOwedMs=%d NearVisM=%d CapPasses=%ld HardCapMs=%d; unseen Sims' "
         "non-root-motion pose calls summed over Every passes (--ab unseenanim)", g_aaOn ? "OK  " : "FAIL", k.aaReady, k.aaMode,
         g_aaEvery, maxMs, nearM, g_aaCapPasses, (int)(g_aaHardCap * 1000));
+    Log("%s unseen anim objects: ready 0x%lX, mode %ld, ObjEvery=%ld UseM=%d ObjRadiusM=%d; unseen non-Sim actors outside a SACS "
+        "state machine, not agents, no agent within UseM: summed over ObjEvery passes (--ab unseenobj)", g_aaOn ? "OK  " : "FAIL",
+        k.aoReady, k.aoMode, g_aoEvery, (int)g_aoUseM, (int)g_aoRadius);
     return true;
 }

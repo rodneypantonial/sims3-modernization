@@ -134,8 +134,31 @@ Rodney 2026-11-02: the five script-side unseen throttles showed no gain beyond n
 
 **Loosening (ini `CapPasses`, `HardCapMs`, off by default).** CapPasses = N (2-8): the cap becomes max(MaxOwedMs, N x this pass's dt), never above HardCapMs (default 1500, 250-3000). One step then sums at most N passes' time, the same bound in passes that the 250 ms gave at speed 1; all other holds unchanged (parented, near visible, household 80 m, no table, slot). Safety rests on I-418-1 (a step of up to N x EA's own fast-speed dt behaves like EA's dt). Expected: most of the ~2,800 cap holds/s turn into skips at Every=4, ~6-7 ms/s of `aaUs_1` [inferred, ceiling]. Self-test `TestUnseenAnim` adds a 0.3 s-pass case.
 
-**Not built.** (a) Root-motion sub-steps (`0x571D20` / `0x571DDC`, 1/30 s each): pass `aaPassUs` ~59 ms/s vs ~18 ms/s in the timed `0x571C3C` calls, so ~41 ms/s sits in the time steps and sub-step loops; at > 250 ms per pass that is >= 8 sub-step poses per moving actor. Decimating them (fewer, larger sub-steps for unseen moving Sims) changes root-motion integration and needs the loop's disassembly read first (I-418-3). (b) Non-Sim actors (`aaN_2` 14,400/s, ~7 ms/s): owners unknown (doors, fountains, cars?), needs a per-owner-type count before any rule.
+**Not built.** (a) Root-motion sub-steps (`0x571D20` / `0x571DDC`, 1/30 s each): pass `aaPassUs` ~59 ms/s vs ~18 ms/s in the timed `0x571C3C` calls, so ~41 ms/s sits in the time steps and sub-step loops; at > 250 ms per pass that is >= 8 sub-step poses per moving actor. Decimating them (fewer, larger sub-steps for unseen moving Sims) changes root-motion integration and needs the loop's disassembly read first (I-418-3). (b) Non-Sim actors (`aaN_2` 14,400/s, ~7 ms/s): owners unknown (doors, fountains, cars?); built in §3.6 with its per-owner histogram.
 
+
+### 3.6 Objects: unseen non-Sim actors (`[UnseenAnim] Objects`, `ObjStats`; 2026-11-02, built, not run)
+
+Rodney 2026-11-02: "also handle non sim objects". bp-ua-ab (on slices): ~17,500 pose asks/s at `0x571C3C`, ~14,400/s non-Sim actors (`aaN_2`, ~7 ms/s, never decimated); the pose pass is ~59 ms/s, ~41 ms/s of it in the root-motion sub-steps outside this call (I-418-3).
+
+**Hook.** The same call rewrite `0x571C3C` -> `AaPoseThunk`; a non-Sim owner goes to `AaObj` (unseenanim.cpp). `AaPassThunk` walks the locomotion agent list once per pass (only when Objects or ObjStats is on) into a 2D grid with UseM cells.
+
+**Histogram first (`ObjStats=1`, no behaviour change, counters v150).** Every non-Sim ask is counted by owner-vtable bucket (`[owner+0]`; the 8 vtables with most asks over the first 65,536 asks, then fixed for the run; bucket 8 = other: `aoBktVt_*`, `aoBktN_*`). One ask in 16 is classed and timed: kind (0 no transform, 1 itself a locomotion agent, 2 parented, 3 in a SACS state machine, 4 plain) x seen / unseen (`aoKindN_<kind>_<unseen>`, `aoKindUs_*`), per bucket (`aoBktS_<bucket>_<unseen>`, `aoBktUs_*`, `aoBktSacs_*`). Multiply sampled counts and us by 16.
+
+**Rule (`Objects=1`, switch `aoMode` +0x56D4, `--ab unseenobj`; off by default).** An unseen non-Sim actor (UnObjClass: table row or the 1 m rule, then also off screen with an ObjRadiusM=5 sphere) runs every ObjEvery-th pass (4, staggered by actor address) with dt summed in the shared slot table (now 4096 slots), the same owed time, CapPasses / HardCapMs cap and NearVisM / household-viewer / no-table holds as unseen Sims. Holds (run now with the owed time, `aoHold_*`):
+- parented (carried, slotted);
+- in a running SACS state machine: the owner's component `[0x11E90F0]` has a non-empty vector at +8 / +0xC, the list `0x94E9C0` updates in the SACS pass [verified disassembly; meaning inferred I-419-1]. This is the "animating with a Sim" link; a fault reading it holds;
+- itself a locomotion agent (car, boat, bicycle; I-419-2), any agent (any Sim, seen or not, or vehicle) within UseM=8 m (2D), or no usable agent list this pass (fault, cap, no list: `aoWalkFail`). Doors, gates and elevators have no native type test we know of; they animate only with a Sim at them, so this distance rule is what keeps portal and route objects exact (I-419-3);
+- near a Sim visible last pass, household viewer / no fresh table, slot taken, debt cap, unclassified.
+Seen again: runs that pass with the owed time (`aoSnap`); switch off: owed time at the next call (`aoFlushOff`). `aoNear_0/1` count skips with the nearest agent in the 8-16 m window / none there (how much gain sits near the UseM edge).
+
+**What it delays** (as §3.4 for Sims): clip events of a skipped object's non-root-motion tracks (sound, VFX, SACS events), its footprint refresh and transform publish, by at most ObjEvery-1 passes; time is summed, not dropped.
+
+**Self-test** `TestUnseenAnimObjects` (unseenanim-test.h, run from `TestUnseenAnim`): 2 runs in 8 passes with the time kept, snap-back, SACS / agent near / owner is agent / no list / parented holds, ObjRadiusM sphere, switch-off flush, bucket freeze and samples, off = pass-through. Not compiled yet (game queue running).
+
+**Queue** `tools/harness/queues/unseen-anim-objects.json` (not run; Sims exact in every job, `UnseenAnim.Mode=0`): smoke (switch read-back, `aoFrozen` > 0, histogram > 0), `bp-uao-snapback` (repro unseen-snapback, Objects on the whole run), `bp-uao-stuck-on`, 4 in-load A/Bs (BP/IP, both orders, `--ab unseenobj`, ObjStats in both arms). Verdict from the counters per arm: `aaUs_2` and `aaPassUs`, not it/s.
+
+**Before enabling by default:** the histogram must show (a) the unseen plain share (`aoKindN_4_1` x16, `aoKindUs_4`) is worth it (stop under ~1,000 asks/s or ~1 ms/s), (b) the SACS share is not ~100% (else I-419-1's hold blocks everything, or the vector means something else), (c) the vtable buckets separate types (I-419-5), and the correctness and stuck jobs pass.
 
 ## 4. As built (ts3fixes, offline)
 

@@ -44,7 +44,15 @@
     ],
     "timeoutMin": 15,
     "pinReason": "unseentable1 = ts3native from feature/unseen-table (master 0.36.154 + [UnseenAnim] CapPasses/HardCapMs + [UnseenTable] v149, docs/144 §3.5, docs/227 §6) + ts3fixes from the same branch",
-    "earlyGates": []
+    "earlyGates": [
+      {
+        "afterSec": 150,
+        "counter": "aaReady",
+        "op": "==",
+        "value": 3,
+        "why": "[UnseenAnim] call sites not both patched"
+      }
+    ]
   },
   "jobs": [
     {
