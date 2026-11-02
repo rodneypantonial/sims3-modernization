@@ -48,7 +48,7 @@
     ],
     "timeoutMin": 15,
     "pinReason": "unseentable1 = ts3native 0.36.155 from feature/unseen-table (master 0.36.154 + [UnseenAnim] CapPasses + [UnseenTable] v149, docs/227 §6) + ts3fixes from the same branch (UnseenTable.cs, counters 744-749)",
-    "nativeRequire": "utbBuilds>=1,utbFetches>=1,ucN_0>=1",
+    "nativeRequire": "utbBuilds>=1,utbFetches>=1,ucAsks>=1",
     "earlyGates": [
       {
         "afterSec": 150,
@@ -257,7 +257,7 @@
           "why": "[UnseenCost] not installed (ucReady != 1)"
         }
       ],
-      "nativeRequire": "ucN_0>=1,ucAsks>=1"
+      "nativeRequire": "ucAsks>=1"
     },
     {
       "id": "bp-utb-ttl-check",
@@ -390,16 +390,10 @@
           "op": "==",
           "value": 1,
           "why": "[UnseenCost] not installed (ucReady != 1)"
-        },
-        {
-          "afterSec": 150,
-          "counter": "utbTtlMode",
-          "op": "==",
-          "value": 1,
-          "why": "utblazy1 asi not loaded (no v152 utbTtlMode) or RefreshTicks switch not set"
         }
       ],
-      "nativeRequire": "utbBuilds>=1,utbRowCalc>=1,ucN_0>=1"
+      "nativeRequire": "utbBuilds>=1,utbRowCalc>=1,ucAsks>=1",
+      "minCounters": 152
     },
     {
       "id": "bp-utb-ab-onfirst",
@@ -467,7 +461,7 @@
           "why": "[UnseenCost] not installed (ucReady != 1)"
         }
       ],
-      "nativeRequire": "ucN_0>=1,ucAsks>=1"
+      "nativeRequire": "ucAsks>=1"
     },
     {
       "id": "ip-utb-ab",
@@ -534,7 +528,7 @@
           "why": "[UnseenCost] not installed (ucReady != 1)"
         }
       ],
-      "nativeRequire": "ucN_0>=1,ucAsks>=1"
+      "nativeRequire": "ucAsks>=1"
     },
     {
       "id": "ip-utb-ab-onfirst",
@@ -602,7 +596,7 @@
           "why": "[UnseenCost] not installed (ucReady != 1)"
         }
       ],
-      "nativeRequire": "ucN_0>=1,ucAsks>=1"
+      "nativeRequire": "ucAsks>=1"
     },
     {
       "id": "bp-utb-cost",
@@ -1142,16 +1136,10 @@
           "op": "==",
           "value": 1,
           "why": "[UnseenCost] not installed (ucReady != 1)"
-        },
-        {
-          "afterSec": 150,
-          "counter": "utbTtlMode",
-          "op": "==",
-          "value": 1,
-          "why": "unseenrm2 asi not loaded (no v152 utbTtlMode) or RefreshTicks switch not set"
         }
       ],
-      "nativeRequire": "utbBuilds>=1,utbRowCalc>=1,ucAsks>=1"
+      "nativeRequire": "utbBuilds>=1,utbRowCalc>=1,ucAsks>=1",
+      "minCounters": 152
     }
   ]
 }
