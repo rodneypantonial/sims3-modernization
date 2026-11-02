@@ -5594,6 +5594,14 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-919-1 | 523 §1 | Only the reaction's end removes a reactor; the list is persisted with the celebrity Sim | decompiled `Celebrity.OnEntered`, the reaction interactions, `Sim.mCelebrity` | static read | the Remove's callers are the reactions only | a destroy or reset path that removes | verified (static) |
 | I-919-2 | 523 §2 | EA's Remove on a destroyed Sim leaves the list clean and changes nothing else | the on arm of `celebrity-waiting-gone-check` | `celebrity-waiting-gone-check` on arm | expect cleaned passes, `deadrefsweep_celebrity` +1 | an exception, or the entry left | verified (live 2026-11-02, al16: cleaned within 2 s of the seed) |
 
+## 920. Lifted mint templates vs EA's handlers (2026-11-02, docs/524; emulation)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-920-1 | 524 §1-2 | For 132 of the 136 generatable opcodes, EA's handler body with the operand reads as immediates leaves the frame exactly as the handler does | `tools/emu/run.py tools/emu/specs/mint_lift.py`: 2,189 cases, both renderings, 0 mismatches; every case reached the dispatch; all 50 branches took both directions | emu | the PASS line | a mismatch, or a case that faults on both sides (counted as a mismatch since the first pass) | verified (emu) |
+| I-920-2 | 524 §3 | The compiler form works in P0's convention once a `K_LIFT` emitter fills the slots and the vt pointer stays at `[ebp-0xC]` | the templates read the interpreter frame only through ebp, esi; ebx wrapped; edi never used | monohost `MONOHOST_JIT=verify` on the corpus (needs a C++ build) | 0 mismatches in verify mode | a verify mismatch on a lifted opcode | open: no build on the contributor's machine |
+| I-920-3 | 524 §4 | `brfalse.r8` long cannot be lifted: the handler falls through 2 words of a 3-word instruction | the lifter's fall-through rule on `0xE54BFE` (tail at `0xE56147`, `add edi, 4`); docs/213 §4 row `0xA2` | static | the rule's message | — | verified |
+
 ## 921. S4 accessor fixtures (2026-11-02, docs/207 §9.1; compiled, not run)
 
 | ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
