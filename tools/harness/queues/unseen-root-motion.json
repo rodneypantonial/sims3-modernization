@@ -1,11 +1,11 @@
 {
-  "note": "unseen-root-motion: docs/228 [UnseenRootMotion], ts3native 0.36.157 (counters v151 rm*), NOT RUN. Build first: native/ts3native/build.cmd, copy ts3native.asi to game-copy/ts3native.asi.unseenrm1. Order: smoke (auto), bp/ip-urm-probe (Mode 0, behaviour identical; read the stop rules in their notes before the rest), bp-urm-snapback (Mode 1 correctness: unseen-snapback repro), bp-urm-stuck-off/-on (stuck pair, both Shortlist=1, Mode 0 vs 1), then 4 in-load A/Bs --ab unseenrm both orders BP/IP. [UnseenAnim] Enabled=1 Mode=0 (Sims exact, needed for the pass hook) in every job. Verdict per arm from the counters, not it/s: pose-pass ms/s = aaPassUs per slice and x16 rmWalkUs (sampled sub-step walks + drains) per arm, pooled over both orders per world; rmSlFallback_* per pass (guard rate), rmSlUs (guard cost). Mode 1 pass: rmSlPasses > 0 only in on slices, rmSlFallback_3 (fault) 0, snapback + stuck not worse than off. Run: node tools/harness/queue.ts tools/harness/queues/unseen-root-motion.json",
+  "note": "unseen-root-motion: docs/228 [UnseenRootMotion], ts3native 0.36.157 (counters v151 rm*), NOT RUN. Build first: native/ts3native/build.cmd, copy ts3native.asi to game-copy/ts3native.asi.unseenrm2. Order: smoke (auto), bp/ip-urm-probe (Mode 0, behaviour identical; read the stop rules in their notes before the rest), bp-urm-snapback (Mode 1 correctness: unseen-snapback repro), bp-urm-stuck-off/-on (stuck pair, both Shortlist=1, Mode 0 vs 1), then 4 in-load A/Bs --ab unseenrm both orders BP/IP. [UnseenAnim] Enabled=1 Mode=0 (Sims exact, needed for the pass hook) in every job. Verdict per arm from the counters, not it/s: pose-pass ms/s = aaPassUs per slice and x16 rmWalkUs (sampled sub-step walks + drains) per arm, pooled over both orders per world; rmSlFallback_* per pass (guard rate), rmSlUs (guard cost). Mode 1 pass: rmSlPasses > 0 only in on slices, rmSlFallback_3 (fault) 0, snapback + stuck not worse than off. Run: node tools/harness/queue.ts tools/harness/queues/unseen-root-motion.json",
   "smoke": {
     "id": "smoke",
     "note": "Measurement smoke: BP Spring 4 min, --ab unseenrm 1-min slices, Shortlist=1, Mode=0 start. Pass: per-arm split, rmMode read back per slice (0 / 1), rmReady 3, rmPasses and rmSampled > 0, rmK_* sum = rmPasses (k histogram filled), rmCallsAll > 0, rmSlPasses grows only in on slices, rmSlFallback_3 0, rmFaults ~0, heavy tools off, no crash.",
-    "asi": "game-copy/ts3native.asi.unseenrm1",
+    "asi": "game-copy/ts3native.asi.unseenrm2",
     "save": "Baseline-BP-Spring",
-    "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+    "fixesPackage": "game-copy/ts3fixes.package.unseenrm2",
     "ini": {
       "SlotEnabledRO.Enabled": 1,
       "SlotEnabledRO.Mode": 1,
@@ -50,7 +50,7 @@
       "-disablestoryprogression"
     ],
     "timeoutMin": 15,
-    "pinReason": "unseenrm1 = ts3native 0.36.157 from feature/unseen-root-motion ([UnseenRootMotion] probe + shortlist, counters v151 rm*, docs/228) on master 7e874cf8; ts3fixes unchanged (unseentable1 package from the same master)",
+    "pinReason": "unseenrm2 = ts3native 0.36.159 on master 4c0e0f41 (root-motion v151 rm* + utb-lazy v152, docs/228 + docs/227 §8-9); ts3fixes from the same master (unseenrm2 package, lazy-table slots 750-757)",
     "earlyGates": [
       {
         "afterSec": 150,
@@ -86,9 +86,9 @@
     {
       "id": "bp-urm-probe",
       "note": "Mode 0 probe on BP, 10 min, no --ab, Shortlist=0 (behaviour identical). Read: k histogram rmK_* (mean k; settles docs/228 §1.2 vs I-418-2), rmActSum/rmPasses vs rmRmSum/rmPasses (actors walked vs root-motion actors per pass), x16 per s: rmW1Us, rmTsUs, rmWalkUs - rmTailN_1 x rmTailUs_0/rmTailN_0 (sub-step walks without drains), per walk = that / rmSWalks, rmUs_0..2 (root-motion pose by class), rmZoneUs_6 (unseen, no exact zone = Mode 2 candidate upper bound; goal/portal zones not mapped), rmDeltaCm_1/rmDeltaN_1 (cm per unseen call, docs/228 §2.1 reading a vs b), rmLateRm (Mode 1 divergence), probe floor rmFloorNs/rmFloorN per timed call. Stop rules: Mode 1 jobs below only if sub-step walks >= ~3 ms/s on BP or IP; Mode 2 build only if rmZoneUs_6 x16 >= ~3 ms/s.",
-      "asi": "game-copy/ts3native.asi.unseenrm1",
+      "asi": "game-copy/ts3native.asi.unseenrm2",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm2",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -124,14 +124,15 @@
         "profile": {
           "seed": 12345,
           "minutes": 10,
-          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
+          "noSamplers": true
         }
       },
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm1 = ts3native 0.36.157 from feature/unseen-root-motion ([UnseenRootMotion] probe + shortlist, counters v151 rm*, docs/228) on master 7e874cf8; ts3fixes unchanged (unseentable1 package from the same master)",
+      "pinReason": "unseenrm2 = ts3native 0.36.159 on master 4c0e0f41 (root-motion v151 rm* + utb-lazy v152, docs/228 + docs/227 §8-9); ts3fixes from the same master (unseenrm2 package, lazy-table slots 750-757)",
       "earlyGates": [
         {
           "afterSec": 200,
@@ -159,9 +160,9 @@
     {
       "id": "ip-urm-probe",
       "note": "Mode 0 probe on IP, 10 min, no --ab, Shortlist=0 (behaviour identical). Read: k histogram rmK_* (mean k; settles docs/228 §1.2 vs I-418-2), rmActSum/rmPasses vs rmRmSum/rmPasses (actors walked vs root-motion actors per pass), x16 per s: rmW1Us, rmTsUs, rmWalkUs - rmTailN_1 x rmTailUs_0/rmTailN_0 (sub-step walks without drains), per walk = that / rmSWalks, rmUs_0..2 (root-motion pose by class), rmZoneUs_6 (unseen, no exact zone = Mode 2 candidate upper bound; goal/portal zones not mapped), rmDeltaCm_1/rmDeltaN_1 (cm per unseen call, docs/228 §2.1 reading a vs b), rmLateRm (Mode 1 divergence), probe floor rmFloorNs/rmFloorN per timed call. Stop rules: Mode 1 jobs below only if sub-step walks >= ~3 ms/s on BP or IP; Mode 2 build only if rmZoneUs_6 x16 >= ~3 ms/s.",
-      "asi": "game-copy/ts3native.asi.unseenrm1",
+      "asi": "game-copy/ts3native.asi.unseenrm2",
       "save": "Baseline-IP",
-      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm2",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -197,14 +198,15 @@
         "profile": {
           "seed": 12345,
           "minutes": 10,
-          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
+          "noSamplers": true
         }
       },
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm1 = ts3native 0.36.157 from feature/unseen-root-motion ([UnseenRootMotion] probe + shortlist, counters v151 rm*, docs/228) on master 7e874cf8; ts3fixes unchanged (unseentable1 package from the same master)",
+      "pinReason": "unseenrm2 = ts3native 0.36.159 on master 4c0e0f41 (root-motion v151 rm* + utb-lazy v152, docs/228 + docs/227 §8-9); ts3fixes from the same master (unseenrm2 package, lazy-table slots 750-757)",
       "earlyGates": [
         {
           "afterSec": 200,
@@ -232,9 +234,9 @@
     {
       "id": "bp-urm-snapback",
       "note": "Mode 1 correctness: repro unseen-snapback with Shortlist=1 Mode=1 the whole run. Pass: unseen_snapback summary passes (no pose freeze or jump at the flip), rmSlPasses > 0, rmSlFallback_3 0, rmFaults 0, no crash.",
-      "asi": "game-copy/ts3native.asi.unseenrm1",
+      "asi": "game-copy/ts3native.asi.unseenrm2",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm2",
       "ini": {
         "UnseenProbe.Enabled": 1,
         "UnseenThrottle.Enabled": 1,
@@ -269,7 +271,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 40,
-      "pinReason": "unseenrm1 = ts3native 0.36.157 from feature/unseen-root-motion ([UnseenRootMotion] probe + shortlist, counters v151 rm*, docs/228) on master 7e874cf8; ts3fixes unchanged (unseentable1 package from the same master)",
+      "pinReason": "unseenrm2 = ts3native 0.36.159 on master 4c0e0f41 (root-motion v151 rm* + utb-lazy v152, docs/228 + docs/227 §8-9); ts3fixes from the same master (unseenrm2 package, lazy-table slots 750-757)",
       "earlyGates": [
         {
           "afterSec": 200,
@@ -304,9 +306,9 @@
     {
       "id": "bp-urm-stuck-off",
       "note": "Stuck-Sim pair, off arm: Shortlist=1, Mode=0, 15 min (same build and ini as -on but EA walks). Compare stuck Sims with bp-urm-stuck-on.",
-      "asi": "game-copy/ts3native.asi.unseenrm1",
+      "asi": "game-copy/ts3native.asi.unseenrm2",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm2",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -350,7 +352,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 40,
-      "pinReason": "unseenrm1 = ts3native 0.36.157 from feature/unseen-root-motion ([UnseenRootMotion] probe + shortlist, counters v151 rm*, docs/228) on master 7e874cf8; ts3fixes unchanged (unseentable1 package from the same master)",
+      "pinReason": "unseenrm2 = ts3native 0.36.159 on master 4c0e0f41 (root-motion v151 rm* + utb-lazy v152, docs/228 + docs/227 §8-9); ts3fixes from the same master (unseenrm2 package, lazy-table slots 750-757)",
       "earlyGates": [
         {
           "afterSec": 300,
@@ -378,9 +380,9 @@
     {
       "id": "bp-urm-stuck-on",
       "note": "Stuck-Sim pair, on arm: Shortlist=1, Mode=1, 15 min. Pass: stuck Sims at most one more than bp-urm-stuck-off, rmSlFallback_3 0.",
-      "asi": "game-copy/ts3native.asi.unseenrm1",
+      "asi": "game-copy/ts3native.asi.unseenrm2",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm2",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -424,7 +426,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 40,
-      "pinReason": "unseenrm1 = ts3native 0.36.157 from feature/unseen-root-motion ([UnseenRootMotion] probe + shortlist, counters v151 rm*, docs/228) on master 7e874cf8; ts3fixes unchanged (unseentable1 package from the same master)",
+      "pinReason": "unseenrm2 = ts3native 0.36.159 on master 4c0e0f41 (root-motion v151 rm* + utb-lazy v152, docs/228 + docs/227 §8-9); ts3fixes from the same master (unseenrm2 package, lazy-table slots 750-757)",
       "earlyGates": [
         {
           "afterSec": 300,
@@ -459,9 +461,9 @@
     {
       "id": "bp-urm-ab",
       "note": "[UnseenRootMotion] Mode 1 in-load A/B on BP, 10 min, --ab unseenrm 2-min slices, off first; Shortlist=1, probe counters in both arms; release ini + HitchAttr. Verdict as the queue note (aaPassUs, x16 rmWalkUs per arm; not it/s).",
-      "asi": "game-copy/ts3native.asi.unseenrm1",
+      "asi": "game-copy/ts3native.asi.unseenrm2",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm2",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -499,14 +501,15 @@
           "minutes": 10,
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "ab": "unseenrm",
-          "slice": 2
+          "slice": 2,
+          "noSamplers": true
         }
       },
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm1 = ts3native 0.36.157 from feature/unseen-root-motion ([UnseenRootMotion] probe + shortlist, counters v151 rm*, docs/228) on master 7e874cf8; ts3fixes unchanged (unseentable1 package from the same master)",
+      "pinReason": "unseenrm2 = ts3native 0.36.159 on master 4c0e0f41 (root-motion v151 rm* + utb-lazy v152, docs/228 + docs/227 §8-9); ts3fixes from the same master (unseenrm2 package, lazy-table slots 750-757)",
       "earlyGates": [
         {
           "afterSec": 200,
@@ -534,9 +537,9 @@
     {
       "id": "bp-urm-ab-onfirst",
       "note": "[UnseenRootMotion] Mode 1 in-load A/B on BP, 10 min, --ab unseenrm 2-min slices, on first; Shortlist=1, probe counters in both arms; release ini + HitchAttr. Verdict as the queue note (aaPassUs, x16 rmWalkUs per arm; not it/s).",
-      "asi": "game-copy/ts3native.asi.unseenrm1",
+      "asi": "game-copy/ts3native.asi.unseenrm2",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm2",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -575,14 +578,15 @@
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "ab": "unseenrm",
           "slice": 2,
-          "abOnFirst": true
+          "abOnFirst": true,
+          "noSamplers": true
         }
       },
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm1 = ts3native 0.36.157 from feature/unseen-root-motion ([UnseenRootMotion] probe + shortlist, counters v151 rm*, docs/228) on master 7e874cf8; ts3fixes unchanged (unseentable1 package from the same master)",
+      "pinReason": "unseenrm2 = ts3native 0.36.159 on master 4c0e0f41 (root-motion v151 rm* + utb-lazy v152, docs/228 + docs/227 §8-9); ts3fixes from the same master (unseenrm2 package, lazy-table slots 750-757)",
       "earlyGates": [
         {
           "afterSec": 200,
@@ -610,84 +614,9 @@
     {
       "id": "ip-urm-ab",
       "note": "[UnseenRootMotion] Mode 1 in-load A/B on IP, 10 min, --ab unseenrm 2-min slices, off first; Shortlist=1, probe counters in both arms; release ini + HitchAttr. Verdict as the queue note (aaPassUs, x16 rmWalkUs per arm; not it/s).",
-      "asi": "game-copy/ts3native.asi.unseenrm1",
+      "asi": "game-copy/ts3native.asi.unseenrm2",
       "save": "Baseline-IP",
-      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
-      "ini": {
-        "SlotEnabledRO.Enabled": 1,
-        "SlotEnabledRO.Mode": 1,
-        "SlotEnabledRO.Shadow": 0,
-        "UnseenThrottle.Enabled": 1,
-        "UnseenThrottle.List": 1,
-        "RouteAsync.FallbackAsync": 1,
-        "RouteAsync.M1Retry": 1,
-        "RouteAsync.SyncCapMs": 1000,
-        "RouteAsync.FbJobCapMs": 300,
-        "RouteAsync.LogFallbackMs": 20,
-        "RouteAsync.LogFallbackStack": 16,
-        "RouteAsync.TailUnlock": 1,
-        "RouteAsync.ReplanDedupe": 1,
-        "RouteAsync.H2": 1,
-        "RouteEarlyOut.Enabled": 1,
-        "RouteEarlyOut.Mode": 2,
-        "RouteEarlyOut.Act": 1,
-        "RouteEarlyOut.LogMs": 200,
-        "HitchAttr.Enabled": 1,
-        "UnseenAnim.Enabled": 1,
-        "UnseenAnim.Mode": 0,
-        "UnseenAnim.CapPasses": 4,
-        "UnseenAnim.HardCapMs": 1500,
-        "UnseenAnim.Objects": 0,
-        "UnseenAnim.ObjStats": 0,
-        "UnseenAnim.ObjMode": 0,
-        "UnseenRootMotion.Enabled": 1,
-        "UnseenRootMotion.Mode": 0,
-        "UnseenRootMotion.Shortlist": 1
-      },
-      "run": {
-        "profile": {
-          "seed": 12345,
-          "minutes": 10,
-          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
-          "ab": "unseenrm",
-          "slice": 2
-        }
-      },
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "timeoutMin": 28,
-      "pinReason": "unseenrm1 = ts3native 0.36.157 from feature/unseen-root-motion ([UnseenRootMotion] probe + shortlist, counters v151 rm*, docs/228) on master 7e874cf8; ts3fixes unchanged (unseentable1 package from the same master)",
-      "earlyGates": [
-        {
-          "afterSec": 200,
-          "counter": "aaReady",
-          "op": "==",
-          "value": 3,
-          "why": "[UnseenAnim] call sites not both patched (the pass hook [UnseenRootMotion] needs)"
-        },
-        {
-          "afterSec": 200,
-          "counter": "rmReady",
-          "op": "==",
-          "value": 3,
-          "why": "[UnseenRootMotion] probe sites + shortlist jump not both in (rmReady != 3)"
-        },
-        {
-          "afterSec": 200,
-          "counter": "rmSampled",
-          "op": ">",
-          "value": 0,
-          "why": "no sampled anim pass (pass hook not reaching RmPassBegin?)"
-        }
-      ]
-    },
-    {
-      "id": "ip-urm-ab-onfirst",
-      "note": "[UnseenRootMotion] Mode 1 in-load A/B on IP, 10 min, --ab unseenrm 2-min slices, on first; Shortlist=1, probe counters in both arms; release ini + HitchAttr. Verdict as the queue note (aaPassUs, x16 rmWalkUs per arm; not it/s).",
-      "asi": "game-copy/ts3native.asi.unseenrm1",
-      "save": "Baseline-IP",
-      "fixesPackage": "game-copy/ts3fixes.package.unseentable1",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm2",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -726,14 +655,91 @@
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
           "ab": "unseenrm",
           "slice": 2,
-          "abOnFirst": true
+          "noSamplers": true
         }
       },
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "timeoutMin": 28,
-      "pinReason": "unseenrm1 = ts3native 0.36.157 from feature/unseen-root-motion ([UnseenRootMotion] probe + shortlist, counters v151 rm*, docs/228) on master 7e874cf8; ts3fixes unchanged (unseentable1 package from the same master)",
+      "pinReason": "unseenrm2 = ts3native 0.36.159 on master 4c0e0f41 (root-motion v151 rm* + utb-lazy v152, docs/228 + docs/227 §8-9); ts3fixes from the same master (unseenrm2 package, lazy-table slots 750-757)",
+      "earlyGates": [
+        {
+          "afterSec": 200,
+          "counter": "aaReady",
+          "op": "==",
+          "value": 3,
+          "why": "[UnseenAnim] call sites not both patched (the pass hook [UnseenRootMotion] needs)"
+        },
+        {
+          "afterSec": 200,
+          "counter": "rmReady",
+          "op": "==",
+          "value": 3,
+          "why": "[UnseenRootMotion] probe sites + shortlist jump not both in (rmReady != 3)"
+        },
+        {
+          "afterSec": 200,
+          "counter": "rmSampled",
+          "op": ">",
+          "value": 0,
+          "why": "no sampled anim pass (pass hook not reaching RmPassBegin?)"
+        }
+      ]
+    },
+    {
+      "id": "ip-urm-ab-onfirst",
+      "note": "[UnseenRootMotion] Mode 1 in-load A/B on IP, 10 min, --ab unseenrm 2-min slices, on first; Shortlist=1, probe counters in both arms; release ini + HitchAttr. Verdict as the queue note (aaPassUs, x16 rmWalkUs per arm; not it/s).",
+      "asi": "game-copy/ts3native.asi.unseenrm2",
+      "save": "Baseline-IP",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenrm2",
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.LogFallbackMs": 20,
+        "RouteAsync.LogFallbackStack": 16,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "RouteEarlyOut.LogMs": 200,
+        "HitchAttr.Enabled": 1,
+        "UnseenAnim.Enabled": 1,
+        "UnseenAnim.Mode": 0,
+        "UnseenAnim.CapPasses": 4,
+        "UnseenAnim.HardCapMs": 1500,
+        "UnseenAnim.Objects": 0,
+        "UnseenAnim.ObjStats": 0,
+        "UnseenAnim.ObjMode": 0,
+        "UnseenRootMotion.Enabled": 1,
+        "UnseenRootMotion.Mode": 0,
+        "UnseenRootMotion.Shortlist": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 10,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread",
+          "ab": "unseenrm",
+          "slice": 2,
+          "abOnFirst": true,
+          "noSamplers": true
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 28,
+      "pinReason": "unseenrm2 = ts3native 0.36.159 on master 4c0e0f41 (root-motion v151 rm* + utb-lazy v152, docs/228 + docs/227 §8-9); ts3fixes from the same master (unseenrm2 package, lazy-table slots 750-757)",
       "earlyGates": [
         {
           "afterSec": 200,
