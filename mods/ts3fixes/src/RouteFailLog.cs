@@ -68,7 +68,7 @@ namespace Ts3Fixes
                 if (sim == null) return;
                 bool show = InShowOff(sim);
                 if (show && sim == sSoChild) { sSoSeen = true; sSoPlans++; if (!ok) sSoPlanFails++; if (async) sSoAsync++; }
-                if (show && sim == sSoAdult && !ok) sSoAdultPlanFails++; // asyncjigsync repro: the partner's RouteToJigB to an unplaced jig
+                if (show && sim == sSoAdult && !ok && sSoAdultRoute == -1) sSoAdultPlanFails++; // asyncjigsync repro: the partner's plans before its DoRoute (RouteToJigB to an unplaced jig); later plans (e.g. a locked-portal PlanFromPoint after the social) do not count
                 if (ok && !show) return;
                 if (!show && !sim.IsInActiveHousehold) return;
                 if (!ShortcutOn("routefaillog")) return;
