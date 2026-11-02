@@ -1,6 +1,6 @@
 # 227. Unseen-check cost probe and the central unseen table
 
-Status 2026-11-02: probe built in source (branch `wt/unseen-probe`), not compiled, not run. ts3fixes switch `unseencost` (off, test runs only), ts3native `[UnseenCost] Enabled=0` (0.36.154, counters v148 `uc*`), ts3fixes counters 690-743. Queue `tools/harness/queues/unseen-cost-probe.json`, report `tools/harness/unseen-cost-report.ts`.
+Status 2026-11-02: probe merged to master and built (game-copy/ts3native.asi.unseencost1, ts3fixes.package.unseencost1; native selftest and selftest-all pass), not run yet; first data from the unseen-anim-ab rerun (probe on in both arms). ts3fixes switch `unseencost` (off, test runs only), ts3native `[UnseenCost] Enabled=0` (0.36.154, counters v148 `uc*`), ts3fixes counters 690-743. Queue `tools/harness/queues/unseen-cost-probe.json`, report `tools/harness/unseen-cost-report.ts`.
 
 ## 1. Why
 
