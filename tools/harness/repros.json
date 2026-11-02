@@ -48902,7 +48902,7 @@
     "fix": "ts3native 0.36.163 [UnseenAnim] stale owed-time drop (aaStale) + list reset (aaSlotReset), drain fault dump; run with [UnseenAnim] Mode 1 CapPasses=4 (and Objects=1 for the object arm)",
     "save": "Baseline-BP-Spring",
     "expect": "no crash; aaSkipped and aoSkipped rise; aaStale may rise; no drain fault line in ts3native.log",
-    "note": "Loop form of alloc-churn-loop without CAS: 8 Sims spawned at non-active households' home lots (off screen from the active lot), 30 EA objects placed town-wide (lot town), removed, Sims removed. Ends on quiet. UNVERIFIED until its first run.",
+    "note": "Loop form of alloc-churn-loop without CAS: 8 Sims spawned at non-active households' home lots (off screen from the active lot), 30 EA objects placed in 6 calls of 5 (residential/community lots alternating; one 30-object call exceeded the agent reply timeout), removed, Sims removed. Ends on quiet. UNVERIFIED: first run failed on the single 30-object call, now batched.",
     "loop": {
       "steps": [
         {
@@ -48923,15 +48923,90 @@
           "setup": false,
           "args": {
             "filter": "ea",
-            "count": 30,
-            "lot": "town"
+            "count": 5,
+            "lot": "residential"
           },
-          "waitS": 40,
+          "waitS": 15,
           "waitUntil": {
             "quiet": 3000
           },
-          "minS": 5,
-          "maxS": 40,
+          "minS": 1,
+          "maxS": 15
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 5,
+            "lot": "community"
+          },
+          "waitS": 15,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 1,
+          "maxS": 15
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 5,
+            "lot": "residential"
+          },
+          "waitS": 15,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 1,
+          "maxS": 15
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 5,
+            "lot": "community"
+          },
+          "waitS": 15,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 1,
+          "maxS": 15
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 5,
+            "lot": "residential"
+          },
+          "waitS": 15,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 1,
+          "maxS": 15
+        },
+        {
+          "cmd": "place_objects",
+          "setup": false,
+          "args": {
+            "filter": "ea",
+            "count": 5,
+            "lot": "community"
+          },
+          "waitS": 15,
+          "waitUntil": {
+            "quiet": 3000
+          },
+          "minS": 1,
+          "maxS": 15,
           "count": {
             "result": "tracked"
           }
