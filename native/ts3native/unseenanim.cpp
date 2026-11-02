@@ -13,7 +13,7 @@
 // Rule (sim thread only), per call at 0x571C3C for an actor whose owner [actor+4] has the Sim component:
 //   - class from unseen.cpp's UnObjClass (on screen, or within the camera reach of max(80 m, 2 x height) = visible);
 //   - an unseen Sim with no hold reason runs every Every-th pass (staggered by actor address) with dt summed over the
-//     skipped passes; holds (run now with whatever it owes): parented (vehicle, horse, carried), within NearVisM of a Sim that
+//     skipped passes (CapPasses: the debt cap scales with the pass's dt); holds (run now with whatever it owes): parented (vehicle, horse, carried), within NearVisM of a Sim that
 //     was visible last pass (social partner, crowd edge), within 80 m of an active-household Sim or no fresh household table
 //     (ts3fixes UnseenViewers.cs, same rule as [UnseenThrottle]), hash slot held by another actor with debt, debt + dt over
 //     MaxOwedMs;
@@ -36,6 +36,17 @@ static int g_aaCur;
 static DWORD g_aaTid, g_aaPass;
 static LONG g_aaEvery = 4;
 static float g_aaMaxOwed = 0.25f, g_aaNearVis2 = 100.0f;  // MaxOwedMs 250, NearVisM 10 (squared)
+// CapPasses (docs/144 §3.5, 2026-11-02): 0 = the debt cap is MaxOwedMs of game time (as built). bp-ua-ab / -r2: that cap held
+// ~90% of unseen Sims' pose calls (aaHold[AAH_CAP] ~2,800-3,300/s of ~3,200 class-1 asks/s, aaSkipped ~50/s): at the test
+// speed one pass already carries ~0.25 s of game time [inferred: CAP fires with no debt], so no skip ever fit. N = the cap is
+// max(MaxOwedMs, N x this pass's dt), i.e. at most N passes' time in one step, never above HardCapMs.
+static LONG g_aaCapPasses = 0;
+static float g_aaHardCap = 1.5f;
+static float AaCap(float dt) {
+    if (g_aaCapPasses <= 0) return g_aaMaxOwed;
+    const float c = (float)g_aaCapPasses * dt;
+    return c < g_aaMaxOwed ? g_aaMaxOwed : c > g_aaHardCap ? g_aaHardCap : c;
+}
 
 static void AaRun(void* actor, void* edx, float dt, int cls) {
     Ts3nCounters& k = ts3native_counters;
@@ -65,7 +76,7 @@ static int AaHoldWhy(bool parented, const float* pos, const AaSlot* s, bool mine
     const int vw = UtViewerWhy(pos);
     if (vw >= 0) return vw == UTW_VIEWER ? AAH_VIEWER : AAH_NOVIEW;
     if (!mine && s->actor && s->owed > 0) return AAH_SLOT;
-    if (owed + dt > g_aaMaxOwed) return AAH_CAP;
+    if (owed + dt > AaCap(dt)) return AAH_CAP;
     return -1;
 }
 
@@ -138,6 +149,10 @@ static bool ApplyUnseenAnim(const wchar_t* ini) {
     const int every = (int)GetPrivateProfileIntW(L"UnseenAnim", L"Every", 4, ini);
     const int maxMs = (int)GetPrivateProfileIntW(L"UnseenAnim", L"MaxOwedMs", 250, ini);
     const int nearM = (int)GetPrivateProfileIntW(L"UnseenAnim", L"NearVisM", 10, ini);
+    const int capPasses = (int)GetPrivateProfileIntW(L"UnseenAnim", L"CapPasses", 0, ini);
+    const int hardMs = (int)GetPrivateProfileIntW(L"UnseenAnim", L"HardCapMs", 1500, ini);
+    g_aaCapPasses = capPasses <= 0 ? 0 : capPasses < 2 ? 2 : capPasses > 8 ? 8 : capPasses;
+    g_aaHardCap = (hardMs < 250 ? 250 : hardMs > 3000 ? 3000 : hardMs) / 1000.0f;
     g_aaEvery = every < 2 ? 2 : every > 8 ? 8 : every;
     g_aaMaxOwed = (maxMs < 50 ? 50 : maxMs > 500 ? 500 : maxMs) / 1000.0f;
     g_aaNearVis2 = (float)(nearM < 0 ? 0 : nearM) * (float)(nearM < 0 ? 0 : nearM);
@@ -147,7 +162,8 @@ static bool ApplyUnseenAnim(const wchar_t* ini) {
         g_aaOn = true;  // unseen.cpp UtViewerMsg: accept the household table without [UnseenThrottle]
         k.aaMode = GetPrivateProfileIntW(L"UnseenAnim", L"Mode", 1, ini) == 1 ? 1 : 0;
     }
-    Log("%s unseen anim: ready 0x%lX, mode %ld, Every=%ld MaxOwedMs=%d NearVisM=%d; unseen Sims' non-root-motion pose calls "
-        "summed over Every passes (--ab unseenanim)", g_aaOn ? "OK  " : "FAIL", k.aaReady, k.aaMode, g_aaEvery, maxMs, nearM);
+    Log("%s unseen anim: ready 0x%lX, mode %ld, Every=%ld MaxOwedMs=%d NearVisM=%d CapPasses=%ld HardCapMs=%d; unseen Sims' "
+        "non-root-motion pose calls summed over Every passes (--ab unseenanim)", g_aaOn ? "OK  " : "FAIL", k.aaReady, k.aaMode,
+        g_aaEvery, maxMs, nearM, g_aaCapPasses, (int)(g_aaHardCap * 1000));
     return true;
 }

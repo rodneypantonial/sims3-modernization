@@ -1944,6 +1944,89 @@
       "what": "Show Off Badges route failure triage (routefaillog, showoff-badges-route)",
       "at": "2026-11-01T22:33:05.304Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v148",
+      "kind": "native",
+      "version": 148,
+      "from": 22000,
+      "to": 22159,
+      "by": "unseencost",
+      "what": "[UnseenCost] probe, unseen-check cost per site",
+      "at": "2026-11-01T23:32:30.512Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseenprobe"
+    },
+    {
+      "id": "fixes-690",
+      "kind": "fixes",
+      "from": 690,
+      "to": 743,
+      "by": "unseencost",
+      "what": "unseencost probe: per-site calls/top/sampled/us, interop, repeat ratio, self cost",
+      "at": "2026-11-01T23:32:30.722Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseenprobe"
+    },
+    {
+      "id": "doc-227",
+      "kind": "doc",
+      "from": 227,
+      "to": 227,
+      "by": "unseencost",
+      "what": "unseen-check cost probe and central unseen table",
+      "at": "2026-11-01T23:32:30.931Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseenprobe"
+    },
+    {
+      "id": "native-v149",
+      "kind": "native",
+      "version": 149,
+      "from": 22160,
+      "to": 22223,
+      "by": "unseentable",
+      "what": "[UnseenTable] central per-tick unseen table (utb*), docs/227 §5",
+      "at": "2026-11-02T01:02:16.683Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseentable"
+    },
+    {
+      "id": "fixes-744",
+      "kind": "fixes",
+      "from": 744,
+      "to": 749,
+      "by": "unseentable",
+      "what": "unseentable: script table fetches, answers, misses, mismatches by direction",
+      "at": "2026-11-02T01:02:16.915Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseentable"
+    },
+    {
+      "id": "ledger-418",
+      "kind": "ledger",
+      "from": 418,
+      "to": 418,
+      "by": "unseentable",
+      "what": "unseen table + UnseenAnim cap (docs/227 §6, docs/144 §3.5)",
+      "at": "2026-11-02T01:02:17.163Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseentable"
+    },
+    {
+      "id": "native-v150",
+      "kind": "native",
+      "version": 150,
+      "from": 22224,
+      "to": 22575,
+      "by": "unseenobj",
+      "what": "[UnseenAnim] Objects: non-Sim pose histogram + unseen object decimation (ao*)",
+      "at": "2026-11-02T01:24:09.817Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseenobj"
+    },
+    {
+      "id": "ledger-419",
+      "kind": "ledger",
+      "from": 419,
+      "to": 419,
+      "by": "unseenobj",
+      "what": "unseenobj",
+      "at": "2026-11-02T01:24:10.068Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseenobj"
     }
   ]
 }

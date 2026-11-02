@@ -63,6 +63,8 @@ namespace Ts3Fixes
             Sim s = o as Sim;
             if (s != null && (s.IsSelectable || s.Household == Household.ActiveHousehold)) return false;
             if (!o.InWorld) return true;
+            int b = s != null ? UtbBits(s) : -1;  // docs/227 §6 central table (Sims only; objects keep the old rule)
+            if (b >= 0) return sUtbCheck ? UtbCompare(UtbUnseen(b), !UcOnScreen(o.ObjectId) && FarFromViewers(o.Position)) : UtbUnseen(b);
             return !UcOnScreen(o.ObjectId) && FarFromViewers(o.Position);
         }
 

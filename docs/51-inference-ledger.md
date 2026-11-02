@@ -5391,6 +5391,16 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-417-4 | 144 §3.4 | The unseen Sims' non-root-motion pose calls are >= ~3 ms/s of the 42-56 ms/s pose pass | animPose medians (400 runs); 94.4% unseen agents (docs/143) | smoke `aaUs_1` per second | >= 3 ms/s on BP or IP | under 3 ms/s on both: drop U-A1 | inferred |
 | I-417-5 | 144 §3.4 | A Sim classed visible runs its owed pose time in the same pass (snap-back) | rule + `TestUnseenAnim` | `bp-ua-snapback` | `aaSnap` > 0, no crash | an owed Sim seen frozen | verified (selftest); live open |
 
+## 418. `[UnseenAnim]` CapPasses and the central unseen table `[UnseenTable]` (2026-11-02, docs/144 §3.5, docs/227 §6; static + selftest, not run)
+
+| ID | Doc | Claim | Basis | Probe or repro | Expect | Refuted if | Tag |
+|---|---|---|---|---|---|---|---|
+| I-418-1 | 144 §3.5 | A summed step of up to CapPasses x the pass's dt (<= HardCapMs 1500) at `0x571C3C` behaves as EA's own dt for non-root-motion tracks | I-417-2; EA's per-pass dt already > 250 ms at the test speed | `unseen-anim-cap.json` correctness + A/B | no crash, no frozen pose, `aaDebtMaxUs` <= 1,500,000, `aaSkipped` >> 50/s | crash / frozen or looping pose on a Sim seen again | inferred |
+| I-418-2 | 144 §3.5 | The debt cap holds because one pass carries > MaxOwedMs of game time (not because of debt) | `aaHold[5]` ~60x `aaSkipped` in bp-ua-ab / -r2 | cap A/B: `aaHold[5]` falls, `aaSkipped` rises with CapPasses=4 | | cap holds stay high with CapPasses=4 | inferred |
+| I-418-3 | 144 §3.5 | ~41 ms/s of the pose pass is outside `0x571C3C` (time steps + root-motion sub-step loops) | `aaPassUs` 59 ms/s vs `aaUs` sum 18 ms/s | timing split of `0x571D20` / `0x571DDC` | | | inferred |
+| I-418-4 | 227 §6 | Locomotion agent list: sentinel at `[0x11D9140]+0x40`, node at agent+0x40, next pointer at node+0, owner at agent+4 | unseen.cpp pass-head test; steerro-test empty list = sentinel to itself | `utbRows` > 0 and `utbMiss` low in `unseen-table.json` | most native asks hit the table | `utbRows` 0, faults, or most asks miss | inferred (next at +0) |
+| I-418-5 | 227 §6 | A per-tick table answer equals the old per-call answer (native class, script SimUnseen / TownieUnseen / UfWhy / DisposeSpreadUnseen) apart from movement within one tick | same rules, same camera read per tick | mismatch counters `utbMis*` / fixes 746-749 | unsafe-direction mismatches ~0 | unsafe mismatches > ~0.1% of answers | inferred |
+
 ## 901. Issue #101: the career uniform backup is uncached again and again, `uniformbackup` (2026-10-31, docs/502; static + self-test; the bug sequence and a player-side script patch ran live)
 
 | ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |

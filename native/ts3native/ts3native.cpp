@@ -13,7 +13,7 @@
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 #include <psapi.h>  // K32GetMappedFileNameW (XcptOtherModule)
 
-#define TS3NATIVE_VERSION "0.36.154"
+#define TS3NATIVE_VERSION "0.36.155"
 
 typedef unsigned char u8;
 
@@ -2331,8 +2331,25 @@ struct Ts3nCounters {
     LONG ucSelfNs;                     // +0x5684, their time, ns
     LONG ucFloorN;                     // +0x5688, bare QPC pairs timed
     LONG ucFloorNs;                    // +0x568C, their time, ns (subtracted from each sample)
+    // v149 (0.36.155, docs/227 §6, unseentable.cpp): [UnseenTable] central per-tick unseen table
+    LONG utbReady;                     // +0x5690, bit 0 = sim-pump tick hook added, bit 1 = UnseenTableNative ICs registered
+    LONG utbMode;                      // +0x5694, runtime switch (--ab unseentable): 1 = UnObjClass and the script checks answer from the table
+    LONG utbCheck;                     // +0x5698, ini Check: 1 = every table answer also runs the old rule and counts mismatches
+    LONG utbBuilds;                    // +0x569C, tables built (at most one per sim pump)
+    LONG utbBuildUs;                   // +0x56A0, their time, us
+    LONG utbRows;                      // +0x56A4, rows in the last table
+    LONG utbRowsMax;                   // +0x56A8, most rows in one table
+    LONG utbHits;                      // +0x56AC, native UnObjClass asks answered from the table
+    LONG utbMiss;                      // +0x56B0, native asks for an object not in the table (old rule ran)
+    LONG utbMisUnsafe;                 // +0x56B4, checked: table unseen, old rule visible
+    LONG utbMisSafe;                   // +0x56B8, checked: table visible, old rule unseen
+    LONG utbFetches;                   // +0x56BC, script fetches answered (one per script sim tick)
+    LONG utbFetchRows;                 // +0x56C0, rows handed to the script, summed
+    LONG utbFetchOff;                  // +0x56C4, fetches refused (mode 0, not the sim thread)
+    LONG utbFaults;                    // +0x56C8, table builds that faulted (table left empty: every ask uses the old rule)
+    LONG utbListCap;                   // +0x56CC, builds that stopped at the row cap (1024)
 };
-extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {148,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {149,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
@@ -4617,7 +4634,10 @@ static_assert(offsetof(Ts3nCounters, waOn) == 0x5570 && offsetof(Ts3nCounters, w
 static_assert(offsetof(Ts3nCounters, aaReady) == 0x5590 && offsetof(Ts3nCounters, aaN) == 0x55A4 && offsetof(Ts3nCounters, aaHold) == 0x55CC &&
               offsetof(Ts3nCounters, aaDebtMaxUs) == 0x55EC, "v147 layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, ucReady) == 0x55F0 && offsetof(Ts3nCounters, ucAsks) == 0x5674 && offsetof(Ts3nCounters, ucFloorNs) == 0x568C &&
-              sizeof(Ts3nCounters) == 5540 * 4, "v148 layout (docs/registry.md)");
+              offsetof(Ts3nCounters, utbFaults) == 0x56C8, "v148 layout (docs/registry.md)");
+static_assert(offsetof(Ts3nCounters, utbReady) == 0x5690 && offsetof(Ts3nCounters, utbMode) == 0x5694 &&
+              offsetof(Ts3nCounters, utbMisUnsafe) == 0x56B4 && offsetof(Ts3nCounters, utbListCap) == 0x56CC &&
+              sizeof(Ts3nCounters) == 5556 * 4, "v149 layout (docs/registry.md)");
 #include "autshadow.cpp"
 #include "gcroots.cpp"  // docs/67 §22.4: Crash S task-rooting line + [GcRootCheck] (after autshadow.cpp: autledger's g_lgCtx; memexp.cpp: g_mx)
 #include "snap.cpp"
@@ -4655,6 +4675,7 @@ static_assert(offsetof(Ts3nCounters, ucReady) == 0x55F0 && offsetof(Ts3nCounters
 #include "unseenfbc.cpp"     // docs/202 §3.4: [UnseenFallback] Sites C1-C4 (after unseen.cpp, rtoro.cpp, fgro.cpp)
 #include "ghost.cpp"         // docs/202 §3.9.5: [UnseenGhost] (after unseenfbc.cpp: agent site, 0x833560 layers)
 #include "unseenanim.cpp"    // docs/144 §3.4: [UnseenAnim] U-A1 (after unseen.cpp: classifier, household table)
+#include "unseentable.cpp"   // docs/227 §6: [UnseenTable] (after unseen.cpp: classifier; simloop.cpp SimPumpAdd; autshadow-run.cpp g_asAddIc)
 
 // the world A* cost-function stubs: [RouteBudget] on, or a deadline feature with [RouteBudget] off (budgetMode then stays 0:
 // no global cap). docs/134 SyncCapMs / FbJobCapMs, docs/164 §7 PlanDeadlineMs, docs/197 KindDeadlines, docs/202 UnseenFallback
@@ -4810,6 +4831,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyUnseenGhost(ini) || keepLog;  // docs/202 §3.9.5: last, a layer below every 0x833560 owner
         keepLog = ApplyUnseenCost(ini) || keepLog;   // docs/227: before the unseen hooks fire (no call sites of its own)
         keepLog = ApplyUnseenAnim(ini) || keepLog;   // docs/144 §3.4: the animation pass and pose call sites (no other owner)
+        keepLog = ApplyUnseenTable(ini) || keepLog;  // docs/227 §6: no call sites; a sim-pump callback and the UnObjClass hook
         keepLog = ApplyRouteJobPhases(ini) || keepLog;  // docs/150 §7: after every owner of a phase site (observe only)
         keepLog = ApplyCellMemoProbe(ini) || keepLog;   // docs/150 §12: after [RouteJobPhases] (its job window and cell A* frame)
         keepLog = ApplyHostCalls(ini) || keepLog;       // docs/159: after [RouteJobPhases] (rjpReady) and P4 / [ProbeValues] (door chain)

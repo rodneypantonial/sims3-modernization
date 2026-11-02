@@ -132,10 +132,20 @@ static int UnObjClassBody(void* obj, int* kind, float* posOut, bool* parented) {
         return UnClassify(sphere, on);
     } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
 }
-static int UnObjClass(void* obj, int* kind, float* posOut = NULL, bool* parented = NULL) {
+// docs/227 §6 [UnseenTable] (unseentable.cpp UtbClass): the per-tick table's answer; -2 = no answer (off, other thread, not
+// listed), the old rule runs. NULL unless installed.
+static int (*g_utbClass)(void* obj, int* kind, float* posOut, bool* parented);
+static int UnObjClassOld(void* obj, int* kind, float* posOut, bool* parented) {
     if (!g_ucOn) return UnObjClassBody(obj, kind, posOut, parented);
     if (GetCurrentThreadId() == g_unSimTid) UcNoteMain(obj, ts3native_counters.unPasses);  // docs/227 repeat ratio
     return UcTime(UC_CLASS, [&] { return UnObjClassBody(obj, kind, posOut, parented); });
+}
+static int UnObjClass(void* obj, int* kind, float* posOut = NULL, bool* parented = NULL) {
+    if (g_utbClass) {
+        const int c = g_utbClass(obj, kind, posOut, parented);
+        if (c != -2) return c;
+    }
+    return UnObjClassOld(obj, kind, posOut, parented);
 }
 
 static bool g_utRateOn, g_utFpOn;  // [UnseenThrottle] phase 2 parts installed (Rate=1, Footprint=1)
@@ -323,6 +333,8 @@ enum { UTW_KIND = UTW_N, UTW_TIMER, UTW_NEWPATH, UTW_CAP, UTW_SLOT, UTW_N2 };
 static bool g_utOn;
 static bool g_utNeedViewers = true;
 static bool g_aaOn;  // [UnseenAnim] installed (unseenanim.cpp): it reads the household table below too
+static bool g_utbOn;  // [UnseenTable] installed (unseentable.cpp): same
+static u8 UtbReadyMsg(DWORD code);  // unseentable.cpp: viewer-channel codes 25 (ICs ready) / 26 (Check on)
 static float g_utNearM = 15.0f, g_utPortalM = 3.0f;  // 15 m = [0xF9A62C], the avoidance near-goal default
 static const float UT_VIEWER_M = 80.0f;                // ts3fixes kShortcutMinDistance
 static const DWORD UT_VIEWER_AGE_MS = 2000;
@@ -339,8 +351,9 @@ static DWORD g_utInHave;
 static float g_utInCur[3];
 static u8 UtViewerMsg(DWORD lo, DWORD hi) {
     Ts3nCounters& k = ts3native_counters;
-    if (!g_utOn && !((g_asTierMs > 0 || g_aaOn) && ((hi >> 16) & 0xFF) <= 5)) return 0;  // the viewer table also feeds [AutShadow] TierMs and [UnseenAnim]
     const DWORD code = (hi >> 16) & 0xFF;
+    if (code == 25 || code == 26) return UtbReadyMsg(code);  // docs/227 §6 [UnseenTable]: ts3fixes may call UnseenTableNative (unseentable.cpp)
+    if (!g_utOn && !((g_asTierMs > 0 || g_aaOn || g_utbOn) && code <= 5)) return 0;  // the viewer table also feeds [AutShadow] TierMs, [UnseenAnim], [UnseenTable]
     if (code == 1) { g_utInOpen = true, g_utIn.n = 0, g_utInHave = 0; return 1; }
     // snap-back watch (unseen_snapback): 6 arm with the object id's low half (record cleared), 7 its high half (armed);
     // 8 bit `lo` of the record (0 armed, 1 flipped, 2 ran that same pass, 3 avoidance called, 4 avoidance ran,
