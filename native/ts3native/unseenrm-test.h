@@ -1,19 +1,31 @@
 // TestUnseenRootMotion ([UnseenRootMotion], unseenrm.cpp, docs/228). Included by selftest.cpp after unseenanim-test.h.
-// Fakes only; no game code runs (the naked jump stub RmSubStub is not exercised). Fake actor list in EA's layout (next link at
-// entry +0x18, entry = link - 0x18, cursor at list +0x10, sentinel = list - 0x18), fake root-motion test (entry +0x2C bit 15),
-// fake rig (+0x24, +0xB0 set), fake owner (refcount +4, vtable +0 release). Checks: EA's step count for k ticks; the Mode 1
-// shortlist walks call the pose in exactly EA's order with EA's dts (reference loop below); off / full shortlist / list changed
-// since walk 1 hand everything to EA; a list change inside a walk hands the remaining steps to EA with the right dt, and EA's
-// steps from there give the same calls as EA alone; refcount pair and release as EA; rmLateRm; flips.
+// Fakes only; no game code runs (the naked stubs RmSubStub and RmClipStub are not exercised: the clip stub's effect is
+// g_rmDirty = 1, set directly). Fake actor list in EA's layout (next link at entry +0x18, entry = link - 0x18, cursor at
+// list +0x10, sentinel = list - 0x18), fake root-motion test (entry +0x2C bit 15 = forced, bit 0 = "a track has root motion",
+// needs the rig like 0x582830), fake rig (+0x24, +0xB0 set), fake owner (refcount +4, vtable +0 release), fake head insert
+// (0x5718C0). Checks: EA's step count for k ticks; the Mode 1 shortlist walks call the pose in exactly EA's order with EA's
+// dts (reference loop below) for an unchanged list, an entry linked after walk 1 (insert hook), an unlink inside a walk, a
+// root-motion start by a pose call after the victim's walk-1 test (clip dirty; victim later and earlier in the list), a
+// bit-15 start, and an audit pass that steps an unhooked start and counts it in rmSlMiss; off and full shortlist hand
+// everything to EA; refcount pair and release as EA; rmLateRm; flips; one sampled pass (v153, docs/228 §10).
 struct RmFakeOwner { void** vt; LONG ref; };
 static LONG g_rmFakeRel;
 static void __fastcall RmFakeRelease(void*, void*, int) { g_rmFakeRel++; }
 static void* g_rmFakeVt[1] = {(void*)RmFakeRelease};
-static bool __fastcall RmFakeTest(void* e) { return (*(const DWORD*)((const u8*)e + 0x2C) & 0x8000) != 0; }
+static bool __fastcall RmFakeTest(void* e) {
+    const DWORD f = *(const DWORD*)((const u8*)e + 0x2C);
+    const u8* rig = *(const u8* const*)((const u8*)e + 0x24);
+    return (f & 0x8000) || ((f & 1) && rig && *(void* const*)(rig + 0xB0));
+}
 static void __fastcall RmFakeTs(void*, void*, float) {}
+static void __fastcall RmFakeIns(void* list, void*, void* e) {  // 0x5718C0: link at the head
+    *(u8**)((u8*)e + 0x18) = *(u8**)list, *(u8**)list = (u8*)e + 0x18;
+}
 static struct { void* a; float dt; } g_rmFakeLog[64];
 static int g_rmFakeN;
-static u8 *g_rmFakeTrigger, *g_rmFakeVictim, *g_rmFakeList;  // pose of trigger unlinks victim (once)
+enum { RMF_UNLINK = 1, RMF_START_DIRTY, RMF_START_SILENT, RMF_START_B15 };
+static u8 *g_rmFakeTrigger, *g_rmFakeVictim, *g_rmFakeList, *g_rmFakeRig;  // first pose of trigger acts on victim (once)
+static int g_rmFakeAct;
 static void RmFakeUnlink(u8* list, u8* v) {
     for (u8* link = list;; ) {  // link = some entry's +0x18 (or the list head)
         u8* nx = *(u8**)link;
@@ -29,7 +41,13 @@ static void RmFakeUnlink(u8* list, u8* v) {
 static void __fastcall RmFakePose(void* a, void*, float dt) {
     if (g_rmFakeN < 64) g_rmFakeLog[g_rmFakeN].a = a, g_rmFakeLog[g_rmFakeN].dt = dt;
     g_rmFakeN++;
-    if (a == g_rmFakeTrigger) RmFakeUnlink(g_rmFakeList, g_rmFakeVictim), g_rmFakeTrigger = NULL;
+    if (a != g_rmFakeTrigger) return;
+    u8* const v = g_rmFakeVictim;
+    g_rmFakeTrigger = NULL;
+    if (g_rmFakeAct == RMF_UNLINK) { RmFakeUnlink(g_rmFakeList, v); return; }
+    *(void**)(v + 0x24) = g_rmFakeRig;
+    *(DWORD*)(v + 0x2C) |= g_rmFakeAct == RMF_START_B15 ? 0x8000 : 1;
+    if (g_rmFakeAct == RMF_START_DIRTY) g_rmDirty = 1;  // what RmClipStub does for a root-motion clip assignment
 }
 // EA's sub-step section (0x571C8E..0x571E08) on the fake list
 static void RmRefWalk(u8* list, float s) {
@@ -56,10 +74,11 @@ static void TestUnseenRootMotion() {
     memcpy(&saved, &k, sizeof k);
     const RmStepFn tsSave = g_rmTsOrig, poseSave = g_rmPoseOrig;
     const RmTestFn testSave = g_rmTest;
+    const RmInsFn insSave = g_rmInsOrig;
     const float *cSave = g_rmStepC, *rSave = g_rmRemC;
     const DWORD tidSave = g_aaTid;
     static const float c30 = 1.0f / 30, c60 = 1.0f / 60;
-    g_rmTsOrig = RmFakeTs, g_rmPoseOrig = RmFakePose, g_rmTest = RmFakeTest, g_rmStepC = &c30, g_rmRemC = &c60;
+    g_rmTsOrig = RmFakeTs, g_rmPoseOrig = RmFakePose, g_rmTest = RmFakeTest, g_rmInsOrig = RmFakeIns, g_rmStepC = &c30, g_rmRemC = &c60;
     g_aaTid = GetCurrentThreadId();
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
 
@@ -71,26 +90,25 @@ static void TestUnseenRootMotion() {
     }
     assert(RmKBucket(0) == 0 && RmKBucket(3) == 3 && RmKBucket(5) == 4 && RmKBucket(7) == 5 && RmKBucket(9) == 6 && RmKBucket(10) == 7);
 
-    // list: 6 actors; 1 and 4 root motion with rig (flagged in walk 1), 5 root motion without rig, others none
+    // list: 6 actors; 1 and 4 root motion with rig (flagged in walk 1), 5 root motion without rig, others none; 6 spare
     enum { N = 7 };
     static u8 ent[N][0x30], rig[0xB4], list0[0x30];
     static RmFakeOwner own[N];
     u8* const list = list0 + 0x18;  // sentinel entry = list0, so list - 0x18 stays inside the buffer
-    g_rmFakeList = list;
+    g_rmFakeList = list, g_rmFakeRig = rig;
     *(void**)(rig + 0xB0) = rig;
     auto build = [&](int n) {
         memset(ent, 0, sizeof ent), memset(list0, 0, sizeof list0);
+        for (int i = 0; i < N; i++) own[i].vt = g_rmFakeVt, own[i].ref = 1, *(void**)(ent[i] + 4) = &own[i];
         for (int i = 0; i < n; i++) {
-            own[i].vt = g_rmFakeVt, own[i].ref = 1;
-            *(void**)(ent[i] + 4) = &own[i];
             *(u8**)(ent[i] + 0x18) = i + 1 < n ? ent[i + 1] + 0x18 : list;
-            if (i == 1 || i == 4) *(DWORD*)(ent[i] + 0x2C) = 0x8000, *(void**)(ent[i] + 0x24) = rig;
-            if (i == 5) *(DWORD*)(ent[i] + 0x2C) = 0x8000;
+            if (i == 1 || i == 4) *(DWORD*)(ent[i] + 0x2C) = 1, *(void**)(ent[i] + 0x24) = rig;
+            if (i == 5) *(DWORD*)(ent[i] + 0x2C) = 1;
         }
         *(u8**)list = ent[0] + 0x18;
     };
-    auto walk1 = [&](float dt) {  // pass start + EA's walk 1 through our thunks
-        g_rmPassN = 0;  // never a sampled pass here (classification needs the game)
+    auto walk1 = [&](float dt, DWORD passN = 0) {  // pass start + EA's walk 1 through our thunks
+        g_rmPassN = passN;  // 0: pass 1, neither sampled (classification needs the game) nor an audit
         RmPassBegin(dt);
         LARGE_INTEGER t;
         QueryPerformanceCounter(&t);
@@ -102,6 +120,23 @@ static void TestUnseenRootMotion() {
     };
     struct Log { void* a; float dt; } want[64];
     auto snap = [&](Log* out) { const int n = g_rmFakeN; memcpy(out, g_rmFakeLog, sizeof(Log) * (n < 64 ? n : 64)); return n; };
+    auto same = [&](const Log* w, int n) {
+        assert(g_rmFakeN == n);
+        for (int i = 0; i < n && i < 64; i++) assert(g_rmFakeLog[i].a == w[i].a && g_rmFakeLog[i].dt == w[i].dt);
+    };
+    // EA alone vs walk 1 + Mode 1 with the same trigger: same calls; returns RmSubSteps' result
+    auto versus = [&](int act, u8* trig, u8* vic, DWORD passN) {
+        build(6), g_rmFakeAct = act, g_rmFakeTrigger = trig, g_rmFakeVictim = vic, g_rmFakeN = 0;
+        RmRefSub(list, 3.0f * c30);
+        const int n = snap(want);
+        build(6), g_rmFakeAct = act, g_rmFakeTrigger = trig, g_rmFakeVictim = vic, g_rmFakeN = 0;
+        walk1(3.0f * c30, passN);
+        float d = 3.0f * c30;
+        const int r = RmSubSteps(list, &d);
+        same(want, n);
+        RmPassEnd();
+        return r;
+    };
     const float dt3 = 3.0f * c30;
 
     // unchanged list: Mode 1 = EA's calls exactly, refcounts back, no release
@@ -109,13 +144,14 @@ static void TestUnseenRootMotion() {
     const int nw = snap(want);
     assert(nw == 6);  // 2 actors x 3 steps
     build(6), k.rmMode = 1, memset(k.rmSlFallback, 0, sizeof k.rmSlFallback), k.rmSlPasses = 0, g_rmFakeN = g_rmFakeRel = 0;
+    const LONG fw0 = k.rmSlFullWalks;
     walk1(dt3);
     assert(g_rmSlN == 2 && g_rmNodes == 6);
     float d = dt3;
-    assert(RmSubSteps(list, &d) == 1 && g_rmFakeN == nw && k.rmSlPasses == 1);
-    for (int i = 0; i < nw; i++) assert(g_rmFakeLog[i].a == want[i].a && g_rmFakeLog[i].dt == want[i].dt);
+    assert(RmSubSteps(list, &d) == 1 && k.rmSlPasses == 1);
+    same(want, nw);
     for (int i = 0; i < 6; i++) assert(own[i].ref == 1);
-    assert(g_rmFakeRel == 0);
+    assert(g_rmFakeRel == 0 && k.rmSlFullWalks == fw0);
     RmPassEnd();
     assert(k.rmPassesRm > 0);
 
@@ -126,7 +162,7 @@ static void TestUnseenRootMotion() {
     assert(RmSubSteps(list, &d) == 1 && g_rmFakeRel == 1 && own[1].ref == 1);
     RmPassEnd();
 
-    // off, shortlist full, list changed since walk 1: nothing run here, dt untouched
+    // off, shortlist full: nothing run here, dt untouched
     build(6), k.rmMode = 0, g_rmFakeN = 0;
     walk1(dt3);
     d = dt3;
@@ -137,33 +173,42 @@ static void TestUnseenRootMotion() {
     g_rmSlFull = true, d = dt3;
     assert(RmSubSteps(list, &d) == 0 && d == dt3 && g_rmFakeN == 0 && k.rmSlFallback[1] == 1);
     RmPassEnd();
-    build(6);
+
+    // actor 6 (root motion, rig) linked at the head after walk 1 through the insert hook: stepped as EA does, no fallback
+    build(6), *(DWORD*)(ent[6] + 0x2C) = 1, *(void**)(ent[6] + 0x24) = rig, RmFakeIns(list, NULL, ent[6]), g_rmFakeN = 0;
+    RmRefSub(list, dt3);
+    const int ni = snap(want);
+    assert(ni == 9);
+    build(6), *(DWORD*)(ent[6] + 0x2C) = 1, *(void**)(ent[6] + 0x24) = rig, g_rmFakeN = 0;
     walk1(dt3);
-    *(u8**)(ent[5] + 0x18) = ent[6] + 0x18, *(u8**)(ent[6] + 0x18) = list;  // linked after walk 1
+    const LONG ins = k.rmSlIns, late = k.rmSlLate, lateCalls = k.rmLateRm;
+    RmInsThunk(list, NULL, ent[6]);
     d = dt3;
-    assert(RmSubSteps(list, &d) == 0 && d == dt3 && g_rmFakeN == 0 && k.rmSlFallback[2] == 1);
+    assert(RmSubSteps(list, &d) == 1 && k.rmSlIns == ins + 1 && k.rmSlLate == late && k.rmLateRm == lateCalls + 3);
+    same(want, ni);
     RmPassEnd();
 
-    // a pose call unlinks actor 3 in step 1: step 1 finishes here, EA runs steps 2-3 from the handed-back dt; same calls as EA
-    build(6), g_rmFakeTrigger = ent[1], g_rmFakeVictim = ent[3], g_rmFakeN = 0;
-    RmRefSub(list, dt3);
-    const int nm = snap(want);
-    build(6), g_rmFakeTrigger = ent[1], g_rmFakeVictim = ent[3], g_rmFakeN = 0;
-    walk1(dt3);
-    d = dt3;
-    assert(RmSubSteps(list, &d) == 0 && k.rmSlFallback[0] == 1 && g_rmFakeN == 2);
-    assert(d < dt3 && d >= 2 * c30 - 1e-6f);
-    RmRefSub(list, d);
-    assert(g_rmFakeN == nm);
-    for (int i = 0; i < nm; i++) assert(g_rmFakeLog[i].a == want[i].a && g_rmFakeLog[i].dt == want[i].dt);
-    RmPassEnd();
+    // a pose call unlinks actor 3 in step 1: the walks go on over the live list, same calls as EA
+    assert(versus(RMF_UNLINK, ent[1], ent[3], 0) == 1);
+    // a pose call (actor 1, step 1) starts root motion with a clip assignment on a later (3) and an earlier (0) actor
+    const LONG fw = k.rmSlFullWalks, late2 = k.rmSlLate, miss = k.rmSlMiss;
+    assert(versus(RMF_START_DIRTY, ent[1], ent[3], 0) == 1);
+    assert(versus(RMF_START_DIRTY, ent[1], ent[0], 0) == 1);
+    assert(k.rmSlFullWalks >= fw + 3 && k.rmSlLate >= late2 + 2 && k.rmSlMiss == miss);
+    // bit 15 set by a pose call, no clip assignment: found by the bit read
+    const LONG b15 = k.rmSlBit15;
+    assert(versus(RMF_START_B15, ent[1], ent[3], 0) == 1 && k.rmSlBit15 >= b15 + 1);
+    // audit pass (pass 8 of 64): a start no hook sees is stepped as EA does and counted as a miss
+    const LONG aud = k.rmSlAudit;
+    assert(versus(RMF_START_SILENT, ent[1], ent[3], 7) == 1 && k.rmSlAudit == aud + 1 && k.rmSlMiss == miss + 1);
+    g_rmFakeAct = 0, g_rmFakeTrigger = NULL;
 
     // Mode 0 probe: a pose call for an actor not flagged in walk 1 counts as late root motion; calls pass through
     build(6), k.rmMode = 0, g_rmFakeN = 0;
     walk1(c30);
-    const LONG late = k.rmLateRm, all = k.rmCallsAll;
+    const LONG lateRm = k.rmLateRm, all = k.rmCallsAll;
     RmStepThunk(ent[1], NULL, c30), RmStepThunk(ent[5], NULL, c30);
-    assert(k.rmLateRm == late + 1 && k.rmCallsAll == all + 2 && g_rmFakeN == 2);
+    assert(k.rmLateRm == lateRm + 1 && k.rmCallsAll == all + 2 && g_rmFakeN == 2);
     RmPassEnd();
 
     // flips: {1, 4} then {4, 2} = 1 ended + 1 started
@@ -182,23 +227,16 @@ static void TestUnseenRootMotion() {
     for (int i = 0; i < 6; i++) *(void**)(ent[i] + 4) = NULL;
     k.rmMode = 1;
     const LONG sampled = k.rmSampled, n2 = k.rmN[2];
-    g_rmPassN = 15;
-    RmPassBegin(dt3);
-    LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
-    RmPassClock(t);
-    for (u8* e = *(u8**)list - 0x18; e != list - 0x18; e = *(u8**)(e + 0x18) - 0x18) {
-        RmTsThunk(e, NULL, dt3);
-        if (RmFakeTest(e) && *(void**)(e + 0x24)) RmFlagThunk(e);
-    }
+    walk1(dt3, 15);
     d = dt3;
     assert(RmSubSteps(list, &d) == 1);
     RmPassEnd();
     assert(k.rmSampled == sampled + 1 && k.rmN[2] == n2 + 6 && k.rmTsN > 0 && k.rmFloorN > 0 && k.rmTailN[1] > 0);
 
-    g_rmTsOrig = tsSave, g_rmPoseOrig = poseSave, g_rmTest = testSave, g_rmStepC = cSave, g_rmRemC = rSave, g_aaTid = tidSave;
-    g_rmFakeTrigger = NULL, g_rmIn = false;
-    memset(g_rmSet, 0, sizeof g_rmSet), memset(g_rmCarry, 0, sizeof g_rmCarry);
+    g_rmTsOrig = tsSave, g_rmPoseOrig = poseSave, g_rmTest = testSave, g_rmInsOrig = insSave, g_rmStepC = cSave, g_rmRemC = rSave;
+    g_aaTid = tidSave, g_rmFakeTrigger = NULL, g_rmIn = false, g_rmDirty = 0;
+    memset(g_rmSet, 0, sizeof g_rmSet), memset(g_rmCand, 0, sizeof g_rmCand), g_rmCandN = 0, memset(g_rmCarry, 0, sizeof g_rmCarry);
     memcpy(&k, &saved, sizeof k);
-    printf("unseen root motion: step count, shortlist = EA's calls, fallbacks (off, full, changed, mid-walk), refcount, late, flips, sample ok\n");
+    printf("unseen root motion: step count, shortlist = EA's calls (unchanged, inserted, unlinked, clip start later/earlier, "
+           "bit 15, audit miss), fallbacks (off, full), refcount, late, flips, sample ok\n");
 }

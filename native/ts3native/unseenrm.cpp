@@ -18,23 +18,33 @@
 // transform move across the call (rmDeltaCm), and the tail (last time step to pass end) minus the timed pose calls and the
 // probe's own work = the sub-step walks + drains (passes without root motion give the drains alone). QPC floor per sample.
 // Mode 1 (shortlist, rmMode 1, ini Shortlist=1 installs the jump): `jmp RmSubStub` at 0x571C83 (11 bytes byte-checked). The
-// sub-steps and remainder run here: the same float loop, each walk follows EA's live cursor protocol over the real list but
-// runs the refcount pair, 0x93E190 and the pose only for actors flagged in walk 1. Guards hand the rest of the pass back to
-// EA's code at 0x571C8E with the remaining dt in [esp+0x1C]: before the first walk, the list's node count and address XOR
-// must equal walk 1's (else fallback before any step); after each walk, count, XOR and the number of flagged actors seen
-// must match (else EA runs the remaining steps). Never mid-walk, so no actor is stepped twice. Divergence from EA: an actor
-// with no root motion in walk 1 that gains it before or during the sub-steps is not stepped (Mode 0's rmLateRm counts it).
+// sub-steps and remainder run here: the same float loop, each walk follows EA's live cursor protocol over the real list and
+// runs EA's per-actor body (refcount pair, 0x93E190, the pose) for an actor that is flagged in walk 1, a candidate, or has
+// bit 15 of [entry+0x2C] (the test's forced flag, read directly); others are skipped (EA's test is false for them).
+// v153 (docs/228 §10) closes the late starts the v151 smoke found (rmLateRm 1729): candidates = entries linked into the list
+// during the pass (`call 0x5718C0` at 0x9402E3 hooked: activation links at the head, before the cursor, so walk 1 never saw
+// them; this was the v151 count/XOR fallback "reason 2", now gone) and late root-motion finds; a root-motion clip assignment
+// (the only clip write of the ClipController flag, `mov [esi+0x5FB],al` at 0x569CC9, replaced by `call RmClipStub; nop`)
+// marks the pass dirty, and the next walk (and the rest of the current one) runs EA's body for every entry, adding new finds
+// to the candidates. 1 Mode 1 pass in 64 is an audit: every walk runs EA's body for every entry and counts a find the rules
+// above would have skipped (rmSlMiss, must stay 0; e.g. a controller with a root-motion clip linked into a tree). Only
+// fallback left: shortlist full (> 512) before the first step = the whole pass to EA's code at 0x571C8E.
 // Mode 2 (coarse unseen Sims, docs/228 §5.2): ini keys read and logged only; rmMode 2 runs as Mode 0.
 typedef void(__fastcall* RmStepFn)(void* actor, void* edx, float dt);  // 0x942C00 / 0x940430, thiscall(entry; float), ret 4
 typedef bool(__fastcall* RmTestFn)(void* actor);                       // 0x93E190
+typedef void(__fastcall* RmInsFn)(void* list, void* edx, void* entry);  // 0x5718C0, thiscall(list; entry), ret 4: link at the head
 typedef void(__fastcall* RmRelFn)(void* owner, void* edx, int del);   // owner vtable +0, thiscall(owner; 1)
 static const DWORD RM_TS_CALL = 0x00571BF3, RM_TS = 0x00942C00, RM_FLAG_CALL = 0x00571C4C, RM_FLAG = 0x00C0FD60,
                    RM_STEP_CALL = 0x00571D20, RM_REM_CALL = 0x00571DDC, RM_POSE = 0x00940430, RM_TEST = 0x0093E190,
-                   RM_SUB_AT = 0x00571C83, RM_SUB_EA = 0x00571C8E, RM_SUB_DONE = 0x00571E0A;
+                   RM_SUB_AT = 0x00571C83, RM_SUB_EA = 0x00571C8E, RM_SUB_DONE = 0x00571E0A, RM_INS_CALL = 0x009402E3,
+                   RM_INS = 0x005718C0, RM_CLIP_AT = 0x00569CC9;
 // 0x571C83: cmp byte ptr [esp+13h],0 / je 0x571E0A
 static const u8 kRmSubPro[11] = {0x80, 0x7C, 0x24, 0x13, 0x00, 0x0F, 0x84, 0x7C, 0x01, 0x00, 0x00};
 static RmStepFn g_rmTsOrig = (RmStepFn)(uintptr_t)RM_TS, g_rmPoseOrig = (RmStepFn)(uintptr_t)RM_POSE;
 static RmTestFn g_rmTest = (RmTestFn)(uintptr_t)RM_TEST;
+static RmInsFn g_rmInsOrig = (RmInsFn)(uintptr_t)RM_INS;
+// 0x569CC9: mov byte ptr [esi+5FBh],al (ClipController root-motion flag from the clip, in the clip assign 0x569C50)
+static const u8 kRmClipPro[6] = {0x88, 0x86, 0xFB, 0x05, 0x00, 0x00};
 static const float* g_rmStepC = (const float*)(uintptr_t)0x010434C4;  // 1/30, EA's sub-step
 static const float* g_rmRemC = (const float*)(uintptr_t)0x00FC25C4;   // 1/60, remainder threshold
 static DWORD g_rmJmpEa = RM_SUB_EA, g_rmJmpDone = RM_SUB_DONE;
@@ -43,8 +53,11 @@ enum { RMZ_PARENT, RMZ_SACS, RMZ_STARTED, RMZ_NEARVIS, RMZ_VIEWER, RMZ_NOAGENT, 
 static void* g_rmSet[2][RM_SET];  // walk-1 root-motion actors: [g_rmCur] this pass, other = last pass (compared, never read)
 static int g_rmCur, g_rmSlN, g_rmPrevN;
 static bool g_rmSlFull, g_rmIn, g_rmSample;
+static void* g_rmCand[RM_SET];  // this pass: entries linked during it and late root-motion finds (EA's body in every walk)
+static int g_rmCandN;
+static bool g_rmAllFull, g_rmAudit;  // candidates full: every later walk runs EA's body; audit pass (Mode 1, 1 in 64)
+static volatile LONG g_rmDirty, g_rmClipN;  // RmClipStub: a root-motion clip was assigned (since pass start)
 static LONG g_rmNodes;
-static uintptr_t g_rmXor;
 static float g_rmDt;
 static DWORD g_rmPassN;
 static LARGE_INTEGER g_rmT0, g_rmTw1;
@@ -93,7 +106,9 @@ static bool RmPassBegin(float dt) {
     g_rmPrevN = g_rmSlFull ? -1 : g_rmSlN;  // -1: last pass's set is incomplete, no flips counted
     g_rmCur ^= 1;
     memset(g_rmSet[g_rmCur], 0, sizeof g_rmSet[0]);
-    g_rmSlN = 0, g_rmSlFull = false, g_rmNodes = 0, g_rmXor = 0, g_rmDt = dt, g_rmPoseTk = g_rmOwnTk = 0;
+    g_rmSlN = 0, g_rmSlFull = false, g_rmNodes = 0, g_rmDt = dt, g_rmPoseTk = g_rmOwnTk = 0;
+    if (g_rmCandN) memset(g_rmCand, 0, sizeof g_rmCand), g_rmCandN = 0;
+    g_rmAllFull = false, g_rmAudit = (g_rmPassN & 63) == 8, g_rmDirty = g_rmClipN = 0;  // 8: never a sampled (timed) pass
     if (g_rmSample) {  // the probe's floor: 4 bare QPC pairs
         Ts3nCounters& k = ts3native_counters;
         for (int i = 0; i < 4; i++) {
@@ -110,6 +125,7 @@ static void RmPassEnd() {
     const LONGLONG end = RmNow();
     g_rmIn = false;
     k.rmPasses++;
+    k.rmSlClip += g_rmClipN;
     bool rem;
     const int steps = RmStepsFor(g_rmDt, &rem);
     k.rmK[RmKBucket(steps)]++;
@@ -136,7 +152,7 @@ static void RmPassEnd() {
 // ---- walk 1 ----
 static void __fastcall RmTsThunk(void* actor, void* edx, float dt) {
     if (!RmOnThread()) { g_rmTsOrig(actor, edx, dt); return; }
-    g_rmNodes++, g_rmXor ^= (uintptr_t)actor;
+    g_rmNodes++;
     if (!g_rmSample) { g_rmTsOrig(actor, edx, dt); return; }
     Ts3nCounters& k = ts3native_counters;
     const LONGLONG a = RmNow();
@@ -218,74 +234,83 @@ static void __fastcall RmStepThunk(void* actor, void* edx, float dt) { RmPose(ac
 static void __fastcall RmRemThunk(void* actor, void* edx, float dt) { RmPose(actor, edx, dt); }   // 0x571DDC
 
 // ---- Mode 1: the sub-step walks over the walk-1 shortlist ----
+static void RmCandAdd(void* e) {
+    if (g_rmAllFull || RmHas(g_rmCand, e)) return;
+    if (g_rmCandN >= RM_SLMAX) { g_rmAllFull = true, ts3native_counters.rmSlCandFull++; return; }
+    RmAdd(g_rmCand, e), g_rmCandN++;
+}
+// replaces `call 0x5718C0` at 0x9402E3 (anim component activation 0x9402C0 links the entry at the list head)
+static void __fastcall RmInsThunk(void* list, void* edx, void* entry) {
+    g_rmInsOrig(list, edx, entry);
+    if (RmOnThread()) ts3native_counters.rmSlIns++, RmCandAdd(entry);
+}
+// replaces `mov byte ptr [esi+5FBh],al` at 0x569CC9 (call + nop; flags are dead there: next come mov, mov, test)
+static __declspec(naked) void RmClipStub() {
+    __asm {
+        mov byte ptr [esi + 0x5FB], al
+        test al, al
+        jz rm_clip_done
+        mov dword ptr [g_rmDirty], 1
+        inc dword ptr [g_rmClipN]
+    rm_clip_done:
+        ret
+    }
+}
 // One walk with EA's cursor protocol (cursor at list +0x10 always points at the next entry, so an entry unlinked by a pose
-// call is skipped as in EA). True = the list matched walk 1 throughout (count, address XOR, every flagged actor seen).
-static bool RmSlWalk(u8* list, float step) {
+// call is skipped as in EA). EA's per-actor body runs for flagged actors, candidates and bit-15 actors; for every entry when
+// the walk is full (audit, candidates full) or dirty (a root-motion clip was assigned since the last walk start, or by a
+// pose call earlier in this walk: then the flag stays set, so the next walk covers the entries before that point).
+static void RmSlWalk(u8* list, float step) {
+    Ts3nCounters& k = ts3native_counters;
+    const bool full = g_rmAllFull || g_rmAudit;
+    bool dirty = g_rmDirty != 0;
+    g_rmDirty = 0;
+    if (full || dirty) k.rmSlFullWalks++;
     u8* const sent = list - 0x18;
     u8** const cur = (u8**)(list + 0x10);
-    LONG n = 0, hits = 0;
-    uintptr_t x = 0;
     u8* const head = *(u8**)list;
     *cur = head ? head - 0x18 : NULL;
     while (*cur != sent) {
         u8* const e = *cur;
         u8* const nx = *(u8**)(e + 0x18);
         *cur = nx ? nx - 0x18 : NULL;
-        n++, x ^= (uintptr_t)e;
-        if (!RmHas(g_rmSet[g_rmCur], e)) continue;
-        hits++;
+        if (!dirty && g_rmDirty) dirty = true, k.rmSlFullWalks += full ? 0 : 1;
+        const bool known = RmHas(g_rmSet[g_rmCur], e) || (g_rmCandN && RmHas(g_rmCand, e));  // flagged in walk 1 or a candidate
+        const bool b15 = (*(const DWORD*)(e + 0x2C) & 0x8000) != 0;
+        if (!known && !b15 && !full && !dirty) continue;
         u8* const owner = *(u8**)(e + 4);
         if (owner) InterlockedIncrement((LONG*)(owner + 4));
         if (g_rmTest(e)) {
             const u8* rig = *(const u8* const*)(e + 0x24);
-            if (rig && *(void* const*)(rig + 0xB0)) RmPose(e, NULL, step);
+            if (rig && *(void* const*)(rig + 0xB0)) {
+                if (!known) {  // a late find (rmLateRm counts the calls)
+                    k.rmSlLate++;
+                    if (b15 && !full && !dirty) k.rmSlBit15++;
+                    if (!b15 && !dirty && !g_rmAllFull) k.rmSlMiss++;  // only an audit walk gets here
+                    RmCandAdd(e);
+                }
+                RmPose(e, NULL, step);
+            }
         }
         if (owner && InterlockedDecrement((LONG*)(owner + 4)) == 0) {  // EA: xchg [owner+4],1 then vtable +0 (owner, 1)
             InterlockedExchange((LONG*)(owner + 4), 1);
             ((RmRelFn)(**(void***)owner))(owner, NULL, 1);
         }
     }
-    ts3native_counters.rmSlSteps++;
-    return n == g_rmNodes && x == g_rmXor && hits == g_rmSlN;
-}
-// node count and address XOR of the list now, without touching an actor's state; false on a fault
-static bool RmListPrint(const u8* list, LONG* n, uintptr_t* x) {
-    __try {
-        const u8* const sent = list - 0x18;
-        const u8* const head = *(const u8* const*)list;
-        *n = 0, *x = 0;
-        for (const u8* e = head ? head - 0x18 : NULL; e != sent; ) {
-            if (!e || ++*n > 1000000) return false;
-            *x ^= (uintptr_t)e;
-            const u8* nx = *(const u8* const*)(e + 0x18);
-            e = nx ? nx - 0x18 : NULL;
-        }
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    k.rmSlSteps++;
 }
 // from RmSubStub (flag set): 1 = sub-steps and remainder ran here, caller goes to 0x571E0A; 0 = EA's code at 0x571C8E runs
-// whatever is left, from *dt (EA's [esp+0x1C], already lowered by the steps done here)
+// them (Mode 1 off, not the sim thread's pass, or the walk-1 shortlist overflowed: rmSlFallback_1)
 static int __cdecl RmSubSteps(u8* list, float* dt) {
     Ts3nCounters& k = ts3native_counters;
     if (k.rmMode != 1 || !RmOnThread()) return 0;
-    int why = g_rmSlFull ? 1 : -1;
-    if (why < 0) {
-        const LONGLONG a = g_rmSample ? RmNow() : 0;
-        LONG n;
-        uintptr_t x;
-        why = !RmListPrint(list, &n, &x) ? 3 : n != g_rmNodes || x != g_rmXor ? 2 : -1;
-        if (g_rmSample) RmTime(&k.rmSlUs, RmNow() - a);
-    }
-    if (why >= 0) { k.rmSlFallback[why]++; return 0; }
+    if (g_rmSlFull) { k.rmSlFallback[1]++; return 0; }
     k.rmSlPasses++;
+    if (g_rmAudit) k.rmSlAudit++;
     const float c = *g_rmStepC;
     float d = *dt;
-    while (d >= c) {
-        d -= c;
-        *dt = d;
-        if (!RmSlWalk(list, c)) { k.rmSlFallback[0]++; return 0; }
-    }
-    if (d >= *g_rmRemC && !RmSlWalk(list, d)) k.rmSlFallback[0]++;  // last walk: nothing left to hand back
+    while (d >= c) d -= c, RmSlWalk(list, c);
+    if (d >= *g_rmRemC) RmSlWalk(list, d);
     return 1;
 }
 // replaces `cmp byte ptr [esp+13h],0 / je 0x571E0A` at 0x571C83 (reached by jmp: EA's frame, edi = list, [esp+0x1C] = dt)
@@ -324,9 +349,18 @@ static bool ApplyUnseenRootMotion(const wchar_t* ini) {
     if (!PatchCalls("unseen root motion (0x571BF3, 0x571C4C, 0x571D20, 0x571DDC)", sites, 4)) return true;
     k.rmReady = 1;
     g_rmOn = true;
-    if (in(L"Shortlist", 0, 0, 1)) {
-        if (!Matches((const void*)(uintptr_t)RM_SUB_AT, kRmSubPro, sizeof kRmSubPro)) {
-            Log("SKIP unseen root motion shortlist: bytes at 0x%08lX differ, no jump written (Mode 1 unavailable)", RM_SUB_AT);
+    if (in(L"Shortlist", 0, 0, 1)) {  // late-start hooks first (insert call, clip flag write), the jump only after both
+        const CallSite ins[] = {{RM_INS_CALL, RM_INS, (void*)RmInsThunk}};
+        u8 cl[sizeof kRmClipPro] = {0xE8, 0, 0, 0, 0, 0x90};
+        *(LONG*)(cl + 1) = (LONG)((DWORD)(uintptr_t)RmClipStub - (RM_CLIP_AT + 5));
+        if (!Matches((const void*)(uintptr_t)RM_SUB_AT, kRmSubPro, sizeof kRmSubPro) ||
+            !Matches((const void*)(uintptr_t)RM_CLIP_AT, kRmClipPro, sizeof kRmClipPro)) {
+            Log("SKIP unseen root motion shortlist: bytes at 0x%08lX or 0x%08lX differ, nothing written (Mode 1 unavailable)",
+                RM_SUB_AT, RM_CLIP_AT);
+        } else if (!PatchCalls("unseen root motion shortlist insert (0x9402E3)", ins, 1)) {
+            // logged by PatchCalls; no jump, Mode 1 unavailable
+        } else if (!Write((void*)(uintptr_t)RM_CLIP_AT, cl, sizeof cl)) {
+            Log("FAIL unseen root motion shortlist: write at 0x%08lX (err %lu)", RM_CLIP_AT, GetLastError());
         } else {
             u8 j[sizeof kRmSubPro];
             memset(j, 0x90, sizeof j);
@@ -338,7 +372,7 @@ static bool ApplyUnseenRootMotion(const wchar_t* ini) {
     const int mode = in(L"Mode", 0, 0, 2);
     k.rmMode = mode == 1 && (k.rmReady & 2) ? 1 : 0;
     Log("OK   unseen root motion: ready 0x%lX, mode %ld (ini %d); probe 1 pass in 16 timed; Mode 1 = sub-steps over the walk-1 "
-        "shortlist (--ab unseenrm, needs Shortlist=1)%s", k.rmReady, k.rmMode, mode,
+        "shortlist + late starts (insert 0x9402E3, clip 0x569CC9, bit 15; audit 1 pass in 64) (--ab unseenrm, needs Shortlist=1)%s", k.rmReady, k.rmMode, mode,
         mode == 2 ? "; Mode 2 (coarse unseen Sims) is not built, runs as 0" : "");
     Log("     unseen root motion Mode 2 keys (not wired): MergeSteps=%ld GoalM=%ld PortalM=%ld NearVisM=%ld MarginPct=%ld LeadMs=%ld "
         "HystPasses=%ld CamIcPasses=%ld Place=%ld", g_rm2.mergeSteps, g_rm2.goalM, g_rm2.portalM, g_rm2.nearVisM, g_rm2.marginPct,
