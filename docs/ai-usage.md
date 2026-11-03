@@ -1604,3 +1604,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-03 | 15:31 | 5h -, 7d 92% | G | bp-gug-stuck | |
 | 2026-11-03 | 15:51 | 5h -, 7d 93% | G | ip-gug-stuck | |
 | 2026-11-03 | 16:12 | 5h -, 7d 93% | G | bp-gug-t-ab | |
+| 2026-11-03 | 17:12 | 5h -, 7d 95% | G | bp-blcap-reload-win | |
