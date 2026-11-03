@@ -1314,6 +1314,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+**v0.2.5 final build rel025d (2026-11-04):** master e49c3201 (rabbitholedoor merge a45d0fd6, nullservice ON e49c3201): ts3native 0.36.168 (counters v163) asi 95f85108, ini c713afc2, ts3fixes ed2a756b (tuning 10b027b9), builds.json `rel025d-asi` / `rel025d-fixes`; selftest-all 195 PASS, native selftest ok. `rel025d-verify` (release-ON features only, Rodney rule 11-04; SaveSlim opt-in jobs dropped) 6/6 PASS: GC cap window BP reload (7 restore / 6 lenient lines) + travel (3/2), BP + IP 10-min play with release defaults (0 crash), BP nullservice by package default (dropped >= 1), #233 detour release job (54 `OK   detour`, 0 FAIL/SKIP, only the 3 known Windows spfileq/setupapi first-chance lines). Bin = rel025d pair. Next: clean night `night-1104-release.json` (bundle verify + release numbers), then Thu wrap-up.
+
 **EA laptop / 1.69 port lane (2026-11-02 PHT; docs/230-234; correctness only, no timing):**
 - **Exists:** EA edition harness (user env `TS3_BIN`, `TS3_EXE=Sims3Launcher.exe`, `TS3_LAUNCH=ea`; `TS3.exe` swapped over `Sims3Launcher.exe`, backup `.orig`, re-swap after an EA app repair; launch via `EALauncher.exe <URI>`), EA app relaunch kill, mod-version popup guard (`answer_startup_dialog`), machine tag `TS3_MACHINE=ea-laptop`, CPU pin profile in `tools/harness/pin.ts` (self-check only, not yet run against the game). DXVK 3.1.1 installed.
 - **Mods (docs/233):** simler90 EAapp core on (stamp `1.0.0.18`); ErrorTrap off, incompatible (P169 stamps `0.2.0.32` and crashes the save load on 1.69.47). Load saves with the `.sims3` suffix (`Baseline-SV-Spring.sims3`).
