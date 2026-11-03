@@ -141,7 +141,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDeadRefGuards value="False" />
     <kBakeSaleSeller value="False" />
     <kNullService value="False" />
-    <kRabbitHoleDoor value="False" />
+    <kRabbitHoleDoor value="True" />
     <kPhotoSession value="False" />
     <kEggSpot value="False" />
     <kGraduationTable value="False" />
