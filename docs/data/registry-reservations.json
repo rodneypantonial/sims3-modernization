@@ -2327,6 +2327,16 @@
       "what": "[SaveSlim] slimFails: worker passes that failed (exception or rewrite error), save left as the game wrote it",
       "at": "2026-11-03T00:27:46.711Z",
       "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a9b915b9a46fcf7b1"
+    },
+    {
+      "id": "doc-241",
+      "kind": "doc",
+      "from": 241,
+      "to": 241,
+      "by": "main",
+      "what": "wrapper design: host window + auto-restart (draft for Dalexlol)",
+      "at": "2026-11-03T04:14:00.993Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
