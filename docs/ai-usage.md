@@ -1582,3 +1582,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-03 | 09:28 | 5h -, 7d 87% | G | bp-rel025c-bakesale | |
 | 2026-11-03 | 09:35 | 5h -, 7d 87% | G | bp-rel025c-nullservice | |
 | 2026-11-03 | 10:06 | 5h -, 7d 88% | G | bp-rel025c-unseen-snapback | |
+| 2026-11-03 | 17:12 | 5h -, 7d 95% | G | bp-blcap-reload-win | |
