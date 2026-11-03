@@ -1,5 +1,5 @@
 {
-  "note": "rel025d verify (2026-11-04, master e49c3201, ts3native 0.36.168 counters v163, builds.json rel025d-asi / rel025d-fixes): ONLY the features new since rel025c (memory rule): GC blacklist cap window (BP reload + travel), rabbitholedoor + nullservice ON by default (BP/IP 10-min play, BP nullservice repro), #233 detour publish-order fix (release job, Windows spfileq/setupapi first-chance allowed), SaveSlim opt-in (BP measure/write/reload). bp-rabbitholedoor repro N/A here (not triggered on our setup).",
+  "note": "rel025d verify (2026-11-04, master e49c3201, ts3native 0.36.168 counters v163, builds.json rel025d-asi / rel025d-fixes): ONLY the features new since rel025c (memory rule): GC blacklist cap window (BP reload + travel), rabbitholedoor + nullservice ON by default (BP/IP 10-min play, BP nullservice repro), #233 detour publish-order fix (release job, Windows spfileq/setupapi first-chance allowed). bp-rabbitholedoor repro N/A here (not triggered on our setup). Rodney 2026-11-04: only release-ON features are tested; SaveSlim (opt-in) jobs dropped.",
   "stopQueueOnFail": true,
   "jobs": [
     {
@@ -285,119 +285,6 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 25,
-      "minCounters": 163
-    },
-    {
-      "asi": "game-copy/ts3native.asi.rel025d",
-      "pinReason": "rel025d is the build under test (builds.json rel025d-asi 0.36.168 / rel025d-fixes from master e49c3201: v0.2.5 final, rabbitholedoor + nullservice on, GC cap window)",
-      "noiseCheck": false,
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "timeoutMin": 20,
-      "logRequire": {
-        "save slim: .*references read": 1,
-        "save slim: .*ExportDB[.]package: .*left [(]Mode 0": 1
-      },
-      "logForbid": {
-        "save slim: .*FAIL": 0,
-        "save slim: unreadable": 0,
-        "save slim: exception": 0,
-        "save slim: FAILED": 0
-      },
-      "id": "bp-rel025d-slim-measure",
-      "note": "SaveSlim opt-in on rel025d. Matrix Bridgeport (spring): Mode 0 (measured only) on Baseline-BP-Spring saved as SlimTest-BP-m0.",
-      "save": "Baseline-BP-Spring",
-      "ini": {
-        "SaveWrite.Enabled": 1,
-        "SaveSlim.Enabled": 1,
-        "SaveSlim.Mode": 0
-      },
-      "run": {
-        "profile": {
-          "minutes": 5,
-          "seed": 12345,
-          "noSamplers": true,
-          "repro": "saveslim-bp-m0"
-        }
-      },
-      "fixesPackage": "game-copy/ts3fixes.package.rel025d",
-      "releaseDefaults": true,
-      "minCounters": 163
-    },
-    {
-      "asi": "game-copy/ts3native.asi.rel025d",
-      "pinReason": "rel025d is the build under test (builds.json rel025d-asi 0.36.168 / rel025d-fixes from master e49c3201: v0.2.5 final, rabbitholedoor + nullservice on, GC cap window)",
-      "noiseCheck": false,
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "timeoutMin": 20,
-      "logRequire": {
-        "save slim: .*references read": 1,
-        "save slim: .*ExportDB.*entries [0-9]+ -> [0-9]+": 1
-      },
-      "logForbid": {
-        "save slim: .*FAIL": 0,
-        "save slim: unreadable": 0,
-        "save slim: exception": 0,
-        "save slim: FAILED": 0
-      },
-      "id": "bp-rel025d-slim-write",
-      "note": "SaveSlim opt-in on rel025d. Matrix Bridgeport (spring): Mode 2 on Baseline-BP-Spring saved as SlimTest-BP-m2. Pass: per-ExportDB entries a -> b lines, no FAIL / unreadable line.",
-      "save": "Baseline-BP-Spring",
-      "ini": {
-        "SaveWrite.Enabled": 1,
-        "SaveSlim.Enabled": 1,
-        "SaveSlim.Mode": 2
-      },
-      "run": {
-        "profile": {
-          "minutes": 5,
-          "seed": 12345,
-          "noSamplers": true,
-          "repro": "saveslim-bp-m2"
-        }
-      },
-      "fixesPackage": "game-copy/ts3fixes.package.rel025d",
-      "releaseDefaults": true,
-      "minCounters": 163
-    },
-    {
-      "asi": "game-copy/ts3native.asi.rel025d",
-      "pinReason": "rel025d is the build under test (builds.json rel025d-asi 0.36.168 / rel025d-fixes from master e49c3201: v0.2.5 final, rabbitholedoor + nullservice on, GC cap window)",
-      "noiseCheck": false,
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "timeoutMin": 20,
-      "logRequire": {
-        "save slim: .*references read": 1
-      },
-      "logForbid": {
-        "save slim: .*FAIL": 0,
-        "save slim: unreadable": 0,
-        "save slim: exception": 0,
-        "save slim: FAILED": 0
-      },
-      "id": "bp-rel025d-slim-reload",
-      "note": "SaveSlim opt-in on rel025d. Matrix Bridgeport (spring): the slimmed SlimTest-BP-m2 loads and plays 6 min, then a Mode 2 save as SlimTest-BP-m2b (nothing left to gain expected).",
-      "save": "SlimTest-BP-m2",
-      "ini": {
-        "SaveWrite.Enabled": 1,
-        "SaveSlim.Enabled": 1,
-        "SaveSlim.Mode": 2
-      },
-      "run": {
-        "profile": {
-          "minutes": 6,
-          "seed": 12345,
-          "noSamplers": true,
-          "repro": "saveslim-bp-m2b"
-        }
-      },
-      "fixesPackage": "game-copy/ts3fixes.package.rel025d",
-      "releaseDefaults": true,
       "minCounters": 163
     }
   ]

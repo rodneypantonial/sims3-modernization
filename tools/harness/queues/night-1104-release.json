@@ -1,5 +1,5 @@
 {
-  "note": "v0.2.5 clean night 2026-11-04 (PHT): all-features bundle verify + release numbers on the final build rel025d (same job shapes as v020-release-metrics + v020-release-soak: 3 x 15 min per town BP/IP/SV, IP + SV 45-min soaks, light tools only). Numbers: release-numbers.ts --vanilla overnight-1023-2026-10-23-{bp,ip,sv}-rvb-vanilla --prev v020-release-metrics 10-28 tags (v0.2.1-v0.2.4 ship the same asi rel020; v0.2.4 changed only the Play-arrow path) --rel these tags. noiseCheck off: this laptop is always medium (~9% other CPU on game cores); noted, not blocking.",
+  "note": "v0.2.5 clean night 2026-11-04 (PHT): all-features bundle verify + release numbers on the final build rel025d (same job shapes as v020-release-metrics + v020-release-soak: 3 x 15 min per town BP/IP/SV, IP + SV 45-min soaks, light tools only). Numbers: release-numbers.ts --vanilla overnight-1023-2026-10-23-{bp,ip,sv}-rvb-vanilla --prev v020-release-metrics 10-28 tags (v0.2.1-v0.2.4 ship the same asi rel020; v0.2.4 changed only the Play-arrow path) --rel these tags. noiseCheck off: this laptop is always medium (~9% other CPU on game cores); noted, not blocking. Rodney 2026-11-04: release-ON switches only: RouteAsync.OwnJobWait dropped (off in the release ini); the HitchAttr / LogFallback overrides stay as observe-only light measurement tools.",
   "jobs": [
     {
       "id": "bp-v025rel-1",
@@ -10,7 +10,6 @@
       "save": "Baseline-BP",
       "noiseCheck": false,
       "ini": {
-        "RouteAsync.OwnJobWait": 1,
         "HitchAttr.Enabled": 1,
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
@@ -37,7 +36,6 @@
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "ini": {
-        "RouteAsync.OwnJobWait": 1,
         "HitchAttr.Enabled": 1,
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
@@ -64,7 +62,6 @@
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "ini": {
-        "RouteAsync.OwnJobWait": 1,
         "HitchAttr.Enabled": 1,
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
@@ -91,7 +88,6 @@
       "save": "Baseline-BP",
       "noiseCheck": false,
       "ini": {
-        "RouteAsync.OwnJobWait": 1,
         "HitchAttr.Enabled": 1,
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
@@ -118,7 +114,6 @@
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "ini": {
-        "RouteAsync.OwnJobWait": 1,
         "HitchAttr.Enabled": 1,
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
@@ -145,7 +140,6 @@
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "ini": {
-        "RouteAsync.OwnJobWait": 1,
         "HitchAttr.Enabled": 1,
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
@@ -172,7 +166,6 @@
       "save": "Baseline-BP",
       "noiseCheck": false,
       "ini": {
-        "RouteAsync.OwnJobWait": 1,
         "HitchAttr.Enabled": 1,
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
@@ -199,7 +192,6 @@
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "ini": {
-        "RouteAsync.OwnJobWait": 1,
         "HitchAttr.Enabled": 1,
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
@@ -226,7 +218,6 @@
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "ini": {
-        "RouteAsync.OwnJobWait": 1,
         "HitchAttr.Enabled": 1,
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
@@ -253,7 +244,6 @@
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "ini": {
-        "RouteAsync.OwnJobWait": 1,
         "HitchAttr.Enabled": 1,
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
@@ -280,7 +270,6 @@
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "ini": {
-        "RouteAsync.OwnJobWait": 1,
         "HitchAttr.Enabled": 1,
         "HitchAttr.Holders": 1,
         "Harness.ForegroundRender": 1,
