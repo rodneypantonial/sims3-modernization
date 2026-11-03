@@ -1,5 +1,5 @@
 {
-  "note": "SaveSlim opt-in (feature/saveslim-optin 65867145, ts3native 0.36.167 = rel025c + PR #122 + SEH guard, pre-slim backup, slimFails v160) on the rel025c ts3fixes package with v0.2.5 release defaults: the four-save matrix of saveslim-matrix.json again (Mode 0 measure, Mode 2 write, reload of the slimmed save). New save names only (SlimTest-<world>-*); delete them and <Documents>\\Electronic Arts\\The Sims 3\\SaveSlimBackup after. After each write job: SaveSlimBackup\\SlimTest-<world>-m2.preslim\\<world>ExportDB.package exists and equals the pre-slim size in the summary line.",
+  "note": "SaveSlim opt-in (feature/saveslim-optin 65867145, ts3native 0.36.167 = rel025c + PR #122 + SEH guard, pre-slim backup, slimFails v160) on the rel025c ts3fixes package with v0.2.5 release defaults: the four-save matrix of saveslim-matrix.json again (Mode 0 measure, Mode 2 write, reload of the slimmed save). New save names only (SlimTest-<world>-*); delete them and <Documents>\\Electronic Arts\\The Sims 3\\SaveSlimBackup after. After each write job: SaveSlimBackup\\SlimTest-<world>-m2.preslim\\<world>ExportDB.package exists and equals the pre-slim size in the summary line. MF jobs dropped 2026-11-03: BigSave-MF exists only on the contributor machine (N/A here; his matrix PASS stands).",
   "stopQueueOnFail": false,
   "jobs": [
     {
@@ -335,119 +335,6 @@
           "seed": 12345,
           "noSamplers": true,
           "repro": "saveslim-old-m2b"
-        }
-      },
-      "fixesPackage": "game-copy/ts3fixes.package.rel025c",
-      "releaseDefaults": true,
-      "minCounters": 160
-    },
-    {
-      "asi": "game-copy/ts3native.asi.saveslim-optin",
-      "pinReason": "feature/saveslim-optin 65867145 build (0.36.167): SaveSlim opt-in candidate for v0.2.5 on the rel025c package",
-      "noiseCheck": false,
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "timeoutMin": 20,
-      "logRequire": {
-        "save slim: .*references read": 1,
-        "save slim: .*ExportDB[.]package: .*left [(]Mode 0": 1
-      },
-      "logForbid": {
-        "save slim: .*FAIL": 0,
-        "save slim: unreadable": 0,
-        "save slim: exception": 0,
-        "save slim: FAILED": 0
-      },
-      "id": "mf-slimoptin-measure",
-      "note": "Matrix Moonlight Falls big save: Mode 0 (measured only) on BigSave-MF saved as SlimTest-MF-m0.",
-      "save": "BigSave-MF",
-      "ini": {
-        "SaveWrite.Enabled": 1,
-        "SaveSlim.Enabled": 1,
-        "SaveSlim.Mode": 0
-      },
-      "run": {
-        "profile": {
-          "minutes": 5,
-          "seed": 12345,
-          "noSamplers": true,
-          "repro": "saveslim-mf-m0"
-        }
-      },
-      "fixesPackage": "game-copy/ts3fixes.package.rel025c",
-      "releaseDefaults": true,
-      "minCounters": 160
-    },
-    {
-      "asi": "game-copy/ts3native.asi.saveslim-optin",
-      "pinReason": "feature/saveslim-optin 65867145 build (0.36.167): SaveSlim opt-in candidate for v0.2.5 on the rel025c package",
-      "noiseCheck": false,
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "timeoutMin": 20,
-      "logRequire": {
-        "save slim: .*references read": 1,
-        "save slim: .*ExportDB.*entries [0-9]+ -> [0-9]+": 1
-      },
-      "logForbid": {
-        "save slim: .*FAIL": 0,
-        "save slim: unreadable": 0,
-        "save slim: exception": 0,
-        "save slim: FAILED": 0
-      },
-      "id": "mf-slimoptin-write",
-      "note": "Matrix Moonlight Falls big save: Mode 2 on BigSave-MF saved as SlimTest-MF-m2. Pass: per-ExportDB entries a -> b lines, no FAIL / unreadable line.",
-      "save": "BigSave-MF",
-      "ini": {
-        "SaveWrite.Enabled": 1,
-        "SaveSlim.Enabled": 1,
-        "SaveSlim.Mode": 2
-      },
-      "run": {
-        "profile": {
-          "minutes": 5,
-          "seed": 12345,
-          "noSamplers": true,
-          "repro": "saveslim-mf-m2"
-        }
-      },
-      "fixesPackage": "game-copy/ts3fixes.package.rel025c",
-      "releaseDefaults": true,
-      "minCounters": 160
-    },
-    {
-      "asi": "game-copy/ts3native.asi.saveslim-optin",
-      "pinReason": "feature/saveslim-optin 65867145 build (0.36.167): SaveSlim opt-in candidate for v0.2.5 on the rel025c package",
-      "noiseCheck": false,
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "timeoutMin": 20,
-      "logRequire": {
-        "save slim: .*references read": 1
-      },
-      "logForbid": {
-        "save slim: .*FAIL": 0,
-        "save slim: unreadable": 0,
-        "save slim: exception": 0,
-        "save slim: FAILED": 0
-      },
-      "id": "mf-slimoptin-reload",
-      "note": "Matrix Moonlight Falls big save: the slimmed SlimTest-MF-m2 loads and plays 6 min, then a Mode 2 save as SlimTest-MF-m2b (nothing left to gain expected).",
-      "save": "SlimTest-MF-m2",
-      "ini": {
-        "SaveWrite.Enabled": 1,
-        "SaveSlim.Enabled": 1,
-        "SaveSlim.Mode": 2
-      },
-      "run": {
-        "profile": {
-          "minutes": 6,
-          "seed": 12345,
-          "noSamplers": true,
-          "repro": "saveslim-mf-m2b"
         }
       },
       "fixesPackage": "game-copy/ts3fixes.package.rel025c",
