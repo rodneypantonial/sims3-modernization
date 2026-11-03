@@ -140,7 +140,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kConvTurn value="False" />
     <kDeadRefGuards value="False" />
     <kBakeSaleSeller value="False" />
-    <kNullService value="False" />
+    <kNullService value="True" />
     <kRabbitHoleDoor value="True" />
     <kPhotoSession value="False" />
     <kEggSpot value="False" />

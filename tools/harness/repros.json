@@ -47047,7 +47047,7 @@
   {
     "id": "null-service-check",
     "bug": "docs/504: Services.sAllServices is [PersistableStatic]; a saved service whose type no longer loads comes back as a null element, and every EA loop over the list dereferences it (ResortStaffedObjectComponent.GetService at object load, Services.PostWorldLoadStartup, Services.Simulate)",
-    "fix": "ts3fixes NullService.cs: nullservice (default off), docs/504",
+    "fix": "ts3fixes NullService.cs: nullservice (default on since v0.2.5), docs/504",
     "save": "Baseline-BP",
     "note": "The check builds the bug state for one call only: it adds a null to Services.sAllServices, runs an EA reader of the getter (TownieMaker.GetModifiableServices, read-only) and takes the null out again before returning, so nothing else in the session sees it. \"broken\" and \"fixed\" throw on the wrong outcome, which fails the step.",
     "expect": "off: the reader threw NullReferenceException; on: the reader returned, nullservice_dropped 1; the applied log lists Services.get_AllServices and Services.PostWorldLoadStartup: ok",
