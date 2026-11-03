@@ -141,17 +141,23 @@ static void TestSaveSlim() {
     memset(meta, 0x11, sizeof(meta));
     memcpy(meta + 11, &H, 8);  // H: only Meta.data's body names it
 
-    wchar_t root[MAX_PATH], dir[MAX_PATH], tmp[MAX_PATH], pdb[MAX_PATH], pnhd[MAX_PATH], p[MAX_PATH];
+    static_assert(offsetof(Ts3nCounters, slimFails) == 0x5AE4 && sizeof(Ts3nCounters) == 0x5AE8, "counters v160 layout (docs/registry.md)");
+    wchar_t root[MAX_PATH], dir[MAX_PATH], tmp[MAX_PATH], bak[MAX_PATH], pbak[MAX_PATH], pdb[MAX_PATH], pnhd[MAX_PATH], p[MAX_PATH];
     GetTempPathW(MAX_PATH, root);
     swprintf_s(root + wcslen(root), MAX_PATH - wcslen(root), L"ts3n-slim-%lu", GetCurrentProcessId());
     CreateDirectoryW(root, NULL);
     Join(dir, root, L"x.sims3");
     Join(tmp, root, L"ts3native-slim.tmp");
+    Join(p, root, L"SaveSlimBackup");
+    Join(bak, p, L"x.preslim");  // the game's layout: <user>\SaveSlimBackup\<name>.preslim (both levels created by the job)
+    Join(pbak, bak, L"W_0x1ExportDB.package");
     Join(pdb, dir, L"W_0x1ExportDB.package");
     Join(pnhd, dir, L"W_0x1.nhd");
     // case: 0 = Mode 0, 1 = Mode 1, 2 = Mode 2, 3 = Mode 2 on case 2's result (nothing left to gain), 4 = Mode 2 with an
-    // unknown compression in the .nhd, 5 = Mode 2 with a compressed .nhd body that does not decode
-    for (int c = 0; c <= 5; c++) {
+    // unknown compression in the .nhd, 5 = Mode 2 with a compressed .nhd body that does not decode; failure paths (the
+    // file must stay as written, the temp file gone): 6 = an exception in the middle of the temp file write, 7 = the
+    // rename over a read-only ExportDB fails
+    for (int c = 0; c <= 7; c++) {
         if (c != 3) {
             RemoveTree(dir);
             CreateDirectoryW(dir, NULL);
@@ -183,9 +189,23 @@ static void TestSaveSlim() {
         DWORD n0, n1;
         u8* was = StRead(pdb, &n0);
         SlimStats s;
-        SlimRun(dir, tmp, c == 0 ? 0 : c == 1 ? 1 : 2, &s);
+        if (c == 7) assert(SetFileAttributesW(pdb, FILE_ATTRIBUTE_READONLY));
+        g_slimTestFault = c == 6;
+        SlimRun(dir, tmp, bak, c == 0 ? 0 : c == 1 ? 1 : 2, &s);
+        g_slimTestFault = 0;
+        if (c == 7) {
+            assert(SetFileAttributesW(pdb, FILE_ATTRIBUTE_NORMAL));
+            SetFileAttributesW(pbak, FILE_ATTRIBUTE_NORMAL);  // a backup copy (no hard link) keeps read-only
+        }
         u8* now = StRead(pdb, &n1);
-        assert(!s.fail && s.ndb == 1 && s.files == 6 && GetFileAttributesW(tmp) == INVALID_FILE_ATTRIBUTES);
+        if (c >= 6) {  // failed: the ExportDB byte for byte as before, no temp file, counted as a failure
+            assert(SlimFailed(s) && n0 == n1 && !memcmp(was, now, n0) && GetFileAttributesW(tmp) == INVALID_FILE_ATTRIBUTES);
+            if (c == 6) assert(!strcmp(s.fail, "exception") && s.xcpt == 0xE0510001 && !s.db[0].result);
+            if (c == 7) assert(!s.fail && !strcmp(s.db[0].result, "rename failed"));
+            free(was), free(now);
+            continue;
+        }
+        assert(!s.fail && !SlimFailed(s) && s.ndb == 1 && s.files == 6 && GetFileAttributesW(tmp) == INVALID_FILE_ATTRIBUTES);
         const bool drops = c == 0 || c == 2;
         assert(s.drops == (c == 0 || c == 2 || c == 3) && (s.unreadable != 0) == (c >= 4));
         assert(s.outfitsDropped == (drops ? 1u : 0u) && s.texDropped == (drops ? 2u : 0u));
@@ -194,6 +214,10 @@ static void TestSaveSlim() {
         if (c == 3) assert(!strcmp(s.db[0].result, "left (under 1 MB to gain)") && s.texOrphans == 1);
         if (c != 0 && c != 3) {
             assert(!strcmp(s.db[0].result, "rewritten") && n1 < n0 - (1u << 20));
+            DWORD nb;  // the pre-slim backup: the file as it was before this rewrite (an older backup replaced)
+            u8* old = StRead(pbak, &nb);
+            assert(nb == n0 && !memcmp(old, was, n0));
+            free(old);
             const DWORD kept = StSameEntries(was, now, n1);
             assert(kept == (c == 2 ? 12u : 15u) && s.db[0].entries[1] == kept);
             const bool gone = c == 2;  // B, T2 and F2; everything else stays
@@ -215,7 +239,7 @@ static void TestSaveSlim() {
     assert(h != INVALID_HANDLE_VALUE && WriteFile(h, was, n0, &w, NULL));
     CloseHandle(h);
     SlimStats s;
-    SlimRun(dir, tmp, 2, &s);
+    SlimRun(dir, tmp, bak, 2, &s);
     u8* now = StRead(pdb, &n1);
     assert(s.ndb == 0 && !s.drops && n0 == n1 && !memcmp(was, now, n0));
     free(was), free(now);

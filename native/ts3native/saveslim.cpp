@@ -16,10 +16,13 @@
 // Any 8 bytes equal to an instance, in any of the four byte orders the game writes a key in, keep it, so the test can only
 // err towards keeping.
 // The new file is written to <TS3 user folder>\ts3native-slim.tmp, read back and compared (header, index, every kept
-// byte) with the source, which is held without write sharing until it is renamed over it (same volume). Anything
-// unexpected (header field, compression, failed check) leaves that file as the game wrote it; a body or file that cannot
-// be read anywhere turns Mode 2 into Mode 1 for that save (references unknown). The next save (also travel) and the load
-// copy wait for the worker. A game exit while it runs leaves at most the temp file.
+// byte) with the source, which is held without write sharing until it is renamed over it (same volume). Before the
+// rename the source gets a second name <TS3 user folder>\SaveSlimBackup\<name>.preslim\<file> (a hard link, else a
+// copy; only the newest per file, outside the save folder): the pre-slim bytes stay recoverable. No backup, no rewrite.
+// Anything unexpected (header field, compression, failed check, an exception: SEH guard in SlimRun) leaves that file as
+// the game wrote it and counts in slimFails; a body or file that cannot be read anywhere turns Mode 2 into Mode 1 for
+// that save (references unknown). The next save (also travel) and the load copy wait for the worker. A game exit while
+// it runs leaves at most the temp file: the rename is the only step that changes the save, and it is atomic.
 
 static const DWORD kSlimSimo = 0x025ED6F4, kSlimTxtc = 0x033A1435, kSlimTxtf = 0x0341ACC9;
 static DWORD g_slimWin = 8u << 20;            // read window per file (the selftest makes it small)
@@ -112,6 +115,7 @@ struct SlimStats {
     double scanMB;
     LONG scanMs, writeMs, totalMs;
     const char* fail;
+    DWORD xcpt;  // the exception code when fail = "exception"
     // the first unreadable file (references unknown): its name, why, the entry, and the Windows error of the failed call
     wchar_t badName[64];
     const char* badWhy;
@@ -138,6 +142,9 @@ struct SlimJob {
     u8* buf;
     DWORD bufCap;
     SlimStats* st;
+    const wchar_t* bak;  // backup folder for the pre-slim files
+    HANDLE out;          // the temp file while written (closed by SlimRun after an exception)
+    SlimView back;       // the temp file while read back (likewise)
 };
 
 static DWORD SlimHash(DWORD lo, DWORD hi) { return (lo ^ (hi * 0x85EBCA6Bu)) * 0x9E3779B1u; }
@@ -346,7 +353,24 @@ static int __cdecl SlimCmpU64(const void* a, const void* b) {
     return x < y ? -1 : x > y;
 }
 
-// One ExportDB: the kept entries (data in source order, index in index order) to tmp, compared back, renamed over it.
+static int g_slimTestFault;  // selftest only: 1 = an exception in the middle of the temp file write
+
+// The pre-slim file under a second name in j.bak (the newest one only): a hard link (no copy; the rename below gives the
+// save a new file, the link keeps the old one), else a copy (a volume without hard links). NULL = kept.
+static const char* SlimBackup(SlimJob& j, const wchar_t* path) {
+    wchar_t bak[MAX_PATH], parent[MAX_PATH];
+    if (!j.bak || !Join(bak, j.bak, Tail(path))) return "no backup path";
+    wcscpy_s(parent, j.bak);
+    CutLast(parent);
+    CreateDirectoryW(parent, NULL);  // <TS3 user folder>\SaveSlimBackup (exists after the first save)
+    CreateDirectoryW(j.bak, NULL);
+    DeleteFileW(bak);
+    if (!CreateHardLinkW(bak, path, NULL) && !CopyFileW(path, bak, FALSE)) return "backup not written";
+    return NULL;
+}
+
+// One ExportDB: the kept entries (data in source order, index in index order) to tmp, compared back, the source kept in
+// the backup folder, then tmp renamed over it (atomic: the save holds the old file or the new one, never neither).
 static const char* SlimRewrite(SlimJob& j, SlimFile& f, const u8* keep, DWORD nk, const wchar_t* tmp) {
     u64* order = (u64*)SlimAlloc(j, nk * 8);
     DWORD* newOff = (DWORD*)SlimAlloc(j, f.count * 4);
@@ -368,6 +392,7 @@ static const char* SlimRewrite(SlimJob& j, SlimFile& f, const u8* keep, DWORD nk
     const DWORD total = pos + 4 + nk * 32;
     o.h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (o.h == INVALID_HANDLE_VALUE) return "temp file not created";
+    j.out = o.h;
     SoPut(o, hdr, 96);
     for (DWORD k = 0; k < nk && o.ok; k++) {
         const DWORD i = (DWORD)order[k];
@@ -376,6 +401,7 @@ static const char* SlimRewrite(SlimJob& j, SlimFile& f, const u8* keep, DWORD nk
         if (!src) { o.ok = false; break; }
         newOff[i] = o.pos;
         SoPut(o, src, SeLen(e));
+        if (g_slimTestFault == 1 && k == nk / 2) RaiseException(0xE0510001, 0, 0, NULL);  // selftest: a fault mid-write
     }
     SvUnmap(f.v);
     DWORD m = 4;
@@ -386,8 +412,9 @@ static const char* SlimRewrite(SlimJob& j, SlimFile& f, const u8* keep, DWORD nk
     if (o.ok && o.n) o.ok = WriteFile(o.h, o.buf, o.n, &w, NULL) && w == o.n;
     o.ok = o.ok && o.pos == total && FlushFileBuffers(o.h);
     CloseHandle(o.h);
+    j.out = NULL;
     const char* why = o.ok ? NULL : "write failed";
-    SlimView t = {};
+    SlimView& t = j.back;
     if (!why && (!SvOpen(t, tmp, true) || t.size != total)) why = "temp file not readable";
     if (!why) {  // read back: header, index, every kept byte against the source
         const u8* p = SvAt(t, 0, 96);
@@ -403,6 +430,7 @@ static const char* SlimRewrite(SlimJob& j, SlimFile& f, const u8* keep, DWORD nk
     }
     SvClose(t);
     SvClose(f.v);  // the source stays unwritable up to here
+    if (!why) why = SlimBackup(j, f.path);
     if (!why && !MoveFileExW(tmp, f.path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) why = "rename failed";
     if (why) DeleteFileW(tmp);
     return why ? why : "rewritten";
@@ -473,8 +501,15 @@ static void SlimJobRun(SlimJob& j, const wchar_t* dir, const wchar_t* tmp) {
     st.writeMs = UsSince(t0) / 1000;
 }
 
+static int SlimXcpt(DWORD code, SlimStats* st) {
+    st->fail = "exception", st->xcpt = code;
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
 // The [SaveSlim] job on one save folder (worker, or saveslim-tool.exe); all memory from a private heap, freed at the end.
-static void SlimRun(const wchar_t* dir, const wchar_t* tmp, int mode, SlimStats* st) {
+// bak: the folder for the pre-slim copies (no backup, no rewrite). Any exception (a mapped read of a file another
+// process truncated, a bug here) ends the job: the temp file is deleted, the file being rewritten stays as it was.
+static void SlimRun(const wchar_t* dir, const wchar_t* tmp, const wchar_t* bak, int mode, SlimStats* st) {
     memset(st, 0, sizeof(*st));
     st->mode = mode;
     LARGE_INTEGER t0;
@@ -484,12 +519,27 @@ static void SlimRun(const wchar_t* dir, const wchar_t* tmp, int mode, SlimStats*
     if (heap) j = (SlimJob*)HeapAlloc(heap, HEAP_ZERO_MEMORY, sizeof(SlimJob));
     if (!j) st->fail = "out of memory";
     else {
-        j->heap = heap, j->st = st;
-        SlimJobRun(*j, dir, tmp);
+        j->heap = heap, j->st = st, j->bak = bak;
+        __try {
+            SlimJobRun(*j, dir, tmp);
+        } __except (SlimXcpt(GetExceptionCode(), st)) {
+            if (j->out) CloseHandle(j->out);
+            SvClose(j->back);
+            DeleteFileW(tmp);
+        }
         for (int i = 0; i < j->nf; i++) SvClose(j->f[i].v);
     }
     if (heap) HeapDestroy(heap);
     st->totalMs = UsSince(t0) / 1000;
+}
+
+// A pass that did not end as planned: no job, an exception, or a rewrite that failed (the file stays as written).
+// "left (...)" and Mode 2 falling back to Mode 1 (references unknown) are by design, not failures.
+static bool SlimFailed(const SlimStats& s) {
+    if (s.fail) return true;
+    for (int i = 0; i < s.ndb; i++)
+        if (s.db[i].result && strcmp(s.db[i].result, "rewritten") && strncmp(s.db[i].result, "left", 4)) return true;
+    return false;
 }
 
 static void SlimLog(const SlimStats& s) {
@@ -499,6 +549,8 @@ static void SlimLog(const SlimStats& s) {
         kMode[s.mode], s.files, s.ndb, s.drops ? "references read" : s.mode != 1 ? "references NOT read, no drops" : "no drops",
         s.outfits, s.outfitsDropped, s.texDropped, s.texOrphans, s.scanMB, s.nodes, s.edges, s.scanMs, s.writeMs, s.totalMs,
         s.fail ? "; " : "", s.fail ? s.fail : "");
+    if (s.xcpt)
+        Log("save slim: exception 0x%08lX: job ended, temp file deleted, the file being rewritten stays as the game wrote it", s.xcpt);
     if (g_svRetries)
         Log("save slim: %ld file opens retried (a writer was still closing it)", g_svRetries);
     if (s.unreadable)
@@ -514,7 +566,7 @@ static void SlimLog(const SlimStats& s) {
 // --- in game: the worker after the save, the waits ---
 static bool g_slOn;
 static LONG g_slMode;
-static struct { wchar_t dir[MAX_PATH], tmp[MAX_PATH]; HANDLE thread, after; bool want; } g_sl;
+static struct { wchar_t dir[MAX_PATH], tmp[MAX_PATH], bak[MAX_PATH]; HANDLE thread, after; bool want; } g_sl;
 
 static void SlimNote(const unsigned char* info) {  // SaveInfoHook (sim thread), normal saves: the saved folder of this save
     g_sl.want = false;
@@ -528,7 +580,12 @@ static void SlimNote(const unsigned char* info) {  // SaveInfoHook (sim thread),
     CutLast(user);
     if (!EndsWithI(g_sl.dir, L".sims3") || !EndsWithI(user, L"\\Saves")) return;
     CutLast(user);  // the TS3 user folder: same volume as Saves (rename works), not listed as a save
-    g_sl.want = Join(g_sl.tmp, user, L"ts3native-slim.tmp");
+    // backup: <user>\SaveSlimBackup\<name>.preslim (outside Saves: never in a .sims3 folder, not listed as a save)
+    wchar_t name[MAX_PATH], sub[MAX_PATH];
+    wcscpy_s(name, Tail(g_sl.dir));
+    name[wcslen(name) - 6] = 0;  // without ".sims3" (checked above)
+    g_sl.want = Join(g_sl.tmp, user, L"ts3native-slim.tmp") && Join(sub, user, L"SaveSlimBackup") && Join(g_sl.bak, sub, name) &&
+                wcslen(g_sl.bak) + 8 < MAX_PATH && !wcscat_s(g_sl.bak, L".preslim");
 }
 
 static DWORD WINAPI SlimMain(LPVOID) {
@@ -538,8 +595,13 @@ static DWORD WINAPI SlimMain(LPVOID) {
         CloseHandle(g_sl.after);
     }
     SlimStats s;
-    SlimRun(g_sl.dir, g_sl.tmp, (int)g_slMode, &s);
+    SlimRun(g_sl.dir, g_sl.tmp, g_sl.bak, (int)g_slMode, &s);
     SlimLog(s);
+    if (SlimFailed(s)) {
+        InterlockedIncrement(&ts3native_counters.slimFails);
+        Log("save slim: FAILED (%s): no file was replaced by a bad rewrite; the save stays as the game wrote it (slimFails %ld)",
+            s.fail ? s.fail : "a rewrite step, see the ExportDB lines", ts3native_counters.slimFails);
+    }
     return 0;
 }
 
