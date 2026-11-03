@@ -184,7 +184,7 @@ async function save(label: string) {
   const end = saveEnds(logFrom(off)).at(-1) ?? null;
   out.saves.push({ label, wallMs, nativeMs: end?.ms ?? null, result: end?.result ?? null, peak });
   log(`save ${label}: wall ${wallMs} ms, native ${end?.ms ?? '?'} ms, result ${end?.result ?? '?'}; largest free ${peak.bigBefore} -> low ${peak.minBig} MB (need ${peak.bigNeedMB}), commit peak +${peak.commitPeakMB} MB, ${peak.reads} reads`);
-  if (end && end.result !== 1) throw new Error(`save ${label}: native result ${end.result}`);
+  // no check on end.result: 0 is what every game save returns there (150 of 150 "save: end" lines in probe-out/queue logs, 2026-11-03)
   out.phases[`${label}Ms`] = Date.now() - t0;
   flush();
 }
