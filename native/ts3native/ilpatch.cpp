@@ -156,7 +156,7 @@ static void IlpApply(const BYTE* code, DWORD n, WORD maxStack, const DWORD* cl, 
             if (x.kind == IK_BR_ORIG) {
                 if (Idx::of(dec, nd, n, x.v) < 0) { HeapFree(heap, 0, dec); r.why = "our branch target is not an instruction start"; return; }
                 if (!IlpSameRegion(cl, nCl, ed.at, x.v)) { HeapFree(heap, 0, dec); r.why = "our branch leaves the exception region of its edit"; return; }
-            } else if (x.kind == IK_BR_OURS) { if (x.v >= ed.nIns) { HeapFree(heap, 0, dec); r.why = "our branch names a line the edit has not"; return; } }
+            } else if (x.kind == IK_BR_OURS) { if ((x.v >> 16) >= s.nEdits || (x.v & 0xFFFF) >= s.edits[x.v >> 16].nIns) { HeapFree(heap, 0, dec); r.why = "our branch names a line the spec has not"; return; } }  // v = edit << 16 | line
             else if (x.kind == IK_TOK) { if (x.v >= b.nTokens) { HeapFree(heap, 0, dec); r.why = "a token index past the build's token list"; return; } }
             else if (x.kind > IK_I32 && x.kind != IK_TOK) { HeapFree(heap, 0, dec); r.why = "an operand kind the native table does not carry"; return; }
         }
@@ -186,10 +186,10 @@ static void IlpApply(const BYTE* code, DWORD n, WORD maxStack, const DWORD* cl, 
     for (DWORD k = 0; k < ni; k++) { if (it[k].orig >= 0) origOff[it[k].orig] = it[k].off; else { if (it[k].line == 0) oursOff[it[k].edit] = it[k].off; } }
     DWORD lineBase[16] = {0}; { DWORD acc = 0; for (DWORD e = 0; e < s.nEdits; e++) { lineBase[e] = acc; acc += s.edits[e].nIns; } }
     for (DWORD k = 0; k < ni; k++) if (it[k].orig < 0) lineOff[lineBase[it[k].edit] + it[k].line] = it[k].off;
-    struct Map { static DWORD of(DWORD old, int from, const IlpSpec& s, const IlpDec* dec, int nd, DWORD n, DWORD newLen, const DWORD* origOff, const DWORD* oursOff, const char** why) {
+    struct Map { static DWORD of(DWORD old, const IlpSpec& s, const IlpDec* dec, int nd, DWORD n, DWORD newLen, const DWORD* origOff, const DWORD* oursOff, const char** why) {
         if (old == n) return newLen;
         int e = -1; for (DWORD k = 0; k < s.nEdits; k++) if (s.edits[k].at == old) e = (int)k;
-        if (e >= 0 && (s.edits[e].entry == 1 || s.edits[e].mode == 1 || from == e)) return oursOff[e];
+        if (e >= 0 && (s.edits[e].entry == 1 || s.edits[e].mode == 1)) return oursOff[e];  // a fallthrough insert's own branch to "at": the original instruction after the block (b69 brtrue.s IL_007d)
         const int i = Idx::of(dec, nd, n, old);
         if (i < 0 || origOff[i] == 0xFFFFFFFF) { *why = "a branch target is inside a replaced range or not an instruction start"; return 0; }
         return origOff[i];
@@ -205,8 +205,8 @@ static void IlpApply(const BYTE* code, DWORD n, WORD maxStack, const DWORD* cl, 
             if (op > 0xFF) { out[p++] = 0xFE; out[p++] = (BYTE)op; } else out[p++] = (BYTE)op;
             const BYTE* src = code + d.at + (d.op > 0xFF ? 2 : 1);
             switch (d.kind) {
-                case IK_BR8: case IK_BR32: { const DWORD t = Map::of(d.v, -1, s, dec, nd, n, newLen, origOff, oursOff, &why); *(int*)(out + p) = (int)(t - (p + 4)); break; }
-                case IK_SWITCH: { *(DWORD*)(out + p) = d.v; const DWORD base = p + 4 + 4 * d.v; for (DWORD c = 0; c < d.v && !why; c++) { const DWORD old = d.at + d.size + (DWORD)*(const int*)(src + 4 + 4 * c); const DWORD t = Map::of(old, -1, s, dec, nd, n, newLen, origOff, oursOff, &why); *(int*)(out + p + 4 + 4 * c) = (int)(t - base); } break; }
+                case IK_BR8: case IK_BR32: { const DWORD t = Map::of(d.v, s, dec, nd, n, newLen, origOff, oursOff, &why); *(int*)(out + p) = (int)(t - (p + 4)); break; }
+                case IK_SWITCH: { *(DWORD*)(out + p) = d.v; const DWORD base = p + 4 + 4 * d.v; for (DWORD c = 0; c < d.v && !why; c++) { const DWORD old = d.at + d.size + (DWORD)*(const int*)(src + 4 + 4 * c); const DWORD t = Map::of(old, s, dec, nd, n, newLen, origOff, oursOff, &why); *(int*)(out + p + 4 + 4 * c) = (int)(t - base); } break; }
                 default: memcpy(out + p, src, kIlpKindSize[d.kind]); break;
             }
         } else {
@@ -218,8 +218,8 @@ static void IlpApply(const BYTE* code, DWORD n, WORD maxStack, const DWORD* cl, 
                 case IK_U16: *(WORD*)(out + p) = (WORD)x.v; break;
                 case IK_I32: *(DWORD*)(out + p) = x.v; break;
                 case IK_TOK: *(DWORD*)(out + p) = b.tokens[x.v]; break;
-                case IK_BR_ORIG: { const DWORD t = Map::of(x.v, m.edit, s, dec, nd, n, newLen, origOff, oursOff, &why); *(int*)(out + p) = (int)(t - (p + 4)); break; }
-                case IK_BR_OURS: *(int*)(out + p) = (int)(lineOff[lineBase[m.edit] + x.v] - (p + 4)); break;
+                case IK_BR_ORIG: { const DWORD t = Map::of(x.v, s, dec, nd, n, newLen, origOff, oursOff, &why); *(int*)(out + p) = (int)(t - (p + 4)); break; }
+                case IK_BR_OURS: *(int*)(out + p) = (int)(lineOff[lineBase[x.v >> 16] + (x.v & 0xFFFF)] - (p + 4)); break;
                 default: why = "an operand kind the native table does not carry"; break;
             }
         }
@@ -227,9 +227,9 @@ static void IlpApply(const BYTE* code, DWORD n, WORD maxStack, const DWORD* cl, 
     for (DWORD i = 0; i < nCl && !why; i++) {  // every clause through the same map; a filter's offset too
         const DWORD* c = cl + 6 * i; DWORD* o = r.clauses + 6 * i;
         o[0] = c[0];
-        o[1] = Map::of(c[1], -1, s, dec, nd, n, newLen, origOff, oursOff, &why); o[2] = Map::of(c[1] + c[2], -1, s, dec, nd, n, newLen, origOff, oursOff, &why) - o[1];
-        o[3] = Map::of(c[3], -1, s, dec, nd, n, newLen, origOff, oursOff, &why); o[4] = Map::of(c[3] + c[4], -1, s, dec, nd, n, newLen, origOff, oursOff, &why) - o[3];
-        o[5] = c[0] == 1 ? Map::of(c[5], -1, s, dec, nd, n, newLen, origOff, oursOff, &why) : c[5];
+        o[1] = Map::of(c[1], s, dec, nd, n, newLen, origOff, oursOff, &why); o[2] = Map::of(c[1] + c[2], s, dec, nd, n, newLen, origOff, oursOff, &why) - o[1];
+        o[3] = Map::of(c[3], s, dec, nd, n, newLen, origOff, oursOff, &why); o[4] = Map::of(c[3] + c[4], s, dec, nd, n, newLen, origOff, oursOff, &why) - o[3];
+        o[5] = c[0] == 1 ? Map::of(c[5], s, dec, nd, n, newLen, origOff, oursOff, &why) : c[5];
     }
     HeapFree(heap, 0, lineOff); HeapFree(heap, 0, origOff); HeapFree(heap, 0, it); HeapFree(heap, 0, dec);
     if (why) { if (out) HeapFree(heap, 0, out); memset(&r, 0, sizeof(r)); r.why = why; return; }
@@ -237,6 +237,22 @@ static void IlpApply(const BYTE* code, DWORD n, WORD maxStack, const DWORD* cl, 
 }
 
 // ---- the detour ----
+// True when the class k is spec class cls ("Outer+Inner" for a nested type) in namespace ns. Mono gives a nested class its
+// own name only (name_space ""), the enclosing class is nested_in (+0x28: monohost read Door+PrankDoorbellDitch, 2026-11-02; name +0x34 and name_space +0x38 in
+// this Mono's MonoClass); the namespace is the outermost class's. Until 2026-11-02 the compare was name and name_space
+// only, so no nested-type fix ever applied (smoke 22: b17-2/3, b64, b68-apple, b72, b76, b77, b81 touched, none applied).
+static bool IlpClassIs(const BYTE* k, const char* cls, const char* ns) {
+    const char* end = cls + strlen(cls);
+    for (int depth = 0; k && depth < 8; depth++) {
+        const char* plus = NULL; for (const char* p = cls; p < end; p++) if (*p == '+') plus = p;
+        const char* seg = plus ? plus + 1 : cls; const size_t segLen = (size_t)(end - seg);
+        const char* cn = *(const char* const*)(k + 0x34);
+        if (!cn || strncmp(cn, seg, segLen) || cn[segLen]) return false;
+        if (!plus) { const char* kns = *(const char* const*)(k + 0x38); return !strcmp(kns ? kns : "", ns); }
+        end = plus; k = *(const BYTE* const*)(k + 0x28);
+    }
+    return false;
+}
 static int IlpMatch(BYTE* rm) {  // the armed spec whose names are this runtime method's, or -1 (the same reads as monohost's JitMethodName)
     __try {
         const BYTE* mm = *(BYTE* const*)(rm + 8);
@@ -245,8 +261,7 @@ static int IlpMatch(BYTE* rm) {  // the armed spec whose names are this runtime 
         if (!k || !mn) return -1;
         for (int i = 0; i < kIlpSpecN; i++) {
             if (!g_ilpArmed[i] || strcmp(mn, kIlpSpecs[i].name)) continue;
-            const char* cn = *(const char* const*)(k + 0x34), *ns = *(const char* const*)(k + 0x38);
-            if (cn && !strcmp(cn, kIlpSpecs[i].cls) && !strcmp(ns ? ns : "", kIlpSpecs[i].ns)) return i;
+            if (IlpClassIs(k, kIlpSpecs[i].cls, kIlpSpecs[i].ns)) return i;
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
     return -1;
@@ -269,7 +284,12 @@ static bool IlpBuildPatched(int si, BYTE* rm, const BYTE* hdr) {
     for (DWORD i = 0; i < s.nBuilds; i++) if (s.builds[i].size == size && !memcmp(s.builds[i].sha, sha, 32)) b = &s.builds[i];
     if (!b) {
         InterlockedIncrement(&ts3native_counters.ilpSkipHash);
-        if (InterlockedIncrement(&g_ilpLogged[si]) == 1) Log("il patch: %s: %s is %lu bytes, sha256 %s: not a build this fix knows, left alone", s.id, s.method, size, IlpHex(sha, 8, hex));
+        const IlpBuild* done = NULL;  // a core that already carries this fix in the converter's form (the contributor's patched core)
+        for (DWORD i = 0; i < s.nBuilds; i++) if (!memcmp(s.builds[i].patched, sha, 32)) done = &s.builds[i];
+        if (InterlockedIncrement(&g_ilpLogged[si]) == 1) {
+            if (done) Log("il patch: %s: %s is %lu bytes, sha256 %s: already carries the fix (%s patched form), left alone", s.id, s.method, size, IlpHex(sha, 8, hex), done->label);
+            else Log("il patch: %s: %s is %lu bytes, sha256 %s: not a build this fix knows, left alone", s.id, s.method, size, IlpHex(sha, 8, hex));
+        }
         return false;
     }
     IlpReloc r;

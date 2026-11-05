@@ -65,6 +65,20 @@ static void TestIlPatch() {
         assert(r.code[18] == 0x00 && r.code[19] == 0x38 && *(const int*)(r.code + 20) == -6 && r.code[24] == 0x2A);
         HeapFree(GetProcessHeap(), 0, r.code);
     }
+    // D: a fallthrough insert whose own branch targets "at": it lands on the original instruction after our block (the core
+    // patches' brtrue.s IL_007d), not on our first line; until 2026-11-02 it looped (smoke 24, b69)
+    {
+        static const IlpIns ins[3] = {{0x17, IK_NONE, 0, 0}, {0x3A, IK_BR_ORIG, 0, 3}, {0x00, IK_NONE, 0, 0}};
+        const IlpEdit e = {3, 0, 0, 1, 3, 1, 0, exp16, ins};
+        const IlpSpec s = {"tD", L"tD", "", "T", "m", "T::m()", 1, 1, &bld, &e};
+        IlpReloc r;
+        IlpApply(body, 6, 8, NULL, 0, s, bld, r);
+        assert(!r.why && r.size == 16 && r.maxStack == 9);
+        assert(r.code[1] == 0x38 && *(const int*)(r.code + 2) == 9);  // br -> 5, now 15
+        assert(r.code[6] == 0x17 && r.code[7] == 0x3A && *(const int*)(r.code + 8) == 1 && r.code[12] == 0x00);  // brtrue -> original 3, now 13
+        assert(r.code[13] == 0x16 && r.code[14] == 0x16 && r.code[15] == 0x2A);
+        HeapFree(GetProcessHeap(), 0, r.code);
+    }
     // C: a replace (ldc.i4.0 at 3 becomes ldc.i4.2); then a branch into a replaced range, a wrong expect, a cross-region branch: refused
     {
         static const IlpIns ins[1] = {{0x18, IK_NONE, 0, 0}};
@@ -133,10 +147,19 @@ static void TestIlPatch() {
         bool faulted = false;
         __try { IlpTransformPatched(0, rm, (void*)1, (BYTE*)g_ilpTestHdr, false); } __except (EXCEPTION_EXECUTE_HANDLER) { faulted = true; }
         assert(faulted && g_ilpTestSeen.calls == 2 && g_ilpTestHdr[0] == 6 && g_ilpTestHdr[1] == (DWORD)(uintptr_t)body && g_ilpTestClauses[1] == 3 && ts3native_counters.ilpReused == reused0);
-        // the whole detour on a runtime method named as spec 2 (SimDescription.Fixup) whose body no build matches: hash skip, EA's transform runs
-        BYTE mm[0x40] = {0}, klass[0x40] = {0};
+        // the whole detour on a runtime method named as spec 2 whose body no build matches: hash skip, EA's transform runs. The
+        // class is faked as Mono has it: a nested class carries its inner name and no namespace, the outer class is nested_in.
+        BYTE mm[0x40] = {0}, klass[0x40] = {0}, outer[0x40] = {0};
         *(BYTE**)(rm + 8) = mm; *(BYTE**)(mm + 8) = klass;
-        *(const char**)(mm + 0x18) = kIlpSpecs[2].name; *(const char**)(klass + 0x34) = kIlpSpecs[2].cls; *(const char**)(klass + 0x38) = kIlpSpecs[2].ns;
+        const char* plus = strrchr(kIlpSpecs[2].cls, '+');
+        static char outerName[128]; static const char* emptyNs = "";
+        if (plus) {
+            strncpy_s(outerName, kIlpSpecs[2].cls, (size_t)(plus - kIlpSpecs[2].cls));
+            *(const char**)(klass + 0x34) = plus + 1; *(const char**)(klass + 0x38) = emptyNs; *(BYTE**)(klass + 0x28) = outer;
+            *(const char**)(outer + 0x34) = outerName; *(const char**)(outer + 0x38) = kIlpSpecs[2].ns;
+        } else { *(const char**)(klass + 0x34) = kIlpSpecs[2].cls; *(const char**)(klass + 0x38) = kIlpSpecs[2].ns; }
+        *(const char**)(mm + 0x18) = kIlpSpecs[2].name;
+        assert(IlpClassIs(klass, kIlpSpecs[2].cls, kIlpSpecs[2].ns) && !IlpClassIs(klass, "Other", kIlpSpecs[2].ns) && !IlpClassIs(klass, kIlpSpecs[2].cls, "Other"));
         const bool armed0 = g_ilpArmed[2]; const LONG logged0 = g_ilpLogged[2], skip0 = ts3native_counters.ilpSkipHash;
         g_ilpArmed[2] = true; g_ilpLogged[2] = 0;
         g_ilpTestSeen.calls = 0;
