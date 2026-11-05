@@ -832,24 +832,36 @@ namespace Ts3Agent
         // on:true: two EventTracker listeners, no patch. Both events are sent synchronously (Sim.Destroy, SimDescription.Instantiate),
         // so the stack is the real caller. Active-household Sims get a full record (first kSgMax), other Sims only a count, so the
         // cost stays at a few stacks per run. Without "on" it only reads. Turn on inside the world the run uses.
+        // Who schedules ResetSimTask (queues/sim-gone2.json): a task hides the caller, and NRaas ErrorTrap.OnScriptError is the only
+        // caller in reach (the other one waits 30 sim-minutes). In live mode ErrorTrap writes no ScriptError file, so sim_gone_errors
+        // is the one place the exception shows: a second subscriber on ScriptCore.ExceptionTrap.OnScriptError (ErrorTrap's ScriptCore
+        // only, hence reflection), no patch. It runs after ErrorTrap on the failing task, before the reset. With sim_gone_trap
+        // "hooked" and no error for a lost Sim, the reset did not come through OnScriptError.
         static Sims3.Gameplay.EventSystem.EventListener sSgGone, sSgMade;
         static readonly List<object> sSgLog = new List<object>();
         static int sSgOther, sSgDropped;
-        const int kSgMax = 12, kSgFrames = 30;
+        const int kSgMax = 12, kSgFrames = 30, kSgErrorChars = 2500;
+        static readonly List<object> sSgErrors = new List<object>();
+        static int sSgErrorsOther;
+        static FieldInfo sSgTrapField;
+        static Delegate sSgTrapHook;
+        static string sSgTrap = "off";
         static object SimGoneWatch(Args a)
         {
             bool on = a.Bool("on", sSgGone != null);
             if (on && sSgGone == null)
             {
-                lock (sSgLog) { sSgLog.Clear(); sSgOther = sSgDropped = 0; }
+                lock (sSgLog) { sSgLog.Clear(); sSgErrors.Clear(); sSgOther = sSgDropped = sSgErrorsOther = 0; }
                 sSgGone = Sims3.Gameplay.EventSystem.EventTracker.AddListener(Sims3.Gameplay.EventSystem.EventTypeId.kSimDestroyed, OnSimGone);
                 sSgMade = Sims3.Gameplay.EventSystem.EventTracker.AddListener(Sims3.Gameplay.EventSystem.EventTypeId.kSimInstantiated, OnSimGone);
+                SgTrapOn();
             }
             else if (!on && sSgGone != null)
             {
                 Sims3.Gameplay.EventSystem.EventTracker.RemoveListener(sSgGone);
                 Sims3.Gameplay.EventSystem.EventTracker.RemoveListener(sSgMade);
                 sSgGone = sSgMade = null;
+                SgTrapOff();
             }
             Dictionary<string, object> r = Util.Obj();
             r["sim_gone_on"] = on;
@@ -857,6 +869,9 @@ namespace Ts3Agent
             {
                 r["sim_gone_other_sims"] = sSgOther;
                 r["sim_gone_dropped"] = sSgDropped;
+                r["sim_gone_trap"] = sSgTrap;
+                r["sim_gone_errors_other"] = sSgErrorsOther;
+                r["sim_gone_errors"] = new List<object>(sSgErrors); // before the events: the log line is cut at the step's "max"
                 r["sim_gone_events"] = new List<object>(sSgLog);
             }
             return r;
@@ -882,11 +897,103 @@ namespace Ts3Agent
                 r["task"] = SgTask();
                 InteractionInstance ci = s.InteractionQueue != null ? s.CurrentInteraction : null;
                 r["interaction"] = ci != null ? ci.GetType().FullName : null;
+                r["route"] = SgRoute(s);
                 r["stack"] = SgStack();
                 lock (sSgLog) sSgLog.Add(r);
             }
             catch (Exception x) { lock (sSgLog) { sSgDropped++; if (sSgLog.Count < kSgMax) sSgLog.Add("record failed: " + x.GetType().Name + " " + x.Message); } }
             return Sims3.Gameplay.EventSystem.ListenerAction.Keep;
+        }
+
+        static void SgTrapOn()
+        {
+            try
+            {
+                Type t = Type.GetType("ScriptCore.ExceptionTrap, ScriptCore");
+                sSgTrapField = t != null ? t.GetField("OnScriptError", BindingFlags.Public | BindingFlags.Static) : null;
+                if (sSgTrapField == null) { sSgTrap = "no ExceptionTrap: EA's ScriptCore, ErrorTrap not installed"; return; }
+                sSgTrapHook = Delegate.CreateDelegate(sSgTrapField.FieldType, typeof(Handlers).GetMethod("OnSgScriptError", BindingFlags.Public | BindingFlags.Static));
+                sSgTrapField.SetValue(null, Delegate.Combine((Delegate)sSgTrapField.GetValue(null), sSgTrapHook));
+                sSgTrap = "hooked";
+            }
+            catch (Exception x) { sSgTrapHook = null; sSgTrap = "hook failed: " + x.GetType().Name + " " + x.Message; }
+        }
+
+        static void SgTrapOff()
+        {
+            if (sSgTrapHook == null) return;
+            try { sSgTrapField.SetValue(null, Delegate.Remove((Delegate)sSgTrapField.GetValue(null), sSgTrapHook)); }
+            catch (Exception x) { sSgTrap = "unhook failed: " + x.GetType().Name; return; }
+            sSgTrapHook = null;
+            sSgTrap = "off";
+        }
+
+        // never throws: it runs inside the game's error path. Active-household Sims get all kSgMax slots, anything else the first half.
+        public static void OnSgScriptError(ScriptCore.ScriptProxy proxy, Exception e)
+        {
+            try
+            {
+                object target = proxy != null ? proxy.Target : null;
+                Sim s = target as Sim;
+                if (s == null && target is SimUpdate)
+                {
+                    FieldInfo f = typeof(SimUpdate).GetField("mSim", BindingFlags.NonPublic | BindingFlags.Instance);
+                    s = f != null ? f.GetValue(target) as Sim : null;
+                }
+                SimDescription d = s != null ? s.SimDescription : null;
+                bool mine = d != null && d.Household == Household.ActiveHousehold;
+                lock (sSgLog) { if (sSgErrors.Count >= (mine ? kSgMax : kSgMax / 2)) { sSgErrorsOther++; return; } }
+                Dictionary<string, object> r = Util.Obj();
+                r["exception"] = e != null ? e.GetType().FullName : null;
+                r["target"] = target != null ? target.GetType().FullName : null;
+                r["sim"] = d != null ? d.FullName : null;
+                r["id"] = s != null ? s.ObjectId.Value.ToString("X") : null;
+                r["msSinceVisit"] = sCvStartedAt != 0 ? System.Environment.TickCount - sCvStartedAt : -1;
+                r["task"] = SgTask();
+                if (s != null)
+                {
+                    InteractionInstance ci = s.InteractionQueue != null ? s.CurrentInteraction : null;
+                    r["interaction"] = ci != null ? ci.GetType().FullName : null;
+                    r["queued"] = s.InteractionQueue != null ? s.InteractionQueue.Count : -1;
+                    r["posture"] = s.Posture != null ? s.Posture.GetType().FullName : null;
+                    r["lot"] = s.LotCurrent != null ? s.LotCurrent.Name : null;
+                    r["route"] = SgRoute(s);
+                }
+                string text = e != null ? e.ToString() : "";
+                r["text"] = text.Length > kSgErrorChars ? text.Substring(0, kSgErrorChars) : text;
+                lock (sSgLog) sSgErrors.Add(r);
+            }
+            catch (Exception x) { lock (sSgLog) { sSgErrorsOther++; if (sSgErrors.Count < kSgMax) sSgErrors.Add("record failed: " + x.GetType().Name + " " + x.Message); } }
+        }
+
+        // Our route plan for this Sim at this moment: routeFails = failed plans since its last good one (ts3fixes NotePlanResult,
+        // -1 without ts3fixes), async* = ts3fixes [56] waits begun, [57] polls, [58] cap hits, whole game.
+        static Dictionary<string, object> SgRoute(Sim s)
+        {
+            Dictionary<string, object> r = Util.Obj();
+            try
+            {
+                r["routing"] = s.IsRouting;
+                r["routeFails"] = SgRouteFails(s.ObjectId.Value);
+                int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
+                if (c != null && c.Length > 58) { r["asyncWaits"] = c[56]; r["asyncPolls"] = c[57]; r["asyncCapHits"] = c[58]; }
+            }
+            catch (Exception x) { r["unreadable"] = x.GetType().Name; }
+            return r;
+        }
+
+        static int SgRouteFails(ulong id)
+        {
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type t = a.GetType("Ts3Fixes.Fixes", false);
+                FieldInfo f = t != null ? t.GetField("sRouteFails", BindingFlags.NonPublic | BindingFlags.Static) : null;
+                System.Collections.IDictionary fails = f != null ? f.GetValue(null) as System.Collections.IDictionary : null;
+                if (fails == null) continue;
+                object v = fails[id];
+                return v != null ? (int)v.GetType().GetField("Count").GetValue(v) : 0;
+            }
+            return -1;
         }
 
         static string SgTask()
