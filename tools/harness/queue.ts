@@ -1676,7 +1676,7 @@ if (values['self-check']) {
     assert.ok(isFail(`FAIL: our mods present: ${ourModsFails({ logExists: true, native: [], patches: [] })[0]}`));
     assert.ok(!isFail(`N/A (ourMods false): ${OURMODS_NA.join(', ')}`), 'the N/A line is no FAIL'); assert.ok(!naRow({ pass: true, verdict: [`N/A (ourMods false): x`] }), 'not an N/A row');
     const bq = parseQueue(JSON.parse(readFileSync(H('queues/v027-baseline-true.json'), 'utf8')));
-    assert.deepEqual(bq.map(j => [j.id, j.save, j.ourMods, j.asi, j.run.profile!.minutes, j.run.profile!.seed]), ['bp', 'ip', 'sv'].map(t => [`${t}-baseline-true`, `Baseline-${t.toUpperCase()}-Spring`, false, 'none', 10, 12345]));
+    assert.deepEqual(bq.map(j => [j.id, j.save, j.ourMods, j.asi, j.run.profile!.minutes, j.run.profile!.seed]), ['bp', 'ip', 'sv'].map(t => [`${t}-baseline-true`, t === 'bp' ? 'Baseline-BP' : `Baseline-${t.toUpperCase()}-Spring`, false, 'none', 10, 12345]));
   }
   { // vanilla mode (docs/236): refusals, the autopilot-poll block rule, the script run kind, and the vanilla queue file itself
     const v = (j: any) => vanillaRefusals(parseQueue([{ id: 'v', save: 'S', run: { soak: { minutes: 1 } }, ...j }])[0]);

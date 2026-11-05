@@ -63,8 +63,7 @@
       "timeoutMin": 20,
       "run": {
         "repro": "compat-visit-control"
-      },
-      "skipIfMissing": true
+      }
     },
     {
       "id": "compat-moar-home",

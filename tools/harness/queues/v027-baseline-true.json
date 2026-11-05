@@ -6,10 +6,16 @@
       "note": "True Baseline, Bridgeport",
       "asi": "none",
       "ourMods": false,
-      "save": "Baseline-BP-Spring",
-      "run": { "profile": { "minutes": 10, "seed": 12345 } },
-      "gameArgs": ["-disablestoryprogression"],
-      "timeoutMin": 22
+      "save": "Baseline-BP",
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "noSamplers": true
+        }
+      },
+      "timeoutMin": 22,
+      "noiseCheck": false
     },
     {
       "id": "ip-baseline-true",
@@ -17,9 +23,15 @@
       "asi": "none",
       "ourMods": false,
       "save": "Baseline-IP-Spring",
-      "run": { "profile": { "minutes": 10, "seed": 12345 } },
-      "gameArgs": ["-disablestoryprogression"],
-      "timeoutMin": 22
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "noSamplers": true
+        }
+      },
+      "timeoutMin": 22,
+      "noiseCheck": false
     },
     {
       "id": "sv-baseline-true",
@@ -27,9 +39,15 @@
       "asi": "none",
       "ourMods": false,
       "save": "Baseline-SV-Spring",
-      "run": { "profile": { "minutes": 10, "seed": 12345 } },
-      "gameArgs": ["-disablestoryprogression"],
-      "timeoutMin": 22
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "noSamplers": true
+        }
+      },
+      "timeoutMin": 22,
+      "noiseCheck": false
     }
   ]
 }
