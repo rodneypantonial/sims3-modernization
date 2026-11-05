@@ -53494,11 +53494,11 @@
     "bug": "compat control: EA VisitCommunityLotWith with a follower on a community lot, no Moar installed; separates a Moar fault from Sim object loss seen in compat-moar-community (Lala replaced mid-visit, destroyer unidentified)",
     "fix": "none: compat evidence (docs/TESTING.md), the mod's behaviour next to ours",
     "save": "Baseline-BP-Spring",
-    "note": "Run without Moar installed: same save and args as compat-moar-community but EA definition and type. If a Sim object is lost, compat_visit_status returns failed with Sim index, elapsed, createdSim identity and watchdog counters. sim_gone_watch logs the managed stack of every destroyed or new active-household Sim (queues/sim-gone.json).",
+    "note": "Run without Moar installed: same save and args as compat-moar-community but EA definition and type. If a Sim object is lost, compat_visit_status returns failed with Sim index, elapsed, createdSim identity and watchdog counters. sim_gone_watch logs the managed stack of every destroyed or new active-household Sim (queues/sim-gone.json) and every script exception ErrorTrap catches, with Sim and route state (sim_gone_errors, queues/sim-gone2.json).",
     "cleanup": [
       {
         "cmd": "sim_gone_watch",
-        "max": 12000
+        "max": 30000
       }
     ],
     "steps": [
@@ -53540,7 +53540,7 @@
       {
         "cmd": "sim_gone_watch",
         "show": "sim_gone",
-        "max": 12000
+        "max": 30000
       }
     ],
     "expect": "EA's Run runs; active Sim and the picked Sim arrive on the lot; no Sim object lost; no new script error"
