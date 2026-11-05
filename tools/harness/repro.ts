@@ -121,7 +121,8 @@ for (const s of r.steps ?? []) {
   if (res.ok) prev = res.result;
   if (s.waitS) await sleep(s.waitS * 1000);
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
-  // warm-up waits for temperature instead of a fixed time and the save step for save_in_progress false (2026-10-17)
+  // warm-up waits for temperature instead of a fixed time and the save step for save_in_progress false (2026-10-17);
+  // "failOn": "<path>": a truthy value there is a FAIL at once (the wrong outcome is already known, e.g. compat_visit_status failed)
   if (s.until) {
     const u = s.until, t0 = Date.now(), get = (o: any, path: string) => path.split('.').reduce((x, k) => x?.[k], o);
     const ok = (res: any) => res?.ok && u.all.every((c: any) => { const v = get(res.result, c.path);
@@ -131,6 +132,7 @@ for (const s of r.steps ?? []) {
     while (!ok(last = await ag(u.cmd, u.args ?? {}))) {
       const why = await guard();
       if (why) await fail(`${stamp()} FAIL: ${why}`);
+      if (u.failOn && get(last?.result, u.failOn)) await fail(`${stamp()} FAIL: ${s.cmd} ${u.failOn}: ${JSON.stringify(last.result).slice(0, 400)}`);
       if (Date.now() - t0 > (u.maxS ?? 300) * 1000) await fail(`${stamp()} FAIL: ${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 200)}`);
       await sleep((u.everyS ?? 5) * 1000);
     }
