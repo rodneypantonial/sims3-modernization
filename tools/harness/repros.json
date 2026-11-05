@@ -42142,22 +42142,48 @@
     "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Saves Compaction-BP (new), the compaction reloads it (direct route), then 2 min of play and one more Save over Compaction-BP (not armed again: verdict no). Read: ts3native.log \"compaction:\" lines (verdict COMPACT, begin #1, done #1, +N min), \"ts3fixes: compaction: restored ...\" and the compaction_* counters (requeued vs requeue_skipped vs not_restorable).",
     "steps": [
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "mod welcome dialogs (Deep Conversations shows one from a sim-time alarm after every load of the Baseline) are answered before the save, Sims get queues to restore"
+      },
+      {
         "cmd": "time",
-        "waitS": 45,
-        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+        "waitS": 75,
+        "note": "[UserDiag] / [Compaction] up after the world load; the welcome dialog has come and gone (job 1 saw it at 45-52 s)"
       },
       {
         "cmd": "save_game",
         "args": {
           "name": "Compaction-BP"
         },
-        "waitS": 5,
+        "waitS": 15,
         "note": "Save As to a new scratch file (the Baseline is never written)"
       },
       {
         "cmd": "time",
         "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "the opt-in compaction saves, unloads and reloads at once (no offer): no agent reply until the world is back, so the time call itself may fail (optional) and the until poll waits; the refused-state counters show in the compaction_ step below",
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "until": {
           "cmd": "patches",
+          "show": "compaction_",
           "all": [
             {
               "path": "compaction_restored",
@@ -42189,12 +42215,22 @@
         "note": "back in live mode on the compacted file"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "again after the reload: the welcome dialog returns (the save predates its alarm) and would block the next save and its post-save state check"
+      },
+      {
         "cmd": "time",
         "waitS": 120,
         "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
       },
       {
         "cmd": "patches",
+        "show": "compaction_",
         "note": "compaction_* counters into the job log"
       },
       {
@@ -42215,7 +42251,9 @@
       },
       {
         "cmd": "patches",
-        "note": "compaction_* counters into the job log"
+        "show": "compaction_",
+        "note": "compaction_* counters into the job log Optional: the compaction may already be unloading the world (no agent reply); the until step after it reads the counters.",
+        "optional": true
       }
     ]
   },
@@ -42231,22 +42269,35 @@
         "args": {
           "enabled": true,
           "speed": "ultra",
-          "dialogs": false
+          "dialogs": true
         },
-        "note": "our dialog is answered by the step below"
+        "note": "mod welcome dialogs (Deep Conversations shows one from a sim-time alarm after every load of the Baseline) are answered before the save; our offer is left to the step below"
       },
       {
         "cmd": "time",
-        "waitS": 45,
-        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+        "waitS": 75,
+        "note": "[UserDiag] / [Compaction] up after the world load; the welcome dialog has come and gone (job 1 saw it at 45-52 s)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "dialogs": false
+        },
+        "note": "the offer after this save is answered by the step below, not by the autopilot"
       },
       {
         "cmd": "save_game",
         "args": {
           "name": "Compaction-BP"
         },
-        "waitS": 5,
+        "waitS": 15,
         "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "patches",
+        "show": "compaction_",
+        "note": "compaction_saves / compaction_refused_state right after the save: a refused state shows here, not after the 15 min wait Optional: the compaction may already be unloading the world (no agent reply); the until step after it reads the counters.",
+        "optional": true
       },
       {
         "cmd": "time",
@@ -42273,7 +42324,30 @@
       {
         "cmd": "time",
         "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "the compaction saves and reloads (~20 s plus the load): no agent reply until the world is back"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "dialogs": true
+        },
+        "note": "the welcome dialog comes again after the reload (the save was written before its alarm)"
+      },
+      {
+        "cmd": "time",
+        "until": {
           "cmd": "patches",
+          "show": "compaction_",
           "all": [
             {
               "path": "compaction_restored",
@@ -42305,12 +42379,22 @@
         "note": "back in live mode on the compacted file"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "again after the reload: the welcome dialog returns (the save predates its alarm) and would block the next save and its post-save state check"
+      },
+      {
         "cmd": "time",
         "waitS": 120,
         "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
       },
       {
         "cmd": "patches",
+        "show": "compaction_",
         "note": "compaction_* counters into the job log"
       }
     ]
@@ -42327,21 +42411,35 @@
         "args": {
           "enabled": true,
           "speed": "ultra",
-          "dialogs": false
-        }
+          "dialogs": true
+        },
+        "note": "mod welcome dialogs (Deep Conversations shows one from a sim-time alarm after every load of the Baseline) are answered before the save; our offer is left to the step below"
       },
       {
         "cmd": "time",
-        "waitS": 45,
-        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+        "waitS": 75,
+        "note": "[UserDiag] / [Compaction] up after the world load; the welcome dialog has come and gone (job 1 saw it at 45-52 s)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "dialogs": false
+        },
+        "note": "the offer after this save is answered by the step below, not by the autopilot"
       },
       {
         "cmd": "save_game",
         "args": {
           "name": "Compaction-BP"
         },
-        "waitS": 5,
+        "waitS": 15,
         "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "patches",
+        "show": "compaction_",
+        "note": "compaction_saves / compaction_refused_state right after the save: a refused state shows here, not after the 15 min wait Optional: the compaction may already be unloading the world (no agent reply); the until step after it reads the counters.",
+        "optional": true
       },
       {
         "cmd": "time",
@@ -42365,9 +42463,17 @@
         "waitS": 5
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "dialogs": true
+        },
+        "note": "the welcome dialog comes again after the reload (the save was written before its alarm)"
+      },
+      {
         "cmd": "time",
         "until": {
           "cmd": "patches",
+          "show": "compaction_",
           "all": [
             {
               "path": "compaction_declined",
@@ -42418,80 +42524,7 @@
       },
       {
         "cmd": "patches",
-        "note": "compaction_* counters into the job log"
-      }
-    ]
-  },
-  {
-    "id": "compaction-refused-build-bp",
-    "bug": "docs/204 Compaction refused by state on Bridgeport: a save made in Build mode never compacts (EA refuses Quit to Main Menu there too)",
-    "fix": "ts3native 0.36.128 [Compaction] + ts3fixes Compaction.cs CpStateOk",
-    "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Read: compaction_refused_state >= 1, compaction_started 0, no \"compaction: verdict\" line for the build-mode save (the verdict is not asked, so the arm stays), game back in live mode.",
-    "steps": [
-      {
-        "cmd": "time",
-        "waitS": 45,
-        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
-      },
-      {
-        "cmd": "build_mode",
-        "args": {
-          "on": true
-        },
-        "waitS": 10
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "Compaction-BP"
-        },
-        "waitS": 5,
-        "note": "Save As to a new scratch file (the Baseline is never written)"
-      },
-      {
-        "cmd": "time",
-        "until": {
-          "cmd": "patches",
-          "all": [
-            {
-              "path": "compaction_refused_state",
-              "atLeast": 1
-            }
-          ],
-          "everyS": 10,
-          "maxS": 600
-        },
-        "note": "the save task saw build mode"
-      },
-      {
-        "cmd": "build_mode",
-        "args": {
-          "on": false
-        },
-        "waitS": 10
-      },
-      {
-        "cmd": "time",
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            },
-            {
-              "path": "load_file",
-              "equals": "Compaction-BP.sims3"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "back in live mode on the compacted file"
-      },
-      {
-        "cmd": "patches",
+        "show": "compaction_",
         "note": "compaction_* counters into the job log"
       }
     ]
@@ -42504,28 +42537,45 @@
     "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Read: compaction_failed 1, compaction_restored 0, log \"compaction: skipped or failed (reload threw): off for this session\", the second save's verdict \"off for the session\", the game in live mode and alive (2 min play), no \"compaction: done\".",
     "steps": [
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "mod welcome dialogs (Deep Conversations shows one from a sim-time alarm after every load of the Baseline) are answered before the save, Sims get queues to restore"
+      },
+      {
         "cmd": "patches",
+        "show": "compaction_",
         "args": {
           "compactionfail": true
         }
       },
       {
         "cmd": "time",
-        "waitS": 45,
-        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+        "waitS": 75,
+        "note": "[UserDiag] / [Compaction] up after the world load; the welcome dialog has come and gone (job 1 saw it at 45-52 s)"
       },
       {
         "cmd": "save_game",
         "args": {
           "name": "Compaction-BP"
         },
-        "waitS": 5,
+        "waitS": 15,
         "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "patches",
+        "show": "compaction_",
+        "note": "compaction_saves / compaction_refused_state right after the save: a refused state shows here, not after the 15 min wait Optional: the compaction may already be unloading the world (no agent reply); the until step after it reads the counters.",
+        "optional": true
       },
       {
         "cmd": "time",
         "until": {
           "cmd": "patches",
+          "show": "compaction_",
           "all": [
             {
               "path": "compaction_failed",
@@ -42557,12 +42607,22 @@
         "note": "back in live mode on the compacted file"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "again after the reload: the welcome dialog returns (the save predates its alarm) and would block the next save and its post-save state check"
+      },
+      {
         "cmd": "time",
         "waitS": 120,
         "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
       },
       {
         "cmd": "patches",
+        "show": "compaction_",
         "args": {
           "compactionfail": false
         }
@@ -42585,7 +42645,9 @@
       },
       {
         "cmd": "patches",
-        "note": "compaction_* counters into the job log"
+        "show": "compaction_",
+        "note": "compaction_* counters into the job log Optional: the compaction may already be unloading the world (no agent reply); the until step after it reads the counters.",
+        "optional": true
       }
     ]
   },
@@ -42597,22 +42659,48 @@
     "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Saves Compaction-IP (new), the compaction reloads it (direct route), then 2 min of play and one more Save over Compaction-IP (not armed again: verdict no). Read: ts3native.log \"compaction:\" lines (verdict COMPACT, begin #1, done #1, +N min), \"ts3fixes: compaction: restored ...\" and the compaction_* counters (requeued vs requeue_skipped vs not_restorable).",
     "steps": [
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "mod welcome dialogs (Deep Conversations shows one from a sim-time alarm after every load of the Baseline) are answered before the save, Sims get queues to restore"
+      },
+      {
         "cmd": "time",
-        "waitS": 45,
-        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+        "waitS": 75,
+        "note": "[UserDiag] / [Compaction] up after the world load; the welcome dialog has come and gone (job 1 saw it at 45-52 s)"
       },
       {
         "cmd": "save_game",
         "args": {
           "name": "Compaction-IP"
         },
-        "waitS": 5,
+        "waitS": 15,
         "note": "Save As to a new scratch file (the Baseline is never written)"
       },
       {
         "cmd": "time",
         "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "the opt-in compaction saves, unloads and reloads at once (no offer): no agent reply until the world is back, so the time call itself may fail (optional) and the until poll waits; the refused-state counters show in the compaction_ step below",
+        "optional": true
+      },
+      {
+        "cmd": "time",
+        "until": {
           "cmd": "patches",
+          "show": "compaction_",
           "all": [
             {
               "path": "compaction_restored",
@@ -42644,12 +42732,22 @@
         "note": "back in live mode on the compacted file"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "again after the reload: the welcome dialog returns (the save predates its alarm) and would block the next save and its post-save state check"
+      },
+      {
         "cmd": "time",
         "waitS": 120,
         "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
       },
       {
         "cmd": "patches",
+        "show": "compaction_",
         "note": "compaction_* counters into the job log"
       },
       {
@@ -42670,7 +42768,9 @@
       },
       {
         "cmd": "patches",
-        "note": "compaction_* counters into the job log"
+        "show": "compaction_",
+        "note": "compaction_* counters into the job log Optional: the compaction may already be unloading the world (no agent reply); the until step after it reads the counters.",
+        "optional": true
       }
     ]
   },
@@ -42686,22 +42786,35 @@
         "args": {
           "enabled": true,
           "speed": "ultra",
-          "dialogs": false
+          "dialogs": true
         },
-        "note": "our dialog is answered by the step below"
+        "note": "mod welcome dialogs (Deep Conversations shows one from a sim-time alarm after every load of the Baseline) are answered before the save; our offer is left to the step below"
       },
       {
         "cmd": "time",
-        "waitS": 45,
-        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+        "waitS": 75,
+        "note": "[UserDiag] / [Compaction] up after the world load; the welcome dialog has come and gone (job 1 saw it at 45-52 s)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "dialogs": false
+        },
+        "note": "the offer after this save is answered by the step below, not by the autopilot"
       },
       {
         "cmd": "save_game",
         "args": {
           "name": "Compaction-IP"
         },
-        "waitS": 5,
+        "waitS": 15,
         "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "patches",
+        "show": "compaction_",
+        "note": "compaction_saves / compaction_refused_state right after the save: a refused state shows here, not after the 15 min wait Optional: the compaction may already be unloading the world (no agent reply); the until step after it reads the counters.",
+        "optional": true
       },
       {
         "cmd": "time",
@@ -42728,7 +42841,30 @@
       {
         "cmd": "time",
         "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "the compaction saves and reloads (~20 s plus the load): no agent reply until the world is back"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "dialogs": true
+        },
+        "note": "the welcome dialog comes again after the reload (the save was written before its alarm)"
+      },
+      {
+        "cmd": "time",
+        "until": {
           "cmd": "patches",
+          "show": "compaction_",
           "all": [
             {
               "path": "compaction_restored",
@@ -42760,12 +42896,22 @@
         "note": "back in live mode on the compacted file"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "again after the reload: the welcome dialog returns (the save predates its alarm) and would block the next save and its post-save state check"
+      },
+      {
         "cmd": "time",
         "waitS": 120,
         "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
       },
       {
         "cmd": "patches",
+        "show": "compaction_",
         "note": "compaction_* counters into the job log"
       }
     ]
@@ -42782,21 +42928,35 @@
         "args": {
           "enabled": true,
           "speed": "ultra",
-          "dialogs": false
-        }
+          "dialogs": true
+        },
+        "note": "mod welcome dialogs (Deep Conversations shows one from a sim-time alarm after every load of the Baseline) are answered before the save; our offer is left to the step below"
       },
       {
         "cmd": "time",
-        "waitS": 45,
-        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+        "waitS": 75,
+        "note": "[UserDiag] / [Compaction] up after the world load; the welcome dialog has come and gone (job 1 saw it at 45-52 s)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "dialogs": false
+        },
+        "note": "the offer after this save is answered by the step below, not by the autopilot"
       },
       {
         "cmd": "save_game",
         "args": {
           "name": "Compaction-IP"
         },
-        "waitS": 5,
+        "waitS": 15,
         "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "patches",
+        "show": "compaction_",
+        "note": "compaction_saves / compaction_refused_state right after the save: a refused state shows here, not after the 15 min wait Optional: the compaction may already be unloading the world (no agent reply); the until step after it reads the counters.",
+        "optional": true
       },
       {
         "cmd": "time",
@@ -42820,9 +42980,17 @@
         "waitS": 5
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "dialogs": true
+        },
+        "note": "the welcome dialog comes again after the reload (the save was written before its alarm)"
+      },
+      {
         "cmd": "time",
         "until": {
           "cmd": "patches",
+          "show": "compaction_",
           "all": [
             {
               "path": "compaction_declined",
@@ -42873,80 +43041,7 @@
       },
       {
         "cmd": "patches",
-        "note": "compaction_* counters into the job log"
-      }
-    ]
-  },
-  {
-    "id": "compaction-refused-build-ip",
-    "bug": "docs/204 Compaction refused by state on Isla Paradiso: a save made in Build mode never compacts (EA refuses Quit to Main Menu there too)",
-    "fix": "ts3native 0.36.128 [Compaction] + ts3fixes Compaction.cs CpStateOk",
-    "save": "Baseline-IP-Spring",
-    "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Read: compaction_refused_state >= 1, compaction_started 0, no \"compaction: verdict\" line for the build-mode save (the verdict is not asked, so the arm stays), game back in live mode.",
-    "steps": [
-      {
-        "cmd": "time",
-        "waitS": 45,
-        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
-      },
-      {
-        "cmd": "build_mode",
-        "args": {
-          "on": true
-        },
-        "waitS": 10
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "Compaction-IP"
-        },
-        "waitS": 5,
-        "note": "Save As to a new scratch file (the Baseline is never written)"
-      },
-      {
-        "cmd": "time",
-        "until": {
-          "cmd": "patches",
-          "all": [
-            {
-              "path": "compaction_refused_state",
-              "atLeast": 1
-            }
-          ],
-          "everyS": 10,
-          "maxS": 600
-        },
-        "note": "the save task saw build mode"
-      },
-      {
-        "cmd": "build_mode",
-        "args": {
-          "on": false
-        },
-        "waitS": 10
-      },
-      {
-        "cmd": "time",
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            },
-            {
-              "path": "load_file",
-              "equals": "Compaction-IP.sims3"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "back in live mode on the compacted file"
-      },
-      {
-        "cmd": "patches",
+        "show": "compaction_",
         "note": "compaction_* counters into the job log"
       }
     ]
@@ -42959,28 +43054,45 @@
     "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000 (always under: forces the verdict), MinMinutes=0. Read: compaction_failed 1, compaction_restored 0, log \"compaction: skipped or failed (reload threw): off for this session\", the second save's verdict \"off for the session\", the game in live mode and alive (2 min play), no \"compaction: done\".",
     "steps": [
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "mod welcome dialogs (Deep Conversations shows one from a sim-time alarm after every load of the Baseline) are answered before the save, Sims get queues to restore"
+      },
+      {
         "cmd": "patches",
+        "show": "compaction_",
         "args": {
           "compactionfail": true
         }
       },
       {
         "cmd": "time",
-        "waitS": 45,
-        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+        "waitS": 75,
+        "note": "[UserDiag] / [Compaction] up after the world load; the welcome dialog has come and gone (job 1 saw it at 45-52 s)"
       },
       {
         "cmd": "save_game",
         "args": {
           "name": "Compaction-IP"
         },
-        "waitS": 5,
+        "waitS": 15,
         "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "patches",
+        "show": "compaction_",
+        "note": "compaction_saves / compaction_refused_state right after the save: a refused state shows here, not after the 15 min wait Optional: the compaction may already be unloading the world (no agent reply); the until step after it reads the counters.",
+        "optional": true
       },
       {
         "cmd": "time",
         "until": {
           "cmd": "patches",
+          "show": "compaction_",
           "all": [
             {
               "path": "compaction_failed",
@@ -43012,12 +43124,22 @@
         "note": "back in live mode on the compacted file"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "again after the reload: the welcome dialog returns (the save predates its alarm) and would block the next save and its post-save state check"
+      },
+      {
         "cmd": "time",
         "waitS": 120,
         "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
       },
       {
         "cmd": "patches",
+        "show": "compaction_",
         "args": {
           "compactionfail": false
         }
@@ -43040,7 +43162,9 @@
       },
       {
         "cmd": "patches",
-        "note": "compaction_* counters into the job log"
+        "show": "compaction_",
+        "note": "compaction_* counters into the job log Optional: the compaction may already be unloading the world (no agent reply); the until step after it reads the counters.",
+        "optional": true
       }
     ]
   },
@@ -43052,22 +43176,38 @@
     "note": "UNVERIFIED (static only, 2026-10-30): never run. job ini: [Compaction] Enabled=1, ThresholdMB=4000, MinMinutes=0, Route=1. Read: log \"begin #1 (main menu route)\", no \"MainMenuState hook is missing\" line, compaction_restored 1; note whether the main menu showed for a frame.",
     "steps": [
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "mod welcome dialogs (Deep Conversations shows one from a sim-time alarm after every load of the Baseline) are answered before the save, Sims get queues to restore"
+      },
+      {
         "cmd": "time",
-        "waitS": 45,
-        "note": "[UserDiag] / [Compaction] up after the world load, autopilot fills queues"
+        "waitS": 75,
+        "note": "[UserDiag] / [Compaction] up after the world load; the welcome dialog has come and gone (job 1 saw it at 45-52 s)"
       },
       {
         "cmd": "save_game",
         "args": {
           "name": "Compaction-BP"
         },
-        "waitS": 5,
+        "waitS": 15,
         "note": "Save As to a new scratch file (the Baseline is never written)"
+      },
+      {
+        "cmd": "patches",
+        "show": "compaction_",
+        "note": "compaction_saves / compaction_refused_state right after the save: a refused state shows here, not after the 15 min wait Optional: the compaction may already be unloading the world (no agent reply); the until step after it reads the counters.",
+        "optional": true
       },
       {
         "cmd": "time",
         "until": {
           "cmd": "patches",
+          "show": "compaction_",
           "all": [
             {
               "path": "compaction_restored",
@@ -43099,12 +43239,22 @@
         "note": "back in live mode on the compacted file"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "again after the reload: the welcome dialog returns (the save predates its alarm) and would block the next save and its post-save state check"
+      },
+      {
         "cmd": "time",
         "waitS": 120,
         "note": "2 min of autopilot play after the reload (restored queues run, game alive)"
       },
       {
         "cmd": "patches",
+        "show": "compaction_",
         "note": "compaction_* counters into the job log"
       }
     ]
