@@ -46045,7 +46045,7 @@
   {
     "id": "outfit-wait-stale-check",
     "bug": "issue #115: Sim.SwitchOutfitHelper.Wait loops on Simulator.Sleep(1) until mReady; an Abort while it waits (another helper's Start on the Sim, MagicalMakeover.Cleanup) cancels the swap, so the waiting task wakes every tick for the rest of the session (a magical-makeover alarm, 3.0 ms per sim-minute on the day-406 save)",
-    "fix": "ts3fixes OutfitWait.cs: outfitwaitpoll (default off), docs/224",
+    "fix": "ts3fixes OutfitWait.cs: outfitwaitpoll (default on), docs/224",
     "save": "Baseline-BP",
     "note": "UNVERIFIED (static only, 2026-10-31). The test Sim's outfit does not change: its swap is cancelled before it completes and \"ready\" ends the wait without ChangeOutfit. \"start\" refuses while a test wait exists; \"stop\" ends both tasks.",
     "expect": "off: abort task \"aborted in the loop\", wait task running, outfitwaitpoll counters 0, wait gone a tick after \"ready\". on: after 60 sim-minutes outfitwaitpoll_stale 1 and a stale-wait line (check \"log\") \"outfitwaitpoll: <name> outfit wait not ready after 60 sim-minutes (aborted True)\", outfitwaitpoll_polls about 1 per sim-minute, then after \"ready\" outfitwaitpoll_ended 1 and the wait gone within a sim-minute. The Sim keeps its outfit in both arms.",
@@ -46252,7 +46252,7 @@
   {
     "id": "bake-sale-dead-seller-check",
     "bug": "issue #102: BakeSaleTable keeps a deleted seller (mSeller is cleared only by StopTending and the table reset); HasSeller is only mSeller != null, so every PurchaseAutonomously throws in Run, and an NPC table's clean-up handler throws after removing its own alarm, so the table is never cleaned up",
-    "fix": "ts3fixes BakeSale.cs: bakesaleseller (default off), docs/225",
+    "fix": "ts3fixes BakeSale.cs: bakesaleseller (default on), docs/225",
     "save": "Baseline-BP",
     "note": "UNVERIFIED in this form (the same fix ran live as a core patch, 2 sessions). The check builds the bug state on a test NPC table out of the world (tableBakeSale, EP2) with a new Sim as seller, deleted as remove_sims does. No household Sim is touched. \"rearm\" runs the load-time part directly (OnStartup only runs at load).",
     "expect": "off: HasSeller True with the deleted seller, the clean-up handler throws NullReferenceException and the table stays, no re-arm, counters 0. on: HasSeller False and GetSeller null (bakesaleseller_reads > 0), rearm gives the table an alarm (bakesaleseller_rearmed 1), the handler returns and destroys the table.",
@@ -46831,7 +46831,7 @@
   {
     "id": "outfit-wait-replace-check",
     "bug": "issue #115, second cause (docs/224 §5, I-414-5): a SwitchOutfitHelper wait whose delayed swap is replaced by another delayed swap of the same Sim (SimBuilderTask.FinishModelLoad, BuffTransformation, Sim.SwitchToOutfitWithHiding, occult outfit changes) without an Abort; if the game keeps one ready callback per Sim, the helper's never runs and its wait never ends",
-    "fix": "diagnostic only: ts3fixes OutfitWait.cs, outfitwaitpoll (default off) classes each stale wait (counters 2003-2005), docs/224 §5",
+    "fix": "diagnostic only: ts3fixes OutfitWait.cs, outfitwaitpoll (default on) classes each stale wait (counters 2003-2005), docs/224 §5",
     "save": "Baseline-BP",
     "note": "UNVERIFIED (static only, 2026-11-01). Neither swap is completed: \"stop\" aborts the helper, which cancels the Sim's pending swap, so the Sim keeps its outfit. The control part shows an untouched swap calls back. 2026-11-01 run 1: waitS runs after a step, so the control state was read at once; fixed. Clear part added (docs/224 §5).",
     "expect": "control: the wait returns within 10 s. replace: either (a) second swap ready True, helper ready False, the wait stale after 60 sim-minutes with cause replaced (the game keeps one callback per Sim: cause verified), or (b) the wait returns (both callbacks run: not the cause). clear: the wait returns (refutes the cleared cause for instant switches) or goes stale with cause cleared (verifies it).",
@@ -46999,7 +46999,7 @@
   {
     "id": "outfit-wait-view-log",
     "bug": "issue #115, natural stale outfit waits (docs/224 §5): the swap keeps its callback but is not reported ready; does it need the Sim in view?",
-    "fix": "diagnostic only: ts3fixes OutfitWait.cs, outfitwaitpoll (default off) logs on screen / far from the camera / on the active lot at the stale point and the end, counters 2012-2013",
+    "fix": "diagnostic only: ts3fixes OutfitWait.cs, outfitwaitpoll (default on) logs on screen / far from the camera / on the active lot at the stale point and the end, counters 2012-2013",
     "save": "BigSave-LR",
     "note": "Natural play with the switch on all run; the counters and the first stale and end lines are read at about 5 and 11 min (the job's profile files keep no fixes counters without --ab, 2026-11-01).",
     "expect": "If the native swap needs the Sim in view: few stale waits on screen when they go stale, and most that end are on screen (or near the camera) when they end. If not: the end lines show Sims off screen and far from the camera.",
@@ -47201,7 +47201,7 @@
   {
     "id": "photo-session-check",
     "bug": "docs/508: a greeting-card photo session (festival booth, City Hall) ends only when SimDoneWithPhoto empties its list of expected Sims; a listed Sim whose TakePhoto never got queued, or one that left while the others were ready, stays on it for good and the booth stays in use, after a reload too.",
-    "fix": "ts3fixes PhotoSession.cs: photosession (default off), docs/508",
+    "fix": "ts3fixes PhotoSession.cs: photosession (default on), docs/508",
     "save": "Baseline-BP",
     "note": "Needs no festival: the check builds sessions on the first greeting-card rabbit hole without a session (City Hall, the science lab and others) with two Sims that have no interaction on it, in three cases (waiting for Sims, ready for the photo, a stale session at world load).",
     "expect": "off: case 1 false with 1 listed, case 2 false with 2 listed, case 3 kept; on: cases 1 and 2 true with the list cleared, case 3 ended, counters +3/+2/+1",
@@ -47278,7 +47278,7 @@
   {
     "id": "egg-spot-check",
     "bug": "docs/508: EggHuntController.IsValidEggPosition accepts any outdoor routable point, so eggs land off the hunt lot; picking one up there throws and the hunt never ends.",
-    "fix": "ts3fixes EggSpot.cs: eggspot (default off), docs/508",
+    "fix": "ts3fixes EggSpot.cs: eggspot (default on), docs/508",
     "save": "Baseline-BP",
     "note": "Needs no egg hunt: a controller object gets a hunt lot, EA's check runs on an outdoor Sim's position with the Sim's own lot and with another lot.",
     "expect": "off: the point off the hunt lot is accepted; on: refused, the on-lot point still accepted, eggspot_refused +1",
@@ -47355,7 +47355,7 @@
   {
     "id": "graduation-table-check",
     "bug": "docs/508: School.GraduateInCityHall / AttendGraduation WaitingLoopDel read School.sGraduatingSims without a null check; with no graduation scheduled a Sim still in the waiting stage throws NullReferenceException.",
-    "fix": "ts3fixes GraduationTable.cs: graduationtable (default off), docs/508",
+    "fix": "ts3fixes GraduationTable.cs: graduationtable (default on), docs/508",
     "save": "Baseline-BP",
     "note": "Needs no graduation (the table must be null, the check throws otherwise): both interaction types get a Sim as actor and their WaitingLoopDel is called.",
     "expect": "off: both calls throw NullReferenceException; on: both return, the actor gets StageComplete (removed again), graduationtable_no_table +2",
