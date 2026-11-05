@@ -672,14 +672,19 @@ namespace Ts3Agent
             return r;
         }
 
-        // compat_visit {def, kind?: "community" | "home", followers?: false, expectType?} (docs/TESTING.md, compat evidence): the
-        // active Sim visits the nearest lot of that kind through the lot's own pie menu (the player flow), entry chosen by the type
-        // name of its definition (labels depend on the mod's string package). followers: one Sim from the entry's own picker goes
-        // along. Throws when no enabled entry has that definition (mod missing, its Test refused) or the instance is not expectType.
+        // compat_visit {def, kind?: "community" | "home", followers?: false, expectType?, maxLots?: 8, noSubway?: false, check?: false}
+        // (docs/TESTING.md, compat evidence): the active Sim visits the nearest lot of that kind through the lot's own pie menu (the
+        // player flow), entry chosen by the type name of its definition (labels depend on the mod's string package). followers: one Sim
+        // from the entry's own picker goes along. noSubway skips subway stops. check: only name the lot, nothing queued (poll it: a home
+        // needs someone home). Throws "no enabled menu entry" when the menu has no such entry (mod missing), "greyed" with the game's
+        // reasons when it has one the player cannot click, and also when the instance is not expectType.
         static Lot sCvLot;
         static List<Sim> sCvSims;
         static string sCvType;
         static bool sCvRan;
+        static InteractionInstance sCvInst;
+        static List<Vector3> sCvPos;
+        static int sCvMovedAt;
         static object CompatVisit(Args a)
         {
             RequireLive();
@@ -690,18 +695,27 @@ namespace Ts3Agent
             foreach (Lot l in LotManager.AllLots)
             {
                 if (l == me.LotCurrent || l == me.LotHome || l.IsWorldLot) continue;
+                if (a.Bool("noSubway", false) && l.GetObjects<Sims3.Gameplay.Objects.RabbitHoles.Subway>().Length > 0) continue;
                 if (home ? (l.IsResidentialLot && l.Household != null) : l.IsCommunityLot) lots.Add(l);
             }
             lots.Sort(delegate(Lot x, Lot y) { return (x.Position - me.Position).LengthSqr().CompareTo((y.Position - me.Position).LengthSqr()); });
-            List<string> seen = new List<string>();
-            for (int i = 0; i < lots.Count && i < 8; i++)
+            int cap = Math.Min(lots.Count, (int)a.Double("maxLots", 8));
+            List<string> seen = new List<string>(), greyed = new List<string>();
+            for (int i = 0; i < cap; i++)
                 foreach (MenuEntry e in BuildMenu(me, lots[i], HitFor(lots[i], a)))
                 {
                     string t = e.Iop.InteractionDefinition.GetType().FullName;
                     if (!seen.Contains(t)) seen.Add(t);
-                    if (e.Enabled && t.IndexOf(want) >= 0) return CompatVisitStart(a, me, lots[i], e);
+                    if (t.IndexOf(want) < 0) continue;
+                    if (!e.Enabled) { if (!greyed.Contains(e.Reason)) greyed.Add(e.Reason); continue; }
+                    if (!a.Bool("check", false)) return CompatVisitStart(a, me, lots[i], e);
+                    Dictionary<string, object> c = Util.Obj();
+                    c["lot"] = lots[i].Name;
+                    c["dist"] = Math.Round(Math.Sqrt((lots[i].Position - me.Position).LengthSqr()));
+                    return c;
                 }
-            throw new McpException("no enabled menu entry of definition '" + want + "' on " + Math.Min(lots.Count, 8) + " lots; menu definitions: " + string.Join(", ", seen.ToArray()));
+            if (greyed.Count > 0) throw new McpException("menu entry of definition '" + want + "' greyed on all " + cap + " lots: " + string.Join("; ", greyed.ToArray()));
+            throw new McpException("no enabled menu entry of definition '" + want + "' on " + cap + " lots; menu definitions: " + string.Join(", ", seen.ToArray()));
         }
 
         static object CompatVisitStart(Args a, Sim me, Lot lot, MenuEntry e)
@@ -731,9 +745,13 @@ namespace Ts3Agent
             string type = inst.GetType().FullName, expect = a.Str("expectType", "");
             if (type.IndexOf(expect) < 0) throw new McpException("'" + e.Label + "' made " + type + ", not " + expect);
             if (!me.InteractionQueue.Add(inst)) throw new McpException("the game refused to queue '" + e.Label + "'");
-            sCvLot = lot; sCvSims = sims; sCvType = type; sCvRan = false;
+            sCvLot = lot; sCvSims = sims; sCvType = type; sCvRan = false; sCvInst = inst;
+            sCvPos = new List<Vector3>();
+            foreach (Sim s in sims) sCvPos.Add(s.Position);
+            sCvMovedAt = System.Environment.TickCount;
             Dictionary<string, object> r = Util.Obj();
             r["lot"] = lot.Name;
+            r["dist"] = Math.Round(Math.Sqrt((lot.Position - me.Position).LengthSqr()));
             r["instance"] = type;
             List<object> names = new List<object>();
             foreach (Sim s in sims) names.Add(s.FullName);
@@ -743,6 +761,8 @@ namespace Ts3Agent
 
         // compat_visit_status: arrived = every Sim of the last compat_visit stands on its lot; ran = that instance type was seen at the
         // head of the active Sim's queue at a poll (the mod's own Run started, not just queued). Poll faster than the walk.
+        // failed (fail-fast on real progress, not arrived): the active Sim is off the lot and the visit left its queue (a freeze cancels
+        // it), or no Sim moved 1 m for 60 s real time; for until "failOn".
         static object CompatVisitStatus(Args a)
         {
             if (sCvLot == null) throw new McpException("no compat_visit yet");
@@ -751,10 +771,12 @@ namespace Ts3Agent
             if (head != null && head.GetType().FullName == sCvType) sCvRan = true;
             bool arrived = true;
             List<object> where = new List<object>();
-            foreach (Sim s in sCvSims)
+            for (int i = 0; i < sCvSims.Count; i++)
             {
+                Sim s = sCvSims[i];
                 if (s == null || s.HasBeenDestroyed) throw new McpException("a compat_visit Sim is gone");
                 if (s.LotCurrent != sCvLot) arrived = false;
+                if ((s.Position - sCvPos[i]).LengthSqr() >= 1f) { sCvPos[i] = s.Position; sCvMovedAt = System.Environment.TickCount; }
                 where.Add(s.FullName + " at " + (s.LotCurrent != null ? s.LotCurrent.Name : "street") + (s.IsRouting ? " routing" : ""));
             }
             Dictionary<string, object> r = Util.Obj();
@@ -762,6 +784,10 @@ namespace Ts3Agent
             r["ran"] = sCvRan;
             r["lot"] = sCvLot.Name;
             r["where"] = where;
+            if (!arrived && sCvSims[0].LotCurrent != sCvLot && !sCvSims[0].InteractionQueue.HasInteraction(sCvInst))
+                r["failed"] = "the visit left the queue before the active Sim arrived";
+            else if (!arrived && System.Environment.TickCount - sCvMovedAt > 60000)
+                r["failed"] = "no Sim moved for 60 s";
             return r;
         }
     }
