@@ -15,7 +15,18 @@ import { join, resolve } from 'node:path';
 export const JOB_PORT = 47831;
 const OFFER_MS = 4000;
 const CONFIG = join(homedir(), '.config', 'sims3-mts-helper');
-export const profileDir = (p?: string) => p || process.env.MTS_CHROME_PROFILE || 'Default';
+const chromeRoot = () => platform() === 'win32' ? join(process.env.LOCALAPPDATA ?? '', 'Google/Chrome/User Data')
+  : platform() === 'darwin' ? join(homedir(), 'Library/Application Support/Google/Chrome') : join(homedir(), '.config/google-chrome');
+
+/** The profile directory that has the helper loaded, most recently used first; null when none has it. */
+export function findProfile(root = chromeRoot()): string | null {
+  try {
+    const info = (JSON.parse(readFileSync(join(root, 'Local State'), 'utf8')) as { profile?: { info_cache?: Record<string, { active_time?: number }> } }).profile?.info_cache ?? {};
+    const used = (p: string) => info[p].active_time ?? 0;
+    return Object.keys(info).filter((p) => extensionId(p, root)).sort((a, b) => used(b) - used(a))[0] ?? null;
+  } catch { return null; }
+}
+export const profileDir = (p?: string) => p || process.env.MTS_CHROME_PROFILE || findProfile() || 'Default';
 
 /** Launch Chrome on the URLs in the given profile directory (this focuses its window). */
 export function openChrome(urls: string[], profile: string) {
@@ -43,9 +54,7 @@ export function jobKey(dir = CONFIG): string {
 export const signJob = (key: string, ts: number, active: boolean, url: string) => createHmac('sha256', Buffer.from(key, 'hex')).update(`${ts}\n${active}\n${url}`).digest('hex');
 
 /** The unpacked MTS helper's id in this Chrome profile, from Chrome's (Secure) Preferences; null when not loaded. */
-export function extensionId(profile: string): string | null {
-  const root = platform() === 'win32' ? join(process.env.LOCALAPPDATA ?? '', 'Google/Chrome/User Data')
-    : platform() === 'darwin' ? join(homedir(), 'Library/Application Support/Google/Chrome') : join(homedir(), '.config/google-chrome');
+export function extensionId(profile: string, root = chromeRoot()): string | null {
   for (const f of ['Secure Preferences', 'Preferences']) {
     try {
       const s = (JSON.parse(readFileSync(join(root, profile, f), 'utf8')) as { extensions?: { settings?: Record<string, { path?: string }> } }).extensions?.settings ?? {};
@@ -121,5 +130,11 @@ if (resolve(process.argv[1] ?? '') === import.meta.filename && process.argv.incl
   assert.deepEqual(launched.pop(), [`chrome-extension://${id}/options.html#pair=${key}`, 'u1'], 'handed out but no gate: pair + launch');
   await openJob('u1', { profile: 'Default', active: true, id: null, key, opened: async () => false, launch });
   assert.deepEqual(launched.pop(), ['u1'], 'extension not found: plain launch');
+  const root = mkdtempSync(join(tmpdir(), 'mts-root-'));
+  assert.equal(findProfile(root), null, 'no Local State');
+  const prefs = (p: string, ext: boolean) => { mkdirSync(join(root, p)); writeFileSync(join(root, p, 'Preferences'), JSON.stringify({ extensions: { settings: ext ? { [id]: { path: 'C:/r/tools/mts-helper/build/ext' } } : {} } })); };
+  prefs('Default', false); prefs('Profile 1', true); prefs('Profile 2', true);
+  writeFileSync(join(root, 'Local State'), JSON.stringify({ profile: { info_cache: { Default: { active_time: 9 }, 'Profile 1': { active_time: 3 }, 'Profile 2': { active_time: 2 } } } }));
+  assert.equal(findProfile(root), 'Profile 1', 'loaded and most recent, not Default');
   console.log('chrome ok');
 }

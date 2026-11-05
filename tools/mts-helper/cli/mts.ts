@@ -18,7 +18,7 @@
 //   node tools/mts-helper/cli/mts.ts download-list --from list.json [--only ...] [--downloads <dir>]
 // download-files saves the page's getfile links with Chrome into <Downloads>/mts-compat/<id>/ (one file at a time, >= 30 s
 // apart, stop at the first error); download-list runs it per list item, >= 60 s between items, skipping items already done.
-// Options: --profile <Chrome profile dir> (default $MTS_CHROME_PROFILE or Default), --timeout <s>, --self-check.
+// Options: --profile <Chrome profile dir> (default $MTS_CHROME_PROFILE, else the profile that has the helper loaded, else Default), --timeout <s>, --self-check.
 // Exit 0 = result printed, 1 = error (job or usage), 3 = no result in time (Chrome/extension/login needs the user).
 // Node >= 22.18, zero dependencies.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';

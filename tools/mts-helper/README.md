@@ -16,7 +16,7 @@ The extension's local poller asks `127.0.0.1:47831` once a second for a job offe
 1. `node tools/mts-helper/build.ts` (writes `tools/mts-helper/build/ext/`, git-ignored; rerun after every pull that changes `ext/`).
 2. Chrome > Extensions (`chrome://extensions`) > turn on **Developer mode** > **Load unpacked** > choose `<repo>/tools/mts-helper/build/ext`.
 3. After a rebuild, press the reload arrow on the extension's card.
-4. If your MTS login lives in another Chrome profile than `Default`, set `MTS_CHROME_PROFILE` to that profile's directory name (`Profile 1`, ...; see `chrome://version`, "Profile Path").
+4. The CLI finds the profile itself: the one with this extension loaded, most recently used first. To force one, use `--profile <dir>` or `MTS_CHROME_PROFILE` (`Profile 1`, ...; see `chrome://version`, "Profile Path").
 
 The first command pairs the extension with the CLI: it opens the extension's options page with a key (the tab closes itself) and then the job. Later jobs open without focusing Chrome.
 
