@@ -25,6 +25,8 @@ namespace Ts3Agent
             Dispatcher.Register("strand_many", StrandMany); // HitchReproHandlers.cs
             Dispatcher.Register("posture_chain_check", PostureChainCheck); // HitchReproHandlers.cs, issue #89
             Dispatcher.Register("sim_visit_lot", SimVisitLot);
+            Dispatcher.Register("compat_visit", CompatVisit);
+            Dispatcher.Register("compat_visit_status", CompatVisitStatus);
             Dispatcher.Register("sim_route_to", SimRouteTo);
             Dispatcher.Register("route_replan", RouteReplan);
             Dispatcher.Register("sim_portal_trip", SimPortalTrip);
@@ -667,6 +669,99 @@ namespace Ts3Agent
             r["to"] = what;
             r["x"] = Math.Round(pos.x, 1); r["z"] = Math.Round(pos.z, 1);
             r["queued"] = s.InteractionQueue.Add(ii);
+            return r;
+        }
+
+        // compat_visit {def, kind?: "community" | "home", followers?: false, expectType?} (docs/TESTING.md, compat evidence): the
+        // active Sim visits the nearest lot of that kind through the lot's own pie menu (the player flow), entry chosen by the type
+        // name of its definition (labels depend on the mod's string package). followers: one Sim from the entry's own picker goes
+        // along. Throws when no enabled entry has that definition (mod missing, its Test refused) or the instance is not expectType.
+        static Lot sCvLot;
+        static List<Sim> sCvSims;
+        static string sCvType;
+        static bool sCvRan;
+        static object CompatVisit(Args a)
+        {
+            RequireLive();
+            Sim me = Util.ActiveSim();
+            string want = a.Str("def");
+            bool home = a.Str("kind", "community") == "home";
+            List<Lot> lots = new List<Lot>();
+            foreach (Lot l in LotManager.AllLots)
+            {
+                if (l == me.LotCurrent || l == me.LotHome || l.IsWorldLot) continue;
+                if (home ? (l.IsResidentialLot && l.Household != null) : l.IsCommunityLot) lots.Add(l);
+            }
+            lots.Sort(delegate(Lot x, Lot y) { return (x.Position - me.Position).LengthSqr().CompareTo((y.Position - me.Position).LengthSqr()); });
+            List<string> seen = new List<string>();
+            for (int i = 0; i < lots.Count && i < 8; i++)
+                foreach (MenuEntry e in BuildMenu(me, lots[i], HitFor(lots[i], a)))
+                {
+                    string t = e.Iop.InteractionDefinition.GetType().FullName;
+                    if (!seen.Contains(t)) seen.Add(t);
+                    if (e.Enabled && t.IndexOf(want) >= 0) return CompatVisitStart(a, me, lots[i], e);
+                }
+            throw new McpException("no enabled menu entry of definition '" + want + "' on " + Math.Min(lots.Count, 8) + " lots; menu definitions: " + string.Join(", ", seen.ToArray()));
+        }
+
+        static object CompatVisitStart(Args a, Sim me, Lot lot, MenuEntry e)
+        {
+            List<Sim> sims = new List<Sim>();
+            sims.Add(me);
+            List<object> picked = null;
+            if (a.Bool("followers", false))
+            {
+                foreach (KeyValuePair<string, object> row in PickerRows(e))
+                {
+                    SimDescription d = row.Value as SimDescription;
+                    Sim f = d != null ? d.CreatedSim : row.Value as Sim;
+                    if (f == null || f == me || f.LotCurrent == lot) continue;
+                    picked = new List<object>();
+                    picked.Add(row.Value);
+                    sims.Add(f);
+                    break;
+                }
+                if (picked == null) throw new McpException("'" + e.Label + "': its picker offers no Sim to take along");
+            }
+            InteractionInstanceParameters p = new InteractionInstanceParameters(e.Iop, me,
+                new InteractionPriority(InteractionPriorityLevel.UserDirected), AutonomySearchType.None,
+                InteractionFlags.UserDirected, HitFor(lot, a), picked, false);
+            InteractionInstance inst = e.Iop.InteractionDefinition.CreateInstanceFromParameters(ref p);
+            if (inst == null) throw new McpException("the game could not create '" + e.Label + "'");
+            string type = inst.GetType().FullName, expect = a.Str("expectType", "");
+            if (type.IndexOf(expect) < 0) throw new McpException("'" + e.Label + "' made " + type + ", not " + expect);
+            if (!me.InteractionQueue.Add(inst)) throw new McpException("the game refused to queue '" + e.Label + "'");
+            sCvLot = lot; sCvSims = sims; sCvType = type; sCvRan = false;
+            Dictionary<string, object> r = Util.Obj();
+            r["lot"] = lot.Name;
+            r["instance"] = type;
+            List<object> names = new List<object>();
+            foreach (Sim s in sims) names.Add(s.FullName);
+            r["sims"] = names;
+            return r;
+        }
+
+        // compat_visit_status: arrived = every Sim of the last compat_visit stands on its lot; ran = that instance type was seen at the
+        // head of the active Sim's queue at a poll (the mod's own Run started, not just queued). Poll faster than the walk.
+        static object CompatVisitStatus(Args a)
+        {
+            if (sCvLot == null) throw new McpException("no compat_visit yet");
+            if (sCvSims[0] == null || sCvSims[0].HasBeenDestroyed) throw new McpException("the compat_visit Sim is gone");
+            InteractionInstance head = sCvSims[0].CurrentInteraction;
+            if (head != null && head.GetType().FullName == sCvType) sCvRan = true;
+            bool arrived = true;
+            List<object> where = new List<object>();
+            foreach (Sim s in sCvSims)
+            {
+                if (s == null || s.HasBeenDestroyed) throw new McpException("a compat_visit Sim is gone");
+                if (s.LotCurrent != sCvLot) arrived = false;
+                where.Add(s.FullName + " at " + (s.LotCurrent != null ? s.LotCurrent.Name : "street") + (s.IsRouting ? " routing" : ""));
+            }
+            Dictionary<string, object> r = Util.Obj();
+            r["arrived"] = arrived;
+            r["ran"] = sCvRan;
+            r["lot"] = sCvLot.Name;
+            r["where"] = where;
             return r;
         }
     }
