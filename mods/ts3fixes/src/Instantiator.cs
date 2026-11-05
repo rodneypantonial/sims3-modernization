@@ -125,6 +125,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kShowStageThrowables = false; // opt-in, changes save data: show stage throwable items made only to read a cost are destroyed (EaFixes.cs, issue #90)
         [Tunable] public static bool kFirePitChair = false;        // opt-in, changes save data: fire pit test chairs destroyed before a save (EaFixes.cs, issue #90)
         [Tunable] public static bool kAgeUpKeepOutfits = false;    // opt-in until verified: a failed or cancelled age-up builder keeps the Sim's outfits instead of wiping them (EaFixes.cs, issue #100)
+        [Tunable] public static bool kAgeUpSwap = false;           // opt-in until verified: an age-up outfit swap EA refuses goes to Everyday or is released, so the age-up task finishes (AgeUpSwap.cs, docs/503)
         [Tunable] public static bool kOutfitWaitPoll = true;      // on by default: an outfit wait not ready after 60 sim-minutes reads its flag once per sim-minute instead of every tick (OutfitWait.cs, issue #115)
         [Tunable] public static bool kConvTurn = false;           // opt-in until verified: a local Sim takes a conversation turn that its holder cannot or does not take (off screen, gone, busy, silent 15 sim minutes) (ConvTurn.cs, issue #166 build 19, docs/509)
         [Tunable] public static bool kUniformBackup = false;       // opt-in until verified: the shared career uniform backup is cleared once uncached, so a later re-uniform cannot uncache the new Career outfit (UniformBackup.cs, issue #101)
