@@ -47,6 +47,26 @@
       "skipIfMissing": true
     },
     {
+      "id": "compat-visit-control",
+      "note": "Control: EA Visit With on a community lot, one Sim picked, no Moar.",
+      "asi": "game-copy/asi-v027/ts3native.asi",
+      "iniBase": "game-copy/asi-v027/ts3native.ini",
+      "fixesPackage": "game-copy/asi-v027/ts3fixes.package",
+      "pinReason": "current Steam release pair; compat evidence for that release",
+      "callSites": false,
+      "releaseDefaults": true,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 20,
+      "run": {
+        "repro": "compat-visit-control"
+      },
+      "skipIfMissing": true
+    },
+    {
       "id": "compat-moar-home",
       "note": "Moar Visit With on a home lot, one Sim picked.",
       "asi": "game-copy/asi-v027/ts3native.asi",

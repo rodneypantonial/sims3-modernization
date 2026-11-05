@@ -684,7 +684,7 @@ namespace Ts3Agent
         static bool sCvRan;
         static InteractionInstance sCvInst;
         static List<Vector3> sCvPos;
-        static int sCvMovedAt;
+        static int sCvMovedAt, sCvStartedAt;
         static object CompatVisit(Args a)
         {
             RequireLive();
@@ -748,7 +748,7 @@ namespace Ts3Agent
             sCvLot = lot; sCvSims = sims; sCvType = type; sCvRan = false; sCvInst = inst;
             sCvPos = new List<Vector3>();
             foreach (Sim s in sims) sCvPos.Add(s.Position);
-            sCvMovedAt = System.Environment.TickCount;
+            sCvMovedAt = sCvStartedAt = System.Environment.TickCount;
             Dictionary<string, object> r = Util.Obj();
             r["lot"] = lot.Name;
             r["dist"] = Math.Round(Math.Sqrt((lot.Position - me.Position).LengthSqr()));
@@ -756,6 +756,42 @@ namespace Ts3Agent
             List<object> names = new List<object>();
             foreach (Sim s in sims) names.Add(s.FullName);
             r["sims"] = names;
+            return r;
+        }
+
+        // The Sim object of the visit was destroyed or replaced: report instead of throwing, so the run keeps the evidence
+        // (which Sim, when, is the world's current object for that Sim a new one, what the others do, watchdog counters).
+        static object CompatVisitGone(int i)
+        {
+            Sim s = sCvSims[i];
+            Dictionary<string, object> r = Util.Obj();
+            r["failed"] = "compat_visit Sim " + i + " object gone";
+            r["simIndex"] = i;
+            r["elapsedMs"] = System.Environment.TickCount - sCvStartedAt;
+            r["destroyed"] = s == null || s.HasBeenDestroyed;
+            SimDescription d = s != null ? s.SimDescription : null;
+            Sim cur = d != null ? d.CreatedSim : null;
+            r["name"] = d != null ? d.FullName : null;
+            r["createdSimIsNewObject"] = cur != null && !object.ReferenceEquals(cur, s);
+            r["createdSimEqualsCurrent"] = cur != null && cur == d.CreatedSim;
+            r["currentAtLot"] = cur != null && cur.LotCurrent != null ? cur.LotCurrent.Name : null;
+            r["atHome"] = cur != null && cur.LotCurrent != null && cur.LotCurrent == cur.LotHome;
+            List<object> others = new List<object>();
+            for (int j = 0; j < sCvSims.Count; j++)
+            {
+                if (j == i) continue;
+                Sim o = sCvSims[j];
+                InteractionInstance ci = o != null && !o.HasBeenDestroyed ? o.CurrentInteraction : null;
+                others.Add(j + ": " + (ci != null ? ci.GetType().FullName : "none"));
+            }
+            r["otherSimsInteraction"] = others;
+            int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
+            if (c != null && c.Length > 292)
+            {
+                r["watchdog_shortcuts"] = c[31]; r["watchdog_second"] = c[36];
+                r["owstuck_runs"] = c[258]; r["owstuck_sims"] = c[256]; r["owstucknotice_named"] = c[292];
+            }
+            r["leftGroupReason"] = "not available: no game API names it; compare the counters and the script log";
             return r;
         }
 
@@ -774,7 +810,7 @@ namespace Ts3Agent
             for (int i = 0; i < sCvSims.Count; i++)
             {
                 Sim s = sCvSims[i];
-                if (s == null || s.HasBeenDestroyed) throw new McpException("a compat_visit Sim is gone");
+                if (s == null || s.HasBeenDestroyed) return CompatVisitGone(i);
                 if (s.LotCurrent != sCvLot) arrived = false;
                 if ((s.Position - sCvPos[i]).LengthSqr() >= 1f) { sCvPos[i] = s.Position; sCvMovedAt = System.Environment.TickCount; }
                 where.Add(s.FullName + " at " + (s.LotCurrent != null ? s.LotCurrent.Name : "street") + (s.IsRouting ? " routing" : ""));
