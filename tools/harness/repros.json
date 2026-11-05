@@ -53490,6 +53490,45 @@
     "expect": "Moar's Run runs; active Sim and the picked Sim arrive on the lot; no new script error"
   },
   {
+    "id": "compat-visit-control",
+    "bug": "compat control: EA VisitCommunityLotWith with a follower on a community lot, no Moar installed; separates a Moar fault from Sim object loss seen in compat-moar-community (Lala replaced mid-visit, destroyer unidentified)",
+    "fix": "none: compat evidence (docs/TESTING.md), the mod's behaviour next to ours",
+    "save": "Baseline-BP-Spring",
+    "note": "Run without Moar installed: same save and args as compat-moar-community but EA definition and type. If a Sim object is lost, compat_visit_status returns failed with Sim index, elapsed, createdSim identity and watchdog counters.",
+    "steps": [
+      {
+        "cmd": "compat_visit",
+        "args": {
+          "def": "Core.VisitCommunityLotWith",
+          "kind": "community",
+          "followers": true,
+          "expectType": "Sims3.Gameplay.Core",
+          "noSubway": true
+        }
+      },
+      {
+        "cmd": "compat_visit_status",
+        "until": {
+          "cmd": "compat_visit_status",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            },
+            {
+              "path": "arrived",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 420
+        }
+      }
+    ],
+    "expect": "EA's Run runs; active Sim and the picked Sim arrive on the lot; no Sim object lost; no new script error"
+  },
+  {
     "id": "compat-moar-home",
     "bug": "compat: Moar Interactions VisitLotWith.Run replaces VisitLot.Run (no base call), so the shipped-on visitlot shortcut hook never runs for it",
     "fix": "none: compat evidence (docs/TESTING.md), the mod's behaviour next to ours",
