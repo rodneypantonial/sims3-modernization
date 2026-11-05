@@ -53449,5 +53449,141 @@
         }
       }
     ]
+  },
+  {
+    "id": "compat-moar-community",
+    "bug": "compat: Moar Interactions VisitCommunityLotWith.Run replaces VisitCommunityLot.Run (no base call), so VisitCommunityLotHook never runs for it and ApplyTripSubclasses wraps it in VclSubHook",
+    "fix": "none: compat evidence (docs/TESTING.md), the mod's behaviour next to ours",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static + compile only, 2026-11-05): never run. Player flow: lot pie menu, Moar's Visit With entry, one Sim picked in its picker. Proof: the instance is Moar's class, it reached the queue head, and the picked Sim arrived too (EA's visit picks followers at random). Negative: compat-moar-absent.",
+    "steps": [
+      {
+        "cmd": "compat_visit",
+        "args": {
+          "def": "Transit.VisitCommunityLotWith",
+          "kind": "community",
+          "followers": true,
+          "expectType": "TwoBTech.Mods.MoarInteractions"
+        }
+      },
+      {
+        "cmd": "compat_visit_status",
+        "until": {
+          "cmd": "compat_visit_status",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            },
+            {
+              "path": "arrived",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 420
+        }
+      }
+    ],
+    "expect": "Moar's Run runs; active Sim and the picked Sim arrive on the lot; no new script error"
+  },
+  {
+    "id": "compat-moar-home",
+    "bug": "compat: Moar Interactions VisitLotWith.Run replaces VisitLot.Run (no base call), so the shipped-on visitlot shortcut hook never runs for it",
+    "fix": "none: compat evidence (docs/TESTING.md), the mod's behaviour next to ours",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static + compile only, 2026-11-05): never run. Same proof as compat-moar-community on a home lot. Negative: compat-moar-absent.",
+    "steps": [
+      {
+        "cmd": "compat_visit",
+        "args": {
+          "def": "Transit.VisitLotWith",
+          "kind": "home",
+          "followers": true,
+          "expectType": "TwoBTech.Mods.MoarInteractions"
+        }
+      },
+      {
+        "cmd": "compat_visit_status",
+        "until": {
+          "cmd": "compat_visit_status",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            },
+            {
+              "path": "arrived",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 420
+        }
+      }
+    ],
+    "expect": "Moar's Run runs; active Sim and the picked Sim arrive on the lot; no new script error"
+  },
+  {
+    "id": "compat-moar-absent",
+    "bug": "compat negative: without the mod the Moar repro action must fail, or a PASS of compat-moar-* proves nothing",
+    "fix": "none: negative check of compat_visit",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static + compile only, 2026-11-05): never run. Run without Moar installed.",
+    "steps": [
+      {
+        "cmd": "compat_visit",
+        "args": {
+          "def": "Transit.VisitLotWith",
+          "kind": "home",
+          "followers": true,
+          "expectType": "TwoBTech.Mods.MoarInteractions"
+        },
+        "expectError": "no enabled menu entry"
+      }
+    ],
+    "expect": "compat_visit refuses: no such menu entry"
+  },
+  {
+    "id": "compat-lyn-visit",
+    "bug": "compat: LynMods University More Shell Entries VisitCommunityLotLabLecture.Run replaces VisitCommunityLot.Run and the visit singletons; ApplyTripSubclasses wraps it in VclSubHook (Overrides.package in issue #165 carries the same StudentUnionLibrary, MVID 32d6d64c)",
+    "fix": "none: compat evidence (docs/TESTING.md), the mod's behaviour next to ours",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static + compile only, 2026-11-05): never run. The mod is in the test install, no fix to install. Proof: the instance is the mod's class, it reached the queue head, the Sim arrived, and unseenfbtrip_runs rose (the wrapper ran in front of the mod's Run; unseenfbtrip is off, so it only counts).",
+    "steps": [
+      {
+        "cmd": "compat_visit",
+        "args": {
+          "def": "LynMods.StudentUnionLibrary",
+          "kind": "community",
+          "expectType": "VisitCommunityLotLabLecture"
+        }
+      },
+      {
+        "cmd": "compat_visit_status",
+        "until": {
+          "cmd": "compat_visit_status",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            },
+            {
+              "path": "arrived",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 420
+        }
+      }
+    ],
+    "expect": "the mod's Run runs behind our wrapper; the Sim arrives; no new script error",
+    "watch": {
+      "kind": "counter",
+      "counter": "unseenfbtrip_runs",
+      "min": 1,
+      "minutes": 1
+    }
   }
 ]

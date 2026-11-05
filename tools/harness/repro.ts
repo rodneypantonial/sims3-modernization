@@ -115,6 +115,8 @@ for (const s of r.steps ?? []) {
   console.log(`${stamp()} step ${s.cmd} ${JSON.stringify(args ?? {}).slice(0, 200)}: ${res.ok ? JSON.stringify(show(res.result, s.show)).slice(0, s.show ? 1200 : 160) : 'ERROR ' + res.error}`);
   // a step with "until" lets the poll decide: its own command may get no reply when the game is between worlds (the
   // compaction's direct route after a save or an answered offer, 2026-11-02 20:23 / 20:36); the poll tolerates a silent agent
+  // "expectError": "<text>": the step must fail with that text (negative check: the arm without the mod proves the action can fail)
+  if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await fail(`FAIL: step should fail with '${s.expectError}'`); continue; }
   if (!res.ok && !s.optional && !s.until) await fail('FAIL: step failed');
   if (res.ok) prev = res.result;
   if (s.waitS) await sleep(s.waitS * 1000);
