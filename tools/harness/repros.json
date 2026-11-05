@@ -52259,7 +52259,7 @@
   {
     "id": "ip-idlecheckc-crowd-loop",
     "bug": "idle check site C waits (key 0x755990): IC_RouteManager_IsOkToIdleAtCurrentLocation 0x7556B0 calls RoutingWorld_ObstacleQuery 0x82EDB0 at 0x75598B, which takes +0x918 and waits for the running async route job (docs/195 §7)",
-    "fix": "[IdleCheckRO] SiteC (native_set idlecheckc arms; ini [IdleCheckRO] Enabled=1 SiteC=1 SiteCMode=1), docs/195 §7",
+    "fix": "[IdleCheckRO] SiteC, SiteCLoop (C2), SiteCLoopJump (C2b) (native_set idlecheckc, idlecheckc2, idlecheckc2b arm together; ini [IdleCheckRO] Enabled=1 SiteC=1 SiteCMode=1), docs/195 §7-8",
     "save": "Baseline-IP-Spring",
     "note": "UNVERIFIED as a repro (2026-11-04): the loop of ip-idlecheck-crowd-loop with idlecheckro on in both arms and idlecheckc armed per firing. Needs the job ini [IdleCheckRO] Enabled=1 SiteC=1 (the call site is patched at install). Measured in plain play (docs/195 §7): only 0.46% of the answers are empty, so the on arms take few calls; the repro checks it stays correct under 30+ idle Sims beside running jobs.",
     "expect": "no crash; on arms: icTaken > 0, icShadowMismatch 0, icFb small; off arms: icTaken flat; key 0x755990 read by arm",
@@ -52307,7 +52307,9 @@
           "cmd": "native_set",
           "setup": true,
           "args": {
-            "idlecheckc": "$on"
+            "idlecheckc": "$on",
+            "idlecheckc2": "$on",
+            "idlecheckc2b": "$on"
           },
           "waitS": 1,
           "note": "arm"
@@ -52363,6 +52365,8 @@
         "cmd": "native_set",
         "args": {
           "idlecheckc": 0,
+          "idlecheckc2": 0,
+          "idlecheckc2b": 0,
           "idlecheckro": 0
         }
       },
