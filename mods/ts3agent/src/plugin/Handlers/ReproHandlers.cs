@@ -27,6 +27,7 @@ namespace Ts3Agent
             Dispatcher.Register("sim_visit_lot", SimVisitLot);
             Dispatcher.Register("compat_visit", CompatVisit);
             Dispatcher.Register("compat_visit_status", CompatVisitStatus);
+            Dispatcher.Register("sim_gone_watch", SimGoneWatch);
             Dispatcher.Register("sim_route_to", SimRouteTo);
             Dispatcher.Register("route_replan", RouteReplan);
             Dispatcher.Register("sim_portal_trip", SimPortalTrip);
@@ -825,6 +826,94 @@ namespace Ts3Agent
             else if (!arrived && System.Environment.TickCount - sCvMovedAt > 60000)
                 r["failed"] = "no Sim moved for 60 s";
             return r;
+        }
+
+        // sim_gone_watch {on?}: who destroys or re-creates a Sim (queues/sim-gone.json, Lala lost mid-visit). Harness only, off until
+        // on:true: two EventTracker listeners, no patch. Both events are sent synchronously (Sim.Destroy, SimDescription.Instantiate),
+        // so the stack is the real caller. Active-household Sims get a full record (first kSgMax), other Sims only a count, so the
+        // cost stays at a few stacks per run. Without "on" it only reads. Turn on inside the world the run uses.
+        static Sims3.Gameplay.EventSystem.EventListener sSgGone, sSgMade;
+        static readonly List<object> sSgLog = new List<object>();
+        static int sSgOther, sSgDropped;
+        const int kSgMax = 12, kSgFrames = 30;
+        static object SimGoneWatch(Args a)
+        {
+            bool on = a.Bool("on", sSgGone != null);
+            if (on && sSgGone == null)
+            {
+                lock (sSgLog) { sSgLog.Clear(); sSgOther = sSgDropped = 0; }
+                sSgGone = Sims3.Gameplay.EventSystem.EventTracker.AddListener(Sims3.Gameplay.EventSystem.EventTypeId.kSimDestroyed, OnSimGone);
+                sSgMade = Sims3.Gameplay.EventSystem.EventTracker.AddListener(Sims3.Gameplay.EventSystem.EventTypeId.kSimInstantiated, OnSimGone);
+            }
+            else if (!on && sSgGone != null)
+            {
+                Sims3.Gameplay.EventSystem.EventTracker.RemoveListener(sSgGone);
+                Sims3.Gameplay.EventSystem.EventTracker.RemoveListener(sSgMade);
+                sSgGone = sSgMade = null;
+            }
+            Dictionary<string, object> r = Util.Obj();
+            r["sim_gone_on"] = on;
+            lock (sSgLog)
+            {
+                r["sim_gone_other_sims"] = sSgOther;
+                r["sim_gone_dropped"] = sSgDropped;
+                r["sim_gone_events"] = new List<object>(sSgLog);
+            }
+            return r;
+        }
+
+        // never throws: EA removes a listener that does
+        static Sims3.Gameplay.EventSystem.ListenerAction OnSimGone(Sims3.Gameplay.EventSystem.Event e)
+        {
+            try
+            {
+                Sim s = e.TargetObject as Sim;
+                SimDescription d = s != null ? s.SimDescription : null;
+                Household h = d != null ? d.Household : null;
+                if (s == null || (h != null && h != Household.ActiveHousehold)) { lock (sSgLog) sSgOther++; return Sims3.Gameplay.EventSystem.ListenerAction.Keep; }
+                lock (sSgLog) { if (sSgLog.Count >= kSgMax) { sSgDropped++; return Sims3.Gameplay.EventSystem.ListenerAction.Keep; } }
+                Dictionary<string, object> r = Util.Obj();
+                r["event"] = e.Id == Sims3.Gameplay.EventSystem.EventTypeId.kSimDestroyed ? "destroyed" : "instantiated";
+                r["sim"] = d != null ? d.FullName : "(no description)";
+                r["id"] = s.ObjectId.Value.ToString("X");
+                r["msSinceVisit"] = sCvStartedAt != 0 ? System.Environment.TickCount - sCvStartedAt : -1;
+                r["clock"] = Sims3.Gameplay.Utilities.SimClock.CurrentTime().ToString();
+                r["lot"] = s.LotCurrent != null ? s.LotCurrent.Name : null;
+                r["task"] = SgTask();
+                InteractionInstance ci = s.InteractionQueue != null ? s.CurrentInteraction : null;
+                r["interaction"] = ci != null ? ci.GetType().FullName : null;
+                r["stack"] = SgStack();
+                lock (sSgLog) sSgLog.Add(r);
+            }
+            catch (Exception x) { lock (sSgLog) { sSgDropped++; if (sSgLog.Count < kSgMax) sSgLog.Add("record failed: " + x.GetType().Name + " " + x.Message); } }
+            return Sims3.Gameplay.EventSystem.ListenerAction.Keep;
+        }
+
+        static string SgTask()
+        {
+            try
+            {
+                IScriptProxy p = Simulator.GetProxy(Simulator.CurrentTask);
+                return p != null && p.Target != null ? p.Target.GetType().FullName : null;
+            }
+            catch (Exception x) { return "unreadable: " + x.GetType().Name; }
+        }
+
+        // same walk as ts3fixes PlayTrace.Callers: names only, no file info
+        static List<object> SgStack()
+        {
+            List<object> o = new List<object>();
+            try
+            {
+                System.Diagnostics.StackTrace st = new System.Diagnostics.StackTrace(1, false);
+                for (int i = 0; i < st.FrameCount && o.Count < kSgFrames; i++)
+                {
+                    MethodBase m = st.GetFrame(i).GetMethod();
+                    if (m != null) o.Add((m.DeclaringType != null ? m.DeclaringType.FullName : "?") + "." + m.Name);
+                }
+            }
+            catch (Exception x) { o.Add("stack unreadable: " + x.GetType().Name); }
+            return o;
         }
     }
 }

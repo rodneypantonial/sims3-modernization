@@ -15,7 +15,7 @@
 // the game starts) and the jobGuard fails a run whose Bin or Mods leave that state. The asi/build/ts3native.log/counter/ts3fixes
 // checks are skipped and named as "N/A (vanilla): ..." in the row (never PASS). The click log comes from the autopilot poll
 // (<queue>-<date>-<job>.clicks.log); the same `blocked` dialog in two polls in a row fails the job (no safe button).
-// ourMods: false (a profile job, README Baseline = community layer without our mods): after cycle.ts --restart the job moves
+// ourMods: false (a profile or repro job, README Baseline = community layer without our mods): after cycle.ts --restart the job moves
 // Bin/ts3native.asi, .ini, .log, autshadow.jsonl, Mods/Packages/ts3fixes*.package and scriptCache.package to "<user> ourmods-stash"
 // (vanilla.ts install on ourModsSpec(): manifest first, sha read-back). DXVK, wininet, MonoPatcher, S3SS, S3PP, the other Mods, ts3agent,
 // ts3-nointro and the Frida probe stay; a missing community file refuses the job. Everything is moved back and read back in restoreStart
@@ -237,13 +237,14 @@ type Job = { id: string; note?: string; asi: string; ini?: Record<string, string
 const JOB_KEYS = new Set(['id', 'note', 'asi', 'ini', 'defaultIni', 's3ppIni', 's3ssToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'stopQueueOnFail', 'reuseSession', 'releaseDefaults', 'skipIfMissing', 'ourMods']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 export const VANILLA_NA = ['asi build check', 'ts3fixes build check', 'ts3native.log version gate', 'ts3native.ini features', 'hook FAIL lines and route hook state', 'counter gate and /native counters', 'ts3fixes activity'];
-// "ourMods": false: a plain profile window; anything that needs ts3native or ts3fixes, or restarts the game inside the job (cycle.ts would
-// reinstall ts3fixes), is refused
+// "ourMods": false: a plain profile window or one repro (queue repros run --no-load, so no restart; its steps must not need ts3fixes); anything
+// that needs ts3native or ts3fixes, or restarts the game inside the job (cycle.ts would reinstall ts3fixes), is refused
 export const OURMODS_NA = VANILLA_NA.filter(c => c !== 'ts3fixes activity');
 export function ourModsRefusals(j: Job): string[] {
   const out = vanillaRefusals({ ...j, run: { ...j.run, profile: undefined } });
-  if (!j.run.profile) out.push('no run.profile');
-  if (Object.keys(j.run).some(k => k !== 'profile')) out.push('a run kind besides profile');
+  if (!j.run.profile && !j.run.repro) out.push('no run.profile');
+  const kinds = Object.keys(j.run);
+  if (kinds.length > 1 || kinds.some(k => k !== 'profile' && k !== 'repro')) out.push('a run kind besides profile');
   for (const k of ['repro', 'repros', 'ab', 'fixesOn', 'fixesOff', 'fixesReport', 'fixesRequire', 'untilCompares', 'frameLead', 'hitchTasks']) if ((j.run.profile as any)?.[k] !== undefined) out.push(`run.profile.${k}`);
   for (const k of ['reuseSession', 'd3d9Dll', 'iniBase'] as const) if (j[k] !== undefined) out.push(k);
   return out;
@@ -1658,6 +1659,8 @@ if (values['self-check']) {
     assert.throws(() => parseQueue([oj({ ini: { 'GC.Enabled': 0 }, minCounters: 72 })]), /refuses: ini, minCounters/);
     assert.throws(() => parseQueue([oj({ fixesPackage: 'game-copy/p' })]), /refuses: fixesPackage/);
     assert.throws(() => parseQueue([oj({ run: { soak: { minutes: 1 } } })]), /no run.profile, a run kind besides profile/);
+    assert.equal(parseQueue([oj({ run: { repro: 'r' } })])[0].run.repro, 'r');
+    assert.throws(() => parseQueue([oj({ run: { repro: 'r', profile: { minutes: 1 } } })]), /a run kind besides profile/);
     assert.throws(() => parseQueue([oj({ run: { profile: { minutes: 10, fixesOff: 'gohome' } } })]), /run.profile.fixesOff/);
     assert.throws(() => parseQueue([oj({ run: { profile: { minutes: 10, repros: ['r'] } } })]), /run.profile.repros/);
     assert.throws(() => parseQueue([oj({ reuseSession: true })]), /refuses: reuseSession/);
@@ -2595,7 +2598,7 @@ for (const [n, j] of jobs.entries()) {
     const gate = counterGate(c0, j.minCounters);
     if (gate) throw new Error(`${gate}; refused, nothing run`);
     const fixRead = async () => ({ p: (await agent('patches'))?.result, t: (await agent('time'))?.result }); // ts3fixes rows of ACTIVITY
-    const fx0 = !VANILLA && (j.run.profile || j.run.soak) ? await fixRead() : null;
+    const fx0 = !VANILLA && (j.run.profile || j.run.soak || j.ourMods === false) ? await fixRead() : null;
     const items = itemsOf(j), args = j.run.profile && !items ? profileArgs(j, j.run.profile, profileTag(j), sessionFlags(j)) : runArgs(j);
     let afterRun: { mem: any; native: any } | null = null;
     // early machine-load verdict (PLAN.md 2026-10-24): a timing run on a noisy machine stops ~2.5 min in instead of finishing void;
