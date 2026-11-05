@@ -53051,5 +53051,45 @@
         "note": "on: the deleted Sim left its job: in no Workers, Coworkers or Boss"
       }
     ]
+  },
+  {
+    "id": "ilpatch-touch-bp",
+    "bug": "docs/526 [IlPatch]: the three docs/506 fixes are applied at the first IL transform of their method; b80 (Sim.DoOneRoundOfRemoteChat) and b87 (ScavengerOpportunity.OnAdded) may never run in a 5-minute session, so their application would go unseen",
+    "fix": "ts3native ilpatch.cpp (next version, [IlPatch] Enabled=1 + the three switches)",
+    "save": "Baseline-BP-Spring",
+    "note": "After the load (b89's SimDescription.Fixup is already transformed: 'applied' line at the load), method_touch invokes each overload of the two other methods once on the sim thread (uninitialized receiver, default arguments, exceptions caught: Mono transforms before the first instruction, so the body throws at once and the transform has happened; GetFunctionPointer crashed the game, 2026-11-02 08:52); the ts3native.log then has three 'il patch: ... applied' lines (queue logRequire). Fixup is touched too: a repeat transform must reuse the body (ilpReused), never re-apply. The core in play must have bodies a spec knows: on this machine the player's core already carries the three fixes (Fixup 1501 bytes), so the smoke runs with the pure UPDATE242 package swapped in.",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 30,
+        "note": "the load's own transforms are done"
+      },
+      {
+        "cmd": "method_touch",
+        "args": {
+          "path": "Sims3.Gameplay.Actors.Sim.DoOneRoundOfRemoteChat"
+        },
+        "note": "b80"
+      },
+      {
+        "cmd": "method_touch",
+        "args": {
+          "path": "Sims3.Gameplay.Opportunities.ScavengerOpportunity.OnAdded"
+        },
+        "note": "b87"
+      },
+      {
+        "cmd": "method_touch",
+        "args": {
+          "path": "Sims3.Gameplay.CAS.SimDescription.Fixup"
+        },
+        "note": "b89, already applied at the load: a reuse, not a second apply"
+      },
+      {
+        "cmd": "time",
+        "waitS": 30
+      }
+    ],
+    "cleanup": []
   }
 ]
