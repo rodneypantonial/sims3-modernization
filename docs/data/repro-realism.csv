@@ -60,6 +60,7 @@ lot-front-door-burst,stress,spawn_sims
 wildflower-probe,natural,
 wildflower-drain,natural,
 wildflower-save-abort,natural,
+wildflower-save-check,natural,
 bp-build-levels,natural,
 bp-upstairs-route,cheat,reflect_call
 bp-door-lock,cheat,reflect_call

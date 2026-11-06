@@ -115,7 +115,10 @@ namespace Ts3Agent
         // game's hourly alarm does; with ts3fixes loaded that is the wildflower hook). The game's own alarm, if live, drains
         // the same list. clear: before each fire destroy uncollected wildflowers lying in the world, else the game's
         // 20-flower cap stops the drain after 20 placed. Our alarm ends itself when the list is empty; stop removes it.
-        // Returns the list size before and after, whether the game's alarm is live, can_spawn and the uncollected count.
+        // save_pending "name": docs/247 §12, hits the kWildflowerTask save guard on purpose: a task waits for a flower out of
+        // world on two ticks running (a try failed, the fire sleeps between tries), then saves as a new save of that name.
+        // Returns the list size before and after, whether the game's alarm is live, can_spawn, the uncollected count and
+        // out_of_world (uncollected flowers neither in the world nor in an inventory).
         static object WildflowerDrain(Args a)
         {
             RequireLive();
@@ -123,7 +126,8 @@ namespace Ts3Agent
             Type wt = typeof(Sims3.Gameplay.Objects.Wildflower);
             FieldInfo lotsF = wt.GetField("sLotsToGetWildflowers", st), alarmF = wt.GetField("sGrowWildflowerInSpringAlarm", st);
             FieldInfo collected = wt.GetField("mCollected", BindingFlags.Instance | BindingFlags.NonPublic);
-            MethodInfo grow = wt.GetMethod("OnGrowWildflowersOnLot", st);
+            // Public too: Patch swaps the hook's method header in, flags included, and GrowHook is public (docs/247 §12)
+            MethodInfo grow = wt.GetMethod("OnGrowWildflowersOnLot", st | BindingFlags.Public);
             if (lotsF == null || alarmF == null || collected == null || grow == null) throw new McpException("Wildflower drain members not found:" + (lotsF == null ? " sLotsToGetWildflowers" : "") + (alarmF == null ? " sGrowWildflowerInSpringAlarm" : "") + (collected == null ? " mCollected" : "") + (grow == null ? " OnGrowWildflowersOnLot" : ""));
             Sims3.Gameplay.Utilities.AlarmManager.Global.RemoveAlarm(sWfDrainAlarm);
             sWfDrainAlarm = Sims3.Gameplay.Utilities.AlarmHandle.kInvalidHandle;
@@ -161,6 +165,22 @@ namespace Ts3Agent
                     grow.Invoke(null, null);
                 }, every, Sims3.Gameplay.Utilities.TimeUnit.Minutes, "ts3agent wildflower drain", Sims3.Gameplay.Utilities.AlarmType.NeverPersisted, null);
             }
+            string saveName = a.Bool("stop", false) ? null : a.Str("save_pending", null);
+            sWfSaveName = saveName;
+            if (saveName != null) RunAsync("wildflower save_pending " + saveName, delegate
+            {
+                Sims3.UI.IOptionsModel om = Sims3.Gameplay.UI.Responder.Instance.OptionsModel;
+                for (int seen = 0; sWfSaveName == saveName; Simulator.Sleep(0))
+                {
+                    seen = WfOutOfWorld(collected) > 0 ? seen + 1 : 0;
+                    if (seen < 2 || !om.CanSaveGame()) continue;
+                    sWfSaveName = null;
+                    om.SaveName = saveName;
+                    sAgentSavePending = true; // save_game's marks: save_watch labels this save "agent"
+                    sAgentSaveAt = System.Environment.TickCount;
+                    om.SaveGame(false, true, false);
+                }
+            });
             List<ulong> after = lotsF.GetValue(null) as List<ulong>;
             r["list_after"] = after == null ? -1 : after.Count;
             r["game_alarm_live"] = !((Sims3.Gameplay.Utilities.AlarmHandle)alarmF.GetValue(null)).Equals(Sims3.Gameplay.Utilities.AlarmHandle.kInvalidHandle);
@@ -170,7 +190,18 @@ namespace Ts3Agent
             foreach (Sims3.Gameplay.Objects.Wildflower w in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Objects.Wildflower>())
                 if (!(bool)collected.GetValue(w)) un++;
             r["uncollected"] = un;
+            r["out_of_world"] = WfOutOfWorld(collected);
             return r;
+        }
+
+        static string sWfSaveName; // wildflower_drain save_pending: the save still to make; stop clears it
+
+        static int WfOutOfWorld(FieldInfo collected)
+        {
+            int n = 0;
+            foreach (Sims3.Gameplay.Objects.Wildflower w in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Objects.Wildflower>())
+                if (!w.InWorld && !w.InInventory && !(bool)collected.GetValue(w)) n++;
+            return n;
         }
 
         // pet_guard {action: "start" | "state" | "cancel", target?}: docs/84 §7.2 fix D-X repro (repros.json pet-guard-cancel).

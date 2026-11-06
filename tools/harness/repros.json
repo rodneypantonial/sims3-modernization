@@ -5537,6 +5537,7 @@
     "bug": "docs/110 §7.3: with wildflowertask a save can come while a wildflower is out of world between tries",
     "fix": "ts3fixes WildflowerTaskHook save guard: a save in progress before or after a yield destroys the flower and ends the fire as failed (wildflower_saveaborts)",
     "save": "Baseline-BP-Spring",
+    "note": "Forced, not by chance (docs/247 §12): 3 of 12 natural fires on BP fail all 20 tries, the rest place on the first, so a timed save mostly misses. save_pending starts the save once a flower has been out of world for 2 ticks. Writes Wildflower-Scratch for wildflower-save-check; delete that save after the queue.",
     "steps": [
       {
         "cmd": "patches",
@@ -5551,22 +5552,65 @@
         "args": {
           "lots": 40,
           "every_min": 10,
-          "clear": true
+          "clear": true,
+          "save_pending": "Wildflower-Scratch"
         },
-        "waitS": 20,
-        "note": "a fire every 10 sim-minutes so a task is often between tries"
+        "waitS": 1,
+        "until": {
+          "cmd": "patches",
+          "show": "wildflower_",
+          "all": [
+            {
+              "path": "wildflower_saveaborts",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 2,
+          "maxS": 240
+        },
+        "note": "a fire every 10 sim-minutes; never reaching 1 = the guard did not run: FAIL, not inconclusive"
       },
       {
-        "cmd": "save_game",
-        "args": {
-          "name": "Wildflower-Scratch"
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
         },
-        "waitS": 60,
-        "note": "a scratch save name: never the loaded Baseline save"
+        "note": "until the save is written"
+      },
+      {
+        "cmd": "wildflower_drain",
+        "args": {
+          "stop": true
+        },
+        "until": {
+          "cmd": "wildflower_drain",
+          "args": {
+            "stop": true
+          },
+          "all": [
+            {
+              "path": "out_of_world",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "no flower left out of world in the live game after the save"
       },
       {
         "cmd": "patches",
-        "waitS": 1
+        "show": "wildflower_log",
+        "waitS": 1,
+        "note": "the (save) line"
       }
     ],
     "cleanup": [
@@ -5577,13 +5621,62 @@
         }
       }
     ],
-    "watch": {
-      "kind": "counter",
-      "counter": "wildflower_fires",
-      "min": 1,
-      "minutes": 3
-    },
-    "expect": "save succeeds; a task pending at the save shows a '(save)' line in wildflower_log and wildflower_saveaborts +1 (none pending = inconclusive, rerun; it only hits when fires fail tries); reload Wildflower-Scratch: no uncollected wildflower lying out of world (list_objects), no script errors"
+    "expect": "wildflower_saveaborts >= 1 with a '(save)' line in wildflower_log, the save written, out_of_world 0, no script errors. The next jobs load the save (wildflower-save-check)"
+  },
+  {
+    "id": "wildflower-save-check",
+    "bug": "docs/110 §7.3: the save wildflower-save-abort wrote during a pending fire must hold no out-of-world flower and must load",
+    "fix": "none: reads the save of wildflower-save-abort, with our mods and without them (queue wildflower-save.json)",
+    "save": "Wildflower-Scratch",
+    "steps": [
+      {
+        "cmd": "wildflower_drain",
+        "args": {
+          "stop": true
+        },
+        "until": {
+          "cmd": "wildflower_drain",
+          "args": {
+            "stop": true
+          },
+          "all": [
+            {
+              "path": "out_of_world",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "a flower stored by the save comes back here: created, not in the world, not collected"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 120,
+        "note": "2 min of play on the loaded save"
+      },
+      {
+        "cmd": "wildflower_drain",
+        "args": {
+          "stop": true
+        },
+        "until": {
+          "cmd": "wildflower_drain",
+          "args": {
+            "stop": true
+          },
+          "all": [
+            {
+              "path": "out_of_world",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        }
+      }
+    ],
+    "expect": "world loads, out_of_world 0 at load and after 2 min, no script errors"
   },
   {
     "id": "bp-build-levels",

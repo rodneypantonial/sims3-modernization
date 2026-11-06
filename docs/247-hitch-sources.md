@@ -4,7 +4,7 @@ Static triage, no game run, no build. Data: `v027-numbers-final-2026-11-05` (v0.
 
 ## 1. Result
 
-Cause logging results of 2026-11-06 replace the open rows below: §11.
+Cause logging results of 2026-11-06 replace the open rows below: §11. Fix verify and the wildflower save proof: §12.
 
 - **`EventQueue.GetNextEvent` costs nothing.** It is where a Sim task goes to sleep. The time is the run before that sleep. On IP 87% of it (49.2 of 56.5 s) is one run: after `GetInBoatRouteAction` fades the Sim in, `RoutingComponent.DoRoute` calls `Route.ReplanFromPoint` **synchronously on the sim thread** [measured, verified]. It is in-game stutter from boats, not an event backlog.
 - **It is EA's path and it is not new.** Baseline has the same share (IP 35-37%). The async route job already built for it (`[RouteAsync] ForeignKinds=4`, docs/176) is off in the release ini, and `Kinds=0`, so all replans stay sync.
@@ -448,3 +448,93 @@ The known gap was the `shortcut:` of docs/110 §7.3: "a save that starts and end
 **Logging.** `userdiag.cpp`: `boatreplan:`, `owreset:`, `alarmtime:`, `lotpass:` have their own cap of 6,000 lines, one line when it is reached, on top of `HcLine`'s 120 a minute; test package only. `boatreplan:` class uses `UbCore.ReplanUnseen`, so `kHeld` with the boat out of view is `unseen` and `boatreplan_seen_ms` is the seen part. New list `unseenboat_ms`: boat replan ms per the Sim's last refusal reason (`UbReasonMs`, 64 rows, with `unseenboat` and `boatreplanlog` on). A replan with no refusal on record is `no refusal`.
 
 **`[RouteAsync]` foreign cap (§11.6): 1000 ms on the natural jobs, default unchanged.** The cap must clear the worst natural job, not the mean. Worst sync replan 382 ms, the on arm's task wall is 1.85x sync (211 / 114 ms, forced repro), so ~710 ms [inferred]; the one natural job ran 671 ms. `KdA10ForeignMs=1000` is `SyncCapMs`: a job is then never cut where the sync plan would run on. `ForeignKinds` stays off in the ini. The 4 `ip-foreign-natural-*` now pin `hitchfix1` with that cap, after `ip-foreign-natural-correct` (5 min, `ForeignKindsMode=1`). Rank 1 may shrink what they move (§11.6 item 4).
+
+## 12. `hitch-fix-verify` results and the wildflower save proof (2026-11-06, pair `hitchfix1`)
+
+Queue `hitch-fix-verify-2026-11-06`, 5 jobs, static read of the rows, no new game run. `ip-uboat-verify`, `bp-wildflower-verify`, `sv-hitchfix-smoke`, `ip-foreign-natural-correct` PASS with 0 crashes and 0 stuck Sims; `bp-wildflower-save-abort` FAIL (§12.5). All are correctness runs; `run-verdict.ts` calls two of them VOID on machine noise (other apps 24-30% of the game CPUs, mostly `monohost`), so no number here is a timing result.
+
+### 12.1 Boats, `ip-uboat-verify` (20 min, IP) [measured]
+
+| | `hitchlog3` run | this run |
+|---|---|---|
+| `unseenboat_shortcuts` | 3 | **67** |
+| `rj_route` of candidates | 544 of 572 | 59 of 586 |
+| boat replans, total | 300, 27.3 s, 10 min | 491, 44.4 s, 20 min |
+| per wall second | 45.5 ms/s | 37.0 ms/s |
+| per replan | 91 ms | 90 ms |
+
+Run lengths differ (10 vs 20 min) and the rates come from separate runs, so they are correctness data, not an A/B. A replan costs the same; there are fewer of them per minute (24.6 vs 30). **True split:** seen 6 replans, 731 ms; unseen 485, 43,660 ms (98%).
+
+`unseenboat_ms` (replans, ms): no refusal 113, 14,102 · owned boat 82, 9,079 · goal indoors, raised or in the water 68, 8,031 · `start:resort/diving` 34, 2,308 · `goal:resort/diving` 23, 2,086 · Sim group 23, 2,030 · caller `GoHereWithHoldingInteraction.Run` 17, 1,202 · Sim held 13, 1,111 · goal verdict 9, 1,055 · Sim age 14, 641 · seen 60, 555 · followers 6, 535, then 8 rows under 500. `no refusal` is the biggest row and is not explained: the replan has no refusal on record, and `rj_unknown` is 270 trips that stayed exact before classification [inferred link]. Next lever: that row, then owned boats and goals.
+
+Correctness: stuck 0, houseboats 10, moved none, `unseenboat_no_spot` 0. One ScriptError file: an ErrorTrap correction log at load (`PlateServing`, Margarita Manzano), the known one of docs/242; `ip-foreign-natural-correct` has a like one (destroyed plates and a `CarUFO`), also at load. Refused for view: `unseenboat_seen` 7, `released_seen` 113. No counter or line says a moved Sim was on screen, so a visible snap is not excluded, only not reported. `verify-shortcut.ts --name unseenboat` needs a live game and did not run.
+
+### 12.2 Wildflower, `bp-wildflower-verify` (12 min, BP) [measured]
+
+The task path ran live for the first time. `kWildflowerTask` in `settings on`, 12 fires in the natural drain, **9 placed, 3 failed** (20 tries, 577, 625, 943 ms in total, split into one try per tick), 69 tries, `wildflower_saveaborts` 0. Same count as the alarm in docs/110 §12 (12 fires, 9 placed, 3 failed).
+
+Longest slice 84 ms (`wildflower_maxms`; `hitches.jsonl`: 26 task runs >= 40 ms in `LoopTask` / `WfPlaceSliced`, max 84.6). No `Wildflower` alarm line >= 20 ms, against 923 ms. The 943 ms fire is the same size as that hitch, so the run had the case in it. Worst hitch of the run 328 ms, `rtLock` 253 in a Sim's task, not a flower. Flowers on lot, 0.6-26 m from the try's start.
+
+### 12.3 Foreign job, `ip-foreign-natural-correct` (5 min, IP, `KdA10ForeignMs=1000`) [measured]
+
+96 boat replans: **95 async, 1 sync of 2 ms** (`noTaskYield`, `fp.houseboatfix`), 0 failed, 0 `NoPath`. Sync boat time ~0 ms/s on 300 s. The async lines sum to 13.9 s; that is wall time with the Sim's task asleep, not sim-thread time. A10 foreign `long job` lines: 30, max 461 ms, **0 capped**. `a10foreign_started` 151, `sent` 465. `routefail:` 39, 38 `Plan async FailedBecauseNoPathToDestination`, none in a boat. Stuck 0, houseboats moved none.
+
+**Ready for the 4 `ip-foreign-natural-*` timing jobs.** Not read: the same 5 min with the arm off, so `routefail:` 38 has no comparison, and rank 1 changes what they move (§11.6 item 4). Worst hitch 563 ms ends in `AsyncWait`, `rtLock` 365 on `0x85F6CB`: the job moved the replan, the sim thread still waits on `+0x918` at goal validation (§11.8).
+
+### 12.4 Overwatch big run and SV 791 ms [measured, cause inferred]
+
+The cap fix works: `owreset:` lines 42 of 42 on SV (BP 43, IP 13); no `owreset: OnPerform` line on any job, so `after` was not logged.
+
+| line | ms |
+|---|---|
+| `Perform` Justine Keaton, SV, with sleeps | 570 |
+| `InstantiateAtHome` (`create` 57, `restore` 28, `safe` 5 before it) | 63 |
+| **`tail`, after `InstantiateAtHome`, inside `Perform`** | **456** |
+| hitch: `OwResetHook.OnPerform` run from `Common.Sleep` in `ResetSimTask.Perform`, 545.7 ms frame | 520 |
+
+63 + 456 = 519 of the 520 ms run, so the run ends about when `Perform` ends. That rules out candidates 1, 3 (§10.2: `create`, second try) and 2 (the notice) for this reset. The step is NRaas's code after `InstantiateAtHome`: `DoSelectActor` when she was `Sim.ActiveActor`, `ClaimOwnership` of the bed, `ResetSkillModifiers`, `ResetRole`, `UpdateInterface`. She is in the active household; whether she was the selected Sim is not in the line. `DoSelectActor` fits the `ThumbnailManager` spike after big resets (§10.2) [inferred]. One sample: the 22 other resets have `tail` <= 11 ms. Proof needs one stamp around those calls.
+
+**SV 791 ms (`rtJob` 775): not seen.** Max 546 is the reset above; largest `rtJob` 267, key `0x06000000`. One 10 min run, so it is not gone. Second worst: `StuckWatchdog.CheckIdle` 477 ms (`rtLock` 312, `rtPlanWait` 157), our own task's route check, new in this table and not named further.
+
+### 12.5 `wildflower_drain` could not find the method: cause and fix
+
+`bp-wildflower-save-abort` failed like the 2026-10-19 A/B (docs/110 §13). The error named one member, `OnGrowWildflowersOnLot`. The decompiled method is `private static` on `Wildflower` itself, not nested and not renamed [verified]. `ReproHandlers.cs` asks for `Static | NonPublic`.
+
+**Cause.** ts3fixes' `SwapMethod` copies the hook's 40-byte header over the target, all but the name pointer [verified `Fixes.cs`]. The flags at `+0` are in it. `WildflowerTaskHook.GrowHook` is `public static`, so after the swap the method reads as public under its old name, and a `NonPublic` search skips it. That fits both failures: only the swapped method is missing, the two fields and `mCollected` are found, ts3fixes' own lookup has all flags and hooks it fine [inferred from the code; the agent has not run since]. The agent's other lookups were scanned by a script: `ReproHandlers.cs` was the only one that asks for a `Patch` target without `Public`, apart from `PatchHandlers.cs` `Run`, which asks with all flags.
+
+**Fix.** `st | BindingFlags.Public` on that lookup. A static target has no invoke check against the swapped class (`ReflectCall`'s issue is instance-only) [inferred].
+
+### 12.6 Does the repro prove the save claim?
+
+As written it did not:
+
+- **Hit by chance.** 9 of 12 natural fires place on the first try, and only a failing fire stays pending for its 20 ticks. A save at a fixed 20 s misses most runs; the entry called that inconclusive and the job could PASS without the guard running.
+- **Save read by hand.** The `expect` line said to reload and look; no job did.
+
+Now:
+
+| step | how | proves |
+|---|---|---|
+| Force the state | `wildflower_drain {save_pending: name}`: a task waits for a flower out of world on 2 ticks running, then saves as a new save at that moment | a save starts with a fire between tries, every run |
+| Guard ran | `until patches wildflower_saveaborts >= 1`, 240 s, else FAIL | the flag is read in time, the flower destroyed, I-247-18's order live |
+| Live state | new reply field `out_of_world` (uncollected, not in world, not in inventory) = 0 after the save | no flower left behind |
+| File | new repro `wildflower-save-check`, job `save: Wildflower-Scratch`: loads, `out_of_world` 0 at load and after 2 min, `scriptErrorsMax` 0 | the save holds no such flower |
+| Removed | same repro, `ourMods: false` | the save loads without ts3fixes |
+
+`save_pending` only fires on a flower the same count sees, so `out_of_world` cannot be blind: if `GetObjects` missed out-of-world flowers, the step would time out, not pass. Not proven: a flower reloaded by another route than `GetObjects`.
+
+### 12.7 Queue `wildflower-save.json` (not run)
+
+7 jobs, ~1 h 5 min game time [inferred from docs/170 and bundle-1105 rows], correctness only, `--no-smoke`, `--dry-run` parses 7 of 7:
+
+| job | what |
+|---|---|
+| `bp-wf-save-pending` | forced save, §12.6 |
+| `bp-wf-save-reload` | that save with our mods |
+| `bp-wf-save-removed` | that save, `ourMods: false` |
+| `bp-wf-matrix`, `ip-wf-matrix`, `sv-wf-matrix` | `save-matrix.ts --fixes shipped`, 9 cases + reload, as `bp-rel-matrix` |
+| `bp-wf-travel-france` | travel case, as `bp-rel-travel-france`: the guard reads `IsTravelling` |
+
+The switch-on proof is `logRequire` `settings on:.*kWildflowerTask`. ts3fixes comes from source, because `fixesPackage` is refused on matrix jobs and `hitchfix1` carries the test-only `kHitchCauseHooks`; the asi is `hitchfix1`. The matrix compares fixes on vs off, it does not switch `kWildflowerTask`: it shows saves stay good with it on and a natural drain in the spring save, not that a fire was pending in a matrix save. The other 5 trips stay in `release-validate.json`.
+
+**Default.** Stays ON until `wildflower-save` runs. The static case is verified code plus one inferred task order, and the natural run is clean. If `bp-wf-save-pending` ends with no `(save)` line or `bp-wf-save-reload` shows a flower, set `kWildflowerTask` default off. Worst case if the guard failed: one flower stored out of world, counting toward the 20 cap until its lifespan alarm.
