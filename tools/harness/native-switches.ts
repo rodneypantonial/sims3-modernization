@@ -13,7 +13,7 @@ export const counterSwitches: Record<string, number> = { kdexemptseen: 0x5D18, c
 // docs/164 §7: plandeadlineus / plandeadlineownus = [RouteAsync] PlanDeadlineMs / PlanDeadlineOwnMs in us (needs the ini value > 0 to install)
 // unseenfbus (v138, docs/202) = [UnseenFallback] DeadlineMs in us; unseenfbcms (v139, docs/202 §3.4) = SiteWaitMs in ms
 // p6warm (v131, docs/189 §16): [P6Waits] arm from the in-load loop (0 = the P6 switch, 1 = off, 2 = on); ladder loops set "$on:2:1"
-export const nativeValues: Record<string, number> = { unseenfbcms: 0x5394, unseenfbus: 0x5364, synccapus: 0x3164, fbjobcapus: 0x3550, plandeadlineus: 0x4248, plandeadlineownus: 0x424C, p6warm: 0x51BC };
+export const nativeValues: Record<string, number> = { unseenfbcms: 0x5394, unseenfbus: 0x5364, synccapus: 0x3164, fbjobcapus: 0x3550, plandeadlineus: 0x4248, plandeadlineownus: 0x424C, kdceilus: 0x5D28, p6warm: 0x51BC };
 // Switches that are their own ts3native export, not a Ts3nCounters field: native_set name -> export (gcgrow.cpp, docs/67 §35)
 export const nativeExports: Record<string, string> = { gcstreakat: 'ts3native_gc_streak_at' };
 

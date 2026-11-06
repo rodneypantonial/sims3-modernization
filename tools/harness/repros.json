@@ -26678,6 +26678,49 @@
     "expect": "3 trips out and back; diag: mem marks base, gc-before / gc-after x4, away x3, home x3, each with a diag: memsus answer; mem-report repeated marks lists gc-after #2..#4"
   },
   {
+    "id": "kd-exempt-seen-sync",
+    "bug": "player report 2026-11-07 (docs/197 §7): PlanDeadlineMs cuts a seen Sim's sync plan at 300 ms whatever the Sim",
+    "fix": "ts3native [RouteAsync] KdExemptSeen (kdexemptseen) on sync plans, KdSeenCeilMs (kdceilus) as the one cut, KD CEILING CUT line",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (selftest only, 2026-11-07): never run. sim_route_to plans in the agent's task, so it is a plan that is not the Sim's own; the job sets FallbackAsync=0 so no foreign job takes it and it stays on the sim thread. PlanDeadlineMs=50 forces the cut; kdceilus 100000 makes the ceiling fire on a long plan in on arms.",
+    "steps": [],
+    "expect": "no crash, 0 watchdog lines; off arms: pdHit grows, route deadline lines with IC Plan/NoStart or Foreign; on arms: kdExempt, kdWouldCut, kd exempt: would cut sync route lines, and KD CEILING CUT with the route and follower where a plan passes 100 ms",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "kdexemptseen": "$on",
+            "kdceilus": 100000
+          },
+          "waitS": 1,
+          "note": "arm, ceiling forced low"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "sim": "active",
+            "to": "far"
+          },
+          "waitS": 4,
+          "note": "fire: plan only, from the agent task"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10
+      },
+      "maxMinutes": 8
+    }
+  },
+  {
     "id": "kd-exempt-seen-gohere",
     "bug": "player report 2026-11-07 (docs/197 §7): KindDeadlines cuts a seen Sim's own job, so the selected Sim's Go Here fails as no path on a reachable spot (6 of 12 active no-paths followed a cut, inferred)",
     "fix": "ts3native [RouteAsync] KdExemptSeen (native switch kdexemptseen): no KindDeadlines cut for a Sim with UfWhy != 0; \"kd exempt: would cut\" logs each exempt job past its deadline",

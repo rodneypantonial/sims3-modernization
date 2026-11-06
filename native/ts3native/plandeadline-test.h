@@ -92,7 +92,7 @@ static void TestPlanDeadline() {
     static_assert(offsetof(Ts3nCounters, pdMode) == 0x4244 && offsetof(Ts3nCounters, pdSessions) == 0x4254 &&
                       offsetof(Ts3nCounters, pdLines) == 0x427C && offsetof(Ts3nCounters, fmMode) == 0x4280 &&
                       offsetof(Ts3nCounters, fmInval) == 0x4298 && offsetof(Ts3nCounters, fmServedUs) == 0x42C4 &&
-                      sizeof(Ts3nCounters) == 5962 * 4,
+                      sizeof(Ts3nCounters) == 5964 * 4,
                   "counters v99 layout after v98 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     assert(k.version == 912);
@@ -217,7 +217,7 @@ static void TestPlanDeadline() {
     //     exempt even as NoStart, once; nested in an open session it cannot be: a cut there counts pdCutSc
     {
         static_assert(offsetof(Ts3nCounters, pdExemptSc) == 0x52C0 && offsetof(Ts3nCounters, pdCutSc) == 0x52C4 &&
-                          offsetof(Ts3nCounters, pdSpare) == 0x52C8 && sizeof(Ts3nCounters) == 5962 * 4,
+                          offsetof(Ts3nCounters, pdSpare) == 0x52C8 && sizeof(Ts3nCounters) == 5964 * 4,
                       "counters v135 layout after v134 (docs/registry.md)");
         g_icPlanOrig = [](u8* o, DWORD) -> u8* {
             assert(t_pdNoCut && !PdPlanBegin() && !t_pd.open && !g_pdTid);
@@ -242,6 +242,53 @@ static void TestPlanDeadline() {
         PdPlanEnd(0);
         assert(k.pdCutSc == 1 && !t_pd.open);
         k.pdCutSc = 0, k.pdExemptSc = 0;
+    }
+    // 9c. docs/197 §7: a seen or unknown Sim's sync plan runs under the ceiling (no pd cap, no SyncCapMs, also where pd exempts it); unseen keeps both
+    {
+        static int mode;
+        g_icPlanOrig = [](u8* o, DWORD) -> u8* {
+            *(DWORD*)o = 1;
+            if (mode == 2) {
+                assert(!t_kdCeil && t_fbCapUs == 900000 && t_pd.open && !t_pd.ceil);
+                return o;
+            }
+            assert(t_pd.open && t_pd.ceil && !t_fbCapUs && t_pd.wouldUs == 2000);
+            if (mode == 1) Sleep(5);
+            if (mode == 3) t_pd.dl = 1, *(DWORD*)o = 16;
+            return o;
+        };
+        const LONG s0 = k.pdSessions[0], s1 = k.pdSessions[1], h0 = k.pdHit, hu0 = k.pdHitUs, l0 = k.pdLines, m0 = k.pdLateMaxUs, am = k.asyncMode, cap0 = k.fbCapUs, ex0 = k.kdExempt;
+        k.kdExMode = 1, k.kdCeilUs = 8000000, k.asyncMode = 1, k.fbCapUs = 900000;
+        mode = 0;
+        KdScopeSet(0x1234, 1);
+        assert(SyncIc(0, out, 0x1234, NULL, RFB_NOSTART, "nojob", NULL) == out && !t_kdCeil && !t_pd.open && t_kdSeen && !k.kdCeilCut);
+        KdScopeClear(0x1234);  // no answer: unknown = exempt
+        assert(SyncIc(0, out, 0x1234, NULL, RFB_NOSTART, "nojob", NULL) == out && !t_kdSeen && k.kdExempt == ex0 + 2);
+        mode = 1;
+        const LONG w0 = k.kdWouldCut;
+        KdScopeSet(0x1234, 1);
+        k.pdUs = 2000;
+        assert(SyncIc(0, out, 0x1234, NULL, RFB_FOREIGN, "nojob", NULL) == out && k.kdWouldCut == w0 + 1 && k.kdExemptMaxUs >= 2000);
+        mode = 3;  // the ceiling still cuts, loudly
+        assert(SyncIc(0, out, 0x1234, NULL, RFB_NOSTART, "nojob", NULL) == out && k.kdCeilCut == 1);
+        mode = 2;
+        KdScopeSet(0x1234, 2);
+        assert(SyncIc(0, out, 0x1234, NULL, RFB_NOSTART, "nojob", NULL) == out);
+        KdScopeSet(0x1235, 2);  // the plan ts3fixes runs, for a non-IC plan; another route's IC does not read it
+        assert(!KdSyncCeilUs(0) && KdSyncCeilUs(0x1234) == 8000000);
+        KdScopeClear(0x1234);  // not the pending route: stays
+        assert(!KdSyncCeilUs(0));
+        KdScopeSet(0x1235, 1);
+        assert(PdPlanBegin() && t_pd.ceil && t_pd.wouldUs == 2000 && t_pd.handle == 0x1235 && t_pd.dl - t_pd.t0 > g_qpf.QuadPart);
+        PdPlanEnd(1);
+        KdScopeClear(0x1235);
+        assert(!g_kdScopeH);
+        // a job the ceiling cuts: exempt jobs get it as their deadline; the loud record path is RfJobNote's
+        k.kdExMode = 0, k.kdCeilUs = 0, k.kdCeilCut = 0, k.kdWouldCut = 0, k.kdExemptMaxUs = 0, k.kdExempt = ex0;
+        k.asyncMode = am, k.fbCapUs = cap0;
+        k.pdSessions[0] = s0, k.pdSessions[1] = s1, k.pdHit = h0, k.pdHitUs = hu0, k.pdLines = l0, k.pdLateMaxUs = m0;
+        t_kdSeen = false;
+        g_icPlanOrig = PdtIc;
     }
     // 10. FailMemo on the sync Plan IC (ReplanDedupe's fakes): observe, then serve a failed repeat; a worker-side CallIc (no
     //     t_fmSync) never goes through it
@@ -382,6 +429,9 @@ static void TestPlanDeadline() {
         assert(KdJobBegin(&s) == 0 && t_kdExemptUs == 250000);
         s.kdScope = 1;
         assert(KdJobBegin(&s) == 0);
+        k.kdCeilUs = 10000000;
+        assert(KdJobBegin(&s) == 10000000 && t_kdExemptUs == 250000);  // the ceiling is the exempt job's deadline
+        k.kdCeilUs = 0;
         s.kdScope = 2;
         assert(KdJobBegin(&s) == 250000 && !t_kdExemptUs);
         s.kdScope = 0, s.uf = 1;
@@ -408,6 +458,12 @@ static void TestPlanDeadline() {
         assert(!rf[0]);
         RfAppend("routefail: x, route 25ABCDE0", rf, sizeof(rf));
         assert(!rf[0]);
+        t_kdKind = 1, t_kdExemptUs = 250000;
+        RfJobNote(&e, true, 12000000, sp, 10000000, 1);
+        assert(k.kdCeilCut == 1);
+        RfAppend("routefail: x, Plan async No, route 25ABCDEF", rf, sizeof(rf));
+        assert(strstr(rf, "cut (KdSeenCeilMs"));
+        k.kdCeilCut = 0, k.kdWouldCut = 1, k.kdExemptMaxUs = 300000;
         assert(k.kdWouldCut == 1 && k.kdExemptMaxUs == 300000 && k.kdExempt >= 4);
         k.kdExMode = 0;
         t_kdKind = 0, k.kdMode = 0, k.kdReady = 0;
