@@ -180,7 +180,7 @@ Files: `tools/harness/queues/golive-unseen-gate2-pace.json` (run first), `tools/
 | V3 | No teleport or pop | same, position every tick | one on-screen step > 12 m, not hidden and not parented (cars, rabbit holes, boats do not count) |
 | V4 | Camera really got there | same | never on screen: nothing checked |
 | V5 | Sims arriving on the active lot behave | `aut-unseen-arrive` BP + IP: 8 spawned Sims sent back onto the active lot x 3, every on-screen non-household Sim watched for 90 s (STRESS labelled, stands in for guests); `arrivalsMin` 3 | V1-V3 for each |
-| V6 | Visible Sims unchanged (hard: only invisible Sims may change; ±10% is the measurement band, not permission) | `gate2-report.ts`: searches per **seen** Sim-hour, on vs off, within ±10% pooled per world; `bp-gu2-crowd` (crowd in view, `offload-goal.md`) 0 crash / exception / stuck | **Already fails on 11-03 data, §11.4** |
+| V6 | Visible Sims unchanged (hard: only invisible Sims may change; ±10% is the measurement band, not permission) | `gate2-report.ts`: searches per **seen** Sim-hour, on vs off, within ±10% pooled per world; `bp-gu2-crowd` (crowd in view, `offload-goal.md`) 0 crash / exception / stuck | **Already fails on 11-03 data, §11.4; §11.8: what falls is no-pick retries, pushes are flat** |
 
 `focus_watch` samples in a game task and only moves the game camera; the window is never touched. `Test` runs twice a second, so these jobs are correctness only, never timing.
 
@@ -206,7 +206,7 @@ The limits (+1, +2, 0.75) are my judgement, not measured: adjust after the first
 - **Real GoHome runs fell far less** (`gohome_runs`, all Sims): BP 545 -> 446, -18%, and the orders disagree (-38%, +4%); IP 346 -> 339, -2% [measured]. BP pace78 18 min: -28% [measured]. So -38.5 / -14.7 overstates it.
 - **Sims are not visibly stuck out, as far as the data goes.** Samples with "Go Home" running: BP 7.5 -> 5.9%, IP 4.4 -> 5.0%. Trips (Visit, Eat Out, Meet Up): BP 10.5 -> 8.8%, IP 10.2 -> 7.5%. No interaction: BP 47.6 -> 52.8%, IP 68.9 -> 68.5% [measured, 16 samples per arm per world]. Both directions fall together: on BP the world moves a bit less. Stuck Sims 0.
 - **"Staying out" is not proven either way:** 11-03 recorded no location per Sim. The gap between an unseen Sim's searches grows from 1.35 to 2.09 sim hours on BP and 1.15 to 1.50 on IP, so a Sim done at a venue leaves ~0.4-0.7 sim hours later [inferred]. Unlikely to be noticed [inferred]; §11.3 measures it.
-- **Finding: seen Sims lost cadence too [measured].** Searches per seen Sim-hour, on vs off: t-ab BP -10%, IP -18%; 18 min pairs BP -38% (pace 78), -33% (pace 100); IP -28%, -20%. Seen Sims stay on the exact path, so §1's scope does not explain it. Unseen cadence falls with pacing (BP -23 / -40%, IP -11 / -22%); seen cadence does not clearly. Cause not known. Suspects [inferred]: searches share one manager, one search per iteration (docs/59 §1), so paced or waiting direct searches hold visible Sims back; or the classifier (`UfWhy` at the end of the search). This is the one 11-03 result R1 does not cover: on-lot Sims may react later.
+- **Finding: seen Sims lost cadence too [measured].** Searches per seen Sim-hour, on vs off: t-ab BP -10%, IP -18%; 18 min pairs BP -38% (pace 78), -33% (pace 100); IP -28%, -20%. Seen Sims stay on the exact path (on arm only: the off arm is mostly guard-skipped game searches, §11.8), so §1's scope does not explain it. Unseen cadence falls with pacing (BP -23 / -40%, IP -11 / -22%); seen cadence does not clearly. Cause not known. Suspects [inferred]: searches share one manager, one search per iteration (docs/59 §1), so paced or waiting direct searches hold visible Sims back; or the classifier (`UfWhy` at the end of the search). This is the one 11-03 result R1 does not cover: on-lot Sims may react later.
 - **All behaviour numbers so far are at ultra** (~11 sim minutes per real second). If the manager is the limit, cadence per Sim-hour is an ultra artefact and players at speed 1-2 never see it [inferred]. `*-gu2-fastspeed-ab` reads that at speed 2.
 
 Step 1 is `golive-unseen-gate2-pace.json` (audit O1 rescoped): pace 50 and 35, BP + IP, judged on seen cadence, not unseen. The pace that brings seen within ±10% goes into `ts3fixes.package.gate2`. Neither does: triage the cause before the main queue [one round, `throttles-park-rule.md`].
@@ -255,6 +255,51 @@ Open risk for default ON, not covered here: mods with `[AutShadow]`, issue #155 
 
 ### 11.7 Order and time
 
-Before any run: X1 (master asi), packages `gate2-gu50`, `gate2-gu35`, `gate2` (chosen pace), `gate2-rel` (as the release builds it), ts3agent from this branch merged, X3 + X4 for G3. ~1 agent build round, ~30 min.
+Before any run: pair built 2026-11-06 (§11.8), `gate2` holds pace 78 until the pace queue picks one; ts3agent from `feature/gate2-additions` merged; X3 + X4 for G3. ~1 agent build round, ~30 min.
 
 Game: pace 4 jobs ~1.4 h; main queue smoke + 29 jobs ~8.7 h: focus + arrive 4 (~1 h), fast speed 2 (~40 min), timing 4 (~1.3 h, quiet machine), cross-run 8 (~1.6 h, quiet), outcomes 4 (~2.1 h), crowd 1, save 6 (~1.6 h, audit O5: last, once). `stopQueueOnFail`: the cheap hard checks run first, so a failure ends it early. Read: `node tools/harness/gate2-report.ts golive-unseen-gate2-<date>`.
+
+### 11.8 V6 cause, queue counters, Audit cost, speed 1 (2026-11-06, static, no game run)
+
+**Pooled 11-03 data, 8 `--ab autunseen` jobs, rh pairs out, per seen Sim-hour, off -> on [measured]:**
+
+| World | Searches | Pushes | No-pick searches |
+|---|---|---|---|
+| BP | 0.671 -> 0.486 (-27.6%) | 0.310 -> 0.298 (-3.8%) | 0.359 -> 0.186 (-48.2%) |
+| IP | 0.827 -> 0.640 (-22.6%) | 0.356 -> 0.361 (+1.4%) | 0.471 -> 0.279 (-40.8%) |
+
+**So what fell is no-pick searches, not actions.** Seen Sims do the same number of things per hour; they re-ask less often after finding nothing. The V6 bar counts searches, so it reads a retry rate. Whether that is "visible Sims unchanged" is Rodney's call: the bar is left as he set it, `gate2-report.ts` prints pushes and no-pick beside it. Per job the push change scatters (BP -12..+20%, IP -3..+12%), so pushes are flat pooled, not per run.
+
+**Disproof attempts on "shared manager throughput":**
+
+| Suspect | Result | Tag |
+|---|---|---|
+| Static `sUpdateTimer` couples searches | Refuted. `Restart()` at each meta phase start, one search in the meta phase at a time (one manager, docs/59 §1.1), so an unseen search's charge cannot reach the next search | verified, `Autonomy.cs` |
+| Worker busy with direct searches, seen posts refused | Refuted. `autshadow_busy` 0 in all 8 jobs | measured |
+| Classifier or denominator moved | Refuted as the main cause. Seen Sim-hours differ by -15..+17% per job with no sign; pushes per seen Sim-hour stay flat on the same denominator | measured |
+| A seen search's own worker wait | Refuted as a direct cause. +2-3 ticks is ~0.06 s against a ~7 s gap between searches | inferred from measured rates |
+| Manager throughput | **Survives, not proven.** Total searches per second fall in every job: BP 10.9 -> 6.6, 11.0 -> 8.1, 10.6 -> 7.4, 9.4 -> 6.4; IP 10.9 -> 8.5, 11.8 -> 10.3, 10.2 -> 8.3, 11.6 -> 8.3 [measured]. No-pick per Sim-hour falls about the same in both classes (BP pace 100: seen -55%, unseen -45%) [measured]. `AutonomyManager` is the only shared piece left [verified]. But ticks per search (3.3 -> 4.2-6.2) is just it/s over searches/s, so it cannot show the queue is full: there was no independent search length in the 11-03 data | inferred |
+| **New: the arms differ for seen Sims** | The exact cost guard skips ~85-90% of searches in the off arm (BP pace 100: 4,517 skipped, 448 requests), so off-arm seen Sims mostly run the game's search. On arm: 515 of 539 seen searches post and wait. §11.4's "seen Sims stay on the exact path" holds only for the on arm. Seen no-pick share is 45-63% where the guard skips and 33-46% on the on arm; `gug-rh-ab`, both arms acting, 35-39%. Either retries thinning, or the exact path picks more often than the game | measured; which of the two is open |
+
+**Why searches run longer [inferred from measured counters + code]:** a direct search pays the worker wait (`LiveMeta` loop, Satb=2, up to `MaxWait` 3 ticks) and is then paced to vanilla's schedule, so it costs vanilla's slices plus the wait. Pacing was tuned against that total by percent. Forced yields per direct search 3.6-3.8 at pace 100, 1.5-2.3 at pace 78 [measured].
+
+**Added (ts3fixes counters 785-817, `AutonomyManager.Add` hook under `kAutLive`, all counters Mode 3 only):**
+
+- Enqueue-to-start wait by class in ticks: count, sum, bins <= 1 / 2-9 / 10-49 / 50-199 / 200+. Start = B13 entry, or the push for a search with no meta phase.
+- Search length by class, so `(lengths + searches) / iters` is the manager's busy share: the independent number the 11-03 data lacked. Queue depth (high + low) at each search end and the share with both queues empty.
+- Worker wait by class, seen searches by path with their no-picks, household searches / pushes / Sim-hours.
+
+`gate2-report.ts` prints all of it as `log` rows. Read: busy share near 100% and queues rarely empty on both arms = manager saturated, the hypothesis holds. Busy share well under 100% = refuted, look at the seen path.
+
+**Candidate fixes, switches off, test runs only, no tunable:**
+
+- `autseengame`: with `autunseen` on, a seen actor runs the game's own search: no post, no worker wait. Most literal reading of V6; exact go-live nets ~0 (§11.5), so it gives up little [inferred].
+- `autunseenpacecredit`: ticks a direct search waited count as vanilla slices (1 ms each, >= 1 ms by Y2) and pay the pacing charge first, so waited + paced equals vanilla's schedule without a tuned percent. Built for pace 100 (`gate2-gu100`). Logic in `AutLiveCore.Pace` (selftest `tools/selftest/autlive`).
+
+Pace queue additions, read each by naming it (`gate2-report.ts <tag>-bp-gu2p-seengame`): `*-gu2p-seengame-ab` (`--ab autseengame`, `autunseen` on in both arms: exact vs game for seen Sims, nothing else changes) and `*-gu2p-credit-ab` (`--ab autunseen` with both switches). Prediction if the hypothesis holds: total searches per second and seen no-pick come back in the credit pair; `seengame` alone moves little. The pace 50 / 35 jobs are also a test of it: seen cadence must follow unseen's.
+
+**Speed 1:** repro `aut-unseen-normal-speed`, `*-gu2p-speed1-ab` (pace queue) and `*-gu2-speed1-ab` (main queue), 30 min, slice 3 min. All earlier data is ultra, speed 2 is in `*-gu2-fastspeed-ab`. At normal speed the same Sim-hours take ~11x longer, so few seen searches per arm: pool per world, expect wide bands [inferred].
+
+**`Audit=50` cost [measured, 11-03]:** no arm needed. ts3native already times the audit slice of the cut (`cutAuditUs`, sim thread): **0.04-0.07 ms/s** on the on arm over all 8 jobs (0.004-0.024 on the off arm, where cuts are rarer). Bounded by design at 1,024 rows every 50th cut. `gate2-report.ts` now has a bar, <= 0.5 ms/s (my judgement) per world. Not covered: cache effects of the refreshes, too small to resolve in any A/B [inferred]. `ListAudit` and `VerifyEvery` are separate knobs, not part of this number.
+
+**Pair (`feature/gate2-additions` e87c9498, ts3native 0.36.169):** `ts3native.asi.gate2`; packages `gate2` (default tuning, pace 78 until the pace queue picks), `gate2-gu50`, `gate2-gu35`, `gate2-gu100`, `gate2-rel`; `game-copy/ts3agent.package.gate2`. `gate2-rel` is **`kAutLive=False`**: since O6 the default package carries the hooks, and the G3 jobs' note says release state = no hook, no worker. The next release built from master would carry them unless the default changes. Before any run: cycle.ts builds ts3agent and ts3fixes from the checkout it runs in, so merge this branch first: without it the agent has no `fixed_work` and no 785-817 names [inferred from the queue.ts header, cycle.ts not read].
