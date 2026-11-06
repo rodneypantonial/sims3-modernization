@@ -285,11 +285,13 @@ The realistic range straddles the ~30 ms/s rule. It rests on the same offline-to
 
 ### 8.5 Go / stop for the full compiler (P1-P3)
 
-**Conditional GO for P1**, gated in this order:
+**Changed 2026-11-06 (Rodney R2):** the compiler is measured statically: coverage plus correctness gates. Gains are small per step and add up, so no ms/s bar stops the lane. The ms/s stop rules here (the ~30 ms/s rule, "under ~3 ms/s: stop" in point 2) are removed; §7.6's verdict is kept as history.
+
+**GO for P1** (was conditional), in this order:
 
 1. Quiet-machine rerun of the four arms: **done** (§8.3): stock -> fast + compiler -15.9%, with inlining -18.0%: at the bar, not above it. The offline case alone does not carry P1.
-2. `mintcall-verify` passes (0 mismatches in game, BP / IP / SV), then `mintcall-ab` shows the fast path saving **at least ~5 ms/s** Mono time on BP and IP. **Under ~3 ms/s: STOP** the compiler too, since its projection uses the same scaling.
-3. P1 scope then: lazily built frames for compiled-to-compiled calls (records and `MonoInvocation` written only when an exception, a yield or a native transition needs them: the real "direct call"), Sims3Gameplay accessor coverage measured on a world image (docs/123 M3, so the game's accessors can run offline), inlining tier 2 (null-checked `ldfld` on any base with an exit before any write, value-type `this` through `call`). P2 / P3 (register allocation, wider templates) only after P1's in-game number.
+2. `mintcall-verify` passes (0 mismatches in game, BP / IP / SV). Report static numbers per step: methods and IL compiled, exits, instructions per opcode against the interpreter, coverage weighted by call counts. Correctness gates stay: verify mode, IL-hash guard, corpus, crash runs.
+3. P1 scope then: lazily built frames for compiled-to-compiled calls (records and `MonoInvocation` written only when an exception, a yield or a native transition needs them: the real "direct call"), Sims3Gameplay accessor coverage measured on a world image (docs/123 M3, so the game's accessors can run offline), inlining tier 2 (null-checked `ldfld` on any base with an exit before any write, value-type `this` through `call`). P2 / P3 (register allocation, wider templates) only after P1's correctness gates pass.
 
 Commands (monohost, `native/monohost/out`): stock `MONOHOST_JIT=on`; fast path `MONOHOST_MINTCALL=fast MONOHOST_JIT=on`; inlining adds `MONOHOST_JITINLINE=1`; verify replaces `on` with `verify`; `MONOHOST_JITREPS=9`; each run: `monohost.exe <repo>\game-copy\monohost\TS3W.exe <repo>\game-copy\assemblies selftest <repo>\game-copy\monohost\hostdata.txt`.
 

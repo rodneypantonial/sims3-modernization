@@ -145,11 +145,20 @@ Build `game-copy/ts3fixes.package.unseen4` (`--on kAutLive`, = unseen3 + this se
 - Mono gain on arm: saved 11.9 - cost 1.8 = **net 10.1 ms/s** (guard counters over 427 s on-arm time; the saved side uses the guard's vanilla-rate model) [inferred from measured counters]. Whole-load go-live estimate: net 13.4 ms/s, worker adds 3.2 ms/s to the sim.
 - Hitches off / on (timing invalid, no verdict): >=300 ms 11.5 / 25.3 per 10 min, >=1000 ms 0 / 0, max 683 / 613 ms, p99 113 / 126 ms, 54.3 / 51.2 it/s. On-arm causes: locomotion, steering obstacle query, ScriptProxy WorldLot/Sim, sync Route_PlanFromPoint, gate 12. None is named as autonomy [measured].
 - Monday: ship opt-in as planned with `autunseenrh` on (the tested state) [measured: push gap closed, 0 exc/crash]. The cadence and GoHome bars are open known issues for an opt-in feature, not a blocker [inferred]. Before the default-on decision: a corrected rhoff Dry run, a pace-100 + rh-on G8 pair, and a valid-noise timing pair.
-- **rh Dry reading (2026-11-06, `golive-unseen-gate-2026-11-03-ip-gug-dry-rhoff`, IP 10 min, `autunseenrh` off verified in the job log, ts3native build c5a27832) [measured]:** 99,924 pairs compared; counter 686 (worker pass, game fail, worker score 0) = 7,175. The last per-definition `defcmp` rows (99,047 pairs) sum worker-pass/game-fail to 7,135, so counter 673 is about 7,2xx at the end (not logged as a counter row; rescaled, 7,198): 686 is within 1% of 673. By definition the rabbit-hole pairs are 6,926 of the 7,135 (restaurant 2,228, city hall 1,573, hospital 1,555, shop 1,565, show 5), `wfgp` 0 on every definition. **Reading 1 (compare artefact): the worker's score is 0 on the pairs the game fails, `BestScores` drops both.** Timing for the job is void (noise high, others 19%) but the compare does not depend on timing. Consequence per "How to settle": `autunseenrh` is not needed for correctness; the IP `ShopInRabbitHole` push drop sits elsewhere (cadence, §8). Decision on turning `kAutUnseenRabbitHoleGame` off is Rodney's (rh on vs off cadence was -1.8% pooled in the gate, so keeping it costs nothing measurable).
+- **rh Dry reading (2026-11-06, `golive-unseen-gate-2026-11-03-ip-gug-dry-rhoff`, IP 10 min, `autunseenrh` off verified in the job log, ts3native build c5a27832) [measured]:** 99,924 pairs compared; counter 686 (worker pass, game fail, worker score 0) = 7,175. The last per-definition `defcmp` rows (99,047 pairs) sum worker-pass/game-fail to 7,135, so counter 673 is about 7,2xx at the end (not logged as a counter row; rescaled, 7,198): 686 is within 1% of 673. By definition the rabbit-hole pairs are 6,926 of the 7,135 (restaurant 2,228, city hall 1,573, hospital 1,555, shop 1,565, show 5), `wfgp` 0 on every definition. **Reading 1 (compare artefact): the worker's score is 0 on the pairs the game fails, `BestScores` drops both.** Timing for the job is void (noise high, others 19%) but the compare does not depend on timing. Consequence per "How to settle": `autunseenrh` is not needed for correctness; the IP `ShopInRabbitHole` push drop sits elsewhere (cadence, §8). Rodney 2026-11-06: `kAutUnseenRabbitHoleGame` stays on unless off shows a real benefit or gain (rh on vs off cadence was -1.8% pooled in the gate, so keeping it costs nothing measurable).
 
 ## 11. Gate 2: default-ON gate by what a player can see (Rodney 2026-11-06, R1 + R3; queues built, not run)
 
 **Decisions.** R1: behaviour bars for unseen Sims are relaxed: a change is fine if it does not show when the player focuses on that Sim (snap-back) or is not visible at all. The §5 bars (pushes and cadence ±5%, GoHome ±10%) no longer gate. R3: `autunseen` goes default ON if it shows better performance and this gate passes. Replaces the 11-03 verdict (`docs/data/results/2026-11-03-queue-golive-unseen-gate.md`: FAIL on those bars). The "docs/222 §11 (a)-(e)" notes in the old `golive-unseen-gate.json` (unmerged, `feature/golive-unseen-default-on`) named a section that was never written; this is not it.
+
+**Rodney's answers 2026-11-06.** These override anything below that reads softer:
+
+- **G1:** modelled gains count (the saved side of `autunseen`'s net may be the guard's model). G2 and G3 must still agree.
+- **V6 is hard:** visible Sims' behaviour stays the same; only invisible Sims may change. ±10% is the measurement band, not permission to change what a visible Sim does.
+- **V1:** the idle limit is fixed at 240 sim minutes.
+- **`Audit=50` stays on for players,** but its cost must be measured and shown light. Not measured yet: the gate queues run it on in both arms, so they cannot show it (needs its own arm, a gate 2 addition).
+- **`autunseenrh` stays on** unless off shows a real benefit or gain. The Dry reading in §10.1 shows no benefit, so it stays on.
+- **`autunseen` goes default ON if gate 2 passes.**
 
 Files: `tools/harness/queues/golive-unseen-gate2-pace.json` (run first), `tools/harness/queues/golive-unseen-gate2.json`, `tools/harness/gate2-report.ts` (bars from run data, `--self-check`), ts3agent `focus_watch` / `focus_result` / `focus_summary` (`FocusHandlers.cs`, rules in `FocusRules.cs`, selftest `tools/selftest/focusrules`), repros `aut-unseen-focus`, `aut-unseen-arrive`, `aut-unseen-player-speed`. All UNVERIFIED: compiled and self-tested, never run in game.
 
@@ -166,12 +175,12 @@ Files: `tools/harness/queues/golive-unseen-gate2-pace.json` (run first), `tools/
 
 | # | Player sees | Check | Throws when |
 |---|---|---|---|
-| V1 | Focused or followed Sim does something plausible | `aut-unseen-focus` BP + IP: camera away 60 s, `focus_watch` puts the camera on the Sim of the last direct pick and follows it for 30 s at normal speed (a player's map click and pan), 6 firings; state before / after in `-repro.jsonl`; `focus_summary` needs >= 4 Sims judged | no action, not routing, for > 240 sim minutes [limit inferred: read `max_idle_sim_min` of the first run, then fix it]; needs: hunger or energy <= -95; routing or held without moving for 60 s |
+| V1 | Focused or followed Sim does something plausible | `aut-unseen-focus` BP + IP: camera away 60 s, `focus_watch` puts the camera on the Sim of the last direct pick and follows it for 30 s at normal speed (a player's map click and pan), 6 firings; state before / after in `-repro.jsonl`; `focus_summary` needs >= 4 Sims judged | no action, not routing, for > 240 sim minutes (fixed, Rodney 2026-11-06); needs: hunger or energy <= -95; routing or held without moving for 60 s |
 | V2 | Snap-back in time | same | 3 s after first on screen: still in a relaxed hold, or a queued autonomous pick fails a live `Test` (FlipCheck must have cancelled it; it runs ~every 0.1 s, §3) |
 | V3 | No teleport or pop | same, position every tick | one on-screen step > 12 m, not hidden and not parented (cars, rabbit holes, boats do not count) |
 | V4 | Camera really got there | same | never on screen: nothing checked |
 | V5 | Sims arriving on the active lot behave | `aut-unseen-arrive` BP + IP: 8 spawned Sims sent back onto the active lot x 3, every on-screen non-household Sim watched for 90 s (STRESS labelled, stands in for guests); `arrivalsMin` 3 | V1-V3 for each |
-| V6 | Visible Sims unchanged | `gate2-report.ts`: searches per **seen** Sim-hour, on vs off, within ±10% pooled per world; `bp-gu2-crowd` (crowd in view, `offload-goal.md`) 0 crash / exception / stuck | **Already fails on 11-03 data, §11.4** |
+| V6 | Visible Sims unchanged (hard: only invisible Sims may change; ±10% is the measurement band, not permission) | `gate2-report.ts`: searches per **seen** Sim-hour, on vs off, within ±10% pooled per world; `bp-gu2-crowd` (crowd in view, `offload-goal.md`) 0 crash / exception / stuck | **Already fails on 11-03 data, §11.4** |
 
 `focus_watch` samples in a game task and only moves the game camera; the window is never touched. `Test` runs twice a second, so these jobs are correctness only, never timing.
 
@@ -208,7 +217,7 @@ The measure stays ms/s per arm, not hitches or it/s; hitches are a no-regression
 
 | Bar | Pass when | 11-03 |
 |---|---|---|
-| G1 net | `autunseen` saved - cost >= 3 ms/s in **every** run, both orders, BP and IP (`*-gu2-t-ab`, `-onfirst`, 18 min) | BP 6.0 / 5.5, IP 10.3 / 10.2 [measured counters; saved side is the guard's model] |
+| G1 net | `autunseen` saved - cost >= 3 ms/s in **every** run, both orders, BP and IP (`*-gu2-t-ab`, `-onfirst`, 18 min) | BP 6.0 / 5.5, IP 10.3 / 10.2 [measured counters; saved side is the guard's model, which counts (Rodney 2026-11-06)] |
 | G2 no contradiction | pooled Threaded ms/iter not up > 2% per world; with X3, TaskObjects and script read beside it | BP -7.0%, IP -5.5% |
 | G3 whole stack | full stack beats the release state by >= 3 ms/s, both worlds (`*-gu2-x-*`, cross-run ABBA). Read by hand with X3 + X4 | Never measured |
 | Hitches | not worse (`hitch-ab.ts`, AGENTS.md clear-regression rule) | IP pass, BP borderline |
@@ -227,20 +236,20 @@ Default ON needs every row of §11.1, V1-V6, the §11.3 bars, G1, G2, G3. Off-th
 
 | Where | Today | Default-ON release |
 |---|---|---|
-| `tools/setup/build-fixes.ts` | `kAutLive` False, `kAutShadow` False | True, True. Adds one interpreter frame under every meta B14 (docs/130 §11): counted by G3 |
+| `tools/setup/build-fixes.ts` | `kAutLive` True (O6, merged 2026-11-06), `kAutShadow` False | True, True. `kAutLive` adds one interpreter frame under every meta B14 (docs/130 §11): counted by G3 |
 | `tools/setup/build-fixes.ts:71` | `kAutUnseenPacePct` 78 | the pace chosen in §11.4 |
-| `mods/ts3fixes/src/Fixes.cs` `ShortcutOn` | `autlive`, `autunseen` return false, "test runs only" | read tunables; add `kAutUnseen` to `Instantiator.cs` and build-fixes; every new switch default stays off in source |
+| `mods/ts3fixes/src/Fixes.cs` `ShortcutOn` | `autlive`, `autunseen` on only by `[AutShadow] Unseen=1` (O6) or a test run | read tunables; add `kAutUnseen` to `Instantiator.cs` and build-fixes; every new switch default stays off in source |
 | `mods/ts3fixes/src/Instantiator.cs` | `kAutLive` comment "test packages only" | correct the comment |
 | `native/ts3native/ts3native.ini` `[RouteSnap]` | Enabled=0 Count=0 AuditEvery=20 | Enabled=1 Count=1 AuditEvery=0 |
 | `[MonoThread]` | Enabled=0 Mode=0 GcLock=0 FrameTls=0 | Enabled=1 Mode=1 GcLock=1 FrameTls=1 ArenaFix=1 N2mPrivate=1 LazyGate=1 LazyEarly=1 |
 | `[AutShadow]` | Enabled=0 Mode=0 Sample=4 | Enabled=1 Mode=3 Sample=1 Satb=2 ColdIc=1 CutLean=2 TierMs=1500 RowHot=200 RunSkip=1 KeepPartial=1 TierReqLots=1 FreshEvery=0 PreLearn=0 WindowWaitUs=0, TopN=10 Bands=3 Margin=0 MaxWait=3 VerifyEvery=50 Dry=0 |
-| `[AutShadow]` test values | gate runs Audit=50 DumpOnMismatch=1 | Rodney: keep Audit=50 as tested; DumpOnMismatch=0 for players (dump only, verify with a load) |
+| `[AutShadow]` test values | gate runs Audit=50 DumpOnMismatch=1 | Rodney: Audit=50 stays on for players, its cost measured and shown light; DumpOnMismatch=0 for players (dump only, verify with a load) |
 | `.github/workflows/build.yml:64` | refuses Enabled=1 outside its list | add `[RouteSnap]`, `[MonoThread]`, `[AutShadow]`, else the release build fails |
 | `docs/PLAYERS.md:132, :153`, `CHANGELOG.md` | "stay off", Tiny UI line | how to turn it off, what it changes, known issues |
 | EA 1.69 | Mono addresses are Steam 1.67 | exe gate must leave all of it off (`steam-only.md`); check once on the laptop |
 | Gate ini only, do not ship | `HitchAttr.Enabled`, `RouteSnap.Count` audit runs | `HitchAttr` stays as release |
 
-Guards ship on: `kAutLiveGuard`, `kAutUnseenRabbitHoleGame` (already True; O8 may turn rh off), `kAutUnseenPace`, G-M1..G-M6 and exe gates (always on with the stack). `[UnseenRoute]` / `unseenroute` is not part of this gate.
+Guards ship on: `kAutLiveGuard`, `kAutUnseenRabbitHoleGame` (already True; stays on unless off shows a real benefit or gain), `kAutUnseenPace`, G-M1..G-M6 and exe gates (always on with the stack). `[UnseenRoute]` / `unseenroute` is not part of this gate.
 
 Open risk for default ON, not covered here: mods with `[AutShadow]`, issue #155 (heavily modded old save), O10 Tiny UI, O12 big save (last by rule). Default ON reaches every player; Dalexlol's save (`big-saves-first.md`) should run the release candidate first.
 

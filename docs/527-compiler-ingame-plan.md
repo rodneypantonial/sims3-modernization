@@ -15,11 +15,13 @@ Status: plan, 2026-11-02. Nothing here is built; every claim is tagged. Round 10
   `Groups` (template mask), `List` (test override of the built-in list). A runtime byte in the counter block for `--ab`.
 - **Verify in game** = the host's per-call verify (docs/207 §7.2, §11) sampled by `VerifyEvery`, sim thread only, with a
   mismatch counter; the first mismatch of a method unpatches that method and logs it. Pass rule as `mintcall-verify`'s.
-- **A/B** = `jit-ab.json` shaped as `mintcall-ab.json`, judged by `tools/harness/arm-ms.ts` summed sim-thread ms/s per arm
-  (script is the column the compiler moves), hitches as a no-regression guard only.
+- **A/B** = `jit-ab.json` shaped as `mintcall-ab.json`, read with `tools/harness/arm-ms.ts` summed sim-thread ms/s per arm
+  (script is the column the compiler moves), hitches as a no-regression guard only. No ms/s bar (below).
 - **Expectation:** with today's templates the list that passes docs/207 §16's rule is 10 methods, 26 ms/s of self time;
   the in-game number will be small until §16.3's template order (`call`, `ldfld.vt`, `callvirt`) is worked through. The
-  A/B is still the first real number and the gate for the rest of the lane (docs/207 §8.5).
+  A/B is the first real number, not a gate.
+- **Measure (Rodney R2, 2026-11-06):** the compiler is measured statically: coverage (methods and IL compiled, exits,
+  instructions per opcode, coverage weighted by call counts) plus correctness gates. Gains add up; no ms/s stop rules.
 
 ## 1. One hook, two clients [verified: ilpatch.cpp, monohost-jit.cpp:132-154]
 
@@ -107,9 +109,9 @@ hook.
 Queue `tools/harness/queues/jit-ab.json`, after `jit-verify` passed: BP, IP, SV off-first and on-first, 10 min, `--ab
 jit` with 2-min slices, a declared 4-min smoke job first, quiet machine, `[AutShadow]` arm stated per job (docs/223 §4
 point 4). Read with `node tools/harness/arm-ms.ts jit-ab`: mean sim-thread ms/s per arm of script, route, animPose,
-locomotion and their sum, then on minus off; script is the number. `hitch-ab.ts` as the no-regression guard. Gate
-(docs/207 §8.5 scaled to the list above): the first A/B is a measurement, not a go / stop; the lane's go / stop stays
-docs/207 §8.5 point 2's bar (≥ 5 ms/s script on BP and IP) applied once the `call` and `ldfld.vt` rows of §16.3 compile.
+locomotion and their sum, then on minus off; script is the number. `hitch-ab.ts` as the no-regression guard. Every A/B
+is a measurement, not a go / stop: the ≥ 5 ms/s script bar that stood here was removed 2026-11-06 (Rodney R2, docs/207
+§8.5). The lane stops only on a failed correctness gate.
 
 ## 6. Steps and gates
 

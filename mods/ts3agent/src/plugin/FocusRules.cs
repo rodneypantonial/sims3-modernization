@@ -11,7 +11,7 @@ namespace Ts3Agent
         {
             public double SnapS = 3;          // real seconds from first on screen to exact state: hold over, queued picks pass Test
             public double MaxStepM = 12;      // one sample step; walking + a 1 s hitch stays under it, a placement of a Sim usually does not
-            public double IdleSimMin = 240;   // sim minutes on screen with nothing to do [inferred, calibrate on the off arm's first run]
+            public double IdleSimMin = 240;   // sim minutes on screen with nothing to do (fixed, Rodney 2026-11-06, docs/222 §11)
             public double StuckS = 60;        // real seconds routing or held without moving
             public double StarveMotive = -95; // hunger or energy at the end of the watch
         }

@@ -54163,7 +54163,7 @@
     "bug": "none (docs/222 §11, gate2): what a player sees when the camera lands on an unseen Sim",
     "fix": "ts3fixes autunseen snap-back (AutLive.cs FlipCheck, docs/222 §3)",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (2026-11-06, never run). Natural play: camera away, then onto one Sim and following it at normal speed, as a map view click. World-neutral: gate2 runs it on BP and IP. The far corner coordinates are aut-unseen-snapback's guess. A wrong outcome is a thrown focus_result, reason in the step error. Reads state before / after into -repro.jsonl. idleSimMin 240 is inferred: read max_idle_sim_min of the first run.",
+    "note": "UNVERIFIED (2026-11-06, never run). Natural play: camera away, then onto one Sim and following it at normal speed, as a map view click. World-neutral: gate2 runs it on BP and IP. The far corner coordinates are aut-unseen-snapback's guess. A wrong outcome is a thrown focus_result, reason in the step error. Reads state before / after into -repro.jsonl. idleSimMin 240 is fixed (Rodney 2026-11-06, docs/222 §11).",
     "steps": [
       {
         "cmd": "autopilot",
