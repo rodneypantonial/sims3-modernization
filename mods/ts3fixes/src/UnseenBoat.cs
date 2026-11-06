@@ -27,6 +27,17 @@ namespace Ts3Fixes
     {
         const float kUbBoatRadiusM = 6f;
 
+        // docs/247 §11.3: the Sim's last refusal owns the boat replans of that trip. Runs with unseenboat and boatreplanlog on; agent unseenboat_ms
+        static readonly System.Collections.Generic.Dictionary<ulong, string> sUbLastWhy = new System.Collections.Generic.Dictionary<ulong, string>();
+        static readonly UbReasonMs sUbMs = new UbReasonMs();
+        static void UbBookReplan(ulong sim, uint ms)
+        {
+            string why;
+            sUbLastWhy.TryGetValue(sim, out why);
+            sUbMs.Add(why, ms);
+            AppDomain.CurrentDomain.SetData("ts3fixes.unseenboat.ms", sUbMs.Lines());
+        }
+
         public partial class RouteBackoffHook
         {
             // ReplanFromPointAsync: the replan after a get-in, the one docs/247 measured. Counted with the switch on or off, so the share
@@ -44,7 +55,7 @@ namespace Ts3Fixes
                     if (prev == null || prev.GetType().Name != "GetInBoatRouteAction") return;  // internal class
                     int[] c = PatchCounters();
                     c[836]++;
-                    c[UbCore.Unseen(UfWhy(sim)) && UfPosUnseen(boat.Position, kUbBoatRadiusM) ? 838 : 837]++;
+                    c[UbCore.ReplanUnseen(UfWhy(sim), UfPosUnseen(boat.Position, kUbBoatRadiusM)) ? 838 : 837]++;
                 }
                 catch (Exception) { }
             }
@@ -54,6 +65,7 @@ namespace Ts3Fixes
             {
                 if (sStuckIn || sInOwnCheck || sInRoutableCheck || sUfInLeg || Simulator.CurrentTask != sim.ObjectId) return;  // UfPlanBody's rule
                 if (!GetOption2(Sims3.SimIFace.Route.RouteOption2.EnablePlanningAsBoat) || UfCarOrBoat(true)) return;
+                sUbLastWhy.Remove(sim.ObjectId.Value);  // a new trip: the last refusal no longer owns the next boat replan
                 int[] c = PatchCounters();
                 Vector3 dest = GetApproximateOriginalDestination(), start = sim.Position;
                 if (dest == Vector3.Origin || dest == Vector3.Invalid || !UbCore.FarEnough((dest - start).Length())) return;
@@ -86,9 +98,9 @@ namespace Ts3Fixes
             // null = go on; else the refusal, counted
             string UbGate(Sim sim, int trip, Lot goal, Vector3 dest, Vector3 start, ref Vector3 place, int[] c, out string caller)
             {
-                bool follows = UbFollows(out caller), startOut = UfOutdoorGround(start);
-                // indoors counts as in D's relaxed rule: its lot may not lock the Sim in (below). Outdoors off the ground = swimming or raised
-                if (!startOut && World.GetRoomId(start) == 0) return UbNo(c, 841, "start swimming or raised");
+                bool follows = UbFollows(out caller), startOut = World.GetRoomId(start) == 0;
+                // indoors counts as in D's relaxed rule: its lot may not lock the Sim in (below). The start height is not used: the Sim is placed elsewhere
+                if (sim.Posture != null && UbCore.WaterPosture(sim.Posture.GetType().Name)) return UbNo(c, 841, "start swimming");
                 if (GetOption2(Sims3.SimIFace.Route.RouteOption2.EndAsBoat) || GetOption2(Sims3.SimIFace.Route.RouteOption2.DestinationMustBeInDeepWater)) return UbNo(c, 841, "ends on the water");
                 if (!follows) return UbNo(c, 841, "caller " + (caller ?? "?"));
                 if (!MayYield()) return UbNo(c, 841, "no yield");
@@ -140,9 +152,17 @@ namespace Ts3Fixes
                 if (home != null) return home.SimFollowers == null || home.SimFollowers.Count == 0;
                 GoToLot lot = cur as GoToLot;
                 if (lot != null) return lot.Followers == null || lot.Followers.Count == 0;
+                VisitLot visit2 = cur as VisitLot;
+                if (visit2 != null)
+                {
+                    System.Collections.Generic.List<Sim> f = sUbVisitLotFollowers != null ? sUbVisitLotFollowers.GetValue(visit2) as System.Collections.Generic.List<Sim> : null;
+                    return sUbVisitLotFollowers != null && (f == null || f.Count == 0);  // field gone: exact
+                }
                 Sims3.Gameplay.Abstracts.RabbitHole.IRabbitHoleFollowers hole = cur as Sims3.Gameplay.Abstracts.RabbitHole.IRabbitHoleFollowers;
                 return hole == null || hole.SimFollowers == null || hole.SimFollowers.Count == 0;
             }
+
+            static readonly System.Reflection.FieldInfo sUbVisitLotFollowers = typeof(VisitLot).GetField("mFollowers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
 
             // first kUbSamples refusals per reason, as text (AppDomain ts3fixes.unseenboat.log, agent unseenboat_log). Only runs with the switch on
             const int kUbSamples = 20, kUbSampleLines = 240;
@@ -151,6 +171,8 @@ namespace Ts3Fixes
             {
                 try
                 {
+                    if (sUbLastWhy.Count >= 512) sUbLastWhy.Clear();
+                    sUbLastWhy[sim.ObjectId.Value] = why;
                     System.Collections.Generic.List<object> log = AppDomain.CurrentDomain.GetData("ts3fixes.unseenboat.log") as System.Collections.Generic.List<object>;
                     if (log == null) { log = new System.Collections.Generic.List<object>(); AppDomain.CurrentDomain.SetData("ts3fixes.unseenboat.log", log); }
                     int n;

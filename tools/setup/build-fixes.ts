@@ -71,7 +71,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAutUnseenPacePct value="78" />
     <kSafeSpotReuse value="False" />
     <kWildflowerProbe value="False" />
-    <kWildflowerTask value="False" />
+    <kWildflowerTask value="True" />
     <kCaneEarlyOut value="False" />
     <kTooltipThrottle value="False" />
     <kDoorMirror value="False" />

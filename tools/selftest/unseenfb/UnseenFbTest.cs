@@ -240,9 +240,28 @@ static class UnseenFbTest
         Check(UbCore.Follows(new[] { ubRun, "x" }) && UbCore.Follows(new[] { ubLot + "PlanToLotEx", "Sims3.Gameplay.Core.GoToCommunityLot.Run" })
             && UbCore.Follows(new[] { "Sims3.Gameplay.Abstracts.RabbitHole.RouteOutside" }), "boat: lot trips and rabbit holes follow their route");
         Check(UbCore.Follows(new[] { ubLot + "RouteToDoor", ubLot + "RouteToDoor", ubLot + "RouteToFrontDoor", ubRun }) && UbCore.Follows(new[] { ubLot + "PlanRouteIntoLot", "Ts3Fixes.Fixes+GoHomeHook.Run" }), "boat: a trip through the Lot helpers");
+        // docs/247 §11.3 live stack shapes: a hooked Run has its stub between the Lot helper and the hook
+        Check(UbCore.Follows(new[] { ubLot + "PlanRouteIntoLot", "Sims3.Gameplay.Core.GoHome.RunOrig", "Ts3Fixes.Fixes+GoHomeHook.Run" }), "boat: Go Home through the hook's stub");
+        Check(UbCore.Follows(new[] { "Sims3.Gameplay.Objects.LynMods.StudentUnionLibrary.VisitCommunityLotLabLecture.RunOrig", "Ts3Fixes.Fixes+VclSubHook0.Run" })
+            && UbCore.Follows(new[] { ubLot + "PlanToLotEx", "Sims3.Gameplay.Core.GoToLot.RunOrig", "Ts3Fixes.Fixes+GoToLotHook.Run" })
+            && UbCore.Follows(new[] { ubLot + "PlanToLotEx", "Sims3.Gameplay.Core.GoToCommunityLot.RunOrig", "Ts3Fixes.Fixes+GoToCommunityLotHook.Run" })
+            && UbCore.Follows(new[] { ubLot + "PlanToLotEx", "Sims3.Gameplay.Core.VisitCommunityLot.RunOrig", "Ts3Fixes.Fixes+VisitCommunityLotHook.Run" }), "boat: lot visits through their stubs");
+        Check(UbCore.Follows(new[] { ubLot + "PlanToMailbox", ubLot + "RouteToMailbox", "Sims3.Gameplay.Core.VisitLot.RunOrig", "Ts3Fixes.Fixes+VisitLotHook.Run" })
+            && UbCore.Follows(new[] { ubLot + "PlanToLotEx", "Sims3.Gameplay.Core.VisitLot.Run" }), "boat: VisitLot follows its route");
+        Check(!UbCore.Follows(new[] { ubLot + "RouteToDoor" }) && !UbCore.Follows(new[] { ubLot + "RouteToDoor", "Sims3.Gameplay.Objects.Mailbox.RunOrig", "Ts3Fixes.Fixes+MailboxHook.Run" })
+            && !UbCore.Follows(new[] { "Sims3.Gameplay.Core.GoHome.RunOrig" }) && !UbCore.Follows(new[] { "Sims3.Gameplay.Core.Terrain+GoHere.RunOrig", "Ts3Fixes.Fixes+GoHereHook.Run" })
+            && !UbCore.Follows(new[] { "Sims3.Gameplay.Core.Terrain+GoHereWithHoldingInteraction.RunOrig", "Ts3Fixes.Fixes+GoHereHook.Run" }), "boat: the frame above decides, Go Here and Meet Up stay exact");
         Check(UbCore.Follows(new[] { "Sims3.Gameplay.ObjectComponents.RoutingComponent.RouteToPoint", "x" }) && UbCore.Follows(new[] { ubLot + "PlanToLot", "Sims3.Gameplay.ObjectComponents.RoutingComponent.RouteToLot" }), "boat: D's helpers still follow");
         Check(!UbCore.Follows(new[] { ubLot + "RouteToDoor", "Sims3.Gameplay.Objects.Mailbox.Run" }) && !UbCore.Follows(new[] { ubLot + "PlanToLotEx" }) && !UbCore.Follows(new string[0])
             && !UbCore.Follows(new[] { "Sims3.Gameplay.Actors.Sim.IsPointInLotSafelyRoutable", ubRun }) && !UbCore.Follows(new[] { "Sims3.Gameplay.Core.Terrain+GoHere.RouteActorToDestination" }), "boat: plan-only callers refused");
+        Check(UbCore.ReplanUnseen(UnseenFallbackCore.kHeld, true) && UbCore.ReplanUnseen(UnseenFallbackCore.kSeen, true) && !UbCore.ReplanUnseen(UnseenFallbackCore.kHeld, false)
+            && !UbCore.ReplanUnseen(UnseenFallbackCore.kOnScreen, true) && !UbCore.ReplanUnseen(-1, true), "boat: a held Sim out of view is an unseen replan");
+        Check(UbCore.WaterPosture("SwimmingInPool") && UbCore.WaterPosture("ScubaDiving") && UbCore.WaterPosture("PondAndOceanRoutingPosture") && !UbCore.WaterPosture("Standing") && !UbCore.WaterPosture(null), "boat: start test is the posture");
+        UbReasonMs ubMs = new UbReasonMs();
+        ubMs.Add("caller a", 100); ubMs.Add(null, 5); ubMs.Add("caller a", 50);
+        Check(ubMs.Lines().Count == 2 && (string)ubMs.Lines()[0] == "caller a | 2 replans, 150 ms" && (string)ubMs.Lines()[1] == UbReasonMs.kNoTrip + " | 1 replans, 5 ms", "boat: ms sum per reason, most first");
+        for (int i = 0; i < 200; i++) ubMs.Add("caller " + i, 1);
+        Check(ubMs.Lines().Count == UbReasonMs.kMaxRows, "boat: reason rows capped, the rest under one row");
         Check(UbCore.HoldMinutes(1000f) >= UbCore.HoldMinutes(200f) && UbCore.HoldMinutes(1e6f) <= UfPreCore.kMaxHoldMin, "boat: wait grows with the trip, capped");
 
         // docs/202 §3.4.2 finish the walk (UfFinishCore)

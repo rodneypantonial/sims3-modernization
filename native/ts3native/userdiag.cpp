@@ -650,6 +650,11 @@ static void UdWorldLoad() {  // sim thread, from the ts3fixes "world:" line
 // op 0 = begin a line, 1 = append (NUL pads), 2 = end: log it as "ts3fixes: <line>". Answer 1 = accepted; with [UserDiag]
 // off 0, so ts3fixes stops at the first message. Without ts3native the game answers false (no RouteOption2 name there).
 // Ops 3-5 memdiag.cpp; op 6 and "played: " lines played.cpp (docs/14 section 8.6); op 7 compaction.cpp (docs/204); op 8 [AutShadow] Unseen.
+// docs/247 §11.1: test-only hitch-cause lines (HitchCause.cs, 120 a minute at most) lost to the shared 400: ufplan: and play: use those up.
+static const LONG kUdHitchLines = 6000;
+static bool UdHitchLine(const char* s) {
+    return !strncmp(s, "boatreplan:", 11) || !strncmp(s, "owreset:", 8) || !strncmp(s, "alarmtime:", 10) || !strncmp(s, "lotpass:", 8);
+}
 static const DWORD kUdTextHi = 0x87000000;  // 0x86000000 exact = the stuck-check PROBE mark (docs/163 §10)
 static int g_udTxtN;
 static LONG g_udTxtLines;
@@ -678,6 +683,13 @@ static u8 UdTextMsg(DWORD lo, DWORD hi) {
             if (!strncmp(g_udTxt, "savecleanup: ", 13)) {  // per-action save cleanup lines (docs/14 section 8.6): own, larger cap
                 static LONG s_scLines;
                 if (s_scLines++ < 50000) Log("ts3fixes: %s", g_udTxt);
+                g_udTxtN = 0;
+                return 1;
+            }
+            if (UdHitchLine(g_udTxt)) {  // own, larger cap
+                static LONG s_hcLines;
+                if (s_hcLines++ < kUdHitchLines) Log("ts3fixes: %s", g_udTxt);
+                else if (s_hcLines == kUdHitchLines + 1) Log("ts3fixes: hitch-cause lines capped at %ld", kUdHitchLines);
                 g_udTxtN = 0;
                 return 1;
             }

@@ -125,3 +125,7 @@ Two rules changed with it. A trip with followers is refused (`UbAlone`): `VisitC
 **Samples.** First 20 refusals per reason, `unseenboat_log` (agent `patches`, row `fixActivity.lists`), only with the switch on: reason, Sim, distance, start and room and lot, goal and lot, components, follower, interaction, caller. A refused caller is its own reason, so each frame gets 20 lines; 240 lines in all.
 
 **Repro.** `fixesRequire` in a repros.json entry is now read by `profile-world.ts`, and `ip-unseen-boat-loop` needs `unseenboat_shortcuts>=1`. Leg 1 is `crowd_visit_lot {lot: island}`; agent `FindLotByName` knows `island`, the land community lot behind the most sea (no dive lot or resort).
+
+## 9. Follows through hook stubs (2026-11-06, pair `hitchfix1`, not run)
+
+Natural boattp3 run (docs/247 §11.3): 572 candidates, `rj_route` 544, 3 shortcuts. `Follows` tested the frame right after the Lot helpers, and for a hooked `Run` that is the stub (`GoHome.RunOrig`). It now skips `*Orig` frames, so the hook frame decides. `VisitLot` joined the followers (`UbAlone` reads `mFollowers` by reflection, `UfVerdict` stays), and the start rule of §2 is now a water posture, not a height. `unseenboat_ms`: boat replan ms per refusal reason. `kUnseenBoat` stays off. docs/247 §11.10.

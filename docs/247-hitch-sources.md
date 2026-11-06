@@ -325,7 +325,7 @@ Runs: `hitch-cause-2026-11-06` `bp-hitch-cause-r3` (samplers on), `ip-hitch-caus
 - **Named [measured].** The 956 ms of §4 is this alarm: one `Lot.Simulate` pass, `ended=run`, no route, no lock. Every wildflower line sums to 2,152 ms on BP, 3.6 ms/s, only while the spring drain runs.
 - **EA's, not ours and not a mod's [verified].** The line says `Ts3Fixes.Fixes+WildflowerTaskHook` because the hook's header is swapped in; with `wildflowertask` and `wildflowerprobe` off it only calls the original (`ScriptHotSpots.cs`). Baseline has it too (895 ms).
 - **`AlarmOneShot` limit not hit [measured].** The alarm runs inline in `WorldLot` (`task WorldLot`, `ended=run`). `AlarmOneShot` is only the task of a yielding alarm, it has no limit, and `AlarmManager.Simulate` has no count limit either (docs/04a).
-- **Fix exists:** `kWildflowerTask` (docs/110 W1), off, one try per sim tick, slices up to ~65 ms. Its only live run is `bp-ab-wildflowertask` (2026-10-18, PASS), and CHANGELOG still says not tested live.
+- **Fix exists:** `kWildflowerTask` (docs/110 W1), on since §11.10, one try per sim tick, slices up to ~65 ms. Its only live run is `bp-ab-wildflowertask` (2026-10-18, PASS), which measured nothing (docs/110 §13), and CHANGELOG still says not tested live.
 - **Next alarms:** `ObjectSpawner.TriggerSpawn` (`SeaLifeSpawner` 133, 117, 103 on IP, `InsectSpawner` 99 on BP), `Plant.EvaluatePlantGrowth` 124. Later `WorldLot` hitches (BP 161, SV 219, 202) are past the line cut, unnamed.
 
 ### 11.3 Boats
@@ -425,3 +425,26 @@ Effort: edit and build, game runs listed apart.
 | - | Overwatch reset | ~1 | 479 | needs the logging fix | not named |
 
 Logging fix before any rerun (~30 min + IP and SV runs 25 min): `hitchcause` lines get their own cap in `userdiag.cpp` as `memsus` and `savecleanup` do; `HcBoatBegin` uses `UbCore.Unseen`; `unseenboat_log` gets per-reason counters.
+
+### 11.10 Fixes built (2026-11-06, pair `hitchfix1`, ts3native 0.36.177, not run)
+
+Branch `bugfix/hitch-fixes-1106`. Each change sits behind its switch, counters kept. Queue `hitch-fix-verify.json`.
+
+**Rank 1, boats (`unseenboat` stays off).** `UbCore.Follows` skips frames that end in `Orig`; the frame above still decides. The selftest now has the real shapes: `[Lot.PlanRouteIntoLot, GoHome.RunOrig, Fixes+GoHomeHook.Run]`, `VisitCommunityLotLabLecture.RunOrig < VclSubHook0.Run`. `RouteToDoor` with nothing listed above it stays refused, plain Go Here and Meet Up stay exact, start on a houseboat (`rj_unknown`) is untouched: Rodney's call.
+- Start test: the height test is gone. Refused only in a water posture (`SwimmingInPool`, `ScubaDiving`, `PondAndOceanRoutingPosture`, `UbCore.WaterPosture`). The start lot rule still applies only with the Sim in a room, as before.
+- `VisitLot` (`Run` and `VisitLotHook.Run`) is a follower. `UbAlone` reads its private `mFollowers` by reflection, no field means exact. `UfVerdict` stays: a residential goal with no verdict is refused.
+
+**Rank 2, wildflowers: `kWildflowerTask` default on.** Checked against the brief:
+
+| check | result | tag |
+|---|---|---|
+| Flower results | same lots, order, try limit, placement calls and result handling as EA's `PlaceObjectOnLot`; RNG draws per try the same, they mix with other tasks' draws in time. A flower can show up to 20 ticks later | verified decompiled, `WildflowerModel` 5,000 stub fires |
+| Off-tick | own `LoopTask`, no alarm or event frame; EA has the same yield path (`Yield` in `PlaceObjectOnLot`). Overlap guard: a fire during a live task runs in the alarm | verified code; live: `bp-wildflower-verify` |
+| Save data | writes nothing of ours. `LoopTask` is the class of our 32 other tasks, which are live at every save, and the docs/242 save matrix with the mod removed passes, so its frame is no new case [inferred: which tasks the native save writes is not decoded]. The only other thing that could be stored is an EA `Wildflower` out of world | verified code, gap below |
+| Swap-stack audit | `GrowHook` has stub `GrowOrig`, its IL is unchanged and it does not yield; the yield is in `WfPlaceSliced` in our task | `swap-stack-audit` |
+
+The known gap was the `shortcut:` of docs/110 §7.3: "a save that starts and ends inside one yield still stores the out-of-world flower". **It does not happen on a normal save [verified decompiled]:** `OptionsModel.SaveGame` sets `mSaveInProgress`, and `SaveGameSynchronous` runs `Simulator.Sleep(0)` before the native save, so a task on `Sleep(0)` wakes with the flag up and destroys the flower. Travel saves did not set that flag: the guard now also reads `GameStates.IsTravelling`, set before the `Sleep(0)` in front of each `SaveTravel` (`WildflowerFire.MustStop`). That each task runs once per script pass is [inferred] from docs/04's TaskObjects walk, so `bp-wildflower-save-abort` is in the queue. The fix has no live proof yet: `bp-ab-wildflowertask` measured nothing (docs/110 §13), §11.2's "one live run" is that job.
+
+**Logging.** `userdiag.cpp`: `boatreplan:`, `owreset:`, `alarmtime:`, `lotpass:` have their own cap of 6,000 lines, one line when it is reached, on top of `HcLine`'s 120 a minute; test package only. `boatreplan:` class uses `UbCore.ReplanUnseen`, so `kHeld` with the boat out of view is `unseen` and `boatreplan_seen_ms` is the seen part. New list `unseenboat_ms`: boat replan ms per the Sim's last refusal reason (`UbReasonMs`, 64 rows, with `unseenboat` and `boatreplanlog` on). A replan with no refusal on record is `no refusal`.
+
+**`[RouteAsync]` foreign cap (§11.6): 1000 ms on the natural jobs, default unchanged.** The cap must clear the worst natural job, not the mean. Worst sync replan 382 ms, the on arm's task wall is 1.85x sync (211 / 114 ms, forced repro), so ~710 ms [inferred]; the one natural job ran 671 ms. `KdA10ForeignMs=1000` is `SyncCapMs`: a job is then never cut where the sync plan would run on. `ForeignKinds` stays off in the ini. The 4 `ip-foreign-natural-*` now pin `hitchfix1` with that cap, after `ip-foreign-natural-correct` (5 min, `ForeignKindsMode=1`). Rank 1 may shrink what they move (§11.6 item 4).

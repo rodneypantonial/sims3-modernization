@@ -236,6 +236,7 @@ namespace Ts3Fixes
             public ScriptCore.Route Route;
             public string Caller, Prev, Sim, Boat, Lot, Why, Uf;
             public int SimWhy;
+            public ulong SimId;
             public bool Unseen, Take;
             public Vector3 From;
         }
@@ -271,7 +272,8 @@ namespace Ts3Fixes
                 Vector3 dest = r.GetApproximateOriginalDestination();
                 HcBoat b = default(HcBoat);
                 b.SimWhy = sim != null ? UfWhy(sim) : -1;
-                b.Unseen = b.SimWhy == 0 && boatUnseen;
+                b.Unseen = UbCore.ReplanUnseen(b.SimWhy, boatUnseen);
+                b.SimId = sim != null ? sim.ObjectId.Value : 0;
                 b.Route = r;
                 b.Caller = caller;
                 b.Prev = prev != null ? prev.GetType().Name : "none";
@@ -316,6 +318,7 @@ namespace Ts3Fixes
                 if (b.Take) c[830]++;
                 if (b.Unseen) c[831]++;
                 c[b.Unseen ? 835 : 834] += (int)ms;
+                if (ShortcutOn("unseenboat")) UbBookReplan(b.SimId, ms);
                 Vector3 dest = r.GetApproximateOriginalDestination();
                 HcLine("boatreplan: " + ms + " ms, " + (async ? "async" : "sync") + " " + res.mType + ", caller " + b.Caller + ", prev " + b.Prev + ", sim " + b.Sim + " uf=" + b.SimWhy
                     + ", " + b.Boat + ", class " + (b.Unseen ? "unseen" : "seen") + ", job " + (b.Take ? "could" : "no") + " why " + b.Why + ", ufskip " + b.Uf + ", dist " + (dest - b.From).Length().ToString("0.0")
