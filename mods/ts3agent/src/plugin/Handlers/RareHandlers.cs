@@ -565,7 +565,7 @@ namespace Ts3Agent
             if (to == "far2") return FindLotByName("far2").GetCenterPosition();  // docs/202 §3.4.2: a second unseen lot, never the household's
             if (to == "island")
             {
-                Lot isl = IslandLot(s);
+                Lot isl = IslandLot(s, false);
                 return isl != null ? isl.GetCenterPosition() : pos;
             }
             throw new McpException("to must be pond, ocean, far, far2 or island");
@@ -573,8 +573,8 @@ namespace Ts3Agent
 
         // "island": the community lot whose straight line from the Sim crosses the most sea (samples every 10 m, at least
         // 100 m of sea), so a walk there needs a boat, a water taxi or a swim (the unseen-boats repro, docs/143 §8.10);
-        // null when no lot is that far over water (a world without sea or islands).
-        static Lot IslandLot(Sim s)
+        // null when no lot is that far over water (a world without sea or islands). land: no dive lot or resort (crowd_visit_lot "island").
+        static Lot IslandLot(Sim s, bool land)
         {
             Lot best = null;
             float bestSea = 99f;
@@ -582,6 +582,7 @@ namespace Ts3Agent
             foreach (Lot l in LotManager.AllLots)
             {
                 if (l == null || !l.IsCommunityLot || l.IsWorldLot) continue;
+                if (land && (l.CommercialLotSubType == CommercialLotSubType.kEP10_Diving || l.CommercialLotSubType == CommercialLotSubType.kEP10_Resort)) continue;
                 Vector3 b = l.GetCenterPosition(), d = b - a;
                 float len = d.Length(), sea = 0f;
                 for (float t = 0f; t < len; t += 10f)

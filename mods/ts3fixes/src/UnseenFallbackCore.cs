@@ -397,6 +397,32 @@ namespace Ts3Fixes
         }
 
         public static float HoldMinutes(float distM) { return UfPreCore.TravelMinutes(distM, true); }
+
+        // The plan's caller follows the route. D's helpers (UfPreCore.FollowsRoute) are not how a Sim crosses the water: lot trips and
+        // rabbit holes plan in their own bodies, so D's rule refused the crossings (2026-11-06 run: rj_route = candidates). Bodies read
+        // [verified, decompiled]: they plan, then DoRoute(WithFollowers) that route. Hook frames are how those bodies show on the stack
+        // when patched; VclSubHook* is a mod's override of VisitCommunityLot.Run, a copy of it [inferred, no source here].
+        // GoHere is left out: UfPreCore.Denied refuses it in UfPreSim. VisitLot: its followers are private, later if samples ask.
+        static readonly string[] kFollowers = { "Sims3.Gameplay.Core.GoHome.Run", "Sims3.Gameplay.Core.GoToLot.Run", "Sims3.Gameplay.Core.GoToCommunityLot.Run",
+            "Sims3.Gameplay.Core.VisitCommunityLot.Run", "Sims3.Gameplay.Abstracts.RabbitHole.RouteOutside", "Ts3Fixes.Fixes+GoHomeHook.Run", "Ts3Fixes.Fixes+GoToLotHook.Run",
+            "Ts3Fixes.Fixes+GoToCommunityLotHook.Run", "Ts3Fixes.Fixes+VisitCommunityLotHook.Run", "Ts3Fixes.Fixes+VclSubHook0.Run", "Ts3Fixes.Fixes+VclSubHook1.Run", "Ts3Fixes.Fixes+VclSubHook2.Run" };
+        // Lot helpers between a trip's Run and the plan; each plans once [verified, decompiled]. No proof alone: RouteToDoor with doRoute
+        // false only hands the route back, so the frame above them decides
+        static readonly string[] kLotHelpers = { "PlanToLot", "PlanToLotEx", "PlanRouteIntoLot", "RouteToDoor", "RouteToFrontDoor", "RouteToFrontDoorOrMailbox", "RouteToMailbox", "PlanToMailbox" };
+        const string kLot = "Sims3.Gameplay.Core.Lot.";
+        static bool LotHelper(string frame)
+        {
+            if (frame == null || !frame.StartsWith(kLot)) return false;
+            return System.Array.IndexOf(kLotHelpers, frame.Substring(kLot.Length)) >= 0;
+        }
+        // frames: "FullType.Method" from the plan's caller up
+        public static bool Follows(IList<string> frames)
+        {
+            int i = 0;
+            while (i < frames.Count && LotHelper(frames[i])) i++;
+            if (i >= frames.Count) return false;
+            return System.Array.IndexOf(kFollowers, frames[i]) >= 0 || UfPreCore.FollowsRoute(frames[i], i + 1 < frames.Count ? frames[i + 1] : null);
+        }
     }
 
     // docs/202 §2/§3.2 per-Sim limits. Ticks are Environment.TickCount (ms, wraps; NoStartCore.Within handles that).

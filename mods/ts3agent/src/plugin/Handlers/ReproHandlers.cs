@@ -464,6 +464,12 @@ namespace Ts3Agent
                 if (far == null) throw new McpException("no community lot in this world");
                 return far;
             }
+            if (string.Equals(name, "island", StringComparison.OrdinalIgnoreCase))  // docs/248: the land community lot behind the most sea
+            {
+                Lot isl = IslandLot(Util.ActiveSim(), true);
+                if (isl == null) throw new McpException("no community lot over the sea in this world");
+                return isl;
+            }
             if (string.Equals(name, "far2", StringComparison.OrdinalIgnoreCase))  // docs/202 §3.5 D repros: the community lot farthest from both the active Sim and "far"
             {
                 Sim me = Util.ActiveSim();

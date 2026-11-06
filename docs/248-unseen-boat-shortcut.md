@@ -1,6 +1,6 @@
 # Unseen boat trips (switch `unseenboat`)
 
-Built 2026-11-06, static only, never run in game. Branch `feature/unseen-boat-teleport`. Tags: [verified] read in the decompiled scripts or the repo, [inferred] not proven, [measured] from a run.
+Built 2026-11-06, branch `feature/unseen-boat-teleport`; the first run never fired, see §8 (`bugfix/unseenboat-route`, package `boattp3`, not run). Tags: [verified] read in the decompiled scripts or the repo, [inferred] not proven, [measured] from a run.
 
 ## 1. Problem
 
@@ -31,9 +31,10 @@ An earlier build of this branch replanned from a water point near the landing an
 | Rule | Check | Counter |
 |------|-------|---------|
 | Trip under 40 m, a plan inside a plan, not the Sim's own task | `UbTrip` | none |
-| Route ends as a boat or in deep water, start indoors or swimming, caller does not follow the route, task may not yield | `EndAsBoat`, `DestinationMustBeInDeepWater`, `UfOutdoorGround(start)`, `UfFollows`, `MayYield` | `rj_route` |
+| Route ends as a boat or in deep water, start swimming or raised (outdoors off the ground), caller does not follow the route, task may not yield | `EndAsBoat`, `DestinationMustBeInDeepWater`, `UfOutdoorGround(start)` with room 0, `UbCore.Follows`, `MayYield` | `rj_route` |
 | Pet, under teen, group or passenger, riding, carrying or carried, a social | `UfPreSim(sim, false)` | `rj_sim` |
 | Interaction needs the boat or the water | `UbCore.Denied`: the finish list plus Boat, Waterski, Surf, Sail, Fish, Scuba | `rj_sim` |
+| The trip has followers, or the start is indoors on a lot D's relaxed rule refuses (apartment, shell, moving houseboat, resort, dive lot, locked door) | `UbAlone`, `UfRelaxedLotWhy(start)` | `rj_sim` |
 | Sim or goal in view | `UfWhy`, `TownieUnseen`, `UfGoalUnseen` | `released_seen` |
 | An owned, reserved or chosen boat exists: it must end up at the goal | `sim.GetOwnedAndUsableBoat(...)` non-null or `disallowedOnlyTemporary` | `rj_owned` |
 | Goal on the active household's lot, apartment, shell, moving-houseboat rule, resort, dive lot, a lock, indoors, raised, in the water | `UfRelaxedLotWhy`, `UfOutdoorGround(dest)` | `rj_goal` |
@@ -101,3 +102,26 @@ Queue `tools/harness/queues/verify-shortcut-boat.json` (IP): smoke, natural veri
 - [inferred] `PlaceSimAtEntrance` is enough for a Sim on foot: EA uses it for a Sim beside the houseboat and after a boat get-out.
 - [inferred] A waiting Sim on the shore shows nothing: same as D's hold.
 - Open for Rodney: goals in the water stay exact.
+
+## 8. First run: every candidate refused (2026-11-06, boattp2)
+
+IP, natural 20 min: `candidates 646`, `rj_route 646`, `rj_unknown 288`, `shortcuts 0`, get-in replans `gate 598`, `unseen 596`. Forced repro: `candidates 419`, `rj_route 419`, `rj_unknown 148`, and it passed, since its pass line did not need a shortcut.
+
+**Cause.** `rj_sim`, `rj_owned`, `released_seen` and `rj_goal` are all 0, so every candidate stopped on `UbGate`'s first line (or threw, also `rj_route`). Of that line, `UfFollows` is D's allow-list of `RoutingComponent` helpers, and it does not hold the plans that cross water:
+
+- [verified, decompiled] `crowd_go` is Go Here. `Terrain.GoHere.RouteActorToDestination` plans in its own body, so that frame is what `UfFollows` sees, and it is not listed.
+- [verified, decompiled] Lot trips plan in `Run` through `Lot.PlanToLotEx`, which `UfCaller` skips: the frame is the `Run`. `UfPreCore.PlanToLotFrame`'s own comment says these stay refused, on purpose for D.
+- [measured, older runs] D's refused callers on IP (`unseenfbpre_callers`, 18 jobs): `VclSubHook0.Run` 2580, `RabbitHole.RouteOutside` 1546, `RabbitHoleHook` 1204, `Lot.PlanRouteIntoLot` 1023, `Lot.PlanToMailbox` 558, `GoToCommunityLotHook.Run` 91.
+- [inferred] All 646 went that way. The run did not record callers (`fixesReport` was `unseenboat`, the list is `unseenfbpre_callers`), and an indoor start also counted as `rj_route` and hid under it. `unseenboat_log` now shows the split.
+
+Ruled out from the source: the follower is not the boat (`UbTrip` only runs when `Follower` is a Sim, the boat replan is another plan kind and goes to `UbCountReplan`); the route has its goal (`candidates` needs a destination and a colour); colours are not always false (646 reached -1 or a houseboat goal); the hook sees the first plan of the trip, before `GetInBoatRouteAction` runs.
+
+**`rj_unknown`.** `UfSameComponent` 0 on a route of 40 m or more that may take a boat: ts3native found no single flood colour within 12 m of the start or goal, nor of their lot's entry point (none coloured, or two colours). Exact plan, not a refusal of a crossing. The sample line says which end was unknown.
+
+**Fix.** `UbCore.Follows` replaces `UfFollows` here, and D's rule is unchanged. It takes D's helpers plus bodies read as plan-then-`DoRoute`: `GoHome`, `GoToLot`, `GoToCommunityLot`, `VisitCommunityLot` `Run` (and their hook frames, and `VclSubHook*`, a mod's override [inferred: a copy of it]), `RabbitHole.RouteOutside`, each also through the Lot helpers (`PlanRouteIntoLot`, `RouteToDoor`, `RouteToFrontDoor`, mailbox). The frame above a Lot helper decides, because `RouteToDoor` with `doRoute` false only hands the route back. Left out: Go Here (`UfPreSim` refuses it, so the repro's `crowd_go` legs stay exact and give the boats `unseen_water_watch` needs), `VisitLot` (its followers are private), `RabbitHole.RouteNearEntranceAndEnterRabbitHole` (its plan picks a slot, `RouteOutside` plans again and follows).
+
+Two rules changed with it. A trip with followers is refused (`UbAlone`): `VisitCommunityLot` picks followers without a grouping situation, which `UfPreSim` would not see. An indoor start now passes under D's relaxed rule, which is Rodney's design (unseen is the condition); the Sim stands indoors for the wait as D's hold does.
+
+**Samples.** First 20 refusals per reason, `unseenboat_log` (agent `patches`, row `fixActivity.lists`), only with the switch on: reason, Sim, distance, start and room and lot, goal and lot, components, follower, interaction, caller. A refused caller is its own reason, so each frame gets 20 lines; 240 lines in all.
+
+**Repro.** `fixesRequire` in a repros.json entry is now read by `profile-world.ts`, and `ip-unseen-boat-loop` needs `unseenboat_shortcuts>=1`. Leg 1 is `crowd_visit_lot {lot: island}`; agent `FindLotByName` knows `island`, the land community lot behind the most sea (no dive lot or resort).

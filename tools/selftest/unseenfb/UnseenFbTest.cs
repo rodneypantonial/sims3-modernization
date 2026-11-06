@@ -236,6 +236,13 @@ static class UnseenFbTest
         Check(UbCore.Trip(true, -1, true) == UbCore.kExact && UbCore.Trip(false, -1, true) == UbCore.kExact, "boat: same lot stays exact");
         Check(UbCore.FarEnough(UbCore.kMinTripM) && !UbCore.FarEnough(UbCore.kMinTripM - 1f), "boat: short trips stay exact");
         Check(UbCore.Denied("Sims3.Gameplay.Objects.Vehicles.WindSurfboard+Sail") && UbCore.Denied("X.GoFishing") && UbCore.Denied("X.BoatTour") && !UbCore.Denied("Sims3.Gameplay.Autonomy.VisitCommunityLot"), "boat: interactions about the water stay exact");
+        const string ubRun = "Ts3Fixes.Fixes+VclSubHook0.Run", ubLot = "Sims3.Gameplay.Core.Lot.";
+        Check(UbCore.Follows(new[] { ubRun, "x" }) && UbCore.Follows(new[] { ubLot + "PlanToLotEx", "Sims3.Gameplay.Core.GoToCommunityLot.Run" })
+            && UbCore.Follows(new[] { "Sims3.Gameplay.Abstracts.RabbitHole.RouteOutside" }), "boat: lot trips and rabbit holes follow their route");
+        Check(UbCore.Follows(new[] { ubLot + "RouteToDoor", ubLot + "RouteToDoor", ubLot + "RouteToFrontDoor", ubRun }) && UbCore.Follows(new[] { ubLot + "PlanRouteIntoLot", "Ts3Fixes.Fixes+GoHomeHook.Run" }), "boat: a trip through the Lot helpers");
+        Check(UbCore.Follows(new[] { "Sims3.Gameplay.ObjectComponents.RoutingComponent.RouteToPoint", "x" }) && UbCore.Follows(new[] { ubLot + "PlanToLot", "Sims3.Gameplay.ObjectComponents.RoutingComponent.RouteToLot" }), "boat: D's helpers still follow");
+        Check(!UbCore.Follows(new[] { ubLot + "RouteToDoor", "Sims3.Gameplay.Objects.Mailbox.Run" }) && !UbCore.Follows(new[] { ubLot + "PlanToLotEx" }) && !UbCore.Follows(new string[0])
+            && !UbCore.Follows(new[] { "Sims3.Gameplay.Actors.Sim.IsPointInLotSafelyRoutable", ubRun }) && !UbCore.Follows(new[] { "Sims3.Gameplay.Core.Terrain+GoHere.RouteActorToDestination" }), "boat: plan-only callers refused");
         Check(UbCore.HoldMinutes(1000f) >= UbCore.HoldMinutes(200f) && UbCore.HoldMinutes(1e6f) <= UfPreCore.kMaxHoldMin, "boat: wait grows with the trip, capped");
 
         // docs/202 §3.4.2 finish the walk (UfFinishCore)

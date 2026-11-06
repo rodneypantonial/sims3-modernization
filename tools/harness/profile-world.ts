@@ -164,6 +164,8 @@ if (env) console.log(`${stamp()} test_env: ${JSON.stringify(env.result)}`);
 // --fixes-off / --fixes-on: patches switches (same agent command as --ab) off / on for the whole run; read back, restored in restoreFixes
 if (values['fixes-require']) parseRequire(values['fixes-require']); // a bad rule fails before the run
 if (reproEntry.stepsRequire) parseRequire(reproEntry.stepsRequire);
+const fixesRequire = [values['fixes-require'], reproEntry.fixesRequire].filter(Boolean).join(','); // the repro's own pass line (repros.json fixesRequire) on top of the job's
+if (reproEntry.fixesRequire) parseRequire(reproEntry.fixesRequire);
 const stepAnswers: { cmd: string; r: any }[] = []; // repro step answers, for the repro's stepsRequire
 const hitchTasks: string[] = values['hitch-tasks'] ? JSON.parse(values['hitch-tasks']) : [];
 parseHitchTasks(hitchTasks);
@@ -624,9 +626,9 @@ if (values.taskstall) { try { const r = await get('taskstall?stop=1&n=0'); conso
 if (abNames.length) await get('native').then(c => appendFileSync(`${pre}-ab-native.jsonl`, JSON.stringify({ i: slices.length, s: (Date.now() - t0) / 1000, c }) + '\n')).catch(() => {});
 if (abNames.length) await ag('patches').then(r => appendFileSync(`${pre}-ab-fixes.jsonl`, JSON.stringify({ i: slices.length, s: (Date.now() - t0) / 1000, c: numericFields(r.result),
   logs: Object.fromEntries(Object.entries(r.result ?? {}).filter(([k]) => /_log$/.test(k))) }) + '\n')).catch(() => {});
-if (values['fixes-require']) {
-  const fails = checkRequire(values['fixes-require'], (await ag('patches')).result);
-  console.log(`${stamp()} ${fails.length ? `FAIL: fixes counters: ${fails.join('; ')}` : `PASS: fixes counters ${values['fixes-require']}`}`);
+if (fixesRequire) {
+  const fails = checkRequire(fixesRequire, (await ag('patches')).result);
+  console.log(`${stamp()} ${fails.length ? `FAIL: fixes counters: ${fails.join('; ')}` : `PASS: fixes counters ${fixesRequire}`}`);
   if (fails.length) process.exitCode = 1;
 }
 if (reproEntry.stepsRequire) { // repro step answers (fixes-require.ts stepTally): the repro's case fired, not only a counter moved
