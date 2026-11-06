@@ -39,6 +39,7 @@ namespace Ts3Agent
             RegisterStory();
             RegisterHouseholds();
             RegisterStartPaths();
+            RegisterFixedWork();
             Dispatcher.Register("patch_test", PatchTest);
             Dispatcher.Register("method_handle", MethodHandle);
             Dispatcher.Register("patch_test_cold", PatchTestCold);

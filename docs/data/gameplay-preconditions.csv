@@ -201,3 +201,4 @@ fenced_place,RouteFreezeHandlers,Live,none (test setup: places Sims on a fenced 
 focus_watch,FocusHandlers,Live,moving the camera onto a Sim and following it (map view click or pan),natural,,handler + R-MODE-6,live
 focus_result,FocusHandlers,Any,none (read),harness,,handler,none
 focus_summary,FocusHandlers,Any,none (read),harness,,handler,none
+fixed_work,FixedWorkHandlers,Any,none (harness: fixed managed loop timed for --ab; no game state),harness,,handler,none
