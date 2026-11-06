@@ -287,6 +287,8 @@ static void TestMonoJitWide() {
     JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)oo;
     JtGo(h, 2);
     assert(g_jtEax == JT_CASTCLASS && g_jtEdi == (DWORD)(uintptr_t)h && g_jtArena[0] == (DWORD)(uintptr_t)oo);
+    assert(ts3native_counters.jitWide >= 9);
+    ts3native_counters.jitWide = ts3native_counters.jitWideNo = 0;
     g_jitSse2 = sse2Was, g_jitSse3 = false;
     memset(g_opInfo, 0, sizeof(g_opInfo));
     JitTemplates(511);

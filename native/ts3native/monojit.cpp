@@ -154,6 +154,7 @@ static void __cdecl JitSatbStore(DWORD addr, DWORD n) {
     if (SatbSimSide()) SatbSimRange(addr, n);
 }
 
+static constexpr int FCC(int second, int first, int x) { return second << 16 | first << 8 | x; }  // EmitFcmp's x: two setcc and the flags byte
 static const struct { const char* name; u8 kind, width; int x; } kJitTmpl[] = {
     {"ret", K_RET, 0, 0}, {"ret.void", K_RET, 0, 0}, {"ret.vt", K_RET, 0, 0},
     {"ldarg.i1", K_LDARG, 1, 0}, {"ldarg.u1", K_LDARG, 2, 0}, {"ldarg.i2", K_LDARG, 3, 0}, {"ldarg.u2", K_LDARG, 4, 0},
@@ -215,11 +216,11 @@ static const struct { const char* name; u8 kind, width; int x; } kJitTmpl[] = {
     {"stloc.r4", K_STFP, 7, 1}, {"stloc.r8", K_STFP, 6, 1}, {"stinarg.r4", K_STINARGFP, 7, 0}, {"stinarg.r8", K_STINARGFP, 6, 0},
     // docs/221 §3: the float compares and branches without EA's _isnan calls, 25 forms; x = bit 0 a in st(0), bit 1 or (else and) the
     // second setcc, byte 1 first setcc, byte 2 second setcc (0 none). a = [esi-16], b = [esi-8]; emulated against EA's handlers, 49,152 cases
-    {"ceq.r8", K_FCMP, 0, 0x9B9401}, {"cgt.r8", K_FCMP, 0, 0x9701}, {"cgt.un.r8", K_FCMP, 0, 0x9200}, {"clt.r8", K_FCMP, 0, 0x9700},
-    {"clt.un.r8", K_FCMP, 0, 0x9201}, {"beq.r8", K_FBR, 0, 0x9B9401}, {"beq.r8.s", K_FBRS, 0, 0x9B9401}, {"bge.r8", K_FBR, 0, 0x9301},
+    {"ceq.r8", K_FCMP, 0, FCC(0x9B, 0x94, 1)}, {"cgt.r8", K_FCMP, 0, 0x9701}, {"cgt.un.r8", K_FCMP, 0, 0x9200}, {"clt.r8", K_FCMP, 0, 0x9700},
+    {"clt.un.r8", K_FCMP, 0, 0x9201}, {"beq.r8", K_FBR, 0, FCC(0x9B, 0x94, 1)}, {"beq.r8.s", K_FBRS, 0, FCC(0x9B, 0x94, 1)}, {"bge.r8", K_FBR, 0, 0x9301},
     {"bge.r8.s", K_FBRS, 0, 0x9301}, {"bgt.r8", K_FBR, 0, 0x9701}, {"bgt.r8.s", K_FBRS, 0, 0x9701}, {"blt.r8", K_FBR, 0, 0x9700},
-    {"blt.r8.s", K_FBRS, 0, 0x9700}, {"ble.r8", K_FBR, 0, 0x9300}, {"ble.r8.s", K_FBRS, 0, 0x9300}, {"bne.un.r8", K_FBR, 0, 0x9A9503},
-    {"bne.un.r8.s", K_FBRS, 0, 0x9A9503}, {"bge.un.r8", K_FBR, 0, 0x9600}, {"bge.un.r8.s", K_FBRS, 0, 0x9600}, {"bgt.un.r8", K_FBR, 0, 0x9200},
+    {"blt.r8.s", K_FBRS, 0, 0x9700}, {"ble.r8", K_FBR, 0, 0x9300}, {"ble.r8.s", K_FBRS, 0, 0x9300}, {"bne.un.r8", K_FBR, 0, FCC(0x9A, 0x95, 3)},
+    {"bne.un.r8.s", K_FBRS, 0, FCC(0x9A, 0x95, 3)}, {"bge.un.r8", K_FBR, 0, 0x9600}, {"bge.un.r8.s", K_FBRS, 0, 0x9600}, {"bgt.un.r8", K_FBR, 0, 0x9200},
     {"bgt.un.r8.s", K_FBRS, 0, 0x9200}, {"ble.un.r8", K_FBR, 0, 0x9601}, {"ble.un.r8.s", K_FBRS, 0, 0x9601}, {"blt.un.r8", K_FBR, 0, 0x9201},
     {"blt.un.r8.s", K_FBRS, 0, 0x9201},
     // ALU r/m32, r32 opcodes: add 01, or 09, and 21, sub 29, xor 31 (i8: low op, high op adc 11 / sbb 19)
@@ -1025,12 +1026,12 @@ static const char* JitCompile(u8* rm) {
         case K_FILD: e.op(t.x ? 0xDF : 0xDB, t.x ? 5 : 0, ESI, -8); e.fstp8(ESI, -8); break;  // conv.r4 and conv.r8 of an int: no narrowing, as EA
         case K_FR4R8: e.fld8(ESI, -8); e.fstp4(EBP, -0x1C); e.fld4(EBP, -0x1C); e.fstp8(ESI, -8); break;
         case K_CVT:  // i1, i2, i4 only with EA's own SSE2 flag set: else EA calls _ftol2_sse
-            if (t.x < 3 && !*g_jitSse2) { EmitExit(e, ip, op, false); ex++; continue; }
+            if (t.x < 3 && !*g_jitSse2) { ts3native_counters.jitWideNo++; EmitExit(e, ip, op, false); ex++; continue; }
             e.b(0xF2); e.op2(0x2C, EAX, ESI, -8);
             if (t.x) { e.b(0x0F); e.b(t.x == 1 ? 0xBE : t.x == 2 ? 0xBF : t.x == 3 ? 0xB6 : 0xB7); e.b(0xC0); }
             e.op(0x89, EAX, ESI, -8); break;
         case K_FISTT:  // fisttp for EA's control-word chop and _ftol2 (docs/221 §5: 600 M inputs on a real CPU)
-            if (!g_jitSse3) { EmitExit(e, ip, op, false); ex++; continue; }
+            if (!g_jitSse3) { ts3native_counters.jitWideNo++; EmitExit(e, ip, op, false); ex++; continue; }
             e.fld8(ESI, -8);
             if (t.x) e.op(0xDD, 1, ESI, -8);
             else { e.op(0xDD, 1, EBP, -0x20); e.op(0x8B, EAX, EBP, -0x20); e.op(0x89, EAX, ESI, -8); }
@@ -1051,7 +1052,7 @@ static const char* JitCompile(u8* rm) {
             e.b(0x8B); e.b(0x0D); e.d((DWORD)(uintptr_t)&items[u16]); e.op(0x89, ECX, EAX, 0);
             VtAdd(e, 8); e.addEsi(8); break;
         case K_CASTCLASS:  // 0xE56449: null passes; a failed test exits, EA's handler throws
-            if (!EmitIsinst(e, (const u8*)(uintptr_t)items[u16], exitRel)) { EmitExit(e, ip, op, false); ex++; continue; }
+            if (!EmitIsinst(e, (const u8*)(uintptr_t)items[u16], exitRel)) { ts3native_counters.jitWideNo++; EmitExit(e, ip, op, false); ex++; continue; }
             break;
         case K_ISINST:
             if (!EmitIsinst(e, (const u8*)(uintptr_t)items[u16])) { EmitExit(e, ip, op, false); ex++; continue; }
@@ -1226,6 +1227,7 @@ static const char* JitCompile(u8* rm) {
             continue;
         }
         nat++;
+        if (t.kind >= K_FARITH) ts3native_counters.jitWide++;
         if (exitRel[0] || exitRel[1] || exitRel[2]) {  // out-of-line slow path: back to EA's handler with nothing changed
             u8* skip = e.jmp();
             if (exitRel[0]) Fix(exitRel[0], e.p);

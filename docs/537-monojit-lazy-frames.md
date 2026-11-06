@@ -154,7 +154,7 @@ Both gates below hold for host and game; the code is a copy, as with the rest of
 
 [measured, host] Exits taken do not fall overall (13.30 M, 13.44 M): more lazy bodies mean more lazy `ret` exits counted, the bench is not the game. Accessors of docs/207 §9: `GetComponent` keeps `callvirt`, `ret`, `call` and loses `ldtoken`, `castclass`; `get_LotCurrent` loses `castclass`; `SimClock.ElapsedTimeInMinutes` loses `ldind.r4`, `sub.r8`, `stind.r4`.
 
-Corpus, 209 cases: 0 differ, 0 unstable, per-call mismatch 0: `Wide=1` lazy off and on, `Wide=1 Inline=2` lazy on. Not run: `Wide=1 Inline=2` lazy off. The list is unchanged: `tools/jit-hot.ts` judges rows with `Wide=0` exits. No game run. Counters v911: `jitWide`, `jitWideNo` are reserved and stay 0 for now.
+Corpus, 209 cases: 0 differ, 0 unstable, per-call mismatch 0: `Wide=1` lazy off and on, `Wide=1 Inline=2` lazy on. Not run: `Wide=1 Inline=2` lazy off. The list is unchanged: `tools/jit-hot.ts` judges rows with `Wide=0` exits. No game run. Counters v911: `jitWide` sites compiled (a lazy pass counts again), `jitWideNo` left as exits for a missing flag or class.
 
 ## 11. The verifier's `kept -1` mismatches (2026-11-06)
 

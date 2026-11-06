@@ -194,6 +194,7 @@ static void __cdecl JitSatbStore(DWORD addr, DWORD n) {
     g_jitSatbStores++;
     mt::SatbSimRange(addr, n);
 }
+static constexpr int FCC(int second, int first, int x) { return second << 16 | first << 8 | x; }  // EmitFcmp's x: two setcc and the flags byte
 static const struct { const char* name; u8 kind, width; int x; } kJitTmpl[] = {
     {"ret", K_RET, 0, 0}, {"ret.void", K_RET, 0, 0}, {"ret.vt", K_RET, 0, 0},
     {"ldarg.i1", K_LDARG, 1, 0}, {"ldarg.u1", K_LDARG, 2, 0}, {"ldarg.i2", K_LDARG, 3, 0}, {"ldarg.u2", K_LDARG, 4, 0},
@@ -255,11 +256,11 @@ static const struct { const char* name; u8 kind, width; int x; } kJitTmpl[] = {
     {"stloc.r4", K_STFP, 7, 1}, {"stloc.r8", K_STFP, 6, 1}, {"stinarg.r4", K_STINARGFP, 7, 0}, {"stinarg.r8", K_STINARGFP, 6, 0},
     // docs/221 §3: the float compares and branches without EA's _isnan calls, 25 forms; x = bit 0 a in st(0), bit 1 or (else and) the
     // second setcc, byte 1 first setcc, byte 2 second setcc (0 none). a = [esi-16], b = [esi-8]; emulated against EA's handlers, 49,152 cases
-    {"ceq.r8", K_FCMP, 0, 0x9B9401}, {"cgt.r8", K_FCMP, 0, 0x9701}, {"cgt.un.r8", K_FCMP, 0, 0x9200}, {"clt.r8", K_FCMP, 0, 0x9700},
-    {"clt.un.r8", K_FCMP, 0, 0x9201}, {"beq.r8", K_FBR, 0, 0x9B9401}, {"beq.r8.s", K_FBRS, 0, 0x9B9401}, {"bge.r8", K_FBR, 0, 0x9301},
+    {"ceq.r8", K_FCMP, 0, FCC(0x9B, 0x94, 1)}, {"cgt.r8", K_FCMP, 0, 0x9701}, {"cgt.un.r8", K_FCMP, 0, 0x9200}, {"clt.r8", K_FCMP, 0, 0x9700},
+    {"clt.un.r8", K_FCMP, 0, 0x9201}, {"beq.r8", K_FBR, 0, FCC(0x9B, 0x94, 1)}, {"beq.r8.s", K_FBRS, 0, FCC(0x9B, 0x94, 1)}, {"bge.r8", K_FBR, 0, 0x9301},
     {"bge.r8.s", K_FBRS, 0, 0x9301}, {"bgt.r8", K_FBR, 0, 0x9701}, {"bgt.r8.s", K_FBRS, 0, 0x9701}, {"blt.r8", K_FBR, 0, 0x9700},
-    {"blt.r8.s", K_FBRS, 0, 0x9700}, {"ble.r8", K_FBR, 0, 0x9300}, {"ble.r8.s", K_FBRS, 0, 0x9300}, {"bne.un.r8", K_FBR, 0, 0x9A9503},
-    {"bne.un.r8.s", K_FBRS, 0, 0x9A9503}, {"bge.un.r8", K_FBR, 0, 0x9600}, {"bge.un.r8.s", K_FBRS, 0, 0x9600}, {"bgt.un.r8", K_FBR, 0, 0x9200},
+    {"blt.r8.s", K_FBRS, 0, 0x9700}, {"ble.r8", K_FBR, 0, 0x9300}, {"ble.r8.s", K_FBRS, 0, 0x9300}, {"bne.un.r8", K_FBR, 0, FCC(0x9A, 0x95, 3)},
+    {"bne.un.r8.s", K_FBRS, 0, FCC(0x9A, 0x95, 3)}, {"bge.un.r8", K_FBR, 0, 0x9600}, {"bge.un.r8.s", K_FBRS, 0, 0x9600}, {"bgt.un.r8", K_FBR, 0, 0x9200},
     {"bgt.un.r8.s", K_FBRS, 0, 0x9200}, {"ble.un.r8", K_FBR, 0, 0x9601}, {"ble.un.r8.s", K_FBRS, 0, 0x9601}, {"blt.un.r8", K_FBR, 0, 0x9201},
     {"blt.un.r8.s", K_FBRS, 0, 0x9201},
     // ALU r/m32, r32 opcodes: add 01, or 09, and 21, sub 29, xor 31 (i8: low op, high op adc 11 / sbb 19)
