@@ -94,7 +94,15 @@ async function main() {
         p.on('exit', c => res(c ?? -1));
         p.on('error', () => res(-2));
       });
-      const log = readFileSync(join(dir, 'monohost.exe.log'), 'utf8');
+      // the launcher exits first; its child runs on with the log open
+      const childRunning = () => execFileSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "Name='monohost.exe'" | ? { $_.ExecutablePath -eq '${join(dir, 'monohost.exe')}' }).Count`], { encoding: 'utf8', timeout: 30000 }).trim();
+      for (;;) {
+        await new Promise(r => setTimeout(r, 4000));
+        const c = childRunning();
+        if (!c || c === '0') break;
+      }
+      let log = '';
+      for (;;) { try { log = readFileSync(join(dir, 'monohost.exe.log'), 'utf8'); break; } catch { await new Promise(r => setTimeout(r, 2000)); } }
       const r = parseLog(log), s = stats[arm], real = r.fails.filter(x => !ignore.has(x));
       s.n++;
       for (const f of real) s.checks[f] = (s.checks[f] ?? 0) + 1;
