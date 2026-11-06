@@ -92,4 +92,6 @@ Worst-case hang [verified, plandeadline.cpp header, `PdSkip`]: the session cuts 
 
 Still uncut, as before: a job at backoff level 2, a stuck check's last round job, a kind set to 0 ms.
 
+**Household rule (docs/249, 0.36.184, `KdExemptSeen` now 1):** cut only a route known unseen. Scope is sent first thing in every plan: a pet or a stuck check by its Sim, a vehicle by its driver, no driver = unseen. Probes and foreign jobs follow it too; `FbJobCapMs` and the probe's `PlanDeadlineMs` with KindDeadlines off as well. No answer for a route = household. **No answer ever (old `ts3fixes.package`): `kdScopeN` 0, every cut as in v0.2.8, household included**, one log line; the alternative, every route at the ceiling, would bring the freezes back for the whole town. ReplanDedupe serves a repeat with nothing changed (elig 0) to anyone, a repeat after footprint writes (elig 1) only to a route known unseen (`kdRdHeld`). [UnseenAnim] and the throttle hold the household through PushHeld (`kdAaHeld`). FootstepRO MissNear stays: `MissNear=0` is one ini line but costs every Sim the lock wait back; Rodney's call (docs/249).
+
 Repros `kd-exempt-seen-gohere` (job) and `kd-exempt-seen-sync` (sync), queue `kd-exempt-seen.json` (not run).

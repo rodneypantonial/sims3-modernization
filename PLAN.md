@@ -305,7 +305,7 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 **v0.2.4 published 2026-10-29 ~08:30 PHT** (family picker Play hang since v0.2.0: ts3fixes world-load loops were `Sims3.Gameplay.OneShotFunctionTask`s, counted in `UIManager.TaskCount`, and EA single tasks (picker/import/university Play, Edit Town lot place) run only at count 1; all ts3fixes tasks now `LoopTask`, `TaskCountHook` logs changes; commit c6fd29c3, asi unchanged 0.36.105). Confirmed working by both reporting players 2026-10-29 (Windows + Linux/Proton: same Play-arrow cause, both fixed by v0.2.4). Edit Town lot move (same single-task fix) goes into the start-of-game release-check repros.
 
-**KdExemptSeen 2026-11-07 (docs/197 §7, branch `bugfix/kd-exempt-seen`, not run):** player report on v0.2.8, seen Sims' routes fail after KindDeadlines cuts. Exemption default off, repro `kd-exempt-seen-gohere`, queue `kd-exempt-seen.json`; sync plans too (0.36.183): `PlanDeadlineMs` / `SyncCapMs` skipped, `KdSeenCeilMs=10000` is the one cut, jobs included. Player test zip 0.36.168c-test1 from `bugfix/routefail-logging`.
+**KdExemptSeen 2026-11-07 (docs/197 §7, branch `bugfix/kd-exempt-seen`, not run):** player report on v0.2.8, seen Sims' routes fail after KindDeadlines cuts. Exemption default off, repro `kd-exempt-seen-gohere`, queue `kd-exempt-seen.json`; sync plans too (0.36.183): `PlanDeadlineMs` / `SyncCapMs` skipped, `KdSeenCeilMs=10000` is the one cut, jobs included. Household rule (docs/249, 0.36.184, `bugfix/household-scope`, not run): cut only a route known unseen, watchdog 49, UnseenAnim, ReplanDedupe. Player test zip 0.36.168c-test1 from `bugfix/routefail-logging`.
 
 ## HANDOFF 2026-10-27 ~16:00 PHT: tonight's runs + where things stand (read first)
 

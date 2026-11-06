@@ -26740,6 +26740,183 @@
     }
   },
   {
+    "id": "household-scope-foreign",
+    "bug": "docs/249 rows 2, 3: a household Sim's foreign, stuck-check or vehicle plan is cut by time",
+    "fix": "cut only a route known unseen (kdexemptseen), ts3fixes sends the scope first thing in UfPlanBody for every follower",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (selftest only, 2026-11-07): never run. route_replan is a foreign ReplanFromPosition of the active Sim; KdForeignPlanMs and KdA10ForeignMs forced to 50 in the job.",
+    "steps": [],
+    "expect": "no crash, 0 watchdog lines; kdScopeN grows; off arms: foreign cuts; on arms: no cut, kd exempt: would cut lines",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "kdexemptseen": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": true,
+          "args": {
+            "sim": "active",
+            "to": "far"
+          },
+          "waitS": 3,
+          "note": "route"
+        },
+        {
+          "cmd": "route_replan",
+          "setup": false,
+          "args": {
+            "count": 3
+          },
+          "waitS": 4,
+          "note": "fire: foreign replans"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 8
+      },
+      "maxMinutes": 8
+    }
+  },
+  {
+    "id": "household-watchdog-noreset",
+    "bug": "docs/249 row 4: watchdog case 49 resets a household Sim after 10 failed plans over 30 sim-minutes",
+    "fix": "ts3fixes watchdogidle: the household test now comes first, [2066] counts those left alone",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (selftest only, 2026-11-07): never run. Plans to the ocean fail; the Sim must stay within 1 m.",
+    "steps": [],
+    "expect": "no crash; fixes counter 2066 >= 1, watchdog: household Sim lines; no reset (route plans failing) line for the active Sim",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "sim": "active",
+            "to": "ocean"
+          },
+          "waitS": 12,
+          "note": "fire: a failing plan, plan only"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 20
+      },
+      "maxMinutes": 10
+    }
+  },
+  {
+    "id": "household-unseenanim-hold",
+    "bug": "docs/249 row 7: [UnseenAnim] can sum pose passes for a household Sim over 80 m from every viewer table entry",
+    "fix": "ts3fixes PushHeld sends the household first, unseenanim.cpp holds a held Sim",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (selftest only, 2026-11-07): never run. A household Sim out of view: the selected Sim walks far, the camera stays.",
+    "steps": [],
+    "expect": "no crash; kdAaHeld >= 1",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 20,
+          "note": "fire"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 12,
+          "note": "return"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 3
+      },
+      "maxMinutes": 6
+    }
+  },
+  {
+    "id": "household-replandedupe-scope",
+    "bug": "docs/249 row 9: ReplanDedupe answers a repeat with the old failure after object footprint writes, not proven exact",
+    "fix": "with kdexemptseen a repeat after footprint writes is served only for a route known unseen; a repeat with nothing changed stays",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (selftest only, 2026-11-07): never run. Needs a world write between two failed replans: the crowd in SV moves footprints.",
+    "steps": [],
+    "expect": "no crash; off arms: rdServed; on arms: kdRdHeld grows for the active Sim",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "kdexemptseen": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": true,
+          "args": {
+            "sim": "active",
+            "to": "ocean"
+          },
+          "waitS": 2,
+          "note": "failing route"
+        },
+        {
+          "cmd": "route_replan",
+          "setup": false,
+          "args": {
+            "count": 3
+          },
+          "waitS": 4,
+          "note": "fire: repeats"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 8
+      },
+      "maxMinutes": 8
+    }
+  },
+  {
     "id": "kd-exempt-seen-gohere",
     "bug": "player report 2026-11-07 (docs/197 §7): KindDeadlines cuts a seen Sim's own job, so the selected Sim's Go Here fails as no path on a reachable spot (6 of 12 active no-paths followed a cut, inferred)",
     "fix": "ts3native [RouteAsync] KdExemptSeen (native switch kdexemptseen): no KindDeadlines cut for a Sim with UfWhy != 0; \"kd exempt: would cut\" logs each exempt job past its deadline",
