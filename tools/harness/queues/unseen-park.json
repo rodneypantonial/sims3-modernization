@@ -268,14 +268,23 @@
       ],
       "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
       "save": "Baseline-BP-Spring",
-      "earlyGates": [],
+      "earlyGates": [
+        {
+          "afterSec": 300,
+          "counter": "fixes:unseen_park_held",
+          "op": ">",
+          "value": 0,
+          "why": "no search held: AutonomyManager.Add hook, switch or UfWhy not working"
+        }
+      ],
       "run": {
         "profile": {
           "seed": 12345,
           "noSamplers": true,
           "fixesOn": "unseenprobe",
           "fixesReport": "unseen_park_,unseen_refresh_,gohome_",
-          "repro": "unseen-park-loop"
+          "repro": "unseen-park-loop",
+          "minutes": 12
         }
       },
       "timeoutMin": 25,
