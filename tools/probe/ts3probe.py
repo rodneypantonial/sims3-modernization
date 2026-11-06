@@ -299,6 +299,55 @@ class Probe:
         acted = w[4] != minimize and bool(ctypes.windll.user32.ShowWindowAsync(wintypes.HWND(w[1]), 7 if minimize else 4))
         return {'ok': True, 'result': {'cmd': cmd, 'was_iconic': w[4], 'acted': acted}}
 
+    def game_hwnds(self):
+        """All visible top-level windows of the game process (launcher, splash, main)."""
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        if not hasattr(self, 'pid'):
+            self.pid = frida.get_local_device().get_process(GAME_EXE).pid
+        found = []
+        def cb(h, _):
+            p = wintypes.DWORD()
+            u.GetWindowThreadProcessId(h, ctypes.byref(p))
+            if p.value == self.pid and u.IsWindowVisible(h):
+                found.append(h)
+            return True
+        u.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(cb), 0)
+        return found
+
+    def stay_behind(self, h):
+        """A new game window goes to the bottom of the z-order (SWP_NOMOVE|NOSIZE|NOACTIVATE, never activated). If the game
+        still holds the foreground, focus goes back to the window recorded before launch (probe-out/foreground.json, written
+        by queue.ts): AllowSetForegroundWindow + AttachThreadInput to the foreground thread + SetForegroundWindow, no
+        synthetic keys. One try per window; if Windows refuses it is logged, never retried. Nothing happens when the user
+        has already focused something else."""
+        import ctypes
+        from ctypes import wintypes
+        u, k = ctypes.windll.user32, ctypes.windll.kernel32
+        u.SetWindowPos(wintypes.HWND(h), wintypes.HWND(1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)  # HWND_BOTTOM
+        u.GetForegroundWindow.restype = wintypes.HWND
+        fg, p = u.GetForegroundWindow(), wintypes.DWORD()
+        tid = u.GetWindowThreadProcessId(wintypes.HWND(fg), ctypes.byref(p))
+        if p.value != self.pid:
+            return  # the user's own window is in front: leave it alone
+        try:
+            target = json.loads((ROOT / 'probe-out' / 'foreground.json').read_text())['hwnd']
+        except Exception:
+            print('[ts3probe] game window took focus; no recorded foreground window to return to', flush=True)
+            return
+        tp = wintypes.DWORD()
+        if not u.IsWindow(wintypes.HWND(target)) or (u.GetWindowThreadProcessId(wintypes.HWND(target), ctypes.byref(tp)) and tp.value == self.pid):
+            return
+        me = k.GetCurrentThreadId()
+        u.AllowSetForegroundWindow(-1)
+        u.AttachThreadInput(me, tid, True)
+        u.SetForegroundWindow(wintypes.HWND(target))
+        u.AttachThreadInput(me, tid, False)
+        fg2 = u.GetForegroundWindow()
+        u.GetWindowThreadProcessId(wintypes.HWND(fg2), ctypes.byref(p))
+        print('[ts3probe] game window behind; focus ' + ('returned' if p.value != self.pid else 'NOT returned (Windows refused)'), flush=True)
+
     def keep_window_place(self):
         """Records where Rodney puts the game window (probe-out/window.json) whenever he moves it, and moves a newly started
         game window there once, without focusing it (Rodney 2026-10-16 evening: runs go unattended; still never focus).
@@ -310,7 +359,13 @@ class Probe:
         game_window = self.game_window
 
         first, t0, iconic = None, None, None
+        t_start, behind = time.time(), set()
         while self.alive:
+            if time.time() - t_start < 300:  # first minutes: every new top-level game window goes behind, bounded to one try each
+                for h in self.game_hwnds():
+                    if h not in behind and len(behind) < 8:
+                        behind.add(h)
+                        self.stay_behind(h)
             any_w = game_window(iconic_ok=True)
             now_iconic = any_w[4] if any_w else None
             if now_iconic is not None and iconic is not None and now_iconic != iconic:
@@ -335,7 +390,7 @@ class Probe:
                     place.parent.mkdir(exist_ok=True)
                     place.write_text(json.dumps(saved))
                     print(f'[ts3probe] remembered game window place {saved}', flush=True)
-            time.sleep(2)
+            time.sleep(0.5 if time.time() - t_start < 300 else 2)
 
     def watch_script_errors(self):
         """The game writes one ScriptError_*.xml per script exception, with the managed stack trace inside."""
