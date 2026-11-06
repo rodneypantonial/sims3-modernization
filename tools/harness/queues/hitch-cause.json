@@ -1,5 +1,5 @@
 {
-  "note": "hitch-cause: default-off cause logging of docs/247 §9 on the hitchlog pair. Jobs 1-4 correctness and attribution only, no quiet window. The ip-foreign-natural-* jobs are timing: run them in a quiet window (40 timing minutes: no measurement smoke). ts3agent is not installed by queue.ts: put game-copy/ts3agent.package.hitchlog in Mods/Packages as ts3agent.package first, the installed agent does not know the new switches and counters. Run: node tools/harness/queue.ts tools/harness/queues/hitch-cause.json",
+  "note": "hitch-cause: default-off cause logging of docs/247 §9 on the hitchlog pair. Jobs 1-4 correctness and attribution only, no quiet window. The ip-foreign-natural-* jobs are timing: run them in a quiet window (40 timing minutes: no measurement smoke). cycle.ts installs build/ts3agent.package of the checkout that runs the queue: copy game-copy/ts3agent.package.hitchlog there first, an older agent does not know the new switches and counters (early gates FAIL). Run: node tools/harness/queue.ts tools/harness/queues/hitch-cause.json",
   "jobs": [
     {
       "id": "bp-hitch-cause",
