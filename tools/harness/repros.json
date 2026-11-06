@@ -54101,5 +54101,61 @@
         "note": "on: text twice, the value Map0"
       }
     ]
+  },
+  {
+    "id": "offload-ranks-camera",
+    "bug": "none (docs/208 §9 Mode R gate)",
+    "fix": "ts3fixes autofft2 + autofflot: worker reads of the four docs/219 rows and the closest visible lot pick, compared at the cut",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-11-06, never run). Camera moves make Camera.Simulate evaluate the closest lot at the game's own call, so autoffdry gets fresh picks to compare; autonomy batches carry the items. Coordinates are a far corner and back, as aut-unseen-snapback.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "far corner: closest lot changes"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 60,
+            "y": 40,
+            "z": 60
+          },
+          "target": {
+            "x": 90,
+            "y": 0,
+            "z": 90
+          }
+        },
+        "waitS": 60,
+        "note": "another corner: the pick changes again"
+      }
+    ],
+    "expect": "autoff_t2_a0 and autoff_lot_a0 > 0, A2 == 0 for both; autoff_lot_dry > 0; dry_eq / dry read, not gated (a moved camera is the staleness the apply would see)",
+    "switches": [
+      "autofft2",
+      "autofflot",
+      "autoffdry"
+    ]
   }
 ]
