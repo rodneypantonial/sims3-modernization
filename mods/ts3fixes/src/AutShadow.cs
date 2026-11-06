@@ -479,7 +479,7 @@ namespace Ts3Fixes
         static bool sReqLotRows;
 
         // docs/124 §17: B14, the go-live consumer (passes through unless a Mode 3 search of that autonomy is in its game B13).
-        // Only in kAutLive packages: the pass-through costs one interpreter frame under every meta B14 (docs/130 §11 budget).
+        // kAutLive packages only (default True since O6): the pass-through costs one interpreter frame under every meta B14 (docs/130 §11 budget).
         // Patched by Fixes.ApplyTuned (app startup or the first world load), not in Fixes.Apply: Apply runs in Instantiator's
         // static constructor, which the tuning loader triggers before it sets the [Tunable] fields, so a tuning read there is
         // always the C# default (golive-g7 2026-10-30: "B14 hook missing" with the kAutLive package). No meta search has run
