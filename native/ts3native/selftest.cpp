@@ -4260,6 +4260,8 @@ static void TestSeedWaitKeys() {
     assert(k.blockKey[14] == 0x00755990 && k.blockKey[15] == 0x0075A64C);
     WaitNote(0x00833593, 7);  // first hit after the table is full: still timed
     assert(k.blockKey[3] == 0x00833593 && k.blockN[3] == 1 && k.blockUs[3] == 7 && k.blockOther == other);
+    ts3native_blockmax[3] = 0, WaitNote(0x00833593, 7), WaitNote(0x00833593, 3);  // per-key maximum: the longer wait stays
+    assert(ts3native_blockmax[3] == 7 && k.blockUs[3] == 17);
     WaitNote(0x00846D21, 5);
     assert(k.blockKey[5] == 0x00846D21 && k.blockUs[5] == 5);
     WaitNote(0x00999999, 5);  // an unseeded key: count only

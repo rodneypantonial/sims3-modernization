@@ -29,7 +29,9 @@ export function report(log: string, frames: string | null, topN: number): string
     let m: RegExpExecArray | null;
     if ((m = /alarmtime: (\d+) ms, ([^,]+), target ([^,]*)/.exec(l))) tally(alarms, `${m[2]} on ${m[3]}`, +m[1]);
     else if ((m = /lotpass: (\d+) ms, lot ([^,]*),.*?door (\d+) ms, detail (\d+) ms, rest<= (\S+) ms/.exec(l))) tally(passes, `${m[2]} door=${m[3]} detail=${m[4]} rest<=${m[5]}`, +m[1]);
-    else if ((m = /owreset: (Perform|InstantiateAtHome) (\S+), (\d+) ms/.exec(l))) tally(resets, `${m[1]} ${m[2]}`, +m[3]);
+    else if ((m = /owreset: OnPerform ([^,]*), ([^,]*), (\d+) ms with sleeps, after (\S+) ms, suffix (\S+), reset (\w+)/.exec(l))) tally(resets, `OnPerform ${m[2]} suffix=${m[5]} reset=${m[6]} after=${m[4]}`, +m[3]);
+    else if ((m = /owreset: Perform ([^,]*), (\d+) ms.*?(create \d+ \d+ ms null \d+, retry \d+ \d+ ms, safe \d+ \d+ ms, restore \d+ ms)/.exec(l))) tally(resets, `Perform ${m[1]} ${m[3]}`, +m[2]);
+    else if ((m = /owreset: InstantiateAtHome ([^,]*), (?:([^,]*), )?(\d+) ms, yielded \w+, result (\w+), tries (\S+)/.exec(l))) tally(resets, `InstantiateAtHome ${m[2] ?? ''} result=${m[4]} tries=${m[5]}`, +m[3]);
     else if (l.includes('boatreplan:')) {
       const b = parseBoat(l, lines.slice(Math.max(0, i - 3), i).reverse().find(x => x.includes('sync plan ')));
       if (b) { boats.push(b); tally(why, `${b.unseen ? 'unseen' : 'seen'} ${b.why}`, b.ms); }
@@ -62,13 +64,17 @@ if (process.argv.includes('--self-check')) {
     'boatreplan: 20 ms, async Success, caller c, prev GetInBoatRouteAction, sim B uf=x, Boat seen=1, class seen, job no why afActive, ufskip f, dist 5.0, route 9.0 paths 1, lot 1 goalLot 2, a to b',
     'alarmtime: 956 ms, Lot.Tick, target Lot, task Lot, day 1 hour 2.00, ended=run',
     'lotpass: 900 ms, lot WorldLot, alarms 3 890 ms, top 800 ms Lot.Tick, door 1 ms, detail 2 ms, rest<= 7 ms, day 1 hour 2.00',
-    'owreset: Perform NRaas.Foo, 439 ms with sleeps, tail - ms, home x fade  result 1, day 1'].join('\n');
+    'owreset: Perform Ann Lee, 439 ms with sleeps, tail 3 ms, home True fade True result True, create 1 430 ms null 0, retry 0 0 ms, safe 1 2 ms, restore 5 ms, day 1',
+    'owreset: InstantiateAtHome Ann Lee, Horse Adult, 431 ms, yielded False, result True, tries 2',
+    'owreset: OnPerform Ann Lee, Human Adult, 460 ms with sleeps, after 20 ms, suffix Stuck, reset yes, safe 1 2 ms no 1, day 1'].join('\n');
   const r = report(log, 'ms,svcTop,svcTopMs\n182,state4,170\n5,state1,1\n150,na,0\n', 5);
-  assert.ok(r[0].includes('alarmtime 1 lines, lotpass 1, boatreplan 2, owreset 1'), r[0]);
+  assert.ok(r[0].includes('alarmtime 1 lines, lotpass 1, boatreplan 2, owreset 3'), r[0]);
   const t = r.join('\n');
   assert.ok(t.includes('boat 360 ms: seen 1 replans 20 ms, unseen 1 replans 340 ms (94%), job could 1'), t);
   assert.ok(t.includes('plan 334 ms planlocked 3 entry=9/9 grid=512x512'), t);
-  assert.ok(t.includes('owreset Perform NRaas.Foo n=1 sum=439'), t);
+  assert.ok(t.includes('owreset Perform Ann Lee create 1 430 ms null 0, retry 0 0 ms, safe 1 2 ms, restore 5 ms n=1 sum=439'), t);
+  assert.ok(t.includes('owreset InstantiateAtHome Horse Adult result=True tries=2 n=1 sum=431'), t);
+  assert.ok(t.includes('owreset OnPerform Human Adult suffix=Stuck reset=yes after=20 n=1 sum=460'), t);
   assert.ok(t.includes('svc state4 n=1 sum=170') && !t.includes('svc state1') && !t.includes('svc na'), t);
   assert.equal(parseBoat('nothing'), null);
   assert.ok(report('', 'a,b\n', 5).join('\n').includes('no svcTop column'));

@@ -13,7 +13,7 @@
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 #include <psapi.h>  // K32GetMappedFileNameW (XcptOtherModule)
 
-#define TS3NATIVE_VERSION "0.36.174"
+#define TS3NATIVE_VERSION "0.36.175"
 
 typedef unsigned char u8;
 
@@ -3235,6 +3235,9 @@ static int P6wArmNow() {
 static void P6wWait(DWORD tok, int cls, int site, LONG us);  // sim thread: tok = MwSeqNow() at the wait's start, site 1 + gate
 static void P6wJobEnd(DWORD seq, LONG spanUs);                // worker, at the job's +0x918 release
 static volatile DWORD g_asyncSeq;  // the running job's seq (worker, before A_RUNNING)
+// Longest single wait per blockKey slot, us, for /native blockMaxUs_i (docs/247 §10.2): one long wait or many short ones.
+// An export, not counters: no layout change for one diagnostic.
+extern "C" __declspec(dllexport) volatile LONG ts3native_blockmax[32] = {};
 static void WaitNote(DWORD key, LONG us, DWORD mwTok = 0) {
     Ts3nCounters& k = ts3native_counters;
     if (g_unOn) UnWait(key, us);
@@ -3245,6 +3248,8 @@ static void WaitNote(DWORD key, LONG us, DWORD mwTok = 0) {
     k.blockKey[i] = (LONG)key;
     InterlockedIncrement(&k.blockN[i]);
     InterlockedExchangeAdd(&k.blockUs[i], us);
+    for (LONG was = ts3native_blockmax[i]; us > was; was = ts3native_blockmax[i])
+        if (InterlockedCompareExchange(&ts3native_blockmax[i], us, was) == was) break;
 }
 // The 32 slots fill first-come: a key first hit after they are full only counts in blockOther (no time). A switch that
 // removes its key from the warm-up slice on (AvoidRO, SlotEnabledRO, DeferFootprint) so hid that key's off-half wait

@@ -111,15 +111,15 @@ Nothing else was seen in those seconds: `gcForced` 0, longest GC mark 17 ms, `st
 | rank | cause | worst | where | how many | status |
 |---|---|---|---|---|---|
 | 1 | **World lot task pass** (`Lot.Simulate`: world `AlarmManager.Simulate`, then door, detail and display updates) in one run, no route | 956 run | BP 967; IP 316, SV 298; IP +5..+12 s after load | >= 100 ms: BP 7, IP 23, SV 6 | site verified, **which alarm unknown**. Baseline BP 895. Not ours |
-| 2 | **Locomotion stage** with no route call | 390 | IP 413, SV 336 and half of 557 | >= 200 ms: IP 13, SV 5; >= 100 ms: BP 9, IP 120, SV 37 | wait mechanism inferred from docs/96 §4.4, see below |
-| 3 | **Overwatch stuck-Sim reset** resuming in `ResetSimTask` | 439 | SV 468, 454 | 2 of 2 runs | site measured, body unknown. Baseline max 44 ms in 5 runs |
+| 2 | **Locomotion stage** with no route call | 390 | IP 413, SV 336 and half of 557 | >= 200 ms: IP 13, SV 5; >= 100 ms: BP 9, IP 120, SV 37 | **named, §10.1:** `+0x918` wait at `0x85FE10`, `[SteerRO]` off in the release ini |
+| 3 | **Overwatch stuck-Sim reset** resuming in `ResetSimTask` | 439 | SV 468, 454 | 2 of 2 runs | site measured, body unknown, candidates in §10.2. Baseline max 44 ms in 5 runs is not a fair compare (§10.2) |
 | 4 | **Sim run ending at `AsyncWait`** with `route` ~0 (`DoInteraction`, `FollowRoute`, one-shot) | 383 | IP 418, SV 315 | `DoInteraction` >= 100 ms: IP 24, SV 6, BP 4 | **unnamed**, see below |
 | 5 | **`ScriptProxy` run, no frames** (script invoke, not a resumed task) | 346 | IP 364; `: Dispose` form 279 | IP 5 | unnamed |
 | 6 | **Boat get-in sync replan** | 334 | IP 341 | >= 100 ms: 245 runs, 37.4 s | named, §3 |
 | 7 | **Run after a plan** (`AsyncWait` -> `OnAboutToStartFollowingRoute`) with `route` ~0 | 280 | IP 427 | IP 71 runs, 10.2 s | unnamed |
 | 8 | **`SimUpdate.Simulate`** | 280 | SV 557 | 1 | see below |
 
-**Locomotion.** The native stage rose with async routing: maximum per run Baseline BP 6, SV 5-30, IP 52-112; v0.2.7 BP 157-187, SV 245-323, IP 235-390 [measured]. That fits the steering wait for `+0x918` while a job holds it (docs/96 §4.4, measured there with stacks). Here it is **inferred**: `[HitchAttr]` was off, so every `rt*` field is 0. Longest own job per run 173-344 ms, 5-14 own jobs >= 200 ms in IP and SV. So this is the tail v0.2.7 trades for removing 1.5-2.3 s plans (Baseline max 781-2,321 ms against 427-967).
+**Locomotion.** The native stage rose with async routing: maximum per run Baseline BP 6, SV 5-30, IP 52-112; v0.2.7 BP 157-187, SV 245-323, IP 235-390 [measured]. That is the steering wait for `+0x918` while a job holds it (docs/96 §4.4, measured there with stacks). `[HitchAttr]` was off, so every `rt*` field is 0, but the per-key wait table proves it (§10.1). Longest own job per run 173-344 ms, 5-14 own jobs >= 200 ms in IP and SV. So this is the tail v0.2.7 trades for removing 1.5-2.3 s plans (Baseline max 781-2,321 ms against 427-967).
 
 **`SimUpdate` 280 + loco 267 in one iteration (SV top).** The run's `route jobs sim waits` maximum is 278 ms, close to the 280 ms run, so a job wait is possible [inferred, one match]. The two parts add to one hitch, so it could be the same long job seen twice.
 
@@ -176,21 +176,104 @@ No build is needed for the first three.
 
 ## 9. Cause logging (built, not run)
 
-Branch `feature/hitch-cause-logging`, pair `*.hitchlog` (ts3native 0.36.174), queue `tools/harness/queues/hitch-cause.json`. All off by default: the hooks need the tuning `kHitchCauseHooks` (False in every release package; True only in `ts3fixes.package.hitchlog`), then the switches `alarmtime`, `boatreplanlog`, `owresettime`. Read a run with `node tools/harness/hitch-cause-report.ts <ts3native.log> [--frames <frames.csv>]`. Lines go through `DiagLine` to `ts3native.log`, 120 per minute (`hitchcause_capped` counts the rest). Counters 826-835, `patches` names `alarmtime_*`, `boatreplan_*`, `owreset_*`, `hitchcause_capped`.
+Branch `feature/hitch-cause-logging`, pair `*.hitchlog2` (ts3native 0.36.175), queue `tools/harness/queues/hitch-cause.json`. All off by default: the hooks need the tuning `kHitchCauseHooks` (False in every release package; True only in `ts3fixes.package.hitchlog2`), then the switches `alarmtime`, `boatreplanlog`, `owresettime`. Read a run with `node tools/harness/hitch-cause-report.ts <ts3native.log> [--frames <frames.csv>]`. Lines go through `DiagLine` to `ts3native.log`, 120 per minute (`hitchcause_capped` counts the rest). Counters 826-835, `patches` names `alarmtime_*`, `boatreplan_*`, `owreset_*`, `hitchcause_capped`.
 
 | target | switch or option | line or column | how |
 |---|---|---|---|
 | World lot pass | `alarmtime` | `alarmtime:` per alarm >= 20 ms: method, target, task, ms, sim time, `ended=run\|yield`. `lotpass:` per pass: alarms, top alarm, door, detail, `rest<=` | no swap of `AlarmManager.Simulate`. `AlarmManager` removes each due alarm from its `PriorityQueue` before the callback, so `PriorityQueue.RemoveAt` is the stamp: the next stamp closes the alarm before. `Lot.UpdateDoorPrivacy` and `Lot.UpdateDetailPriority` stamp the rest of the pass |
 | Boat replan | `boatreplanlog` | `boatreplan:` ms, sync or async, result, caller, previous route action, Sim + `UfWhy`, boat seen, class seen or unseen, job could or no, why, route length, paths, distance, lot, goal lot. The sync plan line before it holds phases, planlocked retries, loops and water grid | leaves `RouteSrcBegin` and `RflPlan` of the existing plan hooks; `GetOption2` query `kWouldHi` asks ts3native what a foreign job would do, with no side effect |
-| Overwatch reset | `owresettime` | `owreset:` which `ResetSimTask.Perform` body, ms with sleeps, tail, `InstantiateAtHome` ms, and the `OwNoticeSort` time | hooks with stubs, both can sleep |
-| Locomotion with no route | none new | `[HitchAttr] Enabled=1 Holders=1`, `rt*` | existing switches cover `+0x918` |
+| Overwatch reset | `owresettime` | `owreset: OnPerform` whole ms, `after` = time after `ResetSimTask.Perform` (the notice), `mSuffix`, species, age, `reset no` with `safe` > 0 = `AttemptToPutInSafeLocation` took the path with no reset. `owreset: Perform` ms, tail, `create` (`CreateObjectWithOverrides` calls, ms, null results), `retry` (`FixInvisibleTask.Perform`, reached only after a null first result), `safe`, `restore` (`CreationProtection.Dispose`). `owreset: InstantiateAtHome` ms, species, age, tries | hooks with stubs. `OnPerform`: `HcOnPerformHook` replaces `OwResetHook` only with `kHitchCauseHooks`, so the release hook's IL is unchanged (docs/242); no stuck notice sorting under it |
+| Locomotion with no route | none new | `[HitchAttr] Enabled=1 Holders=1`, `rt*`; `blockMaxUs_i` in `*-native.json` | existing switches cover `+0x918`; export `ts3native_blockmax[32]` holds the longest wait per `blockKey` slot, read by `agent.js` |
 | `AsyncWait`, `ScriptProxy` runs | none new | hitches.jsonl: 8 tasks per iteration, `fromMore`, `toMore` frames 4-6, `entry` for runs with no frames | `stutter-profile.js` |
 | 184 ms frames | `--svcsplit`, job `profile.svcSplit` | frames.csv `svcTop,svcTopMs` | 11 calls of `SimService_Update`, §7 list |
 
-Swap audit: `PriorityQueue.RemoveAt`, `Lot.UpdateDoorPrivacy`, `Lot.UpdateDetailPriority` do not yield [verified: `swap-stack-audit.ts --recompute`]. `AlarmManager.Simulate` is not swapped. `ResetSimTask.Perform` and `InstantiateAtHome` are mod targets with stubs. `Lot.UpdateNumZombiesOnLot` was dropped as a stamp: it reaches `Simulator.Sleep`. So nothing stamps the display level and `UpdateReactions` (which yields): `rest<=` runs to the next stamp of any lot, an upper bound that can hold other tasks' runs.
+Swap audit: `PriorityQueue.RemoveAt`, `Lot.UpdateDoorPrivacy`, `Lot.UpdateDetailPriority` do not yield [verified: `swap-stack-audit.ts --recompute`]. `AlarmManager.Simulate` is not swapped. `GlobalFunctions.CreateObjectWithOverrides` does not yield [verified: same]; patched at startup, because the first world load would compile it. `ResetSimTask.Perform`, `FixInvisibleTask.InstantiateAtHome` and `Perform`, `Instantiation.AttemptToPutInSafeLocation`, `CreationProtection.Dispose` and `ResetTask.OnPerform` are mod targets with stubs. `Lot.UpdateNumZombiesOnLot` was dropped as a stamp: it reaches `Simulator.Sleep`. So nothing stamps the display level and `UpdateReactions` (which yields): `rest<=` runs to the next stamp of any lot, an upper bound that can hold other tasks' runs.
 
 An alarm that sleeps is closed by the next stamp of another task (`ended=yield`): its ms run to that stamp and work after the sleep is not in it. Delegates are not followed by the audit, so "does not yield" means no direct path.
 
 **Which path sees the boat replan [verified: code, `managed-callgraph.ts`]:** `DoRoute` itself is not hooked. After `ContinueAndPopPathAndReplan` it calls `Route.ReplanFromPoint`, so the plan reaches `RouteBackoffHook.ReplanFromPointHook`, `RouteSrcBegin`, then `UfPlan(3, p)`. `UfPlanBody` takes kind 0 in `unseenfbpre`, and `proxy.Target as Sim` is null because `Route.Follower` is the boat by then, so `[UnseenFallback]` returns false before `UfWhy`. `UfCarOrBoat` and `UfTeleport` (kind 0, own task) refuse it as well. Next comes `ReplanFromPointAsync`: `AsyncEligible` is false, the foreign path runs only with `ForeignKinds=4`.
 
 **Where a teleport could be gated [inferred, not built]:** `GetInBoatRouteAction.PerformAction`, `Sim.GetBoatForGetInBoatRouteAction`, `RoutingComponent.PushActionsForRoute` and `GetRouteActionForSubPath` all reach a yield: no swap there. `GetInBoatRouteAction..ctor` does not yield, but it can only mark the route. No new swap is needed: the plan hook path already holds the Sim, the route and the classifier, so a branch for kind 3 with a boat follower at the top of `UfPlanBody`, or in the leaf `RouteSrcBegin`, sees exactly this replan after the Sim is in the boat. Changing the IL of a hook that can sit on a saved stack refuses that frame once on the first load after the update (docs/242), so a leaf is the safer place. The boat ride itself still has to be skipped; that is a design question for the teleport work.
+
+- What took 430 ms inside the reset was not seen (§10.2). `overwatchstucknotice` is off in this build, so `OwResetHook` is a pass-through and only names the task. Stuck Sims stay log-only (no research).
+
+## 10. The two regressions (static, existing runs, no game run)
+
+Rule: our build slower than Baseline is ours until proven. Tags as above. Ledger: docs/51 §439.
+
+### 10.1 Locomotion stage: the release ini has `[SteerRO]` off
+
+**Cause [measured].** `v027-numbers-final` is the real release ini, and that ini has the whole read-only stack off: `[SteerRO]`, `[AvoidRO]`, `[Gate0RO]`, `[LotFrontDoorRO]`, `[ObstructedRO]`, `[RouteToObjRO]`, `[PlacementRO]`, `[GoalValidRO]`, `[IdleCheckRO]`, `[SlotEnabledRO]`, H2 / LocoWindow, TailUnlock, ReplanDedupe, DeferFootprint2, DestroyPark. So async routing runs, and `Locomotion_ObstacleCheck` (wait key `0x85FE10`) waits on `+0x918` for the job. The same asi 0.36.168 with the master ini (`v027-numbers-clean`, `-clean-rerun`, and the `v025-rel` arms, which ran that asi too) has them on, and the wait is gone. `cbc92bb0` (#272) turned them on after v0.2.7 was cut.
+
+Natural pairs, same asi and seed, 10 min:
+
+| world | ini | locomotion max ms | >= 50 ms | >= 100 ms | >= 200 ms | sum of >= 50 ms | key `0x85FE10` waits / ms |
+|---|---|---|---|---|---|---|---|
+| BP | release | 187, 157 | 39, 45 | 6, 3 | 0, 0 | 2,854, 2,968 | 1,007 / 10,959, 1,172 / 11,705 |
+| BP | master | 44, 121, 54 | 0, 2, 1 | 0, 1, 0 | 0 | 179 (middle run) | 9 / 251, 17 / 187 |
+| IP | release | 235, 390 | 162, 141 | 57, 63 | 4, 9 | 16,232, 15,558 | 1,111 / 22,214, 1,031 / 18,167 |
+| IP | master | 232 | 10 | 8 | 3 | 1,472 | 19 / 1,500 |
+| SV | release | 323, 245 | 87, 67 | 20, 17 | 4, 1 | 7,878, 5,958 | 1,589 / 18,732, 1,372 / 15,569 |
+| SV | master | 59, 57 | 1, 1 | 0 | 0 | small | 31 / 273, 36 / 412 |
+| all | Baseline | 5-121 | 0-2 | | | | no job |
+
+The wait table does not need `[HitchAttr]`: it is the `blockKey_i` / `blockN_i` / `blockUs_i` slots in `*-native.json`, cumulative per run, with no per-key maximum.
+
+**This is a moved wait only in part [measured].** Total lock pump time falls on the master ini: BP 43.7, 43.2 -> 35.3, 31.3 s, IP 48.1, 47.0 -> 33.1 s, SV 34.7, 33.9 -> 23.8, 24.6 s. Some keys rise: `0x83156D` 40-790 ms -> 3.1-11.4 s, `0x62FB74` 2.5 -> 5-6.2 s, `0x2000003` 1.6 -> 3.2-4.2 s, disc 0 -> 3.1-4.4 s. Those are other sites (mostly script task time). Wall hitches moved little, so the gain is in the locomotion stage, not yet a clear win in every wall count: >= 100 ms release BP 167, 114, IP 554, 527, SV 84, 82; master BP 150, 149, IP 540, SV 69, 70. >= 200 ms release 3, 3 / 95, 91 / 11, 16; master 4, 4 / 83 / 9, 16; Baseline IP ~352-419, SV 22-29.
+
+**Left on the master ini:** IP locomotion 232-248 ms, 3 hitches >= 200 ms. Candidate `0x85F6CB`, the second `[SteerRO]` site (IP 120 waits / 2,240 ms) [inferred].
+
+**Fix: no code.** Master already has the ini; the next release from master carries it. v0.2.8 does not: it was cut from the v0.2.7 line (`6fcfccfe`) and has these switches off, so it keeps the regression.
+
+**Do not turn `[RouteToObjRO]` on in the v0.2.7 or v0.2.8 asi.** `ip-v027-clean-2`, the one crash on the master ini, is that clone: `ACCESS_VIOLATION reading 0x2C0` at asi+0x77D42, `mov eax,[eax+0x2C0]` with `eax` 0 [measured registers]. The same bytes resolve to `RtoPhase1` in the newer maps, `in.simList = sim + 0x2C0` with no Sim [verified]. PR #257 (`d4705ecc`) fixed this; neither 0.36.168 nor v0.2.8's commit contains it, HEAD does. One in 132 logs since 11-04. `SteerRO` alone is not touched by this bug, so a hotfix ini could take that switch alone [inferred, not run].
+
+**The game run that decides it (`ip-steerro-*`, `sv-steerro-*` in `hitch-cause.json`, ABBA, built, not run):** current master, one natural pair per IP and SV with `[SteerRO] Enabled=1` against `0` (the rest of the master ini on both arms). Read the locomotion column, `0x85FE10`, and wall hitch counts. Only the key is proven, not which switch alone removes the stage.
+
+`SimUpdate.Simulate` 280 ms in the §4 SV top hitch fits an `RtWaitJob` drain: `final-1` sim wait `rtwait` max 278 ms [inferred, one match].
+
+### 10.2 Overwatch reset: fixed step of 400-550 ms, SV, not explained
+
+**The comparison [measured].** Task name `OwResetHook.OnPerform` comes from our hook on `StuckCheck.ResetTask.OnPerform`, but `overwatchstucknotice` defaults off, so `PerformHook` only calls the original (`OverwatchNotice.cs` line 77). The name is an artefact: the same run is `ResetTask.OnPerform` without our hook.
+
+The run measured is the tail after `Common.Sleep()` in NRaas `ResetSimTask.Perform`, up to the end of the task.
+
+| arm | runs | >= 100 ms | max ms |
+|---|---|---|---|
+| Baseline, reset tail as `ResetTask.OnPerform` | 203 | 0 | 49 |
+| Baseline, `ResetSimTask.OnPerform` | 8 | 0 | 50 |
+| Baseline, `NRaas.Overwatch.OnTimer` -> end from `ResetSimTask` (other cleanups in the same run, docs/145 §10) | 13 | 13 | 602 |
+| v0.2.7 release ini | 71 | 2 | 439 |
+| master ini, `OwResetHook` | 145 | 0 | - |
+| master ini, `ResetSimTask.OnPerform` | 7 | 4 | 507 |
+| all our history, `OwResetHook` | 7,572 | 27 | 629 |
+| all our history, `ResetTask` | 2,160 | 3 | 1,025 |
+| all our history, `ResetSimTask` | 423 | 28 | 512 |
+
+So the plain Baseline reset tail has never reached 100 ms in these runs, but the same frames do appear in a larger Baseline task, where the time cannot be split. Whether it is ours is open; by the rule it stays ours until shown otherwise. It is not new in v0.2.7: it is seen since 10-23, before `[UnseenFallback]`, and with the master ini too (`sv-imp1105-allon` 538).
+
+**Shape [measured].** Reset runs >= 70 ms are bimodal: 50-100 ms 30, 100-150 15, 150-200 14, 200+ 3, then a gap, 400-450 14, 450-500 11, 500-550 5, 600 1, 1,000 1. The >= 300 ms runs are SV-specific: SV 18 of 1,969, BP 2 of 5,614, IP 1 of 2,071. In the big runs: 1 route of 1.2-1.6 ms, GC ~0, no long main-thread frame in the same time (`final-2`), no route job long enough (`final-2` longest wait 110 ms, job 279 ms). So it is neither route planning nor the 184 ms `SimService` stall. The only stack we have of a reset run is the small mode (133 ms, in `Lock_Acquire`).
+
+**Correlate [measured, weak].** 17 of 19 SV big resets are followed within ~1 s by a `UI/ThumbnailManager` service spike of 15-25 ms, against 26 of 346 small SV resets. But a thumbnail spike alone is not it: 15 of 85 such resets in our SV runs are big, 0 of 16 in Baseline SV (p ~4%). A notice portrait is not the simple link either: `HudModel.GetThumbnailForGameObject` gives an invalid key for the destroyed Sim [verified].
+
+Managed samples under `InstantiateAtHome` (145 in all history, none in a big run): 107 in `Route.PlanFromPoint` by way of `IsPointInLotSafelyRoutable`, 16 `CreateObject`, 7 `FindGoodLocation`, 0 in `FixInvisibleTask.Perform` or `SimBuilder`. No sample hits a big run, so that says only what the small mode is. `AgingState.PreInstantiateSim` waits with `Simulator.Sleep(0)`, so a deferred age-up outfit build would yield and end the run: not this [verified decompile].
+
+No ts3fixes hook found on `Instantiate`, `StyledNotification` or `kSimInstantiated` [verified grep].
+
+**Ranked candidates, none proven:**
+
+| # | candidate | what proves it |
+|---|---|---|
+| 1 | Fixed ~450 ms step for one kind of SV Sim after the sleep: `CreateObjectWithOverrides` for a heavy Sim or species, or the `CreationProtection` restore | per-step ms with name and species in `InstantiateAtHome` |
+| 2 | `Common.Notify` after `ResetSimTask.Perform`: `Localize`, `StyledNotification`, thumbnail | whole `OnPerform` ms with the `Perform` ms and suffix: the difference is the notice |
+| 3 | `InstantiateAtHome` second try through `FixInvisibleTask.Perform` (outfit rebuild) | called twice, or a null first result |
+| 4 | Two jobs back to back on `+0x918`: only for the 100-200 ms mode. With release-ini `DeferFootprint2` and `DestroyPark` off, more likely there | `rtLock`, `rtMaxKey` with `[HitchAttr]` on |
+
+**Were missing from the `feature/hitch-cause-logging` fields (`owresettime`); all built, §9, not run:**
+
+1. `owreset: notice sort` runs only inside `OwNoticeSort`, so never with `overwatchstucknotice` off. Time of the notice after `ResetSimTask.Perform` is not logged. It needs the whole `OnPerform` ms, logged before line 77's early return.
+2. `mSuffix`, species and age, and whether `AttemptToPutInSafeLocation` took the path with no reset.
+3. Inside `InstantiateAtHome`: `CreateObject`, the safe-location plan, the retry, the `CreationProtection` dispose.
+4. `[HitchAttr] Enabled=1` in `hitch-cause.json` (not checked), so that `rt*` and `rtMaxKey` exist.
+5. A per-key maximum beside `blockUs_i`, so a single wait can be told from many.
+
+**The game run that decides it:** `hitch-cause` on SV with those fields. Two runs caught a big reset in 2 of 2 on this save. No fix built: nothing is proven to fix.

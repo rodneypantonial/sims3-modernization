@@ -63,7 +63,9 @@ namespace Ts3Fixes
                 AppliedLog().Add("overwatchstucknotice: StuckCheck.ResetTask or Common.sNotices differs from V123, off");
                 return;
             }
-            sOwNoticeReady = Patch(reset, "OnPerform", Type.EmptyTypes, typeof(OwResetHook), "PerformHook", "PerformOrig");
+            sOwNoticeReady = Instantiator.kHitchCauseHooks
+                ? Patch(reset, "OnPerform", Type.EmptyTypes, typeof(HcOnPerformHook), "PerformHook", "PerformOrig")
+                : Patch(reset, "OnPerform", Type.EmptyTypes, typeof(OwResetHook), "PerformHook", "PerformOrig");
             if (sOwNoticeReady) World.OnWorldQuitEventHandler += delegate { sOwNotice.Clear(); }; // flushed unshown
         }
 

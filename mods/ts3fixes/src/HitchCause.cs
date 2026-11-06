@@ -58,6 +58,8 @@ namespace Ts3Fixes
                 && Patch(typeof(Sims3.Collections.PriorityQueue), "RemoveAt", new Type[] { typeof(int) }, typeof(HcQueueHook), "RemoveAtHook", "RemoveAtOrig")
                 && Patch(typeof(Lot), "UpdateDoorPrivacy", Type.EmptyTypes, typeof(HcLotHook), "DoorHook", "DoorOrig")
                 && Patch(typeof(Lot), "UpdateDetailPriority", Type.EmptyTypes, typeof(HcLotHook), "DetailHook", "DetailOrig");
+            // here, before the first world load compiles it
+            ok &= Patch(typeof(Sims3.Gameplay.GlobalFunctions), "CreateObjectWithOverrides", new Type[] { typeof(string), typeof(ProductVersion), typeof(Vector3), typeof(int), typeof(Vector3), typeof(System.Collections.Hashtable), typeof(Simulator.ObjectInitParameters) }, typeof(HcInstHook), "CowHook", "CowOrig");
             TunedLog("kHitchCauseHooks", ok, "alarm and lot pass stamps");
             HcApplyOverwatch();
         }
@@ -71,10 +73,14 @@ namespace Ts3Fixes
                 if (a.GetName().Name == "NRaasOverwatch") { ow = a; break; }
             if (ow == null) return;
             sHcOwTried = true;
-            Type simReset = ow.GetType("NRaas.CommonSpace.Tasks.ResetSimTask"), inst = ow.GetType("NRaas.CommonSpace.Tasks.FixInvisibleTask");
-            bool ok = simReset != null && inst != null
+            Type simReset = ow.GetType("NRaas.CommonSpace.Tasks.ResetSimTask"), inst = ow.GetType("NRaas.CommonSpace.Tasks.FixInvisibleTask"),
+                cp = ow.GetType("NRaas.CommonSpace.Tasks.ResetSimTask+CreationProtection"), place = ow.GetType("NRaas.CommonSpace.Helpers.Instantiation");
+            bool ok = simReset != null && inst != null && cp != null && place != null
                 && Patch(simReset, "Perform", new Type[] { typeof(Sim), typeof(bool) }, typeof(HcResetHook), "PerformHook", "PerformOrig")
-                && Patch(inst, "InstantiateAtHome", null, typeof(HcInstHook), "InstHook", "InstOrig");
+                && Patch(inst, "InstantiateAtHome", null, typeof(HcInstHook), "InstHook", "InstOrig")
+                && Patch(inst, "Perform", new Type[] { typeof(SimDescription), typeof(bool) }, typeof(HcInstHook), "RetryHook", "RetryOrig")
+                && Patch(place, "AttemptToPutInSafeLocation", new Type[] { typeof(Sim), typeof(Vector3), typeof(bool) }, typeof(HcInstHook), "SafeHook", "SafeOrig")
+                && Patch(cp, "Dispose", new Type[] { typeof(bool), typeof(bool) }, typeof(HcProtectHook), "DisposeHook", "DisposeOrig");
             TunedLog("kHitchCauseHooks", ok, "Overwatch reset timing");
         }
 
@@ -316,7 +322,62 @@ namespace Ts3Fixes
         }
 
         // ---- owresettime ----
-        static readonly Dictionary<ulong, uint> sHcResetMark = new Dictionary<ulong, uint>(); // task -> InstantiateAtHome end
+        // One record per task, the steps of a reset sleep and other tasks run in between.
+        class HcRst
+        {
+            public bool OnPerform, Performed;
+            public uint PerfEnd, InstEnd, CowUs, SafeUs, RetryUs, DisposeUs;
+            public int CowN, CowNull, SafeN, SafeNo, RetryN;
+        }
+        static readonly Dictionary<ulong, HcRst> sHcRst = new Dictionary<ulong, HcRst>();
+
+        static HcRst HcRstNow(bool make)
+        {
+            ulong task = Simulator.CurrentTask.Value;
+            HcRst r;
+            if (!sHcRst.TryGetValue(task, out r) && make) { r = new HcRst(); sHcRst[task] = r; }
+            return r;
+        }
+
+        // Test package only: replaces OwResetHook on StuckCheck.ResetTask.OnPerform, so the release hook's IL stays the same
+        // (a frame of a changed hook on a saved stack is refused once, docs/242).
+        // shortcut: no stuck notice sorting under this hook, take that path into PerformHook if a test needs both on.
+        public class HcOnPerformHook
+        {
+            public void PerformHook()
+            {
+                if (!ShortcutOn("owresettime")) { PerformOrig(); return; }
+                uint t0 = SrcNowUs();
+                string who = "null", suffix = "null";
+                try
+                {
+                    Sim sim = (Sim)sOwnSim.GetValue(this);
+                    suffix = (string)sOwnSuffix.GetValue(this) ?? "null";
+                    if (sim != null && sim.SimDescription != null) who = sim.FullName + ", " + sim.SimDescription.Species + " " + sim.SimDescription.Age;
+                }
+                catch (Exception) { }
+                HcRst r = HcRstNow(true);
+                r.OnPerform = true;
+                try { PerformOrig(); }
+                finally { HcOnPerformDone(r, t0, who, suffix); }
+            }
+            public void PerformOrig() { } // receives StuckCheck.ResetTask.OnPerform's original header
+        }
+
+        // after = time after ResetSimTask.Perform: Common.Notify, its Localize and StyledNotification. No Perform and safe > 0:
+        // AttemptToPutInSafeLocation took the path with no reset.
+        static void HcOnPerformDone(HcRst r, uint t0, string who, string suffix)
+        {
+            try
+            {
+                uint now = SrcNowUs();
+                sHcRst.Remove(Simulator.CurrentTask.Value);
+                PatchCounters()[832]++;
+                HcLine("owreset: OnPerform " + who + ", " + (unchecked(now - t0) / 1000) + " ms with sleeps, after " + (r.Performed ? (unchecked(now - r.PerfEnd) / 1000).ToString() : "-")
+                    + " ms, suffix " + suffix + ", reset " + (r.Performed ? "yes" : "no") + ", safe " + r.SafeN + " " + (r.SafeUs / 1000) + " ms no " + r.SafeNo + ", " + HcSimTime());
+            }
+            catch (Exception) { }
+        }
 
         public class HcResetHook
         {
@@ -326,6 +387,7 @@ namespace Ts3Fixes
                 uint t0 = SrcNowUs();
                 string name = sim != null ? sim.FullName : "null";
                 bool home = sim != null && sim.LotHome != null;
+                HcRstNow(true);
                 Sim r = null;
                 try { r = PerformOrig(sim, fadeOut); }
                 finally { HcResetDone(name, home, fadeOut, r != null, t0); }
@@ -338,13 +400,14 @@ namespace Ts3Fixes
         {
             try
             {
-                uint now = SrcNowUs(), mark;
-                ulong task = Simulator.CurrentTask.Value;
-                bool inst = sHcResetMark.TryGetValue(task, out mark);
-                if (inst) sHcResetMark.Remove(task);
+                uint now = SrcNowUs();
+                HcRst r = HcRstNow(true);
+                r.Performed = true;
+                r.PerfEnd = now;
+                if (!r.OnPerform) sHcRst.Remove(Simulator.CurrentTask.Value);
                 PatchCounters()[832]++;
-                HcLine("owreset: Perform " + name + ", " + (unchecked(now - t0) / 1000) + " ms with sleeps, tail " + (inst ? (unchecked(now - mark) / 1000).ToString() : "-") + " ms, home " + home + " fade " + fade
-                    + " result " + made + ", " + HcSimTime());
+                HcLine("owreset: Perform " + name + ", " + (unchecked(now - t0) / 1000) + " ms with sleeps, tail " + (r.InstEnd != 0 ? (unchecked(now - r.InstEnd) / 1000).ToString() : "-") + " ms, home " + home + " fade " + fade
+                    + " result " + made + ", create " + r.CowN + " " + (r.CowUs / 1000) + " ms null " + r.CowNull + ", retry " + r.RetryN + " " + (r.RetryUs / 1000) + " ms, safe " + r.SafeN + " " + (r.SafeUs / 1000) + " ms, restore " + (r.DisposeUs / 1000) + " ms, " + HcSimTime());
             }
             catch (Exception) { }
         }
@@ -356,18 +419,74 @@ namespace Ts3Fixes
                 if (!ShortcutOn("owresettime")) return InstOrig(d, onReset);
                 uint t0 = SrcNowUs();
                 long tick = SimClock.CurrentTicks;
+                HcRst st = HcRstNow(false);
+                int cow0 = st != null ? st.CowN : 0;
                 Sim r = InstOrig(d, onReset);
                 try
                 {
                     uint now = SrcNowUs();
-                    sHcResetMark[Simulator.CurrentTask.Value] = now;
+                    if (st != null) st.InstEnd = now;
                     PatchCounters()[832]++;
-                    HcLine("owreset: InstantiateAtHome " + (d != null ? d.FullName : "null") + ", " + (unchecked(now - t0) / 1000) + " ms, yielded " + (SimClock.CurrentTicks != tick) + ", result " + (r != null));
+                    HcLine("owreset: InstantiateAtHome " + (d != null ? d.FullName + ", " + d.Species + " " + d.Age : "null") + ", " + (unchecked(now - t0) / 1000) + " ms, yielded " + (SimClock.CurrentTicks != tick) + ", result " + (r != null)
+                        + ", tries " + (st != null ? (st.CowN - cow0).ToString() : "?"));
                 }
                 catch (Exception) { }
                 return r;
             }
             public static Sim InstOrig(SimDescription d, object onReset) { return null; }
+
+            // InstantiateAtHome's second try: reached only after a null first result. Approach is an int enum.
+            public static int RetryHook(SimDescription d, bool force)
+            {
+                HcRst st = ShortcutOn("owresettime") ? HcRstNow(false) : null;
+                if (st == null) return RetryOrig(d, force);
+                uint t0 = SrcNowUs();
+                int r = RetryOrig(d, force);
+                st.RetryN++;
+                st.RetryUs += unchecked(SrcNowUs() - t0);
+                return r;
+            }
+            public static int RetryOrig(SimDescription d, bool force) { return 0; }
+
+            public static bool SafeHook(Sim ths, Vector3 destination, bool allowHibernate)
+            {
+                HcRst st = ShortcutOn("owresettime") ? HcRstNow(false) : null;
+                if (st == null) return SafeOrig(ths, destination, allowHibernate);
+                uint t0 = SrcNowUs();
+                bool r = SafeOrig(ths, destination, allowHibernate);
+                st.SafeN++;
+                if (!r) st.SafeNo++;
+                st.SafeUs += unchecked(SrcNowUs() - t0);
+                return r;
+            }
+            public static bool SafeOrig(Sim ths, Vector3 destination, bool allowHibernate) { return false; }
+
+            public static IGameObject CowHook(string instanceName, ProductVersion version, Vector3 initPos, int level, Vector3 initFwd, System.Collections.Hashtable overrides, Simulator.ObjectInitParameters initData)
+            {
+                HcRst st = ShortcutOn("owresettime") ? HcRstNow(false) : null;
+                if (st == null) return CowOrig(instanceName, version, initPos, level, initFwd, overrides, initData);
+                uint t0 = SrcNowUs();
+                IGameObject r = CowOrig(instanceName, version, initPos, level, initFwd, overrides, initData);
+                st.CowN++;
+                if (r == null) st.CowNull++;
+                st.CowUs += unchecked(SrcNowUs() - t0);
+                return r;
+            }
+            public static IGameObject CowOrig(string instanceName, ProductVersion version, Vector3 initPos, int level, Vector3 initFwd, System.Collections.Hashtable overrides, Simulator.ObjectInitParameters initData) { return null; }
+        }
+
+        // ResetSimTask.CreationProtection, the restore at the end of the reset; runs with the protection as this
+        public class HcProtectHook
+        {
+            public void DisposeHook(bool postLoad, bool isReset)
+            {
+                HcRst st = ShortcutOn("owresettime") ? HcRstNow(false) : null;
+                if (st == null) { DisposeOrig(postLoad, isReset); return; }
+                uint t0 = SrcNowUs();
+                DisposeOrig(postLoad, isReset);
+                st.DisposeUs += unchecked(SrcNowUs() - t0);
+            }
+            public void DisposeOrig(bool postLoad, bool isReset) { }
         }
     }
 }

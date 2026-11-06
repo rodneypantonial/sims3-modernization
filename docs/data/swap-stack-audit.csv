@@ -116,11 +116,16 @@ kVclSubHooks[].RunHook,mod-subclass:VisitCommunityLot,Run,Fixes.cs,RunOrig,mod,"
 HcQueueHook.RemoveAtHook,Sims3.Collections.PriorityQueue,RemoveAt,HitchCause.cs,RemoveAtOrig,no,no path to a yield in 1 overload(s),HitchCause,keep
 HcLotHook.DoorHook,Lot,UpdateDoorPrivacy,HitchCause.cs,DoorOrig,no,no path to a yield in 1 overload(s),HitchCause,keep
 HcLotHook.DetailHook,Lot,UpdateDetailPriority,HitchCause.cs,DetailOrig,no,no path to a yield in 1 overload(s),HitchCause,keep
+HcInstHook.CowHook,Sims3.Gameplay.GlobalFunctions,CreateObjectWithOverrides,HitchCause.cs,CowOrig,no,no path to a yield in 3 overload(s),HitchCause,keep
 HcResetHook.PerformHook,mod:Overwatch,Perform,HitchCause.cs,PerformOrig,mod,"mod target, not in the game index; stub covers it",HitchCause,"keep, stub remap (SavedStacks.cs)"
 HcInstHook.InstHook,mod:Overwatch,InstantiateAtHome,HitchCause.cs,InstOrig,mod,"mod target, not in the game index; stub covers it",HitchCause,"keep, stub remap (SavedStacks.cs)"
+HcInstHook.RetryHook,mod:Overwatch,Perform,HitchCause.cs,RetryOrig,mod,"mod target, not in the game index; stub covers it",HitchCause,"keep, stub remap (SavedStacks.cs)"
+HcInstHook.SafeHook,mod:Overwatch,AttemptToPutInSafeLocation,HitchCause.cs,SafeOrig,mod,"mod target, not in the game index; stub covers it",HitchCause,"keep, stub remap (SavedStacks.cs)"
+HcProtectHook.DisposeHook,mod:Overwatch,Dispose,HitchCause.cs,DisposeOrig,mod,"mod target, not in the game index; stub covers it","ResetSimTask.CreationProtection, the restore at the end of the reset; runs with the protection as","keep, stub remap (SavedStacks.cs)"
 NameCacheHook.FirstHook,SimDescriptionCore,get_FirstName,NameCache.cs,FirstOrig,yes,SimDescriptionCore::get_FirstName > Localization::LocalizeString > .. 8 .. > Simulator::Sleep,NameCache,"keep, stub remap (SavedStacks.cs)"
 NameCacheHook.LastHook,SimDescriptionCore,get_LastName,NameCache.cs,LastOrig,yes,SimDescriptionCore::get_LastName > Localization::LocalizeString > .. 8 .. > Simulator::Sleep,NameCache,"keep, stub remap (SavedStacks.cs)"
 NameCacheHook.FullHook,SimDescriptionCore,get_FullName,NameCache.cs,FullOrig,yes,SimDescriptionCore::get_FullName > SimDescriptionCore::get_FirstName > .. 9 .. > Simulator::Sleep,NameCache,"keep, stub remap (SavedStacks.cs)"
+HcOnPerformHook.PerformHook,mod:Overwatch,OnPerform,OverwatchNotice.cs,PerformOrig,mod,"mod target, not in the game index; stub covers it",OverwatchNotice,"keep, stub remap (SavedStacks.cs)"
 OwResetHook.PerformHook,mod:Overwatch,OnPerform,OverwatchNotice.cs,PerformOrig,mod,"mod target, not in the game index; stub covers it",ResetTask.OnPerform runs with the ResetTask as this; static helpers only (see,"keep, stub remap (SavedStacks.cs)"
 OwPostPlanHook.PostPlanHook,mod:Overwatch,OnPostPlan,OverwatchProbe.cs,PostPlanOrig,mod,"mod target, not in the game index; stub covers it",OverwatchProbe,"keep, stub remap (SavedStacks.cs)"
 OverwatchSpreadHook.TimerHook,mod:Overwatch,OnTimer,OverwatchSpread.cs,TimerOrig,mod,"mod target, not in the game index; stub covers it",OverwatchSpread,"keep, stub remap (SavedStacks.cs)"
