@@ -2,6 +2,8 @@
 
 Written 2026-11-06. Static analysis over existing run data, the decompiled script DLLs and our own code. No game run. Rodney's relaxation (docs/222 §11 R1): an unseen Sim may behave differently if it does not show on focus or is not visible at all; visible Sims stay the same; safety is not relaxed. This note uses the docs/243 §1 split between behaviour risk and memory-safety risk. Ledger: docs/51 §431.
 
+**2026-11-06 update: `unseenrefresh` dropped for D1 (Rodney).** Refresh gating would be double work: D1 removes the same retry chains, and with them the refresh, so the gate's gain falls to ~0 once D1 runs (§8). Removed unrun: `kUnseenRefresh`, `kUnseenRefreshMin`, selftest `RefreshGate`, repro `unseen-refresh-loop`, queue `unseen-refresh.json`, counter 777. Kept: `unseenprobe`'s gap histogram (778-784), which now prices D1 and shows it working. **O14 closes as no off-thread option.** §6 and §7 below describe the dropped gate and are history; D1 as built is docs/243 §9.
+
 Tags: **[measured]** from the run files named; **[verified]** read in a decompile or our source; **[inferred]** reasoning, still to confirm.
 
 ## Verdict
@@ -104,8 +106,8 @@ Behaviour and memory safety rated apart, as docs/243 §1.
 | C. Lower rate or batches for unseen Sims (`unseenmotives`, docs/144) | safe, sim thread | built, needs fine | ceiling ~0.9 ms/s at N = 4; bundle ~0, parked 11-02 | **no**, stays parked |
 | D. Snap-back on focus | nothing to do | EA's own: the Sim goes high LOD and `SimUpdate` integrates the gap | no gain by itself | not an option on its own |
 | E. Worker computes `AutoSatisfyMotive` for the refresh | shared curve, RNG on first use; applies on the sim thread | exact | ceiling 1.1 ms/s | **no** |
-| F. **Gate the refresh on the sim thread (`unseenrefresh`)** | **safe**: no thread, no container, no new state (§6) | stale needs up to 30 sim-minutes for one search, unseen only | up to ~6.4 ms/s x the share of refreshes in the window; share unknown | **built, off, probe first** |
-| G. Fewer searches for unseen Sims (docs/243 D1) | safe, sim thread | Sims start things later | saves the search too (~2.4-3.3 ms vs ~1 here) | better lever if it holds; not built; not motive work |
+| F. Gate the refresh on the sim thread (`unseenrefresh`) | safe: no thread, no container, no new state (§6) | stale needs up to 30 sim-minutes for one search, unseen only | up to ~6.4 ms/s x the share of refreshes in the window; share unknown | **dropped for D1, 2026-11-06** |
+| G. Fewer searches for unseen Sims (docs/243 D1) | safe, sim thread | Sims start things later | saves the search too (~2.4-3.3 ms vs ~1 here) | **built instead** (docs/243 §9) |
 | H. Exact fixes in place, all Sims | safe | exact | see below | not built |
 
 **H, in place.** This is the only route for the 96-98% of the bill that is visible Sims, and it needs no relaxation.

@@ -274,7 +274,8 @@ namespace Ts3Fixes
         // [2029] eggspot (EggSpot.cs, docs/508): egg positions refused because they are off the hunt lot.
         // [2030] graduationtable (GraduationTable.cs, docs/508): graduation waiting-loop ticks that found no table.
         // [2035-2036] jazzparam (JazzParam.cs, issue #166 build 21, docs/511): UpdateJazzParameter NullReferenceExceptions with no posture, caught.
-        // [777-784] unseenrefresh (UnseenThrottle.cs, docs/245): low-LOD refreshes skipped, run, us in those runs, gap histogram.
+        // [778-784] unseenprobe/unseenpark (UnseenThrottle.cs, docs/245): low-LOD refreshes run, us in those runs, gap histogram.
+        // [818-823] unseenpark (UnseenThrottle.cs, docs/243 §9): held, snap-back, exempt, searches unseen / seen, arrivals.
         // [2033-2034] buffupdate (BuffUpdate.cs, issue #166 build 20, docs/510): out-of-sync exceptions from UpdateBuffs, caught.
         // [2039-2040] carnoroute (CarNoRoute.cs, issue #166 build 33, docs/513): car drives with no car routing component, returned false.
         // [2031-2032] convturn (ConvTurn.cs, issue #166 build 19, docs/509): stuck conversation turns seen by a scoring call, turns taken.
@@ -394,7 +395,7 @@ namespace Ts3Fixes
                 case "autledger": return false; // ledger probe switch (docs/51 mono ledger): test runs only
                 case "unseenenv": return Instantiator.kUnseenEnvThrottle;
                 case "unseenmotives": return Instantiator.kUnseenMotiveThrottle;
-                case "unseenrefresh": return Instantiator.kUnseenRefresh;
+                case "unseenpark": return Instantiator.kUnseenPark;
                 case "unseenbroadcast": return Instantiator.kUnseenBroadcastThrottle;
                 case "unseenprobe": return false; // probe switch: test runs only
                 case "wakeprobe": return false; // probe switch: test runs only (WakePark.cs, docs/211)

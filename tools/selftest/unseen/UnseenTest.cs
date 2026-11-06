@@ -153,38 +153,41 @@ static class UnseenTest
         Check(UnseenMath.kHardGapMin < 60f && UnseenMath.kHardGapMin > 30f, "hard gap between the 30-minute cap and the 60-minute auto-satisfy switch");
     }
 
-    // docs/245: searches every 5 sim-minutes with a 30-minute gate. Refreshes run on the gate, the integrated time always
-    // equals the elapsed time at a refresh, and no need goes stale past the cap plus one search gap.
-    static void RefreshGate()
+    // docs/243 D1: an idle Sim asks every 5 sim-minutes (EA's kAutonomyDelayNormal), held for 30 after each search. mLastTime
+    // moves only when a search runs, so the search rate is the gate's and a held Sim is never held past N plus one ask.
+    static void ParkGate()
     {
-        Check(!UnseenMath.RefreshSkip(0.5f, 30f), "under 1 sim-minute is EA's no-op, not a skip");
-        Check(!UnseenMath.RefreshSkip(-1f, 30f), "a negative gap goes to EA");
-        Check(UnseenMath.RefreshSkip(1f, 30f) && UnseenMath.RefreshSkip(29.9f, 30f), "a gap inside the window is skipped");
-        Check(!UnseenMath.RefreshSkip(30f, 30f), "a gap at the limit runs");
-        Check(!UnseenMath.RefreshSkip(40f, 500f), "a big tunable stays under the cap");
-        Check(!UnseenMath.RefreshSkip(20f, 0f), "0 turns the gate off");
+        Check(!UnseenMath.ParkHold(0f, 100f, 30f), "no clock yet never holds");
+        Check(!UnseenMath.ParkHold(200f, 100f, 30f), "a clock ahead of the game never holds");
+        Check(UnseenMath.ParkHold(100f, 100f, 30f) && UnseenMath.ParkHold(100f, 129.9f, 30f), "inside the window holds, also under 1 sim-minute");
+        Check(!UnseenMath.ParkHold(100f, 130f, 30f), "at N it lets go");
+        Check(!UnseenMath.ParkHold(100f, 100f + UnseenMath.kParkCapMin, 500f), "a big tunable stays under the cap");
+        Check(UnseenMath.kParkCapMin <= 240f, "cap inside I-243-4");
+        Check(!UnseenMath.ParkHold(100f, 105f, 0f) && !UnseenMath.ParkHold(100f, 105f, -1f), "0 or less turns it off");
+        Check(UnseenMath.ParkVerdict(true, true, false) == UnseenMath.kParkHold, "unseen in the window: held");
+        Check(UnseenMath.ParkVerdict(false, true, false) == UnseenMath.kParkSnap, "seen in the window: snaps back");
+        Check(UnseenMath.ParkVerdict(false, true, true) == UnseenMath.kParkSnap, "seen wins over exempt");
+        Check(UnseenMath.ParkVerdict(true, true, true) == UnseenMath.kParkExempt, "exempt in the window: goes");
+        Check(UnseenMath.ParkVerdict(true, false, false) == UnseenMath.kParkUnseen && UnseenMath.ParkVerdict(false, false, false) == UnseenMath.kParkSeen, "outside the window: goes");
         float[] edges = { -1f, 0.99f, 1f, 4.99f, 5f, 14.99f, 15f, 29.99f, 30f, 500f };
         int[] slots = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 };
         for (int i = 0; i < edges.Length; i++) Check(UnseenMath.RefreshBucket(edges[i]) == slots[i], "bucket of " + edges[i]);
-        float last = 0f, integrated = 0f, worst = 0f;
-        int runs = 0;
-        for (float now = 5f; now <= 1440f; now += 5f)
+        float last = 5f, worst = 0f;
+        int runs = 0, held = 0;
+        for (float now = 10f; now <= 1440f; now += 5f)
         {
-            float gap = now - last;
-            if (gap > worst) worst = gap;
-            if (UnseenMath.RefreshSkip(gap, 30f)) continue;
-            integrated += gap;
+            if (UnseenMath.ParkHold(last, now, 30f)) { held++; continue; }
+            if (now - last > worst) worst = now - last;
             last = now;
             runs++;
         }
-        Check(runs == 48, "one refresh per 30 sim-minutes, got " + runs);
-        Check(Math.Abs(integrated - last) < 0.01f, "no sim time lost");
-        Check(worst <= 35f, "stale at most the cap plus one search gap, got " + worst);
+        Check(runs == 47 && held > 200, "one search per 30 sim-minutes, got " + runs + ", held " + held);
+        Check(worst <= 35f, "never held past N plus one ask, got " + worst);
     }
 
     static int Main()
     {
-        RefreshGate();
+        ParkGate();
         CatchUpCap();
         GateCadence();
         TimeGate();

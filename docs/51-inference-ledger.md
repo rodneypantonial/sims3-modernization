@@ -5824,3 +5824,17 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-431-3 | 245 §7 | Enough refreshes fall 1-30 sim-minutes apart to save >= ~2 ms/s | no-pick retry path in `Sim.DoInteraction`; 68-83% of unseen searches end with no pick; mean gap 68-135 sim-minutes hides the split | `bp-urf-probe`, `ip-urf-probe` | (gap_lt5 + gap_lt15 + gap_lt30) x us / run >= ~2 ms/s | under ~2 ms/s on both worlds: park the switch | inferred |
 | I-431-4 | 245 §6 | A skipped refresh is safe on focus: the Sim goes high LOD and EA integrates the gap with no pop | decompiled `Autonomy.Update`, `Motive.Update`; `mLastTime` untouched; gap under the 60-minute auto-satisfy switch | `unseen-refresh-loop` | no crash, script error or new stuck Sim; save completes | a visible needs jump at focus | inferred |
 | I-431-5 | 245 §5 H | docs/95 §5.5 overstated the absent-buff saving: 14 of 29 `RemoveElement` samples under `UpdateMotiveBuffs` are real removals (`OnRemoved`) | samples, 8 runs | none needed | - | a larger sample with few `OnRemoved` frames | measured |
+
+## 433. `unseenpark` D1 gate site and behaviour (2026-11-06, docs/243 §9, ts3fixes `UnseenParkHook`; static + selftest, no game run)
+
+Supersedes §431's I-431-3 and I-431-4: `unseenrefresh` was dropped for D1 (Rodney 2026-11-06). I-243-1, -2, -3, -4 stay open for the `unseen-park.json` runs.
+
+| ID | Doc | Claim | Basis | Probe or repro | Expect | Refuted if | Tag |
+|---|---|---|---|---|---|---|---|
+| I-433-1 | 243 §9.1 | `AutonomyManager.Add` is the only way into the search queue for an idle Sim; its only callers are two sites in `Sim.DoInteraction` | grep of all decompiled assemblies, `AddWhileInteracting` has no callers | `bp-upark-smoke` | searches/s fall per arm | searches run at the same rate with held > 0 | verified |
+| I-433-2 | 243 §9.1 | On the low-LOD path `Autonomy.mLastTime` moves only in `RunAutonomy`'s refresh, so it is the last search time | `Autonomy.Update` callers: `RunAutonomy`, `SimUpdate` (high LOD only) | histogram 780-784 per arm | on arm: buckets under 30 fall to ~0 | those buckets stay full with held > 0 | inferred |
+| I-433-3 | 243 §9.1 | The hook is not on a saved stack | no yield under `Add` or the hook, by reading; stack-swap CI not on the base | `bp-upark-loop` scratch save and reload | no Sim reset at load | a frame of `Add` or the hook in a saved stack | inferred |
+| I-433-4 | 243 §9.2 | Snap-back reaches the search within one idle wake (2 ticks) because the verdict is re-asked per poll | `DoInteraction` sleeps `kSimLoopSleepTicksWhenNotInQueue` = 2 | `bp-upark-focus`, `ip-upark-focus`, `unseen_park_snap` | V1-V4 pass | a focused Sim waits past EA's normal delay | inferred |
+| I-433-5 | 243 §9.2 | Parking does not cut arrivals on a seen lot | 68-83% of searches end with no pick; picks may be limited by lot demand | `unseen_park_arrivals` per arm in the 4 A/Bs | on arm within noise of off | on arm clearly below off in both orders | inferred |
+| I-433-6 | 243 §9.1 | Idle polls of held Sims cost less than the searches saved | one `UfWhy` + one boxed read per poll, 2-tick sleep | ms/s per arm, `unseen_park_held` per second | net gain >= 5 ms/s | net gain missing with searches down | inferred |
+| I-433-7 | 243 §9.2 | Work, school and pregnancy reach held Sims on time: they are alarm pushes, which run before the idle path | decompiled `Career.RegularWorkDayGoToWorkHandle`, `Pregnancy`, `DoInteraction` | `bp-upark-check` | attendance as off | a Sim late to work with held > 0 | verified |
