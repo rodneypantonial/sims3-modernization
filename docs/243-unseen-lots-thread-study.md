@@ -194,7 +194,7 @@ Open inferences:
 
 - **Continue** when BP and IP both gain >= 5 ms/s in both orders and the check job is clean. Then tune N, and call it default ON under `clear-gain-on-by-default`.
 - **One fix round, then park** when the gain is 0-5 ms/s, or only autonomy ms falls (no chain: then it is docs/222 §6.2's throttle and worth ~6-8 ms/s).
-- **Stop now** when searches/s falls under ~15% (I-243-1 refuted, the waits just moved), or routes/s rises as with the throttle bundle.
+- **Stop now** when searches/s falls under ~15% (I-243-1 refuted, the waits just moved), or a routing bar FAILs: R1-R6 of docs/246 §6 (`gate2-report.ts`; plans and route work per Sim-hour, job mean, fails, `ufLong`, p99.9 routes per second; thresholds are judgement). Not the `routes` column: it counts sim-thread calls only and moves +6.7% for EA-identical Mode 1 (docs/246 §1).
 - **Fix before any more runs** on a crash or a reset of a gated Sim (memory `crash-cause-before-fix`).
 - **D2 only** if D1 at N = 120 gives >= 30 ms/s on both worlds and Rodney asks for more.
 - **A stays closed.** Reopen only with a design that removes shared writes and the sync inside the tick; a faster worker does not change §3.
@@ -227,7 +227,7 @@ Switch `unseenpark` (`kUnseenPark`, off), `kUnseenParkMinutes` 30 (0 = off, cap 
 
 | Case | Verdict | Why |
 |---|---|---|
-| `UfWhy` != 0: household, selectable, on screen, near viewers, on a seen lot, held, talking to a seen Sim, not live, gone, error | **goes at once** (`unseen_park_snap` in the window) | re-asked on every poll, so snap-back is the next idle wake, within 2 ticks |
+| `UfWhy` != 0: household, selectable, on screen, near viewers, on a seen lot, held, talking to a seen Sim, not live, gone, error | **goes at once** (`unseen_park_snap` in the window) | re-asked on every poll; a seen Sim passes in its own stagger slot, within `kUnseenParkStaggerTicks` (16 ticks = 0.43 sim-minutes at 37.5 ticks per sim-minute), not within 2 ticks |
 | Sim walking toward a seen lot | not gated | it has an interaction, so it never reaches the idle path; on arrival `UfLotSeen` is true |
 | High-LOD queue (`IsRunningLocalAutonomy`) | not gated | visible path unchanged |
 | `Service`, `HasActiveRole` | exempt | EA itself skips the idle delay for them |
@@ -245,6 +245,8 @@ Not affected, shown by reading [verified]: **work and school** are alarm pushes 
 Web search found no mod that gates when autonomy searches run ([N.A.P. Autonomy Disabler](https://db.modthesims.info/d/645513/n-a-p-autonomy-disabler-for-my-households-all.html) switches a household's autonomy off, a different thing) [community-reported, one search]. NRaas source (read only): nothing gates the queue. StoryProgression reads `InAutonomyManagerQueue` for a tooltip and `AutonomyDisabled` for checks, and its scenarios act through interaction pushes, which bypass the gate [verified for the reads, inferred for all scenarios]. Tagger reads the flag for display. Overwatch `CleanupAutonomy` restarts the manager only if missing. Retuner could change `kAutonomyDelayNormal`; that composes, the later of the two wins. `NRaasDebugEnabler` zeroing `mLastTime` means "no clock", which lets the Sim go. So no mod overlaps and no alongside-mod job was added; Overwatch `StuckCheck` is the only timing limit, and N stays under it (I-243-4).
 
 ### 9.4 Counters, repro, queue
+
+Stagger (Rodney 2026-11-06): a held Sim that just became seen passes the gate only when `(tick / 4 + hash(SimDescriptionId)) % (kUnseenParkStaggerTicks / 4) == 0` (`UnseenMath.ParkStaggerPass`, tick = `SimClock.CurrentTicks`). The slot is 4 ticks wide, twice the 2-tick poll (`kSimLoopSleepTicksWhenNotInQueue`), so any Sim that polls with a gap up to 4 ticks lands in every slot at least once and cannot be starved, whatever the poll phase; a 1-tick slot would be skipped forever by half the Sims. The 4 slots of the default 16 are filled by hash, not by RNG, no state, no table. Only Sims released by being seen are staggered; never-held and exempt Sims and timed-out unseen releases are untouched (their clocks already differ). `kUnseenParkStaggerTicks` 1 (or under 8) = old behaviour. Cost: a Sim that comes into view waits up to 16 ticks (0.43 sim-minutes, about 26 sim-seconds) instead of under 2; a poll gap over 4 (stalled tick) can miss a slot and add another 16 [inferred: a gap that long was not seen]. Counters 824 (most snap releases in one tick) and 825 (polls deferred). Selftest `ParkStagger`: 30 Sims seen in one tick, 3 gaps x 4 phases with late wakes, every one released within 16-20 ticks, max per tick <= 12; 2000 ids x 2 phases all within 16 [verified, selftest]. Not run in game.
 
 Counters 818-823: `unseen_park_held` (polls), `_snap`, `_exempt`, `_unseen` and `_seen` (searches queued outside the window; unseen share = unseen / (unseen + seen)), `_arrivals`. Histogram 778-784 fills with `unseenprobe` or `unseenpark`: with the probe alone the buckets under 30 sim-minutes are what N = 30 can hold, and with `unseenpark` on they should empty, the direct proof it works. **That also settles docs/245's open question:** if those buckets are small, the chains are small and D1 cannot reach the bar.
 

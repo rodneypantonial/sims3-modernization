@@ -198,7 +198,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 778-784 | `UnseenThrottle.cs` `LowLodRefresh` (`fixes-777`, docs/245), `unseenprobe` + `unseenpark` | built 2026-11-06, not run: 778 run, 779 us in those runs, 780-784 gap since the last refresh in sim-minutes: < 1, 1-5, 5-15, 15-30, >= 30 (agent `unseen_refresh_*`) |
 | 785-817 | reserved (gate2-additions, `fixes-785`) | docs/222 §11.8 search queue wait, search length, worker wait by class, seen path and household split, autseengame, pace credit |
 | 818-823 | `UnseenThrottle.cs` `UnseenParkHook` (`fixes-818`, docs/243 §9), `unseenpark` | built 2026-11-06, not run: 818 held (polls), 819 snap-back, 820 exempt, 821 unseen searches, 822 seen searches, 823 arrivals on a seen lot (agent `unseen_park_*`) |
-| **824+** | next free | reserve here  |
+| 824-825 | `UnseenThrottle.cs` `UnseenParkHook` (`fixes-824`, docs/243 §9), `unseenpark` | unseenpark stagger: 824 max snap releases in one tick, 825 polls deferred by the stagger slot (docs/243 s9, docs/246 s6) |
+| **826+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

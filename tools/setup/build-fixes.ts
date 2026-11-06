@@ -83,6 +83,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenBroadcastThrottle value="False" />
     <kUnseenPark value="False" />
     <kUnseenParkMinutes value="30" />
+    <kUnseenParkStaggerTicks value="16" />
     <kUnseenThrottleEvery value="4" />
     <kUnseenBroadcastEvery value="16" />
     <kUnseenCarThrottle value="False" />

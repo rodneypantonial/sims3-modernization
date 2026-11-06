@@ -575,7 +575,7 @@
     },
     {
       "id": "bp-gu2-fastspeed-ab",
-      "note": "docs/222 §11.4: behaviour at speed 2. Reads whether the ultra-speed cadence loss exists at a speed players use.",
+      "note": "docs/222 §11.4: behaviour at speed 2. Reads whether the ultra-speed cadence loss exists at a speed players use. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R4 as log (few plans per arm at low speed).",
       "asi": "game-copy/ts3native.asi.gate2",
       "releaseDefaults": true,
       "minCounters": 159,
@@ -687,11 +687,15 @@
           "repro": "aut-unseen-player-speed"
         }
       },
-      "timeoutMin": 38
+      "timeoutMin": 38,
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      }
     },
     {
       "id": "bp-gu2-speed1-ab",
-      "note": "docs/222 §11.8: behaviour at speed 1 (normal), 30 min. Reads whether the ultra-speed cadence loss exists at the speed most players use.",
+      "note": "docs/222 §11.8: behaviour at speed 1 (normal), 30 min. Reads whether the ultra-speed cadence loss exists at the speed most players use. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R4 as log (few plans per arm at low speed).",
       "asi": "game-copy/ts3native.asi.gate2",
       "releaseDefaults": true,
       "minCounters": 159,
@@ -803,7 +807,11 @@
           "repro": "aut-unseen-normal-speed"
         }
       },
-      "timeoutMin": 50
+      "timeoutMin": 50,
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      }
     },
     {
       "id": "ip-gu2-fastspeed-ab",
@@ -1039,7 +1047,7 @@
     },
     {
       "id": "bp-gu2-t-ab",
-      "note": "docs/222 §11.5 bar G1, G2: 18 min ABBA. Read gate2-report.ts. Machine quiet, IDE closed.",
+      "note": "docs/222 §11.5 bar G1, G2: 18 min ABBA. Read gate2-report.ts. Machine quiet, IDE closed. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R6 are bars for default ON, with the hitch-ab rule.",
       "asi": "game-copy/ts3native.asi.gate2",
       "releaseDefaults": true,
       "minCounters": 159,
@@ -1149,11 +1157,15 @@
           "slice": 2
         }
       },
-      "timeoutMin": 38
+      "timeoutMin": 38,
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      }
     },
     {
       "id": "bp-gu2-t-ab-onfirst",
-      "note": "docs/222 §11.5 bar G1, G2: 18 min ABBA. Read gate2-report.ts. Machine quiet, IDE closed.",
+      "note": "docs/222 §11.5 bar G1, G2: 18 min ABBA. Read gate2-report.ts. Machine quiet, IDE closed. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R6 are bars for default ON, with the hitch-ab rule.",
       "asi": "game-copy/ts3native.asi.gate2",
       "releaseDefaults": true,
       "minCounters": 159,
@@ -1264,7 +1276,11 @@
           "abOnFirst": true
         }
       },
-      "timeoutMin": 38
+      "timeoutMin": 38,
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      }
     },
     {
       "id": "ip-gu2-t-ab",
@@ -2029,7 +2045,7 @@
     },
     {
       "id": "bp-gu2-out-off",
-      "note": "docs/222 §11.3: 30 min whole-arm run (~14 sim days), same seed. Long-run outcomes a player can notice, read by gate2-report.ts.",
+      "note": "docs/222 §11.3: 30 min whole-arm run (~14 sim days), same seed. Long-run outcomes a player can notice, read by gate2-report.ts. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1, R2, R4 whole-run, same seed (vs -out-on).",
       "asi": "game-copy/ts3native.asi.gate2",
       "releaseDefaults": true,
       "minCounters": 159,
@@ -2117,11 +2133,15 @@
           "minutes": 30
         }
       },
-      "timeoutMin": 50
+      "timeoutMin": 50,
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      }
     },
     {
       "id": "bp-gu2-out-on",
-      "note": "docs/222 §11.3: 30 min whole-arm run (~14 sim days), same seed. Long-run outcomes a player can notice, read by gate2-report.ts.",
+      "note": "docs/222 §11.3: 30 min whole-arm run (~14 sim days), same seed. Long-run outcomes a player can notice, read by gate2-report.ts. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1, R2, R4 whole-run, same seed (vs -out-off).",
       "asi": "game-copy/ts3native.asi.gate2",
       "releaseDefaults": true,
       "minCounters": 159,
@@ -2230,7 +2250,11 @@
           "minutes": 30
         }
       },
-      "timeoutMin": 50
+      "timeoutMin": 50,
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      }
     },
     {
       "id": "ip-gu2-out-off",

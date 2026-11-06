@@ -119,7 +119,7 @@
   "jobs": [
     {
       "id": "bp-gu2p-pace50-ab",
-      "note": "docs/222 §11.4: pace 50%, 18 min ABBA. Read seen and unseen cadence per arm.",
+      "note": "docs/222 §11.4: pace 50%, 18 min ABBA. Read seen and unseen cadence per arm. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1 and R4 as log, single order.",
       "asi": "game-copy/ts3native.asi.gate2",
       "releaseDefaults": true,
       "minCounters": 159,
@@ -230,7 +230,11 @@
           "slice": 2
         }
       },
-      "timeoutMin": 38
+      "timeoutMin": 38,
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      }
     },
     {
       "id": "ip-gu2p-pace50-ab",
@@ -349,7 +353,7 @@
     },
     {
       "id": "bp-gu2p-pace35-ab",
-      "note": "docs/222 §11.4: pace 35%, 18 min ABBA. Read seen and unseen cadence per arm.",
+      "note": "docs/222 §11.4: pace 35%, 18 min ABBA. Read seen and unseen cadence per arm. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1 and R4 as log, single order.",
       "asi": "game-copy/ts3native.asi.gate2",
       "releaseDefaults": true,
       "minCounters": 159,
@@ -460,7 +464,11 @@
           "slice": 2
         }
       },
-      "timeoutMin": 38
+      "timeoutMin": 38,
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      }
     },
     {
       "id": "ip-gu2p-pace35-ab",
@@ -579,7 +587,7 @@
     },
     {
       "id": "bp-gu2p-speed1-ab",
-      "note": "docs/222 §11.8: speed 1 (normal), pace 50%, 30 min. All earlier behaviour data is ultra: reads whether the seen cadence loss happens at the speed players use. Few searches at this speed: read per-world pooled, behaviour only.",
+      "note": "docs/222 §11.8: speed 1 (normal), pace 50%, 30 min. All earlier behaviour data is ultra: reads whether the seen cadence loss happens at the speed players use. Few searches at this speed: read per-world pooled, behaviour only. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1 and R4 as log, single order.",
       "asi": "game-copy/ts3native.asi.gate2",
       "releaseDefaults": true,
       "minCounters": 159,
@@ -691,11 +699,15 @@
           "repro": "aut-unseen-normal-speed"
         }
       },
-      "timeoutMin": 50
+      "timeoutMin": 50,
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      }
     },
     {
       "id": "bp-gu2p-seengame-ab",
-      "note": "docs/222 §11.8 V6 test: --ab autseengame with autunseen on in both arms. Seen actors exact vs the game's own search: separates the seen path from manager throughput.",
+      "note": "docs/222 §11.8 V6 test: --ab autseengame with autunseen on in both arms. Seen actors exact vs the game's own search: separates the seen path from manager throughput. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1 and R4 as log, single order.",
       "asi": "game-copy/ts3native.asi.gate2",
       "releaseDefaults": true,
       "minCounters": 159,
@@ -806,11 +818,15 @@
           "slice": 2
         }
       },
-      "timeoutMin": 38
+      "timeoutMin": 38,
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      }
     },
     {
       "id": "bp-gu2p-credit-ab",
-      "note": "docs/222 §11.8 V6 fix candidate: --ab autunseen, pace 100% with the worker wait credited (autunseenpacecredit) and seen actors on the game's search (autseengame). Pass = total searches per second, seen cadence and pushes back at the off arm.",
+      "note": "docs/222 §11.8 V6 fix candidate: --ab autunseen, pace 100% with the worker wait credited (autunseenpacecredit) and seen actors on the game's search (autseengame). Pass = total searches per second, seen cadence and pushes back at the off arm. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1 and R4 as log, single order.",
       "asi": "game-copy/ts3native.asi.gate2",
       "releaseDefaults": true,
       "minCounters": 159,
@@ -921,7 +937,11 @@
           "slice": 2
         }
       },
-      "timeoutMin": 38
+      "timeoutMin": 38,
+      "routingFailFast": {
+        "ms": 300,
+        "scope": "unseen"
+      }
     },
     {
       "id": "ip-gu2p-speed1-ab",

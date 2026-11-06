@@ -189,7 +189,7 @@ namespace Ts3Agent
             if (c.Length > 2030) { r["photosession_dropped"] = c[2026]; r["photosession_ended"] = c[2027]; r["photosession_load_ended"] = c[2028]; r["eggspot_refused"] = c[2029]; r["graduationtable_no_table"] = c[2030]; } // docs/508
             if (c.Length > 2036) { r["jazzparam_seen"] = c[2035]; r["jazzparam_caught"] = c[2036]; } // JazzParam.cs, docs/511
             if (c.Length > 784) { r["unseen_refresh_run"] = c[778]; r["unseen_refresh_us"] = c[779]; r["unseen_refresh_gap_lt1"] = c[780]; r["unseen_refresh_gap_lt5"] = c[781]; r["unseen_refresh_gap_lt15"] = c[782]; r["unseen_refresh_gap_lt30"] = c[783]; r["unseen_refresh_gap_ge30"] = c[784]; } // UnseenThrottle.cs, docs/245
-            if (c.Length > 823) { r["unseen_park_held"] = c[818]; r["unseen_park_snap"] = c[819]; r["unseen_park_exempt"] = c[820]; r["unseen_park_unseen"] = c[821]; r["unseen_park_seen"] = c[822]; r["unseen_park_arrivals"] = c[823]; } // UnseenThrottle.cs, docs/243 §9
+            if (c.Length > 823) { r["unseen_park_held"] = c[818]; r["unseen_park_snap"] = c[819]; r["unseen_park_exempt"] = c[820]; r["unseen_park_unseen"] = c[821]; r["unseen_park_seen"] = c[822]; r["unseen_park_arrivals"] = c[823]; if (c.Length > 825) { r["unseen_park_burst_max"] = c[824]; r["unseen_park_stagger_defer"] = c[825]; } } // UnseenThrottle.cs, docs/243 §9
             if (c.Length > 2034) { r["buffupdate_seen"] = c[2033]; r["buffupdate_caught"] = c[2034]; } // BuffUpdate.cs, docs/510
             if (c.Length > 2040) { r["carnoroute_seen"] = c[2039]; r["carnoroute_false"] = c[2040]; } // CarNoRoute.cs, docs/513
             if (c.Length > 2032) { r["convturn_seen"] = c[2031]; r["convturn_taken"] = c[2032]; } // ConvTurn.cs, docs/509

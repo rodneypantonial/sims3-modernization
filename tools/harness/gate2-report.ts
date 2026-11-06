@@ -12,17 +12,21 @@ import { join, resolve } from 'node:path';
 
 const ROOT = process.env.TS3_REPO ?? resolve(import.meta.dirname, '..', '..');
 const PROFILE = join(ROOT, 'probe-out', 'profile');
-export const BAR = { netMs: 3, iterPct: 2, seenPct: 10, venueShare: 0.75, awayExtra: 2, strandedExtra: 1, starveExtra: 0, strandSamples: 8, auditMs: 0.5 };
+export const BAR = { netMs: 3, iterPct: 2, seenPct: 10, venueShare: 0.75, awayExtra: 2, strandedExtra: 1, starveExtra: 0, strandSamples: 8, auditMs: 0.5,
+  // docs/246 §6 routing bars R1-R6: judgement thresholds from one data set, adjust after the first pair
+  r1PlansPct: 10, r2WorkPct: 10, r3LenPct: 15, r4FailMult: 1.5, r4FailExtra: 5, r5LongExtra: 2, r6BurstMult: 1.25, r6MinSecs: 500 };
 
 type Slice = { from: number; on: boolean; warmup?: boolean };
 type Row = { i: number; s: number; c: Record<string, number> };
-type NativeRow = { i: number; s: number; c: { autshadow?: Record<string, number> } };
+type NativeRow = { i: number; s: number; c: { autshadow?: Record<string, number>; asyncUs?: number; asyncStarted?: number; ufLong?: number } };
 export type Arm = { secs: number; saved: number; cost: number; seen: number; seenH: number; unseen: number; unseenH: number; gohome: number; stage: number; threaded: number; iters: number; n: number;
   seenPush: number; seenNoPick: number; hh: number; hhPush: number; hhH: number; qSeenN: number; qSeenT: number; qUnseenN: number; qUnseenT: number; depth: number; depthN: number; empty: number;
-  lenSeen: number; lenUnseen: number; exact: number; exactNp: number; game: number; gameNp: number; auditUs: number; nativeSecs: number };
+  lenSeen: number; lenUnseen: number; exact: number; exactNp: number; game: number; gameNp: number; auditUs: number; nativeSecs: number;
+  plans: number; fails: number; asyncUs: number; asyncN: number; ufLong: number; rps: number[] };
 const zero = (): Arm => ({ secs: 0, saved: 0, cost: 0, seen: 0, seenH: 0, unseen: 0, unseenH: 0, gohome: 0, stage: 0, threaded: 0, iters: 0, n: 0,
   seenPush: 0, seenNoPick: 0, hh: 0, hhPush: 0, hhH: 0, qSeenN: 0, qSeenT: 0, qUnseenN: 0, qUnseenT: 0, depth: 0, depthN: 0, empty: 0,
-  lenSeen: 0, lenUnseen: 0, exact: 0, exactNp: 0, game: 0, gameNp: 0, auditUs: 0, nativeSecs: 0 });
+  lenSeen: 0, lenUnseen: 0, exact: 0, exactNp: 0, game: 0, gameNp: 0, auditUs: 0, nativeSecs: 0,
+  plans: 0, fails: 0, asyncUs: 0, asyncN: 0, ufLong: 0, rps: [] });
 
 export function armsOf(slices: Slice[], rows: Row[], csv: string, native: NativeRow[] = []): { on: Arm; off: Arm } {
   const a = { on: zero(), off: zero() };
@@ -36,12 +40,15 @@ export function armsOf(slices: Slice[], rows: Row[], csv: string, native: Native
     t.qSeenN += d('g8_q_seen_n'); t.qSeenT += d('g8_q_seen_ticks'); t.qUnseenN += d('g8_q_unseen_n'); t.qUnseenT += d('g8_q_unseen_ticks');
     t.depth += d('g8_q_high_sum') + d('g8_q_low_sum'); t.depthN += d('g8_q_samples'); t.empty += d('g8_q_empty');
     t.lenSeen += d('g8_len_seen_ticks'); t.lenUnseen += d('g8_len_unseen_ticks');
+    t.plans += d('backoff_plans'); t.fails += d('backoff_failures');
     t.exact += d('g8_seen_exact'); t.exactNp += d('g8_seen_exact_nopick'); t.game += d('g8_seen_game'); t.gameNp += d('g8_seen_game_nopick');
   }
   for (let x = 0; x + 1 < native.length; x++) { // Audit=N slice of the cut, on the sim thread (ts3native cutAuditUs, autshadow.cpp)
     const sl = slices[native[x].i], A = native[x].c.autshadow, B = native[x + 1].c.autshadow;
-    if (!sl || sl.warmup || !A || !B) continue;
-    const t = a[sl.on ? 'on' : 'off'];
+    if (!sl || sl.warmup) continue;
+    const t = a[sl.on ? 'on' : 'off'], dn = (k: 'asyncUs' | 'asyncStarted' | 'ufLong') => (native[x + 1].c[k] ?? 0) - (native[x].c[k] ?? 0);
+    t.asyncUs += dn('asyncUs'); t.asyncN += dn('asyncStarted'); t.ufLong += dn('ufLong');
+    if (!A || !B) continue;
     t.auditUs += (B.cutAuditUs ?? 0) - (A.cutAuditUs ?? 0); t.nativeSecs += native[x + 1].s - native[x].s;
   }
   const [head, ...lines] = csv.trim().split(/\r?\n/), H = head.split(','), col = (n: string) => H.indexOf(n);
@@ -49,6 +56,7 @@ export function armsOf(slices: Slice[], rows: Row[], csv: string, native: Native
     const c = l.split(','), arm = c[col('arm')];
     if ((arm !== '0' && arm !== '1') || +c[col('iters')] === 0) continue;
     const t = a[arm === '1' ? 'on' : 'off'];
+    t.rps.push(+c[col('routes')] + +c[col('routeOtherThreads')]);
     t.n++; t.stage += +c[col('script')] + +c[col('taskObjects')]; t.threaded += +c[col('threaded')]; t.iters += +c[col('iters')];
   }
   return a;
@@ -88,9 +96,38 @@ export function outcome(jsonl: string): Outcome {
     venueSims: S.length ? venue / S.length : 0, atHome: all ? home / all : 0, recorded: S.some(r => r.sims[0]?.length >= 7) };
 }
 
+// docs/246 §6 R1-R6: routing must not rise with the unseen work. Every threshold is judgement (BAR.r*), not measured.
+// Pooled per world, and a rise must show in both orders (the slice-order artefact, §1); one order = a log row, no verdict.
+type Bar = { name: string; ok: boolean | null; text: string };
+type Sum = { plans: number; fails: number; simH: number; us: number; n: number };
+const p999 = (v: number[]) => v.length ? [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * 0.999))] : 0;
+const sumOf = (rs: { a: { on: Arm; off: Arm } }[], k: 'on' | 'off'): Sum => rs.reduce((p, r) => { const a = r.a[k]; p.plans += a.plans; p.fails += a.fails; p.simH += a.seenH + a.unseenH; p.us += a.asyncUs; p.n += a.asyncN; return p; }, { plans: 0, fails: 0, simH: 0, us: 0, n: 0 });
+export function routingBars(w: string, rs: { order: string; a: { on: Arm; off: Arm } }[]): Bar[] {
+  const L: Bar[] = [], orders = [...new Set(rs.map(r => r.order))], both = orders.length === 2, tail = both ? '' : ' (one order: log only)';
+  const on = sumOf(rs, 'on'), off = sumOf(rs, 'off');
+  const plansH = (x: Sum) => x.plans && x.simH ? x.plans / x.simH : NaN, usH = (x: Sum) => x.us && x.simH ? x.us / x.simH : NaN, mean = (x: Sum) => x.n ? x.us / x.n : NaN;
+  // FAIL when pooled is up over the limit and up in every order (`also` = a second condition, R3 needs R2 up)
+  const rise = (name: string, f: (x: Sum) => number, limit: number, show: (x: Sum) => string, also = true) => {
+    const pooled = pct(f(on), f(off)), ords = orders.map(o => { const q = rs.filter(r => r.order === o); return pct(f(sumOf(q, 'on')), f(sumOf(q, 'off'))); });
+    if (!isFinite(pooled) || ords.some(o => !isFinite(o))) { L.push({ name, ok: null, text: 'no data' }); return NaN; }
+    L.push({ name, ok: both ? !(pooled > limit && ords.every(o => o > 0) && also) : null, text: `${show(off)} -> ${show(on)} (${pooled.toFixed(1)}%, orders ${ords.map(o => o.toFixed(0)).join('/')}%)${tail}` });
+    return pooled;
+  };
+  rise(`R1 ${w} plans per Sim-hour not up > ${BAR.r1PlansPct}% (judgement)`, plansH, BAR.r1PlansPct, x => plansH(x).toFixed(2));
+  const r2 = rise(`R2 ${w} route work (asyncUs) per Sim-hour not up > ${BAR.r2WorkPct}% (judgement)`, usH, BAR.r2WorkPct, x => `${(usH(x) / 1000).toFixed(1)} ms`);
+  rise(`R3 ${w} job mean not up > ${BAR.r3LenPct}% with R2 up (judgement)`, mean, BAR.r3LenPct, x => `${(mean(x) / 1000).toFixed(1)} ms`, r2 > 0);
+  const exp = off.plans ? off.fails / off.plans * on.plans : NaN;
+  L.push({ name: `R4 ${w} route fails <= ${BAR.r4FailMult} x off rate + ${BAR.r4FailExtra} events (judgement)`, ok: isFinite(exp) && both ? on.fails <= BAR.r4FailMult * exp + BAR.r4FailExtra : null, text: isFinite(exp) ? `${off.fails}/${off.plans} -> ${on.fails}/${on.plans}${tail}` : 'no data' });
+  const d = rs.map(r => r.a.on.ufLong - r.a.off.ufLong), have = rs.some(r => r.a.on.asyncN || r.a.off.asyncN);
+  L.push({ name: `R5 ${w} ufLong (>= 300 ms) on <= off + ${BAR.r5LongExtra} per pair (judgement; also read the hitch-ab rule)`, ok: have ? d.every(x => x <= BAR.r5LongExtra) : null, text: have ? `on - off per run: ${d.join(', ')}` : 'no data' });
+  const a = rs.flatMap(r => r.a.on.rps), b = rs.flatMap(r => r.a.off.rps), enough = a.length >= BAR.r6MinSecs && b.length >= BAR.r6MinSecs;
+  L.push({ name: `R6 ${w} p99.9 routes per second <= ${BAR.r6BurstMult} x off (judgement)`, ok: enough ? p999(a) <= BAR.r6BurstMult * p999(b) : null, text: enough ? `${p999(b)} -> ${p999(a)}` : `no data (needs ${BAR.r6MinSecs} s per arm)` });
+  return L;
+}
+
 export function bars(runs: { world: string; order: string; a: { on: Arm; off: Arm } }[], out: Record<string, { on?: Outcome; off?: Outcome }>): { name: string; ok: boolean | null; text: string }[] {
   const worlds = [...new Set(runs.map(r => r.world))], L: { name: string; ok: boolean | null; text: string }[] = [];
-  const pool = (w: string, k: 'on' | 'off') => runs.filter(r => r.world === w).reduce((p, r) => { for (const f of Object.keys(p) as (keyof Arm)[]) p[f] += r.a[k][f]; return p; }, zero());
+  const pool = (w: string, k: 'on' | 'off') => runs.filter(r => r.world === w).reduce((p, r) => { for (const f of Object.keys(p) as (keyof Arm)[]) if (Array.isArray(p[f])) (p[f] as number[]).push(...(r.a[k][f] as number[])); else (p as Record<string, number>)[f] += r.a[k][f] as number; return p; }, zero());
   const orders = (w: string) => new Set(runs.filter(r => r.world === w).map(r => r.order)).size === 2;
   const nets = runs.map(r => netMs(r.a.on));
   L.push({ name: `G1 net >= ${BAR.netMs} ms/s every run, both orders`, ok: runs.length && worlds.every(orders) ? nets.every(n => n >= BAR.netMs) : null, text: runs.map(r => `${r.world} ${r.order} ${netMs(r.a.on).toFixed(1)}`).join(', ') });
@@ -100,6 +137,7 @@ export function bars(runs: { world: string; order: string; a: { on: Arm; off: Ar
     L.push({ name: `V6 ${w} seen cadence within +-${BAR.seenPct}%`, ok: Math.abs(sc) <= BAR.seenPct, text: `${(off.seen / off.seenH).toFixed(3)} -> ${(on.seen / on.seenH).toFixed(3)} per seen Sim-hour (${sc.toFixed(0)}%)` });
     L.push(...v6Log(w, on, off));
     if (on.nativeSecs) L.push({ name: `A ${w} Audit=50 cost <= ${BAR.auditMs} ms/s`, ok: auditMs(on) <= BAR.auditMs, text: `${auditMs(on).toFixed(3)} ms/s on the sim thread (on arm; off arm ${auditMs(off).toFixed(3)})` });
+    L.push(...routingBars(w, runs.filter(r => r.world === w)));
     L.push({ name: `log ${w} unseen cadence, GoHome runs`, ok: null, text: `${pct(on.unseen / on.unseenH, off.unseen / off.unseenH).toFixed(0)}%, ${pct(on.gohome / on.secs, off.gohome / off.secs).toFixed(0)}% (R1: not a bar)` });
   }
   for (const [w, o] of Object.entries(out)) {
@@ -148,6 +186,25 @@ function selfCheck() {
   assert.equal(bars([], { bp: { on: none, off: none } })[1].ok, null);
   const worse = bars([], { bp: { on: { ...out, stranded: 3 }, off: out } });
   assert.equal(worse.find(b => b.name.includes('stranded'))!.ok, false);
+  // R1-R6 (docs/246 §6)
+  const mk = (o: Partial<Arm>): Arm => ({ ...zero(), seenH: 5, unseenH: 5, plans: 100, fails: 2, asyncUs: 1_000_000, asyncN: 100, ufLong: 0, rps: Array.from({ length: 600 }, (_, i) => 10 + (i % 7)), ...o });
+  const pair = (order: string, on: Partial<Arm>, off: Partial<Arm> = {}) => ({ order, a: { on: mk(on), off: mk(off) } });
+  const bar = (rs: ReturnType<typeof pair>[], n: string) => routingBars('bp', rs).find(b => b.name.startsWith(n))!;
+  const flat = [pair('off-first', {}), pair('on-first', {})];
+  assert.deepEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'R6'].map(n => bar(flat, n).ok), [true, true, true, true, true, true], 'flat passes');
+  assert.equal(bar([pair('off-first', { plans: 115 }), pair('on-first', { plans: 115 })], 'R1').ok, false, 'plans +15% both orders fails R1');
+  assert.equal(bar([pair('off-first', { plans: 125 }), pair('on-first', { plans: 95 })], 'R1').ok, true, 'one order only: artefact, passes');
+  assert.equal(bar([pair('off-first', { plans: 115 })], 'R1').ok, null, 'one order: log only');
+  assert.equal(bar([pair('off-first', { asyncUs: 1_150_000 }), pair('on-first', { asyncUs: 1_150_000 })], 'R2').ok, false, 'route work +15% fails R2');
+  assert.equal(bar([pair('off-first', { asyncUs: 1_200_000 }), pair('on-first', { asyncUs: 1_200_000 })], 'R3').ok, false, 'job mean +20% with R2 up fails R3');
+  assert.equal(bar([pair('off-first', { asyncUs: 1_200_000, asyncN: 120 }), pair('on-first', { asyncUs: 1_200_000, asyncN: 120 })], 'R3').ok, true, 'job mean flat: R3 passes');
+  assert.equal(bar([pair('off-first', { fails: 20 }), pair('on-first', { fails: 20 })], 'R4').ok, false, 'fails 2 -> 20 fails R4');
+  assert.equal(bar([pair('off-first', { fails: 5 }), pair('on-first', { fails: 5 })], 'R4').ok, true, 'fails inside 1.5 x + 5 pass');
+  assert.equal(bar([pair('off-first', { ufLong: 3 }), pair('on-first', {})], 'R5').ok, false, 'ufLong +3 in one pair fails R5');
+  assert.equal(bar([pair('off-first', { ufLong: 2 }), pair('on-first', { ufLong: 1 })], 'R5').ok, true, 'ufLong +2 passes');
+  assert.equal(bar(flat.map(r => ({ ...r, a: { on: { ...r.a.on, rps: r.a.on.rps.map((x, i) => i % 100 === 0 ? 40 : x) }, off: r.a.off } })), 'R6').ok, false, 'burst p99.9 40 vs 16 fails R6');
+  assert.equal(bar([pair('off-first', { rps: [] })], 'R6').ok, null, 'too few seconds: no data');
+  assert.equal(bar([pair('off-first', { seenH: 0, unseenH: 0 }), pair('on-first', { seenH: 0, unseenH: 0 })], 'R1').ok, null, 'no Sim-hours (no kAutLive): no data');
   console.log('gate2-report self-check PASS');
 }
 

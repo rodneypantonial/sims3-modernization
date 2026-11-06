@@ -143,7 +143,7 @@ Two fixes to its plan before it runs: docs/243 §7 "routes/s rises" must read ba
 
 ## 6. Proposed checks
 
-For `gate2-report.ts` and the queues' expectations. **Proposal only, nothing changed.** Pooled per world over both orders. Sim-hours from `g8_simhours_x100`.
+For `gate2-report.ts` and the queues' expectations. **Implemented 2026-11-06 (branch `feature/unseen-routing-bars`):** R1-R6 are rows in `tools/harness/gate2-report.ts` (`routingBars`, thresholds in `BAR.r*`, all judgement), `routingFailFast` `{ ms: 300, scope: "unseen" }` is on the BP A/B and whole-run jobs of `golive-unseen-gate2`, the BP pace jobs and `bp-upark-ab*`, and the `unseen-park.json` stop rule names R1-R6 (docs/243 §7). A bar FAILs only when pooled and in both orders; one order is a log row. Counters 2 (park release burst, `unseen_park_burst_max` [824]) and the stagger deferral [825] are built; 1, 3, 4 are not (below). Pooled per world over both orders. Sim-hours from `g8_simhours_x100`.
 
 | Bar | Metric | FAIL when | Baseline (off) |
 |---|---|---|---|
@@ -169,7 +169,7 @@ The thresholds are judgement from one data set: adjust after the first pair. The
 **Missing counters** (reserve slots at build time; none built here):
 
 1. **Route length by class.** Sum and count of `Route.GetDistanceRemaining()` at a successful plan, seen / unseen, plus a >= 40 m bucket. Site: `RouteSrcEnd`. The one thing that closes "farther picks".
-2. **Park release burst.** Most `unseen_park_snap` in one sim-minute, or a per-second peak.
+2. **Park release burst.** Built as `unseen_park_burst_max` (most snap releases in one tick) with the stagger of docs/243 §9; slots 824-825.
 3. **Picks per arm.** `{"t":"picks"}` is cumulative; per-slice snapshots would show whether trip definitions gain share. Not read here.
 4. **Plans ending in view.** Routes that start unseen and end seen, for the lot-edge question.
 

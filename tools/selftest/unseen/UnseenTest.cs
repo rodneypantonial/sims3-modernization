@@ -185,8 +185,47 @@ static class UnseenTest
         Check(worst <= 35f, "never held past N plus one ask, got " + worst);
     }
 
+    // Stagger of snap-back: 30 Sims seen in one tick release spread over the 16 ticks, each within 16, for every poll phase and gap.
+    static void ParkStagger()
+    {
+        Check(UnseenMath.ParkStaggerPass(5, 7UL, 1) && UnseenMath.ParkStaggerPass(5, 7UL, 0) && UnseenMath.ParkStaggerPass(5, 7UL, 7), "stagger 1 (or under two slots) = old behaviour, always passes");
+        Check(UnseenMath.ParkStaggerPass(9, 12345UL, 16) == UnseenMath.ParkStaggerPass(9, 12345UL, 16), "deterministic");
+        foreach (int gap in new[] { 2, 3, 4 })     // 2 is the real poll; 3 and 4 stand for a late wake
+            for (int phase = 0; phase < 4; phase++)  // poll phase against the slot grid, even and odd
+            {
+                int[] perTick = new int[64];
+                int worst = 0;
+                for (ulong id = 1; id <= 30; id++)
+                {
+                    long t = 1000 + phase;
+                    int jitter = (int)(id % 3);        // some Sims wake a tick late now and then, never past the slot width
+                    int n = 0;
+                    while (!UnseenMath.ParkStaggerPass(t, 0x1000000UL + id * 977UL, 16) && n++ < 64) t += Math.Min(gap + (n % 2 == 0 ? jitter : 0), UnseenMath.kParkSlotTicks);
+                    Check(n < 64, "gap " + gap + " phase " + phase + ": Sim " + id + " starved");
+                    int delay = (int)(t - 1000 - phase);
+                    if (delay > worst) worst = delay;
+                    if (delay < 64) perTick[delay]++;
+                }
+                int max = 0;
+                foreach (int p in perTick) if (p > max) max = p;
+                Check(worst <= 16 + UnseenMath.kParkSlotTicks, "gap " + gap + " phase " + phase + ": release within the stagger, got " + worst);
+                Check(max <= 12, "gap " + gap + " phase " + phase + ": max per tick well below 30, got " + max);
+            }
+        // no starvation for any id, any phase, polls at the real 2-tick gap: bounded by the stagger
+        int bad = 0;
+        for (ulong id = 1; id <= 2000; id++)
+            for (int phase = 0; phase < 2; phase++)
+            {
+                long t = 777 + phase; int n = 0;
+                while (!UnseenMath.ParkStaggerPass(t, id * 0x10001UL, 16) && n < 100) { t += 2; n++; }
+                if (t - 777 - phase > 16) bad++;
+            }
+        Check(bad == 0, "every Sim releases within 16 ticks at 2-tick polls, late: " + bad);
+    }
+
     static int Main()
     {
+        ParkStagger();
         ParkGate();
         CatchUpCap();
         GateCadence();

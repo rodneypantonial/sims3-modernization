@@ -35,7 +35,8 @@ namespace Ts3Fixes
     // buckets under 30 are the searches unseenpark would hold at the default N; with unseenpark on they should empty.
     // [818-823] unseenpark: [818] queue entries held (one per idle poll, not per search), [819] let through inside the window
     // because the Sim is seen (snap-back), [820] let through inside the window as exempt, low-LOD searches queued outside
-    // the window [821] unseen, [822] seen, [823] non-household Sims walking onto a seen lot (both arms: the visitor bar).
+    // the window [821] unseen, [822] seen, [823] non-household Sims walking onto a seen lot (both arms: the visitor bar),
+    // [824] most snap releases in one tick, [825] polls of a seen held Sim deferred to its stagger slot (kUnseenParkStaggerTicks).
     public static partial class Fixes
     {
         static readonly EveryN sEnvGate = new EveryN(), sBroadcastGate = new EveryN(), sCarGate = new EveryN();
@@ -157,6 +158,8 @@ namespace Ts3Fixes
         // Any doubt lets the search through: seen, gone, not live, classifier error, no clock, a clock ahead of the game.
         public static class UnseenParkHook
         {
+            static long sParkBurstTick = -1; // tick of the latest snap release and how many went in it: [824] keeps the max
+            static int sParkBurstN;
             public static void AddHook(Autonomy a)
             {
                 // IsRunningLocalAutonomy picks the high-LOD queue in Enqueue; DoInteraction has just refreshed it
@@ -169,7 +172,14 @@ namespace Ts3Fixes
                 switch (UnseenMath.ParkVerdict(why == 0, hold, why == 0 && hold && ParkExempt(a, s)))
                 {
                     case UnseenMath.kParkHold: c[818]++; return;
-                    case UnseenMath.kParkSnap: c[819]++; break;
+                    case UnseenMath.kParkSnap:
+                        // seen while held: wait for this Sim's slot so a camera jump does not release them all together
+                        long tick = SimClock.CurrentTicks;
+                        if (!UnseenMath.ParkStaggerPass(tick, s.SimDescription.SimDescriptionId, Instantiator.kUnseenParkStaggerTicks)) { c[825]++; return; }
+                        c[819]++;
+                        if (tick == sParkBurstTick) sParkBurstN++; else { sParkBurstTick = tick; sParkBurstN = 1; }
+                        if (sParkBurstN > c[824]) c[824] = sParkBurstN;
+                        break;
                     case UnseenMath.kParkExempt: c[820]++; break;
                     case UnseenMath.kParkUnseen: c[821]++; break;
                     default: c[822]++; break;

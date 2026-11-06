@@ -85,6 +85,25 @@ namespace Ts3Fixes
             return gap >= 0f && gap < Math.Min(minutes, kParkCapMin);
         }
 
+        // Stagger (Rodney 2026-11-06): a held Sim that became seen passes only in its own slot, so a camera jump does not make
+        // every held Sim on the lot search and route in the same ticks. A slot is kParkSlotTicks wide, twice the 2-tick poll
+        // (kSimLoopSleepTicksWhenNotInQueue), so a Sim polling with any gap up to kParkSlotTicks lands in every slot at least
+        // once (a 1-tick slot is skipped forever when poll phase and slot disagree). Stateless: tick and Sim id only, no RNG.
+        // After a gap over kParkSlotTicks (a stalled tick) a slot can be missed; the next is staggerTicks later, so the delay
+        // stays a small multiple of staggerTicks. staggerTicks under two slots wide = no stagger.
+        public const int kParkSlotTicks = 4;
+        public static int ParkSlotHash(ulong simId)
+        {
+            ulong x = simId * 0x9E3779B97F4A7C15UL;
+            return (int)((x >> 33) & 0x7FFFFFFF);
+        }
+        public static bool ParkStaggerPass(long tick, ulong simId, int staggerTicks)
+        {
+            long slots = staggerTicks / kParkSlotTicks;
+            if (slots <= 1) return true;
+            return (tick / kParkSlotTicks + ParkSlotHash(simId)) % slots == 0;
+        }
+
         public const int kParkHold = 0, kParkSnap = 1, kParkExempt = 2, kParkUnseen = 3, kParkSeen = 4;
         public static int ParkVerdict(bool unseen, bool hold, bool exempt)
         {
