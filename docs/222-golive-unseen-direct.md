@@ -180,7 +180,7 @@ Files: `tools/harness/queues/golive-unseen-gate2-pace.json` (run first), `tools/
 | V3 | No teleport or pop | same, position every tick | one on-screen step > 12 m, not hidden and not parented (cars, rabbit holes, boats do not count) |
 | V4 | Camera really got there | same | never on screen: nothing checked |
 | V5 | Sims arriving on the active lot behave | `aut-unseen-arrive` BP + IP: 8 spawned Sims sent back onto the active lot x 3, every on-screen non-household Sim watched for 90 s (STRESS labelled, stands in for guests); `arrivalsMin` 3 | V1-V3 for each |
-| V6 | Visible Sims unchanged (hard: only invisible Sims may change; ±10% is the measurement band, not permission) | `gate2-report.ts`: searches per **seen** Sim-hour, on vs off, within ±10% pooled per world; `bp-gu2-crowd` (crowd in view, `offload-goal.md`) 0 crash / exception / stuck | **Already fails on 11-03 data, §11.4; §11.8: what falls is no-pick retries, pushes are flat** |
+| V6 | Visible Sims unchanged (hard: only invisible Sims may change; ±10% is the measurement band, not permission) | `gate2-report.ts`: **pushes** per **seen** Sim-hour, on vs off, within ±10% pooled per world (Rodney 11-06: a push shows on screen, a no-pick retry does not; searches stay a log row, not a bar); `bp-gu2-crowd` (crowd in view, `offload-goal.md`) 0 crash / exception / stuck | **Fails on 11-03 data as a searches bar (§11.4); as a pushes bar it passes the static read (§11.8: BP -3.8%, IP +1.4% pooled)** |
 
 `focus_watch` samples in a game task and only moves the game camera; the window is never touched. `Test` runs twice a second, so these jobs are correctness only, never timing.
 
@@ -209,7 +209,7 @@ The limits (+1, +2, 0.75) are my judgement, not measured: adjust after the first
 - **Finding: seen Sims lost cadence too [measured].** Searches per seen Sim-hour, on vs off: t-ab BP -10%, IP -18%; 18 min pairs BP -38% (pace 78), -33% (pace 100); IP -28%, -20%. Seen Sims stay on the exact path (on arm only: the off arm is mostly guard-skipped game searches, §11.8), so §1's scope does not explain it. Unseen cadence falls with pacing (BP -23 / -40%, IP -11 / -22%); seen cadence does not clearly. Cause not known. Suspects [inferred]: searches share one manager, one search per iteration (docs/59 §1), so paced or waiting direct searches hold visible Sims back; or the classifier (`UfWhy` at the end of the search). This is the one 11-03 result R1 does not cover: on-lot Sims may react later.
 - **All behaviour numbers so far are at ultra** (~11 sim minutes per real second). If the manager is the limit, cadence per Sim-hour is an ultra artefact and players at speed 1-2 never see it [inferred]. `*-gu2-fastspeed-ab` reads that at speed 2.
 
-Step 1 is `golive-unseen-gate2-pace.json` (audit O1 rescoped): pace 50 and 35, BP + IP, judged on seen cadence, not unseen. The pace that brings seen within ±10% goes into `ts3fixes.package.gate2`. Neither does: triage the cause before the main queue [one round, `throttles-park-rule.md`].
+Step 1 is `golive-unseen-gate2-pace.json` (audit O1 rescoped): pace 50 and 35, BP + IP, judged on seen pushes per Sim-hour (V6, 11-06), not unseen. The pace that brings seen within ±10% goes into `ts3fixes.package.gate2`. Neither does: triage the cause before the main queue [one round, `throttles-park-rule.md`].
 
 ### 11.5 Performance bar (`clear-gain-on-by-default.md`, `throttles-judged-by-ms.md`)
 
@@ -268,7 +268,7 @@ Game: pace 4 jobs ~1.4 h; main queue smoke + 29 jobs ~8.7 h: focus + arrive 4 (~
 | BP | 0.671 -> 0.486 (-27.6%) | 0.310 -> 0.298 (-3.8%) | 0.359 -> 0.186 (-48.2%) |
 | IP | 0.827 -> 0.640 (-22.6%) | 0.356 -> 0.361 (+1.4%) | 0.471 -> 0.279 (-40.8%) |
 
-**So what fell is no-pick searches, not actions.** Seen Sims do the same number of things per hour; they re-ask less often after finding nothing. The V6 bar counts searches, so it reads a retry rate. Whether that is "visible Sims unchanged" is Rodney's call: the bar is left as he set it, `gate2-report.ts` prints pushes and no-pick beside it. Per job the push change scatters (BP -12..+20%, IP -3..+12%), so pushes are flat pooled, not per run.
+**So what fell is no-pick searches, not actions.** Seen Sims do the same number of things per hour; they re-ask less often after finding nothing. The old V6 bar counted searches, so it read a retry rate. **Decided by Rodney 2026-11-06:** V6 judges pushes per seen Sim-hour (±10% pooled per world); no-pick retries do not show on screen, a push does. `gate2-report.ts` prints searches and no-pick beside it as log rows, not bars; a build without the push counters gives "no data", not a pass. Per job the push change scatters (BP -12..+20%, IP -3..+12%), so pushes are flat pooled, not per run.
 
 **Disproof attempts on "shared manager throughput":**
 

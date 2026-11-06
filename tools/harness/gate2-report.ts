@@ -4,7 +4,7 @@
 // Per --ab run: `net` = ts3fixes' saved - cost us per on-arm second (the saved side is the guard's vanilla-rate model, docs/222 §6.3),
 // `stage` = script + taskObjects ms/s, ms/iter = threaded / iters, cadence = searches per Sim-hour by class, real GoHome runs.
 // Outcome runs (<job>-out-off / -out-on, activity.jsonl of 30 s samples): §11.3.
-// V6 keeps Rodney's bar (searches per seen Sim-hour); the log rows split it (§11.8): pushes = what a player sees, no-pick = retries.
+// V6 (Rodney 11-06): pushes per seen Sim-hour within +-10% pooled per world (a push shows on screen, a no-pick retry does not); searches stay a log row beside it, not a bar (§11.8).
 // --ab unseenrm runs print R1-R6 only. Jobs of one question (fastspeed, speed1, seengame, credit) are read only by naming them, never pooled into the bars of a queue.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -63,7 +63,8 @@ export function armsOf(slices: Slice[], rows: Row[], csv: string, native: Native
 }
 const netMs = (a: Arm) => a.secs ? (a.saved - a.cost) / 1000 / a.secs : 0;
 const pct = (on: number, off: number) => off ? 100 * (on - off) / off : 0;
-export const seenCadencePct = (on: Arm, off: Arm) => pct(on.seen / on.seenH, off.seen / off.seenH);
+export const seenCadencePct = (on: Arm, off: Arm) => pct(on.seenPush / on.seenH, off.seenPush / off.seenH); // pushes, not searches
+const pushNoData = (on: Arm, off: Arm) => !on.seenPush || !off.seenPush || !on.seenH || !off.seenH; // build without the 785-817 counters
 const auditMs = (a: Arm) => a.nativeSecs ? a.auditUs / 1000 / a.nativeSecs : 0;
 const per = (n: number, d: number, dp = 2) => d ? (n / d).toFixed(dp) : 'n/a';
 // the §11.8 splits; a build without the 785-817 counters prints n/a
@@ -134,7 +135,8 @@ export function bars(runs: { world: string; order: string; a: { on: Arm; off: Ar
   for (const w of worlds) {
     const on = pool(w, 'on'), off = pool(w, 'off'), it = pct(on.threaded / on.iters, off.threaded / off.iters), sc = seenCadencePct(on, off);
     L.push({ name: `G2 ${w} ms/iter not up > ${BAR.iterPct}% (fixed-work stand-in)`, ok: it <= BAR.iterPct, text: `${(off.threaded / off.iters).toFixed(2)} -> ${(on.threaded / on.iters).toFixed(2)} ms/iter (${it.toFixed(1)}%), stage ${(off.stage / off.n).toFixed(1)} -> ${(on.stage / on.n).toFixed(1)} ms/s` });
-    L.push({ name: `V6 ${w} seen cadence within +-${BAR.seenPct}%`, ok: Math.abs(sc) <= BAR.seenPct, text: `${(off.seen / off.seenH).toFixed(3)} -> ${(on.seen / on.seenH).toFixed(3)} per seen Sim-hour (${sc.toFixed(0)}%)` });
+    L.push({ name: `V6 ${w} seen pushes per seen Sim-hour within +-${BAR.seenPct}%`, ok: pushNoData(on, off) ? null : Math.abs(sc) <= BAR.seenPct, text: pushNoData(on, off) ? 'no data (no push counters)' : `${(off.seenPush / off.seenH).toFixed(3)} -> ${(on.seenPush / on.seenH).toFixed(3)} (${sc.toFixed(0)}%)` });
+    L.push({ name: `log ${w} seen searches per seen Sim-hour (reference, not a bar)`, ok: null, text: `${per(off.seen, off.seenH, 3)} -> ${per(on.seen, on.seenH, 3)} (${pct(on.seen / on.seenH, off.seen / off.seenH).toFixed(0)}%)` });
     L.push(...v6Log(w, on, off));
     if (on.nativeSecs) L.push({ name: `A ${w} Audit=50 cost <= ${BAR.auditMs} ms/s`, ok: auditMs(on) <= BAR.auditMs, text: `${auditMs(on).toFixed(3)} ms/s on the sim thread (on arm; off arm ${auditMs(off).toFixed(3)})` });
     L.push(...routingBars(w, runs.filter(r => r.world === w)));
@@ -154,7 +156,7 @@ export function bars(runs: { world: string; order: string; a: { on: Arm; off: Ar
 
 function selfCheck() {
   const sl: Slice[] = [{ from: 0, on: true, warmup: true }, { from: 10, on: false }, { from: 20, on: true }];
-  const c = (x: number) => ({ g8_simhours_x100: x * 1000, g8_unseen_simhours_x100: x * 800, g8_seen_searches: x, g8_unseen_searches: x * 4, autunseen_saved_us: x * 2000, autunseen_cost_us: x * 500, gohome_runs: x });
+  const c = (x: number) => ({ g8_simhours_x100: x * 1000, g8_unseen_simhours_x100: x * 800, g8_seen_searches: x, g8_seen_pushes: x, g8_unseen_searches: x * 4, autunseen_saved_us: x * 2000, autunseen_cost_us: x * 500, gohome_runs: x });
   const rows: Row[] = [{ i: 0, s: 0, c: c(0) }, { i: 1, s: 10, c: c(10) }, { i: 2, s: 20, c: c(20) }, { i: 3, s: 30, c: c(40) }];
   const csv = 'iters,script,taskObjects,threaded,arm\n50,10,70,500,0\n50,10,60,500,1\n0,1,1,1,1\n50,10,70,500,-1\n';
   const a = armsOf(sl, rows, csv);
@@ -167,7 +169,7 @@ function selfCheck() {
   const nat: NativeRow[] = [0, 0, 1000, 3000].map((u, i) => ({ i, s: i * 10, c: { autshadow: { cutAuditUs: u } } }));
   const na = armsOf(sl, rows, csv, nat);
   assert.equal(na.on.auditUs, 2000); assert.equal(na.on.nativeSecs, 10); assert.equal(auditMs(na.on), 0.2);
-  assert.equal(na.on.seenPush, 0);
+  assert.equal(na.on.seenPush, 20);
   const heavy = bars(runs.map(r => ({ ...r, a: { ...na, on: { ...na.on, auditUs: 6000 } } })), {});
   assert.equal(heavy.find(b => b.name.startsWith('A bp'))!.ok, false, 'audit over the bar fails');
   const qr: Row[] = rows.map((r, i) => ({ ...r, c: { ...r.c, g8_q_seen_n: i * 2, g8_q_seen_ticks: i * 60, g8_q_samples: i * 2, g8_q_high_sum: i * 8, g8_q_empty: 0, g8_seen_pushes: i } }));
@@ -176,8 +178,12 @@ function selfCheck() {
   assert.equal(bars(runs.slice(0, 1), {})[0].ok, null, 'one order: no verdict');
   const low = { ...a, on: { ...a.on, cost: a.on.saved } };
   assert.equal(bars(runs.map(r => ({ ...r, a: low })), {})[0].ok, false);
-  const seenDown = { ...a, on: { ...a.on, seen: a.on.seen * 0.6 } };
-  assert.equal(bars(runs.map(r => ({ ...r, a: seenDown })), {}).find(b => b.name.startsWith('V6 ip'))!.ok, false, 'seen cadence -40% fails');
+  const seenDown = { ...a, on: { ...a.on, seenPush: a.on.seenPush * 0.6 } };
+  assert.equal(bars(runs.map(r => ({ ...r, a: seenDown })), {}).find(b => b.name.startsWith('V6 ip'))!.ok, false, 'seen pushes -40% fails');
+  const searchesDown = { ...a, on: { ...a.on, seen: a.on.seen * 0.6 } };
+  assert.equal(bars(runs.map(r => ({ ...r, a: searchesDown })), {}).find(b => b.name.startsWith('V6 ip'))!.ok, true, 'searches -40% with flat pushes passes');
+  const noPush = { ...a, on: { ...a.on, seenPush: 0 }, off: { ...a.off, seenPush: 0 } };
+  assert.equal(bars(runs.map(r => ({ ...r, a: noPush })), {}).find(b => b.name.startsWith('V6 ip'))!.ok, null, 'no push counters: no verdict');
   const s = (sims: unknown[][]) => JSON.stringify({ t: 0, sims });
   const out = outcome([s([['A', null, 'Bar', false, true, 10, false], ['B', 'Go', 'Home', true, false, -96, true]]), ...Array(8).fill(s([['A', null, 'Bar', false, true, 10, false], ['B', 'Go', 'Home', true, false, 20, true]]))].join('\n'));
   assert.deepEqual([out.neverHome, out.stranded, out.starving, out.venueSims, out.recorded], [1, 1, 1, 1, true]);
