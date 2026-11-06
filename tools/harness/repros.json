@@ -26698,6 +26698,15 @@
           "note": "arm, ceiling forced low"
         },
         {
+          "cmd": "native_mark",
+          "setup": true,
+          "args": {
+            "name": "arm"
+          },
+          "waitS": 0,
+          "note": "per-arm snapshot start (the /native delta of this firing)"
+        },
+        {
           "cmd": "sim_route_to",
           "setup": false,
           "args": {
@@ -26706,6 +26715,16 @@
           },
           "waitS": 4,
           "note": "fire: plan only, from the agent task"
+        },
+        {
+          "cmd": "native_check",
+          "setup": true,
+          "args": {
+            "name": "arm",
+            "require": "kdExempt>=0,kdWouldCut>=0,kdCut_0>=0,kdJobs_0>=0,kdExemptMaxUs>=0,kdCeilCut>=0,kdLong_0>=0"
+          },
+          "waitS": 0,
+          "note": "per-arm snapshot: kd counter deltas of this firing (kdExemptMaxUs: a rise = a new maximum)"
         }
       ],
       "arms": [
@@ -26740,6 +26759,15 @@
           "note": "arm"
         },
         {
+          "cmd": "native_mark",
+          "setup": true,
+          "args": {
+            "name": "arm"
+          },
+          "waitS": 0,
+          "note": "per-arm snapshot start (the /native delta of this firing)"
+        },
+        {
           "cmd": "go_here",
           "setup": false,
           "args": {
@@ -26747,6 +26775,16 @@
           },
           "waitS": 12,
           "note": "fire: selected Sim Go Here"
+        },
+        {
+          "cmd": "native_check",
+          "setup": true,
+          "args": {
+            "name": "arm",
+            "require": "kdExempt>=0,kdWouldCut>=0,kdCut_0>=0,kdJobs_0>=0,kdExemptMaxUs>=0,kdCeilCut>=0,kdLong_0>=0"
+          },
+          "waitS": 0,
+          "note": "per-arm snapshot: kd counter deltas of this firing (kdExemptMaxUs: a rise = a new maximum)"
         },
         {
           "cmd": "crowd_go",
