@@ -115,6 +115,7 @@ namespace Ts3Fixes
             ApplyVenueScore();
             ApplyWakePark();
             ApplyAutLiveB14();
+            ApplyHitchCause();
         }
 
         static void TunedLog(string tuning, bool ok, string what)
@@ -417,6 +418,7 @@ namespace Ts3Fixes
                 case "easpreadlotsverify": case "easpreaddecayverify": return false; // verify switches: test runs only
                 case "unseencars": return Instantiator.kUnseenCarThrottle;
                 case "routesrc": return Instantiator.kRouteSources;
+                case "alarmtime": case "boatreplanlog": case "owresettime": return false; // docs/247 §9: logging, hooks only with kHitchCauseHooks
                 case "legreplanskip": return Instantiator.kLegReplanSkip;
                 case "bouncerskip": return Instantiator.kBouncerSlotSkip;
                 case "idlememo": return Instantiator.kIdlePlanMemo;

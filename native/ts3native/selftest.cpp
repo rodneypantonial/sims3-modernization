@@ -1010,9 +1010,13 @@ static void TestA10() {
             g_icSleepMs = 0;
             // route being followed, nested call: refused and split out
             g_arActive = 1;
+            assert(ArWould(kH1, 6));  // docs/247 §9: the question answers without touching the counters
+            assert(k.afActive[i] == 0);
             assert(!fstart(kH1, kind, pt) && k.afActive[i] == 1);
             g_arActive = 0;
+            assert(!ArWould(kH1, 6) && ArWould(kH1, 5) && ArWould(kH1, 3) && !ArWould(kH1, 0));
             FakeTask(kNested, 7);
+            assert(!ArWould(kH1, 5));
             assert(!fstart(kH1, kind, pt) && k.afNoYield[i] == 1);
             FakeTask(kRoot, 7);
             assert(ArCollect(kind, out, kH1, pt) == out && ArSync(out, kind) && !JobFor(kH1));

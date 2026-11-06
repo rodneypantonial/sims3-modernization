@@ -5976,3 +5976,14 @@ Same columns as §3. Sources: capstone over the Steam 1.67 `TS3W.exe` and `tools
 | I-247-6 | 247 §4 | BP `WorldLot` 400-950 ms runs are one scheduled alarm pass at a fixed sim time | same offset +119 / +122 / Baseline +126, no yield in the run; `Lot.Simulate` calls `AlarmManager.Simulate` first | samplers on BP, or `alarmtime` | a stack or alarm name in the window | stacks in the door or detail updates | site **verified**, alarm **unknown** |
 | I-247-7 | 247 §5 | The 200 ms frames are `CAS/SimService` on the main thread, 182-185 ms, independent of sim hitches, not ours | frames.csv `svc1`; overlap equal to random frames; Baseline counts equal | none for this part | - | - | **measured** |
 | I-247-8 | 247 §5 | The 184 ms is a fixed-size build step or a wait in it, and no Sleep or timed wait is in the direct-call closure | Ghidra closure depth 6; old main stacks 77% below state 4; vtable calls not followed | SV `--mainstack`, then `svcsplit` | stacks in frames >= 180 ms name one state | spread over states | **inferred**, open |
+
+## 438. Hitch-cause logging (2026-11-06, docs/247 §9; static + selftest, no game run)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-247-9 | 247 §9 | `AlarmManager` removes each due alarm through `PriorityQueue.RemoveAt` before the callback, so stamps there time each alarm without swapping `AlarmManager.Simulate` | decompiled `AlarmManager`, audit: `RemoveAt` no yield | `bp-hitch-cause` | `alarmtime_timed` > 0, the 400-950 ms pass named in `alarmtime:` | timed 0 while alarms run, or the pass not in any line | **inferred** |
+| I-247-10 | 247 §9 | `[UnseenFallback]` never handles the boat replan: follower = boat, `proxy.Target as Sim` null, D kind 0 only | code read `UfPlanBody` | `ip-hitch-cause` | every `boatreplan:` line stays sync or foreign, `ufskip follower=boat` | a line where a fallback took the plan | **verified** (code) |
+| I-247-11 | 247 §9 | `GetInBoatRouteAction..ctor` and `Route.ReplanFromPoint` have no direct yield path; `PerformAction`, `PushActionsForRoute`, `GetRouteActionForSubPath`, `GetBoatForGetInBoatRouteAction` have one | reverse closure from the `swap-stack-audit.ts` yield roots | none needed | - | - | **verified** (call graph; delegates not followed) |
+| I-247-12 | 247 §9 | A foreign job could take the boat replan: `afActive` does not refuse it (I-176-5, I-247-4) | `kWouldHi` query logged as `job could`, why list | `ip-hitch-cause`, `ip-foreign-natural-*` | `job could`, no `afActive` in why, on arm async | `afActive` in why on most lines | **inferred** |
+| I-247-13 | 247 §9 | `rest<=` is an upper bound of the world lot's display level + reactions | `UpdateReactions` yields, no stamp after it | none needed | - | - | **verified** (code) |
+

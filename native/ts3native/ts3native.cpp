@@ -13,7 +13,7 @@
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 #include <psapi.h>  // K32GetMappedFileNameW (XcptOtherModule)
 
-#define TS3NATIVE_VERSION "0.36.173"
+#define TS3NATIVE_VERSION "0.36.174"
 
 typedef unsigned char u8;
 
@@ -4036,6 +4036,7 @@ typedef LONG(__fastcall* LockAcquireFn)(void* lock, void* edx, const DWORD* dead
 static GetOptionFn g_getOptOrig;
 static LockAcquireFn g_lockOrig;
 static bool RtM1Allows(void** lock, int* why = NULL);  // rtsites.cpp; *why = the refusal's asyncRefusedM1 index
+static int RtM1Why();                                  // rtsites.cpp; the same test, no counter: refusal index or -1
 static void DiscPoll();               // discourage.cpp
 static DWORD g_collect;  // handle whose READY said "done": the owner's next IC_Route_Plan for it takes the stored result
 
@@ -4597,7 +4598,25 @@ static u8 ScProbeMark(DWORD handle, DWORD lo = 0) {
     return 1;
 }
 static u8 UdTextMsg(DWORD lo, DWORD hi);   // userdiag.cpp: ts3fixes text channel (optHi top byte 0x87 = bits 63 + 58 + 57 + 56, docs/188)
+// docs/247 §9 (ts3fixes boatreplanlog): would a foreign ReplanFromPoint START pass this check now? Same tests as the foreign
+// branch of GetOptionHook and AsyncStart, no side effect. GetOption2 with optHi 0x88000000 (no RouteOption2 name, so the game
+// and older ts3native answer false), optLo = question.
+static const DWORD kWouldHi = 0x88000000;
+static u8 ArWould(DWORD handle, DWORD q) {
+    Ts3nCounters& k = ts3native_counters;
+    switch (q) {
+        case 1: return k.asyncMode == 1 && k.asyncReady;
+        case 2: return (k.afKinds >> 2 & 1) != 0;      // ForeignKinds has ReplanFromPosition
+        case 3: return k.afMode == 1;
+        case 4: return (g_arOwnKinds >> 2 & 1) != 0;   // Kinds has it (own-task STARTs only, says nothing for a foreign one)
+        case 5: return CanYield();                     // false = afNoYield
+        case 6: return g_routeIsActive(handle) != 0;   // true = afActive
+        case 7: return RtM1Why() < 0;
+    }
+    return 0;
+}
 static u8 __cdecl GetOptionHook(DWORD handle, DWORD optLo, DWORD optHi, DWORD options2) {
+    if ((u8)options2 && optHi == kWouldHi) return ArWould(handle, optLo);
     if ((u8)options2 && optHi == kJobBusyHi && !optLo) return JyBusy();  // docs/183
     if ((u8)options2 && optHi == 0x83000000 && (optLo == 1 || optLo == 2)) return UfMsg(handle, optLo);  // docs/202
     if ((u8)options2 && (optHi & 0xFF00FFFF) == 0x83000000 && (optHi >> 16 & 0xFF) >= 3) return UfCamMsg(optLo, optHi);  // docs/202 §2.1

@@ -154,6 +154,8 @@ Nothing else was seen in those seconds: `gcForced` 0, longest GC mark 17 ms, `st
 
 ## 7. Logging to decide the rest
 
+Built: §9. The `alarmtime` threshold is 20 ms, not 50.
+
 No build is needed for the first three.
 
 | open question | what to run | reads |
@@ -171,3 +173,24 @@ No build is needed for the first three.
 - Whether `afActive` refuses the boat replan (I-176-5). The static read says the route is not followed at that point; no run has shown it.
 - All ms sums are the kept top 5 runs per iteration (`taskDropped` not added back), so shares are lower bounds.
 - `overwatchstucknotice` wraps the reset, but what took 430 ms inside it was not seen. Stuck Sims stay log-only (no research).
+
+## 9. Cause logging (built, not run)
+
+Branch `feature/hitch-cause-logging`, pair `*.hitchlog` (ts3native 0.36.174), queue `tools/harness/queues/hitch-cause.json`. All off by default: the hooks need the tuning `kHitchCauseHooks` (False in every release package; True only in `ts3fixes.package.hitchlog`), then the switches `alarmtime`, `boatreplanlog`, `owresettime`. Read a run with `node tools/harness/hitch-cause-report.ts <ts3native.log> [--frames <frames.csv>]`. Lines go through `DiagLine` to `ts3native.log`, 120 per minute (`hitchcause_capped` counts the rest). Counters 826-835, `patches` names `alarmtime_*`, `boatreplan_*`, `owreset_*`, `hitchcause_capped`.
+
+| target | switch or option | line or column | how |
+|---|---|---|---|
+| World lot pass | `alarmtime` | `alarmtime:` per alarm >= 20 ms: method, target, task, ms, sim time, `ended=run\|yield`. `lotpass:` per pass: alarms, top alarm, door, detail, `rest<=` | no swap of `AlarmManager.Simulate`. `AlarmManager` removes each due alarm from its `PriorityQueue` before the callback, so `PriorityQueue.RemoveAt` is the stamp: the next stamp closes the alarm before. `Lot.UpdateDoorPrivacy` and `Lot.UpdateDetailPriority` stamp the rest of the pass |
+| Boat replan | `boatreplanlog` | `boatreplan:` ms, sync or async, result, caller, previous route action, Sim + `UfWhy`, boat seen, class seen or unseen, job could or no, why, route length, paths, distance, lot, goal lot. The sync plan line before it holds phases, planlocked retries, loops and water grid | leaves `RouteSrcBegin` and `RflPlan` of the existing plan hooks; `GetOption2` query `kWouldHi` asks ts3native what a foreign job would do, with no side effect |
+| Overwatch reset | `owresettime` | `owreset:` which `ResetSimTask.Perform` body, ms with sleeps, tail, `InstantiateAtHome` ms, and the `OwNoticeSort` time | hooks with stubs, both can sleep |
+| Locomotion with no route | none new | `[HitchAttr] Enabled=1 Holders=1`, `rt*` | existing switches cover `+0x918` |
+| `AsyncWait`, `ScriptProxy` runs | none new | hitches.jsonl: 8 tasks per iteration, `fromMore`, `toMore` frames 4-6, `entry` for runs with no frames | `stutter-profile.js` |
+| 184 ms frames | `--svcsplit`, job `profile.svcSplit` | frames.csv `svcTop,svcTopMs` | 11 calls of `SimService_Update`, §7 list |
+
+Swap audit: `PriorityQueue.RemoveAt`, `Lot.UpdateDoorPrivacy`, `Lot.UpdateDetailPriority` do not yield [verified: `swap-stack-audit.ts --recompute`]. `AlarmManager.Simulate` is not swapped. `ResetSimTask.Perform` and `InstantiateAtHome` are mod targets with stubs. `Lot.UpdateNumZombiesOnLot` was dropped as a stamp: it reaches `Simulator.Sleep`. So nothing stamps the display level and `UpdateReactions` (which yields): `rest<=` runs to the next stamp of any lot, an upper bound that can hold other tasks' runs.
+
+An alarm that sleeps is closed by the next stamp of another task (`ended=yield`): its ms run to that stamp and work after the sleep is not in it. Delegates are not followed by the audit, so "does not yield" means no direct path.
+
+**Which path sees the boat replan [verified: code, `managed-callgraph.ts`]:** `DoRoute` itself is not hooked. After `ContinueAndPopPathAndReplan` it calls `Route.ReplanFromPoint`, so the plan reaches `RouteBackoffHook.ReplanFromPointHook`, `RouteSrcBegin`, then `UfPlan(3, p)`. `UfPlanBody` takes kind 0 in `unseenfbpre`, and `proxy.Target as Sim` is null because `Route.Follower` is the boat by then, so `[UnseenFallback]` returns false before `UfWhy`. `UfCarOrBoat` and `UfTeleport` (kind 0, own task) refuse it as well. Next comes `ReplanFromPointAsync`: `AsyncEligible` is false, the foreign path runs only with `ForeignKinds=4`.
+
+**Where a teleport could be gated [inferred, not built]:** `GetInBoatRouteAction.PerformAction`, `Sim.GetBoatForGetInBoatRouteAction`, `RoutingComponent.PushActionsForRoute` and `GetRouteActionForSubPath` all reach a yield: no swap there. `GetInBoatRouteAction..ctor` does not yield, but it can only mark the route. No new swap is needed: the plan hook path already holds the Sim, the route and the classifier, so a branch for kind 3 with a boat follower at the top of `UfPlanBody`, or in the leaf `RouteSrcBegin`, sees exactly this replan after the Sim is in the boat. Changing the IL of a hook that can sit on a saved stack refuses that frame once on the first load after the update (docs/242), so a leaf is the safer place. The boat ride itself still has to be skipped; that is a design question for the teleport work.

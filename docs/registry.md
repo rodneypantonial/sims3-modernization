@@ -203,7 +203,9 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 785-817 | reserved (gate2-additions, `fixes-785`) | docs/222 §11.8 search queue wait, search length, worker wait by class, seen path and household split, autseengame, pace credit |
 | 818-823 | `UnseenThrottle.cs` `UnseenParkHook` (`fixes-818`, docs/243 §9), `unseenpark` | built 2026-11-06, not run: 818 held (polls), 819 snap-back, 820 exempt, 821 unseen searches, 822 seen searches, 823 arrivals on a seen lot (agent `unseen_park_*`) |
 | 824-825 | `UnseenThrottle.cs` `UnseenParkHook` (`fixes-824`, docs/243 §9), `unseenpark` | unseenpark stagger: 824 max snap releases in one tick, 825 polls deferred by the stagger slot (docs/243 s9, docs/246 s6) |
-| **826+** | next free | reserve here  |
+| 826-833 | reserved (hitch-cause-logging, `fixes-826`) | alarmtime, boatreplanlog, owresettime (HitchCause.cs, docs/247 §9) |
+| 834-835 | reserved (hitch-cause-logging, `fixes-834`) | boatreplanlog ms by seen/unseen (HitchCause.cs) |
+| **836+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
