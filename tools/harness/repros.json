@@ -54101,5 +54101,38 @@
         "note": "on: text twice, the value Map0"
       }
     ]
+  },
+  {
+    "id": "tinyui-autshadow-state",
+    "bug": "Tiny UI Fix (mod 681624) ships patched copies of the game script modules; docs/218 §8 arm a showed AutShadow stays on in Mode 0, CHANGELOG still lists 'may switch itself off' as a known issue (found by Dalexlol)",
+    "fix": "PR #169 content guard (accept list by module bytes, G-M6 per-definition check) keeps [AutShadow] on; with it switched off the game must not be affected either",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (2026-11-06, never run). Needs Tiny UI Fix installed in the Mods folder by hand (the harness has no installer for it; no package is kept in game-copy). Two queue arms in tools/harness/queues/tiny-ui-fix-autshadow.json: 'off' asserts [AutShadow] off (fixesOff autshadow read back, no go-live line in ts3native.log, no AutShadow counters moved) and that the game is unaffected (no crash, no freeze, 0 script errors); 'on' asserts the content guard let it stay on. The repro only plays 2 minutes of normal sim at two speeds so the assertions are the queue's.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "normal speed, the UI of Tiny UI Fix is on screen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "ultra speed: the sim keeps ticking with or without [AutShadow]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      }
+    ],
+    "expect": "off arm: [AutShadow] off (fixes off: autshadow (verified), autshadow counters 0) and the game unaffected; on arm: autshadow_content_modules >= 1 and [AutShadow] still on at the end"
   }
 ]
