@@ -36,6 +36,7 @@ namespace Ts3Agent
             Dispatcher.Register("outfit_change", OutfitChange);
             Dispatcher.Register("pet_guard", PetGuard);
             Dispatcher.Register("wildflower_drain", WildflowerDrain);
+            Dispatcher.Register("gc_streak_force", GcStreakForce);
             // Reflect roots for the docs/109 §6 repros (reflect_call "@door.SetLockType", go_here {target: "@upstairs"}).
             AddRoot("route", LastLiveRoute);
             AddRoot("door", NearestHomeDoor);

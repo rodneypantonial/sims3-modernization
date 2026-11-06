@@ -80,7 +80,7 @@ import { checkTag, parseRule } from './frame-lead.ts';
 import { isSetup, runLoop, runStep, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
 import { loadStory } from './story-fuzzer.ts';
 import { parseRows, summarize as fixedWorkSummary } from './fixedwork-report.ts';
-import { abFixesClash, counterSwitches, nativeModeFields, nativeNames, nativeValues } from './native-switches.ts';
+import { abFixesClash, counterSwitches, nativeExports, nativeModeFields, nativeNames, nativeValues } from './native-switches.ts';
 import { addArmColumns } from './arm-ms.ts';
 import { leadInCut, sliceFrames } from './session-reuse.ts';
 import { reproSave } from './repro-save.ts';
@@ -413,9 +413,9 @@ async function nativeSet(args: Record<string, unknown>): Promise<{ ok: boolean; 
     const val = Number(v === true ? 1 : v === false ? 0 : v);
     if (!Number.isInteger(val)) return { ok: false, error: `native_set: ${n} value ${v} is not an integer` };
     if (nativeNames.includes(n)) await get(`native?${n}=${val}`);
-    else if (n in counterSwitches || n in nativeValues) {
+    else if (n in counterSwitches || n in nativeValues || n in nativeExports) {
       // read back: a probe that writes 0/1 only (before 2026-10-25) left HoldKeyed=2 / p6warm=2 unset without an error
-      const w = await get(`nativeexport?name=ts3native_counters&offset=${counterSwitches[n] ?? nativeValues[n]}&value=${val}`);
+      const w = await get(`nativeexport?name=${nativeExports[n] ?? `ts3native_counters&offset=${counterSwitches[n] ?? nativeValues[n]}`}&value=${val}`);
       if (w?.value !== val) return { ok: false, error: `native_set: ${n}=${val} did not stick (reads ${w?.value})` };
     }
     else return { ok: false, error: `native_set: unknown ts3native switch ${n}` };

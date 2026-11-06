@@ -136,6 +136,7 @@ thumbnails,ReproHandlers,Any,none (thumbnail cache churn),stress,,handler,none
 outfit_change,ReproHandlers,Live,Change Into... (one Sim at a time),stress,up to 6 Sims at once without the spin,handler + R-VOL-1,live
 pet_guard,ReproHandlers,Any,none (harness guard),harness,,handler,live
 wildflower_drain,ReproHandlers,Live,none (probe),harness,,handler,live
+gc_streak_force,GcStreakHandlers,Live,none (probe),harness,,handler,live
 strand_crowd,RouteFreezeHandlers,Live,none,stress,,handler,live
 stuck_check_fire,RouteFreezeHandlers,Live,none (fires the stuck check now),stress,,handler,live
 crowd_unreachable,RouteFreezeHandlers,Live,none,stress,,handler,live

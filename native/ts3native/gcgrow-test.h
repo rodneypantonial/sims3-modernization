@@ -111,6 +111,17 @@ static void TestGcGrowLog() {
     assert(GwRunSite(0x2000, 206) == 1 && k.gcExpandStreak == 3 && bl == 0x3000);
     gcNo++, bl = 1u << 20;
     assert(GwRunSite(0x2000, 206) == 1 && k.gcExpandStreak == 1 && bl == 1u << 20);
+    // gcstreakat: another streak moves it (guard off, test stop), 0 turns it off
+    gcNo++;
+    ts3native_gc_streak_at = 5;
+    for (int i = 0; i < 4; i++) GwRunSite(0x2000, 206);
+    assert(k.gcExpandStreak == 4 && bl == 1u << 20);
+    assert(GwRunSite(0x2000, 206) == 1 && k.gcExpandStreak == 5 && bl == 0x3000);
+    gcNo++, bl = 1u << 20;
+    ts3native_gc_streak_at = 0;
+    for (int i = 0; i < 6; i++) GwRunSite(0x2000, 206);
+    assert(k.gcExpandStreak == 6 && bl == 1u << 20);
+    ts3native_gc_streak_at = GW_STREAK_PUNT;
     g_gcCapBytes = 0;  // no cap, no guard
     gcNo++;
     for (int i = 0; i < 3; i++) GwRunSite(0x2000, 206);

@@ -69,6 +69,9 @@ static bool g_gwCrossed;
 static DWORD g_gwStreakGc = 0xFFFFFFFF;  // GC_gc_no of the current expand streak
 static DWORD g_gcCapBytes;               // [GC] BlackListCapKB in bytes (0 = off)
 static const LONG GW_STREAK_PUNT = 3;    // 232 of 233 runs never reach streak 2 (2026-11-03..07 logs)
+// Runtime switch (native_set gcstreakat, repro gc-streak-guard): the streak at which the spacing drops. Another value = guard off
+// with a stop at that streak ("gc expand streak test stop:"); 0 = no guard and no stop, the address space runs out (docs/67 §35).
+extern "C" __declspec(dllexport) volatile LONG ts3native_gc_streak_at = GW_STREAK_PUNT;
 
 static DWORD GwRead(const DWORD* p) {
     __try { return *p; } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
@@ -117,11 +120,13 @@ static int __cdecl GwExpand(DWORD blocks, DWORD needed, const DWORD* sp) {
         Log("gc expand streak %ld: %lu blocks needed, no collection since gc_no %lu", k.gcExpandStreak, needed, gcNo);
     // docs/67 §35: a request at or below the spacing is never punted, new sections hold black-listed pages too and only a
     // collection refreshes the lists, so the heap took the whole address space (824 KB string, cap 1024 KB). The next GC_promote_black_lists rewrites this.
-    if (g_gcCapBytes && k.gcExpandStreak == GW_STREAK_PUNT) {
+    const LONG streakAt = ts3native_gc_streak_at;
+    if (g_gcCapBytes && streakAt && k.gcExpandStreak == streakAt) {
         char w[700];
         GwWhy(needed, after, GwRead(g_gwLargeFree), w, sizeof(w));
-        Log("gc expand streak guard: %lu blocks needed, spacing %lu KB -> 12 KB (stack black-listed blocks %lu, gc_no %lu); %s", needed,
-            GwRead(g_gwb.blSpacing) >> 10, GwRead((const DWORD*)(uintptr_t)0x0123435C), gcNo, w);
+        Log("gc expand streak %s: %lu blocks needed, spacing %lu KB -> 12 KB (stack black-listed blocks %lu, gc_no %lu); %s",
+            streakAt == GW_STREAK_PUNT ? "guard" : "test stop", needed, GwRead(g_gwb.blSpacing) >> 10,
+            GwRead((const DWORD*)(uintptr_t)0x0123435C), gcNo, w);
         *g_gwb.blSpacing = 0x3000;
     }
     if (!r) k.gwFails++;
