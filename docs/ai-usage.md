@@ -1693,3 +1693,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-06 | 13:43 | 5h -, 7d 17% | G | ssv-bp-save-matrix | |
 | 2026-11-06 | 13:56 | 5h -, 7d 18% | G | ssv-ip-save-matrix | |
 | 2026-11-06 | 13:58 | 5h -, 7d 18% | G | ssr-raw | |
+| 2026-11-06 | 14:02 | 5h -, 7d 18% | G | sss-load-bp-pair-1 | |
