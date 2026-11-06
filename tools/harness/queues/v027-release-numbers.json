@@ -48,7 +48,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     },
     {
       "id": "ip-v025-rel",
@@ -67,7 +68,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     },
     {
       "id": "ip-baseline-rel",
@@ -146,7 +148,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     }
   ]
 }

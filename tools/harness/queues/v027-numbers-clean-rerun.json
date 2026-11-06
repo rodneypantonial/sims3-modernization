@@ -15,7 +15,8 @@
         "minutes": 10
       }
     },
-    "timeoutMin": 22
+    "timeoutMin": 22,
+    "iniBase": "game-copy/asi-v027/ts3native.ini"
   },
   "jobs": [
     {
@@ -49,7 +50,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     },
     {
       "id": "bp-v027-clean-r2",
@@ -67,7 +69,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     },
     {
       "id": "bp-baseline-clean-r2",
@@ -100,7 +103,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     }
   ]
 }

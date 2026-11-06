@@ -32,7 +32,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     },
     {
       "id": "bp-v027-clean-2",
@@ -50,7 +51,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     },
     {
       "id": "bp-baseline-clean-2",
@@ -98,7 +100,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     },
     {
       "id": "ip-v027-clean-2",
@@ -116,7 +119,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     },
     {
       "id": "ip-baseline-clean-2",
@@ -164,7 +168,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     },
     {
       "id": "sv-v027-clean-2",
@@ -182,7 +187,8 @@
           "minutes": 10
         }
       },
-      "timeoutMin": 22
+      "timeoutMin": 22,
+      "iniBase": "game-copy/asi-v027/ts3native.ini"
     },
     {
       "id": "sv-baseline-clean-2",
@@ -215,6 +221,7 @@
         "minutes": 10
       }
     },
-    "timeoutMin": 22
+    "timeoutMin": 22,
+    "iniBase": "game-copy/asi-v027/ts3native.ini"
   }
 }
