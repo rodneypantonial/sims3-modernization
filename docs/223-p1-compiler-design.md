@@ -127,6 +127,8 @@ Hours = wall clock with agents (docs: an agent build ~10-60 min, a live job ~8-1
 
 Total ~43-71 h plus ~4 verify/ab rounds (~2 h of game time each) and 1-2 clean nights. B1 and B4 can run now in parallel with S1; S2 needs B1. **P2 / P3** (register allocation, wider templates, compiled code on the worker) only after S3's correctness gates pass.
 
+**As built:** S2/S3 docs/537, S4 docs/537 §9. All off by default, not run in game.
+
 ## 8. Gain per step [inferred] and risks
 
 Base numbers: Mono bucket BP 334 / IP 336 / SV 358 ms/s (docs/160); N self time ~250 ms/s; call path ~78 ms/s non-stall before the fast path (docs/139 §5), ~60-70 after it [measured fast-path saving 7.7-17.7]; the `callvirt` receiver stall (~26 ms/s, docs/139 §6) no compiler removes.

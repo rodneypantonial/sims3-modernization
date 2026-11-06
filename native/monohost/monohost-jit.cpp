@@ -15,7 +15,7 @@
 
 static const DWORD JIT_OP = 0x1A9, JIT_XFORM = 0xE643B0, OPLEN = 0x1195088, SUPERDESC = 0x108FCD8;
 static int g_jitMode;  // 0 off, 1 dump, 2 on, 3 verify
-static int g_jitInline;  // MONOHOST_JITINLINE=1: inline tiny leaf callees at compiled call sites (docs/207 §8)
+static int g_jitInline;  // MONOHOST_JITINLINE=1|2: inline tiny leaf callees at compiled call sites (docs/207 §8); 2 = tier 2, docs/537 §9
 static const char* const kJitList[] = {
     // docs/207 §3 top never-yielding methods that run offline (BCL + SimIFace); Sims3Gameplay* accessors need world objects
     "Dictionary`2.GetPrev", "Dictionary`2.TryGetValue", "Dictionary`2.GetSlot", "Dictionary`2.ContainsKey", "Dictionary`2.set_Item",
@@ -518,15 +518,24 @@ static u8* EmitIcall(Em& e, DWORD fn) {  // returns the null exit's jcc; the slo
     return isNull;
 }
 
-// ---- inlining of tiny leaf instance methods at compiled call / callvirt sites (docs/207 §8, MONOHOST_JITINLINE=1) ----
-// Callee: transformed, instance, no EA native body, no clauses, body = stinarg* then at most 12 of ldthis / ldarg (32-bit) /
-// ldfld (32-bit, on this) / ldc / 32-bit ALU, compares, inc/dec/neg/not, narrow conv, pop, then one ret (value) or ret.void,
-// no branch, call, store, static or anything that can throw once this is known non-null (ldfld only on this). callvirt
-// only for a non-virtual declared method of a reference type. Inline code: this null -> the normal call path (EA throws);
-// the callee frame must fit in the current arena chunk (else EA's path takes another chunk, whose stale bytes the 8-byte
-// return copy would carry): the result slot gets the low dword computed here and the high dword EA's return copies from
-// the callee's eval slot 0 (top + eval offset + 4), so the caller's eval stack is bit-equal to EA's call.
-static volatile LONG g_jitInlined, g_jitInlineNo;
+// ---- inlining of tiny leaf instance methods at compiled call / callvirt sites (docs/207 §8, docs/537 §9) ----
+// Callee: transformed, compiled (so its IL passed the hash gate), instance, no EA native body, no clauses, body = stinarg*
+// then at most 12 of ldthis / ldarg (32-bit) / ldfld (32-bit, on this) / ldc / 32-bit ALU, compares, inc/dec/neg/not,
+// narrow conv, pop, then one ret (value) or ret.void, no branch, call, store, static. callvirt only for a non-virtual
+// declared method of a reference type. Tier 2 adds ldfld on any base and ldind (a null base takes the normal call path),
+// and a value-type this (call, con.call: the slot holds a byref). Inline code: every test runs before any write, so any
+// of them leaves the normal call path from the same state: this null or the remoting class (EA throws or goes through the
+// proxy), ForceJIT, a null base; the callee frame must fit in the current arena chunk (else EA's path takes another chunk,
+// whose stale bytes the 8-byte return copy would carry): the result slot gets the low dword computed here and the high
+// dword EA's return copies from the callee's eval slot 0 (top + eval offset + 4), so the caller's eval stack is bit-equal
+// to EA's call.
+static volatile LONG g_jitInlined, g_jitInlineNo, g_jitInlineHits;
+static bool JitInlineNo(const u8* c, DWORD op) {  // the host's log row: which opcode stopped a callee
+    char nm[256];
+    const char* opn = op <= 0x1A8 ? ((const char* const*)(uintptr_t)0x11949E0)[op] : "superop";
+    Log("jitinlineno %s %s\n", opn ? opn : "?", JitMethodName(c, nm, sizeof(nm)));
+    return g_jitInlineNo++, false;
+}
 static unsigned short JitOrigWord(const unsigned short* p) {
     if (*p != JIT_OP) return *p;
     const JitEnt* en = JitFind((DWORD)(uintptr_t)p);
@@ -534,12 +543,14 @@ static unsigned short JitOrigWord(const unsigned short* p) {
 }
 static const u8* JitInlineCallee(const unsigned short* ip, DWORD op, const u8* callerRm) {
     const DWORD* items = *(const DWORD* const*)(callerRm + 0x14);
-    const u8* c = (const u8*)(uintptr_t)items[op == 0xEA ? ip[1] : ip[3]];
+    const u8* c = (const u8*)(uintptr_t)items[op == 0xEA ? ip[1] : op == 0xEB ? ip[2] : ip[3]];
     if (!c) return NULL;
     const DWORD fl = *(const DWORD*)(c + 0x44);
     const u8* mm = *(const u8* const*)(c + 8);
     if (!(fl & 0x200) || !(fl & 0x100) || *(const DWORD*)(c + 0x24) || c[0x41] || !mm) return NULL;  // instance, transformed, no native body, no clauses
     if (op == 0xEC && ((fl & 0x400) || (*(const unsigned short*)mm & 0x40))) return NULL;          // callvirt: non-virtual, reference type
+    if ((fl & 0x400) && g_jitInline < 2) return NULL;                                              // a value-type this: tier 2
+    if (!JitFind((DWORD)(uintptr_t)*(const unsigned short* const*)c)) return NULL;                 // compiled: the IL hash gate holds for the bytes inlined
     return c;
 }
 static bool JitTryInline(Em& e, const unsigned short* ip, DWORD op, const u8* callerRm) {
@@ -548,17 +559,17 @@ static bool JitTryInline(Em& e, const unsigned short* ip, DWORD op, const u8* ca
     const unsigned short* code = *(const unsigned short* const*)c;
     const int words = *(const unsigned short*)(c + 0x3A), n = c[0x40];
     const DWORD* argOff = *(const DWORD* const*)(c + 0x1C);
-    const bool value = c[0x44] != 1;
+    const bool value = c[0x44] != 1, vtm = (*(const DWORD*)(c + 0x44) & 0x400) != 0, tier2 = g_jitInline >= 2;
     // decode into base ops (superops expanded), original words where the callee is compiled
     unsigned short ops[24];
     const unsigned short* at[24];
     int no = 0;
     for (int i = 0; i < words;) {
         unsigned short w = JitOrigWord(code + i);
-        if (w == 0xE8 || w > 0x1C0 || w == 0x1A9 || w == 0x1AA) return g_jitInlineNo++, false;
+        if (w == 0xE8 || w > 0x1C0 || w == 0x1A9 || w == 0x1AA) return JitInlineNo(c, 0);
         unsigned short tmp[2] = {w, 0};
         int len = w <= 0x1A8 ? ((const u8*)(uintptr_t)OPLEN)[w] : JitLen(tmp);
-        if (len <= 0) return g_jitInlineNo++, false;
+        if (len <= 0) return JitInlineNo(c, 0);
         if (w >= 0x1AB) {
             const u8* d = (const u8*)(uintptr_t)(SUPERDESC + 0x48 * (w - 0x1AA));
             int m = *(const unsigned short*)(d + 4), p = i;
@@ -570,76 +581,93 @@ static bool JitTryInline(Em& e, const unsigned short* ip, DWORD op, const u8* ca
         } else if (no < 24)
             ops[no] = w, at[no++] = code + i;
         else
-            return g_jitInlineNo++, false;
+            return JitInlineNo(c, 0);
         i += len;
     }
     // emit into a scratch buffer first (no partial code on refusal)
     static u8 buf[512];
     Em b = {buf};
-    u8* slow[4];
+    u8* slow[20];
     int ns = 0;
     const int thisOff = -(n + 1) * 8;  // receiver slot relative to esi
     b.op(0x8B, EAX, ESI, thisOff);                                     // mov eax, this
     b.rr(0x85, EAX, EAX); slow[ns++] = b.jcc(0x84);                   // null: EA's path throws
-    b.b(0x83); b.b(0x3D); b.d(0x01220EC0); b.b(0); slow[ns++] = b.jcc(0x85);  // remoting class set: EA's path
+    b.b(0x80); b.b(0x3D); b.d(0x00E5637D); b.b(0x75); slow[ns++] = b.jcc(0x85);  // MonoPatcher ForceJIT active
+    if (!vtm) {  // EA's remoting check reads this->vtable->klass
+        b.op(0x8B, ECX, EAX, 0); b.rr(0x85, ECX, ECX); slow[ns++] = b.jcc(0x84);
+        b.op(0x8B, ECX, ECX, 0); b.b(0x3B); b.b(0x0D); b.d(0x01220EC0); slow[ns++] = b.jcc(0x84);
+    }
     const unsigned short w38 = *(const unsigned short*)(c + 0x38), w3E = *(const unsigned short*)(c + 0x3E);
-    if (value) {  // high dword of EA's return copy: callee eval slot 0, only if the frame fits in this chunk
+    if (value) {  // the frame must fit in this chunk; the high dword is read after the body
         b.op(0x8B, ECX, EBP, 8); b.op(0x8B, ECX, ECX, 0x13C);          // ecx = state->chunk
         b.rr(0x85, ECX, ECX); slow[ns++] = b.jcc(0x84);
         b.op(0x8B, EDX, ECX, 0); b.b(0x81); b.b(0xC2); b.d(w38);         // edx = top + frame size
         b.op(0x3B, EDX, ECX, 4); slow[ns++] = b.jcc(0x87);             // > end: another chunk
-        b.op(0x8B, EDX, ECX, 0); b.op(0x8B, EDX, EDX, w3E + 4);         // edx = [top + eval + 4]
-        b.op(0x89, EDX, ESI, thisOff + 4);
     }
     int sp = 0;              // compile-time stack depth; entries: ECX, EDX
     bool isThis[3] = {};     // entry holds `this`
     const int regs[2] = {ECX, EDX};
     int k = 0, ret = -1;
     for (; k < no && ops[k] >= 0 && g_opInfo[ops[k]].kind == K_STINARG; k++) {}
-    if (no - k > 12) return g_jitInlineNo++, false;
+    if (no - k > 12) return JitInlineNo(c, 0);
     for (; k < no; k++) {
         const JitOpInfo t = g_opInfo[ops[k]];
         const int w = t.width, u16 = at[k][1];
         int r = sp < 2 ? regs[sp] : -1, r0 = sp >= 2 ? regs[sp - 2] : -1, r1 = sp >= 1 ? regs[sp - 1] : -1;
         switch (t.kind) {
-        case K_LDTHIS: if (r < 0) return g_jitInlineNo++, false; b.rr(0x8B, EAX, r); isThis[sp++] = true; break;  // mov r, eax
+        case K_LDTHIS: if (r < 0) return JitInlineNo(c, ops[k < no ? k : no - 1]); b.rr(0x8B, EAX, r); isThis[sp++] = true; break;  // mov r, eax
         case K_LDARG: {
             int idx = -1;
             for (int a = 0; a < n; a++) if ((int)argOff[a] == u16) idx = a;
-            if (r < 0 || idx < 0 || w == 6) return g_jitInlineNo++, false;
+            if (r < 0 || idx < 0 || w == 6) return JitInlineNo(c, ops[k < no ? k : no - 1]);
             b.load(w, r, ESI, -(n - idx) * 8); isThis[sp++] = false; break;
         }
         case K_LDFLD:
-            if (sp < 1 || !isThis[sp - 1] || w == 6) return g_jitInlineNo++, false;
-            b.load(w, r1, EAX, u16); isThis[sp - 1] = false; break;
-        case K_LDC: if (r < 0) return g_jitInlineNo++, false; b.movRI(r, (DWORD)t.x); isThis[sp++] = false; break;
-        case K_LDCS: if (r < 0) return g_jitInlineNo++, false; b.movRI(r, (DWORD)(int)(short)u16); isThis[sp++] = false; break;
-        case K_LDCI4: if (r < 0) return g_jitInlineNo++, false; b.movRI(r, *(const DWORD*)(at[k] + 1)); isThis[sp++] = false; break;
-        case K_BIN: if (sp < 2) return g_jitInlineNo++, false; b.rr(t.x, r0, r1); sp--; isThis[sp - 1] = false; break;
-        case K_MUL: if (sp < 2) return g_jitInlineNo++, false; b.b(0x0F); b.b(0xAF); b.b(0xC0 | (r0 << 3) | r1); sp--; isThis[sp - 1] = false; break;
+            if (sp < 1 || w >= 6 || (!isThis[sp - 1] && !tier2)) return JitInlineNo(c, ops[k < no ? k : no - 1]);  // 6, 7: the 8-byte and x87 forms
+            if (isThis[sp - 1]) b.load(w, r1, EAX, u16);
+            else { b.rr(0x85, r1, r1); slow[ns++] = b.jcc(0x84); b.load(w, r1, r1, u16); }  // a null: EA's path, nothing written yet
+            isThis[sp - 1] = false; break;
+        case K_LDIND:  // EA does not check; a null leaves the fault to EA's path
+            if (sp < 1 || w >= 6 || !tier2) return JitInlineNo(c, ops[k < no ? k : no - 1]);
+            if (isThis[sp - 1]) b.load(w, r1, EAX, 0);
+            else { b.rr(0x85, r1, r1); slow[ns++] = b.jcc(0x84); b.load(w, r1, r1, 0); }
+            isThis[sp - 1] = false; break;
+        case K_LDLEN:  // array + 8; a null: EA's path throws
+            if (sp < 1 || isThis[sp - 1] || !tier2) return JitInlineNo(c, ops[k < no ? k : no - 1]);
+            b.rr(0x85, r1, r1); slow[ns++] = b.jcc(0x84); b.load(5, r1, r1, 8); break;
+        case K_LDC: if (r < 0) return JitInlineNo(c, ops[k < no ? k : no - 1]); b.movRI(r, (DWORD)t.x); isThis[sp++] = false; break;
+        case K_LDCS: if (r < 0) return JitInlineNo(c, ops[k < no ? k : no - 1]); b.movRI(r, (DWORD)(int)(short)u16); isThis[sp++] = false; break;
+        case K_LDCI4: if (r < 0) return JitInlineNo(c, ops[k < no ? k : no - 1]); b.movRI(r, *(const DWORD*)(at[k] + 1)); isThis[sp++] = false; break;
+        case K_BIN: if (sp < 2) return JitInlineNo(c, ops[k < no ? k : no - 1]); b.rr(t.x, r0, r1); sp--; isThis[sp - 1] = false; break;
+        case K_MUL: if (sp < 2) return JitInlineNo(c, ops[k < no ? k : no - 1]); b.b(0x0F); b.b(0xAF); b.b(0xC0 | (r0 << 3) | r1); sp--; isThis[sp - 1] = false; break;
         case K_CMP:
-            if (sp < 2) return g_jitInlineNo++, false;
+            if (sp < 2) return JitInlineNo(c, ops[k < no ? k : no - 1]);
             b.rr(0x39, r0, r1); b.b(0x0F); b.b(t.x); b.b(0xC0 | r0); b.b(0x0F); b.b(0xB6); b.b(0xC0 | (r0 << 3) | r0);
             sp--; isThis[sp - 1] = false; break;
         case K_CEQ0:
-            if (sp < 1) return g_jitInlineNo++, false;
+            if (sp < 1) return JitInlineNo(c, ops[k < no ? k : no - 1]);
             b.rr(0x85, r1, r1); b.b(0x0F); b.b(0x94); b.b(0xC0 | r1); b.b(0x0F); b.b(0xB6); b.b(0xC0 | (r1 << 3) | r1);
             isThis[sp - 1] = false; break;
-        case K_INC: case K_DEC: if (sp < 1) return g_jitInlineNo++, false; b.b(0x83); b.b((t.kind == K_INC ? 0xC0 : 0xE8) | r1); b.b(1); isThis[sp - 1] = false; break;
-        case K_UN: if (sp < 1) return g_jitInlineNo++, false; b.b(0xF7); b.b(0xC0 | (t.x << 3) | r1); isThis[sp - 1] = false; break;
+        case K_INC: case K_DEC: if (sp < 1) return JitInlineNo(c, ops[k < no ? k : no - 1]); b.b(0x83); b.b((t.kind == K_INC ? 0xC0 : 0xE8) | r1); b.b(1); isThis[sp - 1] = false; break;
+        case K_UN: if (sp < 1) return JitInlineNo(c, ops[k < no ? k : no - 1]); b.b(0xF7); b.b(0xC0 | (t.x << 3) | r1); isThis[sp - 1] = false; break;
         case K_CONV:
-            if (sp < 1 || t.x == 1 || t.x == 2) return g_jitInlineNo++, false;
+            if (sp < 1 || t.x == 1 || t.x == 2) return JitInlineNo(c, ops[k < no ? k : no - 1]);
             if (t.x >= 4) { static const u8 kx[4] = {0xBE, 0xB6, 0xBF, 0xB7}; b.b(0x0F); b.b(kx[t.x - 4]); b.b(0xC0 | (r1 << 3) | r1); }
             isThis[sp - 1] = false; break;
-        case K_POP: if (sp < 1) return g_jitInlineNo++, false; sp--; break;
+        case K_POP: if (sp < 1) return JitInlineNo(c, ops[k < no ? k : no - 1]); sp--; break;
         case K_RET: ret = k; break;
-        default: return g_jitInlineNo++, false;
+        default: return JitInlineNo(c, ops[k < no ? k : no - 1]);
         }
         if (ret >= 0) break;
     }
     const char* rn = ret >= 0 ? ((const char* const*)(uintptr_t)0x11949E0)[ops[ret]] : "";
-    if (ret != no - 1 || (value ? strcmp(rn, "ret") || sp != 1 : strcmp(rn, "ret.void") || sp != 0)) return g_jitInlineNo++, false;
-    if (value) b.op(0x89, regs[0], ESI, thisOff);                      // result low dword into the receiver slot
+    if (ret != no - 1 || (value ? strcmp(rn, "ret") || sp != 1 : strcmp(rn, "ret.void") || sp != 0)) return JitInlineNo(c, ops[k < no ? k : no - 1]);
+    if (value) {  // no test from here on. High dword of EA's return copy: callee eval slot 0; then the low dword
+        b.op(0x8B, EAX, EBP, 8); b.op(0x8B, EAX, EAX, 0x13C); b.op(0x8B, EAX, EAX, 0); b.op(0x8B, EAX, EAX, w3E + 4);
+        b.op(0x89, EAX, ESI, thisOff + 4);
+        b.op(0x89, regs[0], ESI, thisOff);
+    }
+    if (g_jitCountOn) b.incAbs(&g_jitInlineHits);
     const int dsp = thisOff + (value ? 8 : 0);
     if (dsp) { b.b(0x81); b.b(dsp > 0 ? 0xC6 : 0xEE); b.d((DWORD)(dsp > 0 ? dsp : -dsp)); }
     // copy into the method's code: inline body, jmp over the out-of-line call (the normal call path from the same state)
@@ -654,6 +682,7 @@ static bool JitTryInline(Em& e, const unsigned short* ip, DWORD op, const u8* ca
     g_jitSiteSlow = 0;
     Fix(skip, e.p);
     g_jitInlined++;
+    { char nm[256]; Log("jitinline %s\n", JitMethodName(c, nm, sizeof(nm))); }
     return true;
 }
 // con.callvirt (0xED, round 10 C1 leftovers): EA's callvirt handler 0xE549EB serves both and reads the constrained class
@@ -1218,7 +1247,7 @@ static void JitCompiled(u8* rm) {
                 if (op == 0xEA && g_jitC5 && !g_jitLazyPass) {
                     if (const DWORD fn = JitIcallFn(ip, rm)) { exitRel[0] = EmitIcall(e, fn); break; }
                 }
-                if ((op == 0xEA || op == 0xEC) && g_jitInline && posReal[k] && JitTryInline(e, ip, op, rm)) { nat++; continue; }
+                if ((op == 0xEA || op == 0xEC || (op == 0xEB && g_jitInline >= 2)) && g_jitInline && posReal[k] && JitTryInline(e, ip, op, rm)) { nat++; continue; }
                 if ((op == 0xEA || op == 0xEB || op == 0xEC || op == 0xED) && g_jitLazy && posReal[k] && EmitLazyCall(e, ip, op, rm)) { nat++; continue; }
                 EmitExit(e, ip, op, t.kind == K_RET);
                 ex++;
@@ -1823,7 +1852,7 @@ static void JitStats() {
         g_jitEntN, (unsigned)(sizeof(JitEnt) * (JIT_TAB_N + 4096) / 1024), g_jitPosN);
     Log("jit: satb barrier: %ld compiled heap stores logged in spans, %ld worker entries sent back to the interpreter\n", g_jitSatbStores, g_jitSatbBails);
     Log("jit verify: free cells left out %ld\n", g_jvFreeCells);
-    if (g_jitInline) Log("jit: inlined call sites %ld, sites refused by the inliner %ld\n", g_jitInlined, g_jitInlineNo);
+    if (g_jitInline) Log("jit: inlined call sites %ld, sites refused by the inliner %ld, fast paths run %ld (count mode)\n", g_jitInlined, g_jitInlineNo, g_jitInlineHits);
     if (g_jitLazy) {
         int gf = 0;
         for (int i = 0; i < g_jitGuardN; i++) gf += g_jitGuard[i].entry != NULL;
@@ -2192,7 +2221,7 @@ static bool InstallJit() {
         g_jitExitAll = GetEnvironmentVariableA("MONOHOST_JITEXITALL", x, sizeof(x)) && x[0] == '1';
         g_jitCountOn = GetEnvironmentVariableA("MONOHOST_JITCOUNT", x, sizeof(x)) && x[0] == '1';
         if (g_jitCountOn) g_jitSite = (JitSite*)calloc(65536, sizeof(JitSite));
-        g_jitInline = GetEnvironmentVariableA("MONOHOST_JITINLINE", x, sizeof(x)) && x[0] == '1';
+        g_jitInline = GetEnvironmentVariableA("MONOHOST_JITINLINE", x, sizeof(x)) ? atoi(x) : 0;
         g_jitLazy = GetEnvironmentVariableA("MONOHOST_JITLAZY", x, sizeof(x)) && x[0] == '1';
         g_jitDumpCode = GetEnvironmentVariableA("MONOHOST_JITDUMPCODE", x, sizeof(x)) && x[0] == '1';
         g_jitVerifyOn = g_jitMode == 3 ? 1 : g_jitCountOn ? 2 : 0;

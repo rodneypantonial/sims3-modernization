@@ -3,7 +3,7 @@
 // leave is the state an exit hands the interpreter (edi = ip, eax = op, esi, arena). The verify test adds a one-opcode
 // interpreter (JitTestLdc) for pass 2. Not covered: EA's real opcode numbers and handlers (the monohost corpus has those).
 
-enum { JT_LDC2 = 1, JT_LDC3, JT_ADD, JT_STLOC, JT_LDLOC, JT_RET, JT_BRS, JT_BRTRUE, JT_LDFLD, JT_STFLD, JT_LDELEM, JT_LDFLDR4, JT_LDLOCVT, JT_LDCS, JT_MYSTERY, JT_INITOBJ, JT_ISINST, JT_SHRUN8, JT_LDCR4, JT_LDCR8, JT_LDLOCR4, JT_LDLOCR8, JT_STLOCR4, JT_STLOCR8, JT_CEQR8, JT_BLTR8S, JT_LEAVES = 0x9C, JT_SWITCH = 0xE8 };
+enum { JT_LDC2 = 1, JT_LDC3, JT_ADD, JT_STLOC, JT_LDLOC, JT_RET, JT_BRS, JT_BRTRUE, JT_LDFLD, JT_STFLD, JT_LDELEM, JT_LDFLDR4, JT_LDLOCVT, JT_LDCS, JT_MYSTERY, JT_INITOBJ, JT_ISINST, JT_SHRUN8, JT_LDCR4, JT_LDCR8, JT_LDLOCR4, JT_LDLOCR8, JT_STLOCR4, JT_STLOCR8, JT_CEQR8, JT_BLTR8S, JT_LDTHIS, JT_LDIND, JT_LDLEN, JT_LEAVES = 0x9C, JT_SWITCH = 0xE8 };
 static const char* g_jtNames[0x1A9];
 static BYTE g_jtLen[0x1C1];
 static DWORD g_jtTable[0x1C1];
@@ -132,6 +132,84 @@ static void JtMake(JtMeth& m, unsigned short* code, int words, DWORD flags, cons
     *(WORD*)(m.rm + 0x38) = 256, *(WORD*)(m.rm + 0x34) = 64, *(WORD*)(m.rm + 0x36) = 8, *(WORD*)(m.rm + 0x3E) = 32;
     if (loc) *(WORD*)(m.rm + 0x3C) = (WORD)loc;
     assert(JitCompile(m.rm) == NULL);
+}
+
+// [MonoJit] Inline (docs/537 §9): a getter's body runs at the call site; every test leaves EA's call with the eval stack as it was
+static void TestMonoJitInline() {
+    Ts3nCounters& C = ts3native_counters;
+    const LONG in0 = C.jitInlined, calls0 = C.jitLazyCalls;
+    const bool lazy0 = g_jitLazy;
+    g_jitMode = 1, g_jitVerifyOn = 0, g_jitLazy = false, g_jitInline = 1;
+    g_jitForceJit = &g_jtForceByte, g_jitProxyClassP = (const void* const*)&g_jtProxy;
+    g_jtLen[0xEA] = 2, g_jtLen[0xEB] = 3, g_jtLen[0xEC] = 4;
+    static BYTE klassA[8], klassP[8];
+    static DWORD vtA[1], vtP[1], arr[3], inner[3], obj[4], objP[4];
+    vtA[0] = (DWORD)(uintptr_t)klassA, vtP[0] = (DWORD)(uintptr_t)klassP, g_jtProxy = klassP;
+    obj[0] = (DWORD)(uintptr_t)vtA, obj[1] = (DWORD)(uintptr_t)inner, obj[2] = 77, objP[0] = (DWORD)(uintptr_t)vtP;
+    inner[2] = 88, arr[2] = 6;
+    static unsigned short t1[] = {JT_LDTHIS, JT_LDFLD, 8, JT_RET}, t2[] = {JT_LDTHIS, JT_LDFLD, 4, JT_LDFLD, 8, JT_RET};
+    static unsigned short t3[] = {JT_LDTHIS, JT_LDIND, JT_RET}, t4[] = {JT_LDTHIS, JT_LDFLD, 4, JT_LDLEN, JT_RET};
+    static JtMeth m1, m2, m3, m4, c1, c2, c3, c4, cc3;
+    JtMake(m1, t1, 4, 0x200), JtMake(m2, t2, 6, 0x200), JtMake(m3, t3, 3, 0x600), JtMake(m4, t4, 5, 0x200);
+    static DWORD i1[1], i2[1], i3[2], i4[1];
+    i1[0] = (DWORD)(uintptr_t)m1.rm, i2[0] = (DWORD)(uintptr_t)m2.rm, i3[0] = (DWORD)(uintptr_t)m3.rm, i4[0] = (DWORD)(uintptr_t)m4.rm;
+    const auto site = [&](JtMeth& m, unsigned short* f, int words, const DWORD* items) { JtMake(m, f, words, 0, items); };
+    static unsigned short f1[] = {0xEA, 0, JT_RET}, f2[] = {0xEA, 0, JT_RET}, f3[] = {0xEA, 0, JT_RET}, f4[] = {0xEA, 0, JT_RET}, f5[] = {0xEB, 1, 0, JT_RET};
+    site(c1, f1, 3, i1);
+    assert(C.jitInlined == in0 + 1);
+    const LONG no0 = C.jitInlineNo;
+    site(c2, f2, 3, i2);  // tier 1: ldfld on this only
+    assert(C.jitInlined == in0 + 1 && C.jitInlineNo == no0 + 1);
+    site(c3, f3, 3, i3);  // tier 1: no value-type this
+    assert(C.jitInlined == in0 + 1);
+    const auto run = [&](const unsigned short* f, DWORD self) {
+        JtLazyFrame();
+        g_jtChunkWords[(32 + 4) / 4] = 0x11223344;      // the callee's eval slot 0: the high dword EA's return copy carries
+        g_jtArena[0] = self, g_jtArena[1] = 0xAAAAAAAA;
+        JtLazyGo(f, 2);
+    };
+    run(f1, (DWORD)(uintptr_t)obj);
+    assert(g_jtEax == JT_RET && g_jtEdi == (DWORD)(uintptr_t)(f1 + 2) && g_jtArena[0] == 77 && g_jtArena[1] == 0x11223344 && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2));
+    assert(C.jitLazyCalls == calls0 && !*(DWORD*)(g_jtState + 0x140));
+    run(f1, 0);
+    assert(g_jtEax == 0xEA && g_jtEdi == (DWORD)(uintptr_t)f1 && g_jtArena[1] == 0xAAAAAAAA && !g_jtArena[0] && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2));
+    run(f1, (DWORD)(uintptr_t)objP);
+    assert(g_jtEax == 0xEA && g_jtArena[1] == 0xAAAAAAAA);  // the remoting class
+    g_jtForceByte = 0x74;
+    run(f1, (DWORD)(uintptr_t)obj);
+    assert(g_jtEax == 0xEA && g_jtArena[1] == 0xAAAAAAAA);
+    g_jtForceByte = 0x75;
+    JtLazyFrame();
+    g_jtChunk[1] = g_jtChunk[0] + 16;  // no room for the callee's frame
+    g_jtArena[0] = (DWORD)(uintptr_t)obj, g_jtArena[1] = 0xAAAAAAAA;
+    JtLazyGo(f1, 2);
+    assert(g_jtEax == 0xEA && g_jtArena[1] == 0xAAAAAAAA);
+
+    // tier 2: a field of a field, a null inner base leaves before any write; ldind on a value-type this; ldlen; con.call
+    g_jitInline = 2;
+    static unsigned short f2b[] = {0xEA, 0, JT_RET}, f3b[] = {0xEA, 0, JT_RET};
+    static JtMeth c2b, c3b;
+    site(c2b, f2b, 3, i2), site(c3b, f3b, 3, i3), site(c4, f4, 3, i4);
+    i3[1] = i3[0];
+    site(cc3, f5, 4, i3);
+    assert(C.jitInlined == in0 + 5);
+    run(f2b, (DWORD)(uintptr_t)obj);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 88 && g_jtArena[1] == 0x11223344);
+    obj[1] = 0;
+    run(f2b, (DWORD)(uintptr_t)obj);
+    assert(g_jtEax == 0xEA && g_jtEdi == (DWORD)(uintptr_t)f2b && g_jtArena[0] == (DWORD)(uintptr_t)obj && g_jtArena[1] == 0xAAAAAAAA);
+    obj[1] = (DWORD)(uintptr_t)inner;
+    static DWORD val = 1234;
+    run(f3b, (DWORD)(uintptr_t)&val);  // a byref: no vtable to read
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 1234);
+    run(f5, (DWORD)(uintptr_t)&val);
+    assert(g_jtEax == JT_RET && g_jtEdi == (DWORD)(uintptr_t)(f5 + 3) && g_jtArena[0] == 1234);
+    obj[1] = (DWORD)(uintptr_t)arr;
+    run(f4, (DWORD)(uintptr_t)obj);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 6);
+    g_jitInline = 0, g_jitLazy = lazy0;
+    C.jitInlined = C.jitInlineNo = 0;
+    g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D), g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);
 }
 
 static void TestMonoJitDirect() {
@@ -345,7 +423,8 @@ static void TestMonoJit() {
         {JT_LDLOC, "ldloc.i4", 2}, {JT_RET, "ret", 1}, {JT_BRS, "br.s", 2}, {JT_BRTRUE, "brtrue.i4.s", 2}, {JT_LDFLD, "ldfld.i4", 2}, {JT_STFLD, "stfld.i4", 2},
         {JT_LDELEM, "ldelem.i4", 1}, {JT_LDFLDR4, "ldfld.r4", 2}, {JT_LDLOCVT, "ldloc.vt", 4}, {JT_LDCS, "ldc.i4.s", 2}, {JT_MYSTERY, "mystery", 1}, {JT_LEAVES, "leave.s", 2}, {JT_SWITCH, "switch", 3},
         {JT_INITOBJ, "initobj", 3}, {JT_ISINST, "isinst", 2}, {JT_SHRUN8, "shr.un.i8", 1}, {JT_LDCR4, "ldc.r4", 3}, {JT_LDCR8, "ldc.r8", 5},
-        {JT_LDLOCR4, "ldloc.r4", 2}, {JT_LDLOCR8, "ldloc.r8", 2}, {JT_STLOCR4, "stloc.r4", 2}, {JT_STLOCR8, "stloc.r8", 2}, {JT_CEQR8, "ceq.r8", 1}, {JT_BLTR8S, "blt.r8.s", 2}};
+        {JT_LDLOCR4, "ldloc.r4", 2}, {JT_LDLOCR8, "ldloc.r8", 2}, {JT_STLOCR4, "stloc.r4", 2}, {JT_STLOCR8, "stloc.r8", 2}, {JT_CEQR8, "ceq.r8", 1}, {JT_BLTR8S, "blt.r8.s", 2},
+        {JT_LDTHIS, "ldthis", 1}, {JT_LDIND, "ldind.i4", 1}, {JT_LDLEN, "ldlen", 1}};
     for (const auto& o : kOps) g_jtNames[o.op] = o.name, g_jtLen[o.op] = (BYTE)o.len;
     g_jitTableP = g_jtTable, g_jitOpNames = g_jtNames, g_jitOpLen = g_jtLen, g_jitMemcpy = (DWORD)(uintptr_t)JtMemcpy;
     g_jitMemset = (DWORD)(uintptr_t)JtMemset, g_jitAullshr = (DWORD)(uintptr_t)JtAullshr, g_jitIfaceOff = (DWORD)(uintptr_t)JtIfaceOff;
@@ -368,11 +447,11 @@ static void TestMonoJit() {
         assert(!cold[0] && !cold[1] && cold[2] && cold[3] && cold[4] && !cold[5] && !cold[6]);
         g_jtNames[0x190] = g_jtNames[0x191] = g_jtNames[0x192] = NULL;
     }
-    assert(JitTemplates(255) == 15);  // every row above but "mystery" and leave.s
+    assert(JitTemplates(255) == 18);  // every row above but "mystery" and leave.s
     memset(g_opInfo, 0, sizeof(g_opInfo));
-    assert(JitTemplates(255 & ~1) == 14 && g_opInfo[JT_LDFLDR4].kind == K_EXIT);  // Groups: group 1 left out
+    assert(JitTemplates(255 & ~1) == 17 && g_opInfo[JT_LDFLDR4].kind == K_EXIT);  // Groups: group 1 left out
     memset(g_opInfo, 0, sizeof(g_opInfo));
-    assert(JitTemplates(511) == 26);  // Groups bit 256: the nine C5 rows above and two float compares
+    assert(JitTemplates(511) == 29);  // Groups bit 256: the nine C5 rows above and two float compares
     assert(g_opInfo[JT_RET].kind == K_RET && g_opInfo[JT_MYSTERY].kind == K_EXIT);
     assert(JitAlloc());
     InitializeCriticalSection(&g_jitCs);
@@ -718,6 +797,7 @@ static void TestMonoJit() {
     assert(q[0] == JT_LDC2 && a[0] == JIT_OP);  // a dead method stays off across the runtime byte
     g_jtTable[JT_LDC2] = (DWORD)(uintptr_t)JitTestStop;
 
+    TestMonoJitInline();
     TestMonoJitDirect();
 
     // the region: code pages are not writable once a method is done

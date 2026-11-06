@@ -102,6 +102,30 @@ Both gates below hold for host and game; the code is a copy, as with the rest of
 
 **Check** [host, feature/monojit-all]: corpus 206 cases, 0 differ, 0 unstable, lazy frames on and off; per-call verify ok 33,593 and 33,528, mismatch 0, abandoned 1,562 and 1,553. ts3native selftest ok. `M5-concurrent-noalloc` and `M5-n2m-private` fell to 26-29 main passes under `MONOHOST_JIT=verify MONOHOST_JITLAZY=1` from 421 (`jit=on`: 404, wrong results 0 every time): verify snapshots each call of a method the workload now calls a lot, so their bar is 4 per round under verify. `GM4-sweep` fails in every run of this tree, base included, with 3 overriding types, before any change of this lane (game-copy sweep, not the compiler; not checked on plain master). Ledger §436.
 
+## 9. S4: inlining (2026-11-06, ts3native 0.36.172, off by default)
+
+`[MonoJit] Inline=0|1|2`, host `MONOHOST_JITINLINE`. The host's inliner of docs/207 §8 is ported, the game's copy is the same text. Off with `Inline=0`; no opcode, table or list change.
+
+**Tier 1 was dead code.** The host tested `cmp [transparent_proxy_class], 0; jne slow`: that class is always set, so every inlined site took its slow path, and all earlier "corpus clean with the inliner" results said nothing about the inline body [verified: 0x01220EC0 holds the class, `EmitLazyCall` compares it with the receiver's class]. The test is now the receiver's class against it, as EA's call path does. A count run shows the fast paths run: 158,368 on the corpus.
+
+**Also fixed.** `ldfld.r4` has width 7, added after the inliner, and only 6 was refused: such a getter would have returned raw float bits. Refused now. Mint inlines plain `ldthis; ldfld; ret` getters itself at transform, so these never reach the inliner [inferred: `JitIN.V` and `F` appear in neither log row].
+
+**The site.** All tests run before any write, so each leaves EA's call path from the same state: `this` null, remoting class, ForceJIT (`0xE5637D`, as lazy sites), frame does not fit the arena chunk, and at tier 2 a null base. The high dword of EA's return copy is read after the body now. The callee must be compiled: its IL passed the hash gate, so a game update or a mod's replacement cannot be inlined. `JitPreTransform` runs for `Inline` too, so a listed callee compiles before its caller.
+
+**Tier 2.** `ldfld` on any base, `ldind`, `ldlen`, a value-type `this` (`call`, `con.call`). No store, no branch, no call, nothing 8 bytes wide, up to 12 instructions. A body with a store stays a call: `Dictionary.set_Count`.
+
+| Host corpus, 207 cases | Sites inlined | Refused | Corpus differ | Per-call mismatch |
+|---|---:|---:|---:|---:|
+| `Inline=0`, lazy off | 0 | 0 | 0 | 0 |
+| `Inline=1`, lazy off | 3 | 241 | 0 | 0 |
+| `Inline=2`, lazy off | 51 | 245 | 0 | 0 |
+| `Inline=1`, lazy on | 3 | 384 | 0 | 0 (corpus), 1 `kept -1` in the bench, §11 |
+| `Inline=2`, lazy on | 87 | 384 | 0 | 0 |
+
+[measured, host] A lazy pass counts a site twice. New corpus case `JitKIN.Run`: tiny getters, a null at each base, value-type `this`, a hiding method. Selftest `TestMonoJitInline`: value and high dword, null, remoting class, ForceJIT, no room, null inner base, tier 1 refusals, `ldind`, `ldlen`, `con.call`.
+
+**Coverage in the game:** `List.get_Capacity`, `Int32.Equals`, `Int32.GetHashCode` are listed and inline; the 19 accessors of docs/207 §9 mostly call out, branch or store, and their corpus rows stay as they are. Most refusals are size: `GetPrev`, `GetSlot`, `DoHash`, `GrowIfNeeded`. The gain is small unless the list gets more tiny callees. No game run yet. Counters v911: `jitInlined`, `jitInlineNo`.
+
 ## 11. The verifier's `kept -1` mismatches (2026-11-06)
 
 F4's host loop (`tools/monohost-stress.ts --arms jit,subjit --bench 300`, docs/139 §4.4, I-430-7) found rare `jit verify MISMATCH` lines with `kept -1`: 11 lines in 8 runs, 10 of them this shape, stock included. The corpus runs of this lane showed none, then one run of §9 did.

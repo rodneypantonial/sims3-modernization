@@ -410,6 +410,69 @@ const KC5 = `
 // Each leaf has a branch so mint's transform does not inline it; Arr / Set / Deref fault inside the leaf (frame written at
 // the exit, then EA's handler throws).
 const KL = `
+    public class JitIN
+    {
+        public int v; public byte b; public short h; public float f; public long w; public double d; public JitIN next; public int[] a; public string t;
+        public int V() { return v; }
+        public int VB() { return b; }
+        public int VH() { return h; }
+        public float F() { return f; }
+        public long W() { return w; }
+        public double D() { return d; }
+        public JitIN Next() { return next; }
+        public int NextV() { return next.v; }
+        public int Next2V() { return next.next.v; }
+        public int ALen() { return a.Length; }
+        public int Add3(int x) { return v + x + 3; }
+        public bool Eq(int x) { return v == x; }
+        public int Not() { return ~v; }
+        public void Nop() { }
+    }
+    public struct JitINS
+    {
+        public int X; public byte B; public JitIN R;
+        public int GetX() { return X; }
+        public int GetB() { return B; }
+        public int RV() { return R.v; }
+        public int XP(int k) { return X + k; }
+    }
+    public class JitIND : JitIN { public int o; public new int V() { return o; } }
+    public static class JitKIN
+    {
+        public static long Run(int n)
+        {
+            JitIN a = new JitIN(), b = new JitIN(), c = new JitIN(), nul = null;
+            a.v = 3; a.b = 200; a.h = -5; a.f = 1.5f; a.w = 0x1122334455667788L; a.d = -2.5; a.next = b; a.a = new int[7]; b.v = 11; b.next = c; c.v = 13;
+            JitIND dd = new JitIND(); dd.v = 1; dd.o = 2; dd.next = a;
+            JitINS st = new JitINS(); st.X = 9; st.B = 250; st.R = b;
+            JitINS sn = new JitINS(); sn.X = -1;
+            long r = 0;
+            for (int i = 0; i < n; i++)
+            {
+                r += Hot((i & 1) == 0 ? a : dd, a, b, dd, ref st, i);
+                try { r += N1(nul); } catch (NullReferenceException) { r += 1; }
+                try { N2(nul); r += 100; } catch (NullReferenceException) { r += 2; }
+                try { r += N3(b); } catch (NullReferenceException) { r += 3; }
+                try { r += N4(c); } catch (NullReferenceException) { r += 5; }
+                try { r += N5(b); } catch (NullReferenceException) { r += 7; }
+                try { r += N6(ref sn); } catch (NullReferenceException) { r += 11; }
+            }
+            return r;
+        }
+        static long Hot(JitIN p, JitIN a, JitIN b, JitIND dd, ref JitINS st, int i)
+        {
+            long r = p.V() + p.VB() + p.VH() + (long)p.F() + p.W() + (long)p.D() + p.NextV() + p.Add3(i) + (p.Eq(i) ? 1 : 0) + p.Not() + dd.V();
+            p.Nop();
+            r += a.Next2V() + a.ALen() + (p.Next() == b ? 1 : 0);
+            return r + st.GetX() + st.GetB() + st.RV() + st.XP(i);
+        }
+        static int N1(JitIN p) { return p.V() + 1; }
+        static void N2(JitIN p) { p.Nop(); }
+        static int N3(JitIN p) { return p.Next2V() + 1; }
+        static int N4(JitIN p) { return p.NextV() + 1; }
+        static int N5(JitIN p) { return p.ALen() + 1; }
+        static int N6(ref JitINS p) { return p.RV() + 1; }
+    }
     public class JitKL
     {
         public int v; public long w; public JitKL next;
@@ -707,6 +770,7 @@ const LAZY_CASES: Case[] = [
   { name: 'JitKI.Is / IsGen / Eq (isinst: null, class depths, interfaces, arrays, remoting, generic T, the isinst superops of Equals)', body: `${T('JitKI.Is(1)')} ${T('JitKI.Is(2)')} ${T('JitKI.IsGen(1)')} ${T('JitKI.Eq(60)')}` },
   { name: 'JitKI.Shr (shr.un.i8 at shifts past the width, negative shifts, UInt64.GetHashCode)', body: T('JitKI.Shr(40)') },
   { name: 'JitKI.Types / Enums (direct internal_from_handle and Enum.get_value, boxed enums of three widths)', body: `${T('JitKI.Types(40)')} ${T('JitKI.Enums(40)')}` },
+  { name: 'JitKIN.Run (docs/537 §9: tiny getters inlined, a null at each base, a value-type this, a hiding method, r4 and r8 forms refused)', body: T('JitKIN.Run(40)') },
   { name: 'JitKI.Cold (docs/537 §8: VerifyState\'s cold throw block through a lazy MoveNext, the frame written at the exit)', body: T('JitKI.Cold(24)') },
   { name: 'JitKI.Vec (Vector3 constructors from three floats, a Vector3, a Vector2)', body: T('JitKI.Vec(40)') },
 ];
@@ -846,7 +910,7 @@ ${cs.map((k, i) => `                case ${i}: // ${k.name}
 export function jitList(src: string): string {
   const m = /kJitList\[\] = \{([\s\S]*?)\};/.exec(src);
   if (!m) throw new Error('kJitList not found in monohost-jit.cpp');
-  return [...m[1].replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]+)"/g)].map(x => x[1]).concat('JitK.*', 'JitKO.*', 'JitKL.*', 'JitKLPt.*', 'JitKV.*', 'JitKV2.*', 'JitKV3.*', 'JitKX.*', 'JitKT.*', 'JitKTF.*', 'JitKCV.*', 'JitKI.*', 'JitC5A.*', 'JitRKey.*', 'JitRKey2.*', 'JitTPt.*', 'JitTBig.*', ...ACCESSORS.map(a => a[3])).join(',');
+  return [...m[1].replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]+)"/g)].map(x => x[1]).concat('JitK.*', 'JitKO.*', 'JitKL.*', 'JitKLPt.*', 'JitKV.*', 'JitKV2.*', 'JitKV3.*', 'JitKX.*', 'JitKT.*', 'JitKTF.*', 'JitKCV.*', 'JitKI.*', 'JitKIN.*', 'JitIN.*', 'JitINS.*', 'JitIND.*', 'JitC5A.*', 'JitRKey.*', 'JitRKey2.*', 'JitTPt.*', 'JitTBig.*', ...ACCESSORS.map(a => a[3])).join(',');
 }
 
 // ---- report ----
@@ -914,7 +978,7 @@ function selfCheck() {
   try { disk = readFileSync(OUT, 'utf8'); } catch { /* missing = stale */ }
   ok(disk.replace(/\r\n/g, '\n') === g.replace(/\r\n/g, '\n'), 'native/monohost/JitCorpus.cs is up to date (node tools/jit-corpus.ts --write)');
   const src = 'static const char* const kJitList[] = {\n    // c\n    "A.B", "C`2.D",\n    "E.F",\n};';
-  ok(jitList(src) === 'A.B,C`2.D,E.F,JitK.*,JitKO.*,JitKL.*,JitKLPt.*,JitKV.*,JitKV2.*,JitKV3.*,JitKX.*,JitKT.*,JitKTF.*,JitKCV.*,JitKI.*,JitC5A.*,JitRKey.*,JitRKey2.*,JitTPt.*,JitTBig.*,' + ACCESSORS.map(a => a[3]).join(','), 'kJitList parse');
+  ok(jitList(src) === 'A.B,C`2.D,E.F,JitK.*,JitKO.*,JitKL.*,JitKLPt.*,JitKV.*,JitKV2.*,JitKV3.*,JitKX.*,JitKT.*,JitKTF.*,JitKCV.*,JitKI.*,JitKIN.*,JitIN.*,JitINS.*,JitIND.*,JitC5A.*,JitRKey.*,JitRKey2.*,JitTPt.*,JitTBig.*,' + ACCESSORS.map(a => a[3]).join(','), 'kJitList parse');
   ok(new Set(ACCESSORS.map(a => a[1])).size === ACCESSORS.length && ACCESSORS.every(a => /^\w+Case$/.test(a[1]) && a[2] > 0), 'accessor table');
   const log = 'jit corpus MISMATCH case 1: compiled 0000002A interpreted 0000002B\njit corpus trail case 1 compiled: DivideByZeroException at X | \njit corpus UNSTABLE case 2: interpreted 1 then 2\n'
     + 'jit corpus: 3 cases, 1 differ, 1 unstable; per-call verify during the corpus: ok 5, MISMATCH 0, abandoned (exception) 2\n';

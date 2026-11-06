@@ -612,6 +612,165 @@ static void EmitLazyRet(Em& e, const unsigned short* ip, DWORD op, const u8* rm,
     EmitExit(e, ip, op, true);
 }
 
+// ---- inlining of tiny leaf instance methods at compiled call / callvirt sites (docs/207 §8, docs/537 §9) ----
+// Callee: transformed, compiled (so its IL passed the hash gate), instance, no EA native body, no clauses, body = stinarg*
+// then at most 12 of ldthis / ldarg (32-bit) / ldfld (32-bit, on this) / ldc / 32-bit ALU, compares, inc/dec/neg/not,
+// narrow conv, pop, then one ret (value) or ret.void, no branch, call, store, static. callvirt only for a non-virtual
+// declared method of a reference type. Tier 2 adds ldfld on any base and ldind (a null base takes the normal call path),
+// and a value-type this (call, con.call: the slot holds a byref). Inline code: every test runs before any write, so any
+// of them leaves the normal call path from the same state: this null or the remoting class (EA throws or goes through the
+// proxy), ForceJIT, a null base; the callee frame must fit in the current arena chunk (else EA's path takes another chunk,
+// whose stale bytes the 8-byte return copy would carry): the result slot gets the low dword computed here and the high
+// dword EA's return copies from the callee's eval slot 0 (top + eval offset + 4), so the caller's eval stack is bit-equal
+// to EA's call.
+static int g_jitInline;  // [MonoJit] Inline=1|2
+static bool JitInlineNo() { ts3native_counters.jitInlineNo++; return false; }
+static unsigned short JitOrigWord(const unsigned short* p) {
+    if (*p != JIT_OP) return *p;
+    const JitEnt* en = JitFind((DWORD)(uintptr_t)p);
+    return en ? (unsigned short)en->orig : 0xFFFF;
+}
+static const u8* JitInlineCallee(const unsigned short* ip, DWORD op, const u8* callerRm) {
+    const DWORD* items = *(const DWORD* const*)(callerRm + 0x14);
+    const u8* c = (const u8*)(uintptr_t)items[op == 0xEA ? ip[1] : op == 0xEB ? ip[2] : ip[3]];
+    if (!c) return NULL;
+    const DWORD fl = *(const DWORD*)(c + 0x44);
+    const u8* mm = *(const u8* const*)(c + 8);
+    if (!(fl & 0x200) || !(fl & 0x100) || *(const DWORD*)(c + 0x24) || c[0x41] || !mm) return NULL;  // instance, transformed, no native body, no clauses
+    if (op == 0xEC && ((fl & 0x400) || (*(const unsigned short*)mm & 0x40))) return NULL;          // callvirt: non-virtual, reference type
+    if ((fl & 0x400) && g_jitInline < 2) return NULL;                                              // a value-type this: tier 2
+    if (!JitFind((DWORD)(uintptr_t)*(const unsigned short* const*)c)) return NULL;                 // compiled: the IL hash gate holds for the bytes inlined
+    return c;
+}
+static bool JitTryInline(Em& e, const unsigned short* ip, DWORD op, const u8* callerRm) {
+    const u8* c = JitInlineCallee(ip, op, callerRm);
+    if (!c) return false;
+    const unsigned short* code = *(const unsigned short* const*)c;
+    const int words = *(const unsigned short*)(c + 0x3A), n = c[0x40];
+    const DWORD* argOff = *(const DWORD* const*)(c + 0x1C);
+    const bool value = c[0x44] != 1, vtm = (*(const DWORD*)(c + 0x44) & 0x400) != 0, tier2 = g_jitInline >= 2;
+    // decode into base ops (superops expanded), original words where the callee is compiled
+    unsigned short ops[24];
+    const unsigned short* at[24];
+    int no = 0;
+    for (int i = 0; i < words;) {
+        unsigned short w = JitOrigWord(code + i);
+        if (w == 0xE8 || w > 0x1C0 || w == 0x1A9 || w == 0x1AA) return JitInlineNo();
+        unsigned short tmp[2] = {w, 0};
+        int len = w <= 0x1A8 ? g_jitOpLen[w] : JitLen(tmp);
+        if (len <= 0) return JitInlineNo();
+        if (w >= 0x1AB) {
+            const u8* d = g_jitSuper + 0x48 * (w - 0x1AA);
+            int m = *(const unsigned short*)(d + 4), p = i;
+            for (int k = 0; k < m && no < 24; k++) {
+                unsigned short b = ((const unsigned short*)(d + 6))[k];
+                ops[no] = b, at[no++] = code + p;
+                p += g_jitOpLen[b];
+            }
+        } else if (no < 24)
+            ops[no] = w, at[no++] = code + i;
+        else
+            return JitInlineNo();
+        i += len;
+    }
+    // emit into a scratch buffer first (no partial code on refusal)
+    static u8 buf[512];
+    Em b = {buf};
+    u8* slow[20];
+    int ns = 0;
+    const int thisOff = -(n + 1) * 8;  // receiver slot relative to esi
+    b.op(0x8B, EAX, ESI, thisOff);                                     // mov eax, this
+    b.rr(0x85, EAX, EAX); slow[ns++] = b.jcc(0x84);                   // null: EA's path throws
+    b.b(0x80); b.b(0x3D); b.d((DWORD)(uintptr_t)g_jitForceJit); b.b(0x75); slow[ns++] = b.jcc(0x85);  // MonoPatcher ForceJIT active
+    if (!vtm) {  // EA's remoting check reads this->vtable->klass
+        b.op(0x8B, ECX, EAX, 0); b.rr(0x85, ECX, ECX); slow[ns++] = b.jcc(0x84);
+        b.op(0x8B, ECX, ECX, 0); b.b(0x3B); b.b(0x0D); b.d((DWORD)(uintptr_t)g_jitProxyClassP); slow[ns++] = b.jcc(0x84);
+    }
+    const unsigned short w38 = *(const unsigned short*)(c + 0x38), w3E = *(const unsigned short*)(c + 0x3E);
+    if (value) {  // the frame must fit in this chunk; the high dword is read after the body
+        b.op(0x8B, ECX, EBP, 8); b.op(0x8B, ECX, ECX, 0x13C);          // ecx = state->chunk
+        b.rr(0x85, ECX, ECX); slow[ns++] = b.jcc(0x84);
+        b.op(0x8B, EDX, ECX, 0); b.b(0x81); b.b(0xC2); b.d(w38);         // edx = top + frame size
+        b.op(0x3B, EDX, ECX, 4); slow[ns++] = b.jcc(0x87);             // > end: another chunk
+    }
+    int sp = 0;              // compile-time stack depth; entries: ECX, EDX
+    bool isThis[3] = {};     // entry holds `this`
+    const int regs[2] = {ECX, EDX};
+    int k = 0, ret = -1;
+    for (; k < no && ops[k] >= 0 && g_opInfo[ops[k]].kind == K_STINARG; k++) {}
+    if (no - k > 12) return JitInlineNo();
+    for (; k < no; k++) {
+        const JitOpInfo t = g_opInfo[ops[k]];
+        const int w = t.width, u16 = at[k][1];
+        int r = sp < 2 ? regs[sp] : -1, r0 = sp >= 2 ? regs[sp - 2] : -1, r1 = sp >= 1 ? regs[sp - 1] : -1;
+        switch (t.kind) {
+        case K_LDTHIS: if (r < 0) return JitInlineNo(); b.rr(0x8B, EAX, r); isThis[sp++] = true; break;  // mov r, eax
+        case K_LDARG: {
+            int idx = -1;
+            for (int a = 0; a < n; a++) if ((int)argOff[a] == u16) idx = a;
+            if (r < 0 || idx < 0 || w == 6) return JitInlineNo();
+            b.load(w, r, ESI, -(n - idx) * 8); isThis[sp++] = false; break;
+        }
+        case K_LDFLD:
+            if (sp < 1 || w >= 6 || (!isThis[sp - 1] && !tier2)) return JitInlineNo();  // 6, 7: the 8-byte and x87 forms
+            if (isThis[sp - 1]) b.load(w, r1, EAX, u16);
+            else { b.rr(0x85, r1, r1); slow[ns++] = b.jcc(0x84); b.load(w, r1, r1, u16); }  // a null: EA's path, nothing written yet
+            isThis[sp - 1] = false; break;
+        case K_LDIND:  // EA does not check; a null leaves the fault to EA's path
+            if (sp < 1 || w >= 6 || !tier2) return JitInlineNo();
+            if (isThis[sp - 1]) b.load(w, r1, EAX, 0);
+            else { b.rr(0x85, r1, r1); slow[ns++] = b.jcc(0x84); b.load(w, r1, r1, 0); }
+            isThis[sp - 1] = false; break;
+        case K_LDLEN:  // array + 8; a null: EA's path throws
+            if (sp < 1 || isThis[sp - 1] || !tier2) return JitInlineNo();
+            b.rr(0x85, r1, r1); slow[ns++] = b.jcc(0x84); b.load(5, r1, r1, 8); break;
+        case K_LDC: if (r < 0) return JitInlineNo(); b.movRI(r, (DWORD)t.x); isThis[sp++] = false; break;
+        case K_LDCS: if (r < 0) return JitInlineNo(); b.movRI(r, (DWORD)(int)(short)u16); isThis[sp++] = false; break;
+        case K_LDCI4: if (r < 0) return JitInlineNo(); b.movRI(r, *(const DWORD*)(at[k] + 1)); isThis[sp++] = false; break;
+        case K_BIN: if (sp < 2) return JitInlineNo(); b.rr(t.x, r0, r1); sp--; isThis[sp - 1] = false; break;
+        case K_MUL: if (sp < 2) return JitInlineNo(); b.b(0x0F); b.b(0xAF); b.b(0xC0 | (r0 << 3) | r1); sp--; isThis[sp - 1] = false; break;
+        case K_CMP:
+            if (sp < 2) return JitInlineNo();
+            b.rr(0x39, r0, r1); b.b(0x0F); b.b(t.x); b.b(0xC0 | r0); b.b(0x0F); b.b(0xB6); b.b(0xC0 | (r0 << 3) | r0);
+            sp--; isThis[sp - 1] = false; break;
+        case K_CEQ0:
+            if (sp < 1) return JitInlineNo();
+            b.rr(0x85, r1, r1); b.b(0x0F); b.b(0x94); b.b(0xC0 | r1); b.b(0x0F); b.b(0xB6); b.b(0xC0 | (r1 << 3) | r1);
+            isThis[sp - 1] = false; break;
+        case K_INC: case K_DEC: if (sp < 1) return JitInlineNo(); b.b(0x83); b.b((t.kind == K_INC ? 0xC0 : 0xE8) | r1); b.b(1); isThis[sp - 1] = false; break;
+        case K_UN: if (sp < 1) return JitInlineNo(); b.b(0xF7); b.b(0xC0 | (t.x << 3) | r1); isThis[sp - 1] = false; break;
+        case K_CONV:
+            if (sp < 1 || t.x == 1 || t.x == 2) return JitInlineNo();
+            if (t.x >= 4) { static const u8 kx[4] = {0xBE, 0xB6, 0xBF, 0xB7}; b.b(0x0F); b.b(kx[t.x - 4]); b.b(0xC0 | (r1 << 3) | r1); }
+            isThis[sp - 1] = false; break;
+        case K_POP: if (sp < 1) return JitInlineNo(); sp--; break;
+        case K_RET: ret = k; break;
+        default: return JitInlineNo();
+        }
+        if (ret >= 0) break;
+    }
+    const char* rn = ret >= 0 ? g_jitOpNames[ops[ret]] : "";
+    if (ret != no - 1 || (value ? strcmp(rn, "ret") || sp != 1 : strcmp(rn, "ret.void") || sp != 0)) return JitInlineNo();
+    if (value) {  // no test from here on. High dword of EA's return copy: callee eval slot 0; then the low dword
+        b.op(0x8B, EAX, EBP, 8); b.op(0x8B, EAX, EAX, 0x13C); b.op(0x8B, EAX, EAX, 0); b.op(0x8B, EAX, EAX, w3E + 4);
+        b.op(0x89, EAX, ESI, thisOff + 4);
+        b.op(0x89, regs[0], ESI, thisOff);
+    }
+    const int dsp = thisOff + (value ? 8 : 0);
+    if (dsp) { b.b(0x81); b.b(dsp > 0 ? 0xC6 : 0xEE); b.d((DWORD)(dsp > 0 ? dsp : -dsp)); }
+    // copy into the method's code: inline body, jmp over the out-of-line call (the normal call path from the same state)
+    const int len = (int)(b.p - buf);
+    u8* base = e.p;
+    memcpy(e.p, buf, len);  // no relative operand inside except the slow-path jccs, fixed below
+    e.p += len;
+    u8* skip = e.jmp();
+    for (int s = 0; s < ns; s++) Fix(slow[s] - buf + base, e.p);
+    EmitExit(e, ip, op, false);
+    Fix(skip, e.p);
+    ts3native_counters.jitInlined++;
+    return true;
+}
+
 // a position whose straight run ends in throw is cold: its exit writes the frame, as a null or bound exit does, on the way to an
 // exception, so such a K_EXIT does not hold a lazy body back (docs/537 §8). No clauses here, so nothing resumes in the body.
 static bool JitFlowName(const char* s) {  // ends a straight run: ret*, branches, switch, leave, endfinally
@@ -1017,6 +1176,7 @@ static const char* JitCompile(u8* rm) {
                 if (const DWORD fn = JitIcallFn(ip, rm)) { exitRel[0] = EmitIcall(e, fn); break; }
             }
             if (g_jitLazyPass && (op == 0x06 || op == 0x07)) { EmitLazyRet(e, ip, op, rm, op == 0x06); nat++; continue; }
+            if ((op == 0xEA || op == 0xEC || (op == 0xEB && g_jitInline >= 2)) && g_jitInline && posReal[k] && JitTryInline(e, ip, op, rm)) { nat++; continue; }
             if (op >= 0xEA && op <= 0xED && g_jitLazy && !(g_jitLeafOnly && g_jitLazyPass) && posReal[k] && EmitLazyCall(e, ip, op, rm)) { nat++; continue; }
             EmitExit(e, ip, op, t.kind == K_RET);
             ex++;
@@ -1761,7 +1921,7 @@ static const char* JitOne(BYTE* rm, void* ctx, char* name, int nameN, char* note
     }
     g_jitDomain = ctx ? *(void**)ctx : NULL;
     g_jitObjectClass = *g_jitObjectClassP;
-    if (g_jitLazy) JitPreTransform(rm, ctx);
+    if (g_jitLazy || g_jitInline) JitPreTransform(rm, ctx);
     return JitCompile(rm);
 }
 static void __cdecl JitPostPass(BYTE* rm, void* ctx) {
@@ -1866,7 +2026,7 @@ static void JitReadList(const wchar_t* ini) {
 }
 
 // ts3native.ini [MonoJit] Enabled=1, Mode=1 compiled | 2 verify, VerifyEvery=<n>, Groups=<mask>, List=<names>, Direct=1 lazy frames,
-// DirectLeaf=1 leaves only, Trap=1 the reader trap (TrapEvery=<n>). true = installed (keep the log). After every other code
+// DirectLeaf=1 leaves only, Trap=1 the reader trap (TrapEvery=<n>), Inline=1|2 tiny callees at compiled call sites. true = installed (keep the log). After every other code
 // patch, before [AutShadow] (docs/527 §4.1), and only on the Steam 1.67 exe.
 static bool ApplyMonoJit(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"MonoJit", L"Enabled", 0, ini)) return false;
@@ -1903,6 +2063,7 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     }
     g_jitLazy = GetPrivateProfileIntW(L"MonoJit", L"Direct", 0, ini) != 0;
     g_jitLeafOnly = GetPrivateProfileIntW(L"MonoJit", L"DirectLeaf", 1, ini) != 0;
+    g_jitInline = GetPrivateProfileIntW(L"MonoJit", L"Inline", 0, ini);
     C.jitDirect = g_jitLazy ? (g_jitLeafOnly ? 1 : 2) : 0;
     if (g_jitLazy && GetPrivateProfileIntW(L"MonoJit", L"Trap", 0, ini)) {
         const int every = GetPrivateProfileIntW(L"MonoJit", L"TrapEvery", 1024, ini);
