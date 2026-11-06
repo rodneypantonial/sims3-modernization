@@ -53490,6 +53490,99 @@
     "expect": "Moar's Run runs; active Sim and the picked Sim arrive on the lot; no new script error"
   },
   {
+    "id": "sim-gone-load",
+    "bug": "Lala saved mid-route: out of her route chain at load with our pair, in chain without (queues/sim-gone6.json)",
+    "fix": "none: evidence run, reads sim_gone_load (needs job key agentArm so it is on before the load)",
+    "save": "Baseline-BP-Spring",
+    "note": "compat-visit-control plus sim_gone_load: first step fails at once when the watcher was not armed before the load, last steps wait for the 60 s window. Verdict: tools/harness/sim-gone-diff.ts.",
+    "cleanup": [
+      {
+        "cmd": "sim_gone_watch",
+        "max": 30000
+      },
+      {
+        "cmd": "sim_gone_load",
+        "max": 120000
+      }
+    ],
+    "steps": [
+      {
+        "cmd": "sim_gone_load",
+        "until": {
+          "cmd": "sim_gone_load",
+          "all": [
+            {
+              "path": "sim_gone_load_armed",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 3
+        }
+      },
+      {
+        "cmd": "sim_gone_watch",
+        "args": {
+          "on": true
+        }
+      },
+      {
+        "cmd": "compat_visit",
+        "args": {
+          "def": "Core.VisitCommunityLotWith",
+          "kind": "community",
+          "followers": true,
+          "expectType": "Sims3.Gameplay.Core",
+          "noSubway": true
+        }
+      },
+      {
+        "cmd": "compat_visit_status",
+        "until": {
+          "cmd": "compat_visit_status",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            },
+            {
+              "path": "arrived",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 420
+        }
+      },
+      {
+        "cmd": "sim_gone_watch",
+        "show": "sim_gone",
+        "max": 30000
+      },
+      {
+        "cmd": "sim_gone_load",
+        "until": {
+          "cmd": "sim_gone_load",
+          "all": [
+            {
+              "path": "sim_gone_load_done",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        }
+      },
+      {
+        "cmd": "sim_gone_load",
+        "show": "sim_gone_load",
+        "max": 120000
+      }
+    ],
+    "expect": "EA's Run runs; active Sim and the picked Sim arrive on the lot; no Sim object lost; no new script error"
+  },
+  {
     "id": "compat-visit-control",
     "bug": "compat control: EA VisitCommunityLotWith with a follower on a community lot, no Moar installed; separates a Moar fault from Sim object loss seen in compat-moar-community (Lala replaced mid-visit, destroyer unidentified)",
     "fix": "none: compat evidence (docs/TESTING.md), the mod's behaviour next to ours",

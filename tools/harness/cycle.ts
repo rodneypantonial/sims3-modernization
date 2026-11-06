@@ -130,6 +130,12 @@ if (values.save) {
   await agent('autopilot', { enabled: true, speed: 'none', dialogs: true });
   // On a slow first start (script cache just rebuilt) the reply can time out although the load started
   // (2026-10-16 bp-university-travel): check load_file before sending it again, so a load never starts twice.
+  // queue job key agentArm: an agent watcher that must be on before the load (sim_gone_load)
+  if (process.env.TS3_AGENT_ARM) {
+    const a = await agent(process.env.TS3_AGENT_ARM, { arm: true });
+    if (!a.ok) throw new Error(`agentArm ${process.env.TS3_AGENT_ARM}: ${a.error}`);
+    log(`armed ${process.env.TS3_AGENT_ARM}`);
+  }
   let r = await agent('load_save', { file: values.save });
   const loadGuard = stallGuard('world load', { port: Number(values.port) }); // the agent is silent while loading: heartbeat, flag, commit, log
   for (let i = 0; !r.ok && /no reply/.test(r.error ?? '') && i < 24; i++) {

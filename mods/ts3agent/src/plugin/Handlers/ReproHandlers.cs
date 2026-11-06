@@ -28,6 +28,7 @@ namespace Ts3Agent
             Dispatcher.Register("compat_visit", CompatVisit);
             Dispatcher.Register("compat_visit_status", CompatVisitStatus);
             Dispatcher.Register("sim_gone_watch", SimGoneWatch);
+            Dispatcher.Register("sim_gone_load", SimGoneLoad); // SimGoneLoad.cs
             Dispatcher.Register("sim_route_to", SimRouteTo);
             Dispatcher.Register("route_replan", RouteReplan);
             Dispatcher.Register("sim_portal_trip", SimPortalTrip);
