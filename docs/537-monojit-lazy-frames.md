@@ -1,0 +1,76 @@
+# docs/537: `[MonoJit] Direct`, lazy frames in the game, and the frame-reader gate (Mono compiler C6, C7)
+
+Built 2026-11-06 on `feature/monojit-c6-c7` (base PR #291). ts3native 0.36.170, counters v909. Default off, not in a release, **never run in the game**. Everything below marked verified is source, disassembly or selftest; the dynamic half of the gate (§3) needs an in-game run.
+
+## Summary
+
+- **What it is:** the port of the host's lazy frames v2 (docs/207 §12.7) into `monojit.cpp`. A compiled call of a compiled method runs as a native call and skips EA's 209-233 instruction call path (docs/139 §8.2). No frame exists until the callee's first exit to an EA handler; a `ret` that never exited returns natively.
+- **C6 census result:** 64 frame-handle sites in 31 places, **0 unknown readers**, and no EA reader is reachable from a lazy body [verified for the handle sites; inferred for indirect calls, §2]. Nothing shows C7 unsafe, so the port went ahead. C7 still cannot ship before `jit-reader-trap.json` passes.
+- **Static coverage:** with the 11-name list only 2 call edges of the 96 in `docs/data/jit-call-edges.csv` become lazy, 0.54% of the calls of that table, and none with `DirectLeaf=1` (§5). The gain needs a longer list, not more port work.
+
+## 1. What was ported, what differs from the host
+
+`native/monohost/monohost-jit.cpp` is the source and stays unchanged. Same block (`B_*`, 44 bytes), `EmitLazyCall`, `EmitLazyRet`, `JitLazyMat`, guard sites, two-pass emit, 768-byte position bound.
+
+| Differs | Why |
+|---|---|
+| `DirectLeaf=1` is the default of `Direct=1`: leaf lazy bodies, no chains, no guarded callvirt | docs/223 §8 "narrow scope first". `DirectLeaf=0` is the host's v2 |
+| `JitPreTransform` transforms only **listed** callees | nothing else gets a lazy body; the host's list is a test corpus |
+| A killed method (a verify mismatch) clears its lazy cell and guard entries (`JitLazyOff`) | the host has no kill |
+| Cells and guards are carved from the region's data part, 2048 + 1024 | no CRT heap on this path |
+| `jitTrap*` stubs at the outermost call | §3 |
+
+Not built: docs/223 §8 "Recovery" SEH around compiled code. Compiled code runs inside EA's frame and a fault there is EA's crash path, as with `Direct=0`. The per-method kill exists. "Valid chain head as fallback" holds differently from the text: a lazy call writes nothing, so the chain head stays the caller's valid frame and a reader sees a shorter, correct chain.
+
+`Mode=2` works with `Direct=1`: pass 1 takes the lazy calls, pass 2 is EA's interpreter for the whole call tree (`outer` in `JitVerify`), so a mismatch names a lazy-frame bug [source read, selftest covers the two modes apart, not together].
+
+## 2. Census (C6, static) [verified on Steam 1.67 unless marked]
+
+`tools/ghidra/FrameReaders.java` (read-only, project `game-copy/ghidra`) lists every access to the handles, then `node tools/frame-readers.ts --census <prefix>` classifies them into `docs/data/frame-readers.csv`; a site with no class exits 1.
+
+- **Handles:** TLS key `0x11F4160` (ThreadContext; +8 chain head), globals `0x11F4170` (current state), `0x11F416C` (records), the record array `ebp-0x4C74`, host fields `+0xBC8`, `+0xB84`.
+- **Reach:** TLS gives a thread only its own context, so another thread can reach the sim thread's frames only through the two globals or the host. Those are read in `0xE534E0` and `ves_exec` only, plus the script host on the sim thread. Of 9 thread and callback entries (`0xF6F070`, `0xF49730`, `0x4DB220`, `0x9F0DE0`, `0x4E2E30`, `0x4E30A0`, `0xEBB500` APC, `0x5BFB90`, `0xB9C560`), none is a direct-call ancestor of a handle function.
+- **Sim thread:** a lazy body reaches only `JitLazyMat`, EA's memcpy thunk, `_CIfmod`, memmove, `JitSatbStore`, `JitGuardFill`. None reads a frame. Every other EA code runs after an exit, and an exit writes the frames first. So no EA reader runs inside a window.
+- **Inferred:** indirect calls are not followed by the ancestor walk. The 2613 sites that only match `[reg+0x13C/0x140/0x144]` are taken as other structs' fields unless a handle reaches them. A mod's icall is EA-side code after an exit, so the same rule covers it; a mod's native thread is what the trap's other-thread watch is for.
+- **Our own tools:** `autledger.cpp` AsLgFrames, gcroots, the crash report, probe `/managedstack`, the sampler walk `ThreadContext+8`: they see a shorter valid chain across a lazy call, and callee time counts for the caller. `satb.cpp` reads the arena chunks, not the frames: the lazy bump is in `[chunk+8, top)`, so GC marking (`0xE69520`) sees the same words.
+- **Host readers:** `0xD71CC0` (vtable data `0x108B7E4`) reads `rec[depth-k]` through `0xE534E0`; depth and records are EA's between calls, unchanged by a lazy call that returned.
+
+## 3. Reader trap (C6, dynamic) [selftest; not run in game]
+
+`[MonoJit] Trap=1` (needs `Direct=1`, `TrapEvery=1024`). One lazy call in N opens a window, from the outermost lazy call to its return or first frame write:
+
+- **Poison:** `0xBADF0000 | slot` in the words of the dead record slots above the depth and their MonoInvocations, up to 8 slots. Live frames are not touched. Every poisoned word is written by `JitLazyMatC` or EA's push before a read, so a reader of an unwritten slot gets a pointer that faults. Selftest: after a materialize, no poison is left in the frame it wrote.
+- **Debug registers** (no guard pages: the frames are on the sim stack): on the sim thread, the chain head, the depth, the next slot's `+4` and `0x11F4170`, read or write. On the other threads, every 5 s from `JitTick`: both globals, the last chain head and depth.
+- **Counts:** a hit from compiled code (the site's own depth test) does not count. `jitTrapHits` = the rest. `jitTrapUnknown` = any hit in a window, or off the sim thread outside `kJitReaders` and ts3native. Log `jit trap: UNKNOWN|known hit ...` with module, thread and the stack's return addresses, first 64.
+- **Gate:** `jitTrapUnknown` 0 and no `jit trap: UNKNOWN` line over `jit-reader-trap.json`, with `jitTrapWindows` > 100. A window hit needs `node tools/frame-readers.ts --log <ts3native.log>`, then a census row or a fix. The sampler job reads with `--allow-frida` (never for the sim thread).
+
+`XcptLog` skips both the arm exception and the single steps (`JitOwnsXcpt`), as with `[GcRootCheck]` TailWatch.
+
+## 4. Counters v909 (0x5C6C-0x5C97)
+
+`jitDirect` (0, 1 leaf, 2 chains), `jitLazyBodies`, `jitLazySites`, `jitGuardSites` (both count a site per body, lazy and normal), `jitLazyCalls`, `jitLazyMats`, `jitLazyFrames`, `jitTrapOn`, `jitTrapWindows`, `jitTrapHits`, `jitTrapUnknown`.
+
+## 5. Static coverage [measured on the host corpus's edge table, no game data]
+
+`docs/data/jit-call-edges.csv`: 96 edges, 22.69 M calls, of which 21.8 M direct or class guard. Both ends in the 11-name list of `monojit-list.h`:
+
+| Edge | Calls | Lazy? |
+|---|---|---|
+| `Dictionary.GetSlot` -> `GetPrev` | 98,173 | `DirectLeaf=0`; GetPrev's inner callvirt is not listed, so the frame is written at that call (1.50 per call) |
+| `List.Add` -> `GrowIfNeeded` | 24,801 | `DirectLeaf=0`, same at its first inner call (0.11 per call) |
+| `Array.Copy` -> `Array.Copy` | 24,942 | no: the callee has clauses |
+| `Slots.GetParentId` (polymorphic) | 1 | no |
+
+So `DirectLeaf=1` has 0 listed edges and `DirectLeaf=0` has 122,974 calls, 0.54% of the table, and those calls save the call path only up to the first inner call, where the frame is written anyway. The large edges (`Math.Min` -> `Single.IsNaN` 15.8 M, `GetPrev` -> `Equals` 4.7 M) have callers or callees off the list. Next step for gain: rows in `jit-hot` for those, with C5's templates. The body compiler's coverage itself did not change.
+
+## 6. Queues and what a run must show
+
+- `tools/harness/queues/jit-reader-trap.json`: `bp-jit-trap-chain`, `ip-jit-trap-chain` (repro `jit-reader-trap`, samplers off, the gate), `ip-jit-trap-samplers` (own off-thread readers).
+- `tools/harness/queues/jit-verify.json`: `bp-jit-lazy-chain`, `ip-jit-lazy-chain` (`Mode=2 Direct=1 DirectLeaf=0`).
+- All need `game-copy/ts3native.asi.jit2` (minCounters 909). Order: trap, then verify, then a clean night (docs/527 §6). No timing job: the compiler is measured statically.
+
+## 7. Open
+
+- No game run, so `JitPreTransform` (`IlpXform` on a listed callee) and every real opcode path of the lazy sites are host-proven only.
+- `kJitReaders` ranges are wide (the script host, all of `ves_exec`): a new reader inside them counts as known off the sim thread.
+- `DirectLeaf=0`'s `jitLazyMats` per call is the number to read first: a body that always materializes pays the block and the frame.
