@@ -53768,5 +53768,215 @@
       "min": 1,
       "minutes": 1
     }
+  },
+  {
+    "id": "powercell-fifth",
+    "bug": "Player crash 0xD7461E: collecting the 5th Power Cell of EP11_HelpingTheTimeTraveler01 freezes the sim, Simulator.DestroyObject repeats on one id (42.5M calls), the EA heap fills and the game crashes (docs/67 section 32)",
+    "fix": "none yet: root cause open",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED, never run. Needs the agent patch (roots @portal and @powercell, command power_cells; RegisterPowerCell in RegisterRepro). kPortalIntroStartTime 0 lets TrySpawnTimePortal run before 14:00. Setting OpportunityPortal directly stands in for SummonTimeTraveler.Run, which needs the traveler situation; the opportunity add stands in for the traveler social. Cells and pickups are real. A clean finish here on the clean Baseline save is N/A (not triggered), not a pass: the player has 40 script packages and a long-lived save, and his burst came ~25 s after loading that save.",
+    "expect": "triggered: sim freezes on the 5th cell, AsWatch destroy ring shows one id, crash at 0x00D7461E. Not triggered: left falls to 0 within 120 s",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cell-start"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.kPortalIntroStartTime",
+          "value": 0
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TrySpawnTimePortal",
+          "args": []
+        },
+        "waitS": 5,
+        "note": "home lot of the active household, skipped when a portal exists"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Sims3.Gameplay.TimeTravel.CauseEffectService.OpportunityPortal",
+          "value": "@portal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@sim.OpportunityManager.AddOpportunityNow",
+          "args": [
+            "EP11_HelpingTheTimeTraveler01",
+            false,
+            false
+          ]
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "power_cells",
+          "all": [
+            {
+              "path": "loose",
+              "atLeast": 5
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "OnAdded drops 10 cells on the portal lot; none = cancelled, fail here"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cells-spawned"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@powercell",
+          "interaction": "power cell"
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "power_cells",
+          "all": [
+            {
+              "path": "collected",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90
+        },
+        "note": "cell 1 of 5 through the real CollectPowerCell interaction (pie label match)"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@powercell",
+          "interaction": "power cell"
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "power_cells",
+          "all": [
+            {
+              "path": "collected",
+              "atLeast": 2
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90
+        },
+        "note": "cell 2 of 5 through the real CollectPowerCell interaction (pie label match)"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@powercell",
+          "interaction": "power cell"
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "power_cells",
+          "all": [
+            {
+              "path": "collected",
+              "atLeast": 3
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90
+        },
+        "note": "cell 3 of 5 through the real CollectPowerCell interaction (pie label match)"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@powercell",
+          "interaction": "power cell"
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "power_cells",
+          "all": [
+            {
+              "path": "collected",
+              "atLeast": 4
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90
+        },
+        "note": "cell 4 of 5 through the real CollectPowerCell interaction (pie label match)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "before-fifth"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@powercell",
+          "interaction": "power cell"
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "power_cells",
+          "all": [
+            {
+              "path": "collected",
+              "atLeast": 5
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90
+        },
+        "note": "cell 5 of 5 through the real CollectPowerCell interaction (pie label match)"
+      },
+      {
+        "cmd": "power_cells",
+        "waitS": 1,
+        "until": {
+          "cmd": "power_cells",
+          "all": [
+            {
+              "path": "left",
+              "atMost": 0
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "cleanup destroyed all cells; a freeze fails here or the crash ends the job"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "after-fifth"
+        },
+        "waitS": 2
+      }
+    ]
   }
 ]
