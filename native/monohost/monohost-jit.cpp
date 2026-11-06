@@ -1351,6 +1351,7 @@ struct JitSnap {
     u8* buf;
     DWORD used, cap;
     DWORD hs[2 * JIT_SNAP_OBJS], hg[2 * JIT_SNAP_OBJS], gen;  // open-addressing set of region starts (slot live if hg == gen)
+    int hx[2 * JIT_SNAP_OBJS];  // region index of a slot
     void Clear() { n = 0, used = 0, full = false, gen++; }
     bool Contains(DWORD k) const {
         for (DWORD i = (k >> 3) & (2 * JIT_SNAP_OBJS - 1); hg[i] == gen; i = (i + 1) & (2 * JIT_SNAP_OBJS - 1))
@@ -1360,8 +1361,13 @@ struct JitSnap {
     bool Insert(const u8* p) {  // false if already present
         DWORD k = (DWORD)(uintptr_t)p, i = (k >> 3) & (2 * JIT_SNAP_OBJS - 1);
         while (hg[i] == gen) { if (hs[i] == k) return false; i = (i + 1) & (2 * JIT_SNAP_OBJS - 1); }
-        hs[i] = k, hg[i] = gen;
+        hs[i] = k, hg[i] = gen, hx[i] = n;
         return true;
+    }
+    int RegionOf(DWORD k) const {
+        for (DWORD i = (k >> 3) & (2 * JIT_SNAP_OBJS - 1); hg[i] == gen; i = (i + 1) & (2 * JIT_SNAP_OBJS - 1))
+            if (hs[i] == k) return hx[i];
+        return -1;
     }
     bool Add(u8* p, DWORD sz) {  // true if added
         if (n >= JIT_SNAP_OBJS || used + sz > cap) { full = true; return false; }
@@ -1376,7 +1382,7 @@ struct JitSnap {
     }
     void Restore() const { for (int i = 0; i < n; i++) memcpy(r[i].at, buf + r[i].off, r[i].n); }
 };
-struct JitV { bool active; int phase; u8* rm; JitMeth* meth; DWORD sp0, ebp, fr[6]; JitSnap *s0, *s1, *s2; u8 r1[64], r2[64]; int rn, calleeRegion; bool retried; struct JitNewSet* nw; };
+struct JitV { DWORD gc0; bool active; int phase; u8* rm; JitMeth* meth; DWORD sp0, ebp, fr[6]; JitSnap *s0, *s1, *s2; u8 r1[64], r2[64]; int rn, calleeRegion; bool retried; struct JitNewSet* nw; };
 static const DWORD JIT_VD = 32;  // verified depths (snapshot buffers per depth)
 static JitV* g_jitV;           // [JIT_VD], main thread only (worker threads run compiled code unverified)
 static DWORD g_jitMainTid;
@@ -1384,7 +1390,10 @@ static volatile LONG g_jitOtherTid;  // entries from another thread (the M5 work
 static volatile LONG g_jvRetried, g_jvRetryOk, g_jvInner, g_jvNested, g_jvCalls, g_jvOk, g_jvMismatch, g_jvAbandoned, g_jvAllocEq, g_jvUnverified, g_jvLarge;
 static int g_jvLogged;
 static bool g_jvQuiet;  // first attempt of a verified call: mismatches are logged only if the retry repeats them
-static char g_jvWhat[256];
+static char g_jvWhat[420];
+static const JitSnap* g_jvS0;  // a mismatch's log: the entry snapshot
+static DWORD g_jvGc0;
+static volatile LONG g_jvFreeCells;
 typedef u8* (__cdecl* GcBaseFn)(const void*);
 static const GcBaseFn GcBase = (GcBaseFn)(uintptr_t)0xE4DC30;
 static DWORD GcSize(const u8* base) {  // Boehm block size: HDR(base)->hb_sz in words (same lookup as GC_base 0xE4DC30)
@@ -1399,11 +1408,19 @@ static DWORD GcSize(const u8* base) {  // Boehm block size: HDR(base)->hb_sz in 
 // frame, and past it lies callee memory that a direct internal call leaves alone and EA's frame push writes
 static DWORD JitLiveBytes(const u8* at, DWORD n, const u8* arena) { return at <= arena && arena < at + n ? (DWORD)(arena - at) : n; }
 static const u8* g_jvInv;  // the MonoInvocation being snapshotted (byref targets must lie in one of its frames' arenas)
+// a free GC cell: word 0 is the free-list link (or 0 in a cleared cell), never a vtable, which lives outside the GC heap. A stale
+// word in the graph can reach one, and the link walks the free list. Left in, the snapshot would call what a pass allocates
+// there an old object: JitKeepNew keeps no copy, and the two passes' cells differ (docs/537 §11).
+static bool JitFreeCell(const u8* b) {
+    const DWORD w0 = *(const DWORD*)b;
+    return !w0 || GcBase((void*)(uintptr_t)w0);
+}
 // add the object (or byref target) a word points at; returns the region index or -1
 static int JitSnapRef(JitSnap& s, DWORD w) {
     if (w < 0x10000) return -1;
     u8* b = GcBase((void*)(uintptr_t)w);
     if (b) {
+        if (b == (u8*)(uintptr_t)w && JitFreeCell(b)) { g_jvFreeCells++; return -1; }
         DWORD sz = GcSize(b);
         return sz && s.Add(b, sz) ? s.n - 1 : -1;
     }
@@ -1508,6 +1525,10 @@ static bool JitSameBytes(const u8* x, const u8* y, DWORD n, DWORD* at) {
                       "first differing word %lu: %08lX / %08lX", a, b,
                       k, k >= 0 ? g_jn->o[k].n : 0, yb ? GcSize((const u8*)yb) : 0, xa ? xa[0] : 0, xa ? xa[1] : 0, xa ? xa[2] : 0, xa ? xa[3] : 0,
                       yb ? yb[0] : 0, yb ? yb[1] : 0, yb ? yb[2] : 0, yb ? yb[3] : 0, fk, xa && yb ? xa[fk] : 0, xa && yb ? yb[fk] : 0);
+            const int rg = g_jvS0 ? g_jvS0->RegionOf(a) : -1;
+            size_t L = strlen(g_jvWhat);
+            sprintf_s(g_jvWhat + L, sizeof(g_jvWhat) - L, "; diag region-of-compiled %d word0 %08lX now %08lX gcbase %d; gc %lu->%lu", rg, rg >= 0 ? *(const DWORD*)(g_jvS0->buf + g_jvS0->r[rg].off) : 0,
+                      rg >= 0 ? *(const DWORD*)(uintptr_t)a : 0, GcBase((void*)(uintptr_t)a) == (u8*)(uintptr_t)a, g_jvGc0, *(const DWORD*)(uintptr_t)0x11F2F90);
         }
         return false;
     }
@@ -1654,7 +1675,7 @@ static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
         if (!m || !m->verifyOk) { g_jvUnverified++; if (m) m->skipped++; return JitNative(r, e); }
         v.active = true, v.phase = 1, v.rm = (u8*)rm, v.meth = m, v.sp0 = r->esi, v.ebp = r->ebp;
         for (int i = 0; i < 6; i++) v.fr[i] = *(const DWORD*)(uintptr_t)(r->ebp - 0x8 - 4 * i);
-        v.s0->Clear(), v.calleeRegion = -1, v.retried = false;
+        v.s0->Clear(), v.calleeRegion = -1, v.retried = false, v.gc0 = *(const DWORD*)(uintptr_t)0x11F2F90;
         const u8* inv = (const u8*)(uintptr_t)*(const DWORD*)(uintptr_t)(r->ebp - 8);
         u8* arena = *(u8* const*)(inv + 0x10);
         DWORD asz = *(const unsigned short*)(rm + 0x38);
@@ -1686,7 +1707,7 @@ static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
             int rn = JitRetBytes(r, e->orig, (const unsigned short*)(uintptr_t)r->edi, rb);
             v.s0->Take(*v.s2);
             g_jvQuiet = !v.retried;
-            g_jn = v.nw;
+            g_jn = v.nw, g_jvS0 = v.s0, g_jvGc0 = v.gc0;
             bool ok = true;
             DWORD at = 0;
             if (rn != v.rn || !JitSameBytes(v.r1, rb, rn, &at)) ok = false, JitVLog(v, "return value", at);
@@ -1801,6 +1822,7 @@ static void JitStats() {
         "table %d entries (%u KB), shadow %d words\n", g_jitMethN, g_jitMethN, nat, ex, bytes, bytes / 1024.0, g_jitCodeUsed / 1024.0,
         g_jitEntN, (unsigned)(sizeof(JitEnt) * (JIT_TAB_N + 4096) / 1024), g_jitPosN);
     Log("jit: satb barrier: %ld compiled heap stores logged in spans, %ld worker entries sent back to the interpreter\n", g_jitSatbStores, g_jitSatbBails);
+    Log("jit verify: free cells left out %ld\n", g_jvFreeCells);
     if (g_jitInline) Log("jit: inlined call sites %ld, sites refused by the inliner %ld\n", g_jitInlined, g_jitInlineNo);
     if (g_jitLazy) {
         int gf = 0;

@@ -1193,11 +1193,19 @@ static DWORD GcSize(const u8* base) {  // Boehm block size: HDR(base)->hb_sz in 
 // frame, and past it lies callee memory that a direct internal call leaves alone and EA's frame push writes
 static DWORD JitLiveBytes(const u8* at, DWORD n, const u8* arena) { return at <= arena && arena < at + n ? (DWORD)(arena - at) : n; }
 static const u8* g_jvInv;  // the MonoInvocation being snapshotted (byref targets must lie in one of its frames' arenas)
+// a free GC cell: word 0 is the free-list link (or 0 in a cleared cell), never a vtable, which lives outside the GC heap. A stale
+// word in the graph can reach one, and the link walks the free list. Left in, the snapshot would call what a pass allocates
+// there an old object: JitKeepNew keeps no copy, and the two passes' cells differ (docs/537 §11).
+static bool JitFreeCell(const u8* b) {
+    const DWORD w0 = *(const DWORD*)b;
+    return !w0 || GcBase((void*)(uintptr_t)w0);
+}
 // add the object (or byref target) a word points at; returns the region index or -1
 static int JitSnapRef(JitSnap& s, DWORD w) {
     if (w < 0x10000) return -1;
     u8* b = GcBase((void*)(uintptr_t)w);
     if (b) {
+        if (b == (u8*)(uintptr_t)w && JitFreeCell(b)) return -1;
         DWORD sz = GcSize(b);
         return sz && s.Add(b, sz) ? s.n - 1 : -1;
     }

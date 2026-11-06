@@ -58,6 +58,8 @@ static void __cdecl JtMemset(void* d, int v, size_t n) { memset(d, v, n); }
 static int __cdecl JtIfaceOff(const BYTE* klass, DWORD iid) { return klass[0x20] == iid ? 8 : -1; }  // the test's classes list one interface
 static __declspec(naked) void JtAullshr() { __asm { shrd eax, edx, cl __asm shr edx, cl __asm ret } }  // counts below 32 are enough here
 static BYTE* __cdecl JtNoBase(const void*) { return NULL; }
+static DWORD g_jtHeap[4];
+static BYTE* __cdecl JtHeapBase(const void* p) { return p >= g_jtHeap && p < g_jtHeap + 4 ? (BYTE*)g_jtHeap : NULL; }
 static void __cdecl JtNoRoots(void*, void*) {}
 
 static void JtFrame() {
@@ -347,7 +349,17 @@ static void TestMonoJit() {
     for (const auto& o : kOps) g_jtNames[o.op] = o.name, g_jtLen[o.op] = (BYTE)o.len;
     g_jitTableP = g_jtTable, g_jitOpNames = g_jtNames, g_jitOpLen = g_jtLen, g_jitMemcpy = (DWORD)(uintptr_t)JtMemcpy;
     g_jitMemset = (DWORD)(uintptr_t)JtMemset, g_jitAullshr = (DWORD)(uintptr_t)JtAullshr, g_jitIfaceOff = (DWORD)(uintptr_t)JtIfaceOff;
-    g_jitAddRoots = JtNoRoots, GcBase = (GcBaseFn)JtNoBase;
+    g_jitAddRoots = JtNoRoots, GcBase = (GcBaseFn)JtHeapBase;
+    {   // a free cell: a link into the heap or 0; a live object's word 0 is a vtable outside it
+        static DWORD vt;
+        g_jtHeap[0] = (DWORD)(uintptr_t)(g_jtHeap + 2);
+        assert(JitFreeCell((const u8*)g_jtHeap));
+        g_jtHeap[0] = 0;
+        assert(JitFreeCell((const u8*)g_jtHeap));
+        g_jtHeap[0] = (DWORD)(uintptr_t)&vt;
+        assert(!JitFreeCell((const u8*)g_jtHeap));
+    }
+    GcBase = (GcBaseFn)JtNoBase;
     {   // JitMarkCold: only the straight run into a throw; box does not end a run, a branch does (a run past one is the hot path)
         g_jtNames[0x190] = "ldstr", g_jtNames[0x191] = "throw", g_jtNames[0x192] = "box";
         const unsigned short ops[] = {JT_LDC2, JT_BRTRUE, 0x190, 0x192, 0x191, JT_LDC3, JT_RET};

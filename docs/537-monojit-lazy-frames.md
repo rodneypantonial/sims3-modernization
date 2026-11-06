@@ -102,3 +102,17 @@ Both gates below hold for host and game; the code is a copy, as with the rest of
 
 **Check** [host, feature/monojit-all]: corpus 206 cases, 0 differ, 0 unstable, lazy frames on and off; per-call verify ok 33,593 and 33,528, mismatch 0, abandoned 1,562 and 1,553. ts3native selftest ok. `M5-concurrent-noalloc` and `M5-n2m-private` fell to 26-29 main passes under `MONOHOST_JIT=verify MONOHOST_JITLAZY=1` from 421 (`jit=on`: 404, wrong results 0 every time): verify snapshots each call of a method the workload now calls a lot, so their bar is 4 per round under verify. `GM4-sweep` fails in every run of this tree, base included, with 3 overriding types, before any change of this lane (game-copy sweep, not the compiler; not checked on plain master). Ledger §436.
 
+## 11. The verifier's `kept -1` mismatches (2026-11-06)
+
+F4's host loop (`tools/monohost-stress.ts --arms jit,subjit --bench 300`, docs/139 §4.4, I-430-7) found rare `jit verify MISMATCH` lines with `kept -1`: 11 lines in 8 runs, 10 of them this shape, stock included. The corpus runs of this lane showed none, then one run of §9 did.
+
+**Cause [verified: logged, host].** A free GC cell sits in the entry snapshot. A stale word in the graph reaches a cell, and the cell's word 0, the free-list link, reaches the next one. `JitKeepNew` skips any address the entry snapshot holds, so what pass 1 allocates in that cell gets no kept copy, and pass 2 allocates the next cell of the list. The two words differ and `JitAllocEqual` has nothing to compare. Each logged line, with the mismatch now printing the compiled word's region: `region-of-compiled 1308 word0 0D9892A0 now 0D9892A0`, interpreted `0D9892A0`, `gc 1093->1093`. So the compiled pass's object is a region of the entry snapshot, its entry word 0 is the very address the interpreted pass got, and no collection ran in the call. 4 of 4 lines logged so far have that shape.
+
+It is the verifier, not compiled code: the object's words are equal in the cases where a kept copy existed, and no run shows a wrong checksum or corpus result. It matters in the game: under `Mode=2` a mismatch switches the method off and fails the `jit-verify` gate.
+
+**Fix.** `JitFreeCell` (word 0 is 0 or a GC address, a vtable never is): `JitSnapRef` leaves such a cell out, in host and game. A raw GC block with a pointer in word 0 goes with it: managed code does not see one as an object, and a byref into a block is not touched by the test. The restore no longer writes old links into cells either.
+
+**Same run, not explained yet.** 1 of the first host runs without the fix faulted in the `M1.3` `.cctor` sweep (21 faults, `strnlen` on a bad name, then a jump into data). A restore writing an old link into a cell that had been allocated since could do it [inferred]. The `Single[]` word of I-430-8 is also open: one line, under the `AS` worker's load. `JitSnapGraph` follows main-thread regions only, and a worker's array reached through a stale word would be read twice while it changes [inferred].
+
+`C5`'s `JitLiveBytes` does not fix this shape: it limits the bytes compared in a region that holds the arena, and the `kept -1` regions are `Slot[]` objects. It can only explain the `Array.Resize` line, region 3 of 2048 bytes with no class: F4's branch has no `JitLiveBytes`.
+
