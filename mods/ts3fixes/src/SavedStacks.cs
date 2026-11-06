@@ -8,7 +8,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // savedstacks (docs/537, on by default): a swapped method keeps its saved Sims. EA's TaskStateCollection.Read drops a saved
+    // savedstacks (docs/242, on by default): a swapped method keeps its saved Sims. EA's TaskStateCollection.Read drops a saved
     // method whose checksum no longer matches, or whose name no longer resolves, and that resets the Sim at load. Both happen
     // to a frame in a hooked method: the method under its own name now hashes as our hook, and a stub (the frame a save made
     // by our own build holds) is not in the game class's method list. The original IL still exists, in the stub, with the
@@ -19,6 +19,7 @@ namespace Ts3Fixes
     {
         static readonly List<MethodBase> sStubs = new List<MethodBase>();
         static Dictionary<uint, RuntimeMethodHandle> sStubBySum;
+        static int sStubsSummed;  // trip subclasses patch again at world load
         static WeakReference sSsDone;
 
         static void ApplySavedStacks()
@@ -40,9 +41,10 @@ namespace Ts3Fixes
         static void SsRemap(TaskStateCollection ts)
         {
             int[] c = PatchCounters();
-            if (sStubBySum == null)
+            if (sStubBySum == null || sStubsSummed != sStubs.Count)
             {
                 sStubBySum = new Dictionary<uint, RuntimeMethodHandle>();
+                sStubsSummed = sStubs.Count;
                 foreach (MethodBase s in sStubs)
                 {
                     uint sum;
@@ -79,7 +81,7 @@ namespace Ts3Fixes
             public SavedTaskContext ReadTaskOrig(FastStreamReader reader, IPersistReader persistReader) { return null; }  // receives TaskStateCollection.ReadTask's original header
         }
 
-        // Dummies for repro stub-slot-check (docs/537): a target whose last virtual has a slot past a plain class's vtable.
+        // Dummies for repro stub-slot-check (docs/242): a target whose last virtual has a slot past a plain class's vtable.
         public class SsTarget
         {
             public virtual int F0() { return 0; } public virtual int F1() { return 0; } public virtual int F2() { return 0; } public virtual int F3() { return 0; }

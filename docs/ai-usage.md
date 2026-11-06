@@ -1623,3 +1623,15 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-06 | 10:11 | 5h -, 7d 9% | G | sg9-pair-1 | |
 | 2026-11-06 | 10:19 | 5h -, 7d 10% | G | sg9-noours-1 | |
 | 2026-11-06 | 10:24 | 5h -, 7d 10% | G | sg7-noours-1 | |
+| 2026-11-06 | 10:39 | 5h -, 7d 10% | G | sss-stub | |
+| 2026-11-06 | 10:39 | 5h -, 7d 10% | G | sss-load-bp-pair-1 | |
+| 2026-11-06 | 10:48 | 5h -, 7d 11% | G | sss-load-bp-pair-1 | |
+| 2026-11-06 | 10:48 | 5h -, 7d 11% | G | sss-load-bp-pair-2 | |
+| 2026-11-06 | 10:53 | 5h -, 7d 11% | G | sss-load-bp-pair-3 | |
+| 2026-11-06 | 10:54 | 5h -, 7d 11% | G | sss-load-bp-pair-4 | |
+| 2026-11-06 | 10:54 | 5h -, 7d 11% | G | sss-load-bp-noours-1 | |
+| 2026-11-06 | 10:54 | 5h -, 7d 11% | G | sss-load-bp-noours-2 | |
+| 2026-11-06 | 10:54 | 5h -, 7d 11% | G | sss-load-bp-pair-1 | |
+| 2026-11-06 | 10:54 | 5h -, 7d 11% | G | sss-load-bp-pair-2 | |
+| 2026-11-06 | 11:09 | 5h -, 7d 11% | G | sss-load-bp-pair-3 | |
+| 2026-11-06 | 11:09 | 5h -, 7d 11% | G | sss-load-bp-pair-4 | |

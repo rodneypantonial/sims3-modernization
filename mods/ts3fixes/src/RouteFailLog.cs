@@ -20,10 +20,9 @@ namespace Ts3Fixes
     // hooks) of an active-household Sim: Sim, current interaction, kind, whether the plan waited on a ts3native async job,
     // plan result and blocker, goal, Sim spot, lot and room, ms. No DoRoute hook: that swap was logging only and refused
     // every Sim saved mid-route at load (docs/537).
-    // "showoff:" lines: every plan and jig placement (SocialJigTwoPerson.PlaceJigAlongRoute) of a Sim whose current
-    // interaction is Sim+DoShowOffMove, also on success, and the route end of the two repro Sims
-    // (RoutingComponent.OnRouteActionsFinished), so the sequence PlanToPoint -> jig -> RouteToJigA -> route end reads in
-    // order. Cap: 30 lines a real minute, 400 a session. Off path (a successful plan outside DoShowOffMove): one Follower
+    // "showoff:" lines: every plan of a Sim whose current interaction is Sim+DoShowOffMove, also on success, and the route
+    // end of the two repro Sims (RoutingComponent.OnRouteActionsFinished). The jig placement hook went with DoRoute: logging
+    // only, on a yielding path. Cap: 30 lines a real minute, 400 a session. Off path (a successful plan outside DoShowOffMove): one Follower
     // read and one type compare. [687] routefail lines, [688] showoff lines, [689] lines dropped by the cap.
     public static partial class Fixes
     {
@@ -35,7 +34,6 @@ namespace Ts3Fixes
 
         static void ApplyRouteFailLog()
         {
-            Patch(typeof(SocialJigTwoPerson), "PlaceJigAlongRoute", new Type[] { typeof(Sim), typeof(Sim), typeof(Route) }, typeof(RflJigHook), "PlaceHook", "PlaceOrig");
         }
 
         // AsyncWait (RouteBackoff.cs): this task's plan waits on a ts3native job. Read and cleared by RflPlan.
@@ -117,39 +115,16 @@ namespace Ts3Fixes
             catch (Exception) { } // logging never changes the route's answer
         }
 
-        public class RflJigHook : SocialJigTwoPerson
-        {
-            public bool PlaceHook(Sim actorA, Sim actorB, Route routeToActorB)
-            {
-                uint t0 = SrcNowUs();
-                bool ok = PlaceOrig(actorA, actorB, routeToActorB);
-                try
-                {
-                    if (actorA != null && actorA == sSoChild && InShowOff(actorA)) { sSoSeen = true; sSoJig = ok ? 1 : 0; }
-                    if (actorA != null && actorB != null && InShowOff(actorA) && ShortcutOn("routefaillog"))
-                    {
-                        RoutePlanResult pr = routeToActorB != null ? routeToActorB.PlanResult : default(RoutePlanResult);
-                        RflLine(true, actorA, "jig " + (ok ? "placed" : "NOT placed") + " at " + V(Position) + " (" + (Position - actorB.Position).Length().ToString("0.0", CultureInfo.InvariantCulture)
-                            + " m from " + actorB.FullName + " " + actorB.SimDescription.Age + " room " + actorB.RoomId + "), route-to-B plan " + pr.mType,
-                            actorB.Position, t0);
-                    }
-                }
-                catch (Exception) { }
-                return ok;
-            }
-            public bool PlaceOrig(Sim actorA, Sim actorB, Route routeToActorB) { return false; } // receives SocialJigTwoPerson.PlaceJigAlongRoute's original header
-        }
-
         // ---- agent check for repro showoff-badges-route (docs/226) ----
         static Sim sSoChild, sSoAdult;
         static bool sSoSeen;
-        static int sSoPlans, sSoPlanFails, sSoAsync, sSoJig = -1, sSoRoute = -1, sSoAdultPlanFails, sSoAdultRoute = -1;
+        static int sSoPlans, sSoPlanFails, sSoAsync, sSoRoute = -1, sSoAdultPlanFails, sSoAdultRoute = -1;
         static uint sSoFiredAt;
         static readonly List<string> sSoArms = new List<string>();
         static readonly List<string> sSoFailed = new List<string>();
 
         // What "state" returns (reflect_call describes its fields, so a repro "until" can poll them).
-        public class SoState { public bool done, queued, seen; public int plans, planFails, async, jig, route; }
+        public class SoState { public bool done, queued, seen; public int plans, planFails, async, route; }
 
         static bool SoQueued(Sim s)
         {
@@ -175,7 +150,7 @@ namespace Ts3Fixes
         //            home lot: outside next to the mailbox, inside next to the first ground-floor object in a room. Test
         //            shortcut: the Sims are placed, not walked there.
         //   "fire":  queues EA's ShowOffNewSkills (Badges definition) on the child with the adult as target, as the pie menu does.
-        //   "state": SoState; done once the child's DoShowOffMove ran its DoRoute, the jig was not placed, or the social left
+        //   "state": SoState; done once the child's DoShowOffMove ran its DoRoute, or the social left
         //            the queue (or never ran within 30 s).
         //   "record <arm>": notes the arm's outcome (route ok = DoRoute true); never throws, so later arms still run.
         //   "verdict": throws when any recorded arm failed (lists every arm), else returns them.
@@ -198,7 +173,7 @@ namespace Ts3Fixes
                 if (ctor == null) throw new InvalidOperationException("showoff fire: Sim+ShowOffNewSkills+Definition(ShowOffMoveType) not found");
                 InteractionDefinition def = (InteractionDefinition)ctor.Invoke(new object[] { ShowOffMoveType.Badges });
                 InteractionInstance ii = def.CreateInstance(sSoAdult, sSoChild, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
-                sSoSeen = false; sSoPlans = 0; sSoPlanFails = 0; sSoAsync = 0; sSoJig = -1; sSoRoute = -1; sSoAdultPlanFails = 0; sSoAdultRoute = -1;
+                sSoSeen = false; sSoPlans = 0; sSoPlanFails = 0; sSoAsync = 0; sSoRoute = -1; sSoAdultPlanFails = 0; sSoAdultRoute = -1;
                 sSoFiredAt = SrcNowUs();
                 InShowOff(sSoChild); // resolves sShowOffType
                 bool queued = sSoChild.InteractionQueue.Add(ii);
@@ -208,16 +183,16 @@ namespace Ts3Fixes
             {
                 SoState st = new SoState();
                 st.queued = sSoChild != null && SoQueued(sSoChild);
-                st.seen = sSoSeen; st.plans = sSoPlans; st.planFails = sSoPlanFails; st.async = sSoAsync; st.jig = sSoJig; st.route = sSoRoute;
+                st.seen = sSoSeen; st.plans = sSoPlans; st.planFails = sSoPlanFails; st.async = sSoAsync; st.route = sSoRoute;
                 bool late = unchecked(SrcNowUs() - sSoFiredAt) > 30000000u; // 30 s real time
-                st.done = sSoRoute != -1 || sSoJig == 0 || (!st.queued && (sSoSeen || late));
+                st.done = sSoRoute != -1 || (!st.queued && (sSoSeen || late));
                 return st;
             }
             if (arg.StartsWith("record "))
             {
                 string what = arg.Substring(7) + ": " + (sSoRoute == 1 ? "route ok" : sSoRoute == 0 ? "route false (balloon)"
-                    : sSoJig == 0 ? "jig not placed" : sSoSeen ? "ended before DoRoute" : "DoShowOffMove never ran")
-                    + " (plans " + sSoPlans + ", failed " + sSoPlanFails + ", async " + sSoAsync + ", jig " + sSoJig
+                    : sSoSeen ? "ended before DoRoute" : "DoShowOffMove never ran")
+                    + " (plans " + sSoPlans + ", failed " + sSoPlanFails + ", async " + sSoAsync
                     + ", adult plan fails " + sSoAdultPlanFails + ", adult DoRoute " + sSoAdultRoute + ")";
                 sSoArms.Add(what);
                 if (sSoRoute != 1 || sSoAdultPlanFails > 0 || sSoAdultRoute == 0) sSoFailed.Add(what); // adult: asyncjigsync repro (docs/240)

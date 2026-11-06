@@ -54059,7 +54059,7 @@
   {
     "id": "stub-slot-check",
     "bug": "A hook's stub takes the target's flags and vtable slot; Type.GetMethods on a hook class with a smaller vtable aborts in Mono (sim-gone6/7, SwAbuseHook)",
-    "fix": "ts3fixes SavedStacks.cs StubDirect (no switch), docs/537",
+    "fix": "ts3fixes SavedStacks.cs StubDirect (no switch), docs/242",
     "save": "Baseline-BP",
     "note": "SavedStackCheck: GetMethods on a dummy stub whose slot is past its class's vtable, then on every shipped hook class. Negative: stub-slot-raw.",
     "expect": "dummy ok: stub runs the original (7); GetMethods ok on every hook class",
@@ -54089,7 +54089,7 @@
   {
     "id": "stub-slot-raw",
     "bug": "negative control for stub-slot-check: the same dummy without StubDirect, KeepVirtual as shipped",
-    "fix": "none: evidence run, confirms the assert behind sim-gone6/7 (docs/537, I-537-2)",
+    "fix": "none: evidence run, confirms the assert behind sim-gone6/7 (docs/242, I-429-2)",
     "save": "Baseline-BP",
     "note": "EXPECTED TO KILL THE GAME: job of its own, read the abort as the pass.",
     "expect": "the game aborts inside GetMethods; 'raw GetMethods survived' refutes the inferred assert",
@@ -54105,6 +54105,66 @@
         "note": "old stub form"
       }
     ]
+  },
+  {
+    "id": "sim-gone-reload-count",
+    "bug": "sim-gone-reload plus SavedStackCheck hooks: how many saved methods the load remapped to stubs (docs/242)",
+    "fix": "none: evidence run, reads sim_gone_load (needs job key agentArm so it is on before the load)",
+    "save": "SgMidRoute",
+    "note": "No visit: only the load and 60 s after it. Verdict: tools/harness/sim-gone-diff.ts sim-gone9.",
+    "steps": [
+      {
+        "cmd": "sim_gone_load",
+        "until": {
+          "cmd": "sim_gone_load",
+          "all": [
+            {
+              "path": "sim_gone_load_done",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        }
+      },
+      {
+        "cmd": "sim_gone_load",
+        "show": "sim_gone_load",
+        "max": 120000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SavedStackCheck",
+          "args": [
+            "hooks"
+          ]
+        },
+        "note": "remapped / left dropped"
+      }
+    ],
+    "expect": "the 60 s window ends"
+  },
+  {
+    "id": "sim-gone-saveidle",
+    "bug": "a save made with Sims doing whatever they do after 20 s, no visit: type (b) of docs/242",
+    "fix": "none: evidence run, makes the save sim-gone-reload reads",
+    "save": "Baseline-BP-Spring",
+    "note": "Saves as SgIdle. Delete the save after the queue.",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "waitS": 20
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SgIdle"
+        },
+        "waitS": 30
+      }
+    ],
+    "expect": "the save is written"
   },
   {
     "id": "inv-not-yet-check",
