@@ -228,6 +228,16 @@ static class UnseenFbTest
             && !UfPreCore.TripScanAssembly("Sims3GameplaySystems", "ts3fixes") && !UfPreCore.TripScanAssembly("mscorlib", "ts3fixes")
             && !UfPreCore.TripScanAssembly(null, "ts3fixes"), "scan mod assemblies only");
 
+        // docs/248 unseen boat trips (UbCore)
+        Check(UbCore.Unseen(UnseenFallbackCore.kHeld) && UbCore.Unseen(UnseenFallbackCore.kSeen) && !UbCore.Unseen(UnseenFallbackCore.kOnScreen) && !UbCore.Unseen(UnseenFallbackCore.kNearViewers), "boat: no reason or held = unseen, a camera reason = seen");
+        Check(UbCore.Trip(false, -1, false) == UbCore.kTransport, "boat: another land component is a crossing");
+        Check(UbCore.Trip(false, 0, false) == UbCore.kExact && UbCore.Trip(false, 1, false) == UbCore.kExact, "boat: unknown or same land stays exact");
+        Check(UbCore.Trip(true, 0, false) == UbCore.kHouseboat, "boat: a houseboat goal needs no colour");
+        Check(UbCore.Trip(true, -1, true) == UbCore.kExact && UbCore.Trip(false, -1, true) == UbCore.kExact, "boat: same lot stays exact");
+        Check(UbCore.FarEnough(UbCore.kMinTripM) && !UbCore.FarEnough(UbCore.kMinTripM - 1f), "boat: short trips stay exact");
+        Check(UbCore.Denied("Sims3.Gameplay.Objects.Vehicles.WindSurfboard+Sail") && UbCore.Denied("X.GoFishing") && UbCore.Denied("X.BoatTour") && !UbCore.Denied("Sims3.Gameplay.Autonomy.VisitCommunityLot"), "boat: interactions about the water stay exact");
+        Check(UbCore.HoldMinutes(1000f) >= UbCore.HoldMinutes(200f) && UbCore.HoldMinutes(1e6f) <= UfPreCore.kMaxHoldMin, "boat: wait grows with the trip, capped");
+
         // docs/202 §3.4.2 finish the walk (UfFinishCore)
         Check(UfFinishCore.HoldMinutes(0f) == 0f && UfFinishCore.HoldMinutes(-3f) == 0f && UfFinishCore.HoldMinutes(float.NaN) == 0f, "finish: no length = finish at once");
         Check(System.Math.Abs(UfFinishCore.HoldMinutes(50f) - 50f / UfPreCore.kWalkMPerSimMin) < 0.001f, "finish: remaining length / speed, no detour");

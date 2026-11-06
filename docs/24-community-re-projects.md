@@ -318,3 +318,10 @@ All GitHub facts come from the GitHub REST API and raw READMEs/docs read on 2026
 ## Saved stacks through swapped methods (2026-11-06, docs/242)
 
 Web search and the NRaas source found no mod that keeps a saved frame across a method swap: nothing online on the task-stack checksum; `game-copy/nraas-src` touches `TaskStateCollection` only in its compiler stub project. EA forum threads describe the symptom only (a Sim rebuilt by ResetSim, e.g. https://forums.ea.com/discussions/the-sims-3-technical-issues-en/sims-interaction-seemingly-disabled/8324681).
+
+## Boat replan hitch on Isla Paradiso (2026-11-06, docs/248)
+
+Looked for a fix of the sync replan after a get-in; none found. Workarounds only, nothing reused, no code taken:
+- Houseboat NPC mod, https://modthesims.info/d/665907 (license: site terms): removes NPC houseboats, not the replan.
+- Forum reports of the lag and port lot workarounds: https://forums.ea.com/discussions/the-sims-3-technical-issues-en/removing-ip-lag/2055350 , https://forums.thesims.com/en_us/discussion/692071/island-paradise-lag-issue-solution-no-mods-required (forum posts, read only).
+- NRaas GoHere `mAllowBoatRouting` turns boat routing off for everybody; ours keeps boats for seen Sims.

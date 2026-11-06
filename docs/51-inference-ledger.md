@@ -6001,3 +6001,14 @@ Same columns as §3. Sources: capstone over the Steam 1.67 `TS3W.exe` and `tools
 | I-247-24 | 247 §10.2 | The Overwatch reset >= 400 ms mode is a fixed step for one kind of SV Sim, not a route job wait | Bimodal histogram; SV 18 of 1,969 vs BP 2 of 5,614; 1 short route, GC ~0; `final-2` wait max 110 ms | `hitch-cause` on SV with the §10.2 fields | Step ms with one Sim kind | Many kinds, or `rtLock` covers it | **inferred** |
 | I-247-25 | 247 §10.2 | The thumbnail spike after big resets is linked to their cost | 17 of 19 SV big vs 26 of 346 small; 15 of 85 vs 0 of 16 Baseline, p ~4% | Same job, whole `OnPerform` ms against `Perform` ms | Time after `Perform` | Time inside `Perform` | **inferred**, weak |
 | I-247-26 | 247 §10.2 | The Baseline reset tail stays under 100 ms because Baseline never meets this step, not because the step sits in a larger task | 0 of 211 tail runs, but 13 of 13 `OnTimer` runs >= 100 ms | Baseline cannot be logged by our hooks; split by `overwatchchain` arm | - | - | **open** |
+
+## 946. Unseen boat trips (docs/248, 2026-11-06)
+
+| Id | Doc | Claim | Test | Tool | Expected | Disproved by | Status |
+|---|---|---|---|---|---|---|---|
+| I-439-1 | 248 | Routes that take a boat have `EnablePlanningAsBoat` set at plan time (default for child or older in `SimRoutingComponent`, read) | `candidates` on IP natural | verify-shortcut-boat.json | `candidates` > 0 | `candidates` 0 with boats on the water | **inferred** |
+| I-439-2 | 248 | Flood colours put IP islands in another component with a known colour | same run | `rj_unknown` vs `candidates` | `candidates` >> `rj_unknown` | `rj_unknown` dominates | **inferred** |
+| I-439-3 | 248 | `PlaceSimAtEntrance` works for a Sim arriving on foot | repro ip-unseen-boat-loop, Linda Scott home | unseen_water_watch, sims_activity | `houseboat` > 0, Sim on deck, goes on | Sim in the water or stuck | **inferred** |
+| I-439-4 | 248 | Clearing the cut mark across the wait leaves the plan after it marked and cuttable | unseenfbplan cuts in the on arm | gate2 route bars | R1-R6 pass | plans uncut or mark stuck | **inferred** |
+| I-439-5 | 248 | Skipping the taxi loses nothing (no game logic depends on a boat trip of a townie) | verify run | verify-shortcut.ts | 0 stuck among moved | stuck or lost Sim | **inferred** |
+| I-439-6 | 248 | `UfPre`, `UfPlanBody`, `UfPlan` IL unchanged, `PlanBackoff` not on a D hold stack | source read and `git diff` | tools/swap-stack-audit.ts | no diff, audit passes | - | **verified** |
