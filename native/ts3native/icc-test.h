@@ -33,7 +33,7 @@ static void TestIdleCheckC() {
                       offsetof(Ts3nCounters, icShadow) == 0x5B8C && offsetof(Ts3nCounters, icFb) == 0x5BA4 &&
                       offsetof(Ts3nCounters, icShadowMismatch) == 0x5BC8 && sizeof(Ts3nCounters) == 5909 * 4,
                   "counters v903 layout after v902 (docs/registry.md)");
-    assert(k.version == 908);
+    assert(k.version == 909);
     assert(kIcSite.site == 0x0075598B && kIcSite.target == 0x0082EDB0);
     memset(&k.icReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, icReady));
     const LONG gvTaken0 = k.gvTaken, gvCalls0 = k.gvCalls, gvShadow0 = k.gvShadowRuns;  // GoalValidRO's own, untouched here

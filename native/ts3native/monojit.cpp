@@ -1,6 +1,8 @@
 // [MonoJit] (docs/527 step 1, docs/207 §7-§14, counters v908 jit*): the method compiler of native/monohost/monohost-jit.cpp
-// in the game, without lazy frames, the inliner and count mode. Default OFF. Included by ts3native.cpp after autshadow.cpp
-// (the store templates call Satb's log); ilpatch.cpp's detour of the transform entry calls JitPostPass after EA's transform.
+// in the game, without the inliner and count mode. Default OFF. Included by ts3native.cpp after autshadow.cpp (the store
+// templates call Satb's log); ilpatch.cpp's detour of the transform entry calls JitPostPass after EA's transform.
+// Direct=1 (docs/207 §12, docs/537, counters v909) adds the host's lazy frames: a call from compiled code to a compiled
+// method writes no frame until the callee's first exit. Trap=1 is C6's reader trap around them.
 //
 // How it works (the host's, docs/207 §7): a listed method whose IL hash is known gets compiled from the mint code EA's
 // transform just built. Every instruction start's opcode word becomes JIT_OP (0x1A9, EA's "Unimplemented" slot; leave.s
@@ -8,14 +10,15 @@
 // and jumps there on the sim thread. Native code runs inside the interpreter's own C frame, every local, argument and
 // stack slot stays in arena memory, and anything without a template leaves through "exit to handler": edi = ip,
 // [ebp-4] = ip, eax = edx = original opcode, jmp to the LIVE jump-table entry, so CallPath, Satb's swaps and MintDivGuard
-// stay in effect. Exits leave no native frame behind (Direct=0: every call and return runs EA's or CallPath's handler).
+// stay in effect. With Direct=0 exits leave no native frame behind: every call and return runs EA's or CallPath's handler.
 //
 // Any other thread (the [AutShadow] worker, the finalizer) and the sim thread before its first loop iteration take the
 // original opcode's live handler from JitEnter: no compiled code ever runs there (docs/207 §14).
 //
 // ForceJIT (MonoPatcher, 0xE5637D jne -> 90 90) re-transforms a method on every call into new mint code: the post-pass
-// refuses while the byte is not 0x75, and old patched words are simply not reached, so unlike a lazy call site nothing
-// here needs the per-call test of mintcall.cpp (compiled code is only entered through words in the code EA dispatches).
+// refuses while the byte is not 0x75, and old patched words are simply not reached; only a lazy call site tests the byte
+// per call, since it enters the callee without EA's transform check (compiled code is otherwise only entered through words
+// in the code EA dispatches).
 //
 // Verify (Mode=2, docs/527 §3): one fresh call in VerifyEvery per method runs compiled, the reachable graph is restored,
 // EA's interpreter runs the same call and every word must match; what stays is the interpreter's result. The first
@@ -23,6 +26,7 @@
 // the snapshot size (compiled only).
 
 #include "ts3addr.h"  // TS3A(x): TS3W.exe addresses by their Steam 1.67 value
+#include <tlhelp32.h>  // the reader trap: the other threads
 
 static const DWORD JIT_OP = 0x1A9, JIT_EA_UNIMPLEMENTED = TS3A(0x00E596C2);
 static const DWORD JIT_PE_STAMP = 0x52DEC247, JIT_PE_SIZE = TS3A(0x00E5A000);  // the exe gate: Steam 1.67 (docs/527 §4.1)
@@ -32,6 +36,7 @@ static const BYTE* g_jitOpLen = (const BYTE*)(uintptr_t)TS3A(0x01195088);       
 static const BYTE* g_jitSuper = (const BYTE*)(uintptr_t)TS3A(0x0108FCD8);        // superinstruction descriptors (0x48 bytes each)
 static const char* const* g_jitOpNames = (const char* const*)(uintptr_t)TS3A(0x011949E0);
 static const BYTE* g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D);     // MonoPatcher's jne; 0x75 = stock
+static const void* const* g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);  // mono_defaults transparent_proxy_class (docs/130 §10.2: stays NULL here)
 static DWORD g_jitMemcpy = TS3A(0x00F7E8A6), g_jitFmod = TS3A(0x00F7EFB0);        // EA's CRT memcpy thunk, _CIfmod
 static DWORD g_jitMemset = TS3A(0x00F7E8B8), g_jitAullshr = TS3A(0x00F7EEE0), g_jitIfaceOff = TS3A(0x00D70870);  // memset thunk, _aullshr, Class_GetInterfaceOffset (selftest redirects)
 static const DWORD* g_jitMemmove = (const DWORD*)(uintptr_t)TS3A(0x00F95684);    // the memmove import
@@ -54,6 +59,9 @@ static LONG g_jitLogN;
 static CRITICAL_SECTION g_jitCs;
 static void* g_jitDomain;            // the transform context's domain, per compile (rm is per domain)
 static void* g_jitObjectClass;       // an object[] takes any reference without the class check
+static bool g_jitLazy, g_jitLazyPass;  // [MonoJit] Direct=1 (docs/207 §12); the lazy body is being emitted
+static bool g_jitLeafOnly = true;    // [MonoJit] DirectLeaf: docs/223 §8 "narrow scope first": no chains, no guarded callvirt
+static bool g_jitTrap;               // [MonoJit] Trap=1 (docs/537 §3): call sites open the reader-trap window
 
 static bool JitEndsWith(const char* full, const char* key) {  // "ns.Class.Method" ends in "Class.Method" at a dot
     const size_t fl = strlen(full), l = strlen(key);
@@ -261,7 +269,8 @@ static const DWORD JIT_TAB_N = 1 << 15;  // JitEnter's mask
 static const int JIT_METH_N = 2048, JIT_POS_N = 24576, JIT_MAX_POS = 4000, JIT_MAX_WORDS = 16384, JIT_CODE_BYTES = 2 << 20;
 struct JitMeth { u8* rm; unsigned short* code; int words; int pos0, posN; char name[96]; int nativeOps, exitOps, bytes; u8* native0; bool verifyOk, dead; DWORD tick; };
 struct JitFix { u8* rel; int targetW; bool abs; };  // abs: a switch table slot takes the label itself
-struct JitScratch { int posW[JIT_MAX_POS + 64]; unsigned short posOp[JIT_MAX_POS + 64]; u8* label[JIT_MAX_POS + 64]; JitFix fix[JIT_MAX_POS + 64]; int wordToPos[JIT_MAX_WORDS]; };
+// posReal: an EA instruction start (dispatch can land there), not a superop's inner position
+struct JitScratch { int posW[JIT_MAX_POS + 64]; unsigned short posOp[JIT_MAX_POS + 64]; bool posReal[JIT_MAX_POS + 64]; u8* label[JIT_MAX_POS + 64]; JitFix fix[JIT_MAX_POS + 64]; int wordToPos[JIT_MAX_WORDS]; };
 static JitEnt* g_jitTab;                 // JIT_TAB_N entries + a 4096-entry overflow tail (no wrap in the probe loop)
 static JitMeth* g_jitMeth;
 static int g_jitMethN;
@@ -294,22 +303,75 @@ static void JitProt(u8* p, size_t n, DWORD prot) {
 }
 static void JitVerifyExitStub();
 
+// ---- lazy frames (docs/207 §12.3, §12.7; the host's v2): a compiled call site whose callee is compiled calls the callee's
+// lazy body natively, with no frame record, MonoInvocation, depth or ThreadContext write. The callee's frame is written
+// (JitLazyMat, the same words EA's push writes) only at the callee's first exit to an EA handler; the native call is then
+// abandoned and the caller resumes through EA's return, as after any interpreted call. Block the call site pushes (the lazy
+// body sees it at [esp+4]; it pushes nothing itself, so in a chain the outer block sits right above the return address
+// into the outer lazy body). B_VT: the lazy body's vt cursor, [ebp-0xC] of a written frame.
+enum { B_ARGS = 0, B_THIS = 4, B_RIP = 8, B_RSP = 12, B_RSLOT = 16, B_RM = 20, B_EBX = 24, B_EDI = 28, B_CIP = 32, B_LVL = 36, B_VT = 40, B_SIZE = 44 };
+static void JitLazyMat();
+struct JitLazyCell { const u8* rm; u8* entry; };  // callee -> its lazy body (NULL until compiled); call sites read entry
+// a callvirt site of a virtual method: compares the receiver's class with EA's inline cache and takes the cache's target;
+// JitGuardFill looks the target's lazy body and frame sizes up once per target change. A target not transformed yet leaves
+// rm NULL (asked again at the next call), one with no lazy body leaves entry NULL (bails until the cache changes or the
+// target compiles: the publish step refills).
+struct JitGuardSite { const u8* rm; u8* entry; DWORD w38, w3E, wLoc, w3C, wVt; };
+static const int JIT_CELL_N = 2048, JIT_GUARD_N = 1024;
+static JitLazyCell* g_jitLazyCell;   // carved from the region
+static JitGuardSite* g_jitGuard;
+static int g_jitLazyCellN, g_jitGuardN;
+static JitLazyCell* JitLazyCellFor(const u8* rm) {
+    for (int i = 0; i < g_jitLazyCellN; i++) if (g_jitLazyCell[i].rm == rm) return &g_jitLazyCell[i];
+    if (g_jitLazyCellN >= JIT_CELL_N) return NULL;
+    g_jitLazyCell[g_jitLazyCellN].rm = rm;
+    return &g_jitLazyCell[g_jitLazyCellN++];
+}
+static void __cdecl JitGuardFill(JitGuardSite* s, const u8* rm) {
+    s->rm = NULL, s->entry = NULL;
+    if (!rm) return;
+    const DWORD fl = *(const DWORD*)(rm + 0x44);
+    if (!(fl & 0x100)) return;
+    s->rm = rm;
+    if (!(fl & 0x200) || *(const DWORD*)(rm + 0x24)) return;  // no this, or an EA native body
+    JitLazyCell* cell = JitLazyCellFor(rm);
+    if (!cell || !cell->entry) return;
+    s->w38 = *(const unsigned short*)(rm + 0x38), s->w3E = *(const unsigned short*)(rm + 0x3E);
+    s->wVt = s->w3E + *(const unsigned short*)(rm + 0x34);
+    s->wLoc = s->wVt + *(const unsigned short*)(rm + 0x36);
+    s->w3C = (fl & 0x800) ? *(const unsigned short*)(rm + 0x3C) : 0;
+    s->entry = cell->entry;
+}
+// a method off for the session (a verify mismatch): no call site enters its lazy body any more
+static void JitLazyOff(const u8* rm) {
+    for (int i = 0; i < g_jitLazyCellN; i++) if (g_jitLazyCell[i].rm == rm) g_jitLazyCell[i].entry = NULL;
+    for (int i = 0; i < g_jitGuardN; i++) if (g_jitGuard[i].rm == rm) g_jitGuard[i].entry = NULL;
+}
+static void JitTrapOpenStub();
+static void JitTrapCloseStub();
+
 // exit to the live handler of base opcode `op` at ip (state is exactly the interpreter's: esi, frame memory)
 static void EmitExit(Em& e, const unsigned short* ip, DWORD op, bool ret) {
     e.incAbs(&ts3native_counters.jitExits);
     e.b(0xBF); e.d((DWORD)(uintptr_t)ip);   // mov edi, ip
+    if (g_jitLazyPass) {                     // lazy body: write the frame first, then the same exit
+        e.movRI(EAX, op);
+        e.jmpTo((const void*)JitLazyMat);
+        return;
+    }
     if (ret && g_jitMode == 2) { e.jmpTo((const void*)JitVerifyExitStub); return; }
     e.op(0x89, EDI, EBP, -4);                // mov [ebp-4], edi
     e.movRI(EAX, op);
     e.rr(0x8B, EAX, EDX);                    // mov edx, eax (rr: r/m operand first, reg operand second)
     e.b(0xFF); e.b(0x25); e.d((DWORD)(uintptr_t)(g_jitTableP + op));  // jmp dword ptr [table + op*4]: the live entry (Satb's stub in a span)
 }
-// the value-type moves' pieces: the vt cursor [ebp-0xC], a memcpy through EA's CRT thunk (cdecl: eax, ecx, edx go)
-static void VtLoad(Em& e, int r) { e.op(0x8B, r, EBP, -0xC); }
-static void VtStore(Em& e, int r) { e.op(0x89, r, EBP, -0xC); }
+// the value-type moves' pieces: the vt cursor ([ebp-0xC], or the block's B_VT in a lazy body), a memcpy through EA's CRT thunk
+// (cdecl: eax, ecx, edx go). The block reads happen with esp at the body's entry value, so the opEsp offsets hold.
+static void VtLoad(Em& e, int r) { if (g_jitLazyPass) e.opEsp(0x8B, r, 4 + B_VT); else e.op(0x8B, r, EBP, -0xC); }
+static void VtStore(Em& e, int r) { if (g_jitLazyPass) e.opEsp(0x89, r, 4 + B_VT); else e.op(0x89, r, EBP, -0xC); }
 static void VtAdd(Em& e, int n) {  // add dword [cursor], n
     if (!n) return;
-    e.b(0x81); e.m(0, EBP, -0xC);
+    if (g_jitLazyPass) { e.b(0x81); e.b(0x84); e.b(0x24); e.d(4 + B_VT); } else { e.b(0x81); e.m(0, EBP, -0xC); }
     e.d((DWORD)n);
 }
 static void VtCopy(Em& e, int dst, int src, DWORD n) {  // memcpy(dst, src, n): push n; push src; push dst; call thunk; add esp, 12
@@ -373,6 +435,193 @@ static u8* EmitIcall(Em& e, DWORD fn) {  // returns the null exit's jcc; the slo
 }
 static void JitPatchMeth(const JitMeth& m, bool on);
 
+// a type a con.callvirt dereferences to a reference (EA's 0xE52160 reads the container's valuetype bit)
+static bool JitConRef(const u8* k) {
+    if (!k) return false;
+    const u8 t = k[0xA6];  // byval_arg.type
+    if (t == 0x15) {       // GENERICINST: the container class decides
+        const u8* gc = *(const u8* const*)(k + 0xA0);
+        const u8* cc = gc ? *(const u8* const*)(gc + 4) : NULL;
+        return cc && !(cc[0x14] & 8);
+    }
+    return t == 0x0E || t == 0x12 || t == 0x14 || t == 0x1C || t == 0x1D;  // string, class, array, object, szarray
+}
+// a lazy call site's target and kind: call (0xEA, method in word 1), con.call (0xEB: the class word is skipped and the
+// method is word 2, docs/213 §1 row 3), callvirt (0xEC, declared method in word 3) or con.callvirt of a reference type
+// (0xED, method in word 4) of a non-virtual method of a reference type (direct) or of a virtual one (class guard on EA's
+// inline cache). A direct target must be transformed (the site bakes in its frame sizes); a guarded site reads them from
+// its JitGuardSite at run time.
+static bool JitLazySite(const unsigned short* ip, DWORD op, const u8* callerRm, const u8** cOut, bool* guardOut) {
+    const DWORD* items = *(const DWORD* const*)(callerRm + 0x14);
+    const u8* c = (const u8*)(uintptr_t)items[op == 0xEA ? ip[1] : op == 0xEB ? ip[2] : op == 0xEC ? ip[3] : ip[4]];
+    const u8* mm = c ? *(const u8* const*)(c + 8) : NULL;
+    if (!c || !mm) return false;
+    if (op == 0xED && !JitConRef((const u8*)(uintptr_t)items[ip[3]])) return false;
+    const DWORD fl = *(const DWORD*)(c + 0x44);
+    bool guard = false;
+    if (op == 0xEC || op == 0xED) {
+        if (!(fl & 0x200) || (fl & 0x400)) return false;
+        guard = (*(const unsigned short*)mm & 0x40) != 0;
+    }
+    if (guard && g_jitLeafOnly) return false;
+    if (!guard && !(fl & 0x100)) return false;  // not transformed: its frame sizes are still 0
+    *cOut = c, *guardOut = guard;
+    return true;
+}
+// lazy call site. Every test EA's call path (and docs/139 McCall) makes runs before any write; any of them, or no lazy
+// body yet, takes the normal exit. In a lazy body (a chain) the depth test adds the frames pending below this one, the
+// block's level is one higher, and the return-slot word is this body's own vt cursor (its frame is not written).
+static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* callerRm) {
+    const u8* c; bool guard;
+    if (!JitLazySite(ip, op, callerRm, &c, &guard)) return false;
+    const DWORD fl = *(const DWORD*)(c + 0x44);
+    const bool inst = (fl & 0x200) != 0, vtm = (fl & 0x400) != 0, lazy = g_jitLazyPass;
+    JitLazyCell* cell = NULL;
+    JitGuardSite* gs = NULL;
+    if (guard) { if (g_jitGuardN >= JIT_GUARD_N) return false; gs = &g_jitGuard[g_jitGuardN++]; }
+    else if (!(cell = JitLazyCellFor(c))) return false;
+    const DWORD* items = *(const DWORD* const*)(callerRm + 0x14);
+    const int n = c[0x40], thisOff = -(n + 1) * 8, rsp = inst ? thisOff : -n * 8, ripW = op == 0xEA ? 2 : op == 0xEB ? 3 : op == 0xEC ? 4 : 5;
+    const unsigned short w38 = *(const unsigned short*)(c + 0x38), w3E = *(const unsigned short*)(c + 0x3E);
+    const unsigned short w34 = *(const unsigned short*)(c + 0x34), w36 = *(const unsigned short*)(c + 0x36);
+    const DWORD proxy = (DWORD)(uintptr_t)g_jitProxyClassP;
+    u8* bail[16];
+    int nb = 0;
+    if (guard) {  // receiver not null, with a vtable, not the remoting class, not a value type, of the cache's class; target = the cache's
+        e.op(0x8B, ECX, ESI, thisOff); e.rr(0x85, ECX, ECX); bail[nb++] = e.jcc(0x84);
+        if (op == 0xED) { e.op(0x8B, ECX, ECX, 0); e.rr(0x85, ECX, ECX); bail[nb++] = e.jcc(0x84); }  // this = *ptr
+        e.op(0x8B, EAX, ECX, 0); e.rr(0x85, EAX, EAX); bail[nb++] = e.jcc(0x84);
+        e.op(0x8B, EAX, EAX, 0); e.b(0x3B); e.b(0x05); e.d(proxy); bail[nb++] = e.jcc(0x84);
+        e.b(0xF6); e.m(0, EAX, 0x14); e.b(8); bail[nb++] = e.jcc(0x85);
+        e.b(0x3B); e.b(0x05); e.d((DWORD)(uintptr_t)&items[ip[1]]); bail[nb++] = e.jcc(0x85);  // cmp eax, [cache.class]
+        e.b(0xA1); e.d((DWORD)(uintptr_t)&items[ip[1] + 1]);                                   // mov eax, [cache.target]
+        e.b(0x3B); e.b(0x05); e.d((DWORD)(uintptr_t)&gs->rm); u8* same = e.jcc(0x84);
+        e.b(0x60); e.b(0x50); e.b(0x68); e.d((DWORD)(uintptr_t)gs);                             // pushad; push eax; push site
+        e.b(0xE8); e.d((DWORD)(uintptr_t)JitGuardFill - ((DWORD)(uintptr_t)e.p + 4));
+        e.b(0x83); e.b(0xC4); e.b(8); e.b(0x61);                                                // add esp, 8; popad
+        Fix(same, e.p);
+        e.b(0x83); e.b(0x3D); e.d((DWORD)(uintptr_t)&gs->entry); e.b(0); bail[nb++] = e.jcc(0x84);  // no lazy body (yet)
+    } else {
+        e.b(0x83); e.b(0x3D); e.d((DWORD)(uintptr_t)&cell->entry); e.b(0); bail[nb++] = e.jcc(0x84);  // no lazy body (yet)
+    }
+    e.b(0x80); e.b(0x3D); e.d((DWORD)(uintptr_t)g_jitForceJit); e.b(0x75); bail[nb++] = e.jcc(0x85);  // MonoPatcher ForceJIT active
+    if (!guard) {
+        if (inst && !vtm) {  // EA's remoting check reads this->vtable->klass (null: EA's path faults or throws)
+            e.op(0x8B, ECX, ESI, thisOff); e.rr(0x85, ECX, ECX); bail[nb++] = e.jcc(0x84);
+            if (op == 0xED) { e.op(0x8B, ECX, ECX, 0); e.rr(0x85, ECX, ECX); bail[nb++] = e.jcc(0x84); }  // this = *ptr
+            e.op(0x8B, EAX, ECX, 0); e.rr(0x85, EAX, EAX); bail[nb++] = e.jcc(0x84);
+            e.op(0x8B, EAX, EAX, 0); e.b(0x3B); e.b(0x05); e.d(proxy); bail[nb++] = e.jcc(0x84);
+            if (op >= 0xEC) { e.b(0xF6); e.m(0, EAX, 0x14); e.b(8); bail[nb++] = e.jcc(0x85); }  // value-type receiver
+        } else if (inst)
+            e.op(0x8B, ECX, ESI, thisOff);  // a value-type method: this is a pointer (con.call too)
+        else
+            e.rr(0x33, ECX, ECX);
+    }
+    e.op(0x8B, EDX, EBP, 8);
+    e.op(0x8B, EAX, EDX, 0x140);
+    if (lazy) e.opEsp(0x03, EAX, 4 + B_LVL);                      // + the frames pending below this body
+    e.b(0x40);                                                    // eax = depth + 1 (+ pending)
+    e.op(0x3B, EAX, EBP, -0x30); bail[nb++] = e.jcc(0x8D);        // the slot must hold a MonoInvocation (JitLazyMat needs it; slots fill in order)
+    e.b(0x69); e.b(0xC0); e.d(0x130);                             // imul eax, eax, 0x130
+    e.b(0x83); e.b(0xBC); e.b(0x05); e.d((DWORD)-0x4C74); e.b(0); bail[nb++] = e.jcc(0x84);  // cmp dword [ebp+eax-0x4C74], 0
+    e.op(0x8B, EDX, EDX, 0x13C); e.rr(0x85, EDX, EDX); bail[nb++] = e.jcc(0x84);              // arena chunk with room
+    e.op(0x8B, EAX, EDX, 0);
+    if (guard) { e.b(0x03); e.b(0x05); e.d((DWORD)(uintptr_t)&gs->w38); } else { e.b(0x05); e.d(w38); }
+    e.op(0x3B, EAX, EDX, 4); bail[nb++] = e.jcc(0x87);
+    // commit: arena bump, EA's return-slot word, the block, the callee's registers
+    e.op(0x89, EAX, EDX, 0);                                      // [chunk] = top + size
+    if (op == 0xED) e.op(0x89, ECX, ESI, thisOff);                // con.callvirt: the dereferenced receiver in its slot, as EA's handler leaves it
+    if (guard) { e.b(0x2B); e.b(0x05); e.d((DWORD)(uintptr_t)&gs->w38); } else { e.b(0x2D); e.d(w38); }  // eax = callee arena base
+    VtLoad(e, EDX);
+    e.op(0x89, EDX, ESI, 0);                                      // [return slot] = vt cursor, as EA's call writes
+    if (guard) { e.rr(0x8B, EAX, EDX); e.b(0x03); e.b(0x15); e.d((DWORD)(uintptr_t)&gs->wVt); } else e.op(0x8D, EDX, EAX, w3E + w34);
+    e.b(0x50 + EDX);                                              // B_VT = the callee's vt area start
+    e.incAbs(&ts3native_counters.jitLazyCalls);
+    if (lazy) { e.b(0xFF); e.b(0xB4); e.b(0x24); e.d(4 + B_LVL); e.b(0xFF); e.b(0x04); e.b(0x24); }  // B_LVL = own level + 1
+    else { e.b(0x6A); e.b(1); }                                                                      // B_LVL = 1
+    e.b(0x68); e.d((DWORD)(uintptr_t)ip);                         // B_CIP
+    e.b(0x50 + EDI); e.b(0x50 + EBX);                             // B_EDI, B_EBX
+    if (guard) { e.b(0xFF); e.b(0x35); e.d((DWORD)(uintptr_t)&gs->rm); } else { e.b(0x68); e.d((DWORD)(uintptr_t)c); }  // B_RM
+    e.b(0x50 + ESI);                                              // B_RSLOT
+    e.op(0x8D, EDX, ESI, rsp); e.b(0x50 + EDX);                   // B_RSP
+    e.b(0x68); e.d((DWORD)(uintptr_t)(ip + ripW));                // B_RIP
+    e.b(0x50 + ECX);                                              // B_THIS
+    e.op(0x8D, EDX, ESI, -n * 8); e.b(0x50 + EDX);                // B_ARGS
+    e.rr(0x8B, EAX, EBX);                                         // mov ebx, eax
+    if (guard) {
+        e.rr(0x8B, EAX, ESI); e.b(0x03); e.b(0x35); e.d((DWORD)(uintptr_t)&gs->w3E);   // esi = eax + eval offset
+        e.rr(0x8B, EAX, EDI); e.b(0x03); e.b(0x3D); e.d((DWORD)(uintptr_t)&gs->wLoc);  // edi = eax + locals offset
+        e.b(0x8B); e.b(0x0D); e.d((DWORD)(uintptr_t)&gs->w3C); e.rr(0x85, ECX, ECX); u8* noInit = e.jcc(0x84);  // init locals, if the target has them
+        e.b(0x50 + EDI); e.rr(0x33, EAX, EAX); e.b(0xF3); e.b(0xAA); e.b(0x58 + EDI);
+        Fix(noInit, e.p);
+    } else {
+        e.op(0x8D, ESI, EAX, w3E);
+        e.op(0x8D, EDI, EAX, w3E + w34 + w36);
+        if (fl & 0x800) {  // init locals: EA clears rm+0x3C bytes at the locals base
+            e.b(0x50 + EDI); e.movRI(ECX, *(const unsigned short*)(c + 0x3C)); e.rr(0x33, EAX, EAX); e.b(0xF3); e.b(0xAA); e.b(0x58 + EDI);
+        }
+    }
+    const bool window = g_jitTrap && !lazy;  // the outermost call of a chain opens the reader-trap window (docs/537 §3)
+    if (window) { e.b(0xE8); e.d((DWORD)(uintptr_t)JitTrapOpenStub - ((DWORD)(uintptr_t)e.p + 4)); }
+    e.b(0xFF); e.b(0x15); e.d(guard ? (DWORD)(uintptr_t)&gs->entry : (DWORD)(uintptr_t)&cell->entry);  // call [entry]
+    if (window) { e.b(0xE8); e.d((DWORD)(uintptr_t)JitTrapCloseStub - ((DWORD)(uintptr_t)e.p + 4)); }
+    e.opEsp(0x8B, EBX, B_EBX); e.opEsp(0x8B, EDI, B_EDI); e.opEsp(0x8B, ESI, B_RSP);
+    if (c[0x44] != 1) {  // EA's frame return copies the return slot's 8 bytes to the caller's new top
+        e.opEsp(0x8B, EAX, B_RSLOT);
+        e.op(0x8B, ECX, EAX, 0); e.op(0x89, ECX, ESI, 0); e.op(0x8B, ECX, EAX, 4); e.op(0x89, ECX, ESI, 4); e.addEsi(8);
+    }
+    e.b(0x83); e.b(0xC4); e.b(B_SIZE);                            // add esp, B_SIZE
+    u8* skip = e.jmp();
+    for (int i = 0; i < nb; i++) Fix(bail[i], e.p);
+    EmitExit(e, ip, op, false);
+    Fix(skip, e.p);
+    ts3native_counters.jitLazySites++;
+    if (guard) ts3native_counters.jitGuardSites++;
+    return true;
+}
+// lazy body ret / ret.void: values left on the eval stack go to EA's ret (it logs); else the 8-byte copy to the return
+// slot, the arena pop and a native ret to the call site
+static void EmitLazyRet(Em& e, const unsigned short* ip, DWORD op, const u8* rm, bool value) {
+    const unsigned short w3E = *(const unsigned short*)(rm + 0x3E);
+    e.op(0x8D, EAX, EBX, w3E + (value ? 8 : 0)); e.rr(0x39, ESI, EAX);
+    u8* slow = e.jcc(0x87);
+    if (value) {
+        e.opEsp(0x8B, EAX, 4 + B_RSLOT);
+        e.op(0x8B, ECX, ESI, -8); e.op(0x89, ECX, EAX, 0); e.op(0x8B, ECX, ESI, -4); e.op(0x89, ECX, EAX, 4);
+    }
+    e.op(0x8B, EAX, EBP, 8); e.op(0x8B, EAX, EAX, 0x13C); e.op(0x89, EBX, EAX, 0);  // [chunk] = callee arena base
+    e.b(0xC3);
+    Fix(slow, e.p);
+    EmitExit(e, ip, op, true);
+}
+
+// before a listed method is compiled: EA's transform for its listed direct callees that are not transformed yet (a lazy
+// site bakes in the callee's frame sizes, and a callee compiled first has its lazy body when the caller is emitted). Only
+// listed callees: nothing else gets a lazy body. Transform builds code only; a failure returns its exception and is left
+// for EA's own transform at the first call. A virtual callee is left to its guard site, except a con.call's: that target
+// is static, and an interface implementation such as UInt64.Equals(ulong) is "virtual final" in metadata.
+static void JitPreTransform(u8* rm, void* ctx) {
+    const unsigned short* code = *(const unsigned short* const*)rm;
+    const int words = *(const unsigned short*)(rm + 0x3A);
+    const DWORD* items = *(const DWORD* const*)(rm + 0x14);
+    for (int i = 0; i < words;) {
+        const unsigned short w = code[i];
+        if (w == 0xE8) { i += JitSwitchLen(code + i); continue; }
+        int len = JitLen(code + i);
+        if (len <= 0) return;
+        if (w >= 0xEA && w <= 0xED) {
+            BYTE* c = (BYTE*)(uintptr_t)items[w == 0xEA ? code[i + 1] : w == 0xEB ? code[i + 2] : w == 0xEC ? code[i + 3] : code[i + 4]];
+            const u8* mm = c ? *(const u8* const*)(c + 8) : NULL;
+            if (c && mm && !(*(const DWORD*)(c + 0x44) & 0x100) && (w == 0xEB || !(*(const unsigned short*)mm & 0x40))) {
+                char name[256];
+                JitMethodName(c, name, sizeof(name));
+                if (JitListed(name)) IlpXform(c, ctx);
+            }
+        }
+        i += len;
+    }
+}
+
 // the word a compiled position gets: JIT_OP, except leave.s. EA's leave / leave.s handler 0xE59315 re-reads [edi] to pick
 // the operand size (0xE5933A cmp word ptr [edi], 0x9C): with JIT_OP there it reads leave.s's 16-bit offset plus the next
 // word as a 32-bit offset and jumps to a wild ip. leave.s always exits to that handler, so its own word can stay.
@@ -387,12 +636,13 @@ static const char* JitCompile(u8* rm) {
     // 1. positions: every instruction start, superops expanded into their base instructions
     int* const posW = g_js->posW;
     unsigned short* const posOp = g_js->posOp;
+    bool* const posReal = g_js->posReal;
     int n = 0;
     for (int i = 0; i < words;) {
         unsigned op = code[i];
         if (n >= JIT_MAX_POS) return "too many positions";
         if (op == 0xE8) {  // switch: compiled as an exit (variable length)
-            posW[n] = i, posOp[n++] = 0xE8;
+            posW[n] = i, posOp[n] = 0xE8, posReal[n++] = true;
             i += JitSwitchLen(code + i);
             continue;
         }
@@ -404,15 +654,27 @@ static const char* JitCompile(u8* rm) {
             for (int k = 0; k < m; k++) {
                 unsigned short b = ((const unsigned short*)(d + 6))[k];
                 if (k && code[at] != b) return "a superop's inner word differs";
-                posW[n] = at, posOp[n++] = b;
+                posW[n] = at, posOp[n] = b, posReal[n++] = k == 0;
                 at += g_jitOpLen[b];
             }
         } else
-            posW[n] = i, posOp[n++] = (unsigned short)op;
+            posW[n] = i, posOp[n] = (unsigned short)op, posReal[n++] = true;
         i += len;
     }
-    // 2. emit (bound: 256 bytes per position, as the host's pool check; a switch's table is 2 bytes per mint word it takes)
-    const size_t need = 256 * (size_t)n + 2 * (size_t)words + 512;
+    // 2. emit. With lazy frames, a method whose every position is native, ret / ret.void or a call this compiler makes lazily
+    // (a target with no lazy body at run time means JitLazyMat, then EA's call; DirectLeaf: no call at all) first gets its
+    // lazy body, then the normal one; label[] and fix[] end as the normal body's. A leaf or chain body with exit-free templates
+    // can still exit (a null, a bound): that exit writes the frame.
+    bool lazyOk = g_jitLazy;
+    for (int k = 0; k < n && lazyOk; k++) {
+        const JitOpInfo t = posOp[k] < 0x1C1 ? g_opInfo[posOp[k]] : JitOpInfo{K_EXIT, 0, 0};
+        const u8* lc; bool lg;
+        if (!g_jitLeafOnly && t.kind == K_EXIT && posOp[k] >= 0xEA && posOp[k] <= 0xED && posReal[k] && JitLazySite(code + posW[k], posOp[k], rm, &lc, &lg)) continue;
+        if (t.kind == K_EXIT || (t.kind == K_RET && posOp[k] != 0x06 && posOp[k] != 0x07)) lazyOk = false;
+    }
+    // bound: 256 bytes per position, as the host's pool check (a lazy site in both bodies: 768); a switch's table is 2 bytes
+    // per mint word it takes
+    const size_t need = (g_jitLazy ? 768 : 256) * (size_t)n + 2 * (size_t)words + 512;
     if ((size_t)(g_jitCodeEnd - (g_jitCode + g_jitCodeUsed)) < need) return "code region full";
     u8* const start = g_jitCode + g_jitCodeUsed;
     JitProt(start, need, PAGE_READWRITE);  // from the end of the last method on: no finished code lives here (its last page flips below)
@@ -424,8 +686,13 @@ static const char* JitCompile(u8* rm) {
     int nf = 0, nat = 0, ex = 0;
     Em e = {start};
     const char* why = NULL;
+    u8* lazyEntry = NULL;
     const DWORD* argOff = *(const DWORD* const*)(rm + 0x1C);
     const DWORD* items = *(const DWORD* const*)(rm + 0x14);
+    for (int pass = lazyOk ? 0 : 1; pass < 2 && !why; pass++) {
+    g_jitLazyPass = pass == 0;
+    nf = 0, nat = 0, ex = 0;
+    if (g_jitLazyPass) lazyEntry = e.p;
     for (int k = 0; k < n; k++) {
         label[k] = e.p;
         const unsigned short* ip = code + posW[k];
@@ -454,8 +721,8 @@ static const char* JitCompile(u8* rm) {
             e.load(w == 6 ? 5 : w, EAX, EBX, u16); e.op(0x89, EAX, ESI, 0);
             if (w == 6) { e.op(0x8B, ECX, EBX, u16 + 4); e.op(0x89, ECX, ESI, 4); }
             e.addEsi(8); break;
-        case K_LDTHIS:  // MonoInvocation +0xC
-            e.op(0x8B, EAX, EBP, -8); e.op(0x8B, EAX, EAX, 0xC);
+        case K_LDTHIS:  // MonoInvocation +0xC; lazy body: the call site's block
+            if (g_jitLazyPass) e.opEsp(0x8B, EAX, 4 + B_THIS); else { e.op(0x8B, EAX, EBP, -8); e.op(0x8B, EAX, EAX, 0xC); }
             e.op(0x89, EAX, ESI, 0); e.addEsi(8); break;
         case K_LDARGA: e.op(0x8D, EAX, EBX, u16); e.op(0x89, EAX, ESI, 0); e.addEsi(8); break;
         case K_LDLOC:
@@ -471,7 +738,7 @@ static const char* JitCompile(u8* rm) {
             break;
         case K_STINARG: {  // arena[argOff[i]] = stackargs[i] (offset constant per method)
             int off = (int)argOff[u16];
-            e.op(0x8B, ECX, EBP, -8); e.op(0x8B, ECX, ECX, 0x14);
+            if (g_jitLazyPass) e.opEsp(0x8B, ECX, 4 + B_ARGS); else { e.op(0x8B, ECX, EBP, -8); e.op(0x8B, ECX, ECX, 0x14); }
             e.op(0x8B, EAX, ECX, u16 * 8); e.store(w, EAX, EBX, off);
             if (w == 6) { e.op(0x8B, EDX, ECX, u16 * 8 + 4); e.op(0x89, EDX, EBX, off + 4); }
             break;
@@ -656,7 +923,7 @@ static const char* JitCompile(u8* rm) {
         }
         case K_STINARGVT: {  // arena[argOff[i]] = *(stackargs[i].p), size bytes; the caller's copy stays on its vt stack
             const DWORD sz = *(const DWORD*)(ip + 2);
-            e.op(0x8B, ECX, EBP, -8); e.op(0x8B, ECX, ECX, 0x14);
+            if (g_jitLazyPass) e.opEsp(0x8B, ECX, 4 + B_ARGS); else { e.op(0x8B, ECX, EBP, -8); e.op(0x8B, ECX, ECX, 0x14); }
             e.op(0x8B, ECX, ECX, u16 * 8); e.op(0x8D, EDX, EBX, (int)argOff[u16]);
             VtCopy(e, EDX, ECX, sz); break;
         }
@@ -708,9 +975,11 @@ static const char* JitCompile(u8* rm) {
             else if (t.x >= 4) { e.load(t.x == 4 ? 1 : t.x == 5 ? 2 : t.x == 6 ? 3 : 4, EAX, ESI, -8); e.op(0x89, EAX, ESI, -8); }
             break;  // conv.i4.i8: the low word already is the result
         default:
-            if (op == 0xEA && (g_jitGroups & 256)) {
+            if (op == 0xEA && (g_jitGroups & 256) && !g_jitLazyPass) {
                 if (const DWORD fn = JitIcallFn(ip, rm)) { exitRel[0] = EmitIcall(e, fn); break; }
             }
+            if (g_jitLazyPass && (op == 0x06 || op == 0x07)) { EmitLazyRet(e, ip, op, rm, op == 0x06); nat++; continue; }
+            if (op >= 0xEA && op <= 0xED && g_jitLazy && !(g_jitLeafOnly && g_jitLazyPass) && posReal[k] && EmitLazyCall(e, ip, op, rm)) { nat++; continue; }
             EmitExit(e, ip, op, t.kind == K_RET);
             ex++;
             continue;
@@ -732,6 +1001,8 @@ static const char* JitCompile(u8* rm) {
         if (tp < 0) { why = "a branch target is not an instruction"; break; }
         if (fix[f].abs) memcpy(fix[f].rel, &label[tp], 4); else Fix(fix[f].rel, label[tp]);
     }
+    }
+    g_jitLazyPass = false;
     const int bytes = (int)(e.p - start);
     JitProt(start, need, PAGE_EXECUTE_READ);
     FlushInstructionCache(GetCurrentProcess(), start, bytes);
@@ -758,7 +1029,12 @@ static const char* JitCompile(u8* rm) {
     if (g_jitPatched) JitPatchMeth(M, true);
     ts3native_counters.jitMethods = g_jitMethN;
     ts3native_counters.jitCodeKB = (LONG)(g_jitCodeUsed >> 10);
-    if (g_jitLogN++ < 256) Log("jit: compiled %s: %d positions, %d native, %d exits, %d bytes%s", M.name, n, nat, ex, bytes, M.verifyOk ? "" : ", not verified (branch to word 0)");
+    if (lazyEntry) {
+        if (JitLazyCell* lc = JitLazyCellFor(rm)) lc->entry = lazyEntry, ts3native_counters.jitLazyBodies++;
+        for (int i = 0; i < g_jitGuardN; i++)  // guard sites that met this method before it had a lazy body
+            if (g_jitGuard[i].rm == rm && !g_jitGuard[i].entry) JitGuardFill(&g_jitGuard[i], rm);
+    }
+    if (g_jitLogN++ < 256) Log("jit: compiled %s: %d positions, %d native, %d exits, %d bytes%s%s", M.name, n, nat, ex, bytes, lazyEntry ? ", lazy body" : "", M.verifyOk ? "" : ", not verified (branch to word 0)");
     return NULL;
 }
 
@@ -775,6 +1051,7 @@ static void JitKill(JitMeth& m, DWORD ip) {
     Ts3nCounters& C = ts3native_counters;
     m.dead = true;
     JitPatchMeth(m, false);
+    JitLazyOff(m.rm);
     if (!C.jitFirstBad) C.jitFirstBad = (LONG)(&m - g_jitMeth) + 1;
     Log("jit verify: %s off for the session (its ret at word %ld, %ld mismatches so far)", m.name, (long)(((const unsigned short*)(uintptr_t)ip) - m.code), C.jitMismatch);
 }
@@ -1019,6 +1296,230 @@ static void* JitOrig(JitRegs* r, DWORD ip, DWORD op) {
     return (void*)(uintptr_t)g_jitTableP[op];  // the live entry, as EmitExit
 }
 
+// ---- reader trap (docs/537 §3, docs/223 §8 risk 1): proves nothing reads a frame a lazy call did not write. A sampled window
+// runs from the outermost lazy call to its return or first frame write: the dead record slots above the depth hold poison,
+// and the sim thread's debug registers watch the chain head, the depth, the next slot and the current-state global. Reads
+// by compiled code (its own depth test) do not count. The other threads get the same addresses every few seconds. Hits go
+// to the log with module, thread and stack; a hit in a window, or off the sim thread outside the census (kJitReaders), is
+// unknown: Direct=1 cannot ship with one.
+static const DWORD JIT_TRAP_CODE = 0xE0503909, JIT_TRAP_POISON = 0xBADF0000;
+static const DWORD JIT_TRAP_DR7 = 0xFFFF0055;  // all four: local enable, read or write, 4 bytes
+static DWORD g_jitTrapEvery = 1024;  // [MonoJit] TrapEvery: lazy calls per window
+static DWORD g_jitTrapTick, g_jitTrapLastArm;
+static bool g_jitTrapOpen;           // sim thread only
+static DWORD g_jitTrapDr[4];         // what the next arm writes
+static DWORD g_jitTrapOther[2];      // the last window's chain head and depth, for the other threads
+static PVOID g_jitTrapVeh;
+static LONG g_jitTrapLog;
+static const struct { DWORD lo, hi; const char* what; } kJitReaders[] = {  // docs/data/frame-readers.csv, every frame reader of the census
+    {TS3A(0x00E52540), TS3A(0x00E525B8), "stack walk"}, {TS3A(0x00E529A0), TS3A(0x00E52B60), "stack trace"},
+    {TS3A(0x00E53130), TS3A(0x00E53220), "interruption helpers, frame count"}, {TS3A(0x00E534E0), TS3A(0x00E53542), "records by depth"},
+    {TS3A(0x00E53550), TS3A(0x00E53740), "may-yield, frame save"}, {TS3A(0x00E53740), TS3A(0x00E53EB0), "native raise, trace"},
+    {TS3A(0x00E53EB0), TS3A(0x00E5A600), "ves_exec and task entry"}, {TS3A(0x00D70E00), TS3A(0x00D83000), "script host"},
+};
+static const char* JitTrapReader(DWORD eip) {
+    for (const auto& r : kJitReaders) if (eip >= r.lo && eip < r.hi) return r.what;
+    return NULL;
+}
+static void JitTrapArm(DWORD a, DWORD b, DWORD c, DWORD d) {  // this thread's debug registers, through the VEH; all 0 = off
+    g_jitTrapDr[0] = a, g_jitTrapDr[1] = b, g_jitTrapDr[2] = c, g_jitTrapDr[3] = d;
+    RaiseException(JIT_TRAP_CODE, 0, 0, NULL);
+}
+static bool JitOwnsXcpt(const EXCEPTION_POINTERS* e) {  // XcptLog: ours, not a crash
+    if (!g_jitTrapVeh) return false;
+    return e->ExceptionRecord->ExceptionCode == JIT_TRAP_CODE || (e->ExceptionRecord->ExceptionCode == EXCEPTION_SINGLE_STEP && (e->ContextRecord->Dr6 & 0xF));
+}
+static void JitTrapHit(const CONTEXT* c, DWORD watched) {
+    Ts3nCounters& C = ts3native_counters;
+    const u8* eip = (const u8*)(uintptr_t)c->Eip;
+    if (eip >= g_jitCode && eip < g_jitCodeEnd) return;  // compiled code: the site's own depth test
+    const DWORD tid = GetCurrentThreadId();
+    const bool sim = tid == g_jitSimTid, self = c->Eip >= g_selfLo && c->Eip < g_selfHi;
+    const char* known = JitTrapReader(c->Eip);
+    if (sim && !g_jitTrapOpen) return;  // the VEH's last hit on the way out of a window
+    InterlockedIncrement(&C.jitTrapHits);
+    const bool unknown = sim || (!known && !self);
+    if (unknown) InterlockedIncrement(&C.jitTrapUnknown);
+    if (InterlockedIncrement(&g_jitTrapLog) > 64) return;
+    HMODULE mod = NULL;
+    char path[MAX_PATH] = "?";
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)eip, &mod)) GetModuleFileNameA(mod, path, sizeof(path));
+    const char* base = strrchr(path, '\\');
+    DWORD st[8] = {};
+    __try {  // the reader's return addresses: the first eight words on its stack that point into a module
+        const DWORD* sp = (const DWORD*)(uintptr_t)c->Esp;
+        for (int i = 0, k = 0; i < 256 && k < 8; i++) {
+            HMODULE h;
+            if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)(uintptr_t)sp[i], &h)) st[k++] = sp[i];
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    Log("jit trap: %s hit at eip %08lX (%s, %s), thread %lu%s, watched %08lX, window %d; stack %08lX %08lX %08lX %08lX %08lX %08lX %08lX %08lX",
+        unknown ? "UNKNOWN" : "known", c->Eip, base ? base + 1 : path, known ? known : self ? "ts3native" : "not in the census", tid, sim ? " (sim)" : "", watched, g_jitTrapOpen ? 1 : 0,
+        st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7]);
+}
+static LONG CALLBACK JitTrapVeh(EXCEPTION_POINTERS* e) {
+    CONTEXT* c = e->ContextRecord;
+    const DWORD code = e->ExceptionRecord->ExceptionCode;
+    if (code == JIT_TRAP_CODE) {
+        const bool on = g_jitTrapDr[0] != 0;
+        c->Dr0 = g_jitTrapDr[0], c->Dr1 = g_jitTrapDr[1], c->Dr2 = g_jitTrapDr[2], c->Dr3 = g_jitTrapDr[3];
+        c->Dr6 = 0, c->Dr7 = on ? JIT_TRAP_DR7 : 0;
+        c->ContextFlags |= CONTEXT_DEBUG_REGISTERS;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    if (code != EXCEPTION_SINGLE_STEP || !(c->Dr6 & 0xF)) return EXCEPTION_CONTINUE_SEARCH;
+    const DWORD dr[4] = {c->Dr0, c->Dr1, c->Dr2, c->Dr3};
+    for (int i = 0; i < 4; i++) if (c->Dr6 & (1u << i)) JitTrapHit(c, dr[i]);
+    c->Dr6 = 0;
+    c->ContextFlags |= CONTEXT_DEBUG_REGISTERS;
+    return EXCEPTION_CONTINUE_EXECUTION;
+}
+// the dead slots above the depth (the ones a chain would take): every word JitLazyMatC, like EA's push, writes before anyone
+// reads it. The poison stays after the window: a reader of a slot EA did not write crashes in the verify run, which is the point.
+static void JitTrapPoison(u8* ebp, DWORD d) {
+    const DWORD hwm = *(const DWORD*)(ebp - 0x30);
+    for (DWORD i = d + 1; i < hwm && i <= d + 8; i++) {
+        DWORD* rec = (DWORD*)(ebp + i * 0x130 - 0x4C74);
+        rec[1] = rec[2] = rec[3] = rec[4] = rec[5] = JIT_TRAP_POISON | i;
+        rec[0x128 / 4] = rec[0x12C / 4] = JIT_TRAP_POISON | i;
+        if (DWORD* inv = (DWORD*)(uintptr_t)rec[0]) for (int w = 0; w < 10; w++) inv[w] = JIT_TRAP_POISON | i;
+    }
+}
+static void __cdecl JitTrapOpen(u8* ebp) {
+    if (++g_jitTrapTick % g_jitTrapEvery || g_jitTrapOpen) return;
+    u8* st = *(u8**)(ebp + 8);
+    const u8* ctx = *(const u8* const*)(ebp + 0xC);
+    const DWORD d = *(const DWORD*)(st + 0x140);
+    JitTrapPoison(ebp, d);
+    ts3native_counters.jitTrapWindows++;
+    const u8* slot = *(const u8* const*)(ebp + (d + 1) * 0x130 - 0x4C74);
+    g_jitTrapOther[0] = (DWORD)(uintptr_t)(ctx + 8), g_jitTrapOther[1] = (DWORD)(uintptr_t)(st + 0x140);
+    g_jitTrapOpen = true;
+    JitTrapArm(g_jitTrapOther[0], g_jitTrapOther[1], (DWORD)(uintptr_t)(slot + 4), TS3A(0x011F4170));
+}
+static void __cdecl JitTrapClose() {
+    if (!g_jitTrapOpen) return;
+    JitTrapArm(0, 0, 0, 0);
+    g_jitTrapOpen = false;
+}
+static __declspec(naked) void JitTrapOpenStub() {
+    __asm {
+        pushad
+        push ebp
+        call JitTrapOpen
+        add esp, 4
+        popad
+        ret
+    }
+}
+static __declspec(naked) void JitTrapCloseStub() {
+    __asm {
+        pushad
+        call JitTrapClose
+        popad
+        ret
+    }
+}
+// every other thread watches the last window's addresses plus the two globals (a thread can only reach the sim thread's
+// frames through them, docs/537 §2); no lock is taken while a thread is suspended
+static int JitTrapArmOthers(const DWORD addr[4]) {
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snap == INVALID_HANDLE_VALUE) return 0;
+    THREADENTRY32 te = {sizeof(te)};
+    int n = 0;
+    const DWORD pid = GetCurrentProcessId(), self = GetCurrentThreadId();
+    for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+        if (te.th32OwnerProcessID != pid || te.th32ThreadID == self) continue;
+        HANDLE t = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT, FALSE, te.th32ThreadID);
+        if (!t) continue;
+        if (SuspendThread(t) != (DWORD)-1) {
+            CONTEXT c = {};
+            c.ContextFlags = CONTEXT_DEBUG_REGISTERS;
+            if (GetThreadContext(t, &c)) {
+                c.Dr0 = addr[0], c.Dr1 = addr[1], c.Dr2 = addr[2], c.Dr3 = addr[3], c.Dr6 = 0, c.Dr7 = JIT_TRAP_DR7;
+                if (SetThreadContext(t, &c)) n++;
+            }
+            ResumeThread(t);
+        }
+        CloseHandle(t);
+    }
+    CloseHandle(snap);
+    return n;
+}
+static void JitTrapTick() {  // end of a Simulate iteration: no window open
+    const DWORD now = GetTickCount();
+    if (!g_jitTrapOther[0] || now - g_jitTrapLastArm < 5000) return;
+    g_jitTrapLastArm = now;
+    const DWORD addr[4] = {TS3A(0x011F4170), TS3A(0x011F416C), g_jitTrapOther[0], g_jitTrapOther[1]};
+    const int n = JitTrapArmOthers(addr);
+    if (InterlockedIncrement(&g_jitTrapLog) <= 8) Log("jit trap: %d other threads watch the frame state (%ld windows so far)", n, ts3native_counters.jitTrapWindows);
+}
+
+// a lazy callee's first exit: write the frames EA's calls would have written at the call sites (docs/139 McCall + McPush:
+// caller record, depth and max depth, callee record, MonoInvocation, ThreadContext +8, frame words), from the blocks the
+// call sites pushed (r->esp_ = the return address into the innermost call site, its block above it; in a chain the outer
+// blocks follow, each above the return address into its lazy body, B_LVL of them in all). Outermost first, so each frame's
+// caller state is the frame just written. The arena bumps, init-locals clears and the return-slot words were done at the
+// calls. JitLazyMat then drops every native call of the chain (ecx bytes) and takes the exit.
+static void __cdecl JitLazyMatC(JitRegs* r) {
+    Ts3nCounters& C = ts3native_counters;
+    if (g_jitTrapOpen) JitTrapClose();  // what follows reads and writes what the window watches
+    const DWORD* blk[64];
+    int L = 0;
+    for (const DWORD* B = (const DWORD*)(uintptr_t)(r->esp_ + 4); L < 64; B = (const DWORD*)((const u8*)B + B_SIZE + 4)) {
+        blk[L++] = B;
+        if (B[B_LVL / 4] <= 1) break;
+    }
+    u8* const ebp = (u8*)(uintptr_t)r->ebp;
+    auto F = [ebp](int off) -> DWORD& { return *(DWORD*)(ebp + off); };
+    u8* st = (u8*)(uintptr_t)F(8);
+    for (int i = L - 1; i >= 0; i--) {
+        const DWORD* B = blk[i];
+        const DWORD ebx = i == 0 ? r->ebx : blk[i - 1][B_EBX / 4];  // this frame's arena base: the inner call site saved it
+        const DWORD d = ++*(DWORD*)(st + 0x140);
+        if ((int)d > *(const int*)(st + 0x144)) *(DWORD*)(st + 0x144) = d;
+        u8* rec = ebp + d * 0x130 - 0x4C74;
+        DWORD* prev = (DWORD*)(rec - 0x130);
+        prev[0] = F(-8), prev[1] = B[B_RIP / 4], prev[2] = B[B_RSP / 4], prev[3] = F(-0xC), prev[4] = F(-0x14);
+        *(DWORD*)(uintptr_t)(F(-8) + 0x1C) = B[B_CIP / 4];  // caller's throw ip
+        F(-0x2C) = (DWORD)(uintptr_t)rec;
+        *(DWORD*)(rec + 0x128) = 0, *(DWORD*)(rec + 0x12C) = 0, *(DWORD*)(rec + 0x14) = 0;
+        u8* inv = *(u8**)rec;
+        const u8* rm = (const u8*)(uintptr_t)B[B_RM / 4];
+        *(DWORD*)(inv + 0) = F(-8), *(DWORD*)(inv + 4) = B[B_RM / 4], *(DWORD*)(inv + 0x14) = B[B_ARGS / 4];
+        *(DWORD*)(inv + 8) = B[B_RSLOT / 4], *(DWORD*)(inv + 0xC) = B[B_THIS / 4];
+        *(DWORD*)(inv + 0x20) = 0, *(DWORD*)(inv + 0x1C) = 0, *(DWORD*)(inv + 0x24) = 0;
+        *(DWORD*)(*(u8**)(ebp + 0xC) + 8) = (DWORD)(uintptr_t)inv;
+        F(-8) = (DWORD)(uintptr_t)inv, F(-0x10) = B[B_RM / 4];
+        *(DWORD*)(inv + 0x10) = ebx;
+        DWORD a = ebx + *(const unsigned short*)(rm + 0x3E);  // eval stack base
+        *(DWORD*)(rec + 8) = a, *(DWORD*)(inv + 0x18) = a;
+        a += *(const unsigned short*)(rm + 0x34);
+        *(DWORD*)(rec + 0xC) = a, F(-0xC) = B[B_VT / 4];  // the cursor: the body's value-type moves may have advanced it
+        a += *(const unsigned short*)(rm + 0x36);
+        *(DWORD*)(rec + 0x10) = a, F(-0x14) = a;
+        *(DWORD*)(rec + 4) = *(const DWORD*)rm, F(-4) = *(const DWORD*)rm;
+        C.jitLazyFrames++;
+    }
+    r->ecx = L * (4 + B_SIZE);
+    C.jitLazyMats++;
+}
+static_assert(B_SIZE == 44, "JitLazyMat drops 4 + B_SIZE bytes per pending frame");
+static __declspec(naked) void JitLazyMat() {  // edi = exit ip, eax = opcode; [esp] = return address, [esp+4] = block
+    __asm {
+        pushad
+        push esp
+        call JitLazyMatC
+        add esp, 4
+        popad
+        add esp, ecx            // the return addresses and blocks of every frame just written (JitLazyMatC: ecx)
+        mov [ebp - 4], edi
+        mov edx, eax
+        mov ecx, g_jitTableP
+        jmp dword ptr [ecx + eax * 4]  // the live entry, as EmitExit
+    }
+}
+
 // on first use per depth: 3 snapshots + the kept copies, 1 MB each. s0 is a GC root: an object only s0 still names (a field
 // the compiled pass overwrote) must survive a collection in that pass, or the restore would bring back a freed pointer.
 static bool JitVAlloc(JitV& v) {
@@ -1200,6 +1701,7 @@ static const char* JitOne(BYTE* rm, void* ctx, char* name, int nameN, char* note
     if (g_jitSimTid && GetCurrentThreadId() != g_jitSimTid) return "another thread";
     if (*g_jitForceJit != 0x75) return "MonoPatcher ForceJIT is on";
     for (int i = 0; i < g_jitMethN; i++) if (g_jitMeth[i].rm == rm) return NULL;  // a repeat transform: compiled once
+    if (rm[0x41]) return "exception clauses";  // before the hash and the callees: nothing here for a lazy site either
     BYTE* mm = *(BYTE**)(rm + 8);
     const BYTE* hdr = mm ? g_ilpHeader(mm) : NULL;
     const DWORD size = hdr ? *(const DWORD*)hdr : 0;
@@ -1213,6 +1715,7 @@ static const char* JitOne(BYTE* rm, void* ctx, char* name, int nameN, char* note
     }
     g_jitDomain = ctx ? *(void**)ctx : NULL;
     g_jitObjectClass = *g_jitObjectClassP;
+    if (g_jitLazy) JitPreTransform(rm, ctx);
     return JitCompile(rm);
 }
 static void __cdecl JitPostPass(BYTE* rm, void* ctx) {
@@ -1244,6 +1747,7 @@ static void __cdecl JitTick() {
     }
     const bool on = ts3native_counters.jitSwitch != 0;
     if (on != g_jitPatched) JitSetPatched(on);
+    if (g_jitTrap) JitTrapTick();
 }
 // for the crash report: a fault inside compiled code names its method
 static bool JitFaultName(DWORD eip, char* out, int n) {
@@ -1278,14 +1782,17 @@ static int JitTemplates(unsigned groups) {
 // the region: the tables, the work area and the code, carved from one allocation
 static bool JitAlloc() {
     const size_t tab = sizeof(JitEnt) * (JIT_TAB_N + 4096), meth = sizeof(JitMeth) * JIT_METH_N, pos = 2 * sizeof(unsigned short) * JIT_POS_N;
-    const size_t data = (tab + meth + pos + sizeof(JitScratch) + 0xFFF) & ~(size_t)0xFFF;
+    const size_t cells = sizeof(JitLazyCell) * JIT_CELL_N, guards = sizeof(JitGuardSite) * JIT_GUARD_N;
+    const size_t data = (tab + meth + pos + cells + guards + sizeof(JitScratch) + 0xFFF) & ~(size_t)0xFFF;
     u8* p = (u8*)VirtualAlloc(NULL, data + JIT_CODE_BYTES, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!p) return false;
     g_jitTab = (JitEnt*)p;
     g_jitMeth = (JitMeth*)(p + tab);
     g_jitPos = (unsigned short*)(p + tab + meth);
     g_jitOrigW = g_jitPos + JIT_POS_N;
-    g_js = (JitScratch*)(p + tab + meth + pos);
+    g_jitLazyCell = (JitLazyCell*)(p + tab + meth + pos);
+    g_jitGuard = (JitGuardSite*)(p + tab + meth + pos + cells);
+    g_js = (JitScratch*)(p + tab + meth + pos + cells + guards);
     g_jitCode = p + data, g_jitCodeEnd = g_jitCode + JIT_CODE_BYTES, g_jitCodeUsed = 0;
     return true;
 }
@@ -1312,8 +1819,9 @@ static void JitReadList(const wchar_t* ini) {
     for (char* t = strtok_s(g_jitUserBuf, ",", &ctx); t && g_jitUserN < 32; t = strtok_s(NULL, ",", &ctx)) g_jitUser[g_jitUserN++] = t;
 }
 
-// ts3native.ini [MonoJit] Enabled=1, Mode=1 compiled | 2 verify, VerifyEvery=<n>, Groups=<mask>, List=<names>. true = installed
-// (keep the log). After every other code patch, before [AutShadow] (docs/527 §4.1), and only on the Steam 1.67 exe.
+// ts3native.ini [MonoJit] Enabled=1, Mode=1 compiled | 2 verify, VerifyEvery=<n>, Groups=<mask>, List=<names>, Direct=1 lazy frames,
+// DirectLeaf=1 leaves only, Trap=1 the reader trap (TrapEvery=<n>). true = installed (keep the log). After every other code
+// patch, before [AutShadow] (docs/527 §4.1), and only on the Steam 1.67 exe.
 static bool ApplyMonoJit(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"MonoJit", L"Enabled", 0, ini)) return false;
     Ts3nCounters& C = ts3native_counters;
@@ -1322,7 +1830,6 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     const u8* base = (const u8*)GetModuleHandleW(NULL);
     const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
     if (nt->FileHeader.TimeDateStamp != JIT_PE_STAMP || nt->OptionalHeader.SizeOfImage != JIT_PE_SIZE) { Log("SKIP mono jit: not the Steam 1.67 exe"); return false; }
-    if (GetPrivateProfileIntW(L"MonoJit", L"Direct", 0, ini)) Log("mono jit: Direct=1 is not built (docs/527 step 1; docs/223 §8 gates lazy frames on the reader trap): Direct=0");
     for (const auto& c : kMcCode)  // [GcRootCheck] TailWatch and any other owner of the call path
         if (McFnv((const u8*)(uintptr_t)c.at, c.n) != c.fnv && (!c.fnv2 || McFnv((const u8*)(uintptr_t)c.at, c.n) != c.fnv2)) {
             Log("SKIP mono jit: EA code at 0x%08lX (%lu bytes) is not the stock Steam 1.67 bytes", c.at, c.n);
@@ -1348,11 +1855,21 @@ static bool ApplyMonoJit(const wchar_t* ini) {
         g_jitVerifyOn = 1;
         JitAtomic(ini);
     }
+    g_jitLazy = GetPrivateProfileIntW(L"MonoJit", L"Direct", 0, ini) != 0;
+    g_jitLeafOnly = GetPrivateProfileIntW(L"MonoJit", L"DirectLeaf", 1, ini) != 0;
+    C.jitDirect = g_jitLazy ? (g_jitLeafOnly ? 1 : 2) : 0;
+    if (g_jitLazy && GetPrivateProfileIntW(L"MonoJit", L"Trap", 0, ini)) {
+        const int every = GetPrivateProfileIntW(L"MonoJit", L"TrapEvery", 1024, ini);
+        g_jitTrapEvery = every > 0 ? (DWORD)every : 1;
+        if (!(g_jitTrapVeh = AddVectoredExceptionHandler(1, JitTrapVeh))) { Log("SKIP mono jit trap: AddVectoredExceptionHandler (err %lu)", GetLastError()); return false; }
+        g_jitTrap = true;
+        C.jitTrapOn = 1;
+    }
     g_jitMode = mode;
     g_jitPatched = true;
     C.jitSwitch = 1;
     C.jitOn = mode;
     g_ilpPost = JitPostPass;
-    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %d KB", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, JIT_CODE_BYTES >> 10);
+    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %d KB, Direct=%ld (docs/537), Trap=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, JIT_CODE_BYTES >> 10, C.jitDirect, g_jitTrap ? 1 : 0);
     return true;
 }

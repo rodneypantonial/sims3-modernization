@@ -94,6 +94,236 @@ static void JtCompile(JtMeth& m, unsigned short* code, int words) {
     assert(JitCompile(m.rm) == NULL);
 }
 
+// [MonoJit] Direct (docs/537): the frame JitLazyMat writes needs the real layout below ebp, so these runs get their own frame:
+// the record array at ebp-0x4C74, the depth high-water mark [ebp-0x30], the arena chunk, the ThreadContext at [ebp+0xC].
+static BYTE g_jtBig[0x5000], g_jtCtx[16], g_jtInvs[6][0x28], g_jtForceByte = 0x75;
+static DWORD* const g_jtL = (DWORD*)(g_jtBig + 0x4E00);
+static DWORD g_jtChunkWords[512], g_jtChunk[2];
+static void* g_jtProxy;
+static const u8* JtRec(int d) { return (const u8*)g_jtL + d * 0x130 - 0x4C74; }
+static void JtLazyFrame() {
+    JtFrame();
+    memset(g_jtBig, 0, sizeof(g_jtBig)), memset(g_jtCtx, 0, sizeof(g_jtCtx)), memset(g_jtInvs, 0, sizeof(g_jtInvs));
+    *(DWORD**)(g_jtInvs[0] + 0x10) = g_jtArena;
+    g_jtL[-2] = (DWORD)(uintptr_t)g_jtInvs[0], g_jtL[-3] = (DWORD)(uintptr_t)g_jtVt, g_jtL[-5] = (DWORD)(uintptr_t)g_jtLocals;
+    g_jtL[2] = (DWORD)(uintptr_t)g_jtState, g_jtL[3] = (DWORD)(uintptr_t)g_jtCtx;
+    g_jtL[-0x30 / 4] = 5;  // slots 0..4 hold a MonoInvocation
+    for (int d = 0; d < 5; d++) *(u8**)JtRec(d) = g_jtInvs[d];
+    g_jtChunk[0] = (DWORD)(uintptr_t)g_jtChunkWords, g_jtChunk[1] = g_jtChunk[0] + sizeof(g_jtChunkWords);
+    *(DWORD**)(g_jtState + 0x13C) = g_jtChunk;
+}
+static void JtLazyGo(const unsigned short* ip, DWORD spWords = 0) {
+    g_jtEbpIn = (DWORD)(uintptr_t)g_jtL, g_jtSpIn = (DWORD)(uintptr_t)(g_jtArena + spWords), g_jtIpIn = (DWORD)(uintptr_t)ip;
+    JitTestRun();
+}
+static DWORD g_jtWatched;
+static HANDLE g_jtGoRead, g_jtArmed;
+static DWORD WINAPI JtReader(void*) {  // another thread reads a watched word: the trap must see it
+    SetEvent(g_jtArmed);
+    WaitForSingleObject(g_jtGoRead, 10000);
+    return g_jtWatched;
+}
+static void JtMake(JtMeth& m, unsigned short* code, int words, DWORD flags, const DWORD* items = NULL, int loc = 0) {
+    JtInit(m, code, words);
+    *(DWORD*)(m.rm + 0x44) = flags | 0x100;  // transformed; low byte 1 = void
+    *(const DWORD**)(m.rm + 0x14) = items;
+    *(WORD*)(m.rm + 0x38) = 256, *(WORD*)(m.rm + 0x34) = 64, *(WORD*)(m.rm + 0x36) = 8, *(WORD*)(m.rm + 0x3E) = 32;
+    if (loc) *(WORD*)(m.rm + 0x3C) = (WORD)loc;
+    assert(JitCompile(m.rm) == NULL);
+}
+
+static void TestMonoJitDirect() {
+    Ts3nCounters& C = ts3native_counters;
+    g_jitMode = 1, g_jitVerifyOn = 0, g_jitLazy = true, g_jitLeafOnly = true;
+    g_jitForceJit = &g_jtForceByte, g_jitProxyClassP = (const void* const*)&g_jtProxy;
+    g_jtLen[0xEA] = 2, g_jtLen[0xEC] = 4;  // the fake table's call, callvirt
+    const LONG sites0 = C.jitLazySites;
+
+    // a leaf with a lazy body; a caller's call is native: value copied, nothing written, the arena back where it was
+    static unsigned short e[] = {JT_LDC3, JT_RET};
+    static JtMeth mE;
+    JtMake(mE, e, 2, 0);
+    assert(C.jitLazyBodies == 1);
+    static DWORD fItems[1];
+    fItems[0] = (DWORD)(uintptr_t)mE.rm;
+    static unsigned short f[] = {JT_LDC2, 0xEA, 0, JT_ADD, JT_RET};
+    static JtMeth mF;
+    JtMake(mF, f, 5, 0, fItems);
+    assert(C.jitLazyBodies == 1 && C.jitLazySites == sites0 + 1);  // DirectLeaf: a caller gets no lazy body of its own
+    JtLazyFrame();
+    JtLazyGo(f);
+    assert(g_jtEax == JT_RET && g_jtEdi == (DWORD)(uintptr_t)(f + 4) && g_jtArena[0] == 5 && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2));
+    assert(C.jitLazyCalls == 1 && !C.jitLazyMats && *(DWORD*)(g_jtState + 0x140) == 0 && !*(DWORD*)(g_jtCtx + 8));
+    assert(g_jtChunk[0] == (DWORD)(uintptr_t)g_jtChunkWords && g_jtL[-2] == (DWORD)(uintptr_t)g_jtInvs[0]);
+
+    // every test before the commit: a callee with no lazy body, a full depth, a chunk with no room, ForceJIT each take EA's call
+    static unsigned short g[] = {JT_MYSTERY, JT_RET};
+    static JtMeth mG;
+    JtMake(mG, g, 2, 0);
+    assert(C.jitLazyBodies == 1);
+    static DWORD g2Items[1];
+    g2Items[0] = (DWORD)(uintptr_t)mG.rm;
+    static unsigned short f2[] = {0xEA, 0, JT_RET};
+    static JtMeth mF2;
+    JtMake(mF2, f2, 3, 0, g2Items);
+    JtLazyFrame();
+    JtLazyGo(f2);
+    assert(g_jtEax == 0xEA && g_jtEdi == (DWORD)(uintptr_t)f2 && C.jitLazyCalls == 1);
+    JtLazyFrame();
+    g_jtL[-0x30 / 4] = 1;  // no MonoInvocation in the next slot yet
+    JtLazyGo(f);
+    assert(g_jtEax == 0xEA && g_jtEdi == (DWORD)(uintptr_t)(f + 1) && C.jitLazyCalls == 1);
+    JtLazyFrame();
+    g_jtChunk[1] = g_jtChunk[0] + 16;
+    JtLazyGo(f);
+    assert(g_jtEax == 0xEA && C.jitLazyCalls == 1 && g_jtChunk[0] == (DWORD)(uintptr_t)g_jtChunkWords);
+    JtLazyFrame();
+    g_jtForceByte = 0x74;
+    JtLazyGo(f);
+    assert(g_jtEax == 0xEA && C.jitLazyCalls == 1);
+    g_jtForceByte = 0x75;
+
+    // a null in the leaf: the frame is written at that exit, with every word EA's push writes; poison proves it
+    static unsigned short h[] = {JT_LDLOC, 0, JT_LDFLD, 4, JT_RET};
+    static JtMeth mH;
+    JtMake(mH, h, 5, 0x800, NULL, 16);
+    assert(C.jitLazyBodies == 2);
+    static DWORD hItems[1];
+    hItems[0] = (DWORD)(uintptr_t)mH.rm;
+    static unsigned short fh[] = {JT_LDC2, 0xEA, 0, JT_ADD, JT_RET};
+    static JtMeth mFh;
+    JtMake(mFh, fh, 5, 0, hItems);
+    JtLazyFrame();
+    JitTrapPoison((u8*)g_jtL, 0);
+    assert(*(const DWORD*)(JtRec(1) + 8) == (JIT_TRAP_POISON | 1) && *(DWORD*)(g_jtInvs[1] + 0x24) == (JIT_TRAP_POISON | 1) && *(DWORD*)(g_jtInvs[4] + 0x24) == (JIT_TRAP_POISON | 4));
+    JtLazyGo(fh);
+    assert(g_jtEax == JT_LDFLD && g_jtEdi == (DWORD)(uintptr_t)(h + 2) && g_jtL[-1] == g_jtEdi);
+    assert(C.jitLazyMats == 1 && C.jitLazyFrames == 1 && C.jitLazyCalls == 2);
+    assert(*(DWORD*)(g_jtState + 0x140) == 1 && *(DWORD*)(g_jtState + 0x144) == 1 && *(DWORD*)(g_jtCtx + 8) == (DWORD)(uintptr_t)g_jtInvs[1]);
+    const DWORD* inv = (const DWORD*)g_jtInvs[1];
+    const DWORD hArena = g_jtChunk[0] - 256;
+    assert(g_jtL[-2] == (DWORD)(uintptr_t)inv && inv[0] == (DWORD)(uintptr_t)g_jtInvs[0] && inv[1] == (DWORD)(uintptr_t)mH.rm && inv[4] == hArena && inv[6] == hArena + 32);
+    assert(g_jtL[-5] == hArena + 32 + 64 + 8 && g_jtL[-4] == (DWORD)(uintptr_t)mH.rm);
+    const DWORD* r0 = (const DWORD*)JtRec(0);
+    assert(r0[1] == (DWORD)(uintptr_t)(fh + 3) && r0[2] == (DWORD)(uintptr_t)(g_jtArena + 2) && *(DWORD*)(g_jtInvs[0] + 0x1C) == (DWORD)(uintptr_t)(fh + 1));
+    assert(g_jtEsi == hArena + 32 + 8);  // the leaf's own eval stack: the local it loaded
+    for (int w = 0; w < 10; w++) assert((inv[w] & 0xFFFF0000) != JIT_TRAP_POISON);
+    const DWORD* r1 = (const DWORD*)JtRec(1);
+    for (int w : {1, 2, 3, 4, 5, 0x128 / 4, 0x12C / 4}) assert((r1[w] & 0xFFFF0000) != JIT_TRAP_POISON);
+    assert(*(const DWORD*)(JtRec(2) + 8) == (JIT_TRAP_POISON | 2));  // the slots no frame took keep it
+
+    // DirectLeaf=0: chains: a value through two lazy bodies, then two frames written at one exit
+    g_jitLeafOnly = false;
+    static unsigned short i2[] = {0xEA, 0, JT_RET}, j2[] = {JT_LDC2, 0xEA, 0, JT_ADD, JT_RET};
+    static JtMeth mI2, mJ2;
+    JtMake(mI2, i2, 3, 0, fItems);
+    assert(C.jitLazyBodies == 3);
+    static DWORD j2Items[1];
+    j2Items[0] = (DWORD)(uintptr_t)mI2.rm;
+    JtMake(mJ2, j2, 5, 0, j2Items);
+    const LONG calls0 = C.jitLazyCalls;
+    JtLazyFrame();
+    JtLazyGo(j2);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 5 && C.jitLazyCalls == calls0 + 2 && C.jitLazyFrames == 1 && *(DWORD*)(g_jtState + 0x140) == 0);
+    static unsigned short i3[] = {0xEA, 0, JT_RET}, j3[] = {0xEA, 0, JT_RET};
+    static JtMeth mI3, mJ3;
+    JtMake(mI3, i3, 3, 0, hItems);
+    static DWORD j3Items[1];
+    j3Items[0] = (DWORD)(uintptr_t)mI3.rm;
+    JtMake(mJ3, j3, 3, 0, j3Items);
+    JtLazyFrame();
+    JtLazyGo(j3);
+    assert(g_jtEax == JT_LDFLD && g_jtEdi == (DWORD)(uintptr_t)(h + 2) && C.jitLazyMats == 2 && C.jitLazyFrames == 3);
+    assert(*(DWORD*)(g_jtState + 0x140) == 2 && *(DWORD*)(g_jtCtx + 8) == (DWORD)(uintptr_t)g_jtInvs[2] && g_jtL[-2] == (DWORD)(uintptr_t)g_jtInvs[2]);
+    assert(*(DWORD*)g_jtInvs[2] == (DWORD)(uintptr_t)g_jtInvs[1] && *(DWORD*)(g_jtInvs[2] + 4) == (DWORD)(uintptr_t)mH.rm && *(DWORD*)(g_jtInvs[1] + 4) == (DWORD)(uintptr_t)mI3.rm);
+    assert(((const DWORD*)JtRec(1))[1] == (DWORD)(uintptr_t)(i3 + 2) && ((const DWORD*)JtRec(0))[1] == (DWORD)(uintptr_t)(j3 + 2));
+
+    // a guarded callvirt: the cache's target, when the receiver's class is the cache's; another class takes EA's path
+    static DWORD klass[8], klass2[8], vtable[2], vtable2[2], obj[2], obj2[2], vItems[3];
+    vtable[0] = (DWORD)(uintptr_t)klass, obj[0] = (DWORD)(uintptr_t)vtable;
+    vtable2[0] = (DWORD)(uintptr_t)klass2, obj2[0] = (DWORD)(uintptr_t)vtable2;
+    static unsigned short t[] = {JT_LDC3, JT_RET};
+    static JtMeth mT, mD;
+    JtMake(mT, t, 2, 0x200);
+    JtInit(mD, t, 2);
+    *(DWORD*)(mD.rm + 0x44) = 0x300;
+    *(unsigned short*)mD.mm = 0x40;  // virtual
+    vItems[0] = (DWORD)(uintptr_t)klass, vItems[1] = (DWORD)(uintptr_t)mT.rm, vItems[2] = (DWORD)(uintptr_t)mD.rm;
+    static unsigned short k[] = {JT_LDLOC, 0, 0xEC, 0, 0, 2, JT_RET};
+    static JtMeth mK;
+    JtMake(mK, k, 7, 0, vItems);
+    assert(C.jitGuardSites == 2 && g_jitGuardN == 2);  // the lazy body and the normal body each have the site
+    const LONG calls1 = C.jitLazyCalls;
+    JtLazyFrame();
+    g_jtLocals[0] = (DWORD)(uintptr_t)obj;
+    JtLazyGo(k);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 3 && C.jitLazyCalls == calls1 + 1 && g_jitGuard[1].rm == mT.rm && g_jitGuard[1].entry);
+    JtLazyFrame();
+    g_jtLocals[0] = (DWORD)(uintptr_t)obj2;
+    JtLazyGo(k);
+    assert(g_jtEax == 0xEC && g_jtEdi == (DWORD)(uintptr_t)(k + 2) && C.jitLazyCalls == calls1 + 1);
+
+    // a method a verify mismatch turned off: no site enters its lazy body any more
+    JitMeth* killT = NULL;
+    for (int i = 0; i < g_jitMethN; i++) if (g_jitMeth[i].rm == mT.rm) killT = &g_jitMeth[i];
+    assert(killT);
+    JitKill(*killT, (DWORD)(uintptr_t)(t + 1));
+    assert(!g_jitGuard[1].entry);
+    JtLazyFrame();
+    g_jtLocals[0] = (DWORD)(uintptr_t)obj;
+    JtLazyGo(k);
+    assert(g_jtEax == 0xEC && C.jitLazyCalls == calls1 + 1);
+
+    // the reader trap: compiled code does not count, a read in a window does, a window closes, and the other threads count
+    // by the census. The first read happens in a real window, on real debug registers.
+    PVOID veh = AddVectoredExceptionHandler(1, JitTrapVeh);
+    g_jitTrapVeh = veh;
+    g_jitTrap = true, g_jitTrapEvery = 1, g_jitLeafOnly = false;
+    static unsigned short i4[] = {0xEA, 0, JT_RET}, j4[] = {JT_LDC2, 0xEA, 0, JT_ADD, JT_RET};
+    static JtMeth mI4, mJ4;
+    JtMake(mI4, i4, 3, 0, fItems);
+    static DWORD j4Items[1];
+    j4Items[0] = (DWORD)(uintptr_t)mI4.rm;
+    JtMake(mJ4, j4, 5, 0, j4Items);
+    JtLazyFrame();
+    JtLazyGo(j4);  // the inner site's depth test reads the watched depth in the window, from compiled code
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 5 && C.jitTrapWindows == 1 && !C.jitTrapHits && !C.jitTrapUnknown && !g_jitTrapOpen);
+    JtLazyFrame();
+    JitTrapOpen((u8*)g_jtL);
+    assert(g_jitTrapOpen && C.jitTrapWindows == 2);
+    volatile DWORD seen = *(volatile DWORD*)(g_jtCtx + 8);  // an unknown reader on the sim thread, inside the window
+    (void)seen;
+    assert(C.jitTrapHits == 1 && C.jitTrapUnknown == 1);
+    JitTrapClose();
+    seen = *(volatile DWORD*)(g_jtCtx + 8);
+    assert(C.jitTrapHits == 1 && !g_jitTrapOpen);
+    CONTEXT cx = {};
+    cx.Eip = TS3A(0x00E52550), cx.Esp = (DWORD)(uintptr_t)&cx;
+    g_jitSimTid = 0;  // JitTrapHit reads as if from another thread
+    JitTrapHit(&cx, 1);
+    assert(C.jitTrapHits == 2 && C.jitTrapUnknown == 1);  // the stack walk, off the sim thread: in the census
+    cx.Eip = 0x00401000;
+    JitTrapHit(&cx, 1);
+    assert(C.jitTrapHits == 3 && C.jitTrapUnknown == 2);  // not in the census: the gate
+    g_jitSimTid = GetCurrentThreadId();
+    assert(JitTrapReader(TS3A(0x00E52550)) && !JitTrapReader(TS3A(0x00E4DC30)));
+    g_jtArmed = CreateEventW(NULL, TRUE, FALSE, NULL), g_jtGoRead = CreateEventW(NULL, TRUE, FALSE, NULL);
+    HANDLE th = CreateThread(NULL, 0, JtReader, NULL, 0, NULL);
+    assert(th);
+    WaitForSingleObject(g_jtArmed, 10000);
+    const DWORD addr[4] = {(DWORD)(uintptr_t)&g_jtWatched, 0, 0, 0};
+    assert(JitTrapArmOthers(addr) >= 1);
+    SetEvent(g_jtGoRead);
+    WaitForSingleObject(th, 10000);
+    assert(C.jitTrapHits == 4 && C.jitTrapUnknown == 3);
+    CloseHandle(th), CloseHandle(g_jtArmed), CloseHandle(g_jtGoRead);
+
+    RemoveVectoredExceptionHandler(veh);
+    g_jitTrapVeh = NULL, g_jitTrap = false, g_jitTrapOther[0] = g_jitTrapOther[1] = 0, g_jitTrapLog = 0, g_jitTrapTick = 0;
+    g_jitLazy = false, g_jitLeafOnly = true, g_jitLazyCellN = 0, g_jitGuardN = 0;
+    g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D), g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);
+}
+
 static void TestMonoJit() {
     Ts3nCounters& C = ts3native_counters;
     // default: nothing installed without the switch, and the switch alone does nothing on another exe
@@ -450,6 +680,8 @@ static void TestMonoJit() {
     assert(q[0] == JT_LDC2 && a[0] == JIT_OP);  // a dead method stays off across the runtime byte
     g_jtTable[JT_LDC2] = (DWORD)(uintptr_t)JitTestStop;
 
+    TestMonoJitDirect();
+
     // the region: code pages are not writable once a method is done
     MEMORY_BASIC_INFORMATION mbi;
     assert(VirtualQuery(g_jitMeth[0].native0, &mbi, sizeof(mbi)) && mbi.Protect == PAGE_EXECUTE_READ);
@@ -459,6 +691,6 @@ static void TestMonoJit() {
     DeleteCriticalSection(&g_jitCs);
     free(g_jitV);
     g_jitV = NULL, g_jitMode = 0, g_jitVerifyOn = 0, g_jitSimTid = 0, g_jitPatched = false, g_jitMethN = 0;
-    memset(&C.jitOn, 0, offsetof(Ts3nCounters, jitCodeKB) + 4 - offsetof(Ts3nCounters, jitOn));
+    memset(&C.jitOn, 0, offsetof(Ts3nCounters, jitTrapUnknown) + 4 - offsetof(Ts3nCounters, jitOn));
     printf("monojit: ok\n");
 }
