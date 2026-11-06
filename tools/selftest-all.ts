@@ -128,7 +128,6 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/harness/age-save.ts': LIVE,
   'tools/harness/build-agent.ts': 'builder: Windows csc against the game DLLs',
   'tools/harness/cycle.ts': LIVE,
-  'tools/harness/focus-game.ts': 'Windows window state of the live game',
   'tools/harness/frame-times.js': FRIDA,
   'tools/harness/new-save.ts': LIVE,
   'tools/harness/offload-phase0.ts': LIVE,
