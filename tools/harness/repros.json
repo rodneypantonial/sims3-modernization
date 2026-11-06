@@ -54827,5 +54827,147 @@
       }
     ],
     "expect": "off arm: [AutShadow] off (fixes off: autshadow (verified), autshadow counters 0) and the game unaffected; on arm: autshadow_content_modules >= 1 and [AutShadow] still on at the end"
+  },
+  {
+    "id": "unseen-park-loop",
+    "bug": "An idle unseen low-LOD Sim re-enters AutonomyManager's queue as soon as EA's 5-minute idle delay has passed, so most of its searches end with no pick (68-83%, docs/245 §3) and start the GoHome / route chain again",
+    "fix": "ts3fixes UnseenThrottle.cs UnseenParkHook (docs/243 D1, §9): unseenpark holds such a Sim out of the queue until kUnseenParkMinutes (30) sim-minutes after its last search; seen Sims, Sims on a seen lot and exempt Sims go at once",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-11-06): never run. Forces unseen low-LOD idle Sims (30 spawned walkers sent to the farthest lot while camera and household stay home), then the safety cases: camera jumps (a held Sim on a jumped-to lot snaps back), pause, save to a scratch name, off half. Labelled STRESS: spawned Sims stand in for townies. Never the Baseline save.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenprobe": true,
+          "unseenpark": true
+        },
+        "waitS": 1,
+        "note": "applied list: AutonomyManager.Add ok"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "to": "far"
+        },
+        "waitS": 20,
+        "note": "walkers leave the view: unseen low-LOD Sims, idle once they arrive"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120,
+        "note": "unseen_park_held rises; unseen_refresh_gap_lt5/lt15/lt30 stay near flat"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "order": "far",
+          "lots": 6,
+          "dwellS": 8
+        },
+        "waitS": 60,
+        "note": "held Sims on the jumped-to lots are seen: unseen_park_snap rises"
+      },
+      {
+        "cmd": "camera_jumps",
+        "args": {
+          "stop": true
+        },
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 20,
+        "note": "no clock, a held Sim stays held, no hang"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "UnseenPark-Scratch"
+        },
+        "waitS": 90,
+        "note": "nothing of ours in the save: no field, no table; AutonomyManager.Add is not on a saved stack"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenpark": false
+        },
+        "waitS": 30,
+        "note": "off half: unseen_park_held flat, refresh gaps under 30 rise again"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "unseen_park_held",
+      "min": 1,
+      "minutes": 3
+    },
+    "expect": "no crash or hang; save succeeds; on half: unseen_park_held > 0, unseen_park_snap > 0 after the camera jumps; off half: unseen_park_held flat; no new script errors; no Sim at <= -95 need that was not there in the off half; stuck Sims logged only",
+    "switches": [
+      "unseenprobe",
+      "unseenpark"
+    ]
   }
 ]

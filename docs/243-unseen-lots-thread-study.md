@@ -207,3 +207,47 @@ Open inferences:
 - `other` was not split (docs/28 §0.3), `+0x918` waits are absent from these runs (`/native` keys missing), and GC effects of parking are unknown.
 - `unFlips` come from harness camera moves, so natural play may flip less.
 - Interaction with `autunseen`: gains overlap on the autonomy bucket, so D1's A/B must run with `autunseen` at its release setting.
+
+## 9. D1 as built: `unseenpark` (2026-11-06, Rodney's call over `unseenrefresh`; never run in game)
+
+Switch `unseenpark` (`kUnseenPark`, off), `kUnseenParkMinutes` 30 (0 = off, cap 240). ts3fixes `UnseenThrottle.cs` `UnseenParkHook`, pure logic `UnseenMath.ParkHold` / `ParkVerdict`, selftest `tools/selftest/unseen` `ParkGate`. Tags as above; ledger docs/51 §433.
+
+### 9.1 Gate site, confirmed (closes the "confirm" of §6, I-243-3 still needs its run)
+
+- **Site: `AutonomyManager.Add(Autonomy)`, static.** Only two callers in all decompiled assemblies, both on the idle path of `Sim.DoInteraction`, one for `CanRunAutonomyImmediately` and one after EA's idle delay [verified, grep of `game-copy/decompiled`]. `AddWhileInteracting` has no callers [verified]. The only NRaas caller is the debug tool `MasterControllerTest TestSocials` [verified].
+- **Safe for saved stacks.** `Add` calls `Enqueue` and `LinkedList.AddLast`, so nothing below it yields, and the hook's own calls (`UfWhy`, the field read, the clock) do not either [verified, read]. Neither frame can sit on a saved stack. The `Simulator.Sleep` that follows is in `DoInteraction`, which this does not patch. The stack-swap CI check is **not on this base** (it lives on an unmerged saved-stacks branch), so that rule was checked by reading only.
+- **Not a tunable.** `kAutonomyDelayNormal` is one static for every Sim, so it cannot tell unseen from seen.
+- **Held = `AddOrig` not called.** `InAutonomyManagerQueue` stays false and the Sim loops EA's idle path. `RunAutonomy` and its refresh are untouched, as §5 asked.
+- **Pushes bypass it.** `DoInteraction` runs a queued head interaction before it reaches the idle path [verified].
+- **Clock: `Autonomy.mLastTime`, no table.** On the low-LOD path only `RunAutonomy`'s refresh moves it (docs/245 §3), so it is the last search time to within EA's 1-minute floor. No new state at all; §5's "timestamps in memory" is not needed. A Sim on the high-LOD queue is never gated, so `SimUpdate` keeping the clock fresh cannot starve it.
+
+**Design change from §4:** "at existing cost" is too kind. A held Sim sleeps `kSimLoopSleepTicksWhenNotInQueue` (2 ticks), where a queued one sleeps 10 [verified], and it asks the hook on each wake, with one `UfWhy` and one boxed field read. EA's idle wait already polls the same way, for 5 sim-minutes; `unseenpark` stretches that. Poll cost is unmeasured: `unseen_park_held` counts polls, so held/s x cost per poll is the bill [inferred]. If it eats the gain, the fix round is one classifier call in N polls, which loosens "at once" to N x 2 ticks.
+
+### 9.2 Who waits
+
+| Case | Verdict | Why |
+|---|---|---|
+| `UfWhy` != 0: household, selectable, on screen, near viewers, on a seen lot, held, talking to a seen Sim, not live, gone, error | **goes at once** (`unseen_park_snap` in the window) | re-asked on every poll, so snap-back is the next idle wake, within 2 ticks |
+| Sim walking toward a seen lot | not gated | it has an interaction, so it never reaches the idle path; on arrival `UfLotSeen` is true |
+| High-LOD queue (`IsRunningLocalAutonomy`) | not gated | visible path unchanged |
+| `Service`, `HasActiveRole` | exempt | EA itself skips the idle delay for them |
+| Any situation (party, visit, date, group, wedding) | exempt | situations steer Sims partly by autonomy; covers guests |
+| Pregnant | exempt | not needed by the code read below; kept out of caution |
+| No clock, clock ahead of the game | goes | fail open |
+| Everyone else, unseen, under N since the last search | **held** | |
+
+Not affected, shown by reading [verified]: **work and school** are alarm pushes (`Career.RegularWorkDayGoToWorkHandle` -> `InteractionQueue.Add`). **Pregnancy** births are alarm plus queue pushes (`HaveTheBaby`, `HaveBabyHospital`). **Needs** stay safe (§5, low LOD is the auto-satisfy curve). **Careers, buffs, skills** in the low-LOD refresh take the gap as a parameter; N = 30 sits well under the 68-135 sim-minutes that gap already averages. **EA Story Progression** does not use this queue; `bp-upark-check` runs with it on.
+
+[inferred, needs a run] **Visitors:** a visit to the active lot starts as a meta-autonomy pick by a Sim anywhere in town, so no exemption by Sim can protect it. Fewer searches may mean fewer arrivals, or may not: 68-83% end with no pick, so picks may be limited by lot demand rather than by searches. New counter `unseen_park_arrivals` (non-household Sims walking onto a seen lot, event `kEventSimMovedToLot`, listener always on and counting only, both arms) is the number. An on-arm drop is the same bar as §8's R1 line: a change the player can see.
+
+### 9.3 Existing coverage, NRaas
+
+Web search found no mod that gates when autonomy searches run ([N.A.P. Autonomy Disabler](https://db.modthesims.info/d/645513/n-a-p-autonomy-disabler-for-my-households-all.html) switches a household's autonomy off, a different thing) [community-reported, one search]. NRaas source (read only): nothing gates the queue. StoryProgression reads `InAutonomyManagerQueue` for a tooltip and `AutonomyDisabled` for checks, and its scenarios act through interaction pushes, which bypass the gate [verified for the reads, inferred for all scenarios]. Tagger reads the flag for display. Overwatch `CleanupAutonomy` restarts the manager only if missing. Retuner could change `kAutonomyDelayNormal`; that composes, the later of the two wins. `NRaasDebugEnabler` zeroing `mLastTime` means "no clock", which lets the Sim go. So no mod overlaps and no alongside-mod job was added; Overwatch `StuckCheck` is the only timing limit, and N stays under it (I-243-4).
+
+### 9.4 Counters, repro, queue
+
+Counters 818-823: `unseen_park_held` (polls), `_snap`, `_exempt`, `_unseen` and `_seen` (searches queued outside the window; unseen share = unseen / (unseen + seen)), `_arrivals`. Histogram 778-784 fills with `unseenprobe` or `unseenpark`: with the probe alone the buckets under 30 sim-minutes are what N = 30 can hold, and with `unseenpark` on they should empty, the direct proof it works. **That also settles docs/245's open question:** if those buckets are small, the chains are small and D1 cannot reach the bar.
+
+Repro `unseen-park-loop` (STRESS). Queue `tools/harness/queues/unseen-park.json`: smoke + 4 A/Bs (BP, IP, both orders, 10 min, `--ab unseenpark`, `unseenprobe` on in both arms) + `bp-upark-check` = §7's 6 jobs, then `bp-upark-loop` and `bp/ip-upark-focus`, `-arrive` (gate2 repros `aut-unseen-focus`, `aut-unseen-arrive` on the gate2 stack, since they need a direct pick). §7 named `unseen-snapback`; it needs go-live too, so the loop and focus jobs take its place. Stop rule unchanged: >= 5 ms/s per arm on BP and IP in both orders, hitches not worse.
+
+Effort: built, ~2 h with this read. Game: ~1.5 h for the 6 jobs, ~1 h for the rest; no clean night asked.

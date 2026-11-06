@@ -69,6 +69,36 @@ namespace Ts3Fixes
             return elapsedMin >= Math.Min(n * baseMin, capMin);
         }
 
+        // RunAutonomy's motive refresh for a low-LOD Sim (docs/245). Below 1 sim-minute Autonomy.Update is EA's own no-op, so
+        // that is no refresh to count; the histogram buckets use the same edges.
+        public const float kRefreshFloorMin = 1f;
+        public const float kRefreshCapMin = 30f;
+
+        // unseenpark (docs/243 D1): hold a low-LOD Sim out of the search queue while the gap since its last refresh is under N.
+        // No clock (0) or a clock ahead of the game (< 0) never holds. The cap stays under NRaas Overwatch StuckCheck's limit
+        // (about a sim day; I-243-4 allows up to 240 sim-minutes).
+        public const float kParkCapMin = 240f;
+        public static bool ParkHold(float lastMin, float nowMin, float minutes)
+        {
+            if (lastMin == 0f || minutes <= 0f) return false;
+            float gap = nowMin - lastMin;
+            return gap >= 0f && gap < Math.Min(minutes, kParkCapMin);
+        }
+
+        public const int kParkHold = 0, kParkSnap = 1, kParkExempt = 2, kParkUnseen = 3, kParkSeen = 4;
+        public static int ParkVerdict(bool unseen, bool hold, bool exempt)
+        {
+            if (!hold) return unseen ? kParkUnseen : kParkSeen;
+            if (!unseen) return kParkSnap;
+            return exempt ? kParkExempt : kParkHold;
+        }
+
+        // Gap histogram slot: 0 = under 1 sim-minute (EA's no-op), 1 = 1-5, 2 = 5-15, 3 = 15-30, 4 = 30 or more.
+        public static int RefreshBucket(float gapMin)
+        {
+            return gapMin < kRefreshFloorMin ? 0 : gapMin < 5f ? 1 : gapMin < 15f ? 2 : gapMin < kRefreshCapMin ? 3 : 4;
+        }
+
         // Stable small key for an object id (ulong) or a reference hash.
         public static int Key(ulong id) { return unchecked((int)(id ^ (id >> 32))); }
     }

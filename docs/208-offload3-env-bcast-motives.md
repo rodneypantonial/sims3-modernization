@@ -106,6 +106,8 @@ Worker: per motive, run `UpdateMotiveWithDecay` through a closed delegate on a *
 
 Verdict: not built. Revisit after env and bcast go live and the docs/206 window exists; first step would be a Mode R with clones to measure blocker 1 and 2 hit rates.
 
+**Redesign 2026-11-06 (docs/245):** dropped. Unseen Sims are 1.7-3.5% of this path and decay is ~4.8 ms/s, so no off-thread design pays.
+
 ### 4.3 Riders from docs/209 #93 (static, 2026-10-30)
 
 **`Motive.EarlyOutMotiveUpdate` (~2.3 ms/s [inferred: 12 of the 132 pooled `Motive.Update` samples, docs/129 §2.3]).** The first call in `Motive.Update`; it decides whether the motive skips its update this pass. Checks in order: lifetime-reward and trait maxima (Steel Bladder for bladder, Maintenance Master for a bot's maintenance), the static-needs cheat for selectable Sims, `AutonomyRestrictions.IsMotiveDecayEnabled` (static mood-contributor flag, the description's `MotivesDontDecay`, the autonomy level), and for fatigue the Athletic skill's "prevent fatigue" test (current interaction's definition type vs body builder / fitness nut). [verified, decompile]
