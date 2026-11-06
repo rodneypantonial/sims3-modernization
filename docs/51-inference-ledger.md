@@ -5689,6 +5689,14 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-940-3 | 536 §2 | `KeepVirtual` restores dispatch and leaves hooked overrides and stubs as they were | the code; the resolver reads only the named method's flags and slot | `bp-virtual-swap-check`, KeepVirtual test pair + `ScriptObject.Destroy` IsVirtual | derived 2, base 11, IsVirtual True | derived 11 or IsVirtual False | confirmed 2026-11-05: KeepVirtual pair derived 2, base 11; `ScriptObject.Destroy` IsVirtual True (al233) |
 | I-940-4 | 536 §1.2 | With `FindSimForAssignment` hooked, a busy Grim Reaper could get a second reaper description (base pool logic) | the decompiled `GrimReaper` and `Service` | not built | — | — | open |
 
+## 935. A Sim being created gets an object before it has an inventory (2026-11-05, docs/531; `invnotyet`)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-935-1 | 531 §1 | `Sim.TryAddObjectToInventory(IGameObject)` throws `NullReferenceException` for a Sim whose `InventoryComponent` has no inventory yet (mid `Sim.OnCreation`) | decompiled EA body: `base.Inventory.TryToAdd(obj)` with no null check; `Inventory` is `InventoryComp?.Inventory`; ErrorTrap reports 2026-10-19 (IL_0007, `BandSkill.OnSkillAddition` from `AssignSchool`) | `bp-inv-not-yet-check` off arm, pure UPDATE242 core | `expect broken`: NullReferenceException | no exception | confirmed 2026-11-05: off arm threw `NullReferenceException` (bp-inv-not-yet-check, pure UPDATE242 core) |
+| I-935-2 | 531 §2 | With `invnotyet` on, the call returns false and destroys the object, as the method's own refusal path does | the hook: no inventory -> `obj.Destroy()`, false | `bp-inv-not-yet-check` on arm | `expect fixed` passes; `invnotyet_refused` 1 | an exception, true, or the object left | confirmed 2026-11-05: on arm false, no exception, the hook's `Destroy` ran (`invnotyet_refused` 1), `expect gone` found the object gone (bp-inv-not-yet-check rerun, pure UPDATE242 core) |
+| I-935-3 | 531 §2 | Every caller handles false | the method already returns false when the inventory refuses an object | — | — | a caller that dereferences the object after false | inferred |
+
 ## 423. Mode 2 SACS bound-actor classes (2026-11-03, docs/228 §11.8, ts3native 0.36.166, counters v159)
 
 | ID | Doc | Claim | Basis | Probe or repro | Expect | Refuted if | Tag |
