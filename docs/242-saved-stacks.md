@@ -53,13 +53,14 @@ Both were logging only, on a path that yields:
 
 `docs/data/swap-stack-audit.csv` lists all swaps: hook, target, file, stub, can it yield, proof path, purpose, action. `tools/swap-stack-audit.ts --recompute` writes it from the managed call graph: a target "can yield" when it reaches a yield primitive (Sleep, Yield, `StateMachineClient.RequestState`, SACS) through direct calls and, for virtual calls, every game override. Delegates are not followed. That reach is wide on purpose, so "yes" means possible, not common. Runtime proof for the common ones: the refused frames of sim-gone7 and 9 (section 1).
 
-175 swaps after the removals:
+179 swaps after the removals:
 
 | Can yield | Swaps | Action |
 |---|---|---|
-| yes (path in the table) | 103 | keep, stub remap |
+| yes (path in the table) | 106 | keep, stub remap |
 | no direct path | 64 | keep |
 | mod target (NRaas) | 8 | keep, stub remap |
+| not in the call graph index | 1 | keep, stub remap |
 | removed | 2 | `DoRoute`, `PlaceJigAlongRoute`: logging only |
 | kept with no stub | 0 | the gate refuses one |
 
