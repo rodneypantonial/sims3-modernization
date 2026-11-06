@@ -17,11 +17,13 @@ namespace Ts3Fixes
     // routefaillog (docs/226, player report: a child's Show Off Badges social fails with "cannot go there"). Logging only, on
     // by default (switch "routefaillog"); lines go to ts3native.log through the [UserDiag] channel (UserDiag.cs DiagLine).
     // One "routefail:" line per failed route plan (Route.Plan / Replan / PlanFromPoint / ReplanFromPoint, RouteBackoff.cs
-    // hooks) or failed DoRoute (SimRoutingComponent.DoRoute) of an active-household Sim: Sim, current interaction, kind,
-    // whether the plan waited on a ts3native async job, plan result and blocker, goal, Sim spot, lot and room, ms.
-    // "showoff:" lines: every plan, DoRoute and jig placement (SocialJigTwoPerson.PlaceJigAlongRoute) of a Sim whose current
-    // interaction is Sim+DoShowOffMove, also on success, so the sequence PlanToPoint -> jig -> RouteToJigA -> DoRoute reads
-    // in order. Cap: 30 lines a real minute, 400 a session. Off path (a successful plan outside DoShowOffMove): one Follower
+    // hooks) of an active-household Sim: Sim, current interaction, kind, whether the plan waited on a ts3native async job,
+    // plan result and blocker, goal, Sim spot, lot and room, ms. No DoRoute hook: that swap was logging only and refused
+    // every Sim saved mid-route at load (docs/537).
+    // "showoff:" lines: every plan and jig placement (SocialJigTwoPerson.PlaceJigAlongRoute) of a Sim whose current
+    // interaction is Sim+DoShowOffMove, also on success, and the route end of the two repro Sims
+    // (RoutingComponent.OnRouteActionsFinished), so the sequence PlanToPoint -> jig -> RouteToJigA -> route end reads in
+    // order. Cap: 30 lines a real minute, 400 a session. Off path (a successful plan outside DoShowOffMove): one Follower
     // read and one type compare. [687] routefail lines, [688] showoff lines, [689] lines dropped by the cap.
     public static partial class Fixes
     {
@@ -33,7 +35,6 @@ namespace Ts3Fixes
 
         static void ApplyRouteFailLog()
         {
-            Patch(typeof(SimRoutingComponent), "DoRoute", typeof(RflRouteHook), "DoRouteHook", "DoRouteOrig");
             Patch(typeof(SocialJigTwoPerson), "PlaceJigAlongRoute", new Type[] { typeof(Sim), typeof(Sim), typeof(Route) }, typeof(RflJigHook), "PlaceHook", "PlaceOrig");
         }
 
@@ -101,28 +102,19 @@ namespace Ts3Fixes
             return v.x.ToString("0.0", CultureInfo.InvariantCulture) + "," + v.y.ToString("0.0", CultureInfo.InvariantCulture) + "," + v.z.ToString("0.0", CultureInfo.InvariantCulture);
         }
 
-        public class RflRouteHook : SimRoutingComponent
+        // repro Sims only (subscribed in setup): EA's own route-end event, no swap
+        static void RflRouteEnd(GameObject o, bool ok)
         {
-            public bool DoRouteHook(Route r)
+            try
             {
-                uint t0 = SrcNowUs();
-                bool ok = DoRouteOrig(r);
-                try
-                {
-                    Sim sim = OwnerSim;
-                    if (sim != null && sim == sSoChild && InShowOff(sim)) { sSoSeen = true; sSoRoute = ok ? 1 : 0; sSoRoutePlan = r != null ? r.PlanResult.mType.ToString() : "?"; }
-                    if (sim != null && sim == sSoAdult && InShowOff(sim)) sSoAdultRoute = ok ? 1 : 0;
-                    if (sim != null && r != null && (!ok || InShowOff(sim)) && (InShowOff(sim) || sim.IsInActiveHousehold) && ShortcutOn("routefaillog"))
-                    {
-                        RoutePlanResult pr = r.PlanResult;
-                        RflLine(InShowOff(sim), sim, "DoRoute " + (ok ? "ok" : "false") + " plan " + pr.mType + " blocker " + pr.mBlockerType
-                            + (sim.HasExitReason() ? " exit " + sim.ExitReason : ""), r.GetApproximateOriginalDestination(), t0);
-                    }
-                }
-                catch (Exception) { } // logging never changes the route's answer
-                return ok;
+                Sim sim = o as Sim;
+                if (sim == null || !InShowOff(sim)) return;
+                if (sim == sSoChild) { sSoSeen = true; sSoRoute = ok ? 1 : 0; }
+                else if (sim == sSoAdult) sSoAdultRoute = ok ? 1 : 0;
+                else return;
+                if (ShortcutOn("routefaillog")) RflLine(true, sim, "route end " + (ok ? "ok" : "false"), sim.Position, SrcNowUs());
             }
-            public bool DoRouteOrig(Route r) { return false; } // receives SimRoutingComponent.DoRoute's original header
+            catch (Exception) { } // logging never changes the route's answer
         }
 
         public class RflJigHook : SocialJigTwoPerson
@@ -152,7 +144,6 @@ namespace Ts3Fixes
         static Sim sSoChild, sSoAdult;
         static bool sSoSeen;
         static int sSoPlans, sSoPlanFails, sSoAsync, sSoJig = -1, sSoRoute = -1, sSoAdultPlanFails, sSoAdultRoute = -1;
-        static string sSoRoutePlan;
         static uint sSoFiredAt;
         static readonly List<string> sSoArms = new List<string>();
         static readonly List<string> sSoFailed = new List<string>();
@@ -207,7 +198,7 @@ namespace Ts3Fixes
                 if (ctor == null) throw new InvalidOperationException("showoff fire: Sim+ShowOffNewSkills+Definition(ShowOffMoveType) not found");
                 InteractionDefinition def = (InteractionDefinition)ctor.Invoke(new object[] { ShowOffMoveType.Badges });
                 InteractionInstance ii = def.CreateInstance(sSoAdult, sSoChild, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
-                sSoSeen = false; sSoPlans = 0; sSoPlanFails = 0; sSoAsync = 0; sSoJig = -1; sSoRoute = -1; sSoRoutePlan = null; sSoAdultPlanFails = 0; sSoAdultRoute = -1;
+                sSoSeen = false; sSoPlans = 0; sSoPlanFails = 0; sSoAsync = 0; sSoJig = -1; sSoRoute = -1; sSoAdultPlanFails = 0; sSoAdultRoute = -1;
                 sSoFiredAt = SrcNowUs();
                 InShowOff(sSoChild); // resolves sShowOffType
                 bool queued = sSoChild.InteractionQueue.Add(ii);
@@ -224,7 +215,7 @@ namespace Ts3Fixes
             }
             if (arg.StartsWith("record "))
             {
-                string what = arg.Substring(7) + ": " + (sSoRoute == 1 ? "route ok" : sSoRoute == 0 ? "DoRoute false (balloon), plan " + sSoRoutePlan
+                string what = arg.Substring(7) + ": " + (sSoRoute == 1 ? "route ok" : sSoRoute == 0 ? "route false (balloon)"
                     : sSoJig == 0 ? "jig not placed" : sSoSeen ? "ended before DoRoute" : "DoShowOffMove never ran")
                     + " (plans " + sSoPlans + ", failed " + sSoPlanFails + ", async " + sSoAsync + ", jig " + sSoJig
                     + ", adult plan fails " + sSoAdultPlanFails + ", adult DoRoute " + sSoAdultRoute + ")";
@@ -286,6 +277,10 @@ namespace Ts3Fixes
             }
             SoPlace(child, spot);
             SoPlace(adult, child.Position + new Vector3(dist, 0f, 0f));
+            if (sSoChild != null) sSoChild.SimRoutingComponent.OnRouteActionsFinished -= RflRouteEnd;
+            if (sSoAdult != null) sSoAdult.SimRoutingComponent.OnRouteActionsFinished -= RflRouteEnd;
+            child.SimRoutingComponent.OnRouteActionsFinished += RflRouteEnd;
+            adult.SimRoutingComponent.OnRouteActionsFinished += RflRouteEnd;
             sSoChild = child; sSoAdult = adult;
             return arg + ": " + child.FullName + " (Scouting " + k.SkillLevel + ") at " + V(child.Position) + " room " + child.RoomId
                 + ", " + adult.FullName + " " + adult.SimDescription.Age + " at " + V(adult.Position) + " room " + adult.RoomId + ", lot " + lot.Name;

@@ -54057,6 +54057,56 @@
     ]
   },
   {
+    "id": "stub-slot-check",
+    "bug": "A hook's stub takes the target's flags and vtable slot; Type.GetMethods on a hook class with a smaller vtable aborts in Mono (sim-gone6/7, SwAbuseHook)",
+    "fix": "ts3fixes SavedStacks.cs StubDirect (no switch), docs/537",
+    "save": "Baseline-BP",
+    "note": "SavedStackCheck: GetMethods on a dummy stub whose slot is past its class's vtable, then on every shipped hook class. Negative: stub-slot-raw.",
+    "expect": "dummy ok: stub runs the original (7); GetMethods ok on every hook class",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SavedStackCheck",
+          "args": [
+            "dummy"
+          ]
+        },
+        "note": "dummy stub after StubDirect"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SavedStackCheck",
+          "args": [
+            "hooks"
+          ]
+        },
+        "note": "every shipped hook class"
+      }
+    ]
+  },
+  {
+    "id": "stub-slot-raw",
+    "bug": "negative control for stub-slot-check: the same dummy without StubDirect, KeepVirtual as shipped",
+    "fix": "none: evidence run, confirms the assert behind sim-gone6/7 (docs/537, I-537-2)",
+    "save": "Baseline-BP",
+    "note": "EXPECTED TO KILL THE GAME: job of its own, read the abort as the pass.",
+    "expect": "the game aborts inside GetMethods; 'raw GetMethods survived' refutes the inferred assert",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SavedStackCheck",
+          "args": [
+            "raw"
+          ]
+        },
+        "note": "old stub form"
+      }
+    ]
+  },
+  {
     "id": "inv-not-yet-check",
     "bug": "Sim.TryAddObjectToInventory(IGameObject) calls base.Inventory.TryToAdd(obj) with no null check; Inventory is still null while a Sim is created (Sim.OnCreation), so a mod's school skill (BandSkill.OnSkillAddition hands a pupil a free instrument) throws NullReferenceException, stops the creation half way and leaves the Sim at 0,0,0 with no lot (issue #166 build 13, docs/531)",
     "fix": "ts3fixes InvNotYet.cs: invnotyet (default off), docs/531",
