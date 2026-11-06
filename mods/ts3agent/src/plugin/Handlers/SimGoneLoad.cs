@@ -40,9 +40,12 @@ namespace Ts3Agent
         static readonly List<object> sSlLog = new List<object>();
         static readonly List<SlSim> sSlSims = new List<SlSim>();
         static readonly Dictionary<string, object> sSlFailed = new Dictionary<string, object>();
+        static readonly Dictionary<string, object> sSlFrames = new Dictionary<string, object>();
         static Dictionary<string, object> sSlMethods, sSlChecksums;
         static int[] sSlCounters0;
         static List<object> sSlHooks;
+        static Dictionary<uint, string> sSlHookSums;
+        static MethodInfo sSlDiag;
 
         static object SimGoneLoad(Args a)
         {
@@ -50,6 +53,7 @@ namespace Ts3Agent
             {
                 sSlArmed = true;
                 sSlChecksums = SlChecksums();
+                sSlHookSums = SlHookSums();
                 LoadSaveManager.ObjectStackLoadFailed += OnSlStackFailed;
                 LoadSaveManager.ObjectGroupsPreLoad += delegate { SlCapture("preload"); };
                 LoadSaveManager.ObjectGroupLoaded += delegate { SlCapture("grouploaded"); };
@@ -65,6 +69,8 @@ namespace Ts3Agent
             r["sim_gone_load_capture_miss"] = sSlMethods == null ? sSlCaptureMiss : null;
             r["sim_gone_load_checksums"] = sSlChecksums;
             r["sim_gone_load_hooks"] = sSlHooks;
+            r["sim_gone_load_hook_sums"] = sSlHookSums != null ? sSlHookSums.Count : -1;
+            r["sim_gone_load_saved_frames"] = sSlFrames;
             r["sim_gone_load_dropped"] = sSlDropped;
             r["sim_gone_load_events"] = new List<object>(sSlLog); // last: the log line is cut at the step's "max"
             return r;
@@ -175,6 +181,7 @@ namespace Ts3Agent
             e.S = s;
             sSlSims.Add(e);
             SlLog(s.FullName, "first", "seen", null);
+            sSlFrames[s.FullName] = SlSavedFrames(s);
             e.Exit = delegate(ExitReason why) { try { SlLog(e.S.FullName, "exit", why.ToString() + " on " + SlType(e.S.CurrentInteraction), SlStack()); } catch (Exception) { } };
             s.OnExitReasonsAdded += e.Exit;
             if (s.SimRoutingComponent != null)
@@ -199,6 +206,28 @@ namespace Ts3Agent
             sSlHooks = new List<object>();
             for (int i = 0; i < c.Length && i < sSlCounters0.Length && sSlHooks.Count < 200; i++)
                 if (c[i] != sSlCounters0[i]) sSlHooks.Add(i + ":+" + (c[i] - sSlCounters0[i]));
+        }
+
+        // The Sim's task as the load restored it, before its first tick: "Type.Method CHECKSUM". Empty when the stack was refused.
+        static List<object> SlSavedFrames(Sim s)
+        {
+            List<object> o = new List<object>();
+            try
+            {
+                MethodInfo get = typeof(ScriptCore.ScriptProxy).Assembly.GetType("ScriptCore.TaskControl").GetMethod("GetTaskContext", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                object[] a = { s.ObjectId.Value, true, null };
+                if (!(bool)get.Invoke(null, a)) return o;
+                ScriptCore.TaskContext c = (ScriptCore.TaskContext)a[2];
+                if (c.mFrames == null) return o;
+                foreach (ScriptCore.TaskFrame fr in c.mFrames)
+                {
+                    MethodBase m = MethodBase.GetMethodFromHandle(fr.mMethodHandle);
+                    uint sum;
+                    o.Add(m.DeclaringType.Name + "." + m.Name + " " + (SlChecksum(fr.mMethodHandle, out sum) ? sum.ToString("X8") : "none"));
+                }
+            }
+            catch (Exception x) { o.Add("failed: " + x.GetType().Name + " " + x.Message); }
+            return o;
         }
 
         static bool SlChecksum(RuntimeMethodHandle h, out uint sum)
@@ -233,6 +262,7 @@ namespace Ts3Agent
         static void SlCapture(string when)
         {
             if (sSlMethods != null) return;
+            SlTrace("capture " + when);
             try
             {
                 const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic, inst = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -266,35 +296,51 @@ namespace Ts3Agent
                 List<object> hex = new List<object>();
                 for (int i = 0; i < dropped.Count && i < kSlHex; i++) hex.Add(dropped[i].ToString("X8"));
                 r["droppedChecksums"] = hex;
-                r["droppedHooks"] = SlHookNames(dropped);
+                List<object> names = new List<object>();
+                foreach (uint d in dropped) { string n; if (sSlHookSums.TryGetValue(d, out n)) names.Add(n); }
+                r["droppedHooks"] = names;
                 sSlMethods = r;
+                SlTrace("capture " + when + " done, " + list.Count + " methods");
             }
             catch (Exception x) { sSlCaptureMiss = when + ": " + x.GetType().Name + " " + x.Message; }
         }
 
-        // A hook's stub holds the game's original header, so a stub whose checksum was dropped names the patched method.
-        static List<object> SlHookNames(List<uint> dropped)
+        // Crash breadcrumb: ts3native.log survives the game dying, the agent's own log does not. No ts3native: no line.
+        static void SlTrace(string line)
         {
-            List<object> o = new List<object>();
+            if (sSlDiag == null) return;
+            try { sSlDiag.Invoke(null, new object[] { "sg: " + line }); }
+            catch (Exception) { sSlDiag = null; }
+        }
+
+        // A hook's stub holds the game's original header, so a stub whose checksum was dropped names the patched method.
+        // Runs once at the arm (main menu): the load only looks names up. A stub took the whole header, class and vtable slot
+        // included, so Type.GetMethods on its hook dies in Mono's `method->slot < nslots` assert when the target is virtual and
+        // the hook's vtable is smaller (SwAbuseHook, sim-gone6 and 7). Method tokens have no such check: a stub is a method of
+        // this assembly whose class is not.
+        static Dictionary<uint, string> SlHookSums()
+        {
+            Dictionary<uint, string> o = new Dictionary<uint, string>();
             foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
             {
                 Type t = a.GetType("Ts3Fixes.Fixes", false);
-                FieldInfo f = t != null ? t.GetField("sPatched", BindingFlags.NonPublic | BindingFlags.Static) : null;
-                IDictionary patched = f != null ? f.GetValue(null) as IDictionary : null;
-                if (patched == null) continue;
-                List<Type> seen = new List<Type>();
-                foreach (object v in patched.Values)
+                if (t == null) continue;
+                sSlDiag = t.GetMethod("DiagLine", BindingFlags.NonPublic | BindingFlags.Static);
+                int misses = 0, i = 0;
+                while (misses < 64)
                 {
-                    Type hook = v as Type;
-                    if (hook == null || seen.Contains(hook)) continue;
-                    seen.Add(hook);
-                    foreach (MethodInfo m in hook.GetMethods(kSlAll))
-                    {
-                        uint sum;
-                        if (m.IsAbstract || !SlChecksum(m.MethodHandle, out sum) || !dropped.Contains(sum)) continue;
-                        o.Add(hook.Name + "." + m.Name);
-                    }
+                    if ((++i & 255) == 0) SlTrace("token " + i);
+                    MethodBase m;
+                    try { m = t.Module.ResolveMethod(0x06000000 | i); misses = 0; }
+                    catch (Exception) { misses++; continue; }
+                    if (m == null || m.DeclaringType == null || m.DeclaringType.Assembly == a || m.IsAbstract) continue;
+                    string n = m.DeclaringType.Name + "." + m.Name;
+                    SlTrace(n);
+                    uint sum;
+                    if (SlChecksum(m.MethodHandle, out sum)) o[sum] = n;
+                    SlTrace("ok");
                 }
+                SlTrace("walk done, " + i + " tokens, " + o.Count + " stubs");
             }
             return o;
         }

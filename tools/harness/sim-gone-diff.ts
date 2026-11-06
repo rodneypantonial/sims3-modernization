@@ -42,6 +42,15 @@ export function firstDiff(a: Ev[], b: Ev[]): { i: number; a: Ev | null; b: Ev | 
 
 const evs = (r: Run): Ev[] => r.res?.sim_gone_load_events ?? [];
 
+// The Sim's saved stack as noours restored it; * = frame's checksum the pair dropped and noours did not: the swap that refused it
+export function refusedFrames(sim: string, pair: Run[], noours: Run[]): string[] {
+  const dropped = (r: Run): string[] => r.res?.sim_gone_load_methods?.droppedChecksums ?? [];
+  const frames: string[] = noours.map(r => r.res?.sim_gone_load_saved_frames?.[sim] ?? []).find(f => f.length) ?? [];
+  if (!frames.length) return [`  ${sim}: no saved frames in noours`];
+  const ours = new Set(pair.flatMap(dropped)), theirs = new Set(noours.flatMap(dropped));
+  return [`  ${sim} saved stack: ${frames.map(f => { const c = f.split(' ')[1]; return ours.has(c) && !theirs.has(c) ? `${f} *` : f; }).join(' | ')}`];
+}
+
 export function verdict(pair: Run[], noours: Run[]): { lines: string[]; ok: boolean } {
   const lines: string[] = [], all = [...pair, ...noours], bad = all.filter(r => !r.res);
   for (const r of bad) lines.push(`MISSING: ${r.job} has no sim_gone_load result`);
@@ -68,6 +77,7 @@ export function verdict(pair: Run[], noours: Run[]): { lines: string[]; ok: bool
   const ca = pair[0]?.res?.sim_gone_load_checksums, cb = noours[0]?.res?.sim_gone_load_checksums;
   if (ca && cb) for (const k of Object.keys(ca)) lines.push(`checksum ${k}: pair ${ca[k]} noours ${cb[k] ?? '?'} ${ca[k] === cb[k] ? 'same' : 'DIFFERS'}`);
   const refused = sims.filter(s => stackRate(pair, s) === pair.length && pair.length > 0 && stackRate(noours, s) === 0);
+  for (const s of refused) lines.push(...refusedFrames(s, pair, noours));
   lines.push(refused.length ? `VERDICT: saved task stack refused at load in every pair run, in no noours run: ${refused.join(', ')}. Load reset, not a route cancel.`
     : diffs.length ? `VERDICT: not the stack check; first differing event: ${diffs[0].sim} ${diffs[0].a ? norm(diffs[0].a) : 'none'} vs ${diffs[0].b ? norm(diffs[0].b) : 'none'}`
     : 'VERDICT: no stable difference between the arms');
@@ -99,6 +109,9 @@ function selfCheck() {
   const noours = [1, 2].map(i => ({ job: `n${i}`, arm: 'noours', res: res([sit]) }));
   const v = verdict(pair, noours);
   assert.ok(v.ok && v.lines.at(-1)!.includes('stack refused') && v.lines.some(l => l.includes('RflRouteHook.DoRouteOrig')));
+  const fr = (d: string[], f?: string[]) => ({ job: 'x', arm: 'x', res: { sim_gone_load_methods: { droppedChecksums: d }, sim_gone_load_saved_frames: { Lala: f } } });
+  assert.equal(refusedFrames('Lala', [fr(['AA', 'BB'])], [fr(['BB'], ['R.DoRoute AA', 'S.Sim BB', 'T.Run CC'])])[0], '  Lala saved stack: R.DoRoute AA * | S.Sim BB | T.Run CC');
+  assert.ok(refusedFrames('Lala', [fr(['AA'])], [fr([])])[0].includes('no saved frames'));
   const w = verdict([{ job: 'p', arm: 'pair', res: res([ev(0, 'L', 'exit', 'a')]) }], [{ job: 'n', arm: 'noours', res: res([ev(0, 'L', 'exit', 'b')]) }]);
   assert.ok(w.lines.at(-1)!.includes('not the stack check'));
   assert.equal(verdict([{ job: 'p', arm: 'pair', res: null }], []).ok, false);

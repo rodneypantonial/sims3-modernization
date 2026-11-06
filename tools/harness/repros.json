@@ -53583,6 +53583,63 @@
     "expect": "EA's Run runs; active Sim and the picked Sim arrive on the lot; no Sim object lost; no new script error"
   },
   {
+    "id": "sim-gone-savemid",
+    "bug": "a Sim saved mid-route by the pair: does that save's stack load back (queues/sim-gone9.json)",
+    "fix": "none: evidence run, makes the save sim-gone-reload reads",
+    "save": "Baseline-BP-Spring",
+    "note": "Starts the visit, saves as SgMidRoute while the household walks. Delete the save after the queue.",
+    "steps": [
+      {
+        "cmd": "compat_visit",
+        "args": {
+          "def": "Core.VisitCommunityLotWith",
+          "kind": "community",
+          "followers": true,
+          "expectType": "Sims3.Gameplay.Core",
+          "noSubway": true
+        },
+        "waitS": 6
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SgMidRoute"
+        },
+        "waitS": 30
+      }
+    ],
+    "expect": "the save is written"
+  },
+  {
+    "id": "sim-gone-reload",
+    "bug": "loads SgMidRoute: which household stacks are refused, with the pair and without it (queues/sim-gone9.json)",
+    "fix": "none: evidence run, reads sim_gone_load (needs job key agentArm so it is on before the load)",
+    "save": "SgMidRoute",
+    "note": "No visit: only the load and 60 s after it. Verdict: tools/harness/sim-gone-diff.ts sim-gone9.",
+    "steps": [
+      {
+        "cmd": "sim_gone_load",
+        "until": {
+          "cmd": "sim_gone_load",
+          "all": [
+            {
+              "path": "sim_gone_load_done",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        }
+      },
+      {
+        "cmd": "sim_gone_load",
+        "show": "sim_gone_load",
+        "max": 120000
+      }
+    ],
+    "expect": "the 60 s window ends"
+  },
+  {
     "id": "compat-visit-control",
     "bug": "compat control: EA VisitCommunityLotWith with a follower on a community lot, no Moar installed; separates a Moar fault from Sim object loss seen in compat-moar-community (Lala replaced mid-visit, destroyer unidentified)",
     "fix": "none: compat evidence (docs/TESTING.md), the mod's behaviour next to ours",
