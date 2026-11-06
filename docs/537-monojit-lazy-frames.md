@@ -160,13 +160,22 @@ Corpus, 209 cases: 0 differ, 0 unstable, per-call mismatch 0: `Wide=1` lazy off 
 
 F4's host loop (`tools/monohost-stress.ts --arms jit,subjit --bench 300`, docs/139 §4.4, I-430-7) found rare `jit verify MISMATCH` lines with `kept -1`: 11 lines in 8 runs, 10 of them this shape, stock included. The corpus runs of this lane showed none, then one run of §9 did.
 
-**Cause [verified: logged, host].** A free GC cell sits in the entry snapshot. A stale word in the graph reaches a cell, and the cell's word 0, the free-list link, reaches the next one. `JitKeepNew` skips any address the entry snapshot holds, so what pass 1 allocates in that cell gets no kept copy, and pass 2 allocates the next cell of the list. The two words differ and `JitAllocEqual` has nothing to compare. Each logged line, with the mismatch now printing the compiled word's region: `region-of-compiled 1308 word0 0D9892A0 now 0D9892A0`, interpreted `0D9892A0`, `gc 1093->1093`. So the compiled pass's object is a region of the entry snapshot, its entry word 0 is the very address the interpreted pass got, and no collection ran in the call. 4 of 4 lines logged so far have that shape.
+**Cause [verified: logged, host].** A free GC cell sits in the entry snapshot. A stale word in the graph reaches a cell, and the cell's word 0, the free-list link, reaches the next one. `JitKeepNew` skips any address the entry snapshot holds, so what pass 1 allocates in that cell gets no kept copy, and pass 2 allocates the next cell of the list. The two words differ and `JitAllocEqual` has nothing to compare. Each logged line, with the mismatch now printing the compiled word's region: `region-of-compiled 1308 word0 0D9892A0 now 0D9892A0`, interpreted `0D9892A0`, `gc 1093->1093`. So the compiled pass's object is a region of the entry snapshot, its entry word 0 is the very address the interpreted pass got, and no collection ran in the call. 12 of the 13 lines of the loop below have that shape.
 
-It is the verifier, not compiled code: the object's words are equal in the cases where a kept copy existed, and no run shows a wrong checksum or corpus result. It matters in the game: under `Mode=2` a mismatch switches the method off and fails the `jit-verify` gate.
+It is the verifier, not compiled code: the bench checksum and the corpus stay right in every run. It matters in the game: under `Mode=2` a mismatch switches the method off and fails the `jit-verify` gate.
 
 **Fix.** `JitFreeCell` (word 0 is 0 or a GC address, a vtable never is): `JitSnapRef` leaves such a cell out, in host and game. A raw GC block with a pointer in word 0 goes with it: managed code does not see one as an object, and a byref into a block is not touched by the test. The restore no longer writes old links into cells either.
 
-**Same run, not explained yet.** 1 of the first host runs without the fix faulted in the `M1.3` `.cctor` sweep (21 faults, `strnlen` on a bad name, then a jump into data). A restore writing an old link into a cell that had been allocated since could do it [inferred]. The `Single[]` word of I-430-8 is also open: one line, under the `AS` worker's load. `JitSnapGraph` follows main-thread regions only, and a worker's array reached through a stale word would be read twice while it changes [inferred].
+| Host loop, `selftest`, 3 workers, bench 1, `kept -1` fix as the only difference | Runs | Runs with a mismatch | Lines |
+|---|---:|---:|---:|
+| Before the fix | 20 | 7 | 13 |
+| With the fix (1.0-1.2 M cells left out per run) | 20 | 0 | 0 |
+| Final build, plain verify | 12 | 0 | 0 |
+| Final build, lazy, `Inline=2`, `Wide=1` | 12 | 0 | 0 |
+
+[measured, host] No other check failed in these 64 runs (`GM4-sweep` ignored, it fails in every run).
+
+**Not explained.** 1 of the 13 lines is `kept -1` on `List.GrowIfNeeded` with a compiled word that is not in the snapshot: a new 512-byte array got no kept copy for another reason, 1 run in 20 before the fix, 0 in 44 after. 1 host run without the fix faulted in the `M1.3` `.cctor` sweep (21 faults, `strnlen` on a bad name, then a jump into data); not seen again in 64 runs, of which 20 without the fix. A restore writing an old link into a cell allocated since could do it [inferred]. The `Single[]` word of I-430-8 did not repeat: 0 of 64 here, no fusion arm run with the fix. F4's `tools/monohost-stress.ts` reads the log when monohost's launcher exits, while its child still runs, so a run's count can come from a partial log or the file can be busy; these loops waited for the child.
 
 `C5`'s `JitLiveBytes` does not fix this shape: it limits the bytes compared in a region that holds the arena, and the `kept -1` regions are `Slot[]` objects. It can only explain the `Array.Resize` line, region 3 of 2048 bytes with no class: F4's branch has no `JitLiveBytes`.
 
