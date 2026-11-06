@@ -41,6 +41,7 @@
       },
       "noiseCheck": false,
       "scriptErrorsMax": 0,
+      "scriptErrorsAllow": ["^Destroyed Object Found: .*NewspaperShreds$", "^Out of World Object Found 2: .*SocialJigOnePerson$", "^Destroyed: .*SocialJigOnePerson.*$"],
       "timeoutMin": 10,
       "save": "Wildflower-Scratch",
       "run": {
@@ -57,6 +58,7 @@
       ],
       "noiseCheck": false,
       "scriptErrorsMax": 0,
+      "scriptErrorsAllow": ["^Destroyed Object Found: .*NewspaperShreds$", "^Out of World Object Found 2: .*SocialJigOnePerson$", "^Destroyed: .*SocialJigOnePerson.*$"],
       "timeoutMin": 10,
       "save": "Wildflower-Scratch",
       "run": {
