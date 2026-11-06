@@ -18,17 +18,29 @@ namespace Ts3Fixes
     //   ts3fixes.recent (last shortcuts), ts3fixes.moved (every Sim a shortcut moved).
     public static partial class Fixes
     {
-        const int kMethodHeader = 40, kNameOffset = 0x18;
+        const int kMethodHeader = 40, kNameOffset = 0x18, kSlotOffset = 0x1C;
 
-        static byte[] SwapMethod(MethodBase original, MethodBase replacement)
+        static byte[] SwapMethod(MethodBase original, MethodBase replacement, bool keepVirtual = true)  // false: VirtualSwapCheck's old-way pair only
         {
             IntPtr o = original.MethodHandle.Value, r = replacement.MethodHandle.Value;
             byte[] saved = new byte[kMethodHeader], repl = new byte[kMethodHeader];
             Marshal.Copy(o, saved, 0, kMethodHeader);
             Marshal.Copy(r, repl, 0, kMethodHeader);
+            if (keepVirtual) KeepVirtual(saved, repl);
             Marshal.Copy(repl, 0, o, kNameOffset);
             Marshal.Copy(repl, kNameOffset + 4, new IntPtr(o.ToInt32() + kNameOffset + 4), kMethodHeader - kNameOffset - 4);
             return saved;
+        }
+
+        // docs/536: a virtual original keeps its flags word (+0) and vtable slot (+0x1C bits 12-31). The callvirt resolver
+        // (0xE51FC0) reads both from the method a call site names; with the hook's (no VIRTUAL flag) every receiver ran this
+        // body and no override did, e.g. every x.Destroy() ran only ScriptObject.Destroy.
+        static void KeepVirtual(byte[] saved, byte[] repl)
+        {
+            if ((BitConverter.ToUInt16(saved, 0) & (ushort)MethodAttributes.Virtual) == 0) return;
+            repl[0] = saved[0]; repl[1] = saved[1];
+            int slot = (BitConverter.ToInt32(repl, kSlotOffset) & 0xFFF) | (BitConverter.ToInt32(saved, kSlotOffset) & ~0xFFF);
+            Array.Copy(BitConverter.GetBytes(slot), 0, repl, kSlotOffset, 4);
         }
 
 
@@ -282,13 +294,15 @@ namespace Ts3Fixes
         // [2051-2052] datingprofile (DatingProfile.cs, AutShadow.cs MetPeek, docs/528): SimHasProfile answers turned false (a record with no profile) / DidSimsMeetOnline calls answered without making a record.
         // [2055-2057] deadrefsweep object walks (DeadRefs.cs, docs/205 §2.3a): GameObject walks shared by phases 10-12, ms in finished
         // walks, walks asked by kSimDestroyed / kSimDescriptionDisposed (the rest are the daily walk).
+        // [2058] invnotyet (InvNotYet.cs, issue #166 build 13, docs/531): objects TryAddObjectToInventory destroyed and refused for a Sim with no inventory yet.
+        // [2059-2060] metricskillmissing (MetricSkillMissing.cs, issue #166 build 94, docs/532): skill metric titles / descriptions given an empty skill name, values answered Map0 (neutral), for a skill with no static skill.
         // [758-759] asyncjigsync (AsyncJigSync.cs, RouteBackoff.cs AsyncEligible, docs/240): own plans kept sync while the Sim's interaction holds an unplaced SocialJig / of those with the jig only in the linked interaction.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
             if (sCountersCache != null) return sCountersCache; // hooks call this hundreds of times a second
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
-            if (c == null) { c = new int[2058]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
+            if (c == null) { c = new int[2061]; AppDomain.CurrentDomain.SetData("ts3fixes.counters", c); }
             return sCountersCache = c;
         }
 
@@ -435,6 +449,8 @@ namespace Ts3Fixes
                 case "rewardgiver": return Instantiator.kRewardGiver;
                 case "datingprofile": return Instantiator.kDatingProfile;
                 case "leavejobdispose": return Instantiator.kLeaveJobDispose;
+                case "invnotyet": return Instantiator.kInvNotYet;
+                case "metricskillmissing": return Instantiator.kMetricSkillMissing;
                 case "ageupswap": return Instantiator.kAgeUpSwap;
                 case "asyncjigsync": return Instantiator.kAsyncJigSync;
                 case "deadrefsweep": return Instantiator.kDeadRefSweep;
