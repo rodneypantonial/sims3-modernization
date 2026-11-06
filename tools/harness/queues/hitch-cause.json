@@ -1,12 +1,12 @@
 {
-  "note": "hitch-cause: default-off cause logging of docs/247 §9 on the hitchlog2 pair. Jobs 1-4 correctness and attribution only, no quiet window. The ip-foreign-natural-* jobs are timing: run them in a quiet window. The 8 ip-steerro-* and sv-steerro-* jobs were dropped 2026-11-06 (Rodney, timing trim): [SteerRO] is on in master and v0.2.8 and the v028-smoke proved waits 10-20. cycle.ts installs build/ts3agent.package of the checkout that runs the queue: copy game-copy/ts3agent.package.hitchlog2 there first, an older agent does not know the new switches and counters (early gates FAIL). Run: node tools/harness/queue.ts tools/harness/queues/hitch-cause.json",
+  "note": "hitch-cause: default-off cause logging of docs/247 §9 on the hitchlog3 pair for jobs 1-4 (alarmtime stamp fixed, docs/247 §9.1), hitchlog2 for the rest. Jobs 1-4 correctness and attribution only, no quiet window. The ip-foreign-natural-* jobs are timing: run them in a quiet window. The 8 ip-steerro-* and sv-steerro-* jobs were dropped 2026-11-06 (Rodney, timing trim): [SteerRO] is on in master and v0.2.8 and the v028-smoke proved waits 10-20. cycle.ts installs build/ts3agent.package of the checkout that runs the queue: copy game-copy/ts3agent.package.hitchlog3 there first, an older agent does not know the new switches and counters (early gates FAIL). Run: node tools/harness/queue.ts tools/harness/queues/hitch-cause.json",
   "jobs": [
     {
       "id": "bp-hitch-cause",
       "note": "BP natural, samplers on. Wanted: the WorldLot alarm pass (956 ms in docs/247 §4) named in alarmtime:/lotpass:, ResetSimTask ms in owreset:. Read: node tools/harness/hitch-cause-report.ts <ts3native.log>",
-      "asi": "game-copy/ts3native.asi.hitchlog2",
+      "asi": "game-copy/ts3native.asi.hitchlog3",
       "save": "Baseline-BP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.hitchlog2",
+      "fixesPackage": "game-copy/ts3fixes.package.hitchlog3",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -45,7 +45,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 22,
-      "pinReason": "hitchlog2 pair (asi + fixes + agent, builds.json): this branch on master aa48a8af, ts3native 0.36.175, kHitchCauseHooks True in the package",
+      "pinReason": "hitchlog3 pair (asi + fixes + agent, builds.json): bugfix/alarmtime-hook on master 8fb5886d, ts3native 0.36.176, kHitchCauseHooks True in the package",
       "earlyGates": [
         {
           "afterSec": 120,
@@ -61,9 +61,9 @@
     {
       "id": "ip-hitch-cause",
       "note": "IP natural, no samplers (boats are the target). Wanted: boatreplan: lines, seen vs unseen ms, why the job refused. Read: node tools/harness/hitch-cause-report.ts <ts3native.log>",
-      "asi": "game-copy/ts3native.asi.hitchlog2",
+      "asi": "game-copy/ts3native.asi.hitchlog3",
       "save": "Baseline-IP",
-      "fixesPackage": "game-copy/ts3fixes.package.hitchlog2",
+      "fixesPackage": "game-copy/ts3fixes.package.hitchlog3",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -103,7 +103,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 22,
-      "pinReason": "hitchlog2 pair (asi + fixes + agent, builds.json): this branch on master aa48a8af, ts3native 0.36.175, kHitchCauseHooks True in the package",
+      "pinReason": "hitchlog3 pair (asi + fixes + agent, builds.json): bugfix/alarmtime-hook on master 8fb5886d, ts3native 0.36.176, kHitchCauseHooks True in the package",
       "earlyGates": [
         {
           "afterSec": 120,
@@ -126,9 +126,9 @@
     {
       "id": "sv-hitch-cause",
       "note": "SV natural, --no-samplers --mainstack main --svcsplit. Wanted: CAS/SimService 182-185 ms frames by state in frames.csv svcTop. Read: node tools/harness/hitch-cause-report.ts <ts3native.log> --frames <frames.csv>",
-      "asi": "game-copy/ts3native.asi.hitchlog2",
+      "asi": "game-copy/ts3native.asi.hitchlog3",
       "save": "Baseline-SV-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.hitchlog2",
+      "fixesPackage": "game-copy/ts3fixes.package.hitchlog3",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -170,7 +170,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 22,
-      "pinReason": "hitchlog2 pair (asi + fixes + agent, builds.json): this branch on master aa48a8af, ts3native 0.36.175, kHitchCauseHooks True in the package",
+      "pinReason": "hitchlog3 pair (asi + fixes + agent, builds.json): bugfix/alarmtime-hook on master 8fb5886d, ts3native 0.36.176, kHitchCauseHooks True in the package",
       "earlyGates": [
         {
           "afterSec": 120,
@@ -185,10 +185,10 @@
     },
     {
       "id": "ip-foreign-replan-verify",
-      "note": "From foreign-replan.json on the hitchlog2 pair: repro ip-foreign-replan-loop, 2 firings per arm. Pass: no crash, 0 watchdog lines, ForeignKinds=4 in the A10 log line, a10foreign_sent > 0. Correctness only.",
-      "asi": "game-copy/ts3native.asi.hitchlog2",
+      "note": "From foreign-replan.json on the hitchlog3 pair: repro ip-foreign-replan-loop, 2 firings per arm. Pass: no crash, 0 watchdog lines, ForeignKinds=4 in the A10 log line, a10foreign_sent > 0. Correctness only.",
+      "asi": "game-copy/ts3native.asi.hitchlog3",
       "save": "Baseline-IP-Spring",
-      "fixesPackage": "game-copy/ts3fixes.package.hitchlog2",
+      "fixesPackage": "game-copy/ts3fixes.package.hitchlog3",
       "ini": {
         "SlotEnabledRO.Enabled": 1,
         "SlotEnabledRO.Mode": 1,
@@ -238,7 +238,7 @@
         "-disablestoryprogression"
       ],
       "timeoutMin": 14,
-      "pinReason": "hitchlog2 pair (asi + fixes + agent, builds.json): this branch on master aa48a8af, ts3native 0.36.175, kHitchCauseHooks True in the package",
+      "pinReason": "hitchlog3 pair (asi + fixes + agent, builds.json): bugfix/alarmtime-hook on master 8fb5886d, ts3native 0.36.176, kHitchCauseHooks True in the package",
       "earlyGates": [
         {
           "afterSec": 300,
