@@ -2,6 +2,109 @@
   "note": "saved-stacks-verify (2026-11-06, docs/242): Sim reset gone (sim-gone pair x4, compat), hook class safety, repro, save matrix BP + IP. Run: node tools/harness/queue.ts tools/harness/queues/saved-stacks-verify.json --no-smoke",
   "jobs": [
     {
+      "id": "ss-bp-a-after-v",
+      "note": "type a: baseline save, fix",
+      "asi": "game-copy/swapfix/ts3native.asi",
+      "iniBase": "game-copy/swapfix/ts3native.ini",
+      "fixesPackage": "game-copy/swapfix/ts3fixes-after.package",
+      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "callSites": false,
+      "releaseDefaults": true,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 7,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "sim-gone-reload-count"
+      },
+      "agentArm": "sim_gone_load"
+    },
+    {
+      "id": "ss-bp-c-after-save-v",
+      "note": "type c: fix saves mid-route",
+      "asi": "game-copy/swapfix/ts3native.asi",
+      "iniBase": "game-copy/swapfix/ts3native.ini",
+      "fixesPackage": "game-copy/swapfix/ts3fixes-after.package",
+      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "callSites": false,
+      "releaseDefaults": true,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 7,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "sim-gone-savemid"
+      }
+    },
+    {
+      "id": "ss-bp-c-after-v",
+      "note": "type c: fix loads its own",
+      "asi": "game-copy/swapfix/ts3native.asi",
+      "iniBase": "game-copy/swapfix/ts3native.ini",
+      "fixesPackage": "game-copy/swapfix/ts3fixes-after.package",
+      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "callSites": false,
+      "releaseDefaults": true,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 7,
+      "save": "SgMidRoute",
+      "run": {
+        "repro": "sim-gone-reload-count"
+      },
+      "agentArm": "sim_gone_load"
+    },
+    {
+      "id": "ss-ip-c-after-save-v",
+      "note": "type c: fix saves mid-route",
+      "asi": "game-copy/swapfix/ts3native.asi",
+      "iniBase": "game-copy/swapfix/ts3native.ini",
+      "fixesPackage": "game-copy/swapfix/ts3fixes-after.package",
+      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "callSites": false,
+      "releaseDefaults": true,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 7,
+      "save": "Baseline-IP-Spring",
+      "run": {
+        "repro": "sim-gone-savemid"
+      }
+    },
+    {
+      "id": "ss-ip-c-after-v",
+      "note": "type c: fix loads its own",
+      "asi": "game-copy/swapfix/ts3native.asi",
+      "iniBase": "game-copy/swapfix/ts3native.ini",
+      "fixesPackage": "game-copy/swapfix/ts3fixes-after.package",
+      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "callSites": false,
+      "releaseDefaults": true,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 7,
+      "save": "SgMidRoute",
+      "run": {
+        "repro": "sim-gone-reload-count"
+      },
+      "agentArm": "sim_gone_load"
+    },
+    {
       "id": "ssv-sim-gone-pair-1",
       "note": "the fix, ErrorTrap on",
       "asi": "game-copy/swapfix/ts3native.asi",

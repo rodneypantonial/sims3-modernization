@@ -39,6 +39,15 @@ namespace Ts3Fixes
             sStubs.Add(stub);
         }
 
+        static void SsAddSum(MethodBase m, int[] c)
+        {
+            uint sum;
+            RuntimeMethodHandle had;
+            if (!TaskControl.GetMethodChecksum(m.MethodHandle, out sum)) c[762]++;
+            else if (sStubBySum.TryGetValue(sum, out had)) { if (had.Value != m.MethodHandle.Value) sStubBySum[sum] = default(RuntimeMethodHandle); }  // two bodies, one sum: refuse, as EA does
+            else sStubBySum[sum] = m.MethodHandle;
+        }
+
         static void SsRemap(TaskStateCollection ts)
         {
             int[] c = PatchCounters();
@@ -46,13 +55,20 @@ namespace Ts3Fixes
             {
                 sStubBySum = new Dictionary<uint, RuntimeMethodHandle>();
                 sStubsSummed = sStubs.Count;
-                foreach (MethodBase s in sStubs)
+                foreach (MethodBase s in sStubs) SsAddSum(s, c);
+                // our own frames too: a lambda or a helper the game's name lookup cannot find again. A hook has its target's
+                // sum (the target took its header), so a sum already there stays.
+                Dictionary<uint, bool> taken = new Dictionary<uint, bool>();
+                foreach (uint k in sStubBySum.Keys) taken[k] = true;
+                foreach (Type t in typeof(Fixes).Assembly.GetTypes())
                 {
-                    uint sum;
-                    RuntimeMethodHandle had;
-                    if (!TaskControl.GetMethodChecksum(s.MethodHandle, out sum)) c[762]++;
-                    else if (sStubBySum.TryGetValue(sum, out had)) { if (had.Value != s.MethodHandle.Value) sStubBySum[sum] = default(RuntimeMethodHandle); }  // two bodies, one sum: refuse, as EA does
-                    else sStubBySum[sum] = s.MethodHandle;
+                    if (t.IsGenericType) continue;
+                    foreach (MethodInfo m in t.GetMethods(kSsAll))
+                    {
+                        uint sum;
+                        if (m.IsAbstract || m.IsGenericMethod) continue;
+                        if (!TaskControl.GetMethodChecksum(m.MethodHandle, out sum) || !taken.ContainsKey(sum)) SsAddSum(m, c);
+                    }
                 }
             }
             IList list = (IList)typeof(TaskStateCollection).GetField("mMethodList", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(ts);
