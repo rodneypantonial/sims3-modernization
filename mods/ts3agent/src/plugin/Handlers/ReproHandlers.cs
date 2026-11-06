@@ -855,14 +855,14 @@ namespace Ts3Agent
         static Sim sSgTrailSim;
         static string sSgTrailLast;
         const int kSgTrail = 60;
-        static List<object> sSgHolders;
+        static List<object> sSgHolders, sSgDeref;
         static object SimGoneWatch(Args a)
         {
             bool on = a.Bool("on", sSgGone != null);
             if (on && sSgGone == null)
             {
                 lock (sSgLog) { sSgLog.Clear(); sSgErrors.Clear(); sSgOther = sSgDropped = sSgErrorsOther = 0; }
-                sSgTaskSeen.Clear(); sSgTasks.Clear(); sSgTrail.Clear(); sSgTrailSim = null; sSgTrailLast = null; sSgHolders = null;
+                sSgTaskSeen.Clear(); sSgTasks.Clear(); sSgTrail.Clear(); sSgTrailSim = null; sSgTrailLast = null; sSgHolders = null; sSgDeref = null;
                 sSgGone = Sims3.Gameplay.EventSystem.EventTracker.AddListener(Sims3.Gameplay.EventSystem.EventTypeId.kSimDestroyed, OnSimGone);
                 sSgMade = Sims3.Gameplay.EventSystem.EventTracker.AddListener(Sims3.Gameplay.EventSystem.EventTypeId.kSimInstantiated, OnSimGone);
                 SgTrapOn();
@@ -881,6 +881,7 @@ namespace Ts3Agent
             r["sim_gone_tasks"] = new List<object>(sSgTasks);
             r["sim_gone_trail"] = new List<object>(sSgTrail);
             r["sim_gone_holders"] = sSgHolders;
+            r["sim_gone_deref"] = sSgDeref;
             lock (sSgLog)
             {
                 r["sim_gone_other_sims"] = sSgOther;
@@ -901,6 +902,7 @@ namespace Ts3Agent
                 const BindingFlags inst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
                 foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
                 {
+                    SgDeref(asm);
                     Type at = asm.GetType("NRaas.Common+AlarmTask", false);
                     FieldInfo lf = at != null ? at.GetField("sTasks", BindingFlags.Static | BindingFlags.NonPublic) : null;
                     System.Collections.IEnumerable tasks = lf != null ? lf.GetValue(null) as System.Collections.IEnumerable : null;
@@ -947,6 +949,23 @@ namespace Ts3Agent
                 }
             }
             catch (Exception x) { if (sSgTasks.Count < kSgMax) sSgTasks.Add("poll failed: " + x.GetType().Name + " " + x.Message); }
+        }
+
+        // ErrorTrap's candidates (its PreProcess), first poll they exist: the scan runs ~12 s later and DelayedResetTask keeps the interaction seen here
+        static void SgDeref(Assembly asm)
+        {
+            if (sSgDeref != null) return;
+            Type dt = asm.GetType("NRaas.ErrorTrapSpace.Dereferences.Controllers.DereferenceFollowRouteAction", false);
+            FieldInfo f = dt != null ? dt.GetField("sSims", BindingFlags.Static | BindingFlags.NonPublic) : null;
+            System.Collections.IDictionary d = f != null ? f.GetValue(null) as System.Collections.IDictionary : null;
+            if (d == null || d.Count == 0) return;
+            sSgDeref = new List<object>();
+            sSgDeref.Add((sCvStartedAt != 0 ? System.Environment.TickCount - sCvStartedAt : -1) + "ms " + Sims3.Gameplay.Utilities.SimClock.CurrentTime().ToString() + " candidates " + d.Count);
+            foreach (System.Collections.DictionaryEntry e in d)
+            {
+                Sim s = e.Key as Sim;
+                if (s != null && sSgDeref.Count < 16) sSgDeref.Add(s.FullName + ": " + (e.Value != null ? e.Value.GetType().Name : "null") + ", " + SgActions(s));
+            }
         }
 
         // ErrorTrap's own reference list from the load, until its scan clears it: who holds each Sim's FollowRouteAction outside the
