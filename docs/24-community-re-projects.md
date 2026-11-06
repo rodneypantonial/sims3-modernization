@@ -325,3 +325,10 @@ Looked for a fix of the sync replan after a get-in; none found. Workarounds only
 - Houseboat NPC mod, https://modthesims.info/d/665907 (license: site terms): removes NPC houseboats, not the replan.
 - Forum reports of the lag and port lot workarounds: https://forums.ea.com/discussions/the-sims-3-technical-issues-en/removing-ip-lag/2055350 , https://forums.thesims.com/en_us/discussion/692071/island-paradise-lag-issue-solution-no-mods-required (forum posts, read only).
 - NRaas GoHere `mAllowBoatRouting` turns boat routing off for everybody; ours keeps boats for seen Sims.
+
+## Sims leaving a houseboat (2026-11-07, docs/248 §10)
+
+Looked for a fix or teleport of townies leaving a houseboat; none found, nothing reused, no code taken:
+- https://modthesims.info/d/665907 (license: site terms): stops NPCs moving houseboats, another cause.
+- https://forums.ea.com/discussions/the-sims-3-technical-issues-en/removing-ip-lag/2055350 , https://forums.ea.com/discussions/the-sims-3-en/isla-paradiso-fixes/187443 (forum posts, read only): remove the Scott household or the boats; ports with bad boat access.
+- NRaas GoHere, StoryProgression (source read for behaviour): no teleport off a houseboat.

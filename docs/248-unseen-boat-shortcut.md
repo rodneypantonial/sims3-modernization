@@ -1,6 +1,6 @@
 # Unseen boat trips (switch `unseenboat`)
 
-Built 2026-11-06, branch `feature/unseen-boat-teleport`; the first run never fired, see §8 (`bugfix/unseenboat-route`, package `boattp3`, not run). Tags: [verified] read in the decompiled scripts or the repo, [inferred] not proven, [measured] from a run.
+Built 2026-11-06, branch `feature/unseen-boat-teleport`; the first run never fired, see §8 (`bugfix/unseenboat-route`, package `boattp3`, not run). Houseboat starts: §10. Tags: [verified] read in the decompiled scripts or the repo, [inferred] not proven, [measured] from a run.
 
 ## 1. Problem
 
@@ -79,7 +79,7 @@ The plan stays in `PlanBackoff`'s frame, so the trip adds no frames above it (is
 | Water taxi (BoatTaxi), NPC boats from `GetNpcBoat` | Transport: skipped, no boat is made |
 | Owned speedboat, sailboat, rowboat, jet ski, paddleboat, windsurfboard | Exact (`rj_owned`): it must end up at the goal |
 | Houseboat as goal | Teleport onto it |
-| Houseboat moving under its own route, a Sim leaving a houseboat | Exact: not this route; the start colour is unknown from a houseboat lot |
+| Houseboat moving under its own route, a Sim leaving a houseboat | Exact: not this route; the start colour is unknown from a houseboat lot. Leaving: §10, `unseenboatstart` |
 | Paddleboat agents (`PaddleBoatBody`, every tick) | Untouched |
 
 Skipping the taxi means `GetNpcBoat`'s boats are not used for this trip; nothing depends on that [inferred].
@@ -129,3 +129,39 @@ Two rules changed with it. A trip with followers is refused (`UbAlone`): `VisitC
 ## 9. Follows through hook stubs (2026-11-06, pair `hitchfix1`, not run)
 
 Natural boattp3 run (docs/247 §11.3): 572 candidates, `rj_route` 544, 3 shortcuts. `Follows` tested the frame right after the Lot helpers, and for a hooked `Run` that is the stub (`GoHome.RunOrig`). It now skips `*Orig` frames, so the hook frame decides. `VisitLot` joined the followers (`UbAlone` reads `mFollowers` by reflection, `UfVerdict` stays), and the start rule of §2 is now a water posture, not a height. `unseenboat_ms`: boat replan ms per refusal reason. `kUnseenBoat` stays off. docs/247 §11.10.
+
+## 10. Sims starting on a houseboat (switch `unseenboatstart`, 2026-11-07, pair `hbstart1`, not run)
+
+Rodney 2026-11-07: Sims that start a route on a houseboat stayed exact (`rj_unknown`, §4). Teleport them all if unseen; visible Sims stay exact; snap back rules stay; safety guards stay (0 stuck, houseboats do not move, a valid end place, no Sim tied to a boat it left). Off by default, needs `unseenboat`.
+
+**Are all 223 `rj_unknown` houseboat starts? No, about 93%.** In `verify-shortcut-boat-2026-11-06-ip-uboat-verify-r2` the log kept 201 of 240 lines, so a reason below the 20 line cap is a full count: `colours unknown, start known` 16, which leaves `start unknown` 207 of 223 [measured]. All 20 sampled `start unknown` lines stand on houseboat lots of that save's `houseboats.json`: Tide Runner, Our First Houseboat, Atlantis, Sea Spirit, Aquaholic, Fantasea; the other 187 are [inferred] the same. The 16 are not boat trips off a houseboat: land Sims, 12 of them from Holiday House to one street point (Meet Up, 69 m), goal colour unknown. They stay exact. `hitchfix1` run: 270, `start known` >= 11 (log full at 240, so a floor).
+
+**Why the colour is unknown [measured].** A houseboat's lot does not stand where the boat shows: samples start at z ~2060, `houseboats.json` has the same boats at their ports (Tide Runner x 823, z 646). No waypoint is near the hidden lot, so no colour; `lot.EntryPoint()` is there too. EA maps between the two with `World.GetWorldToHouseboatDisplayPosition` [verified]. Same reason, two things the old code got wrong for any houseboat end, fixed here for all boat trips:
+
+- The view test: a Sim's or a goal's position is the hidden lot, so a boat in the camera could read as unseen. Both ends now also need `UbBoatUnseen`: the boat's own position, 15 m (half the diagonal of the largest hull), at the gate and after the wait. That `IsObjectOnScreen` and `[UnseenTable]` read a boat's Sim wrongly is [inferred]; the extra test costs nothing either way.
+- The wait: `UbTripM` measures boat to goal, not hidden lot to goal.
+
+**What a Sim on a houseboat is tied to [verified, decompiled].** `ExitHouseboatThroughGangway`, `...Boat`, `...Ladder` act on the plan, in `CheckAndUpdateForHouseboats`, so nothing exists before it, and `UbTrip` runs first. `GetOccupants` reads `lot.GetSims()`. Gangway callbacks and `FreezeHouseboatMovement` belong to the planned route. `mDriver` and `mSeasicknessAlarms` remain; alarms only exist in `Status.Routing`. `Lot.GetSims` follows the lot change [inferred; `houseboat_leave {check}` tests it].
+
+| Case | Handling | Reason row (`houseboat start: ...`) |
+|---|---|---|
+| In the cabin or below deck, on deck | Handled: `UbGate` asks the boat's state, not `UfRelaxedLotWhy(start)`, which would refuse every moored boat and any locked door | - |
+| Docked, or at sea (moored) | Handled, both pass | `placed, Docked`, `placed, StationaryAtSea` |
+| No gangway, no route off | Handled: the placement needs no route. EA's own exit would use a boat | `placed, ..., no gangway` |
+| Boat moving (`Status.Routing`), tested again after the wait | Exact, the Sim would keep its alarm | `boat moving` |
+| The boat's driver | Exact | `driver` |
+| The active household's boat | Exact | `start:household lot` |
+| Lot says houseboat, no `Houseboat` object | Not a leave: `UbBoatOf` is null, as before (`rj_unknown`) | - |
+| Owned, reserved or chosen boat | Exact (`rj_owned`): it must end up at the goal | `owned boat` |
+| Trip under 40 m from the boat, not the lot | Exact | `short trip` |
+| Goal in water, on the household lot, resort, dive lot, apartment, shell, locked | Exact, §2 rules | as §2 |
+| Caller does not follow, group, followers, child, pet | Exact, §2 rules | as §2 |
+| Sim, boat or goal seen | Exact, `released_seen` | `seen` |
+
+**Goal.** A lot goal: the lot's street side (`EntryPoint` on the terrain, dry, routable, unseen), the spot `UrRepairSim` trusts, and the plan walks the lot from there. So a door goal, an indoor goal or a private lot with no verdict need no refusal. No such spot: the §2 goal rules. A street goal: §2 rules. A houseboat goal: `PlaceSimAtEntrance`, §2. Placed Sims enter `sUrPlaced`, so D's repair runs when seen.
+
+**Checks.** `[850-853]`, agent `unseenboatstart_*`: `candidates`, `shortcuts`, `no_spot` (verify-shortcut reads it), `left_dirty`: after placing, the Sim still on that lot, the driver, or in the alarm list; must stay 0, and a `left dirty` row names it. Rows carry the prefix, so `unseenboat_ms` splits too. With the switch on these trips leave `rj_unknown`, which then holds only the land cases above.
+
+**Existing fixes.** NRaas: read for behaviour, nothing like it. GoHere's `SimRoutingComponentEx` has a commented-out block that would clear boat options off a houseboat, `VisitCommunityLotEx` only sets `EnablePlanningAsBoat` for mermaids on a houseboat; StoryProgression's `FishHereEx` and `SimEx` only map positions. Web: MTS 665907 stops NPCs moving houseboats, a different cause; forum advice removes the Scott household or the boats; no teleport. docs/24, 2026-11-07.
+
+**Not verified (queue `verify-shortcut-houseboat.json`, not run).** Fires and how many refuse: no live data, all numbers above are the old rows; `Houseboat.Position` as the shown spot is [inferred] from `houseboats.json`, whose source field was not traced to the game's draw position; `EntryPoint` on land for lots on islands; a Sim leaving a cabin at level -1 ends with correct level state [inferred, same `SetPosition` as EA's `PlaceSimAtEntrance`]. Gain: not measured, and by rule not asked. The `ip-houseboat-leave-loop` forced repro covers docked boats; an at-sea boat only shows if the save has one, read the `placed` rows.

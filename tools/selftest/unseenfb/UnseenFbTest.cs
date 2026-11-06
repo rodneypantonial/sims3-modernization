@@ -234,6 +234,10 @@ static class UnseenFbTest
         Check(UbCore.Trip(false, 0, false) == UbCore.kExact && UbCore.Trip(false, 1, false) == UbCore.kExact, "boat: unknown or same land stays exact");
         Check(UbCore.Trip(true, 0, false) == UbCore.kHouseboat, "boat: a houseboat goal needs no colour");
         Check(UbCore.Trip(true, -1, true) == UbCore.kExact && UbCore.Trip(false, -1, true) == UbCore.kExact, "boat: same lot stays exact");
+        Check(UbCore.Trip(false, 1, false, true) == UbCore.kTransport && UbCore.Trip(true, 1, false, true) == UbCore.kHouseboat && UbCore.Trip(false, 1, true, true) == UbCore.kExact && UbCore.Trip(false, 0, false, false) == UbCore.kExact, "boat: leaving a houseboat needs no colour, its own lot stays exact, switch off stays exact");
+        Check(UbCore.LeaveWhy(true, false, false, false) == null && UbCore.LeaveWhy(false, false, false, false) == "no houseboat" && UbCore.LeaveWhy(true, true, false, false) == "boat moving"
+            && UbCore.LeaveWhy(true, false, true, false) == "driver" && UbCore.LeaveWhy(true, false, false, true) == "start:household lot", "boat: leaving: a moving boat, its driver and the player's boat are refused by name");
+        Check(UbCore.LeaveReason(true, "seen") == "houseboat start: seen" && UbCore.LeaveReason(false, "seen") == "seen", "boat: houseboat starts have their own reason rows");
         Check(UbCore.FarEnough(UbCore.kMinTripM) && !UbCore.FarEnough(UbCore.kMinTripM - 1f), "boat: short trips stay exact");
         Check(UbCore.Denied("Sims3.Gameplay.Objects.Vehicles.WindSurfboard+Sail") && UbCore.Denied("X.GoFishing") && UbCore.Denied("X.BoatTour") && !UbCore.Denied("Sims3.Gameplay.Autonomy.VisitCommunityLot"), "boat: interactions about the water stay exact");
         const string ubRun = "Ts3Fixes.Fixes+VclSubHook0.Run", ubLot = "Sims3.Gameplay.Core.Lot.";

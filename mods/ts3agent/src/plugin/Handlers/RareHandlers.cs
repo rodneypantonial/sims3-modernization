@@ -20,6 +20,7 @@ namespace Ts3Agent
             Dispatcher.Register("crowd_go", CrowdGo);
             Dispatcher.Register("crowd_do", CrowdDo);
             Dispatcher.Register("crowd_visit_lot", CrowdVisitLot);
+            Dispatcher.Register("houseboat_leave", HouseboatLeave);
             Dispatcher.Register("kill_sim", KillSim);
             Dispatcher.Register("zombies", Zombies);
             Dispatcher.Register("spawn_traffic", SpawnTraffic);
@@ -756,6 +757,37 @@ namespace Ts3Agent
             r["queued"] = queued;
             r["lot"] = lot.Name;
             r["interaction"] = def.GetType().DeclaringType != null ? def.GetType().DeclaringType.FullName : def.GetType().FullName;
+            return r;
+        }
+
+        // houseboat_leave {lot, max?: 20} (docs/248 §10): every townie standing on a houseboat lot queues the game's own lot trip to `lot`, so unseenboatstart gets
+        // its case at once; {check: true}: a Sim a houseboat lot still lists that stands off that lot is an error (the boat kept a Sim that left it).
+        static object HouseboatLeave(Args a)
+        {
+            RequireLive();
+            Dictionary<string, object> r = Util.Obj();
+            List<object> sent = new List<object>(), stale = new List<object>();
+            bool check = a.Bool("check", false);
+            Lot lot = check ? null : FindLotByName(a.Str("lot"));
+            InteractionDefinition def = check ? null : lot.IsCommunityLot ? VisitCommunityLot.Singleton : VisitLot.Singleton;
+            int max = (int)a.Long("max", 20), boats = 0;
+            InteractionPriority pri = new InteractionPriority(InteractionPriorityLevel.UserDirected);
+            foreach (Lot l in LotManager.AllLots)
+            {
+                if (l == null || !l.IsHouseboatLot()) continue;
+                boats++;
+                foreach (Sim s in new List<Sim>(l.GetSims()))
+                {
+                    if (check) { if (LotManager.GetLotAtPoint(s.Position) != l) stale.Add(s.FullName + " on " + l.Name); continue; }
+                    if (sent.Count >= max || s.Household == Household.ActiveHousehold || s.IsPet) continue;
+                    try { sent.Add(s.InteractionQueue.Add(def.CreateInstance(lot, s, pri, false, true)) ? s.FullName : s.FullName + ": not queued"); }
+                    catch (Exception e) { sent.Add(s.FullName + ": " + e.Message); }
+                }
+            }
+            if (stale.Count > 0) throw new McpException("houseboat lots still list Sims that left: " + string.Join(", ", stale.ConvertAll(o => (string)o).ToArray()));
+            r["houseboats"] = boats;
+            r["sent"] = sent;
+            if (lot != null) r["lot"] = lot.Name;
             return r;
         }
 

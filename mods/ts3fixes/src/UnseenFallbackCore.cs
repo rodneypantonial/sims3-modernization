@@ -385,12 +385,26 @@ namespace Ts3Fixes
         public static bool FarEnough(float distM) { return distM >= kMinTripM; }
 
         // colours: UfSameComponent, -1 = another land component, the only proof that the water must be crossed. Unknown stays exact
-        public static int Trip(bool houseboatGoal, int colours, bool sameLot)
+        public static int Trip(bool houseboatGoal, int colours, bool sameLot) { return Trip(houseboatGoal, colours, sameLot, false); }
+        // leaving a houseboat (unseenboatstart): its lot has no land colour, and every way off it is a crossing or a gangway the Sim skips
+        public static int Trip(bool houseboatGoal, int colours, bool sameLot, bool leavingHouseboat)
         {
             if (sameLot) return kExact;
             if (houseboatGoal) return kHouseboat;
-            return colours < 0 ? kTransport : kExact;
+            return leavingHouseboat || colours < 0 ? kTransport : kExact;
         }
+
+        // why a Sim may not leave this houseboat now; null = it may. Docked or at sea both pass, with or without a gangway: the placement needs no route off.
+        // Under way the Sim would keep its seasickness alarm [verified, decompiled], a driver ends the boat's route
+        public static string LeaveWhy(bool hasBoat, bool moving, bool driver, bool activeHome)
+        {
+            if (!hasBoat) return "no houseboat";
+            if (moving) return "boat moving";
+            if (driver) return "driver";
+            return activeHome ? "start:household lot" : null;
+        }
+        // the unseenboat_log and unseenboat_ms row of a Sim starting on a houseboat
+        public static string LeaveReason(bool leaving, string why) { return leaving ? "houseboat start: " + why : why; }
 
         // the finish deny list, plus interactions whose point is the water itself
         static readonly string[] kDenyWater = { "Boat", "Waterski", "Surf", "Sail", "Fish", "Scuba" };

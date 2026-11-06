@@ -6043,3 +6043,12 @@ Same columns as §3. Sources: capstone over the Steam 1.67 `TS3W.exe` and `tools
 | I-442-1 | 67 §35 | The streak's refusal is black-listed pages with spacing at the 1024 KB cap | punt rule `0xE4950F`, 586 expansions at 206 blocks, no 824 KB punt line; spacing not logged in that run | rerun; read `gc expand streak guard:` if it fires | spacing >= 824 KB, stack black-listed count low | other refusal input | open |
 | I-442-2 | 67 §35 | The crash needs Mode R and Mode=2 together | 1 of 1 with both, 14 + 9 clean with one | repeats of `bp-jit-autshadow-r` | - | streak outside this combination | open |
 | I-442-3 | 67 §35 | `new string()` of 824 KB reaches `GC_alloc_large` without `IGNORE_OFF_PAGE`, so forced black-list bits refuse it as they refused `mono_string_new` | Run 8m's XML string was refused; `new string()`'s path not disassembled | `gc-streak-guard.json` | off arm: `gwExpands` >= 24 | off arm: no growth, step fails | open |
+
+## 443. Houseboat starts: `unseenboatstart` (2026-11-07, docs/248 §10; static + selftest, no game run)
+
+| id | doc | claim | evidence so far | check | pass | fail | status |
+|---|---|---|---|---|---|---|---|
+| I-443-1 | 248 §10 | The 207 `start unknown` of `rj_unknown` are houseboat starts | 20 of 20 sampled lines stand on houseboat lots | `ip-ubstart-verify` | `rj_unknown` falls to the land cases with the switch on | a large `rj_unknown` stays | **inferred** |
+| I-443-2 | 248 §10 | `Houseboat.Position` is where the boat shows | `houseboats.json` port positions against samples at z ~2060 | camera on a boat, `seen` row grows | a watched boat refuses | Sims leave a watched boat | **inferred** |
+| I-443-3 | 248 §10 | Nothing but driver and seasickness alarms ties a Sim to a houseboat before the plan | decompiled exit paths | `unseenboatstart_left_dirty`, `houseboat_leave {check}` | 0, no error | a Sim stays listed | **inferred** |
+| I-443-4 | 248 §10 | `EntryPoint` on the terrain is a walkable start for a lot on an island | `UrRepairSim` uses it | `ip-ubstart-repro`, stuck.json | 0 stuck among moved | stranded Sim | **inferred** |
