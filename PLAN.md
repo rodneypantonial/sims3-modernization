@@ -29,6 +29,8 @@ Rodney's decisions 2026-11-06: gate 2 answers in docs/222 §11 (G1 modelled gain
 **Compiler S4 (2026-11-06; docs/537 §9, ts3native 0.36.172, counters v911, built, not run):** `[MonoJit] Inline=0|1|2`, off by default. The host's tier 1 never ran its inline body (always-set proxy test); fixed. Host corpus clean at 1 and 2.
 **`GrowIfNeeded` mismatch, real cause (2026-11-07; docs/537 §16, ts3native 0.36.179, `jit-verify.json` on `mono1106e`, no game run):** the kept set was full (`kept n 2048`), not a dead cell as the next entry guessed. `JitKeepPass` takes every changed word first. Next: `jit-verify` on mono1106e.
 
+**`0x00E48B55` crash on `bp-jit-autshadow-r`, cause (2026-11-07; docs/67 §35, ts3native 0.36.180, asi `mono1107a`, branch `bugfix/jit-autshadow-crash`, no game run):** GC expand streak 587 for one 824 KB string took the address space, then `g_malloc` returned NULL. Not JIT code; why spacing was high and whether both modes are needed stay open (docs/51 §442). Guard: at streak 3 the spacing drops to 12 KB, with a log line. Next: rerun `bp-jit-autshadow-r`.
+
 **`GrowIfNeeded` verify mismatch (2026-11-06; docs/537 §15, ts3native 0.36.178, asi `mono1106d` registered, not in a queue, no game run):** host fault fixed: dead unswept cells in the snapshot, `Restore` overwrote free-list links; `JitSweep` before each snapshot. Not the game's line (I-441-1 refuted). `jit-verify.json` has `logForbid` on `jit verify MISMATCH`.
 
 **Compiler verifier fix (2026-11-06; docs/537 §11):** the `kept -1` `jit verify MISMATCH` lines are free GC cells in the entry snapshot [verified: logged], not compiled code; `JitSnapRef` leaves them out, host and game.

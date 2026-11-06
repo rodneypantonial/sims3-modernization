@@ -127,7 +127,7 @@
     {
       "id": "bp-jit-autshadow-r",
       "note": "[MonoJit] Mode=2 under [AutShadow] Mode R: mono-cost13's bp-autshadow-r keys with the ts3fixes package mono1106c. Pass: the queue note and mono-cost13's gates (A1-A3 = 0); jitOtherTid > 0 shows the worker reached compiled words and took EA's.",
-      "asi": "game-copy/ts3native.asi.mono1106e",
+      "asi": "game-copy/ts3native.asi.mono1107a",
       "fixesPackage": "game-copy/ts3fixes.package.mono1106c",
       "save": "Baseline-BP-Spring",
       "minCounters": 911,

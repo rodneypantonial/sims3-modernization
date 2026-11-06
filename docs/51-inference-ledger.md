@@ -6035,3 +6035,10 @@ Same columns as §3. Sources: capstone over the Steam 1.67 `TS3W.exe` and `tools
 | I-441-1 | 537 §15 | The game's `GrowIfNeeded` `kept -1` line is a dead, unswept cell in the entry snapshot, and `JitSweep` ends it | host repro of the mechanism (new array in a snapshot cell, vtable over a link, fault at `0xE4C223`); the game's line has no snapshot field | `jit-verify` BP / IP / SV on `mono1106d` (`logForbid`) | no `jit verify MISMATCH`, `jitVerified` > 100,000 | a mismatch with `compiled word in entry snapshot 0`: another cause | **refuted**: `mono1106d` logged snapshot 0, kept n 2048 (docs/537 §16) |
 | I-441-2 | 537 §15 | The sweep at a snapshot, with the finish it owes, is safe in the game as it is at EA's per-frame step, nested under managed code | disassembled `0xE49F60`; host 14 runs clean; not read: every caller's assumptions in `0xE49A50` | same jobs + `bp-jit-autshadow-r` (`GcLock=1`) | no crash, no GC fault | a fault under `0xE49A50` or `0xE50380` | **inferred** |
 | I-441-3 | 537 §15 | The host's `M1.3` `.cctor` faults are not only the free-list damage | 2 of 6 before the fix, 1 of 15 with it, same stack | stress loop with the fault's name logged | cause named | - | open |
+
+## 442. `bp-jit-autshadow-r` GC expand streak (docs/67 §35)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-442-1 | 67 §35 | The streak's refusal is black-listed pages with spacing at the 1024 KB cap | punt rule `0xE4950F`, 586 expansions at 206 blocks, no 824 KB punt line; spacing not logged in that run | rerun; read `gc expand streak guard:` if it fires | spacing >= 824 KB, stack black-listed count low | other refusal input | open |
+| I-442-2 | 67 §35 | The crash needs Mode R and Mode=2 together | 1 of 1 with both, 14 + 9 clean with one | repeats of `bp-jit-autshadow-r` | - | streak outside this combination | open |
