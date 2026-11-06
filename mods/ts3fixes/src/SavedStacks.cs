@@ -13,8 +13,9 @@ namespace Ts3Fixes
     // to a frame in a hooked method: the method under its own name now hashes as our hook, and a stub (the frame a save made
     // by our own build holds) is not in the game class's method list. The original IL still exists, in the stub, with the
     // saved checksum, so ReadTask (first call of a load) points each dropped entry at the stub of that checksum. The frame
-    // resumes in EA's code and returns to its caller. [760] entries remapped, [761] entries left dropped, [762] stubs with
-    // no checksum.
+    // resumes in EA's code and returns to its caller. The table holds the targets too: a save by our own build names a frame
+    // in a hook's body by the hook's class (SwapMethod moves the class word), and a hook that does not derive from the game
+    // class cannot find the method again. [760] entries remapped, [761] entries left dropped, [762] entries with no checksum.
     public static partial class Fixes
     {
         static readonly List<MethodBase> sStubs = new List<MethodBase>();
@@ -48,8 +49,10 @@ namespace Ts3Fixes
                 foreach (MethodBase s in sStubs)
                 {
                     uint sum;
-                    if (TaskControl.GetMethodChecksum(s.MethodHandle, out sum)) sStubBySum[sum] = s.MethodHandle;
-                    else c[762]++;
+                    RuntimeMethodHandle had;
+                    if (!TaskControl.GetMethodChecksum(s.MethodHandle, out sum)) c[762]++;
+                    else if (sStubBySum.TryGetValue(sum, out had)) { if (had.Value != s.MethodHandle.Value) sStubBySum[sum] = default(RuntimeMethodHandle); }  // two bodies, one sum: refuse, as EA does
+                    else sStubBySum[sum] = s.MethodHandle;
                 }
             }
             IList list = (IList)typeof(TaskStateCollection).GetField("mMethodList", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(ts);
@@ -59,7 +62,7 @@ namespace Ts3Fixes
                 FieldInfo hf = e.GetType().GetField("handle");
                 if (((RuntimeMethodHandle)hf.GetValue(e)).Value != IntPtr.Zero) continue;
                 RuntimeMethodHandle stub;
-                if (!sStubBySum.TryGetValue((uint)e.GetType().GetField("checksum").GetValue(e), out stub)) { c[761]++; continue; }
+                if (!sStubBySum.TryGetValue((uint)e.GetType().GetField("checksum").GetValue(e), out stub) || stub.Value == IntPtr.Zero) { c[761]++; continue; }
                 hf.SetValue(e, stub);
                 list[i] = e;
                 c[760]++;

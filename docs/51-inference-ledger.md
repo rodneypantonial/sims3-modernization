@@ -5796,6 +5796,14 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-SG6-1 | PLAN "Sim lost mid-visit" | Our method swaps change the checksum `TaskStateCollection.Read` compares, so a Sim saved by EA code inside a patched method (`SimRoutingComponent.DoRoute`) is refused at load and reset; that is why Lala's saved route is out of chain in the pair | `Read` and `PreSimulate` decompiled, native `0xD83680` disassembled (hash over `mono_method_get_header` IL), `SwapMethod` copies the header; pair trail `null left=0.0 prev=null` at +47 ms | `tools/harness/queues/sim-gone6.json`, `sim-gone-diff.ts` | `stackfail` for Lala in every pair run and no noours run, `sim_gone_load_checksums` differ between arms | `stackfail` absent in the pair, or chain lost after a successful resume | verified (sim-gone7: Lala refused 3/3 pair, 0/3 noours; checksums differ; only `SimRoutingComponent.DoRoute` 1A10ED2C on her stack is swapped, `RouteFailLog.cs:36`) |
 
 
+## 429. Saved stacks through swapped methods and ErrorTrap's route check (2026-11-06, docs/242)
+
+| ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |
+|----|-----|-------|----------|-----------|----------|---------|---------|
+| I-429-1 | 242 §2 | A saved frame refused for a swap resumes correctly in the stub with the saved checksum | stub IL = original IL, `droppedHooks` names stubs by that checksum (sim-gone7) | `saved-stacks-smoke`, `saved-stacks-matrix` | a Sim's load events match the run without our mods; [760] > 0 | a crash at resume, or a chain lost after it | verified (Lala's chain and events equal noours, smoke pair 4/4) |
+| I-429-2 | 242 §6 | `hook.GetMethods` died in Mono's `method->slot < nslots` because a stub carries the target's slot; `KeepVirtual` does not change that | sim-gone6 and 7 crash at `SwAbuseHook`, `SwapMethod` copies the slot | `saved-stacks-raw`, `stub-slot-check` | raw dummy aborts, dummy after `StubDirect` and all hook classes do not | raw dummy survives | RAWVERDICT |
+| I-429-3 | 242 §3 | `errortrapspread` inline held ErrorTrap's `PreProcess` back ~15 sim-minutes, so a Sim whose saved route ended meanwhile became a reset candidate | `sim_gone_deref`: noours 0.5 s / 11:54, pair 2.4 s / 12:09; Lala a candidate only in the pair | `saved-stacks-smoke` | pass moved to own task: Lala no candidate, pair PASS | Lala still reset | verified (0/4 PASS inline, 4/4 PASS in own task, same build otherwise) |
+
 ## 941. Who holds the part compositors: RcRefCallers (2026-11-05, docs/191 "Who holds the part compositors"; built, run pending)
 
 | ID | Doc | Claim | Evidence | Check job | Confirms | Refutes | Verdict |

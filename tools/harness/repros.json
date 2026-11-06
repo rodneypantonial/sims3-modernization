@@ -54167,6 +54167,24 @@
     "expect": "the save is written"
   },
   {
+    "id": "getmethods-walk",
+    "bug": "Type.GetMethods aborted on some class in the full walk (ss-ip-c-upgrade, 0x58D9B6 int3)",
+    "fix": "none: evidence run, names the class (docs/242)",
+    "save": "Baseline-BP-Spring",
+    "note": "Needs job key agentArm for the crumbs. A crash is the result: read the last 'sg: names' line.",
+    "steps": [
+      {
+        "cmd": "sim_gone_load",
+        "args": {
+          "names": true
+        },
+        "show": "sim_gone_load_names",
+        "max": 4000
+      }
+    ],
+    "expect": "walk ends, or a crash that names the class"
+  },
+  {
     "id": "inv-not-yet-check",
     "bug": "Sim.TryAddObjectToInventory(IGameObject) calls base.Inventory.TryToAdd(obj) with no null check; Inventory is still null while a Sim is created (Sim.OnCreation), so a mod's school skill (BandSkill.OnSkillAddition hands a pupil a free instrument) throws NullReferenceException, stops the creation half way and leaves the Sim at 0,0,0 with no lot (issue #166 build 13, docs/531)",
     "fix": "ts3fixes InvNotYet.cs: invnotyet (default off), docs/531",

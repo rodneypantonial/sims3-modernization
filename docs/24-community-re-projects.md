@@ -314,3 +314,7 @@ All GitHub facts come from the GitHub REST API and raw READMEs/docs read on 2026
 | 47 | 630525 | https://modthesims.info/d/630525/deep-conversations.html | Deep Conversations | QuackGames | 25th Jul 2019 at 7:08am |
 | 48 | 459967 | https://modthesims.info/d/459967/gardener-service-v2-3-4th-may-2014.html | Gardener Service - v2.3 (4th May 2014) | douglasveiga | updated 5th May 2014 at 7:07am |
 | 86 | 529671 | https://modthesims.info/d/529671/interaction-on-sloped-terrain-enabler.html | Interaction on sloped terrain enabler | nikel23 | 29th Jul 2014 at 10:47pm |
+
+## Saved stacks through swapped methods (2026-11-06, docs/242)
+
+Web search and the NRaas source found no mod that keeps a saved frame across a method swap: nothing online on the task-stack checksum; `game-copy/nraas-src` touches `TaskStateCollection` only in its compiler stub project. EA forum threads describe the symptom only (a Sim rebuilt by ResetSim, e.g. https://forums.ea.com/discussions/the-sims-3-technical-issues-en/sims-interaction-seemingly-disabled/8324681).

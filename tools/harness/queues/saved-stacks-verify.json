@@ -170,10 +170,9 @@
     },
     {
       "id": "ssv-bp-save-matrix",
-      "note": "save-path adjacent: load path hook",
+      "note": "save-path adjacent: load path hook (build/ package, same source as ts3fixes-after)",
       "asi": "game-copy/swapfix/ts3native.asi",
       "iniBase": "game-copy/swapfix/ts3native.ini",
-      "fixesPackage": "game-copy/swapfix/ts3fixes-after.package",
       "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
       "callSites": false,
       "releaseDefaults": true,
@@ -193,10 +192,9 @@
     },
     {
       "id": "ssv-ip-save-matrix",
-      "note": "save-path adjacent: load path hook",
+      "note": "save-path adjacent: load path hook (build/ package, same source as ts3fixes-after)",
       "asi": "game-copy/swapfix/ts3native.asi",
       "iniBase": "game-copy/swapfix/ts3native.ini",
-      "fixesPackage": "game-copy/swapfix/ts3fixes-after.package",
       "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
       "callSites": false,
       "releaseDefaults": true,

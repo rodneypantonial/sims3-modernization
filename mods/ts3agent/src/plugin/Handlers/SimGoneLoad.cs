@@ -72,8 +72,36 @@ namespace Ts3Agent
             r["sim_gone_load_hook_sums"] = sSlHookSums != null ? sSlHookSums.Count : -1;
             r["sim_gone_load_saved_frames"] = sSlFrames;
             r["sim_gone_load_dropped"] = sSlDropped;
+            if (a.Bool("names", false)) r["sim_gone_load_names"] = SlNames();
             r["sim_gone_load_events"] = new List<object>(sSlLog); // last: the log line is cut at the step's "max"
             return r;
+        }
+
+        // Which methods of this session have a dropped checksum. Every loaded assembly, so seconds of pause: the last step of a
+        // correctness job only. Needs a ts3fixes with StubDirect: Type.GetMethods on a hook class aborts on older builds.
+        static List<object> SlNames()
+        {
+            List<object> o = new List<object>();
+            List<object> want = sSlMethods != null ? sSlMethods["droppedChecksums"] as List<object> : null;
+            if (want == null) want = new List<object>();
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                string n = a.GetName().Name;
+                if (n == "mscorlib" || n == "System" || n == "System.Xml") continue;
+                Type[] ts;
+                try { ts = a.GetTypes(); } catch (Exception) { continue; }
+                foreach (Type t in ts)
+                {
+                    SlTrace("names " + t.FullName);  // the last line names a class whose GetMethods aborts
+                    foreach (MethodInfo m in t.GetMethods(kSlAll))
+                    {
+                        uint sum;
+                        if (m.IsAbstract || !SlChecksum(m.MethodHandle, out sum)) continue;
+                        if (want.Contains(sum.ToString("X8"))) o.Add(sum.ToString("X8") + " " + t.FullName + "." + m.Name);
+                    }
+                }
+            }
+            return o;
         }
 
         static void SlLog(string sim, string kind, string what, List<object> stack)
