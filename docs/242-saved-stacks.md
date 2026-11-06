@@ -24,7 +24,8 @@ So a Sim inside any hooked method that yields was reset at load, with a save fro
 The original IL still exists: it is in the stub, with the saved checksum. `Fixes.SavedStackHook` hooks `TaskStateCollection.ReadTask`. Its first call of a load walks the method table and points each cleared entry at the stub with that checksum (`SsRemap`). The frame resumes in EA's code and returns to its caller, so a frame from a save without our mods finishes as EA's and skips the hook's after-work for that one call. This one hook covers every swap with a stub, which is all of them (section 5). It adds nothing to a save.
 
 - Switch `savedstacks` (on). Counters: [760] entries remapped, [761] entries left dropped, [762] stubs with no checksum.
-- Limit: a frame in a hook's own body is matched by the hook's checksum. If a later build changes that hook's IL, the frame is refused once, on the first load after the update, as before this fix [inferred].
+- The table also holds every hooked target and every method of ts3fixes. A save by our own build names a frame in a hook's body by the hook's class (`SwapMethod` moves the class word too), and a hook that does not derive from the game class cannot find the method again (`UfFinishActionHook`, seen as 1B2FF7C7 in `ss-bp-c-after`). A sum already in the table stays: a hook shares its target's sum. Two stubs or targets with one sum are refused, as EA would.
+- Limit: a frame in a hook's own body is matched by the hook's checksum. A build that changes that hook's IL, or removes the hook, refuses it once, on the first load after the update: this is why `ss-*-c-upgrade` (master's save on the fix) stays high: a Sim in the removed `DoRoute` hook cannot come back.
 - Limit: removing ts3fixes from a save made with it refuses the frames that sit in stubs and hooks, which resets those Sims once. The save still loads (`ss-*-c-removed`).
 
 ## 3. The second cause: the ErrorTrap spread moved ErrorTrap's route check
@@ -68,14 +69,40 @@ Every row has a stub, so `savedstacks` covers every row. No fix-carrying method 
 
 ## 6. `GetMethods` on hook classes
 
-A stub takes the target's whole header, so a stub of a virtual target carried a vtable slot into a hook class. `hook.GetMethods` then died in EA's `int3` stub in sim-gone6 and 7 (`SwAbuseHook`), inferred Mono `method->slot < nslots`. EA's `PersistReader` calls `GetMethod(s)` on a type named in a save, so a persisted reference into a hook class could do the same.
+A stub takes the target's whole header, so a stub of a virtual target carried a vtable slot into a hook class. `hook.GetMethods` then died in EA's `int3` stub in sim-gone6 and 7 (`SwAbuseHook`), Mono's `method->slot < nslots` [inferred from the source of that Mono era, the abort itself verified below]. EA's `PersistReader` calls `GetMethod(s)` on a type named in a save, so a persisted reference into a hook class could do the same.
 
 - #283 `KeepVirtual` does not change this: it acts on a virtual *original*, and a stub is not one when the swap happens (`SwapMethod(stub, target)` keeps the target's flags and slot in the stub).
-- `StubDirect` (every stub, no switch): clears the stub's `Virtual` flag and sets its slot to -1. A stub is only ever called directly. Dummy check: repro `stub-slot-check`. Negative control: repro `stub-slot-raw`, queue `saved-stacks-raw.json` (expected to abort). RAWRESULT
+- `StubDirect` (every stub, no switch): clears the stub's `Virtual` flag and sets its slot to -1. A stub is only ever called directly. Dummy check: repro `stub-slot-check`. Negative control: repro `stub-slot-raw`, queue `saved-stacks-raw.json` (expected to abort). Result: the raw dummy aborts at the same int3 (`0x58D9B6`, `ssr-raw`), the dummy after `StubDirect` and all 119 hook classes do not [verified].
 
 ## 7. Results
 
-MATRIXRESULT
+Refused stacks at load, tasks marked invalid / household Sims refused. "Floor" = none of our mods at all. Jobs: `saved-stacks-matrix.json`, `-matrix2.json`, `-verify.json`, tables in `docs/data/results/2026-11-06-queue-saved-stacks-*.md`.
+
+| Save type | World | Floor | Master | Fix |
+|---|---|---|---|---|
+| a: baseline save, no ts3fixes frames of this build | BP | 6 / 0 | 20 / 2 | 4 / 0 |
+| a | IP | 0 / 0 | 3 / 0 | 0 / 0 |
+| b: saved by that build after 20 s, no visit | BP | not run | 40 / 3 | 13 / 0 |
+| b | IP | not run | 6 / 0 | 2 / 0 |
+| c: saved by that build mid-route | BP | 0 / 0 | 30 / 2 | 5 / 0 (final package; 10 / 0 and 16 / 2 on earlier packages of the same day, run to run spread is wide) |
+| c | IP | 0 / 0 | 5 / 0 | 1 / 0 |
+| c, upgrade: master's save on the fix | BP / IP | - | - | 28 / 1, 4 / 0, once |
+| c, ts3fixes removed: the fix's save with no ts3fixes | BP / IP | - | - | 35 / 1, 12 / 1, once; the save loads |
+
+BP type a is below the floor because the baseline save holds frames of an older build of ours, and the remap finds them. BP counts are all townies but the household columns.
+
+What is left: on a save made by the fix 1-2 method entries stay refused, 55B40D0E in every save and CC5013C0 in one, costing 2-13 townie stacks a load (reset, not lost: they restart). They are not in the stub table and not in ts3fixes; the name is unknown [verified that they stay, inferred that they are not ours]. Two detectors to name them crashed the game (a full `GetMethods` walk, `Module.ResolveMethod` over our own tokens, the int3 at `0x58D9B6` in both, neither is a path a player runs), so both were removed. No household Sim was refused on the final package.
+
+Sim reset and regressions on the final package (`saved-stacks-verify.json`, ErrorTrap on):
+
+| Check | Result |
+|---|---|
+| `sim-gone-load` pair x4 | PASS 4/4; with the same ErrorTrap change on the package before, 4/4 too. Before that change 0/4 |
+| `compat-visit-control`, `compat-moar-community` | PASS, PASS |
+| `stub-slot-check`, `stub-slot-raw` | PASS; raw aborts as expected |
+| Save matrix, shipped mode, BP | 9 cases, 9 PASS |
+| Save matrix, shipped mode, IP | 9 cases, 9 PASS. Job FAIL only on one ErrorTrap correction file (`PlateServing`, Margarita Manzano), the same file `ss-ip-a-noours` writes with none of our mods |
+| `showoff-badges-route` | two shipped arms route ok on the new event; the repro then stops at `native_set`, a command that no longer exists (old, not this change) |
 
 ## 8. Hot paths and cost
 
@@ -87,4 +114,4 @@ MATRIXRESULT
 | `StubDirect` | new | once per stub at install | 0 in play |
 | ErrorTrap `CheckHook` | moved to own task | once per load | same slices; ErrorTrap's scan and the slices now share ticks after the load [inferred: no longer hitch] |
 
-Needs a quiet ABBA: only the row above that could cost, the scan and inventory slices sharing ticks after a load, and the DoRoute saving. Queue `tools/harness/queues/saved-stacks-abba.json` (written, not run): BP and IP, ABBA master package vs fix package, same asi and ini pinned in `game-copy/swapfix/`, noise check on; `node tools/harness/arm-ms.ts saved-stacks-abba` gives ms/s per arm.
+Needs a quiet ABBA: the scan and inventory slices sharing ticks after a load, and the DoRoute saving. Queue `tools/harness/queues/saved-stacks-abba.json` (written, not run: no quiet window was left, ~95 min): BP and IP, ABBA master package vs fix package, same asi and ini pinned in `game-copy/swapfix/`, noise check on; `node tools/harness/arm-ms.ts saved-stacks-abba` gives ms/s per arm.
