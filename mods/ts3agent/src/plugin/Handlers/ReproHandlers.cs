@@ -28,6 +28,7 @@ namespace Ts3Agent
             Dispatcher.Register("compat_visit", CompatVisit);
             Dispatcher.Register("compat_visit_status", CompatVisitStatus);
             Dispatcher.Register("sim_gone_watch", SimGoneWatch);
+            Dispatcher.Register("sim_gone_load", SimGoneLoad); // SimGoneLoad.cs
             Dispatcher.Register("sim_route_to", SimRouteTo);
             Dispatcher.Register("route_replan", RouteReplan);
             Dispatcher.Register("sim_portal_trip", SimPortalTrip);
@@ -803,6 +804,7 @@ namespace Ts3Agent
         static object CompatVisitStatus(Args a)
         {
             if (sCvLot == null) throw new McpException("no compat_visit yet");
+            SgPoll();
             if (sCvSims[0] == null || sCvSims[0].HasBeenDestroyed) throw new McpException("the compat_visit Sim is gone");
             InteractionInstance head = sCvSims[0].CurrentInteraction;
             if (head != null && head.GetType().FullName == sCvType) sCvRan = true;
@@ -837,6 +839,9 @@ namespace Ts3Agent
         // is the one place the exception shows: a second subscriber on ScriptCore.ExceptionTrap.OnScriptError (ErrorTrap's ScriptCore
         // only, hence reflection), no patch. It runs after ErrorTrap on the failing task, before the reset. With sim_gone_trap
         // "hooked" and no error for a lost Sim, the reset did not come through OnScriptError.
+        // sim_gone_tasks (sim-gone3): the other caller, ErrorTrap DereferenceFollowRouteAction.DelayedResetTask, is 30 sim-minutes, so an
+        // ultra-speed run does reach it. No hook needed: every pending NRaas alarm task sits in Common.AlarmTask.sTasks (one per
+        // assembly, hence the walk), read at each sim_gone_watch and compat_visit_status poll. The task class names the scheduler.
         static Sims3.Gameplay.EventSystem.EventListener sSgGone, sSgMade;
         static readonly List<object> sSgLog = new List<object>();
         static int sSgOther, sSgDropped;
@@ -846,12 +851,18 @@ namespace Ts3Agent
         static FieldInfo sSgTrapField;
         static Delegate sSgTrapHook;
         static string sSgTrap = "off";
+        static readonly List<object> sSgTaskSeen = new List<object>(), sSgTasks = new List<object>(), sSgTrail = new List<object>();
+        static Sim sSgTrailSim;
+        static string sSgTrailLast;
+        const int kSgTrail = 60;
+        static List<object> sSgHolders;
         static object SimGoneWatch(Args a)
         {
             bool on = a.Bool("on", sSgGone != null);
             if (on && sSgGone == null)
             {
                 lock (sSgLog) { sSgLog.Clear(); sSgErrors.Clear(); sSgOther = sSgDropped = sSgErrorsOther = 0; }
+                sSgTaskSeen.Clear(); sSgTasks.Clear(); sSgTrail.Clear(); sSgTrailSim = null; sSgTrailLast = null; sSgHolders = null;
                 sSgGone = Sims3.Gameplay.EventSystem.EventTracker.AddListener(Sims3.Gameplay.EventSystem.EventTypeId.kSimDestroyed, OnSimGone);
                 sSgMade = Sims3.Gameplay.EventSystem.EventTracker.AddListener(Sims3.Gameplay.EventSystem.EventTypeId.kSimInstantiated, OnSimGone);
                 SgTrapOn();
@@ -863,8 +874,13 @@ namespace Ts3Agent
                 sSgGone = sSgMade = null;
                 SgTrapOff();
             }
+            if (on) SgPoll();
             Dictionary<string, object> r = Util.Obj();
             r["sim_gone_on"] = on;
+            r["sim_gone_clock"] = Sims3.Gameplay.Utilities.SimClock.CurrentTime().ToString();
+            r["sim_gone_tasks"] = new List<object>(sSgTasks);
+            r["sim_gone_trail"] = new List<object>(sSgTrail);
+            r["sim_gone_holders"] = sSgHolders;
             lock (sSgLog)
             {
                 r["sim_gone_other_sims"] = sSgOther;
@@ -875,6 +891,104 @@ namespace Ts3Agent
                 r["sim_gone_events"] = new List<object>(sSgLog);
             }
             return r;
+        }
+
+        // never throws: runs inside status polls
+        static void SgPoll()
+        {
+            try
+            {
+                const BindingFlags inst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    Type at = asm.GetType("NRaas.Common+AlarmTask", false);
+                    FieldInfo lf = at != null ? at.GetField("sTasks", BindingFlags.Static | BindingFlags.NonPublic) : null;
+                    System.Collections.IEnumerable tasks = lf != null ? lf.GetValue(null) as System.Collections.IEnumerable : null;
+                    if (tasks == null) continue;
+                    foreach (object t in tasks)
+                    {
+                        Type tt = t.GetType();
+                        if (!tt.Name.EndsWith("ResetTask") && tt.Name != "ResetSimTask") continue;
+                        if (sSgTaskSeen.Contains(t) || sSgTasks.Count >= kSgMax) continue;
+                        sSgTaskSeen.Add(t);
+                        FieldInfo sf = tt.GetField("mSim", inst), xf = tt.GetField("mInstance", inst), hf = at.GetField("mHandle", inst);
+                        Sim s = sf != null ? sf.GetValue(t) as Sim : null;
+                        object saved = xf != null ? xf.GetValue(t) : null;
+                        InteractionInstance ci = s != null && s.InteractionQueue != null ? s.CurrentInteraction : null;
+                        Dictionary<string, object> r = Util.Obj();
+                        r["assembly"] = asm.GetName().Name;
+                        r["task"] = tt.FullName;
+                        r["sim"] = s != null ? s.FullName : null;
+                        r["msSinceVisit"] = sCvStartedAt != 0 ? System.Environment.TickCount - sCvStartedAt : -1;
+                        r["clock"] = Sims3.Gameplay.Utilities.SimClock.CurrentTime().ToString();
+                        r["minutesLeft"] = Sims3.Gameplay.Utilities.AlarmManager.Global.GetTimeLeft((Sims3.Gameplay.Utilities.AlarmHandle)hf.GetValue(t), Sims3.Gameplay.Utilities.TimeUnit.Minutes);
+                        r["instance"] = saved != null ? saved.GetType().FullName : "null";
+                        r["current"] = ci != null ? ci.GetType().FullName : "null";
+                        r["sameNow"] = ReferenceEquals(saved, ci);
+                        r["routeNow"] = s != null ? SgActions(s) : null;
+                        sSgTasks.Add(r);
+                    }
+                    if (sSgHolders == null) SgHolders(asm);
+                }
+                // the follower at every poll: DelayedResetTask is only made while its route has distance left at ErrorTrap's scan
+                if (sCvSims != null && sCvSims.Count > 1 && sCvSims[sCvSims.Count - 1] != null) sSgTrailSim = sCvSims[sCvSims.Count - 1];
+                if (sSgTrailSim != null && sSgTrail.Count < kSgTrail)
+                {
+                    bool gone = sSgTrailSim.HasBeenDestroyed;
+                    InteractionInstance c = gone || sSgTrailSim.InteractionQueue == null ? null : sSgTrailSim.CurrentInteraction;
+                    Sims3.Gameplay.ObjectComponents.RoutingComponent rc = gone ? null : sSgTrailSim.SimRoutingComponent;
+                    string now = gone ? "destroyed" : (c != null ? c.GetType().Name + "#" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c).ToString("X") : "null")
+                        + (sSgTrailSim.IsRouting ? " routing" : "") + " left=" + (rc != null ? rc.GetDistanceRemainingOnRoute().ToString("F1") : "?") + " " + SgActions(sSgTrailSim);
+                    if (now != sSgTrailLast)
+                    {
+                        sSgTrailLast = now;
+                        sSgTrail.Add((sCvStartedAt != 0 ? System.Environment.TickCount - sCvStartedAt : -1) + "ms " + Sims3.Gameplay.Utilities.SimClock.CurrentTime().ToString() + " " + now);
+                    }
+                }
+            }
+            catch (Exception x) { if (sSgTasks.Count < kSgMax) sSgTasks.Add("poll failed: " + x.GetType().Name + " " + x.Message); }
+        }
+
+        // ErrorTrap's own reference list from the load, until its scan clears it: who holds each Sim's FollowRouteAction outside the
+        // Sim's mRouteActions, the actions its scan acts on. One snapshot, first time the list has entries.
+        static void SgHolders(Assembly asm)
+        {
+            Type ol = asm.GetType("NRaas.ErrorTrapSpace.ObjectLookup", false);
+            PropertyInfo lp = ol != null ? ol.GetProperty("List", BindingFlags.Static | BindingFlags.Public) : null;
+            System.Collections.IDictionary byType = lp != null ? lp.GetValue(null, null) as System.Collections.IDictionary : null;
+            if (byType == null || byType.Count == 0) return;
+            const BindingFlags inst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            sSgHolders = new List<object>();
+            FieldInfo idf = typeof(Sims3.Gameplay.Routing.FollowRouteAction).GetField("mRoutingObjectId", inst);
+            foreach (System.Collections.DictionaryEntry e in byType)
+            {
+                if (!typeof(Sims3.Gameplay.Routing.FollowRouteAction).IsAssignableFrom((Type)e.Key)) continue;
+                foreach (object item in (System.Collections.IEnumerable)e.Value)
+                {
+                    if (sSgHolders.Count >= 40) return;
+                    Type it = item.GetType();
+                    object child = it.GetField("mChild", inst).GetValue(item), parent = it.GetField("mParent", inst).GetValue(item);
+                    FieldInfo pf = it.GetField("mField", inst).GetValue(item) as FieldInfo;
+                    IScriptProxy p = Simulator.GetProxy((ObjectGuid)idf.GetValue(child));
+                    Sim s = p != null ? p.Target as Sim : null;
+                    if (s == null || s.Household != Household.ActiveHousehold) continue; // the step log line is cut, keep it short
+                    Sims3.Gameplay.ObjectComponents.RoutingComponent rc = s.SimRoutingComponent;
+                    sSgHolders.Add(s.FullName + " " + child.GetType().Name + " in " + (parent != null ? parent.GetType().Name : "null") + "." + (pf != null ? pf.Name : "?")
+                        + " inChain=" + (rc != null && rc.ContainsRouteAction((Sims3.Gameplay.Routing.RouteAction)child)));
+                }
+            }
+        }
+
+        // running chain and the popped action (the one ErrorTrap's "not in mRouteActions" test can trip on)
+        static string SgActions(Sim s)
+        {
+            Sims3.Gameplay.ObjectComponents.RoutingComponent rc = s.SimRoutingComponent;
+            if (rc == null) return "no routing component";
+            string o = "";
+            Sims3.Gameplay.Routing.RouteAction ra = rc.GetCurrentRouteAction();
+            for (int i = 0; ra != null && i < 16; i++, ra = rc.GetRouteActionAfter(ra)) o += ra.GetType().Name + " ";
+            ra = rc.GetPreviousRouteAction();
+            return o + "prev=" + (ra != null ? ra.GetType().Name : "null");
         }
 
         // never throws: EA removes a listener that does
@@ -990,7 +1104,7 @@ namespace Ts3Agent
                 FieldInfo f = t != null ? t.GetField("sRouteFails", BindingFlags.NonPublic | BindingFlags.Static) : null;
                 System.Collections.IDictionary fails = f != null ? f.GetValue(null) as System.Collections.IDictionary : null;
                 if (fails == null) continue;
-                object v = fails[id];
+                object v = fails.Contains(id) ? fails[id] : null; // a missing key throws on this mscorlib
                 return v != null ? (int)v.GetType().GetField("Count").GetValue(v) : 0;
             }
             return -1;
