@@ -44,6 +44,16 @@ USER_DIR = Path(os.environ.get('TS3_USER', Path.home() / 'Documents' / 'Electron
 FUNCTIONS_CSV = ROOT / 'game-copy' / 'analysis' / 'functions.csv'
 
 
+WINDOW_BACK_TICK, WINDOW_BACK_GRACE, WINDOW_BACK_TOTAL = 0.025, 20, 180  # poll s; s after launch the game may be foreground; s the watch lasts
+SHELL_BOTTOM = ('Progman', 'WorkerW')  # desktop windows that legitimately sit below a window sent to the bottom
+
+
+def window_back_wanted(elapsed, at_bottom, foreground):
+    """Send a game window to the bottom? Within the launch grace even a foreground window (the game raises itself at start-up);
+    after it only a background one, so a window Rodney opens on purpose is left alone; never after the watch ends."""
+    return elapsed <= WINDOW_BACK_TOTAL and not at_bottom and (elapsed <= WINDOW_BACK_GRACE or not foreground)
+
+
 def next_misses(misses, present):
     """Progress check of a long wait (docs/236 #18): a miss counts up, a hit resets; two in a row end the wait."""
     return 0 if present else misses + 1
@@ -110,6 +120,56 @@ class Probe:
         if event.get('kind') != 'note':
             print(f"[ts3probe] {event.get('kind')}: {event.get('type') or event.get('file') or event.get('reason', '')}", flush=True)
 
+    def watch_window_back(self, t0):
+        """From just before the launch, polled every 25 ms and independent of the Frida attach: every visible, unowned, not
+        minimized top-level window of the game (and the EA/Steam launcher) goes to the bottom of the z-order with
+        SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE (about one tick after it exists), again whenever the game raises itself, for
+        WINDOW_BACK_TOTAL s. Never activates, never SetForegroundWindow, never minimizes (a minimized window pauses the sim).
+        Rodney 2026-11-07: the new window sat in front of his other windows for seconds."""
+        if os.name != 'nt':
+            return
+        import ctypes
+        from ctypes import wintypes
+        u, k = ctypes.windll.user32, ctypes.windll.kernel32
+        k.OpenProcess.restype = wintypes.HANDLE
+        u.GetWindow.restype = wintypes.HWND
+        u.GetForegroundWindow.restype = wintypes.HWND
+        names = {n.lower() for n in (GAME_EXE, 'Sims3Launcher.exe', 'TS3.exe')}
+        owner = {}
+        def is_game(pid):
+            if pid not in owner:
+                h, buf, n = k.OpenProcess(0x1000, False, pid), ctypes.create_unicode_buffer(520), wintypes.DWORD(520)
+                owner[pid] = bool(h) and bool(k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n))) and Path(buf.value).name.lower() in names
+                if h: k.CloseHandle(h)
+            return owner[pid]
+        def cls(h):
+            b = ctypes.create_unicode_buffer(64)
+            u.GetClassNameW(h, b, 64)
+            return b.value
+        def at_bottom(h):
+            n = u.GetWindow(h, 2)  # GW_HWNDNEXT: every window below this one
+            while n:
+                if u.IsWindowVisible(n) and cls(n) not in SHELL_BOTTOM:
+                    return False
+                n = u.GetWindow(n, 2)
+            return True
+        sent = set()
+        def cb(h, _):
+            p = wintypes.DWORD()
+            u.GetWindowThreadProcessId(h, ctypes.byref(p))
+            if u.IsWindowVisible(h) and not u.IsIconic(h) and not u.GetWindow(h, 4) and is_game(p.value):  # GW_OWNER = 4
+                if window_back_wanted(time.time() - t0, at_bottom(h), u.GetForegroundWindow() == h):
+                    # HWND_BOTTOM = 1; SWP_NOSIZE 1 | NOMOVE 2 | NOACTIVATE 0x10
+                    ok = u.SetWindowPos(h, wintypes.HWND(1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
+                    if h not in sent:
+                        sent.add(h)
+                        print(f'[ts3probe] game window {h:#x} sent to the bottom after {time.time() - t0:.3f}s (ok={bool(ok)})', flush=True)
+            return True
+        proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(cb)
+        while time.time() - t0 <= WINDOW_BACK_TOTAL:
+            u.EnumWindows(proc, 0)
+            time.sleep(WINDOW_BACK_TICK)
+
     def launch(self):
         ea = os.environ.get('TS3_LAUNCH', 'direct') == 'ea'
         line, why = check_session()
@@ -133,6 +193,7 @@ class Probe:
         env = dict(os.environ, **dict(e.split('=', 1) for e in self.args.env))
         if self.args.env:
             print(f'[ts3probe] game environment: {self.args.env}', flush=True)
+        threading.Thread(target=self.watch_window_back, args=(time.time(),), daemon=True).start()  # before the launch, not after the attach
         self.proc = subprocess.Popen(cmd, cwd=None if ea else GAME_BIN, env=env)
         for _ in range(120):  # the exe may hand over to another instance; wait for the process by name
             try:
@@ -776,6 +837,7 @@ def main():
         assert not any(STATE_CMD.match(c) for c in ('auto_dialog', 'autopilot', 'time', 'game_state', 'pending_dialogs', 'do_interaction'))
         assert [console_holder(*a) for a in ((2, 2), (2, 1), (2, 0xFFFFFFFF))] == ['our session', 'another user', 'nobody']
         assert [session_verdict(*a) for a in ((2, 1, 'Disconnected'), (1, 1, 'Active'), (1, 1, 'Active'), (2, 1, 'Active'), (2, 1, 'Idle'))] == [NO_DISPLAY, None, None, None, NO_DISPLAY]
+        assert [window_back_wanted(*a) for a in ((0.1, False, True), (30, False, True), (30, False, False), (30, True, False), (181, False, False), (20, False, True))] == [True, False, True, False, False, True]
         assert check_session()[0].startswith('console session state:')
         print('self-check ok')
         return
