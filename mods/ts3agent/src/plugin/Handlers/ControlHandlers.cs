@@ -649,12 +649,43 @@ namespace Ts3Agent
             }
             else if (a.Has("to")) pos = RequireRarePoint(s, a.Str("to"));  // "pond", "ocean", "far" (RareHandlers)
             else pos = new Vector3((float)a.Double("x"), (float)a.Double("y", 0), (float)a.Double("z"));
+            pos = WalkableClick(s, pos);
             InteractionInstance ii = Terrain.GoHere.GetSingleton(s, pos).CreateInstance(Terrain.Singleton, s,
                 new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
             Terrain.GoHere gh = ii as Terrain.GoHere;
             if (gh != null) gh.SetDestination(pos, false);
+            SetClickHit(ii, pos);  // a player's click: InteractionGameObjectHit.Hit holds the clicked terrain point (2026-11-07: without it the plan said FailedBecauseNoDestinationSpecified)
             if (!s.InteractionQueue.Add(ii)) throw new McpException("could not queue Go Here");
             return QueueList(s);
+        }
+
+        // A lot's centre can be a pond or a building: take a point the game's own routability test accepts, like a player clicking on the ground
+        static Vector3 WalkableClick(Sim s, Vector3 pos)
+        {
+            try
+            {
+                Lot lot = LotManager.GetLotAtPoint(pos);
+                if (lot == null || lot.IsWorldLot) return pos;
+                if (s.IsPointInLotSafelyRoutable(lot, pos)) return pos;
+                for (int i = 0; i < 60; i++)
+                {
+                    Vector3 p = lot.GetRandomPosition(true, true, TerrainType.LotTerrain | TerrainType.LotFloor);
+                    if (p != Vector3.Invalid && s.IsPointInLotSafelyRoutable(lot, p)) return p;
+                }
+            }
+            catch (Exception) { }
+            return pos;
+        }
+
+        static void SetClickHit(InteractionInstance ii, Vector3 pos)
+        {
+            FieldInfo f = ii.GetType().GetField("Hit", BindingFlags.Public | BindingFlags.Instance);
+            if (f == null || f.FieldType != typeof(GameObjectHit)) return;
+            Lot at = LotManager.GetLotAtPoint(pos);
+            GameObjectHit hit = new GameObjectHit(at != null && !at.IsWorldLot ? GameObjectHitType.LotTerrain : GameObjectHitType.Terrain);
+            hit.mPoint = pos;
+            hit.mId = at != null ? at.LotId : 0;
+            f.SetValue(ii, hit);
         }
 
         // ------------------------------------------------------------ cheats & saving
