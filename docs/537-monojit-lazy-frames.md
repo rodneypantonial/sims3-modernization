@@ -290,3 +290,37 @@ Limit: a new object nested inside a kept one can still lose its place to a flood
 **Second fix, same compare.** The full corpus with these cases gave 13 `List.Add` mismatches, `over` 0, kept copy present, first difference past the elements: an `int[4]` in a 48-byte cell, and the compare assumed 8-byte elements because they fit. The corpus runs with `GC_malloc_atomic` as it is, so that slack is stale. `JitAllocEqual` now reads the element size at `MonoClass +0x5C` [measured: `Int32[]` 4, byte enum 1, `ulong` enum 8, references 4] and stops at the last element. A different length still fails. The `GcLock` row needs no slack note any more.
 
 [measured] The host's flood mismatch is on the frame word, the game's on `this`. Full corpus: 212 cases, 0 differ, per-call mismatch 0 (13 before the second fix).
+
+## 17. Real inputs for the host: capture in game, replay in the host (2026-11-07, ts3native 0.36.182, asi `jitcap1107`, no game run)
+
+The host corpus calls listed methods with arguments we wrote. The game calls them with Sims, lots and half-built lists. Rodney's decision 11-07: close that gap by sampling real calls and running them in the host, interpreter against compiled, the way `JitCorpus` does.
+
+**Capture, `[MonoJit] Capture=1` (`native/ts3native/monojit-capture.h`, off by default, not for players).** Keys: `CaptureFile` (required), `CaptureFirst=8`, `CaptureReservoir=8`, `CaptureDepth=4`, `CaptureObjs=256`, `CaptureBytes=65536`, `CaptureObjMax=16384`, `CaptureBudgetUs=2000` per second, `CaptureMaxMb=64`. At word 0 of a compiled method (`JitEnter`, a cold branch behind `g_jcOn`) it samples the first N calls per method, then a reservoir of R slots. A sample is `this`, the raw argument slots, a breadth-first walk of the objects those words name, and the static fields the method's mint code loads. Objects are raw bytes plus a class name; as in `JitSnapGraph`, a word that is the start of a GC object counts as a reference, so strings, arrays, boxed values and cycles need no typed code.
+
+Sim-thread rules: memory comes from one `VirtualAlloc`, no GC allocation, no suspend, no call into EA's runtime, no save data. Every walk is bounded and SEH drops a sample that faults. Each skip is counted by kind in the `jit capture:` line (budget, buffer room, file full, faults, cuts, no class, free cell, outside the frames, static skipped). The file is written from `JitTick`, and every write ends on a record, so a killed game leaves a readable file. A word naming an object past a bound is zeroed in the copy, so no game address reaches the replay; `cuts ... (n not listed)` counts those past the 512-row cut list. No counter was added, so `docs/registry.md` has no new slot.
+
+Only calls through `JitEnter` are sampled: the queue runs `Mode=1 Direct=0 Inline=0`, and with Direct or Inline on the startup line says their calls are not sampled.
+
+**Replay, `MONOHOST_JITREPLAY=<file>` (`native/monohost/monohost-jitreplay.cpp`, `JitReplay.cs`, `tools/jit-replay.ts`).** `tools/jit-replay.ts --capture <file> --out <text>` applies the reservoir rule and writes one text input per kept sample. `JitReplay.cs` resolves each type and method against the `game-copy` DLLs, allocates objects without constructors, and the host writes the captured bytes into them with pointers remapped. Each input runs warm once, then twice interpreted and once compiled, on restored bytes; the arms compare result, heap hash over the rebuilt objects and exception type. Two interpreted arms that disagree are `unstable`, not a difference. Captured statics are set for the call and restored after it. Inputs that cannot be rebuilt are skipped and counted per method with a reason (`jit replay reason ...`): delegate, reflection object, thread, native pointer field, multi-dimensional array, type not in `game-copy`, value parameter refused or null, generic method whose argument type is unknown.
+
+Capture data is game state: `*.jitcap` and `probe-out/` are git-ignored, and only the tool and `native/monohost/jit-replay-fixture.json` (hand-made, no game data) are committed. Queue validation refuses a `MonoJit.CaptureFile` outside `probe-out/`.
+
+**Dummy before the game (probe safety).** The same capture code runs in the host over the corpus (`--capture-corpus`), so the walk has met a real GC heap, real metadata and the real entry path. `TestMonoJitCapture` in the selftest covers fake metadata, the vtable identity check, the sampling arithmetic, a faulting sample and the file header.
+
+Layout facts found on the way [verified in host dumps]: MonoGenericClass +0 class inst, +4 container; MonoGenericInst +4 argc, +8 pointer to the arguments; MonoClassField +0 type, +8 offset, +0xC name, +0x14 parent. The first guess (+4 name) gave `statics 0, skipped 32`.
+
+| Host run (`node tools/jit-replay.ts`) | Inputs | Ran | Differ | Unstable | Skipped | Per-call verify |
+|---|---:|---:|---:|---:|---:|---|
+| Fixture: cycle, string, array, null, static, exception, delegate, missing type | 7 | 6 | 0 | 0 | 1 | ok 5, abandoned 1, MISMATCH 0 |
+| Corpus capture, `--mode verify` | 4144 | 4005 | 0 | 0 | 139 | ok 187711, abandoned 518, MISMATCH 0 |
+| Same, `--mode on` | 4144 | 4005 | 0 | 0 | 139 | off |
+| Same, `--mode verify --lazy` | 4144 | 4005 | 0 | 0 | 139 | ok 187445, abandoned 262, MISMATCH 0 |
+| Negative control: one bit flipped in a rebuilt object before the compiled arm (one-off build) | 3597, stopped on a fault | 3486 | 1467 | 0 | 110 | MISMATCH 0 |
+
+[measured, host] Corpus capture: 212 cases, 0 differ with capture on; 7822 samples, 25105 objects, 2718 KB, 0 faults, 0 no-class, statics 579 (2 skipped); cost 19-25 ms in total, worst sample 1.1-1.3 ms. The game's heap is larger, so `CaptureBudgetUs` is what bounds it there.
+
+Run: `node tools/harness/queue.ts tools/harness/queues/jit-capture.json --no-smoke` (BP, IP, SV, 10 min each), then for each file `node tools/jit-replay.ts --capture probe-out/jit-capture-bp.jitcap --out probe-out/jit-capture-bp.txt --summary` and `--run probe-out/jit-capture-bp.txt --mode verify`.
+
+Skips by reason, rows of methods: reflection object 17, delegate 10, generic method with an unknown argument 9, native pointer field 9, type not in `game-copy` 9, argument not rebuilt 7, value blob shorter than the type 3 (a warning, the input still runs), static not rebuilt 1. Two harness bugs came out of this run and are fixed: a refused value type passed its native word as an object, and so did a `T` of an open generic method; both are skips now.
+
+Limits: [inferred] a sample is the state at entry, so an object the method reaches past Depth arrives as null and may send the replay down a path the game did not take. It can make a false difference, never a false pass of that path; read cuts next to the result. Sampling at entry does not see Direct or Inline calls. A static the method writes is not compared unless an object it reaches is rebuilt. The game-side cost and the fault count are unproven until the queue runs.

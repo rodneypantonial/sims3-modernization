@@ -6043,3 +6043,12 @@ Same columns as §3. Sources: capstone over the Steam 1.67 `TS3W.exe` and `tools
 | I-442-1 | 67 §35 | The streak's refusal is black-listed pages with spacing at the 1024 KB cap | punt rule `0xE4950F`, 586 expansions at 206 blocks, no 824 KB punt line; spacing not logged in that run | rerun; read `gc expand streak guard:` if it fires | spacing >= 824 KB, stack black-listed count low | other refusal input | open |
 | I-442-2 | 67 §35 | The crash needs Mode R and Mode=2 together | 1 of 1 with both, 14 + 9 clean with one | repeats of `bp-jit-autshadow-r` | - | streak outside this combination | open |
 | I-442-3 | 67 §35 | `new string()` of 824 KB reaches `GC_alloc_large` without `IGNORE_OFF_PAGE`, so forced black-list bits refuse it as they refused `mono_string_new` | Run 8m's XML string was refused; `new string()`'s path not disassembled | `gc-streak-guard.json` | off arm: `gwExpands` >= 24 | off arm: no growth, step fails | open |
+
+## 444. Argument capture and replay (2026-11-07, docs/537 §17; host, no game run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-444-1 | 537 §17 | MonoGenericClass +0 class inst, +4 container; MonoGenericInst +4 argc, +8 pointer to the arguments; MonoClassField +0 type, +8 offset, +0xC name, +0x14 parent | host dumps; the corpus capture names its generic classes and fields with them | game capture: names resolve in the replay | no "type not in game-copy" for a generic that exists | such a skip | verified in the host; game build is the same exe |
+| I-444-2 | 537 §17 | A float argument's 8-byte stack slot holds the r4 widened to r8 | `K_LDSFLD`'s x87 moves, corpus replay with float parameters | a replay with float arguments shows no difference | 0 differ on float parameters | a difference on one | inferred |
+| I-444-3 | 537 §17 | Capture stays inside `CaptureBudgetUs` and takes no fault on the game's heap | host: 0 faults over 7822 samples, worst 1.3 ms; the game heap is larger and the walk has only met host objects | `jit-capture.json`, the `jit capture:` lines | 0 faults, jobs as clean as jit-verify | any fault line or a crash inside a sample | open |
+| I-444-4 | 537 §17 | Entry state is enough for a replay of a game input: cut objects arrive as null | host corpus only, where graphs are small | replay of the game files: read differences next to cuts | no difference caused by a cut | differences that go away with a larger Depth | open |
