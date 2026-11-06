@@ -106,7 +106,7 @@ verdict `compile`): today `RuntimeTypeHandle.get_Value`, `Dictionary.GetSlot`, `
 list is regenerated. The game has no call counter: the threshold is a cut on the sampler ranking, not a counter at the
 hook.
 
-Queue `tools/harness/queues/jit-ab.json`, after `jit-verify` passed: BP, IP, SV off-first and on-first, 10 min, `--ab
+**Parked 2026-11-06 (Rodney): not run, the compiler is judged statically; the file stays.** Queue `tools/harness/queues/jit-ab.json`, after `jit-verify` passed: BP, IP, SV off-first and on-first, 10 min, `--ab
 jit` with 2-min slices, a declared 4-min smoke job first, quiet machine, `[AutShadow]` arm stated per job (docs/223 §4
 point 4). Read with `node tools/harness/arm-ms.ts jit-ab`: mean sim-thread ms/s per arm of script, route, animPose,
 locomotion and their sum, then on minus off; script is the number. `hitch-ab.ts` as the no-regression guard. Every A/B
@@ -119,7 +119,7 @@ is a measurement, not a go / stop: the ≥ 5 ms/s script bar that stood here was
 |---|---|---|---|---|
 | 1 | Port the host compiler core to ts3native behind `[MonoJit]`: templates and exits, the method table, `JitEnter` with the thread check, the per-call verify, the post-pass on the shared `0xE643B0` detour of `ilpatch.cpp`, counters v901, the exe and hash gates, the code region | ts3native selftest cases (the `ilpatch-test.h` pattern) for the hook order, the word patch / unpatch round trip and the runtime byte; monohost unchanged (corpus 197, 0 differ) | none | 10-16 |
 | 2 | `jit-verify` (§3), `Direct=0` then `Direct=1` | - | 3 + 3 jobs, 10 min each, pass rule §3 | 1.5 h game time per round |
-| 3 | `jit-ab` (§5) | - | 7 jobs, ~85 min; `arm-ms.ts` | 1.5 h game time |
+| 3 | `jit-ab` (§5), parked 2026-11-06, skip | - | not run | - |
 | 4 | One clean night, `Enabled=1 Mode=1 Direct=1` on the user's play save, crash and ScriptError check; then the PR leaves draft with the default off | - | night run | - |
 
 Step 1 needs #200 / #204 merged (the detour it extends). Steps 2 to 4 are the user's machine (the CI has no game).

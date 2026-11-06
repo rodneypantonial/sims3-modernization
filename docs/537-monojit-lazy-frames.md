@@ -67,7 +67,7 @@ So `DirectLeaf=1` has 0 listed edges and `DirectLeaf=0` has 122,974 calls, 0.54%
 
 - `tools/harness/queues/jit-reader-trap.json`: `bp-jit-trap-chain`, `ip-jit-trap-chain` (repro `jit-reader-trap`, samplers off, the gate), `ip-jit-trap-samplers` (own off-thread readers).
 - `tools/harness/queues/jit-verify.json`: `bp-jit-lazy-chain`, `ip-jit-lazy-chain` (`Mode=2 Direct=1 DirectLeaf=0`).
-- All need `game-copy/ts3native.asi.jitall` (minCounters 911, updated from `.jit2` 2026-11-06). Order: trap, then verify, then a clean night (docs/527 §6), then `jit-ab`. No timing job: the compiler is measured statically.
+- All need `game-copy/ts3native.asi.jitall` (minCounters 911, updated from `.jit2` 2026-11-06). Order: trap, then verify, then a clean night (docs/527 §6). `jit-ab` is parked (2026-11-06, Rodney): no timing job, the compiler is measured statically, and no `Direct=1` gate reads it.
 
 ## 7. Open
 

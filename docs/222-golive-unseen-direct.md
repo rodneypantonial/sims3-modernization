@@ -160,7 +160,7 @@ Build `game-copy/ts3fixes.package.unseen4` (`--on kAutLive`, = unseen3 + this se
 - **`autunseenrh` stays on** unless off shows a real benefit or gain. The Dry reading in §10.1 shows no benefit, so it stays on.
 - **`autunseen` goes default ON if gate 2 passes.**
 
-Files: `tools/harness/queues/golive-unseen-gate2-pace.json` (run first), `tools/harness/queues/golive-unseen-gate2.json`, `tools/harness/gate2-report.ts` (bars from run data, `--self-check`), ts3agent `focus_watch` / `focus_result` / `focus_summary` (`FocusHandlers.cs`, rules in `FocusRules.cs`, selftest `tools/selftest/focusrules`), repros `aut-unseen-focus`, `aut-unseen-arrive`, `aut-unseen-player-speed`. All UNVERIFIED: compiled and self-tested, never run in game.
+Files: `tools/harness/queues/golive-unseen-gate2-pace.json` (only if V6 fails, §11.9), `tools/harness/queues/golive-unseen-gate2.json`, `tools/harness/gate2-report.ts` (bars from run data, `--self-check`), ts3agent `focus_watch` / `focus_result` / `focus_summary` (`FocusHandlers.cs`, rules in `FocusRules.cs`, selftest `tools/selftest/focusrules`), repros `aut-unseen-focus`, `aut-unseen-arrive`, `aut-unseen-player-speed`. All UNVERIFIED: compiled and self-tested, never run in game.
 
 ### 11.1 Stays hard (any miss = FAIL, no trade against gain)
 
@@ -207,9 +207,9 @@ The limits (+1, +2, 0.75) are my judgement, not measured: adjust after the first
 - **Sims are not visibly stuck out, as far as the data goes.** Samples with "Go Home" running: BP 7.5 -> 5.9%, IP 4.4 -> 5.0%. Trips (Visit, Eat Out, Meet Up): BP 10.5 -> 8.8%, IP 10.2 -> 7.5%. No interaction: BP 47.6 -> 52.8%, IP 68.9 -> 68.5% [measured, 16 samples per arm per world]. Both directions fall together: on BP the world moves a bit less. Stuck Sims 0.
 - **"Staying out" is not proven either way:** 11-03 recorded no location per Sim. The gap between an unseen Sim's searches grows from 1.35 to 2.09 sim hours on BP and 1.15 to 1.50 on IP, so a Sim done at a venue leaves ~0.4-0.7 sim hours later [inferred]. Unlikely to be noticed [inferred]; §11.3 measures it.
 - **Finding: seen Sims lost cadence too [measured].** Searches per seen Sim-hour, on vs off: t-ab BP -10%, IP -18%; 18 min pairs BP -38% (pace 78), -33% (pace 100); IP -28%, -20%. Seen Sims stay on the exact path (on arm only: the off arm is mostly guard-skipped game searches, §11.8), so §1's scope does not explain it. Unseen cadence falls with pacing (BP -23 / -40%, IP -11 / -22%); seen cadence does not clearly. Cause not known. Suspects [inferred]: searches share one manager, one search per iteration (docs/59 §1), so paced or waiting direct searches hold visible Sims back; or the classifier (`UfWhy` at the end of the search). This is the one 11-03 result R1 does not cover: on-lot Sims may react later.
-- **All behaviour numbers so far are at ultra** (~11 sim minutes per real second). If the manager is the limit, cadence per Sim-hour is an ultra artefact and players at speed 1-2 never see it [inferred]. `*-gu2-fastspeed-ab` reads that at speed 2.
+- **All behaviour numbers so far are at ultra** (~11 sim minutes per real second). If the manager is the limit, cadence per Sim-hour is an ultra artefact and players at speed 1-2 never see it [inferred]. The main queue no longer reads that (§11.9); `*-gu2p-speed1-ab` in the pace queue does, if V6 fails.
 
-Step 1 is `golive-unseen-gate2-pace.json` (audit O1 rescoped): pace 50 and 35, BP + IP, judged on seen pushes per Sim-hour (V6, 11-06), not unseen. The pace that brings seen within ±10% goes into `ts3fixes.package.gate2`. Neither does: triage the cause before the main queue [one round, `throttles-park-rule.md`].
+`golive-unseen-gate2-pace.json` (audit O1 rescoped) is conditional since 2026-11-06 (Rodney): run it only if gate 2's V6 fails at pace 78, as the static read says it should pass (§11.8). Pace 50 and 35, BP + IP, judged on seen pushes per Sim-hour (V6, 11-06), not unseen. The pace that brings seen within ±10% goes into `ts3fixes.package.gate2`. Neither does: triage the cause before the main queue [one round, `throttles-park-rule.md`].
 
 ### 11.5 Performance bar (`clear-gain-on-by-default.md`, `throttles-judged-by-ms.md`)
 
@@ -257,7 +257,7 @@ Open risk for default ON, not covered here: mods with `[AutShadow]`, issue #155 
 
 Before any run: pair built 2026-11-06 (§11.8), `gate2` holds pace 78 until the pace queue picks one; ts3agent from `feature/gate2-additions` merged; X3 + X4 for G3. ~1 agent build round, ~30 min.
 
-Game: pace 4 jobs ~1.4 h; main queue smoke + 29 jobs ~8.7 h: focus + arrive 4 (~1 h), fast speed 2 (~40 min), timing 4 (~1.3 h, quiet machine), cross-run 8 (~1.6 h, quiet), outcomes 4 (~2.1 h), crowd 1, save 6 (~1.6 h, audit O5: last, once). `stopQueueOnFail`: the cheap hard checks run first, so a failure ends it early. Read: `node tools/harness/gate2-report.ts golive-unseen-gate2-<date>`.
+Game (2026-11-06, §11.9): main queue smoke + 27 jobs ~8.0 h: focus + arrive 4 (~0.9 h), timing 4 (~1.3 h, quiet machine), cross-run 8 (~1.6 h, quiet), outcomes 4 (~2.1 h), crowd 1, save 6 (~1.6 h, audit O5: last, once). Pace queue 10 jobs ~3.8 h, only if V6 fails. `stopQueueOnFail`: the cheap hard checks run first, so a failure ends it early. Read: `node tools/harness/gate2-report.ts golive-unseen-gate2-<date>`.
 
 ### 11.8 V6 cause, queue counters, Audit cost, speed 1 (2026-11-06, static, no game run)
 
@@ -298,8 +298,35 @@ Game: pace 4 jobs ~1.4 h; main queue smoke + 29 jobs ~8.7 h: focus + arrive 4 (~
 
 Pace queue additions, read each by naming it (`gate2-report.ts <tag>-bp-gu2p-seengame`): `*-gu2p-seengame-ab` (`--ab autseengame`, `autunseen` on in both arms: exact vs game for seen Sims, nothing else changes) and `*-gu2p-credit-ab` (`--ab autunseen` with both switches). Prediction if the hypothesis holds: total searches per second and seen no-pick come back in the credit pair; `seengame` alone moves little. The pace 50 / 35 jobs are also a test of it: seen cadence must follow unseen's.
 
-**Speed 1:** repro `aut-unseen-normal-speed`, `*-gu2p-speed1-ab` (pace queue) and `*-gu2-speed1-ab` (main queue), 30 min, slice 3 min. All earlier data is ultra, speed 2 is in `*-gu2-fastspeed-ab`. At normal speed the same Sim-hours take ~11x longer, so few seen searches per arm: pool per world, expect wide bands [inferred].
+**Speed 1:** repro `aut-unseen-normal-speed`, `*-gu2p-speed1-ab` (pace queue), 30 min, slice 3 min; the main queue's speed pairs were cut, §11.9. All earlier data is ultra. At normal speed the same Sim-hours take ~11x longer, so few seen searches per arm: pool per world, expect wide bands [inferred].
 
 **`Audit=50` cost [measured, 11-03]:** no arm needed. ts3native already times the audit slice of the cut (`cutAuditUs`, sim thread): **0.04-0.07 ms/s** on the on arm over all 8 jobs (0.004-0.024 on the off arm, where cuts are rarer). Bounded by design at 1,024 rows every 50th cut. `gate2-report.ts` now has a bar, <= 0.5 ms/s (my judgement) per world. Not covered: cache effects of the refreshes, too small to resolve in any A/B [inferred]. `ListAudit` and `VerifyEvery` are separate knobs, not part of this number.
 
 **Pair (`feature/gate2-additions` e87c9498, ts3native 0.36.169):** `ts3native.asi.gate2`; packages `gate2` (default tuning, pace 78 until the pace queue picks), `gate2-gu50`, `gate2-gu35`, `gate2-gu100`, `gate2-rel`; `game-copy/ts3agent.package.gate2`. `gate2-rel` is **`kAutLive=False`**: since O6 the default package carries the hooks, and the G3 jobs' note says release state = no hook, no worker. The next release built from master would carry them unless the default changes. Before any run: cycle.ts builds ts3agent and ts3fixes from the checkout it runs in, so merge this branch first: without it the agent has no `fixed_work` and no 785-817 names [inferred from the queue.ts header, cycle.ts not read].
+
+### 11.9 Timing trim: what each job feeds (Rodney 2026-11-06)
+
+`golive-unseen-gate2.json` 31 jobs ~9.8 h -> 27 jobs ~8.0 h. The ~6 h target is not reachable without weakening a bar; ~8.0 h is the floor. Times use 1.9 min per job over its run minutes, the overhead that gives the 9.7 h estimate.
+
+| Jobs | Feeds | Decision |
+|---|---|---|
+| `*-gu2-focus` x2 | V1-V4 (BP + IP), §11.1 snap-back. V1 limit 240 sim minutes is in the repro | keep |
+| `*-gu2-arrive` x2 | V5 (BP + IP) | keep |
+| `*-gu2-t-ab`, `-onfirst` x4 | G1 (every run, both orders), G2, V6 (the only pool), R1-R6 (both orders), `Audit=50` bar (`cutAuditUs` per arm), hitches | keep, 18 min: V6 is ±10% pooled from jobs that scatter -12..+20% |
+| `*-gu2-x-*` x8 | G3, cross-run ABBA, both worlds. `kAutLive` cost: `-rel` has no hook, so G3 carries it | keep; gain the X4 bench below |
+| `*-gu2-out-off`, `-on` x4 | §11.3 outcome bars per world over ~14 sim days. docs/246's R1, R2, R4 whole-run rows are not read: `gate2-report.ts` reads routing from `--ab` runs only, so t-ab feeds them | keep, 30 min: a shorter run moves never-home and stranded in both arms |
+| `bp-gu2-crowd` | V6 crowd in view: 0 crash, exception, stuck | keep |
+| `*-gu2-save-*` x6 | §11.1 save correctness, "0 crash in 6 runs" | keep: fewer weakens the bar |
+| `*-gu2-fastspeed-ab` x2, `*-gu2-speed1-ab` x2 | No bar. `gate2-report.ts` reads them only by naming them, never pools them, R1-R4 are log rows | **cut, ~1.8 h** |
+
+What the cut loses: the routing log at player speed (docs/246 §6). If V6 fails the pace queue's `*-gu2p-speed1-ab` still reads speed 1; speed 2 has no job left.
+
+**X4 added to the `-x-` jobs.** §11.5 says G3 needs X4, but they had no bench. They now run `--ab fwnull --fixedwork 8 --slice 2`, as `f1-callpath` did; `fwnull` flips nothing and `gate2-report.ts` skips those runs. No added minutes. Run `x4-smoke.json` first.
+
+**`kAutLive` alone is not split out.** G3 counts the hook inside the stack, which is enough for this gate. A hook-only arm would add 4 jobs (~0.8 h) and could not resolve it: one frame under B14 is far below the ~3 ms/iter slice sd of §11.5 [inferred], and X4's loop does not go through B14. It matters only if gate 2 fails and master still ships `kAutLive` True.
+
+**V6 is not an automatic stop.** A failed bar in `gate2-report.ts` does not fail a job. Read it after the 4 t-ab jobs and stop by hand: the later jobs would be at a pace about to change.
+
+To reach ~6 h a bar has to give: saves x1 (-0.8 h, 0 crash in 3 runs), outcomes 20 min (-0.7 h, ~9 sim days), or one cross-run pair per world (-0.8 h, G3 loses order consistency). Not taken; Rodney's call.
+
+**Also on 2026-11-06:** `final-bundle.json` replaces `rootmotion-retest`, `offload3-timing-ab` and `saved-stacks-abba` in the chain (all-on vs all-off cross-run ABBA, 12 jobs, ~2.5 h). Root motion and the offload3 apply share arms, under the offload worker's ini. **Saved stacks cannot:** the hook removal and ErrorTrap's task have no switch, and `savedstacks` is read at load, before the profile sets switches. A clean off arm needs a no-fix package from the same master; `swapfix/ts3fixes-before.package` predates the Mono merge. The fix is in both arms, so the bundle does not measure it.

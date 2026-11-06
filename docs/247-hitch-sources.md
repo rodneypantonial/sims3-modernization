@@ -227,7 +227,7 @@ The wait table does not need `[HitchAttr]`: it is the `blockKey_i` / `blockN_i` 
 
 **Do not turn `[RouteToObjRO]` on in the v0.2.7 or v0.2.8 asi.** `ip-v027-clean-2`, the one crash on the master ini, is that clone: `ACCESS_VIOLATION reading 0x2C0` at asi+0x77D42, `mov eax,[eax+0x2C0]` with `eax` 0 [measured registers]. The same bytes resolve to `RtoPhase1` in the newer maps, `in.simList = sim + 0x2C0` with no Sim [verified]. PR #257 (`d4705ecc`) fixed this; neither 0.36.168 nor v0.2.8's commit contains it, HEAD does. One in 132 logs since 11-04. `SteerRO` alone is not touched by this bug, so a hotfix ini could take that switch alone [inferred, not run].
 
-**The game run that decides it (`ip-steerro-*`, `sv-steerro-*` in `hitch-cause.json`, ABBA, built, not run):** current master, one natural pair per IP and SV with `[SteerRO] Enabled=1` against `0` (the rest of the master ini on both arms). Read the locomotion column, `0x85FE10`, and wall hitch counts. Only the key is proven, not which switch alone removes the stage.
+**Dropped 2026-11-06 (Rodney, timing trim): `[SteerRO]` is on in master and v0.2.8, `v028-smoke` proved waits 10-20, so the jobs are out of `hitch-cause.json`. The run as planned (`ip-steerro-*`, `sv-steerro-*`, ABBA, never run):** current master, one natural pair per IP and SV with `[SteerRO] Enabled=1` against `0` (the rest of the master ini on both arms). Read the locomotion column, `0x85FE10`, and wall hitch counts. Only the key is proven, not which switch alone removes the stage.
 
 `SimUpdate.Simulate` 280 ms in the §4 SV top hitch fits an `RtWaitJob` drain: `final-1` sim wait `rtwait` max 278 ms [inferred, one match].
 

@@ -160,7 +160,7 @@ The thresholds are judgement from one data set: adjust after the first pair. The
 | Queue | Add |
 |---|---|
 | `golive-unseen-gate2.json` `*-gu2-t-ab`, `-onfirst` | R1-R6 as bars for default ON |
-| `*-gu2-fastspeed-ab`, `*-gu2-speed1-ab` | R1-R4 as `log`: few plans per arm at low speed. The only look at routing at player speed |
+| `*-gu2-fastspeed-ab`, `*-gu2-speed1-ab` | Cut 2026-11-06 (docs/222 §11.9): no bar read them. `*-gu2p-speed1-ab` in the pace queue is the only look left at player speed, if V6 fails |
 | `*-gu2-out-off` / `-on` | R1, R2, R4 whole-run, same seed |
 | `golive-unseen-gate2-pace.json` pace 50 / 35, `credit` | R1 and R4 only, `log` (single order). A pace that restores seen cadence but raises plans > 10% does not go into `gate2`. Add `-onfirst` for the chosen pace before relying on it |
 | `unseen-park.json` | R1-R6 replace the `routes/s` stop line. Add a pair with `autunseen` on. Read `unseen_park_snap` against camera jumps in `unseen-park-loop` |
