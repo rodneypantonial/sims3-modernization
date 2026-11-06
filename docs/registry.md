@@ -194,7 +194,13 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 750-757 | `UnseenCost.cs` sites 11-12 (`fixes-750`, docs/227 §9), `unseencost` | written 2026-11-02, not built: `utfetch` (copy path Fetch) and `utlookup` (one row read: Bits IC or binary search), calls / top / timed / us each (`unseencost_utfetch_*`, `unseencost_utlookup_*`); array unchanged `new int[2045]` |
 | 758-759 | reserved (asyncjigsync, `fixes-758`) | asyncjigsync (`AsyncJigSync.cs`, `RouteBackoff.cs` `AsyncEligible`, docs/240): 758 own plans kept sync while the Sim's interaction holds an unplaced SocialJig, 759 of those with the jig only in the linked interaction |
 | 760-762 | `SavedStacks.cs` (`fixes-760`, docs/242), `savedstacks` | built 2026-11-06: 760 saved method entries pointed at a stub at load, 761 entries left dropped, 762 stubs with no checksum |
-| **763+** | next free | reserve here  |
+| 763-776 | `AutOffload.cs` (`fixes-763`, docs/208 §9), `autofft2` / `autofflot` | 763 t2 items, 764 A0, 765 A2, 766 A4, 767 A5, 768 exceptions; 769 lot items, 770 A0, 771 A2, 772 A4, 773 A5, 774 exceptions, 775 dry checks, 776 dry equal; agent `autoff_t2_*`, `autoff_lot_*` |
+| 777 | free | was `unseen_refresh_skipped`; released 2026-11-06 with `unseenrefresh` (still inside reservation `fixes-777`) |
+| 778-784 | `UnseenThrottle.cs` `LowLodRefresh` (`fixes-777`, docs/245), `unseenprobe` + `unseenpark` | built 2026-11-06, not run: 778 run, 779 us in those runs, 780-784 gap since the last refresh in sim-minutes: < 1, 1-5, 5-15, 15-30, >= 30 (agent `unseen_refresh_*`) |
+| 785-817 | reserved (gate2-additions, `fixes-785`) | docs/222 §11.8 search queue wait, search length, worker wait by class, seen path and household split, autseengame, pace credit |
+| 818-823 | `UnseenThrottle.cs` `UnseenParkHook` (`fixes-818`, docs/243 §9), `unseenpark` | built 2026-11-06, not run: 818 held (polls), 819 snap-back, 820 exempt, 821 unseen searches, 822 seen searches, 823 arrivals on a seen lot (agent `unseen_park_*`) |
+| 824-825 | `UnseenThrottle.cs` `UnseenParkHook` (`fixes-824`, docs/243 §9), `unseenpark` | unseenpark stagger: 824 max snap releases in one tick, 825 polls deferred by the stagger slot (docs/243 s9, docs/246 s6) |
+| **826+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

@@ -57,7 +57,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kOverwatchChain = false;      // opt-in until measured: NRaas Overwatch's nightly cleanups one sim tick apart in its own order and task, its inventory cleanup as our sliced pass; overwatchspread and a spreading Overwatch build win (OverwatchSpread.cs, docs/145 §10)
         [Tunable] public static bool kErrorTrapSpread = false;     // opt-in until measured: NRaas ErrorTrap's load-up inventory check skips the name lookup for objects without an inventory and spreads over ticks; off by itself with a spreading ErrorTrap build (ErrorTrapSpread.cs, docs/146)
         [Tunable] public static bool kVenueMemo = false;           // opt-in until measured: meta venue score with GetTuning kept per world and the rain/hail list scanned without boxing (VenueMemo.cs, docs/122 §14.24)
-        [Tunable] public static bool kAutLive = false;             // test packages only: patch B14 (Autonomy.ScoreInteractionsForMetaObject) once the tuning is set (Fixes.ApplyTuned) for the [AutShadow] Mode=3 go-live consumer; the runtime switch is autlive (AutLive.cs, docs/124 §17)
+        [Tunable] public static bool kAutLive = true;              // patch B14 (Autonomy.ScoreInteractionsForMetaObject) once the tuning is set (Fixes.ApplyTuned) for the [AutShadow] Mode=3 go-live consumer: one pass-through frame per meta B14, push and pick; the runtime switch is autlive, [AutShadow] Unseen=1 for players (AutLive.cs, docs/124 §17)
         [Tunable] public static bool kAutLiveGuard = true;         // go-live crowd cost guard (docs/124 §17.10): with autlive acting, skip posting for a while when a window's sim-side cost tops the scoring it saved; runtime switch autliveguard (A/B off arm)
         [Tunable] public static int kAutLiveGuardOffPm = 1000;     // ... skip when cost > this per mille of the scoring saved
         [Tunable] public static int kAutLiveGuardOnPm = 800;       // ... the window after a skip must come in at or under this (hysteresis)
@@ -74,6 +74,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kUnseenEnvThrottle = false;   // opt-in until measured: unseen high-LOD Sims score their surroundings one time in kUnseenThrottleEvery (UnseenThrottle.cs, docs/144)
         [Tunable] public static bool kUnseenMotiveThrottle = false; // opt-in until measured: unseen high-LOD Sims update needs, moodlets and mood every kUnseenThrottleEvery sim-minutes, same totals (docs/144)
         [Tunable] public static bool kUnseenBroadcastThrottle = false; // opt-in until measured: unseen reaction broadcasters pulse one time in kUnseenBroadcastEvery each, instead of the shared 1 in 4 (docs/144)
+        [Tunable] public static bool kUnseenPark = false;          // opt-in until measured: an idle unseen low-LOD Sim waits kUnseenParkMinutes after its last autonomy search before the next (docs/243 D1)
+        [Tunable] public static int kUnseenParkStaggerTicks = 16;  // kUnseenPark: a held Sim that became seen passes in its own slot of this many ticks (slots of 4); 1 = no stagger (docs/243 §9)
+        [Tunable] public static int kUnseenParkMinutes = 30;      // wait for kUnseenPark in sim-minutes; 0 = off, capped at 240
         [Tunable] public static int kUnseenThrottleEvery = 4;      // N for the two Sim throttles above
         [Tunable] public static int kUnseenBroadcastEvery = 16;    // N for the broadcaster throttle (kBroadcasterThrottle is already 1 in 4)
         [Tunable] public static bool kEaSpreadLots = true;        // on since v0.2.0 (repro-verified, docs/RELEASE.md): EA's 3 AM venue cleanup does a few lots per sim tick in its own task, same steps (EaSpread.cs, docs/147)

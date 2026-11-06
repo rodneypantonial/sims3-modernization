@@ -78,6 +78,10 @@ static void TestUserDiag() {
         assert(UdTextMsg(v, kUdTextHi | 1 << 16) == 1);
     }
     assert(UdTextMsg(0, kUdTextHi | 2 << 16) == 1 && UdTextMsg(0, kUdTextHi | 9 << 16) == 0);
+    assert(UdTextMsg(0, kUdTextHi | 8 << 16) == 0);  // [AutShadow] Unseen off
+    g_asLiveUnseen = 1;
+    assert(UdTextMsg(0, kUdTextHi | 8 << 16) == 1);
+    g_asLiveUnseen = 0;
     UdtLog(buf, sizeof(buf), h);
     assert(strstr(buf, "ts3fixes: switches on: a?b\r\n"));
     // the GetOption hook routes 0x87 to the channel

@@ -1,0 +1,244 @@
+{
+  "note": "F1 CallPath cross-run ABBA (probe-out/mono-task-audit-2026-11-06.md F1): build of v025-e-ab (asi rel025d, ts3fixes rel025e, ini3), ini [MonoFast] CallPath 0 vs 1 in order 0,1,1,0 per world, BP then IP, plus one --ab mintcall job. X4 bench (--fixedwork, docs/244) is on in every job; run x4-smoke.json first, and read this queue only if it passed. Timing: quiet machine, IDE and java closed. The queue.ts measurement smoke below (BP 10 min, --ab mintcall, fixed-work on) runs first by itself.",
+  "smoke": {
+    "note": "Measurement smoke (AGENTS.md): BP 10 min, --ab mintcall 2-min slices, fixed-work bench on. Pass: both arms in the per-arm split, mcSwitch read back per slice, heavy tools off, fixed-work report line without PROBLEMS (same-arm spread <= 1%).",
+    "asi": "game-copy/ts3native.asi.gate2",
+    "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+    "fixesPackage": "game-copy/ts3fixes.package.gate2",
+    "minCounters": 163,
+    "releaseDefaults": true,
+    "save": "Baseline-BP",
+    "ini": {
+      "MonoFast.CallPath": 1
+    },
+    "run": {
+      "profile": {
+        "seed": 12345,
+        "noSamplers": true,
+        "minutes": 10,
+        "ab": "mintcall",
+        "fixedwork": 8,
+        "slice": 2
+      }
+    },
+    "timeoutMin": 24
+  },
+  "jobs": [
+    {
+      "id": "bp-f1-cp0-o1",
+      "note": "F1 cross-run ABBA (audit row F1), BP 10 min, seed 12345, same build, ini [MonoFast] CallPath=0 (run 1 of 4: off, order 1). Fixed-work bench with --ab fwnull (no switch) gives one time per slice: compare the median of the counted slices across the runs of one world (fixedwork-report.ts per job log line), plus Threaded ms/iter from sim-budget-report.ts. Go: >= 5 ms/s and clear in both orders on both worlds; < 3 ms/s stop (docs/207 §8.5).",
+      "asi": "game-copy/ts3native.asi.gate2",
+      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "minCounters": 163,
+      "releaseDefaults": true,
+      "save": "Baseline-BP",
+      "ini": {
+        "MonoFast.CallPath": 0
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 10,
+          "ab": "fwnull",
+          "fixedwork": 8,
+          "slice": 2
+        }
+      },
+      "timeoutMin": 24
+    },
+    {
+      "id": "bp-f1-cp1-o1",
+      "note": "F1 cross-run ABBA (audit row F1), BP 10 min, seed 12345, same build, ini [MonoFast] CallPath=1 (run 2 of 4: on, order 1). Fixed-work bench with --ab fwnull (no switch) gives one time per slice: compare the median of the counted slices across the runs of one world (fixedwork-report.ts per job log line), plus Threaded ms/iter from sim-budget-report.ts. Go: >= 5 ms/s and clear in both orders on both worlds; < 3 ms/s stop (docs/207 §8.5).",
+      "asi": "game-copy/ts3native.asi.gate2",
+      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "minCounters": 163,
+      "releaseDefaults": true,
+      "save": "Baseline-BP",
+      "ini": {
+        "MonoFast.CallPath": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 10,
+          "ab": "fwnull",
+          "fixedwork": 8,
+          "slice": 2
+        }
+      },
+      "timeoutMin": 24
+    },
+    {
+      "id": "bp-f1-cp1-o2",
+      "note": "F1 cross-run ABBA (audit row F1), BP 10 min, seed 12345, same build, ini [MonoFast] CallPath=1 (run 3 of 4: on, order 2). Fixed-work bench with --ab fwnull (no switch) gives one time per slice: compare the median of the counted slices across the runs of one world (fixedwork-report.ts per job log line), plus Threaded ms/iter from sim-budget-report.ts. Go: >= 5 ms/s and clear in both orders on both worlds; < 3 ms/s stop (docs/207 §8.5).",
+      "asi": "game-copy/ts3native.asi.gate2",
+      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "minCounters": 163,
+      "releaseDefaults": true,
+      "save": "Baseline-BP",
+      "ini": {
+        "MonoFast.CallPath": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 10,
+          "ab": "fwnull",
+          "fixedwork": 8,
+          "slice": 2
+        }
+      },
+      "timeoutMin": 24
+    },
+    {
+      "id": "bp-f1-cp0-o2",
+      "note": "F1 cross-run ABBA (audit row F1), BP 10 min, seed 12345, same build, ini [MonoFast] CallPath=0 (run 4 of 4: off, order 2). Fixed-work bench with --ab fwnull (no switch) gives one time per slice: compare the median of the counted slices across the runs of one world (fixedwork-report.ts per job log line), plus Threaded ms/iter from sim-budget-report.ts. Go: >= 5 ms/s and clear in both orders on both worlds; < 3 ms/s stop (docs/207 §8.5).",
+      "asi": "game-copy/ts3native.asi.gate2",
+      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "minCounters": 163,
+      "releaseDefaults": true,
+      "save": "Baseline-BP",
+      "ini": {
+        "MonoFast.CallPath": 0
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 10,
+          "ab": "fwnull",
+          "fixedwork": 8,
+          "slice": 2
+        }
+      },
+      "timeoutMin": 24
+    },
+    {
+      "id": "ip-f1-cp0-o1",
+      "note": "F1 cross-run ABBA (audit row F1), IP 10 min, seed 12345, same build, ini [MonoFast] CallPath=0 (run 1 of 4: off, order 1). Fixed-work bench with --ab fwnull (no switch) gives one time per slice: compare the median of the counted slices across the runs of one world (fixedwork-report.ts per job log line), plus Threaded ms/iter from sim-budget-report.ts. Go: >= 5 ms/s and clear in both orders on both worlds; < 3 ms/s stop (docs/207 §8.5).",
+      "asi": "game-copy/ts3native.asi.gate2",
+      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "minCounters": 163,
+      "releaseDefaults": true,
+      "save": "Baseline-IP",
+      "ini": {
+        "MonoFast.CallPath": 0
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 10,
+          "ab": "fwnull",
+          "fixedwork": 8,
+          "slice": 2
+        }
+      },
+      "timeoutMin": 24
+    },
+    {
+      "id": "ip-f1-cp1-o1",
+      "note": "F1 cross-run ABBA (audit row F1), IP 10 min, seed 12345, same build, ini [MonoFast] CallPath=1 (run 2 of 4: on, order 1). Fixed-work bench with --ab fwnull (no switch) gives one time per slice: compare the median of the counted slices across the runs of one world (fixedwork-report.ts per job log line), plus Threaded ms/iter from sim-budget-report.ts. Go: >= 5 ms/s and clear in both orders on both worlds; < 3 ms/s stop (docs/207 §8.5).",
+      "asi": "game-copy/ts3native.asi.gate2",
+      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "minCounters": 163,
+      "releaseDefaults": true,
+      "save": "Baseline-IP",
+      "ini": {
+        "MonoFast.CallPath": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 10,
+          "ab": "fwnull",
+          "fixedwork": 8,
+          "slice": 2
+        }
+      },
+      "timeoutMin": 24
+    },
+    {
+      "id": "ip-f1-cp1-o2",
+      "note": "F1 cross-run ABBA (audit row F1), IP 10 min, seed 12345, same build, ini [MonoFast] CallPath=1 (run 3 of 4: on, order 2). Fixed-work bench with --ab fwnull (no switch) gives one time per slice: compare the median of the counted slices across the runs of one world (fixedwork-report.ts per job log line), plus Threaded ms/iter from sim-budget-report.ts. Go: >= 5 ms/s and clear in both orders on both worlds; < 3 ms/s stop (docs/207 §8.5).",
+      "asi": "game-copy/ts3native.asi.gate2",
+      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "minCounters": 163,
+      "releaseDefaults": true,
+      "save": "Baseline-IP",
+      "ini": {
+        "MonoFast.CallPath": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 10,
+          "ab": "fwnull",
+          "fixedwork": 8,
+          "slice": 2
+        }
+      },
+      "timeoutMin": 24
+    },
+    {
+      "id": "ip-f1-cp0-o2",
+      "note": "F1 cross-run ABBA (audit row F1), IP 10 min, seed 12345, same build, ini [MonoFast] CallPath=0 (run 4 of 4: off, order 2). Fixed-work bench with --ab fwnull (no switch) gives one time per slice: compare the median of the counted slices across the runs of one world (fixedwork-report.ts per job log line), plus Threaded ms/iter from sim-budget-report.ts. Go: >= 5 ms/s and clear in both orders on both worlds; < 3 ms/s stop (docs/207 §8.5).",
+      "asi": "game-copy/ts3native.asi.gate2",
+      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "minCounters": 163,
+      "releaseDefaults": true,
+      "save": "Baseline-IP",
+      "ini": {
+        "MonoFast.CallPath": 0
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 10,
+          "ab": "fwnull",
+          "fixedwork": 8,
+          "slice": 2
+        }
+      },
+      "timeoutMin": 24
+    },
+    {
+      "id": "bp-f1-mintcall-ab",
+      "note": "F1 in-load A/B, same build: --ab mintcall flips mcSwitch per 2-min slice (ABBA), BP 10 min, seed 12345, ini CallPath=1 so the hook is installed (the repo ini default 0 installs none; v025-mintcall-ab ran without it, check mcReady 3 in the log). The fixed-work bench is on, so the report line gives the managed-loop time on vs off.",
+      "asi": "game-copy/ts3native.asi.gate2",
+      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "minCounters": 163,
+      "releaseDefaults": true,
+      "save": "Baseline-BP",
+      "ini": {
+        "MonoFast.CallPath": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 10,
+          "ab": "mintcall",
+          "fixedwork": 8,
+          "slice": 2
+        }
+      },
+      "timeoutMin": 24
+    }
+  ]
+}
