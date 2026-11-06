@@ -691,6 +691,7 @@ static void TestMonoJit() {
     DeleteCriticalSection(&g_jitCs);
     free(g_jitV);
     g_jitV = NULL, g_jitMode = 0, g_jitVerifyOn = 0, g_jitSimTid = 0, g_jitPatched = false, g_jitMethN = 0;
-    memset(&C.jitOn, 0, offsetof(Ts3nCounters, jitTrapUnknown) + 4 - offsetof(Ts3nCounters, jitOn));
+    memset(&C.jitDirect, 0, offsetof(Ts3nCounters, jitTrapUnknown) + 4 - offsetof(Ts3nCounters, jitDirect));
+    memset(&C.jitOn, 0, offsetof(Ts3nCounters, jitCodeKB) + 4 - offsetof(Ts3nCounters, jitOn));
     printf("monojit: ok\n");
 }
