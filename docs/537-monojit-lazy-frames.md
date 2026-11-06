@@ -254,11 +254,11 @@ The premise holds in the log: every arm line prints windows whose state was not 
 - **Compiled growth is right [verified: host].** New corpus case `List growth: size, version, capacity, elements` (`int`, `ulong`, `ObjectGuid`, `string`, `object`; new list, doubling, capacity argument, `AddRange`, `Insert`, `Capacity =`; `_version` read by reflection): 211 cases, 0 differ, per-call mismatch 0. The hash leaves the array's identity out.
 - **Cause [verified: host, logged, then reproduced to a fault].** `JitFreeCell` (§11) sees only swept cells. A dead cell of a block not yet swept still holds its vtable, so a stale word brings it into the entry snapshot as an object. The pass's first allocation sweeps the block: the new array lands in a cell `s0` holds, `JitKeepNew` takes it for an old object and keeps no copy, which is `kept -1`. Other cells of that block are now on the free list, and `Restore` writes their old vtables over the links. The next allocation from that list pops the vtable's address.
 - **Repro.** Case `List growth into dead cells`: a stale word names dead 512-byte arrays of mixed blocks (an all-dead block is freed at once and never reaches this), and the case drains the swept cells so that the growth is the allocation that sweeps. Run it alone (`MONOHOST_JITCORPUS_FROM=139 MONOHOST_JITCORPUS_TO=139`): the corpus's per-method verify cap (2048) is used up before case 139 in a full run.
-- **The game's own line is [inferred] to be this.** The host logged the new array in a snapshot cell 11 times and the vtable-over-link state, then faulted at `0xE4C223` (`GC_ea_alloc_unmark`) with a null block header, so it never reached a `kept -1` line. The game's line does not say whether the word was in the snapshot; `mono1106d` prints `compiled word in entry snapshot`. The game is more exposed than the host: its sweep is spread over frames (docs/13 Q3), and the load allocates hard between them.
+- **The game's own line was not this: §16.** It was [inferred] to be this; `mono1106d` refuted it. The host logged the new array in a snapshot cell 11 times and the vtable-over-link state, then faulted at `0xE4C223` (`GC_ea_alloc_unmark`) with a null block header, so it never reached a `kept -1` line. The game's line does not say whether the word was in the snapshot; `mono1106d` prints `compiled word in entry snapshot`. The game is more exposed than the host: its sweep is spread over frames (docs/13 Q3), and the load allocates hard between them.
 
-Ruled out: the kept set filling (host peak 149 KB of 1 MB, 0 dropped), a free cell (§11), a method that did not grow (the two addresses are one size class apart, as two allocations are).
+Ruled out in the host only: the kept set filling (host peak 149 KB of 1 MB, 0 dropped; wrong for the game, §16). Also a free cell (§11), a method that did not grow (the two addresses are one size class apart, as two allocations are).
 
-**Fix.** `JitSweep` before each snapshot, host and game. It does what EA's per-frame step does at `0xE49F60`, disassembled: if a sweep is pending (`[0x11F2F94]`), run the owed finish `0xE49A50` when `[0x11947E4]` != -1, `GC_reclaim_all(NULL, 0)` `0xE50380`, clear the flag. It stands off while a mark runs or GC is disabled (`[0x11F30A8]`), and takes the `[MonoThread]` lock when one exists: the first try, without the lock, crashed in the host's M5 test with the worker allocating. `[MonoJit] Mode=2` only; a stall at the first verified call after a collection, nothing in a shipped mode. No semantic compare and no allow entry: the words now match, and an allow rule would have hidden the free-list damage.
+**Fix.** `JitSweep` before each snapshot, host and game. It does what EA's per-frame step does at `0xE49F60`, disassembled: if a sweep is pending (`[0x11F2F94]`), run the owed finish `0xE49A50` when `[0x11947E4]` != -1, `GC_reclaim_all(NULL, 0)` `0xE50380`, clear the flag. It stands off while a mark runs or GC is disabled (`[0x11F30A8]`), and takes the `[MonoThread]` lock when one exists: the first try, without the lock, crashed in the host's M5 test with the worker allocating. `[MonoJit] Mode=2` only; a stall at the first verified call after a collection, nothing in a shipped mode. No allow entry: an allow rule would have hidden the free-list damage. The sweep stays for that fault; it did not end the game's line.
 
 | Host, `MONOHOST_JIT=verify` | Repro case alone | Stress `--arms jit --bench 1`, 3 workers |
 |---|---|---|
@@ -268,3 +268,25 @@ Ruled out: the kept set filling (host peak 149 KB of 1 MB, 0 dropped), a free ce
 [measured] One stress run with the fix failed `AS-G-A2` (main passes 198), the timing bound of docs/139 under 3 workers. `GM4-sweep` fails in every run, as in §11. **Not solved:** the `M1.3` faults of §11. They came in 2 of 6 runs before the fix and in 1 of 15 with it (the 12 stress runs, 3 single runs), so the free-list damage is not their whole cause. Both logs show the same stack: `strnlen` on a bad name under `0xE6F8C1`.
 
 **Queue.** All 8 `jit-verify.json` jobs get `logForbid {"jit verify MISMATCH": 0}`, with no allow entry. A `jitMismatch` delta rule misses a load-time mismatch, the four lazy rows' rule included. Running the queue on mono1106c fails at the first job until it is repointed. `mono1106d` is registered, in no queue yet; fixes package stays `mono1106c`.
+
+## 16. The game's `GrowIfNeeded` line: a full kept set (2026-11-07, ts3native 0.36.179, asi `mono1106e`)
+
+`bp-jit-verify` on `mono1106d` failed on the same line, and the field §15 added names the cause [verified: logged, `...-bp-jit-verify-1550-ts3native.log:649`]: `compiled 81FD0660 interpreted 81FD0630; kept -1 ... compiled word in entry snapshot 0, kept n 2048 used 156316`. Not a dead cell: the set of kept copies was full at `JIT_NEW_N` = 2048 objects. The zero words in the line are the missing copy, not memory.
+
+**Deep compare already existed.** `JitAllocEqual` compares two objects allocated in the passes by class, length and elements, bounded at 3 levels. It never ran here: the compiled word had no copy, and a word with no copy fails closed.
+
+**Cause.** `JitKeepNew` went through the regions in order and walked each changed word depth first. It cannot tell a new object from an old one the entry graph did not reach, and the callee area comes before `this`. Which word filled the game's set is [inferred], not logged: an old object's graph left in a callee frame, or a local.
+
+**Fix.** `JitKeepPass`, host and game. The first round takes every compared word that changed, heap regions and the return value before the frame. The second follows those copies breadth first, to the same 3 levels. The callee area is skipped: it is never compared. `over` counts words lost to a full set and goes on the mismatch line. A lost word still fails: no compare was relaxed.
+
+Limit: a new object nested inside a kept one can still lose its place to a flood in the same call. That reads as a mismatch with `over` > 0, a false failure, never a false pass.
+
+| Host, case `Kept set flood` alone, 64 calls | Verified | Mismatch |
+|---|---:|---:|
+| Before (a local names 3000 old arrays, the heap gets a new array) | 0 | 64, `kept -1`, the game's shape |
+| After | 64 | 0 |
+| After, negative control: one element flipped in the kept copy (one-off build) | 0 | 64, `first differing word 5` |
+
+**Second fix, same compare.** The full corpus with these cases gave 13 `List.Add` mismatches, `over` 0, kept copy present, first difference past the elements: an `int[4]` in a 48-byte cell, and the compare assumed 8-byte elements because they fit. The corpus runs with `GC_malloc_atomic` as it is, so that slack is stale. `JitAllocEqual` now reads the element size at `MonoClass +0x5C` [measured: `Int32[]` 4, byte enum 1, `ulong` enum 8, references 4] and stops at the last element. A different length still fails. The `GcLock` row needs no slack note any more.
+
+[measured] The host's flood mismatch is on the frame word, the game's on `this`. Full corpus: 212 cases, 0 differ, per-call mismatch 0 (13 before the second fix).

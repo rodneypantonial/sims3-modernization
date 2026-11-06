@@ -1458,30 +1458,48 @@ static void JitSnapGraph(JitSnap& s, int from) {
     }
 }
 // objects the compiled pass allocated, copied before the restore (the GC may reuse their memory during pass 2)
-struct JitNew { DWORD p, n, off; };
+struct JitNew { DWORD p, n, off; int depth; };
 static const int JIT_NEW_N = 2048;
-struct JitNewSet { JitNew o[JIT_NEW_N]; int n; DWORD used; u8* buf; int hs[2 * JIT_NEW_N]; DWORD hg[2 * JIT_NEW_N], gen; };  // per depth
+struct JitNewSet { JitNew o[JIT_NEW_N]; int n, over; DWORD used; u8* buf; int hs[2 * JIT_NEW_N]; DWORD hg[2 * JIT_NEW_N], gen; };  // per depth
 static JitNewSet* g_jn;  // the set JitAllocEqual reads (the depth being compared)
 static int JitNewFind(const JitNewSet& s, DWORD w) {  // index or -1 (slot live if hg == gen)
     for (DWORD i = (w >> 3) & (2 * JIT_NEW_N - 1); s.hg[i] == s.gen; i = (i + 1) & (2 * JIT_NEW_N - 1))
         if (s.o[s.hs[i]].p == w) return s.hs[i];
     return -1;
 }
-// keep a copy of a word's object if it is not part of the entry snapshot (= allocated during the compiled pass), and of
-// the new objects it points at
+// keep a copy of a word's object if it is not part of the entry snapshot: allocated during the compiled pass, or an old object the
+// entry graph did not reach, which nothing here can tell apart. `over` counts words lost to a full set: a mismatch names it.
 static void JitKeepNew(JitNewSet& s, const JitSnap& s0, DWORD w, int depth = 0) {
-    if (w < 0x10000 || (w & 3) || s.n >= JIT_NEW_N || GcBase((void*)(uintptr_t)w) != (u8*)(uintptr_t)w || JitNewFind(s, w) >= 0) return;
+    if (w < 0x10000 || (w & 3) || GcBase((void*)(uintptr_t)w) != (u8*)(uintptr_t)w || JitNewFind(s, w) >= 0) return;
     if (s0.Contains(w)) return;  // an object of the entry snapshot, not a new one
     DWORD n = GcSize((u8*)(uintptr_t)w);
-    if (!n || s.used + n > (1u << 20)) return;
+    if (!n) return;
+    if (s.n >= JIT_NEW_N || s.used + n > (1u << 20)) { s.over++; return; }
     const DWORD off = s.used;
     memcpy(s.buf + off, (void*)(uintptr_t)w, n);
     DWORD i = (w >> 3) & (2 * JIT_NEW_N - 1);
     while (s.hg[i] == s.gen) i = (i + 1) & (2 * JIT_NEW_N - 1);
     s.hs[i] = s.n, s.hg[i] = s.gen;
-    s.o[s.n++] = {w, n, off};
+    s.o[s.n++] = {w, n, off, depth};
     s.used += n;
-    if (depth < 3) for (DWORD o = 0; o + 4 <= n; o += 4) JitKeepNew(s, s0, *(const DWORD*)(s.buf + off + o), depth + 1);
+}
+// every compared word that changed first, then what those objects point at, breadth first and three levels down: one word naming a
+// large old graph must not use up the set before the next word's new object (docs/537 §16). The callee area is not compared.
+static void JitKeepPass(JitNewSet& s, const JitSnap& s0, const JitSnap& s1, const u8* ret, int rn, int calleeRegion) {
+    s.n = 0, s.over = 0, s.used = 0, s.gen++;
+    for (int i = s0.n - 1; i >= 0; i--) {  // the frame (region 0) last: a local that names old objects is the usual flood
+        if (i == calleeRegion) continue;
+        for (DWORD o = 0; o + 4 <= s0.r[i].n; o += 4) {
+            const DWORD a = *(const DWORD*)(s1.buf + s0.r[i].off + o);
+            if (a != *(const DWORD*)(s0.buf + s0.r[i].off + o)) JitKeepNew(s, s0, a);
+        }
+    }
+    for (int o = 0; o + 4 <= rn; o += 4) JitKeepNew(s, s0, *(const DWORD*)(ret + o));
+    for (int k = 0; k < s.n; k++) {
+        if (s.o[k].depth >= 3) continue;
+        const JitNew e = s.o[k];
+        for (DWORD o = 0; o + 4 <= e.n; o += 4) JitKeepNew(s, s0, *(const DWORD*)(s.buf + e.off + o), e.depth + 1);
+    }
 }
 // two words differ: equal when the compiled pass's word is an object it allocated (kept copy) and the interpreted pass's
 // word an object of the same size whose words are equal, or again such a pair (one allocation in each pass)
@@ -1494,7 +1512,7 @@ static bool JitAllocEqual(DWORD a, DWORD b, int depth = 0) {
     const DWORD* y = (const DWORD*)(uintptr_t)b;
     DWORD used = sb;
     if (x[0] != y[0]) return false;
-    // GC_malloc_atomic leaves a block's slack uninitialised: compare the class's bytes only. MonoVTable+0 = klass;
+    // GC_malloc_atomic leaves a block's slack uninitialised: compare the object's bytes only. MonoVTable+0 = klass;
     // MonoClass name +0x34 / namespace +0x38 [verified live]; instance_size +0x54 (0xE6F5A0 reads it)
     const u8* kl = *(const u8* const*)(uintptr_t)y[0];
     const char* nm = *(const char* const*)(kl + 0x34), *ns = *(const char* const*)(kl + 0x38);
@@ -1505,12 +1523,9 @@ static bool JitAllocEqual(DWORD a, DWORD b, int depth = 0) {
     } else if (!arr) {
         const DWORD is = *(const DWORD*)(kl + 0x54);
         if (is >= 4 && is <= sb) used = is;
-    } else if (!x[1] && !y[1] && x[2] == y[2] && x[2] && 0x10 + x[2] <= sb) {
-        // array (vtable, bounds 0, length): compare 0x10 + length * the largest element size (1..8) that fits the block
-        // [inferred: no element class lookup]
-        DWORD es = 8;
-        while (es > 1 && 0x10 + x[2] * es > sb) es >>= 1;
-        used = 0x10 + x[2] * es;
+    } else if (const DWORD es = *(const DWORD*)(kl + 0x5C)) {  // array element size [measured: Int32[] 4, byte enum 1, ulong enum 8, refs 4]
+        // vtable, bounds 0, length: the slack past the elements is not the array's (docs/537 §16)
+        if (!x[1] && !y[1] && x[2] == y[2] && x[2] <= sb && 0x10 + x[2] * es <= sb) used = 0x10 + x[2] * es;
     }
     for (DWORD k = 0; k < (used + 3) / 4; k++)
         if (x[k] != y[k] && !JitAllocEqual(x[k], y[k], depth + 1)) return false;
@@ -1531,9 +1546,9 @@ static bool JitSameBytes(const u8* x, const u8* y, DWORD n, DWORD* at) {
             DWORD fk = 0;
             if (xa && yb) while (fk < g_jn->o[k].n / 4 && xa[fk] == yb[fk]) fk++;
             sprintf_s(g_jvWhat, "compiled %08lX interpreted %08lX; kept %d size %lu/%lu words %08lX %08lX %08lX %08lX / %08lX %08lX %08lX %08lX; "
-                      "first differing word %lu: %08lX / %08lX; compiled word in entry snapshot %d, kept n %d used %lu", a, b,
+                      "first differing word %lu: %08lX / %08lX; compiled word in entry snapshot %d, kept n %d used %lu over %d", a, b,
                       k, k >= 0 ? g_jn->o[k].n : 0, yb ? GcSize((const u8*)yb) : 0, xa ? xa[0] : 0, xa ? xa[1] : 0, xa ? xa[2] : 0, xa ? xa[3] : 0,
-                      yb ? yb[0] : 0, yb ? yb[1] : 0, yb ? yb[2] : 0, yb ? yb[3] : 0, fk, xa && yb ? xa[fk] : 0, xa && yb ? yb[fk] : 0, g_jvS0 && g_jvS0->Contains(a), g_jn ? g_jn->n : -1, g_jn ? g_jn->used : 0);
+                      yb ? yb[0] : 0, yb ? yb[1] : 0, yb ? yb[2] : 0, yb ? yb[3] : 0, fk, xa && yb ? xa[fk] : 0, xa && yb ? yb[fk] : 0, g_jvS0 && g_jvS0->Contains(a), g_jn ? g_jn->n : -1, g_jn ? g_jn->used : 0, g_jn ? g_jn->over : 0);
         }
         return false;
     }
@@ -1851,13 +1866,7 @@ static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
         if (!mine || v.phase != 1) return JitOrig(r, r->edi, e->orig);
         v.rn = JitRetBytes(r, e->orig, (const unsigned short*)(uintptr_t)r->edi, v.r1);
         v.s0->Take(*v.s1);
-        v.nw->n = 0, v.nw->used = 0, v.nw->gen++;  // keep copies of what the compiled pass allocated (changed words that are new objects)
-        for (int i = 0; i < v.s0->n; i++)
-            for (DWORD o = 0; o + 4 <= v.s0->r[i].n; o += 4) {
-                DWORD a = *(const DWORD*)(v.s1->buf + v.s0->r[i].off + o);
-                if (a != *(const DWORD*)(v.s0->buf + v.s0->r[i].off + o)) JitKeepNew(*v.nw, *v.s0, a);
-            }
-        for (int o = 0; o + 4 <= v.rn; o += 4) JitKeepNew(*v.nw, *v.s0, *(const DWORD*)(v.r1 + o));
+        JitKeepPass(*v.nw, *v.s0, *v.s1, v.r1, v.rn, v.calleeRegion);  // copies of what the compiled pass allocated, before the restore
         v.s0->Restore();
         r->esi = v.sp0;
         for (int i = 0; i < 6; i++) *(DWORD*)(uintptr_t)(r->ebp - 0x8 - 4 * i) = v.fr[i];  // interpreter frame words [ebp-8]..[ebp-0x1C] (vt area cursor [ebp-0xC])
@@ -2094,12 +2103,12 @@ static bool JitAlloc() {
 }
 static_assert(JIT_POS_N <= (int)(JIT_TAB_N * 3 / 4), "the ip table stays under 3/4 full");
 // verify only: GC_malloc_atomic -> GC_malloc (docs/57 §1, the host's JitAtomic), so a new pointer-free block's slack is the
-// same in both passes. Not with [MonoThread] GcLock: its detour wants these bytes (the array compare is then a heuristic).
+// same in both passes. Not with [MonoThread] GcLock: its detour wants these bytes (the compare stops at the array's last element either way).
 static void JitAtomic(const wchar_t* ini) {
     static const u8 kAtomic[9] = {0x8B, 0x44, 0x24, 0x04, 0xB9, 0x00, 0x08, 0x00, 0x00};
     const DWORD at = TS3A(0x00E4BDC0), to = TS3A(0x00E4BE30);
     if (GetPrivateProfileIntW(L"MonoThread", L"GcLock", 0, ini) || !Matches((void*)(uintptr_t)at, kAtomic, sizeof(kAtomic))) {
-        Log("jit: GC_malloc_atomic left alone ([MonoThread] GcLock or other bytes): a new array's slack may read as a mismatch");
+        Log("jit: GC_malloc_atomic left alone ([MonoThread] GcLock or other bytes)");
         return;
     }
     u8 jmp[5] = {0xE9};

@@ -109,6 +109,9 @@ const KS = `
         public static float StelemR4(float[] a, int i, double v) { a[i] = (float)v; return a[i]; }
         public static double StelemR8(double[] a, int i, double v) { a[i] = v; return a[i]; }
         public static int StelemRefK(JitKO[] a, int i, JitKO v) { a[i] = v; return a[i] == null ? 0 : a[i].v + 1; }
+        // docs/537 §16: a local names a large graph the entry snapshot does not hold, and the heap gets a new array
+        public static object[] FloodA, FloodB;
+        public static int KeepFlood(JitKO b, int i) { object[] g = i % 2 == 0 ? FloodA : FloodB; object[] n = new object[3]; n[0] = b.next; b.objs = n; return g.Length + n.Length; }
         static int StobjT<T>(ref T r, T v) { r = v; return 1; }
         public static int StobjUse(int a, object o)
         {
@@ -702,6 +705,9 @@ function bclCases(): Case[] {
             h = ListGrowth(h, new string[] { "a", null, "bc" });
             h = ListGrowth(h, new object[] { null, "s", 5 });` },
     { name: 'List growth into dead cells', body: `for (int r = 0; r < 40; r++) h = ListGrowDead(h, r);` },
+    { name: 'Kept set flood (old graph in a local, new array in the heap)', body: `if (JitK.FloodA == null) { JitK.FloodA = new object[3000]; JitK.FloodB = new object[3000]; for (int i = 0; i < 3000; i++) { JitK.FloodA[i] = new object[2]; JitK.FloodB[i] = new object[2]; } }
+            JitKO k = new JitKO(); k.next = k;
+            for (int i = 0; i < 64; i++) { h = M(h, JitK.KeepFlood(k, i)); h = M(h, k.objs.Length); h = M(h, k.objs[0] == k ? 1 : 0); }` },
     { name: 'Array.Resize / Array.IndexOf (null, negative size, missing, null elements)', body: `int[] sz = new int[] { -1, 0, 1, 2, 5, 64, 65 };
             for (int s = 0; s < sz.Length; s++)
             {

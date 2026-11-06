@@ -120,6 +120,9 @@ namespace MonoHostTest
         public static float StelemR4(float[] a, int i, double v) { a[i] = (float)v; return a[i]; }
         public static double StelemR8(double[] a, int i, double v) { a[i] = v; return a[i]; }
         public static int StelemRefK(JitKO[] a, int i, JitKO v) { a[i] = v; return a[i] == null ? 0 : a[i].v + 1; }
+        // docs/537 §16: a local names a large graph the entry snapshot does not hold, and the heap gets a new array
+        public static object[] FloodA, FloodB;
+        public static int KeepFlood(JitKO b, int i) { object[] g = i % 2 == 0 ? FloodA : FloodB; object[] n = new object[3]; n[0] = b.next; b.objs = n; return g.Length + n.Length; }
         static int StobjT<T>(ref T r, T v) { r = v; return 1; }
         public static int StobjUse(int a, object o)
         {
@@ -531,7 +534,7 @@ namespace MonoHostTest
 
     public static class JitCorpus
     {
-        public const int Count = 211;
+        public const int Count = 212;
         static readonly int[] I4 = { 0, 1, -1, 2, -2, 3, 7, -7, 16, 31, 32, 33, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x3FFFFFFF, 0x40000000, int.MaxValue, int.MinValue, int.MinValue + 1, int.MaxValue - 1 };
         static readonly long[] I8 = { 0L, 1L, -1L, 2L, -2L, 7L, 0x7FFFFFFFL, 0x80000000L, -0x80000000L, 0xFFFFFFFFL, 0x100000000L, long.MaxValue, long.MinValue, long.MinValue + 1, -3037000500L, 3037000500L };
         static readonly int[] SH = { 0, 1, 7, 15, 16, 31, 32, 33, 63, 64, 65, -1, int.MinValue };
@@ -1667,7 +1670,14 @@ namespace MonoHostTest
             for (int r = 0; r < 40; r++) h = ListGrowDead(h, r);
                     return h;
                 }
-                case 140: // Array.Resize / Array.IndexOf (null, negative size, missing, null elements)
+                case 140: // Kept set flood (old graph in a local, new array in the heap)
+                {
+            if (JitK.FloodA == null) { JitK.FloodA = new object[3000]; JitK.FloodB = new object[3000]; for (int i = 0; i < 3000; i++) { JitK.FloodA[i] = new object[2]; JitK.FloodB[i] = new object[2]; } }
+            JitKO k = new JitKO(); k.next = k;
+            for (int i = 0; i < 64; i++) { h = M(h, JitK.KeepFlood(k, i)); h = M(h, k.objs.Length); h = M(h, k.objs[0] == k ? 1 : 0); }
+                    return h;
+                }
+                case 141: // Array.Resize / Array.IndexOf (null, negative size, missing, null elements)
                 {
             int[] sz = new int[] { -1, 0, 1, 2, 5, 64, 65 };
             for (int s = 0; s < sz.Length; s++)
@@ -1679,7 +1689,7 @@ namespace MonoHostTest
             }
                     return h;
                 }
-                case 141: // Enum.Equals / Enum.GetHashCode (underlying types, other enum types, null)
+                case 142: // Enum.Equals / Enum.GetHashCode (underlying types, other enum types, null)
                 {
             object[] es = new object[] { DayOfWeek.Monday, DayOfWeek.Sunday, (JitE8)1, (JitE8)255, (JitE64)(-1L), (JitE64)long.MaxValue, (JitEU64)ulong.MaxValue, 1, null };
             for (int i = 0; i < es.Length; i++)
@@ -1689,13 +1699,13 @@ namespace MonoHostTest
             }
                     return h;
                 }
-                case 142: // Type.GetTypeFromHandle / RuntimeTypeHandle
+                case 143: // Type.GetTypeFromHandle / RuntimeTypeHandle
                 {
             Type[] ts = new Type[] { typeof(int), typeof(List<int>), typeof(Dictionary<string, JitKO>), typeof(JitPt[]), typeof(JitKO2) };
             for (int i = 0; i < ts.Length; i++) { h = M(h, ts[i].Name.GetHashCode()); h = M(h, ts[i] == typeof(int)); h = M(h, Type.GetTypeFromHandle(ts[i].TypeHandle) == ts[i]); }
                     return h;
                 }
-                case 143: // UInt64 / Int32 GetHashCode + Equals, EqualityComparer default / IEquatable
+                case 144: // UInt64 / Int32 GetHashCode + Equals, EqualityComparer default / IEquatable
                 {
             for (int i = 0; i < I8.Length; i++)
             {
@@ -1707,13 +1717,13 @@ namespace MonoHostTest
             }
                     return h;
                 }
-                case 144: // ObjectGuid == / != (0, max, near values)
+                case 145: // ObjectGuid == / != (0, max, near values)
                 {
             ulong[] g = new ulong[] { 0, 1, 977, ulong.MaxValue, ulong.MaxValue - 1, 0x100000000UL };
             for (int i = 0; i < g.Length; i++) for (int j = 0; j < g.Length; j++) { h = M(h, new ObjectGuid(g[i]) == new ObjectGuid(g[j])); h = M(h, new ObjectGuid(g[i]) != new ObjectGuid(g[j])); }
                     return h;
                 }
-                case 145: // CASUtils.CASAGSAvailabilityFlagsFromCASAgeGenderFlags (bit patterns)
+                case 146: // CASUtils.CASAGSAvailabilityFlagsFromCASAgeGenderFlags (bit patterns)
                 {
             for (int b = 0; b < 32; b++) for (int k = 0; k < 4; k++)
             {
@@ -1722,7 +1732,7 @@ namespace MonoHostTest
             }
                     return h;
                 }
-                case 146: // Single.IsNaN / Math.Max / Math.Min (NaN payloads, -0, inf)
+                case 147: // Single.IsNaN / Math.Max / Math.Min (NaN payloads, -0, inf)
                 {
             for (int i = 0; i < R4.Length; i++) h = M(h, float.IsNaN(R4[i]));
             for (int i = 0; i < R8.Length; i++) for (int j = 0; j < R8.Length; j++) { h = M(h, Math.Max(R8[i], R8[j])); h = M(h, Math.Min(R8[i], R8[j])); }
@@ -1731,322 +1741,322 @@ namespace MonoHostTest
             for (int i = 0; i < I8.Length; i++) for (int j = 0; j < I8.Length; j++) { h = M(h, Math.Max(I8[i], I8[j])); h = M(h, Math.Min(I8[i], I8[j])); }
                     return h;
                 }
-                case 147: // JitK.CatchOnly, no exception (leave out of a try)
+                case 148: // JitK.CatchOnly, no exception (leave out of a try)
                 {
             try { h = M(h, JitK.CatchOnly(5)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 148: // JitK.CatchOnly, DivideByZeroException caught
+                case 149: // JitK.CatchOnly, DivideByZeroException caught
                 {
             try { h = M(h, JitK.CatchOnly(0)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 149: // JitK.FinallyOnly (leave through a finally, endfinally)
+                case 150: // JitK.FinallyOnly (leave through a finally, endfinally)
                 {
             try { h = M(h, JitK.FinallyOnly(5)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 150: // JitK.TryCatch, no exception (try, finally)
+                case 151: // JitK.TryCatch, no exception (try, finally)
                 {
             try { h = M(h, JitK.TryCatch(5)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitK.TryCatch(int.MaxValue)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 151: // JitK.TryCatch, ArgumentException thrown and caught
+                case 152: // JitK.TryCatch, ArgumentException thrown and caught
                 {
             try { h = M(h, JitK.TryCatch(-1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitK.TryCatch(int.MinValue)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 152: // JitK.TryCatch, DivideByZeroException from div.i4 caught
+                case 153: // JitK.TryCatch, DivideByZeroException from div.i4 caught
                 {
             try { h = M(h, JitK.TryCatch(0)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 153: // JitK.Nested, no overflow (return through finally)
+                case 154: // JitK.Nested, no overflow (return through finally)
                 {
             try { h = M(h, JitK.Nested(3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitK.Nested(-46340)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 154: // JitK.Nested, OverflowException through finally into catch
+                case 155: // JitK.Nested, OverflowException through finally into catch
                 {
             try { h = M(h, JitK.Nested(46341)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitK.Nested(int.MinValue)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 155: // JitKL.CallStatic (lazy calls: static leaves, init locals)
+                case 156: // JitKL.CallStatic (lazy calls: static leaves, init locals)
                 {
             try { h = M(h, JitKL.CallStatic(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 156: // JitKL.CallLong (lazy call, 8-byte return)
+                case 157: // JitKL.CallLong (lazy call, 8-byte return)
                 {
             try { h = M(h, JitKL.CallLong(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 157: // JitKL.CallInst (lazy callvirt, non-virtual instance leaf; null receiver)
+                case 158: // JitKL.CallInst (lazy callvirt, non-virtual instance leaf; null receiver)
                 {
             JitKL p = new JitKL(); p.v = 7; try { h = M(h, JitKL.CallInst(p, 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CallInst(null, 3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 158: // JitKL.CallInstLong (lazy callvirt, 8-byte return)
+                case 159: // JitKL.CallInstLong (lazy callvirt, 8-byte return)
                 {
             JitKL p = new JitKL(); p.w = 0x123456789L; try { h = M(h, JitKL.CallInstLong(p, 40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 159: // JitKL.CallVoid (void leaf with stfld; null: exception in the callee)
+                case 160: // JitKL.CallVoid (void leaf with stfld; null: exception in the callee)
                 {
             JitKL p = new JitKL(); try { h = M(h, JitKL.CallVoid(p, 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CallVoid(null, 3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 160: // JitKL.CallArr (bounds and null exceptions in a lazy callee)
+                case 161: // JitKL.CallArr (bounds and null exceptions in a lazy callee)
                 {
             int[] a = new int[] { 4, 5, 6 }; try { h = M(h, JitKL.CallArr(a, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CallArr(a, 3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CallArr(a, -1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CallArr(null, 0)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 161: // JitKL.CallDeref (NullReferenceException in a lazy callee)
+                case 162: // JitKL.CallDeref (NullReferenceException in a lazy callee)
                 {
             JitKL p = new JitKL(), q = new JitKL(); q.v = 1; try { h = M(h, JitKL.CallDeref(p, p)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CallDeref(p, q)); } catch (Exception e) { h = X(h, e); } q.next = p; try { h = M(h, JitKL.CallDeref(p, q)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 162: // JitKL.CatchInCaller (lazy callee throws, the compiled caller catches)
+                case 163: // JitKL.CatchInCaller (lazy callee throws, the compiled caller catches)
                 {
             JitKL p = new JitKL(), q = new JitKL(); q.v = 1; try { h = M(h, JitKL.CatchInCaller(p, q)); } catch (Exception e) { h = X(h, e); } q.next = q; try { h = M(h, JitKL.CatchInCaller(p, q)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 163: // JitKL.Deep (lazy call at depth 30 / 70 / 130)
+                case 164: // JitKL.Deep (lazy call at depth 30 / 70 / 130)
                 {
             try { h = M(h, JitKL.Deep(30, 4)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.Deep(70, 12)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.Deep(130, -2)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 164: // JitKL.CallStruct (lazy call, value-type this)
+                case 165: // JitKL.CallStruct (lazy call, value-type this)
                 {
             try { h = M(h, JitKL.CallStruct(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 165: // JitKL.CallChain (lazy chain: a lazy body with two lazy calls, and a chain of three)
+                case 166: // JitKL.CallChain (lazy chain: a lazy body with two lazy calls, and a chain of three)
                 {
             try { h = M(h, JitKL.CallChain(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 166: // JitKL.CallChainInst (chain through a non-virtual callvirt; null receiver: NullReferenceException in the middle frame)
+                case 167: // JitKL.CallChainInst (chain through a non-virtual callvirt; null receiver: NullReferenceException in the middle frame)
                 {
             JitKL p = new JitKL(); p.v = 5; try { h = M(h, JitKL.CallChainInst(p, 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CallChainInst(null, 3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 167: // JitKL.CallChainArr (IndexOutOfRangeException two lazy frames down; CatchChain catches it in the compiled caller)
+                case 168: // JitKL.CallChainArr (IndexOutOfRangeException two lazy frames down; CatchChain catches it in the compiled caller)
                 {
             int[] a = new int[] { 4, 5, 6 }; try { h = M(h, JitKL.CallChainArr(a, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CallChainArr(a, 5)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CatchChain(a, 7)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.CatchChain(a, 0)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 168: // JitKL.DeepChain (lazy chain under recursion at depth 30 / 70)
+                case 169: // JitKL.DeepChain (lazy chain under recursion at depth 30 / 70)
                 {
             try { h = M(h, JitKL.DeepChain(30, 4)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKL.DeepChain(70, -9)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 169: // JitKV.CallVirt (class-guarded callvirt: base class, derived class, null receiver)
+                case 170: // JitKV.CallVirt (class-guarded callvirt: base class, derived class, null receiver)
                 {
             try { h = M(h, JitKV.CallVirt(new JitKV(), 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKV.CallVirt(new JitKV2(), 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKV.CallVirt(null, 3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 170: // JitKV.CallVirtPoly (two classes at one site: every call misses the cache and takes the normal exit)
+                case 171: // JitKV.CallVirtPoly (two classes at one site: every call misses the cache and takes the normal exit)
                 {
             JitKV[] a = new JitKV[] { new JitKV(), new JitKV2() }; try { h = M(h, JitKV.CallVirtPoly(a, 40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 171: // JitKV.CallVirtThrow (DivideByZeroException in a class-guarded lazy callee)
+                case 172: // JitKV.CallVirtThrow (DivideByZeroException in a class-guarded lazy callee)
                 {
             try { h = M(h, JitKV.CallVirt(new JitKV3(), 6)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 172: // JitKV.CallVirtChain (a guarded lazy callee makes a guarded lazy call; null inner receiver)
+                case 173: // JitKV.CallVirtChain (a guarded lazy callee makes a guarded lazy call; null inner receiver)
                 {
             try { h = M(h, JitKV.CallVirtChain(new JitKV2(), new JitKV(), 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKV.CallVirtChain(new JitKV(), null, 3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 173: // JitKL.CallCon (con.call: a constrained call on a value type in a generic method)
+                case 174: // JitKL.CallCon (con.call: a constrained call on a value type in a generic method)
                 {
             try { h = M(h, JitKL.CallCon(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 174: // JitKT.Locals (ldloc.vt / stloc.vt / ldarg.vt / starg.vt / stinarg.vt on a 12-byte struct)
+                case 175: // JitKT.Locals (ldloc.vt / stloc.vt / ldarg.vt / starg.vt / stinarg.vt on a 12-byte struct)
                 {
             try { h = M(h, JitKT.Locals(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 175: // JitKT.Result (vtresult after a struct-returning call, a call on the temp)
+                case 176: // JitKT.Result (vtresult after a struct-returning call, a call on the temp)
                 {
             try { h = M(h, JitKT.Result(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 176: // JitKT.Dup / Big (dup.vt of a chained assignment; a 20-byte struct through the same moves)
+                case 177: // JitKT.Dup / Big (dup.vt of a chained assignment; a 20-byte struct through the same moves)
                 {
             try { h = M(h, JitKT.Dup(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKT.Big(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 177: // JitKTF.Fields / Statics / Null (ldfld.vt and ldsfld.vt into the vt stack; stfld.vt exits; a null receiver exits to the interpreter, which throws)
+                case 178: // JitKTF.Fields / Statics / Null (ldfld.vt and ldsfld.vt into the vt stack; stfld.vt exits; a null receiver exits to the interpreter, which throws)
                 {
             JitKTF o = new JitKTF(); o.F = new JitTPt(1, 2, 3); o.G.E = 5; try { h = M(h, JitKTF.Fields(o, 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKTF.Statics(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKTF.Null(o)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKTF.Null(null)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 178: // JitKX.FinallyMid (a finally in a lazy middle frame runs during the unwind; the compiled caller catches)
+                case 179: // JitKX.FinallyMid (a finally in a lazy middle frame runs during the unwind; the compiled caller catches)
                 {
             try { h = M(h, JitKX.FinallyMid(0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.FinallyMid(1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.FinallyMid(3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 179: // JitKX.CatchMid (a catch in a lazy middle frame, then a return into the compiled caller; the other exception passes through)
+                case 180: // JitKX.CatchMid (a catch in a lazy middle frame, then a return into the compiled caller; the other exception passes through)
                 {
             try { h = M(h, JitKX.CatchMid(0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.CatchMid(1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.CatchMid(5)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 180: // JitKX.Rethrow / ThrowInFinally (rethrow out of a catch; a throw inside a finally replaces the exception)
+                case 181: // JitKX.Rethrow / ThrowInFinally (rethrow out of a catch; a throw inside a finally replaces the exception)
                 {
             try { h = M(h, JitKX.Rethrow(0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.Rethrow(2)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.ThrowInFinally(0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.ThrowInFinally(1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.ThrowInFinally(4)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 181: // JitKX.TraceNames / DeepCatch (the method name of every stack-trace frame through lazy frames, depth 1 and 25)
+                case 182: // JitKX.TraceNames / DeepCatch (the method name of every stack-trace frame through lazy frames, depth 1 and 25)
                 {
             try { h = M(h, JitKX.TraceNames(0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.TraceNames(1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.DeepCatch(25)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 182: // JitKX.EnvTrace (a StackTrace walk from a lazy callee: the method name of every frame)
+                case 183: // JitKX.EnvTrace (a StackTrace walk from a lazy callee: the method name of every frame)
                 {
             try { h = M(h, JitKX.EnvTrace(3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 183: // JitKX.Escape (an exception from a lazy callee reaches the driver through the compiled caller)
+                case 184: // JitKX.Escape (an exception from a lazy callee reaches the driver through the compiled caller)
                 {
             try { h = M(h, JitKX.Escape(0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.Escape(1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKX.Escape(2)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 184: // JitKCV.Eq / Hash / Null (con.callvirt on a class: this = *ptr, then the guarded callvirt; a class flip refills the guard; a null behind the pointer exits, EA throws)
+                case 185: // JitKCV.Eq / Hash / Null (con.callvirt on a class: this = *ptr, then the guarded callvirt; a class flip refills the guard; a null behind the pointer exits, EA throws)
                 {
             try { h = M(h, JitKCV.Eq(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKCV.Hash(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKCV.Null(1)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 185: // JitKI.Init / Gen / NullField (initobj: locals, ldflda and ldelema targets, inline and memset sizes, default(T); a null receiver exits)
+                case 186: // JitKI.Init / Gen / NullField (initobj: locals, ldflda and ldelema targets, inline and memset sizes, default(T); a null receiver exits)
                 {
             try { h = M(h, JitKI.Init(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKI.Gen(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKI.NullField(new JitKI())); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKI.NullField(null)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 186: // JitKI.Is / IsGen / Eq (isinst: null, class depths, interfaces, arrays, remoting, generic T, the isinst superops of Equals)
+                case 187: // JitKI.Is / IsGen / Eq (isinst: null, class depths, interfaces, arrays, remoting, generic T, the isinst superops of Equals)
                 {
             try { h = M(h, JitKI.Is(1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKI.Is(2)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKI.IsGen(1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKI.Eq(60)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 187: // JitKI.Shr (shr.un.i8 at shifts past the width, negative shifts, UInt64.GetHashCode)
+                case 188: // JitKI.Shr (shr.un.i8 at shifts past the width, negative shifts, UInt64.GetHashCode)
                 {
             try { h = M(h, JitKI.Shr(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 188: // JitKI.Types / Enums (direct internal_from_handle and Enum.get_value, boxed enums of three widths)
+                case 189: // JitKI.Types / Enums (direct internal_from_handle and Enum.get_value, boxed enums of three widths)
                 {
             try { h = M(h, JitKI.Types(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKI.Enums(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 189: // JitKIN.Run (docs/537 §9: tiny getters inlined, a null at each base, a value-type this, a hiding method, r4 and r8 forms refused)
+                case 190: // JitKIN.Run (docs/537 §9: tiny getters inlined, a null at each base, a value-type this, a hiding method, r4 and r8 forms refused)
                 {
             try { h = M(h, JitKIN.Run(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 190: // JitKI.Wide (docs/537 §10: float arithmetic, ldind and stind through refs, ldstr, ldtoken)
+                case 191: // JitKI.Wide (docs/537 §10: float arithmetic, ldind and stind through refs, ldstr, ldtoken)
                 {
             try { h = M(h, JitKI.Wide(64)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 191: // JitKI.CastS, CastI (castclass: null, match, mismatch throws)
+                case 192: // JitKI.CastS, CastI (castclass: null, match, mismatch throws)
                 {
             try { h = M(h, JitKI.CastS(null)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKI.CastS("a")); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKI.CastS(1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKI.CastI(null)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKI.CastI("a")); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 192: // JitKI.Cold (docs/537 §8: VerifyState's cold throw block through a lazy MoveNext, the frame written at the exit)
+                case 193: // JitKI.Cold (docs/537 §8: VerifyState's cold throw block through a lazy MoveNext, the frame written at the exit)
                 {
             try { h = M(h, JitKI.Cold(24)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 193: // JitKI.Vec (Vector3 constructors from three floats, a Vector3, a Vector2)
+                case 194: // JitKI.Vec (Vector3 constructors from three floats, a Vector3, a Vector2)
                 {
             try { h = M(h, JitKI.Vec(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 194: // Acc GameObject.GetComponent
+                case 195: // Acc GameObject.GetComponent
                 {
             for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.GetComponentCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 195: // Acc InteractionObjectPair.Equals
+                case 196: // Acc InteractionObjectPair.Equals
                 {
             for (int i = 0; i < 7; i++) try { h = M(h, JitAcc.IopEqualsCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 196: // Acc GameObject.GetObject
+                case 197: // Acc GameObject.GetObject
                 {
             for (int i = 0; i < 3; i++) try { h = M(h, JitAcc.GetObjectCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 197: // Acc SimClock.ElapsedTimeInMinutes
+                case 198: // Acc SimClock.ElapsedTimeInMinutes
                 {
             for (int i = 0; i < 35; i++) try { h = M(h, JitAcc.ElapsedMinutesCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 198: // Acc GameObject.get_Parent
+                case 199: // Acc GameObject.get_Parent
                 {
             for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.ParentCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 199: // Acc ScriptObject.get_ObjectId
+                case 200: // Acc ScriptObject.get_ObjectId
                 {
             for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.ObjectIdCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 200: // Acc GameObject.get_LotCurrent
+                case 201: // Acc GameObject.get_LotCurrent
                 {
             for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.LotCurrentCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 201: // Acc Household.Members.GetActorsOfType
+                case 202: // Acc Household.Members.GetActorsOfType
                 {
             for (int i = 0; i < 5; i++) try { h = M(h, JitAcc.ActorsOfTypeCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 202: // Acc RoutingComponent.get_IsRouting
+                case 203: // Acc RoutingComponent.get_IsRouting
                 {
             for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.IsRoutingCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 203: // Acc Lot.get_CommercialLotSubType
+                case 204: // Acc Lot.get_CommercialLotSubType
                 {
             for (int i = 0; i < 6; i++) try { h = M(h, JitAcc.LotSubTypeCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 204: // Acc ListSorted`1.GetEnumerator
+                case 205: // Acc ListSorted`1.GetEnumerator
                 {
             for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.ListSortedCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 205: // Acc DesireCurve.GetYFromX
+                case 206: // Acc DesireCurve.GetYFromX
                 {
             for (int i = 0; i < 12; i++) try { h = M(h, JitAcc.DesireCurveCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 206: // Acc Sim.get_SimDescription
+                case 207: // Acc Sim.get_SimDescription
                 {
             for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.SimDescriptionCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 207: // Acc Lot.get_ShouldSimulate
+                case 208: // Acc Lot.get_ShouldSimulate
                 {
             for (int i = 0; i < 4; i++) try { h = M(h, JitAcc.ShouldSimulateCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 208: // Acc SimDescription.get_Age
+                case 209: // Acc SimDescription.get_Age
                 {
             for (int i = 0; i < 5; i++) try { h = M(h, JitAcc.AgeCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 209: // Acc Corners.get_Item
+                case 210: // Acc Corners.get_Item
                 {
             for (int i = 0; i < 5; i++) try { h = M(h, JitAcc.CornersCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 210: // Acc Household.EveryHumanSimDescription
+                case 211: // Acc Household.EveryHumanSimDescription
                 {
             for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.EveryHumanCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
