@@ -524,6 +524,8 @@ static void TestMonoJit() {
     for (const auto& o : kOps) g_jtNames[o.op] = o.name, g_jtLen[o.op] = (BYTE)o.len;
     g_jitTableP = g_jtTable, g_jitOpNames = g_jtNames, g_jitOpLen = g_jtLen, g_jitMemcpy = (DWORD)(uintptr_t)JtMemcpy;
     g_jitMemset = (DWORD)(uintptr_t)JtMemset, g_jitAullshr = (DWORD)(uintptr_t)JtAullshr, g_jitIfaceOff = (DWORD)(uintptr_t)JtIfaceOff;
+    static DWORD noPending;  // nothing to sweep: the game's GC globals do not exist here
+    g_jvPending = &noPending;
     g_jitAddRoots = JtNoRoots, GcBase = (GcBaseFn)JtHeapBase;
     {   // a free cell: a link into the heap or 0; a live object's word 0 is a vtable outside it
         static DWORD vt;

@@ -1383,7 +1383,8 @@ static const DWORD JIT_VD = 32;  // verified depths (snapshot buffers per depth)
 static JitV* g_jitV;           // [JIT_VD], sim thread only
 static int g_jvLogged;
 static bool g_jvQuiet;  // first attempt of a verified call: mismatches are logged only if the retry repeats them
-static char g_jvWhat[256];
+static char g_jvWhat[320];
+static const struct JitSnap* g_jvS0;  // a mismatch's log: the entry snapshot
 typedef u8* (__cdecl* GcBaseFn)(const void*);
 static GcBaseFn GcBase = (GcBaseFn)(uintptr_t)TS3A(0x00E4DC30);
 static DWORD GcSize(const u8* base) {  // Boehm block size: HDR(base)->hb_sz in words (same lookup as GC_base TS3A(0x00E4DC30))
@@ -1398,6 +1399,24 @@ static DWORD GcSize(const u8* base) {  // Boehm block size: HDR(base)->hb_sz in 
 // frame, and past it lies callee memory that a direct internal call leaves alone and EA's frame push writes
 static DWORD JitLiveBytes(const u8* at, DWORD n, const u8* arena) { return at <= arena && arena < at + n ? (DWORD)(arena - at) : n; }
 static const u8* g_jvInv;  // the MonoInvocation being snapshotted (byref targets must lie in one of its frames' arenas)
+// finish the last collection before a snapshot, as EA's per-frame step does (0xE49F60: pending [0x11F2F94], [0x11947E4] != -1 = the
+// finish 0xE49A50 is still owed, GC_reclaim_all 0xE50380), so no dead cell of a swept-later block can enter it. Such a cell still holds
+// its vtable, JitFreeCell cannot see it, and a stale word reaches it. The pass's first allocation then sweeps it: JitKeepNew takes
+// what lands there for an old object, and the restore writes the vtable over a free-list link (docs/537 §15). [MonoThread] worker
+// allocates too: under its GC lock. Mode=2 only: the call costs one sweep's stall at the first verified call after a collection.
+static DWORD* g_jvPending = (DWORD*)(uintptr_t)TS3A(0x011F2F94);
+static void JitSweep() {
+    DWORD* const pending = g_jvPending;
+    LONG* const owed = (LONG*)(uintptr_t)TS3A(0x011947E4);
+    if (!*pending || *(const DWORD*)(uintptr_t)TS3A(0x011F30A8)) return;
+    if (g_mtLockInit) EnterCriticalSection(&g_mtLock);
+    if (*pending && !((int(__cdecl*)())(uintptr_t)TS3A(0x00E4C060))()) {  // not while a new mark runs
+        if (*owed != -1) *owed = -1, ((void(__cdecl*)())(uintptr_t)TS3A(0x00E49A50))();
+        ((int(__cdecl*)(void*, int))(uintptr_t)TS3A(0x00E50380))(NULL, 0);
+        *pending = 0;
+    }
+    if (g_mtLockInit) LeaveCriticalSection(&g_mtLock);
+}
 // a free GC cell: word 0 is the free-list link (or 0 in a cleared cell), never a vtable, which lives outside the GC heap. A stale
 // word in the graph can reach one, and the link walks the free list. Left in, the snapshot would call what a pass allocates
 // there an old object: JitKeepNew keeps no copy, and the two passes' cells differ (docs/537 §11).
@@ -1512,9 +1531,9 @@ static bool JitSameBytes(const u8* x, const u8* y, DWORD n, DWORD* at) {
             DWORD fk = 0;
             if (xa && yb) while (fk < g_jn->o[k].n / 4 && xa[fk] == yb[fk]) fk++;
             sprintf_s(g_jvWhat, "compiled %08lX interpreted %08lX; kept %d size %lu/%lu words %08lX %08lX %08lX %08lX / %08lX %08lX %08lX %08lX; "
-                      "first differing word %lu: %08lX / %08lX", a, b,
+                      "first differing word %lu: %08lX / %08lX; compiled word in entry snapshot %d, kept n %d used %lu", a, b,
                       k, k >= 0 ? g_jn->o[k].n : 0, yb ? GcSize((const u8*)yb) : 0, xa ? xa[0] : 0, xa ? xa[1] : 0, xa ? xa[2] : 0, xa ? xa[3] : 0,
-                      yb ? yb[0] : 0, yb ? yb[1] : 0, yb ? yb[2] : 0, yb ? yb[3] : 0, fk, xa && yb ? xa[fk] : 0, xa && yb ? yb[fk] : 0);
+                      yb ? yb[0] : 0, yb ? yb[1] : 0, yb ? yb[2] : 0, yb ? yb[3] : 0, fk, xa && yb ? xa[fk] : 0, xa && yb ? yb[fk] : 0, g_jvS0 && g_jvS0->Contains(a), g_jn ? g_jn->n : -1, g_jn ? g_jn->used : 0);
         }
         return false;
     }
@@ -1852,6 +1871,7 @@ static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
         if (!v.nw && !JitVAlloc(v)) { C.jitLarge++; return JitNative(r, e); }
         v.active = true, v.phase = 1, v.rm = (u8*)rm, v.meth = m, v.sp0 = r->esi, v.ebp = r->ebp;
         for (int i = 0; i < 6; i++) v.fr[i] = *(const DWORD*)(uintptr_t)(r->ebp - 0x8 - 4 * i);
+        JitSweep();
         v.s0->Clear(), v.calleeRegion = -1, v.retried = false;
         const u8* inv = (const u8*)(uintptr_t)*(const DWORD*)(uintptr_t)(r->ebp - 8);
         u8* arena = *(u8* const*)(inv + 0x10);
@@ -1884,7 +1904,7 @@ static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
             int rn = JitRetBytes(r, e->orig, (const unsigned short*)(uintptr_t)r->edi, rb);
             v.s0->Take(*v.s2);
             g_jvQuiet = !v.retried;
-            g_jn = v.nw;
+            g_jn = v.nw, g_jvS0 = v.s0;
             bool ok = true;
             DWORD at = 0;
             if (rn != v.rn || !JitSameBytes(v.r1, rb, rn, &at)) ok = false, JitVLog(v, "return value", at);

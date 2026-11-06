@@ -1481,6 +1481,21 @@ static DWORD GcSize(const u8* base) {  // Boehm block size: HDR(base)->hb_sz in 
 // frame, and past it lies callee memory that a direct internal call leaves alone and EA's frame push writes
 static DWORD JitLiveBytes(const u8* at, DWORD n, const u8* arena) { return at <= arena && arena < at + n ? (DWORD)(arena - at) : n; }
 static const u8* g_jvInv;  // the MonoInvocation being snapshotted (byref targets must lie in one of its frames' arenas)
+// finish the last collection before a snapshot, as EA's per-frame step does (0xE49F60: pending [0x11F2F94], [0x11947E4] != -1 = the
+// finish 0xE49A50 is still owed, GC_reclaim_all 0xE50380), so no dead cell of a swept-later block can enter it. Such a cell still holds
+// its vtable, JitFreeCell cannot see it, and a stale word reaches it. The pass's first allocation then sweeps it: JitKeepNew takes
+// what lands there for an old object, and the restore writes the vtable over a free-list link (docs/537 §15). The M5 worker allocates
+// too: under its GC lock.
+static void JitSweep() {
+    if (!*(const DWORD*)(uintptr_t)0x11F2F94 || *(const DWORD*)(uintptr_t)0x11F30A8) return;
+    if (mt::g_mtLockInit) EnterCriticalSection(&mt::g_mtLock);
+    if (*(const DWORD*)(uintptr_t)0x11F2F94 && !((int(__cdecl*)())(uintptr_t)0xE4C060)()) {  // not while a new mark runs
+        if (*(const LONG*)(uintptr_t)0x11947E4 != -1) *(LONG*)(uintptr_t)0x11947E4 = -1, ((void(__cdecl*)())(uintptr_t)0xE49A50)();
+        ((int(__cdecl*)(void*, int))(uintptr_t)0xE50380)(NULL, 0);
+        *(DWORD*)(uintptr_t)0x11F2F94 = 0;
+    }
+    if (mt::g_mtLockInit) LeaveCriticalSection(&mt::g_mtLock);
+}
 // a free GC cell: word 0 is the free-list link (or 0 in a cleared cell), never a vtable, which lives outside the GC heap. A stale
 // word in the graph can reach one, and the link walks the free list. Left in, the snapshot would call what a pass allocates
 // there an old object: JitKeepNew keeps no copy, and the two passes' cells differ (docs/537 §11).
@@ -1748,6 +1763,7 @@ static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
         if (!m || !m->verifyOk) { g_jvUnverified++; if (m) m->skipped++; return JitNative(r, e); }
         v.active = true, v.phase = 1, v.rm = (u8*)rm, v.meth = m, v.sp0 = r->esi, v.ebp = r->ebp;
         for (int i = 0; i < 6; i++) v.fr[i] = *(const DWORD*)(uintptr_t)(r->ebp - 0x8 - 4 * i);
+        JitSweep();
         v.s0->Clear(), v.calleeRegion = -1, v.retried = false, v.gc0 = *(const DWORD*)(uintptr_t)0x11F2F90;
         const u8* inv = (const u8*)(uintptr_t)*(const DWORD*)(uintptr_t)(r->ebp - 8);
         u8* arena = *(u8* const*)(inv + 0x10);

@@ -696,6 +696,12 @@ function bclCases(): Case[] {
                 foreach (int x in l) h = M(h, x);
                 ${T('ModifyList(l)')}
             }` },
+    { name: 'List growth: size, version, capacity, elements (int, ulong, ObjectGuid, string, object)', body: `h = ListGrowth(h, new int[] { 1, -2, 3 });
+            h = ListGrowth(h, new ulong[] { 1UL, 0x100000001UL, ulong.MaxValue });
+            h = ListGrowth(h, new ObjectGuid[] { new ObjectGuid(5UL), new ObjectGuid(0x700000005UL), ObjectGuid.InvalidObjectGuid });
+            h = ListGrowth(h, new string[] { "a", null, "bc" });
+            h = ListGrowth(h, new object[] { null, "s", 5 });` },
+    { name: 'List growth into dead cells', body: `for (int r = 0; r < 40; r++) h = ListGrowDead(h, r);` },
     { name: 'Array.Resize / Array.IndexOf (null, negative size, missing, null elements)', body: `int[] sz = new int[] { -1, 0, 1, 2, 5, 64, 65 };
             for (int s = 0; s < sz.Length; s++)
             {
@@ -902,6 +908,61 @@ ${KC5.replace(/^\n|\n$/g, '')}
         static int ModifyWhileEnumerating<T>(Dictionary<T, int> d) { foreach (KeyValuePair<T, int> kv in d) d[kv.Key] = 0; if (d.Count > 0) foreach (T k in d.Keys) d.Remove(k); return d.Count; }
         static int NullKey(Dictionary<string, int> d) { d[null] = 1; return d.Count; }
         static int ModifyList(List<int> l) { foreach (int x in l) if (x > 3) l.Add(x); return l.Count; }
+        // List state that a growth must keep: size, version, capacity, elements (the array object itself is not compared)
+        static int ListState<T>(int h, List<T> l)
+        {
+            h = M(h, l.Count); h = M(h, l.Capacity);
+            h = M(h, (int)typeof(List<T>).GetField("_version", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(l));
+            foreach (T x in l) h = M(h, x == null ? 7 : x.GetHashCode());
+            return h;
+        }
+        // docs/537 §15: a word in the list's graph names the dead, not yet swept arrays of the size the growth asks for. The verifier
+        // takes them for objects, and the growth's allocation sweeps them and gets one. Addresses stay xored over the collection (under
+        // verify an int[] is scanned, a plain address would keep them alive), and every earlier call's cells stay listed: which block
+        // the sweep takes first is not known.
+        static int[] s_dead = new int[600];
+        static int s_deadN;
+        static int ArrayBase(int[] a)
+        {
+            System.Runtime.InteropServices.GCHandle g = System.Runtime.InteropServices.GCHandle.Alloc(a, System.Runtime.InteropServices.GCHandleType.Pinned);
+            int p = (int)g.AddrOfPinnedObject() - 0x10; g.Free();
+            return p;
+        }
+        static int ListGrowDead(int h, int fill)
+        {
+            const int N = 60, X = 0x55555554;
+            int[][] keep = new int[N][];  // a live cell in every block: Boehm frees an all-dead block at once, only a mixed block waits for the sweep
+            for (int i = 0; i < N; i++)
+            {
+                keep[i] = new int[N * 2];
+                s_dead[s_deadN++ % s_dead.Length] = ArrayBase(new int[N * 2]) ^ X;
+            }
+            GC.Collect();
+            int[] idx = new int[s_dead.Length];
+            for (int i = 0; i < idx.Length; i++) idx[i] = s_dead[i] ^ X;
+            for (int i = 0; i < fill; i++) s_dead[s_deadN++ % s_dead.Length] = ArrayBase(new int[N * 2]) ^ X;  // drain the swept cells: the growth must be the allocation that sweeps
+            List<int> l = new List<int>(N);
+            l.Add(ArrayBase(idx));
+            for (int i = 1; i < N; i++) l.Add(i);
+            l.Add(-1);
+            s_dead[s_deadN++ % s_dead.Length] = ArrayBase((int[])typeof(List<int>).GetField("_items", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(l)) ^ X;
+            h = M(h, l.Count); h = M(h, l.Capacity); h = M(h, l[N - 1]); h = M(h, l[N]); h = M(h, keep[N - 1].Length);
+            return h;
+        }
+        // every way into GrowIfNeeded: new list (EmptyArray -> 4), doubling, a capacity argument, AddRange past double, Insert
+        static int ListGrowth<T>(int h, T[] v)
+        {
+            for (int c = 0; c < 3; c++)
+            {
+                List<T> l = c == 0 ? new List<T>() : new List<T>(c * 3 - 2); h = ListState(h, l);
+                for (int i = 0; i < 70; i++) { l.Add(v[i % v.Length]); h = M(h, l.Capacity); }
+                h = ListState(h, l);
+                l.AddRange(new List<T>(v)); l.AddRange(l.ToArray()); h = ListState(h, l);
+                l.Insert(1, v[0]); h = ListState(h, l);
+                l.Capacity = l.Count; l.Add(v[1]); h = ListState(h, l);
+            }
+            return h;
+        }
         static int ResizeI(ref int[] a, int n) { Array.Resize(ref a, n); return a.Length; }
         static int ResizeS(ref string[] a, int n) { Array.Resize(ref a, n); return a.Length; }
 

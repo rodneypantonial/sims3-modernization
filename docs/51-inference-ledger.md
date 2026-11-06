@@ -5947,7 +5947,7 @@ Supersedes §431's I-431-3 and I-431-4: `unseenrefresh` was dropped for D1 (Rodn
 | I-436-9 | 537 §10 | S5 templates match EA on game code | docs/221 spec, disassembly of `ldstr`, `ldtoken`, `castclass`, corpus 209, selftest | `jit-verify` `*-jit-all` | jitMismatch 0, `jitWide` row read | a mismatch | verified on the host, inferred for the game |
 | I-436-10 | 537 §10 | `fisttp` equals EA's chop and `_ftol2` | 600 M inputs against a truncating `fistp`; `_ftol2` not called directly | corpus `ConvI8R8`, `ConvU8R8` | 0 differ | a differing value | measured on one CPU |
 | I-436-11 | 537 §10 | `[0x1234374]` is set in the game | docs/221; it reads 0 in the host, so `conv.i4.r8` exits there | `jit-verify` log, a count of `conv.i4.r8` exits | no exit | exits: the template stays unused, nothing breaks | inferred |
-| I-436-12 | 537 §11 | The `GrowIfNeeded` `kept -1` line (compiled word not in the snapshot) has another cause | 1 line, 1 of 20 runs before the fix | same loop, longer | - | repeats with the fix | open: 0 of 44 with the fix |
+| I-436-12 | 537 §11 | The `GrowIfNeeded` `kept -1` line (compiled word not in the snapshot) has another cause | 1 line, 1 of 20 runs before the fix | same loop, longer | - | repeats with the fix | open: 0 of 44 with the fix; game's line I-441-1 |
 
 ## 430. MintFuse sub-run fusion port (2026-11-06, docs/139 §4.4, §4.6; static + monohost, not run in game)
 
@@ -6025,3 +6025,11 @@ Same columns as §3. Sources: capstone over the Steam 1.67 `TS3W.exe` and `tools
 | I-247-18 | 247 §11.10 | A pending wildflower is never in a save: the flag is set, then EA sleeps before the snapshot, and our task wakes first | decompiled `OptionsModel.SaveGameSynchronous` `Sleep(0)`, `GameStates` `Sleep(0)` before `SaveTravel`; once-per-pass from docs/04 TaskObjects | `bp-wildflower-save-abort` | `wildflower_saveaborts` >= 1 or no pending fire at the save, no out-of-world flower after | an uncollected flower out of world after the save | **inferred** (order verified) |
 | I-247-19 | 247 §11.10 | The task path gives the same flower results as the alarm | `WildflowerModel`, loop compared with `PlaceObjectOnLot` | `bp-wildflower-verify` | `wildflower_placed` / `fires` as docs/110 §12, no Wildflower alarm >= 100 ms | a stall >= 250 ms from the alarm, or no flower placed | **inferred** |
 | I-247-20 | 247 §11.10 | `KdA10ForeignMs=1000` keeps natural boat replans from failing on the cap | 382 ms worst sync x 1.85 on-arm wall ~710 ms, one job at 671 ms | `ip-foreign-natural-correct` | no `capped (KindDeadlines)` boat line, no failed route in a boat | a capped or failed replan under 1000 ms | **inferred** |
+
+## 441. `List.GrowIfNeeded` verify mismatch: dead cells in the snapshot (2026-11-06, docs/537 §15; host, no game run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-441-1 | 537 §15 | The game's `GrowIfNeeded` `kept -1` line is a dead, unswept cell in the entry snapshot, and `JitSweep` ends it | host repro of the mechanism (new array in a snapshot cell, vtable over a link, fault at `0xE4C223`); the game's line has no snapshot field | `jit-verify` BP / IP / SV on `mono1106d` (`logForbid`) | no `jit verify MISMATCH`, `jitVerified` > 100,000 | a mismatch with `compiled word in entry snapshot 0`: another cause | **inferred** |
+| I-441-2 | 537 §15 | The sweep at a snapshot, with the finish it owes, is safe in the game as it is at EA's per-frame step, nested under managed code | disassembled `0xE49F60`; host 14 runs clean; not read: every caller's assumptions in `0xE49A50` | same jobs + `bp-jit-autshadow-r` (`GcLock=1`) | no crash, no GC fault | a fault under `0xE49A50` or `0xE50380` | **inferred** |
+| I-441-3 | 537 §15 | The host's `M1.3` `.cctor` faults are not only the free-list damage | 2 of 6 before the fix, 1 of 15 with it, same stack | stress loop with the fault's name logged | cause named | - | open |

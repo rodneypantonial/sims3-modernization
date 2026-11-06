@@ -175,7 +175,7 @@ It is the verifier, not compiled code: the bench checksum and the corpus stay ri
 
 [measured, host] No other check failed in these 64 runs (`GM4-sweep` ignored, it fails in every run).
 
-**Not explained.** 1 of the 13 lines is `kept -1` on `List.GrowIfNeeded` with a compiled word that is not in the snapshot: a new 512-byte array got no kept copy for another reason, 1 run in 20 before the fix, 0 in 44 after. 1 host run without the fix faulted in the `M1.3` `.cctor` sweep (21 faults, `strnlen` on a bad name, then a jump into data); not seen again in 64 runs, of which 20 without the fix. A restore writing an old link into a cell allocated since could do it [inferred]. The `Single[]` word of I-430-8 did not repeat: 0 of 64 here, no fusion arm run with the fix. F4's `tools/monohost-stress.ts` reads the log when monohost's launcher exits, while its child still runs, so a run's count can come from a partial log or the file can be busy; these loops waited for the child.
+**Not explained** (later: the game's `List.GrowIfNeeded` line and a sweep fix, §15). 1 of the 13 lines is `kept -1` on `List.GrowIfNeeded` with a compiled word that is not in the snapshot: a new 512-byte array got no kept copy for another reason, 1 run in 20 before the fix, 0 in 44 after. 1 host run without the fix faulted in the `M1.3` `.cctor` sweep (21 faults, `strnlen` on a bad name, then a jump into data); not seen again in 64 runs, of which 20 without the fix. A restore writing an old link into a cell allocated since could do it [inferred]. The `Single[]` word of I-430-8 did not repeat: 0 of 64 here, no fusion arm run with the fix. F4's `tools/monohost-stress.ts` reads the log when monohost's launcher exits, while its child still runs, so a run's count can come from a partial log or the file can be busy; these loops waited for the child.
 
 `C5`'s `JitLiveBytes` does not fix this shape: it limits the bytes compared in a region that holds the arena, and the `kept -1` regions are `Slot[]` objects. It can only explain the `Array.Resize` line, region 3 of 2048 bytes with no class: F4's branch has no `JitLiveBytes`.
 
@@ -244,3 +244,27 @@ The premise holds in the log: every arm line prints windows whose state was not 
 | new agent, run 2 | 1,338,250 | 64 | 0 | 0 | 887, 608 | PASS |
 
 [measured] The new agent's samples match the old ones: depth 14.0 against 14.8, the same top methods, 876 against 872 sim stacks, 0 sim samples lost. The hang came once in 2 Trap=1 sampler jobs on the old agent, too rare for 2 clean runs to prove the fix on their own: the dump shows the mechanism, the runs show the new windows work.
+
+## 15. `List.GrowIfNeeded` `kept -1` in the game: dead cells in the snapshot (2026-11-06, ts3native 0.36.178, asi `mono1106d`)
+
+`jit-verify` on mono1106c: `bp`, both `ip` and `sv` jobs each log one `jit verify MISMATCH List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4 ... kept -1 size 0/48`, at the same log line during the load. Region 3 is `this`, +4 is `_items`. The interpreted word is a fresh length-4 array (capacity 0 to 4), the compiled word 48 bytes above it, so both passes allocated. The method then runs interpreted for the session. `bp-jit-verify` still read PASS: the load falls before the job's `/native` before snapshot, and no job had a rule on the log.
+
+**Verdict: the verifier, not the compiled code.**
+
+- **Compiled growth is right [verified: host].** New corpus case `List growth: size, version, capacity, elements` (`int`, `ulong`, `ObjectGuid`, `string`, `object`; new list, doubling, capacity argument, `AddRange`, `Insert`, `Capacity =`; `_version` read by reflection): 211 cases, 0 differ, per-call mismatch 0. The hash leaves the array's identity out.
+- **Cause [verified: host, logged, then reproduced to a fault].** `JitFreeCell` (§11) sees only swept cells. A dead cell of a block not yet swept still holds its vtable, so a stale word brings it into the entry snapshot as an object. The pass's first allocation sweeps the block: the new array lands in a cell `s0` holds, `JitKeepNew` takes it for an old object and keeps no copy, which is `kept -1`. Other cells of that block are now on the free list, and `Restore` writes their old vtables over the links. The next allocation from that list pops the vtable's address.
+- **Repro.** Case `List growth into dead cells`: a stale word names dead 512-byte arrays of mixed blocks (an all-dead block is freed at once and never reaches this), and the case drains the swept cells so that the growth is the allocation that sweeps. Run it alone (`MONOHOST_JITCORPUS_FROM=139 MONOHOST_JITCORPUS_TO=139`): the corpus's per-method verify cap (2048) is used up before case 139 in a full run.
+- **The game's own line is [inferred] to be this.** The host logged the new array in a snapshot cell 11 times and the vtable-over-link state, then faulted at `0xE4C223` (`GC_ea_alloc_unmark`) with a null block header, so it never reached a `kept -1` line. The game's line does not say whether the word was in the snapshot; `mono1106d` prints `compiled word in entry snapshot`. The game is more exposed than the host: its sweep is spread over frames (docs/13 Q3), and the load allocates hard between them.
+
+Ruled out: the kept set filling (host peak 149 KB of 1 MB, 0 dropped), a free cell (§11), a method that did not grow (the two addresses are one size class apart, as two allocations are).
+
+**Fix.** `JitSweep` before each snapshot, host and game. It does what EA's per-frame step does at `0xE49F60`, disassembled: if a sweep is pending (`[0x11F2F94]`), run the owed finish `0xE49A50` when `[0x11947E4]` != -1, `GC_reclaim_all(NULL, 0)` `0xE50380`, clear the flag. It stands off while a mark runs or GC is disabled (`[0x11F30A8]`), and takes the `[MonoThread]` lock when one exists: the first try, without the lock, crashed in the host's M5 test with the worker allocating. `[MonoJit] Mode=2` only; a stall at the first verified call after a collection, nothing in a shipped mode. No semantic compare and no allow entry: the words now match, and an allow rule would have hidden the free-list damage.
+
+| Host, `MONOHOST_JIT=verify` | Repro case alone | Stress `--arms jit --bench 1`, 3 workers |
+|---|---|---|
+| Before the fix | fault at `0xE4C223` in the compiled arm | 6 runs, 0 mismatches, 2 with the `M1.3` `.cctor` faults |
+| With the fix | 2 runs: 2640 verified, 0 differ, 0 mismatches | 12 runs, 0 mismatches, 0 `M1.3` faults |
+
+[measured] One stress run with the fix failed `AS-G-A2` (main passes 198), the timing bound of docs/139 under 3 workers. `GM4-sweep` fails in every run, as in §11. **Not solved:** the `M1.3` faults of §11. They came in 2 of 6 runs before the fix and in 1 of 15 with it (the 12 stress runs, 3 single runs), so the free-list damage is not their whole cause. Both logs show the same stack: `strnlen` on a bad name under `0xE6F8C1`.
+
+**Queue.** All 8 `jit-verify.json` jobs get `logForbid {"jit verify MISMATCH": 0}`, with no allow entry. A `jitMismatch` delta rule misses a load-time mismatch, the four lazy rows' rule included. Running the queue on mono1106c fails at the first job until it is repointed. `mono1106d` is registered, in no queue yet; fixes package stays `mono1106c`.
