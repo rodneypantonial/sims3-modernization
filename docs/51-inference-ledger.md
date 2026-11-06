@@ -5963,3 +5963,14 @@ Same columns as §3. Sources: capstone over the Steam 1.67 `TS3W.exe` and `tools
 | I-430-6 | 139 §4.5 | Fusion's gain overlaps compiled bodies after S1 | two-load A/B with S1 on | BP 10 min x 2 | less gain than without S1 | - | **inferred** |
 | I-430-7 | 139 §4.4 | The `jit verify MISMATCH` lines with `kept -1` are the verifier losing a new object, not a wrong compiled value, and fusion does not raise their rate | why `JitKeepNew` has no copy of that object; more `jit` / `subjit` runs | `tools/monohost-stress.ts --arms jit,subjit --bench 300` | same rate on both arms | a kept object with different words, or a checksum difference | **inferred**: shape also without fusion (1 of 4 runs against 4 of 4), case checksums equal; the rate is open |
 | I-430-8 | 139 §4.4 | The one `Single[]` word mismatch under `GetTypeFromHandle` (fusion arm, 3 parallel runs) is a race in the host, not fusion | repeat with the region's writer logged | same tool | not repeated with one worker | repeats with fusion only | **open**, unexplained, 1 occurrence |
+
+## 439. Unseen boat trips (docs/248, 2026-11-06)
+
+| Id | Doc | Claim | Test | Tool | Expected | Disproved by | Status |
+|---|---|---|---|---|---|---|---|
+| I-439-1 | 248 | Routes that take a boat have `EnablePlanningAsBoat` set at plan time (default for child or older in `SimRoutingComponent`, read) | `candidates` on IP natural | verify-shortcut-boat.json | `candidates` > 0 | `candidates` 0 with boats on the water | **inferred** |
+| I-439-2 | 248 | Flood colours put IP islands in another component with a known colour | same run | `rj_unknown` vs `candidates` | `candidates` >> `rj_unknown` | `rj_unknown` dominates | **inferred** |
+| I-439-3 | 248 | `PlaceSimAtEntrance` works for a Sim arriving on foot | repro ip-unseen-boat-loop, Linda Scott home | unseen_water_watch, sims_activity | `houseboat` > 0, Sim on deck, goes on | Sim in the water or stuck | **inferred** |
+| I-439-4 | 248 | Clearing the cut mark across the wait leaves the plan after it marked and cuttable | unseenfbplan cuts in the on arm | gate2 route bars | R1-R6 pass | plans uncut or mark stuck | **inferred** |
+| I-439-5 | 248 | Skipping the taxi loses nothing (no game logic depends on a boat trip of a townie) | verify run | verify-shortcut.ts | 0 stuck among moved | stuck or lost Sim | **inferred** |
+| I-439-6 | 248 | `UfPre`, `UfPlanBody`, `UfPlan` IL unchanged, `PlanBackoff` not on a D hold stack | source read and `git diff` | tools/swap-stack-audit.ts | no diff, audit passes | - | **verified** |

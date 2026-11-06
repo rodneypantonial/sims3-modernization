@@ -369,6 +369,36 @@ namespace Ts3Fixes
         }
     }
 
+    // docs/248 unseen boat shortcut (UnseenBoat.cs, switch unseenboat): pure rules, offline-tested
+    // docs/248 unseen boat trips: what a trip is, from the route and its goal
+    public static class UbCore
+    {
+        public const float kMinTripM = 40f;
+        public const int kExact = 0, kTransport = 1, kHouseboat = 2;
+        // UfWhy answer of a Sim in a boat: 0, or kHeld (the boat is a Vehicle), which UfWhyBody returns only after every camera test passed
+        public static bool Unseen(int why) { return why == UnseenFallbackCore.kSeen || why == UnseenFallbackCore.kHeld; }
+        public static bool FarEnough(float distM) { return distM >= kMinTripM; }
+
+        // colours: UfSameComponent, -1 = another land component, the only proof that the water must be crossed. Unknown stays exact
+        public static int Trip(bool houseboatGoal, int colours, bool sameLot)
+        {
+            if (sameLot) return kExact;
+            if (houseboatGoal) return kHouseboat;
+            return colours < 0 ? kTransport : kExact;
+        }
+
+        // the finish deny list, plus interactions whose point is the water itself
+        static readonly string[] kDenyWater = { "Boat", "Waterski", "Surf", "Sail", "Fish", "Scuba" };
+        public static bool Denied(string fullTypeName)
+        {
+            if (UfFinishCore.Denied(fullTypeName)) return true;
+            foreach (string k in kDenyWater) if (fullTypeName.Contains(k)) return true;
+            return false;
+        }
+
+        public static float HoldMinutes(float distM) { return UfPreCore.TravelMinutes(distM, true); }
+    }
+
     // docs/202 §2/§3.2 per-Sim limits. Ticks are Environment.TickCount (ms, wraps; NoStartCore.Within handles that).
     //   NoRetry: a cut plan of this Sim to the same 1 m cell inside kNoRetryMs answers with the recorded result, no search.
     //   MayMark: a Sim cut kMaxCuts times inside kWindowMs is not marked again until the window ends (its plans run uncut,
