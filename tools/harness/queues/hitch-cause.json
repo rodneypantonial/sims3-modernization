@@ -52,7 +52,7 @@
           "counter": "fixes:alarmtime_timed",
           "op": ">",
           "value": 0,
-          "why": "no alarm timed: HcQueueHook not on the path, or alarmtime off"
+          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
         }
       ],
       "minCounters": 912,
@@ -110,7 +110,7 @@
           "counter": "fixes:alarmtime_timed",
           "op": ">",
           "value": 0,
-          "why": "no alarm timed: HcQueueHook not on the path, or alarmtime off"
+          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
         },
         {
           "afterSec": 420,
@@ -177,7 +177,7 @@
           "counter": "fixes:alarmtime_timed",
           "op": ">",
           "value": 0,
-          "why": "no alarm timed: HcQueueHook not on the path, or alarmtime off"
+          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
         }
       ],
       "minCounters": 912,
@@ -305,7 +305,7 @@
           "counter": "fixes:alarmtime_timed",
           "op": ">",
           "value": 0,
-          "why": "no alarm timed: HcQueueHook not on the path, or alarmtime off"
+          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
         },
         {
           "afterSec": 420,
@@ -371,7 +371,7 @@
           "counter": "fixes:alarmtime_timed",
           "op": ">",
           "value": 0,
-          "why": "no alarm timed: HcQueueHook not on the path, or alarmtime off"
+          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
         },
         {
           "afterSec": 420,
@@ -437,7 +437,7 @@
           "counter": "fixes:alarmtime_timed",
           "op": ">",
           "value": 0,
-          "why": "no alarm timed: HcQueueHook not on the path, or alarmtime off"
+          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
         },
         {
           "afterSec": 420,
@@ -503,7 +503,7 @@
           "counter": "fixes:alarmtime_timed",
           "op": ">",
           "value": 0,
-          "why": "no alarm timed: HcQueueHook not on the path, or alarmtime off"
+          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
         },
         {
           "afterSec": 420,

@@ -2796,6 +2796,7 @@ for (const [n, j] of jobs.entries()) {
       // shadowCheck false: a vanilla arm that keeps the autshadow switch for its counters but never posts (golive-unseen g8-off)
       if (j.shadowCheck !== false) for (const f of shadowFails(rowIni(j), j.run.profile?.fixesOn, c0, c1, row.fixesApplied, row.fixActivity?.counters)) { row.verdict.push(`FAIL: ${f}`); row.selfCheckFail ||= f; }
     }
+    row.fixesApplied ??= fixesApplied(fx0?.p?.applied);  // bp-hitch-cause 2026-11-06: tuned and refused-patch lines live only in AppDomain data, a job stopped early left no trace
     row.counters ={ before: pickCounters(c0, sections), after: pickCounters(c1, sections) };
     // every counter, before and after, beside the row: the row keeps only the sections of the job's ini (COUNTERS), so a
     // module without an entry there lost its counters on a run without an A/B (2026-11-03)

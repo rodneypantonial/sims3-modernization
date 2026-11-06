@@ -19,8 +19,10 @@ namespace Ts3Fixes
     // has none of these swaps. Runtime switches, all off: alarmtime, boatreplanlog, owresettime.
     //
     // alarmtime: which alarm or lot update made a long Lot.Simulate pass. AlarmManager.Simulate reaches a yield (an inline alarm
-    // may sleep, docs/141), so it is not swapped: its leaf Sims3.Collections.PriorityQueue.RemoveAt(0), which it calls just
-    // before each callback, stamps the alarm, and the next stamp closes the one before. The rest of the pass is stamped by the
+    // may sleep, docs/141), so it is not swapped: its leaf AlarmManager.Timer.get_YieldRequired, which it reads once just before
+    // each callback, stamps the alarm, and the next stamp closes the one before. Not PriorityQueue.RemoveAt: bp-hitch-cause timed 0, it is
+    // an EA binder body (docs/130 D17, docs/220), and the void hook did not match its object return (a header swap hands callers the hook's signature).
+    // AlarmWillYield-marked alarms run in an AlarmOneShot task: only their dispatch is timed here. The rest of the pass is stamped by the
     // leaves Lot.UpdateDoorPrivacy and Lot.UpdateDetailPriority (neither yields, swap-stack-audit). After them come the display
     // level and UpdateReactions, which yields: no stamp there, so rest<= is the time to the next stamp of any lot, an upper bound
     // that can hold other tasks' runs.
@@ -44,7 +46,7 @@ namespace Ts3Fixes
         const uint kHcMinUs = 20000, kHcRestMinUs = 100000;
         const int kHcLinesPerMin = 120;
         static Type sHcTimer;
-        static FieldInfo sHcCallBack;
+        static FieldInfo sHcCallBack, sHcDue;
         static bool sHcOwTried;
         static int sHcMinute = -1, sHcInMinute;
 
@@ -54,10 +56,11 @@ namespace Ts3Fixes
             if (!Instantiator.kHitchCauseHooks) return;
             sHcTimer = typeof(AlarmManager).GetNestedType("Timer", BindingFlags.NonPublic);
             sHcCallBack = sHcTimer != null ? sHcTimer.GetField("CallBack") : null;
-            bool ok = sHcCallBack != null
-                && Patch(typeof(Sims3.Collections.PriorityQueue), "RemoveAt", new Type[] { typeof(int) }, typeof(HcQueueHook), "RemoveAtHook", "RemoveAtOrig")
-                && Patch(typeof(Lot), "UpdateDoorPrivacy", Type.EmptyTypes, typeof(HcLotHook), "DoorHook", "DoorOrig")
-                && Patch(typeof(Lot), "UpdateDetailPriority", Type.EmptyTypes, typeof(HcLotHook), "DetailHook", "DetailOrig");
+            sHcDue = sHcTimer != null ? sHcTimer.GetField("AlarmDateAndTime") : null;
+            // each on its own: one refused target must not take the others with it, Patch logs which one
+            bool ok = sHcCallBack != null && sHcDue != null && Patch(sHcTimer, "get_YieldRequired", Type.EmptyTypes, typeof(HcTimerHook), "YieldHook", "YieldOrig");
+            ok &= Patch(typeof(Lot), "UpdateDoorPrivacy", Type.EmptyTypes, typeof(HcLotHook), "DoorHook", "DoorOrig");
+            ok &= Patch(typeof(Lot), "UpdateDetailPriority", Type.EmptyTypes, typeof(HcLotHook), "DetailHook", "DetailOrig");
             // here, before the first world load compiles it
             ok &= Patch(typeof(Sims3.Gameplay.GlobalFunctions), "CreateObjectWithOverrides", new Type[] { typeof(string), typeof(ProductVersion), typeof(Vector3), typeof(int), typeof(Vector3), typeof(System.Collections.Hashtable), typeof(Simulator.ObjectInitParameters) }, typeof(HcInstHook), "CowHook", "CowOrig");
             TunedLog("kHitchCauseHooks", ok, "alarm and lot pass stamps");
@@ -158,20 +161,19 @@ namespace Ts3Fixes
             sHcPhase = 0; sHcPassN = 0; sHcPassUs = sHcTopUs = sHcDoorUs = sHcDetailUs = 0; sHcTopCb = null; sHcLot = null;
         }
 
-        // the queue's head just before Simulate removes it: a due alarm, or a cleared one (its ms are ~0)
-        static void HcAlarmDue(Sims3.Collections.PriorityQueue q)
+        // t: a timer Simulate is about to call back. The reset paths read the same getter on timers not due yet: skipped.
+        // shortcut: a timer due in this same pass and removed by a reset during a callback opens a false stamp, rare, split by owner only if it shows.
+        static void HcAlarmDue(object t)
         {
             try
             {
-                if (q.Count == 0) return;
-                object t = q[0];
-                if (t == null || t.GetType() != sHcTimer) return;
+                if (((DateAndTime)sHcDue.GetValue(t)).CompareTo(SimClock.CurrentTime()) >= 0) return;
                 ObjectGuid task = Simulator.CurrentTask;
                 uint now = SrcNowUs();
                 HcClose(now, sHcOpen && sHcTask != task);
                 if (sHcPhase == 2) HcPassFlush(now);
                 sHcPhase = 1;
-                sHcCb = (Delegate)sHcCallBack.GetValue(t); // now: InternalRemoveAlarm clears it before the callback
+                sHcCb = (Delegate)sHcCallBack.GetValue(t); // now: InternalRemoveAlarm clears it right after, before the callback
                 sHcTask = task;
                 sHcOpen = true;
                 sHcT0 = SrcNowUs();
@@ -193,14 +195,15 @@ namespace Ts3Fixes
             return SrcNowUs();
         }
 
-        public class HcQueueHook
+        // same signature as the target: a header swap hands callers the hook's
+        public class HcTimerHook
         {
-            public void RemoveAtHook(int index)
+            public bool YieldHook()
             {
-                if (index == 0 && ShortcutOn("alarmtime")) HcAlarmDue((Sims3.Collections.PriorityQueue)(object)this);
-                RemoveAtOrig(index);
+                if (ShortcutOn("alarmtime")) HcAlarmDue(this);
+                return YieldOrig();
             }
-            public void RemoveAtOrig(int index) { }
+            public bool YieldOrig() { return false; } // receives Timer.get_YieldRequired's original header
         }
 
         public class HcLotHook
