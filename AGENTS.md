@@ -9,6 +9,7 @@ For AI coding agents (Claude Code, Codex, Copilot and others) working on this re
 3. The doc for the area you touch (`docs/04-re-findings.md` for findings, `docs/15-native-patches.md` for ts3native, `mods/ts3fixes/README.md` for the player mod, `docs/TESTING.md` before any game run, `docs/BUILD.md` before building).
 
 ## Rules
+$L
 
 - **No EA files in git, ever:** no game binaries or packages, no extracted DLLs, no decompiled C# or native decompiles, no saves, dumps, traces or captures. Keep them in `game-copy/` or `probe-out/` (git-ignored). Quote at most an address, a method name or a few instructions needed to explain a finding, in your own words.
 - **No personal data:** no user names in paths (`C:\Users\<name>`), machine names or emails in commits, docs or logs. Use placeholders: `<SteamLibrary>`, `<Documents>`, `<repo>`.
