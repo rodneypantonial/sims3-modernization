@@ -1,15 +1,15 @@
 {
-  "note": "Unseen boat trips (docs/248), NOT RUN. Pair: game-copy/ts3fixes.package.boattp (branch feature/unseen-boat-teleport) on game-copy/ts3native.asi.mono1106 (no native change), ts3agent from the same branch (it lists the switch and counters). Verify rule (memory shortcut-verification): a short correctness run with enough tries, no timing A/B; the two --ab jobs exist only for the docs/246 route bars. Pass: no crash, unseenboat_shortcuts >= 5, 0 stranded or stuck Sims among the moved ones (verify-shortcut.ts --name unseenboat), 0 watchdog lines, unseenboat_seen / _unseen show the real share of boat replans, on both arms (docs/247 held 89-99% of locomotion updates, not of these). IP only: boats are an IP load, and the save has no Sims on a boat at start. routingFailFast stays off here: the off arm has marked plans >= 300 ms on IP, R5 covers it.",
+  "note": "Unseen boat trips (docs/248), NOT RUN. Pair: game-copy/ts3fixes.package.boattp2 (branch feature/unseen-boat-teleport) on game-copy/ts3native.asi.mono1106 (no native change), ts3agent from the same branch (it lists the switch and counters). Verify rule (memory shortcut-verification): a short correctness run with enough tries, no timing A/B; the two --ab jobs exist only for the docs/246 route bars. Pass: no crash, unseenboat_shortcuts >= 5, 0 stranded or stuck Sims among the moved ones (verify-shortcut.ts --name unseenboat), 0 watchdog lines, unseenboat_seen / _unseen show the real share of boat replans, on both arms (docs/247 held 89-99% of locomotion updates, not of these). IP only: boats are an IP load, and the save has no Sims on a boat at start. routingFailFast stays off here: the off arm has marked plans >= 300 ms on IP, R5 covers it.",
   "smoke": {
     "id": "ip-uboat-smoke",
     "asi": "game-copy/ts3native.asi.mono1106",
-    "fixesPackage": "game-copy/ts3fixes.package.boattp",
+    "fixesPackage": "game-copy/ts3fixes.package.boattp2",
     "releaseDefaults": true,
     "minCounters": 159,
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "pinReason": "docs/248: boattp package on the mono1106 asi: no native change (2026-11-06)",
+    "pinReason": "docs/248: boattp2 package on the mono1106 asi: no native change (2026-11-06)",
     "save": "Baseline-IP-Spring",
     "ini": {
       "UnseenGhost.Enabled": 1,
@@ -43,13 +43,13 @@
     {
       "id": "ip-uboat-verify",
       "asi": "game-copy/ts3native.asi.mono1106",
-      "fixesPackage": "game-copy/ts3fixes.package.boattp",
+      "fixesPackage": "game-copy/ts3fixes.package.boattp2",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/248: boattp package on the mono1106 asi: no native change (2026-11-06)",
+      "pinReason": "docs/248: boattp2 package on the mono1106 asi: no native change (2026-11-06)",
       "save": "Baseline-IP-Spring",
       "ini": {
         "UnseenGhost.Enabled": 1,
@@ -82,13 +82,13 @@
     {
       "id": "ip-uboat-ab",
       "asi": "game-copy/ts3native.asi.mono1106",
-      "fixesPackage": "game-copy/ts3fixes.package.boattp",
+      "fixesPackage": "game-copy/ts3fixes.package.boattp2",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/248: boattp package on the mono1106 asi: no native change (2026-11-06)",
+      "pinReason": "docs/248: boattp2 package on the mono1106 asi: no native change (2026-11-06)",
       "save": "Baseline-IP-Spring",
       "ini": {
         "UnseenGhost.Enabled": 1,
@@ -120,13 +120,13 @@
     {
       "id": "ip-uboat-ab-onfirst",
       "asi": "game-copy/ts3native.asi.mono1106",
-      "fixesPackage": "game-copy/ts3fixes.package.boattp",
+      "fixesPackage": "game-copy/ts3fixes.package.boattp2",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/248: boattp package on the mono1106 asi: no native change (2026-11-06)",
+      "pinReason": "docs/248: boattp2 package on the mono1106 asi: no native change (2026-11-06)",
       "save": "Baseline-IP-Spring",
       "ini": {
         "UnseenGhost.Enabled": 1,
@@ -159,13 +159,13 @@
     {
       "id": "ip-uboat-repro",
       "asi": "game-copy/ts3native.asi.mono1106",
-      "fixesPackage": "game-copy/ts3fixes.package.boattp",
+      "fixesPackage": "game-copy/ts3fixes.package.boattp2",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/248: boattp package on the mono1106 asi: no native change (2026-11-06)",
+      "pinReason": "docs/248: boattp2 package on the mono1106 asi: no native change (2026-11-06)",
       "save": "Baseline-IP-Spring",
       "ini": {
         "UnseenGhost.Enabled": 1,
