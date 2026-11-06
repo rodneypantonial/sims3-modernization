@@ -54827,5 +54827,66 @@
       }
     ],
     "expect": "off arm: [AutShadow] off (fixes off: autshadow (verified), autshadow counters 0) and the game unaffected; on arm: autshadow_content_modules >= 1 and [AutShadow] still on at the end"
+  },
+  {
+    "id": "jit-reader-trap",
+    "bug": "docs/223 §8 risk 1: a frame reader the census missed sees a lazy chain",
+    "fix": "measuring only: [MonoJit] Trap (docs/537 §3), the gate of Direct=1",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static + selftest only, 2026-11-06): never run. Player flow: live mode, normal play at speed, two saves with Sims mid-interaction (frame save, yield paths), speed changes. Needs the job ini MonoJit.Direct=1, MonoJit.Trap=1 (jit-reader-trap.json). Proof: jitTrapWindows rises, jitTrapUnknown stays 0, no \"jit trap: UNKNOWN\" line.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90,
+        "note": "lead-in: script load opens windows"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Jit-Trap-Test-1"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Jit-Trap-Test-2"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60
+      }
+    ],
+    "watch": [
+      "jitTrapWindows",
+      "jitTrapHits",
+      "jitTrapUnknown",
+      "jitLazyCalls",
+      "jitLazyMats"
+    ],
+    "expect": "jitTrapWindows > 0, jitTrapUnknown 0",
+    "area": "mono"
   }
 ]
