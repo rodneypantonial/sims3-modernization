@@ -1682,6 +1682,8 @@ rpc.exports = {
       if (c.readS32() >= 907) f.push('ilpOn', 'ilpArmed', 'ilpApplied', 'ilpReused', 'ilpSkipHash', 'ilpSkipCheck', 'ilpSkipMismatch', 'ilpFaults');
       // v908 [MemDiag] RcRefCallers (docs/191, memdiag.cpp): contributor block
       if (c.readS32() >= 908) f.push('rrcOn', 'rrcAddRefs', 'rrcReleases', 'rrcFinds', 'rrcCallers', 'rrcSampled', 'rrcRegistry', 'rrcHookNs');
+      // v164 [MintFuse] Sub (docs/139 §4, mintfuse.cpp): after a reserved gap, version field 908 (as v88; older v908 builds read zeros past the end)
+      if (c.readS32() >= 908) f.push(...n('mfGap', 17), 'mfReady', 'mfRuns', 'mfWhole', 'mfInner');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
