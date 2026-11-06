@@ -190,7 +190,9 @@ import { matchKnown } from './known-script-errors.ts';
 // correction-only report: every content line (headers, blanks and the Loaded Assemblies tail aside) matches an allow regex; a stack frame never does
 export function allowedCorrection(xml: string, allow: string[]): boolean {
   if (!allow.length) return false;
-  const body = xml.match(/<Content>([\s\S]*?)(?:Loaded Assemblies:|<\/Content>)/)?.[1];
+  if (/^\s*#\d+:\s*0x[0-9a-f]+/im.test(xml)) return false; // a stack frame is a real error
+  // a "-- Dereferencing --" section only says what still held the destroyed object: left out, its header may also be the first line
+  const body = xml.match(/<Content>([\s\S]*?)(?:Loaded Assemblies:|<\/Content>)/)?.[1]?.split(/--\s*Dereferencing\s*--/)[0];
   if (body === undefined) return false;
   const lines = body.split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^--.*--$/.test(l));
   const res = allow.map(s => new RegExp(s));
@@ -1316,6 +1318,9 @@ if (values['self-check']) {
     assert.equal(allowedCorrection(rep(`${shreds}\n Destroyed Object Found: Ts3Fixes.Wildflower`), al), false, 'a Wildflower line still fails');
     assert.equal(allowedCorrection(rep(`${shreds}\n #0: 0x0003b callvirt   in Sims3.Gameplay.X:Y () ()`), al), false, 'a stack frame still fails');
     assert.equal(allowedCorrection(rep(shreds), []), false, 'no allow list');
+    const jig = ' Out of World Object Found 2: Sims3.Gameplay.Core.SocialJigOnePerson\n Destroyed: Sims3.Gameplay.Core.SocialJigOnePerson (ID=0x0)\n\n -- Dereferencing --\n Potential Object Found: Sims3.Gameplay.Core.SocialJigOnePerson\n Reference Continue: Sims3.Gameplay.Roles.RolePaparazzi+FollowCelebrity mJig';
+    assert.equal(allowedCorrection(rep(jig), al), true, 'Dereferencing lines after the correction lines do not count');
+    assert.equal(allowedCorrection(rep(`${jig}\n #0: 0x0003b callvirt   in Sims3.Gameplay.X:Y () ()`), al), false, 'Dereferencing with a stack frame still counts');
     assert.throws(() => parseQueue([{ id: 'x', asi: 'tested', save: 'S', scriptErrorsMax: 0, scriptErrorsAllow: ['('], run: { script: ['idle-watch.ts'] } }]), /bad regex/);
   }
   // pair check: same id stem, profiler tools differ -> one warning line (the 2026-10-24 sv-soak case); other jobs left alone
