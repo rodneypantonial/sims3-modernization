@@ -61,6 +61,7 @@ namespace Ts3Fixes
                     if (sRflAsync.ContainsKey(task)) { async = true; sRflAsync.Remove(task); }
                     if (sRflAsync.Count > 64) sRflAsync.Clear(); // a task reset mid-wait never reaches here
                 }
+                if (kind == 3) HcBoatEnd(r, t0, res, async); // boatreplanlog (HitchCause.cs)
                 bool ok = res.mType == RoutePlanResultType.Succeeded;
                 IScriptProxy f = r.Follower;
                 Sim sim = f != null ? f.Target as Sim : null;

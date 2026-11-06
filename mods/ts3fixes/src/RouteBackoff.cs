@@ -232,7 +232,7 @@ namespace Ts3Fixes
 
             // any running script task that may yield here; ts3native still refuses a nested native->managed call (NoYield) and a
             // route being followed (Active)
-            static bool ForeignEligible()
+            internal static bool ForeignEligible()
             {
                 if (!(ShortcutOn("asyncroute") && GameStates.IsLiveState && !GameStates.IsTravelling && !GameStates.IsWorldShuttingDown
                     && Simulator.CheckYieldingContext(false))) return false;

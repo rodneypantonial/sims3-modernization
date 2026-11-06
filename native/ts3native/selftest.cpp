@@ -1010,9 +1010,13 @@ static void TestA10() {
             g_icSleepMs = 0;
             // route being followed, nested call: refused and split out
             g_arActive = 1;
+            assert(ArWould(kH1, 6));  // docs/247 §9: the question answers without touching the counters
+            assert(k.afActive[i] == 0);
             assert(!fstart(kH1, kind, pt) && k.afActive[i] == 1);
             g_arActive = 0;
+            assert(!ArWould(kH1, 6) && ArWould(kH1, 5) && ArWould(kH1, 3) && !ArWould(kH1, 0));
             FakeTask(kNested, 7);
+            assert(!ArWould(kH1, 5));
             assert(!fstart(kH1, kind, pt) && k.afNoYield[i] == 1);
             FakeTask(kRoot, 7);
             assert(ArCollect(kind, out, kH1, pt) == out && ArSync(out, kind) && !JobFor(kH1));
@@ -4256,6 +4260,8 @@ static void TestSeedWaitKeys() {
     assert(k.blockKey[14] == 0x00755990 && k.blockKey[15] == 0x0075A64C);
     WaitNote(0x00833593, 7);  // first hit after the table is full: still timed
     assert(k.blockKey[3] == 0x00833593 && k.blockN[3] == 1 && k.blockUs[3] == 7 && k.blockOther == other);
+    ts3native_blockmax[3] = 0, WaitNote(0x00833593, 7), WaitNote(0x00833593, 3);  // per-key maximum: the longer wait stays
+    assert(ts3native_blockmax[3] == 7 && k.blockUs[3] == 17);
     WaitNote(0x00846D21, 5);
     assert(k.blockKey[5] == 0x00846D21 && k.blockUs[5] == 5);
     WaitNote(0x00999999, 5);  // an unseeded key: count only

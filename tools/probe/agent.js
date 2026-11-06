@@ -1740,6 +1740,9 @@ rpc.exports = {
       c.add(f.indexOf('waterJpsMode') * 4).writeS32(waterJps);
       r.waterJpsMode = c.add(f.indexOf('waterJpsMode') * 4).readS32();
     }
+    // longest single wait per blockKey slot (docs/247 §10.2): separate export, null in older builds
+    const bm = m.findExportByName('ts3native_blockmax');
+    if (bm !== null) for (let i = 0; i < 32; i++) r[`blockMaxUs_${i}`] = bm.add(i * 4).readS32();
     // second Mono thread (M5 build, docs/30 §14): separate export ts3native_mtprobe (docs/registry.md), null when the asi has none
     const mp = m.findExportByName('ts3native_mtprobe');
     if (mp !== null) {
