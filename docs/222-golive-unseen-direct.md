@@ -145,3 +145,106 @@ Build `game-copy/ts3fixes.package.unseen4` (`--on kAutLive`, = unseen3 + this se
 - Mono gain on arm: saved 11.9 - cost 1.8 = **net 10.1 ms/s** (guard counters over 427 s on-arm time; the saved side uses the guard's vanilla-rate model) [inferred from measured counters]. Whole-load go-live estimate: net 13.4 ms/s, worker adds 3.2 ms/s to the sim.
 - Hitches off / on (timing invalid, no verdict): >=300 ms 11.5 / 25.3 per 10 min, >=1000 ms 0 / 0, max 683 / 613 ms, p99 113 / 126 ms, 54.3 / 51.2 it/s. On-arm causes: locomotion, steering obstacle query, ScriptProxy WorldLot/Sim, sync Route_PlanFromPoint, gate 12. None is named as autonomy [measured].
 - Monday: ship opt-in as planned with `autunseenrh` on (the tested state) [measured: push gap closed, 0 exc/crash]. The cadence and GoHome bars are open known issues for an opt-in feature, not a blocker [inferred]. Before the default-on decision: a corrected rhoff Dry run, a pace-100 + rh-on G8 pair, and a valid-noise timing pair.
+
+## 11. Gate 2: default-ON gate by what a player can see (Rodney 2026-11-06, R1 + R3; queues built, not run)
+
+**Decisions.** R1: behaviour bars for unseen Sims are relaxed: a change is fine if it does not show when the player focuses on that Sim (snap-back) or is not visible at all. The §5 bars (pushes and cadence ±5%, GoHome ±10%) no longer gate. R3: `autunseen` goes default ON if it shows better performance and this gate passes. Replaces the 11-03 verdict (`docs/data/results/2026-11-03-queue-golive-unseen-gate.md`: FAIL on those bars). The "docs/222 §11 (a)-(e)" notes in the old `golive-unseen-gate.json` (unmerged, `feature/golive-unseen-default-on`) named a section that was never written; this is not it.
+
+Files: `tools/harness/queues/golive-unseen-gate2-pace.json` (run first), `tools/harness/queues/golive-unseen-gate2.json`, `tools/harness/gate2-report.ts` (bars from run data, `--self-check`), ts3agent `focus_watch` / `focus_result` / `focus_summary` (`FocusHandlers.cs`, rules in `FocusRules.cs`, selftest `tools/selftest/focusrules`), repros `aut-unseen-focus`, `aut-unseen-arrive`, `aut-unseen-player-speed`. All UNVERIFIED: compiled and self-tested, never run in game.
+
+### 11.1 Stays hard (any miss = FAIL, no trade against gain)
+
+| Check | How |
+|---|---|
+| 0 crash, 0 `autunseen_exc`, 0 script error from the go-live path, 0 new stuck Sim | every job; `earlyGates`, queue verdict, stuck log |
+| Snap-back accuracy | §11.2 V2 + V3 thrown by `focus_result`; `autunseen_flip_*` and `autunseen_snap_*` move |
+| Save correctness | G9b with `autunseen` acting, SV / BP / IP x 2 (`*-gu2-save-*`): save completes, reload reaches live mode, 0 crash in 6 runs. No mod data in saves (unchanged) |
+| Safety guards | unchanged and on: one live `Test` on every direct pick (§2.1), `ObjStale` / `LiveCheck`, G-M1..G-M6 mod guards (`autshadow_gm6_faults`, `_mismatch` 0), L3 `LiveGuard`, cost guard, Mode R audit A1-A3 0, exe and hash gates |
+
+### 11.2 What a player can see
+
+| # | Player sees | Check | Throws when |
+|---|---|---|---|
+| V1 | Focused or followed Sim does something plausible | `aut-unseen-focus` BP + IP: camera away 60 s, `focus_watch` puts the camera on the Sim of the last direct pick and follows it for 30 s at normal speed (a player's map click and pan), 6 firings; state before / after in `-repro.jsonl`; `focus_summary` needs >= 4 Sims judged | no action, not routing, for > 240 sim minutes [limit inferred: read `max_idle_sim_min` of the first run, then fix it]; needs: hunger or energy <= -95; routing or held without moving for 60 s |
+| V2 | Snap-back in time | same | 3 s after first on screen: still in a relaxed hold, or a queued autonomous pick fails a live `Test` (FlipCheck must have cancelled it; it runs ~every 0.1 s, §3) |
+| V3 | No teleport or pop | same, position every tick | one on-screen step > 12 m, not hidden and not parented (cars, rabbit holes, boats do not count) |
+| V4 | Camera really got there | same | never on screen: nothing checked |
+| V5 | Sims arriving on the active lot behave | `aut-unseen-arrive` BP + IP: 8 spawned Sims sent back onto the active lot x 3, every on-screen non-household Sim watched for 90 s (STRESS labelled, stands in for guests); `arrivalsMin` 3 | V1-V3 for each |
+| V6 | Visible Sims unchanged | `gate2-report.ts`: searches per **seen** Sim-hour, on vs off, within ±10% pooled per world; `bp-gu2-crowd` (crowd in view, `offload-goal.md`) 0 crash / exception / stuck | **Already fails on 11-03 data, §11.4** |
+
+`focus_watch` samples in a game task and only moves the game camera; the window is never touched. `Test` runs twice a second, so these jobs are correctness only, never timing.
+
+### 11.3 Long-run outcomes: visible or not
+
+`*-gu2-out-off` / `-on`: 30 min whole-arm run per world, same seed, ~14 sim days at ultra (10 min ran 6,701 sim minutes [measured]). `sims_activity` now also gives at-home, community-lot and lowest-need per Sim; `activity.jsonl` keeps them every 30 s.
+
+| Outcome | Visible? | Decision |
+|---|---|---|
+| Sims stranded at places | **Yes**: the player walks onto the lot and sees them standing there | Bar: same foreign lot, no action, >= 8 samples (~45 sim hours at ultra): on <= off + 1 |
+| Needs starving | **Yes** on focus (V1); a starved Sim can die, which the player reads as a mod bug | Bar: Sims ever at <= -95: on <= off |
+| Sim never at home | Barely: only by visiting that home; a home empty for 14 days is odd | Bar: Sims never at home in the run: on <= off + 2 |
+| Venues empty | **Yes**: the world feels dead. GoHome falling does not empty venues, fewer trips would | Bar: mean Sims on community lots: on >= 0.75 x off |
+| At-home share, GoHome count, pushes, cadence | No, not by themselves | Logged only (R1) |
+| Missing work | No for townies, and the household is always exact. Work starts on career alarms, not autonomy [inferred] | Logged only (`Work Until End of Shift` in activity) |
+| Relationships | Unseen with unseen: no panel shows it. With the household: socials happen on screen, exact | Not measured |
+
+The limits (+1, +2, 0.75) are my judgement, not measured: adjust after the first pair, before reading the verdict on later runs.
+
+### 11.4 What the -39% GoHome is, and what it hid (11-03 `gug-t-ab`, both orders; `-pace*-ab` where named)
+
+- **The counter is not trips home [verified].** `g8_*_gohome` (`AutLive.cs` `G8Note`) counts no-pick searches meeting the fallback's condition, whether or not the Sim is already home. So it follows cadence: fallback per no-pick stayed flat or rose (BP 0.56 -> 0.58, IP 0.45 -> 0.51) [measured].
+- **Real GoHome runs fell far less** (`gohome_runs`, all Sims): BP 545 -> 446, -18%, and the orders disagree (-38%, +4%); IP 346 -> 339, -2% [measured]. BP pace78 18 min: -28% [measured]. So -38.5 / -14.7 overstates it.
+- **Sims are not visibly stuck out, as far as the data goes.** Samples with "Go Home" running: BP 7.5 -> 5.9%, IP 4.4 -> 5.0%. Trips (Visit, Eat Out, Meet Up): BP 10.5 -> 8.8%, IP 10.2 -> 7.5%. No interaction: BP 47.6 -> 52.8%, IP 68.9 -> 68.5% [measured, 16 samples per arm per world]. Both directions fall together: on BP the world moves a bit less. Stuck Sims 0.
+- **"Staying out" is not proven either way:** 11-03 recorded no location per Sim. The gap between an unseen Sim's searches grows from 1.35 to 2.09 sim hours on BP and 1.15 to 1.50 on IP, so a Sim done at a venue leaves ~0.4-0.7 sim hours later [inferred]. Unlikely to be noticed [inferred]; §11.3 measures it.
+- **Finding: seen Sims lost cadence too [measured].** Searches per seen Sim-hour, on vs off: t-ab BP -10%, IP -18%; 18 min pairs BP -38% (pace 78), -33% (pace 100); IP -28%, -20%. Seen Sims stay on the exact path, so §1's scope does not explain it. Unseen cadence falls with pacing (BP -23 / -40%, IP -11 / -22%); seen cadence does not clearly. Cause not known. Suspects [inferred]: searches share one manager, one search per iteration (docs/59 §1), so paced or waiting direct searches hold visible Sims back; or the classifier (`UfWhy` at the end of the search). This is the one 11-03 result R1 does not cover: on-lot Sims may react later.
+- **All behaviour numbers so far are at ultra** (~11 sim minutes per real second). If the manager is the limit, cadence per Sim-hour is an ultra artefact and players at speed 1-2 never see it [inferred]. `*-gu2-fastspeed-ab` reads that at speed 2.
+
+Step 1 is `golive-unseen-gate2-pace.json` (audit O1 rescoped): pace 50 and 35, BP + IP, judged on seen cadence, not unseen. The pace that brings seen within ±10% goes into `ts3fixes.package.gate2`. Neither does: triage the cause before the main queue [one round, `throttles-park-rule.md`].
+
+### 11.5 Performance bar (`clear-gain-on-by-default.md`, `throttles-judged-by-ms.md`)
+
+The measure stays ms/s per arm, not hitches or it/s; hitches are a no-regression guard.
+
+| Bar | Pass when | 11-03 |
+|---|---|---|
+| G1 net | `autunseen` saved - cost >= 3 ms/s in **every** run, both orders, BP and IP (`*-gu2-t-ab`, `-onfirst`, 18 min) | BP 6.0 / 5.5, IP 10.3 / 10.2 [measured counters; saved side is the guard's model] |
+| G2 no contradiction | pooled Threaded ms/iter not up > 2% per world; with X3, TaskObjects and script read beside it | BP -7.0%, IP -5.5% |
+| G3 whole stack | full stack beats the release state by >= 3 ms/s, both worlds (`*-gu2-x-*`, cross-run ABBA). Read by hand with X3 + X4 | Never measured |
+| Hitches | not worse (`hitch-ab.ts`, AGENTS.md clear-regression rule) | IP pass, BP borderline |
+
+**Why not the summed stage columns.** The +2.2 / +14.8 figures are `arm-ms.ts` sums. Per order they are BP +10.4 / -14.6 and IP -31.3 / +1.4 ms/s (on - off), so **IP disagrees between orders too**, not only BP as the verdict said. The swing is route and locomotion, which `autunseen` does not touch: workload mix [inferred]. TaskObjects, where searches run, went +5.4, +4.8, +10.4, -17.2 [measured].
+
+**Fixed-work note (audit §1.5).** Threaded stage is ~590 ms/s in every run, the sim runs flat out, so a saving shows as more iterations, not fewer ms/s. 5 ms/s is ~0.1 ms/iter against a slice sd of ~3 ms/iter: no stage A/B of practical length resolves a 3-5 ms/s bar. So G1 uses the counters, G2 only checks they are not contradicted, and G3 needs X4 (fixed managed workload per arm) and X3 (TaskObjects, threaded columns). Without X4: G3 = G1's net minus measured stack cost.
+
+**The off arm already carries the stack.** `--ab autunseen` compares against exact go-live, which holds the `kAutLive` hook, guard thunks (1.5-2.1 ms/s, §Summary) and the worker's 3.2-4.9 ms/s on the sim thread (§10.1, audit §3). Exact go-live nets ~0 against release. From G1's net: BP ~0-2, IP ~3-5 ms/s against release [inferred]. **BP may miss the 3 ms/s bar on G3**, IP likely passes. Part of any gain is also the on arm doing less; under R1 that is allowed.
+
+Default ON needs every row of §11.1, V1-V6, the §11.3 bars, G1, G2, G3. Off-thread lanes normally take a stable move at <= ~2% loss (`offload-goal.md`), but R3 says "better performance", so this bar is a gain, not "no loss".
+
+### 11.6 What must ship with it, and the release change list
+
+`autunseen` does nothing alone: it acts only with `autlive` acting, `[AutShadow] Mode=3`, `[MonoThread]` worker, the `kAutLive` hooks, and `[RouteSnap]` (cut tracking). All of it is default OFF today [verified]. The gate ini (from the 11-03 smoke job) is the state to ship; **any value changed below must be retested**.
+
+| Where | Today | Default-ON release |
+|---|---|---|
+| `tools/setup/build-fixes.ts` | `kAutLive` False, `kAutShadow` False | True, True. Adds one interpreter frame under every meta B14 (docs/130 §11): counted by G3 |
+| `tools/setup/build-fixes.ts:71` | `kAutUnseenPacePct` 78 | the pace chosen in §11.4 |
+| `mods/ts3fixes/src/Fixes.cs` `ShortcutOn` | `autlive`, `autunseen` return false, "test runs only" | read tunables; add `kAutUnseen` to `Instantiator.cs` and build-fixes; every new switch default stays off in source |
+| `mods/ts3fixes/src/Instantiator.cs` | `kAutLive` comment "test packages only" | correct the comment |
+| `native/ts3native/ts3native.ini` `[RouteSnap]` | Enabled=0 Count=0 AuditEvery=20 | Enabled=1 Count=1 AuditEvery=0 |
+| `[MonoThread]` | Enabled=0 Mode=0 GcLock=0 FrameTls=0 | Enabled=1 Mode=1 GcLock=1 FrameTls=1 ArenaFix=1 N2mPrivate=1 LazyGate=1 LazyEarly=1 |
+| `[AutShadow]` | Enabled=0 Mode=0 Sample=4 | Enabled=1 Mode=3 Sample=1 Satb=2 ColdIc=1 CutLean=2 TierMs=1500 RowHot=200 RunSkip=1 KeepPartial=1 TierReqLots=1 FreshEvery=0 PreLearn=0 WindowWaitUs=0, TopN=10 Bands=3 Margin=0 MaxWait=3 VerifyEvery=50 Dry=0 |
+| `[AutShadow]` test values | gate runs Audit=50 DumpOnMismatch=1 | Rodney: keep Audit=50 as tested; DumpOnMismatch=0 for players (dump only, verify with a load) |
+| `.github/workflows/build.yml:64` | refuses Enabled=1 outside its list | add `[RouteSnap]`, `[MonoThread]`, `[AutShadow]`, else the release build fails |
+| `docs/PLAYERS.md:132, :153`, `CHANGELOG.md` | "stay off", Tiny UI line | how to turn it off, what it changes, known issues |
+| EA 1.69 | Mono addresses are Steam 1.67 | exe gate must leave all of it off (`steam-only.md`); check once on the laptop |
+| Gate ini only, do not ship | `HitchAttr.Enabled`, `RouteSnap.Count` audit runs | `HitchAttr` stays as release |
+
+Guards ship on: `kAutLiveGuard`, `kAutUnseenRabbitHoleGame` (already True; O8 may turn rh off), `kAutUnseenPace`, G-M1..G-M6 and exe gates (always on with the stack). `[UnseenRoute]` / `unseenroute` is not part of this gate.
+
+Open risk for default ON, not covered here: mods with `[AutShadow]`, issue #155 (heavily modded old save), O10 Tiny UI, O12 big save (last by rule). Default ON reaches every player; Dalexlol's save (`big-saves-first.md`) should run the release candidate first.
+
+### 11.7 Order and time
+
+Before any run: X1 (master asi), packages `gate2-gu50`, `gate2-gu35`, `gate2` (chosen pace), `gate2-rel` (as the release builds it), ts3agent from this branch merged, X3 + X4 for G3. ~1 agent build round, ~30 min.
+
+Game: pace 4 jobs ~1.4 h; main queue smoke + 29 jobs ~8.7 h: focus + arrive 4 (~1 h), fast speed 2 (~40 min), timing 4 (~1.3 h, quiet machine), cross-run 8 (~1.6 h, quiet), outcomes 4 (~2.1 h), crowd 1, save 6 (~1.6 h, audit O5: last, once). `stopQueueOnFail`: the cheap hard checks run first, so a failure ends it early. Read: `node tools/harness/gate2-report.ts golive-unseen-gate2-<date>`.

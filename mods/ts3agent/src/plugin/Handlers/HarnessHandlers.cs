@@ -31,6 +31,7 @@ namespace Ts3Agent
             RegisterRareVehicles();
             RegisterCas();
             RegisterContent();
+            RegisterFocus();
             RegisterMainThreadRepro();
             RegisterLabels();
             RegisterTravel();
@@ -199,6 +200,9 @@ namespace Ts3Agent
                 o["x"] = Math.Round(p.x, 1);
                 o["z"] = Math.Round(p.z, 1);
                 o["lot"] = s.LotCurrent != null ? s.LotCurrent.Name : null;
+                o["at_home"] = s.LotCurrent != null && s.LotCurrent == s.LotHome;  // docs/222 §11.3 outcomes
+                o["community"] = s.LotCurrent != null && s.LotCurrent.IsCommunityLot;
+                o["min_need"] = Math.Round(FocusMinMotive(s));
                 InteractionInstance cur = null;
                 try { cur = s.CurrentInteraction; } catch (Exception) { }
                 string curName = null;

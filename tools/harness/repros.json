@@ -54157,5 +54157,617 @@
       "autofflot",
       "autoffdry"
     ]
+  },
+  {
+    "id": "aut-unseen-focus",
+    "bug": "none (docs/222 §11, gate2): what a player sees when the camera lands on an unseen Sim",
+    "fix": "ts3fixes autunseen snap-back (AutLive.cs FlipCheck, docs/222 §3)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-11-06, never run). Natural play: camera away, then onto one Sim and following it at normal speed, as a map view click. World-neutral: gate2 runs it on BP and IP. The far corner coordinates are aut-unseen-snapback's guess. A wrong outcome is a thrown focus_result, reason in the step error. Reads state before / after into -repro.jsonl. idleSimMin 240 is inferred: read max_idle_sim_min of the first run.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera away: townies unseen, their searches take the direct path"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "player speed: a focused Sim is watched at normal speed"
+      },
+      {
+        "cmd": "focus_watch",
+        "args": {
+          "seconds": 30
+        },
+        "waitS": 33,
+        "note": "camera onto the Sim of the last direct pick, follows it"
+      },
+      {
+        "cmd": "focus_result",
+        "args": {},
+        "note": "throws on no snap-back in 3 s, a pop, stuck, idle or starving"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera away: townies unseen, their searches take the direct path"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "player speed: a focused Sim is watched at normal speed"
+      },
+      {
+        "cmd": "focus_watch",
+        "args": {
+          "seconds": 30
+        },
+        "waitS": 33,
+        "note": "camera onto the Sim of the last direct pick, follows it"
+      },
+      {
+        "cmd": "focus_result",
+        "args": {},
+        "note": "throws on no snap-back in 3 s, a pop, stuck, idle or starving"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera away: townies unseen, their searches take the direct path"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "player speed: a focused Sim is watched at normal speed"
+      },
+      {
+        "cmd": "focus_watch",
+        "args": {
+          "seconds": 30
+        },
+        "waitS": 33,
+        "note": "camera onto the Sim of the last direct pick, follows it"
+      },
+      {
+        "cmd": "focus_result",
+        "args": {},
+        "note": "throws on no snap-back in 3 s, a pop, stuck, idle or starving"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera away: townies unseen, their searches take the direct path"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "player speed: a focused Sim is watched at normal speed"
+      },
+      {
+        "cmd": "focus_watch",
+        "args": {
+          "seconds": 30
+        },
+        "waitS": 33,
+        "note": "camera onto the Sim of the last direct pick, follows it"
+      },
+      {
+        "cmd": "focus_result",
+        "args": {},
+        "note": "throws on no snap-back in 3 s, a pop, stuck, idle or starving"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera away: townies unseen, their searches take the direct path"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "player speed: a focused Sim is watched at normal speed"
+      },
+      {
+        "cmd": "focus_watch",
+        "args": {
+          "seconds": 30
+        },
+        "waitS": 33,
+        "note": "camera onto the Sim of the last direct pick, follows it"
+      },
+      {
+        "cmd": "focus_result",
+        "args": {},
+        "note": "throws on no snap-back in 3 s, a pop, stuck, idle or starving"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "camera away: townies unseen, their searches take the direct path"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "player speed: a focused Sim is watched at normal speed"
+      },
+      {
+        "cmd": "focus_watch",
+        "args": {
+          "seconds": 30
+        },
+        "waitS": 33,
+        "note": "camera onto the Sim of the last direct pick, follows it"
+      },
+      {
+        "cmd": "focus_result",
+        "args": {},
+        "note": "throws on no snap-back in 3 s, a pop, stuck, idle or starving"
+      },
+      {
+        "cmd": "focus_summary",
+        "args": {
+          "min": 4
+        },
+        "note": "at least 4 Sims judged"
+      }
+    ],
+    "expect": "every focused Sim: on screen, exact within 3 s, no pop, not stuck, not idle over the limit, needs not starving"
+  },
+  {
+    "id": "aut-unseen-arrive",
+    "bug": "none (docs/222 §11, gate2): Sims arriving on the active lot, in view",
+    "fix": "ts3fixes autunseen: Sims turn seen on the way in and leave the direct path",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-11-06, never run). STRESS (labelled): 8 spawned Sims sent back onto the active lot three times stand in for guests arriving; the camera stays on the active lot. World-neutral.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "the crowd wanders off the lot"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 2,
+        "note": "visitors come back onto the active lot, in view"
+      },
+      {
+        "cmd": "focus_watch",
+        "args": {
+          "scope": "screen",
+          "seconds": 90
+        },
+        "waitS": 93,
+        "note": "every on-screen Sim outside the household watched"
+      },
+      {
+        "cmd": "focus_result",
+        "args": {}
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "the crowd wanders off the lot"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 2,
+        "note": "visitors come back onto the active lot, in view"
+      },
+      {
+        "cmd": "focus_watch",
+        "args": {
+          "scope": "screen",
+          "seconds": 90
+        },
+        "waitS": 93,
+        "note": "every on-screen Sim outside the household watched"
+      },
+      {
+        "cmd": "focus_result",
+        "args": {}
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "the crowd wanders off the lot"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 2,
+        "note": "visitors come back onto the active lot, in view"
+      },
+      {
+        "cmd": "focus_watch",
+        "args": {
+          "scope": "screen",
+          "seconds": 90
+        },
+        "waitS": 93,
+        "note": "every on-screen Sim outside the household watched"
+      },
+      {
+        "cmd": "focus_result",
+        "args": {}
+      },
+      {
+        "cmd": "focus_summary",
+        "args": {
+          "min": 3,
+          "arrivalsMin": 3
+        }
+      }
+    ],
+    "expect": "every arriving or on-lot Sim: no pop, not stuck, not idle over the limit"
+  },
+  {
+    "id": "aut-unseen-player-speed",
+    "bug": "none (docs/222 §11.4, gate2): every earlier behaviour number was taken at ultra (~11 sim minutes per second)",
+    "fix": "none: measurement, for a --ab autunseen job at fast speed",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-11-06, never run). Natural play at speed 2: holds the autopilot at fast so the search queue is judged at a speed players use.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "fast",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 1
+      }
+    ],
+    "expect": "cadence by class per arm in -ab-fixes.jsonl"
   }
 ]
