@@ -96,6 +96,8 @@ static void JitDumpMethod(const u8* rm, const char* name) {
     fflush(g_jitDump);
 }
 
+static const BYTE* const g_jitSse2 = (const BYTE*)(uintptr_t)0x01234374;  // EA's _sse2_available (docs/221)
+static bool g_jitSse3;  // MONOHOST_JITWIDE=1: group 512 and methods with clauses are unchanged here (docs/537 §10)
 static bool g_jitC5 = true;  // MONOHOST_JITC2 bit 256: the direct internal calls (the templates of the group go by table)
 static bool g_jitLazy, g_jitLazyPass;  // MONOHOST_JITLAZY (docs/207 §12); the lazy body is being emitted
 static void JitCompiled(u8* rm);  // compiler (below)
@@ -168,7 +170,8 @@ enum JitKind : u8 {
     K_DIVUN, K_REMR8, K_SWITCH,  // round 10 C2, the throw-only handlers, rem.r8 and switch
     K_LDVT, K_STVT, K_STINARGVT, K_DUPVT, K_VTRESULT, K_CEQ8, K_LDFLDVT, K_LDSFLDVT,  // round 10 C1, the value-type moves and ceq.i8 (docs/207 §15)
     K_INITOBJ, K_ISINST, K_SHRUN8, K_LDFP, K_STFP, K_STINARGFP, K_LDCFP,  // round 10 C5 (docs/207 §16.3)
-    K_FCMP, K_FBRS, K_FBR  // docs/221, the float compares
+    K_FCMP, K_FBRS, K_FBR,  // docs/221, the float compares
+    K_FARITH, K_FNEG, K_FILD, K_FR4R8, K_CVT, K_FISTT, K_LDINDFP, K_STINDFP, K_LDSTR, K_LDTOKEN, K_CASTCLASS  // S5, group 512: stay last
 };
 // width: 1 = i1, 2 = u1, 3 = i2, 4 = u2, 5 = 32-bit, 6 = 64-bit, 7 = r4 (x87), 8 = typed by the field or class at compile
 // time (JitTypeWidth); x = kind-specific byte (cc, alu op, imm)
@@ -241,6 +244,12 @@ static const struct { const char* name; u8 kind, width; int x; } kJitTmpl[] = {
     {"stobj", K_STOBJ, 8, 0}, {"cknull", K_CKNULL, 0, 0}, {"strlen", K_STRLEN, 0, 0}, {"getchr", K_GETCHR, 0, 0},
     {"div.un.i4", K_DIVUN, 0, 0}, {"rem.un.i4", K_DIVUN, 0, 1}, {"rem.r8", K_REMR8, 0, 0}, {"switch", K_SWITCH, 0, 0},
     {"initobj", K_INITOBJ, 0, 0}, {"isinst", K_ISINST, 0, 0}, {"shr.un.i8", K_SHRUN8, 0, 0},  // round 10 C5
+    {"add.r8", K_FARITH, 0, 0}, {"sub.r8", K_FARITH, 0, 4}, {"mul.r8", K_FARITH, 0, 1}, {"div.r8", K_FARITH, 0, 6}, {"neg.r8", K_FNEG, 0, 0},  // S5, docs/537 §10
+    {"conv.r8.i4", K_FILD, 0, 0}, {"conv.r4.i4", K_FILD, 0, 0}, {"conv.r8.i8", K_FILD, 0, 1}, {"conv.r4.i8", K_FILD, 0, 1}, {"conv.r4.r8", K_FR4R8, 0, 0},
+    {"conv.i4.r8", K_CVT, 0, 0}, {"conv.i1.r8", K_CVT, 0, 1}, {"conv.i2.r8", K_CVT, 0, 2}, {"conv.u1.r8", K_CVT, 0, 3}, {"conv.u2.r8", K_CVT, 0, 4},
+    {"conv.u4.r8", K_FISTT, 0, 0}, {"conv.i8.r8", K_FISTT, 0, 1}, {"conv.u8.r8", K_FISTT, 0, 1},
+    {"ldind.r4", K_LDINDFP, 7, 0}, {"ldind.r8", K_LDINDFP, 6, 0}, {"stind.r4", K_STINDFP, 7, 0}, {"stind.r8", K_STINDFP, 6, 0},
+    {"ldstr", K_LDSTR, 0, 0}, {"ldtoken", K_LDTOKEN, 0, 0}, {"castclass", K_CASTCLASS, 0, 0},
     // the float moves, through x87 as EA's handlers (a double reaches an r4 slot by way of [ebp-0x1C], scratch in every handler, docs/139 §5); x = 0 an argument, 1 a local
     {"ldc.r4", K_LDCFP, 7, 0}, {"ldc.r8", K_LDCFP, 6, 0}, {"ldarg.r4", K_LDFP, 7, 0}, {"ldarg.r8", K_LDFP, 6, 0}, {"ldloc.r4", K_LDFP, 7, 1}, {"ldloc.r8", K_LDFP, 6, 1},
     {"stloc.r4", K_STFP, 7, 1}, {"stloc.r8", K_STFP, 6, 1}, {"stinarg.r4", K_STINARGFP, 7, 0}, {"stinarg.r8", K_STINARGFP, 6, 0},
@@ -459,7 +468,7 @@ static void EmitExit(Em& e, const unsigned short* ip, DWORD op, bool ret) {
 // round 10 C5 (docs/207 §16.3): isinst of a class whose kind is settled (EA's 0xE56502: null stays; interface through the
 // max-iid test and Class_GetInterfaceOffset 0xD70870; else the supertype table at depth). The class-init bit [class+0x14]&1,
 // the remoting bit 0x40000 and an array class leave the site to EA's handler.
-static bool EmitIsinst(Em& e, const u8* c) {
+static bool EmitIsinst(Em& e, const u8* c, u8** cast = NULL) {  // cast: castclass, a failed test takes these two jumps, the slot stays
     if (!c || !(c[0x14] & 1) || (*(const DWORD*)(c + 0x14) & 0x40000) || c[0x10]) return false;
     e.op(0x8B, ECX, ESI, -8); e.rr(0x85, ECX, ECX); u8* isNull = e.jcc(0x84);
     e.op(0x8B, EDX, ECX, 0); e.op(0x8B, EAX, EDX, 0);  // vtable, class
@@ -477,6 +486,7 @@ static bool EmitIsinst(Em& e, const u8* c) {
         e.op(0x8B, EAX, EAX, 0x3C);
         e.b(0x81); e.m(7, EAX, (int)(depth - 1) * 4); e.d((DWORD)(uintptr_t)c); no1 = e.jcc(0x85);        // cmp [supertypes + depth*4 - 4], class; jne
     }
+    if (cast) { cast[0] = no0, cast[1] = no1; Fix(isNull, e.p); return true; }
     u8* skip = e.jmp();
     Fix(no0, e.p), Fix(no1, e.p);
     e.b(0xC7); e.m(0, ESI, -8); e.d(0);
@@ -1081,6 +1091,39 @@ static void JitCompiled(u8* rm) {
                 else { e.b(0x68); e.d(sz); e.b(0x6A); e.b(0); e.b(0x51); e.b(0xE8); e.d(0x00F7E8B8 - ((DWORD)(uintptr_t)e.p + 4)); e.b(0x83); e.b(0xC4); e.b(12); }
                 e.addEsi(-8); break;
             }
+            case K_FARITH: e.fld8(ESI, -16); e.op(0xDC, t.x, ESI, -8); e.fstp8(ESI, -16); e.addEsi(-8); break;  // docs/221: x87, EA's precision and rounding
+            case K_FNEG: e.fld8(ESI, -8); e.b(0xD9); e.b(0xE0); e.fstp8(ESI, -8); break;
+            case K_FILD: e.op(t.x ? 0xDF : 0xDB, t.x ? 5 : 0, ESI, -8); e.fstp8(ESI, -8); break;  // conv.r4 and conv.r8 of an int: no narrowing, as EA
+            case K_FR4R8: e.fld8(ESI, -8); e.fstp4(EBP, -0x1C); e.fld4(EBP, -0x1C); e.fstp8(ESI, -8); break;
+            case K_CVT:  // i1, i2, i4 only with EA's own SSE2 flag set: else EA calls _ftol2_sse
+                if (t.x < 3 && !*g_jitSse2) { EmitExit(e, ip, op, false); ex++; continue; }
+                e.b(0xF2); e.op2(0x2C, EAX, ESI, -8);
+                if (t.x) { e.b(0x0F); e.b(t.x == 1 ? 0xBE : t.x == 2 ? 0xBF : t.x == 3 ? 0xB6 : 0xB7); e.b(0xC0); }
+                e.op(0x89, EAX, ESI, -8); break;
+            case K_FISTT:  // fisttp for EA's control-word chop and _ftol2 (docs/221 §5: 600 M inputs on a real CPU)
+                if (!g_jitSse3) { EmitExit(e, ip, op, false); ex++; continue; }
+                e.fld8(ESI, -8);
+                if (t.x) e.op(0xDD, 1, ESI, -8);
+                else { e.op(0xDD, 1, EBP, -0x20); e.op(0x8B, EAX, EBP, -0x20); e.op(0x89, EAX, ESI, -8); }
+                break;
+            case K_LDINDFP:  // a null exits: the fault stays in EA's handler
+                e.op(0x8B, EAX, ESI, -8); e.rr(0x85, EAX, EAX); exitRel[0] = e.jcc(0x84);
+                if (w == 7) e.fld4(EAX, 0); else e.fld8(EAX, 0);
+                e.fstp8(ESI, -8); break;
+            case K_STINDFP:
+                e.op(0x8B, ECX, ESI, -16); e.rr(0x85, ECX, ECX); exitRel[0] = e.jcc(0x84);
+                e.satb(w, ECX, 0);
+                e.fld8(ESI, -8);
+                if (w == 7) e.fstp4(ECX, 0); else e.fstp8(ECX, 0);
+                e.addEsi(-16); break;
+            case K_LDSTR: e.b(0xA1); e.d((DWORD)(uintptr_t)&items[u16]); e.op(0x89, EAX, ESI, 0); e.addEsi(8); break;  // 0xE56135
+            case K_LDTOKEN:  // 0xE57A11: the token goes to the vt stack, the slot takes its address
+                VtLoad(e, EAX); e.op(0x89, EAX, ESI, 0);
+                e.b(0x8B); e.b(0x0D); e.d((DWORD)(uintptr_t)&items[u16]); e.op(0x89, ECX, EAX, 0);
+                VtAdd(e, 8); e.addEsi(8); break;
+            case K_CASTCLASS:  // 0xE56449: null passes; a failed test exits, EA's handler throws
+                if (!EmitIsinst(e, (const u8*)(uintptr_t)items[u16], exitRel)) { EmitExit(e, ip, op, false); ex++; continue; }
+                break;
             case K_ISINST:
                 if (!EmitIsinst(e, (const u8*)(uintptr_t)items[u16])) { EmitExit(e, ip, op, false); ex++; continue; }
                 break;
@@ -2201,8 +2244,9 @@ static bool InstallJit() {
         unsigned c2 = 511;
         if (GetEnvironmentVariableA("MONOHOST_JITC2", x, sizeof(x))) c2 = (unsigned)atoi(x);
         g_jitC5 = (c2 & 256) != 0;
+        if (GetEnvironmentVariableA("MONOHOST_JITWIDE", x, sizeof(x)) && x[0] == '1') c2 |= 512, g_jitSse3 = IsProcessorFeaturePresent(13) != 0;
         for (auto& t : kJitTmpl) {
-            const unsigned g = t.kind == K_LDFLDA || !strcmp(t.name, "ldfld.r4") || !strcmp(t.name, "ldfld.r8") || !strcmp(t.name, "stfld.r4") || !strcmp(t.name, "stfld.r8") ? 1
+            const unsigned g = t.kind >= K_FARITH ? 512 : t.kind == K_LDFLDA || !strcmp(t.name, "ldfld.r4") || !strcmp(t.name, "ldfld.r8") || !strcmp(t.name, "stfld.r4") || !strcmp(t.name, "stfld.r8") ? 1
                 : t.kind == K_LDSFLD || t.kind == K_LDSFLDA || t.kind == K_STSFLD ? 2
                 : t.kind == K_STELEM || t.kind == K_STELEMREF || !strcmp(t.name, "ldelem.r4") || !strcmp(t.name, "ldelem.r8") ? 4
                 : t.kind == K_STOBJ ? 8 : t.kind == K_CKNULL || t.kind == K_STRLEN || t.kind == K_GETCHR ? 16

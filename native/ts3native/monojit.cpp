@@ -35,6 +35,8 @@ static DWORD* g_jitTableP = (DWORD*)(uintptr_t)TS3A(0x00E59880);                
 static const BYTE* g_jitOpLen = (const BYTE*)(uintptr_t)TS3A(0x01195088);        // instruction length in words, per opcode
 static const BYTE* g_jitSuper = (const BYTE*)(uintptr_t)TS3A(0x0108FCD8);        // superinstruction descriptors (0x48 bytes each)
 static const char* const* g_jitOpNames = (const char* const*)(uintptr_t)TS3A(0x011949E0);
+static const BYTE* g_jitSse2 = (const BYTE*)(uintptr_t)TS3A(0x01234374);         // EA's _sse2_available: conv.i4.r8 and friends pick their path by it (docs/221)
+static bool g_jitSse3, g_jitWide;                                                // [MonoJit] Wide=1 (docs/537 §10)
 static const BYTE* g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D);     // MonoPatcher's jne; 0x75 = stock
 static const void* const* g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);  // mono_defaults transparent_proxy_class (docs/130 §10.2: stays NULL here)
 static DWORD g_jitMemcpy = TS3A(0x00F7E8A6), g_jitFmod = TS3A(0x00F7EFB0);        // EA's CRT memcpy thunk, _CIfmod
@@ -139,7 +141,8 @@ enum JitKind : u8 {
     K_DIVUN, K_REMR8, K_SWITCH,  // round 10 C2, the throw-only handlers, rem.r8 and switch
     K_LDVT, K_STVT, K_STINARGVT, K_DUPVT, K_VTRESULT, K_CEQ8, K_LDFLDVT, K_LDSFLDVT,  // round 10 C1, the value-type moves and ceq.i8 (docs/207 §15)
     K_INITOBJ, K_ISINST, K_SHRUN8, K_LDFP, K_STFP, K_STINARGFP, K_LDCFP,  // round 10 C5 (docs/207 §16.3)
-    K_FCMP, K_FBRS, K_FBR  // docs/221, the float compares
+    K_FCMP, K_FBRS, K_FBR,  // docs/221, the float compares
+    K_FARITH, K_FNEG, K_FILD, K_FR4R8, K_CVT, K_FISTT, K_LDINDFP, K_STINDFP, K_LDSTR, K_LDTOKEN, K_CASTCLASS  // S5, group 512: stay last
 };
 // width: 1 = i1, 2 = u1, 3 = i2, 4 = u2, 5 = 32-bit, 6 = 64-bit, 7 = r4 (x87), 8 = typed by the field or class at compile
 // time (JitTypeWidth); x = kind-specific byte (cc, alu op, imm)
@@ -201,6 +204,12 @@ static const struct { const char* name; u8 kind, width; int x; } kJitTmpl[] = {
     {"stobj", K_STOBJ, 8, 0}, {"cknull", K_CKNULL, 0, 0}, {"strlen", K_STRLEN, 0, 0}, {"getchr", K_GETCHR, 0, 0},
     {"div.un.i4", K_DIVUN, 0, 0}, {"rem.un.i4", K_DIVUN, 0, 1}, {"rem.r8", K_REMR8, 0, 0}, {"switch", K_SWITCH, 0, 0},
     {"initobj", K_INITOBJ, 0, 0}, {"isinst", K_ISINST, 0, 0}, {"shr.un.i8", K_SHRUN8, 0, 0},  // round 10 C5
+    {"add.r8", K_FARITH, 0, 0}, {"sub.r8", K_FARITH, 0, 4}, {"mul.r8", K_FARITH, 0, 1}, {"div.r8", K_FARITH, 0, 6}, {"neg.r8", K_FNEG, 0, 0},  // S5, docs/537 §10
+    {"conv.r8.i4", K_FILD, 0, 0}, {"conv.r4.i4", K_FILD, 0, 0}, {"conv.r8.i8", K_FILD, 0, 1}, {"conv.r4.i8", K_FILD, 0, 1}, {"conv.r4.r8", K_FR4R8, 0, 0},
+    {"conv.i4.r8", K_CVT, 0, 0}, {"conv.i1.r8", K_CVT, 0, 1}, {"conv.i2.r8", K_CVT, 0, 2}, {"conv.u1.r8", K_CVT, 0, 3}, {"conv.u2.r8", K_CVT, 0, 4},
+    {"conv.u4.r8", K_FISTT, 0, 0}, {"conv.i8.r8", K_FISTT, 0, 1}, {"conv.u8.r8", K_FISTT, 0, 1},
+    {"ldind.r4", K_LDINDFP, 7, 0}, {"ldind.r8", K_LDINDFP, 6, 0}, {"stind.r4", K_STINDFP, 7, 0}, {"stind.r8", K_STINDFP, 6, 0},
+    {"ldstr", K_LDSTR, 0, 0}, {"ldtoken", K_LDTOKEN, 0, 0}, {"castclass", K_CASTCLASS, 0, 0},
     // the float moves, through x87 as EA's handlers (a double reaches an r4 slot by way of [ebp-0x1C], scratch in every handler, docs/139 §5); x = 0 an argument, 1 a local
     {"ldc.r4", K_LDCFP, 7, 0}, {"ldc.r8", K_LDCFP, 6, 0}, {"ldarg.r4", K_LDFP, 7, 0}, {"ldarg.r8", K_LDFP, 6, 0}, {"ldloc.r4", K_LDFP, 7, 1}, {"ldloc.r8", K_LDFP, 6, 1},
     {"stloc.r4", K_STFP, 7, 1}, {"stloc.r8", K_STFP, 6, 1}, {"stinarg.r4", K_STINARGFP, 7, 0}, {"stinarg.r8", K_STINARGFP, 6, 0},
@@ -392,7 +401,7 @@ static void VtCopy(Em& e, int dst, int src, DWORD n) {  // memcpy(dst, src, n): 
 // round 10 C5 (docs/207 §16.3): isinst of a class whose kind is settled (EA's 0xE56502: null stays; interface through the
 // max-iid test and Class_GetInterfaceOffset 0xD70870; else the supertype table at depth). The class-init bit [class+0x14]&1,
 // the remoting bit 0x40000 and an array class leave the site to EA's handler.
-static bool EmitIsinst(Em& e, const u8* c) {
+static bool EmitIsinst(Em& e, const u8* c, u8** cast = NULL) {  // cast: castclass, a failed test takes these two jumps, the slot stays
     if (!c || !(c[0x14] & 1) || (*(const DWORD*)(c + 0x14) & 0x40000) || c[0x10]) return false;
     e.op(0x8B, ECX, ESI, -8); e.rr(0x85, ECX, ECX); u8* isNull = e.jcc(0x84);
     e.op(0x8B, EDX, ECX, 0); e.op(0x8B, EAX, EDX, 0);  // vtable, class
@@ -410,6 +419,7 @@ static bool EmitIsinst(Em& e, const u8* c) {
         e.op(0x8B, EAX, EAX, 0x3C);
         e.b(0x81); e.m(7, EAX, (int)(depth - 1) * 4); e.d((DWORD)(uintptr_t)c); no1 = e.jcc(0x85);        // cmp [supertypes + depth*4 - 4], class; jne
     }
+    if (cast) { cast[0] = no0, cast[1] = no1; Fix(isNull, e.p); return true; }
     u8* skip = e.jmp();
     Fix(no0, e.p), Fix(no1, e.p);
     e.b(0xC7); e.m(0, ESI, -8); e.d(0);
@@ -818,7 +828,7 @@ static unsigned short JitWord(unsigned short orig) { return orig == 0x9C ? orig 
 // compile one method: returns why not (and leaves the code alone) if anything does not fit, else NULL
 static const char* JitCompile(u8* rm) {
     if (g_jitMethN >= JIT_METH_N) return "method table full";
-    if (rm[0x41]) return "exception clauses";
+    if (rm[0x41] && !g_jitWide) return "exception clauses";
     unsigned short* code = *(unsigned short**)rm;
     int words = *(unsigned short*)(rm + 0x3A);
     if (words >= JIT_MAX_WORDS) return "too many mint words";
@@ -854,7 +864,7 @@ static const char* JitCompile(u8* rm) {
     // (a target with no lazy body at run time means JitLazyMat, then EA's call; DirectLeaf: no call at all) first gets its
     // lazy body, then the normal one; label[] and fix[] end as the normal body's. A leaf or chain body with exit-free templates
     // can still exit (a null, a bound): that exit writes the frame.
-    bool lazyOk = g_jitLazy;
+    bool lazyOk = g_jitLazy && !rm[0x41];
     bool* const posCold = g_js->posCold;
     if (lazyOk) JitMarkCold(n, posOp, posCold);
     for (int k = 0; k < n && lazyOk; k++) {
@@ -1010,6 +1020,39 @@ static const char* JitCompile(u8* rm) {
             else { e.b(0x68); e.d(sz); e.b(0x6A); e.b(0); e.b(0x51); e.b(0xE8); e.d(g_jitMemset - ((DWORD)(uintptr_t)e.p + 4)); e.b(0x83); e.b(0xC4); e.b(12); }
             e.addEsi(-8); break;
         }
+        case K_FARITH: e.fld8(ESI, -16); e.op(0xDC, t.x, ESI, -8); e.fstp8(ESI, -16); e.addEsi(-8); break;  // docs/221: x87, EA's precision and rounding
+        case K_FNEG: e.fld8(ESI, -8); e.b(0xD9); e.b(0xE0); e.fstp8(ESI, -8); break;
+        case K_FILD: e.op(t.x ? 0xDF : 0xDB, t.x ? 5 : 0, ESI, -8); e.fstp8(ESI, -8); break;  // conv.r4 and conv.r8 of an int: no narrowing, as EA
+        case K_FR4R8: e.fld8(ESI, -8); e.fstp4(EBP, -0x1C); e.fld4(EBP, -0x1C); e.fstp8(ESI, -8); break;
+        case K_CVT:  // i1, i2, i4 only with EA's own SSE2 flag set: else EA calls _ftol2_sse
+            if (t.x < 3 && !*g_jitSse2) { EmitExit(e, ip, op, false); ex++; continue; }
+            e.b(0xF2); e.op2(0x2C, EAX, ESI, -8);
+            if (t.x) { e.b(0x0F); e.b(t.x == 1 ? 0xBE : t.x == 2 ? 0xBF : t.x == 3 ? 0xB6 : 0xB7); e.b(0xC0); }
+            e.op(0x89, EAX, ESI, -8); break;
+        case K_FISTT:  // fisttp for EA's control-word chop and _ftol2 (docs/221 §5: 600 M inputs on a real CPU)
+            if (!g_jitSse3) { EmitExit(e, ip, op, false); ex++; continue; }
+            e.fld8(ESI, -8);
+            if (t.x) e.op(0xDD, 1, ESI, -8);
+            else { e.op(0xDD, 1, EBP, -0x20); e.op(0x8B, EAX, EBP, -0x20); e.op(0x89, EAX, ESI, -8); }
+            break;
+        case K_LDINDFP:  // a null exits: the fault stays in EA's handler
+            e.op(0x8B, EAX, ESI, -8); e.rr(0x85, EAX, EAX); exitRel[0] = e.jcc(0x84);
+            if (w == 7) e.fld4(EAX, 0); else e.fld8(EAX, 0);
+            e.fstp8(ESI, -8); break;
+        case K_STINDFP:
+            e.op(0x8B, ECX, ESI, -16); e.rr(0x85, ECX, ECX); exitRel[0] = e.jcc(0x84);
+            e.satb(w, ECX, 0);
+            e.fld8(ESI, -8);
+            if (w == 7) e.fstp4(ECX, 0); else e.fstp8(ECX, 0);
+            e.addEsi(-16); break;
+        case K_LDSTR: e.b(0xA1); e.d((DWORD)(uintptr_t)&items[u16]); e.op(0x89, EAX, ESI, 0); e.addEsi(8); break;  // 0xE56135
+        case K_LDTOKEN:  // 0xE57A11: the token goes to the vt stack, the slot takes its address
+            VtLoad(e, EAX); e.op(0x89, EAX, ESI, 0);
+            e.b(0x8B); e.b(0x0D); e.d((DWORD)(uintptr_t)&items[u16]); e.op(0x89, ECX, EAX, 0);
+            VtAdd(e, 8); e.addEsi(8); break;
+        case K_CASTCLASS:  // 0xE56449: null passes; a failed test exits, EA's handler throws
+            if (!EmitIsinst(e, (const u8*)(uintptr_t)items[u16], exitRel)) { EmitExit(e, ip, op, false); ex++; continue; }
+            break;
         case K_ISINST:
             if (!EmitIsinst(e, (const u8*)(uintptr_t)items[u16])) { EmitExit(e, ip, op, false); ex++; continue; }
             break;
@@ -1213,7 +1256,7 @@ static const char* JitCompile(u8* rm) {
     JitMethodName(rm, M.name, sizeof(M.name));
     bool branch0 = false;
     for (int f = 0; f < nf; f++) branch0 |= fix[f].targetW == 0;
-    M.verifyOk = !branch0;
+    M.verifyOk = !rm[0x41] && !branch0;
     for (int k = 0; k < n; k++) {
         JitEnt* en = JitAdd((DWORD)(uintptr_t)(code + posW[k]));
         if (!en) return "ip table full";
@@ -1907,7 +1950,7 @@ static const char* JitOne(BYTE* rm, void* ctx, char* name, int nameN, char* note
     if (g_jitSimTid && GetCurrentThreadId() != g_jitSimTid) return "another thread";
     if (*g_jitForceJit != 0x75) return "MonoPatcher ForceJIT is on";
     for (int i = 0; i < g_jitMethN; i++) if (g_jitMeth[i].rm == rm) return NULL;  // a repeat transform: compiled once
-    if (rm[0x41]) return "exception clauses";  // before the hash and the callees: nothing here for a lazy site either
+    if (rm[0x41] && !g_jitWide) return "exception clauses";  // before the hash and the callees: nothing here for a lazy site either
     BYTE* mm = *(BYTE**)(rm + 8);
     const BYTE* hdr = mm ? g_ilpHeader(mm) : NULL;
     const DWORD size = hdr ? *(const DWORD*)hdr : 0;
@@ -1972,7 +2015,7 @@ static bool JitFaultName(DWORD eip, char* out, int n) {
 static int JitTemplates(unsigned groups) {
     int n = 0;
     for (auto& t : kJitTmpl) {
-        const unsigned g = t.kind == K_LDFLDA || !strcmp(t.name, "ldfld.r4") || !strcmp(t.name, "ldfld.r8") || !strcmp(t.name, "stfld.r4") || !strcmp(t.name, "stfld.r8") ? 1
+        const unsigned g = t.kind >= K_FARITH ? 512 : t.kind == K_LDFLDA || !strcmp(t.name, "ldfld.r4") || !strcmp(t.name, "ldfld.r8") || !strcmp(t.name, "stfld.r4") || !strcmp(t.name, "stfld.r8") ? 1
             : t.kind == K_LDSFLD || t.kind == K_LDSFLDA || t.kind == K_STSFLD ? 2
             : t.kind == K_STELEM || t.kind == K_STELEMREF || !strcmp(t.name, "ldelem.r4") || !strcmp(t.name, "ldelem.r8") ? 4
             : t.kind == K_STOBJ ? 8 : t.kind == K_CKNULL || t.kind == K_STRLEN || t.kind == K_GETCHR ? 16
@@ -2026,7 +2069,7 @@ static void JitReadList(const wchar_t* ini) {
 }
 
 // ts3native.ini [MonoJit] Enabled=1, Mode=1 compiled | 2 verify, VerifyEvery=<n>, Groups=<mask>, List=<names>, Direct=1 lazy frames,
-// DirectLeaf=1 leaves only, Trap=1 the reader trap (TrapEvery=<n>), Inline=1|2 tiny callees at compiled call sites. true = installed (keep the log). After every other code
+// DirectLeaf=1 leaves only, Trap=1 the reader trap (TrapEvery=<n>), Inline=1|2 tiny callees at compiled call sites, Wide=1 the S5 templates and methods with clauses. true = installed (keep the log). After every other code
 // patch, before [AutShadow] (docs/527 §4.1), and only on the Steam 1.67 exe.
 static bool ApplyMonoJit(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"MonoJit", L"Enabled", 0, ini)) return false;
@@ -2044,6 +2087,8 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     if (g_jitTableP[JIT_OP] != JIT_EA_UNIMPLEMENTED) { Log("SKIP mono jit: jump-table entry 0x%03lX is 0x%08lX, not EA's (another owner; [MonoFast] CallPath=2 has them all)", JIT_OP, g_jitTableP[JIT_OP]); return false; }
     if (!IlpShaInit()) { Log("SKIP mono jit: SHA-256 (bcrypt.dll) unavailable"); return false; }
     g_jitGroups = GetPrivateProfileIntW(L"MonoJit", L"Groups", 511, ini);
+    g_jitWide = GetPrivateProfileIntW(L"MonoJit", L"Wide", 0, ini) != 0;
+    if (g_jitWide) g_jitGroups |= 512, g_jitSse3 = IsProcessorFeaturePresent(13) != 0;  // PF_SSE3_INSTRUCTIONS_AVAILABLE
     const int templates = JitTemplates((unsigned)g_jitGroups);
     if (!templates) { Log("SKIP mono jit: no template matches EA's opcode names"); return false; }
     if (!JitAlloc()) { Log("SKIP mono jit: no address space for the region"); return false; }

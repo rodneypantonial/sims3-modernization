@@ -923,6 +923,6 @@ docs/60 §2.3 steps S2b and S3a. Built 2026-10-16, not run in game. Counters in 
 
 ## `[MonoJit]` the method compiler (docs/527 step 1, 0.36.169, counters v908; C5 templates 0.36.170, docs/207 §16.5, no new counters; `Groups` bit 256)
 
-`monojit.cpp`, default off, not in a release, Steam 1.67 only. Listed methods with a known IL hash compile after EA's transform and run on the sim thread only; every call and return still goes through the live handler. `Mode=2` verifies one call in `VerifyEvery` against the interpreter. `--ab jit` flips `jitSwitch` (0x5C38), applied at the next Simulate iteration. Details: docs/527 §8.
+`monojit.cpp`, default off, not in a release, Steam 1.67 only. Listed methods with a known IL hash compile after EA's transform and run on the sim thread only; every call and return still goes through the live handler. `Mode=2` verifies one call in `VerifyEvery` against the interpreter. `--ab jit` flips `jitSwitch` (0x5CAC), applied at the next Simulate iteration. Details: docs/527 §8.
 
 `[MonoJit] Direct=1` (docs/537, 0.36.170, counters v909, not run in game): lazy frames, a compiled call of a compiled method without EA's call path; `DirectLeaf=1` (default) leaves only, `DirectLeaf=0` chains and guarded callvirt. `Trap=1` with `TrapEvery=<n>`: the frame-reader trap, a correctness build only. Gate: `jit-reader-trap.json` with `jitTrapUnknown` 0.

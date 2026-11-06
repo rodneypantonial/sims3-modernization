@@ -3,7 +3,7 @@
 // leave is the state an exit hands the interpreter (edi = ip, eax = op, esi, arena). The verify test adds a one-opcode
 // interpreter (JitTestLdc) for pass 2. Not covered: EA's real opcode numbers and handlers (the monohost corpus has those).
 
-enum { JT_LDC2 = 1, JT_LDC3, JT_ADD, JT_STLOC, JT_LDLOC, JT_RET, JT_BRS, JT_BRTRUE, JT_LDFLD, JT_STFLD, JT_LDELEM, JT_LDFLDR4, JT_LDLOCVT, JT_LDCS, JT_MYSTERY, JT_INITOBJ, JT_ISINST, JT_SHRUN8, JT_LDCR4, JT_LDCR8, JT_LDLOCR4, JT_LDLOCR8, JT_STLOCR4, JT_STLOCR8, JT_CEQR8, JT_BLTR8S, JT_LDTHIS, JT_LDIND, JT_LDLEN, JT_LEAVES = 0x9C, JT_SWITCH = 0xE8 };
+enum { JT_LDC2 = 1, JT_LDC3, JT_ADD, JT_STLOC, JT_LDLOC, JT_RET, JT_BRS, JT_BRTRUE, JT_LDFLD, JT_STFLD, JT_LDELEM, JT_LDFLDR4, JT_LDLOCVT, JT_LDCS, JT_MYSTERY, JT_INITOBJ, JT_ISINST, JT_SHRUN8, JT_LDCR4, JT_LDCR8, JT_LDLOCR4, JT_LDLOCR8, JT_STLOCR4, JT_STLOCR8, JT_CEQR8, JT_BLTR8S, JT_LDTHIS, JT_LDIND, JT_LDLEN, JT_ADDR8, JT_CONVU4R8, JT_CONVI8R8, JT_CONVR4R8, JT_LDINDR8, JT_STINDR4, JT_LDSTR, JT_LDTOKEN, JT_CASTCLASS, JT_LEAVES = 0x9C, JT_SWITCH = 0xE8 };
 static const char* g_jtNames[0x1A9];
 static BYTE g_jtLen[0x1C1];
 static DWORD g_jtTable[0x1C1];
@@ -210,6 +210,86 @@ static void TestMonoJitInline() {
     g_jitInline = 0, g_jitLazy = lazy0;
     C.jitInlined = C.jitInlineNo = 0;
     g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D), g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);
+}
+
+// [MonoJit] Wide (docs/537 §10): group 512 stays out of Groups' default; its templates give EA's bits, a null or failed cast leaves through EA's handler
+static void TestMonoJitWide() {
+    assert(g_opInfo[JT_ADDR8].kind == K_EXIT && g_opInfo[JT_LDSTR].kind == K_EXIT);  // the 511 of the test above
+    assert(JitTemplates(1023) == 38 && g_opInfo[JT_ADDR8].kind == K_FARITH && g_opInfo[JT_CASTCLASS].kind == K_CASTCLASS);
+    static BYTE sse2 = 1;
+    const BYTE* sse2Was = g_jitSse2;
+    g_jitSse2 = &sse2, g_jitSse3 = true, g_jitMode = 1, g_jitVerifyOn = 0;
+    const auto dbl = [](int w, double d) { memcpy(g_jtArena + w, &d, 8); };
+    static unsigned short a[] = {JT_ADDR8, JT_RET}, b[] = {JT_CONVU4R8, JT_RET}, c[] = {JT_CONVI8R8, JT_RET}, d[] = {JT_CONVR4R8, JT_RET};
+    static JtMeth ma, mb, mc, md;
+    JtMake(ma, a, 2, 0), JtMake(mb, b, 2, 0), JtMake(mc, c, 2, 0), JtMake(md, d, 2, 0);
+    double r;
+    JtFrame(); dbl(0, 1.5), dbl(2, 2.25);
+    JtGo(a, 4);
+    memcpy(&r, g_jtArena, 8);
+    assert(g_jtEax == JT_RET && r == 3.75 && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2));
+    JtFrame(); dbl(0, 4000000000.75); g_jtArena[1] |= 0;
+    const DWORD hi = g_jtArena[1];
+    JtGo(b, 2);
+    assert(g_jtArena[0] == 4000000000u && g_jtArena[1] == hi);  // the low dword only, as EA's
+    JtFrame(); dbl(0, -5.5);
+    JtGo(c, 2);
+    assert(g_jtArena[0] == (DWORD)-5 && g_jtArena[1] == 0xFFFFFFFF);
+    JtFrame(); g_jtArena[0] = 0, g_jtArena[1] = 0x7FF80000;
+    JtGo(c, 2);
+    assert(!g_jtArena[0] && g_jtArena[1] == 0x80000000);  // NaN: the integer indefinite
+    JtFrame(); dbl(0, 1.0 / 3.0);
+    JtGo(d, 2);
+    memcpy(&r, g_jtArena, 8);
+    assert(r == (double)(float)(1.0 / 3.0));
+    // ldind.r8, stind.r4: a null leaves at the opcode with the stack as it was
+    static double src = 6.5;
+    static float dst;
+    static unsigned short e[] = {JT_LDINDR8, JT_RET}, f[] = {JT_STINDR4, JT_RET};
+    static JtMeth me, mf;
+    JtMake(me, e, 2, 0), JtMake(mf, f, 2, 0);
+    JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)&src;
+    JtGo(e, 2);
+    memcpy(&r, g_jtArena, 8);
+    assert(g_jtEax == JT_RET && r == 6.5);
+    JtFrame();
+    JtGo(e, 2);
+    assert(g_jtEax == JT_LDINDR8 && g_jtEdi == (DWORD)(uintptr_t)e);
+    JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)&dst; dbl(2, 0.5);
+    JtGo(f, 4);
+    assert(g_jtEax == JT_RET && dst == 0.5f && g_jtEsi == (DWORD)(uintptr_t)g_jtArena);
+    // ldstr and ldtoken read the method's items; ldtoken's value goes to the vt stack
+    static DWORD items[2] = {0x11, 0x22};
+    static unsigned short g[] = {JT_LDSTR, 1, JT_LDTOKEN, 0, JT_RET};
+    static JtMeth mg;
+    JtMake(mg, g, 5, 0, items);
+    JtFrame();
+    JtGo(g);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 0x22 && g_jtArena[2] == (DWORD)(uintptr_t)g_jtVt && g_jtVt[0] == 0x11 && g_jtEbp[-3] == (DWORD)(uintptr_t)(g_jtVt + 2));
+    // castclass: null passes, a match passes, a mismatch leaves
+    static BYTE base[0xB0], sub[0xB0], other[0xB0];
+    static const u8* superOfSub[2] = {base, sub};
+    static const u8* superOfOther[2] = {other, other};
+    base[0x14] = 1, *(WORD*)(base + 0x40) = 1;
+    *(WORD*)(sub + 0x40) = 2, *(const u8***)(sub + 0x3C) = superOfSub;
+    *(WORD*)(other + 0x40) = 2, *(const u8***)(other + 0x3C) = superOfOther;
+    static DWORD vs[1], vo[1], os[2], oo[2], ci[1];
+    vs[0] = (DWORD)(uintptr_t)sub, vo[0] = (DWORD)(uintptr_t)other, os[0] = (DWORD)(uintptr_t)vs, oo[0] = (DWORD)(uintptr_t)vo, ci[0] = (DWORD)(uintptr_t)base;
+    static unsigned short h[] = {JT_CASTCLASS, 0, JT_RET};
+    static JtMeth mh;
+    JtMake(mh, h, 3, 0, ci);
+    JtFrame();
+    JtGo(h, 2);
+    assert(g_jtEax == JT_RET && !g_jtArena[0]);
+    JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)os;
+    JtGo(h, 2);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == (DWORD)(uintptr_t)os);
+    JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)oo;
+    JtGo(h, 2);
+    assert(g_jtEax == JT_CASTCLASS && g_jtEdi == (DWORD)(uintptr_t)h && g_jtArena[0] == (DWORD)(uintptr_t)oo);
+    g_jitSse2 = sse2Was, g_jitSse3 = false;
+    memset(g_opInfo, 0, sizeof(g_opInfo));
+    JitTemplates(511);
 }
 
 static void TestMonoJitDirect() {
@@ -424,7 +504,9 @@ static void TestMonoJit() {
         {JT_LDELEM, "ldelem.i4", 1}, {JT_LDFLDR4, "ldfld.r4", 2}, {JT_LDLOCVT, "ldloc.vt", 4}, {JT_LDCS, "ldc.i4.s", 2}, {JT_MYSTERY, "mystery", 1}, {JT_LEAVES, "leave.s", 2}, {JT_SWITCH, "switch", 3},
         {JT_INITOBJ, "initobj", 3}, {JT_ISINST, "isinst", 2}, {JT_SHRUN8, "shr.un.i8", 1}, {JT_LDCR4, "ldc.r4", 3}, {JT_LDCR8, "ldc.r8", 5},
         {JT_LDLOCR4, "ldloc.r4", 2}, {JT_LDLOCR8, "ldloc.r8", 2}, {JT_STLOCR4, "stloc.r4", 2}, {JT_STLOCR8, "stloc.r8", 2}, {JT_CEQR8, "ceq.r8", 1}, {JT_BLTR8S, "blt.r8.s", 2},
-        {JT_LDTHIS, "ldthis", 1}, {JT_LDIND, "ldind.i4", 1}, {JT_LDLEN, "ldlen", 1}};
+        {JT_LDTHIS, "ldthis", 1}, {JT_LDIND, "ldind.i4", 1}, {JT_LDLEN, "ldlen", 1},
+        {JT_ADDR8, "add.r8", 1}, {JT_CONVU4R8, "conv.u4.r8", 1}, {JT_CONVI8R8, "conv.i8.r8", 1}, {JT_CONVR4R8, "conv.r4.r8", 1}, {JT_LDINDR8, "ldind.r8", 1}, {JT_STINDR4, "stind.r4", 1},
+        {JT_LDSTR, "ldstr", 2}, {JT_LDTOKEN, "ldtoken", 2}, {JT_CASTCLASS, "castclass", 2}};
     for (const auto& o : kOps) g_jtNames[o.op] = o.name, g_jtLen[o.op] = (BYTE)o.len;
     g_jitTableP = g_jtTable, g_jitOpNames = g_jtNames, g_jitOpLen = g_jtLen, g_jitMemcpy = (DWORD)(uintptr_t)JtMemcpy;
     g_jitMemset = (DWORD)(uintptr_t)JtMemset, g_jitAullshr = (DWORD)(uintptr_t)JtAullshr, g_jitIfaceOff = (DWORD)(uintptr_t)JtIfaceOff;
@@ -798,6 +880,7 @@ static void TestMonoJit() {
     g_jtTable[JT_LDC2] = (DWORD)(uintptr_t)JitTestStop;
 
     TestMonoJitInline();
+    TestMonoJitWide();
     TestMonoJitDirect();
 
     // the region: code pages are not writable once a method is done

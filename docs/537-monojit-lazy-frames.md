@@ -67,7 +67,7 @@ So `DirectLeaf=1` has 0 listed edges and `DirectLeaf=0` has 122,974 calls, 0.54%
 
 - `tools/harness/queues/jit-reader-trap.json`: `bp-jit-trap-chain`, `ip-jit-trap-chain` (repro `jit-reader-trap`, samplers off, the gate), `ip-jit-trap-samplers` (own off-thread readers).
 - `tools/harness/queues/jit-verify.json`: `bp-jit-lazy-chain`, `ip-jit-lazy-chain` (`Mode=2 Direct=1 DirectLeaf=0`).
-- All need `game-copy/ts3native.asi.jit2` (minCounters 909). Order: trap, then verify, then a clean night (docs/527 §6). No timing job: the compiler is measured statically.
+- All need `game-copy/ts3native.asi.jitall` (minCounters 911, updated from `.jit2` 2026-11-06). Order: trap, then verify, then a clean night (docs/527 §6), then `jit-ab`. No timing job: the compiler is measured statically.
 
 ## 7. Open
 
@@ -125,6 +125,36 @@ Both gates below hold for host and game; the code is a copy, as with the rest of
 [measured, host] A lazy pass counts a site twice. New corpus case `JitKIN.Run`: tiny getters, a null at each base, value-type `this`, a hiding method. Selftest `TestMonoJitInline`: value and high dword, null, remoting class, ForceJIT, no room, null inner base, tier 1 refusals, `ldind`, `ldlen`, `con.call`.
 
 **Coverage in the game:** `List.get_Capacity`, `Int32.Equals`, `Int32.GetHashCode` are listed and inline; the 19 accessors of docs/207 §9 mostly call out, branch or store, and their corpus rows stay as they are. Most refusals are size: `GetPrev`, `GetSlot`, `DoHash`, `GrowIfNeeded`. The gain is small unless the list gets more tiny callees. No game run yet. Counters v911: `jitInlined`, `jitInlineNo`.
+
+## 10. S5: frame-free exits and clauses (2026-11-06, off by default)
+
+`[MonoJit] Wide=1`, host `MONOHOST_JITWIDE=1`. Group bit 512, added to `Groups` only by `Wide`: with `Wide=0` no table row and no refusal changes.
+
+| Template | Source | Check |
+|---|---|---|
+| `add/sub/mul/div.r8`, `neg.r8`, `conv.r4.r8`, `conv.r4/r8.i4/i8` | docs/221 table, x87 as EA | emu 49,152 cases on the spec bytes; corpus `Add/Sub/Mul/Div`, `NegR8`, `ConvR4R8`; selftest |
+| `conv.i1/i2/i4.r8`, `conv.u1/u2.r8` | docs/221, `cvttsd2si`; signed forms only when `[0x1234374]` is set at compile time | corpus. The flag read 0 in the host: `conv.i4.r8` stays an exit there, so the template has **not run** |
+| `conv.u4/i8/u8.r8` | `fisttp` for the chop and `_ftol2`, needs SSE3 | C10 below; corpus `ConvU4R8`, `ConvI8R8`, `ConvU8R8`; selftest incl. NaN |
+| `ldind.r4/r8`, `stind.r4/r8` | x87, Satb barrier; a null exits, the fault stays EA's | selftest, new corpus `JitKI.Wide` |
+| `ldstr` | `0xE56135`: slot = `items[w1]` | selftest, corpus |
+| `ldtoken` | `0xE57A11`: slot = cursor, `[cursor] = items[w1]`, cursor += 8 | selftest, corpus |
+| `castclass` | `0xE56449`, `EmitIsinst`'s tests; null passes, a failed test exits and EA throws; remoting and array classes stay exits | selftest, new corpus `JitKI.CastS`, `CastI` |
+| Methods with clauses | the host's way: normal body, no lazy body, `verifyOk` false, so not verified per call | corpus only |
+
+**`box` not built.** It allocates: a collection under an unwritten lazy frame is outside the census of §3, and the exit cost in a normal body is small. **No list rows for clause methods:** the switch lets a listed one compile, none is listed.
+
+**C10** [measured: i7-11800H, `tools/emu/fisttp-check.cpp`]: `fisttp q` against `fnstcw; or 0xC00; fldcw; fistp q`: 600,465,607 inputs (specials, 8,193 neighbours each of ±2^31, 2^32, 2^63, 2^64, 300 M random bit patterns, 300 M in the integer range), 154,569,941 integer-indefinite results, 0 differ in value, exception flags or stack top. One CPU. Not compared with EA's `_ftol2` itself; the corpus covers `conv.i8.r8` and `conv.u8.r8` through the real handlers.
+
+| Host, `--count`, lazy on | `Wide=0` | `Wide=1` |
+|---|---:|---:|
+| Native ops, static | 14,667 | 14,839 |
+| Exit sites, static | 2,002 | 1,830 |
+| Lazy bodies | 594 | 633 |
+| `mul.r8` + `add.r8` + `sub.r8` exits taken | 58,226 | 0 |
+
+[measured, host] Exits taken do not fall overall (13.30 M, 13.44 M): more lazy bodies mean more lazy `ret` exits counted, the bench is not the game. Accessors of docs/207 §9: `GetComponent` keeps `callvirt`, `ret`, `call` and loses `ldtoken`, `castclass`; `get_LotCurrent` loses `castclass`; `SimClock.ElapsedTimeInMinutes` loses `ldind.r4`, `sub.r8`, `stind.r4`.
+
+Corpus, 209 cases: 0 differ, 0 unstable, per-call mismatch 0: `Wide=1` lazy off and on, `Wide=1 Inline=2` lazy on. Not run: `Wide=1 Inline=2` lazy off. The list is unchanged: `tools/jit-hot.ts` judges rows with `Wide=0` exits. No game run. Counters v911: `jitWide`, `jitWideNo` are reserved and stay 0 for now.
 
 ## 11. The verifier's `kept -1` mismatches (2026-11-06)
 
