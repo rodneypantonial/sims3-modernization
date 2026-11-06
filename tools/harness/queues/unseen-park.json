@@ -1,17 +1,17 @@
 {
-  "note": "unseenpark (docs/243 D1, §9), NOT RUN. Build first from feature/unseenpark: node tools/setup/build-fixes.ts, park build/ts3fixes.package as game-copy/ts3fixes.package.upark, then with --on kAutLive as game-copy/ts3fixes.package.upark-live; ts3agent from this branch (node tools/harness/build-agent.ts: switch name and unseen_park_* counters); game-copy/ts3native.asi.gate2 must exist. After the four A/Bs read arm-ms: continue only at >= 5 ms/s on BP and IP in both orders; under that, hold the queue (one fix round, then park). Stop now if searches fall under ~15% or a routing bar FAILs (R1-R6 of docs/246 §6 in gate2-report.ts, thresholds are judgement; the `routes` column is sim-thread calls only and is not a stop signal). BP A/B jobs carry routingFailFast scope unseen; IP does not (its off arm has marked plans >= 300 ms), R5 covers IP. Held Sims that become seen release in 4-tick slots over kUnseenParkStaggerTicks (16): read unseen_park_burst_max and unseen_park_stagger_defer. bp-upark-check runs with EA story progression on. Focus and arrive jobs are the gate2 repros on the gate2 stack (they need a direct pick, so go-live must act).",
+  "note": "unseenpark (docs/243 D1, §9), NOT RUN. Pair: mono1106 from master 000589df (builds.json): game-copy/ts3fixes.package.mono1106-upark = kAutLive=False (--on kAutLive no longer builds: True is the default), game-copy/ts3fixes.package.mono1106-upark-live = default tuning; ts3agent from master. After the four A/Bs read arm-ms: continue only at >= 5 ms/s on BP and IP in both orders; under that, hold the queue (one fix round, then park). Stop now if searches fall under ~15% or a routing bar FAILs (R1-R6 of docs/246 §6 in gate2-report.ts, thresholds are judgement; the `routes` column is sim-thread calls only and is not a stop signal). BP A/B jobs carry routingFailFast scope unseen; IP does not (its off arm has marked plans >= 300 ms), R5 covers IP. Held Sims that become seen release in 4-tick slots over kUnseenParkStaggerTicks (16): read unseen_park_burst_max and unseen_park_stagger_defer. bp-upark-check runs with EA story progression on. Focus and arrive jobs are the gate2 repros on the gate2 stack (they need a direct pick, so go-live must act).",
   "stopQueueOnFail": true,
   "smoke": {
     "id": "bp-upark-smoke",
     "note": "Smoke (4 min BP, --ab unseenpark slice 1): arm split, switch read-back, held > 0, AutonomyManager.Add ok in the applied list.",
-    "asi": "game-copy/ts3native.asi.gate2",
-    "fixesPackage": "game-copy/ts3fixes.package.upark",
+    "asi": "game-copy/ts3native.asi.mono1106",
+    "fixesPackage": "game-copy/ts3fixes.package.mono1106-upark",
     "releaseDefaults": true,
     "minCounters": 159,
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
+    "pinReason": "docs/243 §9: mono1106 pair from master 000589df: asi = master native, packages hold the switch (2026-11-06)",
     "save": "Baseline-BP-Spring",
     "earlyGates": [
       {
@@ -47,14 +47,14 @@
     {
       "id": "bp-upark-ab",
       "note": "docs/243 §7: 10 min in-load A/B at autunseen's release setting (off), off first. Read: total ms/s per arm (arm-ms.ts). Bar: >= 5 ms/s in both orders on BP and IP, hitches not worse. Machine quiet, IDE closed. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R6 replace the routes/s stop line; add a pair with autunseen on.",
-      "asi": "game-copy/ts3native.asi.gate2",
-      "fixesPackage": "game-copy/ts3fixes.package.upark",
+      "asi": "game-copy/ts3native.asi.mono1106",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-upark",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
+      "pinReason": "docs/243 §9: mono1106 pair from master 000589df: asi = master native, packages hold the switch (2026-11-06)",
       "save": "Baseline-BP-Spring",
       "earlyGates": [
         {
@@ -92,14 +92,14 @@
     {
       "id": "bp-upark-ab-onfirst",
       "note": "docs/243 §7: 10 min in-load A/B at autunseen's release setting (off), on first. Read: total ms/s per arm (arm-ms.ts). Bar: >= 5 ms/s in both orders on BP and IP, hitches not worse. Machine quiet, IDE closed. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R6 replace the routes/s stop line; add a pair with autunseen on.",
-      "asi": "game-copy/ts3native.asi.gate2",
-      "fixesPackage": "game-copy/ts3fixes.package.upark",
+      "asi": "game-copy/ts3native.asi.mono1106",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-upark",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
+      "pinReason": "docs/243 §9: mono1106 pair from master 000589df: asi = master native, packages hold the switch (2026-11-06)",
       "save": "Baseline-BP-Spring",
       "earlyGates": [
         {
@@ -138,14 +138,14 @@
     {
       "id": "ip-upark-ab",
       "note": "docs/243 §7: 10 min in-load A/B at autunseen's release setting (off), off first. Read: total ms/s per arm (arm-ms.ts). Bar: >= 5 ms/s in both orders on BP and IP, hitches not worse. Machine quiet, IDE closed. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R6 (R5 on ufLong, no routingFailFast on IP).",
-      "asi": "game-copy/ts3native.asi.gate2",
-      "fixesPackage": "game-copy/ts3fixes.package.upark",
+      "asi": "game-copy/ts3native.asi.mono1106",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-upark",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
+      "pinReason": "docs/243 §9: mono1106 pair from master 000589df: asi = master native, packages hold the switch (2026-11-06)",
       "save": "Baseline-IP-Spring",
       "earlyGates": [
         {
@@ -179,14 +179,14 @@
     {
       "id": "ip-upark-ab-onfirst",
       "note": "docs/243 §7: 10 min in-load A/B at autunseen's release setting (off), on first. Read: total ms/s per arm (arm-ms.ts). Bar: >= 5 ms/s in both orders on BP and IP, hitches not worse. Machine quiet, IDE closed. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R6 (R5 on ufLong, no routingFailFast on IP).",
-      "asi": "game-copy/ts3native.asi.gate2",
-      "fixesPackage": "game-copy/ts3fixes.package.upark",
+      "asi": "game-copy/ts3native.asi.mono1106",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-upark",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
+      "pinReason": "docs/243 §9: mono1106 pair from master 000589df: asi = master native, packages hold the switch (2026-11-06)",
       "save": "Baseline-IP-Spring",
       "earlyGates": [
         {
@@ -221,12 +221,12 @@
     {
       "id": "bp-upark-check",
       "note": "docs/243 §7 correctness, 15 min, unseenpark on, EA story progression on: unseen_park_arrivals (compare the A/B arms), Overwatch resets, work attendance, GoHome, exempt and snap-back counts; I-243-4.",
-      "asi": "game-copy/ts3native.asi.gate2",
-      "fixesPackage": "game-copy/ts3fixes.package.upark",
+      "asi": "game-copy/ts3native.asi.mono1106",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-upark",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [],
-      "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
+      "pinReason": "docs/243 §9: mono1106 pair from master 000589df: asi = master native, packages hold the switch (2026-11-06)",
       "save": "Baseline-BP-Spring",
       "earlyGates": [
         {
@@ -259,14 +259,14 @@
     {
       "id": "bp-upark-loop",
       "note": "Correctness, repro unseen-park-loop (STRESS): snap-back on camera jumps, pause, scratch save, off half.",
-      "asi": "game-copy/ts3native.asi.gate2",
-      "fixesPackage": "game-copy/ts3fixes.package.upark",
+      "asi": "game-copy/ts3native.asi.mono1106",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-upark",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
+      "pinReason": "docs/243 §9: mono1106 pair from master 000589df: asi = master native, packages hold the switch (2026-11-06)",
       "save": "Baseline-BP-Spring",
       "earlyGates": [
         {
@@ -293,7 +293,7 @@
     {
       "id": "bp-upark-focus",
       "note": "Visible behaviour with unseenpark on, on the gate2 stack: docs/222 §11.2 V1-V4, hard: focused Sim plausible, needs not starving, not stuck, exact within 3 s, no pop. FAIL = thrown focus_result.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -394,8 +394,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
-      "fixesPackage": "game-copy/ts3fixes.package.upark-live",
+      "pinReason": "docs/243 §9: mono1106 pair from master 000589df: asi = master native, packages hold the switch (2026-11-06)",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-upark-live",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -414,7 +414,7 @@
     {
       "id": "ip-upark-focus",
       "note": "Visible behaviour with unseenpark on, on the gate2 stack: docs/222 §11.2 V1-V4, hard: focused Sim plausible, needs not starving, not stuck, exact within 3 s, no pop. FAIL = thrown focus_result.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -515,8 +515,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
-      "fixesPackage": "game-copy/ts3fixes.package.upark-live",
+      "pinReason": "docs/243 §9: mono1106 pair from master 000589df: asi = master native, packages hold the switch (2026-11-06)",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-upark-live",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {
@@ -535,7 +535,7 @@
     {
       "id": "bp-upark-arrive",
       "note": "Visible behaviour with unseenpark on, on the gate2 stack: docs/222 §11.2 V5, hard: Sims arriving on the active lot in view. STRESS labelled.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -636,8 +636,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
-      "fixesPackage": "game-copy/ts3fixes.package.upark-live",
+      "pinReason": "docs/243 §9: mono1106 pair from master 000589df: asi = master native, packages hold the switch (2026-11-06)",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-upark-live",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -656,7 +656,7 @@
     {
       "id": "ip-upark-arrive",
       "note": "Visible behaviour with unseenpark on, on the gate2 stack: docs/222 §11.2 V5, hard: Sims arriving on the active lot in view. STRESS labelled.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -757,8 +757,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/243 §9: gate2 asi = current master native; packages = this branch, they hold the switch (2026-11-06)",
-      "fixesPackage": "game-copy/ts3fixes.package.upark-live",
+      "pinReason": "docs/243 §9: mono1106 pair from master 000589df: asi = master native, packages hold the switch (2026-11-06)",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-upark-live",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {

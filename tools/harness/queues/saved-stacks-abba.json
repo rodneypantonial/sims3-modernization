@@ -4,10 +4,10 @@
     {
       "id": "bp-before-1",
       "note": "ABBA bp before",
-      "asi": "game-copy/swapfix/ts3native.asi",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/swapfix/ts3native.ini",
       "fixesPackage": "game-copy/swapfix/ts3fixes-before.package",
-      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "pinReason": "saved-stacks test: after = mono1106 pair at master 000589df, before = swapfix/ts3fixes-before.package (no fix), same asi and ini (ts3native unchanged by the fix)",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "gameArgs": [
@@ -25,10 +25,10 @@
     {
       "id": "bp-after-1",
       "note": "ABBA bp after",
-      "asi": "game-copy/swapfix/ts3native.asi",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/swapfix/ts3native.ini",
-      "fixesPackage": "game-copy/swapfix/ts3fixes-after.package",
-      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+      "pinReason": "saved-stacks test: after = mono1106 pair at master 000589df, before = swapfix/ts3fixes-before.package (no fix), same asi and ini (ts3native unchanged by the fix)",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "gameArgs": [
@@ -46,10 +46,10 @@
     {
       "id": "bp-after-2",
       "note": "ABBA bp after",
-      "asi": "game-copy/swapfix/ts3native.asi",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/swapfix/ts3native.ini",
-      "fixesPackage": "game-copy/swapfix/ts3fixes-after.package",
-      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+      "pinReason": "saved-stacks test: after = mono1106 pair at master 000589df, before = swapfix/ts3fixes-before.package (no fix), same asi and ini (ts3native unchanged by the fix)",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "gameArgs": [
@@ -67,10 +67,10 @@
     {
       "id": "bp-before-2",
       "note": "ABBA bp before",
-      "asi": "game-copy/swapfix/ts3native.asi",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/swapfix/ts3native.ini",
       "fixesPackage": "game-copy/swapfix/ts3fixes-before.package",
-      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "pinReason": "saved-stacks test: after = mono1106 pair at master 000589df, before = swapfix/ts3fixes-before.package (no fix), same asi and ini (ts3native unchanged by the fix)",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "gameArgs": [
@@ -88,10 +88,10 @@
     {
       "id": "ip-before-1",
       "note": "ABBA ip before",
-      "asi": "game-copy/swapfix/ts3native.asi",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/swapfix/ts3native.ini",
       "fixesPackage": "game-copy/swapfix/ts3fixes-before.package",
-      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "pinReason": "saved-stacks test: after = mono1106 pair at master 000589df, before = swapfix/ts3fixes-before.package (no fix), same asi and ini (ts3native unchanged by the fix)",
       "save": "Baseline-IP",
       "releaseDefaults": true,
       "gameArgs": [
@@ -109,10 +109,10 @@
     {
       "id": "ip-after-1",
       "note": "ABBA ip after",
-      "asi": "game-copy/swapfix/ts3native.asi",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/swapfix/ts3native.ini",
-      "fixesPackage": "game-copy/swapfix/ts3fixes-after.package",
-      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+      "pinReason": "saved-stacks test: after = mono1106 pair at master 000589df, before = swapfix/ts3fixes-before.package (no fix), same asi and ini (ts3native unchanged by the fix)",
       "save": "Baseline-IP",
       "releaseDefaults": true,
       "gameArgs": [
@@ -130,10 +130,10 @@
     {
       "id": "ip-after-2",
       "note": "ABBA ip after",
-      "asi": "game-copy/swapfix/ts3native.asi",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/swapfix/ts3native.ini",
-      "fixesPackage": "game-copy/swapfix/ts3fixes-after.package",
-      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+      "pinReason": "saved-stacks test: after = mono1106 pair at master 000589df, before = swapfix/ts3fixes-before.package (no fix), same asi and ini (ts3native unchanged by the fix)",
       "save": "Baseline-IP",
       "releaseDefaults": true,
       "gameArgs": [
@@ -151,10 +151,10 @@
     {
       "id": "ip-before-2",
       "note": "ABBA ip before",
-      "asi": "game-copy/swapfix/ts3native.asi",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/swapfix/ts3native.ini",
       "fixesPackage": "game-copy/swapfix/ts3fixes-before.package",
-      "pinReason": "saved-stacks test: the pair built from this branch against the same pair at master (ts3native unchanged by the fix)",
+      "pinReason": "saved-stacks test: after = mono1106 pair at master 000589df, before = swapfix/ts3fixes-before.package (no fix), same asi and ini (ts3native unchanged by the fix)",
       "save": "Baseline-IP",
       "releaseDefaults": true,
       "gameArgs": [

@@ -5,10 +5,10 @@
     {
       "id": "bp-tinyui-off",
       "note": "Tiny UI Fix installed, [AutShadow] off. PASS = 0 crashes, no freeze, 0 script errors, 'fixes off: autshadow (verified)', no 'autshadow go-live' line and no [AutShadow] section in the ts3native.log ini diag, autshadow_skips and autshadow_gm4_methods stay 0: the game is unaffected without the Mono speed-up.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/asi-mono-offthread/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
-      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+      "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "gameArgs": [
@@ -42,10 +42,10 @@
     {
       "id": "bp-tinyui-on",
       "note": "Tiny UI Fix installed, [AutShadow] on (Mode 1, cut and worker). PASS = 0 crashes, 0 script errors, modules hashed (autshadow_content_modules >= 1, not -1 = MVID gate), autshadow_gm6_faults 0, requests served (autshadow_skips >= 1): the content guard keeps it on. FAIL on the counters = [AutShadow] went off for the session: keep the CHANGELOG known issue, no code change.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/asi-mono-offthread/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
-      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+      "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "gameArgs": [

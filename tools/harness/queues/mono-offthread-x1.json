@@ -1,10 +1,10 @@
 {
-  "note": "mono-offthread-x1 (audit X1): first game run of the merged Mono stack on the gate2 pair. Smoke = Mode 3 acting --ab autunseen (5 min BP), then BP/IP/SV Mode R + Satb=2, then the O6 ini path. Any A1-A3 or crash: fix before every other Mono job. kAutLive True is now in every master package (B14, push, D2 and AutonomyManager.Add hooks, one interpreter frame each), cost unmeasured [inferred]: the G3 cross-run in golive-unseen-gate2.json (gate2-rel = kAutLive False) is what prices it; read this queue knowing the hooks are in.",
+  "note": "mono-offthread-x1 (audit X1): first game run of the merged Mono stack on the mono1106 pair. Smoke = Mode 3 acting --ab autunseen (5 min BP), then BP/IP/SV Mode R + Satb=2, then the O6 ini path. Any A1-A3 or crash: fix before every other Mono job. kAutLive True is now in every master package (B14, push, D2 and AutonomyManager.Add hooks, one interpreter frame each), cost unmeasured [inferred]: the G3 cross-run in golive-unseen-gate2.json (gate2-rel = kAutLive False) is what prices it; read this queue knowing the hooks are in.",
   "stopQueueOnFail": true,
   "smoke": {
     "id": "bp-x1-smoke",
     "note": "Smoke (5 min BP, --ab autunseen slice 1): proves the per-arm split (on/off slices in <tag>-ab.json, g8_ counters per arm), the switch read-back (fixes on/off verified lines) and the go-live log lines on the rel025c base. FAIL: stop.",
-    "asi": "game-copy/ts3native.asi.gate2",
+    "asi": "game-copy/ts3native.asi.mono1106",
     "releaseDefaults": true,
     "minCounters": 159,
     "ini": {
@@ -99,8 +99,8 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
-    "fixesPackage": "game-copy/ts3fixes.package.gate2",
+    "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+    "fixesPackage": "game-copy/ts3fixes.package.mono1106",
     "save": "Baseline-BP-Spring",
     "run": {
       "profile": {
@@ -118,7 +118,7 @@
   },
   "jobs": [
     {
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -184,10 +184,10 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
       "id": "bp-x1-moder",
       "note": "X1: Mode R + Satb=2 on the merged stack, 10 min, sample 1 in 4. PASS: 0 crashes, A1-A3 0 (shadowCheck), G-M6 gates 0. First Mode R on master: route RO defaults, #283 KeepVirtual, [IlPatch] off, v0.2.6 removals.",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -201,7 +201,7 @@
       "timeoutMin": 30
     },
     {
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -267,10 +267,10 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
       "id": "ip-x1-moder",
       "note": "X1: Mode R + Satb=2 on the merged stack, 10 min, sample 1 in 4. PASS: 0 crashes, A1-A3 0 (shadowCheck), G-M6 gates 0. First Mode R on master: route RO defaults, #283 KeepVirtual, [IlPatch] off, v0.2.6 removals.",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {
@@ -284,7 +284,7 @@
       "timeoutMin": 30
     },
     {
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -350,10 +350,10 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
       "id": "sv-x1-moder",
       "note": "X1: Mode R + Satb=2 on the merged stack, 10 min, sample 1 in 4. PASS: 0 crashes, A1-A3 0 (shadowCheck), G-M6 gates 0. First Mode R on master: route RO defaults, #283 KeepVirtual, [IlPatch] off, v0.2.6 removals.",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "run": {
@@ -367,7 +367,7 @@
       "timeoutMin": 30
     },
     {
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -464,10 +464,10 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
       "id": "bp-x1-ini-unseen",
       "note": "O6: [AutShadow] Unseen=1 turns go-live on with no test switch. PASS: 0 crashes, the Unseen log line, autunseen_posted >= 1 with no fixesOn in the profile.",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {

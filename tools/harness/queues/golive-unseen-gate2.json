@@ -1,10 +1,10 @@
 {
-  "note": "golive-unseen-gate2 (docs/222 §11, Rodney 2026-11-06 R1 + R3): default-ON gate for unseen-direct go-live. Old cadence / pushes / GoHome bars do not gate. First run golive-unseen-gate2-pace.json. Build first: ts3native.asi.gate2 from master; ts3fixes.package.gate2 (kAutLive True by default since O6) at the chosen pace; ts3fixes.package.gate2-rel as the release builds it; ts3agent with focus_watch. Read: node tools/harness/gate2-report.ts golive-unseen-gate2-<date>. Added 2026-11-06 (§11.8): speed 1 pair. Audit=50 cost: no arm, gate2-report.ts reads ts3native cutAuditUs per arm (bar 0.5 ms/s, my judgement).",
+  "note": "golive-unseen-gate2 (docs/222 §11, Rodney 2026-11-06 R1 + R3): default-ON gate for unseen-direct go-live. Old cadence / pushes / GoHome bars do not gate. First run golive-unseen-gate2-pace.json. Build first: ts3native.asi.mono1106 from master; ts3fixes.package.mono1106 (kAutLive True by default since O6) at the chosen pace; ts3fixes.package.mono1106-rel as the release builds it; ts3agent with focus_watch. Read: node tools/harness/gate2-report.ts golive-unseen-gate2-<date>. Added 2026-11-06 (§11.8): speed 1 pair. Audit=50 cost: no arm, gate2-report.ts reads ts3native cutAuditUs per arm (bar 0.5 ms/s, my judgement).",
   "stopQueueOnFail": true,
   "smoke": {
     "id": "bp-gu2-smoke",
     "note": "Smoke (5 min BP, --ab autunseen slice 1): arm split, switch read-back, go-live log lines.",
-    "asi": "game-copy/ts3native.asi.gate2",
+    "asi": "game-copy/ts3native.asi.mono1106",
     "releaseDefaults": true,
     "minCounters": 159,
     "ini": {
@@ -98,8 +98,8 @@
     "gameArgs": [
       "-disablestoryprogression"
     ],
-    "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-    "fixesPackage": "game-copy/ts3fixes.package.gate2",
+    "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+    "fixesPackage": "game-copy/ts3fixes.package.mono1106",
     "save": "Baseline-BP-Spring",
     "noiseCheck": false,
     "run": {
@@ -120,7 +120,7 @@
     {
       "id": "bp-gu2-focus",
       "note": "docs/222 §11.2 V1-V4, hard: focused Sim plausible, needs not starving, not stuck, exact within 3 s, no pop. FAIL = thrown focus_result.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -214,8 +214,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -234,7 +234,7 @@
     {
       "id": "ip-gu2-focus",
       "note": "docs/222 §11.2 V1-V4, hard: focused Sim plausible, needs not starving, not stuck, exact within 3 s, no pop. FAIL = thrown focus_result.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -328,8 +328,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {
@@ -348,7 +348,7 @@
     {
       "id": "bp-gu2-arrive",
       "note": "docs/222 §11.2 V5, hard: Sims arriving on the active lot in view. STRESS labelled.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -442,8 +442,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -462,7 +462,7 @@
     {
       "id": "ip-gu2-arrive",
       "note": "docs/222 §11.2 V5, hard: Sims arriving on the active lot in view. STRESS labelled.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -556,8 +556,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {
@@ -576,7 +576,7 @@
     {
       "id": "bp-gu2-fastspeed-ab",
       "note": "docs/222 §11.4: behaviour at speed 2. Reads whether the ultra-speed cadence loss exists at a speed players use. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R4 as log (few plans per arm at low speed).",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -670,8 +670,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -696,7 +696,7 @@
     {
       "id": "bp-gu2-speed1-ab",
       "note": "docs/222 §11.8: behaviour at speed 1 (normal), 30 min. Reads whether the ultra-speed cadence loss exists at the speed most players use. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R4 as log (few plans per arm at low speed).",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -790,8 +790,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -816,7 +816,7 @@
     {
       "id": "ip-gu2-fastspeed-ab",
       "note": "docs/222 §11.4: behaviour at speed 2. Reads whether the ultra-speed cadence loss exists at a speed players use.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -910,8 +910,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {
@@ -932,7 +932,7 @@
     {
       "id": "ip-gu2-speed1-ab",
       "note": "docs/222 §11.8: behaviour at speed 1 (normal), 30 min. Reads whether the ultra-speed cadence loss exists at the speed most players use.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -1026,8 +1026,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {
@@ -1048,7 +1048,7 @@
     {
       "id": "bp-gu2-t-ab",
       "note": "docs/222 §11.5 bar G1, G2: 18 min ABBA. Read gate2-report.ts. Machine quiet, IDE closed. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R6 are bars for default ON, with the hitch-ab rule.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -1142,8 +1142,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "run": {
         "profile": {
@@ -1166,7 +1166,7 @@
     {
       "id": "bp-gu2-t-ab-onfirst",
       "note": "docs/222 §11.5 bar G1, G2: 18 min ABBA. Read gate2-report.ts. Machine quiet, IDE closed. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1-R6 are bars for default ON, with the hitch-ab rule.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -1260,8 +1260,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "run": {
         "profile": {
@@ -1285,7 +1285,7 @@
     {
       "id": "ip-gu2-t-ab",
       "note": "docs/222 §11.5 bar G1, G2: 18 min ABBA. Read gate2-report.ts. Machine quiet, IDE closed.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -1379,8 +1379,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "run": {
         "profile": {
@@ -1399,7 +1399,7 @@
     {
       "id": "ip-gu2-t-ab-onfirst",
       "note": "docs/222 §11.5 bar G1, G2: 18 min ABBA. Read gate2-report.ts. Machine quiet, IDE closed.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -1493,8 +1493,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "run": {
         "profile": {
@@ -1514,14 +1514,14 @@
     {
       "id": "bp-gu2-x-a1-rel",
       "note": "docs/222 §11.5 bar G3: cross-run ABBA, release state (no kAutLive hook, no worker). In-load --ab cannot see what the stack costs just by being installed (audit §1.3).",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2-rel",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-rel",
       "save": "Baseline-BP-Spring",
       "run": {
         "profile": {
@@ -1535,7 +1535,7 @@
     {
       "id": "bp-gu2-x-b1-stack",
       "note": "docs/222 §11.5 bar G3: cross-run ABBA, the full default-ON stack.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -1629,8 +1629,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "run": {
         "profile": {
@@ -1647,7 +1647,7 @@
     {
       "id": "bp-gu2-x-b2-stack",
       "note": "docs/222 §11.5 bar G3: cross-run ABBA, the full default-ON stack.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -1741,8 +1741,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "run": {
         "profile": {
@@ -1759,14 +1759,14 @@
     {
       "id": "bp-gu2-x-a2-rel",
       "note": "docs/222 §11.5 bar G3: cross-run ABBA, release state (no kAutLive hook, no worker). In-load --ab cannot see what the stack costs just by being installed (audit §1.3).",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2-rel",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-rel",
       "save": "Baseline-BP-Spring",
       "run": {
         "profile": {
@@ -1780,14 +1780,14 @@
     {
       "id": "ip-gu2-x-a1-rel",
       "note": "docs/222 §11.5 bar G3: cross-run ABBA, release state (no kAutLive hook, no worker). In-load --ab cannot see what the stack costs just by being installed (audit §1.3).",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2-rel",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-rel",
       "save": "Baseline-IP-Spring",
       "run": {
         "profile": {
@@ -1801,7 +1801,7 @@
     {
       "id": "ip-gu2-x-b1-stack",
       "note": "docs/222 §11.5 bar G3: cross-run ABBA, the full default-ON stack.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -1895,8 +1895,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "run": {
         "profile": {
@@ -1913,7 +1913,7 @@
     {
       "id": "ip-gu2-x-b2-stack",
       "note": "docs/222 §11.5 bar G3: cross-run ABBA, the full default-ON stack.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -2007,8 +2007,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "run": {
         "profile": {
@@ -2025,14 +2025,14 @@
     {
       "id": "ip-gu2-x-a2-rel",
       "note": "docs/222 §11.5 bar G3: cross-run ABBA, release state (no kAutLive hook, no worker). In-load --ab cannot see what the stack costs just by being installed (audit §1.3).",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2-rel",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106-rel",
       "save": "Baseline-IP-Spring",
       "run": {
         "profile": {
@@ -2046,7 +2046,7 @@
     {
       "id": "bp-gu2-out-off",
       "note": "docs/222 §11.3: 30 min whole-arm run (~14 sim days), same seed. Long-run outcomes a player can notice, read by gate2-report.ts. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1, R2, R4 whole-run, same seed (vs -out-on).",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -2119,8 +2119,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -2142,7 +2142,7 @@
     {
       "id": "bp-gu2-out-on",
       "note": "docs/222 §11.3: 30 min whole-arm run (~14 sim days), same seed. Long-run outcomes a player can notice, read by gate2-report.ts. Routing bars R1-R6 (docs/246 §6, gate2-report.ts, thresholds are judgement): R1, R2, R4 whole-run, same seed (vs -out-off).",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -2236,8 +2236,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -2259,7 +2259,7 @@
     {
       "id": "ip-gu2-out-off",
       "note": "docs/222 §11.3: 30 min whole-arm run (~14 sim days), same seed. Long-run outcomes a player can notice, read by gate2-report.ts.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -2332,8 +2332,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {
@@ -2351,7 +2351,7 @@
     {
       "id": "ip-gu2-out-on",
       "note": "docs/222 §11.3: 30 min whole-arm run (~14 sim days), same seed. Long-run outcomes a player can notice, read by gate2-report.ts.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -2445,8 +2445,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {
@@ -2464,7 +2464,7 @@
     {
       "id": "bp-gu2-crowd",
       "note": "docs/222 §11.2 V6 (offload-goal: crowd in view): visible crowd unchanged, 0 crash, exception, stuck. STRESS labelled.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -2558,8 +2558,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -2578,7 +2578,7 @@
     {
       "id": "sv-gu2-save-1",
       "note": "docs/222 §11.1 hard: save correctness, G9b with autunseen acting (audit O5: once, last). Save completes, reloaded save reaches live mode, 0 crash in 6 runs.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -2672,8 +2672,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "run": {
@@ -2692,7 +2692,7 @@
     {
       "id": "sv-gu2-save-2",
       "note": "docs/222 §11.1 hard: save correctness, G9b with autunseen acting (audit O5: once, last). Save completes, reloaded save reaches live mode, 0 crash in 6 runs.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -2786,8 +2786,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "run": {
@@ -2806,7 +2806,7 @@
     {
       "id": "bp-gu2-save-1",
       "note": "docs/222 §11.1 hard: save correctness, G9b with autunseen acting (audit O5: once, last). Save completes, reloaded save reaches live mode, 0 crash in 6 runs.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -2900,8 +2900,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -2920,7 +2920,7 @@
     {
       "id": "bp-gu2-save-2",
       "note": "docs/222 §11.1 hard: save correctness, G9b with autunseen acting (audit O5: once, last). Save completes, reloaded save reaches live mode, 0 crash in 6 runs.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -3014,8 +3014,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -3034,7 +3034,7 @@
     {
       "id": "ip-gu2-save-1",
       "note": "docs/222 §11.1 hard: save correctness, G9b with autunseen acting (audit O5: once, last). Save completes, reloaded save reaches live mode, 0 crash in 6 runs.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -3128,8 +3128,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {
@@ -3148,7 +3148,7 @@
     {
       "id": "ip-gu2-save-2",
       "note": "docs/222 §11.1 hard: save correctness, G9b with autunseen acting (audit O5: once, last). Save completes, reloaded save reaches live mode, 0 crash in 6 runs.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -3242,8 +3242,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: gate2 pair from feature/gate2-additions (master 96f251c8 + X4 + the 785-817 counters): asi gate2 + the named package, kAutLive True by default; builds.json",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
+      "pinReason": "docs/222 §11.8: mono1106 pair from master 000589df (X4 + the 785-817 counters): asi mono1106 + the named package, kAutLive True by default; builds.json",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {

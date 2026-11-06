@@ -4,10 +4,10 @@
   "smoke": {
     "id": "bp-off3t-smoke",
     "note": "Measurement smoke (5 min BP, 1-min slices): per-arm split present, apply counters rise in on slices, switch values read back.",
-    "asi": "game-copy/ts3native.asi.gate2",
+    "asi": "game-copy/ts3native.asi.mono1106",
     "iniBase": "game-copy/asi-mono-offthread/ts3native.ini",
-    "fixesPackage": "game-copy/ts3fixes.package.gate2",
-    "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+    "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+    "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
     "save": "Baseline-BP-Spring",
     "minCounters": 90,
     "ini": {
@@ -63,10 +63,10 @@
     {
       "id": "bp-off3t-ab",
       "note": "BP, apply off/on/on/off (2-min slices, warm-up out). Judge: sim busy ms/s per arm (node tools/harness/sim-budget-report.ts per arm) and the env / bcast apply shares from the counters; hitches with hitch-ab.ts.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/asi-mono-offthread/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
-      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+      "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -121,10 +121,10 @@
     {
       "id": "bp-off3t-ab-onfirst",
       "note": "BP, the on-first half of the pair (on/off/off/on). Pool both orders.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/asi-mono-offthread/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
-      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+      "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -180,10 +180,10 @@
     {
       "id": "ip-off3t-ab",
       "note": "IP, off first.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/asi-mono-offthread/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
-      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+      "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {
@@ -238,10 +238,10 @@
     {
       "id": "ip-off3t-ab-onfirst",
       "note": "IP, on first. Pool both orders.",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/asi-mono-offthread/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
-      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+      "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {
@@ -297,10 +297,10 @@
     {
       "id": "bp-off3t-ab-crowd",
       "note": "BP crowd in view (repro aut-live-crowd-view: 30 Sims, waves every 150 s), 5-min slices, off first. Offload is judged mainly on crowded visible scenes (memory offload-goal 2026-10-30).",
-      "asi": "game-copy/ts3native.asi.gate2",
+      "asi": "game-copy/ts3native.asi.mono1106",
       "iniBase": "game-copy/asi-mono-offthread/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.gate2",
-      "pinReason": "gate2 pair (asi gate2 + package gate2, builds.json): master 96f251c8 + X4 + docs/222 §11.8 counters, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
+      "fixesPackage": "game-copy/ts3fixes.package.mono1106",
+      "pinReason": "mono1106 pair (asi + package, builds.json): master 000589df with X4, docs/222 §11.8 counters, monojit-all and mintfuse-sub, ts3agent with fixed_work and focus_watch; kAutLive True in the package",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
