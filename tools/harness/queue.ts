@@ -342,6 +342,8 @@ export function parseQueue(json: unknown): Job[] {
       if (j.ini['WorldImage.OutDir'] !== undefined && !underGameCopy(String(j.ini['WorldImage.OutDir']))) throw new Error(`${at}: WorldImage.OutDir must be under game-copy/ (images hold personal data)`);
       if (Number(j.ini['WorldImage.MaxCaptures'] ?? 5) < w.captures) throw new Error(`${at}: WorldImage.MaxCaptures is below run.worldimage.captures`);
     }
+    // argument captures hold game state: only under the repo's ignored probe-out/ (docs/537 §17)
+    if (j.ini?.['MonoJit.CaptureFile'] !== undefined && !/^probe-out[\\/][^:]*$/.test(String(j.ini['MonoJit.CaptureFile']))) throw new Error(`${at}: MonoJit.CaptureFile must be a relative path under probe-out/`);
     if (j.run.age) {
       const a = j.run.age;
       if (!(Number.isInteger(a.days) && a.days > 0)) throw new Error(`${at}: run.age.days must be a positive integer`);
@@ -558,7 +560,8 @@ export const releaseDefaults = (j: Job) => !!j.releaseDefaults || /ts3native\.as
 export const lightIni = (j: Job): Record<string, number> => j.run.worldimage || releaseDefaults(j) ? {} : { 'CrashForensics.Light': 1 };
 // the ini overrides a row records (job ini + the coverage key + Light; worldimage's filled-in paths stay out of the row)
 export const rowIni = (j: Job) => (j.ourMods === false ? {} : { ...callSitesIni(j), ...lightIni(j), ...j.ini }); // no ts3native: no ini tools
-export const jobIni = (j: Job): Record<string, string | number | boolean> | undefined => !j.run.worldimage ? (Object.keys(rowIni(j)).length ? rowIni(j) : j.ini)
+const captureAbs = (ini: Job['ini']) => ini?.['MonoJit.CaptureFile'] ? { ...ini, 'MonoJit.CaptureFile': resolve(ROOT, String(ini['MonoJit.CaptureFile'])) } : ini;  // the game's cwd is Bin
+export const jobIni = (j: Job): Record<string, string | number | boolean> | undefined => !j.run.worldimage ? captureAbs(Object.keys(rowIni(j)).length ? rowIni(j) : j.ini)
   : { 'WorldImage.OutDir': join(GAME_COPY, 'worldimage'), 'WorldImage.Helper': join(ROOT, 'native', 'worldimage', 'out', 'worldimage.exe'), ...j.ini,
     ...(j.ini?.['WorldImage.OutDir'] ? { 'WorldImage.OutDir': resolve(ROOT, String(j.ini['WorldImage.OutDir'])) } : {}) };
 // header.txt (native/worldimage/wimage.h): done once the last record `loose` is there
@@ -1439,6 +1442,9 @@ if (values['self-check']) {
     assert.match(String(wi['WorldImage.Helper']), /worldimage[\\/]out[\\/]worldimage\.exe$/);
     assert.equal(jobIni(wj({ 'WorldImage.Enabled': 1, 'WorldImage.OutDir': 'game-copy/wi2' }))!['WorldImage.OutDir'], join(ROOT, 'game-copy', 'wi2'));
     assert.throws(() => wj({ 'WorldImage.Enabled': 1, 'WorldImage.OutDir': 'probe-out/wi' }), /under game-copy/);
+    const capJob = (f: string) => [{ id: 'c', asi: 'x', save: 'S', ini: { 'MonoJit.CaptureFile': f }, run: { soak: { minutes: 1 } } }];
+    assert.equal(jobIni(parseQueue(capJob('probe-out/a.jitcap'))[0])!['MonoJit.CaptureFile'], join(ROOT, 'probe-out', 'a.jitcap'));
+    assert.throws(() => parseQueue(capJob('C:\\temp\\a.jitcap')), /under probe-out/);
     assert.throws(() => wj({ 'WorldImage.Enabled': 1, 'WorldImage.OutDir': 'C:\\temp\\wi' }), /under game-copy/);
     assert.throws(() => wj({}), /WorldImage.Enabled=1/);
     assert.throws(() => wj({ 'WorldImage.Enabled': 1, 'WorldImage.MaxCaptures': 1 }), /MaxCaptures/);

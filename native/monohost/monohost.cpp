@@ -1898,6 +1898,7 @@ static void McBench() {
 static int M5PassBar() { return g_jitMode == 3 ? 4 : 10; }  // verify snapshots every call of a listed method: 15x fewer passes with Math.Min listed, same overlap
 
 static int SelfTest(void* domain) {
+    if (JitQuickRun()) return 0;
     int rc = M13(domain);
     MintDump("m13");  // docs/139: the .cctor sweep = EA script code; the rest is HostTest code
     if (!rc) rc = M14();

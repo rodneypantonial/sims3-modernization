@@ -498,6 +498,7 @@ static void TestMonoJitDirect() {
     g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D), g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);
 }
 
+#include "monojit-capture-test.h"
 static void TestMonoJit() {
     Ts3nCounters& C = ts3native_counters;
     // default: nothing installed without the switch, and the switch alone does nothing on another exe
@@ -898,6 +899,7 @@ static void TestMonoJit() {
     TestMonoJitInline();
     TestMonoJitWide();
     TestMonoJitDirect();
+    TestMonoJitCapture();
 
     // the region: code pages are not writable once a method is done
     MEMORY_BASIC_INFORMATION mbi;
