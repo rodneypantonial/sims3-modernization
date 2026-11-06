@@ -1015,7 +1015,8 @@ namespace Ts3Fixes
             public bool PushHook(InteractionInstance best)
             {
                 bool r = PushOrig(best);
-                try { G8Note((AutonomyT)(object)this, best, r); } catch (Exception) { PatchCounters()[121]++; }
+                // Mode 3 only: the hook is in every package since O6, and G8Note walks every Sim each sim-hour
+                try { if (sLiveMode) G8Note((AutonomyT)(object)this, best, r); } catch (Exception) { PatchCounters()[121]++; }
                 if (best != null && ReferenceEquals(best, sDirectInst))
                 {
                     sDirectInst = null;

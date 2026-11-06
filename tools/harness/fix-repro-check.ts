@@ -25,8 +25,6 @@ const MONO ='Mono offload, parked: no Mono game runs allowed now (memory mono-pa
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
   unseenfbteleport: 'trip-shortcut type: verified by verify-shortcut.ts --name unseenfbteleport and the unseen-fallback.json sv-ufb-teleport-verify job (fixesRequire), not by an A/B repro (shortcut-verification rule, docs/202 §6)',
-  autunseenpace: 'tuning default on, not a separate A/B arm: pacing is on in every golive-unseen.json g8 -on job together with autunseen (docs/222 §8); compared by the G8 cadence lines, not a hitch repro',
-  autunseenrh: 'tuning default on, not a separate A/B arm: on in every golive-unseen.json job with autunseen from unseen4 (docs/222 §10); judged by ip-gu-dry-defcmp-u4 (rabbit-hole pairs not compared, counted) and ip-gu-g8-ab-u4',
   unseenanim: 'native [UnseenAnim] (UnseenAnim.Mode=1 ini or --ab unseenanim), not a fixesOn name: correctness by the unseen-anim-ab.json bp-ua-snapback job (repro unseen-snapback, ini on) and the stuck pair, gain by its in-load A/Bs (docs/144 §3.4)',
   unseenrm: 'native [UnseenRootMotion] Shortlist=1 Mode=1 (--ab unseenrm, rmMode), not a fixesOn name: correctness by unseen-root-motion.json bp-urm-snapback (repro unseen-snapback) and bp-urm-stuck-on, gain by its in-load A/Bs on rmWalkUs / aaPassUs (docs/228)',
   unseenobj: 'native [UnseenAnim] Objects=1 (--ab unseenobj, aoMode), not a fixesOn name: correctness by unseen-anim-objects.json bp-uao-snapback (repro unseen-snapback, objects in use keep animating) and bp-uao-stuck-on, gain by its in-load A/Bs on aoKindUs/aaUs_2 (docs/144 §3.6)',

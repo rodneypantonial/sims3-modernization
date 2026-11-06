@@ -56,7 +56,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDetailPriorityCache value="False" />
     <kHoursMemo value="False" />
     <kVenueMemo value="False" />
-    <kAutLive value="False" />
+    <kAutLive value="True" />
     <kAutLiveGuard value="True" />
     <kAutLiveGuardOffPm value="1000" />
     <kAutLiveGuardOnPm value="800" />

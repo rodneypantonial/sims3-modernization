@@ -306,6 +306,18 @@ namespace Ts3Fixes
             return sCountersCache = c;
         }
 
+        // [AutShadow] Unseen=1 (UserDiag op 8, no icall: with [AutShadow] off ts3native registers none). Asked once.
+        static int sIniUnseen = -1;
+        static bool IniUnseen()
+        {
+            if (sIniUnseen < 0)
+            {
+                try { sIniUnseen = DiagSend(8, 0) ? 1 : 0; }
+                catch (Exception) { sIniUnseen = 0; }
+            }
+            return sIniUnseen == 1;
+        }
+
         // A fix is on when the test switch says so, else per the tuning (Instantiator).
         static Dictionary<string, bool> sSwitches;
         static bool ShortcutOn(string name)
@@ -355,18 +367,18 @@ namespace Ts3Fixes
                 case "wildflowerprobe": return Instantiator.kWildflowerProbe;
                 case "wildflowertask": return Instantiator.kWildflowerTask;
                 case "doormirror": return Instantiator.kDoorMirror;
-                case "autshadow": return Instantiator.kAutShadow;
+                case "autshadow": return Instantiator.kAutShadow || IniUnseen();
                 case "autoffenv": case "autoffbcast": case "autoffdry": return false; // docs/208 offload Mode R (AutOffload.cs): test runs only
                 // docs/208 §8 apply switches: unset read true here (default branch) while the agent showed them off
                 case "autoffenvapply": case "autoffbcastapply": case "autoffnoref": return false;
                 case "autofftick": return false; // docs/206 §15 Mode R tick item: test runs only
-                case "autlive": return false; // docs/124 §17 go-live consume ([AutShadow] Mode=3): test runs only
+                case "autlive": return IniUnseen(); // docs/124 §17 go-live consume ([AutShadow] Mode=3): test runs, or ini Unseen=1
                 case "autlivelate": return Instantiator.kAutLiveLate; // docs/217 L1 late consume (only acts with autlive)
                 case "autliveguard": return Instantiator.kAutLiveGuard; // docs/124 §17.10 go-live cost guard (only acts with autlive)
                 case "autunseenpace": return Instantiator.kAutUnseenPace; // docs/222 §8 unseen-direct pacing (only acts with autunseen)
                 case "autunseenrh": return Instantiator.kAutUnseenRabbitHoleGame; // docs/222 §10 rabbit-hole pairs to the game's C1 (only acts with autunseen)
                 case "autunseencmp": return Instantiator.kAutUnseenCmp; // docs/222 §9 Dry per-definition compare (only with Dry + autunseen)
-                case "autunseen": return false; // docs/222 unseen-direct go-live (only acts with autlive, acting): test runs only
+                case "autunseen": return IniUnseen(); // docs/222 unseen-direct go-live (only acts with autlive, acting): test runs, or ini Unseen=1
                 case "replandefer": return Instantiator.kReplanDefer;
                 case "replanspread": return Instantiator.kReplanSpread;
                 case "autshadowverify": return false; // verify switch: test runs only
