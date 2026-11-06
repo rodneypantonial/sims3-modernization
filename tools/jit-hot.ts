@@ -83,6 +83,8 @@ export function counts(log: string): Map<string, Count> {  // by "Class.Method";
   return out;
 }
 
+// Taken off the list by hand: the sampled self time is a call-site cost the caller keeps (docs/207 §16.3). No counts once dropped, so the rule alone would call them new.
+export const DROPPED = new Set(['Single.IsNaN', 'Math.Min']);
 export const execs = (c: Count): number => Math.max(c.calls, c.rets);
 export type Verdict = { row: Row; listed: string; count?: Count; verdict: string };
 export function judge(rows: Row[], listed: Set<string>, acc: Set<string>, cnt: Map<string, Count>, threshold: number): Verdict[] {
@@ -92,6 +94,7 @@ export function judge(rows: Row[], listed: Set<string>, acc: Set<string>, cnt: M
     let verdict: string;
     if (row.cls === 'Y') verdict = 'yields: stays interpreted';
     else if (row.cls === '?') verdict = 'not in the index (mod or unmatched frame)';
+    else if (DROPPED.has(row.key)) verdict = 'dropped: docs/207 §16.3';
     else if (row.ms < threshold) verdict = 'below threshold';
     else if (count && execs(count) && count.exits / execs(count) > 0.1) verdict = `template first: ${count.topOp}, ${(count.exits / execs(count)).toFixed(1)} exits per execution`;
     else if (row.cls === 'D') verdict = 'compile (delegate path: the Invoke target decides)';
@@ -158,6 +161,7 @@ function selfCheck() {
   ok(v[0].verdict === 'template first: callvirt, 0.3 exits per execution', 'an exiting body is held back');
   ok(judge(rows, new Set(), new Set(), new Map(), 1)[0].verdict === 'compile (new: not in the host list yet)', 'a new candidate');
   ok(judge(rows, new Set(), new Set(), new Map(), 10)[0].verdict === 'below threshold', 'threshold');
+  ok(judge([{ ...rows[0], key: 'Single.IsNaN' }], new Set(), new Set(), new Map(), 1)[0].verdict.startsWith('dropped'), 'a dropped row does not come back');
   ok(summary(v, [1]).some(l => /held back by callvirt\s+8\.5 ms\/s in 1 methods/.test(l)), 'held-back ms/s by exit op');
   const tiny = Buffer.from([0xFF, (3 << 2) | 2, 1, 2, 3, 0xFF]);
   ok(ilCode(tiny, 1).equals(Buffer.from([1, 2, 3])), 'tiny header');
