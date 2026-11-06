@@ -290,3 +290,48 @@ Limit: a new object nested inside a kept one can still lose its place to a flood
 **Second fix, same compare.** The full corpus with these cases gave 13 `List.Add` mismatches, `over` 0, kept copy present, first difference past the elements: an `int[4]` in a 48-byte cell, and the compare assumed 8-byte elements because they fit. The corpus runs with `GC_malloc_atomic` as it is, so that slack is stale. `JitAllocEqual` now reads the element size at `MonoClass +0x5C` [measured: `Int32[]` 4, byte enum 1, `ulong` enum 8, references 4] and stops at the last element. A different length still fails. The `GcLock` row needs no slack note any more.
 
 [measured] The host's flood mismatch is on the frame word, the game's on `this`. Full corpus: 212 cases, 0 differ, per-call mismatch 0 (13 before the second fix).
+
+## 17. Host gates: per-method proof offline, one game batch (2026-11-07, Rodney's decision)
+
+**The rule.** Per-method correctness and gain are judged in the host: coverage bar, differential corpus (docs/207 §10), bench. The game gets one `tools/harness/queues/jit-batch.json` before each release: BP, IP, SV, ~15 min each, `Mode=2` with the full mode set (`Direct=1 DirectLeaf=0 Inline=2 Wide=1`), the same `logForbid` as `jit-verify`. No per-method game runs. Before a run, point its `asi` and `minCounters` at the batch build. Also in docs/TESTING.md §3.
+
+**What the host cannot show.** Real GC (pauses, moving blocks of a real heap, the game's atomic allocations), game objects and their shapes, real threads (the Mono worker, sim yields, tasks), load order (which class is initialised when a method compiles, EA's call-site caches). That is why the batch stays.
+
+**Coverage** (`MONOHOST_JITCOVER=1`, `tools/jit-coverage.ts`, `native/monohost/monohost-jitgate.cpp`).
+- Each position calls `JitCoverHit` first. A branch has no call or throw in it, so the next position hit on the thread is its successor, also when the branch runs as an exit to EA's handler. With the switch off nothing is emitted [verified: source, every emit is behind the switch; not compared byte for byte].
+- Hits count only inside `JitCorpusRun`, in the compiled arm, and add up over a lazy-off and a lazy-on run. Edges come from the IL of each row of `monojit-list.h` (SHA-256 as in the game), so a body the corpus never reached counts in the total. The k-th mint branch maps to the k-th IL branch; branch count and target order are checked per runtime method. A `box !T; brtrue` folds in a value-type instance, so those branches may drop out of the match [verified: 0 instances unmapped].
+- Bar: 100% of edges, or a line with reason text in `docs/data/jit-coverage-reasons.csv`. An unlisted miss, a blank reason or a stale reason FAILs `--self-check`, which `selftest-all` runs on the checked-in csv.
+
+| Coverage | Before | After 21 new cases (`JitCorpusGates.cs`) |
+|---|---:|---:|
+| Corpus cases, differ, unstable | 212, 0, 0 | 233, 0, 0 |
+| Per-call verify in the corpus, lazy off | 33,715 ok, 0 mismatch | 42,783 ok, 0 mismatch |
+| Edges of 58 bodies, hit | 137 of 315, 43.5% | **308 of 315, 97.8%** |
+| Bodies not entered | 26 | 0 |
+| Listed reasons | | 7 |
+
+The 7 listed edges are dead code [verified: IL]: `SortedList(`2)+Enumerator.invalid` is never true (2), and 5 sides of a binary search over `flags & 0xCF00` that no value can take.
+
+No listed body has clauses, so the clause-entry edge exists in the tool but was never exercised, and monohost does not report handler hits: a clause row would show as a miss until rm's clause table is mapped (`shortcut:` comment in the tool). Clause-bearing methods reach the game only under `Wide=1`.
+
+Limits of the number:
+- An edge counts as hit if **any** generic instance took it: only 52 of 189 branching runtime methods hit all their own edges. A hit is proof for that instance's code, not for every instantiation.
+- These are IL branches. Slow paths inside a template (null, bounds, class-init exits) are not edges; `MONOHOST_JITCOUNT` sees those.
+- A hit means the compiled path ran and the case hash matched. Inputs are the corpus's, not the game's (`feature/jit-arg-replay` adds real arguments).
+
+**`RuntimeTypeHandle.get_Value`, open.** The transform folds a direct call into a field load [verified: mint of `Type.GetTypeFromHandle`, `ldarga` + `ldfld.i4`], so the host enters this body only by reflection, once per pass. The game's sampler books 7.4 ms/s to the name in all three worlds. Those two do not fit, and the sampler's cause is not known. This row gets no modelled gain.
+
+**Bench** (`MONOHOST_JITBENCH=1`, `tools/jit-bench.ts`, `docs/data/jit-bench.csv`). Self ns per call over whole corpus passes, interpreter vs compiled, pinned, 21 passes per arm with the order swapped each pass; median and interquartile spread. Stamps sit at word 0 and each `ret*`, in the body for the compiled arm and in a stamp + EA exit stub for the interpreter arm. A stamp pair subtracts listed callees; an unlisted callee counts as self in both arms, and a frame an exception unwinds is dropped. The C-loop floor of a stamp pair (7.9 ns) comes off both arms; `JitEnter` and the stub's few instructions do not, so ratios of bodies under ~10 ns mean little.
+
+**The ms/s are modelled, not measured.** No game run has calls per method. Source for game weight: `docs/data/jit-hot.csv` `ms_s_mean`, sampled self time of `sim-budget-v024` and `release-validate-2026-10-28` (docs/207 §1), 10 days old, before the compiler existed. Gain = self ms/s x (1 - new / old), weighted by host self time inside a shared key; implied calls/s = self ms/s / old ns. Direct=0, EA's call path, corpus inputs.
+
+| | Modelled [not measured] |
+|---|---:|
+| Total | **20.3 ms/s of 58.6 sampled** in the committed csv |
+| Same method, other runs | ~16 to ~21 ms/s: a game chain ran on the same machine, ~44% CPU |
+| Top rows | `Enumerator.MoveNext` 3.2, `CASUtils` 2.4, `Enum.Equals` 1.7, `TryGetValue` 1.7, `List.get_Item` 1.6 |
+| Bodies under 16 host calls a pass | row kept, ns are thin; a key below 16 gets no gain (`get_Value`) |
+
+Read this as an upper-side estimate of the shape. 38 of 58 bodies see under 100 calls a pass, and game inputs differ. Rerun on a quiet machine before quoting a number anywhere.
+
+**Direct calls** (`call` rows, the fixed bench cases, lazy frames off vs on, ns per iteration; best of 7, one run each, same load): `JitLz` 48.5 -> 26.3, `JitLzChain` 69.7 -> 36.7, `JitLzVirt` 26.1 -> 14.4. Interpreted twins 65.0, 87.4, 34.5. `JitLzChain` read 119.6 in one earlier run, so these are loud. The cost of a materialised frame (`JitLazyMat`) has no bench case and is not shown.
