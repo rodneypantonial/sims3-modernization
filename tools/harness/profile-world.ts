@@ -78,6 +78,7 @@ import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
 import { isSetup, runLoop, runStep, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
 import { loadStory } from './story-fuzzer.ts';
+import { parseRows, summarize } from './fixedwork-report.ts';
 import { abFixesClash, counterSwitches, nativeModeFields, nativeNames, nativeValues } from './native-switches.ts';
 import { addArmColumns } from './arm-ms.ts';
 import { leadInCut, sliceFrames } from './session-reuse.ts';
@@ -88,7 +89,7 @@ import { clockStep, watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 import { BIN, GAME_EXE } from './game-exe.ts';
 
-const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-env-guard': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'frame-lead': { type: 'string' }, 'hitch-tasks': { type: 'string' }, 'since-load': { type: 'string' }, 'frames-shared': { type: 'string' }, 'loop-rule': { type: 'string' }, story: { type: 'string' } } });
+const { values } = parseArgs({ options: { tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, fixedwork: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'no-env-guard': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'frame-lead': { type: 'string' }, 'hitch-tasks': { type: 'string' }, 'since-load': { type: 'string' }, 'frames-shared': { type: 'string' }, 'loop-rule': { type: 'string' }, story: { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
 const profOpts = values['prof-opts'] ? JSON.parse(values['prof-opts']) : {}; // fail before the game is touched on bad JSON
 if (values['vres-dry'] !== undefined && !/^[1-9]\d*$/.test(values['vres-dry'])) throw new Error('--vres-dry must be a positive integer');
@@ -430,7 +431,7 @@ const toggler = (async () => {
     await get('native').then(c => appendFileSync(`${pre}-ab-native.jsonl`, JSON.stringify({ i, s: (Date.now() - t0) / 1000, c }) + '\n')).catch(() => {});
     // ts3fixes counters too (2026-10-22: the spreads pair had no proof the nightly passes ran inside counted slices)
     await ag('patches').then(r => appendFileSync(`${pre}-ab-fixes.jsonl`, JSON.stringify({ i, s: (Date.now() - t0) / 1000, c: numericFields(r.result) }) + '\n')).catch(() => {});
-    const patchNames = abNames.filter(n => !nativeNames.includes(n) && !(n in counterSwitches));
+    const patchNames = abNames.filter(n => !nativeNames.includes(n) && !(n in counterSwitches) && n !== 'fwnull');
     // per-slice read-back (2026-11-02: early gates must not test an --ab switch, it alternates per slice): a switch that did not
     // take stops the run with FAIL (the 'native_set: ... did not stick' text is what queue.ts smokeProblems looks for)
     const bad: string[] = [], want = on ? 1 : 0;
@@ -452,6 +453,31 @@ const toggler = (async () => {
     }
     slices.push({ from: (Date.now() - t0) / 1000, on, ...(i === 0 && { warmup: true }) });
     console.log(`${stamp()} ${abNames.join(',')} ${on ? 'on' : 'off'} (read back)`);
+  }
+})();
+// X4 fixed-work bench (docs/244, --fixedwork <calls per slice>): every slice sends the agent's fixed_work (one fixed managed loop on
+// the sim thread, ~20 ms) <calls> times, evenly spread, and logs the time with the slice's arm to <tag>-ab-fixedwork.jsonl;
+// fixedwork-report.ts reads it (the report line is printed at the end of the run). Off unless the job asks; needs --ab. --ab fwnull
+// = no switch at all (every slice runs the same code: the same-arm noise check of the measurement smoke).
+const fwCalls = values.fixedwork ? Math.max(1, Number(values.fixedwork) || 0) : 0;
+const fwFile = `${pre}-ab-fixedwork.jsonl`;
+if (fwCalls) { if (!abNames.length) throw new Error('--fixedwork needs --ab (it times per arm)'); writeFileSync(fwFile, ''); }
+const fwLoop = (async () => {
+  if (!fwCalls) return;
+  const sliceS = Number(values.slice) * 60;
+  let fails = 0;
+  for (let i = 0; i * sliceS < secs; i++) for (let k = 0; k < fwCalls; k++) {
+    await sleep(Math.max(0, at(i * sliceS + (k + 0.5) * sliceS / fwCalls) - Date.now()));
+    if (Date.now() >= at(secs)) return;
+    const sl = slices[i]; // the toggler pushed slice i at its start (read back); none = it has not switched yet, skip
+    if (!sl) continue;
+    const r = await ag('fixed_work');
+    if (!r.ok || typeof r.result?.usPer100 !== 'number') {
+      if (++fails >= 2) { console.log(`${stamp()} FAIL: fixed_work failed twice in a row: ${String(r.error).split('\n')[0].slice(0, 200)} (agent package without the command?)`); await restoreFixes(); process.exit(1); }
+      continue;
+    }
+    fails = 0;
+    appendFileSync(fwFile, JSON.stringify({ i, s: (Date.now() - t0) / 1000, on: sl.on, ...(i === 0 && { warmup: true }), us: r.result.usPer100, sum: r.result.sum, resUs: r.result.resUs, warm: r.result.warm, totalUs: r.result.totalUs }) + '\n');
   }
 })();
 const reproFail = async (why: string) => {
@@ -584,7 +610,7 @@ for (const end = Date.now() + window * 1000; !stopped && Date.now() < end;) {
   await sleep(Math.max(0, 200 - (Date.now() - t)));
 }
 if (window) { samplerSpan('native', nativeT0); console.log(`${stamp()} native sampler done: ${simLost} sim samples lost`); }
-await Promise.all([upkeep, profDone, toggler, reproRun, mainOnlyRun, inroomDone, watchDone, lr2Done, f4bDone, vresDone, framesDone, nlogDone]);
+await Promise.all([upkeep, profDone, toggler, fwLoop, reproRun, mainOnlyRun, inroomDone, watchDone, lr2Done, f4bDone, vresDone, framesDone, nlogDone]);
 if (framesOn && framesShared) { await sleep(1000); console.log(`${stamp()} frames: ${sliceFrames(framesShared, `${pre}-${secs}-frames.csv`, t0, Date.now())} rows of the load's frame log copied`); } // drained every 250 ms
 if (values['camera-pan']) await ag('camera_pan', { stop: true });
 stopLoad();
@@ -619,7 +645,8 @@ if (hitchTasks.length) {
   console.log(`${stamp()} ${fails.length ? `FAIL: hitch tasks: ${fails.join('; ')}` : `PASS: hitch tasks ${hitchTasks.map((r, i) => `${r} (${counts[i]})`).join(', ')}`}`);
   if (fails.length) process.exitCode = 1;
 }
-if (abNames.length) { writeFileSync(`${pre}-ab.json`,JSON.stringify({ names: abNames, t0, slices }, null, 1)); /* t0: profile start (epoch ms), to join <tag>-machine.jsonl */ await ag('patches', Object.fromEntries(abNames.map(n => [n, true]))); }
+if (abNames.length) { writeFileSync(`${pre}-ab.json`,JSON.stringify({ names: abNames, t0, slices }, null, 1)); /* t0: profile start (epoch ms), to join <tag>-machine.jsonl */ await ag('patches', Object.fromEntries(abNames.filter(n => n !== 'fwnull').map(n => [n, true]))); }
+if (fwCalls) { const fw = summarize(parseRows(readFileSync(fwFile, 'utf8')), 1, secs); console.log(`${stamp()} ${fw.line}`); }
 // per-arm ms/s (arm-ms.ts): slice + arm columns on the seconds rows (arm 1 on, 0 off, -1 not counted)
 if (slices.length && (abNames.length || reproLoop)) {
   const sf = `${pre}-${secs}-seconds.csv`;

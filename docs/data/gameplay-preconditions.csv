@@ -198,3 +198,4 @@ et_move_lot,StartPathHandlers,Live;EditTown,Edit Town: Move lot tool > pick a lo
 posture_chain_check,HitchReproHandlers,Any,none (read: Sims whose posture chain loops; issue #89),harness,,handler,none
 camera_to_tagged,ContentHandlers,Live,none (test setup: camera onto a tagged Sim or point; a player moves the camera by hand),stress,,handler,live
 fenced_place,RouteFreezeHandlers,Live,none (test setup: places Sims on a fenced spot),stress,,handler,live
+fixed_work,FixedWorkHandlers,Any,none (harness: fixed managed loop timed for --ab; no game state),harness,,handler,none
