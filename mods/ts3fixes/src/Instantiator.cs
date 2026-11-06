@@ -74,6 +74,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kUnseenEnvThrottle = false;   // opt-in until measured: unseen high-LOD Sims score their surroundings one time in kUnseenThrottleEvery (UnseenThrottle.cs, docs/144)
         [Tunable] public static bool kUnseenMotiveThrottle = false; // opt-in until measured: unseen high-LOD Sims update needs, moodlets and mood every kUnseenThrottleEvery sim-minutes, same totals (docs/144)
         [Tunable] public static bool kUnseenBroadcastThrottle = false; // opt-in until measured: unseen reaction broadcasters pulse one time in kUnseenBroadcastEvery each, instead of the shared 1 in 4 (docs/144)
+        [Tunable] public static bool kUnseenRefresh = false;       // opt-in until measured: an unseen low-LOD Sim refreshes its needs before an autonomy search at most every kUnseenRefreshMin sim-minutes (docs/245)
+        [Tunable] public static int kUnseenRefreshMin = 30;        // gate for kUnseenRefresh; capped at 30 sim-minutes
         [Tunable] public static int kUnseenThrottleEvery = 4;      // N for the two Sim throttles above
         [Tunable] public static int kUnseenBroadcastEvery = 16;    // N for the broadcaster throttle (kBroadcasterThrottle is already 1 in 4)
         [Tunable] public static bool kEaSpreadLots = true;        // on since v0.2.0 (repro-verified, docs/RELEASE.md): EA's 3 AM venue cleanup does a few lots per sim tick in its own task, same steps (EaSpread.cs, docs/147)

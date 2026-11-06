@@ -18,6 +18,9 @@ namespace Ts3Fixes
     //   unseenmotives : Autonomy.Update (motives, buffs, mood, skills, careers, relationships, all integrators of the
     //                   sim-minutes since the last update) waits until N sim-minutes have passed, then integrates the
     //                   whole gap in one call. Only the SimUpdate (high-LOD) call; RunAutonomy's refresh always runs.
+    //   unseenrefresh : RunAutonomy's motive refresh (Autonomy.Update for a low-LOD Sim, once per autonomy search) waits
+    //                   until kUnseenRefreshMin sim-minutes have passed; the search scores the last values and the next
+    //                   refresh integrates the whole gap (docs/245, audit O14). The search itself always runs.
     //   unseenprobe   : classify and count only (no skips), for the A/B and the share measurement.
     // Unseen = not selectable, not in the active household, out of the camera's reach and 80 m from every
     // active-household Sim (FarFromViewers, as the trip shortcuts), and not on screen. A seen Sim always runs.
@@ -25,13 +28,16 @@ namespace Ts3Fixes
     // skipped, [154] unseen motive updates run that left a Sim at <= -95 hunger, energy, bladder or hygiene,
     // [155] gate tables restarted (full), [225] most unseen motive catch-ups in one sim tick (cap UnseenMath.kCatchUpsPerTick),
     // [226] catch-ups held a tick by the cap, [227] longest catch-up call (us). [152-153] belong to the broadcaster rule in BroadcasterPulseHook (Fixes.cs).
+    // [777-784] low-LOD refreshes of unseen Sims (docs/245): [777] skipped, [778] run, [779] us in those runs, [780-784] gap
+    // since the last refresh in sim-minutes: < 1, 1-5, 5-15, 15-30, >= 30. With unseenprobe alone nothing is skipped, so
+    // ([781] + [782] + [783]) x [779] / [778] prices the gate in one run.
     public static partial class Fixes
     {
         static readonly EveryN sEnvGate = new EveryN(), sBroadcastGate = new EveryN(), sCarGate = new EveryN();
         static FieldInfo sSimUpdateSim, sAutonomyLastTime;
         const float kMotiveCapMin = 30f; // well under Motive.kMaxUpdateHoursBeforeAutoSatisfy (60 sim-minutes)
         static readonly TickCap sCatchUps = new TickCap();
-        static StopWatch sCatchUpWatch;
+        static StopWatch sCatchUpWatch, sRefreshWatch;
 
         static void ApplyUnseenThrottle()
         {
@@ -143,12 +149,18 @@ namespace Ts3Fixes
         {
             public void UpdateHook()
             {
-                bool on = ShortcutOn("unseenmotives");
-                if (!on && !ShortcutOn("unseenprobe")) { UpdateOrig(); return; }
+                bool on = ShortcutOn("unseenmotives"), refresh = ShortcutOn("unseenrefresh"), probe = ShortcutOn("unseenprobe");
+                if (!on && !refresh && !probe) { UpdateOrig(); return; }
                 Autonomy a = (Autonomy)(object)this;
                 Sim s = a.Actor;
-                // RunAutonomy calls Update only for low-LOD Sims, to refresh motives before it scores: never skipped
-                if (s == null || !a.GetCachedHighLODValue) { UpdateOrig(); return; }
+                if (s == null) { UpdateOrig(); return; }
+                // RunAutonomy calls Update only for low-LOD Sims, to refresh motives before it scores: unseenrefresh only
+                if (!a.GetCachedHighLODValue)
+                {
+                    if (refresh || probe) LowLodRefresh(a, s, refresh); else UpdateOrig();
+                    return;
+                }
+                if (!on && !probe) { UpdateOrig(); return; }
                 int[] c = PatchCounters();
                 c[149]++;
                 if (!SimUnseen(s)) { UpdateOrig(); return; }
@@ -186,6 +198,24 @@ namespace Ts3Fixes
                 if (!s.HasBeenDestroyed && Critical(s)) c[154]++;
             }
             public void UpdateOrig() { } // receives Autonomy.Update's original header
+
+            // A skip leaves mLastTime alone (as the game does below 1 sim-minute), so nothing is lost and nothing new is
+            // kept: a Sim that comes into view goes high LOD and SimUpdate integrates the gap with EA's own code.
+            void LowLodRefresh(Autonomy a, Sim s, bool gate)
+            {
+                if (!SimUnseen(s)) { UpdateOrig(); return; }
+                float last = (float)sAutonomyLastTime.GetValue(a);
+                float gap = last == 0f ? 0f : SimClock.ElapsedTime(TimeUnit.Minutes) - last;
+                int[] c = PatchCounters();
+                c[780 + UnseenMath.RefreshBucket(gap)]++;
+                if (gate && UnseenMath.RefreshSkip(gap, Instantiator.kUnseenRefreshMin)) { c[777]++; return; }
+                if (gap < UnseenMath.kRefreshFloorMin) { UpdateOrig(); return; } // EA's own no-op: not a refresh to time
+                if (sRefreshWatch == null) sRefreshWatch = StopWatch.Create(StopWatch.TickStyles.Microseconds);
+                sRefreshWatch.Restart();
+                UpdateOrig();
+                c[778]++;
+                c[779] += (int)sRefreshWatch.GetElapsedTime();
+            }
 
             static bool Critical(Sim s)
             {

@@ -153,8 +153,38 @@ static class UnseenTest
         Check(UnseenMath.kHardGapMin < 60f && UnseenMath.kHardGapMin > 30f, "hard gap between the 30-minute cap and the 60-minute auto-satisfy switch");
     }
 
+    // docs/245: searches every 5 sim-minutes with a 30-minute gate. Refreshes run on the gate, the integrated time always
+    // equals the elapsed time at a refresh, and no need goes stale past the cap plus one search gap.
+    static void RefreshGate()
+    {
+        Check(!UnseenMath.RefreshSkip(0.5f, 30f), "under 1 sim-minute is EA's no-op, not a skip");
+        Check(!UnseenMath.RefreshSkip(-1f, 30f), "a negative gap goes to EA");
+        Check(UnseenMath.RefreshSkip(1f, 30f) && UnseenMath.RefreshSkip(29.9f, 30f), "a gap inside the window is skipped");
+        Check(!UnseenMath.RefreshSkip(30f, 30f), "a gap at the limit runs");
+        Check(!UnseenMath.RefreshSkip(40f, 500f), "a big tunable stays under the cap");
+        Check(!UnseenMath.RefreshSkip(20f, 0f), "0 turns the gate off");
+        float[] edges = { -1f, 0.99f, 1f, 4.99f, 5f, 14.99f, 15f, 29.99f, 30f, 500f };
+        int[] slots = { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4 };
+        for (int i = 0; i < edges.Length; i++) Check(UnseenMath.RefreshBucket(edges[i]) == slots[i], "bucket of " + edges[i]);
+        float last = 0f, integrated = 0f, worst = 0f;
+        int runs = 0;
+        for (float now = 5f; now <= 1440f; now += 5f)
+        {
+            float gap = now - last;
+            if (gap > worst) worst = gap;
+            if (UnseenMath.RefreshSkip(gap, 30f)) continue;
+            integrated += gap;
+            last = now;
+            runs++;
+        }
+        Check(runs == 48, "one refresh per 30 sim-minutes, got " + runs);
+        Check(Math.Abs(integrated - last) < 0.01f, "no sim time lost");
+        Check(worst <= 35f, "stale at most the cap plus one search gap, got " + worst);
+    }
+
     static int Main()
     {
+        RefreshGate();
         CatchUpCap();
         GateCadence();
         TimeGate();

@@ -69,6 +69,22 @@ namespace Ts3Fixes
             return elapsedMin >= Math.Min(n * baseMin, capMin);
         }
 
+        // RunAutonomy's motive refresh for a low-LOD Sim (docs/245). Below 1 sim-minute Autonomy.Update is EA's own no-op, so
+        // that is no refresh to skip and no cost to count. mLastTime stays put on a skip, so the next refresh integrates the
+        // whole gap and no sim time is lost; the cap keeps a stale need under half an hour old.
+        public const float kRefreshFloorMin = 1f;
+        public const float kRefreshCapMin = 30f;
+        public static bool RefreshSkip(float gapMin, float minGapMin)
+        {
+            return gapMin >= kRefreshFloorMin && gapMin < Math.Min(minGapMin, kRefreshCapMin);
+        }
+
+        // Gap histogram slot: 0 = under 1 sim-minute (EA's no-op), 1 = 1-5, 2 = 5-15, 3 = 15-30, 4 = 30 or more.
+        public static int RefreshBucket(float gapMin)
+        {
+            return gapMin < kRefreshFloorMin ? 0 : gapMin < 5f ? 1 : gapMin < 15f ? 2 : gapMin < kRefreshCapMin ? 3 : 4;
+        }
+
         // Stable small key for an object id (ulong) or a reference hash.
         public static int Key(ulong id) { return unchecked((int)(id ^ (id >> 32))); }
     }
