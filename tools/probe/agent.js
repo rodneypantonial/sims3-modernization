@@ -1682,8 +1682,10 @@ rpc.exports = {
       if (c.readS32() >= 907) f.push('ilpOn', 'ilpArmed', 'ilpApplied', 'ilpReused', 'ilpSkipHash', 'ilpSkipCheck', 'ilpSkipMismatch', 'ilpFaults');
       // v908 [MemDiag] RcRefCallers (docs/191, memdiag.cpp): contributor block
       if (c.readS32() >= 908) f.push('rrcOn', 'rrcAddRefs', 'rrcReleases', 'rrcFinds', 'rrcCallers', 'rrcSampled', 'rrcRegistry', 'rrcHookNs');
-      // v912 [CasTrim] (docs/191 step 2, castrim.cpp): contributor block, after the 39 held int32 at 0x5C54 (docs/registry.md)
-      if (c.readS32() >= 912) f.push(...n('resv5C54', 39), 'ctMode', 'ctOn', 'ctInserts', 'ctScanned', 'ctCand', 'ctErased', 'ctWouldMiss', 'ctMissed', 'ctFull', 'ctOtherThread');
+      // 0x5C54-0x5D17, version field 912: v909, v164, v910, v911 [MonoJit] / [MintFuse] (docs/537, docs/139 §4), v912 [CasTrim] (docs/191 step 2); older 912 builds read zeros in the held slots
+      if (c.readS32() >= 912) f.push(...n('resv5C54', 6), 'jitDirect', 'jitLazyBodies', 'jitLazySites', 'jitGuardSites', 'jitLazyCalls', 'jitLazyMats', 'jitLazyFrames', 'jitTrapOn', 'jitTrapWindows', 'jitTrapHits', 'jitTrapUnknown',
+        'mfReady', 'mfRuns', 'mfWhole', 'mfInner', 'jitOn', 'jitSwitch', 'jitMethods', 'jitRefused', 'jitCalls', 'jitExits', 'jitVerified', 'jitMismatch', 'jitFirstBad', 'jitAbandoned', 'jitLarge', 'jitOtherTid', 'jitFaults', 'jitCodeKB',
+        'jitInlined', 'jitInlineNo', 'jitWide', 'jitWideNo', 'ctMode', 'ctOn', 'ctInserts', 'ctScanned', 'ctCand', 'ctErased', 'ctWouldMiss', 'ctMissed', 'ctFull', 'ctOtherThread');
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

@@ -5948,3 +5948,18 @@ Supersedes §431's I-431-3 and I-431-4: `unseenrefresh` was dropped for D1 (Rodn
 | I-436-10 | 537 §10 | `fisttp` equals EA's chop and `_ftol2` | 600 M inputs against a truncating `fistp`; `_ftol2` not called directly | corpus `ConvI8R8`, `ConvU8R8` | 0 differ | a differing value | measured on one CPU |
 | I-436-11 | 537 §10 | `[0x1234374]` is set in the game | docs/221; it reads 0 in the host, so `conv.i4.r8` exits there | `jit-verify` log, a count of `conv.i4.r8` exits | no exit | exits: the template stays unused, nothing breaks | inferred |
 | I-436-12 | 537 §11 | The `GrowIfNeeded` `kept -1` line (compiled word not in the snapshot) has another cause | 1 line, 1 of 20 runs before the fix | same loop, longer | - | repeats with the fix | open: 0 of 44 with the fix |
+
+## 430. MintFuse sub-run fusion port (2026-11-06, docs/139 §4.4, §4.6; static + monohost, not run in game)
+
+Same columns as §3. Sources: capstone over the Steam 1.67 `TS3W.exe` and `tools/monohost-stress.ts` loops.
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-430-1 | 139 §4.4 | The one failed check of 2026-10-20 was `AS-G-A2` | the log is lost; no further test exists | - | - | - | **inferred**: same bound then (`git show 79c11b75`), only check seen failing in 120+ runs, clean checksum in the failed run |
+| I-430-2 | 139 §4.4 | `AS-G-A2`'s failure rate does not depend on fusion | interleaved stock and fusion loop | `tools/monohost-stress.ts` | same rate, same check, clean correctness fields | a check other than the bound failing with fusion only = I-194-3 reopened | **measured offline**: stock 15 of 60, fusion 13 of 60 |
+| I-430-3 | 139 §4.4 | The matcher's return value is dead in the shipped path | `0xE5C8DD` stores it only when pass argument 2 is set; the one caller `0xE63C2C` pushes 0 | capstone | no other caller | a second caller of `0xE5C660` | **verified** |
+| I-430-4 | 139 §4.4 | Fused sequences do not cross an exception handler entry | descriptor list has no unconditional branch; IL forbids falling out of a try block | capstone + IL rule | - | a run with a conditional branch right before a handler entry | **inferred** |
+| I-430-5 | 139 §4.6 | The port behaves in game as in the host: installs before the first transform, more inner than whole-run sites, no crash | `mintfuse-verify` | BP 10 min | `OK   mintfuse`, `mfReady` 1, `mfInner` > `mfWhole` | crash or script errors with Sub=1 | **inferred**, not run |
+| I-430-6 | 139 §4.5 | Fusion's gain overlaps compiled bodies after S1 | two-load A/B with S1 on | BP 10 min x 2 | less gain than without S1 | - | **inferred** |
+| I-430-7 | 139 §4.4 | The `jit verify MISMATCH` lines with `kept -1` are the verifier losing a new object, not a wrong compiled value, and fusion does not raise their rate | why `JitKeepNew` has no copy of that object; more `jit` / `subjit` runs | `tools/monohost-stress.ts --arms jit,subjit --bench 300` | same rate on both arms | a kept object with different words, or a checksum difference | **inferred**: shape also without fusion (1 of 4 runs against 4 of 4), case checksums equal; the rate is open |
+| I-430-8 | 139 §4.4 | The one `Single[]` word mismatch under `GetTypeFromHandle` (fusion arm, 3 parallel runs) is a race in the host, not fusion | repeat with the region's writer logged | same tool | not repeated with one worker | repeats with fusion only | **open**, unexplained, 1 occurrence |
