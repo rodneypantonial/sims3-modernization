@@ -4,6 +4,8 @@ Static triage, no game run, no build. Data: `v027-numbers-final-2026-11-05` (v0.
 
 ## 1. Result
 
+Cause logging results of 2026-11-06 replace the open rows below: §11.
+
 - **`EventQueue.GetNextEvent` costs nothing.** It is where a Sim task goes to sleep. The time is the run before that sleep. On IP 87% of it (49.2 of 56.5 s) is one run: after `GetInBoatRouteAction` fades the Sim in, `RoutingComponent.DoRoute` calls `Route.ReplanFromPoint` **synchronously on the sim thread** [measured, verified]. It is in-game stutter from boats, not an event backlog.
 - **It is EA's path and it is not new.** Baseline has the same share (IP 35-37%). The async route job already built for it (`[RouteAsync] ForeignKinds=4`, docs/176) is off in the release ini, and `Kinds=0`, so all replans stay sync.
 - **The longest hitches have different causes from the largest total.** Worst case by cause (§4): world lot alarm pass 956 ms, locomotion waits 390 ms, Sim runs ending at `AsyncWait` 383 ms, Overwatch Sim reset 439 ms, boat replans 334 ms. Only the boat replan is fully named by this data.
@@ -292,3 +294,134 @@ No ts3fixes hook found on `Instantiate`, `StyledNotification` or `kSimInstantiat
 5. A per-key maximum beside `blockUs_i`, so a single wait can be told from many.
 
 **The game run that decides it:** `hitch-cause` on SV with those fields. Two runs caught a big reset in 2 of 2 on this save. No fix built: nothing is proven to fix.
+
+## 11. Results of the cause logging (2026-11-06, pair `hitchlog3`, ts3native 0.36.176)
+
+Runs: `hitch-cause-2026-11-06` `bp-hitch-cause-r3` (samplers on), `ip-hitch-cause`, `sv-hitch-cause` (`--mainstack --svcsplit`), `ip-foreign-replan-verify`, all PASS; `verify-shortcut-boat-2026-11-06-ip-uboat-verify-r2` (20 min, FAIL on `unseenboat_shortcuts` 3 < 5). Attribution jobs, no quiet window: ms/s are for ranking, not release numbers. Static read, no game run, no build.
+
+### 11.1 What limits this data
+
+- **Most lines are lost [verified].** `userdiag.cpp` writes only the first 400 `ts3fixes:` lines of a run, and `ufplan:` (149-200) and `play:` (150) use them up. `hitchcause_capped` stays 0, because it only counts the 120-per-minute cap. So counters are whole-run, lines are the start of the run:
+
+| lines | BP written / in log | IP | SV |
+|---|---|---|---|
+| `alarmtime:` | 32 / 14 | 74 / 13 | 44 / 8 |
+| `boatreplan:` | 0 | 300 / 58 | 1 / 0 |
+| `owreset:` | 35 / 6 | 26 / 0 | 32 / 2 |
+
+- **`class seen` on every `boatreplan:` line is a logging bug [verified].** A Sim in a boat gets `UfWhy` = 7 (`kHeld`), which is returned only after every camera test passed. `HcBoatBegin` tests `SimWhy == 0`; `UbCore.Unseen` accepts `kHeld`, the log does not. So `boatreplan_seen_ms` is the total, not the seen part. `townieUnseen=0` on all lines is also not a view test: the Sim is not in `Standing`.
+
+### 11.2 World lot pass: EA's spring wildflower alarm
+
+| world | hitch wall | `lotpass:` | top alarm |
+|---|---|---|---|
+| BP | 937 | 923 ms, alarms 8, door 0, detail 0, rest<= 11 | `Wildflower.OnGrowWildflowersOnLot` 923 |
+| BP | 563 | 535 ms, alarms 13 | same 519 |
+| BP | 556 | 527 ms, alarms 8 | same 527 |
+| IP | 295 | 256 ms, alarms 1 | same 256 |
+| verify job | - | 204, 183 ms | same |
+| SV | - | 176 ms, alarms 9 | `StrayPets.StrayPetHelper` 171 |
+
+- **Named [measured].** The 956 ms of §4 is this alarm: one `Lot.Simulate` pass, `ended=run`, no route, no lock. Every wildflower line sums to 2,152 ms on BP, 3.6 ms/s, only while the spring drain runs.
+- **EA's, not ours and not a mod's [verified].** The line says `Ts3Fixes.Fixes+WildflowerTaskHook` because the hook's header is swapped in; with `wildflowertask` and `wildflowerprobe` off it only calls the original (`ScriptHotSpots.cs`). Baseline has it too (895 ms).
+- **`AlarmOneShot` limit not hit [measured].** The alarm runs inline in `WorldLot` (`task WorldLot`, `ended=run`). `AlarmOneShot` is only the task of a yielding alarm, it has no limit, and `AlarmManager.Simulate` has no count limit either (docs/04a).
+- **Fix exists:** `kWildflowerTask` (docs/110 W1), off, one try per sim tick, slices up to ~65 ms. Its only live run is `bp-ab-wildflowertask` (2026-10-18, PASS), and CHANGELOG still says not tested live.
+- **Next alarms:** `ObjectSpawner.TriggerSpawn` (`SeaLifeSpawner` 133, 117, 103 on IP, `InsectSpawner` 99 on BP), `Plant.EvaluatePlantGrowth` 124. Later `WorldLot` hitches (BP 161, SV 219, 202) are past the line cut, unnamed.
+
+### 11.3 Boats
+
+| | value | tag |
+|---|---|---|
+| Boat replans, IP, 10 min | 300, 27,323 ms = **45.5 ms/s**, mean 91 ms | measured, counters |
+| Get-in runs (top 5 per iteration) | 297 runs, 36.1 s, 158 >= 100 ms, max 382 | measured |
+| Unseen share | 585 of 591 get-in replans (`unseenboat_unseen` / `gate`, 20 min) | measured |
+| Boat out of view in the 58 lines | 58 of 58; goal unseen too 51 (4,678 of 4,692 ms) | measured |
+| Caller, 58 lines | `DoRoute` 48, 4,672 ms, max 302; `fp.houseboatfix ... EnterHouseboatThroughGangway` (a mod) 10, 20 ms | measured |
+| Boat kind, 58 lines (ms) | Sail 1,119, Speed 1,009, SpeedFishing 905, WaterScooter 793, Taxi 504, Paddle 362 | measured |
+
+Natural `verify-shortcut-boat` run: 572 candidates = shortcuts 3 + `rj_route` 544 + `rj_sim` 9 + `released_seen` 9 + `rj_owned` 6 + `rj_goal` 1. `rj_unknown` 223 are trips that stayed exact before classification.
+
+`unseenboat_log` keeps 20 lines per reason and no ms, so the split of 544 is not known and ms per reason cannot be read. Time follows count: 95% of candidates are in `rj_route` [inferred]. In the first 57 log lines, before any reason filled up: `PlanRouteIntoLot` 19, colours unknown (start unknown) 18, `RouteToDoor` 9, `PlanToLotEx` 7, `PlanToMailbox` 2, swimming or raised 1. By interaction over all samples: Go Home first, then lot visits, Eat Out, Meet Up.
+
+**Cause of `rj_route`: `UbCore.Follows` does not see through `*Orig` frames [verified code and stacks].** `UbFollows` skips pass-through frames only before the first frame. A trip that plans through a Lot helper gives `[Lot.PlanRouteIntoLot, GoHome.RunOrig, Fixes+GoHomeHook.Run]`, and `Follows` tests only the frame right after the helpers: `GoHome.RunOrig`, not in `kFollowers`. Live stacks show that shape: `Sims3.Gameplay.Core.GoHome.RunOrig < GoHomeHook.Run`, `...VisitCommunityLotLabLecture.RunOrig < VclSubHook`. The selftest passes because its input leaves out the `Orig` frame. So hooked `GoHome`, `VisitCommunityLot`, `GoToLot` and `GoToCommunityLot` are refused; `RabbitHole.RouteOutside` has no hook and passes, which fits the samples [inferred: the 3 shortcuts were of that kind]. `VclSubHook*` here is LynMods `VisitCommunityLotLabLecture` (I-439-8).
+
+**Would widening be safe, what it catches:**
+
+| change | safe for unseen Sims | catches |
+|---|---|---|
+| Skip `*Orig` in `Follows` (bug fix, no new caller) | yes, the bodies were read for docs/248 | Go Home, lot visits, most of the Lot helper samples |
+| Drop the start height test for a real swim or posture test | yes: start height is not used, the Sim is placed elsewhere [inferred]. Samples repeat dry spots, room 0: Hobart's Hideaway, Accolades, Seaside Stuff | 20+ samples, mostly Go Home |
+| `VisitLot` (add `VisitLotHook.Run`) | yes with private `mFollowers` read for `UbAlone` and `UfVerdict` on the goal; `Run` plans with `doRoute: false`, then `DoRouteWithFollowers`, and checks `LotCurrent` after [verified] | residential visits, 6+ samples |
+| Plain Go Here | yes for a townie by the 10-27 rule, but `UfPreSim` denies "GoHere" and no natural sample has it; `crowd_go` repro legs need it exact. Leave | ~0 natural |
+| `GoHereWithHoldingInteraction` (Meet Up) | no: runs under a `GoHereWithSituation` with participants | 9 samples, stay exact |
+| `RouteToDoor` as an allowed caller | no: `doRoute` false only hands the route back; the frame above must decide. The `Orig` fix gives that | - |
+| Start on a houseboat (colours unknown) | Rodney's call: docs/248 §4 keeps it exact | 18 of the first 57 lines, `rj_unknown` 223 |
+
+**Gain [inferred].** Of the 28 candidates that passed the caller gate, 3 made it (`released_seen` 9, `rj_sim` 9, `rj_owned` 6, `rj_goal` 1). Those were rabbit-hole trips, so 11% is a floor. At 11-40% of candidates, about 5-18 ms/s on IP, worst 382 gone for those trips. `rj_owned` sits after the caller gate, so its true share only shows after this fix. NRaas: GoHere `mAllowBoatRouting` turns boats off, its `DoRoute` copies keep the replan; no teleport for boats. Nothing covers this.
+
+### 11.4 Overwatch reset: step split not read
+
+- **No big reset is in the log [measured].** Written 35 / 26 / 32 lines, kept 6 / 0 / 2. Kept lines are the small mode: `Perform` 63-110 ms with sleeps, tail 2-4 ms, create 8-27 ms, safe 4-7, restore 0-3, `tries 1`, result True.
+- **Big runs tonight:** IP +180 s 479 ms, IP 150, BP 174, SV none (max 33). All resume at `Common.Sleep` in `ResetSimTask.PerformOrig`, under `HcResetHook.Perform`; IP 479: `rtLock` 0, GC 1.5, route 1. Not route, lock or GC, as §10.2.
+- **New:** the big mode is not SV only; one in IP, none in SV.
+- **`Baseline 44` is not a fair compare [inferred].** Besides the task names of §10.2, big runs are 21 of 9,654 resets (0.22%), so 203 Baseline resets expect 0.44, and none has a 64% chance. It says nothing either way.
+
+### 11.5 `CAS/SimService` 182-185 ms: named, it is EA's triangle sort, Apex has the fix
+
+- **`--svcsplit` names it [measured].** 72 of 74 frames >= 150 ms on SV have `svcTop` `s5F06B0`, 181-208 ms, p50 185. Whole run 13.9 s = 23 ms/s on the main thread. The other two: `UI/ThumbnailManager`, `World/Service`.
+- **Inside it [measured].** Of 74 main-thread samples in those frames, 63 sit under `0x5F06B0` > `0x5DC000`, 61 in `0x5D1960` at `+0x261`..`+0x2E1`. Only 4 are an OS wait leaf. It is CPU work, not a wait: this replaces the weak "state 4" and "fixed wait" reading of §5.
+- **`0x5D1960` is `CasTriSort`** ("CAS/ModelBuilder/TriangleSortDataList", docs/187): triangles x vertices of `divps`/`rsqrtps` [Apex docs, stacks agree]. The narrow time fits the same large part being sorted again and again [inferred].
+- **Owner: Apex Radiance.** `FastCasSort` replaces this function, on by default since 2.5.5; these runs have no Apex (`compat: Apex Radiance not loaded at start`). Nothing for us to build. Open: why SV rebuilds that part about 7 times a minute.
+
+### 11.6 `ip-foreign-replan-verify`
+
+| arm (slices) | sync `ReplanFromPosition` | jobs | rows |
+|---|---|---|---|
+| off, 37.9 s | 29, 864 ms = 22.8 ms/s | 1 | 12 Succeeded |
+| on, 18.5 s | 2, 47 ms = 2.5 ms/s | 25 started, 24 collected, 967 ms | 12 Succeeded, 13 paths |
+
+Moved off the sim thread [measured, forced repro]. Route signature is the same across arms in each cycle; one off row differs. `watchdogs` 0, no crash, 0 stuck. Task wall per plan rises: mean 211 ms on, 114 off (first plan of an arm 594, 469). The one ErrorTrap file (22:12:53) is a load-time correction log, before the first arm, and `ip-hitch-cause` has one too.
+
+**The real boat path has one sample, and it failed [measured].** Natural get-in replans: 3. Two ran with the arm off. One took the job: Guillermo Ichtaca, `BoatSpeedBoat`, 848 m, job 671 ms, `capped (KindDeadlines)`, result `FailedBecauseNoPathToDestination`, route 0. `KdA10ForeignMs=200` turns a long boat replan into a failed route with the Sim in the boat. 4 of 58 sync replans ran >= 200 ms (7%), so this is not rare [inferred]. What the Sim did next is not in the log.
+
+**Not ready for the 4 natural jobs:**
+
+1. They pin `hitchlog2` (0.36.175, the broken `RemoveAt` stamp with `alarmtime` on); repoint to `hitchlog3`. Queue file edit: between jobs.
+2. Raise `KdA10ForeignMs` to `SyncCapMs` (1000) on these jobs, or the on arm fails routes.
+3. First a 5 min natural correctness job with `ForeignKindsMode=1`: count async and failed `boatreplan:` lines, Sims stuck in boats.
+4. Newest design first: the `Follows` fix may remove most of what this job would move.
+
+### 11.7 Locomotion no-route waits on the master ini
+
+| world | max | >= 50 | >= 100 | >= 200 | `0x85FE10` waits / ms / longest |
+|---|---|---|---|---|---|
+| BP | 128 | 4 | 1 | 0 | 22 / 750 / 126 |
+| IP | 201 | 10 | 8 | 1 | 20 / 1,723 / 200 |
+| SV | 87 | 6 | 0 | 0 | 48 / 881 / 81 |
+
+- **Those waits are `[SteerRO]` fallbacks [inferred, counts match].** `steerFbState + QlBusy + Trip`: BP 25, IP 27, SV 51, against 22, 20, 48 waits. 0.02-0.03% of 141-150k calls. Each one waits up to a whole job. 1.2-2.9 ms/s.
+- **§10.1's candidate `0x85F6CB` is not locomotion [measured].** Every top locomotion hitch has `rtMaxKey` `0x85FE10` (one SV `0x846D21`). `0x85F6CB` is script time: IP 21 hitches 4.3 s, it names part of §4 rank 7 (`AsyncWait` -> `OnAboutToStartFollowingRoute`, IP 311 ms, key max 136).
+
+### 11.8 New: `AsyncWait` runs are `+0x918` waits at goal validation
+
+§4 rank 4 is named. Hitches with `rtLock` >= 40% of wall, by `rtMaxKey`, `0x75A64C`: BP 22 (2.9 s), IP 34 (5.9 s), SV 13 (2.2 s). IP `DoInteraction` -> `AsyncWait` 405 ms: `rtLock` 388, key max 201. `StuckWatchdog.CheckIdle` 437 ms on IP has the same key [measured]. Block table: BP 9.1 s, IP 8.3 s, SV 5.8 s = **9.7-15 ms/s, all worlds**, longest wait 220 ms.
+
+`[GoalValidRO]` is on and answers only empty results: `gvFb_6` (footprints near the point) BP 13,207, IP 3,493, SV 3,252 against `gvTaken` 8,167, 2,084, 2,235 [measured]. A hit goes to the game's call and waits [verified `gvro.cpp`]. The vector's refcount writes race the job, so a fix needs a design, not a switch.
+
+SV's worst hitch is new and single: 791 ms, `rtJob` 775, 5 waits, longest 333, key `0x06000000`, Sim plan through `Lot.PlanToLotEx`. Not named.
+
+### 11.9 Ranked fixes
+
+Effort: edit and build, game runs listed apart.
+
+| rank | fix | ms/s | worst | effort | tag |
+|---|---|---|---|---|---|
+| 1 | `UbCore.Follows` skips `*Orig`, real frames in the selftest; start swim test; `VisitLot` | IP up to 45.5, likely 5-18 | 382 | ~45 min + verify run 20 min | cause verified, gain inferred |
+| 2 | `kWildflowerTask` on | BP 3.6, spring only | **923** | ~15 min + BP verify 12 min | fix built, one live run |
+| 3 | Goal validation hit answered without `+0x918` | 9.7-15, all worlds | 405 | ~2-4 h design and build + runs | cause measured, design open |
+| 4 | ForeignKinds, §11.6 list | IP ~20-36 moved, not removed | 382 | ~15 min + 5 min job + 4 timing jobs ~1 h | one failed natural sample |
+| 5 | `0x85FE10` fallback wait | 1.2-2.9 | 201 | ~1-2 h | inferred |
+| - | `CasTriSort` (frames, main thread) | SV 23 | 208 frame | none: Apex; 15 min SV run with Apex to confirm | owner Apex |
+| - | Overwatch reset | ~1 | 479 | needs the logging fix | not named |
+
+Logging fix before any rerun (~30 min + IP and SV runs 25 min): `hitchcause` lines get their own cap in `userdiag.cpp` as `memsus` and `savecleanup` do; `HcBoatBegin` uses `UbCore.Unseen`; `unseenboat_log` gets per-reason counters.
