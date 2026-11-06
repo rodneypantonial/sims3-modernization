@@ -390,6 +390,7 @@ v128 total: 5183 int32 (docs/189 §4 phase 4: v128 TakeForeign at 0x50DC after t
 | v904 | reserved (alexvixell35-stack, `native-v904`) | 0x5BCC-0x5BD7 | [Discourage] DestroyParkDx (p5c.cpp, docs/88 §11): dxMode, dxParked, dxLeft |
 | v905 | reserved (alexvixell35-stack, `native-v905`) | 0x5BD8-0x5C0B | [IdleCheckRO] SiteCLoop (C2, idlero.cpp, docs/195 §8): icLoopMode .. icLoopUs |
 | v906 | reserved (alexvixell35-stack, `native-v906`) | 0x5C0C-0x5C13 | [IdleCheckRO] SiteCLoopJump (C2b, idlero.cpp, docs/195 §8): icJumpMode, icJumped |
+| v911 | reserved (monojit-all, `native-v911`) | 0x5CE0-0x5CEF | [MonoJit] jitInlined, jitInlineNo (S4), jitWide, jitWideNo (S5) |
 | v912 | reserved (dalexlol-import, `native-v912`) | 0x5CF0-0x5D17 | [CasTrim] part compositor registry trim (`castrim.cpp`, docs/191 step 2): `ctMode` (switch `castrim`), `ctOn`, `ctInserts`, `ctScanned`, `ctCand`, `ctErased`, `ctWouldMiss`, `ctMissed`, `ctFull`, `ctOtherThread`; built as v909 at 0x5C54 in PR #285, moved at import because v909-v911 and v164 are reserved (`resv5C54[39]` holds 0x5C54-0x5CEF until they merge) |
 | **v164** | next | after v163 (+0x5D18) | reserve here |
 
@@ -474,3 +475,5 @@ Separate append-only struct of `LONG` for the autonomy shadow pilot (docs/122 §
 | **v22** | next | 0xC98- | reserve here |
 | v907 | reserved (alexvixell35-stack, `native-v907`) | 0x5C14-0x5C33 | [IlPatch] mid-method core fixes at the IL transform (`ilpatch.cpp`, docs/506 §2, docs/526): `ilpOn`, `ilpArmed`, `ilpApplied`, `ilpReused`, `ilpSkipHash`, `ilpSkipCheck`, `ilpSkipMismatch`, `ilpFaults` |
 | v908 | reserved (alexvixell35-stack, `native-v908`) | 0x5C34-0x5C53 | [MemDiag] RcRefCallers, part compositor references by caller (`memdiag.cpp`, docs/191 "Who holds the part compositors"): `rrcOn`, `rrcAddRefs`, `rrcReleases`, `rrcFinds`, `rrcCallers`, `rrcSampled`, `rrcRegistry`, `rrcHookNs` |
+| v909 | reserved (monojit-c6-c7, `native-v909`) | 0x5C6C-0x5C97 | [MonoJit] Direct lazy frames and the reader trap (`monojit.cpp`, docs/537): `jitDirect`, `jitLazyBodies`, `jitLazySites`, `jitGuardSites`, `jitLazyCalls`, `jitLazyMats`, `jitLazyFrames`, `jitTrapOn`, `jitTrapWindows`, `jitTrapHits`, `jitTrapUnknown` |
+| v910 | reserved (monojit-all, `native-v910`) | 0x5CA8-0x5CDF | [MonoJit] method compiler in ts3native (`monojit.cpp`, docs/527 §8): `jitOn`, `jitSwitch` (the `--ab jit` byte, 0x5CAC), `jitMethods`, `jitRefused`, `jitCalls`, `jitExits`, `jitVerified`, `jitMismatch`, `jitFirstBad`, `jitAbandoned`, `jitLarge`, `jitOtherTid`, `jitFaults`, `jitCodeKB`. Was v908 on the public lane; moved because master's v908 is RcRefCallers |

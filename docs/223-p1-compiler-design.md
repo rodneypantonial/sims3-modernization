@@ -127,6 +127,8 @@ Hours = wall clock with agents (docs: an agent build ~10-60 min, a live job ~8-1
 
 Total ~43-71 h plus ~4 verify/ab rounds (~2 h of game time each) and 1-2 clean nights. B1 and B4 can run now in parallel with S1; S2 needs B1. **P2 / P3** (register allocation, wider templates, compiled code on the worker) only after S3's correctness gates pass.
 
+**As built:** S2/S3 docs/537, S4 docs/537 §9. All off by default, not run in game.
+
 ## 8. Gain per step [inferred] and risks
 
 Base numbers: Mono bucket BP 334 / IP 336 / SV 358 ms/s (docs/160); N self time ~250 ms/s; call path ~78 ms/s non-stall before the fast path (docs/139 §5), ~60-70 after it [measured fast-path saving 7.7-17.7]; the `callvirt` receiver stall (~26 ms/s, docs/139 §6) no compiler removes.
@@ -145,6 +147,7 @@ No ms/s stop rules (removed 2026-11-06, Rodney R2; they were "S1 under ~5 ms/s: 
 
 1. **A frame reader we did not find** (EA host code, a mod's icall, our own tools) sees a lazy chain: wrong stack traces at best, a crash in EA's search or yield save at worst. Mitigation: B1 census, "every exit materializes unless proven frame-free", materialize-check mode in game, `Direct` switch separate from the body compiler. Added 2026-11-03 (Rodney), in order:
    - **Reader trap (gate for S2/S3):** a verify build poisons the unwritten fields of lazy entries and traps reads of the chain fields (guard page or hardware breakpoint on `ThreadContext+8` / the `MonoInvocation` words); each hit logs caller + stack. Plus a static Ghidra xref list of every access to those fields. No S2/S3 build until a correctness run with all frame readers active shows 0 unknown readers.
+     Built 2026-11-06 (docs/537): census 0 unknown readers, `[MonoJit] Trap`, queue `jit-reader-trap`; the correctness run is still open, so `Direct=1` cannot ship yet. Debug registers only: the frames are on the sim stack.
    - **Valid chain head as fallback:** lazy entries still keep the chain head and method pointer valid, so a reader we missed sees a correct chain with missing contents instead of garbage.
    - **Narrow scope first:** start with hot leaf methods from the exit census that cannot yield, throw out or call back into script; widen the allowlist step by step, one verify run per step.
    - **Recovery:** per-method kill switch; SEH catch around compiled code that marks the method bad, falls back to the interpreter and counts it; IL-hash guard; shadow mode in monohost (both paths, compare results) before game runs.

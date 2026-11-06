@@ -1,0 +1,181 @@
+# docs/537: `[MonoJit] Direct`, lazy frames in the game, and the frame-reader gate (Mono compiler C6, C7)
+
+Built 2026-11-06 on `feature/monojit-c6-c7` (base PR #291). ts3native 0.36.170, counters v909. Default off, not in a release, **never run in the game**. Everything below marked verified is source, disassembly or selftest; the dynamic half of the gate (§3) needs an in-game run.
+
+## Summary
+
+- **What it is:** the port of the host's lazy frames v2 (docs/207 §12.7) into `monojit.cpp`. A compiled call of a compiled method runs as a native call and skips EA's 209-233 instruction call path (docs/139 §8.2). No frame exists until the callee's first exit to an EA handler; a `ret` that never exited returns natively.
+- **C6 census result:** 64 frame-handle sites in 31 places, **0 unknown readers**, and no EA reader is reachable from a lazy body [verified for the handle sites; inferred for indirect calls, §2]. Nothing shows C7 unsafe, so the port went ahead. C7 still cannot ship before `jit-reader-trap.json` passes.
+- **Static coverage:** with the 11-name list only 2 call edges of the 96 in `docs/data/jit-call-edges.csv` became lazy, 0.54% of the calls of that table, and none with `DirectLeaf=1` (§5). §8 grows the list: 9 edges, 95.56%, and 1 edge, 69.61%, with `DirectLeaf=1`.
+
+## 1. What was ported, what differs from the host
+
+`native/monohost/monohost-jit.cpp` is the source and stays unchanged. Same block (`B_*`, 44 bytes), `EmitLazyCall`, `EmitLazyRet`, `JitLazyMat`, guard sites, two-pass emit, 768-byte position bound.
+
+| Differs | Why |
+|---|---|
+| `DirectLeaf=1` is the default of `Direct=1`: leaf lazy bodies, no chains, no guarded callvirt | docs/223 §8 "narrow scope first". `DirectLeaf=0` is the host's v2 |
+| `JitPreTransform` transforms only **listed** callees | nothing else gets a lazy body; the host's list is a test corpus |
+| A killed method (a verify mismatch) clears its lazy cell and guard entries (`JitLazyOff`) | the host has no kill |
+| Cells and guards are carved from the region's data part, 2048 + 1024 | no CRT heap on this path |
+| `jitTrap*` stubs at the outermost call | §3 |
+
+Not built: docs/223 §8 "Recovery" SEH around compiled code. Compiled code runs inside EA's frame and a fault there is EA's crash path, as with `Direct=0`. The per-method kill exists. "Valid chain head as fallback" holds differently from the text: a lazy call writes nothing, so the chain head stays the caller's valid frame and a reader sees a shorter, correct chain.
+
+`Mode=2` works with `Direct=1`: pass 1 takes the lazy calls, pass 2 is EA's interpreter for the whole call tree (`outer` in `JitVerify`), so a mismatch names a lazy-frame bug [source read, selftest covers the two modes apart, not together].
+
+## 2. Census (C6, static) [verified on Steam 1.67 unless marked]
+
+`tools/ghidra/FrameReaders.java` (read-only, project `game-copy/ghidra`) lists every access to the handles, then `node tools/frame-readers.ts --census <prefix>` classifies them into `docs/data/frame-readers.csv`; a site with no class exits 1.
+
+- **Handles:** TLS key `0x11F4160` (ThreadContext; +8 chain head), globals `0x11F4170` (current state), `0x11F416C` (records), the record array `ebp-0x4C74`, host fields `+0xBC8`, `+0xB84`.
+- **Reach:** TLS gives a thread only its own context, so another thread can reach the sim thread's frames only through the two globals or the host. Those are read in `0xE534E0` and `ves_exec` only, plus the script host on the sim thread. Of 9 thread and callback entries (`0xF6F070`, `0xF49730`, `0x4DB220`, `0x9F0DE0`, `0x4E2E30`, `0x4E30A0`, `0xEBB500` APC, `0x5BFB90`, `0xB9C560`), none is a direct-call ancestor of a handle function.
+- **Sim thread:** a lazy body reaches only `JitLazyMat`, EA's memcpy thunk, `_CIfmod`, memmove, `JitSatbStore`, `JitGuardFill`. None reads a frame. Every other EA code runs after an exit, and an exit writes the frames first. So no EA reader runs inside a window.
+- **Inferred:** indirect calls are not followed by the ancestor walk. The 2613 sites that only match `[reg+0x13C/0x140/0x144]` are taken as other structs' fields unless a handle reaches them. A mod's icall is EA-side code after an exit, so the same rule covers it; a mod's native thread is what the trap's other-thread watch is for.
+- **Our own tools:** `autledger.cpp` AsLgFrames, gcroots, the crash report, probe `/managedstack`, the sampler walk `ThreadContext+8`: they see a shorter valid chain across a lazy call, and callee time counts for the caller. `satb.cpp` reads the arena chunks, not the frames: the lazy bump is in `[chunk+8, top)`, so GC marking (`0xE69520`) sees the same words.
+- **Host readers:** `0xD71CC0` (vtable data `0x108B7E4`) reads `rec[depth-k]` through `0xE534E0`; depth and records are EA's between calls, unchanged by a lazy call that returned.
+
+## 3. Reader trap (C6, dynamic) [selftest; not run in game]
+
+`[MonoJit] Trap=1` (needs `Direct=1`, `TrapEvery=1024`). One lazy call in N opens a window, from the outermost lazy call to its return or first frame write:
+
+- **Poison:** `0xBADF0000 | slot` in the words of the dead record slots above the depth and their MonoInvocations, up to 8 slots. Live frames are not touched. Every poisoned word is written by `JitLazyMatC` or EA's push before a read, so a reader of an unwritten slot gets a pointer that faults. Selftest: after a materialize, no poison is left in the frame it wrote.
+- **Debug registers** (no guard pages: the frames are on the sim stack): on the sim thread, the chain head, the depth, the next slot's `+4` and `0x11F4170`, read or write. On the other threads, every 5 s from `JitTick`: both globals, the last chain head and depth.
+- **Counts:** a hit from compiled code (the site's own depth test) does not count. `jitTrapHits` = the rest. `jitTrapUnknown` = any hit in a window, or off the sim thread outside `kJitReaders` and ts3native. Log `jit trap: UNKNOWN|known hit ...` with module, thread and the stack's return addresses, first 64.
+- **Gate:** `jitTrapUnknown` 0 and no `jit trap: UNKNOWN` line over `jit-reader-trap.json`, with `jitTrapWindows` > 100. A window hit needs `node tools/frame-readers.ts --log <ts3native.log>`, then a census row or a fix. The sampler job reads with `--allow-frida` (never for the sim thread).
+
+`XcptLog` skips both the arm exception and the single steps (`JitOwnsXcpt`), as with `[GcRootCheck]` TailWatch.
+
+## 4. Counters v909 (0x5C6C-0x5C97)
+
+`jitDirect` (0, 1 leaf, 2 chains), `jitLazyBodies`, `jitLazySites`, `jitGuardSites` (both count a site per body, lazy and normal), `jitLazyCalls`, `jitLazyMats`, `jitLazyFrames`, `jitTrapOn`, `jitTrapWindows`, `jitTrapHits`, `jitTrapUnknown`.
+
+## 5. Static coverage [measured on the host corpus's edge table, no game data]
+
+`docs/data/jit-call-edges.csv`: 96 edges, 22.69 M calls, of which 21.8 M direct or class guard. Both ends in the 11-name list of `monojit-list.h`:
+
+| Edge | Calls | Lazy? |
+|---|---|---|
+| `Dictionary.GetSlot` -> `GetPrev` | 98,173 | `DirectLeaf=0`; GetPrev's inner callvirt is not listed, so the frame is written at that call (1.50 per call) |
+| `List.Add` -> `GrowIfNeeded` | 24,801 | `DirectLeaf=0`, same at its first inner call (0.11 per call) |
+| `Array.Copy` -> `Array.Copy` | 24,942 | no: the callee has clauses |
+| `Slots.GetParentId` (polymorphic) | 1 | no |
+
+So `DirectLeaf=1` has 0 listed edges and `DirectLeaf=0` has 122,974 calls, 0.54% of the table, and those calls save the call path only up to the first inner call, where the frame is written anyway. The large edges (`Math.Min` -> `Single.IsNaN` 15.8 M, `GetPrev` -> `Equals` 4.7 M) have callers or callees off the list. Next step for gain: rows in `jit-hot` for those, with C5's templates. The body compiler's coverage itself did not change.
+
+## 6. Queues and what a run must show
+
+- `tools/harness/queues/jit-reader-trap.json`: `bp-jit-trap-chain`, `ip-jit-trap-chain` (repro `jit-reader-trap`, samplers off, the gate), `ip-jit-trap-samplers` (own off-thread readers).
+- `tools/harness/queues/jit-verify.json`: `bp-jit-lazy-chain`, `ip-jit-lazy-chain` (`Mode=2 Direct=1 DirectLeaf=0`).
+- All need `game-copy/ts3native.asi.jitall` (minCounters 911, updated from `.jit2` 2026-11-06). Order: trap, then verify, then a clean night (docs/527 §6), then `jit-ab`. No timing job: the compiler is measured statically.
+
+## 7. Open
+
+- No game run, so `JitPreTransform` (`IlpXform` on a listed callee) and every real opcode path of the lazy sites are host-proven only.
+- `kJitReaders` ranges are wide (the script host, all of `ves_exec`): a new reader inside them counts as known off the sim thread.
+- `DirectLeaf=0`'s `jitLazyMats` per call is the number to read first: a body that always materializes pays the block and the frame.
+
+## 8. The list for lazy frames (2026-11-06, feature/monojit-all)
+
+Both gates below hold for host and game; the code is a copy, as with the rest of the port.
+
+**The `lazyOk` gate.** It was a speed rule: a `K_EXIT` position anywhere meant no lazy body, because a hot exit costs the block plus the frame. A position whose straight run ends in `throw` (`JitMarkCold`: walk back from `throw`, stop at `ret*`, a branch, `switch`, `leave`, `end*`) no longer counts [verified: source; host corpus]. Such an exit is the same exit as a null or bound exit: `EmitExit` in a lazy pass writes the frame first, then EA's handler runs and the native call is abandoned. A hot path can branch into the run, but the run still ends in the throw, and a compiled method has no clauses, so nothing resumes in the lazy body. New corpus case `JitKI.Cold`: a list and a dictionary change under the enumerator, `VerifyState`'s throw block runs from a lazy `MoveNext`.
+
+**The float compares (group bit 256).** The 25 forms of docs/221, `ceq/cgt/clt(.un).r8` and `b*.r8(.s)`: `fucomip` without EA's two `_isnan` calls, the spec's `fcmp` and `REL` as they are [emu: 49,152 cases, docs/221, the spec's bytes, not our emitter's; host: corpus `CmpR8`, new `CmpR8V` over the R8 patterns incl. NaN, ±0, inf; selftest: `ceq.r8`, `blt.r8.s` on NaN]. The reason for §16.3's drop of `Math.Min` and `Single.IsNaN` is gone: `IsNaN` ran 15.1 M `ceq.r8` exits, now 0.
+
+**The rows.** `tools/jit-hot.ts`: `DROPPED` is gone; `LAZY_ROWS` lists 11 callees that are below the 1.0 ms/s cut or not sampled, with the exit rule kept and the threshold waived; `--emit-native` walks every assembly of a merged `Enumerator` frame and every nested type of that name. `--coverage <count log>` prints the table below. The host logs `jitlazy leaf|chain <name>` per lazy body.
+
+| Static coverage, `docs/data/jit-call-edges.csv` (96 edges, 22.69 M calls) | Before | After |
+|---|---:|---:|
+| Listed methods / bodies | 14 / 17 | 27 / 58 |
+| IL bytes | 1,505 | 3,729 |
+| Sampled self time on the list, of 177.3 ms/s | 55.3 | 66.0 |
+| Held back at 1.0 ms/s | 48.7 | 41.7 |
+| `DirectLeaf=0` edges, calls, share | 2, 122,974, 0.54% | 9, 21,683,082, 95.56% |
+| `DirectLeaf=1` edges, calls, share | 0 | 1, 15,793,600, 69.61% |
+
+[measured, host only] The table is the host's bench: `Math.Min` -> `Single.IsNaN` is 69.6% of it and only 1.1 ms/s of sampled game time. Read the sampled row for the game, the edge rows for the mechanism.
+
+**`DirectLeaf=1`.** Fixed, 1 edge. Other edges stay chains: `IEquatableOfT.Equals` and `GetSlot` make an inner call, so `DirectLeaf=1` gives them no lazy body by rule (`--coverage` prints each row). `GetPrev` -> `IEquatable.Equals` (4.74 M) needs `DirectLeaf=0`.
+
+**Not moved.** `Enumerator.get_Current` 5.5 ms/s: `newobj` of `KeyValuePair`, a value type, 0.6 per execution, plus `ret.vt`, which never gets a lazy ret. `Array.Resize`, `Array.Copy`: `Array.FastCopy` and `GetLowerBound` can raise. `GetComponent`, `get_Parent`, `GetObject`, `get_LotCurrent`, `ElapsedTimeInMinutes`: `castclass`, `ldtoken`, `ldind.r4`, `sub.r8`, native calls. `Math.Max`: the `long` overload's `bgt.i8.s`.
+
+**Check** [host, feature/monojit-all]: corpus 206 cases, 0 differ, 0 unstable, lazy frames on and off; per-call verify ok 33,593 and 33,528, mismatch 0, abandoned 1,562 and 1,553. ts3native selftest ok. `M5-concurrent-noalloc` and `M5-n2m-private` fell to 26-29 main passes under `MONOHOST_JIT=verify MONOHOST_JITLAZY=1` from 421 (`jit=on`: 404, wrong results 0 every time): verify snapshots each call of a method the workload now calls a lot, so their bar is 4 per round under verify. `GM4-sweep` fails in every run of this tree, base included, with 3 overriding types, before any change of this lane (game-copy sweep, not the compiler; not checked on plain master). Ledger §436.
+
+## 9. S4: inlining (2026-11-06, ts3native 0.36.172, off by default)
+
+`[MonoJit] Inline=0|1|2`, host `MONOHOST_JITINLINE`. The host's inliner of docs/207 §8 is ported, the game's copy is the same text. Off with `Inline=0`; no opcode, table or list change.
+
+**Tier 1 was dead code.** The host tested `cmp [transparent_proxy_class], 0; jne slow`: that class is always set, so every inlined site took its slow path, and all earlier "corpus clean with the inliner" results said nothing about the inline body [verified: 0x01220EC0 holds the class, `EmitLazyCall` compares it with the receiver's class]. The test is now the receiver's class against it, as EA's call path does. A count run shows the fast paths run: 158,368 on the corpus.
+
+**Also fixed.** `ldfld.r4` has width 7, added after the inliner, and only 6 was refused: such a getter would have returned raw float bits. Refused now. Mint inlines plain `ldthis; ldfld; ret` getters itself at transform, so these never reach the inliner [inferred: `JitIN.V` and `F` appear in neither log row].
+
+**The site.** All tests run before any write, so each leaves EA's call path from the same state: `this` null, remoting class, ForceJIT (`0xE5637D`, as lazy sites), frame does not fit the arena chunk, and at tier 2 a null base. The high dword of EA's return copy is read after the body now. The callee must be compiled: its IL passed the hash gate, so a game update or a mod's replacement cannot be inlined. `JitPreTransform` runs for `Inline` too, so a listed callee compiles before its caller.
+
+**Tier 2.** `ldfld` on any base, `ldind`, `ldlen`, a value-type `this` (`call`, `con.call`). No store, no branch, no call, nothing 8 bytes wide, up to 12 instructions. A body with a store stays a call: `Dictionary.set_Count`.
+
+| Host corpus, 207 cases | Sites inlined | Refused | Corpus differ | Per-call mismatch |
+|---|---:|---:|---:|---:|
+| `Inline=0`, lazy off | 0 | 0 | 0 | 0 |
+| `Inline=1`, lazy off | 3 | 241 | 0 | 0 |
+| `Inline=2`, lazy off | 51 | 245 | 0 | 0 |
+| `Inline=1`, lazy on | 3 | 384 | 0 | 0 (corpus), 1 `kept -1` in the bench, §11 |
+| `Inline=2`, lazy on | 87 | 384 | 0 | 0 |
+
+[measured, host] A lazy pass counts a site twice. New corpus case `JitKIN.Run`: tiny getters, a null at each base, value-type `this`, a hiding method. Selftest `TestMonoJitInline`: value and high dword, null, remoting class, ForceJIT, no room, null inner base, tier 1 refusals, `ldind`, `ldlen`, `con.call`.
+
+**Coverage in the game:** `List.get_Capacity`, `Int32.Equals`, `Int32.GetHashCode` are listed and inline; the 19 accessors of docs/207 §9 mostly call out, branch or store, and their corpus rows stay as they are. Most refusals are size: `GetPrev`, `GetSlot`, `DoHash`, `GrowIfNeeded`. The gain is small unless the list gets more tiny callees. No game run yet. Counters v911: `jitInlined`, `jitInlineNo`.
+
+## 10. S5: frame-free exits and clauses (2026-11-06, off by default)
+
+`[MonoJit] Wide=1`, host `MONOHOST_JITWIDE=1`. Group bit 512, added to `Groups` only by `Wide`: with `Wide=0` no table row and no refusal changes.
+
+| Template | Source | Check |
+|---|---|---|
+| `add/sub/mul/div.r8`, `neg.r8`, `conv.r4.r8`, `conv.r4/r8.i4/i8` | docs/221 table, x87 as EA | emu 49,152 cases on the spec bytes; corpus `Add/Sub/Mul/Div`, `NegR8`, `ConvR4R8`; selftest |
+| `conv.i1/i2/i4.r8`, `conv.u1/u2.r8` | docs/221, `cvttsd2si`; signed forms only when `[0x1234374]` is set at compile time | corpus. The flag read 0 in the host: `conv.i4.r8` stays an exit there, so the template has **not run** |
+| `conv.u4/i8/u8.r8` | `fisttp` for the chop and `_ftol2`, needs SSE3 | C10 below; corpus `ConvU4R8`, `ConvI8R8`, `ConvU8R8`; selftest incl. NaN |
+| `ldind.r4/r8`, `stind.r4/r8` | x87, Satb barrier; a null exits, the fault stays EA's | selftest, new corpus `JitKI.Wide` |
+| `ldstr` | `0xE56135`: slot = `items[w1]` | selftest, corpus |
+| `ldtoken` | `0xE57A11`: slot = cursor, `[cursor] = items[w1]`, cursor += 8 | selftest, corpus |
+| `castclass` | `0xE56449`, `EmitIsinst`'s tests; null passes, a failed test exits and EA throws; remoting and array classes stay exits | selftest, new corpus `JitKI.CastS`, `CastI` |
+| Methods with clauses | the host's way: normal body, no lazy body, `verifyOk` false, so not verified per call | corpus only |
+
+**`box` not built.** It allocates: a collection under an unwritten lazy frame is outside the census of §3, and the exit cost in a normal body is small. **No list rows for clause methods:** the switch lets a listed one compile, none is listed.
+
+**C10** [measured: i7-11800H, `tools/emu/fisttp-check.cpp`]: `fisttp q` against `fnstcw; or 0xC00; fldcw; fistp q`: 600,465,607 inputs (specials, 8,193 neighbours each of ±2^31, 2^32, 2^63, 2^64, 300 M random bit patterns, 300 M in the integer range), 154,569,941 integer-indefinite results, 0 differ in value, exception flags or stack top. One CPU. Not compared with EA's `_ftol2` itself; the corpus covers `conv.i8.r8` and `conv.u8.r8` through the real handlers.
+
+| Host, `--count`, lazy on | `Wide=0` | `Wide=1` |
+|---|---:|---:|
+| Native ops, static | 14,667 | 14,839 |
+| Exit sites, static | 2,002 | 1,830 |
+| Lazy bodies | 594 | 633 |
+| `mul.r8` + `add.r8` + `sub.r8` exits taken | 58,226 | 0 |
+
+[measured, host] Exits taken do not fall overall (13.30 M, 13.44 M): more lazy bodies mean more lazy `ret` exits counted, the bench is not the game. Accessors of docs/207 §9: `GetComponent` keeps `callvirt`, `ret`, `call` and loses `ldtoken`, `castclass`; `get_LotCurrent` loses `castclass`; `SimClock.ElapsedTimeInMinutes` loses `ldind.r4`, `sub.r8`, `stind.r4`.
+
+Corpus, 209 cases: 0 differ, 0 unstable, per-call mismatch 0: `Wide=1` lazy off and on, `Wide=1 Inline=2` lazy on. Not run: `Wide=1 Inline=2` lazy off. The list is unchanged: `tools/jit-hot.ts` judges rows with `Wide=0` exits. No game run. Counters v911: `jitWide` sites compiled (a lazy pass counts again), `jitWideNo` left as exits for a missing flag or class.
+
+## 11. The verifier's `kept -1` mismatches (2026-11-06)
+
+F4's host loop (`tools/monohost-stress.ts --arms jit,subjit --bench 300`, docs/139 §4.4, I-430-7) found rare `jit verify MISMATCH` lines with `kept -1`: 11 lines in 8 runs, 10 of them this shape, stock included. The corpus runs of this lane showed none, then one run of §9 did.
+
+**Cause [verified: logged, host].** A free GC cell sits in the entry snapshot. A stale word in the graph reaches a cell, and the cell's word 0, the free-list link, reaches the next one. `JitKeepNew` skips any address the entry snapshot holds, so what pass 1 allocates in that cell gets no kept copy, and pass 2 allocates the next cell of the list. The two words differ and `JitAllocEqual` has nothing to compare. Each logged line, with the mismatch now printing the compiled word's region: `region-of-compiled 1308 word0 0D9892A0 now 0D9892A0`, interpreted `0D9892A0`, `gc 1093->1093`. So the compiled pass's object is a region of the entry snapshot, its entry word 0 is the very address the interpreted pass got, and no collection ran in the call. 12 of the 13 lines of the loop below have that shape.
+
+It is the verifier, not compiled code: the bench checksum and the corpus stay right in every run. It matters in the game: under `Mode=2` a mismatch switches the method off and fails the `jit-verify` gate.
+
+**Fix.** `JitFreeCell` (word 0 is 0 or a GC address, a vtable never is): `JitSnapRef` leaves such a cell out, in host and game. A raw GC block with a pointer in word 0 goes with it: managed code does not see one as an object, and a byref into a block is not touched by the test. The restore no longer writes old links into cells either.
+
+| Host loop, `selftest`, 3 workers, bench 1, `kept -1` fix as the only difference | Runs | Runs with a mismatch | Lines |
+|---|---:|---:|---:|
+| Before the fix | 20 | 7 | 13 |
+| With the fix (1.0-1.2 M cells left out per run) | 20 | 0 | 0 |
+| Final build, plain verify | 12 | 0 | 0 |
+| Final build, lazy, `Inline=2`, `Wide=1` | 12 | 0 | 0 |
+
+[measured, host] No other check failed in these 64 runs (`GM4-sweep` ignored, it fails in every run).
+
+**Not explained.** 1 of the 13 lines is `kept -1` on `List.GrowIfNeeded` with a compiled word that is not in the snapshot: a new 512-byte array got no kept copy for another reason, 1 run in 20 before the fix, 0 in 44 after. 1 host run without the fix faulted in the `M1.3` `.cctor` sweep (21 faults, `strnlen` on a bad name, then a jump into data); not seen again in 64 runs, of which 20 without the fix. A restore writing an old link into a cell allocated since could do it [inferred]. The `Single[]` word of I-430-8 did not repeat: 0 of 64 here, no fusion arm run with the fix. F4's `tools/monohost-stress.ts` reads the log when monohost's launcher exits, while its child still runs, so a run's count can come from a partial log or the file can be busy; these loops waited for the child.
+
+`C5`'s `JitLiveBytes` does not fix this shape: it limits the bytes compared in a region that holds the arena, and the `kept -1` regions are `Slot[]` objects. It can only explain the `Array.Resize` line, region 3 of 2048 bytes with no class: F4's branch has no `JitLiveBytes`.
+
