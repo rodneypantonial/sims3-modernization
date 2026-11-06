@@ -1,6 +1,6 @@
 # 527. The method compiler in the game: integration plan with the IL patcher hook (round 10 C6)
 
-Status: plan, 2026-11-02; step 1 built 2026-11-06 (§8, ts3native 0.36.169, off by default, no game run yet). Every claim is tagged. Round 10, task C6: "in-game integration plan with
+Status: plan, 2026-11-02; step 1 built 2026-11-06 (§8, ts3native 0.36.169, C5 templates and list 0.36.170, off by default, no game run yet). Every claim is tagged. Round 10, task C6: "in-game integration plan with
 #200: ts3native switch (off by default), in-game verify mode with a mismatch counter, A/B judged by script ms/s per arm
 (`arm-ms.ts`)". It supersedes rows S1 and S3 of docs/223 §7 with what rounds 8 to 10 built in monohost (docs/207 §10 to
 §16) and with the transform hook #200 / #204 put into ts3native (docs/506 §2, docs/526). Ledger: docs/51 §931.
@@ -147,7 +147,7 @@ Step 1 needs #200 / #204 merged (the detour it extends). Steps 2 to 4 are the us
 
 **CallPath and step 1.** The 2026-11-04 A/B (`docs/data/results/2026-11-04-queue-v025-mintcall-ab.md`) gave no number: job void, other apps on 22% of the game CPUs. The only figures are the noisy 2026-10-31 pairs (BP ~7.7, IP ~17.7 ms/s). `CallPath` stays 0 as shipped. Step 1 does not depend on it: every exit reads the live table entry, so a call or ret from compiled code takes whichever handler is installed, and `CallPath=2` is refused at install because it owns entry `0x1A9`. With `CallPath=0` each compiled method pays EA's call and ret (209-233 instructions for a call, docs/139), which is what docs/223 §2.5 calls working but slower. docs/223's `MintBench` gate was stated with the fast path, so `jit-ab` must state `CallPath` per job.
 
-**Static numbers** [verified unless tagged; the data is the offline sampler and host corpus, not this build]:
+**Static numbers** [verified unless tagged; the data is the offline sampler and host corpus, not this build]. The table is the list at f41e85edc; C5 replaced it with 14 methods / 17 bodies / 1,505 bytes, 55.3 of 177.3 ms/s (docs/207 §16.5, with exits for lazy frames on and off):
 
 | What | Value | Source |
 |---|---|---|
@@ -162,4 +162,4 @@ Per opcode, read from the emitter: `ldloc`, `ldarg`, `stloc`, `add` are 3 x86 in
 
 **Not proven:** mismatch-free behaviour in the game; anything about `monojit.cpp` from the monohost corpus, which runs the host copy only; that `g_ilpHeader` returns the generic definition's IL for an inflated method [inferred: mono's header path]; the snapshot root under real collections; Satb under compiled stores with a span on (the barrier code is the host's, the selftest runs it with the span off); the four uncounted rows' templates on real mint code (the host corpus does not list them); verify's cost in play.
 
-**Alienware for `jit-verify`:** `ts3native.asi` from this branch (the `ts3native` artifact of its CI run, or `native/ts3native/build.cmd`) as `game-copy/ts3native.asi.jit1`; `game-copy/ts3fixes.package.mc13` for the last job. Then `node tools/harness/queue.ts tools/harness/queues/jit-verify.json --no-smoke`. Before it, the monohost corpus has not changed, since monohost has no diff. The first thing to read is the `jit:` log lines: how many bodies compiled, and any `refused` with the hash line.
+**Alienware for `jit-verify`:** `ts3native.asi` from this branch (the `ts3native` artifact of its CI run, or `native/ts3native/build.cmd`) as `game-copy/ts3native.asi.jit5`; `game-copy/ts3fixes.package.mc13` for the last job. Then `node tools/harness/queue.ts tools/harness/queues/jit-verify.json --no-smoke`. Before it, the monohost corpus has not changed, since monohost has no diff. The first thing to read is the `jit:` log lines: how many bodies compiled, and any `refused` with the hash line.

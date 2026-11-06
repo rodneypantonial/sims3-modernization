@@ -1,10 +1,10 @@
 {
-  "note": "jit-verify: [MonoJit] (docs/527 §3, ts3native 0.36.169, counters v908, asi game-copy/ts3native.asi.jit1) correctness in game: every listed method runs compiled, one call in 16 per method runs a second time in EA's interpreter from the restored state, and every live word must match. Correctness only, no timing. Direct=0: compiled-to-compiled frames do not exist in this build. [MonoFast] CallPath stays at the ini's 0, so these jobs use EA's call path. Pass per job: no crash, 0 watchdog lines, ScriptError count as the job's baseline, jitOn 2, jitMethods >= the compilable count of the list (read the 'jit: ... refused' lines: a generic body refused for its hash is a finding, not a pass), jitVerified > 100000, jitMismatch 0 (any mismatch: the method is off for the session and named in 'jit verify MISMATCH' lines; triage before anything else), jitFaults 0. Read jitLarge, jitAbandoned, jitOtherTid as coverage. The log says when GC_malloc_atomic was left alone ([MonoThread] GcLock): then a new array's slack can read as a mismatch. The last job runs the same verify under [AutShadow] Mode R (docs/527 §4.4). Run: node tools/harness/queue.ts tools/harness/queues/jit-verify.json --no-smoke",
+  "note": "jit-verify: [MonoJit] (docs/527 §3, ts3native 0.36.170, counters v908, asi game-copy/ts3native.asi.jit5, C5 list of 14 methods / 17 bodies, docs/207 §16.5) correctness in game: every listed method runs compiled, one call in 16 per method runs a second time in EA's interpreter from the restored state, and every live word must match. Correctness only, no timing. Direct=0: compiled-to-compiled frames do not exist in this build. [MonoFast] CallPath stays at the ini's 0, so these jobs use EA's call path. Pass per job: no crash, 0 watchdog lines, ScriptError count as the job's baseline, jitOn 2, jitMethods >= the compilable count of the list (read the 'jit: ... refused' lines: a generic body refused for its hash is a finding, not a pass), jitVerified > 100000, jitMismatch 0 (any mismatch: the method is off for the session and named in 'jit verify MISMATCH' lines; triage before anything else), jitFaults 0. On a mismatch in a C5 row rerun with [MonoJit] Groups=255 (bit 256 holds initobj, isinst, shr.un.i8, the float moves and the direct internal calls). Read jitLarge, jitAbandoned, jitOtherTid as coverage. The log says when GC_malloc_atomic was left alone ([MonoThread] GcLock): then a new array's slack can read as a mismatch. The last job runs the same verify under [AutShadow] Mode R (docs/527 §4.4). Run: node tools/harness/queue.ts tools/harness/queues/jit-verify.json --no-smoke",
   "jobs": [
     {
       "id": "bp-jit-verify",
       "note": "BP Spring 10 min, seed 12345, the queue defaults of mintcall-verify + [MonoJit] Mode=2. Pass: see the queue note.",
-      "asi": "game-copy/ts3native.asi.jit1",
+      "asi": "game-copy/ts3native.asi.jit5",
       "save": "Baseline-BP-Spring",
       "minCounters": 908,
       "ini": {
@@ -43,7 +43,7 @@
     {
       "id": "ip-jit-verify",
       "note": "IP Spring 10 min, as bp-jit-verify. Pass: see the queue note.",
-      "asi": "game-copy/ts3native.asi.jit1",
+      "asi": "game-copy/ts3native.asi.jit5",
       "save": "Baseline-IP-Spring",
       "minCounters": 908,
       "ini": {
@@ -82,7 +82,7 @@
     {
       "id": "sv-jit-verify",
       "note": "SV Spring 10 min, as bp-jit-verify. Pass: see the queue note.",
-      "asi": "game-copy/ts3native.asi.jit1",
+      "asi": "game-copy/ts3native.asi.jit5",
       "save": "Baseline-SV-Spring",
       "minCounters": 908,
       "ini": {
@@ -121,7 +121,7 @@
     {
       "id": "bp-jit-autshadow-r",
       "note": "[MonoJit] Mode=2 under [AutShadow] Mode R: mono-cost13's bp-autshadow-r keys with the ts3fixes package mc13. Pass: the queue note and mono-cost13's gates (A1-A3 = 0); jitOtherTid > 0 shows the worker reached compiled words and took EA's.",
-      "asi": "game-copy/ts3native.asi.jit1",
+      "asi": "game-copy/ts3native.asi.jit5",
       "fixesPackage": "game-copy/ts3fixes.package.mc13",
       "save": "Baseline-BP-Spring",
       "minCounters": 908,
