@@ -322,6 +322,9 @@ namespace Ts3Agent
             // Career choice event (2026-11-03 bp-gug-t-ab: "...company is losing people due to low morale..." buttons 'Workshops' / 'Raises'):
             // no safe word, the game sat paused 60 s and the fail-fast guard ended the job. Either answer is normal play; take raises.
             new[] { new[] { "low morale" }, new[] { "raises", "workshops" } },
+            // Athletic career event (2026-11-06 sv-x1-moder: "Marty was talked into running an obstacle course at practice..." buttons 'Compete' / 'Watch'):
+            // same 60 s pause stop. Either answer is normal play; take watch.
+            new[] { new[] { "obstacle course" }, new[] { "watch", "compete" } },
             // Military career event (2026-11-04 al203b: "...romantically approached by one of the journalists..." buttons 'Brush Off' / 'Break Rank'):
             // same 60 s pause stop. Brush off keeps the career and relationships as they were.
             new[] { new[] { "romantically approached" }, new[] { "brush off" } },
