@@ -26678,6 +26678,57 @@
     "expect": "3 trips out and back; diag: mem marks base, gc-before / gc-after x4, away x3, home x3, each with a diag: memsus answer; mem-report repeated marks lists gc-after #2..#4"
   },
   {
+    "id": "kd-exempt-seen-gohere",
+    "bug": "player report 2026-11-07 (docs/197 §7): KindDeadlines cuts a seen Sim's own job, so the selected Sim's Go Here fails as no path on a reachable spot (6 of 12 active no-paths followed a cut, inferred)",
+    "fix": "ts3native [RouteAsync] KdExemptSeen (native switch kdexemptseen): no KindDeadlines cut for a Sim with UfWhy != 0; \"kd exempt: would cut\" logs each exempt job past its deadline",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (selftest only, 2026-11-07): never run. Go Here by the selected Sim to a far point; the job forces KdOwnPlanMs=50 (the ini floor), so a normal long route crosses the deadline. Arms flip kdExMode in one load. Backoff: a cut Sim doubles to 100 ms, then one uncut job, so off arms still end some routes; read cuts, not arrival.",
+    "steps": [],
+    "expect": "no crash, 0 watchdog lines; off arms: kdCut_0 grows, long-job lines say capped (KindDeadlines); on arms: kdExempt and kdWouldCut grow, \"kd exempt: would cut\" lines, kdExemptMaxUs = the uncut length, no capped (KindDeadlines) line for the route of a gohere cmd",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "kdexemptseen": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 12,
+          "note": "fire: selected Sim Go Here"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 12,
+          "note": "return"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10
+      },
+      "maxMinutes": 10
+    }
+  },
+  {
     "id": "route-kinddeadline-loop",
     "bug": "docs/196 §4 item 5 / docs/197: the sim waits behind long own route jobs for their whole remaining length (IP 6.0 >= 300 ms per 10 min led by route-job waits; SV 464 ms wait behind a 486 ms job, 9,020 ms max behind an own job)",
     "fix": "ts3native [RouteAsync] KindDeadlines (native switch kinddeadlines): one deadline per job kind (own Plan / Replan / PlanFromPoint / ReplanFromPosition 250 ms, A10 foreign and foreign Plan 200 ms, stuck-check probe 180 ms), the game's no-path exits past it, per-follower backoff (doubled, then uncut), stuck-check last round never cut",

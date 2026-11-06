@@ -305,6 +305,8 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 **v0.2.4 published 2026-10-29 ~08:30 PHT** (family picker Play hang since v0.2.0: ts3fixes world-load loops were `Sims3.Gameplay.OneShotFunctionTask`s, counted in `UIManager.TaskCount`, and EA single tasks (picker/import/university Play, Edit Town lot place) run only at count 1; all ts3fixes tasks now `LoopTask`, `TaskCountHook` logs changes; commit c6fd29c3, asi unchanged 0.36.105). Confirmed working by both reporting players 2026-10-29 (Windows + Linux/Proton: same Play-arrow cause, both fixed by v0.2.4). Edit Town lot move (same single-task fix) goes into the start-of-game release-check repros.
 
+**KdExemptSeen 2026-11-07 (docs/197 §7, branch `bugfix/kd-exempt-seen`, not run):** player report on v0.2.8, seen Sims' routes fail after KindDeadlines cuts. Exemption default off, repro `kd-exempt-seen-gohere`, queue `kd-exempt-seen.json`; `PlanDeadlineMs` / `SyncCapMs` still cut sync plans of seen Sims. Player test zip 0.36.168c-test1 from `bugfix/routefail-logging`.
+
 ## HANDOFF 2026-10-27 ~16:00 PHT: tonight's runs + where things stand (read first)
 
 **State:** hold ON (`probe-out/queue/hold`), Bin = test asi (`unseenfb-finish`, 0.36.105; install the release asi + ini before playing). Master has: hitch guard A/B/C + camera checks + strict-300, crash S fix (`[ArenaGuard] InitobjFix` + `TailPad`, EA Mono `initobj` clears 12 bytes for 8-byte values; docs/67 §22.9), guard-cost fixes, D for lot trips, finish-the-walk (off), CI-skipped timing selftests. Not merged: `bugfix/ufb-guard-cost-2` (UfSitesLoop per-tick spread), `feature/ufb-loop-break-ladder` (loop breaker steps 1-4, ships ON only after its repros pass).

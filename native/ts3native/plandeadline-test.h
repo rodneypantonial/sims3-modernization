@@ -92,7 +92,7 @@ static void TestPlanDeadline() {
     static_assert(offsetof(Ts3nCounters, pdMode) == 0x4244 && offsetof(Ts3nCounters, pdSessions) == 0x4254 &&
                       offsetof(Ts3nCounters, pdLines) == 0x427C && offsetof(Ts3nCounters, fmMode) == 0x4280 &&
                       offsetof(Ts3nCounters, fmInval) == 0x4298 && offsetof(Ts3nCounters, fmServedUs) == 0x42C4 &&
-                      sizeof(Ts3nCounters) == 5958 * 4,
+                      sizeof(Ts3nCounters) == 5962 * 4,
                   "counters v99 layout after v98 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     assert(k.version == 912);
@@ -217,7 +217,7 @@ static void TestPlanDeadline() {
     //     exempt even as NoStart, once; nested in an open session it cannot be: a cut there counts pdCutSc
     {
         static_assert(offsetof(Ts3nCounters, pdExemptSc) == 0x52C0 && offsetof(Ts3nCounters, pdCutSc) == 0x52C4 &&
-                          offsetof(Ts3nCounters, pdSpare) == 0x52C8 && sizeof(Ts3nCounters) == 5958 * 4,
+                          offsetof(Ts3nCounters, pdSpare) == 0x52C8 && sizeof(Ts3nCounters) == 5962 * 4,
                       "counters v135 layout after v134 (docs/registry.md)");
         g_icPlanOrig = [](u8* o, DWORD) -> u8* {
             assert(t_pdNoCut && !PdPlanBegin() && !t_pd.open && !g_pdTid);
@@ -376,6 +376,40 @@ static void TestPlanDeadline() {
         memset(g_kdTab, 0, sizeof(g_kdTab));
         for (int i = 0; i < kKdRows; i++) KdFind(100 + i, true)->cutTick = 1000 + i;
         assert(KdFind(200, true) == &g_kdTab[0] && KdFind(101, false) && !KdFind(100, false));
+        // docs/197 §7 KdExemptSeen: own unknown or seen = exempt, own unseen or marked keeps its deadline; foreign only when known seen; probe never
+        k.kdExMode = 1;
+        AsyncJob s = {};
+        assert(KdJobBegin(&s) == 0 && t_kdExemptUs == 250000);
+        s.kdScope = 1;
+        assert(KdJobBegin(&s) == 0);
+        s.kdScope = 2;
+        assert(KdJobBegin(&s) == 250000 && !t_kdExemptUs);
+        s.kdScope = 0, s.uf = 1;
+        assert(KdJobBegin(&s) == 250000);
+        assert(KdJobBegin(&f) == 200000 && KdJobBegin(&a) == 200000);
+        f.kdScope = a.kdScope = 1, p.kdScope = 1;
+        assert(KdJobBegin(&f) == 0 && KdJobBegin(&a) == 0 && KdJobBegin(&p) == 180000);
+        KdScopeSet(0x25000009, 1);
+        assert(KdScopeTake(0x25000008) == 0 && KdScopeTake(0x25000009) == 0);  // another route's START used it up
+        KdScopeSet(0x25000009, 2);
+        assert(KdScopeTake(0x25000009) == 2);
+        // the job record behind a ts3fixes line: by route id, not for a sync plan
+        AsyncJob e = {};
+        e.handle = 0x25ABCDEF, e.seq = 9;
+        *(LONG*)e.result = 16;
+        const JobSplit sp = {-1, -1, 100000, 2000};
+        t_kdKind = 1, t_kdExemptUs = 250000;
+        RfJobNote(&e, false, 300000, sp, 0, 0);
+        assert(!t_kdExemptUs);
+        char rf[320];
+        RfAppend("routefail: x, Plan async No, route 25ABCDEF", rf, sizeof(rf));
+        assert(strstr(rf, "uncut (exempt)") && strstr(rf, "300 ms result 16") && strstr(rf, "deadline 250 ms") && strstr(rf, "scope unknown"));
+        RfAppend("gohere plan: Plan sync No, route 25ABCDEF", rf, sizeof(rf));
+        assert(!rf[0]);
+        RfAppend("routefail: x, route 25ABCDE0", rf, sizeof(rf));
+        assert(!rf[0]);
+        assert(k.kdWouldCut == 1 && k.kdExemptMaxUs == 300000 && k.kdExempt >= 4);
+        k.kdExMode = 0;
         t_kdKind = 0, k.kdMode = 0, k.kdReady = 0;
         memset(g_kdTab, 0, sizeof(g_kdTab));
         printf("KindDeadlines (docs/197): counters v134; kinds, last-round exemption, follower backoff doubled / uncut / reset, "

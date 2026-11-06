@@ -75,3 +75,15 @@ Expected [inferred]: IP route-job-wait-led >= 300 ms 6.0 -> ~1-2 per 10 min (wai
 | `ip-kd-nat-off` / `ip-kd-nat-on` | IP natural pair, 31 min each, release defaults, KindDeadlines 0 / 1 | no crash, 0 watchdogs; judged by `hitch-ab.ts --causes` >= 300 ms per 10 min led by route-job waits (off vs on), all >= 300 / >= 1000, p99 / p99.9 / max, no new leader rising by the same amount |
 
 Stop rule: a FAIL in the smoke or the two correctness jobs stops the queue before the pair. Ship-on only with `kdUncutOk` small, stuck-check resets at parity and the IP pair's route-job-led count down.
+
+## 7. Seen Sims exempt (`KdExemptSeen`, 2026-11-07)
+
+Player report on v0.2.8 (Steam): the active Sim's routes fail on his home lot (Go Here, toilet, fridge, work). 218 of 2,230 plans failed, own Plan cuts 137 of 1,757, `route kind deadlines` after a cut ok 113 fail 20 (uncut ok 8), late max 2,021 ms [measured, his log]. 6 of 12 active-Sim no-paths matched a cut job 1-16 ms before [inferred: no route id then]. A cut Sim the player watches shows as "can't get there", so §3's "route-fail reaction" is not free for a seen Sim.
+
+`[RouteAsync] KdExemptSeen` (default 0, counters v165 `kdEx*`, switch `kdexemptseen`): no KindDeadlines cut for a Sim with `UfWhy` != 0. ts3fixes sends the answer per route right before START (UserDiag ops 10 seen, 11 unseen, lo = route handle). Unknown (no answer: non-Sim, pet, ts3fixes own check) = exempt for own jobs, cut as before for foreign jobs, so boats keep their deadlines. The probe kind and unseen-marked jobs keep theirs. `kdExemptMaxUs` and `kd exempt: would cut` lines are the hitch cost; a `routefail` with no would-cut line for its route is a real no-path.
+
+Log lines (also in test build 0.36.168c-test1): `routefail` lines name the route and ts3native appends that job's fields; `routefail job:` for failed or cut jobs of any Sim (unseen 30 a minute); `routefail retry:` for the follower's next job after a cut, same request by destinations hash; `gohere start/goal/plan/near/end` for a user-directed interaction of the active household; `routefail summary` at world quit and every 15 min with new failures; `routefail buildbuy`; `prior log:`. A log-only shadow retry on the worker is not safe: it rewrites the route's own state and holds +0x918 uncut.
+
+Not covered, by design for now [verified, `PdIcUs`, `SyncIc0`]: `PlanDeadlineMs` still cuts sync plans with reason NoStart or Foreign whoever the Sim is, and a non-IC sim plan; `SyncCapMs` caps every sync IC plan. Own-task reasons (NoYield, QueueFull, M1*, Unstarted) stay uncut. A plan of the Sim's own task that sent no START arrives as NoStart, so it is cut too.
+
+Repro `kd-exempt-seen-gohere`, queue `kd-exempt-seen.json` (not run).
