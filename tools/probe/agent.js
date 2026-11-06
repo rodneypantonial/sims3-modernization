@@ -94,11 +94,13 @@ function interpFrames(tid, max) {
     idx = ptr('0x11f4160').readU32();
     if (SuspendThread(h) === 0xffffffff) throw new Error('SuspendThread failed');
     try {
-      const slot = idx < 64 ? teb.add(0xe10 + idx * 4) : safeRead(teb.add(0xf94))?.add((idx - 64) * 4);
-      ctx = slot ? safeRead(slot) : null;
-      let f = ctx && !ctx.isNull() ? safeRead(ctx.add(8)) : null;
+      const word = a => rawRead(a, 4) ? ptr(RAW_WORDS[0]) : null;
+      const slot = idx < 64 ? teb.add(0xe10 + idx * 4) : word(teb.add(0xf94))?.add((idx - 64) * 4);
+      ctx = slot ? word(slot) : null;
+      let f = ctx && !ctx.isNull() ? word(ctx.add(8)) : null;
       for (let i = 0; i < (max || 32) && f && !f.isNull(); i++) {
-        let words; try { words = Array.from(new Uint32Array(f.readByteArray(0x30))); } catch (e) { break; }
+        if (!rawRead(f, 0x30)) break;
+        const words = Array.from(RAW_WORDS.subarray(0, 12));
         frames.push({ at: f.toString(), words });
         f = ptr(words[0]);
       }
@@ -142,9 +144,16 @@ function frames(context, max) {
 // One thread's registers without enumerating (and suspending) every thread in the game.
 const k32t = Process.getModuleByName('kernel32.dll');
 const OpenThread = new NativeFunction(k32t.getExportByName('OpenThread'), 'pointer', ['uint', 'int', 'uint']);
-const SuspendThread = new NativeFunction(k32t.getExportByName('SuspendThread'), 'uint', ['pointer']);
-const ResumeThread = new NativeFunction(k32t.getExportByName('ResumeThread'), 'uint', ['pointer']);
-const GetThreadContext = new NativeFunction(k32t.getExportByName('GetThreadContext'), 'int', ['pointer', 'pointer']);
+// While the sim thread is suspended it may hold Gum's exceptor lock (taken on every raised exception, and [MonoJit] Trap=1 raises
+// thousands per second). A Gum memory access or a default NativeFunction waits on that lock (kill dump 2026-11-06, docs/537 §14), so
+// nothing between SuspendThread and ResumeThread may use one: these calls skip Gum's exception scope, reads go through rawRead.
+const NO_GUM = { exceptions: 'propagate', scheduling: 'exclusive' };
+const SuspendThread = new NativeFunction(k32t.getExportByName('SuspendThread'), 'uint', ['pointer'], NO_GUM);
+const ResumeThread = new NativeFunction(k32t.getExportByName('ResumeThread'), 'uint', ['pointer'], NO_GUM);
+const GetThreadContext = new NativeFunction(k32t.getExportByName('GetThreadContext'), 'int', ['pointer', 'pointer'], NO_GUM);
+const ReadProcessMemory = new NativeFunction(k32t.getExportByName('ReadProcessMemory'), 'int', ['pointer', 'pointer', 'pointer', 'uint', 'pointer'], NO_GUM);
+const RAW = Memory.alloc(0x40), RAW_WORDS = new Uint32Array(ArrayBuffer.wrap(RAW, 0x40));
+const rawRead = (at, n) => ReadProcessMemory(ptr('0xffffffff'), at, RAW, n, NULL) !== 0; // current process; a bad address returns 0
 const CloseHandle = new NativeFunction(k32t.getExportByName('CloseHandle'), 'int', ['pointer']);
 const CTX = Memory.alloc(1024); // x86 CONTEXT is 716 bytes
 function threadStack(tid, max) {
@@ -153,14 +162,16 @@ function threadStack(tid, max) {
   if (h.isNull()) throw new Error(`OpenThread ${tid} failed`);
   let pc, sp, fp;
   try {
+    CTX.writeU32(0x10003); // CONTEXT_CONTROL | CONTEXT_INTEGER
     if (SuspendThread(h) === 0xffffffff) throw new Error('SuspendThread failed');
+    let got;
     try {
-      CTX.writeU32(0x10003); // CONTEXT_CONTROL | CONTEXT_INTEGER
-      if (!GetThreadContext(h, CTX)) throw new Error('GetThreadContext failed');
-      fp = CTX.add(0xb4).readPointer(); pc = CTX.add(0xb8).readPointer(); sp = CTX.add(0xc4).readPointer();
+      got = GetThreadContext(h, CTX);
     } finally {
       ResumeThread(h); // resume before walking: the walk only reads memory
     }
+    if (!got) throw new Error('GetThreadContext failed');
+    fp = CTX.add(0xb4).readPointer(); pc = CTX.add(0xb8).readPointer(); sp = CTX.add(0xc4).readPointer();
   } finally {
     CloseHandle(h);
   }

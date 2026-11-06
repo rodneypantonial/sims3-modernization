@@ -218,4 +218,29 @@ The premise holds in the log: every arm line prints windows whose state was not 
 | 0.36.174 | not read | 71 | 71 | 0 | FAIL |
 | 0.36.175 | 1,064,230 | 0 | 0 | 0 | PASS |
 
-[measured] **The dead-slot rule did not fire in the PASS run (hits 0), so it has no in-game proof yet;** selftest only. It also cannot be what passed that run. A fresh set of its log lines in a later run is the way to check the reading above: the `armed state` next to `watched`.
+[measured] The dead-slot rule did not fire in this PASS run (hits 0), so it cannot be what passed it. It fired in the later runs below.
+
+**Later runs (§14):** the rule fired in every job with hits: 14, 1, 8, 24 and 32 hits, each with the watched address at exactly armed state `+0x140`, in `ntdll`, called from the same TS3W `0x4E3FA5` path, off the sim thread. Each one is paired with a known hit in ts3native on `011F4170`: the rule's own read of `*g_curState` on a thread that watches that global [inferred from the pairing: same count, same thread, the eip was not mapped]. Harmless, counted in `jitTrapHits` only. The states sit in the 0x43xxxxxx range, the sim stack in the hang dump (`esp` 0x43969E68), so the reused memory is the sim stack [inferred: stack bounds of those runs were not read].
+
+## 14. Third round: hang in the samplers job, Frida's exception lock (2026-11-06, ts3native 0.36.175)
+
+`jit-reader-trap` on mono1106c: `bp-jit-trap-chain` and `ip-jit-trap-chain` PASS. `ip-jit-trap-samplers` hung 20 s into the managed sampler: `agent not answering for 61 s`, kill dump, queue row CRASH. No crash report, no game exception: a deadlock. The queue reran the job as `noisy machine` and the rerun passed; that says nothing about the hang.
+
+**Evidence** [verified: `probe-out/dumps/ts3w-47076-20261106T092706.dmp`, read with a throwaway minidump parser]:
+
+- Sim thread 50560 sits inside Frida's `KiUserExceptionDispatcher` path (`frida-agent.dll+0x66794`), two instructions after the return of a lock call, on the trap's own `RaiseException(0xE0503909)`, record at `0x4396AAE0`.
+- The lock is `0x04BAA76C`, an SRW lock: the sim frame holds that pointer at `esp+0x18`, the word is `0x01E3EE43` (locked, waiters queued, first wait block on thread 48760's stack).
+- Thread 48760 (a game thread in its own exception dispatch) and thread 44560 (Frida's JS thread, `frida-agent.dll+0x8843A` to `+0x66668`) both wait on it, `edi` `0x04BAA76C` on both.
+
+**Cause.** `interpFrames` (the managed sampler) suspends the sim thread and reads its frames with Gum memory reads. Gum takes its exceptor lock for a read's fault scope, and the sim thread takes the same lock on every raised exception. Suspended while holding it, the sim thread never lets go, and the JS thread that would resume it waits for it. That Gum's reads and default `NativeFunction` calls are what take the lock, and that the sim thread was suspended (the dump lists suspend count 0 for all 156 threads), are [inferred]: the JS stack was not mapped to Gum symbols. Trap=1 is what opens the window, about 2,000 raised exceptions per second on the sim thread, so normal runs do not see it [inferred]. `threadStack` (`/simstack`) had the same risk through `CTX.writeU32` and its `NativeFunction` calls.
+
+**Fix** (`tools/probe/agent.js`, probe only, the pair stays mono1106c). Between `SuspendThread` and `ResumeThread` nothing uses Gum: `SuspendThread`, `ResumeThread`, `GetThreadContext` and a new `ReadProcessMemory` run with `exceptions: 'propagate', scheduling: 'exclusive'`, results land in a buffer read through `ArrayBuffer.wrap`. `threadStack` writes the context flags before the suspend and reads the registers after the resume.
+
+| `ip-jit-trap-samplers`, IP Spring, 10 min | Windows | Hits | Unknown | Faults | Managed samples, non-empty | Result |
+|---|---:|---:|---:|---:|---:|---|
+| old agent, first try | 107,083 | 0 | 0 | 0 | none | HANG 20 s into the sampler |
+| old agent, queue rerun | 1,230,163 | 16 | 0 | 0 | 887, 640 | PASS |
+| new agent, run 1 | 1,270,788 | 48 | 0 | 0 | 885, 637 | PASS |
+| new agent, run 2 | 1,338,250 | 64 | 0 | 0 | 887, 608 | PASS |
+
+[measured] The new agent's samples match the old ones: depth 14.0 against 14.8, the same top methods, 876 against 872 sim stacks, 0 sim samples lost. The hang came once in 2 Trap=1 sampler jobs on the old agent, too rare for 2 clean runs to prove the fix on their own: the dump shows the mechanism, the runs show the new windows work.
