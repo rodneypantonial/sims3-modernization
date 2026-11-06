@@ -438,6 +438,8 @@ static void TestMonoJitDirect() {
 
     // the reader trap: compiled code does not count, a read in a window does, a window closes, and the other threads count
     // by the census. The first read happens in a real window, on real debug registers.
+    DWORD jtCur = 0, *const jtCurSave = g_curState;
+    g_curState = &jtCur;
     PVOID veh = AddVectoredExceptionHandler(1, JitTrapVeh);
     g_jitTrapVeh = veh;
     g_jitTrap = true, g_jitTrapEvery = 1, g_jitLeafOnly = false;
@@ -467,8 +469,17 @@ static void TestMonoJitDirect() {
     cx.Eip = 0x00401000;
     JitTrapHit(&cx, 1);
     assert(C.jitTrapHits == 3 && C.jitTrapUnknown == 2);  // not in the census: the gate
+    g_jitTrapArmState = 0x1234;
+    jtCur = 0x1234, JitTrapHit(&cx, 1);
+    assert(C.jitTrapHits == 4 && C.jitTrapUnknown == 3);  // the armed state runs: still the gate
+    jtCur = 0x5678, JitTrapHit(&cx, TS3A(0x011F4170));
+    assert(C.jitTrapHits == 5 && C.jitTrapUnknown == 4);  // the globals always count
+    JitTrapHit(&cx, 1);
+    assert(C.jitTrapHits == 6 && C.jitTrapUnknown == 4);  // its run is over: a dead slot, no reader
+    g_jitTrapArmState = 0;
     g_jitSimTid = GetCurrentThreadId();
     assert(JitTrapReader(TS3A(0x00E52550)) && !JitTrapReader(TS3A(0x00E4DC30)));
+    assert(JitTrapProbePath("C:\\x\\frida-agent.dll") && !JitTrapProbePath("C:\\x\\ts3native.asi") && !JitTrapProbeThread(GetCurrentThread()));
     g_jtArmed = CreateEventW(NULL, TRUE, FALSE, NULL), g_jtGoRead = CreateEventW(NULL, TRUE, FALSE, NULL);
     HANDLE th = CreateThread(NULL, 0, JtReader, NULL, 0, NULL);
     assert(th);
@@ -477,10 +488,11 @@ static void TestMonoJitDirect() {
     assert(JitTrapArmOthers(addr) >= 1);
     SetEvent(g_jtGoRead);
     WaitForSingleObject(th, 10000);
-    assert(C.jitTrapHits == 4 && C.jitTrapUnknown == 3);
+    assert(C.jitTrapHits == 7 && C.jitTrapUnknown == 5);
     CloseHandle(th), CloseHandle(g_jtArmed), CloseHandle(g_jtGoRead);
 
     RemoveVectoredExceptionHandler(veh);
+    g_curState = jtCurSave;
     g_jitTrapVeh = NULL, g_jitTrap = false, g_jitTrapOther[0] = g_jitTrapOther[1] = 0, g_jitTrapLog = 0, g_jitTrapTick = 0;
     g_jitLazy = false, g_jitLeafOnly = true, g_jitLazyCellN = 0, g_jitGuardN = 0;
     g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D), g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);

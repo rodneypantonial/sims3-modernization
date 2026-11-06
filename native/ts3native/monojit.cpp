@@ -1561,7 +1561,9 @@ static bool g_jitTrapOpen;           // sim thread only
 static DWORD g_jitTrapDr[4];         // what the next arm writes
 static DWORD g_jitTrapOther[2];      // the last window's chain head and depth, for the other threads
 static PVOID g_jitTrapVeh;
-static LONG g_jitTrapLog;
+static LONG g_jitTrapLog, g_jitTrapArmLog;
+static DWORD g_jitTrapState, g_jitTrapArmState;  // the last window's interpreter state, and the one behind the other threads' registers
+static LONG g_jitTrapNotCur;         // windows whose state was not the current one: the dead-slot rule below would be wrong
 static const struct { DWORD lo, hi; const char* what; } kJitReaders[] = {  // docs/data/frame-readers.csv, every frame reader of the census
     {TS3A(0x00E52540), TS3A(0x00E525B8), "stack walk"}, {TS3A(0x00E529A0), TS3A(0x00E52B60), "stack trace"},
     {TS3A(0x00E53130), TS3A(0x00E53220), "interruption helpers, frame count"}, {TS3A(0x00E534E0), TS3A(0x00E53542), "records by depth"},
@@ -1589,7 +1591,11 @@ static void JitTrapHit(const CONTEXT* c, DWORD watched) {
     const char* known = JitTrapReader(c->Eip);
     if (sim && !g_jitTrapOpen) return;  // the VEH's last hit on the way out of a window
     InterlockedIncrement(&C.jitTrapHits);
-    const bool unknown = sim || (!known && !self);
+    // the chain head and depth of the last window die with its run (GC_malloc'd task state, or runtime_invoke's on the sim stack,
+    // docs/537 §13): while another state runs they are other memory, and a lazy call only ever runs in the current state
+    const bool slot = watched != TS3A(0x011F4170) && watched != TS3A(0x011F416C);
+    const bool dead = !sim && slot && g_jitTrapArmState && *g_curState != g_jitTrapArmState;
+    const bool unknown = sim || (!known && !self && !dead);
     if (unknown) InterlockedIncrement(&C.jitTrapUnknown);
     if (InterlockedIncrement(&g_jitTrapLog) > 64) return;
     HMODULE mod = NULL;
@@ -1604,9 +1610,9 @@ static void JitTrapHit(const CONTEXT* c, DWORD watched) {
             if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)(uintptr_t)sp[i], &h)) st[k++] = sp[i];
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
-    Log("jit trap: %s hit at eip %08lX (%s, %s), thread %lu%s, watched %08lX, window %d; stack %08lX %08lX %08lX %08lX %08lX %08lX %08lX %08lX",
-        unknown ? "UNKNOWN" : "known", c->Eip, base ? base + 1 : path, known ? known : self ? "ts3native" : "not in the census", tid, sim ? " (sim)" : "", watched, g_jitTrapOpen ? 1 : 0,
-        st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7]);
+    Log("jit trap: %s hit at eip %08lX (%s, %s), thread %lu%s, watched %08lX, window %d; stack %08lX %08lX %08lX %08lX %08lX %08lX %08lX %08lX; armed state %08lX",
+        unknown ? "UNKNOWN" : "known", c->Eip, base ? base + 1 : path, known ? known : self ? "ts3native" : dead ? "state not running" : "not in the census", tid, sim ? " (sim)" : "", watched, g_jitTrapOpen ? 1 : 0,
+        st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7], g_jitTrapArmState);
 }
 static LONG CALLBACK JitTrapVeh(EXCEPTION_POINTERS* e) {
     CONTEXT* c = e->ContextRecord;
@@ -1641,6 +1647,8 @@ static void __cdecl JitTrapOpen(u8* ebp) {
     u8* st = *(u8**)(ebp + 8);
     const u8* ctx = *(const u8* const*)(ebp + 0xC);
     const DWORD d = *(const DWORD*)(st + 0x140);
+    g_jitTrapState = (DWORD)(uintptr_t)st;
+    if (*g_curState != g_jitTrapState) g_jitTrapNotCur++;
     JitTrapPoison(ebp, d);
     ts3native_counters.jitTrapWindows++;
     const u8* slot = *(const u8* const*)(ebp + (d + 1) * 0x130 - 0x4C74);
@@ -1671,6 +1679,20 @@ static __declspec(naked) void JitTrapCloseStub() {
         ret
     }
 }
+// the test probe's own threads stay unarmed: its memory scan reads the whole GC heap, a hit there is no game reader and a Frida
+// read scope turns it into a failed scan, which hid the agent mailbox from the harness (docs/537 §12)
+static bool JitTrapProbePath(const char* path) { return strstr(path, "frida-agent") != NULL; }
+static bool JitTrapProbeThread(HANDLE t) {
+    typedef LONG(WINAPI* QitFn)(HANDLE, int, void*, ULONG, ULONG*);
+    static QitFn q = (QitFn)(void*)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationThread");
+    void* start = NULL;  // class 9: ThreadQuerySetWin32StartAddress
+    HMODULE mod = NULL;
+    char path[MAX_PATH] = "";
+    return q && q(t, 9, &start, sizeof(start), NULL) >= 0
+        && GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)start, &mod)
+        && GetModuleFileNameA(mod, path, sizeof(path)) && JitTrapProbePath(path);
+}
+static int g_jitTrapProbeN;  // threads left out at the last arm
 // every other thread watches the last window's addresses plus the two globals (a thread can only reach the sim thread's
 // frames through them, docs/537 §2); no lock is taken while a thread is suspended
 static int JitTrapArmOthers(const DWORD addr[4]) {
@@ -1678,12 +1700,14 @@ static int JitTrapArmOthers(const DWORD addr[4]) {
     if (snap == INVALID_HANDLE_VALUE) return 0;
     THREADENTRY32 te = {sizeof(te)};
     int n = 0;
+    g_jitTrapProbeN = 0;
     const DWORD pid = GetCurrentProcessId(), self = GetCurrentThreadId();
     for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
         if (te.th32OwnerProcessID != pid || te.th32ThreadID == self) continue;
-        HANDLE t = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT, FALSE, te.th32ThreadID);
+        HANDLE t = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID);
         if (!t) continue;
-        if (SuspendThread(t) != (DWORD)-1) {
+        if (JitTrapProbeThread(t)) g_jitTrapProbeN++;
+        else if (SuspendThread(t) != (DWORD)-1) {
             CONTEXT c = {};
             c.ContextFlags = CONTEXT_DEBUG_REGISTERS;
             if (GetThreadContext(t, &c)) {
@@ -1702,8 +1726,9 @@ static void JitTrapTick() {  // end of a Simulate iteration: no window open
     if (!g_jitTrapOther[0] || now - g_jitTrapLastArm < 5000) return;
     g_jitTrapLastArm = now;
     const DWORD addr[4] = {TS3A(0x011F4170), TS3A(0x011F416C), g_jitTrapOther[0], g_jitTrapOther[1]};
+    g_jitTrapArmState = g_jitTrapState;
     const int n = JitTrapArmOthers(addr);
-    if (InterlockedIncrement(&g_jitTrapLog) <= 8) Log("jit trap: %d other threads watch the frame state (%ld windows so far)", n, ts3native_counters.jitTrapWindows);
+    if (InterlockedIncrement(&g_jitTrapArmLog) <= 8) Log("jit trap: %d other threads watch the frame state (%ld windows so far), %d probe threads left out, %ld windows not on the current state", n, ts3native_counters.jitTrapWindows, g_jitTrapProbeN, g_jitTrapNotCur);
 }
 
 // a lazy callee's first exit: write the frames EA's calls would have written at the call sites (docs/139 McCall + McPush:

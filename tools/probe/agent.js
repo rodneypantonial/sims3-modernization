@@ -306,7 +306,11 @@ function findMailbox() {
     if (r.size < MBX.capacity) continue; // the buffer is one 1 MB array
     lastScan.ranges++; lastScan.bytes += r.size;
     let hits = [];
-    try { hits = Memory.scanSync(r.base, r.size, pattern); } catch { continue; } // range freed or reprotected while scanning
+    try { hits = Memory.scanSync(r.base, r.size, pattern); } catch (e) { // range freed or reprotected while scanning, or a debug register (docs/537 §12)
+      lastScan.failed = (lastScan.failed || 0) + 1;
+      lastScan.error = `${r.base} +${r.size}: ${e.message}`;
+      continue;
+    }
     for (const m of hits) {
       if (mailboxValid(m.address)) { mailbox = m.address; lastScan.ms = Date.now() - t0; return mailbox; }
     }
@@ -1876,7 +1880,7 @@ rpc.exports = {
 
   agentStatus() {
     const p = findMailbox();
-    return p ? { address: p.toString(), heartbeat: p.add(MBX.offHeartbeat).readU32(), worldLoaded: p.add(MBX.offState).readU32() === 1 }
+    return p ? { address: p.toString(), heartbeat: p.add(MBX.offHeartbeat).readU32(), worldLoaded: p.add(MBX.offState).readU32() === 1, lastScan }
              : { address: null, lastScan };
   },
 

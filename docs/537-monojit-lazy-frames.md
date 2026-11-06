@@ -179,3 +179,43 @@ It is the verifier, not compiled code: the bench checksum and the corpus stay ri
 
 `C5`'s `JitLiveBytes` does not fix this shape: it limits the bytes compared in a region that holds the arena, and the `kept -1` regions are `Slot[]` objects. It can only explain the `Array.Resize` line, region 3 of 2048 bytes with no class: F4's branch has no `JitLiveBytes`.
 
+
+## 12. First game run: the trap hid the agent mailbox (2026-11-06, ts3native 0.36.174, pair `mono1106c` with §13)
+
+`bp-jit-trap-chain` on `mono1106` failed with `agent answering: not reached within 300 s`. The game was fine; the harness could not reach it.
+
+**Cause [verified: logged].** `JitTrapArmOthers` armed every other thread, Frida's script thread too (thread 50552, start `frida-agent.dll+0xc1e00c`, thread start addresses read in the running job). The chain head and the depth lie in the 369 MB GC-heap range that also holds the 1 MB mailbox array (`0x7FFF64C8` and `0x8003A840` in the next run; range `0x7FFF0000`, mailbox `0x86BC0010`). The mailbox scan (`findMailbox`, `tools/probe/agent.js`) reads through that range. On a failing start `Memory.scanSync` threw, the old bare `catch` skipped the range, and the mailbox was never found: with scan logging added, `/agentstatus` showed `0x7fff0000 +369098752: single-step triggered` and no address. In the other run of the same build the scan got through, and the same reads landed in `JitTrapVeh` instead: 8 `jit trap: UNKNOWN hit ... frida-agent.dll`, which fails the gate on its own. Which handler takes the single step is not read from Gum's source [inferred].
+
+**Suspects ruled out [measured, one load each].**
+
+| Arm, same `mono1106` pair, BP Spring | Agent answers | World load |
+|---|---:|---:|
+| `MonoJit.Enabled=0` | 46 s | ok |
+| `Direct=1 DirectLeaf=0`, `Trap=0` | 45 s | ok |
+| `Trap=1 TrapEvery=64`, scan got through | 45 s | 27 s |
+| `Trap=1 TrapEvery=64`, scan failed | never | not started |
+
+So no startup regression in master, no slowdown from the windows or `TrapEvery` at load (374,361 windows 5 min after launch, 0 faults), no hang at agent startup. The first run's main menu and its 81,646 windows were normal: only the first agent command was missing. The 8 `crash|exception` lines of the failing log are 5 first-chance exceptions (`spfileq.dll`, `setupapi.dll`, two C++ throws) found in every baseline log, plus 3 header lines.
+
+**Fix [verified: 0 frida-agent hits and the agent at 45-46 s in 2 runs].** `JitTrapArmOthers` leaves out threads whose start address is in `frida-agent` (`JitTrapProbeThread`) and logs how many. Game, mod and ts3native threads are armed as before, and the count rules are unchanged: `jitTrapUnknown` and the `UNKNOWN` log rule still gate. Frida hook code on a game thread still counts. `tools/probe/agent.js` keeps the failed range in `lastScan` (`/agentstatus`, also once the mailbox is found).
+
+**Limit.** A read by Frida's own thread is no longer seen, so `ip-jit-trap-samplers` cannot show the probe's stack walks as hits. A sampled stack is the probe's own view; the gate is about game code.
+
+`jit-reader-trap.json` now has `stopQueueOnFail`.
+
+## 13. Second round: dead slots counted as readers (2026-11-06, ts3native 0.36.175)
+
+With Frida out, `bp-jit-trap-chain` on the 0.36.174 build failed with `jitTrapUnknown` 71, 0 window hits. Only 9 of the 71 were logged, because the 5 s arm line shared the 64-line log budget. All 9 are one watched address, `4391AA48`, in `ntdll`, on two game threads, with `RtlLeaveCriticalSection+0xB0` or `RtlEnterCriticalSection+0x63` on the stack, called from TS3W `0x4E3FA5`.
+
+**Reading.** The other threads' last-window chain head and depth belong to one interpreter run, and they stay armed up to 5 s after it. A task state is `GC_malloc(0x150)` and is freed with the task; `runtime_invoke`'s state is on the sim stack, and `0xE59FD0` can alloca a temporary ThreadContext [verified: disassembly, docs/119 §11, `CanYield` note in ts3native.cpp]. After the run that address is other memory. The nine hits are contended critical-section paths, so `4391AA48` was a lock or a wait block by then [inferred: the address was not dumped, and the same pattern did not come back].
+
+**Rule.** A lazy call runs in the innermost ves_exec state, the one in `0x11F4170`. So a hit off the sim thread on a per-run address, while the armed state is not current, is logged as `known ... state not running` and counts in `jitTrapHits` only. Hits on the two globals, hits while the state is current, and every sim-thread hit are judged as before. **This is a narrower count than §3:** a thread reading a task's frames while that task is parked is no longer unknown; those frames were written by EA, no lazy call is out.
+
+The premise holds in the log: every arm line prints windows whose state was not current, 0 of 106,597 in the 8 lines of the passing run. The arm line has its own log budget now, and a hit line prints the armed state.
+
+| `bp-jit-trap-chain`, BP Spring, 10 min | Windows | Hits | Unknown | Faults | Result |
+|---|---:|---:|---:|---:|---|
+| 0.36.174 | not read | 71 | 71 | 0 | FAIL |
+| 0.36.175 | 1,064,230 | 0 | 0 | 0 | PASS |
+
+[measured] **The dead-slot rule did not fire in the PASS run (hits 0), so it has no in-game proof yet;** selftest only. It also cannot be what passed that run. A fresh set of its log lines in a later run is the way to check the reading above: the `armed state` next to `watched`.
