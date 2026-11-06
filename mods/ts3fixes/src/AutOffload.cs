@@ -43,8 +43,10 @@ namespace Ts3Fixes
     // autoffenvapply / autoffbcastapply (the sim uses the answer at the game's own call: docs/208 §8.2, §8.3), autoffnoref
     // (no reference at the cut: answers kept unchecked; timing runs), autoffdry (the live driver at the game's own call
     // against the answer: staleness, and for env what the game or the apply wrote).
-    // Counters 448-465, 481-490 (docs/registry.md); abort reasons by native reason index in AppDomain
-    // ts3fixes.autoffload.reasons (int[48]: env 0-23, bcast 24-47; 23 = a mod type on the worker's path).
+    // docs/208 §9 (audit O7), Mode R only, test switch, off: autofft2 reads the four docs/219 shared tier-2 rows for the
+    // actor and up to kT2Max objects of its lot ([AutShadow] Tier2Rows=1).
+    // Counters 448-465, 481-490, 763-776 (docs/registry.md); abort reasons by native reason index in AppDomain
+    // ts3fixes.autoffload.reasons (int[96]: env 0-23, bcast 24-47, t2 48-71, lot 72-95; 23 = a mod type on the worker's path).
     public static partial class Fixes
     {
         const int kEnvMax = 8, kBcMax = 16, kBcSims = 64, kOffRing = 32, kReasonModType = 23, kEnvSeq = 256, kEnvReady = 16;
@@ -55,7 +57,8 @@ namespace Ts3Fixes
         const float kBcObjMoveMax = 0.5f;
         const long kDryTicks = 240;      // a worker answer older than this (Simulator ticks since the request) is not dry-checked or applied
         const long kBcApplyTicks = 15;   // bcast apply: kBcMargin covers about this many ticks of walking [inferred, I-404-4]
-        const int cEnv = 448, cBc = 457, cEnvAp = 481, cBcAp = 486, cTick = 534;
+        const int cEnv = 448, cBc = 457, cEnvAp = 481, cBcAp = 486, cTick = 534, cT2 = 763;
+        const int kT2Max = 16;
 
         // docs/206 §15 (autofftick): one Mode R item that reads the sim clock (SimClock.CurrentTicks = Simulator / SimClock
         // sSimTickCnt + start + advanced, Hours24, the day) at the cut. With [AutShadow] Satb=2 the worker runs while the sim
@@ -69,6 +72,13 @@ namespace Ts3Fixes
             r.Ticks = SimClock.CurrentTicks; r.Hours = SimClock.Hours24; r.Day = (int)SimClock.CurrentDayOfWeek;
             r.Done = true;
         }
+
+        // docs/219 §2: one object's answers of the four shared rows
+        sealed class T2Res { public bool Done, Exc, Roof; public int Abort = -1, Height; public Vector3 Fwd; public ulong Pool; }
+        static readonly T2Res[] sT2Ref = NewT2(), sT2Work = NewT2();
+        static readonly GameObject[] sT2Objs = new GameObject[kT2Max];
+        static int sT2N, sT2At;
+        static T2Res[] NewT2() { T2Res[] a = new T2Res[kT2Max]; for (int i = 0; i < a.Length; i++) a[i] = new T2Res(); return a; }
 
         sealed class EnvRes
         {
@@ -100,7 +110,7 @@ namespace Ts3Fixes
         static bool sOffPosted, sOffRefRan;
         static long sOffTick;
         static readonly ReactionBroadcaster[] sBcRing = new ReactionBroadcaster[kOffRing];
-        static readonly int[] sOffReasons = new int[48];
+        static readonly int[] sOffReasons = new int[96];
         static readonly Dictionary<Type, bool> sOffTypes = new Dictionary<Type, bool>();  // filled on the sim thread only
         static FieldInfo fUpdSim, fBcReacting, fEnvTime;
         static MethodInfo mDoSimEnv, mSendObjEnv;
@@ -151,6 +161,7 @@ namespace Ts3Fixes
             sOffPosted = false; sOffRefRan = false; sEnvN = sBcN = 0;
             sTickPosted = ShortcutOn("autofftick");
             if (sTickPosted) { PatchCounters()[cTick]++; sOffPosted = true; sOffTick = Simulator.TicksElapsed(); }
+            RankRequest();
             if (!sOffHooksOk) return;
             bool env = ShortcutOn("autoffenv"), bc = ShortcutOn("autoffbcast");
             if (!env && !bc) return;
@@ -176,8 +187,41 @@ namespace Ts3Fixes
             }
             catch (Exception e) { c[cEnv + 5]++; AutNote("offload request: " + e.Message); }
             c[cEnv] += sEnvN; c[cBc] += sBcN;
-            sOffPosted = sEnvN + sBcN > 0 || sTickPosted;
+            sOffPosted = sEnvN + sBcN + sT2N > 0 || sTickPosted;
             sOffTick = Simulator.TicksElapsed();
+        }
+
+        // docs/208 §9: the autofft2 items of this batch. Done is cleared here: OffScore can stop before their loops.
+        static void RankRequest()
+        {
+            sT2N = 0;
+            for (int i = 0; i < kT2Max; i++) sT2Ref[i].Done = sT2Work[i].Done = false;
+            int[] c = PatchCounters();
+            try
+            {
+                if (ShortcutOn("autofft2")) T2Pick(sReqs[0].Actor);
+            }
+            catch (Exception e) { c[cT2 + 5]++; AutNote("offload rank request: " + e.Message); }
+            c[cT2] += sT2N;
+            if (sT2N > 0) { sOffPosted = true; sOffTick = Simulator.TicksElapsed(); }
+        }
+
+        // the actor (three rows; its pool row is keyed by a moving position, so it is not asked) and kT2Max - 1 objects of its
+        // lot, a different run of them each batch, so the rows cover the lot over a load
+        static void T2Pick(Sim actor)
+        {
+            Lot lot = actor != null ? actor.LotCurrent : null;
+            if (lot == null) return;
+            sT2Objs[sT2N++] = actor;
+            GameObject[] all = lot.GetObjects<GameObject>();
+            for (int i = 0; i < all.Length && sT2N < kT2Max; i++)
+            {
+                GameObject o = all[(sT2At + i) % all.Length];
+                if (o == null || o is Sim || o.HasBeenDestroyed || !o.InWorld || !OffTypeOk(o.GetType(), false)) continue;
+                sT2Objs[sT2N++] = o;
+                AutShadowNative.AddRow(o.ObjectId.Value, 0);
+            }
+            sT2At += kT2Max;
         }
 
         // docs/208 §8.1: the kEnvMax Sims with the largest share of their own update period passed (>= kEnvDueMin), so
@@ -273,6 +317,18 @@ namespace Ts3Fixes
                 r.Done = !(worker && AutShadowNative.Stopped());
                 if (!r.Done) return;
             }
+            T2Res[] tr = worker ? sT2Work : sT2Ref;
+            for (int k = 0; k < sT2N; k++)
+            {
+                T2Res r = tr[k];
+                r.Exc = false; r.Abort = -1;
+                if (worker && AutShadowNative.Stopped()) return;
+                try { T2Read(sT2Objs[k], r); }
+                catch (Exception) { r.Exc = true; }
+                Settle(ref r.Abort);
+                r.Done = !(worker && AutShadowNative.Stopped());
+                if (!r.Done) return;
+            }
         }
 
         static void Settle(ref int abort)
@@ -324,6 +380,17 @@ namespace Ts3Fixes
                 }
                 KeepBc(sBcReq[j].B, w);
                 c[cBcAp]++;
+            }
+            for (int k = 0; k < sT2N; k++)
+            {
+                T2Res w = sT2Work[k], r = sT2Ref[k];
+                if (!cmp || !w.Done || !r.Done) { c[cT2 + 4]++; continue; }
+                if (w.Exc || r.Exc) { c[cT2 + 5]++; continue; }
+                if (w.Abort >= 0 || r.Abort >= 0) { c[cT2 + 3]++; Reason(48, w.Abort >= 0 ? w.Abort : r.Abort); continue; }
+                bool eq = w.Roof == r.Roof && w.Height == r.Height && w.Pool == r.Pool && AutShadowCore.Bits(w.Fwd.x) == AutShadowCore.Bits(r.Fwd.x)
+                    && AutShadowCore.Bits(w.Fwd.y) == AutShadowCore.Bits(r.Fwd.y) && AutShadowCore.Bits(w.Fwd.z) == AutShadowCore.Bits(r.Fwd.z);
+                c[eq ? cT2 + 1 : cT2 + 2]++;
+                if (!eq) OffLog("t2", sT2Objs[k], w.Fwd.x, r.Fwd.x, w.Fwd.z, r.Fwd.z, w.Roof ? 1 : 0, r.Roof ? 1 : 0);
             }
         }
 
@@ -514,6 +581,15 @@ namespace Ts3Fixes
                 r.Sims[r.N] = sim;
                 r.Near[r.N++] = b.GetDistanceToObject(sim) <= q.R;
             }
+        }
+
+        // docs/219 §2: the four shared rows, through the game's own getters (the paths there end in these calls)
+        static void T2Read(GameObject o, T2Res r)
+        {
+            r.Roof = o.IsOnRoof;
+            r.Height = AutShadowCore.Bits(o.HeightAboveFloor);
+            r.Fwd = o.ForwardVector;
+            r.Pool = o is Sim ? 0UL : Sims3.SimIFace.World.GetPoolObjectIdForPoolBelowPosition(o.Position).Value;
         }
 
         // no generic Array.IndexOf on the worker: its EqualityComparer<T>.Default is a lazy static fill
