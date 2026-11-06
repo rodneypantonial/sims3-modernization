@@ -194,7 +194,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 750-757 | `UnseenCost.cs` sites 11-12 (`fixes-750`, docs/227 §9), `unseencost` | written 2026-11-02, not built: `utfetch` (copy path Fetch) and `utlookup` (one row read: Bits IC or binary search), calls / top / timed / us each (`unseencost_utfetch_*`, `unseencost_utlookup_*`); array unchanged `new int[2045]` |
 | 758-759 | reserved (asyncjigsync, `fixes-758`) | asyncjigsync (`AsyncJigSync.cs`, `RouteBackoff.cs` `AsyncEligible`, docs/240): 758 own plans kept sync while the Sim's interaction holds an unplaced SocialJig, 759 of those with the jig only in the linked interaction |
 | 763-776 | `AutOffload.cs` (`fixes-763`, docs/208 §9), `autofft2` / `autofflot` | 763 t2 items, 764 A0, 765 A2, 766 A4, 767 A5, 768 exceptions; 769 lot items, 770 A0, 771 A2, 772 A4, 773 A5, 774 exceptions, 775 dry checks, 776 dry equal; agent `autoff_t2_*`, `autoff_lot_*` |
-| **777+** | next free | reserve here  |
+| 785-817 | reserved (gate2-additions, `fixes-785`) | docs/222 §11.8 search queue wait, search length, worker wait by class, seen path and household split, autseengame, pace credit |
+| **818+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

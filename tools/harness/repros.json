@@ -54771,6 +54771,31 @@
     "expect": "cadence by class per arm in -ab-fixes.jsonl"
   },
   {
+    "id": "aut-unseen-normal-speed",
+    "bug": "none (docs/222 §11.8, gate2): every behaviour number so far was at ultra or speed 2",
+    "fix": "none: measurement, for a --ab job at normal speed",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-11-06, never run). Natural play at speed 1: holds the autopilot at normal, so the shared search manager is judged at the speed most players use.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      }
+    ],
+    "expect": "cadence by class per arm in -ab-fixes.jsonl"
+  },
+  {
     "id": "tinyui-autshadow-state",
     "bug": "Tiny UI Fix (mod 681624) ships patched copies of the game script modules; docs/218 §8 arm a showed AutShadow stays on in Mode 0, CHANGELOG still lists 'may switch itself off' as a known issue (found by Dalexlol)",
     "fix": "PR #169 content guard (accept list by module bytes, G-M6 per-definition check) keeps [AutShadow] on; with it switched off the game must not be affected either",

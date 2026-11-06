@@ -78,7 +78,7 @@ import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
 import { isSetup, runLoop, runStep, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
 import { loadStory } from './story-fuzzer.ts';
-import { parseRows, summarize } from './fixedwork-report.ts';
+import { parseRows, summarize as fixedWorkSummary } from './fixedwork-report.ts';
 import { abFixesClash, counterSwitches, nativeModeFields, nativeNames, nativeValues } from './native-switches.ts';
 import { addArmColumns } from './arm-ms.ts';
 import { leadInCut, sliceFrames } from './session-reuse.ts';
@@ -646,7 +646,7 @@ if (hitchTasks.length) {
   if (fails.length) process.exitCode = 1;
 }
 if (abNames.length) { writeFileSync(`${pre}-ab.json`,JSON.stringify({ names: abNames, t0, slices }, null, 1)); /* t0: profile start (epoch ms), to join <tag>-machine.jsonl */ await ag('patches', Object.fromEntries(abNames.filter(n => n !== 'fwnull').map(n => [n, true]))); }
-if (fwCalls) { const fw = summarize(parseRows(readFileSync(fwFile, 'utf8')), 1, secs); console.log(`${stamp()} ${fw.line}`); }
+if (fwCalls) { const fw = fixedWorkSummary(parseRows(readFileSync(fwFile, 'utf8')), 1, secs); console.log(`${stamp()} ${fw.line}`); }
 // per-arm ms/s (arm-ms.ts): slice + arm columns on the seconds rows (arm 1 on, 0 off, -1 not counted)
 if (slices.length && (abNames.length || reproLoop)) {
   const sf = `${pre}-${secs}-seconds.csv`;
