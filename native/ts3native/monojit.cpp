@@ -138,7 +138,8 @@ enum JitKind : u8 {
     K_LDSFLD, K_LDSFLDA, K_STSFLD, K_STELEM, K_STELEMREF, K_STOBJ, K_LDFLDA, K_CKNULL, K_STRLEN, K_GETCHR,  // round 10 C2
     K_DIVUN, K_REMR8, K_SWITCH,  // round 10 C2, the throw-only handlers, rem.r8 and switch
     K_LDVT, K_STVT, K_STINARGVT, K_DUPVT, K_VTRESULT, K_CEQ8, K_LDFLDVT, K_LDSFLDVT,  // round 10 C1, the value-type moves and ceq.i8 (docs/207 §15)
-    K_INITOBJ, K_ISINST, K_SHRUN8, K_LDFP, K_STFP, K_STINARGFP, K_LDCFP  // round 10 C5 (docs/207 §16.3)
+    K_INITOBJ, K_ISINST, K_SHRUN8, K_LDFP, K_STFP, K_STINARGFP, K_LDCFP,  // round 10 C5 (docs/207 §16.3)
+    K_FCMP, K_FBRS, K_FBR  // docs/221, the float compares
 };
 // width: 1 = i1, 2 = u1, 3 = i2, 4 = u2, 5 = 32-bit, 6 = 64-bit, 7 = r4 (x87), 8 = typed by the field or class at compile
 // time (JitTypeWidth); x = kind-specific byte (cc, alu op, imm)
@@ -203,6 +204,15 @@ static const struct { const char* name; u8 kind, width; int x; } kJitTmpl[] = {
     // the float moves, through x87 as EA's handlers (a double reaches an r4 slot by way of [ebp-0x1C], scratch in every handler, docs/139 §5); x = 0 an argument, 1 a local
     {"ldc.r4", K_LDCFP, 7, 0}, {"ldc.r8", K_LDCFP, 6, 0}, {"ldarg.r4", K_LDFP, 7, 0}, {"ldarg.r8", K_LDFP, 6, 0}, {"ldloc.r4", K_LDFP, 7, 1}, {"ldloc.r8", K_LDFP, 6, 1},
     {"stloc.r4", K_STFP, 7, 1}, {"stloc.r8", K_STFP, 6, 1}, {"stinarg.r4", K_STINARGFP, 7, 0}, {"stinarg.r8", K_STINARGFP, 6, 0},
+    // docs/221 §3: the float compares and branches without EA's _isnan calls, 25 forms; x = bit 0 a in st(0), bit 1 or (else and) the
+    // second setcc, byte 1 first setcc, byte 2 second setcc (0 none). a = [esi-16], b = [esi-8]; emulated against EA's handlers, 49,152 cases
+    {"ceq.r8", K_FCMP, 0, 0x9B9401}, {"cgt.r8", K_FCMP, 0, 0x9701}, {"cgt.un.r8", K_FCMP, 0, 0x9200}, {"clt.r8", K_FCMP, 0, 0x9700},
+    {"clt.un.r8", K_FCMP, 0, 0x9201}, {"beq.r8", K_FBR, 0, 0x9B9401}, {"beq.r8.s", K_FBRS, 0, 0x9B9401}, {"bge.r8", K_FBR, 0, 0x9301},
+    {"bge.r8.s", K_FBRS, 0, 0x9301}, {"bgt.r8", K_FBR, 0, 0x9701}, {"bgt.r8.s", K_FBRS, 0, 0x9701}, {"blt.r8", K_FBR, 0, 0x9700},
+    {"blt.r8.s", K_FBRS, 0, 0x9700}, {"ble.r8", K_FBR, 0, 0x9300}, {"ble.r8.s", K_FBRS, 0, 0x9300}, {"bne.un.r8", K_FBR, 0, 0x9A9503},
+    {"bne.un.r8.s", K_FBRS, 0, 0x9A9503}, {"bge.un.r8", K_FBR, 0, 0x9600}, {"bge.un.r8.s", K_FBRS, 0, 0x9600}, {"bgt.un.r8", K_FBR, 0, 0x9200},
+    {"bgt.un.r8.s", K_FBRS, 0, 0x9200}, {"ble.un.r8", K_FBR, 0, 0x9601}, {"ble.un.r8.s", K_FBRS, 0, 0x9601}, {"blt.un.r8", K_FBR, 0, 0x9201},
+    {"blt.un.r8.s", K_FBRS, 0, 0x9201},
     // ALU r/m32, r32 opcodes: add 01, or 09, and 21, sub 29, xor 31 (i8: low op, high op adc 11 / sbb 19)
     {"add.i4", K_BIN, 0, 0x01}, {"sub.i4", K_BIN, 0, 0x29}, {"and.i4", K_BIN, 0, 0x21}, {"or.i4", K_BIN, 0, 0x09}, {"xor.i4", K_BIN, 0, 0x31},
     {"add.i8", K_BIN8, 0, 0x1101}, {"sub.i8", K_BIN8, 0, 0x1929}, {"and.i8", K_BIN8, 0, 0x2121}, {"or.i8", K_BIN8, 0, 0x0909},
@@ -270,7 +280,7 @@ static const int JIT_METH_N = 2048, JIT_POS_N = 24576, JIT_MAX_POS = 4000, JIT_M
 struct JitMeth { u8* rm; unsigned short* code; int words; int pos0, posN; char name[96]; int nativeOps, exitOps, bytes; u8* native0; bool verifyOk, dead; DWORD tick; };
 struct JitFix { u8* rel; int targetW; bool abs; };  // abs: a switch table slot takes the label itself
 // posReal: an EA instruction start (dispatch can land there), not a superop's inner position
-struct JitScratch { int posW[JIT_MAX_POS + 64]; unsigned short posOp[JIT_MAX_POS + 64]; bool posReal[JIT_MAX_POS + 64]; u8* label[JIT_MAX_POS + 64]; JitFix fix[JIT_MAX_POS + 64]; int wordToPos[JIT_MAX_WORDS]; };
+struct JitScratch { int posW[JIT_MAX_POS + 64]; unsigned short posOp[JIT_MAX_POS + 64]; bool posReal[JIT_MAX_POS + 64], posCold[JIT_MAX_POS + 64]; u8* label[JIT_MAX_POS + 64]; JitFix fix[JIT_MAX_POS + 64]; int wordToPos[JIT_MAX_WORDS]; };
 static JitEnt* g_jitTab;                 // JIT_TAB_N entries + a 4096-entry overflow tail (no wrap in the probe loop)
 static JitMeth* g_jitMeth;
 static int g_jitMethN;
@@ -421,6 +431,13 @@ static DWORD JitIcallFn(const unsigned short* ip, const u8* callerRm) {
     for (const auto& i : kJitIcalls)
         if (!strcmp(*(const char* const*)(mm + 0x18), i.name) && !strcmp(*(const char* const*)(k + 0x34), i.cls) && !strcmp(*(const char* const*)(k + 0x38), i.ns)) return i.fn;
     return 0;
+}
+// fld, fld, fucomip st(1), fstp st(0), setcc al [, setcc cl; and or or] (docs/221, tools/emu/specs/mint_float.py fcmp); al = the relation
+static void EmitFcmp(Em& e, int x) {
+    e.fld8(ESI, x & 1 ? -8 : -16); e.fld8(ESI, x & 1 ? -16 : -8);
+    e.b(0xDF); e.b(0xE9); e.b(0xDD); e.b(0xD8);
+    e.b(0x0F); e.b((x >> 8) & 0xFF); e.b(0xC0);
+    if ((x >> 16) & 0xFF) { e.b(0x0F); e.b((x >> 16) & 0xFF); e.b(0xC1); e.b(x & 2 ? 0x0A : 0x22); e.b(0xC1); }
 }
 static void EmitFpStore(Em& e, int w, int base, int disp) {  // st(0) to a slot: r4 as EA's 0xE58966, twice through a float
     if (w == 7) { e.fstp4(EBP, -0x1C); e.fld4(EBP, -0x1C); e.fstp4(base, disp); } else e.fstp8(base, disp);
@@ -595,6 +612,19 @@ static void EmitLazyRet(Em& e, const unsigned short* ip, DWORD op, const u8* rm,
     EmitExit(e, ip, op, true);
 }
 
+// a position whose straight run ends in throw is cold: its exit writes the frame, as a null or bound exit does, on the way to an
+// exception, so such a K_EXIT does not hold a lazy body back (docs/537 §8). No clauses here, so nothing resumes in the body.
+static bool JitFlowName(const char* s) {  // ends a straight run: ret*, branches, switch, leave, endfinally
+    return !strncmp(s, "ret", 3) || (s[0] == 'b' && strncmp(s, "box", 3)) || !strcmp(s, "switch") || !strncmp(s, "leave", 5) || !strncmp(s, "end", 3);
+}
+static void JitMarkCold(int n, const unsigned short* posOp, bool* cold) {
+    bool c = false;
+    for (int k = n - 1; k >= 0; k--) {
+        const char* s = posOp[k] < 0x1A9 ? g_jitOpNames[posOp[k]] : NULL;
+        c = s && (!strcmp(s, "throw") || (c && !JitFlowName(s)));
+        cold[k] = c;
+    }
+}
 // before a listed method is compiled: EA's transform for its listed direct callees that are not transformed yet (a lazy
 // site bakes in the callee's frame sizes, and a callee compiled first has its lazy body when the caller is emitted). Only
 // listed callees: nothing else gets a lazy body. Transform builds code only; a failure returns its exception and is left
@@ -666,11 +696,13 @@ static const char* JitCompile(u8* rm) {
     // lazy body, then the normal one; label[] and fix[] end as the normal body's. A leaf or chain body with exit-free templates
     // can still exit (a null, a bound): that exit writes the frame.
     bool lazyOk = g_jitLazy;
+    bool* const posCold = g_js->posCold;
+    if (lazyOk) JitMarkCold(n, posOp, posCold);
     for (int k = 0; k < n && lazyOk; k++) {
         const JitOpInfo t = posOp[k] < 0x1C1 ? g_opInfo[posOp[k]] : JitOpInfo{K_EXIT, 0, 0};
         const u8* lc; bool lg;
         if (!g_jitLeafOnly && t.kind == K_EXIT && posOp[k] >= 0xEA && posOp[k] <= 0xED && posReal[k] && JitLazySite(code + posW[k], posOp[k], rm, &lc, &lg)) continue;
-        if (t.kind == K_EXIT || (t.kind == K_RET && posOp[k] != 0x06 && posOp[k] != 0x07)) lazyOk = false;
+        if ((t.kind == K_EXIT && !posCold[k]) || (t.kind == K_RET && posOp[k] != 0x06 && posOp[k] != 0x07)) lazyOk = false;
     }
     // bound: 256 bytes per position, as the host's pool check (a lazy site in both bodies: 768); a switch's table is 2 bytes
     // per mint word it takes
@@ -968,6 +1000,12 @@ static const char* JitCompile(u8* rm) {
             e.op(0x8B, EAX, ESI, -16); e.op(0x33, EAX, ESI, -8); e.op(0x8B, ECX, ESI, -12); e.op(0x33, ECX, ESI, -4);
             e.rr(0x0B, ECX, EAX); e.b(0x0F); e.b(0x94); e.b(0xC0); e.b(0x0F); e.b(0xB6); e.b(0xC0);  // or eax, ecx; sete al; movzx eax, al
             e.op(0x89, EAX, ESI, -16); e.addEsi(-8); break;
+        case K_FCMP: EmitFcmp(e, t.x); e.b(0x0F); e.b(0xB6); e.b(0xC0); e.addEsi(-8); e.op(0x89, EAX, ESI, -8); break;
+        case K_FBRS: case K_FBR: {
+            int tw = posW[k] + (t.kind == K_FBRS ? o16 : *(const int*)(ip + 1));
+            EmitFcmp(e, t.x); e.addEsi(-16); e.b(0x84); e.b(0xC0);
+            fix[nf].rel = e.jcc(0x85), fix[nf].abs = false, fix[nf++].targetW = tw; break;
+        }
         case K_CEQ0: e.rr(0x33, EAX, EAX); e.b(0x83); e.m(7, ESI, -8); e.b(0); e.b(0x0F); e.b(0x94); e.b(0xC0); e.op(0x89, EAX, ESI, -8); break;
         case K_CONV:
             if (t.x == 1) { e.op(0x8B, EAX, ESI, -8); e.b(0x99); e.op(0x89, EDX, ESI, -4); }
@@ -1772,7 +1810,7 @@ static int JitTemplates(unsigned groups) {
             : t.kind == K_STOBJ ? 8 : t.kind == K_CKNULL || t.kind == K_STRLEN || t.kind == K_GETCHR ? 16
             : t.kind == K_DIVUN || t.kind == K_REMR8 ? 32 : t.kind == K_SWITCH ? 64
             : t.kind == K_LDVT || t.kind == K_STVT || t.kind == K_STINARGVT || t.kind == K_DUPVT || t.kind == K_VTRESULT || t.kind == K_CEQ8 || t.kind == K_LDFLDVT || t.kind == K_LDSFLDVT ? 128
-                : t.kind == K_INITOBJ || t.kind == K_ISINST || t.kind == K_SHRUN8 || t.kind == K_LDFP || t.kind == K_STFP || t.kind == K_STINARGFP || t.kind == K_LDCFP ? 256 : 0;
+                : t.kind == K_FCMP || t.kind == K_FBRS || t.kind == K_FBR || t.kind == K_INITOBJ || t.kind == K_ISINST || t.kind == K_SHRUN8 || t.kind == K_LDFP || t.kind == K_STFP || t.kind == K_STINARGFP || t.kind == K_LDCFP ? 256 : 0;
         if (g & ~groups) continue;
         for (DWORD op = 0; op <= 0x1A8; op++)
             if (g_jitOpNames[op] && !strcmp(g_jitOpNames[op], t.name)) { g_opInfo[op] = {t.kind, t.width, t.x}; n++; break; }

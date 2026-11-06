@@ -3,7 +3,7 @@
 // leave is the state an exit hands the interpreter (edi = ip, eax = op, esi, arena). The verify test adds a one-opcode
 // interpreter (JitTestLdc) for pass 2. Not covered: EA's real opcode numbers and handlers (the monohost corpus has those).
 
-enum { JT_LDC2 = 1, JT_LDC3, JT_ADD, JT_STLOC, JT_LDLOC, JT_RET, JT_BRS, JT_BRTRUE, JT_LDFLD, JT_STFLD, JT_LDELEM, JT_LDFLDR4, JT_LDLOCVT, JT_LDCS, JT_MYSTERY, JT_INITOBJ, JT_ISINST, JT_SHRUN8, JT_LDCR4, JT_LDCR8, JT_LDLOCR4, JT_LDLOCR8, JT_STLOCR4, JT_STLOCR8, JT_LEAVES = 0x9C, JT_SWITCH = 0xE8 };
+enum { JT_LDC2 = 1, JT_LDC3, JT_ADD, JT_STLOC, JT_LDLOC, JT_RET, JT_BRS, JT_BRTRUE, JT_LDFLD, JT_STFLD, JT_LDELEM, JT_LDFLDR4, JT_LDLOCVT, JT_LDCS, JT_MYSTERY, JT_INITOBJ, JT_ISINST, JT_SHRUN8, JT_LDCR4, JT_LDCR8, JT_LDLOCR4, JT_LDLOCR8, JT_STLOCR4, JT_STLOCR8, JT_CEQR8, JT_BLTR8S, JT_LEAVES = 0x9C, JT_SWITCH = 0xE8 };
 static const char* g_jtNames[0x1A9];
 static BYTE g_jtLen[0x1C1];
 static DWORD g_jtTable[0x1C1];
@@ -343,16 +343,24 @@ static void TestMonoJit() {
         {JT_LDLOC, "ldloc.i4", 2}, {JT_RET, "ret", 1}, {JT_BRS, "br.s", 2}, {JT_BRTRUE, "brtrue.i4.s", 2}, {JT_LDFLD, "ldfld.i4", 2}, {JT_STFLD, "stfld.i4", 2},
         {JT_LDELEM, "ldelem.i4", 1}, {JT_LDFLDR4, "ldfld.r4", 2}, {JT_LDLOCVT, "ldloc.vt", 4}, {JT_LDCS, "ldc.i4.s", 2}, {JT_MYSTERY, "mystery", 1}, {JT_LEAVES, "leave.s", 2}, {JT_SWITCH, "switch", 3},
         {JT_INITOBJ, "initobj", 3}, {JT_ISINST, "isinst", 2}, {JT_SHRUN8, "shr.un.i8", 1}, {JT_LDCR4, "ldc.r4", 3}, {JT_LDCR8, "ldc.r8", 5},
-        {JT_LDLOCR4, "ldloc.r4", 2}, {JT_LDLOCR8, "ldloc.r8", 2}, {JT_STLOCR4, "stloc.r4", 2}, {JT_STLOCR8, "stloc.r8", 2}};
+        {JT_LDLOCR4, "ldloc.r4", 2}, {JT_LDLOCR8, "ldloc.r8", 2}, {JT_STLOCR4, "stloc.r4", 2}, {JT_STLOCR8, "stloc.r8", 2}, {JT_CEQR8, "ceq.r8", 1}, {JT_BLTR8S, "blt.r8.s", 2}};
     for (const auto& o : kOps) g_jtNames[o.op] = o.name, g_jtLen[o.op] = (BYTE)o.len;
     g_jitTableP = g_jtTable, g_jitOpNames = g_jtNames, g_jitOpLen = g_jtLen, g_jitMemcpy = (DWORD)(uintptr_t)JtMemcpy;
     g_jitMemset = (DWORD)(uintptr_t)JtMemset, g_jitAullshr = (DWORD)(uintptr_t)JtAullshr, g_jitIfaceOff = (DWORD)(uintptr_t)JtIfaceOff;
     g_jitAddRoots = JtNoRoots, GcBase = (GcBaseFn)JtNoBase;
+    {   // JitMarkCold: only the straight run into a throw; box does not end a run, a branch does (a run past one is the hot path)
+        g_jtNames[0x190] = "ldstr", g_jtNames[0x191] = "throw", g_jtNames[0x192] = "box";
+        const unsigned short ops[] = {JT_LDC2, JT_BRTRUE, 0x190, 0x192, 0x191, JT_LDC3, JT_RET};
+        bool cold[7];
+        JitMarkCold(7, ops, cold);
+        assert(!cold[0] && !cold[1] && cold[2] && cold[3] && cold[4] && !cold[5] && !cold[6]);
+        g_jtNames[0x190] = g_jtNames[0x191] = g_jtNames[0x192] = NULL;
+    }
     assert(JitTemplates(255) == 15);  // every row above but "mystery" and leave.s
     memset(g_opInfo, 0, sizeof(g_opInfo));
     assert(JitTemplates(255 & ~1) == 14 && g_opInfo[JT_LDFLDR4].kind == K_EXIT);  // Groups: group 1 left out
     memset(g_opInfo, 0, sizeof(g_opInfo));
-    assert(JitTemplates(511) == 24);  // Groups bit 256: the nine C5 rows above
+    assert(JitTemplates(511) == 26);  // Groups bit 256: the nine C5 rows above and two float compares
     assert(g_opInfo[JT_RET].kind == K_RET && g_opInfo[JT_MYSTERY].kind == K_EXIT);
     assert(JitAlloc());
     InitializeCriticalSection(&g_jitCs);
@@ -537,6 +545,24 @@ static void TestMonoJit() {
     JtGo(fl);
     assert(g_jtEax == JT_RET && *(const double*)(g_jtLocals + 2) == 2.25 && *(const float*)g_jtLocals == 1.5f);
     assert(*(const double*)g_jtArena == 1.5 && *(const double*)(g_jtArena + 2) == 2.25 && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 4));
+
+    // ceq.r8: NaN is unequal to itself; blt.r8.s: a NaN falls through, a < b branches; the eval stack ends empty past the result
+    static unsigned short fc[] = {JT_CEQR8, JT_RET};
+    static unsigned short fb[] = {JT_BLTR8S, 4, JT_LDC2, JT_RET, JT_LDC3, JT_RET};
+    static JtMeth mFc, mFb;
+    JtCompile(mFc, fc, 2), JtCompile(mFb, fb, 6);
+    const unsigned long long fnanBits = 0x7FF8000000000000ULL; double fnan; memcpy(&fnan, &fnanBits, 8);
+    const struct { double a, b; DWORD eq, lt; } kFc[] = {{1.0, 1.0, 1, 2}, {1.0, 2.0, 0, 3}, {fnan, fnan, 0, 2}, {fnan, 1.0, 0, 2}, {1.0, fnan, 0, 2}, {0.0, -0.0, 1, 2}};
+    for (const auto& c : kFc) {
+        JtFrame();
+        *(double*)g_jtArena = c.a, *(double*)(g_jtArena + 2) = c.b;
+        JtGo(fc, 4);
+        assert(g_jtEax == JT_RET && g_jtArena[0] == c.eq && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2));
+        JtFrame();
+        *(double*)g_jtArena = c.a, *(double*)(g_jtArena + 2) = c.b;
+        JtGo(fb, 4);
+        assert(g_jtEax == JT_RET && g_jtArena[0] == c.lt && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2));
+    }
 
     // the runtime byte: applied at the iteration hook, a full round trip of the words, the native code stays
     C.jitSwitch = 0;

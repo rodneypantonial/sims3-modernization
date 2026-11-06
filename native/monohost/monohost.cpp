@@ -1477,6 +1477,7 @@ static int AsG2() {
 }
 
 static void JitCorpusWorkerPass();  // monohost-jit.cpp (round 10 C4), while the worker is idle
+static int M5PassBar();
 static int M5() {
     // M1.5 hooked [0x11949CC]; hand it back so ApplyMonoThread finds the game's push and chains it
     *(void**)(uintptr_t)0x11949CC = (void*)g_pushOtherOrig;
@@ -1571,7 +1572,7 @@ static int M5() {
     DWORD cur1 = *N2M_CURSOR;
     Log("M5 job MinLoop(%d) x %d: worker bad rounds %d, shortest worker run %ld us, main passes %d with errors %d; 0xD8A8E0 entries main %ld worker %ld; "
         "cursor [0x11EE5A4] %08lX -> %08lX\n", minN, concRounds, workerBad, minRunUs, totalPasses, mainBad, g_n2mMain, g_n2mWorker, cur0, cur1);
-    Check("M5-concurrent-noalloc", workerBad == 0 && mainBad == 0 && totalPasses >= 10 * concRounds && minRunUs >= 5000,
+    Check("M5-concurrent-noalloc", workerBad == 0 && mainBad == 0 && totalPasses >= M5PassBar() * concRounds && minRunUs >= 5000,
           "both threads interpreting, no allocation: %d rounds, wrong results worker %d main %d over %d main passes, shortest worker run %ld us; "
           "0xD8A8E0 entries %ld/%ld (main/worker)", concRounds, workerBad, mainBad, totalPasses, minRunUs, g_n2mMain, g_n2mWorker);
 
@@ -1593,7 +1594,7 @@ static int M5() {
         Log("M5 job N2m MinLoop(%d) x %d: worker bad rounds %d, main passes %d with errors %d; 0xD8A8E0 entries main %ld worker %ld (private %ld, "
             "max depth %ld, overflow %ld); cursor [0x11EE5A4] %08lX -> %08lX\n", n2mN, concRounds, wBad, mPasses, mBad, g_n2mMain, g_n2mWorker,
             p.n2mWorker - pw0, p.n2mMaxDepth, p.n2mOverflow, c0, *N2M_CURSOR);
-        Check("M5-n2m-private", wBad == 0 && mBad == 0 && mPasses >= 10 * concRounds && g_n2mWorker >= concRounds && g_n2mMain >= mPasses &&
+        Check("M5-n2m-private", wBad == 0 && mBad == 0 && mPasses >= M5PassBar() * concRounds && g_n2mWorker >= concRounds && g_n2mMain >= mPasses &&
               p.n2mWorker - pw0 == g_n2mWorker && !p.n2mOverflow && *N2M_CURSOR == c0,
               "both threads through 0xD8A8E0: %d rounds, wrong results worker %d main %d over %d main passes; worker entries %ld on private records %ld",
               concRounds, wBad, mBad, mPasses, g_n2mWorker, p.n2mWorker - pw0);
@@ -1943,6 +1944,7 @@ static void McBench() {
 }
 
 #include "monohost-jit.cpp"  // docs/207 P0 method compiler (MONOHOST_JIT)
+static int M5PassBar() { return g_jitMode == 3 ? 4 : 10; }  // verify snapshots every call of a listed method: 15x fewer passes with Math.Min listed, same overlap
 
 static int SelfTest(void* domain) {
     int rc = M13(domain);

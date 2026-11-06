@@ -83,6 +83,7 @@ const K: [string, Kind, string, string][] = [
   ['ConvR4U8', 'u8', 'float', '(float)a'],
   ['AddR4', 'r4r4', 'float', 'a + b'], ['MulR4', 'r4r4', 'float', 'a * b'], ['DivR4', 'r4r4', 'float', 'a / b'], ['RemR4', 'r4r4', 'float', 'a % b'],
   ['MulMulR4', 'r4r4', 'float', 'a * b * b'], ['MulAddR4', 'r4r4', 'float', 'a * b + a'], ['MixR4R8', 'r4r4', 'double', 'a * (double)b + a'],
+  ['CmpR8V', 'r8r8', 'int', '((a == b) == (a > b) ? 1 : 0) | ((a < b) == (!(a <= b)) ? 2 : 0) | ((!(a >= b)) == (a < b) ? 4 : 0)'],
   ['CmpR4', 'r4r4', 'int', '(a == b ? 1 : 0) | (a < b ? 2 : 0) | (!(a <= b) ? 8 : 0) | (!(a >= b) ? 16 : 0)'],
   ['ConvR8R4', 'r4', 'double', '(double)a'], ['ConvI4R4', 'r4', 'int', '(int)a'], ['ConvU8R4', 'r4', 'ulong', '(ulong)a'],
 ];
@@ -362,6 +363,18 @@ const KC5 = `
             return s;
         }
         public static int Eq(int n) { int s = 0; JitC5A a = new JitC5A(), b = new JitC5B(); object[] v = Objs(); for (int i = 0; i < n; i++) { a.V = i & 1; if (a.Equals(b)) s++; if (a.Equals(v[i % v.Length])) s += 3; } return s; }
+        // docs/537 §8: a lazy body with a cold exit: the list changes under the enumerator, VerifyState's throw block runs from a lazy MoveNext
+        public static int Cold(int n)
+        {
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                List<int> l = new List<int>(); l.Add(i); l.Add(2); Dictionary<int, int> d = new Dictionary<int, int>(); d[i] = 1; d[i + 1] = 2;
+                try { foreach (int x in l) { s += x; if (i % 3 == 0) l.Add(1); } } catch (InvalidOperationException) { s += 1000; }
+                try { foreach (KeyValuePair<int, int> p in d) { s += p.Value; if (i % 3 == 1) d[i + 5] = 3; } } catch (InvalidOperationException) { s += 2000; }
+            }
+            return s;
+        }
         public static long Shr(int n)
         {
             long s = 0; ulong x = 0x8000000180000001UL;
@@ -694,6 +707,7 @@ const LAZY_CASES: Case[] = [
   { name: 'JitKI.Is / IsGen / Eq (isinst: null, class depths, interfaces, arrays, remoting, generic T, the isinst superops of Equals)', body: `${T('JitKI.Is(1)')} ${T('JitKI.Is(2)')} ${T('JitKI.IsGen(1)')} ${T('JitKI.Eq(60)')}` },
   { name: 'JitKI.Shr (shr.un.i8 at shifts past the width, negative shifts, UInt64.GetHashCode)', body: T('JitKI.Shr(40)') },
   { name: 'JitKI.Types / Enums (direct internal_from_handle and Enum.get_value, boxed enums of three widths)', body: `${T('JitKI.Types(40)')} ${T('JitKI.Enums(40)')}` },
+  { name: 'JitKI.Cold (docs/537 §8: VerifyState\'s cold throw block through a lazy MoveNext, the frame written at the exit)', body: T('JitKI.Cold(24)') },
   { name: 'JitKI.Vec (Vector3 constructors from three floats, a Vector3, a Vector2)', body: T('JitKI.Vec(40)') },
 ];
 // docs/207 §9 accessors (round 8 B6): [corpus name, JitAcc method, inputs, the method the compiler must list]

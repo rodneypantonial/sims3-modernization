@@ -6,7 +6,7 @@ Built 2026-11-06 on `feature/monojit-c6-c7` (base PR #291). ts3native 0.36.170, 
 
 - **What it is:** the port of the host's lazy frames v2 (docs/207 §12.7) into `monojit.cpp`. A compiled call of a compiled method runs as a native call and skips EA's 209-233 instruction call path (docs/139 §8.2). No frame exists until the callee's first exit to an EA handler; a `ret` that never exited returns natively.
 - **C6 census result:** 64 frame-handle sites in 31 places, **0 unknown readers**, and no EA reader is reachable from a lazy body [verified for the handle sites; inferred for indirect calls, §2]. Nothing shows C7 unsafe, so the port went ahead. C7 still cannot ship before `jit-reader-trap.json` passes.
-- **Static coverage:** with the 11-name list only 2 call edges of the 96 in `docs/data/jit-call-edges.csv` become lazy, 0.54% of the calls of that table, and none with `DirectLeaf=1` (§5). The gain needs a longer list, not more port work.
+- **Static coverage:** with the 11-name list only 2 call edges of the 96 in `docs/data/jit-call-edges.csv` became lazy, 0.54% of the calls of that table, and none with `DirectLeaf=1` (§5). §8 grows the list: 9 edges, 95.56%, and 1 edge, 69.61%, with `DirectLeaf=1`.
 
 ## 1. What was ported, what differs from the host
 
@@ -74,3 +74,31 @@ So `DirectLeaf=1` has 0 listed edges and `DirectLeaf=0` has 122,974 calls, 0.54%
 - No game run, so `JitPreTransform` (`IlpXform` on a listed callee) and every real opcode path of the lazy sites are host-proven only.
 - `kJitReaders` ranges are wide (the script host, all of `ves_exec`): a new reader inside them counts as known off the sim thread.
 - `DirectLeaf=0`'s `jitLazyMats` per call is the number to read first: a body that always materializes pays the block and the frame.
+
+## 8. The list for lazy frames (2026-11-06, feature/monojit-all)
+
+Both gates below hold for host and game; the code is a copy, as with the rest of the port.
+
+**The `lazyOk` gate.** It was a speed rule: a `K_EXIT` position anywhere meant no lazy body, because a hot exit costs the block plus the frame. A position whose straight run ends in `throw` (`JitMarkCold`: walk back from `throw`, stop at `ret*`, a branch, `switch`, `leave`, `end*`) no longer counts [verified: source; host corpus]. Such an exit is the same exit as a null or bound exit: `EmitExit` in a lazy pass writes the frame first, then EA's handler runs and the native call is abandoned. A hot path can branch into the run, but the run still ends in the throw, and a compiled method has no clauses, so nothing resumes in the lazy body. New corpus case `JitKI.Cold`: a list and a dictionary change under the enumerator, `VerifyState`'s throw block runs from a lazy `MoveNext`.
+
+**The float compares (group bit 256).** The 25 forms of docs/221, `ceq/cgt/clt(.un).r8` and `b*.r8(.s)`: `fucomip` without EA's two `_isnan` calls, the spec's `fcmp` and `REL` as they are [emu: 49,152 cases, docs/221, the spec's bytes, not our emitter's; host: corpus `CmpR8`, new `CmpR8V` over the R8 patterns incl. NaN, ±0, inf; selftest: `ceq.r8`, `blt.r8.s` on NaN]. The reason for §16.3's drop of `Math.Min` and `Single.IsNaN` is gone: `IsNaN` ran 15.1 M `ceq.r8` exits, now 0.
+
+**The rows.** `tools/jit-hot.ts`: `DROPPED` is gone; `LAZY_ROWS` lists 11 callees that are below the 1.0 ms/s cut or not sampled, with the exit rule kept and the threshold waived; `--emit-native` walks every assembly of a merged `Enumerator` frame and every nested type of that name. `--coverage <count log>` prints the table below. The host logs `jitlazy leaf|chain <name>` per lazy body.
+
+| Static coverage, `docs/data/jit-call-edges.csv` (96 edges, 22.69 M calls) | Before | After |
+|---|---:|---:|
+| Listed methods / bodies | 14 / 17 | 27 / 58 |
+| IL bytes | 1,505 | 3,729 |
+| Sampled self time on the list, of 177.3 ms/s | 55.3 | 66.0 |
+| Held back at 1.0 ms/s | 48.7 | 41.7 |
+| `DirectLeaf=0` edges, calls, share | 2, 122,974, 0.54% | 9, 21,683,082, 95.56% |
+| `DirectLeaf=1` edges, calls, share | 0 | 1, 15,793,600, 69.61% |
+
+[measured, host only] The table is the host's bench: `Math.Min` -> `Single.IsNaN` is 69.6% of it and only 1.1 ms/s of sampled game time. Read the sampled row for the game, the edge rows for the mechanism.
+
+**`DirectLeaf=1`.** Fixed, 1 edge. Other edges stay chains: `IEquatableOfT.Equals` and `GetSlot` make an inner call, so `DirectLeaf=1` gives them no lazy body by rule (`--coverage` prints each row). `GetPrev` -> `IEquatable.Equals` (4.74 M) needs `DirectLeaf=0`.
+
+**Not moved.** `Enumerator.get_Current` 5.5 ms/s: `newobj` of `KeyValuePair`, a value type, 0.6 per execution, plus `ret.vt`, which never gets a lazy ret. `Array.Resize`, `Array.Copy`: `Array.FastCopy` and `GetLowerBound` can raise. `GetComponent`, `get_Parent`, `GetObject`, `get_LotCurrent`, `ElapsedTimeInMinutes`: `castclass`, `ldtoken`, `ldind.r4`, `sub.r8`, native calls. `Math.Max`: the `long` overload's `bgt.i8.s`.
+
+**Check** [host, feature/monojit-all]: corpus 206 cases, 0 differ, 0 unstable, lazy frames on and off; per-call verify ok 33,593 and 33,528, mismatch 0, abandoned 1,562 and 1,553. ts3native selftest ok. `M5-concurrent-noalloc` and `M5-n2m-private` fell to 26-29 main passes under `MONOHOST_JIT=verify MONOHOST_JITLAZY=1` from 421 (`jit=on`: 404, wrong results 0 every time): verify snapshots each call of a method the workload now calls a lot, so their bar is 4 per round under verify. `GM4-sweep` fails in every run of this tree, base included, with 3 overriding types, before any change of this lane (game-copy sweep, not the compiler; not checked on plain master). Ledger §436.
+

@@ -5848,3 +5848,12 @@ mono-cost11 (BP run + rerun, IP run + rerun, all exact, `listMissed` 0): I-393-1
 | I-537-4 | 537 §2 | No thread or callback entry reaches a frame handle by direct calls, so another thread sees sim frames only through the two globals | FrameReaders ancestors walk, 9 entries; indirect calls not followed | `jit-reader-trap` | no UNKNOWN off-thread hit | an UNKNOWN off-thread hit | inferred |
 | I-537-5 | 537 §2 | The 2613 `[reg+0x13C/0x140/0x144]` sites outside the handle set are other structs' fields | offsets only, sample read | `jit-reader-trap` | no UNKNOWN hit | a hit from one of those functions | inferred |
 | I-537-6 | 537 §3 | Every poisoned word of a dead record slot is written before anything reads it | `JitLazyMatC` and selftest for the materialize path; EA's push by docs/139 §8.1 | `jit-reader-trap` | no crash at `0xBADF....` | an access violation at a poison value | selftest for ours, inferred for EA's |
+
+## 436. `[MonoJit]` cold exits, float compares, the longer list (2026-11-06, docs/537 §8; host corpus, selftest, no game run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | State |
+|---|---|---|---|---|---|---|---|
+| I-436-1 | 537 §8 | A `K_EXIT` in a straight run into `throw` is safe in a lazy body: same path as a null exit, frame written first, nothing resumes in the body because compiled methods have no clauses | `EmitExit`, `JitLazyMat`; `rm[0x41]` refused in `JitCompile`; host corpus `JitKI.Cold` | `jit-verify` `*-jit-lazy-chain` | jitMismatch 0, no crash | a mismatch or a fault after a lazy exit | inferred for the game, verified on the host |
+| I-436-2 | 537 §8 | The compare bytes emitted match the emulated spec | same instruction order as `fcmp`; corpus `CmpR8`, `CmpR8V` over NaN, ±0, inf on the real CPU; the emulation ran the spec's bytes, not `EmitFcmp`'s | `jit-verify` | jitMismatch 0 | a float mismatch | verified on the host |
+| I-436-3 | 537 §8 | `Math.Min` -> `Single.IsNaN` is 69.6% of the edge table but not of the game: 1.1 ms/s sampled | `jit-hot.csv`, sampled rows | a sampler run with the list on | edge share matches the sampled share only roughly | - | inferred |
+
