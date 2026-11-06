@@ -5,7 +5,7 @@
 // `stage` = script + taskObjects ms/s, ms/iter = threaded / iters, cadence = searches per Sim-hour by class, real GoHome runs.
 // Outcome runs (<job>-out-off / -out-on, activity.jsonl of 30 s samples): §11.3.
 // V6 keeps Rodney's bar (searches per seen Sim-hour); the log rows split it (§11.8): pushes = what a player sees, no-pick = retries.
-// Jobs of one question (fastspeed, speed1, seengame, credit) are read only by naming them, never pooled into the bars of a queue.
+// --ab unseenrm runs print R1-R6 only. Jobs of one question (fastspeed, speed1, seengame, credit) are read only by naming them, never pooled into the bars of a queue.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -212,6 +212,7 @@ if (process.argv.includes('--self-check')) { selfCheck(); process.exit(0); }
 const prefixes = process.argv.slice(2);
 if (!prefixes.length) { console.error('usage: gate2-report.ts <tag or tag prefix> [...] | --self-check'); process.exit(2); }
 const files = readdirSync(PROFILE), runs: Parameters<typeof bars>[0] = [], out: Parameters<typeof bars>[1] = {};
+let routeOnly = false; // --ab unseenrm (rootmotion-retest): only the docs/246 route bars apply
 const worldOf = (t: string) => /-(bp|ip|sv)-/.exec(t)?.[1] ?? '?';
 for (const f of files) {
   const m = /^(.*)-ab\.json$/.exec(f);
@@ -219,7 +220,8 @@ for (const f of files) {
   const solo = m && /fastspeed|speed1|seengame|credit/.exec(m[1])?.[0];
   if (m && prefixes.some(p => m[1].startsWith(p) && (!solo || p.includes(solo))) && !/-(rh|smoke)/.test(m[1])) {
     const tag = m[1], ab = JSON.parse(readFileSync(join(PROFILE, f), 'utf8')), fx = join(PROFILE, `${tag}-ab-fixes.jsonl`), sec = files.find(x => x.startsWith(`${tag}-`) && /^-\d+-seconds\.csv$/.test(x.slice(tag.length)));
-    if (!existsSync(fx) || !sec || !['autunseen', 'autseengame'].includes(ab.names?.[0])) continue;
+    if (!existsSync(fx) || !sec || !['autunseen', 'autseengame', 'unseenrm'].includes(ab.names?.[0])) continue;
+    if (ab.names[0] === 'unseenrm') routeOnly = true;
     const nx = join(PROFILE, `${tag}-ab-native.jsonl`), native = existsSync(nx) ? readFileSync(nx, 'utf8').trim().split('\n').map(l => JSON.parse(l)) as NativeRow[] : [];
     const rows = readFileSync(fx, 'utf8').trim().split('\n').map(l => JSON.parse(l)) as Row[], a = armsOf(ab.slices, rows, readFileSync(join(PROFILE, sec), 'utf8'), native);
     runs.push({ world: worldOf(tag), order: ab.slices.find((s: Slice) => !s.warmup)?.on ? 'on-first' : 'off-first', a });
@@ -227,6 +229,6 @@ for (const f of files) {
   const o = /^(.*-out-(on|off))-activity\.jsonl$/.exec(f);
   if (o && prefixes.some(p => o[1].startsWith(p))) ((out[worldOf(o[1])] ??= {})[o[2] as 'on' | 'off'] = outcome(readFileSync(join(PROFILE, f), 'utf8')));
 }
-const res = bars(runs, out);
+const res = bars(runs, out).filter(b => !routeOnly || /^R[1-6] /.test(b.name));
 for (const b of res) console.log(`${b.ok === null ? (b.name.startsWith('log') ? 'log ' : 'NONE') : b.ok ? 'PASS' : 'FAIL'}  ${b.name}: ${b.text || 'no data'}`);
 process.exit(res.some(b => b.ok === false) ? 1 : 0);
