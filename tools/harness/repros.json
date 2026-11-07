@@ -26740,6 +26740,90 @@
     }
   },
   {
+    "id": "kd-seen-npc-ceiling",
+    "bug": "docs/197 §7: a seen NPC runs to the 10 s household ceiling, so a runaway plan of a townie the player does not control freezes routing for 10 s",
+    "fix": "ts3fixes op 13 = seen NPC, ts3native [RouteAsync] KdSeenNpcCeilMs (kdnpcceilus): that scope is cut at 2 s; household, unknown and no answer stay at KdSeenCeilMs",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (selftest only, 2026-11-07): never run. TEST-LOWERED ceiling: kdnpcceilus 100000 (100 ms) instead of 2 s, so a normal far route of a seen townie crosses it; the 2 s value itself is not exercised. The camera goes to the picked townie so UfWhy = kOnScreen or kNearViewers. A job under 100 ms proves nothing: N/A, pick another Sim. Off arms (kdexemptseen 0) cut at KdForeignPlanMs as before.",
+    "steps": [],
+    "expect": "no crash, 0 watchdog lines; on arms: kdCeilNpc grows, \"KD NPC CEILING CUT\" lines with sim id, kind and ms, kd-arm-cuts --expect-on-zero passes (a seen npc line at deadline 100 ms is allowed, no household cut below the ceiling); kdCutSeen and the household kdCeilCut share stay 0",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "kdexemptseen": "$on",
+            "kdnpcceilus": 100000
+          },
+          "waitS": 1,
+          "note": "arm, NPC ceiling test-lowered to 100 ms"
+        },
+        {
+          "cmd": "pick_sims",
+          "setup": true,
+          "args": {
+            "count": 1,
+            "townies": true,
+            "noPets": true
+          },
+          "waitS": 0,
+          "note": "a townie to watch"
+        },
+        {
+          "cmd": "camera_to_tagged",
+          "setup": true,
+          "args": {
+            "sim": "picked:1",
+            "height": 12,
+            "back": 12
+          },
+          "waitS": 1,
+          "note": "the townie is seen"
+        },
+        {
+          "cmd": "native_mark",
+          "setup": true,
+          "args": {
+            "name": "arm"
+          },
+          "waitS": 0,
+          "note": "per-arm snapshot start (the /native delta of this firing)"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "sim": "picked:1",
+            "to": "far"
+          },
+          "waitS": 4,
+          "note": "fire: a far plan of a seen NPC"
+        },
+        {
+          "cmd": "native_check",
+          "setup": true,
+          "args": {
+            "name": "arm",
+            "require": "kdExempt>=0,kdWouldCut>=0,kdCeilCut>=0,kdCeilNpc>=0,kdCutNpc>=0,kdCutSeen>=0,kdExemptMaxUs>=0"
+          },
+          "waitS": 0,
+          "note": "per-arm snapshot: kd counter deltas of this firing"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10
+      },
+      "maxMinutes": 8
+    }
+  },
+  {
     "id": "household-scope-foreign",
     "bug": "docs/249 rows 2, 3: a household Sim's foreign, stuck-check or vehicle plan is cut by time",
     "fix": "cut only a route known unseen (kdexemptseen), ts3fixes sends the scope first thing in UfPlanBody for every follower",

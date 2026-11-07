@@ -24,6 +24,10 @@ namespace Ts3Fixes
         // near a viewer) may start a split route; the household, held Sims, Sims with a seen social partner and out-of-live never
         public static bool SeenButMovable(int why) { return why == kActiveLot || why == kOnScreen || why == kNearViewers; }
 
+        // docs/197 §7 KdSeenNpcCeilMs: the reasons that prove a known NPC the player sees. Household, not live, gone, -1 (a failed
+        // check) and anything else stay on the household ceiling.
+        public static bool SeenNpc(int why) { return why >= kActiveLot && why <= kSocialSeen; }
+
         // Issue #89: a Sim's posture chain (PreviousPosture) is a few postures deep; one that does not end within kPostureChainCap
         // steps is a loop (EA's set_Posture on a pop) or otherwise broken. ChainStepOk(n) for the n-th posture walked (1-based).
         public const int kPostureChainCap = 16;

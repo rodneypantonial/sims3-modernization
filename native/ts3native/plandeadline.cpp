@@ -95,12 +95,14 @@ static __declspec(thread) bool t_kdUncut;  // this job runs uncut because of its
 // 6 of 12 active-Sim no-paths followed a cut). Scope = UfWhy: ts3fixes sends the answer per route right before START (UserDiag ops
 // 10 seen, 11 unseen or not a Sim or ts3fixes' own check, 12 plan over, lo = route handle). Unknown (no answer) = household (docs/249),
 // every kind; only a route known unseen or marked keeps its cuts. Exempt jobs and sync plans get KdSeenCeilMs instead (a
-// job with no deadline holds +0x918 as long as it runs, a sync plan freezes the sim thread).
+// job with no deadline holds +0x918 as long as it runs, a sync plan freezes the sim thread). Op 13 = a seen NPC (scope 3): exempt
+// the same, but its ceiling is KdSeenNpcCeilMs. Household, unknown and no-answer scopes stay at KdSeenCeilMs.
 static __declspec(thread) LONG t_kdExemptUs;  // this job is exempt: the deadline it would have had
 static __declspec(thread) LONG t_kdJobScope;  // worker: the running job's scope, 2 = unseen
 static bool KdExempt(const AsyncJob* j) {
     return ts3native_counters.kdExMode == 1 && ts3native_counters.kdScopeN && !j->uf && j->kdScope != 2;  // docs/249: cut only a route known unseen; no answer ever = old package: as v0.2.8
 }
+static LONG KdCeilUs(LONG scope) { return scope == 3 ? ts3native_counters.kdNpcCeilUs : ts3native_counters.kdCeilUs; }
 static DWORD g_kdScopeH;
 static LONG g_kdScope;
 // sim thread (UdTextMsg): this route's scope, good for its next START only
@@ -111,15 +113,15 @@ static LONG KdScopeTake(DWORD handle) {
     return s;
 }
 static void KdScopeClear(DWORD handle) { if (g_kdScopeH == handle) g_kdScopeH = 0; }  // the plan is over: not an answer for a later plan
-static __declspec(thread) bool t_kdSeen;  // this sync plan's scope was known (log only)
+static __declspec(thread) bool t_kdSeen, t_kdNpc;  // this sync plan's scope was known (log only); it is a seen NPC's
 // sim thread: the ceiling of this sync plan, 0 = its usual caps. handle 0 = non-IC plan: the plan ts3fixes is running. Unknown = exempt
 static LONG KdSyncCeilUs(DWORD handle) {
     const Ts3nCounters& k = ts3native_counters;
     if (k.kdExMode != 1 || !ts3native_counters.kdScopeN || k.pdMode != 1 || t_pd.open) return 0;
     const LONG s = g_kdScopeH && (!handle || g_kdScopeH == handle) ? g_kdScope : 0;
     if (s == 2) return 0;
-    t_kdSeen = s == 1;
-    return k.kdCeilUs;
+    t_kdSeen = s != 0, t_kdNpc = s == 3;
+    return KdCeilUs(s);
 }
 // ReplanDedupe's repeat after footprint writes (docs/249): not proven exact, so only for a route known unseen
 static bool KdKnownUnseen(DWORD handle) {
@@ -132,6 +134,7 @@ static void ReadKindDeadlines(const wchar_t* ini) {
     g_kdIni = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"KindDeadlines", 0, ini), 0, 1);
     k.kdExMode = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"KdExemptSeen", 1, ini), 0, 1);
     k.kdCeilUs = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"KdSeenCeilMs", 10000, ini), 1000, 60000) * 1000;
+    k.kdNpcCeilUs = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"KdSeenNpcCeilMs", 2000, ini), 1000, 60000) * 1000;
     for (int i = 0; i < KD_N; i++) {
         const int ms = GetPrivateProfileIntW(L"RouteAsync", kKdIniKey[i], kKdDefMs[i], ini);
         k.kdUs[i] = ms > 0 ? Clamp(ms, 50, 60000) * 1000 : 0;
@@ -140,7 +143,7 @@ static void ReadKindDeadlines(const wchar_t* ini) {
         Log("route async: KindDeadlines=1 own Plan %ld Replan %ld PlanFromPoint %ld ReplanFromPosition %ld, A10 foreign %ld, foreign "
             "Plan %ld, probe %ld ms", k.kdUs[0] / 1000, k.kdUs[1] / 1000, k.kdUs[2] / 1000, k.kdUs[3] / 1000, k.kdUs[4] / 1000,
             k.kdUs[5] / 1000, k.kdUs[6] / 1000);
-    Log("route async: KdExemptSeen=%ld KdSeenCeilMs=%ld", k.kdExMode, k.kdCeilUs / 1000);
+    Log("route async: KdExemptSeen=%ld KdSeenCeilMs=%ld KdSeenNpcCeilMs=%ld", k.kdExMode, k.kdCeilUs / 1000, k.kdNpcCeilUs / 1000);
 }
 static void KdInstalled() {  // after PdInstallAt: world A* through the cost stubs, cell A* and water through the entry stubs
     Ts3nCounters& k = ts3native_counters;
@@ -189,7 +192,7 @@ static LONG KdJobBegin(const AsyncJob* j) {
         if (!old || !KdExempt(j)) return -1;
         InterlockedIncrement(&ts3native_counters.kdExempt);
         t_kdExemptUs = old;
-        return ts3native_counters.kdCeilUs;
+        return KdCeilUs(j->kdScope);
     }
     const int kind = KdKind(j);
     t_kdKind = kind + 1;
@@ -202,7 +205,7 @@ static LONG KdJobBegin(const AsyncJob* j) {
     if (KdExempt(j)) {
         InterlockedIncrement(&k.kdExempt);
         t_kdExemptUs = us;
-        return k.kdCeilUs;
+        return KdCeilUs(j->kdScope);
     }
     LONG level = 0;
     if (kind != KD_PROBE && j->kdId) {
@@ -234,7 +237,7 @@ static void KdJobEnd(const AsyncJob* j, bool capped, LONG us, LONGLONG end, LONG
     if (us >= 300000) InterlockedIncrement(&k.kdLong[kind]);
     if (capped) {
         InterlockedIncrement(&k.kdCut[kind]);
-        InterlockedIncrement(t_kdJobScope == 2 ? &k.kdCutUnseen : t_kdJobScope == 1 ? &k.kdCutSeen : &k.kdCutUnk);  // per-arm proof of the scope rule (docs/249)
+        InterlockedIncrement(t_kdJobScope == 2 ? &k.kdCutUnseen : t_kdJobScope == 1 ? &k.kdCutSeen : t_kdJobScope == 3 ? &k.kdCutNpc : &k.kdCutUnk);  // per-arm proof of the scope rule (docs/249)
         if (ok) InterlockedIncrement(&k.kdCutOk);
         const LONGLONG late = dl && end > dl ? (end - dl) * 1000000 / g_qpf.QuadPart : 0;
         Max(&k.kdLateMaxUs, late > 0x7FFFFFFF ? 0x7FFFFFFF : (LONG)late);
@@ -303,7 +306,15 @@ static void RfText(const RfRec& r, char* b, size_t n) {
                 "capAt %ld tail %ld ms, nodes %ld in %ld plans, %s", r.seq, r.us / 1000, r.res, dl, r.kdKind ? kKdName[r.kdKind - 1] : "off",
                 (r.capUs ? r.capUs : r.wouldUs) / 1000, r.follower, r.planUs / 1000, r.hostUs / 1000, (r.us - r.planUs - r.hostUs) / 1000,
                 r.capAtUs < 0 ? -1 : r.capAtUs / 1000, r.tailUs < 0 ? -1 : r.tailUs / 1000, r.nodes, r.plans,
-                r.uf || r.scope == 2 ? "unseen" : r.scope == 1 ? "seen" : "scope unknown");
+                r.uf || r.scope == 2 ? "unseen" : r.scope == 3 ? "seen npc" : r.scope == 1 ? "seen" : "scope unknown");
+}
+// "KD NPC CEILING CUT" lines, 30 a minute; a lost race between the worker and the sim costs a line at most
+static bool KdNpcLineOk() {
+    static DWORD minute;
+    static LONG lines;
+    const DWORD now = GetTickCount();
+    if (now - minute >= 60000) minute = now, lines = 0;
+    return lines++ < 30;
 }
 static bool RfLineOk(bool unseen) {  // worker only
     static LONG total;
@@ -338,7 +349,10 @@ static void RfJobNote(const AsyncJob* j, bool capped, LONG us, const JobSplit& s
     }
     if (t_kdExemptUs && capped) {
         InterlockedIncrement(&ts3native_counters.kdCeilCut);
-        Log("KD CEILING CUT: route %08lX%s", r.h, t);
+        if (r.scope == 3) {
+            InterlockedIncrement(&ts3native_counters.kdCeilNpc);
+            if (KdNpcLineOk()) Log("KD NPC CEILING CUT: route %08lX sim %016I64X kind %s, %ld ms%s", r.h, r.follower, r.kdKind ? kKdName[r.kdKind - 1] : "off", us / 1000, t);
+        } else Log("KD CEILING CUT: route %08lX%s", r.h, t);
     }
     if ((r.res != 1 || capped) && RfLineOk(unseen)) Log("routefail job: route %08lX%s", r.h, t);
     if (t_rfRetry.on) {
@@ -384,9 +398,9 @@ static void KdLogCounters() {
         n += w;
     }
     Log("route kind deadlines: mode %ld; jobs/cut/>=300 ms by kind: %s; late max %ld ms, cut ok %ld; backoff doubled %ld uncut %ld; "
-        "after a cut ok %ld fail %ld (uncut ok %ld), stuck checks %ld; stuck-check last round exempt %ld; seen exempt mode %ld plans %ld would cut %ld max %ld ms ceiling cuts %ld, scope answers %ld, repeats planned %ld, anim held %ld (pose calls in %ld seen %ld parented %ld no class %ld, tables %ld rows %ld); cuts by scope unknown %ld seen %ld unseen %ld",
+        "after a cut ok %ld fail %ld (uncut ok %ld), stuck checks %ld; stuck-check last round exempt %ld; seen exempt mode %ld plans %ld would cut %ld max %ld ms ceiling cuts %ld, scope answers %ld, repeats planned %ld, anim held %ld (pose calls in %ld seen %ld parented %ld no class %ld, tables %ld rows %ld); cuts by scope unknown %ld seen %ld unseen %ld npc %ld; npc ceiling %ld ms cuts %ld",
         c.kdMode, b, c.kdLateMaxUs / 1000, c.kdCutOk, c.kdBackoff[0], c.kdBackoff[1], c.kdAfterOk, c.kdAfterFail, c.kdUncutOk,
-        c.kdAfterStuckCheck, c.kdExemptSc, c.kdExMode, c.kdExempt, c.kdWouldCut, c.kdExemptMaxUs / 1000, c.kdCeilCut, c.kdScopeN, c.kdRdHeld, c.kdAaHeld, c.kdAaHeldIn, c.kdAaHeldSeen, c.kdAaHeldPar, c.kdAaHeldNoClass, c.kdAaHeldPush, c.kdAaHeldRows, c.kdCutUnk, c.kdCutSeen, c.kdCutUnseen);
+        c.kdAfterStuckCheck, c.kdExemptSc, c.kdExMode, c.kdExempt, c.kdWouldCut, c.kdExemptMaxUs / 1000, c.kdCeilCut, c.kdScopeN, c.kdRdHeld, c.kdAaHeld, c.kdAaHeldIn, c.kdAaHeldSeen, c.kdAaHeldPar, c.kdAaHeldNoClass, c.kdAaHeldPush, c.kdAaHeldRows, c.kdCutUnk, c.kdCutSeen, c.kdCutUnseen, c.kdCutNpc, c.kdNpcCeilUs / 1000, c.kdCeilNpc);
 }
 
 static void ReadPlanDeadline(const wchar_t* ini) {
@@ -437,6 +451,11 @@ static void KdCeilClose(const PdSess& s, LONGLONG now, bool ok) {
     }
     if (now < s.dl) return;
     InterlockedIncrement(&k.kdCeilCut);
+    if (t_kdNpc) {
+        InterlockedIncrement(&k.kdCeilNpc);
+        if (KdNpcLineOk()) Log("KD NPC CEILING CUT: sync route %08lX sim %016I64X kind sync, %ld ms %s, entry %s", s.handle, KdFollower(s.handle), us / 1000, res, s.ent);
+        return;
+    }
     Log("KD CEILING CUT: sync route %08lX follower %016I64X, %ld ms %s, ceiling %ld ms, entry %s, %s; world A* capped %ld, cell skipped %ld, water skipped %ld", s.handle,
         KdFollower(s.handle), us / 1000, res, k.kdCeilUs / 1000, s.ent, scope, s.capped, s.skip[0], s.skip[1]);
 }

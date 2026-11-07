@@ -92,7 +92,7 @@ static void TestPlanDeadline() {
     static_assert(offsetof(Ts3nCounters, pdMode) == 0x4244 && offsetof(Ts3nCounters, pdSessions) == 0x4254 &&
                       offsetof(Ts3nCounters, pdLines) == 0x427C && offsetof(Ts3nCounters, fmMode) == 0x4280 &&
                       offsetof(Ts3nCounters, fmInval) == 0x4298 && offsetof(Ts3nCounters, fmServedUs) == 0x42C4 &&
-                      sizeof(Ts3nCounters) == 5983 * 4,
+                      sizeof(Ts3nCounters) == 5984 * 4,
                   "counters v99 layout after v98 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     assert(k.version == 912);
@@ -217,7 +217,7 @@ static void TestPlanDeadline() {
     //     exempt even as NoStart, once; nested in an open session it cannot be: a cut there counts pdCutSc
     {
         static_assert(offsetof(Ts3nCounters, pdExemptSc) == 0x52C0 && offsetof(Ts3nCounters, pdCutSc) == 0x52C4 &&
-                          offsetof(Ts3nCounters, pdSpare) == 0x52C8 && sizeof(Ts3nCounters) == 5983 * 4,
+                          offsetof(Ts3nCounters, pdSpare) == 0x52C8 && sizeof(Ts3nCounters) == 5984 * 4,
                       "counters v135 layout after v134 (docs/registry.md)");
         g_icPlanOrig = [](u8* o, DWORD) -> u8* {
             assert(t_pdNoCut && !PdPlanBegin() && !t_pd.open && !g_pdTid);
@@ -271,6 +271,15 @@ static void TestPlanDeadline() {
         assert(SyncIc(0, out, 0x1234, NULL, RFB_FOREIGN, "nojob", NULL) == out && k.kdWouldCut == w0 + 1 && k.kdExemptMaxUs >= 2000);
         mode = 3;  // the ceiling still cuts, loudly
         assert(SyncIc(0, out, 0x1234, NULL, RFB_NOSTART, "nojob", NULL) == out && k.kdCeilCut == 1);
+        // a seen NPC: its own ceiling and counter, not the loud household line
+        const LONG cn0 = k.kdCeilNpc;
+        k.kdNpcCeilUs = 2000000;
+        KdScopeSet(0x1234, 3);
+        assert(KdSyncCeilUs(0x1234) == 2000000 && t_kdNpc && t_kdSeen);
+        assert(SyncIc(0, out, 0x1234, NULL, RFB_NOSTART, "nojob", NULL) == out && k.kdCeilCut == 2 && k.kdCeilNpc == cn0 + 1);
+        KdScopeSet(0x1234, 1);
+        assert(KdSyncCeilUs(0x1234) == 8000000 && !t_kdNpc);
+        k.kdCeilCut = 1, k.kdCeilNpc = cn0;
         mode = 2;
         KdScopeSet(0x1234, 2);
         assert(SyncIc(0, out, 0x1234, NULL, RFB_NOSTART, "nojob", NULL) == out);
@@ -431,6 +440,12 @@ static void TestPlanDeadline() {
         assert(KdJobBegin(&s) == 0);
         k.kdCeilUs = 10000000;
         assert(KdJobBegin(&s) == 10000000 && t_kdExemptUs == 250000);  // the ceiling is the exempt job's deadline
+        k.kdNpcCeilUs = 2000000;
+        s.kdScope = 3;  // a seen NPC: exempt the same, its own ceiling; every other scope keeps the household one
+        assert(KdJobBegin(&s) == 2000000 && t_kdExemptUs == 250000 && t_kdJobScope == 3);
+        s.kdScope = 0;
+        assert(KdJobBegin(&s) == 10000000);
+        s.kdScope = 1;
         k.kdCeilUs = 0;
         s.kdScope = 2;
         assert(KdJobBegin(&s) == 250000 && !t_kdExemptUs);
@@ -455,6 +470,8 @@ static void TestPlanDeadline() {
             AsyncJob pj = {};
             pj.probe = 1;
             assert(KdJobBegin(&f) == 10000000 && t_kdExemptUs == 300000 && KdJobBegin(&pj) == 10000000);
+            f.kdScope = 3, k.kdNpcCeilUs = 2000000;
+            assert(KdJobBegin(&f) == 2000000);
             f.kdScope = pj.kdScope = 2;
             assert(KdJobBegin(&f) == -1 && KdJobBegin(&pj) == -1);
             f.kdScope = 0;
@@ -496,6 +513,17 @@ static void TestPlanDeadline() {
         assert(k.kdCeilCut == 1);
         RfAppend("routefail: x, Plan async No, route 25ABCDEF", rf, sizeof(rf));
         assert(strstr(rf, "cut (KdSeenCeilMs"));
+        e.kdScope = 3, e.kdId = 0x1122334455667788ull;  // the NPC side: its own counters, the job line says "seen npc"
+        const LONG cu0 = k.kdCutUnk, cs0 = k.kdCutSeen, cn1 = k.kdCutNpc, ce0 = k.kdCeilNpc;
+        t_kdKind = 1, t_kdExemptUs = 250000, t_kdJobScope = 3;
+        KdJobEnd(&e, true, 2100000, 0, 0);
+        assert(k.kdCutNpc == cn1 + 1 && k.kdCutUnk == cu0 && k.kdCutSeen == cs0);
+        RfJobNote(&e, true, 2100000, sp, 2000000, 1);
+        assert(k.kdCeilCut == 2 && k.kdCeilNpc == ce0 + 1);
+        RfAppend("routefail: x, Plan async No, route 25ABCDEF", rf, sizeof(rf));
+        assert(strstr(rf, "cut (KdSeenCeilMs") && strstr(rf, "deadline 2000 ms") && strstr(rf, "seen npc"));
+        { int n = 0; for (int i = 0; i < 40; i++) n += KdNpcLineOk(); assert(n <= 30); }
+        t_kdJobScope = 0, k.kdCutNpc = cn1, k.kdCeilNpc = ce0, k.kdNpcCeilUs = 0;
         k.kdCeilCut = 0, k.kdWouldCut = 1, k.kdExemptMaxUs = 300000;
         assert(k.kdWouldCut == 1 && k.kdExemptMaxUs == 300000 && k.kdExempt >= 4);
         k.kdExMode = 0;
