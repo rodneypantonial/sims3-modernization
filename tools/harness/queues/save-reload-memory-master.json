@@ -38,9 +38,8 @@
         ]
       },
       "timeoutMin": 100,
-      "fixesPackage": "game-copy/ts3fixes.package.master0189",
       "iniBase": "game-copy/ts3native.ini.master0189",
-      "pinReason": "master head 0.36.189 pair (asi master0189 e6b48f5aa4e9, ini of that head, ts3fixes built from the same head)"
+      "pinReason": "master head 0.36.189: asi master0189 e6b48f5aa4e9, ini of that head; the ts3fixes package is the master build in build/ (a saveReload job takes no fixesPackage)"
     },
     {
       "id": "bp-save-reload-control",
@@ -73,9 +72,8 @@
         ]
       },
       "timeoutMin": 30,
-      "fixesPackage": "game-copy/ts3fixes.package.master0189",
       "iniBase": "game-copy/ts3native.ini.master0189",
-      "pinReason": "master head 0.36.189 pair (asi master0189 e6b48f5aa4e9, ini of that head, ts3fixes built from the same head)"
+      "pinReason": "master head 0.36.189: asi master0189 e6b48f5aa4e9, ini of that head; the ts3fixes package is the master build in build/ (a saveReload job takes no fixesPackage)"
     },
     {
       "id": "ip-save-reload",
@@ -114,9 +112,8 @@
         ]
       },
       "timeoutMin": 110,
-      "fixesPackage": "game-copy/ts3fixes.package.master0189",
       "iniBase": "game-copy/ts3native.ini.master0189",
-      "pinReason": "master head 0.36.189 pair (asi master0189 e6b48f5aa4e9, ini of that head, ts3fixes built from the same head)"
+      "pinReason": "master head 0.36.189: asi master0189 e6b48f5aa4e9, ini of that head; the ts3fixes package is the master build in build/ (a saveReload job takes no fixesPackage)"
     },
     {
       "id": "ip-save-reload-control",
@@ -149,9 +146,8 @@
         ]
       },
       "timeoutMin": 35,
-      "fixesPackage": "game-copy/ts3fixes.package.master0189",
       "iniBase": "game-copy/ts3native.ini.master0189",
-      "pinReason": "master head 0.36.189 pair (asi master0189 e6b48f5aa4e9, ini of that head, ts3fixes built from the same head)"
+      "pinReason": "master head 0.36.189: asi master0189 e6b48f5aa4e9, ini of that head; the ts3fixes package is the master build in build/ (a saveReload job takes no fixesPackage)"
     },
     {
       "id": "bp-cc-save-reload",
@@ -190,9 +186,8 @@
       },
       "timeoutMin": 80,
       "ccSet": "game-copy/cc-synth/cc-2k-v2",
-      "fixesPackage": "game-copy/ts3fixes.package.master0189",
       "iniBase": "game-copy/ts3native.ini.master0189",
-      "pinReason": "master head 0.36.189 pair (asi master0189 e6b48f5aa4e9, ini of that head, ts3fixes built from the same head)"
+      "pinReason": "master head 0.36.189: asi master0189 e6b48f5aa4e9, ini of that head; the ts3fixes package is the master build in build/ (a saveReload job takes no fixesPackage)"
     }
   ]
 }
