@@ -111,6 +111,8 @@ namespace Ts3Agent
                 if (held) sFgTally[arm, 1]++;
                 if (ghost) sFgTally[arm, 2]++;
                 if (failed) sFgTally[arm, 3]++;
+                // the queue's verdict lines: nothing in the repro calls footprint_ghost_verdict, so each run writes the running total (the last line per arm is the verdict)
+                SwLine("footprint-ghost: verdict arm " + arm + " reps " + sFgTally[arm, 0] + " held " + sFgTally[arm, 1] + " ghosts " + sFgTally[arm, 2] + " plans failed " + sFgTally[arm, 3]);
             }
             SwLine("footprint-ghost: arm " + armS + " " + target + " id 0x" + id.ToString("X16") + " job held " + (held ? 1 : 0) + ", map entry " + (ghost ? 1 : 0)
                 + ", plan " + (failed ? "failed" : "ok") + (before.IndexOf("Failed", StringComparison.Ordinal) >= 0 ? ", already failed before the region" : ""));
