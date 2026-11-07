@@ -24,12 +24,13 @@ namespace Ts3Agent
     //   origin omitted: the first free area nearest the lot centre (FindFootprint). house: a real house round the map, margin
     //   tiles wider on each side: room tool, floor tool, door on the lot +z wall, ceiling lights, auto roof. Smallest real set:
     //   first non-debug catalog entries, no foundation (floors on the ground), no windows.
-    // Order: live: clear, camera, calibrate. Build: level, room, floor, map walls (WallExistsBetween per edge), door. Buy: items,
+    // Order: live: clear, camera. Build: level, wall probe, room, floor, map walls (WallExistsBetween per edge), door. Buy: items,
     //   lights (each checked by lot object, tile, facing). Auto roof. Live: X by Go Here, routing plans. Any miss = r["error"];
     //   r["passed"] true only when everything is there. Poll {result: true} with failOn "error".
-    // Calibration (2026-11-07): floor picks return false in Build mode (0 of 0, live gets 110 on the same camera, cause open), so
-    //   the homography from live mode is reused when Build/Buy keep the same camera; r["calib"] says which one each mode used.
-    //   Whether the native tools land anything then is exactly what the wall check proves [inferred until the first run].
+    // Pixels (2026-11-07): World.GetScreenSpacePos, the game's own projection, for any point and in every mode. Floor picks cannot
+    //   do this: they hit only tiles with a floor (0xAFF7D0 with its allow flags 0), so an empty lot gives no pick at all, and they
+    //   return false in Build mode on floored lots too. They run once per mode as a second opinion only; r["calib"] shows both.
+    //   The wall probe is the first drag: r["wall_probe"] says whether a forwarded wall drag lands, whatever follows.
     public static partial class Handlers
     {
         static void RegisterLayout()
@@ -47,8 +48,6 @@ namespace Ts3Agent
             public Dictionary<char, BuildBuyProduct> prods = new Dictionary<char, BuildBuyProduct>();
             public Vector3 c00, ex, ez, camPos, camTarget;
             public double plane;
-            public double[] liveH;
-            public Dictionary<string, object> liveInfo;
             public uint dwell = 10;
         }
 
@@ -242,12 +241,12 @@ namespace Ts3Agent
 
         static LotLocation LayLoc(Lay l, int[] t) { return new LotLocation(t[0], t[1], (sbyte)l.level, 0); }
 
-        // window pixel of a world point: the calibrated plane's homography, off-plane points along the camera ray (Px)
-        static double[] LayPx(Lay l, Vector3 p)
+        // window pixel of a world point. 0x7CF430: (ndc.x + 1) * w / 2, (1 - ndc.y) * h / 2 of the view size [verified static]
+        static double[] LayPx(Vector3 p)
         {
-            Vector3 cam = CameraController.GetPosition();
-            double t = (cam.y - l.plane) / (cam.y - p.y);
-            return ScreenFit.Project(sHomography, cam.x + (p.x - cam.x) * t, cam.z + (p.z - cam.z) * t);
+            Vector2 sp;
+            if (!World.GetScreenSpacePos(p, out sp)) throw new McpException("no screen position for " + p + ": behind the camera?");
+            return new double[] { sp.x, sp.y };
         }
 
         static double[] LayOnScreen(double[] px)
@@ -283,55 +282,59 @@ namespace Ts3Agent
             return off;
         }
 
-        static void LayCalibLive(Lay l, Dictionary<string, object> r)
+        // where the camera is and what the two projections say, so a miss can be told from a bad view
+        static void LayView(Lay l, string mode, double off, Dictionary<string, object> r)
         {
-            double size = Math.Max(l.hx1 - l.hx0, l.hz1 - l.hz0);
-            float up = (float)Math.Max(12, size * 1.3 + 6);
+            Vector3 cam = CameraController.GetPosition(), target = CameraController.GetTarget();
+            Rect area = UIManager.GetMainWindow().Area;
             Vector3 centre = LayAt(l, (l.hx0 + l.hx1) / 2.0, (l.hz0 + l.hz1) / 2.0);
-            LayCamera(new Vector3(centre.x - l.ez.x * up * 0.65f, centre.y + up, centre.z - l.ez.z * up * 0.65f), centre);
-            // whatever camera the game settled on is the one Build and Buy must match
-            l.camPos = CameraController.GetPosition();
-            l.camTarget = CameraController.GetTarget();
-            Dictionary<string, object> info;
-            try { info = CalibrateAt(l.plane); }
-            catch (McpException e) { throw new McpException("live calibration failed before any change: " + e.Message); }
-            l.liveH = sHomography;
-            l.liveInfo = info;
-            ((Dictionary<string, object>)r["calib"])["live"] = info;
-            // the game's own projection, a second opinion for the first run (no script caller, units [inferred] window pixels)
-            Vector2 sp;
-            Vector3 c = LayAt(l, l.hx0, l.hz0);
-            if (World.GetScreenSpacePos(c, out sp))
-            {
-                double[] px = ScreenFit.Project(sHomography, c.x, c.z);
-                r["screen_check"] = new double[] { Math.Round(sp.x, 1), Math.Round(sp.y, 1), Math.Round(px[0], 1), Math.Round(px[1], 1) };
-            }
-        }
-
-        // after a mode change: back on the live camera, then floor picks, else the live fit
-        static void LayCalibMode(Lay l, string mode, Dictionary<string, object> r)
-        {
-            double off = LayCamera(l.camPos, l.camTarget);
+            double[] px = LayPx(centre);
             Dictionary<string, object> c = Util.Obj();
+            c["camera"] = Pos(cam);
+            c["target"] = Pos(target);
             c["camera_off_m"] = Math.Round(off, 3);
+            c["window"] = (int)area.Width + "x" + (int)area.Height;
+            c["centre_px"] = new double[] { Math.Round(px[0], 1), Math.Round(px[1], 1) };
             ((Dictionary<string, object>)r["calib"])[mode] = c;
+            string picks;
             try
             {
                 CalibrateAt(l.plane);
-                c["source"] = "picks";
-                c["fit"] = sCalibInfo;
-                return;
+                c["picks"] = sCalibInfo;
+                double[] fit = ScreenFit.Project(sHomography, centre.x, centre.z);
+                c["pick_centre_px"] = new double[] { Math.Round(fit[0], 1), Math.Round(fit[1], 1) };
+                picks = "fit " + Math.Round(fit[0], 1) + "," + Math.Round(fit[1], 1);
             }
-            catch (McpException e) { c["picks_error"] = e.Message; }
-            if (off > 0.1)
-                throw new McpException(mode + " mode: floor picks fail and the camera stayed " + Math.Round(off, 2) + " m off the live one: no projection, " + c["picks_error"]);
-            sHomography = l.liveH;
-            sCalibPlane = l.plane;
-            sCalibInfo = l.liveInfo;
-            c["source"] = "live";
+            catch (McpException e) { c["picks_error"] = picks = e.Message; }
+            DiagLine("stove-wall: layout view " + mode + " camera " + cam + " target " + target + " off " + Math.Round(off, 2)
+                + " window " + c["window"] + " centre " + Math.Round(px[0], 1) + "," + Math.Round(px[1], 1) + " picks: " + picks);
         }
 
         // ---------------------------------------------------------------- steps
+
+        // the single question first: one plain drag along the map's first run (a wall the plan wants anyway), counted by WallExistsBetween
+        static void LayWallProbe(Lay l, ResourceKey wall, Dictionary<string, object> r)
+        {
+            LayPhase(r, "wall probe");
+            Tool(0u, wall, -1);
+            UserToolUtils.SetUserToolMode(0u);
+            int[] run = l.plan.Runs[0];
+            int[] a = LayV(l, run[0], run[1]), b = LayV(l, run[2], run[3]);
+            double[] p0 = LayOnScreen(LayPx(LayAt(l, a[0], a[1]))), p1 = LayOnScreen(LayPx(LayAt(l, b[0], b[1])));
+            Drag(p0, p1, l.dwell);
+            Ticks(30);
+            List<object> missing = new List<object>();
+            foreach (int[] e in l.plan.Edges) EdgeThere(l, e, missing);
+            int landed = l.plan.Edges.Count - missing.Count;
+            Dictionary<string, object> w = Util.Obj();
+            w["from_px"] = new double[] { Math.Round(p0[0]), Math.Round(p0[1]) };
+            w["to_px"] = new double[] { Math.Round(p1[0]), Math.Round(p1[1]) };
+            w["edges_landed"] = landed;
+            w["edges_in_map"] = l.plan.Edges.Count;
+            r["wall_probe"] = w;
+            DiagLine("stove-wall: layout wall probe " + landed + " of " + l.plan.Edges.Count + " edges, drag " + p0[0] + "," + p0[1] + " to " + p1[0] + "," + p1[1]);
+            if (landed == 0) throw new McpException("wall probe: a wall drag from pixel " + Math.Round(p0[0]) + "," + Math.Round(p0[1]) + " to " + Math.Round(p1[0]) + "," + Math.Round(p1[1]) + " built nothing");
+        }
 
         static bool EdgeThere(Lay l, int[] e, List<object> missing)
         {
@@ -344,7 +347,7 @@ namespace Ts3Agent
 
         static void LayDrag(Lay l, Vector3 p0, Vector3 p1, uint mods)
         {
-            Drag(LayOnScreen(LayPx(l, p0)), LayOnScreen(LayPx(l, p1)), l.dwell, mods);
+            Drag(LayOnScreen(LayPx(p0)), LayOnScreen(LayPx(p1)), l.dwell, mods);
         }
 
         static void LayClear(Lay l, Dictionary<string, object> r)
@@ -417,7 +420,7 @@ namespace Ts3Agent
             // the +z wall faces the camera; the face just inside it, 1 m up (no PickWall: it shares the floor pick's unproject step)
             Vector3 p0 = LayAt(l, l.hx0 + (l.hx1 - l.hx0) / 2 + 0.5, l.hz1 - 0.05);
             p0.y += 1f;
-            double[] px = LayOnScreen(LayPx(l, p0));
+            double[] px = LayOnScreen(LayPx(p0));
             Click(px, l.dwell);
             GameObject got = LayNew(l, before);
             Tool(4u, new ResourceKey(0uL, 0u, 0u), -1);
@@ -449,9 +452,9 @@ namespace Ts3Agent
             UIManager.GetSceneWindow().StartForwardingEventsToUserTools();
             Ticks(l.dwell);
             Vector3 at = LayAt(l, tile[0] + 0.5, tile[1] + 0.5);
-            double[] px = LayOnScreen(LayPx(l, at));
+            double[] px = LayOnScreen(LayPx(at));
             if (dir == null) Click(px, l.dwell);
-            else Drag(px, LayOnScreen(LayPx(l, Plus(at, dir.Value, 1.5f))), l.dwell);
+            else Drag(px, LayOnScreen(LayPx(Plus(at, dir.Value, 1.5f))), l.dwell);
             Ticks(l.dwell);
             GameObject got = LayNew(l, before);
             UserToolUtils.UserToolGeneric(4u, new ResourceKey(0uL, 0u, 0u));
@@ -553,8 +556,15 @@ namespace Ts3Agent
         static void LayRun(Lay l, Dictionary<string, object> r)
         {
             if (l.clear) { LayPhase(r, "clear"); LayClear(l, r); }
-            LayPhase(r, "calibrate");
-            LayCalibLive(l, r);
+            LayPhase(r, "camera");
+            double size = Math.Max(l.hx1 - l.hx0, l.hz1 - l.hz0);
+            float up = (float)Math.Max(12, size * 1.3 + 6);
+            Vector3 centre = LayAt(l, (l.hx0 + l.hx1) / 2.0, (l.hz0 + l.hz1) / 2.0);
+            double off = LayCamera(new Vector3(centre.x - l.ez.x * up * 0.65f, centre.y + up, centre.z - l.ez.z * up * 0.65f), centre);
+            // whatever camera the game settled on is the one Build and Buy go back to
+            l.camPos = CameraController.GetPosition();
+            l.camTarget = CameraController.GetTarget();
+            LayView(l, "live", off, r);
 
             LayPhase(r, "build mode");
             GameStates.TransitionToBuildMode(l.lot, null);
@@ -562,11 +572,12 @@ namespace Ts3Agent
             Ticks(30);
             l.lot.SetDisplayLevel(l.level);
             Ticks(15);
-            LayCalibMode(l, "build", r);
+            LayView(l, "build", LayCamera(l.camPos, l.camTarget), r);
 
             List<object> w = UserToolUtils.GetProductList(UserToolUtils.BuildBuyProductType.Wall);
             BuildBuyProduct wall = w != null && w.Count > 0 ? w[0] as BuildBuyProduct : null;
             if (wall == null) throw new McpException("no wall product");
+            LayWallProbe(l, wall.ProductResourceKey, r);
             if (l.house) LayHouseShell(l, wall.ProductResourceKey, r);
 
             LayPhase(r, "walls");
@@ -583,7 +594,7 @@ namespace Ts3Agent
             r["edges_expected"] = l.plan.Edges.Count;
             r["edges_missing"] = missing;
             if (missing.Count > 0)
-                throw new McpException("wall tool: " + missing.Count + " of " + l.plan.Edges.Count + " edges missing (source " + ((Dictionary<string, object>)((Dictionary<string, object>)r["calib"])["build"])["source"] + "): " + string.Join(" ", missing.ConvertAll<string>(delegate(object x) { return x.ToString(); }).ToArray()));
+                throw new McpException("wall tool: " + missing.Count + " of " + l.plan.Edges.Count + " edges missing: " + string.Join(" ", missing.ConvertAll<string>(delegate(object x) { return x.ToString(); }).ToArray()));
 
             if (l.house) LayDoor(l, r);
             Tool(4u, new ResourceKey(0uL, 0u, 0u), -1);
@@ -594,7 +605,7 @@ namespace Ts3Agent
                 GameStates.TransitionToBuyMode(l.lot, null);
                 if (!WaitReady(BuyUp, 3000)) throw new McpException("buy mode did not open (state " + SubState() + ")");
                 Ticks(30);
-                LayCalibMode(l, "buy", r);
+                LayView(l, "buy", LayCamera(l.camPos, l.camTarget), r);
                 LayItems(l, r);
             }
             if (l.house)
