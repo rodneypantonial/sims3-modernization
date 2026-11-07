@@ -125,7 +125,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenFallbackLeave value="True" />
     <kUnseenFallbackTrip value="False" />
     <kUnseenFallbackTripHold value="False" />
-    <kGoalHouseholdExempt value="False" />
+    <kGoalHouseholdExempt value="True" />
     <kUnseenFallbackLoopDetect value="True" />
     <kUnseenFallbackLoopBreak value="False" />
     <kUnseenFallbackFinish value="False" />
