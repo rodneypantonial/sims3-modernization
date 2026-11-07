@@ -219,8 +219,8 @@ stove_oven_takeout,StoveOvenHandlers,Live,the Sim walks off and the player click
 stove_oven_clear,StoveOvenHandlers,Live,the Sim serves or the player deletes the dish and the food (removed by cheat),cheat,after stove_wall_cook,handler,live
 stove_cancel_run,StoveCancelHandlers,Live,"the player cuts a bake or a fridge snack short: cancel, Go Here, a new order, a second Sim, save; Sims placed, reset and exit reason by cheat",cheat,after stove_oven_setup,handler,live
 stove_cancel_status,StoveCancelHandlers,Any,none (reads how far the pass got),harness,after stove_cancel_run,handler,none
-stove_repeat_setup,StoveRepeatHandlers,Live,"Buy Mode: more counters, a dishwasher, a sink, a food processor (placed by the agent)",cheat,after stove_wall_setup,handler,live
-stove_repeat_run,StoveRepeatHandlers,Live,"the player orders meals from the stove and fridge menus, clicks the plate, cancels, Go Here; needs and clock set between orders",cheat,after stove_repeat_setup; selected household Sim; user-directed,handler,live
+stove_repeat_setup,StoveRepeatHandlers,Live,"Buy Mode: fridge, counters, a dishwasher, a sink, a food processor (placed by the agent)",cheat,after stove_wall_place,handler,live
+stove_repeat_run,StoveRepeatHandlers,Live,"the player orders meals from the stove and fridge menus, clicks the plate, cancels, Go Here; needs and clock set between orders; two NPCs placed and ordered to walk",cheat,after stove_repeat_setup; selected household Sim; user-directed,handler,live
 stove_repeat_status,StoveRepeatHandlers,Any,none (reads how far the run got),harness,after stove_repeat_run,handler,none
 clock_hour,StoveWallHandlers,Live,none (the sim clock is advanced to an hour for a daylight GIF),cheat,live mode,handler,live
 build_layout,LayoutHandlers,Live;Build;Buy,"a player building: walls, floor, door and roof in Build mode, objects in Buy mode, Go Here for the Sim",natural,"starts in live mode on the active home lot; polled with result; enough funds; sells objects only inside the area",handler,none

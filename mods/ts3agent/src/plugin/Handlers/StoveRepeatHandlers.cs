@@ -30,14 +30,19 @@ namespace Ts3Agent
     // On the first failure: no more orders, the world stays, plans and a census at +5, +30, +120 s. No failure proves nothing: the end line says so.
     // Needs are set to full, hunger to the middle so the Sim eats, before each order, and the clock back to dinner when it leaves it (cheats, the only ones after setup).
     // Lines "stove-repeat:" and "stove-wall:", all with the savecleanup: prefix.
-    //   stove_repeat_setup {counter_tiles: [x, z, x, z, ..], dishwasher_tile, sink_tile, sink_face}: the rest of the run (facing as the fridge), a sink, a food processor on the last counter.
+    // Two NPCs walk in the west room for the whole run, a new Go Here to a far lot and back each second: the RE verdict (DeferFootprint2 + DestroyParkDx) needs a route job running when a region goes.
+    // The state line's "dead" counts regions while nobody uses stove or fridge.
+    //   stove_repeat_setup {}: the Sim on X. The run from the stove's own position and facing, 3 tiles each way along the wall: fridge, 2 counters, stove, counter, dishwasher, counter
+    //     (a run 2026-11-07 by tile numbers put a counter between stove and slot); a sink across a lane 2 tiles wide, a food processor on the last counter.
+    //     Then every slot is planned from X: a failed plan is an error, "layout blocks the slot", and stops the job before the first order.
     //   stove_repeat_run {cycles?: 50, mix?: 50}: starts the run in its own task, full bakes, then mix orders. stove_repeat_status {}: {done, cycle, failed}. Poll with until.
     public static partial class Handlers
     {
         static readonly string[] kSrMix = { "stove cancel-start", "fridge snack", "stove cancel-use", "fridge meal", "stove stove", "fridge cancel-start", "fridge cancel-use" };
         const int kSrWallEvery = 4, kSrUseMs = 300000, kSrBackMs = 120000, kSrCheckMs = 30000, kSrCancelMs = 1500, kSrIdleMs = 3000;
         static bool sSrDone = true;
-        static int sSrCycle, sSrPlans, sSrSimBlocked, sSrFull;
+        static int sSrCycle, sSrPlans, sSrSimBlocked, sSrFull, sSrWalkOrders;
+        static bool sSrWalk;
         static double sSrReach, sSrRan;
         static readonly List<string> sSrSteps = new List<string>();
         static string sSrFailed = "", sSrWhy = "", sSrFirstPlan, sSrNoPath;
@@ -55,19 +60,35 @@ namespace Ts3Agent
         static object StoveRepeatSetup(Args a)
         {
             RequireLive();
-            if (sSwFridge == null) throw new McpException("stove_wall_setup first");
-            Lot lot = HomeLot();
+            if (sSwStove == null) throw new McpException("stove_wall_setup first");
+            Sim s = Util.ActiveSim();
             Dictionary<string, object> r = Util.Obj();
-            List<object> tiles = a.List("counter_tiles");
-            GameObject last = null;
-            for (int i = 0; i + 1 < tiles.Count; i += 2)
-                last = SwCreate("counter", typeof(GameCounter), SwTile(lot, tiles.GetRange(i, 2), 0), sSwFridge.ForwardVector, r, "counter", kSwCounterObjd);
-            SwCreate("dishwasher", typeof(Dishwasher), SwTile(lot, a.List("dishwasher_tile"), 0), sSwFridge.ForwardVector, r, "dishwasher");
-            Vector3 pos = SwTile(lot, a.List("sink_tile"), 0), front = SwTile(lot, a.List("sink_face"), 0) - pos;
-            SwCreate("sink", typeof(Sink), pos, front.Normalize(), r, "sink");
-            GameObject proc = SwCreate("food processor", typeof(FoodProcessor), last.Position, sSwFridge.ForwardVector, r, "processor");
+            Vector3 at = sSwStove.Position, fwd = sSwStove.ForwardVector, side = new Vector3(-fwd.z, 0f, fwd.x);
+            sSwFridge = SwCreate("fridge", typeof(Fridge), at - side * 3f, fwd, r, "fridge") as Fridge;
+            List<GameObject> run = new List<GameObject>();
+            run.Add(sSwStove);
+            run.Add(sSwFridge);
+            foreach (int k in new int[] { -2, -1, 1, 3 })
+                run.Add(SwCreate("counter", typeof(GameCounter), at + side * k, fwd, r, "counter", kSwCounterObjd));
+            GameObject last = run[run.Count - 1];
+            run.Add(SwCreate("dishwasher", typeof(Dishwasher), at + side * 2f, fwd, r, "dishwasher"));
+            run.Add(SwCreate("sink", typeof(Sink), at + fwd * 3f + side * 3f, fwd * -1f, r, "sink"));
+            GameObject proc = SwCreate("food processor", typeof(FoodProcessor), last.Position, fwd, r, "processor");
             proc.ParentToSlot(last, Slot.ContainmentSlot_0);
             SwLine("stove-repeat: setup counter " + r["counter"] + ", dishwasher " + r["dishwasher"] + ", sink " + r["sink"] + ", processor " + r["processor"]);
+            string blocked = "";
+            foreach (GameObject o in run)
+            {
+                Route route = s.CreateRoute();
+                bool counter = o is GameCounter;
+                if (counter) route.PlanToPoint(o.Position + fwd * 1f); else route.PlanToSlot(o, Slot.RoutingSlot_0);
+                RoutePlanResult p = route.PlanResult;
+                string line = o.GetType().Name + (counter ? " front " : " slot ") + p.mType + ", path " + p.mDistanceTotal.ToString("0.0", CultureInfo.InvariantCulture) + " m, candidates " + p.mNumCandidatePointsGenerated + "/" + p.mNumAcceptedPoints + "/" + p.mNumRejectedPoints + ", blocker " + p.mBlockerType + SwWho(p.mBlockerObjectId);
+                SwLine("stove-repeat: from X to " + line);
+                if (p.mType.ToString().IndexOf("Failed", StringComparison.Ordinal) >= 0) blocked += line + "; ";
+            }
+            if (blocked.Length > 0) throw new McpException("layout blocks the slot: " + blocked);
+            SwLine("stove-repeat: layout ok");
             return r;
         }
 
@@ -83,7 +104,7 @@ namespace Ts3Agent
             {
                 try { SrPass(cycles, mix); }
                 catch (Exception e) { sSrFailed = "error"; SwLine("stove-repeat: end, error at cycle " + sSrCycle + ": " + DescribeError(e)); }
-                finally { sScQuiet = false; sSrDone = true; RoutingComponent.sPostPlanProfileCallback = null; }
+                finally { sScQuiet = false; sSrDone = true; sSrWalk = false; RoutingComponent.sPostPlanProfileCallback = null; }
             });
             Dictionary<string, object> r = Util.Obj();
             r["started"] = true;
@@ -105,6 +126,7 @@ namespace Ts3Agent
             sSrSim = s;
             sSrFull = 0;
             RoutingComponent.sPostPlanProfileCallback = SrPlanned;
+            SrWalkers(s);
             SwLine("stove-repeat: start, " + cycles + " bakes then " + mix + " mix orders, " + s.FullName + " at " + V3(s.Position));
             for (int i = 0; i < cycles + mix; i++)
             {
@@ -118,6 +140,7 @@ namespace Ts3Agent
                 string why = SrCycle(s, label, stove, kind);
                 if (why == null) continue;
                 sSrFailed = label + ": " + why;
+                sSrWalk = false;  // no more orders, the NPCs' too
                 SwLine("stove-repeat: FIRST FAILURE " + sSrFailed + ", at " + V3(s.Position) + ", doing " + ScName(s) + ", full bakes before it " + sSrFull);
                 int t0 = System.Environment.TickCount;
                 foreach (int at in new int[] { 5, 30, 120 })
@@ -129,6 +152,47 @@ namespace Ts3Agent
                 return;
             }
             SwLine("stove-repeat: end, no failure in " + (cycles + mix) + " orders, full bakes " + sSrFull + " (not proof), " + sSrSimBlocked + " no-path plans with a Sim as blocker");
+        }
+
+        // NPCs only, placed by cheat: a long plan each second keeps a route job in flight when a bake's region goes. Nobody of the household walks here
+        static void SrWalkers(Sim s)
+        {
+            Lot home = sSwStove.LotCurrent, far = null;
+            float best = 0f;
+            foreach (Lot o in LotManager.AllLots)
+            {
+                if (o == home || o.IsWorldLot) continue;
+                float d = (o.Position - home.Position).Length();
+                if (d > best) { best = d; far = o; }
+            }
+            Vector3 park = sSwSpot - sSwStove.ForwardVector * 1f, goal = far != null ? far.EntryPoint() : home.EntryPoint();
+            List<Sim> walkers = new List<Sim>();
+            foreach (Sim o in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                if (walkers.Count == 2) break;
+                if (o.Household == s.Household || o.IsSelectable || !o.IsHuman || !o.SimDescription.TeenOrAbove || o.InteractionQueue == null) continue;
+                walkers.Add(o);
+                o.InteractionQueue.CancelAllInteractions();
+                o.SetPosition(park);
+                o.GreetSimOnLot(home);
+            }
+            SwLine("stove-repeat: walkers " + walkers.Count + " NPCs, far goal " + V3(goal) + ", " + best.ToString("0", CultureInfo.InvariantCulture) + " m");
+            sSrWalk = walkers.Count > 0;
+            sSrWalkOrders = 0;
+            RunAsync("stove repeat walkers", delegate
+            {
+                for (int i = 0; sSrWalk; i++)
+                {
+                    foreach (Sim o in walkers)
+                    {
+                        if (o.HasBeenDestroyed || o.InteractionQueue == null) continue;
+                        o.InteractionQueue.CancelAllInteractions();
+                        ScGoHere(o, i % 2 == 0 ? goal : park);
+                        sSrWalkOrders++;
+                    }
+                    Ticks(30);
+                }
+            });
         }
 
         // EA's post-plan hook, on the sim thread inside the plan: nothing may throw out of it
@@ -387,7 +451,8 @@ namespace Ts3Agent
             int world;
             List<GameObject> live = ScLive(out world);
             Lot lot = sSwStove.LotCurrent;
-            return "stove-repeat: " + label + " state regions " + live.Count + ", world " + world + ", users stove " + sSwStove.ActorsUsingMe.Count + " fridge " + sSwFridge.ActorsUsingMe.Count + ", fridge line " + sSwFridge.Line.MemberCount()
+            int users = sSwStove.ActorsUsingMe.Count + sSwFridge.ActorsUsingMe.Count;
+            return "stove-repeat: " + label + " state regions " + live.Count + ", dead " + (users == 0 ? live.Count : 0) + ", world " + world + ", walker orders " + sSrWalkOrders + ", users stove " + sSwStove.ActorsUsingMe.Count + " fridge " + sSwFridge.ActorsUsingMe.Count + ", fridge line " + sSwFridge.Line.MemberCount()
                 + ", stove dirty " + sSwStove.Cleanable.NeedsToBeCleaned + ", cooking " + sSwStove.IsCookingSomething() + ", usable counter " + Food.LotHasUsableCounter(lot) + ", sim-blocked " + sSrSimBlocked + ", left " + SrLeft(lot);
         }
 
