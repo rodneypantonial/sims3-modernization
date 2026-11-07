@@ -30,6 +30,7 @@ Every fix and every bug gets a repro: a saved situation plus agent steps that tr
 - `node tools/harness/stuck-scan.ts` runs alongside and drafts a repro entry for every other stuck Sim it sees (`probe-out/repro-candidates.json`).
 - A run that ends with stuck Sims saves `Repro-<tag>-<HHMM>` (`repro-save.ts`). Saves keep positions, not interactions, so problems tied to a place come back on load.
 - No waiting for a problem to happen: add a trigger action to the agent instead.
+- Repro GIF: queue job key `recordGif: { everySec: 2, label?: "<regex>" }` (correctness-only profile jobs; refused on timing jobs) takes a probe `screenshot` every N s during the job; `tools/harness/repro-gif.ts <frames dir> <out.gif>` stitches a ~480 px, 8-15 s GIF under `probe-out/queue/` (never committed). Fail-soft; skill `ts3-repro-gif`.
 
 Quick checks of a trip shortcut: `node tools/harness/verify-shortcut.ts --name rabbithole,visit [--tries 20] [--minutes 5]`.
 
