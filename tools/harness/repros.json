@@ -26792,7 +26792,6 @@
         {
           "cmd": "camera_to_tagged",
           "setup": false,
-          "optional": true,
           "args": {
             "sim": "picked:1",
             "height": 12,
@@ -26805,7 +26804,6 @@
         {
           "cmd": "sim_route_to",
           "setup": false,
-          "optional": true,
           "args": {
             "sim": "picked:1",
             "to": "far"
@@ -26890,7 +26888,6 @@
         {
           "cmd": "sim_route_to",
           "setup": false,
-          "optional": true,
           "args": {
             "sim": "picked:1",
             "to": "far"
@@ -26974,7 +26971,6 @@
         {
           "cmd": "sim_route_to",
           "setup": false,
-          "optional": true,
           "args": {
             "sim": "picked:1",
             "to": "home"
