@@ -374,6 +374,7 @@ static u8 UtViewerMsg(DWORD lo, DWORD hi) {
         if ((DWORD)g_utHeldIn.n != lo) { k.utViewerBad++; return 0; }
         g_utHeld = g_utHeldIn;
         g_utHeld.at = GetTickCount() ? GetTickCount() : 1;
+        k.kdAaHeldPush++, k.kdAaHeldRows = g_utHeld.n;
         return 1;
     }
     if ((code >= 6 && code <= 11) || (code >= 16 && code <= 18) || code == 24) {

@@ -384,9 +384,9 @@ static void KdLogCounters() {
         n += w;
     }
     Log("route kind deadlines: mode %ld; jobs/cut/>=300 ms by kind: %s; late max %ld ms, cut ok %ld; backoff doubled %ld uncut %ld; "
-        "after a cut ok %ld fail %ld (uncut ok %ld), stuck checks %ld; stuck-check last round exempt %ld; seen exempt mode %ld plans %ld would cut %ld max %ld ms ceiling cuts %ld, scope answers %ld, repeats planned %ld, anim held %ld; cuts by scope unknown %ld seen %ld unseen %ld",
+        "after a cut ok %ld fail %ld (uncut ok %ld), stuck checks %ld; stuck-check last round exempt %ld; seen exempt mode %ld plans %ld would cut %ld max %ld ms ceiling cuts %ld, scope answers %ld, repeats planned %ld, anim held %ld (pose calls in %ld seen %ld parented %ld no class %ld, tables %ld rows %ld); cuts by scope unknown %ld seen %ld unseen %ld",
         c.kdMode, b, c.kdLateMaxUs / 1000, c.kdCutOk, c.kdBackoff[0], c.kdBackoff[1], c.kdAfterOk, c.kdAfterFail, c.kdUncutOk,
-        c.kdAfterStuckCheck, c.kdExemptSc, c.kdExMode, c.kdExempt, c.kdWouldCut, c.kdExemptMaxUs / 1000, c.kdCeilCut, c.kdScopeN, c.kdRdHeld, c.kdAaHeld, c.kdCutUnk, c.kdCutSeen, c.kdCutUnseen);
+        c.kdAfterStuckCheck, c.kdExemptSc, c.kdExMode, c.kdExempt, c.kdWouldCut, c.kdExemptMaxUs / 1000, c.kdCeilCut, c.kdScopeN, c.kdRdHeld, c.kdAaHeld, c.kdAaHeldIn, c.kdAaHeldSeen, c.kdAaHeldPar, c.kdAaHeldNoClass, c.kdAaHeldPush, c.kdAaHeldRows, c.kdCutUnk, c.kdCutSeen, c.kdCutUnseen);
 }
 
 static void ReadPlanDeadline(const wchar_t* ini) {

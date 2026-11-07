@@ -26830,7 +26830,7 @@
     "bug": "docs/249 row 7: [UnseenAnim] can sum pose passes for a household Sim over 80 m from every viewer table entry",
     "fix": "ts3fixes PushHeld sends the household first, unseenanim.cpp holds a held Sim",
     "save": "Baseline-SV-Spring",
-    "note": "First run 2026-11-07: kdAaHeld stayed 0 with the camera at home (the household Sims at home were in view; the class is frustum + 80 m camera reach, unseen.cpp UnClassify). Now the camera goes to the far lot first (agent camera step, no window focus), so the household Sims at home are over 600 m from it and their idle pose passes class unseen.",
+    "note": "First run 2026-11-07: kdAaHeld stayed 0 with the camera at home (the household Sims at home were in view; the class is frustum + 80 m camera reach, unseen.cpp UnClassify). Now the camera goes to the far lot first (agent camera step, no window focus), so the household Sims at home are over 600 m from it and their idle pose passes class unseen. Second run: kdAaHeld and kdAaHeldSeen both 0 because the held table was empty (viewer codes 12-15 refused without [UnseenThrottle]), fixed in the build; kdAaHeldPush shows the table arrived, kdAaHeldIn = pose calls of held Sims.",
     "steps": [],
     "expect": "no crash; kdAaHeld >= 1",
     "loop": {

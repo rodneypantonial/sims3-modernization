@@ -60,10 +60,10 @@
     {
       "id": "household-unseenanim-hold",
       "note": "docs/249 row 7: [UnseenAnim] can sum pose passes for a household Sim over 80 m from every viewer table entry",
-      "asi": "game-copy/ts3native.asi.household2",
+      "asi": "game-copy/ts3native.asi.household3",
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
-      "nativeRequire": "kdAaHeld>=1,watchdogs<=0",
+      "nativeRequire": "kdAaHeldPush>=1,kdAaHeldIn>=1,kdAaHeld>=1,watchdogs<=0",
       "logRequire": {
         "ts3native 0.36.184": 1
       },
