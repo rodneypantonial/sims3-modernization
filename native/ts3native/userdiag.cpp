@@ -653,6 +653,7 @@ static void UdWorldLoad() {  // sim thread, from the ts3fixes "world:" line
 // Ops 3-5 memdiag.cpp; op 6 and "played: " lines played.cpp (docs/14 section 8.6); op 7 compaction.cpp (docs/204); op 8 [AutShadow] Unseen.
 // docs/247 §11.1: test-only hitch-cause lines (HitchCause.cs, 120 a minute at most) lost to the shared 400: ufplan: and play: use those up.
 static const LONG kUdHitchLines = 6000;
+static const LONG kUdUfPlanLines = 30000;  // ufplan: disk guard (~3 MB); ts3fixes sends at most 120 a minute (UnseenFallback.cs)
 static bool UdHitchLine(const char* s) {
     return !strncmp(s, "boatreplan:", 11) || !strncmp(s, "owreset:", 8) || !strncmp(s, "alarmtime:", 10) || !strncmp(s, "lotpass:", 8);
 }
@@ -708,6 +709,13 @@ static u8 UdTextMsg(DWORD lo, DWORD hi) {
                 char job[320];
                 RfAppend(g_udTxt, job, sizeof(job));
                 if (s_rfLines++ < 50000) Log("ts3fixes: %s%s", g_udTxt, job);
+                g_udTxtN = 0;
+                return 1;
+            }
+            if (!strncmp(g_udTxt, "ufplan:", 7)) {  // long plans per arm and scope: own cap (ts3fixes rate-caps them), arm + wall stamp appended
+                static LONG s_ufLines;
+                if (s_ufLines++ < kUdUfPlanLines) Log("ts3fixes: %s, arm %s, at %lu ms", g_udTxt, AbArmTag(), GetTickCount());
+                else if (s_ufLines == kUdUfPlanLines + 1) Log("ts3fixes: ufplan: lines capped at %ld", kUdUfPlanLines);
                 g_udTxtN = 0;
                 return 1;
             }

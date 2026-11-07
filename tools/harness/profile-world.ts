@@ -189,7 +189,11 @@ const fixesSet: Record<string, boolean> = { ...Object.fromEntries(fixesOff.map(n
 const fixesNames = Object.keys(fixesSet);
 const fixesPrev: Record<string, boolean> = {};
 let fixesRestored = !fixesNames.length;
-const restoreFixes = async () => { if (fixesRestored) return; fixesRestored = true; await ag('patches', fixesPrev); };
+const restoreFixes = async () => {
+  if (fixesRestored) return; fixesRestored = true;
+  await get('nativeexport?name=ts3native_ab_arm&value=0', 3000).catch(() => {});  // a reused session must not keep the last arm tag
+  await ag('patches', fixesPrev);
+};
 if (fixesNames.length) {
   const both = abFixesClash(values.ab ? values.ab.split(',') : [], fixesOn, fixesOff);
   if (both.length) throw new Error(`--fixes-off / --fixes-on / --ab name ${both.join(',')} twice`);
@@ -466,6 +470,8 @@ const toggler = (async () => {
       console.log(`${stamp()} FAIL: --ab slice ${i} read-back: native_set: ${bad.join('; ')}`);
       await restoreFixes(); process.exit(1);
     }
+    // ts3native tags its ufplan: and 'route async: long job' lines with this arm (1 off, 2 on, 3 warm-up); an older asi has no export
+    await get(`nativeexport?name=ts3native_ab_arm&value=${i === 0 ? 3 : on ? 2 : 1}`).catch(() => {});
     slices.push({ from: (Date.now() - t0) / 1000, on, ...(i === 0 && { warmup: true }) });
     console.log(`${stamp()} ${abNames.join(',')} ${on ? 'on' : 'off'} (read back)`);
   }
@@ -574,7 +580,10 @@ const reproRun = (async () => {
   writeFileSync(`${pre}-ab-native.jsonl`, '');
   const loopSnap = () => get('native').then(c => appendFileSync(`${pre}-ab-native.jsonl`, JSON.stringify({ i: slices.length, s: (Date.now() - t0) / 1000, c }) + '\n')).catch(() => {});
   await loopSnap(); slices.push({ from: (Date.now() - t0) / 1000, on: false, warmup: true } as typeof slices[number]);
-  const onArm = async (arm: string) => { await loopSnap(); slices.push({ from: (Date.now() - t0) / 1000, on: arm === 'on' }); };
+  const onArm = async (arm: string) => {
+    await loopSnap(); slices.push({ from: (Date.now() - t0) / 1000, on: arm === 'on' });
+    await get(`nativeexport?name=ts3native_ab_arm&value=${arm === 'on' ? 2 : 1}`).catch(() => {});  // log tag, as the --ab toggler
+  };
   try {
     const r = await runLoop(reproLoop, capMs, { ag, step: reproStep, sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs), onArm });
     if (r.why !== 'window') stopWindow(stopLine(r, reproLoop.until), { loop: r, until: reproLoop.until });
