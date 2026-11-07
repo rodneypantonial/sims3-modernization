@@ -41,6 +41,169 @@ static u8* __cdecl PdtIc(u8* out, DWORD) {
     return out;
 }
 
+// docs/197 §7 KdCutCamRecheck: a writer publishing all-equal snapshots while the reader looks for a torn one
+static volatile LONG g_kdCamStop;
+static DWORD WINAPI KdCamWriter(void*) {
+    for (float v = 1; !g_kdCamStop; v += 1) {
+        const float p[3] = {v, v, v};
+        KdCamPublish(p, p, v, (LONGLONG)v);
+    }
+    return 0;
+}
+static void KdCamTest() {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG scan0 = g_kdCamSeq, mode0 = k.kdCamMode, ceil0 = k.kdNpcCeilUs;
+    const KdCamSnap save0 = g_kdCam;
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    // reach math: reach + 3 m from either camera point, xz only, wide = all seen
+    const float cam[3] = {100, 50, 100}, tgt[3] = {200, 0, 200};
+    KdCamSnap c = {};
+    memcpy(c.pos, cam, 12), memcpy(c.tgt, tgt, 12), c.reach = 100;
+    float p[2][2] = {{100 + 102, 100}, {1000, 1000}};
+    assert(KdCamInView(c, p, 1) && !KdCamInView(c, p + 1, 1) && KdCamInView(c, p, 2));
+    p[0][0] = 100 + 104, p[0][1] = 100 - 104;  // 147 m from the camera, 300 m from the target
+    assert(!KdCamInView(c, p, 1));
+    p[0][0] = 200 + 102, p[0][1] = 200;  // the target's reach counts too
+    assert(KdCamInView(c, p, 1));
+    p[0][0] = 1000, p[1][0] = 1000;
+    p[0][1] = 1000;
+    assert(!KdCamInView(c, p, 2));
+    c.reach = 240;
+    assert(KdCamInView(c, p, 2));
+    // nothing published, a writer inside: no read
+    g_kdCamSeq = 0;
+    KdCamSnap r;
+    assert(!KdCamRead(&r));
+    g_kdCamSeq = 7;
+    assert(!KdCamRead(&r));
+    KdCamPublish(cam, tgt, 80, 5);  // a busy writer's publish is dropped
+    assert(g_kdCamSeq == 7);
+    // torn reads: every accepted snapshot is whole
+    g_kdCamSeq = 0, g_kdCamStop = 0;
+    HANDLE w = CreateThread(NULL, 0, KdCamWriter, NULL, 0, NULL);
+    assert(w);
+    LONG ok = 0;
+    for (int i = 0; i < 2000000; i++)
+        if (KdCamRead(&r)) {
+            ok++;
+            assert(r.pos[0] == r.pos[1] && r.pos[0] == r.tgt[2] && r.pos[0] == r.reach && (LONGLONG)r.reach == r.at);
+        }
+    g_kdCamStop = 1;
+    WaitForSingleObject(w, INFINITE);
+    CloseHandle(w);
+    assert(ok > 0);
+    // arming: only scope 2 with a deadline; household, unknown, seen NPC never
+    const LONGLONG fb0 = t_fbDeadline, t00 = t_jobT0;
+    const LONG cap0 = t_fbCapUs, sc0 = t_kdJobScope, ex0 = t_kdExemptUs;
+    LARGE_INTEGER q;
+    QueryPerformanceCounter(&q);
+    t_fbDeadline = q.QuadPart, t_jobT0 = q.QuadPart - g_qpf.QuadPart / 4, t_fbCapUs = 250000;
+    for (LONG s = 0; s < 4; s++) {
+        t_kdJobScope = s;
+        KdCamJobArm();
+        assert(t_kdCam == (s == 2 ? 1 : 0));
+        assert(s == 2 || !KdCamHold(q.QuadPart, &t_fbDeadline));  // not armed: the cut stands
+    }
+    t_kdJobScope = 2;
+    const int noStarts[2] = {0, 0};
+    u8 rec[2][64] = {};
+    *(float*)rec[0] = 100, *(float*)(rec[0] + 8) = 100;
+    *(float*)rec[1] = 5000, *(float*)(rec[1] + 8) = 5000;
+    int startV[2] = {(int)(uintptr_t)rec[1], (int)(uintptr_t)(rec[1] + 64)};  // start far
+    int goalV[2] = {(int)(uintptr_t)rec[0], (int)(uintptr_t)(rec[0] + 64)};   // goal in view
+    const auto reset = [&](LONG mode) {
+        k.kdCamMode = mode, k.kdCamChecks = k.kdCamHeld = k.kdCamStale = k.kdCamWould = 0, k.kdNpcCeilUs = 2000000;
+        t_fbDeadline = q.QuadPart, t_fbCapUs = 250000, t_kdExemptUs = 0;
+        KdCamJobArm();
+    };
+    g_kdCamSeq = 0;
+    KdCamPublish(cam, tgt, 80, q.QuadPart);
+    // no plan yet: the switch holds without a verdict, off cuts as ever
+    reset(1);
+    LONGLONG dl = q.QuadPart;
+    assert(KdCamHold(q.QuadPart, &dl) && t_kdCam == 1 && !k.kdCamChecks);
+    reset(0);
+    assert(!KdCamHold(q.QuadPart, &dl) && !t_kdCam && !k.kdCamChecks);
+    // switch off, in view: the cut stands, counted
+    reset(0);
+    KdCamPlanArgs(startV, goalV);
+    assert(t_kdCamN == 2 && !KdCamHold(q.QuadPart, &dl) && k.kdCamChecks == 1 && k.kdCamWould == 1 && !k.kdCamHeld && t_fbDeadline == q.QuadPart && t_kdCamNote == 3);
+    // on, in view: held to the NPC ceiling from the job's start, every deadline moved, no second test
+    reset(1);
+    KdCamPlanArgs(startV, goalV);
+    dl = q.QuadPart;
+    assert(KdCamHold(q.QuadPart, &dl) && k.kdCamHeld == 1 && t_kdCam == 2 && t_kdExemptUs == 250000 && t_fbCapUs == 2000000);
+    const LONGLONG want = t_jobT0 + 2 * g_qpf.QuadPart;
+    assert(dl == want && t_fbDeadline == want && t_kdCamDl == want);
+    LONGLONG outer = q.QuadPart;  // an outer plan's Budget still has the old deadline
+    assert(KdCamHold(q.QuadPart, &outer) && outer == want && k.kdCamChecks == 1);
+    assert(!KdCamHold(want, &outer) && t_kdCam == 2);  // past the ceiling: cut
+    // BudgetStep goes through it: a held plan is not capped
+    reset(1);
+    KdCamPlanArgs(startV, goalV);
+    const Budget b0 = t_budget;
+    const Budget bd = {1, 0, {}, 0, 0, 0, q.QuadPart, 0};
+    t_budget = bd;
+    assert(BudgetStep(1) == 0 && !t_budget.capped && t_budget.dl == want);
+    t_budget = b0;
+    // on, out of view: cut exactly as before, nothing moved
+    reset(1);
+    goalV[0] = (int)(uintptr_t)rec[1], goalV[1] = (int)(uintptr_t)(rec[1] + 64);
+    KdCamPlanArgs(startV, goalV);
+    dl = q.QuadPart;
+    assert(!KdCamHold(q.QuadPart, &dl) && dl == q.QuadPart && t_fbDeadline == q.QuadPart && !t_kdExemptUs && t_fbCapUs == 250000 && !t_kdCam && !t_kdCamNote && k.kdCamChecks == 1 && !k.kdCamHeld);
+    // the start in view is enough
+    reset(1);
+    KdCamPlanArgs(goalV, noStarts);
+    t_kdCamP[0][0] = 100, t_kdCamP[0][1] = 100;
+    assert(t_kdCamN == 1 && KdCamHold(q.QuadPart, &dl) && k.kdCamHeld == 1);
+    // a stale snapshot, or none: in view on, cut off
+    KdCamPublish(cam, tgt, 80, q.QuadPart - 2 * g_qpf.QuadPart);
+    reset(1);
+    KdCamPlanArgs(startV, goalV);
+    assert(KdCamHold(q.QuadPart, &dl) && k.kdCamStale == 1 && !k.kdCamHeld && t_kdCamNote == 2);
+    reset(0);
+    KdCamPlanArgs(startV, goalV);
+    assert(!KdCamHold(q.QuadPart, &dl) && k.kdCamStale == 1 && !k.kdCamWould);
+    g_kdCamSeq = 0;
+    reset(1);
+    KdCamPlanArgs(startV, goalV);
+    assert(KdCamHold(q.QuadPart, &dl) && k.kdCamStale == 1);
+    // a sync session: armed for scope 2 only, PdSkip holds it, its session reads as a ceiling plan
+    {
+        const LONG pm0 = k.pdMode, ps0 = k.pdSessions[0], ex1 = k.kdExempt;
+        k.pdMode = 1, k.kdCamMode = 1, k.kdNpcCeilUs = 2000000, t_fbDeadline = 0;
+        g_unCam.ok = true;
+        QueryPerformanceCounter(&g_unCam.at);
+        KdCamPublish(cam, tgt, 80, g_unCam.at.QuadPart);
+        goalV[0] = (int)(uintptr_t)rec[0], goalV[1] = (int)(uintptr_t)(rec[0] + 64);
+        KdScopeSet(0x1234, 1);
+        PdOpen(0, 50);
+        KdCamSyncArm(0x1234);
+        assert(!t_kdCam);  // household side: never armed
+        PdClose(true);
+        KdScopeSet(0x1234, 2);
+        PdOpen(0, 50);
+        KdCamSyncArm(0x1235);
+        assert(!t_kdCam);  // another route's answer
+        t_pd.handle = 0x1234;
+        KdCamSyncArm(0x1234);
+        assert(t_kdCam == 1);
+        KdCamPlanArgs(startV, goalV);
+        const LONGLONG t0 = t_pd.t0;
+        Sleep(1);
+        assert(!PdSkip(0) && t_kdCam == 2 && t_pd.ceil && t_pd.dl == t0 + 2 * g_qpf.QuadPart && t_fbDeadline == t_pd.dl && k.kdCamHeld >= 1 && t_pd.wouldUs == 50);
+        PdClose(true);
+        assert(!t_kdCam && !t_pd.open && !t_kdCamNote);
+        KdScopeClear(0x1234);
+        k.pdMode = pm0, k.pdSessions[0] = ps0, k.kdExempt = ex1, t_kdNpc = false, g_unCam.ok = false, g_unCam.at.QuadPart = 0;
+    }
+    t_kdCam = t_kdCamN = t_kdCamNote = 0;
+    t_fbDeadline = fb0, t_jobT0 = t00, t_fbCapUs = cap0, t_kdJobScope = sc0, t_kdExemptUs = ex0;
+    k.kdCamMode = mode0, k.kdNpcCeilUs = ceil0, k.kdCamChecks = k.kdCamHeld = k.kdCamStale = k.kdCamWould = 0;
+    g_kdCamSeq = scan0, g_kdCam = save0;
+}
+
 // docs/178 T1: one cell and one water call on a fresh thread acting as the route worker inside a foreign job (g_pdWkTid = its
 // id, its own t_fbDeadline = dl, t_jobT0 set); what came back and what the job's thread-locals say afterwards
 struct PdtWk {
@@ -524,6 +687,7 @@ static void TestPlanDeadline() {
         assert(strstr(rf, "cut (KdSeenCeilMs") && strstr(rf, "deadline 2000 ms") && strstr(rf, "seen npc"));
         { int n = 0; for (int i = 0; i < 40; i++) n += KdNpcLineOk(); assert(n <= 30); }
         t_kdJobScope = 0, k.kdCutNpc = cn1, k.kdCeilNpc = ce0, k.kdNpcCeilUs = 0;
+        KdCamTest();
         k.kdCeilCut = 0, k.kdWouldCut = 1, k.kdExemptMaxUs = 300000;
         assert(k.kdWouldCut == 1 && k.kdExemptMaxUs == 300000 && k.kdExempt >= 4);
         k.kdExMode = 0;

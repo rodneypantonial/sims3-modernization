@@ -114,6 +114,78 @@ static LONG KdScopeTake(DWORD handle) {
 }
 static void KdScopeClear(DWORD handle) { if (g_kdScopeH == handle) g_kdScopeH = 0; }  // the plan is over: not an answer for a later plan
 static __declspec(thread) bool t_kdSeen, t_kdNpc;  // this sync plan's scope was known (log only); it is a seen NPC's
+// docs/197 §7 [RouteAsync] KdCutCamRecheck: a cut of a route known unseen tests its start and goals against the camera of the last sim
+// pass, because the scope was read once, at START. The worker may not call the frustum query, so this is the reach rule only, in xz:
+// never farther than the 3D distance of UfSphereUnseen, so it can only hold more than that rule. In view or no fresh snapshot = no cut:
+// the job or plan runs on to the NPC ceiling (scope 2 is never household). One test per job or plan, at its first cut; a hold is not retested.
+// Stale: 1 s, above every kind deadline (backoff doubled = 500 ms), because the sim stops publishing while it waits on the job's +0x918.
+static const LONG kKdCamStaleMs = 1000;
+static void UfCamFresh();
+static bool KdCamRead(KdCamSnap* out) {
+    for (int i = 0; i < 8; i++) {
+        const LONG s = g_kdCamSeq;
+        if (!s || (s & 1)) { YieldProcessor(); continue; }
+        _ReadWriteBarrier();
+        *out = g_kdCam;
+        _ReadWriteBarrier();
+        if (g_kdCamSeq == s) return true;
+    }
+    return false;
+}
+static bool KdCamInView(const KdCamSnap& c, const float (*p)[2], LONG n) {
+    if (c.reach >= kUfWideReachM) return true;
+    const float r = c.reach + kUfSimRadiusM;
+    for (LONG i = 0; i < n; i++)
+        for (int k = 0; k < 2; k++) {
+            const float* q = k ? c.tgt : c.pos;
+            const float dx = p[i][0] - q[0], dz = p[i][1] - q[2];
+            if (dx * dx + dz * dz < r * r) return true;
+        }
+    return false;
+}
+// shortcut: the first KD_CAM_PTS - 1 goals; a plan with more tests those only. Records: 64 bytes, x +0, z +8 (P4TieN, docs/99 §4.1)
+static void KdCamPlanArgs(const int* starts, const int* goals) {
+    LONG n = 0;
+    const u8* s = (const u8*)(uintptr_t)starts[0];
+    const u8* e = (const u8*)(uintptr_t)starts[1];
+    if (s && e >= s + 64) t_kdCamP[n][0] = *(const float*)s, t_kdCamP[n][1] = *(const float*)(s + 8), n++;
+    s = (const u8*)(uintptr_t)goals[0], e = (const u8*)(uintptr_t)goals[1];
+    for (; s && s + 64 <= e && n < KD_CAM_PTS; s += 64) t_kdCamP[n][0] = *(const float*)s, t_kdCamP[n][1] = *(const float*)(s + 8), n++;
+    t_kdCamN = n;
+}
+static void KdCamJobArm() { t_kdCam = t_fbDeadline && t_kdJobScope == 2 ? 1 : 0, t_kdCamN = 0, t_kdCamNote = 0; }
+// past a deadline (BudgetStep, PdWorkerSkip, PdSkip): false = cut as ever; true = no cut, *dl = the deadline now in force
+static bool KdCamHold(LONGLONG now, LONGLONG* dl) {
+    if (!t_kdCam) return false;
+    if (t_kdCam == 2) return *dl = t_kdCamDl, now < t_kdCamDl;
+    Ts3nCounters& k = ts3native_counters;
+    const bool act = k.kdCamMode == 1;
+    const LONGLONG t0 = t_pd.open ? t_pd.t0 : t_jobT0, ceil = t0 + (LONGLONG)k.kdNpcCeilUs * g_qpf.QuadPart / 1000000;
+    if (!t_kdCamN) {  // before the IC's first plan: no points yet, the next cut point asks again; the ceiling still holds
+        if (act && now < ceil) return true;
+        t_kdCam = 0;
+        return false;
+    }
+    t_kdCam = 0;
+    InterlockedIncrement(&k.kdCamChecks);
+    if (act && t_pd.open) UfCamFresh();  // a sync plan: the sim publishes nothing while it plans, and this is the sim
+    KdCamSnap c;
+    const bool fresh = KdCamRead(&c) && (now - c.at) * 1000 < kKdCamStaleMs * g_qpf.QuadPart;
+    if (fresh && !KdCamInView(c, t_kdCamP, t_kdCamN)) return false;
+    if (!fresh) InterlockedIncrement(&k.kdCamStale);
+    t_kdCamNote = fresh ? (act ? 1 : 3) : (act ? 2 : 4);
+    if (!act) { if (fresh) InterlockedIncrement(&k.kdCamWould); return false; }
+    if (fresh) InterlockedIncrement(&k.kdCamHeld);
+    if (now >= ceil) return false;
+    const LONG wouldUs = (LONG)((*dl - t0) * 1000000 / g_qpf.QuadPart);
+    t_kdCam = 2, t_kdCamDl = *dl = t_fbDeadline = ceil;
+    if (t_pd.open) {  // from here on it reads as an exempt plan or job: ceiling lines and would-cut records
+        t_pd.wouldUs = wouldUs, t_pd.dl = ceil, t_pd.ceil = true, t_kdNpc = true;
+    } else {
+        t_kdExemptUs = t_fbCapUs, t_fbCapUs = k.kdNpcCeilUs;
+    }
+    return true;
+}
 // sim thread: the ceiling of this sync plan, 0 = its usual caps. handle 0 = non-IC plan: the plan ts3fixes is running. Unknown = exempt
 static LONG KdSyncCeilUs(DWORD handle) {
     const Ts3nCounters& k = ts3native_counters;
@@ -135,6 +207,7 @@ static void ReadKindDeadlines(const wchar_t* ini) {
     k.kdExMode = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"KdExemptSeen", 1, ini), 0, 1);
     k.kdCeilUs = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"KdSeenCeilMs", 10000, ini), 1000, 60000) * 1000;
     k.kdNpcCeilUs = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"KdSeenNpcCeilMs", 2000, ini), 1000, 60000) * 1000;
+    k.kdCamMode = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"KdCutCamRecheck", 0, ini), 0, 1);
     for (int i = 0; i < KD_N; i++) {
         const int ms = GetPrivateProfileIntW(L"RouteAsync", kKdIniKey[i], kKdDefMs[i], ini);
         k.kdUs[i] = ms > 0 ? Clamp(ms, 50, 60000) * 1000 : 0;
@@ -143,7 +216,7 @@ static void ReadKindDeadlines(const wchar_t* ini) {
         Log("route async: KindDeadlines=1 own Plan %ld Replan %ld PlanFromPoint %ld ReplanFromPosition %ld, A10 foreign %ld, foreign "
             "Plan %ld, probe %ld ms", k.kdUs[0] / 1000, k.kdUs[1] / 1000, k.kdUs[2] / 1000, k.kdUs[3] / 1000, k.kdUs[4] / 1000,
             k.kdUs[5] / 1000, k.kdUs[6] / 1000);
-    Log("route async: KdExemptSeen=%ld KdSeenCeilMs=%ld KdSeenNpcCeilMs=%ld", k.kdExMode, k.kdCeilUs / 1000, k.kdNpcCeilUs / 1000);
+    Log("route async: KdExemptSeen=%ld KdSeenCeilMs=%ld KdSeenNpcCeilMs=%ld KdCutCamRecheck=%ld", k.kdExMode, k.kdCeilUs / 1000, k.kdNpcCeilUs / 1000, k.kdCamMode);
 }
 static void KdInstalled() {  // after PdInstallAt: world A* through the cost stubs, cell A* and water through the entry stubs
     Ts3nCounters& k = ts3native_counters;
@@ -186,6 +259,8 @@ static LONG KdJobBegin(const AsyncJob* j) {
     static LONG noScope;
     static LONG lastExMode = -1;  // the KdExemptSeen switch flipped (native_set / --ab): one line, so a log reads by arm
     if (InterlockedExchange(&lastExMode, k.kdExMode) != k.kdExMode) Log("route async: KdExemptSeen switch now %ld (cuts so far unknown %ld seen %ld unseen %ld, exempt %ld)", k.kdExMode, k.kdCutUnk, k.kdCutSeen, k.kdCutUnseen, k.kdExempt);
+    static LONG lastCamMode = -1;  // the same for KdCutCamRecheck
+    if (InterlockedExchange(&lastCamMode, k.kdCamMode) != k.kdCamMode) Log("route async: KdCutCamRecheck switch now %ld (checks %ld held %ld stale %ld would hold %ld)", k.kdCamMode, k.kdCamChecks, k.kdCamHeld, k.kdCamStale, k.kdCamWould);
     if (ts3native_counters.kdExMode == 1 && !ts3native_counters.kdScopeN && !InterlockedExchange(&noScope, 1)) Log("route seen exempt: no scope answer from ts3fixes (old package?), every route cut as in v0.2.8");
     if (k.kdMode != 1 || !k.kdReady) {  // docs/249: FbJobCapMs and the probe's PlanDeadlineMs (KindDeadlines off): the same rule
         const LONG old = j->fb && k.fbjcMode == 1 ? k.fbjcCapUs : j->probe && !j->fb ? k.pdUs : 0;
@@ -316,6 +391,13 @@ static bool KdNpcLineOk() {
     if (now - minute >= 60000) minute = now, lines = 0;
     return lines++ < 30;
 }
+// after the job or plan, off the cut path (the cut holds +0x918): how the recheck answered
+static void KdCamNoteLog(DWORD h, const char* t) {
+    static const char* const kWhy[] = {"", "held, in view", "held, stale snapshot", "would hold, in view (switch off)", "would hold, stale snapshot (switch off)"};
+    const LONG w = t_kdCamNote;
+    t_kdCamNote = 0;
+    if (KdNpcLineOk()) Log("kd cam recheck: route %08lX %s%s", h, kWhy[w], t);
+}
 static bool RfLineOk(bool unseen) {  // worker only
     static LONG total;
     if (total >= 50000) return false;  // disk guard only
@@ -349,7 +431,7 @@ static void RfJobNote(const AsyncJob* j, bool capped, LONG us, const JobSplit& s
     }
     if (t_kdExemptUs && capped) {
         InterlockedIncrement(&ts3native_counters.kdCeilCut);
-        if (r.scope == 3) {
+        if (r.scope >= 2 || r.uf) {  // scope 2 / uf: held by KdCutCamRecheck
             InterlockedIncrement(&ts3native_counters.kdCeilNpc);
             if (KdNpcLineOk()) Log("KD NPC CEILING CUT: route %08lX sim %016I64X kind %s, %ld ms%s", r.h, r.follower, r.kdKind ? kKdName[r.kdKind - 1] : "off", us / 1000, t);
         } else Log("KD CEILING CUT: route %08lX%s", r.h, t);
@@ -360,6 +442,7 @@ static void RfJobNote(const AsyncJob* j, bool capped, LONG us, const JobSplit& s
         if (RfLineOk(unseen)) Log("routefail retry: route %08lX after cut route %08lX %lu ms ago, request %s, backoff level %ld, %s%s", r.h, t_rfRetry.cutH,
                                   t_rfRetry.agoMs, t_rfRetry.same ? "same" : "changed", t_rfRetry.level, r.res == 1 ? "succeeded" : "failed", t);
     }
+    if (t_kdCamNote) KdCamNoteLog(r.h, t);
     t_kdExemptUs = 0;
 }
 // sim thread: the fields of the newest job of the route a ts3fixes line names (", route XXXXXXXX"); nothing for a sync plan
@@ -398,9 +481,9 @@ static void KdLogCounters() {
         n += w;
     }
     Log("route kind deadlines: mode %ld; jobs/cut/>=300 ms by kind: %s; late max %ld ms, cut ok %ld; backoff doubled %ld uncut %ld; "
-        "after a cut ok %ld fail %ld (uncut ok %ld), stuck checks %ld; stuck-check last round exempt %ld; seen exempt mode %ld plans %ld would cut %ld max %ld ms ceiling cuts %ld, scope answers %ld, repeats planned %ld, anim held %ld (pose calls in %ld seen %ld parented %ld no class %ld, tables %ld rows %ld); cuts by scope unknown %ld seen %ld unseen %ld npc %ld; npc ceiling %ld ms cuts %ld",
+        "after a cut ok %ld fail %ld (uncut ok %ld), stuck checks %ld; stuck-check last round exempt %ld; seen exempt mode %ld plans %ld would cut %ld max %ld ms ceiling cuts %ld, scope answers %ld, repeats planned %ld, anim held %ld (pose calls in %ld seen %ld parented %ld no class %ld, tables %ld rows %ld); cuts by scope unknown %ld seen %ld unseen %ld npc %ld; npc ceiling %ld ms cuts %ld; camera recheck mode %ld checks %ld held %ld stale %ld would hold %ld",
         c.kdMode, b, c.kdLateMaxUs / 1000, c.kdCutOk, c.kdBackoff[0], c.kdBackoff[1], c.kdAfterOk, c.kdAfterFail, c.kdUncutOk,
-        c.kdAfterStuckCheck, c.kdExemptSc, c.kdExMode, c.kdExempt, c.kdWouldCut, c.kdExemptMaxUs / 1000, c.kdCeilCut, c.kdScopeN, c.kdRdHeld, c.kdAaHeld, c.kdAaHeldIn, c.kdAaHeldSeen, c.kdAaHeldPar, c.kdAaHeldNoClass, c.kdAaHeldPush, c.kdAaHeldRows, c.kdCutUnk, c.kdCutSeen, c.kdCutUnseen, c.kdCutNpc, c.kdNpcCeilUs / 1000, c.kdCeilNpc);
+        c.kdAfterStuckCheck, c.kdExemptSc, c.kdExMode, c.kdExempt, c.kdWouldCut, c.kdExemptMaxUs / 1000, c.kdCeilCut, c.kdScopeN, c.kdRdHeld, c.kdAaHeld, c.kdAaHeldIn, c.kdAaHeldSeen, c.kdAaHeldPar, c.kdAaHeldNoClass, c.kdAaHeldPush, c.kdAaHeldRows, c.kdCutUnk, c.kdCutSeen, c.kdCutUnseen, c.kdCutNpc, c.kdNpcCeilUs / 1000, c.kdCeilNpc, c.kdCamMode, c.kdCamChecks, c.kdCamHeld, c.kdCamStale, c.kdCamWould);
 }
 
 static void ReadPlanDeadline(const wchar_t* ini) {
@@ -422,6 +505,11 @@ static void ReadPlanDeadline(const wchar_t* ini) {
 }
 
 static LONGLONG PdNow() { LARGE_INTEGER q; QueryPerformanceCounter(&q); return q.QuadPart; }
+
+// sim thread, a session just opened: a known unseen plan's first cut asks the camera. handle 0 = non-IC plan: the plan ts3fixes runs
+static void KdCamSyncArm(DWORD handle) {
+    t_kdCam = !t_pd.ceil && (t_ufSess || (g_kdScopeH && (!handle || g_kdScopeH == handle) && g_kdScope == 2)) ? 1 : 0, t_kdCamN = 0, t_kdCamNote = 0;
+}
 
 static void PdOpen(int entry, LONG us) {
     PdSess& s = t_pd;
@@ -468,6 +556,8 @@ static void PdClose(bool ok) {
     t_fbDeadline = s.savedDl;
     InterlockedExchange((volatile LONG*)&g_pdTid, 0);
     s.open = false;
+    t_kdCam = 0;
+    if (t_kdCamNote) KdCamNoteLog(s.handle, "");
     if (s.ceil) KdCeilClose(s, now, ok);
     if (s.scLast && (s.capped || s.skip[0] || s.skip[1])) InterlockedIncrement(&k.pdCutSc);
     t_pdHitLast = now >= s.dl;  // docs/202 (UfSyncEnd)
@@ -512,6 +602,7 @@ static void PdIcBegin(LONG us, int kind, int why, const char* entry, DWORD handl
     sprintf_s(t_pd.ent, "IC %s/%s/%s", kArIcName[kind & 3], kRfbName[why], entry);
     t_pd.handle = handle;
     t_pd.ceil = t_kdCeil != 0, t_pd.wouldUs = t_kdCeil;
+    KdCamSyncArm(handle);
 }
 static void PdIcEnd(const u8* out) { if (t_pd.open && t_pd.entry == 0) PdClose(*(const DWORD*)out == 1); }  // type 1 = succeeded
 
@@ -521,6 +612,7 @@ static bool PdPlanBegin() {
     const LONG ceil = KdSyncCeilUs(0);
     PdOpen(1, ceil ? ceil : k.pdUs);
     if (ceil) t_pd.ceil = true, t_pd.wouldUs = k.pdUs, t_pd.handle = g_kdScopeH;
+    else KdCamSyncArm(0);
     return true;
 }
 static void PdPlanEnd(u8 r) { if (t_pd.open && t_pd.entry == 1) PdClose(r != 0); }
@@ -539,7 +631,7 @@ static int PdWorkerSkip(int which) {
     Ts3nCounters& k = ts3native_counters;
     if ((k.fbjdMode != 1 && !t_scProbe && !t_kdKind && !t_ufJob) || !t_fbDeadline || GetCurrentThreadId() != g_pdWkTid || !(g_pdSkipMask >> which & 1)) return 0;
     const LONGLONG now = PdNow();
-    if (now < t_fbDeadline) return 0;
+    if (now < t_fbDeadline || KdCamHold(now, &t_fbDeadline)) return 0;
     if (t_jobT0 && !t_jobCapAt) t_jobCapAt = now;
     t_fbjdCut[1 + which]++;
     if (!t_scProbe && !t_kdKind && !t_ufJob) InterlockedIncrement(&k.fbjdSkip[which]);  // docs/163 §10: probe cuts show in the job's long-job line only
@@ -549,7 +641,9 @@ static int PdWorkerSkip(int which) {
 static int __cdecl PdSkip(int which) {
     PdSess& s = t_pd;
     if (!s.open) return PdWorkerSkip(which);
-    if ((ts3native_counters.pdMode != 1 && !t_ufSess) || !(g_pdSkipMask >> which & 1) || PdNow() < s.dl) return 0;  // docs/202: t_ufSess
+    if ((ts3native_counters.pdMode != 1 && !t_ufSess) || !(g_pdSkipMask >> which & 1)) return 0;  // docs/202: t_ufSess
+    const LONGLONG now = PdNow();
+    if (now < s.dl || KdCamHold(now, &s.dl)) return 0;
     s.skip[which]++;
     InterlockedIncrement(which ? &ts3native_counters.pdSkipWater : &ts3native_counters.pdSkipCell);
     return 1;

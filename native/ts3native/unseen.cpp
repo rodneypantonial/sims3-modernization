@@ -79,7 +79,20 @@ static bool UtHeldObj(const void* obj) {
 }
 static DWORD g_unSimTid;                // the thread that runs Locomotion_Update (learned at the first agent)
 static struct { float pos[3], tgt[3], reach; bool ok; LARGE_INTEGER at; } g_unCam;  // sim thread only
+static const float kUfWideReachM = 240.0f, kUfSimRadiusM = 3.0f;  // wide camera = all seen (unseenfb.cpp); a Sim's sphere, as ts3fixes' kUfSimRadiusM
 static void* g_unLast[512];  // last class per agent (hash slot): agent pointer, class in bit 0
+// docs/197 §7 [RouteAsync] KdCutCamRecheck: the sim's camera for the route worker, which may not call the game. Seqlock, odd = being
+// written; a second writer skips (the next refresh publishes). No EA work here: it rides on the refreshes the passes already do.
+struct KdCamSnap { float pos[3], tgt[3], reach; LONGLONG at; };
+static volatile LONG g_kdCamSeq;
+static KdCamSnap g_kdCam;
+static void KdCamPublish(const float* pos, const float* tgt, float reach, LONGLONG at) {
+    const LONG s = g_kdCamSeq;
+    if ((s & 1) || InterlockedCompareExchange(&g_kdCamSeq, s + 1, s) != s) return;
+    memcpy(g_kdCam.pos, pos, 12), memcpy(g_kdCam.tgt, tgt, 12);
+    g_kdCam.reach = reach, g_kdCam.at = at;
+    InterlockedExchange(&g_kdCamSeq, s + 2);
+}
 enum { UN_STEER, UN_AVOID, UN_FOOT, UN_OTHER };
 
 // visible (0) or unseen (1) for a world position, given the on-screen answer; no camera = visible (never "unseen" by error)
@@ -108,6 +121,7 @@ static void UnRefreshCameraBody() {
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
     if (!g_unCam.ok) InterlockedIncrement(&ts3native_counters.unCamFail);
     QueryPerformanceCounter(&g_unCam.at);
+    if (g_unCam.ok) KdCamPublish(g_unCam.pos, g_unCam.tgt, g_unCam.reach, g_unCam.at.QuadPart);
 }
 static void UnRefreshCamera() {
     if (!g_ucOn) { UnRefreshCameraBody(); return; }

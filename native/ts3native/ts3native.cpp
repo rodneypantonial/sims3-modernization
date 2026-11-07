@@ -13,7 +13,7 @@
 #include <intrin.h>  // _ReturnAddress (vfG11CloseBy)
 #include <psapi.h>  // K32GetMappedFileNameW (XcptOtherModule)
 
-#define TS3NATIVE_VERSION "0.36.185"
+#define TS3NATIVE_VERSION "0.36.186"
 
 typedef unsigned char u8;
 
@@ -2690,7 +2690,12 @@ struct Ts3nCounters {
     LONG kdNpcCeilUs;                      // +0x5D48, [RouteAsync] KdSeenNpcCeilMs in us (native_set kdnpcceilus): the ceiling of a seen NPC (scope 3)
     LONG kdCeilNpc;                        // +0x5D4C, jobs and sync plans cut at it, also counted in kdCeilCut ("KD NPC CEILING CUT" lines)
     LONG kdCutNpc;                         // +0x5D50, KindDeadlines cuts of a seen NPC (scope 3), not in kdCutSeen, which is now the household side only
-    LONG kdHeldGap[5];                     // +0x5D54, the rest of the native-v168 range (camera recheck, its own commit)
+    // v168 (0.36.186, docs/197 §7, plandeadline.cpp): [RouteAsync] KdCutCamRecheck
+    volatile LONG kdCamMode;               // +0x5D54, switch (native_set kdcutcamrecheck / --ab kdcutcamrecheck, start value KdCutCamRecheck): 1 = a route known unseen in view at its cut runs on
+    LONG kdCamChecks;                      // +0x5D58, cuts of a route known unseen tested against the camera (either mode)
+    LONG kdCamHeld;                        // +0x5D5C, mode 1: in view, cut held to the NPC ceiling
+    LONG kdCamStale;                       // +0x5D60, no fresh snapshot (either mode; mode 1 holds them too)
+    LONG kdCamWould;                       // +0x5D64, mode 0: in view, cut anyway: how often the window occurs
     LONG kdAaHeldIn;                       // +0x5D68, native-v169, [UnseenAnim] pose calls of a held Sim entering the thunk (Seen + Held + Par + NoClass)
     LONG kdAaHeldPar;                      // +0x5D6C, ... class unseen, already parented (a rider)
     LONG kdAaHeldNoClass;                  // +0x5D70, ... class -1 (no transform or a fault)
@@ -2954,6 +2959,15 @@ struct P6Job {
 static __declspec(thread) P6Job t_p6;
 // docs/178 T1 (plandeadline.cpp): this foreign job's cuts past t_fbDeadline [world A* cost stubs, cell A*, water]
 static __declspec(thread) LONG t_fbjdCut[3];
+// docs/197 §7 [RouteAsync] KdCutCamRecheck (plandeadline.cpp): 0 off, 1 this job or sync plan is known unseen, its first cut asks the
+// camera, 2 in view: t_kdCamDl is its deadline now. Points = x, z of the plan's start and goals, copied at Route_PlanLocked (they die with it)
+enum { KD_CAM_PTS = 9 };
+static __declspec(thread) LONG t_kdCam, t_kdCamN, t_kdCamNote;
+static __declspec(thread) LONGLONG t_kdCamDl;
+static __declspec(thread) float t_kdCamP[KD_CAM_PTS][2];
+static bool KdCamHold(LONGLONG now, LONGLONG* dl);
+static void KdCamPlanArgs(const int* starts, const int* goals);
+static void KdCamJobArm();
 static const float kWall = 1e9f;  // >= the planner's 1e8 blocked-edge constant at 0x00FEF678
 
 static void BudgetCap(Budget& b) {
@@ -2976,7 +2990,7 @@ static int __cdecl BudgetStep(DWORD costArg5) {
     if (b.dl && (b.calls++ & 3) == 0) {
         LARGE_INTEGER n;
         QueryPerformanceCounter(&n);
-        if (n.QuadPart >= b.dl) {
+        if (n.QuadPart >= b.dl && !KdCamHold(n.QuadPart, &b.dl)) {
             BudgetCap(b);
             return costArg5 == 1;
         }
@@ -3780,6 +3794,7 @@ static void ServeAsync() {
         t_jobPlanUs = t_jobHostUs = t_jobNodes = t_jobPlans = 0;
         t_fbCapHit = 0;
         t_fbjdCut[0] = t_fbjdCut[1] = t_fbjdCut[2] = 0;
+        KdCamJobArm();
         // docs/178 T1: the cell A* / water deadline exits (plandeadline.cpp) also answer this thread while the job has a
         // deadline; PdSkip reads fbjdMode per call (runtime switch)
         if (t_fbDeadline && ((k.fbjdReady & 3) || ((t_scProbe || kdUs > 0 || t_ufJob) && (k.pdReady & 6))))
@@ -3794,6 +3809,7 @@ static void ServeAsync() {
         P5EarlyEnd();    // P6EarlyCopy (docs/94 §24.14): an early clone the IC never planned with (no Route_PlanLocked)
         InterlockedExchange((volatile LONG*)&g_pdWkTid, 0);
         t_scProbe = 0;
+        t_kdCam = 0;
         const LONGLONG dl = t_fbDeadline;
         const LONG rfCapUs = t_fbCapUs;  // routefail logging: the deadline this job really had
         t_fbCapUs = 0;
@@ -4004,6 +4020,7 @@ static __declspec(noinline) u8 __fastcall PlanLockedHook(void* world, void* edx,
                                                          DWORD agent, DWORD doPlan, u8* opts, int* out1, int* out2,
                                                          DWORD guidLo, DWORD guidHi) {
     if (t_p6.act) t_p6.plans++;  // P6 split: planner calls per job (count only)
+    if (t_kdCam == 1) KdCamPlanArgs(starts, goals);
     if (t_p4Cap) return P4LivePlan(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     if (!t_p10) return PlanLockedBody(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     LARGE_INTEGER t0;  // P10: a sim-thread plan inside one of the four route ICs
