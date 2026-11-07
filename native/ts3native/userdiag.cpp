@@ -674,7 +674,11 @@ static u8 UdTextMsg(DWORD lo, DWORD hi) {
         case 12: KdScopeClear(lo); return 1;  // docs/197 §7: route lo's plan is over
         case 13: KdScopeSet(lo, 3); return 1;  // docs/197 §7: a seen NPC (KdSeenNpcCeilMs); an old package never sends it
         case 14: case 15: case 16: case 17: case 18: case 19: return CtOp((hi >> 16) & 0xFF, lo);
-        case 20: case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29: return FpgOp((hi >> 16) & 0xFF, lo);  // discourage.cpp, [Discourage] GhostTest
+        case 20: case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
+#ifdef TS3N_RFTEST
+        case 30: case 31: case 32: case 33: case 34:  // docs/89 §18 repro footprint-window
+#endif
+            return FpgOp((hi >> 16) & 0xFF, lo);  // discourage.cpp, [Discourage] GhostTest
         case 0: g_udTxtN = 0; return 1;
         case 1:
             for (int i = 0; i < 4; i++) {
