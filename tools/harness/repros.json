@@ -26792,6 +26792,7 @@
         {
           "cmd": "camera_to_tagged",
           "setup": false,
+          "optional": true,
           "args": {
             "sim": "picked:1",
             "height": 12,
