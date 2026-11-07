@@ -4,7 +4,7 @@
     {
       "id": "stove-wall-kitchen",
       "note": "Real kitchen with real door. Read first.",
-      "asi": "game-copy/ts3native.asi.household2",
+      "asi": "game-copy/ts3native.asi.household3",
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "recordGif": { "everySec": 2, "label": "(stove-wall: .*)$" },
@@ -45,7 +45,7 @@
     {
       "id": "stove-wall-built",
       "note": "Open layout with the drawn 4-tile wall.",
-      "asi": "game-copy/ts3native.asi.household2",
+      "asi": "game-copy/ts3native.asi.household3",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "recordGif": { "everySec": 2, "label": "(stove-wall: .*)$" },
