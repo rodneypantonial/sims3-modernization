@@ -64,6 +64,9 @@ namespace Ts3Agent
             Sim s = Util.ActiveSim();
             Dictionary<string, object> r = Util.Obj();
             Vector3 at = sSwStove.Position, fwd = sSwStove.ForwardVector, side = new Vector3(-fwd.z, 0f, fwd.x);
+            // the stove's Position is 0.3 m off its tile centre along the wall, its slot is not: from Position the fridge's slot came 0.3 m from the top wall, result 10 (run 2026-11-07 10:12)
+            Vector3 toSlot = sSwStove.GetPositionOfSlot(Slot.RoutingSlot_0) - at;
+            at = at + side * (toSlot.x * side.x + toSlot.z * side.z);
             sSwFridge = SwCreate("fridge", typeof(Fridge), at - side * 3f, fwd, r, "fridge") as Fridge;
             List<GameObject> run = new List<GameObject>();
             run.Add(sSwStove);
