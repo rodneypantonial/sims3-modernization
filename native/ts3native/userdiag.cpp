@@ -688,6 +688,12 @@ static u8 UdTextMsg(DWORD lo, DWORD hi) {
                 g_udTxtN = 0;
                 return 1;
             }
+            if (!strncmp(g_udTxt, "stove-wall:", 11)) {  // the stove repro's per-arm lines: own cap (the shared one cut the log after 40 lines, 2026-11-07)
+                static LONG s_swLines;
+                if (s_swLines++ < 5000) Log("ts3fixes: %s", g_udTxt);
+                g_udTxtN = 0;
+                return 1;
+            }
             if (!strncmp(g_udTxt, "routefail", 9) || !strncmp(g_udTxt, "gohere", 6)) {  // docs/197 §7: own cap (disk guard only), the job's fields appended
                 static LONG s_rfLines;
                 char job[320];

@@ -46,7 +46,7 @@
       "id": "stove-wall-built",
       "note": "Open layout with the drawn 4-tile wall.",
       "asi": "game-copy/ts3native.asi.household3",
-      "save": "Baseline-BP",
+      "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "recordGif": { "everySec": 2, "label": "(stove-wall: .*)$" },
       "nativeRequire": "watchdogs<=0",

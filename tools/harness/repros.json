@@ -56421,7 +56421,7 @@
   {"id":"routefail-gohere-sv","bug":"Player report (test build 0.36.168c-test1): Sims cannot reach the spot, routing seems broken. Smoke of the test build, not a bug repro","fix":"KdExemptSeen: a Sim you can see is not cut off for a long route search; the test build logs every ordered route (gohere:) and kd exempt: lines","save":"Baseline-SV-Spring","note":"UNVERIFIED (static only, 2026-11-07): never run. Selected (active) Sim runs two Go Here orders; far = farthest community lot, pond = the rare-point pond. Correctness smoke only","steps":[{"cmd":"go_here","args":{"to":"far"},"waitS":45,"note":"Go Here to the farthest community lot"},{"cmd":"go_here","args":{"to":"pond"},"waitS":45,"optional":true,"note":"Go Here to the pond (may not exist on this world)"}]},
   {
     "id": "stove-wall-built",
-    "save": "Baseline-BP",
+    "save": "Baseline-BP-Spring",
     "bug": "player report 2026-11-07, v0.2.8 + test1: household Sim cannot reach a stove behind a wall (FailedBecauseNoPathToDestination in 0 ms, uncut, candidates 1/1/0, blocker Object or None), Go Here next to the stove and a plan to the Sim's own spot fail too; a wide path exists. Cause open: static lead = the ImpassableRegion footprint BakingDish_Prepare/CookInOven leave (DynamicRegionBase.Cleanup never calls Remove, docs/84 §7.2)",
     "fix": "none yet: repro only, no fix until a cause is verified",
     "expect": "Read the stove-wall: lines of ts3native.log per arm. Both arms ok on every line: not reproduced, N/A. Failed in arm 1 only: ours (see which switch). Failed in arm 0 too: vanilla. region-live may fail, region-gone or after-cook lines failing while before lines are ok = the leaked footprint. bin 1 failing with bin 0 ok = the bin matters. 0 watchdog lines.",
