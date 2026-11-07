@@ -62,7 +62,7 @@
           "--tries",
           "15",
           "--minutes",
-          "15"
+          "40"
         ]
       },
       "timeoutMin": 50
