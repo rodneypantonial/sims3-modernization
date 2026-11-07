@@ -32,7 +32,7 @@ namespace Ts3Agent
     // Lines "stove-repeat:" and "stove-wall:", all with the savecleanup: prefix.
     // Two NPCs walk in the west room for the whole run, a new Go Here to a far lot and back each second: the RE verdict (DeferFootprint2 + DestroyParkDx) needs a route job running when a region goes.
     // The state line's "dead" counts regions while nobody uses stove or fridge.
-    //   stove_repeat_setup {}: the Sim on X. The run from the stove's own position and facing, 3 tiles each way along the wall: fridge, 2 counters, stove, counter, dishwasher, counter
+    //   stove_repeat_setup {}: the Sim on X. The run from the stove's own position and facing, 3 tiles each way along the wall: counters, the fridge, the stove, a dishwasher. The fridge takes the first tile where its slot is planned from X
     //     (a run 2026-11-07 by tile numbers put a counter between stove and slot); a sink across a lane 2 tiles wide, a food processor on the last counter.
     //     Then every slot is planned from X: a failed plan is an error, "layout blocks the slot", and stops the job before the first order.
     //   stove_repeat_run {cycles?: 50, mix?: 50}: starts the run in its own task, full bakes, then mix orders. stove_repeat_status {}: {done, cycle, failed}. Poll with until.
@@ -64,15 +64,23 @@ namespace Ts3Agent
             Sim s = Util.ActiveSim();
             Dictionary<string, object> r = Util.Obj();
             Vector3 at = sSwStove.Position, fwd = sSwStove.ForwardVector, side = new Vector3(-fwd.z, 0f, fwd.x);
-            // the stove's Position is 0.3 m off its tile centre along the wall, its slot is not: from Position the fridge's slot came 0.3 m from the top wall, result 10 (run 2026-11-07 10:12)
-            Vector3 toSlot = sSwStove.GetPositionOfSlot(Slot.RoutingSlot_0) - at;
-            at = at + side * (toSlot.x * side.x + toSlot.z * side.z);
-            sSwFridge = SwCreate("fridge", typeof(Fridge), at - side * 3f, fwd, r, "fridge") as Fridge;
+            sSwFridge = null;
+            int spot = 0;
+            string tried = "";
+            foreach (int k in new int[] { -2, -1, 1, 3 })
+            {
+                sSwFridge = SrFridge(s, at + side * k, fwd, r, ref tried);
+                if (sSwFridge != null) { spot = k; break; }
+            }
+            if (sSwFridge == null) throw new McpException("layout blocks the slot: the fridge fits no tile of the run: " + tried);
             List<GameObject> run = new List<GameObject>();
             run.Add(sSwStove);
             run.Add(sSwFridge);
-            foreach (int k in new int[] { -2, -1, 1, 3 })
+            foreach (int k in new int[] { -3, -2, -1, 1, 3 })
+            {
+                if (k == spot) continue;
                 run.Add(SwCreate("counter", typeof(GameCounter), at + side * k, fwd, r, "counter", kSwCounterObjd));
+            }
             GameObject last = run[run.Count - 1];
             run.Add(SwCreate("dishwasher", typeof(Dishwasher), at + side * 2f, fwd, r, "dishwasher"));
             run.Add(SwCreate("sink", typeof(Sink), at + fwd * 3f + side * 3f, fwd * -1f, r, "sink"));
@@ -93,6 +101,30 @@ namespace Ts3Agent
             if (blocked.Length > 0) throw new McpException("layout blocks the slot: " + blocked);
             SwLine("stove-repeat: layout ok");
             return r;
+        }
+
+        // one tile of the run: turned round if its slot lies behind it, kept only if the slot is planned from X and lies in the kitchen's room. Else a line with what was there, and it goes
+        static Fridge SrFridge(Sim s, Vector3 pos, Vector3 fwd, Dictionary<string, object> r, ref string tried)
+        {
+            Fridge f = SwCreate("fridge", typeof(Fridge), pos, fwd, r, "fridge") as Fridge;
+            Vector3 toSlot = f.GetPositionOfSlot(Slot.RoutingSlot_0) - pos;
+            bool turned = toSlot.x * fwd.x + toSlot.z * fwd.z < 0f;
+            if (turned) f.SetForward(fwd * -1f);
+            Vector3 slot = f.GetPositionOfSlot(Slot.RoutingSlot_0), kitchen = sSwStove.GetPositionOfSlot(Slot.RoutingSlot_0);
+            Route route = s.CreateRoute();
+            route.PlanToSlot(f, Slot.RoutingSlot_0);
+            RoutePlanResult p = route.PlanResult;
+            bool room = World.GetRoomId(slot) == World.GetRoomId(kitchen), wall = World.WallExistsBetweenPoints(f.LotCurrent.LotId, slot, kitchen, eRoomDefinition.PlacementBlocking);
+            string line = "fridge at " + V3(f.Position) + ", forward " + V3(f.ForwardVector) + (turned ? " turned" : "") + ", slot " + V3(slot) + " room " + World.GetRoomId(slot) + ", wall to the stove slot " + wall + ", " + p.mType + ", candidates " + p.mNumCandidatePointsGenerated + "/" + p.mNumAcceptedPoints + "/" + p.mNumRejectedPoints + ", blocker " + p.mBlockerType + SwWho(p.mBlockerObjectId);
+            bool ok = p.mType.ToString().IndexOf("Failed", StringComparison.Ordinal) < 0 && room && !wall;
+            if (!ok)
+                foreach (GameObject o in Sims3.Gameplay.Queries.GetObjects<GameObject>(slot, 2f))
+                    if (o != f) line += "; " + o.GetType().Name + " at " + V3(o.Position);
+            SwLine("stove-repeat: " + line.Substring(0, Math.Min(line.Length, 440)));
+            if (ok) return f;
+            tried += line.Substring(0, Math.Min(line.Length, 200)) + " | ";
+            f.Destroy();
+            return null;
         }
 
         static object StoveRepeatRun(Args a)
