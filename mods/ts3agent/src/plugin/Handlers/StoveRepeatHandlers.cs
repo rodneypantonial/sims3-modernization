@@ -45,7 +45,8 @@ namespace Ts3Agent
         static bool sSrWalk;
         static double sSrReach, sSrRan;
         static readonly List<string> sSrSteps = new List<string>();
-        static string sSrFailed = "", sSrWhy = "", sSrFirstPlan, sSrNoPath;
+        static string sSrFailed = "", sSrWhy = "", sSrFirstPlan, sSrNoPath, sSrPlanLine;
+        static int sSrAte, sSrTrans00, sSrTrans11, sSrTransOther, sSrWalk60, sSrPerm;
         static Sim sSrSim;
         static GameObject sSrTarget;
         static Vector3 sSrGoal;
@@ -164,7 +165,7 @@ namespace Ts3Agent
         {
             Sim s = Util.ActiveSim();
             sSrSim = s;
-            sSrFull = 0;
+            sSrFull = sSrAte = sSrTrans00 = sSrTrans11 = sSrTransOther = sSrWalk60 = sSrPerm = 0;
             RoutingComponent.sPostPlanProfileCallback = SrPlanned;
             SrWalkers(s);
             SwLine("stove-repeat: start, " + cycles + " bakes then " + mix + " mix orders, " + s.FullName + " at " + V3(s.Position));
@@ -179,6 +180,8 @@ namespace Ts3Agent
                 string label = "cycle " + (i + 1) + " " + (stove ? "stove" : "fridge") + " " + kind;
                 string why = SrCycle(s, label, stove, kind);
                 if (why == null) continue;
+                if (SrTransient(s, label, stove, why)) continue;  // a live region that clears: counted, not a stop
+                sSrPerm++;
                 sSrFailed = label + ": " + why;
                 sSrWalk = false;  // no more orders, the NPCs' too
                 SwLine("stove-repeat: FIRST FAILURE " + sSrFailed + ", at " + V3(s.Position) + ", doing " + ScName(s) + ", full bakes before it " + sSrFull);
@@ -188,10 +191,66 @@ namespace Ts3Agent
                     while (System.Environment.TickCount - t0 < at * 1000) Ticks(3);
                     SrDump(s, label + " +" + at + " s");
                 }
-                SwLine("stove-repeat: end, failed at " + sSrFailed);
+                SwLine("stove-repeat: end, failed at " + sSrFailed + "; " + SrTotals());
                 return;
             }
-            SwLine("stove-repeat: end, no failure in " + (cycles + mix) + " orders, full bakes " + sSrFull + " (not proof), " + sSrSimBlocked + " no-path plans with a Sim as blocker");
+            SwLine("stove-repeat: end, no permanent failure in " + (cycles + mix) + " orders (not proof), " + SrTotals() + ", " + sSrSimBlocked + " no-path plans with a Sim as blocker");
+        }
+
+        // the end line's counts: bakes (the chain reached the oven), ate (and cleaned up too), the transients split by the plan's candidates, the wide-search walk-aways, the stops
+        static string SrTotals()
+        {
+            return "full bakes " + sSrFull + " (ate and cleaned up " + sSrAte + "), transients " + (sSrTrans00 + sSrTrans11 + sSrTransOther) + " (candidates 0/0/0 " + sSrTrans00 + ", 1/1/0 " + sSrTrans11 + ", other " + sSrTransOther
+                + "), 60-candidate walk-aways " + sSrWalk60 + ", permanent fails " + sSrPerm;
+        }
+
+        // the Sim idle for kSrIdleMs, as a player waits before the next click; after maxMs what is left is cancelled
+        static void SrFree(Sim s, int maxMs)
+        {
+            int t0 = System.Environment.TickCount, idle = 0;
+            while (true)
+            {
+                Ticks(3);
+                int now = System.Environment.TickCount;
+                idle = SrIdle(s, ScName(s)) ? (idle == 0 ? now : idle) : 0;
+                if (idle != 0 && now - idle >= kSrIdleMs) return;
+                if (now - t0 >= maxMs) { s.InteractionQueue.CancelAllInteractions(); return; }
+            }
+        }
+
+        // a failed plan is a stop only when it stays: the same target failing at the +5 s and the +30 s plan, or a blocker that is no object. Anything else (a live region of a social
+        // interaction that is over a moment later) is counted, logged and the run goes on once the Sim is free. True = a transient, go on
+        static bool SrTransient(Sim s, string label, bool stove, string why)
+        {
+            bool planFail = why == "plan from here failed", noPath = why.StartsWith("no path to the target", StringComparison.Ordinal);
+            if (!planFail && !noPath) return false;
+            string line = planFail ? sSrPlanLine : sSrNoPath;
+            if (line == null || StoveRepeatCore.NoObject(line)) return false;
+            string doing = ScName(s);
+            GameObject target = stove ? (GameObject)sSwStove : sSwFridge;
+            Vector3 slot = target.GetPositionOfSlot(Slot.RoutingSlot_0);
+            int t0 = System.Environment.TickCount;
+            string at = null, recheck = null;
+            foreach (int sec in new int[] { 5, 30 })
+            {
+                while (System.Environment.TickCount - t0 < sec * 1000) Ticks(3);
+                sSwProbing = true;
+                string plan = SwPlan(s, "r", label + " recheck +" + sec + " s", false, stove ? 0 : 2, slot);
+                sSwProbing = false;
+                if (StoveRepeatCore.Failed(plan)) continue;
+                at = "+" + sec + " s";
+                recheck = plan;
+                break;
+            }
+            if (at == null) return false;  // failing at +5 s and +30 s: permanent
+            string split = StoveRepeatCore.Split(line);
+            if (split == "0/0/0") sSrTrans00++;
+            else if (split == "1/1/0") sSrTrans11++;
+            else sSrTransOther++;
+            if (StoveRepeatCore.WalkAway(recheck)) sSrWalk60++;
+            SwLine("stove-repeat: transient " + label + ", plan " + line + ", doing " + doing + ", cleared at " + at + ", then " + recheck);
+            SrFree(s, 120000);
+            return true;
         }
 
         // NPCs only, placed by cheat: a long plan each second keeps a route job in flight when a bake's region goes. Nobody of the household walks here
@@ -279,13 +338,15 @@ namespace Ts3Agent
             }
             string why = kind == "bake-wall" ? SrBack(s, label) : null;
             if (why != null) { SwLine(SrState(label)); return why; }
+            SrFree(s, 120000);  // plans only when the Sim is free: a plan during a social interaction meets that interaction's live region (the 11-07 stop at cycle 3)
             sSrPlans = 0;
             sSrSteps.Clear();
             SrAim(target, slot);
             sSwProbing = true;
             string plan = SwPlan(s, "r", label + " plan", false, stove ? 0 : 2, slot);
             sSwProbing = false;
-            if (plan.IndexOf("Failed", StringComparison.Ordinal) >= 0 && plan.IndexOf("blocker Sim", StringComparison.Ordinal) < 0) return "plan from here failed";
+            sSrPlanLine = plan;
+            if (StoveRepeatCore.Failed(plan)) return "plan from here failed";
             string recipe = finish ? SrFinish(s) : SrOrder(s, target, stove, kind);
             if (recipe == null) return "no use: " + sSrWhy;
             why = SrWait(s, slot, stove, kind);
@@ -296,7 +357,9 @@ namespace Ts3Agent
             SwLine("stove-repeat: " + label + " recipe " + recipe + ", first real plan " + first + ", plans " + sSrPlans + ", reach " + reach.ToString("0.0", CultureInfo.InvariantCulture) + " s, ran " + (ran >= 0 ? "y " + ran.ToString("0.0", CultureInfo.InvariantCulture) + " s" : "n"));
             string steps = string.Join(">", sSrSteps.ToArray());
             SwLine("stove-repeat: " + label + " steps " + steps.Substring(0, Math.Min(steps.Length, 300)));
-            if (bake && sSrSteps.Contains("BakingDish_CookInOven") && sSrSteps.Contains("Eat") && sSrSteps.Contains("ServingContainer_CleanUp")) sSrFull++;
+            // a full bake = the chain reached the oven and the order ended without a failure. The old test also wanted Eat and CleanUp in the steps, and the chain often skips Eat
+            // ("no entry Eat": the cycles 1 and 2 of the 11-07 run reached BakingDish_CookInOven and counted 0); those are counted apart as "ate and cleaned up"
+            if (bake && why == null && StoveRepeatCore.Baked(sSrSteps)) { sSrFull++; if (StoveRepeatCore.Ate(sSrSteps)) sSrAte++; }
             if (why == null && !bake && !finish) why = SrBack(s, label);
             SwLine(SrState(label));
             return why;

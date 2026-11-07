@@ -1,0 +1,40 @@
+using System;
+using System.Collections.Generic;
+using Ts3Agent;
+
+static class StoveRepeatTest
+{
+    static void Is(bool ok, string what) { if (!ok) throw new Exception("FAIL: " + what); }
+
+    static int Main()
+    {
+        string noPath = "bin 0, FailedBecauseNoPathToDestination, blocker Object 0x38B400F51DEA6380 region footprint (Null, DynamicSlot) at 1392.3,1666.1 at 1392.3,1666.1, path 0.0 m, candidates 0/0/0, plan 516 ms, from 1392.2,1666.5 room 1";
+        string ghost = "bin 0, FailedBecauseNoPathToDestination, blocker Object 0x38B400F51DACAB20 no object at 1394.5,1668.4, path 0.0 m, candidates 1/1/0, plan 16 ms";
+        string good = "bin 0, Succeeded, blocker None 0x0, path 31.8 m, candidates 62/60/2, plan 3 ms";
+        string simBlock = "bin 0, FailedBecauseNoPathToDestination, blocker Sim 0x38B400F51DAB3960 Sim at 1392.1,1667.5, path 0.0 m, candidates 1/1/0";
+        Is(StoveRepeatCore.Split(noPath) == "0/0/0", "0/0/0 split");
+        Is(StoveRepeatCore.Split(ghost) == "1/1/0", "1/1/0 split");
+        Is(StoveRepeatCore.Split(good) == "other", "62/60/2 is other");
+        Is(StoveRepeatCore.Split("no plan here") == "other" && StoveRepeatCore.Candidates("no plan here") == null, "no candidates in a line");
+        Is(StoveRepeatCore.Candidates(good)[0] == 62 && StoveRepeatCore.Candidates(good)[1] == 60, "candidates parsed");
+        Is(StoveRepeatCore.Failed(noPath) && StoveRepeatCore.Failed(ghost), "failed plans");
+        Is(!StoveRepeatCore.Failed(good) && !StoveRepeatCore.Failed(simBlock) && !StoveRepeatCore.Failed(null), "good, Sim-blocked and no line are not failures");
+        Is(StoveRepeatCore.NoObject(ghost) && !StoveRepeatCore.NoObject(noPath), "no object blocker");
+        Is(StoveRepeatCore.WalkAway(good) && !StoveRepeatCore.WalkAway(noPath), "the 60-candidate walk-away is a good plan with a wide search");
+        // the 11-07 run: a live region at the first plan that clears at +5 s is a transient, the ghost is a stop at once, two fails in a row are a stop
+        Is(!StoveRepeatCore.Permanent(noPath, true, false), "clears at +5 s: transient");
+        Is(!StoveRepeatCore.Permanent(noPath, false, true), "clears at +30 s: transient");
+        Is(StoveRepeatCore.Permanent(noPath, false, false), "failing at +5 s and +30 s: permanent");
+        Is(StoveRepeatCore.Permanent(ghost, true, true), "a no object blocker is permanent even when the rechecks pass");
+        // the 11-07 cycles 1 and 2: the chain reached the oven, Eat was skipped ("no entry Eat" is not a step)
+        List<string> c1 = new List<string>(new string[] { "ReadBook", "Fridge_Have", "FoodTray_Prepare", "BakingDish_Prepare", "BakingDish_CookInOven", "PutDownHeldObject", "PutAwayLeftovers", "no entry Eat", "PutAwayLeftovers", "ServingContainer_CleanUp", "UseDishwasher" });
+        Is(StoveRepeatCore.Baked(c1) && !StoveRepeatCore.Ate(c1), "cycle 1 of 11-07: a bake, not ate");
+        List<string> full = new List<string>(c1);
+        full.Remove("no entry Eat");
+        full.Add("Eat");
+        Is(StoveRepeatCore.Baked(full) && StoveRepeatCore.Ate(full), "with Eat: baked and ate");
+        Is(!StoveRepeatCore.Baked(new List<string>(new string[] { "ReadBook", "Fridge_Have", "ChangeIntoOuterwear" })), "no oven, no bake");
+        Console.WriteLine("stove repeat core ok");
+        return 0;
+    }
+}
