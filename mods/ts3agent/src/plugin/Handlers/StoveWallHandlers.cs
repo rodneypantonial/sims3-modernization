@@ -52,6 +52,7 @@ namespace Ts3Agent
             Dispatcher.Register("stove_wall_status", StoveWallStatus);
             Dispatcher.Register("clock_hour", ClockHour);
             RegisterStoveOven();
+            RegisterStoveCancel();
         }
 
         static Stove sSwStove;
@@ -204,14 +205,15 @@ namespace Ts3Agent
             s.SetPosition(sSwSpot);
         }
 
-        // one plan, nothing walks. kind 0 = the stove's routing slot (BakingDish_CookInOven's plan), 1 = point
+        // one plan, nothing walks. kind 0 = the stove's routing slot (BakingDish_CookInOven's plan), 1 = point, 2 = the fridge's routing slot (Fridge.RouteToOpen's plan)
         static string SwPlan(Sim s, string arm, string label, bool bin, int kind, Vector3 to)
         {
             Route route = s.CreateRoute();
             uint t0 = (uint)System.Environment.TickCount;
-            if (kind == 0) route.PlanToSlot(sSwStove, Slot.RoutingSlot_0); else route.PlanToPoint(to);
+            if (kind == 0) route.PlanToSlot(sSwStove, Slot.RoutingSlot_0); else if (kind == 2) route.PlanToSlot(sSwFridge, Slot.RoutingSlot_0); else route.PlanToPoint(to);
             uint ms = (uint)System.Environment.TickCount - t0;
             RoutePlanResult p = route.PlanResult;
+            if (sScQuiet && p.mBlockerType == RouteBlockerType.Object && !sScSeen.Contains(p.mBlockerObjectId) && GameObject.GetObject(new ObjectGuid(p.mBlockerObjectId)) is Null) sScSeen.Add(p.mBlockerObjectId);
             string line = "stove-wall: arm " + arm + " " + label + " bin " + (bin ? 1 : 0) + ", " + p.mType + ", blocker " + p.mBlockerType + " 0x" + p.mBlockerObjectId.ToString("X") + SwWho(p.mBlockerObjectId)
                 + (p.mBlockerType != RouteBlockerType.None ? " at " + V3(p.mBlockerLocation) : "")
                 + ", path " + p.mDistanceTotal.ToString("0.0", CultureInfo.InvariantCulture) + " m, candidates " + p.mNumCandidatePointsGenerated + "/" + p.mNumAcceptedPoints + "/" + p.mNumRejectedPoints
