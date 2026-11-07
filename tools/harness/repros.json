@@ -26920,10 +26920,26 @@
           "cmd": "route_replan",
           "setup": false,
           "args": {
-            "count": 3
+            "count": 1
+          },
+          "waitS": 0.1,
+          "note": "fire: first replan"
+        },
+        {
+          "cmd": "footprint_nudge",
+          "setup": true,
+          "args": {},
+          "waitS": 0,
+          "note": "world write (an object footprint rewritten) inside ReplanDedupe's 500 ms window"
+        },
+        {
+          "cmd": "route_replan",
+          "setup": false,
+          "args": {
+            "count": 2
           },
           "waitS": 4,
-          "note": "fire: repeats"
+          "note": "fire: repeats after the write"
         }
       ],
       "arms": [

@@ -46,6 +46,7 @@ namespace Ts3Agent
             Dispatcher.Register("buy_object", BuyObject);
             Dispatcher.Register("sell_object", SellObject);
             Dispatcher.Register("move_object", MoveObject);
+            Dispatcher.Register("footprint_nudge", FootprintNudge);
             Dispatcher.Register("place_object", PlaceObject);
             Dispatcher.Register("replace_object", ReplaceObject);
             Dispatcher.Register("set_transform", SetTransform);
@@ -1061,6 +1062,37 @@ namespace Ts3Agent
             r["value"] = value;
             if (hh != null) r["funds"] = hh.FamilyFunds;
             return r;
+        }
+
+        // footprint_nudge {}: a world write for repros (docs/249 row 9: ReplanDedupe's repeat after footprint writes). The first plain object of the active
+        // Sim's lot (not a Sim, door, window, fence or stairs) moves 2 cm and back: two SetPosition calls, so its footprint is rewritten. found false: no object.
+        static object FootprintNudge(Args a)
+        {
+            RequireLive();
+            Dictionary<string, object> r = Util.Obj();
+            Sim s = Util.ActiveSim();
+            Lot lot = s.LotCurrent;
+            r["found"] = false;
+            if (lot == null) return r;
+            foreach (GameObject o in lot.GetObjects<GameObject>())
+            {
+                if (o == null || o.HasBeenDestroyed || !o.InWorld || o is Sim || o is Lot || IsStructural(o.GetType().Name)) continue;
+                Vector3 p = o.Position;
+                o.SetPosition(new Vector3(p.x + 0.02f, p.y, p.z));
+                o.SetPosition(p);
+                r["found"] = true;
+                r["object"] = Util.ObjectName(o);
+                r["position"] = Pos(p);
+                break;
+            }
+            return r;
+        }
+
+        static bool IsStructural(string type)
+        {
+            foreach (string k in new[] { "Door", "Window", "Fence", "Stair", "Gate", "Wall" })
+                if (type.IndexOf(k, StringComparison.Ordinal) >= 0) return true;
+            return false;
         }
 
         static object MoveObject(Args a)

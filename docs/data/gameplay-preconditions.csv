@@ -208,3 +208,4 @@ stove_wall_setup,StoveWallHandlers,Live,Build Mode: a stove and fridge and count
 stove_wall_probe,StoveWallHandlers,Live,none (the Sim is put on its spot; plans only; nothing walks),cheat,after stove_wall_setup,handler,live
 stove_wall_cook,StoveWallHandlers,Live,the stove Have/Bake menu entry for a user-directed Sim (Sim put on its spot first),cheat,after stove_wall_setup,handler,live
 stove_wall_end,StoveWallHandlers,Live,none (reads where the bake got to),harness,after stove_wall_cook,handler,live
+footprint_nudge,ControlHandlers,Live,none (an object of the lot moves 2 cm and back; a world write for repros),cheat,active Sim on a lot with objects,handler,live
