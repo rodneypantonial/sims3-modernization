@@ -30,7 +30,7 @@
         "Discourage.DestroyPark": 1,
         "Discourage.DestroyParkDx": 1,
         "Discourage.GhostTest": 1,
-        "Discourage.GhostSweep": 1,
+        "Discourage.GhostSweep": 2,
         "Discourage.LostRemovalFix": 1,
         "Discourage.RemovalFirst": 1,
         "UserDiag.Enabled": 1
