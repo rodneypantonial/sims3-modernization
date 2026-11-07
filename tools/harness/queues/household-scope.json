@@ -4,7 +4,7 @@
     {
       "id": "household-scope-foreign",
       "note": "docs/249 rows 2, 3: a household Sim's foreign, stuck-check or vehicle plan is cut by time",
-      "asi": "game-copy/ts3native.asi.household",
+      "asi": "game-copy/ts3native.asi.household2",
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "nativeRequire": "kdScopeN>=1,kdExempt>=1,watchdogs<=0",
@@ -33,7 +33,7 @@
     {
       "id": "household-watchdog-noreset",
       "note": "docs/249 row 4: watchdog case 49 resets a household Sim after 10 failed plans over 30 sim-minutes",
-      "asi": "game-copy/ts3native.asi.household",
+      "asi": "game-copy/ts3native.asi.household2",
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "nativeRequire": "kdScopeN>=1,watchdogs<=0",
@@ -60,7 +60,7 @@
     {
       "id": "household-unseenanim-hold",
       "note": "docs/249 row 7: [UnseenAnim] can sum pose passes for a household Sim over 80 m from every viewer table entry",
-      "asi": "game-copy/ts3native.asi.household",
+      "asi": "game-copy/ts3native.asi.household2",
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "nativeRequire": "kdAaHeld>=1,watchdogs<=0",
@@ -87,7 +87,7 @@
     {
       "id": "household-replandedupe-scope",
       "note": "docs/249 row 9: ReplanDedupe answers a repeat with the old failure after object footprint writes, not proven exact",
-      "asi": "game-copy/ts3native.asi.household",
+      "asi": "game-copy/ts3native.asi.household2",
       "save": "Baseline-SV-Spring",
       "noiseCheck": false,
       "nativeRequire": "kdScopeN>=1,kdRdHeld>=1,watchdogs<=0",
