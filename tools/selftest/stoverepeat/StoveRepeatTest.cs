@@ -34,6 +34,10 @@ static class StoveRepeatTest
         full.Add("Eat");
         Is(StoveRepeatCore.Baked(full) && StoveRepeatCore.Ate(full), "with Eat: baked and ate");
         Is(!StoveRepeatCore.Baked(new List<string>(new string[] { "ReadBook", "Fridge_Have", "ChangeIntoOuterwear" })), "no oven, no bake");
+        // no use (the 11-07 cycle 9, free will picked SplashInPuddle): never a stop alone, a stop only 5 in a row with a plan failure
+        Is(!StoveRepeatCore.NoUseStop(1, 0) && !StoveRepeatCore.NoUseStop(4, 1), "one to four no use cycles go on");
+        Is(!StoveRepeatCore.NoUseStop(5, 0) && !StoveRepeatCore.NoUseStop(9, 0), "no use without a plan failure goes on");
+        Is(StoveRepeatCore.NoUseStop(5, 1) && StoveRepeatCore.NoUseStop(6, 2), "5 in a row with a plan failure stops");
         Console.WriteLine("stove repeat core ok");
         return 0;
     }

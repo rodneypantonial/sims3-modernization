@@ -51,6 +51,10 @@ namespace Ts3Agent
         public static bool Baked(IList<string> steps) { return steps.Contains("BakingDish_CookInOven"); }
         public static bool Ate(IList<string> steps) { return steps.Contains("Eat") && steps.Contains("ServingContainer_CleanUp"); }
 
+        // "no use" (the Sim never used the target) is a stop only after kNoUseRow cycles in a row with a plan failure among them
+        public const int kNoUseRow = 5;
+        public static bool NoUseStop(int inARow, int planFailsInTheRow) { return inARow >= kNoUseRow && planFailsInTheRow > 0; }
+
         // a failed plan is a permanent fail when it is the same at +5 s and at +30 s, or its blocker is no object at all (okAt5/okAt30: the recheck plan was fine)
         public static bool Permanent(string firstLine, bool okAt5, bool okAt30)
         {

@@ -46,7 +46,7 @@ namespace Ts3Agent
         static double sSrReach, sSrRan;
         static readonly List<string> sSrSteps = new List<string>();
         static string sSrFailed = "", sSrWhy = "", sSrFirstPlan, sSrNoPath, sSrPlanLine;
-        static int sSrAte, sSrTrans00, sSrTrans11, sSrTransOther, sSrWalk60, sSrPerm;
+        static int sSrAte, sSrTrans00, sSrTrans11, sSrTransOther, sSrWalk60, sSrPerm, sSrNoUse, sSrNoUseRow, sSrNoUsePlanFail;
         static Sim sSrSim;
         static GameObject sSrTarget;
         static Vector3 sSrGoal;
@@ -165,7 +165,7 @@ namespace Ts3Agent
         {
             Sim s = Util.ActiveSim();
             sSrSim = s;
-            sSrFull = sSrAte = sSrTrans00 = sSrTrans11 = sSrTransOther = sSrWalk60 = sSrPerm = 0;
+            sSrFull = sSrAte = sSrTrans00 = sSrTrans11 = sSrTransOther = sSrWalk60 = sSrPerm = sSrNoUse = sSrNoUseRow = sSrNoUsePlanFail = 0;
             RoutingComponent.sPostPlanProfileCallback = SrPlanned;
             SrWalkers(s);
             SwLine("stove-repeat: start, " + cycles + " bakes then " + mix + " mix orders, " + s.FullName + " at " + V3(s.Position));
@@ -179,8 +179,9 @@ namespace Ts3Agent
                 if (stove && sSwStove.IsCookingSomething()) kind = "finish";
                 string label = "cycle " + (i + 1) + " " + (stove ? "stove" : "fridge") + " " + kind;
                 string why = SrCycle(s, label, stove, kind);
-                if (why == null) continue;
+                if (why == null) { sSrNoUseRow = sSrNoUsePlanFail = 0; continue; }
                 if (SrTransient(s, label, stove, why)) continue;  // a live region that clears: counted, not a stop
+                if (why.StartsWith("no use", StringComparison.Ordinal) && SrNoUse(s, label, stove, why)) continue;  // the Sim chose something else (free will is on): counted, not a stop
                 sSrPerm++;
                 sSrFailed = label + ": " + why;
                 sSrWalk = false;  // no more orders, the NPCs' too
@@ -201,7 +202,24 @@ namespace Ts3Agent
         static string SrTotals()
         {
             return "full bakes " + sSrFull + " (ate and cleaned up " + sSrAte + "), transients " + (sSrTrans00 + sSrTrans11 + sSrTransOther) + " (candidates 0/0/0 " + sSrTrans00 + ", 1/1/0 " + sSrTrans11 + ", other " + sSrTransOther
-                + "), 60-candidate walk-aways " + sSrWalk60 + ", permanent fails " + sSrPerm;
+                + "), 60-candidate walk-aways " + sSrWalk60 + ", no use cycles " + sSrNoUse + ", permanent fails " + sSrPerm;
+        }
+
+        // an order the Sim never used the target for (free will picked another interaction, 11-07 cycle 9: AutonomousSplashInPuddle): counted, what is left is cancelled, the Sim is
+        // waited for, a plan from where it stands is checked, and the run goes on. A stop only when it repeats StoveRepeatCore.NoUseStop cycles in a row with a plan failure among them
+        static bool SrNoUse(Sim s, string label, bool stove, string why)
+        {
+            sSrNoUse++;
+            sSrNoUseRow++;
+            SwLine("stove-repeat: no use " + label + ", " + why);
+            SrFree(s, 120000);
+            GameObject target = stove ? (GameObject)sSwStove : sSwFridge;
+            Vector3 slot = target.GetPositionOfSlot(Slot.RoutingSlot_0);
+            sSwProbing = true;
+            string plan = SwPlan(s, "r", label + " after no use", false, stove ? 0 : 2, slot);
+            sSwProbing = false;
+            if (StoveRepeatCore.Failed(plan)) sSrNoUsePlanFail++;
+            return !StoveRepeatCore.NoUseStop(sSrNoUseRow, sSrNoUsePlanFail);
         }
 
         // the Sim idle for kSrIdleMs, as a player waits before the next click; after maxMs what is left is cancelled
