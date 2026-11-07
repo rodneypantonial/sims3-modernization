@@ -1301,6 +1301,8 @@ static void JitKill(JitMeth& m, DWORD ip) {
 
 // ---- JitEnter: the jump-table entry of JIT_OP (eax = edx = JIT_OP, edi = ip); jitCalls counts entries: calls and returns into a method ----
 static void JitVerifyEnterStub();
+static void JcEnterStub();
+static volatile int g_jcOn;           // [MonoJit] Capture=1 (monojit-capture.h)
 static __declspec(naked) void JitEnter() {
     __asm {
         mov eax, edi
@@ -1320,6 +1322,8 @@ static __declspec(naked) void JitEnter() {
         cmp ecx, g_jitSimTid
         jne other
         inc ts3native_counters.jitCalls
+        cmp g_jcOn, 0
+        jne cap
         cmp g_jitVerifyOn, 0
         jne slow
         mov ebx, [ebp - 8]
@@ -1335,6 +1339,8 @@ static __declspec(naked) void JitEnter() {
         jmp dword ptr [ecx + edx * 4]
     slow:
         jmp JitVerifyEnterStub
+    cap:
+        jmp JcEnterStub
     }
 }
 
@@ -1988,6 +1994,14 @@ static __declspec(naked) void JitVerifyExitStub() {  // edi = ip of a compiled r
     }
 }
 
+#define JC_LOG_NL ""
+#define JC_METH(e) ((e)->m)
+#define JC_RM(e) ((e)->m->rm)
+#define JC_OPNAME(op) g_jitOpNames[op]
+#define JC_ON_SIM true  // JitEnter already sent every other thread away
+#define JC_NEXT(r, e) (g_jitVerifyOn ? JitVerifySlow(r, e, 0) : JitNative(r, e))
+#include "monojit-capture.h"  // [MonoJit] Capture=1: real arguments for the host's replay
+
 // ---- the post-pass (ilpatch.cpp's detour, after EA's transform) ----
 static bool JitHashKnown(const char* full, const char* mn, DWORD size, const BYTE sha[32]) {
     for (int i = 0; i < g_jitRowN; i++)
@@ -2053,6 +2067,7 @@ static void __cdecl JitTick() {
     const bool on = ts3native_counters.jitSwitch != 0;
     if (on != g_jitPatched) JitSetPatched(on);
     if (g_jitTrap) JitTrapTick();
+    if (g_jcOn) JcTick();
 }
 // for the crash report: a fault inside compiled code names its method
 static bool JitFaultName(DWORD eip, char* out, int n) {
@@ -2124,8 +2139,20 @@ static void JitReadList(const wchar_t* ini) {
     for (char* t = strtok_s(g_jitUserBuf, ",", &ctx); t && g_jitUserN < 32; t = strtok_s(NULL, ",", &ctx)) g_jitUser[g_jitUserN++] = t;
 }
 
+static void JitCaptureOn(const wchar_t* ini) {
+    wchar_t path[MAX_PATH] = L"";
+    GetPrivateProfileStringW(L"MonoJit", L"CaptureFile", L"", path, MAX_PATH, ini);
+    const auto num = [ini](const wchar_t* k, int d) { return (int)GetPrivateProfileIntW(L"MonoJit", k, d, ini); };
+    if (!path[0] || !JcInit(path, num(L"CaptureFirst", 8), num(L"CaptureReservoir", 8), num(L"CaptureDepth", 4), num(L"CaptureObjs", 256), (DWORD)num(L"CaptureBytes", 65536),
+                            (DWORD)num(L"CaptureObjMax", 16384), (DWORD)num(L"CaptureBudgetUs", 2000), (DWORD)num(L"CaptureMaxMb", 64) << 20)) {
+        Log("SKIP mono jit capture: no CaptureFile, or it cannot be opened (err %lu)", GetLastError());
+        return;
+    }
+    Log("OK   mono jit capture (docs/537 §17)%s", g_jitLazy || g_jitInline ? ": Direct or Inline on, their calls do not reach JitEnter and are not sampled" : "");
+}
+
 // ts3native.ini [MonoJit] Enabled=1, Mode=1 compiled | 2 verify, VerifyEvery=<n>, Groups=<mask>, List=<names>, Direct=1 lazy frames,
-// DirectLeaf=1 leaves only, Trap=1 the reader trap (TrapEvery=<n>), Inline=1|2 tiny callees at compiled call sites, Wide=1 the S5 templates and methods with clauses. true = installed (keep the log). After every other code
+// DirectLeaf=1 leaves only, Trap=1 the reader trap (TrapEvery=<n>), Inline=1|2 tiny callees at compiled call sites, Wide=1 the S5 templates and methods with clauses, Capture=1 argument samples to CaptureFile=<path> (docs/537 §17; CaptureFirst, CaptureReservoir, CaptureDepth, CaptureObjs, CaptureBytes, CaptureObjMax, CaptureBudgetUs, CaptureMaxMb). true = installed (keep the log). After every other code
 // patch, before [AutShadow] (docs/527 §4.1), and only on the Steam 1.67 exe.
 static bool ApplyMonoJit(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"MonoJit", L"Enabled", 0, ini)) return false;
@@ -2173,6 +2200,7 @@ static bool ApplyMonoJit(const wchar_t* ini) {
         g_jitTrap = true;
         C.jitTrapOn = 1;
     }
+    if (GetPrivateProfileIntW(L"MonoJit", L"Capture", 0, ini)) JitCaptureOn(ini);
     g_jitMode = mode;
     g_jitPatched = true;
     C.jitSwitch = 1;

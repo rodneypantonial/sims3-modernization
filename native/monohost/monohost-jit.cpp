@@ -1369,6 +1369,8 @@ static void JitSetPatched(bool on) {
 
 // ---- JitEnter: the jump-table entry of JIT_OP (eax = edx = JIT_OP, edi = ip) ----
 static int g_jitVerifyOn;
+static void JcEnterStub();
+static volatile int g_jcOn;  // MONOHOST_JITCAPTURE=<file>: the game's [MonoJit] Capture=1 on the host, ts3native/monojit-capture.h
 static __declspec(naked) void JitEnter() {
     __asm {
         mov eax, edi
@@ -1384,6 +1386,8 @@ static __declspec(naked) void JitEnter() {
         jne probe
         int 3                      // a patched word without an entry: cannot happen
     found:
+        cmp g_jcOn, 0
+        jne cap
         cmp g_jitVerifyOn, 0
         jne slow
         mov ecx, g_jitSatbOnP      // Satb span on and this is its worker: the live handler (redirect stub) of the original opcode
@@ -1405,6 +1409,8 @@ static __declspec(naked) void JitEnter() {
         jmp dword ptr [eax + 4]
     slow:
         jmp JitVerifyEnterStub
+    cap:
+        jmp JcEnterStub
     }
 }
 
@@ -1881,6 +1887,14 @@ static __declspec(naked) void JitVerifyExitStub() {  // edi = ip of a compiled r
     }
 }
 
+#define JC_LOG_NL "\n"
+#define JC_METH(e) JitMethOf((e)->rm)
+#define JC_RM(e) ((e)->rm)
+#define JC_OPNAME(op) (((const char* const*)(uintptr_t)0x11949E0)[op])
+#define JC_ON_SIM (GetCurrentThreadId() == g_jitMainTid)
+#define JC_NEXT(r, e) (g_jitVerifyOn ? JitVerifySlow(r, e, 0) : JitNative(r, e))
+#include "../ts3native/monojit-capture.h"  // docs/537 §17: the game's capture, run here on the corpus before it runs in the game
+
 // verify only: GC_malloc_atomic 0xE4BDC0 -> GC_malloc 0xE4BE30 (docs/57 §1), so pointer-free objects come zeroed and the
 // slack after a boxed value or array is the same in both passes (atomic blocks keep old bytes). Off while M5 installs its
 // P3 detours (they check the original bytes) and runs.
@@ -2016,6 +2030,7 @@ static void JitCorpusRun() {
     memcpy(allow0, g_icAllow, sizeof(allow0));
     for (int i = 0; i < g_icCount; i++) for (const char* z : kCorpusZero) if (!g_icAllow[i] && strstr(g_icNames[i], z)) g_icAllow[i] = 1;
     for (int c = c0; c <= c1 && c < n; c++) {
+        if (g_jcOn) JcTick();
         int ref = 0, ref2 = 0, got = 0;
         g_jitVerifyOn = 0, JitSetPatched(false);
         const bool ok = JitCorpusCall(m, c, &ref) && JitCorpusCall(m, c, &ref2);
@@ -2112,6 +2127,24 @@ static void JitPrepRun() {
     }
     fclose(f);
     Log("jitprep: %d methods, %d compiled\n", n, compiled);
+}
+
+#include "monohost-jitreplay.cpp"  // docs/537 §17: MONOHOST_JITREPLAY
+
+// MONOHOST_JITCAPTURE or MONOHOST_JITREPLAY: only the managed test assembly, then the corpus under capture and / or the replay, no M1-M5
+static bool JitQuickRun() {
+    char x[8] = "";
+    const bool cap = g_jc != NULL, rep = GetEnvironmentVariableA("MONOHOST_JITREPLAY", NULL, 0) != 0;
+    if (!cap && !rep) return false;
+    int st = -1;
+    void* img = LoadImageByName("MonoHostTest.dll");
+    if (img) ((AsmLoadFromFull)0xE68290)(img, "MonoHostTest.dll", &st, 0);
+    g_testK = Cls(img, "MonoHostTest", "HostTest");
+    g_callK = Cls(img, "MonoHostTest", "CallTest");
+    if (cap && GetEnvironmentVariableA("MONOHOST_JITCORPUS", x, sizeof(x)) && x[0] == '1') JitCorpusRun();
+    if (cap) JcFlush(), JcLog();
+    JitReplayRun();
+    return true;
 }
 
 static void JitBenchRun() {
@@ -2312,6 +2345,8 @@ static bool InstallJit() {
         DWORD ent = (DWORD)(uintptr_t)JitEnter;
         if (!g_jitTab || !g_jitCode || !mt::Write(table + JIT_OP, &ent, 4)) { Log("jit: setup failed\n"); return false; }
         Log("jit: JIT_OP 0x%X -> JitEnter, %s%s\n", JIT_OP, g_jitExitAll ? "every instruction an exit, " : "", g_jitCountOn ? "counting" : "");
+        wchar_t cap[MAX_PATH] = L"";
+        if (GetEnvironmentVariableW(L"MONOHOST_JITCAPTURE", cap, MAX_PATH) && !JcInit(cap, 8, 8, 4, 256, 65536, 16384, 1000000, 64u << 20)) Log("jit capture: cannot open the file\n");
     }
     if (GetEnvironmentVariableA("MONOHOST_JITLIST", g_jitListBuf, sizeof(g_jitListBuf))) {
         char* ctx = NULL;

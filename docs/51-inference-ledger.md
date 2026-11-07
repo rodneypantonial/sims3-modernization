@@ -6055,3 +6055,12 @@ Same columns as §3. Sources: capstone over the Steam 1.67 `TS3W.exe` and `tools
 | I-445-1 | 200 §13 | `PickFloorAtWindowPoint` hits only tiles with a floor: bare lot ground gives false | `0xAFF7D0` fails when `0xA8FA40` is false and the allow flag is 0; empty lot gave 0 of 285 | `layout-repro-smoke`, `calib.buy.picks` after the floor tool | picks hit on the new floor | picks fail on floored tiles in Buy too | **inferred** |
 | I-445-3 | 200 §13 | The door tool needs a visible wall face: stub walls in Build's default view gave a miss | frame at the door click, pixel off the stub | `layout-repro-smoke` `door_tries` with walls up | a try placed | all 12 miss with walls up | **inferred** |
 | I-445-2 | 200 §13 | `GetScreenSpacePos` returns window pixels (view size = window `Area`) | `0x7CF430` scales ndc by the view size | `layout-repro-smoke`: `centre_px` near the window centre, `pick_centre_px` close to it | under 5 px apart in Buy | off by a scale factor | **inferred** |
+
+## 444. Argument capture and replay (2026-11-07, docs/537 §17; host, no game run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-444-1 | 537 §17 | MonoGenericClass +0 class inst, +4 container; MonoGenericInst +4 argc, +8 pointer to the arguments; MonoClassField +0 type, +8 offset, +0xC name, +0x14 parent | host dumps; the corpus capture names its generic classes and fields with them | game capture: names resolve in the replay | no "type not in game-copy" for a generic that exists | such a skip | verified in the host; game build is the same exe |
+| I-444-2 | 537 §17 | A float argument's 8-byte stack slot holds the r4 widened to r8 | `K_LDSFLD`'s x87 moves, corpus replay with float parameters | a replay with float arguments shows no difference | 0 differ on float parameters | a difference on one | inferred |
+| I-444-3 | 537 §17 | Capture stays inside `CaptureBudgetUs` and takes no fault on the game's heap | host: 0 faults over 7822 samples, worst 1.3 ms; the game heap is larger and the walk has only met host objects | `jit-capture.json`, the `jit capture:` lines | 0 faults, jobs as clean as jit-verify | any fault line or a crash inside a sample | open |
+| I-444-4 | 537 §17 | Entry state is enough for a replay of a game input: cut objects arrive as null | host corpus only, where graphs are small | replay of the game files: read differences next to cuts | no difference caused by a cut | differences that go away with a larger Depth | open |
