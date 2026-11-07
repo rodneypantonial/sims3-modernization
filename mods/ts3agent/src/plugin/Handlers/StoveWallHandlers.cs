@@ -230,7 +230,7 @@ namespace Ts3Agent
         // and the stove, the order is a player's Go Here click (user-directed, the same path as the pie menu), the verdict is a plain sentence.
         //   stove_wall_place {bin?}: the Sim (selected) on its spot, nothing planned or ordered.
         //   stove_wall_goto {}: Go Here to the stove's routing slot, queued as the player's click: user-directed, click hit set.
-        //   stove_wall_camera {height?: 9, back?: 7}: the camera above and behind the middle of Sim spot and stove slot, looking down at them.
+        //   stove_wall_camera {dist?: 4, height?: 2.2}: fixed camera in front of the stove (its forward side), 3-5 m, low-medium angle, looking at it.
         //   stove_wall_status {}: {text}: "reached the stove" / "did not reach the stove, N m away, doing X".
         //   clock_hour {hour}: advances the sim clock with SimClock.AddOneHour until it is that hour (daylight for a GIF).
         static object StoveWallPlace(Args a)
@@ -263,12 +263,17 @@ namespace Ts3Agent
         static object StoveWallCamera(Args a)
         {
             RequireLive();
-            Vector3 slot = sSwStove.GetPositionOfSlot(Slot.RoutingSlot_0);
-            Vector3 mid = (slot + sSwSpot) * 0.5f + new Vector3(0f, 1f, 0f);
-            float h = (float)a.Double("height", 9), back = (float)a.Double("back", 7);
-            CameraController.SetPositionAndTarget(new Vector3(mid.x + back * 0.5f, mid.y + h, mid.z - back * 0.85f), mid);
+            // fixed view (Rodney 2026-11-07): in the kitchen, facing the front of the stove from 3 to 5 m, low-medium angle, never moved during the action
+            Vector3 fwd = sSwStove.ForwardVector;
+            fwd.y = 0f;
+            fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : new Vector3(0f, 0f, 1f);
+            Vector3 stove = sSwStove.Position;
+            float dist = (float)a.Double("dist", 4), h = (float)a.Double("height", 2.2);
+            Vector3 target = new Vector3(stove.x, stove.y + 0.9f, stove.z) + fwd * 0.6f;
+            CameraController.SetPositionAndTarget(new Vector3(stove.x + fwd.x * dist, stove.y + h, stove.z + fwd.z * dist), target);
             Dictionary<string, object> r = Util.Obj();
-            r["target"] = V3(mid);
+            r["target"] = V3(target);
+            r["from"] = V3(new Vector3(stove.x + fwd.x * dist, stove.y + h, stove.z + fwd.z * dist));
             return r;
         }
 
