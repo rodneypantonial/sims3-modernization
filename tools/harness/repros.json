@@ -58580,6 +58580,7 @@
       "steps": [
         {
           "cmd": "footprint_ghost_run",
+          "timeoutS": 60,
           "setup": false,
           "args": {
             "arm": "$on:1:0",
@@ -58590,6 +58591,7 @@
         },
         {
           "cmd": "footprint_ghost_run",
+          "timeoutS": 60,
           "setup": false,
           "args": {
             "arm": "$on:1:0",
@@ -58600,6 +58602,7 @@
         },
         {
           "cmd": "footprint_ghost_run",
+          "timeoutS": 60,
           "setup": false,
           "args": {
             "arm": "$on:1:0",
@@ -58610,6 +58613,7 @@
         },
         {
           "cmd": "footprint_ghost_run",
+          "timeoutS": 60,
           "setup": false,
           "args": {
             "arm": "$on:1:0",
@@ -58766,6 +58770,7 @@
       },
       {
         "cmd": "footprint_ghost_run",
+        "timeoutS": 60,
         "setup": false,
         "args": {
           "arm": 0,
