@@ -207,7 +207,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 834-835 | reserved (hitch-cause-logging, `fixes-834`) | boatreplanlog ms by seen/unseen (HitchCause.cs) |
 | 836-849 | feature/unseen-boat-teleport (UnseenBoat.cs, docs/248) | `unseenboat_*`: gate, seen, unseen, shortcuts, no_spot, rj_route, rj_sim, houseboat, rj_owned, candidates, released_seen, rj_goal, max_hold_min, rj_unknown |
 | 850-853 | feature/unseenboat-houseboat-start (UnseenBoat.cs, docs/248 §10, `fixes-850`) | `unseenboatstart_*`: candidates, shortcuts, no_spot, left_dirty |
-| **854+** | next free | reserve here  |
+| 854-861 | feature/scope-gap-counters (UnseenFallback.cs, `fixes-854`) | `scopegap_*`: driverless_ownable, driverless_notownable, driverless_hh_occupant, driverless_nonvehicle, viewer_only_plans, viewer_only_ge250, viewer_only_ms, driverless_total |
+| **862+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

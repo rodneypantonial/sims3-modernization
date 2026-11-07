@@ -42,8 +42,44 @@ namespace Ts3Fixes
         static int sUfLastWhy, sUfSlowLogged;
         static bool sUfLastMarked, sUfLastCut;
         static Sim sUfLastSim;
+        // Scope-gap counters (counters only, no behaviour change). [854-857, 861] plans whose follower is not a Sim (who == null) that
+        // reach UfPlanBody: Vehicle and IOwnableVehicle / Vehicle not ownable / Vehicle with a household or selectable Sim in
+        // Occupants / not a Vehicle (or no proxy), and the total. [858-860] Sim plans whose why is kNearViewers only through the
+        // viewer bit (not on screen, not reach; household Sims never get here): plans, plans >= 250 ms, total ms. Map view and Sims
+        // without a table row do not count.
+        const int kUfViewerSlowMs = 250, kUfDriverlessLogMax = 50;
+        static bool sUfWhyViewerOnly, sUfLastViewerOnly;
+        static int sUfDriverlessLogged;
+        static void UfDriverless(IScriptProxy proxy)
+        {
+            int[] c = PatchCounters();
+            c[861]++;
+            Vehicle v = proxy != null ? proxy.Target as Vehicle : null;
+            if (v == null) { c[857]++; return; }
+            bool own = v is IOwnableVehicle;
+            c[own ? 854 : 855]++;
+            bool hh = false;
+            Sim[] occ = v.Occupants;
+            if (occ != null)
+                for (int i = 0; i < occ.Length; i++)
+                    if (occ[i] != null && (occ[i].IsSelectable || occ[i].Household == Household.ActiveHousehold)) { hh = true; break; }
+            if (hh) c[856]++;
+            if (sUfDriverlessLogged < kUfDriverlessLogMax)
+            {
+                sUfDriverlessLogged++;
+                Lot ol = v.GetOwnerLot();
+                DiagLine("ufdriverless: " + v.GetType().Name + (own ? " ownable" : " not ownable") + (hh ? " household occupant" : "") + (ol != null ? " ownerlot " + ol.LotId : ""));
+            }
+        }
         static void UfSlowPlanLog(int kind, int ms)
         {
+            if (sUfLastViewerOnly)
+            {
+                int[] vc = PatchCounters();
+                vc[858]++;
+                if (ms >= kUfViewerSlowMs) vc[859]++;
+                if (ms > 0) vc[860] += ms;
+            }
             if (ms < kUfSlowPlanMs || sUfSlowLogged >= kUfSlowPlanLogMax) return;
             sUfSlowLogged++;
             Sim s = sUfLastSim;
@@ -66,6 +102,7 @@ namespace Ts3Fixes
         }
         static int UfWhyBody(Sim s)
         {
+            sUfWhyViewerOnly = false;
             if (!GameStates.IsLiveState || GameStates.IsTravelling || GameStates.IsWorldShuttingDown) return UnseenFallbackCore.kNotLive;
             if (s == null || s.HasBeenDestroyed || s.SimDescription == null) return UnseenFallbackCore.kGone;
             if (s.IsSelectable || s.Household == Household.ActiveHousehold) return UnseenFallbackCore.kHousehold;
@@ -77,6 +114,7 @@ namespace Ts3Fixes
             {
                 int w = (b & kUtbOnScreen) != 0 ? UnseenFallbackCore.kOnScreen : (b & (kUtbReach | kUtbViewer)) != 0 ? UnseenFallbackCore.kNearViewers : -1;
                 if (sUtbCheck) UtbCompare(w < 0, !UcOnScreen(s) && UfPosUnseen(s.Position, kUfSimRadiusM));
+                sUfWhyViewerOnly = w == UnseenFallbackCore.kNearViewers && (b & (kUtbOnScreen | kUtbReach)) == 0;
                 if (w >= 0) return w;
             }
             else
@@ -722,7 +760,7 @@ namespace Ts3Fixes
             RoutePlanResult UfPlan(int kind, Vector3 p)
             {
                 int t0 = System.Environment.TickCount;
-                sUfLastWhy = -1; sUfLastMarked = sUfLastCut = false; sUfLastSim = null;
+                sUfLastWhy = -1; sUfLastMarked = sUfLastCut = sUfLastViewerOnly = false; sUfLastSim = null;
                 RoutePlanResult r;
                 ulong task = Simulator.CurrentTask.Value;
                 sUfPlanDepth.Enter(task);  // §3.9.6: > 1 in this task = a plan inside another plan's callback (PostPlan / AboutToPlan)
@@ -766,7 +804,9 @@ namespace Ts3Fixes
                 bool ownCheck = sStuckIn || sInOwnCheck || sInRoutableCheck || sUfInLeg;
                 Sim who = sim;  // docs/249: a vehicle by its driver, no driver = unseen (traffic, NPC boats); a pet or a stuck check by its Sim
                 if (who == null) { Vehicle v = proxy != null ? proxy.Target as Vehicle : null; who = v != null ? v.Driver : null; }
+                if (who == null && !ownCheck) UfDriverless(proxy);  // scope-gap counters: driverless routes
                 int why = who != null ? SafeUfWhy(who) : 0;
+                if (sim != null && !ownCheck && sim.SimDescription != null && !sim.SimDescription.IsPet) sUfLastViewerOnly = sUfWhyViewerOnly;  // scope-gap counters: viewer-only 80 m
                 DiagSend(why == 0 ? 11 : UnseenFallbackCore.SeenNpc(why) ? 13 : 10, Handle);  // docs/197 §7 [RouteAsync] KdExemptSeen: this route's scope for its START or sync plan (13 = seen NPC, KdSeenNpcCeilMs); first thing in every plan, these switches or not
                 if (!pre && !leave && !ShortcutOn("unseenfbplan")) return false;
                 // never: stuck-check probes (phase B), our own route checks, IsPointInLotSafelyRoutable, non-Sims, pets, D-leave's own leg
