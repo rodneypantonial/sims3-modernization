@@ -1064,7 +1064,7 @@ namespace Ts3Agent
             return r;
         }
 
-        // footprint_nudge {}: a world write for repros (docs/249 row 9: ReplanDedupe's repeat after footprint writes). The first plain object of the active
+        // footprint_nudge {}: a world write for repros (docs/249 row 9: ReplanDedupe's repeat after footprint writes). The first other Sim of the active Sim lot (else the first plain object; not a Sim, door, window, fence or stairs) moves 2 cm and back; the original text: first plain object of the active
         // Sim's lot (not a Sim, door, window, fence or stairs) moves 2 cm and back: two SetPosition calls, so its footprint is rewritten. found false: no object.
         static object FootprintNudge(Args a)
         {
@@ -1074,6 +1074,19 @@ namespace Ts3Agent
             Lot lot = s.LotCurrent;
             r["found"] = false;
             if (lot == null) return r;
+            // a Sim first: a Sim's footprint is a dynamic one (ReplanDedupe's per-object version), while a placed object's write bumped the static
+            // version and invalidated the repeat before the held path (2026-11-07 run: rdInval_2 18, kdRdHeld 0)
+            foreach (Sim o in lot.GetObjects<Sim>())
+            {
+                if (o == null || o.HasBeenDestroyed || !o.InWorld || o == s) continue;
+                Vector3 p = o.Position;
+                o.SetPosition(new Vector3(p.x + 0.02f, p.y, p.z));
+                o.SetPosition(p);
+                r["found"] = true;
+                r["object"] = Util.ObjectName(o);
+                r["position"] = Pos(p);
+                return r;
+            }
             foreach (GameObject o in lot.GetObjects<GameObject>())
             {
                 if (o == null || o.HasBeenDestroyed || !o.InWorld || o is Sim || o is Lot || IsStructural(o.GetType().Name)) continue;
