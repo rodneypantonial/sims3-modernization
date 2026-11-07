@@ -57316,5 +57316,615 @@
   {"id":"stove-wall-player-view","bug":"Player report 2026-11-07 (v0.2.8): a household Sim inside the house cannot reach a stove behind a wall when the player orders it","fix":"none yet: player-view repro with GIFs, no fix until a cause is verified","save":"Baseline-SV-Spring","note":"UNVERIFIED (never run): the selected household Sim stands on its spot behind the wall, the camera is on it and the stove at daytime, speed x1 for the recorded part; case 1 the player Go Here click to the stove, case 2 the user-directed cook order; one GIF per case and arm (frame a second), labelled with the plain action and the result sentence.","expect":"Read the GIFs and the stove-wall: lines. Both cases reach the stove in both arms: not reproduced, N/A.","steps":[{"cmd":"set_speed","setup":true,"args":{"speed":"ultra"},"waitS":1,"note":"quick setup"},{"cmd":"stove_wall_setup","setup":true,"args":{"existing":true},"waitS":2},{"cmd":"clock_hour","setup":true,"args":{"hour":11},"waitS":1,"note":"daylight for the GIFs"}],"loop":{"steps":[{"cmd":"native_set","setup":true,"args":{"kinddeadlines":"$on","unseenfb":"$on","plandeadline":"$on","fbjobdeadline":"$on","replandedupe":"$on","discourage":"$on","deferfootprint":"$on","deferfootprint2":"$on","destroypark":"$on","destroyparkdx":"$on","goalvalidro":"$on","routetoobjro":"$on","placementro":"$on","avoidro":"$on","steerro":"$on","obstructedro":"$on","lotfdro":"$on"},"waitS":1,"note":"arm: 1 = the player switches, 0 = vanilla-like"},{"cmd":"stove_wall_place","setup":true,"args":{},"waitS":2,"note":"selected Sim to its spot behind the wall"},{"cmd":"stove_wall_camera","setup":true,"args":{},"waitS":3,"note":"camera on the Sim and the stove"},{"cmd":"set_speed","setup":true,"args":{"speed":"normal"},"waitS":1,"note":"speed x1 for the recorded part"},{"cmd":"gif_begin","setup":true,"args":{"name":"walk","camera":"stove_wall_camera","label":"Selected Sim, wall between it and the stove: Go Here click to the stove, x1, {arm}","everySec":1},"waitS":0},{"cmd":"stove_wall_goto","setup":false,"args":{},"waitS":25,"note":"fire: Go Here click to the stove"},{"cmd":"gif_end","setup":true,"args":{"name":"walk","status":"stove_wall_status","tailS":4},"waitS":0},{"cmd":"set_speed","setup":true,"args":{"speed":"ultra"},"waitS":1,"note":"skip to the next case"},{"cmd":"stove_wall_end","setup":true,"args":{},"waitS":1,"note":"cancel what is left"},{"cmd":"stove_wall_place","setup":true,"args":{},"waitS":2,"note":"selected Sim back to its spot"},{"cmd":"stove_wall_camera","setup":true,"args":{},"waitS":3,"note":"camera on the Sim and the stove"},{"cmd":"set_speed","setup":true,"args":{"speed":"normal"},"waitS":1,"note":"speed x1 for the recorded part"},{"cmd":"gif_begin","setup":true,"args":{"name":"cook","camera":"stove_wall_camera","label":"Selected Sim ordered to cook (user-directed), wall between it and the stove, x1, {arm}","everySec":1},"waitS":0},{"cmd":"stove_wall_cook","setup":false,"args":{},"waitS":28,"note":"fire: cook order"},{"cmd":"gif_end","setup":true,"args":{"name":"cook","status":"stove_wall_status","tailS":4},"waitS":0},{"cmd":"set_speed","setup":true,"args":{"speed":"ultra"},"waitS":1,"note":"skip to the next arm"},{"cmd":"stove_wall_end","setup":true,"args":{},"waitS":1,"note":"cancel what is left"}],"arms":["off","on"],"until":{"perArm":1},"maxMinutes":12}},
   {"id":"layout-repro-smoke","bug":"none (harness): any player sketch becomes a repro in minutes; docs/TESTING.md build_layout","fix":"none: harness check of build_layout, walls by WallExistsBetween, objects by lot census","save":"Baseline-BP-Spring","expect":"stove-wall: layout passed in ts3native.log; the report lines show edges_missing [], objects_missing [], calib per mode and slot, wall_sim_to_slot true on the stove, plan and path_m per object. Any miss fails the step with its reason.","note":"Empty-lot move-in (2 Sims, R-HH-1), then the example map inside a small house. origin [6,6]: mid lot on the 16 x 16 tiles or more that empty_lot picks, away from the street-side mailbox.","steps":[{"cmd":"make_household","args":{"name":"Layout","empty_lot":true,"sims":[{"key":"a","first":"Lee","last":"Layout","age":"YoungAdult","gender":"Female","traits":["Artistic","Virtuoso"]},{"key":"b","first":"Sam","last":"Layout","age":"YoungAdult","gender":"Male","traits":["Artistic","Virtuoso"]}]},"waitS":5,"note":"Edit Town: new household on a vacant empty lot"},{"cmd":"switch_household","args":{"household":"Layout"},"waitS":30,"note":"Edit Town: Change Active Household"},{"cmd":"clock_hour","setup":true,"args":{"hour":11},"waitS":1,"note":"daylight: a new room has no light of its own yet"},{"cmd":"build_layout","args":{"map":["W w w w","E X w s","E E w e","E e w e","E b w e"],"house":true,"origin":[6,6]},"waitS":3,"until":{"cmd":"build_layout","args":{"result":true},"all":[{"path":"passed","equals":true}],"failOn":"error","everyS":3,"maxS":300},"note":"the house, the map, the Sim on X"}]},
   {"id":"stove-wall-layout","bug":"Player report 2026-11-07 (v0.2.8): a household Sim inside the house cannot reach a stove behind a wall when the player orders it","fix":"none yet: the player's own map, no fix until a cause is verified","save":"Baseline-BP-Spring","note":"UNVERIFIED (never run): the player's map built with the real tools on an empty lot (build_layout), daylight, autonomy off, the selected Sim on X. Per arm a Go Here click and a Cook order, speed x1, GIF from a fixed camera on the whole room. Between orders the Sim is put back on X.","expect":"Per arm and case a line \"stove-wall: arm N result reached .. after .. s, cook started .., steps ..\", and for the cook \"cook menu\", \"cook order\", one \"route\" line per plan and one \"interaction\" line per step (all with the savecleanup: prefix). Both reach the stove in both arms: not reproduced, N/A.","steps":[{"cmd":"make_household","args":{"name":"Layout","empty_lot":true,"sims":[{"key":"a","first":"Lee","last":"Layout","age":"YoungAdult","gender":"Female","traits":["Artistic","Virtuoso"]},{"key":"b","first":"Sam","last":"Layout","age":"YoungAdult","gender":"Male","traits":["Artistic","Virtuoso"]}]},"waitS":5,"note":"Edit Town: one-Sim household on a vacant empty lot"},{"cmd":"switch_household","args":{"household":"Layout"},"waitS":30,"note":"Edit Town: Change Active Household"},{"cmd":"clock_hour","setup":true,"args":{"hour":11},"waitS":1,"note":"daylight: a new room has no light of its own yet"},{"cmd":"autonomy","setup":true,"args":{"sim":"household","enabled":false},"waitS":1,"note":"nothing but the player orders moves the Sim"},{"cmd":"build_layout","args":{"map":["W w w w","E X w s","E E w e","E e w e","E b w e"],"house":true,"origin":[6,6],"margin_top":0,"roof":false,"lights":0,"legend":{"b":{"name":"trash","prefer":"munici-pale"}}},"waitS":3,"until":{"cmd":"build_layout","args":{"result":true},"all":[{"path":"passed","equals":true}],"failOn":"error","everyS":3,"maxS":300},"note":"the player's map; the top row is the room's top wall, so the only way round the 4-long wall is its free bottom end, past the bin"},{"cmd":"stove_wall_setup","setup":true,"args":{"layout":true,"fridge_tile":[5,6],"counter_tile":[5,7],"face":[6,6]},"waitS":2,"note":"fridge and counter on the Sim's side of the wall, out of the way (west margin tiles): Cook needs them, the map has none"}],"loop":{"steps":[{"cmd":"native_set","setup":true,"args":{"kinddeadlines":"$on","unseenfb":"$on","plandeadline":"$on","fbjobdeadline":"$on","replandedupe":"$on","discourage":"$on","deferfootprint":"$on","deferfootprint2":"$on","destroypark":"$on","destroyparkdx":"$on","goalvalidro":"$on","routetoobjro":"$on","placementro":"$on","avoidro":"$on","steerro":"$on","obstructedro":"$on","lotfdro":"$on"},"waitS":1,"note":"arm: 1 = the player switches, 0 = vanilla-like"},{"cmd":"stove_wall_place","setup":true,"args":{},"waitS":2,"note":"selected Sim to its spot behind the wall"},{"cmd":"stove_wall_camera","setup":true,"args":{},"waitS":3,"note":"fixed camera on the whole room, near wall cut away"},{"cmd":"set_speed","setup":true,"args":{"speed":"normal"},"waitS":1,"note":"speed x1 for the recorded part"},{"cmd":"gif_begin","setup":true,"args":{"name":"walk","camera":"stove_wall_camera","label":"X to the stove behind the wall, way round the free end: Go Here click, x1, {arm}","everySec":1},"waitS":0},{"cmd":"stove_wall_goto","setup":false,"args":{"arm":"$on:1:0"},"waitS":25,"note":"fire: Go Here click to the stove"},{"cmd":"gif_end","setup":true,"args":{"name":"walk","status":"stove_wall_status","tailS":4},"waitS":0},{"cmd":"set_speed","setup":true,"args":{"speed":"ultra"},"waitS":1,"note":"skip to the next case"},{"cmd":"stove_wall_end","setup":true,"args":{"arm":"$on:1:0"},"waitS":1,"note":"cancel what is left"},{"cmd":"stove_wall_place","setup":true,"args":{},"waitS":2,"note":"selected Sim back to its spot"},{"cmd":"stove_wall_camera","setup":true,"args":{},"waitS":3,"note":"fixed camera on the whole room, near wall cut away"},{"cmd":"set_speed","setup":true,"args":{"speed":"normal"},"waitS":1,"note":"speed x1 for the recorded part"},{"cmd":"gif_begin","setup":true,"args":{"name":"cook","camera":"stove_wall_camera","label":"X to the stove behind the wall: Cook order, x1, {arm}","everySec":1},"waitS":0},{"cmd":"stove_wall_cook","setup":false,"args":{"arm":"$on:1:0"},"waitS":100,"note":"fire: the stove's own menu entry, a baked recipe if the meal time has one"},{"cmd":"gif_end","setup":true,"args":{"name":"cook","status":"stove_wall_status","tailS":4},"waitS":0},{"cmd":"set_speed","setup":true,"args":{"speed":"ultra"},"waitS":1,"note":"skip to the next arm"},{"cmd":"stove_wall_end","setup":true,"args":{"arm":"$on:1:0"},"waitS":1,"note":"cancel what is left"}],"arms":["off","on"],"until":{"perArm":1},"maxMinutes":14}},
-  {"id":"stove-oven-layout","bug":"Player report 2026-11-07 (v0.2.8): oven path only: BakingDish_Prepare then BakingDish_CookInOven fail with FailedBecauseNoPathToDestination to the stove slot from about 1 m, candidates 1/1/0","fix":"none yet: no fix until a cause is verified","save":"Baseline-BP-Spring","note":"UNVERIFIED (never run): stove in a corner of a room built with the real tools, wall at its -x side and +z back, slot at -z, fridge 1 m to +x. The active Sim learns every baked recipe and orders one through the stove menu at dinner. With the dish in the oven she is placed 1 m out (cheat), then past the wall, and CookInOven is ordered again. Arm 0 fails too = vanilla bug; arm 1 only = ours.","expect":"Per arm \"stove-oven: arm N CookInOven seen\", probes put-in-oven, in-oven, cook-in-oven, takeout near, takeout past (to-slot, to-slot-point, own-spot, near lists), one \"route\" line per plan, region-live outside lines. All reach the slot: not reproduced, N/A.","steps":[{"cmd":"make_household","args":{"name":"Layout","empty_lot":true,"sims":[{"key":"a","first":"Lee","last":"Layout","age":"YoungAdult","gender":"Female","traits":["Artistic","Virtuoso"]},{"key":"b","first":"Sam","last":"Layout","age":"YoungAdult","gender":"Male","traits":["Artistic","Virtuoso"]}]},"waitS":5,"note":"Edit Town: one-Sim household on a vacant empty lot"},{"cmd":"switch_household","args":{"household":"Layout"},"waitS":30,"note":"Edit Town: Change Active Household"},{"cmd":"clock_hour","setup":true,"args":{"hour":11},"waitS":1,"note":"daylight: a new room has no light of its own yet"},{"cmd":"autonomy","setup":true,"args":{"sim":"household","enabled":false},"waitS":1,"note":"nothing but the player orders moves the Sim"},{"cmd":"build_layout","args":{"map":["E E E E E E E E E","E E w E E E E E E","E X w E E E E E E","E b w s E E E E E"],"house":true,"origin":[6,6],"margin":0,"roof":false,"lights":0,"legend":{"b":{"name":"trash","prefer":"munici-pale"},"s":{"name":"stove","facing":"N"}}},"waitS":3,"until":{"cmd":"build_layout","args":{"result":true},"all":[{"path":"passed","equals":true}],"failOn":"error","everyS":3,"maxS":300},"note":"room 8x4: wall column with a gap in the top row; stove at lot tile 8,9 in the corner of that wall and the south wall, facing -z"},{"cmd":"stove_wall_setup","setup":true,"args":{"layout":true,"fridge_tile":[9,9],"counter_tile":[11,9],"face":[9,8]},"waitS":2,"note":"fridge beside the stove (1 m, +x), counter past the door (door tries tiles 9-11 on the south wall, middle 10)"},{"cmd":"clock_hour","setup":true,"args":{"hour":18},"waitS":1,"note":"dinner: the meal time with baked recipes, still daylight"},{"cmd":"stove_oven_setup","setup":true,"args":{"others_tile":[6,7]},"waitS":2,"note":"the active Sim knows the baked recipes (cheat); Sam out of the way in the west room"}],"loop":{"steps":[{"cmd":"native_set","setup":true,"args":{"kinddeadlines":"$on","unseenfb":"$on","plandeadline":"$on","fbjobdeadline":"$on","replandedupe":"$on","discourage":"$on","deferfootprint":"$on","deferfootprint2":"$on","destroypark":"$on","destroyparkdx":"$on","goalvalidro":"$on","routetoobjro":"$on","placementro":"$on","avoidro":"$on","steerro":"$on","obstructedro":"$on","lotfdro":"$on"},"waitS":1,"note":"arm: 1 = the player switches, 0 = vanilla-like"},{"cmd":"stove_wall_place","setup":true,"args":{},"waitS":2,"note":"selected Sim to her spot past the wall"},{"cmd":"stove_wall_camera","setup":true,"args":{},"waitS":3,"note":"fixed camera on the whole room, near wall cut away"},{"cmd":"set_speed","setup":true,"args":{"speed":"normal"},"waitS":1,"note":"speed x1 for the recorded part"},{"cmd":"gif_begin","setup":true,"args":{"name":"oven","camera":"stove_wall_camera","label":"Bake order, dish in the oven, then take-out orders, x1, {arm}","everySec":1},"waitS":0},{"cmd":"stove_wall_cook","setup":false,"args":{"arm":"$on:1:0","oven":true},"waitS":1,"until":{"cmd":"stove_oven_status","args":{},"all":[{"path":"done","equals":true}],"everyS":2,"maxS":240},"note":"fire: the stove menu, a baked recipe, up to CookInOven"},{"cmd":"stove_oven_takeout","setup":false,"args":{"arm":"$on:1:0","at":"near"},"waitS":8,"note":"dish in the oven: 1 m out, CookInOven again"},{"cmd":"stove_wall_status","setup":true,"args":{},"waitS":0},{"cmd":"stove_oven_takeout","setup":false,"args":{"arm":"$on:1:0","at":"past"},"waitS":12,"note":"dish in the oven: past the wall, CookInOven again"},{"cmd":"gif_end","setup":true,"args":{"name":"oven","status":"stove_wall_status","tailS":2},"waitS":0},{"cmd":"set_speed","setup":true,"args":{"speed":"ultra"},"waitS":1,"note":"skip to the probes"},{"cmd":"stove_oven_clear","setup":true,"args":{"arm":"$on:1:0"},"waitS":1,"note":"dish and food gone, the next arm can cook"},{"cmd":"stove_wall_probe","setup":false,"args":{"arm":"$on:1:0","label":"after","region":true},"waitS":1,"note":"plans, region live from outside the region too"},{"cmd":"stove_wall_end","setup":true,"args":{"arm":"$on:1:0"},"waitS":1,"note":"cancel what is left"}],"arms":["off","on"],"until":{"perArm":1},"maxMinutes":14}}
+  {"id":"stove-oven-layout","bug":"Player report 2026-11-07 (v0.2.8): oven path only: BakingDish_Prepare then BakingDish_CookInOven fail with FailedBecauseNoPathToDestination to the stove slot from about 1 m, candidates 1/1/0","fix":"none yet: no fix until a cause is verified","save":"Baseline-BP-Spring","note":"UNVERIFIED (never run): stove in a corner of a room built with the real tools, wall at its -x side and +z back, slot at -z, fridge 1 m to +x. The active Sim learns every baked recipe and orders one through the stove menu at dinner. With the dish in the oven she is placed 1 m out (cheat), then past the wall, and CookInOven is ordered again. Arm 0 fails too = vanilla bug; arm 1 only = ours.","expect":"Per arm \"stove-oven: arm N CookInOven seen\", probes put-in-oven, in-oven, cook-in-oven, takeout near, takeout past (to-slot, to-slot-point, own-spot, near lists), one \"route\" line per plan, region-live outside lines. All reach the slot: not reproduced, N/A.","steps":[{"cmd":"make_household","args":{"name":"Layout","empty_lot":true,"sims":[{"key":"a","first":"Lee","last":"Layout","age":"YoungAdult","gender":"Female","traits":["Artistic","Virtuoso"]},{"key":"b","first":"Sam","last":"Layout","age":"YoungAdult","gender":"Male","traits":["Artistic","Virtuoso"]}]},"waitS":5,"note":"Edit Town: one-Sim household on a vacant empty lot"},{"cmd":"switch_household","args":{"household":"Layout"},"waitS":30,"note":"Edit Town: Change Active Household"},{"cmd":"clock_hour","setup":true,"args":{"hour":11},"waitS":1,"note":"daylight: a new room has no light of its own yet"},{"cmd":"autonomy","setup":true,"args":{"sim":"household","enabled":false},"waitS":1,"note":"nothing but the player orders moves the Sim"},{"cmd":"build_layout","args":{"map":["E E E E E E E E E","E E w E E E E E E","E X w E E E E E E","E b w s E E E E E"],"house":true,"origin":[6,6],"margin":0,"roof":false,"lights":0,"legend":{"b":{"name":"trash","prefer":"munici-pale"},"s":{"name":"stove","facing":"N"}}},"waitS":3,"until":{"cmd":"build_layout","args":{"result":true},"all":[{"path":"passed","equals":true}],"failOn":"error","everyS":3,"maxS":300},"note":"room 8x4: wall column with a gap in the top row; stove at lot tile 8,9 in the corner of that wall and the south wall, facing -z"},{"cmd":"stove_wall_setup","setup":true,"args":{"layout":true,"fridge_tile":[9,9],"counter_tile":[11,9],"face":[9,8]},"waitS":2,"note":"fridge beside the stove (1 m, +x), counter past the door (door tries tiles 9-11 on the south wall, middle 10)"},{"cmd":"clock_hour","setup":true,"args":{"hour":18},"waitS":1,"note":"dinner: the meal time with baked recipes, still daylight"},{"cmd":"stove_oven_setup","setup":true,"args":{"others_tile":[6,7]},"waitS":2,"note":"the active Sim knows the baked recipes (cheat); Sam out of the way in the west room"}],"loop":{"steps":[{"cmd":"native_set","setup":true,"args":{"kinddeadlines":"$on","unseenfb":"$on","plandeadline":"$on","fbjobdeadline":"$on","replandedupe":"$on","discourage":"$on","deferfootprint":"$on","deferfootprint2":"$on","destroypark":"$on","destroyparkdx":"$on","goalvalidro":"$on","routetoobjro":"$on","placementro":"$on","avoidro":"$on","steerro":"$on","obstructedro":"$on","lotfdro":"$on"},"waitS":1,"note":"arm: 1 = the player switches, 0 = vanilla-like"},{"cmd":"stove_wall_place","setup":true,"args":{},"waitS":2,"note":"selected Sim to her spot past the wall"},{"cmd":"stove_wall_camera","setup":true,"args":{},"waitS":3,"note":"fixed camera on the whole room, near wall cut away"},{"cmd":"set_speed","setup":true,"args":{"speed":"normal"},"waitS":1,"note":"speed x1 for the recorded part"},{"cmd":"gif_begin","setup":true,"args":{"name":"oven","camera":"stove_wall_camera","label":"Bake order, dish in the oven, then take-out orders, x1, {arm}","everySec":1},"waitS":0},{"cmd":"stove_wall_cook","setup":false,"args":{"arm":"$on:1:0","oven":true},"waitS":1,"until":{"cmd":"stove_oven_status","args":{},"all":[{"path":"done","equals":true}],"everyS":2,"maxS":240},"note":"fire: the stove menu, a baked recipe, up to CookInOven"},{"cmd":"stove_oven_takeout","setup":false,"args":{"arm":"$on:1:0","at":"near"},"waitS":8,"note":"dish in the oven: 1 m out, CookInOven again"},{"cmd":"stove_wall_status","setup":true,"args":{},"waitS":0},{"cmd":"stove_oven_takeout","setup":false,"args":{"arm":"$on:1:0","at":"past"},"waitS":12,"note":"dish in the oven: past the wall, CookInOven again"},{"cmd":"gif_end","setup":true,"args":{"name":"oven","status":"stove_wall_status","tailS":2},"waitS":0},{"cmd":"set_speed","setup":true,"args":{"speed":"ultra"},"waitS":1,"note":"skip to the probes"},{"cmd":"stove_oven_clear","setup":true,"args":{"arm":"$on:1:0"},"waitS":1,"note":"dish and food gone, the next arm can cook"},{"cmd":"stove_wall_probe","setup":false,"args":{"arm":"$on:1:0","label":"after","region":true},"waitS":1,"note":"plans, region live from outside the region too"},{"cmd":"stove_wall_end","setup":true,"args":{"arm":"$on:1:0"},"waitS":1,"note":"cancel what is left"}],"arms":["off","on"],"until":{"perArm":1},"maxMinutes":14}},
+  {
+    "id": "compositor-churn",
+    "bug": "docs/539: the CAS compositor registry (+0x104) has no release path in play: outfit builds add entries that stay at 2 references for good (rcN, eaRes growth over long sessions)",
+    "fix": "ts3native [CasTrim] Mode 3 (save sweep), Mode 4 (count only, with Probe=1 the docs/539 probes), counters v171; ts3fixes CasTrimKeep.cs (keep list, pump). Job ini [CasTrim] Install=1 Mode=3|4 Probe=1",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (built 2026-11-07, never run). Stress repro, realism stress (outfit_change for up to 8 Sims at once, spawn_sims, forced age_up), memory rule: cycles with mem marks, not a soak. Extends castrim-checks: 3 cycles of outfit churn, new NPC, aged townie and a scratch save, then the texture checks after a sweep, after a reload and after a vacation round trip. Mode 4: P1-P7 and the P5 order. Mode 3: rcN and registry flat across cycles from the second one, ctSwept > 0, ctMissed 0, shots match start by eye (probe-out/shots/*-compositor-{live,cas}-{start,sweep,reload,travel}.jpg). Writes the scratch save Compositor-Churn-Scratch.",
+    "expect": "ctSaves >= 3, ctMarksFence > 0, ctLive > 0, ctDoomed > 0, ctRefused 0 in both modes (a refusal names its reason); Mode 3: ctSwept > 0, ctMissed 0, ctOtherThread 0",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in after the load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-start"
+        },
+        "waitS": 2,
+        "note": "baseline for the cycles"
+      },
+      {
+        "cmd": "focus_sim",
+        "args": {
+          "pick": "active"
+        },
+        "waitS": 4,
+        "optional": true,
+        "note": "camera on the selected Sim (start)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-live-start"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "texture check, live: start"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "everyday"
+        },
+        "waitS": 30,
+        "note": "CAS on the active Sim, everyday (start)",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-cas-start"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "texture check in CAS: start"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "athletic"
+        },
+        "waitS": 70,
+        "note": "cycle 1: two household Sims and six others change (stands in for a uniform on: the agent has no uniform command); past MinAgeSec"
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "everyday"
+        },
+        "waitS": 70,
+        "note": "cycle 1: back (uniform off)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 1
+        },
+        "waitS": 10,
+        "note": "cycle 1: a new NPC builds its outfits"
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "pick": "townie"
+        },
+        "waitS": 30,
+        "optional": true,
+        "note": "cycle 1: a townie ages (outfit rebuilds); optional: no townie in the world"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "cycle 1: the scratch save: sweep or count, then the pump's batches"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "cycle 1: one mark tag per cycle: AllocSites 'cyc' rows give growth per cycle (P7); rcN, RcCensus, diag: castrim, eaRes, big, priv"
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "formal"
+        },
+        "waitS": 70,
+        "note": "cycle 2: two household Sims and six others change (stands in for a uniform on: the agent has no uniform command); past MinAgeSec"
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "everyday"
+        },
+        "waitS": 70,
+        "note": "cycle 2: back (uniform off)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 1
+        },
+        "waitS": 10,
+        "note": "cycle 2: a new NPC builds its outfits"
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "pick": "townie"
+        },
+        "waitS": 30,
+        "optional": true,
+        "note": "cycle 2: a townie ages (outfit rebuilds); optional: no townie in the world"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "cycle 2: the scratch save: sweep or count, then the pump's batches"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "cycle 2: one mark tag per cycle: AllocSites 'cyc' rows give growth per cycle (P7); rcN, RcCensus, diag: castrim, eaRes, big, priv"
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "athletic"
+        },
+        "waitS": 70,
+        "note": "cycle 3: two household Sims and six others change (stands in for a uniform on: the agent has no uniform command); past MinAgeSec"
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "everyday"
+        },
+        "waitS": 70,
+        "note": "cycle 3: back (uniform off)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 1
+        },
+        "waitS": 10,
+        "note": "cycle 3: a new NPC builds its outfits"
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "pick": "townie"
+        },
+        "waitS": 30,
+        "optional": true,
+        "note": "cycle 3: a townie ages (outfit rebuilds); optional: no townie in the world"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "cycle 3: the scratch save: sweep or count, then the pump's batches"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "cycle 3: one mark tag per cycle: AllocSites 'cyc' rows give growth per cycle (P7); rcN, RcCensus, diag: castrim, eaRes, big, priv"
+      },
+      {
+        "cmd": "focus_sim",
+        "args": {
+          "pick": "active"
+        },
+        "waitS": 4,
+        "optional": true,
+        "note": "camera on the selected Sim (sweep)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-live-sweep"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "texture check, live: sweep"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "everyday"
+        },
+        "waitS": 30,
+        "note": "CAS on the active Sim, everyday (sweep)",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-cas-sweep"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "texture check in CAS: sweep"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Compositor-Churn-Scratch.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "note": "what the save kept is what EA wrote: nothing the sweep dropped may be wanted now"
+      },
+      {
+        "cmd": "time",
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "focus_sim",
+        "args": {
+          "pick": "active"
+        },
+        "waitS": 4,
+        "optional": true,
+        "note": "camera on the selected Sim (reload)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-live-reload"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "texture check, live: reload"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "everyday"
+        },
+        "waitS": 30,
+        "note": "CAS on the active Sim, everyday (reload)",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-cas-reload"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "texture check in CAS: reload"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5
+      },
+      {
+        "cmd": "time",
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "focus_sim",
+        "args": {
+          "pick": "active"
+        },
+        "waitS": 4,
+        "optional": true,
+        "note": "camera on the selected Sim (travel)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-live-travel"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "texture check, live: travel"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "everyday"
+        },
+        "waitS": 30,
+        "note": "CAS on the active Sim, everyday (travel)",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-cas-travel"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "texture check in CAS: travel"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-end"
+        },
+        "waitS": 2
+      }
+    ]
+  },
+  {
+    "id": "compositor-oldsave",
+    "bug": "docs/539: the CAS compositor registry (+0x104) has no release path in play: outfit builds add entries that stay at 2 references for good (rcN, eaRes growth over long sessions)",
+    "fix": "ts3native [CasTrim] Mode 3 (save sweep), Mode 4 (count only, with Probe=1 the docs/539 probes), counters v171; ts3fixes CasTrimKeep.cs (keep list, pump). Job ini [CasTrim] Install=1 Mode=3|4 Probe=1",
+    "save": "1111 kit5",
+    "note": "UNVERIFIED (built 2026-11-07, never run). The old long-history save, no forced churn: natural play with a scratch save and one mem mark every 12 min, so Mode 4 counts live, registry and doomed at 5 saves, and a doomed key found later (above all through the async loader) shows in the next 12 min. Realism natural apart from the probes. Contributor run (Dalexlol): his save stays his, the scratch save is Compositor-Churn-Scratch.",
+    "expect": "ctSaves >= 5, ctDoomed > 0, ctRefused 0; report ctDoomedAsync, ctWouldMiss, the diag: castrim and allocsites cyc rows",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in after the load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-start"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "waitS": 660,
+        "note": "natural play, block 1"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "save 1: Mode 4 counts here"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "block 1: one mark tag: AllocSites 'cyc' rows (P7)"
+      },
+      {
+        "cmd": "time",
+        "waitS": 660,
+        "note": "natural play, block 2"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "save 2: Mode 4 counts here"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "block 2: one mark tag: AllocSites 'cyc' rows (P7)"
+      },
+      {
+        "cmd": "time",
+        "waitS": 660,
+        "note": "natural play, block 3"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "save 3: Mode 4 counts here"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "block 3: one mark tag: AllocSites 'cyc' rows (P7)"
+      },
+      {
+        "cmd": "time",
+        "waitS": 660,
+        "note": "natural play, block 4"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "save 4: Mode 4 counts here"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "block 4: one mark tag: AllocSites 'cyc' rows (P7)"
+      },
+      {
+        "cmd": "time",
+        "waitS": 660,
+        "note": "natural play, block 5"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "save 5: Mode 4 counts here"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "block 5: one mark tag: AllocSites 'cyc' rows (P7)"
+      }
+    ]
+  }
 ]
