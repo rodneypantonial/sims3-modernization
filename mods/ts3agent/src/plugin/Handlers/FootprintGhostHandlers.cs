@@ -14,7 +14,8 @@ using Sims3.SimIFace;
 // a route job is held at its start by ts3native ([Discourage] GhostTest ops 20-29 on the 0x87 channel, no counter offsets, so the same
 // handler drives a master and a v0.2.9 pair), then a plan to the slot. The region's DynamicSlot object goes with its footprint still
 // in the lot map when the removal is lost. stove: from past the wall. oven: same region, plan from 1 m, as the player report.
-// fridge: the fridge's routing slot.
+// fridge: the fridge's routing slot. jig: a SocialJigOnePerson on the fridge slot, destroyed in the hold, the shape stove-wall-repeat
+// caught in play: any object destroyed with a job running loses its removal the same way.
 namespace Ts3Agent
 {
     public static partial class Handlers
@@ -49,7 +50,7 @@ namespace Ts3Agent
             if (sSwStove == null) throw new McpException("stove_wall_setup first");
             int arm = (int)a.Long("arm", -1);
             string target = a.Str("target", "stove"), armS = arm.ToString(CultureInfo.InvariantCulture);
-            bool keep = a.Bool("keep", false), fridge = target == "fridge", oven = target == "oven";
+            bool keep = a.Bool("keep", false), jig = target == "jig", fridge = target == "fridge" || jig, oven = target == "oven";
             Sim s = Util.ActiveSim(), sam = null;
             foreach (Sim o in s.Household.Sims) if (o != s) { sam = o; break; }
             if (sam == null) throw new McpException("needs a second Sim in the household");
@@ -61,15 +62,28 @@ namespace Ts3Agent
             s.SetPosition(from);
             Simulator.Sleep(10);
             string before = SwPlan(s, armS, "ghost " + target + " before", false, kind, slot);
-            s.SetPosition(slot);
+            ImpassableRegion region = null;
+            GameObject fp;
+            if (jig)
+            {
+                fp = GlobalFunctions.CreateObjectOutOfWorld("SocialJigOnePerson") as GameObject;
+                if (fp == null) throw new McpException("no SocialJigOnePerson");
+                fp.SetPosition(slot);
+                fp.AddToWorld();
+            }
+            else
+            {
+                s.SetPosition(slot);
+                Simulator.Sleep(10);
+                region = new ImpassableRegion();
+                region.AddMember(s);
+                region.AddMember(obj);
+                region.UpdateFootprint();
+                Simulator.Sleep(10);
+                fp = region.DynamicFootprint;
+                if (fp == null) throw new McpException("the region made no footprint object");
+            }
             Simulator.Sleep(10);
-            ImpassableRegion region = new ImpassableRegion();
-            region.AddMember(s);
-            region.AddMember(obj);
-            region.UpdateFootprint();
-            Simulator.Sleep(10);
-            GameObject fp = region.DynamicFootprint;
-            if (fp == null) throw new McpException("the region made no footprint object");
             ulong id = fp.ObjectId.Value;
             MemSend(23, (uint)id);
             MemSend(24, (uint)(id >> 32));
@@ -81,7 +95,7 @@ namespace Ts3Agent
                 held = MemSend(21, 0);
                 if (!held) Simulator.Sleep(1);
             }
-            region.Cleanup();
+            if (jig) fp.Destroy(); else region.Cleanup();
             MemSend(22, 0);
             Simulator.Sleep(30);
             bool ghost = MemSend(25, 0);  // applies what is queued first

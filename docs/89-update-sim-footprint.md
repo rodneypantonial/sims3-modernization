@@ -418,6 +418,8 @@ Player report 2026-11-07 (v0.2.8): oven and fridge plans fail with result 16, ca
 
 DeadSweep covers Remove, usf disable and pf removes only, not kind 2 records [verified in code].
 
+**Any object.** Paths a and c hit every object destroyed with a job running, not only a region's DynamicSlot. `stove-wall-repeat` on the diag2 build caught a `SocialJigOnePerson` in play: `Fridge_CleanOutBadFood` result 16, 1/1/0, blocker object `0x38B400F51D68B5A0` with no object, footprint #0, type 1, bounds on the fridge slot [measured]. Jigs are made and destroyed often. The fix sits in the shared kind 2 path, so it covers them; the repro has a `jig` target.
+
 **Fix, `[Discourage] LostRemovalFix=1` (default on, 0 = the old rules; counters v172, switch `fp2lrMode` +0x5DE8, `--ab lostremoval`).**
 
 1. `Fp2Hook` records the lot of the call (`0x8297C0`), as `0x82D280` would read it.
@@ -430,7 +432,7 @@ DeadSweep covers Remove, usf disable and pf removes only, not kind 2 records [ve
 
 **Offline.** Selftest `TestFp2LostRemoval`: paths a, b, c and the gate, each against a small lot-map model of vanilla's order, off arm reproduces the bug; order misses; the flush keeps other objects' records.
 
-**Repro `footprint-ghost`** (built, not run): the worker holds a job at its start (`[Discourage] GhostTest=1`, ops 20-29 on the 0x87 channel, never in the shipped ini), the region's Cleanup falls inside it, then a plan to the slot. Stove, oven (same region, from 1 m), fridge; arms by op 27 in one load, N = 10. Why a job is needed: `routediag-result16` fails on the v0.2.9 pair because its diag probes keep a job live at Cleanup, and passes on the master run that had none. Same code, same ini on this path [verified diff, log parks]; the hold makes both pairs fail alike.
+**Repro `footprint-ghost`** (built, not run): the worker holds a job at its start (`[Discourage] GhostTest=1`, ops 20-29 on the 0x87 channel, never in the shipped ini), the region's Cleanup falls inside it, then a plan to the slot. Stove, oven (same region, from 1 m), fridge, a jig on the fridge slot; arms by op 27 in one load, N = 10. Why a job is needed: `routediag-result16` fails on the v0.2.9 pair because its diag probes keep a job live at Cleanup, and passes on the master run that had none. Same code, same ini on this path [verified diff, log parks]; the hold makes both pairs fail alike.
 
 ## 17. GhostSweep: dead object footprints at world load (2026-11-07, offline; no game run)
 
@@ -441,7 +443,7 @@ Saves made with the old rules can carry the ghosts: `LotLevel_SaveFootprints` wr
 **"No object" is not a ghost test.** A clean Baseline has 86,954 of 126,787 entries without an object [measured, diag2], mostly non-object ids such as `0000000002E31605` (class `0xFEBA98`) and `00001179038B0C05` (class `0xFEBF90`). The signature, all of it:
 
 - Object-shaped key: low nibble 0 [observed on every object id so far, fails safe], high part set. `0x7CFA30` keys have bit 0 set [verified].
-- Class `0xFEB848`, built by `0x80C780` in `UpdateObjectFootprintCore 0x8321F0`, which `AddDiscourageFootprint` reaches at `0x834810` [verified]; footprint id equals the key; type byte `+0x35` = 1.
+- Class `0xFEB848`, built by `0x80C780` in `UpdateObjectFootprintCore 0x8321F0`, which `AddDiscourageFootprint` reaches at `0x834810` [verified]; footprint id equals the key; type byte `+0x35` = 1 (the caught jig ghost: type 1 [measured]).
 - FME Q set, id not parked, no object.
 
 Whether this is tight is a measurement, not yet made: the class a made ghost has is [inferred] (`0x8321F0` also builds `0xFEBBC0`). The census logs each object-shaped key without an object that fails the signature, by class. Bar for mode 2: a made ghost is found, a clean Baseline counts ~0 or each hit is explained. If the two cannot be separated, GhostSweep stays count only. A failed read keeps the entry. No save format change, no mod data in saves.
