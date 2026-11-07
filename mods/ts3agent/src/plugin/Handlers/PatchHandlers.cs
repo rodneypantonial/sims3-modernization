@@ -238,6 +238,7 @@ namespace Ts3Agent
                     "g8_len_seen_ticks", "g8_len_unseen_ticks", "autunseen_seengame_runs", "autunseen_pace_credit_us" };
                 for (int i = 0; i < qn.Length; i++) r[qn[i]] = c[785 + i]; // AutLive.cs QueueNote (docs/222 §11.8)
             }
+            if (c.Length > 870) { r["g8_hh_q_n"] = c[867]; r["g8_hh_q_ticks"] = c[868]; r["g8_hh_w_n"] = c[869]; r["g8_hh_w_ticks"] = c[870]; } // AutLive.cs household part of seen (docs/222 §11.8)
             if (c.Length > 686) { r["autunseen_rh_game"] = c[685]; r["autunseen_cmp_wpgf_w0"] = c[686]; } // AutLive.cs autunseenrh + compare split (docs/222 §10)
             if (c.Length > 131) { r["stuckcheckasync_queued"] = c[127]; r["stuckcheckasync_run"] = c[128]; r["stuckcheckasync_dropped"] = c[129]; r["stuckcheckasync_maxdepth"] = c[130]; r["stuckcheckasync_maxwait_simsec"] = c[131]; } // 3 AM stuck check in our task (FewerPlans.cs, docs/134 §8)
             if (c.Length > 136) { r["replandefer_deferred"] = c[132]; r["replandefer_kept_sync"] = c[133]; r["replanspread_held"] = c[134]; r["replanspread_replayed"] = c[135]; r["replanspread_exceptions"] = c[136]; } // ReplanDefer.cs (docs/141 §6)
