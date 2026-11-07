@@ -436,7 +436,7 @@ DeadSweep covers Remove, usf disable and pf removes only, not kind 2 records [ve
 
 ## 17. GhostSweep: dead object footprints at world load (2026-11-07, offline; no game run)
 
-Saves made with the old rules can carry the ghosts: `LotLevel_SaveFootprints` writes every entry (docs/25) [persistence inferred until `footprint-ghost-save` runs]. `[Discourage] GhostSweep`: 0 off, 1 count only (default), 2 remove.
+A ghost is saved in the `.nhd` (`LotLevel_SaveFootprints` writes every entry, docs/25), re-added on load, and removed by EA's pass `0x639B40` at world-load end, which drops entries with no object, on a normal load. It survives only if a lot's routing load fails partway [verified disassembly; lot failure rate unmeasured]. `footprint-ghost-save`: the made ghost was gone after save and reload, and the census counted 0 ghost ids on all 4 loads, so GhostSweep has work only after such a failed lot load. `[Discourage] GhostSweep`: 0 off, 1 count only (code default when the key is missing), 2 remove (v0.2.10 ini).
 
 **One pass, inside the load screen.** From the ts3fixes `world:` line (`OnWorldLoadFinished`, all lots loaded, docs/38), sim thread, no job, under `+0x918`. Never in play. A live census would need a per-tick node budget, a walk by bucket index, and the recheck at removal `FpgRemove` already has. Time logged (`fpgUs`).
 
@@ -446,6 +446,24 @@ Saves made with the old rules can carry the ghosts: `LotLevel_SaveFootprints` wr
 - Class `0xFEB848`, built by `0x80C780` in `UpdateObjectFootprintCore 0x8321F0`, which `AddDiscourageFootprint` reaches at `0x834810` [verified]; footprint id equals the key; type byte `+0x35` = 1 (the caught jig ghost: type 1 [measured]).
 - FME Q set, id not parked, no object.
 
-Whether this is tight is a measurement, not yet made: the class a made ghost has is [inferred] (`0x8321F0` also builds `0xFEBBC0`). The census logs each object-shaped key without an object that fails the signature, by class. Bar for mode 2: a made ghost is found, a clean Baseline counts ~0 or each hit is explained. If the two cannot be separated, GhostSweep stays count only. A failed read keeps the entry. No save format change, no mod data in saves.
+Whether this is tight is a measurement, not yet made: the class a made ghost has is [inferred] (`0x8321F0` also builds `0xFEBBC0`). The census logs each object-shaped key without an object that fails the signature, by class. Bar for mode 2 as first set: a made ghost is found, a clean Baseline counts ~0 or each hit is explained. v0.2.10 ships mode 2 by Rodney's call, ahead of that bar: no made ghost reached the census, so the removal has run only in selftest. If the two cannot be separated, the ini goes back to 1. A failed read keeps the entry. No save format change, no mod data in saves.
 
 **Repros.** `footprint-ghost-save`: ghost with the fix off, save, reload count only, reload remove, save, reload. `footprint-ghost-census`: three clean Baselines. Queue `footprint-ghost.json`.
+
+## 18. RemovalFirst: a route does not plan past a queued removal (2026-11-07)
+
+Player report on v0.2.10 (0.36.168d, LostRemovalFix=1, census 0 ghosts): baking, household Sim Wayne at the stove; `BakingDish_CookInOven` plan from the stand spot failed once (result 16, 1/1/0, job 0 ms, 200 ms from START), EA's retry (60 candidates) walked him 22.9 m outside, the next click worked.
+
+**The window [verified code].** Records are applied only by the owner thread, at START / READY / CANCEL polls (`DiscPoll`), when no job runs or the oldest record is 250 ms old. The worker takes the next queued job at once, with no drain and no poll in between. So a removal queued behind job A, followed by a START of job B before age 250 ms, gives B the old lot map. PlanDrain covers sync plans only and is off. Longest window with the sim ticking: 250 ms plus the rest of the running job; ageMax 21 s in that log matches its longest job, sim waits max 61 ms, so that one was not a ticking sim [inferred].
+
+**Why it hits the Sim's own route [verified C#, inferred for the run].** `BakingDish_Prepare.Cleanup` -> `ImpassableRegion.Cleanup` -> `DynamicSlot.Destroy`, then `BakingDish_CookInOven.Run` plans to the same stove. During a job: `DestroyById` parks and a kind 2 record is queued (§16 path a). A dead region on the slot gives exactly this result (`footprint-ghost` arm 0: result 16, 1/1/0, for stove and oven) [measured]. No run logged the queue at the failed plan: the inferred step is that the record was queued there. Vanilla and the old wait at destroy have no such window.
+
+**Fix, `[Discourage] RemovalFirst=1` (default on, 0 = off).** `AsyncStart`: a route not known unseen (`kdScope != 2`, not marked: household, seen NPC, unknown) with a removal queued (kind 2, plain Remove, pf; not usf, Add or kind 1, which refill every tick) parks as `J_PEND`; `FbRetry` holds it while the removal is queued, up to `kFbRetryTicks`, then queues the job on the normal path. This works with M1Retry off. The sim thread does not wait: the plan waits in its task as for any job, and the first no-job poll or the existing 250 ms drain ends it. Known unseen Sims keep today's behaviour. Log line `footprint removal first: mode, parked, capped, max ticks`; capped expected 0. No counter fields: the hotfix keeps its layout.
+
+**Limit.** A refused START's sync plan (57 refused, 2206 started in that log) can still plan past a removal; `PlanDrain=1` would cover it (§13, no live verify yet).
+
+**Offline.** Selftest in the M1Retry block: park, tick wait, job queued, record kinds, switch, tick cap, CANCEL, world closing, Plan without READY, scope 1 parks and scope 2 queues. **Live:** `footprint-window` on v0210d: fix off, 14 window fails in 14 held tries; fix on, 0 in 16; parked 42, capped 0.
+
+**Repro `footprint-window`** (queue `footprint-window.json`, build v0210d). `footprint-ghost` cannot show this: it sleeps 30 ticks after Cleanup, so its plan comes after the drain. Here `Route.Plan` follows Cleanup with no sleep, on a route that already has its destination, and op 31 ends the hold once that START is queued or parked. Ops 30-34 exist only with `/DTS3N_RFTEST`: the release build has no extra op, and its hold loop calls a stub. N = 10 per arm, stove and oven.
+
+**J_PEND audit [verified code, selftest].** M1Retry is off in the shipped ini, so RemovalFirst is what makes this path live. Household (scope 1) and unknown (scope 0) park, known unseen (scope 2) and marked routes do not. CANCEL: `DropJob` frees the slot. Plan without READY: the C# poll cap is 1000 ticks against 30 here, and the IC branch plans sync. World closing: READY gives up with M1Closing, sync plan. No READY at all (task gone, unload): the worker never sees `J_PEND`, `AsyncBusy` and waits ignore it, the slot stays until a START needs it (5 s old), a repeat of the handle is dropped or planned sync. A parked job holds no lock or reference. Scope after a give-up: the sync plan counts as unknown, so as household.
