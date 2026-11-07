@@ -27,6 +27,9 @@ namespace Ts3Agent
     // Order: live: clear, camera. Build: level, wall probe, room, floor, map walls (WallExistsBetween per edge), door. Buy: items,
     //   lights (each checked by lot object, tile, facing). Auto roof. Live: X by Go Here, routing plans. Any miss = r["error"];
     //   r["passed"] true only when everything is there. Poll {result: true} with failOn "error".
+    // margin_top: 0 makes the map's top row the room's own top wall (rotation 0), roof: false leaves it out (a GIF that must see inside).
+    // Roof: World.LotDoAutoRoof is a no-op, its native worker 0xC0FD60 is a bare ret [verified static]. The Auto Roof button's route instead:
+    //   SetAutoroofActive in Build, else the roof tool's drag; World.HasAnyRoof is the check (Lot.RoofLevel is 1 on an empty lot as well).
     // Door: Build shows walls as stubs at this camera, so the door tool has no face to hit: walls up for the step, hover like a mouse,
     //   several pixels on both walls the camera sees. Door tool dead: Ctrl+drag a wall gap, the rest still runs, the job still fails.
     // Pixels (2026-11-07): World.GetScreenSpacePos, the game's own projection, for any point and in every mode. Floor picks cannot
@@ -46,7 +49,7 @@ namespace Ts3Agent
             public LayoutPlan plan;
             public int ox, oz, rot, level, margin, lights, simTimeoutS;
             public int hx0, hz0, hx1, hz1;   // footprint in lot vertices, with the margin
-            public bool house, clear;
+            public bool house, clear, roof;
             public Dictionary<char, BuildBuyProduct> prods = new Dictionary<char, BuildBuyProduct>();
             public Vector3 c00, ex, ez, camPos, camTarget;
             public double plane;
@@ -71,7 +74,7 @@ namespace Ts3Agent
             l.lot = lot;
             items['s'] = -1;
             items['b'] = -1;
-            Dictionary<char, string> names = new Dictionary<char, string>();
+            Dictionary<char, string> names = new Dictionary<char, string>(), prefer = new Dictionary<char, string>();
             names['s'] = "stove";
             names['b'] = "trash";
             Dictionary<string, object> legend = a.Raw("legend") as Dictionary<string, object>;
@@ -93,6 +96,7 @@ namespace Ts3Agent
                     if (e.TryGetValue("product", out prod) && prod != null) { l.prods[ch] = FindProduct(prod.ToString()); names.Remove(ch); }
                     else if (e.TryGetValue("name", out prod) && prod != null) names[ch] = prod.ToString().ToLowerInvariant();
                     else throw new McpException("legend " + ch + ": name or product required");
+                    if (e.TryGetValue("prefer", out prod) && prod != null) prefer[ch] = prod.ToString().ToLowerInvariant();
                 }
             List<string> rows = new List<string>();
             IList listed = a.Raw("map") as IList;
@@ -103,6 +107,7 @@ namespace Ts3Agent
             l.rot = (int)a.Long("rotation", 0);
             l.level = (int)a.Long("level", 0);
             l.house = a.Bool("house", false);
+            l.roof = l.house && a.Bool("roof", true);
             l.margin = l.house ? (int)a.Long("margin", 1) : 0;
             l.lights = l.house ? (int)a.Long("lights", 2) : 0;
             l.clear = a.Bool("clear", true);
@@ -126,7 +131,7 @@ namespace Ts3Agent
                 l.oz = free[1] + pad - b[1];
             }
             l.hx0 = l.ox + b[0] - l.margin;
-            l.hz0 = l.oz + b[1] - l.margin;
+            l.hz0 = l.oz + b[1] - (int)a.Long("margin_top", l.margin);
             l.hx1 = l.ox + b[2] + l.margin;
             l.hz1 = l.oz + b[3] + l.margin;
             l.c00 = TileCorner(lot, 0, 0);
@@ -139,7 +144,7 @@ namespace Ts3Agent
             foreach (LayoutItem it in l.plan.Items)
             {
                 if (!l.prods.ContainsKey(it.Ch))
-                    l.prods[it.Ch] = LayProduct(names[it.Ch], it.Ch == 's' && !IsLegend(legend, 's') ? typeof(Stove) : it.Ch == 'b' && !IsLegend(legend, 'b') ? typeof(Trashcan) : typeof(GameObject));
+                    l.prods[it.Ch] = LayProduct(names[it.Ch], it.Ch == 's' && !IsLegend(legend, 's') ? typeof(Stove) : it.Ch == 'b' && !IsLegend(legend, 'b') ? typeof(Trashcan) : typeof(GameObject), prefer.ContainsKey(it.Ch) ? prefer[it.Ch] : null);
                 cost += (int)l.prods[it.Ch].Price;
             }
             Household hh = Household.ActiveHousehold;
@@ -197,18 +202,21 @@ namespace Ts3Agent
 
         static bool IsLegend(Dictionary<string, object> legend, char c) { return legend != null && legend.ContainsKey(c.ToString()); }
 
-        // first catalog product with this name part whose object passes `want`; the object class decides, not the name
-        static BuildBuyProduct LayProduct(string name, Type want)
+        // first catalog product with this name part whose object passes `want`; the object class decides, not the name.
+        // prefer: first look for one that also has this word in its name, then settle for any
+        static BuildBuyProduct LayProduct(string name, Type want, string prefer)
         {
-            foreach (BuildBuyProduct p in Catalog())
-            {
-                if ((p.CatalogName ?? "").ToLowerInvariant().IndexOf(name) < 0) continue;
-                GameObject g = GlobalFunctions.CreateObjectOutOfWorld(p.ProductResourceKey) as GameObject;
-                if (g == null) continue;
-                bool ok = want.IsInstanceOfType(g);
-                g.Destroy();
-                if (ok) return p;
-            }
+            for (int pass = prefer != null ? 0 : 1; pass < 2; pass++)
+                foreach (BuildBuyProduct p in Catalog())
+                {
+                    string n = (p.CatalogName ?? "").ToLowerInvariant();
+                    if (n.IndexOf(name) < 0 || (pass == 0 && n.IndexOf(prefer) < 0)) continue;
+                    GameObject g = GlobalFunctions.CreateObjectOutOfWorld(p.ProductResourceKey) as GameObject;
+                    if (g == null) continue;
+                    bool ok = want.IsInstanceOfType(g);
+                    g.Destroy();
+                    if (ok) return p;
+                }
             throw new McpException("no catalog product '" + name + "' of class " + want.Name);
         }
 
@@ -487,6 +495,30 @@ namespace Ts3Agent
             LotManager.SetWallsViewMode(view);
         }
 
+        static void LayRoof(Lay l, Dictionary<string, object> r)
+        {
+            LayPhase(r, "roof");
+            ulong id = l.lot.LotId;
+            try { Responder.Instance.BuildModel.SetAutoroofActive(true, null); }
+            catch (Exception e) { r["auto_roof_error"] = e.Message; }
+            Ticks(45);
+            r["roof_by"] = "auto";
+            if (!World.HasAnyRoof(id))
+            {
+                r["roof_by"] = "tool";
+                Tool(6u, l.lot.GetDefaultAutoRoofStyle(), -1);
+                Vector3 a = LayAt(l, l.hx0, l.hz0), b = LayAt(l, l.hx1, l.hz1);
+                a.y += 2.75f;  // the top of a wall [inferred]
+                b.y += 2.75f;
+                Drag(LayOnScreen(LayPx(a)), LayOnScreen(LayPx(b)), l.dwell);
+                Ticks(30);
+            }
+            r["roof"] = World.HasAnyRoof(id);
+            r["roof_over_room"] = World.HasAnyRoofAtPos(LayAt(l, (l.hx0 + l.hx1) / 2.0, (l.hz0 + l.hz1) / 2.0));
+            if (!World.HasAnyRoof(id)) r["roof_missing"] = "neither the auto roof nor the roof tool built one";
+            World.LotShowRoof(id, false);  // Buy's clicks go to the floor, under it
+        }
+
         static List<ulong> LayIds(Lay l)
         {
             List<ulong> ids = new List<ulong>();
@@ -662,6 +694,7 @@ namespace Ts3Agent
             r["funds_after_walls"] = Household.ActiveHousehold.FamilyFunds;
 
             if (l.house) LayDoor(l, wall.ProductResourceKey, r);
+            if (l.roof) LayRoof(l, r);
             Tool(4u, new ResourceKey(0uL, 0u, 0u), -1);
 
             if (l.plan.Items.Count > 0 || l.lights > 0)
@@ -673,21 +706,16 @@ namespace Ts3Agent
                 LayView(l, "buy", LayCamera(l.camPos, l.camTarget), r);
                 LayItems(l, r);
             }
-            if (l.house)
-            {
-                LayPhase(r, "roof");
-                r["roof_level_before"] = l.lot.RoofLevel;
-                World.LotDoAutoRoof(l.lot.LotId);  // the Auto Roof button: no pixels, no picks
-                Ticks(30);
-                r["roof_level_after"] = l.lot.RoofLevel;
-            }
+            if (l.roof) World.LotShowRoof(l.lot.LotId, true);
             LayPhase(r, "live mode");
             GameStates.TransitionToLiveMode();
             if (!WaitReady(LiveUp, 3000)) throw new McpException("live mode did not come back (state " + SubState() + ")");
             Ticks(30);
+            foreach (LightGameObject g in l.lot.GetObjects<LightGameObject>()) g.SwitchLight(true, true);  // a player's light switch: a new room starts dark at night
             LaySim(l, r);
             LaySlots(l, r);
             if (r.ContainsKey("door_missing")) throw new McpException("door tool placed nothing in " + ((List<object>)r["door_tries"]).Count + " tries (" + r["door_missing"] + "), wall gap " + r["wall_gap"] + "; the rest ran");
+            if (r.ContainsKey("roof_missing")) throw new McpException("roof: " + r["roof_missing"] + "; the rest ran");
             LayPhase(r, "done");
         }
     }
