@@ -1,0 +1,33 @@
+{
+  "why": "Private list of what stays off the public repo; publish-public.ts applies it to the temp clone and removes this file there. Repro GIF tool: held back until Rodney calls it finished. To release it, delete its rules here.",
+  "remove": ["tools/harness/repro-gif.ts", ".claude/skills/ts3-repro-gif", "tools/public-strip.json"],
+  "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder",
+  "edits": [
+    { "file": "tools/harness/queue.ts", "replace": [
+      ["^// recordGif: .*\\r?\\n", ""],
+      ["^import \\{ checkRecordGif.*\\r?\\n", ""],
+      ["; recordGif\\?: RecordGif \\}", " }"],
+      [", 'recordGif'\\]", "]"],
+      ["^ *if \\(j\\.recordGif !== undefined\\).*\\r?\\n", ""],
+      ["^assert\\.\\w+\\(.*recordGif.*\\r?\\n", ""],
+      ["^ *// recordGif \\(repro-gif\\.ts\\)[\\s\\S]*?^ *const gifTail = .*\\r?\\n", ""],
+      ["await node\\(args, logFile, deadline, rec \\? l => rec\\.feed\\(l\\) : undefined\\);", "await node(args, logFile, deadline);"],
+      ["^ *if \\(rec\\) \\{ clearInterval\\(gifTail.*\\r?\\n", ""]
+    ] },
+    { "file": "tools/harness/profile-world.ts", "replace": [
+      ["^import \\{ startRecorder \\} from .*\\r?\\n", ""],
+      ["^// Repro GIF windows[\\s\\S]*?^\\};\\r?\\n(?=const reproStep)", ""],
+      ["^ *: s\\.cmd === 'gif_begin'.*\\r?\\n", ""]
+    ] },
+    { "file": "tools/harness/realism.ts", "replace": [[", 'gif_begin', 'gif_label', 'gif_end'", ""]] },
+    { "file": "tools/harness/repros.json", "replace": [
+      ["\\{\"cmd\":\"gif_\\w+\"(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\")*\\})*\\},", ""]
+    ] },
+    { "file": "tools/harness/queues/stove-wall.json", "replace": [["^ *\"recordGif\": .*\\r?\\n", ""]] },
+    { "file": "tools/harness/queues/layout-repro-smoke.json", "replace": [["^ *\"recordGif\": .*\\r?\\n", ""]] },
+    { "file": "tools/harness/queues/stove-wall-player.json", "replace": [[" \\(docs: ts3-repro-gif\\)", ""]] },
+    { "file": "docs/TESTING.md", "replace": [["^- Repro GIF: .*\\r?\\n", ""], [", GIF per case\\)", ")"]] },
+    { "file": "docs/200-cc-build-edit-town-stress.md", "replace": [["\\[verified: GIF frames, gif_end status\\]", "[verified: repro run]"]] },
+    { "file": ".claude/skills/ts3-layout-repro/SKILL.md", "replace": [["correctness only, with GIF:", "correctness only:"]] }
+  ]
+}
