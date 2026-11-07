@@ -16,7 +16,8 @@ namespace Ts3Agent
     //   focus_watch {key?, seconds?, follow?, scope?}: scope "tagged" (default): camera onto the Sim of AppDomain tag `key` (default
     //     ts3fixes.autunseen.tagged, the last direct pick) and, with follow (default true), stays on it; scope "screen": camera untouched,
     //     every on-screen Sim outside the active household is watched. Samples every tick in a game task, returns at once. No tag: found false.
-    //   focus_result: throws McpException on a wrong outcome (FocusRules.Judge), else before / after state and the worst values.
+    //   focus_result {snapS?, maxStepM?, idleSimMin?, starveMotive?}: throws McpException on a wrong outcome (FocusRules.Judge), else
+    //     before / after state and the worst values. starveMotive -101 switches the starving rule off (motives floor at -100); min_need still shows it.
     //   focus_summary {min?, arrivalsMin?}: throws when fewer than min watches were judged or fewer than arrivalsMin Sims walked onto
     //     the camera's lot, so a repro cannot pass by checking nothing.
     public static partial class Handlers
@@ -112,6 +113,7 @@ namespace Ts3Agent
             }
             r["found"] = true;
             Lot camLot = screen ? LotManager.GetLotAtPoint(CameraController.GetTarget()) : null;
+            if (screen) { r["camera_target"] = Pos(CameraController.GetTarget()); r["camera_lot"] = camLot != null ? camLot.Name : null; }
             Dictionary<ulong, bool> onLot = new Dictionary<ulong, bool>();
             if (camLot != null) foreach (Sim s in camLot.GetSims()) onLot[s.ObjectId.Value] = true;
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(delegate
@@ -153,7 +155,7 @@ namespace Ts3Agent
             if (sFocus == null) { Dictionary<string, object> none = Util.Obj(); none["judged"] = 0; return none; }  // found false
             if (!sFocusDone) throw new McpException("focus_result: watch still running (step waited too short)");
             FocusRules.Limits l = new FocusRules.Limits();
-            l.SnapS = a.Double("snapS", l.SnapS); l.MaxStepM = a.Double("maxStepM", l.MaxStepM); l.IdleSimMin = a.Double("idleSimMin", l.IdleSimMin);
+            l.SnapS = a.Double("snapS", l.SnapS); l.MaxStepM = a.Double("maxStepM", l.MaxStepM); l.IdleSimMin = a.Double("idleSimMin", l.IdleSimMin); l.StarveMotive = a.Double("starveMotive", l.StarveMotive);
             List<object> rows = new List<object>();
             foreach (FocusWatch w in sFocus.Values)
             {
@@ -165,6 +167,7 @@ namespace Ts3Agent
                 Dictionary<string, object> d = Util.Obj();
                 d["sim"] = w.Name; d["samples"] = w.Samples.Count; d["first_seen_s"] = st.FirstSeenS; d["snap_done_s"] = st.SnapDoneS;
                 d["max_step_m"] = Math.Round(st.MaxStepM, 2); d["max_idle_sim_min"] = Math.Round(st.MaxIdleSimMin, 1);
+                d["min_need"] = Math.Round(w.Samples[w.Samples.Count - 1].MinMotive);
                 d["before"] = w.Before;
                 if (!w.Sim.HasBeenDestroyed) d["after"] = FocusState(w.Sim);
                 rows.Add(d);
