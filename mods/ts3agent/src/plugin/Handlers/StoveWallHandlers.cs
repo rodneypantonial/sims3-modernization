@@ -20,7 +20,9 @@ namespace Ts3Agent
 {
     // Player report 2026-11-07 (v0.2.8): a household Sim next to a stove, a wall between them, cannot reach it, while a wide way
     // round exists. Repros stove-wall-built / stove-wall-kitchen (tools/harness/repros.json): setup once, per arm plan probes, real bakes, probes.
-    //   stove_wall_setup {existing?, stove_tile?, face?, fridge_tile?, counter_tile?, sim_tile?, bin_tile?, bin_park_tile?, level?}
+    //   stove_wall_setup {layout?, existing?, stove_tile?, face?, fridge_tile?, counter_tile?, sim_tile?, bin_tile?, bin_park_tile?, level?}
+    //     layout: build_layout built the room: its stove, its bin where the map has it, the Sim on X. Only fridge and counter are added
+    //     (the map has none, cooking needs them), by the same tile args; stove_wall_camera then shows the whole room.
     //     existing: the lot's own stove, the Sim spot = a routable point within 3 m of its routing slot behind a wall.
     //     Else stove, fridge and counter are created on the given home-lot tiles (a wall drawn before by the repro's build steps).
     //     Always a trash can, parked on bin_park_tile. No wall between Sim spot and slot = error (the layout proves nothing).
@@ -48,7 +50,12 @@ namespace Ts3Agent
         static Fridge sSwFridge;
         static GameObject sSwBin;
         static Vector3 sSwSpot, sSwBinOn, sSwBinOff;
-        static bool sSwBinIsOn;
+        static bool sSwBinIsOn, sSwLayout;
+        // what stove_wall_status reports for the last order
+        static int sSwWatch, sSwT0;
+        static double sSwReachS, sSwCookS;
+        static string sSwPlanLine = "", sSwArm = "";
+        static List<string> sSwSteps = new List<string>();
 
         static Vector3 SwTile(Lot lot, List<object> t, int level)
         {
@@ -86,7 +93,20 @@ namespace Ts3Agent
             Sim s = Util.ActiveSim();
             int level = (int)a.Long("level", 0);
             Dictionary<string, object> r = Util.Obj();
-            if (a.Bool("existing", false))
+            sSwLayout = a.Bool("layout", false);
+            if (sSwLayout)
+            {
+                foreach (Stove st in lot.GetObjects<Stove>()) { sSwStove = st; break; }
+                foreach (Trashcan t in lot.GetObjects<Trashcan>()) { sSwBin = t; break; }
+                if (sSwStove == null || sSwBin == null) throw new McpException("build_layout's stove and bin are not on the home lot");
+                Vector3 pos = SwTile(lot, a.List("fridge_tile"), level), front = SwTile(lot, a.List("face"), level) - pos;
+                sSwFridge = SwCreate("fridge", typeof(Fridge), pos, front.Normalize(), r, "fridge") as Fridge;
+                SwCreate("counter", typeof(GameObject), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter");
+                sSwSpot = s.Position;
+                sSwBinOn = sSwBinOff = sSwBin.Position;
+                r["bin"] = Util.ObjectName(sSwBin);
+            }
+            else if (a.Bool("existing", false))
             {
                 foreach (Stove st in lot.GetObjects<Stove>()) { sSwStove = st; break; }
                 foreach (Fridge f in lot.GetObjects<Fridge>()) { sSwFridge = f; break; }
@@ -118,7 +138,7 @@ namespace Ts3Agent
                 sSwBinOn = SwTile(lot, a.List("bin_tile"), level);
                 sSwBinOff = SwTile(lot, a.List("bin_park_tile"), level);
             }
-            sSwBin = SwCreate(a.Str("bin_name", "trash"), typeof(Trashcan), sSwBinOff, Vector3.UnitZ, r, "bin");
+            if (!sSwLayout) sSwBin = SwCreate(a.Str("bin_name", "trash"), typeof(Trashcan), sSwBinOff, Vector3.UnitZ, r, "bin");
             sSwBinIsOn = false;
             Vector3 sl = sSwStove.GetPositionOfSlot(Slot.RoutingSlot_0);
             if (!World.WallExistsBetweenPoints(lot.LotId, sSwSpot, sl, eRoomDefinition.PlacementBlocking))
@@ -128,7 +148,7 @@ namespace Ts3Agent
             r["straight_m"] = Math.Round((sl - sSwSpot).Length(), 2);
             r["spot_room"] = World.GetRoomId(sSwSpot);
             r["slot_room"] = World.GetRoomId(sl);
-            DiagLine("stove-wall: setup " + (a.Bool("existing", false) ? "existing" : "built") + " slot " + V3(sl) + " room " + r["slot_room"] + ", spot " + V3(sSwSpot) + " room " + r["spot_room"] + ", " + r["straight_m"] + " m apart, bin " + r["bin"]);
+            DiagLine("stove-wall: setup " + (sSwLayout ? "layout" : a.Bool("existing", false) ? "existing" : "built") + " slot " + V3(sl) + " room " + r["slot_room"] + ", spot " + V3(sSwSpot) + " room " + r["spot_room"] + ", " + r["straight_m"] + " m apart, bin " + r["bin"]);
             return r;
         }
 
@@ -156,6 +176,40 @@ namespace Ts3Agent
                 + ", plan " + ms + " ms, from " + V3(s.Position) + " room " + World.GetRoomId(s.Position);
             DiagLine(line);
             return line;
+        }
+
+        // near the slot and no wall in between: from the wrong side of a wall the Sim can stand 1.5 m from it
+        static bool SwReached(Sim s)
+        {
+            Vector3 slot = sSwStove.GetPositionOfSlot(Slot.RoutingSlot_0);
+            return (s.Position - slot).Length() <= 1.8f && !World.WallExistsBetweenPoints(s.LotCurrent.LotId, s.Position, slot, eRoomDefinition.PlacementBlocking);
+        }
+
+        // from the order on: the plan it starts with, then the first moment at the stove, the first interaction on it, and every interaction in order
+        static void SwWatch(Sim s, string arm, string label)
+        {
+            sSwArm = arm;
+            sSwPlanLine = SwPlan(s, arm, label + " plan", false, 0, Vector3.Zero);
+            sSwT0 = System.Environment.TickCount;
+            sSwReachS = sSwCookS = -1;
+            sSwSteps = new List<string>();
+            int watch = ++sSwWatch;
+            RunAsync("stove wall watch", delegate
+            {
+                while (watch == sSwWatch && System.Environment.TickCount - sSwT0 < 180000)
+                {
+                    double t = Math.Round((System.Environment.TickCount - sSwT0) / 1000.0, 1);
+                    if (sSwReachS < 0 && SwReached(s)) sSwReachS = t;
+                    InteractionInstance cur = s.CurrentInteraction;
+                    if (cur != null)
+                    {
+                        string n = cur.GetType().Name;
+                        if (sSwSteps.Count == 0 || sSwSteps[sSwSteps.Count - 1] != n) sSwSteps.Add(n);
+                        if (sSwCookS < 0 && (cur.Target == sSwStove || n.IndexOf("Oven", StringComparison.Ordinal) >= 0 || n.IndexOf("Stove", StringComparison.Ordinal) >= 0)) sSwCookS = t;
+                    }
+                    Ticks(3);
+                }
+            });
         }
 
         static object StoveWallProbe(Args a)
@@ -218,6 +272,7 @@ namespace Ts3Agent
                 Recipe.MealQuantity.Single, Recipe.MealRepetition.MakeOne, false, 0);
             InteractionInstance ii = def.CreateInstance(sSwFridge, s, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
             if (ii == null) throw new McpException("the game could not create Fridge_Have");
+            SwWatch(s, arm, "cook");
             bool q = s.InteractionQueue.Add(ii);
             DiagLine("stove-wall: arm " + arm + " cook bin " + (bin ? 1 : 0) + ", recipe " + pick.GenericName + ", queued " + q);
             Dictionary<string, object> r = Util.Obj();
@@ -262,6 +317,7 @@ namespace Ts3Agent
             Terrain.GoHere gh = ii as Terrain.GoHere;
             if (gh != null) gh.SetDestination(pos, false);
             SetClickHit(ii, pos);
+            SwWatch(s, a.Long("arm", -1).ToString(), "walk");
             if (!s.InteractionQueue.Add(ii)) throw new McpException("could not queue Go Here");
             Dictionary<string, object> r = Util.Obj();
             r["to"] = V3(pos);
@@ -276,6 +332,21 @@ namespace Ts3Agent
             fwd.y = 0f;
             fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : new Vector3(0f, 0f, 1f);
             Vector3 stove = sSwStove.Position;
+            if (sSwLayout)
+            {
+                // the whole room as the player drew it: from the map's bottom side, looking at its top wall, X left, stove right; the near wall cut away
+                try { CameraController.DisableObjectFollow(); CameraController.Untether(); } catch (Exception) { }
+                Lot lot = HomeLot();
+                Vector3 ez = Minus(TileCorner(lot, 0, 1), TileCorner(lot, 0, 0));
+                Vector3 c = (sSwSpot + sSwStove.GetPositionOfSlot(Slot.RoutingSlot_0)) * 0.5f + ez * 2f;
+                c.y = stove.y + 0.5f;
+                if (LotManager.GetWallsViewMode() != 302u) LotManager.SetWallsViewMode(302u);
+                float back = (float)a.Double("dist", 8), up = (float)a.Double("height", 9);
+                CameraController.SetPositionAndTarget(new Vector3(c.x + ez.x * back, c.y + up, c.z + ez.z * back), c);
+                Dictionary<string, object> v = Util.Obj();
+                v["target"] = V3(c);
+                return v;
+            }
             float dist = (float)a.Double("dist", 4), h = (float)a.Double("height", 2.2);
             // the game follows the selected Sim while it walks (run 3 and 4: the view moved bedroom to kitchen): stop that first, the view stays where it is put
             try { CameraController.DisableObjectFollow(); CameraController.Untether(); } catch (Exception) { }
@@ -296,9 +367,14 @@ namespace Ts3Agent
             InteractionInstance cur = s.CurrentInteraction;
             string doing = cur != null ? cur.GetType().Name : "nothing";
             Dictionary<string, object> r = Util.Obj();
-            r["text"] = d <= 1.8f ? "Sim reached the stove (" + Math.Round(d, 1) + " m from it)" : "Sim did NOT reach the stove: " + Math.Round(d, 1) + " m away, doing " + doing;
+            bool reached = sSwReachS >= 0 || SwReached(s);
+            r["text"] = reached ? "Sim reached the stove (" + Math.Round(d, 1) + " m from it now)" + (sSwReachS >= 0 ? " after " + sSwReachS + " s" : "") : "Sim did NOT reach the stove: " + Math.Round(d, 1) + " m away, doing " + doing;
             r["distance"] = Math.Round(d, 2);
-            r["reached"] = d <= 1.8f;
+            r["reached"] = reached;
+            r["reach_s"] = sSwReachS;
+            r["cook_s"] = sSwCookS;
+            DiagLine("stove-wall: arm " + sSwArm + " result reached " + reached + " after " + sSwReachS + " s, cook started " + (sSwCookS >= 0) + " after " + sSwCookS + " s, now " + Math.Round(d, 1) + " m away, doing " + doing
+                + ", steps " + string.Join(">", sSwSteps.ToArray()) + " | " + sSwPlanLine);
             return r;
         }
 
