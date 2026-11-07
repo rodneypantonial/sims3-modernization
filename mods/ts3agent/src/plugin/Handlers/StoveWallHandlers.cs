@@ -77,23 +77,48 @@ namespace Ts3Agent
             return a + (b - a) * 0.5f + (c - a) * 0.5f;
         }
 
-        // the first catalog product with this name part whose created object passes `is`; the object class decides, not the name
-        static GameObject SwCreate(string name, Type want, Vector3 pos, Vector3 fwd, Dictionary<string, object> r, string key)
+        // Straight piece (Section.Base) of each base-game counter suite: Mission, Modern, Traditional, Country, Contemporary, group 0.
+        // OBJD + OBJK in FullBuild0, script class Counters.Mimics.Counter*Suite [verified on disk 2026-11-07]. Rerun 3 found no Counter by
+        // catalog name though these are named "... Counter"; why the catalog gave none is open, so the keys go first.
+        static readonly ulong[] kSwCounterObjd = { 0x635, 0x5F6, 0x769, 0xA37, 0x5F3 };
+
+        // k created and placed if its object passes `want`, else null and a line in tried
+        static GameObject SwPut(ResourceKey k, string label, Type want, Vector3 pos, Vector3 fwd, Dictionary<string, object> r, string key, List<string> tried)
         {
+            GameObject g;
+            try { g = GlobalFunctions.CreateObjectOutOfWorld(k) as GameObject; }
+            catch (Exception e) { tried.Add(label + " threw " + e.GetType().Name); return null; }
+            if (g == null) { tried.Add(label + " no object"); return null; }
+            if (!want.IsInstanceOfType(g)) { tried.Add(label + " " + g.GetType().Name); g.Destroy(); return null; }
+            g.SetPosition(pos);
+            g.SetForward(fwd);
+            g.AddToWorld();
+            BuyModePlaced(g);  // what Buy does after a drop, modular counters join here
+            CreatedObjects().Add(g.ObjectId.Value);
+            r[key] = label + " " + g.GetType().Name;
+            return g;
+        }
+
+        // objd keys first, then catalog products with this name part (a Counter: every product under Surfaces too, by class alone);
+        // the object class decides, not the name. Failure names what was tried.
+        static GameObject SwCreate(string name, Type want, Vector3 pos, Vector3 fwd, Dictionary<string, object> r, string key, params ulong[] objd)
+        {
+            List<string> tried = new List<string>();
+            foreach (ulong inst in objd)
+            {
+                GameObject g = SwPut(new ResourceKey(inst, 0x319E4F1Du, 0u), "objd 0x" + inst.ToString("X"), want, pos, fwd, r, key, tried);
+                if (g != null) return g;
+            }
+            bool surfaces = want == typeof(Counter);
             foreach (BuildBuyProduct p in Catalog())
             {
-                if ((p.CatalogName ?? "").ToLowerInvariant().IndexOf(name) < 0) continue;
-                GameObject g = GlobalFunctions.CreateObjectOutOfWorld(p.ProductResourceKey) as GameObject;
-                if (g == null) continue;
-                if (!want.IsInstanceOfType(g)) { g.Destroy(); continue; }
-                g.SetPosition(pos);
-                g.SetForward(fwd);
-                g.AddToWorld();
-                CreatedObjects().Add(g.ObjectId.Value);
-                r[key] = p.CatalogName + " " + g.GetType().Name;
-                return g;
+                if ((p.CatalogName ?? "").ToLowerInvariant().IndexOf(name) < 0
+                    && !(surfaces && (p.BuyCategoryFlags & (uint)BuildBuyProduct.eBuyCategory.kBuyCategorySurfaces) != 0)) continue;
+                GameObject g = SwPut(p.ProductResourceKey, p.CatalogName, want, pos, fwd, r, key, tried);
+                if (g != null) return g;
             }
-            throw new McpException("no catalog product '" + name + "' of class " + want.Name);
+            string list = string.Join("; ", tried.GetRange(0, Math.Min(tried.Count, 16)).ToArray());
+            throw new McpException("no product '" + name + "' of class " + want.Name + ", " + tried.Count + " tried: " + list);
         }
 
         static object StoveWallSetup(Args a)
@@ -111,7 +136,7 @@ namespace Ts3Agent
                 if (sSwStove == null || sSwBin == null) throw new McpException("build_layout's stove and bin are not on the home lot");
                 Vector3 pos = SwTile(lot, a.List("fridge_tile"), level), front = SwTile(lot, a.List("face"), level) - pos;
                 sSwFridge = SwCreate("fridge", typeof(Fridge), pos, front.Normalize(), r, "fridge") as Fridge;
-                SwCreate("counter", typeof(Counter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter");  // by class: a name match gave a counter sink, no Counter
+                SwCreate("counter", typeof(Counter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter", kSwCounterObjd);  // by class: a name match gave a counter sink, no Counter
                 sSwSpot = s.Position;
                 sSwBinOn = sSwBinOff = sSwBin.Position;
                 r["bin"] = Util.ObjectName(sSwBin);
@@ -143,7 +168,7 @@ namespace Ts3Agent
                 Vector3 pos = SwTile(lot, a.List("stove_tile"), level), front = SwTile(lot, a.List("face"), level) - pos;
                 sSwStove = SwCreate("stove", typeof(Stove), pos, front.Normalize(), r, "stove") as Stove;
                 sSwFridge = SwCreate("fridge", typeof(Fridge), SwTile(lot, a.List("fridge_tile"), level), front.Normalize(), r, "fridge") as Fridge;
-                SwCreate("counter", typeof(Counter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter");
+                SwCreate("counter", typeof(Counter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter", kSwCounterObjd);
                 sSwSpot = SwTile(lot, a.List("sim_tile"), level);
                 sSwBinOn = SwTile(lot, a.List("bin_tile"), level);
                 sSwBinOff = SwTile(lot, a.List("bin_park_tile"), level);
@@ -158,7 +183,7 @@ namespace Ts3Agent
             r["straight_m"] = Math.Round((sl - sSwSpot).Length(), 2);
             r["spot_room"] = World.GetRoomId(sSwSpot);
             r["slot_room"] = World.GetRoomId(sl);
-            SwLine("stove-wall: setup " + (sSwLayout ? "layout" : a.Bool("existing", false) ? "existing" : "built") + " slot " + V3(sl) + " room " + r["slot_room"] + ", spot " + V3(sSwSpot) + " room " + r["spot_room"] + ", " + r["straight_m"] + " m apart, bin " + r["bin"]);
+            SwLine("stove-wall: setup " + (sSwLayout ? "layout" : a.Bool("existing", false) ? "existing" : "built") + " slot " + V3(sl) + " room " + r["slot_room"] + ", spot " + V3(sSwSpot) + " room " + r["spot_room"] + ", " + r["straight_m"] + " m apart, bin " + r["bin"] + ", counter " + (r.ContainsKey("counter") ? r["counter"] : "own"));
             return r;
         }
 
