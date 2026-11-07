@@ -236,37 +236,47 @@ namespace Ts3Agent
             }
         }
 
-        // a failed plan is a stop only when it stays: the same target failing at the +5 s and the +30 s plan, or a blocker that is no object. Anything else (a live region of a social
-        // interaction that is over a moment later) is counted, logged and the run goes on once the Sim is free. True = a transient, go on
+        // a failed plan is a stop only when it stays with the Sim free: still failing on two rechecks 30 s apart while no interaction runs, or the same blocker id staying "no object". A fail
+        // while the Sim is in a social or any running interaction is that interaction's live region and jig (11-07 cycle 26: SocialInteractionB, all probes fine 30 s after the stop): the
+        // interaction is cancelled as a player would, the Sim is waited for, and the run goes on. True = a transient, go on
         static bool SrTransient(Sim s, string label, bool stove, string why)
         {
             bool planFail = why == "plan from here failed", noPath = why.StartsWith("no path to the target", StringComparison.Ordinal);
             if (!planFail && !noPath) return false;
             string line = planFail ? sSrPlanLine : sSrNoPath;
-            if (line == null || StoveRepeatCore.NoObject(line)) return false;
+            if (line == null) return false;
             string doing = ScName(s);
+            bool busy = !SrIdle(s, doing);
             GameObject target = stove ? (GameObject)sSwStove : sSwFridge;
             Vector3 slot = target.GetPositionOfSlot(Slot.RoutingSlot_0);
-            int t0 = System.Environment.TickCount;
+            List<string> lines = new List<string>();
+            List<bool> free = new List<bool>();
             string at = null, recheck = null;
-            foreach (int sec in new int[] { 5, 30 })
+            int t0 = System.Environment.TickCount, last = 0;
+            for (int i = 0; i < 2; i++)
             {
-                while (System.Environment.TickCount - t0 < sec * 1000) Ticks(3);
+                if (i == 0 && !busy) while (System.Environment.TickCount - t0 < 5000) Ticks(3);
+                if (i == 1) while (System.Environment.TickCount - last < 30000) Ticks(3);
+                if (!SrIdle(s, ScName(s))) { s.InteractionQueue.CancelAllInteractions(); SrFree(s, 120000); }
                 sSwProbing = true;
-                string plan = SwPlan(s, "r", label + " recheck +" + sec + " s", false, stove ? 0 : 2, slot);
+                string plan = SwPlan(s, "r", label + " recheck " + (i + 1), false, stove ? 0 : 2, slot);
                 sSwProbing = false;
+                last = System.Environment.TickCount;
+                lines.Add(plan);
+                free.Add(SrIdle(s, ScName(s)));
                 if (StoveRepeatCore.Failed(plan)) continue;
-                at = "+" + sec + " s";
+                at = "recheck " + (i + 1);
                 recheck = plan;
                 break;
             }
-            if (at == null) return false;  // failing at +5 s and +30 s: permanent
+            if (at == null && StoveRepeatCore.PermanentFail(lines.ToArray(), free.ToArray())) return false;
+            if (at == null) at = "no recheck cleared, not both with the Sim free";
             string split = StoveRepeatCore.Split(line);
             if (split == "0/0/0") sSrTrans00++;
             else if (split == "1/1/0") sSrTrans11++;
             else sSrTransOther++;
             if (StoveRepeatCore.WalkAway(recheck)) sSrWalk60++;
-            SwLine("stove-repeat: transient " + label + ", plan " + line + ", doing " + doing + ", cleared at " + at + ", then " + recheck);
+            SwLine("stove-repeat: transient " + label + ", plan " + line + ", doing " + doing + (busy ? " (busy)" : " (free)") + ", cleared at " + at + ", then " + recheck);
             SrFree(s, 120000);
             return true;
         }

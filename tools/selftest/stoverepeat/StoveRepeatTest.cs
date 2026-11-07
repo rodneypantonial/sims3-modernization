@@ -34,6 +34,19 @@ static class StoveRepeatTest
         full.Add("Eat");
         Is(StoveRepeatCore.Baked(full) && StoveRepeatCore.Ate(full), "with Eat: baked and ate");
         Is(!StoveRepeatCore.Baked(new List<string>(new string[] { "ReadBook", "Fridge_Have", "ChangeIntoOuterwear" })), "no oven, no bake");
+        // the 11-07 cycle 26 of v0210e: plan, recheck +5 s and +30 s all failed while the Sim was in SocialInteractionB (live region, then SocialJigTwoPerson), all probes fine after the stop
+        string c26a = "bin 0, FailedBecauseNoPathToDestination, blocker Object 0x38B400F51E390C50 region footprint (Null, DynamicSlot) at 1392.3,1666.0 at 1392.3,1666.0, path 0.0 m, candidates 0/0/0, plan 203 ms, from 1392.4,1665.7 room 1";
+        string c26b = "bin 0, FailedBecauseNoPathToDestination, blocker Object 0x38B400F51E391200 region footprint (Null, DynamicSlot) at 1392.3,1666.0 at 1392.3,1666.0, path 0.0 m, candidates 0/0/0, plan 157 ms, from 1392.4,1665.7 room 1";
+        string c26c = "bin 0, FailedBecauseNoPathToDestination, blocker Object 0x38B400F51E395550 SocialJigTwoPerson at 1392.8,1666.1 at 1392.8,1666.1, path 0.0 m, candidates 0/0/0, plan 125 ms, from 1392.9,1665.5 room 1";
+        Is(!StoveRepeatCore.PermanentFail(new string[] { c26a, c26b, c26c }, new bool[] { false, false, false }), "cycle 26: failing while the Sim is in a social is not permanent");
+        Is(StoveRepeatCore.PermanentFail(new string[] { c26a, c26b }, new bool[] { true, true }), "two fails with the Sim free are permanent");
+        Is(!StoveRepeatCore.PermanentFail(new string[] { c26a, c26b }, new bool[] { false, true }), "one free fail is not enough");
+        Is(!StoveRepeatCore.PermanentFail(new string[] { c26a, good }, new bool[] { true, true }), "a recheck that passes clears it");
+        string g1 = "bin 0, FailedBecauseNoPathToDestination, blocker Object 0x38B400F51DACAB20 no object at 1394.5,1668.4, path 0.0 m, candidates 1/1/0, plan 16 ms";
+        string g2 = "bin 0, FailedBecauseNoPathToDestination, blocker Object 0x38B400F51DADE8D0 no object at 1394.5,1668.4, path 0.0 m, candidates 1/1/0, plan 16 ms";
+        Is(StoveRepeatCore.NoObjectId(g1) == "38B400F51DACAB20" && StoveRepeatCore.NoObjectId(c26a) == null && StoveRepeatCore.NoObjectId(c26c) == null, "no object ids");
+        Is(StoveRepeatCore.PermanentFail(new string[] { g1, g1 }, new bool[] { false, false }), "the same no object id twice is permanent even with the Sim busy");
+        Is(!StoveRepeatCore.PermanentFail(new string[] { g1, g2 }, new bool[] { false, false }), "two different no object ids busy: not the same ghost");
         // no use (the 11-07 cycle 9, free will picked SplashInPuddle): never a stop alone, a stop only 5 in a row with a plan failure
         Is(!StoveRepeatCore.NoUseStop(1, 0) && !StoveRepeatCore.NoUseStop(4, 1), "one to four no use cycles go on");
         Is(!StoveRepeatCore.NoUseStop(5, 0) && !StoveRepeatCore.NoUseStop(9, 0), "no use without a plan failure goes on");
