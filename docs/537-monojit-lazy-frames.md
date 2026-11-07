@@ -222,6 +222,8 @@ The premise holds in the log: every arm line prints windows whose state was not 
 
 **Later runs (§14):** the rule fired in every job with hits: 14, 1, 8, 24 and 32 hits, each with the watched address at exactly armed state `+0x140`, in `ntdll`, called from the same TS3W `0x4E3FA5` path, off the sim thread. Each one is paired with a known hit in ts3native on `011F4170`: the rule's own read of `*g_curState` on a thread that watches that global [inferred from the pairing: same count, same thread, the eip was not mapped]. Harmless, counted in `jitTrapHits` only. The states sit in the 0x43xxxxxx range, the sim stack in the hang dump (`esp` 0x43969E68), so the reused memory is the sim stack [inferred: stack bounds of those runs were not read].
 
+**Decision (Rodney, 2026-11-07):** the dead-slot rule is kept as written.
+
 ## 14. Third round: hang in the samplers job, Frida's exception lock (2026-11-06, ts3native 0.36.175)
 
 `jit-reader-trap` on mono1106c: `bp-jit-trap-chain` and `ip-jit-trap-chain` PASS. `ip-jit-trap-samplers` hung 20 s into the managed sampler: `agent not answering for 61 s`, kill dump, queue row CRASH. No crash report, no game exception: a deadlock. The queue reran the job as `noisy machine` and the rerun passed; that says nothing about the hang.
