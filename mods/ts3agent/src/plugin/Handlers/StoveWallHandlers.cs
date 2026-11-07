@@ -277,6 +277,8 @@ namespace Ts3Agent
             fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : new Vector3(0f, 0f, 1f);
             Vector3 stove = sSwStove.Position;
             float dist = (float)a.Double("dist", 4), h = (float)a.Double("height", 2.2);
+            // the game follows the selected Sim while it walks (run 3 and 4: the view moved bedroom to kitchen): stop that first, the view stays where it is put
+            try { CameraController.DisableObjectFollow(); CameraController.Untether(); } catch (Exception) { }
             Vector3 target = new Vector3(stove.x, stove.y + 0.9f, stove.z) + fwd * 0.6f;
             CameraController.SetPositionAndTarget(new Vector3(stove.x + fwd.x * dist, stove.y + h, stove.z + fwd.z * dist), target);
             Dictionary<string, object> r = Util.Obj();
