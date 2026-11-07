@@ -16,7 +16,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.189"
+#define TS3NATIVE_VERSION "0.36.190"
 #endif
 
 typedef unsigned char u8;
@@ -3132,6 +3132,8 @@ static DWORD g_ufH;     // docs/202: route handle of the last UnseenFallback MAR
 static DWORD g_ufCutH;  // docs/202: route handle whose marked plan or job was cut, read once by CUT?
 static __declspec(thread) bool t_ufSess, t_pdHitLast;
 static __declspec(thread) LONG t_ufJob;
+// docs/202 §3.1.1: this marked job's Proxy waits past its deadline (QPC ticks): the sim thread's time, not overrun a cut can shorten
+static __declspec(thread) LONGLONG t_ufHostLateQ;
 // docs/202 §3.1.1: the last closed session's time past its deadline (us) and the exits that cut it (bit 0 world A*, 1 cell,
 // 2 water), for the overrun budget; t_ufLockFail = this marked sync IC failed a plan at its pre-search +0x918 wait
 static __declspec(thread) LONG t_pdLastLateUs;
@@ -3141,6 +3143,7 @@ static bool UfTake(DWORD handle);
 static LONG UfSyncUs(LONG pd);
 static LONG UfUs();
 static LONG UfEffUs(int ctx);
+static LONG UfLateUs(LONGLONG lateQ);
 static int UfLockGate(void* world);  // unseenfbc.cpp: RunPlan, 0 = not gated, 1 = held (release), -2 = fail the plan
 static void UfLockRelease(void* world);
 static void UfSyncEnd(DWORD handle, const u8* out, LONG us);
@@ -3522,6 +3525,13 @@ static void RjpHostEnd(DWORD* frame);
 static bool ForCaller() { return GetCurrentThreadId() == g_workerTid && (g_callerTid || g_async.state == A_RUNNING); }
 
 // Worker side: hands the call to the caller/owner thread and runs nested plans it sends back meanwhile.
+// docs/202 §3.1.1: no cut exit runs during a Proxy wait, so the part of [from, now] past the deadline leaves the overrun sample
+static void UfHostLate(LONGLONG from) {
+    const LONGLONG now = HcNow();
+    if (from < t_fbDeadline) from = t_fbDeadline;
+    if (now > from) t_ufHostLateQ += now - from;
+}
+
 static void* Proxy(InvokeJob& v) {
     InvokeJob* prev = g_invJob;
     g_invJob = &v;
@@ -3531,13 +3541,17 @@ static void* Proxy(InvokeJob& v) {
     if (p6) QueryPerformanceCounter(&p6t);
     const bool rjp = RjpHostBegin((DWORD*)&t0);  // [RouteJobPhases]: the wait is phase host, nested plans its children
     HcPost(v);                                   // HostSplit: post stamp (worker in a job only)
+    LONGLONG ufAt = t_ufJob ? HcNow() : 0;
     SetEvent(g_invReady);
     HANDLE h[2] = {g_invDone, g_jobReady};
     while (WaitForMultipleObjects(2, h, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) {  // a plan from inside the call
         const LONGLONG n0 = v.tPost ? HcNow() : 0;
+        if (t_ufJob) UfHostLate(ufAt);  // a nested plan is the worker's own time, and its cut exits do run
         ServePlan();
         if (v.tPost) v.nested += HcNow() - n0;
+        if (t_ufJob) ufAt = HcNow();
     }
+    if (t_ufJob) UfHostLate(ufAt);
     if (t_jobT0) t_jobHostUs += UsSince(t0);  // docs/134 §11: the job waits for the sim thread to run its managed call
     if (p6) t_p6.doorN++, t_p6.doorUs += UsSince(p6t);
     if (v.tPost) HcWake(v);
@@ -3849,6 +3863,7 @@ static void ServeAsync() {
         t_jobT0 = t0.QuadPart;  // docs/197 §7: every job, routefail logging reads its split (the clock only, nothing branches on it)
         t_jobCapAt = 0;
         t_jobPlanUs = t_jobHostUs = t_jobNodes = t_jobPlans = 0;
+        t_ufHostLateQ = 0;
         t_fbCapHit = 0;
         t_fbjdCut[0] = t_fbjdCut[1] = t_fbjdCut[2] = 0;
         KdCamJobArm();
@@ -3898,10 +3913,10 @@ static void ServeAsync() {
         InterlockedExchangeAdd(&k.asyncUs, us);
         Max(&k.asyncMaxUs, us);
         if (capped && !j->probe && !t_kdKind && !t_ufJob) InterlockedIncrement(&k.fbjcCapped);  // docs/163 §10 probe / docs/197 kd cuts: own lines and kdCut
-        if (t_ufJob) {  // docs/202: ufCut before J_DONE (set below), counters; §3.1.1 overrun = end - deadline, by exit
+        if (t_ufJob) {  // docs/202: ufCut before J_DONE (set below), counters; §3.1.1 overrun = end - deadline less host waits, by exit
             const LONGLONG lateQ = dl ? t0.QuadPart + (LONGLONG)us * g_qpf.QuadPart / 1000000 - dl : -1;
             const unsigned mask = (t_fbjdCut[0] ? 1u : 0u) | (t_fbjdCut[1] ? 2u : 0u) | (t_fbjdCut[2] ? 4u : 0u);
-            UfJobEnd(j, capped, us, lateQ < 0 ? -1 : (LONG)(lateQ * 1000000 / g_qpf.QuadPart), mask);
+            UfJobEnd(j, capped, us, UfLateUs(lateQ), mask);
         }
         t_ufJob = 0;
         Max(j->fb ? &k.fbjcMaxUs : &k.ownJobMaxUs, us);

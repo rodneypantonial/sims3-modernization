@@ -6097,3 +6097,13 @@ Same columns as §3. Sources: capstone over the Steam 1.67 `TS3W.exe` and `tools
 | I-89-447-4 | 89 §17 | A ghost is saved in the `.nhd`, re-added on load, and removed by `0x639B40` on a normal load; it survives only if a lot's routing load fails partway | disassembly `LotLevel_SaveFootprints`, `0x639B40`; made ghost gone after save and reload | `footprint-ghost-save` | blocked kitchens survive a normal reload | `fpLoad` | verified disassembly; lot failure rate unmeasured |
 | I-89-447-5 | 89 §17 | The signature separates ghosts from clean entries, and a made ghost has class `0xFEB848` | census class line | `footprint-ghost-save`, `footprint-ghost-census` | stays count only, or widen after the data | `fpgGhosts`, `fpgOther` | inferred, unmeasured |
 | I-89-447-6 | 89 §16 | Object ids end in a 0 nibble | seen on all ids in the logs; `ObjectService_NewUniqueId 0x939680` not read for it | census class line | such a ghost is kept (safe) | `fpgObjFp` | inferred |
+
+## 448. Overrun budget without host waits (2026-11-07, docs/202 §3.1.1 item 5; player logs + selftest, no game run)
+
+| Id | Doc | Claim | How to check | Repro | If wrong | Counter | Status |
+|---|---|---|---|---|---|---|---|
+| I-202-448-1 | 202 §3.1.1 | Learned job overrun was the worker's `Proxy` wait for the sim thread, not search tail: every logged cut job has `us - host` < 30 ms, raw overrun up to 111831 ms | 584 `routefail job:` lines in six player logs | replay in docs/202 §3.1.1 item 5 | another cost sits inside `host` | `ufOverP99Us` | verified (log) |
+| I-202-448-2 | 202 §3.1.1 | No cut exit runs during a `Proxy` wait; the deadline is read only in world A\* cost stubs, cell A\* and water, so `capAt` lands after the wait | source of `Proxy`, `PdWorkerSkip`, `BudgetStep`; 498 of 498 late `capAt` have `host` >= the gap | same lines | a shorter cut does help some waits | `fbjd` late max | verified (source, log) |
+| I-202-448-3 | 202 §3.1.1 | With waits left out the budget stays at the 30 ms floor in play, cut ~270 ms | replay gives 30-32 ms, from samples of jobs cut at 150 ms | first game run on 0.36.190: the `unseen fallback:` minute line | job budget above ~60 ms: real tail past 270 ms | `ufOverP99Us[1]`, `ufEffCutUs[1]` | inferred |
+| I-202-448-4 | 202 §3.1.1 | Plans nested in a `Proxy` wait are a small part of it, so the logged `host` is a fair stand-in for the excluded time | `plan` holds `Proxy` waits in the log, so the log cannot split them | HostSplit `v.nested` in a run | the replay's after column reads low | `hc` nested time | inferred |
+| I-202-448-5 | 202 §3.1.1 | Unmarked jobs (household, unknown scope) are not affected | `t_ufJob` gate; `TestUfHostLate` unmarked row | none needed | | | verified (source, selftest) |
