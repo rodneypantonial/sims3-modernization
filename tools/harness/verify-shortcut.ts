@@ -48,7 +48,7 @@ while (Date.now() - t0 < limit) {
     if (!e.reported && mayBeStuck(s.interaction, !!s.routing, !!s.in_transit) && e.checks >= (s.routing ? 3 : 6)) {
       e.reported = true;
       const teleported = s.name in moved;
-      stuck.push(`${s.name}${teleported ? ' [teleported]' : ''} on ${s.interaction}`);
+      stuck.push(`${s.name}${teleported ? ' [teleported]' : ''} on ${s.interaction} at ${s.x},${s.z}${teleported ? ` (moved: ${JSON.stringify(moved[s.name])})` : ''}, routing ${!!s.routing}, in_transit ${!!s.in_transit}`);
     }
   }
   const got = names.map(n => ({ n, shortcuts: (p[`${n}_shortcuts`] ?? 0) - base[n].shortcuts, noSpot: (p[`${n}_no_spot`] ?? 0) - base[n].noSpot, cand: (p[`${n}_candidates`] ?? 0) - base[n].cand, dirty: (p[`${n}_left_dirty`] ?? 0) - base[n].dirty }));
