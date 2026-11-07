@@ -55,6 +55,7 @@ namespace Ts3Agent
             RegisterStoveCancel();
             RegisterStoveRepeat();
             RegisterFootprintGhost();
+            RegisterFootprintWindow();
         }
 
         static Stove sSwStove;
