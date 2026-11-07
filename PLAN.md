@@ -1398,6 +1398,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+**Compositor growth 2026-11-07 (docs/539, ledger §445, static, no game run):** the ResourceCache growth holder is the CAS compositor service registry (SimService `+0x104`): it has no release path in play, so it leaks with a working cache behind it. EA already computes the live set at every save (`0x5EFD60`), which gives a sharper "unused" test than CasTrim's rules. Entries are small (about 170-270 bytes), so for Error 12 this is a long-session fix. Recommended next: `[CasTrim] Mode=3` save sweep after the probes in docs/539 §7; also read the outfit map's size.
+
 **Goal household exemption 2026-11-07 (docs/197 §7, built, NOT run, next release):** ts3fixes `goalhhexempt` (default off, counters 862-865): an unseen NPC routing to the household lot or a household Sim gets why 9 `kGoalHousehold`, no unseen feature, op 13 seen NPC ceiling. Run queue `goal-household-exempt.json`, then Rodney decides default ON (rule approved).
 
 **v0.2.5 PUBLISHED 2026-11-05:** release page v0.2.5 live, ts3native 0.36.168 (CI asi a2690985287e, tested 95f85108e6e2, same native source), ts3fixes 6fc2d78ac282, ini efe4f56a6e9d (zip CRLF). Evidence: ABBA BP no regression, smoke PASS SV + IP; no timing numbers, `v025-release-numbers` not run (Rodney: regressions go to hotfixes). PRs #259 #258 #245 imported and closed. `tools/publish-public.ts` EOL fix `57ae651b` local, goes out with the next sync.
