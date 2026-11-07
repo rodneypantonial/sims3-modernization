@@ -217,7 +217,14 @@ static class UnseenFbTest
         Check(UnseenFallbackCore.SeenNpc(UnseenFallbackCore.kActiveLot) && UnseenFallbackCore.SeenNpc(UnseenFallbackCore.kOnScreen) && UnseenFallbackCore.SeenNpc(UnseenFallbackCore.kNearViewers)
             && UnseenFallbackCore.SeenNpc(UnseenFallbackCore.kHeld) && UnseenFallbackCore.SeenNpc(UnseenFallbackCore.kSocialSeen), "seen NPC ceiling: the five proving reasons");
         Check(!UnseenFallbackCore.SeenNpc(UnseenFallbackCore.kHousehold) && !UnseenFallbackCore.SeenNpc(UnseenFallbackCore.kNotLive) && !UnseenFallbackCore.SeenNpc(UnseenFallbackCore.kGone)
-            && !UnseenFallbackCore.SeenNpc(-1) && !UnseenFallbackCore.SeenNpc(0) && !UnseenFallbackCore.SeenNpc(9), "household, not live, gone, failed check, unseen, unknown values: never the NPC ceiling");
+            && !UnseenFallbackCore.SeenNpc(-1) && !UnseenFallbackCore.SeenNpc(0) && !UnseenFallbackCore.SeenNpc(10), "household, not live, gone, failed check, unseen, unknown values: never the NPC ceiling");
+        // docs/197 §7 goalhhexempt: seen NPC ceiling, no D-leave, a failed check exempts, the first reason wins
+        Check(UnseenFallbackCore.SeenNpc(UnseenFallbackCore.kGoalHousehold) && !UnseenFallbackCore.SeenButMovable(UnseenFallbackCore.kGoalHousehold), "goal household: seen NPC scope, never a D-leave");
+        Check(UnseenFallbackCore.GoalReason(true, false, false, false) == UnseenFallbackCore.kGoalNone, "nothing household: stays unseen");
+        Check(UnseenFallbackCore.GoalReason(true, true, true, true) == UnseenFallbackCore.kGoalLot && UnseenFallbackCore.GoalReason(true, false, true, true) == UnseenFallbackCore.kGoalTarget
+            && UnseenFallbackCore.GoalReason(true, false, false, true) == UnseenFallbackCore.kGoalWanted, "lot, then target, then wanted");
+        Check(UnseenFallbackCore.GoalReason(false, false, false, false) == UnseenFallbackCore.kGoalFailed && UnseenFallbackCore.GoalReason(false, true, false, false) == UnseenFallbackCore.kGoalFailed, "failed check exempts");
+        Check(UnseenFallbackCore.kGoalCounter + UnseenFallbackCore.kGoalLot == 862 && UnseenFallbackCore.kGoalCounter + UnseenFallbackCore.kGoalFailed == 865, "counter slots fixes-862");
         Check(UfPreCore.HandOffSteps(15f) == 0 && UfPreCore.HandOffSteps(20f) == 1 && UfPreCore.HandOffSteps(40f) == 3, "hand-off step count");
         int n = UfPreCore.HandOffSteps(100f);
         Check(UfPreCore.HandOffAt(0) == UfPreCore.kHandOffGapM && UfPreCore.HandOffAt(n - 1) <= 100f - UfPreCore.kHandOffGapM

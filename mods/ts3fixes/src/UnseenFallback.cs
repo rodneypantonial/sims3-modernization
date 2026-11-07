@@ -50,6 +50,8 @@ namespace Ts3Fixes
         const int kUfViewerSlowMs = 250, kUfDriverlessLogMax = 50;
         static bool sUfWhyViewerOnly, sUfLastViewerOnly;
         static int sUfDriverlessLogged;
+        const int kUfGoalLogMax = 100;  // docs/197 §7 goalhh lines per load
+        static int sUfGoalLogged;
         static void UfDriverless(IScriptProxy proxy)
         {
             int[] c = PatchCounters();
@@ -806,6 +808,7 @@ namespace Ts3Fixes
                 if (who == null) { Vehicle v = proxy != null ? proxy.Target as Vehicle : null; who = v != null ? v.Driver : null; }
                 if (who == null && !ownCheck) UfDriverless(proxy);  // scope-gap counters: driverless routes
                 int why = who != null ? SafeUfWhy(who) : 0;
+                if (why == 0 && who != null && !ownCheck && ShortcutOn("goalhhexempt")) why = UfGoalWhy(who, kind);  // docs/197 §7
                 if (sim != null && !ownCheck && sim.SimDescription != null && !sim.SimDescription.IsPet) sUfLastViewerOnly = sUfWhyViewerOnly;  // scope-gap counters: viewer-only 80 m
                 DiagSend(why == 0 ? 11 : UnseenFallbackCore.SeenNpc(why) ? 13 : 10, Handle);  // docs/197 §7 [RouteAsync] KdExemptSeen: this route's scope for its START or sync plan (13 = seen NPC, KdSeenNpcCeilMs); first thing in every plan, these switches or not
                 if (!pre && !leave && !ShortcutOn("unseenfbplan")) return false;
@@ -814,7 +817,7 @@ namespace Ts3Fixes
                     return false;
                 int[] c = PatchCounters();
                 sUfLastWhy = why; sUfLastSim = sim;
-                if (why != 0 && sUrPlaced.Count > 0 && sUrPlaced.ContainsKey(sim.ObjectId.Value) && UrRepairSim(sim)) sUrPlaced.Remove(sim.ObjectId.Value);  // §3.9.7 (D)
+                if (why != 0 && why != UnseenFallbackCore.kGoalHousehold && sUrPlaced.Count > 0 && sUrPlaced.ContainsKey(sim.ObjectId.Value) && UrRepairSim(sim)) sUrPlaced.Remove(sim.ObjectId.Value);  // §3.9.7 (D)
                 if (why != 0)
                 {
                     if (leave && UnseenFallbackCore.SeenButMovable(why) && UfLeave(sim, GetApproximateOriginalDestination(), out r)) return true;
@@ -858,6 +861,55 @@ namespace Ts3Fixes
                 if (kind == 0 && ShortcutOn("unseenfbteleport") && Simulator.CurrentTask == sim.ObjectId && UfTeleport(sim, dest, out tr)) { r = tr; return true; }
                 sUf.Cut(id, x, y, z, System.Environment.TickCount, r);
                 return true;
+            }
+
+            // docs/197 §7 goalhhexempt: an unseen NPC whose route works for the household (the household lot as goal, a household
+            // Sim as the target at its queue head, or a household Sim's current target) is not unseen for this plan: kGoalHousehold,
+            // so no unseen feature takes the route and native gets the seen NPC scope. Only why 0 reaches here, so a household
+            // target of the current interaction never does (UfWhy: kSocialSeen). A check that throws exempts.
+            int UfGoalWhy(Sim who, int kind)
+            {
+                bool ok = false, lot = false, target = false, wanted = false;
+                try
+                {
+                    Household h = Household.ActiveHousehold;
+                    Lot home = Household.ActiveHouseholdLot;
+                    Vector3 dest = GetApproximateOriginalDestination();
+                    lot = home != null && dest != Vector3.Origin && dest != Vector3.Invalid && LotManager.GetLotAtPoint(dest) == home;
+                    target = !lot && h != null && UfHeadHousehold(who, h);
+                    wanted = !lot && !target && h != null && UfHouseholdWants(who, h);
+                    ok = true;
+                }
+                catch (Exception) { }
+                int reason = UnseenFallbackCore.GoalReason(ok, lot, target, wanted);
+                if (reason == UnseenFallbackCore.kGoalNone) return 0;
+                PatchCounters()[UnseenFallbackCore.kGoalCounter + reason]++;
+                if (sUfGoalLogged < kUfGoalLogMax)
+                {
+                    sUfGoalLogged++;
+                    DiagLine("goalhh: " + who.FullName + " kind " + kind + " exempt, " + (reason == UnseenFallbackCore.kGoalLot ? "household lot" : reason == UnseenFallbackCore.kGoalTarget ? "household target" : reason == UnseenFallbackCore.kGoalWanted ? "household Sim's target" : "check failed"));
+                }
+                return UnseenFallbackCore.kGoalHousehold;
+            }
+
+            // shortcut: the head only, not the rest of the queue (InteractionList is a boxed enumerator); walk it if a missed case shows up
+            static bool UfHeadHousehold(Sim s, Household h)
+            {
+                var q = s.InteractionQueue;
+                var i = q != null ? q.GetHeadInteraction() : null;
+                Sim t = i != null ? i.Target as Sim : null;
+                return t != null && t != s && (t.IsSelectable || t.Household == h);
+            }
+
+            // only the household's Sims, not the town; AllActors builds a new list, paid only by plans of Sims already why 0
+            static bool UfHouseholdWants(Sim s, Household h)
+            {
+                foreach (Sim m in h.AllActors)
+                {
+                    var i = m != null ? m.CurrentInteraction : null;
+                    if (i != null && ReferenceEquals(i.Target, s)) return true;
+                }
+                return false;
             }
 
             // docs/202 §3.5 D (switch unseenfbpre): an unseen townie's own Route.Plan, made by a RoutingComponent helper that follows

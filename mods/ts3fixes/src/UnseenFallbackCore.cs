@@ -7,7 +7,7 @@ namespace Ts3Fixes
     {
         // docs/202 §2: the first failing test of the scope rule, 0 = unseen (act). Order = the doc's table, so counters and
         // logs name the cheapest reason first.
-        public const int kSeen = 0, kNotLive = 1, kGone = 2, kHousehold = 3, kActiveLot = 4, kOnScreen = 5, kNearViewers = 6, kHeld = 7, kSocialSeen = 8;
+        public const int kSeen = 0, kNotLive = 1, kGone = 2, kHousehold = 3, kActiveLot = 4, kOnScreen = 5, kNearViewers = 6, kHeld = 7, kSocialSeen = 8, kGoalHousehold = 9;  // 9: from UfGoalWhy only, never Why or UfWhy
         public static int Why(bool live, bool exists, bool household, bool activeLot, bool onScreen, bool far, bool held, bool targetSeen)
         {
             if (!live) return kNotLive;
@@ -26,7 +26,15 @@ namespace Ts3Fixes
 
         // docs/197 §7 KdSeenNpcCeilMs: the reasons that prove a known NPC the player sees. Household, not live, gone, -1 (a failed
         // check) and anything else stay on the household ceiling.
-        public static bool SeenNpc(int why) { return why >= kActiveLot && why <= kSocialSeen; }
+        public static bool SeenNpc(int why) { return why >= kActiveLot && why <= kGoalHousehold; }
+
+        // docs/197 §7 goalhhexempt: why an unseen NPC's route works for the household. A check that did not finish exempts (ok false).
+        // Each reason counts in ts3fixes slot kGoalCounter + reason.
+        public const int kGoalNone = 0, kGoalLot = 1, kGoalTarget = 2, kGoalWanted = 3, kGoalFailed = 4, kGoalCounter = 861;
+        public static int GoalReason(bool ok, bool onLot, bool targetHousehold, bool wantedByHousehold)
+        {
+            return !ok ? kGoalFailed : onLot ? kGoalLot : targetHousehold ? kGoalTarget : wantedByHousehold ? kGoalWanted : kGoalNone;
+        }
 
         // Issue #89: a Sim's posture chain (PreviousPosture) is a few postures deep; one that does not end within kPostureChainCap
         // steps is a loop (EA's set_Posture on a pop) or otherwise broken. ChainStepOk(n) for the n-th posture walked (1-based).

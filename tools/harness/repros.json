@@ -26921,6 +26921,89 @@
     }
   },
   {
+    "id": "goal-household-exempt",
+    "bug": "docs/197 §7: an unseen NPC heading to the household lot (guest, date, babysitter, service Sim) is cut for time or takes unseen shortcuts, and a controlled Sim waits on it",
+    "fix": "ts3fixes goalhhexempt: UfGoalWhy gives such a route why 9 (kGoalHousehold), no unseen feature takes it, native gets the seen NPC scope (op 13, KdSeenNpcCeilMs)",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (selftest only, 2026-11-07): never run. Foreign job (sim_route_to plans from the agent task), TEST-LOWERED deadline KdForeignPlanMs=50 in the queue. Camera on the active Sim; a townie inside 80 m of the household is seen at START and proves nothing: goalhh_lot stays flat, N/A for that firing. A job under 50 ms is not cut in either arm. Only the lot reason fires here; the queue head and household Sim's target reasons have no repro step.",
+    "steps": [],
+    "expect": "no crash, 0 watchdog lines; off arms: kdCutUnseen grows, goalhh_lot flat; on arms: goalhh_lot grows, \"goalhh: ... household lot\" lines, kdCutUnseen flat for those routes, kdExempt grows (would-cut lines); no route to the home lot cut below KdSeenNpcCeilMs",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "goalhhexempt": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "pick_sims",
+          "setup": true,
+          "args": {
+            "count": 1,
+            "townies": true,
+            "noPets": true
+          },
+          "waitS": 0,
+          "note": "a townie"
+        },
+        {
+          "cmd": "camera_to_tagged",
+          "setup": true,
+          "args": {
+            "sim": "active",
+            "height": 12,
+            "back": 12
+          },
+          "waitS": 2,
+          "note": "camera on the active Sim: the townie is unseen at START"
+        },
+        {
+          "cmd": "native_mark",
+          "setup": true,
+          "args": {
+            "name": "arm"
+          },
+          "waitS": 0,
+          "note": "per-arm snapshot start"
+        },
+        {
+          "cmd": "sim_route_to",
+          "setup": false,
+          "args": {
+            "sim": "picked:1",
+            "to": "home"
+          },
+          "waitS": 4,
+          "note": "fire: a far plan to the household lot"
+        },
+        {
+          "cmd": "native_check",
+          "setup": true,
+          "args": {
+            "name": "arm",
+            "require": "kdExempt>=0,kdWouldCut>=0,kdCutUnseen>=0,kdCutNpc>=0,kdCeilNpc>=0"
+          },
+          "waitS": 0,
+          "note": "per-arm snapshot: kd counter deltas of this firing"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10
+      },
+      "maxMinutes": 10
+    }
+  },
+  {
     "id": "household-scope-foreign",
     "bug": "docs/249 rows 2, 3: a household Sim's foreign, stuck-check or vehicle plan is cut by time",
     "fix": "cut only a route known unseen (kdexemptseen), ts3fixes sends the scope first thing in UfPlanBody for every follower",

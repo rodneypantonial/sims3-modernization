@@ -448,6 +448,7 @@ namespace Ts3Fixes
                 case "unseenfbtrip": return Instantiator.kUnseenFallbackTrip;
                 case "unseenfbtriphold": return Instantiator.kUnseenFallbackTripHold;
                 case "unseenfbloopdet": return Instantiator.kUnseenFallbackLoopDetect;
+                case "goalhhexempt": return Instantiator.kGoalHouseholdExempt;
                 case "unseenfbloopbreak": return Instantiator.kUnseenFallbackLoopBreak;
                 case "unseenfbfinish": return Instantiator.kUnseenFallbackFinish;
                 case "unseenroute": return Instantiator.kUnseenRouteRelaxed;

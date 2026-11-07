@@ -569,7 +569,12 @@ namespace Ts3Agent
                 Lot isl = IslandLot(s, false);
                 return isl != null ? isl.GetCenterPosition() : pos;
             }
-            throw new McpException("to must be pond, ocean, far, far2 or island");
+            if (to == "home")  // the active household's lot (docs/197 §7 goalhhexempt repro)
+            {
+                Lot home = Household.ActiveHouseholdLot;
+                return home != null ? home.GetCenterPosition() : pos;
+            }
+            throw new McpException("to must be pond, ocean, far, far2, island or home");
         }
 
         // "island": the community lot whose straight line from the Sim crosses the most sea (samples every 10 m, at least
