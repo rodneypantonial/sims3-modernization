@@ -899,6 +899,7 @@ static void JitPreTransform(u8* rm, void* ctx) {
 // the word a compiled position gets: JIT_OP, except leave.s. EA's leave / leave.s handler 0xE59315 re-reads [edi] to pick
 // the operand size (0xE5933A cmp word ptr [edi], 0x9C): with JIT_OP there it reads leave.s's 16-bit offset plus the next
 // word as a 32-bit offset and jumps to a wild ip. leave.s always exits to that handler, so its own word can stay.
+#include "monohost-jitgate.cpp"  // MONOHOST_JITCOVER, MONOHOST_JITBENCH (docs/537 §17)
 static unsigned short JitWord(unsigned short orig) { return orig == 0x9C ? orig : (unsigned short)JIT_OP; }
 // compile one method: returns false (and leaves the code alone) if anything does not fit
 static void JitCompiled(u8* rm) {
@@ -966,6 +967,7 @@ static void JitCompiled(u8* rm) {
         }
         for (int k = 0; k < n; k++) {
             label[k] = e.p;
+            if (g_jitCover || g_jitBench) JitGateEmit(e, k, posOp[k]);
             if (g_jitCountOn && g_jitMethN < 4096) e.incAbs(&g_jitPosRun[g_jitMethN]);  // the index this method gets if it compiles
             const unsigned short* ip = code + posW[k];
             DWORD op = posOp[k];
@@ -1318,6 +1320,8 @@ static void JitCompiled(u8* rm) {
         }
     }
     g_jitLazyPass = false;
+    static u8* benchStub[4096];
+    JitGateStubs(e, n, posW, posOp, code, benchStub);
     // 3. publish: table entries for every position, then patch the opcode words (positions of EA instruction starts and
     // superop inner positions alike; inner words are never read by the superop handlers)
     if (g_jitPosN + n > 400000 || g_jitEntN + n > (int)(JIT_TAB_N * 3 / 4)) { Log("jit: tables full\n"); return; }
@@ -1336,6 +1340,7 @@ static void JitCompiled(u8* rm) {
         g_jitOrigW[g_jitPosN++] = code[posW[k]];
     }
     M.posN = g_jitPosN;
+    JitGatePublish(n, posW, posOp, wordToPos, code, label, benchStub, words);
     g_jitMethN++;
     g_jitCodeUsed += M.bytes + 1;
     g_jitCodeUsed = (g_jitCodeUsed + 15) & ~(size_t)15;
@@ -2012,6 +2017,7 @@ static void JitCorpusTrail(void* tm, int c, const char* arm) {
     Log("jit corpus trail case %d %s: %s\n", c, arm, out[0] ? out : code ? "(trail run faulted)" : "(no exceptions)");
 }
 static void JitCorpusRun() {
+    JitGateBeforeCorpus();
     int n = I32(T("JitCorpusCount", 0, NULL));
     void* m = Meth(g_testK, "JitCorpusRun", 1), *tm = Meth(g_testK, "JitCorpusTrail", 1);
     if (n <= 0 || n == INT_MIN || !m) { Log("jit corpus: no JitCorpusCount / JitCorpusRun in MonoHostTest.dll\n"); return; }
@@ -2051,6 +2057,7 @@ static void JitCorpusRun() {
     }
     JitSetPatched(true);
     g_jitVerifyOn = vOn;
+    JitGateAfterCorpus(m, c0, c1);
     memcpy(g_icAllow, allow0, sizeof(allow0));
     Log("jit corpus: %d cases, %d differ, %d unstable; per-call verify during the corpus: ok %ld, MISMATCH %ld, abandoned (exception) %ld\n",
         n, bad, unstable, g_jvOk - ok0, g_jvMismatch - mm0, g_jvAbandoned - ab0);
@@ -2329,6 +2336,7 @@ static bool InstallJit() {
         g_jitDumpCode = GetEnvironmentVariableA("MONOHOST_JITDUMPCODE", x, sizeof(x)) && x[0] == '1';
         g_jitVerifyOn = g_jitMode == 3 ? 1 : g_jitCountOn ? 2 : 0;
         if (g_jitMode == 3 && GetEnvironmentVariableA("MONOHOST_JITVERIFY", x, sizeof(x)) && !strcmp(x, "bench")) g_jitVerifyOn = 0;
+        JitGateInit();
         g_jitMainTid = GetCurrentThreadId();
         g_jitV = (JitV*)calloc(JIT_VD, sizeof(JitV));
         for (DWORD d = 0; d < JIT_VD && g_jitMode == 3; d++) {

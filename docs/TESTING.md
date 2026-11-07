@@ -85,6 +85,10 @@ Per-job `"content"`: `as-is` (default), `no-cc` (moves the `user-cc` + `store-re
 
 Other tools: `travel-trip.ts` (travel legs), `save-stats.ts` / `save-sources.ts` (save growth by resource type and by script class), `offload-phase0.ts` (load memory with and without CC), `tools/probe/gc-read.mjs` (GC counters), `tools/probe/managed-sample.mjs` (C# sampler on its own).
 
+### The method compiler: host first, one game batch
+
+Rule since 2026-11-07 (docs/537 §17): per-method correctness and gain of `[MonoJit]` are judged in the host. Per method, offline: `node tools/jit-coverage.ts --run` (100% of the IL branch edges of the compile list, or a line with a reason in `docs/data/jit-coverage-reasons.csv`; `--self-check` holds that bar in selftest), the differential corpus (`docs/207` §10, 0 differ), and `node tools/jit-bench.ts --run` (old vs new ns per call, modelled ms/s; not for CI). In the game: one `tools/harness/queues/jit-batch.json` (BP, IP, SV, ~15 min each, full mode set under `Mode=2`) before each release. No per-method game runs. The host cannot show real GC, game objects, threads or load order, which is why the batch stays.
+
 ## 4. Safety nets
 
 - **Game alive:** `profile-world.ts`, `tests-be.ts` and `repro.ts` watch the game (`game-alive.ts`): TS3W.exe gone, agent heartbeat frozen or probe unreachable for 60 s prints `FAIL: game died ...` with the last crash triage and exits 1. Without it a crashed game reads as "no stuck Sims".
