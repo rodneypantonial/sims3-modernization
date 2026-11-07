@@ -143,9 +143,12 @@ namespace Ts3Agent
                 foreach (Stove st in lot.GetObjects<Stove>()) { sSwStove = st; break; }
                 foreach (Trashcan t in lot.GetObjects<Trashcan>()) { sSwBin = t; break; }
                 if (sSwStove == null || sSwBin == null) throw new McpException("build_layout's stove and bin are not on the home lot");
-                Vector3 pos = SwTile(lot, a.List("fridge_tile"), level), front = SwTile(lot, a.List("face"), level) - pos;
-                sSwFridge = SwCreate("fridge", typeof(Fridge), pos, front.Normalize(), r, "fridge") as Fridge;
-                SwCreate("counter", typeof(GameCounter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter", kSwCounterObjd);  // by class: a name match gave a counter sink, no Counter
+                if (a.Has("fridge_tile"))  // else stove_repeat_setup builds the run from the stove
+                {
+                    Vector3 pos = SwTile(lot, a.List("fridge_tile"), level), front = SwTile(lot, a.List("face"), level) - pos;
+                    sSwFridge = SwCreate("fridge", typeof(Fridge), pos, front.Normalize(), r, "fridge") as Fridge;
+                    SwCreate("counter", typeof(GameCounter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter", kSwCounterObjd);  // by class: a name match gave a counter sink, no Counter
+                }
                 sSwSpot = s.Position;
                 sSwBinOn = sSwBinOff = sSwBin.Position;
                 r["bin"] = Util.ObjectName(sSwBin);

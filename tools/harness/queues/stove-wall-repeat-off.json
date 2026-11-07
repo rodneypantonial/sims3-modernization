@@ -11,7 +11,7 @@
       "noiseCheck": false,
       "nativeRequire": "watchdogs<=0",
       "logRequire": {
-        "stove-repeat: setup": 1,
+        "stove-repeat: layout ok": 1,
         "stove-repeat: end": 1
       },
       "run": {
