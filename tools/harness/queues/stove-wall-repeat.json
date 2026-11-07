@@ -3,8 +3,8 @@
   "jobs": [
     {
       "id": "stove-wall-repeat",
-      "asi": "game-copy/ts3native.asi.diag1",
-      "fixesPackage": "game-copy/ts3fixes.package.diag1",
+      "asi": "game-copy/ts3native.asi.diag2",
+      "fixesPackage": "game-copy/ts3fixes.package.diag2",
       "iniBase": "game-copy/asi-v029/ts3native.ini",
       "pinReason": "the player's diag1 pair, so the [RouteDiag] dumps fire; agent package from master by cycle.ts",
       "save": "Baseline-BP-Spring",
