@@ -6074,4 +6074,15 @@ Same columns as §3. Sources: capstone over the Steam 1.67 `TS3W.exe` and `tools
 | I-445-3 | 539 §5.3 | A failed outfit part load rebuilds compositors from the preset at Parse `0x5EA84A` when mask `+0xD0/+0xD4` is all ones and `+0x38 & 0xCF00` is neither 0 nor `0x100` | disassembly of `0x5EA712-0x5EA96C` | P6, forced miss in a repro | branch taken, Sim textured | missing texture | verified (branch), inferred (result on screen) |
 | I-445-4 | 539 §2.4 | One registry entry costs ~170-270 B, not ~1 KB | object and node sizes; al247 vs al251 (`priv` -19 MB over 111k entries; tables' 11 MB unclear) | P7 AllocSites by tag | within that range | outside it | inferred |
 | I-445-5 | 539 §2.3 | Corrects I-942-2: the registry is also walked by the save `0x5EFD60` and teardown `0x5F0BA0`, not only by export code | scan of `+0x104..+0x110` users in `0x5EB9C0-0x5F16F0` | none needed | | | verified |
-| I-445-6 | 539 §6 | Mode 3 (not built) loses no texture a Sim renders from: 2 references, not in the live set, not `Named`, not on the keep list | I-445-1 and I-942-6 | `compositor-churn`, `castrim-checks` | `ctMissed` 0, shots match | any missing or wrong texture | inferred |
+| I-445-6 | 539 §6 | Mode 3 (built, ledger §446, not run) loses no texture a Sim renders from: 2 references, not in the live set, not `Named`, not on the keep list | I-445-1 and I-942-6 | `compositor-churn`, `castrim-checks` | `ctMissed` 0, shots match | any missing or wrong texture | inferred |
+
+## 446. Compositor save sweep and probes (2026-11-07, docs/539 §6, §7; selftest only, no game run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-446-1 | 539 §6 | ts3fixes' keep list reaches native before the script marks and the native save, so "no mark after the fence" means the order is wrong and the save refuses | `SaveGameSynchronous` shape in scripts; selftest of the refusal | `bp-compositor-probe`: `cas trim: P5 save` lines, `ctMarksFence` > 0, `ctRefused` 0 | every save has marks after the fence | a refusal on a normal save | inferred |
+| I-446-2 | 539 §7 | The agent's `save_game` passes that hook (`om.SaveGame` -> `SaveGameTask` -> `SaveGameSynchronous`) | script read | same job: `ctKeepKeys` > 0 at each save | keep keys logged | `no keep list` refusal | inferred |
+| I-446-3 | 539 §7 | Return addresses `0x5E299E`, `0x5E8AB1`, `0x5EA943`, `0x99C299` split `0x5EECD0`'s callers into builder, constructor, parse, download | call sites read in the disassembly; the meaning per caller from the surrounding function | `other` in the `diag: castrim` line | near 0 | large `other` | verified code, meaning inferred |
+| I-446-4 | 539 §1.6 | `0x5C7906` is the CAS/GeometryResource buffer, `0x5A2FFF` the CAS/BlendGeometryResource region buffer | disassembly and tag strings of `0x5C75E0`, `0x5A2D70` | none needed for the owner | | | verified; who holds them not traced |
+| I-446-5 | 539 §2.4 | One entry costs 75-170 B (Dalexlol) or 170-270 B (I-445-4): the same run pair read two ways | al247 vs al251 | P7, `cyc` rows of AllocSites on `cc-cycle` | one range holds | outside both | inferred |
+| I-446-6 | 539 §7 | `outfit_change` churns compositors as a uniform does | same outfit build path, not traced per step | `compositor-churn`: `ctInserts` per cycle, P2 split | inserts per cycle > 0 | flat | inferred |

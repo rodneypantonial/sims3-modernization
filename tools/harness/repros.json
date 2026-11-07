@@ -57562,5 +57562,615 @@
       }
     ],
     "expect": "no crash; both arms have household routefail lines and household plans; kdCut_0 grows in on slices only"
+  },
+  {
+    "id": "compositor-churn",
+    "bug": "docs/539: the CAS compositor registry (+0x104) has no release path in play: outfit builds add entries that stay at 2 references for good (rcN, eaRes growth over long sessions)",
+    "fix": "ts3native [CasTrim] Mode 3 (save sweep), Mode 4 (count only, with Probe=1 the docs/539 probes), counters v171; ts3fixes CasTrimKeep.cs (keep list, pump). Job ini [CasTrim] Install=1 Mode=3|4 Probe=1",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (built 2026-11-07, never run). Stress repro, realism stress (outfit_change for up to 8 Sims at once, spawn_sims, forced age_up), memory rule: cycles with mem marks, not a soak. Extends castrim-checks: 3 cycles of outfit churn, new NPC, aged townie and a scratch save, then the texture checks after a sweep, after a reload and after a vacation round trip. Mode 4: P1-P7 and the P5 order. Mode 3: rcN and registry flat across cycles from the second one, ctSwept > 0, ctMissed 0, shots match start by eye (probe-out/shots/*-compositor-{live,cas}-{start,sweep,reload,travel}.jpg). Writes the scratch save Compositor-Churn-Scratch.",
+    "expect": "ctSaves >= 3, ctMarksFence > 0, ctLive > 0, ctDoomed > 0, ctRefused 0 in both modes (a refusal names its reason); Mode 3: ctSwept > 0, ctMissed 0, ctOtherThread 0",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in after the load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-start"
+        },
+        "waitS": 2,
+        "note": "baseline for the cycles"
+      },
+      {
+        "cmd": "focus_sim",
+        "args": {
+          "pick": "active"
+        },
+        "waitS": 4,
+        "optional": true,
+        "note": "camera on the selected Sim (start)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-live-start"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "texture check, live: start"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "everyday"
+        },
+        "waitS": 30,
+        "note": "CAS on the active Sim, everyday (start)",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-cas-start"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "texture check in CAS: start"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "athletic"
+        },
+        "waitS": 70,
+        "note": "cycle 1: two household Sims and six others change (stands in for a uniform on: the agent has no uniform command); past MinAgeSec"
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "everyday"
+        },
+        "waitS": 70,
+        "note": "cycle 1: back (uniform off)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 1
+        },
+        "waitS": 10,
+        "note": "cycle 1: a new NPC builds its outfits"
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "pick": "townie"
+        },
+        "waitS": 30,
+        "optional": true,
+        "note": "cycle 1: a townie ages (outfit rebuilds); optional: no townie in the world"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "cycle 1: the scratch save: sweep or count, then the pump's batches"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "cycle 1: one mark tag per cycle: AllocSites 'cyc' rows give growth per cycle (P7); rcN, RcCensus, diag: castrim, eaRes, big, priv"
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "formal"
+        },
+        "waitS": 70,
+        "note": "cycle 2: two household Sims and six others change (stands in for a uniform on: the agent has no uniform command); past MinAgeSec"
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "everyday"
+        },
+        "waitS": 70,
+        "note": "cycle 2: back (uniform off)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 1
+        },
+        "waitS": 10,
+        "note": "cycle 2: a new NPC builds its outfits"
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "pick": "townie"
+        },
+        "waitS": 30,
+        "optional": true,
+        "note": "cycle 2: a townie ages (outfit rebuilds); optional: no townie in the world"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "cycle 2: the scratch save: sweep or count, then the pump's batches"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "cycle 2: one mark tag per cycle: AllocSites 'cyc' rows give growth per cycle (P7); rcN, RcCensus, diag: castrim, eaRes, big, priv"
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "athletic"
+        },
+        "waitS": 70,
+        "note": "cycle 3: two household Sims and six others change (stands in for a uniform on: the agent has no uniform command); past MinAgeSec"
+      },
+      {
+        "cmd": "outfit_change",
+        "args": {
+          "count": 8,
+          "category": "everyday"
+        },
+        "waitS": 70,
+        "note": "cycle 3: back (uniform off)"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 1
+        },
+        "waitS": 10,
+        "note": "cycle 3: a new NPC builds its outfits"
+      },
+      {
+        "cmd": "age_up",
+        "args": {
+          "pick": "townie"
+        },
+        "waitS": 30,
+        "optional": true,
+        "note": "cycle 3: a townie ages (outfit rebuilds); optional: no townie in the world"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "cycle 3: the scratch save: sweep or count, then the pump's batches"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "cycle 3: one mark tag per cycle: AllocSites 'cyc' rows give growth per cycle (P7); rcN, RcCensus, diag: castrim, eaRes, big, priv"
+      },
+      {
+        "cmd": "focus_sim",
+        "args": {
+          "pick": "active"
+        },
+        "waitS": 4,
+        "optional": true,
+        "note": "camera on the selected Sim (sweep)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-live-sweep"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "texture check, live: sweep"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "everyday"
+        },
+        "waitS": 30,
+        "note": "CAS on the active Sim, everyday (sweep)",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-cas-sweep"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "texture check in CAS: sweep"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Compositor-Churn-Scratch.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "note": "what the save kept is what EA wrote: nothing the sweep dropped may be wanted now"
+      },
+      {
+        "cmd": "time",
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "focus_sim",
+        "args": {
+          "pick": "active"
+        },
+        "waitS": 4,
+        "optional": true,
+        "note": "camera on the selected Sim (reload)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-live-reload"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "texture check, live: reload"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "everyday"
+        },
+        "waitS": 30,
+        "note": "CAS on the active Sim, everyday (reload)",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-cas-reload"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "texture check in CAS: reload"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5
+      },
+      {
+        "cmd": "time",
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "focus_sim",
+        "args": {
+          "pick": "active"
+        },
+        "waitS": 4,
+        "optional": true,
+        "note": "camera on the selected Sim (travel)"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-live-travel"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "texture check, live: travel"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "everyday"
+        },
+        "waitS": 30,
+        "note": "CAS on the active Sim, everyday (travel)",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "compositor-cas-travel"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "texture check in CAS: travel"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-end"
+        },
+        "waitS": 2
+      }
+    ]
+  },
+  {
+    "id": "compositor-oldsave",
+    "bug": "docs/539: the CAS compositor registry (+0x104) has no release path in play: outfit builds add entries that stay at 2 references for good (rcN, eaRes growth over long sessions)",
+    "fix": "ts3native [CasTrim] Mode 3 (save sweep), Mode 4 (count only, with Probe=1 the docs/539 probes), counters v171; ts3fixes CasTrimKeep.cs (keep list, pump). Job ini [CasTrim] Install=1 Mode=3|4 Probe=1",
+    "save": "1111 kit5",
+    "note": "UNVERIFIED (built 2026-11-07, never run). The old long-history save, no forced churn: natural play with a scratch save and one mem mark every 12 min, so Mode 4 counts live, registry and doomed at 5 saves, and a doomed key found later (above all through the async loader) shows in the next 12 min. Realism natural apart from the probes. Contributor run (Dalexlol): his save stays his, the scratch save is Compositor-Churn-Scratch.",
+    "expect": "ctSaves >= 5, ctDoomed > 0, ctRefused 0; report ctDoomedAsync, ctWouldMiss, the diag: castrim and allocsites cyc rows",
+    "steps": [
+      {
+        "cmd": "time",
+        "waitS": 45,
+        "note": "lead-in after the load"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-start"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "waitS": 660,
+        "note": "natural play, block 1"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "save 1: Mode 4 counts here"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "block 1: one mark tag: AllocSites 'cyc' rows (P7)"
+      },
+      {
+        "cmd": "time",
+        "waitS": 660,
+        "note": "natural play, block 2"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "save 2: Mode 4 counts here"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "block 2: one mark tag: AllocSites 'cyc' rows (P7)"
+      },
+      {
+        "cmd": "time",
+        "waitS": 660,
+        "note": "natural play, block 3"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "save 3: Mode 4 counts here"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "block 3: one mark tag: AllocSites 'cyc' rows (P7)"
+      },
+      {
+        "cmd": "time",
+        "waitS": 660,
+        "note": "natural play, block 4"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "save 4: Mode 4 counts here"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "block 4: one mark tag: AllocSites 'cyc' rows (P7)"
+      },
+      {
+        "cmd": "time",
+        "waitS": 660,
+        "note": "natural play, block 5"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Compositor-Churn-Scratch"
+        },
+        "waitS": 60,
+        "note": "save 5: Mode 4 counts here"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "cc-cycle"
+        },
+        "waitS": 2,
+        "note": "block 5: one mark tag: AllocSites 'cyc' rows (P7)"
+      }
+    ]
   }
 ]
