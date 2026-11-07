@@ -57869,7 +57869,26 @@
           "reload": true
         },
         "waitS": 10,
-        "note": "what the save kept is what EA wrote: nothing the sweep dropped may be wanted now"
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Compositor-Churn-Scratch.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 30,
+          "maxS": 180
+        },
+        "note": "what the save kept is what EA wrote: nothing the sweep dropped may be wanted now; waits for the load to finish (a check every 30 s, fail at 180 s) instead of asking for the time while it loads"
       },
       {
         "cmd": "time",
