@@ -65,7 +65,7 @@
           "15"
         ]
       },
-      "timeoutMin": 30
+      "timeoutMin": 50
     },
     {
       "asi": "game-copy/ts3native.asi.gcstreak1107",
