@@ -515,7 +515,9 @@ const gifStep = async (s: any): Promise<{ ok: boolean; result?: unknown; error?:
   const name = String(s.args?.name ?? 'repro');
   if (s.cmd === 'gif_begin') {
     if (gifWins.has(name)) return { ok: false, error: `gif window ${name} is already open` };
+    const camCmd = s.args?.camera ? String(s.args.camera) : '';  // a fixed camera: asserted again before every frame, so the game's follow-the-Sim camera never moves it
     const rec = startRecorder({ dir: `${pre}-gif-${name}-frames`, cfg: { everySec: Number(s.args?.everySec ?? 1), label: '^LABEL:(.*)$' }, log: m => console.log(`${stamp()} gif ${name}: ${m}`), shot: async () => {
+      if (camCmd) await ag(camCmd, {}).catch(() => null);
       const r = await get(`agent?${new URLSearchParams({ cmd: 'screenshot', args: JSON.stringify({ name }) })}`, 30000);
       const f = r?.result?.file as string | undefined; // relative to the probe's checkout (a worktree run may use the main one)
       return f ? { file: [join(ROOT, f), join(ROOT, '..', '..', '..', f)].find(existsSync) } : { err: r?.error ?? 'no reply' };
