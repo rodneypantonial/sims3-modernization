@@ -53,6 +53,7 @@ namespace Ts3Agent
             Dispatcher.Register("clock_hour", ClockHour);
             RegisterStoveOven();
             RegisterStoveCancel();
+            RegisterStoveRepeat();
         }
 
         static Stove sSwStove;
