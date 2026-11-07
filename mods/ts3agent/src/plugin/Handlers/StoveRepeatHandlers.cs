@@ -87,7 +87,8 @@ namespace Ts3Agent
             GameObject proc = SwCreate("food processor", typeof(FoodProcessor), last.Position, fwd, r, "processor");
             proc.ParentToSlot(last, Slot.ContainmentSlot_0);
             SwLine("stove-repeat: setup counter " + r["counter"] + ", dishwasher " + r["dishwasher"] + ", sink " + r["sink"] + ", processor " + r["processor"]);
-            string blocked = "";
+            string blocked = "", fronts = "";
+            int counters = 0, frontsOk = 0;
             foreach (GameObject o in run)
             {
                 Route route = s.CreateRoute();
@@ -96,9 +97,13 @@ namespace Ts3Agent
                 RoutePlanResult p = route.PlanResult;
                 string line = o.GetType().Name + (counter ? " front " : " slot ") + p.mType + ", path " + p.mDistanceTotal.ToString("0.0", CultureInfo.InvariantCulture) + " m, candidates " + p.mNumCandidatePointsGenerated + "/" + p.mNumAcceptedPoints + "/" + p.mNumRejectedPoints + ", blocker " + p.mBlockerType + SwWho(p.mBlockerObjectId);
                 SwLine("stove-repeat: from X to " + line);
-                if (p.mType.ToString().IndexOf("Failed", StringComparison.Ordinal) >= 0) blocked += line + "; ";
+                bool failed = p.mType.ToString().IndexOf("Failed", StringComparison.Ordinal) >= 0;
+                if (counter) { counters++; if (failed) fronts += line + "; "; else frontsOk++; }  // a point in front of a counter is no slot the game routes to: only a warning
+                else if (failed) blocked += line + "; ";
             }
+            if (blocked.Length == 0 && counters > 0 && frontsOk == 0) blocked = "no counter front: " + fronts;
             if (blocked.Length > 0) throw new McpException("layout blocks the slot: " + blocked);
+            if (fronts.Length > 0) SwLine("stove-repeat: warning, " + frontsOk + " of " + counters + " counter fronts ok, failed " + fronts);
             SwLine("stove-repeat: layout ok");
             return r;
         }
