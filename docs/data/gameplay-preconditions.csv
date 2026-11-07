@@ -224,3 +224,7 @@ stove_repeat_run,StoveRepeatHandlers,Live,"the player orders meals from the stov
 stove_repeat_status,StoveRepeatHandlers,Any,none (reads how far the run got),harness,after stove_repeat_run,handler,none
 clock_hour,StoveWallHandlers,Live,none (the sim clock is advanced to an hour for a daylight GIF),cheat,live mode,handler,live
 build_layout,LayoutHandlers,Live;Build;Buy,"a player building: walls, floor, door and roof in Build mode, objects in Buy mode, Go Here for the Sim",natural,"starts in live mode on the active home lot; polled with result; enough funds; sells objects only inside the area",handler,none
+footprint_ghost_run,FootprintGhostHandlers,Live,none (the Sim is put on the slot; EA's region sequence with a route job held by a test op),cheat,after stove_wall_setup,handler,live
+footprint_ghost_check,FootprintGhostHandlers,Live,none (one plan; nothing walks),harness,after a load,handler,live
+footprint_ghost_op,FootprintGhostHandlers,Any,none (a [Discourage] GhostTest op),harness,any,handler,none
+footprint_ghost_verdict,FootprintGhostHandlers,Any,none (reads the tally),harness,after footprint_ghost_run,handler,none
