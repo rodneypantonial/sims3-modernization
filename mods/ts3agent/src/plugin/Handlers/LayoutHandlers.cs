@@ -144,7 +144,7 @@ namespace Ts3Agent
             foreach (LayoutItem it in l.plan.Items)
             {
                 if (!l.prods.ContainsKey(it.Ch))
-                    l.prods[it.Ch] = LayProduct(names[it.Ch], it.Ch == 's' && !IsLegend(legend, 's') ? typeof(Stove) : it.Ch == 'b' && !IsLegend(legend, 'b') ? typeof(Trashcan) : typeof(GameObject), prefer.ContainsKey(it.Ch) ? prefer[it.Ch] : null);
+                    l.prods[it.Ch] = LayProduct(names[it.Ch], it.Ch == 's' && !IsLegend(legend, 's') ? typeof(Stove) : it.Ch == 'b' && names[it.Ch] == "trash" ? typeof(Trashcan) : typeof(GameObject), prefer.ContainsKey(it.Ch) ? prefer[it.Ch] : null);
                 cost += (int)l.prods[it.Ch].Price;
             }
             Household hh = Household.ActiveHousehold;
@@ -183,8 +183,8 @@ namespace Ts3Agent
                         r["done"] = true;
                         // shortcut: the "stove-wall:" tag borrows that line cap, so no native build; give layout its own tag when ts3native next changes
                         string report = Json.Write(r);
-                        for (int i = 0; i < report.Length; i += 200) DiagLine("stove-wall: layout report " + report.Substring(i, Math.Min(200, report.Length - i)));
-                        DiagLine("stove-wall: layout " + (error != null ? "FAIL" : "passed"));
+                        for (int i = 0; i < report.Length; i += 200) SwLine("stove-wall: layout report " + report.Substring(i, Math.Min(200, report.Length - i)));
+                        SwLine("stove-wall: layout " + (error != null ? "FAIL" : "passed"));
                     });
                 }
             });
@@ -197,7 +197,7 @@ namespace Ts3Agent
         static void LayPhase(Dictionary<string, object> r, string phase)
         {
             r["phase"] = phase;
-            DiagLine("stove-wall: layout " + phase);  // GIF label
+            SwLine("stove-wall: layout " + phase);  // GIF label
         }
 
         static bool IsLegend(Dictionary<string, object> legend, char c) { return legend != null && legend.ContainsKey(c.ToString()); }
@@ -322,7 +322,7 @@ namespace Ts3Agent
                 picks = "fit " + Math.Round(fit[0], 1) + "," + Math.Round(fit[1], 1);
             }
             catch (McpException e) { c["picks_error"] = picks = e.Message; }
-            DiagLine("stove-wall: layout view " + mode + " camera " + cam + " target " + target + " off " + Math.Round(off, 2)
+            SwLine("stove-wall: layout view " + mode + " camera " + cam + " target " + target + " off " + Math.Round(off, 2)
                 + " window " + c["window"] + " centre " + Math.Round(px[0], 1) + "," + Math.Round(px[1], 1) + " picks: " + picks);
         }
 
@@ -348,7 +348,7 @@ namespace Ts3Agent
             w["edges_landed"] = landed;
             w["edges_in_map"] = l.plan.Edges.Count;
             r["wall_probe"] = w;
-            DiagLine("stove-wall: layout wall probe " + landed + " of " + l.plan.Edges.Count + " edges, drag " + p0[0] + "," + p0[1] + " to " + p1[0] + "," + p1[1]);
+            SwLine("stove-wall: layout wall probe " + landed + " of " + l.plan.Edges.Count + " edges, drag " + p0[0] + "," + p0[1] + " to " + p1[0] + "," + p1[1]);
             if (landed == 0) throw new McpException("wall probe: a wall drag from pixel " + Math.Round(p0[0]) + "," + Math.Round(p0[1]) + " to " + Math.Round(p1[0]) + "," + Math.Round(p1[1]) + " built nothing");
         }
 
@@ -459,7 +459,7 @@ namespace Ts3Agent
                         Ticks(l.dwell);
                         GameObject got = LayNew(l, before);
                         tries.Add(tag + (got != null ? " placed" : " missed"));
-                        DiagLine("stove-wall: layout door try " + tries[tries.Count - 1]);
+                        SwLine("stove-wall: layout door try " + tries[tries.Count - 1]);
                         if (got != null) return got;
                     }
             return null;
@@ -490,7 +490,7 @@ namespace Ts3Agent
                 LayDrag(l, LayAt(l, x, l.hz1), LayAt(l, x + 1, l.hz1), 2u);  // Ctrl: the player's wall delete
                 Ticks(30);
                 r["wall_gap"] = x + "," + l.hz1 + (World.WallExistsBetween(l.lot.LotId, new LotLocation(x, l.hz1 - 1, (sbyte)l.level, 0), new LotLocation(x, l.hz1, (sbyte)l.level, 0)) ? " still walled" : " open");
-                DiagLine("stove-wall: layout wall gap " + r["wall_gap"]);
+                SwLine("stove-wall: layout wall gap " + r["wall_gap"]);
             }
             LotManager.SetWallsViewMode(view);
         }
@@ -514,6 +514,7 @@ namespace Ts3Agent
                 Ticks(30);
             }
             r["roof"] = World.HasAnyRoof(id);
+            SwLine("stove-wall: layout roof HasAnyRoof " + r["roof"] + " by " + r["roof_by"]);
             r["roof_over_room"] = World.HasAnyRoofAtPos(LayAt(l, (l.hx0 + l.hx1) / 2.0, (l.hz0 + l.hz1) / 2.0));
             if (!World.HasAnyRoof(id)) r["roof_missing"] = "neither the auto roof nor the roof tool built one";
             World.LotShowRoof(id, false);  // Buy's clicks go to the floor, under it

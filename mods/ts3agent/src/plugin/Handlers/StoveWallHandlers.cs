@@ -8,7 +8,11 @@ using Sims3.Gameplay.Core;
 using Sims3.Gameplay.EventSystem;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.ObjectComponents;
+using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.Objects.Appliances;
+using Sims3.Gameplay.Objects.CookingObjects;
+using Sims3.Gameplay.Objects.Counters;
 using Sims3.Gameplay.Objects.FoodObjects;
 using Sims3.Gameplay.Objects.Miscellaneous;
 using Sims3.Gameplay.Utilities;
@@ -29,7 +33,8 @@ namespace Ts3Agent
     //   stove_wall_probe {arm (1 on, 0 off), label, bin, region?}: the Sim on its spot, plans only (nothing walks), "stove-wall:" lines.
     //     region: then EA's own ImpassableRegion sequence with the Sim on the slot (Actor + stove, as BakingDish_Prepare and
     //     BakingDish_CookInOven: DynamicRegionBase.Cleanup destroys the slot and never calls Remove), and the plans again.
-    //   stove_wall_cook {arm, bin}: Sim to its spot, the game's Fridge_Have of a baked recipe, as the user-directed menu entry.
+    //   stove_wall_cook {arm, bin}: Sim to its spot, the stove's own menu entry (Stove_Have, which pushes Fridge_Have), a baked recipe if the
+    //     menu has one. The menu decides what fits the meal time: a recipe picked by hand was refused 29 times of 29 (Waffles, breakfast only).
     //   stove_wall_end {arm}: where the bake got to.
     public static partial class Handlers
     {
@@ -56,6 +61,11 @@ namespace Ts3Agent
         static double sSwReachS, sSwCookS;
         static string sSwPlanLine = "", sSwArm = "";
         static List<string> sSwSteps = new List<string>();
+        static Sim sSwSim;
+        static int sSwRouteLines;
+
+        // shortcut: "savecleanup: " has its own 50000-line cap in every asi, household3 has no "stove-wall:" tag and cut these at the shared 40 lines; drop the prefix once the job's asi has that tag
+        static void SwLine(string line) { DiagLine("savecleanup: " + line); }
 
         static Vector3 SwTile(Lot lot, List<object> t, int level)
         {
@@ -101,7 +111,7 @@ namespace Ts3Agent
                 if (sSwStove == null || sSwBin == null) throw new McpException("build_layout's stove and bin are not on the home lot");
                 Vector3 pos = SwTile(lot, a.List("fridge_tile"), level), front = SwTile(lot, a.List("face"), level) - pos;
                 sSwFridge = SwCreate("fridge", typeof(Fridge), pos, front.Normalize(), r, "fridge") as Fridge;
-                SwCreate("counter", typeof(GameObject), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter");
+                SwCreate("counter", typeof(Counter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter");  // by class: a name match gave a counter sink, no Counter
                 sSwSpot = s.Position;
                 sSwBinOn = sSwBinOff = sSwBin.Position;
                 r["bin"] = Util.ObjectName(sSwBin);
@@ -133,7 +143,7 @@ namespace Ts3Agent
                 Vector3 pos = SwTile(lot, a.List("stove_tile"), level), front = SwTile(lot, a.List("face"), level) - pos;
                 sSwStove = SwCreate("stove", typeof(Stove), pos, front.Normalize(), r, "stove") as Stove;
                 sSwFridge = SwCreate("fridge", typeof(Fridge), SwTile(lot, a.List("fridge_tile"), level), front.Normalize(), r, "fridge") as Fridge;
-                SwCreate("counter", typeof(GameObject), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter");
+                SwCreate("counter", typeof(Counter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter");
                 sSwSpot = SwTile(lot, a.List("sim_tile"), level);
                 sSwBinOn = SwTile(lot, a.List("bin_tile"), level);
                 sSwBinOff = SwTile(lot, a.List("bin_park_tile"), level);
@@ -148,7 +158,7 @@ namespace Ts3Agent
             r["straight_m"] = Math.Round((sl - sSwSpot).Length(), 2);
             r["spot_room"] = World.GetRoomId(sSwSpot);
             r["slot_room"] = World.GetRoomId(sl);
-            DiagLine("stove-wall: setup " + (sSwLayout ? "layout" : a.Bool("existing", false) ? "existing" : "built") + " slot " + V3(sl) + " room " + r["slot_room"] + ", spot " + V3(sSwSpot) + " room " + r["spot_room"] + ", " + r["straight_m"] + " m apart, bin " + r["bin"]);
+            SwLine("stove-wall: setup " + (sSwLayout ? "layout" : a.Bool("existing", false) ? "existing" : "built") + " slot " + V3(sl) + " room " + r["slot_room"] + ", spot " + V3(sSwSpot) + " room " + r["spot_room"] + ", " + r["straight_m"] + " m apart, bin " + r["bin"]);
             return r;
         }
 
@@ -174,7 +184,7 @@ namespace Ts3Agent
                 + (p.mBlockerType != RouteBlockerType.None ? " at " + V3(p.mBlockerLocation) : "")
                 + ", path " + p.mDistanceTotal.ToString("0.0", CultureInfo.InvariantCulture) + " m, candidates " + p.mNumCandidatePointsGenerated + "/" + p.mNumAcceptedPoints + "/" + p.mNumRejectedPoints
                 + ", plan " + ms + " ms, from " + V3(s.Position) + " room " + World.GetRoomId(s.Position);
-            DiagLine(line);
+            SwLine(line);
             return line;
         }
 
@@ -185,7 +195,29 @@ namespace Ts3Agent
             return (s.Position - slot).Length() <= 1.8f && !World.WallExistsBetweenPoints(s.LotCurrent.LotId, s.Position, slot, eRoomDefinition.PlacementBlocking);
         }
 
-        // from the order on: the plan it starts with, then the first moment at the stove, the first interaction on it, and every interaction in order
+        // every plan the Sim makes for the order, failed ones too: EA's post-plan hook, on the sim thread inside the plan, so nothing may throw out of it
+        static void SwPlanned(Route r, string routeType, string result)
+        {
+            try
+            {
+                if (r.Follower == null || r.Follower.Target != sSwSim || sSwRouteLines++ > 400) return;
+                RoutePlanResult p = r.PlanResult;
+                InteractionInstance cur = sSwSim.CurrentInteraction;
+                GameObject to = r.DestObj as GameObject;
+                SwLine("stove-wall: arm " + sSwArm + " route " + routeType + " for " + (cur != null ? cur.GetType().Name : "none") + ", posture " + (sSwSim.Posture != null ? sSwSim.Posture.GetType().Name : "none")
+                    + ", to " + (to != null ? Util.ObjectName(to) : "a point") + " at " + V3(r.GetDestPoint()) + ", from " + V3(sSwSim.Position) + ", " + result + " " + p.mType + ", blocker " + p.mBlockerType
+                    + ", path " + p.mDistanceTotal.ToString("0.0", CultureInfo.InvariantCulture) + " m, candidates " + p.mNumCandidatePointsGenerated + "/" + p.mNumAcceptedPoints + "/" + p.mNumRejectedPoints);
+            }
+            catch (Exception) { }
+        }
+
+        static void SwWatchStop()
+        {
+            sSwWatch++;
+            RoutingComponent.sPostPlanProfileCallback = null;
+        }
+
+        // from the order on: the plan it starts with, then the first moment at the stove, the first interaction on it, every interaction in order, every route (SwPlanned)
         static void SwWatch(Sim s, string arm, string label)
         {
             sSwArm = arm;
@@ -193,6 +225,9 @@ namespace Ts3Agent
             sSwT0 = System.Environment.TickCount;
             sSwReachS = sSwCookS = -1;
             sSwSteps = new List<string>();
+            sSwSim = s;
+            sSwRouteLines = 0;
+            RoutingComponent.sPostPlanProfileCallback = SwPlanned;
             int watch = ++sSwWatch;
             RunAsync("stove wall watch", delegate
             {
@@ -204,11 +239,17 @@ namespace Ts3Agent
                     if (cur != null)
                     {
                         string n = cur.GetType().Name;
-                        if (sSwSteps.Count == 0 || sSwSteps[sSwSteps.Count - 1] != n) sSwSteps.Add(n);
-                        if (sSwCookS < 0 && (cur.Target == sSwStove || n.IndexOf("Oven", StringComparison.Ordinal) >= 0 || n.IndexOf("Stove", StringComparison.Ordinal) >= 0)) sSwCookS = t;
+                        if (sSwSteps.Count == 0 || sSwSteps[sSwSteps.Count - 1] != n)
+                        {
+                            sSwSteps.Add(n);
+                            GameObject target = cur.Target as GameObject;
+                            SwLine("stove-wall: arm " + arm + " interaction " + n + " at " + t + " s, target " + (target != null ? Util.ObjectName(target) : "none") + ", posture " + (s.Posture != null ? s.Posture.GetType().Name : "none") + ", from " + V3(s.Position));
+                        }
+                        if (sSwCookS < 0 && (cur.Target == sSwStove || n.IndexOf("Oven", StringComparison.Ordinal) >= 0 || n.IndexOf("Stove_", StringComparison.Ordinal) < 0 && n.IndexOf("Stove", StringComparison.Ordinal) >= 0)) sSwCookS = t;
                     }
                     Ticks(3);
                 }
+                if (watch == sSwWatch) RoutingComponent.sPostPlanProfileCallback = null;
             });
         }
 
@@ -260,23 +301,42 @@ namespace Ts3Agent
             bool bin = a.Bool("bin", false);
             SwPlace(s, bin);
             s.Motives.MaxEverything();
-            Recipe pick = null;
-            foreach (Recipe rc in Recipe.Recipes)
-            {
-                if (rc.CookingProcessData == null || !rc.CookingProcessData.UsesAStove || (pick != null && rc.CookingSkillLevelRequired >= pick.CookingSkillLevelRequired)) continue;
-                foreach (CookingStepsAndTargetPair pair in rc.CookingProcessData.OrderOfStepsList)
-                    if (pair.Steps.Contains(CookingStep.PutInBakingTray) && pair.Steps.Contains(CookingStep.CookInOven)) { pick = rc; break; }
-            }
-            if (pick == null) throw new McpException("no baked recipe in Recipe.Recipes");
-            Fridge_Have.Definition def = new Fridge_Have.Definition(pick.GenericName, pick, new string[0], null, Recipe.MealDestination.SurfaceOrEat,
-                Recipe.MealQuantity.Single, Recipe.MealRepetition.MakeOne, false, 0);
-            InteractionInstance ii = def.CreateInstance(sSwFridge, s, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
-            if (ii == null) throw new McpException("the game could not create Fridge_Have");
             SwWatch(s, arm, "cook");
-            bool q = s.InteractionQueue.Add(ii);
-            DiagLine("stove-wall: arm " + arm + " cook bin " + (bin ? 1 : 0) + ", recipe " + pick.GenericName + ", queued " + q);
+            GameObjectHit hit = HitFor(sSwStove, a);
+            List<MenuEntry> menu = BuildMenu(s, sSwStove, hit);
+            MenuEntry pick = null;
+            Recipe chosen = null;
+            int rank = -1, have = 0, enabled = 0;
+            string refused = "";
+            foreach (MenuEntry e in menu)
+            {
+                Type def = e.Iop.InteractionDefinition.GetType();
+                if (def.DeclaringType == null || def.DeclaringType.Name != "Stove_Have") continue;
+                have++;
+                if (!e.Enabled) { if (refused.Length < 120) refused += e.Label + ": " + e.Reason + "; "; continue; }
+                enabled++;
+                Recipe rc = def.GetField("ChosenRecipe").GetValue(e.Iop.InteractionDefinition) as Recipe;
+                if (rc == null || rc.CookingProcessData == null) continue;
+                int k = rc.CookingProcessData.UsesAStove ? 1 : 0;
+                foreach (CookingStepsAndTargetPair pair in rc.CookingProcessData.OrderOfStepsList)
+                    if (pair.Steps.Contains(CookingStep.PutInBakingTray) && pair.Steps.Contains(CookingStep.CookInOven)) k = 2;
+                if (k > rank) { rank = k; pick = e; chosen = rc; }
+            }
+            Lot lot = sSwStove.LotCurrent;
+            SwLine("stove-wall: arm " + arm + " cook menu " + menu.Count + " entries, Stove_Have " + have + ", enabled " + enabled + ", meal time " + Food.GetCurrentMealTime() + ", stove test " + sSwStove.CommonMakeTest(s)
+                + ", usable counter " + Food.LotHasUsableCounter(lot) + ", usable stove " + Food.LotHasUsableStove(lot) + ", funds " + s.FamilyFunds + (refused.Length > 0 ? ", greyed " + refused : ""));
             Dictionary<string, object> r = Util.Obj();
-            r["recipe"] = pick.GenericName;
+            r["stove_have"] = have;
+            r["enabled"] = enabled;
+            if (pick == null) { r["queued"] = false; return r; }
+            InteractionInstanceParameters p = new InteractionInstanceParameters(pick.Iop, s, new InteractionPriority(InteractionPriorityLevel.UserDirected), AutonomySearchType.None, InteractionFlags.UserDirected, hit, null, false);
+            InteractionInstance ii = pick.Iop.InteractionDefinition.CreateInstanceFromParameters(ref p);
+            if (ii == null) throw new McpException("the game could not create '" + pick.Label + "'");
+            bool test = ii.Test();
+            bool q = s.InteractionQueue.Add(ii);
+            SwLine("stove-wall: arm " + arm + " cook order " + ii.GetType().Name + " on the stove, entry '" + pick.Label + "', recipe " + chosen.GenericName + ", test " + test + ", queued " + q);
+            r["recipe"] = chosen.GenericName;
+            r["test"] = test;
             r["queued"] = q;
             return r;
         }
@@ -373,8 +433,9 @@ namespace Ts3Agent
             r["reached"] = reached;
             r["reach_s"] = sSwReachS;
             r["cook_s"] = sSwCookS;
-            DiagLine("stove-wall: arm " + sSwArm + " result reached " + reached + " after " + sSwReachS + " s, cook started " + (sSwCookS >= 0) + " after " + sSwCookS + " s, now " + Math.Round(d, 1) + " m away, doing " + doing
-                + ", steps " + string.Join(">", sSwSteps.ToArray()) + " | " + sSwPlanLine);
+            string steps = string.Join(">", sSwSteps.ToArray());
+            SwLine("stove-wall: arm " + sSwArm + " result reached " + reached + " after " + sSwReachS + " s, cook started " + (sSwCookS >= 0) + " after " + sSwCookS + " s, now " + Math.Round(d, 1) + " m away, doing " + doing
+                + ", steps " + steps.Substring(0, Math.Min(steps.Length, 250)));  // the line limit is 480; the plan has its own line
             return r;
         }
 
@@ -396,7 +457,8 @@ namespace Ts3Agent
             InteractionInstance cur = s.CurrentInteraction;
             string line = "stove-wall: arm " + a.Long("arm", -1) + " cook end, at " + V3(s.Position) + " room " + World.GetRoomId(s.Position) + ", interaction " + (cur != null ? cur.GetType().Name : "none")
                 + ", queue " + s.InteractionQueue.Count + ", exit " + s.ExitReason;
-            DiagLine(line);
+            SwWatchStop();
+            SwLine(line);
             s.InteractionQueue.CancelAllInteractions();
             Dictionary<string, object> r = Util.Obj();
             r["line"] = line;
