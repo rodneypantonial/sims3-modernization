@@ -56412,6 +56412,15 @@
     "loop": {
       "steps": [
         {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 5,
+          "note": "camera onto the selected Sim (the portrait click): tool_drag's floor picks need the lot in view (2026-11-07: 0 of 0 floor picks hit the plane)"
+        },
+        {
           "cmd": "native_set",
           "setup": true,
           "args": {
