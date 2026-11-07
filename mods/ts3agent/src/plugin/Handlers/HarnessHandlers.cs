@@ -326,6 +326,9 @@ namespace Ts3Agent
             // Athletic career event (2026-11-06 sv-x1-moder: "Marty was talked into running an obstacle course at practice..." buttons 'Compete' / 'Watch'):
             // same 60 s pause stop. Either answer is normal play; take watch.
             new[] { new[] { "obstacle course" }, new[] { "watch", "compete" } },
+            // Career event (2026-11-07 stove-wall-kitchen: "...the paparazzi nearby got the entire conversation on film! Should Marty blow the whole thing off or try and do some damage control?" buttons 'Blow it off' / 'Apologize'):
+            // same 60 s pause stop. Either answer is normal play; take blow it off.
+            new[] { new[] { "paparazzi nearby" }, new[] { "blow it off", "apologize" } },
             // Military career event (2026-11-04 al203b: "...romantically approached by one of the journalists..." buttons 'Brush Off' / 'Break Rank'):
             // same 60 s pause stop. Brush off keeps the career and relationships as they were.
             new[] { new[] { "romantically approached" }, new[] { "brush off" } },

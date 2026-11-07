@@ -56428,15 +56428,6 @@
     "loop": {
       "steps": [
         {
-          "cmd": "focus_sim",
-          "setup": true,
-          "args": {
-            "pick": "active"
-          },
-          "waitS": 5,
-          "note": "camera onto the selected Sim (the portrait click): tool_drag's floor picks need the lot in view (2026-11-07: 0 of 0 floor picks hit the plane)"
-        },
-        {
           "cmd": "native_set",
           "setup": true,
           "args": {
@@ -56620,6 +56611,15 @@
     },
     "note": "UNVERIFIED, never run. Open layout on the home lot: 4-tile wall tiles [1,1]-[5,1] (the bp-build-levels spot), stove back to the wall, Sim on the other side, bin near the wall end with open ground past it.",
     "steps": [
+        {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 5,
+          "note": "camera onto the selected Sim (the portrait click): tool_drag's floor picks need the lot in view (2026-11-07: 0 of 0 floor picks hit the plane)"
+        },
       {
         "cmd": "build_mode",
         "args": {
