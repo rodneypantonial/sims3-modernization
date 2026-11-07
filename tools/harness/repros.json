@@ -55415,7 +55415,7 @@
     "bug": "none (docs/222 §11, gate2): Sims arriving on the active lot, in view",
     "fix": "ts3fixes autunseen: Sims turn seen on the way in and leave the direct path",
     "save": "Baseline-BP-Spring",
-    "note": "STRESS (labelled): 8 spawned Sims sent back onto the active lot three times stand in for guests arriving. World-neutral. Camera set onto the home lot first: gate2 11-07 left it where the save had it, ~920 m from the BP goal, so no crowd Sim was watched. Watch 180 s: IP crowd came into view 35-81 s into 90. Starving rule off (starveMotive -101): Sims kept on a foreign lot run high LOD with real decay and no bed of their own, each Go Here pulls them back; docs/222 V5 is V1-V3, min_need and activity.jsonl show the needs. Queue gu2-arrive-rerun compares autunseen on and off.",
+    "note": "STRESS (labelled): 8 spawned Sims sent back onto the active lot three times stand in for guests arriving. World-neutral. Camera set onto the home lot first: gate2 11-07 left it where the save had it, ~920 m from the BP goal, so no crowd Sim was watched. Each round also queues the game's lot visit: on BP 11-07 no spawned Sim ever showed Go Here in activity.jsonl and none reached the lot (cause not found), IP walked. Watch 180 s: IP crowd came into view 35-81 s into 90. Starving rule off (starveMotive -101): Sims kept on a foreign lot run high LOD with real decay and no bed of their own, each Go Here pulls them back; docs/222 V5 is V1-V3, min_need and activity.jsonl show the needs. Queue gu2-arrive-rerun compares autunseen on and off.",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -55480,6 +55480,14 @@
         "note": "visitors come back onto the active lot, in view"
       },
       {
+        "cmd": "crowd_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "the game's own visit behind the Go Here, as a guest arrives"
+      },
+      {
         "cmd": "focus_watch",
         "args": {
           "scope": "screen",
@@ -55542,6 +55550,14 @@
         "note": "visitors come back onto the active lot, in view"
       },
       {
+        "cmd": "crowd_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "the game's own visit behind the Go Here, as a guest arrives"
+      },
+      {
         "cmd": "focus_watch",
         "args": {
           "scope": "screen",
@@ -55602,6 +55618,14 @@
         },
         "waitS": 2,
         "note": "visitors come back onto the active lot, in view"
+      },
+      {
+        "cmd": "crowd_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "the game's own visit behind the Go Here, as a guest arrives"
       },
       {
         "cmd": "focus_watch",
