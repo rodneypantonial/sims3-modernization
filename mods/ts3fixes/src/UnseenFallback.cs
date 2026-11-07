@@ -73,6 +73,23 @@ namespace Ts3Fixes
                 DiagLine("ufdriverless: " + v.GetType().Name + (own ? " ownable" : " not ownable") + (hh ? " household occupant" : "") + (ol != null ? " ownerlot " + ol.LotId : ""));
             }
         }
+        // docs/249 household rule, driverless routes (Rodney 2026-11-07): unseen (0) only for a Vehicle that is not an IOwnableVehicle and has no household
+        // occupant (ambient traffic, NPC boats); anything else without a Sim (an ownable vehicle, a vehicle with a household occupant, no vehicle at all)
+        // is household (UnseenFallbackCore.kHousehold) and keeps its cuts off
+        static int UfDriverlessWhy(IScriptProxy proxy)
+        {
+            try
+            {
+                Vehicle v = proxy != null ? proxy.Target as Vehicle : null;
+                if (v == null || v is IOwnableVehicle) return UnseenFallbackCore.kHousehold;
+                Sim[] occ = v.Occupants;
+                if (occ != null)
+                    for (int i = 0; i < occ.Length; i++)
+                        if (occ[i] != null && (occ[i].IsSelectable || occ[i].Household == Household.ActiveHousehold)) return UnseenFallbackCore.kHousehold;
+                return 0;
+            }
+            catch (Exception) { return UnseenFallbackCore.kHousehold; }
+        }
         static void UfSlowPlanLog(int kind, int ms)
         {
             if (sUfLastViewerOnly)
@@ -806,8 +823,9 @@ namespace Ts3Fixes
                 bool ownCheck = sStuckIn || sInOwnCheck || sInRoutableCheck || sUfInLeg;
                 Sim who = sim;  // docs/249: a vehicle by its driver, no driver = unseen (traffic, NPC boats); a pet or a stuck check by its Sim
                 if (who == null) { Vehicle v = proxy != null ? proxy.Target as Vehicle : null; who = v != null ? v.Driver : null; }
-                if (who == null && !ownCheck) UfDriverless(proxy);  // scope-gap counters: driverless routes
-                int why = who != null ? SafeUfWhy(who) : 0;
+                int driverlessWhy = 0;
+                if (who == null && !ownCheck) { UfDriverless(proxy); driverlessWhy = UfDriverlessWhy(proxy); }  // scope-gap counters; the household rule for a route without a driver
+                int why = who != null ? SafeUfWhy(who) : driverlessWhy;
                 if (why == 0 && who != null && !ownCheck && ShortcutOn("goalhhexempt")) why = UfGoalWhy(who, kind);  // docs/197 §7
                 if (sim != null && !ownCheck && sim.SimDescription != null && !sim.SimDescription.IsPet) sUfLastViewerOnly = sUfWhyViewerOnly;  // scope-gap counters: viewer-only 80 m
                 DiagSend(why == 0 ? 11 : UnseenFallbackCore.SeenNpc(why) ? 13 : 10, Handle);  // docs/197 §7 [RouteAsync] KdExemptSeen: this route's scope for its START or sync plan (13 = seen NPC, KdSeenNpcCeilMs); first thing in every plan, these switches or not
