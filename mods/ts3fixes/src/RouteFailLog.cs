@@ -305,7 +305,9 @@ namespace Ts3Fixes
         {
             if (id == 0) return "";
             GameObject o = GameObject.GetObject(new ObjectGuid(id));
-            return " 0x" + id.ToString("X") + " " + (o != null ? o.GetType().Name : "no object");
+            if (o == null) return " 0x" + id.ToString("X") + " no object";
+            // a region's footprint is a "DynamicSlot" with script class Null, Model hidden (DynamicRegionBase.UpdateFootprint); other Nulls are props
+            return " 0x" + id.ToString("X") + " " + (o is Null && (o.GetHiddenFlags() & HiddenFlags.Model) != 0 ? "region footprint (Null, DynamicSlot)" : o.GetType().Name) + " at " + V(o.Position);
         }
 
         static void RflLine(bool show, Sim sim, string what, Vector3 goal, uint t0, uint route, RflCmd cmd)

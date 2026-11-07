@@ -358,6 +358,7 @@ namespace Ts3Agent
             sSwOven = oven;
             sSwAtOven = sSwInOven = sSwOvenSeen = false;
             sSwOvenFailed = null;
+            sSwIdlePolls = 0;
             sSwDish = null;
             SwWatch(s, arm, "cook");
             GameObjectHit hit = HitFor(sSwStove, a);
@@ -376,8 +377,7 @@ namespace Ts3Agent
                 Recipe rc = def.GetField("ChosenRecipe").GetValue(e.Iop.InteractionDefinition) as Recipe;
                 if (rc == null || rc.CookingProcessData == null) continue;
                 int k = rc.CookingProcessData.UsesAStove ? 1 : 0;
-                foreach (CookingStepsAndTargetPair pair in rc.CookingProcessData.OrderOfStepsList)
-                    if (pair.Steps.Contains(CookingStep.PutInBakingTray) && pair.Steps.Contains(CookingStep.CookInOven)) k = 2;
+                if (SwIsOven(rc)) k = 2;
                 if (k > rank) { rank = k; pick = e; chosen = rc; }
             }
             Lot lot = sSwStove.LotCurrent;
