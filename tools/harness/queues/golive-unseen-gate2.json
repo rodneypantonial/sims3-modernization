@@ -339,7 +339,7 @@
           "fixesOn": "autshadow,autlive,autunseen,autunseenpace,autunseenrh",
           "fixesOff": "autunseencmp",
           "fixesReport": "g8_,autunseen_,gohome_",
-          "minutes": 12,
+          "minutes": 14,
           "repro": "aut-unseen-arrive"
         }
       },
@@ -453,7 +453,7 @@
           "fixesOn": "autshadow,autlive,autunseen,autunseenpace,autunseenrh",
           "fixesOff": "autunseencmp",
           "fixesReport": "g8_,autunseen_,gohome_",
-          "minutes": 12,
+          "minutes": 14,
           "repro": "aut-unseen-arrive"
         }
       },

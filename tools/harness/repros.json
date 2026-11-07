@@ -55415,7 +55415,7 @@
     "bug": "none (docs/222 §11, gate2): Sims arriving on the active lot, in view",
     "fix": "ts3fixes autunseen: Sims turn seen on the way in and leave the direct path",
     "save": "Baseline-BP-Spring",
-    "note": "UNVERIFIED (2026-11-06, never run). STRESS (labelled): 8 spawned Sims sent back onto the active lot three times stand in for guests arriving; the camera stays on the active lot. World-neutral.",
+    "note": "STRESS (labelled): 8 spawned Sims sent back onto the active lot three times stand in for guests arriving. World-neutral. Camera set onto the home lot first: gate2 11-07 left it where the save had it, ~920 m from the BP goal, so no crowd Sim was watched. Each round also queues the game's lot visit: on BP 11-07 no spawned Sim ever showed Go Here in activity.jsonl and none reached the lot (cause not found), IP walked. Watch 180 s: IP crowd came into view 35-81 s into 90. Starving rule off (starveMotive -101): Sims kept on a foreign lot run high LOD with real decay and no bed of their own, each Go Here pulls them back; docs/222 V5 is V1-V3, min_need and activity.jsonl show the needs. Queue gu2-arrive-rerun compares autunseen on and off.",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -55425,64 +55425,12 @@
         "waitS": 20
       },
       {
-        "cmd": "autopilot",
+        "cmd": "camera",
         "args": {
-          "enabled": true,
-          "speed": "ultra",
-          "dialogs": true
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "ultra"
+          "lot": "home"
         },
-        "waitS": 1
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "ultra"
-        },
-        "waitS": 60,
-        "note": "the crowd wanders off the lot"
-      },
-      {
-        "cmd": "autopilot",
-        "args": {
-          "enabled": true,
-          "speed": "normal",
-          "dialogs": true
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 1
-      },
-      {
-        "cmd": "crowd_go",
-        "args": {
-          "target": "home",
-          "household": true
-        },
-        "waitS": 2,
-        "note": "visitors come back onto the active lot, in view"
-      },
-      {
-        "cmd": "focus_watch",
-        "args": {
-          "scope": "screen",
-          "seconds": 90
-        },
-        "waitS": 93,
-        "note": "every on-screen Sim outside the household watched"
-      },
-      {
-        "cmd": "focus_result",
-        "args": {}
+        "waitS": 1,
+        "note": "camera on the crowd_go target, stays there for all three rounds"
       },
       {
         "cmd": "autopilot",
@@ -55532,17 +55480,27 @@
         "note": "visitors come back onto the active lot, in view"
       },
       {
+        "cmd": "crowd_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "the game's own visit behind the Go Here, as a guest arrives"
+      },
+      {
         "cmd": "focus_watch",
         "args": {
           "scope": "screen",
-          "seconds": 90
+          "seconds": 180
         },
-        "waitS": 93,
+        "waitS": 183,
         "note": "every on-screen Sim outside the household watched"
       },
       {
         "cmd": "focus_result",
-        "args": {}
+        "args": {
+          "starveMotive": -101
+        }
       },
       {
         "cmd": "autopilot",
@@ -55592,17 +55550,97 @@
         "note": "visitors come back onto the active lot, in view"
       },
       {
+        "cmd": "crowd_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "the game's own visit behind the Go Here, as a guest arrives"
+      },
+      {
         "cmd": "focus_watch",
         "args": {
           "scope": "screen",
-          "seconds": 90
+          "seconds": 180
         },
-        "waitS": 93,
+        "waitS": 183,
         "note": "every on-screen Sim outside the household watched"
       },
       {
         "cmd": "focus_result",
-        "args": {}
+        "args": {
+          "starveMotive": -101
+        }
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "the crowd wanders off the lot"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "household": true
+        },
+        "waitS": 2,
+        "note": "visitors come back onto the active lot, in view"
+      },
+      {
+        "cmd": "crowd_visit_lot",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "the game's own visit behind the Go Here, as a guest arrives"
+      },
+      {
+        "cmd": "focus_watch",
+        "args": {
+          "scope": "screen",
+          "seconds": 180
+        },
+        "waitS": 183,
+        "note": "every on-screen Sim outside the household watched"
+      },
+      {
+        "cmd": "focus_result",
+        "args": {
+          "starveMotive": -101
+        }
       },
       {
         "cmd": "focus_summary",
