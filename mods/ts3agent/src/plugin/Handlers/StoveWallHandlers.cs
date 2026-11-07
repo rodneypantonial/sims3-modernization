@@ -237,10 +237,18 @@ namespace Ts3Agent
         {
             RequireLive();
             Sim s = Util.ActiveSim();
-            s.InteractionQueue.CancelAllInteractions();
+            // the Sim may be in the middle of something (2026-11-07 run: in the bath tub, so the GIF showed the bath): cancel and wait until it is out of it
+            for (int i = 0; i < 12; i++)
+            {
+                s.InteractionQueue.CancelAllInteractions();
+                Simulator.Sleep(20);
+                if (s.CurrentInteraction == null) break;
+            }
+            s.Motives.MaxEverything();  // nothing to need: no autonomous bath or snack in the recorded window
             SwPlace(s, a.Bool("bin", false));
             Dictionary<string, object> r = Util.Obj();
             r["at"] = V3(s.Position);
+            r["current"] = s.CurrentInteraction != null ? s.CurrentInteraction.GetType().Name : "none";
             return r;
         }
 

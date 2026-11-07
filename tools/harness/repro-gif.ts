@@ -25,7 +25,7 @@ export function checkRecordGif(g: any, at: string, o: { correctnessOnly: boolean
   if (!o.hasProfile || !o.correctnessOnly) throw new Error(`${at}: recordGif is for correctness-only profile jobs (noiseCheck false, no profile.repros): frames add load, never on a timing queue`);
 }
 
-export const slug = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 70);
+export const slug = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 140);
 
 // evenly spaced picks, at most `max`, first and last always in
 export function pick<T>(xs: T[], max = MAX_FRAMES): T[] {
@@ -48,8 +48,8 @@ export function stitch(dir: string, out: string, ffmpeg = 'ffmpeg'): string {
     const run = (args: string[]) => execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
     frames.forEach((f, i) => {
       const n = f.slice(0, 4), vf = (w: number) => `scale=${w}:-2:flags=bilinear` + (labels && existsSync(join(dir, `${n}.txt`))
-        ? `,drawtext=fontfile='${FONT}':textfile=${n}.txt:x=6:y=h-th-6:fontsize=14:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=3` : '');
-      run(['-i', f, '-vf', vf(480), '-frames:v', '1', `_lbl/${String(i + 1).padStart(4, '0')}.png`]);
+        ? `,drawtext=fontfile='${FONT}':textfile=${n}.txt:x=6:y=h-th-6:fontsize=13:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=3` : '');
+      run(['-i', f, '-vf', vf(640), '-frames:v', '1', `_lbl/${String(i + 1).padStart(4, '0')}.png`]);
     });
     const fps = playbackFps(frames.length).toFixed(3);
     let size = 0, tries = [[256, 'sierra2_4a'], [64, 'bayer:bayer_scale=5']] as const, how = '';
@@ -82,7 +82,7 @@ export function startRecorder(o: { dir: string; cfg: RecordGif; shot: () => Prom
         n++;
         const id = String(n).padStart(4, '0'), s = Math.round((Date.now() - t0) / 1000);
         renameSync(r.file, join(o.dir, `${id}.jpg`));
-        writeFileSync(join(o.dir, `${id}.txt`), `${id} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} ${slug(label)}`);
+        writeFileSync(join(o.dir, `${id}.txt`), `${id} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} ${slug(label)}`.replace(' -> ', '\n-> ')); // the result sentence on its own line
       } catch (e: any) {
         if (++fails <= 3) o.log(`recordGif: frame failed (${String(e.message ?? e).split('\n')[0]})${fails === 3 ? '; more failures not logged' : ''}`);
       }
