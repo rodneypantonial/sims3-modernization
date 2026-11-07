@@ -103,6 +103,7 @@ namespace Ts3Agent
         // one stage of the bake: the three plans, then everything near the slot, hidden too if the query gives it. Own plans stay out of the route lines.
         static void SwOvenProbe(Sim s, string arm, string label)
         {
+            if (sScQuiet) return;  // stove-oven-cancel: the flags only, a cell must not lose ticks here
             Vector3 slot = sSwStove.GetPositionOfSlot(Slot.RoutingSlot_0);
             sSwProbing = true;
             try
@@ -241,7 +242,7 @@ namespace Ts3Agent
                 if (held != null) gone.Add(held);
             }
             foreach (GameObject o in sSwStove.LotCurrent.GetObjects<GameObject>())
-                if ((o is IPartOfCookingProcess || o is ServingContainer) && !gone.Contains(o)) gone.Add(o);
+                if ((o is IPartOfCookingProcess || o is ServingContainer || o is Snack) && !gone.Contains(o)) gone.Add(o);
             foreach (GameObject o in gone) { o.Destroy(); n++; }
             sSwDish = null;
             SwLine("stove-oven: arm " + a.Long("arm", -1) + " clear removed " + n + ", stove cooking " + sSwStove.IsCookingSomething() + ", usable counter " + Food.LotHasUsableCounter(sSwStove.LotCurrent));

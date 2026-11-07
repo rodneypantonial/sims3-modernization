@@ -58192,5 +58192,772 @@
       }
     ]
   },
-  {"id":"routediag-result16","bug":"none (harness): diag1 smoke needs a household plan that really ends in FailedBecauseNoPathToDestination, with an object goal, so a [RouteDiag] dump runs through its verdict line","fix":"none: exercises logging only","save":"Baseline-BP-Spring","note":"Steps 0-5 of stove-oven-layout, then stove_wall_probe with region: EA's ImpassableRegion (active Sim + stove) makes the plans to the stove's RoutingSlot_0 fail with result 16 (seen 3 of 3 in the stove-oven-layout run of 2026-11-07, blocker region footprint). The last step's wait lets the +5 and +30 s probes run. bp-route-fail-active gives result 10 (stranded start), no dump.","expect":"[RouteDiag] fail with dest and RoutingSlot_0 lines, regions at failure wrap on with one region owner gone near, verdict #, verdict e, probes, recovered at region-gone.","steps":[{"cmd":"make_household","args":{"name":"Layout","empty_lot":true,"sims":[{"key":"a","first":"Lee","last":"Layout","age":"YoungAdult","gender":"Female","traits":["Artistic","Virtuoso"]},{"key":"b","first":"Sam","last":"Layout","age":"YoungAdult","gender":"Male","traits":["Artistic","Virtuoso"]}]},"waitS":5,"note":"Edit Town: one-Sim household on a vacant empty lot"},{"cmd":"switch_household","args":{"household":"Layout"},"waitS":30,"note":"Edit Town: Change Active Household"},{"cmd":"clock_hour","setup":true,"args":{"hour":11},"waitS":1,"note":"daylight: a new room has no light of its own yet"},{"cmd":"autonomy","setup":true,"args":{"sim":"household","enabled":false},"waitS":1,"note":"nothing but the player orders moves the Sim"},{"cmd":"build_layout","args":{"map":["E E E E E E E E E","E E w E E E E E E","E X w E E E E E E","E b w s E E E E E"],"house":true,"origin":[6,6],"margin":0,"roof":false,"lights":0,"legend":{"b":{"name":"trash","prefer":"munici-pale"},"s":{"name":"stove","facing":"N"}}},"waitS":3,"until":{"cmd":"build_layout","args":{"result":true},"all":[{"path":"passed","equals":true}],"failOn":"error","everyS":3,"maxS":300},"note":"room 8x4: wall column with a gap in the top row; stove at lot tile 8,9 in the corner of that wall and the south wall, facing -z"},{"cmd":"stove_wall_setup","setup":true,"args":{"layout":true,"fridge_tile":[9,9],"counter_tile":[11,9],"face":[9,8]},"waitS":2,"note":"fridge beside the stove (1 m, +x), counter past the door (door tries tiles 9-11 on the south wall, middle 10)"},{"cmd":"stove_wall_probe","args":{"arm":1,"label":"routediag","region":true},"waitS":60,"note":"plans only; the wait is for the +5 and +30 s probes"}]}
+  {"id":"routediag-result16","bug":"none (harness): diag1 smoke needs a household plan that really ends in FailedBecauseNoPathToDestination, with an object goal, so a [RouteDiag] dump runs through its verdict line","fix":"none: exercises logging only","save":"Baseline-BP-Spring","note":"Steps 0-5 of stove-oven-layout, then stove_wall_probe with region: EA's ImpassableRegion (active Sim + stove) makes the plans to the stove's RoutingSlot_0 fail with result 16 (seen 3 of 3 in the stove-oven-layout run of 2026-11-07, blocker region footprint). The last step's wait lets the +5 and +30 s probes run. bp-route-fail-active gives result 10 (stranded start), no dump.","expect":"[RouteDiag] fail with dest and RoutingSlot_0 lines, regions at failure wrap on with one region owner gone near, verdict #, verdict e, probes, recovered at region-gone.","steps":[{"cmd":"make_household","args":{"name":"Layout","empty_lot":true,"sims":[{"key":"a","first":"Lee","last":"Layout","age":"YoungAdult","gender":"Female","traits":["Artistic","Virtuoso"]},{"key":"b","first":"Sam","last":"Layout","age":"YoungAdult","gender":"Male","traits":["Artistic","Virtuoso"]}]},"waitS":5,"note":"Edit Town: one-Sim household on a vacant empty lot"},{"cmd":"switch_household","args":{"household":"Layout"},"waitS":30,"note":"Edit Town: Change Active Household"},{"cmd":"clock_hour","setup":true,"args":{"hour":11},"waitS":1,"note":"daylight: a new room has no light of its own yet"},{"cmd":"autonomy","setup":true,"args":{"sim":"household","enabled":false},"waitS":1,"note":"nothing but the player orders moves the Sim"},{"cmd":"build_layout","args":{"map":["E E E E E E E E E","E E w E E E E E E","E X w E E E E E E","E b w s E E E E E"],"house":true,"origin":[6,6],"margin":0,"roof":false,"lights":0,"legend":{"b":{"name":"trash","prefer":"munici-pale"},"s":{"name":"stove","facing":"N"}}},"waitS":3,"until":{"cmd":"build_layout","args":{"result":true},"all":[{"path":"passed","equals":true}],"failOn":"error","everyS":3,"maxS":300},"note":"room 8x4: wall column with a gap in the top row; stove at lot tile 8,9 in the corner of that wall and the south wall, facing -z"},{"cmd":"stove_wall_setup","setup":true,"args":{"layout":true,"fridge_tile":[9,9],"counter_tile":[11,9],"face":[9,8]},"waitS":2,"note":"fridge beside the stove (1 m, +x), counter past the door (door tries tiles 9-11 on the south wall, middle 10)"},{"cmd":"stove_wall_probe","args":{"arm":1,"label":"routediag","region":true},"waitS":60,"note":"plans only; the wait is for the +5 and +30 s probes"}]},
+  {
+    "id": "stove-oven-cancel",
+    "bug": "Player reports 2026-11-07 (v0.2.8, v0.2.9): household Sims fail the stove and the fridge slot, FailedBecauseNoPathToDestination, candidates 1/1/0, blocker None, \"eventually\", after forced orders",
+    "fix": "none yet: no fix until a cause is verified",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (never run): the stove-oven-layout room, the fridge between the stove and the door with one approach. One pass per arm, three each: CookInOven plans at fixed offsets; stage x action matrix (cancel, Go Here, new cook order, second Sim, save, need, reset); snacks by the active Sim, the second Sim and an NPC (plain, cancel, reset) while the others cross. After each cell with nobody using anything: census of regions, stove and fridge users, fridge line, plans to both slots from here, 1 m and past the wall. Arm 0 grows = EA bug; arm 1 only = ours.",
+    "expect": "Per cell \"stove-cancel: arm N rep R <cell> verdict clear\". LEAK or PLANS FAIL names what stayed; \"pass end\" gives the arm growth totals.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Layout",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Lee",
+              "last": "Layout",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Sam",
+              "last": "Layout",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: one-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Layout"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight: a new room has no light of its own yet"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nothing but the player orders moves the Sim"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "E E E E E E E E E",
+            "E E w E E E E E E",
+            "E X w E E E E E E",
+            "E b w s E E E E E"
+          ],
+          "house": true,
+          "origin": [
+            6,
+            6
+          ],
+          "margin": 0,
+          "roof": false,
+          "lights": 0,
+          "legend": {
+            "b": {
+              "name": "trash",
+              "prefer": "munici-pale"
+            },
+            "s": {
+              "name": "stove",
+              "facing": "N"
+            }
+          }
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "room 8x4: wall column with a gap in the top row; stove at lot tile 8,9 in the corner of that wall and the south wall, facing -z"
+      },
+      {
+        "cmd": "stove_wall_setup",
+        "setup": true,
+        "args": {
+          "layout": true,
+          "fridge_tile": [
+            9,
+            9
+          ],
+          "counter_tile": [
+            11,
+            9
+          ],
+          "face": [
+            9,
+            8
+          ]
+        },
+        "waitS": 2,
+        "note": "fridge beside the stove (1 m, +x), counter past the door (door tries tiles 9-11 on the south wall, middle 10)"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 18
+        },
+        "waitS": 1,
+        "note": "dinner: the meal time with baked recipes, still daylight"
+      },
+      {
+        "cmd": "stove_oven_setup",
+        "setup": true,
+        "args": {
+          "others_tile": [
+            6,
+            7
+          ]
+        },
+        "waitS": 2,
+        "note": "the active Sim knows the baked recipes (cheat); Sam out of the way in the west room"
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "kinddeadlines": "$on",
+            "unseenfb": "$on",
+            "plandeadline": "$on",
+            "fbjobdeadline": "$on",
+            "replandedupe": "$on",
+            "discourage": "$on",
+            "deferfootprint": "$on",
+            "deferfootprint2": "$on",
+            "destroypark": "$on",
+            "destroyparkdx": "$on",
+            "goalvalidro": "$on",
+            "routetoobjro": "$on",
+            "placementro": "$on",
+            "avoidro": "$on",
+            "steerro": "$on",
+            "obstructedro": "$on",
+            "lotfdro": "$on"
+          },
+          "waitS": 1,
+          "note": "arm: 1 = the player switches, 0 = vanilla-like"
+        },
+        {
+          "cmd": "stove_wall_place",
+          "setup": true,
+          "args": {},
+          "waitS": 2,
+          "note": "selected Sim to her spot past the wall"
+        },
+        {
+          "cmd": "set_speed",
+          "setup": true,
+          "args": {
+            "speed": "ultra"
+          },
+          "waitS": 1,
+          "note": "x3: no GIF here, the cells are order-driven"
+        },
+        {
+          "cmd": "stove_cancel_run",
+          "setup": false,
+          "args": {
+            "arm": "$on:1:0",
+            "cycles": 2
+          },
+          "waitS": 2,
+          "until": {
+            "cmd": "stove_cancel_status",
+            "args": {},
+            "all": [
+              {
+                "path": "done",
+                "equals": true
+              }
+            ],
+            "everyS": 5,
+            "maxS": 2400
+          },
+          "note": "one pass: offsets, matrix, snacks"
+        },
+        {
+          "cmd": "stove_wall_end",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0"
+          },
+          "waitS": 1,
+          "note": "cancel what is left"
+        }
+      ],
+      "arms": [
+        "off",
+        "on"
+      ],
+      "until": {
+        "perArm": 3
+      },
+      "maxMinutes": 140
+    }
+  },
+  {
+    "id": "stove-wall-repeat",
+    "bug": "Player reports 2026-11-07 (v0.2.8, v0.2.9): the stove fails \"eventually\"; log b02e08a4: third bake of a session, Sim on the slot, BakingDish_CookInOven plan, result 16, 1/1/0, then the slot fails from anywhere",
+    "fix": "none yet: no fix until a cause is verified",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (never run): a long kitchen run along a straight wall, real orders only. 50 full bakes through the stove's menu (Fridge_Have, FoodTray_Prepare, CuttingBoard_Prepare, BakingDish_Prepare, BakingDish_CookInOven, eat, clean up, dishwasher), every 4th from X past the wall by Go Here, then 50 mix orders (cancels at start and at use, snacks, fridge meals). Nothing cleaned by the agent. Cheats: needs and clock between orders, recipes and skill, objects and first spot at setup. Differs from the player: no NRaas, no S3DBG, no other mods, a new empty lot, no diploma on the wall. Job PASS = it ran, not that the bug is absent: read the end line.",
+    "expect": "Per cycle \"stove-repeat: cycle N ...\" plan, steps and state lines. Either \"stove-repeat: FIRST FAILURE ..\" with plans at +5, +30, +120 s, or \"stove-repeat: end, no failure in N orders, full bakes M (not proof)\": not reproduced, N/A.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Layout",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Lee",
+              "last": "Layout",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Sam",
+              "last": "Layout",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: one-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Layout"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight: a new room has no light of its own yet"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "off while the room is built"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "W w w w w",
+            "E E w e e",
+            "E E w e e",
+            "E E w e e",
+            "E X w s e",
+            "E E w e e",
+            "E E w e e",
+            "E b w e e",
+            "E E E e e"
+          ],
+          "house": true,
+          "origin": [
+            4,
+            4
+          ],
+          "margin_top": 0,
+          "roof": false,
+          "lights": 0,
+          "legend": {
+            "b": {
+              "name": "trash",
+              "prefer": "munici-pale"
+            },
+            "s": {
+              "name": "stove",
+              "facing": "E"
+            }
+          }
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "a straight wall 7 long with X behind it, the kitchen on the far side, stove in the middle; the only way round is the free bottom end"
+      },
+      {
+        "cmd": "stove_wall_setup",
+        "setup": true,
+        "args": {
+          "layout": true,
+          "fridge_tile": [
+            6,
+            4
+          ],
+          "counter_tile": [
+            6,
+            5
+          ],
+          "face": [
+            7,
+            4
+          ]
+        },
+        "waitS": 2,
+        "note": "the long run along the wall: fridge at the top, then a counter"
+      },
+      {
+        "cmd": "stove_repeat_setup",
+        "setup": true,
+        "args": {
+          "counter_tiles": [
+            6,
+            6,
+            6,
+            8,
+            6,
+            10
+          ],
+          "dishwasher_tile": [
+            6,
+            9
+          ],
+          "sink_tile": [
+            8,
+            10
+          ],
+          "sink_face": [
+            7,
+            10
+          ]
+        },
+        "waitS": 2,
+        "note": "counters both sides of the stove, dishwasher in the run, sink across the lane, food processor on the last counter; Build/Buy in play, placed by the agent"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 18
+        },
+        "waitS": 1,
+        "note": "dinner: the meal time with baked recipes"
+      },
+      {
+        "cmd": "stove_oven_setup",
+        "setup": true,
+        "args": {
+          "others_tile": [
+            4,
+            5
+          ]
+        },
+        "waitS": 2,
+        "note": "the active Sim knows the baked recipes (cheat); Sam starts in the west room"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "free will on as in the player's game: the Sims clear up after themselves, the agent cleans nothing"
+      },
+      {
+        "cmd": "stove_wall_place",
+        "setup": true,
+        "args": {},
+        "waitS": 2,
+        "note": "selected Sim on X past the wall (cheat, setup only)"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "note": "x3: short cycles"
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "stove_repeat_run",
+          "setup": false,
+          "args": {
+            "cycles": 50,
+            "mix": 50
+          },
+          "waitS": 2,
+          "until": {
+            "cmd": "stove_repeat_status",
+            "args": {},
+            "all": [
+              {
+                "path": "done",
+                "equals": true
+              }
+            ],
+            "everyS": 5,
+            "maxS": 7800
+          },
+          "note": "real orders only; ends at the first failure, with plans at +5, +30, +120 s"
+        }
+      ],
+      "arms": [
+        "on"
+      ],
+      "until": {
+        "events": 1
+      },
+      "maxMinutes": 140
+    }
+  },
+  {
+    "id": "stove-wall-repeat-off",
+    "bug": "Player reports 2026-11-07 (v0.2.8, v0.2.9): the stove fails \"eventually\"; log b02e08a4: third bake of a session, Sim on the slot, BakingDish_CookInOven plan, result 16, 1/1/0, then the slot fails from anywhere; the ours/EA split, run only if stove-wall-repeat fails",
+    "fix": "none yet: no fix until a cause is verified",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (never run): stove-wall-repeat with every routing switch off, same pair, same save: ours or EA, no bisect. a long kitchen run along a straight wall, real orders only. 50 full bakes through the stove's menu (Fridge_Have, FoodTray_Prepare, CuttingBoard_Prepare, BakingDish_Prepare, BakingDish_CookInOven, eat, clean up, dishwasher), every 4th from X past the wall by Go Here, then 50 mix orders (cancels at start and at use, snacks, fridge meals). Nothing cleaned by the agent. Cheats: needs and clock between orders, recipes and skill, objects and first spot at setup. Differs from the player: no NRaas, no S3DBG, no other mods, a new empty lot, no diploma on the wall. Job PASS = it ran, not that the bug is absent: read the end line.",
+    "expect": "Per cycle \"stove-repeat: cycle N ...\" plan, steps and state lines. Either \"stove-repeat: FIRST FAILURE ..\" with plans at +5, +30, +120 s, or \"stove-repeat: end, no failure in N orders, full bakes M (not proof)\": not reproduced, N/A.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Layout",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Lee",
+              "last": "Layout",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Sam",
+              "last": "Layout",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: one-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Layout"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight: a new room has no light of its own yet"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "off while the room is built"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "W w w w w",
+            "E E w e e",
+            "E E w e e",
+            "E E w e e",
+            "E X w s e",
+            "E E w e e",
+            "E E w e e",
+            "E b w e e",
+            "E E E e e"
+          ],
+          "house": true,
+          "origin": [
+            4,
+            4
+          ],
+          "margin_top": 0,
+          "roof": false,
+          "lights": 0,
+          "legend": {
+            "b": {
+              "name": "trash",
+              "prefer": "munici-pale"
+            },
+            "s": {
+              "name": "stove",
+              "facing": "E"
+            }
+          }
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "a straight wall 7 long with X behind it, the kitchen on the far side, stove in the middle; the only way round is the free bottom end"
+      },
+      {
+        "cmd": "stove_wall_setup",
+        "setup": true,
+        "args": {
+          "layout": true,
+          "fridge_tile": [
+            6,
+            4
+          ],
+          "counter_tile": [
+            6,
+            5
+          ],
+          "face": [
+            7,
+            4
+          ]
+        },
+        "waitS": 2,
+        "note": "the long run along the wall: fridge at the top, then a counter"
+      },
+      {
+        "cmd": "stove_repeat_setup",
+        "setup": true,
+        "args": {
+          "counter_tiles": [
+            6,
+            6,
+            6,
+            8,
+            6,
+            10
+          ],
+          "dishwasher_tile": [
+            6,
+            9
+          ],
+          "sink_tile": [
+            8,
+            10
+          ],
+          "sink_face": [
+            7,
+            10
+          ]
+        },
+        "waitS": 2,
+        "note": "counters both sides of the stove, dishwasher in the run, sink across the lane, food processor on the last counter; Build/Buy in play, placed by the agent"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 18
+        },
+        "waitS": 1,
+        "note": "dinner: the meal time with baked recipes"
+      },
+      {
+        "cmd": "stove_oven_setup",
+        "setup": true,
+        "args": {
+          "others_tile": [
+            4,
+            5
+          ]
+        },
+        "waitS": 2,
+        "note": "the active Sim knows the baked recipes (cheat); Sam starts in the west room"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "free will on as in the player's game: the Sims clear up after themselves, the agent cleans nothing"
+      },
+      {
+        "cmd": "stove_wall_place",
+        "setup": true,
+        "args": {},
+        "waitS": 2,
+        "note": "selected Sim on X past the wall (cheat, setup only)"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "note": "x3: short cycles"
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "kinddeadlines": "$on",
+            "unseenfb": "$on",
+            "plandeadline": "$on",
+            "fbjobdeadline": "$on",
+            "replandedupe": "$on",
+            "discourage": "$on",
+            "deferfootprint": "$on",
+            "deferfootprint2": "$on",
+            "destroypark": "$on",
+            "destroyparkdx": "$on",
+            "goalvalidro": "$on",
+            "routetoobjro": "$on",
+            "placementro": "$on",
+            "avoidro": "$on",
+            "steerro": "$on",
+            "obstructedro": "$on",
+            "lotfdro": "$on"
+          },
+          "waitS": 1,
+          "note": "all routing switches off, the player's pair stays"
+        },
+        {
+          "cmd": "stove_repeat_run",
+          "setup": false,
+          "args": {
+            "cycles": 50,
+            "mix": 50
+          },
+          "waitS": 2,
+          "until": {
+            "cmd": "stove_repeat_status",
+            "args": {},
+            "all": [
+              {
+                "path": "done",
+                "equals": true
+              }
+            ],
+            "everyS": 5,
+            "maxS": 7800
+          },
+          "note": "real orders only; ends at the first failure, with plans at +5, +30, +120 s"
+        }
+      ],
+      "arms": [
+        "off"
+      ],
+      "until": {
+        "events": 1
+      },
+      "maxMinutes": 140
+    }
+  }
 ]
