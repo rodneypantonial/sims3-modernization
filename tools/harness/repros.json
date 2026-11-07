@@ -56652,6 +56652,15 @@
           "note": "live again"
         },
         {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
+        },
+        {
           "cmd": "stove_wall_probe",
           "setup": false,
           "args": {
@@ -56663,6 +56672,15 @@
           "note": "fire: plans only, no bin"
         },
         {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
+        },
+        {
           "cmd": "stove_wall_probe",
           "setup": true,
           "args": {
@@ -56672,6 +56690,15 @@
           },
           "waitS": 1,
           "note": "same with the bin at the wall end"
+        },
+        {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
         },
         {
           "cmd": "stove_wall_probe",
@@ -56704,6 +56731,15 @@
           "note": "live again"
         },
         {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
+        },
+        {
           "cmd": "stove_wall_cook",
           "setup": true,
           "args": {
@@ -56720,6 +56756,15 @@
             "arm": "$on:1:0"
           },
           "waitS": 1
+        },
+        {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
         },
         {
           "cmd": "stove_wall_probe",
@@ -56751,6 +56796,15 @@
           "note": "live again"
         },
         {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
+        },
+        {
           "cmd": "stove_wall_cook",
           "setup": true,
           "args": {
@@ -56767,6 +56821,15 @@
             "arm": "$on:1:0"
           },
           "waitS": 1
+        },
+        {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
         },
         {
           "cmd": "stove_wall_probe",
@@ -56950,6 +57013,15 @@
           "note": "live again"
         },
         {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
+        },
+        {
           "cmd": "stove_wall_probe",
           "setup": false,
           "args": {
@@ -56961,6 +57033,15 @@
           "note": "fire: plans only, no bin"
         },
         {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
+        },
+        {
           "cmd": "stove_wall_probe",
           "setup": true,
           "args": {
@@ -56970,6 +57051,15 @@
           },
           "waitS": 1,
           "note": "same with the bin at the wall end"
+        },
+        {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
         },
         {
           "cmd": "stove_wall_probe",
@@ -57002,6 +57092,15 @@
           "note": "live again"
         },
         {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
+        },
+        {
           "cmd": "stove_wall_cook",
           "setup": true,
           "args": {
@@ -57018,6 +57117,15 @@
             "arm": "$on:1:0"
           },
           "waitS": 1
+        },
+        {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
         },
         {
           "cmd": "stove_wall_probe",
@@ -57049,6 +57157,15 @@
           "note": "live again"
         },
         {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
+        },
+        {
           "cmd": "stove_wall_cook",
           "setup": true,
           "args": {
@@ -57065,6 +57182,15 @@
             "arm": "$on:1:0"
           },
           "waitS": 1
+        },
+        {
+          "cmd": "focus_sim",
+          "setup": true,
+          "args": {
+            "pick": "active"
+          },
+          "waitS": 2,
+          "note": "camera onto the selected Sim and the stove before the step (the GIF follows the action)"
         },
         {
           "cmd": "stove_wall_probe",
