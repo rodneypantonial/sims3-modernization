@@ -5,7 +5,7 @@
     {
       "id": "ip-gu2-arrive-off",
       "note": "docs/222 §11.2 V5 rerun, autunseen off: camera on the home lot, 180 s watch, starving rule off (compare min_need and activity.jsonl between the arms). STRESS labelled. Correctness, not timing.",
-      "asi": "game-copy/ts3native.asi.g2pair1107b",
+      "asi": "game-copy/ts3native.asi.g2pair1108",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -85,8 +85,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: g2pair1107b pair from master f390266a (X4, counters 785-817, 11-07 landings: kGoalHouseholdExempt on): asi g2pair1107b + the named package, kAutLive True by default; builds.json | NOT REPINNED: needs a build with the camera lot + starveMotive agent commands.",
-      "fixesPackage": "game-copy/ts3fixes.package.g2pair1107b",
+      "pinReason": "docs/222 §11.8: g2pair1108 pair from master d1066f14 (ts3native 0.36.190, household wait counters 867-870, arm tags; repinned from g2pair1107b, master f390266a (X4, counters 785-817, 11-07 landings: kGoalHouseholdExempt on)): asi g2pair1108 + the named package, kAutLive True by default; builds.json | NOT REPINNED: needs a build with the camera lot + starveMotive agent commands.",
+      "fixesPackage": "game-copy/ts3fixes.package.g2pair1108",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {
@@ -105,7 +105,7 @@
     {
       "id": "ip-gu2-arrive-on",
       "note": "docs/222 §11.2 V5 rerun, autunseen on: camera on the home lot, 180 s watch, starving rule off (compare min_need and activity.jsonl between the arms). STRESS labelled. Correctness, not timing.",
-      "asi": "game-copy/ts3native.asi.g2pair1107b",
+      "asi": "game-copy/ts3native.asi.g2pair1108",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -199,8 +199,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: g2pair1107b pair from master f390266a (X4, counters 785-817, 11-07 landings: kGoalHouseholdExempt on): asi g2pair1107b + the named package, kAutLive True by default; builds.json | NOT REPINNED: needs a build with the camera lot + starveMotive agent commands.",
-      "fixesPackage": "game-copy/ts3fixes.package.g2pair1107b",
+      "pinReason": "docs/222 §11.8: g2pair1108 pair from master d1066f14 (ts3native 0.36.190, household wait counters 867-870, arm tags; repinned from g2pair1107b, master f390266a (X4, counters 785-817, 11-07 landings: kGoalHouseholdExempt on)): asi g2pair1108 + the named package, kAutLive True by default; builds.json | NOT REPINNED: needs a build with the camera lot + starveMotive agent commands.",
+      "fixesPackage": "game-copy/ts3fixes.package.g2pair1108",
       "save": "Baseline-IP-Spring",
       "noiseCheck": false,
       "run": {
@@ -219,7 +219,7 @@
     {
       "id": "bp-gu2-arrive-off",
       "note": "docs/222 §11.2 V5 rerun, autunseen off: camera on the home lot, 180 s watch, starving rule off (compare min_need and activity.jsonl between the arms). STRESS labelled. Correctness, not timing.",
-      "asi": "game-copy/ts3native.asi.g2pair1107b",
+      "asi": "game-copy/ts3native.asi.g2pair1108",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -299,8 +299,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: g2pair1107b pair from master f390266a (X4, counters 785-817, 11-07 landings: kGoalHouseholdExempt on): asi g2pair1107b + the named package, kAutLive True by default; builds.json | NOT REPINNED: needs a build with the camera lot + starveMotive agent commands.",
-      "fixesPackage": "game-copy/ts3fixes.package.g2pair1107b",
+      "pinReason": "docs/222 §11.8: g2pair1108 pair from master d1066f14 (ts3native 0.36.190, household wait counters 867-870, arm tags; repinned from g2pair1107b, master f390266a (X4, counters 785-817, 11-07 landings: kGoalHouseholdExempt on)): asi g2pair1108 + the named package, kAutLive True by default; builds.json | NOT REPINNED: needs a build with the camera lot + starveMotive agent commands.",
+      "fixesPackage": "game-copy/ts3fixes.package.g2pair1108",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
@@ -319,7 +319,7 @@
     {
       "id": "bp-gu2-arrive-on",
       "note": "docs/222 §11.2 V5 rerun, autunseen on: camera on the home lot, 180 s watch, starving rule off (compare min_need and activity.jsonl between the arms). STRESS labelled. Correctness, not timing.",
-      "asi": "game-copy/ts3native.asi.g2pair1107b",
+      "asi": "game-copy/ts3native.asi.g2pair1108",
       "releaseDefaults": true,
       "minCounters": 159,
       "ini": {
@@ -413,8 +413,8 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "pinReason": "docs/222 §11.8: g2pair1107b pair from master f390266a (X4, counters 785-817, 11-07 landings: kGoalHouseholdExempt on): asi g2pair1107b + the named package, kAutLive True by default; builds.json | NOT REPINNED: needs a build with the camera lot + starveMotive agent commands.",
-      "fixesPackage": "game-copy/ts3fixes.package.g2pair1107b",
+      "pinReason": "docs/222 §11.8: g2pair1108 pair from master d1066f14 (ts3native 0.36.190, household wait counters 867-870, arm tags; repinned from g2pair1107b, master f390266a (X4, counters 785-817, 11-07 landings: kGoalHouseholdExempt on)): asi g2pair1108 + the named package, kAutLive True by default; builds.json | NOT REPINNED: needs a build with the camera lot + starveMotive agent commands.",
+      "fixesPackage": "game-copy/ts3fixes.package.g2pair1108",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": {
