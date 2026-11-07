@@ -1398,6 +1398,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+**Issue #304 KindDeadlines household fails 2026-11-07 (docs/197 §7, static + Dalexlol's slices, no local run yet):** +18% on fc425bd holds up at slice level (9 pairs, sign-flip p 0.008, not noise on his data; ratio CI 1.04-1.40). fc425bd has no scope code at all, so his household Sims were cut directly [verified code]; master exempts them. Next: queue `kd-household-ab.json` (BP stress crowd): smoke, then `bp-kdhh-noexempt` and `bp-kdhh-exempt`, read with `tools/harness/kd-household-ab.ts`.
+
 **Household rule, per-plan state 2026-11-07 (port of PR #306 by Dalexlol, branch bugfix/uf-notfail-306, compile only, no game run):** the not-a-failure flag no longer goes to another Sim's plan while a teleport's plan sleeps; `ufplan:` state is per plan (`UfLast`); UnseenBoat's `sUfLastMarked` is now PlanBackoff's `marked` argument.
 
 **Compositor growth 2026-11-07 (docs/539, ledger §445, static, no game run):** the ResourceCache growth holder is the CAS compositor service registry (SimService `+0x104`): it has no release path in play, so it leaks with a working cache behind it. EA already computes the live set at every save (`0x5EFD60`), which gives a sharper "unused" test than CasTrim's rules. Entries are small (about 170-270 bytes), so for Error 12 this is a long-session fix. Recommended next: `[CasTrim] Mode=3` save sweep after the probes in docs/539 §7; also read the outfit map's size.
