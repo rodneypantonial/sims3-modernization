@@ -19,6 +19,7 @@ using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 using Sims3.SimIFace.BuildBuy;
 using Sims3.UI.Hud;
+using GameCounter = Sims3.Gameplay.Objects.Counters.Counter;  // plain Counter is Handlers.Counter, a delegate in CasHandlers.cs: every object failed `is`
 
 namespace Ts3Agent
 {
@@ -78,8 +79,7 @@ namespace Ts3Agent
         }
 
         // Straight piece (Section.Base) of each base-game counter suite: Mission, Modern, Traditional, Country, Contemporary, group 0.
-        // OBJD + OBJK in FullBuild0, script class Counters.Mimics.Counter*Suite [verified on disk 2026-11-07]. Rerun 3 found no Counter by
-        // catalog name though these are named "... Counter"; why the catalog gave none is open, so the keys go first.
+        // OBJD + OBJK in FullBuild0, script class Counters.Mimics.Counter*Suite [verified on disk 2026-11-07; all five created live in the 5433c4d2 rerun].
         static readonly ulong[] kSwCounterObjd = { 0x635, 0x5F6, 0x769, 0xA37, 0x5F3 };
 
         // k created and placed if its object passes `want`, else null and a line in tried
@@ -89,7 +89,14 @@ namespace Ts3Agent
             try { g = GlobalFunctions.CreateObjectOutOfWorld(k) as GameObject; }
             catch (Exception e) { tried.Add(label + " threw " + e.GetType().Name); return null; }
             if (g == null) { tried.Add(label + " no object"); return null; }
-            if (!want.IsInstanceOfType(g)) { tried.Add(label + " " + g.GetType().Name); g.Destroy(); return null; }
+            if (!want.IsInstanceOfType(g))
+            {
+                string chain = g.GetType().Name;
+                for (Type b = g.GetType().BaseType; b != null; b = b.BaseType) chain += ":" + b.FullName;
+                tried.Add(label + " " + chain);
+                g.Destroy();
+                return null;
+            }
             g.SetPosition(pos);
             g.SetForward(fwd);
             g.AddToWorld();
@@ -99,8 +106,7 @@ namespace Ts3Agent
             return g;
         }
 
-        // objd keys first, then catalog products with this name part (a Counter: every product under Surfaces too, by class alone);
-        // the object class decides, not the name. Failure names what was tried.
+        // the objd keys if given, else catalog products with this name part; the object class decides, not the name. Failure names what was tried, with base chains.
         static GameObject SwCreate(string name, Type want, Vector3 pos, Vector3 fwd, Dictionary<string, object> r, string key, params ulong[] objd)
         {
             List<string> tried = new List<string>();
@@ -109,14 +115,13 @@ namespace Ts3Agent
                 GameObject g = SwPut(new ResourceKey(inst, 0x319E4F1Du, 0u), "objd 0x" + inst.ToString("X"), want, pos, fwd, r, key, tried);
                 if (g != null) return g;
             }
-            bool surfaces = want == typeof(Counter);
-            foreach (BuildBuyProduct p in Catalog())
-            {
-                if ((p.CatalogName ?? "").ToLowerInvariant().IndexOf(name) < 0
-                    && !(surfaces && (p.BuyCategoryFlags & (uint)BuildBuyProduct.eBuyCategory.kBuyCategorySurfaces) != 0)) continue;
-                GameObject g = SwPut(p.ProductResourceKey, p.CatalogName, want, pos, fwd, r, key, tried);
-                if (g != null) return g;
-            }
+            if (objd.Length == 0)
+                foreach (BuildBuyProduct p in Catalog())
+                {
+                    if ((p.CatalogName ?? "").ToLowerInvariant().IndexOf(name) < 0) continue;
+                    GameObject g = SwPut(p.ProductResourceKey, p.CatalogName, want, pos, fwd, r, key, tried);
+                    if (g != null) return g;
+                }
             string list = string.Join("; ", tried.GetRange(0, Math.Min(tried.Count, 16)).ToArray());
             throw new McpException("no product '" + name + "' of class " + want.Name + ", " + tried.Count + " tried: " + list);
         }
@@ -136,7 +141,7 @@ namespace Ts3Agent
                 if (sSwStove == null || sSwBin == null) throw new McpException("build_layout's stove and bin are not on the home lot");
                 Vector3 pos = SwTile(lot, a.List("fridge_tile"), level), front = SwTile(lot, a.List("face"), level) - pos;
                 sSwFridge = SwCreate("fridge", typeof(Fridge), pos, front.Normalize(), r, "fridge") as Fridge;
-                SwCreate("counter", typeof(Counter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter", kSwCounterObjd);  // by class: a name match gave a counter sink, no Counter
+                SwCreate("counter", typeof(GameCounter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter", kSwCounterObjd);  // by class: a name match gave a counter sink, no Counter
                 sSwSpot = s.Position;
                 sSwBinOn = sSwBinOff = sSwBin.Position;
                 r["bin"] = Util.ObjectName(sSwBin);
@@ -168,7 +173,7 @@ namespace Ts3Agent
                 Vector3 pos = SwTile(lot, a.List("stove_tile"), level), front = SwTile(lot, a.List("face"), level) - pos;
                 sSwStove = SwCreate("stove", typeof(Stove), pos, front.Normalize(), r, "stove") as Stove;
                 sSwFridge = SwCreate("fridge", typeof(Fridge), SwTile(lot, a.List("fridge_tile"), level), front.Normalize(), r, "fridge") as Fridge;
-                SwCreate("counter", typeof(Counter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter", kSwCounterObjd);
+                SwCreate("counter", typeof(GameCounter), SwTile(lot, a.List("counter_tile"), level), front.Normalize(), r, "counter", kSwCounterObjd);
                 sSwSpot = SwTile(lot, a.List("sim_tile"), level);
                 sSwBinOn = SwTile(lot, a.List("bin_tile"), level);
                 sSwBinOff = SwTile(lot, a.List("bin_park_tile"), level);
