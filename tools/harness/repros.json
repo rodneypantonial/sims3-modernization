@@ -56402,5 +56402,502 @@
   {"id":"ip-unseen-boat-loop","bug":"docs/247: after GetInBoatRouteAction fades the Sim in, DoRoute replans the whole remaining route with the boat as follower, synchronously on the sim thread (245 runs >= 100 ms, 37.4 s on IP in one run, worst 341 ms; same on Baseline)","fix":"ts3fixes unseenboat (UnseenBoat.cs, docs/248): lone unseen townie: boat as transport = no boat, placed at the goal after the travel time; houseboat goal = PlaceSimAtEntrance after the travel time; else the exact path","save":"Baseline-IP-Spring","note":"First run 2026-11-06 (boattp2): candidates 419, all rj_route, shortcuts 0, and it still passed; fixesRequire now fails such a run. crowd_go is Go Here, refused by UfPreSim, so its legs stay exact and give the boats unseen_water_watch counts; leg 1 is the lot trip. Linda Scott and Mylee Arias live on the houseboat (ip-houseboat-gohome): sent home unseen they are the houseboat case.","fixesRequire":"unseenboat_shortcuts>=1","steps":[{"cmd":"spawn_sims","args":{"count":10},"waitS":20},{"cmd":"unseen_water_watch","args":{"start":true},"note":"samples every 15 ticks: unseen Sims in a vehicle / boat, in water, stranded"},{"cmd":"patches","args":{"unseenboat":true},"waitS":1},{"cmd":"set_speed","args":{"speed":"ultra"},"waitS":2},{"cmd":"crowd_visit_lot","args":{"lot":"island"},"waitS":150,"note":"leg 1: a real lot trip across the sea, the fix's case, from the spawn spots away from the camera (Go Here is refused by UfPreSim and stays exact)"},{"cmd":"crowd_go","args":{"target":"home"},"waitS":150,"note":"leg 2: back across the water to the active lot"},{"cmd":"crowd_go","args":{"to":"island"},"waitS":150},{"cmd":"crowd_go","args":{"target":"home"},"waitS":150},{"cmd":"sim_visit_lot","args":{"sim":"Linda Scott","lot":"far"},"waitS":90,"note":"houseboat case: out"},{"cmd":"sim_go_home","args":{"sim":"Linda Scott"},"waitS":90,"note":"home to the houseboat, unseenboat_houseboat grows"},{"cmd":"unseen_water_watch","args":{"result":true,"require":true,"min_engaged":3,"stop":true},"note":"FAILS unless >= 3 Sims were at once in a vehicle or in water while unseen and none was stranded"},{"cmd":"remove_sims","args":{},"waitS":5}],"expect":"no crash; unseenboat_shortcuts > 0, unseenboat_houseboat > 0, no stranded Sim, no Sim in the water or left in a boat, every moved Sim goes on with its interaction","cleanup":[{"cmd":"patches","args":{"unseenboat":false}}]},
   {"id":"ip-houseboat-leave-loop","bug":"docs/247 §11.3: Sims starting a route on a houseboat stayed exact: no land colour at the hidden houseboat lot, so rj_unknown, then a boat get-in and a sync boat replan per trip","fix":"ts3fixes unseenboatstart (UnseenBoat.cs, docs/248 §10): unseen townie on a houseboat, docked or at sea, deck or cabin: no boat, wait the boat's real distance, placed at the goal or the goal lot's street side; a moving boat, its driver, the player's boat, an owned boat, a seen Sim, boat or goal stay exact","save":"Baseline-IP-Spring","note":"Residents are sent home first (optional, unseenboat_houseboat may place them), then every townie on a houseboat lot takes the game's own lot trip, all in one tick (stress label). fixesRequire fails a run that only reaches the gate, left_dirty and houseboat_leave {check} fail a boat that kept a Sim. Houseboats moved: read the row's houseboats line.","fixesRequire":"unseenboatstart_shortcuts>=3,unseenboatstart_left_dirty<=0","steps":[{"cmd":"patches","args":{"unseenboat":true,"unseenboatstart":true},"waitS":1},{"cmd":"set_speed","args":{"speed":"ultra"},"waitS":2},{"cmd":"sim_go_home","args":{"sim":"Linda Scott"},"optional":true},{"cmd":"sim_go_home","args":{"sim":"Mylee Arias"},"optional":true},{"cmd":"sim_go_home","args":{"sim":"Ruben Arias"},"optional":true},{"cmd":"sim_go_home","args":{"sim":"Tariq Scott"},"optional":true},{"cmd":"sim_go_home","args":{"sim":"Gabrielle Arias"},"optional":true,"waitS":120},{"cmd":"houseboat_leave","args":{"lot":"island"},"waitS":150,"note":"leg 1: off the boats across the sea"},{"cmd":"sim_go_home","args":{"sim":"Linda Scott"},"optional":true},{"cmd":"sim_go_home","args":{"sim":"Mylee Arias"},"optional":true},{"cmd":"sim_go_home","args":{"sim":"Ruben Arias"},"optional":true},{"cmd":"sim_go_home","args":{"sim":"Tariq Scott"},"optional":true},{"cmd":"sim_go_home","args":{"sim":"Gabrielle Arias"},"optional":true,"waitS":120},{"cmd":"houseboat_leave","args":{"lot":"far"},"waitS":150,"note":"leg 2: another goal, a land trip from a docked boat counts too"},{"cmd":"houseboat_leave","args":{"check":true},"note":"FAILS when a houseboat lot still lists a Sim that stands off it"}],"expect":"no crash, 0 stuck; unseenboatstart_shortcuts >= 3, unseenboatstart_left_dirty 0; houseboats moved none; every moved Sim goes on with its interaction","cleanup":[{"cmd":"patches","args":{"unseenboat":false,"unseenboatstart":false}}]},
   {"id":"gc-streak-guard","bug":"docs/67 §35: GC_alloc_large expands without a collection while a request at or below GC_black_list_spacing finds only black-listed pages; bp-jit-autshadow-r: streak 587 for an 824 KB string, heap 352 -> 2388 MB, g_malloc NULL at 0x00E48B55","fix":"ts3native gcgrow.cpp GwExpand streak guard (0.36.180): at streak 3 the spacing drops to 12 KB and the next try punts; only with [GC] BlackListCapKB. native_set gcstreakat is its switch","save":"Baseline-BP-Spring","area":"memory","note":"UNVERIFIED (selftest only, 2026-11-07): never run. STRESS, not a player flow: gc_streak_force writes the spacing and the black list, because the natural state came in 1 of 233 runs. Steam 1.67 addresses. Assumes new string() takes the GC_alloc_large path of the crash's mono_string_new, without IGNORE_OFF_PAGE [inferred]: if not, the off arm shows no growth. The off arm stops at streak 12 (at most 2 x 12 expansions, about 480 MB at the 32 MB step); gcstreakat 0 would be the real runaway. The state is forced, so a pass shows the guard ends this loop, not that spacing at the cap caused the crash (I-442-1).","steps":[{"cmd":"native_mark","args":{"name":"off"}},{"cmd":"native_set","args":{"gcstreakat":12},"waitS":1,"note":"off arm: guard off, test stop at streak 12"},{"cmd":"gc_streak_force","args":{"rounds":2},"waitS":2},{"cmd":"native_check","args":{"name":"off","require":"gwExpands>=24,gcExpandStreakMax>=10,gcBlackOk>=2"},"waitS":0,"note":"off: the streak climbs and the heap grows"},{"cmd":"native_mark","args":{"name":"on"}},{"cmd":"native_set","args":{"gcstreakat":3},"waitS":1,"note":"on arm: the guard"},{"cmd":"gc_streak_force","args":{"rounds":2},"waitS":2},{"cmd":"native_check","args":{"name":"on","require":"gwExpands>=6,gwExpands<=8,gcExpandStreakMax<=0,gcBlackOk>=2"},"waitS":0,"note":"on: 3 expansions a round, then the punt; the off arm's max stays"}],"watch":["gwExpands","gwKB","gcExpandStreak","gcExpandStreakMax","gcBlackOk"],"expect":"off: gc expand streak test stop x2, heap grows by 24 expansions; on: gc expand streak guard x2, 6 expansions; no crash","cleanup":[{"cmd":"native_set","args":{"gcstreakat":3}}]},
-  {"id":"routefail-gohere-sv","bug":"Player report (test build 0.36.168c-test1): Sims cannot reach the spot, routing seems broken. Smoke of the test build, not a bug repro","fix":"KdExemptSeen: a Sim you can see is not cut off for a long route search; the test build logs every ordered route (gohere:) and kd exempt: lines","save":"Baseline-SV-Spring","note":"UNVERIFIED (static only, 2026-11-07): never run. Selected (active) Sim runs two Go Here orders; far = farthest community lot, pond = the rare-point pond. Correctness smoke only","steps":[{"cmd":"go_here","args":{"to":"far"},"waitS":45,"note":"Go Here to the farthest community lot"},{"cmd":"go_here","args":{"to":"pond"},"waitS":45,"optional":true,"note":"Go Here to the pond (may not exist on this world)"}]}
+  {"id":"routefail-gohere-sv","bug":"Player report (test build 0.36.168c-test1): Sims cannot reach the spot, routing seems broken. Smoke of the test build, not a bug repro","fix":"KdExemptSeen: a Sim you can see is not cut off for a long route search; the test build logs every ordered route (gohere:) and kd exempt: lines","save":"Baseline-SV-Spring","note":"UNVERIFIED (static only, 2026-11-07): never run. Selected (active) Sim runs two Go Here orders; far = farthest community lot, pond = the rare-point pond. Correctness smoke only","steps":[{"cmd":"go_here","args":{"to":"far"},"waitS":45,"note":"Go Here to the farthest community lot"},{"cmd":"go_here","args":{"to":"pond"},"waitS":45,"optional":true,"note":"Go Here to the pond (may not exist on this world)"}]},
+  {
+    "id": "stove-wall-built",
+    "save": "Baseline-BP",
+    "bug": "player report 2026-11-07, v0.2.8 + test1: household Sim cannot reach a stove behind a wall (FailedBecauseNoPathToDestination in 0 ms, uncut, candidates 1/1/0, blocker Object or None), Go Here next to the stove and a plan to the Sim's own spot fail too; a wide path exists. Cause open: static lead = the ImpassableRegion footprint BakingDish_Prepare/CookInOven leave (DynamicRegionBase.Cleanup never calls Remove, docs/84 §7.2)",
+    "fix": "none yet: repro only, no fix until a cause is verified",
+    "expect": "Read the stove-wall: lines of ts3native.log per arm. Both arms ok on every line: not reproduced, N/A. Failed in arm 1 only: ours (see which switch). Failed in arm 0 too: vanilla. region-live may fail, region-gone or after-cook lines failing while before lines are ok = the leaked footprint. bin 1 failing with bin 0 ok = the bin matters. 0 watchdog lines.",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "kinddeadlines": "$on",
+            "unseenfb": "$on",
+            "plandeadline": "$on",
+            "fbjobdeadline": "$on",
+            "replandedupe": "$on",
+            "discourage": "$on",
+            "deferfootprint": "$on",
+            "deferfootprint2": "$on",
+            "destroypark": "$on",
+            "destroyparkdx": "$on",
+            "goalvalidro": "$on",
+            "routetoobjro": "$on",
+            "placementro": "$on",
+            "avoidro": "$on",
+            "steerro": "$on",
+            "obstructedro": "$on",
+            "lotfdro": "$on"
+          },
+          "waitS": 1,
+          "note": "arm: 1 = the player's switches, 0 = vanilla-like (no footprint deferral, no destroy park, no read-only copies, no cuts, no dedupe). Route jobs stay async in both; KdExemptSeen stays on."
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 10,
+          "note": "clean start: build mode and back, the game rebuilds the lot's routing; clears a leaked footprint [inferred, the next 'before' or cook shows it]"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": false
+          },
+          "waitS": 12,
+          "note": "live again"
+        },
+        {
+          "cmd": "stove_wall_probe",
+          "setup": false,
+          "args": {
+            "arm": "$on:1:0",
+            "label": "before",
+            "bin": false
+          },
+          "waitS": 1,
+          "note": "fire: plans only, no bin"
+        },
+        {
+          "cmd": "stove_wall_probe",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "label": "before",
+            "bin": true
+          },
+          "waitS": 1,
+          "note": "same with the bin at the wall end"
+        },
+        {
+          "cmd": "stove_wall_probe",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "label": "region",
+            "bin": false,
+            "region": true
+          },
+          "waitS": 1,
+          "note": "EA ImpassableRegion Actor + stove, then Cleanup: does a footprint survive it"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 10,
+          "note": "after region: build mode and back, the game rebuilds the lot's routing; clears a leaked footprint [inferred, the next 'before' or cook shows it]"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": false
+          },
+          "waitS": 12,
+          "note": "live again"
+        },
+        {
+          "cmd": "stove_wall_cook",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "bin": false
+          },
+          "waitS": 100,
+          "note": "real user-directed bake from the far side, no bin; routefail/gohere lines carry the plans"
+        },
+        {
+          "cmd": "stove_wall_end",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "stove_wall_probe",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "label": "after-cook",
+            "bin": false
+          },
+          "waitS": 1,
+          "note": "plans after the real regions of the bake"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 10,
+          "note": "after bake: build mode and back, the game rebuilds the lot's routing; clears a leaked footprint [inferred, the next 'before' or cook shows it]"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": false
+          },
+          "waitS": 12,
+          "note": "live again"
+        },
+        {
+          "cmd": "stove_wall_cook",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "bin": true
+          },
+          "waitS": 100,
+          "note": "real bake, bin at the wall end"
+        },
+        {
+          "cmd": "stove_wall_end",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "stove_wall_probe",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "label": "after-cook",
+            "bin": true
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 26
+    },
+    "note": "UNVERIFIED, never run. Open layout on the home lot: 4-tile wall tiles [1,1]-[5,1] (the bp-build-levels spot), stove back to the wall, Sim on the other side, bin near the wall end with open ground past it.",
+    "steps": [
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": true
+        },
+        "waitS": 15,
+        "note": "build mode on the home lot"
+      },
+      {
+        "cmd": "build_level",
+        "args": {
+          "level": 0,
+          "aim": [
+            3,
+            3
+          ]
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "tool_select",
+        "args": {
+          "tool": 0,
+          "product": "first"
+        },
+        "waitS": 2,
+        "note": "wall tool"
+      },
+      {
+        "cmd": "tool_drag",
+        "args": {
+          "tiles": true,
+          "points": [
+            [
+              1,
+              1
+            ],
+            [
+              5,
+              1
+            ]
+          ]
+        },
+        "waitS": 5,
+        "note": "the 4-tile wall"
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "stove_wall_setup",
+        "args": {
+          "stove_tile": [
+            3,
+            1
+          ],
+          "face": [
+            3,
+            2
+          ],
+          "fridge_tile": [
+            1,
+            2
+          ],
+          "counter_tile": [
+            2,
+            1
+          ],
+          "sim_tile": [
+            3,
+            0
+          ],
+          "bin_tile": [
+            5,
+            0
+          ],
+          "bin_park_tile": [
+            1,
+            4
+          ]
+        },
+        "waitS": 2,
+        "note": "errors out when the wall did not land between Sim and slot"
+      }
+    ]
+  },
+  {
+    "id": "stove-wall-kitchen",
+    "save": "Baseline-SV-Spring",
+    "bug": "player report 2026-11-07, v0.2.8 + test1: household Sim cannot reach a stove behind a wall (FailedBecauseNoPathToDestination in 0 ms, uncut, candidates 1/1/0, blocker Object or None), Go Here next to the stove and a plan to the Sim's own spot fail too; a wide path exists. Cause open: static lead = the ImpassableRegion footprint BakingDish_Prepare/CookInOven leave (DynamicRegionBase.Cleanup never calls Remove, docs/84 §7.2)",
+    "fix": "none yet: repro only, no fix until a cause is verified",
+    "expect": "Read the stove-wall: lines of ts3native.log per arm. Both arms ok on every line: not reproduced, N/A. Failed in arm 1 only: ours (see which switch). Failed in arm 0 too: vanilla. region-live may fail, region-gone or after-cook lines failing while before lines are ok = the leaked footprint. bin 1 failing with bin 0 ok = the bin matters. 0 watchdog lines.",
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "kinddeadlines": "$on",
+            "unseenfb": "$on",
+            "plandeadline": "$on",
+            "fbjobdeadline": "$on",
+            "replandedupe": "$on",
+            "discourage": "$on",
+            "deferfootprint": "$on",
+            "deferfootprint2": "$on",
+            "destroypark": "$on",
+            "destroyparkdx": "$on",
+            "goalvalidro": "$on",
+            "routetoobjro": "$on",
+            "placementro": "$on",
+            "avoidro": "$on",
+            "steerro": "$on",
+            "obstructedro": "$on",
+            "lotfdro": "$on"
+          },
+          "waitS": 1,
+          "note": "arm: 1 = the player's switches, 0 = vanilla-like (no footprint deferral, no destroy park, no read-only copies, no cuts, no dedupe). Route jobs stay async in both; KdExemptSeen stays on."
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 10,
+          "note": "clean start: build mode and back, the game rebuilds the lot's routing; clears a leaked footprint [inferred, the next 'before' or cook shows it]"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": false
+          },
+          "waitS": 12,
+          "note": "live again"
+        },
+        {
+          "cmd": "stove_wall_probe",
+          "setup": false,
+          "args": {
+            "arm": "$on:1:0",
+            "label": "before",
+            "bin": false
+          },
+          "waitS": 1,
+          "note": "fire: plans only, no bin"
+        },
+        {
+          "cmd": "stove_wall_probe",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "label": "before",
+            "bin": true
+          },
+          "waitS": 1,
+          "note": "same with the bin at the wall end"
+        },
+        {
+          "cmd": "stove_wall_probe",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "label": "region",
+            "bin": false,
+            "region": true
+          },
+          "waitS": 1,
+          "note": "EA ImpassableRegion Actor + stove, then Cleanup: does a footprint survive it"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 10,
+          "note": "after region: build mode and back, the game rebuilds the lot's routing; clears a leaked footprint [inferred, the next 'before' or cook shows it]"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": false
+          },
+          "waitS": 12,
+          "note": "live again"
+        },
+        {
+          "cmd": "stove_wall_cook",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "bin": false
+          },
+          "waitS": 100,
+          "note": "real user-directed bake from the far side, no bin; routefail/gohere lines carry the plans"
+        },
+        {
+          "cmd": "stove_wall_end",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "stove_wall_probe",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "label": "after-cook",
+            "bin": false
+          },
+          "waitS": 1,
+          "note": "plans after the real regions of the bake"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": true
+          },
+          "waitS": 10,
+          "note": "after bake: build mode and back, the game rebuilds the lot's routing; clears a leaked footprint [inferred, the next 'before' or cook shows it]"
+        },
+        {
+          "cmd": "build_mode",
+          "setup": true,
+          "args": {
+            "on": false
+          },
+          "waitS": 12,
+          "note": "live again"
+        },
+        {
+          "cmd": "stove_wall_cook",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "bin": true
+          },
+          "waitS": 100,
+          "note": "real bake, bin at the wall end"
+        },
+        {
+          "cmd": "stove_wall_end",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "stove_wall_probe",
+          "setup": true,
+          "args": {
+            "arm": "$on:1:0",
+            "label": "after-cook",
+            "bin": true
+          },
+          "waitS": 1
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 26
+    },
+    "note": "UNVERIFIED, never run. The home lot's real kitchen, doors and rooms: the Sim spot is the nearest routable point behind a wall from the stove slot, so the way round goes through the real doorway as in the player's video. Errors out when the home lot has no stove and fridge: pick another save with a kitchen.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "stove_wall_setup",
+        "args": {
+          "existing": true
+        },
+        "waitS": 2
+      }
+    ]
+  }
 ]

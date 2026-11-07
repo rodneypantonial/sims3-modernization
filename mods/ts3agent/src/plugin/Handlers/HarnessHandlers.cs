@@ -36,6 +36,7 @@ namespace Ts3Agent
             RegisterLabels();
             RegisterTravel();
             RegisterRouteFreeze();
+            RegisterStoveWall();
             RegisterStory();
             RegisterHouseholds();
             RegisterStartPaths();
