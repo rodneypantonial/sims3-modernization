@@ -120,7 +120,7 @@ namespace Ts3Agent
                 // room for the item fronts: one tile more than the map (house: the margin does that)
                 int pad = Math.Max(l.margin, 1);
                 int[] free = FindFootprint(lot, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad, null);
-                if (free == null) throw new McpException("no free area of " + (b[2] - b[0] + 2 * pad) + "x" + (b[3] - b[1] + 2 * pad) + " tiles on " + lot.Name + ": give origin or use an emptier lot");
+                if (free == null) throw new McpException("no free area of " + (b[2] - b[0] + 2 * pad) + "x" + (b[3] - b[1] + 2 * pad) + " tiles on " + LayLotName(lot) + " (" + sFootprintCensus + "): give origin or use an emptier lot");
                 l.ox = free[0] + pad - b[0];
                 l.oz = free[1] + pad - b[1];
             }
@@ -149,6 +149,7 @@ namespace Ts3Agent
             r["passed"] = false;
             LayPhase(r, "start");
             r["map"] = l.plan.Describe();
+            r["lot"] = LayLotName(lot);
             r["origin"] = new int[] { l.ox, l.oz };
             r["rotation"] = l.rot;
             r["funds_before"] = hh.FamilyFunds;
@@ -177,6 +178,9 @@ namespace Ts3Agent
             });
             return r;
         }
+
+        // empty lots have no name
+        static string LayLotName(Lot lot) { return "lot " + Util.Id(lot.LotId) + " '" + Util.LotName(lot) + "' " + PlotSize(lot); }
 
         static void LayPhase(Dictionary<string, object> r, string phase)
         {
@@ -395,7 +399,7 @@ namespace Ts3Agent
             int bare = 0;
             for (int x = l.hx0; x < l.hx1; x++)
                 for (int z = l.hz0; z < l.hz1; z++)
-                    if (!World.HasSolidFloor(l.lot.LotId, new LotLocation(x, z, (sbyte)l.level, 0))) bare++;
+                    if (l.level == 0 ? !GroundFloorAt(LayAt(l, x + 0.5, z + 0.5)) : !World.HasSolidFloor(l.lot.LotId, new LotLocation(x, z, (sbyte)l.level, 0))) bare++;
             r["floor"] = floor.Product.CatalogName;
             r["floor_tiles_missing"] = bare;
             if (bare > 0) throw new McpException("floor tool: " + bare + " tiles without a floor");
