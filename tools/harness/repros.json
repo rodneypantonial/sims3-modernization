@@ -26805,10 +26805,12 @@
           "setup": false,
           "args": {
             "sim": "active",
-            "to": "ocean"
+            "x": 1671.4,
+            "y": 123.7,
+            "z": 1607
           },
           "waitS": 12,
-          "note": "fire: a failing plan, plan only"
+          "note": "fire: a failing plan, plan only; the Sunset Valley pond-lot centre (SV has no ocean: to=ocean raised 'no ocean point in this world', 2026-11-07)"
         }
       ],
       "arms": [
