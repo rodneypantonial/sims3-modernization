@@ -37,6 +37,11 @@ namespace Ts3Agent
             Dispatcher.Register("stove_wall_probe", StoveWallProbe);
             Dispatcher.Register("stove_wall_cook", StoveWallCook);
             Dispatcher.Register("stove_wall_end", StoveWallEnd);
+            Dispatcher.Register("stove_wall_place", StoveWallPlace);
+            Dispatcher.Register("stove_wall_goto", StoveWallGoto);
+            Dispatcher.Register("stove_wall_camera", StoveWallCamera);
+            Dispatcher.Register("stove_wall_status", StoveWallStatus);
+            Dispatcher.Register("clock_hour", ClockHour);
         }
 
         static Stove sSwStove;
@@ -218,6 +223,78 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             r["recipe"] = pick.GenericName;
             r["queued"] = q;
+            return r;
+        }
+
+        // Player-view helpers for the recorded GIF cases (2026-11-07): the selected household Sim stands on its spot behind the wall, the camera is on it
+        // and the stove, the order is a player's Go Here click (user-directed, the same path as the pie menu), the verdict is a plain sentence.
+        //   stove_wall_place {bin?}: the Sim (selected) on its spot, nothing planned or ordered.
+        //   stove_wall_goto {}: Go Here to the stove's routing slot, queued as the player's click: user-directed, click hit set.
+        //   stove_wall_camera {height?: 9, back?: 7}: the camera above and behind the middle of Sim spot and stove slot, looking down at them.
+        //   stove_wall_status {}: {text}: "reached the stove" / "did not reach the stove, N m away, doing X".
+        //   clock_hour {hour}: advances the sim clock with SimClock.AddOneHour until it is that hour (daylight for a GIF).
+        static object StoveWallPlace(Args a)
+        {
+            RequireLive();
+            Sim s = Util.ActiveSim();
+            s.InteractionQueue.CancelAllInteractions();
+            SwPlace(s, a.Bool("bin", false));
+            Dictionary<string, object> r = Util.Obj();
+            r["at"] = V3(s.Position);
+            return r;
+        }
+
+        static object StoveWallGoto(Args a)
+        {
+            RequireLive();
+            Sim s = Util.ActiveSim();
+            Vector3 pos = sSwStove.GetPositionOfSlot(Slot.RoutingSlot_0);
+            InteractionInstance ii = Terrain.GoHere.GetSingleton(s, pos).CreateInstance(Terrain.Singleton, s,
+                new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
+            Terrain.GoHere gh = ii as Terrain.GoHere;
+            if (gh != null) gh.SetDestination(pos, false);
+            SetClickHit(ii, pos);
+            if (!s.InteractionQueue.Add(ii)) throw new McpException("could not queue Go Here");
+            Dictionary<string, object> r = Util.Obj();
+            r["to"] = V3(pos);
+            return r;
+        }
+
+        static object StoveWallCamera(Args a)
+        {
+            RequireLive();
+            Vector3 slot = sSwStove.GetPositionOfSlot(Slot.RoutingSlot_0);
+            Vector3 mid = (slot + sSwSpot) * 0.5f + new Vector3(0f, 1f, 0f);
+            float h = (float)a.Double("height", 9), back = (float)a.Double("back", 7);
+            CameraController.SetPositionAndTarget(new Vector3(mid.x + back * 0.5f, mid.y + h, mid.z - back * 0.85f), mid);
+            Dictionary<string, object> r = Util.Obj();
+            r["target"] = V3(mid);
+            return r;
+        }
+
+        static object StoveWallStatus(Args a)
+        {
+            RequireLive();
+            Sim s = Util.ActiveSim();
+            Vector3 slot = sSwStove.GetPositionOfSlot(Slot.RoutingSlot_0);
+            float d = (s.Position - slot).Length();
+            InteractionInstance cur = s.CurrentInteraction;
+            string doing = cur != null ? cur.GetType().Name : "nothing";
+            Dictionary<string, object> r = Util.Obj();
+            r["text"] = d <= 1.8f ? "Sim reached the stove (" + Math.Round(d, 1) + " m from it)" : "Sim did NOT reach the stove: " + Math.Round(d, 1) + " m away, doing " + doing;
+            r["distance"] = Math.Round(d, 2);
+            r["reached"] = d <= 1.8f;
+            return r;
+        }
+
+        static object ClockHour(Args a)
+        {
+            RequireLive();
+            int want = (int)a.Long("hour", 12), n = 0;
+            while (SimClock.Hours24 != want && n++ < 24) SimClock.AddOneHour();
+            Dictionary<string, object> r = Util.Obj();
+            r["hour"] = SimClock.Hours24;
+            r["steps"] = n;
             return r;
         }
 

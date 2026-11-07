@@ -209,3 +209,8 @@ stove_wall_probe,StoveWallHandlers,Live,none (the Sim is put on its spot; plans 
 stove_wall_cook,StoveWallHandlers,Live,the stove Have/Bake menu entry for a user-directed Sim (Sim put on its spot first),cheat,after stove_wall_setup,handler,live
 stove_wall_end,StoveWallHandlers,Live,none (reads where the bake got to),harness,after stove_wall_cook,handler,live
 footprint_nudge,ControlHandlers,Live,none (an object of the lot moves 2 cm and back; a world write for repros),cheat,active Sim on a lot with objects,handler,live
+stove_wall_place,StoveWallHandlers,Live,none (the selected Sim is put on its spot),cheat,after stove_wall_setup,handler,live
+stove_wall_goto,StoveWallHandlers,Live,Go Here click on the floor in front of the stove,natural,selected household Sim; user-directed,handler + R-HH-4,live
+stove_wall_camera,StoveWallHandlers,Live,moving the camera onto the Sim and the stove,natural,after stove_wall_setup,handler + R-MODE-6,live
+stove_wall_status,StoveWallHandlers,Live,none (reads the Sim distance to the stove),harness,after stove_wall_setup,handler,live
+clock_hour,StoveWallHandlers,Live,none (the sim clock is advanced to an hour for a daylight GIF),cheat,live mode,handler,live

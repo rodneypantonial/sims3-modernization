@@ -149,3 +149,4 @@ ip-foreign-replan-loop,stress,route_replan
 ip-locktaker-loop,stress,route_replan spawn_sims crowd_go place_objects remove_objects
 ip-goal-ring-loop,stress,spawn_sims crowd_go
 routefail-gohere-sv,natural,
+stove-wall-player-view,cheat,place_sim

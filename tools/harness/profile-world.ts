@@ -89,6 +89,7 @@ import { mayBeStuck } from './stuck-rule.ts';
 import { clockStep, watchGame } from './game-alive.ts';
 import { startMachineLoad, summarize } from './machine-load.ts';
 import { BIN, GAME_EXE } from './game-exe.ts';
+import { startRecorder } from './repro-gif.ts';
 
 const { values } = parseArgs({ options: { svcsplit: { type: 'boolean' }, tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, fixedwork: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'quit-jobs': { type: 'boolean' }, 'no-env-guard': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'frame-lead': { type: 'string' }, 'hitch-tasks': { type: 'string' }, 'since-load': { type: 'string' }, 'frames-shared': { type: 'string' }, 'loop-rule': { type: 'string' }, story: { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
@@ -501,9 +502,48 @@ const reproFail = async (why: string) => {
 };
 // the note goes into the log line: worst-hitches.ts labels the step's window by its arm ("fire off #3" -> reflect_call off)
 const nativeMarks = new Map<string, any>(); // native_mark / native_check windows (fixes-require.ts nativeWindowStep)
+// Repro GIF windows (docs: ts3-repro-gif skill; Rodney 2026-11-07: record only the action, a frame a second, a plain label):
+//   gif_begin {name, label, everySec? = 1}   starts frames through the probe's screenshot command (no window focus)
+//   gif_label {name, label}                  changes the label of the following frames
+//   gif_end {name, status?: <agent cmd answering {text}>, tailS? = 5}   the status sentence joins the label for tailS more seconds, then the GIF is stitched
+// the GIF lands at <profile tag>-<name>.gif (probe-out/profile/); fail-soft like recordGif
+const gifWins = new Map<string, { rec: ReturnType<typeof startRecorder>; label: string }>();
+const gifCount = new Map<string, number>();  // one file per window: <tag>-<name>-<n>.gif
+// '{arm}' in a label: the loop arm of the step note ("... on #3": the player's switches, off: vanilla-like)
+const gifArm = (note: unknown) => { const m = /(?:^| )(on|off) #d+$/.exec(String(note ?? '')); return m ? (m[1] === 'on' ? 'player switches' : 'vanilla-like') : ''; };
+const gifStep = async (s: any): Promise<{ ok: boolean; result?: unknown; error?: string }> => {
+  const name = String(s.args?.name ?? 'repro');
+  if (s.cmd === 'gif_begin') {
+    if (gifWins.has(name)) return { ok: false, error: `gif window ${name} is already open` };
+    const rec = startRecorder({ dir: `${pre}-gif-${name}-frames`, cfg: { everySec: Number(s.args?.everySec ?? 1), label: '^LABEL:(.*)$' }, log: m => console.log(`${stamp()} gif ${name}: ${m}`), shot: async () => {
+      const r = await get(`agent?${new URLSearchParams({ cmd: 'screenshot', args: JSON.stringify({ name }) })}`, 30000);
+      const f = r?.result?.file as string | undefined; // relative to the probe's checkout (a worktree run may use the main one)
+      return f ? { file: [join(ROOT, f), join(ROOT, '..', '..', '..', f)].find(existsSync) } : { err: r?.error ?? 'no reply' };
+    } });
+    const label = String(s.args?.label ?? name).replace('{arm}', gifArm(s.note));
+    rec.feed(`LABEL:${label}`);
+    gifWins.set(name, { rec, label });
+    return { ok: true, result: { gif: 'recording', name } };
+  }
+  const w = gifWins.get(name);
+  if (!w) return { ok: false, error: `no open gif window ${name}` };
+  if (s.cmd === 'gif_label') { w.label = String(s.args?.label ?? w.label).replace('{arm}', gifArm(s.note)); w.rec.feed(`LABEL:${w.label}`); return { ok: true, result: { label: w.label } }; }
+  let status = '';
+  if (s.args?.status) { const r = await ag(String(s.args.status), {}); status = String(r?.result?.text ?? r?.error ?? ''); }
+  if (status) w.rec.feed(`LABEL:${w.label} -> ${status}`);
+  await sleep(Number(s.args?.tailS ?? 5) * 1000);
+  gifWins.delete(name);
+  const n = (gifCount.get(name) ?? 0) + 1;
+  gifCount.set(name, n);
+  const out = `${pre}-${name}-${n}.gif`;
+  const line = await w.rec.finish(out);
+  console.log(`${stamp()} gif ${name}: ${line}`);
+  return { ok: true, result: { gif: out, status, line } };
+};
 const reproStep = async (s: any) => {
   const call = () => s.cmd === 'native_set' ? nativeSet(s.args)
     : s.cmd === 'native_mark' || s.cmd === 'native_check' ? nativeWindowStep(s, () => get('native'), nativeMarks)
+    : s.cmd === 'gif_begin' || s.cmd === 'gif_label' || s.cmd === 'gif_end' ? gifStep(s)
     : ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : undefined);
   if (s.pausesClock !== undefined) pauseDeclared = !!s.pausesClock; // the step pauses the clock on purpose until a later step says false
   let r = await call();
