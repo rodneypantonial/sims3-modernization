@@ -12,6 +12,8 @@ Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (
 
 **Oven path repro, `stove-oven-layout` (2026-11-07; docs/200 §13, built, not run).** `stove-wall-layout` r5 passed on a pot recipe; the player fails on `BakingDish_Prepare` and `BakingDish_CookInOven`. Corner stove, a baked recipe, take-out orders from 1 m and past the wall, region-live plans from outside, both arms. Arm 0 fails too = vanilla bug; arm 1 only = ours. `routefail:` lines now name the blocker (next tester build).
 
+**Lost footprint removals, `bugfix/fp2-lost-removal` (2026-11-07; docs/89 §16, §17, built and self-tested, NOT RUN).** Result 16 forever was ours: our deferral lost EA's event `0xA` removal. `[Discourage] LostRemovalFix=1` fixes it. `GhostSweep` census at load stays count only until `footprint-ghost-save` and `footprint-ghost-census` prove its signature. Next: `tools/harness/queues/footprint-ghost.json`.
+
 **Leftover repro, `stove-oven-cancel` (2026-11-07; docs/200 §13, built, not run).** Players: stove and fridge slots fail "eventually", 1/1/0, blocker None. `stove-oven-layout` passed: the real oven step raises a region that fails every plan to the slot while it lives. This job cuts owners short per stage and action, adds fridge snacks with Sims crossing, and counts what stays per cell and per arm. No fix until a cause is verified.
 
 **Repeat repro, `stove-wall-repeat` (2026-11-07; docs/200 §13, built, not run).** Log b02e08a4 fails on the third bake of a session. 50 full bakes with real orders on a long kitchen run, then 50 mix orders, stop at the first failure and keep the world. About 1.5 h if nothing fails. On a failure run `stove-wall-repeat-off` for ours or EA, no bisect.
