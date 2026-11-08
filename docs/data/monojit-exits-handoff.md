@@ -435,3 +435,96 @@ Next:
 - **B5 port: newobj.vt to game after A5 lands** (`native/ts3native/monojit.cpp`, `[MonoJit] NewVt`, the JitLazyMatC newobj fields,
   `ObjectGuid..ctor` in the built-in list; same files as A5, so after it).
 - jit-bench on a quiet machine (A4 open item) can include a newobj.vt case.
+
+## C: remaining call exits plan (2026-11-08, planning only, no compiler code) [measured from existing host logs unless marked]
+
+Sources (no new runs; no monohost run was needed, `probe-out/queue/job-running` names a bp-castrim smoke, not a jit-batch):
+`probe-out/jx/m-count-ce1.log` (worktree `monojit-exits`, merged base) and `probe-out/jx/b2b-count-ce1.log` (worktree
+`monojit-exits-b2b`, adds `jitnew`), `tools/jit-hot.ts --count`, census CSV `docs/data/results/2026-11-08-jit-exit-census-merged-ce1.csv`,
+callee lists from `game-copy/analysis/callgraph/index.json` (callee set per method; the log does not print the callee, and the
+bail word does not say which IL site it is, so site-to-callee pairs below are [inferred] from op kind and callee kind).
+Bail row format: `jitbail <caller> <mint word> <EA call | EB callvirt | EC class-guarded callvirt | ED con.callvirt | F4 newobj> <lazy|normal> <direct|guard> <reason>=<n>`.
+Branches `feature/monojit-exits-b2` / `-b2b` (not on master) hold the B2 measurement ("B2 measured first, not built": vt-arg and
+vt-return calls hold back 0.0 ms/s) and the "B2b-measure" jitnew section, plus an uncommitted newobj.vt edit in `EmitLazyCall`
+(worktree `monojit-exits-b2b`, `nvt`, 54 lines). This plan assumes that edit is piece C1.
+
+### What the data says
+
+- **Two numbers per row.** "Held back" (census, 40.8 ms/s) is the whole sampled self time of each method that exits. The model's
+  "behind the exit" (CSV `est_ms_s_behind`) is what compiling the exit can plausibly save: summed over all non-ret, non-cold rows it
+  is **8.6 ms/s** (call 3.3, callvirt 3.2, newobj 0.8, con.boxcallvirt 0.4, box 0.4, ldelema 0.15, newarr 0.12, con.callvirt 0.09,
+  unbox 0.06). The honest ceiling for all of C is about 8.6 ms/s, not 40.8 [model, static]. Pieces below quote both.
+- **Seven of the eight call methods never ran in the host.** GetComponent, InteractionObjectPair.Equals, GetObject,
+  ElapsedTimeInMinutes, get_Parent, get_ObjectId, GetActorsOfType are absent from the log's `jitcalls`; their bail rows come from
+  the accessor fixtures (counts 1 to 35) and their ms/s is "static basis" (e.g. "18 of 111 positions"). Only Array.Copy has real traffic
+  (54196 calls). So their reasons are shape, not frequency; a game count run (C0) is the only way to get real exits per site.
+- **Whole-run bail traffic by reason** (b2b-count-ce1.log, sum of all sites): `no lazy body` over 99% (EA lazy direct 611219, EC normal
+  direct 72951, EA normal direct 54800, ED lazy guard 27475); `depth slot` 1437; `cache class` 442; `null this` 1; `boxed vt` 16.
+  Biggest single sites: ValueType.DefaultEquals w16 (call to the InternalEquals icall) 585503 + 803; Array.Copy w80 28065 and w44
+  25166 + 1347 (FastCopy icall); IEquatableOfTEqualityComparer`1.GetHashCode w4 18007 / Equals w17 9403 (ED guard). The `JitInl` /
+  `JitOut` rows (about 24100 each) are corpus fixtures, ignore.
+
+### Per method and site
+
+| Method (held back / model behind, ms/s) | Site (word, op) and exact bail | Callee | What compiling takes | Risk |
+|---|---|---|---|---|
+| GameObject.GetComponent 4.5 / 0.98 | w7 EA normal direct `depth slot`=1 | `Type.GetTypeFromHandle` (has a lazy body, `jitlazy chain`) | Nothing: A3 decided depth slot is a host artifact (1559 of 15.8 M lazy calls). Recheck in game (C0). | none |
+| | w35 EC normal guard `cache class`=2, `no lazy body`=1 [inferred: the virtual callee] | `ObjectComponent.get_BaseType` (virt, one override per component class); also List`1.get_Item / get_Count (cv, have bodies once the List<ObjectComponent> instance runs) | Compile the overrides (trivial `typeof` getters) so each class has a lazy body: list addition only (C2). A site that sees several component classes thrashes EA's one-class cache: second-level guard (C6) only if C0 shows `cache class` above 1% of the site. | low (C2), medium (C6) |
+| InteractionObjectPair.Equals 3.7 / 0.35 (+1.06 ret) | w17 EC normal guard `null this`=1 | `get_Target` / `get_InteractionDefinition` (cv), `Object.Equals` (virt) | `null this` is the exact exit (EA throws NRE): a fixture hit, never compile it. The rest is `ret` frame teardown, counted outside held back. Nothing to build. | none |
+| Array.Copy 3.1 / 0.14 (run basis, 54196 calls, 1.0 exit per call) | w80 EA normal direct `no lazy body`=28065; w44 EA lazy direct `no lazy body`=25166 (+1347 normal) [two overloads share the name; w80 is the 5-arg Copy calling FastCopy, w44 the same call seen inside a lazy chain or the 3-arg Copy] | `Array.FastCopy` (icall, returns bool) and, for w44, `Array.Copy` (5-arg) | FastCopy is an icall that does not allocate but writes element memory: a pure icall (like GetLength, `JitPureIcall`) only for same-element-type non-reference arrays, with null, bounds and type checks exiting first; reference arrays need `e.satb` per copied range (SATB rule), so they exit. The 5-arg Copy then gets its own lazy body. | medium (barrier, type-compat exactness) |
+| GameObject.GetObject 3.0 / 1.06 | w12 EA normal direct `depth slot`=1 | `ObjectGuid.op_Inequality` or `Simulator.GetProxy` | depth slot: no action (as above). | none |
+| | w24 EA normal direct `no lazy body`=2 | `Simulator.GetProxy` (engine icall bound through ScriptCore) and `ScriptProxy.get_Target` (ifaceN) | GetProxy is an engine native (allocates / re-enters the engine): the exit stays. Compile `get_Target` only; low value because the exit stays at GetProxy. | low value |
+| SimClock.ElapsedTimeInMinutes 2.7 / 0.78 | w3 EA normal direct `no lazy body`=35 | `SimClock.ElapsedTime(float&)` (static, not in the compile list) | Add `ElapsedTime` to the compile list; the x87-exact float templates exist (census "L: x87-exact float (B2)"). List addition plus an accessor corpus case. | low |
+| GameObject.get_Parent 2.2 / 1.76 | w1 call, 2 mats in a lazy chain (`jitmat 2 call 1`), no bail row | `ScriptObject.get_ObjectId` (ret.vt, ObjectGuid), `Slots.GetParentId` (engine native, vt return), `GameObject.GetObject` | get_ObjectId into the compile list (C2); GetParentId stays an engine call (exit). The B2 measurement says vt returns are not the blocker (ret.vt mats 501 of 691778). | low |
+| ScriptObject.get_ObjectId 1.7 / 1.04 | w16 EC normal guard `no lazy body`=2 | `ScriptObject.get_Proxy` (call), then `ScriptProxy.get_ObjectId` (ifaceN, 4 implementers: ScriptProxy, PrepareTask, StateMachine, AutoSave) | Compile `ScriptProxy.get_ObjectId` and `get_Proxy` (C2). Polymorphic only in theory: in game the receiver is almost always ScriptProxy [inferred]. | low |
+| Members.GetActorsOfType 1.3 / 0.26 | w5 EA, w37 EC, w69 EB, all normal direct `no lazy body` (5, 7, 5) | `GetPrunedSimDescriptionList`, `List<SimDescription>` GetEnumerator / get_Current / MoveNext / Add / `.ctor`, `SimDescription.HasSameCASAGSFlags` / `get_CreatedSim` | In the host the `List<SimDescription>` instances never ran, so no lazy body exists: host artifact [inferred]. In game the generic bodies exist. Left over: `GetPrunedSimDescriptionList` (big, not hot) and the ref `List..ctor` newobj (allocation, C4). Nothing separate to build; re-measure after C1 and C0. | none |
+| Array.Resize (newarr) 4.8 / 0.12 (+ ret 0.23) | calls at w20 / w51 `depth slot` (1 to 19 per instance); newarr itself exits (`M: allocation helper`, 0.5 exits per call) | `Array.Copy` (5-arg), `Math.Min` | newarr needs the allocator call (C4). The depth slot bails are the A3 artifact. | high (GC) |
+| box / con.boxcallvirt 2.8 (DefaultComparer.Equals) / 0.88 | w13 / w25 `box` exits (324 + 798 mats); ED guard w17 `boxed vt`=16 | `box` allocates; `Object.Equals` callee | C4 (allocation), then C5 (ED boxed receiver). | high |
+| con.callvirt 2.0 (IEquatableOfTEqualityComparer`1) / 0.09 | ED lazy guard `no lazy body`: GetHashCode w4 18007, Equals w17 9403; EB w6 165, w25 268 | `T.GetHashCode` / `T.Equals` of the closed generic T | T-specific callees without lazy bodies (host instances). C0 names the real key types in game; then list additions (C2). | low |
+| newobj 9.0 (Enumerator.get_Current 5.5, List.GetEnumerator 2.3, Slots.GetParentId 1.2) / 0.83 | F4 exits; all three build value types (KeyValuePair, List`1.Enumerator, ObjectGuid) [verified, jitnew] | the struct ctors (must be in the compile list) | C1: `newobj.vt`, the `nvt` path in `EmitLazyCall` ("What a native newobj.vt needs" in the B2b section). | medium (vt cursor, high dword of the record) |
+| unbox 0.5 / 0.06 | `Int32.Equals` class check with cache | none | skip (under the 1 ms/s bar) | - |
+
+### Build pieces
+
+| Piece | What | Touches | Sequential / parallel-safe | Model | Est. wall | Gain: held back / model | Risk |
+|---|---|---|---|---|---|---|---|
+| C0 | Game count run with `CallExit=1 VtOps=1` on BP/IP/SV: real exits per site and callees (the 7 host-silent methods; cache class vs no lazy body in game). Needs the A5 port (`feature/monojit-a5`, ts3native 0.36.200, not on master) with count output; schedule from 18:00 PHT, not during a timing job. | queue json, `tools/jit-hot.ts --count` | parallel-safe (a game job, no edits) | Sonnet | 10 min agent + 3 x 15 min game | decides C2 and C6 scope | low |
+| C1 | Finish `newobj.vt`: take the uncommitted `nvt` edit from worktree `monojit-exits-b2b`; corpus cases (KeyValuePair / Enumerator / ObjectGuid ctors, null class, class-init exit); gates (corpus verify, replay, census). | `EmitLazyCall` (nvt branch), `tools/jit-corpus.ts` | sequential: owns `EmitLazyCall`; C5 and C6 wait for it | Opus (cursor, high-dword semantics) | 45-75 min | 9.0 / 0.83 | medium |
+| C2 | Compile-list additions only: `SimClock.ElapsedTime`, `ObjectComponent.get_BaseType` overrides, `ScriptObject.get_Proxy`, `ScriptProxy.get_ObjectId`, `get_Target`, the struct ctors C1 needs, T-specific comparer targets C0 names; regenerate `monojit-list.h` with `tools/jit-hot.ts --emit-native`; one accessor corpus case each. | `docs/data/compile-candidates.csv`, `kJitList` in `native/monohost/monohost-jit.cpp`, `tools/jit-corpus.ts` accessors | parallel-safe (no emitter function); append-only merge in jit-corpus.ts with C1 | Sonnet | 30-45 min | GetComponent 4.5, ElapsedTime 2.7, get_Parent 2.2, get_ObjectId 1.7 / about 3.0 | low |
+| C3 | Pure icall for `Array.FastCopy` (non-reference same-element arrays; null, bounds, type mismatch exit first; reference arrays exit), then 5-arg Copy gets its own lazy body. | `JitPureIcall` / `EmitPureIcall` (GetLength sibling), corpus `EXIT_CASES` | parallel-safe with C1 (other function); sequential with C4 if C4 reuses `EmitPureIcall` | Opus (barrier and type-compat exactness) | 60-90 min | 3.1 / 0.14 | medium |
+| C4 | Allocation helper for `newarr`, `box`, ref-class `newobj`: call EA's allocator from compiled code with frame state flushed, exits before any change. Hard part: GC reentrancy and the SATB / frame-reader rules with a lazy frame pending. | `EmitExit` allocation path, `EmitLazyCall` (shares vt cursor and mat code with C1) | sequential after C1 | Opus | 2-4 h (design first) | newarr 4.8 + box 2.8 / about 0.6 | high |
+| C5 | `con.callvirt` / `con.boxcallvirt`: unbox the boxed receiver for `ED` guards (today the `boxed vt` bail stays for ED), after C4 lets `box` compile. | `EmitLazyCall` guard block (the `op == 0xED` lines) | sequential after C1 and C4 | Opus | 45-60 min | 2.0 + 2.8 / 0.5 | medium |
+| C6 | Second-level guard for polymorphic `cache class` sites (small per-site class table beside EA's one-class cache). Build only if C0 shows `cache class` above 1% of a hot site; in the host it is 442 bails. | `EmitLazyCall` guard block, `JitGuardFill` | sequential after C1 | Opus | 60-90 min | unknown until C0 (GetComponent w35 is the candidate) | medium |
+| C7 | Study `ValueType.DefaultEquals` -> `InternalEquals` (585503 mats, 94% of all mats; Enum.Equals 9.8 ms/s is mostly `ret` frame teardown, not counted as held back): does the icall allocate, can it be a pure icall, or can the call stay in the lazy body without a mat? Measure first, build only if mat cost is real. | read-only; a build touches `JitPureIcall` | parallel-safe (study); a build is sequential with C3 | Sonnet (study), Opus (build) | 20-30 min study | 0 listed ms/s, mat cost unknown | medium |
+| C8 | Gates and port: host gates (corpus, replay, census, bench) after each build piece; game port of CallExit / VtOps / newobj.vt in `native/ts3native/monojit.cpp` (the A5 / B5 files), queue `jit-exits`. | runs; `monojit.cpp`, `monojit-test.h`, `docs/data/builds.json` | sequential, last | Sonnet (gates), Opus (port review) | 30 min gates per piece, 1-2 h port | - | medium |
+
+Order: C0 (measurement, in parallel) + C1 + C2 + C3 + C7 study in parallel (C1 owns `EmitLazyCall`, C2 is data, C3 is `EmitPureIcall`);
+then C5 / C6 on top of C1 if C0 supports them; C4 last and only if C0 or the census says allocation exits still matter (model ceiling
+about 0.6 ms/s). Expected after C1-C3 is about 4 ms/s of the 8.6 model ceiling; C4-C6 add about 1.2 at higher risk. No build or host
+bench while a timing job runs; builds wait for the slot after the timing that starts about 18:00 PHT.
+
+### C2 status (2026-11-08, branch `feature/monojit-c2`, not merged) [measured, host]
+
+Data only; no emitter edit. Added callees (lazy bodies): `SimClock.ElapsedTime` (3 overloads), `ScriptObject.get_Proxy`,
+`ScriptProxy.get_ObjectId`, `ObjectGuid..ctor`, and the 37 `ObjectComponent.get_BaseType` overrides in Sims3GameplaySystems
+(one name per class; the abstract base has no body; `get_Target` left out, low value). Struct ctors: `KeyValuePair`2..ctor` and
+`Enumerator..ctor` were already in the host list; they are new in the game list (the `Enumerator..ctor` row widens to every
+nested Enumerator ctor of the five assemblies, as `Enumerator.MoveNext` does).
+- Host: `kJitList` (`monohost-jit.cpp`), plus capacity only: `g_jitNames` 128 to 256, `g_jitListBuf` 4096 to 8192 (the corpus
+  `MONOHOST_JITLIST` was at 107 names). `tools/jit-corpus.ts` `C2_LIST` (`FxCompA/B/C.get_BaseType`, `FxProxy.get_ObjectId`) lists the fixture
+  stand-ins, so the GetComponent / get_ObjectId accessor cases run through lazy callees; no new fixture code.
+- Game list (not built, left for the next port): `LAZY_ROWS` in `tools/jit-hot.ts`, 42 new compile rows appended to
+  `docs/data/jit-hot.csv` (host-count columns blank), `native/ts3native/monojit-list.h` regenerated with
+  `node tools/jit-hot.ts --emit-native game-copy/assemblies` (58 to 125 bodies; the baseline regenerated byte-identical first).
+- Corpus verify (CallExit=1 VtOps=1 lazy on, INLINE=2 WIDE=1): 246 cases, 0 differ, 0 unstable, per-call ok 42987 to 58584, MISMATCH 0.
+- Replay `jit-replay-all.txt --mode verify --lazy` (flags as above, list = replay methods + the new names): 5468 inputs, 5282 ran,
+  0 differ, 0 unstable, 186 skipped, 0 faulted, ok 1413749, MISMATCH 0 (identical to before: no captured input reaches the new
+  names, so the replay proves no regression only). No host rebuild fault this time.
+- Census at 1.0 ms/s (`tools/jit-hot.ts --count`, CSVs `2026-11-08-jit-exit-census-c2-{base,after}.csv`): held back 40.8 ms/s in
+  14 methods to **36.3 in 12** (call 12.3 to 9.5, callvirt 10.9 to 9.2). The exit census model (`jit-exit-census.ts`) is unchanged
+  (static, same sampled methods).
+- Bail diff (count log): gone GetComponent w35 `no lazy body`, ScriptObject.get_ObjectId w16 `no lazy body`; DefaultComparer
+  w17 48 to 43. Moved: ElapsedTimeInMinutes w3 `no lazy body`=35 now sits in `SimClock.ElapsedTime` (lazy w2, normal w6, 35 each):
+  its callees `get_CurrentTicks` and `ConvertFromTicks` (static, float math) have no lazy body; next data row if wanted. Host-artifact
+  `depth slot`: Math.Min w6 830 to 890, fixture `FxCompA.get_BaseType` 3 (A3 artifact, as before); GetTypeFromHandle w8 +2. No new reason class.
+- `node tools/selftest-all.ts`: 217 PASS, 0 FAIL.
