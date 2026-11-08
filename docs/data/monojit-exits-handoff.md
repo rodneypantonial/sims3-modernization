@@ -18,7 +18,7 @@ each, not run). Measured statically only (docs/207 census model, `tools/jit-hot.
 |---|---|---|
 | A call exits | `MONOHOST_JITCALLEXIT=1` / `[MonoJit] CallExit=1` (game key not added yet) | host code in, corpus green, census gain measured, more work below |
 | A1-A3 | branch `feature/monojit-exits-a` (on top of d572517d) | done, host only; see "A1-A3 results" below |
-| B vt opcodes | `MONOHOST_JITVTOPS=1` / `[MonoJit] VtOps=1` (game key not added yet) | B1 + B3 host code in (branch `feature/monojit-exits-b1`), corpus + replay green; B2, B4 bench rerun, B5 open |
+| B vt opcodes | `MONOHOST_JITVTOPS=1` / `[MonoJit] VtOps=1` (game key not added yet) | B1 + B3 host code in (branch `feature/monojit-exits-b1`), corpus + replay green; B2 measured 0.0 ms/s held back, not built (see B2 below; newobj.vt 9.0 ms/s is the next candidate); B4 bench rerun, B5 open |
 | A4 (merged base) | branch `feature/monojit-exits` = master + `-a` + `-b1` | corpus, replay, census done; jit-bench timing still open (quiet machine); next B2 on this base |
 
 ### A4 / merged base (2026-11-08, branch `feature/monojit-exits`) [measured, host]
@@ -60,6 +60,32 @@ each, not run). Measured statically only (docs/207 census model, `tools/jit-hot.
   (A1 bench cases 29/30 `JitLzAlloc` / `JitLzAllocPlain` and the B1 VtOps 0/1 pair).
 - Next: B2 (vt call args / returns in `EmitLazyCall`, lazy ret.vt) on this merged base. A5 game port must also fix the
   identical `4 + B_LVL` push in `native/ts3native/monojit.cpp` (~line 573) to `8 + B_LVL`.
+
+### B2 measured first, not built (2026-11-08, branch `feature/monojit-exits-b2` from 870655d8) [measured, host]
+
+Brief: measure the vt-arg / vt-return call share first; under ~1 ms/s held back, stop and report. Source: the merged base's
+count run `probe-out/jx/m-count-ce1.log` (worktree `monojit-exits`; CallExit=1, VtOps=1, LAZY=1 INLINE=2 WIDE=1), no new runs.
+
+- Held back by vt-arg / vt-return calls (`tools/jit-hot.ts --count`, threshold 1.0, CallExit=1): **0.0 ms/s of 40.8**. The 8
+  held-back call / callvirt methods (GetComponent 4.5, InteractionObjectPair.Equals 3.7, Array.Copy 3.1, GetObject 3.0,
+  SimClock.ElapsedTimeInMinutes 2.7, get_Parent 2.2, get_ObjectId 1.7, GetActorsOfType 1.3) bail at `no lazy body` (callee not
+  compiled; Array.Copy = FastCopy icall), `cache class`, `null this`, `depth slot`: none is a vt-signature reason. `boxed vt`
+  bails: 16 in the whole run.
+- vt args need no work: they are pointers into the caller's vt area, passed as any stackval, and the return-slot word is
+  already the caller's vt cursor (EmitLazyCall commit) with `vtresult` compiled since C1.
+- Lazy ret.vt (EmitLazyRetVt): with CallExit=1 a ret.vt in a lazy body already keeps the body lazy and mats at the ret.
+  ret.vt mats in the run: **501 of 691778 mats (0.07%)**, 16.0 M lazy calls; 441 are corpus fixtures (JitKI.Def 160, JitKB.Get
+  120, JitKB.At 81, JitKT.MkBig 80), the only real callee is List`1.get_Item 60 (of 72370 calls). Normal-body ret.vt exits
+  (29927) are frame ends of bodies entered from the interpreter, which a lazy ret.vt does not change. Only CallExit=0 would
+  gain (ret.vt blocks lazyOk there: 789 vs 1031 lazy bodies, not all vt), and CallExit=0 is not the target mode.
+- Census CSV model (`est_ms_s_behind`, merged CE=1): ret.vt 1.98 ms/s in 8 rows, but 1.21 of it is static basis (get_ObjectId,
+  Slots.GetParentId, Corners.get_Item: host-only receivers) and the run-basis rows are the normal-body ends above.
+- Decision: B2 as specified not built (gain below the ~1 ms/s bar). No code, corpus or JitCorpus.cs change on this branch.
+- Where vt time really sits: **newobj of a value type**, held back newobj 9.0 ms/s in 3 methods (Enumerator.get_Current 5.5,
+  0.5 exits per execution; List`1.GetEnumerator 2.3, 1.0; Slots.GetParentId 1.2, 1.1). That these newobj sites construct
+  structs (KeyValuePair, List`1.Enumerator, ObjectGuid) is [inferred: Mono 2.x class library source, not checked in the mint
+  code]; confirm with a per-site class print in count mode before building. EA path: newobj 0xE561F9 sets [rec+0x20] = vt
+  cursor and runs the call block 0xE56287 (see B design). Candidate next piece "B2b: newobj.vt", not started.
 
 ### B1 / B3 (2026-11-08, branch `feature/monojit-exits-b1` from d572517d) [measured, host]
 
