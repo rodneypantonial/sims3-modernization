@@ -55556,7 +55556,7 @@
     "bug": "none (docs/222 §11, gate2): Sims arriving on the active lot, in view",
     "fix": "ts3fixes autunseen: Sims turn seen on the way in and leave the direct path",
     "save": "Baseline-BP-Spring",
-    "note": "STRESS (labelled): 8 spawned Sims sent back onto the active lot three times stand in for guests arriving. World-neutral. Camera set onto the home lot first: gate2 11-07 left it where the save had it, ~920 m from the BP goal, so no crowd Sim was watched. Each round also queues the game's lot visit: on BP 11-07 no spawned Sim ever showed Go Here in activity.jsonl and none reached the lot (cause not found), IP walked. Watch 180 s: IP crowd came into view 35-81 s into 90. Starving rule off (starveMotive -101): Sims kept on a foreign lot run high LOD with real decay and no bed of their own, each Go Here pulls them back; docs/222 V5 is V1-V3, min_need and activity.jsonl show the needs. Queue gu2-arrive-rerun compares autunseen on and off.",
+    "note": "STRESS (labelled): 8 spawned Sims sent back onto the active lot three times stand in for guests arriving. World-neutral. Camera set onto the home lot first: gate2 11-07 left it where the save had it, ~920 m from the BP goal, so no crowd Sim was watched. Each round cancels the crowd's queues, sends Go Here (crowd only, no household Sim) and queues the game's GoToLot (front door or mailbox): on BP 11-08 VisitLot was refused for all 8 crowd Sims every round and Go Here waited behind the last trip (docs/222 §11.12). focus_watch {lot: home} fails the round when the camera is on another lot. Watch 180 s: IP crowd came into view 35-81 s into 90. Starving rule off (starveMotive -101): Sims kept on a foreign lot run high LOD with real decay and no bed of their own, each Go Here pulls them back; docs/222 V5 is V1-V3, min_need and activity.jsonl show the needs. Queue gu2-arrive-rerun compares autunseen on and off.",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -55623,24 +55623,26 @@
         "cmd": "crowd_go",
         "args": {
           "target": "home",
-          "household": true
+          "cancel": true
         },
         "waitS": 2,
-        "note": "visitors come back onto the active lot, in view"
+        "note": "visitors come back onto the active lot, in view; cancel ends the last round's trip so Go Here reaches the head; no household Sim is commanded (docs/222 §11.12)"
       },
       {
         "cmd": "crowd_visit_lot",
         "args": {
-          "lot": "home"
+          "lot": "home",
+          "how": "goto"
         },
         "waitS": 1,
-        "note": "the game's own visit behind the Go Here, as a guest arrives"
+        "note": "the game's own lot trip behind the Go Here (GoToLot: front door or mailbox, outside, as an NPC walks up); VisitLot was refused for every crowd Sim on BP 11-08 (docs/222 §11.12)"
       },
       {
         "cmd": "focus_watch",
         "args": {
           "scope": "screen",
-          "seconds": 180
+          "seconds": 180,
+          "lot": "home"
         },
         "waitS": 183,
         "note": "every on-screen Sim outside the household watched"
@@ -55701,24 +55703,26 @@
         "cmd": "crowd_go",
         "args": {
           "target": "home",
-          "household": true
+          "cancel": true
         },
         "waitS": 2,
-        "note": "visitors come back onto the active lot, in view"
+        "note": "visitors come back onto the active lot, in view; cancel ends the last round's trip so Go Here reaches the head; no household Sim is commanded (docs/222 §11.12)"
       },
       {
         "cmd": "crowd_visit_lot",
         "args": {
-          "lot": "home"
+          "lot": "home",
+          "how": "goto"
         },
         "waitS": 1,
-        "note": "the game's own visit behind the Go Here, as a guest arrives"
+        "note": "the game's own lot trip behind the Go Here (GoToLot: front door or mailbox, outside, as an NPC walks up); VisitLot was refused for every crowd Sim on BP 11-08 (docs/222 §11.12)"
       },
       {
         "cmd": "focus_watch",
         "args": {
           "scope": "screen",
-          "seconds": 180
+          "seconds": 180,
+          "lot": "home"
         },
         "waitS": 183,
         "note": "every on-screen Sim outside the household watched"
@@ -55779,24 +55783,26 @@
         "cmd": "crowd_go",
         "args": {
           "target": "home",
-          "household": true
+          "cancel": true
         },
         "waitS": 2,
-        "note": "visitors come back onto the active lot, in view"
+        "note": "visitors come back onto the active lot, in view; cancel ends the last round's trip so Go Here reaches the head; no household Sim is commanded (docs/222 §11.12)"
       },
       {
         "cmd": "crowd_visit_lot",
         "args": {
-          "lot": "home"
+          "lot": "home",
+          "how": "goto"
         },
         "waitS": 1,
-        "note": "the game's own visit behind the Go Here, as a guest arrives"
+        "note": "the game's own lot trip behind the Go Here (GoToLot: front door or mailbox, outside, as an NPC walks up); VisitLot was refused for every crowd Sim on BP 11-08 (docs/222 §11.12)"
       },
       {
         "cmd": "focus_watch",
         "args": {
           "scope": "screen",
-          "seconds": 180
+          "seconds": 180,
+          "lot": "home"
         },
         "waitS": 183,
         "note": "every on-screen Sim outside the household watched"
@@ -55816,6 +55822,119 @@
       }
     ],
     "expect": "every arriving or on-lot Sim: no pop, not stuck, not idle over the limit"
+  },
+  {
+    "id": "aut-unseen-arrive-smoke",
+    "bug": "none (docs/222 §11, gate2): Sims arriving on the active lot, in view",
+    "fix": "ts3fixes autunseen: Sims turn seen on the way in and leave the direct path",
+    "save": "Baseline-BP-Spring",
+    "note": "Smoke for aut-unseen-arrive (docs/222 §11.12), about 5 min: one round of the full repro, then the gates: crowd_visit_lot queued for >= 6 of 8 crowd Sims (min), >= 1 crowd Sim arrived on the camera's home lot (arrivalsMin). STRESS (labelled), as the full repro.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "camera on the crowd_go target; set again before each round"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "the crowd wanders off the lot"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "normal",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "camera back on the home lot each round (docs/222 §11.10: round 2 had camera_lot null, 34 m off)"
+      },
+      {
+        "cmd": "crowd_go",
+        "args": {
+          "target": "home",
+          "cancel": true
+        },
+        "waitS": 2,
+        "note": "visitors come back onto the active lot, in view; cancel ends the last round's trip so Go Here reaches the head; no household Sim is commanded (docs/222 §11.12)"
+      },
+      {
+        "cmd": "crowd_visit_lot",
+        "args": {
+          "lot": "home",
+          "how": "goto",
+          "min": 6
+        },
+        "waitS": 1,
+        "note": "the game's own lot trip behind the Go Here (GoToLot: front door or mailbox, outside, as an NPC walks up); VisitLot was refused for every crowd Sim on BP 11-08 (docs/222 §11.12)"
+      },
+      {
+        "cmd": "focus_watch",
+        "args": {
+          "scope": "screen",
+          "seconds": 180,
+          "lot": "home"
+        },
+        "waitS": 183,
+        "note": "every on-screen Sim outside the household watched"
+      },
+      {
+        "cmd": "focus_result",
+        "args": {
+          "starveMotive": -101
+        }
+      },
+      {
+        "cmd": "focus_summary",
+        "args": {
+          "min": 1,
+          "arrivalsMin": 1
+        }
+      }
+    ],
+    "expect": "crowd_visit_lot queued for >= 6 of 8; >= 1 crowd Sim arrives on the home lot; every watched Sim: no pop, not stuck, not idle over the limit"
   },
   {
     "id": "aut-unseen-player-speed",

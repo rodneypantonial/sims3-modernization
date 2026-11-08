@@ -13,9 +13,9 @@ using Sims3.UI;
 namespace Ts3Agent
 {
     // docs/222 §11.2 what a player sees when the camera lands on an unseen Sim, read back and judged (FocusRules).
-    //   focus_watch {key?, seconds?, follow?, scope?}: scope "tagged" (default): camera onto the Sim of AppDomain tag `key` (default
+    //   focus_watch {key?, seconds?, follow?, scope?, lot?}: scope "tagged" (default): camera onto the Sim of AppDomain tag `key` (default
     //     ts3fixes.autunseen.tagged, the last direct pick) and, with follow (default true), stays on it; scope "screen": camera untouched,
-    //     every on-screen Sim outside the active household is watched. Samples every tick in a game task, returns at once. No tag: found false.
+    //     every on-screen Sim outside the active household is watched (lot: throws when the camera is on another lot). Samples every tick in a game task, returns at once. No tag: found false.
     //   focus_result {snapS?, maxStepM?, idleSimMin?, starveMotive?}: throws McpException on a wrong outcome (FocusRules.Judge), else
     //     before / after state and the worst values. starveMotive -101 switches the starving rule off (motives floor at -100); min_need still shows it.
     //   focus_summary {min?, arrivalsMin?, distinct?}: throws when fewer than min watches (distinct: true = distinct Sims) were judged or
@@ -186,6 +186,12 @@ namespace Ts3Agent
             r["found"] = true;
             Lot camLot = screen ? LotManager.GetLotAtPoint(CameraController.GetTarget()) : null;
             if (screen) { r["camera_target"] = Pos(CameraController.GetTarget()); r["camera_lot"] = camLot != null ? camLot.Name : null; }
+            // lot: the round's camera lot; another lot fails the step (docs/222 §11.11: round 2 counted Plumbob Pictures Backlot arrivals)
+            if (screen && a.Has("lot"))
+            {
+                Lot want = FindLotByName(a.Str("lot"));
+                if (camLot != want) { sFocusDone = true; sFocus = null; throw new McpException("focus_watch: camera on " + (camLot != null ? camLot.Name : "no lot") + ", not " + want.Name); }
+            }
             Dictionary<ulong, bool> onLot = new Dictionary<ulong, bool>();
             if (camLot != null) foreach (Sim s in camLot.GetSims()) onLot[s.ObjectId.Value] = true;
             // docs/222 §11.11: only spawn_sims crowd Sims count as arrivals; passers-by and rabbit-hole workers made 3 vs 2 by chance

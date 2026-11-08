@@ -394,7 +394,27 @@ To reach ~6 h a bar has to give: saves x1 (-0.8 h, 0 crash in 3 runs), outcomes 
 
 **Check fix (ts3agent, this commit):** only `spawn_sims` crowd Sims count toward `arrivalsMin` (`FocusRules.CrowdArrival`, which has a selftest row). Other Sims are reported as `arrivals_other`, and `arrival_names` lists the crowd Sims that arrived. With the repro as it is, both arms will now fail honestly with 0 arrivals.
 
-**Repro fix proposal (`repros.json` `aut-unseen-arrive`, not applied: it needs a short live smoke first):**
+**Repro fix proposal (`repros.json` `aut-unseen-arrive`; applied in §11.12, smoke not run yet):**
 1. `crowd_go {target: home, cancel: true}` and drop `household: true`. Without cancel, the user-directed Go Here waits behind the crowd's current visit and never reaches the head. `household: true` puts Go Here into the household's queues, which the test does not need, and it is the likely camera mover [inferred].
 2. Why `crowd_visit_lot` gives `not queued` [inferred]: `VisitLot` onto a foreign household's home lot fails its Test for Sims the household does not know. Try greeting them first (or `how: goto`), or use a community lot as the target with the camera on it.
 3. Smoke: one round, then read `arrival_names` and see whether the crowd reached the lot. If it did, rerun `bp-gu2-arrive-off` / `-on`.
+
+### 11.12 `aut-unseen-arrive` repro fix: why `crowd_visit_lot` was `not queued` (2026-11-08, static + build, no game run)
+
+**Where it fails [verified, decompiled Sims3GameplaySystems].** `InteractionQueue.Add` -> `InsertInteraction` returns false only when `InteractionInstance.Test()` fails. For `VisitLot.Definition.Test` that is `a.IsGreetedOnLot(target)` (greeted Sims may not "visit") or `Lot.CommonVisitTest`. With `autonomous: false` the user-directed gates left in `CommonVisitTest` are: community lot, own lot, no household and no callbox, private celebrity lot, `VisitSituation.IsTooLateToVisit()` (0:00-5:00 by the code default `kStartUnacceptableVisitTime` 24 / `kEndUnacceptableVisitTime` 5; tuning XML not checked), banned from an NPC party, and "nobody home" (no Sim on the lot, or none of them `IsAtHome`), plus `LotCurrent == target` indoors and `LotHome == target`.
+
+**Which gate per round [inferred from the run logs; the Test result was not logged then].** Game clock at each round's `crowd_visit_lot` (`-repro.jsonl` `set_speed` rows): on arm 23:25, 13:55, 01:28; off arm r5 00:20, 14:56, 01:08.
+- Rounds at 00:20, 01:08, 01:28: too late to visit (inside 0-5 h).
+- Rounds at 13:55 and 14:56: Tiara and Lala are at work (`-activity.jsonl`: Plumbob Pictures Backlot, Steve's Business Complex), only Roxy the dog is home, so "nobody home" is the likely gate (whether a pet counts for `IsAtHome` not checked).
+- On round 1 at 23:25: no gate above fits; `IsGreetedOnLot` for the crowd's households, or a tuning or special-case test, stays open. The new log line below names it on the next run.
+- Earlier runs: `sim_visit_lot {lot: home, autonomous: false}` queued `VisitLot` onto the same home for save Sims (Wogan Hemlock, Johnny Jones), so the gate is time and household state, not "unknown visitor" as such.
+
+**Fix (ts3agent, this commit):**
+- The repro uses `crowd_visit_lot {lot: home, how: "goto"}`: `GoToLot` (the plain lot trip NPCs use; on a residential lot it walks to the front door or mailbox, outside, via `RouteToFrontDoorOrMailbox`). Its Test only refuses a Sim already on the lot with local autonomy, or an autonomous selectable Sim [verified, `GoToLot.cs`]. No time, greeting or nobody-home gate, so the arrive case no longer depends on the clock or on the household being home.
+- `crowd_visit_lot` now writes the reason into each refused entry: `"<name>: not queued (<InteractionTestResult>: <greyed-out tooltip>)"` (shared helper `VisitTestResult`, also used by `sim_visit_lot`). New `min` arg: fewer queued throws (smoke gate).
+- `crowd_go {target: home, cancel: true}` without `household: true` in all three rounds: no household Sim is commanded, and the crowd's last trip is cancelled so Go Here reaches the head.
+- `focus_watch {scope: screen, lot: home}`: throws when the camera is on another lot, so a round like §11.11 round 2 (Plumbob Pictures Backlot) fails instead of counting rabbit-hole workers. Who moved the camera there is still not proven [inferred: the selected Sim's Go Here]; if it still drifts with no household command, this check shows it.
+
+**Smoke job (not run):** `aut-unseen-arrive-smoke`, first job of `tools/harness/queues/gu2-arrive-rerun.json` (BP, autunseen off, profile 6 min, repro ~4.5 min), repro `aut-unseen-arrive-smoke` in `repros.json`: one round, gates `crowd_visit_lot` `min: 6` (of 8) and `focus_summary {min: 1, arrivalsMin: 1}`. Needs a ts3agent build with this commit in Bin. Pass: rerun `bp-gu2-arrive-off` / `-on`. Fail at `crowd_visit_lot`: the entries now carry the Test result.
+
+Compile check: `TS3_BUILD_DIR=<scratch> node tools/harness/build-agent.ts` built against the game DLLs; build/ and Bin untouched.
