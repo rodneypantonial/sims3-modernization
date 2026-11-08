@@ -46895,6 +46895,137 @@
     "expect": "no crash, 0 watchdog lines; unseenroute_d_check >= 1, unseenroute_d_repair >= 1, the Sims leave the fenced spot (sims_activity), no stuck Sim"
   },
   {
+    "id": "outfit-wait-dead-check",
+    "bug": "issue #40: a magical-makeover alarm (MagicMirror.MagicalMakeover.ChangeOutfitCB) sits in Sim.SwitchOutfitHelper.Wait when Cleanup aborts the helper; the loop never ends and has no check that the helper's Sim is destroyed, so the alarm task keeps the dead Sim and its graph alive (contributor sample: 9 of 40 dead Sims)",
+    "fix": "ts3fixes OutfitWait.cs: outfitwaitpoll (default on) ends a stale wait whose Sim is destroyed with ResetException, docs/224 §6",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static + self-test, 2026-11-09). No agent op can force the mirror alarm into Wait and the Cleanup abort deterministically, so OutfitWaitCheck \"start dead\" builds the same state: a task in Wait(false) on a non-household Sim's helper, aborted in the loop as Cleanup does, then the Sim destroyed (reset, 30 ticks, SimDescription.Dispose as remove_sims). The test Sim is destroyed; the save is never saved.",
+    "expect": "\"dead\": abort \"aborted in the loop, Sim destroyed True\" within seconds; after 60 sim-minutes (the stale mark) wait_ended true with wait_end \"threw ResetException ...\", dead_ended (fixes-933) 1; ts3native.log \"outfitwaitpoll: <name> outfit wait ended: its Sim is destroyed (aborted True)\".",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "outfitwaitpoll": true
+        },
+        "waitS": 1,
+        "note": "release default; applied log lists Sim+SwitchOutfitHelper.Wait: ok"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitWaitCheck",
+          "args": [
+            "start dead"
+          ]
+        },
+        "note": "names a non-household Sim and the outfit category it waits for",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitWaitCheck",
+          "args": [
+            "dead"
+          ]
+        },
+        "note": "the Sim is destroyed after the abort (30 ticks)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.OutfitWaitCheck",
+            "args": [
+              "dead"
+            ]
+          },
+          "all": [
+            {
+              "path": "sim_destroyed",
+              "equals": true
+            }
+          ],
+          "maxS": 60,
+          "everyS": 3
+        }
+      },
+      {
+        "cmd": "time",
+        "waitS": 60,
+        "note": "more than 60 sim-minutes pass (stale mark)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitWaitCheck",
+          "args": [
+            "dead"
+          ]
+        },
+        "note": "the wait task ended with ResetException at the first stale poll; dead_ended >= 1",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.OutfitWaitCheck",
+            "args": [
+              "dead"
+            ]
+          },
+          "all": [
+            {
+              "path": "wait_ended",
+              "equals": true
+            },
+            {
+              "path": "dead_ended",
+              "atLeast": 1
+            }
+          ],
+          "maxS": 240,
+          "everyS": 5
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitWaitCheck",
+          "args": [
+            "log"
+          ]
+        },
+        "note": "the dead-wait line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitWaitCheck",
+          "args": [
+            "stop"
+          ]
+        },
+        "note": "done"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OutfitWaitCheck",
+          "args": [
+            "stop"
+          ]
+        },
+        "note": "ends the test tasks if a step failed"
+      }
+    ]
+  },
+  {
     "id": "outfit-wait-stale-check",
     "bug": "issue #115: Sim.SwitchOutfitHelper.Wait loops on Simulator.Sleep(1) until mReady; an Abort while it waits (another helper's Start on the Sim, MagicalMakeover.Cleanup) cancels the swap, so the waiting task wakes every tick for the rest of the session (a magical-makeover alarm, 3.0 ms per sim-minute on the day-406 save)",
     "fix": "ts3fixes OutfitWait.cs: outfitwaitpoll (default on), docs/224",
