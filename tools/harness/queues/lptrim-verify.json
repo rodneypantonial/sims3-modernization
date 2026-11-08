@@ -1,0 +1,53 @@
+{
+  "note": "PR #313 [LotPool] Trim one-job correctness (docs/541). Correctness only: --no-smoke.",
+  "stopQueueOnFail": true,
+  "jobs": [
+    {
+      "id": "bp-lptrim-memtravel-x3",
+      "note": "PR #313 [LotPool] Trim correctness (docs/541): the al323 flow on our machine. Baseline-BP, 3 trips to France and back with mem marks (mem-travel-x3 case), [LotPool] Trim=1 (SettleSec 60, KeepCores 16) on pair lptrim-1109b (0.36.221 = master1109b + lptrim + review fixes: world-quit cancel, Apex stand-down). Correctness only: run with --no-smoke. Pass: travel case PASS, the trim ran after at least 4 of the 7 world loads with no skip, no FAIL / crash. Read the lptrim: lines (cores before/after, MiB freed, ms locked) and node tools/mem-report.ts report --log <job ts3native.log> gc-after marks vs bp-memtravel-x3 / al320 for EA heap growth.",
+      "asi": "game-copy/ts3native.asi.lptrim-1109b",
+      "save": "Baseline-BP",
+      "noiseCheck": false,
+      "ini": {
+        "MemDiag.Enabled": 1,
+        "UserDiag.Enabled": 1,
+        "LotPool.Trim": 1,
+        "LotPool.SettleSec": 60,
+        "LotPool.KeepCores": 16
+      },
+      "logRequire": {
+        "^diag: mem #\\d+ load ev=(travel,)?world-switch ": 6,
+        "^diag: mem #\\d+ save-start ev=travel-save ": 3,
+        "^diag: mem #\\d+ mark ev=base ": 1,
+        "^diag: mem #\\d+ mark ev=away ": 3,
+        "^diag: mem #\\d+ mark ev=home ": 3,
+        "^diag: mem #\\d+ mark ev=gc-before ": 4,
+        "^diag: mem #\\d+ mark ev=gc-after ": 4,
+        "^diag: memsus #\\d+ mark ev=gc-after ": 4,
+        "^diag: memsus #\\d+ mark ev=away ": 3,
+        "^lptrim: on \\(docs/541\\)": 1,
+        "^lptrim: #\\d+ world load #\\d+ ": 4
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^diag: mem(sus)? .*=[-\\d.]+! ": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0,
+        "^lptrim: skipped": 0
+      },
+      "run": {
+        "matrix": [
+          "--travel",
+          "--cases",
+          "travel",
+          "--to",
+          "france",
+          "--trips",
+          "3",
+          "--mem-marks"
+        ]
+      },
+      "timeoutMin": 60,
+      "pinReason": "review build of PR #313 (branch review/pr313-lptrim, not merged): master source has no [LotPool]"
+    }
+  ]
+}
