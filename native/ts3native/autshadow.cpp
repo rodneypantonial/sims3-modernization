@@ -444,10 +444,41 @@ static const AsDesc kAsDesc[] = {
     AS_D("ScriptCore.Objects::Objects_GetHeightAboveFloor", AO_OBJ, AK_FP, 2, 4, 0, AS_AB_ROW),
     AS_D("ScriptCore.Objects::Objects_GetForward", AO_OBJ, AK_STRUCT, 2, 12, 0, AS_AB_ROW),
     AS_D("ScriptCore.World::World_GetPoolObjectIdForPoolBelowPositionImpl", AO_WORLD, AK_INT, 3, 8, 0, AS_AB_POS),
+    // docs/126 §8: the class-a IC rows of docs/126 §4.1 that fit the row pattern (15 of the 23 not built before), last so
+    // [AutShadow] Tier2IcRows=0 (default; needs Tier2Rows=1) cuts exactly them. Stack layouts from §4.1 [verified]. Filled by
+    // the game's body on the sim thread at the cut, never called by the worker (copy-never-call, §4.1). AO_WORLD = build-time
+    // data keyed by position like IsPositionOutside; AO_CUT = state that changes in live mode (puddles, planner flag, dimmer,
+    // object set), re-asked at every cut. Groups (docs/data/tier2-rows-handoff.md): G1 terrain/floor, G2 pools, G3 lot/room,
+    // G4 object fields + session. Not here, refused in docs/126 §8: #2, #4 (a-cut, level-bit gate not built), #7 (ulong[]),
+    // #14, #15, #16, #21 (partial outs need a write mask), #20 (no-lot answer keeps caller bytes).
+    // G1: (x, z, considerBridges) -> float; (x, z, level) -> int flag; (lot, LotLocation, flags, mask) -> bool;
+    // (Vector3, flags, mask) -> bool; (x, z) -> bool; (Vector3) -> bool
+    AS_D("ScriptCore.World::World_GetTerrainHeightImpl", AO_WORLD, AK_FP, 3, 4, 0, AS_AB_POS),
+    AS_D("ScriptCore.World::World_GetTerrainTypeImpl", AO_WORLD, AK_INT, 3, 4, 0, AS_AB_POS),
+    AS_D("ScriptCore.World::World_HasFloorFeaturesImpl", AO_CUT, AK_INT, 7, 1, 0, AS_AB_POS),
+    AS_D("ScriptCore.World::World_HasFloorFeaturesWorldPosImpl", AO_CUT, AK_INT, 5, 1, 0, AS_AB_POS),
+    AS_D("ScriptCore.World::World_IsCameraRoutableImpl", AO_WORLD, AK_INT, 2, 1, 0, AS_AB_POS),
+    AS_D("ScriptCore.World::World_IsOnPlatformImpl", AO_WORLD, AK_INT, 3, 1, 0, AS_AB_POS),
+    // G2: (Vector3) -> bool; (lot, LotLocation) -> bool; (lot, Vector3) -> uint pond
+    AS_D("ScriptCore.World::World_IsInPoolImpl", AO_WORLD, AK_INT, 3, 1, 0, AS_AB_POS),
+    AS_D("ScriptCore.World::World_HasPoolImpl", AO_WORLD, AK_INT, 5, 1, 0, AS_AB_POS),
+    AS_D("ScriptCore.World::World_GetPondAtPoint", AO_WORLD, AK_INT, 5, 4, 0, AS_AB_POS),
+    // G3: (lot, LotLocation, roomDef) -> short; (lot) -> bool (gate sites 13/0 at the cut, no insert)
+    AS_D("ScriptCore.World::World_GetRoomIdImpl", AO_WORLD, AK_INT, 6, 2, 0, AS_AB_POS),
+    AS_D("ScriptCore.World::World_LotIsEntranceFromTargetPointImpl", AO_CUT, AK_INT, 2, 1, 0, AS_AB_OTHER),
+    // G4: (obj) -> BoundingBox 24 B; (obj) -> bool; (obj) -> float (refcount on the sim thread only); () -> string
+    AS_D("ScriptCore.Objects::Objects_GetBoundingBox", AO_OBJ, AK_STRUCT, 2, 24, 0, AS_AB_ROW),
+    AS_D("ScriptCore.Objects::Objects_IsValid", AO_CUT, AK_INT, 2, 1, 0, AS_AB_ROW),
+    AS_D("ScriptCore.World::World_LightGetDimmerImpl", AO_CUT, AK_FP, 2, 4, 0, AS_AB_ROW),
+    AS_D("ScriptCore.World::World_GetWorldFileName", AO_WORLD, AK_REF, 0, 4, 0, AS_AB_OTHER),
 };
 static const int AS_NDESC = sizeof(kAsDesc) / sizeof(kAsDesc[0]);
-static const int AS_NT2 = 4;  // the docs/219 rows at the end of kAsDesc
-static bool g_asTier2Rows;    // [AutShadow] Tier2Rows
+static const int AS_NT2 = 4;     // the docs/219 rows, just before the docs/126 §8 rows
+static const int AS_NT2IC = 15;  // the docs/126 §8 rows at the end of kAsDesc
+static bool g_asTier2Rows;       // [AutShadow] Tier2Rows
+static bool g_asTier2IcRows;     // [AutShadow] Tier2IcRows (only with Tier2Rows)
+// descriptors the guard lookup sees: the docs/219 rows only with Tier2Rows, the docs/126 §8 rows only with both keys
+static int AsNDescOn() { return !g_asTier2Rows ? AS_NDESC - AS_NT2IC - AS_NT2 : !g_asTier2IcRows ? AS_NDESC - AS_NT2IC : AS_NDESC; }
 
 // guard state
 static const int AS_MAXIC = 2048;
@@ -2989,7 +3020,7 @@ static int AsInstallGuards(DWORD* lo, DWORD* hi, DWORD imgLo, DWORD imgHi, DWORD
         if (!chained && (fn < textLo || fn >= textHi)) continue;
         const char* s = (const char*)(uintptr_t)name;
         const AsDesc* d = NULL;
-        for (int i = 0; i < (g_asTier2Rows ? AS_NDESC : AS_NDESC - AS_NT2) && !d; i++) if (!strcmp(s, kAsDesc[i].name)) d = &kAsDesc[i];
+        for (int i = 0; i < AsNDescOn() && !d; i++) if (!strcmp(s, kAsDesc[i].name)) d = &kAsDesc[i];
         const bool route = !strncmp(s, "ScriptCore.Route::", 18);  // H12: guarded with Guard=closure too
         if ((!all && !d && !route) || g_asIcN >= AS_MAXIC) { k.guardSkipped++; continue; }
         const int idx = g_asIcN;
@@ -3032,6 +3063,8 @@ static bool ApplyAutShadow(const wchar_t* ini) {
     if (GetPrivateProfileIntW(L"AutShadow", L"Ledger", 0, ini)) g_asLedger = true, ts3native_autshadow.lgOn |= 1;
     g_asTier2Rows = GetPrivateProfileIntW(L"AutShadow", L"Tier2Rows", 0, ini) != 0;
     Log("autonomy shadow: Tier2Rows=%d (docs/219 four shared rows)", g_asTier2Rows ? 1 : 0);
+    g_asTier2IcRows = g_asTier2Rows && GetPrivateProfileIntW(L"AutShadow", L"Tier2IcRows", 0, ini) != 0;
+    Log("autonomy shadow: Tier2IcRows=%d (docs/126 IC rows, needs Tier2Rows)", g_asTier2IcRows ? 1 : 0);
     const u8* base = (const u8*)GetModuleHandleW(NULL);
     const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
     const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);

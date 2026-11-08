@@ -55564,6 +55564,61 @@
     ]
   },
   {
+    "id": "tier2-ic-rows-dry",
+    "bug": "none (docs/126 §8 Mode R gate)",
+    "fix": "ts3fixes autofft2ic: worker reads of the docs/126 §8 class-a IC rows (terrain, floor, pools, lot/room, object fields) for the actor and its lot objects, compared with the game's own answers at the cut",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-11-08, never run). Autonomy batches carry the items; ultra speed for many batches; a camera move to the far corner and back changes lots, so new lot objects and positions are asked (position rows are learned keys).",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 60,
+            "y": 40,
+            "z": 60
+          },
+          "target": {
+            "x": 90,
+            "y": 0,
+            "z": 90
+          }
+        },
+        "waitS": 60,
+        "note": "another corner"
+      }
+    ],
+    "expect": "autoff_t2ic_eq > 0; autoff_t2ic_mis == 0 and autoff_t2ic_exc == 0; aborts read, not gated",
+    "switches": [
+      "autofft2",
+      "autofft2ic"
+    ]
+  },
+  {
     "id": "aut-unseen-focus",
     "bug": "none (docs/222 §11, gate2): what a player sees when the camera lands on an unseen Sim",
     "fix": "ts3fixes autunseen snap-back (AutLive.cs FlipCheck, docs/222 §3)",

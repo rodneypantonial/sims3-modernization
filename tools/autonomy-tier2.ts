@@ -114,9 +114,19 @@ const TIER2_ROW = new Set(['World_GetTerrainHeightImpl', 'World_GetTerrainSurfac
 // docs/126 §4.1 + docs/131 §9 [verified: direct calls to 0x831710 at hop 5]: rows whose fill runs the lazy terrain
 // footprint update under the steering lock +0x918 when the lot level bit +0x168 is clear: fill at the cut only when the bit is set.
 const TIER2_CUT = new Set(['World_GetTerrainSurfaceTypeImpl', 'World_GetFloorSurfaceTypeImpl', 'World_GetInformationAboutRoomImpl']);
+// docs/126 §8 / docs/219 §2 [verified: host selftest per row; Mode R dry compare pending]: rows built behind [AutShadow]
+// Tier2Rows (+ Tier2IcRows): class `row`, no longer a new row. Each lane adds its group here once its selftest passes.
+export const TIER2_BUILT = new Set(['World_GetPoolObjectIdForPoolBelowPositionImpl', 'Objects_GetForward',
+  // G1 terrain and floor (docs/data/tier2-rows-handoff.md)
+  'World_GetTerrainHeightImpl', 'World_GetTerrainTypeImpl', 'World_HasFloorFeaturesImpl', 'World_HasFloorFeaturesWorldPosImpl',
+  'World_IsCameraRoutableImpl', 'World_IsOnPlatformImpl',
+  // G2 pools, G3 lot and room, G4 object fields and session
+  'World_IsInPoolImpl', 'World_HasPoolImpl', 'World_GetPondAtPoint', 'World_GetRoomIdImpl', 'World_LotIsEntranceFromTargetPointImpl',
+  'Objects_GetBoundingBox', 'Objects_IsValid', 'World_LightGetDimmerImpl', 'World_GetWorldFileName']);
 export function icClass(name: string): string {
   const meth = name.slice(name.indexOf('::'));
   if (snap.has(meth)) return snap.get(meth)!;
+  if (TIER2_BUILT.has(meth.slice(2))) return 'row';
   if (TIER2_CUT.has(meth.slice(2))) return 'a-cut';
   if (TIER2_ROW.has(meth.slice(2))) return 'a-row';
   if (/::Random_/.test(name)) return 'b';
@@ -205,7 +215,7 @@ export function classify(c: Cand, r: Clo) {
   for (const f of r.own) { keys.push(f); blockers.push(`OWN_FIELD_WRITE ${f.replace(/^.*::/, '')}`); }
   const hooked = c.roots.every((i) => CUT.some((x) => ix.methods[i].k.startsWith(x)));
   const verdict = hooked ? 'hooked' : blockers.length ? 'blocked' : newIcs.some(([, cl]) => /^a/.test(cl)) ? 'new-rows' : 'ready';
-  const reason = hooked ? 'root is a worker hook site (docs/126 §3): the worker answers there' : blockers[0] ?? (verdict === 'new-rows' ? `new IC ${newIcs.find(([, cl]) => /^a/.test(cl))![0].replace(/^.*::/, '')}` : 'no IC or managed write outside the pilot');
+  const reason = hooked ? 'root is a worker hook site (docs/126 §3): the worker answers there' : blockers[0] ?? (verdict === 'new-rows' ? `new IC ${newIcs.find(([, cl]) => /^a/.test(cl))![0].replace(/^.*::/, '')}` : newIcs.some(([, cl]) => cl === 'row') ? `built rows only (docs/126 §8, Mode R dry compare pending): ${newIcs.filter(([, cl]) => cl === 'row').map(([n]) => n.replace(/^.*::/, '')).join(' ')}` : 'no IC or managed write outside the pilot');
   return { newIcs, abortB, blockers, keys, warm, verdict, reason };
 }
 
