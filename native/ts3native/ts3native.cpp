@@ -16,7 +16,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.211"  // 0.36.209 (feature/monojit-c3-game) and 0.36.210 (feature/tier2-l0) reserved for branches still building
+#define TS3NATIVE_VERSION "0.36.213"  // tier2p5-1108 (P5 slot rows, feature/tier2-p5-rows); 0.36.212 reserved for another branch
 #endif
 
 typedef unsigned char u8;

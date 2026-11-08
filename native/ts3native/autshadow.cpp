@@ -381,7 +381,9 @@ static const char* const kAsAbortName[AS_AB_N] = {"row", "pos", "memo", "rng", "
 // is a ref the game sets to a fresh managed array of 4-byte elements, kept as a pool payload and re-made on each hit.
 // AS_OF_LVL1 / AS_OF_LVLA (E3, docs/126 §4.1 correction, ledger §463): the cut fills the row only when the level bit the
 // body's footprint check would test is set (AsLevelGate); LVL1 = the level is the third argument, LVLA = every level of the lot.
-enum { AS_OF_TRUE = 1, AS_OF_DIFF = 2, AS_OF_ARR = 4, AS_OF_LVL1 = 8, AS_OF_LVLA = 16 };
+// AS_OF_HH (P6, P5): the actor gate: the worker refuses the row (abort `other`, no lookup, no learn) while the request's actor
+// is household, selected or unknown (g_asActorHh, AutShadowNative.ActorScope); a flag, so the rows need no fixed position.
+enum { AS_OF_TRUE = 1, AS_OF_DIFF = 2, AS_OF_ARR = 4, AS_OF_LVL1 = 8, AS_OF_LVLA = 16, AS_OF_HH = 32 };
 struct AsDesc {
     const char* name;
     u8 owner, kind, nArg, sz, at, reason, strMask, lotClear, nOut;
@@ -505,13 +507,22 @@ static const AsDesc kAsDesc[] = {
     // layout as Query_GetObjectsInRange (0x749770 vs 0x7496E0 differ only in the host slot, +0xC4 count vs +0xC0 array)
     // [verified]. The answer moves with every object of the type in range (a Sim type moves each tick), so it is AO_CUT:
     // re-asked through the game's body at every cut, never carried over a cut. Its own bit ([AutShadow] Tier2CountRange,
-    // g_asT2eBits bit 7) and the actor gate (AsWorkerAnswer: household, selected or unknown actors abort, no learn).
-    AS_D("ScriptCore.Queries::Query_CountObjectsInRange", AO_CUT, AK_INT, 5, 4, 0, AS_AB_QUERY),
+    // g_asT2eBits bit 7) and the actor gate (AS_OF_HH: household, selected or unknown actors abort, no learn).
+    {"ScriptCore.Queries::Query_CountObjectsInRange", AO_CUT, AK_INT, 5, 4, 0, AS_AB_QUERY, 0, 0, 0, {0}, {0}, AS_OF_HH, 0},
+    // P5 slot rows (docs/data/tier2-rows35-handoff.md, ledger §466), both behind [AutShadow] Tier2SlotRows (E bits 8-9) and the
+    // actor gate. Layouts [verified, Steam 1.67]: 0x76F000 is cdecl (ulong id, uint slot hash) -> bool: object lookup 0x939560,
+    // refcount +1, slot component 0x935770, 0x951940 = linear scan of the component's slot lists (0x951750) and flag bit 0 at
+    // entry +8, refcount -1 (deleting call at 0); no lock, no +0x918 (docs/90 holds; docs/219's +0x918 note was wrong). The
+    // enabled bit is live state (portals, pools turn slots on and off), so AO_CUT. 0x76FAE0 is cdecl (ulong id) -> uint[]: the
+    // same lookups, the slot hashes (entry +4) into a local vector, host +0x84 / +0x9C make and fill the managed array, null when
+    // the object or component is missing: the shape of Slots_GetContainmentSlotNamesImpl (row 9, AO_OBJ, 4-byte elements).
+    {"ScriptCore.Slots::Slots_IsSlotEnabledImpl", AO_CUT, AK_INT, 3, 1, 0, AS_AB_ROW, 0, 0, 0, {0}, {0}, AS_OF_HH, 0},
+    {"ScriptCore.Slots::Slots_GetRoutingSlotNamesImpl", AO_OBJ, AK_ARRAY, 2, 4, 0, AS_AB_ROW, 0, 0, 0, {0}, {0}, AS_OF_HH, 0},
 };
 static const int AS_NDESC = sizeof(kAsDesc) / sizeof(kAsDesc[0]);
 static const int AS_NT2 = 4;     // the docs/219 rows, just before the docs/126 §8 rows
-static const int AS_NT2IC = 23;  // the docs/126 §8 rows + E3 + P6 at the end of kAsDesc (the last AS_NT2E also need their bit)
-static const int AS_NT2E = 8;    // the E rows: Tier2IcNew bits 0-3, bit 4 = Tier2HouseboatRow, bits 5-6 = Tier2IcNew bit 4 (E3), bit 7 = Tier2CountRange (P6; stays the last row: AsWorkerAnswer gates kAsDesc[AS_NDESC - 1])
+static const int AS_NT2IC = 25;  // the docs/126 §8 rows + E3 + P6 + P5 at the end of kAsDesc (the last AS_NT2E also need their bit)
+static const int AS_NT2E = 10;   // the E rows: Tier2IcNew bits 0-3, bit 4 = Tier2HouseboatRow, bits 5-6 = Tier2IcNew bit 4 (E3), bit 7 = Tier2CountRange (P6), bits 8-9 = Tier2SlotRows (P5); P6 and P5 also carry AS_OF_HH (actor gate)
 static bool g_asTier2Rows;       // [AutShadow] Tier2Rows
 static bool g_asTier2IcRows;     // [AutShadow] Tier2IcRows (only with Tier2Rows)
 static DWORD g_asT2eBits;        // per E row, default 0 (all off)
@@ -1362,10 +1373,10 @@ static void AsLearn(DWORD idx, const DWORD* key, int n) {
 
 // worker run bounds (part 2): only inside the sim's quiescent window, so never during a cut; a run that overruns keeps
 // its version held and the next cut writes the other one
-// P6 actor gate: 1 = the request the worker is scoring has a household, selected or unknown actor. ts3fixes sets it per
+// P6/P5 actor gate (AS_OF_HH rows): 1 = the request the worker is scoring has a household, selected or unknown actor. ts3fixes sets it per
 // request (AutShadowNative.ActorScope, worker only); every run starts at 1, so a ts3fixes without the call keeps it shut
 static volatile LONG g_asActorHh = 1;
-static LONG g_asActorHhAborts;  // Query_CountObjectsInRange reads refused by the gate (selftest; runs: the abortic line)
+static LONG g_asActorHhAborts;  // AS_OF_HH row reads (P6 CountObjectsInRange, P5 slot rows) refused by the gate (selftest; runs: the abortic line)
 void AsWorkerBegin() { InterlockedExchange(&g_asHeld, g_asPub); InterlockedExchange(&g_asStop, 0); InterlockedExchange(&g_asActorHh, 1); }
 void AsWorkerEnd() { InterlockedExchange(&g_asHeld, -1); }
 
@@ -1382,8 +1393,8 @@ static int AsWorkerAnswer(DWORD idx, DWORD* args, AsRet* r) {
     if (g_asStop) { AsAbort(AS_AB_STOP, idx); return fp; }
     if (!d) { AsAbort(g_asNoDesc[idx], idx); return fp; }  // never the body: H12 route ICs would answer for handle 0
     if (d->owner == AO_ABORT) { AsAbort(d->reason, idx); return fp; }
-    // P6: household Sims never get this row's answer (CLAUDE.md household rule): no lookup, no learn, the game scores it
-    if (d == &kAsDesc[AS_NDESC - 1] && g_asActorHh) { InterlockedIncrement(&g_asActorHhAborts); AsAbort(AS_AB_OTHER, idx); return fp; }
+    // P6, P5: household Sims never get these rows' answers (CLAUDE.md household rule): no lookup, no learn, the game scores it
+    if ((d->of & AS_OF_HH) && g_asActorHh) { InterlockedIncrement(&g_asActorHhAborts); AsAbort(AS_AB_OTHER, idx); return fp; }
     if (d->owner == AO_RNG) return AsRngWorker(idx, r);
     if (d->owner == AO_STUB) {
         if (!g_asEmptyStr) AsAbort(AS_AB_REF, idx); else r->lo = (DWORD)(uintptr_t)g_asEmptyStr;
@@ -3202,9 +3213,10 @@ static bool ApplyAutShadow(const wchar_t* ini) {
     Log("autonomy shadow: Tier2IcRows=%d (docs/126 IC rows, needs Tier2Rows)", g_asTier2IcRows ? 1 : 0);
     const DWORD icNew = (DWORD)GetPrivateProfileIntW(L"AutShadow", L"Tier2IcNew", 0, ini);
     g_asT2eBits = (icNew & 15) | (GetPrivateProfileIntW(L"AutShadow", L"Tier2HouseboatRow", 0, ini) ? 16u : 0u) | (icNew & 16 ? 0x60u : 0u) |
-                  (GetPrivateProfileIntW(L"AutShadow", L"Tier2CountRange", 0, ini) ? 0x80u : 0u);
-    Log("autonomy shadow: Tier2IcNew=%lu Tier2HouseboatRow=%d Tier2CountRange=%d (E rows #7 #15 #16 #21, bit 4 = E3 #2 #4; houseboat; P6 CountObjectsInRange; need Tier2IcRows)",
-        (g_asT2eBits & 15) | (icNew & 16), (g_asT2eBits >> 4) & 1, (g_asT2eBits >> 7) & 1);
+                  (GetPrivateProfileIntW(L"AutShadow", L"Tier2CountRange", 0, ini) ? 0x80u : 0u) |
+                  (GetPrivateProfileIntW(L"AutShadow", L"Tier2SlotRows", 0, ini) ? 0x300u : 0u);
+    Log("autonomy shadow: Tier2IcNew=%lu Tier2HouseboatRow=%d Tier2CountRange=%d Tier2SlotRows=%d (E rows #7 #15 #16 #21, bit 4 = E3 #2 #4; houseboat; P6 CountObjectsInRange; P5 IsSlotEnabled + GetRoutingSlotNames; need Tier2IcRows)",
+        (g_asT2eBits & 15) | (icNew & 16), (g_asT2eBits >> 4) & 1, (g_asT2eBits >> 7) & 1, (g_asT2eBits >> 8) & 1);
     const u8* base = (const u8*)GetModuleHandleW(NULL);
     const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
     const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
