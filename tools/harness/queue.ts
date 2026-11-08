@@ -3085,7 +3085,7 @@ if (VANILLA) {
   if (rb.length) { log(`RESTORE FAILED: ${rb.join('; ')} (copies in ${BEFORE})`); exitCode = 1; }
   else if (asiOk && iniOk) {
     const sha = existsSync(join(BIN, 'ts3native.asi')) ? createHash('sha256').update(readFileSync(join(BIN, 'ts3native.asi'))).digest('hex') : '';
-    const b = loadDb().find(x => x.sha256 === sha);
+    const bs = loadDb().filter(x => x.sha256 === sha), b = bs.find(x => /^ts3native.asi.rel/.test(x.name)) ?? bs[0];
     log(`restored: Bin/ts3native.asi + ini from the start (asi ${b ? b.name : `unknown build ${sha.slice(0, 12)}`})`);
     if (!b || !/^ts3native\.asi\.rel/.test(b.name)) log('WARN: Bin/ts3native.asi is not a release build: install the release asi + ini before playing or before another harness (Apex runner) uses Bin');
   }
