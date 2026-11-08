@@ -214,7 +214,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 871 | `RouteFixes.cs` `CheckIdle` (`fixes-871`, docs/247 §12.4, docs/250 §7.4) | g2pair1108b: `wdLockSkip`, idle route checks skipped (switch `watchdoglockskip`, default off) because a route job held `+0x918` and the async check A1 was off or refused |
 | 876-877 | `BookHand.cs` (`fixes-876`, docs/251 §7), `bookhand` | built 2026-11-08: [876] books `Book.StopUsingBook` left in the hand with no carry machine, seen at an EA put-down that would throw (also with the switch off; agent `bookhand_seen`), [877] of those moved out of the hand by EA's `PutBookInInventoryHandler` (switch on; agent `bookhand_fixed`) |
 | 878-883 | `AutOffload.cs` (`fixes-878`, docs/126 §8), `autofft2ic` | 878 items, 879 equal, 880 mismatch, 881 aborts, 882 not compared, 883 exceptions; agent `autoff_t2ic_*` |
-| **884+** | next free | reserve here  |
+| 892-897 | `DanceFloorDiag.cs` (`fixes-892`, docs/253 §10), `dancefloorlistdiag` | FindAndRouteOntoADanceFloorWithFollower calls, returns, "Collection was modified" throws (all three also with the switch off), route steps checked, steps with a mismatch, of those with the list freed; agent `dancefloordiag_*` |
+| **898+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
