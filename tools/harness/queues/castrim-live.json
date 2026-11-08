@@ -34,7 +34,7 @@
         "^allocsites: #\\d+ mark ev=cc-cycle ": 3,
         "^cas trim: save #\\d+ mode 3: registry ": 3,
         "^OK   cas trim inventory check site: 1 call sites": 1,
-        "^cas trim: inventory check save #d+: ": 3
+        "^cas trim: inventory check save #\\d+:": 3
       },
       "logForbid": {
         "^cas trim: save #\\d+: no sweep: (?!no keep list for this save)": 0,
@@ -128,7 +128,7 @@
         "^allocsites: #\\d+ mark ev=cc-cycle ": 3,
         "^cas trim: save #\\d+ mode 3: registry ": 3,
         "^OK   cas trim inventory check site: 1 call sites": 1,
-        "^cas trim: inventory check save #d+: ": 3
+        "^cas trim: inventory check save #\\d+:": 3
       },
       "logForbid": {
         "^cas trim: save #\\d+: no sweep: (?!no keep list for this save)": 0,
@@ -222,7 +222,7 @@
         "^allocsites: #\\d+ mark ev=cc-cycle ": 3,
         "^cas trim: save #\\d+ mode 3: registry ": 3,
         "^OK   cas trim inventory check site: 1 call sites": 1,
-        "^cas trim: inventory check save #d+: ": 3
+        "^cas trim: inventory check save #\\d+:": 3
       },
       "logForbid": {
         "^cas trim: save #\\d+: no sweep: (?!no keep list for this save)": 0,
