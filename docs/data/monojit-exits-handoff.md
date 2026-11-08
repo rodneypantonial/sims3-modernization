@@ -19,6 +19,7 @@ each, not run). Measured statically only (docs/207 census model, `tools/jit-hot.
 | A call exits | `MONOHOST_JITCALLEXIT=1` / `[MonoJit] CallExit=1` (game key not added yet) | host code in, corpus green, census gain measured, more work below |
 | A1-A3 | branch `feature/monojit-exits-a` (on top of d572517d) | done, host only; see "A1-A3 results" below |
 | B vt opcodes | `MONOHOST_JITVTOPS=1` / `[MonoJit] VtOps=1` (game key not added yet) | B1 + B3 host code in (branch `feature/monojit-exits-b1`), corpus + replay green; B2 measured 0.0 ms/s held back, not built (see B2 below; newobj.vt 9.0 ms/s is the next candidate); B4 bench rerun, B5 open |
+| B2b newobj.vt | `MONOHOST_JITNEWVT=1` / `[MonoJit] NewVt` (game key not added yet) | host code in (branch `feature/monojit-exits-b2b`), corpus + replay green, census 40.8 -> 33.0 ms/s; B5 game port after A5 |
 | A4 (merged base) | branch `feature/monojit-exits` = master + `-a` + `-b1` | corpus, replay, census done; jit-bench timing still open (quiet machine); next B2 on this base |
 
 ### A4 / merged base (2026-11-08, branch `feature/monojit-exits`) [measured, host]
@@ -294,3 +295,94 @@ What a native `newobj.vt` needs [inferred from the 0xE561F9 handler read, not bu
 3. Cursor: ctor `this` = the new cursor value, the vt cursor then advances by `align8(size)` and the result slot gets that pointer (the 0xE561AB-0xE561CC tail copies `[rec+0x20]` to the stack slot); that advance sits in the call block, not read yet.
 4. Ctor call goes through the existing lazy `EmitLazyCall` direct path (this = the vt pointer, args from the stack, no class guard); a ctor with no lazy body (e.g. KeyValuePair`2..ctor not compiled) bails, so KeyValuePair/Enumerator/ObjectGuid ctors must be in the compile list first.
 5. Exits stay exact: null-class / init / exception paths exit before any cursor change (as B1), ret.vt of the caller keeps the lazy body (B2 note: only 0.07% of mats), game port repeats the `8 + B_LVL` fix in the same piece.
+
+### B2b-build: native newobj of a value type (2026-11-08, branch `feature/monojit-exits-b2b`) [measured, host]
+
+Switch: host env `MONOHOST_JITNEWVT=1` (default off; needs `MONOHOST_JITLAZY=1`); game key `[MonoJit] NewVt` not added yet.
+
+EA facts read for this piece (TS3W.exe disassembly, `x86d.py`):
+- [verified] newobj 0xE56152: `[inv+0x1C]` = ip; ctor = `items[ip[1]]`, class = `[[ctor+8]+8]`, written to the caller record
+  `[rec+0x18]` (rec = `[ebp-0x2C]`); ip += 2 words. `[class+0x24] == [0x1220E8C]` takes the array-ctor path 0xE56188 (not ours).
+  0xE561F9: `[class+0x14] & 8` and 0xE52160 (VALUETYPE and not enum, or GENERICINST of a value-type container) -> 0xE5620C:
+  this = `[ebp-0x50]` = `[rec+0x20]` = the vt cursor `[ebp-0xC]`. A valuetype class failing 0xE52160 (enum / primitive) gets an
+  8-byte zeroed `[rec+0x20]` as this (0xE56217): not compiled here.
+- [verified] **No zero fill**: the handler does not clear the struct bytes; the ctor writes them. Ours matches (no fill).
+- [verified] 0xE5625F: esi -= params*8; stack_args = esi, or **0 with no params** (0xE56277); `[ebp-0x28]` = 1 then the call block
+  0xE56287 writes it to the callee record `+0x14` (0xE56346) = "newobj pending". The caller record keeps esi = args start, ip + 2
+  and the cursor **unchanged** (0xE562BC).
+- [verified] Frame return 0xE543C7: restores esi / cursor from the caller record; callee record `+0x14` != 0 jumps to the newobj
+  post 0xE561B0 (skips the return-value copy at 0xE54486): class `[rec+0x18]` valuetype and not enum -> `[esi]` = `[rec+0x20]`,
+  `[esi+4]` = `[rec+0x24]` (not written by this newobj: a stale word of that record), esi += 8.
+- [verified, jit-dump] **The cursor advance is not in newobj or the call block**: the transform puts `vtresult <size> 0 0` right
+  after every value-type newobj (List`1.GetEnumerator `vtresult 000C`, Slots.GetParentId `vtresult 0008`, ...). vtresult (compiled
+  since C1) moves nothing (the value already sits at the cursor) and adds align8(size). So the size at compile time is not needed;
+  layout flag 4 is kept only as a conservative gate.
+- [inferred] `[inv+8]` (retval) for a vt newobj is the stale `[ebp-0x54]`; a void ctor does not read it (ours: B_RSLOT as usual).
+
+Built (`native/monohost/monohost-jit.cpp`):
+- `JitNewVtClass` (the tests above at compile time: not the array path, flag 8, flag 4, 0xE52160); `JitLazySite` op 0xF4 = a
+  direct site of the ctor (transformed, instance, value-type this, no native body); a class failing any test stays EA's newobj for good.
+- `EmitLazyCall` `nvt`: this = cursor (VtLoad), no receiver slot (rsp = args start), no return-slot word, B_ARGS = 0 with no
+  params, ripW 2, no return copy; after the native ctor: `[esi]` = cursor, `[esi+4]` = `[slot(depth (+ own level in a lazy body)) + 0x24]`
+  (EA's stale high word), esi += 8. All bails (no lazy body, ForceJIT, depth slot, MonoInvocation, arena) run before any write and
+  take EA's newobj.
+- `JitLazyMatC`: a block whose call ip is a newobj (JitOrigWord == 0xF4) also gets caller record `+0x18` = class, `+0x20` = this and
+  callee record `+0x14` = 1, so EA's own frame return does the newobj post when the ctor exits after the native call (throw, any exit).
+- `JitPreTransform` transforms value-type ctors of newobj sites; lazyOk loop and the emitter default branch take 0xF4 as a lazy site.
+- `kJitList` + `ObjectGuid..ctor` (KeyValuePair`2..ctor and Enumerator..ctor were listed). Count report line `jit newvt: ... sites N`.
+
+Corpus (`tools/jit-corpus.ts`, block `KB2` / `NEWVT_CASES` / `NEWVT_LIST` appended after the B3 block, older indices unchanged;
+JitCorpus.cs regenerated): JitKN.Sizes (structs of 1, 7, 12, 20 bytes and one with references; result stored, passed, returned,
+boxed, in arrays and fields; a `: this()` ctor), Thr / CatchThr (ctor throws ArgumentException / DivideByZeroException, caught
+outside and in the compiled caller), Chain / ChainThrow (newobj inside ctors four deep under a lazy chain three deep; innermost ctor
+divides by zero), Guid (ObjectGuid and an ObjectGuid-like struct), Coll (foreach over List / Dictionary: Enumerator and
+KeyValuePair newobj, KeyValuePair of struct key and value). Two fixture lessons: `"Class.*"` never matches `Class..ctor`
+(JitListed splits at the last dot), so the struct ctors are listed by full name (first runs had every corpus ctor as "no lazy body");
+a `Dictionary<ObjectGuid, int>` made inside the verified method gave one verify MISMATCH with NewVt on **and** off (fresh-object
+pairing, as JitKA.Pure), so Guid takes an array from the case body. New self-check: the compile list fits monohost (122 of 128 names).
+Count run: corpus ctor mats seen at JitNThr..ctor div.i4 and JitNMid..ctor vtldfld.u1 (the mat newobj path runs).
+
+Corpus verify, 251 cases (monohost count), `JITINLINE=2 JITWIDE=1 JITVTOPS=1`, each 0 differ 0 unstable:
+
+| NewVt | CallExit | lazy | per-call verify ok | MISMATCH |
+|---|---|---|---|---|
+| 1 | 1 | on | 60329 | 0 |
+| 1 | 1 | off | 62592 | 0 |
+| 1 | 0 | on | 60738 | 0 |
+| 1 | 0 | off | 62593 | 0 |
+| 0 | 1 | on | 61034 | 0 |
+| 0 | 1 | off | 62593 | 0 |
+| 0 | 0 | on | 61353 | 0 |
+| 0 | 0 | off | 62593 | 0 |
+
+An earlier matrix run (before the Guid fixture change) also had one `System.Type.GetTypeFromHandle` MISMATCH (Single[] region) in
+NewVt=1 lazy off, where no newobj site compiles (needs lazy); it did not repeat in the final matrix [inferred: flaky, unrelated].
+
+Replay `probe-out/jit-replay-all.txt --mode verify --lazy`, CallExit=1 INLINE=2 WIDE=1 VtOps=1: NewVt=1 and NewVt=0 each 5468 inputs,
+5282 ran, 0 differ, 0 unstable, 186 skipped, 0 faulted, ok 1413749, MISMATCH 0 (final build, two runs each). Logged flake: one
+earlier NewVt=0 replay stopped "on a fault" at input 3407 (no compiled-code fault line; rerun of the same build passed all inputs),
+the known host rebuild flake.
+
+Census held back (`tools/jit-hot.ts --count`, threshold 1.0, CallExit=1, same 105.1 ms/s sampled in 32 methods); CSVs
+`docs/data/results/2026-11-08-jit-exit-census-newvt{0,1}-ce1.csv`:
+
+| group | NewVt=0 | NewVt=1 |
+|---|---|---|
+| call | 12.3 (5) | 13.5 (6) |
+| callvirt | 10.0 (3) | 10.0 (3) |
+| newobj | **9.0 (3)** | **-** |
+| newarr | 4.8 (1) | 4.8 (1) |
+| box | 2.8 | 2.8 |
+| con.callvirt | 2.0 | 2.0 |
+| unbox | 0.5 | 0.5 |
+| **total** | **40.8** (14) | **33.0** (12) |
+
+Enumerator.get_Current (5.5) and List`1.GetEnumerator (2.3) now "compile"; Slots.GetParentId (1.2, static basis, host-only receivers)
+moves from newobj to its `call` (0.6 exits per execution). Value-type newobj exits in the run: 29733 -> 15 (BCL KeyValuePair /
+Enumerator / ObjectGuid sites 28275 -> 5: depth-slot bails); 132 newvt sites. `node tools/selftest-all.ts`: 217 PASS, 0 FAIL.
+No jit-bench timing (per brief).
+
+Next:
+- **B5 port: newobj.vt to game after A5 lands** (`native/ts3native/monojit.cpp`, `[MonoJit] NewVt`, the JitLazyMatC newobj fields,
+  `ObjectGuid..ctor` in the built-in list; same files as A5, so after it).
+- jit-bench on a quiet machine (A4 open item) can include a newobj.vt case.
