@@ -25,7 +25,7 @@ namespace Ts3Agent
             public int BadQueue;  // queued autonomous picks that fail a live Test; -1 = not tested at this sample
         }
 
-        public sealed class Stats { public double MaxStepM, MaxIdleSimMin, FirstSeenS = -1, SnapDoneS = -1; }
+        public sealed class Stats { public double MaxStepM, MaxIdleSimMin, FirstSeenS = -1, SnapDoneS = -1; public int RhSnaps; public string RhNote; }
 
         // focus_watch distinct (docs/222 §11): the ring of recent direct-pick tags, newest last, no repeats, at most cap
         public static void RingAdd(List<ulong> ring, ulong id, int cap)
@@ -64,8 +64,15 @@ namespace Ts3Agent
                 double step = p == null ? 0 : Math.Sqrt((c.X - p.X) * (c.X - p.X) + (c.Z - p.Z) * (c.Z - p.Z));
                 if (p != null && c.OnScreen && p.OnScreen && !c.Hidden && !p.Hidden)
                 {
-                    st.MaxStepM = Math.Max(st.MaxStepM, step);
-                    if (step > l.MaxStepM) return "pop: moved " + step.ToString("F1") + " m in one step on screen at " + (c.Sec - t0).ToString("F1") + " s"
+                    // docs/222 §11.10: EA's rabbit-hole entry/exit places the Sim at the slot (game teleport, in_rh flips in the sample), not a pop
+                    bool rhSnap = (c.InRabbitHole || p.InRabbitHole) && step > l.MaxStepM;
+                    if (rhSnap)
+                    {
+                        st.RhSnaps++;
+                        if (st.RhNote == null) st.RhNote = "rh_snap: " + step.ToString("F1") + " m at " + (c.Sec - t0).ToString("F1") + " s (" + Pt(p) + " -> " + Pt(c) + "; in_rh " + p.InRabbitHole + " -> " + c.InRabbitHole + ")";
+                    }
+                    else st.MaxStepM = Math.Max(st.MaxStepM, step);
+                    if (!rhSnap && step > l.MaxStepM) return "pop: moved " + step.ToString("F1") + " m in one step on screen at " + (c.Sec - t0).ToString("F1") + " s"
                         + " (" + Pt(p) + " -> " + Pt(c) + "; interaction " + (p.Interaction ?? "none") + " -> " + (c.Interaction ?? "none")
                         + "; in_rh " + p.InRabbitHole + " -> " + c.InRabbitHole + ")";
                 }

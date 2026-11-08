@@ -25,8 +25,18 @@ static class FocusRulesTest
         Check("bad pick not cancelled", "fail a live Test", S(0, bad: 1), S(3.2, bad: 2));
         Check("pop on screen", "pop", S(0), S(1), S(2, 30), S(4, 30));
         // docs/222 §11.10: the pop names both points, their seconds, the interaction and rabbit-hole posture on each side
-        FocusRules.Sample pa = S(2, 0), pb = S(2.5, 15.2); pa.Interaction = "Work Until End of Shift"; pb.InRabbitHole = true;
-        Check("pop names both points", "(0.0,0.0 @2.00 s -> 15.2,0.0 @2.50 s; interaction Work Until End of Shift -> none; in_rh False -> True)", S(0), S(1), pa, pb, S(4, 15.2));
+        FocusRules.Sample pa = S(2, 0), pb = S(2.5, 15.2); pa.Interaction = "Work Until End of Shift";
+        Check("pop names both points", "(0.0,0.0 @2.00 s -> 15.2,0.0 @2.50 s; interaction Work Until End of Shift -> none; in_rh False -> False)", S(0), S(1), pa, pb, S(4, 15.2));
+        // docs/222 §11.10: EA rabbit-hole entry (end in_rh) or exit (start in_rh, end not) is rh_snap, not a pop; a plain 15 m step still pops
+        FocusRules.Sample ea = S(2, 0), eb = S(2.5, 15.2); eb.InRabbitHole = true;
+        Check("rabbit hole entry is no pop", null, S(0), S(1), ea, eb, S(4, 15.2));
+        FocusRules.Sample xa = S(2, 0), xb = S(2.5, 15.2); xa.InRabbitHole = true;
+        Check("rabbit hole exit is no pop", null, S(0), S(1), xa, xb, S(4, 15.2));
+        FocusRules.Sample na = S(2, 0), nb = S(2.5, 15.2);
+        Check("normal 15 m step still pops", "pop", S(0), S(1), na, nb, S(4, 15.2));
+        FocusRules.Stats rs = new FocusRules.Stats();
+        FocusRules.Judge(new List<FocusRules.Sample> { S(0), S(1), ea, eb, S(4, 15.2) }, new FocusRules.Limits(), rs);
+        if (rs.RhSnaps != 1 || rs.RhNote == null) { sFails++; Console.WriteLine("FAIL rh_snap not counted"); }
         Check("jump before seen is fine", null, S(0, on: false), S(1, 50, on: false), S(2, 50), S(6, 50));
         Check("rabbit hole exit is no pop", null, S(0, hidden: true), S(1, 40), S(4, 41));
         Check("stuck routing", "stuck", S(0, route: true), S(30, route: true), S(61, route: true));

@@ -245,6 +245,7 @@ namespace Ts3Agent
                 Dictionary<string, object> d = Util.Obj();
                 d["sim"] = w.Name; d["samples"] = w.Samples.Count; d["first_seen_s"] = st.FirstSeenS; d["snap_done_s"] = st.SnapDoneS;
                 d["max_step_m"] = Math.Round(st.MaxStepM, 2); d["max_idle_sim_min"] = Math.Round(st.MaxIdleSimMin, 1);
+                if (st.RhSnaps > 0) { d["rh_snap"] = st.RhSnaps; d["rh_snap_note"] = st.RhNote; }
                 d["min_need"] = Math.Round(w.Samples[w.Samples.Count - 1].MinMotive);
                 d["before"] = w.Before;
                 if (!w.Sim.HasBeenDestroyed) d["after"] = FocusState(w.Sim);
