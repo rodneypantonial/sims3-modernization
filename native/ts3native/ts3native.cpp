@@ -3320,6 +3320,7 @@ static __declspec(thread) int t_p5bSite;     // routegate.cpp / p5b.cpp (0.34.2)
 // P0: one owner-thread wait of `us` for `key` (only the owner thread waits for jobs, so no interlocked insert)
 enum { HA_LOCK, HA_OTHERLOCK, HA_JOB, HA_PLANWAIT, HA_N };
 static void HaNote(DWORD key, LONG us, int cls);  // hitchattr.cpp ([HitchAttr], per-frame sim waits)
+static void RjnWait(DWORD key, LONG us, DWORD handle);  // hitchattr.cpp ([HitchAttr] JobNameMs, docs/247 §12.4)
 // [UnseenProbe] (unseen.cpp, docs/143): keyed waits and +0x918 acquires split by the agent class of the sim thread
 static bool g_unOn;
 static void UnWait(DWORD key, LONG us);
@@ -3711,6 +3712,10 @@ static __declspec(thread) int t_kdKind;  // docs/197 (plandeadline.cpp): KD_* + 
 extern "C" __declspec(dllexport) volatile LONG ts3native_ab_arm = 0;
 static const char* AbArmTag() { static const char* const t[] = {"-", "off", "on", "warm"}; const LONG a = ts3native_ab_arm; return a >= 0 && a <= 3 ? t[a] : "?"; }
 static const char* KdScopeTag(LONG s) { static const char* const t[] = {"unknown", "household-or-seen", "unseen", "seen-npc"}; return s >= 0 && s <= 3 ? t[s] : "?"; }
+// docs/247 §12.4 [HitchAttr] JobNameMs: the worker's record of the job it just ended, written before A_IDLE (the interlocked
+// exchange orders it) only with the switch on; the sim thread reads it after a long wait for that job (RjnWait, hitchattr.cpp)
+struct RjnSum { DWORD handle, seq; LONG kind, who, scope, us, planUs, hostUs, nodes, plans, capped, dlUs; };  // who 0 own, 1 foreign, 2 A10 foreign
+static RjnSum g_rjnLast;
 static void JobLongNote(const AsyncJob* j, LONG us, bool capped, const JobSplit* s = NULL) {
     static DWORD minute, lines;
     InterlockedIncrement(j->fb ? &ts3native_counters.fbjcLong : &ts3native_counters.ownJobLong);
@@ -3922,6 +3927,11 @@ static void ServeAsync() {
         MwJobEnd(j->seq);
         P6wJobEnd(j->seq, us);
         CeRec(CE_JOB_END, j->handle, (DWORD)us, (DWORD)(uintptr_t)j->lock);
+        if (k.rjnMinUs > 0) {  // [HitchAttr] JobNameMs: log only
+            const RjnSum rs = {j->handle, j->seq, j->kind, j->fb ? 1 : j->af ? 2 : 0, j->kdScope, us, split.planUs, split.hostUs,
+                               t_jobNodes, t_jobPlans, capped ? 1 : 0, rfCapUs};
+            g_rjnLast = rs;
+        }
         InterlockedExchange(&g_async.state, A_IDLE);
         g_jobFb = g_jobOwn = 0;
         TwArm(false);

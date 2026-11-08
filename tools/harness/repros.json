@@ -55411,6 +55411,32 @@
     "expect": "every focused Sim: on screen, exact within 3 s, no pop, not stuck, not idle over the limit, needs not starving"
   },
   {
+    "id": "sv-hitch-name",
+    "bug": "docs/247 §12.4: SV 791 ms hitch (rtJob 775, 5 waits, longest 333, key 0x06000000, a Sim plan through Lot.PlanToLotEx) not named; Overwatch reset tail 456 ms after InstantiateAtHome not split",
+    "fix": "none (logging only): ts3native [HitchAttr] JobNameMs 'rtjob wait:' lines (route job, own/foreign, IC kind, Sim scope, plan/host/other ms, plans, nodes, deadline); ts3fixes owresettime tail split (select, skills, role, ui, rest) on 'owreset: Perform' lines",
+    "save": "Baseline-SV-Spring",
+    "note": "UNVERIFIED (2026-11-08, never run). Natural SV play at ultra, as sv-hitchfix-smoke: the hitch came from natural play and has no known trigger yet, so this repro only arms the logging. Needs a package with kHitchCauseHooks True for the owreset: hooks (g2pair1108b-hc) and JobNameMs > 0 in the ini. Read: grep 'rtjob wait:' and 'owreset: Perform' in the job's ts3native.log against hitches.jsonl rtJob >= 200.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "note": "natural play; the hitch has no trigger yet"
+      }
+    ],
+    "expect": "no crash; every sim wait on the running job >= JobNameMs has an 'rtjob wait:' line (rjnLines + rjnDropped = such waits); 'owreset: Perform' lines carry 'selected' and the tail split; no behaviour change"
+  },
+  {
     "id": "aut-unseen-arrive",
     "bug": "none (docs/222 §11, gate2): Sims arriving on the active lot, in view",
     "fix": "ts3fixes autunseen: Sims turn seen on the way in and leave the direct path",
