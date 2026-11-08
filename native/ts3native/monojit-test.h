@@ -294,6 +294,89 @@ static void TestMonoJitWide() {
     JitTemplates(511);
 }
 
+// [MonoJit] VtOps (docs/537 §20 B1): group 1024 stays out of Groups and Wide; the five ops copy as EA's handlers, a null or an
+// index past the length leaves at the opcode with the stack and the vt cursor as they were, ldobj of a class with no layout or an
+// enum compiles as an exit
+static void TestMonoJitVtOps() {
+    enum { OP_STFLDVT = 0x1A0, OP_LDELEMVT, OP_STELEMVT, OP_LDOBJ, OP_STOBJVT };
+    const char* const nm[5] = {"stfld.vt", "ldelem.any.vt", "stelem.any.vt", "ldobj", "stobj.vt"};
+    for (int i = 0; i < 5; i++) g_jtNames[OP_STFLDVT + i] = nm[i], g_jtLen[OP_STFLDVT + i] = i < 3 ? 4 : 2;
+    const bool lazy0 = g_jitLazy;
+    g_jitLazy = false, g_jitMode = 1, g_jitVerifyOn = 0;
+    memset(g_opInfo, 0, sizeof(g_opInfo));
+    assert(JitTemplates(1023) == 38 && g_opInfo[OP_STFLDVT].kind == K_EXIT && g_opInfo[OP_LDOBJ].kind == K_EXIT);
+    memset(g_opInfo, 0, sizeof(g_opInfo));
+    assert(JitTemplates(2047) == 43 && g_opInfo[OP_STFLDVT].kind == K_STFLDVT && g_opInfo[OP_STOBJVT].kind == K_STOBJVT);
+    const DWORD vt = (DWORD)(uintptr_t)g_jtVt;
+    static DWORD obj[8], arr[12], dst[4];
+    static const DWORD src3[3] = {0x11, 0x22, 0x33};
+    // stfld.vt: obj [esi-16], src [esi-8] at the cursor's last slot; 12 bytes at obj + 4, cursor back by 16
+    static unsigned short a[] = {OP_STFLDVT, 4, 12, 0, JT_RET};
+    static JtMeth ma;
+    JtMake(ma, a, 5, 0);
+    JtFrame(); memset(obj, 0, sizeof(obj)); memcpy(g_jtVt, src3, 12);
+    g_jtArena[0] = (DWORD)(uintptr_t)obj, g_jtArena[2] = vt, g_jtEbp[-3] = vt + 16;
+    JtGo(a, 4);
+    assert(g_jtEax == JT_RET && !obj[0] && obj[1] == 0x11 && obj[3] == 0x33 && !obj[4] && g_jtEbp[-3] == vt && g_jtEsi == (DWORD)(uintptr_t)g_jtArena);
+    JtFrame(); g_jtArena[2] = vt, g_jtEbp[-3] = vt + 16;
+    JtGo(a, 4);
+    assert(g_jtEax == OP_STFLDVT && g_jtEdi == (DWORD)(uintptr_t)a && g_jtEbp[-3] == vt + 16 && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 4));
+    // ldelem.any.vt / stelem.any.vt: 8-byte elements, length 3 at +8, data at +0x10; index 3 and -1 leave
+    static unsigned short b[] = {OP_LDELEMVT, 0, 8, 0, JT_RET}, c[] = {OP_STELEMVT, 0, 8, 0, JT_RET};
+    static JtMeth mb, mc;
+    JtMake(mb, b, 5, 0), JtMake(mc, c, 5, 0);
+    memset(arr, 0, sizeof(arr)); arr[2] = 3; arr[6] = 0xA1, arr[7] = 0xA2;
+    JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)arr, g_jtArena[2] = 1;
+    JtGo(b, 4);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == vt && g_jtVt[0] == 0xA1 && g_jtVt[1] == 0xA2 && g_jtEbp[-3] == vt + 8 && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2));
+    for (DWORD bad : {3u, 0xFFFFFFFFu}) {
+        JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)arr, g_jtArena[2] = bad;
+        JtGo(b, 4);
+        assert(g_jtEax == OP_LDELEMVT && g_jtArena[0] == (DWORD)(uintptr_t)arr && g_jtEbp[-3] == vt);
+        JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)arr, g_jtArena[2] = bad, g_jtArena[4] = vt, g_jtEbp[-3] = vt + 8;
+        JtGo(c, 6);
+        assert(g_jtEax == OP_STELEMVT && g_jtEbp[-3] == vt + 8 && !arr[10]);
+    }
+    JtFrame(); g_jtArena[0] = 0;
+    JtGo(b, 4);
+    assert(g_jtEax == OP_LDELEMVT && g_jtEdi == (DWORD)(uintptr_t)b);
+    JtFrame(); g_jtVt[0] = 0xB1, g_jtVt[1] = 0xB2;
+    g_jtArena[0] = (DWORD)(uintptr_t)arr, g_jtArena[2] = 2, g_jtArena[4] = vt, g_jtEbp[-3] = vt + 8;
+    JtGo(c, 6);
+    assert(g_jtEax == JT_RET && arr[8] == 0xB1 && arr[9] == 0xB2 && arr[6] == 0xA1 && g_jtEbp[-3] == vt && g_jtEsi == (DWORD)(uintptr_t)g_jtArena);
+    // ldobj / stobj.vt: a 12-byte value type (size = [class+0x54] - 4, layout flag 4); an enum or a class with no layout exits
+    static BYTE cls[0xB0], en[0xB0], nolay[0xB0];
+    cls[0xA6] = en[0xA6] = nolay[0xA6] = 0x11, cls[0x14] = 4, en[0x14] = 4 | 0x10;
+    *(DWORD*)(cls + 0x54) = *(DWORD*)(en + 0x54) = *(DWORD*)(nolay + 0x54) = 16;
+    static DWORD items[3];
+    items[0] = (DWORD)(uintptr_t)cls, items[1] = (DWORD)(uintptr_t)en, items[2] = (DWORD)(uintptr_t)nolay;
+    static unsigned short d[] = {OP_LDOBJ, 0, JT_RET}, f[] = {OP_STOBJVT, 0, JT_RET}, g[] = {OP_LDOBJ, 1, JT_RET}, h[] = {OP_LDOBJ, 2, JT_RET};
+    static JtMeth md, mf, mg, mh;
+    JtMake(md, d, 3, 0, items), JtMake(mf, f, 3, 0, items), JtMake(mg, g, 3, 0, items), JtMake(mh, h, 3, 0, items);
+    for (unsigned short* x : {g, h}) {  // enum, no layout: the site is an exit, nothing changes
+        JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)src3;
+        JtGo(x, 2);
+        assert(g_jtEax == OP_LDOBJ && g_jtEdi == (DWORD)(uintptr_t)x && g_jtArena[0] == (DWORD)(uintptr_t)src3 && g_jtEbp[-3] == vt);
+    }
+    JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)src3;
+    JtGo(d, 2);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == vt && g_jtVt[0] == 0x11 && g_jtVt[2] == 0x33 && g_jtEbp[-3] == vt + 16);
+    JtFrame();
+    JtGo(d, 2);
+    assert(g_jtEax == OP_LDOBJ && g_jtEdi == (DWORD)(uintptr_t)d && g_jtEbp[-3] == vt);
+    JtFrame(); memset(dst, 0, sizeof(dst)); memcpy(g_jtVt, src3, 12);
+    g_jtArena[0] = (DWORD)(uintptr_t)dst, g_jtArena[2] = vt, g_jtEbp[-3] = vt + 16;
+    JtGo(f, 4);
+    assert(g_jtEax == JT_RET && dst[0] == 0x11 && dst[2] == 0x33 && !dst[3] && g_jtEbp[-3] == vt && g_jtEsi == (DWORD)(uintptr_t)g_jtArena);
+    JtFrame(); g_jtArena[2] = vt, g_jtEbp[-3] = vt + 16;
+    JtGo(f, 4);
+    assert(g_jtEax == OP_STOBJVT && g_jtEbp[-3] == vt + 16);
+    for (int i = 0; i < 5; i++) g_jtNames[OP_STFLDVT + i] = NULL, g_jtLen[OP_STFLDVT + i] = 1;
+    g_jitLazy = lazy0;
+    memset(g_opInfo, 0, sizeof(g_opInfo));
+    JitTemplates(511);
+}
+
 static void TestMonoJitDirect() {
     Ts3nCounters& C = ts3native_counters;
     g_jitMode = 1, g_jitVerifyOn = 0, g_jitLazy = true, g_jitLeafOnly = true;
@@ -898,6 +981,7 @@ static void TestMonoJit() {
 
     TestMonoJitInline();
     TestMonoJitWide();
+    TestMonoJitVtOps();
     TestMonoJitDirect();
     TestMonoJitCapture();
 
