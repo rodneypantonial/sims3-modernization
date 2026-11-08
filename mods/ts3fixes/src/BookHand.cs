@@ -67,6 +67,8 @@ namespace Ts3Fixes
 
         static Book BhBook(Sim sim) { return sim.GetObjectInRightHand() as Book; }
 
+        static bool BhBusy(Sim sim) { return sim.CurrentInteraction != null || sim.InteractionQueue.TransitionInteraction != null || sim.IsRouting; }
+
         static bool BhStuck(Sim sim)
         {
             Book b = BhBook(sim);
@@ -198,12 +200,14 @@ namespace Ts3Fixes
                 if (stuck) { b.PutBookInInventoryHandler(null, null); sBhCured++; }
                 sim.InteractionQueue.CancelAllInteractions();
                 // StopAllAnimation while the cancelled interaction is still routing (an autonomous walk to bed) throws SacsErrorException
-                // in the route and resets the Sim (2026-11-08 on arm: a new Sim object, the check lost): restart the idles once it ended
+                // in the route and resets the Sim (2026-11-08 on arm: a new Sim object, the check lost): restart the idles once it ended.
+                // CurrentInteraction is null during the posture transition (EnterSleeping routing to the bed: mIsHeadInteractionActive
+                // is false), so also wait for the transition and the route; still busy after 3 s = skip the restart, never stop clips mid-route
                 Simulator.AddObject(new LoopTask(delegate
                 {
                     int t0 = System.Environment.TickCount;
-                    while (!sim.HasBeenDestroyed && sim.CurrentInteraction != null && System.Environment.TickCount - t0 < 3000) Simulator.Sleep(10);
-                    if (sim.HasBeenDestroyed) return;
+                    while (!sim.HasBeenDestroyed && BhBusy(sim) && System.Environment.TickCount - t0 < 3000) Simulator.Sleep(10);
+                    if (sim.HasBeenDestroyed || BhBusy(sim)) return;
                     AnimationUtil.StopAllAnimation(sim);
                     sim.StartDefaultPose();
                 }));
