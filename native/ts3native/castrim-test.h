@@ -32,7 +32,7 @@ static void CtsKids(DWORD o) {  // B and the new one name C (its node's key) as 
 
 static void TestCasTrim() {
     static_assert(offsetof(Ts3nCounters, ctMode) == 0x5CF0 && offsetof(Ts3nCounters, ctOtherThread) == 0x5D14 &&
-                      sizeof(Ts3nCounters) == 6078 * 4,
+                      sizeof(Ts3nCounters) == 6094 * 4,
                   "counters v912 layout after v908 and the held block (docs/registry.md)");
     Ts3nCounters& z = ts3native_counters;
     const CtEraseFn erase0 = g_ctErase;
@@ -252,7 +252,7 @@ __declspec(naked) static void __fastcall CswFbEnter(DWORD) {  // a frame with th
 }
 
 static void TestCasTrimSweep() {
-    static_assert(offsetof(Ts3nCounters, ctSaves) == 0x5D80 && offsetof(Ts3nCounters, ctBlendKB) == 0x5DE4 && sizeof(Ts3nCounters) == 6078 * 4,
+    static_assert(offsetof(Ts3nCounters, ctSaves) == 0x5D80 && offsetof(Ts3nCounters, ctBlendKB) == 0x5DE4 && sizeof(Ts3nCounters) == 6094 * 4,
                   "counters v171 layout (docs/registry.md)");
     Ts3nCounters& z = ts3native_counters;
     const CtEraseFn erase0 = g_ctErase;
@@ -549,7 +549,7 @@ static void __fastcall CtsRelEa(DWORD* vec, void*, DWORD* b, DWORD* e) {  // EA'
     for (DWORD i = 0; i < g_ctsRelN && i < 16; i++) g_ctsRelSeen[i] = b[i];
 }
 static void TestCasTrimCells() {
-    static_assert(offsetof(Ts3nCounters, ctCellSeen) == 0x5EC0 && offsetof(Ts3nCounters, ctCellSkip) == 0x5EC4 && sizeof(Ts3nCounters) == 6078 * 4,
+    static_assert(offsetof(Ts3nCounters, ctCellSeen) == 0x5EC0 && offsetof(Ts3nCounters, ctCellSkip) == 0x5EC4 && sizeof(Ts3nCounters) == 6094 * 4,
                   "counters v176 layout after the gap held for v174-v175 (docs/registry.md)");
     assert(RhRanges());
     Ts3nCounters& z = ts3native_counters;
@@ -652,7 +652,7 @@ static void __fastcall CtsMbEa(u8* mb, void*) {  // EA's 0x5D82A0: the cells it 
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 static void TestCasTrimMb() {
-    static_assert(offsetof(Ts3nCounters, mbCalls) == 0x5EE8 && offsetof(Ts3nCounters, mbSkip) == 0x5EF4 && sizeof(Ts3nCounters) == 6078 * 4,
+    static_assert(offsetof(Ts3nCounters, mbCalls) == 0x5EE8 && offsetof(Ts3nCounters, mbSkip) == 0x5EF4 && sizeof(Ts3nCounters) == 6094 * 4,
                   "counters v178 layout after v177 (docs/registry.md)");
     assert(RhRanges());
     Ts3nCounters& z = ts3native_counters;
@@ -723,4 +723,94 @@ static void TestCasTrimMb() {
     g_ctMbEa = ea0, g_ctMbGuard = false, g_ctRelFaults = 0, g_ctMbLogs = g_ctMbRecs = g_ctMbGone = 0, g_ctMbQpc = g_ctMbMaxQpc = 0, g_ctsMbCalls = 0;
     z.mbCalls = z.mbCells = z.mbBad = z.mbSkip = 0;
     memset(g_ctMbVt, 0, sizeof(g_ctMbVt));
+}
+
+// docs/539 §15: the outfit save writer's call 0x5E7BC2 -> 0x5E61A0 through a real patched dummy call site: the crash's string
+// (begin 0x40A00000, end EA's empty string), the same with [obj+0x28] set or another vtable (log only), an unreadable range,
+// OutfitStrGuard off / on / clean, bad vectors, and the MSVCR80 memcpy fault decoder on the 11-09 stack layout.
+static DWORD g_ctsOsCalls, g_ctsOsArgs[5], g_ctsOsStr[7][3];
+static void __fastcall CtsOsEa(void* outfit, void*, DWORD* vec, DWORD a2, DWORD a3, DWORD a4) {  // EA's 0x5E61A0: the strings it would copy
+    g_ctsOsCalls++;
+    g_ctsOsArgs[0] = (DWORD)(uintptr_t)outfit, g_ctsOsArgs[1] = (DWORD)(uintptr_t)vec, g_ctsOsArgs[2] = a2, g_ctsOsArgs[3] = a3, g_ctsOsArgs[4] = a4;
+    __try {
+        const u8* const* b = *(const u8* const* const*)vec;
+        for (int r = 0; r < 7; r++) {
+            const u8* o = *(const u8* const*)(b[r] + 0x5C);
+            if (o) memcpy(g_ctsOsStr[r], o + 0x2C, 12);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+static void TestCasTrimOs() {
+    static_assert(offsetof(Ts3nCounters, osCalls) == 0x5F28 && offsetof(Ts3nCounters, osFix) == 0x5F34 && sizeof(Ts3nCounters) == 6094 * 4,
+                  "counters v180 layout after the v913 + v179 gap (docs/registry.md)");
+    assert(RhRanges());
+    Ts3nCounters& z = ts3native_counters;
+    const CtOsFn ea0 = g_ctOsEa;
+    const DWORD want0 = g_ctOsVtWant;
+    g_ctOsEa = &CtsOsEa, g_ctOsVtWant = (DWORD)(uintptr_t)&kCtsCellVt[0];
+    static u8 recs[7][0x68], objs[7][0x60], outfit[0x40];
+    static wchar_t txt[] = L"Body";
+    static u8* vecRecs[7];
+    static DWORD vec[2];
+    const DWORD vt = g_ctOsVtWant, vt2 = (DWORD)(uintptr_t)&kCtsCellVt[1], t0 = (DWORD)(uintptr_t)txt;
+    // 0 no object; 1 a good string; 2 the crash (fix); 3 the crash with +0x28 set; 4 the crash on another vtable; 5 unreadable (fix); 6 EA's empty string
+    const DWORD init[7][5] = {{0}, {vt, 0, t0, t0 + 8, t0 + 10}, {vt, 0, CT_F5, CT_STR_EMPTY, CT_STR_EMPTY + 2}, {vt, 0x1234, CT_F5, CT_STR_EMPTY, CT_STR_EMPTY + 2},
+                              {vt2, 0, CT_F5, CT_STR_EMPTY, CT_STR_EMPTY + 2}, {vt, 0, 0x10, 0x20, 0x22}, {vt, 0, CT_STR_EMPTY, CT_STR_EMPTY, CT_STR_EMPTY + 2}};
+    for (int r = 0; r < 7; r++) {
+        vecRecs[r] = recs[r];
+        *(u8**)(recs[r] + 0x5C) = r ? objs[r] : NULL;
+        *(DWORD*)objs[r] = init[r][0], memcpy(objs[r] + 0x28, init[r] + 1, 16);
+    }
+    vec[0] = (DWORD)(uintptr_t)vecRecs, vec[1] = (DWORD)(uintptr_t)(vecRecs + 7);
+    // a dummy call site: mov ecx,outfit; push 4; push 3; push 2; push vec; call 0x5E61A0; ret
+    u8* code = (u8*)VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    assert(code);
+    code[0] = 0xB9, *(DWORD*)(code + 1) = (DWORD)(uintptr_t)outfit, code[5] = 0x6A, code[6] = 4, code[7] = 0x6A, code[8] = 3, code[9] = 0x6A, code[10] = 2;
+    code[11] = 0x68, *(DWORD*)(code + 12) = (DWORD)(uintptr_t)vec, code[16] = 0xE8, *(DWORD*)(code + 17) = (DWORD)(uintptr_t)&CtsOsEa - (DWORD)(uintptr_t)(code + 21), code[21] = 0xC3;
+    const CallSite site[] = {{(DWORD)(uintptr_t)(code + 16), (DWORD)(uintptr_t)&CtsOsEa, (void*)CtOsHook}};
+    assert(PatchCalls("selftest cas trim outfit string site", site, 1));
+    void (*run)() = (void (*)())code;
+    auto seen = [&](int r, DWORD b, DWORD e, DWORD c) { return g_ctsOsStr[r][0] == b && g_ctsOsStr[r][1] == e && g_ctsOsStr[r][2] == c; };
+    g_ctOsGuard = false;
+    const LONG c0 = z.osCalls, o0 = z.osObjs, b0 = z.osBad, f0 = z.osFix;
+    run();  // log only: EA sees every string as it was, with its own arguments
+    assert(g_ctsOsCalls == 1 && g_ctsOsArgs[0] == (DWORD)(uintptr_t)outfit && g_ctsOsArgs[1] == (DWORD)(uintptr_t)vec && g_ctsOsArgs[2] == 2 && g_ctsOsArgs[4] == 4);
+    for (int r = 1; r < 7; r++) assert(seen(r, init[r][2], init[r][3], init[r][4]));
+    assert(z.osCalls - c0 == 1 && z.osObjs - o0 == 6 && z.osBad - b0 == 4 && z.osFix == f0 && g_ctOsRecs == 7);
+    g_ctOsGuard = true;
+    run();  // guard: 2 and 5 reset to EA's empty string; 3 (+0x28 set) and 4 (another vtable) stay as they were
+    assert(g_ctsOsCalls == 2 && seen(2, CT_STR_EMPTY, CT_STR_EMPTY, CT_STR_EMPTY + 2) && seen(5, CT_STR_EMPTY, CT_STR_EMPTY, CT_STR_EMPTY + 2));
+    assert(seen(1, t0, t0 + 8, t0 + 10) && seen(3, CT_F5, CT_STR_EMPTY, CT_STR_EMPTY + 2) && seen(4, CT_F5, CT_STR_EMPTY, CT_STR_EMPTY + 2));
+    assert(*(DWORD*)(objs[2] + 0x38) == 0 && *(DWORD*)(objs[2] + 0x28) == 0 && z.osBad - b0 == 8 && z.osFix - f0 == 2);
+    run();  // only 3 and 4 left
+    assert(g_ctsOsCalls == 3 && z.osBad - b0 == 10 && z.osFix - f0 == 2);
+    // a bad vector and an unreadable one: logged, EA still called; no vector: EA only
+    vec[1] = vec[0] - 4;
+    run();
+    vec[0] = 0x10, vec[1] = 0x14;
+    run();
+    CtOsHook(outfit, NULL, NULL, 2, 3, 4);
+    assert(g_ctsOsCalls == 6 && z.osCalls - c0 == 6);
+    // the fault decoder: the 11-09 stack (A at esp+0x100), eip in the CRT; then no 0x5BF5E0, an unreadable esp
+    static DWORD st[0x100];
+    const int a = 0x40;
+    st[0xF] = 0x00408C3A, st[a] = 0x005E621C, st[a - 0x19] = 0x005BF5E0, st[a + 0x15] = CT_OS_RET, st[a - 0x16] = (DWORD)(uintptr_t)recs[3];
+    st[a - 0x18] = CT_F5, st[a - 0x17] = CT_STR_EMPTY, st[a - 0x1B] = (DWORD)(uintptr_t)objs[3], st[a + 3] = (DWORD)(uintptr_t)outfit;
+    CONTEXT c = {};
+    c.Eip = 0x700973D0, c.Esp = (DWORD)(uintptr_t)st;
+    char t[3072];
+    assert(CtOsFaultText(&c, t, sizeof(t)) && strstr(t, "outside TS3W") && strstr(t, "0x408C3A memcpy return below it") &&
+           strstr(t, "string begin 0x40A00000 (float 5.0), end 0x011C7E54 (EA's empty string)") && strstr(t, " = 0xFE2A80, +0x28 00001234") &&
+           strstr(t, "never erased by CasTrim") && !strstr(t, "(not the object)"));
+    st[a - 0x16] = (DWORD)(uintptr_t)recs[1];
+    assert(CtOsFaultText(&c, t, sizeof(t)) && strstr(t, "(not the object)"));
+    st[a - 0x19] = 0;
+    assert(!CtOsFaultText(&c, t, sizeof(t)));
+    c.Esp = 0x10;
+    assert(!CtOsFaultText(&c, t, sizeof(t)));
+    printf("cas trim: outfit string check and memcpy fault decoder selftest ok (patched dummy call site, OutfitStrGuard off / on / clean, flag and vtable exemptions, bad vectors, 11-09 stack)\n");
+    VirtualFree(code, 0, MEM_RELEASE);
+    g_ctOsEa = ea0, g_ctOsVtWant = want0, g_ctOsGuard = false, g_ctOsLogs = g_ctOsGone = g_ctOsRecs = 0, g_ctOsQpc = g_ctOsMaxQpc = 0, g_ctsOsCalls = 0, g_ctOsFaults = 0;
+    z.osCalls = z.osObjs = z.osBad = z.osFix = 0;
+    memset(g_ctOsVt, 0, sizeof(g_ctOsVt));
 }

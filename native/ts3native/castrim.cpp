@@ -780,6 +780,149 @@ static bool CtMbFaultText(const CONTEXT* c, char* out, size_t cap) {
     return true;
 }
 
+// docs/539 §15 (0.36.225, ledger §469), after the 11-09 bp-float5-memtravel-x8 AV writing NULL in MSVCR80's memcpy (the 5th
+// float-5 hit): the outfit save writer 0x5E7A20 calls 0x5E61A0 at 0x5E7BC2 (thiscall (outfit; vector of part-record pointers,
+// 3 more args), ret 0x10; return 0x5E7BC7). Per record it takes obj = [rec+0x5C] (0: skipped), calls 0x5BE810(obj) (reads a
+// non-empty string at obj+0x2C as a stream) and 0x5BF4C0(obj, &str), which with [obj+0x28] == 0 assigns the UTF-16 string
+// {begin +0x2C, end +0x30, capacity end +0x34} through 0x408E20 -> 0x408B90 [verified disassembly, TS3W 1.67]. The crash:
+// begin 0x40A00000 (float 5.0), end 0x011C7E54 (EA's empty string), so end - begin < 0: a ~3 GB allocation fails and memcpy
+// writes to NULL. obj is the 0x60-byte class built by 0x5BF260 (vtable 0xFE2A80), which starts the string as EA's empty
+// triple 0x11C7E54 / 0x11C7E54 / 0x11C7E56; its destructor 0x5BF710 frees the buffer only when (cap - begin) & ~1 > 2, so
+// that triple is never freed. Checked before EA (any CasTrim mode) with Detect=1 or OutfitStrGuard=1. OutfitStrGuard=1 resets
+// the string to that triple only where EA's copy would certainly fault: vtable 0xFE2A80, [obj+0x28] == 0, begin != end, and
+// begin > end by under 2 GB or [begin, end) unreadable. Everything else is log only.
+static const DWORD CT_OS_VT = 0x00FE2A80, CT_STR_EMPTY = 0x011C7E54, CT_OS_RET = 0x005E7BC7;
+typedef void(__fastcall* CtOsFn)(void* outfit, void* edx, DWORD* vec, DWORD a2, DWORD a3, DWORD a4);
+static CtOsFn g_ctOsEa = (CtOsFn)(uintptr_t)0x005E61A0;  // selftest: a fake
+static DWORD g_ctOsVtWant = CT_OS_VT;  // selftest: a vtable in its own .rdata
+static bool g_ctOsGuard;
+static volatile LONG g_ctOsLogs, g_ctOsGone, g_ctOsRecs;
+static LONGLONG g_ctOsQpc, g_ctOsMaxQpc;  // shortcut: plain adds as g_ctRelQpc (log only)
+static CtVtN g_ctOsVt[CT_VTN];
+static bool CtRangeReadable(DWORD b, DWORD e) {  // [b, e): one byte a page and the last one, under __try
+    __try {
+        for (DWORD p = b; p < e; p = (p | 0xFFF) + 1) (void)*(const volatile u8*)(uintptr_t)p;
+        if (e > b) (void)*(const volatile u8*)(uintptr_t)(e - 1);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return true;
+}
+// what is wrong with obj's string (NULL = fine); *fix: EA's copy in 0x5BF4C0 would certainly fault on it (the guard's condition)
+static const char* CtOsWhat(DWORD vt, DWORD flag, DWORD b, DWORD e, DWORD c, bool* fix) {
+    *fix = false;
+    if (vt < g_rhRdLo || vt >= g_rhRdHi || (vt & 3)) return "object's first dword is not a TS3W .rdata vtable";
+    if (b == e) return b == CT_F5 ? "string begin = end = 0x40A00000" : NULL;  // empty: EA copies nothing
+    const bool small = b < e && e - b < 0x10000, rd = small && CtRangeReadable(b, e);
+    *fix = vt == g_ctOsVtWant && !flag && ((b > e && b - e < 0x80000000) || (small && !rd));  // docs/539 §15.5: > 2 GB to allocate and copy
+    if (b > e) return "string begin after end (EA's copy length is negative: a ~GB allocation fails, then memcpy to NULL)";
+    if (!small) return "string 64 KB or longer";
+    if (!rd) return "string memory unreadable";
+    if (b == CT_F5 || e == CT_F5 || c == CT_F5) return "string pointer 0x40A00000";
+    if (c < e) return "string end after its capacity end";
+    return NULL;
+}
+static void CtOsBad(const u8* outfit, DWORD ret, const u8* rec, LONG ri, LONG rn, const u8* obj, const char* what, bool fixed) {
+    char go[160], gr[160];
+    if (CtGoneText((DWORD)(uintptr_t)obj, go, sizeof(go)) | CtGoneText((DWORD)(uintptr_t)rec, gr, sizeof(gr))) InterlockedIncrement(&g_ctOsGone);
+    if (InterlockedIncrement(&g_ctOsLogs) > 40) return;
+    char sw[120], rb[0x68 * 3 + 4] = "unreadable", ob[0x60 * 3 + 4] = "unreadable", ub[0x40 * 3 + 4] = "unreadable";
+    __try { if (rec) Hex(rec, 0x68, rb, sizeof(rb)); } __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(rb, "unreadable"); }
+    __try { if (obj) Hex(obj, 0x60, ob, sizeof(ob)); } __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(ob, "unreadable"); }
+    __try { if (outfit) Hex(outfit, 0x40, ub, sizeof(ub)); } __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(ub, "unreadable"); }
+    CtSweepText(sw, sizeof(sw));
+    Log("cas trim: outfit string bad: %s; thread %lu, from 0x%08lX (%s); outfit 0x%08lX (last seen by the inventory check at save #%ld), record %ld of %ld at 0x%08lX, "
+        "object [rec+0x5C] 0x%08lX; OutfitStrGuard %d (%s); object: %s; record: %s; %s; CasTrim mode %ld, in a save %ld, save #%ld (travel flags %d), %ld s after world "
+        "load #%ld; object bytes (+0x28 flag, +0x2C begin, +0x30 end, +0x34 capacity end): %s; record bytes: %s; outfit +0..+0x40: %s", what, GetCurrentThreadId(), ret,
+        ret == CT_OS_RET ? "outfit save writer 0x5E7BC2" : "?", (DWORD)(uintptr_t)outfit, outfit ? CtSeenSave(outfit) : -1L, ri, rn, (DWORD)(uintptr_t)rec,
+        (DWORD)(uintptr_t)obj, g_ctOsGuard, fixed ? "reset to EA's empty string" : g_ctOsGuard ? "not a certain fault: log only" : "log only, EA copies it", go, gr, sw,
+        ts3native_counters.ctMode, g_ctInSave, g_ctInvSave, g_swTravel, g_udWorldTick ? (LONG)(GetTickCount() - g_udWorldTick) / 1000 : -1L, g_udWorlds, ob, rb, ub);
+}
+static void CtOsCheck(const u8* outfit, const DWORD* vec, DWORD ret) {  // the part records as 0x5E61A0 reads them
+    LONG ri = -1, rn = 0;
+    const u8 *rec = NULL, *obj = NULL;
+    __try {
+        const u8* const* b = *(const u8* const* const*)vec;
+        const u8* const* e = *(const u8* const* const*)(vec + 1);
+        if (b == e) return;
+        if (!b || e < b || e - b > 1024)
+            return CtOsBad(outfit, ret, (const u8*)b, -1, (LONG)((const u8*)e - (const u8*)b), NULL, "record pointer range not 0-1024 pointers (record = begin, of = bytes)", false);
+        rn = (LONG)(e - b);
+        InterlockedExchangeAdd(&g_ctOsRecs, rn);
+        for (ri = 0; ri < rn; ri++) {
+            rec = b[ri], obj = NULL;
+            obj = *(const u8* const*)(rec + 0x5C);
+            if (!obj) continue;  // EA skips it (0x5E61FF)
+            InterlockedIncrement(&ts3native_counters.osObjs);
+            DWORD o[4] = {}, vt = 0;  // +0x28 flag, +0x2C begin, +0x30 end, +0x34 capacity end
+            bool ok = false;
+            __try { vt = *(const DWORD*)obj, memcpy(o, obj + 0x28, 16), ok = true; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            bool fix = false;
+            const char* what = ok ? CtOsWhat(vt, o[0], o[1], o[2], o[3], &fix) : "object unreadable";
+            if (!what) { CtVtCount(g_ctOsVt, vt); continue; }
+            InterlockedIncrement(&ts3native_counters.osBad);
+            const bool fixed = fix && g_ctOsGuard;
+            if (fixed) {  // 0x5BF260's own empty string: a legal value everywhere, never freed (0x5BF710)
+                DWORD* s = (DWORD*)(obj + 0x2C);
+                s[0] = s[1] = CT_STR_EMPTY, s[2] = CT_STR_EMPTY + 2;
+                InterlockedIncrement(&ts3native_counters.osFix);
+            }
+            CtOsBad(outfit, ret, rec, ri, rn, obj, what, fixed);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        CtOsBad(outfit, ret, rec, ri, rn, obj, "fault reading the record vector, a record or an object", false);
+    }
+}
+static void __fastcall CtOsHook(void* outfit, void* edx, DWORD* vec, DWORD a2, DWORD a3, DWORD a4) {
+    LARGE_INTEGER q0, q1;
+    QueryPerformanceCounter(&q0);
+    InterlockedIncrement(&ts3native_counters.osCalls);
+    if (vec) CtOsCheck((const u8*)outfit, vec, (DWORD)(uintptr_t)_ReturnAddress());
+    QueryPerformanceCounter(&q1);
+    const LONGLONG d = q1.QuadPart - q0.QuadPart;
+    g_ctOsQpc += d;
+    if (d > g_ctOsMaxQpc) g_ctOsMaxQpc = d;
+    g_ctOsEa(outfit, edx, vec, a2, a3, a4);
+}
+// crashfx.cpp, any access violation: the 11-09 fault is in MSVCR80's memcpy (no TS3W eip), so esp..esp+0x400 is searched for
+// 0x5BF4C0's return 0x5E621C at A with 0x408E20's return 0x5BF5E0 at A-0x64 and 0x5E61A0's return 0x5E7BC7 at A+0x54
+// [verified: the 11-09 EA report's stack data against the disassembly]. Then A-0x58 = 0x5BF4C0's saved esi (the record),
+// A-0x60 / A-0x5C = the begin / end it passed, A-0x6C = 0x408E20's saved esi (the object), A+0xC = 0x5E61A0's saved esi (the
+// outfit). 0x408C3A (0x408B90's return from memcpy) below A is reported, not required.
+static bool CtOsFaultText(const CONTEXT* c, char* out, size_t cap) {
+    DWORD s[0x100] = {};
+    int n = 0;
+    __try { for (; n < 0x100; n++) s[n] = ((const DWORD*)(uintptr_t)c->Esp)[n]; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    int a = -1;
+    for (int i = 0x1B; i + 0x15 < n && a < 0; i++)
+        if (s[i] == 0x005E621C && s[i - 0x19] == 0x005BF5E0 && s[i + 0x15] == CT_OS_RET) a = i;
+    if (a < 0) return false;
+    bool mc = false;
+    for (int i = 0; i < a && !mc; i++) mc = s[i] == 0x00408C3A;
+    const DWORD rec = s[a - 0x16], b = s[a - 0x18], e = s[a - 0x17], obj = s[a - 0x1B], outfit = s[a + 3];
+    DWORD ro = 0, o[5] = {};
+    bool rok = false, ook = false;
+    __try { ro = *(const DWORD*)(uintptr_t)(rec + 0x5C), rok = true; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { o[0] = *(const DWORD*)(uintptr_t)obj, memcpy(o + 1, (const void*)(uintptr_t)(obj + 0x28), 16), ook = true; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    char go[160], gr[160], sw[120], ob[0x60 * 3 + 4] = "unreadable";
+    CtGoneText(obj, go, sizeof(go)), CtGoneText(rec, gr, sizeof(gr)), CtSweepText(sw, sizeof(sw));
+    __try { Hex((const u8*)(uintptr_t)obj, 0x60, ob, sizeof(ob)); } __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(ob, "unreadable"); }
+    sprintf_s(out, cap, "crash forensics: cas trim outfit string copy fault at 0x%08lX (%s; 0x5BF4C0 frame at 0x%08lX, %s): string begin 0x%08lX%s, end 0x%08lX%s; "
+              "object 0x%08lX (%s, vtable %08lX%s, +0x28 %08lX, now begin %08lX end %08lX capacity end %08lX; %s); record 0x%08lX ([rec+0x5C] %s0x%08lX%s; %s); "
+              "outfit 0x%08lX (last seen by the inventory check at save #%ld); outfit string checks: calls %ld, objects %ld, bad %ld, resets %ld (OutfitStrGuard %d); %s; "
+              "CasTrim mode %ld, in a save %ld, save #%ld (travel flags %d), %ld s after world load #%ld; object bytes: %s", c->Eip,
+              c->Eip >= 0x00401000 && c->Eip < 0x00F95000 ? "in TS3W" : "outside TS3W, the CRT memcpy", (DWORD)(c->Esp + a * 4),
+              mc ? "0x408C3A memcpy return below it" : "no 0x408C3A below it", b, b == CT_F5 ? " (float 5.0)" : "", e, e == CT_STR_EMPTY ? " (EA's empty string)" : "",
+              obj, ook ? "readable" : "unreadable", o[0], o[0] == g_ctOsVtWant ? " = 0xFE2A80" : "", o[1], o[2], o[3], o[4], go, rec, rok ? "" : "unreadable ", ro,
+              rok && ro != obj ? " (not the object)" : "", gr, outfit, outfit ? CtSeenSave((const u8*)(uintptr_t)outfit) : -1L, ts3native_counters.osCalls,
+              ts3native_counters.osObjs, ts3native_counters.osBad, ts3native_counters.osFix, g_ctOsGuard, sw, ts3native_counters.ctMode, g_ctInSave, g_ctInvSave,
+              g_swTravel, g_udWorldTick ? (LONG)(GetTickCount() - g_udWorldTick) / 1000 : -1L, g_udWorlds, ob);
+    return true;
+}
+static volatile LONG g_ctOsFaults;
+static void CtOsFault(const CONTEXT* c) {  // crashfx.cpp, every access violation: logs only when the frame is there (first 2)
+    char t[3072];
+    if (!CtOsFaultText(c, t, sizeof(t)) || InterlockedIncrement(&g_ctOsFaults) > 2) return;
+    Log("%s", t);
+}
 static void CtInvSaveLog() {  // after the save returned (CtSaveHook): one line per save that ran the inventory
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
@@ -791,6 +934,12 @@ static void CtInvSaveLog() {  // after the save returned (CtSaveHook): one line 
         Log("cas trim: modelbuilder check (0x5D83B4 / 0x5D96AD, session) at save #%ld: calls %ld, records %ld, cells %ld, bad %ld (%ld touching an erased object), "
             "skips %ld (MbGuard %d); %.2f ms in all, max %.1f us a call; result vtables:%s", g_ctInvSave, z.mbCalls, g_ctMbRecs, z.mbCells, z.mbBad, g_ctMbGone, z.mbSkip,
             g_ctMbGuard, (double)g_ctMbQpc * ms, (double)g_ctMbMaxQpc * ms * 1000.0, vt);
+    }
+    if (z.osCalls) {  // docs/539 §15, session totals
+        CtVtText(g_ctOsVt, vt, sizeof(vt));
+        Log("cas trim: outfit string check (0x5E7BC2, session) at save #%ld: calls %ld, records %ld, objects %ld, bad %ld (%ld touching an erased object), "
+            "resets %ld (OutfitStrGuard %d); %.2f ms in all, max %.1f us a call; object vtables:%s", g_ctInvSave, z.osCalls, g_ctOsRecs, z.osObjs, z.osBad, g_ctOsGone,
+            z.osFix, g_ctOsGuard, (double)g_ctOsQpc * ms, (double)g_ctOsMaxQpc * ms * 1000.0, vt);
     }
     if (g_ctRelCalls) {  // the release sites (docs/539 §13.5 item 3), session totals
         CtVtText(g_ctCellVt[1], vt, sizeof(vt));
@@ -1201,6 +1350,16 @@ static void CtInstallMb() {
     Log("cas trim: modelbuilder release check on (docs/539 §14): the calls 0x5D83B4 and 0x5D96AD to 0x5D82A0 check the part records' cells "
         "rec+4..+0x10 first; MbGuard %d (%s)", g_ctMbGuard, g_ctMbGuard ? "a cell that is not a valid object is set to 0 and not released" : "log only");
 }
+// docs/539 §15: the outfit save writer's call 0x5E7BC2 to 0x5E61A0, with Detect or OutfitStrGuard (any mode, no tables needed).
+static bool g_ctOsIn;
+static void CtInstallOs() {
+    if (g_ctOsIn) return;
+    static const CallSite os[] = {{0x005E7BC2, 0x005E61A0, (void*)CtOsHook}};
+    if (!PatchCalls("cas trim outfit string site", os, 1)) return;
+    g_ctOsIn = true;
+    Log("cas trim: outfit string check on (docs/539 §15): the save writer's call 0x5E7BC2 to 0x5E61A0 checks each part object's string [rec+0x5C]+0x2C first; "
+        "OutfitStrGuard %d (%s)", g_ctOsGuard, g_ctOsGuard ? "a string EA's copy would certainly fault on is reset to EA's empty string" : "log only");
+}
 static bool CtAlloc() {
     if (g_ct) return true;
     u8* m = (u8*)VirtualAlloc(NULL, CT_SLOTS * sizeof(CtEnt) + CT_GONE * 4 + 2 * CT_NAMED * 4 + CT_PEND * sizeof(CtCand), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -1229,6 +1388,8 @@ static void ApplyCasTrim(const wchar_t* ini) {
     if (g_ctCellGuard || detect) RhRanges(), CtInstallRel(detect);
     g_ctMbGuard = GetPrivateProfileIntW(L"CasTrim", L"MbGuard", 0, ini) > 0;  // docs/539 §14: default 0, log only
     if (detect || g_ctMbGuard) RhRanges(), CtInstallMb();
+    g_ctOsGuard = GetPrivateProfileIntW(L"CasTrim", L"OutfitStrGuard", 0, ini) > 0;  // docs/539 §15
+    if (detect || g_ctOsGuard) RhRanges(), CtInstallOs();
     if (mode <= 0 && !g_ctProbe && !detect && GetPrivateProfileIntW(L"CasTrim", L"Install", 0, ini) <= 0) return;
     if (!CtAlloc()) return (void)Log("FAIL cas trim: no memory for the tables (14 MB): not installed");
     RhRanges();  // the exe .text range for the event chains

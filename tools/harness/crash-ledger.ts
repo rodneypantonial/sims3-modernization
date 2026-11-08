@@ -4,7 +4,7 @@
 //   node tools/harness/crash-ledger.ts triage [--since <iso>] [--pids 1,2]   list every crash report (written at or after --since) with its change set;
 //        --pids: only reports whose minidump (xcpt*.mdmp beside the .txt) names one of these game PIDs (an old report or an EA app
 //        `-test` relaunch's crash is not this run's); a report without a dump is kept and marked "PID not checked"
-//   node tools/harness/crash-ledger.ts --self-check              minidump PID/start-time reader, the PID filter, the 0x5E772C and 0xD4B156 / 0x5AF67E frame decoders (fixtures)
+//   node tools/harness/crash-ledger.ts --self-check              minidump PID/start-time reader, the PID filter, the 0x5E772C, 0xD4B156 / 0x5AF67E and MSVCR80 memcpy (0x5E621C) frame decoders (fixtures)
 // cycle.ts --save calls snapshot, so every harness run is covered.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -135,6 +135,8 @@ function triage(since?: string, pids?: number[]) {
     if (inv) console.log(`  ${inv}`);
     const rel = modelBuilderFault(t) ?? releaseFault(t);
     if (rel) console.log(`  ${rel}`);
+    const os = outfitStringFault(t);
+    if (os) console.log(`  ${os}`);
     console.log(proc ? `  pid ${proc.pid}${proc.started ? `, process started ${proc.started.toISOString()}` : ''}${/^Commandline: .*\s-test\b/m.test(t) ? ', -test' : ''}` : '  no minidump: PID not checked');
     if (i < 0) { console.log('  change set: none recorded before this crash'); continue; }
     console.log(`  change set ${ledger[i].key} (recorded ${ledger[i].at}${ledger[i].note ? `, ${ledger[i].note}` : ''})`);
@@ -199,6 +201,25 @@ export function modelBuilderFault(t: string): string | null {
     `${parts ? ` (rec+0x${cell !== null && rec !== null ? (cell - rec).toString(16).toUpperCase() : '?'}, cell ${k ?? '?'}), record ${hex(rec)} (${left ?? '?'} records to the end ${hex(end)})` : ''}` +
     `, saved esi ${hex(d(0x38))} = ${who}, return ${hex(ret)}; docs/539 §14: match the ts3native log's "crash forensics: cas trim modelbuilder release fault" / ` +
     '"cas trim: modelbuilder cell bad" lines (0.36.218+)';
+}
+// docs/539 §15: the 2026-11-09 bp-float5-memtravel-x8 crash, an AV writing NULL in MSVCR80's memcpy (no TS3W eip). The 0x5BF4C0
+// frame is found in the stack data: its return 0x5E621C at A, 0x408E20's return 0x5BF5E0 at A-0x64, 0x5E61A0's return 0x5E7BC7
+// at A+0x54; A-0x58 the record (0x5BF4C0's saved esi), A-0x60 / A-0x5C the string begin / end, A-0x6C the object (0x408E20's
+// saved esi), A+0xC the outfit (0x5E61A0's saved esi). 0x408C3A (0x408B90's memcpy return) below A is reported.
+export function outfitStringFault(t: string): string | null {
+  const { reg, dw, hex } = reportFrame(t);
+  const esp = reg('esp');
+  if (esp === null) return null;
+  let a = -1;
+  for (let p = esp; p < esp + 0x400 && a < 0; p += 4) if (dw(p) === 0x5e621c && dw(p - 0x64) === 0x5bf5e0 && dw(p + 0x54) === 0x5e7bc7) a = p;
+  if (a < 0) return null;
+  let mc = false;
+  for (let p = esp; p < a && !mc; p += 4) mc = dw(p) === 0x408c3a;
+  const b = dw(a - 0x60), e = dw(a - 0x5c), eip = reg('eip');
+  return `EA outfit save string copy 0x5BF4C0 -> 0x408E20 -> 0x408B90 at ${hex(eip)}${eip !== null && (eip < 0x401000 || eip >= 0xf95000) ? ' (outside TS3W: the CRT memcpy)' : ''}: ` +
+    `string begin ${hex(b)}${b === 0x40a00000 ? ' (float 5.0)' : ''}, end ${hex(e)}${e === 0x11c7e54 ? " (EA's empty string)" : ''}, object ${hex(dw(a - 0x6c))}, ` +
+    `record ${hex(dw(a - 0x58))}, outfit ${hex(dw(a + 0xc))}, frame at ${hex(a)}${mc ? ', 0x408C3A memcpy return below it' : ''}; docs/539 §15: match the ts3native log's ` +
+    '"crash forensics: cas trim outfit string copy fault" / "cas trim: outfit string bad" lines (0.36.225+)';
 }
 // an EA xcpt report's [Registers] and [Stack data] (16 bytes a line, <> around the esp byte)
 function reportFrame(t: string) {
@@ -274,6 +295,14 @@ if (import.meta.main) {
       assert.match(releaseFault(mb)!, /value only/, 'releaseFault alone: no 0x5AF640 frame');
       assert.match(modelBuilderFault(mb.replace('77 83 5d 00', 'cf 82 5d 00'))!, /list \+0x1C at .*cell 0x33CF627C, saved esi/, 'the first list loop');
       assert.equal(modelBuilderFault(mb.replace('77 83 5d 00', '6d f6 5a 00')), null, 'another loop return');
+      // the bp-float5-memtravel-x8 report (2026-11-09 06:33 local): memcpy to NULL in MSVCR80 from the outfit save's string copy
+      const os = ['[Stack data]', '49777210 |<00>7e 7c c0 00 00 00 00 48 72 77 49 76 74 09 70 | ................ |',
+        '49777240 | 34 73 77 49 00 00 00 00 00 00 00 00 3a 8c 40 00 | ................ |', '497772a0 | 18 bd 66 7a 80 b5 39 3c e4 73 77 49 e0 f5 5b 00 | ................ |',
+        '497772b0 | 00 00 a0 40 54 7e 1c 01 20 98 61 3d b3 ea 4d 00 | ................ |', '49777310 | 1c 62 5e 00 34 73 77 49 07 3a 02 00 50 d2 83 65 | ................ |',
+        '49777360 | f8 47 fe 00 c7 7b 5e 00 e4 73 77 49 20 bd 66 7a | ................ |', '', '[Registers]', 'eip: 700973d0', 'ebx: 40a00000', 'esp: 49777210', ''].join('\r\n');
+      assert.match(outfitStringFault(os)!, /at 0x700973D0 \(outside TS3W: the CRT memcpy\): string begin 0x40A00000 \(float 5\.0\), end 0x011C7E54 \(EA's empty string\), object 0x3C39B580, record 0x3D619820, outfit 0x6583D250, frame at 0x49777310, 0x408C3A memcpy return below it;/);
+      assert.equal(outfitStringFault(os.replace('e0 f5 5b 00', '00 00 00 00')), null, 'no 0x408E20 return: not this frame');
+      assert.equal(outfitStringFault(mb), null, 'the ModelBuilder frame is not this one');
     } finally { rmSync(d, { recursive: true, force: true }); }
     console.log('self-check ok');
   } else if (positionals[0] === 'snapshot') snapshot(values.note);
