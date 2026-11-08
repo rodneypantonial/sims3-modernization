@@ -132,7 +132,10 @@ export const TIER2_BUILT = new Set(['World_GetPoolObjectIdForPoolBelowPositionIm
   'World_IsCameraRoutableImpl', 'World_IsOnPlatformImpl',
   // G2 pools, G3 lot and room, G4 object fields and session
   'World_IsInPoolImpl', 'World_HasPoolImpl', 'World_GetPondAtPoint', 'World_GetRoomIdImpl', 'World_LotIsEntranceFromTargetPointImpl',
-  'Objects_GetBoundingBox', 'Objects_IsValid', 'World_LightGetDimmerImpl', 'World_GetWorldFileName']);
+  'Objects_GetBoundingBox', 'Objects_IsValid', 'World_LightGetDimmerImpl', 'World_GetWorldFileName',
+  // E rows: write mask (E1) and ulong[] copy (E2), docs/data/tier2-enablers-handoff.md
+  'World_GetTilesWithFloorFeaturesImpl', 'World_FindPondRepresentativePositions', 'World_GetLotLocationAtFloorImpl',
+  'World_GetWorldToHouseboatDisplayPositionImpl', 'World_GetHouseboatDisplayToWorldPositionImpl']);
 export function icClass(name: string): string {
   const meth = name.slice(name.indexOf('::'));
   if (snap.has(meth)) return snap.get(meth)!;

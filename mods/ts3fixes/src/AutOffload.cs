@@ -84,10 +84,11 @@ namespace Ts3Fixes
         static int sT2N, sT2At;
         // docs/126 §8 (autofft2ic, with autofft2 and [AutShadow] Tier2IcRows=1): the class-a IC rows for the same objects. Each
         // group writes its own slots of V (G1 0-5, G2 6-8, G3 9-10, G4 11-14, docs/data/tier2-rows-handoff.md); equal = all slots
-        const int kIcV = 15;
+        const int kIcV = 20;  // slots 0-14: IcG1-IcG4; 15-19: IcG5 (E rows)
         sealed class IcRes { public bool Done, Exc; public int Abort = -1; public readonly long[] V = new long[kIcV]; }
         static readonly IcRes[] sIcRef = NewIc(), sIcWork = NewIc();
         static int sIcN;
+        static Household sIcHh;  // the active household at the post (sim thread), for IcG5's household rule
         // World.gWorld is not public; read once on the sim thread (RankRequest), never filled on the worker
         static IWorld sIcWorld;
         static IcRes[] NewIc() { IcRes[] a = new IcRes[kT2Max]; for (int i = 0; i < a.Length; i++) a[i] = new IcRes(); return a; }
@@ -97,7 +98,7 @@ namespace Ts3Fixes
         // request (a Sim's IsOutside is a position-keyed row that misses for a walking Sim), so both sides score the same input
         sealed class LotReq
         {
-            public Vector3 Target; public float Hours; public Lot Active, World; public int N;
+            public Vector3 Target; public float Hours; public Lot Active, World; public int N; public Household H;
             public readonly List<Lot> Base = new List<Lot>();
             public readonly Lot[] SimLot = new Lot[kLotSims]; public readonly bool[] Inside = new bool[kLotSims], Upper = new bool[kLotSims];
         }
@@ -227,7 +228,7 @@ namespace Ts3Fixes
             int[] c = PatchCounters();
             try
             {
-                if (ShortcutOn("autofft2")) { T2Pick(sReqs[0].Actor); if (ShortcutOn("autofft2ic") && IcWorld()) sIcN = sT2N; }
+                if (ShortcutOn("autofft2")) { T2Pick(sReqs[0].Actor); if (ShortcutOn("autofft2ic") && IcWorld()) { sIcN = sT2N; sIcHh = Household.ActiveHousehold; } }
                 if (ShortcutOn("autofflot")) sLotPosted = LotRequest(sLotReq);
             }
             catch (Exception e) { c[cT2 + 5]++; AutNote("offload rank request: " + e.Message); }
@@ -262,6 +263,7 @@ namespace Ts3Fixes
             IActor sel = PlumbBob.SelectedActor;
             Household h = sel != null ? sel.Household : null;
             if (h == null) return false;
+            q.H = h;  // houseboat row: the household's own lots stay refused (docs/208 §9.2)
             Sim active = Sim.ActiveActor;
             Lot home = active != null ? active.LotHome : null;
             q.Base.Clear();
@@ -720,7 +722,7 @@ namespace Ts3Fixes
         static void IcRead(GameObject o, long[] v)
         {
             Array.Clear(v, 0, v.Length);
-            IcG1(o, v); IcG2(o, v); IcG3(o, v); IcG4(o, v);
+            IcG1(o, v); IcG2(o, v); IcG3(o, v); IcG4(o, v); IcG5(o, v);
         }
 
         // G1 terrain and floor, slots 0-5 (rows: TerrainHeight, TerrainType, HasFloorFeatures, HasFloorFeaturesWorldPos,
@@ -785,6 +787,37 @@ namespace Ts3Fixes
             v[14] = w + (n != null ? n.Length : 0) + 1;
         }
 
+        // G5 E rows (docs/data/tier2-enablers-handoff.md), slots 15-19: GetTilesWithFloorFeatures (puddles, hash of the tiles),
+        // FindPondRepresentativePositions (hash of the floats, 2 = false), GetLotLocationAtFloor (lot id and the out over a
+        // fixed in-value, so a byte the game leaves must come back as that in-value), WorldToHouseboat and HouseboatToWorld
+        // (out over a fixed in-value; 2 = false). A household-owned lot is not asked (household rule, docs/208 §9.2).
+        static void IcG5(GameObject o, long[] v)
+        {
+            Lot lot = o.LotCurrent;
+            if (lot == null) return;
+            if (lot.Household != null && lot.Household == sIcHh) return;
+            Vector3 p = o.Position;
+            LotLocation[] tiles = sIcWorld.GetTilesWithFloorFeatures(lot.LotId, eRoomDefinition.PlacementBlocking, FloorFeatureFlags.Puddle, 0xFFFF);
+            long h = 19 + (tiles != null ? tiles.Length : -1);
+            if (tiles != null) foreach (LotLocation t in tiles) h = ((h * 31 + t.mX) * 31 + t.mZ) * 31 + t.mLevel * 65536 + t.mRoom;
+            v[15] = h;
+            float[] pond = null;
+            if (sIcWorld.FindPondRepresentativePositions(lot.LotId, ref pond))
+            {
+                h = 23 + (pond != null ? pond.Length : -1);
+                if (pond != null) for (int i = 0; i < pond.Length; i++) h = h * 31 + AutShadowCore.Bits(pond[i]);
+                v[16] = h;
+            }
+            else v[16] = pond == null ? 2 : 3;
+            LotLocation loc = new LotLocation(0x5A5A, 0x6B6B, 0x7C, 0x1D1D);
+            ulong id = sIcWorld.GetLotLocationAtFloor(p, ref loc, eRoomDefinition.Default);
+            v[17] = (long)id * 31 + (((long)loc.mX * 31 + loc.mZ) * 31 + loc.mLevel) * 65536 + loc.mRoom;
+            Vector3 q = new Vector3(-7f, -8f, -9f);
+            v[18] = Sims3.SimIFace.World.GetWorldToHouseboatDisplayPosition(lot.LotId, p, out q) ? AutShadowCore.Bits(q.x) * 31 + AutShadowCore.Bits(q.z) : 2;
+            q = new Vector3(-7f, -8f, -9f);
+            v[19] = Sims3.SimIFace.World.GetHouseboatDisplayToWorldPosition(lot.LotId, p, out q) ? AutShadowCore.Bits(q.x) * 31 + AutShadowCore.Bits(q.z) : 2;
+        }
+
         // The read part of Camera.GetClosestVisibleLot from the request's inputs, in the game's order: the candidate lots, then
         // the closest one. Not done: the sCurrentFocusedGreetedLot write and LotFocusChanged, which stay on the sim thread.
         // No List.Contains here: its EqualityComparer<T>.Default is a lazy static fill.
@@ -807,6 +840,8 @@ namespace Ts3Fixes
             {
                 Lot l = list[i];
                 if (l == null) continue;
+                // household-owned houseboat: the worker never asks the houseboat row for it (household rule, docs/208 §9.2)
+                if (l.Household != null && l.Household == q.H && l.IsHouseboatLot() && OnWorker()) { AutShadowNative.Abort(kReasonModType); return; }
                 float d;
                 int cell = LotCellOf(l, q.Target, out d);
                 int step = AutOffloadCore.LotPickStep(cell, d, l.IsHouseboatLot(), ref best);

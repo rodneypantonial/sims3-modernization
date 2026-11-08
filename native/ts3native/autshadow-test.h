@@ -132,11 +132,12 @@ static void* AfSlot(int i) { return g_asFakeTab[i * 2]; }
 
 static DWORD g_afNewArena[1 << 14];
 static DWORD g_afNewAt;
-static void* __cdecl AfNewArray(DWORD vtable, DWORD n) {  // stands for part 2's allocator
-    if (g_afNewAt + 4 + n > (1 << 14)) g_afNewAt = 0;
+static void* __cdecl AfNewArray(DWORD vtable, DWORD n, DWORD elemBytes) {  // stands for part 2's allocator
+    const DWORD w = 4 + n * (elemBytes / 4);
+    if (g_afNewAt + w > (1 << 14)) g_afNewAt = 0;
     DWORD* a = g_afNewArena + g_afNewAt;
     a[0] = vtable, a[2] = n;
-    g_afNewAt += 4 + n;
+    g_afNewAt += w;
     return a;
 }
 
@@ -540,6 +541,138 @@ static void TestAutShadowTier2IcG4() {
     assert(!strcmp((const char*)(uintptr_t)n.lo, "world"));
 }
 
+// E rows (docs/data/tier2-enablers-handoff.md, E1 write mask + E2 ulong[]): rows 15-19 of the docs/126 §8 block. Dummy
+// bodies with the verified layouts go through AsRefresh (a spare guard slot) and the hit's AsOutWrite: a false answer
+// leaves the caller's out as it was, masked or unwritten bytes keep the caller's values, arrays are re-made per hit.
+static DWORD __cdecl AsT2FakeBoat(DWORD lotLo, DWORD, float x, float y, float z, float* out) {
+    if (lotLo != 1) return 0x7700;  // not a houseboat: out untouched, junk in the high bytes
+    out[0] = x + 1, out[1] = y, out[2] = z + 2;
+    return 0x7701;
+}
+static unsigned long long __cdecl AsT2FakeLotLocAt(float, float, float, u8* out, DWORD roomDef) {
+    for (int b = 0; b < 9; b++) out[b] = (u8)(0x40 + b);  // x, z, level always (#16)
+    if (roomDef == 1) out[10] = 0x5A, out[11] = 0x00;    // room short only with room data; byte 9 never
+    return 0x100000002ull;
+}
+static DWORD g_asT2FakeArr[16];
+static DWORD __cdecl AsT2FakePondPos(DWORD lotLo, DWORD, DWORD* ref) {
+    if (lotLo != 3) return 0x6600;  // no pond vertices: ref untouched
+    g_asT2FakeArr[0] = 0xF10A7, g_asT2FakeArr[2] = 2, g_asT2FakeArr[4] = 0x3F800000, g_asT2FakeArr[5] = 0x40000000;
+    *ref = (DWORD)(uintptr_t)g_asT2FakeArr;
+    return 0x6601;
+}
+static DWORD __cdecl AsT2FakeTiles(DWORD lotLo, DWORD, DWORD, DWORD, DWORD) {
+    if (!lotLo) return 0;
+    g_asT2FakeArr[0] = 0xE10A7, g_asT2FakeArr[2] = 2;  // two ulong tiles at +16: 8 bytes each
+    g_asT2FakeArr[4] = 0x11111111, g_asT2FakeArr[5] = 0x22222222, g_asT2FakeArr[6] = 0x33333333, g_asT2FakeArr[7] = 0x44444444;
+    return (DWORD)(uintptr_t)g_asT2FakeArr;
+}
+static void AsT2eRefresh(int i, void* body, const DWORD* key, int nKey, AsEnt& e, DWORD* pool, LONG* poolN) {
+    const int slot = AS_MAXIC - 1;
+    const AsDesc* d0 = g_asDescOf[slot];
+    void* o0 = g_asOrig[slot];
+    g_asDescOf[slot] = AsT2Ic(i), g_asOrig[slot] = body;
+    memset(&e, 0x5C, sizeof(e));  // stale bytes everywhere: the refresh must not let them through
+    memcpy(e.key, key, nKey * 4);
+    AsRefresh(slot, e, pool, poolN);
+    g_asDescOf[slot] = d0, g_asOrig[slot] = o0;
+}
+static void TestAutShadowTier2IcE() {
+    assert(AS_NT2E == 5 && AS_NT2IC == 15 + AS_NT2E);
+    const char* nm[5] = {"ScriptCore.World::World_GetTilesWithFloorFeaturesImpl", "ScriptCore.World::World_FindPondRepresentativePositions",
+                         "ScriptCore.World::World_GetLotLocationAtFloorImpl", "ScriptCore.World::World_GetWorldToHouseboatDisplayPositionImpl",
+                         "ScriptCore.World::World_GetHouseboatDisplayToWorldPositionImpl"};
+    for (int i = 0; i < 5; i++) {
+        const AsDesc& d = *AsT2Ic(15 + i);
+        assert(!strcmp(d.name, nm[i]) && d.reason == AS_AB_POS && AsKindOfName(d.name) == 0 && d.nArg <= AS_KEY);
+        assert(d.owner != AO_OBJ && d.owner != AO_LIST && d.owner != AO_MEMO);  // e.om shares the union with lp / lastRead
+    }
+    assert(AsT2Ic(15)->kind == AK_ARRAY && AsT2Ic(15)->sz == 8 && AsT2Ic(15)->nArg == 5 && !AsT2Ic(15)->nOut && AsT2Ic(15)->owner == AO_CUT);
+    assert(AsT2Ic(16)->nArg == 3 && AsT2Ic(16)->nOut == 1 && AsT2Ic(16)->outIdx[0] == 2 && AsT2Ic(16)->of == (AS_OF_TRUE | AS_OF_ARR));
+    assert(AsT2Ic(17)->nArg == 5 && AsT2Ic(17)->sz == 8 && AsT2Ic(17)->outIdx[0] == 3 && AsT2Ic(17)->outSz[0] == 12 &&
+           AsT2Ic(17)->of == AS_OF_DIFF && AsT2Ic(17)->outMask == 0xDFF);
+    for (int i = 18; i < 20; i++)
+        assert(AsT2Ic(i)->nArg == 6 && AsT2Ic(i)->sz == 1 && AsT2Ic(i)->outIdx[0] == 5 && AsT2Ic(i)->outSz[0] == 12 &&
+               AsT2Ic(i)->of == AS_OF_TRUE && AsT2Ic(i)->owner == AO_CUT);
+    // gate: every E row needs Tier2Rows, Tier2IcRows and its own bit; the 15 older IC rows ignore the bits
+    const int e0 = AS_NDESC - AS_NT2E;
+    g_asTier2Rows = g_asTier2IcRows = true, g_asT2eBits = 0;
+    for (int i = 0; i < AS_NT2E; i++) assert(!AsDescOn(e0 + i));
+    assert(AsDescOn(e0 - 1));
+    g_asT2eBits = 16;  // Tier2HouseboatRow alone
+    assert(AsDescOn(AS_NDESC - 1) && !AsDescOn(e0));
+    g_asTier2IcRows = false;
+    assert(!AsDescOn(AS_NDESC - 1));
+    g_asTier2Rows = false, g_asT2eBits = 0;
+
+    static DWORD pool[256];
+    LONG poolN = 0;
+    AsEnt e;
+    auto fl = [](float v) { DWORD w; memcpy(&w, &v, 4); return w; };
+    // houseboat (row 19) and #21 (row 18): true -> 12 B out; false -> caller's out untouched (ledger §459 I-459-3)
+    for (int i = 18; i < 20; i++) {
+        const DWORD kT[5] = {1, 0, fl(1.0f), fl(2.0f), fl(3.0f)};
+        AsT2eRefresh(i, (void*)AsT2FakeBoat, kT, 5, e, pool, &poolN);
+        assert(e.r[0] == 1 && e.r[1] == 0);
+        float out[4] = {9, 9, 9, 9};
+        DWORD a[6] = {1, 0, kT[2], kT[3], kT[4], (DWORD)(uintptr_t)out};
+        assert(AsOutWrite(*AsT2Ic(i), e, pool, a) && out[0] == 2 && out[1] == 2 && out[2] == 5 && out[3] == 9);
+        const DWORD kF[5] = {2, 0, fl(1.0f), fl(2.0f), fl(3.0f)};
+        AsT2eRefresh(i, (void*)AsT2FakeBoat, kF, 5, e, pool, &poolN);
+        assert(e.r[0] == 0);
+        float keep[3] = {7, 8, 9};
+        a[5] = (DWORD)(uintptr_t)keep;
+        assert(AsOutWrite(*AsT2Ic(i), e, pool, a) && keep[0] == 7 && keep[1] == 8 && keep[2] == 9);
+    }
+    // #16 (row 17): bytes outside the static mask (9) and bytes this input did not write (10-11 without room data) keep
+    // the caller's values; the lot id comes back whole
+    {
+        const DWORD kR[4] = {fl(1.0f), fl(0.0f), fl(1.0f), 1};  // Vector3, roomDef 1: room short written
+        AsT2eRefresh(17, (void*)AsT2FakeLotLocAt, kR, 4, e, pool, &poolN);
+        assert(e.r[0] == 2 && e.r[1] == 1 && e.om == 0xDFF);
+        u8 out[12];
+        memset(out, 0xCC, sizeof(out));
+        DWORD a[5] = {kR[0], kR[1], kR[2], (DWORD)(uintptr_t)out, 1};
+        assert(AsOutWrite(*AsT2Ic(17), e, pool, a));
+        assert(out[0] == 0x40 && out[8] == 0x48 && out[9] == 0xCC && out[10] == 0x5A && out[11] == 0);
+        const DWORD kN[4] = {fl(1.0f), fl(0.0f), fl(1.0f), 0};  // no room data: room short untouched
+        AsT2eRefresh(17, (void*)AsT2FakeLotLocAt, kN, 4, e, pool, &poolN);
+        assert(e.om == 0x1FF);
+        memset(out, 0xCC, sizeof(out));
+        assert(AsOutWrite(*AsT2Ic(17), e, pool, a) && out[8] == 0x48 && out[9] == 0xCC && out[10] == 0xCC && out[11] == 0xCC);
+    }
+    // #15 (row 16): the game's array is copied to the pool at the cut (pointer not kept); a hit makes a fresh one
+    {
+        const AsGcMallocFn g0 = g_asGcMalloc;
+        AsNewArrayFn n0 = g_asNewArray;
+        g_asGcMalloc = AfT5Malloc, g_asNewArray = AsNewArrayGc;
+        const DWORD kP[2] = {3, 0};
+        AsT2eRefresh(16, (void*)AsT2FakePondPos, kP, 2, e, pool, &poolN);
+        assert(e.r[0] == 1 && e.payN == 4 && pool[e.pay] == 0xF10A7 && pool[e.pay + 1] == 2 && pool[e.pay + 3] == 0x40000000);
+        DWORD* got = NULL;
+        DWORD a[3] = {3, 0, (DWORD)(uintptr_t)&got};
+        assert(AsOutWrite(*AsT2Ic(16), e, pool, a) && got && got != g_asT2FakeArr && got[0] == 0xF10A7 && got[2] == 2 && got[5] == 0x40000000);
+        free(got);
+        const DWORD kQ[2] = {4, 0};
+        AsT2eRefresh(16, (void*)AsT2FakePondPos, kQ, 2, e, pool, &poolN);
+        DWORD* keep = (DWORD*)(uintptr_t)0x1234;
+        a[2] = (DWORD)(uintptr_t)&keep;
+        assert(e.r[0] == 0 && !e.payN && AsOutWrite(*AsT2Ic(16), e, pool, a) && keep == (DWORD*)(uintptr_t)0x1234);
+        // #7 (row 15): ulong[] payload = 2 dwords per element; the hit's 8-byte allocation holds them all
+        const DWORD kA[5] = {9, 0, 0, 4, 0xFFFFFFFF};
+        AsT2eRefresh(15, (void*)AsT2FakeTiles, kA, 5, e, pool, &poolN);
+        assert(e.payN == 2 + 2 * 2 && pool[e.pay] == 0xE10A7 && pool[e.pay + 1] == 2 && pool[e.pay + 5] == 0x44444444);
+        DWORD* arr = (DWORD*)g_asNewArray(pool[e.pay], pool[e.pay + 1], AsT2Ic(15)->sz);
+        memcpy(arr + 4, pool + e.pay + 2, (e.payN - 2) * 4);  // as the AK_ARRAY hit
+        assert(arr[2] == 2 && arr[4] == 0x11111111 && arr[7] == 0x44444444);
+        free(arr);
+        const DWORD kZ[5] = {0, 0, 0, 4, 0xFFFFFFFF};
+        AsT2eRefresh(15, (void*)AsT2FakeTiles, kZ, 5, e, pool, &poolN);
+        assert(e.r[0] == 0 && !e.payN);
+        g_asGcMalloc = g0, g_asNewArray = n0;
+    }
+}
+
 static void TestAutShadowRun() {
     Ts3nAutShadow& k = ts3native_autshadow;
     Ts3nMtProbe& m = ts3native_mtprobe;
@@ -774,8 +907,11 @@ static void TestAutShadowRun() {
     DeleteFileW(g_asJsonlPath);
     assert(got == 16 && !strcmp(buf, "{\"a\":1}\n{\"a\":1}\n") && k.logLines == 2);
     // the GC_malloc array allocator: MonoArray header (vtable, max_length), zeroed elements
-    DWORD* arr = (DWORD*)AsNewArrayGc(0xA0001, 3);
+    DWORD* arr = (DWORD*)AsNewArrayGc(0xA0001, 3, 4);
     assert(arr && arr[0] == 0xA0001 && arr[2] == 3 && arr[4] == 0 && arr[6] == 0);
+    free(arr);
+    arr = (DWORD*)AsNewArrayGc(0xA0002, 3, 8);  // ulong[] (docs/126 #7): 16 + 3 * 8 bytes, all zero
+    assert(arr && arr[0] == 0xA0002 && arr[2] == 3 && arr[4] == 0 && arr[9] == 0 && !AsNewArrayGc(0xA0002, 3, 2));
     free(arr);
     g_mtOnEnter = NULL, g_mtOnLeave = NULL, g_mtJobHook = NULL, g_asMode = -1, g_asWorkerTid = 0, g_afRandMt = 0;
     printf("autshadow run: %ld requests, %ld cuts for them, %ld reference runs (%ld RNG restores), %ld worker runs, %ld overrun, %ld epoch drop\n",
@@ -3081,6 +3217,7 @@ static void TestAutShadow() {
     TestAutShadowTier2IcG2();
     TestAutShadowTier2IcG3();
     TestAutShadowTier2IcG4();
+    TestAutShadowTier2IcE();
     TestAutShadowRun();
     TestAutLedger();
     TestAutShadowFull();
