@@ -1109,3 +1109,58 @@ Status (2026-11-08 ~10:30 UTC): steps 1-4 below done; not merged, not run.
   4. Queue: C0 arm in `tools/harness/queues/jit-exits.json`: `bp/ip/sv-jit-exits-count`, 15 min, bundle switches on (as the bundle-on arms)
      + `Count=1`, logRequire the OK line with `Count=1` and a `jitcount: end` line; `--dry-run` only.
 - Not checked (at the source-only commit): whether it compiles; now built and selftested, see Status above.
+
+## C5 ClauseLazy: 5-arg Array.Copy lazy body + host DirectLeaf (2026-11-08, branch `feature/monojit-arraycopy5` from master 91269f04, commit 9cb60639, not merged) [built, host gates run; game not run]
+
+Pair **arraycopy5-1108**: `game-copy/ts3native.asi.arraycopy5-1108` (ts3native 0.36.212, sha256 a8c1b3aea4fc...) + `game-copy/ts3fixes.package.arraycopy5-1108`
+(= master1108's package f2826284; no mods change), both in builds.json.
+- Host `MONOHOST_JITCLAUSELAZY=1` / game `[MonoJit] ClauseLazy=1` (default 0; OK line `..., Ldsflda=%d, ClauseLazy=%d`; in game a clause method still compiles
+  only with `Wide=1`). A method with clauses gets a lazy body; `JitClauseMark` marks every position inside a try or handler region and the lazy pass
+  emits those as plain exits (frame written by JitLazyMat, then EA's handler). So the lazy body never runs a protected word: EA's clause search
+  (it walks the MonoInvocation chain and reads `[inv+0x1C]` per frame), leave / endfinally and rethrow see the frame an uncompiled call leaves, and a
+  handler resumes in the normal body (JIT_OP dispatch). A filter (EA asserts on kind 1 at 0xE5414C), any kind but 0 / 2, or a range past the code:
+  no lazy body. Protected exits follow the CallExit rule (without CallExit a hot one drops the lazy body).
+- EA's clause table [verified: disassembly 0xE5410A-0xE54127 (search), 0xE542C1-0xE542D2 (finally walk)]: pointer `[rm+0x18]`, count byte `[rm+0x41]`,
+  0x18-byte entries: kind (0 catch, 1 filter, 2 finally), try start, try length, handler start (all in mint words: `([inv+0x1C] - [rm]) >> 1`), handler
+  length at +0x10 [inferred from Mono's layout, then checked by the host proof lines: every handler ends inside the code and the regions are
+  contiguous, e.g. Array.Copy `try 205+15 handler 220+65, try 317+15 handler 332+65` in 408 words].
+- Host `MONOHOST_JITDIRECTLEAF=1`: the game's DirectLeaf=1 rule (no guarded site, a call site drops the lazy body even with CallExit, no lazy calls from
+  a lazy body); the host's lazyOk scan now also skips pure icall sites, as the game's does.
+- Game list: Array.Copy compile rows (4 overloads, IL 51 / 501 / 158 / 45; jit-hot.csv row 13 verdict set to compile by hand). In game, with Wide=0 the
+  5-arg overload is refused ("exception clauses") and the others compile.
+- Proof line (host and game): `jit: clause lazy body <method>: n of m positions in clauses, w words, kind k try a+b handler c+d` (game: first 64).
+- Corpus block KCL (cases 239-240, `JitKCL.*`): Array.Copy's catch paths from compiled loops (object[] holding a string to int[], long[] to int[],
+  object[] to string[], widening, references; exception type + message hashed) and clause callees (catch inside, throw before a try, rethrow, finally,
+  an uncaught type). Native selftest `TestMonoJitClauseLazy` (off / filter / range past / CallExit=0 refusals, normal body unchanged, lazy call exits at
+  the try's first word with the frame written and the callee's MonoInvocation method set, an unreached region returns natively).
+
+Gates (worktree monohost, CallExit VtOps NewVt FastCopy Ldsflda = 1, INLINE=2 WIDE=1, `MONOHOST_JIT=verify`):
+
+| ClauseLazy | lazy | DirectLeaf | corpus (262 cases) | runs |
+|---|---|---|---|---|
+| 1 | on | 0 | 0 differ, 0 unstable, MISMATCH 0 (per-call ok 61470) | 4 of 4 clean |
+| 0 | on | 0 | 0 differ, 0 unstable, MISMATCH 0 | 1 |
+| 1 | off | - | 0 differ, 0 unstable, MISMATCH 0 (per-call ok 63929) | 1 |
+| 1 | on | 1 | 0 differ, 0 unstable, MISMATCH 0 (per-call ok 62684) | 5 runs: 4 clean, 1 with 20 faults in the M1.3 / M2 cctor sweeps (see Open) |
+| 0 | on | 1 | 0 differ, 0 unstable, MISMATCH 0 | 4 of 4 clean |
+
+Host lazy bodies 1091 -> 1121 with ClauseLazy (lazy on, DirectLeaf=0); 30 clause methods get one, among them System.Array.Copy (68 of 199 positions in
+clauses) and DesireCurve.GetYFromX. Every run has the same one selftest FAIL `AS-install guards ... Setup -> Version 11` (AutShadow install check, in the
+ClauseLazy=0 arms too; not this change). Replay `probe-out/jit-replay-all.txt --mode verify --lazy`, switches VtOps, CallExit, NewVt, Inline=2, Wide,
+ClauseLazy (+ FastCopy, Ldsflda env): 5468 inputs, 5282 ran, 0 differ, 0 unstable, 186 skipped, 0 faulted, per-call ok 1413749, MISMATCH 0 (an old
+capture: few or no 5-arg Copy inputs; the ac5 captures give the real replay). ts3native build.cmd selftest ok; selftest-all 217 PASS 0 FAIL 5 SKIP;
+hook-sites --check pass.
+
+**Open:** the one faulting DirectLeaf=1 + ClauseLazy=1 host run: first fault in CRT strnlen (monohost.exe+0x3A700, read 0xD) called from EA code
+(0xE4BE73) in the HouseboatUtils cctor, then 19 faults at a wild EIP 0x0CC393F8. No clause lazy body had been compiled before the first fault (the
+last compile lines equal the clean DirectLeaf=1 ClauseLazy=0 run's), so ClauseLazy is not shown to be the cause, and not shown not to be either. The
+game queue runs DirectLeaf=0 (the arm with 4 of 4 clean). Before anyone runs DirectLeaf=1 with ClauseLazy=1: rerun that arm with the jit dump on
+until it repeats, then triage per AGENTS.md (crash cause before fix).
+
+**Next step (exact):** with the game free, after this branch is merged (pair files are parked in the main checkout's `game-copy/`):
+`node tools/harness/queue.ts tools/harness/queues/jit-exits.json --no-smoke --only bp-jit-ac5-smoke,bp-jit-ac5-capture,ip-jit-ac5-capture,sv-jit-ac5-capture`,
+then per world `node tools/jit-replay.ts --capture probe-out/jit-capture-<w>-ac5.jitcap --out probe-out/jit-capture-<w>-ac5.txt --summary` and
+`node tools/jit-replay.ts --run probe-out/jit-capture-<w>-ac5.txt --mode verify --lazy --switches VtOps=1,CallExit=1,NewVt=1,Inline=2,Wide=1,FastCopy=1,Ldsflda=1,ClauseLazy=1`
+(gate 0 differ, 0 faulted, MISMATCH 0), then `--only bp-jit-ac5-bundle-on,bp-jit-ac5-bundle-off,ip-jit-ac5-bundle-on,ip-jit-ac5-bundle-off,sv-jit-ac5-bundle-on,sv-jit-ac5-bundle-off --no-smoke`.
+The on arms require the `jit: clause lazy body ... Array.Copy` line. The ac5 OK-line regexes include `Count=0` (master's OK line prints Count between
+NewVt and FastCopy); the older c3g jobs' regexes lack it and will fail their logRequire on master1108 (fix: insert `Count=0, `).
