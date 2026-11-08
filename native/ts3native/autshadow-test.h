@@ -383,7 +383,7 @@ static void AfT5Request(int id) {
 // guard lookup, and their layouts follow the managed externs (ledger §428)
 static void TestAutShadowTier2Rows() {
     assert(!g_asTier2Rows);
-    const AsDesc* d = kAsDesc + AS_NDESC - AS_NT2;
+    const AsDesc* d = kAsDesc + AS_NDESC - AS_NT2IC - AS_NT2;
     assert(!strcmp(d[0].name, "ScriptCore.World::World_IsOnRoofImpl") && d[0].owner == AO_OBJ && d[0].kind == AK_INT && d[0].nArg == 2 && d[0].sz == 1);
     assert(!strcmp(d[1].name, "ScriptCore.Objects::Objects_GetHeightAboveFloor") && d[1].owner == AO_OBJ && d[1].kind == AK_FP && d[1].nArg == 2 && d[1].sz == 4);
     assert(!strcmp(d[2].name, "ScriptCore.Objects::Objects_GetForward") && d[2].owner == AO_OBJ && d[2].kind == AK_STRUCT && d[2].nArg == 2 && d[2].sz == 12);
@@ -391,6 +391,89 @@ static void TestAutShadowTier2Rows() {
     // the float and struct returns need their kind entries (autshadow-kinds.h), the two integer ones must have none
     assert(AsKindOfName(d[1].name) == 'f' && AsKindOfName(d[2].name) == 's' && AsKindOfName(d[0].name) == 0 && AsKindOfName(d[3].name) == 0);
 }
+
+// docs/126 §8 IC rows (docs/data/tier2-rows-handoff.md). Shared: the gate and the per-row check. Each group's rows get one
+// test function below (G1 here; G2-G4 lanes fill their own). Per row: the descriptor matches the §4.1 stack layout, the kind
+// table agrees (float/struct returns need an entry, the rest none), and a dummy cdecl body with that layout, called the way
+// AsRefresh calls the game's body (AsCallRaw with dummy inputs, never a game address), gives the answer the row would store.
+static const AsDesc* AsT2Ic(int i) { return kAsDesc + AS_NDESC - AS_NT2IC + i; }
+static void AsT2IcRow(int i, const char* name, int owner, int kind, int nArg, int sz, int reason) {
+    const AsDesc& d = *AsT2Ic(i);
+    assert(!strcmp(d.name, name) && d.owner == owner && d.kind == kind && d.nArg == nArg && d.sz == sz && d.reason == reason);
+    assert(!d.nOut && !d.strMask && !d.lotClear && d.nArg <= AS_KEY);
+    assert(AsKindOfName(d.name) == (kind == AK_FP ? 'f' : kind == AK_STRUCT ? 's' : 0));
+}
+// one AsRefresh-style call of a dummy body: args are the stack dwords (hidden result pointer first for struct rows)
+static AsRet AsT2IcCall(int i, void* body, const DWORD* args) {
+    const AsDesc& d = *AsT2Ic(i);
+    AsRet r = {0xEEEEEEEE, 0xEEEEEEEE, 0};
+    AsCallRaw(body, args, d.nArg + (d.kind == AK_STRUCT), &r, d.kind == AK_FP);
+    AsMaskRet(d, &r.lo);
+    return r;
+}
+static void TestAutShadowTier2IcGate() {
+    assert(!g_asTier2Rows && !g_asTier2IcRows && AS_NDESC > AS_NT2 + AS_NT2IC);
+    assert(AsNDescOn() == AS_NDESC - AS_NT2 - AS_NT2IC);
+    g_asTier2IcRows = true;  // IcRows alone (the ini read refuses it) still leaves both sets out
+    assert(AsNDescOn() == AS_NDESC - AS_NT2 - AS_NT2IC);
+    g_asTier2Rows = true;
+    assert(AsNDescOn() == AS_NDESC);
+    g_asTier2IcRows = false;
+    assert(AsNDescOn() == AS_NDESC - AS_NT2IC);
+    g_asTier2Rows = false;
+    for (int i = 0; i < AS_NT2IC; i++)  // no row twice, none of them a v0 / docs/208 / docs/219 row
+        for (int j = 0; j < AS_NDESC; j++) assert(AsT2Ic(i) == kAsDesc + j || strcmp(AsT2Ic(i)->name, kAsDesc[j].name));
+}
+// G1 terrain and floor (rows 0-5): dummy bodies with the §4.1 layouts; junk in the high bytes of bool returns is masked
+static float __cdecl AsT2FakeHeight(float x, float z, DWORD bridges) { return x * 2 + z + (bridges & 0xFF); }
+static DWORD __cdecl AsT2FakeType(float, float, DWORD level) { return level == 1 ? 0x10 : 2; }
+static DWORD __cdecl AsT2FakeFloorFeat(DWORD lotLo, DWORD lotHi, DWORD x, DWORD z, DWORD lvl, DWORD flags, DWORD mask) {
+    return 0xABCD00 | ((lotLo ^ lotHi ^ x ^ z ^ lvl) & flags & mask & 1);
+}
+static DWORD __cdecl AsT2FakePuddle(float, float, float, DWORD flags, DWORD) { return 0x7700u | (flags == 4 ? 1u : 0u); }  // §4.1 #6: mask unread
+static DWORD __cdecl AsT2FakeCamera(float x, float) { return 0x5500u | (x > 0 ? 1u : 0u); }
+static DWORD __cdecl AsT2FakePlatform(float, float y, float) { return 0x3300u | (y > 1 ? 1u : 0u); }
+static void TestAutShadowTier2IcG1() {
+    AsT2IcRow(0, "ScriptCore.World::World_GetTerrainHeightImpl", AO_WORLD, AK_FP, 3, 4, AS_AB_POS);
+    AsT2IcRow(1, "ScriptCore.World::World_GetTerrainTypeImpl", AO_WORLD, AK_INT, 3, 4, AS_AB_POS);
+    AsT2IcRow(2, "ScriptCore.World::World_HasFloorFeaturesImpl", AO_CUT, AK_INT, 7, 1, AS_AB_POS);
+    AsT2IcRow(3, "ScriptCore.World::World_HasFloorFeaturesWorldPosImpl", AO_CUT, AK_INT, 5, 1, AS_AB_POS);
+    AsT2IcRow(4, "ScriptCore.World::World_IsCameraRoutableImpl", AO_WORLD, AK_INT, 2, 1, AS_AB_POS);
+    AsT2IcRow(5, "ScriptCore.World::World_IsOnPlatformImpl", AO_WORLD, AK_INT, 3, 1, AS_AB_POS);
+    auto fl = [](float v) { DWORD w; memcpy(&w, &v, 4); return w; };
+    {
+        const DWORD a[3] = {fl(3.0f), fl(4.0f), 0x12345601};  // bridges: only the low byte is the bool
+        const AsRet r = AsT2IcCall(0, (void*)AsT2FakeHeight, a);
+        assert(r.f == 11.0 && r.hi == 0);
+    }
+    {
+        const DWORD a[3] = {fl(1.0f), fl(2.0f), 1};
+        assert(AsT2IcCall(1, (void*)AsT2FakeType, a).lo == 0x10 && AsT2IcCall(1, (void*)AsT2FakeType, a).hi == 0);
+    }
+    {
+        const DWORD a[7] = {7, 0, 2, 3, 1, 4, 0xFFFFFFFF};  // lot 7, tile (2, 3, level 1), flags 4, mask all
+        assert(AsT2IcCall(2, (void*)AsT2FakeFloorFeat, a).lo == 0);  // 7^2^3^1 = 7, & 4 & 1 = 0, high bytes masked
+        const DWORD b[7] = {7, 0, 2, 3, 1, 5, 0xFFFFFFFF};
+        const AsRet r = AsT2IcCall(2, (void*)AsT2FakeFloorFeat, b);
+        assert(r.lo == 1 && r.hi == 0);
+    }
+    {
+        const DWORD a[5] = {fl(1.0f), fl(0.0f), fl(2.0f), 4, 0};
+        assert(AsT2IcCall(3, (void*)AsT2FakePuddle, a).lo == 1);
+        const DWORD b[5] = {fl(1.0f), fl(0.0f), fl(2.0f), 2, 0};
+        assert(AsT2IcCall(3, (void*)AsT2FakePuddle, b).lo == 0);
+    }
+    {
+        const DWORD a[2] = {fl(5.0f), fl(-1.0f)};
+        assert(AsT2IcCall(4, (void*)AsT2FakeCamera, a).lo == 1);
+        const DWORD b[3] = {fl(0.0f), fl(2.5f), fl(0.0f)};
+        assert(AsT2IcCall(5, (void*)AsT2FakePlatform, b).lo == 1);
+    }
+}
+// G2 pools (rows 6-8), G3 lot/room (rows 9-10), G4 object fields + session (rows 11-14): their lanes fill these
+static void TestAutShadowTier2IcG2() {}
+static void TestAutShadowTier2IcG3() {}
+static void TestAutShadowTier2IcG4() {}
 
 static void TestAutShadowRun() {
     Ts3nAutShadow& k = ts3native_autshadow;
@@ -2928,6 +3011,11 @@ static void TestAutShadow() {
     printf("autshadow: %ld IC slots, %ld cuts (max %ld us), %ld entries, %ld audits, %ld aborts\n", k.guardSlots, k.cuts,
            k.cutMaxUs, k.entries, k.auditN, k.abortTotal);
     TestAutShadowTier2Rows();
+    TestAutShadowTier2IcGate();
+    TestAutShadowTier2IcG1();
+    TestAutShadowTier2IcG2();
+    TestAutShadowTier2IcG3();
+    TestAutShadowTier2IcG4();
     TestAutShadowRun();
     TestAutLedger();
     TestAutShadowFull();
