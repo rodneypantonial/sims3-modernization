@@ -40,7 +40,7 @@ using Sims3.SimIFace;
 //        on_lot, tries, cycle, running (a DanceTogetherA in a fired actor's queue), returned (ts3fixes FindAndRoute returns +
 //        throws since the last fire, all floors; -1 without the counters), settled (returned >= fired pairs, none running, or 90 s after the fire: gave_up),
 //        floors (lot, cam, floor_sims), stalled (fail-fast: positions, current interactions and the dance counters unchanged for
-//        60 s = two 30 s checks).
+//        60 s = two 30 s checks; op state: never while a fired pair still dances inside its 90 s gave_up window, which bounds that wait).
 // Never touches a household Sim: every op re-checks the scope and throws on a household, selectable or unknown-scope Sim.
 namespace Ts3Agent
 {
@@ -260,7 +260,10 @@ namespace Ts3Agent
                 sig += ret;
                 int now = System.Environment.TickCount;
                 if (sig != sDtSig) { sDtSig = sig; sDtSigAt = now; }
-                r["stalled"] = now - sDtSigAt >= 60000;
+                // a long dance is the expected state, not a stall: inside the 90 s window gave_up ends the wait (proof 16, 2026-11-08: 60 s stall
+                // fired first in the even-cycle mem_gc wait with 2 of 4 floors still dancing)
+                bool dancing = op == "state" && running && sDtCycle > 0 && now - sDtFiredAt < 90000;
+                r["stalled"] = !dancing && now - sDtSigAt >= 60000;
                 r["sims"] = cur;
             }
             return r;
