@@ -57771,8 +57771,8 @@
     "bug": "docs/539: the CAS compositor registry (+0x104) has no release path in play: outfit builds add entries that stay at 2 references for good (rcN, eaRes growth over long sessions)",
     "fix": "ts3native [CasTrim] Mode 3 (save sweep), Mode 4 (count only, with Probe=1 the docs/539 probes), counters v171; ts3fixes CasTrimKeep.cs (keep list, pump). Job ini [CasTrim] Install=1 Mode=3|4 Probe=1",
     "save": "Baseline-BP",
-    "note": "UNVERIFIED (built 2026-11-07, never run). Stress repro, realism stress (outfit_change for up to 8 Sims at once, spawn_sims, forced age_up), memory rule: cycles with mem marks, not a soak. Extends castrim-checks: 3 cycles of outfit churn, new NPC, aged townie and a scratch save, then the texture checks after a sweep, after a reload and after a vacation round trip. Mode 4: P1-P7 and the P5 order. Mode 3: rcN and registry flat across cycles from the second one, ctSwept > 0, ctMissed 0, shots match start by eye (probe-out/shots/*-compositor-{live,cas}-{start,sweep,reload,travel}.jpg). Writes the scratch save Compositor-Churn-Scratch.",
-    "expect": "ctSaves >= 3, ctMarksFence > 0, ctLive > 0, ctDoomed > 0, ctRefused 0 in both modes (a refusal names its reason); Mode 3: ctSwept > 0, ctMissed 0, ctOtherThread 0",
+    "note": "UNVERIFIED (built 2026-11-07, never run). Stress repro, realism stress (outfit_change for up to 8 Sims at once, spawn_sims, forced age_up), memory rule: cycles with mem marks, not a soak. Extends castrim-checks: 3 cycles of outfit churn, new NPC, aged townie and a scratch save, then the texture checks after a sweep, after a reload and after a vacation round trip. Mode 4: P1-P7 and the P5 order. Mode 3: doomed swept at each save, registry minus doomed minus live bounded (not flat: live grows with the outfits the repro adds, docs/539 §11), ctSwept > 0, ctMissed 0, shots match start by eye (probe-out/shots/*-compositor-{live,cas}-{start,sweep,reload,travel}.jpg). Writes the scratch save Compositor-Churn-Scratch.",
+    "expect": "ctSaves >= 3, ctMarksFence > 0, ctLive > 0, ctDoomed > 0, ctRefused only for the travel saves ('no keep list for this save', by design; any other reason is a bug, docs/539 §11); Mode 3: ctSwept > 0, ctMissed 0, ctOtherThread 0",
     "steps": [
       {
         "cmd": "time",
@@ -58176,11 +58176,48 @@
           "world": "france",
           "days": 2
         },
-        "waitS": 5
+        "waitS": 5,
+        "note": "docs/539 §11: wait for arrival; without it travel_home landed in the travel save/load (no reply)",
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
       },
       {
         "cmd": "travel_home",
-        "waitS": 5
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
       },
       {
         "cmd": "time",

@@ -3,7 +3,7 @@
   "jobs": [
     {
       "id": "bp-castrim-live-mode3",
-      "note": "Correctness (~24 min), Mode 3 live, docs/539 §7: repro compositor-churn (3 cycles of outfit churn, new NPC, aged townie, scratch save per cycle = 3+ saves, then shots after sweep, reload and vacation round trip). Build asi-castrim3 = ts3native.asi.castrim3 (0.36.187, 26eb005d), newest castrim build in builds.json. Pass: ctSwept > 0; ctMissed 0, ctOtherThread 0, ctRefused 0, ctFull 0 (read at every save); every \"cas trim: save #N mode 3: registry\" line: registry entries flat or falling from the second save; ctKeptAsync per save read from the same line (informational: those keys must stay, never swept); swept/refused counts per save; no FAIL line; scriptErrorsMax 0; shots *-compositor-{live,cas}-{start,sweep,reload,travel}.jpg match start by eye. Ships Mode 3 ON if nothing is missed.",
+      "note": "Correctness (~24 min), Mode 3 live, docs/539 §7: repro compositor-churn (3 cycles of outfit churn, new NPC, aged townie, scratch save per cycle = 3+ saves, then shots after sweep, reload and vacation round trip). Build asi-castrim3 = ts3native.asi.castrim3 (0.36.187, 26eb005d), newest castrim build in builds.json. Pass: ctSwept > 0; ctMissed 0, ctOtherThread 0, ctFull 0 (read at every save); ctRefused counts only travel/SaveWorld saves (\"no keep list for this save\", by design, docs/539 §10.6 b, §11): any other refusal reason fails (logForbid), and the 3 scratch saves must each sweep (logRequire 3 registry lines); every \"cas trim: save #N mode 3: registry\" line: doomed swept at each save, and (registry - doomed) - live bounded by young + Named + Async + a few hundred held-not-live (not flat: live grows with the outfits the repro adds; docs/539 §11); ctKeptAsync per save read from the same line (informational: those keys must stay, never swept); swept/refused counts per save; no FAIL line; scriptErrorsMax 0; shots *-compositor-{live,cas}-{start,sweep,reload,travel}.jpg match start by eye. Ships Mode 3 ON if nothing is missed.",
       "asi": "game-copy/ts3native.asi.g2pair1108",
       "pinReason": "a build of feature/castrim-mode3 (native + ts3fixes change)",
       "fixesPackage": "game-copy/ts3fixes.package.g2pair1108",
@@ -32,9 +32,10 @@
         "^cas trim: save #\\d+ mode \\d: registry ": 3,
         "^diag: castrim #\\d+ mark ": 3,
         "^allocsites: #\\d+ mark ev=cc-cycle ": 3,
-        "^cas trim: save #d+ mode 3: registry ": 3
+        "^cas trim: save #\\d+ mode 3: registry ": 3
       },
       "logForbid": {
+        "^cas trim: save #\\d+: no sweep: (?!no keep list for this save)": 0,
         "^FAIL\\b": 0,
         "^diag: mem(sus)? .*=[-\\d.]+! ": 0,
         "[\\\\/]Users[\\\\/][^<]": 0
@@ -72,13 +73,6 @@
           "op": ">=",
           "value": 1,
           "why": "no native save seen 10 min in: the save detour is not in, or the repro did not save"
-        },
-        {
-          "afterSec": 600,
-          "counter": "ctRefused",
-          "op": "<=",
-          "value": 0,
-          "why": "mode 3 refused a save: read the \"cas trim: save #N\" line (P5 order, keep list, thread)"
         },
         {
           "afterSec": 600,

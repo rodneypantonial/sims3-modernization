@@ -248,3 +248,48 @@ No clean night needed: this is correctness plus marks, not timing.
 7. Part record `+0x64` (Parse `0x5EA6B7`, set after a lookup-table hit `0x5DF2E0`): how many outfits rebuild compositors at every parse (P2). If many, that is a second, separate growth path.
 8. The Lot manager's release side was not read in full.
 9. Rodney's own saves: all growth numbers are from one long-history save with a mod stack.
+
+## 11. Live Mode 3 run `bp-castrim-live-mode3`: the travel_home FAIL (2026-11-08, ledger §455; static, no game run)
+
+Job: queue `castrim-live.json`, ts3native 0.36.190 (pair g2pair1108), `[CasTrim] Mode=3 Install=1 Probe=1 MinAgeSec=60`, repro `compositor-churn`, 00:49-01:09 UTC. FAIL line: `repro step travel_home failed: no reply to 'travel_home' (game paused, loading or blocked?)`. Files: `probe-out/queue/castrim-live-2026-11-08-bp-castrim-live-mode3{.log,-0049-ts3native.log}`, `chainc-castrim-live.out`. §10 (static map, emulation) is on branch `docs/castrim-emu-verify`.
+
+### 11.1 The stall: the repro, not CasTrim [verified (log, repro source); travel outcome inferred]
+
+- The repro sent `travel_home` 5 s after `travel_vacation` was queued, with no wait for arrival: `"cmd": "travel_vacation" ... "waitS": 5` then `"cmd": "travel_home", "waitS": 5` (repros.json, `compositor-churn`). Timeline: `01:09:33 ... travel_vacation: {"ok":true,... "queued":true}`, `01:09:46 ... travel_home: {"ok":false,"error":"no reply ..."}`.
+- In those 13 s the game was in the travel save: `save: result 0 travel 1/1 total 10914 ms: ... write 10902`, then the France load starts. A travel load blocks the agent. The same trip without CasTrim (`wake-park-ab-2026-11-01-bp-wake-park-travel`) took `until met after 56 s` to arrive, because that repro waits on `travel_state` (`on_vacation` true, `in_travel` false) before `travel_home`.
+- The travel save is as long as without CasTrim: here world save 9125 ms + post-save listeners 1781 ms = 10914 ms; wake-park travel save 8516 + 1453 = 9991 ms.
+- CasTrim did nothing on that save: `cas trim: save #4: no sweep: no keep list for this save`. `CtSweepSave` returns before the walk in Mode 3 (`castrim.cpp:473-477`), so nothing was doomed or pending. The save #3 sweep had finished long before: `cas trim: sweep done: swept 3053 in total` (log line 6964 of 8770); the last diag line `save-end reg=36135 ... doomed=3053 swept=3053`.
+- No lock or wait in `castrim.cpp` (no `EnterCriticalSection`, SRW, `Sleep` or `WaitFor*`). EA's own clear-all at a world unload (`0x5EEA90` -> `0x5EE640`) passes no hook of ours; we call `0x5EE640` only from our sweep (`CT_ERASE`, `castrim.cpp:46`), and no sweep was pending. So CasTrim cannot have erased something the loading world used.
+- What is not proven: that the France load and the trip home finish under Mode 3. The harness ended the game at the FAIL, 13 s in. The rerun with the fixed repro shows it.
+
+Fix (repro): `compositor-churn` `travel_vacation` and `travel_home` now wait on `travel_state` (every 10 s, max 900 s), copied from the wake-park travel repro.
+
+### 11.2 `ctRefused` 1: the travel save, a correct refusal [verified (log, source)]
+
+The one refusal is save #4, the travel save (`LoadSaveManager.SaveTravel` from `GameStates`), which does not pass the ts3fixes `SaveGameSynchronous` hook, so no keep list was sent: `CtRefuse` answers `"no keep list for this save"` (`castrim.cpp:420`) and Mode 3 sweeps nothing. That is the designed safe path (§10.6 b). The pass rule `ctRefused 0` was wrong for a repro with a trip; a round trip has 2 travel saves.
+
+Rule fix (queue `castrim-live.json`): the `ctRefused <= 0` early gate is gone; `logForbid` `^cas trim: save #\d+: no sweep: (?!no keep list for this save)` fails any other reason (thread, CAS open, incomplete keep list, P5 order, empty live set); `logRequire` 3 `mode 3: registry` lines makes each of the 3 scratch saves sweep, so a missing keep list on a normal save still fails. Also fixed: the duplicate `logRequire` key `^cas trim: save #d+ mode 3: registry ` (no backslash) could never match and would have failed every run.
+
+### 11.3 The exceptions: startup, first chance, in every run [verified (log)]
+
+`C0000005` at `spfileq.dll+0x672C`, `+0x666C`, `setupapi.dll+0x2A3A3` (thread 28220, the thread that loaded ts3native) and two `E06D7363` (28220, 29324) are at log lines 281-289, before CasTrim's first insert (`cas trim: first insert on thread 13164`, line 482). The 40 newest ts3native logs in probe-out/queue all have the setupapi AV once and `E06D7363` twice at the same place (line 261-286), CasTrim off in all but this one. The log header says `first 16 first-chance exceptions`. Not a crash, not ours to triage.
+
+### 11.4 Registry growth between saves: live working set, not a leak [verified (log); held-not-live cause inferred]
+
+Per save (Mode 3 save lines): registry = refs-kept + young + Async + Named + doomed, exactly.
+
+| Save | Registry | Live | Doomed this save | Kept refs | Young | Async | Named | Registry - doomed - live |
+|---|---|---|---|---|---|---|---|---|
+| #1 | 37527 | 34939 | 1981 | 34993 | 541 | 0 | 12 | 607 |
+| #2 | 35725 | 34979 | 531 | 35063 | 49 | 18 | 64 | 215 |
+| #3 | 36192 | 35231 | 541 | 35379 | 163 | 18 | 91 | 420 |
+
+- The +467 from #2 to #3 is live +252 (the cycle's new NPC and aged townie; outfits 1768 -> 1775), young +114 (built in the last 60 s, judged at the next save), Named +27, and held-not-live (kept refs - live) 84 -> 148.
+- Without the sweep the same churn on the same save grows steadily: `compositor-probe-2026-11-07-bp-compositor-probe` save-starts 36721, 37333, 38585 (+612, +1252); after the reload Mode 3 loaded at 35476 against 34928 at the first load.
+- Held-not-live (54, 84, 148) is the one part that grows; it is entries above 2 references that EA's live set does not list (outfits in the map not worn, builds in flight; leak path e of §10.6) [inferred]. 3 points are too few to call it growth.
+
+Pass rule: not "flat". Doomed swept at each save, and (registry - doomed) - live bounded by young + Named + Async plus a few hundred held-not-live, with live growing only with the outfits the repro adds. Written into the queue note and the repro.
+
+### 11.5 Verdict
+
+Not ours: the stall is a repro wait missing on the trip, and `ctRefused` 1 is the designed travel-save refusal. Fixes are in the repro and the queue checks, no code change. Rerun (needs Rodney's OK): `bp-castrim-live-mode3` as is, same build; pass also needs the trip round trip to finish and the `*-compositor-*-travel.jpg` shots to match. CasTrim Mode 3 can ship ON this week only after that rerun passes: the sweep, the reload (`load_save` met after 50 s, reload shots taken) and the 3 sweeps are seen, the trip round trip under Mode 3 is not.
