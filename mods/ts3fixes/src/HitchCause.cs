@@ -329,7 +329,8 @@ namespace Ts3Fixes
                 Vector3 dest = r.GetApproximateOriginalDestination();
                 HcLine("boatreplan: " + ms + " ms, " + (async ? "async" : "sync") + " " + res.mType + ", caller " + b.Caller + ", prev " + b.Prev + ", sim " + b.Sim + " uf=" + b.SimWhy
                     + ", " + b.Boat + ", class " + (b.Unseen ? "unseen" : "seen") + ", job " + (b.Take ? "could" : "no") + " why " + b.Why + ", ufskip " + b.Uf + ", dist " + (dest - b.From).Length().ToString("0.0")
-                    + ", route " + r.GetRouteLength().ToString("0.0") + " paths " + r.GetNumPaths() + ", lot " + b.Lot + ", " + V(b.From) + " to " + V(dest));
+                    + ", route " + r.GetRouteLength().ToString("0.0") + " paths " + r.GetNumPaths() + ", lot " + b.Lot + ", " + V(b.From) + " to " + V(dest)
+                    + ", cleared " + UbClearedText(b.SimId));  // docs/247 §12.9: the UbTrip exit behind a "no refusal" replan
             }
             catch (Exception) { }
         }
