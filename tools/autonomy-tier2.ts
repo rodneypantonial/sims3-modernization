@@ -135,7 +135,9 @@ export const TIER2_BUILT = new Set(['World_GetPoolObjectIdForPoolBelowPositionIm
   'Objects_GetBoundingBox', 'Objects_IsValid', 'World_LightGetDimmerImpl', 'World_GetWorldFileName',
   // E rows: write mask (E1) and ulong[] copy (E2), docs/data/tier2-enablers-handoff.md
   'World_GetTilesWithFloorFeaturesImpl', 'World_FindPondRepresentativePositions', 'World_GetLotLocationAtFloorImpl',
-  'World_GetWorldToHouseboatDisplayPositionImpl', 'World_GetHouseboatDisplayToWorldPositionImpl']);
+  'World_GetWorldToHouseboatDisplayPositionImpl', 'World_GetHouseboatDisplayToWorldPositionImpl',
+  // E3 rows: level-bit gate (docs/51 §463)
+  'World_GetTerrainSurfaceTypeImpl', 'World_GetFloorSurfaceTypeImpl']);
 export function icClass(name: string): string {
   const meth = name.slice(name.indexOf('::'));
   if (snap.has(meth)) return snap.get(meth)!;
