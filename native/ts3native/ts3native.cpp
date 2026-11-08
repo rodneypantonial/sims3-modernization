@@ -16,7 +16,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.205"
+#define TS3NATIVE_VERSION "0.36.209"
 #endif
 
 typedef unsigned char u8;
