@@ -69,13 +69,17 @@ namespace Ts3Agent
         }
 
         // queued (not running) autonomous picks that fail the game's own Test: ts3fixes FlipCheck must have cancelled them
-        static int FocusBadQueue(Sim s)
+        static int FocusBadQueue(Sim s, out string names)
         {
             int bad = 0;
+            names = null;
             if (s.InteractionQueue == null) return 0;
             InteractionInstance head = s.InteractionQueue.GetHeadInteraction();
             foreach (InteractionInstance ii in new List<InteractionInstance>(s.InteractionQueue.InteractionList))
-                if (ii != head && ii.Autonomous && !ii.Test()) bad++;
+                if (ii != head && ii.Autonomous && !ii.Test()) { bad++; names = (names == null ? "" : names + ", ") + ii.GetInteractionName(); }
+            int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
+            bad = FocusRules.SnapQueue(bad, c != null && c.Length > 624 ? c[624] : 0);
+            if (bad == 0) names = null;
             return bad;
         }
 
@@ -93,7 +97,9 @@ namespace Ts3Agent
             x.InRabbitHole = s.SimInRabbitHolePosture;
             x.Routing = routing;
             x.Held = InTransit(s);
-            x.BadQueue = test ? FocusBadQueue(s) : -1;
+            string bad = null;
+            x.BadQueue = test ? FocusBadQueue(s, out bad) : -1;
+            x.BadNames = bad;
             return x;
         }
 

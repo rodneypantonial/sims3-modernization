@@ -23,6 +23,7 @@ namespace Ts3Agent
             public bool InRabbitHole;   // SimInRabbitHolePosture (docs/222 §11.10: did EA's rabbit-hole entry place him)
             public string Interaction;  // current interaction name, null = none
             public int BadQueue;  // queued autonomous picks that fail a live Test; -1 = not tested at this sample
+            public string BadNames;  // their interaction names, null = none
         }
 
         public sealed class Stats { public double MaxStepM, MaxIdleSimMin, FirstSeenS = -1, SnapDoneS = -1; public int RhSnaps; public string RhNote; }
@@ -43,6 +44,11 @@ namespace Ts3Agent
             return 0;
         }
 
+        // docs/222 §11.2: the 3 s rule judges our snap-back (FlipCheck), so it counts only once our worker tagged a direct pick
+        // (ts3fixes counter 624 autunseen_tagged). With none, every queued pick is the game's own, and a vanilla queue may hold
+        // picks that fail Test until they reach the head (bp-gu2-arrive-off 2026-11-08, autunseen off: Deidre Littler).
+        public static int SnapQueue(int failing, int workerTagged) { return workerTagged > 0 ? failing : 0; }
+
         static string Pt(Sample x) { return x.X.ToString("F1") + "," + x.Z.ToString("F1") + " @" + x.Sec.ToString("F2") + " s"; }
 
         // null = nothing a player would notice; else the reason (the caller throws it). Rules run only from the first on-screen sample.
@@ -58,7 +64,7 @@ namespace Ts3Agent
                 Sample c = s[i], p = i > first ? s[i - 1] : null;
                 bool pending = c.Held || c.BadQueue > 0;
                 if (c.Sec - t0 >= l.SnapS && pending)
-                    return "not exact " + (c.Sec - t0).ToString("F1") + " s after focus: " + (c.Held ? "still in a relaxed hold" : c.BadQueue + " queued pick(s) fail a live Test");
+                    return "not exact " + (c.Sec - t0).ToString("F1") + " s after focus: " + (c.Held ? "still in a relaxed hold" : c.BadQueue + " queued pick(s) fail a live Test" + (c.BadNames != null ? " (" + c.BadNames + ")" : ""));
                 if (!pending && st.SnapDoneS < 0 && c.BadQueue >= 0) st.SnapDoneS = c.Sec - t0;
                 if (c.Sec - t0 >= l.SnapS) snap = null;
                 double step = p == null ? 0 : Math.Sqrt((c.X - p.X) * (c.X - p.X) + (c.Z - p.Z) * (c.Z - p.Z));
