@@ -931,6 +931,43 @@ rerun once). Then the game port, with the next B5-style port:
   log the dest range through the game's sim-side Satb log, as the host's `JitSatbStore` does [inferred: the game's compiled code does not run
   on the Satb worker during a span, as the host's JitEnter rule says; check before porting].
 
+### C3 game port (2026-11-08, branch `feature/monojit-c3-game` from master 7ece0a7b, commits dd52ea0a + acc33848, not merged) [built, host gates run; game not run]
+
+Pair **monojitc3g1108**: `game-copy/ts3native.asi.monojitc3g1108` (ts3native 0.36.209, sha256 09d15c60f748...) + `game-copy/ts3fixes.package.monojitc3g1108`
+(built from master's mods source; master's mods differ from every earlier parked package), both in builds.json.
+- `native/ts3native/monojit.cpp`: `[MonoJit] FastCopy` and `[MonoJit] Ldsflda`, default 0, read back on the OK line (`..., NewVt=%d, FastCopy=%d, Ldsflda=%d`).
+  `JitFastCopy` / `EmitPureIcall` kind 4 as the host's. Differences from the host: `JitPureIcall` gates each kind by its own switch (FastCopy works
+  without CallExit; the lazyOk scan uses the same gate); the install check accepts slot 0x10B58CC = EA's 0xE7A070 **or** `SatbRtFastCopy` ([AutShadow]
+  Satb wraps that slot; same FNV check of EA's bytes); the dest range goes to `JitSatbStore` (= `SatbSimRange` on the sim side of a span, what
+  `SatbRtFastCopy` logs). The wrapper's worker-side patch is not needed: compiled code runs only on the sim thread [verified: JitEnter, monojit.cpp
+  "other:" path sends any other thread to the live handler]. Ldsflda: the host's one-line width 5 in the static-kind block.
+- `SimClock.get_CurrentTicks` back in `monojit-list.h` (127 bodies) and jit-hot.csv row 173 = "compile" (revert of 1d2e6894). With Ldsflda=0 its
+  ldsflda stays an exit, as before C-int.
+- Native selftest `TestMonoJitFastCopy` (memmove path, overlap, empty copy, 11 exit inputs, call-site result slot and exit before any change).
+- No game counters added (no `registry.ts reserve`): the game proof is the verify-mode bundle (MISMATCH 0) plus the compile log lines.
+
+Gates (worktree build of monohost, CallExit=1 VtOps=1 NewVt=1 INLINE=2 WIDE=1):
+
+| FastCopy + Ldsflda | lazy | corpus (260 cases) |
+|---|---|---|
+| on | on | 0 differ, 0 unstable, per-call ok 61128, MISMATCH 0; fastcopy: 1 site, 2886 inline copies, 403 exits to EA |
+| off | on | 0 differ, 0 unstable, per-call ok 61128, MISMATCH 0 |
+| on | off | 0 differ, 0 unstable, per-call ok 63392, MISMATCH 0 |
+| off | off | 0 differ, 0 unstable, per-call ok 63392, MISMATCH 0 |
+
+Replay `probe-out/jit-replay-all.txt --mode verify --lazy`, all on (+ MONOHOST_JITFASTCOPY=1 MONOHOST_JITLDSFLDA=1): 5468 inputs, 5282 ran, 0 differ,
+0 unstable, 186 skipped, 0 faulted, per-call ok 1413749, MISMATCH 0. `ts3native/build.cmd` selftest ok; `tools/selftest-all.ts` 221 PASS 0 FAIL;
+`tools/hook-sites.ts --check` pass (first build wrote the flag bit as 0x800000, which the scanner read as address 0x00800000; now `1u << 23`).
+
+**Next step (exact):** with the game free, run
+`node tools/harness/queue.ts tools/harness/queues/jit-exits.json --no-smoke --only bp-jit-c3g-smoke,bp-jit-c3g-capture,ip-jit-c3g-capture,sv-jit-c3g-capture`,
+then per world `node tools/jit-replay.ts --capture probe-out/jit-capture-<w>-c3g.jitcap --out probe-out/jit-capture-<w>-c3g.txt --summary` and
+`node tools/jit-replay.ts --run probe-out/jit-capture-<w>-c3g.txt --mode verify --lazy --switches VtOps=1,CallExit=1,NewVt=1,Inline=2,Wide=1` with
+`MONOHOST_JITFASTCOPY=1 MONOHOST_JITLDSFLDA=1` in the environment (gate 0 differ, 0 faulted, MISMATCH 0), then
+`--only bp-jit-c3g-bundle-on,bp-jit-c3g-bundle-off,ip-jit-c3g-bundle-on,ip-jit-c3g-bundle-off,sv-jit-c3g-bundle-on,sv-jit-c3g-bundle-off --no-smoke`.
+In the on-arm logs, check `jit: compiled SimClock.get_CurrentTicks` (0 exits expected with Ldsflda=1, if among the first 256 compile lines). Merge
+`feature/monojit-c3-game` after the bundle passes. Open: lazy bodies for methods with clauses (the 5-arg Array.Copy), separate piece.
+
 ## jit-replay --switches / --bisect / --coverage (2026-11-08, branch feature/jit-replay-switches-coverage) [built, host gates not run]
 
 - `tools/jit-replay.ts --run <replay> --switches VtOps=1,CallExit=0,NewVt=1` (also Wide, Lazy, Inline=n) sets those MONOHOST_JIT* env switches; the set is printed (`jit-replay: switches ...`). `--bisect` reruns halves of the ON switches until the failing one is named (a pair that passes alone but fails together is named as a joint set; a failure with all candidates off is reported as not a switch).
