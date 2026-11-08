@@ -4,11 +4,12 @@
 // (docs/data/autonomy-proxy-ics.csv), new managed writes against the pilot union, verdict ready / new-rows / blocked.
 // Usage: node tools/autonomy-tier2.ts --asm <repo>/game-copy/assemblies [--index game-copy/analysis/callgraph/index.json] > docs/data/autonomy-tier2.csv
 //        (summary to stderr). Static only: reads the call-graph index, the assemblies' metadata and docs/data CSVs.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { defRoots, ownTags, icVerdicts, subtypes, virtualTargets, familyTargets, onChain, receiverTypes, type Recv } from './managed-callgraph.ts';
 
 const arg = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 type Rec = { k: string; a: number; ic?: string; c: number[]; fw: number[] };
+if (process.argv.includes('--self-check') && !existsSync(arg('--index', 'game-copy/analysis/callgraph/index.json'))) { console.log('autonomy-tier2 self-check: no call-graph index (game-copy), skipped'); process.exit(0); }
 export const ix: { asms: { name: string }[]; kinds: string[]; methods: Rec[]; fields: string[] } =
   JSON.parse(readFileSync(arg('--index', 'game-copy/analysis/callgraph/index.json'), 'utf8'));
 const DEPTH = 12;
@@ -191,7 +192,13 @@ for (const e of entries) {
   if (e.kind === 'base') { const b = d.replace(/^base path: /, ''); if (!PILOT_BASE.includes(b) && BASE[b]) cands.push({ group: 'base-local', rank: e.rank, samples: e.samples, share: e.share_of_scoring, ctx: e.context, name: d, asm: '', roots: starts(BASE[b]) }); continue; }
   if (e.kind === 'scoring-function') { const m = d.match(/^scoring function (\w+)\.(\w+)$/)!; cands.push({ group: 'scoring-function', rank: e.rank, samples: e.samples, share: e.share_of_scoring, ctx: e.context, name: d, asm: '', roots: ix.methods.flatMap((x, i) => (x.k.includes(`.${m[1]}::${m[2]}(`) ? [i] : [])) }); continue; }
   if (/unresolved|MetaInteractionScoredByVenue/.test(d)) continue;
-  for (const t of d.split(' | ')) if (!inV0.has(t) && !metaSet.has(t) && !cands.some((c) => c.name === t)) defCand('local-sampled', e, t, e.assembly);
+  for (const t of d.split(' | ')) if (!inV0.has(t) && !metaSet.has(t) && !cands.some((c) => c.name === t)) {
+    // docs/219 P4: a sampled abstract base (Phone+Call+CallDefinition`1, 63 subclasses) stands for its concrete subclasses; one candidate per
+    // subclass, so its roots get the subclass family and only that subclass's Test is reached (the base row's samples split evenly [inferred]).
+    const all = subtypes(t) ?? [], conc = all.filter((x) => !x.abstract);
+    if (all.some((x) => x.full === t && x.abstract) && conc.length) { for (const x of conc) if (!inV0.has(x.full) && !metaSet.has(x.full) && !cands.some((c) => c.name === x.full)) defCand('local-sampled', e, x.full, x.asm); }
+    else defCand('local-sampled', e, t, e.assembly);
+  }
 }
 // Row 5: definitions named "Definition" outside meta whose own Test calls a generic base Test (docs/75 §2 resolution rule).
 const row5 = entries.find((e) => /unresolved: \d+ candidates; callee base Test; commodity/.test(e.definition_type))!;
@@ -219,6 +226,17 @@ export function classify(c: Cand, r: Clo) {
   return { newIcs, abortB, blockers, keys, warm, verdict, reason };
 }
 
+if (/autonomy-tier2\.ts$/.test(process.argv[1] ?? '') && process.argv.includes('--self-check')) {
+  // docs/219 P4: the sampled abstract Phone base is split into its concrete subclasses, each with its own roots; no candidate is an abstract base.
+  const fail = (m: string) => { throw new Error('autonomy-tier2 self-check: ' + m); };
+  const base = 'Sims3.Gameplay.Objects.Electronics.Phone+Call+CallDefinition`1';
+  const phone = cands.filter((c) => c.group === 'local-sampled' && c.name.startsWith('Sims3.Gameplay.Objects.Electronics.Phone+'));
+  if (cands.some((c) => c.name === base)) fail('the abstract CallDefinition base is still a candidate');
+  if (phone.length < 50 || phone.some((c) => !c.roots.length)) fail(`Phone subclasses: ${phone.length} candidates, ${phone.filter((c) => !c.roots.length).length} without roots`);
+  if (!phone.some((c) => c.name.endsWith('Phone+CallBandToLocation+Definition'))) fail('CallBandToLocation is not a candidate');
+  if (new Set(cands.map((c) => c.name)).size !== cands.length) fail('duplicate candidate names');
+  console.log(`autonomy-tier2 self-check ok: ${cands.length} candidates, ${phone.length} Phone subclasses split from the base row`); process.exit(0);
+}
 if (/autonomy-tier2\.ts$/.test(process.argv[1] ?? '')) {
 const out = ['group,entry_rank,definition_type,assembly,row_samples,row_share,context,closure_methods,ea_ics,new_ics,abort_branch_ics,blockers,prewarm,verdict,first_reason,first_blocker_path'];
 const esc = (s: string) => (/[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
