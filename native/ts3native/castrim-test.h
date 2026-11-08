@@ -32,7 +32,7 @@ static void CtsKids(DWORD o) {  // B and the new one name C (its node's key) as 
 
 static void TestCasTrim() {
     static_assert(offsetof(Ts3nCounters, ctMode) == 0x5CF0 && offsetof(Ts3nCounters, ctOtherThread) == 0x5D14 &&
-                      sizeof(Ts3nCounters) == 6074 * 4,
+                      sizeof(Ts3nCounters) == 6078 * 4,
                   "counters v912 layout after v908 and the held block (docs/registry.md)");
     Ts3nCounters& z = ts3native_counters;
     const CtEraseFn erase0 = g_ctErase;
@@ -252,7 +252,7 @@ __declspec(naked) static void __fastcall CswFbEnter(DWORD) {  // a frame with th
 }
 
 static void TestCasTrimSweep() {
-    static_assert(offsetof(Ts3nCounters, ctSaves) == 0x5D80 && offsetof(Ts3nCounters, ctBlendKB) == 0x5DE4 && sizeof(Ts3nCounters) == 6074 * 4,
+    static_assert(offsetof(Ts3nCounters, ctSaves) == 0x5D80 && offsetof(Ts3nCounters, ctBlendKB) == 0x5DE4 && sizeof(Ts3nCounters) == 6078 * 4,
                   "counters v171 layout (docs/registry.md)");
     Ts3nCounters& z = ts3native_counters;
     const CtEraseFn erase0 = g_ctErase;
@@ -549,7 +549,7 @@ static void __fastcall CtsRelEa(DWORD* vec, void*, DWORD* b, DWORD* e) {  // EA'
     for (DWORD i = 0; i < g_ctsRelN && i < 16; i++) g_ctsRelSeen[i] = b[i];
 }
 static void TestCasTrimCells() {
-    static_assert(offsetof(Ts3nCounters, ctCellSeen) == 0x5EC0 && offsetof(Ts3nCounters, ctCellSkip) == 0x5EC4 && sizeof(Ts3nCounters) == 6074 * 4,
+    static_assert(offsetof(Ts3nCounters, ctCellSeen) == 0x5EC0 && offsetof(Ts3nCounters, ctCellSkip) == 0x5EC4 && sizeof(Ts3nCounters) == 6078 * 4,
                   "counters v176 layout after the gap held for v174-v175 (docs/registry.md)");
     assert(RhRanges());
     Ts3nCounters& z = ts3native_counters;
@@ -638,4 +638,89 @@ static void TestCasTrimCells() {
     z.ctCellSeen = z.ctCellSkip = 0;
     memset(g_ctCellVt, 0, sizeof(g_ctCellVt)), memset(g_ctInvSeen, 0, sizeof(g_ctInvSeen));
     g_ctsRelCalls = 0;
+}
+
+// docs/539 §14: the 0x5D82A0 call sites (ModelBuilder part records) through a real patched dummy call site, MbGuard off / on,
+// bad ranges, and the 0xD4B154 fault decoder on the 11-09 frame layout (dtor and holder callers, another loop, another caller).
+static DWORD g_ctsMbSeen[12], g_ctsMbCalls;
+static u8* g_ctsMbArg;
+static void __fastcall CtsMbEa(u8* mb, void*) {  // EA's 0x5D82A0: the cells it would release
+    g_ctsMbCalls++, g_ctsMbArg = mb;
+    __try {
+        const u8* b = *(u8* const*)(mb + 0xC);
+        for (int r = 0; r < 3; r++) memcpy(g_ctsMbSeen + r * 4, b + r * 0x74 + 4, 16);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+static void TestCasTrimMb() {
+    static_assert(offsetof(Ts3nCounters, mbCalls) == 0x5EE8 && offsetof(Ts3nCounters, mbSkip) == 0x5EF4 && sizeof(Ts3nCounters) == 6078 * 4,
+                  "counters v178 layout after v177 (docs/registry.md)");
+    assert(RhRanges());
+    Ts3nCounters& z = ts3native_counters;
+    const CtMbFn ea0 = g_ctMbEa;
+    g_ctMbEa = &CtsMbEa;
+    static DWORD good[4], data[4] = {0x12345678}, zero[4], junk[4];
+    good[0] = (DWORD)(uintptr_t)&kCtsCellVt[1];
+    static u8 mb[0x40], recs[3 * 0x74];
+    // record 0: first dword 0 (EA skips it, bad cells there are not counted); 1: good, float 5, pending, zero vtable; 2: not .rdata, empty, good, good
+    const DWORD init[12] = {CT_F5, CT_F5, CT_F5, CT_F5, (DWORD)(uintptr_t)good, CT_F5, (DWORD)(uintptr_t)junk | 1, (DWORD)(uintptr_t)zero,
+                            (DWORD)(uintptr_t)data, 0, (DWORD)(uintptr_t)good, (DWORD)(uintptr_t)good};
+    for (int r = 0; r < 3; r++) *(DWORD*)(recs + r * 0x74) = r ? 1 : 0, memcpy(recs + r * 0x74 + 4, init + r * 4, 16);
+    *(u8**)(mb + 0xC) = recs, *(u8**)(mb + 0x10) = recs + 3 * 0x74;
+    // a dummy call site: mov ecx,builder; call 0x5D82A0; ret
+    u8* code = (u8*)VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    assert(code);
+    code[0] = 0xB9, *(DWORD*)(code + 1) = (DWORD)(uintptr_t)mb, code[5] = 0xE8, *(DWORD*)(code + 6) = (DWORD)(uintptr_t)&CtsMbEa - (DWORD)(uintptr_t)(code + 10), code[10] = 0xC3;
+    const CallSite site[] = {{(DWORD)(uintptr_t)(code + 5), (DWORD)(uintptr_t)&CtsMbEa, (void*)CtMbHook}};
+    assert(PatchCalls("selftest cas trim modelbuilder site", site, 1));
+    void (*run)() = (void (*)())code;
+    g_ctMbGuard = false;
+    const LONG c0 = z.mbCalls, n0 = z.mbCells, b0 = z.mbBad, s0 = z.mbSkip;
+    run();  // log only: EA sees every cell as it was
+    assert(g_ctsMbCalls == 1 && g_ctsMbArg == mb && !memcmp(g_ctsMbSeen, init, sizeof(init)));
+    assert(z.mbCalls - c0 == 1 && z.mbCells - n0 == 6 && z.mbBad - b0 == 3 && z.mbSkip == s0 && g_ctMbRecs == 3);
+    g_ctMbGuard = true;
+    run();  // guard: float 5, zero vtable and non-.rdata cells set to 0; record 0, the good and pending ones unchanged
+    DWORD want[12];
+    memcpy(want, init, sizeof(want)), want[5] = want[7] = want[8] = 0;
+    assert(g_ctsMbCalls == 2 && !memcmp(g_ctsMbSeen, want, sizeof(want)) && z.mbSkip - s0 == 3 && z.mbBad - b0 == 6);
+    run();  // clean now: nothing more
+    assert(g_ctsMbCalls == 3 && z.mbBad - b0 == 6 && z.mbSkip - s0 == 3);
+    // a bad range and an unreadable record array: logged, EA still called; no builder: EA only
+    *(u8**)(mb + 0x10) = recs + 5;
+    run();
+    *(u8**)(mb + 0xC) = (u8*)(uintptr_t)0x10, *(u8**)(mb + 0x10) = (u8*)(uintptr_t)(0x10 + 0x74);
+    run();
+    CtMbHook(NULL, NULL);
+    assert(g_ctsMbCalls == 6 && z.mbCalls - c0 == 6);
+    *(u8**)(mb + 0xC) = recs, *(u8**)(mb + 0x10) = recs + 3 * 0x74;
+    // the fault decoder: the 11-09 frame (record 1 cell 1 = float 5, from the dtor call), then the holder call, loop 1, another caller
+    static DWORD fr[18], holder[4];
+    memcpy(recs + 0x74 + 4, init + 4, 16);
+    fr[0] = 0x007287EC, fr[1] = CT_F5, fr[3] = (DWORD)(uintptr_t)(recs + 3 * 0x74), fr[4] = (DWORD)(uintptr_t)(recs + 0x74), fr[5] = 0x00728DD4;
+    fr[6] = (DWORD)(uintptr_t)(recs + 0x74 + 8), fr[10] = 0x005D8377, fr[14] = (DWORD)(uintptr_t)mb, fr[17] = CT_MB_RET_DTOR;
+    CONTEXT c = {};
+    c.Eip = 0x00D4B154, c.Esp = (DWORD)(uintptr_t)fr;
+    char t[3072];
+    assert(CtMbFaultText(&c, t, sizeof(t)) && strstr(t, "0x5D82A0 part records") && strstr(t, "(float 5.0)") && strstr(t, "(rec+0x8, cell 1)") && strstr(t, "(1 of 3,") &&
+           strstr(t, "ModelBuilder dtor 0x5D83B4") && strstr(t, "never erased by CasTrim") && strstr(t, "record bytes: 01 00 00 00"));
+    holder[3] = (DWORD)(uintptr_t)mb, fr[14] = (DWORD)(uintptr_t)holder, fr[17] = CT_MB_RET_HOLD;
+    char want2[40];
+    sprintf_s(want2, "builder 0x%08lX", (DWORD)(uintptr_t)mb);
+    assert(CtMbFaultText(&c, t, sizeof(t)) && strstr(t, "holder release 0x5D96AD") && strstr(t, want2));
+    fr[10] = 0x005D82CF;
+    assert(CtMbFaultText(&c, t, sizeof(t)) && strstr(t, "list +0x1C") && strstr(t, "record bytes: none"));
+    fr[10] = 0x005AF66D;  // the outfit release: not this decoder (CtRelFaultText's)
+    assert(!CtMbFaultText(&c, t, sizeof(t)) && CtRelFaultText(&c, t, sizeof(t)));
+    fr[10] = 0x005D8377, c.Eip = 0x005AF67E;
+    assert(!CtMbFaultText(&c, t, sizeof(t)));
+    c.Eip = 0x00D4B154, c.Esp = 0x10;
+    assert(!CtMbFaultText(&c, t, sizeof(t)));
+    g_ctRelFaults = 0, c.Esp = (DWORD)(uintptr_t)fr;
+    CtRelFault(&c), CtRelFault(&c), CtRelFault(&c);  // 2 lines, then the cap
+    assert(g_ctRelFaults == 3);
+    printf("cas trim: modelbuilder check and 0xD4B154 decoder selftest ok (patched dummy call site, MbGuard off / on / clean, bad ranges, dtor / holder / list frames)\n");
+    VirtualFree(code, 0, MEM_RELEASE);
+    g_ctMbEa = ea0, g_ctMbGuard = false, g_ctRelFaults = 0, g_ctMbLogs = g_ctMbRecs = g_ctMbGone = 0, g_ctMbQpc = g_ctMbMaxQpc = 0, g_ctsMbCalls = 0;
+    z.mbCalls = z.mbCells = z.mbBad = z.mbSkip = 0;
+    memset(g_ctMbVt, 0, sizeof(g_ctMbVt));
 }
