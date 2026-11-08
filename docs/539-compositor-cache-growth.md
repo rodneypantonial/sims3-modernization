@@ -688,3 +688,12 @@ Selftest (`TestCasTrimOs`): a dummy call site patched to `CtOsHook` and run for 
 - (b) `bp-float5-memtravel-x8-guard`: Mode 3 as shipped plus OutfitStrGuard 1. Stops at the first detector hit (that line is the evidence) or after 8 trips.
 
 Each needs `outfit string check ... calls > 0` per save (the site ran) and 8 travel saves; any bad / float-5 / guard / crash-forensics line stops the job. ~30-35 min a job, ~70 min for both (60 min cap each).
+
+### 15.7 Quarantine arm (pair float5guard-1109b, same version 0.36.225)
+
+The static pass (11-09) found no writer of ours and could not rule out CasTrim's erase exposing an EA stale pointer: Mode 3 frees thousands of compositors mid-session, and the dlmalloc-like allocator can hand a freed 0x68 chunk back as another type [inferred]. `[CasTrim] Quarantine=N` (test only; code and release ini 0) takes that free away:
+- In `CtSweepStep`, before each `0x5EE640` erase, one extra reference through the compositor's vtable slot 0 (`0x723130` -> `0x731D00`, thiscall, no args, `lock xadd +0x100`; the AddRef EA's keep-set insert uses at `0x5E76D8`) [verified disassembly]. It is never released, so an erased compositor stays at 2 references (cache + ours) and never returns to the heap. At N held the sweep stops erasing for the session (`cas trim: quarantine full`, once).
+- Each save (with the per-save summary lines) scans every held compositor's 0x68 bytes (the `+0x28` child vector header included) for `0x40A00000`: `cas trim: quarantine hit: offset +0xNN, compositor 0x..., save #N` (first 40) and `cas trim: quarantine save #N: held H of N, dwords 0x40A00000 in held blocks now K`. v180 has no free slot: log only.
+- Selftest (`TestCasTrimSweep`): Quarantine=1, two candidates: the first is AddRef'd (fake) and erased, the second stays (full); a later hold is refused; the scan finds `0x40A00000` at `+0x28` of a held block.
+
+Queue `float5-guard.json` now: (a1, a2) Mode 0 control twice, (b) Mode 3 + OutfitStrGuard 1, (c) `bp-float5-memtravel-x8-quar`: Mode 3 + Quarantine 4096 + OutfitStrGuard 0 (detect only), stops at the first detector or quarantine hit. Reading (c): a quarantine hit = stale writer into an erased compositor (the offset names the field; next: a DR0 watch on that field of the next erased one); float-5 elsewhere = not caused by our erase's free; clean while (b) or earlier Mode 3 runs hit = the free path our erase triggers. ~30-35 min a job, ~2-2.5 h for four (60 min cap each).

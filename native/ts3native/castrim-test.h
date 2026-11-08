@@ -401,6 +401,22 @@ static void TestCasTrimSweep() {
     g_cswFault = true;
     assert(CtSaveHook(g_cswSvc, NULL, NULL) && !z.ctMode && !g_ctPendN);
     g_cswFault = false;
+    // docs/539 §15.7 Quarantine=1: the first erase takes a reference through the (fake) AddRef and is held; the full list stops the
+    // sweep (the second candidate stays in the registry) for good; the per-save scan finds 0x40A00000 at +0x28 of a held block
+    static DWORD quar[1], blk[0x68 / 4];
+    g_ctQuar = quar, g_ctQuarCap = 1, g_ctQuarN = 0, g_ctQuarFull = false, g_ctQuarHitLog = 0;
+    g_ctAddRefFn = [](DWORD o) { ((DWORD*)(uintptr_t)o)[1] += 0x100; };
+    CswReset(), z.ctMode = 3, g_ctMaxErase = 8;
+    CswBegin(0, true, 1);
+    CtMarkHook(g_cswSvc, NULL, cswKey(CSW_LIVE));
+    assert(CtSaveHook(g_cswSvc, NULL, NULL) && g_ctPendN == 2 && CtOp(17, 1) == 1 && CtOp(18, 0) == 0);
+    assert(z.ctSwept == 1 && g_cswErased == 1 && g_ctQuarN == 1 && g_ctQuarFull && !g_ctPendN && (quar[0] == cswO(CSW_A) || quar[0] == cswO(CSW_LOOSE)));
+    assert(((const DWORD*)(uintptr_t)quar[0])[1] == (3 << 8 | 1));
+    assert(CtQuarHold(cswO(CSW_KID)) == false && g_ctQuarN == 1);
+    quar[0] = (DWORD)(uintptr_t)blk, blk[1] = 3 << 8, blk[0x28 / 4] = 0x40A00000;
+    CtQuarScan();
+    assert(g_ctQuarHitLog == 1);
+    g_ctQuar = NULL, g_ctQuarCap = g_ctQuarN = g_ctQuarHitLog = 0, g_ctQuarFull = false, g_ctAddRefFn = CtAddRefEa;
 
     // the inserts' sources (P2) and no walk in modes 3 and 4
     CswReset(), z.ctMode = 4;

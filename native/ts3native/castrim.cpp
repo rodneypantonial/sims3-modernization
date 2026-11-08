@@ -923,7 +923,40 @@ static void CtOsFault(const CONTEXT* c) {  // crashfx.cpp, every access violatio
     if (!CtOsFaultText(c, t, sizeof(t)) || InterlockedIncrement(&g_ctOsFaults) > 2) return;
     Log("%s", t);
 }
+// docs/539 §15.7, [CasTrim] Quarantine=N (test only): before each sweep erase, one extra reference through the compositor's
+// vtable slot 0 (0x723130 -> 0x731D00, thiscall, no args: the AddRef EA's keep-set insert 0x5E76D8 uses) [verified disassembly],
+// never released, so nothing the sweep erases returns to the heap. At N held the sweep stops for the session. Each save scans
+// the held 0x68-byte blocks (the +0x28 child vector header included) for 0x40A00000: a hit = a stale writer into an erased compositor.
+static DWORD* g_ctQuar;
+static LONG g_ctQuarCap, g_ctQuarN, g_ctQuarHitLog;
+static bool g_ctQuarFull;
+static void CtAddRefEa(DWORD o) { ((void(__fastcall*)(DWORD, void*))(uintptr_t)(*(const DWORD* const*)(uintptr_t)o)[0])(o, NULL); }
+static void (*g_ctAddRefFn)(DWORD o) = CtAddRefEa;  // selftest: a fake
+static bool CtQuarHold(DWORD o) {  // false: full, no more erases this session
+    if (g_ctQuarN >= g_ctQuarCap) {
+        if (!g_ctQuarFull) g_ctQuarFull = true, Log("cas trim: quarantine full (%ld held): no more erases this session", g_ctQuarN);
+        return false;
+    }
+    g_ctAddRefFn(o), g_ctQuar[g_ctQuarN++] = o;
+    return true;
+}
+static void CtQuarScan() {  // per save, with the summary lines
+    if (!g_ctQuarCap) return;
+    LONG hits = 0;
+    for (LONG i = 0; i < g_ctQuarN; i++) {
+        __try {
+            const DWORD* p = (const DWORD*)(uintptr_t)g_ctQuar[i];
+            for (int k = 0; k < 0x68 / 4; k++)
+                if (p[k] == CT_F5 && (hits++, g_ctQuarHitLog++ < 40))
+                    Log("cas trim: quarantine hit: offset +0x%02X, compositor 0x%08lX (%ld of %ld held), save #%ld; refs %ld", k * 4, g_ctQuar[i], i, g_ctQuarN,
+                        g_ctInvSave, (LONG)p[1] >> 8);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+    Log("cas trim: quarantine save #%ld: held %ld of %ld%s, dwords 0x40A00000 in held blocks now %ld", g_ctInvSave, g_ctQuarN, g_ctQuarCap,
+        g_ctQuarFull ? " (full, erases stopped)" : "", hits);
+}
 static void CtInvSaveLog() {  // after the save returned (CtSaveHook): one line per save that ran the inventory
+    CtQuarScan();
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     const double ms = f.QuadPart ? 1000.0 / (double)f.QuadPart : 0.0;
@@ -1140,6 +1173,7 @@ static u8 CtSweepStep() {
             const u8* e = CtMapFind(*(const DWORD* const*)(g_ctSvc + 0x108), *(const DWORD*)(g_ctSvc + 0x10C), c.key);
             CtEnt* t = CtSlot(c.o, false);
             if (!e || *(const DWORD*)(e + 0x10) != c.o || !t || !t->cand || *(const LONG*)(uintptr_t)(c.o + 4) >> 8 != 2) { g_ctLate++; continue; }
+            if (g_ctQuarCap && !CtQuarHold(c.o)) { g_ctPendN = 0; break; }  // §15.7: held for good, or full = stop
             const DWORD h = CtKeyHash(c.key);
             t->seen = t->cand = 0;  // the address may come back as a new compositor
             n++;
@@ -1390,6 +1424,13 @@ static void ApplyCasTrim(const wchar_t* ini) {
     if (detect || g_ctMbGuard) RhRanges(), CtInstallMb();
     g_ctOsGuard = GetPrivateProfileIntW(L"CasTrim", L"OutfitStrGuard", 0, ini) > 0;  // docs/539 §15
     if (detect || g_ctOsGuard) RhRanges(), CtInstallOs();
+    const int quar = GetPrivateProfileIntW(L"CasTrim", L"Quarantine", 0, ini);  // docs/539 §15.7, test only
+    if (quar > 0 && !g_ctQuar) {
+        g_ctQuarCap = quar > 65536 ? 65536 : quar;
+        g_ctQuar = (DWORD*)VirtualAlloc(NULL, (SIZE_T)g_ctQuarCap * 4, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        if (!g_ctQuar) g_ctQuarCap = 0, Log("FAIL cas trim: no memory for the quarantine list: off");
+        else Log("cas trim: quarantine on (docs/539 §15.7, test only): each sweep erase keeps 1 reference for the session, at most %ld; then no more erases", g_ctQuarCap);
+    }
     if (mode <= 0 && !g_ctProbe && !detect && GetPrivateProfileIntW(L"CasTrim", L"Install", 0, ini) <= 0) return;
     if (!CtAlloc()) return (void)Log("FAIL cas trim: no memory for the tables (14 MB): not installed");
     RhRanges();  // the exe .text range for the event chains
