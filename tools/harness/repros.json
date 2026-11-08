@@ -64623,7 +64623,7 @@
     "bug": "EA package-lock ABBA deadlock at the main menu (docs/539 §13.8, §13.9; docs/67 §23): readers take the database lock DL O+0x48 then the file lock FL O+0xC0, the main thread's idle close 0x7355A0 -> 0x735320 takes FL then DL; a worker's first read of a package being closed hangs the game (~4 in ~2100 harness loads, save-list read after Mod Scripts Found)",
     "fix": "ts3native [PkgLock] Mode=1 (pkglock.cpp, 0.36.216): the idle close tries DL first (Lock_Acquire, deadline 0) and skips to a later update when a reader holds it; Detect=1 logs \"[PkgLock] ABBA:\" (counters v177 pk*)",
     "save": "Baseline-BP-Spring",
-    "note": "FORCED, not a player flow (EA rate far too low to wait for). The trigger runs at the MAIN MENU, before these steps: queue job key agentArm \"pkg_abba_repro\" (ts3agent PkgAbbaHandlers.cs: 30 GetSaveFileDetails reads of the job save on a sim task; cycle.ts polls {status:true} under the stall guard) with ini [PkgLock] ReproWiden=50 (TEST ONLY: the idle close holds FL 50 ms on every update) and Detect=1. Mode 0 arm: job key expectHang \"pkg-abba\" (the load never starts; PASS = the hang is caught by the detector). Mode 1 arm: the reads finish, the save loads and these steps run. If Mode 0 does not hang within 30 reads, the window model of docs/539 §13.9.2 is wrong: stop and re-read the dump",
+    "note": "FORCED, not a player flow (EA rate far too low to wait for). The trigger runs at the MAIN MENU, before these steps: queue job key agentArm \"pkg_abba_repro\" (ts3agent PkgAbbaHandlers.cs: 30 GetSaveFileDetails reads of the job save on a sim task; cycle.ts polls {status:true} under the stall guard) with ini [PkgLock] ReproWiden=50 (TEST ONLY, 0.36.217+: every update the idle close waits up to 50 ms for a reader to own DL, Mode 0 holding FL, Mode 1 before its try of DL, and a reader of that package holds DL 50 ms; 0.36.216 held FL after Mode 1 had taken DL, so its m1 arm never deferred) and Detect=1. Mode 0 arm: job key expectHang \"pkg-abba\" (the load never starts; PASS = the hang is caught by the detector). Mode 1 arm: the reads finish, the save loads and these steps run. If Mode 0 does not hang within 30 reads, the window model of docs/539 §13.9.2 is wrong: stop and re-read the dump",
     "steps": [
       {
         "cmd": "set_speed",
@@ -64642,6 +64642,6 @@
         "note": "a save after the forced window"
       }
     ],
-    "expect": "Mode 1: agentArm reads 30 of 30, pkCloseDefer >= 1, pkAbbaSeen 0, load and save ok, no hang. Mode 0: \"[PkgLock] ABBA:\" line within the reads, hang caught (expectHang)"
+    "expect": "Mode 1: agentArm reads 30 of 30 (cycle.ts fails otherwise), a \"pkglock: ReproWiden defer:\" line (queue logRequire), pkAbbaSeen 0, load and save ok, no hang. Mode 0: \"[PkgLock] ABBA:\" line within the reads, hang caught (expectHang)"
   }
 ]
