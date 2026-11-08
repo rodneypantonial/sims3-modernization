@@ -3,7 +3,7 @@
   "jobs": [
     {
       "id": "ip-foreign-natural-correct",
-      "note": "IP natural 5 min, correctness, no timing read. docs/247 §11.6: KdA10ForeignMs=1000 (= SyncCapMs) on this job only: at 200 a natural 848 m boat replan failed NoPath. ForeignKindsMode=1 all run. Read with hitch-cause-report.ts: async and failed boatreplan: lines, capped (KindDeadlines) lines, stuck Sims in boats. Any failed route with the Sim in the boat stops the 4 timing jobs.",
+      "note": "IP natural 5 min, correctness, no timing read. docs/247 §11.6: KdA10ForeignMs=1000 (= SyncCapMs) on this job only: at 200 a natural 848 m boat replan failed NoPath. ForeignKindsMode=1 all run. Read with hitch-cause-report.ts: async and failed boatreplan: lines, capped (KindDeadlines) lines, stuck Sims in boats. Any failed route with the Sim in the boat stops the 4 timing jobs. Pass bar (g2pair1108 has no boatreplan: lines): a10foreign_capped 0 (read, not gated: route jobs capped also counts FbJobCapMs 300 cuts), no boat Sim failed route (routefail: lines for a boat Sim 0), stuck Sims in boats 0, no crash; timing jobs: p99/p99.9, max and hitch counts not worse on the on arm.",
       "asi": "game-copy/ts3native.asi.g2pair1108",
       "save": "Baseline-IP",
       "fixesPackage": "game-copy/ts3fixes.package.g2pair1108",
@@ -67,7 +67,11 @@
         }
       ],
       "minCounters": 912,
-      "noiseCheck": false
+      "noiseCheck": false,
+      "logForbid": {
+        "^FAIL\b": 0
+      },
+      "scriptErrorsMax": 0
     },
     {
       "id": "ip-foreign-natural-off-1",
