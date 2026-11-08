@@ -889,6 +889,52 @@ static void TestMonoJitCount() {
 }
 
 #include "monojit-capture-test.h"
+// [MonoJit] FastCopy (docs/537 §20 C3): EA's memmove path inline, every other input exits before any change
+static void TestMonoJitFastCopy() {
+    // arrays: [0] vtable -> klass (+8 element class, +0x10 rank, +0x5C element size), [1] bounds, [2] max_length, data at +0x10
+    static BYTE kI[0x60], kI2[0x60], kR[0x60], elI[0x20], elR[0x20], elJ[0x20];
+    *(DWORD*)(elI + 0x14) = 8, *(DWORD*)(elJ + 0x14) = 8, *(DWORD*)(elR + 0x14) = 8 | 1u << 23;  // value types; elR has references
+    const auto klass = [](BYTE* k, BYTE* el, int rank) { *(BYTE**)(k + 8) = el, k[0x10] = (BYTE)rank, *(int*)(k + 0x5C) = 4; };
+    klass(kI, elI, 1), klass(kI2, elI, 2), klass(kR, elR, 1);
+    static BYTE kJ[0x60]; klass(kJ, elJ, 1);
+    static DWORD vI[1], vI2[1], vR[1], vJ[1], a[12], b[12], r2[12], ar[12], aj[12];
+    vI[0] = (DWORD)(uintptr_t)kI, vI2[0] = (DWORD)(uintptr_t)kI2, vR[0] = (DWORD)(uintptr_t)kR, vJ[0] = (DWORD)(uintptr_t)kJ;
+    const auto arr = [](DWORD* x, DWORD* vt) { x[0] = (DWORD)(uintptr_t)vt, x[1] = 0, x[2] = 8; for (int i = 0; i < 8; i++) x[4 + i] = 100 + i; };
+    const auto U = [](DWORD* x) { return (u8*)x; };
+    arr(a, vI), arr(b, vI), arr(r2, vI2), arr(ar, vR), arr(aj, vJ);
+    assert(JitFastCopy(U(a), 1, U(b), 2, 3) == 1 && b[6] == 101 && b[7] == 102 && b[8] == 103 && b[5] == 101 && b[9] == 105);
+    arr(a, vI);
+    assert(JitFastCopy(U(a), 0, U(a), 1, 4) == 1 && a[4] == 100 && a[5] == 100 && a[8] == 103 && a[9] == 105);  // overlap, as memmove
+    arr(a, vI), arr(b, vI);
+    assert(JitFastCopy(U(a), 8, U(b), 8, 0) == 1 && b[4] == 100);  // empty copy at the end
+    const LONG ex0 = g_jitFastCopyExits;
+    assert(!JitFastCopy(NULL, 0, U(b), 0, 1) && !JitFastCopy(U(a), 0, NULL, 0, 1) && !JitFastCopy(U(a), -1, U(b), 0, 1) && !JitFastCopy(U(a), 0, U(b), -1, 1)
+        && !JitFastCopy(U(a), 0, U(b), 0, -1) && !JitFastCopy(U(a), 0, U(b), 6, 3) && !JitFastCopy(U(a), 6, U(b), 0, 3) && !JitFastCopy(U(r2), 0, U(b), 0, 1)
+        && !JitFastCopy(U(ar), 0, U(ar), 1, 1) && !JitFastCopy(U(aj), 0, U(b), 0, 1));
+    b[1] = 1; assert(!JitFastCopy(U(a), 0, U(b), 0, 1)); b[1] = 0;  // bounds set: EA's
+    assert(g_jitFastCopyExits - ex0 == 11 && b[4] == 100 && b[11] == 107 && ar[5] == 101);
+    // the call site: five args in slots 0..4, result (1) in slot 0, its high dword = the word above the arguments
+    g_jitMode = 1, g_jitVerifyOn = 0, g_jitLazy = false, g_jitCallExit = false, g_jitPureIcalls = false, g_jitFastCopy = true;
+    g_jtLen[0xEA] = 2;
+    static unsigned short nop[] = {JT_RET};
+    static JtMeth mFc;
+    JtInit(mFc, nop, 1, "FastCopy");
+    *(const char**)(mFc.klass + 0x34) = "Array", *(const char**)(mFc.klass + 0x38) = "System";
+    *(WORD*)(mFc.mm + 2) = 0x1000;  // internal call
+    static DWORD fItems[1]; fItems[0] = (DWORD)(uintptr_t)mFc.rm;
+    static unsigned short cFc[] = {0xEA, 0, JT_RET};
+    static JtMeth mcFc;
+    JtMake(mcFc, cFc, 3, 0, fItems);
+    arr(a, vI), arr(b, vI);
+    JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)a, g_jtArena[1] = 0x5A, g_jtArena[2] = 2, g_jtArena[4] = (DWORD)(uintptr_t)b, g_jtArena[6] = 0, g_jtArena[8] = 2, g_jtArena[11] = 0xC0DE;
+    JtGo(cFc, 10);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 1 && g_jtArena[1] == 0xC0DE && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2) && b[4] == 102 && b[5] == 103 && b[6] == 102);
+    JtFrame(); g_jtArena[0] = (DWORD)(uintptr_t)r2, g_jtArena[1] = 0x5A, g_jtArena[2] = 0, g_jtArena[4] = (DWORD)(uintptr_t)b, g_jtArena[6] = 0, g_jtArena[8] = 1;
+    JtGo(cFc, 10);  // rank mismatch: exit at the call, nothing changed
+    assert(g_jtEax == 0xEA && g_jtEdi == (DWORD)(uintptr_t)cFc && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 10) && g_jtArena[0] == (DWORD)(uintptr_t)r2 && g_jtArena[1] == 0x5A && b[4] == 102);
+    g_jitFastCopy = false;
+}
+
 static void TestMonoJit() {
     Ts3nCounters& C = ts3native_counters;
     // default: nothing installed without the switch, and the switch alone does nothing on another exe
@@ -1294,6 +1340,7 @@ static void TestMonoJit() {
     TestMonoJitCallExit();
     TestMonoJitNewVt();
     TestMonoJitCount();
+    TestMonoJitFastCopy();
 
     // the region: code pages are not writable once a method is done
     MEMORY_BASIC_INFORMATION mbi;
