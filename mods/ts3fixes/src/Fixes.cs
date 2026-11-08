@@ -515,7 +515,7 @@ namespace Ts3Fixes
                 case "vacimportfix": return Instantiator.kVacImportFix;
                 case "menumaven": return Instantiator.kMenuMaven;
                 case "dancefloorlistdiag": return false;  // diagnostics only (DanceFloorDiag.cs, docs/253 §7)
-                case "dancefloorlistguard": return true;  // EA bug fix, same result unless EA would throw (DanceFloorDiag.cs, docs/253 §11)
+                case "dancefloorlistguard": return false;  // EA bug fix, OFF until the dancefloor-diag stress run names the cause (DanceFloorDiag.cs, docs/253 §12)
                 case "compactionfail": return false;  // test only (Compaction.cs, docs/204 §6): the reload throws after the screen is up
                 case "spotspread": return true;
                 default: return true;
