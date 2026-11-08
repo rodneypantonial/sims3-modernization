@@ -937,3 +937,52 @@ rerun once). Then the game port, with the next B5-style port:
 - `--coverage` runs the host with MONOHOST_JITCOVER=1 and writes `docs/data/results/<date>-jit-replay-coverage.csv` (method, edges, hit, calls, class rare|partial|full, missing IL edges); 0 calls = rare-path list. It needs a small native change (monohost-jitreplay.cpp: coverage reset before the replay, report after it), so `native/monohost/build.cmd` must run once first.
 - `--self-check`: 26 checks incl. the bisect demo on a fake failing switch (NewVt found in 5 runs). Passed.
 - NOT done: monohost rebuild and the host gates (replay all-on 0 differ/0 faulted, coverage CSV produced). bp-jit-batch was running (job-running) at 16:50-16:55 PHT, so no host or build run. Next: after the job ends and before 17:55 PHT, build.cmd, then `--run <replay> --switches VtOps=1,CallExit=1,NewVt=1 --lazy --coverage`.
+## C0 game count mode (2026-11-08, branch `feature/monojit-count` from master a26cd097) [built, selftested; not run in game]
+
+Status (2026-11-08 ~10:30 UTC): steps 1-4 below done; not merged, not run.
+- Selftest `TestMonoJitCount` (commit d42f3627): Count=0 emits fewer bytes than Count=1; no-lazy-body bail x2 (`jitbail ... EA normal
+  direct no lazy body=2`, `jitexit` op 2, `jitcalls` 2); ForceJIT=1; NewVt + CallExit ctor exit -> one `jitmat` at word 0 (so `r->edi`
+  in `JitLazyMatC` is the exit ip [verified by the selftest]; `r->eax` = op not asserted: the fake table has no name for it); enum newobj
+  `jitnew <m> 0 1 0 1C Ns.S.ctor`; begin/end lines, 0 left out. The test clears the lazy cells first (earlier tests reset only the count).
+  build.cmd `monojit: ok`, `selftest ok`; `tools/selftest-all.ts` 215 PASS 0 FAIL 5 SKIP (game-copy absent in the worktree);
+  `tools/hook-sites.ts --check` pass.
+- Pair `monojit-count1108` in builds.json: asi 7cba34f27c0e (ts3native 0.36.206; 0.36.205 = tier2p6, 0.36.207/208 other agents),
+  ts3fixes 0b13f7808580 built from this branch (mods = master a26cd097; tuning digest = release defaults 24e0fad3a692). Parked in the
+  main checkout's `game-copy/`.
+- Parser `node tools/jit-hot.ts --game-count <ts3native.log> [--out <host-style.log>]` (self-check cases added).
+- Queue arms `bp/ip/sv-jit-exits-count` in `tools/harness/queues/jit-exits.json` (15 min, bundle-on ini + `MonoJit.Count=1`, OK line
+  `..., NewVt=1, Count=1` + `^jitcount: end ` required). `--dry-run` parses (from the worktree it shows the pair files MISSING only because
+  the worktree has no game-copy; the main checkout has them).
+- **Next:** merge `feature/monojit-count` into master (builds.json / jit-exits.json conflicts: keep both sides' rows; version 0.36.206
+  stays this pair's). Then, after the jit-exits bundle jobs pass (count arms need the same bundle green):
+  `node tools/harness/queue.ts tools/harness/queues/jit-exits.json --no-smoke --only bp-jit-exits-count,ip-jit-exits-count,sv-jit-exits-count`,
+  then per job `node tools/jit-hot.ts --game-count <job ts3native.log> --out probe-out/jx/game-count-<w>.log` and
+  `node tools/jit-hot.ts --count probe-out/jx/game-count-<w>.log` / `jit-exit-census.ts --census` for the game census (held back ms/s).
+  Proof it works: each count job PASS with a `jitcount: end` line and a `--game-count` block with 0 left out.
+
+(Original pause note: paused by the coordinator before the build window; a `bp-jit-batch` job was running.)
+- In (`native/ts3native/monojit.cpp`): `[MonoJit] Count` (default 0; the OK line ends `..., NewVt=%d, Count=%d`; ini key documented in
+  `ts3native.ini`). Off = no table and no emitted byte. On = one VirtualAlloc block `JcnTabs` (about 1.1 MB, memory only, no save data):
+  exit sites (`EmitExit`, slow-path flag), lazy call-site bails per reason (`why[]` labels in `EmitLazyCall`, same 12 reasons and order
+  as the host's `kLazyBail`), mats (`JitLazyMatC` -> `JcnMatHit`, innermost callee + exit ip), calls (lazy entry + normal word 0) and positions
+  run per method. `JcnReport` logs `jitcount: begin <why> #n ...`, then `jitbail` / `jitnew` / `jitmat` / `jitcalls` / `jitexit` in the
+  host's formats (rows that ran only), then `jitcount: end <why> #n, <lines> lines, <cut> left out (cap 6000)`. Triggers: every 5 min and
+  after each save (`saveCount` change, both in `JitTick`), and at exit (`JcnExit` in `DllMain` DETACH, under `__try`). At most 64 reports.
+  A refused compile rolls the site / bail rows back (`JitOne`). Code-region estimate +256 bytes per position when on.
+  Op names in `jitmat` / `jitexit` come from EA's name table (`g_jitOpNames`); `jitbail` prints the op in hex like the host.
+- Next steps, in order:
+  1. Selftest `TestMonoJitCount` in `monojit-test.h` (call after `TestMonoJitNewVt`; `JcnOn()` then free `g_jcn` with VirtualFree and set it NULL
+     at the end): reuse the TestMonoJitDirect setup. Cases: a call to a callee with no lazy body (run twice: `jitbail ... EA normal direct
+     no lazy body=2`, and `jitexit` EA n=2), ForceJIT byte 0x74 on a site with a body (`ForceJIT=1`), a CallExit ctor that exits under NewVt
+     (`jitmat 1 ... 0 Ns.S...`), an enum newobj (`jitnew ... 1 0 ...`). Capture lines with `JcnReportTo(why, sink)`. Also check Count=0 emits
+     the same bytes as before (compile one method with `g_jcn` NULL and compare its byte length to a count-on compile: on is longer).
+  2. Build: native builds only before 17:45 PHT and not during a jit-batch or timing job. Version: master says 0.36.204 (monojit1108c);
+     `git log --all -S0.36.205` already hits the tier-2 branch (b35271fb), so check all branches' builds.json and take the next free one;
+     pair `monojitcount1108`. build.cmd `monojit: ok`, `selftest ok`; `tools/selftest-all.ts`; `tools/hook-sites.ts --check`.
+  3. Parser: `tools/jit-hot.ts --game-count <ts3native.log> [--out <host-style.log>]`: take the last complete `jitcount: begin` ..
+     `jitcount: end` block (cumulative counters), write its lines as a monohost-style log so `jit-hot.ts --count` and
+     `jit-exit-census.ts --census` read it unchanged; print the bail summary by reason and the top sites; warn when `left out` > 0.
+     Self-check with a two-block sample (takes the last, ignores a torn block without `end`).
+  4. Queue: C0 arm in `tools/harness/queues/jit-exits.json`: `bp/ip/sv-jit-exits-count`, 15 min, bundle switches on (as the bundle-on arms)
+     + `Count=1`, logRequire the OK line with `Count=1` and a `jitcount: end` line; `--dry-run` only.
+- Not checked (at the source-only commit): whether it compiles; now built and selftested, see Status above.
