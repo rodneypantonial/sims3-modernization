@@ -125,6 +125,7 @@ namespace Ts3Fixes
         // docs/250: inside the watchdog's idle check (CheckIdle's SpotVerdict), same per-task rule as sInOwnCheck
         static bool sWdCheckOn;
         static ulong sWdCheckTask;
+        static bool sWdA1;  // docs/250 §7.1: CheckIdle chose A1 for the check in progress (read only with sInWdCheck, so per task)
         static bool sInWdCheck
         {
             get { return sWdCheckOn && sWdCheckTask == Simulator.CurrentTask.Value; }
@@ -322,11 +323,19 @@ namespace Ts3Fixes
                         // has no household or selected Sim (filtered above). Older ts3native and the game answer q 8 false: no skip.
                         bool cachedOk;
                         bool cached = prof.Ok && vs.Cells.TryGetValue(KeyOf(prof, s.Position), out cachedOk) && cachedOk;
-                        if (!cached && ShortcutOn("watchdoglockskip") && HcWould(sYieldProbe, 8) && !WdA1Started(s)) { c[871]++; break; }  // wdLockSkip; q 8: native selftest jobyield-test.h
+                        bool a1On = ShortcutOn("watchdogasync"), lockSkip = ShortcutOn("watchdoglockskip");
+                        bool held = !cached && (a1On || lockSkip) && HcWould(sYieldProbe, 8);  // q 8: native selftest jobyield-test.h
+                        bool household = s.IsSelectable || s.Household == null || s.Household == Household.ActiveHousehold;  // unknown = household
+                        int route = H4Core.WdRoute(cached, held, a1On, held && a1On && !household && WdA1Would(), lockSkip, household);
+                        if (held && a1On && route != H4Core.kWdA1) c[874]++;  // wdA1Refused
+                        if (route == H4Core.kWdSkip) { c[871]++; break; }  // wdLockSkip
                         bool? ok;
+                        long t0 = SimClock.CurrentTicks;
                         sInWdCheck = true;  // docs/250: gvattr's watchdog class (and A1's own START)
+                        sWdA1 = route == H4Core.kWdA1;
                         try { ok = SpotVerdict(s, lot, vs, prof, s.Position, true, true, false); }
-                        finally { sInWdCheck = false; }
+                        finally { sInWdCheck = false; sWdA1 = false; }
+                        if (route == H4Core.kWdA1) c[875] += (int)(SimClock.CurrentTicks - t0);  // wdA1Ticks (started or not)
                         if (ok.HasValue)
                         {
                             asked++;
@@ -340,9 +349,13 @@ namespace Ts3Fixes
                 }
             }
 
-            // docs/250 §7.4 step 3, the async idle check A1 (switch watchdogasync): not built yet, so always "off" and
-            // watchdoglockskip fires whenever a job holds the lock. A1 replaces this body; true = its START was accepted.
-            static bool WdA1Started(Sim s) { return false; }
+            // docs/250 §7.1 A1: would ts3native start an own START from this task now (the HitchCause.cs probes: async on, the task
+            // may yield, M1 not pending)? Then the check's plan goes out as an own-task job (RouteBackoff.cs OwnerTaskSlot 872).
+            // A START still refused later (queue full) runs the check sync: c[872] - c[873].
+            static bool WdA1Would()
+            {
+                return RouteBackoffHook.ForeignEligible() && HcWould(sYieldProbe, 1) && HcWould(sYieldProbe, 5) && HcWould(sYieldProbe, 7);
+            }
 
             // The game's own end state for a stuck idle Sim, within the shared daily limit. True = acted.
             bool Act(Sim s, long now, int counter, string why)

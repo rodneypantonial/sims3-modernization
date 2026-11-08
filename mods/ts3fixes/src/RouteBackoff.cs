@@ -213,13 +213,15 @@ namespace Ts3Fixes
                 if (slot == 253 && GetOption2(kProbe | (Sims3.SimIFace.Route.RouteOption2)NoStartCore.StuckTag(sStuckIn ? sStuckRound : 0, sStuckIn && sStuckCap, sStuckIn && sStuckLast)) && sStuckCap)
                     c[297]++;
                 if (!GetOption(kAsyncStart)) return false;
-                c[254]++;
+                c[slot == 872 ? 873 : 254]++;
                 return true;
             }
 
             int OwnerTaskSlot()
             {
                 if (ShortcutOn("stuckcheckown") && sStuckTask.IsValid && Simulator.CurrentTask == sStuckTask) return 253;
+                // docs/250 §7.1 A1 (watchdogasync): the watchdog's idle check that CheckIdle chose for A1 (never a household Sim, H4Core.WdRoute)
+                if (sWdA1 && sInWdCheck && sInOwnCheck) return 872;
                 if (!ShortcutOn("drivertaskasync")) return -1;
                 IScriptProxy proxy = Follower;
                 Sims3.Gameplay.Objects.Vehicles.Vehicle v = proxy != null ? proxy.Target as Sims3.Gameplay.Objects.Vehicles.Vehicle : null;

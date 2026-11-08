@@ -21,6 +21,18 @@ static class H4CoreTest
         Check(H4Core.Scope(7, true) == 1, "seen NPC");
         Check(H4Core.Scope(1, false) == 0 && H4Core.Scope(-1, false) == 0, "household / unknown = 0");
         Check(H4Core.Message(H4Core.kSrcWatchdog, 2) == 0x201u, "message layout class | scope << 8");
+        // docs/250 §7.4 CheckIdle order: cache / no job -> sync; job holds +0x918 -> A1 if on and would start, else skip if on, else sync
+        Check(H4Core.WdRoute(true, true, true, true, true, false) == H4Core.kWdSync, "cached verdict: no plan path change");
+        Check(H4Core.WdRoute(false, false, true, true, true, false) == H4Core.kWdSync, "no job holds the lock: sync as today");
+        Check(H4Core.WdRoute(false, true, true, true, true, false) == H4Core.kWdA1, "lock held, A1 on and accepted: A1");
+        Check(H4Core.WdRoute(false, true, true, false, true, false) == H4Core.kWdSkip, "A1 refused: lockskip");
+        Check(H4Core.WdRoute(false, true, false, true, true, false) == H4Core.kWdSkip, "A1 off: lockskip");
+        Check(H4Core.WdRoute(false, true, true, false, false, false) == H4Core.kWdSync, "A1 refused, lockskip off: sync");
+        // household rule (CLAUDE.md, unknown scope counts as household): a household Sim never reaches A1, in any combination
+        for (int m = 0; m < 32; m++)
+            Check(H4Core.WdRoute((m & 1) != 0, (m & 2) != 0, (m & 4) != 0, (m & 8) != 0, (m & 16) != 0, true) != H4Core.kWdA1,
+                "household Sim never reaches A1 (case " + m + ")");
+        Check(H4Core.WdRoute(false, true, true, true, false, true) == H4Core.kWdSync, "household, lock held, A1 would: sync (today's wait)");
         Console.WriteLine(fails == 0 ? "h4core selftest: ok" : "h4core selftest: " + fails + " failed");
         return fails == 0 ? 0 : 1;
     }
