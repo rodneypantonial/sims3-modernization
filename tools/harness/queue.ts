@@ -232,6 +232,7 @@ import { drift, driftLine, failMode, logCopy, parseReuse, readSwitches, REUSE_DE
 import { saveForeground } from './focus-game.ts';
 import { parseStory, smokeFails, storyFile } from './story-report.ts';
 import { clearJob, markJob, waitHold } from './hold.ts';
+import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';
 import { dayFails } from './story-day.ts';
 import { load as loadRun, type Run } from './freeze-report.ts';
 import { describePin, gameCpus, pinConfig, pinStatePending, restorePins, startPinner, type PinOpts } from './pin.ts';
@@ -2405,6 +2406,8 @@ appendFileSync(md, `\n## ${new Date().toISOString().slice(0, 16)} UTC, build ${b
 
 // keep what Bin had, to restore the ini and fall back for the asi at the end
 const BEFORE = join(OUT, 'bin-before');
+// Mods/Packages ts3fixes/ts3agent/ts3-nointro at queue start (mods-restore.ts), put back at the end like the Bin pair
+const MODS_BEFORE = join(OUT, 'mods-before'), MODS_PKGS = join(USER, 'Mods', 'Packages');
 // one queue at a time (2026-10-17: a queue whose parent shell was stopped kept running, and a second one fought it for the
 // game: each restart killed the other's TS3W.exe)
 if (!values['dry-run']) {
@@ -2418,6 +2421,8 @@ if (pinStatePending()) log(`pin: leftover from an earlier run: ${restorePins()}`
 process.on('exit', () => { // a throw outside the job's try, a signal: with the game closed nothing has to wait for the next queue start
   if (pinStatePending()) restorePins(); clearJob();
   try { if (existsSync(ourModsMf()) && !gameRunning()) log(`restored ts3native + ts3fixes on exit: ${vanillaRestore(ourModsSpec())} files`); } catch (e) { console.error(`ts3native + ts3fixes left in the stash: ${e}; run --restore-content`); }
+  // a throw or signal before the end restore: Mods packages back now when the game is closed, else the next queue start / track.ts stop does it
+  try { if (!values['dry-run'] && !VANILLA && modsPending(MODS_BEFORE)) log(gameRunning() ? `Mods packages left as the job installed them (${GAME_EXE} running): node tools/harness/mods-restore.ts restore` : `on exit: ${restoreMods(MODS_BEFORE).line}`); } catch (e) { console.error(`Mods restore on exit failed: ${e}`); }
 });
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(sig, () => process.exit(130));
 mkdirSync(BEFORE, { recursive: true });
@@ -2435,6 +2440,15 @@ if (!values['dry-run'] && existsSync(ourModsMf())) {
   catch (e) { console.error(`could not restore ts3native + ts3fixes from ${ourModsSpec().stash}, stash kept: ${(e as Error).message}`); process.exit(4); }
 }
 for (const f of ['ts3native.asi', 'ts3native.ini', 'Default.ini', 'Sims3Performance.ini', 'dxvk.conf']) if (existsSync(join(BIN, f))) copyFileSync(join(BIN, f), join(BEFORE, f));
+// Mods packages: a killed queue's record goes back first (else this run would record its job's packages as the start state), then record
+if (!values['dry-run'] && !VANILLA) {
+  if (modsPending(MODS_BEFORE)) {
+    await closeGame();
+    const r = restoreMods(MODS_BEFORE); log(`${r.line} (an earlier queue was killed)`);
+    if (r.problems.length) { console.error('Mods packages of an earlier run could not be restored: fix by hand, then rerun'); process.exit(4); }
+  }
+  log(snapshotMods(MODS_PKGS, MODS_BEFORE));
+}
 // vanilla: vanilla.ts moves the pair out and back (manifest + sha read-back); the pair is never copied into Bin here
 let vanillaHere = false;
 if (VANILLA && !values['dry-run']) {
@@ -3163,6 +3177,12 @@ if (VANILLA) {
     if (!b || !/^ts3native\.asi\.rel/.test(b.name)) log('WARN: Bin/ts3native.asi is not a release build: install the release asi + ini before playing or before another harness (Apex runner) uses Bin');
   }
   else { log(`restore failed (copies in ${BEFORE})`); exitCode = 1; }
+  // Mods packages the jobs installed (cycle.ts build/ copies, fixesPackage): back to the start state, sha read back
+  if (!values['dry-run']) {
+    if (gameRunning()) await closeGame();
+    const r = restoreMods(MODS_BEFORE); log(r.line);
+    if (r.problems.length) exitCode = 1;
+  }
 }
 for (const b of ledgerBlocks) appendFileSync(md, b);
 if (stopWhy) appendFileSync(md, `\nStopped: ${stopWhy}.\n`);
