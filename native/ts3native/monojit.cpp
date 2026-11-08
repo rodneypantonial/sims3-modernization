@@ -40,6 +40,10 @@ static bool g_jitSse3, g_jitWide;                                               
 // docs/537 §20 B1, off by default: [MonoJit] VtOps=1 (host MONOHOST_JITVTOPS): stfld.vt, ldelem.any.vt, stelem.any.vt, ldobj (value
 // type) and stobj.vt compile natively (template group 1024)
 static bool g_jitVtOps;
+// docs/537 §20 A, off by default: [MonoJit] CallExit=1 (host MONOHOST_JITCALLEXIT): a callee with hot exits still gets a lazy body
+// (its exits write the frame first, as the cold ones do), the pure Array icalls GetLength / GetLowerBound / GetRank run inline
+// (only when EA's bytes match at install), and a guarded callvirt takes a boxed value-type receiver (this = box + 4, as EA's 0xE54B3E)
+static bool g_jitCallExit, g_jitPureIcalls;
 static const BYTE* g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D);     // MonoPatcher's jne; 0x75 = stock
 static const void* const* g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);  // mono_defaults transparent_proxy_class (docs/130 §10.2: stays NULL here)
 static DWORD g_jitMemcpy = TS3A(0x00F7E8A6), g_jitFmod = TS3A(0x00F7EFB0);        // EA's CRT memcpy thunk, _CIfmod
@@ -346,8 +350,9 @@ struct JitLazyCell { const u8* rm; u8* entry; };  // callee -> its lazy body (NU
 // a callvirt site of a virtual method: compares the receiver's class with EA's inline cache and takes the cache's target;
 // JitGuardFill looks the target's lazy body and frame sizes up once per target change. A target not transformed yet leaves
 // rm NULL (asked again at the next call), one with no lazy body leaves entry NULL (bails until the cache changes or the
-// target compiles: the publish step refills).
-struct JitGuardSite { const u8* rm; u8* entry; DWORD w38, w3E, wLoc, w3C, wVt; };
+// target compiles: the publish step refills). unbox (CallExit): 4 when the cache's class is a value type and the target takes a
+// value-type this, as EA's callvirt passes box + 4 then (0xE54B2C-0xE54B41 [verified]); the site adds it to the receiver.
+struct JitGuardSite { const u8* rm; u8* entry; DWORD w38, w3E, wLoc, w3C, wVt; const DWORD* cls; DWORD unbox; };
 static const int JIT_CELL_N = 2048, JIT_GUARD_N = 1024;
 static JitLazyCell* g_jitLazyCell;   // carved from the region
 static JitGuardSite* g_jitGuard;
@@ -371,6 +376,8 @@ static void __cdecl JitGuardFill(JitGuardSite* s, const u8* rm) {
     s->wVt = s->w3E + *(const unsigned short*)(rm + 0x34);
     s->wLoc = s->wVt + *(const unsigned short*)(rm + 0x36);
     s->w3C = (fl & 0x800) ? *(const unsigned short*)(rm + 0x3C) : 0;
+    const u8* k = s->cls ? (const u8*)(uintptr_t)*s->cls : NULL;  // the cache's class, the one the site just compared
+    s->unbox = (fl & 0x400) && k && (k[0x14] & 8) ? 4 : 0;
     s->entry = cell->entry;
 }
 // a method off for the session (a verify mismatch): no call site enters its lazy body any more
@@ -454,6 +461,48 @@ static DWORD JitIcallFn(const unsigned short* ip, const u8* callerRm) {
         if (!strcmp(*(const char* const*)(mm + 0x18), i.name) && !strcmp(*(const char* const*)(k + 0x34), i.cls) && !strcmp(*(const char* const*)(k + 0x38), i.ns)) return i.fn;
     return 0;
 }
+// docs/537 §20 A: the pure Array icalls, inline at a call / callvirt site. EA's functions [verified: game disassembly 2026-11-08, the
+// same bytes as the host's; the icall table's pointers at 0x10B58D4 / 0x10B58D8 / 0x10B58DC hold these addresses, JitPureIcallsOk
+// checks bytes and table once at install]: GetLength(this, dim) 0xE79FC0 and GetLowerBound(this, dim) 0xE7A000 raise
+// IndexOutOfRangeException iff dim < 0 or dim >= klass->rank (vtable->klass +0x10), else bounds (this+4) NULL gives max_length
+// (this+8) / 0, else bounds[dim] .length (+0) / .lower_bound (+4); GetRank(this) 0xE79FB0 is klass->rank. They read no frame and
+// do not allocate, so a lazy body may run them. A null this or a bad dimension exits before any change: EA's call path throws.
+// EA's icall return leaves the result slot's high dword as the word above the arguments ([esi+4], as EmitIcall).
+static const u8 kPureGetLength[] = {0x56, 0x8B, 0x74, 0x24, 0x08, 0x57, 0x8B, 0x7C, 0x24, 0x10, 0x85, 0xFF, 0x7C, 0x0C, 0x8B, 0x06, 0x8B, 0x08, 0x0F, 0xB6,
+    0x51, 0x10, 0x3B, 0xFA, 0x7C, 0x0E, 0xE8, 0xC1, 0xD2, 0xFF, 0xFF, 0x50, 0xE8, 0x0B, 0x79, 0x02, 0x00, 0x83, 0xC4, 0x04, 0x8B, 0x46, 0x04, 0x85,
+    0xC0, 0x75, 0x06, 0x8B, 0x46, 0x08, 0x5F, 0x5E, 0xC3, 0x8B, 0x04, 0xF8};
+static const u8 kPureGetLower[] = {0x56, 0x8B, 0x74, 0x24, 0x0C, 0x85, 0xF6, 0x57, 0x8B, 0x7C, 0x24, 0x0C, 0x7C, 0x0C, 0x8B, 0x07, 0x8B, 0x08, 0x0F, 0xB6,
+    0x51, 0x10, 0x3B, 0xF2, 0x7C, 0x0E, 0xE8, 0x81, 0xD2, 0xFF, 0xFF, 0x50, 0xE8, 0xCB, 0x78, 0x02, 0x00, 0x83, 0xC4, 0x04, 0x8B, 0x47, 0x04, 0x85,
+    0xC0, 0x75, 0x03, 0x5F, 0x5E, 0xC3, 0x8B, 0x44, 0xF0, 0x04, 0x5F, 0x5E, 0xC3};
+static const u8 kPureGetRank[] = {0x8B, 0x44, 0x24, 0x04, 0x8B, 0x08, 0x8B, 0x11, 0x0F, 0xB6, 0x42, 0x10, 0xC3};
+static bool JitPureIcallsOk() {
+    return !memcmp((const void*)(uintptr_t)TS3A(0x00E79FC0), kPureGetLength, sizeof(kPureGetLength)) && !memcmp((const void*)(uintptr_t)TS3A(0x00E7A000), kPureGetLower, sizeof(kPureGetLower))
+        && !memcmp((const void*)(uintptr_t)TS3A(0x00E79FB0), kPureGetRank, sizeof(kPureGetRank)) && *(const DWORD*)(uintptr_t)TS3A(0x010B58D4) == TS3A(0x00E79FC0)
+        && *(const DWORD*)(uintptr_t)TS3A(0x010B58D8) == TS3A(0x00E7A000) && *(const DWORD*)(uintptr_t)TS3A(0x010B58DC) == TS3A(0x00E79FB0);
+}
+static int JitPureIcall(const unsigned short* ip, DWORD op, const u8* callerRm) {  // 1 GetLength, 2 GetLowerBound, 3 GetRank, 0 none
+    const u8* c = (const u8*)(uintptr_t)(*(const DWORD* const*)(callerRm + 0x14))[op == 0xEA ? ip[1] : ip[3]];
+    const u8* mm = c ? *(const u8* const*)(c + 8) : NULL;
+    if (!mm || !(*(const unsigned short*)(mm + 2) & 0x1000) || (*(const unsigned short*)mm & 0x40)) return 0;  // internal call, not virtual
+    const u8* k = *(const u8* const*)(mm + 8);
+    if (strcmp(*(const char* const*)(k + 0x34), "Array") || strcmp(*(const char* const*)(k + 0x38), "System")) return 0;
+    const char* n = *(const char* const*)(mm + 0x18);
+    return !strcmp(n, "GetLength") ? 1 : !strcmp(n, "GetLowerBound") ? 2 : !strcmp(n, "GetRank") ? 3 : 0;
+}
+static void EmitPureIcall(Em& e, int kind, u8** exitRel) {
+    const int thisOff = kind == 3 ? -8 : -16;
+    e.op(0x8B, EAX, ESI, thisOff); e.rr(0x85, EAX, EAX); exitRel[0] = e.jcc(0x84);
+    e.op(0x8B, EDX, EAX, 0); e.op(0x8B, EDX, EDX, 0); e.b(0x0F); e.b(0xB6); e.b(0x52); e.b(0x10);  // movzx edx, byte [edx+0x10]: rank
+    if (kind == 3) { e.op(0x8B, ECX, ESI, 4); e.op(0x89, EDX, ESI, -8); e.op(0x89, ECX, ESI, -4); return; }
+    e.op(0x8B, ECX, ESI, -8); e.rr(0x3B, EDX, ECX); exitRel[1] = e.jcc(0x83);                      // cmp ecx, edx; jae (dim < 0 or >= rank)
+    e.op(0x8B, EDX, EAX, 4); e.rr(0x85, EDX, EDX); e.b(0x74); u8* nob = e.p; e.b(0);              // bounds; jz nob
+    e.b(0x8B); e.b(0x44); e.b(0xCA); e.b(kind == 1 ? 0 : 4);                                        // mov eax, [edx+ecx*8 (+4)]
+    e.b(0xEB); u8* st = e.p; e.b(0);
+    *nob = (u8)(e.p - (nob + 1));
+    if (kind == 1) e.op(0x8B, EAX, EAX, 8); else e.rr(0x33, EAX, EAX);                             // max_length, or 0
+    *st = (u8)(e.p - (st + 1));
+    e.op(0x8B, ECX, ESI, 4); e.op(0x89, EAX, ESI, -16); e.op(0x89, ECX, ESI, -12); e.addEsi(-8);
+}
 // fld, fld, fucomip st(1), fstp st(0), setcc al [, setcc cl; and or or] (docs/221, tools/emu/specs/mint_float.py fcmp); al = the relation
 static void EmitFcmp(Em& e, int x) {
     e.fld8(ESI, x & 1 ? -8 : -16); e.fld8(ESI, x & 1 ? -16 : -8);
@@ -517,7 +566,7 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
     const bool inst = (fl & 0x200) != 0, vtm = (fl & 0x400) != 0, lazy = g_jitLazyPass;
     JitLazyCell* cell = NULL;
     JitGuardSite* gs = NULL;
-    if (guard) { if (g_jitGuardN >= JIT_GUARD_N) return false; gs = &g_jitGuard[g_jitGuardN++]; }
+    if (guard) { if (g_jitGuardN >= JIT_GUARD_N) return false; gs = &g_jitGuard[g_jitGuardN++]; gs->cls = &(*(const DWORD* const*)(callerRm + 0x14))[ip[1]]; }
     else if (!(cell = JitLazyCellFor(c))) return false;
     const DWORD* items = *(const DWORD* const*)(callerRm + 0x14);
     const int n = c[0x40], thisOff = -(n + 1) * 8, rsp = inst ? thisOff : -n * 8, ripW = op == 0xEA ? 2 : op == 0xEB ? 3 : op == 0xEC ? 4 : 5;
@@ -531,7 +580,7 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
         if (op == 0xED) { e.op(0x8B, ECX, ECX, 0); e.rr(0x85, ECX, ECX); bail[nb++] = e.jcc(0x84); }  // this = *ptr
         e.op(0x8B, EAX, ECX, 0); e.rr(0x85, EAX, EAX); bail[nb++] = e.jcc(0x84);
         e.op(0x8B, EAX, EAX, 0); e.b(0x3B); e.b(0x05); e.d(proxy); bail[nb++] = e.jcc(0x84);
-        e.b(0xF6); e.m(0, EAX, 0x14); e.b(8); bail[nb++] = e.jcc(0x85);
+        if (!g_jitCallExit || op == 0xED) { e.b(0xF6); e.m(0, EAX, 0x14); e.b(8); bail[nb++] = e.jcc(0x85); }  // a boxed value type: CallExit unboxes below
         e.b(0x3B); e.b(0x05); e.d((DWORD)(uintptr_t)&items[ip[1]]); bail[nb++] = e.jcc(0x85);  // cmp eax, [cache.class]
         e.b(0xA1); e.d((DWORD)(uintptr_t)&items[ip[1] + 1]);                                   // mov eax, [cache.target]
         e.b(0x3B); e.b(0x05); e.d((DWORD)(uintptr_t)&gs->rm); u8* same = e.jcc(0x84);
@@ -540,6 +589,7 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
         e.b(0x83); e.b(0xC4); e.b(8); e.b(0x61);                                                // add esp, 8; popad
         Fix(same, e.p);
         e.b(0x83); e.b(0x3D); e.d((DWORD)(uintptr_t)&gs->entry); e.b(0); bail[nb++] = e.jcc(0x84);  // no lazy body (yet)
+        if (g_jitCallExit && op == 0xEC) { e.b(0x03); e.b(0x0D); e.d((DWORD)(uintptr_t)&gs->unbox); }  // add ecx, [site.unbox]: this = box + 4
     } else {
         e.b(0x83); e.b(0x3D); e.d((DWORD)(uintptr_t)&cell->entry); e.b(0); bail[nb++] = e.jcc(0x84);  // no lazy body (yet)
     }
@@ -884,7 +934,11 @@ static const char* JitCompile(u8* rm) {
         const JitOpInfo t = posOp[k] < 0x1C1 ? g_opInfo[posOp[k]] : JitOpInfo{K_EXIT, 0, 0};
         const u8* lc; bool lg;
         if (!g_jitLeafOnly && t.kind == K_EXIT && posOp[k] >= 0xEA && posOp[k] <= 0xED && posReal[k] && JitLazySite(code + posW[k], posOp[k], rm, &lc, &lg)) continue;
-        if ((t.kind == K_EXIT && !posCold[k]) || (t.kind == K_RET && posOp[k] != 0x06 && posOp[k] != 0x07)) lazyOk = false;
+        // CallExit: a hot exit (and ret.vt) writes the frame first and then is EA's, as a cold one: the body stays lazy. DirectLeaf keeps
+        // its meaning (only leaves get a lazy body): a call site still drops it there (the host has no DirectLeaf).
+        if (g_jitPureIcalls && (posOp[k] == 0xEA || posOp[k] == 0xEC) && posReal[k] && JitPureIcall(code + posW[k], posOp[k], rm)) continue;  // native, not a call
+        const bool ce = g_jitCallExit && !(g_jitLeafOnly && posOp[k] >= 0xEA && posOp[k] <= 0xED);
+        if ((t.kind == K_EXIT && !posCold[k] && !ce) || (t.kind == K_RET && posOp[k] != 0x06 && posOp[k] != 0x07 && !ce)) lazyOk = false;
     }
     // bound: 256 bytes per position, as the host's pool check (a lazy site in both bodies: 768); a switch's table is 2 bytes
     // per mint word it takes
@@ -897,7 +951,7 @@ static const char* JitCompile(u8* rm) {
     int* const wordToPos = g_js->wordToPos;
     for (int k = 0; k < words; k++) wordToPos[k] = -1;
     for (int k = 0; k < n; k++) wordToPos[posW[k]] = k;
-    int nf = 0, nat = 0, ex = 0;
+    int nf = 0, nat = 0, ex = 0, pure = 0;  // pure: CallExit's inline Array icall sites (normal body)
     Em e = {start};
     const char* why = NULL;
     u8* lazyEntry = NULL;
@@ -905,7 +959,7 @@ static const char* JitCompile(u8* rm) {
     const DWORD* items = *(const DWORD* const*)(rm + 0x14);
     for (int pass = lazyOk ? 0 : 1; pass < 2 && !why; pass++) {
     g_jitLazyPass = pass == 0;
-    nf = 0, nat = 0, ex = 0;
+    nf = 0, nat = 0, ex = 0, pure = 0;
     if (g_jitLazyPass) {
         lazyEntry = e.p;
         if (g_jcOn) { e.b(0xE8); e.d((DWORD)(uintptr_t)JcLazyStub - ((DWORD)(uintptr_t)e.p + 4)); }  // capture: sample the lazy call, every register kept
@@ -1282,6 +1336,8 @@ static const char* JitCompile(u8* rm) {
             if (op == 0xEA && (g_jitGroups & 256) && !g_jitLazyPass) {
                 if (const DWORD fn = JitIcallFn(ip, rm)) { exitRel[0] = EmitIcall(e, fn); break; }
             }
+            if ((op == 0xEA || op == 0xEC) && g_jitPureIcalls && posReal[k])
+                if (const int pk = JitPureIcall(ip, op, rm)) { EmitPureIcall(e, pk, exitRel); pure++; break; }
             if (g_jitLazyPass && (op == 0x06 || op == 0x07)) { EmitLazyRet(e, ip, op, rm, op == 0x06); nat++; continue; }
             if ((op == 0xEA || op == 0xEC || (op == 0xEB && g_jitInline >= 2)) && g_jitInline && posReal[k] && JitTryInline(e, ip, op, rm)) { nat++; continue; }
             if (op >= 0xEA && op <= 0xED && g_jitLazy && !(g_jitLeafOnly && g_jitLazyPass) && posReal[k] && EmitLazyCall(e, ip, op, rm)) { nat++; continue; }
@@ -1340,7 +1396,7 @@ static const char* JitCompile(u8* rm) {
         for (int i = 0; i < g_jitGuardN; i++)  // guard sites that met this method before it had a lazy body
             if (g_jitGuard[i].rm == rm && !g_jitGuard[i].entry) JitGuardFill(&g_jitGuard[i], rm);
     }
-    if (g_jitLogN++ < 256) Log("jit: compiled %s: %d positions, %d native, %d exits, %d bytes%s%s", M.name, n, nat, ex, bytes, lazyEntry ? ", lazy body" : "", M.verifyOk ? "" : ", not verified (branch to word 0)");
+    if (g_jitLogN++ < 256) Log("jit: compiled %s: %d positions, %d native, %d exits, %d bytes%s%s%s", M.name, n, nat, ex, bytes, lazyEntry ? ", lazy body" : "", M.verifyOk ? "" : ", not verified (branch to word 0)", pure ? ", pure icalls" : "");
     return NULL;
 }
 
@@ -2258,6 +2314,9 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     g_jitLazy = GetPrivateProfileIntW(L"MonoJit", L"Direct", 0, ini) != 0;
     g_jitLeafOnly = GetPrivateProfileIntW(L"MonoJit", L"DirectLeaf", 1, ini) != 0;
     g_jitInline = GetPrivateProfileIntW(L"MonoJit", L"Inline", 0, ini);
+    g_jitCallExit = GetPrivateProfileIntW(L"MonoJit", L"CallExit", 0, ini) != 0;  // docs/537 §20 A
+    g_jitPureIcalls = g_jitCallExit && JitPureIcallsOk();
+    if (g_jitCallExit && !g_jitPureIcalls) Log("jit: CallExit: the Array icall bytes differ, pure icalls stay EA calls");
     C.jitDirect = g_jitLazy ? (g_jitLeafOnly ? 1 : 2) : 0;
     if (g_jitLazy && GetPrivateProfileIntW(L"MonoJit", L"Trap", 0, ini)) {
         const int every = GetPrivateProfileIntW(L"MonoJit", L"TrapEvery", 1024, ini);
@@ -2272,6 +2331,6 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     C.jitSwitch = 1;
     C.jitOn = mode;
     g_ilpPost = JitPostPass;
-    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %d KB, Direct=%ld (docs/537), Trap=%d, VtOps=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, JIT_CODE_BYTES >> 10, C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0);
+    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %d KB, Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, JIT_CODE_BYTES >> 10, C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0);
     return true;
 }

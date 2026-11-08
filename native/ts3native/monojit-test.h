@@ -581,6 +581,128 @@ static void TestMonoJitDirect() {
     g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D), g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);
 }
 
+// [MonoJit] CallExit (docs/537 §20 A): the pure Array icalls run inline and a null this or a bad dimension leaves at the call with
+// nothing changed; CallExit=0 leaves them EA calls; a callee with a hot exit keeps a lazy body (the exit writes the frame); a guarded
+// callvirt takes a boxed value-type receiver as box + 4 when the target takes a value-type this, as the box otherwise; a null
+// receiver leaves at the callvirt with nothing changed
+static void TestMonoJitCallExit() {
+    Ts3nCounters& C = ts3native_counters;
+    g_jitMode = 1, g_jitVerifyOn = 0, g_jitLazy = false, g_jitCallExit = true, g_jitPureIcalls = true;
+    g_jtLen[0xEA] = 2, g_jtLen[0xEC] = 4;
+    // arrays: [0] vtable -> klass (rank at +0x10), [1] bounds (NULL for a szarray), [2] max_length; bounds = {length, lower_bound} per dim
+    static BYTE k1[0x20], k2[0x20];
+    k1[0x10] = 1, k2[0x10] = 2;
+    static DWORD vt1[1], vt2[1], arr1[3], arr2[3], bounds2[4] = {3, 1, 7, 2};
+    vt1[0] = (DWORD)(uintptr_t)k1, vt2[0] = (DWORD)(uintptr_t)k2;
+    arr1[0] = (DWORD)(uintptr_t)vt1, arr1[1] = 0, arr1[2] = 5;
+    arr2[0] = (DWORD)(uintptr_t)vt2, arr2[1] = (DWORD)(uintptr_t)bounds2, arr2[2] = 21;
+    static unsigned short nop[] = {JT_RET};
+    static JtMeth mLen, mLow, mRank;
+    const char* const pn[3] = {"GetLength", "GetLowerBound", "GetRank"};
+    JtMeth* const pm[3] = {&mLen, &mLow, &mRank};
+    static DWORD pItems[3];
+    for (int i = 0; i < 3; i++) {
+        JtInit(*pm[i], nop, 1, pn[i]);
+        *(const char**)(pm[i]->klass + 0x34) = "Array", *(const char**)(pm[i]->klass + 0x38) = "System";
+        *(WORD*)(pm[i]->mm + 2) = 0x1000;  // internal call
+        pItems[i] = (DWORD)(uintptr_t)pm[i]->rm;
+    }
+    static unsigned short cLen[] = {0xEA, 0, JT_RET}, cLow[] = {0xEA, 1, JT_RET}, cRank[] = {0xEA, 2, JT_RET}, cRankV[] = {0xEC, 0, 0, 2, JT_RET};
+    static JtMeth mcLen, mcLow, mcRank, mcRankV;
+    JtMake(mcLen, cLen, 3, 0, pItems), JtMake(mcLow, cLow, 3, 0, pItems), JtMake(mcRank, cRank, 3, 0, pItems), JtMake(mcRankV, cRankV, 5, 0, pItems);
+    const DWORD a1 = (DWORD)(uintptr_t)arr1, a2 = (DWORD)(uintptr_t)arr2;
+    struct { unsigned short* c; DWORD arr, dim, want; } ok[] = {{cLen, a1, 0, 5}, {cLen, a2, 0, 3}, {cLen, a2, 1, 7}, {cLow, a1, 0, 0}, {cLow, a2, 0, 1}, {cLow, a2, 1, 2}};
+    for (const auto& t : ok) {  // this, dim on the stack; the result in this's slot, its high dword = the word above the arguments
+        JtFrame(); g_jtArena[0] = t.arr, g_jtArena[1] = 0x5A, g_jtArena[2] = t.dim, g_jtArena[5] = 0xC0DE;
+        JtGo(t.c, 4);
+        assert(g_jtEax == JT_RET && g_jtArena[0] == t.want && g_jtArena[1] == 0xC0DE && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2));
+    }
+    struct { unsigned short* c; DWORD arr, dim; } bad[] = {{cLen, a1, 1}, {cLen, a2, 2}, {cLen, a1, 0xFFFFFFFF}, {cLow, a2, 0xFFFFFFFF}, {cLen, 0, 0}, {cLow, 0, 0}};
+    for (const auto& t : bad) {  // exit at the call, nothing changed
+        JtFrame(); g_jtArena[0] = t.arr, g_jtArena[1] = 0x5A, g_jtArena[2] = t.dim, g_jtArena[5] = 0xC0DE;
+        JtGo(t.c, 4);
+        assert(g_jtEax == 0xEA && g_jtEdi == (DWORD)(uintptr_t)t.c && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 4) && g_jtArena[0] == t.arr && g_jtArena[1] == 0x5A && g_jtArena[2] == t.dim);
+    }
+    for (unsigned short* c : {cRank, cRankV}) {
+        JtFrame(); g_jtArena[0] = a2, g_jtArena[1] = 0x5A, g_jtArena[3] = 0xC0DE;
+        JtGo(c, 2);
+        assert(g_jtEax == JT_RET && g_jtArena[0] == 2 && g_jtArena[1] == 0xC0DE && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2));
+        JtFrame(); g_jtArena[1] = 0x5A;
+        JtGo(c, 2);
+        assert(g_jtEax == (c == cRank ? 0xEAu : 0xECu) && g_jtEdi == (DWORD)(uintptr_t)c && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2) && !g_jtArena[0] && g_jtArena[1] == 0x5A);
+    }
+    g_jitCallExit = g_jitPureIcalls = false;  // CallExit=0: EA's call, before any change
+    static unsigned short cLen0[] = {0xEA, 0, JT_RET};
+    static JtMeth mcLen0;
+    JtMake(mcLen0, cLen0, 3, 0, pItems);
+    JtFrame(); g_jtArena[0] = a1, g_jtArena[2] = 0;
+    JtGo(cLen0, 4);
+    assert(g_jtEax == 0xEA && g_jtEdi == (DWORD)(uintptr_t)cLen0 && g_jtArena[0] == a1);
+
+    // lazy: a callee with a hot exit gets a lazy body only with CallExit; called lazily, the exit writes the frame
+    g_jitLazy = true, g_jitLeafOnly = true;
+    g_jitForceJit = &g_jtForceByte, g_jitProxyClassP = (const void* const*)&g_jtProxy;
+    static unsigned short h0[] = {JT_MYSTERY, JT_RET}, h1[] = {JT_MYSTERY, JT_RET};
+    static JtMeth mH0, mH1;
+    LONG bodies0 = C.jitLazyBodies;
+    JtMake(mH0, h0, 2, 0);
+    assert(C.jitLazyBodies == bodies0);
+    g_jitCallExit = true;
+    JtMake(mH1, h1, 2, 0);
+    assert(C.jitLazyBodies == bodies0 + 1);
+    static DWORD hItems[1];
+    hItems[0] = (DWORD)(uintptr_t)mH1.rm;
+    static unsigned short fh[] = {JT_LDC2, 0xEA, 0, JT_ADD, JT_RET};
+    static JtMeth mFh;
+    JtMake(mFh, fh, 5, 0, hItems);
+    assert(C.jitLazyBodies == bodies0 + 1);  // DirectLeaf: a caller still gets no lazy body of its own
+    const LONG mats0 = C.jitLazyMats, calls0 = C.jitLazyCalls;
+    JtLazyFrame();
+    JtLazyGo(fh);
+    assert(g_jtEax == JT_MYSTERY && g_jtEdi == (DWORD)(uintptr_t)h1 && g_jtL[-1] == g_jtEdi && C.jitLazyMats == mats0 + 1 && C.jitLazyCalls == calls0 + 1);
+
+    // guarded callvirt, boxed value-type receiver: box = {vtable, 77}; the class has the value-type bit
+    g_jitLeafOnly = false;
+    static BYTE kb[0x20];
+    kb[0x14] = 8;
+    static DWORD vtb[1], box[2];
+    vtb[0] = (DWORD)(uintptr_t)kb, box[0] = (DWORD)(uintptr_t)vtb, box[1] = 77;
+    static unsigned short tv[] = {JT_LDTHIS, JT_LDIND, JT_RET}, ti[] = {JT_LDTHIS, JT_LDIND, JT_RET}, td[] = {JT_RET};
+    static JtMeth mTv, mTi, mDv;
+    JtMake(mTv, tv, 3, 0x600);  // instance, value-type this: the override (box + 4)
+    JtMake(mTi, ti, 3, 0x200);  // instance, reference this: an inherited ValueType method (the box)
+    JtInit(mDv, td, 1);
+    *(DWORD*)(mDv.rm + 0x44) = 0x300;
+    *(unsigned short*)mDv.mm = 0x40;  // the declared method: virtual
+    static DWORD vItems[3], iItems[3];
+    vItems[0] = iItems[0] = (DWORD)(uintptr_t)kb, vItems[1] = (DWORD)(uintptr_t)mTv.rm, iItems[1] = (DWORD)(uintptr_t)mTi.rm;
+    vItems[2] = iItems[2] = (DWORD)(uintptr_t)mDv.rm;
+    static unsigned short kv[] = {JT_LDLOC, 0, 0xEC, 0, 0, 2, JT_RET}, ki[] = {JT_LDLOC, 0, 0xEC, 0, 0, 2, JT_RET}, kv0[] = {JT_LDLOC, 0, 0xEC, 0, 0, 2, JT_RET};
+    static JtMeth mKv, mKi, mKv0;
+    JtMake(mKv, kv, 7, 0, vItems);
+    JitGuardSite* const gv = &g_jitGuard[g_jitGuardN - 1];  // the normal body's site (the lazy body's comes first)
+    JtMake(mKi, ki, 7, 0, iItems);
+    JitGuardSite* const gi = &g_jitGuard[g_jitGuardN - 1];
+    const LONG calls1 = C.jitLazyCalls;
+    JtLazyFrame(); g_jtLocals[0] = (DWORD)(uintptr_t)box;
+    JtLazyGo(kv);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 77 && C.jitLazyCalls == calls1 + 1 && gv->rm == mTv.rm && gv->unbox == 4);
+    JtLazyFrame(); g_jtLocals[0] = (DWORD)(uintptr_t)box;
+    JtLazyGo(ki);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == (DWORD)(uintptr_t)vtb && C.jitLazyCalls == calls1 + 2 && gi->rm == mTi.rm && !gi->unbox);
+    JtLazyFrame(); g_jtLocals[0] = 0;  // null receiver: EA's callvirt, nothing changed
+    JtLazyGo(kv);
+    assert(g_jtEax == 0xEC && g_jtEdi == (DWORD)(uintptr_t)(kv + 2) && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2) && !g_jtArena[0] && C.jitLazyCalls == calls1 + 2);
+    g_jitCallExit = false;  // CallExit=0: a boxed receiver takes EA's callvirt
+    JtMake(mKv0, kv0, 7, 0, vItems);
+    JtLazyFrame(); g_jtLocals[0] = (DWORD)(uintptr_t)box;
+    JtLazyGo(kv0);
+    assert(g_jtEax == 0xEC && g_jtEdi == (DWORD)(uintptr_t)(kv0 + 2) && g_jtArena[0] == (DWORD)(uintptr_t)box && C.jitLazyCalls == calls1 + 2);
+
+    g_jitLazy = false, g_jitLeafOnly = true, g_jitLazyCellN = 0, g_jitGuardN = 0;
+    g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D), g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);
+}
+
 #include "monojit-capture-test.h"
 static void TestMonoJit() {
     Ts3nCounters& C = ts3native_counters;
@@ -984,6 +1106,7 @@ static void TestMonoJit() {
     TestMonoJitVtOps();
     TestMonoJitDirect();
     TestMonoJitCapture();
+    TestMonoJitCallExit();
 
     // the region: code pages are not writable once a method is done
     MEMORY_BASIC_INFORMATION mbi;
