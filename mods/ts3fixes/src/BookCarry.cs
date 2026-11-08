@@ -59,7 +59,7 @@ namespace Ts3Fixes
         static int sBcSeen, sBcEnded;
 
         // What "state" returns (reflect_call describes its fields, so a repro "until" can poll them).
-        public class BcState { public bool reading, carry, ready; public int dropped; }
+        public class BcState { public bool reading, carry, ready; public int dropped; public string current; }
 
         // The machine's engine driver handle (StateMachineClient.mDriver.mHandle): nonzero while the engine still runs the
         // machine, 0 once Dispose released it. IsValid is no test of that: it asks whether the event queue is valid.
@@ -112,6 +112,8 @@ namespace Ts3Fixes
                 Book book = null;
                 foreach (Book b in sim.Inventory.FindAll<Book>(false)) { book = b; break; }
                 if (book == null) throw new InvalidOperationException("bookcarry read: " + name + " has no book in the inventory");
+                // Repro rule: cancel first so autonomy (e.g. leaving via a locked door) cannot block the read; queue is then empty, so ReadBook runs at head.
+                sim.InteractionQueue.CancelAllInteractions();
                 InteractionInstance ii = ReadBook.FromSimInventorySingleton.CreateInstance(book, sim, new InteractionPriority(InteractionPriorityLevel.High), false, true);
                 bool queued = sim.InteractionQueue.Add(ii);
                 sBcSim = sim; sBcLast = null; sBcSeen = 0; sBcEnded = 0;
@@ -121,6 +123,7 @@ namespace Ts3Fixes
             {
                 BcState bs = new BcState();
                 bs.reading = sim.CurrentInteraction is ReadBook;
+                bs.current = sim.CurrentInteraction != null ? sim.CurrentInteraction.GetType().Name : "nothing";
                 bs.carry = sim.CarryStateMachine != null;
                 bs.dropped = sBcSim == sim ? sBcSeen : 0;
                 bs.ready = (bs.reading && bs.carry) || bs.dropped > 0;
