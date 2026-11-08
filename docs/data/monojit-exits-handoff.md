@@ -622,3 +622,29 @@ Provisional rare-path list [verified from the C2 replay note: no captured input 
 newobj.vt either (the old capture ran without NewVt). Redo the list from the fresh captures with `--coverage`.
 
 Merge state: not merged to master (A5b is not on master; a hold was set: "branch fix: main checkout must be master before next job").
+
+## Replay host fault "C0000005 while rebuilding" (2026-11-08, branch bugfix/monohost-rebuild-flake) [verified, host]
+
+- **Where** [verified: dumpbin of the monohost.exe copies kept in the four faulting replay temp folders]: all four logged faults
+  (input 1703 twice, input 3406 twice; EIP +0x24660 / +0x25610 / +0x2562C / +0x25B5C, one per build) sit in `JrHashNew`
+  (`monohost-jitreplay.cpp`, the arm's result hash walk, with `GcSize` inlined), not in the object rebuild. The outer `__except`
+  around `JrRun` covers the arms' hash too, so the message said "rebuilding". Two shapes: the vtable word pointed to memory whose
+  word 0 was 0x81 / 0x9E1, so the class read `kl + 0x34` faulted (read 0xB5 / 0xA15 = eax + 0x34); or word 0 itself was
+  0xF0B9F01F (unaligned, unmapped), so the vtable read faulted.
+- **Cause** [verified for the site, inferred for the source of the word]: `JrHashWords` follows any word that equals a GC cell start
+  (`GcBase(w) == w`), and `JrHashNew` only rejected a word 0 that is 0 or inside the GC heap. A data word (int, float, a stale
+  value) that equals the start of a cell holding no object (a non-object GC allocation, a reused cell) leads to a word 0 that is
+  no vtable. Which word it is depends on heap layout, so it showed in about 1 run in 3 and passed on rerun. Not a GC lifetime
+  bug: the rebuilt objects are rooted in `JitReplay.s_live` from `New` until the next `Reset`, Boehm does not move objects, and
+  no host thread writes them during an input.
+- **Fix**: `JrClassOf` accepts word 0 as a vtable only when `klass->runtime_info` (+0xB8) names that vtable for its domain
+  (`vtable +8` domain, `domain +0x58` id; layout as `native/worldimage/wimage.h`). It reads under SEH, because the reads before
+  the check can hit unmapped memory. A cell that fails is hashed as a placeholder, and the totals line counts it
+  (`the hash walk reached N GC cells with no vtable`). At replay start a self-check runs: a real object passes, and the two
+  fault shapes are refused. A host fault now logs the stage (new / fixup / copy / arguments / snapshot / restore / run / hash),
+  the object index, type, length, address, EIP and the fault address.
+- **Runs** (`jit-replay-all.txt --mode verify --lazy`, CallExit=1 INLINE=2 WIDE=1, master list): 3 runs each with VtOps=0 and
+  VtOps=1, 6/6 clean: 5468 inputs, 5282 ran, 0 differ, 0 unstable, 186 skipped, 0 faulted, ok 1413749, MISMATCH 0. 0 cells
+  refused (the round trip accepts every real object, so the offsets hold). The original fault did not come back in these 6 runs,
+  so the runs show no regression only; the self-check shows that the fault shapes are refused. Corpus verify (CallExit=1 VtOps=1
+  lazy on): 246 cases, 0 differ, 0 unstable, ok 42987, MISMATCH 0.
