@@ -16,7 +16,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.216"  // 0.36.212-0.36.215 reserved for branches still building (0.36.215 = DanceFloor guard)
+#define TS3NATIVE_VERSION "0.36.217"  // bugfix/pkglock-repro-force-defer (pair pkglock-1109): [PkgLock] ReproWiden forces the Mode 1 defer; 0.36.212-0.36.215 reserved for branches still building
 #endif
 
 typedef unsigned char u8;
