@@ -1,0 +1,261 @@
+{
+  "note": "unseenboat + unseenboatstart release test (2026-11-09, Fri 11-13 release, freeze Wed morning; docs/248). Release-like: ForeignKinds=4/Mode 1/KdA10ForeignMs 1000 as in the release ini (boat ReplanFromPosition already async, so the A/B measures what the shortcut adds on top), HitchAttr on for rtLock/rtOtherLock/rtJob. ON in release only if ALL pass: (1) every job: no crash, 0 stuck teleported Sims, no watchdog line, houseboats moved none (row houseboats line), unseenboat_no_spot and left_dirty 0; no active-household or selected Sim in any => / moved line (read the moved list against the save household; code refuses them: UfWhy kHousehold, TownieUnseen, goal/start household lot). (2) unseenboat: ip-ubrel-verify PASS (unseenboat_shortcuts>=5, verify-shortcut.ts --name unseenboat) and ip-ubrel-boat-repro PASS. (3) unseenboatstart: rare event (Rodney 2026-11-09), tries are reported, not judged: ip-ubrel-hbstart-verify --soft-tries and ip-ubrel-hbstart-repro must be clean (left_dirty 0, 0 stuck, houseboats not moved, every placed row valid). (4) timing ip-ubrel-ab / -onfirst pooled (arm-ms.ts + hitch-ab.ts): net main-thread routing cost route+rtLock+rtOtherLock+rtJob ms/s on-off <= 0 in the pooled mean (a gain, or no clear difference), sim it/s not down > 2% in both orders, hitch p99/p99.9/max not a clear regression (AGENTS.md clear-regression rule: >=300/>=1000 ms pooled ratio CI wholly above 1, or a new >=1 s cause in on arms traced to UnseenBoat.cs). 3-5 ms/s consistent gain = clear gain; no gain but clean = still ON per Rodney (offload/correctness accepted).",
+  "smoke": {
+    "asi": "game-copy/ts3native.asi.master1109b",
+    "fixesPackage": "game-copy/ts3fixes.package.unseenboat1109",
+    "releaseDefaults": true,
+    "minCounters": 912,
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "pinReason": "pair unseenboat1109 (builds.json): asi master1109b (ts3native 0.36.219, 7449d9e0), agent build/ts3agent.package = master1109b (aa6ee8e5, no agent change), ts3fixes from feature/unseenboat-release-test 36d2018f = master 9b570dc7 + moving goal houseboat / household-less Sim exact; kUnseenBoat and kUnseenBoatStart False in the package, switched at runtime",
+    "ini": {
+      "RouteAsync.ForeignKinds": 4,
+      "RouteAsync.ForeignKindsMode": 1,
+      "RouteAsync.KdA10ForeignMs": 1000,
+      "HitchAttr.Enabled": 1,
+      "RouteAsync.LogFallbackMs": 20
+    },
+    "id": "ip-ubrel-smoke",
+    "save": "Baseline-IP-Spring",
+    "noiseCheck": false,
+    "note": "Smoke (5 min IP, --ab unseenboat,unseenboatstart slice 1): per-arm split, both switches read back per slice, gate reached, heavy tools off.",
+    "earlyGates": [
+      {
+        "afterSec": 240,
+        "counter": "fixes:unseenboat_candidates",
+        "op": ">",
+        "value": 0,
+        "why": "no unseen trip classified as crossing or houseboat: PlanBackoff call, EnablePlanningAsBoat or the flood colours not as read"
+      }
+    ],
+    "run": {
+      "profile": {
+        "seed": 12345,
+        "noSamplers": true,
+        "fixesReport": "unseenboat",
+        "ab": "unseenboat,unseenboatstart",
+        "minutes": 5,
+        "slice": 1
+      }
+    },
+    "timeoutMin": 25
+  },
+  "jobs": [
+    {
+      "asi": "game-copy/ts3native.asi.master1109b",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenboat1109",
+      "releaseDefaults": true,
+      "minCounters": 912,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "pinReason": "pair unseenboat1109 (builds.json): asi master1109b (ts3native 0.36.219, 7449d9e0), agent build/ts3agent.package = master1109b (aa6ee8e5, no agent change), ts3fixes from feature/unseenboat-release-test 36d2018f = master 9b570dc7 + moving goal houseboat / household-less Sim exact; kUnseenBoat and kUnseenBoatStart False in the package, switched at runtime",
+      "ini": {
+        "RouteAsync.ForeignKinds": 4,
+        "RouteAsync.ForeignKindsMode": 1,
+        "RouteAsync.KdA10ForeignMs": 1000,
+        "HitchAttr.Enabled": 1,
+        "RouteAsync.LogFallbackMs": 20
+      },
+      "id": "ip-ubrel-verify",
+      "save": "Baseline-IP-Spring",
+      "noiseCheck": false,
+      "note": "(a) Natural IP, release config (both switches on): verify-shortcut.ts --name unseenboat, 5 tries, 20 min; FAIL on a stuck teleported Sim or left_dirty. hitch-fix-verify (hitchfix1) had 67 shortcuts in 20 min.",
+      "run": {
+        "script": [
+          "verify-shortcut.ts",
+          "--name",
+          "unseenboat",
+          "--on",
+          "unseenboat,unseenboatstart,boatreplanlog",
+          "--tries",
+          "5",
+          "--minutes",
+          "20"
+        ]
+      },
+      "timeoutMin": 35
+    },
+    {
+      "asi": "game-copy/ts3native.asi.master1109b",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenboat1109",
+      "releaseDefaults": true,
+      "minCounters": 912,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "pinReason": "pair unseenboat1109 (builds.json): asi master1109b (ts3native 0.36.219, 7449d9e0), agent build/ts3agent.package = master1109b (aa6ee8e5, no agent change), ts3fixes from feature/unseenboat-release-test 36d2018f = master 9b570dc7 + moving goal houseboat / household-less Sim exact; kUnseenBoat and kUnseenBoatStart False in the package, switched at runtime",
+      "ini": {
+        "RouteAsync.ForeignKinds": 4,
+        "RouteAsync.ForeignKindsMode": 1,
+        "RouteAsync.KdA10ForeignMs": 1000,
+        "HitchAttr.Enabled": 1,
+        "RouteAsync.LogFallbackMs": 20
+      },
+      "id": "ip-ubrel-boat-repro",
+      "save": "Baseline-IP-Spring",
+      "noiseCheck": false,
+      "note": "(b) Forced repro ip-unseen-boat-loop (unseenboat_shortcuts>=1 from repros.json, unseen_water_watch: none stranded), unseenboatstart on too as in release.",
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "fixesReport": "unseenboat,boatreplan_",
+          "minutes": 12,
+          "fixesOn": "unseenboatstart",
+          "repro": "ip-unseen-boat-loop"
+        }
+      },
+      "timeoutMin": 25
+    },
+    {
+      "asi": "game-copy/ts3native.asi.master1109b",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenboat1109",
+      "releaseDefaults": true,
+      "minCounters": 912,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "pinReason": "pair unseenboat1109 (builds.json): asi master1109b (ts3native 0.36.219, 7449d9e0), agent build/ts3agent.package = master1109b (aa6ee8e5, no agent change), ts3fixes from feature/unseenboat-release-test 36d2018f = master 9b570dc7 + moving goal houseboat / household-less Sim exact; kUnseenBoat and kUnseenBoatStart False in the package, switched at runtime",
+      "ini": {
+        "RouteAsync.ForeignKinds": 4,
+        "RouteAsync.ForeignKindsMode": 1,
+        "RouteAsync.KdA10ForeignMs": 1000,
+        "HitchAttr.Enabled": 1,
+        "RouteAsync.LogFallbackMs": 20
+      },
+      "id": "ip-ubrel-hbstart-verify",
+      "save": "Baseline-IP",
+      "noiseCheck": false,
+      "note": "(c) Natural houseboat starts on Baseline-IP (15 tries in 28 min on 11-07): --soft-tries runs the full 30 min and reports the count; FAIL only on stuck teleported, left_dirty or a dead game.",
+      "run": {
+        "script": [
+          "verify-shortcut.ts",
+          "--name",
+          "unseenboatstart",
+          "--on",
+          "unseenboat,unseenboatstart,boatreplanlog",
+          "--tries",
+          "15",
+          "--minutes",
+          "30",
+          "--soft-tries"
+        ]
+      },
+      "timeoutMin": 45
+    },
+    {
+      "asi": "game-copy/ts3native.asi.master1109b",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenboat1109",
+      "releaseDefaults": true,
+      "minCounters": 912,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "pinReason": "pair unseenboat1109 (builds.json): asi master1109b (ts3native 0.36.219, 7449d9e0), agent build/ts3agent.package = master1109b (aa6ee8e5, no agent change), ts3fixes from feature/unseenboat-release-test 36d2018f = master 9b570dc7 + moving goal houseboat / household-less Sim exact; kUnseenBoat and kUnseenBoatStart False in the package, switched at runtime",
+      "ini": {
+        "RouteAsync.ForeignKinds": 4,
+        "RouteAsync.ForeignKindsMode": 1,
+        "RouteAsync.KdA10ForeignMs": 1000,
+        "HitchAttr.Enabled": 1,
+        "RouteAsync.LogFallbackMs": 20
+      },
+      "id": "ip-ubrel-hbstart-repro",
+      "save": "Baseline-IP-Spring",
+      "noiseCheck": false,
+      "note": "(c) Forced repro ip-houseboat-leave-loop (residents home, then every townie on a houseboat leaves): judged on left_dirty 0, houseboat_leave {check}, houseboats moved none, 0 stuck; the shortcut count is reported (11 on 11-07), not a floor.",
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "fixesReport": "unseenboat,boatreplan_",
+          "minutes": 12,
+          "repro": "ip-houseboat-leave-loop"
+        }
+      },
+      "timeoutMin": 25
+    },
+    {
+      "asi": "game-copy/ts3native.asi.master1109b",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenboat1109",
+      "releaseDefaults": true,
+      "minCounters": 912,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "pinReason": "pair unseenboat1109 (builds.json): asi master1109b (ts3native 0.36.219, 7449d9e0), agent build/ts3agent.package = master1109b (aa6ee8e5, no agent change), ts3fixes from feature/unseenboat-release-test 36d2018f = master 9b570dc7 + moving goal houseboat / household-less Sim exact; kUnseenBoat and kUnseenBoatStart False in the package, switched at runtime",
+      "ini": {
+        "RouteAsync.ForeignKinds": 4,
+        "RouteAsync.ForeignKindsMode": 1,
+        "RouteAsync.KdA10ForeignMs": 1000,
+        "HitchAttr.Enabled": 1,
+        "RouteAsync.LogFallbackMs": 20
+      },
+      "id": "ip-ubrel-ab",
+      "save": "Baseline-IP-Spring",
+      "note": "(d) Timing, natural IP, --ab unseenboat,unseenboatstart, 5-min slices ABBA after a 5-min warm-up = 10 min per arm (off first). Judge pooled with ip-ubrel-ab-onfirst: arm-ms.ts (route ms/s), hitch-ab.ts (rtLock+rtOtherLock+rtJob, it/s, p99/p99.9/max).",
+      "earlyGates": [
+        {
+          "afterSec": 300,
+          "counter": "fixes:unseenboat_candidates",
+          "op": ">",
+          "value": 0,
+          "why": "no unseen trip classified as crossing or houseboat: PlanBackoff call, EnablePlanningAsBoat or the flood colours not as read"
+        }
+      ],
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "fixesReport": "unseenboat",
+          "ab": "unseenboat,unseenboatstart",
+          "minutes": 25,
+          "slice": 5
+        }
+      },
+      "timeoutMin": 40
+    },
+    {
+      "asi": "game-copy/ts3native.asi.master1109b",
+      "fixesPackage": "game-copy/ts3fixes.package.unseenboat1109",
+      "releaseDefaults": true,
+      "minCounters": 912,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "pinReason": "pair unseenboat1109 (builds.json): asi master1109b (ts3native 0.36.219, 7449d9e0), agent build/ts3agent.package = master1109b (aa6ee8e5, no agent change), ts3fixes from feature/unseenboat-release-test 36d2018f = master 9b570dc7 + moving goal houseboat / household-less Sim exact; kUnseenBoat and kUnseenBoatStart False in the package, switched at runtime",
+      "ini": {
+        "RouteAsync.ForeignKinds": 4,
+        "RouteAsync.ForeignKindsMode": 1,
+        "RouteAsync.KdA10ForeignMs": 1000,
+        "HitchAttr.Enabled": 1,
+        "RouteAsync.LogFallbackMs": 20
+      },
+      "id": "ip-ubrel-ab-onfirst",
+      "save": "Baseline-IP-Spring",
+      "note": "(d) Same, on first (BAAB), pairs with ip-ubrel-ab by start side (docs/136 §2).",
+      "earlyGates": [
+        {
+          "afterSec": 300,
+          "counter": "fixes:unseenboat_candidates",
+          "op": ">",
+          "value": 0,
+          "why": "no unseen trip classified as crossing or houseboat: PlanBackoff call, EnablePlanningAsBoat or the flood colours not as read"
+        }
+      ],
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "fixesReport": "unseenboat",
+          "ab": "unseenboat,unseenboatstart",
+          "minutes": 25,
+          "slice": 5,
+          "abOnFirst": true
+        }
+      },
+      "timeoutMin": 40
+    }
+  ]
+}
