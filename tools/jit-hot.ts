@@ -121,6 +121,7 @@ export const LAZY_ROWS: [frame: string, asm: string][] = [
   ['Sims3.Gameplay.ObjectComponents.ScienceComponent.get_BaseType', 'Sims3GameplaySystems'],
   ['Sims3.Gameplay.ObjectComponents.ComeAndSeeComponent.get_BaseType', 'Sims3GameplaySystems'],
   ['Sims3.Gameplay.Utilities.SimClock.ElapsedTime', 'Sims3GameplaySystems'],
+  ['Sims3.Gameplay.Utilities.SimClock.get_CurrentTicks', 'Sims3GameplaySystems'], ['Sims3.Gameplay.Utilities.SimClock.ConvertFromTicks', 'Sims3GameplaySystems'],
   ['Sims3.Gameplay.ObjectComponents.SyphonableComponent.get_BaseType', 'Sims3GameplaySystems'],
   ['Sims3.Gameplay.ObjectComponents.InventoryComponent.get_BaseType', 'Sims3GameplaySystems'],
   ['Sims3.Gameplay.ObjectComponents.FertilizerComponent.get_BaseType', 'Sims3GameplaySystems'], ['StairsRouteThroughComponent.get_BaseType', 'Sims3GameplaySystems'],

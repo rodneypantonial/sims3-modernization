@@ -30,7 +30,7 @@ static const char* const kJitList[] = {
     "ValueType.DefaultEquals", "Enumerator.VerifyState", "Array.Copy", "Array.GetUpperBound", "Dictionary`2.set_Count", "List`1.set_Capacity", "Object.Equals",
     "Slots.GetParentId", "Vector3..ctor", "ObjectGuid.GetHashCode", "ObjectGuid.Equals",
     // docs/data/monojit-exits-handoff.md C2: callees of the call exits (lazy bodies); ObjectComponent.get_BaseType overrides, one per class
-    "SimClock.ElapsedTime", "ScriptObject.get_Proxy", "ScriptProxy.get_ObjectId", "ObjectGuid..ctor",
+    "SimClock.ElapsedTime", "SimClock.get_CurrentTicks", "SimClock.ConvertFromTicks", "ScriptObject.get_Proxy", "ScriptProxy.get_ObjectId", "ObjectGuid..ctor",
     "ItemComponent.get_BaseType", "PortalComponent.get_BaseType", "DonatableComponent.get_BaseType", "ObjectOwnerComponent.get_BaseType",
     "RoutingComponent.get_BaseType", "MaintenanceComponent.get_BaseType", "InteractionsDisabledComponent.get_BaseType",
     "BoobyTrapComponent.get_BaseType", "CleanableComponent.get_BaseType", "PartComponent.get_BaseType", "PetSurfaceComponent.get_BaseType",

@@ -528,3 +528,18 @@ nested Enumerator ctor of the five assemblies, as `Enumerator.MoveNext` does).
   its callees `get_CurrentTicks` and `ConvertFromTicks` (static, float math) have no lazy body; next data row if wanted. Host-artifact
   `depth slot`: Math.Min w6 830 to 890, fixture `FxCompA.get_BaseType` 3 (A3 artifact, as before); GetTypeFromHandle w8 +2. No new reason class.
 - `node tools/selftest-all.ts`: 217 PASS, 0 FAIL.
+
+### C2b status (2026-11-08, branch `feature/monojit-c2b` from b0a7b8ad, not merged) [measured, host]
+
+Data only. Added lazy bodies: `SimClock.get_CurrentTicks` and `SimClock.ConvertFromTicks` (one overload each; the only callees of
+the three `ElapsedTime` overloads, `ConvertFromTicks` calls nothing). Files: `kJitList` (`monohost-jit.cpp`), `LAZY_ROWS` (`tools/jit-hot.ts`),
+rows 173-174 in `docs/data/jit-hot.csv` (host columns blank), `native/ts3native/monojit-list.h` regenerated (125 to 127 bodies). ts3native not built.
+- Corpus verify (CallExit=1 VtOps=1 lazy, INLINE=2 WIDE=1): 246 cases, 0 differ, 0 unstable, per-call ok 58605, MISMATCH 0.
+- Replay `jit-replay-all.txt --mode verify --lazy`: 5468 inputs, 5282 ran, 0 differ, 0 unstable, 186 skipped, 0 faulted, ok 1413749, MISMATCH 0.
+  The first run stopped at input 3406 with `host fault C0000005 while rebuilding` (replay object rebuild, the tool does not resume on it); an identical rerun completed.
+- Census at 1.0 ms/s (count run with corpus + prep list, CSVs `2026-11-08-jit-exit-census-c2b-{base,after}.csv`; base = same build, list without the 2 names):
+  `jit-hot.ts` held back 46.9 ms/s in 15 methods before and after (this prep list adds 2 methods the C2 run did not have, so it is not comparable with 36.3).
+  `SimClock.ElapsedTime` call exits per call 1.991 to 0.009; bail rows `no lazy body` under ElapsedTime (105 + 1 + 105) are gone, one `depth slot` remains (host artifact).
+- Watch: `get_CurrentTicks` compiles with an `ldsflda` exit (1.22 exits per call) plus `ldfld.i8` slow path; in game it is a lazy body that leaves through that
+  exit on every call, so the real gain of C2b needs an `ldsflda` template (or may be a loss) [inferred]. Check in the C0 game count before shipping the list.
+- `selftest-all`: 216 PASS, 1 FAIL (`tools/harness/vanilla.ts --self-check`: `probe-out/queue/job-running exists`, a game job was running; unrelated).
