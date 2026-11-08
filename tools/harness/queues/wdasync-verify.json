@@ -1,0 +1,283 @@
+{
+  "note": "wdasync-verify (Rodney 2026-11-09, docs/250 §7.1 A1 \"watchdog route check off the sim thread\", release candidate ON, freeze Wed morning): pair wdasync-1109. (1) IP natural 15 min with watchdogasyncshadow: every A1 verdict re-checked sync, watchdogasync_shadow_mismatch must stay 0 (each mismatch logs \"watchdogasync shadow mismatch:\"), watchdogasync_stale counts dropped verdicts (report), watchdog_* resets read against the ABBA off arms (no rise), no household Sim in any watchdog reset line; (2) the same on BP; (3) bp-idle-unroutable with A1 + shadow on: the watchdog must still reset the stranded townie (watchdog_idle_unroutable >= 1); (4) IP ABBA 10-min arms watchdogasync off/on, TIMING, judged by net main-thread routing cost (route+rtLock+rtOtherLock+rtJob), it/s, hitch p99/p99.9/max. Correctness jobs 1-3 do not stop the queue; the ABBA needs a quiet machine (no agents, no builds). Run from the main checkout with TS3_AGENT_PACKAGE=game-copy/ts3agent.package.wdasync-1109: node tools/harness/queue.ts tools/harness/queues/wdasync-verify.json (on master after the merge of feature/watchdog-route-offthread, or copy this file over). Est ~2 h 05 min incl. smoke.",
+  "stopQueueOnFail": false,
+  "smoke": {
+    "asi": "game-copy/ts3native.asi.wdasync-1109",
+    "fixesPackage": "game-copy/ts3fixes.package.wdasync-1109",
+    "pinReason": "pair wdasync-1109 (builds.json): master1109b (dd0f2c79 + 9b570dc7 docs/tools) + feature/watchdog-route-offthread: ts3native 0.36.223 (master1109b native + watchdog-tagged own STARTs, v179 wdJob* job time), ts3fixes watchdogasync A1 (release default ON on the branch) + watchdogasyncshadow; ini = repo ini, same content as ts3native.ini.master1109b. Agent: TS3_AGENT_PACKAGE=game-copy/ts3agent.package.wdasync-1109 (watchdogasync_* names; the master agent would not report them).",
+    "releaseDefaults": true,
+    "ini": {
+      "HitchAttr.Enabled": 1,
+      "HitchAttr.Holders": 1
+    },
+    "logRequire": {
+      "^ts3native 0.36.223 ": 1
+    },
+    "logForbid": {
+      "^FAIL\b": 0
+    },
+    "gameArgs": [
+      "-disablestoryprogression"
+    ],
+    "id": "ip-wdasync-smoke",
+    "note": "Measurement smoke: IP 6 min, --ab watchdogasync 1-min slices, HitchAttr light tools only. Pass: per-arm split, watchdogasync read back per slice, watchdogasync_sent / watchdogasync_started rise in on slices only, heavy tools off, no crash.",
+    "save": "Baseline-IP",
+    "noiseCheck": true,
+    "run": {
+      "profile": {
+        "minutes": 6,
+        "seed": 12345,
+        "noSamplers": true,
+        "ab": "watchdogasync",
+        "slice": 1,
+        "fixesReport": "watchdogasync_,watchdog_"
+      }
+    },
+    "timeoutMin": 16
+  },
+  "jobs": [
+    {
+      "asi": "game-copy/ts3native.asi.wdasync-1109",
+      "fixesPackage": "game-copy/ts3fixes.package.wdasync-1109",
+      "pinReason": "pair wdasync-1109 (builds.json): master1109b (dd0f2c79 + 9b570dc7 docs/tools) + feature/watchdog-route-offthread: ts3native 0.36.223 (master1109b native + watchdog-tagged own STARTs, v179 wdJob* job time), ts3fixes watchdogasync A1 (release default ON on the branch) + watchdogasyncshadow; ini = repo ini, same content as ts3native.ini.master1109b. Agent: TS3_AGENT_PACKAGE=game-copy/ts3agent.package.wdasync-1109 (watchdogasync_* names; the master agent would not report them).",
+      "releaseDefaults": true,
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1
+      },
+      "logRequire": {
+        "^ts3native 0.36.223 ": 1
+      },
+      "logForbid": {
+        "^FAIL\b": 0,
+        "watchdogasync shadow mismatch:": 0
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "id": "ip-wdasync-shadow",
+      "note": "docs/250 §7.1 correctness (1): IP natural play 15 min, watchdogasync + watchdogasyncshadow on. Pass: fixesRequire (0 mismatches, shadow ran, A1 started), 0 new script errors, no crash; read watchdogasync_stale and watchdog_* (against the ABBA off arms), and grep the run log for \"watchdog .* -> watchdog reset\": no active-household or selectable Sim. Correctness, not timing (the shadow re-check waits on +0x918 like today).",
+      "save": "Baseline-IP",
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "run": {
+        "profile": {
+          "minutes": 15,
+          "seed": 12345,
+          "noSamplers": true,
+          "fixesOn": "watchdogasync,watchdogasyncshadow",
+          "fixesReport": "watchdogasync_,watchdog_",
+          "fixesRequire": "watchdogasync_shadow_mismatch<1,watchdogasync_shadow_runs>=1,watchdogasync_started>=1"
+        }
+      },
+      "timeoutMin": 27
+    },
+    {
+      "asi": "game-copy/ts3native.asi.wdasync-1109",
+      "fixesPackage": "game-copy/ts3fixes.package.wdasync-1109",
+      "pinReason": "pair wdasync-1109 (builds.json): master1109b (dd0f2c79 + 9b570dc7 docs/tools) + feature/watchdog-route-offthread: ts3native 0.36.223 (master1109b native + watchdog-tagged own STARTs, v179 wdJob* job time), ts3fixes watchdogasync A1 (release default ON on the branch) + watchdogasyncshadow; ini = repo ini, same content as ts3native.ini.master1109b. Agent: TS3_AGENT_PACKAGE=game-copy/ts3agent.package.wdasync-1109 (watchdogasync_* names; the master agent would not report them).",
+      "releaseDefaults": true,
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1
+      },
+      "logRequire": {
+        "^ts3native 0.36.223 ": 1
+      },
+      "logForbid": {
+        "^FAIL\b": 0,
+        "watchdogasync shadow mismatch:": 0
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "id": "bp-wdasync-shadow",
+      "note": "docs/250 §7.1 correctness (2): the same on BP (15 min, shadow on).",
+      "save": "Baseline-BP",
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "run": {
+        "profile": {
+          "minutes": 15,
+          "seed": 12345,
+          "noSamplers": true,
+          "fixesOn": "watchdogasync,watchdogasyncshadow",
+          "fixesReport": "watchdogasync_,watchdog_",
+          "fixesRequire": "watchdogasync_shadow_mismatch<1,watchdogasync_shadow_runs>=1,watchdogasync_started>=1"
+        }
+      },
+      "timeoutMin": 27
+    },
+    {
+      "asi": "game-copy/ts3native.asi.wdasync-1109",
+      "fixesPackage": "game-copy/ts3fixes.package.wdasync-1109",
+      "pinReason": "pair wdasync-1109 (builds.json): master1109b (dd0f2c79 + 9b570dc7 docs/tools) + feature/watchdog-route-offthread: ts3native 0.36.223 (master1109b native + watchdog-tagged own STARTs, v179 wdJob* job time), ts3fixes watchdogasync A1 (release default ON on the branch) + watchdogasyncshadow; ini = repo ini, same content as ts3native.ini.master1109b. Agent: TS3_AGENT_PACKAGE=game-copy/ts3agent.package.wdasync-1109 (watchdogasync_* names; the master agent would not report them).",
+      "releaseDefaults": true,
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1
+      },
+      "logRequire": {
+        "^ts3native 0.36.223 ": 1
+      },
+      "logForbid": {
+        "^FAIL\b": 0,
+        "watchdogasync shadow mismatch:": 0
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "id": "bp-wdasync-stuck-repro",
+      "note": "docs/250 §7.1 correctness (3): repro bp-idle-unroutable (Wogan Hemlock stranded on an unroutable diner spot, unseen, ultra speed) with watchdogasync + watchdogasyncshadow on: the watchdog must still catch him (watchdog_idle_unroutable >= 1, the repro's expect line). watchdogasync_* shows whether his check went through A1 (only when a job held +0x918 at that moment).",
+      "save": "Baseline-BP",
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "bp-idle-unroutable",
+          "fixesOn": "watchdogasync,watchdogasyncshadow",
+          "fixesReport": "watchdogasync_,watchdog_",
+          "fixesRequire": "watchdog_idle_unroutable>=1,watchdogasync_shadow_mismatch<1"
+        }
+      },
+      "timeoutMin": 20
+    },
+    {
+      "asi": "game-copy/ts3native.asi.wdasync-1109",
+      "fixesPackage": "game-copy/ts3fixes.package.wdasync-1109",
+      "pinReason": "pair wdasync-1109 (builds.json): master1109b (dd0f2c79 + 9b570dc7 docs/tools) + feature/watchdog-route-offthread: ts3native 0.36.223 (master1109b native + watchdog-tagged own STARTs, v179 wdJob* job time), ts3fixes watchdogasync A1 (release default ON on the branch) + watchdogasyncshadow; ini = repo ini, same content as ts3native.ini.master1109b. Agent: TS3_AGENT_PACKAGE=game-copy/ts3agent.package.wdasync-1109 (watchdogasync_* names; the master agent would not report them).",
+      "releaseDefaults": true,
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1
+      },
+      "logRequire": {
+        "^ts3native 0.36.223 ": 1
+      },
+      "logForbid": {
+        "^FAIL\b": 0
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "id": "ip-wdasync-abba-off-1",
+      "note": "IP natural play, 10 min, off arm (ABBA order off-1, on-1, on-2, off-2). TIMING (noiseCheck on): only the ts3fixes switch watchdogasync differs (shadow off in both). Judge: node tools/harness/hitch-ab.ts ip-wdasync-abba (net main-thread routing cost route+rtLock+rtOtherLock+rtJob ms/s, it/s, hitch p99/p99.9/max, counts per threshold) and node tools/harness/arm-ms.ts wdasync-verify; native v179 wdJobUs/wdJobN per arm (mean job time vs the off arm's sync check cost) needs this branch's tools/probe/agent.js; watchdog_* reset counts per arm (no rise on).",
+      "save": "Baseline-IP",
+      "noiseCheck": true,
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "noSamplers": true,
+          "fixesOff": "watchdogasync",
+          "fixesReport": "watchdogasync_,watchdog_"
+        }
+      },
+      "timeoutMin": 22
+    },
+    {
+      "asi": "game-copy/ts3native.asi.wdasync-1109",
+      "fixesPackage": "game-copy/ts3fixes.package.wdasync-1109",
+      "pinReason": "pair wdasync-1109 (builds.json): master1109b (dd0f2c79 + 9b570dc7 docs/tools) + feature/watchdog-route-offthread: ts3native 0.36.223 (master1109b native + watchdog-tagged own STARTs, v179 wdJob* job time), ts3fixes watchdogasync A1 (release default ON on the branch) + watchdogasyncshadow; ini = repo ini, same content as ts3native.ini.master1109b. Agent: TS3_AGENT_PACKAGE=game-copy/ts3agent.package.wdasync-1109 (watchdogasync_* names; the master agent would not report them).",
+      "releaseDefaults": true,
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1
+      },
+      "logRequire": {
+        "^ts3native 0.36.223 ": 1
+      },
+      "logForbid": {
+        "^FAIL\b": 0
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "id": "ip-wdasync-abba-on-1",
+      "note": "IP natural play, 10 min, on arm (ABBA order off-1, on-1, on-2, off-2). TIMING (noiseCheck on): only the ts3fixes switch watchdogasync differs (shadow off in both). Judge: node tools/harness/hitch-ab.ts ip-wdasync-abba (net main-thread routing cost route+rtLock+rtOtherLock+rtJob ms/s, it/s, hitch p99/p99.9/max, counts per threshold) and node tools/harness/arm-ms.ts wdasync-verify; native v179 wdJobUs/wdJobN per arm (mean job time vs the off arm's sync check cost) needs this branch's tools/probe/agent.js; watchdog_* reset counts per arm (no rise on).",
+      "save": "Baseline-IP",
+      "noiseCheck": true,
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "noSamplers": true,
+          "fixesOn": "watchdogasync",
+          "fixesReport": "watchdogasync_,watchdog_",
+          "fixesRequire": "watchdogasync_started>=1"
+        }
+      },
+      "timeoutMin": 22
+    },
+    {
+      "asi": "game-copy/ts3native.asi.wdasync-1109",
+      "fixesPackage": "game-copy/ts3fixes.package.wdasync-1109",
+      "pinReason": "pair wdasync-1109 (builds.json): master1109b (dd0f2c79 + 9b570dc7 docs/tools) + feature/watchdog-route-offthread: ts3native 0.36.223 (master1109b native + watchdog-tagged own STARTs, v179 wdJob* job time), ts3fixes watchdogasync A1 (release default ON on the branch) + watchdogasyncshadow; ini = repo ini, same content as ts3native.ini.master1109b. Agent: TS3_AGENT_PACKAGE=game-copy/ts3agent.package.wdasync-1109 (watchdogasync_* names; the master agent would not report them).",
+      "releaseDefaults": true,
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1
+      },
+      "logRequire": {
+        "^ts3native 0.36.223 ": 1
+      },
+      "logForbid": {
+        "^FAIL\b": 0
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "id": "ip-wdasync-abba-on-2",
+      "note": "IP natural play, 10 min, on arm (ABBA order off-1, on-1, on-2, off-2). TIMING (noiseCheck on): only the ts3fixes switch watchdogasync differs (shadow off in both). Judge: node tools/harness/hitch-ab.ts ip-wdasync-abba (net main-thread routing cost route+rtLock+rtOtherLock+rtJob ms/s, it/s, hitch p99/p99.9/max, counts per threshold) and node tools/harness/arm-ms.ts wdasync-verify; native v179 wdJobUs/wdJobN per arm (mean job time vs the off arm's sync check cost) needs this branch's tools/probe/agent.js; watchdog_* reset counts per arm (no rise on).",
+      "save": "Baseline-IP",
+      "noiseCheck": true,
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "noSamplers": true,
+          "fixesOn": "watchdogasync",
+          "fixesReport": "watchdogasync_,watchdog_",
+          "fixesRequire": "watchdogasync_started>=1"
+        }
+      },
+      "timeoutMin": 22
+    },
+    {
+      "asi": "game-copy/ts3native.asi.wdasync-1109",
+      "fixesPackage": "game-copy/ts3fixes.package.wdasync-1109",
+      "pinReason": "pair wdasync-1109 (builds.json): master1109b (dd0f2c79 + 9b570dc7 docs/tools) + feature/watchdog-route-offthread: ts3native 0.36.223 (master1109b native + watchdog-tagged own STARTs, v179 wdJob* job time), ts3fixes watchdogasync A1 (release default ON on the branch) + watchdogasyncshadow; ini = repo ini, same content as ts3native.ini.master1109b. Agent: TS3_AGENT_PACKAGE=game-copy/ts3agent.package.wdasync-1109 (watchdogasync_* names; the master agent would not report them).",
+      "releaseDefaults": true,
+      "ini": {
+        "HitchAttr.Enabled": 1,
+        "HitchAttr.Holders": 1
+      },
+      "logRequire": {
+        "^ts3native 0.36.223 ": 1
+      },
+      "logForbid": {
+        "^FAIL\b": 0
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "id": "ip-wdasync-abba-off-2",
+      "note": "IP natural play, 10 min, off arm (ABBA order off-1, on-1, on-2, off-2). TIMING (noiseCheck on): only the ts3fixes switch watchdogasync differs (shadow off in both). Judge: node tools/harness/hitch-ab.ts ip-wdasync-abba (net main-thread routing cost route+rtLock+rtOtherLock+rtJob ms/s, it/s, hitch p99/p99.9/max, counts per threshold) and node tools/harness/arm-ms.ts wdasync-verify; native v179 wdJobUs/wdJobN per arm (mean job time vs the off arm's sync check cost) needs this branch's tools/probe/agent.js; watchdog_* reset counts per arm (no rise on).",
+      "save": "Baseline-IP",
+      "noiseCheck": true,
+      "run": {
+        "profile": {
+          "minutes": 10,
+          "seed": 12345,
+          "noSamplers": true,
+          "fixesOff": "watchdogasync",
+          "fixesReport": "watchdogasync_,watchdog_"
+        }
+      },
+      "timeoutMin": 22
+    }
+  ]
+}
