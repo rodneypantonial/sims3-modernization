@@ -55,6 +55,10 @@ pop's add-core and the exit (3). So the free list changes only under the mutex, 
   free cores are chosen, all but `KeepCores` (16). Pass 2 relinks the free list without their slots, keeping the order.
   Pass 3 unlinks those cores. Then unlock.
 - **After the unlock:** each core goes to the pool's own free callback. Nothing in the game can reach them now.
+- **World quit cancels it:** a ts3fixes `world quit` line (`g_udQuits`, userdiag.cpp; `World.OnWorldQuit`: menu, travel,
+  quit to desktop) drops a pending trim; none runs until the next world load.
+- **Apex stand-down:** with Apex Radiance loaded and `[Compat] ApexStandDown=1` the trim does nothing (`lpBad`, `lptrim:
+  skipped (... stood down: Apex Radiance loaded)`, at most 5 lines), as `rctrim.cpp` does: memory is Apex's area.
 - **Skips, nothing changed, `lpBad` and one `lptrim: skipped` line:** a header that is not the one in §1, more than 8,192
   cores, a free slot outside every core or off the carve positions, a free list longer than the slots, a fault while reading.
 - **Lines:** `lptrim: #n world load #w world=<name> cores a -> b, slots s free f (p%), completely free c: freed d (x MiB), kept k; locked t ms`.
@@ -65,12 +69,18 @@ pop's add-core and the exit (3). So the free list changes only under the mutex, 
   - live slots untouched, every listed free slot in a listed core;
   - the pool drains and grows again after the trim;
   - KeepCores holds;
-  - the four skip cases.
+  - the four skip cases, plus the Apex stand-down (before the header and the lock).
 
 ## 4. Risks
 
-- **Exit race [inferred]:** the exit free-all runs without the mutex. A trim inside its few milliseconds could free a core
-  twice. That needs a quit at the settle point of a world load.
+- **Exit race (fixed in 0.36.221, review of PR #313):** EA's atexit destroys the pool mutex (`0xF94150`) and frees every
+  core without it (`0xF94160` -> `0x4E4250`) while the trim thread still lives; a trim overlapping that could free a core
+  twice or lock a deleted mutex. Now a world quit cancels the pending trim. Quit to desktop from a world runs
+  `InWorldToQuitState.Startup` -> `GameUtils.TransitionToNotInWorld` (the same call as quit to menu and travel, whose
+  `world quit` lines are in every travel job log), which raises `World.OnWorldQuit`; only its `OnEnterNotInWorld` moves to
+  `QuitState`, whose `GameUtils.TransitionToQuit` ends the game loop, and EA's atexit runs after that [verified, decompiled
+  scripts]. Left: an exit that skips the world quit (the process killed; then no atexit runs either), and a trim already
+  past its check when the line arrives (it holds the lock a few ms; the world unload before atexit takes seconds) [inferred].
 - **A burst after the trim:** the pool grows again, core by core, through the normal pop path. `KeepCores` covers the first
   2,064 slots.
 - **Other code holding a slot pointer in a freed core:** only a free slot is in a freed core. A use after free in the game

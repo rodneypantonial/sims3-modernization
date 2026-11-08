@@ -1,5 +1,5 @@
 // [LotPool] Trim (docs/541, counters v913 lp*): OFF by default. Included by ts3native.cpp after castrim.cpp (uses
-// userdiag.cpp's g_udOn / g_udWorlds and memdiag.cpp's g_mdWorld).
+// userdiag.cpp's g_udOn / g_udWorlds / g_udQuits, memdiag.cpp's g_mdWorld and apex.cpp's g_apexFound / g_apexStandDown).
 //
 // The pool: EA fixed pool 0x11EB590, 272-byte lot message slots (init 0xF8C2C0 -> 0x4E43D0; exit free-all 0xF94160 ->
 // 0x4E4250). Header +0 item size, +4 align, +8 items per core, +0xC core list (core +0 next, +4 bytes), +0x10 free list
@@ -18,8 +18,12 @@
 // pool's own free callback (the EA heap gets them back for other allocations). Anything unexpected skips the trim and
 // changes nothing (lpBad, one log line): a header that is not the one above, more than LP_MAX cores, a free slot outside
 // every core or off the carve positions, a free list longer than the slots.
-// Known limit: the exit free-all 0x4E4250 runs without the lock. A trim that overlaps it (a quit at the settle point of a
-// world load, within the few ms the trim holds the lock) could free a core twice.
+// Exit: EA's atexit destroys the pool lock (0xF94150) and frees every core without it (0xF94160 -> 0x4E4250). A trim
+// overlapping that could free a core twice, so a world quit (ts3fixes "world quit" line, g_udQuits) cancels the pending
+// trim and none runs until the next world load. Quit to desktop from a world goes InWorldToQuit -> TransitionToNotInWorld
+// (raises World.OnWorldQuit) -> Quit state -> exit, so the line arrives before EA's atexit [verified decompiled scripts].
+// Not covered: an exit that skips the world quit (process killed: no atexit runs either).
+// Apex Radiance loaded ([Compat] ApexStandDown=1): no trim (memory is its area, like rctrim.cpp), counted in lpBad.
 static const DWORD LP_POOL = 0x011EB590, LP_LOCK = 0x011EB5B0, LP_LOCK_FN = 0x004E16F0, LP_UNLOCK_FN = 0x004E17B0;
 static const DWORD LP_ITEM = 0x110, LP_ALIGN = 0x10, LP_PER = 0x80, LP_ALLOC_CB = 0x005C32D0, LP_FREE_CB = 0x004E8590;
 static const DWORD LP_MAX = 8192;  // cores; al320 Bridgeport had 599
@@ -85,6 +89,10 @@ static const char* LpCount(const u8* p, DWORD& n, LpResult& r) {
 static LpResult LpTrim() {
     LpResult r = {};
     u8* const p = g_lpPool;
+    if (g_apexFound && g_apexStandDown) {
+        r.bad = "stood down: Apex Radiance loaded";
+        return r;
+    }
     if (*(DWORD*)p != LP_ITEM || *(DWORD*)(p + 4) != LP_ALIGN || *(DWORD*)(p + 8) != LP_PER || *(DWORD*)(p + 0x14) != g_lpAllocCb ||
         *(DWORD*)(p + 0x18) != g_lpFreeCb) {
         r.bad = "pool header not as expected";
@@ -156,15 +164,16 @@ static void LpRun(const char* why) {
 }
 
 static DWORD WINAPI LpThread(void*) {
-    LONG seen = 0;
+    LONG seen = 0, quits = 0;
     DWORD at = 0;
     bool due = false;
     for (;;) {
         Sleep(1000);
-        const LONG w = g_udWorlds;
+        const LONG w = g_udWorlds, q = g_udQuits;
         const DWORD now = GetTickCount();
+        if (q != quits) quits = q, due = false;  // world quit (menu, travel, exit): no trim until the next world load
         if (w != seen) seen = w, at = now, due = true;
-        if (due && now - at >= g_lpSettleMs) {
+        if (due && now - at >= g_lpSettleMs && g_udQuits == quits) {
             due = false;
             char why[32];
             sprintf_s(why, "world load #%ld", w);

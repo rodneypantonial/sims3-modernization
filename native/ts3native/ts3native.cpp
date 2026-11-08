@@ -16,7 +16,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.220"  // [LotPool] Trim review build (PR #313) on 0.36.219 = master1109b: float5 detector (0.36.218) + pkglock ReproWiden (0.36.217) combined; 0.36.212-0.36.215 reserved for branches still building (0.36.215 = DanceFloor guard)
+#define TS3NATIVE_VERSION "0.36.221"  // [LotPool] Trim review build (PR #313; 0.36.221 = 0.36.220 + world-quit cancel and Apex stand-down) on 0.36.219 = master1109b: float5 detector (0.36.218) + pkglock ReproWiden (0.36.217) combined; 0.36.212-0.36.215 reserved for branches still building (0.36.215 = DanceFloor guard)
 #endif
 
 typedef unsigned char u8;
@@ -2786,7 +2786,7 @@ struct Ts3nCounters {
     volatile LONG lpCoresLeft;                // +0x5F08, cores in the pool after the last trim
     volatile LONG lpKept;                     // +0x5F0C, completely free cores the last trim kept (KeepCores)
     volatile LONG lpLastUs;                   // +0x5F10, last trim: time under the pool's lock, us
-    volatile LONG lpBad;                      // +0x5F14, trims skipped: the pool did not read as expected (nothing changed)
+    volatile LONG lpBad;                      // +0x5F14, trims skipped: the pool did not read as expected, or Apex stand-down (nothing changed)
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {912,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

@@ -104,6 +104,12 @@ static void TestLotPoolTrim() {
     r = LpTrim();
     assert(r.bad && !strcmp(r.bad, "pool header not as expected") && g_lpFakeLocks == 5 && g_lpFakeUnlocks == 5);
     assert(*(DWORD*)(pool + 0xC) == core && g_lpFakeFrees == 2);
+    // 7. Apex Radiance loaded ([Compat] ApexStandDown=1): stood down before the header and the lock
+    const int apex0 = g_apexFound;
+    g_apexFound = 1;
+    r = LpTrim();
+    assert(g_apexStandDown && r.bad && !strcmp(r.bad, "stood down: Apex Radiance loaded") && g_lpFakeLocks == 5);
+    g_apexFound = apex0;
 
     for (DWORD c = *(DWORD*)(pool + 0xC); c;) {
         const DWORD next = *(DWORD*)(uintptr_t)c;
@@ -112,5 +118,5 @@ static void TestLotPoolTrim() {
     }
     g_lpPool = pool0, g_lpLock = lock0, g_lpLockFn = lockFn0, g_lpUnlockFn = unlockFn0;
     g_lpAllocCb = alloc0, g_lpFreeCb = free0, g_lpKeep = keep0;
-    printf("lot pool trim: selftest ok (5 cores: 3 completely free, 1 kept, 2 freed; pool works after; off-carve, loop, stray, header skips)\n");
+    printf("lot pool trim: selftest ok (5 cores: 3 completely free, 1 kept, 2 freed; pool works after; off-carve, loop, stray, header, Apex skips)\n");
 }
