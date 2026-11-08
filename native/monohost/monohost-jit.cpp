@@ -29,11 +29,24 @@ static const char* const kJitList[] = {
     "Math.Min", "Single.IsNaN", "Double.IsNaN", "Enumerator.CurrentSlot", "List`1.get_Capacity", "KeyValuePair`2..ctor", "Dictionary`2.DoHash",
     "ValueType.DefaultEquals", "Enumerator.VerifyState", "Array.Copy", "Array.GetUpperBound", "Dictionary`2.set_Count", "List`1.set_Capacity", "Object.Equals",
     "Slots.GetParentId", "Vector3..ctor", "ObjectGuid.GetHashCode", "ObjectGuid.Equals",
+    // docs/data/monojit-exits-handoff.md C2: callees of the call exits (lazy bodies); ObjectComponent.get_BaseType overrides, one per class
+    "SimClock.ElapsedTime", "ScriptObject.get_Proxy", "ScriptProxy.get_ObjectId", "ObjectGuid..ctor",
+    "ItemComponent.get_BaseType", "PortalComponent.get_BaseType", "DonatableComponent.get_BaseType", "ObjectOwnerComponent.get_BaseType",
+    "RoutingComponent.get_BaseType", "MaintenanceComponent.get_BaseType", "InteractionsDisabledComponent.get_BaseType",
+    "BoobyTrapComponent.get_BaseType", "CleanableComponent.get_BaseType", "PartComponent.get_BaseType", "PetSurfaceComponent.get_BaseType",
+    "LootComponent.get_BaseType", "DoorRouteThroughComponent.get_BaseType", "RepairableComponent.get_BaseType", "CatHuntingComponent.get_BaseType",
+    "TombObjectStaticComponent.get_BaseType", "TombObjectDynamicComponent.get_BaseType", "SandsOfUnderstandingComponent.get_BaseType",
+    "ResortStaffedObjectComponent.get_BaseType", "SittableComponent.get_BaseType", "HarvestableComponent.get_BaseType",
+    "PlantableComponent.get_BaseType", "UpgradableComponent.get_BaseType", "AdventureComponent.get_BaseType", "NameComponent.get_BaseType",
+    "AdventureFXComponent.get_BaseType", "ScienceComponent.get_BaseType", "ComeAndSeeComponent.get_BaseType", "SyphonableComponent.get_BaseType",
+    "InventoryComponent.get_BaseType", "FertilizerComponent.get_BaseType", "StairsRouteThroughComponent.get_BaseType",
+    "OpportunitySetupObjectComponent.get_BaseType", "SculptureComponent.get_BaseType", "OverlayComponent.get_BaseType",
+    "TreasureComponent.get_BaseType", "WorldBuilderDeathComponent.get_BaseType",
     "HostTest.JitId", "HostTest.JitOut", "HostTest.JitSum", "HostTest.JitInl", "HostTest.JitLz", "HostTest.LzClamp", "LzBox.Get",
     "HostTest.JitLzChain", "HostTest.LzMid", "HostTest.JitLzVirt", "LzSq.Area", "HostTest.JitLzAlloc", "HostTest.LzAlloc",
 };
-static char g_jitListBuf[4096];
-static const char* g_jitNames[128];
+static char g_jitListBuf[8192];
+static const char* g_jitNames[256];
 static int g_jitNameN;
 static FILE* g_jitDump;
 static CRITICAL_SECTION g_jitCs;
@@ -2530,7 +2543,7 @@ static bool InstallJit() {
     }
     if (GetEnvironmentVariableA("MONOHOST_JITLIST", g_jitListBuf, sizeof(g_jitListBuf))) {
         char* ctx = NULL;
-        for (char* t = strtok_s(g_jitListBuf, ",", &ctx); t && g_jitNameN < 128; t = strtok_s(NULL, ",", &ctx)) g_jitNames[g_jitNameN++] = t;
+        for (char* t = strtok_s(g_jitListBuf, ",", &ctx); t && g_jitNameN < 256; t = strtok_s(NULL, ",", &ctx)) g_jitNames[g_jitNameN++] = t;
     } else
         for (const char* n : kJitList) g_jitNames[g_jitNameN++] = n;
     char path[MAX_PATH];
