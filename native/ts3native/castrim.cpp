@@ -660,11 +660,138 @@ __declspec(naked) static void CtInvStub() {  // the call site's target: EA's esi
         jmp CtInvHook
     }
 }
+// docs/539 §14 (0.36.218, ledger §468), after the 11-09 bp-leak40-memtravel-x3 AV at 0xD4B154 (the 4th float-5 hit): EA's
+// 0x5D82A0 (thiscall (ModelBuilder), plain ret) is called at 0x5D83B4 (in 0x5D83B0 <- ModelBuilder_Dtor's 0x5DC539) and at
+// 0x5D96AD (ecx = [holder+0xC]). It runs three release loops through the loader's +0x3C with the callback 0xD4B150: list
+// nodes at +0x1C (cell node+0x1C), list nodes at +0x28 (cell node+8), then the 0x74-byte part records [builder+0xC, +0x10): a
+// record with a non-zero first dword gets its 4 cells rec+4..+0x10 released (bit 0/1 = pending; else a finished result, vtable
+// slot 1) [verified disassembly, TS3W 1.67]. The 11-09 crash: cell rec+4 held 0x40A00000. Checked before EA at both call
+// sites; log only unless [CasTrim] MbGuard=1 (default 0): a bad cell is then set to 0 and EA skips it (that result leaks).
+static const DWORD CT_MB_RET_DTOR = 0x005D83B9, CT_MB_RET_HOLD = 0x005D96B2;
+typedef void(__fastcall* CtMbFn)(u8* mb, void* edx);
+static CtMbFn g_ctMbEa = (CtMbFn)(uintptr_t)0x005D82A0;  // selftest: a fake
+static bool g_ctMbGuard;
+static volatile LONG g_ctMbLogs, g_ctMbRecs, g_ctMbGone;
+static LONGLONG g_ctMbQpc, g_ctMbMaxQpc;  // shortcut: plain adds as g_ctRelQpc (log only)
+static CtVtN g_ctMbVt[CT_VTN];
+static DWORD g_ctSweepAt;        // tick | 1 at the last "sweep done" (CtSweepStep)
+static LONG g_ctSweepSave = -1;  // the save # it followed
+static bool CtFloaty(DWORD v) { const DWORD x = (v >> 23) & 0xFF; return !(v & 0xFFFF) && x >= 0x70 && x <= 0x90; }  // a round float, |x| 2^-15..2^17
+static void CtSweepText(char* out, size_t cap) {
+    if (!g_ctSweepAt) sprintf_s(out, cap, "no CasTrim sweep this session");
+    else sprintf_s(out, cap, "last CasTrim sweep done %ld s ago, after save #%ld (swept %ld in total)", (LONG)(GetTickCount() - g_ctSweepAt) / 1000, g_ctSweepSave,
+                   ts3native_counters.ctSwept);
+}
+static const char* CtMbFrom(DWORD ret) { return ret == CT_MB_RET_DTOR ? "ModelBuilder dtor 0x5D83B4" : ret == CT_MB_RET_HOLD ? "holder release 0x5D96AD" : "?"; }
+static void CtMbBad(const u8* mb, DWORD ret, const u8* rec, LONG ri, LONG rn, int k, DWORD v, const char* what) {
+    char gv[160], gr[160], gb[160];
+    if (CtGoneText(v, gv, sizeof(gv)) | CtGoneText((DWORD)(uintptr_t)rec, gr, sizeof(gr)) | CtGoneText((DWORD)(uintptr_t)mb, gb, sizeof(gb))) InterlockedIncrement(&g_ctMbGone);
+    if (InterlockedIncrement(&g_ctMbLogs) > 40) return;
+    char sl[160], sw[120], rb[0x74 * 3 + 4] = "unreadable", hb[0x40 * 3 + 4] = "unreadable";
+    DWORD w[4] = {};
+    bool vOk = false;
+    __try { if (v) memcpy(w, (const void*)(uintptr_t)v, 16), vOk = true; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { if (rec) Hex(rec, 0x74, rb, sizeof(rb)); } __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(rb, "unreadable"); }
+    __try { Hex(mb, 0x40, hb, sizeof(hb)); } __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(hb, "unreadable"); }
+    CtSlotText(v, sl, sizeof(sl)), CtSweepText(sw, sizeof(sw));
+    Log("cas trim: modelbuilder cell bad: %s; thread %lu, from 0x%08lX (%s); builder 0x%08lX, record %ld of %ld at 0x%08lX, cell %d (rec+0x%X): value 0x%08lX%s%s, "
+        "first dwords %s%08lX %08lX %08lX %08lX; MbGuard %d (%s); value: %s; %s; record: %s; builder: %s; %s; CasTrim mode %ld, in a save %ld, save #%ld (travel flags %d), "
+        "%ld s after world load #%ld; record bytes: %s; builder +0..+0x40: %s", what, GetCurrentThreadId(), ret, CtMbFrom(ret), (DWORD)(uintptr_t)mb, ri, rn,
+        (DWORD)(uintptr_t)rec, k, 4 + 4 * k, v, v == CT_F5 ? " (float 5.0)" : "", v != CT_F5 && CtFloaty(v) ? " (float-like)" : "", vOk ? "" : "(unreadable) ", w[0], w[1],
+        w[2], w[3], g_ctMbGuard, g_ctMbGuard ? "set to 0, not released" : "log only, EA releases it", gv, sl, gr, gb, sw, ts3native_counters.ctMode, g_ctInSave,
+        g_ctInvSave, g_swTravel, g_udWorldTick ? (LONG)(GetTickCount() - g_udWorldTick) / 1000 : -1L, g_udWorlds, rb, hb);
+}
+static void CtMbCheck(u8* mb, DWORD ret) {  // the part records as 0x5D82A0's third loop reads them
+    LONG ri = -1, rn = 0;
+    u8* rec = NULL;
+    int k = -1;
+    __try {
+        u8 *b = *(u8* const*)(mb + 0xC), *e = *(u8* const*)(mb + 0x10);
+        if (b == e) return;
+        if (!b || e < b || (e - b) % 0x74 || (e - b) / 0x74 > 1024)
+            return CtMbBad(mb, ret, b, -1, (LONG)(e - b), -1, (DWORD)(uintptr_t)e, "record range not 0-1024 records of 0x74 (record = begin, value = end)");
+        rn = (LONG)((e - b) / 0x74);
+        InterlockedExchangeAdd(&g_ctMbRecs, rn);
+        for (ri = 0; ri < rn; ri++) {
+            rec = b + ri * 0x74;
+            if (!*(const DWORD*)rec) continue;  // EA releases nothing of this record
+            DWORD* c = (DWORD*)(rec + 4);
+            for (k = 0; k < 4; k++) {
+                const DWORD v = c[k];
+                if (!v || (v & 3)) continue;  // empty or a pending request (the loader recycles it)
+                InterlockedIncrement(&ts3native_counters.mbCells);
+                DWORD vt = 0;
+                bool ok = false;
+                __try { vt = *(const DWORD*)(uintptr_t)v, ok = true; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+                const bool f5 = v == CT_F5;
+                if (!f5 && ok && vt >= g_rhRdLo && vt < g_rhRdHi && !(vt & 3)) { CtVtCount(g_ctMbVt, vt); continue; }
+                InterlockedIncrement(&ts3native_counters.mbBad);
+                CtMbBad(mb, ret, rec, ri, rn, k, v, f5 ? "float 5.0" : !ok ? "value unreadable" : "first dword is not a TS3W .rdata vtable");
+                if (g_ctMbGuard) c[k] = 0, InterlockedIncrement(&ts3native_counters.mbSkip);
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        CtMbBad(mb, ret, rec, ri, rn, k, 0, "fault reading the builder or a record");
+    }
+}
+static void __fastcall CtMbHook(u8* mb, void* edx) {
+    LARGE_INTEGER q0, q1;
+    QueryPerformanceCounter(&q0);
+    InterlockedIncrement(&ts3native_counters.mbCalls);
+    if (mb) CtMbCheck(mb, (DWORD)(uintptr_t)_ReturnAddress());
+    QueryPerformanceCounter(&q1);
+    const LONGLONG d = q1.QuadPart - q0.QuadPart;
+    g_ctMbQpc += d;
+    if (d > g_ctMbMaxQpc) g_ctMbMaxQpc = d;
+    g_ctMbEa(mb, edx);
+}
+// crashfx.cpp: a fault in the callback 0xD4B150 (0xD4B154 reads the value's vtable, 0xD4B156 its slot 1) called from 0x5D82A0.
+// Frame at the callback [verified disassembly; the 11-09 EA report]: [esp] 0x7287EC, +4 the value, +8 / +0xC / +0x10 0x728760's
+// saved edi / ebp / ebx (ebp = the record end, ebx = the record in the third loop), +0x14 0x728DD4, +0x18 the cell, +0x20 /
+// +0x24 0x728DB0's saved edi / esi, +0x28 the loop's return (0x5D82CF list +0x1C, 0x5D831A list +0x28, 0x5D8377 part
+// records), +0x2C the cell, +0x34..+0x40 0x5D82A0's saved edi, esi, ebp, ebx, +0x44 its return; saved esi = the builder from
+// 0x5D83B4 (return 0x5D83B9), the holder from 0x5D96AD (return 0x5D96B2; builder = [holder+0xC]).
+static bool CtMbFaultText(const CONTEXT* c, char* out, size_t cap) {
+    if (c->Eip < 0x00D4B150 || c->Eip > 0x00D4B159) return false;
+    DWORD f[18] = {};
+    __try { memcpy(f, (const void*)(uintptr_t)c->Esp, sizeof(f)); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    const int loop = f[10] == 0x005D82CF ? 1 : f[10] == 0x005D831A ? 2 : f[10] == 0x005D8377 ? 3 : 0;
+    if (f[0] != 0x007287EC || f[5] != 0x00728DD4 || !loop) return false;
+    const DWORD v = f[1], cell = f[6], ret = f[17], rec = loop == 3 ? f[4] : 0, end = loop == 3 ? f[3] : 0;
+    DWORD mb = ret == CT_MB_RET_DTOR ? f[14] : 0, mvt = 0, b = 0, w[4] = {};
+    bool vOk = false;
+    __try { if (ret == CT_MB_RET_HOLD) mb = *(const DWORD*)(uintptr_t)(f[14] + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { if (mb) mvt = *(const DWORD*)(uintptr_t)mb, b = *(const DWORD*)(uintptr_t)(mb + 0xC); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try { if (v) memcpy(w, (const void*)(uintptr_t)v, 16), vOk = true; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    const LONG ri = rec && b && rec >= b ? (LONG)((rec - b) / 0x74) : -1L, rn = end && b && end >= b ? (LONG)((end - b) / 0x74) : -1L;
+    const int k = rec && cell >= rec + 4 ? (int)((cell - rec - 4) / 4) : -1;
+    char gv[160], gr[160], gb[160], sl[160], sw[120], rb[0x74 * 3 + 4] = "none", hb[0x40 * 3 + 4] = "unreadable";
+    CtGoneText(v, gv, sizeof(gv)), CtGoneText(rec, gr, sizeof(gr)), CtGoneText(mb, gb, sizeof(gb)), CtSlotText(v, sl, sizeof(sl)), CtSweepText(sw, sizeof(sw));
+    __try { if (rec) Hex((const u8*)(uintptr_t)rec, 0x74, rb, sizeof(rb)); } __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(rb, "unreadable"); }
+    __try { if (mb) Hex((const u8*)(uintptr_t)mb, 0x40, hb, sizeof(hb)); } __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(hb, "unreadable"); }
+    sprintf_s(out, cap, "crash forensics: cas trim modelbuilder release fault at 0x%08lX (0x5D82A0 %s, loop return 0x%08lX): value 0x%08lX%s%s, first dwords %s%08lX %08lX %08lX %08lX; "
+              "value: %s; %s; cell 0x%08lX (rec+0x%X, cell %d); record 0x%08lX (%ld of %ld, end 0x%08lX; %s); builder 0x%08lX (vtable %08lX, from 0x%08lX %s; %s); "
+              "modelbuilder checks: calls %ld, cells %ld, bad %ld, skips %ld (MbGuard %d); %s; CasTrim mode %ld, in a save %ld, save #%ld (travel flags %d), %ld s after world "
+              "load #%ld; record bytes: %s; builder +0..+0x40: %s", c->Eip, loop == 3 ? "part records" : loop == 1 ? "list +0x1C" : "list +0x28", f[10], v,
+              v == CT_F5 ? " (float 5.0)" : "", v != CT_F5 && CtFloaty(v) ? " (float-like)" : "", vOk ? "" : "(unreadable) ", w[0], w[1], w[2], w[3], gv, sl, cell,
+              rec ? cell - rec : 0, k, rec, ri, rn, end, gr, mb, mvt, ret, CtMbFrom(ret), gb, ts3native_counters.mbCalls, ts3native_counters.mbCells,
+              ts3native_counters.mbBad, ts3native_counters.mbSkip, g_ctMbGuard, sw, ts3native_counters.ctMode, g_ctInSave, g_ctInvSave, g_swTravel,
+              g_udWorldTick ? (LONG)(GetTickCount() - g_udWorldTick) / 1000 : -1L, g_udWorlds, rb, hb);
+    return true;
+}
+
 static void CtInvSaveLog() {  // after the save returned (CtSaveHook): one line per save that ran the inventory
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     const double ms = f.QuadPart ? 1000.0 / (double)f.QuadPart : 0.0;
     char vt[CT_VTN * 18 + 8];
+    const Ts3nCounters& z = ts3native_counters;
+    if (z.mbCalls) {  // docs/539 §14, session totals
+        CtVtText(g_ctMbVt, vt, sizeof(vt));
+        Log("cas trim: modelbuilder check (0x5D83B4 / 0x5D96AD, session) at save #%ld: calls %ld, records %ld, cells %ld, bad %ld (%ld touching an erased object), "
+            "skips %ld (MbGuard %d); %.2f ms in all, max %.1f us a call; result vtables:%s", g_ctInvSave, z.mbCalls, g_ctMbRecs, z.mbCells, z.mbBad, g_ctMbGone, z.mbSkip,
+            g_ctMbGuard, (double)g_ctMbQpc * ms, (double)g_ctMbMaxQpc * ms * 1000.0, vt);
+    }
     if (g_ctRelCalls) {  // the release sites (docs/539 §13.5 item 3), session totals
         CtVtText(g_ctCellVt[1], vt, sizeof(vt));
         Log("cas trim: outfit release check (0x5E6E60 / 0x5E7633, session) at save #%ld: calls %ld, cells %ld, bad %ld, record slots of another TS3W type %ld; float-5 %ld (session, all paths); "
@@ -760,8 +887,8 @@ static bool CtRelFaultText(const CONTEXT* c, char* out, size_t cap) {  // true: 
 }
 static void CtRelFault(const CONTEXT* c) {
     if (InterlockedIncrement(&g_ctRelFaults) > 2) return;
-    char t[1400];
-    CtRelFaultText(c, t, sizeof(t));
+    char t[3072];
+    if (!CtMbFaultText(c, t, sizeof(t))) CtRelFaultText(c, t, sizeof(t));  // docs/539 §14: the 0x5D82A0 frame first
     Log("%s", t);
 }
 
@@ -875,6 +1002,7 @@ static u8 CtSweepStep() {
         return 0;
     }
     if (g_ctPendN > 0) return 1;
+    g_ctSweepAt = GetTickCount() | 1, g_ctSweepSave = g_ctInvSave;  // docs/539 §14: the modelbuilder lines name it
     Log("cas trim: sweep done: swept %ld in total, %ld changed since the save (kept)", z.ctSwept, g_ctLate);
     return 0;
 }
@@ -1063,6 +1191,16 @@ static void CtInstallRel(bool detect) {
         "[outfit+0xBC] cells%s first; CellGuard %d (%s)", detect ? " and part records" : "", g_ctCellGuard,
         g_ctCellGuard ? "a cell that is not a valid object is set to 0 and not released" : "log only");
 }
+// docs/539 §14: the two calls to 0x5D82A0, with Detect or MbGuard (any mode, no tables needed).
+static bool g_ctMbIn;
+static void CtInstallMb() {
+    if (g_ctMbIn) return;
+    static const CallSite mbs[] = {{0x005D83B4, 0x005D82A0, (void*)CtMbHook}, {0x005D96AD, 0x005D82A0, (void*)CtMbHook}};
+    if (!PatchCalls("cas trim modelbuilder release sites", mbs, 2)) return;
+    g_ctMbIn = true;
+    Log("cas trim: modelbuilder release check on (docs/539 §14): the calls 0x5D83B4 and 0x5D96AD to 0x5D82A0 check the part records' cells "
+        "rec+4..+0x10 first; MbGuard %d (%s)", g_ctMbGuard, g_ctMbGuard ? "a cell that is not a valid object is set to 0 and not released" : "log only");
+}
 static bool CtAlloc() {
     if (g_ct) return true;
     u8* m = (u8*)VirtualAlloc(NULL, CT_SLOTS * sizeof(CtEnt) + CT_GONE * 4 + 2 * CT_NAMED * 4 + CT_PEND * sizeof(CtCand), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -1089,6 +1227,8 @@ static void ApplyCasTrim(const wchar_t* ini) {
     const bool detect = CtDetectOn(ini, mode, g_ctProbe);
     g_ctCellGuard = GetPrivateProfileIntW(L"CasTrim", L"CellGuard", 1, ini) > 0;  // Rodney 2026-11-08: on in every mode
     if (g_ctCellGuard || detect) RhRanges(), CtInstallRel(detect);
+    g_ctMbGuard = GetPrivateProfileIntW(L"CasTrim", L"MbGuard", 0, ini) > 0;  // docs/539 §14: default 0, log only
+    if (detect || g_ctMbGuard) RhRanges(), CtInstallMb();
     if (mode <= 0 && !g_ctProbe && !detect && GetPrivateProfileIntW(L"CasTrim", L"Install", 0, ini) <= 0) return;
     if (!CtAlloc()) return (void)Log("FAIL cas trim: no memory for the tables (14 MB): not installed");
     RhRanges();  // the exe .text range for the event chains

@@ -579,3 +579,45 @@ Built on `bugfix/ea-pkglock` (from `docs/ea-package-lock-design`, master 91269f0
 - Queue `tools/harness/queues/pkglock.json` (BP, ~10-15 min each): `bp-pkglock-smoke` (Mode 1, no widening), `bp-pkg-abba-m0` (Mode 0 + ReproWiden=50 + Detect=1, expectHang), `bp-pkg-abba-m1` (Mode 1 + same: reads finish, deferred closes, no ABBA line, load and save). Run: `TS3_AGENT_PACKAGE=game-copy/ts3agent.package.pkglock-1108 node tools/harness/queue.ts tools/harness/queues/pkglock.json --no-smoke`.
 
 Next: run the queue. Mode 0 arm must hang with the ABBA line (else the window model is wrong: stop, re-read the dump); Mode 1 arm clean; then per the rare-crash rule set `Mode=1` in the release ini (Detect stays 0) and offer it to Apex (resource-system area). Open risks: whether 30 reads of one save reopen it often enough to hit the 50 ms window (pass `files` with more saves if not); the Mode 0 hang happens on a sim task, so the job ends by the stall guard after ~60 s, not at the line.
+
+## 14. `bp-leak40-memtravel-x3` 20:15 UTC: AV at `0xD4B154` in a ModelBuilder teardown on world unload, the 4th float-5 hit (2026-11-09, ledger §468; static, no game run)
+
+Job: queue `correctness-1109`, pair master1109 (ts3native 0.36.216, asi b0b0005c, ts3fixes 679b533c), repo ini = release ini (`[CasTrim] Mode=3 Detect=1 CellGuard=1`), `MemDiag` / `UserDiag` on, save-matrix `--travel --cases travel --to france --trips 3 --mem-marks`. Travel save #12 (the third trip out) passed, then on the world unload `ACCESS_VIOLATION reading 0x40a00000` (`State: MEM_RESERVE`) at `0x00D4B154`, main thread 36936. EA report `xcpt <machine> 26-11-09 04.15.11.txt`; log `probe-out/queue/correctness-1109-2026-11-08-bp-leak40-memtravel-x3-2006-ts3native.log` (fault line 3897).
+
+### 14.1 The fault [verified: disassembly TS3W 1.67, EA report registers and stack data]
+
+- `0xD4B150` is the same async-request callback as §13.1 (`mov ecx,[esp+4]; mov eax,[ecx]; mov edx,[eax+4]; jmp edx`). This time the value `0x40A00000` was reserved, not committed, so the first read (`0xD4B154`, the vtable) faulted, not the slot read at `0xD4B156`.
+- Chain (stack code refs and the stack data): SimService `0x5F1680` -> `0x5F07BF` -> `RefCounted_AtomicRelease 0x692745` -> `ModelBuilder_DeletingDtor 0x5DE368` -> `ModelBuilder_Dtor` (return `0x5DC53E`) -> `0x5D83B0` (return `0x5D83B9`) -> `0x5D82A0` (return `0x5D8377`) -> loader +0x3C `0x728DB0` (return `0x728DD4`) -> `0x728760` (return `0x7287EC`) -> `0xD4B150`.
+- `0x5D82A0` (thiscall `(ModelBuilder)`, plain `ret`) first calls `0x5D8240`, then runs three release loops, each through the loader's +0x3C with callback `0xD4B150` and an inline release of an untagged cell (vtable slot 1, cell set to 0): the list at `+0x1C` (cell node+0x1C, return `0x5D82CF`), the list at `+0x28` (cell node+8, return `0x5D831A`), and the 0x74-byte part records `[builder+0xC, +0x10)`: a record whose first dword is non-zero gets its 4 cells rec+4..+0x10 released (return `0x5D8377`). Tagged cells (bit 0 or 1) are pending requests the loader recycles.
+- Callers: `0x5D82A0` is called only at `0x5D83B4` (in `0x5D83B0`, itself called from `ModelBuilder_Dtor` `0x5DC539` and from `0x5D9AD9`) and at `0x5D96AD` (a holder's release, ecx = `[holder+0xC]`) [verified: E8/E9 scan of .text].
+- Frame at the callback (esp `0x1AF634`): `[esp]` `0x7287EC`, `+4` value `0x40A00000`, `+0xC` record end `0x33CF6530` and `+0x10` record `0x33CF6278` (`0x728760` saved the loop's ebp / ebx), `+0x14` `0x728DD4`, `+0x18` cell `0x33CF627C` (= rec+4, cell 0), `+0x20` loop counter 4, `+0x28` `0x5D8377`, `+0x38` saved esi = builder `0x77BEC220`, `+0x44` `0x5D83B9`, `+0x50` `0x5DC53E`. The record is the 6th from the end.
+
+### 14.2 Our code and CasTrim [verified: log, source]
+
+- No hook of ours in `0x5D82A0`-`0x5D96B2`, `0x5DC450`, `0x5DE360` or `0x692720` before this build (docs/68). CasTrim Mode 3 swept after save #11 (`sweep done: swept 1657`, log line 3533); save #12 got no sweep (`no keep list for this save`). The release-site and inventory checks of §13.7 saw 0 bad cells and 0 float-5 through save #12 (lines 3873-3875): they do not read ModelBuilder records.
+- Whether the record, the builder or `0x40A00000` overlapped an erased compositor is not known: the 0.36.216 decoder did not cover `0xD4B154` or this frame.
+
+### 14.3 The family, 4 hits [verified: §13.3 table + this crash]
+
+| When | Build | Site | Cell |
+|---|---|---|---|
+| 2026-10-15 (docs/67 §3) | 365b9c27d8ba | `0x5CEB9A` | ModelBuilder part record (0x74 bytes) `+0x44` inline vector, from `ModelBuilder_Dtor`'s last loop |
+| 2026-11-08 01:46 (§12) | 0.36.190 | `0x5E772C` | outfit inventory `[rec+0x38]` |
+| 2026-11-08 06:14 (§13) | 0.36.196 | `0xD4B156` | `[outfit+0xBC]` entry 63 |
+| 2026-11-09 20:15 (this) | 0.36.216 | `0xD4B154` | ModelBuilder part record rec+4, from `0x5D82A0` |
+
+Two of the four are the same ModelBuilder 0x74-byte part record type, both on a ModelBuilder teardown from SimService on main [inferred: same record stride and owner; field roles not mapped]. The 10-15 hit predates CasTrim.
+
+### 14.4 Built: float5-1109 (ts3native 0.36.218, counters v178)
+
+1. Detector (`CtMbHook`, `castrim.cpp`): the call sites `0x5D83B4` and `0x5D96AD` -> `0x5D82A0` are patched (`PatchCalls`) when `[CasTrim] Detect=1` (or `MbGuard=1`), in any Mode. Before EA runs, every record with a non-zero first dword has its untagged non-null cells rec+4..+0x10 checked: `0x40A00000`, unreadable, or a first dword that is not a 4-aligned TS3W `.rdata` vtable = bad. A bad cell logs `cas trim: modelbuilder cell bad` (first 40): reason, thread, caller (dtor `0x5D83B4` / holder `0x5D96AD`), builder, record index / count / address, cell index, value (`float 5.0` / `float-like` tag), its first 4 dwords, MbGuard, CasTrim slot and erase-ring lookups of the value, the record and the builder (`ERASED by CasTrim ... s ago` or `never erased`), the last sweep (`last CasTrim sweep done N s ago, after save #M`), mode / in-a-save / save # / travel flags / world load, the record's 0x74 bytes and the builder's first 0x40 bytes. A bad record range or a fault while reading is logged too. Per save: `cas trim: modelbuilder check (0x5D83B4 / 0x5D96AD, session)`: calls, records, cells, bad, erased overlaps, skips, ms and max us a call, result vtables seen.
+2. `[CasTrim] MbGuard` (default 0, repo ini 0): 1 sets a bad cell to 0 before EA, so EA neither asks the loader nor releases it (that result leaks). Off: log only, EA runs unchanged.
+3. Crash decoder (`crashfx.cpp` -> `CtRelFault`): any fault at `0xD4B150`-`0xD4B159` (and `0x5AF67E` as before) first tries the `0x5D82A0` frame (§14.1 offsets; all three loops; builder from saved esi, or `[holder+0xC]` from `0x5D96AD`): `crash forensics: cas trim modelbuilder release fault` with the same lookups, the record and builder bytes and the v178 counters; otherwise the §13.7 outfit decoder. `tools/harness/crash-ledger.ts triage` decodes the same from an EA report (`modelBuilderFault`, self-check fixture = this report).
+4. Counters v178 at `0x5EE8`: `mbCalls`, `mbCells`, `mbBad`, `mbSkip` (docs/registry.md).
+5. Kept: every §12.5 / §13.7 detector, CellGuard, the inventory checks, the erase ring, P5c rings, draw / scene guards, heap check, allocsites.
+
+Selftest (`TestCasTrimMb`): a dummy call site patched to `CtMbHook` and run for real: MbGuard off = EA's fake sees every cell unchanged (6 checked, 3 bad: float 5, zero vtable, non-.rdata); on = those 3 set to 0, a pending and good cells and a record with first dword 0 unchanged; a clean builder after that adds nothing; bad range, unreadable records and a null builder still call EA; the decoder on the 11-09 frame (dtor and holder callers, the list loop, the outfit frame left to `CtRelFaultText`, unreadable stack). `hook-sites.ts --check` passes.
+
+### 14.5 Stress run
+
+Queue `tools/harness/queues/float5-stress.json`, one job (Rodney: stress until break with the culprit logged, no off arms): the same memtravel case on Baseline-BP with `--trips 8 --mem-marks`, the float5-1109 asi, Mode 3 as shipped (Detect 1, CellGuard 1, MbGuard 0), ts3fixes master1109 (build/), timeout 60 min, stopQueueOnFail. Any `modelbuilder cell bad`, `float-5 cell`, `outfit cell bad`, `cell guard skipped` or crash-forensics line fails the job: that line is the evidence this round wants. Pass (no break in 8 trips) proves nothing about the cause; the per-save `modelbuilder check` lines must show calls > 0 so the sites ran.
