@@ -327,7 +327,7 @@ namespace Ts3Fixes
                         bool held = !cached && (a1On || lockSkip) && HcWould(sYieldProbe, 8);  // q 8: native selftest jobyield-test.h
                         bool household = s.IsSelectable || s.Household == null || s.Household == Household.ActiveHousehold;  // unknown = household
                         int route = H4Core.WdRoute(cached, held, a1On, held && a1On && !household && WdA1Would(), lockSkip, household);
-                        if (held && a1On && route != H4Core.kWdA1) c[874]++;  // wdA1Refused
+                        if (held && a1On && route != H4Core.kWdA1) c[874]++;  // wd_a1_refused
                         if (route == H4Core.kWdSkip) { c[871]++; break; }  // wdLockSkip
                         bool? ok;
                         long t0 = SimClock.CurrentTicks;
@@ -335,7 +335,7 @@ namespace Ts3Fixes
                         sWdA1 = route == H4Core.kWdA1;
                         try { ok = SpotVerdict(s, lot, vs, prof, s.Position, true, true, false); }
                         finally { sInWdCheck = false; sWdA1 = false; }
-                        if (route == H4Core.kWdA1) c[875] += (int)(SimClock.CurrentTicks - t0);  // wdA1Ticks (started or not)
+                        if (route == H4Core.kWdA1) c[875] += (int)(SimClock.CurrentTicks - t0);  // wd_a1_ticks (started or not)
                         if (ok.HasValue)
                         {
                             asked++;

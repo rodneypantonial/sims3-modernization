@@ -239,7 +239,7 @@ namespace Ts3Agent
                 for (int i = 0; i < qn.Length; i++) r[qn[i]] = c[785 + i]; // AutLive.cs QueueNote (docs/222 §11.8)
             }
             if (c.Length > 870) { r["g8_hh_q_n"] = c[867]; r["g8_hh_q_ticks"] = c[868]; r["g8_hh_w_n"] = c[869]; r["g8_hh_w_ticks"] = c[870]; }
-            if (c.Length > 875) { r["wdA1Sent"] = c[872]; r["wdA1Started"] = c[873]; r["wdA1Refused"] = c[874]; r["wdA1Ticks"] = c[875]; }  // RouteFixes.cs CheckIdle watchdogasync A1 (docs/250 §7.1)
+            if (c.Length > 875) { r["wd_a1_sent"] = c[872]; r["wd_a1_started"] = c[873]; r["wd_a1_refused"] = c[874]; r["wd_a1_ticks"] = c[875]; }  // RouteFixes.cs CheckIdle watchdogasync A1 (docs/250 §7.1)
             if (c.Length > 871) r["wdLockSkip"] = c[871];  // RouteFixes.cs CheckIdle watchdoglockskip (docs/250 §7.4) // AutLive.cs household part of seen (docs/222 §11.8)
             if (c.Length > 686) { r["autunseen_rh_game"] = c[685]; r["autunseen_cmp_wpgf_w0"] = c[686]; } // AutLive.cs autunseenrh + compare split (docs/222 §10)
             if (c.Length > 131) { r["stuckcheckasync_queued"] = c[127]; r["stuckcheckasync_run"] = c[128]; r["stuckcheckasync_dropped"] = c[129]; r["stuckcheckasync_maxdepth"] = c[130]; r["stuckcheckasync_maxwait_simsec"] = c[131]; } // 3 AM stuck check in our task (FewerPlans.cs, docs/134 §8)

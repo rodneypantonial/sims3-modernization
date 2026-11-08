@@ -17725,6 +17725,158 @@
     ]
   },
   {
+    "id": "ip-watchdog-lockwait-loop",
+    "bug": "The sim waits on +0x918 at 0x75A64C (GoalPoint_Validate) from StuckWatchdog.CheckIdle's full route check (Sim.IsPointInLotSafelyRoutable) while an async route job runs: IP 458 ms (docs/250 §4, docs/247 §12.4 the 477 ms CheckIdle hitch)",
+    "fix": "ts3fixes watchdogasync (docs/250 §7.1 A1: the check's plan as an own-task job, the watchdog task sleeps) with gvattr on for the source split; watchdoglockskip as the third arm (skip the Sim this pass while a job holds the lock)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (static only, 2026-11-08): never run. Three arms per firing: the loop arm flips watchdogasync ($on); each firing runs the job burst twice, first with watchdoglockskip off, then on. So off firings give 'A off' then 'A off + lockskip', on firings 'A on' then 'A on + lockskip' (lockskip then fires only on wd_a1_refused). Read the pass split from wd_a1_started / wdLockSkip / c[39] deltas per firing. The 12 spawned townies stand on home lots unseen (camera on the household lot) and enter CheckIdle's queue after 60 sim-minutes still; natural idle townies also count. Household Sims never reach the queue: wd_a1_sent must stay at 0 for them (gvScopeWaitUs[0] watchdog share ~0).",
+    "expect": "no crash, no tripwire line; on firings wd_a1_started >= 1 and gvaSrcWaitUs[1] (watchdog) ~0 in the first burst; lockskip bursts wdLockSkip >= 1 on off firings; off firings 0x75A64C waits as today; the sum of keyed sim waits per arm read with hitch-ab.ts --scenario (moved waits)",
+    "steps": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "gvattr": 1
+        },
+        "waitS": 1,
+        "note": "Part 0 attribution on for the whole run"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 12
+        },
+        "waitS": 20,
+        "note": "townies on home lots, unseen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "past kIdleMinutes so still townies enter CheckIdle's queue"
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "watchdog": true,
+            "watchdogidle": true,
+            "watchdogasync": "$on",
+            "watchdoglockskip": false
+          },
+          "waitS": 1,
+          "note": "arm: A on/off, lockskip off"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 2,
+          "note": "start: household Go Here to the farthest lot, async jobs hold +0x918"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "count": 10
+          },
+          "waitS": 30,
+          "note": "fire: 10 more townie jobs; at ultra ~30 s covers several 10 sim-minute watchdog passes"
+        },
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "watchdoglockskip": true
+          },
+          "waitS": 1,
+          "note": "second burst: + lockskip"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "household": true
+          },
+          "waitS": 2,
+          "note": "start: household Go Here to the farthest lot, async jobs hold +0x918"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far",
+            "count": 10
+          },
+          "waitS": 30,
+          "note": "fire: 10 more townie jobs; at ultra ~30 s covers several 10 sim-minute watchdog passes"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": true,
+          "args": {
+            "target": "home",
+            "household": true
+          },
+          "waitS": 40,
+          "note": "home (fixed)"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 10,
+        "minFirings": 10
+      },
+      "maxMinutes": 20
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "watchdogasync": false,
+          "watchdoglockskip": false
+        }
+      },
+      {
+        "cmd": "native_set",
+        "args": {
+          "gvattr": 0
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20
+      }
+    ],
+    "switches": [
+      "watchdogasync",
+      "watchdoglockskip",
+      "gvattr"
+    ]
+  },
+  {
     "id": "ip-locktaker-defer-loop",
     "bug": "IP/SV 1-2 s freezes from +0x918 lock takers on the sim thread while async route jobs run: steering 0x85FE10 (docs/175), avoidance 0x846D21, gate 0, UpdateSimFootprint 0x833593 / 0x8334CC, route-to-object 0x83156D, gate-12 F-G placement 0x631F40 (docs/174), foreign ReplanFromPosition sync plans (docs/176). One taker removed hands its wait to the next (docs/152 conservation).",
     "fix": "Static triage 2026-10-23 (docs/TESTING.md §6): only [Discourage] DeferFootprint + DeferFootprint2 flipped per firing (top suspect for the on-arm failing Replan loops after boat exits); SteerRO, AvoidRO, Gate0RO, RouteToObjRO, PlacementRO, ForeignKinds on in both arms. Base: combined lock-taker arm: native_set steerro, avoidro, gate0ro, deferfootprint, deferfootprint2, routetoobjro, placementro, a10foreign flipped together per firing (ini enables each piece); docs/175 + docs/174 + docs/176",
