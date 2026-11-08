@@ -50,22 +50,6 @@
       ],
       "timeoutMin": 15,
       "pinReason": "g2pair1108 pair (asi + fixes + agent, builds.json): master d1066f14, ts3native 0.36.190, counters version field 912; repinned 2026-11-08 from hitchfix1 (kHitchCauseHooks is false in this package: boatreplan/owreset/alarmtime cause lines will not be written; a10foreign_ native counters still are)",
-      "earlyGates": [
-        {
-          "afterSec": 120,
-          "counter": "fixes:alarmtime_timed",
-          "op": ">",
-          "value": 0,
-          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
-        },
-        {
-          "afterSec": 240,
-          "counter": "fixes:boatreplan_lines",
-          "op": ">",
-          "value": 0,
-          "why": "no boatreplan line on IP in 4 min: HcBoatBegin or HcBoatEnd not reached, or boatreplanlog off"
-        }
-      ],
       "minCounters": 912,
       "noiseCheck": false,
       "logForbid": {
@@ -122,22 +106,6 @@
       ],
       "timeoutMin": 22,
       "pinReason": "g2pair1108 pair (asi + fixes + agent, builds.json): master d1066f14, ts3native 0.36.190, counters version field 912; repinned 2026-11-08 from hitchfix1 (kHitchCauseHooks is false in this package: boatreplan/owreset/alarmtime cause lines will not be written; a10foreign_ native counters still are)",
-      "earlyGates": [
-        {
-          "afterSec": 120,
-          "counter": "fixes:alarmtime_timed",
-          "op": ">",
-          "value": 0,
-          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
-        },
-        {
-          "afterSec": 420,
-          "counter": "fixes:boatreplan_lines",
-          "op": ">",
-          "value": 0,
-          "why": "no boatreplan line on IP (run with 552 runs from GetInBoatRouteAction in docs/247 §3): HcBoatBegin or HcBoatEnd not reached, or boatreplanlog off"
-        }
-      ],
       "minCounters": 912
     },
     {
@@ -189,22 +157,6 @@
       ],
       "timeoutMin": 22,
       "pinReason": "g2pair1108 pair (asi + fixes + agent, builds.json): master d1066f14, ts3native 0.36.190, counters version field 912; repinned 2026-11-08 from hitchfix1 (kHitchCauseHooks is false in this package: boatreplan/owreset/alarmtime cause lines will not be written; a10foreign_ native counters still are)",
-      "earlyGates": [
-        {
-          "afterSec": 120,
-          "counter": "fixes:alarmtime_timed",
-          "op": ">",
-          "value": 0,
-          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
-        },
-        {
-          "afterSec": 420,
-          "counter": "fixes:boatreplan_lines",
-          "op": ">",
-          "value": 0,
-          "why": "no boatreplan line on IP (run with 552 runs from GetInBoatRouteAction in docs/247 §3): HcBoatBegin or HcBoatEnd not reached, or boatreplanlog off"
-        }
-      ],
       "minCounters": 912
     },
     {
@@ -256,22 +208,6 @@
       ],
       "timeoutMin": 22,
       "pinReason": "g2pair1108 pair (asi + fixes + agent, builds.json): master d1066f14, ts3native 0.36.190, counters version field 912; repinned 2026-11-08 from hitchfix1 (kHitchCauseHooks is false in this package: boatreplan/owreset/alarmtime cause lines will not be written; a10foreign_ native counters still are)",
-      "earlyGates": [
-        {
-          "afterSec": 120,
-          "counter": "fixes:alarmtime_timed",
-          "op": ">",
-          "value": 0,
-          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
-        },
-        {
-          "afterSec": 420,
-          "counter": "fixes:boatreplan_lines",
-          "op": ">",
-          "value": 0,
-          "why": "no boatreplan line on IP (run with 552 runs from GetInBoatRouteAction in docs/247 §3): HcBoatBegin or HcBoatEnd not reached, or boatreplanlog off"
-        }
-      ],
       "minCounters": 912
     },
     {
@@ -323,22 +259,6 @@
       ],
       "timeoutMin": 22,
       "pinReason": "g2pair1108 pair (asi + fixes + agent, builds.json): master d1066f14, ts3native 0.36.190, counters version field 912; repinned 2026-11-08 from hitchfix1 (kHitchCauseHooks is false in this package: boatreplan/owreset/alarmtime cause lines will not be written; a10foreign_ native counters still are)",
-      "earlyGates": [
-        {
-          "afterSec": 120,
-          "counter": "fixes:alarmtime_timed",
-          "op": ">",
-          "value": 0,
-          "why": "no alarm timed: HcTimerHook not on the path, or alarmtime off"
-        },
-        {
-          "afterSec": 420,
-          "counter": "fixes:boatreplan_lines",
-          "op": ">",
-          "value": 0,
-          "why": "no boatreplan line on IP (run with 552 runs from GetInBoatRouteAction in docs/247 §3): HcBoatBegin or HcBoatEnd not reached, or boatreplanlog off"
-        }
-      ],
       "minCounters": 912
     }
   ]
