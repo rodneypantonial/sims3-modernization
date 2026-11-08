@@ -610,3 +610,76 @@ Provisional rare-path list [verified from the C2 replay note: no captured input 
 newobj.vt either (the old capture ran without NewVt). Redo the list from the fresh captures with `--coverage`.
 
 Merge state: not merged to master (A5b is not on master; a hold was set: "branch fix: main checkout must be master before next job").
+
+### C3 + LDSFLDA (2026-11-08, branch `feature/monojit-c3` from `feature/monojit-c-int` 71ddfeb8) [measured, host; gates partly run]
+
+Host only (`native/monohost/monohost-jit.cpp`), two switches, both default off; no game key yet. Port to game with the next B5-style port.
+
+**C3, `MONOHOST_JITFASTCOPY=1`: Array.FastCopy inline.** EA's icall `ves_icall_System_Array_FastCopy(source, source_idx, dest, dest_idx, length)`
+is 0xE7A070 (icall table slot 0x10B58CC, between CreateInstanceImpl 0x10B58C8 and GetGenericValueImpl 0x10B58D0) [verified: disassembly of
+`game-copy/bin/TS3W.exe`]. It never raises and does not allocate on the memmove path; it returns false (eax 0) when the ranks (klass+0x10)
+differ, when either bounds (+4) is non-NULL, or when `dest_idx + length > dest.max_length` / `source_idx + length > source.max_length`
+(unsigned 32-bit compares, dest first). Element classes (klass+8): source element = `mono_defaults.object_class` ([0x1220E44]) with a
+value-type dest element = unboxing loop (0xE7A0E7, 0xEA3820 per element); different classes = the castable / is_assignable path (0xE7A1A8,
+0xE6B570, 0xEA3820). Equal (or castable) classes then: dest element flags +0x14 bit 3 (value type) with bit 23 (0x800000, has references)
+= `0xEA15F0(dest, dest_idx, src_addr, length)`; value type without references = `memmove(dest + 0x10 + size * dest_idx, source + 0x10 +
+size * source_idx, size * length)` (import [0xF95684] = 0xD44634), size = `mono_array_element_size(source klass)` 0xE6B690 = klass+0x5C;
+reference arrays = `0xC0FD60(dest, dest_addr, length)` then memmove of 4 * length. Result true (eax 1) on every copy path.
+- Ours (`JitFastCopy`, `EmitPureIcall` kind 4, site test in `JitPureIcall`, name "FastCopy"): only EA's memmove path runs inline: same rank,
+  both bounds NULL, the two bound checks, the same element class pointer, value type, no references; plus our own exits for a null array, a
+  negative index or length (managed Array.Copy throws before the call). Any other input returns 0 with nothing changed and the site exits, so
+  EA's call runs as before (with its own path and result). The destination range goes to `JitSatbStore` first while a Satb span is on (a
+  span logs every overwritten heap word, as the stfld templates do). Result slot: low dword 1, high dword `[esi+4]` (as GetLength). Install
+  check: FNV-1a of EA's 641 bytes 0xE7A070..0xE7A2F0 = 0x555A37B8 and the table slot = 0xE7A070; a mismatch logs
+  `jit: FastCopy: EA's Array.FastCopy bytes differ` and keeps the call. Log lines: `jit: switches FastCopy=<0|1> Ldsflda=<0|1>` (read-back),
+  `jit fastcopy: sites, inline copies, exits to EA's call`.
+- Count run (corpus cases 230+, CallExit=1 VtOps=1 NewVt=1 lazy on, `MONOHOST_JIT=on MONOHOST_JITCOUNT=1`, off vs on): the 5-arg
+  Array.Copy's FastCopy call (w80) 30173 `no lazy body` bails and 30389 call exits -> 0 bails and 3667 call exits (inline copies 6095, exits
+  to EA 3451: the reference, unboxing, castable and error inputs of the corpus). The 3-arg Copy's call to the 5-arg Copy (w44, 25503 lazy +
+  1367 normal `no lazy body`) stays: the 5-arg Copy has 2 clauses (jitedge `clauses 2`, its try/catch) and a method with clauses gets no
+  lazy body (`lazyOk` needs `!rm[0x41]`) [verified: count log, code]. So C3 removes the FastCopy exit only; the plan's "5-arg Copy then gets
+  its own lazy body" needs lazy bodies with clauses, a separate piece.
+
+**LDSFLDA, `MONOHOST_JITLDSFLDA=1`.** EA's handler 0xE56D20 [verified: disassembly]: field = items[ip[1]], vtable = `mono_class_vtable(domain,
+field->parent)` (0xEA2AD0, every execution); `[vt+0x18] & 2` clear = `mono_runtime_class_init(vt)` (0xEA3370) with the frame ip saved
+first; then the domain's special-static hash (domain+0x88, 0xE45F00): a thread / context static pushes the per-thread address (0xEBAB30);
+else it pushes `[vt+0xC] + field->offset (+8)`; 2 words. Our template K_LDSFLDA (round 10 C2, PR #213) already does exactly this (class-init
+exit before any change, `[vt+0xC]` read every time, the vtable a compile-time constant, special statics compile as an exit), but its row has
+width 0 and the static-kind block turns width 0 into K_EXIT, so every ldsflda was an exit in host and game [verified: code; host count
+below]. The switch gives K_LDSFLDA width 5 (an address, any field type). Same dead row in `native/ts3native/monojit.cpp` (line 218).
+- Count run (as above): ldsflda exits in the corpus methods JitKLS.Read 54 -> 2, Write 72 -> 2 (the 2 are class-init exits: the compiled run
+  meets a holder class whose cctor has not run), Own 420 -> 0; `SimClock.get_CurrentTicks` 74 ldsflda exits in 71 calls -> none. This
+  answers the C2b watch: get_CurrentTicks' exit was the width-0 row, not a special static or class init. With the port,
+  `SimClock.get_CurrentTicks` can go back into the game list (jit-hot.csv row 173 verdict, kept out by C-int).
+
+**Corpus** (`tools/jit-corpus.ts`, block `KC3` after NEWVT, 9 cases appended last, indices 230-238; `C3_LIST` = `JitKC3.*`, `JitKLS.*`;
+JitCorpus.cs regenerated; monohost reports 260 cases): Array.Copy of int / byte / float / double / long / enum / 7- and 12-byte struct
+arrays (memmove path), overlapping copies in one array (forward, backward, same place), lengths 0-16, the 3-arg overload; string[],
+struct-with-references, int to long, enum to int, rank 2, object[] to int[] (unboxing), int[] to object[] (boxing) (EA's other paths: the
+site exits); bounds, negative index / length, null source / dest, string[] to int[], rank mismatch, null unboxing, empty copies at the
+ends. Static struct fields read, written, called and passed by ref, struct statics with a reference field, statics of the compiled class;
+four holder classes per case with a static ctor: run r of a case touches holder min(r, 3) first, so the compiled run meets a class that is
+not initialised yet. Fixture notes: a `[ThreadStatic]` field faults EA's interpreter in monohost (0xE56FB8 -> 0xEBAB30 reads a missing
+per-thread table; interpreted arm faulted, corpus stopped), so the corpus has no thread static; a rank-2 array made inside the verified
+method gave one verify MISMATCH in both arms (its bounds pointer, fresh-object pairing), so `Others` takes them from the case body.
+
+**Gates** (bundle rule: all new switches on vs off; CallExit=1 VtOps=1 NewVt=1 INLINE=2 WIDE=1, `MONOHOST_JIT=verify`):
+
+| FastCopy + Ldsflda | lazy | result |
+|---|---|---|
+| on | on | 260 cases, 0 differ, 0 unstable, per-call ok 61126, MISMATCH 0 |
+| off | on | 260 cases, 0 differ, 0 unstable, per-call ok 61126, MISMATCH 0 |
+| on | off | not run (stopped: a `bp-jit-batch` game job started 08:49 UTC) |
+| off | off | not run |
+
+Replay `probe-out/jit-replay-all.txt --mode verify --lazy`, all on: not run (same stop). Census: dropped (Rodney 2026-11-08: no per-piece
+gain measuring). `tools/selftest-all.ts`: 212 PASS, 0 FAIL, 5 SKIP. ts3native not touched.
+
+**Left** (no monohost while a jit-batch or timing job runs): corpus lazy off, on and off; replay all on (known flake: host rebuild fault,
+rerun once). Then the game port, with the next B5-style port:
+- `[MonoJit] Ldsflda`: the one-line width change in the static-kind block of `monojit.cpp`; then `SimClock.get_CurrentTicks` back into
+  `LAZY_ROWS` / `monojit-list.h`.
+- `[MonoJit] FastCopy`: in game, Satb wraps the icall slot 0x10B58CC with `SatbRtFastCopy` (`native/ts3native/satb.cpp`: sim side logs the
+  dest range, worker side patches the copy from the log), so the install check must accept the wrapper in the slot and the inline copy must
+  log the dest range through the game's sim-side Satb log, as the host's `JitSatbStore` does [inferred: the game's compiled code does not run
+  on the Satb worker during a span, as the host's JitEnter rule says; check before porting].
