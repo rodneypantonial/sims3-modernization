@@ -25,6 +25,22 @@ namespace Ts3Agent
 
         public sealed class Stats { public double MaxStepM, MaxIdleSimMin, FirstSeenS = -1, SnapDoneS = -1; }
 
+        // focus_watch distinct (docs/222 §11): the ring of recent direct-pick tags, newest last, no repeats, at most cap
+        public static void RingAdd(List<ulong> ring, ulong id, int cap)
+        {
+            if (id == 0) return;
+            ring.Remove(id);
+            ring.Add(id);
+            while (ring.Count > cap) ring.RemoveAt(0);
+        }
+        // newest id not judged yet that the caller can watch (alive, outside the household), 0 = none
+        public static ulong PickNewest(List<ulong> ring, Dictionary<ulong, bool> judged, Predicate<ulong> watchable)
+        {
+            for (int i = ring.Count - 1; i >= 0; i--)
+                if (!judged.ContainsKey(ring[i]) && watchable(ring[i])) return ring[i];
+            return 0;
+        }
+
         // null = nothing a player would notice; else the reason (the caller throws it). Rules run only from the first on-screen sample.
         public static string Judge(List<Sample> s, Limits l, Stats st)
         {
