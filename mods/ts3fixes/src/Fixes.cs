@@ -440,8 +440,8 @@ namespace Ts3Fixes
                 case "routesrc": return Instantiator.kRouteSources;
                 case "watchdoglockskip": return false;  // docs/247 §12.4, docs/250 §7.4: runtime only, default off
                 // docs/250 §7.1 A1: ON for this release (Rodney 2026-11-09), branch feature/watchdog-route-offthread; stays ON only if queue
-                // wdasync-verify passes (shadow 0 mismatches, stuck repro caught, IP ABBA no regression); else set false before the freeze
-                case "watchdogasync": return true;
+                // wdasync-verify passes (shadow 0 mismatches, stuck repro caught, IP ABBA no regression); else kWatchdogAsync False before the freeze
+                case "watchdogasync": return Instantiator.kWatchdogAsync;
                 case "watchdogasyncshadow": return false;  // correctness arm only: re-runs each A1 check sync and counts mismatches
                 case "alarmtime": case "boatreplanlog": case "owresettime": return false; // docs/247 §9: logging, hooks only with kHitchCauseHooks
                 case "legreplanskip": return Instantiator.kLegReplanSkip;
