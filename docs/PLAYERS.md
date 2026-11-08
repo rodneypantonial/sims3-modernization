@@ -41,6 +41,8 @@ Less stutter, mostly by skipping work nobody can see:
 - **Cheaper Sims you can't see.** Sims the camera cannot see update their body pose every few frames (with the skipped time added in), walking Sims re-check only the objects that actually walk, and our speed-ups share one "can the player see it?" answer per object per frame. Sims you can see move exactly as before.
 - **Sims wait less for background route plans.** While a route is planned in the background, the common questions (can I step here, is this spot free, what surface is under this foot, can I idle here, who is in the way) are answered from a read-only copy, and removing objects no longer waits for the plan. In the tests this cut the time the game stands still waiting for route plans by about a third.
 - **More free address space.** Threads the game starts itself reserve 512 KB of stack instead of 1 MB, which gave back about 45 MB in old-save runs.
+- **Less memory held by old outfit textures (`[CasTrim] Mode=3`).** Right after each save, outfit textures the game's own save left out are let go, never ones your household or selected Sim needs. Your saves do not change.
+- **Crash detector for saves and travel (`[CasTrim] Detect=1`).** Checks the game's outfit list at each save and only writes to `ts3native.log`. If the game crashes during a save or while travelling, please send `ts3native.log`.
 
 Everything else in `ts3native.ini` is **off**: experiments still being tested. Leave them off unless you want to help test, and keep backups.
 
