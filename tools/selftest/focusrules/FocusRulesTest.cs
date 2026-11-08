@@ -25,6 +25,9 @@ static class FocusRulesTest
         Check("bad pick not cancelled", "fail a live Test", S(0, bad: 1), S(3.2, bad: 2));
         // bp-gu2-arrive-off 2026-11-08: no direct pick tagged (autunseen off) = the game's own queue, not judged; tagged = judged
         if (FocusRules.SnapQueue(1, 0) != 0 || FocusRules.SnapQueue(2, 3) != 2) { sFails++; Console.WriteLine("FAIL SnapQueue gate"); }
+        // bp-gu2-arrive-on 2026-11-08: only spawn_sims crowd Sims count as arrivals, passers-by do not
+        Dictionary<ulong, bool> crowd = new Dictionary<ulong, bool> { { 42, true } };
+        if (!FocusRules.CrowdArrival(42, crowd) || FocusRules.CrowdArrival(7, crowd) || FocusRules.CrowdArrival(0, crowd)) { sFails++; Console.WriteLine("FAIL CrowdArrival"); }
         FocusRules.Sample bn = S(3.2, bad: 1); bn.BadNames = "Sit";
         Check("bad pick named", "fail a live Test (Sit)", S(0), bn);
         Check("pop on screen", "pop", S(0), S(1), S(2, 30), S(4, 30));
