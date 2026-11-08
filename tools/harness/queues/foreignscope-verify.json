@@ -1,0 +1,87 @@
+{
+ "note": "foreignscope-verify: docs/197 §7 KdExemptSeen scope of A10 foreign jobs. correctness-1109 IP on arms: all 53/52 A10 foreign long jobs were scope seen-npc because ts3fixes sent op 13 for UfWhy kHeld (boat driver parented to its Vehicle; boatreplan lines: uf=7 class unseen 206/208 and 224/226), so KdA10ForeignMs=1000 never cut one. Fix (bugfix/foreign-job-scope): kHeld held only by an NPC-only vehicle sends op 11 (unseen). Park the pair first: copy bld7 ts3native.asi / ts3fixes.package to game-copy/*.foreignscope-1109 (sha256 in builds.json). One correctness job, no timing.",
+ "stopQueueOnFail": false,
+ "jobs": [
+  {
+   "id": "ip-foreignscope-natural",
+   "note": "Correctness, IP natural play 10 min, pair foreignscope-1109 (ts3native 0.36.222 + ts3fixes from bugfix/foreign-job-scope). Copy of correctness-1109 ip-foreign-natural-on-1 (ForeignKinds=4 Mode=1 KdA10ForeignMs=1000). Pass: A10 foreign long jobs of NPC-only boat riders now log scope unseen (logRequire), no household-or-seen or unknown scope cut (logForbid on the kind-deadline summary), no watchdog. Then read: grep \"A10 foreign START\" lines by scope (gangway / boat stacks should be unseen, the rest seen-npc or household-or-seen) and node tools/harness/kd-arm-cuts.ts <ts3native.log>.",
+   "asi": "game-copy/ts3native.asi.foreignscope-1109",
+   "save": "Baseline-IP",
+   "fixesPackage": "game-copy/ts3fixes.package.foreignscope-1109",
+   "ini": {
+    "SlotEnabledRO.Enabled": 1,
+    "SlotEnabledRO.Mode": 1,
+    "SlotEnabledRO.Shadow": 0,
+    "UnseenThrottle.Enabled": 1,
+    "UnseenThrottle.List": 1,
+    "RouteAsync.FallbackAsync": 1,
+    "RouteAsync.M1Retry": 1,
+    "RouteAsync.SyncCapMs": 1000,
+    "RouteAsync.FbJobCapMs": 300,
+    "RouteAsync.LogFallbackMs": 20,
+    "RouteAsync.LogFallbackStack": 16,
+    "RouteAsync.TailUnlock": 1,
+    "RouteAsync.ReplanDedupe": 1,
+    "RouteAsync.H2": 1,
+    "RouteEarlyOut.Enabled": 1,
+    "RouteEarlyOut.Mode": 2,
+    "RouteEarlyOut.Act": 1,
+    "RouteEarlyOut.LogMs": 200,
+    "HitchAttr.Enabled": 1,
+    "HitchAttr.Holders": 1,
+    "RouteJobPhases.Enabled": 1,
+    "RouteJobPhases.SyncPlans": 1,
+    "RouteJobPhases.SyncLinesPerMin": 200,
+    "WaterJps.Enabled": 1,
+    "RouteAsync.ForeignKinds": 4,
+    "RouteAsync.ForeignKindsMode": 1,
+    "RouteAsync.KdA10ForeignMs": 1000,
+    "MonoThread.Enabled": 0,
+    "MonoThread.Mode": 0,
+    "MonoThread.GcLock": 0,
+    "MonoThread.FrameTls": 0,
+    "RouteSnap.Count": 0,
+    "RouteSnap.Enabled": 0,
+    "RouteSnap.AuditEvery": 20,
+    "AutShadow.Enabled": 0,
+    "AutShadow.Mode": 0,
+    "AutShadow.Sample": 4,
+    "AutShadow.ColdIc": 0,
+    "AutShadow.CutLean": 0,
+    "AutShadow.TierMs": 0,
+    "AutShadow.RowHot": 0,
+    "AutShadow.RunSkip": 0,
+    "AutShadow.KeepPartial": 0,
+    "AutShadow.Satb": 0,
+    "AutShadow.Unseen": 0,
+    "MonoThread.LazyGate": 0,
+    "MonoThread.LazyEarly": 0,
+    "AutShadow.TierReqLots": 0
+   },
+   "run": {
+    "profile": {
+     "seed": 12345,
+     "minutes": 10,
+     "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread,alarmtime,boatreplanlog,owresettime",
+     "fixesReport": "alarmtime_,boatreplan_,owreset_,hitchcause_,a10foreign_",
+     "noSamplers": true
+    }
+   },
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "timeoutMin": 22,
+   "pinReason": "pair foreignscope-1109 (builds.json): ts3fixes boat-rider scope fix on master dd0f2c79 base; correctness only, no timing claim",
+   "noiseCheck": false,
+   "nativeRequire": "kdScopeN>=1,watchdogs<=0",
+   "logRequire": {
+    "ts3native 0\\.36\\.222": 1,
+    "A10 foreign START.*scope unseen": 1
+   },
+   "logForbid": {
+    "cuts by scope unknown [1-9]": 0,
+    "cuts by scope unknown \\d+ seen [1-9]": 0
+   }
+  }
+ ]
+}
