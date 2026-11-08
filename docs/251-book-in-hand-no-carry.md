@@ -79,3 +79,35 @@ machine is valid. That names what interrupts the Exit clip.
 Repro: `book-hand-check` agent action: Sim reads a book from the inventory standing (`bookcarry read`), then `bookcarry stop`
 followed at once by a Sim reset (or `StopAllAnimation`) before event 100, then queue a put-down; switch off = this NRE,
 switch on = book in the inventory, no script error. Add to `repros.json`.
+
+## 7. Built (2026-11-08, branch `bugfix/bookhand-ea-book-in-hand`, NOT RUN)
+
+`bookhand` (ts3fixes `kBookHand`, default off) and `bookhanddiag` (`kBookHandDiag`, default off), `mods/ts3fixes/src/BookHand.cs`,
+decisions in `BookHandCore.cs` (self-check `tools/selftest/bookhand`). Counters `fixes-876` `bookhand_seen` (stuck books seen at an
+EA put-down that would throw, also with the switch off) and `fixes-877` `bookhand_fixed` (of those, moved out of the hand).
+
+- **Guard.** Two prefix hooks (stubbed swaps, docs/242 rows in `swap-stack-audit.csv`): `CarrySystem.PutDown(Sim, SurfaceType, bool)`
+  and `InteractionQueue.PutDownCarriedObjects`. Each acts only where EA would throw on a stuck book (book in the right hand, `Parent ==`
+  the Sim, `CarryStateMachine == null`): `PutDown` when the Sim has a current lot (with none EA returns at once; otherwise every branch,
+  surface or floor, reads the null machine [verified, `CarrySystem.cs` PutDownOnSurface, PutDownOnSpot]); `PutDownCarriedObjects` past its own
+  early returns (next queued interaction of another group, no carrying posture) [verified, `InteractionQueue.cs:738-870`]. Switch on, it
+  calls EA's `Book.PutBookInInventoryHandler(null, null)` first, then EA's method runs on an empty hand.
+- **Why it is vanilla-equal (applies to household Sims too).** `StopUsingBook` already chose this outcome for this book: it registered that
+  same handler for event 100 and dropped the carry machine. The guard runs only in a state where EA's next step is an exception, and its
+  result is the one EA's own handler gives (inventory add, unparent, bind pose reset). No cap, skip, teleport, delay or fake; a later
+  event 100 finds `Parent == null` and does nothing. Other objects in that state stay with EA. One visible difference: in `PutDown`, EA
+  would first route the Sim to a surface and then throw; with the guard the Sim does not walk there.
+- **Logging.** `BookCarryHook.StopHook` (the existing `Book.StopUsingBook` swap) takes, before EA's method, the read, its
+  `CancelledReason`, the Sim's `ExitReason` and the first other queued interaction (the likely canceller); when the call leaves a stuck
+  book and `bookhand` or `bookhanddiag` is on, a task checks 10 s (real time) later and logs one `bookhand: still in hand 10 s after
+  StopUsingBook:` line (Sim, household yes/no, current interaction, posture, the stop context). Each guard action logs a `bookhand:` line.
+  Cap 50 lines per session. Cost: one context string per read end while a switch is on, one task only for a stuck book.
+- **Repro** `book-hand-check` (on) / `book-hand-check-off` (off), agent check `Fixes.BookHandCheck`, Tiara Angelista on Baseline-BP:
+  three tries, each EA's ReadBook from the inventory until the book is in hand, then (1) cancel + Go Here far away, (2) cancel + a season
+  and weather switch (`test_env`, as 5 s before the original error), (3) stress, labelled: cancel with `AnimationUtil.StopAllAnimation`
+  one tick into `StopUsingBook`. A probe 15 s later records whether the book is stuck. Off records which try (if any) gets there; on
+  throws when a probe finds a stuck book or `bookhand_fixed < bookhand_seen`, and says N/A when the state never occurs.
+- **Queue** `tools/harness/queues/book-hand.json`: `bp-book-hand-repro-off` then `bp-book-hand-repro` (8 min each, pair `bookhand1108` =
+  ts3native.asi.castrimdiag1108 0.36.194 + ts3fixes.package.bookhand1108); the on job has `scriptErrorsMax` 0.
+- **Open.** The natural trigger is still unknown; the off job's tally and the diag line name it. Default stays off until the on job
+  passes with the state reproduced.
