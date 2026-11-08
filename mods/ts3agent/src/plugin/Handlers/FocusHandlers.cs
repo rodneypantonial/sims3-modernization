@@ -190,7 +190,10 @@ namespace Ts3Agent
             if (screen && a.Has("lot"))
             {
                 Lot want = FindLotByName(a.Str("lot"));
-                if (camLot != want) { sFocusDone = true; sFocus = null; throw new McpException("focus_watch: camera on " + (camLot != null ? camLot.Name : "no lot") + ", not " + want.Name); }
+                // houseboat: GetLotAtPoint under the boat is its port (ip-gu2-arrive-off 11-08: Picturesque Port), so judge the distance
+                bool on = FocusRules.CameraOnLot(camLot == want, want.IsHouseboatLot(), (CameraController.GetTarget() - LotViewPoint(want)).Length());
+                if (on) camLot = want;
+                if (!on) { sFocusDone = true; sFocus = null; throw new McpException("focus_watch: camera on " + (camLot != null ? camLot.Name : "no lot") + ", not " + want.Name); }
             }
             Dictionary<ulong, bool> onLot = new Dictionary<ulong, bool>();
             if (camLot != null) foreach (Sim s in camLot.GetSims()) onLot[s.ObjectId.Value] = true;

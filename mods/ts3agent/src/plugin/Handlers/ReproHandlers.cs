@@ -487,6 +487,16 @@ namespace Ts3Agent
         }
 
         // Lot by name (case-insensitive, exact first, then "contains").
+        // Where the player sees a lot. A houseboat lot's centre is an off-world slot (IP Atlantis 230,2064.5, docs/222 §11.12):
+        // the camera keeps its old target there and Go Here walks off the map; the player sees the boat at its port.
+        static Vector3 LotViewPoint(Lot l)
+        {
+            if (l.IsHouseboatLot())
+                foreach (Sims3.Gameplay.Objects.Island.Houseboat b in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Objects.Island.Houseboat>())
+                    if (b.GetHouseboatLot() == l) return b.Position;
+            return l.GetCenterPosition();
+        }
+
         static Lot FindLotByName(string name)
         {
             if (string.Equals(name, "home", StringComparison.OrdinalIgnoreCase)) return HomeLot();

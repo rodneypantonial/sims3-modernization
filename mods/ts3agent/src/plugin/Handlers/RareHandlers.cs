@@ -956,7 +956,7 @@ namespace Ts3Agent
             if (a.Has("target"))
             {
                 GameObject t = FindTarget(a, "target");
-                return t is Lot ? ((Lot)t).GetCenterPosition() : t.Position;
+                return t is Lot ? LotViewPoint((Lot)t) : t.Position;
             }
             if (a.Has("to")) return RequireRarePoint(me, a.Str("to"));
             if (a.Has("x")) return new Vector3((float)a.Double("x"), (float)a.Double("y", 0), (float)a.Double("z"));
