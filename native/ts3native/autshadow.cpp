@@ -494,11 +494,17 @@ static const AsDesc kAsDesc[] = {
      AS_OF_TRUE, 0},
     {"ScriptCore.World::World_GetHouseboatDisplayToWorldPositionImpl", AO_CUT, AK_INT, 6, 1, 0, AS_AB_POS, 0, 0, 1, {5}, {12},
      AS_OF_TRUE, 0},
+    // P6 (docs/data/tier2-rows35-handoff.md, ledger §462): (Type, Vector3 center, float radius) -> uint, the same cdecl
+    // layout as Query_GetObjectsInRange (0x749770 vs 0x7496E0 differ only in the host slot, +0xC4 count vs +0xC0 array)
+    // [verified]. The answer moves with every object of the type in range (a Sim type moves each tick), so it is AO_CUT:
+    // re-asked through the game's body at every cut, never carried over a cut. Its own bit ([AutShadow] Tier2CountRange,
+    // g_asT2eBits bit 5) and the actor gate (AsWorkerAnswer: household, selected or unknown actors abort, no learn).
+    AS_D("ScriptCore.Queries::Query_CountObjectsInRange", AO_CUT, AK_INT, 5, 4, 0, AS_AB_QUERY),
 };
 static const int AS_NDESC = sizeof(kAsDesc) / sizeof(kAsDesc[0]);
 static const int AS_NT2 = 4;     // the docs/219 rows, just before the docs/126 §8 rows
-static const int AS_NT2IC = 20;  // the docs/126 §8 rows at the end of kAsDesc (the last AS_NT2E also need their bit)
-static const int AS_NT2E = 5;    // the E rows: Tier2IcNew bits 0-3, bit 4 = Tier2HouseboatRow
+static const int AS_NT2IC = 21;  // the docs/126 §8 rows + P6 at the end of kAsDesc (the last AS_NT2E also need their bit)
+static const int AS_NT2E = 6;    // the E rows: Tier2IcNew bits 0-3, bit 4 = Tier2HouseboatRow, bit 5 = Tier2CountRange (P6)
 static bool g_asTier2Rows;       // [AutShadow] Tier2Rows
 static bool g_asTier2IcRows;     // [AutShadow] Tier2IcRows (only with Tier2Rows)
 static DWORD g_asT2eBits;        // per E row, default 0 (all off)
@@ -1302,7 +1308,11 @@ static void AsLearn(DWORD idx, const DWORD* key, int n) {
 
 // worker run bounds (part 2): only inside the sim's quiescent window, so never during a cut; a run that overruns keeps
 // its version held and the next cut writes the other one
-void AsWorkerBegin() { InterlockedExchange(&g_asHeld, g_asPub); InterlockedExchange(&g_asStop, 0); }
+// P6 actor gate: 1 = the request the worker is scoring has a household, selected or unknown actor. ts3fixes sets it per
+// request (AutShadowNative.ActorScope, worker only); every run starts at 1, so a ts3fixes without the call keeps it shut
+static volatile LONG g_asActorHh = 1;
+static LONG g_asActorHhAborts;  // Query_CountObjectsInRange reads refused by the gate (selftest; runs: the abortic line)
+void AsWorkerBegin() { InterlockedExchange(&g_asHeld, g_asPub); InterlockedExchange(&g_asStop, 0); InterlockedExchange(&g_asActorHh, 1); }
 void AsWorkerEnd() { InterlockedExchange(&g_asHeld, -1); }
 
 static int AsRngWorker(DWORD idx, AsRet* r);  // autshadow-run.cpp (docs/125 §2)
@@ -1318,6 +1328,8 @@ static int AsWorkerAnswer(DWORD idx, DWORD* args, AsRet* r) {
     if (g_asStop) { AsAbort(AS_AB_STOP, idx); return fp; }
     if (!d) { AsAbort(g_asNoDesc[idx], idx); return fp; }  // never the body: H12 route ICs would answer for handle 0
     if (d->owner == AO_ABORT) { AsAbort(d->reason, idx); return fp; }
+    // P6: household Sims never get this row's answer (CLAUDE.md household rule): no lookup, no learn, the game scores it
+    if (d == &kAsDesc[AS_NDESC - 1] && g_asActorHh) { InterlockedIncrement(&g_asActorHhAborts); AsAbort(AS_AB_OTHER, idx); return fp; }
     if (d->owner == AO_RNG) return AsRngWorker(idx, r);
     if (d->owner == AO_STUB) {
         if (!g_asEmptyStr) AsAbort(AS_AB_REF, idx); else r->lo = (DWORD)(uintptr_t)g_asEmptyStr;
@@ -3135,9 +3147,10 @@ static bool ApplyAutShadow(const wchar_t* ini) {
     g_asTier2IcRows = g_asTier2Rows && GetPrivateProfileIntW(L"AutShadow", L"Tier2IcRows", 0, ini) != 0;
     Log("autonomy shadow: Tier2IcRows=%d (docs/126 IC rows, needs Tier2Rows)", g_asTier2IcRows ? 1 : 0);
     g_asT2eBits = (GetPrivateProfileIntW(L"AutShadow", L"Tier2IcNew", 0, ini) & 15) |
-                  (GetPrivateProfileIntW(L"AutShadow", L"Tier2HouseboatRow", 0, ini) ? 16u : 0u);
-    Log("autonomy shadow: Tier2IcNew=%lu Tier2HouseboatRow=%d (E rows #7 #15 #16 #21, houseboat; need Tier2IcRows)", g_asT2eBits & 15,
-        (g_asT2eBits >> 4) & 1);
+                  (GetPrivateProfileIntW(L"AutShadow", L"Tier2HouseboatRow", 0, ini) ? 16u : 0u) |
+                  (GetPrivateProfileIntW(L"AutShadow", L"Tier2CountRange", 0, ini) ? 32u : 0u);
+    Log("autonomy shadow: Tier2IcNew=%lu Tier2HouseboatRow=%d Tier2CountRange=%d (E rows #7 #15 #16 #21, houseboat, P6 CountObjectsInRange; need Tier2IcRows)",
+        g_asT2eBits & 15, (g_asT2eBits >> 4) & 1, (g_asT2eBits >> 5) & 1);
     const u8* base = (const u8*)GetModuleHandleW(NULL);
     const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
     const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
