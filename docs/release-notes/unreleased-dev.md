@@ -12,3 +12,7 @@ Release `ts3native.ini` `[CasTrim]`: `Mode=3`, `Detect=1`, `Probe=0`, `Install=0
 - Open: the 11-08 travel-save AV at `0x5E772C` (docs/539 §12, 1 in 4 Mode 3 runs, cause unknown). Release notes ask for `ts3native.log` on any crash during save or travel.
 - CI: the stable-list check in `.github/workflows/build.yml` reads only `Enabled=` keys, so `[CasTrim]` (`Mode=`) needs no entry there; docs/PLAYERS.md lists it anyway.
 - Release check job: `bp-castrim-release-smoke` in `tools/harness/queues/castrim-live.json` (release ini, no CasTrim overrides). Not run yet.
+
+## Small fixes ON by default (Rodney 2026-11-08)
+
+Release `ts3fixes.package`: 13 small localized fixes True (`[Tunable]` default in `Instantiator.cs` and the tuning XML in `tools/setup/build-fixes.ts`, which must match). Evidence: Dalexlol's harness repros and our earlier passing repros (docs/252). Dalexlol's five: `invnotyet` (kInvNotYet), `metricskillmissing` (kMetricSkillMissing), `fireworksfizzle` (kFireworksFizzle), `petpoolorphan` (kPetPoolOrphan), `reltablesapart` (kRelTablesApart). Ours: `jazzparam`, `carnoroute`, `ageupabort`, `rewardgiver`, `buffupdate`, `npcdriverpool`, `uniformbackup`, `ageupkeepoutfits`. Not in: `bookcarry` (pending a run), `bookhand` (pending).
