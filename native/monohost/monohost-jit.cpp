@@ -2126,6 +2126,22 @@ static void JitCountReport() {
         Log("jitedge %d %d %X %ld %ld %d %X %X %d %d %s\n", S.meth, s, S.op, S.n, S.miss, cm, *(const DWORD*)(c + 0x44),
             *(const DWORD*)(c + 0x24), *(const unsigned short*)(c + 0x3A), c[0x41], JitMethodName(c, cn, sizeof(cn)));
     }
+    // B2b census (count mode only): the class each newobj exit site builds. "jitnew <meth> <word> <exits> <vt> <class flags +0x14> <class> <ctor>",
+    // vt = EA's value-type test 0xE52160 (byval type 0x11 and not an enum, or a generic instance of a value-type container)
+    for (int s = 0; s < g_jitSiteN; s++) {
+        const JitSite& S = g_jitSite[s];
+        if (S.meth >= g_jitMethN || S.op != 0xF4) continue;
+        const u8* rm = g_jitMeth[S.meth].rm;
+        const DWORD* items = *(const DWORD* const*)(rm + 0x14);
+        const u8* c = (const u8*)(uintptr_t)items[S.ip[1]];  // the ctor's call info, same shape as a call word's method (JitMethodName)
+        const u8* mm = c ? *(const u8* const*)(c + 8) : NULL;
+        const u8* k = mm ? *(const u8* const*)(mm + 8) : NULL;
+        if (!k) continue;
+        const bool vt = k[0xA6] == 0x11 ? !(k[0x14] & 0x10)
+                      : k[0xA6] == 0x15 && (*(const DWORD*)(*(const u8* const*)(*(const u8* const*)(k + 0xA0) + 4) + 0x14) >> 3 & 1);
+        char cn[128];
+        Log("jitnew %d %d %ld %d %X %s\n", S.meth, (int)(S.ip - *(const unsigned short* const*)rm), S.n, vt, *(const DWORD*)(k + 0x14), JitMethodName(c, cn, sizeof(cn)));
+    }
     // A2 census: "jitbail <caller> <word> <op> <lazy|normal> <guard|direct> <reason>=<n>..." and
     // "jitmat <n> <op> <word> <callee>" (lazy-body exits that wrote frames, by callee and exit position)
     for (int i = 0; i < g_jitLazyStatN; i++) {

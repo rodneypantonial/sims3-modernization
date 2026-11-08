@@ -261,3 +261,36 @@ Parallel without touching the same functions: A1, A4 (after A1), B1, B3, B4 (aft
 `EmitLazyCall` and the lazyOk loop: run them one after the other, or B2 waits for A2/A3. A5 and B5 share the game files:
 sequential. Builds: no builds or CPU-heavy host benches while a timing job runs (probe-out/queue/job-running against
 golive-unseen-gate2*, hitch-foreign, f1-callpath, final-bundle).
+
+### B2b-measure: which class each held-back newobj builds (2026-11-08, branch `feature/monojit-exits-b2b` from 21f4cdba) [measured, host]
+
+Code: `native/monohost/monohost-jit.cpp` `JitCountReport` only, count mode only (zero cost otherwise): one line per newobj
+(0xF4) exit site, `jitnew <meth> <mint word> <exits> <vt> <class flags +0x14> <class>..ctor`. vt = EA's test 0xE52160 (byval type
+0x11 and not an enum, or 0x15 with a value-type container), the same formula as `ldobj`. The ctor / class come from word 1 of the
+op: `items[ip[1]]`, class = `[[item+8]+8]` [verified: handler 0xE56152 reads `items[ip[1]]`, `[+8]`, `[+8]` = class, then
+0xE561F9 tests `[class+0x14] & 8` and calls 0xE52160]. Run = the merged-base recipe (`MONOHOST_JIT=on JITCOUNT=1 JITLAZY=1
+JITINLINE=2 JITWIDE=1 JITVTOPS=1 JITCALLEXIT=1`; log `probe-out/jx/b2b-count-ce1.log`, 596 newobj sites). Census unchanged (40.8 ms/s
+held back in 14 methods, newobj 9.0 in 3). IL offsets are not printed (the site key is the mint word; the IL offset needs the dump
+map). Per instance counts are summed over the generic instances (Enumerator.get_Current has 14 KeyValuePair instances).
+
+| method | mint word | class | value type | exits (run) | held back ms/s |
+|---|---|---|---|---|---|
+| Enumerator.get_Current (Dictionary`2) | 11 | `KeyValuePair`2` | **yes** (flags A1040D, bit 8) | 27436 (14 inst) | **5.5** (0.5 exits per execution; the other newobj words here are exception throws, <= 17 exits each) |
+| List`1.GetEnumerator | 1 | `List`1.Enumerator` | **yes** | 226 (24 inst) | **2.3** (mostly static basis: 1.0 exits per execution, 141 calls in the run) |
+| Slots.GetParentId | 10 | `ObjectGuid` | **yes** | 4 (2 inst) | **1.2** (static basis only: host-only receivers, almost never run) |
+| Members.GetActorsOfType | 9 | `List`1` | no | 5 | 1.27 (static basis; the sampled-method row says 10.2 exits per execution at the call site, not this newobj) |
+| Dictionary`2.set_Item / DoAdd | 73 / 48 / 89 | `Slot` (flags A00405, a reference class here) | no | 5383 / 1634 / 258 | 0.43 each, under the bar |
+| Array.Resize (newarr, not printed) | - | element type of T[] | n/a | - | 4.8 (0.5 exits per execution); only newarr row >= 0.5, `Array.Resize` can also raise (docs/537 §20) |
+
+Read: all 8.0 ms/s of the three named newobj methods build **value types** (KeyValuePair, List.Enumerator, ObjectGuid); the earlier
+[inferred] is now [verified]. 5.5 of it is one site (Dictionary Enumerator.get_Current, KeyValuePair) with real run traffic; the
+2.3 and 1.2 rows come from the static basis (method sampled in game, exits barely run in the host), so only the 5.5 is host-proven.
+Corpus verify (CallExit=1 VtOps=1 lazy on, INLINE=2 WIDE=1): 246 cases, 0 differ, 0 unstable, ok 42987, MISMATCH 0 (identical to the
+merged base); `node tools/selftest-all.ts`: 217 PASS, 0 FAIL.
+
+What a native `newobj.vt` needs [inferred from the 0xE561F9 handler read, not built]:
+1. Size at compile time: `[class+0x54]-4` (same as ldobj); compile as a permanent exit if class flag 4 (layout) is clear or 0xE52160 says not a value type.
+2. Zero-init: EA does not zero the struct in the handler; the ctor writes it (`[rec+0x20]` = vt cursor, `[ebp-0x50]` = cursor). We must `rep stos`/mov-zero the `align8(size)` bytes (KeyValuePair is 8 to 16, Enumerator ~16, ObjectGuid 8) to be exact against reused vt arena bytes only if the ctor leaves fields unset.
+3. Cursor: ctor `this` = the new cursor value, the vt cursor then advances by `align8(size)` and the result slot gets that pointer (the 0xE561AB-0xE561CC tail copies `[rec+0x20]` to the stack slot); that advance sits in the call block, not read yet.
+4. Ctor call goes through the existing lazy `EmitLazyCall` direct path (this = the vt pointer, args from the stack, no class guard); a ctor with no lazy body (e.g. KeyValuePair`2..ctor not compiled) bails, so KeyValuePair/Enumerator/ObjectGuid ctors must be in the compile list first.
+5. Exits stay exact: null-class / init / exception paths exit before any cursor change (as B1), ret.vt of the caller keeps the lazy body (B2 note: only 0.07% of mats), game port repeats the `8 + B_LVL` fix in the same piece.
