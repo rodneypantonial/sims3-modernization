@@ -28,7 +28,7 @@ static const char* const kJitList[] = {
     // the callees the hot rows wait on; Math.Min, Single.IsNaN back with the float compares (docs/537 §8)
     "Math.Min", "Single.IsNaN", "Double.IsNaN", "Enumerator.CurrentSlot", "List`1.get_Capacity", "KeyValuePair`2..ctor", "Dictionary`2.DoHash",
     "ValueType.DefaultEquals", "Enumerator.VerifyState", "Array.Copy", "Array.GetUpperBound", "Dictionary`2.set_Count", "List`1.set_Capacity", "Object.Equals",
-    "Slots.GetParentId", "Vector3..ctor", "ObjectGuid.GetHashCode", "ObjectGuid.Equals",
+    "Slots.GetParentId", "Vector3..ctor", "ObjectGuid..ctor", "ObjectGuid.GetHashCode", "ObjectGuid.Equals",
     "HostTest.JitId", "HostTest.JitOut", "HostTest.JitSum", "HostTest.JitInl", "HostTest.JitLz", "HostTest.LzClamp", "LzBox.Get",
     "HostTest.JitLzChain", "HostTest.LzMid", "HostTest.JitLzVirt", "LzSq.Area", "HostTest.JitLzAlloc", "HostTest.LzAlloc",
 };
@@ -107,6 +107,10 @@ static bool g_jitCallExit, g_jitPureIcalls;
 // docs/537 §20 B1, off by default. MONOHOST_JITVTOPS=1 ([MonoJit] VtOps): stfld.vt, ldelem.any.vt, stelem.any.vt, ldobj (value
 // type) and stobj.vt compile natively (template group 1024)
 static bool g_jitVtOps;
+// docs/537 §20 B2b, off by default. MONOHOST_JITNEWVT=1 ([MonoJit] NewVt, game key not added yet): newobj of a value-type class
+// calls the ctor's lazy body natively (this = the vt cursor, EA's 0xE5620C), see EmitLazyCall
+static bool g_jitNewVt;
+static int g_jitNewVtSites;
 // [MonoJit] Capture=1 (monojit-capture.h): on before any compile, so the compiler emits the lazy-body and inline-site sample calls only then
 static volatile int g_jcOn;
 static void JcLazyStub();
@@ -799,8 +803,28 @@ static void JitMarkCold(int n, const unsigned short* posOp, bool* cold) {
 // (0xED, method in word 4) of a non-virtual method of a reference type (direct) or of a virtual one (class guard on EA's
 // inline cache, v2). A direct target must be transformed (the site bakes in its frame sizes); a guarded site reads them
 // from its JitGuardSite at run time.
+// B2b: the class a newobj (0xF4, ctor in word 1) builds, when it takes EA's value-type branch [verified 0xE56152-0xE56215]:
+// class = ctor->method->klass; not the array-ctor path ([class+0x24] == [0x1220E8C] goes to 0xE56188); valuetype flag 8, then
+// 0xE52160 (VALUETYPE and not an enum, or a GENERICINST of a value-type container). Layout flag 4 is ours (EA does not read the
+// size here: the vtresult after the newobj advances the cursor); a class failing any test stays EA's newobj for good.
+static const u8* JitNewVtClass(const u8* c) {
+    const u8* mm = c ? *(const u8* const*)(c + 8) : NULL;
+    const u8* k = mm ? *(const u8* const*)(mm + 8) : NULL;
+    if (!k || *(const DWORD*)(k + 0x24) == *(const DWORD*)(uintptr_t)0x1220E8C || !(k[0x14] & 8) || !(k[0x14] & 4)) return NULL;
+    const bool vt = k[0xA6] == 0x11 ? !(k[0x14] & 0x10)
+                  : k[0xA6] == 0x15 && (*(const DWORD*)(*(const u8* const*)(*(const u8* const*)(k + 0xA0) + 4) + 0x14) >> 3 & 1);
+    return vt ? k : NULL;
+}
 static bool JitLazySite(const unsigned short* ip, DWORD op, const u8* callerRm, const u8** cOut, bool* guardOut) {
     const DWORD* items = *(const DWORD* const*)(callerRm + 0x14);
+    if (op == 0xF4) {  // B2b newobj of a value type: a direct site of the (instance, value-type this) ctor
+        const u8* c = (const u8*)(uintptr_t)items[ip[1]];
+        if (!g_jitNewVt || !JitNewVtClass(c)) return false;
+        const DWORD fl = *(const DWORD*)(c + 0x44);
+        if ((fl & 0x700) != 0x700 || *(const DWORD*)(c + 0x24)) return false;  // transformed, instance, value-type this; no native body
+        *cOut = c, *guardOut = false;
+        return true;
+    }
     const u8* c = (const u8*)(uintptr_t)items[op == 0xEA ? ip[1] : op == 0xEB ? ip[2] : op == 0xEC ? ip[3] : ip[4]];
     const u8* mm = c ? *(const u8* const*)(c + 8) : NULL;
     if (!c || !mm) return false;
@@ -831,13 +855,15 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
     const u8* c; bool guard;
     if (!JitLazySite(ip, op, callerRm, &c, &guard)) return false;
     const DWORD fl = *(const DWORD*)(c + 0x44);
-    const bool inst = (fl & 0x200) != 0, vtm = (fl & 0x400) != 0, lazy = g_jitLazyPass;
+    // nvt (B2b, newobj of a value type): no receiver slot, this = the caller's vt cursor; EA writes no return-slot word, and its
+    // newobj post (0xE561B0) pushes the cursor at the args' start; the cursor is not advanced (the vtresult that follows does it)
+    const bool inst = (fl & 0x200) != 0, vtm = (fl & 0x400) != 0, lazy = g_jitLazyPass, nvt = op == 0xF4;
     JitLazyCell* cell = NULL;
     JitGuardSite* gs = NULL;
     if (guard) { if (g_jitGuardN >= 4096) return false; gs = &g_jitGuard[g_jitGuardN++]; gs->cls = &(*(const DWORD* const*)(callerRm + 0x14))[ip[1]]; }
     else if (!(cell = JitLazyCellFor(c))) return false;
     const DWORD* items = *(const DWORD* const*)(callerRm + 0x14);
-    const int n = c[0x40], thisOff = -(n + 1) * 8, rsp = inst ? thisOff : -n * 8, ripW = op == 0xEA ? 2 : op == 0xEB ? 3 : op == 0xEC ? 4 : 5;
+    const int n = c[0x40], thisOff = -(n + 1) * 8, rsp = inst && !nvt ? thisOff : -n * 8, ripW = op == 0xEA || nvt ? 2 : op == 0xEB ? 3 : op == 0xEC ? 4 : 5;
     const unsigned short w38 = *(const unsigned short*)(c + 0x38), w3E = *(const unsigned short*)(c + 0x3E);
     const unsigned short w34 = *(const unsigned short*)(c + 0x34), w36 = *(const unsigned short*)(c + 0x36);
     u8* bail[16];
@@ -862,7 +888,9 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
         e.b(0x83); e.b(0x3D); e.d((DWORD)(uintptr_t)&cell->entry); e.b(0); why[nb] = 6, bail[nb++] = e.jcc(0x84);  // no lazy body (yet)
     }
     e.b(0x80); e.b(0x3D); e.d(0x00E5637D); e.b(0x75); why[nb] = 7, bail[nb++] = e.jcc(0x85);                  // MonoPatcher ForceJIT active
-    if (!guard) {
+    if (nvt)
+        VtLoad(e, ECX);  // this = the vt cursor (EA's 0xE5620C: [ebp-0x50] = [rec+0x20] = cursor); no zero fill, the ctor writes it
+    else if (!guard) {
         if (inst && !vtm) {  // EA's remoting check reads this->vtable->klass (null: EA's path faults or throws)
             e.op(0x8B, ECX, ESI, thisOff); e.rr(0x85, ECX, ECX); why[nb] = 0, bail[nb++] = e.jcc(0x84);
             if (op == 0xED) { e.op(0x8B, ECX, ECX, 0); e.rr(0x85, ECX, ECX); why[nb] = 1, bail[nb++] = e.jcc(0x84); }  // this = *ptr
@@ -890,8 +918,10 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
     e.op(0x89, EAX, EDX, 0);                                      // [chunk] = top + size
     if (op == 0xED) e.op(0x89, ECX, ESI, thisOff);                // con.callvirt: the dereferenced receiver in its slot, as EA's handler leaves it
     if (guard) { e.b(0x2B); e.b(0x05); e.d((DWORD)(uintptr_t)&gs->w38); } else { e.b(0x2D); e.d(w38); }  // eax = callee arena base
-    VtLoad(e, EDX);
-    e.op(0x89, EDX, ESI, 0);                                      // [return slot] = vt cursor, as EA's call writes
+    if (!nvt) {
+        VtLoad(e, EDX);
+        e.op(0x89, EDX, ESI, 0);                                  // [return slot] = vt cursor, as EA's call writes
+    }
     if (guard) { e.rr(0x8B, EAX, EDX); e.b(0x03); e.b(0x15); e.d((DWORD)(uintptr_t)&gs->wVt); } else e.op(0x8D, EDX, EAX, w3E + w34);
     e.b(0x50 + EDX);                                              // B_VT = the callee's vt area start
     if (g_jitCountOn) { e.incAbs(&g_jitLazyCalls); if (lazy) e.incAbs(&g_jitLazyChain); if (guard) e.incAbs(&g_jitLazyGuard); }
@@ -904,7 +934,8 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
     e.op(0x8D, EDX, ESI, rsp); e.b(0x50 + EDX);                   // B_RSP
     e.b(0x68); e.d((DWORD)(uintptr_t)(ip + ripW));                // B_RIP
     e.b(0x50 + ECX);                                              // B_THIS
-    e.op(0x8D, EDX, ESI, -n * 8); e.b(0x50 + EDX);                // B_ARGS
+    if (nvt && !n) { e.b(0x6A); e.b(0); }                         // B_ARGS: EA's newobj passes 0 with no params (0xE56277)
+    else { e.op(0x8D, EDX, ESI, -n * 8); e.b(0x50 + EDX); }       // B_ARGS
     e.rr(0x8B, EAX, EBX);                                         // mov ebx, eax
     if (guard) {
         e.rr(0x8B, EAX, ESI); e.b(0x03); e.b(0x35); e.d((DWORD)(uintptr_t)&gs->w3E);   // esi = eax + eval offset
@@ -922,11 +953,21 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
         e.b(0xFF); e.b(0x15); e.d((DWORD)(uintptr_t)&cell->entry);  // call [cell.entry]
     }
     e.opEsp(0x8B, EBX, B_EBX); e.opEsp(0x8B, EDI, B_EDI); e.opEsp(0x8B, ESI, B_RSP);
-    if (c[0x44] != 1) {  // EA's frame return copies the return slot's 8 bytes to the caller's new top
+    if (!nvt && c[0x44] != 1) {  // EA's frame return copies (a newobj takes the post at 0xE54480 instead) the return slot's 8 bytes to the caller's new top
         e.opEsp(0x8B, EAX, B_RSLOT);
         e.op(0x8B, ECX, EAX, 0); e.op(0x89, ECX, ESI, 0); e.op(0x8B, ECX, EAX, 4); e.op(0x89, ECX, ESI, 4); e.addEsi(8);
     }
     e.b(0x83); e.b(0xC4); e.b(B_SIZE);                            // add esp, B_SIZE
+    if (nvt) {  // EA's newobj post 0xE561BE: [args start] = [rec+0x20] (the cursor, unchanged), high dword [rec+0x24] of the caller's
+        // record (not written by this newobj: whatever that slot holds), esi += 8. Caller's record = slot depth (+ own level in a lazy body)
+        VtLoad(e, ECX); e.op(0x89, ECX, ESI, 0);
+        e.op(0x8B, EDX, EBP, 8); e.op(0x8B, EAX, EDX, 0x140);
+        if (lazy) e.opEsp(0x03, EAX, 4 + B_LVL);
+        e.b(0x69); e.b(0xC0); e.d(0x130);                         // imul eax, eax, 0x130
+        e.b(0x8B); e.b(0x84); e.b(0x05); e.d((DWORD)(-0x4C74 + 0x24));  // mov eax, [ebp + eax - 0x4C74 + 0x24]
+        e.op(0x89, EAX, ESI, 4); e.addEsi(8);
+        g_jitNewVtSites++;
+    }
     u8* skip = e.jmp();
     if (g_jitCountOn && g_jitLazyStatN < 4096) {  // A2 census: one counter per bail reason, then the common exit
         JitLazyStat& st = g_jitLazyStat[g_jitLazyStatN++];
@@ -980,6 +1021,10 @@ static void JitPreTransform(u8* rm, void* ctx) {
             if (c && mm && !(*(const DWORD*)(c + 0x44) & 0x100) && ((*(const DWORD*)(c + 0x44) & 0x200) || g_jitLazy) && (w == 0xEB || !(*(const unsigned short*)mm & 0x40)))
                 JitTransformHook(c, ctx);
         }
+        if (w == 0xF4 && g_jitNewVt && g_jitLazy) {  // B2b: a value-type ctor's site bakes in its frame sizes too
+            u8* c = (u8*)(uintptr_t)items[code[i + 1]];
+            if (JitNewVtClass(c) && !(*(const DWORD*)(c + 0x44) & 0x100)) JitTransformHook(c, ctx);
+        }
         i += len;
     }
 }
@@ -1032,7 +1077,7 @@ static void JitCompiled(u8* rm) {
     for (int k = 0; k < n && lazyOk; k++) {
         const JitOpInfo t = posOp[k] < 0x1C1 ? g_opInfo[posOp[k]] : JitOpInfo{K_EXIT, 0, 0};
         const u8* lc; bool lg;
-        if (t.kind == K_EXIT && posOp[k] >= 0xEA && posOp[k] <= 0xED && posReal[k] && JitLazySite(code + posW[k], posOp[k], rm, &lc, &lg)) continue;
+        if (t.kind == K_EXIT && ((posOp[k] >= 0xEA && posOp[k] <= 0xED) || posOp[k] == 0xF4) && posReal[k] && JitLazySite(code + posW[k], posOp[k], rm, &lc, &lg)) continue;
         // CallExit: a hot exit (and ret.vt) writes the frame first and then is EA's, as a cold one: the body stays lazy
         if ((t.kind == K_EXIT && !posCold[k] && !g_jitCallExit) || (t.kind == K_RET && posOp[k] != 0x06 && posOp[k] != 0x07 && !g_jitCallExit)) lazyOk = false;
     }
@@ -1433,7 +1478,7 @@ static void JitCompiled(u8* rm) {
                 if ((op == 0xEA || op == 0xEC) && g_jitPureIcalls && posReal[k])
                     if (const int pk = JitPureIcall(ip, op, rm)) { EmitPureIcall(e, pk, exitRel); break; }
                 if ((op == 0xEA || op == 0xEC || (op == 0xEB && g_jitInline >= 2)) && g_jitInline && posReal[k] && JitTryInline(e, ip, op, rm)) { nat++; continue; }
-                if ((op == 0xEA || op == 0xEB || op == 0xEC || op == 0xED) && g_jitLazy && posReal[k] && EmitLazyCall(e, ip, op, rm)) { nat++; continue; }
+                if ((op == 0xEA || op == 0xEB || op == 0xEC || op == 0xED || (op == 0xF4 && g_jitNewVt)) && g_jitLazy && posReal[k] && EmitLazyCall(e, ip, op, rm)) { nat++; continue; }
                 EmitExit(e, ip, op, t.kind == K_RET);
                 ex++;
                 continue;
@@ -1847,6 +1892,11 @@ static void __cdecl JitLazyMatC(JitRegs* r) {
         *(DWORD*)(rec + 0x128) = 0, *(DWORD*)(rec + 0x12C) = 0, *(DWORD*)(rec + 0x14) = 0;
         u8* inv = *(u8**)rec;
         const u8* rm = (const u8*)(uintptr_t)B[B_RM / 4];
+        if (g_jitNewVt && JitOrigWord((const unsigned short*)(uintptr_t)B[B_CIP / 4]) == 0xF4) {  // B2b newobj.vt: EA's 0xE56174 / 0xE56212 / 0xE56346
+            prev[6] = *(const DWORD*)(*(const u8* const*)(rm + 8) + 8);  // caller record +0x18 = class (the post 0xE561B0 reads it)
+            prev[8] = B[B_THIS / 4];                                   // +0x20 = the new value's address (the cursor)
+            *(DWORD*)(rec + 0x14) = 1;                                 // callee record: newobj pending ([ebp-0x28] = 1)
+        }
         *(DWORD*)(inv + 0) = F(-8), *(DWORD*)(inv + 4) = B[B_RM / 4], *(DWORD*)(inv + 0x14) = B[B_ARGS / 4];
         *(DWORD*)(inv + 8) = B[B_RSLOT / 4], *(DWORD*)(inv + 0xC) = B[B_THIS / 4];
         *(DWORD*)(inv + 0x20) = 0, *(DWORD*)(inv + 0x1C) = 0, *(DWORD*)(inv + 0x24) = 0;
@@ -2100,6 +2150,7 @@ static void JitStats() {
         for (int i = 0; i < g_jitGuardN; i++) ub += g_jitGuard[i].entry && g_jitGuard[i].unbox;
         Log("jit callexit: pure icall sites %ld, guard sites filled with a boxed value-type receiver %d\n", g_jitPure, ub);
     }
+    if (g_jitNewVt) Log("jit newvt: newobj value-type sites %d (normal and lazy bodies)\n", g_jitNewVtSites);
 }
 // B1 exit census (count mode): every exit site that ran, with its method and EA opcode, and calls per compiled method.
 // tools/jit-exit-census.ts reads these lines ("jitcalls" / "jitexit") plus jit-dump.txt.
@@ -2125,6 +2176,22 @@ static void JitCountReport() {
         char cn[128];
         Log("jitedge %d %d %X %ld %ld %d %X %X %d %d %s\n", S.meth, s, S.op, S.n, S.miss, cm, *(const DWORD*)(c + 0x44),
             *(const DWORD*)(c + 0x24), *(const unsigned short*)(c + 0x3A), c[0x41], JitMethodName(c, cn, sizeof(cn)));
+    }
+    // B2b census (count mode only): the class each newobj exit site builds. "jitnew <meth> <word> <exits> <vt> <class flags +0x14> <class> <ctor>",
+    // vt = EA's value-type test 0xE52160 (byval type 0x11 and not an enum, or a generic instance of a value-type container)
+    for (int s = 0; s < g_jitSiteN; s++) {
+        const JitSite& S = g_jitSite[s];
+        if (S.meth >= g_jitMethN || S.op != 0xF4) continue;
+        const u8* rm = g_jitMeth[S.meth].rm;
+        const DWORD* items = *(const DWORD* const*)(rm + 0x14);
+        const u8* c = (const u8*)(uintptr_t)items[S.ip[1]];  // the ctor's call info, same shape as a call word's method (JitMethodName)
+        const u8* mm = c ? *(const u8* const*)(c + 8) : NULL;
+        const u8* k = mm ? *(const u8* const*)(mm + 8) : NULL;
+        if (!k) continue;
+        const bool vt = k[0xA6] == 0x11 ? !(k[0x14] & 0x10)
+                      : k[0xA6] == 0x15 && (*(const DWORD*)(*(const u8* const*)(*(const u8* const*)(k + 0xA0) + 4) + 0x14) >> 3 & 1);
+        char cn[128];
+        Log("jitnew %d %d %ld %d %X %s\n", S.meth, (int)(S.ip - *(const unsigned short* const*)rm), S.n, vt, *(const DWORD*)(k + 0x14), JitMethodName(c, cn, sizeof(cn)));
     }
     // A2 census: "jitbail <caller> <word> <op> <lazy|normal> <guard|direct> <reason>=<n>..." and
     // "jitmat <n> <op> <word> <callee>" (lazy-body exits that wrote frames, by callee and exit position)
@@ -2481,6 +2548,7 @@ static bool InstallJit() {
         g_jitCallExit = GetEnvironmentVariableA("MONOHOST_JITCALLEXIT", x, sizeof(x)) && x[0] == '1';
         g_jitPureIcalls = g_jitCallExit && JitPureIcallsOk();
         if ((g_jitVtOps = GetEnvironmentVariableA("MONOHOST_JITVTOPS", x, sizeof(x)) && x[0] == '1')) c2 |= 1024;
+        g_jitNewVt = GetEnvironmentVariableA("MONOHOST_JITNEWVT", x, sizeof(x)) && x[0] == '1';
         if (g_jitCallExit && !g_jitPureIcalls) Log("jit: CallExit: the Array icall bytes differ, pure icalls stay EA calls\n");
         for (auto& t : kJitTmpl) {
             const unsigned g = t.kind >= K_FARITH ? 512 : t.kind == K_LDFLDA || !strcmp(t.name, "ldfld.r4") || !strcmp(t.name, "ldfld.r8") || !strcmp(t.name, "stfld.r4") || !strcmp(t.name, "stfld.r8") ? 1
