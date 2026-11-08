@@ -340,6 +340,8 @@ namespace Ts3Fixes
             // B13: requests (any mode) and the ledger scope (autledger) both enter here; it passes through while both are off
             if (!Hook(failed, typeof(AutonomyT), "ScoreInteractionsForMetaAutonomy", null, typeof(AutMetaHook), "MetaHook", "MetaOrig"))
                 AppliedLog().Add("AutShadow: B13 hook (Autonomy.ScoreInteractionsForMetaAutonomy) not patched: no requests, no ledger scopes");
+            // tier-2 L0 local-phase probe (AutLocalProbe.cs, switch autt2l0): B7, passes through while the switch is off
+            Hook(failed, typeof(AutonomyT), "ScoreInteractionsOnObjects", new Type[] { typeof(CommodityKind), typeof(bool) }, typeof(AutLocalHook), "B7Hook", "B7Orig");
             if (failed.Count > 0)
                 AppliedLog().Add("AutShadow: not patched: " + string.Join(", ", failed.ToArray()) + (sHooksOk ? "" : "; Modes 1/2 off, Mode 0 (count only) still runs"));
             AppDomain.CurrentDomain.SetData("ts3fixes.autshadow.reasons", sReasons);
@@ -1600,6 +1602,7 @@ namespace Ts3Fixes
             public int MetaHook(CommodityKind c)
             {
                 AutonomyT a = (AutonomyT)(object)this;
+                L0Close(a);  // tier-2 L0: B9 is over when B13 starts (AutLocalProbe.cs)
                 bool mine = false;
                 if (!sSessionOff && ShortcutOn("autshadow"))
                 {
@@ -1633,6 +1636,7 @@ namespace Ts3Fixes
         {
             public float ScoreHook(InteractionObjectPair iop)
             {
+                if (sL0Aut != null && (object)this == (object)sL0Aut) sL0Pairs++;  // tier-2 L0 pair count (AutLocalProbe.cs)
                 LiveSearch L = LiveOf(this);  // docs/124 §17: a go-live search's live scores (drift, dry compare)
                 if (L != null)
                 {
