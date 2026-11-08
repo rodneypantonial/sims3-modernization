@@ -914,7 +914,114 @@ export const ACCESSORS: [string, string, number, string][] = [
   ['Household.EveryHumanSimDescription', 'EveryHumanCase', 2, 'Household.EveryHumanSimDescription'],
 ];
 const ACCESSOR_CASES: Case[] = ACCESSORS.map(([name, fn, n]) => ({ name: `Acc ${name}`, body: `for (int i = 0; i < ${n}; i++) ${T(`JitAcc.${fn}(i)`)}` }));
-export const cases = (): Case[] => [...kernelCases(), ...STMT_CASES, ...bclCases(), ...CLAUSE_CASES, ...LAZY_CASES, ...ACCESSOR_CASES, ...EXIT_CASES];
+// ---- docs/537 §20 B3: the value-type field, element and object ops of B1 (MONOHOST_JITVTOPS=1): stfld.vt, ldelem.any.vt,
+// stelem.any.vt, ldobj and stobj.vt over 1-, 7-, 12-, 20-byte structs and one holding references; null and bounds exits; generic
+// T[] and ref T with T a struct, int, string or enum (only the struct forms compile, the rest stay EA's); List / Dictionary with
+// struct keys and values. One block (A1 appends its own next to it).
+const KB1 = `
+    public struct JitB1 { public byte V; }
+    public struct JitBOdd { public int A; public short B; public byte C; }
+    public struct JitBRef { public string S; public int N; public object O; }
+    public class JitKB
+    {
+        public JitTPt P; public JitB1 B; public JitBOdd D; public JitBRef R; public JitTBig G;
+        static int H(int s, JitTPt p) { return s * 31 + p.Sum(); }
+        static int H(int s, JitBOdd d) { return ((s * 31 + d.A) * 31 + d.B) * 31 + d.C; }
+        static int H(int s, JitBRef r) { return ((s * 31 + r.N) * 31 + (r.S == null ? 1 : r.S.Length)) * 31 + (r.O == null ? 3 : 5); }
+        public static int StFld(JitKB o, int n)
+        {
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                JitTPt p = new JitTPt(i, -i, 3); o.P = p;
+                JitB1 b; b.V = (byte)(i * 7); o.B = b;
+                JitBOdd d; d.A = i; d.B = (short)(-i * 3); d.C = (byte)(i + 200); o.D = d;
+                JitBRef r; r.S = (i & 1) == 0 ? "ab" : null; r.N = i; r.O = (i & 2) == 0 ? (object)o : null; o.R = r;
+                JitTBig g; g.A = i; g.B = 1; g.C = 2; g.D = 3; g.E = -i; o.G = g;
+                s = H(s, o.P) + o.B.V; s = H(s, o.D); s = H(s, o.R) + o.G.Sum();
+            }
+            return s;
+        }
+        public static int StFldNull(JitKB o, int k) { JitBOdd d; d.A = k; d.B = 1; d.C = 2; o.D = d; return k; }
+        public static int Elem(int n)
+        {
+            JitTPt[] a = new JitTPt[5]; JitB1[] b = new JitB1[3]; JitBOdd[] d = new JitBOdd[4]; JitBRef[] r = new JitBRef[2]; JitTBig[] g = new JitTBig[2];
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                JitTPt p = new JitTPt(i, i + 1, -i); a[i % 5] = p; JitTPt q = a[(i * 3) % 5]; s = H(s, q);
+                JitB1 x; x.V = (byte)i; b[i % 3] = x; x = b[(i + 1) % 3]; s += x.V;
+                JitBOdd y; y.A = -i; y.B = (short)i; y.C = (byte)(i * 5); d[i & 3] = y; y = d[(i + 2) & 3]; s = H(s, y);
+                JitBRef z; z.S = i % 3 == 0 ? null : "xyz"; z.N = i; z.O = a; r[i & 1] = z; z = r[(i + 1) & 1]; s = H(s, z);
+                JitTBig w; w.A = i; w.B = i; w.C = i; w.D = i; w.E = 1; g[i & 1] = w; w = g[0]; s += w.Sum();
+                a[0] = a[4]; d[1] = d[3];
+            }
+            return s;
+        }
+        public static int ElemLd(JitTPt[] a, int k) { JitTPt p = a[k]; return p.X; }
+        public static int ElemSt(JitBOdd[] a, int k) { JitBOdd d; d.A = k; d.B = 2; d.C = 3; a[k] = d; return a.Length; }
+        static void Swap(ref JitTPt x, ref JitTPt y) { JitTPt t = x; x = y; y = t; }
+        static void SwapOdd(ref JitBOdd x, ref JitBOdd y) { JitBOdd t = x; x = y; y = t; }
+        static void SwapRef(ref JitBRef x, ref JitBRef y) { JitBRef t = x; x = y; y = t; }
+        static T Get<T>(ref T x) { return x; }
+        static void Set<T>(ref T x, T v) { x = v; }
+        public static int Refs(int n)
+        {
+            JitTPt a = new JitTPt(1, 2, 3), b = new JitTPt(4, 5, 6); JitBOdd c, d; c.A = 1; c.B = 2; c.C = 3; d.A = 4; d.B = 5; d.C = 6;
+            JitTPt[] arr = new JitTPt[] { a, b }; JitKB o = new JitKB(), o2 = new JitKB(); o2.P = b;
+            JitBRef e, f; e.S = "e"; e.N = 1; e.O = null; f.S = null; f.N = 2; f.O = o;
+            int s = 0, iv = 0; string sv = null; JitEnI en = JitEnI.A; JitB1 b1; b1.V = 1;
+            for (int i = 0; i < n; i++)
+            {
+                Swap(ref a, ref b); SwapOdd(ref c, ref d); SwapRef(ref e, ref f); Swap(ref arr[0], ref arr[1]); Swap(ref o.P, ref o2.P);
+                s = H(s, a); s = H(s, c); s = H(s, e); s = H(s, arr[0]); s = H(s, o.P);
+                Set(ref a, new JitTPt(i, 0, 1)); Set(ref b1, b1); b1.V++; Set(ref iv, i); Set(ref sv, (i & 1) == 0 ? "s" : null); Set(ref en, (JitEnI)(i & 7));
+                s = H(s, Get(ref a)) + Get(ref b1).V + Get(ref iv) + (Get(ref sv) == null ? 1 : 2) + (int)Get(ref en); s = H(s, Get(ref c));
+            }
+            return s;
+        }
+        static T At<T>(T[] a, int i) { return a[i]; }
+        static void Put<T>(T[] a, int i, T v) { a[i] = v; }
+        public static int Gen(int n)
+        {
+            JitTPt[] a = new JitTPt[3]; int[] b = new int[3]; string[] c = new string[3]; JitEnB[] d = new JitEnB[3]; JitBOdd[] e = new JitBOdd[3];
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                Put(a, i % 3, new JitTPt(i, 1, 2)); Put(b, i % 3, i); Put(c, i % 3, (i & 1) == 0 ? "c" : null); Put(d, i % 3, (JitEnB)i);
+                JitBOdd y; y.A = i; y.B = 3; y.C = 4; Put(e, i % 3, y);
+                s = H(s, At(a, (i + 1) % 3)) + At(b, (i + 2) % 3) + (At(c, i % 3) == null ? 1 : 2) + (int)At(d, (i + 1) % 3); s = H(s, At(e, i % 3));
+            }
+            return s;
+        }
+        public static int GenBad(JitTPt[] a, int k) { Put(a, k, new JitTPt(k, k, k)); return At(a, k).X; }
+        public static int Coll(int n)
+        {
+            List<JitTPt> l = new List<JitTPt>(); Dictionary<JitKey, JitTPt> d = new Dictionary<JitKey, JitTPt>(); Dictionary<int, JitBOdd> e = new Dictionary<int, JitBOdd>();
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                l.Add(new JitTPt(i, 2, 3)); if (l.Count > 7) l.RemoveAt(0); l[l.Count - 1] = new JitTPt(-i, i, 0);
+                s = H(s, l[i % l.Count]); s += l.IndexOf(new JitTPt(-i, i, 0)) + l.IndexOf(new JitTPt(99, 0, 0));
+                d[new JitKey(i % 11)] = new JitTPt(i, i, i); JitTPt v; if (d.TryGetValue(new JitKey((i * 7) % 13), out v)) s = H(s, v); else s += 5;
+                if ((i & 3) == 0) d.Remove(new JitKey(i % 5));
+                JitBOdd y; y.A = i; y.B = (short)i; y.C = 1; e[i % 6] = y; s = H(s, e[(i + 3) % 6 <= i ? (i + 3) % 6 : 0]);
+            }
+            foreach (KeyValuePair<JitKey, JitTPt> kv in d) s = H(s, kv.Value) + kv.Key.K;
+            foreach (JitTPt p in l) s = H(s, p);
+            return s;
+        }
+    }
+`;
+const VTOPS_CASES: Case[] = [
+  { name: 'JitKB.StFld / StFldNull (B1 stfld.vt of 1-, 7-, 12-, 20-byte structs and one with references; a null receiver exits, EA throws)', body: `JitKB o = new JitKB(); ${T('JitKB.StFld(o, 40)')} ${T('JitKB.StFldNull(o, 3)')} ${T('JitKB.StFldNull(null, 4)')}` },
+  { name: 'JitKB.Elem / ElemLd / ElemSt (B1 ldelem.any.vt / stelem.any.vt; null, -1 and the length exit, EA throws)', body: `JitTPt[] a = new JitTPt[3]; JitBOdd[] d = new JitBOdd[2]; ${T('JitKB.Elem(40)')} ${T('JitKB.ElemLd(a, 2)')} ${T('JitKB.ElemLd(a, 3)')} ${T('JitKB.ElemLd(a, -1)')} ${T('JitKB.ElemLd(null, 0)')} ${T('JitKB.ElemSt(d, 1)')} ${T('JitKB.ElemSt(d, 2)')} ${T('JitKB.ElemSt(d, -1)')} ${T('JitKB.ElemSt(null, 0)')}` },
+  { name: 'JitKB.Refs (B1 ldobj / stobj.vt through ref locals, array elements, heap fields; generic ref T of int, string, enum stay EA\'s)', body: T('JitKB.Refs(40)') },
+  { name: 'JitKB.Gen / GenBad (B1 generic T[] loads and stores of a struct, int, string, enum; bounds and null exits)', body: `JitTPt[] a = new JitTPt[2]; ${T('JitKB.Gen(40)')} ${T('JitKB.GenBad(a, 1)')} ${T('JitKB.GenBad(a, 2)')} ${T('JitKB.GenBad(null, 0)')}` },
+  { name: 'JitKB.Coll (B1 List of a struct, Dictionary with colliding struct keys and struct values, Dictionary<int, 7-byte struct>, enumerators)', body: T('JitKB.Coll(60)') },
+];
+const VTOPS_LIST = ['JitKB.*'];
+export const cases = (): Case[] => [...kernelCases(), ...STMT_CASES, ...bclCases(), ...CLAUSE_CASES, ...LAZY_CASES, ...ACCESSOR_CASES, ...EXIT_CASES, ...VTOPS_CASES];
 
 // ---- C# ----
 export function generate(): string {
@@ -939,6 +1046,7 @@ ${KX.replace(/^\n|\n$/g, '')}
 ${KT.replace(/^\n|\n$/g, '')}
 ${KC5.replace(/^\n|\n$/g, '')}
 ${KA.replace(/^\n|\n$/g, '')}
+${KB1.replace(/^\n|\n$/g, '')}
     public struct JitKey : IEquatable<JitKey>
     {
         public int K;
@@ -1085,7 +1193,7 @@ ${cs.map((k, i) => `                case ${i}: // ${k.name}
 export function jitList(src: string): string {
   const m = /kJitList\[\] = \{([\s\S]*?)\};/.exec(src);
   if (!m) throw new Error('kJitList not found in monohost-jit.cpp');
-  return [...m[1].replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]+)"/g)].map(x => x[1]).concat('JitK.*', 'JitKO.*', 'JitKL.*', 'JitKLPt.*', 'JitKV.*', 'JitKV2.*', 'JitKV3.*', 'JitKX.*', 'JitKT.*', 'JitKTF.*', 'JitKCV.*', 'JitKI.*', 'JitKIN.*', 'JitIN.*', 'JitINS.*', 'JitIND.*', 'JitC5A.*', 'JitRKey.*', 'JitRKey2.*', 'JitTPt.*', 'JitTBig.*', ...ACCESSORS.map(a => a[3]), ...KA_LIST).join(',');
+  return [...m[1].replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]+)"/g)].map(x => x[1]).concat('JitK.*', 'JitKO.*', 'JitKL.*', 'JitKLPt.*', 'JitKV.*', 'JitKV2.*', 'JitKV3.*', 'JitKX.*', 'JitKT.*', 'JitKTF.*', 'JitKCV.*', 'JitKI.*', 'JitKIN.*', 'JitIN.*', 'JitINS.*', 'JitIND.*', 'JitC5A.*', 'JitRKey.*', 'JitRKey2.*', 'JitTPt.*', 'JitTBig.*', ...ACCESSORS.map(a => a[3]), ...KA_LIST, ...VTOPS_LIST).join(',');
 }
 
 // ---- report ----
@@ -1153,7 +1261,7 @@ function selfCheck() {
   try { disk = readFileSync(OUT, 'utf8'); } catch { /* missing = stale */ }
   ok(disk.replace(/\r\n/g, '\n') === g.replace(/\r\n/g, '\n'), 'native/monohost/JitCorpus.cs is up to date (node tools/jit-corpus.ts --write)');
   const src = 'static const char* const kJitList[] = {\n    // c\n    "A.B", "C`2.D",\n    "E.F",\n};';
-  ok(jitList(src) === 'A.B,C`2.D,E.F,JitK.*,JitKO.*,JitKL.*,JitKLPt.*,JitKV.*,JitKV2.*,JitKV3.*,JitKX.*,JitKT.*,JitKTF.*,JitKCV.*,JitKI.*,JitKIN.*,JitIN.*,JitINS.*,JitIND.*,JitC5A.*,JitRKey.*,JitRKey2.*,JitTPt.*,JitTBig.*,' + ACCESSORS.map(a => a[3]).join(',') + ',' + KA_LIST.join(','), 'kJitList parse');
+  ok(jitList(src) === 'A.B,C`2.D,E.F,JitK.*,JitKO.*,JitKL.*,JitKLPt.*,JitKV.*,JitKV2.*,JitKV3.*,JitKX.*,JitKT.*,JitKTF.*,JitKCV.*,JitKI.*,JitKIN.*,JitIN.*,JitINS.*,JitIND.*,JitC5A.*,JitRKey.*,JitRKey2.*,JitTPt.*,JitTBig.*,' + ACCESSORS.map(a => a[3]).join(',') + ',' + [...KA_LIST, ...VTOPS_LIST].join(','), 'kJitList parse');
   ok(new Set(ACCESSORS.map(a => a[1])).size === ACCESSORS.length && ACCESSORS.every(a => /^\w+Case$/.test(a[1]) && a[2] > 0), 'accessor table');
   const log = 'jit corpus MISMATCH case 1: compiled 0000002A interpreted 0000002B\njit corpus trail case 1 compiled: DivideByZeroException at X | \njit corpus UNSTABLE case 2: interpreted 1 then 2\n'
     + 'jit corpus: 3 cases, 1 differ, 1 unstable; per-call verify during the corpus: ok 5, MISMATCH 0, abandoned (exception) 2\n';

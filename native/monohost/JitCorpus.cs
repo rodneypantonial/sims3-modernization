@@ -589,6 +589,99 @@ namespace MonoHostTest
         public static int ThrowAfterMat(int k) { return Thr(k) + 1; }
         public static int Always(int n) { int s = 0; for (int i = 0; i < n; i++) s += MkX(i & 15); return s; }
     }
+    public struct JitB1 { public byte V; }
+    public struct JitBOdd { public int A; public short B; public byte C; }
+    public struct JitBRef { public string S; public int N; public object O; }
+    public class JitKB
+    {
+        public JitTPt P; public JitB1 B; public JitBOdd D; public JitBRef R; public JitTBig G;
+        static int H(int s, JitTPt p) { return s * 31 + p.Sum(); }
+        static int H(int s, JitBOdd d) { return ((s * 31 + d.A) * 31 + d.B) * 31 + d.C; }
+        static int H(int s, JitBRef r) { return ((s * 31 + r.N) * 31 + (r.S == null ? 1 : r.S.Length)) * 31 + (r.O == null ? 3 : 5); }
+        public static int StFld(JitKB o, int n)
+        {
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                JitTPt p = new JitTPt(i, -i, 3); o.P = p;
+                JitB1 b; b.V = (byte)(i * 7); o.B = b;
+                JitBOdd d; d.A = i; d.B = (short)(-i * 3); d.C = (byte)(i + 200); o.D = d;
+                JitBRef r; r.S = (i & 1) == 0 ? "ab" : null; r.N = i; r.O = (i & 2) == 0 ? (object)o : null; o.R = r;
+                JitTBig g; g.A = i; g.B = 1; g.C = 2; g.D = 3; g.E = -i; o.G = g;
+                s = H(s, o.P) + o.B.V; s = H(s, o.D); s = H(s, o.R) + o.G.Sum();
+            }
+            return s;
+        }
+        public static int StFldNull(JitKB o, int k) { JitBOdd d; d.A = k; d.B = 1; d.C = 2; o.D = d; return k; }
+        public static int Elem(int n)
+        {
+            JitTPt[] a = new JitTPt[5]; JitB1[] b = new JitB1[3]; JitBOdd[] d = new JitBOdd[4]; JitBRef[] r = new JitBRef[2]; JitTBig[] g = new JitTBig[2];
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                JitTPt p = new JitTPt(i, i + 1, -i); a[i % 5] = p; JitTPt q = a[(i * 3) % 5]; s = H(s, q);
+                JitB1 x; x.V = (byte)i; b[i % 3] = x; x = b[(i + 1) % 3]; s += x.V;
+                JitBOdd y; y.A = -i; y.B = (short)i; y.C = (byte)(i * 5); d[i & 3] = y; y = d[(i + 2) & 3]; s = H(s, y);
+                JitBRef z; z.S = i % 3 == 0 ? null : "xyz"; z.N = i; z.O = a; r[i & 1] = z; z = r[(i + 1) & 1]; s = H(s, z);
+                JitTBig w; w.A = i; w.B = i; w.C = i; w.D = i; w.E = 1; g[i & 1] = w; w = g[0]; s += w.Sum();
+                a[0] = a[4]; d[1] = d[3];
+            }
+            return s;
+        }
+        public static int ElemLd(JitTPt[] a, int k) { JitTPt p = a[k]; return p.X; }
+        public static int ElemSt(JitBOdd[] a, int k) { JitBOdd d; d.A = k; d.B = 2; d.C = 3; a[k] = d; return a.Length; }
+        static void Swap(ref JitTPt x, ref JitTPt y) { JitTPt t = x; x = y; y = t; }
+        static void SwapOdd(ref JitBOdd x, ref JitBOdd y) { JitBOdd t = x; x = y; y = t; }
+        static void SwapRef(ref JitBRef x, ref JitBRef y) { JitBRef t = x; x = y; y = t; }
+        static T Get<T>(ref T x) { return x; }
+        static void Set<T>(ref T x, T v) { x = v; }
+        public static int Refs(int n)
+        {
+            JitTPt a = new JitTPt(1, 2, 3), b = new JitTPt(4, 5, 6); JitBOdd c, d; c.A = 1; c.B = 2; c.C = 3; d.A = 4; d.B = 5; d.C = 6;
+            JitTPt[] arr = new JitTPt[] { a, b }; JitKB o = new JitKB(), o2 = new JitKB(); o2.P = b;
+            JitBRef e, f; e.S = "e"; e.N = 1; e.O = null; f.S = null; f.N = 2; f.O = o;
+            int s = 0, iv = 0; string sv = null; JitEnI en = JitEnI.A; JitB1 b1; b1.V = 1;
+            for (int i = 0; i < n; i++)
+            {
+                Swap(ref a, ref b); SwapOdd(ref c, ref d); SwapRef(ref e, ref f); Swap(ref arr[0], ref arr[1]); Swap(ref o.P, ref o2.P);
+                s = H(s, a); s = H(s, c); s = H(s, e); s = H(s, arr[0]); s = H(s, o.P);
+                Set(ref a, new JitTPt(i, 0, 1)); Set(ref b1, b1); b1.V++; Set(ref iv, i); Set(ref sv, (i & 1) == 0 ? "s" : null); Set(ref en, (JitEnI)(i & 7));
+                s = H(s, Get(ref a)) + Get(ref b1).V + Get(ref iv) + (Get(ref sv) == null ? 1 : 2) + (int)Get(ref en); s = H(s, Get(ref c));
+            }
+            return s;
+        }
+        static T At<T>(T[] a, int i) { return a[i]; }
+        static void Put<T>(T[] a, int i, T v) { a[i] = v; }
+        public static int Gen(int n)
+        {
+            JitTPt[] a = new JitTPt[3]; int[] b = new int[3]; string[] c = new string[3]; JitEnB[] d = new JitEnB[3]; JitBOdd[] e = new JitBOdd[3];
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                Put(a, i % 3, new JitTPt(i, 1, 2)); Put(b, i % 3, i); Put(c, i % 3, (i & 1) == 0 ? "c" : null); Put(d, i % 3, (JitEnB)i);
+                JitBOdd y; y.A = i; y.B = 3; y.C = 4; Put(e, i % 3, y);
+                s = H(s, At(a, (i + 1) % 3)) + At(b, (i + 2) % 3) + (At(c, i % 3) == null ? 1 : 2) + (int)At(d, (i + 1) % 3); s = H(s, At(e, i % 3));
+            }
+            return s;
+        }
+        public static int GenBad(JitTPt[] a, int k) { Put(a, k, new JitTPt(k, k, k)); return At(a, k).X; }
+        public static int Coll(int n)
+        {
+            List<JitTPt> l = new List<JitTPt>(); Dictionary<JitKey, JitTPt> d = new Dictionary<JitKey, JitTPt>(); Dictionary<int, JitBOdd> e = new Dictionary<int, JitBOdd>();
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                l.Add(new JitTPt(i, 2, 3)); if (l.Count > 7) l.RemoveAt(0); l[l.Count - 1] = new JitTPt(-i, i, 0);
+                s = H(s, l[i % l.Count]); s += l.IndexOf(new JitTPt(-i, i, 0)) + l.IndexOf(new JitTPt(99, 0, 0));
+                d[new JitKey(i % 11)] = new JitTPt(i, i, i); JitTPt v; if (d.TryGetValue(new JitKey((i * 7) % 13), out v)) s = H(s, v); else s += 5;
+                if ((i & 3) == 0) d.Remove(new JitKey(i % 5));
+                JitBOdd y; y.A = i; y.B = (short)i; y.C = 1; e[i % 6] = y; s = H(s, e[(i + 3) % 6 <= i ? (i + 3) % 6 : 0]);
+            }
+            foreach (KeyValuePair<JitKey, JitTPt> kv in d) s = H(s, kv.Value) + kv.Key.K;
+            foreach (JitTPt p in l) s = H(s, p);
+            return s;
+        }
+    }
     public struct JitKey : IEquatable<JitKey>
     {
         public int K;
@@ -603,7 +696,7 @@ namespace MonoHostTest
 
     public static class JitCorpus
     {
-        public const int Count = 220;
+        public const int Count = 225;
         static readonly int[] I4 = { 0, 1, -1, 2, -2, 3, 7, -7, 16, 31, 32, 33, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x3FFFFFFF, 0x40000000, int.MaxValue, int.MinValue, int.MinValue + 1, int.MaxValue - 1 };
         static readonly long[] I8 = { 0L, 1L, -1L, 2L, -2L, 7L, 0x7FFFFFFFL, 0x80000000L, -0x80000000L, 0xFFFFFFFFL, 0x100000000L, long.MaxValue, long.MinValue, long.MinValue + 1, -3037000500L, 3037000500L };
         static readonly int[] SH = { 0, 1, 7, 15, 16, 31, 32, 33, 63, 64, 65, -1, int.MinValue };
@@ -2170,6 +2263,31 @@ namespace MonoHostTest
                 case 219: // JitKA.ThrowAfterMat (the frame is written at the newobj exit, then the callee divides by zero)
                 {
             try { h = M(h, JitKA.ThrowAfterMat(3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.ThrowAfterMat(4)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 220: // JitKB.StFld / StFldNull (B1 stfld.vt of 1-, 7-, 12-, 20-byte structs and one with references; a null receiver exits, EA throws)
+                {
+            JitKB o = new JitKB(); try { h = M(h, JitKB.StFld(o, 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.StFldNull(o, 3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.StFldNull(null, 4)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 221: // JitKB.Elem / ElemLd / ElemSt (B1 ldelem.any.vt / stelem.any.vt; null, -1 and the length exit, EA throws)
+                {
+            JitTPt[] a = new JitTPt[3]; JitBOdd[] d = new JitBOdd[2]; try { h = M(h, JitKB.Elem(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemLd(a, 2)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemLd(a, 3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemLd(a, -1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemLd(null, 0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemSt(d, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemSt(d, 2)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemSt(d, -1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemSt(null, 0)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 222: // JitKB.Refs (B1 ldobj / stobj.vt through ref locals, array elements, heap fields; generic ref T of int, string, enum stay EA's)
+                {
+            try { h = M(h, JitKB.Refs(40)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 223: // JitKB.Gen / GenBad (B1 generic T[] loads and stores of a struct, int, string, enum; bounds and null exits)
+                {
+            JitTPt[] a = new JitTPt[2]; try { h = M(h, JitKB.Gen(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.GenBad(a, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.GenBad(a, 2)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.GenBad(null, 0)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 224: // JitKB.Coll (B1 List of a struct, Dictionary with colliding struct keys and struct values, Dictionary<int, 7-byte struct>, enumerators)
+                {
+            try { h = M(h, JitKB.Coll(60)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
             }
