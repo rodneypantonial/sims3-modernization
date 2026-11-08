@@ -1,0 +1,57 @@
+{
+  "note": "dancediag-rerun (2026-11-09): bp-dancediag-stress again. The first run failed in cycle 4 with a false stall: the mem_gc wait ended by gave_up after 90 s with the dances unchanged, so the first cancel poll saw 60 s of unchanged state; the cancel op now restarts the stall clock. 3 of 4 floors did not return their route in 90 s (real finding for the diag, no throw). Run: node tools/harness/queue.ts tools/harness/queues/dancediag-rerun.json --no-smoke",
+  "stopQueueOnFail": false,
+  "jobs": [
+    {
+      "id": "bp-dancediag-stress",
+      "note": "BREAKS or CLEARS (~32 min). Release ini as is, dancefloorlistdiag on through the repro (phases A, B, then C repeated) on 4 floors at once. Cap 30 min: phases A+B take ~16 min (a cycle waits ~70 s for the slowest of 4 floors) = 48 single-pair floor routes (12 cycles x 4 floors, every second cycle with a forced collection), then phase C runs ~14 min with 6 NPCs dancing as 3 pairs on each of 4 floors = ~56 floor-minutes of a 6-NPC crowd, ~5x hit 1 (5-6 NPCs for ~10 min on one floor), so 0 throws here is clearly more floor use than the case that threw. Per-floor cam seen/far is logged on every cycle line (off-camera floors are evidence, not a problem). BREAKS: the early gate on fixes dancefloordiag_throws + _mismatch stops the job at the next guard poll; read in the job ts3native.log the \"dancefloor list: THROW|MISMATCH\" line (call #, ver, count, gc a->b, slept ms, async starts, actor/followers), the \"dancefloor repro: cycle #n phase P lot L cam seen|far Dm actor X partner Y floor_sims K calls C\" line before it (its cycle: the last with C < call #; the lot field of both lines names the floor), and the [CrashForensics] Light lines around it. CLEARS: PASS with dancefloordiag_throws = 0 and _mismatch = 0, calls >= 20; the script error report lists any \"Collection was modified\" in the game log (REPORT, never FAIL).",
+      "asi": "game-copy/ts3native.asi.master1109b",
+      "pinReason": "pair master1109b (builds.json): master dd0f2c79, ts3native 0.36.219 asi 7449d9e0, ts3fixes 2d3d0eff, agent build/ts3agent.package (= game-copy/ts3agent.package.master1109b aa6ee8e5) with the bookcarry (5168e3f1), gu2 camera (c585653d) and dancefloor teleport-wait (e89e8b70) repro fixes; repo ini = release ini incl. autunseen and ForeignKinds on. Repinned 2026-11-09 from master1109 (correctness-1109). Rerun 2026-11-09: agent = game-copy/ts3agent.package.dancediag-1109b (sha256 b4dabbd9..., master1109b agent + dance cancel false-stall fix); copy it to build/ts3agent.package before the run (cycle.ts installs build/).",
+      "fixesPackage": "game-copy/ts3fixes.package.master1109b",
+      "save": "Baseline-BP",
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "scriptErrorsReport": [
+        "Collection was modified[\\s\\S]*(FindAndRouteOntoADanceFloorWithFollower|DanceFloorDiagHook)"
+      ],
+      "logRequire": {
+        "^dancefloor list: call #\\d+ ": 20,
+        "^ts3native 0\\.36\\.216 ": 1
+      },
+      "logForbid": {
+        "^dancefloor list: diag off": 0,
+        "^FAIL\\b": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": {
+        "profile": {
+          "minutes": 30,
+          "seed": 12345,
+          "noSamplers": true,
+          "repro": "dance-together-floor",
+          "fixesRequire": "dancefloordiag_calls>=20"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 55,
+      "earlyGates": [
+        {
+          "afterSec": 30,
+          "counter": "fixes:dancefloordiag_throws+fixes:dancefloordiag_mismatch",
+          "op": "==",
+          "value": 0,
+          "why": "BREAKS (the finding, not a harness fault): a DanceFloor \"Collection was modified\" THROW or a list MISMATCH; match the dancefloor list THROW/MISMATCH line to its dancefloor repro cycle line by call #"
+        },
+        {
+          "afterSec": 900,
+          "counter": "fixes:dancefloordiag_calls",
+          "op": ">=",
+          "value": 1,
+          "why": "no FindAndRouteOntoADanceFloorWithFollower call 15 min in: no pool reached its floor, DanceTogetherA was refused, or the hook is not installed"
+        }
+      ]
+    }
+  ]
+}

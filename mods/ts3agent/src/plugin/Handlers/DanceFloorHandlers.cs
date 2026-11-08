@@ -205,6 +205,8 @@ namespace Ts3Agent
                 {
                     // the cancel step's until repeats this op: a dance still queued after 3 cancels (2026-11-08 try 2: busy for 60 s) gets EA's reset
                     bool reset = ++sDtCancels > 3;
+                    // the state wait may end by gave_up with dances unchanged for 60+ s (2026-11-09 false stall on the first cancel poll); the cancel is a change
+                    if (sDtCancels == 1) sDtSigAt = System.Environment.TickCount;
                     foreach (DtFloor f in sDtFloors)
                         foreach (int[] pr in f.Fired)
                         {
