@@ -191,6 +191,7 @@ namespace Ts3Fixes
         public static void HeldRefsWorldQuit()
         {
             sCbDropped.Clear();
+            sRflCmds.Clear();
             sStuckQueue.Clear();
             sUfCamLot = null; sUfCamLotTick = -1;
         }
