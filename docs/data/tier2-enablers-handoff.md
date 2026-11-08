@@ -42,3 +42,11 @@ Branch `feature/tier2-enablers`. Status file for the agents building the shared-
 
 - #14: the 124 B out does not fit the 24 B `AsEnt.out`; needs an out stored in the pool and the lot path `0xB64E00` read. Still refused.
 - Houseboat row: hit rate with a moving camera (ledger §459 I-459-5) and the sailing-boat answer at cut time (I-459-4) only show in the dry compare.
+
+## Status (2026-11-08 08:05 UTC)
+
+- Branch `feature/tier2-enablers` final, not merged: the merge agent merges it after a5b, in one held window. `git merge-tree` against master `e8a6377e` was clean; conflicts can come only from `docs/data/builds.json` / `PLAN.md` once a5b lands (`tools/agent-merge.cjs`).
+- Pair `tier2mask1108` = `ts3native.asi.tier2mask1108` (0.36.202, sha 0009b5324e8e) + `ts3fixes.package.tier2mask1108` (sha 2c927c487c1c) in `game-copy/`, registered in `docs/data/builds.json` on this branch.
+- Checks: native `build.cmd` selftest ok (incl. `TestAutShadowTier2IcE`), `tools/selftest-all.ts` 212 PASS / 0 FAIL / 5 SKIP, `tools/hook-sites.ts --check` pass, ts3fixes builds.
+- Not run in game: next step is `tier2-ic-rows.json` jobs `bp-t2e-dry`, `ip-t2e-houseboat-dry` (correctness, gate 0 mismatches).
+- Next piece: E3 level-bit gate (#2, #4, #18 retro); #14 needs a pool-backed out.
