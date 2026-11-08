@@ -99,6 +99,8 @@ Nine of the ten are store objects; `Soil` is base-game gardening, so a soil targ
 
 **What-if** (the 6 overrides, `HasOnlyLeafPileFires` and `LiveDragHelperModel.get_Singleton` as cuts on top of the baseline) [verified: tool output]: blocked 31 -> 23, row-only 144 -> 152. The 8 that move are exactly the 8 *small* rows of §3: the base path (then needs `Objects_GetHeightAboveFloor`, `Objects_IsValid`, `World_GetLotLocationAtFloorImpl`), `SitInteractionModifier` (also `Query_CountObjectsInRange`), `NotAutonomousForSelectableSims`, `NeatTraitCleanHouse`, `ViewObjects`, `WalkerClassic+HoldChild`, `CallIntelligenceAgency` and `GoToOccupationJobLocation`. The two scratch definitions drop from 9 blockers to 1 (their own placement test).
 
+**Built 2026-11-08 (P1, branch `feature/tier2-p1-inuse`, not run):** `AutInUseHook` (the 6 overrides, abort answer `in use`, switch `autt2inuse`), `AutFireHook` (`HasOnlyLeafPileFires`: the game's early outs for no/empty fire list, else abort; `autt2fire`) and the `LiveDragHelperModel.Singleton` pre-warm at the request (`autt2dragwarm`), all off by default; native reason `other`, by class in fixes 884-891. `tools/autonomy-tier2.ts` counts them as built cuts. The worker still scores meta pairs only, so none of the 8 definitions joined the allow-list; the counts come with a local driver.
+
 ## 4. Order of work
 
 | Step | What | Opens | Effort |
