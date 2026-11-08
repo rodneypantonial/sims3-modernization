@@ -1,0 +1,211 @@
+{
+  "note": "float5-guard (docs/539 §15, ledger §469): the 5th float-5 hit (bp-float5-memtravel-x8 on master1109b: memcpy to NULL in MSVCR80 from the outfit save's string copy 0x5E7BC2 -> 0x5E61A0 -> 0x5BF4C0, save #13). Pair float5guard-1109b (ts3native 0.36.225: + §15.7 Quarantine; outfit string check at 0x5E7BC2 + OutfitStrGuard + MSVCR80 memcpy decoder; ts3fixes and agent = master1109b). Four jobs, correctness only, no timing (--no-smoke): (a1, a2) control, CasTrim Mode 0 (no sweep) with every detector on and OutfitStrGuard 0 = log only, run twice: does the float-5 write happen without Mode 3's sweep? (b) Mode 3 as shipped with OutfitStrGuard 1. (c) Mode 3 + Quarantine 4096 (erased compositors never freed), OutfitStrGuard 0. All stop at the first break (crash, or a bad / float-5 / guard / quarantine hit / crash-forensics line) or after 8 trips. stopQueueOnFail false. ~30-35 min a job (~2-2.5 h), 60 min cap each. Run: node tools/harness/queue.ts tools/harness/queues/float5-guard.json --no-smoke",
+  "stopQueueOnFail": false,
+  "jobs": [
+    {
+      "id": "bp-float5-memtravel-x8-m0-a1",
+      "note": "Control: the crashed case (Baseline-BP, travel to France and back, 8 trips, mem marks, MemDiag/UserDiag on) with CasTrim Mode 0 (no sweep, no erase) but Detect 1 so every float-5 detector is in (inventory, release cells, ModelBuilder, outfit string), CellGuard 1, MbGuard 0, OutfitStrGuard 0 (log only, EA runs unchanged). A bad / float-5 line or a crash here means the float-5 writer is not CasTrim's sweep. A clean 8 trips is weak evidence for the sweep (the 11-09 hit came at save #13 after one sweep). The per-save outfit string check line must show calls > 0 (the site ran).",
+      "asi": "game-copy/ts3native.asi.float5guard-1109b",
+      "save": "Baseline-BP",
+      "noiseCheck": false,
+      "ini": {
+        "CasTrim.Mode": 0,
+        "CasTrim.Detect": 1,
+        "CasTrim.CellGuard": 1,
+        "CasTrim.MbGuard": 0,
+        "CasTrim.OutfitStrGuard": 0,
+        "MemDiag.Enabled": 1,
+        "UserDiag.Enabled": 1
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.225 ": 1,
+        "^cas trim: outfit string check on ": 1,
+        "^cas trim: modelbuilder release check on ": 1,
+        "^cas trim: outfit release check on ": 1,
+        "^cas trim: outfit string check \\(0x5E7BC2, session\\) at save #\\d+: calls [1-9]": 1,
+        "^diag: mem #\\d+ save-start ev=travel-save ": 8
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^cas trim: outfit string bad": 0,
+        "^cas trim: modelbuilder cell bad": 0,
+        "^cas trim: float-5 cell": 0,
+        "^cas trim: outfit cell bad": 0,
+        "^cas trim: cell guard skipped": 0,
+        "^cas trim: inventory bad slot": 0,
+        "^crash forensics: cas trim ": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": {
+        "matrix": [
+          "--travel",
+          "--cases",
+          "travel",
+          "--to",
+          "france",
+          "--trips",
+          "8",
+          "--mem-marks"
+        ]
+      },
+      "timeoutMin": 60,
+      "pinReason": "pair float5guard-1109b (builds.json): ts3native 0.36.225 from bugfix/float5-outfit-save-guard (on master 9b570dc7 = master1109b code + #315 tools): docs/539 §15 outfit string check / OutfitStrGuard / memcpy decoder + §15.7 [CasTrim] Quarantine (test only) on top of 0.36.219. Matrix job: no fixesPackage allowed, ts3fixes = build/ts3fixes.package, which must be master1109b (2d3d0eff); agent = build/ts3agent.package (= game-copy/ts3agent.package.master1109b, aa6ee8e5). Check both before the run; do not rebuild build/ while it runs.",
+      "scriptErrorsMax": 0
+    },
+    {
+      "id": "bp-float5-memtravel-x8-m0-a2",
+      "note": "Repeat of a1 (docs/539 §15.6-15.7: one clean Mode 0 pass is weak evidence at about 1 hit per 8-trip run). Control: the crashed case (Baseline-BP, travel to France and back, 8 trips, mem marks, MemDiag/UserDiag on) with CasTrim Mode 0 (no sweep, no erase) but Detect 1 so every float-5 detector is in (inventory, release cells, ModelBuilder, outfit string), CellGuard 1, MbGuard 0, OutfitStrGuard 0 (log only, EA runs unchanged). A bad / float-5 line or a crash here means the float-5 writer is not CasTrim's sweep. A clean 8 trips is weak evidence for the sweep (the 11-09 hit came at save #13 after one sweep). The per-save outfit string check line must show calls > 0 (the site ran).",
+      "asi": "game-copy/ts3native.asi.float5guard-1109b",
+      "save": "Baseline-BP",
+      "noiseCheck": false,
+      "ini": {
+        "CasTrim.Mode": 0,
+        "CasTrim.Detect": 1,
+        "CasTrim.CellGuard": 1,
+        "CasTrim.MbGuard": 0,
+        "CasTrim.OutfitStrGuard": 0,
+        "MemDiag.Enabled": 1,
+        "UserDiag.Enabled": 1
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.225 ": 1,
+        "^cas trim: outfit string check on ": 1,
+        "^cas trim: modelbuilder release check on ": 1,
+        "^cas trim: outfit release check on ": 1,
+        "^cas trim: outfit string check \\(0x5E7BC2, session\\) at save #\\d+: calls [1-9]": 1,
+        "^diag: mem #\\d+ save-start ev=travel-save ": 8
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^cas trim: outfit string bad": 0,
+        "^cas trim: modelbuilder cell bad": 0,
+        "^cas trim: float-5 cell": 0,
+        "^cas trim: outfit cell bad": 0,
+        "^cas trim: cell guard skipped": 0,
+        "^cas trim: inventory bad slot": 0,
+        "^crash forensics: cas trim ": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": {
+        "matrix": [
+          "--travel",
+          "--cases",
+          "travel",
+          "--to",
+          "france",
+          "--trips",
+          "8",
+          "--mem-marks"
+        ]
+      },
+      "timeoutMin": 60,
+      "pinReason": "pair float5guard-1109b (builds.json): ts3native 0.36.225 from bugfix/float5-outfit-save-guard (on master 9b570dc7 = master1109b code + #315 tools): docs/539 §15 outfit string check / OutfitStrGuard / memcpy decoder + §15.7 [CasTrim] Quarantine (test only) on top of 0.36.219. Matrix job: no fixesPackage allowed, ts3fixes = build/ts3fixes.package, which must be master1109b (2d3d0eff); agent = build/ts3agent.package (= game-copy/ts3agent.package.master1109b, aa6ee8e5). Check both before the run; do not rebuild build/ while it runs.",
+      "scriptErrorsMax": 0
+    },
+    {
+      "id": "bp-float5-memtravel-x8-guard",
+      "note": "The crashed case with CasTrim Mode 3 as shipped (Detect 1, CellGuard 1, MbGuard 0) and OutfitStrGuard 1. Stops at the first detector hit: a 'cas trim: outfit string bad ... (reset to EA's empty string)' line is the guard working on the 11-09 state (read the record / object bytes and the erase-ring lookups at once); any other bad / float-5 line is a new site. No hit in 8 trips proves nothing about the cause. Pass also needs the per-save outfit string check line with calls > 0.",
+      "asi": "game-copy/ts3native.asi.float5guard-1109b",
+      "save": "Baseline-BP",
+      "noiseCheck": false,
+      "ini": {
+        "CasTrim.Mode": 3,
+        "CasTrim.Detect": 1,
+        "CasTrim.CellGuard": 1,
+        "CasTrim.MbGuard": 0,
+        "CasTrim.OutfitStrGuard": 1,
+        "MemDiag.Enabled": 1,
+        "UserDiag.Enabled": 1
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.225 ": 1,
+        "^cas trim: outfit string check on .*OutfitStrGuard 1 ": 1,
+        "^cas trim: modelbuilder release check on ": 1,
+        "^cas trim: outfit release check on ": 1,
+        "^cas trim: outfit string check \\(0x5E7BC2, session\\) at save #\\d+: calls [1-9]": 1,
+        "^diag: mem #\\d+ save-start ev=travel-save ": 8
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^cas trim: outfit string bad": 0,
+        "^cas trim: modelbuilder cell bad": 0,
+        "^cas trim: float-5 cell": 0,
+        "^cas trim: outfit cell bad": 0,
+        "^cas trim: cell guard skipped": 0,
+        "^cas trim: inventory bad slot": 0,
+        "^crash forensics: cas trim ": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0
+      },
+      "run": {
+        "matrix": [
+          "--travel",
+          "--cases",
+          "travel",
+          "--to",
+          "france",
+          "--trips",
+          "8",
+          "--mem-marks"
+        ]
+      },
+      "timeoutMin": 60,
+      "pinReason": "pair float5guard-1109b (builds.json): ts3native 0.36.225 from bugfix/float5-outfit-save-guard (on master 9b570dc7 = master1109b code + #315 tools): docs/539 §15 outfit string check / OutfitStrGuard / memcpy decoder + §15.7 [CasTrim] Quarantine (test only) on top of 0.36.219. Matrix job: no fixesPackage allowed, ts3fixes = build/ts3fixes.package, which must be master1109b (2d3d0eff); agent = build/ts3agent.package (= game-copy/ts3agent.package.master1109b, aa6ee8e5). Check both before the run; do not rebuild build/ while it runs.",
+      "scriptErrorsMax": 0
+    },
+    {
+      "id": "bp-float5-memtravel-x8-quar",
+      "note": "docs/539 §15.7 quarantine arm: Mode 3 (Detect 1, CellGuard 1, MbGuard 0), OutfitStrGuard 0 (detect only) and Quarantine 4096: each sweep erase keeps one extra reference for the session, so no erased compositor returns to the heap (at 4096 held the sweep stops erasing for the session, 'quarantine full'). Each save scans the held 0x68-byte blocks for 0x40A00000. Stops at the first detector or quarantine hit. A 'cas trim: quarantine hit' = a stale writer into an erased compositor (offset names the field). float-5 elsewhere with quarantine on = not our erase's free. Clean 8 trips here while Mode 3 without quarantine hits = the free path our erase triggers.",
+      "asi": "game-copy/ts3native.asi.float5guard-1109b",
+      "save": "Baseline-BP",
+      "noiseCheck": false,
+      "ini": {
+        "CasTrim.Mode": 3,
+        "CasTrim.Detect": 1,
+        "CasTrim.CellGuard": 1,
+        "CasTrim.MbGuard": 0,
+        "CasTrim.OutfitStrGuard": 0,
+        "MemDiag.Enabled": 1,
+        "UserDiag.Enabled": 1,
+        "CasTrim.Quarantine": 4096
+      },
+      "logRequire": {
+        "^ts3native 0.36.225 ": 1,
+        "^cas trim: quarantine on ": 1,
+        "^cas trim: outfit string check on .*OutfitStrGuard 0 ": 1,
+        "^ts3native 0\\.36\\.225 ": 1,
+        "^cas trim: modelbuilder release check on ": 1,
+        "^cas trim: outfit release check on ": 1,
+        "^cas trim: outfit string check \\(0x5E7BC2, session\\) at save #\\d+: calls [1-9]": 1,
+        "^diag: mem #\\d+ save-start ev=travel-save ": 8,
+        "^cas trim: quarantine save #d+: held [1-9]": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^cas trim: outfit string bad": 0,
+        "^cas trim: modelbuilder cell bad": 0,
+        "^cas trim: float-5 cell": 0,
+        "^cas trim: outfit cell bad": 0,
+        "^cas trim: cell guard skipped": 0,
+        "^cas trim: inventory bad slot": 0,
+        "^crash forensics: cas trim ": 0,
+        "[\\\\/]Users[\\\\/][^<]": 0,
+        "^cas trim: quarantine hit": 0
+      },
+      "run": {
+        "matrix": [
+          "--travel",
+          "--cases",
+          "travel",
+          "--to",
+          "france",
+          "--trips",
+          "8",
+          "--mem-marks"
+        ]
+      },
+      "timeoutMin": 60,
+      "pinReason": "pair float5guard-1109b (builds.json): ts3native 0.36.225 from bugfix/float5-outfit-save-guard (on master 9b570dc7 = master1109b code + #315 tools): docs/539 §15 outfit string check / OutfitStrGuard / memcpy decoder + §15.7 [CasTrim] Quarantine (test only) on top of 0.36.219. Matrix job: no fixesPackage allowed, ts3fixes = build/ts3fixes.package, which must be master1109b (2d3d0eff); agent = build/ts3agent.package (= game-copy/ts3agent.package.master1109b, aa6ee8e5). Check both before the run; do not rebuild build/ while it runs.",
+      "scriptErrorsMax": 0
+    }
+  ]
+}
