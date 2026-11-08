@@ -55619,6 +55619,63 @@
     ]
   },
   {
+    "id": "tier2-p1-dry",
+    "bug": "none (docs/219 §3.1 tier-2 P1 Mode R gate)",
+    "fix": "ts3fixes AutInUseHook (six destroying get_InUse overrides abort on the worker), AutFireHook (HasOnlyLeafPileFires aborts while the lot has fires), LiveDragHelperModel pre-warm at the request",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-11-08, never run). Ultra speed for many meta batches and two camera moves (new lots). The worker scores meta pairs only, so the inuse/fire hooks may not be reached here (docs/219 §3.1): the gate is no regression (A1-A3, exceptions), the counts are read.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 180
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 60,
+            "y": 40,
+            "z": 60
+          },
+          "target": {
+            "x": 90,
+            "y": 0,
+            "z": 90
+          }
+        },
+        "waitS": 60,
+        "note": "another corner"
+      }
+    ],
+    "expect": "autshadow_a1..a3 == 0, autshadow_exceptions == 0; aut_t2_* read, not gated",
+    "switches": [
+      "autshadow",
+      "autt2inuse",
+      "autt2fire",
+      "autt2dragwarm"
+    ]
+  },
+  {
     "id": "aut-unseen-focus",
     "bug": "none (docs/222 §11, gate2): what a player sees when the camera lands on an unseen Sim",
     "fix": "ts3fixes autunseen snap-back (AutLive.cs FlipCheck, docs/222 §3)",

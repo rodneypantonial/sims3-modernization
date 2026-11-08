@@ -35,8 +35,17 @@ export const CUT = ['Sims3.Gameplay.Seasons.SeasonsManager::LazyAllocateManager(
 if (!process.argv.includes('--no-tier2-hooks')) CUT.push('Sims3.Gameplay.UI.LiveDragHelperModel::get_CachedTopDraggedObject(',
   'Sims3.Gameplay.UI.LiveDragHelperModel::get_TopDraggedObject(', 'Sims3.Gameplay.Autonomy.Autonomy::UpdateCacheIfNeeded(',
   'Sims3.Gameplay.Autonomy.InteractionObjectPair::AddTuning(', 'Sims3.Gameplay.Autonomy.Autonomy::get_IsSufficientlyOnScreenForHighLODSimulation(');
+// docs/219 §3.1 tier-2 P1 (built 2026-11-08, ts3fixes AutInUseHook / AutFireHook, switches autt2inuse / autt2fire, not run):
+// the six get_InUse overrides that can destroy their prop and the leaf-pile fire check abort on the worker.
+// --no-tier2-p1 gives the counts before them.
+if (!process.argv.includes('--no-tier2-hooks') && !process.argv.includes('--no-tier2-p1')) CUT.push(
+  ...['Sims3.Gameplay.Objects.Gardening.Soil', 'Sims3.Store.Objects.BBallHoop+BBallHoopBall', 'Sims3.Store.Objects.BBallArcade+BBallArcadeBall',
+    'Sims3.Store.Objects.ChocolateFountain+ChocolateFountainSkewer', 'Sims3.Store.Objects.IceCreamMaker+IceCreamCone',
+    'Sims3.Store.Objects.GardenStation+GardenStationProp'].map((t) => `${t}::get_InUse(`),
+  'Sims3.Gameplay.Controllers.FireManager::HasOnlyLeafPileFires(');
 // Lazy fills of a fixed value (docs/126 §3 pre-warm list, read in the decompiled source): one sim-thread call per load, then reads.
-export const PREWARM = /::(sRoommateManager|sMaxHunger|mCachedCuriousDewRecipe|cjk\w+|utf8EncodingWithoutMarkers|cache)$/;
+// LiveDragHelperModel::gSingleton: tier-2 P1 drag pre-warm (switch autt2dragwarm).
+export const PREWARM = /::(sRoommateManager|sMaxHunger|mCachedCuriousDewRecipe|cjk\w+|utf8EncodingWithoutMarkers|cache)$|LiveDragHelperModel::gSingleton$/;
 const ics = icVerdicts();
 const icRow = new Map(csv('docs/data/ic-safety.csv').map((r) => [r.ic, r]));
 export const snap = new Map(csv('docs/data/autonomy-proxy-ics.csv').map((r) => [r.ic.slice(r.ic.indexOf('::')), r.class]));
