@@ -216,7 +216,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 878-883 | `AutOffload.cs` (`fixes-878`, docs/126 §8), `autofft2ic` | 878 items, 879 equal, 880 mismatch, 881 aborts, 882 not compared, 883 exceptions; agent `autoff_t2ic_*` |
 | 884-891 | `AutShadow.cs` tier-2 P1 (`fixes-884`, docs/219 §3.1), `autt2inuse` / `autt2fire` / `autt2dragwarm` | 884-889 worker `get_InUse` aborts by class (Soil, BBallHoopBall, BBallArcadeBall, ChocolateFountainSkewer, IceCreamCone, GardenStationProp), 890 `fire` aborts, 891 drag pre-warm fills (sim thread); household-scope aborts are not counted by class; agent `aut_t2_*` |
 | 892-897 | `DanceFloorDiag.cs` (`fixes-892`, docs/253 §10), `dancefloorlistdiag` | FindAndRouteOntoADanceFloorWithFollower calls, returns, "Collection was modified" throws (all three also with the switch off), route steps checked, steps with a mismatch, of those with the list freed; agent `dancefloordiag_*` |
-| **898+** | next free | reserve here  |
+| 898-902 | `AutShadow.cs` tier-2 H7-H10 (`fixes-898`, docs/126 §3, §8), `autt2drag` / `autt2cache` / `autt2tuning` / `autt2lod` | built 2026-11-08 (pair tier2h7-1108, not run): 898 H8 `cache` aborts, 899 H9 `tuning` aborts, 900 H7 drag answers, 901 H10 LOD answers, 902 of those with a stale LOD tick; household / selected / unknown-scope aborts uncounted; agent `aut_t2_cache/tuning/drag/lod/lod_stale` |
+| **903+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
