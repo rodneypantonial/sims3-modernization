@@ -1819,17 +1819,21 @@ namespace Ts3Fixes
         static void T2P1Hooks(List<string> failed)
         {
             const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-            string[] hook = { "Soil", "Hoop", "Arcade", "Skewer", "Cone", "Prop" };
-            bool allIn = true;
+            Type[] tt = new Type[AutShadowCore.kT2InUseTypes.Length];
             int present = 0;
-            for (int i = 0; i < AutShadowCore.kT2InUseTypes.Length; i++)
+            for (int i = 0; i < tt.Length; i++)
             {
-                Type t = null;
-                foreach (string n in kGameModules) { Assembly a = GameAssembly(n); if (a != null && (t = a.GetType(AutShadowCore.kT2InUseTypes[i], false)) != null) break; }
-                if (t == null) continue;  // its pack is not installed: no such prop exists
-                present++;
-                allIn &= Hook(failed, t, "get_InUse", null, typeof(AutInUseHook), hook[i] + "Hook", hook[i] + "Orig");
+                foreach (string n in kGameModules) { Assembly a = GameAssembly(n); if (a != null && (tt[i] = a.GetType(AutShadowCore.kT2InUseTypes[i], false)) != null) break; }
+                if (tt[i] != null) present++;  // null: its pack is not installed, no such prop exists
             }
+            // one call per type, literal names (tools/swap-stack-audit.ts reads them; docs/242)
+            Type soil = tt[0], hoop = tt[1], arcade = tt[2], skewer = tt[3], cone = tt[4], prop = tt[5];
+            bool allIn = (soil == null || Hook(failed, soil, "get_InUse", null, typeof(AutInUseHook), "SoilHook", "SoilOrig"))
+                & (hoop == null || Hook(failed, hoop, "get_InUse", null, typeof(AutInUseHook), "HoopHook", "HoopOrig"))
+                & (arcade == null || Hook(failed, arcade, "get_InUse", null, typeof(AutInUseHook), "ArcadeHook", "ArcadeOrig"))
+                & (skewer == null || Hook(failed, skewer, "get_InUse", null, typeof(AutInUseHook), "SkewerHook", "SkewerOrig"))
+                & (cone == null || Hook(failed, cone, "get_InUse", null, typeof(AutInUseHook), "ConeHook", "ConeOrig"))
+                & (prop == null || Hook(failed, prop, "get_InUse", null, typeof(AutInUseHook), "PropHook", "PropOrig"));
             sT2InUseHooked = allIn && present > 0;  // one unpatched present override = the switch stays off
             fFires = typeof(Sims3.Gameplay.Controllers.FireManager).GetField("mFires", all);
             if (fFires == null) failed.Add("FireManager.mFires");
