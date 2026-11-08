@@ -703,6 +703,91 @@ static void TestMonoJitCallExit() {
     g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D), g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);
 }
 
+// [MonoJit] NewVt (docs/537 §20 B2b): newobj (0xF4) of a value-type class calls the ctor's lazy body with this = the vt cursor; the
+// post leaves [args start] = cursor, high dword = the caller record's +0x24, cursor unchanged; every bail and a ctor exit stay EA's
+static void TestMonoJitNewVt() {
+    Ts3nCounters& C = ts3native_counters;
+    g_jitMode = 1, g_jitVerifyOn = 0, g_jitLazy = true, g_jitLeafOnly = true, g_jitCallExit = false, g_jitNewVt = true;
+    g_jitForceJit = &g_jtForceByte, g_jitProxyClassP = (const void* const*)&g_jtProxy;
+    static DWORD arrCtor = 0xA77A;
+    g_jitArrCtorP = &arrCtor;
+    g_jtLen[0xF4] = 2;
+    // classes: a value type with layout, an enum, the array-ctor class; all with the valuetype flag 8
+    static BYTE kv[0xB0], ke[0xB0], ka[0xB0];
+    for (BYTE* k : {kv, ke, ka}) k[0xA6] = 0x11, k[0x14] = 8 | 4, *(const char**)(k + 0x34) = "S", *(const char**)(k + 0x38) = "Ns";
+    ke[0x14] |= 0x10, *(DWORD*)(ka + 0x24) = arrCtor;
+    auto ctor = [](JtMeth& m, unsigned short* code, int words, BYTE* k, int params) {  // JtMake with the ctor's class and flags
+        JtInit(m, code, words);
+        *(BYTE**)(m.mm + 8) = k;
+        *(DWORD*)(m.rm + 0x44) = 0x701;  // transformed, instance, value-type this, void
+        m.rm[0x40] = (BYTE)params;
+        *(WORD*)(m.rm + 0x38) = 256, *(WORD*)(m.rm + 0x34) = 64, *(WORD*)(m.rm + 0x36) = 8, *(WORD*)(m.rm + 0x3E) = 32;
+        { const char* why = JitCompile(m.rm); if (why) printf("newvt ctor: %s\n", why); assert(!why); }
+    };
+    static unsigned short cb[4][5] = {{JT_LDTHIS, JT_LDC3, JT_STFLD, 4, JT_RET}};  // this->[4] = 3; one copy per method (a compile patches word 0)
+    for (int i = 1; i < 4; i++) memcpy(cb[i], cb[0], sizeof(cb[0]));
+    static JtMeth mC0, mC1, mCe, mCa;
+    const LONG bodies0 = C.jitLazyBodies;
+    ctor(mC0, cb[0], 5, kv, 0), ctor(mC1, cb[1], 5, kv, 1), ctor(mCe, cb[2], 5, ke, 0), ctor(mCa, cb[3], 5, ka, 0);
+    assert(C.jitLazyBodies == bodies0 + 4);
+    static DWORD items[4];
+    items[0] = (DWORD)(uintptr_t)mC0.rm, items[1] = (DWORD)(uintptr_t)mC1.rm, items[2] = (DWORD)(uintptr_t)mCe.rm, items[3] = (DWORD)(uintptr_t)mCa.rm;
+    static unsigned short n0[] = {0xF4, 0, JT_RET}, n1[] = {JT_LDC2, 0xF4, 1, JT_RET}, ne[] = {0xF4, 2, JT_RET}, na[] = {0xF4, 3, JT_RET};
+    static JtMeth mN0, mN1, mNe, mNa;
+    const LONG sites0 = C.jitLazySites;
+    JtMake(mN0, n0, 3, 0, items), JtMake(mN1, n1, 4, 0, items), JtMake(mNe, ne, 3, 0, items), JtMake(mNa, na, 3, 0, items);
+    assert(C.jitLazySites == sites0 + 2);  // the enum and the array-ctor class stay EA's newobj
+    const DWORD vt = (DWORD)(uintptr_t)g_jtVt;
+    auto stale = []() { *(DWORD*)(const_cast<u8*>(JtRec(0)) + 0x24) = 0xC0DE; };
+    // no params: B_ARGS 0, the result at the old top; one param: it is consumed, the result in its slot
+    const LONG calls0 = C.jitLazyCalls, mats0 = C.jitLazyMats;
+    JtLazyFrame(); stale();
+    JtLazyGo(n0);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == vt && g_jtArena[1] == 0xC0DE && g_jtVt[1] == 3 && g_jtL[-3] == vt && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2));
+    assert(C.jitLazyCalls == calls0 + 1 && C.jitLazyMats == mats0 && g_jtChunk[0] == (DWORD)(uintptr_t)g_jtChunkWords && *(DWORD*)(g_jtState + 0x140) == 0);
+    JtLazyFrame(); stale();
+    JtLazyGo(n1);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == vt && g_jtArena[1] == 0xC0DE && g_jtVt[1] == 3 && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2) && C.jitLazyCalls == calls0 + 2);
+    for (unsigned short* x : {ne, na}) {  // EA's newobj, nothing changed
+        JtLazyFrame();
+        JtLazyGo(x);
+        assert(g_jtEax == 0xF4 && g_jtEdi == (DWORD)(uintptr_t)x && g_jtEsi == (DWORD)(uintptr_t)g_jtArena && !g_jtVt[1] && C.jitLazyCalls == calls0 + 2);
+    }
+    JtLazyFrame();
+    g_jtL[-0x30 / 4] = 1;  // no MonoInvocation in the next slot: EA's newobj before any write
+    JtLazyGo(n0);
+    assert(g_jtEax == 0xF4 && g_jtEdi == (DWORD)(uintptr_t)n0 && !g_jtArena[0] && !g_jtVt[1] && g_jtL[-3] == vt && C.jitLazyCalls == calls0 + 2);
+    // a ctor that exits (CallExit keeps its lazy body): the mat writes EA's newobj state, so EA's frame return runs the newobj post
+    g_jitCallExit = true;
+    static unsigned short cx[] = {JT_MYSTERY, JT_RET};
+    static JtMeth mCx, mNx;
+    ctor(mCx, cx, 2, kv, 0);
+    static DWORD xItems[1];
+    xItems[0] = (DWORD)(uintptr_t)mCx.rm;
+    static unsigned short nx[] = {0xF4, 0, JT_RET};
+    JtMake(mNx, nx, 3, 0, xItems);
+    const LONG mats1 = C.jitLazyMats;
+    JtLazyFrame();
+    JtLazyGo(nx);
+    assert(g_jtEax == JT_MYSTERY && g_jtEdi == (DWORD)(uintptr_t)cx && C.jitLazyMats == mats1 + 1 && *(DWORD*)(g_jtState + 0x140) == 1);
+    const DWORD* r0 = (const DWORD*)JtRec(0);
+    assert(r0[0x18 / 4] == (DWORD)(uintptr_t)kv && r0[0x20 / 4] == vt && *(const DWORD*)(JtRec(1) + 0x14) == 1 && r0[1] == (DWORD)(uintptr_t)(nx + 2));
+    assert(*(DWORD*)(g_jtInvs[1] + 0xC) == vt && !*(DWORD*)(g_jtInvs[1] + 0x14));  // this = the cursor, args 0
+    // NewVt=0: the site is EA's newobj
+    g_jitNewVt = false;
+    static unsigned short noff[] = {0xF4, 0, JT_RET};
+    static JtMeth mNoff;
+    JtMake(mNoff, noff, 3, 0, items);
+    JtLazyFrame();
+    JtLazyGo(noff);
+    assert(g_jtEax == 0xF4 && g_jtEdi == (DWORD)(uintptr_t)noff && !g_jtArena[0]);
+
+    g_jtLen[0xF4] = 1;
+    g_jitLazy = false, g_jitLeafOnly = true, g_jitCallExit = false, g_jitLazyCellN = 0, g_jitGuardN = 0;
+    g_jitArrCtorP = (const DWORD*)(uintptr_t)TS3A(0x01220E8C);
+    g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D), g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);
+}
+
 #include "monojit-capture-test.h"
 static void TestMonoJit() {
     Ts3nCounters& C = ts3native_counters;
@@ -1107,6 +1192,7 @@ static void TestMonoJit() {
     TestMonoJitDirect();
     TestMonoJitCapture();
     TestMonoJitCallExit();
+    TestMonoJitNewVt();
 
     // the region: code pages are not writable once a method is done
     MEMORY_BASIC_INFORMATION mbi;

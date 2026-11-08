@@ -18,7 +18,8 @@ each, not run). Measured statically only (docs/207 census model, `tools/jit-hot.
 |---|---|---|
 | A call exits | `MONOHOST_JITCALLEXIT=1` / `[MonoJit] CallExit=1` (game key in pair monojit1108b, A5b) | host code in, corpus green, census gain measured; game port built + selftested, not run in game |
 | A1-A3 | branch `feature/monojit-exits-a` (on top of d572517d) | done, host only; see "A1-A3 results" below |
-| B vt opcodes | `MONOHOST_JITVTOPS=1` / `[MonoJit] VtOps=1` (game key not added yet) | B1 + B3 host code in (branch `feature/monojit-exits-b1`), corpus + replay green; B2, B4 bench rerun, B5 open |
+| B vt opcodes | `MONOHOST_JITVTOPS=1` / `[MonoJit] VtOps=1` (game key not added yet) | B1 + B3 host code in (branch `feature/monojit-exits-b1`), corpus + replay green; B2 measured 0.0 ms/s held back, not built (see B2 below; newobj.vt 9.0 ms/s is the next candidate); B4 bench rerun, B5 open |
+| B2b newobj.vt | `MONOHOST_JITNEWVT=1` / `[MonoJit] NewVt` (game key not added yet) | host code in (branch `feature/monojit-exits-b2b`), corpus + replay green, census 40.8 -> 33.0 ms/s; B5 game port after A5 |
 | A4 (merged base) | branch `feature/monojit-exits` = master + `-a` + `-b1` | corpus, replay, census done; jit-bench timing still open (quiet machine); next B2 on this base |
 
 ### A5b CallExit, game port (2026-11-08, branch `feature/monojit-a5b` on `feature/monojit-a5` be05ee50) [built, selftested; not run in game]
@@ -110,6 +111,32 @@ each, not run). Measured statically only (docs/207 census model, `tools/jit-hot.
   (A1 bench cases 29/30 `JitLzAlloc` / `JitLzAllocPlain` and the B1 VtOps 0/1 pair).
 - Next: B2 (vt call args / returns in `EmitLazyCall`, lazy ret.vt) on this merged base. A5 game port must also fix the
   identical `4 + B_LVL` push in `native/ts3native/monojit.cpp` (~line 573) to `8 + B_LVL`.
+
+### B2 measured first, not built (2026-11-08, branch `feature/monojit-exits-b2` from 870655d8) [measured, host]
+
+Brief: measure the vt-arg / vt-return call share first; under ~1 ms/s held back, stop and report. Source: the merged base's
+count run `probe-out/jx/m-count-ce1.log` (worktree `monojit-exits`; CallExit=1, VtOps=1, LAZY=1 INLINE=2 WIDE=1), no new runs.
+
+- Held back by vt-arg / vt-return calls (`tools/jit-hot.ts --count`, threshold 1.0, CallExit=1): **0.0 ms/s of 40.8**. The 8
+  held-back call / callvirt methods (GetComponent 4.5, InteractionObjectPair.Equals 3.7, Array.Copy 3.1, GetObject 3.0,
+  SimClock.ElapsedTimeInMinutes 2.7, get_Parent 2.2, get_ObjectId 1.7, GetActorsOfType 1.3) bail at `no lazy body` (callee not
+  compiled; Array.Copy = FastCopy icall), `cache class`, `null this`, `depth slot`: none is a vt-signature reason. `boxed vt`
+  bails: 16 in the whole run.
+- vt args need no work: they are pointers into the caller's vt area, passed as any stackval, and the return-slot word is
+  already the caller's vt cursor (EmitLazyCall commit) with `vtresult` compiled since C1.
+- Lazy ret.vt (EmitLazyRetVt): with CallExit=1 a ret.vt in a lazy body already keeps the body lazy and mats at the ret.
+  ret.vt mats in the run: **501 of 691778 mats (0.07%)**, 16.0 M lazy calls; 441 are corpus fixtures (JitKI.Def 160, JitKB.Get
+  120, JitKB.At 81, JitKT.MkBig 80), the only real callee is List`1.get_Item 60 (of 72370 calls). Normal-body ret.vt exits
+  (29927) are frame ends of bodies entered from the interpreter, which a lazy ret.vt does not change. Only CallExit=0 would
+  gain (ret.vt blocks lazyOk there: 789 vs 1031 lazy bodies, not all vt), and CallExit=0 is not the target mode.
+- Census CSV model (`est_ms_s_behind`, merged CE=1): ret.vt 1.98 ms/s in 8 rows, but 1.21 of it is static basis (get_ObjectId,
+  Slots.GetParentId, Corners.get_Item: host-only receivers) and the run-basis rows are the normal-body ends above.
+- Decision: B2 as specified not built (gain below the ~1 ms/s bar). No code, corpus or JitCorpus.cs change on this branch.
+- Where vt time really sits: **newobj of a value type**, held back newobj 9.0 ms/s in 3 methods (Enumerator.get_Current 5.5,
+  0.5 exits per execution; List`1.GetEnumerator 2.3, 1.0; Slots.GetParentId 1.2, 1.1). That these newobj sites construct
+  structs (KeyValuePair, List`1.Enumerator, ObjectGuid) is [inferred: Mono 2.x class library source, not checked in the mint
+  code]; confirm with a per-site class print in count mode before building. EA path: newobj 0xE561F9 sets [rec+0x20] = vt
+  cursor and runs the call block 0xE56287 (see B design). Candidate next piece "B2b: newobj.vt", not started.
 
 ### B1 / B3 (2026-11-08, branch `feature/monojit-exits-b1` from d572517d) [measured, host]
 
@@ -286,6 +313,130 @@ Parallel without touching the same functions: A1, A4 (after A1), B1, B3, B4 (aft
 sequential. Builds: no builds or CPU-heavy host benches while a timing job runs (probe-out/queue/job-running against
 golive-unseen-gate2*, hitch-foreign, f1-callpath, final-bundle).
 
+### B2b-measure: which class each held-back newobj builds (2026-11-08, branch `feature/monojit-exits-b2b` from 21f4cdba) [measured, host]
+
+Code: `native/monohost/monohost-jit.cpp` `JitCountReport` only, count mode only (zero cost otherwise): one line per newobj
+(0xF4) exit site, `jitnew <meth> <mint word> <exits> <vt> <class flags +0x14> <class>..ctor`. vt = EA's test 0xE52160 (byval type
+0x11 and not an enum, or 0x15 with a value-type container), the same formula as `ldobj`. The ctor / class come from word 1 of the
+op: `items[ip[1]]`, class = `[[item+8]+8]` [verified: handler 0xE56152 reads `items[ip[1]]`, `[+8]`, `[+8]` = class, then
+0xE561F9 tests `[class+0x14] & 8` and calls 0xE52160]. Run = the merged-base recipe (`MONOHOST_JIT=on JITCOUNT=1 JITLAZY=1
+JITINLINE=2 JITWIDE=1 JITVTOPS=1 JITCALLEXIT=1`; log `probe-out/jx/b2b-count-ce1.log`, 596 newobj sites). Census unchanged (40.8 ms/s
+held back in 14 methods, newobj 9.0 in 3). IL offsets are not printed (the site key is the mint word; the IL offset needs the dump
+map). Per instance counts are summed over the generic instances (Enumerator.get_Current has 14 KeyValuePair instances).
+
+| method | mint word | class | value type | exits (run) | held back ms/s |
+|---|---|---|---|---|---|
+| Enumerator.get_Current (Dictionary`2) | 11 | `KeyValuePair`2` | **yes** (flags A1040D, bit 8) | 27436 (14 inst) | **5.5** (0.5 exits per execution; the other newobj words here are exception throws, <= 17 exits each) |
+| List`1.GetEnumerator | 1 | `List`1.Enumerator` | **yes** | 226 (24 inst) | **2.3** (mostly static basis: 1.0 exits per execution, 141 calls in the run) |
+| Slots.GetParentId | 10 | `ObjectGuid` | **yes** | 4 (2 inst) | **1.2** (static basis only: host-only receivers, almost never run) |
+| Members.GetActorsOfType | 9 | `List`1` | no | 5 | 1.27 (static basis; the sampled-method row says 10.2 exits per execution at the call site, not this newobj) |
+| Dictionary`2.set_Item / DoAdd | 73 / 48 / 89 | `Slot` (flags A00405, a reference class here) | no | 5383 / 1634 / 258 | 0.43 each, under the bar |
+| Array.Resize (newarr, not printed) | - | element type of T[] | n/a | - | 4.8 (0.5 exits per execution); only newarr row >= 0.5, `Array.Resize` can also raise (docs/537 §20) |
+
+Read: all 8.0 ms/s of the three named newobj methods build **value types** (KeyValuePair, List.Enumerator, ObjectGuid); the earlier
+[inferred] is now [verified]. 5.5 of it is one site (Dictionary Enumerator.get_Current, KeyValuePair) with real run traffic; the
+2.3 and 1.2 rows come from the static basis (method sampled in game, exits barely run in the host), so only the 5.5 is host-proven.
+Corpus verify (CallExit=1 VtOps=1 lazy on, INLINE=2 WIDE=1): 246 cases, 0 differ, 0 unstable, ok 42987, MISMATCH 0 (identical to the
+merged base); `node tools/selftest-all.ts`: 217 PASS, 0 FAIL.
+
+What a native `newobj.vt` needs [inferred from the 0xE561F9 handler read, not built]:
+1. Size at compile time: `[class+0x54]-4` (same as ldobj); compile as a permanent exit if class flag 4 (layout) is clear or 0xE52160 says not a value type.
+2. Zero-init: EA does not zero the struct in the handler; the ctor writes it (`[rec+0x20]` = vt cursor, `[ebp-0x50]` = cursor). We must `rep stos`/mov-zero the `align8(size)` bytes (KeyValuePair is 8 to 16, Enumerator ~16, ObjectGuid 8) to be exact against reused vt arena bytes only if the ctor leaves fields unset.
+3. Cursor: ctor `this` = the new cursor value, the vt cursor then advances by `align8(size)` and the result slot gets that pointer (the 0xE561AB-0xE561CC tail copies `[rec+0x20]` to the stack slot); that advance sits in the call block, not read yet.
+4. Ctor call goes through the existing lazy `EmitLazyCall` direct path (this = the vt pointer, args from the stack, no class guard); a ctor with no lazy body (e.g. KeyValuePair`2..ctor not compiled) bails, so KeyValuePair/Enumerator/ObjectGuid ctors must be in the compile list first.
+5. Exits stay exact: null-class / init / exception paths exit before any cursor change (as B1), ret.vt of the caller keeps the lazy body (B2 note: only 0.07% of mats), game port repeats the `8 + B_LVL` fix in the same piece.
+
+### B2b-build: native newobj of a value type (2026-11-08, branch `feature/monojit-exits-b2b`) [measured, host]
+
+Switch: host env `MONOHOST_JITNEWVT=1` (default off; needs `MONOHOST_JITLAZY=1`); game key `[MonoJit] NewVt` not added yet.
+
+EA facts read for this piece (TS3W.exe disassembly, `x86d.py`):
+- [verified] newobj 0xE56152: `[inv+0x1C]` = ip; ctor = `items[ip[1]]`, class = `[[ctor+8]+8]`, written to the caller record
+  `[rec+0x18]` (rec = `[ebp-0x2C]`); ip += 2 words. `[class+0x24] == [0x1220E8C]` takes the array-ctor path 0xE56188 (not ours).
+  0xE561F9: `[class+0x14] & 8` and 0xE52160 (VALUETYPE and not enum, or GENERICINST of a value-type container) -> 0xE5620C:
+  this = `[ebp-0x50]` = `[rec+0x20]` = the vt cursor `[ebp-0xC]`. A valuetype class failing 0xE52160 (enum / primitive) gets an
+  8-byte zeroed `[rec+0x20]` as this (0xE56217): not compiled here.
+- [verified] **No zero fill**: the handler does not clear the struct bytes; the ctor writes them. Ours matches (no fill).
+- [verified] 0xE5625F: esi -= params*8; stack_args = esi, or **0 with no params** (0xE56277); `[ebp-0x28]` = 1 then the call block
+  0xE56287 writes it to the callee record `+0x14` (0xE56346) = "newobj pending". The caller record keeps esi = args start, ip + 2
+  and the cursor **unchanged** (0xE562BC).
+- [verified] Frame return 0xE543C7: restores esi / cursor from the caller record; callee record `+0x14` != 0 jumps to the newobj
+  post 0xE561B0 (skips the return-value copy at 0xE54486): class `[rec+0x18]` valuetype and not enum -> `[esi]` = `[rec+0x20]`,
+  `[esi+4]` = `[rec+0x24]` (not written by this newobj: a stale word of that record), esi += 8.
+- [verified, jit-dump] **The cursor advance is not in newobj or the call block**: the transform puts `vtresult <size> 0 0` right
+  after every value-type newobj (List`1.GetEnumerator `vtresult 000C`, Slots.GetParentId `vtresult 0008`, ...). vtresult (compiled
+  since C1) moves nothing (the value already sits at the cursor) and adds align8(size). So the size at compile time is not needed;
+  layout flag 4 is kept only as a conservative gate.
+- [inferred] `[inv+8]` (retval) for a vt newobj is the stale `[ebp-0x54]`; a void ctor does not read it (ours: B_RSLOT as usual).
+
+Built (`native/monohost/monohost-jit.cpp`):
+- `JitNewVtClass` (the tests above at compile time: not the array path, flag 8, flag 4, 0xE52160); `JitLazySite` op 0xF4 = a
+  direct site of the ctor (transformed, instance, value-type this, no native body); a class failing any test stays EA's newobj for good.
+- `EmitLazyCall` `nvt`: this = cursor (VtLoad), no receiver slot (rsp = args start), no return-slot word, B_ARGS = 0 with no
+  params, ripW 2, no return copy; after the native ctor: `[esi]` = cursor, `[esi+4]` = `[slot(depth (+ own level in a lazy body)) + 0x24]`
+  (EA's stale high word), esi += 8. All bails (no lazy body, ForceJIT, depth slot, MonoInvocation, arena) run before any write and
+  take EA's newobj.
+- `JitLazyMatC`: a block whose call ip is a newobj (JitOrigWord == 0xF4) also gets caller record `+0x18` = class, `+0x20` = this and
+  callee record `+0x14` = 1, so EA's own frame return does the newobj post when the ctor exits after the native call (throw, any exit).
+- `JitPreTransform` transforms value-type ctors of newobj sites; lazyOk loop and the emitter default branch take 0xF4 as a lazy site.
+- `kJitList` + `ObjectGuid..ctor` (KeyValuePair`2..ctor and Enumerator..ctor were listed). Count report line `jit newvt: ... sites N`.
+
+Corpus (`tools/jit-corpus.ts`, block `KB2` / `NEWVT_CASES` / `NEWVT_LIST` appended after the B3 block, older indices unchanged;
+JitCorpus.cs regenerated): JitKN.Sizes (structs of 1, 7, 12, 20 bytes and one with references; result stored, passed, returned,
+boxed, in arrays and fields; a `: this()` ctor), Thr / CatchThr (ctor throws ArgumentException / DivideByZeroException, caught
+outside and in the compiled caller), Chain / ChainThrow (newobj inside ctors four deep under a lazy chain three deep; innermost ctor
+divides by zero), Guid (ObjectGuid and an ObjectGuid-like struct), Coll (foreach over List / Dictionary: Enumerator and
+KeyValuePair newobj, KeyValuePair of struct key and value). Two fixture lessons: `"Class.*"` never matches `Class..ctor`
+(JitListed splits at the last dot), so the struct ctors are listed by full name (first runs had every corpus ctor as "no lazy body");
+a `Dictionary<ObjectGuid, int>` made inside the verified method gave one verify MISMATCH with NewVt on **and** off (fresh-object
+pairing, as JitKA.Pure), so Guid takes an array from the case body. New self-check: the compile list fits monohost (122 of 128 names).
+Count run: corpus ctor mats seen at JitNThr..ctor div.i4 and JitNMid..ctor vtldfld.u1 (the mat newobj path runs).
+
+Corpus verify, 251 cases (monohost count), `JITINLINE=2 JITWIDE=1 JITVTOPS=1`, each 0 differ 0 unstable:
+
+| NewVt | CallExit | lazy | per-call verify ok | MISMATCH |
+|---|---|---|---|---|
+| 1 | 1 | on | 60329 | 0 |
+| 1 | 1 | off | 62592 | 0 |
+| 1 | 0 | on | 60738 | 0 |
+| 1 | 0 | off | 62593 | 0 |
+| 0 | 1 | on | 61034 | 0 |
+| 0 | 1 | off | 62593 | 0 |
+| 0 | 0 | on | 61353 | 0 |
+| 0 | 0 | off | 62593 | 0 |
+
+An earlier matrix run (before the Guid fixture change) also had one `System.Type.GetTypeFromHandle` MISMATCH (Single[] region) in
+NewVt=1 lazy off, where no newobj site compiles (needs lazy); it did not repeat in the final matrix [inferred: flaky, unrelated].
+
+Replay `probe-out/jit-replay-all.txt --mode verify --lazy`, CallExit=1 INLINE=2 WIDE=1 VtOps=1: NewVt=1 and NewVt=0 each 5468 inputs,
+5282 ran, 0 differ, 0 unstable, 186 skipped, 0 faulted, ok 1413749, MISMATCH 0 (final build, two runs each). Logged flake: one
+earlier NewVt=0 replay stopped "on a fault" at input 3407 (no compiled-code fault line; rerun of the same build passed all inputs),
+the known host rebuild flake.
+
+Census held back (`tools/jit-hot.ts --count`, threshold 1.0, CallExit=1, same 105.1 ms/s sampled in 32 methods); CSVs
+`docs/data/results/2026-11-08-jit-exit-census-newvt{0,1}-ce1.csv`:
+
+| group | NewVt=0 | NewVt=1 |
+|---|---|---|
+| call | 12.3 (5) | 13.5 (6) |
+| callvirt | 10.0 (3) | 10.0 (3) |
+| newobj | **9.0 (3)** | **-** |
+| newarr | 4.8 (1) | 4.8 (1) |
+| box | 2.8 | 2.8 |
+| con.callvirt | 2.0 | 2.0 |
+| unbox | 0.5 | 0.5 |
+| **total** | **40.8** (14) | **33.0** (12) |
+
+Enumerator.get_Current (5.5) and List`1.GetEnumerator (2.3) now "compile"; Slots.GetParentId (1.2, static basis, host-only receivers)
+moves from newobj to its `call` (0.6 exits per execution). Value-type newobj exits in the run: 29733 -> 15 (BCL KeyValuePair /
+Enumerator / ObjectGuid sites 28275 -> 5: depth-slot bails); 132 newvt sites. `node tools/selftest-all.ts`: 217 PASS, 0 FAIL.
+No jit-bench timing (per brief).
+
+Next:
+- **B5 port: newobj.vt to game after A5 lands** (`native/ts3native/monojit.cpp`, `[MonoJit] NewVt`, the JitLazyMatC newobj fields,
+  `ObjectGuid..ctor` in the built-in list; same files as A5, so after it).
+- jit-bench on a quiet machine (A4 open item) can include a newobj.vt case.
+
 ## C: remaining call exits plan (2026-11-08, planning only, no compiler code) [measured from existing host logs unless marked]
 
 Sources (no new runs; no monohost run was needed, `probe-out/queue/job-running` names a bp-castrim smoke, not a jit-batch):
@@ -363,3 +514,111 @@ bench while a timing job runs; builds wait for the slot after the timing that st
 - **Sampled game weight** [measured, docs/207 rows, docs/537]: `Enum.Equals` is 9.8 ms/s self (docs/207 #2; 1.7 in the docs/537 run), and `DefaultEquals` / `InternalEquals` appear in no sampler table (the sampler has no icall frames; the icall time sits inside the `Enum.Equals` self row) [inferred]. The Enum.Equals row is mostly interpreter dispatch, call and `ret` teardown, which docs/139 §5 (call/return fast path) addresses, not a mat fix.
 - **At stake**: even if the mat were free and the compiled side reached the 1.0x to 1.1x of other call-bound methods, that is <= ~1 ms/s on the 9.8 [inferred upper bound]; from the 0.98x measurement, ~0.2 ms/s. The big enum-compare win is already at the source: the walk-style hook (docs/04) replaced the boxed `Enum.Equals` lookups, and typed comparers (docs/74) are the lever for the rest (~1.0% spread over ~10 dictionaries).
 - **Proposed piece**: none. Optional only after C0: if the game count run shows `Enum.Equals` with real exits at `DefaultEquals` w16 above ~10 per ms of sample, add a pure-icall kind 4 `InternalEquals` (no-ref same-class memcmp) beside C3; otherwise drop C7. The 94% mat share is a host-bench artifact, not a game finding.
+
+### C2 status (2026-11-08, branch `feature/monojit-c2`, not merged) [measured, host]
+
+Data only; no emitter edit. Added callees (lazy bodies): `SimClock.ElapsedTime` (3 overloads), `ScriptObject.get_Proxy`,
+`ScriptProxy.get_ObjectId`, `ObjectGuid..ctor`, and the 37 `ObjectComponent.get_BaseType` overrides in Sims3GameplaySystems
+(one name per class; the abstract base has no body; `get_Target` left out, low value). Struct ctors: `KeyValuePair`2..ctor` and
+`Enumerator..ctor` were already in the host list; they are new in the game list (the `Enumerator..ctor` row widens to every
+nested Enumerator ctor of the five assemblies, as `Enumerator.MoveNext` does).
+- Host: `kJitList` (`monohost-jit.cpp`), plus capacity only: `g_jitNames` 128 to 256, `g_jitListBuf` 4096 to 8192 (the corpus
+  `MONOHOST_JITLIST` was at 107 names). `tools/jit-corpus.ts` `C2_LIST` (`FxCompA/B/C.get_BaseType`, `FxProxy.get_ObjectId`) lists the fixture
+  stand-ins, so the GetComponent / get_ObjectId accessor cases run through lazy callees; no new fixture code.
+- Game list (not built, left for the next port): `LAZY_ROWS` in `tools/jit-hot.ts`, 42 new compile rows appended to
+  `docs/data/jit-hot.csv` (host-count columns blank), `native/ts3native/monojit-list.h` regenerated with
+  `node tools/jit-hot.ts --emit-native game-copy/assemblies` (58 to 125 bodies; the baseline regenerated byte-identical first).
+- Corpus verify (CallExit=1 VtOps=1 lazy on, INLINE=2 WIDE=1): 246 cases, 0 differ, 0 unstable, per-call ok 42987 to 58584, MISMATCH 0.
+- Replay `jit-replay-all.txt --mode verify --lazy` (flags as above, list = replay methods + the new names): 5468 inputs, 5282 ran,
+  0 differ, 0 unstable, 186 skipped, 0 faulted, ok 1413749, MISMATCH 0 (identical to before: no captured input reaches the new
+  names, so the replay proves no regression only). No host rebuild fault this time.
+- Census at 1.0 ms/s (`tools/jit-hot.ts --count`, CSVs `2026-11-08-jit-exit-census-c2-{base,after}.csv`): held back 40.8 ms/s in
+  14 methods to **36.3 in 12** (call 12.3 to 9.5, callvirt 10.9 to 9.2). The exit census model (`jit-exit-census.ts`) is unchanged
+  (static, same sampled methods).
+- Bail diff (count log): gone GetComponent w35 `no lazy body`, ScriptObject.get_ObjectId w16 `no lazy body`; DefaultComparer
+  w17 48 to 43. Moved: ElapsedTimeInMinutes w3 `no lazy body`=35 now sits in `SimClock.ElapsedTime` (lazy w2, normal w6, 35 each):
+  its callees `get_CurrentTicks` and `ConvertFromTicks` (static, float math) have no lazy body; next data row if wanted. Host-artifact
+  `depth slot`: Math.Min w6 830 to 890, fixture `FxCompA.get_BaseType` 3 (A3 artifact, as before); GetTypeFromHandle w8 +2. No new reason class.
+- `node tools/selftest-all.ts`: 217 PASS, 0 FAIL.
+
+### C2b status (2026-11-08, branch `feature/monojit-c2b` from b0a7b8ad, not merged) [measured, host]
+
+Data only. Added lazy bodies: `SimClock.get_CurrentTicks` and `SimClock.ConvertFromTicks` (one overload each; the only callees of
+the three `ElapsedTime` overloads, `ConvertFromTicks` calls nothing). Files: `kJitList` (`monohost-jit.cpp`), `LAZY_ROWS` (`tools/jit-hot.ts`),
+rows 173-174 in `docs/data/jit-hot.csv` (host columns blank), `native/ts3native/monojit-list.h` regenerated (125 to 127 bodies). ts3native not built.
+- Corpus verify (CallExit=1 VtOps=1 lazy, INLINE=2 WIDE=1): 246 cases, 0 differ, 0 unstable, per-call ok 58605, MISMATCH 0.
+- Replay `jit-replay-all.txt --mode verify --lazy`: 5468 inputs, 5282 ran, 0 differ, 0 unstable, 186 skipped, 0 faulted, ok 1413749, MISMATCH 0.
+  The first run stopped at input 3406 with `host fault C0000005 while rebuilding` (replay object rebuild, the tool does not resume on it); an identical rerun completed.
+- Census at 1.0 ms/s (count run with corpus + prep list, CSVs `2026-11-08-jit-exit-census-c2b-{base,after}.csv`; base = same build, list without the 2 names):
+  `jit-hot.ts` held back 46.9 ms/s in 15 methods before and after (this prep list adds 2 methods the C2 run did not have, so it is not comparable with 36.3).
+  `SimClock.ElapsedTime` call exits per call 1.991 to 0.009; bail rows `no lazy body` under ElapsedTime (105 + 1 + 105) are gone, one `depth slot` remains (host artifact).
+- Watch: `get_CurrentTicks` compiles with an `ldsflda` exit (1.22 exits per call) plus `ldfld.i8` slow path; in game it is a lazy body that leaves through that
+  exit on every call, so the real gain of C2b needs an `ldsflda` template (or may be a loss) [inferred]. Check in the C0 game count before shipping the list.
+- `selftest-all`: 216 PASS, 1 FAIL (`tools/harness/vanilla.ts --self-check`: `probe-out/queue/job-running exists`, a game job was running; unrelated).
+
+### C-int + B5: host integration and newobj.vt game port (2026-11-08, branch `feature/monojit-c-int`) [measured, host; built, selftested; not run in game]
+
+Branch from `feature/monojit-a5b` (96782819; A5b is not on master yet). Merged: `feature/monojit-exits-b2b` (7be580ce, clean),
+`feature/monojit-c2` at b0a7b8ad only (its tip 3ef0ceac, a stray merge of monojit-a5, left out), `feature/monojit-c2b` (ec2f4e4c, clean).
+- Conflicts (C2 merge): `kJitList` (C2 list kept; `ObjectGuid..ctor` once), `tools/jit-corpus.ts` (`C2_LIST` const before the KB2 block;
+  `jitList()` order KA_LIST, VTOPS_LIST, C2_LIST, NEWVT_LIST; case order unchanged: C2 adds no cases), the B2b self-check now reads
+  "compile list fits monohost (g_jitNames[256], g_jitListBuf[8192])", this file (both sections). JitCorpus.cs regenerated.
+- Game list: `SimClock.get_CurrentTicks` (C2b) is kept out: jit-hot.csv row 173 verdict `template first: ldsflda` (the game has a K_LDSFLDA
+  template, but the C2b host count shows 1.22 ldsflda exits per call in this method, so a lazy body would leave on every call; cause not
+  read [inferred: special static or class-init exit]). Host kJitList keeps it. `monojit-list.h` regenerated with `--emit-native`: 71 methods,
+  126 bodies (127 before; the rest byte-identical).
+
+Host gates, one build (corpus 251 cases, INLINE=2 WIDE=1 VtOps=1), each 0 differ, 0 unstable, MISMATCH 0:
+
+| NewVt | CallExit | lazy | per-call verify ok |
+|---|---|---|---|
+| 1 | 1 | on | 60350 |
+| 1 | 1 | off | 62614 |
+| 0 | 0 | on | 61374 |
+| 0 | 0 | off | 62614 |
+
+(The other four combinations also ran in the same chain, all 0 / 0 / MISMATCH 0; by the 2026-11-08 bundle rule only all-on vs all-off count.)
+Replay `jit-replay-all.txt --mode verify --lazy`, all on (CallExit=1 NewVt=1 VtOps=1): 5468 inputs, 5282 ran, 0 differ, 0 unstable,
+186 skipped, 0 faulted, ok 1413749, MISMATCH 0 (first run, no flake). Census at the end, all on (`tools/jit-hot.ts --count`, 1.0 ms/s,
+same 105.1 ms/s sampled in 32 methods): **held back 28.6 ms/s in 10 methods** (call 10.8 in 5, callvirt 9.2 in 3, newarr 4.8, box 2.8,
+con.callvirt 2.0, unbox 0.5, ldsflda 0.0 in 1); 40.8 on the merged base, 33.0 after B2b alone, 36.3 after C2 alone. CSV
+`docs/data/results/2026-11-08-jit-exit-census-cint-all.csv`.
+
+B5 port (`native/ts3native/monojit.cpp`), `[MonoJit] NewVt` (default 0, needs Direct=1; OK line ends `..., CallExit=%d, NewVt=%d`; ini key
+documented): `JitNewVtClass`, `JitLazySite` op 0xF4, `EmitLazyCall` nvt (this = cursor, no receiver slot, B_ARGS 0 with no params, no
+return-slot word, no return copy, post `[esi]` = cursor, `[esi+4]` = caller record +0x24, esi += 8), `JitLazyMatC` newobj state (caller
++0x18 class, +0x20 this, callee +0x14 = 1), pre-transform of listed value-type ctors (game gate: `JitListed`, as the call sites), lazyOk
+loop and emitter take 0xF4. Emitted bytes copied from the host lines; the only game difference is the existing reader-trap window around
+the call (Trap=1 only). The array-ctor class word is a global `g_jitArrCtorP = TS3A(0x01220E8C)` (selftest redirects it).
+- EA facts re-read in the game exe [verified, disassembly of `game-copy/bin/TS3W.exe`, sha256 equal to the host's `game-copy/monohost/TS3W.exe`,
+  so every handoff address holds in game]: 0xE56152 (ip at inv+0x1C, ctor = items[ip[1]], class = [[ctor+8]+8] -> caller rec +0x18, ip += 2
+  words), 0xE5617D `cmp [class+0x24], [0x1220E8C]` (array-ctor path), 0xE561F9 flag 8 + call 0xE52160, 0xE5620C this = [ebp-0xC] -> [ebp-0x50]
+  and rec +0x20, 0xE56277 stack_args = 0 with no params, 0xE56280 [ebp-0x28] = 1 -> callee rec +0x14 at 0xE56346, post 0xE561B0-0xE561C9
+  (flag 8 and not 0x10: [esi] = rec +0x20, [esi+4] = rec +0x24, esi += 8).
+- Selftest `TestMonoJitNewVt` (`monojit-test.h`): no-param and one-param ctors (result = cursor, high dword = record +0x24, ctor's field write
+  lands at the cursor, cursor unchanged, arena back), enum and array-ctor classes stay EA's newobj, depth-slot bail before any write, a ctor
+  exit under CallExit (mat writes caller +0x18 / +0x20, callee +0x14 = 1, inv this = cursor, args 0), NewVt=0 = EA's newobj. build.cmd
+  `monojit: ok`, `selftest ok`; `tools/selftest-all.ts` 217 PASS 0 FAIL; `tools/hook-sites.ts --check` pass (1023 addresses, 0 not in docs/68).
+- Pair **monojit1108c**: ts3native **0.36.204** (sha 6f6712cd73e6, commit f1290c28; 0.36.203 left free for dancediag1108), ts3fixes = monojit1108b
+  (55828c22b72c, no mods/ change). Files `game-copy/ts3native.asi.monojit1108c`, `game-copy/ts3fixes.package.monojit1108c`.
+- Game count mode: none (no jitbail / jitmat / jitnew / jitexit lines in ts3native; host only), so no C0 count arm. C0 needs a count-mode
+  port first (its own piece).
+
+Queue `tools/harness/queues/jit-exits.json`, rebuilt for the bundle rule (Rodney 2026-11-08: no per-switch arms; old per-switch arms removed):
+`bp-jit-exits-smoke` (5 min, all on, stopQueueOnFail) -> `bp/ip/sv-jit-exits-capture` (15 min, Mode=1 Capture=1, all switches on, files
+`probe-out/jit-capture-<w>-cint.jitcap`) -> host replay of each fresh capture with all switches on (queue.ts has no host step: the command
+is in the queue note; gate 0 differ, 0 faulted, MISMATCH 0) -> `bp/ip/sv-jit-exits-bundle-on` / `-off` (15 min, Mode=2 verify, jit set as
+jit-batch.json; logRequire the OK line with all three switch values). `--dry-run` parses (10 jobs). Not run.
+
+Follow-up piece (not built here, deadline): `tools/jit-replay.ts`
+1. `--switches VtOps=1,CallExit=0,NewVt=1` (maps to the MONOHOST_JIT* env of the run; default all from the environment), so a failing bundle
+   is bisected offline per switch on the same capture; print the set in the summary line.
+2. `--coverage`: per compiled method of the list (`jit: compiled` / `jitlazy` rows of the run log) the captured input count, and per method
+   the IL branches (`tools/jit-coverage.ts` ilBranches) with at least one input; methods with 0 inputs = the "rare path" list the game
+   bundle must target (written to the handoff and as a CSV).
+Provisional rare-path list [verified from the C2 replay note: no captured input reaches them in `jit-replay-all.txt`]: `SimClock.ElapsedTime`
+(3 overloads), `SimClock.ConvertFromTicks`, `ScriptObject.get_Proxy`, `ScriptProxy.get_ObjectId`, `ObjectGuid..ctor`, the 37
+`ObjectComponent.get_BaseType` overrides; the B2b newvt sites in game (KeyValuePair / Enumerator / ObjectGuid ctors) were never captured as
+newobj.vt either (the old capture ran without NewVt). Redo the list from the fresh captures with `--coverage`.
+
+Merge state: not merged to master (A5b is not on master; a hold was set: "branch fix: main checkout must be master before next job").

@@ -682,6 +682,77 @@ namespace MonoHostTest
             return s;
         }
     }
+    public struct JitN1 { public byte V; public JitN1(int v) { V = (byte)(v * 3); } }
+    public struct JitN7 { public int A; public short B; public byte C; public JitN7(int a, int b) { A = a; B = (short)b; C = (byte)(a ^ b); } }
+    public struct JitN20 { public int A, B, C, D, E; public JitN20(int a) { A = a; B = a + 1; C = -a; D = a * a; E = 7; } public int Sum() { return A + B * 3 + C + D * 5 + E; } }
+    public struct JitNRef { public string S; public int N; public object O; public JitNRef(string s, int n, object o) { S = s; N = n; O = o; } }
+    public struct JitNPart { public int A, B; public long C; public JitNPart(int a) : this() { A = a; } }
+    public struct JitNThr { public int V; public JitNThr(int k) { if (k < 0) throw new ArgumentException("k"); V = 100 / k; } }
+    public struct JitNMid { public JitN7 In; public int K; public JitNMid(int k) { In = new JitN7(k, -k); K = new JitN1(k).V; } }
+    public struct JitNOut { public JitNMid M; public JitTPt P; public JitNOut(int k) { M = new JitNMid(k); P = new JitTPt(k, M.K, M.In.A); } }
+    public struct JitNDeep { public JitNOut O; public JitNThr T; public JitNDeep(int k) { O = new JitNOut(k); T = new JitNThr(k & 7); } }
+    public struct JitNGuid { public ulong V; public JitNGuid(ulong v) { V = v; } }
+    public class JitKN
+    {
+        public JitN7 F; public JitNRef R;
+        static int H(int s, JitN7 d) { return ((s * 31 + d.A) * 31 + d.B) * 31 + d.C; }
+        static int H(int s, JitNRef r) { return ((s * 31 + r.N) * 31 + (r.S == null ? 1 : r.S.Length)) * 31 + (r.O == null ? 3 : 5); }
+        static int H(int s, JitNPart p) { return ((s * 31 + p.A) * 31 + p.B) * 31 + (int)p.C; }
+        static int H(int s, JitNOut o) { return (H(s, o.M.In) + o.M.K) * 31 + o.P.X * 7 + o.P.Sum(); }
+        static JitN7 Ret7(int k) { return new JitN7(k, k + 1); }
+        static JitN20 Ret20(int k) { if (k > 100000) return new JitN20(0); return new JitN20(k); }
+        static int Take(JitN7 d, JitN20 w) { return d.A + d.B + d.C + w.Sum(); }
+        public static int Sizes(JitKN o, int n)
+        {
+            int s = 0; JitN7[] a = new JitN7[3]; JitNRef[] r = new JitNRef[2]; object box = null;
+            for (int i = 0; i < n; i++)
+            {
+                JitN1 b = new JitN1(i); JitN7 d = new JitN7(i, -i); JitTPt p = new JitTPt(i, 2, -3); JitN20 w = new JitN20(i);
+                s = H(s, d) + b.V + p.Sum() + w.Sum();
+                o.F = new JitN7(i * 3, 9); a[i % 3] = new JitN7(-i, i); r[i & 1] = new JitNRef((i & 1) == 0 ? "ab" : null, i, (i & 2) == 0 ? (object)o : null);
+                o.R = new JitNRef("x", -i, a); box = new JitN7(i, 1);
+                s = H(s, o.F) + H(s, a[(i + 1) % 3]) + H(s, r[(i + 1) & 1]) + H(s, o.R) + ((JitN7)box).A;
+                s += Take(new JitN7(i, 4), new JitN20(-i)) + Take(Ret7(i), Ret20(i)) + new JitN20(i + 1).Sum() + new JitN1(i + 2).V;
+                JitNPart q = new JitNPart(i); s = H(s, q);
+            }
+            return s;
+        }
+        public static int Thr(int k) { JitNThr t = new JitNThr(k); return t.V + 1; }
+        public static int CatchThr(int k) { try { return new JitNThr(k).V; } catch (DivideByZeroException) { return -1; } catch (ArgumentException) { return -2; } }
+        static int D3(int k) { JitNDeep d = new JitNDeep(k); return H(0, d.O) + d.T.V; }
+        static int D2(int k) { int t = D3(k); if (t > 1000000) return t; return t + new JitN7(k, 1).C; }
+        static int D1(int k) { int t = D2(k); if (t > 1000000) return t; return t + new JitN1(k).V; }
+        public static int Chain(int n) { int s = 0; for (int i = 1; i < n; i++) s = s * 31 + D1(i); return s; }
+        public static int ChainThrow(int k) { return D1(k) + 1; }
+        public static int Guid(ObjectGuid[] a, int n)
+        {
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                ObjectGuid g = new ObjectGuid((ulong)(i * 0x100000001L)); JitNGuid h = new JitNGuid((ulong)i << 33);
+                a[i % a.Length] = g; s = s * 31 + g.GetHashCode() + (int)(h.V >> 33) + (g == new ObjectGuid((ulong)(i * 0x100000001L)) ? 1 : 0);
+                if (a[(i / 2) % a.Length].Equals(new ObjectGuid((ulong)((i / 2) * 0x100000001L)))) s += i;
+            }
+            return s;
+        }
+        public static int Coll(int n)
+        {
+            List<JitN7> l = new List<JitN7>(); Dictionary<int, JitN7> d = new Dictionary<int, JitN7>(); Dictionary<JitKey, string> e = new Dictionary<JitKey, string>();
+            List<KeyValuePair<int, string>> kl = new List<KeyValuePair<int, string>>();
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                l.Add(new JitN7(i, 2)); if (l.Count > 6) l.RemoveAt(0); d[i % 9] = new JitN7(-i, i); e[new JitKey(i % 7)] = (i & 1) == 0 ? "e" : null;
+                kl.Add(new KeyValuePair<int, string>(i, (i & 1) == 0 ? "k" : null)); if (kl.Count > 5) kl.RemoveAt(0);
+                foreach (JitN7 x in l) s = H(s, x);
+                foreach (KeyValuePair<int, JitN7> kv in d) s = H(s + kv.Key, kv.Value);
+                foreach (KeyValuePair<JitKey, string> kv in e) s = s * 31 + kv.Key.K + (kv.Value == null ? 1 : 2);
+                foreach (KeyValuePair<int, string> kv in kl) s = s * 31 + kv.Key + (kv.Value == null ? 3 : 4);
+                KeyValuePair<JitKey, JitTPt> p = new KeyValuePair<JitKey, JitTPt>(new JitKey(i), new JitTPt(i, 1, 2)); s += p.Key.K + p.Value.Sum();
+            }
+            return s;
+        }
+    }
     public struct JitKey : IEquatable<JitKey>
     {
         public int K;
@@ -696,7 +767,7 @@ namespace MonoHostTest
 
     public static class JitCorpus
     {
-        public const int Count = 225;
+        public const int Count = 230;
         static readonly int[] I4 = { 0, 1, -1, 2, -2, 3, 7, -7, 16, 31, 32, 33, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x3FFFFFFF, 0x40000000, int.MaxValue, int.MinValue, int.MinValue + 1, int.MaxValue - 1 };
         static readonly long[] I8 = { 0L, 1L, -1L, 2L, -2L, 7L, 0x7FFFFFFFL, 0x80000000L, -0x80000000L, 0xFFFFFFFFL, 0x100000000L, long.MaxValue, long.MinValue, long.MinValue + 1, -3037000500L, 3037000500L };
         static readonly int[] SH = { 0, 1, 7, 15, 16, 31, 32, 33, 63, 64, 65, -1, int.MinValue };
@@ -2288,6 +2359,31 @@ namespace MonoHostTest
                 case 224: // JitKB.Coll (B1 List of a struct, Dictionary with colliding struct keys and struct values, Dictionary<int, 7-byte struct>, enumerators)
                 {
             try { h = M(h, JitKB.Coll(60)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 225: // JitKN.Sizes (B2b newobj of 1-, 7-, 12-, 20-byte structs and one with references; stored, passed, returned, boxed, in arrays and fields; a ctor with : this())
+                {
+            JitKN o = new JitKN(); try { h = M(h, JitKN.Sizes(o, 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.Sizes(null, 2)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 226: // JitKN.Thr / CatchThr (B2b a ctor that throws ArgumentException or DivideByZeroException; caught outside and in the compiled caller)
+                {
+            try { h = M(h, JitKN.Thr(5)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.Thr(0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.Thr(-1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.CatchThr(4)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.CatchThr(0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.CatchThr(-3)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 227: // JitKN.Chain / ChainThrow (B2b newobj inside ctors four deep under a lazy chain three deep; the innermost ctor divides by zero)
+                {
+            try { h = M(h, JitKN.Chain(24)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.ChainThrow(8)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.ChainThrow(9)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 228: // JitKN.Guid (B2b ObjectGuid and an ObjectGuid-like struct via newobj, compared and stored in an array; a Dictionary<ObjectGuid, int> made here gave one verify MISMATCH with NewVt on and off, fresh-object pairing)
+                {
+            ObjectGuid[] a = new ObjectGuid[5]; try { h = M(h, JitKN.Guid(a, 40)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 229: // JitKN.Coll (B2b foreach over List / Dictionary: Enumerator and KeyValuePair newobj; KeyValuePair of struct key and value)
+                {
+            try { h = M(h, JitKN.Coll(30)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
             }
