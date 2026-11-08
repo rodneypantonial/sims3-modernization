@@ -381,7 +381,7 @@ Limits of the number:
 Read this as an upper-side estimate of the shape. 38 of 58 bodies see under 100 calls a pass, and game inputs differ. Rerun on a quiet machine before quoting a number anywhere.
 
 **Direct calls** (`call` rows, the fixed bench cases, lazy frames off vs on, ns per iteration; best of 7, one run each, same load): `JitLz` 48.5 -> 26.3, `JitLzChain` 69.7 -> 36.7, `JitLzVirt` 26.1 -> 14.4. Interpreted twins 65.0, 87.4, 34.5. `JitLzChain` read 119.6 in one earlier run, so these are loud. The cost of a materialised frame (`JitLazyMat`) has no bench case and is not shown.
-## 19. Capture holes closed: Direct and Inline sampled, three replay root causes (2026-11-08, ts3native 0.36.191, asi `jitcap1108`, host only)
+## 19. Capture holes closed: Direct and Inline sampled, three replay root causes (2026-11-08, ts3native 0.36.192, asi `jitcap1108`, host only)
 
 The §17 replay ran 4789 of 5468 game inputs. `Dictionary.TryGetValue` ran 32 of 543, `Array.IndexOf` and `RuntimeTypeHandle.get_Value` never ran, and calls through `Direct=1` and `Inline=2` were never sampled. Each hole has its own cause.
 
