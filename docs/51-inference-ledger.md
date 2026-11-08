@@ -6292,3 +6292,10 @@ Same columns as §3. Steam 1.67 exe, Ghidra decompile plus capstone on `game-cop
 | I-468-4 | 539 §14.1 | A part record's cells rec+4..+0x10 hold async-request results: untagged = an object released through vtable slot 1, tagged = pending | code shape of the third loop (`test cl,3`, `[[cell]]+4` call, cell = 0) | `cas trim: modelbuilder check` result vtables | a few TS3W vtables | other values: re-read the loop | verified (disassembly); result type inferred |
 | I-468-5 | 539 §14.2 | CasTrim's sweep (after save #11) freed none of the record, the builder or the value's memory | not covered by the 0.36.216 decoders | 0.36.218 detector / decoder erase-ring lookups | `never erased` | `ERASED by CasTrim`: the sweep is the writer's source | inferred (open) |
 | I-468-6 | 539 §14.3 | The 10-15 crash (`0x5CEB9A`) hit the same 0x74-byte ModelBuilder part record type (its `+0x44` vector), so 2 of 4 float-5 hits are ModelBuilder records and 1 predates CasTrim | docs/67 §3 record stride and dtor loop | a detector hit naming the record field | same record type | different owners | inferred |
+## 947. Lot message pool trim (docs/541, 2026-11-08)
+
+| Id | Doc | Claim | Test | Tool | Expected | Disproved by | Status |
+|---|---|---|---|---|---|---|---|
+| I-541-1 | 541 §0 | The 47-60 MB AllocSites row at `0x5C32E2` holds more than the lot pool (the callback is the shared main-heap Malloc) | AllocSites row next to the lot pool census in one Bridgeport run | allocsites + poolsnap.py | row > 20.2 MiB pool total | row == pool total | **inferred** |
+| I-541-2 | 541 §4 | Only the exit free-all can race a trim (no other code touches the cores or the free list without the mutex) | al323 and later runs with the trim on, quits included | lptrim lines, crash reports | no crash in the pool or the EA heap after a trim | a crash in `0x4E4250` / `0x4E5920` with a trim earlier in the session | **inferred** |
+| I-541-3 | 541 §4 | A trimmed pool grows back only on another world load | al323: census every 30 s between loads | poolsnap.py | cores flat between loads | cores climb in play | **measured** (al323: 53-82 cores between loads, flat in play; one run) |
