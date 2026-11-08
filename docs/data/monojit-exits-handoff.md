@@ -16,6 +16,7 @@ each, not run). Measured statically only (docs/207 census model, `tools/jit-hot.
 | Part | Switch (host env / game ini) | State |
 |---|---|---|
 | A call exits | `MONOHOST_JITCALLEXIT=1` / `[MonoJit] CallExit=1` (game key not added yet) | host code in, corpus green, census gain measured, more work below |
+| A1-A3 | branch `feature/monojit-exits-a` (on top of d572517d) | done, host only; see "A1-A3 results" below |
 | B vt opcodes | `MONOHOST_JITVTOPS=1` / `[MonoJit] VtOps=1` (planned) | design only, nothing written |
 
 ## Measurements so far [measured, host]
@@ -72,6 +73,57 @@ Per-bail counters on lazy call sites (one host count run, CallExit=1):
   per 133925 executions although its guard sites bail only ~23k times: the rest are mats that start in the callee
   (IEquatableOfTEqualityComparer`1.GetHashCode, 48276 ret exits in one instance) and are booked at the caller's call
   site. Next step A2 below.
+
+## A1-A3 results (branch feature/monojit-exits-a) [measured, host]
+
+**A2 cause [verified: count run + code]: the B_LVL push read the wrong word.** In a lazy body's call site the block's level
+is pushed as `push [esp + 4 + B_LVL]; inc [esp]`, but B_VT (round 10 C1) is pushed one word earlier, so it read the outer
+block's B_CIP (an ip pointer) instead of its B_LVL. Every lazy body at chain level 2 or deeper got a huge level; its own call
+sites then failed the depth test (`depth + level + 1 >= [ebp-0x30]`) on every call and wrote frames there. This was
+GetPrev's ~102k callvirt exits (all "depth slot" bails at level 2) and nearly all of the old "depth slot 22492". JitLazyMatC
+still stopped at the right block (it stops at a level <= 1), so it was a lost-speed bug, not a correctness bug. Fix: `8 + B_LVL`
+(`EmitLazyCall`). **The game port has the same line** (`native/ts3native/monojit.cpp` ~573, `4 + B_LVL`): fix it in A5 (or
+before, as its own change). It is not gated by CallExit, so it also helps CallExit=0. Chains of level 3+ really run now (corpus
+JitKA.Chain5*).
+
+Count-mode census added (kept, count mode only): `jitbail <caller> <word> <op> <lazy|normal> <guard|direct> <reason>=<n>...`
+(one counter per bail reason of each lazy call site) and `jitmat <n> <op> <word> <callee>` (lazy-body exits that wrote frames,
+by callee and exit position). After the fix the mats left are: ValueType.DefaultEquals 585503 at its `call` to the icall
+InternalEquals (no lazy body: an icall that allocates, so no lazy native call; 94% of all mats, but not a sampled hot method),
+Array.Copy 25164 (FastCopy icall), Array.Resize 24945 (newarr), IEquatableOfTEqualityComparer`1.GetHashCode/Equals 18007/9403
+(con.callvirt to a target with no lazy body). Bails by reason (CallExit=1): no lazy body 766342, depth slot 1560, cache class 449,
+boxed vt 16.
+
+**A3 decision: no slot fill; documented.** With B_LVL right, the depth test bails 1560 times in 16.0 M host lazy calls. A
+normal-body-only fill (EA's alloca, 0xE562E1-0xE5631F [verified]: d >= [ebp-0x30] -> [rec] = 0, [ebp-0x30] = d + 1; [rec] == 0
+-> esp -= 0x28, [rec] = esp, [esp+0x10] = 0; caller depth < 0x3F) was built and measured: depth bails 1559 -> 21, census
+unchanged (40.8 both), corpus green, but 5 more instructions on every normal-body site. Dropped; one comment at the depth
+test. The remaining bails are fresh ves_exec frames (every runtime invoke) before EA's first call that deep; the same will hold
+in game for native-to-managed calls. Not a docs/51 inference: both numbers are measured.
+
+Census, held back (threshold 1.0 ms/s, same sampled ms/s; count runs on this branch):
+
+| build | CallExit=0 | CallExit=1 |
+|---|---|---|
+| d572517d (handoff) | 57.9 | 53.7 |
+| feature/monojit-exits-a | 45.0 | **40.8** (call 12.3 in 5, callvirt 10.0 in 3, newobj 9.0, newarr 4.8, con.boxcallvirt 2.8, con.callvirt 2.0, unbox 0.5) |
+
+GetPrev (12.9 ms/s) is now "compile". Left in callvirt: GameObject.GetComponent 4.5, InteractionObjectPair.Equals 3.7,
+ScriptObject.get_ObjectId 1.7 (accessor fixtures; host-only receivers). Lazy calls from lazy bodies 1.02 M -> 1.88 M.
+
+A1 corpus (`tools/jit-corpus.ts`, one block "docs/537 §20 A1" before the accessor table, cases appended last as EXIT_CASES,
+list entries KA_LIST): 8 cases, 241 in all: pure icalls (szarray, rank 2/3, non-zero lower bounds, Rank; dim past the rank,
+negative dim, null this), boxed struct receivers (override = box + 4, inherited ValueType.GetHashCode = the box, interface
+call that mutates the box, polymorphic interface site, runs of one class, null receiver), lazy callee with a newobj exit,
+a five-deep lazy chain (exit at level 5), DivideByZeroException at level 5 after a frame write (thrown and caught in the
+compiled caller), exception after the mat. JitKA.Pure takes its arrays from the case body: allocating Array.CreateInstance
+inside the verified method gave one verify MISMATCH in every mode (fresh-object pairing of the verifier, case hash equal).
+Bench case 29/30 `JitLzAlloc 64` / `JitLzAllocPlain 64` (HostTest.LzAlloc: newobj at the first instruction of every call),
+added to `CALL_CASES` in `tools/jit-bench.ts`; not timed yet (A4, quiet machine).
+
+Corpus verify on the final build, 241 cases, 0 differ, 0 unstable in each mode: CallExit=1 lazy on ok 42552 MISMATCH 0;
+CallExit=1 lazy off ok 42854 MISMATCH 0; CallExit=0 lazy on ok 42637 MISMATCH 0. Still open for A4: replay verify --lazy,
+jit-exit-census CSVs, jit-bench (the game ran correctness jobs, bp/ip-jit-batch, while these host runs ran).
 
 ## B: design (not started; for a fresh agent)
 

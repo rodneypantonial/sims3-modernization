@@ -520,6 +520,75 @@ namespace MonoHostTest
             return s;
         }
     }
+    public interface IJitKAF { int F(int k); int Bump(); }
+    public struct JitKAS : IJitKAF
+    {
+        public int X;
+        public int F(int k) { if (k > 0) return X + k; return X - k; }
+        public int Bump() { X = X + 1; return X; }
+        public override int GetHashCode() { if (X > 0) return X * 3; return 7; }
+    }
+    public struct JitKAN : IJitKAF
+    {
+        public int X; public long W;
+        public int F(int k) { if (k > 2) return X * k; return k - X; }
+        public int Bump() { X = X + 2; return X; }
+    }
+    public class JitKAC : IJitKAF
+    {
+        public int X;
+        public int F(int k) { if (k > 0) return X ^ k; return X; }
+        public int Bump() { X = X + 3; return X; }
+    }
+    public static class JitKA
+    {
+        static int Len(Array a, int d) { if (d < -100) return 0; return a.GetLength(d); }
+        static int Low(Array a, int d) { if (d < -100) return 0; return a.GetLowerBound(d); }
+        static int Rank(Array a, int k) { if (k > 100000) return 0; return a.Rank; }
+        // the arrays come from the case body: verify mode pairs a compiled pass's fresh objects with the interpreter's only for plain allocations
+        public static int Pure(Array a1, Array a2, Array a3, Array lb, int n)
+        {
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int d = i % 3;
+                s += Len(a1, 0) + Len(a2, d & 1) + Len(a3, d) + Low(lb, d & 1) + Len(lb, d & 1) + Low(a2, d & 1) + Rank(a1, i) + Rank(a3, i) + Rank(lb, i);
+            }
+            return s;
+        }
+        public static int PureBad(Array a, int d) { return Len(a, d) * 10 + Low(a, d); }
+        public static int Boxed(int n)
+        {
+            JitKAS s = new JitKAS(); s.X = 4; JitKAN t = new JitKAN(); t.X = 5; t.W = 9;
+            object os = s, ot = t; IJitKAF fs = s;
+            int r = 0;
+            for (int i = -n; i < n; i++) r += os.GetHashCode() + ot.GetHashCode() + fs.F(i) + ((i & 7) == 0 ? fs.Bump() : 0);
+            return r + ((JitKAS)fs).X * 1000 + ((JitKAS)os).X;
+        }
+        public static int BoxedPoly(int n)
+        {
+            IJitKAF[] a = new IJitKAF[3]; JitKAS s = new JitKAS(); s.X = 1; JitKAN t = new JitKAN(); t.X = 2; a[0] = s; a[1] = t; a[2] = new JitKAC();
+            int r = 0;
+            for (int i = 0; i < n; i++) { IJitKAF f = a[i % 3]; r += f.F(i) + f.Bump(); }
+            for (int i = 0; i < n; i++) { IJitKAF f = a[(i / 8) % 3]; r += f.F(i - 20); }
+            return r + ((JitKAS)a[0]).X * 1000 + ((JitKAN)a[1]).X * 100 + ((JitKAC)a[2]).X;
+        }
+        public static int BoxedNull(IJitKAF f, int k) { return f.F(k) + 1; }
+        static JitKAC Mk(int k) { if (k > 100000) return null; JitKAC c = new JitKAC(); c.X = k; return c; }
+        static int MkX(int k) { JitKAC c = Mk(k); if (c == null) return -1; return c.X + 1; }
+        static int L5(int k) { if (k > 100000) return 0; return 100 / (k & 3) + Mk(k).X; }
+        static int L4(int k) { int t = L5(k); if (t > 100000) return t; return t + 1; }
+        static int L3(int k) { int t = L4(k); if (t > 100000) return t; return t + 2; }
+        static int L2(int k) { int t = L3(k); if (t > 100000) return t; return t + 3; }
+        static int L1(int k) { int t = L2(k); if (t > 100000) return t; return t + 4; }
+        static int Thr(int k) { JitKAC c = Mk(k); return c.X / (k & 1); }
+        public static int Callee(int n) { int s = 0; for (int i = 0; i < n; i++) s += Mk(i).X + MkX(i); return s; }
+        public static int Chain5(int n) { int s = 0; for (int i = 1; i < n; i += 4) s += L1(i); return s; }
+        public static int Chain5Throw(int k) { return L1(k) + 1; }
+        public static int CatchChain5(int k) { try { return L1(k); } catch (DivideByZeroException) { return -7; } }
+        public static int ThrowAfterMat(int k) { return Thr(k) + 1; }
+        public static int Always(int n) { int s = 0; for (int i = 0; i < n; i++) s += MkX(i & 15); return s; }
+    }
     public struct JitKey : IEquatable<JitKey>
     {
         public int K;
@@ -534,7 +603,7 @@ namespace MonoHostTest
 
     public static class JitCorpus
     {
-        public const int Count = 212;
+        public const int Count = 220;
         static readonly int[] I4 = { 0, 1, -1, 2, -2, 3, 7, -7, 16, 31, 32, 33, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x3FFFFFFF, 0x40000000, int.MaxValue, int.MinValue, int.MinValue + 1, int.MaxValue - 1 };
         static readonly long[] I8 = { 0L, 1L, -1L, 2L, -2L, 7L, 0x7FFFFFFFL, 0x80000000L, -0x80000000L, 0xFFFFFFFFL, 0x100000000L, long.MaxValue, long.MinValue, long.MinValue + 1, -3037000500L, 3037000500L };
         static readonly int[] SH = { 0, 1, 7, 15, 16, 31, 32, 33, 63, 64, 65, -1, int.MinValue };
@@ -2059,6 +2128,48 @@ namespace MonoHostTest
                 case 211: // Acc Household.EveryHumanSimDescription
                 {
             for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.EveryHumanCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 212: // JitKA.Pure (pure Array icalls: szarray, rank 2 and 3, non-zero lower bounds, Rank)
+                {
+            int[] a1 = new int[5]; int[,] a2 = new int[3, 4]; int[,,] a3 = new int[2, 3, 4]; Array lb = Array.CreateInstance(typeof(int), new int[] { 3, 2 }, new int[] { -2, 5 });
+            try { h = M(h, JitKA.Pure(a1, a2, a3, lb, 40)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 213: // JitKA.PureBad (GetLength / GetLowerBound: dim past the rank, negative dim, null this; EA throws)
+                {
+            int[] a1 = new int[2]; int[,] a2 = new int[2, 3];
+            try { h = M(h, JitKA.PureBad(a1, 0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.PureBad(a1, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.PureBad(a1, -1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.PureBad(a2, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.PureBad(a2, 2)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.PureBad(null, 0)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 214: // JitKA.Boxed (boxed struct receivers: an override (box + 4), ValueType.GetHashCode (the box), an interface call that mutates the box)
+                {
+            try { h = M(h, JitKA.Boxed(40)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 215: // JitKA.BoxedPoly / BoxedNull (two boxed structs and a class at one interface site, then runs of one class; a null receiver)
+                {
+            try { h = M(h, JitKA.BoxedPoly(48)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.BoxedNull(null, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.BoxedNull(new JitKAC(), 2)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 216: // JitKA.Callee / Always (a newobj exit in a lazy callee, at the entry of every call)
+                {
+            try { h = M(h, JitKA.Callee(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.Always(40)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 217: // JitKA.Chain5 (a lazy chain five deep, newobj exit at level 5)
+                {
+            try { h = M(h, JitKA.Chain5(40)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 218: // JitKA.Chain5Throw / CatchChain5 (DivideByZeroException at level 5 after a frame write; caught in the compiled caller)
+                {
+            try { h = M(h, JitKA.Chain5Throw(4)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.Chain5Throw(5)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.CatchChain5(8)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.CatchChain5(9)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 219: // JitKA.ThrowAfterMat (the frame is written at the newobj exit, then the callee divides by zero)
+                {
+            try { h = M(h, JitKA.ThrowAfterMat(3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.ThrowAfterMat(4)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
             }
