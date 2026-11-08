@@ -293,3 +293,61 @@ Pass rule: not "flat". Doomed swept at each save, and (registry - doomed) - live
 ### 11.5 Verdict
 
 Not ours: the stall is a repro wait missing on the trip, and `ctRefused` 1 is the designed travel-save refusal. Fixes are in the repro and the queue checks, no code change. Rerun (needs Rodney's OK): `bp-castrim-live-mode3` as is, same build; pass also needs the trip round trip to finish and the `*-compositor-*-travel.jpg` shots to match. CasTrim Mode 3 can ship ON this week only after that rerun passes: the sweep, the reload (`load_save` met after 50 s, reload shots taken) and the 3 sweeps are seen, the trip round trip under Mode 3 is not.
+
+## 12. Rerun `bp-castrim-live-mode3` 01:26 UTC: travel-save crash at `0x5E772C` (2026-11-08, ledger §456; static, no game run)
+
+Job: queue `castrim-live.json`, ts3native 0.36.190 (g2pair1108), `[CasTrim] Mode=3 Install=1 Probe=1 MinAgeSec=60`, repro `compositor-churn` with the travel waits of §11.1. Saves #1-#3 swept (doomed totals 894, 1752, 2048; household 0), `load_save` (world load #2), CAS, then `travel_vacation` 01:46:35. The game died at 01:46:56 in the travel save: `ACCESS_VIOLATION reading 0x00000001` at `0x005E772C`, thread 50516 (the sim thread, the insert thread), EA report `xcpt <machine> 26-11-08 09.46.51.txt`, no minidump.
+
+### 12.1 The fault: EA's outfit inventory in the SimService save [verified: disassembly TS3W 1.67, EA report, ts3native log]
+
+- `0x5E772C` is in `0x5E7690` (thiscall `(outfit, set, children)`, `ret 8`), the outfit inventory that the save's live set and our keep list both use (§10). It walks the outfit's part records (`[outfit+0x98]` to `[outfit+0x9C]`, 0x68 bytes each). Each record has two arrays of 5 compositor pointers, `[rec+0x14]` and then `[rec+0x38]`. For each non-null pointer it finds or inserts the compositor's key (`comp+8`, `0x5E67E0`) in the set, AddRefs it through vtable slot 0, releases the cell's old value (slot 1) and, with children = 1, closes over its children (`0x5E6FC0`).
+- The fault is in the second array (`[rec+0x38]`), slot 1 (`ebx` = 4): `esi` = `0x40A00000`, `edx` = `[esi]` = 1, and `mov eax,[edx]` (the vtable read) faults. The set cell was new (`edi` = 0). So that slot holds something that is not a compositor (a part compositor's first dword is vtable `0xFE68D8` or `0xFE68F4`). The frame comes from the EA report's stack data (esp `0x44B5759C`): record `0x334789A0`, outfit `0x35F8D460`, record end `0x33478CE0` (8 records), set `0x44B575D4`, children 1.
+- The caller is `0x5EFE11` in the SimService save `0x5EFD60`, in its loop over the outfit map (`svc+0xD8` / `+0xDC`). This is the inventory pass that builds the live set, before the writer `0x5ED3E0`. The save itself was called from `0x5F0378` (the post-save listener, gated on `[0x11ECBC4]+0x45`; log `save: > write: post-save listeners (+9484 ms)` right before the dump) through our `CtSaveHook`. Stack ref `ts3native+0x30DEF` is the return from `call [g_ctSave]` in the g2pair1108 asi, two instructions after its read of `[0x11ECBC4]+0x45`.
+- The second exception (`eip 0`, stack refs `004D7001`, `004D7140`, `0058D945`) happened on the same thread after the first: `call edx` at `0x4D6FFF` with `edx` 0, under frames of EA's crash-report path (`0x58D9xx`, the area of EA's own `0x58D9B6` crash). It is part of the crash handling, not a second cause and not the travel path [inferred].
+
+### 12.2 CasTrim's part: no erase reaches this pointer [verified: log, source; slot ownership inferred]
+
+- The only CasTrim code on the stack is `CtSaveHook` (`castrim.cpp:561-577`): counters, one read of `[0x11ECBC4]+0x45`, then EA's save. `CtWriteHook`, `CtSweepSave` and `CtKeepEa` (our own `0x5E7690` calls) run after the writer returns, so after this pass. The crash came first: there is no `cas trim: save #4` line (in the 01:09 run the same travel save logged `no sweep: no keep list` at that point).
+- No erase in the window: the last erase is the save #3 sweep (`sweep done: swept 2048 in total`, log line 7588). World load #2 is at line 8469 and the travel save at line 9238, and no sweep runs between them (`saves 3 ... swept 2048` at line 8785). A sweep only runs after a save that is not refused, and the travel save is refused (§11.2). So CasTrim erased nothing in the ~4 min from the reload to the crash.
+- Even if entries from before the reload had survived (the reload resetting the service is inferred: the registry was 35628 at the load, about save #3's written set of 35391 plus new inserts), no erased compositor can be in a slot:
+  - Everything `0x5E7690` reaches from the outfit map at save #3 is in EA's live set, which rule 3 keeps.
+  - The erase checks again that it is the same object, still at 2 references and not found since it was doomed (`castrim.cpp:515`).
+  - An erased compositor is unregistered from the cache (`0x5EE640`, flag 0), so no later find can put it into a slot.
+  - That a slot holds its own reference is inferred. It fits `0x5E7690`'s AddRef / Release and rule 1's counts (§10.4).
+- Q2 cases: the travel save sweeps nothing (refused). The keep list, household temp outfits and Named children only decide what is kept, and they ran at saves #1-#3, long before. Async is a keeping bit too. Nothing for a travelling Sim's outfit is erased on the trip.
+- The other CasTrim hooks are passive in this window. The insert, find, mark, CacheOutfit-name and fallback-flag hooks only count. The 3 probe call sites at `0x5C7901` / `0x5A2FFA` match EA's `0x4E69D0` (thiscall, 2 arguments, `ret 8`, the same as our `__fastcall (heap, edx, size, flag)`). The rebuild site was never hit (`fbRebuilt=0`). P3's `CtMemLine` reads the outfit map from the memory worker, read-only under `__try`.
+
+### 12.3 Seen before? [verified: search]
+
+- `5E772C`, `5E7690` as a fault, and `5EFE16`: only this run's files (`docs/data`, all `probe-out/queue` logs; one other hit was an object address, `35EFE160`). The 10 EA reports in Documents (11-06 to 11-08) contain 7 at `0x58D9B6`, 1 at null and 1 address-space report, and none at `0x5E772C`.
+- 01:09 run (`...-0049-ts3native.log`): the travel save #4 passed this same pass (`save: result 0 travel 1/1`, `castrim #17 save-end` logged), with no exception after the startup first-chance ones (lines 281-289). The §11 verdict on it stands: no fault; the harness ended the game at the FAIL. It had the same build, the same sequence (3 sweeps, `load_save`, CAS, trip) and swept more (3053). So the fault does not happen on every run.
+- No Mode 0 run of this repro (with `load_save` + CAS + trip) on g2pair1108 exists to compare.
+
+### 12.4 Verdict
+
+The CasTrim Mode 3 sweep is ruled out as the writer of this pointer: it made no erase in the window, and the set it erases excludes everything this pass walks [verified log + source]. Where the bad slot came from is not known. It is either a freed compositor whose memory was reused (`0x40A00000` is the start of a 64 KB page, where a mimalloc small page puts its first block [inferred]) or a part record overwritten by something else. It is neither proven EA's nor proven ours. Under the crash rule it stays "our build" until the logging run below names the slot's history (g2pair1108 also runs other code during the trip: P5c deferred object releases, the unseen movers). No code fix yet: a fix without a cause would only be a guess.
+
+### 12.5 Logging around the site, and the rerun
+
+Add to `castrim.cpp` (not built; crash-triage build window):
+
+1. `CtInstallProbes` (`castrim.cpp:680`): a 4th call site `{0x005EFE11, 0x005E7690, CtInvHook}`. `CtInvHook` is `__fastcall (outfit, edx, set, children)` (thiscall, `ret 8`, as `CtCloseFn` at `castrim.cpp:401`). Before it calls EA, it walks the outfit's records and both 5-slot arrays under `__try`. For a non-null slot whose first dword is neither part vtable it logs (first 20 per session) a `cas trim: inventory bad slot` line with:
+   - the outfit node key, record index / count, array (`+0x14` / `+0x38`), slot, value and its first 4 dwords;
+   - the 0x68 record bytes;
+   - `CtSlot(value)` (seen / used / cand ages);
+   - whether our sweep erased that address (item 2);
+   - the save number, the travel flag and the ticks since the last world load.
+
+   Then it calls EA as before. It is a detector, not a guard. It also checks the outfit node itself and the record range (end >= begin, a multiple of 0x68, under 64 records). Cost: ~1780 outfits x 8 records x 10 slots, about 140k reads a save, under 5 ms.
+2. `CtSweepStep` (`castrim.cpp:519`): a 4096-entry ring of erased object addresses with tick and key hash, so item 1 and the crash dump can say "erased by CasTrim N s ago" or "never erased by CasTrim".
+3. Crash forensics (`crashfx.cpp`): on a fault at `0x5E772C`, decode `[esp+0x10]` (record) and `[esp+0x14]` (outfit), the faulting `esi`, and the ring lookup of item 2.
+
+The earlier detectors stay on (P5c rings, draw and scene guards, heap check, allocsites).
+
+Rerun, after the logging build:
+- `bp-castrim-live-mode3` (as queued) twice. The fault came in 1 of 2 runs, so it is not a deterministic repro and needs 2 clean runs.
+- One off arm of the same repro with `Mode=0 Install=1 Probe=1` and the detector.
+
+Pass: both Mode 3 runs finish the trip round trip (I-455-4) with no `inventory bad slot` line and no crash. If the off arm shows a bad slot or the crash, the cause is not the sweep. If a bad slot names an address CasTrim erased, the sweep is the cause and the fix goes into rule 1 / the erase re-check.
+
+Ship ON this week: not yet. It needs the 2 clean Mode 3 runs above, including the trip, which also closes I-455-4.
