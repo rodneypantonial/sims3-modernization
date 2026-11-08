@@ -4,9 +4,9 @@
     {
       "id": "bp-castrim-live-mode3",
       "note": "Correctness (~24 min), Mode 3 live, docs/539 §7: repro compositor-churn (3 cycles of outfit churn, new NPC, aged townie, scratch save per cycle = 3+ saves, then shots after sweep, reload and vacation round trip). Build asi-castrim3 = ts3native.asi.castrim3 (0.36.187, 26eb005d), newest castrim build in builds.json. Pass: ctSwept > 0; ctMissed 0, ctOtherThread 0, ctRefused 0, ctFull 0 (read at every save); every \"cas trim: save #N mode 3: registry\" line: registry entries flat or falling from the second save; ctKeptAsync per save read from the same line (informational: those keys must stay, never swept); swept/refused counts per save; no FAIL line; scriptErrorsMax 0; shots *-compositor-{live,cas}-{start,sweep,reload,travel}.jpg match start by eye. Ships Mode 3 ON if nothing is missed.",
-      "asi": "game-copy/asi-castrim3/ts3native.asi",
+      "asi": "game-copy/ts3native.asi.g2pair1108",
       "pinReason": "a build of feature/castrim-mode3 (native + ts3fixes change)",
-      "fixesPackage": "game-copy/asi-castrim3/ts3fixes.package",
+      "fixesPackage": "game-copy/ts3fixes.package.g2pair1108",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "ini": {
