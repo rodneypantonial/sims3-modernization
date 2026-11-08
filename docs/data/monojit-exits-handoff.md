@@ -648,3 +648,10 @@ Merge state: not merged to master (A5b is not on master; a hold was set: "branch
   refused (the round trip accepts every real object, so the offsets hold). The original fault did not come back in these 6 runs,
   so the runs show no regression only; the self-check shows that the fault shapes are refused. Corpus verify (CallExit=1 VtOps=1
   lazy on): 246 cases, 0 differ, 0 unstable, ok 42987, MISMATCH 0.
+
+## jit-replay --switches / --bisect / --coverage (2026-11-08, branch feature/jit-replay-switches-coverage) [built, host gates not run]
+
+- `tools/jit-replay.ts --run <replay> --switches VtOps=1,CallExit=0,NewVt=1` (also Wide, Lazy, Inline=n) sets those MONOHOST_JIT* env switches; the set is printed (`jit-replay: switches ...`). `--bisect` reruns halves of the ON switches until the failing one is named (a pair that passes alone but fails together is named as a joint set; a failure with all candidates off is reported as not a switch).
+- `--coverage` runs the host with MONOHOST_JITCOVER=1 and writes `docs/data/results/<date>-jit-replay-coverage.csv` (method, edges, hit, calls, class rare|partial|full, missing IL edges); 0 calls = rare-path list. It needs a small native change (monohost-jitreplay.cpp: coverage reset before the replay, report after it), so `native/monohost/build.cmd` must run once first.
+- `--self-check`: 26 checks incl. the bisect demo on a fake failing switch (NewVt found in 5 runs). Passed.
+- NOT done: monohost rebuild and the host gates (replay all-on 0 differ/0 faulted, coverage CSV produced). bp-jit-batch was running (job-running) at 16:50-16:55 PHT, so no host or build run. Next: after the job ends and before 17:55 PHT, build.cmd, then `--run <replay> --switches VtOps=1,CallExit=1,NewVt=1 --lazy --coverage`.
