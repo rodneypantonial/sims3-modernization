@@ -1,4 +1,5 @@
 # Docs index
+- `docs/252-small-fix-rule-candidates.md` (2026-11-08, static, no game run): which off-by-default ts3fixes switches fit Rodney's small-fix rule (one repro run, no timing/A/B): 15 fit with a repro (queue `small-fixes-1108.json`, jazzparam, buffupdate, carnoroute, npcdriverpool, bookcarry, ageupabort, rewardgiver, uniformbackup, invnotyet, metricskillmissing, fireworksfizzle, petpoolorphan, reltablesapart, ageupkeepoutfits, bookhand), 5 fit but need a repro, the rest do not fit (hot path or save data).
 - `docs/COMPATIBILITY.md` (player-facing compatibility matrix, 2026-11-05, static only): 334 rows in `docs/data/compat-matrix.csv` (49 of the MTS top 100 + a player Mods folder, issue #165, + our test install), 25 overlap rows by mod, how to run `tools/compat-scan.ts` on your own folder
 # Docs index
 
