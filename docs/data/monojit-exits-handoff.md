@@ -648,3 +648,212 @@ Merge state: not merged to master (A5b is not on master; a hold was set: "branch
   refused (the round trip accepts every real object, so the offsets hold). The original fault did not come back in these 6 runs,
   so the runs show no regression only; the self-check shows that the fault shapes are refused. Corpus verify (CallExit=1 VtOps=1
   lazy on): 246 cases, 0 differ, 0 unstable, ok 42987, MISMATCH 0.
+
+## C4 design: allocation in compiled bodies (newarr, box, reference newobj) (2026-11-08, design only, no compiler code)
+
+Static reads only: capstone on `game-copy/bin/TS3W.exe` (Steam 1.67, same sha256 as the host copy, C-int section), plus the
+host source. Tags as everywhere: [verified] = disassembly or source read for this section, [inferred] = not checked.
+Reach claims come from a direct-call BFS (linear disassembly per function until `int3`, depth 6, no indirect calls): a
+"reaches" is real, a "does not reach" is only as good as that walk.
+
+### C4.1 What EA's handlers do
+
+| Op (word) | Handler | Steps [verified] |
+|---|---|---|
+| `box` 0xF9 | 0xE57200 | class = `items[ip[1]]` (`[[ebp-0x10]+0x14]`). Value-type test 0xE52160. **Value type:** size = 0xE6F5A0(class, 0); `mono_value_box` 0xEA3140(domain = `[[ebp+0xC]]`, class, `[esi-8]` = pointer into the vt area); vt cursor `[ebp-0xC]` -= align8(size) *after* the call; `[esi-8]` = box; ip += 2 words. **Enum or primitive** (0xE57252): 0xE52350(`class+0xA0`, `esi-8`, `esi-8`, 0) turns the stack slot into the raw value in place, then `mono_value_box`(domain, class, `esi-8`); no cursor change. Neither path writes `[ebp-4]`, `inv+0x1C` or ThreadContext `+0x15` before the call. |
+| `newarr` 0xF8 | 0xE57284 | eclass = `items[ip[1]]`; `mono_array_new` 0xEA30F0(domain, eclass, n = `[esi-8]`); `[esi-8]` = array; ip += 2 words. Nothing written before the call. |
+| `newobj` 0xF4, reference class | 0xE56152 -> 0xE56226 | `inv+0x1C` = ip; ctor / class as in B2b; ip += 2 words, `[ebp-4]` = ip; string class `[0x1220E84]` and array ctor `[0x1220E8C]` take their own paths; else ThreadContext `+0x15` = 0, `mono_object_new` 0xEA36F0(domain, class), `+0x15` = 1, caller record `+0x20` = obj, `[ebp-0x50]` = this = obj, then the common call block 0xE5625F/0xE56287 with `[ebp-0x28]` = 1; the post 0xE561EC pushes `+0x20` (one word, esi += 8). |
+
+Allocator chain [verified]:
+- `mono_object_new` 0xEA36F0 = `mono_class_vtable` 0xEA2AD0 + `mono_object_new_specific` 0xEA2DA0.
+- 0xEA2AD0 fast path: rti = `[class+0xB8]`, id = `[domain+0x58]`; rti, `word [rti] >= id` and `[rti+4+4*id]` != 0 -> that
+  vtable. Else 0xEA1E30 creates it.
+- 0xEA2DA0: vtable `+0x18 & 1` or class `+0x14 & 0x4000000` -> the proxy path (class lookup, method lookup,
+  0xE6EE20 class init); else 0xEA2690.
+- 0xEA2690 (object alloc): class `+0x14 & 0x800000` clear -> 0xEA14B0 = `GC_malloc_atomic` 0xE4BDC0(size) + `rep stosd`
+  zero; set -> `GC_malloc_explicitly_typed` 0xE50DE0(size, vtable `+4`) when the descriptor is non-zero, else `GC_malloc`
+  0xE4BE30. Word 0 = vtable, `[0x1220F40]`++, class `+0x14 & 0x20000` -> 0xE78F60 (finalizer registration), then the
+  profiler hook 0xEA4C30.
+- `mono_array_new` 0xEA30F0 = 0xE70B50(eclass, 1) (array class get -> 0xE706A0, may create the class) + 0xEA2AD0 +
+  `mono_array_new_specific` 0xEA2770.
+- 0xEA2770: n < 0 -> 0xE77080 (overflow exception) raised through `[0x1195B64]`; element size 0xE6B690; size overflow
+  -> 0xE78610 (the OOM raise); bytes = es*n + 0x18; atomic + `memset` 0 or typed / `GC_malloc`; `+4` = 0 (bounds),
+  `+8` = n, profiler hook.
+- `mono_value_box` 0xEA3140 = 0xEA2AD0 + 0xE6F580 (instance size) + 0xEA2690 + 0xEA4C30 + a size switch copy to `obj+4`.
+- Profiler hook 0xEA4C30: calls `[0x11F45F0]` only when `[0x1220E2C] & 0x80`. No ts3native or monohost source names
+  either address [verified: grep].
+- Every function above is cdecl (`add esp` after the call in the handlers) [verified].
+
+What can leave these calls other than by `ret` [verified reach, conditions not read]:
+- **Managed code:** 0xEA1E30 (vtable creation) -> 0xE71450 -> `mono_runtime_invoke` 0xEA1090. 0xE70B50 -> 0xE706A0 ->
+  0xE6EE20 (class init) -> 0xEB6080 -> 0xEB6020 -> 0xEA1090. 0xEA2DA0 reaches 0xEA1090 only through the proxy path
+  (0xE6EE20 at 0xEA2DEA). From 0xEA2690 and 0xE78F60, the walk finds no `mono_runtime_invoke` and no raise.
+- **Raises:** n < 0 and size overflow (0xEA2770); OOM: `GC_oom_fn` `[0x11949BC]` = 0xE78610 -> `mono_raise_exception`
+  0xEA18F0 -> `[0x1195B64]` = 0xE53740 (docs/120 §10.2). 0xE53740 reads TLS ThreadContext `+8` (the current frame),
+  builds the trace with 0xE529A0, sets env frame `+0x20` = exc and ctx `+0x14` = 1, then `longjmp`s to the `setjmp3` in
+  0xE59FD0. **A raise reads the frame chain**, and monojit.cpp `kJitReaders` already lists it ("native raise, trace").
+- **Finalizers:** `GC_finalize_on_demand` = 1, notifier NULL: no finalizer runs inside an allocation [verified docs/30
+  §12.3, docs/119 §11].
+
+### C4.2 What a GC during the allocation sees of an open lazy frame
+
+- **Arena (args, locals, eval stack, vt area):** chunks come from `GC_malloc_explicitly_typed(0x7FC, [0x11F424C])`
+  (0xD718BB, 0xD719E5) [verified]. `mono_gc_base_init` stores `(GC_new_proc(0xE69520) << 2) | 2` in `[0x11F424C]`
+  (0xE695CA-0xE695E8) [verified]. The mark proc 0xE69520 pushes `[chunk+8, [chunk])`, i.e. up to the chunk's top, and no
+  further [verified]. `EmitLazyCall` commits `[chunk] = top + size` before the callee runs (monohost-jit.cpp ~931), and it
+  bails before any write when the frame does not fit ("no arena chunk", "arena full") [verified source]. So every lazy
+  frame of the chain sits below top and is scanned, conservatively. That includes the box source struct in the vt area
+  (EA pops the cursor only after the call, and ours must too) and dead slots above esi.
+- **C stack:** the root hook `[0x11949CC]` -> 0xD71820 pushes the calling thread from its current page to the end of the
+  region (docs/119 §11). The lazy call blocks (`B_THIS`, `B_ARGS`, `B_RSLOT`, `B_VT`, ...), the native return addresses and
+  the callee-saved registers of our call sit there, so they are scanned too. The record array `ebp-0x4C74` is on that stack
+  as well: dead slots, and the Trap=1 poison (`0xBADF00xx`), are only read as non-pointers.
+- **Not seen:** caller-saved registers (eax/ecx/edx) across the call. Rule I2 below.
+- **The vt cursor** is a plain integer in `B_VT` and is only scanned as a word. **Frames** (ThreadContext `+8`, depth
+  `state+0x140`, records) are not read by Boehm's marker. The marker does read the state object's words, `+0x140`
+  included, because the state is a heap cell.
+- **Boehm does not move objects** [verified docs/537 §11, docs/119]. No pointer needs fixing after a collection, so a
+  precise root map buys nothing.
+- **Our own tools in a collection:** the gcroots / satb P2 push hooks read their own tables. The sampler, AsLgFrames,
+  AllocSites and the crash report see the chain shortened to the caller (docs/537 §2): that changes attribution, not
+  results. satb: new objects are fresh and need no pre-image (satb.cpp: "the new array is fresh"). Compiled stores into
+  the new object keep `e.satb`.
+
+### C4.3 Options
+
+| Option | What | Verdict |
+|---|---|---|
+| O1 materialize, then allocate, then resume native | write the frames (JitLazyMat), call EA's allocator, continue in the method's normal body | Pays a mat per allocation, and the mat is what an exit already costs. The gain would be only the rest of the method staying native. Rejected as the main path; kept as the miss path (see below). |
+| O2 GC-safe point with a precise root map | per-site live-ref map, GC callback reads it | Boehm is conservative and non-moving, and the frames are already scanned (C4.2). It solves nothing and adds a GC hook. Rejected. |
+| O3 call EA's allocator inside the lazy window, guarded | call only the leaf allocators that cannot create classes or run managed code; every slow or raising path exits before any change; one interceptor for the raise that cannot be pre-checked (OOM) writes the frames before EA's raise reads them | **Chosen.** |
+| O4 pinned shadow frame | write only the innermost record / MonoInvocation before the call | Gives a partial chain to a raise (wrong for depth > 1) at partial-mat cost. Rejected. |
+| O5 own allocator (inline `GC_malloc` replica) | skip 0xEA2690 | Duplicates EA's kind selection, finalizer and profiler logic for a few ns. Rejected: call EA's leaf. |
+
+### C4.4 Chosen design (O3)
+
+One switch: host `MONOHOST_JITALLOC=1`, game `[MonoJit] Alloc` (default 0, needs `Direct=1`; the OK line ends `..., Alloc=0|1`).
+It works in both body kinds. In a normal body the frames exist, so only the miss path and pre-checks apply.
+
+1. **Per-site vtable cache** (one dword per site, carved like the guard cells; 0 = unknown). A non-zero cache is the proof
+   that the vtable exists. EA never frees a vtable in the game's one domain [inferred: no domain unload in the game].
+   - box: the class's vtable;
+   - newarr: the rank-1 array class's vtable, plus `maxN` = (0xFFFFFFE7 - 0x18) / es, computed at fill time with
+     es = 0xE6B690(aclass);
+   - newobj: the class's vtable. Filled only if `vt+0x18 & 1` and `class+0x14 & 0x4000000` are both clear; otherwise the
+     site is marked as a permanent exit.
+2. **Fast path (cache != 0), no class creation, no managed code:**
+   - box, value type: `push [esi-8]; push class; push domain; call 0xEA3140`. 0xEA2AD0 takes its fast path, because the
+     vtable exists. Then `[esi-8]` = eax and cursor -= align8(size). size is taken at compile time from 0xE6F5A0's
+     formula, gated on layout flag 4 as B1; no layout means a permanent exit.
+   - box, enum / primitive: only the stack-slot forms whose 0xE52350 conversion is a no-op or a plain narrow (i4 / u1 /
+     i2 / u2 / i8 / r8 types by `class+0xA6`). Emit that narrow inline, then the same `mono_value_box` call. Other types
+     are permanent exits.
+   - newarr: `n < 0` or `n > maxN` (unsigned compare) -> exit before any change, and EA raises. Else `call 0xEA2770(vt, n)`;
+     `[esi-8]` = eax.
+   - newobj (reference): string / array-ctor / proxy classes are permanent exits at compile time. The ctor must have a lazy
+     body: every `EmitLazyCall` bail runs **before** the allocation. Then ctx `+0x15` = 0, `call 0xEA2DA0(vt)`, `+0x15` = 1
+     (EA writes it; vestigial per docs/130 §10.3, written anyway for exactness), this = eax. The ctor goes through the
+     B2b direct path with a reference `this`, then the post pushes `this` (one word, esi += 8). JitLazyMatC newobj state:
+     the caller record `+0x18` = class and `+0x20` = obj, and the callee `+0x14` = 1, as B2b, so a ctor exit after the
+     native call gets EA's post.
+3. **Miss path (cache == 0): "learn exit".** This is the ordinary exit, with one C call in front of EA's handler:
+   JitLazyMat (lazy body) writes the frames, then `JitAllocLearn(site)` runs with the frames real and the ves_exec locals
+   written. It does what EA's handler is about to do anyway:
+   - box / newobj: 0xEA2AD0(domain, class);
+   - newarr: 0xE70B50(eclass, 1) + 0xEA2AD0, then es.
+
+   It stores the cache, then jumps to EA's handler, which repeats the lookup on its fast path. Class or vtable creation,
+   a TypeLoad raise or managed code from class init run at the same op and in the same frame state as in vanilla, a few
+   instructions earlier. The cost is one exit, once per site (per domain).
+4. **Raise interceptor (OOM and anything unforeseen in the fast path).** At install, if `[0x1195B64]` == 0xE53740, replace
+   it with `JitRaiseHook`; otherwise `Alloc` stays off and logs it. Each lazy-body fast-path site writes a window record
+   before its call, `g_jitAw` = {esp at body level ([esp] = return into the caller's site, block above), ebx (arena base),
+   ebp, site ip, op, thread id}, and clears `esp` after the call: 2-3 stores each side. `JitRaiseHook(exc)`: on the
+   window's thread with `esp != 0`, build JitRegs from the record, call `JitLazyMatC`, write `inv+0x1C` = site ip for the
+   innermost frame, clear the record, then tail-jump to 0xE53740. EA then reads a full chain and `longjmp`s past our native
+   frames, which is fine: nothing of ours needs unwinding, and the mat performs no allocation. Normal-body sites write no
+   record: their frames are real.
+5. **Install gates:** C4 stays off with a log line when `[0x1220E2C] & 0x80` (profiler alloc hook) is set, when the raise
+   slot is not 0xE53740, or when the 0xEA2690 / 0xEA2770 / 0xEA3140 / 0xEA2DA0 prologue bytes differ from the host's
+   (the B1 / A5b byte-check pattern).
+
+Not covered (stay exits): `newarr` of a multi-dimensional class (that is `newobj` on the array ctor), `ldelema` with
+allocation, `con.boxcallvirt` (C5 builds on this box path), `mono_newobj` 0x1A3, `newobj` of String, and every class
+whose cache could not be filled.
+
+### C4.5 Invariants (each gets a selftest or a corpus case)
+
+- I1 Every lazy frame of the chain lies below its chunk's top at the call (the commit order in `EmitLazyCall`; no new
+  arena writes in C4).
+- I2 No object reference lives only in eax/ecx/edx across an allocator call: arguments are loaded from eval slots or
+  constants right before the push, and the result is stored to its eval slot as the first instruction after the call.
+- I3 box: the vt cursor pops only after `mono_value_box` returns. The source bytes stay below top during the collection.
+- I4 Inside a window, no EA code that reads frames runs except 0xE53740 behind `JitRaiseHook`, after the mat. That means
+  no 0xEA1E30, 0xE70B50 or 0xE6EE20 on the fast path: the cache proves the fast paths.
+- I5 No managed code inside a window: proxy classes excluded; finalizers off by `GC_finalize_on_demand`; class init only on
+  the miss path, with frames real.
+- I6 Every bail and pre-check runs before the first change: allocation, cursor, esi, ctx `+0x15`, record writes.
+- I7 Results equal EA: the same allocator leaf with the same arguments, so the same object kind, zeroing, finalizer
+  registration and profiler call; the same eval slot and cursor effects; ip effects through the existing exit rules.
+- I8 Household rule: not affected. The compiler changes no game decision, and exactness is the gate. No Sim-scope code.
+
+### C4.6 Corpus cases (`tools/jit-corpus.ts`, one block `KC4` / `ALLOC_CASES` / `ALLOC_LIST` appended last)
+
+1. box: structs of 1, 7, 12, 20 bytes and one with reference fields; enums of i4, u1, i8; int, long, double, bool, char;
+   box then `Equals` / `GetHashCode`; box in a lazy chain three deep; box of a struct read from an array and from a field.
+2. newarr: int[0], int[1], byte[1000], object[n], struct[n] with references, T[] in a generic instance, `Array.Resize`
+   growth loop; n = -1 (OverflowException caught in the compiled caller and outside); n = 0x7FFFFFFF of a long (size
+   overflow -> the OOM raise, caught).
+3. newobj reference: empty ctor, ctor with args, ctor that throws (caught outside and in a compiled caller), ctor with an
+   exit after the native call (newobj post through EA), a class with a finalizer, a MarshalByRefObject subclass (must stay
+   an exit), string and multi-dim array ctors (stay exits), `List<T>..ctor` and `Dictionary` `Slot` (the census rows).
+4. Miss path: the first execution of each site in a fresh corpus process (class created at the op), then a hit.
+5. GC under an open lazy frame: a corpus-only test env `MONOHOST_JITALLOCGC=N` calls `GC_gcollect` 0xE4A0B0 right before
+   every Nth fast-path allocation (both arms, so verify stays paired). Cases keep fresh objects only in eval slots and
+   locals of level-3 lazy frames and check them afterwards.
+6. Raise interceptor: native selftest only (corpus verify cannot inject a raise in one arm). A fake allocator raises
+   through the hook inside a level-2 window, and the test checks the chain, depth, records and `inv+0x1C` against an EA
+   raise at the same op.
+7. Bench: `JitLzAlloc` / `JitLzAllocPlain` (bench cases 29/30, already in `CALL_CASES`) plus box and newarr cases.
+
+### C4.7 Host gates, then game gates
+
+- Host, per the bundle rule: corpus verify all-on vs all-off (Alloc, CallExit, NewVt, VtOps), lazy on and off, 0 differ,
+  0 unstable, MISMATCH 0. The same with `MONOHOST_JITALLOCGC=64`. Replay `--mode verify --lazy` all on: 0 differ,
+  0 faulted. Census `tools/jit-hot.ts --count`: newarr and box rows gone or reduced, and no new bail reason.
+  `jit-bench.ts` on a quiet machine. `selftest-all` green.
+- Count line (count mode): `jit alloc: sites N box/newarr/newobj, learned N, permanent exits N (reason), raises
+  intercepted N`.
+- Game: selftests `TestMonoJitAlloc` in `monojit-test.h` (fast path, miss path, pre-check exits, interceptor with fakes,
+  install refusal on bad bytes or a set profiler flag, Alloc=0 = EA).
+- `jit-reader-trap` with `Alloc=1`: a collection inside a window reads `state+0x140` (a heap word the marker scans), so
+  `JitTrapReader` needs a "GC mark" range. Take it from `functions.csv` (Boehm `0xE4A000`-`0xE51000` [inferred bounds]),
+  counted as known in windows only when the EIP is in that range. Without it the gate fails on the first collection.
+- Then the jit-exits bundle (Mode=2 verify, BP/IP/SV, 15 min) with Alloc in the all-on set.
+
+### C4.8 Risks
+
+| Risk | Where | Mitigation |
+|---|---|---|
+| A missed path from a fast-path leaf into class init or managed code (the BFS skips indirect calls) | 0xEA2690, 0xEA2770, 0xEA3140 fast path | C4a reads those three bodies fully, indirect calls included, and records the result in the docs/51 ledger (reserve). The interceptor catches raises, and the trap catches frame reads. |
+| OOM inside the window | `GC_oom_fn` | Interceptor mat-on-raise; selftest. It is the Error 12 case anyway. |
+| Trap false unknowns from GC marking | reader trap | GC-mark range (C4.7). |
+| Stack-trace text differs (`inv+0x1C` of the innermost frame) | raise path | Lazy bodies have no clauses, so catch search is unchanged [verified docs/537 §10: clause methods get no lazy body]. Only trace text can differ [inferred]. |
+| Exactness of enum / primitive box narrowing | box primitive path | Only no-op or plain-narrow types; corpus case 1. |
+| Gain small | census | Model ceiling about 0.6 ms/s (box 0.88 + newarr 0.12 behind, newobj rows < 0.5 each); box also unlocks C5 (2.8 + 2.0 held back, ~0.5 model). |
+
+### C4.9 Build split
+
+| Piece | What | Files | Order | Model | Est. |
+|---|---|---|---|---|---|
+| C4a | Read 0xEA2690 / 0xEA2770 / 0xEA3140 / 0xE6B690 completely (indirect calls too) and confirm I4/I5; ledger entry; the byte prologue arrays | docs, docs/51 | first; static tools, daytime | Opus | 30-45 min |
+| C4b | Host: site cache cells, learn exit (`JitAllocLearn`), raise interceptor + window record, install gates, count line | `monohost-jit.cpp` (EmitExit, new emit helpers, InstallJit, JitCountReport) | after C4a | Opus | 60-90 min |
+| C4c | Host box (vt + enum/primitive) and newarr fast paths | `monohost-jit.cpp` emitter cases | after C4b | Opus | 45-60 min |
+| C4d | Corpus `KC4` cases 1-5 + bench cases; `MONOHOST_JITALLOCGC` test hook | `tools/jit-corpus.ts`, JitCorpus.cs regen, `tools/jit-bench.ts`, one env line in monohost | parallel with C4b/C4c (append-only) | Sonnet | 30-45 min |
+| C4e | Host reference newobj (ctor through the B2b direct path with a reference `this`, `+0x15`, JitLazyMatC newobj state) | `EmitLazyCall`, `JitLazyMatC` | after C4c; never at the same time as C5/C6 (same function) | Opus | 60-90 min |
+| C4f | Host gates (C4.7), census CSVs, handoff lines | runs | after each of C4c, C4e | Sonnet | 30 min per round |
+| C4g | Game port `[MonoJit] Alloc`, selftests, trap GC-mark range, pair + version, bundle queue entry | `monojit.cpp`, `monojit-test.h`, `ts3native.ini`, `builds.json` | last, after C-int is on master | Opus (port), Sonnet (queue) | 1-2 h |
+
+Total about 5-7 h of agent time, plus one host gate night-free window and the game bundle (3 x 15 min plus smoke). Order
+stays as in the C plan: build C4 only after C0 (a game count, which needs the count-mode port) shows box or newarr exits
+with real traffic in game. If C0 shows none, park C4 and C5 together. C4a is cheap and can run first either way.
