@@ -82,6 +82,9 @@ namespace Ts3Fixes
         // 0.36.148, Config(34) == 1: the last search's request id, feature mask (AutLiveCore.Feat) and top definition for the
         // crash log; Config(33) = the last finished job's native feature bits
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void SearchMark(int req, int mask, string def);
+        // P6, Config(35) == 1 (docs/data/tier2-rows35-handoff.md): the request the worker scores next has a household, selected
+        // or unknown actor (1) or not (0); the Query_CountObjectsInRange row answers only at 0. Worker only, no-op elsewhere
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void ActorScope(int hh);
     }
 
     // [AutShadow] pilot part 2, managed half (docs/122 §1.2, §3.5, §4, §5, §12.5). Shadow only: the worker's scores are
@@ -109,6 +112,7 @@ namespace Ts3Fixes
         {
             public int Id = -1, Mode, Objs, Pairs;
             public Sim Actor;
+            public bool Hh = true;  // household, selected or unknown actor (sim thread, at the post): the P6 row's gate
             public AutonomyT Aut;
             public CommodityKind C;
             public AutonomySearchType SearchType;
@@ -486,6 +490,7 @@ namespace Ts3Fixes
         }
         static bool sSweptAtLoad;
         static bool sReqLotRows;
+        static bool sActorScope;  // ts3native has ActorScope (Config(35)); else its P6 row stays shut for every actor
 
         // docs/124 §17: B14, the go-live consumer (passes through unless a Mode 3 search of that autonomy is in its game B13).
         // kAutLive packages only (default True since O6): the pass-through costs one interpreter frame under every meta B14 (docs/130 §11 budget).
@@ -539,6 +544,8 @@ namespace Ts3Fixes
                 sRainAnswer = sShelterHooked && sCreateSite != IntPtr.Zero && AutShadowNative.Config(32) == 1;
                 AppliedLog().Add("AutShadow: H11 shelter answer " + (sRainAnswer ? "on" : "off (rain pairs abort)"));
                 sFeatNative = AutShadowNative.Config(34) == 1;  // 0.36.148+: Config(33) job bits and SearchMark
+                sActorScope = AutShadowNative.Config(35) == 1;
+                if (sActorScope) AutShadowNative.ActorScope(1);  // sim thread: a no-op that resolves the icall before the worker needs it
                 AutShadowNative.SetRefs(sEmpty, sFmtException);
                 const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic;
                 AutShadowNative.SetMethods(typeof(Fixes).GetMethod("AutFinish", st).MethodHandle.Value,
@@ -893,7 +900,7 @@ namespace Ts3Fixes
             int at = sReqN;
             Request q = sReq = sReqs[at];
             q.Live = L;
-            q.Id = ++sNextId; q.Mode = mode; q.Actor = actor; q.Aut = a; q.C = c;
+            q.Id = ++sNextId; q.Mode = mode; q.Actor = actor; q.Aut = a; q.C = c; q.Hh = HhScope(actor);
             q.SearchType = a.CurrentSearchType; q.Flags = a.GetInteractionFlagsForCurrentSearch(); q.Hours = SimClock.HoursPassedOfDay;
             q.Objs = q.Pairs = 0;
             sRefs[at].Id = sWorks[at].Id = -1;
@@ -1097,6 +1104,7 @@ namespace Ts3Fixes
                     sReq = sReqs[i]; sWork = sWorks[i];
                     ScoreMeta(sReq, sWork);
                 }
+                if (sActorScope) AutShadowNative.ActorScope(sReqN > 0 && !sReqs[0].Hh ? 0 : 1);  // the offload items ride request 0
                 OffScore(true);  // docs/208 (AutOffload.cs)
             }
             finally { sInWork = false; }
@@ -1342,6 +1350,7 @@ namespace Ts3Fixes
             Array.Clear(r.RainWhy, 0, r.RainWhy.Length);
             Array.Clear(r.T2Ab, 0, r.T2Ab.Length);
             sCurRes = r;
+            if (sActorScope && OnWorker()) AutShadowNative.ActorScope(q.Hh ? 1 : 0);
             for (int o = 0; o < q.Objs; o++)
             {
                 int s = q.Start[o], e = q.Start[o + 1];
@@ -1424,6 +1433,13 @@ namespace Ts3Fixes
         }
 
         static bool OnWorker() { return sInWork && AutShadowNative.IsWorker(); }
+
+        // household rule (CLAUDE.md): a Sim the player controls, or one we cannot classify, counts as household
+        static bool HhScope(Sim s)
+        {
+            try { return s == null || s.HasBeenDestroyed || s.SimDescription == null || s.IsSelectable || s.Household == Sims3.Gameplay.CAS.Household.ActiveHousehold; }
+            catch (Exception) { return true; }
+        }
 
         // H11 (docs/127 §4): Autonomy.CalculateScoreForObjectInteraction, with Seasons on, rain or hail, an autonomy search
         // and an outdoor non-Sim target, creates a throwaway InteractionInstance (InteractionInstance.sNextId++, a static

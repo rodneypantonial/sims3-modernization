@@ -578,7 +578,7 @@ static void AsT2eRefresh(int i, void* body, const DWORD* key, int nKey, AsEnt& e
     g_asDescOf[slot] = d0, g_asOrig[slot] = o0;
 }
 static void TestAutShadowTier2IcE() {
-    assert(AS_NT2E == 5 && AS_NT2IC == 15 + AS_NT2E);
+    assert(AS_NT2E == 6 && AS_NT2IC == 15 + AS_NT2E);  // the sixth is P6 (TestAutShadowTier2CountRange)
     const char* nm[5] = {"ScriptCore.World::World_GetTilesWithFloorFeaturesImpl", "ScriptCore.World::World_FindPondRepresentativePositions",
                          "ScriptCore.World::World_GetLotLocationAtFloorImpl", "ScriptCore.World::World_GetWorldToHouseboatDisplayPositionImpl",
                          "ScriptCore.World::World_GetHouseboatDisplayToWorldPositionImpl"};
@@ -599,10 +599,10 @@ static void TestAutShadowTier2IcE() {
     g_asTier2Rows = g_asTier2IcRows = true, g_asT2eBits = 0;
     for (int i = 0; i < AS_NT2E; i++) assert(!AsDescOn(e0 + i));
     assert(AsDescOn(e0 - 1));
-    g_asT2eBits = 16;  // Tier2HouseboatRow alone
-    assert(AsDescOn(AS_NDESC - 1) && !AsDescOn(e0));
+    g_asT2eBits = 16;  // Tier2HouseboatRow alone (the P6 row after it stays off)
+    assert(AsDescOn(AS_NDESC - 2) && !AsDescOn(AS_NDESC - 1) && !AsDescOn(e0));
     g_asTier2IcRows = false;
-    assert(!AsDescOn(AS_NDESC - 1));
+    assert(!AsDescOn(AS_NDESC - 2));
     g_asTier2Rows = false, g_asT2eBits = 0;
 
     static DWORD pool[256];
@@ -673,6 +673,70 @@ static void TestAutShadowTier2IcE() {
     }
 }
 
+// P6 (docs/data/tier2-rows35-handoff.md, ledger §462): Query_CountObjectsInRange is the last row, behind Tier2CountRange (bit
+// 5) on top of Tier2Rows + Tier2IcRows; the same layout as Query_GetObjectsInRange; a dummy body with that cdecl layout gives
+// the stored count; the worker gate refuses the row (no lookup, no learn) unless ts3fixes cleared it for this request.
+static DWORD __cdecl AsT2FakeCount(DWORD type, float x, float y, float z, float r) {
+    return 0xAB000000u | (type & 0xFF) | (x * x + y * y + z * z < r * r ? 0x100u : 0u);
+}
+static void TestAutShadowTier2CountRange() {
+    const AsDesc& d = kAsDesc[AS_NDESC - 1];
+    assert(&d == AsT2Ic(20));
+    AsT2IcRow(20, "ScriptCore.Queries::Query_CountObjectsInRange", AO_CUT, AK_INT, 5, 4, AS_AB_QUERY);
+    const AsDesc* g = NULL;
+    for (int i = 0; i < AS_NDESC; i++) if (!strcmp(kAsDesc[i].name, "ScriptCore.Queries::Query_GetObjectsInRange")) g = &kAsDesc[i];
+    assert(g && g->nArg == d.nArg && g->at == d.at && g->owner == d.owner && !g->strMask);  // 0x7496E0 / 0x749770 [verified]
+    g_asTier2Rows = g_asTier2IcRows = true, g_asT2eBits = 31;  // every other E bit: still off
+    assert(!AsDescOn(AS_NDESC - 1) && AsDescOn(AS_NDESC - 2));
+    g_asT2eBits = 32;
+    assert(AsDescOn(AS_NDESC - 1) && !AsDescOn(AS_NDESC - 2));
+    g_asTier2IcRows = false;
+    assert(!AsDescOn(AS_NDESC - 1));
+    g_asTier2Rows = false, g_asT2eBits = 0;
+    static DWORD pool[64];
+    LONG poolN = 0;
+    AsEnt e;
+    auto fl = [](float v) { DWORD w; memcpy(&w, &v, 4); return w; };
+    const DWORD kIn[5] = {0x12345677, fl(1.0f), fl(0.0f), fl(1.0f), fl(2.0f)}, kOut[5] = {0x12345677, fl(3.0f), fl(0.0f), fl(3.0f), fl(2.0f)};
+    AsT2eRefresh(20, (void*)AsT2FakeCount, kIn, 5, e, pool, &poolN);
+    assert(e.r[0] == 0xAB000177u && e.r[1] == 0);
+    AsT2eRefresh(20, (void*)AsT2FakeCount, kOut, 5, e, pool, &poolN);
+    assert(e.r[0] == 0xAB000077u);
+    // actor gate: shut by default and at every run start; ActorScope works only on the worker
+    const int slot = AS_MAXIC - 2;
+    const AsDesc* d0 = g_asDescOf[slot];
+    const char k0 = g_asKind[slot];
+    const DWORD tid0 = g_asWorkerTid;
+    const LONG held0 = g_asHeld;
+    g_asHeld = -1;
+    g_asDescOf[slot] = &d, g_asKind[slot] = 0;
+    assert(g_asActorHh == 1);
+    g_asWorkerTid = 0;
+    AsIcActorScope(0);  // sim thread: no-op
+    assert(g_asActorHh == 1);
+    g_asWorkerTid = GetCurrentThreadId(), g_asStop = 0;
+    DWORD args[5];
+    memcpy(args, kIn, sizeof(args));
+    AsRet r;
+    const LONG h0 = g_asActorHhAborts, ring0 = g_asRingHead;
+    AsResetAbort();
+    AsWorkerAnswer(slot, args, &r);
+    assert(AsAborted() == AS_AB_OTHER && g_asActorHhAborts == h0 + 1 && g_asRingHead == ring0);  // no learn
+    AsResetAbort();
+    AsIcActorScope(0);
+    assert(g_asActorHh == 0);
+    AsWorkerAnswer(slot, args, &r);  // past the gate: no published version held here, so the next check aborts
+    assert(g_asActorHhAborts == h0 + 1 && AsAborted() == AS_AB_OTHER);
+    AsResetAbort();
+    AsIcActorScope(1);
+    assert(g_asActorHh == 1);
+    AsIcActorScope(0);
+    AsWorkerBegin();
+    assert(g_asActorHh == 1);
+    AsWorkerEnd();
+    g_asDescOf[slot] = d0, g_asKind[slot] = k0, g_asWorkerTid = tid0, g_asHeld = held0;
+}
+
 static void TestAutShadowRun() {
     Ts3nAutShadow& k = ts3native_autshadow;
     Ts3nMtProbe& m = ts3native_mtprobe;
@@ -695,7 +759,7 @@ static void TestAutShadowRun() {
     assert(g_mtOnEnter == AsSimEnter && g_mtOnLeave == AsSimLeaveLoop && g_mtJobHook == AsJobHook && g_asMode == 0 && g_sppN == 0);
     // ICs register at the first Simulate entry; Begin refuses until the methods are set
     AsSimEnter();
-    assert(g_t5Ics == 34 && k.icRegistered == 34 && AsIcVersion() == 11 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
+    assert(g_t5Ics == 35 && k.icRegistered == 35 && AsIcConfig(35) == 1 && AsIcVersion() == 11 && AsIcConfig(1) == 4 && AsIcConfig(2) == 20);
     {   // ImageSha (docs/218 §5): a fake MonoImage {.., raw_data +8, raw_data_len +0xC} over "MZ" + 510 zero bytes
         static u8 img[0x200] = { 'M', 'Z' };
         DWORD mi[16] = {}, arr[4 + 8] = {}, small[4 + 8] = {};
@@ -723,7 +787,7 @@ static void TestAutShadowRun() {
     g_mtInvoke = AfT5Invoke;
     AfT5Request(40);
     AsSimLeave();
-    assert(g_t5Ics == 34 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
+    assert(g_t5Ics == 35 && g_t5Roots == 4 && (k.rooted & 3) == 3 && g_asRefsRooted);
     assert(k.cutReq == 1 && k.refRuns == 0 && k.noWorker == 1 && g_t5Finish == 1 && g_t5Last == AS_LAST_NOWORKER && g_asRun == AS_RUN_IDLE);
     assert(k.batchReqs == 1 && k.batchCuts == 0 && k.simTicks == 1);
     {  // shared cut (docs/122 §14.18): requests posted before the cut join it, one cut and one finish; a full batch is busy
@@ -3232,4 +3296,5 @@ static void TestAutShadow() {
     TestAutShadowCost16();
     TestAutShadowCost17();
     TestAutShadowLive();
+    TestAutShadowTier2CountRange();
 }
