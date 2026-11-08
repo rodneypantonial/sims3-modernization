@@ -119,7 +119,10 @@ const TIER2_CUT = new Set(['World_GetTerrainSurfaceTypeImpl', 'World_GetFloorSur
 export const TIER2_BUILT = new Set(['World_GetPoolObjectIdForPoolBelowPositionImpl', 'Objects_GetForward',
   // G1 terrain and floor (docs/data/tier2-rows-handoff.md)
   'World_GetTerrainHeightImpl', 'World_GetTerrainTypeImpl', 'World_HasFloorFeaturesImpl', 'World_HasFloorFeaturesWorldPosImpl',
-  'World_IsCameraRoutableImpl', 'World_IsOnPlatformImpl']);
+  'World_IsCameraRoutableImpl', 'World_IsOnPlatformImpl',
+  // G2 pools, G3 lot and room, G4 object fields and session
+  'World_IsInPoolImpl', 'World_HasPoolImpl', 'World_GetPondAtPoint', 'World_GetRoomIdImpl', 'World_LotIsEntranceFromTargetPointImpl',
+  'Objects_GetBoundingBox', 'Objects_IsValid', 'World_LightGetDimmerImpl', 'World_GetWorldFileName']);
 export function icClass(name: string): string {
   const meth = name.slice(name.indexOf('::'));
   if (snap.has(meth)) return snap.get(meth)!;

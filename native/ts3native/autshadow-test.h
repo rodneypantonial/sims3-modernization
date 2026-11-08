@@ -470,10 +470,75 @@ static void TestAutShadowTier2IcG1() {
         assert(AsT2IcCall(5, (void*)AsT2FakePlatform, b).lo == 1);
     }
 }
-// G2 pools (rows 6-8), G3 lot/room (rows 9-10), G4 object fields + session (rows 11-14): their lanes fill these
-static void TestAutShadowTier2IcG2() {}
-static void TestAutShadowTier2IcG3() {}
-static void TestAutShadowTier2IcG4() {}
+// G2 pools (rows 6-8): bool returns with junk high bytes, a uint pond index
+static DWORD __cdecl AsT2FakeInPool(float x, float, float z) { return 0x9900u | (x + z > 3 ? 1u : 0u); }
+static DWORD __cdecl AsT2FakeHasPool(DWORD lotLo, DWORD, DWORD x, DWORD z, DWORD lvl) { return 0x4400u | ((lotLo + x + z + (lvl & 0xFF)) == 10 ? 1u : 0u); }
+static DWORD __cdecl AsT2FakePond(DWORD lotLo, DWORD lotHi, float x, float, float) { return lotLo ? 5u + (DWORD)x : lotHi; }
+static void TestAutShadowTier2IcG2() {
+    AsT2IcRow(6, "ScriptCore.World::World_IsInPoolImpl", AO_WORLD, AK_INT, 3, 1, AS_AB_POS);
+    AsT2IcRow(7, "ScriptCore.World::World_HasPoolImpl", AO_WORLD, AK_INT, 5, 1, AS_AB_POS);
+    AsT2IcRow(8, "ScriptCore.World::World_GetPondAtPoint", AO_WORLD, AK_INT, 5, 4, AS_AB_POS);
+    auto fl = [](float v) { DWORD w; memcpy(&w, &v, 4); return w; };
+    const DWORD a[3] = {fl(2.0f), fl(0.0f), fl(2.0f)};
+    const AsRet r = AsT2IcCall(6, (void*)AsT2FakeInPool, a);
+    assert(r.lo == 1 && r.hi == 0);
+    const DWORD b[3] = {fl(0.0f), fl(0.0f), fl(2.0f)};
+    assert(AsT2IcCall(6, (void*)AsT2FakeInPool, b).lo == 0);
+    const DWORD c[5] = {4, 0, 3, 2, 0x11223301};  // level is an sbyte: only the low byte counts
+    assert(AsT2IcCall(7, (void*)AsT2FakeHasPool, c).lo == 1);  // 4+3+2+1 = 10, high bytes masked
+    const DWORD c2[5] = {4, 0, 3, 2, 2};
+    assert(AsT2IcCall(7, (void*)AsT2FakeHasPool, c2).lo == 0);
+    const DWORD d[5] = {1, 0, fl(3.0f), fl(0.0f), fl(0.0f)};
+    assert(AsT2IcCall(8, (void*)AsT2FakePond, d).lo == 8);
+    const DWORD d0[5] = {0, 6, fl(3.0f), fl(0.0f), fl(0.0f)};  // lot 0: the world pond table
+    assert(AsT2IcCall(8, (void*)AsT2FakePond, d0).lo == 6);
+}
+// G3 lot and room (rows 9-10): short return (masked to 2 bytes, 0xFFFF = no room), bool
+static DWORD __cdecl AsT2FakeRoom(DWORD lotLo, DWORD lotHi, DWORD x, DWORD z, DWORD lvl, DWORD def) {
+    return 0xABCD0000u | (lotLo || lotHi ? ((x + z + lvl + def) & 0xFFFF) : 0xFFFFu);
+}
+static DWORD __cdecl AsT2FakeEntrance(DWORD lotLo, DWORD) { return 0x6600u | (lotLo == 9 ? 1u : 0u); }
+static void TestAutShadowTier2IcG3() {
+    AsT2IcRow(9, "ScriptCore.World::World_GetRoomIdImpl", AO_WORLD, AK_INT, 6, 2, AS_AB_POS);
+    AsT2IcRow(10, "ScriptCore.World::World_LotIsEntranceFromTargetPointImpl", AO_CUT, AK_INT, 2, 1, AS_AB_OTHER);
+    const DWORD a[6] = {1, 0, 2, 3, 1, 2};
+    const AsRet r = AsT2IcCall(9, (void*)AsT2FakeRoom, a);
+    assert(r.lo == 8 && r.hi == 0);  // high half masked off the short
+    const DWORD b[6] = {0, 0, 2, 3, 1, 2};
+    assert(AsT2IcCall(9, (void*)AsT2FakeRoom, b).lo == 0xFFFF);
+    const DWORD c[2] = {9, 0};
+    assert(AsT2IcCall(10, (void*)AsT2FakeEntrance, c).lo == 1);
+    const DWORD c2[2] = {8, 0};
+    assert(AsT2IcCall(10, (void*)AsT2FakeEntrance, c2).lo == 0);
+}
+// G4 object fields and session (rows 11-14): struct return through the hidden result pointer (first argument, returned in eax),
+// bool, float, and a string pointer (AK_REF is stored as the 4-byte value, never answered by the worker)
+static DWORD* __cdecl AsT2FakeBBox(DWORD* out, DWORD idLo, DWORD idHi) {
+    for (int i = 0; i < 6; i++) out[i] = idLo * 10 + idHi + i;
+    return out;
+}
+static DWORD __cdecl AsT2FakeValid(DWORD idLo, DWORD) { return 0x1100u | (idLo != 0 ? 1u : 0u); }
+static float __cdecl AsT2FakeDimmer(DWORD idLo, DWORD) { return idLo == 3 ? 0.75f : 0.0f; }
+static const char* __cdecl AsT2FakeWorldName() { return "world"; }
+static void TestAutShadowTier2IcG4() {
+    AsT2IcRow(11, "ScriptCore.Objects::Objects_GetBoundingBox", AO_OBJ, AK_STRUCT, 2, 24, AS_AB_ROW);
+    AsT2IcRow(12, "ScriptCore.Objects::Objects_IsValid", AO_CUT, AK_INT, 2, 1, AS_AB_ROW);
+    AsT2IcRow(13, "ScriptCore.World::World_LightGetDimmerImpl", AO_CUT, AK_FP, 2, 4, AS_AB_ROW);
+    AsT2IcRow(14, "ScriptCore.World::World_GetWorldFileName", AO_WORLD, AK_REF, 0, 4, AS_AB_OTHER);
+    DWORD box[6] = {0};
+    const DWORD a[3] = {(DWORD)(uintptr_t)box, 2, 1};  // nArg + 1 dwords: the result pointer first
+    const AsRet r = AsT2IcCall(11, (void*)AsT2FakeBBox, a);
+    assert(r.lo == 0 && r.hi == 0 && box[0] == 21 && box[5] == 26);  // the result pointer in eax is masked off
+    const DWORD b[2] = {5, 0};
+    assert(AsT2IcCall(12, (void*)AsT2FakeValid, b).lo == 1);
+    const DWORD b0[2] = {0, 0};
+    assert(AsT2IcCall(12, (void*)AsT2FakeValid, b0).lo == 0);
+    const DWORD c[2] = {3, 0};
+    assert(AsT2IcCall(13, (void*)AsT2FakeDimmer, c).f == 0.75);
+    assert(AsT2IcCall(13, (void*)AsT2FakeDimmer, b).f == 0.0);
+    const AsRet n = AsT2IcCall(14, (void*)AsT2FakeWorldName, nullptr);
+    assert(!strcmp((const char*)(uintptr_t)n.lo, "world"));
+}
 
 static void TestAutShadowRun() {
     Ts3nAutShadow& k = ts3native_autshadow;

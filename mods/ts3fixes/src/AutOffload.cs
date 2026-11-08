@@ -742,10 +742,48 @@ namespace Ts3Fixes
             v[5] = Sims3.SimIFace.World.IsOnPlatform(p) ? 1 : 2;
         }
 
-        // G2 pools (slots 6-8), G3 lot and room (9-10), G4 object fields and session (11-14): their lanes fill these
-        static void IcG2(GameObject o, long[] v) { }
-        static void IcG3(GameObject o, long[] v) { }
-        static void IcG4(GameObject o, long[] v) { }
+        // G2 pools, slots 6-8 (IsInPool, HasPool, GetPondAtPoint): the lot rows need a lot, the pond row asks the world (lot 0) too.
+        static void IcG2(GameObject o, long[] v)
+        {
+            Vector3 p = o.Position;
+            Lot lot = o.LotCurrent;
+            if (lot != null)
+            {
+                LotLocation loc = new LotLocation();
+                Sims3.SimIFace.World.GetLotLocation(p, ref loc);
+                v[7] = Sims3.SimIFace.World.HasPool(lot.LotId, loc) ? 1 : 2;
+                v[8] = (long)Sims3.SimIFace.World.GetPondAtPoint(lot.LotId, p) + 1;
+            }
+            v[6] = Sims3.SimIFace.World.IsInPool(p) ? 1 : 2;
+        }
+
+        // G3 lot and room, slots 9-10 (GetRoomId, LotIsEntranceFromTargetPoint); the room id is +1 so 0 stays "not asked"
+        static void IcG3(GameObject o, long[] v)
+        {
+            Lot lot = o.LotCurrent;
+            if (lot == null) return;
+            LotLocation loc = new LotLocation();
+            Sims3.SimIFace.World.GetLotLocation(o.Position, ref loc);
+            v[9] = (long)Sims3.SimIFace.World.GetRoomId(lot.LotId, loc, eRoomDefinition.Default) + 0x10001;
+            v[10] = Sims3.SimIFace.World.LotIsEntranceFromTargetPoint(lot.LotId) ? 1 : 2;
+        }
+
+        // G4 object fields and session, slots 11-14 (GetBoundingBox as a hash of the 6 float bits, IsValid, LightGetDimmer bits,
+        // GetWorldFileName length + hash)
+        static void IcG4(GameObject o, long[] v)
+        {
+            BoundingBox b = Sims3.SimIFace.Objects.GetBoundingBox(o.ObjectId);
+            long h = 17;
+            h = h * 31 + AutShadowCore.Bits(b.min.x); h = h * 31 + AutShadowCore.Bits(b.min.y); h = h * 31 + AutShadowCore.Bits(b.min.z);
+            h = h * 31 + AutShadowCore.Bits(b.max.x); h = h * 31 + AutShadowCore.Bits(b.max.y); h = h * 31 + AutShadowCore.Bits(b.max.z);
+            v[11] = h;
+            v[12] = Sims3.SimIFace.Objects.IsValid(o.ObjectId) ? 1 : 2;
+            v[13] = AutShadowCore.Bits(Sims3.SimIFace.World.LightGetDimmer(o.ObjectId));
+            string n = Sims3.SimIFace.World.GetWorldFileName();
+            long w = 7;
+            if (n != null) for (int i = 0; i < n.Length; i++) w = w * 31 + n[i];
+            v[14] = w + (n != null ? n.Length : 0) + 1;
+        }
 
         // The read part of Camera.GetClosestVisibleLot from the request's inputs, in the game's order: the candidate lots, then
         // the closest one. Not done: the sCurrentFocusedGreetedLot write and LotFocusChanged, which stay on the sim thread.
