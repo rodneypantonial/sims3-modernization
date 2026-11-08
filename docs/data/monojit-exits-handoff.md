@@ -649,9 +649,30 @@ Merge state: not merged to master (A5b is not on master; a hold was set: "branch
   so the runs show no regression only; the self-check shows that the fault shapes are refused. Corpus verify (CallExit=1 VtOps=1
   lazy on): 246 cases, 0 differ, 0 unstable, ok 42987, MISMATCH 0.
 
-## C0 game count mode (2026-11-08, branch `feature/monojit-count` from master a26cd097) [source only: not built, not compiled, not selftested]
+## C0 game count mode (2026-11-08, branch `feature/monojit-count` from master a26cd097) [built, selftested; not run in game]
 
-Paused by the coordinator before the build window; a `bp-jit-batch` job was running, so no native build was attempted.
+Status (2026-11-08 ~10:30 UTC): steps 1-4 below done; not merged, not run.
+- Selftest `TestMonoJitCount` (commit d42f3627): Count=0 emits fewer bytes than Count=1; no-lazy-body bail x2 (`jitbail ... EA normal
+  direct no lazy body=2`, `jitexit` op 2, `jitcalls` 2); ForceJIT=1; NewVt + CallExit ctor exit -> one `jitmat` at word 0 (so `r->edi`
+  in `JitLazyMatC` is the exit ip [verified by the selftest]; `r->eax` = op not asserted: the fake table has no name for it); enum newobj
+  `jitnew <m> 0 1 0 1C Ns.S.ctor`; begin/end lines, 0 left out. The test clears the lazy cells first (earlier tests reset only the count).
+  build.cmd `monojit: ok`, `selftest ok`; `tools/selftest-all.ts` 215 PASS 0 FAIL 5 SKIP (game-copy absent in the worktree);
+  `tools/hook-sites.ts --check` pass.
+- Pair `monojit-count1108` in builds.json: asi 7cba34f27c0e (ts3native 0.36.206; 0.36.205 = tier2p6, 0.36.207/208 other agents),
+  ts3fixes 0b13f7808580 built from this branch (mods = master a26cd097; tuning digest = release defaults 24e0fad3a692). Parked in the
+  main checkout's `game-copy/`.
+- Parser `node tools/jit-hot.ts --game-count <ts3native.log> [--out <host-style.log>]` (self-check cases added).
+- Queue arms `bp/ip/sv-jit-exits-count` in `tools/harness/queues/jit-exits.json` (15 min, bundle-on ini + `MonoJit.Count=1`, OK line
+  `..., NewVt=1, Count=1` + `^jitcount: end ` required). `--dry-run` parses (from the worktree it shows the pair files MISSING only because
+  the worktree has no game-copy; the main checkout has them).
+- **Next:** merge `feature/monojit-count` into master (builds.json / jit-exits.json conflicts: keep both sides' rows; version 0.36.206
+  stays this pair's). Then, after the jit-exits bundle jobs pass (count arms need the same bundle green):
+  `node tools/harness/queue.ts tools/harness/queues/jit-exits.json --no-smoke --only bp-jit-exits-count,ip-jit-exits-count,sv-jit-exits-count`,
+  then per job `node tools/jit-hot.ts --game-count <job ts3native.log> --out probe-out/jx/game-count-<w>.log` and
+  `node tools/jit-hot.ts --count probe-out/jx/game-count-<w>.log` / `jit-exit-census.ts --census` for the game census (held back ms/s).
+  Proof it works: each count job PASS with a `jitcount: end` line and a `--game-count` block with 0 left out.
+
+(Original pause note: paused by the coordinator before the build window; a `bp-jit-batch` job was running.)
 - In (`native/ts3native/monojit.cpp`): `[MonoJit] Count` (default 0; the OK line ends `..., NewVt=%d, Count=%d`; ini key documented in
   `ts3native.ini`). Off = no table and no emitted byte. On = one VirtualAlloc block `JcnTabs` (about 1.1 MB, memory only, no save data):
   exit sites (`EmitExit`, slow-path flag), lazy call-site bails per reason (`why[]` labels in `EmitLazyCall`, same 12 reasons and order
@@ -676,4 +697,4 @@ Paused by the coordinator before the build window; a `bp-jit-batch` job was runn
      Self-check with a two-block sample (takes the last, ignores a torn block without `end`).
   4. Queue: C0 arm in `tools/harness/queues/jit-exits.json`: `bp/ip/sv-jit-exits-count`, 15 min, bundle switches on (as the bundle-on arms)
      + `Count=1`, logRequire the OK line with `Count=1` and a `jitcount: end` line; `--dry-run` only.
-- Not checked: whether it compiles (no build ran); `r->eax` / `r->edi` in `JitLazyMatC` are assumed to be the pushad values as in the host.
+- Not checked (at the source-only commit): whether it compiles; now built and selftested, see Status above.
