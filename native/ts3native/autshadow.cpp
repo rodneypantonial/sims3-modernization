@@ -356,10 +356,24 @@ struct Ts3nAutShadow {
     LONG rainArm;         // +0xC8C, rain/hail outdoor pairs the worker armed (RainArm with a definition)
     LONG rainSkip;        // +0xC90, of those, CreateInstance calls not made (null result)
     LONG rainMiss;        // +0xC94, armed but the call never came (disarmed with no skip: ts3fixes aborts the pair `rain`)
+    // v22: races R1b pre-warm + R2b/R3a witness ([AutShadow] Races, autraces.cpp, docs/data/races-handoff.md)
+    LONG r1On;            // +0xC98, Races in force (bit 0 R1, bit 1 R2)
+    LONG r1Calls;         // +0xC9C, lazy getters called by the pre-warm (their done flag was clear)
+    LONG r1Fills;         // +0xCA0, host converter class caches filled by the pre-warm
+    LONG r1Guard;         // +0xCA4, converter guard bits 0x11EE588 after the last pre-warm (0x7FFF = all 15)
+    LONG r1Clear;         // +0xCA8, guards still clear after the last pre-warm (the worker aborts while > 0)
+    LONG r1Aborts;        // +0xCAC, worker answers aborted by a clear guard
+    LONG r2Rows;          // +0xCB0, witness rows (37 R2 + 6 R3)
+    LONG r2Bases;         // +0xCB4, baselines taken (first cut after each world event 7)
+    LONG r2Cuts;          // +0xCB8, cuts compared
+    LONG r2Unexp;         // +0xCBC, changes of rows that must not change after load (must be 0)
+    LONG r2Runtime;       // +0xCC0, changes of rows R2a lists as runtime-written (logged)
+    LONG r2First;         // +0xCC4, witness row index + 1 of the first unexpected change
 };
-extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {21};
+extern "C" __declspec(dllexport) Ts3nAutShadow ts3native_autshadow = {22};
 static_assert(offsetof(Ts3nAutShadow, alOn) == 0xB8C && offsetof(Ts3nAutShadow, al) == 0xBAC, "autshadow v20 layout");
-static_assert(offsetof(Ts3nAutShadow, rainArm) == 0xC8C && sizeof(Ts3nAutShadow) == 0xC98, "autshadow v21 layout");
+static_assert(offsetof(Ts3nAutShadow, rainArm) == 0xC8C && offsetof(Ts3nAutShadow, r1On) == 0xC98, "autshadow v21 layout");
+static_assert(offsetof(Ts3nAutShadow, r2First) == 0xCC4 && sizeof(Ts3nAutShadow) == 0xCC8, "autshadow v22 layout");
 
 enum { AO_OBJ, AO_LIST, AO_CUT, AO_WORLD, AO_MEMO, AO_STUB, AO_ABORT, AO_RNG };  // AO_RNG: per-unit MT streams (docs/125 §2)
 enum { AK_INT, AK_FP, AK_STRUCT, AK_REF, AK_ARRAY };
@@ -1329,11 +1343,14 @@ static void AsObjRegister() {
     }
 }
 
+#include "autraces.cpp"  // [AutShadow] Races: R1b pre-warm, R2b/R3a witness (docs/data/races-handoff.md)
+
 // routesnap's World_FireEvent detour, sim thread (docs/76 §2): world events 2, 3, 5, 7, 9, 0x0A and lot events 0x0D-0x10,
 // 0x46 force a full rebuild; 0x11 (OnObjectLotUpdate) moves objects between lot lists
 static void AsWorldEvent(DWORD id) {
     if (!g_as) return;
     if (id == 7) { g_asTracked = true; ts3native_autshadow.ready |= 4; AsObjRegister(); }
+    ArWorldEvent(id);
     if (id == 2 || id == 3 || id == 5 || id == 7 || id == 9 || id == 0x0A || (id >= 0x0D && id <= 0x10) || id == 0x46) AsEpochBump();
     else if (id == 0x11) InterlockedIncrement(&g_asListGen);
 }
@@ -1380,6 +1397,7 @@ static int AsWorkerAnswer(DWORD idx, DWORD* args, AsRet* r) {
     r->lo = kind == 's' ? args[0] : 0, r->hi = 0, r->f = 0;
     const AsDesc* d = g_asDescOf[idx];
     if (g_asStop) { AsAbort(AS_AB_STOP, idx); return fp; }
+    if (g_arR1Bad && (g_arOn & 1)) { InterlockedIncrement(&k.r1Aborts); AsAbort(AS_AB_OTHER, idx); return fp; }  // races R1b
     if (!d) { AsAbort(g_asNoDesc[idx], idx); return fp; }  // never the body: H12 route ICs would answer for handle 0
     if (d->owner == AO_ABORT) { AsAbort(d->reason, idx); return fp; }
     // P6: household Sims never get this row's answer (CLAUDE.md household rule): no lookup, no learn, the game scores it
@@ -3110,6 +3128,7 @@ LONG AsCut() {
     k.entries = m.n;
     k.snapBytes = (LONG)(m.n * sizeof(AsEnt) + sizeof(t.idx) + m.poolN * 4);
     k.listGen = gen;
+    ArCut();  // races R2b/R3a witness (Races bit 1)
     k.cuts++;
     QueryPerformanceCounter(&t1);
     k.cutLearnUs += us(t0, tp[0]), k.cutPrepUs += us(tp[0], tp[1]), k.cutRefreshUs += us(tp[1], tp[2]);
@@ -3220,6 +3239,7 @@ static bool ApplyAutShadow(const wchar_t* ini) {
         AsInstallGuards(lo, lo + min(s.Misc.VirtualSize, s.SizeOfRawData) / 4, imgLo, imgHi, textLo, textHi, all);
     }
     AsInstallFmt(AS_FMT_AT);
+    ApplyAutRaces(ini);
     g_asTracked = false;  // until routesnap's detour delivers world event 7
     AsInstallRun(ini, (ts3native_counters.mtReady & 2) != 0);  // part 2 rides [MonoThread]'s Simulate slot stub
     const Ts3nAutShadow& k = ts3native_autshadow;
