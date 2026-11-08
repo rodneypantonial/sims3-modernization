@@ -16,7 +16,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.211"  // 0.36.209 (feature/monojit-c3-game) and 0.36.210 (feature/tier2-l0) reserved for branches still building
+#define TS3NATIVE_VERSION "0.36.212"  // feature/monojit-arraycopy5 (pair arraycopy5-1108): [MonoJit] ClauseLazy on top of master1108 (0.36.211)
 #endif
 
 typedef unsigned char u8;
