@@ -392,9 +392,124 @@ static void JitLazyOff(const u8* rm) {
 static void JitTrapOpenStub();
 static void JitTrapCloseStub();
 
+// ---- count mode (docs/data/monojit-exits-handoff.md C0), off by default: [MonoJit] Count=1. The host's MONOHOST_JITCOUNT census in
+// game: one counter per exit site, per lazy call site and bail reason, per lazy-body exit that wrote frames (callee, exit word), calls
+// and positions run per compiled method. Off = no table, no emitted byte. Counters live in one VirtualAlloc block (never in a save);
+// JcnReport logs them as the host's jitbail / jitmat / jitnew / jitcalls / jitexit lines every 5 min, after each save and at exit.
+// Increments are plain `inc [abs]` (not locked): compiled code runs on the sim thread (and the loading thread before the first tick).
+static const int JCN_SITES = 32768, JCN_BAILS = 8192, JCN_MATS = 4096, JCN_LINES = 6000, JCN_REPORTS = 64;
+static const char* const kJcnBail[12] = {"null this", "null *this", "null vtable", "remoting", "boxed vt", "cache class", "no lazy body",
+                                         "ForceJIT", "depth slot", "no MonoInvocation", "no arena chunk", "arena full"};
+struct JcnSite { int meth; unsigned short op; bool slow; volatile LONG n; const unsigned short* ip; };
+struct JcnBail { const u8* callerRm; const unsigned short* ip; unsigned short op; bool lazy, guard; volatile LONG r[12]; };
+struct JcnMat { const u8* rm; DWORD ip; unsigned short op; LONG n; };
+struct JcnTabs {
+    JcnSite site[JCN_SITES]; JcnBail bail[JCN_BAILS]; JcnMat mat[JCN_MATS];
+    volatile LONG calls[JIT_METH_N], posRun[JIT_METH_N];
+    int siteN, bailN, matN, matLast, meth, reports; bool slow; DWORD lastTick; LONG lastSave;
+};
+static JcnTabs* g_jcn;
+static bool JcnOn() {
+    if (!g_jcn) g_jcn = (JcnTabs*)VirtualAlloc(NULL, sizeof(JcnTabs), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (g_jcn) g_jcn->lastTick = GetTickCount(), g_jcn->lastSave = ts3native_counters.saveCount;
+    return g_jcn != NULL;
+}
+static void JcnExitSite(Em& e, const unsigned short* ip, DWORD op) {
+    JcnTabs* t = g_jcn;
+    if (!t || t->siteN >= JCN_SITES) return;
+    JcnSite& s = t->site[t->siteN++];
+    s.meth = t->meth, s.op = (unsigned short)op, s.slow = t->slow, s.n = 0, s.ip = ip;
+    e.incAbs(&s.n);
+}
+static JcnBail* JcnBailSite(const u8* callerRm, const unsigned short* ip, DWORD op, bool lazy, bool guard) {
+    JcnTabs* t = g_jcn;
+    if (!t || t->bailN >= JCN_BAILS) return NULL;
+    JcnBail& b = t->bail[t->bailN++];
+    memset(&b, 0, sizeof(b));
+    b.callerRm = callerRm, b.ip = ip, b.op = (unsigned short)op, b.lazy = lazy, b.guard = guard;
+    return &b;
+}
+static void JcnMatHit(const u8* rm, DWORD ip, DWORD op) {  // JitLazyMatC: the innermost callee and its exit ip
+    JcnTabs* t = g_jcn;
+    int i = t->matLast;
+    if (i >= t->matN || t->mat[i].rm != rm || t->mat[i].ip != ip)
+        for (i = 0; i < t->matN && (t->mat[i].rm != rm || t->mat[i].ip != ip); i++) {}
+    if (i == t->matN) { if (i >= JCN_MATS) return; t->mat[t->matN++] = {rm, ip, (unsigned short)op, 0}; }
+    t->mat[i].n++, t->matLast = i;
+}
+static const char* JcnOpName(DWORD op) { return op < 0x1A9 && g_jitOpNames[op] ? g_jitOpNames[op] : "?"; }
+typedef void (*JcnOut)(const char* line);
+static void JcnLog(const char* line) { Log("%s", line); }
+// the host's line formats (monohost-jit.cpp JitCountReport), only rows that ran; cut at JCN_LINES (bail / new / mat first)
+static int JcnReportTo(const char* why, JcnOut out) {
+    JcnTabs* t = g_jcn;
+    char line[640], cn[128];
+    int lines = 0, cut = 0;
+    auto put = [&]() { if (lines < JCN_LINES) out(line), lines++; else cut++; };
+    sprintf_s(line, "jitcount: begin %s #%d, %d methods, %d exit sites, %d call sites, %d mat rows", why, t->reports + 1, g_jitMethN, t->siteN, t->bailN, t->matN);
+    out(line);
+    for (int i = 0; i < t->bailN; i++) {
+        const JcnBail& S = t->bail[i];
+        int o = 0;
+        char rs[400];
+        rs[0] = 0;
+        for (int r = 0; r < 12; r++) if (S.r[r]) o += _snprintf_s(rs + o, sizeof(rs) - o, _TRUNCATE, " %s=%ld", kJcnBail[r], S.r[r]);
+        if (!o) continue;
+        sprintf_s(line, "jitbail %s %d %X %s %s%s", JitMethodName(S.callerRm, cn, sizeof(cn)), (int)(S.ip - *(const unsigned short* const*)S.callerRm),
+                  S.op, S.lazy ? "lazy" : "normal", S.guard ? "guard" : "direct", rs);
+        put();
+    }
+    // "jitnew <meth> <word> <exits> <vt> <class flags +0x14> <ctor>", vt = EA's value-type test 0xE52160 (as the host's line)
+    for (int s = 0; s < t->siteN; s++) {
+        const JcnSite& S = t->site[s];
+        if (S.op != 0xF4 || !S.n || S.meth >= g_jitMethN) continue;
+        const u8* rm = g_jitMeth[S.meth].rm;
+        const u8* c = (const u8*)(uintptr_t)(*(const DWORD* const*)(rm + 0x14))[S.ip[1]];
+        const u8* mm = c ? *(const u8* const*)(c + 8) : NULL;
+        const u8* k = mm ? *(const u8* const*)(mm + 8) : NULL;
+        if (!k) continue;
+        const bool vt = k[0xA6] == 0x11 ? !(k[0x14] & 0x10)
+                      : k[0xA6] == 0x15 && (*(const DWORD*)(*(const u8* const*)(*(const u8* const*)(k + 0xA0) + 4) + 0x14) >> 3 & 1);
+        sprintf_s(line, "jitnew %d %d %ld %d %X %s", S.meth, (int)(S.ip - *(const unsigned short* const*)rm), S.n, vt, *(const DWORD*)(k + 0x14), JitMethodName(c, cn, sizeof(cn)));
+        put();
+    }
+    for (int i = 0; i < t->matN; i++) {
+        const JcnMat& S = t->mat[i];
+        sprintf_s(line, "jitmat %ld %s %d %s", S.n, JcnOpName(S.op), (int)((const unsigned short*)(uintptr_t)S.ip - *(const unsigned short* const*)S.rm),
+                  JitMethodName(S.rm, cn, sizeof(cn)));
+        put();
+    }
+    for (int m = 0; m < g_jitMethN; m++)
+        if (t->calls[m] || t->posRun[m]) {
+            sprintf_s(line, "jitcalls %d %ld %ld %d %s", m, t->calls[m], t->posRun[m], g_jitMeth[m].posN - g_jitMeth[m].pos0, g_jitMeth[m].name);
+            put();
+        }
+    for (int s = 0; s < t->siteN; s++) {
+        const JcnSite& S = t->site[s];
+        if (!S.n || S.meth >= g_jitMethN) continue;
+        sprintf_s(line, "jitexit %d %X %s %s %ld", S.meth, S.op, JcnOpName(S.op), S.slow ? "slow" : "op", S.n);
+        put();
+    }
+    sprintf_s(line, "jitcount: end %s #%d, %d lines, %d left out (cap %d)", why, ++t->reports, lines, cut, JCN_LINES);
+    out(line);
+    return lines;
+}
+static void JcnReport(const char* why) {  // the game's tables can be half torn down at exit: a fault ends the report, never the game
+    if (!g_jcn || g_jcn->reports >= JCN_REPORTS) return;
+    __try { JcnReportTo(why, JcnLog); } __except (EXCEPTION_EXECUTE_HANDLER) { Log("jitcount: fault 0x%08lX in the %s report", GetExceptionCode(), why); }
+}
+static void JcnTick() {  // sim thread, end of a Simulate iteration
+    JcnTabs* t = g_jcn;
+    const DWORD now = GetTickCount();
+    if (t->lastSave != ts3native_counters.saveCount) t->lastSave = ts3native_counters.saveCount, t->lastTick = now, JcnReport("save");
+    else if (now - t->lastTick >= 300000) t->lastTick = now, JcnReport("interval");
+}
+static void JcnExit() { JcnReport("exit"); }  // DLL_PROCESS_DETACH
+
 // exit to the live handler of base opcode `op` at ip (state is exactly the interpreter's: esi, frame memory)
 static void EmitExit(Em& e, const unsigned short* ip, DWORD op, bool ret) {
     e.incAbs(&ts3native_counters.jitExits);
+    if (g_jcn) JcnExitSite(e, ip, op);
     e.b(0xBF); e.d((DWORD)(uintptr_t)ip);   // mov edi, ip
     if (g_jitLazyPass) {                     // lazy body: write the frame first, then the same exit
         e.movRI(EAX, op);
@@ -600,35 +715,36 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
     const unsigned short w34 = *(const unsigned short*)(c + 0x34), w36 = *(const unsigned short*)(c + 0x36);
     const DWORD proxy = (DWORD)(uintptr_t)g_jitProxyClassP;
     u8* bail[16];
+    u8 why[16];  // count mode: the bail reason per jump (kJcnBail)
     int nb = 0;
     if (guard) {  // receiver not null, with a vtable, not the remoting class, not a value type, of the cache's class; target = the cache's
-        e.op(0x8B, ECX, ESI, thisOff); e.rr(0x85, ECX, ECX); bail[nb++] = e.jcc(0x84);
-        if (op == 0xED) { e.op(0x8B, ECX, ECX, 0); e.rr(0x85, ECX, ECX); bail[nb++] = e.jcc(0x84); }  // this = *ptr
-        e.op(0x8B, EAX, ECX, 0); e.rr(0x85, EAX, EAX); bail[nb++] = e.jcc(0x84);
-        e.op(0x8B, EAX, EAX, 0); e.b(0x3B); e.b(0x05); e.d(proxy); bail[nb++] = e.jcc(0x84);
-        if (!g_jitCallExit || op == 0xED) { e.b(0xF6); e.m(0, EAX, 0x14); e.b(8); bail[nb++] = e.jcc(0x85); }  // a boxed value type: CallExit unboxes below
-        e.b(0x3B); e.b(0x05); e.d((DWORD)(uintptr_t)&items[ip[1]]); bail[nb++] = e.jcc(0x85);  // cmp eax, [cache.class]
+        e.op(0x8B, ECX, ESI, thisOff); e.rr(0x85, ECX, ECX); why[nb] = 0, bail[nb++] = e.jcc(0x84);
+        if (op == 0xED) { e.op(0x8B, ECX, ECX, 0); e.rr(0x85, ECX, ECX); why[nb] = 1, bail[nb++] = e.jcc(0x84); }  // this = *ptr
+        e.op(0x8B, EAX, ECX, 0); e.rr(0x85, EAX, EAX); why[nb] = 2, bail[nb++] = e.jcc(0x84);
+        e.op(0x8B, EAX, EAX, 0); e.b(0x3B); e.b(0x05); e.d(proxy); why[nb] = 3, bail[nb++] = e.jcc(0x84);
+        if (!g_jitCallExit || op == 0xED) { e.b(0xF6); e.m(0, EAX, 0x14); e.b(8); why[nb] = 4, bail[nb++] = e.jcc(0x85); }  // a boxed value type: CallExit unboxes below
+        e.b(0x3B); e.b(0x05); e.d((DWORD)(uintptr_t)&items[ip[1]]); why[nb] = 5, bail[nb++] = e.jcc(0x85);  // cmp eax, [cache.class]
         e.b(0xA1); e.d((DWORD)(uintptr_t)&items[ip[1] + 1]);                                   // mov eax, [cache.target]
         e.b(0x3B); e.b(0x05); e.d((DWORD)(uintptr_t)&gs->rm); u8* same = e.jcc(0x84);
         e.b(0x60); e.b(0x50); e.b(0x68); e.d((DWORD)(uintptr_t)gs);                             // pushad; push eax; push site
         e.b(0xE8); e.d((DWORD)(uintptr_t)JitGuardFill - ((DWORD)(uintptr_t)e.p + 4));
         e.b(0x83); e.b(0xC4); e.b(8); e.b(0x61);                                                // add esp, 8; popad
         Fix(same, e.p);
-        e.b(0x83); e.b(0x3D); e.d((DWORD)(uintptr_t)&gs->entry); e.b(0); bail[nb++] = e.jcc(0x84);  // no lazy body (yet)
+        e.b(0x83); e.b(0x3D); e.d((DWORD)(uintptr_t)&gs->entry); e.b(0); why[nb] = 6, bail[nb++] = e.jcc(0x84);  // no lazy body (yet)
         if (g_jitCallExit && op == 0xEC) { e.b(0x03); e.b(0x0D); e.d((DWORD)(uintptr_t)&gs->unbox); }  // add ecx, [site.unbox]: this = box + 4
     } else {
-        e.b(0x83); e.b(0x3D); e.d((DWORD)(uintptr_t)&cell->entry); e.b(0); bail[nb++] = e.jcc(0x84);  // no lazy body (yet)
+        e.b(0x83); e.b(0x3D); e.d((DWORD)(uintptr_t)&cell->entry); e.b(0); why[nb] = 6, bail[nb++] = e.jcc(0x84);  // no lazy body (yet)
     }
-    e.b(0x80); e.b(0x3D); e.d((DWORD)(uintptr_t)g_jitForceJit); e.b(0x75); bail[nb++] = e.jcc(0x85);  // MonoPatcher ForceJIT active
+    e.b(0x80); e.b(0x3D); e.d((DWORD)(uintptr_t)g_jitForceJit); e.b(0x75); why[nb] = 7, bail[nb++] = e.jcc(0x85);  // MonoPatcher ForceJIT active
     if (nvt)
         VtLoad(e, ECX);  // this = the vt cursor (EA's 0xE5620C: [ebp-0x50] = [rec+0x20] = cursor); no zero fill, the ctor writes it
     else if (!guard) {
         if (inst && !vtm) {  // EA's remoting check reads this->vtable->klass (null: EA's path faults or throws)
-            e.op(0x8B, ECX, ESI, thisOff); e.rr(0x85, ECX, ECX); bail[nb++] = e.jcc(0x84);
-            if (op == 0xED) { e.op(0x8B, ECX, ECX, 0); e.rr(0x85, ECX, ECX); bail[nb++] = e.jcc(0x84); }  // this = *ptr
-            e.op(0x8B, EAX, ECX, 0); e.rr(0x85, EAX, EAX); bail[nb++] = e.jcc(0x84);
-            e.op(0x8B, EAX, EAX, 0); e.b(0x3B); e.b(0x05); e.d(proxy); bail[nb++] = e.jcc(0x84);
-            if (op >= 0xEC) { e.b(0xF6); e.m(0, EAX, 0x14); e.b(8); bail[nb++] = e.jcc(0x85); }  // value-type receiver
+            e.op(0x8B, ECX, ESI, thisOff); e.rr(0x85, ECX, ECX); why[nb] = 0, bail[nb++] = e.jcc(0x84);
+            if (op == 0xED) { e.op(0x8B, ECX, ECX, 0); e.rr(0x85, ECX, ECX); why[nb] = 1, bail[nb++] = e.jcc(0x84); }  // this = *ptr
+            e.op(0x8B, EAX, ECX, 0); e.rr(0x85, EAX, EAX); why[nb] = 2, bail[nb++] = e.jcc(0x84);
+            e.op(0x8B, EAX, EAX, 0); e.b(0x3B); e.b(0x05); e.d(proxy); why[nb] = 3, bail[nb++] = e.jcc(0x84);
+            if (op >= 0xEC) { e.b(0xF6); e.m(0, EAX, 0x14); e.b(8); why[nb] = 4, bail[nb++] = e.jcc(0x85); }  // value-type receiver
         } else if (inst)
             e.op(0x8B, ECX, ESI, thisOff);  // a value-type method: this is a pointer (con.call too)
         else
@@ -638,13 +754,13 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
     e.op(0x8B, EAX, EDX, 0x140);
     if (lazy) e.opEsp(0x03, EAX, 4 + B_LVL);                      // + the frames pending below this body
     e.b(0x40);                                                    // eax = depth + 1 (+ pending)
-    e.op(0x3B, EAX, EBP, -0x30); bail[nb++] = e.jcc(0x8D);        // the slot must hold a MonoInvocation (JitLazyMat needs it; slots fill in order)
+    e.op(0x3B, EAX, EBP, -0x30); why[nb] = 8, bail[nb++] = e.jcc(0x8D);        // the slot must hold a MonoInvocation (JitLazyMat needs it; slots fill in order)
     e.b(0x69); e.b(0xC0); e.d(0x130);                             // imul eax, eax, 0x130
-    e.b(0x83); e.b(0xBC); e.b(0x05); e.d((DWORD)-0x4C74); e.b(0); bail[nb++] = e.jcc(0x84);  // cmp dword [ebp+eax-0x4C74], 0
-    e.op(0x8B, EDX, EDX, 0x13C); e.rr(0x85, EDX, EDX); bail[nb++] = e.jcc(0x84);              // arena chunk with room
+    e.b(0x83); e.b(0xBC); e.b(0x05); e.d((DWORD)-0x4C74); e.b(0); why[nb] = 9, bail[nb++] = e.jcc(0x84);  // cmp dword [ebp+eax-0x4C74], 0
+    e.op(0x8B, EDX, EDX, 0x13C); e.rr(0x85, EDX, EDX); why[nb] = 10, bail[nb++] = e.jcc(0x84);              // arena chunk with room
     e.op(0x8B, EAX, EDX, 0);
     if (guard) { e.b(0x03); e.b(0x05); e.d((DWORD)(uintptr_t)&gs->w38); } else { e.b(0x05); e.d(w38); }
-    e.op(0x3B, EAX, EDX, 4); bail[nb++] = e.jcc(0x87);
+    e.op(0x3B, EAX, EDX, 4); why[nb] = 11, bail[nb++] = e.jcc(0x87);
     // commit: arena bump, EA's return-slot word, the block, the callee's registers
     e.op(0x89, EAX, EDX, 0);                                      // [chunk] = top + size
     if (op == 0xED) e.op(0x89, ECX, ESI, thisOff);                // con.callvirt: the dereferenced receiver in its slot, as EA's handler leaves it
@@ -701,7 +817,12 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
         e.op(0x89, EAX, ESI, 4); e.addEsi(8);
     }
     u8* skip = e.jmp();
-    for (int i = 0; i < nb; i++) Fix(bail[i], e.p);
+    if (JcnBail* st = g_jcn ? JcnBailSite(callerRm, ip, op, lazy, guard) : NULL) {  // count mode: one counter per bail reason, then the common exit
+        u8* toExit[16];
+        for (int i = 0; i < nb; i++) { Fix(bail[i], e.p); e.incAbs(&st->r[why[i]]); toExit[i] = e.jmp(); }
+        for (int i = 0; i < nb; i++) Fix(toExit[i], e.p);
+    } else
+        for (int i = 0; i < nb; i++) Fix(bail[i], e.p);
     EmitExit(e, ip, op, false);
     Fix(skip, e.p);
     ts3native_counters.jitLazySites++;
@@ -939,6 +1060,7 @@ static unsigned short JitWord(unsigned short orig) { return orig == 0x9C ? orig 
 // compile one method: returns why not (and leaves the code alone) if anything does not fit, else NULL
 static const char* JitCompile(u8* rm) {
     if (g_jitMethN >= JIT_METH_N) return "method table full";
+    if (g_jcn) g_jcn->meth = g_jitMethN;  // count mode: the index this method gets if it compiles
     if (rm[0x41] && !g_jitWide) return "exception clauses";
     unsigned short* code = *(unsigned short**)rm;
     int words = *(unsigned short*)(rm + 0x3A);
@@ -990,7 +1112,7 @@ static const char* JitCompile(u8* rm) {
     }
     // bound: 256 bytes per position, as the host's pool check (a lazy site in both bodies: 768); a switch's table is 2 bytes
     // per mint word it takes
-    const size_t need = (g_jitLazy ? 768 : 256) * (size_t)n + 2 * (size_t)words + 512;
+    const size_t need = ((g_jitLazy ? 768 : 256) + (g_jcn ? 256 : 0)) * (size_t)n + 2 * (size_t)words + 512;  // count mode: an inc per position and exit, bail counters
     if ((size_t)(g_jitCodeEnd - (g_jitCode + g_jitCodeUsed)) < need) return "code region full";
     u8* const start = g_jitCode + g_jitCodeUsed;
     JitProt(start, need, PAGE_READWRITE);  // from the end of the last method on: no finished code lives here (its last page flips below)
@@ -1010,10 +1132,16 @@ static const char* JitCompile(u8* rm) {
     nf = 0, nat = 0, ex = 0, pure = 0;
     if (g_jitLazyPass) {
         lazyEntry = e.p;
+        if (g_jcn) e.incAbs(&g_jcn->calls[g_jitMethN]);  // count mode: a lazy entry is a call (JitEnter never sees it)
         if (g_jcOn) { e.b(0xE8); e.d((DWORD)(uintptr_t)JcLazyStub - ((DWORD)(uintptr_t)e.p + 4)); }  // capture: sample the lazy call, every register kept
     }
     for (int k = 0; k < n; k++) {
         label[k] = e.p;
+        if (g_jcn) {  // count mode: positions run; entering the normal body at word 0 is a call
+            // shortcut: a branch back to word 0 counts as a call too (rare: M.verifyOk names those methods), fine for a census
+            if (!k && !g_jitLazyPass) e.incAbs(&g_jcn->calls[g_jitMethN]);
+            e.incAbs(&g_jcn->posRun[g_jitMethN]);
+        }
         const unsigned short* ip = code + posW[k];
         DWORD op = posOp[k];
         JitOpInfo t = op < 0x1C1 ? g_opInfo[op] : JitOpInfo{K_EXIT, 0, 0};
@@ -1400,7 +1528,9 @@ static const char* JitCompile(u8* rm) {
             if (exitRel[0]) Fix(exitRel[0], e.p);
             if (exitRel[1]) Fix(exitRel[1], e.p);
             if (exitRel[2]) Fix(exitRel[2], e.p);
+            if (g_jcn) g_jcn->slow = true;
             EmitExit(e, ip, op, false);
+            if (g_jcn) g_jcn->slow = false;
             Fix(skip, e.p);
         }
     }
@@ -1990,6 +2120,7 @@ static void __cdecl JitLazyMatC(JitRegs* r) {
     }
     r->ecx = L * (4 + B_SIZE);
     C.jitLazyMats++;
+    if (g_jcn) JcnMatHit((const u8*)(uintptr_t)blk[0][B_RM / 4], r->edi, r->eax);  // count mode: blk[0] is the innermost callee
 }
 static_assert(B_SIZE == 44, "JitLazyMat drops 4 + B_SIZE bytes per pending frame");
 static __declspec(naked) void JitLazyMat() {  // edi = exit ip, eax = opcode; [esp] = return address, [esp+4] = block
@@ -2208,7 +2339,10 @@ static const char* JitOne(BYTE* rm, void* ctx, char* name, int nameN, char* note
     g_jitDomain = ctx ? *(void**)ctx : NULL;
     g_jitObjectClass = *g_jitObjectClassP;
     if (g_jitLazy || g_jitInline) JitPreTransform(rm, ctx);
-    return JitCompile(rm);
+    const int s0 = g_jcn ? g_jcn->siteN : 0, b0 = g_jcn ? g_jcn->bailN : 0;
+    const char* why = JitCompile(rm);
+    if (why && g_jcn) g_jcn->siteN = s0, g_jcn->bailN = b0;  // count mode: a refused method leaves no rows
+    return why;
 }
 static void __cdecl JitPostPass(BYTE* rm, void* ctx) {
     if (g_jitDead) return;
@@ -2241,6 +2375,7 @@ static void __cdecl JitTick() {
     if (on != g_jitPatched) JitSetPatched(on);
     if (g_jitTrap) JitTrapTick();
     if (g_jcOn) JcTick();
+    if (g_jcn) JcnTick();
 }
 // for the crash report: a fault inside compiled code names its method
 static bool JitFaultName(DWORD eip, char* out, int n) {
@@ -2371,6 +2506,7 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     g_jitPureIcalls = g_jitCallExit && JitPureIcallsOk();
     if (g_jitCallExit && !g_jitPureIcalls) Log("jit: CallExit: the Array icall bytes differ, pure icalls stay EA calls");
     g_jitNewVt = GetPrivateProfileIntW(L"MonoJit", L"NewVt", 0, ini) != 0;  // docs/537 §20 B2b (needs Direct=1)
+    if (GetPrivateProfileIntW(L"MonoJit", L"Count", 0, ini) && !JcnOn()) Log("jit: Count: no memory for the tables (%u KB), count mode off", (unsigned)(sizeof(JcnTabs) >> 10));
     C.jitDirect = g_jitLazy ? (g_jitLeafOnly ? 1 : 2) : 0;
     if (g_jitLazy && GetPrivateProfileIntW(L"MonoJit", L"Trap", 0, ini)) {
         const int every = GetPrivateProfileIntW(L"MonoJit", L"TrapEvery", 1024, ini);
@@ -2385,6 +2521,6 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     C.jitSwitch = 1;
     C.jitOn = mode;
     g_ilpPost = JitPostPass;
-    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %d KB, Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, JIT_CODE_BYTES >> 10, C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0);
+    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %d KB, Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d, Count=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, JIT_CODE_BYTES >> 10, C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0, g_jcn ? 1 : 0);
     return true;
 }
