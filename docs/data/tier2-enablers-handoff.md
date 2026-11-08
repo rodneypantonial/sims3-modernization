@@ -8,7 +8,7 @@ Branch `feature/tier2-enablers`. Status file for the agents building the shared-
 |---|---|---|---|
 | E1 write mask | this lane (2026-11-08) | `AsDesc.of` flags + `outMask`: write outs only when the stored bool is true (`AS_OF_TRUE`), a static byte mask of the out bytes the game may write (`outMask`), a per-entry written mask from two fills (`AS_OF_DIFF`), an out that is a ref to a fresh managed array (`AS_OF_ARR`) | built, selftest `TestAutShadowTier2IcE` |
 | E2 `ulong[]` array copy | this lane (2026-11-08) | `AK_ARRAY` element size = `AsDesc.sz` (4 or 8 B) in the pool copy and the worker allocator | built, same selftest |
-| E3 level-bit gate | later agent | `LotTable_GetIfPresent` + entry `+0x168` check at the cut before filling #2, #4, #18 (docs/126 §4.1 correction) | not started |
+| E3 level-bit gate | E3 lane (2026-11-08, branch `feature/tier2-e3`) | `LotTable_GetIfPresent` + entry `+0x168` check at the cut before filling #2, #4 (#18 retro not done) (docs/126 §4.1 correction) | source only, not built (ledger §463) |
 
 ## Rows
 
@@ -50,3 +50,14 @@ Branch `feature/tier2-enablers`. Status file for the agents building the shared-
 - Checks: native `build.cmd` selftest ok (incl. `TestAutShadowTier2IcE`), `tools/selftest-all.ts` 212 PASS / 0 FAIL / 5 SKIP, `tools/hook-sites.ts --check` pass, ts3fixes builds.
 - Not run in game: next step is `tier2-ic-rows.json` jobs `bp-t2e-dry`, `ip-t2e-houseboat-dry` (correctness, gate 0 mismatches).
 - Next piece: E3 level-bit gate (#2, #4, #18 retro); #14 needs a pool-backed out.
+
+## Status E3 (2026-11-08 ~09:20 UTC, branch `feature/tier2-e3`, not merged, source only)
+
+- Done (source, not compiled): `AS_OF_LVL1` / `AS_OF_LVLA`, `AsLevelGate` and the skip in `AsRefresh` (`native/ts3native/autshadow.cpp`), rows #2 and #4 last in `kAsDesc` (`AS_NT2IC` 22, `AS_NT2E` 7, `Tier2IcNew` bit 4 -> E bits 5-6), `g_asJobState = &g_async.state` before `ApplyAutShadow` (`ts3native.cpp`), selftest `TestAutShadowTier2IcE3` plus the `TestAutShadowTier2IcE` asserts moved to 7 E rows (`autshadow-test.h`). Disassembly facts and open claims: ledger §463.
+- Not built: paused by the coordinator before the 17:30-17:45 PHT window. No version taken, no pair registered.
+- Next steps, in order:
+  1. Native `build.cmd` + selftest (fix compile errors first; monohost also includes `autshadow.cpp`: `g_asJobState` stays NULL there). Take the next free version across all branches right before registering (0.36.204 is taken; check `git grep` of `docs/data/builds.json` on every branch), pair `tier2e3-1108`.
+  2. Managed: `autofft2ic` slots 20-21 (`kIcV` 22, new `IcG6` in `mods/ts3fixes/src/AutOffload.cs`, same household-lot skip as `IcG5`): `World.GetTerrainSurfaceType(p)` + 1, and `World.GetFloorSurfaceType(lot.LotId, p)` (null = 2, else a content hash).
+  3. `tools/autonomy-tier2.ts` `TIER2_BUILT` += `World_GetTerrainSurfaceTypeImpl`, `World_GetFloorSurfaceTypeImpl`; regenerate `docs/data/autonomy-tier2.csv` (docs/126 Reproduce, `--asm`/`--index` from the main checkout's `game-copy/`).
+  4. Queue job `bp-t2e3-dry` in `tools/harness/queues/tier2-ic-rows.json` (copy `bp-t2e-dry`, add `Tier2IcNew=16`, gate 0 mismatches); do not run.
+  5. docs/126 §8 line, `tools/selftest-all.ts`, `tools/hook-sites.ts --check`, PLAN.md line, then commit.
