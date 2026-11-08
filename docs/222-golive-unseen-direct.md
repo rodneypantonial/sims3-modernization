@@ -330,3 +330,45 @@ What the cut loses: the routing log at player speed (docs/246 §6). If V6 fails 
 To reach ~6 h a bar has to give: saves x1 (-0.8 h, 0 crash in 3 runs), outcomes 20 min (-0.7 h, ~9 sim days), or one cross-run pair per world (-0.8 h, G3 loses order consistency). Not taken; Rodney's call.
 
 **Also on 2026-11-06:** `final-bundle.json` replaces `rootmotion-retest`, `offload3-timing-ab` and `saved-stacks-abba` in the chain (all-on vs all-off cross-run ABBA, 12 jobs, ~2.5 h). Root motion and the offload3 apply share arms, under the offload worker's ini. **Saved stacks cannot:** the hook removal and ErrorTrap's task have no switch, and `savedstacks` is read at load, before the profile sets switches. A clean off arm needs a no-fix package from the same master; `swapfix/ts3fixes-before.package` predates the Mono merge. The fix is in both arms, so the bundle does not measure it.
+
+### 11.10 V3 pop in `bp-gu2-arrive-off`: who moved Matthew Hamming (2026-11-08, static triage, no build, no game run)
+
+**FAIL.** Queue `gu2-arrive-rerun`, job `bp-gu2-arrive-off`, pair g2pair1108 (ts3native 0.36.190), 00:36-00:46 UTC. Round 2 of `aut-unseen-arrive`: `focus_watch` at 00:43:36, then `focus_result` at 00:46:39 threw `focus: Matthew Hamming: pop: moved 15.2 m in one step on screen at 15.3 s`. Off arm: `fixes off: autunseencmp,autunseen (verified)`, `fixes on: autshadow,autlive,autunseenpace,autunseenrh (verified)`. Ledger: docs/51 §454.
+
+**Verdict: not a household rule break. The mover is not identified, because the data that would name it was not written. Ours stays a suspect until a rerun clears it** (`crash-cause-before-fix.md`).
+
+- **Scope [verified]:** Hamming is a townie of Cliff Cottage (`activity.jsonl`: `"Cliff Cottage - 1br, 2 ba",true` = at home). The active household is Angelista (Tiara, Lala, Roxy Dog), and `focus_watch` skips the active household (`FocusHandlers.cs:192`). He was neither the household nor selected, so this is no severity-1 break. He is also not a crowd Sim: he is not in `spawn_sims` or either `crowd_go` `sent` list.
+- **What he did (`activity.jsonl`, every 30 s; seconds after the watch start, wall clock joined to the ts3native stamps through `frames.csv` `epochMs`/`qpcMs`, check: gohere cmd 6 starts 1.5 s after `crowd_go` round 2):** at -2 s `Go for Walk to...` at home; +28 s routing on the street; +58 s on the street, not routing; +64.1 s `ufplan: kind 0 266 ms why 0 marked Matthew Hamming own task` (our scope says unseen; marked, not cut); +89 s `Work Until End of Shift (7:00 PM)`, routing on the street; +106.4 s `ufplan: kind 0 344 ms why 4 Matthew Hamming own task` (why 4 = kActiveLot: he stands on a lot in view); +119 s on `Plumbob Pictures Backlot`, community lot, not routing, still at work. The 15.3 s counts from his first on-screen sample, not from the watch start. That sample was not saved, so the pop time is not known.
+- **The step is a placement, not walking or a stall [verified]:** samples are taken every task tick (`Simulator.Sleep(0)`). 77 Sims judged in the earlier gate 2 and rerun jobs had a largest step of 1.02 m. The worst frame in watch 2 was 233 ms (`hitches.jsonl`, +117 s). The step is measured in world X/Z (`FocusRules.cs:60`), so the camera moving cannot make it. Both samples were on screen by `World.IsObjectOnScreen`, with no parent and no hidden flags.
+
+| Candidate | Result | Basis |
+|---|---|---|
+| unseen-direct, pace, `autunseenrh` | out | `autunseen` is off; pace and rh act only with it (`Fixes.cs:396-397`) |
+| `crowd_go`, `crowd_visit_lot` (713e44a8, 2767c50c) | out | he is in neither list. `crowd_visit_lot` returned `"queued":0` in both rounds, so the new bet did nothing in this run |
+| unseenfb teleport (cut plan, `UfTeleport`) | out | no cut plan for him in watch 2. Cuts take >= 150 ms and are logged; the 120-a-minute `ufplan` cap filled at +41.9 s of a minute that ends at +42.1 s |
+| D pre / arrive / leave (holds, then places) | out [inferred] | the hold runs inside the timed plan call. His +64 s plan took the marked path (D returned 0), and the +106 s plan (344 ms) is too short to contain a D-leave walk |
+| trip shortcuts (rabbit hole, lot trips) | out | each needs a trip longer than 80 m (`Fixes.cs:926`, `:964`), and the move is 15.2 m |
+| GoHome shortcut | out [inferred] | he did not go home in watch 2 (walk, then work) |
+| unseen boat | out | `kUnseenBoat` is not in the `settings on:` line |
+| frame stall, camera move, read across a reset | out | see above. A reset read at the origin would be about 1.7 km |
+| **StuckWatchdog reset** | **open, ours** | `Act` (`RouteFixes.cs:323-337`) calls `SetObjectToReset` or `AttemptToPutInSafeLocation`. The route-plans-failing reset (`:247-252`) and the stationary-a-sim-day reset (`:259`) have no unseen check, so a seen NPC can be reset. Only the household gets a log line (`watchdog: household Sim ...`, twice for Roxy Dog). For a townie it writes only the in-memory `recent`/`moved` lists, and `watchdog_*` is not in the job's `fixesReport` |
+| **`rabbitholedoor`** (on since v0.2.5) | **open, ours** | a door request that throws `SacsErrorException` is swallowed and the entry goes on (`RabbitHoleDoor.cs:23-40`). The count `rabbitholedoor_skipped` [2015] was not reported |
+| **EA rabbit-hole entry or exit at Plumbob Pictures Backlot** | **leading hypothesis [inferred]** | he went to work there: on the lot by +106 s, inside by +119 s. A move of about 15 m from the door into the building, made before the hidden flags are set, fits. Not checked in the decompile |
+| NRaas Overwatch or ErrorTrap reset (third-party) | open | no ScriptError or reset line in the job logs. Overwatch's own resets are not logged |
+
+**Why the data is missing.** (1) `focus_result` throws only the reason (`FocusHandlers.cs:226`): no positions, interaction, posture or lot of the two samples. (2) `profile-world.ts:601` reads the `patches` `moved` map (every Sim a shortcut or the watchdog moved, with its spot and sim time) every 30 s and keeps it only for stuck reports. (3) The queue's `fixesReport` is `g8_,autunseen_,gohome_`, so no watchdog, unseenfb, rabbit hole or door counters were recorded.
+
+**Repro defect, not the cause [verified log, mover unknown].** The camera is set once (`repros.json` `aut-unseen-arrive`, "stays there for all three rounds"). In round 2 `focus_watch` reported `camera_lot: null`, target `1240.8, 60.1, 1705.8`, about 34 m from round 1's `Air Spray - 2br, 2ba` target. No repro step moved it.
+
+**Check fix (proposed, ts3agent and harness only, no game-code change):**
+
+1. `FocusRules.cs:64`: the pop reason also gives both X/Z points and their seconds. `FocusRules.Sample` (`:19-24`) gains the interaction name and `SimInRabbitHolePosture`, filled at `FocusHandlers.cs:82-95`. `FocusHandlers.cs:226`: on a pop, append the Sim's `ts3fixes.moved` entry and the last 10 `ts3fixes.recent` lines. Add a selftest row in `tools/selftest/focusrules`.
+2. `profile-world.ts:601`: append every `moved` entry that changed since the last check to `<tag>-moved.jsonl`.
+3. `gu2-arrive-rerun.json` (every `fixesReport`, from line 98): add `watchdog_,unseenfb,rabbithole,unseenboat`.
+4. `repros.json` `aut-unseen-arrive`: add `camera {lot: home}` before each round's `crowd_go`.
+
+**Rerun (Rodney's OK first):** `bp-gu2-arrive-off` once (about 11 min) on the same pair with the agent and harness changes. It passes if there is no pop, or if the pop names its mover.
+
+- **Ours (a `moved` entry `watchdog ...`):** gate both watchdog resets on `TownieUnseen(s, null)` at `RouteFixes.cs:251` and `:259`, and defer them while the Sim is seen. Proof: `aut-unseen-arrive` twice clean (2-clean-runs rule) plus the stuck-watchdog repro.
+- **Ours (`rabbitholedoor_skipped` rises at that time):** study docs/505 before changing the switch.
+- **EA (`in_rh` changes on the pop sample):** V3 counts the rabbit-hole posture as hidden, and that becomes the rule fix.
