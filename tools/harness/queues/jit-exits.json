@@ -1,0 +1,276 @@
+{
+  "note": "jit-exits: correctness gate for pair monojit1108 (docs/537 §20 A5 + B5 vt ops: the lazy B_LVL push fix, ungated, and [MonoJit] VtOps). Correctness only, no timing. Jit set as jit-batch.json (Mode=2 verify, Direct=1 DirectLeaf=0, Inline=2, Wide=1); arms VtOps=0 / VtOps=1 on BP and IP, 15 min each, after a 5 min BP smoke. Pass per job: no crash, 0 'jit verify MISMATCH' lines (logForbid), 0 new script errors (scriptErrorsMax 0), >= 1 'jit: compiled' line and the OK line with the arm's VtOps value (logRequire), jitLazyCalls >= 1000, jitMismatch 0, jitFaults 0 (nativeRequire). Run: node tools/harness/queue.ts tools/harness/queues/jit-exits.json --no-smoke",
+  "jobs": [
+    {
+      "id": "bp-jit-exits-smoke",
+      "note": "BP 5 min smoke, VtOps=1 (the new emitter on): proves the pair loads, the OK line reads VtOps=1 back, methods compile, no MISMATCH. Stops the queue on FAIL.",
+      "asi": "game-copy/ts3native.asi.monojit1108",
+      "fixesPackage": "game-copy/ts3fixes.package.monojit1108",
+      "pinReason": "monojit1108 pair (builds.json): feature/monojit-a5, ts3native 0.36.200 = master 0.36.199 + lazy B_LVL push fix + [MonoJit] VtOps; ts3fixes = castrimdiag1108b (master mods/ts3fixes); counters version field 912",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 912,
+      "logForbid": {
+        "jit verify MISMATCH": 0
+      },
+      "logRequire": {
+        "^jit: compiled ": 1,
+        "OK   mono jit .*VtOps=1": 1
+      },
+      "scriptErrorsMax": 0,
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "MonoJit.Enabled": 1,
+        "MonoJit.Mode": 2,
+        "MonoJit.VerifyEvery": 16,
+        "MonoJit.Direct": 1,
+        "MonoJit.DirectLeaf": 0,
+        "MonoJit.Inline": 2,
+        "MonoJit.Wide": 1,
+        "MonoJit.VtOps": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 5,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 20,
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "stopQueueOnFail": true
+    },
+    {
+      "id": "bp-jit-exits-vt0",
+      "note": "BP 15 min, VtOps=0: the B_LVL fix alone against jit-batch. Pass: see the queue note.",
+      "asi": "game-copy/ts3native.asi.monojit1108",
+      "fixesPackage": "game-copy/ts3fixes.package.monojit1108",
+      "pinReason": "monojit1108 pair (builds.json): feature/monojit-a5, ts3native 0.36.200 = master 0.36.199 + lazy B_LVL push fix + [MonoJit] VtOps; ts3fixes = castrimdiag1108b (master mods/ts3fixes); counters version field 912",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 912,
+      "logForbid": {
+        "jit verify MISMATCH": 0
+      },
+      "logRequire": {
+        "^jit: compiled ": 1,
+        "OK   mono jit .*VtOps=0": 1
+      },
+      "scriptErrorsMax": 0,
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "MonoJit.Enabled": 1,
+        "MonoJit.Mode": 2,
+        "MonoJit.VerifyEvery": 16,
+        "MonoJit.Direct": 1,
+        "MonoJit.DirectLeaf": 0,
+        "MonoJit.Inline": 2,
+        "MonoJit.Wide": 1,
+        "MonoJit.VtOps": 0
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 15,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 35,
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+    },
+    {
+      "id": "bp-jit-exits-vt1",
+      "note": "BP 15 min, VtOps=1. Pass: see the queue note.",
+      "asi": "game-copy/ts3native.asi.monojit1108",
+      "fixesPackage": "game-copy/ts3fixes.package.monojit1108",
+      "pinReason": "monojit1108 pair (builds.json): feature/monojit-a5, ts3native 0.36.200 = master 0.36.199 + lazy B_LVL push fix + [MonoJit] VtOps; ts3fixes = castrimdiag1108b (master mods/ts3fixes); counters version field 912",
+      "save": "Baseline-BP-Spring",
+      "minCounters": 912,
+      "logForbid": {
+        "jit verify MISMATCH": 0
+      },
+      "logRequire": {
+        "^jit: compiled ": 1,
+        "OK   mono jit .*VtOps=1": 1
+      },
+      "scriptErrorsMax": 0,
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "MonoJit.Enabled": 1,
+        "MonoJit.Mode": 2,
+        "MonoJit.VerifyEvery": 16,
+        "MonoJit.Direct": 1,
+        "MonoJit.DirectLeaf": 0,
+        "MonoJit.Inline": 2,
+        "MonoJit.Wide": 1,
+        "MonoJit.VtOps": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 15,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 35,
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+    },
+    {
+      "id": "ip-jit-exits-vt0",
+      "note": "IP 15 min, VtOps=0. Pass: see the queue note.",
+      "asi": "game-copy/ts3native.asi.monojit1108",
+      "fixesPackage": "game-copy/ts3fixes.package.monojit1108",
+      "pinReason": "monojit1108 pair (builds.json): feature/monojit-a5, ts3native 0.36.200 = master 0.36.199 + lazy B_LVL push fix + [MonoJit] VtOps; ts3fixes = castrimdiag1108b (master mods/ts3fixes); counters version field 912",
+      "save": "Baseline-IP-Spring",
+      "minCounters": 912,
+      "logForbid": {
+        "jit verify MISMATCH": 0
+      },
+      "logRequire": {
+        "^jit: compiled ": 1,
+        "OK   mono jit .*VtOps=0": 1
+      },
+      "scriptErrorsMax": 0,
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "MonoJit.Enabled": 1,
+        "MonoJit.Mode": 2,
+        "MonoJit.VerifyEvery": 16,
+        "MonoJit.Direct": 1,
+        "MonoJit.DirectLeaf": 0,
+        "MonoJit.Inline": 2,
+        "MonoJit.Wide": 1,
+        "MonoJit.VtOps": 0
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 15,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 35,
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+    },
+    {
+      "id": "ip-jit-exits-vt1",
+      "note": "IP 15 min, VtOps=1. Pass: see the queue note.",
+      "asi": "game-copy/ts3native.asi.monojit1108",
+      "fixesPackage": "game-copy/ts3fixes.package.monojit1108",
+      "pinReason": "monojit1108 pair (builds.json): feature/monojit-a5, ts3native 0.36.200 = master 0.36.199 + lazy B_LVL push fix + [MonoJit] VtOps; ts3fixes = castrimdiag1108b (master mods/ts3fixes); counters version field 912",
+      "save": "Baseline-IP-Spring",
+      "minCounters": 912,
+      "logForbid": {
+        "jit verify MISMATCH": 0
+      },
+      "logRequire": {
+        "^jit: compiled ": 1,
+        "OK   mono jit .*VtOps=1": 1
+      },
+      "scriptErrorsMax": 0,
+      "ini": {
+        "SlotEnabledRO.Enabled": 1,
+        "SlotEnabledRO.Mode": 1,
+        "SlotEnabledRO.Shadow": 0,
+        "UnseenThrottle.Enabled": 1,
+        "UnseenThrottle.List": 1,
+        "RouteAsync.FallbackAsync": 1,
+        "RouteAsync.M1Retry": 1,
+        "RouteAsync.SyncCapMs": 1000,
+        "RouteAsync.FbJobCapMs": 300,
+        "RouteAsync.TailUnlock": 1,
+        "RouteAsync.ReplanDedupe": 1,
+        "RouteAsync.H2": 1,
+        "RouteEarlyOut.Enabled": 1,
+        "RouteEarlyOut.Mode": 2,
+        "RouteEarlyOut.Act": 1,
+        "MonoJit.Enabled": 1,
+        "MonoJit.Mode": 2,
+        "MonoJit.VerifyEvery": 16,
+        "MonoJit.Direct": 1,
+        "MonoJit.DirectLeaf": 0,
+        "MonoJit.Inline": 2,
+        "MonoJit.Wide": 1,
+        "MonoJit.VtOps": 1
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 15,
+          "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
+        }
+      },
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "timeoutMin": 35,
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+    }
+  ]
+}
