@@ -793,7 +793,7 @@ static void TestMonoJitNewVt() {
 static void TestMonoJitFastCopy() {
     // arrays: [0] vtable -> klass (+8 element class, +0x10 rank, +0x5C element size), [1] bounds, [2] max_length, data at +0x10
     static BYTE kI[0x60], kI2[0x60], kR[0x60], elI[0x20], elR[0x20], elJ[0x20];
-    *(DWORD*)(elI + 0x14) = 8, *(DWORD*)(elJ + 0x14) = 8, *(DWORD*)(elR + 0x14) = 8 | 0x800000;  // value types; elR has references
+    *(DWORD*)(elI + 0x14) = 8, *(DWORD*)(elJ + 0x14) = 8, *(DWORD*)(elR + 0x14) = 8 | 1u << 23;  // value types; elR has references
     const auto klass = [](BYTE* k, BYTE* el, int rank) { *(BYTE**)(k + 8) = el, k[0x10] = (BYTE)rank, *(int*)(k + 0x5C) = 4; };
     klass(kI, elI, 1), klass(kI2, elI, 2), klass(kR, elR, 1);
     static BYTE kJ[0x60]; klass(kJ, elJ, 1);

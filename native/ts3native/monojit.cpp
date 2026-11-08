@@ -522,7 +522,7 @@ static int __cdecl JitFastCopy(const u8* src, int si, u8* dst, int di, int len) 
     if ((unsigned)(di + len) > *(const unsigned*)(dst + 8) || (unsigned)(si + len) > *(const unsigned*)(src + 8)) return g_jitFastCopyExits++, 0;
     const u8* el = *(const u8* const*)(sk + 8);
     const DWORD fl = el ? *(const DWORD*)(el + 0x14) : 0;
-    if (el != *(const u8* const*)(dk + 8) || !(fl & 8) || (fl & 0x800000)) return g_jitFastCopyExits++, 0;
+    if (el != *(const u8* const*)(dk + 8) || !(fl & 8) || (fl & (1u << 23))) return g_jitFastCopyExits++, 0;
     const int sz = *(const int*)(sk + 0x5C);
     if (len) JitSatbStore((DWORD)(uintptr_t)(dst + 0x10 + sz * di), (DWORD)(sz * len));
     memmove(dst + 0x10 + sz * di, src + 0x10 + sz * si, (size_t)(unsigned)(sz * len));
