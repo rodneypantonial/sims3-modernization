@@ -31,6 +31,14 @@ static class FocusRulesTest
         Check("idle too long", "idle", S(0, act: false, simMin: 0), S(4, act: false, simMin: 100), S(5, act: false, simMin: 241));
         Check("idle under the limit", null, S(0, act: false, simMin: 0), S(4, act: false, simMin: 239));
         Check("needs starving", "starving", S(0), S(4, motive: -96));
+        // distinct pick (ip-gu2-focus 11-07: the same Sim twice, a gone tag)
+        List<ulong> ring = new List<ulong>();
+        foreach (ulong id in new ulong[] { 5, 7, 5, 9, 0, 11 }) FocusRules.RingAdd(ring, id, 3);
+        if (string.Join(",", ring.ConvertAll(x => x.ToString()).ToArray()) != "5,9,11") { sFails++; Console.WriteLine("FAIL ring order/cap/no repeat"); }
+        Dictionary<ulong, bool> judged = new Dictionary<ulong, bool> { { 11, true } };
+        if (FocusRules.PickNewest(ring, judged, id => true) != 9) { sFails++; Console.WriteLine("FAIL judged Sim picked again"); }
+        if (FocusRules.PickNewest(ring, judged, id => id != 9) != 5) { sFails++; Console.WriteLine("FAIL gone Sim not skipped"); }
+        if (FocusRules.PickNewest(ring, judged, id => false) != 0) { sFails++; Console.WriteLine("FAIL none left"); }
         Console.WriteLine(sFails == 0 ? "focusrules: PASS" : "focusrules: FAIL");
         return sFails == 0 ? 0 : 1;
     }
