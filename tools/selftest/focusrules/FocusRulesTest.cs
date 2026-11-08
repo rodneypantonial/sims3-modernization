@@ -24,6 +24,9 @@ static class FocusRulesTest
         Check("hold never ends", "relaxed hold", S(0, held: true), S(3.5, held: true));
         Check("bad pick not cancelled", "fail a live Test", S(0, bad: 1), S(3.2, bad: 2));
         Check("pop on screen", "pop", S(0), S(1), S(2, 30), S(4, 30));
+        // docs/222 §11.10: the pop names both points, their seconds, the interaction and rabbit-hole posture on each side
+        FocusRules.Sample pa = S(2, 0), pb = S(2.5, 15.2); pa.Interaction = "Work Until End of Shift"; pb.InRabbitHole = true;
+        Check("pop names both points", "(0.0,0.0 @2.00 s -> 15.2,0.0 @2.50 s; interaction Work Until End of Shift -> none; in_rh False -> True)", S(0), S(1), pa, pb, S(4, 15.2));
         Check("jump before seen is fine", null, S(0, on: false), S(1, 50, on: false), S(2, 50), S(6, 50));
         Check("rabbit hole exit is no pop", null, S(0, hidden: true), S(1, 40), S(4, 41));
         Check("stuck routing", "stuck", S(0, route: true), S(30, route: true), S(61, route: true));

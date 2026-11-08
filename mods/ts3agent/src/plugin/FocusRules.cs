@@ -20,6 +20,8 @@ namespace Ts3Agent
         {
             public double Sec, SimMin, X, Z, MinMotive;
             public bool OnScreen, Hidden, HasAction, Routing, Held;
+            public bool InRabbitHole;   // SimInRabbitHolePosture (docs/222 §11.10: did EA's rabbit-hole entry place him)
+            public string Interaction;  // current interaction name, null = none
             public int BadQueue;  // queued autonomous picks that fail a live Test; -1 = not tested at this sample
         }
 
@@ -41,6 +43,8 @@ namespace Ts3Agent
             return 0;
         }
 
+        static string Pt(Sample x) { return x.X.ToString("F1") + "," + x.Z.ToString("F1") + " @" + x.Sec.ToString("F2") + " s"; }
+
         // null = nothing a player would notice; else the reason (the caller throws it). Rules run only from the first on-screen sample.
         public static string Judge(List<Sample> s, Limits l, Stats st)
         {
@@ -61,7 +65,9 @@ namespace Ts3Agent
                 if (p != null && c.OnScreen && p.OnScreen && !c.Hidden && !p.Hidden)
                 {
                     st.MaxStepM = Math.Max(st.MaxStepM, step);
-                    if (step > l.MaxStepM) return "pop: moved " + step.ToString("F1") + " m in one step on screen at " + (c.Sec - t0).ToString("F1") + " s";
+                    if (step > l.MaxStepM) return "pop: moved " + step.ToString("F1") + " m in one step on screen at " + (c.Sec - t0).ToString("F1") + " s"
+                        + " (" + Pt(p) + " -> " + Pt(c) + "; interaction " + (p.Interaction ?? "none") + " -> " + (c.Interaction ?? "none")
+                        + "; in_rh " + p.InRabbitHole + " -> " + c.InRabbitHole + ")";
                 }
                 if (!(c.Routing || c.Held) || step > 0.05) stillFrom = -1;
                 else if (stillFrom < 0) stillFrom = c.Sec;

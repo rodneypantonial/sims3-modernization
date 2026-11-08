@@ -87,7 +87,10 @@ namespace Ts3Agent
             x.Sec = sec; x.SimMin = SimClock.ElapsedTime(TimeUnit.Minutes); x.X = p.x; x.Z = p.z; x.MinMotive = FocusMinMotive(s);
             x.OnScreen = World.IsObjectOnScreen(s);
             x.Hidden = s.Parent != null || s.GetHiddenFlags() != HiddenFlags.Nothing;  // in a car, a rabbit hole, a boat: not a visible move
-            x.HasAction = s.CurrentInteraction != null;
+            InteractionInstance cur = s.CurrentInteraction;
+            x.HasAction = cur != null;
+            x.Interaction = cur != null ? cur.GetInteractionName() : null;
+            x.InRabbitHole = s.SimInRabbitHolePosture;
             x.Routing = routing;
             x.Held = InTransit(s);
             x.BadQueue = test ? FocusBadQueue(s) : -1;
@@ -223,7 +226,21 @@ namespace Ts3Agent
                 if (w.Samples[w.Samples.Count - 1].Sec - w.Samples[0].Sec < l.SnapS) continue;  // crossed the screen too fast to judge
                 FocusRules.Stats st = new FocusRules.Stats();
                 string why = FocusRules.Judge(w.Samples, l, st);
-                if (why != null) throw new McpException("focus: " + w.Name + ": " + why);
+                if (why != null)
+                {
+                    // docs/222 §11.10: a pop names its mover only if our own placement log is in the reason
+                    if (why.StartsWith("pop:"))
+                    {
+                        Dictionary<string, object> moved = AppDomain.CurrentDomain.GetData("ts3fixes.moved") as Dictionary<string, object>;
+                        object mv = null;
+                        if (moved != null) moved.TryGetValue(w.Name, out mv);
+                        why += "; moved: " + (mv ?? "none");
+                        List<object> recent = AppDomain.CurrentDomain.GetData("ts3fixes.recent") as List<object>;
+                        if (recent != null && recent.Count > 0)
+                            why += "; recent: " + string.Join(" | ", recent.GetRange(Math.Max(0, recent.Count - 10), Math.Min(10, recent.Count)).ConvertAll(o => "" + o).ToArray());
+                    }
+                    throw new McpException("focus: " + w.Name + ": " + why);
+                }
                 sFocusJudged++;
                 Dictionary<string, object> d = Util.Obj();
                 d["sim"] = w.Name; d["samples"] = w.Samples.Count; d["first_seen_s"] = st.FirstSeenS; d["snap_done_s"] = st.SnapDoneS;
