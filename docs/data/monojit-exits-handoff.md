@@ -543,3 +543,70 @@ rows 173-174 in `docs/data/jit-hot.csv` (host columns blank), `native/ts3native/
 - Watch: `get_CurrentTicks` compiles with an `ldsflda` exit (1.22 exits per call) plus `ldfld.i8` slow path; in game it is a lazy body that leaves through that
   exit on every call, so the real gain of C2b needs an `ldsflda` template (or may be a loss) [inferred]. Check in the C0 game count before shipping the list.
 - `selftest-all`: 216 PASS, 1 FAIL (`tools/harness/vanilla.ts --self-check`: `probe-out/queue/job-running exists`, a game job was running; unrelated).
+
+### C-int + B5: host integration and newobj.vt game port (2026-11-08, branch `feature/monojit-c-int`) [measured, host; built, selftested; not run in game]
+
+Branch from `feature/monojit-a5b` (96782819; A5b is not on master yet). Merged: `feature/monojit-exits-b2b` (7be580ce, clean),
+`feature/monojit-c2` at b0a7b8ad only (its tip 3ef0ceac, a stray merge of monojit-a5, left out), `feature/monojit-c2b` (ec2f4e4c, clean).
+- Conflicts (C2 merge): `kJitList` (C2 list kept; `ObjectGuid..ctor` once), `tools/jit-corpus.ts` (`C2_LIST` const before the KB2 block;
+  `jitList()` order KA_LIST, VTOPS_LIST, C2_LIST, NEWVT_LIST; case order unchanged: C2 adds no cases), the B2b self-check now reads
+  "compile list fits monohost (g_jitNames[256], g_jitListBuf[8192])", this file (both sections). JitCorpus.cs regenerated.
+- Game list: `SimClock.get_CurrentTicks` (C2b) is kept out: jit-hot.csv row 173 verdict `template first: ldsflda` (the game has a K_LDSFLDA
+  template, but the C2b host count shows 1.22 ldsflda exits per call in this method, so a lazy body would leave on every call; cause not
+  read [inferred: special static or class-init exit]). Host kJitList keeps it. `monojit-list.h` regenerated with `--emit-native`: 71 methods,
+  126 bodies (127 before; the rest byte-identical).
+
+Host gates, one build (corpus 251 cases, INLINE=2 WIDE=1 VtOps=1), each 0 differ, 0 unstable, MISMATCH 0:
+
+| NewVt | CallExit | lazy | per-call verify ok |
+|---|---|---|---|
+| 1 | 1 | on | 60350 |
+| 1 | 1 | off | 62614 |
+| 0 | 0 | on | 61374 |
+| 0 | 0 | off | 62614 |
+
+(The other four combinations also ran in the same chain, all 0 / 0 / MISMATCH 0; by the 2026-11-08 bundle rule only all-on vs all-off count.)
+Replay `jit-replay-all.txt --mode verify --lazy`, all on (CallExit=1 NewVt=1 VtOps=1): 5468 inputs, 5282 ran, 0 differ, 0 unstable,
+186 skipped, 0 faulted, ok 1413749, MISMATCH 0 (first run, no flake). Census at the end, all on (`tools/jit-hot.ts --count`, 1.0 ms/s,
+same 105.1 ms/s sampled in 32 methods): **held back 28.6 ms/s in 10 methods** (call 10.8 in 5, callvirt 9.2 in 3, newarr 4.8, box 2.8,
+con.callvirt 2.0, unbox 0.5, ldsflda 0.0 in 1); 40.8 on the merged base, 33.0 after B2b alone, 36.3 after C2 alone. CSV
+`docs/data/results/2026-11-08-jit-exit-census-cint-all.csv`.
+
+B5 port (`native/ts3native/monojit.cpp`), `[MonoJit] NewVt` (default 0, needs Direct=1; OK line ends `..., CallExit=%d, NewVt=%d`; ini key
+documented): `JitNewVtClass`, `JitLazySite` op 0xF4, `EmitLazyCall` nvt (this = cursor, no receiver slot, B_ARGS 0 with no params, no
+return-slot word, no return copy, post `[esi]` = cursor, `[esi+4]` = caller record +0x24, esi += 8), `JitLazyMatC` newobj state (caller
++0x18 class, +0x20 this, callee +0x14 = 1), pre-transform of listed value-type ctors (game gate: `JitListed`, as the call sites), lazyOk
+loop and emitter take 0xF4. Emitted bytes copied from the host lines; the only game difference is the existing reader-trap window around
+the call (Trap=1 only). The array-ctor class word is a global `g_jitArrCtorP = TS3A(0x01220E8C)` (selftest redirects it).
+- EA facts re-read in the game exe [verified, disassembly of `game-copy/bin/TS3W.exe`, sha256 equal to the host's `game-copy/monohost/TS3W.exe`,
+  so every handoff address holds in game]: 0xE56152 (ip at inv+0x1C, ctor = items[ip[1]], class = [[ctor+8]+8] -> caller rec +0x18, ip += 2
+  words), 0xE5617D `cmp [class+0x24], [0x1220E8C]` (array-ctor path), 0xE561F9 flag 8 + call 0xE52160, 0xE5620C this = [ebp-0xC] -> [ebp-0x50]
+  and rec +0x20, 0xE56277 stack_args = 0 with no params, 0xE56280 [ebp-0x28] = 1 -> callee rec +0x14 at 0xE56346, post 0xE561B0-0xE561C9
+  (flag 8 and not 0x10: [esi] = rec +0x20, [esi+4] = rec +0x24, esi += 8).
+- Selftest `TestMonoJitNewVt` (`monojit-test.h`): no-param and one-param ctors (result = cursor, high dword = record +0x24, ctor's field write
+  lands at the cursor, cursor unchanged, arena back), enum and array-ctor classes stay EA's newobj, depth-slot bail before any write, a ctor
+  exit under CallExit (mat writes caller +0x18 / +0x20, callee +0x14 = 1, inv this = cursor, args 0), NewVt=0 = EA's newobj. build.cmd
+  `monojit: ok`, `selftest ok`; `tools/selftest-all.ts` 217 PASS 0 FAIL; `tools/hook-sites.ts --check` pass (1023 addresses, 0 not in docs/68).
+- Pair **monojit1108c**: ts3native **0.36.204** (sha 6f6712cd73e6, commit f1290c28; 0.36.203 left free for dancediag1108), ts3fixes = monojit1108b
+  (55828c22b72c, no mods/ change). Files `game-copy/ts3native.asi.monojit1108c`, `game-copy/ts3fixes.package.monojit1108c`.
+- Game count mode: none (no jitbail / jitmat / jitnew / jitexit lines in ts3native; host only), so no C0 count arm. C0 needs a count-mode
+  port first (its own piece).
+
+Queue `tools/harness/queues/jit-exits.json`, rebuilt for the bundle rule (Rodney 2026-11-08: no per-switch arms; old per-switch arms removed):
+`bp-jit-exits-smoke` (5 min, all on, stopQueueOnFail) -> `bp/ip/sv-jit-exits-capture` (15 min, Mode=1 Capture=1, all switches on, files
+`probe-out/jit-capture-<w>-cint.jitcap`) -> host replay of each fresh capture with all switches on (queue.ts has no host step: the command
+is in the queue note; gate 0 differ, 0 faulted, MISMATCH 0) -> `bp/ip/sv-jit-exits-bundle-on` / `-off` (15 min, Mode=2 verify, jit set as
+jit-batch.json; logRequire the OK line with all three switch values). `--dry-run` parses (10 jobs). Not run.
+
+Follow-up piece (not built here, deadline): `tools/jit-replay.ts`
+1. `--switches VtOps=1,CallExit=0,NewVt=1` (maps to the MONOHOST_JIT* env of the run; default all from the environment), so a failing bundle
+   is bisected offline per switch on the same capture; print the set in the summary line.
+2. `--coverage`: per compiled method of the list (`jit: compiled` / `jitlazy` rows of the run log) the captured input count, and per method
+   the IL branches (`tools/jit-coverage.ts` ilBranches) with at least one input; methods with 0 inputs = the "rare path" list the game
+   bundle must target (written to the handoff and as a CSV).
+Provisional rare-path list [verified from the C2 replay note: no captured input reaches them in `jit-replay-all.txt`]: `SimClock.ElapsedTime`
+(3 overloads), `SimClock.ConvertFromTicks`, `ScriptObject.get_Proxy`, `ScriptProxy.get_ObjectId`, `ObjectGuid..ctor`, the 37
+`ObjectComponent.get_BaseType` overrides; the B2b newvt sites in game (KeyValuePair / Enumerator / ObjectGuid ctors) were never captured as
+newobj.vt either (the old capture ran without NewVt). Redo the list from the fresh captures with `--coverage`.
+
+Merge state: not merged to master (A5b is not on master; a hold was set: "branch fix: main checkout must be master before next job").
