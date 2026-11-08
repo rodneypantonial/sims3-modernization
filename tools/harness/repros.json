@@ -55451,6 +55451,7 @@
         },
         {
           "cmd": "set_speed",
+          "setup": true,
           "args": {
             "speed": "ultra"
           },
@@ -55485,6 +55486,7 @@
         },
         {
           "cmd": "set_speed",
+          "setup": true,
           "args": {
             "speed": "normal"
           },
