@@ -520,7 +520,18 @@ static void TestCasTrimInv() {
     CtInvFault(&c);
     CtInvFault(&c);  // past the cap of 2: nothing
     assert(g_ctInvFaults == 3);
-    printf("cas trim: inventory detector selftest ok (call-site entry, bad / unreadable / null / range cases, erase ring, fault decoder)\n");
+    // [CasTrim] Detect: default on with Mode >= 1 or Probe, off with Mode 0; an explicit value wins
+    wchar_t tmp[MAX_PATH], ini[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    swprintf_s(ini, L"%sts3n-selftest-castrim-%lu.ini", tmp, GetCurrentProcessId());
+    DeleteFileW(ini);
+    assert(!CtDetectOn(ini, 0, false) && CtDetectOn(ini, 3, false) && CtDetectOn(ini, 1, false) && CtDetectOn(ini, 0, true));
+    WritePrivateProfileStringW(L"CasTrim", L"Detect", L"0", ini);
+    assert(!CtDetectOn(ini, 3, false) && !CtDetectOn(ini, 0, true));
+    WritePrivateProfileStringW(L"CasTrim", L"Detect", L"1", ini);
+    assert(CtDetectOn(ini, 0, false));
+    DeleteFileW(ini);
+    printf("cas trim: inventory detector selftest ok (call-site entry, bad / unreadable / null / range cases, erase ring, fault decoder, Detect key)\n");
 
     g_ctInvEa = ea0, g_ctVt[0] = vt0[0], g_ctVt[1] = vt0[1], g_ctInvNode = NULL, g_ctInvFaults = 0, g_ctGSeq = 0, memset(g_ctGRing, 0, sizeof(g_ctGRing));
     g_ctInvBad = g_ctInvLogs = g_ctInvGone = 0, g_ctInvCalls = g_ctInvRecs = g_ctInvSlots = g_ctInvBadSave = 0, g_ctInvQpc = 0, g_ctInvSave = 0;

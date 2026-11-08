@@ -815,7 +815,12 @@ static void CtInstallProbes() {
     if (!g_ctFbOrig) g_ctFbOrig = InstallDetour("Parse_FallbackBranch", CT_FB_BRANCH, kCtFbPro, sizeof(kCtFbPro), (void*)CtFbStub, &g_ctFbOrig);
     static const CallSite sites[] = {{0x005EA8EE, 0x005BFAB0, (void*)CtRebuildParse}, {0x005C7901, 0x004E69D0, (void*)CtGeoAlloc}, {0x005A2FFA, 0x004E69D0, (void*)CtBlendAlloc}};
     PatchCalls("cas trim probe sites", sites, 3);
-    // docs/539 §12.5: the inventory detector, a site of its own so the 3 above keep their install line
+}
+// docs/539 §12.5: the inventory detector ([CasTrim] Detect, on with Mode >= 1 or Probe): one call site, run once per outfit
+// in a save (0.7-3.9 ms a save, castrim-live 11-08). The erase ring (CtGoneRec) and the 0x5E772C fault decoder (crashfx.cpp)
+// need no install. Probe's sites stay out of it: they are diagnostics (CacheOutfit names, load counts, the outfit map walk).
+static bool CtDetectOn(const wchar_t* ini, int mode, bool probe) { return GetPrivateProfileIntW(L"CasTrim", L"Detect", mode >= 1 || probe ? 1 : 0, ini) > 0; }
+static void CtInstallDetect() {
     static const CallSite inv[] = {{0x005EFE11, 0x005E7690, (void*)CtInvStub}};
     if (PatchCalls("cas trim inventory check site", inv, 1))
         Log("cas trim: inventory check on (docs/539 §12.5): each save's outfit inventory call 0x5EFE11 checks every part record slot first; "
@@ -844,7 +849,8 @@ static void ApplyCasTrim(const wchar_t* ini) {
     const int minAge = GetPrivateProfileIntW(L"CasTrim", L"MinAgeSec", 60, ini);
     g_ctMinAgeMs = (DWORD)(minAge < 0 ? 0 : minAge > 36000 ? 36000 : minAge) * 1000;
     g_ctProbe = GetPrivateProfileIntW(L"CasTrim", L"Probe", 0, ini) > 0;
-    if (mode <= 0 && !g_ctProbe && GetPrivateProfileIntW(L"CasTrim", L"Install", 0, ini) <= 0) return;
+    const bool detect = CtDetectOn(ini, mode, g_ctProbe);
+    if (mode <= 0 && !g_ctProbe && !detect && GetPrivateProfileIntW(L"CasTrim", L"Install", 0, ini) <= 0) return;
     if (!CtAlloc()) return (void)Log("FAIL cas trim: no memory for the tables (14 MB): not installed");
     RhRanges();  // the exe .text range for the event chains
     if (!g_ctFind)
@@ -855,11 +861,12 @@ static void ApplyCasTrim(const wchar_t* ini) {
     if (!g_ctInsert) return (void)Log("FAIL cas trim: compositor insert 0x%08lX not detoured: not installed (the Find detour passes through)", CT_INSERT);
     const bool sweep = CtInstallSweep();
     if (g_ctProbe) CtInstallProbes();
+    if (detect) CtInstallDetect();
     Ts3nCounters& z = ts3native_counters;
     z.ctOn = 1, z.ctMode = mode < 0 ? 0 : mode > 4 ? 4 : mode;
     if (z.ctMode >= 3 && !sweep) z.ctMode = 0, Log("FAIL cas trim: the save hooks are not in: modes 3 and 4 off");
-    if (z.ctMode >= 3) Log("cas trim: mode %ld (%s): at each save, part compositors outside EA's live set; MinAgeSec %lu, Probe %d", z.ctMode,
-                           z.ctMode == 3 ? "sweep" : "count only", g_ctMinAgeMs / 1000, g_ctProbe);
+    if (z.ctMode >= 3) Log("cas trim: mode %ld (%s): at each save, part compositors outside EA's live set; MinAgeSec %lu, Probe %d, Detect %d", z.ctMode,
+                           z.ctMode == 3 ? "sweep" : "count only", g_ctMinAgeMs / 1000, g_ctProbe, detect);
     Log("cas trim: on (docs/191 step 2), mode %ld (%s): part compositors at 2 references, not inserted or found for %lu s; %d buckets a "
         "step, at most %d erases a step; %s; %s; %s", z.ctMode, z.ctMode == 1 ? "trim with EA's erase 0x5EE640" : z.ctMode == 2 ? "count only" : "armed, off",
         g_ctAgeMs / 1000, g_ctBuckets, g_ctMaxErase, g_ctNamed ? "only ones no other compositor names (Named 1)" : "named or not (Named 0)",
