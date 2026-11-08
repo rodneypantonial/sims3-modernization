@@ -4778,6 +4778,8 @@ static u8 UdTextMsg(DWORD lo, DWORD hi);   // userdiag.cpp: ts3fixes text channe
 // docs/247 §9 (ts3fixes boatreplanlog): would a foreign ReplanFromPoint START pass this check now? Same tests as the foreign
 // branch of GetOptionHook and AsyncStart, no side effect. GetOption2 with optHi 0x88000000 (no RouteOption2 name, so the game
 // and older ts3native answer false), optLo = question.
+// q 8 (0.36.191, docs/247 §12.4, ts3fixes watchdoglockskip): a route job runs now and holds world+0x918, so a plan here would
+// wait for it. Plain reads, no lock taken, nothing counted, no managed call served.
 static const DWORD kWouldHi = 0x88000000;
 static u8 ArWould(DWORD handle, DWORD q) {
     Ts3nCounters& k = ts3native_counters;
@@ -4789,6 +4791,7 @@ static u8 ArWould(DWORD handle, DWORD q) {
         case 5: return CanYield();                     // false = afNoYield
         case 6: return g_routeIsActive(handle) != 0;   // true = afActive
         case 7: return RtM1Why() < 0;
+        case 8: return g_async.state == A_RUNNING && g_async.lock != NULL;
     }
     return 0;
 }

@@ -211,7 +211,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 862-865 | bugfix/goal-household-exempt (UnseenFallback.cs `UfGoalWhy`, docs/197 §7, `fixes-862`) | `goalhh_*`: lot (route goal on the household lot), target (queue head targets a household Sim), wanted (a household Sim's current interaction targets this NPC), check_failed (the check threw, exempt) |
 | 866 | `RouteFailLog.cs` `RflPlan` | built 2026-11-07 (issue #304): plans of active-household Sims through the four plan hooks, the denominator of fails per plan (agent `routefaillog_household_plans`, `kd-household-ab.ts`) |
 | 867-870 | `AutLive.cs` `QueueNote`, `WorkerWait` (`fixes-867`, docs/222 §11.8) | reserved fixes-867 2026-11-08, built in g2pair1108: household part of the seen waits (household or scope unknown, `HouseholdScope`), `g8_hh_q_n`, `g8_hh_q_ticks`, `g8_hh_w_n`, `g8_hh_w_ticks`; the seen slots 785-791 and 810-811 keep counting them |
-| **871+** | next free | reserve here  |
+| 871 | `RouteFixes.cs` `CheckIdle` (`fixes-871`, docs/247 §12.4, docs/250 §7.4) | g2pair1108b: `wdLockSkip`, idle route checks skipped (switch `watchdoglockskip`, default off) because a route job held `+0x918` and the async check A1 was off or refused |
+| **872+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
