@@ -14180,6 +14180,7 @@ int main() {
     TestRcTrim();
     TestCasTrim();
     TestCasTrimSweep();
+    TestCasTrimInv();
     TestEaCrashFixes();
     TestWorldAStarRefs();
     TestIlPatch();

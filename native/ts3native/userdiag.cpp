@@ -260,6 +260,7 @@ static char g_udMemQ[8][48], g_udMemQEv[8][40];  // what, [MemDiag] event tag ("
 static volatile LONG g_udMemHead, g_udMemTail;  // single producer (sim thread), single consumer (worker)
 static DWORD g_udMemPeriodMs = 10 * 60 * 1000;
 static LONG g_udWorlds;
+static DWORD g_udWorldTick;  // GetTickCount at the last world load (castrim.cpp's inventory check)
 static void UdMemAsk(const char* fmt, LONG n, const char* ev = NULL) {
     char what[48];
     sprintf_s(what, fmt, n);
@@ -635,6 +636,7 @@ static const char* MdWorldEvent(const char* worldLine);  // memdiag.cpp: "travel
 static char g_udTxt[480];  // the ts3fixes text line being received (UdTextMsg below)
 static void UdWorldLoad() {  // sim thread, from the ts3fixes "world:" line
     const LONG n = InterlockedIncrement(&g_udWorlds);
+    g_udWorldTick = GetTickCount();
     Log("diag: world load #%ld, uptime %lu min, ts3native " TS3NATIVE_VERSION ", %s", n, (GetTickCount() - g_udT0) / 60000,
         g_udScanDone ? g_udSum : "mods scan still running");
     UdMemAsk("diag: memory at world load #%ld", n, MdWorldEvent(g_udTxt));

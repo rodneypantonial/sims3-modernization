@@ -329,7 +329,9 @@ The CasTrim Mode 3 sweep is ruled out as the writer of this pointer: it made no 
 
 ### 12.5 Logging around the site, and the rerun
 
-Add to `castrim.cpp` (not built; crash-triage build window):
+Built 2026-11-08 as ts3native 0.36.194, pair castrimdiag1108 (selftest only, not run; queue `castrim-live.json`, held). As built: the outfit's records hold *pointers* to the two 5-slot arrays (`mov eax,[rec+0x14]; mov esi,[ebx+eax]`) [verified disassembly], so the detector reads the array pointer first; EA's `esi` at the call is the outfit map node (`0x5EFE0E`), kept by a naked stub for the key; the off arm logs too (the save hook calls the per-save line in every mode); the erase ring also records Mode 1's erases; the EA report decoder is in `crash-ledger.ts triage`; the fault decoder also covers the first array's read at `0x5E76DA`.
+
+Add to `castrim.cpp` (crash-triage build window):
 
 1. `CtInstallProbes` (`castrim.cpp:680`): a 4th call site `{0x005EFE11, 0x005E7690, CtInvHook}`. `CtInvHook` is `__fastcall (outfit, edx, set, children)` (thiscall, `ret 8`, as `CtCloseFn` at `castrim.cpp:401`). Before it calls EA, it walks the outfit's records and both 5-slot arrays under `__try`. For a non-null slot whose first dword is neither part vtable it logs (first 20 per session) a `cas trim: inventory bad slot` line with:
    - the outfit node key, record index / count, array (`+0x14` / `+0x38`), slot, value and its first 4 dwords;
