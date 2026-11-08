@@ -6,12 +6,15 @@
 // Sim, more than --max-stuck stuck Sims of any kind, <name>_left_dirty > 0, or when --minutes run out. Exit code 0 = pass. Needs the probe server and a world in live mode.
 // --soft-tries: for a rare event (Rodney 2026-11-09, unseenboatstart): runs the full --minutes, and too few tries is a PASS that reports the count;
 // stuck, left_dirty and a dead game still fail.
+// --require "name>=n,...": ts3fixes counter rules (fixes-require.ts) on the final patches answer; a failed rule turns PASS into FAIL.
 import { parseArgs } from 'node:util';
+import { checkRequire, parseRequire } from './fixes-require.ts';
 import { reproSave } from './repro-save.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { watchGame } from './game-alive.ts';
 
-const { values } = parseArgs({ options: { name: { type: 'string' }, tries: { type: 'string', default: '20' }, minutes: { type: 'string', default: '5' }, 'max-stuck': { type: 'string', default: '5' }, off: { type: 'string' }, on: { type: 'string' }, 'soft-tries': { type: 'boolean', default: false } } });
+const { values } = parseArgs({ options: { name: { type: 'string' }, tries: { type: 'string', default: '20' }, minutes: { type: 'string', default: '5' }, 'max-stuck': { type: 'string', default: '5' }, off: { type: 'string' }, on: { type: 'string' }, 'soft-tries': { type: 'boolean', default: false }, require: { type: 'string' } } });
+if (values.require) parseRequire(values.require); // bad rule text fails before the run
 if (!values.name) throw new Error('--name required (gohome, rabbithole, ...)');
 const maxStuck = Number(values['max-stuck']);
 const names = values.name.split(','), tries = Number(values.tries), limit = Number(values.minutes) * 60000;
@@ -71,5 +74,8 @@ const fin = (await ag('patches')).result ?? {};
 for (const g of lastGot) console.log(`${stamp()} ${g.n}: candidates ${g.cand}, shortcuts ${g.shortcuts}, no_spot ${g.noSpot}, left_dirty ${g.dirty}, not taken (candidates - shortcuts - no_spot) ${Math.max(0, g.cand - g.shortcuts - g.noSpot)}`);
 const tele = ((fin.recent ?? []) as string[]).filter(r => r.includes('=>'));
 console.log(`${stamp()} teleports (Sim => destination): ${tele.length ? tele.join(' | ') : 'none in the recent list'}`);
+const reqFails = values.require ? checkRequire(values.require, fin) : [];
+if (values.require) console.log(`${stamp()} --require ${reqFails.length ? reqFails.join('; ') : 'all hold'}`);
+if (reqFails.length && verdict.startsWith('PASS')) verdict = `FAIL: --require ${reqFails.join('; ')}`;
 console.log(`${stamp()} ${verdict}; recent: ${((await ag('patches')).result?.recent ?? []).slice(-6).join(' | ')}`);
 process.exit(verdict.startsWith('PASS') ? 0 : 1);
