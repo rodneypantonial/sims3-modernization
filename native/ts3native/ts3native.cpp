@@ -16,7 +16,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.219"  // master1109b: float5 detector (0.36.218) + pkglock ReproWiden (0.36.217) combined; 0.36.212-0.36.215 reserved for branches still building (0.36.215 = DanceFloor guard)
+#define TS3NATIVE_VERSION "0.36.222"  // foreignscope-1109: master 0.36.219 + ts3fixes boat-rider route scope (unseen, not seen NPC); native code unchanged; 0.36.220-0.36.221 = review/pr313-lptrim
 #endif
 
 typedef unsigned char u8;
