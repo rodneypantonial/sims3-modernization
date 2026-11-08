@@ -858,6 +858,92 @@ Total about 5-7 h of agent time, plus one host gate night-free window and the ga
 stays as in the C plan: build C4 only after C0 (a game count, which needs the count-mode port) shows box or newarr exits
 with real traffic in game. If C0 shows none, park C4 and C5 together. C4a is cheap and can run first either way.
 
+### C4a result: static read (2026-11-08, branch `docs/monojit-c4a`; no build, no game or host run)
+
+**Verdict: NO-GO for C4b-C4g now; park C4 and C5 together until C0.** The design is safe as written (two small
+corrections below), but the host census gives allocation exits only **0.41 ms/s** behind (1.2% of the 33.8 ms/s census
+total), under the 1 ms/s bar the C plan uses (unbox was skipped at 0.06) and below the design's ~0.6 ceiling. With C5's
+`con.boxcallvirt` rows (0.46, needs C4's box) the pair is 0.87 ms/s. Reopen only if C0's game count shows box / newarr /
+reference newobj exits worth >= 1 ms/s (C4 alone) or C4+C5 >= 1.5 ms/s for the 5-7 h build.
+
+Tools: capstone 5 on `game-copy/bin/TS3W.exe` (Steam 1.67), recursive descent per function (branches followed inside the
+Ghidra bounds of `game-copy/analysis/functions.csv`), direct-call BFS from the leaves (245 functions, no depth cap), every
+indirect call listed. Ledger §464 has the inferred rows.
+
+**Exit share (host census `docs/data/jit-exit-census.csv`, run basis) [measured, host]:**
+
+| Op | Methods with exits | Exits (per call x calls) | ms/s behind | C piece |
+|---|---|---|---|---|
+| box | DefaultComparer.Equals | 0.98 x 980 | 0.273 | C4 |
+| newarr | Array.Resize | 0.49 x 50636 | 0.116 | C4 |
+| newobj, reference | Dictionary`2.DoAdd, Dictionary`2.set_Item | 1.0 x 1653, 0.037 x 25018 | 0.017 + 0.001 | C4 |
+| newobj, value type | Enumerator.get_Current, List`1.GetEnumerator | 0.5 x 48690, 1.0 x 102 | 0.220 + 0.567 | C1 (not C4) |
+| con.boxcallvirt | DefaultComparer.Equals, .GetHashCode | 0.98 x 980, 0.94 x 439 | 0.273 + 0.188 | C5 (needs C4) |
+
+- 14 census methods have allocation rows, 6 with non-zero exits; only 4 are C4's (box 1, newarr 1, reference newobj 2).
+  8 more rows (Array.Copy, IndexOf, Dictionary.GetPrev, List.get_Item, Hashtable.get_Item, ...) exit 0 times per call.
+- Compile candidates (`docs/data/compile-candidates.csv`, 151 frames): 37 have an allocation op in their IL (newobj 30,
+  box 9, newarr 4); the census shows that almost none of them reach it per call.
+- That DoAdd / set_Item's newobj builds a reference class (the old Mono `Dictionary` `Slot`) is [inferred] (ledger I-464-8).
+
+**Leaf bodies read completely [verified unless tagged]:**
+
+| Entry | Use in C4 | Calls (direct) | Indirect | Can leave other than `ret` |
+|---|---|---|---|---|
+| `mono_value_box` 0xEA3140 (domain, class, src), cdecl | box | assert 0xE46B10 if class+0x14 bit 8 (value type) clear; 0xEA2AD0; `mono_class_instance_size` 0xE6F580; 0xEA2690; profiler 0xEA4C30; memcpy 0xF7E8A6; finalizer registration 0xE78F60 if class+0x14 & 0x20000 | size switch (jump table 0xEA3200, local copy) | **0xE6F580 calls class init 0xE6EE20 when class+0x14 bit 4 is clear** (0xE6F585). That is the B1 layout flag 4: the compile-time gate of C4.4 closes it. 0xEA2AD0 creates a vtable only on a miss: the cache closes it. |
+| `mono_array_new_specific` 0xEA2770 (vtable, n), cdecl | newarr | n < 0: 0xE77080 (builds OverflowException, allocates) + raise through `[0x1195B64]` directly (0xEA2798); es = 0xE6B690(class) = `[class+0x5C]` (assert if rank `[class+0x10]` = 0); overflow: 0xE78610 twice | memset 0xF7E8B8; `[0x1195B64]` | Raises: n < 0; es*n overflows 32 bits (0xEA27BF div test) or es*n > 0xFFFFFFE7 (0xEA27D6): both go to 0xE78610 = the OOM raise (not OverflowException). Then atomic `GC_malloc_atomic` 0xE4BDC0 + memset, or typed 0xE50DE0 / `GC_malloc` 0xE4BE30; `+4` = 0, `+8` = n; profiler hook. |
+| `mono_object_new_specific` 0xEA2DA0 (vtable) | ref newobj | vt+0x18 bit 0 or class+0x14 & 0x4000000 -> proxy path: class lookup 0xE6FA90, class init 0xE6EE20, method lookup 0xE70D30, then **`[0x1195B60]` = runtime invoke (managed code)**; else only 0xEA2690 | `[0x1195B60]` (proxy path only) | Non-proxy path = two flag tests + 0xEA2690, nothing else. Proxy classes must be permanent exits (as C4.4 says). |
+| object alloc 0xEA2690 (vtable) | all three | 0xEA14B0 (atomic + zero) / 0xE50DE0 / 0xE4BE30; 0xE78F60 if class+0x14 & 0x20000; 0xEA4C30 | none of its own | Only through the GC leaves and the finalizer registration (below). |
+| `mono_array_element_size` 0xE6B690 (class) | newarr cache fill | assert 0xE46B10 if rank 0 | none | none: returns `[class+0x5C]`. |
+| `mono_class_vtable` 0xEA2AD0 (domain, class) | cache proof | 0xEA1E30 on a miss only | none | Fast path: rti = `[class+0xB8]`, `movzx [rti]` >= `[domain+0x58]` (signed) and `[rti+4+4*id]` != 0. |
+| profiler hook 0xEA4C30 | all | none | `call [0x11F45F0]` only when `[0x1220E2C] & 0x80` | install gate (C4.4 step 5). |
+
+**Reach from the GC leaves (BFS, gated edges removed: 0xEA2AD0 miss, 0xE6F580 uninit, 0xEA2770 n < 0 / overflow):** no
+direct path to `mono_runtime_invoke` 0xEA1090, class init 0xE6EE20, `mono_runtime_class_init` 0xEA3370, vtable creation
+0xEA1E30, array class get 0xE70B50, `mono_raise_exception` 0xEA18F0, 0xE53740, or any `kJitReaders` range
+(0xE52540-0xE5A600, 0xD70E00-0xD83000). One hit, closed by a flag:
+- `GC_invoke_finalizers` 0xE4B3F0 via `GC_generic_malloc` 0xE4BCE0 -> 0xE4B480: runs finalizers inline only if
+  `GC_finalize_on_demand` `[0x11F3028]` == 0. Writers (own scan of every `mov [0x11F3028]`): `= 1` at 0xE695ED
+  (`mono_gc_base_init`), and save / set 1 / restore at 0xE78F24-0xE78F52 around one finalizer. The notifier `[0x11F3044]`
+  has no writer. So I5 holds [verified; matches docs/30 §12.3].
+- Raises inside the GC: `GC_oom_fn` `[0x11949BC]` (calls at 0xE4BDAD, 0xE4AB81, 0xE4AD66; the last one is reached from the
+  finalizer registration 0xE78F60 -> 0xE78630 -> `GC_register_finalizer` 0xE4AE30 -> 0xE4AC60). Written once, `= 0xE78610`
+  at 0xE695A2; 0xE78610 = `mono_raise_exception`(domain `+0x2C` OOM object). In game `[MonoThread] GcLock=1` wraps the slot
+  (`MtOomWrap`, monothread-m5.cpp), which still ends in 0xE78610. Every raise ends at `[0x1195B64]`.
+- Other indirect calls on the allocation path: CRT memset / memcpy; Enter/LeaveCriticalSection in 0xE78630 (finalizer
+  table lock); GC warn proc `[0x11949C0]`; `GC_push_other_roots` (0xE4EF90 jmp 0xE51350, docs/119: -> 0xD71820, inside
+  the "script host" reader range); the mark procs 0xE69400 / 0xE694D0 / 0xE69520 (Mono, read only object or chunk headers,
+  then tail into Boehm's typed push 0xE50590 / 0xE50740 / 0xE508D0); heap growth 0xD70900 -> EA's memory tracker 0x9336F0
+  (Win32 imports and EA allocator vtables). None reads interpreter frames [inferred: I-464-5].
+
+**Answers for C4b:**
+1. **Allocator entries [verified]:** box -> 0xEA3140(domain, class, src) as designed (EA's handler calls the same); newarr
+   -> 0xEA2770(vtable, n); reference newobj -> 0xEA2DA0(vtable), or 0xEA2690(vtable) directly once the fill proved the
+   non-proxy flags (same result, two tests fewer). All cdecl.
+2. **Vtable cache fill [verified]:** the fill must also require class+0x14 bit 4 for box (EA's 0xE6F580 inits the class
+   otherwise; the B1 gate already is this bit) and bit 8 (0xEA3140 asserts value type). newarr: es = `[aclass+0x5C]`.
+   **Correction to C4.4 step 2:** EA's exact bound is es*n <= 0xFFFFFFE7 without 32-bit overflow, i.e. `maxN =
+   0xFFFFFFE7 / es`; the design's `(0xFFFFFFE7 - 0x18) / es` is stricter (a few more exits to EA, still exact). es = 0 never
+   raises; make it a permanent exit (no such array class expected). Above maxN EA raises OOM, not OverflowException: the
+   corpus case "n = 0x7FFFFFFF ... OOM raise" is right.
+3. **Raise interceptor site [verified static, runtime value inferred]:** slot `[0x1195B64]`, static value 0xEA18A0,
+   written only by 0xEA18D6 / 0xEA18DD (install handler); runtime value 0xE53740 per docs/120 §10.2 (I-464-6, check at
+   install as C4.4 step 4 already says). Nothing in ts3native hooks it today (grep). 0xEA2770 calls the slot directly for
+   n < 0, all other raises go through 0xEA18F0.
+4. **GC-mark range for `JitTrapReader` [verified bounds, names inferred]:** use **0xE48E80-0xE51400** (Boehm: every
+   Boehm function the allocators reach lies in it, by functions.csv bounds; the mark loop `GC_mark_from` is 0xE4C3E0, the
+   descriptor-tag jump table at 0xE4C45B) **plus 0xE69400-0xE69546** (Mono's three mark procs). The design's
+   0xE4A000-0xE51000 [inferred] misses 0xE48E80-0xE4A000 (free lists, `GC_allochblk`, `GC_mark_some` callers) and
+   0xE51000-0xE51400 (typed push and thread-stack push 0xE51070 / 0xE511A0 / 0xE51290 / 0xE513D0). Our own M5 lock thunks
+   and gcroots / satb push hooks already count as `self`.
+5. **Install byte checks (FNV-1a as `JitFastCopyOk`, end exclusive) [verified]:** 0xEA2690 113 B 0x15713789; 0xEA2770
+   245 B 0x7845BC23; 0xEA3140 192 B 0xFDF00597; 0xEA2DA0 200 B 0xAF92305E; 0xEA2AD0 87 B 0x9AB58E11; 0xE6B690 44 B
+   0x2D2E1EEA; 0xE6F580 25 B 0xC60CF2B8; 0xEA4C30 40 B 0xDE4EB75B; 0xEA18F0 36 B 0x75A02ACA. Do not hash the GC leaves
+   0xE4BDC0 / 0xE4BE30 / 0xE50DE0: `[MonoThread] GcLock` and the verify-only atomic jump patch them in game.
+
+Open: C0's game count (the go/no-go input); whether the finalizer-table critical section in 0xE78630 can wait on a worker
+thread inside a window (I-464-7; only classes with finalizers).
+
 ## C3 + LDSFLDA (2026-11-08, branch `feature/monojit-c3` from `feature/monojit-c-int` 71ddfeb8) [measured, host; gates partly run]
 
 Host only (`native/monohost/monohost-jit.cpp`), two switches, both default off; no game key yet. Port to game with the next B5-style port.
