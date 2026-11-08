@@ -578,7 +578,7 @@ static void AsT2eRefresh(int i, void* body, const DWORD* key, int nKey, AsEnt& e
     g_asDescOf[slot] = d0, g_asOrig[slot] = o0;
 }
 static void TestAutShadowTier2IcE() {
-    assert(AS_NT2E == 6 && AS_NT2IC == 15 + AS_NT2E);  // the sixth is P6 (TestAutShadowTier2CountRange)
+    assert(AS_NT2E == 8 && AS_NT2IC == 15 + AS_NT2E);  // bits 5-6 E3 (TestAutShadowTier2IcE3), bit 7 P6 (TestAutShadowTier2CountRange)
     const char* nm[5] = {"ScriptCore.World::World_GetTilesWithFloorFeaturesImpl", "ScriptCore.World::World_FindPondRepresentativePositions",
                          "ScriptCore.World::World_GetLotLocationAtFloorImpl", "ScriptCore.World::World_GetWorldToHouseboatDisplayPositionImpl",
                          "ScriptCore.World::World_GetHouseboatDisplayToWorldPositionImpl"};
@@ -599,10 +599,10 @@ static void TestAutShadowTier2IcE() {
     g_asTier2Rows = g_asTier2IcRows = true, g_asT2eBits = 0;
     for (int i = 0; i < AS_NT2E; i++) assert(!AsDescOn(e0 + i));
     assert(AsDescOn(e0 - 1));
-    g_asT2eBits = 16;  // Tier2HouseboatRow alone (the P6 row after it stays off)
-    assert(AsDescOn(AS_NDESC - 2) && !AsDescOn(AS_NDESC - 1) && !AsDescOn(e0));
+    g_asT2eBits = 16;  // Tier2HouseboatRow alone
+    assert(AsDescOn(e0 + 4) && !AsDescOn(e0) && !AsDescOn(e0 + 5) && !AsDescOn(e0 + 6) && !AsDescOn(e0 + 7));
     g_asTier2IcRows = false;
-    assert(!AsDescOn(AS_NDESC - 2));
+    assert(!AsDescOn(e0 + 4));
     g_asTier2Rows = false, g_asT2eBits = 0;
 
     static DWORD pool[256];
@@ -673,7 +673,7 @@ static void TestAutShadowTier2IcE() {
     }
 }
 
-// P6 (docs/data/tier2-rows35-handoff.md, ledger §462): Query_CountObjectsInRange is the last row, behind Tier2CountRange (bit
+// P6 (docs/data/tier2-rows35-handoff.md, ledger §462): Query_CountObjectsInRange is the last row, behind Tier2CountRange (bit 7 since E3; was bit
 // 5) on top of Tier2Rows + Tier2IcRows; the same layout as Query_GetObjectsInRange; a dummy body with that cdecl layout gives
 // the stored count; the worker gate refuses the row (no lookup, no learn) unless ts3fixes cleared it for this request.
 static DWORD __cdecl AsT2FakeCount(DWORD type, float x, float y, float z, float r) {
@@ -681,14 +681,14 @@ static DWORD __cdecl AsT2FakeCount(DWORD type, float x, float y, float z, float 
 }
 static void TestAutShadowTier2CountRange() {
     const AsDesc& d = kAsDesc[AS_NDESC - 1];
-    assert(&d == AsT2Ic(20));
-    AsT2IcRow(20, "ScriptCore.Queries::Query_CountObjectsInRange", AO_CUT, AK_INT, 5, 4, AS_AB_QUERY);
+    assert(&d == AsT2Ic(22));
+    AsT2IcRow(22, "ScriptCore.Queries::Query_CountObjectsInRange", AO_CUT, AK_INT, 5, 4, AS_AB_QUERY);
     const AsDesc* g = NULL;
     for (int i = 0; i < AS_NDESC; i++) if (!strcmp(kAsDesc[i].name, "ScriptCore.Queries::Query_GetObjectsInRange")) g = &kAsDesc[i];
     assert(g && g->nArg == d.nArg && g->at == d.at && g->owner == d.owner && !g->strMask);  // 0x7496E0 / 0x749770 [verified]
-    g_asTier2Rows = g_asTier2IcRows = true, g_asT2eBits = 31;  // every other E bit: still off
+    g_asTier2Rows = g_asTier2IcRows = true, g_asT2eBits = 0x7F;  // every other E bit (E3 included): still off
     assert(!AsDescOn(AS_NDESC - 1) && AsDescOn(AS_NDESC - 2));
-    g_asT2eBits = 32;
+    g_asT2eBits = 0x80;
     assert(AsDescOn(AS_NDESC - 1) && !AsDescOn(AS_NDESC - 2));
     g_asTier2IcRows = false;
     assert(!AsDescOn(AS_NDESC - 1));
@@ -698,9 +698,9 @@ static void TestAutShadowTier2CountRange() {
     AsEnt e;
     auto fl = [](float v) { DWORD w; memcpy(&w, &v, 4); return w; };
     const DWORD kIn[5] = {0x12345677, fl(1.0f), fl(0.0f), fl(1.0f), fl(2.0f)}, kOut[5] = {0x12345677, fl(3.0f), fl(0.0f), fl(3.0f), fl(2.0f)};
-    AsT2eRefresh(20, (void*)AsT2FakeCount, kIn, 5, e, pool, &poolN);
+    AsT2eRefresh(22, (void*)AsT2FakeCount, kIn, 5, e, pool, &poolN);
     assert(e.r[0] == 0xAB000177u && e.r[1] == 0);
-    AsT2eRefresh(20, (void*)AsT2FakeCount, kOut, 5, e, pool, &poolN);
+    AsT2eRefresh(22, (void*)AsT2FakeCount, kOut, 5, e, pool, &poolN);
     assert(e.r[0] == 0xAB000077u);
     // actor gate: shut by default and at every run start; ActorScope works only on the worker
     const int slot = AS_MAXIC - 2;
@@ -735,6 +735,103 @@ static void TestAutShadowTier2CountRange() {
     assert(g_asActorHh == 1);
     AsWorkerEnd();
     g_asDescOf[slot] = d0, g_asKind[slot] = k0, g_asWorkerTid = tid0, g_asHeld = held0;
+}
+
+// E3 (ledger §463): fake WM, lot, routing world and lot-table entry in the layout AsLevelGate reads; the body counts calls
+static u8 g_asLvFakeLot[0x420], g_asLvFakeRw[0x980], g_asLvFakeEnt[0x170], g_asLvFakeWmObj[4];
+static u8* g_asLvFakeWm, *g_asLvFakeRwP;
+static int g_asLvGipN, g_asLvBodyN;
+static bool g_asLvNoLot, g_asLvNoEnt;
+static u8* __fastcall AsLvFakeLotAt(u8* wm, void*, float, float) { return wm == g_asLvFakeWmObj && !g_asLvNoLot ? g_asLvFakeLot : NULL; }
+static u8* __fastcall AsLvFakeGip(u8* p, void*, DWORD lo, DWORD hi) {
+    g_asLvGipN++;
+    assert(p == (u8*)(uintptr_t)0x95C0 && lo == 0x10 && hi == 0x20);
+    return g_asLvNoEnt ? NULL : g_asLvFakeEnt;
+}
+static DWORD __cdecl AsLvFakeBody3(DWORD, DWORD, DWORD level) { g_asLvBodyN++; return 0x40 + level; }
+static DWORD __cdecl AsLvFakeBody5(DWORD, DWORD, DWORD, DWORD, DWORD) { g_asLvBodyN++; return 0x57A0; }
+static void TestAutShadowTier2IcE3() {
+    const AsDesc& d2 = *AsT2Ic(20);
+    const AsDesc& d4 = *AsT2Ic(21);
+    assert(!strcmp(d2.name, "ScriptCore.World::World_GetTerrainSurfaceTypeImpl") && d2.kind == AK_INT && d2.nArg == 3 && d2.sz == 4 &&
+           d2.of == AS_OF_LVL1 && d2.owner == AO_CUT && !d2.nOut && d2.reason == AS_AB_POS);
+    assert(!strcmp(d4.name, "ScriptCore.World::World_GetFloorSurfaceTypeImpl") && d4.kind == AK_REF && d4.nArg == 5 &&
+           d4.of == AS_OF_LVLA && d4.owner == AO_CUT && !d4.nOut && AsKindOfName(d4.name) == 0);
+    // gate: Tier2IcNew bit 4 = both rows (e bits 5, 6), nothing else
+    const int e0 = AS_NDESC - AS_NT2E;
+    g_asTier2Rows = g_asTier2IcRows = true, g_asT2eBits = 0x60;
+    assert(AsDescOn(e0 + 5) && AsDescOn(e0 + 6) && !AsDescOn(e0) && !AsDescOn(e0 + 4));
+    g_asTier2Rows = g_asTier2IcRows = false, g_asT2eBits = 0;
+
+    const AsLvLotAtFn l0 = g_asLvLotAt;
+    const AsLvGipFn gp0 = g_asLvGip;
+    u8* const* w0 = g_asLvWm;
+    u8* const* r0 = g_asLvRw;
+    volatile LONG* j0 = g_asJobState;
+    static volatile LONG job;
+    g_asLvFakeWm = g_asLvFakeWmObj, g_asLvFakeRwP = g_asLvFakeRw;
+    g_asLvLotAt = AsLvFakeLotAt, g_asLvGip = AsLvFakeGip, g_asLvWm = &g_asLvFakeWm, g_asLvRw = &g_asLvFakeRwP, g_asJobState = &job;
+    auto put = [](u8* b, int o, LONG v) { memcpy(b + o, &v, 4); };
+    put(g_asLvFakeLot, 0x48, 0x10), put(g_asLvFakeLot, 0x4C, 0x20), put(g_asLvFakeLot, 0x17C, -1), put(g_asLvFakeLot, 0x180, 2);
+    put(g_asLvFakeRw, 0x95C, 0x95C0), g_asLvFakeRw[0x974] = 1;
+    put(g_asLvFakeEnt, 0x40, -1);  // bit i = level i - 1
+    static DWORD pool[64];
+    LONG poolN = 0;
+    AsEnt e;
+    auto fl = [](float v) { DWORD w; memcpy(&w, &v, 4); return w; };
+    auto run2 = [&](DWORD level) {
+        const DWORD k[3] = {fl(3.0f), fl(4.0f), level};
+        g_asLvGipN = g_asLvBodyN = 0;
+        AsT2eRefresh(20, (void*)AsLvFakeBody3, k, 3, e, pool, &poolN);
+    };
+    // #2: level 1 = bit 2. Set -> filled; clear -> skipped (no body call, no answer kept, no payload)
+    put(g_asLvFakeEnt, 0x168, 1u << 2);
+    run2(1);
+    assert(g_asLvGipN == 1 && g_asLvBodyN == 1 && e.r[0] == 0x41 && !(e.flags & AE_NOPAY));
+    put(g_asLvFakeEnt, 0x168, ~(1u << 2));
+    run2(1);
+    assert(g_asLvGipN == 1 && g_asLvBodyN == 0 && (e.flags & AE_NOPAY) && e.r[0] == 0 && e.r[1] == 0 && !e.payN);
+    // level from the low byte, signed (0xAF9770 / 0xAF9B60): 0x1FF = -1 = bit 0
+    put(g_asLvFakeEnt, 0x168, 1);
+    run2(0x1FF);
+    assert(g_asLvBodyN == 1);
+    // level outside [lot+0x17C, lot+0x180]: 0x834B80 returns before the check -> filled without the lookup
+    put(g_asLvFakeEnt, 0x168, 0);
+    run2(3);
+    assert(g_asLvGipN == 0 && g_asLvBodyN == 1);
+    // a job running: no lookup (gate 12 would wait), skipped; a lot-table miss: filled
+    job = 1;
+    run2(1);
+    assert(g_asLvGipN == 0 && g_asLvBodyN == 0 && (e.flags & AE_NOPAY));
+    job = 0, g_asLvNoEnt = true;
+    run2(1);
+    assert(g_asLvGipN == 1 && g_asLvBodyN == 1);
+    g_asLvNoEnt = false;
+    // the 0x408 / 0x40C lot kind, no routing flag +0x974, no lot by position, no WM: the body never checks -> filled
+    put(g_asLvFakeLot, 0x408, 1), put(g_asLvFakeLot, 0x40C, 0x50);
+    run2(1);
+    assert(g_asLvGipN == 0 && g_asLvBodyN == 1);
+    put(g_asLvFakeLot, 0x408, 0), g_asLvFakeRw[0x974] = 0;
+    run2(1);
+    assert(g_asLvGipN == 0 && g_asLvBodyN == 1);
+    g_asLvFakeRw[0x974] = 1, g_asLvNoLot = true;
+    run2(1);
+    assert(g_asLvGipN == 0 && g_asLvBodyN == 1);
+    g_asLvNoLot = false, g_asLvFakeWm = NULL;
+    run2(1);
+    assert(g_asLvGipN == 0 && g_asLvBodyN == 1);
+    g_asLvFakeWm = g_asLvFakeWmObj;
+    // #4 (LVLA): every level -1..2 (bits 0-3) must be set; one clear -> skipped
+    const DWORD k4[5] = {0x10, 0x20, fl(3.0f), fl(1.0f), fl(4.0f)};
+    put(g_asLvFakeEnt, 0x168, 0xF);
+    g_asLvGipN = g_asLvBodyN = 0;
+    AsT2eRefresh(21, (void*)AsLvFakeBody5, k4, 5, e, pool, &poolN);
+    assert(g_asLvGipN == 1 && g_asLvBodyN == 1 && e.r[0] == 0x57A0 && !(e.flags & AE_NOPAY));
+    put(g_asLvFakeEnt, 0x168, 0xB);  // level 1 clear
+    g_asLvGipN = g_asLvBodyN = 0;
+    AsT2eRefresh(21, (void*)AsLvFakeBody5, k4, 5, e, pool, &poolN);
+    assert(g_asLvGipN == 1 && g_asLvBodyN == 0 && (e.flags & AE_NOPAY) && e.r[0] == 0);
+    g_asLvLotAt = l0, g_asLvGip = gp0, g_asLvWm = w0, g_asLvRw = r0, g_asJobState = j0;
 }
 
 static void TestAutShadowRun() {
@@ -3282,6 +3379,7 @@ static void TestAutShadow() {
     TestAutShadowTier2IcG3();
     TestAutShadowTier2IcG4();
     TestAutShadowTier2IcE();
+    TestAutShadowTier2IcE3();
     TestAutShadowRun();
     TestAutLedger();
     TestAutShadowFull();

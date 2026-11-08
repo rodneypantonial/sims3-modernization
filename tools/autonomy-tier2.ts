@@ -136,6 +136,8 @@ export const TIER2_BUILT = new Set(['World_GetPoolObjectIdForPoolBelowPositionIm
   // E rows: write mask (E1) and ulong[] copy (E2), docs/data/tier2-enablers-handoff.md
   'World_GetTilesWithFloorFeaturesImpl', 'World_FindPondRepresentativePositions', 'World_GetLotLocationAtFloorImpl',
   'World_GetWorldToHouseboatDisplayPositionImpl', 'World_GetHouseboatDisplayToWorldPositionImpl',
+  // E3 rows: level-bit gate (docs/51 §463)
+  'World_GetTerrainSurfaceTypeImpl', 'World_GetFloorSurfaceTypeImpl',
   // P6 (docs/data/tier2-rows35-handoff.md): AO_CUT, household/selected/unknown actors refused at the worker
   'Query_CountObjectsInRange']);
 export function icClass(name: string): string {
