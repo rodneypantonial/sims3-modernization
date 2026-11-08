@@ -95,7 +95,7 @@
           "noSamplers": true,
           "fixesOn": "autshadow,autlive,autunseenpace,autunseenrh",
           "fixesOff": "autunseencmp,autunseen",
-          "fixesReport": "g8_,autunseen_,gohome_",
+          "fixesReport": "g8_,autunseen_,gohome_,watchdog_,unseenfb,rabbithole,unseenboat",
           "minutes": 14,
           "repro": "aut-unseen-arrive"
         }
@@ -209,7 +209,7 @@
           "noSamplers": true,
           "fixesOn": "autshadow,autlive,autunseen,autunseenpace,autunseenrh",
           "fixesOff": "autunseencmp",
-          "fixesReport": "g8_,autunseen_,gohome_",
+          "fixesReport": "g8_,autunseen_,gohome_,watchdog_,unseenfb,rabbithole,unseenboat",
           "minutes": 14,
           "repro": "aut-unseen-arrive"
         }
@@ -309,7 +309,7 @@
           "noSamplers": true,
           "fixesOn": "autshadow,autlive,autunseenpace,autunseenrh",
           "fixesOff": "autunseencmp,autunseen",
-          "fixesReport": "g8_,autunseen_,gohome_",
+          "fixesReport": "g8_,autunseen_,gohome_,watchdog_,unseenfb,rabbithole,unseenboat",
           "minutes": 14,
           "repro": "aut-unseen-arrive"
         }
@@ -423,7 +423,7 @@
           "noSamplers": true,
           "fixesOn": "autshadow,autlive,autunseen,autunseenpace,autunseenrh",
           "fixesOff": "autunseencmp",
-          "fixesReport": "g8_,autunseen_,gohome_",
+          "fixesReport": "g8_,autunseen_,gohome_,watchdog_,unseenfb,rabbithole,unseenboat",
           "minutes": 14,
           "repro": "aut-unseen-arrive"
         }

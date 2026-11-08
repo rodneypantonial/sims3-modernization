@@ -594,11 +594,14 @@ const reproRun = (async () => {
 // Flagged Sims recently teleported by a shortcut are marked, so every shortcut gets checked for leaving Sims stuck.
 const simSeen = new Map<string, { key: string; checks: number; reported: boolean }>();
 const stuck: any[] = [];
+const movedSeen = new Map<string, string>();
 async function checkStuck() {
   const r = await ag('sims_activity');
   if (!r.ok) return;
   appendFileSync(`${pre}-activity.jsonl`, JSON.stringify({ t: Date.now() - t0, sims: r.result.map((s: any) => [s.name, s.interaction, s.lot, s.at_home, s.community, s.min_need, s.routing]) }) + '\n');
   const moved: Record<string, string> = (await ag('patches')).result?.moved ?? {}; // every Sim a shortcut moved
+  const changed = Object.entries(moved).filter(([n, v]) => movedSeen.get(n) !== v); // docs/222 §11.10: keep each placement, not only the last
+  for (const [n, v] of changed) { movedSeen.set(n, v); appendFileSync(`${pre}-moved.jsonl`, JSON.stringify({ t: Date.now() - t0, sim: n, moved: v }) + '\n'); }
   for (const sim of r.result) {
     const key = `${sim.x},${sim.z},${sim.interaction},${sim.routing}`;
     const prev = simSeen.get(sim.id);

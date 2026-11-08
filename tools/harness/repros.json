@@ -55571,7 +55571,7 @@
           "lot": "home"
         },
         "waitS": 1,
-        "note": "camera on the crowd_go target, stays there for all three rounds"
+        "note": "camera on the crowd_go target; set again before each round"
       },
       {
         "cmd": "autopilot",
@@ -55610,6 +55610,14 @@
           "speed": "normal"
         },
         "waitS": 1
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "camera back on the home lot each round (docs/222 §11.10: round 2 had camera_lot null, 34 m off)"
       },
       {
         "cmd": "crowd_go",
@@ -55682,6 +55690,14 @@
         "waitS": 1
       },
       {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "camera back on the home lot each round (docs/222 §11.10: round 2 had camera_lot null, 34 m off)"
+      },
+      {
         "cmd": "crowd_go",
         "args": {
           "target": "home",
@@ -55750,6 +55766,14 @@
           "speed": "normal"
         },
         "waitS": 1
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 1,
+        "note": "camera back on the home lot each round (docs/222 §11.10: round 2 had camera_lot null, 34 m off)"
       },
       {
         "cmd": "crowd_go",
