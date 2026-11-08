@@ -569,9 +569,9 @@
     {
       "id": "bp-jit-exits-count",
       "note": "BP 15 min, C0 count mode: bundle on (VtOps=1 CallExit=1 NewVt=1) + Count=1; the game census for jit-hot.ts --game-count. Correctness gates as bundle-on plus a jitcount: end line. Not a timing arm.",
-      "asi": "game-copy/ts3native.asi.monojit-count1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojit-count1108",
-      "pinReason": "monojit-count1108 pair (builds.json): feature/monojit-count, ts3native 0.36.206 = master a26cd097 natives (monojit1108c line) + [MonoJit] Count (C0, default 0); ts3fixes built from the same branch (mods = master a26cd097); counters version field 912 (Count adds no counters)",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -628,9 +628,9 @@
       "id": "ip-jit-exits-count",
       "noiseCheck": false,
       "note": "IP 15 min, C0 count mode: bundle on (VtOps=1 CallExit=1 NewVt=1) + Count=1; the game census for jit-hot.ts --game-count. Correctness gates as bundle-on plus a jitcount: end line. Not a timing arm.",
-      "asi": "game-copy/ts3native.asi.monojit-count1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojit-count1108",
-      "pinReason": "monojit-count1108 pair (builds.json): feature/monojit-count, ts3native 0.36.206 = master a26cd097 natives (monojit1108c line) + [MonoJit] Count (C0, default 0); ts3fixes built from the same branch (mods = master a26cd097); counters version field 912 (Count adds no counters)",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -687,9 +687,9 @@
       "id": "sv-jit-exits-count",
       "noiseCheck": false,
       "note": "SV 15 min, C0 count mode: bundle on (VtOps=1 CallExit=1 NewVt=1) + Count=1; the game census for jit-hot.ts --game-count. Correctness gates as bundle-on plus a jitcount: end line. Not a timing arm.",
-      "asi": "game-copy/ts3native.asi.monojit-count1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojit-count1108",
-      "pinReason": "monojit-count1108 pair (builds.json): feature/monojit-count, ts3native 0.36.206 = master a26cd097 natives (monojit1108c line) + [MonoJit] Count (C0, default 0); ts3fixes built from the same branch (mods = master a26cd097); counters version field 912 (Count adds no counters)",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -745,9 +745,9 @@
     {
       "id": "bp-jit-c3g-smoke",
       "note": "BP 5 min smoke, the whole bundle on (VtOps=1 CallExit=1 NewVt=1 FastCopy=1 Ldsflda=1): the pair loads, the OK line reads every switch back, methods compile, no MISMATCH. Stops the queue on FAIL.",
-      "asi": "game-copy/ts3native.asi.monojitc3g1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojitc3g1108",
-      "pinReason": "monojitc3g1108 pair (builds.json): feature/monojit-c3-game acc33848, ts3native 0.36.209 = master 7ece0a7b + [MonoJit] FastCopy + Ldsflda (docs/537 §20 C3 game port) + SimClock.get_CurrentTicks back in the game list (127 bodies); ts3fixes built from master mods source; counters version field 912",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -805,9 +805,9 @@
       "id": "bp-jit-c3g-capture",
       "noiseCheck": false,
       "note": "BP 15 min capture (jit-capture.json setup: Mode=1, Capture=1) with the bundle compile list and every new switch on, so lazy / newobj.vt paths are sampled. Writes probe-out/jit-capture-bp-c3g.jitcap. Pass: no crash, 'OK   mono jit capture', 0 'jit capture: fault', OK line reads the switches back.",
-      "asi": "game-copy/ts3native.asi.monojitc3g1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojitc3g1108",
-      "pinReason": "monojitc3g1108 pair (builds.json): feature/monojit-c3-game acc33848, ts3native 0.36.209 = master 7ece0a7b + [MonoJit] FastCopy + Ldsflda (docs/537 §20 C3 game port) + SimClock.get_CurrentTicks back in the game list (127 bodies); ts3fixes built from master mods source; counters version field 912",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -863,9 +863,9 @@
       "id": "ip-jit-c3g-capture",
       "noiseCheck": false,
       "note": "IP 15 min capture (jit-capture.json setup: Mode=1, Capture=1) with the bundle compile list and every new switch on, so lazy / newobj.vt paths are sampled. Writes probe-out/jit-capture-ip-c3g.jitcap. Pass: no crash, 'OK   mono jit capture', 0 'jit capture: fault', OK line reads the switches back.",
-      "asi": "game-copy/ts3native.asi.monojitc3g1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojitc3g1108",
-      "pinReason": "monojitc3g1108 pair (builds.json): feature/monojit-c3-game acc33848, ts3native 0.36.209 = master 7ece0a7b + [MonoJit] FastCopy + Ldsflda (docs/537 §20 C3 game port) + SimClock.get_CurrentTicks back in the game list (127 bodies); ts3fixes built from master mods source; counters version field 912",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -921,9 +921,9 @@
       "id": "sv-jit-c3g-capture",
       "noiseCheck": false,
       "note": "SV 15 min capture (jit-capture.json setup: Mode=1, Capture=1) with the bundle compile list and every new switch on, so lazy / newobj.vt paths are sampled. Writes probe-out/jit-capture-sv-c3g.jitcap. Pass: no crash, 'OK   mono jit capture', 0 'jit capture: fault', OK line reads the switches back.",
-      "asi": "game-copy/ts3native.asi.monojitc3g1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojitc3g1108",
-      "pinReason": "monojitc3g1108 pair (builds.json): feature/monojit-c3-game acc33848, ts3native 0.36.209 = master 7ece0a7b + [MonoJit] FastCopy + Ldsflda (docs/537 §20 C3 game port) + SimClock.get_CurrentTicks back in the game list (127 bodies); ts3fixes built from master mods source; counters version field 912",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -978,9 +978,9 @@
     {
       "id": "bp-jit-c3g-bundle-on",
       "note": "BP 15 min, bundle on (VtOps=1 CallExit=1 NewVt=1 FastCopy=1 Ldsflda=1). Pass: see the queue note.",
-      "asi": "game-copy/ts3native.asi.monojitc3g1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojitc3g1108",
-      "pinReason": "monojitc3g1108 pair (builds.json): feature/monojit-c3-game acc33848, ts3native 0.36.209 = master 7ece0a7b + [MonoJit] FastCopy + Ldsflda (docs/537 §20 C3 game port) + SimClock.get_CurrentTicks back in the game list (127 bodies); ts3fixes built from master mods source; counters version field 912",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -1036,9 +1036,9 @@
     {
       "id": "bp-jit-c3g-bundle-off",
       "note": "BP 15 min, bundle off (all five 0, same pair and list). Pass: see the queue note.",
-      "asi": "game-copy/ts3native.asi.monojitc3g1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojitc3g1108",
-      "pinReason": "monojitc3g1108 pair (builds.json): feature/monojit-c3-game acc33848, ts3native 0.36.209 = master 7ece0a7b + [MonoJit] FastCopy + Ldsflda (docs/537 §20 C3 game port) + SimClock.get_CurrentTicks back in the game list (127 bodies); ts3fixes built from master mods source; counters version field 912",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -1095,9 +1095,9 @@
       "id": "ip-jit-c3g-bundle-on",
       "noiseCheck": false,
       "note": "IP 15 min, bundle on (VtOps=1 CallExit=1 NewVt=1 FastCopy=1 Ldsflda=1). Pass: see the queue note.",
-      "asi": "game-copy/ts3native.asi.monojitc3g1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojitc3g1108",
-      "pinReason": "monojitc3g1108 pair (builds.json): feature/monojit-c3-game acc33848, ts3native 0.36.209 = master 7ece0a7b + [MonoJit] FastCopy + Ldsflda (docs/537 §20 C3 game port) + SimClock.get_CurrentTicks back in the game list (127 bodies); ts3fixes built from master mods source; counters version field 912",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -1154,9 +1154,9 @@
       "id": "ip-jit-c3g-bundle-off",
       "noiseCheck": false,
       "note": "IP 15 min, bundle off (all five 0, same pair and list). Pass: see the queue note.",
-      "asi": "game-copy/ts3native.asi.monojitc3g1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojitc3g1108",
-      "pinReason": "monojitc3g1108 pair (builds.json): feature/monojit-c3-game acc33848, ts3native 0.36.209 = master 7ece0a7b + [MonoJit] FastCopy + Ldsflda (docs/537 §20 C3 game port) + SimClock.get_CurrentTicks back in the game list (127 bodies); ts3fixes built from master mods source; counters version field 912",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -1213,9 +1213,9 @@
       "id": "sv-jit-c3g-bundle-on",
       "noiseCheck": false,
       "note": "SV 15 min, bundle on (VtOps=1 CallExit=1 NewVt=1 FastCopy=1 Ldsflda=1). Pass: see the queue note.",
-      "asi": "game-copy/ts3native.asi.monojitc3g1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojitc3g1108",
-      "pinReason": "monojitc3g1108 pair (builds.json): feature/monojit-c3-game acc33848, ts3native 0.36.209 = master 7ece0a7b + [MonoJit] FastCopy + Ldsflda (docs/537 §20 C3 game port) + SimClock.get_CurrentTicks back in the game list (127 bodies); ts3fixes built from master mods source; counters version field 912",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -1272,9 +1272,9 @@
       "id": "sv-jit-c3g-bundle-off",
       "noiseCheck": false,
       "note": "SV 15 min, bundle off (all five 0, same pair and list). Pass: see the queue note.",
-      "asi": "game-copy/ts3native.asi.monojitc3g1108",
-      "fixesPackage": "game-copy/ts3fixes.package.monojitc3g1108",
-      "pinReason": "monojitc3g1108 pair (builds.json): feature/monojit-c3-game acc33848, ts3native 0.36.209 = master 7ece0a7b + [MonoJit] FastCopy + Ldsflda (docs/537 §20 C3 game port) + SimClock.get_CurrentTicks back in the game list (127 bodies); ts3fixes built from master mods source; counters version field 912",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"

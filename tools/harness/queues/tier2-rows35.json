@@ -217,9 +217,9 @@
     {
       "id": "bp-t2h7-dry",
       "note": "Dry compare, in-load A/B of the four H7-H10 switches (P1 switches on in both arms), Baseline-BP-Spring, 10 min: PASS = 0 crashes, no freeze, no new ScriptError; autshadow A1-A3 == 0 and autshadow_exceptions == 0 in both arms (gate: 0 mismatches, 0 script errors). Read aut_t2_cache / aut_t2_tuning / aut_t2_drag / aut_t2_lod / aut_t2_lod_stale (counters 898-902): the worker scores meta pairs only today, so they may stay near 0 until a local-phase driver exists. Any mismatch: autshadow.jsonl records, triage before the next job.",
-      "asi": "game-copy/ts3native.asi.tier2h7-1108",
-      "fixesPackage": "game-copy/ts3fixes.package.tier2h7-1108",
-      "pinReason": "tier2h7-1108 pair (builds.json): feature/tier2-h7-h10, ts3native 0.36.207 (version bump only, no native change) + ts3fixes/ts3agent with P1 + H7-H10; agent package game-copy/ts3agent.package.tier2h7-1108 (TS3_AGENT_PACKAGE)",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -270,9 +270,9 @@
     {
       "id": "ip-t2h7-dry",
       "note": "Dry compare, in-load A/B of the four H7-H10 switches (P1 switches on in both arms), Baseline-IP-Spring, 10 min: PASS = 0 crashes, no freeze, no new ScriptError; autshadow A1-A3 == 0 and autshadow_exceptions == 0 in both arms (gate: 0 mismatches, 0 script errors). Read aut_t2_cache / aut_t2_tuning / aut_t2_drag / aut_t2_lod / aut_t2_lod_stale (counters 898-902): the worker scores meta pairs only today, so they may stay near 0 until a local-phase driver exists. Any mismatch: autshadow.jsonl records, triage before the next job.",
-      "asi": "game-copy/ts3native.asi.tier2h7-1108",
-      "fixesPackage": "game-copy/ts3fixes.package.tier2h7-1108",
-      "pinReason": "tier2h7-1108 pair (builds.json): feature/tier2-h7-h10, ts3native 0.36.207 (version bump only, no native change) + ts3fixes/ts3agent with P1 + H7-H10; agent package game-copy/ts3agent.package.tier2h7-1108 (TS3_AGENT_PACKAGE)",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {
@@ -323,9 +323,9 @@
     {
       "id": "bp-t2h7-repro",
       "note": "Repro tier2-h7-dry, P1 + H7-H10 switches on, Baseline-BP-Spring, 10 min: PASS = 0 crashes, no freeze, no new ScriptError; autshadow A1-A3 == 0 and autshadow_exceptions == 0 in both arms (gate: 0 mismatches, 0 script errors). Read aut_t2_cache / aut_t2_tuning / aut_t2_drag / aut_t2_lod / aut_t2_lod_stale (counters 898-902): the worker scores meta pairs only today, so they may stay near 0 until a local-phase driver exists. Any mismatch: autshadow.jsonl records, triage before the next job.",
-      "asi": "game-copy/ts3native.asi.tier2h7-1108",
-      "fixesPackage": "game-copy/ts3fixes.package.tier2h7-1108",
-      "pinReason": "tier2h7-1108 pair (builds.json): feature/tier2-h7-h10, ts3native 0.36.207 (version bump only, no native change) + ts3fixes/ts3agent with P1 + H7-H10; agent package game-copy/ts3agent.package.tier2h7-1108 (TS3_AGENT_PACKAGE)",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {

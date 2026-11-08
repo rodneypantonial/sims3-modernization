@@ -235,9 +235,9 @@
     {
       "id": "bp-t2e3-dry",
       "note": "Dry compare of the E3 rows (#2 GetTerrainSurfaceType, #4 GetFloorSurfaceType, level-bit gate, docs/51 §463), Baseline-BP-Spring, 10 min: PASS = 0 crashes, no freeze; the log shows Tier2IcNew=16 Tier2HouseboatRow=0; autoff_t2ic_mis == 0 and autoff_t2ic_exc == 0 (gate: 0 mismatches over slots 0-21), autoff_t2ic_eq > 0; autshadow A1-A3 still 0 and autoff_t2_a2 == 0. Read the `autshadow level gate` skip/fill lines (I-463-2: #4 fill > skip) and [RouteGate] waits with keys inside the cut (I-463-1: none or rare). Any mismatch: off-t2ic records (slot 20-21 = IcG6, docs/data/tier2-enablers-handoff.md) in autshadow.jsonl, triage before the next job.",
-      "asi": "game-copy/ts3native.asi.tier2e3-1108",
-      "fixesPackage": "game-copy/ts3fixes.package.tier2e3-1108",
-      "pinReason": "tier2e3-1108 pair (asi + fixes + agent): E3 level-bit gate rows #2 #4 (docs/data/tier2-enablers-handoff.md); queue.ts refuses the job until the pair files exist",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -356,9 +356,9 @@
     {
       "id": "bp-t2p6-dry",
       "note": "Dry compare of the P6 row Query_CountObjectsInRange (docs/data/tier2-rows35-handoff.md, ledger §462; autofft2ic slot 22 = IcG7: TVs within the couch-potato radius of each picked object, only when request 0's actor is not household, selected or unknown), Baseline-BP-Spring, 10 min: PASS = 0 crashes, no freeze; the log shows Tier2CountRange=1; autoff_t2ic_mis == 0 and autoff_t2ic_exc == 0 (gate: 0 mismatches over slots 0-20), autoff_t2ic_eq > 0; autshadow A1-A3 still 0 and autoff_t2_a2 == 0. Read the autshadow abortic line for Query_CountObjectsInRange (household-actor gate aborts land there as `other`, misses as `query`; learned keys: misses should fall over the run). Any mismatch: off-t2ic records (slot 20) in autshadow.jsonl, triage before the next job.",
-      "asi": "game-copy/ts3native.asi.tier2p6-1108",
-      "fixesPackage": "game-copy/ts3fixes.package.tier2p6-1108",
-      "pinReason": "tier2p6-1108 pair (asi + fixes + agent): P6 Query_CountObjectsInRange row + ActorScope gate on top of tier2mask1108; queue.ts refuses the job until the pair files exist",
+      "asi": "game-copy/ts3native.asi.master1108",
+      "fixesPackage": "game-copy/ts3fixes.package.master1108",
+      "pinReason": "master1108 pair (builds.json): combined master 896c0e8b, ts3native 0.36.211 (monojit Count + C3 FastCopy/Ldsflda, tier-2 H7-H10, E3/P6 rows, L0 autt2l0), ts3fixes from the same master; agent package, when a job needs one, is game-copy/ts3agent.package.master1108 (TS3_AGENT_PACKAGE; file not built yet)",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
