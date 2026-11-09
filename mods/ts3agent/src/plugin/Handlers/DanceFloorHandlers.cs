@@ -155,6 +155,14 @@ namespace Ts3Agent
                 else if (op == "fire")
                 {
                     bool crowd = a.Bool("crowd", false);
+                    // EA test Tuning_LotAvailability = the venue is closed (Lot.IsOpenVenue, hours of operation; 2026-11-09 cycle 7 at night): set the condition, the clock goes on to when every floor is open (at most a day)
+                    for (int h = 0; h < 24; h++)
+                    {
+                        bool allOpen = true;
+                        foreach (DtFloor f in sDtFloors) allOpen &= f.Lot.IsOpenVenue();
+                        if (allOpen) break;
+                        Sims3.Gameplay.Utilities.SimClock.AddOneHour();
+                    }
                     foreach (DtFloor f in sDtFloors)
                     {
                         f.Fired.Clear();
