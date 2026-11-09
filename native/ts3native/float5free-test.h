@@ -13,11 +13,34 @@ static void TestFloat5Free() {
     u8* freed = UafTChunk(mem + 0x300, 0x60, false);
     const DWORD g = (DWORD)(uintptr_t)good;
     assert(!F5fBad(g) && !F5fBad((DWORD)(uintptr_t)sub));
-    assert(!strcmp(F5fBad(0x40A00000), "0x40A00000 range (float 5.0)") && F5fBad(0x40A0FFF8) &&
-           (!F5fBad(0x40A10000) || strcmp(F5fBad(0x40A10000), "0x40A00000 range (float 5.0)")));
+    // 0x40A00000 unmapped here (the 11-09 crash: [0x40A00000-0xC] unreadable): flagged
+    assert(!strcmp(F5fBad(0x40A00000), "0x40A00000 range (float 5.0), chunk header unreadable") && F5fBad(0x40A0FFF8) &&
+           (!F5fBad(0x40A10000) || strncmp(F5fBad(0x40A10000), "0x40A00000 range", 16)));
     assert(!strcmp(F5fBad(g + 4), "not a heap pointer") && F5fBad(0x8000) && F5fBad(0xFFFE0000));
     assert(!strcmp(F5fBad((DWORD)(uintptr_t)freed), "chunk not in use (freed)"));
     assert(!strcmp(F5fBad((DWORD)(uintptr_t)hole + 0x10), "chunk header unreadable"));
+    {   // 0.36.233: real heap blocks in the range pass (float5-round4 all-off-1 leaked 26 such frees, e.g. 0x40A07BD0)
+        u8* r = (u8*)VirtualAlloc((void*)(uintptr_t)0x409F0000, 0x20000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        assert(r == (u8*)(uintptr_t)0x409F0000);
+        UafTChunk((u8*)(uintptr_t)0x40A07BC0, 0x60);         // in-use block at 0x40A07BD0
+        UafTChunk((u8*)(uintptr_t)0x409FFFF0, 0x60);         // in-use block at exactly 0x40A00000
+        UafTChunk((u8*)(uintptr_t)0x40A01000, 0x60, false);  // freed block at 0x40A01010
+        assert(!F5fBad(0x40A07BD0) && !F5fBad(0x40A00000));
+        assert(!strcmp(F5fBad(0x40A01010), "0x40A00000 range (float 5.0), chunk not in use (freed)"));
+        assert(!strcmp(F5fBad(0x40A04000), "0x40A00000 range (float 5.0), chunk header invalid"));  // zero memory, no chunk
+        static void* rheap = (void*)0x1234;
+        void* const* heapAt0 = g_uafHeapAt;
+        const EaFreeFn free0 = g_uafFree;
+        const bool uafOn0 = g_uafOn;
+        g_uafHeapAt = &rheap, g_uafFree = UafTFree, g_uafOn = false, g_f5fOn = true, g_f5fGuard = true;
+        const LONG bad0 = g_f5fBad, pass0 = g_f5fRangePass;
+        const int n0 = g_uafTFreedN;
+        UafFreeHook(rheap, NULL, (void*)(uintptr_t)0x40A07BD0);  // Guard=1: a valid block still reaches EA
+        UafFreeHook(rheap, NULL, (void*)(uintptr_t)0x40A01010);  // freed: skipped
+        assert(g_uafTFreedN == n0 + 1 && g_uafTFreed[n0 & 63] == 0x40A07BD0 && g_f5fBad == bad0 + 1 && g_f5fRangePass == pass0 + 1);
+        g_uafHeapAt = heapAt0, g_uafFree = free0, g_uafOn = uafOn0, g_f5fOn = false, g_f5fGuard = false;
+        VirtualFree(r, 0, MEM_RELEASE);
+    }
 
     // the Free hook with [UafCheck] off: only [Float5Free] runs, the rest goes to EA
     static void* heap = (void*)0x1234;
@@ -79,6 +102,6 @@ static void TestFloat5Free() {
 
     g_f5dDtor = dtor0, g_uafHeapAt = heapAt0, g_uafFree = free0, g_uafOn = uafOn0, g_f5fOn = false, g_f5fGuard = false;
     VirtualFree(hole, 0, MEM_RELEASE), VirtualFree(mem, 0, MEM_RELEASE);
-    printf("float5free: bad pointers (0x40A00000 range, misaligned, freed chunk, unreadable), Free hook Guard 0 / 1 with UafCheck off, "
+    printf("float5free: bad pointers (0x40A00000 range unreadable / freed / zero header, in-use range blocks pass, misaligned, freed chunk, unreadable), Free hook Guard 0 / 1 with UafCheck off, "
            "Walker owner, deque pointer array / slots / freed array, deque hook Guard 0 / 1 ok\n");
 }

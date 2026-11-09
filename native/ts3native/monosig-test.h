@@ -46,6 +46,7 @@ static void TestMonoSigGuard() {
     const bool log0 = g_msgLog;
     g_msgCont = (DWORD)(uintptr_t)&MstCont, g_msgFail = (DWORD)(uintptr_t)&MstFail, g_msgGetType = (DWORD)(uintptr_t)&MstGetType;
     g_msgLog = true, k.msgSkip = 0;
+    const LONG z0 = g_msgZero;
     alignas(4) static u8 type[8] = {0, 0, 0, 0, 0, 0, 0x1D, 0}, sig[0x18];
     *(WORD*)(sig + 4) = 1, *(DWORD*)(sig + 0x10) = (DWORD)(uintptr_t)type;
     // one parameter: EA's read, back at 0xD70FBB with the type in eax and params[0] in edi
@@ -58,11 +59,11 @@ static void TestMonoSigGuard() {
     frame[0x6C / 4] = 0x007F14B1;  // 0xD75FA0's return address (SwapLoadScreen's 0x7F1480)
     MstRun(sig, MSG_RET, (DWORD)(uintptr_t)frame);
     assert(g_mstKind == 1 && g_mstEdi == 0x5A5A5A5A && g_mstTop == 0x22222222 && g_mstEsi == (DWORD)(uintptr_t)sig &&
-           g_mstEbp == (DWORD)(uintptr_t)frame && k.msgSkip == 1 && k.msgParamCount == 0);
+           g_mstEbp == (DWORD)(uintptr_t)frame && k.msgSkip == 1 && k.msgParamCount == 0 && g_msgZero == z0 + 1);  // logged
     // two parameters: also EA's "no" (vanilla answers false for any param_count != 1)
     *(WORD*)(sig + 4) = 2, *(DWORD*)(sig + 0x10) = (DWORD)(uintptr_t)type;
     MstRun(sig, 0x12345678, 0x6B6B6B6B);
-    assert(g_mstKind == 1 && k.msgSkip == 2 && k.msgParamCount == 2);
+    assert(g_mstKind == 1 && k.msgSkip == 2 && k.msgParamCount == 2 && g_msgZero == z0 + 1);  // counted, no line (0.36.233)
     // patch on a stand-in site; foreign bytes write nothing, a second patch finds our jmp
     u8* code = (u8*)VirtualAlloc(NULL, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     memcpy(code, kMsgSite, sizeof(kMsgSite));
@@ -74,5 +75,5 @@ static void TestMonoSigGuard() {
     assert(!MsgPatch(code));
     VirtualFree(code, 0, MEM_RELEASE);
     g_msgCont = t0[0], g_msgFail = t0[1], g_msgGetType = t0[2], g_msgLog = log0, k.msgSkip = k.msgParamCount = 0;
-    printf("monosig: one parameter reads EA's way, zero / two parameters skip params[0] to EA's no tail with edi kept, patch bytes: ok\n");
+    printf("monosig: one parameter reads EA's way, zero / two parameters skip params[0] to EA's no tail with edi kept, lines for zero only, patch bytes: ok\n");
 }
