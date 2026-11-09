@@ -312,7 +312,8 @@ namespace Ts3Fixes
         }
 
         // Household rule for a gone Sim object: the scope of its description's live Sim (HhScope, or the selected Sim); with
-        // no live Sim, its description's household (none = unknown scope); an owner that cannot be resolved counts as household.
+        // no live Sim, its description's household (active = household, none = not household); an owner that cannot be
+        // resolved counts as household.
         static bool GoneOwnerHh(Sim s, Household act, IActor sel)
         {
             try
@@ -322,7 +323,8 @@ namespace Ts3Fixes
                 Sim now = d.CreatedSim;
                 if (now != null && now != s) return HhScope(now) || now == sel;
                 Sim selSim = sel as Sim;
-                return d.Household == null || d.Household == act || (selSim != null && selSim.SimDescription == d);
+                // Rodney 2026-11-10: a gone Sim whose description has no household (so no played one) and is not selected is non-household
+                return (d.Household != null && d.Household == act) || (selSim != null && selSim.SimDescription == d);
             }
             catch (Exception) { return true; }
         }
