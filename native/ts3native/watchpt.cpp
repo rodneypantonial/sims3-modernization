@@ -133,8 +133,9 @@ int WpArm(const void* addr, DWORD len, bool writeOnly) {
     while (InterlockedExchange(&g_wpLock, 1)) Sleep(0);
     int slot = -1;
     for (int i = 0; i < 4 && slot < 0; i++) if (!g_wp[i].addr) slot = i;
+    for (int i = 3; i >= 0 && slot < 0; i--) if (g_wp[i].trap) slot = i;  // docs/539 §17: [UafCheck] takes a [CasTrim] WriteTrap slot (its next set skips it)
     if (slot >= 0) {
-        g_wp[slot].addr = a, g_wp[slot].len = len, g_wp[slot].write = writeOnly, g_wp[slot].obj = 0, g_wpLogN[slot] = 0;
+        g_wp[slot].addr = a, g_wp[slot].len = len, g_wp[slot].write = writeOnly, g_wp[slot].obj = 0, g_wp[slot].trap = false, g_wpLogN[slot] = 0;
         const LONG n = WpApply();
         Log("watchpoint DR%d armed: 0x%08lX len %lu %s, %ld thread(s) set (%ld failed so far)", slot, a, len, writeOnly ? "write" : "read/write", n,
             g_wpSetFail);
