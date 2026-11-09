@@ -42,7 +42,7 @@
           "why": "no guarded FindAndRouteOntoADanceFloorWithFollower call 10 min in: the pair never reached the lot, DanceTogetherA was refused, or the hook / switch is not in"
         }
       ],
-      "fixesBuild": "ts3fixes.package.rc1110b",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1110b",
       "iniBase": "game-copy/ts3native.ini.rc1110c",
       "regexCases": {
         "^ts3fixes: dancefloor list: call #\\d+ ": {
