@@ -66,6 +66,7 @@ namespace Ts3Agent
 
         static readonly List<DtFloor> sDtFloors = new List<DtFloor>();
         static readonly List<ulong> sDtDropped = new List<ulong>();  // NPCs DtSwapStuck took out of a pool: never picked again this setup
+        static readonly Dictionary<ulong, int> sDtQueuedAt = new Dictionary<ulong, int>();  // System.Environment.TickCount when DtStalled first saw a Sim's teleport queued at the head
         static int sDtTries, sDtCycle, sDtBase = -1, sDtSigAt, sDtCancels, sDtFiredAt, sDtGaveUp;
         static string sDtSig;
 
@@ -100,6 +101,7 @@ namespace Ts3Agent
                 if (want < 2) throw new McpException("dance_together_floor: pool must be >= 2");
                 sDtFloors.Clear();
                 sDtDropped.Clear();
+                sDtQueuedAt.Clear();
                 Util.Picked.Clear();
                 Util.PickFilter = null;
                 List<object> skipped = new List<object>();
@@ -337,6 +339,19 @@ namespace Ts3Agent
             return null;
         }
 
+        // a queued Teleport Me Here that stays at the queue head, not running, with the Sim off the floor's lot for 20 s of real time (2026-11-09 cycle 8 phase B:
+        // Kai Leiko on his home lot, 7 tries): the until's missing retry skips Sims with a queued teleport, so DtSwapStuck replaces him. Timed from the first place that sees it queued
+        static string DtStalled(Sim s, DtFloor f)
+        {
+            ulong id = s.SimDescription.SimDescriptionId;
+            InteractionInstance head = null;
+            foreach (InteractionInstance i in s.InteractionQueue.InteractionList) { head = i; break; }
+            if (!(head is TerrainInteraction) || s.LotCurrent == f.Lot) { sDtQueuedAt.Remove(id); return null; }
+            int t;
+            if (s.CurrentInteraction == head || !sDtQueuedAt.TryGetValue(id, out t)) { sDtQueuedAt[id] = System.Environment.TickCount; return null; }  // running, or first seen
+            return System.Environment.TickCount - t > 20000 ? "teleport stalled" : null;
+        }
+
         // the picker's rule at every place (an NPC can join a group after setup): a stuck pool NPC (DtStuck) is dropped, its queued
         // teleport cancelled and its autonomy back on (it is no longer ours), and another NPC that fits takes its pool slot (the floor's lot first)
         static void DtSwapStuck(DtFloor f, List<int> idx, List<object> log)
@@ -344,7 +359,7 @@ namespace Ts3Agent
             foreach (int i in idx)
             {
                 Sim s = f.Sim(i);
-                string why = DtStuck(s);
+                string why = DtStuck(s) ?? DtStalled(s, f);
                 if (why == null) continue;
                 SimDescription pick = null;
                 foreach (SimDescription sd in SimDescription.GetSimDescriptionsInWorld())
