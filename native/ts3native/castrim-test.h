@@ -32,7 +32,7 @@ static void CtsKids(DWORD o) {  // B and the new one name C (its node's key) as 
 
 static void TestCasTrim() {
     static_assert(offsetof(Ts3nCounters, ctMode) == 0x5CF0 && offsetof(Ts3nCounters, ctOtherThread) == 0x5D14 &&
-                      sizeof(Ts3nCounters) == 6094 * 4,
+                      sizeof(Ts3nCounters) == 6102 * 4,
                   "counters v912 layout after v908 and the held block (docs/registry.md)");
     Ts3nCounters& z = ts3native_counters;
     const CtEraseFn erase0 = g_ctErase;
@@ -252,7 +252,7 @@ __declspec(naked) static void __fastcall CswFbEnter(DWORD) {  // a frame with th
 }
 
 static void TestCasTrimSweep() {
-    static_assert(offsetof(Ts3nCounters, ctSaves) == 0x5D80 && offsetof(Ts3nCounters, ctBlendKB) == 0x5DE4 && sizeof(Ts3nCounters) == 6094 * 4,
+    static_assert(offsetof(Ts3nCounters, ctSaves) == 0x5D80 && offsetof(Ts3nCounters, ctBlendKB) == 0x5DE4 && sizeof(Ts3nCounters) == 6102 * 4,
                   "counters v171 layout (docs/registry.md)");
     Ts3nCounters& z = ts3native_counters;
     const CtEraseFn erase0 = g_ctErase;
@@ -565,7 +565,7 @@ static void __fastcall CtsRelEa(DWORD* vec, void*, DWORD* b, DWORD* e) {  // EA'
     for (DWORD i = 0; i < g_ctsRelN && i < 16; i++) g_ctsRelSeen[i] = b[i];
 }
 static void TestCasTrimCells() {
-    static_assert(offsetof(Ts3nCounters, ctCellSeen) == 0x5EC0 && offsetof(Ts3nCounters, ctCellSkip) == 0x5EC4 && sizeof(Ts3nCounters) == 6094 * 4,
+    static_assert(offsetof(Ts3nCounters, ctCellSeen) == 0x5EC0 && offsetof(Ts3nCounters, ctCellSkip) == 0x5EC4 && sizeof(Ts3nCounters) == 6102 * 4,
                   "counters v176 layout after the gap held for v174-v175 (docs/registry.md)");
     assert(RhRanges());
     Ts3nCounters& z = ts3native_counters;
@@ -668,7 +668,7 @@ static void __fastcall CtsMbEa(u8* mb, void*) {  // EA's 0x5D82A0: the cells it 
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 static void TestCasTrimMb() {
-    static_assert(offsetof(Ts3nCounters, mbCalls) == 0x5EE8 && offsetof(Ts3nCounters, mbSkip) == 0x5EF4 && sizeof(Ts3nCounters) == 6094 * 4,
+    static_assert(offsetof(Ts3nCounters, mbCalls) == 0x5EE8 && offsetof(Ts3nCounters, mbSkip) == 0x5EF4 && sizeof(Ts3nCounters) == 6102 * 4,
                   "counters v178 layout after v177 (docs/registry.md)");
     assert(RhRanges());
     Ts3nCounters& z = ts3native_counters;
@@ -757,7 +757,7 @@ static void __fastcall CtsOsEa(void* outfit, void*, DWORD* vec, DWORD a2, DWORD 
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 static void TestCasTrimOs() {
-    static_assert(offsetof(Ts3nCounters, osCalls) == 0x5F28 && offsetof(Ts3nCounters, osFix) == 0x5F34 && sizeof(Ts3nCounters) == 6094 * 4,
+    static_assert(offsetof(Ts3nCounters, osCalls) == 0x5F28 && offsetof(Ts3nCounters, osFix) == 0x5F34 && sizeof(Ts3nCounters) == 6102 * 4,
                   "counters v180 layout after the v913 + v179 gap (docs/registry.md)");
     assert(RhRanges());
     Ts3nCounters& z = ts3native_counters;
@@ -829,4 +829,128 @@ static void TestCasTrimOs() {
     g_ctOsEa = ea0, g_ctOsVtWant = want0, g_ctOsGuard = false, g_ctOsLogs = g_ctOsGone = g_ctOsRecs = 0, g_ctOsQpc = g_ctOsMaxQpc = 0, g_ctsOsCalls = 0, g_ctOsFaults = 0;
     z.osCalls = z.osObjs = z.osBad = z.osFix = 0;
     memset(g_ctOsVt, 0, sizeof(g_ctOsVt));
+}
+
+// docs/539 §16 [CasTrim] WriteTrap: candidate order, real DR write watches through WpVeh -> CtTrapHit (value, float-5 flag,
+// read not caught, a thread started after the arm caught after WpRefresh), the release-site drop, a stale watch.
+static volatile DWORD* g_ctsTrapCell;
+static HANDLE g_ctsTrapGo;
+static DWORD WINAPI CtsTrapWriter(LPVOID) {
+    WaitForSingleObject(g_ctsTrapGo, INFINITE);
+    *g_ctsTrapCell = CT_F5;
+    return 0;
+}
+static void TestCasTrimTrap() {
+    static_assert(offsetof(Ts3nCounters, trArms) == 0x5F38 && offsetof(Ts3nCounters, trGone) == 0x5F44 && sizeof(Ts3nCounters) == 6102 * 4,
+                  "counters v181 layout after v180 (docs/registry.md)");
+    assert(RhRanges());
+    Ts3nCounters& z = ts3native_counters;
+    wchar_t lp[MAX_PATH];  // the lines as the game writes them (queue regex cases, AGENTS.md)
+    GetTempPathW(MAX_PATH, lp), wcscat_s(lp, L"ts3native-castrim-trap-selftest.log");
+    const HANDLE savedLog = g_log;
+    g_log = CreateFileW(lp, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
+    WpInstall();
+    g_wpTrapFn = CtTrapHit, g_ctTrapOn = true;
+    static u8 o121[0x100], o81[0x100], oOther[0x100];
+    static DWORD c121[121], c81[81], cOther[121];
+    *(DWORD*)o121 = *(DWORD*)o81 = CT_TRAP_VT, *(DWORD*)oOther = CT_TRAP_VT + 4;
+    *(DWORD**)(o121 + 0xBC) = c121, *(DWORD**)(o81 + 0xBC) = c81, *(DWORD**)(oOther + 0xBC) = cOther;
+    CtTrapNote(oOther, cOther, cOther + 121);  // another class: nothing
+    CtTrapNote(o121, c121, c121 + 121);        // 87 of 121 preferred, 3 of 121 other
+    CtTrapNote(o81, c81, c81 + 81);            // 3 of 81 preferred (87 out of range)
+    assert(g_ctTrapNC[0] == 2 && g_ctTrapNC[1] == 1 && g_ctTrapC[0][0].cell == (DWORD)(uintptr_t)(c121 + 87) && g_ctTrapC[0][1].cell == (DWORD)(uintptr_t)(c81 + 3));
+    const LONG a0 = z.trArms, h0 = z.trHits, f0 = z.trF5, g0 = z.trGone, save0 = g_ctInvSave;
+    g_ctInvSave = 0;
+    CtTrapArm();
+    assert(z.trArms - a0 == 3 && g_ctTrapNC[0] == 0 && g_wp[0].trap && g_wp[2].trap && !g_wp[3].addr);
+    assert(g_ctTrap[0].cell == (DWORD)(uintptr_t)(c121 + 87) && g_ctTrap[1].cell == (DWORD)(uintptr_t)(c81 + 3) && g_ctTrap[2].cell == (DWORD)(uintptr_t)(c121 + 3));
+    volatile DWORD* v87 = c121 + 87;
+    const DWORD r = *v87;  // a read: not caught
+    assert(r == 0 && z.trHits == h0);
+    *v87 = 0x1234;  // a legit write
+    assert(z.trHits - h0 == 1 && z.trF5 == f0 && g_ctTrap[0].writes == 1);
+    *v87 = CT_F5;  // the writer
+    assert(z.trHits - h0 == 2 && z.trF5 - f0 == 1);
+    g_ctsTrapCell = c81 + 3, g_ctsTrapGo = CreateEventW(NULL, TRUE, FALSE, NULL);
+    HANDLE t = CreateThread(NULL, 0, CtsTrapWriter, NULL, 0, NULL);  // started after the arm: set by the refresh
+    assert(t && WpRefresh() >= 2);
+    SetEvent(g_ctsTrapGo), WaitForSingleObject(t, INFINITE), CloseHandle(t), CloseHandle(g_ctsTrapGo);
+    assert(z.trHits - h0 == 3 && z.trF5 - f0 == 2 && g_ctTrap[1].writes == 1);
+    CtTrapDrop(o81, 1);  // the outfit clear: disarmed, no more hits
+    assert(!g_wp[1].addr && z.trGone - g0 == 1);
+    c81[3] = 0;
+    assert(z.trHits - h0 == 3);
+    *(DWORD**)(o121 + 0xBC) = cOther;  // the cells moved: a stale watch, no WRITER count
+    volatile DWORD* v3 = c121 + 3;
+    *v3 = CT_F5;
+    assert(z.trHits - h0 == 4 && z.trF5 - f0 == 2 && z.trGone - g0 == 2 && g_ctTrap[2].gone == 1);
+    CtTrapArm();  // no candidates: every trap slot cleared
+    assert(!g_wp[0].addr && !g_wp[2].addr);
+    *v87 = 0;
+    assert(z.trHits - h0 == 4);
+    WpUninstall();
+    if (g_log != INVALID_HANDLE_VALUE) CloseHandle(g_log);
+    g_log = savedLog;
+    printf("cas trim: write trap selftest ok (candidate order, DR write hits, float5 WRITER, read not caught, refresh for a later thread, drop at the clear, "
+           "stale watch, clear on an empty save); lines in %ls\n", lp);
+    g_wpTrapFn = NULL, g_ctTrapOn = false, g_ctInvSave = save0, g_ctTrapLogs = g_ctTrapF5Logs = 0;
+    memset(g_ctTrapEip, 0, sizeof(g_ctTrapEip)), memset(g_ctTrap, 0, sizeof(g_ctTrap));
+    z.trArms = z.trHits = z.trF5 = z.trGone = 0;
+}
+
+// docs/539 §16.6 realm shape check: fake realm / nodes / shapes, the hooks called directly with fake EA functions.
+static LONG g_ctsRlRem, g_ctsRlAdd;
+static u8* g_ctsRlAddNode;
+static void __fastcall CtsRlRem(u8*, void*, u8*) { g_ctsRlRem++; }
+static void __fastcall CtsRlAdd(u8*, void*, u8*, u8* node) { g_ctsRlAdd++, g_ctsRlAddNode = node; }
+static void TestCasTrimRealm() {
+    static_assert(offsetof(Ts3nCounters, rlCalls) == 0x5F48 && offsetof(Ts3nCounters, rlSkip) == 0x5F54 && sizeof(Ts3nCounters) == 6102 * 4,
+                  "counters v182 layout after v181 (docs/registry.md)");
+    assert(RhRanges());
+    Ts3nCounters& z = ts3native_counters;
+    const RlRemFn rem0 = g_rlRemEa;
+    const RlAddFn add0 = g_rlAddEa;
+    g_rlRemEa = &CtsRlRem, g_rlAddEa = &CtsRlAdd;
+    static u8 realm[0x20], node[0x30], root[0x30], sh[4][0x60];
+    static DWORD rv[8], nv[8], rootv[8];
+    const DWORD S[4] = {(DWORD)(uintptr_t)sh[0], (DWORD)(uintptr_t)sh[1], (DWORD)(uintptr_t)sh[2], (DWORD)(uintptr_t)sh[3]}, N = (DWORD)(uintptr_t)node;
+    auto shape = [&](int k, DWORD nd, DWORD ni, DWORD ri) { *(DWORD*)(sh[k] + 0x50) = nd, *(DWORD*)(sh[k] + 0x3C) = ni, *(DWORD*)(sh[k] + 0x38) = ri; };
+    auto setv = [](u8* o, int at, DWORD* v, std::initializer_list<DWORD> l) { int k = 0; for (DWORD x : l) v[k++] = x; *(DWORD**)(o + at) = v, *(DWORD**)(o + at + 4) = v + k; };
+    auto end = [](const u8* o, int at) { return (LONG)(*(DWORD* const*)(o + at + 4) - *(DWORD* const*)(o + at)); };
+    *(DWORD*)realm = (DWORD)(uintptr_t)root;
+    const LONG c0 = z.rlCalls, b0 = z.rlBad, f0 = z.rlFix, k0 = z.rlSkip;
+    // node {s0, s1, lost s2 = 0x40A00000}; s2 still in the realm vector naming node index 2
+    auto lost = [&]() { shape(0, N, 0, 0), shape(1, N, 1, 1), shape(2, N, 2, 2), setv(realm, 8, rv, {S[0], S[1], S[2]}), setv(node, 0x1C, nv, {S[0], S[1], CT_F5}); };
+    lost(), g_rlGuard = false;
+    RlRemHook(realm, NULL, sh[0]);  // log only: EA runs, nothing changed
+    assert(g_ctsRlRem == 1 && z.rlCalls - c0 == 1 && z.rlBad - b0 == 1 && z.rlFix == f0 && nv[2] == CT_F5);
+    lost(), g_rlGuard = true;
+    RlRemHook(realm, NULL, sh[0]);  // restored from the realm vector
+    assert(g_ctsRlRem == 2 && nv[2] == S[2] && end(node, 0x1C) == 3 && z.rlFix - f0 == 1);
+    // node {s0, 0x40A00000, s1}: no realm shape names index 1 -> swap-removed, s1 moves to 1
+    shape(0, N, 0, 0), shape(1, N, 2, 1), setv(realm, 8, rv, {S[0], S[1]}), setv(node, 0x1C, nv, {S[0], CT_F5, S[1]});
+    RlRemHook(realm, NULL, sh[0]);
+    assert(end(node, 0x1C) == 2 && nv[1] == S[1] && *(DWORD*)(sh[1] + 0x3C) == 1 && z.rlFix - f0 == 2 && z.rlBad - b0 == 3);
+    // realm vector last = 0x40A00000: dropped
+    shape(0, N, 0, 0), shape(1, N, 1, 1), setv(realm, 8, rv, {S[0], S[1], CT_F5}), setv(node, 0x1C, nv, {S[0], S[1]});
+    RlRemHook(realm, NULL, sh[1]);
+    assert(end(realm, 8) == 2 && z.rlFix - f0 == 3 && z.rlBad - b0 == 4 && g_ctsRlRem == 4);
+    // a 0x40A00000 shape argument: not passed to EA with the guard, passed without
+    RlRemHook(realm, NULL, (u8*)(uintptr_t)CT_F5);
+    assert(g_ctsRlRem == 4 && z.rlSkip - k0 == 1 && z.rlBad - b0 == 5);
+    g_rlGuard = false;
+    RlRemHook(realm, NULL, (u8*)(uintptr_t)CT_F5);
+    assert(g_ctsRlRem == 5 && z.rlSkip - k0 == 1);
+    // add with node 0: EA's root [realm] is checked, EA still gets node 0
+    g_rlGuard = true;
+    shape(3, (DWORD)(uintptr_t)root, 0, 2), setv(realm, 8, rv, {S[0], S[1], S[3]}), setv(root, 0x1C, rootv, {CT_F5});
+    RlAddHook(realm, NULL, sh[2], NULL);
+    assert(g_ctsRlAdd == 1 && !g_ctsRlAddNode && rootv[0] == S[3] && z.rlFix - f0 == 4);
+    // clean: no bad
+    const LONG b1 = z.rlBad;
+    RlAddHook(realm, NULL, sh[2], node);
+    assert(g_ctsRlAdd == 2 && g_ctsRlAddNode == node && z.rlBad == b1 && z.rlCalls - c0 == 8);
+    g_rlRemEa = rem0, g_rlAddEa = add0, g_rlGuard = false, g_rlLogs = 0;
+    z.rlCalls = z.rlBad = z.rlFix = z.rlSkip = 0;
+    printf("cas trim: realm shape selftest ok (log only, restore from the realm vector, swap-remove, realm last dropped, 0x40A00000 shape skipped, add on the root)\n");
 }
