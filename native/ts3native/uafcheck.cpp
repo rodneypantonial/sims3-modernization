@@ -302,8 +302,8 @@ static void UafVerifyAll(const char* why) {
     ReleaseSRWLockExclusive(&g_uafLock);  // held-aside DR blocks: verified by the helper at their release (their watch logs any write)
     const Ts3nCounters& z = ts3native_counters;
     Log("uaf: %s (save #%ld, world load #%ld): held %lu block(s) %lu MB, oldest freed %lu s ago, %d written now, %lu ms; session held %ld, freed %ld, "
-        "written %ld (0x40A00000 %ld), passed %ld, DR arms %ld%s; Object blocks held %ld (ObjectMaxSize %lu)", why, UafSave(), UafWorld(), n, mb, oldest / 1000, hits, GetTickCount() - t0,
-        z.uafHeld, z.uafFreed, z.uafHit, z.uafF5, z.uafPass, z.uafArms, g_uafDrChunk ? ", DR target set" : "", g_uafObjHeld, g_uafObjMax ? g_uafObjMax : g_uafMax);
+        "written %ld (0x40A00000 %ld), passed %ld, DR arms %ld%s (DR hits by ts3native %ld, on a dropped address %ld); Object blocks held %ld (ObjectMaxSize %lu)", why, UafSave(), UafWorld(), n, mb, oldest / 1000, hits, GetTickCount() - t0,
+        z.uafHeld, z.uafFreed, z.uafHit, z.uafF5, z.uafPass, z.uafArms, g_uafDrChunk ? ", DR target set" : "", g_wpOwn, g_wpStale, g_uafObjHeld, g_uafObjMax ? g_uafObjMax : g_uafMax);
 }
 
 static void UafArmStep(DWORD now) {  // helper thread: arm new held-aside blocks, release old ones

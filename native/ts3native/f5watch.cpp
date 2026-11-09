@@ -506,10 +506,10 @@ static void F5wStatus() {
     if (g_f5w) for (DWORD i = 0; i < kF5wN; i++) if (g_f5w[i].obj) ent[g_f5w[i].kind < 3 ? g_f5w[i].kind : 0]++;
     Log("float5 watch: sweeps %ld (every %ld ms, budget %ld us), entries %ld (outfits %ld, slot comps %ld, notes %ld; registered %ld / %ld / %ld, gone %ld), "
         "full passes %ld (last %lu ms over %lu sweeps), per sweep mean %ld us max %ld us, reads %I64d, bad finds %ld, window lines %ld; DR arms %ld, writes %ld "
-        "(WRITER %ld); sticky 0x%08lX DR%ld writes %ld (float 5.0 %ld), checks %ld; portal checks %ld bad %ld", sw, g_f5wSweepMs, g_f5wBudgetUs,
+        "(WRITER %ld); sticky 0x%08lX DR%ld writes %ld (float 5.0 %ld), checks %ld; portal checks %ld bad %ld; DR hits by ts3native %ld, on a dropped address %ld, nested %ld", sw, g_f5wSweepMs, g_f5wBudgetUs,
         ent[0] + ent[1] + ent[2], ent[F5K_OUTFIT], ent[F5K_SLOT], ent[F5K_NOTE], g_f5wNew[F5K_OUTFIT], g_f5wNew[F5K_SLOT], g_f5wNew[F5K_NOTE], g_f5wGoneN,
         g_f5wPasses, g_f5wPassMs, g_f5wPassSweeps, sw ? (LONG)(g_f5wUsSum / sw) : 0L, (LONG)g_f5wUsMax, g_f5wReads, g_f5wFinds, g_f5wLines, g_f5wDrArms,
-        g_f5wDrHits, g_f5wDrF5, (DWORD)g_f5sAddr, (LONG)g_f5sSlot, g_f5sWrites, g_f5sF5, g_f5sChecks, g_f5pChecks, g_f5pBad);
+        g_f5wDrHits, g_f5wDrF5, (DWORD)g_f5sAddr, (LONG)g_f5sSlot, g_f5sWrites, g_f5sF5, g_f5sChecks, g_f5pChecks, g_f5pBad, g_wpOwn, g_wpStale, g_wpNest);
 }
 static DWORD WINAPI F5wMain(LPVOID) {
     for (DWORD status = GetTickCount(), refresh = status, tried = 0;;) {
