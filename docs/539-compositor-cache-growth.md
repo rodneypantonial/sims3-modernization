@@ -802,3 +802,21 @@ New site (float5-split `bp-float5-split-b-1`, 0.36.229, xcpt 11.26.02): GeneralA
 - Self-test `TestFloat5Free` (float5free-test.h): the bad-pointer reasons, the Free hook with UafCheck off at Guard 0 / 1, the Walker owner from the crash's frame, the deque cases (0x40A00000 end slot, end slot past the array, freed pointer array) and the deque hook at Guard 0 / 1.
 - Pair ini `ts3native.ini.float5free-1109`: the float5slot-1109 pair ini + `[Float5Free] Enabled=1 Guard=1`.
 - Next: rerun the float-5 travel job on this pair; a `float5 deque:` line names the Walker whose request queue was freed under it; then find who frees a live Walker's pointer array (deque grow 0x7xxxxx realloc path, or a Walker freed twice through 0x8050B0).
+
+## 20. `[MonoSigGuard]`: EA reads params[0] of a zero-parameter delegate signature (2026-11-09; built 0.36.232, pair float5mono-1109, not run)
+
+Crash: float5-round3 `all-off-1` and `all-off-2` (0.36.230 / 0.36.231, every ts3native feature section off) both died with an AV reading 0x7 at 0xF4AC64 (`movzx eax,byte [eax+6]`, eax = edi = 1), right after a save + travel, on the travel loading screen [verified log]. Not a float-5 hit: a vanilla EA path.
+
+### 20.1 Static [verified disassembly TS3W 1.67]
+- `GameUtils.SwapLoadScreen(callback)` (UI `LoadingScreenController.OnTick`, loading screens older than 2 s; delegate type `SwapLoadScreen()` with no parameters) -> IC thunk 0xEC0F20 -> 0x7F1760 stores the delegate in global 0x11D8C4C and posts 0x7F1480, which calls the script host's vtable +0x134 = ScriptHost_InvokeDelegate 0xD75FA0 with no arguments.
+- 0xD75FA0 calls 0xD70F90 at 0xD75FD3 (its only caller; eax = the delegate handle, answer in al, plain `ret`, esi / edi saved). 0xD70F90: mono_get_delegate_invoke 0xEA13C0, mono_method_signature 0xE85040, then `mov edi,[esi+0x10]` (params[0]) and `call 0xF4AC60` (mono_type_get_type) **before** `cmp word [esi+4],1` (param_count) and `cmp eax,0x1D` (SZARRAY) plus the element class name check. Any param_count != 1 answers false (`0xD70FEB`: pop edi; xor al,al; pop esi; ret).
+- A zero-parameter signature is 0x10 bytes, so `[sig+0x10]` is the first dword of whatever block follows it. Vanilla reads that on every SwapLoadScreen and only crashes when it is not a readable pointer (here 1). Heap layout decides which, so any config (with or without our sections) can hit it [inferred: layout].
+- Existing fixes checked first: docs/24, docs/68 §1 (S3SS 1.6.3, S3PP 2.1, MonoPatcher, Apex Radiance hook lists), the S3PP 1.1 source in game-copy (lists the IC only) and the NRaas source: none touches 0xD70F90, 0xD75FA0 or SwapLoadScreen.
+
+### 20.2 Built (0.36.232)
+- `[MonoSigGuard]` (monosig.cpp; code default and release ini `Enabled=1 Log=1`: EA crash fix, seen twice with the cause in the disassembly, rare-crash rule). The 9 bytes at 0xD70FB2 (`mov edi,[esi+0x10]; push edi; call 0xF4AC60`) become a jmp to a stub (the 10 bytes after them are checked, not written): param_count == 1 runs the same three instructions and returns to 0xD70FBB; any other count jumps to EA's false tail 0xD70FEB. Same answer as vanilla in every case, minus the out-of-bounds read.
+- Log: `mono sig guard: delegate sig param_count %u, params[0] 0x%08lX[ (past a 0x10-byte signature: the next block's data)], caller 0x%08lX (of ScriptHost_InvokeDelegate 0xD75FA0); not read, EA's not-one-Object[] answer (false); skips %ld`, first 20 a session then every 1000th (caller = 0xD75FA0's return address, `[ebp+0x6C]` of its frame; SwapLoadScreen's is 0x7F14B1).
+- Counters v184 at 0x5F70: `msgOn`, `msgSkip` (param_count != 1 seen), `msgParamCount` (last one), `msgSpare`.
+- Self-test `TestMonoSigGuard` (monosig-test.h): one parameter reads EA's way (type in eax, params[0] in edi and on the stack), zero and two parameters go to the false tail with edi / esi / ebp kept, the caller read from a fake 0xD75FA0 frame, patch refuses foreign bytes and a second patch.
+- Pair ini `ts3native.ini.float5mono-1109`: the float5free-1109 pair ini + `[MonoSigGuard] Enabled=1 Log=1`.
+- Next: rerun `bp-float5-r3-all-off` once on this pair: expect `mono sig guard:` lines with param_count 0 at each travel loading screen and no crash at 0xF4AC64; two clean runs before calling it fixed.
