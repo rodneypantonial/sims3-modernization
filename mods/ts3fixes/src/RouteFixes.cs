@@ -245,7 +245,7 @@ namespace Ts3Fixes
                     if (UfInTransit(s)) continue;  // docs/202 §3.7: a D walk-time hold (unseenfbpre) stands still by design
                     ulong id = s.ObjectId.Value;
                     RouteFails f;
-                    bool household = s.IsSelectable || s.Household == Household.ActiveHousehold;
+                    bool household = s.IsSelectable || s.Household == null || s.Household == Household.ActiveHousehold;  // unknown = household (as the A1 gate)
                     if (sRouteFails.TryGetValue(id, out f) && f.Count >= kRouteFailPlans && now - f.First > failSpan && f.First <= now
                         && (s.Position - f.Pos).Length() <= 1f)
                     {
@@ -400,6 +400,7 @@ namespace Ts3Fixes
                     bool moving = s.SimRoutingComponent != null && s.SimRoutingComponent.IsRouting;
                     if (!home && !moving) continue;
                     if (!TownieUnseen(s, null) || UfInTransit(s)) continue;  // docs/202 §3.7: D holds are in transit
+                    if (s.Household == null) continue;  // unknown = household (TownieUnseen lets a Sim with no household through)
                     ulong id = s.ObjectId.Value;
                     Seen seen;
                     if (!mSeen.TryGetValue(id, out seen) || (s.Position - seen.Pos).Length() > 1f)
