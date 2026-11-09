@@ -189,18 +189,20 @@ static bool KdCamHold(LONGLONG now, LONGLONG* dl) {
     }
     return true;
 }
-// sim thread: the ceiling of this sync plan, 0 = its usual caps. handle 0 = non-IC plan: the plan ts3fixes is running. Unknown = exempt
+// sim thread: the ceiling of this sync plan, 0 = its usual caps. handle 0 = non-IC plan: the plan ts3fixes is running. Unknown = exempt,
+// also with no scope answer from ts3fixes yet (session start, older package): household, as KdExempt (rc1110c)
 static LONG KdSyncCeilUs(DWORD handle) {
     const Ts3nCounters& k = ts3native_counters;
-    if (k.kdExMode != 1 || !ts3native_counters.kdScopeN || k.pdMode != 1 || t_pd.open) return 0;
+    if (k.kdExMode != 1 || k.pdMode != 1 || t_pd.open) return 0;
     const LONG s = g_kdScopeH && (!handle || g_kdScopeH == handle) ? g_kdScope : 0;
     if (s == 2) return 0;
     t_kdSeen = s != 0, t_kdNpc = s == 3;
     return KdCeilUs(s);
 }
-// ReplanDedupe's repeat after footprint writes (docs/249): not proven exact, so only for a route known unseen
+// ReplanDedupe's repeat after footprint writes (docs/249): not proven exact, so only for a route known unseen (scope 2 or a ts3fixes
+// mark, t_kdJobScope). No scope answer yet = unknown = household: not known unseen (rc1110c)
 static bool KdKnownUnseen(DWORD handle) {
-    if (ts3native_counters.kdExMode != 1 || !ts3native_counters.kdScopeN) return true;
+    if (ts3native_counters.kdExMode != 1) return true;
     return t_kdJobScope ? t_kdJobScope == 2 : g_kdScopeH == handle && g_kdScope == 2;
 }
 
