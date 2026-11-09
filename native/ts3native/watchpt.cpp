@@ -10,7 +10,8 @@
 // start if a new thread is the suspect. [CasTrim] WriteTrap calls WpRefresh every 30 s and at each save for that.
 #include <tlhelp32.h>
 
-struct WpSlot { DWORD addr; DWORD len; bool write; DWORD obj; bool trap; };  // obj: the watched child footprint (Lot= arms; 0 = none); trap: [CasTrim] WriteTrap's (g_wpTrapFn logs it)
+struct WpSlot { DWORD addr; DWORD len; bool write; DWORD obj; bool trap; void (*fn)(int slot, const CONTEXT* c); bool keep; };  // obj: the watched child footprint (Lot= arms; 0 = none); trap: [CasTrim] WriteTrap's (g_wpTrapFn logs it)
+// fn (docs/539 §21): the arm's own hit handler instead of the generic line; keep: never taken by another WpArm ([Float5Sticky])
 static WpSlot g_wp[4];
 static volatile LONG g_wpHits[4];
 static volatile LONG g_wpLogN[4];  // hits that were not constructor pairs (the LogHits budget)
@@ -92,6 +93,7 @@ static LONG CALLBACK WpVeh(EXCEPTION_POINTERS* e) {
         const LONG n = InterlockedIncrement(&g_wpHits[i]);
         InterlockedIncrement(&ts3native_counters.wpHits);
         g_wpLastEip[i] = c->Eip;
+        if (g_wp[i].fn) { g_wp[i].fn(i, c); continue; }
         if (g_wp[i].trap) { if (g_wpTrapFn) g_wpTrapFn(i, c); continue; }
         if (WpCtorHit(c->Eip, c->Esp)) { InterlockedIncrement(&ts3native_counters.wpCtor); continue; }
         if (InterlockedIncrement(&g_wpLogN[i]) > g_wpLogMax) continue;
@@ -127,15 +129,19 @@ void WpUninstall() {  // selftest; external linkage: unreferenced in the asi (no
 }
 
 // -1 = off, no free slot, bad length or unaligned address. External linkage: no game caller yet (no C4505)
-int WpArm(const void* addr, DWORD len, bool writeOnly) {
+// fn / keep (docs/539 §21): see WpSlot. Steal order when no slot is free: a WriteTrap slot, then (plain arms only) an fn arm
+// without keep ([Float5Watch] rotation); keep slots are never taken.
+int WpArm(const void* addr, DWORD len, bool writeOnly, void (*fn)(int, const CONTEXT*) = NULL, bool keep = false) {
     const DWORD a = (DWORD)(uintptr_t)addr;
     if (!g_wpVeh || !a || (len != 1 && len != 2 && len != 4) || a % len) return -1;
     while (InterlockedExchange(&g_wpLock, 1)) Sleep(0);
     int slot = -1;
     for (int i = 0; i < 4 && slot < 0; i++) if (!g_wp[i].addr) slot = i;
     for (int i = 3; i >= 0 && slot < 0; i--) if (g_wp[i].trap) slot = i;  // docs/539 §17: [UafCheck] takes a [CasTrim] WriteTrap slot (its next set skips it)
+    for (int i = 3; i >= 0 && slot < 0 && !fn; i--) if (g_wp[i].fn && !g_wp[i].keep) slot = i;
     if (slot >= 0) {
         g_wp[slot].addr = a, g_wp[slot].len = len, g_wp[slot].write = writeOnly, g_wp[slot].obj = 0, g_wp[slot].trap = false, g_wpLogN[slot] = 0;
+        g_wp[slot].fn = fn, g_wp[slot].keep = keep;
         const LONG n = WpApply();
         Log("watchpoint DR%d armed: 0x%08lX len %lu %s, %ld thread(s) set (%ld failed so far)", slot, a, len, writeOnly ? "write" : "read/write", n,
             g_wpSetFail);
@@ -151,7 +157,7 @@ int WpTrapSet(const DWORD* a, int n) {
     int mask = 0;
     for (int i = 0; i < 4; i++) {
         if (g_wp[i].addr && !g_wp[i].trap) continue;
-        g_wp[i].addr = 0, g_wp[i].trap = false;
+        g_wp[i].addr = 0, g_wp[i].trap = false, g_wp[i].fn = NULL, g_wp[i].keep = false;
         if (i < n && a[i] && !(a[i] & 3)) g_wp[i].addr = a[i], g_wp[i].len = 4, g_wp[i].write = true, g_wp[i].obj = 0, g_wp[i].trap = true, mask |= 1 << i;
     }
     WpApply();
@@ -167,7 +173,7 @@ LONG WpRefresh() {  // threads started since the last pass get the registers (Wi
 void WpDisarm(int slot) {
     if (slot < 0 || slot > 3) return;
     while (InterlockedExchange(&g_wpLock, 1)) Sleep(0);
-    g_wp[slot].addr = 0, g_wp[slot].obj = 0, g_wp[slot].trap = false;
+    g_wp[slot].addr = 0, g_wp[slot].obj = 0, g_wp[slot].trap = false, g_wp[slot].fn = NULL, g_wp[slot].keep = false;
     WpApply();
     InterlockedExchange(&g_wpLock, 0);
 }
