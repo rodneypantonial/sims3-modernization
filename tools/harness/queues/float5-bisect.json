@@ -16,7 +16,8 @@
         "CasTrim.OutfitStrGuard": 0,
         "MemDiag.Enabled": 1,
         "UserDiag.Enabled": 1,
-        "RouteAsync.Enabled": 0
+        "RouteAsync.Enabled": 0,
+        "RouteGate.Enforce": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.226 ": 1,
@@ -194,7 +195,8 @@
         "CasTrim.OutfitStrGuard": 0,
         "MemDiag.Enabled": 1,
         "UserDiag.Enabled": 1,
-        "RouteAsync.Enabled": 0
+        "RouteAsync.Enabled": 0,
+        "RouteGate.Enforce": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.226 ": 1,
