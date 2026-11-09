@@ -344,11 +344,11 @@ namespace Ts3Agent
         static string DtStalled(Sim s, DtFloor f)
         {
             ulong id = s.SimDescription.SimDescriptionId;
-            InteractionInstance head = null;
-            foreach (InteractionInstance i in s.InteractionQueue.InteractionList) { head = i; break; }
-            if (!(head is TerrainInteraction) || s.LotCurrent == f.Lot) { sDtQueuedAt.Remove(id); return null; }
+            InteractionInstance tp = null;  // any queued teleport, also behind another interaction (GoHome, OrderConversation, ...)
+            foreach (InteractionInstance i in s.InteractionQueue.InteractionList) if (i is TerrainInteraction) { tp = i; break; }
+            if (tp == null || s.LotCurrent == f.Lot) { sDtQueuedAt.Remove(id); return null; }
             int t;
-            if (s.CurrentInteraction == head || !sDtQueuedAt.TryGetValue(id, out t)) { sDtQueuedAt[id] = System.Environment.TickCount; return null; }  // running, or first seen
+            if (s.CurrentInteraction == tp || !sDtQueuedAt.TryGetValue(id, out t)) { sDtQueuedAt[id] = System.Environment.TickCount; return null; }  // running, or first seen
             return System.Environment.TickCount - t > 20000 ? "teleport stalled" : null;
         }
 
