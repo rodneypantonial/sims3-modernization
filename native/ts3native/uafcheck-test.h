@@ -99,10 +99,43 @@ static void TestUafCheck() {
     UafArmStep(now + g_uafDrHoldMs);
     assert(g_uafArm[0].state == 0 && g_uafTFreedN == n1 + 1 && g_uafTFreed[n1 & 63] == (DWORD)(uintptr_t)b[9] && z.uafHit == hit1 + 1);
 
+    // free tags (uaftag.h): a free under a scope stores tag + site in the record; a write after free names it; tagged pass-throughs
+    // and real frees go to the recently-freed ring; UafNearLog finds the quarantine, the ring, or nothing ("no match")
+    assert(t_uafTag.tag == UT_NONE);
+    {
+        UafTagScope ts(UT_P5C_FLUSH, (const void*)(uintptr_t)0x1234);
+        {
+            UafTagScope inner(UT_THUMBPOSE, (const void*)(uintptr_t)0x5678);
+            assert(t_uafTag.tag == UT_THUMBPOSE && t_uafTag.site == 0x5678);
+        }
+        assert(t_uafTag.tag == UT_P5C_FLUSH && t_uafTag.site == 0x1234);
+        UafFreeHook(g_uafTHeap, NULL, b[11]);
+        UafFreeHook((void*)0x5678, NULL, b[12]);  // another heap: passes, but tagged, so the recently-freed ring keeps it
+    }
+    assert(t_uafTag.tag == UT_NONE && t_uafTag.site == 0);
+    const UafBlk& tb = g_uafRing[(g_uafHead + g_uafN - 1) % g_uafCap];
+    assert(tb.p == (DWORD)(uintptr_t)b[11] && tb.tag == UT_P5C_FLUSH && tb.site == 0x1234);
+    assert(g_uafGone && g_uafGone[(g_uafGoneN - 1) & (kUafGoneN - 1)].p == (DWORD)(uintptr_t)b[12] &&
+           g_uafGone[(g_uafGoneN - 1) & (kUafGoneN - 1)].tag == UT_P5C_FLUSH);
+    const LONG goneN0 = g_uafGoneN;
+    UafFreeHook((void*)0x5678, NULL, b[13]);  // untagged pass-through: not kept
+    assert(g_uafGoneN == goneN0);
+    g_uafNearN = 0;
+    assert(UafNearLog((DWORD)(uintptr_t)(b[11] + 0x10), "selftest outfit cell") >= 1);  // quarantined, tag DestroyPark flush
+    assert(UafNearLog((DWORD)(uintptr_t)(b[12] + 0x8), "selftest outfit") >= 1);        // recently-freed ring
+    assert(UafNearLog(0x10, "selftest nothing") == 0 && UafNearLog(0, "selftest null") == 0);
+    *(DWORD*)(b[11] + 0x30) = kUafF5;
+    const LONG hit2 = z.uafHit;
+    UafVerifyAll("selftest tag");  // logs "... freed under tag DestroyPark flush (site ts3native+0x1234) ..."
+    assert(z.uafHit == hit2 + 1);
+    g_uafOn = false;
+    assert(UafNearLog((DWORD)(uintptr_t)(b[11] + 0x10), "selftest off") == 0);  // [UafCheck] off: no lookup
+    g_uafOn = true;
+
     CloseHandle(g_uafArmEv), g_uafArmEv = NULL;
     g_uafDrArms = 0, g_uafDrChunk = 0, g_uafDrWant = 0, g_uafOn = false;
     g_uafHeapAt = (void* const*)(uintptr_t)0x011CB864, g_uafFree = NULL;
     VirtualFree(g_uafRing, 0, MEM_RELEASE), g_uafRing = NULL;
     VirtualFree(mem, 0, MEM_RELEASE);
-    printf("uafcheck: ring, pattern, eviction, verify-all, float-5, second free, pass-throughs, byte cap, DR hold-aside ok\n");
+    printf("uafcheck: ring, pattern, eviction, verify-all, float-5, second free, pass-throughs, byte cap, DR hold-aside, free tags, recently-freed ring, near-our-free lookup ok\n");
 }

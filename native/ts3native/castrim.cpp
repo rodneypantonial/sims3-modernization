@@ -502,6 +502,11 @@ static void CtNear(const DWORD* c, int n, int i, char* out, size_t cap) {  // ce
 static void CtF5(int path, const u8* node, const u8* outfit, int arr, LONG ri, int i, DWORD v, DWORD first, bool ok, const u8* rec, const DWORD* cells, int n) {
     InterlockedIncrement(&g_ctF5);
     if (!path) g_ctF5Save++;
+    if (v == CT_F5) {  // [UafCheck] (docs/539 §17): was the slot, its record or its outfit freed by one of our paths?
+        UafNearLog(cells ? (DWORD)(uintptr_t)(cells + i) : (DWORD)(uintptr_t)rec, cells ? "outfit cell" : "outfit record");
+        if (cells && rec) UafNearLog((DWORD)(uintptr_t)rec, "outfit record");
+        UafNearLog((DWORD)(uintptr_t)outfit, "outfit");
+    }
     if (InterlockedIncrement(&g_ctF5Logs) > 20) return;
     char ctx[300], gone[160], sl[160], b[0x68 * 3 + 4] = "unreadable";
     CtCtx(path, node, outfit, ctx, sizeof(ctx)), CtGoneText(v, gone, sizeof(gone)), CtSlotText(v, sl, sizeof(sl));
@@ -647,6 +652,7 @@ static void CtTrapHit(int s, const CONTEXT* c) {  // watchpt.cpp WpVeh on the wr
     CtVtCount(g_ctTrapEip, c->Eip);
     if (f5 && live) InterlockedIncrement(&z.trF5);
     if (!live && InterlockedExchange(&t.gone, 1) == 0) InterlockedIncrement(&z.trGone);
+    if (f5) UafNearLog(t.cell, "trapped outfit cell"), UafNearLog(t.outfit, "trapped outfit");  // [UafCheck] (docs/539 §17)
     if (f5 ? InterlockedIncrement(&g_ctTrapF5Logs) > 100 : InterlockedIncrement(&g_ctTrapLogs) > 200) return;
     DWORD eb[8] = {}, rs[10] = {};
     const int ne = CtEbpChain(c->Ebp, c->Esp, eb, 8), nr = CrStack(c->Esp, rs, 10);
@@ -821,6 +827,10 @@ static const char* CtMbFrom(DWORD ret) { return ret == CT_MB_RET_DTOR ? "ModelBu
 static void CtMbBad(const u8* mb, DWORD ret, const u8* rec, LONG ri, LONG rn, int k, DWORD v, const char* what) {
     char gv[160], gr[160], gb[160];
     if (CtGoneText(v, gv, sizeof(gv)) | CtGoneText((DWORD)(uintptr_t)rec, gr, sizeof(gr)) | CtGoneText((DWORD)(uintptr_t)mb, gb, sizeof(gb))) InterlockedIncrement(&g_ctMbGone);
+    if (v == CT_F5) {  // [UafCheck] (docs/539 §17)
+        if (rec && k >= 0) UafNearLog((DWORD)(uintptr_t)(rec + 4 + 4 * k), "modelbuilder cell");
+        UafNearLog((DWORD)(uintptr_t)rec, "modelbuilder record"), UafNearLog((DWORD)(uintptr_t)mb, "modelbuilder");
+    }
     if (InterlockedIncrement(&g_ctMbLogs) > 40) return;
     char sl[160], sw[120], rb[0x74 * 3 + 4] = "unreadable", hb[0x40 * 3 + 4] = "unreadable";
     DWORD w[4] = {};
@@ -958,6 +968,8 @@ static const char* CtOsWhat(DWORD vt, DWORD flag, DWORD b, DWORD e, DWORD c, boo
 static void CtOsBad(const u8* outfit, DWORD ret, const u8* rec, LONG ri, LONG rn, const u8* obj, const char* what, bool fixed) {
     char go[160], gr[160];
     if (CtGoneText((DWORD)(uintptr_t)obj, go, sizeof(go)) | CtGoneText((DWORD)(uintptr_t)rec, gr, sizeof(gr))) InterlockedIncrement(&g_ctOsGone);
+    UafNearLog((DWORD)(uintptr_t)obj, "outfit string object"), UafNearLog((DWORD)(uintptr_t)rec, "outfit string record");  // [UafCheck] (docs/539 §17)
+    UafNearLog((DWORD)(uintptr_t)outfit, "outfit");
     if (InterlockedIncrement(&g_ctOsLogs) > 40) return;
     char sw[120], rb[0x68 * 3 + 4] = "unreadable", ob[0x60 * 3 + 4] = "unreadable", ub[0x40 * 3 + 4] = "unreadable";
     __try { if (rec) Hex(rec, 0x68, rb, sizeof(rb)); } __except (EXCEPTION_EXECUTE_HANDLER) { strcpy_s(rb, "unreadable"); }
@@ -1190,6 +1202,7 @@ static DWORD RlFind(const u8* realm, DWORD node, DWORD i) {  // the one realm-ve
     return hit;
 }
 static void RlLog(const char* what, const u8* realm, DWORD node, LONG i, LONG n, DWORD shape, bool add, const char* fix, DWORD ret, const DWORD* sp) {
+    UafNearLog(node, "realm shape node"), UafNearLog((DWORD)(uintptr_t)realm, "realm"), UafNearLog(shape, "realm shape");  // [UafCheck] (docs/539 §17)
     if (InterlockedIncrement(&g_rlLogs) > 40) return;
     DWORD f[10] = {};
     const int nf = CrStack((DWORD)(uintptr_t)sp, f, 10);
