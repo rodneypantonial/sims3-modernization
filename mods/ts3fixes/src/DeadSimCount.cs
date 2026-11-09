@@ -7,6 +7,7 @@ using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.Utilities;
 
 namespace Ts3Fixes
@@ -81,15 +82,23 @@ namespace Ts3Fixes
                 Household act = Household.ActiveHousehold;
                 if (act == null) return;
                 if (!sDhOk) { sDhOk = true; AppliedLog().Add("deadsimhollow: ok"); }
+                IActor sel = PlumbBob.SelectedActor;
                 foreach (Sim s in toHollow)
                 {
-                    sDsSeen[s.ObjectId.Value].Hollowed = true;  // marked here, not when picked: a pass that waits retries them
-                    SimDescription sd = s.SimDescription;
-                    if (sd == null || sd.CreatedSim == s) continue;
-                    // player households (active or played before) keep their Sims as they are
-                    if (sd.Household != null && (sd.Household == act || sd.Household.IsActive || HouseholdPlayed(sd.Household))) continue;
-                    int n = HollowSim(s);
-                    if (n > 0) { c[2092]++; c[2093] += n; }
+                    try  // one Sim that throws does not stop the rest
+                    {
+                        sDsSeen[s.ObjectId.Value].Hollowed = true;  // marked here, not when picked: a pass that waits retries them
+                        SimDescription sd = s.SimDescription;
+                        if (sd == null || sd.CreatedSim == s) continue;
+                        // gone-Sim household rule (DeadSimHolders.cs GoneOwnerHh): the description's live Sim is household,
+                        // selected or of unknown scope, or the description is the active household's or the selected Sim's
+                        if (GoneOwnerHh(s, act, sel)) continue;
+                        // player households (active or played before) keep their Sims as they are
+                        if (sd.Household != null && (sd.Household == act || sd.Household.IsActive || HouseholdPlayed(sd.Household))) continue;
+                        int n = HollowSim(s);
+                        if (n > 0) { c[2092]++; c[2093] += n; }
+                    }
+                    catch (Exception) { }
                 }
             }
             catch (Exception e)
@@ -127,7 +136,8 @@ namespace Ts3Fixes
                     if (go != null && !go.HasBeenDestroyed) continue;
                     object empty = null;
                     if (v is Array) empty = Array.CreateInstance(v.GetType().GetElementType(), 0);
-                    else if (v is ICollection && v.GetType().GetConstructor(Type.EmptyTypes) != null) empty = Activator.CreateInstance(v.GetType());
+                    // generic-only collections (HashSet<T>) have no non-generic ICollection; a mod reading one gets an empty one, not null
+                    else if ((v is ICollection || v.GetType().GetInterface("ICollection`1") != null) && v.GetType().GetConstructor(Type.EmptyTypes) != null) empty = Activator.CreateInstance(v.GetType());
                     if (empty != null && !f.FieldType.IsInstanceOfType(empty)) empty = null;
                     f.SetValue(s, empty);
                     n++;
