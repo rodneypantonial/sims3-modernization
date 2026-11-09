@@ -212,7 +212,10 @@ export function compareReload(on: ReloadSide, off: ReloadSide): Check[] {
   ];
 }
 
+const CORE_NEEDS = ['Hunger', 'Bladder', 'Energy', 'Social', 'Hygiene', 'Fun'];
 if (values['self-check']) {
+  const lw = lowNeeds({ Tiara: { Hygiene: 60.4, Hunger: 95, Mood: 10 } });
+  if (lw.join() !== 'Tiara Hygiene 60.4') throw new Error(`lowNeeds ${lw}`);
   const assert = (await import('node:assert')).strict;
   const text = [
     'OK   footprint index: 0x00666488, 0x0082C940, 0x00AAC320 (Mode=1 Verify=0)',
@@ -546,7 +549,6 @@ async function tripStatus(): Promise<void> {
 }
 
 // every shown need of every household Sim to max, then check the six core needs (occult/pet motives have other ranges)
-const CORE_NEEDS = ['Hunger', 'Bladder', 'Energy', 'Social', 'Hygiene', 'Fun'];
 // end every household Sim's current and queued actions (wakes a sleeping Sim); set_motive also maxes every need and
 // lists the household's Sims by full name
 async function cancelAll(): Promise<string[]> {
@@ -586,11 +588,23 @@ async function prepTrip(who: string): Promise<void> {
   log(`actions ended: ${sims.join(', ')}; autonomy off: ${au.result.changed.join(', ') || '(already off)'}`);
 }
 
+export function lowNeeds(r: Record<string, Record<string, number>>): string[] {
+  return Object.entries(r).flatMap(([sim, m]) => Object.entries(m).filter(([k, v]) => CORE_NEEDS.includes(k) && v < 90).map(([k, v]) => `${sim} ${k} ${v}`));
+}
+
 async function maxNeeds(): Promise<void> {
-  const mo = await ag('set_motive', { sim: 'household' });
-  if (!mo.ok) throw new Error(`set_motive household: ${mo.error}`);
-  const low = Object.entries(mo.result as Record<string, Record<string, number>>)
-    .flatMap(([sim, m]) => Object.entries(m).filter(([k, v]) => CORE_NEEDS.includes(k) && v < 90).map(([k, v]) => `${sim} ${k} ${v}`));
+  const setAll = async () => {
+    const mo = await ag('set_motive', { sim: 'household' });
+    if (!mo.ok) throw new Error(`set_motive household: ${mo.error}`);
+    const r = mo.result as Record<string, Record<string, number>>;
+    return { mo, low: lowNeeds(r) };
+  };
+  let { mo, low } = await setAll();
+  if (low.length) { // a motive frozen by a cancelled interaction (pool Hygiene pause) ignores set_motive while paused: tick once, retry
+    log(`needs low (${low.join(', ')}): one normal-speed tick, then set again`);
+    await ag('set_speed', { speed: 'normal' }); await sleep(2000); await pause();
+    ({ mo, low } = await setAll());
+  }
   if (low.length) throw new Error(`needs not at max before the trip: ${low.join(', ')}`);
   log(`needs at max: ${Object.keys(mo.result).join(', ')}`);
 }
