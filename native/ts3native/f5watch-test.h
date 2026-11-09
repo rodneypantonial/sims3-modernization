@@ -117,7 +117,7 @@ static void TestFloat5Watch() {
     // --- DR rotation: a travel save start opens the window; the newest candidate of each kind is watched
     g_f5wRotAt = 0;
     F5wEvent("travel save start", 2);
-    F5wRotate(GetTickCount());
+    F5wRotate(g_f5wWinAt);  // the window's own tick (now | 1): GetTickCount() on an even tick reads as before the window
     int mine = 0, cellSlot = -1;
     for (int s = 0; s < 4; s++)
         if (g_wp[s].fn == F5wDrHit) mine++, cellSlot = g_wp[s].addr == (DWORD)(uintptr_t)(cells + 3) ? s : cellSlot;
