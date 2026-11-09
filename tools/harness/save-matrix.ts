@@ -303,6 +303,10 @@ if (values['self-check']) {
   assert.deepEqual(nl.broken, []); assert.equal(nl.why.compress, 'save compress off (Enabled=0)');
   assert.deepEqual(notLoadedWhy('compat: stood down for Apex FastCacheCompression: [SaveCompress] not installed (x)\nSKIP save flush: needs the [SaveWrite] hooks (Enabled=1)\nSKIP footprint index: bytes differ\n', []).broken, ['footprint']);
   assert.deepEqual(notLoadedWhy('', ['CachedReflection probe 12 objects: bytes differ']).broken, ['footprint', 'compress', 'flush', 'cachedreflection']);
+  { const a = { Tiara: { Hygiene: 68.4, Hunger: 80 }, Bob: { Hunger: 70 } }, b = { Tiara: { Hygiene: 68.4, Hunger: 85 }, Bob: { Hunger: 70 } };
+    assert.deepEqual(frozenNeeds(a, b), ['Tiara Hygiene 68.4', 'Bob Hunger 70']);
+    assert.deepEqual(frozenNeeds({ Bob: { Hunger: 60 } }, { Bob: { Hunger: 70 } }), []);
+    assert.ok(!frozenNeeds(a, { ...b, Tiara: { Hygiene: 70, Hunger: 85 } }).includes('Tiara Hygiene 70')); } // changed value is not frozen
   console.log('self-check ok');
   process.exit(0);
 }
@@ -592,6 +596,11 @@ export function lowNeeds(r: Record<string, Record<string, number>>): string[] {
   return Object.entries(r).flatMap(([sim, m]) => Object.entries(m).filter(([k, v]) => CORE_NEEDS.includes(k) && v < 90).map(([k, v]) => `${sim} ${k} ${v}`));
 }
 
+// low needs ("sim Motive value", as lowNeeds prints) whose value is identical in both set_motive results: frozen motives (Motive.SetValue ignores writes)
+export function frozenNeeds(a: Record<string, Record<string, number>>, b: Record<string, Record<string, number>>): string[] {
+  return lowNeeds(b).filter(s => { const [sim, k] = s.split(' '); return a[sim]?.[k] === b[sim]?.[k]; });
+}
+
 async function maxNeeds(): Promise<void> {
   const setAll = async () => {
     const mo = await ag('set_motive', { sim: 'household' });
@@ -602,8 +611,12 @@ async function maxNeeds(): Promise<void> {
   let { mo, low } = await setAll();
   if (low.length) { // a motive frozen by a cancelled interaction (pool Hygiene pause) ignores set_motive while paused: tick once, retry
     log(`needs low (${low.join(', ')}): one normal-speed tick, then set again`);
+    const first = mo.result as Record<string, Record<string, number>>;
     await ag('set_speed', { speed: 'normal' }); await sleep(2000); await pause();
     ({ mo, low } = await setAll());
+    const frozen = frozenNeeds(first, mo.result as Record<string, Record<string, number>>);
+    for (const f of low.filter(l => frozen.includes(l))) log(`WARN need frozen (value unchanged across both set_motive attempts), trip proceeds: ${f}`);
+    low = low.filter(l => !frozen.includes(l));
   }
   if (low.length) throw new Error(`needs not at max before the trip: ${low.join(', ')}`);
   log(`needs at max: ${Object.keys(mo.result).join(', ')}`);
