@@ -5,7 +5,7 @@
   "jobs": [
     {
       "id": "bp-float5-catch-1",
-      "note": "[est 22 min] float-5 writer catch 1/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky 1, Float5Watch DrSlots 2, UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "note": "[est 22 min] float-5 writer catch 1/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
       "asi": "game-copy/ts3native.asi.float5catch-1109",
       "iniBase": "game-copy/ts3native.ini.float5catch-1109",
       "fixesBuild": "ts3fixes.package.float5catch-1109",
@@ -30,13 +30,14 @@
         "UafCheck.Enabled": 1,
         "UafCheck.DrArms": 0,
         "UafCheck.TravelHold": 1,
-        "Float5Watch.DrSlots": 2,
+        "Float5Watch.DrSlots": 0,
         "Float5Sticky.Enabled": 1,
         "CasTrim.WriteTrap": 0,
         "CasTrim.Detect": 1,
         "CasTrim.CellGuard": 1,
         "MemDiag.Enabled": 1,
-        "UserDiag.Enabled": 1
+        "UserDiag.Enabled": 1,
+        "Float5Watch.DrWatch": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.234 ": 1,
@@ -141,7 +142,7 @@
     },
     {
       "id": "bp-float5-catch-2",
-      "note": "[est 22 min] float-5 writer catch 2/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky 1, Float5Watch DrSlots 2, UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "note": "[est 22 min] float-5 writer catch 2/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
       "asi": "game-copy/ts3native.asi.float5catch-1109",
       "iniBase": "game-copy/ts3native.ini.float5catch-1109",
       "fixesBuild": "ts3fixes.package.float5catch-1109",
@@ -166,13 +167,14 @@
         "UafCheck.Enabled": 1,
         "UafCheck.DrArms": 0,
         "UafCheck.TravelHold": 1,
-        "Float5Watch.DrSlots": 2,
+        "Float5Watch.DrSlots": 0,
         "Float5Sticky.Enabled": 1,
         "CasTrim.WriteTrap": 0,
         "CasTrim.Detect": 1,
         "CasTrim.CellGuard": 1,
         "MemDiag.Enabled": 1,
-        "UserDiag.Enabled": 1
+        "UserDiag.Enabled": 1,
+        "Float5Watch.DrWatch": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.234 ": 1,
@@ -277,7 +279,7 @@
     },
     {
       "id": "bp-float5-catch-3",
-      "note": "[est 22 min] float-5 writer catch 3/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky 1, Float5Watch DrSlots 2, UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "note": "[est 22 min] float-5 writer catch 3/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
       "asi": "game-copy/ts3native.asi.float5catch-1109",
       "iniBase": "game-copy/ts3native.ini.float5catch-1109",
       "fixesBuild": "ts3fixes.package.float5catch-1109",
@@ -302,13 +304,14 @@
         "UafCheck.Enabled": 1,
         "UafCheck.DrArms": 0,
         "UafCheck.TravelHold": 1,
-        "Float5Watch.DrSlots": 2,
+        "Float5Watch.DrSlots": 0,
         "Float5Sticky.Enabled": 1,
         "CasTrim.WriteTrap": 0,
         "CasTrim.Detect": 1,
         "CasTrim.CellGuard": 1,
         "MemDiag.Enabled": 1,
-        "UserDiag.Enabled": 1
+        "UserDiag.Enabled": 1,
+        "Float5Watch.DrWatch": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.234 ": 1,
@@ -413,7 +416,7 @@
     },
     {
       "id": "bp-float5-catch-4",
-      "note": "[est 22 min] float-5 writer catch 4/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky 1, Float5Watch DrSlots 2, UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "note": "[est 22 min] float-5 writer catch 4/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
       "asi": "game-copy/ts3native.asi.float5catch-1109",
       "iniBase": "game-copy/ts3native.ini.float5catch-1109",
       "fixesBuild": "ts3fixes.package.float5catch-1109",
@@ -438,13 +441,14 @@
         "UafCheck.Enabled": 1,
         "UafCheck.DrArms": 0,
         "UafCheck.TravelHold": 1,
-        "Float5Watch.DrSlots": 2,
+        "Float5Watch.DrSlots": 0,
         "Float5Sticky.Enabled": 1,
         "CasTrim.WriteTrap": 0,
         "CasTrim.Detect": 1,
         "CasTrim.CellGuard": 1,
         "MemDiag.Enabled": 1,
-        "UserDiag.Enabled": 1
+        "UserDiag.Enabled": 1,
+        "Float5Watch.DrWatch": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.234 ": 1,
@@ -549,7 +553,7 @@
     },
     {
       "id": "bp-float5-catch-5",
-      "note": "[est 22 min] float-5 writer catch 5/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky 1, Float5Watch DrSlots 2, UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "note": "[est 22 min] float-5 writer catch 5/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
       "asi": "game-copy/ts3native.asi.float5catch-1109",
       "iniBase": "game-copy/ts3native.ini.float5catch-1109",
       "fixesBuild": "ts3fixes.package.float5catch-1109",
@@ -574,13 +578,14 @@
         "UafCheck.Enabled": 1,
         "UafCheck.DrArms": 0,
         "UafCheck.TravelHold": 1,
-        "Float5Watch.DrSlots": 2,
+        "Float5Watch.DrSlots": 0,
         "Float5Sticky.Enabled": 1,
         "CasTrim.WriteTrap": 0,
         "CasTrim.Detect": 1,
         "CasTrim.CellGuard": 1,
         "MemDiag.Enabled": 1,
-        "UserDiag.Enabled": 1
+        "UserDiag.Enabled": 1,
+        "Float5Watch.DrWatch": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.234 ": 1,
@@ -685,7 +690,7 @@
     },
     {
       "id": "bp-float5-catch-6",
-      "note": "[est 22 min] float-5 writer catch 6/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky 1, Float5Watch DrSlots 2, UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "note": "[est 22 min] float-5 writer catch 6/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
       "asi": "game-copy/ts3native.asi.float5catch-1109",
       "iniBase": "game-copy/ts3native.ini.float5catch-1109",
       "fixesBuild": "ts3fixes.package.float5catch-1109",
@@ -710,13 +715,14 @@
         "UafCheck.Enabled": 1,
         "UafCheck.DrArms": 0,
         "UafCheck.TravelHold": 1,
-        "Float5Watch.DrSlots": 2,
+        "Float5Watch.DrSlots": 0,
         "Float5Sticky.Enabled": 1,
         "CasTrim.WriteTrap": 0,
         "CasTrim.Detect": 1,
         "CasTrim.CellGuard": 1,
         "MemDiag.Enabled": 1,
-        "UserDiag.Enabled": 1
+        "UserDiag.Enabled": 1,
+        "Float5Watch.DrWatch": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.234 ": 1,
@@ -821,7 +827,7 @@
     },
     {
       "id": "bp-float5-catch-7",
-      "note": "[est 22 min] float-5 writer catch 7/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky 1, Float5Watch DrSlots 2, UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "note": "[est 22 min] float-5 writer catch 7/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
       "asi": "game-copy/ts3native.asi.float5catch-1109",
       "iniBase": "game-copy/ts3native.ini.float5catch-1109",
       "fixesBuild": "ts3fixes.package.float5catch-1109",
@@ -846,13 +852,14 @@
         "UafCheck.Enabled": 1,
         "UafCheck.DrArms": 0,
         "UafCheck.TravelHold": 1,
-        "Float5Watch.DrSlots": 2,
+        "Float5Watch.DrSlots": 0,
         "Float5Sticky.Enabled": 1,
         "CasTrim.WriteTrap": 0,
         "CasTrim.Detect": 1,
         "CasTrim.CellGuard": 1,
         "MemDiag.Enabled": 1,
-        "UserDiag.Enabled": 1
+        "UserDiag.Enabled": 1,
+        "Float5Watch.DrWatch": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.234 ": 1,
@@ -957,7 +964,7 @@
     },
     {
       "id": "bp-float5-catch-8",
-      "note": "[est 22 min] float-5 writer catch 8/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky 1, Float5Watch DrSlots 2, UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "note": "[est 22 min] float-5 writer catch 8/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
       "asi": "game-copy/ts3native.asi.float5catch-1109",
       "iniBase": "game-copy/ts3native.ini.float5catch-1109",
       "fixesBuild": "ts3fixes.package.float5catch-1109",
@@ -982,13 +989,14 @@
         "UafCheck.Enabled": 1,
         "UafCheck.DrArms": 0,
         "UafCheck.TravelHold": 1,
-        "Float5Watch.DrSlots": 2,
+        "Float5Watch.DrSlots": 0,
         "Float5Sticky.Enabled": 1,
         "CasTrim.WriteTrap": 0,
         "CasTrim.Detect": 1,
         "CasTrim.CellGuard": 1,
         "MemDiag.Enabled": 1,
-        "UserDiag.Enabled": 1
+        "UserDiag.Enabled": 1,
+        "Float5Watch.DrWatch": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.234 ": 1,
@@ -1093,7 +1101,7 @@
     },
     {
       "id": "bp-float5-catch-9",
-      "note": "[est 22 min] float-5 writer catch 9/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky 1, Float5Watch DrSlots 2, UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "note": "[est 22 min] float-5 writer catch 9/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
       "asi": "game-copy/ts3native.asi.float5catch-1109",
       "iniBase": "game-copy/ts3native.ini.float5catch-1109",
       "fixesBuild": "ts3fixes.package.float5catch-1109",
@@ -1118,13 +1126,14 @@
         "UafCheck.Enabled": 1,
         "UafCheck.DrArms": 0,
         "UafCheck.TravelHold": 1,
-        "Float5Watch.DrSlots": 2,
+        "Float5Watch.DrSlots": 0,
         "Float5Sticky.Enabled": 1,
         "CasTrim.WriteTrap": 0,
         "CasTrim.Detect": 1,
         "CasTrim.CellGuard": 1,
         "MemDiag.Enabled": 1,
-        "UserDiag.Enabled": 1
+        "UserDiag.Enabled": 1,
+        "Float5Watch.DrWatch": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.234 ": 1,
@@ -1229,7 +1238,7 @@
     },
     {
       "id": "bp-float5-catch-10",
-      "note": "[est 22 min] float-5 writer catch 10/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky 1, Float5Watch DrSlots 2, UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "note": "[est 22 min] float-5 writer catch 10/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
       "asi": "game-copy/ts3native.asi.float5catch-1109",
       "iniBase": "game-copy/ts3native.ini.float5catch-1109",
       "fixesBuild": "ts3fixes.package.float5catch-1109",
@@ -1254,13 +1263,14 @@
         "UafCheck.Enabled": 1,
         "UafCheck.DrArms": 0,
         "UafCheck.TravelHold": 1,
-        "Float5Watch.DrSlots": 2,
+        "Float5Watch.DrSlots": 0,
         "Float5Sticky.Enabled": 1,
         "CasTrim.WriteTrap": 0,
         "CasTrim.Detect": 1,
         "CasTrim.CellGuard": 1,
         "MemDiag.Enabled": 1,
-        "UserDiag.Enabled": 1
+        "UserDiag.Enabled": 1,
+        "Float5Watch.DrWatch": 0
       },
       "logRequire": {
         "^ts3native 0\\.36\\.234 ": 1,
