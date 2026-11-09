@@ -279,10 +279,10 @@
     },
     {
       "id": "bp-float5-catch-3",
-      "note": "[est 22 min] float-5 writer catch 3/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
-      "asi": "game-copy/ts3native.asi.float5catch-1109",
-      "iniBase": "game-copy/ts3native.ini.float5catch-1109",
-      "fixesBuild": "ts3fixes.package.float5catch-1109",
+      "note": "[pair float5catch-1109b 0.36.235: watchpoint VEH owns dropped-slot hits; own ts3native writes silent except 0x40A00000] [est 22 min] float-5 writer catch 3/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "asi": "game-copy/ts3native.asi.float5catch-1109b",
+      "iniBase": "game-copy/ts3native.ini.float5catch-1109b",
+      "fixesBuild": "ts3fixes.package.float5catch-1109b",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "run": {
@@ -298,7 +298,7 @@
         ]
       },
       "timeoutMin": 45,
-      "pinReason": "pair float5catch-1109 (docs/data/builds.json), bugfix/float5-write-catch 742a995b",
+      "pinReason": "pair float5catch-1109b (docs/data/builds.json), bugfix/dr-own-write-safe aa439327",
       "scriptErrorsMax": 0,
       "ini": {
         "UafCheck.Enabled": 1,
@@ -314,9 +314,9 @@
         "Float5Watch.DrWatch": 0
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.234 ": 1,
         "^uaf check on \\(": 1,
-        "^diag: mem #\\d+ save-start ev=travel-save ": 3
+        "^diag: mem #\\d+ save-start ev=travel-save ": 3,
+        "^ts3native 0\\.36\\.235 ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -328,14 +328,6 @@
         "^uaf: write after free: .*value 0x40A00000": 100000
       },
       "regexCases": {
-        "^ts3native 0\\.36\\.234 ": {
-          "match": [
-            "ts3native 0.36.234 2026-11-09 14:30:00"
-          ],
-          "noMatch": [
-            "ts3native 0.36.233 2026-11-09 13:00:00"
-          ]
-        },
         "^uaf check on \\(": {
           "match": [
             "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
@@ -410,16 +402,24 @@
             "OK   cas trim realm shape sites: 5 call sites",
             "FAILED to open x",
             "SKIP uaf check: EA heap Free not as expected"
+          ]
+        },
+        "^ts3native 0\\.36\\.235 ": {
+          "match": [
+            "ts3native 0.36.235 2026-11-09 15:00:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.234 2026-11-09 14:05:18"
           ]
         }
       }
     },
     {
       "id": "bp-float5-catch-4",
-      "note": "[est 22 min] float-5 writer catch 4/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
-      "asi": "game-copy/ts3native.asi.float5catch-1109",
-      "iniBase": "game-copy/ts3native.ini.float5catch-1109",
-      "fixesBuild": "ts3fixes.package.float5catch-1109",
+      "note": "[pair float5catch-1109b 0.36.235: watchpoint VEH owns dropped-slot hits; own ts3native writes silent except 0x40A00000] [est 22 min] float-5 writer catch 4/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "asi": "game-copy/ts3native.asi.float5catch-1109b",
+      "iniBase": "game-copy/ts3native.ini.float5catch-1109b",
+      "fixesBuild": "ts3fixes.package.float5catch-1109b",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "run": {
@@ -435,7 +435,7 @@
         ]
       },
       "timeoutMin": 45,
-      "pinReason": "pair float5catch-1109 (docs/data/builds.json), bugfix/float5-write-catch 742a995b",
+      "pinReason": "pair float5catch-1109b (docs/data/builds.json), bugfix/dr-own-write-safe aa439327",
       "scriptErrorsMax": 0,
       "ini": {
         "UafCheck.Enabled": 1,
@@ -451,9 +451,9 @@
         "Float5Watch.DrWatch": 0
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.234 ": 1,
         "^uaf check on \\(": 1,
-        "^diag: mem #\\d+ save-start ev=travel-save ": 3
+        "^diag: mem #\\d+ save-start ev=travel-save ": 3,
+        "^ts3native 0\\.36\\.235 ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -465,14 +465,6 @@
         "^uaf: write after free: .*value 0x40A00000": 100000
       },
       "regexCases": {
-        "^ts3native 0\\.36\\.234 ": {
-          "match": [
-            "ts3native 0.36.234 2026-11-09 14:30:00"
-          ],
-          "noMatch": [
-            "ts3native 0.36.233 2026-11-09 13:00:00"
-          ]
-        },
         "^uaf check on \\(": {
           "match": [
             "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
@@ -547,16 +539,24 @@
             "OK   cas trim realm shape sites: 5 call sites",
             "FAILED to open x",
             "SKIP uaf check: EA heap Free not as expected"
+          ]
+        },
+        "^ts3native 0\\.36\\.235 ": {
+          "match": [
+            "ts3native 0.36.235 2026-11-09 15:00:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.234 2026-11-09 14:05:18"
           ]
         }
       }
     },
     {
       "id": "bp-float5-catch-5",
-      "note": "[est 22 min] float-5 writer catch 5/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
-      "asi": "game-copy/ts3native.asi.float5catch-1109",
-      "iniBase": "game-copy/ts3native.ini.float5catch-1109",
-      "fixesBuild": "ts3fixes.package.float5catch-1109",
+      "note": "[pair float5catch-1109b 0.36.235: watchpoint VEH owns dropped-slot hits; own ts3native writes silent except 0x40A00000] [est 22 min] float-5 writer catch 5/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "asi": "game-copy/ts3native.asi.float5catch-1109b",
+      "iniBase": "game-copy/ts3native.ini.float5catch-1109b",
+      "fixesBuild": "ts3fixes.package.float5catch-1109b",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "run": {
@@ -572,7 +572,7 @@
         ]
       },
       "timeoutMin": 45,
-      "pinReason": "pair float5catch-1109 (docs/data/builds.json), bugfix/float5-write-catch 742a995b",
+      "pinReason": "pair float5catch-1109b (docs/data/builds.json), bugfix/dr-own-write-safe aa439327",
       "scriptErrorsMax": 0,
       "ini": {
         "UafCheck.Enabled": 1,
@@ -588,9 +588,9 @@
         "Float5Watch.DrWatch": 0
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.234 ": 1,
         "^uaf check on \\(": 1,
-        "^diag: mem #\\d+ save-start ev=travel-save ": 3
+        "^diag: mem #\\d+ save-start ev=travel-save ": 3,
+        "^ts3native 0\\.36\\.235 ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -602,14 +602,6 @@
         "^uaf: write after free: .*value 0x40A00000": 100000
       },
       "regexCases": {
-        "^ts3native 0\\.36\\.234 ": {
-          "match": [
-            "ts3native 0.36.234 2026-11-09 14:30:00"
-          ],
-          "noMatch": [
-            "ts3native 0.36.233 2026-11-09 13:00:00"
-          ]
-        },
         "^uaf check on \\(": {
           "match": [
             "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
@@ -684,16 +676,24 @@
             "OK   cas trim realm shape sites: 5 call sites",
             "FAILED to open x",
             "SKIP uaf check: EA heap Free not as expected"
+          ]
+        },
+        "^ts3native 0\\.36\\.235 ": {
+          "match": [
+            "ts3native 0.36.235 2026-11-09 15:00:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.234 2026-11-09 14:05:18"
           ]
         }
       }
     },
     {
       "id": "bp-float5-catch-6",
-      "note": "[est 22 min] float-5 writer catch 6/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
-      "asi": "game-copy/ts3native.asi.float5catch-1109",
-      "iniBase": "game-copy/ts3native.ini.float5catch-1109",
-      "fixesBuild": "ts3fixes.package.float5catch-1109",
+      "note": "[pair float5catch-1109b 0.36.235: watchpoint VEH owns dropped-slot hits; own ts3native writes silent except 0x40A00000] [est 22 min] float-5 writer catch 6/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "asi": "game-copy/ts3native.asi.float5catch-1109b",
+      "iniBase": "game-copy/ts3native.ini.float5catch-1109b",
+      "fixesBuild": "ts3fixes.package.float5catch-1109b",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "run": {
@@ -709,7 +709,7 @@
         ]
       },
       "timeoutMin": 45,
-      "pinReason": "pair float5catch-1109 (docs/data/builds.json), bugfix/float5-write-catch 742a995b",
+      "pinReason": "pair float5catch-1109b (docs/data/builds.json), bugfix/dr-own-write-safe aa439327",
       "scriptErrorsMax": 0,
       "ini": {
         "UafCheck.Enabled": 1,
@@ -725,9 +725,9 @@
         "Float5Watch.DrWatch": 0
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.234 ": 1,
         "^uaf check on \\(": 1,
-        "^diag: mem #\\d+ save-start ev=travel-save ": 3
+        "^diag: mem #\\d+ save-start ev=travel-save ": 3,
+        "^ts3native 0\\.36\\.235 ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -739,14 +739,6 @@
         "^uaf: write after free: .*value 0x40A00000": 100000
       },
       "regexCases": {
-        "^ts3native 0\\.36\\.234 ": {
-          "match": [
-            "ts3native 0.36.234 2026-11-09 14:30:00"
-          ],
-          "noMatch": [
-            "ts3native 0.36.233 2026-11-09 13:00:00"
-          ]
-        },
         "^uaf check on \\(": {
           "match": [
             "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
@@ -821,16 +813,24 @@
             "OK   cas trim realm shape sites: 5 call sites",
             "FAILED to open x",
             "SKIP uaf check: EA heap Free not as expected"
+          ]
+        },
+        "^ts3native 0\\.36\\.235 ": {
+          "match": [
+            "ts3native 0.36.235 2026-11-09 15:00:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.234 2026-11-09 14:05:18"
           ]
         }
       }
     },
     {
       "id": "bp-float5-catch-7",
-      "note": "[est 22 min] float-5 writer catch 7/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
-      "asi": "game-copy/ts3native.asi.float5catch-1109",
-      "iniBase": "game-copy/ts3native.ini.float5catch-1109",
-      "fixesBuild": "ts3fixes.package.float5catch-1109",
+      "note": "[pair float5catch-1109b 0.36.235: watchpoint VEH owns dropped-slot hits; own ts3native writes silent except 0x40A00000] [est 22 min] float-5 writer catch 7/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "asi": "game-copy/ts3native.asi.float5catch-1109b",
+      "iniBase": "game-copy/ts3native.ini.float5catch-1109b",
+      "fixesBuild": "ts3fixes.package.float5catch-1109b",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "run": {
@@ -846,7 +846,7 @@
         ]
       },
       "timeoutMin": 45,
-      "pinReason": "pair float5catch-1109 (docs/data/builds.json), bugfix/float5-write-catch 742a995b",
+      "pinReason": "pair float5catch-1109b (docs/data/builds.json), bugfix/dr-own-write-safe aa439327",
       "scriptErrorsMax": 0,
       "ini": {
         "UafCheck.Enabled": 1,
@@ -862,9 +862,9 @@
         "Float5Watch.DrWatch": 0
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.234 ": 1,
         "^uaf check on \\(": 1,
-        "^diag: mem #\\d+ save-start ev=travel-save ": 3
+        "^diag: mem #\\d+ save-start ev=travel-save ": 3,
+        "^ts3native 0\\.36\\.235 ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -876,14 +876,6 @@
         "^uaf: write after free: .*value 0x40A00000": 100000
       },
       "regexCases": {
-        "^ts3native 0\\.36\\.234 ": {
-          "match": [
-            "ts3native 0.36.234 2026-11-09 14:30:00"
-          ],
-          "noMatch": [
-            "ts3native 0.36.233 2026-11-09 13:00:00"
-          ]
-        },
         "^uaf check on \\(": {
           "match": [
             "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
@@ -958,16 +950,24 @@
             "OK   cas trim realm shape sites: 5 call sites",
             "FAILED to open x",
             "SKIP uaf check: EA heap Free not as expected"
+          ]
+        },
+        "^ts3native 0\\.36\\.235 ": {
+          "match": [
+            "ts3native 0.36.235 2026-11-09 15:00:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.234 2026-11-09 14:05:18"
           ]
         }
       }
     },
     {
       "id": "bp-float5-catch-8",
-      "note": "[est 22 min] float-5 writer catch 8/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
-      "asi": "game-copy/ts3native.asi.float5catch-1109",
-      "iniBase": "game-copy/ts3native.ini.float5catch-1109",
-      "fixesBuild": "ts3fixes.package.float5catch-1109",
+      "note": "[pair float5catch-1109b 0.36.235: watchpoint VEH owns dropped-slot hits; own ts3native writes silent except 0x40A00000] [est 22 min] float-5 writer catch 8/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "asi": "game-copy/ts3native.asi.float5catch-1109b",
+      "iniBase": "game-copy/ts3native.ini.float5catch-1109b",
+      "fixesBuild": "ts3fixes.package.float5catch-1109b",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "run": {
@@ -983,7 +983,7 @@
         ]
       },
       "timeoutMin": 45,
-      "pinReason": "pair float5catch-1109 (docs/data/builds.json), bugfix/float5-write-catch 742a995b",
+      "pinReason": "pair float5catch-1109b (docs/data/builds.json), bugfix/dr-own-write-safe aa439327",
       "scriptErrorsMax": 0,
       "ini": {
         "UafCheck.Enabled": 1,
@@ -999,9 +999,9 @@
         "Float5Watch.DrWatch": 0
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.234 ": 1,
         "^uaf check on \\(": 1,
-        "^diag: mem #\\d+ save-start ev=travel-save ": 3
+        "^diag: mem #\\d+ save-start ev=travel-save ": 3,
+        "^ts3native 0\\.36\\.235 ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -1013,14 +1013,6 @@
         "^uaf: write after free: .*value 0x40A00000": 100000
       },
       "regexCases": {
-        "^ts3native 0\\.36\\.234 ": {
-          "match": [
-            "ts3native 0.36.234 2026-11-09 14:30:00"
-          ],
-          "noMatch": [
-            "ts3native 0.36.233 2026-11-09 13:00:00"
-          ]
-        },
         "^uaf check on \\(": {
           "match": [
             "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
@@ -1095,16 +1087,24 @@
             "OK   cas trim realm shape sites: 5 call sites",
             "FAILED to open x",
             "SKIP uaf check: EA heap Free not as expected"
+          ]
+        },
+        "^ts3native 0\\.36\\.235 ": {
+          "match": [
+            "ts3native 0.36.235 2026-11-09 15:00:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.234 2026-11-09 14:05:18"
           ]
         }
       }
     },
     {
       "id": "bp-float5-catch-9",
-      "note": "[est 22 min] float-5 writer catch 9/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
-      "asi": "game-copy/ts3native.asi.float5catch-1109",
-      "iniBase": "game-copy/ts3native.ini.float5catch-1109",
-      "fixesBuild": "ts3fixes.package.float5catch-1109",
+      "note": "[pair float5catch-1109b 0.36.235: watchpoint VEH owns dropped-slot hits; own ts3native writes silent except 0x40A00000] [est 22 min] float-5 writer catch 9/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "asi": "game-copy/ts3native.asi.float5catch-1109b",
+      "iniBase": "game-copy/ts3native.ini.float5catch-1109b",
+      "fixesBuild": "ts3fixes.package.float5catch-1109b",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "run": {
@@ -1120,7 +1120,7 @@
         ]
       },
       "timeoutMin": 45,
-      "pinReason": "pair float5catch-1109 (docs/data/builds.json), bugfix/float5-write-catch 742a995b",
+      "pinReason": "pair float5catch-1109b (docs/data/builds.json), bugfix/dr-own-write-safe aa439327",
       "scriptErrorsMax": 0,
       "ini": {
         "UafCheck.Enabled": 1,
@@ -1136,9 +1136,9 @@
         "Float5Watch.DrWatch": 0
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.234 ": 1,
         "^uaf check on \\(": 1,
-        "^diag: mem #\\d+ save-start ev=travel-save ": 3
+        "^diag: mem #\\d+ save-start ev=travel-save ": 3,
+        "^ts3native 0\\.36\\.235 ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -1150,14 +1150,6 @@
         "^uaf: write after free: .*value 0x40A00000": 100000
       },
       "regexCases": {
-        "^ts3native 0\\.36\\.234 ": {
-          "match": [
-            "ts3native 0.36.234 2026-11-09 14:30:00"
-          ],
-          "noMatch": [
-            "ts3native 0.36.233 2026-11-09 13:00:00"
-          ]
-        },
         "^uaf check on \\(": {
           "match": [
             "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
@@ -1232,16 +1224,24 @@
             "OK   cas trim realm shape sites: 5 call sites",
             "FAILED to open x",
             "SKIP uaf check: EA heap Free not as expected"
+          ]
+        },
+        "^ts3native 0\\.36\\.235 ": {
+          "match": [
+            "ts3native 0.36.235 2026-11-09 15:00:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.234 2026-11-09 14:05:18"
           ]
         }
       }
     },
     {
       "id": "bp-float5-catch-10",
-      "note": "[est 22 min] float-5 writer catch 10/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
-      "asi": "game-copy/ts3native.asi.float5catch-1109",
-      "iniBase": "game-copy/ts3native.ini.float5catch-1109",
-      "fixesBuild": "ts3fixes.package.float5catch-1109",
+      "note": "[pair float5catch-1109b 0.36.235: watchpoint VEH owns dropped-slot hits; own ts3native writes silent except 0x40A00000] [est 22 min] float-5 writer catch 10/10 (Rodney 2026-11-09: short runs, repeat until it crashes; all features ON = release ini + detectors). Pair float5catch-1109 ts3native 0.36.234: [Float5Sticky] arms a DR write watch on the first float-5 address any detector reports (UafCheck write-after-free usually at world load #3-#5) and keeps it all session, so the next 5.0 write logs the writer eip + stack; [Float5Watch] sweep + rotating DR on new outfit/slot records; UafCheck with travel hold. DR budget: sticky only (Float5Watch DrWatch 0: catch-1 died of an unhandled single-step when our UafCheck fill hit a rotating DR), UafCheck DrArms 0, CasTrim WriteTrap 0. REPORT: every \"float5 sticky: write to ... value 0x40A00000\" line (writer eip/module/stack: THE answer), \"float5 watch: WRITER\", \"float5 window\", \"float5 portal\", uaf 0x40A00000 lines. 5 trips = 10 world loads (hits seen at loads #3-#9).",
+      "asi": "game-copy/ts3native.asi.float5catch-1109b",
+      "iniBase": "game-copy/ts3native.ini.float5catch-1109b",
+      "fixesBuild": "ts3fixes.package.float5catch-1109b",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "run": {
@@ -1257,7 +1257,7 @@
         ]
       },
       "timeoutMin": 45,
-      "pinReason": "pair float5catch-1109 (docs/data/builds.json), bugfix/float5-write-catch 742a995b",
+      "pinReason": "pair float5catch-1109b (docs/data/builds.json), bugfix/dr-own-write-safe aa439327",
       "scriptErrorsMax": 0,
       "ini": {
         "UafCheck.Enabled": 1,
@@ -1273,9 +1273,9 @@
         "Float5Watch.DrWatch": 0
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.234 ": 1,
         "^uaf check on \\(": 1,
-        "^diag: mem #\\d+ save-start ev=travel-save ": 3
+        "^diag: mem #\\d+ save-start ev=travel-save ": 3,
+        "^ts3native 0\\.36\\.235 ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -1287,14 +1287,6 @@
         "^uaf: write after free: .*value 0x40A00000": 100000
       },
       "regexCases": {
-        "^ts3native 0\\.36\\.234 ": {
-          "match": [
-            "ts3native 0.36.234 2026-11-09 14:30:00"
-          ],
-          "noMatch": [
-            "ts3native 0.36.233 2026-11-09 13:00:00"
-          ]
-        },
         "^uaf check on \\(": {
           "match": [
             "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
@@ -1369,6 +1361,14 @@
             "OK   cas trim realm shape sites: 5 call sites",
             "FAILED to open x",
             "SKIP uaf check: EA heap Free not as expected"
+          ]
+        },
+        "^ts3native 0\\.36\\.235 ": {
+          "match": [
+            "ts3native 0.36.235 2026-11-09 15:00:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.234 2026-11-09 14:05:18"
           ]
         }
       }
