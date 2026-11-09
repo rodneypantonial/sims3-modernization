@@ -4,6 +4,7 @@ using System.Reflection;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interfaces;
 
 namespace Ts3Fixes
 {
@@ -25,6 +26,9 @@ namespace Ts3Fixes
     //   to the description's current Sim, or null when it has none: the value EA leaves for occult townies that are not in
     //   the world (FixUpOccult runs only on instantiation; Vampire's dereferences the Sim, so EA never calls it without one).
     //   The active household is skipped.
+    // Household rule: household Sims, the selected Sim and Sims of unknown scope (HhScope) are skipped in the actor
+    // loop; the occult pass skips the active and played households and the selected Sim; with no active household
+    // nothing runs.
     // "Gone" is errortrapsims' rule (destroyed, or its description now names another Sim object). Counters: [2084] last
     // talking-to cleared, [2085] pushers cleared, [2086] reactors removed, [2087] occult owners reset.
     public static partial class Fixes
@@ -52,10 +56,14 @@ namespace Ts3Fixes
                         + ", " + (sSrCeleb != null && sSrWaiting != null ? "celebrity ok" : "celebrity fields differ, off")
                         + ", " + (sSrOccults != null ? "occults ok" : "occult list differs, off"));
                 }
+                // household rule (CLAUDE.md): no active household = unknown scope for every Sim, so the whole pass waits
+                Household act = Household.ActiveHousehold;
+                if (act == null) return;
+                IActor sel = PlumbBob.SelectedActor;
                 int[] c = PatchCounters();
                 foreach (Sim s in new List<Sim>(LotManager.Actors))
                 {
-                    if (s == null || s.HasBeenDestroyed) continue;
+                    if (s == null || s.HasBeenDestroyed || HhScope(s) || s == sel) continue;
                     Sims3.Gameplay.Socializing.SocialComponent sc = s.SocialComponent;
                     if (sc != null && sc.LastTalkingTo != null && EtSimGone(sc.LastTalkingTo)) { sc.LastTalkingTo = null; c[2084]++; }
                     SimRoutingComponent r = s.SimRoutingComponent;
@@ -72,10 +80,11 @@ namespace Ts3Fixes
                     }
                 }
                 if (sSrOccults == null) return;
-                Household act = Household.ActiveHousehold;
                 foreach (SimDescription sd in Household.EverySimDescription())
                 {
-                    if (sd == null || sd.OccultManager == null || (act != null && sd.Household == act)) continue;
+                    // player households (active or played before) skipped, and the selected Sim's description
+                    if (sd == null || sd.OccultManager == null || sd.Household == act || HouseholdPlayed(sd.Household)
+                        || (sel != null && sd.CreatedSim == sel)) continue;
                     List<Sims3.Gameplay.ActorSystems.OccultBaseClass> occ = sSrOccults.GetValue(sd.OccultManager) as List<Sims3.Gameplay.ActorSystems.OccultBaseClass>;
                     if (occ == null) continue;
                     foreach (Sims3.Gameplay.ActorSystems.OccultBaseClass o in occ)

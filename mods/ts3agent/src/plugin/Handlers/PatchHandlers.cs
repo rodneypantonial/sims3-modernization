@@ -227,7 +227,8 @@ namespace Ts3Agent
             if (c.Length > 2078) { r["errortraplookup_dropped"] = c[2078]; } // ErrorTrapSims.cs
             if (c.Length > 2079) { r["dreamnodedeadsim_removed"] = c[2079]; } // DeadSimHolders.cs
             if (c.Length > 2080) { r["overwatchdeadsim_removed"] = c[2080]; } // DeadSimHolders.cs
-            if (c.Length > 2086) { r["simrefsdeadsim_talkingto"] = c[2084]; r["simrefsdeadsim_pusher"] = c[2085]; r["simrefsdeadsim_reactors"] = c[2086]; } // SimRefsDeadSim.cs if (c.Length > 2087) r["simrefsdeadsim_occultowners"] = c[2087];
+            if (c.Length > 2086) { r["simrefsdeadsim_talkingto"] = c[2084]; r["simrefsdeadsim_pusher"] = c[2085]; r["simrefsdeadsim_reactors"] = c[2086]; } // SimRefsDeadSim.cs
+            if (c.Length > 2087) { r["simrefsdeadsim_occultowners"] = c[2087]; }
             if (c.Length > 2083) { r["outfitwaitsaved_destroyed"] = c[2083]; } // OutfitWaitSaved.cs
             if (c.Length > 2081) { r["errortrapctl_dropped"] = c[2081]; } // ErrorTrapSims.cs
             if (c.Length > 2007) { r["ageupswap_everyday"] = c[2006]; r["ageupswap_released"] = c[2007]; } // AgeUpSwap.cs, docs/503

@@ -7,6 +7,7 @@ using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.CelebritySystem;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.EventSystem;
+using Sims3.Gameplay.Interfaces;
 
 namespace Ts3Fixes
 {
@@ -41,10 +42,13 @@ namespace Ts3Fixes
                     AppliedLog().Add("celebritydeadsim: " + (sCelebUnreg != null ? "ok" : "CelebrityManager differs from the known build, off"));
                 }
                 if (sCelebUnreg == null) return;
+                // household rule (CLAUDE.md): never touch the active household's events; no active household = unknown scope, skip all
+                Household act = Household.ActiveHousehold;
+                if (act == null) return;
                 int[] c = PatchCounters();
                 foreach (Household h in new List<Household>(Household.sHouseholdList))
                 {
-                    if (h == null) continue;
+                    if (h == null || h == act) continue;
                     foreach (SimDescription d in h.AllSimDescriptions)
                     {
                         CelebrityManager m = d == null ? null : d.CelebrityManager;
@@ -149,10 +153,14 @@ namespace Ts3Fixes
             {
                 if (!ShortcutOn("ghostreactdeadsim") || LotManager.Actors == null) return;
                 if (!sGhostOk) { sGhostOk = true; AppliedLog().Add("ghostreactdeadsim: ok"); }
+                // household rule (CLAUDE.md): household ghosts, the selected Sim and unknown scope (HhScope) keep their lists
+                if (Household.ActiveHousehold == null) return;
+                IActor sel = PlumbBob.SelectedActor;
                 int[] c = PatchCounters();
                 foreach (Sim s in new List<Sim>(LotManager.Actors))
                 {
-                    List<Sim> l = s == null ? null : s.SimsReactedToGhost;
+                    if (HhScope(s) || s == sel) continue;
+                    List<Sim> l = s.SimsReactedToGhost;
                     if (l == null || l.Count == 0) continue;
                     c[2075] += l.RemoveAll(delegate (Sim x) { return x == null || EtSimGone(x); });
                 }

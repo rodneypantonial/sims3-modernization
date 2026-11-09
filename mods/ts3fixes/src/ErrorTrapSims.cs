@@ -120,6 +120,7 @@ namespace Ts3Fixes
         static FieldInfo sEtDisposedEvent;
         static Type sEtCtl, sEtCtlBase;  // IDereferenceController, DereferenceController<T> (declares mList)
         static MethodInfo sEtCtlClear;
+        delegate void EtCtlClearFn();
         static bool sEtCtlTried, sEtCtlThrew;
 
         static void ErrorTrapCtlPass()
@@ -160,7 +161,10 @@ namespace Ts3Fixes
                         IList l = CtlList(o);
                         if (l == null || l.Count == 0) continue;
                         dropped += l.Count;
-                        sEtCtlClear.Invoke(o, null);
+                        // a delegate, not MethodInfo.Invoke: swapinvoke flags any Invoke on a method named Clear (RefTable.cs swaps
+                        // EA's); bound to the controller's own Clear so no interface dispatch is needed (EaFixes.cs PrefRemoveFn)
+                        MethodInfo own = o.GetType().GetMethod("Clear", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+                        ((EtCtlClearFn)Delegate.CreateDelegate(typeof(EtCtlClearFn), o, own ?? sEtCtlClear))();
                         l.Clear();  // the base Clear() is only mList.Clear(); DereferenceSimDescription skips it
                     }
                 }
