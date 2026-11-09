@@ -1,12 +1,12 @@
 {
-  "note": "float5-uaf (2026-11-09, docs/539 §17, ledger §471): float-5 triage cycle 4 on pair float5uaf-1109 (ts3native 0.36.228). (c) delayed-free quarantine [UafCheck] + WriteTrap on the crashed memtravel x8 case: a write into a freed main-heap block names the stale object (size, offset, free stack), then a DR watch names the writer. Correctness only: run with --no-smoke. ~35 min. Run from the main checkout after float5-trap.json ends: node tools/harness/queue.ts tools/harness/queues/float5-uaf.json --no-smoke",
+  "note": "float5-uaf (2026-11-09, docs/539 §17, ledger §471): float-5 triage cycle 4 on pair float5uaf-1109b (ts3native 0.36.229: 0.36.228 + [UafCheck] free tags). (c) delayed-free quarantine [UafCheck] + WriteTrap on the crashed memtravel x8 case: a write into a freed main-heap block names the stale object (size, offset, free stack), then a DR watch names the writer. Correctness only: run with --no-smoke. ~35 min. Run from the main checkout after float5-trap.json ends: node tools/harness/queue.ts tools/harness/queues/float5-uaf.json --no-smoke",
   "stopQueueOnFail": false,
   "jobs": [
     {
       "id": "bp-float5-uaf",
-      "note": "[est 35 min] docs/539 §17: release ini (CasTrim Mode 3, Detect 1, CellGuard 1, MbGuard 0, OutfitStrGuard 0, RealmGuard 0) + WriteTrap 1 + UafCheck 1 (main-heap frees of 64-4096 bytes held in a 0xFEEEFEEE quarantine, 48 MB + 9 MB ring; DrArms 2). 8 trips; pass = no crash, the uaf hook and the write trap in, 8 travel saves, a \"uaf: save end\" line each save. Detector lines do not stop it. REPORT (not a pass rule): every \"uaf: write after free\" line (size, offset, value, free stack, ms since free), \"uaf: DRk write watch\" and \"watchpoint DRk hit\" lines (the writer eip), \"uaf: second free\" lines, the \"oldest freed N s ago\" window per save, the \"uaf check (...): ... S3SS Mimalloc ...\" lines, every \"cas trim: float5 WRITER\" / realm / float-5 detector line, and 0xFEEEFEEE in any crash (stale reader).",
-      "asi": "game-copy/ts3native.asi.float5uaf-1109",
-      "iniBase": "game-copy/ts3native.ini.float5uaf-1109",
+      "note": "[est 35 min] docs/539 §17: release ini (CasTrim Mode 3, Detect 1, CellGuard 1, MbGuard 0, OutfitStrGuard 0, RealmGuard 0) + WriteTrap 1 + UafCheck 1 (main-heap frees of 64-4096 bytes held in a 0xFEEEFEEE quarantine, 48 MB + 9 MB ring; DrArms 2). 8 trips; pass = no crash, the uaf hook and the write trap in, 8 travel saves, a \"uaf: save end\" line each save. Detector lines do not stop it. Decisive run (a), scratchpad float5-features.md §5a: REPORT (not a pass rule): every \"uaf: write after free\" line (size, offset, value, free stack, ms since free, \"freed under tag X (site ts3native+0x...)\": DestroyPark flush / Discourage replay / LostRemovalFix / GhostSweep / LotRemoveGuard flush / ThumbPose release / RouteAsync worker job / MonoThread worker / none), every \"float5 near our free: tag ...\" and \"float5 free lookup: no match\" line (the logForbid caps 100000 on those two are report-only counters), \"uaf: DRk write watch\" and \"watchpoint DRk hit\" lines (the writer eip), \"uaf: second free\" lines, the \"oldest freed N s ago\" window per save, the \"uaf check (...): ... S3SS Mimalloc ...\" lines, every \"cas trim: float5 WRITER\" / realm / float-5 detector line, and 0xFEEEFEEE in any crash (stale reader).",
+      "asi": "game-copy/ts3native.asi.float5uaf-1109b",
+      "iniBase": "game-copy/ts3native.ini.float5uaf-1109b",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "run": {
@@ -22,9 +22,9 @@
         ]
       },
       "timeoutMin": 60,
-      "pinReason": "pair float5uaf-1109 (builds.json): ts3native 0.36.228 from bugfix/float5-uaf-check (bugfix/float5-write-trap ebae4cd6 + docs/539 §17 [UafCheck], counters v183 uaf*), iniBase game-copy/ts3native.ini.float5uaf-1109 (the branch release ini, UafCheck 0); ts3fixes / ts3agent = master1109c copies",
+      "pinReason": "pair float5uaf-1109b (builds.json): ts3native 0.36.229 from bugfix/uaf-free-tags (master 13c648d6 = float5uaf-1109 0.36.228 + [UafCheck] free tags: tag + our call site per quarantined block, recently-freed ring, \"float5 near our free\" lookups on float-5 detector hits, P5c released ring 4096), iniBase game-copy/ts3native.ini.float5uaf-1109b (the branch release ini, UafCheck 0); ts3fixes / ts3agent = master1109c copies",
       "scriptErrorsMax": 0,
-      "fixesBuild": "ts3fixes.package.float5uaf-1109",
+      "fixesBuild": "ts3fixes.package.float5uaf-1109b",
       "ini": {
         "CasTrim.Mode": 3,
         "CasTrim.Detect": 1,
@@ -38,7 +38,7 @@
         "UafCheck.Enabled": 1
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.228 ": 1,
+        "^ts3native 0\\.36\\.229 ": 1,
         "^uaf check on \\(": 1,
         "^cas trim: write trap on ": 1,
         "^uaf: save end \\(save #\\d+, world load #\\d+\\): held \\d+ block": 8,
@@ -46,15 +46,17 @@
       },
       "logForbid": {
         "^FAIL\\b": 0,
-        "[\\\\/]Users[\\\\/][^<]": 0
+        "[\\\\/]Users[\\\\/][^<]": 0,
+        "^uaf: write after free: .*; freed under tag ": 100000,
+        "^float5 near our free: tag ": 100000
       },
       "regexCases": {
-        "^ts3native 0\\.36\\.228 ": {
+        "^ts3native 0\\.36\\.229 ": {
           "match": [
-            "ts3native 0.36.228 2026-11-09 10:07:23"
+            "ts3native 0.36.229 2026-11-09 11:07:23"
           ],
           "noMatch": [
-            "ts3native 0.36.227 2026-11-09 08:07:23"
+            "ts3native 0.36.228 2026-11-09 10:07:23"
           ]
         },
         "^uaf check on \\(": {
@@ -110,6 +112,26 @@
             "OK   cas trim realm shape sites: 5 call sites",
             "FAILED to open x",
             "SKIP uaf check: EA heap Free not as expected"
+          ]
+        },
+        "^uaf: write after free: .*; freed under tag ": {
+          "match": [
+            "uaf: write after free: block 0x2A1B3C40 size 0x60 (chunk 0x70), offset +0x2C value 0x40A00000 (float 5.0), 1 dword(s) changed; freed 41234 ms ago at save #2 world load #1 (now save #3, world load #2); free stack 005E7C11 005E6A0F 00D4B160 00C6D4A2; freed under tag DestroyPark flush (site ts3native+0x1A2B3C); found at save end, thread 39872",
+            "uaf: write after free: block 0x2A1B3C40 size 0x60 (chunk 0x70), offset +0x8 value 0x00001234, 1 dword(s) changed; freed 41234 ms ago at save #2 world load #1 (now save #3, world load #2); free stack 005E7C11 005E6A0F 00D4B160 00C6D4A2; freed under tag none (site ts3native+0x0); found at eviction, thread 39872"
+          ],
+          "noMatch": [
+            "uaf: write after free: block 0x2A1B3C40 size 0x60 (chunk 0x70), offset +0x2C value 0x40A00000 (float 5.0), 1 dword(s) changed; freed 41234 ms ago at save #2 world load #1 (now save #3, world load #2); free stack 005E7C11 005E6A0F 00D4B160 00C6D4A2; found at save end, thread 39872",
+            "uaf: second free of held block 0x2A1B3C40 size 0x60 absorbed (EA would free it twice); stack 005E7C11 005E6A0F 00D4B160 00C6D4A2, thread 39872"
+          ]
+        },
+        "^float5 near our free: tag ": {
+          "match": [
+            "float5 near our free: tag DestroyPark flush (site ts3native+0x1A2B3C): outfit cell 0x5E6F17AC is +0x1C into quarantined block 0x5E6F1790 size 0x60, freed 812 ms ago at save #2 world load #1; free stack 005E7C11 005E6A0F 00D4B160 00C6D4A2",
+            "float5 near our free: tag DestroyPark flush (P5c released ring): realm shape node 0x1F2E3D40 +0x40 into 1F2E3D00 released by our flush 12 releases ago, 812.4 ms ago, count 1 before, id 0000000100000ABC, key 00FE1234"
+          ],
+          "noMatch": [
+            "float5 free lookup: no match for outfit cell 0x5E6F17AC (quarantine 262144 blocks, recently-freed ring 8192, P5c released ring 4096)",
+            "cas trim: float5 WRITER DR0: cell 0x202682BC ([outfit+0xBC] entry 87 of 121, outfit 0x20267E60, armed at save #0) value now 0x40A00000 (float 5.0)"
           ]
         }
       }
