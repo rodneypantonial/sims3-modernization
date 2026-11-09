@@ -446,15 +446,14 @@
         "SlotGuard.Guard": 1
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.229 ": 1,
         "^cas trim: write trap on ": 1,
         "^diag: mem #\\d+ save-start ev=travel-save ": 8,
         "^cas trim: on \\(docs/191 step 2\\), mode 0 ": 1,
         "^cas trim: inventory check on ": 1,
         "^cas trim: outfit release check on .*CellGuard 1 ": 1,
         "^cas trim: realm shape check on ": 1,
-        "^ts3native 0.36.230 ": 1,
-        "^uaf check on (": 1
+        "^ts3native 0\\.36\\.230 ": 1,
+        "^uaf check on \\(": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -465,14 +464,6 @@
         "^crash forensics: cas trim ": 100000
       },
       "regexCases": {
-        "^ts3native 0\\.36\\.229 ": {
-          "match": [
-            "ts3native 0.36.229 2026-11-09 11:07:23"
-          ],
-          "noMatch": [
-            "ts3native 0.36.228 2026-11-09 10:07:23"
-          ]
-        },
         "^cas trim: write trap on ": {
           "match": [
             "cas trim: write trap on (docs/539 §16, test only): after each save up to 4 [outfit+0xBC] cells of vtable 00FE4A10 outfits (entry 87 of 121 / 91, 3 of 81 first) get a DR write watch on every thread (again every 30 s for new threads); each write logged (first 200, float5 WRITER first 100)"
@@ -583,7 +574,7 @@
             "crash forensics: light (docs/67 §18): ring 4096 P5 heap events + g_rpUse holds, heap check on, our-events ring 8192 events, fault dump; no guards (Enabled=1 for those)"
           ]
         },
-        "^ts3native 0.36.230 ": {
+        "^ts3native 0\\.36\\.230 ": {
           "match": [
             "ts3native 0.36.230 2026-11-09 11:15:38"
           ],
@@ -591,9 +582,9 @@
             "ts3native 0.36.229 2026-11-09 11:07:23"
           ]
         },
-        "^uaf check on (": {
+        "^uaf check on \\(": {
           "match": [
-            "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes held filled with 0xFEEEFEEE"
+            "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
           ],
           "noMatch": [
             "uaf check off (no hook) (TEST-RUN TOOL, docs/539 §17): main heap"
@@ -665,15 +656,14 @@
         "SlotGuard.Guard": 1
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.229 ": 1,
         "^cas trim: write trap on ": 1,
         "^diag: mem #\\d+ save-start ev=travel-save ": 8,
         "^cas trim: on \\(docs/191 step 2\\), mode 0 ": 1,
         "^cas trim: inventory check on ": 1,
         "^cas trim: outfit release check on .*CellGuard 1 ": 1,
         "^cas trim: realm shape check on ": 1,
-        "^ts3native 0.36.230 ": 1,
-        "^uaf check on (": 1
+        "^ts3native 0\\.36\\.230 ": 1,
+        "^uaf check on \\(": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -684,14 +674,6 @@
         "^crash forensics: cas trim ": 100000
       },
       "regexCases": {
-        "^ts3native 0\\.36\\.229 ": {
-          "match": [
-            "ts3native 0.36.229 2026-11-09 11:07:23"
-          ],
-          "noMatch": [
-            "ts3native 0.36.228 2026-11-09 10:07:23"
-          ]
-        },
         "^cas trim: write trap on ": {
           "match": [
             "cas trim: write trap on (docs/539 §16, test only): after each save up to 4 [outfit+0xBC] cells of vtable 00FE4A10 outfits (entry 87 of 121 / 91, 3 of 81 first) get a DR write watch on every thread (again every 30 s for new threads); each write logged (first 200, float5 WRITER first 100)"
@@ -802,7 +784,7 @@
             "crash forensics: light (docs/67 §18): ring 4096 P5 heap events + g_rpUse holds, heap check on, our-events ring 8192 events, fault dump; no guards (Enabled=1 for those)"
           ]
         },
-        "^ts3native 0.36.230 ": {
+        "^ts3native 0\\.36\\.230 ": {
           "match": [
             "ts3native 0.36.230 2026-11-09 11:15:38"
           ],
@@ -810,9 +792,9 @@
             "ts3native 0.36.229 2026-11-09 11:07:23"
           ]
         },
-        "^uaf check on (": {
+        "^uaf check on \\(": {
           "match": [
-            "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes held filled with 0xFEEEFEEE"
+            "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
           ],
           "noMatch": [
             "uaf check off (no hook) (TEST-RUN TOOL, docs/539 §17): main heap"
