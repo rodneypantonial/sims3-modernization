@@ -541,9 +541,9 @@
     },
     {
       "id": "bp-float5-r3-all-off-2",
-      "note": "[est 35 min] float-5 round 3 (ok bisect 11-09), all-off run 2 of 2: closest to vanilla we can drive. OFF: every ts3native feature section (the 47 of float5-trap bp-float5-features-off: RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback, GC, ThreadStack, SaveWrite, Decompress, Alloc, WaterJps, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, ArenaGuard, LotRemoveGuard, MonoThread, LotStream, Verify, LotSinCos, IdCache, OptsInit, UnseenAnim, UnseenRootMotion, UnseenTable, MonoJit, AutShadow, EaCrashFixes, ProbeSnap); every other section is already off in the release ini. Kept: the detectors, Compat ApexStandDown, CrashForensics light defaults, JobQueue Workers=1 (game default); ts3fixes / ts3agent float5slot-1109 (script side, needed by the harness, not off). Detectors on (pair float5slot-1109, ts3native 0.36.230): CasTrim Mode 0 Detect 1 CellGuard 1 WriteTrap 1, UafCheck 1 + ObjectMaxSize 16384, SlotGuard Enabled 1 Guard 1, MemDiag 1, UserDiag 1. Baseline-BP, France x8, mem marks. READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, slot guard: float5 slot bad, crash forensics: cas trim; caps 100000 = report-only) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00, EA Free via 0x727E5C) = a HIT: the sections this arm turns off are cleared. all-off crashing / hitting = not our native features (EA bug, ts3fixes / ts3agent, or the harness); all-off clean x2 while route-off hits = an interaction across the halves (writer needs sections from both). Also report every uaf: write after free / float5 near our free / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm). EaCrashFixes off in all-off: an EA crash those fix (GeomBoneIndex, ThumbPose ...) can end the job; read the fault before calling it float-5.",
-      "asi": "game-copy/ts3native.asi.float5slot-1109",
-      "iniBase": "game-copy/ts3native.ini.float5slot-1109",
+      "note": "[pair float5free-1109 0.36.231: + [Float5Free] Enabled 1 Guard 1 (EA Free + SACS Walker deque check, docs/539 §19); float5 free/deque lines report-only, the guard skips the bad free so the run continues] [est 35 min] float-5 round 3 (ok bisect 11-09), all-off run 2 of 2: closest to vanilla we can drive. OFF: every ts3native feature section (the 47 of float5-trap bp-float5-features-off: RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback, GC, ThreadStack, SaveWrite, Decompress, Alloc, WaterJps, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, ArenaGuard, LotRemoveGuard, MonoThread, LotStream, Verify, LotSinCos, IdCache, OptsInit, UnseenAnim, UnseenRootMotion, UnseenTable, MonoJit, AutShadow, EaCrashFixes, ProbeSnap); every other section is already off in the release ini. Kept: the detectors, Compat ApexStandDown, CrashForensics light defaults, JobQueue Workers=1 (game default); ts3fixes / ts3agent float5slot-1109 (script side, needed by the harness, not off). Detectors on (pair float5slot-1109, ts3native 0.36.230): CasTrim Mode 0 Detect 1 CellGuard 1 WriteTrap 1, UafCheck 1 + ObjectMaxSize 16384, SlotGuard Enabled 1 Guard 1, MemDiag 1, UserDiag 1. Baseline-BP, France x8, mem marks. READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, slot guard: float5 slot bad, crash forensics: cas trim; caps 100000 = report-only) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00, EA Free via 0x727E5C) = a HIT: the sections this arm turns off are cleared. all-off crashing / hitting = not our native features (EA bug, ts3fixes / ts3agent, or the harness); all-off clean x2 while route-off hits = an interaction across the halves (writer needs sections from both). Also report every uaf: write after free / float5 near our free / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm). EaCrashFixes off in all-off: an EA crash those fix (GeomBoneIndex, ThumbPose ...) can end the job; read the fault before calling it float-5.",
+      "asi": "game-copy/ts3native.asi.float5free-1109",
+      "iniBase": "game-copy/ts3native.ini.float5free-1109",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "run": {
@@ -559,9 +559,9 @@
         ]
       },
       "timeoutMin": 60,
-      "pinReason": "pair float5slot-1109 (docs/data/builds.json), bugfix/float5-slot-guard 40fc3aef",
+      "pinReason": "pair float5free-1109 (docs/data/builds.json), bugfix/float5-free-detector 1e3e2143",
       "scriptErrorsMax": 0,
-      "fixesBuild": "ts3fixes.package.float5slot-1109",
+      "fixesBuild": "ts3fixes.package.float5free-1109",
       "ini": {
         "GC.Enabled": 0,
         "ThreadStack.Enabled": 0,
@@ -652,7 +652,9 @@
         "UafCheck.Enabled": 1,
         "UafCheck.ObjectMaxSize": 16384,
         "SlotGuard.Enabled": 1,
-        "SlotGuard.Guard": 1
+        "SlotGuard.Guard": 1,
+        "Float5Free.Enabled": 1,
+        "Float5Free.Guard": 1
       },
       "logRequire": {
         "^cas trim: write trap on ": 1,
@@ -661,9 +663,9 @@
         "^cas trim: inventory check on ": 1,
         "^cas trim: outfit release check on .*CellGuard 1 ": 1,
         "^cas trim: realm shape check on ": 1,
-        "^ts3native 0\\.36\\.230 ": 1,
         "^uaf check on \\(": 1,
-        "^slot guard on \\(CRASH-TRIAGE": 1
+        "^slot guard on \\(CRASH-TRIAGE": 1,
+        "^ts3native 0\\.36\\.231 ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -673,7 +675,8 @@
         "^cas trim: (float-5 cell|outfit cell bad|cell guard skipped|inventory bad slot|outfit string bad|modelbuilder cell bad|realm shape bad)": 100000,
         "^crash forensics: cas trim ": 100000,
         "^slot guard: float5 slot bad: ": 100000,
-        "^uaf: second free ": 100000
+        "^uaf: second free ": 100000,
+        "^float5 (free|deque): ": 100000
       },
       "regexCases": {
         "^cas trim: write trap on ": {
@@ -786,14 +789,6 @@
             "crash forensics: light (docs/67 §18): ring 4096 P5 heap events + g_rpUse holds, heap check on, our-events ring 8192 events, fault dump; no guards (Enabled=1 for those)"
           ]
         },
-        "^ts3native 0\\.36\\.230 ": {
-          "match": [
-            "ts3native 0.36.230 2026-11-09 11:15:38"
-          ],
-          "noMatch": [
-            "ts3native 0.36.229 2026-11-09 11:07:23"
-          ]
-        },
         "^uaf check on \\(": {
           "match": [
             "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
@@ -825,14 +820,31 @@
           "noMatch": [
             "uaf: write after free: block 0x2A1B3C40 size 0x60 (chunk 0x70), offset +0x8 value 0x00001234, 1 dword(s) changed; freed under tag none (site ts3native+0x0); found at eviction, thread 39872"
           ]
+        },
+        "^ts3native 0\\.36\\.231 ": {
+          "match": [
+            "ts3native 0.36.231 2026-11-09 11:50:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.230 2026-11-09 11:15:38"
+          ]
+        },
+        "^float5 (free|deque): ": {
+          "match": [
+            "float5 free: ptr 0x40A00000 (0x40A00000 range (float 5.0)) caller 0x00727E5C heap 0x011CB864 (main)",
+            "float5 deque: deque 0x3B2D7EEC (SACS Walker 0x3B2D7EC0 mRequestQueue) caller 0x00800C99: x"
+          ],
+          "noMatch": [
+            "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap"
+          ]
         }
       }
     },
     {
       "id": "bp-float5-r3-route-off-2",
-      "note": "[est 35 min] float-5 round 3 (ok bisect 11-09), route-off run 2 of 2. OFF: the 20 sections both split arms kept on (RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback); everything else on (release ini: the 27 split sections GC, ThreadStack, SaveWrite, Decompress, Alloc, WaterJps, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, ArenaGuard, LotRemoveGuard, MonoThread, LotStream, Verify, LotSinCos, IdCache, OptsInit, UnseenAnim, UnseenRootMotion, UnseenTable, MonoJit, AutShadow, EaCrashFixes, ProbeSnap). Detectors on (pair float5slot-1109, ts3native 0.36.230): CasTrim Mode 0 Detect 1 CellGuard 1 WriteTrap 1, UafCheck 1 + ObjectMaxSize 16384, SlotGuard Enabled 1 Guard 1, MemDiag 1, UserDiag 1. Baseline-BP, France x8, mem marks. READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, slot guard: float5 slot bad, crash forensics: cas trim; caps 100000 = report-only) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00, EA Free via 0x727E5C) = a HIT: the sections this arm turns off are cleared. all-off crashing / hitting = not our native features (EA bug, ts3fixes / ts3agent, or the harness); all-off clean x2 while route-off hits = an interaction across the halves (writer needs sections from both). Also report every uaf: write after free / float5 near our free / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm). EaCrashFixes off in all-off: an EA crash those fix (GeomBoneIndex, ThumbPose ...) can end the job; read the fault before calling it float-5.",
-      "asi": "game-copy/ts3native.asi.float5slot-1109",
-      "iniBase": "game-copy/ts3native.ini.float5slot-1109",
+      "note": "[pair float5free-1109 0.36.231: + [Float5Free] Enabled 1 Guard 1 (EA Free + SACS Walker deque check, docs/539 §19); float5 free/deque lines report-only, the guard skips the bad free so the run continues] [est 35 min] float-5 round 3 (ok bisect 11-09), route-off run 2 of 2. OFF: the 20 sections both split arms kept on (RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback); everything else on (release ini: the 27 split sections GC, ThreadStack, SaveWrite, Decompress, Alloc, WaterJps, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, ArenaGuard, LotRemoveGuard, MonoThread, LotStream, Verify, LotSinCos, IdCache, OptsInit, UnseenAnim, UnseenRootMotion, UnseenTable, MonoJit, AutShadow, EaCrashFixes, ProbeSnap). Detectors on (pair float5slot-1109, ts3native 0.36.230): CasTrim Mode 0 Detect 1 CellGuard 1 WriteTrap 1, UafCheck 1 + ObjectMaxSize 16384, SlotGuard Enabled 1 Guard 1, MemDiag 1, UserDiag 1. Baseline-BP, France x8, mem marks. READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, slot guard: float5 slot bad, crash forensics: cas trim; caps 100000 = report-only) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00, EA Free via 0x727E5C) = a HIT: the sections this arm turns off are cleared. all-off crashing / hitting = not our native features (EA bug, ts3fixes / ts3agent, or the harness); all-off clean x2 while route-off hits = an interaction across the halves (writer needs sections from both). Also report every uaf: write after free / float5 near our free / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm). EaCrashFixes off in all-off: an EA crash those fix (GeomBoneIndex, ThumbPose ...) can end the job; read the fault before calling it float-5.",
+      "asi": "game-copy/ts3native.asi.float5free-1109",
+      "iniBase": "game-copy/ts3native.ini.float5free-1109",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "run": {
@@ -848,9 +860,9 @@
         ]
       },
       "timeoutMin": 60,
-      "pinReason": "pair float5slot-1109 (docs/data/builds.json), bugfix/float5-slot-guard 40fc3aef",
+      "pinReason": "pair float5free-1109 (docs/data/builds.json), bugfix/float5-free-detector 1e3e2143",
       "scriptErrorsMax": 0,
-      "fixesBuild": "ts3fixes.package.float5slot-1109",
+      "fixesBuild": "ts3fixes.package.float5free-1109",
       "ini": {
         "CasTrim.Mode": 0,
         "CasTrim.Detect": 1,
@@ -899,7 +911,9 @@
         "Gate0RO.Mode": 0,
         "LocoWindow.Mode": 0,
         "RouteSnap.Enabled": 0,
-        "UnseenFallback.Enabled": 0
+        "UnseenFallback.Enabled": 0,
+        "Float5Free.Enabled": 1,
+        "Float5Free.Guard": 1
       },
       "logRequire": {
         "^cas trim: write trap on ": 1,
@@ -908,9 +922,9 @@
         "^cas trim: inventory check on ": 1,
         "^cas trim: outfit release check on .*CellGuard 1 ": 1,
         "^cas trim: realm shape check on ": 1,
-        "^ts3native 0\\.36\\.230 ": 1,
         "^uaf check on \\(": 1,
-        "^slot guard on \\(CRASH-TRIAGE": 1
+        "^slot guard on \\(CRASH-TRIAGE": 1,
+        "^ts3native 0\\.36\\.231 ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -920,7 +934,8 @@
         "^cas trim: (float-5 cell|outfit cell bad|cell guard skipped|inventory bad slot|outfit string bad|modelbuilder cell bad|realm shape bad)": 100000,
         "^crash forensics: cas trim ": 100000,
         "^slot guard: float5 slot bad: ": 100000,
-        "^uaf: second free ": 100000
+        "^uaf: second free ": 100000,
+        "^float5 (free|deque): ": 100000
       },
       "regexCases": {
         "^cas trim: write trap on ": {
@@ -1033,14 +1048,6 @@
             "crash forensics: light (docs/67 §18): ring 4096 P5 heap events + g_rpUse holds, heap check on, our-events ring 8192 events, fault dump; no guards (Enabled=1 for those)"
           ]
         },
-        "^ts3native 0\\.36\\.230 ": {
-          "match": [
-            "ts3native 0.36.230 2026-11-09 11:15:38"
-          ],
-          "noMatch": [
-            "ts3native 0.36.229 2026-11-09 11:07:23"
-          ]
-        },
         "^uaf check on \\(": {
           "match": [
             "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes"
@@ -1071,6 +1078,23 @@
           ],
           "noMatch": [
             "uaf: write after free: block 0x2A1B3C40 size 0x60 (chunk 0x70), offset +0x8 value 0x00001234, 1 dword(s) changed; freed under tag none (site ts3native+0x0); found at eviction, thread 39872"
+          ]
+        },
+        "^ts3native 0\\.36\\.231 ": {
+          "match": [
+            "ts3native 0.36.231 2026-11-09 11:50:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.230 2026-11-09 11:15:38"
+          ]
+        },
+        "^float5 (free|deque): ": {
+          "match": [
+            "float5 free: ptr 0x40A00000 (0x40A00000 range (float 5.0)) caller 0x00727E5C heap 0x011CB864 (main)",
+            "float5 deque: deque 0x3B2D7EEC (SACS Walker 0x3B2D7EC0 mRequestQueue) caller 0x00800C99: x"
+          ],
+          "noMatch": [
+            "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap"
           ]
         }
       }
