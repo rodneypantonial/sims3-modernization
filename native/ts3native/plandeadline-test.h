@@ -620,10 +620,24 @@ static void TestPlanDeadline() {
         f.kdScope = a.kdScope = 2, p.kdScope = 2;
         assert(KdJobBegin(&f) == 200000 && KdJobBegin(&a) == 200000 && KdJobBegin(&p) == 180000);
         f.kdScope = a.kdScope = p.kdScope = 0;
-        {
+        {   // KdExempt: no scope answer yet (session start, older ts3fixes) = unknown = household: exempt; a ts3fixes MARK still cuts
             const LONG n0 = ts3native_counters.kdScopeN;
-            ts3native_counters.kdScopeN = 0;  // old package: no answer ever, every cut as v0.2.8
-            assert(KdJobBegin(&f) == 200000 && !t_kdExemptUs && !KdSyncCeilUs(0x1234));
+            AsyncJob h = {}, u = {};
+            h.kdScope = 1, u.uf = 1;
+            ts3native_counters.kdScopeN = 0;
+            assert(KdExempt(&f) && KdJobBegin(&f) == 0 && t_kdExemptUs == 200000 && !KdSyncCeilUs(0x1234));
+            assert(KdExempt(&h) && !KdExempt(&u));
+            h.kdScope = 2;
+            assert(!KdExempt(&h));
+            k.kdExMode = 0;  // KdExemptSeen=0: the old-behaviour arm, nothing exempt with or without answers
+            assert(!KdExempt(&f) && KdJobBegin(&f) == 200000 && !t_kdExemptUs);
+            ts3native_counters.kdScopeN = n0 ? n0 : 1;
+            h.kdScope = 1;
+            assert(!KdExempt(&f) && !KdExempt(&h));
+            k.kdExMode = 1;
+            assert(KdExempt(&f) && KdExempt(&h) && !KdExempt(&u));  // answers: unknown and household exempt
+            h.kdScope = 2;
+            assert(!KdExempt(&h));  // known unseen: cut
             ts3native_counters.kdScopeN = n0;
         }
         // KindDeadlines off: FbJobCapMs and the probe's PlanDeadlineMs keep to the same rule; an own job stays as it was

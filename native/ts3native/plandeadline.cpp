@@ -100,7 +100,9 @@ static __declspec(thread) bool t_kdUncut;  // this job runs uncut because of its
 static __declspec(thread) LONG t_kdExemptUs;  // this job is exempt: the deadline it would have had
 static __declspec(thread) LONG t_kdJobScope;  // worker: the running job's scope, 2 = unseen
 static bool KdExempt(const AsyncJob* j) {
-    return ts3native_counters.kdExMode == 1 && ts3native_counters.kdScopeN && !j->uf && j->kdScope != 2;  // docs/249: cut only a route known unseen; no answer ever = old package: as v0.2.8
+    // docs/249: cut only a route known unseen or MARKed unseen by ts3fixes (uf, its own channel). No scope answer yet (session
+    // start, older ts3fixes package) = unknown = household: exempt (rc1110b; before, every route was cut as in v0.2.8)
+    return ts3native_counters.kdExMode == 1 && !j->uf && j->kdScope != 2;
 }
 static LONG KdCeilUs(LONG scope) { return scope == 3 ? ts3native_counters.kdNpcCeilUs : ts3native_counters.kdCeilUs; }
 static DWORD g_kdScopeH;
@@ -262,7 +264,7 @@ static LONG KdJobBegin(const AsyncJob* j) {
     if (InterlockedExchange(&lastExMode, k.kdExMode) != k.kdExMode) Log("route async: KdExemptSeen switch now %ld (cuts so far unknown %ld seen %ld unseen %ld, exempt %ld)", k.kdExMode, k.kdCutUnk, k.kdCutSeen, k.kdCutUnseen, k.kdExempt);
     static LONG lastCamMode = -1;  // the same for KdCutCamRecheck
     if (InterlockedExchange(&lastCamMode, k.kdCamMode) != k.kdCamMode) Log("route async: KdCutCamRecheck switch now %ld (checks %ld held %ld stale %ld would hold %ld)", k.kdCamMode, k.kdCamChecks, k.kdCamHeld, k.kdCamStale, k.kdCamWould);
-    if (ts3native_counters.kdExMode == 1 && !ts3native_counters.kdScopeN && !InterlockedExchange(&noScope, 1)) Log("route seen exempt: no scope answer from ts3fixes (old package?), every route cut as in v0.2.8");
+    if (ts3native_counters.kdExMode == 1 && !ts3native_counters.kdScopeN && !InterlockedExchange(&noScope, 1)) Log("route seen exempt: no scope answer from ts3fixes yet (session start or old package), unmarked routes exempt as household");
     if (k.kdMode != 1 || !k.kdReady) {  // docs/249: FbJobCapMs and the probe's PlanDeadlineMs (KindDeadlines off): the same rule
         const LONG old = j->fb && k.fbjcMode == 1 ? k.fbjcCapUs : j->probe && !j->fb ? k.pdUs : 0;
         if (!old || !KdExempt(j)) return -1;
