@@ -459,6 +459,7 @@ static void CtSlotText(DWORD v, char* out, size_t cap) {
 // Paths: 0 the save inventory (CtInvHook), 1 / 2 the release call sites (CtRelHook).
 static LONG g_ctInvSave, g_ctInvCalls, g_ctInvRecs, g_ctInvSlots, g_ctInvBadSave, g_ctInvBad, g_ctInvLogs, g_ctInvGone;
 static const DWORD CT_F5 = 0x40A00000;  // float 5.0: the value in all three crashes (docs/539 §13.3)
+static bool g_rlGuard;  // [CasTrim] RealmGuard (docs/539 §16.6)
 static const char* const kCtPath[3] = {"save inventory 0x5EFE11", "outfit clear 0x5E6E60", "outfit destructor 0x5E7633"};
 struct CtVtN { volatile LONG vt, n; };
 static const int CT_VTN = 24;
@@ -577,11 +578,145 @@ static void CtCellCheck(int path, const u8* node, const u8* outfit, DWORD* b, DW
         CtCellBad(path, node, outfit, b, n, i, 0, "fault reading the cells");
     }
 }
+// docs/539 §16 [CasTrim] WriteTrap=1 (test only, default 0, needs Detect): name the code that stores 0x40A00000 into an
+// [outfit+0xBC] cell. Each save's inventory pass notes cells of outfits with vtable 0xFE4A10 (the class of every float-5 cell
+// hit): entry 87 of 121 / 91 and entry 3 of 81 first, then entry 87 / 3 of other sizes. After the save, up to 4 of them get a
+// hardware write watch (watchpt.cpp WpTrapSet: DR0-DR3, len 4, write only, every thread; rotated by save number so coverage
+// grows). Each write is logged from the vectored handler (eip, value, EA function, thread, ebp chain, stack scan): the first
+// 200 a session, "float5 WRITER" when the value is 0x40A00000 (first 100). An outfit clear / destroy (CtRelHook) disarms its
+// cell first; a cell whose outfit or [outfit+0xBC] moved counts as stale. Threads started later get the registers at the next
+// save or within 30 s (CtTrapRefresh). Our own detectors only read the cells.
+static const DWORD CT_TRAP_VT = 0x00FE4A10;
+static const int CT_TRAP_CAND = 256;
+struct CtTrapC { DWORD outfit, cell; LONG e, n; };
+struct CtTrap { DWORD outfit, cell; LONG e, n, save; volatile LONG writes, gone; };
+static CtTrapC g_ctTrapC[2][CT_TRAP_CAND];  // [0] the hit shapes, [1] other entries 87 / 3 of the class (the save's thread)
+static LONG g_ctTrapNC[2];
+static CtTrap g_ctTrap[4];  // by DR slot
+static bool g_ctTrapOn;
+static DWORD g_ctTrapSimTid;  // the save's thread (SimService_Save runs on the sim thread)
+static volatile LONG g_ctTrapLogs, g_ctTrapF5Logs;
+static CtVtN g_ctTrapEip[CT_VTN];  // writer eips and counts (session)
+static void CtTrapNote(const u8* outfit, const DWORD* b, const DWORD* e) {  // CtOutfitCells, the save path
+    const LONG n = (LONG)(e - b);
+    if (!b || e < b || n <= 3 || n > 4096) return;
+    DWORD vt = 0;
+    __try { vt = *(const DWORD*)outfit; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    if (vt != CT_TRAP_VT) return;
+    for (const LONG i : {87L, 3L}) {
+        if (i >= n) continue;
+        const int p = (i == 87 ? n == 121 || n == 91 : n == 81) ? 0 : 1;
+        if (g_ctTrapNC[p] < CT_TRAP_CAND) g_ctTrapC[p][g_ctTrapNC[p]++] = {(DWORD)(uintptr_t)outfit, (DWORD)(uintptr_t)(b + i), i, n};
+    }
+}
+// shortcut: the EA function is guessed as the first 16-aligned address after MSVC's 0xCC padding (no symbols); check in Ghidra
+static DWORD CtFnStart(DWORD eip) {
+    if (!g_rhTxHi || eip < g_rhTxLo || eip >= g_rhTxHi) return 0;
+    for (DWORD p = eip & ~15u; p > g_rhTxLo && eip - p < 0x10000; p -= 16)
+        if (*(const u8*)(uintptr_t)(p - 1) == 0xCC && *(const u8*)(uintptr_t)p != 0xCC) return p;
+    return 0;
+}
+static int CtEbpChain(DWORD ebp, DWORD esp, DWORD* out, int max) {  // [ebp+4] up the frame-pointer chain while it climbs the stack
+    int k = 0;
+    while (k < max && ebp >= esp && ebp - esp < 0x100000 && !(ebp & 3) && Readable((const void*)(uintptr_t)ebp, 8)) {
+        const DWORD* f = (const DWORD*)(uintptr_t)ebp;
+        out[k++] = f[1];
+        if (f[0] <= ebp) break;
+        ebp = f[0];
+    }
+    return k;
+}
+static void CtFrames(const DWORD* f, int n, char* out, size_t cap) {
+    out[0] = 0;
+    for (int i = 0, w = 0; i < n && w < (int)cap - 40; i++) {
+        char a[48];
+        CrFrame(f[i], a, sizeof(a));
+        w += sprintf_s(out + w, cap - w, " %s", a);
+    }
+}
+static void CtTrapHit(int s, const CONTEXT* c) {  // watchpt.cpp WpVeh on the writing thread, after the write (eip = the next instruction)
+    Ts3nCounters& z = ts3native_counters;
+    CtTrap& t = g_ctTrap[s];
+    DWORD v = 0, ovt = 0, ob = 0;
+    const bool vOk = Readable((const void*)(uintptr_t)t.cell, 4);
+    if (vOk) v = *(const DWORD*)(uintptr_t)t.cell;
+    if (Readable((const void*)(uintptr_t)t.outfit, 0xC0)) ovt = *(const DWORD*)(uintptr_t)t.outfit, ob = *(const DWORD*)(uintptr_t)(t.outfit + 0xBC);
+    const bool live = !t.gone && ovt == CT_TRAP_VT && ob + 4 * (DWORD)t.e == t.cell, f5 = v == CT_F5;
+    InterlockedIncrement(&z.trHits);
+    const LONG wn = InterlockedIncrement(&t.writes);
+    CtVtCount(g_ctTrapEip, c->Eip);
+    if (f5 && live) InterlockedIncrement(&z.trF5);
+    if (!live && InterlockedExchange(&t.gone, 1) == 0) InterlockedIncrement(&z.trGone);
+    if (f5 ? InterlockedIncrement(&g_ctTrapF5Logs) > 100 : InterlockedIncrement(&g_ctTrapLogs) > 200) return;
+    DWORD eb[8] = {}, rs[10] = {};
+    const int ne = CtEbpChain(c->Ebp, c->Esp, eb, 8), nr = CrStack(c->Esp, rs, 10);
+    char at[48], fn[48] = "", chain[8 * 44 + 8], scan[10 * 44 + 8];
+    CrFrame(c->Eip, at, sizeof(at)), CtFrames(eb, ne, chain, sizeof(chain)), CtFrames(rs, nr, scan, sizeof(scan));
+    if (const DWORD f = CtFnStart(c->Eip)) sprintf_s(fn, ", EA function ~0x%08lX +0x%lX", f, c->Eip - f);
+    const DWORD tid = GetCurrentThreadId();
+    Log("cas trim: %s DR%d: cell 0x%08lX ([outfit+0xBC] entry %ld of %ld, outfit 0x%08lX, armed at save #%ld%s) value now %s0x%08lX%s by eip 0x%08lX (%s%s), "
+        "thread %lu (%s), write %ld of this watch, save #%ld; eax %08lX ecx %08lX edx %08lX ebx %08lX esi %08lX edi %08lX ebp %08lX esp %08lX; ebp chain (%d):%s; "
+        "stack scan (%d):%s",
+        f5 ? (live ? "float5 WRITER" : "float5 write on a stale watch") : "write trap hit", s, t.cell, t.e, t.n, t.outfit, t.save,
+        live ? "" : ", stale: outfit cleared or its cells moved", vOk ? "" : "(unreadable) ", v, f5 ? " (float 5.0)" : "", c->Eip, at, fn, tid,
+        tid == g_ctTrapSimTid ? "sim, the save's thread" : tid == g_mainTid ? "main" : "other", wn, g_ctInvSave, c->Eax, c->Ecx, c->Edx, c->Ebx, c->Esi,
+        c->Edi, c->Ebp, c->Esp, ne, chain, nr, scan);
+}
+static void CtTrapDrop(const u8* outfit, int path) {  // CtRelHook, before EA's release and our CellGuard write
+    for (int s = 0; s < 4; s++) {
+        CtTrap& t = g_ctTrap[s];
+        if (t.outfit != (DWORD)(uintptr_t)outfit || !g_wp[s].trap || g_wp[s].addr != t.cell) continue;
+        WpDisarm(s);
+        if (InterlockedExchange(&t.gone, 1) == 0) InterlockedIncrement(&ts3native_counters.trGone);
+        Log("cas trim: write trap DR%d disarmed at %s: outfit 0x%08lX entry %ld of %ld (cell 0x%08lX, armed at save #%ld), %ld write(s) seen", s, kCtPath[path],
+            t.outfit, t.e, t.n, t.cell, t.save, t.writes);
+    }
+}
+static void CtTrapArm() {  // after each save (CtInvSaveLog), the save's thread: the next 4 cells, in place of the last
+    Ts3nCounters& z = ts3native_counters;
+    g_ctTrapSimTid = GetCurrentThreadId();
+    char vt[CT_VTN * 18 + 8], cells[4 * 96] = "";
+    CtVtText(g_ctTrapEip, vt, sizeof(vt));
+    Log("cas trim: write trap session at save #%ld: writes %ld (float5 WRITER %ld), watches dropped %ld; writer eips:%s", g_ctInvSave, z.trHits, z.trF5, z.trGone, vt);
+    DWORD a[4] = {};
+    CtTrap nt[4] = {};
+    int n = 0;
+    for (int p = 0; p < 2 && n < 4; p++) {
+        const LONG m = g_ctTrapNC[p];
+        for (LONG i = 0; i < m && n < 4; i++) {
+            const CtTrapC& k = g_ctTrapC[p][(g_ctInvSave * 4 + i) % m];
+            nt[n].outfit = k.outfit, nt[n].cell = k.cell, nt[n].e = k.e, nt[n].n = k.n, nt[n].save = g_ctInvSave;
+            a[n++] = k.cell;
+        }
+    }
+    const int mask = WpTrapSet(a, n);  // shortcut: a hit between the set and the copy below logs the last save's outfit (log only)
+    for (int s = 0; s < 4; s++) g_ctTrap[s].outfit = nt[s].outfit, g_ctTrap[s].cell = nt[s].cell, g_ctTrap[s].e = nt[s].e, g_ctTrap[s].n = nt[s].n,
+                                g_ctTrap[s].save = nt[s].save, g_ctTrap[s].writes = 0, g_ctTrap[s].gone = s < n ? 0 : 1;
+    int w = 0;
+    for (int s = 0; s < n; s++) {
+        DWORD v = 0;
+        __try { v = *(const DWORD*)(uintptr_t)a[s]; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        w += sprintf_s(cells + w, sizeof(cells) - w, "%s DR%d%s outfit 0x%08lX entry %ld of %ld cell 0x%08lX (now 0x%08lX)", s ? ";" : "", s,
+                       mask & (1 << s) ? "" : " NOT SET (slot in use)", g_ctTrap[s].outfit, g_ctTrap[s].e, g_ctTrap[s].n, a[s], v);
+        if (mask & (1 << s)) InterlockedIncrement(&z.trArms);
+    }
+    Log("cas trim: write trap save #%ld: %d cell(s) watched, %ld thread(s) set; candidates: %ld of the hit shapes (87 of 121 / 91, 3 of 81), %ld other "
+        "(entry 87 / 3, vtable %08lX):%s", g_ctInvSave, n, g_wpThreads, g_ctTrapNC[0], g_ctTrapNC[1], CT_TRAP_VT, n ? cells : " none");
+    g_ctTrapNC[0] = g_ctTrapNC[1] = 0;
+}
+static DWORD WINAPI CtTrapRefresh(LPVOID) {  // threads started between saves: every 30 s
+    for (LONG last = 0;;) {
+        Sleep(30000);
+        const LONG n = WpRefresh();
+        if (n != last) Log("cas trim: write trap refresh: %ld thread(s) set (was %ld)", n, last), last = n;
+    }
+}
 static void CtOutfitCells(int path, const u8* node, const u8* outfit) {  // the save path: the outfit's own begin / end
     DWORD *b = NULL, *e = NULL;
     __try { b = *(DWORD* const*)(outfit + 0xBC), e = *(DWORD* const*)(outfit + 0xC0); } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
     CtSeenSet(outfit);
     CtCellCheck(path, node, outfit, b, e);
+    if (g_ctTrapOn && !path) CtTrapNote(outfit, b, e);
 }
 typedef void(__fastcall* CtInvFn)(void* outfit, void* edx, void* set, DWORD children);
 static CtInvFn g_ctInvEa = (CtInvFn)(uintptr_t)0x005E7690;  // selftest: a fake
@@ -956,6 +1091,7 @@ static void CtQuarScan() {  // per save, with the summary lines
         g_ctQuarFull ? " (full, erases stopped)" : "", hits);
 }
 static void CtInvSaveLog() {  // after the save returned (CtSaveHook): one line per save that ran the inventory
+    if (g_ctTrapOn) CtTrapArm();  // docs/539 §16
     CtQuarScan();
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
@@ -974,6 +1110,9 @@ static void CtInvSaveLog() {  // after the save returned (CtSaveHook): one line 
             "resets %ld (OutfitStrGuard %d); %.2f ms in all, max %.1f us a call; object vtables:%s", g_ctInvSave, z.osCalls, g_ctOsRecs, z.osObjs, z.osBad, g_ctOsGone,
             z.osFix, g_ctOsGuard, (double)g_ctOsQpc * ms, (double)g_ctOsMaxQpc * ms * 1000.0, vt);
     }
+    if (z.rlCalls)  // docs/539 §16.6, session totals
+        Log("cas trim: realm shape check (0x682080 / 0x6823E0, session) at save #%ld: calls %ld, bad %ld, repaired %ld, skipped %ld (RealmGuard %d)", g_ctInvSave,
+            z.rlCalls, z.rlBad, z.rlFix, z.rlSkip, g_rlGuard);
     if (g_ctRelCalls) {  // the release sites (docs/539 §13.5 item 3), session totals
         CtVtText(g_ctCellVt[1], vt, sizeof(vt));
         Log("cas trim: outfit release check (0x5E6E60 / 0x5E7633, session) at save #%ld: calls %ld, cells %ld, bad %ld, record slots of another TS3W type %ld; float-5 %ld (session, all paths); "
@@ -1002,6 +1141,7 @@ static void __fastcall CtRelHook(DWORD* vec, void* edx, DWORD* b, DWORD* e) {
     QueryPerformanceCounter(&q0);
     const int path = CtRelPath((DWORD)(uintptr_t)_ReturnAddress());
     const u8* outfit = (const u8*)vec - 0xBC;
+    if (g_ctTrapOn) CtTrapDrop(outfit, path);  // docs/539 §16: before EA's release writes the cells
     InterlockedIncrement(&g_ctRelCalls);
     if (g_ctRelDetect) CtInvCheck(NULL, outfit, path);  // the part records: a detector only (Detect)
     CtCellCheck(path, NULL, outfit, b, e, (const DWORD*)_AddressOfReturnAddress());
@@ -1010,6 +1150,133 @@ static void __fastcall CtRelHook(DWORD* vec, void* edx, DWORD* b, DWORD* e) {
     g_ctRelQpc += d;
     if (d > g_ctRelMaxQpc) g_ctRelMaxQpc = d;
     g_ctRelEa(vec, edx, b, e);
+}
+// docs/539 §16.6 (11-09 bp-float5-memtravel-x8-guard crash at 0x6820F4: a node's shape vector held 0x40A00000): the realm
+// shape check, with [CasTrim] Detect=1 or RealmGuard=1, any Mode. Five call sites: Realm_RemoveShape 0x682080 (thiscall
+// (realm, shape), ret 4) from 0x6821FA (node-empty loop 0x6821E0, esi = node), 0x686BE1, 0x686FBE; Realm_AddShape 0x6823E0
+// ((realm, shape, node; 0 = root [realm]), ret 8) from 0x686BFA, 0x686F46 [verified disassembly TS3W 1.67]. EA's invariants
+// (0x6823E0 / 0x682080): realm vector [realm+8, +0xC) holds every shape, [s+0x38] = its index there; node vector
+// [node+0x1C, +0x20) holds the node's shapes, [s+0x3C] = its index there, [s+0x50] = node. The remove swaps the node
+// vector's last entry into the removed slot and writes [last+0x3C] without a check (the crash); the realm vector part is
+// bounds- and identity-checked (0x682094 / 0x68209B). Before EA: every node vector entry and the realm vector's last entry
+// are checked for 0x40A00000 that is not a real shape at that index ("cas trim: realm shape bad", first 40, with node /
+// index / caller / stack scan). RealmGuard=1 (default 0): a bad node entry gets back the one realm-vector shape whose
+// [s+0x50] / [s+0x3C] name that node and index (restored), else it is swap-removed as EA's remove does; a bad realm last
+// entry is dropped (EA's own checks skip a shape no longer listed); a 0x40A00000 shape argument is not passed to EA.
+typedef void(__fastcall* RlRemFn)(u8* realm, void* edx, u8* shape);
+typedef void(__fastcall* RlAddFn)(u8* realm, void* edx, u8* shape, u8* node);
+static RlRemFn g_rlRemEa = (RlRemFn)(uintptr_t)0x00682080;  // selftest: fakes
+static RlAddFn g_rlAddEa = (RlAddFn)(uintptr_t)0x006823E0;
+static const DWORD RL_LOOP_RET = 0x006821FF;  // 0x6821FA's return: the shape is [node+0x20]-4 of esi
+static volatile LONG g_rlLogs;
+static DWORD volatile g_rlLoopNode;  // esi at 0x6821FA (RlLoopStub)
+static bool RlIsShape(DWORD v, DWORD node, DWORD at, DWORD i) {  // [v+at] == i (and [v+0x50] == node when node)
+    __try {
+        const DWORD* p = (const DWORD*)(uintptr_t)v;
+        return p[at / 4] == i && (!node || p[0x50 / 4] == node);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static DWORD RlFind(const u8* realm, DWORD node, DWORD i) {  // the one realm-vector shape listed at node index i, 0 none or two
+    DWORD hit = 0;
+    __try {
+        const DWORD *b = *(const DWORD* const*)(realm + 8), *e = *(const DWORD* const*)(realm + 0xC);
+        if (!b || e < b || e - b > (1 << 20)) return 0;
+        for (const DWORD* p = b; p < e; p++)
+            if (*p != CT_F5 && *p && RlIsShape(*p, node, 0x3C, i)) {
+                if (hit) return 0;
+                hit = *p;
+            }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+    return hit;
+}
+static void RlLog(const char* what, const u8* realm, DWORD node, LONG i, LONG n, DWORD shape, bool add, const char* fix, DWORD ret, const DWORD* sp) {
+    if (InterlockedIncrement(&g_rlLogs) > 40) return;
+    DWORD f[10] = {};
+    const int nf = CrStack((DWORD)(uintptr_t)sp, f, 10);
+    char fr[10 * 44 + 8];
+    CtFrames(f, nf, fr, sizeof(fr));
+    Log("cas trim: realm shape bad: %s; %s from 0x%08lX, thread %lu; realm 0x%08lX node 0x%08lX entry %ld of %ld = 0x40A00000; shape 0x%08lX; %s; save #%ld, "
+        "%ld s after world load #%ld; stack scan (%d):%s", what, add ? "Realm_AddShape 0x6823E0" : "Realm_RemoveShape 0x682080", ret, GetCurrentThreadId(),
+        (DWORD)(uintptr_t)realm, node, i, n, shape, fix, g_ctInvSave, g_udWorldTick ? (LONG)(GetTickCount() - g_udWorldTick) / 1000 : -1L, g_udWorlds, nf, fr);
+}
+static void RlCheck(u8* realm, DWORD node, DWORD shape, bool add, DWORD ret, const DWORD* sp) {
+    Ts3nCounters& z = ts3native_counters;
+    if (node) __try {
+            for (LONG i = 0;; i++) {
+                DWORD *b = *(DWORD**)(uintptr_t)(node + 0x1C), *e = *(DWORD**)(uintptr_t)(node + 0x20);
+                const LONG n = (LONG)(e - b);
+                if (!b || e < b || n > 65536 || i >= n) break;
+                if (b[i] != CT_F5 || RlIsShape(CT_F5, node, 0x3C, (DWORD)i)) continue;
+                InterlockedIncrement(&z.rlBad);
+                const char* fix = "log only (RealmGuard 0)";
+                char fx[96];
+                if (g_rlGuard) {
+                    if (const DWORD got = RlFind(realm, node, (DWORD)i)) {
+                        b[i] = got;
+                        sprintf_s(fx, "restored shape 0x%08lX (its node and node index)", got), fix = fx;
+                    } else {  // EA's swap-remove of slot i
+                        const DWORD last = e[-1];
+                        b[i] = last;
+                        if (last != CT_F5 && RlIsShape(last, node, 0x3C, (DWORD)(n - 1))) *(DWORD*)(uintptr_t)(last + 0x3C) = (DWORD)i;
+                        *(DWORD**)(uintptr_t)(node + 0x20) = e - 1;
+                        fix = "dropped (no realm shape names it; swapped with the last entry as EA's remove does)";
+                        i--;  // slot i holds the old last now
+                    }
+                    InterlockedIncrement(&z.rlFix);
+                }
+                RlLog("node shape vector entry", realm, node, fix[0] == 'd' ? i + 1 : i, n, shape, add, fix, ret, sp);
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try {  // the realm vector: only the last entry is used blind (0x6820A3 / 0x6820AF)
+        DWORD *b = *(DWORD**)(realm + 8), *e = *(DWORD**)(realm + 0xC);
+        const LONG n = (LONG)(e - b);
+        if (b && e > b && n <= (1 << 20) && e[-1] == CT_F5 && !RlIsShape(CT_F5, 0, 0x38, (DWORD)(n - 1))) {
+            InterlockedIncrement(&z.rlBad);
+            if (g_rlGuard) *(DWORD**)(realm + 0xC) = e - 1, InterlockedIncrement(&z.rlFix);
+            RlLog("realm vector last entry", realm, 0, n - 1, n, shape, add, g_rlGuard ? "dropped (EA's remove checks index and identity)" : "log only (RealmGuard 0)", ret, sp);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+static void __fastcall RlRemHook(u8* realm, void* edx, u8* shape) {
+    Ts3nCounters& z = ts3native_counters;
+    InterlockedIncrement(&z.rlCalls);
+    const DWORD ret = (DWORD)(uintptr_t)_ReturnAddress(), s = (DWORD)(uintptr_t)shape;
+    const DWORD* sp = (const DWORD*)_AddressOfReturnAddress();
+    DWORD node = 0;
+    if (s == CT_F5) node = ret == RL_LOOP_RET ? g_rlLoopNode : 0;
+    else __try { node = *(const DWORD*)(shape + 0x50); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    RlCheck(realm, node, s, false, ret, sp);
+    if (s == CT_F5) {  // EA reads [shape+0x38] first: a certain fault
+        InterlockedIncrement(&z.rlBad);
+        if (g_rlGuard) InterlockedIncrement(&z.rlSkip);
+        RlLog("shape argument", realm, node, -1, 0, s, false, g_rlGuard ? "not passed to EA (its node entry was checked above)" : "log only (RealmGuard 0)", ret, sp);
+        if (g_rlGuard) return;
+    }
+    g_rlRemEa(realm, edx, shape);
+}
+static void __fastcall RlAddHook(u8* realm, void* edx, u8* shape, u8* node) {
+    InterlockedIncrement(&ts3native_counters.rlCalls);
+    DWORD nd = (DWORD)(uintptr_t)node;
+    if (!nd) __try { nd = *(const DWORD*)realm; } __except (EXCEPTION_EXECUTE_HANDLER) {}  // EA's default: the root
+    RlCheck(realm, nd, (DWORD)(uintptr_t)shape, true, (DWORD)(uintptr_t)_ReturnAddress(), (const DWORD*)_AddressOfReturnAddress());
+    g_rlAddEa(realm, edx, shape, node);
+}
+__declspec(naked) static void RlLoopStub() {  // 0x6821FA: keep esi (the node being emptied), then the hook
+    __asm {
+        mov dword ptr [g_rlLoopNode], esi
+        jmp RlRemHook
+    }
+}
+static bool g_rlIn;
+static void CtInstallRl() {
+    if (g_rlIn) return;
+    static const CallSite rl[] = {{0x006821FA, 0x00682080, (void*)RlLoopStub}, {0x00686BE1, 0x00682080, (void*)RlRemHook}, {0x00686FBE, 0x00682080, (void*)RlRemHook},
+                                  {0x00686BFA, 0x006823E0, (void*)RlAddHook}, {0x00686F46, 0x006823E0, (void*)RlAddHook}};
+    if (!PatchCalls("cas trim realm shape sites", rl, 5)) return;
+    g_rlIn = true;
+    Log("cas trim: realm shape check on (docs/539 §16.6): the 3 calls to Realm_RemoveShape 0x682080 and 2 to Realm_AddShape 0x6823E0 check the node's "
+        "shape vector and the realm vector's last entry for 0x40A00000 first; RealmGuard %d (%s)", g_rlGuard,
+        g_rlGuard ? "a bad node entry is restored from the realm vector or swap-removed, a bad realm last entry dropped, a 0x40A00000 shape not passed on" : "log only");
 }
 // crashfx.cpp, a fault at 0x5E76DA (array [rec+0x14]) or 0x5E772C ([rec+0x38]) in 0x5E7690, any thread: EA's frame there
 // (sub esp,0xC + 4 pushes) has the record at [esp+0x10], the outfit +0x14, the end +0x18, the return +0x1C, the set +0x20,
@@ -1424,6 +1691,8 @@ static void ApplyCasTrim(const wchar_t* ini) {
     if (detect || g_ctMbGuard) RhRanges(), CtInstallMb();
     g_ctOsGuard = GetPrivateProfileIntW(L"CasTrim", L"OutfitStrGuard", 0, ini) > 0;  // docs/539 §15
     if (detect || g_ctOsGuard) RhRanges(), CtInstallOs();
+    g_rlGuard = GetPrivateProfileIntW(L"CasTrim", L"RealmGuard", 0, ini) > 0;  // docs/539 §16.6: default 0, log only
+    if (detect || g_rlGuard) RhRanges(), CtInstallRl();
     const int quar = GetPrivateProfileIntW(L"CasTrim", L"Quarantine", 0, ini);  // docs/539 §15.7, test only
     if (quar > 0 && !g_ctQuar) {
         g_ctQuarCap = quar > 65536 ? 65536 : quar;
@@ -1443,6 +1712,17 @@ static void ApplyCasTrim(const wchar_t* ini) {
     const bool sweep = CtInstallSweep();
     if (g_ctProbe) CtInstallProbes();
     if (detect) CtInstallDetect();
+    if (GetPrivateProfileIntW(L"CasTrim", L"WriteTrap", 0, ini) > 0 && !g_ctTrapOn) {  // docs/539 §16, test only
+        if (!detect) Log("FAIL cas trim: WriteTrap=1 needs Detect=1 (the save's inventory pass picks the cells): off");
+        else {
+            WpInstall();
+            g_wpTrapFn = CtTrapHit, g_ctTrapOn = g_wpVeh != NULL;
+            if (HANDLE h = g_ctTrapOn ? CreateThread(NULL, 64 << 10, CtTrapRefresh, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL) : NULL) CloseHandle(h);
+            Log("cas trim: write trap %s (docs/539 §16, test only): after each save up to 4 [outfit+0xBC] cells of vtable %08lX outfits (entry 87 of 121 / 91, "
+                "3 of 81 first) get a DR write watch on every thread (again every 30 s for new threads); each write logged (first 200, float5 WRITER first 100)",
+                g_ctTrapOn ? "on" : "NOT on (no vectored handler)", CT_TRAP_VT);
+        }
+    }
     Ts3nCounters& z = ts3native_counters;
     z.ctOn = 1, z.ctMode = mode < 0 ? 0 : mode > 4 ? 4 : mode;
     if (z.ctMode >= 3 && !sweep) z.ctMode = 0, Log("FAIL cas trim: the save hooks are not in: modes 3 and 4 off");
