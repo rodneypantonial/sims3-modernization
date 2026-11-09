@@ -4,7 +4,7 @@
   "jobs": [
     {
       "id": "bp-float5-split-a-1",
-      "note": "[est 35 min] float-5 half-split bisect (ok bisect 11-09), run 1 of 2 of half A. Base = bp-float5-uaf (pair float5uaf-1109b, Baseline-BP, France x8, mem marks) with CasTrim Mode 0 (as in the m0 runs), Detect 1 (inventory, release cells, ModelBuilder, outfit string, realm shape detectors), CellGuard 1, WriteTrap 1, UafCheck 1, MemDiag 1, UserDiag 1. OFF here (half A, keys as in float5-trap bp-float5-features-off): GC, ThreadStack, Alloc, ArenaGuard, MonoThread, MonoJit, AutShadow, UnseenAnim, UnseenRootMotion, UnseenTable, EaCrashFixes, ProbeSnap, Verify. ON (release ini): half B (SaveWrite, Decompress, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, LotRemoveGuard, WaterJps, LotStream, LotSinCos, IdCache, OptsInit) and the async-route family cleared by bp-float5-rasync-off-1 (RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback). Half A = Mono / script / sim-side + heap and engine memory + EA crash fixes; half B = save path + world / lot / terrain / footprint. ts3fixes / ts3agent unchanged (features-off turned no ts3fixes switch off). EaCrashFixes are off in this arm: an EA crash those fix (GeomBoneIndex, ThumbPose ...) can end the job; read the fault before calling it float-5. READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, crash forensics: cas trim; caps 100000 = report-only counters so the run goes on to 8 trips) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00) = a HIT: the sections this arm turns off are cleared (the writer is in the other half, or EA / ts3fixes). Both arms hit = not a native feature in the split (EA, ts3fixes, or the cleared async-route family after all). Neither arm hits in 2 runs = inconclusive (rate too low), rerun. Also report every uaf: write after free / float5 near our free / float5 free lookup / uaf: DRk write watch / watchpoint DRk hit / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm).",
+      "note": "[UafCheck 0 until the float5uaf-1109b detour crash at ts3native+0xC5D39 (ApplyUafCheck memcpy) is fixed] [est 35 min] float-5 half-split bisect (ok bisect 11-09), run 1 of 2 of half A. Base = bp-float5-uaf (pair float5uaf-1109b, Baseline-BP, France x8, mem marks) with CasTrim Mode 0 (as in the m0 runs), Detect 1 (inventory, release cells, ModelBuilder, outfit string, realm shape detectors), CellGuard 1, WriteTrap 1, UafCheck 1, MemDiag 1, UserDiag 1. OFF here (half A, keys as in float5-trap bp-float5-features-off): GC, ThreadStack, Alloc, ArenaGuard, MonoThread, MonoJit, AutShadow, UnseenAnim, UnseenRootMotion, UnseenTable, EaCrashFixes, ProbeSnap, Verify. ON (release ini): half B (SaveWrite, Decompress, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, LotRemoveGuard, WaterJps, LotStream, LotSinCos, IdCache, OptsInit) and the async-route family cleared by bp-float5-rasync-off-1 (RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback). Half A = Mono / script / sim-side + heap and engine memory + EA crash fixes; half B = save path + world / lot / terrain / footprint. ts3fixes / ts3agent unchanged (features-off turned no ts3fixes switch off). EaCrashFixes are off in this arm: an EA crash those fix (GeomBoneIndex, ThumbPose ...) can end the job; read the fault before calling it float-5. READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, crash forensics: cas trim; caps 100000 = report-only counters so the run goes on to 8 trips) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00) = a HIT: the sections this arm turns off are cleared (the writer is in the other half, or EA / ts3fixes). Both arms hit = not a native feature in the split (EA, ts3fixes, or the cleared async-route family after all). Neither arm hits in 2 runs = inconclusive (rate too low), rerun. Also report every uaf: write after free / float5 near our free / float5 free lookup / uaf: DRk write watch / watchpoint DRk hit / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm).",
       "asi": "game-copy/ts3native.asi.float5uaf-1109b",
       "iniBase": "game-copy/ts3native.ini.float5uaf-1109b",
       "save": "Baseline-BP",
@@ -35,7 +35,7 @@
         "CasTrim.WriteTrap": 1,
         "MemDiag.Enabled": 1,
         "UserDiag.Enabled": 1,
-        "UafCheck.Enabled": 1,
+        "UafCheck.Enabled": 0,
         "GC.Enabled": 0,
         "ThreadStack.Enabled": 0,
         "Alloc.Mode": 0,
@@ -64,9 +64,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.229 ": 1,
-        "^uaf check on \\(": 1,
         "^cas trim: write trap on ": 1,
-        "^uaf: save end \\(save #\\d+, world load #\\d+\\): held \\d+ block": 8,
         "^diag: mem #\\d+ save-start ev=travel-save ": 8,
         "^cas trim: on \\(docs/191 step 2\\), mode 0 ": 1,
         "^cas trim: inventory check on ": 1,
@@ -88,24 +86,6 @@
           ],
           "noMatch": [
             "ts3native 0.36.228 2026-11-09 10:07:23"
-          ]
-        },
-        "^uaf check on \\(": {
-          "match": [
-            "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes held filled with 0xFEEEFEEE, up to 262144 blocks / 48 MB (ring 9216 KB), verified at eviction, save end, world quit and world load; DR arms 2 (hold 600 s)"
-          ],
-          "noMatch": [
-            "uaf check off (no hook) (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes held filled with 0xFEEEFEEE, up to 262144 blocks / 48 MB (ring 9216 KB), verified at eviction, save end, world quit and world load; DR arms 2 (hold 600 s)",
-            "uaf check (install): MSVCR80 malloc found, exe IAT slot points at it; S3SS Mimalloc not active (CRT malloc untouched); EA heap Free 0x4E5920 starts 56 (E9 = a detour: ours or another tool's)"
-          ]
-        },
-        "^uaf: save end \\(save #\\d+, world load #\\d+\\): held \\d+ block": {
-          "match": [
-            "uaf: save end (save #3, world load #2): held 262144 block(s) 31 MB, oldest freed 42 s ago, 0 written now, 18 ms; session held 1200344, freed 938200, written 0 (0x40A00000 0), passed 12, DR arms 0"
-          ],
-          "noMatch": [
-            "uaf: world quit (save #3, world load #2): held 262144 block(s) 31 MB, oldest freed 42 s ago, 0 written now, 18 ms; session held 1200344, freed 938200, written 0 (0x40A00000 0), passed 12, DR arms 0",
-            "save: end #3 result 1 after 5120 ms"
           ]
         },
         "^cas trim: write trap on ": {
@@ -222,7 +202,7 @@
     },
     {
       "id": "bp-float5-split-b-1",
-      "note": "[est 35 min] float-5 half-split bisect (ok bisect 11-09), run 1 of 2 of half B. Base = bp-float5-uaf (pair float5uaf-1109b, Baseline-BP, France x8, mem marks) with CasTrim Mode 0 (as in the m0 runs), Detect 1 (inventory, release cells, ModelBuilder, outfit string, realm shape detectors), CellGuard 1, WriteTrap 1, UafCheck 1, MemDiag 1, UserDiag 1. OFF here (half B, keys as in float5-trap bp-float5-features-off): SaveWrite, Decompress, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, LotRemoveGuard, WaterJps, LotStream, LotSinCos, IdCache, OptsInit. ON (release ini): half A (GC, ThreadStack, Alloc, ArenaGuard, MonoThread, MonoJit, AutShadow, UnseenAnim, UnseenRootMotion, UnseenTable, EaCrashFixes, ProbeSnap, Verify) and the async-route family cleared by bp-float5-rasync-off-1 (RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback). Half A = Mono / script / sim-side + heap and engine memory + EA crash fixes; half B = save path + world / lot / terrain / footprint. ts3fixes / ts3agent unchanged (features-off turned no ts3fixes switch off). READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, crash forensics: cas trim; caps 100000 = report-only counters so the run goes on to 8 trips) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00) = a HIT: the sections this arm turns off are cleared (the writer is in the other half, or EA / ts3fixes). Both arms hit = not a native feature in the split (EA, ts3fixes, or the cleared async-route family after all). Neither arm hits in 2 runs = inconclusive (rate too low), rerun. Also report every uaf: write after free / float5 near our free / float5 free lookup / uaf: DRk write watch / watchpoint DRk hit / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm).",
+      "note": "[UafCheck 0 until the float5uaf-1109b detour crash at ts3native+0xC5D39 (ApplyUafCheck memcpy) is fixed] [est 35 min] float-5 half-split bisect (ok bisect 11-09), run 1 of 2 of half B. Base = bp-float5-uaf (pair float5uaf-1109b, Baseline-BP, France x8, mem marks) with CasTrim Mode 0 (as in the m0 runs), Detect 1 (inventory, release cells, ModelBuilder, outfit string, realm shape detectors), CellGuard 1, WriteTrap 1, UafCheck 1, MemDiag 1, UserDiag 1. OFF here (half B, keys as in float5-trap bp-float5-features-off): SaveWrite, Decompress, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, LotRemoveGuard, WaterJps, LotStream, LotSinCos, IdCache, OptsInit. ON (release ini): half A (GC, ThreadStack, Alloc, ArenaGuard, MonoThread, MonoJit, AutShadow, UnseenAnim, UnseenRootMotion, UnseenTable, EaCrashFixes, ProbeSnap, Verify) and the async-route family cleared by bp-float5-rasync-off-1 (RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback). Half A = Mono / script / sim-side + heap and engine memory + EA crash fixes; half B = save path + world / lot / terrain / footprint. ts3fixes / ts3agent unchanged (features-off turned no ts3fixes switch off). READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, crash forensics: cas trim; caps 100000 = report-only counters so the run goes on to 8 trips) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00) = a HIT: the sections this arm turns off are cleared (the writer is in the other half, or EA / ts3fixes). Both arms hit = not a native feature in the split (EA, ts3fixes, or the cleared async-route family after all). Neither arm hits in 2 runs = inconclusive (rate too low), rerun. Also report every uaf: write after free / float5 near our free / float5 free lookup / uaf: DRk write watch / watchpoint DRk hit / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm).",
       "asi": "game-copy/ts3native.asi.float5uaf-1109b",
       "iniBase": "game-copy/ts3native.ini.float5uaf-1109b",
       "save": "Baseline-BP",
@@ -253,7 +233,7 @@
         "CasTrim.WriteTrap": 1,
         "MemDiag.Enabled": 1,
         "UserDiag.Enabled": 1,
-        "UafCheck.Enabled": 1,
+        "UafCheck.Enabled": 0,
         "SaveWrite.Enabled": 0,
         "SaveWrite.Mode": 0,
         "Decompress.Enabled": 0,
@@ -274,9 +254,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.229 ": 1,
-        "^uaf check on \\(": 1,
         "^cas trim: write trap on ": 1,
-        "^uaf: save end \\(save #\\d+, world load #\\d+\\): held \\d+ block": 8,
         "^diag: mem #\\d+ save-start ev=travel-save ": 8,
         "^cas trim: on \\(docs/191 step 2\\), mode 0 ": 1,
         "^cas trim: inventory check on ": 1,
@@ -298,24 +276,6 @@
           ],
           "noMatch": [
             "ts3native 0.36.228 2026-11-09 10:07:23"
-          ]
-        },
-        "^uaf check on \\(": {
-          "match": [
-            "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes held filled with 0xFEEEFEEE, up to 262144 blocks / 48 MB (ring 9216 KB), verified at eviction, save end, world quit and world load; DR arms 2 (hold 600 s)"
-          ],
-          "noMatch": [
-            "uaf check off (no hook) (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes held filled with 0xFEEEFEEE, up to 262144 blocks / 48 MB (ring 9216 KB), verified at eviction, save end, world quit and world load; DR arms 2 (hold 600 s)",
-            "uaf check (install): MSVCR80 malloc found, exe IAT slot points at it; S3SS Mimalloc not active (CRT malloc untouched); EA heap Free 0x4E5920 starts 56 (E9 = a detour: ours or another tool's)"
-          ]
-        },
-        "^uaf: save end \\(save #\\d+, world load #\\d+\\): held \\d+ block": {
-          "match": [
-            "uaf: save end (save #3, world load #2): held 262144 block(s) 31 MB, oldest freed 42 s ago, 0 written now, 18 ms; session held 1200344, freed 938200, written 0 (0x40A00000 0), passed 12, DR arms 0"
-          ],
-          "noMatch": [
-            "uaf: world quit (save #3, world load #2): held 262144 block(s) 31 MB, oldest freed 42 s ago, 0 written now, 18 ms; session held 1200344, freed 938200, written 0 (0x40A00000 0), passed 12, DR arms 0",
-            "save: end #3 result 1 after 5120 ms"
           ]
         },
         "^cas trim: write trap on ": {
@@ -432,7 +392,7 @@
     },
     {
       "id": "bp-float5-split-a-2",
-      "note": "[est 35 min] float-5 half-split bisect (ok bisect 11-09), run 2 of 2 of half A. Base = bp-float5-uaf (pair float5uaf-1109b, Baseline-BP, France x8, mem marks) with CasTrim Mode 0 (as in the m0 runs), Detect 1 (inventory, release cells, ModelBuilder, outfit string, realm shape detectors), CellGuard 1, WriteTrap 1, UafCheck 1, MemDiag 1, UserDiag 1. OFF here (half A, keys as in float5-trap bp-float5-features-off): GC, ThreadStack, Alloc, ArenaGuard, MonoThread, MonoJit, AutShadow, UnseenAnim, UnseenRootMotion, UnseenTable, EaCrashFixes, ProbeSnap, Verify. ON (release ini): half B (SaveWrite, Decompress, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, LotRemoveGuard, WaterJps, LotStream, LotSinCos, IdCache, OptsInit) and the async-route family cleared by bp-float5-rasync-off-1 (RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback). Half A = Mono / script / sim-side + heap and engine memory + EA crash fixes; half B = save path + world / lot / terrain / footprint. ts3fixes / ts3agent unchanged (features-off turned no ts3fixes switch off). EaCrashFixes are off in this arm: an EA crash those fix (GeomBoneIndex, ThumbPose ...) can end the job; read the fault before calling it float-5. READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, crash forensics: cas trim; caps 100000 = report-only counters so the run goes on to 8 trips) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00) = a HIT: the sections this arm turns off are cleared (the writer is in the other half, or EA / ts3fixes). Both arms hit = not a native feature in the split (EA, ts3fixes, or the cleared async-route family after all). Neither arm hits in 2 runs = inconclusive (rate too low), rerun. Also report every uaf: write after free / float5 near our free / float5 free lookup / uaf: DRk write watch / watchpoint DRk hit / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm).",
+      "note": "[UafCheck 0 until the float5uaf-1109b detour crash at ts3native+0xC5D39 (ApplyUafCheck memcpy) is fixed] [est 35 min] float-5 half-split bisect (ok bisect 11-09), run 2 of 2 of half A. Base = bp-float5-uaf (pair float5uaf-1109b, Baseline-BP, France x8, mem marks) with CasTrim Mode 0 (as in the m0 runs), Detect 1 (inventory, release cells, ModelBuilder, outfit string, realm shape detectors), CellGuard 1, WriteTrap 1, UafCheck 1, MemDiag 1, UserDiag 1. OFF here (half A, keys as in float5-trap bp-float5-features-off): GC, ThreadStack, Alloc, ArenaGuard, MonoThread, MonoJit, AutShadow, UnseenAnim, UnseenRootMotion, UnseenTable, EaCrashFixes, ProbeSnap, Verify. ON (release ini): half B (SaveWrite, Decompress, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, LotRemoveGuard, WaterJps, LotStream, LotSinCos, IdCache, OptsInit) and the async-route family cleared by bp-float5-rasync-off-1 (RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback). Half A = Mono / script / sim-side + heap and engine memory + EA crash fixes; half B = save path + world / lot / terrain / footprint. ts3fixes / ts3agent unchanged (features-off turned no ts3fixes switch off). EaCrashFixes are off in this arm: an EA crash those fix (GeomBoneIndex, ThumbPose ...) can end the job; read the fault before calling it float-5. READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, crash forensics: cas trim; caps 100000 = report-only counters so the run goes on to 8 trips) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00) = a HIT: the sections this arm turns off are cleared (the writer is in the other half, or EA / ts3fixes). Both arms hit = not a native feature in the split (EA, ts3fixes, or the cleared async-route family after all). Neither arm hits in 2 runs = inconclusive (rate too low), rerun. Also report every uaf: write after free / float5 near our free / float5 free lookup / uaf: DRk write watch / watchpoint DRk hit / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm).",
       "asi": "game-copy/ts3native.asi.float5uaf-1109b",
       "iniBase": "game-copy/ts3native.ini.float5uaf-1109b",
       "save": "Baseline-BP",
@@ -463,7 +423,7 @@
         "CasTrim.WriteTrap": 1,
         "MemDiag.Enabled": 1,
         "UserDiag.Enabled": 1,
-        "UafCheck.Enabled": 1,
+        "UafCheck.Enabled": 0,
         "GC.Enabled": 0,
         "ThreadStack.Enabled": 0,
         "Alloc.Mode": 0,
@@ -492,9 +452,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.229 ": 1,
-        "^uaf check on \\(": 1,
         "^cas trim: write trap on ": 1,
-        "^uaf: save end \\(save #\\d+, world load #\\d+\\): held \\d+ block": 8,
         "^diag: mem #\\d+ save-start ev=travel-save ": 8,
         "^cas trim: on \\(docs/191 step 2\\), mode 0 ": 1,
         "^cas trim: inventory check on ": 1,
@@ -516,24 +474,6 @@
           ],
           "noMatch": [
             "ts3native 0.36.228 2026-11-09 10:07:23"
-          ]
-        },
-        "^uaf check on \\(": {
-          "match": [
-            "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes held filled with 0xFEEEFEEE, up to 262144 blocks / 48 MB (ring 9216 KB), verified at eviction, save end, world quit and world load; DR arms 2 (hold 600 s)"
-          ],
-          "noMatch": [
-            "uaf check off (no hook) (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes held filled with 0xFEEEFEEE, up to 262144 blocks / 48 MB (ring 9216 KB), verified at eviction, save end, world quit and world load; DR arms 2 (hold 600 s)",
-            "uaf check (install): MSVCR80 malloc found, exe IAT slot points at it; S3SS Mimalloc not active (CRT malloc untouched); EA heap Free 0x4E5920 starts 56 (E9 = a detour: ours or another tool's)"
-          ]
-        },
-        "^uaf: save end \\(save #\\d+, world load #\\d+\\): held \\d+ block": {
-          "match": [
-            "uaf: save end (save #3, world load #2): held 262144 block(s) 31 MB, oldest freed 42 s ago, 0 written now, 18 ms; session held 1200344, freed 938200, written 0 (0x40A00000 0), passed 12, DR arms 0"
-          ],
-          "noMatch": [
-            "uaf: world quit (save #3, world load #2): held 262144 block(s) 31 MB, oldest freed 42 s ago, 0 written now, 18 ms; session held 1200344, freed 938200, written 0 (0x40A00000 0), passed 12, DR arms 0",
-            "save: end #3 result 1 after 5120 ms"
           ]
         },
         "^cas trim: write trap on ": {
@@ -650,7 +590,7 @@
     },
     {
       "id": "bp-float5-split-b-2",
-      "note": "[est 35 min] float-5 half-split bisect (ok bisect 11-09), run 2 of 2 of half B. Base = bp-float5-uaf (pair float5uaf-1109b, Baseline-BP, France x8, mem marks) with CasTrim Mode 0 (as in the m0 runs), Detect 1 (inventory, release cells, ModelBuilder, outfit string, realm shape detectors), CellGuard 1, WriteTrap 1, UafCheck 1, MemDiag 1, UserDiag 1. OFF here (half B, keys as in float5-trap bp-float5-features-off): SaveWrite, Decompress, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, LotRemoveGuard, WaterJps, LotStream, LotSinCos, IdCache, OptsInit. ON (release ini): half A (GC, ThreadStack, Alloc, ArenaGuard, MonoThread, MonoJit, AutShadow, UnseenAnim, UnseenRootMotion, UnseenTable, EaCrashFixes, ProbeSnap, Verify) and the async-route family cleared by bp-float5-rasync-off-1 (RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback). Half A = Mono / script / sim-side + heap and engine memory + EA crash fixes; half B = save path + world / lot / terrain / footprint. ts3fixes / ts3agent unchanged (features-off turned no ts3fixes switch off). READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, crash forensics: cas trim; caps 100000 = report-only counters so the run goes on to 8 trips) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00) = a HIT: the sections this arm turns off are cleared (the writer is in the other half, or EA / ts3fixes). Both arms hit = not a native feature in the split (EA, ts3fixes, or the cleared async-route family after all). Neither arm hits in 2 runs = inconclusive (rate too low), rerun. Also report every uaf: write after free / float5 near our free / float5 free lookup / uaf: DRk write watch / watchpoint DRk hit / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm).",
+      "note": "[UafCheck 0 until the float5uaf-1109b detour crash at ts3native+0xC5D39 (ApplyUafCheck memcpy) is fixed] [est 35 min] float-5 half-split bisect (ok bisect 11-09), run 2 of 2 of half B. Base = bp-float5-uaf (pair float5uaf-1109b, Baseline-BP, France x8, mem marks) with CasTrim Mode 0 (as in the m0 runs), Detect 1 (inventory, release cells, ModelBuilder, outfit string, realm shape detectors), CellGuard 1, WriteTrap 1, UafCheck 1, MemDiag 1, UserDiag 1. OFF here (half B, keys as in float5-trap bp-float5-features-off): SaveWrite, Decompress, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, LotRemoveGuard, WaterJps, LotStream, LotSinCos, IdCache, OptsInit. ON (release ini): half A (GC, ThreadStack, Alloc, ArenaGuard, MonoThread, MonoJit, AutShadow, UnseenAnim, UnseenRootMotion, UnseenTable, EaCrashFixes, ProbeSnap, Verify) and the async-route family cleared by bp-float5-rasync-off-1 (RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, RouteGate, Discourage, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, RouteSnap, UnseenFallback). Half A = Mono / script / sim-side + heap and engine memory + EA crash fixes; half B = save path + world / lot / terrain / footprint. ts3fixes / ts3agent unchanged (features-off turned no ts3fixes switch off). READING (report, not a pass rule): any float-5 detector line (cas trim: float-5 cell / outfit cell bad / cell guard skipped / inventory bad slot / outfit string bad / modelbuilder cell bad / realm shape bad, crash forensics: cas trim; caps 100000 = report-only counters so the run goes on to 8 trips) or a crash with ecx/value 0x40A00000 (e.g. 0x951A00) = a HIT: the sections this arm turns off are cleared (the writer is in the other half, or EA / ts3fixes). Both arms hit = not a native feature in the split (EA, ts3fixes, or the cleared async-route family after all). Neither arm hits in 2 runs = inconclusive (rate too low), rerun. Also report every uaf: write after free / float5 near our free / float5 free lookup / uaf: DRk write watch / watchpoint DRk hit / uaf: second free / cas trim: float5 WRITER line (they name the writer whatever the arm).",
       "asi": "game-copy/ts3native.asi.float5uaf-1109b",
       "iniBase": "game-copy/ts3native.ini.float5uaf-1109b",
       "save": "Baseline-BP",
@@ -681,7 +621,7 @@
         "CasTrim.WriteTrap": 1,
         "MemDiag.Enabled": 1,
         "UserDiag.Enabled": 1,
-        "UafCheck.Enabled": 1,
+        "UafCheck.Enabled": 0,
         "SaveWrite.Enabled": 0,
         "SaveWrite.Mode": 0,
         "Decompress.Enabled": 0,
@@ -702,9 +642,7 @@
       },
       "logRequire": {
         "^ts3native 0\\.36\\.229 ": 1,
-        "^uaf check on \\(": 1,
         "^cas trim: write trap on ": 1,
-        "^uaf: save end \\(save #\\d+, world load #\\d+\\): held \\d+ block": 8,
         "^diag: mem #\\d+ save-start ev=travel-save ": 8,
         "^cas trim: on \\(docs/191 step 2\\), mode 0 ": 1,
         "^cas trim: inventory check on ": 1,
@@ -726,24 +664,6 @@
           ],
           "noMatch": [
             "ts3native 0.36.228 2026-11-09 10:07:23"
-          ]
-        },
-        "^uaf check on \\(": {
-          "match": [
-            "uaf check on (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes held filled with 0xFEEEFEEE, up to 262144 blocks / 48 MB (ring 9216 KB), verified at eviction, save end, world quit and world load; DR arms 2 (hold 600 s)"
-          ],
-          "noMatch": [
-            "uaf check off (no hook) (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks 64-4096 bytes held filled with 0xFEEEFEEE, up to 262144 blocks / 48 MB (ring 9216 KB), verified at eviction, save end, world quit and world load; DR arms 2 (hold 600 s)",
-            "uaf check (install): MSVCR80 malloc found, exe IAT slot points at it; S3SS Mimalloc not active (CRT malloc untouched); EA heap Free 0x4E5920 starts 56 (E9 = a detour: ours or another tool's)"
-          ]
-        },
-        "^uaf: save end \\(save #\\d+, world load #\\d+\\): held \\d+ block": {
-          "match": [
-            "uaf: save end (save #3, world load #2): held 262144 block(s) 31 MB, oldest freed 42 s ago, 0 written now, 18 ms; session held 1200344, freed 938200, written 0 (0x40A00000 0), passed 12, DR arms 0"
-          ],
-          "noMatch": [
-            "uaf: world quit (save #3, world load #2): held 262144 block(s) 31 MB, oldest freed 42 s ago, 0 written now, 18 ms; session held 1200344, freed 938200, written 0 (0x40A00000 0), passed 12, DR arms 0",
-            "save: end #3 result 1 after 5120 ms"
           ]
         },
         "^cas trim: write trap on ": {
