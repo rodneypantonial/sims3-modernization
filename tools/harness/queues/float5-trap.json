@@ -4,7 +4,7 @@
   "jobs": [
     {
       "id": "bp-float5-features-off",
-      "note": "[est 35 min] Control for EA vs our other native features: the crashed case (Baseline-BP, France x8, mem marks) with CasTrim Mode 0 (no sweep / erase), Detect 1 (inventory, release cells, ModelBuilder, outfit string, realm shape detectors), CellGuard 1, MbGuard 0, OutfitStrGuard 0, RealmGuard 0, and every other ts3native feature off. Sections switched off (keys in ini): GC, ThreadStack, RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, SaveWrite, Decompress, Alloc, WaterJps, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, ArenaGuard, RouteGate, Discourage, LotRemoveGuard, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, MonoThread, LotStream, Verify, LotSinCos, IdCache, RouteSnap, OptsInit, UnseenFallback, UnseenAnim, UnseenRootMotion, UnseenTable, MonoJit, AutShadow, EaCrashFixes. Kept: CasTrim detectors + CellGuard, MemDiag / UserDiag (mem marks), CrashForensics light, Compat ApexStandDown, JobQueue Workers=1 (game default); ts3fixes / ts3agent stay master1109c (script side not off). Stops at the first float-5 / bad / guard / realm detector line: a hit here = EA's bug or ts3fixes, not a native feature. EaCrashFixes are off too, so an EA crash those fix (GeomBoneIndex, ThumbPose ...) can end the job: read the fault before calling it float-5.",
+      "note": "[est 35 min] Control for EA vs our other native features: the crashed case (Baseline-BP, France x8, mem marks) with CasTrim Mode 0 (no sweep / erase), Detect 1 (inventory, release cells, ModelBuilder, outfit string, realm shape detectors), CellGuard 1, MbGuard 0, OutfitStrGuard 0, RealmGuard 0, and every other ts3native feature off. Sections switched off (keys in ini): GC, ThreadStack, RouteAsync, RouteBudget, GoalGen, RouteEarlyOut, SaveWrite, Decompress, Alloc, WaterJps, SaveFlush, SaveSlim, SaveCompress, FootprintIndex, HeightCache, TerrainGrave, ArenaGuard, RouteGate, Discourage, LotRemoveGuard, SteerRO, LotFrontDoorRO, ObstructedRO, AvoidRO, RouteToObjRO, PlacementRO, FootstepRO, GoalValidRO, IdleCheckRO, SlotEnabledRO, Gate0RO, LocoWindow, MonoThread, LotStream, Verify, LotSinCos, IdCache, RouteSnap, OptsInit, UnseenFallback, UnseenAnim, UnseenRootMotion, UnseenTable, MonoJit, AutShadow, EaCrashFixes, ProbeSnap. Kept: CasTrim detectors + CellGuard, MemDiag / UserDiag (mem marks), CrashForensics light, Compat ApexStandDown, JobQueue Workers=1 (game default); ts3fixes / ts3agent stay master1109c (script side not off). Stops at the first float-5 / bad / guard / realm detector line: a hit here = EA's bug or ts3fixes, not a native feature. EaCrashFixes are off too, so an EA crash those fix (GeomBoneIndex, ThumbPose ...) can end the job: read the fault before calling it float-5.",
       "asi": "game-copy/ts3native.asi.float5trap-1109",
       "iniBase": "game-copy/ts3native.ini.float5trap-1109",
       "save": "Baseline-BP",
@@ -108,6 +108,7 @@
         "EaCrashFixes.GeomBoneIndex": 0,
         "EaCrashFixes.GeomNoMaterial": 0,
         "EaCrashFixes.MintDivGuard": 0,
+        "ProbeSnap.CallSites": 0,
         "EaCrashFixes.WorldAStarRefs": 0,
         "EaCrashFixes.PortalFlagRefs": 0,
         "EaCrashFixes.LotGridMiss": 0
