@@ -143,8 +143,13 @@ static bool UafHeld(DWORD p) {  // caller holds g_uafLock
     return false;
 }
 
+// [Float5Free] (float5free.cpp, docs/539 §19) runs first in this hook; with [UafCheck] off the hook only does that.
+static bool g_f5fOn, g_f5fGuard;
+static bool F5fFreeCheck(void* heap, DWORD p, const DWORD* ra);
 static void __fastcall UafFreeHook(void* heap, void* edx, void* ptr) {
     const DWORD p = (DWORD)(uintptr_t)ptr;
+    if (g_f5fOn && p && F5fFreeCheck(heap, p, (const DWORD*)_AddressOfReturnAddress())) return;  // Guard=1: a float-5 free skipped
+    if (!g_uafOn) return g_uafFree(heap, edx, ptr);
     DWORD ch = 0;
     const bool obj = UafObjFree((const DWORD*)_AddressOfReturnAddress());
     if (!p || heap != *g_uafHeapAt || !UafWanted(p, &ch, obj)) {
@@ -312,6 +317,22 @@ static DWORD UafForeignJmp(const u8* t) {
     const DWORD dst = (DWORD)(uintptr_t)(t + 5 + *(const LONG*)(t + 1));
     return dst >= g_selfLo && dst < g_selfHi ? 0 : dst;
 }
+static bool UafHookCheck(const char* who) {  // 0x4E5920 as expected: EA's prologue or our own jmp ([Alloc], AllocSites)
+    const u8* t = (const u8*)(uintptr_t)0x004E5920;
+    if (!Readable(t, 10) || (t[0] != 0xE9 && memcmp(t, kEaLockedPrologue, sizeof(kEaLockedPrologue)))) { Log("SKIP %s: EA heap Free not as expected", who); return false; }
+    if (const DWORD dst = UafForeignJmp(t)) {
+        Log("SKIP %s: EA heap Free 0x4E5920 is already patched by another module (jmp to 0x%08lX, outside ts3native); not chaining into it", who, dst);
+        return false;
+    }
+    return true;
+}
+// One detour on EA Free for [UafCheck] and [Float5Free] (0.36.231): the first caller installs it, the second reuses it.
+static bool UafHookInstall(const char* who) {
+    if (g_uafFree) return true;
+    if (!UafHookCheck(who)) return false;
+    g_uafFree = (EaFreeFn)AsDetour("EA heap Free (uaf check / float5 free)", 0x004E5920, kEaLockedPrologue, (int)sizeof(kEaLockedPrologue), (void*)UafFreeHook, &g_uafFree);
+    return g_uafFree != NULL;
+}
 static bool UafInit(DWORD maxMB, DWORD maxBlocks) {
     const DWORD metaMB = (maxBlocks * (DWORD)sizeof(UafBlk) + kUafGoneN * (DWORD)sizeof(UafGone) + (1 << 20) - 1) >> 20;
     if (maxMB + metaMB > 64) maxMB = metaMB < 64 ? 64 - metaMB : 1;  // 32-bit address space: 64 MB in all
@@ -334,12 +355,7 @@ static bool ApplyUafCheck(const wchar_t* ini) {
     g_uafDrHoldMs = (DWORD)Clamp((int)GetPrivateProfileIntW(L"UafCheck", L"DrHoldSec", 600, ini), 5, 86400) * 1000;
     g_uafObjMax = (DWORD)Clamp((int)GetPrivateProfileIntW(L"UafCheck", L"ObjectMaxSize", 0, ini), 0, 65536);
     UafCrtNote("install");
-    const u8* t = (const u8*)(uintptr_t)0x004E5920;
-    if (!Readable(t, 10) || (t[0] != 0xE9 && memcmp(t, kEaLockedPrologue, sizeof(kEaLockedPrologue)))) { Log("SKIP uaf check: EA heap Free not as expected"); return false; }
-    if (const DWORD dst = UafForeignJmp(t)) {
-        Log("SKIP uaf check: EA heap Free 0x4E5920 is already patched by another module (jmp to 0x%08lX, outside ts3native); not chaining into it", dst);
-        return false;
-    }
+    if (!UafHookCheck("uaf check")) return false;
     if (!UafInit(maxMB, maxBlocks)) { Log("FAIL uaf check: ring (err %lu)", GetLastError()); return false; }
     if (g_uafDrArms) {
         WpInstall();
@@ -347,8 +363,7 @@ static bool ApplyUafCheck(const wchar_t* ini) {
         HANDLE h = g_uafArmEv ? CreateThread(NULL, 64 << 10, UafArmMain, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL) : NULL;
         if (h) CloseHandle(h); else g_uafDrArms = 0;
     }
-    g_uafFree = (EaFreeFn)AsDetour("EA heap Free (uaf check)", 0x004E5920, kEaLockedPrologue, (int)sizeof(kEaLockedPrologue), (void*)UafFreeHook, &g_uafFree);
-    g_uafOn = g_uafFree != NULL;
+    g_uafOn = UafHookInstall("uaf check");
     Log("uaf check %s (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks %lu-%lu bytes held filled with 0xFEEEFEEE, up to %lu blocks / %lu MB "
         "(ring %lu KB), verified at eviction, save end, world quit and world load; DR arms %ld (hold %lu s); Object blocks (ObjectService free 0x935E1B, "
         "id kept) up to %lu bytes", g_uafOn ? "on" : "off (no hook)", g_uafMin, g_uafMax, g_uafCap, g_uafMaxBytes >> 20,

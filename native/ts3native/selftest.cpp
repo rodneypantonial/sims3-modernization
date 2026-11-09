@@ -12789,6 +12789,7 @@ static void TestP5() {
 #include "castrim-test.h"  // TestCasTrim ([CasTrim], docs/191 step 2)
 #include "uafcheck-test.h"  // TestUafCheck ([UafCheck], docs/539 §17)
 #include "slotguard-test.h"  // TestSlotGuard ([SlotGuard], [UafCheck] Object frees, docs/539 §18)
+#include "float5free-test.h"  // TestFloat5Free ([Float5Free], docs/539 §19)
 #include "pkglock-test.h"  // TestPkgLock ([PkgLock], docs/539 §13.9)
 #include "eafix-test.h"   // TestEaCrashFixes ([EaCrashFixes] ConformActor + ThumbPose, docs/67 §26.4 / §27.5)
 #include "wastar-test.h"  // TestWorldAStarRefs ([EaCrashFixes] WorldAStarRefs, docs/67 §30)
@@ -14208,6 +14209,7 @@ int main() {
     TestCasTrimRealm();  // docs/539 §16.6
     TestUafCheck();  // docs/539 §17
     TestSlotGuard();  // docs/539 §18
+    TestFloat5Free();  // docs/539 §19
     TestEaCrashFixes();
     TestPkgLock();
     TestWorldAStarRefs();
