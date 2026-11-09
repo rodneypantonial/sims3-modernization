@@ -18,14 +18,24 @@
 //   size are held aside and a helper thread puts a DR write watch (watchpt.cpp WpArm, takes a [CasTrim] WriteTrap slot when none
 //   is free) on the hit offset; any write there is a write after free, logged by WpVeh with its eip ("watchpoint DRn hit").
 //   After DrHoldSec the watch is dropped, the block verified and freed.
-// Memory: held blocks stay committed heap memory (MaxMB, default 48) plus the ring (36 bytes a block, MaxBlocks default 262144 =
-// 9 MB); the total is clamped to 64 MB of the 32-bit space. Behaviour change: frees are delayed, and a reader of freed memory now
+// Memory: held blocks stay committed heap memory (MaxMB, default 48) plus the ring (44 bytes a block since 0.36.230, MaxBlocks default 262144 =
+// 11 MB); the total is clamped to 64 MB of the 32-bit space. Behaviour change: frees are delayed, and a reader of freed memory now
 // reads 0xFEEEFEEE (a crash with that value names a stale reader). A second free of a held block is absorbed (logged).
 // shortcut: Realloc 0x4E6A70 frees through the core, other heaps (Audio, MemoryMan sub-heaps) and pools with their own free
 // lists (CAS node free list 0x5EE260, physics pool allocators) are not quarantined; widen if the main heap stays clean.
 
 static const DWORD kUafPat = 0xFEEEFEEE, kUafF5 = 0x40A00000;
-struct UafBlk { DWORD p, chunk, tick, save, world, from[4], tag, site; };  // tag, site: uaftag.h at the free
+struct UafBlk { DWORD p, chunk, tick, save, world, from[4], tag, site, oidLo, oidHi; };  // tag, site: uaftag.h at the free; oid: Object id (Object frees)
+// Object blocks (docs/539 §18, 0.36.230) [verified disassembly TS3W 1.67]: ObjectService ([0x11DC350]) keeps its allocator at
+// +0x1040 (0x938A00), set by the ctor 0x93A510 from its argument, which 0x93AA20 passes as 0: the default ICoreAllocator
+// 0x11DC168 (0x931020, vt 0xFB8B38, [+4] = the main heap [0x11CB864]). Object_DeletingDtor 0x935DF0 frees through vt+0xC
+// = 0x4E3EF0 (thiscall(alloc; ptr, size), ret 8: push ptr, call this Free 0x4E5920 on [alloc+4]). So Object frees already
+// reach this hook: at the hook the return address is 0x4E3EFD and two dwords up sits 0x4E3EF0's own return 0x935E1B. They
+// are tagged by that chain (no extra detour) and may use ObjectMaxSize (Object blocks with many components pass MaxSize).
+static const DWORD kUafObjRet = 0x00935E1B;
+static DWORD g_uafObjMax;          // [UafCheck] ObjectMaxSize, 0 = MaxSize
+static volatile LONG g_uafObjHeld;
+static bool UafObjFree(const DWORD* ra) { return ra[0] == 0x004E3EFD && ra[2] == kUafObjRet; }
 static void* const* g_uafHeapAt = (void* const*)(uintptr_t)0x011CB864;  // the main heap pointer (selftest: its own)
 static EaFreeFn g_uafFree;                                               // the continuation of the hooked Free
 static UafBlk* g_uafRing;
@@ -71,9 +81,9 @@ static void UafGoneAdd(DWORD p, DWORD chunk, DWORD tick, DWORD tag, DWORD site) 
 static void UafFill(DWORD p, DWORD n) {
     for (DWORD* d = (DWORD*)(uintptr_t)p, *e = d + n / 4; d < e; d++) *d = kUafPat;
 }
-static bool UafWanted(DWORD p, DWORD* chunk) {  // plain in-use main-heap chunk of a quarantined size (alloc.cpp EaFreeHook's test)
+static bool UafWanted(DWORD p, DWORD* chunk, bool obj = false) {  // plain in-use main-heap chunk of a quarantined size (alloc.cpp EaFreeHook's test)
     const DWORD hdr = *(const DWORD*)(uintptr_t)(p - 0xC), ch = hdr & 0x7FFFFFF8;
-    if ((hdr & 0x80000006) || (ch & 0xF) || ch < 0x20 || ch - 0x10 < g_uafMin || ch - 0x10 > g_uafMax) return false;
+    if ((hdr & 0x80000006) || (ch & 0xF) || ch < 0x20 || ch - 0x10 < g_uafMin || ch - 0x10 > (obj && g_uafObjMax > g_uafMax ? g_uafObjMax : g_uafMax)) return false;
     if (!(*(const DWORD*)(uintptr_t)(p - 0x10 + ch + 4) & 1)) return false;
     return *chunk = ch, true;
 }
@@ -109,12 +119,14 @@ static int UafVerify(const UafBlk& b, const char* when) {
     if (InterlockedIncrement(&g_uafLogN) <= kUafLogMax) {
         char more[96] = "";
         for (int i = 1, w = 0; i < changed && i < 4; i++) w += sprintf_s(more + w, sizeof(more) - w, " +0x%lX=0x%08lX", offs[i], vals[i]);
+        char ob[96] = "";
+        if (b.from[0] == kUafObjRet) sprintf_s(ob, "; Object block id %08lX%08lX (ObjectService free 0x935E1B)", b.oidHi, b.oidLo);
         Log("uaf: write after free: block 0x%08lX size 0x%lX (chunk 0x%lX), offset +0x%lX value 0x%08lX%s, %d dword(s) changed%s%s; freed %lu ms ago "
             "at save #%ld world load #%ld (now save #%ld, world load #%ld); free stack %08lX %08lX %08lX %08lX; freed under tag %s (site ts3native+0x%lX); "
-            "found at %s, thread %lu",
+            "found at %s, thread %lu%s",
             b.p, b.chunk - 0x10, b.chunk, off, d[off / 4], f5 >= 0 ? " (float 5.0)" : "", changed, changed > 1 ? ", others" : "", more,
             GetTickCount() - b.tick, (LONG)b.save, (LONG)b.world, UafSave(), UafWorld(), b.from[0], b.from[1], b.from[2], b.from[3],
-            UafTagName(b.tag), UafSiteOff(b.site), when, GetCurrentThreadId());
+            UafTagName(b.tag), UafSiteOff(b.site), when, GetCurrentThreadId(), ob);
     }
     UafFill(b.p, b.chunk - 0x10);
     return changed;
@@ -134,7 +146,8 @@ static bool UafHeld(DWORD p) {  // caller holds g_uafLock
 static void __fastcall UafFreeHook(void* heap, void* edx, void* ptr) {
     const DWORD p = (DWORD)(uintptr_t)ptr;
     DWORD ch = 0;
-    if (!p || heap != *g_uafHeapAt || !UafWanted(p, &ch)) {
+    const bool obj = UafObjFree((const DWORD*)_AddressOfReturnAddress());
+    if (!p || heap != *g_uafHeapAt || !UafWanted(p, &ch, obj)) {
         if (p && t_uafTag.tag) UafGoneAdd(p, ch, GetTickCount(), t_uafTag.tag, t_uafTag.site);  // ch 0 unless only the size missed
         return g_uafFree(heap, edx, ptr);
     }
@@ -153,7 +166,8 @@ static void __fastcall UafFreeHook(void* heap, void* edx, void* ptr) {
             }
         }
     }
-    UafBlk b = {p, ch, GetTickCount(), (DWORD)UafSave(), (DWORD)UafWorld(), {}, t_uafTag.tag, t_uafTag.site};
+    UafBlk b = {p, ch, GetTickCount(), (DWORD)UafSave(), (DWORD)UafWorld(), {}, t_uafTag.tag, t_uafTag.site, 0, 0};
+    if (obj) b.oidLo = ((const DWORD*)ptr)[2], b.oidHi = ((const DWORD*)ptr)[3], InterlockedIncrement(&g_uafObjHeld);  // Object +8/+0xC (0x9362B4)
     UafFrames((const DWORD*)_AddressOfReturnAddress(), b.from);  // from the hook's own return address (EA_Free 0x4E3F84 skipped)
     if (g_uafDrWant > 0 && ch == g_uafDrChunk) {  // DR combo: hold this one aside for a watch on the hit offset
         for (UafArm& a : g_uafArm) {
@@ -204,9 +218,11 @@ static int UafNearLog(DWORD a, const char* what) {  // returns the matches (self
             const UafBlk& b = g_uafRing[j];
             if (!in(b.p, b.chunk)) continue;
             hits++;
+            char ob[80] = "";
+            if (b.from[0] == kUafObjRet) sprintf_s(ob, "; Object block id %08lX%08lX (ObjectService free)", b.oidHi, b.oidLo);
             Log("float5 near our free: tag %s (site ts3native+0x%lX): %s 0x%08lX is +0x%lX into quarantined block 0x%08lX size 0x%lX, freed %lu ms ago "
-                "at save #%ld world load #%ld; free stack %08lX %08lX %08lX %08lX", UafTagName(b.tag), UafSiteOff(b.site), what, a, a - b.p, b.p,
-                b.chunk - 0x10, now - b.tick, (LONG)b.save, (LONG)b.world, b.from[0], b.from[1], b.from[2], b.from[3]);
+                "at save #%ld world load #%ld; free stack %08lX %08lX %08lX %08lX%s", UafTagName(b.tag), UafSiteOff(b.site), what, a, a - b.p, b.p,
+                b.chunk - 0x10, now - b.tick, (LONG)b.save, (LONG)b.world, b.from[0], b.from[1], b.from[2], b.from[3], ob);
         }
         ReleaseSRWLockExclusive(&g_uafLock);
     }
@@ -255,8 +271,8 @@ static void UafVerifyAll(const char* why) {
     ReleaseSRWLockExclusive(&g_uafLock);  // held-aside DR blocks: verified by the helper at their release (their watch logs any write)
     const Ts3nCounters& z = ts3native_counters;
     Log("uaf: %s (save #%ld, world load #%ld): held %lu block(s) %lu MB, oldest freed %lu s ago, %d written now, %lu ms; session held %ld, freed %ld, "
-        "written %ld (0x40A00000 %ld), passed %ld, DR arms %ld%s", why, UafSave(), UafWorld(), n, mb, oldest / 1000, hits, GetTickCount() - t0,
-        z.uafHeld, z.uafFreed, z.uafHit, z.uafF5, z.uafPass, z.uafArms, g_uafDrChunk ? ", DR target set" : "");
+        "written %ld (0x40A00000 %ld), passed %ld, DR arms %ld%s; Object blocks held %ld (ObjectMaxSize %lu)", why, UafSave(), UafWorld(), n, mb, oldest / 1000, hits, GetTickCount() - t0,
+        z.uafHeld, z.uafFreed, z.uafHit, z.uafF5, z.uafPass, z.uafArms, g_uafDrChunk ? ", DR target set" : "", g_uafObjHeld, g_uafObjMax ? g_uafObjMax : g_uafMax);
 }
 
 static void UafArmStep(DWORD now) {  // helper thread: arm new held-aside blocks, release old ones
@@ -289,6 +305,13 @@ static DWORD WINAPI UafArmMain(LPVOID) {
     }
 }
 
+// 0.36.230: a jmp at 0x4E5920 into another module (S3SS, Apex, a debugger tool) is refused; ours ([Alloc], AllocSites) chain.
+// Returns that jmp's target, 0 = none or ours.
+static DWORD UafForeignJmp(const u8* t) {
+    if (t[0] != 0xE9) return 0;
+    const DWORD dst = (DWORD)(uintptr_t)(t + 5 + *(const LONG*)(t + 1));
+    return dst >= g_selfLo && dst < g_selfHi ? 0 : dst;
+}
 static bool UafInit(DWORD maxMB, DWORD maxBlocks) {
     const DWORD metaMB = (maxBlocks * (DWORD)sizeof(UafBlk) + kUafGoneN * (DWORD)sizeof(UafGone) + (1 << 20) - 1) >> 20;
     if (maxMB + metaMB > 64) maxMB = metaMB < 64 ? 64 - metaMB : 1;  // 32-bit address space: 64 MB in all
@@ -309,9 +332,14 @@ static bool ApplyUafCheck(const wchar_t* ini) {
     const DWORD maxBlocks = (DWORD)Clamp((int)GetPrivateProfileIntW(L"UafCheck", L"MaxBlocks", 262144, ini), 16, 1 << 20);
     g_uafDrArms = Clamp((int)GetPrivateProfileIntW(L"UafCheck", L"DrArms", 2, ini), 0, 4);
     g_uafDrHoldMs = (DWORD)Clamp((int)GetPrivateProfileIntW(L"UafCheck", L"DrHoldSec", 600, ini), 5, 86400) * 1000;
+    g_uafObjMax = (DWORD)Clamp((int)GetPrivateProfileIntW(L"UafCheck", L"ObjectMaxSize", 0, ini), 0, 65536);
     UafCrtNote("install");
     const u8* t = (const u8*)(uintptr_t)0x004E5920;
     if (!Readable(t, 10) || (t[0] != 0xE9 && memcmp(t, kEaLockedPrologue, sizeof(kEaLockedPrologue)))) { Log("SKIP uaf check: EA heap Free not as expected"); return false; }
+    if (const DWORD dst = UafForeignJmp(t)) {
+        Log("SKIP uaf check: EA heap Free 0x4E5920 is already patched by another module (jmp to 0x%08lX, outside ts3native); not chaining into it", dst);
+        return false;
+    }
     if (!UafInit(maxMB, maxBlocks)) { Log("FAIL uaf check: ring (err %lu)", GetLastError()); return false; }
     if (g_uafDrArms) {
         WpInstall();
@@ -322,7 +350,8 @@ static bool ApplyUafCheck(const wchar_t* ini) {
     g_uafFree = (EaFreeFn)AsDetour("EA heap Free (uaf check)", 0x004E5920, kEaLockedPrologue, (int)sizeof(kEaLockedPrologue), (void*)UafFreeHook, &g_uafFree);
     g_uafOn = g_uafFree != NULL;
     Log("uaf check %s (TEST-RUN TOOL, docs/539 §17): main heap [0x11CB864] blocks %lu-%lu bytes held filled with 0xFEEEFEEE, up to %lu blocks / %lu MB "
-        "(ring %lu KB), verified at eviction, save end, world quit and world load; DR arms %ld (hold %lu s)", g_uafOn ? "on" : "off (no hook)", g_uafMin,
-        g_uafMax, g_uafCap, g_uafMaxBytes >> 20, g_uafCap * (DWORD)sizeof(UafBlk) >> 10, g_uafDrArms, g_uafDrHoldMs / 1000);
+        "(ring %lu KB), verified at eviction, save end, world quit and world load; DR arms %ld (hold %lu s); Object blocks (ObjectService free 0x935E1B, "
+        "id kept) up to %lu bytes", g_uafOn ? "on" : "off (no hook)", g_uafMin, g_uafMax, g_uafCap, g_uafMaxBytes >> 20,
+        g_uafCap * (DWORD)sizeof(UafBlk) >> 10, g_uafDrArms, g_uafDrHoldMs / 1000, g_uafObjMax > g_uafMax ? g_uafObjMax : g_uafMax);
     return g_uafOn;
 }
