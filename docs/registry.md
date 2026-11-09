@@ -233,7 +233,9 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 928-929 | `DanceFloorDiag.cs` (`fixes-928`, docs/253 §11), `dancefloorlistguard` | built 2026-11-08 (pair dfguard-1108, not run): 928 guarded FindAndRouteOntoADanceFloorWithFollower calls, 929 list changes the snapshot loop got past (EA's next MoveNext would have thrown); agent `dancefloorguard_calls`, `dancefloorguard_changes` |
 | 930-932 | `RouteFixes.cs` `CheckIdle`, `WdShadow` (`fixes-930`, docs/250 §7.1) | wdasync-1109: `watchdogasync_stale` A1 verdicts dropped because the Sim changed during the wait (`H4Core.WdFresh`: gone, household, moved > 1 cm, other interaction / lot, not standing, routing; never acted on), `watchdogasync_shadow_runs` sync re-checks of A1 verdicts (switch `watchdogasyncshadow`, default off), `watchdogasync_shadow_mismatch` of them with another verdict (expected 0, each logged `watchdogasync shadow mismatch:`) |
 | 933 | `OutfitWait.cs` (`fixes-933`, issue #40, docs/224 §6), `outfitwaitpoll` | built 2026-11-09 (pair outfitwait-1109, not run): stale outfit waits ended because the helper's Sim is null or destroyed (task ended with ResetException; agent `outfitwaitpoll_dead_ended`) |
-| **934+** | next free | reserve here  |
+| 934-935 | `DeadSimHolders.cs` (`fixes-934`), `dreamnodedeadsim`, `overwatchdeadsim` | built 2026-11-10: household rule skips: 934 dream-node listeners kept because the gone Sim's owner is household, selected or of unknown scope, 935 Overwatch stuck-check entries kept for the same reason |
+| 936 | `OutfitWaitSaved.cs` (`fixes-936`), `outfitwaitsaved` | built 2026-11-10: household rule skips: saved makeover tasks left running because the gone actor's owner is household, selected or of unknown scope |
+| **937+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
