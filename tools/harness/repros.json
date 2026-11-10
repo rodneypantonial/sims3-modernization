@@ -1072,6 +1072,14 @@
     "save": "Baseline-BP",
     "steps": [
       {
+        "cmd": "test_env",
+        "args": {
+          "hour": 10
+        },
+        "waitS": 3,
+        "note": "2026-11-10: clock to 10:00 first. In release-verify-1111 he was stranded at 3:41 AM, the game queued GoHome and StuckWatchdog.Check (60 sim-minutes, GoHome) reset him home before the idle case (CheckIdle) could fire"
+      },
+      {
         "cmd": "place_sim",
         "args": {
           "sim": "Wogan Hemlock",
@@ -1097,6 +1105,14 @@
           "tries": 400
         },
         "note": "samples the lot for a spot failing the game's routability check and stands him there; keep the camera away (unseen townie = 60 sim-minute rule, else one sim-day). tries 400 (default 40): wdasync-fix3-1110 failed setup with 'no unroutable spot in 40 samples' (one route plan per sample, a one-off setup hitch)"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 1,
+        "note": "2026-11-10: no GoHome (or any interaction) pending, so Check() skips him (CurrentInteraction null) and only CheckIdle judges his spot"
       },
       {
         "cmd": "set_speed",
