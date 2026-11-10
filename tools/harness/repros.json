@@ -1099,6 +1099,14 @@
         "note": "2026-11-10: autonomy off before stranding him; in release-verify-1110 bp-wdasync-stuck-repro his autonomy walked him off the spot before the 60 sim-minute rule. The watchdog does not read autonomy, so the idle case still applies"
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 1,
+        "note": "v3 2026-11-10: pause across sim_strand + cancel (pause/act/unpause) so Go Home cannot start between them; the game queued it within ~8 s real at Triple speed and he walked off the spot"
+      },
+      {
         "cmd": "sim_strand",
         "args": {
           "sim": "Wogan Hemlock",
@@ -1111,44 +1119,39 @@
         "args": {
           "sim": "Wogan Hemlock"
         },
-        "waitS": 1,
-        "note": "2026-11-10: no GoHome (or any interaction) pending, so Check() skips him (CurrentInteraction null) and only CheckIdle judges his spot"
+        "note": "v3: same paused tick as sim_strand"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "maxDist": 1,
+          "notRouting": true
+        },
+        "note": "v3: FAILS SETUP when he is > 1 m from the strand spot or routing (sim_where records the spot sim_strand chose)"
       },
       {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
-        },
-        "waitS": 2
+        }
       },
       {
         "cmd": "cancel_interactions",
         "args": {
           "sim": "Wogan Hemlock"
         },
-        "waitS": 30,
-        "note": "2026-11-10 hold: autonomy is off, yet the game still queued an interaction (likely Go Home) after the single cancel and he walked 7-11 m off the strand spot (Apex runs 0511/0525: cancel_interactions returned [] then verdict A1 True @312.93,1495.05 / @395.5,1349.87 vs strand 306.57,1491.83 / 393.57,1360.70), so CheckIdle (needs him within 1 m for 60 sim-minutes) judged a routable spot. 12 cancels 30 s apart at ultra (~6 real min, past the 60 sim-minutes) keep his queue empty and him on the spot; a cancel of a running Go Home stops him where he stands"
+        "note": "2026-11-10 hold: autonomy is off, yet the game still queued an interaction (likely Go Home) after the single cancel and he walked 7-11 m off the strand spot (Apex runs 0511/0525: cancel_interactions returned [] then verdict A1 True @312.93,1495.05 / @395.5,1349.87 vs strand 306.57,1491.83 / 393.57,1360.70), so CheckIdle (needs him within 1 m for 60 sim-minutes) judged a routable spot. 12 cancels 30 s apart at ultra (~6 real min, past the 60 sim-minutes) keep his queue empty and him on the spot; a cancel of a running Go Home stops him where he stands",
+        "waitS": 5
       },
       {
-        "cmd": "cancel_interactions",
+        "cmd": "sim_where",
         "args": {
-          "sim": "Wogan Hemlock"
+          "sim": "Wogan Hemlock",
+          "maxDist": 1,
+          "notRouting": true
         },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
+        "note": "v3: first check 5 s after unpause (Go Home usually starts here)"
       },
       {
         "cmd": "cancel_interactions",
@@ -1205,6 +1208,36 @@
           "sim": "Wogan Hemlock"
         },
         "waitS": 30
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Wogan Hemlock",
+          "maxDist": 1,
+          "notRouting": true
+        },
+        "note": "v3: held for the whole 60 sim-minutes"
       }
     ],
     "watch": {
