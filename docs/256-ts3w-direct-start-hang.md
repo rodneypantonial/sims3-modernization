@@ -90,4 +90,62 @@ cross-process waits at startup and at DETACH. Not proven: there is no dump or `b
   bridge; Steam running or not; `bridge32.log`; dump).
 
 ## 7. Tester tool: one-hang evidence
-`tools/diag/ts3-hang-diag.bat` (runs `ts3-hang-diag.ps1`; Windows-only on purpose: Toolhelp32, dbghelp, event log; Windows PowerShell 5.1, no admin). Run it while TS3W.exe is hung, or with `-Launch` (starts TS3W.exe directly, waits 90 s for a window, collects if none). Writes `Desktop\ts3-hang-diag-<time>\` + `.zip`: per-process facts and thread states, full loaded-module lists (WOW64 included: shows whether `d3d9.dll`, `WININET.dll`, `.asi` loaded), minidumps of TS3W.exe and NvRemixBridge.exe (stacks, no full memory), copied Remix/ts3native/S3SS/Apex logs with last-write times (stale = never ran), Bin listing, Application event log. Never kills anything unless `-KillAfter`. `-SelfCheck` tests it on a harmless child process. Not captured: managed Mono stacks, thread start addresses (the .NET API returns 0; read stacks from the dump), anything before the tester ran it.
+`tools/diag/ts3-hang-diag.bat` (runs `ts3-hang-diag.ps1`; Windows-only on purpose: Toolhelp32, dbghelp, event log; Windows PowerShell 5.1, no admin). Run it while TS3W.exe is hung, or with `-Launch` (starts TS3W.exe directly, waits 90 s for a window, collects if none). Writes `Desktop\ts3-hang-diag-<time>\` + `.zip`: per-process facts and thread states, full loaded-module lists (WOW64 included: shows whether `d3d9.dll`, `WININET.dll`, `.asi` loaded), minidumps of TS3W.exe and NvRemixBridge.exe (stacks, TEBs and private memory since §8, no full memory), copied Remix/ts3native/S3SS/Apex logs with last-write times (stale = never ran), Bin listing, Application event log. Never kills anything unless `-KillAfter`. `-SelfCheck` tests it on a harmless child process. Not captured: managed Mono stacks, thread start addresses (the .NET API returns 0; read stacks from the dump), anything before the tester ran it.
+
+## 8. The tester's two hang captures (2026-11-10)
+
+Two zips from the §7 tool, both read offline (no debugger installed here; a small minidump parser in the session
+scratchpad, not committed). Tester paths, PIDs and channel GUIDs are left out.
+
+**What the two runs are [verified].** Both are direct starts by the tool's `-Launch`: the command line is the bare
+`TS3W.exe` path with no arguments, and each report is written 90 s after the process start (the `-Launch` wait). Both
+hung. Between them the tester updated Apex Radiance 3.0.0 to 3.1.0 and reinstalled the bridge files (`d3d9.dll`,
+`.trex\`, `dxvk.conf`). Same result with both versions. Neither run is a TS3.exe start, so there is no working run to
+compare against in these zips; the logs they copied (Apex, S3SS, ts3native, `bridge64.log`) are from an earlier
+working Steam start that night.
+
+**Where it stops [verified from the module lists, the same in both runs].**
+- Loaded: the bridge `d3d9.dll`, the Ultimate ASI Loader `WININET.dll`, its system `WININET.dll`, `dinput`/`dinput8`
+  (the bridge's input hooks), `ApexRadiance.asi` (with `D3DCOMPILER_47`, `cryptsp`, `windows.storage` after it), then
+  `Sims3SettingsSetter.asi` last.
+- Not loaded: `ts3native.asi`. The ASI loader loads the three in name order (Apex, S3SS, ts3native) [inferred:
+  directory order], so the process stops between mapping S3SS and loading ts3native. That fits the report that the
+  hang also happens without ts3native. **Not ours.**
+- Handles in the dump: the loader's `Ultimate-ASI-Loader-HookIAT<pid>` mutex (the ASIs load from an import hook after
+  the static DLLs are initialised, not from the loader's own `DllMain` [inferred from the name]), and Apex's
+  per-PID `ApexRadiance.<pid>` and `S3SSApex.<pid>` mutexes, so Apex's `DllMain` ran to its `CreateThread`.
+- No Apex or S3SS log line was written (both logs keep the earlier timestamp). Apex writes its first line in its init
+  thread (`OpenLog`), S3SS writes "Hook thread started" from `HookThread`.
+- 6 threads, all waiting: the main thread, Apex's init thread (its 64-bit stack holds `ApexRadiance.asi+0x7DD90` in
+  3.0.0 and `+0x82CB0` in 3.1.0, the thread start [inferred]), three ntdll thread-pool workers (the parallel loader's
+  [inferred]) and the input host thread. **No S3SS `HookThread`**: a thread created in `DllMain` exists at once even
+  while it waits for the loader lock (Apex's does), so S3SS's `DllMain` has not reached its `CreateThread`
+  (`dllmain.cpp:749` at `5eb2c65`) [inferred].
+
+**Bridge suspect from §4/§6: refuted for the start-up [verified].** No `NvRemixBridge.exe` process exists in either
+capture (the tool collects it when present). `bridge32.log` ends after the client's `DllMain` work (config, version,
+DirectInput hooks, 5 shared-memory channels), and every channel object of that attach is open in the dump
+(Module/Device channels, semaphores, events, `QueryResults`, the `Present` semaphore). The server is started only in
+`Direct3DCreate9` (§2, upstream), which is never reached. The bridge has nothing to wait on at this point, and the
+ASIs that load after it show its `DllMain` returned. (The bridge DETACH wait in §2 stays a possible cause for
+processes that do not exit, a separate symptom.)
+
+**Most likely hang site [inferred]: inside `Sims3SettingsSetter.asi`'s process attach**, before its hook thread starts:
+CRT/static init, then `DllMain` -> `InitializeAllocatorHooks` (reads `S3SS.toml` through `SHGetFolderPathW` and the
+localized folder name, `mi_option_set`, Detours on 15 `MSVCR80` allocator exports), the exe-name check, the hybrid-CPU
+CPUID fix. That runs under the loader lock, and Apex's init thread and the loader workers wait behind it. Not proven:
+the dumps hold no 32-bit stacks (below), the tester's S3SS file (2026-11-10 build) may be newer than our `5eb2c65`
+source, and why a Steam start (TS3.exe) gets past the same code is not explained by anything in these captures.
+Application event log: no TS3W or NvRemixBridge entries in either run.
+
+**Tool gap, fixed [verified on a 32-bit dummy].** Windows PowerShell 5.1 is 64-bit, so `MiniDumpWriteDump` of the
+32-bit game wrote only the 64-bit (WOW64 layer) stacks: no 32-bit TEB, stack or context. `ts3-hang-diag.ps1` now adds
+`MiniDumpWithProcessThreadData` (0x100) and `MiniDumpWithPrivateReadWriteMemory` (0x200). A dump of a 32-bit
+`cmd.exe` then has each thread's 32-bit TEB, stack range and WOW64 context (6.6 MB). Read it with WinDbg:
+`.effmach x86`, `!wow64exts.sw`, `~*kb`.
+
+**Owner and next steps.** Owner: S3SS's load (or S3SS together with something in the direct-start context)
+[inferred]; not ts3native, not the bridge server, not EA code. Next: (1) the tester reruns `-Launch` with the updated
+tool, so the main thread's 32-bit stack names the exact wait; (2) one direct start with `Sims3SettingsSetter.asi`
+moved out of `Game\Bin` (a single swap to confirm the site the dumps point to, not a bisect); (3) his S3SS version
+and whether `[patches.Mimalloc] enabled` is on in `S3SS.toml`. Workaround meanwhile: keep the Steam launch option.
