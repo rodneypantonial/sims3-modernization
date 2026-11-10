@@ -662,7 +662,7 @@ static void __fastcall TpPassChecked(void* self, void* edx, float dt) {
 }
 static void TestH2Threaded() {
     static_assert(offsetof(Ts3nCounters, h2Released) == 0x364C && offsetof(Ts3nCounters, h2PassLockN) == 0x3650 &&
-                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 6066 * 4, "v85 layout after v84 (docs/registry.md)");
+                  offsetof(Ts3nCounters, h2PassLockUs) == 0x3658 && offsetof(Ts3nCounters, h2ReleaseMaxUs) == 0x3660 && sizeof(Ts3nCounters) == 6112 * 4, "v85 layout after v84 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const LONG wd0 = k.watchdogs;
     QueryPerformanceFrequency(&g_qpf);
@@ -776,7 +776,7 @@ static void TestA10() {
                   offsetof(Ts3nCounters, arShadow) == 0x14DC && offsetof(Ts3nCounters, arActive) == 0x14E8 &&
                   offsetof(Ts3nCounters, arJobUs) == 0x14F4 && offsetof(Ts3nCounters, arSyncUs) == 0x1500 &&
                   offsetof(Ts3nCounters, arSyncN) == 0x150C && offsetof(Ts3nCounters, arMismatch) == 0x1518 &&
-                  offsetof(Ts3nCounters, arOrphan) == 0x151C && offsetof(Ts3nCounters, arReserved) == 0x1520 && sizeof(Ts3nCounters) >= 1353 * 4, "v40 layout");
+                  offsetof(Ts3nCounters, arOrphan) == 0x151C && offsetof(Ts3nCounters, arWdPass) == 0x1520 && sizeof(Ts3nCounters) >= 1353 * 4, "v40 layout");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.arReady, 0, sizeof(LONG) * 32);
     const LONG wd0 = k.watchdogs;
@@ -1026,6 +1026,66 @@ static void TestA10() {
         }
         assert(!AsyncBusy() && g_async.state == A_IDLE);
         memset(&k.afMode, 0, offsetof(Ts3nCounters, afActiveTrip) + 4 - offsetof(Ts3nCounters, afMode));
+    }
+
+    // 14. docs/250 §7.1 [RouteAsync] WatchdogKind2 (release shape Kinds=0 ForeignKinds=4): an own PlanFromPoint START starts
+    // only with the switch on and the watchdog tag (ScProbeMark bit 10) on its route; every other kind-2 call runs the game's IC
+    // directly (arWdPass), with no SyncIc (arSyncN unchanged)
+    {
+        const int ownKinds = g_arOwnKinds;
+        g_arOwnKinds = 0;
+        k.afKinds = 4;
+        const LONG sync0 = k.arSyncN[1], st0 = k.arStarted[1], wdN0 = k.wdJobN;
+        auto wdTag = [](DWORD h) { return ScProbeMark(h, 0x10400); };
+        // switch off: tagged or not, refused (as 0.36.238); q 9 says no; the IC call is the old A10 sync path
+        g_arWdKind2 = 0;
+        assert(!ArWould(kH1, 9));
+        assert(wdTag(kH1) == 0 && !ArStart(kH1, 2, p1) && !JobFor(kH1) && k.arStarted[1] == st0);
+        assert(ArCollect(2, out, kH1, p1) == out && ArSync(out, 2) && k.arSyncN[1] == sync0 + 1 && k.arWdPass == 0);
+        // switch on: an untagged own START is refused (the refused tagged one above used its tag up) and its IC goes straight
+        // to the game (no SyncIc)
+        g_arWdKind2 = 1;
+        assert(ArWould(kH1, 9));
+        assert(!ArStart(kH1, 2, p1) && !JobFor(kH1) && k.arStarted[1] == st0);
+        assert(ArCollect(2, out, kH1, p1) == out && ArSync(out, 2) && k.arSyncN[1] == sync0 + 1 && k.arWdPass == 1);
+        // a stuck-check tag (no bit 10) or the watchdog tag on another route does not open the gate
+        ScProbeMark(kH1, 0x10001);
+        assert(!ArStart(kH1, 2, p1) && !JobFor(kH1));
+        wdTag(kH2);
+        assert(!ArStart(kH1, 2, p1) && !JobFor(kH1) && k.arStarted[1] == st0);
+        // a foreign kind-2 START with the tag stays refused (ForeignKinds has no kind 2)
+        wdTag(kH1);
+        for (int c = 0; c < 3; c++) {
+            DWORD b;
+            memcpy(&b, &p1[c], 4);
+            GetOptionHook(kH1, b, kAsyncOptHi | kArHi | kArPtHi | (DWORD)c << 24, 1);
+        }
+        assert(!GetOptionHook(kH1, 0, kAsyncOptHi | kArHi | kArFgnHi | 2u << 24, 1) && !JobFor(kH1));
+        assert(!ArStart(kH1, 2, p1) && !JobFor(kH1) && k.arStarted[1] == st0);  // the refused foreign START used the tag up
+        // the watchdog-tagged own START: starts, labelled (sc bit 10, counted in wdJob*); another PlanFromPoint of this route
+        // (another point, nothing armed) is not passed through while the job is there: it meets the job (dropped, planned sync)
+        g_icSleepMs = 10;
+        assert(wdTag(kH1) == 0 && ArStart(kH1, 2, p1) && k.arStarted[1] == st0 + 1 && JobFor(kH1) && (JobFor(kH1)->sc & 0x400));
+        assert(ArCollect(2, out, kH1, p2) == out && ArSync(out, 2) && !JobFor(kH1) && k.arWdPass == 1 && k.arSyncN[1] == sync0 + 2);
+        Cancel(kH1);
+        // ... and READY then the IC take the worker's result
+        assert(wdTag(kH1) == 0 && ArStart(kH1, 2, p1) && k.arStarted[1] == st0 + 2);
+        WaitReady(kH1);
+        assert(ArCollect(2, out, kH1, p1) == out && ArFromJob(out, kH1, 2, p1) && k.arWdPass == 1 && k.wdJobN > wdN0);
+        Cancel(kH1);
+        g_icSleepMs = 0;
+        // the tag was used up by that START: the next own START of the route is refused again
+        assert(!ArStart(kH1, 2, p1) && !JobFor(kH1));
+        assert(ArCollect(2, out, kH1, p1) == out && ArSync(out, 2) && k.arWdPass == 2 && k.arSyncN[1] == sync0 + 2);
+        // kind 2 in Kinds: no pass-through (the old A10 path), q 9 yes without the switch
+        g_arWdKind2 = 0;
+        g_arOwnKinds = 2;
+        assert(ArWould(kH1, 9));
+        assert(ArCollect(2, out, kH1, p1) == out && ArSync(out, 2) && k.arWdPass == 2 && k.arSyncN[1] == sync0 + 3);
+        g_arOwnKinds = ownKinds;
+        k.afKinds = 0;
+        k.arWdPass = 0;
+        assert(!AsyncBusy() && g_async.state == A_IDLE);
     }
     assert(k.watchdogs == wd0);
     g_routeIsActive = savedActive;
@@ -1414,7 +1474,22 @@ static void TestFallback() {
         assert(IcPlanHook(out, kH1) == out);
         Cancel(kH1);
         assert(GetOptionHook(kH1, 0x20000 | 0x100, kProbeHi, 1) == 0 && g_scTagH == 0);  // other optLo forms: not this channel
+        // docs/250 §7.1 bit 10: the watchdog's idle check; a label only (no probe even with the cut bit, no sync mark), job time in v179
+        static_assert(offsetof(Ts3nCounters, wdJobN) == 0x5F18 && offsetof(Ts3nCounters, wdJobLong) == 0x5F24 && sizeof(Ts3nCounters) == 6112 * 4,
+                      "counters v179 after the v913 gap (docs/registry.md)");
+        const LONG wdN0 = k.wdJobN;
+        assert(GetOptionHook(kH1, 0x10000 | 0x400 | 0x100, kProbeHi, 1) == 0);
+        assert(Start(kH1));
+        assert(JobFor(kH1)->probe == 0 && JobFor(kH1)->sc == 0x10400 && g_scSyncH == 0);  // the cut bit is never part of the tag
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && k.wdJobN == wdN0 + 1 && k.wdJobMaxUs >= 0 && k.wdJobUs >= 0);
+        Cancel(kH1);
+        assert(Start(kH1) && JobFor(kH1)->sc == 0);  // one START per mark
+        WaitReady(kH1);
+        assert(IcPlanHook(out, kH1) == out && k.wdJobN == wdN0 + 1);
+        Cancel(kH1);
         char tb[48];
+        ScTagText(tb, sizeof(tb), 0x10400), assert(!strcmp(tb, ", watchdog check"));
         ScTagText(tb, sizeof(tb), 0), assert(!strcmp(tb, ", no stuck-check mark"));
         ScTagText(tb, sizeof(tb), 0x10000), assert(!strcmp(tb, ", stuck-check round ?"));
         ScTagText(tb, sizeof(tb), 0x10204), assert(!strcmp(tb, ", stuck-check round 4 (last)"));
@@ -1427,7 +1502,7 @@ static void TestFallback() {
     // docs/202 [UnseenFallback]: a MARK makes the route's next START a job under ufUs (worker deadline slot open); one START
     // per mark, a mark on another route or with ufMode 0 marks nothing; CUT? answers once; sync deadline choice; job end
     {
-        static_assert(offsetof(Ts3nCounters, ufMode) == 0x5360 && offsetof(Ts3nCounters, ufCutAsks) == 0x538C && sizeof(Ts3nCounters) == 6066 * 4,
+        static_assert(offsetof(Ts3nCounters, ufMode) == 0x5360 && offsetof(Ts3nCounters, ufCutAsks) == 0x538C && sizeof(Ts3nCounters) == 6112 * 4,
                       "counters v138 layout after v137 (docs/registry.md)");
         const LONG um0 = k.ufMode, uu0 = k.ufUs, ur0 = k.ufReady, pr0 = k.pdReady;
         // the 0.36.91 miss (sv-ufb-farcrowd-loop: a marked 402 ms sync plan, "world A* capped 0"): [UnseenFallback] alone,
@@ -1508,7 +1583,7 @@ static void TestFallback() {
     // 4c. docs/134 §11: the job cap is a deadline from the job's start, read every 4th cost call of either kind
     {
         static_assert(offsetof(Ts3nCounters, fbjcCapAtMaxUs) == 0x3604 && offsetof(Ts3nCounters, fbjcWaitHist) == 0x3634 &&
-                          sizeof(Ts3nCounters) == 6066 * 4, "counters v84 layout after v83 (docs/registry.md)");
+                          sizeof(Ts3nCounters) == 6112 * 4, "counters v84 layout after v83 (docs/registry.md)");
         const PlanLockedFn planSave = g_planOrig;
         const LONG readySave = k.budgetReady;
         g_planOrig = FbSlowSearch;
@@ -3951,7 +4026,7 @@ static void TestRouteSites() {
     reset();
     // gate site 16 (index 15, IC_World_FindPlacesOnShoreline, crash K) counts in v108, not in the v25 arrays
     static_assert(offsetof(Ts3nCounters, rgUnlocked3) == 0x45C4 && offsetof(Ts3nCounters, rgJob3) == 0x45C8 &&
-                  sizeof(Ts3nCounters) == 6066 * 4, "counters v108 layout after v107 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6112 * 4, "counters v108 layout after v107 (docs/registry.md)");
     assert(kRgSites[15].addr == 0x0078C440 && kRgSites[15].len == 6);
     k.rgUnlocked3 = k.rgJob3 = 0;
     RgEnter(15, &stack[20]);
@@ -4778,7 +4853,7 @@ static u8 __fastcall FakeUsfShould(void*, void*, void* obj) { assert(obj); retur
 static void TestFootprintDefer() {
     static_assert(offsetof(Ts3nCounters, usfReady) == 0x3174 && offsetof(Ts3nCounters, usfMode) == 0x3178 &&
                   offsetof(Ts3nCounters, usfApplied) == 0x31A4 && offsetof(Ts3nCounters, usfApplyInJob) == 0x31C4 &&
-                  sizeof(Ts3nCounters) == 6066 * 4, "v74 layout (without v52, v58)");
+                  sizeof(Ts3nCounters) == 6112 * 4, "v74 layout (without v52, v58)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -5014,7 +5089,7 @@ static DWORD WINAPI F2JobEnd(void*) {  // the running job ends a little later (a
 static void TestFootprintDefer2() {
     static_assert(offsetof(Ts3nCounters, fp2Mode) == 0x3FB4 && offsetof(Ts3nCounters, fp2Deferred) == 0x3FBC &&
                   offsetof(Ts3nCounters, fp2Forced) == 0x3FDC && offsetof(Ts3nCounters, fp2ApplyInJob) == 0x3FE8 &&
-                  sizeof(Ts3nCounters) == 6066 * 4, "counters v94 layout after v92 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6112 * 4, "counters v94 layout after v92 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -5292,7 +5367,7 @@ static DWORD WINAPI LrHoldThread(void*) { FpgHoldPoint(); return 0; }
 static void TestFp2LostRemoval() {
     static_assert(offsetof(Ts3nCounters, fp2lrMode) == 0x5DE8 && offsetof(Ts3nCounters, fp2lrOrderMiss) == 0x5E08 &&
                   offsetof(Ts3nCounters, fpgMode) == 0x5E0C && offsetof(Ts3nCounters, fpgHeld) == 0x5E34 &&
-                  sizeof(Ts3nCounters) == 6066 * 4, "counters v172 layout (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6112 * 4, "counters v172 layout (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -5570,7 +5645,7 @@ static unsigned __int64 __cdecl FakePfKey(int kind, int type, DWORD idLo, DWORD 
 
 static void TestPrivateFpDefer() {
     static_assert(offsetof(Ts3nCounters, pfReady) == 0x473C && offsetof(Ts3nCounters, pfMode) == 0x4740 &&
-                  offsetof(Ts3nCounters, pfApplyInJob) == 0x476C && sizeof(Ts3nCounters) == 6066 * 4,
+                  offsetof(Ts3nCounters, pfApplyInJob) == 0x476C && sizeof(Ts3nCounters) == 6112 * 4,
                   "counters v113 layout after v112 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
@@ -5791,7 +5866,7 @@ static u8 __fastcall PdFakePlan(void* world, void*, int*, int*, int*, DWORD, DWO
 static void TestPlanDrain() {
     static_assert(offsetof(Ts3nCounters, sdReady) == 0x4588 && offsetof(Ts3nCounters, sdMode) == 0x458C &&
                   offsetof(Ts3nCounters, sdSkip) == 0x45A8 && offsetof(Ts3nCounters, sdFail) == 0x45BC &&
-                  sizeof(Ts3nCounters) == 6066 * 4, "counters v107 layout after v106 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6112 * 4, "counters v107 layout after v106 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.discReady, 0, offsetof(Ts3nCounters, discOverflow) + 4 - offsetof(Ts3nCounters, discReady));
     memset((void*)&k.discDestroyMode, 0, offsetof(Ts3nCounters, discIdMismatch) + 4 - offsetof(Ts3nCounters, discDestroyMode));
@@ -6043,7 +6118,7 @@ static void TestXformGuard() {
 static void TestDestroyPark() {
     static_assert(offsetof(Ts3nCounters, dpReady) == 0x31DC && offsetof(Ts3nCounters, dpMode) == 0x31E0 &&
                   offsetof(Ts3nCounters, dpParked) == 0x31E4 && offsetof(Ts3nCounters, dpKeptWait) == 0x31E8 &&
-                  sizeof(Ts3nCounters) == 6066 * 4, "v76 layout after v75 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6112 * 4, "v76 layout after v75 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.dpReady = k.dpMode = k.dpParked = k.dpKeptWait = 0;
     k.vfRtDestroyWaitUs = 0;
@@ -7965,7 +8040,7 @@ static void TestAvoidRO() {
                       offsetof(Ts3nCounters, avShadow) == 0x31F4 && offsetof(Ts3nCounters, avSiteSkip) == 0x3204 &&
                       offsetof(Ts3nCounters, avFb) == 0x3208 && offsetof(Ts3nCounters, avUs) == 0x3230 &&
                       offsetof(Ts3nCounters, avTwSite) == 0x323C && offsetof(Ts3nCounters, avShadowRuns) == 0x3244 &&
-                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 6066 * 4,
+                      offsetof(Ts3nCounters, avSimWriteInRo) == 0x325C && sizeof(Ts3nCounters) == 6112 * 4,
                   "counters v74 layout (docs/registry.md)");
     using namespace av;
     Ts3nCounters& k = ts3native_counters;
@@ -8530,7 +8605,7 @@ static void TestProbeSnap() {
 static void TestCallSites() {
     static_assert(offsetof(Ts3nCounters, cpOn) == 0x517C && offsetof(Ts3nCounters, cpTrapUs) == 0x518C &&
                   offsetof(Ts3nCounters, cpLateMin) == 0x51A4 && offsetof(Ts3nCounters, plChunkMB) == 0x51CC &&
-                  offsetof(Ts3nCounters, rpSlimSpare) == 0x51F8 && sizeof(Ts3nCounters) == 0x5EC8 && offsetof(Ts3nCounters, luOn) == 0x51FC, "v130 + v131 + v132 + v133 layout");
+                  offsetof(Ts3nCounters, rpSlimSpare) == 0x51F8 && sizeof(Ts3nCounters) == 0x5F80 && offsetof(Ts3nCounters, luOn) == 0x51FC, "v130 + v131 + v132 + v133 layout");
     static_assert(sizeof(kVcCovSites) / sizeof(kVcCovSites[0]) == 2115, "coverage table = vcallsites5.h");
     Ts3nCounters& k = ts3native_counters;
     memset(&k.vcReady, 0, 10 * sizeof(LONG));
@@ -11661,7 +11736,7 @@ static void TestP4DoorDump() {
 // the same ids is bit 2 only; a clone leaf without the entry is "only live"; box mode dumps a matched plan, outside it not
 static void TestP4LotDump() {
     static_assert(offsetof(Ts3nCounters, ldDumps) == 0x4B3C && offsetof(Ts3nCounters, ldObL) == 0x4B60 &&
-                      offsetof(Ts3nCounters, ldSpare) == 0x4B64 && sizeof(Ts3nCounters) == 6066 * 4,
+                      offsetof(Ts3nCounters, ldSpare) == 0x4B64 && sizeof(Ts3nCounters) == 6112 * 4,
                   "counters v121 layout after v120 (docs/registry.md)");
     assert(ts3native_counters.version == 912);
     struct Side {
@@ -12521,10 +12596,10 @@ static void TestP5() {
     static_assert(offsetof(Ts3nCounters, m2Ready) == 0x2F70 && offsetof(Ts3nCounters, m2Take) == 0x2F74 &&
                   offsetof(Ts3nCounters, m2Fb) == 0x2F90 && offsetof(Ts3nCounters, m2VerM) == 0x2FDC &&
                   offsetof(Ts3nCounters, m2DoorHist) == 0x3000 && offsetof(Ts3nCounters, m2Guard) == 0x3024 &&
-                  sizeof(Ts3nCounters) == 6066 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6112 * 4, "counters v61 layout + v62 + v63 + v65 + v66 (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4QCut) == 0x30EC && offsetof(Ts3nCounters, p4QCutMiss) == 0x30F0 &&
                   offsetof(Ts3nCounters, p4WaitExt) == 0x30F4 && offsetof(Ts3nCounters, oiClone) == 0x30F8 &&
-                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 6066 * 4,
+                  offsetof(Ts3nCounters, rpHard) == 0x30FC && sizeof(Ts3nCounters) == 6112 * 4,
                   "counters v67 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, rpOldAsk) == 0x310C && offsetof(Ts3nCounters, p4AcqBad) == 0x3110, "counters v68 layout (docs/registry.md)");
     static_assert(offsetof(Ts3nCounters, p4Obst) == 0x3114 && offsetof(Ts3nCounters, p4ObstBusy) == 0x3118,
@@ -12770,7 +12845,15 @@ static void TestP5() {
 #include "compaction-test.h"  // TestCompaction ([Compaction], docs/204)
 #include "saveslim-test.h"  // TestSaveSlim ([SaveSlim], docs/15 phase 11)
 #include "rctrim-test.h"  // TestRcTrim ([ResourceCache] TrimAfterCleanup, docs/198 §6)
+#include "lptrim-test.h"  // TestLotPoolTrim ([LotPool] Trim, docs/541)
 #include "castrim-test.h"  // TestCasTrim ([CasTrim], docs/191 step 2)
+#include "uafcheck-test.h"  // TestUafCheck ([UafCheck], docs/539 §17)
+#include "slotguard-test.h"  // TestSlotGuard ([SlotGuard], [UafCheck] Object frees, docs/539 §18)
+#include "float5free-test.h"  // TestFloat5Free ([Float5Free], docs/539 §19)
+#include "f5watch-test.h"  // TestFloat5Watch ([Float5Sticky], [Float5Watch], [UafCheck] TravelHold, docs/539 §21)
+#include "monosig-test.h"     // TestMonoSigGuard ([MonoSigGuard], docs/539 §20)
+#include "s3sscompat-test.h"  // TestS3ssCompat ([S3SSCompat] StaleWriteGuard, docs/539 §22)
+#include "pkglock-test.h"  // TestPkgLock ([PkgLock], docs/539 §13.9)
 #include "eafix-test.h"   // TestEaCrashFixes ([EaCrashFixes] ConformActor + ThumbPose, docs/67 §26.4 / §27.5)
 #include "wastar-test.h"  // TestWorldAStarRefs ([EaCrashFixes] WorldAStarRefs, docs/67 §30)
 #include "earlyout-test.h"  // TestEarlyOut ([RouteEarlyOut] probe, docs/142)
@@ -12850,7 +12933,7 @@ static void P6eUseFree() {  // nothing keeps g_rpUse: the consumer can drain
 static void TestP6Early(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     static_assert(offsetof(Ts3nCounters, p6Early) == 0x4B7C && offsetof(Ts3nCounters, p6eRel) == 0x4B8C &&
                   offsetof(Ts3nCounters, p6eSkip) == 0x4B98 && offsetof(Ts3nCounters, p6eCopyUs) == 0x4BA8 &&
-                  offsetof(Ts3nCounters, p6eSpare) == 0x4BAC && sizeof(Ts3nCounters) == 6066 * 4,
+                  offsetof(Ts3nCounters, p6eSpare) == 0x4BAC && sizeof(Ts3nCounters) == 6112 * 4,
                   "counters v122 layout after v121 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     k.p6Plan = 1, k.p6Share = 1, k.p6Early = 1;
@@ -12957,7 +13040,7 @@ static void TestP6Kinds(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     static_assert(offsetof(Ts3nCounters, p6All) == 0x503C && offsetof(Ts3nCounters, pkArmed) == 0x5040 &&
                   offsetof(Ts3nCounters, pkVerify) == 0x5080 && offsetof(Ts3nCounters, pkUntaken) == 0x50C0 &&
                   offsetof(Ts3nCounters, pkAfSkip) == 0x50D0 && offsetof(Ts3nCounters, pkSpare) == 0x50D8 &&
-                  sizeof(Ts3nCounters) == 6066 * 4, "counters v127 layout after the v123-v126 reservations (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6112 * 4, "counters v127 layout after the v123-v126 reservations (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const LONG early = k.p6Early, share = k.p6Share;
     k.p6Early = 0, k.p6Share = 1;
@@ -13022,7 +13105,7 @@ static void TestP6Kinds(int* list, int* s, int* g, u8* opts, DWORD& seq) {
 // a deadline; past the deadline BudgetStep walls the edges and the job counts as capped
 static void TestP6Foreign(int* list, int* s, int* g, u8* opts, DWORD& seq) {
     static_assert(offsetof(Ts3nCounters, p6fbOn) == 0x50DC && offsetof(Ts3nCounters, p6fbCloneCapped) == 0x50F0 &&
-                  offsetof(Ts3nCounters, p6fbSpare) == 0x50F4 && sizeof(Ts3nCounters) == 6066 * 4,
+                  offsetof(Ts3nCounters, p6fbSpare) == 0x50F4 && sizeof(Ts3nCounters) == 6112 * 4,
                   "counters v128 layout after the v123-v127 pad (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     const LONG verify0 = g_p5Verify, ready0 = k.budgetReady, n0 = (LONG)g_p5N;
@@ -13098,7 +13181,7 @@ static void TestP6(int* list, int* s, int* g, u8* opts, DWORD& seq) {
                   offsetof(Ts3nCounters, p6BorrowMiss) == 0x4688 && offsetof(Ts3nCounters, p6ReAcqUs) == 0x46AC &&
                   offsetof(Ts3nCounters, p6jN) == 0x46B0 && offsetof(Ts3nCounters, p6jOut) == 0x4728 &&
                   offsetof(Ts3nCounters, p6jLines) == 0x4738 &&
-                  sizeof(Ts3nCounters) == 6066 * 4, "counters v112 layout after v111 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6112 * 4, "counters v112 layout after v111 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     assert(k.version == 912);
     // (f1) TakeKinds 8 (default): a Route.Plan START is not armed; 9: it is, and its answer is the clone's
@@ -13591,7 +13674,7 @@ static void TestInsFreeInPlace() {
 static void TestRecsUnlocked() {
     Ts3nCounters& k = ts3native_counters;
     static_assert(offsetof(Ts3nCounters, ulMode) == 0x4548 && offsetof(Ts3nCounters, ulFaults) == 0x4564 &&
-                  sizeof(Ts3nCounters) == 6066 * 4, "counters v105 layout after v104 (docs/registry.md)");
+                  sizeof(Ts3nCounters) == 6112 * 4, "counters v105 layout after v104 (docs/registry.md)");
     static DWORD simTid;
     const DWORD* savedSim = g_rtSimTidSlot;
     simTid = GetCurrentThreadId();
@@ -13903,7 +13986,7 @@ static void TestRemPatch() {
 // TestRemPatch's level-box / child stand-ins
 static void TestP5Covers() {
     static_assert(offsetof(Ts3nCounters, rpLockKeyForce) == 0x4568 && offsetof(Ts3nCounters, p5bWdEscalate) == 0x4578 &&
-                  offsetof(Ts3nCounters, p5StormRunMax) == 0x4584 && sizeof(Ts3nCounters) == 6066 * 4,
+                  offsetof(Ts3nCounters, p5StormRunMax) == 0x4584 && sizeof(Ts3nCounters) == 6112 * 4,
                   "counters v106 layout after v105 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     // the fake replay worlds above (TestSnapReplay .. TestInsFreeInPlace) ran with InsCheck 1: their inserts' differences
@@ -14034,6 +14117,26 @@ static void TestCycles() {
     assert(c1 > c0 && b1 > b0 && hz > 1e8 && hz < 1e10);
     printf("thread cycles: read %.0f ns each, a 20 ms busy loop counted %.2f GHz (cycle-ms/s use 2.3 GHz nominal: %.1f vs %.1f wall ms)\n",
            readNs, hz / 1e9, CycMsPerS(b1 - b0, 1.0), secs * 1000);
+}
+
+// [LauncherFix] (launcherfix.cpp): the TSLHost site as a tiny function; the patched bytes return 0x20 with a balanced stack
+static void TestLauncherFix() {
+    u8* m = (u8*)VirtualAlloc(NULL, 0x4000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    u8* site = m + 0x2000;
+    memcpy(site, kLfOrig, sizeof(kLfOrig));
+    site[8] = 0xC3;  // ret
+    const u8 callee[] = {0xB8, 0x28, 0x00, 0x00, 0x00, 0xC2, 0x04, 0x00};  // mov eax,28h ; ret 4 (the upload-failed result)
+    memcpy(site + 8 + (int)0xFFFFE7B3, callee, sizeof(callee));  // where the original rel32 points
+    assert(((int(__cdecl*)())site)() == 0x28);
+    site[1] = 0x8C;
+    assert(LfPatchSite(site) == -1 && site[0] == 0x50);  // other bytes: nothing written
+    site[1] = 0x8B;
+    assert(LfPatchSite(site) == 1 && !memcmp(site, kLfNew, sizeof(kLfNew)));
+    assert(((int(__cdecl*)())site)() == 0x20);
+    assert(LfPatchSite(site) == 0);
+    const LfUnicode yes = {22, 24, L"tslhost.DLL"}, no = {24, 26, L"TSLHost.dllx"}, other = {22, 24, L"TSLHost.exe"};
+    assert(LfIsTsl(&yes) && !LfIsTsl(&no) && !LfIsTsl(&other) && !LfIsTsl(NULL));
+    VirtualFree(m, 0, MEM_RELEASE);
 }
 
 int main() {
@@ -14178,11 +14281,23 @@ int main() {
     TestApex();
     TestCompaction();
     TestRcTrim();
+    TestLotPoolTrim();
     TestCasTrim();
     TestCasTrimSweep();
     TestCasTrimInv();
     TestCasTrimCells();
+    TestCasTrimMb();  // docs/539 §14
+    TestCasTrimOs();  // docs/539 §15
+    TestCasTrimTrap();  // docs/539 §16
+    TestCasTrimRealm();  // docs/539 §16.6
+    TestUafCheck();  // docs/539 §17
+    TestSlotGuard();  // docs/539 §18
+    TestFloat5Free();  // docs/539 §19
+    TestFloat5Watch();  // docs/539 §21
+    TestMonoSigGuard();  // docs/539 §20
+    TestS3ssCompat();  // docs/539 §22
     TestEaCrashFixes();
+    TestPkgLock();
     TestWorldAStarRefs();
     TestIlPatch();
     TestMonoJit();
@@ -14209,6 +14324,7 @@ int main() {
     TestIdleCheckC();
     TestMovedWaits();
     TestP6Waits();
+    TestLauncherFix();
     puts("selftest ok");
     return 0;
 }

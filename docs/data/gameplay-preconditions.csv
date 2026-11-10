@@ -126,8 +126,10 @@ method_touch,ReflectHandlers,Any,none (calls a method once with an uninitialized
 reflect_members,ReflectHandlers,Any,none (read),harness,,handler,none
 reflect_find_types,ReflectHandlers,Any,none (read),harness,,handler,none
 place_sim,ReproHandlers,Live,none: teleport (testingcheats / MasterController),cheat,,handler,live
+setup_sims,ReproHandlers,Live,"none: repro Sim setup (AGENTS.md): queues cancelled, teleport to the spot (teleport false: no move), motives maxed, moodlets cleared; skips only the waiting, the Sims then do the real actions",natural,,handler,live
 sim_go_home,ReproHandlers,Live,Go Home (active Sim) / autonomous for townies,natural,,handler,live
 sim_strand,ReproHandlers,Live,none: stands a Sim on an unroutable spot,stress,,handler,live
+sim_where,ReproHandlers,Any,none (read; fails when the Sim left the sim_strand spot),harness,,handler,none
 strand_many,HitchReproHandlers,Live,none,stress,,handler,live
 sim_visit_lot,ReproHandlers,Live,Go Here / Visit Lot on a lot,natural,active household Sim; townies go by autonomy or invitation,handler + R-HH-4,live
 sim_route_to,ReproHandlers,Live,Go Here,natural,active household Sim,handler,live
@@ -231,4 +233,19 @@ footprint_ghost_op,FootprintGhostHandlers,Any,none (a [Discourage] GhostTest op)
 footprint_ghost_verdict,FootprintGhostHandlers,Any,none (reads the tally),harness,after footprint_ghost_run,handler,none
 footprint_window_run,FootprintWindowHandlers,Live,none (the Sim is put on the slot; EA region sequence with a route job held by a test op; RemovalFirst off and on),cheat,after stove_wall_setup,handler,live
 footprint_window_verdict,FootprintWindowHandlers,Any,none (reads the tally),harness,after footprint_window_run,handler,none
-dance_together_floor,DanceFloorHandlers,Live,"none: two NPCs sent to a club with Visit Community Lot, then Dance Together pushed on them (an NPC chooses it by autonomy in play); short-term context set Friendly when EA would refuse",cheat,"a lot with a dance floor and a dance object (Waylon's Haunt, BP); NPCs only: never the active household, a selectable Sim or a Sim with no household",handler,live
+pkg_abba_repro,PkgAbbaHandlers,MainMenu,Load Game screen save-list reads (30 in a row; forced: ts3native [PkgLock] ReproWiden widens the EA lock window),stress,at the main menu (arm:true before the load),handler,none
+dance_together_floor,DanceFloorHandlers,Live,"none: NPC pairs of a pool of up to 6 put on a club dance floor by setup_sims, then Dance Together pushed on them (one pair or every pair at once) (an NPC chooses it by autonomy in play); short-term context set Friendly when EA would refuse",cheat,"a lot with a dance floor and a dance object (Waylon's Haunt, BP); NPCs only: never the active household, a selectable Sim or a Sim with no household",handler,live
+career_ladder,CareerLadderHandlers,Live,none for townies (promote / demote cheat; joins a job first when the townie has none),cheat,townies only: active household skipped (issue #40 leak stress),handler,live
+hold_sims,HoldSimsHandlers,Live,none: a test lazy mod (a static list that keeps every Sim it is shown),stress,no Sim is changed: the list only references them; test only (issue #40 deadsimhollow A/B),handler,live
+bad_tattoo,OutfitStressHandlers,Live,MagicMirror bad tattoo (one Sim at a time),stress,townies only: active household skipped; outfit churn at a rate no player produces (issue #40 leak stress),handler,live
+bad_makeover,OutfitStressHandlers,Live,MagicMirror bad makeover (one Sim at a time),stress,townies only: active household skipped; outfit churn at a rate no player produces (issue #40 leak stress),handler,live
+pet_adopt,PetHandlers,Live,none for townies (EA adoption path forced on a townie household),cheat,townies only: active household skipped (issue #40 leak stress; not run in game yet),handler,live
+pet_give_away,PetHandlers,Live,none for townies (EA give-away path forced on a townie household),cheat,townies only: active household skipped (issue #40 leak stress; not run in game yet),handler,live
+social,SocialRoundHandlers,Live,none: EA social queued by name on two townies (forced Fight! included),cheat,townies only: active household skipped (issue #40 leak stress),handler,live
+social_round,SocialRoundHandlers,Live,none: a round of EA socials between townies at once,stress,townies only: active household skipped (issue #40 leak stress),handler,live
+make_celebrity,StoryHandlers,Live,none for townies (EA force-set-level cheat path; level 0 removes the status),cheat,townies only: active household skipped (issue #40 leak stress),handler,live
+throw_party,StoryHandlers,Live,none: a townie throws a house party with townie guests,cheat,townies only: active household skipped (issue #40 leak stress),handler,live
+move_household,StoryHandlers,Live,Edit Town move of a townie household to a free furnished house,cheat,townies only: active household skipped (issue #40 leak stress),handler,live
+story_days,StoryHandlers,Live,none: EA story progression days on demand (mode and actions per day set),cheat,refused while the active household accepts roommates (issue #40 leak stress),handler,live
+story_burst,StoryHandlers,Live,none: EA story action step repeated without the daily cap and category cooldowns,stress,townies only: active household skipped (issue #40 leak stress),handler,live
+story_burst_state,StoryHandlers,Any,none (read),harness,,handler,none
