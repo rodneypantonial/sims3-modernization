@@ -1092,6 +1092,21 @@ export const naRow = (row: { pass?: boolean; crashed?: boolean; timedOut?: boole
 export const isFail = (l: string) => /^(FAIL|UNKNOWN): |^[\w.\- ]+: (FAIL|UNKNOWN)\b/.test(l);
 // the last "hang capture: ..." summary a child printed (game-alive.ts captureHang), up to the dump/file part, or null
 export const hangCaptureLine = (out: string): string | null => [...out.matchAll(/hang capture: [^\r\n]*/g)].at(-1)?.[0].replace(/; (dump|probe-out|[A-Z]:\\|\/).*$/, '') ?? null;
+// release-mode reload (bp-rel-reload-1111, 2026-11-10): the first save-matrix.ts run prints "reload: PENDING" + "summary: 0 cases ... pending: reload"
+// and exits non-zero; the restarts' --reload-check runs print the real result. The final reload result decides:
+// PENDING then PASS = PASS (first run's PENDING/summary lines dropped, exit 0 unless a real FAIL is left), no PASS at the end = FAIL with that reason
+export function reloadFinal(first: string[], firstCode: number | null, reloads: { side: string; code: number | null; timedOut: boolean; out: string }[]): { verdict: string[]; exitCode: number } {
+  const verdict = first.filter(l => !/^reload: PENDING|^summary: .*pending: reload/.test(l));
+  let bad = false;
+  for (const r of reloads) {
+    const v = silentFail(r.code, r.out, r.timedOut);
+    verdict.push(...v.map(l => `reload ${r.side}: ${l}`));
+    const ok = r.code === 0 && !r.timedOut && v.some(l => /^reload: PASS\b/.test(l)) && !v.some(isFail);
+    if (!ok) { bad = true; if (r.code === 0 && !r.timedOut && !v.some(isFail)) verdict.push(`FAIL: reload ${r.side}: no "reload: PASS" line, still PENDING`); }
+  }
+  if (reloads.length < 2 && !bad) { bad = true; verdict.push(`FAIL: reload: only ${reloads.length} of 2 reload checks ran, still PENDING`); }
+  return { verdict, exitCode: bad || verdict.some(isFail) ? (firstCode || 1) : 0 };
+}
 // a child that failed with no verdict line gets one naming that (2026-10-16 bp-travel-future: stopped from outside, the md said "-")
 export function silentFail(code: number | null, out: string, timedOut: boolean): string[] {
   const v = verdicts(out);
@@ -1570,6 +1585,17 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
   assert.ok(isFail('identical: FAIL') && isFail('reload on: FAIL: x') && isFail('FAIL: x') && isFail('bp-x: UNKNOWN: sims_activity answered 1 times (expected: no stuck)'));
   assert.deepEqual(verdicts('12:00:00 bp-x: UNKNOWN: counters missing from /native: a (expected: b)'), ['bp-x: UNKNOWN: counters missing from /native: a (expected: b)']);
   assert.ok(!isFail('summary: 3 PASS, 0 FAIL') && !isFail('control: PASS') && !isFail('PASS: no FAIL lines'));
+  { // bp-rel-reload-1111 04:24-04:30: PENDING from the matrix run, then PASS from both --reload-check runs = PASS
+    const pend = '04:24:32 reload: PENDING (reload commands above)\n04:24:33 summary: 0 cases, 0 passed, 0 failed, pending: reload', pass = '04:30:34 reload: PASS';
+    const first = silentFail(1, pend, false), ok = (side: string) => ({ side, code: 0, timedOut: false, out: pass });
+    assert.deepEqual(first, ['reload: PENDING (reload commands above)', 'summary: 0 cases, 0 passed, 0 failed, pending: reload']);
+    assert.deepEqual(reloadFinal(first, 1, [ok('on'), ok('off')]), { verdict: ['reload on: reload: PASS', 'reload off: reload: PASS'], exitCode: 0 });
+    const still = reloadFinal(first, 1, [ok('on'), { side: 'off', code: 0, timedOut: false, out: '04:27:33 reload: PENDING (reload commands above)' }]);
+    assert.equal(still.exitCode, 1); assert.ok(still.verdict.some(l => /^FAIL: reload off: no "reload: PASS" line, still PENDING/.test(l)));
+    assert.equal(reloadFinal(first, 1, [ok('on')]).exitCode, 1);
+    assert.equal(reloadFinal(first, 1, [ok('on'), { side: 'off', code: 1, timedOut: false, out: '04:30:00 reload: FAIL' }]).exitCode, 1);
+    assert.equal(reloadFinal([...first, 'identical: FAIL'], 1, [ok('on'), ok('off')]).exitCode, 1);
+  }
   assert.deepEqual(silentFail(1, matrix, false), verdicts(matrix));
   { // docs/236 Round 9: N/A rows (offer never appeared) are neither PASS nor FAIL
     const na = 'N/A: not triggered: no dialog matching "x" in 6 min (1 windows); the offer never appeared (Steam edition: never seen there); nothing accepted';
@@ -2940,6 +2966,7 @@ for (const [n, j] of jobs.entries()) {
         afterRun = { mem: await get('memory'), native: await get('native') }; // the matrix load's numbers, not the reload loads'
         if (existsSync(LOG)) { const f = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-matrix-ts3native.log`); copyFileSync(LOG, f); row.phaseLogs = [...(row.phaseLogs ?? []), f]; }
         const pend = JSON.parse(readFileSync(join(ROOT, 'probe-out', 'save-matrix', 'reload-pending.json'), 'utf8'));
+        const rcs: { side: string; code: number | null; timedOut: boolean; out: string }[] = [];
         for (const side of ['on', 'off'] as const) {
           const name = String(pend[side]?.save ?? '');
           if (!name) throw new Error(`reload: no ${side} save in reload-pending.json`);
@@ -2955,9 +2982,11 @@ for (const [n, j] of jobs.entries()) {
           if (ls.code !== 0) throw new Error(`reload ${side}: cycle.ts --save exit ${ls.code}${ls.timedOut ? ' (timeout)' : ''}`);
           logVersionGate();
           const rc = await node([H('save-matrix.ts'), '--reload-check', ...(side === 'off' ? ['--off'] : [])], logFile, deadline);
-          row.verdict.push(...silentFail(rc.code, rc.out, rc.timedOut).map(v => `reload ${side}: ${v}`));
-          if (rc.code !== 0 || rc.timedOut) { row.exitCode = rc.code || 1; row.timedOut ||= rc.timedOut; break; }
+          rcs.push({ side, code: rc.code, timedOut: rc.timedOut, out: rc.out });
+          if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; break; }
         }
+        const fin = reloadFinal(row.verdict, row.exitCode, rcs); // the final reload result decides, not the first run's PENDING
+        row.verdict = fin.verdict; row.exitCode = fin.exitCode;
       }
       if (j.run.profile) row.stop = STOP_LINE.exec(r.out)?.[1] ?? null; // loop repro: 'stopped at N events after M min (...)' or the cap line
       // a loop that met its stop rule is not a failure of its own: when the child named a FAIL (e.g. fixes counters), the profile
