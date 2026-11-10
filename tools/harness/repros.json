@@ -1099,12 +1099,12 @@
         "note": "2026-11-10: autonomy off before stranding him; in release-verify-1110 bp-wdasync-stuck-repro his autonomy walked him off the spot before the 60 sim-minute rule. The watchdog does not read autonomy, so the idle case still applies"
       },
       {
-        "cmd": "set_speed",
+        "cmd": "cancel_interactions",
         "args": {
-          "speed": "pause"
+          "sim": "Wogan Hemlock"
         },
-        "waitS": 1,
-        "note": "v3 2026-11-10: pause across sim_strand + cancel (pause/act/unpause) so Go Home cannot start between them; the game queued it within ~8 s real at Triple speed and he walked off the spot"
+        "waitS": 2,
+        "note": "v4 2026-11-10: game running (the profile unpaused it), so a sitting Sim stands up and anything queued ends before the strand. v3 paused across sim_strand: sim_where then read standing=false at the strand spot in both runs, and CheckIdle only judges a standing Sim (TownieUnseen also needs standing), so he was never judged there; no pause again (1111b, the one PASS, had none)"
       },
       {
         "cmd": "sim_strand",
@@ -1119,7 +1119,23 @@
         "args": {
           "sim": "Wogan Hemlock"
         },
-        "note": "v3: same paused tick as sim_strand"
+        "waitS": 1,
+        "note": "v4: right after the strand, as 1111b (this cancel caught a queued Go Home there)"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 1,
+        "note": "v4: two more within ~2 s (~15 sim-minutes at Triple): 1110c queued Go Home just after the first cancel"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Wogan Hemlock"
+        },
+        "waitS": 1
       },
       {
         "cmd": "sim_where",
@@ -1128,116 +1144,16 @@
           "maxDist": 1,
           "notRouting": true
         },
-        "note": "v3: FAILS SETUP when he is > 1 m from the strand spot or routing (sim_where records the spot sim_strand chose)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "ultra"
-        }
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "note": "2026-11-10 hold: autonomy is off, yet the game still queued an interaction (likely Go Home) after the single cancel and he walked 7-11 m off the strand spot (Apex runs 0511/0525: cancel_interactions returned [] then verdict A1 True @312.93,1495.05 / @395.5,1349.87 vs strand 306.57,1491.83 / 393.57,1360.70), so CheckIdle (needs him within 1 m for 60 sim-minutes) judged a routable spot. 12 cancels 30 s apart at ultra (~6 real min, past the 60 sim-minutes) keep his queue empty and him on the spot; a cancel of a running Go Home stops him where he stands",
-        "waitS": 5
+        "note": "v4: FAILS SETUP when he is > 1 m from the strand spot or routing, ~3 s after the strand (before the 60 sim-minutes, ~8 s at Triple). No later held check: the fix itself moves him once it judges the spot, and v3's 12 cancels over 6 real min spanned ~45 sim-hours (inferred from 7.6 sim-min/s) (the sim-day rules then reset him and he ended at home, 560 m away)"
       },
       {
         "cmd": "sim_where",
         "args": {
-          "sim": "Wogan Hemlock",
-          "maxDist": 1,
-          "notRouting": true
-        },
-        "note": "v3: first check 5 s after unpause (Go Home usually starts here)"
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
           "sim": "Wogan Hemlock"
         },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Wogan Hemlock"
-        },
-        "waitS": 30
-      },
-      {
-        "cmd": "sim_where",
-        "args": {
-          "sim": "Wogan Hemlock",
-          "maxDist": 1,
-          "notRouting": true
-        },
-        "note": "v3: held for the whole 60 sim-minutes"
+        "waitS": 30,
+        "optional": true,
+        "note": "v4: log only, ~30 s later (~4 sim-hours): where the fix (or anything else) put him"
       }
     ],
     "watch": {
@@ -1246,7 +1162,7 @@
       "min": 1,
       "minutes": 6
     },
-    "expect": "(setup: Wogan stays on the strand spot for the whole hold; the queue jobs logForbid the verdict 'True @' line, i.e. he stood on a routable spot) within ~70 sim-minutes recent/moved show 'Wogan Hemlock -> watchdog reset (idle on unroutable spot)' and he stands on a routable spot of the lot (or at its front door); watchdog_idle_verdicts >= 1, safespot_checks rises by at most one per pass for him; with --set watchdogidle=false he stays put (counter flat)",
+    "expect": "(setup: Wogan is within 1 m of the strand spot and not routing ~3 s after it; queue jobs require a 'Wogan Hemlock (A1|sync) False' verdict line. True verdicts for him are normal: at load, from his home spot, and after the fix moved him) within ~70 sim-minutes recent/moved show 'Wogan Hemlock -> watchdog reset (idle on unroutable spot)' and he stands on a routable spot of the lot (or at its front door); watchdog_idle_verdicts >= 1, safespot_checks rises by at most one per pass for him; with --set watchdogidle=false he stays put (counter flat)",
     "area": [
       312.4,
       1497

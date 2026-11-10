@@ -1,5 +1,5 @@
 {
-  "note": "A/B of the bp-idle-unroutable v3 hold (docs/254): job 1 without Apex, job 2 with Apex 3.0.0. Run after merging bugfix/idle-unroutable-v3 and rebuilding ts3agent.",
+  "note": "A/B of the bp-idle-unroutable hold (docs/254): job 1 without Apex, job 2 with Apex 3.0.0. v4 (bugfix/idle-unroutable-v4): repro without the pause and the 6-minute cancel train; gate drops the Wogan True/other-lot forbids. Last fix round: if v4 fails, the stuck repro is disabled.",
   "stopQueueOnFail": false,
   "jobs": [
     {
@@ -17,15 +17,13 @@
       },
       "logForbid": {
         "^FAIL\\b": 0,
-        "watchdogasync shadow mismatch:": 0,
-        "watchdog idle verdict: Wogan Hemlock (A1|sync) True @": 0,
-        "watchdog idle verdict: Wogan Hemlock \\S+ (True|False)( stale)? @\\S+ on (?!Community Lot)": 0
+        "watchdogasync shadow mismatch:": 0
       },
       "gameArgs": [
         "-disablestoryprogression"
       ],
       "id": "bp-wdasync-stuck-v3-noapex",
-      "note": "[v3 hold] [release-followup-1111: rerun of release-verify-1111 bp-wdasync-stuck-repro-1111 with the fixed repro bp-idle-unroutable] [est 18 min] Fix: repro now sets the clock to 10:00 (test_env hour) before place_sim and cancels his queue right after sim_strand, so the game cannot queue GoHome and the 60-minute GoHome reset (StuckWatchdog.Check) cannot beat CheckIdle. Same PASS rule as 1111: watchdog_idle_unroutable>=1 AND a \"watchdog idle verdict: Wogan Hemlock (A1|sync) False\" line AND no non-stale True verdict for him; new logForbid: any verdict line for him on a lot other than Community Lot fails the job (he left the diner lot before being judged). Repro bp-idle-unroutable now pauses across sim_strand+cancel and sim_where fails setup if he leaves the strand spot (bugfix/idle-unroutable-v3; needs the ts3agent built from that branch). Apex must NOT be installed.",
+      "note": "[v4 2026-11-10, last fix round] v3 FAILED setup (sim_where: 560 m from the strand spot at the end, at his home lot): v3 paused across sim_strand and he read standing=false there, so CheckIdle (standing only) never judged him; 12 cancels at Triple over 6 real min spanned ~45 sim-hours (inferred from 7.6 sim-min/s), past the sim-day rules. v4 repro: no pause, 3 cancels within ~2 s of the strand, one held check ~3 s after it, no end-of-hold check (the fix moves him). Gate: dropped logForbid Wogan True @ (a True verdict is normal at load from his home spot and after the fix moved him: 1111b, the one PASS, logged both) and the not-Community-Lot forbid (same load line; 1111b stranded him on East Tradewinds). PASS = watchdog_idle_unroutable>=1 AND a Wogan (A1|sync) False verdict line. [v3 hold] [release-followup-1111: rerun of release-verify-1111 bp-wdasync-stuck-repro-1111 with the fixed repro bp-idle-unroutable] [est 18 min] Fix: repro now sets the clock to 10:00 (test_env hour) before place_sim and cancels his queue right after sim_strand, so the game cannot queue GoHome and the 60-minute GoHome reset (StuckWatchdog.Check) cannot beat CheckIdle. Same PASS rule as 1111: watchdog_idle_unroutable>=1 AND a \"watchdog idle verdict: Wogan Hemlock (A1|sync) False\" line AND no non-stale True verdict for him; new logForbid: any verdict line for him on a lot other than Community Lot fails the job (he left the diner lot before being judged). Repro bp-idle-unroutable now pauses across sim_strand+cancel and sim_where fails setup if he leaves the strand spot (bugfix/idle-unroutable-v3; needs the ts3agent built from that branch). Apex must NOT be installed.",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -83,15 +81,6 @@
             "ts3fixes: watchdogasync shadow mismatch: Wogan Hemlock A1 True sync False @41.2,-17.85"
           ]
         },
-        "watchdog idle verdict: Wogan Hemlock (A1|sync) True @": {
-          "match": [
-            "ts3fixes: watchdog idle verdict: Wogan Hemlock A1 True @307.56,1495.18 on Community Lot"
-          ],
-          "noMatch": [
-            "ts3fixes: watchdog idle verdict: Wogan Hemlock A1 True stale @307.56,1495.18 on Community Lot",
-            "ts3fixes: watchdog idle verdict: Wogan Hemlock A1 False @307.56,1495.18 on Community Lot"
-          ]
-        },
         "^ts3native 0.36.239 ": {
           "match": [
             "ts3native 0.36.239 2026-11-10 14:30:00"
@@ -99,15 +88,6 @@
           "noMatch": [
             "ts3native 0.36.238 2026-11-10 01:30:00",
             "ts3native 0.36.2390 2026-11-10 14:30:00"
-          ]
-        },
-        "watchdog idle verdict: Wogan Hemlock \\S+ (True|False)( stale)? @\\S+ on (?!Community Lot)": {
-          "match": [
-            "ts3fixes: watchdog idle verdict: Wogan Hemlock A1 False @41.2,-17.85 on The Tidewater - 2br, 2ba"
-          ],
-          "noMatch": [
-            "ts3fixes: watchdog idle verdict: Wogan Hemlock A1 False @307.56,1495.18 on Community Lot",
-            "ts3fixes: watchdog idle verdict: Lenny Shutter A1 False @1335.48,1856.96 on Cliff Cottage - 1br, 2 ba"
           ]
         }
       },
@@ -120,7 +100,7 @@
     },
     {
       "id": "bp-apex300-wdasync-stuck-v3",
-      "note": "[v3 hold] Apex must be installed in Bin for this job only: the runner handles install/removal. [est 18 min] routing + watchdogasync with Apex 3.0.0 (Apex ObjectLookupIndex / ObjectIdMap answer the object lookups our route worker and the A1 watchdog job make): same checks as release-verify-1111 bp-wdasync-stuck-repro-1111 (repro bp-idle-unroutable, verdict False for Wogan Hemlock, no shadow mismatch) plus Apex found. Same repro hold v3.",
+      "note": "[v4 2026-11-10, last fix round] v3 FAILED setup (sim_where: 560 m from the strand spot at the end, at his home lot): v3 paused across sim_strand and he read standing=false there, so CheckIdle (standing only) never judged him; 12 cancels at Triple over 6 real min spanned ~45 sim-hours (inferred from 7.6 sim-min/s), past the sim-day rules. v4 repro: no pause, 3 cancels within ~2 s of the strand, one held check ~3 s after it, no end-of-hold check (the fix moves him). Gate: dropped logForbid Wogan True @ (a True verdict is normal at load from his home spot and after the fix moved him: 1111b, the one PASS, logged both) and the not-Community-Lot forbid (same load line; 1111b stranded him on East Tradewinds). PASS = watchdog_idle_unroutable>=1 AND a Wogan (A1|sync) False verdict line. [v3 hold] Apex must be installed in Bin for this job only: the runner handles install/removal. [est 18 min] routing + watchdogasync with Apex 3.0.0 (Apex ObjectLookupIndex / ObjectIdMap answer the object lookups our route worker and the A1 watchdog job make): same checks as release-verify-1111 bp-wdasync-stuck-repro-1111 (repro bp-idle-unroutable, verdict False for Wogan Hemlock, no shadow mismatch) plus Apex found. Same repro hold v3.",
       "asi": "game-copy/ts3native.asi.rc1111",
       "iniBase": "game-copy/ts3native.ini.rc1111",
       "fixesPackage": "game-copy/ts3fixes.package.rc1111",
@@ -161,8 +141,7 @@
       },
       "logForbid": {
         "^FAIL\\b": 0,
-        "watchdogasync shadow mismatch:": 0,
-        "watchdog idle verdict: Wogan Hemlock (A1|sync) True @": 0
+        "watchdogasync shadow mismatch:": 0
       },
       "regexCases": {
         "^ts3native 0.36.239 ": {
@@ -220,15 +199,6 @@
           ],
           "noMatch": [
             "watchdogasync shadow: checks 12, mismatches 0"
-          ]
-        },
-        "watchdog idle verdict: Wogan Hemlock (A1|sync) True @": {
-          "match": [
-            "ts3fixes: watchdog idle verdict: Wogan Hemlock A1 True @307.56,1495.18 on Community Lot"
-          ],
-          "noMatch": [
-            "ts3fixes: watchdog idle verdict: Wogan Hemlock A1 True stale @307.56,1495.18 on Community Lot",
-            "ts3fixes: watchdog idle verdict: Wogan Hemlock A1 False @307.56,1495.18 on Community Lot"
           ]
         }
       }
