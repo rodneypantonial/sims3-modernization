@@ -4,6 +4,7 @@
 //   --stay: travel case only goes out and stays (no save away, no trip back) and leaves the save fixes as they are; for
 //     profile-world.ts --travel, which runs a repro in the destination world after this exits (docs/117 §2.11)
 //   --trips N: travel case repeats the round trip (out, save away, back, save home) N times (default 1)
+//   --clear-recovery: vacation trip 1 also sends clear_recovery (for callers that run one trip per call after an earlier vacation)
 //   --mem-marks: travel case brackets the trips with [MemDiag] samples (agent mem_mark / mem_gc, docs/191; repro
 //     leak-travel-roundtrip-x3): base + mem_gc before trip 1, then per trip marks away / home and a mem_gc at home; same tags
 //     every trip, so node tools/mem-report.ts report shows per-trip deltas (gc-after = per trip after GC)
@@ -38,7 +39,7 @@ import { vanilla } from './vanilla.ts';
 const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
   to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, stay: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
-  trips: { type: 'string', default: '1' }, 'mem-marks': { type: 'boolean' }, port: { type: 'string', default: '47891' }, fixes: { type: 'string', default: 'all' },
+  trips: { type: 'string', default: '1' }, 'mem-marks': { type: 'boolean' }, port: { type: 'string', default: '47891' }, 'clear-recovery': { type: 'boolean' }, fixes: { type: 'string', default: 'all' },
 } });
 if (!['all', 'shipped'].includes(values.fixes!)) { console.error(`--fixes must be all or shipped, not ${values.fixes}`); process.exit(2); }
 const SHIPPED = values.fixes === 'shipped';
@@ -942,8 +943,8 @@ const CASES: Case[] = [
         // autonomy off for the travellers only: University / future take the active Sim alone, a vacation the household
         // trip 2+ to a vacation world: the game refuses Sims back from a vacation ("still recovering", WentToLocation buff);
         // clear_recovery drops that buff (STRESS shortcut, not a player flow; alloc-sites 2026-10-26 trip 2 failed on it)
-        const again = t > 1 && trip[0] === 'travel_vacation';
-        if (again && t === 2) checks.push({ name: 'vacation cooldown', status: 'info', why: 'trips 2+ clear the WentToLocation buff (stress shortcut)' });
+        const again = (t > 1 || values['clear-recovery']) && trip[0] === 'travel_vacation';
+        if (again && (t === 2 || (t === 1 && values['clear-recovery']))) checks.push({ name: 'vacation cooldown', status: 'info', why: 'trips 2+ clear the WentToLocation buff (stress shortcut)' });
         const out = await enterWorld(trip[0], again ? { ...trip[1], clear_recovery: true } : trip[1], home, uni || fut ? 'active' : 'household');
         checks.push(...travelSaveChecks(leg, out.travelEvs));
         if (values.stay) { checks.push({ name: 'stay', status: 'info', why: `staying in ${out.world} (--stay)` }); return { fixes, saves, checks }; }

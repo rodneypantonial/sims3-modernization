@@ -128,7 +128,7 @@ let last = s0;
 for (let t = 1; t <= TRIPS; t++) {
   log(`deadsim: trip ${t}/${TRIPS}: stress ${values['stress-min']} min`);
   await stress((t - 1) * STRESS_MS);
-  const r = spawnSync(process.execPath, [join(ROOT, 'tools', 'harness', 'save-matrix.ts'), '--travel', '--cases', 'travel', '--to', 'france', '--trips', '1', '--mem-marks', '--port', values.port!], { stdio: 'inherit', timeout: 30 * 60000 });
+  const r = spawnSync(process.execPath, [join(ROOT, 'tools', 'harness', 'save-matrix.ts'), '--travel', '--cases', 'travel', '--to', 'france', '--trips', '1', ...(t >= 2 ? ['--clear-recovery'] : []), '--mem-marks', '--port', values.port!], { stdio: 'inherit', timeout: 30 * 60000 });
   if (r.status !== 0) { fails.push(`trip ${t}: save-matrix travel exit ${r.status ?? r.signal}`); break; }
   last = await snap(`trip ${t}`);
   const f = judge(ON, last, s0.hh, t === TRIPS);
