@@ -822,7 +822,36 @@
           "value": 0,
           "why": "fault in compiled code"
         }
-      ]
+      ],
+      "regexCases": {
+        "OK   mono jit capture": {
+          "match": [
+            "OK   mono jit capture (docs/537 §17, §19): sampled at JitEnter, lazy bodies, inlined sites"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=0, Ldsflda=0",
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0"
+          ]
+        },
+        "jit capture: fault": {
+          "match": [
+            "jit capture: fault C0000005 at 0CC393F8, data 00000000, in a sample of System.Array.Copy"
+          ],
+          "noMatch": [
+            "jit capture: 723 samples (599 first, 124 reservoir), 50649 objects, 1495 KB; skipped budget 7046355, no buffer room 0, file full 0, faults 0; cuts 64662 (16060 not listed), truncated 8"
+          ]
+        }
+      }
     },
     {
       "id": "ip-jit-c3g-capture",
@@ -880,7 +909,36 @@
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
         }
       },
-      "timeoutMin": 30
+      "timeoutMin": 30,
+      "regexCases": {
+        "OK   mono jit capture": {
+          "match": [
+            "OK   mono jit capture (docs/537 §17, §19): sampled at JitEnter, lazy bodies, inlined sites"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=0, Ldsflda=0",
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0"
+          ]
+        },
+        "jit capture: fault": {
+          "match": [
+            "jit capture: fault C0000005 at 0CC393F8, data 00000000, in a sample of System.Array.Copy"
+          ],
+          "noMatch": [
+            "jit capture: 723 samples (599 first, 124 reservoir), 50649 objects, 1495 KB; skipped budget 7046355, no buffer room 0, file full 0, faults 0; cuts 64662 (16060 not listed), truncated 8"
+          ]
+        }
+      }
     },
     {
       "id": "sv-jit-c3g-capture",
@@ -938,7 +996,36 @@
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
         }
       },
-      "timeoutMin": 30
+      "timeoutMin": 30,
+      "regexCases": {
+        "OK   mono jit capture": {
+          "match": [
+            "OK   mono jit capture (docs/537 §17, §19): sampled at JitEnter, lazy bodies, inlined sites"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=0, Ldsflda=0",
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0"
+          ]
+        },
+        "jit capture: fault": {
+          "match": [
+            "jit capture: fault C0000005 at 0CC393F8, data 00000000, in a sample of System.Array.Copy"
+          ],
+          "noMatch": [
+            "jit capture: 723 samples (599 first, 124 reservoir), 50649 objects, 1495 KB; skipped budget 7046355, no buffer room 0, file full 0, faults 0; cuts 64662 (16060 not listed), truncated 8"
+          ]
+        }
+      }
     },
     {
       "id": "bp-jit-c3g-bundle-on",
@@ -996,7 +1083,37 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=0, Ldsflda=0",
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "bp-jit-c3g-bundle-off",
@@ -1054,7 +1171,35 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, FastCopy=0, Ldsflda=0"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "ip-jit-c3g-bundle-on",
@@ -1113,7 +1258,37 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=0, Ldsflda=0",
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "ip-jit-c3g-bundle-off",
@@ -1172,7 +1347,35 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, FastCopy=0, Ldsflda=0"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "sv-jit-c3g-bundle-on",
@@ -1231,7 +1434,37 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=0, Ldsflda=0",
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "sv-jit-c3g-bundle-off",
@@ -1290,7 +1523,35 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, FastCopy=0, Ldsflda=0"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "bp-jit-ac5-smoke",
@@ -1351,7 +1612,44 @@
       },
       "timeoutMin": 20,
       "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
-      "stopQueueOnFail": true
+      "stopQueueOnFail": true,
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=0",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ]
+        },
+        "^jit: clause lazy body .*Array\\.Copy": {
+          "match": [
+            "jit: clause lazy body System.Array.Copy: 68 of 199 positions in clauses, 408 words, kind 0 try 205+15 handler 220+65, kind 0 try 317+15 handler 332+65"
+          ],
+          "noMatch": [
+            "jit: clause lazy body MonoHostTest.JitK.CatchOnly: 9 of 12 positions in clauses, 21 words, kind 0 try 2+9 handler 11+7"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "bp-jit-ac5-capture",
@@ -1411,7 +1709,43 @@
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
         }
       },
-      "timeoutMin": 35
+      "timeoutMin": 35,
+      "regexCases": {
+        "OK   mono jit capture": {
+          "match": [
+            "OK   mono jit capture (docs/537 §17, §19): sampled at JitEnter, lazy bodies, inlined sites"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=0",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ]
+        },
+        "^jit: clause lazy body .*Array\\.Copy": {
+          "match": [
+            "jit: clause lazy body System.Array.Copy: 68 of 199 positions in clauses, 408 words, kind 0 try 205+15 handler 220+65, kind 0 try 317+15 handler 332+65"
+          ],
+          "noMatch": [
+            "jit: clause lazy body MonoHostTest.JitK.CatchOnly: 9 of 12 positions in clauses, 21 words, kind 0 try 2+9 handler 11+7"
+          ]
+        },
+        "jit capture: fault": {
+          "match": [
+            "jit capture: fault C0000005 at 0CC393F8, data 00000000, in a sample of System.Array.Copy"
+          ],
+          "noMatch": [
+            "jit capture: 723 samples (599 first, 124 reservoir), 50649 objects, 1495 KB; skipped budget 7046355, no buffer room 0, file full 0, faults 0; cuts 64662 (16060 not listed), truncated 8"
+          ]
+        }
+      }
     },
     {
       "id": "ip-jit-ac5-capture",
@@ -1471,7 +1805,43 @@
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
         }
       },
-      "timeoutMin": 35
+      "timeoutMin": 35,
+      "regexCases": {
+        "OK   mono jit capture": {
+          "match": [
+            "OK   mono jit capture (docs/537 §17, §19): sampled at JitEnter, lazy bodies, inlined sites"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=0",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ]
+        },
+        "^jit: clause lazy body .*Array\\.Copy": {
+          "match": [
+            "jit: clause lazy body System.Array.Copy: 68 of 199 positions in clauses, 408 words, kind 0 try 205+15 handler 220+65, kind 0 try 317+15 handler 332+65"
+          ],
+          "noMatch": [
+            "jit: clause lazy body MonoHostTest.JitK.CatchOnly: 9 of 12 positions in clauses, 21 words, kind 0 try 2+9 handler 11+7"
+          ]
+        },
+        "jit capture: fault": {
+          "match": [
+            "jit capture: fault C0000005 at 0CC393F8, data 00000000, in a sample of System.Array.Copy"
+          ],
+          "noMatch": [
+            "jit capture: 723 samples (599 first, 124 reservoir), 50649 objects, 1495 KB; skipped budget 7046355, no buffer room 0, file full 0, faults 0; cuts 64662 (16060 not listed), truncated 8"
+          ]
+        }
+      }
     },
     {
       "id": "sv-jit-ac5-capture",
@@ -1531,7 +1901,43 @@
           "fixesOn": "legreplanskip,bouncerskip,idlememo,stuckcheckasync,errortrapspread"
         }
       },
-      "timeoutMin": 35
+      "timeoutMin": 35,
+      "regexCases": {
+        "OK   mono jit capture": {
+          "match": [
+            "OK   mono jit capture (docs/537 §17, §19): sampled at JitEnter, lazy bodies, inlined sites"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=0",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ]
+        },
+        "^jit: clause lazy body .*Array\\.Copy": {
+          "match": [
+            "jit: clause lazy body System.Array.Copy: 68 of 199 positions in clauses, 408 words, kind 0 try 205+15 handler 220+65, kind 0 try 317+15 handler 332+65"
+          ],
+          "noMatch": [
+            "jit: clause lazy body MonoHostTest.JitK.CatchOnly: 9 of 12 positions in clauses, 21 words, kind 0 try 2+9 handler 11+7"
+          ]
+        },
+        "jit capture: fault": {
+          "match": [
+            "jit capture: fault C0000005 at 0CC393F8, data 00000000, in a sample of System.Array.Copy"
+          ],
+          "noMatch": [
+            "jit capture: 723 samples (599 first, 124 reservoir), 50649 objects, 1495 KB; skipped budget 7046355, no buffer room 0, file full 0, faults 0; cuts 64662 (16060 not listed), truncated 8"
+          ]
+        }
+      }
     },
     {
       "id": "bp-jit-ac5-bundle-on",
@@ -1591,7 +1997,44 @@
         }
       },
       "timeoutMin": 35,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=0",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ]
+        },
+        "^jit: clause lazy body .*Array\\.Copy": {
+          "match": [
+            "jit: clause lazy body System.Array.Copy: 68 of 199 positions in clauses, 408 words, kind 0 try 205+15 handler 220+65, kind 0 try 317+15 handler 332+65"
+          ],
+          "noMatch": [
+            "jit: clause lazy body MonoHostTest.JitK.CatchOnly: 9 of 12 positions in clauses, 21 words, kind 0 try 2+9 handler 11+7"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "bp-jit-ac5-bundle-off",
@@ -1650,7 +2093,35 @@
         }
       },
       "timeoutMin": 35,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, ClauseLazy=0": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, ClauseLazy=0"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "ip-jit-ac5-bundle-on",
@@ -1711,7 +2182,44 @@
         }
       },
       "timeoutMin": 35,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=0",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ]
+        },
+        "^jit: clause lazy body .*Array\\.Copy": {
+          "match": [
+            "jit: clause lazy body System.Array.Copy: 68 of 199 positions in clauses, 408 words, kind 0 try 205+15 handler 220+65, kind 0 try 317+15 handler 332+65"
+          ],
+          "noMatch": [
+            "jit: clause lazy body MonoHostTest.JitK.CatchOnly: 9 of 12 positions in clauses, 21 words, kind 0 try 2+9 handler 11+7"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "ip-jit-ac5-bundle-off",
@@ -1771,7 +2279,35 @@
         }
       },
       "timeoutMin": 35,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, ClauseLazy=0": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, ClauseLazy=0"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "sv-jit-ac5-bundle-on",
@@ -1832,7 +2368,44 @@
         }
       },
       "timeoutMin": 35,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=0",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ]
+        },
+        "^jit: clause lazy body .*Array\\.Copy": {
+          "match": [
+            "jit: clause lazy body System.Array.Copy: 68 of 199 positions in clauses, 408 words, kind 0 try 205+15 handler 220+65, kind 0 try 317+15 handler 332+65"
+          ],
+          "noMatch": [
+            "jit: clause lazy body MonoHostTest.JitK.CatchOnly: 9 of 12 positions in clauses, 21 words, kind 0 try 2+9 handler 11+7"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     },
     {
       "id": "sv-jit-ac5-bundle-off",
@@ -1892,7 +2465,35 @@
         }
       },
       "timeoutMin": 35,
-      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0"
+      "nativeRequire": "jitLazyCalls>=1000,jitMismatch<=0,jitFaults<=0",
+      "regexCases": {
+        "^jit: compiled ": {
+          "match": [
+            "jit: compiled System.Single.IsNaN: 6 positions, 5 native, 1 exits, 343 bytes, lazy body"
+          ],
+          "noMatch": [
+            "jit: cannot walk method at word 0 (op 1A9)",
+            "jitlazy leaf System.Math.Max"
+          ]
+        },
+        "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, ClauseLazy=0": {
+          "match": [
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, ClauseLazy=0"
+          ],
+          "noMatch": [
+            "OK   mono jit (docs/527): Mode=2, 254 templates (Groups=1023), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0",
+            "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 127 list rows, VerifyEvery=16, code region 2048 KB, Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, ClauseLazy=1"
+          ]
+        },
+        "jit verify MISMATCH": {
+          "match": [
+            "jit verify MISMATCH System.Collections.Generic.List`1.GrowIfNeeded: region 3 (24 bytes, class List`1) at +4"
+          ],
+          "noMatch": [
+            "jit verify: System.Collections.Generic.List`1.GrowIfNeeded off for the session (its ret at word 31, 1 mismatches so far)"
+          ]
+        }
+      }
     }
   ]
 }
