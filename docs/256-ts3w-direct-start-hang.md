@@ -90,7 +90,7 @@ cross-process waits at startup and at DETACH. Not proven: there is no dump or `b
   bridge; Steam running or not; `bridge32.log`; dump).
 
 ## 7. Tester tool: one-hang evidence
-`tools/diag/ts3-hang-diag.bat` (runs `ts3-hang-diag.ps1`; Windows-only on purpose: Toolhelp32, dbghelp, event log; Windows PowerShell 5.1, no admin). Run it while TS3W.exe is hung, or with `-Launch` (starts TS3W.exe directly, waits 90 s for a window, collects if none). Writes `Desktop\ts3-hang-diag-<time>\` + `.zip`: per-process facts and thread states, full loaded-module lists (WOW64 included: shows whether `d3d9.dll`, `WININET.dll`, `.asi` loaded), minidumps of TS3W.exe and NvRemixBridge.exe (stacks, TEBs and private memory since §8, no full memory), copied Remix/ts3native/S3SS/Apex logs with last-write times (stale = never ran), Bin listing, Application event log. Never kills anything unless `-KillAfter`. `-SelfCheck` tests it on a harmless child process. Not captured: managed Mono stacks, thread start addresses (the .NET API returns 0; read stacks from the dump), anything before the tester ran it.
+`tools/diag/ts3-hang-diag.bat` (runs `ts3-hang-diag.ps1`; Windows-only on purpose: Toolhelp32, dbghelp, event log; Windows PowerShell 5.1, no admin). Run it while TS3W.exe is hung, or with `-Launch` (starts TS3W.exe directly, waits 90 s for a window, collects if none). Writes `ts3-hang-diag-<time>\` + `.zip` next to the tool (Desktop if that folder is read-only), `summary.txt` with findings first (§9): per-process facts and thread states, full loaded-module lists (WOW64 included: shows whether `d3d9.dll`, `WININET.dll`, `.asi` loaded), minidumps of TS3W.exe and NvRemixBridge.exe (stacks, TEBs and private memory since §8, no full memory), copied Remix/ts3native/S3SS/Apex logs with last-write times (stale = never ran), Bin listing, Application event log. Never kills anything unless `-KillAfter`. `-SelfCheck` tests it on a harmless child process. Not captured: managed Mono stacks, thread start addresses (the .NET API returns 0; read stacks from the dump), anything before the tester ran it.
 
 ## 8. The tester's two hang captures (2026-11-10)
 
@@ -149,3 +149,53 @@ Application event log: no TS3W or NvRemixBridge entries in either run.
 tool, so the main thread's 32-bit stack names the exact wait; (2) one direct start with `Sims3SettingsSetter.asi`
 moved out of `Game\Bin` (a single swap to confirm the site the dumps point to, not a bisect); (3) his S3SS version
 and whether `[patches.Mimalloc] enabled` is on in `S3SS.toml`. Workaround meanwhile: keep the Steam launch option.
+
+## 9. Crash mode: `ts3-crash-diag.bat` (2026-11-10)
+
+Same script (`tools/diag/ts3-hang-diag.ps1 -Crash`), for "the game goes back to the desktop at start". Built for a
+second tester (EA app 1.69, Apex's RTX Remix bridge). Windows PowerShell 5.1, no admin, never changes game files.
+
+**Steps for a player (Discord):**
+1. Unzip `ts3-diag.zip` anywhere (Desktop is fine).
+2. Double-click `ts3-crash-diag.bat`. When it says so, start The Sims 3 the normal way (EA app or Steam: Play). Wait
+   until the game has crashed and the window says `Done. Send this file: ...`.
+3. Send the `ts3-crash-diag-<time>.zip` from the same folder. For a Windows crash dump on top, run
+   `ts3-crash-diag-dumps.bat` instead (Windows asks twice for admin: dumps on, then off again).
+
+**What it does.** Waits up to 300 s (`-WaitSeconds`) for `TS3W.exe`/`TS3.exe` (EA 1.69 runs the game as `TS3.exe`
+behind `Sims3Launcher.exe`; a direct `TS3.exe` start bounces to the EA app, docs/230, so crash mode never starts the
+game itself on EA; `-Launch` uses `steam://rungameid/47890` on Steam). It records each game process start, exit time
+and exit code (`0xC0000005` access violation, `0xC000007B` bad image = 64-bit DLL, ...), stops watching after 240 s of
+normal running (`-WatchSeconds`), and dumps (32-bit stacks, §8) only when the game has no window or is not responding
+for `-HangSeconds` (120). Then it collects, masks and zips (`summary.txt`: plain-language findings first):
+- Install: registry `Install Dir` (`Sims(Steam)`, `Sims`, EA keys, both views), EA/Origin/Steam default paths, `-Bin`;
+  edition, `TS3W.exe`/`TS3.exe` version, sha256 prefix, Large Address Aware flag.
+- `Game\Bin` and `.trex\`: each exe/dll/asi/ini/toml/conf/log with size, date, sha256 prefix, PE machine, version.
+  Flags: 64-bit DLL/ASI in Bin; bridge `d3d9.dll`/`.trex` without `.trex\NvRemixBridge.exe`; other d3d9 hooks next to
+  the bridge (by name: D3DShaderReplacer, WinterRoadsFix, ReShade, ...; or by a `d3d9.dll`/`Direct3DCreate9` string;
+  Apex and ts3native excluded); ReShade; more than one ASI loader, or none; S3SS `ExpandedCrashLogs` on (§8);
+  ts3native version (log line 1) older than the latest release; ts3native log `os: Windows 6.x` on Windows 10/11
+  (compatibility mode).
+- Environment: Windows build, GPU + driver, `vulkan-1.dll` in System32/SysWOW64, VC++ 2015-2022 x86/x64, free RAM,
+  page file, `AppCompatFlags\Layers` (HKCU, HKLM, WOW6432Node) for the game, launcher, bridge and EA app exes (a
+  `WIN7RTM`-style mode is a finding, `HIGHDPIAWARE` only a detail line), Defender detections (`Get-MpThreatDetection`,
+  Defender events 1116/1117).
+- Crashes: Application log 1000/1001/1002 for TS3W/TS3/NvRemixBridge/Sims3Launcher (24 h: faulting module, offset,
+  exception), the newest 5 `Report.wer` (WER ReportArchive/ReportQueue, machine and user), `%LOCALAPPDATA%\CrashDumps`
+  dumps of those exes from the last 24 h.
+- Logs (5 MB tail cap): Bin `*.log`, `.trex` and `rtx-remix\logs` logs (bridge, Remix, DXVK), Bin toml/conf,
+  `ts3native-crashes\crash-*.txt` (newest 3, Bin and Documents), S3SS log + toml, Apex log, toml and
+  `ApexRadiance_Crash.txt`, `Options.ini`, `DeviceConfig.log`, `Sims3LauncherLogFile.log`, newest 3 `xcpt*` and
+  `ScriptError*.xml`; EA app log: only lines about the game, never lines with token/auth/session/cookie or an `@`.
+- Every text file and file name: Windows user name, PC name and e-mail addresses masked. `.dmp` files are not.
+
+**Crash dumps (opt-in, admin).** WER LocalDumps exists only under HKLM, so `-EnableCrashDumps` asks for admin for that
+one registry step (`LocalDumps\{TS3W,TS3,NvRemixBridge}.exe`: folder `%LOCALAPPDATA%\CrashDumps`, `CustomDumpFlags`
+`0x1B24` = the tool's own dump flags, 3 dumps, marker value `ts3diag`). With `-Crash` the keys are removed at the end
+(second admin prompt); alone they stay until `-DisableCrashDumps`. Keys without the marker are never changed.
+
+**Self-check** (`ts3-hang-diag.ps1 -SelfCheck`, ~30 s, never starts the game): 24 regex cases (real lines: WER folder
+names, ts3native log lines, a `Report.wer`, Application Error 1000 properties of another app), the parsers, a fixture
+Bin/Documents with each bad combination above (all flagged, 3 of 4 crash reports copied, no user or PC name left in
+any text file), a dump of a harmless child, and the watch loop on a renamed `cmd.exe` (exit code 3 read back; a
+windowless process flagged as a hang). Not tested here: a real EA app start, the admin LocalDumps step.
