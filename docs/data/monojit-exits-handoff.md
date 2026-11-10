@@ -860,6 +860,13 @@ with real traffic in game. If C0 shows none, park C4 and C5 together. C4a is che
 
 ### C4a result: static read (2026-11-08, branch `docs/monojit-c4a`; no build, no game or host run)
 
+**C0 read 2026-11-10: C4 parked [measured, game count].** The C0 count jobs ran on 11-08 (bp/ip/sv-jit-exits-count, pair monojit-count1108,
+all PASS; logs `probe-out/queue/correctness-1109-2026-11-08-<w>-jit-exits-count-*-ts3native.log`). `node tools/jit-hot.ts --game-count <log>
+--out probe-out/jx/game-count-<w>.log`, last block (841 compiled methods, 12528 exit sites): **0 box, newarr or newobj exits** in BP, IP and SV
+(jitexit totals 160.6 M / 146.5 M / 168.7 M; the only allocation-adjacent op is unbox, 31 k / 28 k / 35 k = 0.02%; no jitnew rows). By the rule
+below ("if C0 shows none, park C4"), C4b-C4g are not started. Reopen only if the game compile list grows methods with box / newarr / reference
+newobj sites (rerun the count arms, same parser).
+
 **Verdict: C4 waits for the C0 game count (Rodney's compiler rule: no stop rule on small gains); 0.41 ms/s host census.** The design is safe as written (two small
 corrections below), but the host census gives allocation exits only **0.41 ms/s** behind (1.2% of the 33.8 ms/s census
 total), below the design's ~0.6 ceiling (the old 1 ms/s bar no longer applies to compiler work). With C5's
