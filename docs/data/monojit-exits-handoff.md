@@ -1141,7 +1141,7 @@ Gates (worktree monohost, CallExit VtOps NewVt FastCopy Ldsflda = 1, INLINE=2 WI
 | 1 | on | 0 | 0 differ, 0 unstable, MISMATCH 0 (per-call ok 61470) | 4 of 4 clean |
 | 0 | on | 0 | 0 differ, 0 unstable, MISMATCH 0 | 1 |
 | 1 | off | - | 0 differ, 0 unstable, MISMATCH 0 (per-call ok 63929) | 1 |
-| 1 | on | 1 | 0 differ, 0 unstable, MISMATCH 0 (per-call ok 62684) | 5 runs: 4 clean, 1 with 20 faults in the M1.3 / M2 cctor sweeps (see Open) |
+| 1 | on | 1 | 0 differ, 0 unstable, MISMATCH 0 (per-call ok 62684) | 5 runs: 4 clean, 1 with 20 faults in the M1.3 / M2 cctor sweeps (closed below) |
 | 0 | on | 1 | 0 differ, 0 unstable, MISMATCH 0 | 4 of 4 clean |
 
 Host lazy bodies 1091 -> 1121 with ClauseLazy (lazy on, DirectLeaf=0); 30 clause methods get one, among them System.Array.Copy (68 of 199 positions in
@@ -1151,16 +1151,38 @@ ClauseLazy (+ FastCopy, Ldsflda env): 5468 inputs, 5282 ran, 0 differ, 0 unstabl
 capture: few or no 5-arg Copy inputs; the ac5 captures give the real replay). ts3native build.cmd selftest ok; selftest-all 217 PASS 0 FAIL 5 SKIP;
 hook-sites --check pass.
 
-**Open:** the one faulting DirectLeaf=1 + ClauseLazy=1 host run: first fault in CRT strnlen (monohost.exe+0x3A700, read 0xD) called from EA code
-(0xE4BE73) in the HouseboatUtils cctor, then 19 faults at a wild EIP 0x0CC393F8. No clause lazy body had been compiled before the first fault (the
-last compile lines equal the clean DirectLeaf=1 ClauseLazy=0 run's), so ClauseLazy is not shown to be the cause, and not shown not to be either. The
-game queue runs DirectLeaf=0 (the arm with 4 of 4 clean). Before anyone runs DirectLeaf=1 with ClauseLazy=1: rerun that arm with the jit dump on
-until it repeats, then triage per AGENTS.md (crash cause before fix).
+**Closed 2026-11-10: the DirectLeaf=1 + ClauseLazy=1 cctor-sweep faults were the host verifier's MISMATCH label, not the compiler**
+[verified: host stacks + map file, 6 of 120 unfixed runs]. Repro: the arm's corpus run repeated in private exe folders, 8-10 at a time
+(`scratchpad leafrep/rep.sh`): 6 of 120 runs faulted (1/16, 0/24, 2/40, 3/40), always at the same two places (strnlen read 0xD in the
+HouseboatUtils cctor, or a read of 0x82C71200 in StopWatch's), then ~20 wild-EIP faults as the broken cctor state spread. The crash handler now also
+prints the host return addresses on the stack (`host/jit values on stack: +off:hRVA`, only values right after a call); with a `/MAP` build they read
+JitVerifyEnterStub -> JitVerifySlow -> `sprintf_s(what, "region %d (%lu bytes, class %.60s)")` -> strnlen. Cause: when a verified call's first
+attempt differs in a snapshot region (a one-time effect, retried, then equal: every run has 2), JitVerifySlow built the region's label by reading
+word 0 as a vtable and `[[word 0]] + 0x34` as the class name, even for a block that is no object. In every run region 29 of `System.Type.GetTypeFromHandle`
+(a GC block reached through the graph, word 0 = 0x00EA8880, a TS3W code address [inferred: the domain type hash table's hash function, so the
+block is the table]) gets that read: "klass" = the code bytes 0x0424448B, name pointer = the heap dword at 0x042444BF. It is 0 in most runs (label
+"?"); in ~5% the heap layout leaves a stale non-zero dword there, and strnlen faults inside the interpreter's verify stub. The faults land in the
+sweep only because that is where GetTypeFromHandle first runs verified; ClauseLazy and DirectLeaf only shift the heap layout (the label read is the
+same in every arm). Fix (monohost-jit.cpp, JitVerifySlow): no label on a quiet first attempt (it is never logged); otherwise the class name only
+from a GC object whose word 0 is no free-list link (JitFreeCell) and whose vtable, klass+0x34 and name are readable (`mt::Readable`), else "?". A
+`jit verify: region N of <method> has no class label: word0 ...` line (first 20) and the summary's `differing regions without a class label N` count
+what the old read would have dereferenced: every final-build run has the region 29 line. The game's monojit has no such verifier label.
+Also: master's `UafTagSet` in monothread-m5.cpp (e6824557, 0.36.229) broke the monohost build (`UT_MONO_WORKER` undeclared); monohost.cpp now
+includes `../ts3native/uaftag.h` before monothread.cpp.
+Gates after the fix (merged branch, host only, 2026-11-10): DirectLeaf=1 + ClauseLazy=1 corpus **49 of 49 final-build runs clean** (0 sweep faults,
+262 cases 0 differ 0 unstable, MISMATCH 0, region 29 no-label line in each; a 60-run batch was stopped at 49 + 5 killed when a game queue started)
+plus 60 of 60 on the first build of the fix; one run each of ClauseLazy 0/1 x DirectLeaf 0, ClauseLazy 0 + DirectLeaf 1, lazy off: 0 differ,
+MISMATCH 0 (lazy bodies 1091 / 1121 / 535 / 0). Replay `jit-replay-all.txt` all-on with ClauseLazy=1, DirectLeaf 0 and 1: 5468 inputs, 5282 ran,
+0 differ, 0 faulted, MISMATCH 0. ts3native 0.36.241 build.cmd `monojit: ok`, `selftest ok`; selftest-all 220 PASS 0 FAIL 5 SKIP; hook-sites
+--check pass. Unchanged: the one selftest FAIL `AS-install guards` in every arm (not this change).
 
 **Next step (exact):** with the game free, after this branch is merged (pair files are parked in the main checkout's `game-copy/`):
 `node tools/harness/queue.ts tools/harness/queues/jit-exits.json --no-smoke --only bp-jit-ac5-smoke,bp-jit-ac5-capture,ip-jit-ac5-capture,sv-jit-ac5-capture`,
 then per world `node tools/jit-replay.ts --capture probe-out/jit-capture-<w>-ac5.jitcap --out probe-out/jit-capture-<w>-ac5.txt --summary` and
 `node tools/jit-replay.ts --run probe-out/jit-capture-<w>-ac5.txt --mode verify --lazy --switches VtOps=1,CallExit=1,NewVt=1,Inline=2,Wide=1,FastCopy=1,Ldsflda=1,ClauseLazy=1`
 (gate 0 differ, 0 faulted, MISMATCH 0), then `--only bp-jit-ac5-bundle-on,bp-jit-ac5-bundle-off,ip-jit-ac5-bundle-on,ip-jit-ac5-bundle-off,sv-jit-ac5-bundle-on,sv-jit-ac5-bundle-off --no-smoke`.
-The on arms require the `jit: clause lazy body ... Array.Copy` line. The ac5 OK-line regexes include `Count=0` (master's OK line prints Count between
-NewVt and FastCopy); the older c3g jobs' regexes lack it and will fail their logRequire on master1108 (fix: insert `Count=0, `).
+The on arms require the `jit: clause lazy body ... Array.Copy` line. The ac5 and c3g OK-line regexes include `Count=0` (master's OK line prints
+Count between NewVt and FastCopy; the c3g fix came with the 11-10 master merge), and every logRequire / logForbid regex of the 19 c3g / ac5 jobs has
+`regexCases` (real log lines it must match and must not; queue.ts checks them at parse and `--dry-run`).
+Branch state 2026-11-10: master 8c31955f merged in (ts3native 0.36.241 = 0.36.240 + ClauseLazy; pair arraycopy5-1108 stays the 0.36.212 build, so the
+game jobs need a new pair built from the merged branch first: version, builds.json, jit-exits.json `asi` / `pin`).

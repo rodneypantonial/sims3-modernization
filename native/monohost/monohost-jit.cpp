@@ -1752,6 +1752,7 @@ static JitV* g_jitV;           // [JIT_VD], main thread only (worker threads run
 static DWORD g_jitMainTid;
 static volatile LONG g_jitOtherTid;  // entries from another thread (the M5 worker): never compiled, EA's handler runs
 static volatile LONG g_jvRetried, g_jvRetryOk, g_jvInner, g_jvNested, g_jvCalls, g_jvOk, g_jvMismatch, g_jvAbandoned, g_jvAllocEq, g_jvUnverified, g_jvLarge;
+static volatile LONG g_jvNoLabel;  // differing regions whose word 0 is no readable vtable by the compare (free-list link, other block)
 static int g_jvLogged;
 static bool g_jvQuiet;  // first attempt of a verified call: mismatches are logged only if the retry repeats them
 static char g_jvWhat[420];
@@ -2123,14 +2124,23 @@ static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
             for (int i = 1; ok && i < v.s0->n; i++)
                 if (i != v.calleeRegion && !JitSameBytes(v.s1->buf + v.s0->r[i].off, v.s2->buf + v.s0->r[i].off, JitLiveBytes(v.s0->r[i].at, v.s0->r[i].n, arena), &at)) {
                     ok = false;
-                    char what[160];
                     const u8* ra = v.s0->r[i].at;
-                    const char* cls = "?";
-                    if (GcBase(ra) == ra && *(const DWORD*)ra >= 0x10000) {
-                        const u8* kl = *(const u8* const*)(uintptr_t)*(const DWORD*)ra;
-                        if (kl) cls = *(const char* const*)(kl + 0x34);
-                    }
-                    sprintf_s(what, "region %d (%lu bytes, class %.60s)", i, v.s0->r[i].n, cls ? cls : "?");
+                    // the region's word 0 now (after pass 2) need not be a vtable: a cell freed since the snapshot holds the
+                    // free-list link (JitFreeCell), a non-object block any word. 2026-11-10: reading [[word 0]+0x34] as the class
+                    // name faulted in strnlen (read 0xD) in ~1 of 20 host corpus runs, then the cctor sweep broke (20 faults)
+                    const DWORD vt = *(const DWORD*)ra;
+                    const bool obj = GcBase(ra) == ra && vt >= 0x10000, fc = obj && JitFreeCell(ra);
+                    const u8* kl = obj && !fc && mt::Readable((const void*)(uintptr_t)vt, 4) ? *(const u8* const*)(uintptr_t)vt : NULL;
+                    const char* cls = kl && mt::Readable(kl + 0x34, 4) ? *(const char* const*)(kl + 0x34) : NULL;
+                    if (cls && !mt::Readable(cls, 1)) cls = NULL;
+                    if (obj && !cls) g_jvNoLabel++;
+                    if (obj && !cls && g_jvNoLabel <= 20)  // what the unguarded label read would have dereferenced
+                        Log("jit verify: region %d of %s has no class label: word0 %08lX%s, quiet %d\n", i, v.meth ? v.meth->name : "?", vt,
+                            fc ? " (free-list link)" : kl ? " (class name unreadable)" : " (vtable unreadable)", g_jvQuiet ? 1 : 0);
+                    if (g_jvQuiet) continue;  // first pass of a retry: not logged, so no label (ok is false: the loop ends)
+                    char what[160];
+                    if (!cls) cls = "?";
+                    sprintf_s(what, "region %d (%lu bytes, class %.60s)", i, v.s0->r[i].n, cls);
                     JitVLog(v, what, at);
                 }
             if (!ok && !v.retried) {
@@ -2518,8 +2528,8 @@ static void JitBenchRun() {
     if (g_jitMode == 3) {
         Log("jit verify: calls %ld, verified ok %ld, MISMATCH %ld, unverified (clauses / branch to 0) %ld, abandoned (exception) %ld, "
             "alloc-equal words %ld, nested activations unverified %ld, graph too large (compiled only) %ld, calls inside a verified "
-            "caller %ld; retried after a first-attempt difference %ld (then equal %ld)\n", g_jvCalls, g_jvOk, g_jvMismatch, g_jvUnverified,
-            g_jvAbandoned, g_jvAllocEq, g_jvNested, g_jvLarge, g_jvInner, g_jvRetried, g_jvRetryOk);
+            "caller %ld; retried after a first-attempt difference %ld (then equal %ld); differing regions without a class label %ld\n", g_jvCalls, g_jvOk, g_jvMismatch, g_jvUnverified,
+            g_jvAbandoned, g_jvAllocEq, g_jvNested, g_jvLarge, g_jvInner, g_jvRetried, g_jvRetryOk, g_jvNoLabel);
         for (int m = 0; m < g_jitMethN; m++)
             if (g_jitMeth[m].verified || g_jitMeth[m].mismatches || g_jitMeth[m].skipped || g_jitMeth[m].inner)
                 Log("jit verify   %-70s ok %ld mismatch %ld unverified %ld, inside a verified caller %ld\n", g_jitMeth[m].name,
