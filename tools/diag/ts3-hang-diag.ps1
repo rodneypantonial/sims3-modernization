@@ -28,10 +28,11 @@ public static class HangNative {
       r.Add(e.modBaseAddr.ToInt64().ToString("X8") + "|" + e.modBaseSize + "|" + e.szModule + "|" + e.szExePath);
     CloseHandle(s); return r;
   }
-  // ThreadInfo 0x1000 | UnloadedModules 0x20 | HandleData 0x4 | FullMemoryInfo 0x800. Not full memory.
+  // ThreadInfo 0x1000 | UnloadedModules 0x20 | HandleData 0x4 | FullMemoryInfo 0x800 | ProcessThreadData 0x100 (TEBs) | PrivateReadWriteMemory 0x200.
+  // 0x200: a 64-bit dumper writes only the 64-bit stacks of a 32-bit (WOW64) game; the 32-bit stacks and WOW64 contexts live in private memory. Not full memory.
   public static string Dump(IntPtr proc, uint pid, string path) {
     using (var fs = new System.IO.FileStream(path, System.IO.FileMode.Create)) {
-      bool ok = MiniDumpWriteDump(proc, pid, fs.SafeFileHandle.DangerousGetHandle(), 0x1000 | 0x20 | 0x4 | 0x800, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+      bool ok = MiniDumpWriteDump(proc, pid, fs.SafeFileHandle.DangerousGetHandle(), 0x1000 | 0x20 | 0x4 | 0x800 | 0x100 | 0x200, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
       return ok ? "ok" : "failed, win32=" + Marshal.GetLastWin32Error();
     }
   }
