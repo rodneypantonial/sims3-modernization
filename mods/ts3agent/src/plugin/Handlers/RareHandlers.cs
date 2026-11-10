@@ -90,8 +90,8 @@ namespace Ts3Agent
         // for Sims out of view (more than 100 m from the camera and its target, not on screen): the most at once in a
         // vehicle or boat (Parent set, not a horse), in water deeper than 0.5 m (swimming or routing), and mounted on a horse
         // (Parent is a horse Sim); and every "stranded" sample (in water deeper than 0.5 m, no vehicle, not routing, not in a
-        // swim / boat / taxi interaction; on a non-world lot only where World.GetTerrainType says water: Port Pyre's lot ground
-        // lies ~2 m below sea level, release-verify-1111). {result, require} throws unless no Sim was stranded and the maxima reached
+        // swim / boat / taxi interaction; not on a non-world lot: Port Pyre's lot ground
+        // lies ~2 m below sea level and GetTerrainType says WorldSea there, release-verify-1111 + rerun 1111b). {result, require} throws unless no Sim was stranded and the maxima reached
         // min_engaged (vehicle + water) and min_mounted: a run where nobody rode or swam unseen proves nothing and fails
         // as "not exercised".
         static int sWaterGen, sWaterSamples, sWaterMaxEngaged, sWaterMaxVehicle, sWaterMaxWater, sWaterMaxMounted, sWaterLotGround;
@@ -172,8 +172,10 @@ namespace Ts3Agent
                 else if (depth > 0.5f && !aboveWater)
                 {
                     TerrainType tt = World.GetTerrainType(p);
-                    bool wet = tt == TerrainType.WorldSea || tt == TerrainType.WorldPond || tt == TerrainType.LotPool || tt == TerrainType.LotPond;
-                    bool lotGround = s.LotCurrent != null && !s.LotCurrent.IsWorldLot && !wet;
+                    // v2: World.GetTerrainType says WorldSea on Port Pyre's lot ground (rerun 11-10), so it cannot tell lot ground from water.
+                    // A Sim on a non-world lot that is not swimming / in a boat / routing (checked above) is in a lot interaction: not stranded.
+                    // shortcut: a Sim standing in sea water inside a community lot's bounds is missed; upgrade if such strands show up.
+                    bool lotGround = s.LotCurrent != null && !s.LotCurrent.IsWorldLot;
                     if (routing || swimOrBoat) water++;
                     else
                     {
