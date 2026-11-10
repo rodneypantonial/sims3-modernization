@@ -1096,15 +1096,17 @@ export const hangCaptureLine = (out: string): string | null => [...out.matchAll(
 // and exits non-zero; the restarts' --reload-check runs print the real result. The final reload result decides:
 // PENDING then PASS = PASS (first run's PENDING/summary lines dropped, exit 0 unless a real FAIL is left), no PASS at the end = FAIL with that reason
 export function reloadFinal(first: string[], firstCode: number | null, reloads: { side: string; code: number | null; timedOut: boolean; out: string }[]): { verdict: string[]; exitCode: number } {
+  // save-matrix.ts --reload-check prints PENDING on the ON load (waits for OFF) and the combined result on the OFF load: only the last check decides
   const verdict = first.filter(l => !/^reload: PENDING|^summary: .*pending: reload/.test(l));
   let bad = false;
   for (const r of reloads) {
     const v = silentFail(r.code, r.out, r.timedOut);
     verdict.push(...v.map(l => `reload ${r.side}: ${l}`));
-    const ok = r.code === 0 && !r.timedOut && v.some(l => /^reload: PASS\b/.test(l)) && !v.some(isFail);
+    const last = r === reloads[reloads.length - 1], ok = r.code === 0 && !r.timedOut && !v.some(isFail) && (last ? v.some(l => /^reload: PASS\b/.test(l)) : v.some(l => /^reload: (PASS|PENDING)\b/.test(l)));
     if (!ok) { bad = true; if (r.code === 0 && !r.timedOut && !v.some(isFail)) verdict.push(`FAIL: reload ${r.side}: no "reload: PASS" line, still PENDING`); }
   }
   if (reloads.length < 2 && !bad) { bad = true; verdict.push(`FAIL: reload: only ${reloads.length} of 2 reload checks ran, still PENDING`); }
+  if (!bad) for (let i = verdict.length - 1; i >= 0; i--) if (/^reload (?!off)\w+: (reload: PENDING|summary: .*pending: reload)/.test(verdict[i])) verdict.splice(i, 1);
   return { verdict, exitCode: bad || verdict.some(isFail) ? (firstCode || 1) : 0 };
 }
 // a child that failed with no verdict line gets one naming that (2026-10-16 bp-travel-future: stopped from outside, the md said "-")
@@ -1591,6 +1593,8 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
     assert.deepEqual(first, ['reload: PENDING (reload commands above)', 'summary: 0 cases, 0 passed, 0 failed, pending: reload']);
     assert.deepEqual(reloadFinal(first, 1, [ok('on'), ok('off')]), { verdict: ['reload on: reload: PASS', 'reload off: reload: PASS'], exitCode: 0 });
     const still = reloadFinal(first, 1, [ok('on'), { side: 'off', code: 0, timedOut: false, out: '04:27:33 reload: PENDING (reload commands above)' }]);
+    const onPend = reloadFinal(first, 1, [{ side: 'on', code: 0, timedOut: false, out: '09:56:31 reload: PENDING (reload commands above)\n09:56:31 summary: 0 cases, 0 passed, 0 failed, pending: reload' }, ok('off')]); // reload-1110e: ON prints PENDING, OFF the result
+    assert.equal(onPend.exitCode, 0); assert.deepEqual(onPend.verdict, ['reload off: reload: PASS']);
     assert.equal(still.exitCode, 1); assert.ok(still.verdict.some(l => /^FAIL: reload off: no "reload: PASS" line, still PENDING/.test(l)));
     assert.equal(reloadFinal(first, 1, [ok('on')]).exitCode, 1);
     assert.equal(reloadFinal(first, 1, [ok('on'), { side: 'off', code: 1, timedOut: false, out: '04:30:00 reload: FAIL' }]).exitCode, 1);
@@ -3028,7 +3032,7 @@ for (const [n, j] of jobs.entries()) {
     row.memory.after = afterRun?.mem ?? await get('memory');
     const c1 = afterRun?.native ?? await get('native');
     if (j.nativeRequire) row.nativeDelta = flatDelta(c0, c1);
-    const idle = j.run.menuMemory || noOurs(j) ? '' : asyncIdle(jobIniText, c0, c1); // the hook can still fail after the check: plans prove it ran
+    const idle = j.run.menuMemory || j.run.matrix || noOurs(j) ? '' : asyncIdle(jobIniText, c0, c1); // the hook can still fail after the check: plans prove it ran
     if (idle) { row.verdict.push(`FAIL: ${idle}`); row.selfCheckFail = idle; }
     // forced repro loops exercise one path: a default-on feature the job's own ini does not name may idle there (2026-10-25:
     // DeferFootprint voided the boat and Overwatch verify jobs), so it is a note; natural and bundle runs keep the void
