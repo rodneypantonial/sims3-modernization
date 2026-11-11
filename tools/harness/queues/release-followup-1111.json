@@ -9,7 +9,7 @@
    "gameArgs": [
     "-disablestoryprogression"
    ],
-   "pinReason": "pair rc1111 (docs/data/builds.json, Sat 11-14 release candidate): asi game-copy/ts3native.asi.rc1111 (0.36.239, baaa4cfc) + ini game-copy/ts3native.ini.rc1111 (a0f698b9 = master ini + [LotPool] Trim=1 SettleSec=15 + [RouteAsync] WatchdogKind2=1) + ts3fixes game-copy/ts3fixes.package.rc1111 (b903aa9d, tuning 4b4eba25) via fixesPackage (fixesBuild would let cycle.ts install a master build, not the pair)",
+   "pinReason": "pair rc1111 (docs/data/builds.json, Sat 11-14 release candidate): asi game-copy/ts3native.asi.rc1111 (0.36.239, baaa4cfc) + ini game-copy/ts3native.ini.rc1111 (a0f698b9 = master ini + [LotPool] Trim=1 SettleSec=15 + [RouteAsync] WatchdogKind2=1) + ts3fixes game-copy/ts3fixes.package.rc1111c (2187507e, tuning 3bee114e = rc1111 code + boatparkgone ON; re-pinned 2026-11-11 from rc1111 b903aa9d) via fixesPackage (fixesBuild would let cycle.ts install a master build, not the pair)",
    "ini": {
     "RouteAsync.ForeignKinds": 4,
     "RouteAsync.ForeignKindsMode": 1,
@@ -33,7 +33,7 @@
    },
    "timeoutMin": 25,
    "iniBase": "game-copy/ts3native.ini.rc1111",
-   "fixesPackage": "game-copy/ts3fixes.package.rc1111",
+   "fixesPackage": "game-copy/ts3fixes.package.rc1111c",
    "logRequire": {
     "^ts3native 0.36.239 ": 1
    },
@@ -67,8 +67,8 @@
    ],
    "timeoutMin": 45,
    "iniBase": "game-copy/ts3native.ini.rc1111",
-   "fixesPackage": "game-copy/ts3fixes.package.rc1111",
-   "pinReason": "pair rc1111 (docs/data/builds.json, Sat 11-14 release candidate): asi game-copy/ts3native.asi.rc1111 (0.36.239, baaa4cfc) + ini game-copy/ts3native.ini.rc1111 (a0f698b9 = master ini + [LotPool] Trim=1 SettleSec=15 + [RouteAsync] WatchdogKind2=1) + ts3fixes game-copy/ts3fixes.package.rc1111 (b903aa9d, tuning 4b4eba25) via fixesPackage (fixesBuild would let cycle.ts install a master build, not the pair)",
+   "fixesPackage": "game-copy/ts3fixes.package.rc1111c",
+   "pinReason": "pair rc1111 (docs/data/builds.json, Sat 11-14 release candidate): asi game-copy/ts3native.asi.rc1111 (0.36.239, baaa4cfc) + ini game-copy/ts3native.ini.rc1111 (a0f698b9 = master ini + [LotPool] Trim=1 SettleSec=15 + [RouteAsync] WatchdogKind2=1) + ts3fixes game-copy/ts3fixes.package.rc1111c (2187507e, tuning 3bee114e = rc1111 code + boatparkgone ON; re-pinned 2026-11-11 from rc1111 b903aa9d) via fixesPackage (fixesBuild would let cycle.ts install a master build, not the pair)",
    "releaseDefaults": true,
    "noiseCheck": false,
    "logRequire": {
@@ -91,7 +91,7 @@
   },
   {
    "asi": "game-copy/ts3native.asi.rc1111",
-   "pinReason": "pair rc1111 (docs/data/builds.json, Sat 11-14 release candidate): asi game-copy/ts3native.asi.rc1111 (0.36.239, baaa4cfc) + ini game-copy/ts3native.ini.rc1111 (a0f698b9 = master ini + [LotPool] Trim=1 SettleSec=15 + [RouteAsync] WatchdogKind2=1) + ts3fixes game-copy/ts3fixes.package.rc1111 (b903aa9d, tuning 4b4eba25) via fixesPackage (fixesBuild would let cycle.ts install a master build, not the pair)",
+   "pinReason": "pair rc1111 (docs/data/builds.json, Sat 11-14 release candidate): asi game-copy/ts3native.asi.rc1111 (0.36.239, baaa4cfc) + ini game-copy/ts3native.ini.rc1111 (a0f698b9 = master ini + [LotPool] Trim=1 SettleSec=15 + [RouteAsync] WatchdogKind2=1) + ts3fixes game-copy/ts3fixes.package.rc1111c (2187507e, tuning 3bee114e = rc1111 code + boatparkgone ON; re-pinned 2026-11-11 from rc1111 b903aa9d) via fixesPackage (fixesBuild would let cycle.ts install a master build, not the pair)",
    "releaseDefaults": true,
    "ini": {
     "HitchAttr.Enabled": 1,
@@ -198,7 +198,7 @@
      ]
     }
    },
-   "fixesPackage": "game-copy/ts3fixes.package.rc1111",
+   "fixesPackage": "game-copy/ts3fixes.package.rc1111c",
    "nativeRequire": "arStartedPlanFromPoint>=1,wdJobN>=1,arWdPass>=0",
    "scriptErrorsReport": [
     "CarrySystem:PutDownOnSurface[\\s\\S]*ServingContainer\\+PutAwayLeftovers:Run"
