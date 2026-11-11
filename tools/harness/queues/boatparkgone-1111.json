@@ -1,0 +1,122 @@
+{
+ "note": "boatparkgone-1111 (2026-11-11, proposed, not run): one natural Baseline-IP job with the boatparkgone EA fix on (docs/257). node tools/harness/queue.ts tools/harness/queues/boatparkgone-1111.json > probe-out/boatparkgone-1111-run.log 2>&1",
+ "stopQueueOnFail": false,
+ "jobs": [
+  {
+   "id": "ip-boatparkgone-natural-1111",
+   "save": "Baseline-IP",
+   "noiseCheck": false,
+   "releaseDefaults": true,
+   "minCounters": 912,
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "ini": {
+    "RouteAsync.ForeignKinds": 4,
+    "RouteAsync.ForeignKindsMode": 1,
+    "RouteAsync.KdA10ForeignMs": 1000,
+    "HitchAttr.Enabled": 1,
+    "HitchAttr.Holders": 1,
+    "RouteAsync.LogFallbackMs": 20
+   },
+   "note": "[boatparkgone-1111: copy of release-verify-1111 ip-natural-combined-1111 with boatparkgone on, pair rc1111 + ts3fixes from bugfix/boat-park-destroyed] [est 38 min] Natural Baseline-IP load, the job whose 2026-11-11 01:41 run hit the EA NRE in BoatOwnable.Park (docs/257). Pass: 0 new script errors; boatparkgone_skipped is reported (>=1 only if the EA case happens this run, it is rare: 8 sightings in probe-out since 10-12, 2 without ts3fixes). Copy build/ts3fixes.package of the branch to game-copy/ts3fixes.package.boatparkgone first. Not a forced repro: a forced one needs a ts3agent action that destroys an NPC generated boat mid-trip (docs/257 §5).",
+   "run": {
+    "script": [
+     "verify-shortcut.ts",
+     "--name",
+     "unseenboatstart",
+     "--on",
+     "unseenboat,unseenboatstart,boatreplanlog,watchdogasync,watchdogasyncshadow,watchdoglockskip,boatparkgone",
+     "--tries",
+     "15",
+     "--minutes",
+     "30",
+     "--soft-tries",
+     "--require",
+     "watchdogasync_shadow_mismatch<1,watchdogasync_shadow_runs>=1,watchdogasync_started>=1,boatparkgone_skipped>=0"
+    ]
+   },
+   "logRequire": {
+    "A10 foreign START.*scope unseen": 1,
+    "route async A10: .*WatchdogKind2=1": 1,
+    "^ts3native 0.36.239 ": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "watchdogasync shadow mismatch:": 0,
+    "cuts by scope unknown [1-9]": 0,
+    "cuts by scope unknown \\d+ seen [1-9]": 0
+   },
+   "nativeRequire": "kdScopeN>=1,watchdogs<=0,arStartedPlanFromPoint>=1,wdJobN>=1,arWdPass>=1",
+   "timeoutMin": 45,
+   "asi": "game-copy/ts3native.asi.rc1111",
+   "pinReason": "pair rc1111 (docs/data/builds.json, Sat 11-14 release candidate): asi game-copy/ts3native.asi.rc1111 (0.36.239, baaa4cfc) + ini game-copy/ts3native.ini.rc1111 (a0f698b9 = master ini + [LotPool] Trim=1 SettleSec=15 + [RouteAsync] WatchdogKind2=1) + ts3fixes game-copy/ts3fixes.package.rc1111 (b903aa9d, tuning 4b4eba25) via fixesPackage (fixesBuild would let cycle.ts install a master build, not the pair)",
+   "iniBase": "game-copy/ts3native.ini.rc1111",
+   "regexCases": {
+    "A10 foreign START.*scope unseen": {
+     "match": [
+      "route async: long job 249 ms, A10 foreign START, IC kind 3, route 25A37C23, arm -, scope unseen, at 342546203 ms"
+     ],
+     "noMatch": [
+      "route async: long job 249 ms, A10 foreign START, IC kind 3, route 25A37C23, arm -, scope household, at 342546203 ms"
+     ]
+    },
+    "^FAIL\\b": {
+     "match": [
+      "FAIL cas trim: WriteTrap=1 needs Detect=1 (the save's inventory pass picks the cells): off",
+      "FAIL uaf check: ring (err 8)"
+     ],
+     "noMatch": [
+      "OK   cas trim realm shape sites: 5 call sites",
+      "FAILED to open x",
+      "SKIP uaf check: EA heap Free not as expected"
+     ]
+    },
+    "watchdogasync shadow mismatch:": {
+     "match": [
+      "watchdogasync shadow mismatch: Wogan Hemlock A1 True sync False @41.2,-17.85"
+     ],
+     "noMatch": [
+      "watchdogasync shadow: checks 12, mismatches 0"
+     ]
+    },
+    "cuts by scope unknown [1-9]": {
+     "match": [
+      "cuts by scope unknown 2 seen 0 unseen 5 npc 0; npc ceiling 2000 ms cuts 0; camera recheck"
+     ],
+     "noMatch": [
+      "cuts by scope unknown 0 seen 0 unseen 0 npc 0; npc ceiling 2000 ms cuts 0; camera recheck"
+     ]
+    },
+    "cuts by scope unknown \\d+ seen [1-9]": {
+     "match": [
+      "cuts by scope unknown 0 seen 3 unseen 5 npc 0; npc ceiling 2000 ms cuts 0; camera recheck"
+     ],
+     "noMatch": [
+      "cuts by scope unknown 0 seen 0 unseen 0 npc 0; npc ceiling 2000 ms cuts 0; camera recheck"
+     ]
+    },
+    "route async A10: .*WatchdogKind2=1": {
+     "match": [
+      "route async A10: Kinds=0 KindsMode=1 ForeignKinds=4 ForeignKindsMode=1, hooked mask 6, WatchdogKind2=1"
+     ],
+     "noMatch": [
+      "route async A10: Kinds=0 KindsMode=1 ForeignKinds=4 ForeignKindsMode=1, hooked mask 4, WatchdogKind2=0",
+      "route async A10: Kinds=0 KindsMode=1 ForeignKinds=4 ForeignKindsMode=1, hooked mask 4"
+     ]
+    },
+    "^ts3native 0.36.239 ": {
+     "match": [
+      "ts3native 0.36.239 2026-11-10 14:30:00"
+     ],
+     "noMatch": [
+      "ts3native 0.36.238 2026-11-10 01:30:00",
+      "ts3native 0.36.2390 2026-11-10 14:30:00"
+     ]
+    }
+   },
+   "fixesPackage": "game-copy/ts3fixes.package.boatparkgone"
+  }
+ ]
+}
