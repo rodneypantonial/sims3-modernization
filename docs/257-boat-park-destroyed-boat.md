@@ -30,7 +30,7 @@ The hook on `BoatOwnable.Park(Lot, Sim, bool)` returns at once when the boat has
 
 - Household rule: there is no skip, cap or deadline. Results change only where EA would throw, for any Sim, so no exemption is needed. EA bug fixes may apply to controlled Sims.
 - Virtual target: `WindSurfboard` overrides this `Park`. `SwapMethod` keeps the flags and the slot (docs/536), so dispatch is unchanged. Swap-stack table row: yes, stub remap (`docs/data/swap-stack-audit.csv`).
-- Tuning `kBoatParkGone`, default **off** until its repro passes (small-fix rule). Agent switch `boatparkgone`, counter `boatparkgone_skipped` [937].
+- Tuning `kBoatParkGone`, default **on**: shipped ON without repro (Rodney 11-11, static review; §6). Agent switch `boatparkgone`, counter `boatparkgone_skipped` [937].
 - Not done: a known-script-errors entry. `known-script-errors.ts` never matches a stack with a ts3fixes frame, by design, and here our pass-through hooks are on the stack.
 
 ## 6. Repro
@@ -42,4 +42,11 @@ Forced repro `ip-boat-gone` (repros.json), queue `tools/harness/queues/boatparkg
 - `ip-boatgone-on-1111` did not run: the queue paused on AI usage (7d 92%).
 - Reading [inferred]: when the boat is destroyed mid-route, the route ends without reaching `OnRouteFinished`'s `Park`. The natural case needs the boat destroyed after the route has ended and before `Park`. The only yield in that window is `Boat.GetOut`'s `FadeOut`, after GetOut has cleared the driver's `RoutingParent`. An Overwatch alarm that runs in that yield fits.
 
-**v2 trigger (built, not run):** `boat_gone_watch {when: "getout"}` (now the default) samples every tick. It destroys the boat once a driver that was seen with `RoutingParent` = the boat still sits in it as Driver but has no `RoutingParent`, which is the GetOut fade window. It is inferred that the driver's `RoutingParent` is the boat during the trip; if it is not, the run fails as "not exercised". Next step: rerun the same queue (OFF, then ON) once usage allows. The fix stays OFF and unmerged until the OFF arm reproduces the error and the ON arm passes.
+**v2 trigger:** `boat_gone_watch {when: "getout"}` (now the default) samples every tick. It destroys the boat once a driver that was seen with `RoutingParent` = the boat still sits in it as Driver but has no `RoutingParent`, which is the GetOut fade window.
+
+**Run 2, 2026-11-11 02:48 UTC (`when: getout`, build e448d352, `--no-publish`):**
+- `ip-boatgone-off-1111`, 11.9 min, row PASS: 3 NPC boats destroyed in the getout window, `REPORT: 0 script errors matching BoatOwnable:Park`. **The OFF arm did not reproduce** [verified].
+- `ip-boatgone-on-1111`, 12 min, row FAIL only on `boatparkgone_skipped=0 (want >=1)`: 3 boats destroyed, 0 new script errors (the one new ScriptError xml has no Exception, correction-only), no crash [verified]. The fix never fired because the error never came up.
+- Reading [inferred]: `Park` did not run on a destroyed boat in either arm, so the exact natural order (boat destroyed after GetOut, before `OnRouteFinished`) is still not hit by the forced trigger.
+
+**Decision: shipped ON without repro: Rodney 11-11, static review.** The hook only returns where EA would throw (null `RoutingComponent`), and both runs show it adds no new error or crash. `kBoatParkGone` defaults to true from merge onwards; the release ts3fixes package `game-copy/ts3fixes.package.rc1111b` carries it. The queue keeps its `fixesRequire`, so a future run that does hit the case proves it.

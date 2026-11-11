@@ -194,7 +194,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kVacImportFix value="False" />
     <kMenuMaven value="False" />
     <kDanceFloorListGuard value="True" />
-    <kBoatParkGone value="False" />
+    <kBoatParkGone value="True" />
   </Current_Tuning>
 </base>
 `;

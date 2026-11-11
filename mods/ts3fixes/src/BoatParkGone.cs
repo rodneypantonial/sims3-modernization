@@ -4,7 +4,7 @@ using Sims3.Gameplay.Core;
 
 namespace Ts3Fixes
 {
-    // boatparkgone (docs/257, EA bug fix, tuning kBoatParkGone, off until its repro passes): BoatOwnable.Park(Lot, Sim, bool) calls
+    // boatparkgone (docs/257, EA bug fix, tuning kBoatParkGone, on by default: shipped without repro, Rodney 11-11, static review): BoatOwnable.Park(Lot, Sim, bool) calls
     // RoutingComponent.UpdateDynamicFootprint with no null check. When the boat was destroyed while its driver was still on the
     // way (its components are disposed, GameObject.GetComponent returns null), the driver's BoatMultipleOccupancy /
     // BoatSingleOccupancy.OnRouteFinished -> Park throws a NullReferenceException at mint offset 0x26, the trip's PostRoute and
