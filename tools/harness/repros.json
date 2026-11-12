@@ -49659,7 +49659,7 @@
     "bug": "Book.StopUsingBook (standing or sitting read, book going to the inventory) sets Sim.CarryStateMachine = null and leaves the book in the hand until event 100 of the read machine's Exit clip; when the clip never gets there, the book stays in the hand with no carry machine and every later EA put-down throws (NullReferenceException in CarrySystem.PutDownOnSurface, 'left an object in the Sim's hand with no carry state machine' in InteractionQueue.PutDownCarriedObjects); seen on household Lala in bp-castrim-live-mode3-r2, docs/251",
     "fix": "ts3fixes BookHand.cs: bookhand (default off), bookhanddiag logging (default off), docs/251",
     "save": "Baseline-BP",
-    "note": "Crowd form (Rodney 2026-11-12: one Sim reaching the stuck state is enough). Unlike book-hand-check, the put-down runs: Tiara Angelista (active household, a book in her inventory; the job quits household jobs so she does not leave for work) plus up to 20 non-household Sims at a bookshelf on their own home lot (bookcarry's crowd: never the active household, its lot or a selectable Sim; max 2 per shelf; the stuck state needs the book to go to the reader's inventory, which EA does only on the reader's home lot) read; once one holds the book, every crowd read is cancelled with the Sim's clips stopped one tick into StopUsingBook (stress, labelled: AnimationUtil.StopAllAnimation, not a player action). A probe records which Sims are stuck (stuck N of M), then every stuck Sim gets a user-directed Go Here 4 m ahead (EA's Terrain.GoHere, another interaction group), so EA's InteractionQueue.PutDownCarriedObjects runs on the stuck book. bookhand acts on household Sims too: an EA bug fix (EA's own handler, the outcome EA chose), allowed for controlled Sims.",
+    "note": "Crowd form (Rodney 2026-11-12: one Sim reaching the stuck state is enough). Tiara Angelista (active household, a book in her inventory; any book already in her hand put away first, test cleanup; the job quits household jobs so she does not leave for work) plus up to 20 non-household Sims at a bookshelf on their own home lot (bookcarry's crowd: never the active household, its lot or a selectable Sim; max 2 per shelf; the stuck state needs the book to go to the reader's inventory, which EA does only on the reader's home lot) read. Once one holds the book, every crowd read is cancelled with the 'plant' stress (labelled, not a player action): when EA's StopUsingBook returns with the book already in the inventory, the check puts it back in the right hand, leaving EA's stuck state (book in hand, parented, CarryStateMachine null, set by EA) after a read that ended, so the read's own end runs EA's InteractionQueue.PutDownCarriedObjects on it, as in the natural hits (the error at the next interaction end after a read). animstop is not used: it left StopUsingBook waiting in RequestState for good (bp-bookhand-fix-off 2026-11-12: stuck 15 of 21 but 14 still in ReadBook, no put-down). A Sim counts as stuck when a probe finds it or a put-down meets its stuck book. bookhand acts on household Sims too: an EA bug fix (EA's own handler, the outcome EA chose), allowed for controlled Sims.",
     "expect": "off: >= 1 Sim stuck and bookhand_seen >= 1 (EA's put-down met the stuck book: the 'no carry state machine' ScriptError, counted by scriptErrorsReport).",
     "steps": [
       {
@@ -49688,7 +49688,7 @@
             "crowd read 20 Tiara Angelista"
           ]
         },
-        "note": "off: Tiara reads from her inventory (a stuck book from before put away first, test cleanup) plus up to 20 non-household readers at their home bookshelves; counters taken",
+        "note": "off: Tiara reads from her inventory (a book in her hand put away first, test cleanup) plus up to 20 non-household readers at their home bookshelves; counters taken",
         "waitS": 2,
         "until": {
           "cmd": "reflect_call",
@@ -49727,47 +49727,8 @@
             "crowd stop"
           ]
         },
-        "note": "off (stress, labelled): animstop armed, every crowd read cancelled; EA ends each through StopUsingBook and the clips stop before event 100",
-        "waitS": 15,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.BookHandCheck",
-            "args": [
-              "crowd state"
-            ]
-          },
-          "all": [
-            {
-              "path": "stuck",
-              "atLeast": 1
-            }
-          ],
-          "maxS": 45,
-          "everyS": 3
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.BookHandCheck",
-          "args": [
-            "crowd probe"
-          ]
-        },
-        "note": "off: records stuck N of M (book in hand, parented, no carry machine)",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.BookHandCheck",
-          "args": [
-            "crowd push"
-          ]
-        },
-        "note": "off: every stuck Sim gets a user-directed Go Here (another group), so EA's PutDownCarriedObjects meets the stuck book",
-        "waitS": 2,
+        "note": "off (stress, labelled, plant): every crowd read cancelled; each book EA put in the inventory goes back to the hand with no carry machine, and the read's end runs EA's PutDownCarriedObjects on it",
+        "waitS": 3,
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -49791,11 +49752,22 @@
         "args": {
           "path": "Ts3Fixes.Fixes.BookHandCheck",
           "args": [
+            "crowd probe"
+          ]
+        },
+        "note": "off: records stuck N of M now (book in hand, parented, no carry machine)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BookHandCheck",
+          "args": [
             "crowd state"
           ]
         },
-        "note": "off: 15 s more for the other stuck Sims' put-downs (each throws: ScriptError expected)",
-        "waitS": 15
+        "note": "off: 10 s more for the other stuck Sims' put-downs (each throws: ScriptError expected)",
+        "waitS": 10
       },
       {
         "cmd": "reflect_call",
@@ -49816,7 +49788,7 @@
     "bug": "Book.StopUsingBook (standing or sitting read, book going to the inventory) sets Sim.CarryStateMachine = null and leaves the book in the hand until event 100 of the read machine's Exit clip; when the clip never gets there, the book stays in the hand with no carry machine and every later EA put-down throws (NullReferenceException in CarrySystem.PutDownOnSurface, 'left an object in the Sim's hand with no carry state machine' in InteractionQueue.PutDownCarriedObjects); seen on household Lala in bp-castrim-live-mode3-r2, docs/251",
     "fix": "ts3fixes BookHand.cs: bookhand (default off), bookhanddiag logging (default off), docs/251",
     "save": "Baseline-BP",
-    "note": "Crowd form (Rodney 2026-11-12: one Sim reaching the stuck state is enough). Unlike book-hand-check, the put-down runs: Tiara Angelista (active household, a book in her inventory; the job quits household jobs so she does not leave for work) plus up to 20 non-household Sims at a bookshelf on their own home lot (bookcarry's crowd: never the active household, its lot or a selectable Sim; max 2 per shelf; the stuck state needs the book to go to the reader's inventory, which EA does only on the reader's home lot) read; once one holds the book, every crowd read is cancelled with the Sim's clips stopped one tick into StopUsingBook (stress, labelled: AnimationUtil.StopAllAnimation, not a player action). A probe records which Sims are stuck (stuck N of M), then every stuck Sim gets a user-directed Go Here 4 m ahead (EA's Terrain.GoHere, another interaction group), so EA's InteractionQueue.PutDownCarriedObjects runs on the stuck book. bookhand acts on household Sims too: an EA bug fix (EA's own handler, the outcome EA chose), allowed for controlled Sims.",
+    "note": "Crowd form (Rodney 2026-11-12: one Sim reaching the stuck state is enough). Tiara Angelista (active household, a book in her inventory; any book already in her hand put away first, test cleanup; the job quits household jobs so she does not leave for work) plus up to 20 non-household Sims at a bookshelf on their own home lot (bookcarry's crowd: never the active household, its lot or a selectable Sim; max 2 per shelf; the stuck state needs the book to go to the reader's inventory, which EA does only on the reader's home lot) read. Once one holds the book, every crowd read is cancelled with the 'plant' stress (labelled, not a player action): when EA's StopUsingBook returns with the book already in the inventory, the check puts it back in the right hand, leaving EA's stuck state (book in hand, parented, CarryStateMachine null, set by EA) after a read that ended, so the read's own end runs EA's InteractionQueue.PutDownCarriedObjects on it, as in the natural hits (the error at the next interaction end after a read). animstop is not used: it left StopUsingBook waiting in RequestState for good (bp-bookhand-fix-off 2026-11-12: stuck 15 of 21 but 14 still in ReadBook, no put-down). A Sim counts as stuck when a probe finds it or a put-down meets its stuck book. bookhand acts on household Sims too: an EA bug fix (EA's own handler, the outcome EA chose), allowed for controlled Sims.",
     "expect": "on: >= 1 Sim stuck, bookhand_seen >= 1 = bookhand_fixed, no Sim stuck at the end, no ScriptError from this stack (scriptErrorsMax 0).",
     "steps": [
       {
@@ -49845,7 +49817,7 @@
             "crowd read 20 Tiara Angelista"
           ]
         },
-        "note": "on: Tiara reads from her inventory (a stuck book from before put away first, test cleanup) plus up to 20 non-household readers at their home bookshelves; counters taken",
+        "note": "on: Tiara reads from her inventory (a book in her hand put away first, test cleanup) plus up to 20 non-household readers at their home bookshelves; counters taken",
         "waitS": 2,
         "until": {
           "cmd": "reflect_call",
@@ -49884,47 +49856,8 @@
             "crowd stop"
           ]
         },
-        "note": "on (stress, labelled): animstop armed, every crowd read cancelled; EA ends each through StopUsingBook and the clips stop before event 100",
-        "waitS": 15,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.BookHandCheck",
-            "args": [
-              "crowd state"
-            ]
-          },
-          "all": [
-            {
-              "path": "stuck",
-              "atLeast": 1
-            }
-          ],
-          "maxS": 45,
-          "everyS": 3
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.BookHandCheck",
-          "args": [
-            "crowd probe"
-          ]
-        },
-        "note": "on: records stuck N of M (book in hand, parented, no carry machine)",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.BookHandCheck",
-          "args": [
-            "crowd push"
-          ]
-        },
-        "note": "on: every stuck Sim gets a user-directed Go Here (another group), so EA's PutDownCarriedObjects meets the stuck book",
-        "waitS": 2,
+        "note": "on (stress, labelled, plant): every crowd read cancelled; each book EA put in the inventory goes back to the hand with no carry machine, and the read's end runs EA's PutDownCarriedObjects on it",
+        "waitS": 3,
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -49942,6 +49875,17 @@
           "maxS": 60,
           "everyS": 3
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BookHandCheck",
+          "args": [
+            "crowd probe"
+          ]
+        },
+        "note": "on: records stuck N of M now (book in hand, parented, no carry machine)",
+        "waitS": 1
       },
       {
         "cmd": "reflect_call",
@@ -49967,7 +49911,7 @@
               "atMost": 0
             }
           ],
-          "maxS": 60,
+          "maxS": 30,
           "everyS": 3
         }
       },

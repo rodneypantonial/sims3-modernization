@@ -6,7 +6,6 @@ using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.CAS;
-using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.ObjectComponents;
 using Sims3.Gameplay.Objects;
@@ -84,6 +83,7 @@ namespace Ts3Fixes
             if (act == 0) return;
             int[] c = PatchCounters();
             c[876]++;
+            if (sBhCrowd != null && sBhCrowd.ContainsKey(sim)) sBhCrowd[sim] = true; // crowd check: reached the stuck state
             Book b = BhBook(sim);
             if (act == 2) { b.PutBookInInventoryHandler(null, null); if (b.Parent != sim) c[877]++; }
             if (sBhLines++ < BookHandCore.kDiagLines)
@@ -229,22 +229,36 @@ namespace Ts3Fixes
         }
 
         // Crowd form (repro book-hand-fix-check, Rodney 2026-11-12: one Sim reaching the stuck state is enough), args
-        // "crowd <read N <household Sim>|state|stop|probe|push|expect off|expect on>":
+        // "crowd <read N <household Sim>|state|stop|probe|expect off|expect on>":
         //   "read N <name>": the named household Sim reads a book from the inventory (a stuck book from before put away first,
         //            test cleanup) plus up to N non-household Sims at a bookshelf on their own home lot (bookcarry's crowd,
         //            BcCrowdRead: never the active household, its lot or a selectable Sim). Arms the crowd, takes the counters.
         //   "state": BhCrowdState; ready = reading with the book in hand and a carry machine.
-        //   "stop":  stress (labelled, not a player action): arms animstop on the crowd and cancels every crowd read, so EA ends
-        //            each through StopUsingBook and the Sim's clips stop one tick later, before event 100.
+        //   "stop":  stress (labelled, not a player action, "plant"): cancels every crowd read; when EA's StopUsingBook returns
+        //            with the book already in the inventory (event 100 ran), BhStopAfter puts it back in the right hand. That is
+        //            EA's stuck state (book in hand, parented, Sim.CarryStateMachine null, which EA already set) after a read that
+        //            ended, so the read's own end runs EA's InteractionQueue.PutDownCarriedObjects on it at once, as in the natural
+        //            hits (the error at the next interaction end after a read). animstop is not used here: it left StopUsingBook
+        //            waiting in RequestState for good (bp-bookhand-fix-off 2026-11-12: 14 of 15 stuck still in ReadBook), so no
+        //            put-down ever ran.
         //   "probe": which crowd Sims have a stuck book now (recorded; "stuck N of M").
-        //   "push":  every Sim stuck now gets a user-directed Go Here 4 m ahead (EA's Terrain.GoHere, another interaction group),
-        //            so EA's put-down runs when the stuck interaction ends: InteractionQueue.PutDownCarriedObjects.
+        //   A Sim counts as stuck when a probe finds it stuck or when a put-down met its stuck book (BhAt).
         //   "expect off": throws unless >= 1 Sim was stuck and >= 1 put-down that throws reached a stuck book (bookhand_seen).
         //   "expect on":  throws unless >= 1 Sim was stuck, seen >= 1, every seen put-down fixed and no Sim stuck now. Disarms.
         public class BhCrowdState { public int sims, reading, ready, stuck, stops, seen, fixedN; public bool any; public string current; }
 
-        static Dictionary<Sim, bool> sBhCrowd; // armed Sims -> found stuck by a probe
+        static Dictionary<Sim, bool> sBhCrowd; // armed Sims -> reached the stuck state (probe or put-down)
         static Sim sBhHh;
+
+        // Called by BookCarryHook.StopHook after EA's StopUsingBook returned ("plant" stress, crowd check only).
+        static void BhStopAfter(Sim sim, Book book, bool putInInventory)
+        {
+            if (sBhMode != "plant" || sBhCrowd == null || !sBhCrowd.ContainsKey(sim)) return;
+            if (!putInInventory || book == null || book.Parent == sim || sim.CarryStateMachine != null || !sim.Inventory.Contains(book)) return;
+            if (!sim.Inventory.TryToRemove(book)) return;
+            book.ParentToSlot(sim, Sim.ContainmentSlots.RightHand);
+            sBhInterrupts++;
+        }
 
         static object BhCrowdCheck(string arg)
         {
@@ -260,7 +274,11 @@ namespace Ts3Fixes
                 Dictionary<Sim, int> picked = BcCrowdRead(int.Parse(rest.Substring(0, sp)), out sum);
                 sBhCrowd = new Dictionary<Sim, bool>();
                 foreach (Sim s in picked.Keys) sBhCrowd[s] = false;
-                if (BhStuck(hh)) { BhBook(hh).PutBookInInventoryHandler(null, null); sBhCured++; } // test cleanup: a stuck book from before
+                // test cleanup: any book in her hand first, with or without a carry machine. Baseline-BP loads Tiara holding a book
+                // with a carry machine; cancelling her BedSleep over it made EA queue PutInInventory, which failed and threw
+                // "left an object in the Sim's hand ... Attempting to put down that object failed" (bp-bookhand-fix-off 2026-11-12)
+                Book held = BhBook(hh);
+                if (held != null && held.Parent == hh) { held.PutBookInInventoryHandler(null, null); sBhCured++; }
                 hh.InteractionQueue.CancelAllInteractions();
                 string hr;
                 try { hr = BhRead(hh); sBhCrowd[hh] = false; sBhHh = hh; }
@@ -292,7 +310,7 @@ namespace Ts3Fixes
             }
             if (arg == "stop")
             {
-                sBhMode = "animstop";
+                sBhMode = "plant";
                 int stopped = 0, inHand = 0;
                 foreach (Sim s in sims)
                 {
@@ -302,7 +320,7 @@ namespace Ts3Fixes
                     stopped++;
                 }
                 if (stopped == 0) throw new InvalidOperationException("bookhand crowd stop: no crowd Sim is reading");
-                return "crowd: " + stopped + " of " + sims.Count + " reads cancelled (" + inHand + " with the book in hand), animstop armed";
+                return "crowd: " + stopped + " of " + sims.Count + " reads cancelled (" + inHand + " with the book in hand), plant armed";
             }
             if (arg == "probe")
             {
@@ -317,20 +335,6 @@ namespace Ts3Fixes
                 }
                 sBhProbes++; sBhStuckProbes += stuck;
                 return "crowd: stuck " + stuck + " of " + sims.Count + (stuck > 0 ? ": " + who : "");
-            }
-            if (arg == "push")
-            {
-                int pushed = 0, refused = 0;
-                foreach (Sim s in sims)
-                {
-                    if (s.HasBeenDestroyed || !BhStuck(s)) continue;
-                    Vector3 pos = s.Position + s.ForwardVector * 4f; // shortcut: an unroutable spot fails the walk, which still ends the interaction (the put-down runs either way)
-                    InteractionInstance ii = Terrain.GoHere.GetSingleton(s, pos).CreateInstance(Terrain.Singleton, s, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
-                    Terrain.GoHere gh = ii as Terrain.GoHere;
-                    if (gh != null) gh.SetDestination(pos, false);
-                    if (s.InteractionQueue.Add(ii)) pushed++; else refused++;
-                }
-                return "crowd: Go Here queued for " + pushed + " stuck Sims, refused " + refused;
             }
             if (arg == "expect off" || arg == "expect on")
             {
@@ -354,7 +358,7 @@ namespace Ts3Fixes
                 if (seen == 0 || fixedN < seen || stuckNow > 0) throw new InvalidOperationException("bookhand crowd expect on: wrong outcome; " + st);
                 return "as expected; " + st;
             }
-            return "bookhand crowd <read N name|state|stop|probe|push|expect off|expect on>";
+            return "bookhand crowd <read N name|state|stop|probe|expect off|expect on>";
         }
     }
 }

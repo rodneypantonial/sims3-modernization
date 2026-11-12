@@ -30,6 +30,7 @@ namespace Ts3Fixes
                 try { before = Actor != null ? Actor.CarryStateMachine : null; } catch (Exception) { }
                 try { if (Actor != null) BhStopStart(Actor); } catch (Exception) { } // bookhand logging (BookHand.cs, docs/251)
                 bool r = StopOrig(Actor, smcRead, bPutInInventory);
+                try { if (Actor != null) BhStopAfter(Actor, (Book)(object)this, bPutInInventory); } catch (Exception) { } // bookhand repro stress (BookHand.cs)
                 try
                 {
                     if (BookCarryCore.Dropped(before, smcRead, Actor.CarryStateMachine))
