@@ -1014,7 +1014,8 @@ namespace mt {
 #pragma warning(disable : 4505)  // ts3native helpers the M5 code does not call here
 static DWORD g_mainTid;
 struct Ts3nCounters { LONG mtMode, mtReady, mtSimTid, mtSimRegistered, mtThreads, mtPushCalls, mtCtxFails, mtStacksPushed;
-    LONG sbLowHdr, sbVtGiveUp; };  // satb.cpp (#352 Satb struct this, counters v185)
+    LONG sbLowHdr, sbVtGiveUp;  // satb.cpp (#352 Satb struct this, counters v185)
+    LONG r2cOn, r2cDrainMs, r2cCloses, r2cIdle, r2cDrainReq, r2cDrained, r2cAborted, r2cSatb, r2cWaitUs, r2cWaitMaxUs, r2cLate, r2cGateAborts, r2cHeld, r2cReopens; };  // autraces.cpp R2c drain (counters v187)
 static Ts3nCounters ts3native_counters;
 static DWORD* g_curState = (DWORD*)(uintptr_t)0x011F4170;  // ts3native's current-state pointer, repointed by MtInstallP4
 static void Log(const char* fmt, ...) {
@@ -1044,7 +1045,6 @@ static void* InstallDetour(const char*, DWORD, const u8*, size_t, void*) { retur
 template <class F> static void* InstallDetour(const char*, DWORD, const u8*, size_t, void*, F*) { return NULL; }
 #include "../ts3native/uaftag.h"  // UafTagSet in MtWorkerMain ([UafCheck] free tags; only a thread-local write here)
 #include "../ts3native/simloop.cpp"  // the per-iteration hook ApplyMonoThread adds (the host never runs Simulate)
-#include "../ts3native/uaftag.h"     // monothread-m5's worker free tag ([UafCheck], 0.36.229): one thread-local write, never read here
 #include "../ts3native/monothread.cpp"
 // [AutShadow] (docs/122 §13-§14) on top of M5: routesnap's pieces it touches, as no-ops (no routing in the host)
 typedef char(__cdecl* SnObjRegFn)(DWORD id, void* fn, LONG priority);

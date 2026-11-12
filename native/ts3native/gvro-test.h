@@ -210,7 +210,7 @@ static void TestGvAttr() {
 static void TestGvAttrNoLater() {
     using namespace gvt;
     Ts3nCounters& k = ts3native_counters;
-    static_assert(offsetof(Ts3nCounters, resv5F80) == 0x5F80 && offsetof(Ts3nCounters, gvuMode) == 0x6018 &&
+    static_assert(offsetof(Ts3nCounters, sbVtGiveUp) == 0x5F80 && offsetof(Ts3nCounters, gvuMode) == 0x6018 &&
                       offsetof(Ts3nCounters, gvuMaxMs) == 0x601C && offsetof(Ts3nCounters, gvuAsks) == 0x6020 &&
                       offsetof(Ts3nCounters, gvuN) == 0x6024 && offsetof(Ts3nCounters, gvuNo) == 0x6028 &&
                       offsetof(Ts3nCounters, gvuKind) == 0x6038 && offsetof(Ts3nCounters, gvaPlansN) == 0x6048 &&
@@ -218,7 +218,7 @@ static void TestGvAttrNoLater() {
                       offsetof(Ts3nCounters, gvaWhyWaitUs) == 0x6054 && offsetof(Ts3nCounters, gvuSpare) == 0x60A4 &&
                       sizeof(Ts3nCounters) == 6294 * 4 && GVA_WHY_NONE == 19 &&
                       sizeof(kRfbName) / sizeof(kRfbName[0]) == GVA_WHY_NONE,
-                  "counters v189 layout after the v185-v188 hold (docs/registry.md)");
+                  "counters v189 layout after v188 (docs/registry.md)");
     k.gvaPlansN = k.gvaNoLaterN = k.gvaNoLaterUs = 0;
     memset(k.gvaWhyWaitUs, 0, sizeof(k.gvaWhyWaitUs));
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
