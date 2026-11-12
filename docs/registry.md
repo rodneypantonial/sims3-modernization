@@ -269,7 +269,9 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 2293-2295 | `CasPuckLeak.cs` (`fixes-2293`, slots reused from the removed compositor Load probe, docs/545), `famcursorleak` | built 2026-11-11: family-screen drag cursor windows still alive at CASFamilyScreen.Unload (2293, also off) / disposed (2294) / errors (2295) |
 | 2296-2298 | `CompositorLeak.cs` (`fixes-2296`, contributor range 2200-2399, renumbered +106 at import, docs/545), `compositorghost` | built 2026-11-11: ghost CASCompositorController entries after Unload (2296, also off) / removed (2297) / left (a parented or visible compositor window), or errors (2298) / live orphan windows disposed (2299, slot reserved with `fixes-2299`) |
 | 2300-2303 | `CasExitSweep.cs` (slots reused from the removed Buy icon census probe, docs/545), `casexitsweep` | built 2026-11-12: detached live entries registered during the CAS visit, at CAS exit (2300, also off) / cleaned up (2301) / skipped, still parented (2302) / errors (2303) |
-| **945+** | next free | reserve here  |
+| 945-947 | `BoatGetOutDiag.cs` (`fixes-945`, docs/257 §8), `boatgetoutdiag` | built 2026-11-12, NOT RUN: Boat.GetOut calls watched (945) / SittingInBoat replaced by another task during the fade (946) / NullReferenceException out of a watched GetOut, rethrown (947) |
+| 948-949 | reserved (route-misc-builds-1112, `fixes-948`) | unseenboat no-refusal split (docs/247 §12.10): replans booked with no sUbLastWhy entry, their ms |
+| **950+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
