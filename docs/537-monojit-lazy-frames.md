@@ -558,7 +558,7 @@ A first build behind `[MonoJit] StrKeys` (default 0) did three things: the two `
 
 Truncation (§20.0) affects this ranking as follows. Ranks 2-11 come from bodies that did compile, so they are counted. A hot caller past the 841-body cap is missing entirely. Once the region is sized (R1), the census has to be read again before the next call-exit piece.
 
-## 22. BoundCall: call EA's native String bodies from compiled code (2026-11-13, branch `feature/monojit-boundcall`, ts3native 0.36.249, ledger §484; built + host gates, NOT RUN in game)
+## 22. BoundCall: call EA's native String bodies from compiled code (2026-11-13, branch `feature/monojit-boundcall`, ts3native 0.36.250, ledger §484; built + host gates, NOT RUN in game)
 
 §21.2 left 74% of the "no lazy body" bails (20.9 M of 28.27 M per BP run) at the string comparer's two guarded sites, whose targets are EA native bodies. `[MonoJit] BoundCall=1` (default 0) lets such a site call the bound body itself, the way EA's interpreter does, and run on compiled instead of exiting. Code: `native/ts3native/monojit-bound.h` (shared with monohost), `monojit.cpp` (`JitGuardFill`, `EmitLazyCall`, `ApplyMonoJit`).
 
@@ -636,7 +636,7 @@ The same three with `BoundCall=0` (stand-in binder only): BP 4,307 / IP 4,235 / 
 
 ### 22.8 Game port and checks
 
-ts3native 0.36.249. Checks: native selftest ok, `hook-sites --check` ok (no new patch site: BoundCall calls `0xE525C0` and only reads bytes), `patch-bytes-check` 3144 expectations, mismatch 0, `selftest-all` 227 PASS / 0 FAIL, `native-switches --self-check` ok.
+ts3native 0.36.250 (crash2diag took 0.36.249 on master first; the v193 slots 0x6258-0x6277 are its c2* counters). Checks: native selftest ok, `hook-sites --check` ok (no new patch site: BoundCall calls `0xE525C0` and only reads bytes), `patch-bytes-check` 3144 expectations, mismatch 0, `selftest-all` 227 PASS / 0 FAIL, `native-switches --self-check` ok.
 
 Pair `boundcall-1113`: `game-copy/ts3native.asi.boundcall-1113` + the release package `ts3fixes.package.rc1111e`. Queue `tools/harness/queues/boundcall.json` (prepared, NOT RUN): `bp-boundcall-smoke` (5 min, `--ab boundcall` 1-min slices, stops the queue on FAIL), `bp`/`ip-boundcall-correct` (10 min, Mode=2 verify, CodeKB=4096, BoundCall=1, Count=1; gates script errors 0, OK line `BoundCall=0x3`, `bcHits>=1000`, `bcFills>=1`, `jitMismatch` / `jitFaults` 0, a `jitcount: end` line), `bp`/`ip-boundcall-ab` (10 min in-load A/B, 2-min slices, Mode=1, Count=0). Run: `node tools/harness/queue.ts tools/harness/queues/boundcall.json`.
 

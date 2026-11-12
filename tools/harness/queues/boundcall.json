@@ -1,11 +1,11 @@
 {
-  "note": "boundcall (docs/537 §22, prepared 2026-11-13, NOT RUN): pair boundcall-1113 (ts3native 0.36.249, [MonoJit] BoundCall: guarded comparer sites call EA's native String.GetHashCode() / Equals(string) bodies through 0xE525C0 instead of exiting). Order: (1) bp-boundcall-smoke 5 min, --ab boundcall 1-min slices: both arms in the per-arm split, bcOn read back per slice, bcHits only in on slices; stops the queue on FAIL. (2) bp/ip-boundcall-correct 10 min each (Mode=2 verify + Count=1). (3) bp/ip-boundcall-ab 10 min each, in-load A/B (profile-run-length). Before running: park native/ts3native/out/ts3native.asi of this branch as game-copy/ts3native.asi.boundcall-1113 (builds.json row, done at the merge). Run: node tools/harness/queue.ts tools/harness/queues/boundcall.json",
+  "note": "boundcall (docs/537 §22, prepared 2026-11-13, NOT RUN): pair boundcall-1113 (ts3native 0.36.250, [MonoJit] BoundCall: guarded comparer sites call EA's native String.GetHashCode() / Equals(string) bodies through 0xE525C0 instead of exiting). Order: (1) bp-boundcall-smoke 5 min, --ab boundcall 1-min slices: both arms in the per-arm split, bcOn read back per slice, bcHits only in on slices; stops the queue on FAIL. (2) bp/ip-boundcall-correct 10 min each (Mode=2 verify + Count=1). (3) bp/ip-boundcall-ab 10 min each, in-load A/B (profile-run-length). Before running: park native/ts3native/out/ts3native.asi of this branch as game-copy/ts3native.asi.boundcall-1113 (builds.json row, done at the merge). Run: node tools/harness/queue.ts tools/harness/queues/boundcall.json",
   "jobs": [
     {
       "id": "bp-boundcall-smoke",
       "asi": "game-copy/ts3native.asi.boundcall-1113",
       "fixesPackage": "game-copy/ts3fixes.package.rc1111e",
-      "pinReason": "boundcall-1113 pair (builds.json): feature/monojit-boundcall, ts3native 0.36.249 = master 0.36.248 + docs/537 §22 [MonoJit] BoundCall (counters v194 0x6278-0x62A7, version field 912), parked from native/ts3native/out; ts3fixes = the release package rc1111e (no ts3fixes change on this branch)",
+      "pinReason": "boundcall-1113 pair (builds.json): feature/monojit-boundcall, ts3native 0.36.250 = master 0.36.249 (crash2diag) + docs/537 §22 [MonoJit] BoundCall (counters v194 0x6278-0x62A7, version field 912), parked from native/ts3native/out; ts3fixes = the release package rc1111e (no ts3fixes change on this branch)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -94,7 +94,7 @@
       "id": "bp-boundcall-correct",
       "asi": "game-copy/ts3native.asi.boundcall-1113",
       "fixesPackage": "game-copy/ts3fixes.package.rc1111e",
-      "pinReason": "boundcall-1113 pair (builds.json): feature/monojit-boundcall, ts3native 0.36.249 = master 0.36.248 + docs/537 §22 [MonoJit] BoundCall (counters v194 0x6278-0x62A7, version field 912), parked from native/ts3native/out; ts3fixes = the release package rc1111e (no ts3fixes change on this branch)",
+      "pinReason": "boundcall-1113 pair (builds.json): feature/monojit-boundcall, ts3native 0.36.250 = master 0.36.249 (crash2diag) + docs/537 §22 [MonoJit] BoundCall (counters v194 0x6278-0x62A7, version field 912), parked from native/ts3native/out; ts3fixes = the release package rc1111e (no ts3fixes change on this branch)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -192,7 +192,7 @@
       "id": "ip-boundcall-correct",
       "asi": "game-copy/ts3native.asi.boundcall-1113",
       "fixesPackage": "game-copy/ts3fixes.package.rc1111e",
-      "pinReason": "boundcall-1113 pair (builds.json): feature/monojit-boundcall, ts3native 0.36.249 = master 0.36.248 + docs/537 §22 [MonoJit] BoundCall (counters v194 0x6278-0x62A7, version field 912), parked from native/ts3native/out; ts3fixes = the release package rc1111e (no ts3fixes change on this branch)",
+      "pinReason": "boundcall-1113 pair (builds.json): feature/monojit-boundcall, ts3native 0.36.250 = master 0.36.249 (crash2diag) + docs/537 §22 [MonoJit] BoundCall (counters v194 0x6278-0x62A7, version field 912), parked from native/ts3native/out; ts3fixes = the release package rc1111e (no ts3fixes change on this branch)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -290,7 +290,7 @@
       "id": "bp-boundcall-ab",
       "asi": "game-copy/ts3native.asi.boundcall-1113",
       "fixesPackage": "game-copy/ts3fixes.package.rc1111e",
-      "pinReason": "boundcall-1113 pair (builds.json): feature/monojit-boundcall, ts3native 0.36.249 = master 0.36.248 + docs/537 §22 [MonoJit] BoundCall (counters v194 0x6278-0x62A7, version field 912), parked from native/ts3native/out; ts3fixes = the release package rc1111e (no ts3fixes change on this branch)",
+      "pinReason": "boundcall-1113 pair (builds.json): feature/monojit-boundcall, ts3native 0.36.250 = master 0.36.249 (crash2diag) + docs/537 §22 [MonoJit] BoundCall (counters v194 0x6278-0x62A7, version field 912), parked from native/ts3native/out; ts3fixes = the release package rc1111e (no ts3fixes change on this branch)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
@@ -378,7 +378,7 @@
       "id": "ip-boundcall-ab",
       "asi": "game-copy/ts3native.asi.boundcall-1113",
       "fixesPackage": "game-copy/ts3fixes.package.rc1111e",
-      "pinReason": "boundcall-1113 pair (builds.json): feature/monojit-boundcall, ts3native 0.36.249 = master 0.36.248 + docs/537 §22 [MonoJit] BoundCall (counters v194 0x6278-0x62A7, version field 912), parked from native/ts3native/out; ts3fixes = the release package rc1111e (no ts3fixes change on this branch)",
+      "pinReason": "boundcall-1113 pair (builds.json): feature/monojit-boundcall, ts3native 0.36.250 = master 0.36.249 (crash2diag) + docs/537 §22 [MonoJit] BoundCall (counters v194 0x6278-0x62A7, version field 912), parked from native/ts3native/out; ts3fixes = the release package rc1111e (no ts3fixes change on this branch)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
