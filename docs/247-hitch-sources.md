@@ -570,3 +570,33 @@ Rows `probe-out/queue/wildflower-save-2026-11-06.jsonl`, reports in `probe-out/2
 **Next lever (not built, test package only).** One `sUbLastWhy` entry per silent exit (`trip: same lot`, `trip: one component`, `trip: short`, `trip: nested`), no behaviour change; then one `ip-uboat-verify` (20 min, `hitch-fix-verify.json`, with `unseenboat` and `boatreplanlog` on). If `trip: one component` holds most of the 14.1 s, that is EA picking a boat on a land-connected trip, which the shortcut leaves exact by design; a change there would be a new design question for Rodney, not a fix.
 
 **`hbstart1` household check [verified in the logs for the logged moves; inferred for the rest from code].** Queue `verify-shortcut-houseboat-2026-11-07` (5 jobs, IP, active household Dregg: Cara and Edward Dregg). `ip-ubstart-repro`: `unseenboatstart_shortcuts` 11, `left_dirty` 0, 8 sampled `houseboat start: placed, Docked` rows (Akoni Kahale, Lincoln Porter, Rubisel Ichtaca), none a Dregg; one `start:household lot` refusal (Raylen Richardson, a visitor on Atlantis): the household-lot rule refuses any Sim on that lot, not only members. No `=>`/`->` move line in any of the 5 job logs names a Dregg. Code: `UbGate` refuses `UfWhy != 0`, and `UfWhyBody` returns `kHousehold` for `IsSelectable` or the active household; `UfDriverlessWhy` counts no-Sim and ownable vehicles as household. The sample list was full (240) and the verify-b rows carry no list, so unlogged moves rest on that code. The `ufplan: ... why 3 cut Edward Dregg` lines in these logs are the shared-field print bug PR #306 fixed (`UnseenFallback.cs` `UfLast`), not a cut of a household plan. `hbstart1` runs had `boatreplanlog` off, so `unseenboat_ms` cannot be re-read there.
+
+### 12.10 `no refusal` split: what the `cleared` log text already shows, and the entries to build (2026-11-12, static, ledger §482)
+
+**Already on master (598a4741, 11-08):** with `boatreplanlog` on, every `boatreplan:` line ends `cleared <exit|->`, naming the `UbTrip` exit that left no refusal (`sUbCleared`, log text only). `sUbLastWhy`, and with it the `unseenboat_ms` table, is unchanged.
+
+**Read of the runs that carry it [measured, `probe-out/queue/release-verify-111*-ip-*-ts3native.log`; no line was cut]:**
+
+| run | `cleared -` | `goal invalid or < 40 m` | `one land area` | `same lot` |
+|---|---|---|---|---|
+| `ip-natural-combined-1111` (11-11 15:44) | 433, 61.5 s | 160, 29.1 s | 5, 0.7 s | 4, 0.6 s |
+| `ip-natural-combined-1112e` | 311, 58.3 s | 108, 24.4 s | 2, 0.5 s | 2, 0.1 s |
+| `ip-ubrel-verify-1111` / `-1112e` | 32, 5.3 s / 31, 5.3 s | 11, 1.9 s / 8, 1.7 s | 0 | 0 |
+
+- `one land area` and `same lot` (EA picking a boat inside one land component) are ≤ 1.2 s per run. §12.9's design question does not arise [measured].
+- `goal invalid or < 40 m` is 28% of the natural runs' boat replan ms. 85% of those replans are long (≥ 200 m; 135 of 160 and 91 of 108), across 45 Sims each. A trip whose own goal was under 40 m does not boat 200 m. So either `GetApproximateOriginalDestination()` was Origin/Invalid at `PlanBackoff`, or a later short leg plan of the same Sim (walk to the dock, gangway) wiped the trip's refusal. The two exits share one text, so the split is unknown [inferred].
+- `cleared -` (no exit recorded) mixes three cases: a refusal on record, a gate that passed, and no `UbTrip` since. The log cannot tell them apart. That is what the entries below are for.
+- Gap: the release-verify rows carry no `unseenboat_ms` list (`fixActivity.lists` is empty for these jobs), so the table itself could not be read here.
+
+**Build (ts3fixes `UnseenBoat.cs`, about 15 lines, report-only: `sUbLastWhy` is read only by `UbBookReplan` [verified grep], so no Sim's behaviour changes):**
+1. One entry per silent exit, written over the cleared entry with the same 512 cap as `UbSample`: `trip: no goal` (dest Origin/Invalid), `trip: short` (< 40 m), `trip: nested`, `trip: same lot`, `trip: one land area`. The existing `UbClearedBy` call sites get the same strings, so the log text splits `no goal` from `short` too.
+2. `trip: placed houseboat` / `trip: placed goal` at `UbGo`'s non-leave success (`c[839]`). That puts the `EnterHouseboatThroughGangway` replans after our placement under their own row.
+3. Two counters (reserve `fixes` slots at build): replans and ms booked with no entry (`UbBookReplan`, `why == null`). The remaining `no refusal` is then only Sims that never reached `UbTrip` (its early returns, or the 512-entry clear), and the gate below can read it.
+4. Not in this step: keeping the outer trip's refusal through a short or nested leg (moving the `Remove` below those checks). Build it only if step 1 shows `trip: short` holding the long replans; it changes attribution, not behaviour.
+
+**Check `ip-uboat-verify`** (`hitch-fix-verify.json`, IP 20 min, repin to the new pair; `fixesOn: unseenboat,boatreplanlog`):
+- Keep `unseenboat_shortcuts>=5`.
+- Add `unseenboat_norefusal_ms<2000`. The old data had 1.2 s per 20 min for Sims never sampled.
+- Add `logRequire` `"boatreplan: .*cleared (no goal|short|nested plan|same lot|one land area)": 1`, so the split must show.
+- Read the `trip: *` rows of `unseenboat_ms` (the job's `fixesReport` `unseenboat` already brings the list). If `trip: short` holds most of the former 24-29 s, build step 4. If `trip: no goal` holds it, the next lever is the goal read at `PlanBackoff` (the trips are unseen and long, the shortcut's own target).
+- About 30 min to build, plus one 20-min IP job. No timing.
