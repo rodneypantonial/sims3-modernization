@@ -65044,5 +65044,59 @@
       "autt2frontdoor",
       "autt2suite"
     ]
+  },
+  {
+    "id": "tier2-p3-dry",
+    "bug": "none (docs/data/tier2-rows35-handoff.md P3 Mode R gate)",
+    "fix": "ts3fixes AutCallPetHook: Sim+CallPet+Definition.Test on the worker runs the game's Test with the shared mSimPickerList saved and put back (finally), so the worker's pet list lives only for that call; household/selected/unknown actors abort",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-11-12, never run). Same steps as tier2-h7-dry. CallPet is a local-phase definition: the worker scores meta pairs only, so aut_t2_callpet may stay 0 until a local-phase driver exists; the gate is no regression (A1-A3, exceptions) and no new ScriptError from the pet picker. Manual check when a driver exists: open Call Pet on a household Sim's pie menu right after an NPC's autonomy tick; the list shows the household Sim's own pets.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 180
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 60,
+            "y": 40,
+            "z": 60
+          },
+          "target": {
+            "x": 90,
+            "y": 0,
+            "z": 90
+          }
+        },
+        "waitS": 60,
+        "note": "another corner"
+      }
+    ],
+    "expect": "autshadow_a1..a3 == 0, autshadow_exceptions == 0; aut_t2_callpet read, not gated",
+    "switches": [
+      "autt2callpet"
+    ]
   }
 ]

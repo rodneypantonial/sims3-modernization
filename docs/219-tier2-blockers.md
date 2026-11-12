@@ -67,7 +67,7 @@ All four answer per row object or position, the same families as docs/121 §2.2,
 | Share | Definition | Missing piece | Fix | Effort |
 |---|---|---|---|---|
 | 2.90% | base path `Autonomy.CalculateScoreForObjectInteraction` | `GetInUseAutonomyMultiplier` -> any `get_InUse` override: 10 of 48 block (§3.1) | §3.1 hook set | small |
-| 1.36% | `Sim+CallPet` | `Test` fills `mSimPickerList` on the shared definition object | docs/75 §3 stage A per-tick cache, or a worker copy with its own list [inferred] | medium |
+| 1.36% | `Sim+CallPet` | **P3 built 2026-11-12 (not run):** `Test` fills `mSimPickerList` on the shared definition object; the worker runs the game's `Test` with the field saved and put back (`autt2callpet`, worker-owned list, ledger §473). Now ready | - | medium |
 | 0.87% | scoring function `SitHereForEating.EatHereScoringFunction` | `GetClosestFreeSlotPair` -> chair `CanScootBack` (`ChairBarStool`, `ChairDining`): footprint disable, `World_TestObjectPlacementPQ`, enable | a per-chair bit at the cut costs one placement test per chair per cut | hard |
 | 0.39% | `Phone+Call+CallDefinition`1` | **done 2026-11-08 (P4):** was the generic base reaching every subclass `Test`; `tools/autonomy-tier2.ts` now makes one candidate per concrete subclass (62 `Phone+...+Definition`, 0.39% split evenly, 0.006% each [inferred]). 10 of them are blocked only by the `fire` guard (small), 2 by the relationship set (`SendBreakUpText`, `SendWooHootyText`), the rest by their own `Test` (see csv) | allow-list the clean ones; `fire` guard (P1) opens 10 more | small to hard |
 | 0.29% | scoring function `GameObject.SitInteractionModifier` | the same `get_InUse` family | §3.1 (then also `Query_CountObjectsInRange`, no row design) | small |

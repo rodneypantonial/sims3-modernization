@@ -138,6 +138,15 @@ namespace Ts3Fixes
             if (calcSet) return calcIsDoor && calcOk ? 2 : -1;
             return calcOk ? 0 : -1;
         }
+        // tier-2 P3 CallPet Test site (counter 944 = runs of 2): 0 the game's Test as is (sim thread, reference, switch off, or
+        // a != target: that branch writes no field), 1 abort (household-scope actor, uncounted), 2 the game's Test with the
+        // shared mSimPickerList saved and put back after it (the worker's list lives only for that call)
+        public static int T2CallPetSite(bool onWorker, bool switchOn, bool household, bool self)
+        {
+            if (!onWorker || !switchOn) return 0;
+            if (household) return 1;
+            return self ? 2 : 0;
+        }
 
         // H11 shelter answer (docs/127 §4.1): instead of aborting, the worker answers the branch from a bit taken on the sim
         // thread at the cut. The branch asks IsShelteredFromPrecipitation(target, instance), which uses the instance only

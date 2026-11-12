@@ -107,6 +107,7 @@ namespace Ts3Fixes
         const int kCT2Ab = 884, kCT2Drag = 891;  // 884-890 tier-2 P1 aborts by class (Result.T2Ab), 891 drag pre-warm fills
         const int kCT2H = 898;  // 898-902 tier-2 H7-H10 (Result.T2H, AutShadowCore.kT2H*)
         const int kCT2P2 = 938;  // 938-943 tier-2 P2 (Result.T2P2, AutShadowCore.kT2P2*; 938 sim-thread pre-warm fills)
+        const int kCT2CallPet = 944;  // tier-2 P3 (Result.T2CallPet)
         const int kReasonOther = 19;  // native AS_AB_OTHER: P1 aborts (`inuse`, `fire` by class only in 884-890, no native reason)
         const int kReasonExc = 12, kReasonStop = 13, kReasonDesire = 15, kReasonRain = 20, kReasonPosture = 21;
 
@@ -150,6 +151,7 @@ namespace Ts3Fixes
             public Lot T2DoorLot;
             public Door T2Door;
             public int T2DoorState = -1;
+            public bool T2CallPet;  // tier-2 P3 switch (T2P2Fill)
         }
 
         public sealed class Result
@@ -171,6 +173,7 @@ namespace Ts3Fixes
             public readonly int[] T2H = new int[AutShadowCore.kT2HN];
             // tier-2 P2 (worker-written, summed into counters 938-943 at the finish; AutShadowCore.kT2P2* order)
             public readonly int[] T2P2 = new int[AutShadowCore.kT2P2N];
+            public int T2CallPet;  // tier-2 P3: CallPet self Tests run on the worker with the shared list put back (counter 944)
         }
 
         // Rooted requests and results (docs/122 §4.2), allocated at startup on the sim thread and reused. A shared cut (docs/122
@@ -351,6 +354,7 @@ namespace Ts3Fixes
             T2P1Hooks(failed);
             T2HHooks(failed);
             T2P2Hooks(failed);
+            T2P3Hooks(failed);
             MethodInfo site = typeof(InteractionDefinition).GetMethod("CreateInstance",
                 new Type[] { typeof(IGameObject), typeof(IActor), typeof(InteractionPriority), typeof(bool), typeof(bool) });
             sCreateSite = site != null ? site.MethodHandle.Value : IntPtr.Zero;
@@ -1150,6 +1154,7 @@ namespace Ts3Fixes
                 if (sWork.Id == sReq.Id) for (int w = 0; w < AutShadowCore.kT2N; w++) c[kCT2Ab + w] += sWork.T2Ab[w];  // fixes-884
                 if (sWork.Id == sReq.Id) for (int w = 0; w < AutShadowCore.kT2HN; w++) c[kCT2H + w] += sWork.T2H[w];  // fixes-898
                 if (sWork.Id == sReq.Id) for (int w = 0; w < AutShadowCore.kT2P2N; w++) c[kCT2P2 + w] += sWork.T2P2[w];  // fixes-938
+                if (sWork.Id == sReq.Id) c[kCT2CallPet] += sWork.T2CallPet;  // fixes-944
                 // KeepPartial (docs/122 §14.21): an overrun (LastRun 1) whose worker result says Done kept the objects it
                 // finished before the stop; those are compared, the rest are A4 `stop`. An epoch drop (2) stays dropped.
                 bool partial = lr == 1 && sKeepPartial && sWork.Done && sWork.Partial && sWork.Id == sReq.Id;
@@ -1376,6 +1381,7 @@ namespace Ts3Fixes
             Array.Clear(r.T2Ab, 0, r.T2Ab.Length);
             Array.Clear(r.T2H, 0, r.T2H.Length);
             Array.Clear(r.T2P2, 0, r.T2P2.Length);
+            r.T2CallPet = 0;
             sCurRes = r;
             if (sActorScope && OnWorker()) AutShadowNative.ActorScope(q.Hh ? 1 : 0);
             for (int o = 0; o < q.Objs; o++)
@@ -2137,6 +2143,7 @@ namespace Ts3Fixes
         {
             q.T2Ce = q.T2FrontDoor = q.T2Suite = false;
             q.T2DoorLot = null; q.T2Door = null; q.T2DoorState = -1;
+            q.T2CallPet = sT2CallPetHooked && ShortcutOn("autt2callpet");
             try
             {
                 q.T2Ce = sT2CeHooked && ShortcutOn("autt2cewarm");
@@ -2239,6 +2246,45 @@ namespace Ts3Fixes
                 return (Sims3.Gameplay.Objects.BuyModeSuite<Sims3.Gameplay.Objects.Seating.ChairSectional>)Cut(fSectSuite.GetValue(this));
             }
             public Sims3.Gameplay.Objects.BuyModeSuite<Sims3.Gameplay.Objects.Seating.ChairSectional> SectOrig() { return null; } // ChairSectional.get_BuyModeSuite
+        }
+
+        // ---- tier-2 P3 (docs/data/tier2-rows35-handoff.md §2, docs/51 §473) ----
+        // Sim+CallPet+Definition is one shared object; its Test(a, a) sets this.mSimPickerList = a new list of the actor's
+        // callable pets (PopulatePieMenuPicker reads it for the pie menu). Switch autt2callpet (default off): on the worker the
+        // game's Test runs unchanged with the shared field saved before and put back after it (finally, also on a throw), so the
+        // worker's list lives only for that call and the sim thread's list object is never touched. The sim thread is
+        // quiescent while the worker runs (docs/122 §1), so nothing reads the field in between. Chosen over a per-tick cache:
+        // the answer is the game's own Test on the same snapshot, so exact for every actor, with no cache to invalidate.
+        // Counter 944 = such runs. The a != target branch writes no field and runs as is.
+        // Household Sims: a household, selected or unknown-scope actor (Request.T2Hh) aborts (uncounted); the pets in an NPC's
+        // list may belong to the household and are only read (IsValidTarget, relationship lookup without create).
+        static bool sT2CallPetHooked;
+        static FieldInfo fPickerList;
+
+        static void T2P3Hooks(List<string> failed)
+        {
+            const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            Type cp = typeof(Sim.CallPet).GetNestedType("Definition", all);
+            fPickerList = cp != null ? cp.GetField("mSimPickerList", all) : null;
+            if (fPickerList == null) { failed.Add("Sim+CallPet+Definition.mSimPickerList"); return; }
+            sT2CallPetHooked = Hook(failed, cp, "Test", new Type[] { typeof(Sim), typeof(Sim), typeof(bool), typeof(GreyedOutTooltipCallback).MakeByRefType() },
+                typeof(AutCallPetHook), "TestHook", "TestOrig");
+        }
+
+        // Sim+CallPet+Definition.Test(Sim, Sim, bool, ref GreyedOutTooltipCallback): the worker's list is its own (abort answer false)
+        public class AutCallPetHook
+        {
+            public bool TestHook(Sim a, Sim target, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback)
+            {
+                int s = AutShadowCore.T2CallPetSite(OnWorker(), sReq.T2CallPet, sReq.T2Hh, (object)a == (object)target);
+                if (s == 0) return TestOrig(a, target, isAutonomous, ref greyedOutTooltipCallback);
+                if (s == 1) { AutShadowNative.Abort(kReasonOther); return false; }
+                object shared = fPickerList.GetValue(this);
+                if (sCurRes != null) sCurRes.T2CallPet++;
+                try { return TestOrig(a, target, isAutonomous, ref greyedOutTooltipCallback); }
+                finally { fPickerList.SetValue(this, shared); }
+            }
+            public bool TestOrig(Sim a, Sim target, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback) { return false; } // receives Sim+CallPet+Definition.Test's original header
         }
     }
 }

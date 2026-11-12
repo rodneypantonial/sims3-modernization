@@ -1,5 +1,4 @@
 definition,blocker_kind,blocker_detail,effort,est_share,notes
-Sims3.Gameplay.Actors.Sim+CallPet+Definition,own-field-write,Test fills mSimPickerList on the shared definition object,medium,0.01355,"docs/75 row 13; 1 blockers; docs/75 §3 stage A per-tick cache, or a worker copy with its own list [inferred]"
 Sims3.Gameplay.Actors.Sim+Sim_ReadToSleep_Autonomous+Definition,snapshot-rows,CASUtils_SimOutfitGetNumPartsImpl (no row design: a); CASUtils_SimOutfitGetPartImpl (no row design: a); CASUtils_SimOutfitLoadImpl (no row design: a),medium,0.00194,docs/75 row 35; 3 rows in all
 Sims3.Gameplay.Socializing.SocialInteractionA+Definition,snapshot-rows,CASUtils_SimOutfitGetNumPartsImpl (no row design: a); CASUtils_SimOutfitGetPartImpl (no row design: a); CASUtils_SimOutfitLoadImpl (no row design: a),medium,0.00145,docs/75 row 24 split over 2 candidates; 3 rows in all
 Sims3.Gameplay.ActiveCareer.ActiveCareers.InteriorDesigner+CompleteRenovation+Definition,writing-ic,"Test calls GetInteractionName: chess-rank lookup (skill add, level-up sound), cost, cause-effect service",hard,0.00035,"row 5 count split (61/169); 16 blockers; 16 blockers, all behind the name"

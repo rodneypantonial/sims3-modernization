@@ -55,8 +55,11 @@ if (!process.argv.includes('--no-tier2-hooks') && !process.argv.includes('--no-t
 // Reviewed rule false positives (tier-2 P2, docs/51 §473), read in the IL: [method prefix, field]. STATIC_COLL: the method only
 // reads the static collection, its mutator calls go to locals (GetMiniRelationships: ContainsKey / get_Item / get_Keys on
 // sAllRelationships, Add on its own List and Dictionary). Own-field: the write goes to a Definition the method just made with
-// newobj, never the shared one (YouShould: `new SocialInteractionA.Definition(..)` then `.ChecksToSkip =`).
-export const REVIEWED = new Set(['Sims3.Gameplay.Socializing.Relationship::GetMiniRelationships|Sims3.Gameplay.Socializing.Relationship::sAllRelationships',
+// newobj, never the shared one (YouShould: `new SocialInteractionA.Definition(..)` then `.ChecksToSkip =`). Handled by a worker
+// hook (tier-2 P3, ts3fixes AutCallPetHook, switch autt2callpet, built 2026-11-12, not run): CallPet's Test writes mSimPickerList
+// on the shared definition; the worker saves the field before the game's Test and puts it back after. --no-tier2-p3 counts it.
+export const REVIEWED = new Set([
+  ...(process.argv.includes('--no-tier2-hooks') || process.argv.includes('--no-tier2-p3') ? [] : ['Sims3.Gameplay.Actors.Sim+CallPet+Definition::Test|Sims3.Gameplay.Actors.Sim+CallPet+Definition::mSimPickerList']),'Sims3.Gameplay.Socializing.Relationship::GetMiniRelationships|Sims3.Gameplay.Socializing.Relationship::sAllRelationships',
   'Sims3.Gameplay.Situations.YouShould+Definition::GetYouShouldTargets|Sims3.Gameplay.Socializing.SocialInteractionA+Definition::ChecksToSkip',
   'Sims3.Gameplay.Situations.YouShould+Definition::GetPushDefintion|Sims3.Gameplay.Socializing.SocialInteractionA+Definition::ChecksToSkip']);
 const reviewed = (k: string, field: string) => REVIEWED.has(`${k.replace(/\(.*$/s, '')}|${field}`);

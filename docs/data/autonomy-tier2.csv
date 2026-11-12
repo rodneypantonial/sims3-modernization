@@ -38,7 +38,7 @@ meta-rest,,Sims3.Gameplay.Situations.ImprovedProtestSituation+GoToImprovedProtes
 meta-rest,,Sims3.Gameplay.Careers.GoToPassportEventInRabbitHole+Definition,Sims3GameplaySystems,,,,505,13,,Random_NextDoubleImpl,,,ready,no IC or managed write outside the pilot,
 base-local,8,base path: Autonomy.CalculateScoreForObjectInteraction,,30,0.0290,commodity 22; posture 5; solo 3,409,12,,Random_NextDoubleImpl,,,ready,no IC or managed write outside the pilot,
 base-local,11,base path: InteractionDefinitionUtilities.SpecialCaseTests,,22,0.0213,commodity 21; solo 1,162,3,,,,,ready,no IC or managed write outside the pilot,
-local-sampled,13,Sims3.Gameplay.Actors.Sim+CallPet+Definition,Sims3GameplaySystems,14,0.0136,commodity 14,150,5,,,OWN_FIELD_WRITE mSimPickerList,,blocked,OWN_FIELD_WRITE mSimPickerList,Definition::Test
+local-sampled,13,Sims3.Gameplay.Actors.Sim+CallPet+Definition,Sims3GameplaySystems,14,0.0136,commodity 14,150,5,,,,,ready,no IC or managed write outside the pilot,
 scoring-function,16,scoring function SitHereForEating.EatHereScoringFunction,,9,0.0087,commodity 9,208,5,,Slots_CanAttachToSlotImpl,,,ready,no IC or managed write outside the pilot,
 base-local,18,base path: Autonomy.UpdateCacheIfNeeded,,7,0.0068,posture 7,149,6,,,,,hooked,root is a worker hook site (docs/126 §3): the worker answers there,
 base-local,19,base path: LiveDragHelperModel.get_CachedTopDraggedObject,,7,0.0068,posture 6; meta 1,4,0,,,STATIC_WRITE sTopDraggedObjectCached (LiveDragHelperModel::get_CachedTopDraggedObject);STATIC_WRITE sTopDraggedObjectCache (LiveDragHelperModel::get_CachedTopDraggedObject),LiveDragHelperModel::gSingleton,hooked,root is a worker hook site (docs/126 §3): the worker answers there,LiveDragHelperModel::get_CachedTopDraggedObject
