@@ -65582,5 +65582,101 @@
       }
     ],
     "cleanup": []
+  },
+  {
+    "id": "tier2-p5-dry",
+    "bug": "none (tier-2 P5 slot rows + row-only set Mode R gate, docs/data/tier2-rows35-handoff.md)",
+    "fix": "ts3native P5 rows Slots_IsSlotEnabledImpl / Slots_GetRoutingSlotNamesImpl ([AutShadow] Tier2SlotRows, actor gate: household, selected or unknown actors abort) read on the worker by ts3fixes autofft2ic slots 23-24 (IcG8) and compared with the game's answers at the cut; the row-only set's rows (IsOnRoof, HeightAboveFloor = autofft2; terrain/floor surface type = slots 20-21) in the same load",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-11-08, never run). Forced, no waiting for events: household autonomy off so request-0 actors are NPCs (the slot reads are asked only for non-household actors), five spawned NPCs (instantiated at their own lots: TVs, sinks, stairs, lights), each queued user-directed onto a slot object of the home lot, ultra speed for autonomy batches, two camera moves for new lots. Household autonomy back on at the end.",
+    "steps": [
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "household autonomy off: request-0 actors are NPCs"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 15,
+        "note": "NPCs of non-active households at their own lots"
+      },
+      {
+        "cmd": "crowd_do",
+        "args": {
+          "lot": "home",
+          "object": "TV|Television|Stereo|Sink|Light|Lamp|Stairs",
+          "interaction": "Watch|Listen|Dance|Turn|Brush|Wash|Go"
+        },
+        "waitS": 5,
+        "optional": true,
+        "note": "forced onto a routing-slot object; menus without it are listed"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 60,
+            "y": 40,
+            "z": 60
+          },
+          "target": {
+            "x": 90,
+            "y": 0,
+            "z": 90
+          }
+        },
+        "waitS": 60,
+        "note": "another corner"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1
+      }
+    ],
+    "expect": "autoff_t2ic_eq > 0; autoff_t2ic_mis == 0 and autoff_t2ic_exc == 0 (slots 0-24); autoff_t2_a2 == 0; abortic lines for the two Slots rows read (gate aborts `other`, misses `row`), not gated",
+    "switches": [
+      "autofft2",
+      "autofft2ic"
+    ]
   }
 ]

@@ -139,7 +139,11 @@ export const TIER2_BUILT = new Set(['World_GetPoolObjectIdForPoolBelowPositionIm
   // E3 rows: level-bit gate (docs/51 §463)
   'World_GetTerrainSurfaceTypeImpl', 'World_GetFloorSurfaceTypeImpl',
   // P6 (docs/data/tier2-rows35-handoff.md): AO_CUT, household/selected/unknown actors refused at the worker
-  'Query_CountObjectsInRange']);
+  'Query_CountObjectsInRange',
+  // docs/219 §2 shared rows built 2026-11-06 behind [AutShadow] Tier2Rows (autofft2 Mode R item); listed here 2026-11-08 with P5
+  'World_IsOnRoofImpl', 'Objects_GetHeightAboveFloor',
+  // P5 slot rows (docs/data/tier2-rows35-handoff.md, ledger §466): Tier2SlotRows, actor gate
+  'Slots_IsSlotEnabledImpl', 'Slots_GetRoutingSlotNamesImpl']);
 export function icClass(name: string): string {
   const meth = name.slice(name.indexOf('::'));
   if (snap.has(meth)) return snap.get(meth)!;
