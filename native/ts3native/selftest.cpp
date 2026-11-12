@@ -12855,6 +12855,7 @@ static void TestP5() {
 #include "float5free-test.h"  // TestFloat5Free ([Float5Free], docs/539 §19)
 #include "f5watch-test.h"  // TestFloat5Watch ([Float5Sticky], [Float5Watch], [UafCheck] TravelHold, docs/539 §21)
 #include "monosig-test.h"     // TestMonoSigGuard ([MonoSigGuard], docs/539 §20)
+#include "bindertd-test.h"    // TestBinderTypeHandle ([Binder] TypeHandleDirect, docs/537 §20.3)
 #include "s3sscompat-test.h"  // TestS3ssCompat ([S3SSCompat] StaleWriteGuard, docs/539 §22)
 #include "pkglock-test.h"  // TestPkgLock ([PkgLock], docs/539 §13.9)
 #include "eafix-test.h"   // TestEaCrashFixes ([EaCrashFixes] ConformActor + ThumbPose, docs/67 §26.4 / §27.5)
@@ -14328,6 +14329,7 @@ int main() {
     TestFloat5Free();  // docs/539 §19
     TestFloat5Watch();  // docs/539 §21
     TestMonoSigGuard();  // docs/539 §20
+    TestBinderTypeHandle();  // docs/537 §20.3 E1
     TestS3ssCompat();  // docs/539 §22
     TestEaCrashFixes();
     TestPkgLock();
