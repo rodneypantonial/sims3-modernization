@@ -111,3 +111,22 @@ EA put-down that would throw, also with the switch off) and `fixes-877` `bookhan
   ts3native.asi.castrimdiag1108 0.36.194 + ts3fixes.package.bookhand1108); the on job has `scriptErrorsMax` 0.
 - **Open.** The natural trigger is still unknown; the off job's tally and the diag line name it. Default stays off until the on job
   passes with the state reproduced.
+
+## 8. Crowd repro with the put-down (2026-11-12, branch `feature/bookhand-fix-repro-1112`, NOT RUN)
+
+- **Why.** `bookhand-verify-1112` (book-hand-check on rc1111d) showed bookhand_seen 0 / fixed 0: try 2 reached the stuck state
+  (STUCK, current ReadBook, SittingPosture) but the next `cure` put the book away before any EA put-down, and try 3 stalled
+  when Tiara left for work (GetInCarpool -> WorkInRabbitHole) [verified, probe-out/bookhand-verify-1112-run.log].
+- **Diag line never logged** [verified in code, `Book.cs:378-391`; hang inferred from try 2]: the 10 s "still in hand" check was
+  armed after EA's `StopUsingBook` returned, but `RequestState("x", "Exit")` waits for the clip, so in the stuck case the call had
+  not returned (try 2: still in ReadBook 15 s later) and the check never ran. Now armed before the call (`BhStopStart`); log only.
+- **Repro** `book-hand-fix-check` (on) / `book-hand-fix-check-off` (repros.json): `BookHandCheck "crowd ..."` = Tiara (household)
+  plus up to 20 non-household readers at home bookshelves (bookcarry's crowd picker, `BcCrowdRead`); stop with animstop
+  (stress, labelled), probe (stuck N of M), then `crowd push`: a user-directed `Terrain.GoHere` on every stuck Sim, so EA's
+  `PutDownCarriedObjects` (runs at every interaction end, `InteractionQueue.cs:715,730`) meets each stuck book. Off passes on
+  >= 1 stuck and bookhand_seen >= 1; on also needs every seen put-down fixed and no Sim stuck at the end. bookhand acts on
+  household Tiara too (EA bug fix, allowed for controlled Sims).
+- **Queue** `tools/harness/queues/bookhand-fix-1112.json`: `bp-bookhand-fix-off` then `bp-bookhand-fix-on`, rc1111d asi + ini,
+  ts3fixes `ts3fixes.package.rc1111c-bhcrowd` (rc1111c + the crowd check, TEST ONLY; same tuning), `quitJobs`.
+- **Open** [inferred]: if a stuck read stays blocked in `RequestState` (ReadBook never ends), no put-down runs and the Go Here
+  only queues behind it; the run then fails at `crowd push` (seen not reached in 60 s) and the diag line says where it hangs.
