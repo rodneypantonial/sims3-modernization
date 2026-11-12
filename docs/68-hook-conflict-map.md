@@ -284,6 +284,7 @@ Not sites either: `0x00E51000`, `0x00E51FC0` and `0x00E520C0` in `ts3native.cpp`
 | docs/60 #7 | `0x835240`, `0x835110` (gates 14, 15) | detour | - |
 | docs/60 #9 | `0x818EA0` | detour | - |
 | docs/60 #10 | `0x829410`, `0x82D140`, `0x8299E0` | detour | - |
+| docs/247 §13.1 L calls only (0.36.245, `[RouteAsync] FbApplyLog=1`, off by default; no patch) | `0xC68960` (lot pointer vector, thiscall on `[world+0x964]`, arg 0, `ret 4`), `0x631A60` (a lot's pending test, thiscall on `[world+0x95C]`, `ret 8`), `0x82B590` (`ApplyLotUpdate`): the walk of `RoutingWorld_ApplyPendingUpdates 0x82C420` written out in `FbApplySplit` with a clock per lot; steerro-test byte-checks the copied steps | call | `0x82B590`: `[LoadProf]`, `[RouteSnap]`, `[ProbeValues]` detours see the calls as usual |
 | Design D calls only (no patch) | `0x938B50` (object service), `0x9395A0` (`ObjectService_FindByIdAddRef`), `0x7460F0` (object reference release), as `IC_RouteManager_RemoveDiscourageFootprint` does | call | - |
 | Design D (0.12.0, `[Discourage]`, needs `[RouteGate] Enforce=1`) | `0x834370` (`RoutingWorld_AddDiscourageFootprint`, `55 8B EC 83 E4 F0`), `0x834860` (`RoutingWorld_RemoveDiscourageFootprint`, `83 EC 14 53 55`) | detour | - |
 | Fix D-X calls only (0.16.0, no patch; docs/84 §7.2) | `0x635700` (`LotRouting_RemoveObjectFootprints`, thiscall on `[world+0x95C]`, lot 0 + dead id, `ret 0x10`), `0x82AD60` (lock-key map find on `world+0x8B8`, `ret 8`, count only); the destroy gate runs inside the existing `0x939420` stub (`rtsites.cpp`) | call | - |

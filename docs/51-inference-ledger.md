@@ -6420,6 +6420,7 @@ Read in the decompiled class library and the call-graph index (`game-copy/analys
 |---|---|---|---|---|---|---|---|
 | I-476-1 | 537 §21.2 | The con.callvirt "no lazy body" bails at `IEquatableOfTEqualityComparer.GetHashCode` ip 4 and `.Equals` ip 17 (20.9 M of 28.27 M per BP run) are calls whose target has an EA native body (`RuntimeMethod+0x24 != 0`, most likely `String.GetHashCode()` / `String.Equals(string)`), which `JitGuardFill` never gives a lazy entry | `binder-bodies.csv` binds those String methods; `JitGuardFill` returns on `rm+0x24`; host (no binder) took the bails to 0 by listing String; no sampler samples for `String.GetHashCode` | a count build that logs callee class + `rm+0x24` per guard bail, one game count run | the top two sites name a native-body callee | the callee is managed (then list it) | inferred |
 | I-476-2 | 537 §21.3 | EA's leave `0xE59315` with `[inv+0x24] == 0` goes to `handle_finally` `0xE54198`, which with no clause pushes the target to `rec+0x28 + n*4` (count `rec+0x128`, assert at n >= 0x40), pops it at `0xE54315` (`[rec+0x12C]` = 0), sets `esi = [inv+0x18]` and dispatches the target | disassembly of Steam 1.67; the native leave built on it passed the host corpus and the three c3g replays (0 differ, MISMATCH 0) before it was removed for lack of sites | - | - | - | verified |
+
 ## 483. Route hitch follow-ups: carry-run stall, warm-up ufLong, sync boat replans, DiscDrain / LostRemovalFix waits (2026-11-12, docs/247 §13; static, no game run)
 
 | ID | Doc | Claim | Basis | Check | Pass | Fail | Status |

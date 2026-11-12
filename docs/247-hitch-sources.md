@@ -724,3 +724,9 @@ The handoff's 33 ms/s is the night pair (31.3). Every disc wait is a forced drai
 **Gain.** Realistic first step J1: ~2 ms/s in hitch frames and up to ~5 of the ~14 >= 300 ms waits (5.4 per h IP). The ceiling of a full yield of every yieldable disc wait is ~19 ms/s (91.5% of 20.9), but only the START / READY part can yield without new managed hooks. J2 reaches the LR flush's 7-10 ms/s and needs the most care (a late insert is a missing footprint for any plan in between; a save already forces a full drain, `rtsites.cpp` `RT_SAVE`).
 
 **Recommendation:** C first (logging only, decides J1's size). Build J1 if C shows START / READY >= ~5 ms/s of `discDrainWaitUs`; otherwise go to J2. Leave `JobYield` (docs/183) as it is: it covers plan waits, not these.
+
+### 13.5 Built, NOT RUN (branch `feature/route-hitch-logs-1112`, ts3native 0.36.245, 2026-11-12)
+
+Diagnostics only: no switch changes what the game does; builds and self-checks only, no game run.
+
+- **L (§13.1).** `FbApplyPending` is timed on every call (counters v190: `fbApN`, `fbApUs`, `fbApMaxUs`, `fbApLong` >= 100 ms) and reports its time to `[HitchAttr]` as key `0x07000000` (class job), so `hitches.jsonl` `rtMaxKey` and `hitch-attr-report.ts` name it ("pending lot updates at START"). `[RouteAsync] FbApplyLog=1` (default 0) runs EA's `ApplyPendingUpdates 0x82C420` walk written out (`FbApplySplit`: same calls in the same order, steerro-test byte-checks every copied step) with a clock per lot: `fbApLots` lots applied, `fbApLotMaxUs` the slowest single `ApplyLotUpdate 0x82B590` (the lazy `LotGraph_Build` runs inside it), and per apply >= 100 ms one line `fbapply: <ms> ms, lots <n> applied <k>, slowest lot <hi>:<lo> <ms> ms (...), at START|READY`. Run: one IP natural run with `FbApplyLog=1`; a slowest lot near the whole time = W (warm on the load screen), many lots = S (split the apply).
