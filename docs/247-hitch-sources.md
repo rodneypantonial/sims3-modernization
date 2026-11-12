@@ -606,3 +606,33 @@ The same size of stall moved from inside the sync plan (`Route_PlanLocked` appli
 No option changes which route a Sim gets, so no household exemption is needed beyond what M1Retry already has; S delays household plans by ticks like any async plan.
 
 **Gain.** ~0.2 ms/s on IP (1.25 s per ~90 min); the value is the worst case: it is the only >= 1 s iteration in the 12 gate 2 IP arms. **Recommendation:** build L now (test package only, no behaviour change); decide W vs S on its first line.
+
+### 13.2 Load-time `ufLong` warm-up: small, in the warm-up slice, job time flat
+
+`ufLong` (ts3native `unseenfb.cpp`) counts marked unseen plans **or jobs** that ran >= the `UfUs` setting (300 ms); most marks run as worker jobs, so a long one costs the sim thread only if something waits on it.
+
+**Per 120 s slice, 11 IP gate 2 runs (`speed1` left out: it runs at another game speed) [measured, `*-ab-native.jsonl`, `hitches.jsonl`]:**
+
+| slice | 0 (warm-up, 1-120 s) | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | mean 1-8 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `ufLong` | **35** | 19 | 29 | 11 | 28 | 22 | 23 | 19 | 22 | 21.6 |
+| `ufJobs` | 8,850 | 9,215 | 8,671 | 7,808 | 7,076 | 7,928 | 7,313 | 7,877 | 8,024 | 7,989 |
+| worker job time `asyncUs`, s | 318 | 336 | 345 | 322 | 297 | 302 | 298 | 335 | 363 | 325 |
+| iterations >= 300 ms | 37 | 27 | 27 | 45 | 27 | 18 | 23 | 26 | 28 | 27.6 |
+| of them `rtLock` >= 40% of wall | 22 | 11 | 11 | 24 | 12 | 7 | 4 | 13 | 14 | 12.0 |
+
+- **The burst is real but small.** `ufLong` in the first 2 min is 1.6x the later rate (Poisson tail 0.005): +13 over 11 runs, ~1.2 extra long marked plans per load. BP has almost none (4 in 15 warm-up slices).
+- **The sim thread barely sees it.** Worker job time is flat in slice 0. Frame iterations >= 300 ms and the lock-wait class are high in slice 0, but slice 3 is as high (45, 24): the spread across slices is wider than Poisson and slice 0 sits inside it.
+- **It is outside every gate 2 number.** `gate2-report.ts` skips the warm-up slice (`sl.warmup`) for R5 and the A/B sums, and `hitch-ab.ts` drops the first minute (docs/161 §6). It cannot explain the R5 per-pair fails (§21's first item).
+
+**Why early [inferred].** The counters far above their later rate in slice 0 are routing's lazy first-use structures: `rgJob_connectedRooms` 11x, `rgUnlocked_connectedRooms` 9x (room connectivity lookups), `fgCalls` 3x, `rgUnlocked_lotTableContains` 2.8x, `fbPendApplied` 1.5x. Room graphs and lot graphs are built on first use (`RoomGraph_FirstUse 0x63D2F0`, `LotGraph_Build 0x63CB90`, docs/150), the first plans after a load build them, and a build inside a job is a phase with no cut check, so a cut plan overruns `UfUs`. Not a cold route cache: `[RouteCache]` is off in these runs (`cacheMode` 0, 0 hits) [measured]. Not the first cuts: `ufJobCut` 356 in slice 0 against a 342 mean.
+
+**Spread or skip: not worth its own fix.**
+
+| option | what | change | effort |
+|---|---|---|---|
+| none | leave it: ~1.2 long worker jobs per load, outside the measured windows | - | - |
+| W (shared with §13.1) | warm lot and room graphs on the load screen | none for routes; RAM and address space for every lot's graph (flag: no Error 12 gain) | ~1-2 h, only if §13.1's log L shows first-use builds |
+| D | hold unseen-only plans' marks for the first ~60 s after load | unseen NPC trips start later; household untouched | ~30 min; would only move the builds later |
+
+**Recommendation:** close the §21 item as measured, not material; fold any action into W after §13.1's log L.
