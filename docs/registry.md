@@ -243,6 +243,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 2106-2107 | reserved (alexvixell35-stack, `fixes-2106`) | dnpsubjectcache (DnpSubjectCache.cs, issue #40): wish-subject table entries whose cached description of a removed Sim was cleared (2106), entries in the table (2107) |
 | 2108-2109 | reserved (alexvixell35-stack, `fixes-2108`) | hudunsub |
 | 2103-2105 | reserved (alexvixell35-stack, `fixes-2103`) | mapviewkeep (MapViewKeep.cs, issue #40): map filter panel shown from the kept instance (first), built by EA code, kept panel dropped |
+| 2110-2123 | reserved (alexvixell35-stack, `fixes-2110`) | leak-fixes-1111: 2110-2119 left for a sibling agent's counters (unused here); 2120-2123 = exitcbsweep (ExitCbSweep.cs: stale OnExitReasonsAdded delegates removed, longest list), dnppetkeys/dnpobjkeys (DnpRemovalKeys.cs: pet/simorpet nodes dropped, object-key nodes dropped) |
 | **938+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
