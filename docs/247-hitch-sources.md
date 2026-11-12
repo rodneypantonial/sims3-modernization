@@ -570,3 +570,39 @@ Rows `probe-out/queue/wildflower-save-2026-11-06.jsonl`, reports in `probe-out/2
 **Next lever (not built, test package only).** One `sUbLastWhy` entry per silent exit (`trip: same lot`, `trip: one component`, `trip: short`, `trip: nested`), no behaviour change; then one `ip-uboat-verify` (20 min, `hitch-fix-verify.json`, with `unseenboat` and `boatreplanlog` on). If `trip: one component` holds most of the 14.1 s, that is EA picking a boat on a land-connected trip, which the shortcut leaves exact by design; a change there would be a new design question for Rodney, not a fix.
 
 **`hbstart1` household check [verified in the logs for the logged moves; inferred for the rest from code].** Queue `verify-shortcut-houseboat-2026-11-07` (5 jobs, IP, active household Dregg: Cara and Edward Dregg). `ip-ubstart-repro`: `unseenboatstart_shortcuts` 11, `left_dirty` 0, 8 sampled `houseboat start: placed, Docked` rows (Akoni Kahale, Lincoln Porter, Rubisel Ichtaca), none a Dregg; one `start:household lot` refusal (Raylen Richardson, a visitor on Atlantis): the household-lot rule refuses any Sim on that lot, not only members. No `=>`/`->` move line in any of the 5 job logs names a Dregg. Code: `UbGate` refuses `UfWhy != 0`, and `UfWhyBody` returns `kHousehold` for `IsSelectable` or the active household; `UfDriverlessWhy` counts no-Sim and ownable vehicles as household. The sample list was full (240) and the verify-b rows carry no list, so unlogged moves rest on that code. The `ufplan: ... why 3 cut Edward Dregg` lines in these logs are the shared-field print bug PR #306 fixed (`UnseenFallback.cs` `UfLast`), not a cut of a household plan. `hbstart1` runs had `boatreplanlog` off, so `unseenboat_ms` cannot be re-read there.
+
+## 13. Route hitch follow-ups of docs/23 §21 (2026-11-12, static, existing runs only, ledger §483)
+
+No game run, no build. Data: every `probe-out/profile/*-hitches.jsonl` (1,720 runs, 426 IP), the gate 2 runs (`golive-unseen-gate2-*`, 11 IP and 15 BP runs of 18 min with 120 s slices), the release-ini night runs `night-1110` / `night-1111` (17 IP jobs, 14,700 s, `[RouteAsync] ForeignKinds=4`), `correctness-1109` and their `*-native.json` counters. `from` / `to` as in §2: the run is the time **between** the two sleep points.
+
+### 13.1 The IP ~1.3 s `CarryUtils.Request` -> `AsyncWait` run: not a job wait
+
+**Shape [measured].** 53 runs of 1,150-1,410 ms whose `to` is `RouteBackoffHook.AsyncWait` and whose `from` is the SACS wait `EventQueue.GetNextEvent`; the 15 with the newer 6-frame field all resumed in `StateMachineClient.RequestState < CarryUtils.Request`. 50 of 53 are IP. In the same 15 the iteration has `route` 0, `rtLock` <= 1.4, `rtJob` 0, `rtPlanWait` 0, GC <= 5 ms, `script` 0.1-0.3: the whole time is the one Sim task run in the `threaded` stage. The same `CarryUtils.Request` -> `AsyncWait` pair is usually cheap: 301 runs < 100 ms, 5 at 100-299, 3 at 300-999, 15 >= 1 s. Bimodal, so a one-off cost, not a per-call one.
+
+**No job is waited on [measured, verified code].** `to` = `AsyncWait` is where the task slept after the START, not where the time went (§2). `rtJob` / `rtLock` stay 0, and ts3native's own wait log (`SwNote`, a line per sim wait >= 300 ms at runplan / rtwait / disc / collect / drop) has no line near 1.2 s: `night-1111 ip-wdasync-ab` `swMaxUs` 311 ms with one line. So the docs/23 §21 premise "name the route job it waits on" has no answer: there is no job wait to bound.
+
+**What runs there [verified code, cause inferred].** Between the resume and the sleep the task returns from the carry animation, reaches `Route.PlanToSlot`, our `PlanHook` -> `UfPlan` -> `PlanBackoffBody`, and sends START. `AsyncStart` -> `RtM1Allows`: with the routing world's pending flag `[[world+0x95C]+0x10E]` set (world state 3) and `fbMode 1` it calls `FbApplyPending`, which runs EA's `RoutingWorld_ApplyPendingUpdates 0x82C420` **on the sim thread**, untimed (docs/134 §2.2: "the sim thread pays the update work it would have paid inside the sync plan"). That call walks every lot with a pending update (`ApplyLotUpdate 0x82B590`) and can reach `RoomGraph_FirstUse 0x63D2F0` -> `LotGraph_Build 0x63CB90`, the lazy first build of a lot's routing graph (docs/150 §2, docs/112). The hitch stage table has no bucket for it: it is not a `Route_*` IC entry, not a lock wait, not a job wait.
+
+**Why that is the cause [measured split by date, inferred link].**
+
+| IP runs | minutes | sync `Route_Plan` iterations of 1.0-1.5 s (`route` >= 1,000, no task wait) | `AsyncWait` runs of 1.15-1.41 s |
+|---|---|---|---|
+| 2026-10-15 .. 10-22 (before `FallbackAsync` M1Pending shipped, docs/134 §2.2, 0.36.7 of 10-21) | ~990 | 14 (1,002-1,519 ms) | 0 |
+| 2026-10-23 .. 11-12 | ~4,740 | 6 (A/B arms of 10-24..10-27 and one 11-05 run; ini not checked) | 51 |
+
+The same size of stall moved from inside the sync plan (`Route_PlanLocked` applies the pending updates before its search, counted as `route`) to inside START (counted as script) when M1Pending went through `FbApplyPending`. Rate: about 1 per 70 min (before) and 1 per 93 min (after) of IP play (minutes = profile length of every IP run). Which lot, how many lots and whether `LotGraph_Build` is the 1.2 s are not logged. The tie to `CarryUtils.Request` would then be the first plan on a lot after a carry interaction changed that lot (a pick-up or put-down marks the lot pending) [inferred].
+
+**Not ours in origin, ours in placement.** EA's sync plan paid it (before 10-23). Our M1Pending path moved it out of `route` into an untimed script slot. Gate 2: in both arms (off 1,254 / 1,262, on 1,319 ms), as §21 says.
+
+**Fix options.**
+
+| option | what | behaviour change | effort | gain |
+|---|---|---|---|---|
+| L (do first) | time `FbApplyPending` (us, max, count >= 100 ms), one log line >= 100 ms with lots applied and `LotGraph_Build` us inside it; `HaNote` key `0x07000000` so `hitches.jsonl` names it | none | ~30 min build + one IP natural run long enough for ~2 sightings (~3 h, or 3 x 1 h) | names the lot and the builder |
+| W | warm the lazy lot graph builds on the load screen (`OnWorldLoadFinished`, as GhostSweep does) | none for routes: the same data built earlier [inferred]; costs RAM and address space for lot graphs of lots never visited (flag: no Error 12 gain) | ~1-2 h + load-time and memory check | removes the >= 1 s IP stall if L shows a first build |
+| S | split the apply: one pending lot per tick, START parked (`J_PEND`, as M1Retry) until the flag clears | a plan starts a few ticks later; the plan sees the same world (all pending lots applied before it runs) | ~2 h + correctness run | only helps if L shows many lots in one apply, not one big lot |
+| J | let the worker apply it inside the job | H6 M1 forbids: pending updates write shared world state the sim thread reads lock-free (docs/101 H12) | needs a design | - |
+
+No option changes which route a Sim gets, so no household exemption is needed beyond what M1Retry already has; S delays household plans by ticks like any async plan.
+
+**Gain.** ~0.2 ms/s on IP (1.25 s per ~90 min); the value is the worst case: it is the only >= 1 s iteration in the 12 gate 2 IP arms. **Recommendation:** build L now (test package only, no behaviour change); decide W vs S on its first line.

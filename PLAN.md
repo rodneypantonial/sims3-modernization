@@ -2,6 +2,8 @@
 
 Approved 2026-10-10. Rewritten 2026-10-12 with everything found so far (read this first after a context reset).
 
+**Route hitch follow-ups (2026-11-12, docs/247 §13, ledger §483, static, branch `analysis/route-hitches-1112`, nothing built):** §13.1 the IP ~1.3 s `CarryUtils.Request` -> `AsyncWait` run waits on no job; it is START's `FbApplyPending` (EA `ApplyPendingUpdates` on the sim thread, untimed) [inferred]; next: timing log L (~30 min, no behaviour change).
+
 Goal: The Sims 3 (Steam 1.67, all EPs/SPs) with **less in-game stutter** first (stuck Sims, routing, sim-thread work; load times are fine), then fewer crashes (Error 12 / out of address space) and room for heavy CC. Rodney wants every avenue tried. Workflow: online prior art → reverse engineering → rank big wins → build, one change at a time, measured with the harness.
 
 **mooddrift + moodpending ON by default (2026-11-12, Rodney decision, #368, docs/545):** EA mood target bug fixes (`kMoodDrift`, `kMoodPending`) default True in Instantiator.cs and build-fixes.ts release tuning; Dalexlol's off/on runs green, 0 errors. Listed in docs/PLAYERS.md and CHANGELOG Unreleased. rc1111e release package unchanged (the Sat 11-14 release ships without them); next package build carries them.
