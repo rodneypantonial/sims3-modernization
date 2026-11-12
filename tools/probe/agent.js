@@ -1709,7 +1709,10 @@ rpc.exports = {
          // v190 (0x60A8, docs/247 §13.1 L): FbApplyPending timing, [RouteAsync] FbApplyLog per-lot split
          'fbApN', 'fbApUs', 'fbApMaxUs', 'fbApLong', 'fbApLog', 'fbApLots', 'fbApLotMaxUs', 'fbApSpare',
          // v191 (0x60C8, docs/247 §13.3 R1): ReplanFromPosition STARTs with no job, arRf3_<0 own / 1 foreign>_<RFB_* reason, 19 Kinds off, 20 none>
-         ...n('arRf3', 42, 21), ...n('arRf3Spare', 2)); // v174 [GoalValidRO] Attr gva* (0x5E4C), v175 [SteerRO] Retry srr* (0x5E94, docs/250 §7.0, §8), v178 mb* (0x5EE8), v913 [LotPool] Trim lp* (0x5EF8, docs/541), v179 watchdog-check job time wd* (0x5F18, docs/250 §7.1), v180 outfit save string check os* (0x5F28, docs/539 §15); // v172 [Discourage] LostRemovalFix, GhostSweep (docs/89 §16, §17); v171 [CasTrim] Mode 3 / 4 (docs/539); older 912 builds read past their block: names missing there mean nothing
+         ...n('arRf3', 42, 21), ...n('arRf3Spare', 2),
+         // v192 (0x6178, docs/247 §13.4 C): forced DiscDrain waits by drain point (_i = DS_*: 1 START, 2 A10 START, 3 READY, 4 CANCEL, 5 PlanDrain,
+         // 6 add, 7 remove, 8 Usf, 9 Fp2, 10 Fp2 reader, 11 private fp, 12 census, 13 GhostTest, 14 world, 15 save) and LostRemovalFix flushes by event-9 site
+         ...n('dsN', 16), ...n('dsUs', 16), ...n('dsYield', 16), ...n('lrsN', 2), ...n('lrsUs', 2), 'lrsYieldN', 'lrsYieldUs', ...n('dsSpare', 2)); // v174 [GoalValidRO] Attr gva* (0x5E4C), v175 [SteerRO] Retry srr* (0x5E94, docs/250 §7.0, §8), v178 mb* (0x5EE8), v913 [LotPool] Trim lp* (0x5EF8, docs/541), v179 watchdog-check job time wd* (0x5F18, docs/250 §7.1), v180 outfit save string check os* (0x5F28, docs/539 §15); // v172 [Discourage] LostRemovalFix, GhostSweep (docs/89 §16, §17); v171 [CasTrim] Mode 3 / 4 (docs/539); older 912 builds read past their block: names missing there mean nothing
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key
