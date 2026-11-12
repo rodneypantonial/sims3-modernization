@@ -636,3 +636,41 @@ No option changes which route a Sim gets, so no household exemption is needed be
 | D | hold unseen-only plans' marks for the first ~60 s after load | unseen NPC trips start later; household untouched | ~30 min; would only move the builds later |
 
 **Recommendation:** close the §21 item as measured, not material; fold any action into W after §13.1's log L.
+
+### 13.3 Sync `ReplanFromPosition` 300-400 ms: what is left after `ForeignKinds=4`
+
+The §21 item was read on `credit3` (11-08), before the release ini turned on `[RouteAsync] ForeignKinds=4 ForeignKindsMode=1 KdA10ForeignMs=1000` (Rodney 11-09). Iterations with a `Route_ReplanFromPosition` entry, grouped by where the leading task resumed [measured, `hitches.jsonl` iterations >= 50 ms only, so ms/s is a floor]:
+
+| resumed at (`from`) | `credit3` IP, 4,320 s, ForeignKinds off: ms/s | >= 300 ms per h | `night-1110/1111` IP, 14,700 s, ForeignKinds on: ms/s | >= 300 ms per h |
+|---|---|---|---|---|
+| `FadeIn` < `GetInBoatRouteAction` (get-in boat replan) | 36.7 | 44.2 | 10.4 | 8.1 |
+| `AsyncWait` (houseboat gangway fixups, leg-end replans) | 9.3 | 10.0 | 8.8 | 13.5 |
+| other (`GetNextEvent`, `PerformRoute`, `FadeOut`) | 2.3 | 1.6 | 1.9 | 3.0 |
+
+Counters, the 17 night IP jobs [measured, `*-native.json`]: sync `ReplanFromPosition` 11,441 plans, 234.7 s = **16.0 ms/s**, mean 21 ms; foreign kind-3 STARTs seen 6,746, started 4,962 (74%), job time 599 s off the sim thread.
+
+**Call paths [verified decompiled, stacks measured].**
+
+1. **Get-in boat.** `GetInBoatRouteAction.PerformAction` sets `Route.Follower = boat.Proxy` and returns `ContinueAndPopPathAndReplan`; `RoutingComponent.DoRoute` calls `Route.ReplanFromPoint(RoutingParent.PositionOnFloor)` (§3.3). Follower is not the task's Sim, so ts3fixes sends the **foreign** kind-3 START (`AsyncKindStart`). With `ForeignKinds=4` that is async: `correctness-1109 ip-foreign-natural-on` had 433 of 434 `boatreplan:` lines async. Left sync: the 26% of foreign kind-3 STARTs ts3native refuses; the reason is not split by kind in the counters, and the night runs had `boatreplanlog` off.
+2. **Houseboat gangway fixup.** `Route.Plan` (or a replan) -> native IC -> `Route.PostPlanCallback` -> `SimRoutingComponent.PostPlanRouteCallback` -> `CheckAndUpdateForHouseboats` -> `ExitHouseboatThroughGangway` / `EnterHouseboatThroughGangway` -> `r.ReplanFromPoint(gangway or jig slot)`, then `InsertRouteSubPathsAtIndex(0, gangway leg)`, `ResetCurrentPath`, `RegisterCallback`. It runs **inside the native IC's callback**, so `CheckYieldingContext(false)` is false: ts3fixes sends no START (own or foreign), and ts3native could not let it sleep anyway (a yield there aborts the game, interp.c:3595). Managed samples of all IP runs: 1,354 of 8,152 `Route_ReplanFromPosition` samples (17%) sit under this callback, 1,176 in `ExitHouseboatThroughGangway`; the rest under `DoRoute` [measured]. The plan before the callback is then mostly wasted: the callback re-plans from the slot to the goal and puts the gangway leg in front [inferred from the decompiled tail; what `ReplanFromPoint` keeps of the old paths is native and not read].
+3. **Own-task replans.** A `ReplanFromPoint` whose follower is the task's own Sim sends the **own** kind-3 START, and the release ini has `Kinds=0`, so ts3native refuses it as `NoStart` (`GetOptionHook`, `g_arOwnKinds`) [verified code]. Every `sync plan ... IC ReplanFromPosition` line in the night logs says `NoStart` (44 lines, 8 >= 300 ms; the log is rate-limited). Paths 2 and 3 both log `NoStart`; the lines do not separate them.
+
+**Can they go through RouteAsync / ForeignKinds?**
+
+| path | async now? | how it could | blocker |
+|---|---|---|---|
+| 1 get-in boat | yes, 74% of STARTs | split the 26% refusals by reason first | unknown reasons (Active, M1, QueueFull, LOS, Running) |
+| 2 gangway fixup | no: inside the PostPlan callback, no yield possible | **deferred tail**: hook `Exit/EnterHouseboatThroughGangway`; inside a callback under our yieldable `Plan` hook, record the call and return; after the original `Plan` returns to `PlanBackoffBody` (task root, may sleep), run the same tail (`AddObjectToIgnoreForRoute`, `ReplanFromPoint` through the A10 own/foreign START, sub-path insert, reset, `RegisterCallback`, `Fixup*Route`) with `Houseboat.sHouseboatStackDepth` held as EA holds it | order: other `PostPlanCallback` work (stations, stroller, mod subscribers) would run before the gangway replan instead of after; defer only when the route has no subway / hover-train / stroller option and `PostPlanCallback` has only EA's subscriber, else stay sync |
+| 3 own replans | no (`Kinds=0`) | `Kinds` bit 4 (own `ReplanFromPosition`), ini only | rejected before for moved waits (HANDOFF 11-08 night rank 5); not re-measured on the current build |
+
+**Household and selected Sims.** The deferred tail and `Kinds` 4 give the same route as vanilla (same calls, same order on the route object; A10 jobs plan the same request, docs/176 route signatures equal), the Sim only starts its walk a few ticks later, as every async plan today. If Rodney wants it narrower, gate the tail on `UfWhy` unseen (household, selected and unknown-scope Sims keep the sync callback). The unseen-only shortcut route (docs/248 `unseenboatstart`, 13 shortcuts of 276 candidates in one night job) stays a docs/248 question.
+
+**Estimates.**
+
+| fix | ms/s IP | >= 300 ms per h | effort | tag |
+|---|---|---|---|---|
+| R1: refusal split for foreign kind 3 (`afRefused[kind][reason]`) + `boatreplanlog` in one natural IP job | 0 (logging) | - | ~20 min + 20 min run | - |
+| R2: `Kinds=4` re-test, IP ABBA on the current build | up to the own-task share of 16.0 | part of 13.5 | ini only, ~1 h of runs | inferred |
+| R3: deferred gangway tail (all Sims, exact) | up to ~8.8 (the `AsyncWait` row), 17% of sync samples historically | up to 13.5 | ~2-3 h build + selftest, IP houseboat repro + correctness ~30 min | cause verified, gain inferred |
+
+**Recommendation:** R1 now; R2 as an ini-only A/B between timing jobs; R3 next if R1/R2 leave the gangway row on top.
