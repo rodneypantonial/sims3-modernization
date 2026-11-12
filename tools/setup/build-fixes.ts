@@ -183,6 +183,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDeadSimCount value="False" />
     <kDeadSimHollow value="False" />
     <kDnpSubjectCache value="False" />
+    <kHudUnsub value="False" />
     <kRelTablesApart value="True" />
     <kAsyncJigSync value="True" />
     <kDeadRefSweep value="False" />
