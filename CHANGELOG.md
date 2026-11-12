@@ -19,7 +19,7 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 - **Route hitch diagnostics (counters and log lines only, `[RouteAsync] FbApplyLog=1` for the per-lot log).** Times the game's pending lot updates before a route, counts refused replans by reason and the waits for the route worker by site.
 - **Boat diagnostics in ts3fixes (`boatgetoutdiag`, off; boat "no refusal" split, report only) and the household houseboat answer for the background lot check (`autofflot`, off).**
 
-## v0.2.11 (2026-11-12)
+## v0.2.11 (in preparation, not released yet)
 
 Less work on the game's main thread, fewer crashes and fewer game errors. **Steam only:** this release has no EA app build yet; EA app players stay on v0.2.10 (both its files).
 
