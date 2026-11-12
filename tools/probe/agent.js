@@ -1707,7 +1707,9 @@ rpc.exports = {
          'trArms', 'trHits', 'trF5', 'trGone', 'rlCalls', 'rlBad', 'rlFix', 'rlSkip', 'uafHeld', 'uafFreed', 'uafHit', 'uafF5', 'uafPass', 'uafArms',
          'msgOn', 'msgSkip', 'msgParamCount', 'msgSpare', 'sbVtGiveUp', 'sbLowHdr', ...n('sbSpare', 2), ...n('resv5F90', 70),
          // v190 (0x60A8, docs/247 §13.1 L): FbApplyPending timing, [RouteAsync] FbApplyLog per-lot split
-         'fbApN', 'fbApUs', 'fbApMaxUs', 'fbApLong', 'fbApLog', 'fbApLots', 'fbApLotMaxUs', 'fbApSpare'); // v174 [GoalValidRO] Attr gva* (0x5E4C), v175 [SteerRO] Retry srr* (0x5E94, docs/250 §7.0, §8), v178 mb* (0x5EE8), v913 [LotPool] Trim lp* (0x5EF8, docs/541), v179 watchdog-check job time wd* (0x5F18, docs/250 §7.1), v180 outfit save string check os* (0x5F28, docs/539 §15); // v172 [Discourage] LostRemovalFix, GhostSweep (docs/89 §16, §17); v171 [CasTrim] Mode 3 / 4 (docs/539); older 912 builds read past their block: names missing there mean nothing
+         'fbApN', 'fbApUs', 'fbApMaxUs', 'fbApLong', 'fbApLog', 'fbApLots', 'fbApLotMaxUs', 'fbApSpare',
+         // v191 (0x60C8, docs/247 §13.3 R1): ReplanFromPosition STARTs with no job, arRf3_<0 own / 1 foreign>_<RFB_* reason, 19 Kinds off, 20 none>
+         ...n('arRf3', 42, 21), ...n('arRf3Spare', 2)); // v174 [GoalValidRO] Attr gva* (0x5E4C), v175 [SteerRO] Retry srr* (0x5E94, docs/250 §7.0, §8), v178 mb* (0x5EE8), v913 [LotPool] Trim lp* (0x5EF8, docs/541), v179 watchdog-check job time wd* (0x5F18, docs/250 §7.1), v180 outfit save string check os* (0x5F28, docs/539 §15); // v172 [Discourage] LostRemovalFix, GhostSweep (docs/89 §16, §17); v171 [CasTrim] Mode 3 / 4 (docs/539); older 912 builds read past their block: names missing there mean nothing
     }
     const r = Object.fromEntries(f.map((n, i) => [n, c.add(i * 4).readS32()]));
     if (r.version >= 21) r.vfCostFrameDbConsumed = r.vfCost693780Calls; // the consume count under the I-41-4 key

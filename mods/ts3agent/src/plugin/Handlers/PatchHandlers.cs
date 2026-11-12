@@ -447,6 +447,7 @@ namespace Ts3Agent
                 for (int i = 0; i < p2.Length; i++) r[p2[i]] = c[938 + i];
             }
             if (c.Length > 944) r["aut_t2_callpet"] = c[944]; // AutShadow.cs tier-2 P3: CallPet self Tests on the worker, shared list put back
+            if (c.Length > 952) { r["gangway_lines"] = c[950]; r["gangway_unseen_ms"] = c[951]; r["gangway_other_ms"] = c[952]; } // HitchCause.cs boatreplanlog gangway fixups, docs/247 §13.3 R1
             if (c.Length > 927) // AutLocalProbe.cs tier-2 L0 (docs/data/tier2-local-phase-handoff.md §7): local phase by actor class
             {
                 string[] l0 = { "aut_l0_n_hh", "aut_l0_n_seen", "aut_l0_n_unseen", "aut_l0_us_hh", "aut_l0_us_seen", "aut_l0_us_unseen",
