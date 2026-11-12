@@ -394,7 +394,7 @@ static bool TsInstallFallback() {
     }
     if (g_tsAction == 3) {
         u8* const site = (u8*)(uintptr_t)TS_PICK_AT;
-        if (!Matches(site, kTsPickSite, sizeof(kTsPickSite))) {
+        if (!Matches((u8*)(uintptr_t)TS_PICK_AT, kTsPickSite, sizeof(kTsPickSite))) {
             Log("SKIP thumb stall fallback: the ready-job pick at 0x%08X differs", TS_PICK_AT + 2);
             return false;
         }
@@ -424,7 +424,7 @@ static void ApplyThumbStall(const wchar_t* ini) {
     g_tsPickMs = pm <= 0 ? 0 : (DWORD)pm < g_tsTimeoutMs ? (DWORD)pm : g_tsTimeoutMs;
     g_tsKeep = kb < 0 ? 0 : kb > 10 ? 10 : kb;
     u8* const site = (u8*)(uintptr_t)TS_SITE;
-    if (!Matches(site, kTsOrig, sizeof(kTsOrig)) || !Matches((u8*)(uintptr_t)TS_KEEP, kTsKeep, sizeof(kTsKeep)) ||
+    if (!Matches((u8*)(uintptr_t)TS_SITE, kTsOrig, sizeof(kTsOrig)) || !Matches((u8*)(uintptr_t)TS_KEEP, kTsKeep, sizeof(kTsKeep)) ||
         !Matches((u8*)(uintptr_t)TS_ABORT, kTsAbort, sizeof(kTsAbort)) || !Matches((u8*)(uintptr_t)TS_GO, kTsGo, sizeof(kTsGo))) {
         Log("SKIP thumb stall: bytes at 0x%08X / 0x%08X / 0x%08X / 0x%08X differ: not installed", TS_SITE, TS_KEEP, TS_GO, TS_ABORT);
         return;
@@ -615,7 +615,7 @@ static void ApplyThumbCallers(const wchar_t* ini) {
     if (GetPrivateProfileIntW(L"ThumbCallers", L"Builds", 1, ini)) {
         InstallDetour("OutfitSwapRequest", TC_SWAP, kTcSwapPro, sizeof(kTcSwapPro), (void*)TcStubSwap, &g_tcOrig[3]);
         u8* const b = (u8*)(uintptr_t)TC_BUILD;
-        if (!Matches(b, kTcBuildPro, sizeof(kTcBuildPro))) Log("SKIP thumb callers: SimBuilderBuildModel 0x%08X: bytes differ", TC_BUILD);
+        if (!Matches((u8*)(uintptr_t)TC_BUILD, kTcBuildPro, sizeof(kTcBuildPro))) Log("SKIP thumb callers: SimBuilderBuildModel 0x%08X: bytes differ", TC_BUILD);
         else {
             u8 patch[9] = {0xE9, 0, 0, 0, 0, 0x90, 0x90, 0x90, 0x90};
             const DWORD rel = (DWORD)(uintptr_t)&TcStubBuild - (TC_BUILD + 5);
