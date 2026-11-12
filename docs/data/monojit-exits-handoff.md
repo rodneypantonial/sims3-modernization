@@ -1232,6 +1232,8 @@ Status (2026-11-08 ~10:30 UTC): steps 1-4 below done; not merged, not run.
 
 ## C5 ClauseLazy: 5-arg Array.Copy lazy body + host DirectLeaf (2026-11-08, branch `feature/monojit-arraycopy5` from master 91269f04, commit 9cb60639, not merged) [built, host gates run; game not run]
 
+**Parked 2026-11-12 (docs/537 §20 Q1, #362 C9 no-go stands):** C5 ClauseLazy parked; reopen if calls from compiled code into 5-arg Array.Copy reach >=30k/s after the code-region fix. integrate/mono-routing-1112 keeps the host side (monohost MONOHOST_JITCLAUSELAZY / DIRECTLEAF, corpus cases, verifier fix) and leaves the game emitter, its selftest, `[MonoJit] ClauseLazy` and the Array.Copy list rows out of ts3native.
+
 Pair **arraycopy5-1108**: `game-copy/ts3native.asi.arraycopy5-1108` (ts3native 0.36.212, sha256 a8c1b3aea4fc...) + `game-copy/ts3fixes.package.arraycopy5-1108`
 (= master1108's package f2826284; no mods change), both in builds.json.
 - Host `MONOHOST_JITCLAUSELAZY=1` / game `[MonoJit] ClauseLazy=1` (default 0; OK line `..., Ldsflda=%d, ClauseLazy=%d`; in game a clause method still compiles
