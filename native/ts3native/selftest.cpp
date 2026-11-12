@@ -6360,6 +6360,8 @@ static void TestDestroyPark() {
 // The clone against the game's own code: steerro-test.exe (needs the exe). ---
 static int g_srLocoCalls;
 static void __fastcall FkLoco(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; }
+// docs/250 §8: the game's call waits 7 ms for the job at the EditPath gather key
+static void __fastcall FkLocoWait(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; g_w918Us += 7000; g_w918Key = 0x0085F6CB; }
 static u8 __fastcall FkS60(const u8*, void*, DWORD) { return 1; }
 static u8 __fastcall FkSFalse(const u8*, void*) { return 0; }
 static u8 __fastcall FkSTrue(const u8*, void*) { return 1; }
@@ -6775,9 +6777,45 @@ static void TestSteerRO() {
     CloseHandle(th);
     CloseHandle(held);
     CloseHandle(go);
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    // docs/250 §8 [SteerRO] Retry (counters v175): SrRetry reruns TRY / TRIP only, at most 4 times, only while the job runs;
+    // counted by the clone's failing site (g_srPhase); the fallback's job wait by key, with the switch off too
+    {
+        static_assert(offsetof(Ts3nCounters, srrMode) == 0x5E94 && offsetof(Ts3nCounters, srrN) == 0x5E98 &&
+                          offsetof(Ts3nCounters, srrOk) == 0x5EA0 && offsetof(Ts3nCounters, srrFb) == 0x5EA8 &&
+                          offsetof(Ts3nCounters, srrFbWaitUs) == 0x5EB0 && offsetof(Ts3nCounters, srrMaxUs) == 0x5EBC &&
+                          offsetof(Ts3nCounters, ctCellSeen) == 0x5EC0,
+                      "counters v175 layout after v174 (docs/registry.md)");
+        memset((void*)&k.srrMode, 0, offsetof(Ts3nCounters, srrMaxUs) + 4 - offsetof(Ts3nCounters, srrMode));  // v175 only (v176+ follow it)
+        int runs = 0;
+        g_srPhase = 0;
+        assert(SrRetry(SR_FB_TRY, [&]() { return ++runs == 1 ? SR_FB_TRY : SR_OK; }) == SR_OK && runs == 2 && k.srrN[0] == 1 &&
+               k.srrOk[0] == 1 && k.srrFb[0] == 0);
+        runs = 0, g_srPhase = 1;
+        assert(SrRetry(SR_FB_TRIP, [&]() { runs++; return SR_FB_TRIP; }) == SR_FB_TRIP && runs <= 4 && k.srrN[1] == 1 && k.srrFb[1] == 1);
+        runs = 0;  // a state fallback from a rerun ends the loop: given up
+        assert(SrRetry(SR_FB_TRY, [&]() { runs++; return SR_FB_STATE; }) == SR_FB_STATE && runs == 1 && k.srrFb[1] == 2);
+        runs = 0, g_async.state = A_IDLE;  // the job ended: no rerun
+        assert(SrRetry(SR_FB_TRY, [&]() { runs++; return SR_OK; }) == SR_FB_TRY && runs == 0);
+        g_async.state = A_RUNNING;
+        assert(SrWaitSite(0x0085FE10) == 0 && SrWaitSite(0x0085F6CB) == 1 && SrWaitSite(0x0075A64C) == -1);
+        // the fallback's game call waited 7 ms at the gather key: booked on site 1
+        const LocoFn savedLoco = g_locoOrig;
+        g_locoOrig = FkLocoWait;
+        fwm[0x1CC] = 1;  // dirty lot index: a fallback that is not retried
+        k.srrMode = 1;
+        const LONG calls0 = g_srLocoCalls, n0 = k.srrN[0] + k.srrN[1];
+        LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+        assert(g_srLocoCalls == calls0 + 1 && k.srrFbWaitUs[1] == 7000 && k.srrFbWaitUs[0] == 0 && k.srrN[0] + k.srrN[1] == n0);
+        fwm[0x1CC] = 0;
+        g_w918Us -= 7000;
+        g_locoOrig = savedLoco;
+        k.steerFb[SR_FB_DIRTY - 1]--;  // the dirty-index case below counts from its own zero
+        g_srLocoCalls--;
+        k.srrMode = 0;
+    }
     // QL free, no lot anywhere: the read-only answer is "nothing to add" without the game's call
     const LONG taken0 = k.steerTaken;
-    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
     assert(g_srLocoCalls == 5 && k.steerTaken == taken0 + 1);
     // a dirty lot index: give up
@@ -14353,6 +14391,7 @@ int main() {
     TestRouteToObjRO();
     TestPlacementRO();
     TestGoalValidRO();
+    TestGvAttr();
     TestFootstepRO();
     TestRouteToObjTail();
     TestIdleCheckRO();
