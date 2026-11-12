@@ -240,3 +240,11 @@ Closure candidates `zomb`, `zomb-whole` [verified: tool output, decompiled class
 | Records | `off-t2`, `off-lot` in `autshadow.jsonl` |
 
 Gates: A0 > 0, A2 = 0, exceptions 0, autonomy A1-A3 still 0. Apply for the lot pick only if `dry_eq / dry` is high with the camera moving, and the docs/129 ~2.7 ms/s needs `kHoursMemo` on (off by default).
+
+### 9.6 Household houseboat answer at the cut (2026-11-12, built, NOT RUN; design in §9.5 on `analysis/route-misc-1112`)
+
+**Built (ts3fixes `AutOffload.cs`, no new switch: only acts with `autofflot`, which is off by default and Mode R only, no apply).** At the cut, on the sim thread, `LotBoatFill` takes `GetHouseboatDisplayToWorldPosition(lotId, request target)` and the diving-lot pad for each houseboat lot owned by the request's household (at most 4; `LotReq.Hb*`). This happens before the `autoffnoref` return, so the worker gets it either way. On the worker, `LotPick` uses that answer for a household houseboat (`LotCellOf(..., hb)`) and never calls the row or reads the boat object. With no answer (cut skipped by the Mode 2 warm-up cap, a fill exception, a fifth houseboat), it aborts with `kReasonModType` as before (d558e359).
+
+- **Household rule:** the worker still never asks the row for a household houseboat or reads it; it only reads two values. The sim thread makes the call that `Camera.GetClosestVisibleLot` makes itself on every pick, with the same arguments at the same instant. It reads the boat and writes nothing, so no household object or Sim changes. The reference at the cut computes the same answer live, so the A0/A2 compare checks it.
+- **Gate:** `ip-t2e-houseboat-dry` (`tier2-ic-rows.json`) now requires `autoff_lot_exc<1,autoff_lot_a0>=1`. The job is still pinned to tier2mask1108, which predates this build, so it needs a repin to a pair that carries it.
+- Checks: ts3fixes build, `hook-sites --check`, `selftest-all`. No game run.
