@@ -12834,6 +12834,7 @@ static void TestP5() {
 #include "monojit-test.h"  // TestMonoJit ([MonoJit], docs/527 step 1)
 #include "mintfuse-test.h"  // TestMintFuse ([MintFuse] Sub, docs/139 §4)
 #include "autshadow-test.h"  // TestAutShadow ([AutShadow] part 1, docs/122 §13: T1, T2, T4)
+#include "autraces-test.h"  // TestAutRaces ([AutShadow] Races: R1b pre-warm, R2b/R3a witness, docs/data/races-handoff.md)
 #include "threadstack-test.h"  // TestThreadStack ([ThreadStack], docs/66 §6)
 #include "userdiag-test.h"  // TestUserDiag ([UserDiag], docs/188)
 #include "played-test.h"    // TestPlayed (played.cpp, docs/14 section 8.6)
@@ -14298,6 +14299,7 @@ int main() {
     TestMintCall();
     TestMintFuse();
     TestAutShadow();
+    TestAutRaces();
     TestThreadStack();
     TestCrashReport();
     TestUserDiag();

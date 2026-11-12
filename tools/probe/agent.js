@@ -1881,6 +1881,10 @@ rpc.exports = {
       if (v >= 21) { // v21: +0xC8C..+0xC94 docs/127 H11 shelter answer (rain pairs armed, CreateInstance skipped, armed with no call)
         ['rainArm', 'rainSkip', 'rainMiss'].forEach((n, i) => { a[n] = rd(803 + i); });
       }
+      if (v >= 22) { // v22: +0xC98..+0xCC4 races R1b pre-warm and R2b/R3a witness ([AutShadow] Races, docs/data/races-handoff.md)
+        ['r1On', 'r1Calls', 'r1Fills', 'r1Guard', 'r1Clear', 'r1Aborts', 'r2Rows', 'r2Bases', 'r2Cuts', 'r2Unexp', 'r2Runtime', 'r2First']
+          .forEach((n, i) => { a[n] = rd(806 + i); });
+      }
       r.autshadow = a;
     }
     return r;

@@ -65678,5 +65678,30 @@
       "autofft2",
       "autofft2ic"
     ]
+  },
+  {
+    "id": "races-r1-witness",
+    "bug": "none (docs/data/races-handoff.md R1/R2/R3: 84 of the 85 open mono-glue race rows, proof gate for IC pass-through)",
+    "fix": "ts3native [AutShadow] Races=3 (0.36.214, autraces.cpp): R1b pre-warm of the lazy first-fill caches at world event 7 (getters 0x7935B0, 0x8A79B0, 0x4D9AD0, 0x9B0530, 0xC88D80; host converter class caches 0x11EE54C-0x11EE584, guard 0x11EE588), guard witness and worker abort; R2b/R3a witness of 43 load-time words at every cut",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-11-08, never run). Trigger = the world load itself (event 7) plus cuts; the steps only keep autonomy busy so cuts happen. Travel is the queue job's profile.travel (france, --stay), which fires a second event 7 and a new witness baseline. Native ini switch (not a ts3fixes switch): the queue job sets AutShadow.Races=3.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 240,
+        "note": "cuts at every autonomy request: the witness compares 43 rows each"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "log: 'OK   autshadow races R1 pre-warm: ... 0 still clear' once per world load, 'autshadow races R2 witness: baseline of 43 rows' after it, no 'races R2 witness: UNEXPECTED' line; autshadow r1Clear == 0, r2Unexp == 0, r1Aborts == 0; runtime lines (0x11D6A78, 0x11ED780, 0x11EE140, 0x11EE520, 0x11CB928, 0x114CA08/0C) are data, not a failure"
   }
 ]
