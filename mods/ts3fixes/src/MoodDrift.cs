@@ -4,7 +4,7 @@ using Sims3.Gameplay.ActorSystems;
 
 namespace Ts3Fixes
 {
-    // mooddrift (tuning kMoodDrift, default off until measured; docs/191 "moodlets").
+    // mooddrift (tuning kMoodDrift, default ON since 2026-11-12; docs/191 "moodlets").
     //
     // EA bug [verified decompiled]: MoodManager.mTargetMoodAxis, the mood a Sim's mood bar moves to, is kept only by
     // AddEffect / RemoveEffect pairs (plain adds: BuffManager 1031/1180/1306/1360-1362, BuffInstance.OnLoadFixup 268;

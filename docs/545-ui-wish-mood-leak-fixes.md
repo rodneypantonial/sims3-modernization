@@ -1,7 +1,8 @@
-# 257. UI, wish, mood and relationship leak fixes (ts3fixes, 2026-11-11)
+# 545. UI, wish, mood and relationship leak fixes (ts3fixes, 2026-11-11)
 
 Static RE plus live trigger runs, 2026-11-11 (SteamOS/Wine, Isla Paradiso fresh world, test saves `ts3phase-*` only).
-**Status: every switch here is built and off by default.** Each was run in game with the fix off, then on, in the same session
+**Status: every switch here is built and off by default, except `mooddrift` and `moodpending`: ON by default since
+2026-11-12 (Rodney's decision: EA mood target bug, the off/on runs below are green with 0 errors).** Each was run in game with the fix off, then on, in the same session
 (`phasesoak3.sh` phases, `leak_census` after each phase). Every change acts only on UI objects, on wish/listener
 bookkeeping, or on data that is already wrong; household Sims are never moved, skipped or throttled.
 

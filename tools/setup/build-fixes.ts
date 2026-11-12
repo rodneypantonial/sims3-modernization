@@ -218,7 +218,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSellCursorLeak value="False" />
     <kAttractionAlarm value="False" />
     <kUncleGuard value="False" />
-    <kMoodDrift value="False" />
+    <kMoodDrift value="True" />
     <kDnpDisposeListener value="False" />
     <kSeasonDup value="False" />
     <kDreamRootOrphan value="False" />
@@ -227,7 +227,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBuyCellRecycle value="False" />
     <kBuyClearRecycle value="False" />
     <kBuyGridSweep value="False" />
-    <kMoodPending value="False" />
+    <kMoodPending value="True" />
     <kFilterGridLeak value="False" />
     <kCompositorGhost value="False" />
     <kCasPuckEvents value="False" />

@@ -3,7 +3,7 @@ using Sims3.Gameplay.ActorSystems;
 
 namespace Ts3Fixes
 {
-    // moodpending (tuning kMoodPending, default off until measured; docs/545 "mood").
+    // moodpending (tuning kMoodPending, default ON since 2026-11-12; docs/545 "mood").
     //
     // EA bug [verified decompiled]: BuffManager.ChangeMoodValue(BuffInstance, int) always moves the Sim's mood target
     // (RemoveEffect old value, AddEffect new value). BuffWellRested.OnAddition calls Bed.UpdateWellRestedBuffBase, which calls
