@@ -240,6 +240,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 937 | `BoatParkGone.cs` (`fixes-937`, docs/257), `boatparkgone` | built 2026-11-11, default ON (shipped without repro, Rodney 11-11): BoatOwnable.Park calls skipped because the boat was already destroyed (no RoutingComponent, EA would throw the NRE); agent `boatparkgone_skipped` |
 | 2106-2107 | reserved (alexvixell35-stack, `fixes-2106`) | dnpsubjectcache (DnpSubjectCache.cs, issue #40): wish-subject table entries whose cached description of a removed Sim was cleared (2106), entries in the table (2107) |
 | 2108-2109 | reserved (alexvixell35-stack, `fixes-2108`) | hudunsub |
+| 2103-2105 | reserved (alexvixell35-stack, `fixes-2103`) | mapviewkeep (MapViewKeep.cs, issue #40): map filter panel shown from the kept instance (first), built by EA code, kept panel dropped |
 | **938+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
