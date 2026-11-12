@@ -14340,6 +14340,7 @@ int main() {
     TestMintFuse();
     TestAutShadow();
     TestAutRaces();
+    TestAutRacesR2c();
     TestThreadStack();
     TestCrashReport();
     TestUserDiag();
