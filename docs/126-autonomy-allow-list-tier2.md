@@ -74,6 +74,8 @@ Four managed hooks (ts3fixes, same owner and pattern as docs/122 §3.5; worker p
 
 **Pre-warm** (one sim-thread call per load, then reads; added to docs/122 §3.5's list): `Household.RoommateManager` (lazy singleton, 8 closures, via `Sim.FamilyFunds` and the phone checks), `ScoringFunctionsForBabiesAndToddlers.sMaxHunger` (docs/121 §4.4), `AlchemyRecipe.mCachedCuriousDewRecipe`, and mscorlib lazies (`Encoding` UTF-8 instance, `MonoEnumInfo` cache, the CJK collation tables) that docs/122 §12.2 already accepts as idempotent first fills [verified for the game-side fields; inferred for the mscorlib ones]. CSV column `prewarm`.
 
+**Tier-2 P2 additions (2026-11-12, branch `feature/tier2-p2-p3`, built, not run; docs/data/tier2-rows35-handoff.md P2, ledger §473):** `CauseEffectService` persistable data, pre-warmed at the request through the game's `GetInstance` (switch `autt2cewarm`; the worker's `IfNecessaryAllocatePersistableData` aborts while the data is still null). Not pre-warms but worker guards in the same piece: `Lot.FindFrontDoor` answered from a read-only memo of the actor's current lot (`autt2frontdoor`; no early fill, the memo only copies exits of the game's lookup that write nothing) and the four lazy `BuyModeSuite` getters, abort while null (`autt2suite`). `Relationship.GetMiniRelationships` needs no guard: it only reads `sAllRelationships` (IL read, the `STATIC_COLL` tag was a rule false positive).
+
 ## 4. New snapshot rows
 
 26 distinct class-a ICs, all reached only by definitions with no blocker (column `new_ics`). Answer rule as docs/121 §2.2: a position-keyed IC is answered only for a position bit-equal to a row's position, else abort `pos`.
@@ -146,7 +148,7 @@ Static only, as docs/122 §14.8: Ghidra headless on a copy of the `ghidra-ac121`
 | Footprint toggle, object create | `PushableStatue+Move` (`ObjectEnableFootprint`), one create-out-of-world test | sim thread |
 | `World_GetObjectsImpl` (class d) | `Terrain+SplashInPuddle` | as `Query_GetObjects` (docs/121 I-121-7) |
 | Real static writes | `InteriorDesigner+TakeMeasurements` (`DesignModeSwap` event add), `SnowWaterFight+PlayWith` (`CauseEffectService` data allocation), `ViewObjects` (UI model singleton) | sim thread |
-| Lazy front-door lookup that writes the lot (`SetLotFrontDoor`) | `ChangeDoorbellSound` | pre-warm per lot would open it (1 sample) |
+| Lazy front-door lookup that writes the lot (`SetLotFrontDoor`) | `ChangeDoorbellSound` | pre-warm per lot would open it (1 sample); built 2026-11-12 as a read-only memo + worker guard instead (tier-2 P2, `autt2frontdoor`, not run) |
 
 Together these are 17 sampled samples (1.6%), 14 of them `CallPet` [verified: tool output + entry list].
 

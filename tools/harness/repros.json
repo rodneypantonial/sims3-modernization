@@ -64988,5 +64988,61 @@
       "autofft2",
       "autofft2ic"
     ]
+  },
+  {
+    "id": "tier2-p2-dry",
+    "bug": "none (docs/data/tier2-rows35-handoff.md P2 Mode R gate)",
+    "fix": "ts3fixes AutCeHook (CauseEffectService data pre-warmed at the request, the worker never allocates: abort while null), AutFrontDoorHook (Lot.FindFrontDoor answered from a read-only memo of the actor's current lot, else abort), AutSuiteHook (four lazy BuyModeSuite getters: existing suite or abort); household/selected/unknown actors always abort",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (2026-11-12, never run). Same steps as tier2-h7-dry. The worker scores meta pairs only, so the P2 sites may be reached rarely until a local-phase driver exists: the gate is no regression (A1-A3, exceptions); counters 938-943 are read (aut_t2_cewarm is 1 on a load whose CauseEffect data was still null).",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 180
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 120,
+            "y": 90,
+            "z": 120
+          },
+          "target": {
+            "x": 180,
+            "y": 0,
+            "z": 180
+          }
+        },
+        "waitS": 60,
+        "note": "far corner"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 60,
+            "y": 40,
+            "z": 60
+          },
+          "target": {
+            "x": 90,
+            "y": 0,
+            "z": 90
+          }
+        },
+        "waitS": 60,
+        "note": "another corner"
+      }
+    ],
+    "expect": "autshadow_a1..a3 == 0, autshadow_exceptions == 0; aut_t2_cewarm / aut_t2_ce_abort / aut_t2_door / aut_t2_door_abort / aut_t2_suite / aut_t2_suite_abort read, not gated",
+    "switches": [
+      "autt2cewarm",
+      "autt2frontdoor",
+      "autt2suite"
+    ]
   }
 ]
