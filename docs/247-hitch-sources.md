@@ -674,3 +674,53 @@ Counters, the 17 night IP jobs [measured, `*-native.json`]: sync `ReplanFromPosi
 | R3: deferred gangway tail (all Sims, exact) | up to ~8.8 (the `AsyncWait` row), 17% of sync samples historically | up to 13.5 | ~2-3 h build + selftest, IP houseboat repro + correctness ~30 min | cause verified, gain inferred |
 
 **Recommendation:** R1 now; R2 as an ini-only A/B between timing jobs; R3 next if R1/R2 leave the gangway row on top.
+
+### 13.4 JobYield for the DiscDrain / LostRemovalFix waits (HANDOFF 11-08 night rank 4, "33 ms/s")
+
+**What waits [verified, `discourage.cpp`].** Both are the sim thread waiting for the running worker route job, so that it can take `+0x918` and apply deferred discourage footprints (docs/84 §2.4, docs/89 §16):
+- **DiscDrain(force)** (`HitchAttr` key `0x06000000`, counters `discDrainWaitUs`, `discForced`, sim-wait site `disc`). `WaitAsyncDone(SW_DISC)`, then `+0x918`. Forced by `DiscPoll` when the oldest record is >= 250 ms old (`kDiscMaxAgeMs`; `DiscPoll` runs at the `GetOptionHook` START, READY and CANCEL points) and by ~12 other call sites in the D1/D2 hooks, readers and world / save events (queue full, a remove before an add, a reader that needs fresh footprints).
+- **LostRemovalFix flush** (`UolFlushFor`, key `0x02000040`, `fp2lrFlushUs`, site `rtwait`). Runs before EA's event-9 footprint re-insert `0x833680` (called only from `0x946160`) when a removal of the same object is still queued, so vanilla's remove-then-insert order holds. EA's call takes `+0x918` right after, so the job wait is not new, only earlier.
+
+The existing `JobYield` (docs/183, `JobYield=0`) does not reach either: its `JOBBUSY` question is asked only by `RouteBackoff.cs` `StepAside` before a plan.
+
+**How often, how big [measured, counters; release-ini runs, `JobYield` off].**
+
+| run set | s | DiscDrain ms/s | forced | avg ms | LR flush ms/s | flushes | avg ms | disc waits yieldable |
+|---|---|---|---|---|---|---|---|---|
+| IP nights 11-10 / 11-11 (17 jobs) | 14,700 | 20.9 | 12,073 | 25.5 | 10.4 | 5,805 | 26.4 | 91.5% |
+| gate2 credit3 IP (4) | 4,320 | 14.9 | 2,998 | 21.4 | 8.6 | 1,811 | 20.6 | 90.2% |
+| correctness-1109 IP (7) | 4,980 | 9.6 | 2,213 | 21.6 | 7.4 | 1,510 | 24.5 | - |
+
+The handoff's 33 ms/s is the night pair (31.3). Every disc wait is a forced drain (`swN_2` = `discForced`). "Yieldable" is `CanYield()` at the wait: the task sits at its root interpreter state, so a managed caller could have slept, not that this site can.
+
+**Where in hitch frames [measured].** The night runs had `HitchAttr` off, so frame attribution uses credit3 + correctness-1109 IP (11 jobs, 9,300 s, `hitches.jsonl` `rtMaxKey`, run ended at the top task's sleep point). Key totals in hitch frames: `0x06000000` 83.4 s (**9.0 ms/s**), `0x02000040` 55.2 s (**5.9 ms/s**), the top two keys of all `rtJob` time.
+
+| key | run ends in | n | ms/s | >= 300 ms | max ms | yield possible? |
+|---|---|---|---|---|---|---|
+| LR flush | `Lot.Simulate` | 470 | 3.7 | 1 | 400 | no: inside EA native event 9 |
+| DiscDrain | `RouteBackoffHook.AsyncWait < PlanBackoffBody` | 302 | 2.0 | 5 | 550 | **yes**: our START / READY point |
+| DiscDrain | `OnAboutToStartFollowingRoute < PreRoute` | 554 | 2.0 | 2 | 443 | no: native IC call |
+| DiscDrain | `FadeOut < GetInBoatRouteAction.PerformAction` | 263 | 1.9 | 0 | 290 | no: native IC call |
+| DiscDrain | `EventQueue.GetNextEvent` | 277 | 1.2 | 5 | 445 | no: state machine |
+| LR flush | `EventQueue.GetNextEvent` | 102 | 0.65 | 1 | 366 | no |
+| LR flush | `OnAboutToStartFollowingRoute` | 127 | 0.58 | 0 | 212 | no |
+| DiscDrain | `FollowRouteAction.PerformRoute` | 142 | 0.55 | 0 | 247 | no |
+| LR flush | `RouteBackoffHook.AsyncWait` | 40 | 0.17 | 0 | 253 | yes |
+
+**Is a yield safe?**
+- **At READY [inferred, I-483-7].** READY answers 0 while the caller's own job is queued or running, drain or not, so skipping the forced drain there does not change that caller's result. The records stay queued; a non-forced `DiscPoll` applies them at the first point with no job running, and `RemovalFirst` already parks non-unseen STARTs while removals are queued, so the next plan still sees every footprint.
+- **At START [inferred, I-483-7].** A forced drain at START precedes the new job. Parking the START (the existing `J_PEND` / `FbRetry` path, the caller sleeps a tick) instead of waiting keeps the plan's input the same; the Sim starts its walk a tick or two later. **Household and selected Sims, and unknown scope (`UfWhy` not unseen), keep the wait**: parking only for unseen Sims.
+- **Native IC sites [verified, code shape].** D1/D2 hooks, `UofSite` and the readers run inside an EA native call with no managed frame to return to; the hook must finish the original call. A yield there needs a managed `StepAside` before each EA caller (`FadeOut`, `PreRoute`, `GetNextEvent`): many callers, not proposed.
+- **Moved waits [inferred, I-483-8].** A skipped drain still has to run before the next job; when the next drain point also finds a job running, the wait moves there (memory rule "moved waits"). Only a per-site split shows how much J1 removes.
+
+**Fix options.**
+
+| option | what | ms/s IP | >= 300 ms | household | effort | tag |
+|---|---|---|---|---|---|---|
+| C: per-site drain counters | `discForcedBy[site]` + wait us per caller (DiscPoll START / READY / CANCEL, D1, D2, reader, world, save) and LR flush by event-9 site, one natural IP job | 0 (logging) | - | no change | ~20-30 min + 15 min job | - |
+| J1: no forced drain at READY; START parks instead of waiting (unseen only) | `DiscPoll` takes the point; READY skips force while the caller's job runs; START with a forced drain and `UfWhy` unseen returns via `J_PEND` | ~2 (hitch-frame share of the `AsyncWait` row), up to the START / READY share of 20.9 (C answers) | 5 of the 12 DiscDrain >= 300 ms | household / selected / unknown keep the wait | ~1 h build + selftest, IP correctness ~15 min, ABBA ~1 h | inferred |
+| J2: deferred re-insert record for LR flush | instead of waiting, queue the event-9 insert as a disc record after the queued remove ("redo the insert", the `UolFlushFor` shortcut note); household / selected STARTs park while such a record is queued (as `RemovalFirst`) | up to 10.4 (all LR flush), hitch frames 5.9 | 2 | parked, same footprints | ~2-3 h build + selftest + IP correctness | inferred (I-483-9) |
+
+**Gain.** Realistic first step J1: ~2 ms/s in hitch frames and up to ~5 of the ~14 >= 300 ms waits (5.4 per h IP). The ceiling of a full yield of every yieldable disc wait is ~19 ms/s (91.5% of 20.9), but only the START / READY part can yield without new managed hooks. J2 reaches the LR flush's 7-10 ms/s and needs the most care (a late insert is a missing footprint for any plan in between; a save already forces a full drain, `rtsites.cpp` `RT_SAVE`).
+
+**Recommendation:** C first (logging only, decides J1's size). Build J1 if C shows START / READY >= ~5 ms/s of `discDrainWaitUs`; otherwise go to J2. Leave `JobYield` (docs/183) as it is: it covers plan waits, not these.
