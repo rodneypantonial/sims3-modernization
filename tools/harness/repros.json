@@ -1142,16 +1142,17 @@
         "args": {
           "sim": "Wogan Hemlock",
           "maxDist": 1,
-          "notRouting": true
+          "notRouting": true,
+          "requireStanding": true
         },
-        "note": "v4: FAILS SETUP when he is > 1 m from the strand spot or routing, ~3 s after the strand (before the 60 sim-minutes, ~8 s at Triple). No later held check: the fix itself moves him once it judges the spot, and v3's 12 cancels over 6 real min spanned ~45 sim-hours (inferred from 7.6 sim-min/s) (the sim-day rules then reset him and he ended at home, 560 m away)"
+        "waitS": 30,
+        "note": "v5 2026-11-12: requireStanding (bp-wdasync-stuck-repro-1111 failed 3x with standing:false after sim_strand, so CheckIdle never judged him; sim_strand now forces standing) and waitS 30 here (the old waitS on the next step ran after it, so both checks ran in the same second). v4: FAILS SETUP when he is > 1 m from the strand spot or routing, ~3 s after the strand (before the 60 sim-minutes, ~8 s at Triple). No later held check: the fix itself moves him once it judges the spot, and v3's 12 cancels over 6 real min spanned ~45 sim-hours (inferred from 7.6 sim-min/s) (the sim-day rules then reset him and he ended at home, 560 m away)"
       },
       {
         "cmd": "sim_where",
         "args": {
           "sim": "Wogan Hemlock"
         },
-        "waitS": 30,
         "optional": true,
         "note": "v4: log only, ~30 s later (~4 sim-hours): where the fix (or anything else) put him"
       }
