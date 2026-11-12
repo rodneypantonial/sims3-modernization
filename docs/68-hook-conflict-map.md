@@ -167,6 +167,7 @@ Every ts3native patch is applied from `DllMain` on the main thread, before the e
 | `[GcThreadCheck]` | `0xE4A2B0`, `0xE4BA90` | detour | `GC_allocobj`, `GC_alloc_large` |
 | `[Harness] ForegroundRender` (TEST ONLY, 0.36.24, docs/162 §7) | `0xECA9E2` (`je` -> `jmp`, 2 bytes), `0xEC9FD1` (`call 0x4E1320` -> 5-byte nop) | imm | MainLoop inactive `Sleep(10)` gate; `SleepEx(30)` after Present. Outside S3SS Precise's 9 bytes at `0xEC9FBA`-`0xEC9FC2` (with S3SS the SleepEx call is dead code) and before Verify `fpsLoop` `0xECA9ED`; each site only if its bytes are the original |
 | `[IcLockCheck]` | `0xE85020`, `0xE85030` | detour (11 bytes each, end `0xE8502B` < `0xE85030`) | `mono_loader_lock`/`unlock` |
+| `[EqualsFast]` (0.36.246, docs/258 option C, default off) | `0xE7A590` | detour (6 bytes `55 8B EC 83 EC 10`) | `ves_icall_System_ValueType_InternalEquals` (corlib icall slot 603); calls `0xE70180` `mono_class_get_fields` (read, plan build only). Not named by Apex Radiance 3.0.0 (docs/258 §5); `[IcLockCheck]` / `[Verify]` slot 46 see fewer `0xE85020` enters with it on |
 | `[MonoThread]` | `0x011949CC` | slot | GC push hook (expects `0xE4EF90` -> `0xE51350` -> `0xD71820`, read; tail `0xE4D9DC` read) |
 | `[MonoThread]` | `0x0108B6B0` | slot | `MonoScriptHost_Simulate` vtable slot (expects `0xD81840`); calls `0xE51070`, `0xE4D520`, `0xE4CEE0` (read) |
 | `[LotStream]` | `0xABD3C0`, `0xABD3E0`, `0x59A430`, `0xC6C290`, `0xAC20E0` | detour | lot add/remove execute, `RunJobs`, lot scoring, `Lot::SetActive`; `0xAC1130`, `0xAB4C00` are named only (read) |
