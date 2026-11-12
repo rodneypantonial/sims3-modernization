@@ -185,6 +185,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDnpSubjectCache value="False" />
     <kHudUnsub value="False" />
     <kMapViewKeep value="False" />
+    <kTinyUiEventReg value="False" />
+    <kCustomCtlSweep value="False" />
     <kRelTablesApart value="True" />
     <kAsyncJigSync value="True" />
     <kDeadRefSweep value="False" />
