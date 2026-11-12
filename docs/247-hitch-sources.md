@@ -570,3 +570,20 @@ Rows `probe-out/queue/wildflower-save-2026-11-06.jsonl`, reports in `probe-out/2
 **Next lever (not built, test package only).** One `sUbLastWhy` entry per silent exit (`trip: same lot`, `trip: one component`, `trip: short`, `trip: nested`), no behaviour change; then one `ip-uboat-verify` (20 min, `hitch-fix-verify.json`, with `unseenboat` and `boatreplanlog` on). If `trip: one component` holds most of the 14.1 s, that is EA picking a boat on a land-connected trip, which the shortcut leaves exact by design; a change there would be a new design question for Rodney, not a fix.
 
 **`hbstart1` household check [verified in the logs for the logged moves; inferred for the rest from code].** Queue `verify-shortcut-houseboat-2026-11-07` (5 jobs, IP, active household Dregg: Cara and Edward Dregg). `ip-ubstart-repro`: `unseenboatstart_shortcuts` 11, `left_dirty` 0, 8 sampled `houseboat start: placed, Docked` rows (Akoni Kahale, Lincoln Porter, Rubisel Ichtaca), none a Dregg; one `start:household lot` refusal (Raylen Richardson, a visitor on Atlantis): the household-lot rule refuses any Sim on that lot, not only members. No `=>`/`->` move line in any of the 5 job logs names a Dregg. Code: `UbGate` refuses `UfWhy != 0`, and `UfWhyBody` returns `kHousehold` for `IsSelectable` or the active household; `UfDriverlessWhy` counts no-Sim and ownable vehicles as household. The sample list was full (240) and the verify-b rows carry no list, so unlogged moves rest on that code. The `ufplan: ... why 3 cut Edward Dregg` lines in these logs are the shared-field print bug PR #306 fixed (`UnseenFallback.cs` `UfLast`), not a cut of a household plan. `hbstart1` runs had `boatreplanlog` off, so `unseenboat_ms` cannot be re-read there.
+
+### 12.11 `no refusal` split built (2026-11-12, NOT RUN; design §12.10 on `analysis/route-misc-1112`)
+
+**Built (ts3fixes `UnseenBoat.cs`, report only).** `UbTripWhy` writes one `sUbLastWhy` entry per silent `UbTrip` exit, with the same 512 cap as `UbSample`. It also gives the `boatreplan:` `cleared` text the same string. The old shared exit `goal invalid or < 40 m` is now split in two:
+- `trip: no goal`: dest Origin/Invalid.
+- `trip: short`: < 40 m.
+
+The other entries:
+- `trip: nested`.
+- `trip: same lot` / `trip: one land area`: EA picked a boat inside one land area.
+- `trip: placed houseboat` / `trip: placed goal`: `UbGo`'s non-leave success (`c[839]`), so the replans after our placement get their own row. Leaves keep their `placed, <status>` sample.
+
+`UbBookReplan` is the only reader of `sUbLastWhy` [verified grep], so no Sim's behaviour changes. Step 4 (keeping the outer trip's refusal through a short or nested leg) is not built.
+
+- **Counters 948-949** (`fixes-948`; agent `unseenboat_norefusal_n`, `unseenboat_norefusal_ms`): replans, and their ms, still booked with no entry. That is now only Sims that never reached `UbTrip`, or the 512 clear.
+- **Check** `ip-uboat-verify` (`hitch-fix-verify.json`): gates `unseenboat_shortcuts>=5,unseenboat_norefusal_ms<2000`. It also needs one `logRequire` line, `boatreplan: .*cleared trip: (no goal|short|nested|same lot|one land area)`, which has `regexCases`: it must match the real 11-12 line format with `trip: short` / `trip: no goal`, and must not match the old `goal invalid or < 40 m` text, `trip: placed goal` or `-`. The regex differs from §12.10's draft because the cleared text now carries the `trip: ` strings. The job is still pinned to hitchfix1, so it needs a repin to a pair that carries this build.
+- **Harness gap fixed** (`queue.ts`): script jobs (`run.script`, such as release-verify's `verify-shortcut.ts --on unseenboat,...`) had no profile, so `fixActivity` got no report prefixes and their rows had no `unseenboat_ms` list. `scriptFixesCfg` now passes the script's `--on` switches as report prefixes. This is report only: no `fixesOn`, so no new self-check fails. The self-check covers it.
