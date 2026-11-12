@@ -6368,3 +6368,10 @@ Steam 1.67 exe, capstone on `game-copy/bin/TS3W.exe`, direct calls followed. Bui
 | I-466-1 | A slot's enabled bit changes only through the game's own slot calls on the sim thread, so an answer filled at the cut holds until the next cut (AO_CUT) | dry compare slot 24 | bp-t2p5-dry, ip-t2p5-dry | 0 mismatches | slot 24 mismatches: find the writer | inferred |
 | I-466-2 | An object's routing slot names change only when its model or slot component changes, which marks the object dirty (AO_OBJ refresh, as row 9) | dry compare slot 23 | bp-t2p5-dry, ip-t2p5-dry | 0 mismatches | slot 23 mismatches: make the row AO_CUT | inferred |
 | I-466-3 | The row-only definitions need no hook beyond the built ones (their closures are row-only in the typed what-if) | Mode R once a local-phase driver exists | docs/data/tier2-local-phase-handoff.md | no abort reason other than `row` / gate | other aborts | inferred |
+
+## 478. H4 static: validator callers and threads, A2 switches, B1 hit-loop map (2026-11-12, docs/250 §11-13; static Ghidra + source, no game run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-478-1 | 250 §11.1 | Every `0x759B20` call is a radial-range destination's goal generation inside one of the four plan ICs (`0x751FF0` -> slot `+0x10` at `0x752042` -> `0x75BE60` -> `0x75AFA0` / `0x75B610`) | direct callers verified; `0x75BE60` only in vtable slot `0x100424C`; `[reg+0x10]` scan of `0x740000-0x770000` finds no other destination-slot caller (not exhaustive for virtual calls) | Part 0 `gvaSrcN[0]` and `gvaAtStart` | `gvaAtStart` 0, class 0 small and explained | a call with no IC frame (a hidden virtual caller) | verified (direct), inferred (no other virtual caller) |
+| I-478-2 | 250 §11.2 | On the sim no caller holds `+0x918` when `0x759B20` runs; the lock is taken only inside `0x82EDB0` / `0x82F0B0` and later in `Route_PlanLocked` | StoreScan `lockAcq 0` on the 4 ICs, `0x7641D0`, `0x7642C0`, `0x7606E0`, `0x751FF0`, `0x75BE60`, `0x75AFA0`, `0x75B610`; no `0x1021CF0` push among them | none needed | | | verified (static) |
