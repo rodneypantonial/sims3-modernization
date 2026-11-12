@@ -316,7 +316,7 @@ namespace MonoHostTest
         public static int JitCorpusWorker(int c)
         {
             LastError = "";
-            try { LastWorker = JitCorpus.Run(c); }
+            try { LastWorker = JitCorpusRun(c); }  // the dispatcher: cases from JitCorpus.Count on are JitCorpusGates
             catch (Exception e) { LastError = e.GetType().FullName + ": " + e.Message + " @ " + e.StackTrace; LastWorker = -1000000; }
             return LastWorker;
         }
