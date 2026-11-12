@@ -30,6 +30,10 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 
 - **Routing fallback could mix up two Sims' plans** (PR #306, by Dalexlol): while one Sim's plan was paused, its result could be applied to another Sim's plan. Each plan now keeps its own result. Not tested in game yet.
 
+### Test features (off, opt-in)
+
+- **Faster equality checks for enums and small number-only structs (`[EqualsFast] Enabled=1`, test feature, off, plugin 0.36.246).** Every time a script compares two enum values or two small structs, the game walks the type's fields and takes a global Mono lock it shares with the background threads, several times per compare. With this switch the plugin remembers, once per type, where the number fields are, and compares those bytes with no walk and no lock. Only types made purely of 32/64-bit integers use it; everything else (floats, text, references, generics) still goes through the game's own code. Gives the same answer as the game on all 61159 test pairs from the game's own types (docs/258 §7); speed not measured yet.
+
 ## v0.2.10 (2026-11-07)
 
 Hotfix on top of v0.2.9, Steam and the EA app 1.69.47. The stove and fridge bug below was ours, and this fix is Blastorix's (Discord): he reported it and his test logs found the cause.
