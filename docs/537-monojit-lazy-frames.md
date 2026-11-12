@@ -482,3 +482,58 @@ All the volume is in Dictionary lookups whose `ves_exec` is fresh. Each runtime 
 | Q3 get_Value | n2m round trip from `GetTypeFromHandle`'s EA body (0xDB0976); patch the call to a direct read | ~5-7 per world | ~1-2 h + sampler A/B | **yes** |
 | Q4 A3 | keep "no slot fill"; game rate 3.2-4.9k/s | 0.07-0.16 | - | no |
 | 20.0 region | the 2 MB code region is full in every run since 11-08; log refusals, then size | enables the rest | ~30-60 min | yes, before any new list rows |
+
+## 21. Call exits from the C0 game count: scope, and why nothing was built (2026-11-12, branch `feature/monojit-callexits`, static + host, no game run)
+
+C4 (allocation exits: box, newarr, newobj) stays parked since 2026-11-10. This section ranks the call exits the C0 game count still shows (Dalexlol PR #355 census, his PR #362, the three C0 count logs of §20, which comes from branch `analysis/monojit-1112`) and checks which shapes are safe to build. Rodney's compiler rule applies: per-method correctness and the gain proven in the host, no stop rule on small gains. Ledger §476.
+
+**All C0 numbers are a lower bound** (§20.0, I-475-1): the 2 MB code region was full in the count runs, so only the first 841 bodies compiled. Exits in bodies past the cap were never counted, and a method missing from the table below may simply not have compiled.
+
+### 21.1 Scope, ranked by ms/s held back
+
+`est_ms_s_behind` of the game census (BP, non-ret exits) [measured, census model]; the bail split is the last interval of `game-count-bp.log` [measured, game count]. The "12.9 ms/s" for `GetPrev` and "5.7" for `MoveNext` quoted in the task are the whole method's sampled self time (docs/207), not the cost of the exit.
+
+| Rank | Method | Exit | ms/s held back (BP) | What holds it back | Verdict |
+|---:|---|---|---:|---|---|
+| 1 | `List.get_Item` | ret.vt | 0.162 | frame teardown at ret | not a call exit (B3 piece) |
+| 2 | `IEquatableOfTEqualityComparer.GetHashCode` | con.callvirt (ED, ip 4) | 0.156 | "no lazy body": 6.76 M lazy + 3.07 M normal bails/run | callee is an EA native body (21.2): needs a new shape |
+| 3 | `Dictionary.GetPrev` | callvirt (EC, ip 59/24/55/20) | 0.154 | "no lazy body": 2.2 + 0.93 + 0.64 + 0.44 M | callee class unknown in the game; a `DefaultComparer` of a value `T` boxes (C4) |
+| 4 | `List.GrowIfNeeded` | call | 0.124 | "no lazy body" (ip 27 / 23, 0.39 + 0.37 M) | callee allocates (`Array.Resize`, C4) |
+| 5 | `List.Enumerator.MoveNext` | ldelema | 0.104 | value-type element address | not a call exit (vt-ops piece) |
+| 6 | `IEquatableOfTEqualityComparer.GetHashCode` | con.call (EB) | 0.085 | struct `T.GetHashCode` | struct callees not identified |
+| 7 | `MoveNext` | call | 0.052 | "no lazy body" (ip 1 / 6, 0.52 + 0.48 M) | `VerifyState` throws (exception path) |
+| 8 | `Array.IndexOf` | callvirt | 0.052 | `EqualityComparer.Default` per call | class-init path |
+| 9 | `Dictionary.GetSlot` | call | 0.028 | "depth slot" (ip 9, 0.9 M) | not a compile shape (§20.4) |
+| 10 | `IEquatableOfTEqualityComparer.Equals` | con.callvirt (ED, ip 17) | 0.025 | "no lazy body": 9.32 M lazy + 1.76 M normal | as rank 2 |
+| 11 | `Dictionary.TryGetValue` | call | 0.018 | "depth slot" (ip 9, 0.7 M) | as rank 9 |
+| - | ret (all) | ret | 4.39, of which `RuntimeTypeHandle.get_Value` 2.47 | frame teardown | B3 piece; `get_Value` see §20.3 |
+
+**Bail split** (BP, last interval): 32.87 M bails; "no lazy body" 28.27 M (86%), "depth slot" 3.27 M, "arena full" 1.32 M, "cache class" ~0. IP and SV look the same.
+
+**C6 ("cache class") is not worth a build** [measured, game count]: ~0 here, 239 of 50 M in Dalexlol's census (max 0.024%, `GetPrev` site 55).
+
+### 21.2 The two biggest "no lazy body" sites call EA native bodies [inferred, ledger I-476-1]
+
+Ranks 2 and 10 are the string-keyed comparer: `T.GetHashCode()` and `IEquatable<T>.Equals(T)` through con.callvirt. Together they are 20.9 M of the 28.27 M "no lazy body" bails per BP run (74%). In the host, listing `String.GetHashCode` and `String.Equals` took those bails to 0 (ip 4: 3047 -> 0, ip 17: 936 -> 0) with corpus, verify and the three c3g game-capture replays clean (4307 / 4235 / 4275 inputs ran, 0 differ, 0 faulted, MISMATCH 0).
+
+That does not carry over to the game. `docs/data/binder-bodies.csv` binds `String::GetHashCode()`, `Equals(string)`, `Equals(object)`, `Equals(string,string)` and `op_Equality` to EA native code (`RuntimeMethod+0x24 != 0`; the interpreter calls them through `0xE5925F` -> `0xE525C0`, docs/130). `JitGuardFill` gives a target with a native body no lazy entry (`monojit.cpp`, "no this, or an EA native body"), so the guarded site bails with "no lazy body" whether or not `String` is on the list. The host has no binder, so it cannot show this. It also explains why the sampler has no `String.GetHashCode` samples (native code is not mint) while `UInt64.GetHashCode` has 9.
+
+So these 20.9 M bails are calls into EA C++ that already run natively, and listing `String` gains nothing (native-body keys get no rows, §20.0). A static `String.Equals(string,string)` direct site would even run our mint instead of EA's body.
+
+**What would remove them (next shape, not built):** a guarded site whose filled target has a native body calls EA's bound body directly (the `0xE525C0` path) instead of exiting. This saves the exit + EA's call dispatch, not the callee's work. It needs `0xE525C0`'s argument convention and a host stand-in for the binder before it can be tested; estimate one agent study (~1 h), then a build.
+
+### 21.3 Built and dropped: `StrKeys`
+
+A first build behind `[MonoJit] StrKeys` (default 0) did three things: the two `String` rows, `RuntimeHelpers.get_OffsetToStringData` inline (EA's icall `0x927420` is `mov eax, 8; ret`, slot `0x10B5E0C`, bytes compared at install), and leave / leave.s natively in a method without clauses. It passed the native selftest, the corpus (261 cases, 0 differ, per-call MISMATCH 0), the fixture replay and the three c3g replays. Without the `String` rows, a host count shows **0** native leave sites and **0** `OffsetToStringData` sites on the compile list (pure icall sites 24 with the key on and off). With the rows gone as native-body keys, the other two shapes have no target, so the build was removed again. Kept for a later piece [verified, disassembly; ledger I-476-2]: EA's leave `0xE59315` + `handle_finally` `0xE54198` with no clause sets `esi` to the stack base, `[inv+0x1C]` = ip, writes the target to the record's finally slot (`rec+0x28 + n*4`, count `rec+0x128`, asserts at n >= 0x40), pops it at `0xE54315` (`[rec+0x12C]` = 0), sets `esi = [inv+0x18]`, then dispatches the target. An exception in flight (`[inv+0x24] != 0`) takes the clause path.
+
+### 21.4 Skipped, and why
+
+- **Allocation exits (C4)**: parked 2026-11-10.
+- **C6 cache class**: ~0 share.
+- **Depth slot** (`GetSlot` / `TryGetValue` ip 9): EA's `alloca` per depth in `ves_exec` (§20.4), not code we compile.
+- **`GetPrev` callvirt**: the comparer class is unknown in the game; a `DefaultComparer` of a value `T` boxes (C4).
+- **ret teardown** (4.39 ms/s): a B3 piece.
+- **`MoveNext` ldelema**: not a call exit.
+- **A2 (why callees materialize frames so often, per method)**: the game count has no per-callee mat column; the host shows the comparer callees materializing only at depth-slot bails. A per-callee count needs a count build that names the callee class per guard bail. The same build would confirm I-476-1 (callee + native-body flag per bail) and name the `GetPrev` comparer. One game count run, no timing.
+
+Truncation (§20.0) affects this ranking as follows. Ranks 2-11 come from bodies that did compile, so they are counted. A hot caller past the 841-body cap is missing entirely. Once the region is sized (R1), the census has to be read again before the next call-exit piece.
