@@ -239,3 +239,51 @@ Static only, Ghidra headless on a copy of the Steam 1.67 TS3W.exe (own project `
 - **Part A (plan into a job).** This is confirmed as the only exact way to remove all three takes at once (validator, gather, `PlanLocked`): on the worker they nest under the job's own hold.
 - **Part B2 (unseen defer at plan entry).** `IcPlanHook` covers only `IC_Route_Plan`. Route following replans arrive through `IC_Route_Replan`, `IC_Route_PlanFromPoint` and `IC_Route_ReplanFromPosition`. In the release ini (`Kinds=0 ForeignKinds=4`) only ReplanFromPosition has an A10 detour (`a10.cpp`). So B2 must hook the plan-entry of all four ICs (or their shared `Route_PlanCommon 0x7606E0`, which is after the start points but still before `0x751FF0`) to cover the route following share (§4) [verified hooks, coverage inferred].
 - **Part B1 (read-only hit loop).** It can only help the validator's own take. §13 maps the loop and gives the go/no-go.
+
+## 12. Part A2: switches that let refused own-task sync plans go on safely (2026-11-12, static, design only)
+
+Sources: ts3native `AsyncStart` / `IcCollect` / `RtM1Why` (ts3native.cpp, rtsites.cpp, a10.cpp), ts3fixes `RouteBackoff.cs` (`PlanBackoffBody`, `AsyncEligible`, `AsyncKindStart`, `StepAside`), master ini `[RouteAsync]` (release: `FallbackAsync=1`, `M1Retry=0`, `Kinds=0`, `ForeignKinds=4`, `JobYield=0`, `KindDeadlines=1`, `KdExemptSeen=1`). All [verified code] unless marked. Ledger §478.
+
+### 12.1 Why an own-task plan stays sync today, and which switch exists
+
+An own-task plan is a plan from the route Sim's own yielding task (`Simulator.CurrentTask == sim.ObjectId`). §11 shows each such plan waits at `0x75A64C` while a job runs.
+
+| reason (`kRfbName`, counter) | when | switch today (release value) | does it remove the H4 wait? |
+|---|---|---|---|
+| **NoStart, Replan-family IC** (`arRefused[k]`, not in the total) | `IC_Route_Replan` / `PlanFromPoint` / `ReplanFromPosition` from the Sim's own task: no own kind hooked (`Kinds=0`; kind 4 hooked for foreign STARTs only, `g_arOwnKinds = 0`) | **`[RouteAsync] Kinds`** bits 1/2/4 + ts3fixes **`asyncreplan`** (`KindsMode`, `--ab asyncreplan`). Release: off. Own A10 kinds "EXPERIMENTAL, never run in game" | yes: the whole plan goes into the job (all takes nest there) |
+| **M1Pending** (`asyncRefusedM1[3]`) | pending lot updates; `FallbackAsync=1` applies them under one `+0x918` try. If **a job holds the lock** the try fails: this is the H4 case exactly | **`[RouteAsync] M1Retry`** (`fbRetryMode`, `--ab m1retry`): park, each READY poll tries again, give up after 30 ticks -> sync. Release: off | yes for parked plans that start; `fbRetryGaveUp` ones still wait |
+| QueueFull (`asyncQueueFull`) | all slots busy | `FallbackAsync=1`: 32 slots (on) | already done |
+| Foreign (`RFB_FOREIGN`) | not the route Sim's task | `FallbackAsync=1` (on), `ForeignKinds=4` (on) | already done (not own-task) |
+| **Running** | this route's own job still runs (a replan during its job) | none | only by yielding (JobYield) |
+| **Active** (`arActive[k]`) | an A10 kind or a foreign START on a **route being followed** (`Route_IsActive 0x74CFC0`, route+0x60): never planned on the worker (race not tested) | none, by design | only by yielding (JobYield) |
+| **Los** (`arLosRefused`) | RouteOption `0x2000000` ForcePhysicsBasedRaycast: the validator calls `World_CanSeeObject` at `0x75AC22`, which is not safe on the worker (docs/94 §17.9) | none, by design | only by yielding (JobYield) |
+| M1Busy / M1Closing / M1NoLock | a guarded routing call open, travel or quit, world unreadable | none, by design | M1Busy only by yielding |
+| M1DirtyIndex (`asyncRefusedM1[4]`) | lot index dirty ("shortcut: refused, not cleaned first") | none | only by yielding; a "clean first" switch would be new code |
+| M1FrameOpen (`asyncRefusedM1[5]`) | the plan is nested in a guarded routing frame on this thread | none, by design | no (nested: cannot yield) |
+| **NoYield** (`afNoYield`, total) | nested native->managed call: portal callbacks, state machine events (`OnPortalStart`, `GetNextEvent`) | none: a yield here aborts the game (interp.c `yieldReturn`) | **no**: Part B2 (unseen) or the residual |
+| C# keeps it sync | `asyncjigsync` (c[758]), not live or travelling, no yielding context | none, by design | `CheckYieldingContext` false = no yield |
+| collect side: `fbRetryGaveUp`, Unstarted, Skipped, Uncollected, KindMismatch | the job did not deliver | none | the plan waits as today |
+
+**The cross-cutting switch is JobYield** (`[RouteAsync] JobYield=1` + ts3fixes `jobyield`, docs/183; both off in release). When a START is refused and the task may yield, `StepAside` sleeps the task one tick at a time while ts3native answers JOBBUSY. Then it runs the same sync plan with no job left to wait for (cap 10 s, then today's wait, c[250]). This removes the `0x75A64C` wait, and the later takes of the same plan, for every reason above except NoYield and M1FrameOpen. It does not move the plan off the sim thread. The sim still does the plan's work; it only stops waiting for someone else's job. The result is the same sync plan, run a few ticks later [verified code; measured only in a too-short `sv-jobyield-ab`, PLAN night-1024].
+
+### 12.2 Switch design for A2: three existing switches and one scope gate (default off)
+
+1. **L1, plan into a job:** `m1retry` (M1Pending) and `asyncreplan` with own `Kinds` bits (Replan 1, ReplanFromPosition 4; PlanFromPoint 2 only if Part 0 shows own PlanFromPoint plans). Routes being followed stay refused (`Active`): no new race.
+2. **L2, wait by sleeping:** `jobyield` for every refusal left whose task may yield.
+3. **New: scope gate `[RouteAsync] A2Scope=1`** (runtime `a2scope`, ~45-60 min incl. selftest). With it on, L1 and L2 act only for routes whose ts3fixes scope message says **unseen (kdScope 2, op 11) or seen NPC (kdScope 3, op 13)**. Household and selected (op 10 -> kdScope 1), **no answer (kdScope 0: unknown counts as household)**, pets and vehicles keep today's path exactly.
+   - Native, in `AsyncStart`: the `park` branch (M1Retry) and the own-kind check for kinds 1-3 refuse with a new reason `A2Scope` when the scope is 0 or 1. The scope has to be read before `KdScopeTake` consumes it.
+   - ts3fixes: `StepAside` returns at once when `H4Core.Scope(ufWhy, seenNpc) == 0`. Counters: `a2Kept[3]` (by layer: m1retry, kinds, jobyield) for household or unknown routes that kept today's path; `a2Acted[3]`.
+   - Why a gate, although own-task async is shipped for household Sims (exact, docs/134): parking (up to 30 ticks), own A10 kinds (never run in game) and step-asides (up to 10 s) all change **when** a controlled Sim's plan runs. CLAUDE.md "household Sims stay untouched" keeps them out until a separate household decision is backed by data. `A2Scope=0` (all Sims) exists for test runs only.
+4. **No new code for a reason that has no switch.** NoYield and M1FrameOpen stay sync (Part B2 for unseen Sims). Active and Los stay off the worker and get only L2.
+
+### 12.3 What one A/B must show (after Part 0, after the smoke)
+
+- **Precondition from Part 0** (`gvattr` run): `gvaSrcWaitUs[3]` (own task) is at least ~2 ms/s on the world, and the reasons are known. `gvattr` has no reason split. So the Part 0 run also needs `LogFallbackMs=50` + `LogFallbackStack=4` (existing "sync plan" lines with reason and script caller), read with `nostart-report.ts`. The other option is a counter `gvaWhyWaitUs[19]`, keyed by `g_rfbWhy` at `SyncIc` (~15 min, light) [recommendation].
+- **One natural ABBA on IP** (route following share 44%; SV next), 10 min per arm, Part 0 on in both arms. Arm OFF = release ini. Arm ON = `m1retry` + `asyncreplan` (Kinds 5) + `jobyield`, `a2scope=1`. Per-switch counters attribute the parts; an ABBA per switch only if the bundle regresses (memory `timing-trim-1106`).
+- **Pass criteria:**
+  1. Gain is read from the **sum of keyed sim waits** (`rtLock` total and `mwKey*`), not from `0x75A64C` alone (moved waits, I-453-3), and it is >= 3 ms/s (memory `clear-gain-on-by-default`). `gvaSrcWaitUs[3]` with scope unseen + NPC falls by >= 50%.
+  2. **Household untouched:** `gvaScopeWaitUs[0]` (household, selected, unknown) is the same in both arms within noise, and `a2Acted` never counts a kdScope 0/1 route (assert).
+  3. Hitches: p99, p99.9, max and counts >= 100 / 300 ms no worse (memory `hitch-metrics-target`).
+  4. Correctness: `ArTrip` lines 0 (`arOrphan`, `arMismatch`, `afActiveTrip`); `fbRetryGaveUp / fbRetryParked` < 10%; c[250] step-aside cap 0; route failure rate and stuck-Sim count per arm unchanged; no new script errors.
+  5. The refusal counters move as designed: `asyncRefusedM1[3]` down, own `arCollected[k]` up, `jyBusy` > 0.
+- If L1 alone carries the gain, `jobyield` can stay off. If only `jobyield` gains, A2 is a pure wait remover (no sim-time gain from the plan's own work).
