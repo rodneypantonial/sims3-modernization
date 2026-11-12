@@ -1044,6 +1044,7 @@ static void* InstallDetour(const char*, DWORD, const u8*, size_t, void*) { retur
 template <class F> static void* InstallDetour(const char*, DWORD, const u8*, size_t, void*, F*) { return NULL; }
 #include "../ts3native/uaftag.h"  // UafTagSet in MtWorkerMain ([UafCheck] free tags; only a thread-local write here)
 #include "../ts3native/simloop.cpp"  // the per-iteration hook ApplyMonoThread adds (the host never runs Simulate)
+#include "../ts3native/uaftag.h"     // monothread-m5's worker free tag ([UafCheck], 0.36.229): one thread-local write, never read here
 #include "../ts3native/monothread.cpp"
 // [AutShadow] (docs/122 §13-§14) on top of M5: routesnap's pieces it touches, as no-ops (no routing in the host)
 typedef char(__cdecl* SnObjRegFn)(DWORD id, void* fn, LONG priority);
