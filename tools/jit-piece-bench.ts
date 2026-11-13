@@ -10,8 +10,9 @@
 // Without --arm there is one arm, `base:` (the host defaults). --common goes into every arm (e.g. MONOHOST_JITLAZY=1).
 // CPU-heavy: refuses a core the running game (TS3W.exe) may use unless --force; Windows only for the run (monohost is 32-bit Win32).
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import { gameCopy, runHost } from './jit-coverage.ts';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gameCopy, OUT, runHost } from './jit-coverage.ts';
 
 const args = process.argv.slice(2);
 const arg = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
@@ -124,8 +125,11 @@ if (import.meta.main) {
     for (let round = 0; round < rounds; round++)
       for (const i of armOrder(arms.length, round)) {
         const a = arms[i], t0 = Date.now();
-        const env = { MONOHOST_JIT: 'on', MONOHOST_JITCORPUS: '0', MONOHOST_MINTCALL: 'off', ...common, ...a.env, MONOHOST_JITCASES: cases, MONOHOST_JITREPS: reps, MONOHOST_JITCORE: String(core) };
+        // a log per run: parallel bench runs shared monohost.exe.log (EBUSY, or one run read another's lines)
+        const logPath = join(OUT, `monohost.bench-${process.pid}-${round}-${a.name}.log`);
+        const env = { MONOHOST_JIT: 'on', MONOHOST_JITCORPUS: '0', MONOHOST_MINTCALL: 'off', ...common, ...a.env, MONOHOST_JITCASES: cases, MONOHOST_JITREPS: reps, MONOHOST_JITCORE: String(core), MONOHOST_LOG: logPath };
         const { log } = runHost(env, gc, 600, false);
+        rmSync(logPath, { force: true });
         if (/CHECKSUM DIFFERS/.test(log)) console.log(`WARN ${a.name}: ${log.match(/jitbench case \d+ CHECKSUM DIFFERS.*/)![0]} (compiled result differs from the interpreter)`);
         const pc = perCall(parseReps(log)), m = samples.get(a.name) ?? new Map();
         for (const [c, x] of pc) { const s = m.get(c) ?? { interp: [], compiled: [] }; s.interp.push(...x.interp); s.compiled.push(...x.compiled); m.set(c, s); }

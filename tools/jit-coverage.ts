@@ -187,14 +187,14 @@ export function gameCopy(): string {
   if (!existsSync(join(d, 'assemblies'))) throw new Error(`no assemblies in ${d}: pass --game-copy <dir>, the main checkout's game-copy from a worktree`);
   return d;
 }
-// one monohost selftest run with the corpus on; the log and output files land in native/monohost/out
+// one monohost selftest run with the corpus on; the log (unless env.MONOHOST_LOG names one) and output files land in native/monohost/out
 export function runHost(env: Record<string, string>, gc: string, timeoutS: number, corpus = true) {
   const exe = join(OUT, 'monohost.exe');
   if (!existsSync(exe)) throw new Error('no native/monohost/out/monohost.exe: run native/monohost/build.cmd first');
   const r = spawnSync(exe, [join(gc, 'monohost', 'TS3W.exe'), join(gc, 'assemblies'), 'selftest', join(gc, 'monohost', 'hostdata.txt')],
     { env: { ...process.env, MONOHOST_JITCORPUS: '1', MONOHOST_JITCORPUS_WORKER: '0', MONOHOST_DIVGUARD: '1', MONOHOST_MINTCALL: 'fast', MONOHOST_JITLIST: jitList(readFileSync(resolve(ROOT, 'native/monohost/monohost-jit.cpp'), 'utf8')), ...env }, timeout: timeoutS * 1000, stdio: 'ignore' });
   if (r.error) throw r.error;
-  const log = readFileSync(join(OUT, 'monohost.exe.log'), 'latin1');
+  const log = readFileSync(env.MONOHOST_LOG ?? join(OUT, 'monohost.exe.log'), 'latin1');  // MONOHOST_LOG: a per-run log path
   const c = log.match(/jit corpus: (\d+) cases, (\d+) differ, (\d+) unstable.*/);
   if (!c && corpus) throw new Error('no corpus line in monohost.exe.log');
   return { line: c?.[0] ?? '', differ: +(c?.[2] ?? 0), log };

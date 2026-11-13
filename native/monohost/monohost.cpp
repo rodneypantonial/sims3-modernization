@@ -2115,8 +2115,8 @@ int wmain(int argc, wchar_t** argv) {
         g_m2 = argc > 5 && !wcscmp(argv[5], L"m2");  // m13 with the M2 hand-written stubs (selftest always uses them)
     }
     char logPath[MAX_PATH];
-    GetModuleFileNameA(NULL, logPath, MAX_PATH);
-    strcat_s(logPath, ".log");
+    // MONOHOST_LOG=<path>: this run's log elsewhere, so parallel runs (tools/jit-piece-bench.ts) do not share <exe>.log
+    if (!GetEnvironmentVariableA("MONOHOST_LOG", logPath, MAX_PATH) || !logPath[0]) GetModuleFileNameA(NULL, logPath, MAX_PATH), strcat_s(logPath, ".log");
     fopen_s(&g_log, logPath, "w");
     AddVectoredExceptionHandler(1, Veh);
     SetUnhandledExceptionFilter(Unhandled);
