@@ -953,6 +953,35 @@ namespace MonoHostTest
             }
             return s;
         }
+        // docs/537 §24: every edge of the 5-arg and 3-arg Copy. Each Copy sits in a try of the frame that calls it: EA's interpreter
+        // carries an exception thrown in Copy past a catch two frames up (JitKC3.Bad's case escapes after its first throw)
+        static int T5(int s, Array a, int ai, Array b, int bi, int n) { try { Array.Copy(a, ai, b, bi, n); return s * 31 + 1; } catch (Exception e) { return E(s, e); } }
+        static int T3(int s, Array a, Array b, int n) { try { Array.Copy(a, b, n); return s * 31 + 2; } catch (Exception e) { return E(s, e); } }
+        static int H(int s, Array a) { for (int i = 0; i < a.Length; i++) { object v = a.GetValue(i); s = s * 31 + (v == null ? 1 : v is string ? ((string)v).Length + 7 : v.GetHashCode()); } return s; }
+        static int H2(int s, int[,] g) { for (int i = 0; i < g.GetLength(0); i++) for (int j = 0; j < g.GetLength(1); j++) s = s * 31 + g[i, j]; return s; }
+        // g (2 x 3) and g2 come from the case body (a rank-2 array made here gives a verify MISMATCH in both arms, see JitKC3.Others)
+        public static int Edges(int[,] g, int[,] g2, int n)
+        {
+            int s = 0; int[] x = new int[6], y = new int[6]; long[] l = new long[6]; short[] sh = new short[6]; byte[] by = new byte[6];
+            object[] o = new object[6], ob = new object[6]; string[] t = new string[6]; JitC3E[] en = new JitC3E[6]; Exception[] xe = new Exception[6];
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < 6; j++) { x[j] = i * 6 + j; l[j] = i * 7 + j; sh[j] = (short)(j - i); by[j] = (byte)(i + j); o[j] = (i + j) % 5 == 4 ? (object)"s" : (object)(i + j); en[j] = (JitC3E)(j % 2); t[j] = j == i % 6 ? null : "t"; }
+                g[i % 2, i % 3] = i;
+                // argument checks: null source / dest, negative length / source index / dest index, source and dest past the end, rank
+                s = T5(s, null, 0, y, 0, 1); s = T5(s, x, 0, null, 0, 1); s = T5(s, x, 0, y, 0, -1 - i); s = T5(s, x, -1 - i, y, 0, 1);
+                s = T5(s, x, 0, y, -1 - i, 1); s = T5(s, x, 3 + i % 3, y, 0, 4); s = T5(s, x, 0, y, 3 + i % 3, 4); s = T5(s, g, 0, y, 0, 2);
+                s = T5(s, x, 6, y, 6, 0); s = T3(s, null, y, 1); s = T3(s, x, null, 1); s = T3(s, x, y, 7); s = T3(s, x, y, i % 7);
+                // element by element (FastCopy says no): boxing, unboxing, widening, enum to int, references, the catch handler's three throw tests
+                s = T5(s, x, 0, ob, i % 3, 3); s = T5(s, ob, 0, y, 0, 6); s = T5(s, o, 0, y, 0, 6); s = T5(s, sh, 0, x, 0, 6); s = T5(s, by, 1, l, 0, 5);
+                s = T5(s, x, 0, l, 1, 5); s = T5(s, en, 0, x, 0, 6); s = T5(s, l, 0, x, 0, 6); s = T5(s, t, 0, ob, 0, 6); s = T5(s, o, 0, t, 0, 6);
+                s = T5(s, ob, 0, t, 0, 6); s = T5(s, t, 0, x, 0, 3); s = T5(s, o, 0, xe, 0, 6); s = T3(s, o, x, 6);
+                // one array, rank 2 (FastCopy refuses bounds): forward (source after dest) and backward (source at or before dest)
+                s = T5(s, g, 1, g, 0, 4); s = T5(s, g, 0, g, 1 + i % 2, 4); s = T5(s, g, 2, g, 2, 3); s = T5(s, g, 0, g2, 0, 4);
+                s = H(H(H(H(H(s, x), y), l), ob), t) * 31 + H2(H2(s, g), g2);
+            }
+            return s;
+        }
         public static int User(int n)
         {
             int s = 0; int[] a = new int[4];
@@ -982,7 +1011,7 @@ namespace MonoHostTest
 
     public static class JitCorpus
     {
-        public const int Count = 242;
+        public const int Count = 243;
         static readonly int[] I4 = { 0, 1, -1, 2, -2, 3, 7, -7, 16, 31, 32, 33, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x3FFFFFFF, 0x40000000, int.MaxValue, int.MinValue, int.MinValue + 1, int.MaxValue - 1 };
         static readonly long[] I8 = { 0L, 1L, -1L, 2L, -2L, 7L, 0x7FFFFFFFL, 0x80000000L, -0x80000000L, 0xFFFFFFFFL, 0x100000000L, long.MaxValue, long.MinValue, long.MinValue + 1, -3037000500L, 3037000500L };
         static readonly int[] SH = { 0, 1, 7, 15, 16, 31, 32, 33, 63, 64, 65, -1, int.MinValue };
@@ -2669,6 +2698,11 @@ namespace MonoHostTest
                 case 241: // JitKCL.User (C5 lazy callees with clauses: catch inside, throw outside a try, rethrow, finally, an uncaught type)
                 {
             try { h = M(h, JitKCL.User(30)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 242: // JitKCL.Edges (C5 every 5-arg / 3-arg Array.Copy edge: argument throws, boxing, widening, both catch handlers, one rank-2 array both directions)
+                {
+            int[,] g = new int[2, 3], g2 = new int[2, 2]; try { h = M(h, JitKCL.Edges(g, g2, 12)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
             }
