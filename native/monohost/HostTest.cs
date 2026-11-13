@@ -4,6 +4,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Sims3.SimIFace;
+using Sims3.Gameplay.Utilities;
 using Ts3Fixes;
 
 namespace MonoHostTest
@@ -119,6 +120,27 @@ namespace MonoHostTest
         static System.Collections.Generic.Dictionary<ObjectGuid, int> s_mapG;
         static System.Collections.Generic.List<Shape> s_list;
         static int[] s_arr;
+        // cases 35-40 (VtOps target shapes, docs/data/jit-bench-howto.md): value-type collections as the game builds them
+        static System.Collections.Generic.List<Vector3> s_lv3;
+        static System.Collections.Generic.List<ObjectGuid> s_lgd;
+        static System.Collections.Generic.Dictionary<ulong, Vector3> s_dv3;
+        static System.Collections.Generic.Dictionary<ulong, int> s_mapU2;
+        static void JitSetupVt()
+        {
+            if (s_lv3 != null) return;
+            s_lgd = new System.Collections.Generic.List<ObjectGuid>();
+            s_mapU2 = new System.Collections.Generic.Dictionary<ulong, int>();
+            s_dv3 = new System.Collections.Generic.Dictionary<ulong, Vector3>();
+            System.Collections.Generic.List<Vector3> l = new System.Collections.Generic.List<Vector3>();
+            for (int i = 0; i < 256; i++)
+            {
+                l.Add(new Vector3(i, i * 2 + 1, i * 3 + 2));
+                s_lgd.Add(new ObjectGuid((ulong)i * 977UL));
+                s_mapU2[(ulong)i * 977UL] = i;
+                s_dv3[(ulong)i * 977UL] = new Vector3(i, i + 5, i + 7);
+            }
+            s_lv3 = l;
+        }
         static string[] s_strA, s_strB;  // case 31: lengths 7..15 as in the game capture (jit-capture-bp-c3g), even i equal, odd i differ in the last char
         static void JitSetup()
         {
@@ -206,6 +228,24 @@ namespace MonoHostTest
                 case 32: for (int r = 0; r < n; r += 64) acc += JitCp5I(r >> 6); break;
                 case 33: for (int r = 0; r < n; r += 64) acc += JitCp5O(r >> 6); break;
                 case 34: for (int r = 0; r < n; r += 64) acc += JitCp3M(r >> 6); break;
+                case 35: JitSetupVt(); for (int r = 0; r < n; r++) { Vector3 p = s_lv3[r & 255]; acc += (int)p.x + (int)p.z; } break;
+                case 36:
+                {
+                    JitSetupVt();
+                    System.Collections.Generic.List<Vector3> l = new System.Collections.Generic.List<Vector3>();
+                    Vector3 p = new Vector3(1f, 2f, 3f);
+                    for (int r = 0; r < n; r++) { if ((r & 127) == 0) l = new System.Collections.Generic.List<Vector3>(); l.Add(p); acc += l.Count; }
+                    break;
+                }
+                case 37: JitSetupVt(); for (int r = 0; r < n; r += 256) foreach (Vector3 p in s_lv3) acc += (int)p.y; break;
+                case 38: JitSetupVt(); for (int r = 0; r < n; r++) { ObjectGuid g = s_lgd[r & 255]; acc += (int)(g.Value & 0xFFFF); } break;
+                case 39: { JitSetupVt(); Vector3 p; for (int r = 0; r < n; r++) if (s_dv3.TryGetValue((ulong)(r & 511) * 977UL, out p)) acc += (int)p.x; break; }
+                case 40: { JitSetupVt(); Vector3 p = new Vector3(4f, 5f, 6f); for (int r = 0; r < n; r++) { s_dv3[(ulong)(r & 255) * 977UL] = p; acc += r & 1; } break; }
+                case 41: JitAcc.BenchWideSetup(); for (int r = 0; r < n; r++) { float last = (float)(r & 7) * 1.5f; acc += (int)SimClock.ElapsedTimeInMinutes(ref last) + (int)last; } break;
+                case 42: JitAcc.BenchWideSetup(); for (int r = 0; r < n; r++) acc += (int)(JitAcc.BenchCurve.GetYFromX((float)(r & 15) * 0.25f) * 100f); break;
+                case 43: JitAcc.BenchWideSetup(); for (int r = 0; r < n; r++) if (JitAcc.BenchGc() != null) acc += 3; break;
+                // case 1 with spread keys: its keys (r & 511) * 0x100000001 all hash to 0 (low ^ high word), so case 1 walks one 256-long chain
+                case 44: JitSetupVt(); { int vv; for (int r = 0; r < n; r++) if (s_mapU2.TryGetValue((ulong)(r & 511) * 977UL, out vv)) acc += vv; break; }
                 default: return -1;
             }
             return acc;

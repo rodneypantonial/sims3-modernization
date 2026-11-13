@@ -121,6 +121,28 @@ namespace MonoHostTest
             }
         }
 
+        // jit-piece-bench cases 41-44 (Wide=1 target shapes, docs/537 §10): the game's SimClock.ElapsedTimeInMinutes (ldind.r4, sub.r8, stind.r4),
+        // DesireCurve.GetYFromX (sub / mul / add .r8), GameObject.GetComponent<C> (ldtoken, castclass) built once (get_LotCurrent needs the Slots icall, a host stub: no case)
+        public delegate object BenchGet();
+        public static BenchGet BenchGc;
+        public static DesireCurve BenchCurve;
+        static bool s_benchWide;
+        public static void BenchWideSetup()
+        {
+            if (s_benchWide) return;
+            s_benchWide = true;
+            Type c = typeof(SimClock);
+            SetS(c, "sSimTickCnt", 54000L);
+            SetS(c, "sStartTime", new DateAndTime(1800L));
+            SetS(c, "sTicksAdvanced", 7919L);
+            FxObject o = new FxObject();
+            List<ObjectComponent> list = new List<ObjectComponent>();
+            list.Add(new FxCompA()); list.Add(new FxCompB());
+            Set(o, "mObjComponents", list);
+            BenchGc = (BenchGet)Delegate.CreateDelegate(typeof(BenchGet), o, s_getComponent.MakeGenericMethod(typeof(FxCompB)));
+            BenchCurve = new DesireCurve(new Vector2[] { new Vector2(0f, 0f), new Vector2(1f, 10f), new Vector2(1f, 20f), new Vector2(3f, 0f) });
+        }
+
         // 4. SimClock.ElapsedTimeInMinutes(ref float): three statics set, the result and the written lastTime
         static readonly long[] kTicks = { 0, 1, 1800, 54000, 1234567, long.MaxValue / 4, -1 };
         static readonly float[] kLast = { 0f, 1.5f, -3f, 1e9f, float.NaN };
