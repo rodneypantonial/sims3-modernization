@@ -312,8 +312,12 @@ struct JitEnt { DWORD ip; u8* native; DWORD orig; JitMeth* m; };
 static_assert(sizeof(JitEnt) == 16 && offsetof(JitEnt, native) == 4 && offsetof(JitEnt, orig) == 8, "JitEnter reads these offsets");
 // R1 (docs/537 §20.0): the table and the positions doubled with the code region ([MonoJit] CodeKB): at ~21 positions a body
 // the old 24576 positions held ~1170 bodies, about what a 2 MB region held, so a larger region alone would stop at "position table full"
-static const DWORD JIT_TAB_N = 1 << 16;  // JitEnter's mask
-static const int JIT_METH_N = 2048, JIT_POS_N = 49152, JIT_MAX_POS = 4000, JIT_MAX_WORDS = 16384;
+// T4096 (docs/537 §26): the method table full at 2048 in every run since R1, so [MonoJit] MaxMethods (default 4096) sizes the
+// methods, positions (24 a method, R1's ratio), lazy cells and guard sites at install; the ip table is sized for the largest cap
+// (2^17: JitEnter's mask is an immediate). shortcut: MaxMethods tops out at 4096, a larger cap needs a 2^18 ip table.
+static const DWORD JIT_TAB_N = 1 << 17;  // JitEnter's mask
+static const int JIT_METH_MAX = 4096, JIT_METH_OLD = 2048, JIT_POS_PER = 24, JIT_MAX_POS = 4000, JIT_MAX_WORDS = 16384;
+static int g_jitMethCap = JIT_METH_MAX, g_jitPosCap = JIT_METH_MAX * JIT_POS_PER;  // [MonoJit] MaxMethods in force (JitAlloc)
 static size_t g_jitCodeBytes = 2 << 20;  // [MonoJit] CodeKB (JitCodeBytes); the selftest keeps 2 MB
 static const int JIT_REF_REASONS = 16, JIT_REF_NAMES = 32;  // R1: refusal reasons tracked, names logged per reason
 struct JitRefWhy { const char* why; LONG n; };
@@ -371,13 +375,13 @@ struct JitLazyCell { const u8* rm; u8* entry; };  // callee -> its lazy body (NU
 // target compiles: the publish step refills). unbox (CallExit): 4 when the cache's class is a value type and the target takes a
 // value-type this, as EA's callvirt passes box + 4 then (0xE54B2C-0xE54B41 [verified]); the site adds it to the receiver.
 struct JitGuardSite { const u8* rm; u8* entry; DWORD w38, w3E, wLoc, w3C, wVt; const DWORD* cls; DWORD unbox; };
-static const int JIT_CELL_N = 2048, JIT_GUARD_N = 1024;
+static int g_jitCellCap = JIT_METH_MAX, g_jitGuardCap = JIT_METH_MAX / 2;  // one cell a method, a guard site per two (2048 / 1024 before T4096)
 static JitLazyCell* g_jitLazyCell;   // carved from the region
 static JitGuardSite* g_jitGuard;
 static int g_jitLazyCellN, g_jitGuardN;
 static JitLazyCell* JitLazyCellFor(const u8* rm) {
     for (int i = 0; i < g_jitLazyCellN; i++) if (g_jitLazyCell[i].rm == rm) return &g_jitLazyCell[i];
-    if (g_jitLazyCellN >= JIT_CELL_N) return NULL;
+    if (g_jitLazyCellN >= g_jitCellCap) return NULL;
     g_jitLazyCell[g_jitLazyCellN].rm = rm;
     return &g_jitLazyCell[g_jitLazyCellN++];
 }
@@ -419,7 +423,7 @@ struct JcnBail { const u8* callerRm; const unsigned short* ip; unsigned short op
 struct JcnMat { const u8* rm; DWORD ip; unsigned short op; LONG n; };
 struct JcnTabs {
     JcnSite site[JCN_SITES]; JcnBail bail[JCN_BAILS]; JcnMat mat[JCN_MATS];
-    volatile LONG calls[JIT_METH_N], posRun[JIT_METH_N];
+    volatile LONG calls[JIT_METH_MAX], posRun[JIT_METH_MAX];
     int siteN, bailN, matN, matLast, meth, reports; bool slow; DWORD lastTick; LONG lastSave;
 };
 static JcnTabs* g_jcn;
@@ -758,7 +762,7 @@ static bool EmitLazyCall(Em& e, const unsigned short* ip, DWORD op, const u8* ca
     const bool inst = (fl & 0x200) != 0, vtm = (fl & 0x400) != 0, lazy = g_jitLazyPass, nvt = op == 0xF4;
     JitLazyCell* cell = NULL;
     JitGuardSite* gs = NULL;
-    if (guard) { if (g_jitGuardN >= JIT_GUARD_N) return false; gs = &g_jitGuard[g_jitGuardN++]; gs->cls = &(*(const DWORD* const*)(callerRm + 0x14))[ip[1]]; }
+    if (guard) { if (g_jitGuardN >= g_jitGuardCap) return false; gs = &g_jitGuard[g_jitGuardN++]; gs->cls = &(*(const DWORD* const*)(callerRm + 0x14))[ip[1]]; }
     else if (!(cell = JitLazyCellFor(c))) return false;
     const DWORD* items = *(const DWORD* const*)(callerRm + 0x14);
     const int n = c[0x40], thisOff = -(n + 1) * 8, rsp = inst && !nvt ? thisOff : -n * 8, ripW = op == 0xEA || nvt ? 2 : op == 0xEB ? 3 : op == 0xEC ? 4 : 5;
@@ -1110,7 +1114,7 @@ static void JitPreTransform(u8* rm, void* ctx) {
 static unsigned short JitWord(unsigned short orig) { return orig == 0x9C ? orig : (unsigned short)JIT_OP; }
 // compile one method: returns why not (and leaves the code alone) if anything does not fit, else NULL
 static const char* JitCompile(u8* rm) {
-    if (g_jitMethN >= JIT_METH_N) return "method table full";
+    if (g_jitMethN >= g_jitMethCap) return ts3native_counters.jitTableFull++, "method table full";
     if (g_jcn) g_jcn->meth = g_jitMethN;  // count mode: the index this method gets if it compiles
     if (rm[0x41] && !g_jitWide) return "exception clauses";
     unsigned short* code = *(unsigned short**)rm;
@@ -1604,7 +1608,7 @@ static const char* JitCompile(u8* rm) {
     if (why) return why;
     // 3. publish: table entries for every position, then patch the opcode words (positions of EA instruction starts and
     // superop inner positions alike; inner words are never read by the superop handlers)
-    if (g_jitPosN + n > JIT_POS_N) return "position table full";
+    if (g_jitPosN + n > g_jitPosCap) return "position table full";
     JitMeth& M = g_jitMeth[g_jitMethN];
     M.rm = rm, M.code = code, M.words = words, M.pos0 = g_jitPosN, M.nativeOps = nat, M.exitOps = ex, M.native0 = start, M.bytes = bytes;
     JitMethodName(rm, M.name, sizeof(M.name));
@@ -1658,7 +1662,7 @@ static __declspec(naked) void JitEnter() {
     __asm {
         mov eax, edi
         shr eax, 1
-        and eax, 0xFFFF            // JIT_TAB_N - 1
+        and eax, 0x1FFFF           // JIT_TAB_N - 1
         shl eax, 4
         add eax, g_jitTab
     probe:
@@ -2494,23 +2498,41 @@ static int JitTemplates(unsigned groups) {
     return n;
 }
 // the region: the tables, the work area and the code, carved from one allocation
-static bool JitAlloc() {
-    const size_t tab = sizeof(JitEnt) * (JIT_TAB_N + 4096), meth = sizeof(JitMeth) * JIT_METH_N, pos = 2 * sizeof(unsigned short) * JIT_POS_N;
-    const size_t cells = sizeof(JitLazyCell) * JIT_CELL_N, guards = sizeof(JitGuardSite) * JIT_GUARD_N;
-    const size_t data = (tab + meth + pos + cells + guards + sizeof(JitScratch) + 0xFFF) & ~(size_t)0xFFF;
-    u8* p = (u8*)VirtualAlloc(NULL, data + g_jitCodeBytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+static int g_jitAllocFail;  // selftest: fail this many allocations (the fallback path)
+static size_t JitDataBytes(int cap) {
+    const size_t tab = sizeof(JitEnt) * (JIT_TAB_N + 4096), meth = sizeof(JitMeth) * cap, pos = 2 * sizeof(unsigned short) * cap * JIT_POS_PER;
+    const size_t cells = sizeof(JitLazyCell) * cap, guards = sizeof(JitGuardSite) * (cap / 2);
+    return (tab + meth + pos + cells + guards + sizeof(JitScratch) + 0xFFF) & ~(size_t)0xFFF;
+}
+static bool JitAlloc(int cap = JIT_METH_MAX) {
+    const size_t tab = sizeof(JitEnt) * (JIT_TAB_N + 4096), meth = sizeof(JitMeth) * cap, pos = 2 * sizeof(unsigned short) * cap * JIT_POS_PER;
+    const size_t cells = sizeof(JitLazyCell) * cap, guards = sizeof(JitGuardSite) * (cap / 2);
+    const size_t data = JitDataBytes(cap);
+    u8* p = g_jitAllocFail > 0 && g_jitAllocFail-- ? NULL : (u8*)VirtualAlloc(NULL, data + g_jitCodeBytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!p) return false;
+    g_jitMethCap = cap, g_jitPosCap = cap * JIT_POS_PER, g_jitCellCap = cap, g_jitGuardCap = cap / 2;
     g_jitTab = (JitEnt*)p;
     g_jitMeth = (JitMeth*)(p + tab);
     g_jitPos = (unsigned short*)(p + tab + meth);
-    g_jitOrigW = g_jitPos + JIT_POS_N;
+    g_jitOrigW = g_jitPos + g_jitPosCap;
     g_jitLazyCell = (JitLazyCell*)(p + tab + meth + pos);
     g_jitGuard = (JitGuardSite*)(p + tab + meth + pos + cells);
     g_js = (JitScratch*)(p + tab + meth + pos + cells + guards);
     g_jitCode = p + data, g_jitCodeEnd = g_jitCode + g_jitCodeBytes, g_jitCodeUsed = 0;
     return true;
 }
-static_assert(JIT_POS_N <= (int)(JIT_TAB_N * 3 / 4), "the ip table stays under 3/4 full");
+static_assert(JIT_METH_MAX * JIT_POS_PER <= (int)(JIT_TAB_N * 3 / 4), "the ip table stays under 3/4 full");
+static int JitMaxMethods(int n) { return n < 512 ? 512 : n > JIT_METH_MAX ? JIT_METH_MAX : n; }  // [MonoJit] MaxMethods, 512-4096
+// T4096: MaxMethods / CodeKB as asked, else R1's 2048 methods / 4096 KB (logged); false = neither fits
+static bool JitAllocOrFallback(int cap) {
+    if (JitAlloc(cap)) return true;
+    const size_t want = JitDataBytes(cap) + g_jitCodeBytes;
+    if (g_jitCodeBytes > (4u << 20)) g_jitCodeBytes = 4u << 20;
+    if (!JitAlloc(JIT_METH_OLD)) return false;
+    Log("jit: no address space for MaxMethods=%d with the code region (%lu KB): fell back to %d methods and %lu KB (%lu KB)", cap,
+        (unsigned long)(want >> 10), JIT_METH_OLD, (unsigned long)(g_jitCodeBytes >> 10), (unsigned long)((JitDataBytes(JIT_METH_OLD) + g_jitCodeBytes) >> 10));
+    return true;
+}
 // verify only: GC_malloc_atomic -> GC_malloc (docs/57 §1, the host's JitAtomic), so a new pointer-free block's slack is the
 // same in both passes. Not with [MonoThread] GcLock: its detour wants these bytes (the compare stops at the array's last element either way).
 static void JitAtomic(const wchar_t* ini) {
@@ -2545,7 +2567,7 @@ static void JitCaptureOn(const wchar_t* ini) {
     Log("OK   mono jit capture (docs/537 §17, §19): sampled at JitEnter%s%s", g_jitLazy ? ", lazy bodies" : "", g_jitInline ? ", inlined sites" : "");
 }
 
-// ts3native.ini [MonoJit] Enabled=1, Mode=1 compiled | 2 verify, VerifyEvery=<n>, CodeKB=<KB> the code region (R1, default 4096), Groups=<mask>, List=<names>, Direct=1 lazy frames,
+// ts3native.ini [MonoJit] Enabled=1, Mode=1 compiled | 2 verify, VerifyEvery=<n>, CodeKB=<KB> the code region (R1; default 8192 since T4096), MaxMethods=<n> the method table (T4096, 512-4096, default 4096), Groups=<mask>, List=<names>, Direct=1 lazy frames,
 // DirectLeaf=1 leaves only, Trap=1 the reader trap (TrapEvery=<n>), Inline=1|2 tiny callees at compiled call sites, Wide=1 the S5 templates and methods with clauses, Capture=1 argument samples to CaptureFile=<path> (docs/537 §17; CaptureFirst, CaptureReservoir, CaptureDepth, CaptureObjs, CaptureBytes, CaptureObjMax, CaptureBudgetUs, CaptureMaxMb). true = installed (keep the log). After every other code
 // patch, before [AutShadow] (docs/527 §4.1), and only on the Steam 1.67 exe.
 static bool ApplyMonoJit(const wchar_t* ini) {
@@ -2569,9 +2591,11 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     if ((g_jitVtOps = GetPrivateProfileIntW(L"MonoJit", L"VtOps", 0, ini) != 0)) g_jitGroups |= 1024;  // docs/537 §20 B1
     const int templates = JitTemplates((unsigned)g_jitGroups);
     if (!templates) { Log("SKIP mono jit: no template matches EA's opcode names"); return false; }
-    g_jitCodeBytes = JitCodeBytes(GetPrivateProfileIntW(L"MonoJit", L"CodeKB", 4096, ini));  // R1, docs/537 §20.0
-    C.jitRegionKB = (LONG)(g_jitCodeBytes >> 10);
-    if (!JitAlloc()) { Log("SKIP mono jit: no address space for the region (%ld KB)", C.jitRegionKB); return false; }
+    // R1, docs/537 §20.0; T4096 (§25): 8192 KB default, 4096 KB held only ~2100 Mode=1 bodies (boundcall-ab 11-13: 3974 KB at 2048)
+    g_jitCodeBytes = JitCodeBytes(GetPrivateProfileIntW(L"MonoJit", L"CodeKB", 8192, ini));
+    const int capWant = JitMaxMethods(GetPrivateProfileIntW(L"MonoJit", L"MaxMethods", JIT_METH_MAX, ini));
+    if (!JitAllocOrFallback(capWant)) { Log("SKIP mono jit: no address space for the region (%lu KB)", (unsigned long)(g_jitCodeBytes >> 10)); return false; }
+    C.jitRegionKB = (LONG)(g_jitCodeBytes >> 10), C.jitMethCap = g_jitMethCap;
     if (mode == 2) g_jitV = (JitV*)VirtualAlloc(NULL, sizeof(JitV) * JIT_VD, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (mode == 2 && !g_jitV) { Log("SKIP mono jit: no memory for the verifier"); return false; }
     InitializeCriticalSection(&g_jitCs);
@@ -2612,6 +2636,6 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     C.jitSwitch = 1;
     C.jitOn = mode;
     g_ilpPost = JitPostPass;
-    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %lu KB (CodeKB), Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d, Count=%d, FastCopy=%d, Ldsflda=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, (unsigned long)(g_jitCodeBytes >> 10), C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0, g_jcn ? 1 : 0, g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0);
+    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %lu KB (CodeKB), %d methods (MaxMethods), Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d, Count=%d, FastCopy=%d, Ldsflda=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, (unsigned long)(g_jitCodeBytes >> 10), g_jitMethCap, C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0, g_jcn ? 1 : 0, g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0);
     return true;
 }

@@ -361,7 +361,12 @@ static void Fix(u8* rel, const u8* target) { *(int*)rel = (int)(target - (rel + 
 
 // ---- compiled method table: ip -> native (open addressing, 16-byte entries) ----
 struct JitEnt { DWORD ip; u8* native; DWORD orig; u8* rm; };
-static const DWORD JIT_TAB_N = 1 << 16;
+// T4096 (docs/537 §26): mirrors the game's [MonoJit] MaxMethods (MONOHOST_JITMAXMETHODS, 512-4096, default 4096) and its 2^17
+// ip table; MONOHOST_JITFILL=<n> takes n rows (24 positions each, at addresses no mint word has) before anything compiles,
+// so the corpus's methods land past row n in a crowded ip table.
+static const DWORD JIT_TAB_N = 1 << 17;
+static int g_jitMethCap = 4096, g_jitFillN;
+static volatile LONG g_jitTableFull;  // compiles refused with "method table full"
 static JitEnt* g_jitTab;  // JIT_TAB_N entries + a 4096-entry overflow tail (no wrap in the probe loop)
 static int g_jitEntN;
 static u8* g_jitCode;     // native code pool (PAGE_EXECUTE_READWRITE in the host; the game would flip RW -> RX)
@@ -397,6 +402,30 @@ static JitEnt* JitAdd(DWORD ip) {
     g_jitTab[i].ip = ip;
     g_jitEntN++;
     return &g_jitTab[i];
+}
+// T4096: n rows of 21 positions each (R1's measured ratio) on a buffer no mint word lives in: their ip entries crowd the table
+// and the next compile gets row n, as in a game past 2048 methods; JitEnter never meets these ips
+static void JitFill(int n) {
+    // a position every 3rd word of a 64-word body (spacing inferred, not measured): back-to-back positions build one long
+    // probe cluster that no game table has (the first try did, and its jitbench cases ran far slower than without the fill)
+    const int per = 21, stride = 3, words = 64;
+    n = n < 0 ? 0 : n > g_jitMethCap ? g_jitMethCap : n;
+    unsigned short* buf = (unsigned short*)VirtualAlloc(NULL, (size_t)n * words * 2 + 2, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    for (int m = 0; buf && m < n; m++) {
+        JitMeth& M = g_jitMeth[g_jitMethN];
+        memset(&M, 0, sizeof(M));
+        M.code = buf + m * words, M.words = words, M.pos0 = g_jitPosN;
+        strcpy_s(M.name, "(fill)");
+        for (int k = 0; k < per * stride; k += stride) {
+            JitEnt* en = JitAdd((DWORD)(uintptr_t)(M.code + k));
+            if (!en) { Log("jit: fill stopped at row %d: ip table full\n", m); return; }
+            en->native = NULL, en->orig = 0, en->rm = NULL;
+            g_jitPos[g_jitPosN] = (unsigned short)k, g_jitOrigW[g_jitPosN++] = 0;
+        }
+        M.posN = g_jitPosN;
+        g_jitMethN++, g_jitFillN++;
+    }
+    Log("jit: fill: %d rows, %d ip entries before the first compile\n", g_jitFillN, g_jitEntN);
 }
 
 static void JitVerifyEnterStub();
@@ -1092,7 +1121,8 @@ static void JitPreTransform(u8* rm, void* ctx) {
 static unsigned short JitWord(unsigned short orig) { return orig == 0x9C ? orig : (unsigned short)JIT_OP; }
 // compile one method: returns false (and leaves the code alone) if anything does not fit
 static void JitCompiled(u8* rm) {
-    if (!g_jitTab || g_jitMethN >= 4096) return;
+    if (!g_jitTab) return;
+    if (g_jitMethN >= g_jitMethCap) { if (!g_jitTableFull++) Log("jit: method table full (%d)\n", g_jitMethCap); return; }
     g_jitSiteRm = rm;
     unsigned short* code = *(unsigned short**)rm;
     int words = *(unsigned short*)(rm + 0x3A);
@@ -1621,7 +1651,7 @@ static __declspec(naked) void JitEnter() {
     __asm {
         mov eax, edi
         shr eax, 1
-        and eax, 0xFFFF            // JIT_TAB_N - 1
+        and eax, 0x1FFFF           // JIT_TAB_N - 1
         shl eax, 4
         add eax, g_jitTab
     probe:
@@ -2192,6 +2222,7 @@ static void JitStats() {
     Log("jit: %d methods compiled (%d instantiations incl. generics), %d native ops, %d exits, code %d bytes (%.1f KB, pool use %.1f KB), "
         "table %d entries (%u KB), shadow %d words\n", g_jitMethN, g_jitMethN, nat, ex, bytes, bytes / 1024.0, g_jitCodeUsed / 1024.0,
         g_jitEntN, (unsigned)(sizeof(JitEnt) * (JIT_TAB_N + 4096) / 1024), g_jitPosN);
+    Log("jit: method table %d of %d (MONOHOST_JITMAXMETHODS), %d fill rows, %ld refused \"method table full\"\n", g_jitMethN, g_jitMethCap, g_jitFillN, g_jitTableFull);
     Log("jit: satb barrier: %ld compiled heap stores logged in spans, %ld worker entries sent back to the interpreter\n", g_jitSatbStores, g_jitSatbBails);
     Log("jit verify: free cells left out %ld\n", g_jvFreeCells);
     if (g_jitInline) Log("jit: inlined call sites %ld, sites refused by the inliner %ld, fast paths run %ld (count mode)\n", g_jitInlined, g_jitInlineNo, g_jitInlineHits);
@@ -2628,9 +2659,11 @@ static bool InstallJit() {
                 if (!strcmp(names[op], t.name)) { g_opInfo[op] = {t.kind, t.width, t.x}; break; }
         }
         g_jitTab = (JitEnt*)VirtualAlloc(NULL, sizeof(JitEnt) * (JIT_TAB_N + 4096), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-        g_jitCode = (u8*)VirtualAlloc(NULL, 4 << 20, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-        g_jitCodeEnd = g_jitCode + (4 << 20);
+        g_jitCode = (u8*)VirtualAlloc(NULL, 8 << 20, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);  // the game's CodeKB default (T4096)
+        g_jitCodeEnd = g_jitCode + (8 << 20);
+        if (GetEnvironmentVariableA("MONOHOST_JITMAXMETHODS", x, sizeof(x))) g_jitMethCap = atoi(x) < 512 ? 512 : atoi(x) > 4096 ? 4096 : atoi(x);
         g_jitPos = (unsigned short*)malloc(400000 * 2), g_jitOrigW = (unsigned short*)malloc(400000 * 2);
+        if (GetEnvironmentVariableA("MONOHOST_JITFILL", x, sizeof(x))) JitFill(atoi(x));
         g_jitPatched = true;
         g_jitExitAll = GetEnvironmentVariableA("MONOHOST_JITEXITALL", x, sizeof(x)) && x[0] == '1';
         g_jitCountOn = GetEnvironmentVariableA("MONOHOST_JITCOUNT", x, sizeof(x)) && x[0] == '1';

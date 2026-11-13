@@ -801,7 +801,7 @@ static void TestMonoJitCount() {
     g_jitMode = 1, g_jitVerifyOn = 0, g_jitLazy = true, g_jitLeafOnly = true, g_jitCallExit = false, g_jitNewVt = false;
     g_jitForceJit = &g_jtForceByte, g_jitProxyClassP = (const void* const*)&g_jtProxy;
     g_jtLen[0xEA] = 2, g_jtLen[0xF4] = 2;
-    memset(g_jitLazyCell, 0, sizeof(JitLazyCell) * JIT_CELL_N);  // earlier tests reset the count, not the cells: a reused cell keeps an old entry
+    memset(g_jitLazyCell, 0, sizeof(JitLazyCell) * g_jitCellCap);  // earlier tests reset the count, not the cells: a reused cell keeps an old entry
     // Count=0 vs 1: the same method, more bytes with the counters
     static unsigned short z0[] = {JT_LDC2, JT_MYSTERY, JT_RET}, z1[] = {JT_LDC2, JT_MYSTERY, JT_RET};
     static JtMeth mZ0, mZ1;
@@ -988,7 +988,23 @@ static void TestMonoJit() {
     memset(g_opInfo, 0, sizeof(g_opInfo));
     assert(JitTemplates(511) == 29);  // Groups bit 256: the nine C5 rows above and two float compares
     assert(g_opInfo[JT_RET].kind == K_RET && g_opInfo[JT_MYSTERY].kind == K_EXIT);
-    assert(JitAlloc());
+    {  // T4096 (docs/537 §26): MaxMethods clamp, the fallback to 2048 / 4096 KB when the asked region does not fit, and the counters' place
+        static_assert(offsetof(Ts3nCounters, jitTableFull) == 0x62CC && offsetof(Ts3nCounters, jitMethCap) == 0x62D0 && sizeof(Ts3nCounters) == 6325 * 4,
+                      "counters v196 layout after the v189-v195 / v918 gap (docs/registry.md)");
+        assert(JitMaxMethods(0) == 512 && JitMaxMethods(3000) == 3000 && JitMaxMethods(1 << 20) == JIT_METH_MAX);
+        const size_t code0 = g_jitCodeBytes;
+        g_jitCodeBytes = JitCodeBytes(8192), g_jitAllocFail = 1;
+        assert(JitAllocOrFallback(JIT_METH_MAX) && g_jitMethCap == JIT_METH_OLD && g_jitPosCap == 49152 && g_jitCellCap == 2048 && g_jitGuardCap == 1024);
+        assert(g_jitCodeBytes == (4u << 20) && g_jitCodeEnd - g_jitCode == (ptrdiff_t)(4u << 20) && g_jitOrigW == g_jitPos + 49152);
+        VirtualFree(g_jitTab, 0, MEM_RELEASE);
+        g_jitAllocFail = 2;
+        assert(!JitAllocOrFallback(JIT_METH_MAX) && g_jitAllocFail == 0);
+        printf("monojit: T4096 address space: R1 %u KB (2048 methods, ip table 2^16, 4096 KB code), now %u KB (%d methods, 8192 KB code), fallback %u KB\n",
+               (unsigned)((((sizeof(JitEnt) * (65536 + 4096) + sizeof(JitMeth) * 2048 + 4 * 49152 + sizeof(JitLazyCell) * 2048 + sizeof(JitGuardSite) * 1024 + sizeof(JitScratch) + 0xFFF) & ~(size_t)0xFFF) + (4u << 20)) >> 10),
+               (unsigned)((JitDataBytes(JIT_METH_MAX) + (8u << 20)) >> 10), JIT_METH_MAX, (unsigned)((JitDataBytes(JIT_METH_OLD) + (4u << 20)) >> 10));
+        g_jitCodeBytes = code0;
+    }
+    assert(JitAlloc() && g_jitMethCap == JIT_METH_MAX && g_jitPosCap == JIT_METH_MAX * JIT_POS_PER && g_jitGuardCap == JIT_METH_MAX / 2);
     InitializeCriticalSection(&g_jitCs);
     g_jitPatched = true, g_jitMode = 1, g_jitSimTid = GetCurrentThreadId(), C.jitSwitch = 1;
 
@@ -1294,6 +1310,16 @@ static void TestMonoJit() {
         assert(C.jitRefused == refused && g_jitMethN == compiled + 2 && pF[0] == JIT_OP);
         assert(JitCodeBytes(0) == 1024u << 10 && JitCodeBytes(4096) == 4096u << 10 && JitCodeBytes(1 << 20) == 16384u << 10);
         JitRefSummary("selftest");
+        // T4096: a full method table refuses with its own reason and counts jitTableFull; nothing is patched
+        const int methN0 = g_jitMethN;
+        const LONG tf0 = C.jitTableFull, tfR0 = nOf("method table full");
+        static unsigned short pT[] = {JT_LDC2, JT_RET};
+        static JtMeth mT4;
+        JtInit(mT4, pT, 2);
+        g_jitMethN = g_jitMethCap;
+        JitPostPass(mT4.rm, &domain);
+        assert(C.jitTableFull == tf0 + 1 && nOf("method table full") == tfR0 + 1 && C.jitRefused == ++refused && pT[0] == JT_LDC2);
+        g_jitMethN = methN0;
     }
     g_jitUserN = 1, g_jitUser[0] = "Other.Thing";  // List= narrows
     assert(!JitListed("Ns.Cls.Meth") && JitListed("Ns.Other.Thing") == false);
