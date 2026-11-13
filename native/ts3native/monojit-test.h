@@ -1412,9 +1412,9 @@ static void TestMonoJit() {
         VirtualFree(g_jitTab, 0, MEM_RELEASE);
         g_jitAllocFail = 2;
         assert(!JitAllocOrFallback(JIT_METH_MAX) && g_jitAllocFail == 0);
-        printf("monojit: T4096 address space: R1 %u KB (2048 methods, ip table 2^16, 4096 KB code), now %u KB (%d methods, 8192 KB code), fallback %u KB\n",
+        printf("monojit: T4096 address space: R1 %u KB (2048 methods, ip table 2^16, 4096 KB code), now %u KB (%d methods, ip table 2^18, 16384 KB code), fallback %u KB\n",
                (unsigned)((((sizeof(JitEnt) * (65536 + 4096) + sizeof(JitMeth) * 2048 + 4 * 49152 + sizeof(JitLazyCell) * 2048 + sizeof(JitGuardSite) * 1024 + sizeof(JitScratch) + 0xFFF) & ~(size_t)0xFFF) + (4u << 20)) >> 10),
-               (unsigned)((JitDataBytes(JIT_METH_MAX) + (8u << 20)) >> 10), JIT_METH_MAX, (unsigned)((JitDataBytes(JIT_METH_OLD) + (4u << 20)) >> 10));
+               (unsigned)((JitDataBytes(JIT_METH_MAX) + (16u << 20)) >> 10), JIT_METH_MAX, (unsigned)((JitDataBytes(JIT_METH_OLD) + (4u << 20)) >> 10));
         g_jitCodeBytes = code0;
     }
     assert(JitAlloc() && g_jitMethCap == JIT_METH_MAX && g_jitPosCap == JIT_METH_MAX * JIT_POS_PER && g_jitGuardCap == JIT_METH_MAX / 2);
