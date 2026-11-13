@@ -923,6 +923,61 @@ namespace MonoHostTest
             return s;
         }
     }
+    public class JitKRTObj { public int V; public JitKRTObj(int v) { V = v * 3; } public virtual int Get() { return V; } public int Plain(int k) { return V + k; } }
+    public class JitKRTSub : JitKRTObj { public JitKRTSub(int v) : base(v) { V++; } public override int Get() { return V * 2; } }
+    public static class JitKRT
+    {
+        static int I(int a) { return a * 7 - 3; }
+        static long L(int a) { return ((long)a << 33) + a; }
+        static double D(int a) { return a * 0.25 - 1.5; }
+        static float F(int a) { return a * 0.5f + 0.125f; }
+        static bool B(int a) { return (a & 1) != 0; }
+        static object O(int a) { return (a % 3) == 0 ? null : (object)("s" + a); }
+        static string S(int a) { return a < 0 ? null : "x"; }
+        static void V(int[] k, int a) { k[0] = k[0] * 31 + a; }  // no static: verify runs the call twice
+        static JitTPt P(int a) { return new JitTPt(a, a + 1, a + 2); }
+        static int Deep(int n) { return n <= 0 ? 1 : Deep(n - 1) + n; }
+        static int C1(int a) { return C2(a) + 1; }
+        static int C2(int a) { return C3(a) * 2; }
+        static int C3(int a) { return a - 5; }
+        static int Thr(int a) { return 100 / a; }
+        static int Thr2(int a) { return Thr(a) + 1; }
+        static int Thr3(int a) { return Thr2(a - 1) * 3; }
+        public static int Shapes(int n)
+        {
+            int s = 0; int[] k = new int[1];
+            for (int i = -2; i < n; i++)
+            {
+                s = s * 31 + I(i);
+                long l = L(i); s = s * 31 + (int)l + (int)(l >> 32);
+                s = s * 31 + (int)(D(i) * 8.0) + (int)(F(i) * 16f);
+                s = s * 31 + (B(i) ? 1 : 2);
+                object o = O(i); s = s * 31 + (o == null ? 5 : ((string)o).Length);
+                s = s * 31 + (S(i) == null ? 7 : 9);
+                V(k, i); s = s * 31 + k[0];
+                JitTPt p = P(i); s = s * 31 + p.Sum();
+            }
+            return s;
+        }
+        public static int Objects(int n)
+        {
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                JitKRTObj a = (i & 1) != 0 ? new JitKRTSub(i) : new JitKRTObj(i);
+                s = s * 31 + a.Get() + a.Plain(i);
+            }
+            return s;
+        }
+        public static int Chains(int n) { int s = 0; for (int i = 0; i < n; i++) s = s * 31 + C1(i) + Deep(i % 40); return s; }
+        public static int Throws(int a) { return Thr3(a); }
+        public static int Caught(int n)
+        {
+            int s = 0;
+            for (int i = -2; i < n; i++) { try { s = s * 31 + Thr3(i); } catch (DivideByZeroException) { s = s * 31 + 77; } }
+            return s;
+        }
+    }
     public struct JitKey : IEquatable<JitKey>
     {
         public int K;
@@ -937,7 +992,7 @@ namespace MonoHostTest
 
     public static class JitCorpus
     {
-        public const int Count = 239;
+        public const int Count = 243;
         static readonly int[] I4 = { 0, 1, -1, 2, -2, 3, 7, -7, 16, 31, 32, 33, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x3FFFFFFF, 0x40000000, int.MaxValue, int.MinValue, int.MinValue + 1, int.MaxValue - 1 };
         static readonly long[] I8 = { 0L, 1L, -1L, 2L, -2L, 7L, 0x7FFFFFFFL, 0x80000000L, -0x80000000L, 0xFFFFFFFFL, 0x100000000L, long.MaxValue, long.MinValue, long.MinValue + 1, -3037000500L, 3037000500L };
         static readonly int[] SH = { 0, 1, 7, 15, 16, 31, 32, 33, 63, 64, 65, -1, int.MinValue };
@@ -2599,6 +2654,26 @@ namespace MonoHostTest
                 case 238: // JitKLS.Own (LDSFLDA statics of the compiled class, no static ctor)
                 {
             try { h = M(h, JitKLS.Own(20)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 239: // JitKRT.Shapes (RetTeardown: ret of int, long, double, float, bool, object / null, string, ret.void, ret.vt of a struct)
+                {
+            try { h = M(h, JitKRT.Shapes(30)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 240: // JitKRT.Objects (RetTeardown: ctors (newobj return: EA), virtual and instance returns, a ctor chained to its base)
+                {
+            try { h = M(h, JitKRT.Objects(20)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 241: // JitKRT.Chains (RetTeardown: returns into compiled callers three deep, recursion 40 deep)
+                {
+            try { h = M(h, JitKRT.Chains(45)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 242: // JitKRT.Throws / Caught (RetTeardown: divide by zero three compiled frames down, unwound with no handler, caught outside and in a compiled caller)
+                {
+            try { h = M(h, JitKRT.Throws(1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKRT.Throws(3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKRT.Caught(6)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
             }

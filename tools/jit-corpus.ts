@@ -1288,7 +1288,75 @@ const C3_CASES: Case[] = [
   { name: 'JitKLS.Own (LDSFLDA statics of the compiled class, no static ctor)', body: T('JitKLS.Own(20)') },
 ];
 const C3_LIST = ['JitKC3.*', 'JitKLS.*'];
-export const cases = (): Case[] => [...kernelCases(), ...STMT_CASES, ...bclCases(), ...CLAUSE_CASES, ...LAZY_CASES, ...ACCESSOR_CASES, ...EXIT_CASES, ...VTOPS_CASES, ...NEWVT_CASES, ...C3_CASES];
+// ---- docs/537 §26 RetTeardown (MONOHOST_JITRETTD=1): every return shape a compiled body's ret / ret.void takes: int, long,
+// double, float, bool, object, null, string, void, a struct (ret.vt: unchanged, the exit), an instance and a virtual method,
+// a ctor (newobj return: the block bails to EA), compiled callers three deep (the caller's next word is a compiled one), deep
+// recursion, and exceptions thrown two and three compiled frames down with no handler in between (the frames unwind, no ret)
+const KRT = `
+    public class JitKRTObj { public int V; public JitKRTObj(int v) { V = v * 3; } public virtual int Get() { return V; } public int Plain(int k) { return V + k; } }
+    public class JitKRTSub : JitKRTObj { public JitKRTSub(int v) : base(v) { V++; } public override int Get() { return V * 2; } }
+    public static class JitKRT
+    {
+        static int I(int a) { return a * 7 - 3; }
+        static long L(int a) { return ((long)a << 33) + a; }
+        static double D(int a) { return a * 0.25 - 1.5; }
+        static float F(int a) { return a * 0.5f + 0.125f; }
+        static bool B(int a) { return (a & 1) != 0; }
+        static object O(int a) { return (a % 3) == 0 ? null : (object)("s" + a); }
+        static string S(int a) { return a < 0 ? null : "x"; }
+        static void V(int[] k, int a) { k[0] = k[0] * 31 + a; }  // no static: verify runs the call twice
+        static JitTPt P(int a) { return new JitTPt(a, a + 1, a + 2); }
+        static int Deep(int n) { return n <= 0 ? 1 : Deep(n - 1) + n; }
+        static int C1(int a) { return C2(a) + 1; }
+        static int C2(int a) { return C3(a) * 2; }
+        static int C3(int a) { return a - 5; }
+        static int Thr(int a) { return 100 / a; }
+        static int Thr2(int a) { return Thr(a) + 1; }
+        static int Thr3(int a) { return Thr2(a - 1) * 3; }
+        public static int Shapes(int n)
+        {
+            int s = 0; int[] k = new int[1];
+            for (int i = -2; i < n; i++)
+            {
+                s = s * 31 + I(i);
+                long l = L(i); s = s * 31 + (int)l + (int)(l >> 32);
+                s = s * 31 + (int)(D(i) * 8.0) + (int)(F(i) * 16f);
+                s = s * 31 + (B(i) ? 1 : 2);
+                object o = O(i); s = s * 31 + (o == null ? 5 : ((string)o).Length);
+                s = s * 31 + (S(i) == null ? 7 : 9);
+                V(k, i); s = s * 31 + k[0];
+                JitTPt p = P(i); s = s * 31 + p.Sum();
+            }
+            return s;
+        }
+        public static int Objects(int n)
+        {
+            int s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                JitKRTObj a = (i & 1) != 0 ? new JitKRTSub(i) : new JitKRTObj(i);
+                s = s * 31 + a.Get() + a.Plain(i);
+            }
+            return s;
+        }
+        public static int Chains(int n) { int s = 0; for (int i = 0; i < n; i++) s = s * 31 + C1(i) + Deep(i % 40); return s; }
+        public static int Throws(int a) { return Thr3(a); }
+        public static int Caught(int n)
+        {
+            int s = 0;
+            for (int i = -2; i < n; i++) { try { s = s * 31 + Thr3(i); } catch (DivideByZeroException) { s = s * 31 + 77; } }
+            return s;
+        }
+    }
+`;
+const RT_CASES: Case[] = [
+  { name: 'JitKRT.Shapes (RetTeardown: ret of int, long, double, float, bool, object / null, string, ret.void, ret.vt of a struct)', body: T('JitKRT.Shapes(30)') },
+  { name: 'JitKRT.Objects (RetTeardown: ctors (newobj return: EA), virtual and instance returns, a ctor chained to its base)', body: T('JitKRT.Objects(20)') },
+  { name: 'JitKRT.Chains (RetTeardown: returns into compiled callers three deep, recursion 40 deep)', body: T('JitKRT.Chains(45)') },
+  { name: 'JitKRT.Throws / Caught (RetTeardown: divide by zero three compiled frames down, unwound with no handler, caught outside and in a compiled caller)', body: `${T('JitKRT.Throws(1)')} ${T('JitKRT.Throws(3)')} ${T('JitKRT.Caught(6)')}` },
+];
+const RT_LIST = ['JitKRT.*', 'JitKRTObj.*', 'JitKRTSub.*', 'JitKRTObj..ctor', 'JitKRTSub..ctor'];
+export const cases = (): Case[] => [...kernelCases(), ...STMT_CASES, ...bclCases(), ...CLAUSE_CASES, ...LAZY_CASES, ...ACCESSOR_CASES, ...EXIT_CASES, ...VTOPS_CASES, ...NEWVT_CASES, ...C3_CASES, ...RT_CASES];
 
 // ---- C# ----
 export function generate(): string {
@@ -1316,6 +1384,7 @@ ${KA.replace(/^\n|\n$/g, '')}
 ${KB1.replace(/^\n|\n$/g, '')}
 ${KB2.replace(/^\n|\n$/g, '')}
 ${KC3.replace(/^\n|\n$/g, '')}
+${KRT.replace(/^\n|\n$/g, '')}
     public struct JitKey : IEquatable<JitKey>
     {
         public int K;
@@ -1462,7 +1531,7 @@ ${cs.map((k, i) => `                case ${i}: // ${k.name}
 export function jitList(src: string): string {
   const m = /kJitList\[\] = \{([\s\S]*?)\};/.exec(src);
   if (!m) throw new Error('kJitList not found in monohost-jit.cpp');
-  return [...m[1].replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]+)"/g)].map(x => x[1]).concat('JitK.*', 'JitKO.*', 'JitKL.*', 'JitKLPt.*', 'JitKV.*', 'JitKV2.*', 'JitKV3.*', 'JitKX.*', 'JitKT.*', 'JitKTF.*', 'JitKCV.*', 'JitKI.*', 'JitKIN.*', 'JitIN.*', 'JitINS.*', 'JitIND.*', 'JitC5A.*', 'JitRKey.*', 'JitRKey2.*', 'JitTPt.*', 'JitTBig.*', ...ACCESSORS.map(a => a[3]), ...KA_LIST, ...VTOPS_LIST, ...C2_LIST, ...NEWVT_LIST, ...C3_LIST).join(',');
+  return [...m[1].replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]+)"/g)].map(x => x[1]).concat('JitK.*', 'JitKO.*', 'JitKL.*', 'JitKLPt.*', 'JitKV.*', 'JitKV2.*', 'JitKV3.*', 'JitKX.*', 'JitKT.*', 'JitKTF.*', 'JitKCV.*', 'JitKI.*', 'JitKIN.*', 'JitIN.*', 'JitINS.*', 'JitIND.*', 'JitC5A.*', 'JitRKey.*', 'JitRKey2.*', 'JitTPt.*', 'JitTBig.*', ...ACCESSORS.map(a => a[3]), ...KA_LIST, ...VTOPS_LIST, ...C2_LIST, ...NEWVT_LIST, ...C3_LIST, ...RT_LIST).join(',');
 }
 
 // ---- report ----
@@ -1530,7 +1599,7 @@ function selfCheck() {
   try { disk = readFileSync(OUT, 'utf8'); } catch { /* missing = stale */ }
   ok(disk.replace(/\r\n/g, '\n') === g.replace(/\r\n/g, '\n'), 'native/monohost/JitCorpus.cs is up to date (node tools/jit-corpus.ts --write)');
   const src = 'static const char* const kJitList[] = {\n    // c\n    "A.B", "C`2.D",\n    "E.F",\n};';
-  ok(jitList(src) === 'A.B,C`2.D,E.F,JitK.*,JitKO.*,JitKL.*,JitKLPt.*,JitKV.*,JitKV2.*,JitKV3.*,JitKX.*,JitKT.*,JitKTF.*,JitKCV.*,JitKI.*,JitKIN.*,JitIN.*,JitINS.*,JitIND.*,JitC5A.*,JitRKey.*,JitRKey2.*,JitTPt.*,JitTBig.*,' + ACCESSORS.map(a => a[3]).join(',') + ',' + [...KA_LIST, ...VTOPS_LIST, ...C2_LIST, ...NEWVT_LIST, ...C3_LIST].join(','), 'kJitList parse');
+  ok(jitList(src) === 'A.B,C`2.D,E.F,JitK.*,JitKO.*,JitKL.*,JitKLPt.*,JitKV.*,JitKV2.*,JitKV3.*,JitKX.*,JitKT.*,JitKTF.*,JitKCV.*,JitKI.*,JitKIN.*,JitIN.*,JitINS.*,JitIND.*,JitC5A.*,JitRKey.*,JitRKey2.*,JitTPt.*,JitTBig.*,' + ACCESSORS.map(a => a[3]).join(',') + ',' + [...KA_LIST, ...VTOPS_LIST, ...C2_LIST, ...NEWVT_LIST, ...C3_LIST, ...RT_LIST].join(','), 'kJitList parse');
   const live = jitList(readFileSync(resolve(ROOT, 'native/monohost/monohost-jit.cpp'), 'utf8'));
   ok(live.split(',').length <= 256 && live.length < 8192, 'compile list fits monohost (g_jitNames[256], g_jitListBuf[8192])');
   ok(new Set(ACCESSORS.map(a => a[1])).size === ACCESSORS.length && ACCESSORS.every(a => /^\w+Case$/.test(a[1]) && a[2] > 0), 'accessor table');
