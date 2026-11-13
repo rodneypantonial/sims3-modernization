@@ -63,7 +63,7 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitMethCap>=4096,jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1",
+      "nativeRequire": "@jitMethCap>=4096,@jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1",
       "stopQueueOnFail": true,
       "regexCases": {
         "OK   mono jit .*code region 8192 KB \\(CodeKB\\), 4096 methods \\(MaxMethods\\)": {
@@ -192,7 +192,7 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitMethCap>=4096,jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1",
+      "nativeRequire": "@jitMethCap>=4096,@jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1",
       "regexCases": {
         "OK   mono jit .*code region 8192 KB \\(CodeKB\\), 4096 methods \\(MaxMethods\\)": {
           "match": [
@@ -320,7 +320,7 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitMethCap>=4096,jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1",
+      "nativeRequire": "@jitMethCap>=4096,@jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1",
       "regexCases": {
         "OK   mono jit .*code region 8192 KB \\(CodeKB\\), 4096 methods \\(MaxMethods\\)": {
           "match": [
@@ -451,7 +451,7 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitMethCap>=4096,jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1,jitLazyCalls>=1000",
+      "nativeRequire": "@jitMethCap>=4096,@jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1,jitLazyCalls>=1000",
       "regexCases": {
         "OK   mono jit .*code region 8192 KB \\(CodeKB\\), 4096 methods \\(MaxMethods\\)": {
           "match": [
@@ -599,7 +599,7 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitMethCap>=4096,jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1,jitLazyCalls>=1000",
+      "nativeRequire": "@jitMethCap>=4096,@jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1,jitLazyCalls>=1000",
       "regexCases": {
         "OK   mono jit .*code region 8192 KB \\(CodeKB\\), 4096 methods \\(MaxMethods\\)": {
           "match": [
@@ -747,7 +747,7 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "jitMethCap>=4096,jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1,jitLazyCalls>=1000",
+      "nativeRequire": "@jitMethCap>=4096,@jitRegionKB>=8192,jitMismatch<=0,jitFaults<=0,jitOn>=1,jitLazyCalls>=1000",
       "regexCases": {
         "OK   mono jit .*code region 8192 KB \\(CodeKB\\), 4096 methods \\(MaxMethods\\)": {
           "match": [
