@@ -111,6 +111,7 @@ static void JitGatePublish(int n, const int* posW, const unsigned short* posOp, 
 // one body: index, words, clause count, IL size, name, then its IL in hex (the tools key a body by the SHA-256 of that IL, as the game does)
 static void JitGateBody(FILE* f, int m, LONG calls) {
     const u8* rm = g_jitMeth[m].rm;
+    if (!rm) return;  // a MONOHOST_JITFILL row (T4096)
     void* mm = *(void* const*)(rm + 8);
     const u8* hdr = mm ? ((const u8*(__cdecl*)(void*))(uintptr_t)0xE85390)(mm) : NULL;  // mono_method_get_header (docs/527 §4.2)
     const DWORD size = hdr ? *(const DWORD*)hdr : 0;

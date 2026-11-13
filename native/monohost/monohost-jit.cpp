@@ -372,7 +372,12 @@ static void Fix(u8* rel, const u8* target) { *(int*)rel = (int)(target - (rel + 
 
 // ---- compiled method table: ip -> native (open addressing, 16-byte entries) ----
 struct JitEnt { DWORD ip; u8* native; DWORD orig; u8* rm; };
-static const DWORD JIT_TAB_N = 1 << 16;
+// T4096 (docs/537 §26): mirrors the game's [MonoJit] MaxMethods (MONOHOST_JITMAXMETHODS, 512-4096, default 4096) and its 2^17
+// ip table; MONOHOST_JITFILL=<n> takes n rows (24 positions each, at addresses no mint word has) before anything compiles,
+// so the corpus's methods land past row n in a crowded ip table.
+static const DWORD JIT_TAB_N = 1 << 17;
+static int g_jitMethCap = 4096, g_jitFillN;
+static volatile LONG g_jitTableFull;  // compiles refused with "method table full"
 static JitEnt* g_jitTab;  // JIT_TAB_N entries + a 4096-entry overflow tail (no wrap in the probe loop)
 static int g_jitEntN;
 static u8* g_jitCode;     // native code pool (PAGE_EXECUTE_READWRITE in the host; the game would flip RW -> RX)
@@ -382,6 +387,14 @@ struct JitMeth { u8* rm; unsigned short* code; int words; int pos0, posN; char n
                  volatile LONG verified, mismatches, skipped, inner; };
 static JitMeth g_jitMeth[4096];
 static int g_jitMethN;
+static const DWORD JIT_METH_IX = 8192;  // rm -> row + 1 (open addressing, under half full at 4096 rows)
+static unsigned short g_jitMethIx[JIT_METH_IX];
+static DWORD JitMethSlot(const u8* rm) { return ((DWORD)(uintptr_t)rm * 2654435761u >> 19) & (JIT_METH_IX - 1); }
+static void JitMethIndex(int m) {
+    DWORD i = JitMethSlot(g_jitMeth[m].rm);
+    while (g_jitMethIx[i]) i = (i + 1) & (JIT_METH_IX - 1);
+    g_jitMethIx[i] = (unsigned short)(m + 1);
+}
 static unsigned short* g_jitPos;  // positions of all compiled methods (word pointers), [pos0, posN) per method
 static unsigned short* g_jitOrigW;
 static int g_jitPosN;
@@ -408,6 +421,30 @@ static JitEnt* JitAdd(DWORD ip) {
     g_jitTab[i].ip = ip;
     g_jitEntN++;
     return &g_jitTab[i];
+}
+// T4096: n rows of 21 positions each (R1's measured ratio) on a buffer no mint word lives in: their ip entries crowd the table
+// and the next compile gets row n, as in a game past 2048 methods; JitEnter never meets these ips
+static void JitFill(int n) {
+    // a position every 3rd word of a 64-word body (spacing inferred, not measured): back-to-back positions build one long
+    // probe cluster that no game table has (the first try did, and its jitbench cases ran far slower than without the fill)
+    const int per = 21, stride = 3, words = 64;
+    n = n < 0 ? 0 : n > g_jitMethCap ? g_jitMethCap : n;
+    unsigned short* buf = (unsigned short*)VirtualAlloc(NULL, (size_t)n * words * 2 + 2, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    for (int m = 0; buf && m < n; m++) {
+        JitMeth& M = g_jitMeth[g_jitMethN];
+        memset(&M, 0, sizeof(M));
+        M.code = buf + m * words, M.words = words, M.pos0 = g_jitPosN;
+        strcpy_s(M.name, "(fill)");
+        for (int k = 0; k < per * stride; k += stride) {
+            JitEnt* en = JitAdd((DWORD)(uintptr_t)(M.code + k));
+            if (!en) { Log("jit: fill stopped at row %d: ip table full\n", m); return; }
+            en->native = NULL, en->orig = 0, en->rm = NULL;
+            g_jitPos[g_jitPosN] = (unsigned short)k, g_jitOrigW[g_jitPosN++] = 0;
+        }
+        M.posN = g_jitPosN;
+        g_jitMethN++, g_jitFillN++;
+    }
+    Log("jit: fill: %d rows, %d ip entries before the first compile\n", g_jitFillN, g_jitEntN);
 }
 
 static void JitVerifyEnterStub();
@@ -447,8 +484,11 @@ struct JitLazyCell { const u8* rm; u8* entry; };  // callee -> its lazy body (NU
 static JitLazyCell g_jitLazyCell[8192];
 static int g_jitLazyCellN, g_jitLazyBodies, g_jitLazySites;
 static volatile LONG g_jitLazyCalls, g_jitLazyMats;
+static LONGLONG g_jitCellSearches, g_jitCellScanned;  // searches and rows walked (JitStats); MONOHOST_JITCELLBENCH times the scan
 static JitLazyCell* JitLazyCellFor(const u8* rm) {
-    for (int i = 0; i < g_jitLazyCellN; i++) if (g_jitLazyCell[i].rm == rm) return &g_jitLazyCell[i];
+    g_jitCellSearches++;
+    for (int i = 0; i < g_jitLazyCellN; i++) if (g_jitLazyCell[i].rm == rm) { g_jitCellScanned += i + 1; return &g_jitLazyCell[i]; }
+    g_jitCellScanned += g_jitLazyCellN;
     if (g_jitLazyCellN >= 8192) return NULL;
     g_jitLazyCell[g_jitLazyCellN].rm = rm;
     return &g_jitLazyCell[g_jitLazyCellN++];
@@ -1161,7 +1201,8 @@ static void JitPreTransform(u8* rm, void* ctx) {
 static unsigned short JitWord(unsigned short orig) { return orig == 0x9C ? orig : (unsigned short)JIT_OP; }
 // compile one method: returns false (and leaves the code alone) if anything does not fit
 static void JitCompiled(u8* rm) {
-    if (!g_jitTab || g_jitMethN >= 4096) return;
+    if (!g_jitTab) return;
+    if (g_jitMethN >= g_jitMethCap) { if (!g_jitTableFull++) Log("jit: method table full (%d)\n", g_jitMethCap); return; }
     g_jitSiteRm = rm;
     unsigned short* code = *(unsigned short**)rm;
     int words = *(unsigned short*)(rm + 0x3A);
@@ -1659,7 +1700,7 @@ static void JitCompiled(u8* rm) {
     }
     M.posN = g_jitPosN;
     JitGatePublish(n, posW, posOp, wordToPos, code, label, benchStub, words);
-    g_jitMethN++;
+    JitMethIndex(g_jitMethN++);
     g_jitCodeUsed += M.bytes + 1;
     g_jitCodeUsed = (g_jitCodeUsed + 15) & ~(size_t)15;
     if (g_jitPatched) for (int k = M.pos0; k < M.posN; k++) code[g_jitPos[k]] = JitWord(g_jitOrigW[k]);
@@ -1705,7 +1746,7 @@ static __declspec(naked) void JitEnter() {
     __asm {
         mov eax, edi
         shr eax, 1
-        and eax, 0xFFFF            // JIT_TAB_N - 1
+        and eax, 0x1FFFF           // JIT_TAB_N - 1
         shl eax, 4
         add eax, g_jitTab
     probe:
@@ -2000,8 +2041,9 @@ static void* JitOrig(JitRegs* r, DWORD ip, DWORD op) {
     *(DWORD*)(uintptr_t)(r->ebp - 4) = ip;
     return (void*)(uintptr_t)((const DWORD*)(uintptr_t)MINT_TABLE)[op];  // the live entry, as EmitExit
 }
-static JitMeth* JitMethOf(const u8* rm) {
-    for (int i = 0; i < g_jitMethN; i++) if (g_jitMeth[i].rm == rm) return &g_jitMeth[i];
+static JitMeth* JitMethOf(const u8* rm) {  // T4096: through g_jitMethIx (verify mode calls this per call; a scan of 4096 rows was too slow)
+    for (DWORD i = JitMethSlot(rm); g_jitMethIx[i]; i = (i + 1) & (JIT_METH_IX - 1))
+        if (g_jitMeth[g_jitMethIx[i] - 1].rm == rm) return &g_jitMeth[g_jitMethIx[i] - 1];
     return NULL;
 }
 
@@ -2287,6 +2329,19 @@ static void JitStats() {
     Log("jit: %d methods compiled (%d instantiations incl. generics), %d native ops, %d exits, code %d bytes (%.1f KB, pool use %.1f KB), "
         "table %d entries (%u KB), shadow %d words\n", g_jitMethN, g_jitMethN, nat, ex, bytes, bytes / 1024.0, g_jitCodeUsed / 1024.0,
         g_jitEntN, (unsigned)(sizeof(JitEnt) * (JIT_TAB_N + 4096) / 1024), g_jitPosN);
+    Log("jit: lazy cells %d, %lld searches, %.1f rows walked a search\n", g_jitLazyCellN, g_jitCellSearches, g_jitCellSearches ? (double)g_jitCellScanned / g_jitCellSearches : 0.0);
+    { char cbv[16]; if (GetEnvironmentVariableA("MONOHOST_JITCELLBENCH", cbv, sizeof cbv)) { const char* cb = cbv;  // docs/537 §26 open (2): ns a JitLazyCellFor scan with N cells (dummy rm, no entry), hit at the middle / miss
+        int n = atoi(cb) > 8191 ? 8191 : atoi(cb); LARGE_INTEGER f, a, b; QueryPerformanceFrequency(&f);
+        JitLazyCell* save = (JitLazyCell*)malloc(sizeof g_jitLazyCell); memcpy(save, g_jitLazyCell, sizeof g_jitLazyCell); int saveN = g_jitLazyCellN;
+        for (int i = 0; i < n; i++) g_jitLazyCell[i].rm = (const u8*)(uintptr_t)(0x10000000 + i * 64), g_jitLazyCell[i].entry = NULL;
+        g_jitLazyCellN = n; const int R = 200000; volatile void* sink = NULL; LONGLONG s0 = g_jitCellSearches, c0 = g_jitCellScanned;
+        QueryPerformanceCounter(&a); for (int r = 0; r < R; r++) sink = JitLazyCellFor((const u8*)(uintptr_t)(0x10000000 + ((r * 2654435761u) % (unsigned)n) * 64)); QueryPerformanceCounter(&b);
+        double hit = (double)(b.QuadPart - a.QuadPart) * 1e9 / f.QuadPart / R; LONGLONG w = g_jitCellScanned - c0;
+        g_jitLazyCellN = n; g_jitCellSearches = s0, g_jitCellScanned = c0; (void)sink;
+        Log("jit: cell scan bench N=%d: hit (uniform target) %.0f ns a search (%.1f rows walked), full miss walks %d rows\n", n, hit, (double)w / R, n);
+        memcpy(g_jitLazyCell, save, sizeof g_jitLazyCell); g_jitLazyCellN = saveN; free(save);
+    } }
+    Log("jit: method table %d of %d (MONOHOST_JITMAXMETHODS), %d fill rows, %ld refused \"method table full\"\n", g_jitMethN, g_jitMethCap, g_jitFillN, g_jitTableFull);
     Log("jit: satb barrier: %ld compiled heap stores logged in spans, %ld worker entries sent back to the interpreter\n", g_jitSatbStores, g_jitSatbBails);
     Log("jit verify: free cells left out %ld\n", g_jvFreeCells);
     if (g_jitInline) Log("jit: inlined call sites %ld, sites refused by the inliner %ld, fast paths run %ld (count mode)\n", g_jitInlined, g_jitInlineNo, g_jitInlineHits);
@@ -2760,9 +2815,11 @@ static bool InstallJit() {
                 if (!strcmp(names[op], t.name)) { g_opInfo[op] = {t.kind, t.width, t.x}; break; }
         }
         g_jitTab = (JitEnt*)VirtualAlloc(NULL, sizeof(JitEnt) * (JIT_TAB_N + 4096), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-        g_jitCode = (u8*)VirtualAlloc(NULL, 4 << 20, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-        g_jitCodeEnd = g_jitCode + (4 << 20);
+        g_jitCode = (u8*)VirtualAlloc(NULL, 8 << 20, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);  // the game's CodeKB default (T4096)
+        g_jitCodeEnd = g_jitCode + (8 << 20);
+        if (GetEnvironmentVariableA("MONOHOST_JITMAXMETHODS", x, sizeof(x))) g_jitMethCap = atoi(x) < 512 ? 512 : atoi(x) > 4096 ? 4096 : atoi(x);
         g_jitPos = (unsigned short*)malloc(400000 * 2), g_jitOrigW = (unsigned short*)malloc(400000 * 2);
+        if (GetEnvironmentVariableA("MONOHOST_JITFILL", x, sizeof(x))) JitFill(atoi(x));
         g_jitPatched = true;
         g_jitExitAll = GetEnvironmentVariableA("MONOHOST_JITEXITALL", x, sizeof(x)) && x[0] == '1';
         g_jitCountOn = GetEnvironmentVariableA("MONOHOST_JITCOUNT", x, sizeof(x)) && x[0] == '1';
