@@ -1763,10 +1763,13 @@ static void TestMonoJit() {
     JtCompile(mQ, q, 2);
     JitMeth& Q = g_jitMeth[g_jitMethN - 1];
     assert(Q.verifyOk);
+    assert(JtOn(g_jitMethCap));  // [MonoJit] Time: the verified pairs land in Q's row (docs/handoff/jit-paired-timing.md)
+    const JtRow& qt = g_jt[&Q - g_jitMeth];
     g_jtInterp = 2;
     JtFrame();
     JtGo(q, 8);
     assert(C.jitVerified == 1 && !C.jitMismatch && g_jtEax == JT_RET && g_jtEdi == (DWORD)(uintptr_t)(q + 1) && g_jtArena[8] == 2);
+    assert(qt.n == 1 && qt.jit && qt.interp && qt.ent1 >= 1 && qt.ent2 >= 1 && !qt.drop && !g_jtWrap && g_jtOver);
     g_jitEvery = 2;  // sampled: the next call runs compiled only, the one after is verified
     Q.tick = 0;
     JtFrame();
@@ -1780,6 +1783,8 @@ static void TestMonoJit() {
     JtFrame();
     JtGo(q, 8);
     assert(C.jitMismatch == 1 && C.jitVerified == 2 && C.jitFirstBad == (LONG)(&Q - g_jitMeth) + 1 && Q.dead && q[0] == JT_LDC2 && q[1] == JT_RET && g_jtArena[8] == 3);
+    assert(qt.n == 2 && !g_jtWrap);  // the sampled-out call adds nothing, a mismatch adds no pair
+    VirtualFree(g_jt, 0, MEM_RELEASE), g_jt = NULL;  // Time off again: no report from JitTick below
     const LONG calls1 = C.jitCalls;
     JtFrame();
     JtGo(q, 8);
