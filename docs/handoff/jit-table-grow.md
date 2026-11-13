@@ -54,3 +54,9 @@ Listed in `docs/data/builds.json`. ts3fixes: no change, pair with `ts3fixes.pack
 - Commits on top of jit-bundle-1113: code (5ec1797a), docs (§28, index, builds.json, this file). Merge after `feature/jit-bundle-1113`.
 - Version 0.36.257 (next free 0.36.258).
 - The worktree holds a `game-copy` junction to the main checkout's game-copy: delete the link only (`[System.IO.Directory]::Delete(path, $false)`) before removing the worktree.
+
+## Status 2026-11-14 07:10 PHT (branch feature/monojit-time-table, worktree wt-timetable)
+
+- Merged `feature/monojit-paired-timing` + `feature/monojit-table-grow` (commit 8fc089f6): conflicts only in `docs/index.md` (both lines kept) and `TS3NATIVE_VERSION` (0.36.259). `CodeKB` default 16384 -> 12288 (code + ini): table-grow demand ~5.5k bodies x ~1.7 KB = ~9.4 MB (Mode=1); Mode=2 ~2.1 KB a body = ~11.5 MB, under 12288 but tight: a `jitFullN > 0` verify run is a finding, rerun with CodeKB=16384. Address space with Enabled=1: 18852 KB.
+- Queue `tools/harness/queues/jit-time-1114.json` written and dry-run OK (3 jobs bp/ip/sv-jt-time, 15 min, regexes tested at parse).
+- NOT built yet: `boundcall-abba-1113` (timing) was still running at 07:04 (7 jobs left, until ~08:45). Open: asi build `game-copy/ts3native.asi.jittimetable-1114`, replays BP/IP/SV with `MONOHOST_JITTIME=1`, selftest-all, native selftest, builds.json, and the same gates on the paired-timing-only asi (`jittime-1114`) if wanted. Build only in the 08:50-10:50 correctness window.
