@@ -94,6 +94,12 @@ namespace MonoHostTest
         static LzBox s_lz = new LzBox();
         public static int JitLz(LzBox o, int n) { int acc = 0; for (int i = 0; i < n; i++) acc += LzClamp(i, 8, 40) + o.Get(i - 32); return acc; }
         public static int JitLzPlain(LzBox o, int n) { int acc = 0; for (int i = 0; i < n; i++) acc += LzClamp(i, 8, 40) + o.Get(i - 32); return acc; }
+        // docs/537 §24 ClauseLazy bench: compiled callers of Array.Copy, 64 copies per call, game-like sizes (int[] 4..64, object[] 8..32);
+        // the 5-arg Copy runs its lazy body only with MONOHOST_JITCLAUSELAZY=2; the 3-arg Copy (compiled) calls the 5-arg on every call
+        static int[][] s_cpI, s_cpI2; static object[][] s_cpO, s_cpO2;
+        public static int JitCp5I(int k) { int acc = 0; for (int i = 0; i < 64; i++) { int j = (k + i) & 15; int[] a = s_cpI[j], b = s_cpI2[j]; Array.Copy(a, 0, b, i & 3, a.Length - 3); acc += b[a.Length - 1]; } return acc; }
+        public static int JitCp5O(int k) { int acc = 0; for (int i = 0; i < 64; i++) { int j = (k + i) & 15; object[] a = s_cpO[j], b = s_cpO2[j]; Array.Copy(a, 1, b, 0, a.Length - 1); if (b[0] == a[1]) acc++; } return acc; }
+        public static int JitCp3M(int k) { int acc = 0; for (int i = 0; i < 64; i++) { int j = (k + i) & 15; if ((i & 1) == 0) { Array.Copy(s_cpI[j], s_cpI2[j], s_cpI[j].Length); acc += s_cpI2[j][0]; } else { Array.Copy(s_cpO[j], s_cpO2[j], s_cpO[j].Length); if (s_cpO2[j][1] != null) acc++; } } return acc; }
         // docs/207 §12.7 (v2): a lazy chain (LzMid makes the two lazy calls of JitLz) and a class-guarded callvirt of a virtual method
         public static int LzMid(LzBox o, int k) { int t = LzClamp(k, 8, 40); if (t > 1000) return t; return t + o.Get(k - 32); }
         public class LzShape { public virtual int Area(int k) { if (k > 0) return k; return -k; } }
@@ -122,6 +128,13 @@ namespace MonoHostTest
             s_mapG = new System.Collections.Generic.Dictionary<ObjectGuid, int>();
             s_list = new System.Collections.Generic.List<Shape>();
             s_arr = new int[64];
+            s_cpI = new int[16][]; s_cpI2 = new int[16][]; s_cpO = new object[16][]; s_cpO2 = new object[16][];
+            for (int j = 0; j < 16; j++)
+            {
+                s_cpI[j] = new int[4 + 4 * j]; s_cpI2[j] = new int[4 + 4 * j]; s_cpO[j] = new object[8 + (j * 8) / 5]; s_cpO2[j] = new object[8 + (j * 8) / 5];
+                for (int q = 0; q < s_cpI[j].Length; q++) s_cpI[j][q] = j * 100 + q;
+                for (int q = 0; q < s_cpO[j].Length; q++) s_cpO[j][q] = (q & 1) == 0 ? (object)("o" + q) : (object)new Sq();
+            }
             s_strA = new string[16]; s_strB = new string[16];
             for (int i = 0; i < 16; i++) { s_strA[i] = new string((char)('a' + i), 7 + i % 9) + i; s_strB[i] = new string((char)('a' + i), 7 + i % 9) + ((i & 1) == 0 ? i : i + 100); }
             for (int i = 0; i < 256; i++)
@@ -189,8 +202,11 @@ namespace MonoHostTest
                 case 28: for (int r = 0; r < n; r += 64) acc += JitLzVirtPlain(s_sq, 64); break;
                 case 29: for (int r = 0; r < n; r += 64) acc += JitLzAlloc(64); break;
                 case 30: for (int r = 0; r < n; r += 64) acc += JitLzAllocPlain(64); break;
-                case 32: acc = MintBench(n >> 10); break;  // docs/139 MintBench workload, n/1024 rounds (reported per n-iteration = 1/1024 round)
+                case 35: acc = MintBench(n >> 10); break;  // docs/139 MintBench workload, n/1024 rounds (reported per n-iteration = 1/1024 round)
                 case 31: { System.Collections.Generic.EqualityComparer<string> cmp = System.Collections.Generic.EqualityComparer<string>.Default; for (int r = 0; r < n; r++) { string a = s_strA[r & 15]; acc += cmp.GetHashCode(a) & 255; if (cmp.Equals(a, s_strB[r & 15])) acc += 3; } break; }
+                case 32: for (int r = 0; r < n; r += 64) acc += JitCp5I(r >> 6); break;
+                case 33: for (int r = 0; r < n; r += 64) acc += JitCp5O(r >> 6); break;
+                case 34: for (int r = 0; r < n; r += 64) acc += JitCp3M(r >> 6); break;
                 default: return -1;
             }
             return acc;
