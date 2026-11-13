@@ -66131,7 +66131,7 @@
     "bug": "docs/257 §7-§9: EA Boat.GetOut checks the SittingInBoat posture, clears RoutingParent, yields in FadeOut, then GetOutIntoWater reads (a.Posture as SittingInBoat).SeatSlot unchecked: NullReferenceException at GetOutIntoWater+0x1d when another task replaced the posture during the fade (33 natural sightings, all NPCs, mostly Isla Paradiso)",
     "fix": "ts3fixes boatgetoutguard (BoatGetOutDiag.cs, docs/257 §9): the NRE out of GetOut with a stale posture is swallowed for a known NPC and the Sim is reset (EA reset end state); household / selected / unknown scope keep EA's error",
     "save": "Baseline-IP",
-    "note": "Stress, forced (Rodney 11-13: repro by doing it over and over with many boats). boat_getout_stress picks up to 10 NPCs (known non-active household, teen or older, home lot) + the active Sim, teleports them to the nearest shore of the active Sim (setup_sims rules: cancel, teleport, motives, autonomy off), gives each its own BoatSpeedBoat on the water (owner lot = its home), forces Board Boat and Get Out Into Water (player-directed) in a loop, and in the GetOut fade window (still SittingInBoat, RoutingParent null) forces a posture writer on every 2nd NPC window (mix: boat reset = EA SittingInBoat.OnReset path, Sim reset, posture = Standing) and once on the household Sim (standing). Stops at the first hit (auto: guard off = first stale NRE, counter 947; guard on = first guard hit 953 + household kept 954) or 60 windows. boatgetoutdiag on in both arms logs the writer (boatgetout replaced/stale lines) before the guard acts.",
+    "note": "Stress, forced (Rodney 11-13: repro by doing it over and over with many boats). boat_getout_stress picks up to 10 NPCs (known non-active household, teen or older, home lot) + the active Sim, teleports them to the nearest shore of the active Sim (setup_sims rules: cancel, teleport, motives, autonomy off), gives each its own BoatSpeedBoat on the water (owner lot = its home), forces Board Boat and Get Out Into Water (player-directed) in a loop, and in the GetOut fade window (still SittingInBoat, RoutingParent null) forces a posture writer on every NPC window (mix rotates: posture = Standing, boat reset = EA SittingInBoat.OnReset path, Sim reset) and once on the household Sim (standing). Stops at the first hit (auto: guard off = first stale NRE once every writer was forced on an NPC, counter 947; guard on = first guard hit 953 + household kept 954) or 60 windows. boatgetoutdiag on in both arms logs the writer (boatgetout replaced/stale lines) before the guard acts.",
     "steps": [
       {
         "cmd": "patches",
@@ -66155,7 +66155,7 @@
           "sims": 10,
           "household": true,
           "iterations": 60,
-          "every": 2,
+          "every": 1,
           "writer": "mix",
           "stopOn": "auto"
         },

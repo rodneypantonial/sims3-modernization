@@ -32,14 +32,16 @@ namespace Ts3Agent
             Dispatcher.Register("boat_getout_stress", BoatGetOutStress);
         }
 
-        class BgsSim { public Sim S; public BoatOwnable Boat; public Vector3 Sea, Shore; public bool Npc, InWindow; public long LastPush; public int Windows, Forced; }
+        class BgsSim { public Sim S; public BoatOwnable Boat; public Vector3 Sea, Shore; public bool Npc, InWindow; public long LastPush; public int Windows, Forced, StaleAt = -1; public string Writer; }
 
         static int sBgsGen, sBgsWindows, sBgsForced, sBgsTicks, sBgsMade, sBgsBoatFail;
         static int[] sBgsBase = new int[3];
         static string sBgsStop, sBgsLast;
         static List<BgsSim> sBgsSims = new List<BgsSim>();
         static List<object> sBgsRows = new List<object>();
-        static readonly string[] kBgsWriters = { "boatreset", "simreset", "standing" };
+        // standing first: the deterministic writer proves the repro at once; the reset writers follow (which EA path writes it)
+        static readonly string[] kBgsWriters = { "standing", "boatreset", "simreset" };
+        static Dictionary<string, int> sBgsByWriter = new Dictionary<string, int>();
 
         static int[] BgsCounters() { return AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[]; }
         static int BgsDelta(int slot, int k) { int[] c = BgsCounters(); return c != null && c.Length > slot ? c[slot] - sBgsBase[k] : 0; }
@@ -76,6 +78,7 @@ namespace Ts3Agent
             r["windows"] = sBgsWindows; r["forced"] = sBgsForced; r["boats_made"] = sBgsMade; r["boats_failed"] = sBgsBoatFail;
             r["stale"] = stale; r["guard_hit"] = hit; r["guard_household"] = hh;
             r["stop_reason"] = sBgsStop; r["last"] = sBgsLast; r["sims"] = BgsNames(); r["rows"] = sBgsRows;
+            BgsStateLines();  // the progress rows are cut in the job log: per-Sim state goes to ts3native.log
             bool hhForced = false;
             foreach (BgsSim b in sBgsSims) if (!b.Npc && b.Forced > 0) hhForced = true;
             string expect = BgsAuto(a.Str("expect", "auto"));
@@ -91,6 +94,19 @@ namespace Ts3Agent
 
         // "auto": guard when ts3fixes says boatgetoutguard is on (arm B), else stale (arm A)
         static string BgsAuto(string v) { return v != "auto" ? v : ModOn("boatgetoutguard") == true ? "guard" : "stale"; }
+
+        static void BgsStateLines()
+        {
+            foreach (BgsSim b in sBgsSims)
+                try
+                {
+                    Sim s = b.S;
+                    DiagLine("boat_getout_stress: state " + s.FullName + (b.Npc ? " npc" : " household") + ": windows " + b.Windows + ", forced " + b.Forced
+                        + ", posture " + (s.Posture != null ? s.Posture.GetType().Name : "null") + ", current " + (s.CurrentInteraction != null ? s.CurrentInteraction.GetType().FullName : "none")
+                        + ", queue " + s.InteractionQueue.Count + ", boat " + (b.Boat == null ? "none" : b.Boat.HasBeenDestroyed ? "destroyed" : ((int)(s.Position - b.Boat.Position).Length()) + " m"));
+                }
+                catch (Exception e) { DiagLine("boat_getout_stress: state " + b.S.FullName + ": " + e.GetType().Name); }
+        }
 
         static List<object> BgsNames()
         {
@@ -110,6 +126,7 @@ namespace Ts3Agent
             BgsCleanup();
             sBgsSims = new List<BgsSim>(); sBgsRows = new List<object>();
             sBgsWindows = sBgsForced = sBgsTicks = sBgsMade = sBgsBoatFail = 0; sBgsStop = sBgsLast = null;
+            sBgsByWriter = new Dictionary<string, int>();
             Sim me = Util.ActiveSim();
             Vector3 shore, dir;
             if (!BgsShore(me.Position, out shore, out dir)) throw new McpException("boat_getout_stress: no sea within 400 m of " + me.FullName);
@@ -199,13 +216,19 @@ namespace Ts3Agent
                 bool window = aboard && s.SimRoutingComponent != null && s.SimRoutingComponent.RoutingParent == null && s.CurrentInteraction is Boat.GetOutOfBoat;
                 if (window && !b.InWindow)
                 {
-                    b.InWindow = true; b.Windows++; sBgsWindows++;
+                    b.InWindow = true; b.Windows++; sBgsWindows++; b.Writer = null;
+                    DiagLine("boat_getout_stress: window " + sBgsWindows + " " + s.FullName + (b.Npc ? " npc" : " household") + " (its #" + b.Windows + ")");
                     if (!b.Npc) { if (b.Forced == 0) BgsForce(b, "standing"); }  // household: once, the deterministic writer (EA's error must stay)
-                    else if (b.Windows % every == 0) BgsForce(b, writer == "mix" ? kBgsWriters[sBgsForced % kBgsWriters.Length] : writer);
+                    else if (b.Windows % every == 0) BgsForce(b, writer == "mix" ? kBgsWriters[BgsNpcForced() % kBgsWriters.Length] : writer);
                     continue;
                 }
-                if (!window) b.InWindow = false;
-                if (window || s.CurrentInteraction != null || s.InteractionQueue.Count > 0 || sBgsTicks - b.LastPush < 30) continue;
+                if (!window && b.InWindow && b.Writer != null)  // the forced window closed: did that writer give the NRE?
+                    DiagLine("boat_getout_stress: outcome " + b.Writer + " on " + s.FullName + (b.Npc ? " npc" : " household") + ": stale +" + (BgsDelta(947, 0) - b.StaleAt)
+                        + ", guard hit " + BgsDelta(953, 1) + ", household kept " + BgsDelta(954, 2) + ", posture " + (s.Posture != null ? s.Posture.GetType().Name : "null"));
+                if (!window) { b.InWindow = false; b.Writer = null; }
+                // aboard, an idle boat interaction can hold the Sim for good: Get Out Into Water is pushed anyway (user-directed cancels it)
+                bool busy = s.CurrentInteraction != null && !(aboard && !(s.CurrentInteraction is Boat.GetOutOfBoat) && s.InteractionQueue.Count <= 1);
+                if (window || busy || (!aboard && s.InteractionQueue.Count > 0) || sBgsTicks - b.LastPush < 30) continue;
                 b.LastPush = sBgsTicks;
                 InteractionPriority prio = new InteractionPriority(InteractionPriorityLevel.UserDirected);
                 if (aboard) s.InteractionQueue.Add(Boat.GetOutOfBoat.GetOutIntoWaterSingleton.CreateInstance(b.Boat, s, prio, false, true));
@@ -216,16 +239,21 @@ namespace Ts3Agent
             int stale = BgsDelta(947, 0), hit = BgsDelta(953, 1), hh = BgsDelta(954, 2);
             bool hhIn = false, hhForced = false;
             foreach (BgsSim b in sBgsSims) if (!b.Npc) { hhIn = true; if (b.Forced > 0) hhForced = true; }
-            if (stopOn == "stale" && stale > 0) sBgsStop = "first stale NRE";
+            bool allWriters = writer != "mix";  // mix: go on until each writer was forced on an NPC once, to tell which ones give the NRE
+            if (!allWriters) { allWriters = true; foreach (string w in kBgsWriters) if (!sBgsByWriter.ContainsKey(w)) allWriters = false; }
+            if (stopOn == "stale" && stale > 0 && allWriters) sBgsStop = "first stale NRE" + (writer == "mix" ? ", every writer forced" : "");
             else if (stopOn == "guard" && hit > 0 && (!hhIn || (hhForced && hh > 0))) sBgsStop = "first guard hit" + (hhIn ? " + household kept" : "");
             else if (sBgsWindows >= iterations) sBgsStop = "iterations done";
             if (sBgsStop != null)
                 DiagLine("boat_getout_stress: stop (" + sBgsStop + ") after " + sBgsWindows + " windows, " + sBgsForced + " forced: stale " + stale + ", guard hit " + hit + ", household kept " + hh + "; last forced " + sBgsLast);
         }
 
+        static int BgsNpcForced() { int n = 0; foreach (int v in sBgsByWriter.Values) n += v; return n; }
+
         static void BgsForce(BgsSim b, string writer)
         {
-            sBgsForced++; b.Forced++;
+            sBgsForced++; b.Forced++; b.Writer = writer; b.StaleAt = BgsDelta(947, 0);
+            if (b.Npc) { int n; sBgsByWriter.TryGetValue(writer, out n); sBgsByWriter[writer] = n + 1; }
             sBgsLast = writer + " on " + b.S.FullName + (b.Npc ? " npc" : " household") + " in window " + sBgsWindows;
             Dictionary<string, object> o = Util.Obj();
             o["sim"] = b.S.FullName; o["npc"] = b.Npc; o["writer"] = writer; o["window"] = sBgsWindows; o["boat"] = b.Boat.GetType().Name;
@@ -238,6 +266,7 @@ namespace Ts3Agent
                 o["posture_after"] = b.S.Posture != null ? b.S.Posture.GetType().Name : null;
             }
             catch (Exception e) { o["error"] = e.GetType().Name + ": " + e.Message; }
+            DiagLine("boat_getout_stress: after " + writer + ": posture " + (o.ContainsKey("posture_after") ? o["posture_after"] : "?") + (o.ContainsKey("error") ? ", error " + o["error"] : ""));
             sBgsRows.Add(o);
         }
     }
