@@ -2319,7 +2319,7 @@ static bool JitAtomic(bool on) {
     return on ? Jmp(0xE4BDC0, (const void*)(uintptr_t)0xE4BE30) : mt::Write((void*)(uintptr_t)0xE4BDC0, g_atomicOrig, 5);
 }
 
-static const int JIT_CASES = 39;
+static const int JIT_CASES = 49;
 static const char* const kJitCase[JIT_CASES] = {
     "Dictionary<int,Shape>.TryGetValue", "Dictionary<ulong,int>.TryGetValue", "Dictionary<ObjectGuid,int>.TryGetValue",
     "List foreach (per element)", "List get_Item + Count", "List.Add (+GrowIfNeeded)", "boxed Enum.Equals + GetHashCode",
@@ -2331,6 +2331,9 @@ static const char* const kJitCase[JIT_CASES] = {
     "JitLzChain 64 (compiled, lazy chain)", "JitLzChainPlain 64 (interpreted twin)", "JitLzVirt 64 (compiled, class-guarded callvirt)",
     "JitLzVirtPlain 64 (interpreted twin)", "JitLzAlloc 64 (compiled, callee exits at newobj)", "JitLzAllocPlain 64 (interpreted twin)", "string comparer GetHashCode + Equals (2 calls)",
     "Array.Copy 5-arg int[] 4-64 (64 copies)", "Array.Copy 5-arg object[] 8-32 (64 copies)", "Array.Copy 3-arg int[] / object[] (64 copies)",
+    "List<Vector3> get_Item (ldelem.any.vt)", "List<Vector3>.Add (stelem.any.vt)", "List<Vector3> foreach (per element)", "List<ObjectGuid> get_Item",
+    "Dictionary<ulong,Vector3>.TryGetValue", "Dictionary<ulong,Vector3> set_Item", "SimClock.ElapsedTimeInMinutes (float)", "DesireCurve.GetYFromX (r8 math)",
+    "GameObject.GetComponent<C> (ldtoken, castclass)", "Dictionary<ulong,int>.TryGetValue, spread keys",
     "RetTd getters (4 rets: int, int, long, int)", "RetTd void methods (4 rets.void)", "RetTd ctor newobj (1 ret.void, bails)", "RetTd mixed (1 ctor + 3 getters)"};
 static int JitCase(int c, int n) {
     void* a[2] = {&c, &n};
@@ -2718,7 +2721,7 @@ static void JitBenchRun() {
     JitSetPatched(true);
     const double loop = (off[20] + on[20]) / 2;
     // the empty loop's cost per iteration; a case whose loop steps by 64 or 256 (HostTest.JitBench) pays it that many times less
-    static const int kStep[JIT_CASES] = {1, 1, 1, 256, 1, 1, 1, 1, 1, 1, 1, 1, 256, 1, 1, 1, 1, 1, 64, 64, 1, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 1, 64, 64, 64, 1, 1, 1, 1};
+    static const int kStep[JIT_CASES] = {1, 1, 1, 256, 1, 1, 1, 1, 1, 1, 1, 1, 256, 1, 1, 1, 1, 1, 64, 64, 1, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 1, 64, 64, 64, 1, 1, 256, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
     Log("jitbench (best of %d, n = 200000, pinned core %d; ns per iteration, loop overhead %.1f ns / the case's step subtracted):\n", reps, core, loop);
     for (int c = 0; c < JIT_CASES; c++)
         if (c != 20 && want[c]) Log("jitbench case %2d %-40s interp %7.1f ns  compiled %7.1f ns  speedup %.2fx  saved %6.1f ns\n", c, kJitCase[c], off[c] - loop / kStep[c],
@@ -2894,6 +2897,12 @@ static bool InstallJit() {
         for (char* t = strtok_s(g_jitListBuf, ",", &ctx); t && g_jitNameN < 256; t = strtok_s(NULL, ",", &ctx)) g_jitNames[g_jitNameN++] = t;
     } else
         for (const char* n : kJitList) g_jitNames[g_jitNameN++] = n;
+    // MONOHOST_JITLISTADD=<comma list>: extra names after the default list (jit-piece-bench cases of methods the host list lacks)
+    static char addBuf[2048];
+    if (GetEnvironmentVariableA("MONOHOST_JITLISTADD", addBuf, sizeof(addBuf))) {
+        char* ctx = NULL;
+        for (char* t = strtok_s(addBuf, ",", &ctx); t && g_jitNameN < 256; t = strtok_s(NULL, ",", &ctx)) g_jitNames[g_jitNameN++] = t;
+    }
     char path[MAX_PATH];
     GetModuleFileNameA(NULL, path, MAX_PATH);
     strcpy_s(strrchr(path, '\\') + 1, 64, "jit-dump.txt");
