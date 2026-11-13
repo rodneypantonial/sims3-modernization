@@ -125,7 +125,7 @@ if (import.meta.main) {
     const gc = gameCopy();
     let commit = '';
     try { commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* not a checkout */ }
-    const samples = new Map<string, Map<number, { interp: number[]; compiled: number[] }>>(), sums = new Map<string, Map<number, number>>();
+    const raw = new Map<string, Map<number, { interp: number[]; compiled: number[] }>>(), samples = new Map<string, Map<number, { interp: number[]; compiled: number[] }>>(), sums = new Map<string, Map<number, number>>();
     for (let round = 0; round < rounds; round++)
       for (const i of armOrder(arms.length, round)) {
         const a = arms[i], t0 = Date.now();
@@ -136,11 +136,17 @@ if (import.meta.main) {
         rmSync(logPath, { force: true });
         if (/CHECKSUM DIFFERS/.test(log)) console.log(`WARN ${a.name}: ${log.match(/jitbench case \d+ CHECKSUM DIFFERS.*/)![0]} (compiled result differs from the interpreter)`);
         sums.set(a.name, warmSums(log));
-        const pc = perCall(parseReps(log)), m = samples.get(a.name) ?? new Map();
+        // raw (not loop-subtracted) ns per iteration: the empty-loop subtraction biases changes to the interpreter itself (jit-bench-howto)
+        const rr = parseReps(log), rm = raw.get(a.name) ?? new Map<number, { interp: number[]; compiled: number[] }>();
+        for (const [c, x] of rr) { const q = rm.get(c) ?? { interp: [], compiled: [] }; q.interp.push(...x.interp); q.compiled.push(...x.compiled); rm.set(c, q); }
+        raw.set(a.name, rm);
+        const pc = perCall(rr), m = samples.get(a.name) ?? new Map();
         for (const [c, x] of pc) { const s = m.get(c) ?? { interp: [], compiled: [] }; s.interp.push(...x.interp); s.compiled.push(...x.compiled); m.set(c, s); }
         samples.set(a.name, m);
         console.log(`${new Date().toISOString().slice(11, 19)} round ${round + 1}/${rounds} arm ${a.name} done (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
       }
+    const rawRows = [...raw].flatMap(([arm, m]) => [...m].map(([c, q]) => ({ c, arm, step: 0, interpMed: median(q.interp), interpP95: p95(q.interp), compMed: median(q.compiled), compP95: p95(q.compiled), n: q.compiled.length })));
+    console.log('RAW ns per iteration (not loop-subtracted; case 20 = empty loop):'); for (const x of rawRows.sort((p, q) => p.c - q.c)) console.log(`${String(x.c).padStart(4)}  ${x.arm.padEnd(8)} interp ${f1(x.interpMed).padStart(8)} (${f1(x.interpP95)})  compiled ${f1(x.compMed).padStart(8)} (${f1(x.compP95)})`);
     const rows = summarize(arms, samples);
     const want = cases.split(',').map(Number), checksums = Object.fromEntries(want.map(c => [c, Object.fromEntries(arms.map(a => [a.name, sums.get(a.name)?.get(c)]))]));
     for (const c of want) { const v = Object.values(checksums[c]); console.log(`checksum case ${c}: ${arms.map(a => `${a.name} ${checksums[c][a.name]}`).join(', ')}${v.every(x => x !== undefined && x === v[0]) ? '' : '  WARN: differs between arms'}`); }
@@ -148,6 +154,6 @@ if (import.meta.main) {
     console.log('case  arm            interp med   p95   compiled med   p95   vs base   n');
     for (const x of rows) console.log(`${String(x.c).padStart(4)}  ${x.arm.padEnd(14)} ${f1(x.interpMed).padStart(10)} ${f1(x.interpP95).padStart(6)} ${f1(x.compMed).padStart(14)} ${f1(x.compP95).padStart(6)} ${(x === rows.find(y => y.c === x.c) ? '' : (x.vsBase >= 0 ? '+' : '') + f1(x.vsBase)).padStart(9)} ${String(x.n).padStart(3)}`);
     const out = arg('--json');
-    if (out) writeFileSync(out, JSON.stringify({ commit, core, rounds, reps: +reps, common, arms, rows, checksums }, null, 1) + '\n');
+    if (out) writeFileSync(out, JSON.stringify({ commit, core, rounds, reps: +reps, common, arms, rows, rawRows, checksums }, null, 1) + '\n');
   }
 }

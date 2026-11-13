@@ -114,6 +114,9 @@ namespace MonoHostTest
         public static int JitLzAlloc(int n) { int acc = 0; for (int i = 0; i < n; i++) acc += LzAlloc(i); return acc; }
         public static int JitLzAllocPlain(int n) { int acc = 0; for (int i = 0; i < n; i++) acc += LzAlloc(i); return acc; }
 
+        // docs/537 §20 B2b NewVt: a compiled loop of value-type newobj (Vector3 3 floats, ObjectGuid 8 bytes: both ctors are in the game's hot list)
+        public static int JitVt(int n) { int acc = 0; ObjectGuid g0 = new ObjectGuid(5UL); for (int i = 0; i < n; i++) { Vector3 v = new Vector3((float)i, (float)(i + 1), (float)(i & 7)); ObjectGuid g = new ObjectGuid((ulong)(i & 7)); if (g != g0) acc++; acc += (int)v.x + (int)v.y + (int)v.z; } return acc; }
+
         static System.Collections.Generic.Dictionary<int, Shape> s_map;
         static System.Collections.Generic.Dictionary<ulong, int> s_mapU;
         static System.Collections.Generic.Dictionary<ObjectGuid, int> s_mapG;
@@ -206,6 +209,7 @@ namespace MonoHostTest
                 case 32: for (int r = 0; r < n; r += 64) acc += JitCp5I(r >> 6); break;
                 case 33: for (int r = 0; r < n; r += 64) acc += JitCp5O(r >> 6); break;
                 case 34: for (int r = 0; r < n; r += 64) acc += JitCp3M(r >> 6); break;
+                case 35: for (int r = 0; r < n; r += 64) acc += JitVt(64); break;
                 default: return -1;
             }
             return acc;
