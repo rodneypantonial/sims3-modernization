@@ -260,6 +260,7 @@ namespace MonoHostTest
                 case 28: for (int r = 0; r < n; r += 64) acc += JitLzVirtPlain(s_sq, 64); break;
                 case 29: for (int r = 0; r < n; r += 64) acc += JitLzAlloc(64); break;
                 case 30: for (int r = 0; r < n; r += 64) acc += JitLzAllocPlain(64); break;
+                case 52: acc = MintBench(n >> 10); break;  // docs/139 MintBench workload, n/1024 rounds (reported per n-iteration = 1/1024 round)
                 case 31: { System.Collections.Generic.EqualityComparer<string> cmp = System.Collections.Generic.EqualityComparer<string>.Default; for (int r = 0; r < n; r++) { string a = s_strA[r & 15]; acc += cmp.GetHashCode(a) & 255; if (cmp.Equals(a, s_strB[r & 15])) acc += 3; } break; }
                 case 32: for (int r = 0; r < n; r += 64) acc += JitCp5I(r >> 6); break;
                 case 33: for (int r = 0; r < n; r += 64) acc += JitCp5O(r >> 6); break;
