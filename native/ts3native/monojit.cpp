@@ -371,8 +371,10 @@ struct JitLazyCell { const u8* rm; u8* entry; };  // callee -> its lazy body (NU
 // target compiles: the publish step refills). unbox (CallExit): 4 when the cache's class is a value type and the target takes a
 // value-type this, as EA's callvirt passes box + 4 then (0xE54B2C-0xE54B41 [verified]); the site adds it to the receiver.
 // bound ([MonoJit] BoundCall, docs/537 §22): kJitBound row + 1 when the target is an allowed EA native body (entry stays NULL).
-// tRm / tNoLazy (Count=1): the targets this site bailed "no lazy body" on, and how often (the jitcallee lines).
-struct JitGuardSite { const u8* rm; u8* entry; DWORD w38, w3E, wLoc, w3C, wVt; const DWORD* cls; DWORD unbox; int bound; const u8* tRm[4]; LONG tNoLazy[4]; };
+// tRm / tNoLazy (Count=1): the targets this site bailed "no lazy body" on, and how often (the jitcallee lines); tOther: bails on
+// targets past the JCN_TGT named ones (docs/537 §23 bail census: printed as "(other)", never folded into a named row).
+static const int JCN_TGT = 8;
+struct JitGuardSite { const u8* rm; u8* entry; DWORD w38, w3E, wLoc, w3C, wVt; const DWORD* cls; DWORD unbox; int bound; const u8* tRm[JCN_TGT]; LONG tNoLazy[JCN_TGT], tOther; };
 #include "monojit-bound.h"  // [MonoJit] BoundCall: the allow list, JitBoundCall, JitBoundEmit (shared with monohost)
 static const int JIT_CELL_N = 2048, JIT_GUARD_N = 1024;
 static JitLazyCell* g_jitLazyCell;   // carved from the region
@@ -448,11 +450,12 @@ static JcnBail* JcnBailSite(const u8* callerRm, const unsigned short* ip, DWORD 
     return &b;
 }
 // count mode, a guard's "no lazy body" bail (docs/537 §22, I-476-1): which target it bailed on (eax = the cache's target; 0 after
-// a bound call's exception = the site's target). Four targets a site; a fifth counts on the last row.
+// a bound call's exception = the site's target). JCN_TGT targets a site; the rest count on tOther.
 static void __cdecl JcnGuardBail(JitGuardSite* s, const u8* target) {
     if (!target) target = s->rm;
     int i = 0;
-    while (i < 3 && s->tRm[i] && s->tRm[i] != target) i++;
+    while (i < JCN_TGT && s->tRm[i] && s->tRm[i] != target) i++;
+    if (i == JCN_TGT) { s->tOther++; return; }
     if (!s->tRm[i]) s->tRm[i] = target;
     s->tNoLazy[i]++;
 }
@@ -491,7 +494,12 @@ static int JcnReportTo(const char* why, JcnOut out) {
     for (int i = 0; i < t->bailN; i++) {
         const JcnBail& S = t->bail[i];
         if (!S.gs) continue;
-        for (int k = 0; k < 4; k++) {
+        if (S.gs->tOther) {  // targets past the named rows: native flag unknown
+            sprintf_s(line, "jitcallee %s %d %X %s (other) native=? bound=0 nolazy=%ld", JitMethodName(S.callerRm, cn, sizeof(cn)),
+                      (int)(S.ip - *(const unsigned short* const*)S.callerRm), S.op, S.lazy ? "lazy" : "normal", S.gs->tOther);
+            put();
+        }
+        for (int k = 0; k < JCN_TGT; k++) {
             if (!S.gs->tNoLazy[k]) continue;
             const u8* r = S.gs->tRm[k];
             char tn[128];

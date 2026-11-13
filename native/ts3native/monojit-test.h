@@ -951,13 +951,16 @@ static void __cdecl JtE525C0(DWORD frame, DWORD ctx) {  // EA's 0xE525C0 without
 }
 static void TestMonoJitBoundCall() {
     Ts3nCounters& C = ts3native_counters;
-    {   // count mode's target rows: one row a target, the fifth target onto the last row, 0 = the site's target
+    {   // count mode's target rows (bail census, docs/537 §23): one row a target, 0 = the site's target, targets past JCN_TGT on tOther
         static JitGuardSite s;
-        const u8* t[5] = {(const u8*)1, (const u8*)2, (const u8*)3, (const u8*)4, (const u8*)5};
+        const u8* t[JCN_TGT + 2];
+        for (int i = 0; i < JCN_TGT + 2; i++) t[i] = (const u8*)(uintptr_t)(i + 1);
         JcnGuardBail(&s, t[0]), JcnGuardBail(&s, t[0]), JcnGuardBail(&s, t[1]);
         s.rm = t[1], JcnGuardBail(&s, NULL);
-        JcnGuardBail(&s, t[2]), JcnGuardBail(&s, t[3]), JcnGuardBail(&s, t[4]);
+        for (int i = 2; i < JCN_TGT + 2; i++) JcnGuardBail(&s, t[i]);
+        JcnGuardBail(&s, t[JCN_TGT + 1]), JcnGuardBail(&s, t[3]);
         assert(s.tRm[0] == t[0] && s.tNoLazy[0] == 2 && s.tRm[1] == t[1] && s.tNoLazy[1] == 2 && s.tRm[3] == t[3] && s.tNoLazy[3] == 2);
+        assert(s.tRm[JCN_TGT - 1] == t[JCN_TGT - 1] && s.tNoLazy[JCN_TGT - 1] == 1 && s.tOther == 3);  // t[JCN_TGT] once, t[JCN_TGT + 1] twice
     }
     g_jitMode = 1, g_jitVerifyOn = 0, g_jitLazy = true, g_jitLeafOnly = false;  // guards need DirectLeaf=0
     g_jitForceJit = &g_jtForceByte, g_jitProxyClassP = (const void* const*)&g_jtProxy;

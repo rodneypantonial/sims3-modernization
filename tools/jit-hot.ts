@@ -15,7 +15,8 @@
 //      takes lazily with that list (callee's lazy body from the log's jitlazy rows, a count run with MONOHOST_JITLAZY=1)
 //   node tools/jit-hot.ts --game-count <ts3native.log> [--out <host-style.log>]: the last complete `jitcount: begin` .. `end` block of a
 //      game count run ([MonoJit] Count=1; cumulative counters, so only the last block counts), as monohost-style lines that --count
-//      and tools/jit-exit-census.ts --census read unchanged; prints the bails by reason and the top exit sites
+//      and tools/jit-exit-census.ts --census read unchanged; prints the bails by reason and the top exit sites, and the bail census
+//      (docs/537 §23): the block's `jitcallee` rows ranked by callee (bails per run, share, EA native body or managed, sites) [--top 30]
 //   node tools/jit-hot.ts --self-check
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -220,14 +221,34 @@ export function edgeRows(csv: string): EdgeRow[] {
 }
 
 // the last block with an end line (a block cut by a crash has none); null when no block ended
-export function gameCount(log: string): { lines: string[]; head: string; leftOut: number } | null {
+export function gameCount(log: string): { lines: string[]; callee: string[]; head: string; leftOut: number } | null {
   const l = log.split(/\r?\n/);
   let e = l.length - 1;
   while (e >= 0 && !l[e].startsWith('jitcount: end ')) e--;
   let b = e - 1;
   while (b >= 0 && !l[b].startsWith('jitcount: begin ')) b--;
   if (e < 0 || b < 0) return null;
-  return { lines: l.slice(b + 1, e).filter(x => /^jit(bail|new|mat|calls|exit) /.test(x)), head: l[b], leftOut: +(/(\d+) left out/.exec(l[e])?.[1] ?? 0) };
+  const body = l.slice(b + 1, e);
+  return { lines: body.filter(x => /^jit(bail|new|mat|calls|exit) /.test(x)), callee: body.filter(x => x.startsWith('jitcallee ')), head: l[b], leftOut: +(/(\d+) left out/.exec(l[e])?.[1] ?? 0) };
+}
+// "jitcallee <caller> <ip> <op> <lazy|normal> <target> native=<0|1|?> bound=<row|0> nolazy=<n>" (monojit.cpp JcnReportTo), one row
+// per guard site and target; target "(other)" = the bails on targets past the site's 8 named rows (native unknown)
+export const CALLEE_RE = /^jitcallee (\S+) (-?\d+) ([0-9A-F]+) (lazy|normal) (\S+) native=([01?]) bound=(\d+) nolazy=(\d+)$/;
+export type CalleeRow = { callee: string; native: string; bails: number; sites: number; top: string; topN: number };
+export function calleeRanking(rows: string[]): { rows: CalleeRow[]; total: number; bad: number } {
+  const m = new Map<string, CalleeRow>();
+  let total = 0, bad = 0;
+  for (const x of rows) {
+    const r = CALLEE_RE.exec(x);
+    if (!r) { bad++; continue; }
+    const n = +r[8], key = r[5] + ' ' + r[6], site = `${r[1]}@${r[2]}`;
+    total += n;
+    const c = m.get(key) ?? { callee: r[5], native: r[6], bails: 0, sites: 0, top: site, topN: 0 };
+    c.bails += n, c.sites++;
+    if (n > c.topN) c.top = site, c.topN = n;
+    m.set(key, c);
+  }
+  return { rows: [...m.values()].sort((a, b) => b.bails - a.bails), total, bad };
 }
 export function bailsByReason(lines: string[]): Map<string, number> {  // "jitbail <caller> <word> <op> <lazy|normal> <guard|direct> reason=n ..."
   const m = new Map<string, number>();
@@ -277,6 +298,20 @@ function selfCheck() {
   const br = bailsByReason(gc!.lines);
   ok(br.get('no lazy body') === 2 && br.get('ForceJIT') === 1 && br.size === 2, 'bails by reason, reasons with spaces');
   ok(gameCount('jitcount: begin exit #1\njitexit 3 EA call op 1\n') === null, 'no complete block');
+  // bail census rows: JcnReportTo's format strings filled in (no game run has written one yet)
+  const cl = ['jitcallee System.Collections.Generic.IEquatableOfTEqualityComparer`1.GetHashCode 4 ED lazy System.String.GetHashCode native=1 bound=0 nolazy=6760000',
+    'jitcallee System.Collections.Generic.IEquatableOfTEqualityComparer`1.Equals 17 ED normal System.String.Equals native=1 bound=0 nolazy=1760000',
+    'jitcallee System.Collections.Generic.Dictionary`2.GetPrev 59 EC lazy (other) native=? bound=0 nolazy=10',
+    'jitcallee System.Collections.Generic.Dictionary`2.GetPrev 24 EC lazy Sims3.Foo.Comparer.GetHashCode native=0 bound=0 nolazy=90',
+    'jitcallee System.Collections.Generic.Dictionary`2.GetPrev 55 EC lazy System.String.GetHashCode native=1 bound=1 nolazy=40'];
+  ok(cl.every(x => CALLEE_RE.test(x)), 'census row: match');
+  ok(!CALLEE_RE.test('jitbail Ns.Cls.Meth 0 EA normal guard no lazy body=2') && !CALLEE_RE.test('jitcallee A.B 4 ED lazy C.D native=1 bound=0') &&
+    !CALLEE_RE.test('jitcount: end interval #1, 1 lines, 0 left out (cap 6000)'), 'census row: no match');
+  const gcc = gameCount('jitcount: begin exit #1\n' + cl.join('\n') + '\njitexit 3 EA call op 1\njitcount: end exit #1, 6 lines, 0 left out (cap 6000)\n');
+  ok(gcc !== null && gcc.callee.length === 5 && gcc.lines.length === 1, 'census rows kept apart from the host-style lines');
+  const rk = calleeRanking([...gcc!.callee, 'jitcallee broken']);
+  ok(rk.total === 8520140 && rk.bad === 1 && rk.rows.length === 4 && rk.rows[0].callee === 'System.String.GetHashCode' && rk.rows[0].bails === 6760040 &&
+    rk.rows[0].sites === 2 && rk.rows[0].top.endsWith('GetHashCode@4') && rk.rows[3].callee === '(other)' && rk.rows[3].native === '?', 'census ranking by callee');
   console.log(`jit-hot self-check: ${k} checks, ok`);
 }
 
@@ -291,6 +326,14 @@ if (process.argv[1] && /jit-hot\.ts$/.test(process.argv[1])) {
     for (const [r, n] of [...bailsByReason(g.lines)].sort((a, b) => b[1] - a[1])) console.log(`  bail ${r.padEnd(18)} ${n}`);
     const ex = g.lines.filter(x => x.startsWith('jitexit ')).map(x => x.split(' ')).sort((a, b) => +b[5] - +a[5]).slice(0, 15);
     for (const f of ex) console.log(`  exit ${f[5].padStart(10)} meth ${f[1]} ${f[2]} ${f[3]} ${f[4]}`);
+    const rk = calleeRanking(g.callee);
+    if (g.callee.length) {
+      const nat = rk.rows.filter(r => r.native === '1').reduce((a, r) => a + r.bails, 0), pct = (n: number) => (100 * n / rk.total).toFixed(1).padStart(5) + '%';
+      console.log(`bail census (docs/537 §23): ${rk.total} guard "no lazy body" bails, ${rk.rows.length} callees, EA native bodies ${pct(nat).trim()}${rk.bad ? `, ${rk.bad} rows unreadable` : ''}`);
+      console.log('  rank      bails  share native sites callee (top site)');
+      rk.rows.slice(0, +(arg('--top') ?? 30)).forEach((r, i) =>
+        console.log(`  ${String(i + 1).padStart(4)} ${String(r.bails).padStart(10)} ${pct(r.bails)} ${(r.native === '1' ? 'yes' : r.native === '0' ? 'no' : '?').padEnd(6)} ${String(r.sites).padStart(5)} ${r.callee} (${r.top})`));
+    } else console.log('no jitcallee rows (needs [MonoJit] Count=1 with Direct=1 DirectLeaf=0, ts3native 0.36.250+)');
     const out = arg('--out');
     if (out) { writeFileSync(out, g.lines.join('\n') + '\n'); console.log(`wrote ${out}`); }
   }
