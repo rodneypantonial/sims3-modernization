@@ -15,7 +15,7 @@
 //   monohost.exe <repo>\game-copy\monohost\TS3W.exe <repo>\game-copy\assemblies selftest <repo>\game-copy\monohost\hostdata.txt
 // Yields are out of scope: P0 compiles only never-yielding methods, and monohost runs no task scheduler (P1 adds them).
 // Round 8 B6 (docs/207 §9.1): the ACCESSOR cases call the Sims3Gameplay* accessor fixtures of native/monohost/JitAccessors.cs
-// (hand-written; build.cmd compiles it against the game's Sims3GameplaySystems.dll); --env lists those 17 accessors too.
+// (hand-written; build.cmd compiles it against the game's Sims3GameplaySystems.dll); --env lists those accessors too.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -924,6 +924,10 @@ export const ACCESSORS: [string, string, number, string][] = [
   ['SimDescription.get_Age', 'AgeCase', 5, 'SimDescription.get_Age'],
   ['Corners.get_Item', 'CornersCase', 5, 'Corners.get_Item'],
   ['Household.EveryHumanSimDescription', 'EveryHumanCase', 2, 'Household.EveryHumanSimDescription'],
+  ['ScriptObject.get_Proxy', 'ProxyCase', 2, 'ScriptObject.get_Proxy'],
+  ['ScriptProxy.get_ObjectId', 'ProxyIdCase', 2, 'ScriptProxy.get_ObjectId'],
+  ['ObjectComponent subclasses get_BaseType', 'BaseTypeCase', 37, 'ItemComponent.get_BaseType'],
+  ['Enumerator..ctor Hashtable, SortedList, SortedList<,>, MatchCollection, LinkedList', 'EnumCtorCase', 5, 'Enumerator..ctor'],
 ];
 const ACCESSOR_CASES: Case[] = ACCESSORS.map(([name, fn, n]) => ({ name: `Acc ${name}`, body: `for (int i = 0; i < ${n}; i++) ${T(`JitAcc.${fn}(i)`)}` }));
 // ---- docs/537 §20 B3: the value-type field, element and object ops of B1 (MONOHOST_JITVTOPS=1): stfld.vt, ldelem.any.vt,
