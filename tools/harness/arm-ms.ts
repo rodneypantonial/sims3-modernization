@@ -63,9 +63,13 @@ function loadRun(tag: string) {
 
 export const jobOf = (tag: string) => tag.replace(/-\d{4}-\d{2}-\d{2}-/, '-').replace(/-rerun(-\d+)?$/, '');
 const f1 = (x: number) => x.toFixed(1);
+// separate-load ABBA (jobs <name>-off-1, -on-1, -on-2, -off-2): no in-load slices, so a job is one 'all' arm; the jobs of a pair are also
+// pooled as <name>, each with the arm from its job name, which gives the on - off row
+export const abbaOf = (tag: string) => jobOf(tag).match(/^(.*)-(off|on)-\d+$/);
 export function table(runs: { tag: string; arms: Record<string, Acc> }[]): string[] {
   const groups = new Map<string, typeof runs>();
   for (const r of runs) groups.set(jobOf(r.tag), [...(groups.get(jobOf(r.tag)) ?? []), r]);
+  for (const r of runs) { const m = abbaOf(r.tag); if (m && r.arms.all) groups.set(m[1], [...(groups.get(m[1]) ?? []), { tag: r.tag, arms: { [m[2]]: r.arms.all } }]); }
   if (groups.size > 1) groups.set('all runs given', runs);
   const out = [`| Job | runs | arm | s | ${MS_COLS.join(' ms/s | ')} ms/s | sum ms/s | ${STAGE_COLS.join(' ms/s | ')} ms/s | threaded ms/iter |`, `|${'---|'.repeat(7 + MS_COLS.length + STAGE_COLS.length)}`];
   for (const [job, rs] of groups) {
@@ -109,6 +113,10 @@ function selfCheck() {
   const t = table([{ tag: 'q-2026-11-02-a', arms: fromCols }, { tag: 'q-2026-11-03-a', arms: fromCols }, { tag: 'q-2026-11-02-b', arms: fromCols }]);
   assert.ok(t.some(l => l.startsWith('| q-a | | on - off | | -2.0 | -2.0 | -2.0 | -2.0 | -8.0 (-50%) | -2.0 | -2.0 | -0.2 |')), t.join('\n'));
   assert.ok(t.some(l => l.startsWith('| all runs given | 3 | off | 630 |')), t.join('\n'));
+  const ab = table(['x-2026-11-13-bp-a-off-1', 'x-2026-11-13-bp-a-on-1', 'x-2026-11-13-bp-a-on-2-rerun'].map(tag => ({ tag, arms: { all: fromCols.off } })));
+  assert.ok(ab.some(l => l.startsWith('| x-bp-a | | on - off | | +0.0 |')), ab.join('\n'));
+  assert.ok(ab.some(l => /^\| x-bp-a \| 3 \| on \|/.test(l)), 'pair pooled over its 3 jobs');
+  assert.equal(abbaOf('x-2026-11-13-bp-a-office'), null);
   console.log('arm-ms self-check ok');
 }
 
