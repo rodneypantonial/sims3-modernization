@@ -141,6 +141,12 @@ The offline phases bracket the dispatch reduction from 0.7% (init code, many cal
 
 EA: master keeps bare literals and refuses on 1.69 at the byte check. `TS3A()` lives on `ea169-port` only; the row it needs is in docs/68. In-game check: `tools/harness/queues/mintfuse-verify.json` (`node tools/harness/queue.ts tools/harness/queues/mintfuse-verify.json --no-smoke`).
 
+### 4.7 Fewest-dispatch placement and default ON (2026-11-13, ts3native 0.36.254)
+
+The first paired bench (12 rounds) had one case slower in every round, `ObjectGuid !=` (+6.4%). Mint dumps (`MONOHOST_JIT=dump`) showed its callees unchanged and one fusion in its loop (`brfalse.i4.s; ldloc.i4` -> `0x1AE`, handler 0xE58AE7 = the two base handlers merged) [verified]. The cause was the bench: the empty loop (case 20) that is subtracted from every case is one run, 9 dispatches per iteration stock and 7 with fusion, so a case whose own loop gained nothing (its `r++` was already EA's whole-run `0x1B2`) looked slower. Raw per-iteration it was not. The same dump showed greedy losing fusions (`0x1AE` blocked `0x1B2` one op later), so the matcher now picks the placement with the fewest dispatches (§4.2; selftest case added).
+
+Re-bench (fewest dispatches, base loop subtracted from both arms, 12 + 16 rounds, core 3): MintBench mix -6.8% interpreted / -3.9% compiled, empty loop -20%, List foreach -11%, JitSumPlain -10%, case 10 -0.8% / +1.7%, no case slower beyond the ±25-30% per-round noise; checksums equal in every process [measured offline]. Matcher cost with the same timer (`MONOHOST_MINTFUSE=eatime` for EA's): ~410 vs ~85 ns per run, about +35 ms per game load [inferred from the 2026-11-08 run counts]. `[MintFuse] Sub=1` in the repo ini; game correctness queue `mintfuse-sub-on-1113` prepared. Numbers: docs/data/results/2026-11-13-mintfuse-bench.md.
+
 ## 5. Call/return fast path (design)
 
 Hot path today [verified, capstone; instruction counts approximate]: `callvirt` `0xE549EB`-`0xE54B4B` on a cache hit ~48 instructions (it also tests the `0xED`/`0xEE` variants, spills ip and sp, and reloads the data items), common push `0xE56287`-`0xE5642E` ~85 (record save, depth and max-depth update, slot `MonoInvocation` reuse, transform-flag test, arena bump, native-body test, eval-stack and area pointers, init-locals test), `ret` `0xE591FF` + frame return `0xE543C7`-`0xE544D5` ~53 (depth, restore, arena pop, pending exception, newobj flag, value copy, yield flag). About **190 instructions and ~55 stores per interpreted call**, compiled C with most state spilled to `[ebp-x]`.

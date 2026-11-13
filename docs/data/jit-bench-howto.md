@@ -11,7 +11,7 @@ One agent, one piece. Host only: no game run, no game queue job. Tool: `tools/ji
 
 ## 1. Pick or add the bench case
 
-The cases are `HostTest.JitBench(c, n)` in `native/monohost/HostTest.cs`, named in `kJitCase` (and `kStep`) in `native/monohost/monohost-jit.cpp`. Each case is a loop of `n` iterations over one shape; the managed callee bodies are the game's own (mscorlib, SimIFace, Sims3GameplaySystems from `game-copy/assemblies`), so EA's interpreter and our compiled code run the real method bodies. Case 20 is the empty loop: the tool subtracts it.
+The cases are `HostTest.JitBench(c, n)` in `native/monohost/HostTest.cs`, named in `kJitCase` (and `kStep`) in `native/monohost/monohost-jit.cpp`. Each case is a loop of `n` iterations over one shape; the managed callee bodies are the game's own (mscorlib, SimIFace, Sims3GameplaySystems from `game-copy/assemblies`), so EA's interpreter and our compiled code run the real method bodies. Case 20 is the empty loop: the tool subtracts it, per process. A piece that changes the interpreter itself (`[MintFuse]`, `MONOHOST_MINT*`) also speeds up that loop, so compare raw per-iteration times or subtract the base arm's loop from both arms (docs/139 §4.7: a fake +6% on `ObjectGuid !=`).
 
 Existing cases worth reusing: 0-2 `Dictionary<int|ulong|ObjectGuid,..>.TryGetValue`, 3/12 `List` / `Dictionary` foreach, 4 `List` get_Item + Count, 5 `List.Add`, 6 boxed `Enum.Equals` + `GetHashCode`, 7 `GetType() == typeof`, 8 `Array.Resize`, 9 `Array.IndexOf`, 10 `ObjectGuid !=`, 13 `ContainsKey` + `set_Item`, 14 trivial compiled call (the smoke case), 21-30 inline / lazy-call shapes.
 

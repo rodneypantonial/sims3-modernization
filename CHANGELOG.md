@@ -18,6 +18,10 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 - **Boat diagnostics in ts3fixes (`boatgetoutdiag`, off; boat "no refusal" split, report only) and the household houseboat answer for the background lot check (`autofflot`, off).**
 - **Boat get-out script error guard (`boatgetoutguard`, ts3fixes, off).** A Sim you do not play that something resets while it fades out of a boat no longer hits a script error in `Boat.GetOutIntoWater`; it is reset instead, as the game itself does. Your household keeps the game's behaviour.
 
+### Switched on in plugin 0.36.254 (built, not in a release yet)
+
+- **Script code runs a little faster (`[MintFuse] Sub`, on).** The game already merges a few common instruction sequences of its script code into one step, but only when a whole short stretch matches. Now the same merges are also made inside longer stretches, in the way that leaves the fewest steps. In the offline benchmark the script mix runs about 4-7% faster, nothing slower; estimated 2-8 ms per second of game time (estimate, not measured in game). Loading costs about 35 ms more. Steam 1.67 only (the EA app refuses it and keeps the game's own behaviour).
+
 ### Switched on in plugin 0.36.253 (built, not in v0.2.12)
 
 - **Isla Paradiso no longer freezes on a broken bridge height (EA bug, `[EaCrashFixes]` `HeightsInfLoop` and `BridgeHeightNaN`, on; by Dalexlol, PR #394, #384).** One bridge in Isla Paradiso (seen with a community world file that adds it) reports a height that is not a number. The game kept it, a route over it got an endless path segment, and the game froze, sometimes during the world load. The terrain height is used there now; normal bridge heights are unchanged.
