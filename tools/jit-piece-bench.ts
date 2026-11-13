@@ -125,7 +125,7 @@ if (import.meta.main) {
     const gc = gameCopy();
     let commit = '';
     try { commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* not a checkout */ }
-    const samples = new Map<string, Map<number, { interp: number[]; compiled: number[] }>>(), sums = new Map<string, Map<number, number>>();
+    const rawS = new Map<string, Map<number, { interp: number[]; compiled: number[] }>>(), samples = new Map<string, Map<number, { interp: number[]; compiled: number[] }>>(), sums = new Map<string, Map<number, number>>();
     for (let round = 0; round < rounds; round++)
       for (const i of armOrder(arms.length, round)) {
         const a = arms[i], t0 = Date.now();
@@ -136,7 +136,10 @@ if (import.meta.main) {
         rmSync(logPath, { force: true });
         if (/CHECKSUM DIFFERS/.test(log)) console.log(`WARN ${a.name}: ${log.match(/jitbench case \d+ CHECKSUM DIFFERS.*/)![0]} (compiled result differs from the interpreter)`);
         sums.set(a.name, warmSums(log));
-        const pc = perCall(parseReps(log)), m = samples.get(a.name) ?? new Map();
+        const rr = parseReps(log), pc = perCall(rr), m = samples.get(a.name) ?? new Map();
+        const rw = rawS.get(a.name) ?? new Map<number, { interp: number[]; compiled: number[] }>();  // the logged per-iteration ns, loop not subtracted
+        for (const [c, x] of rr) { const q = rw.get(c) ?? { interp: [], compiled: [] }; q.interp.push(...x.interp); q.compiled.push(...x.compiled); rw.set(c, q); }
+        rawS.set(a.name, rw);
         for (const [c, x] of pc) { const s = m.get(c) ?? { interp: [], compiled: [] }; s.interp.push(...x.interp); s.compiled.push(...x.compiled); m.set(c, s); }
         samples.set(a.name, m);
         console.log(`${new Date().toISOString().slice(11, 19)} round ${round + 1}/${rounds} arm ${a.name} done (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
@@ -148,6 +151,6 @@ if (import.meta.main) {
     console.log('case  arm            interp med   p95   compiled med   p95   vs base   n');
     for (const x of rows) console.log(`${String(x.c).padStart(4)}  ${x.arm.padEnd(14)} ${f1(x.interpMed).padStart(10)} ${f1(x.interpP95).padStart(6)} ${f1(x.compMed).padStart(14)} ${f1(x.compP95).padStart(6)} ${(x === rows.find(y => y.c === x.c) ? '' : (x.vsBase >= 0 ? '+' : '') + f1(x.vsBase)).padStart(9)} ${String(x.n).padStart(3)}`);
     const out = arg('--json');
-    if (out) writeFileSync(out, JSON.stringify({ commit, core, rounds, reps: +reps, common, arms, rows, checksums }, null, 1) + '\n');
+    if (out) writeFileSync(out, JSON.stringify({ commit, core, rounds, reps: +reps, common, arms, rows, raw: summarize(arms, rawS), checksums }, null, 1) + '\n');
   }
 }
