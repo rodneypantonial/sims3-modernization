@@ -11,7 +11,7 @@
 // driver with yields) against out\MonoHostTest.dll (HostTest.cs) and prints PASS/FAIL lines; exit code = failed checks.
 // It also runs the M2 stubs (docs/119 §12; "m13 <hostdata> m2" for the sweep alone) and the M5 proof (docs/120 §8: the
 // unchanged ts3native [MonoThread] code with a worker; both threads interpreting at once, docs/120 §9).
-// docs/139 (env, selftest mode): MONOHOST_MINT=count|threaded|nocheck, MONOHOST_MINTFUSE=sub, MONOHOST_MINTBENCH=<n>.
+// docs/139 (env, selftest mode): MONOHOST_MINT=count|threaded|nocheck, MONOHOST_MINTFUSE=sub|eatime, MONOHOST_MINTBENCH=<n>.
 // docs/207 §7 (env, selftest mode): MONOHOST_JIT=off|dump|on|verify method compiler prototype (monohost-jit.cpp).
 // Never point it at the installed game: the exe is only mapped, but keep EA files out of git (copy under game-copy/).
 #include <windows.h>
@@ -1772,7 +1772,8 @@ static bool InstallMint() {
 static bool InstallSubFuse() {  // docs/139 §4 (native/ts3native/mintfuse.cpp)
     char v[64] = "";
     GetEnvironmentVariableA("MONOHOST_MINTFUSE", v, sizeof(v));
-    return strcmp(v, "sub") || mt::MfInstall();
+    mt::g_mfEaTimed = !strcmp(v, "eatime");  // EA's matcher behind the same shim, timed: the transform-cost base (docs/139 §4.7)
+    return (strcmp(v, "sub") && !mt::g_mfEaTimed) || mt::MfInstall();
 }
 static const char* MintName(DWORD op, char* buf) {
     const char* const* names = (const char* const*)(uintptr_t)0x11949E0;
