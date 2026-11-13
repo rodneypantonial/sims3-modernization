@@ -1,0 +1,4 @@
+piece,switch,default,interp_ns,compiled_ns,guarded_ns,calls_s_bp,calls_s_ip,calls_s_sv,calls_source,ms_s_bp,ms_s_ip,ms_s_sv,guard_cost_ms_s,verdict,bench_commit,note
+"C4 allocation exits","(not built)","off","","","","0","0","0","jit-bailcensus 2026-11-13 / docs/537 §21.4: 0 allocation exits in the census","0","0","0","","parked","","no bench: nothing built; parked since 2026-11-10"
+"StrKeys","(dropped, was [MonoJit] StrKeys)","off","","","","0","0","0","docs/537 §21.3: 0 native leave sites, 0 OffsetToStringData sites once String rows are native-body keys","0","0","0","","parked","","no bench: build removed again (I-476-2); BoundCall covers the String sites"
+"Method table above 2048","(not built)","off","","","","","","","boundcall-ab 2026-11-13 native.json: jitMethods = 2048 in BP and IP (table full)","","","","","parked","","no estimate yet: needs a refusal count of the methods past 2048 (jitFullN only counts the code region)"

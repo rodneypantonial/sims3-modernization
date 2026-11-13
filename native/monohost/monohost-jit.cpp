@@ -2594,34 +2594,56 @@ static void JitBenchRun() {
         JitCountReport();
         return;
     }
-    SetThreadAffinityMask(GetCurrentThread(), 1 << 2);
+    // MONOHOST_JITCORE (default 2): the pinned core; pick one the game's affinity leaves free when a game runs (tools/jit-piece-bench.ts)
+    char rv[16] = "", cv2[8] = "", cs[256] = "";
+    const int core = GetEnvironmentVariableA("MONOHOST_JITCORE", cv2, sizeof(cv2)) ? atoi(cv2) : 2;
+    SetThreadAffinityMask(GetCurrentThread(), (DWORD_PTR)1 << core);
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-    char rv[16] = "";
     GetEnvironmentVariableA("MONOHOST_JITREPS", rv, sizeof(rv));
-    const int reps = rv[0] ? atoi(rv) : 7;
+    const int reps = rv[0] ? (atoi(rv) < 1 ? 1 : atoi(rv) > 64 ? 64 : atoi(rv)) : 7;
+    // MONOHOST_JITCASES=14,15 (comma list): time only these cases (+ the empty loop 20) and skip MintBench; empty = all
+    bool want[JIT_CASES];
+    const bool pick = GetEnvironmentVariableA("MONOHOST_JITCASES", cs, sizeof(cs)) && cs[0];
+    for (int c = 0; c < JIT_CASES; c++) want[c] = !pick || c == 20;
+    for (char* p = cs; pick && *p;) { const int c = atoi(p); if (c >= 0 && c < JIT_CASES) want[c] = true; while (*p && *p != ',') p++; if (*p) p++; }
     double off[JIT_CASES], on[JIT_CASES];
+    static double sOffT[JIT_CASES][64], sOnT[JIT_CASES][64];  // every rep, for the median / p95 lines
     for (int c = 0; c < JIT_CASES; c++) {
+        if (!want[c]) continue;
         const int n = 200000;
         double bOff = 1e9, bOn = 1e9;
         int sOff = 0, sOn = 0;
-        for (int r = 0; r < reps; r++) {
-            JitSetPatched(false);
-            double t = JitTime(c, n, &sOff);
-            if (t < bOff) bOff = t;
-            JitSetPatched(true);
-            t = JitTime(c, n, &sOn);
-            if (t < bOn) bOn = t;
+        for (int r = 0; r < reps; r++) {  // arm order swapped each rep, as jit-bench's passes
+            for (int a = 0; a < 2; a++) {
+                const bool compiled = (a ^ (r & 1)) == 1;
+                JitSetPatched(compiled);
+                const double t = JitTime(c, n, compiled ? &sOn : &sOff);
+                (compiled ? sOnT : sOffT)[c][r] = t;
+                if (compiled) { if (t < bOn) bOn = t; } else if (t < bOff) bOff = t;
+            }
         }
         off[c] = bOff, on[c] = bOn;
         if (sOff != sOn) Log("jitbench case %d CHECKSUM DIFFERS: off %d on %d\n", c, sOff, sOn);
     }
+    JitSetPatched(true);
     const double loop = (off[20] + on[20]) / 2;
     // the empty loop's cost per iteration; a case whose loop steps by 64 or 256 (HostTest.JitBench) pays it that many times less
     static const int kStep[JIT_CASES] = {1, 1, 1, 256, 1, 1, 1, 1, 1, 1, 1, 1, 256, 1, 1, 1, 1, 1, 64, 64, 1, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64};
-    Log("jitbench (best of %d, n = 200000, pinned; ns per iteration, loop overhead %.1f ns / the case's step subtracted):\n", reps, loop);
+    Log("jitbench (best of %d, n = 200000, pinned core %d; ns per iteration, loop overhead %.1f ns / the case's step subtracted):\n", reps, core, loop);
     for (int c = 0; c < JIT_CASES; c++)
-        if (c != 20) Log("jitbench case %2d %-40s interp %7.1f ns  compiled %7.1f ns  speedup %.2fx  saved %6.1f ns\n", c, kJitCase[c], off[c] - loop / kStep[c],
+        if (c != 20 && want[c]) Log("jitbench case %2d %-40s interp %7.1f ns  compiled %7.1f ns  speedup %.2fx  saved %6.1f ns\n", c, kJitCase[c], off[c] - loop / kStep[c],
             on[c] - loop / kStep[c], (off[c] - loop / kStep[c]) / (on[c] - loop / kStep[c]), off[c] - on[c]);
+    // raw reps per case and arm (loop overhead not subtracted; the tool takes it off with case 20's median): tools/jit-piece-bench.ts
+    for (int c = 0; c < JIT_CASES; c++) {
+        if (!want[c]) continue;
+        char line[64 * 2 * 12 + 64];
+        for (int a = 0; a < 2; a++) {
+            int k = sprintf_s(line, sizeof(line), "jitbench reps case %d step %d %s", c, kStep[c], a ? "compiled" : "interp");
+            for (int r = 0; r < reps; r++) k += sprintf_s(line + k, sizeof(line) - k, " %.2f", (a ? sOnT : sOffT)[c][r]);
+            Log("%s\n", line);
+        }
+    }
+    if (pick) return;
     // whole MintBench (docs/139), JIT off vs on, interleaved
     int n = 3000, s0 = 0, s1 = 0;
     void* args[1] = {&n};
