@@ -103,16 +103,37 @@ this busy machine); by instruction count ~2-3 cycles per lazy call out of 25-110
 
 ## Build
 
-| File (`<main checkout>/game-copy/`) | sha256 |
-|---|---|
-| `ts3native.asi.jittime-1114` (0.36.258) | ASI_SHA |
-| `ts3native.ini.jittime-1114` (= branch ini, `Time=0`, `[MonoJit] Enabled=0`) | INI_SHA |
+**NOT PARKED YET.** The final asi build waits for a build window: `boundcall-abba-1113` (timing, 8 jobs) started 22:58 UTC
+right after the last source change, so the build rule blocked it. In the next window (no `*-ab*` / `*abba*` queue running):
+
+```
+native\ts3native\build.cmd out-jt          (selftest must print "monojit: ok" and "selftest ok")
+copy out-jt\ts3native.asi  <main>\game-copy\ts3native.asi.jittime-1114
+copy out-jt\ts3native.ini  <main>\game-copy\ts3native.ini.jittime-1114
+copy out-jt\ts3native.map  <main>\game-copy\ts3native.map.jittime-1114
+sha256 all three -> this table + docs/data/builds.json
+```
+then the gates still open below (replays, selftest-all). An earlier build of this branch (before the guard counter and the
+include move) passed the native selftest with the new timing asserts; it is not the one to park.
 
 0.36.258 = 0.36.256 (jit-bundle-1113) + this; 0.36.257 is left for the table-grow branch.
 
 ## Gates (host / static, 2026-11-14, no game run)
 
-GATES_SECTION
+- Native build + selftest (`native/ts3native/build.cmd out-jt`, 0.36.258, before the last two edits): `monojit: ok`,
+  `selftest ok`; the Mode=2 test now asserts one timed pair, no wrap, no pair from a mismatch.
+- Host corpus, bundle ON-arm env + `MONOHOST_JIT=verify` (final host code): `MONOHOST_JITTIME=1` and `=0` both: 272 cases,
+  1 differ (case 110, the known stack-trace text), 0 unstable, per-call verify MISMATCH 0, `SELFTEST OK: 40 passed, 0 failed`
+  (the bundle handoff says 41; 40 with and without Time, so not from this change: check on the bundle build).
+  Time=1: 2.35 M timed pairs, 0 dropped, 0 wrapped, 917 rows.
+- Sanity (jit < interp on known-gain cases), host rows vs `jit-piece-bench`: JitSum 64 interp 997 ns / compiled 349 ns vs bench
+  1037 / 301 ns; Math.Min 175 / 23 ns; JitK.DivUnI4 / MulI4 jit < interp. `node tools/jit-time.ts --self-check`: OK.
+- NoGuard bench: see Guards.
+- **Open (next build window):** replays BP / IP / SV c3g with `MONOHOST_JITTIME=1` (`node tools/jit-replay.ts --run
+  <main>/probe-out/jit-capture-<w>-c3g.txt --lazy --switches Wide=1,Inline=2,ClauseLazy=1,DirectLeaf=0,Bind=1,BoundCall=3,RetTeardown=0,VtOps=0,CallExit=0,NewVt=0,FastCopy=0,Ldsflda=0`,
+  env `MONOHOST_MINTFUSE=sub`); `node tools/selftest-all.ts`; the final native build above. Not run now: monohost / selftest-all
+  load the CPU and a timing queue is running.
+- Note: a monohost run killed by `spawnSync`'s timeout leaves its child `monohost.exe` running; kill leftovers by path.
 
 ## Stage 2 queue spec (not written: the queue agent owns it)
 
