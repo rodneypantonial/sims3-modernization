@@ -16,6 +16,7 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 - **Unseen townies wait instead of planning while another route search holds the lock (`[GoalValidRO] UnseenDefer=1`, off).** Only for Sims you don't play and can't see; your household, the selected Sim and any Sim of unknown scope always plan as normal. After `UnseenDeferMaxMs` (2 s) the plan runs as in the base game.
 - **Route hitch diagnostics (counters and log lines only, `[RouteAsync] FbApplyLog=1` for the per-lot log).** Times the game's pending lot updates before a route, counts refused replans by reason and the waits for the route worker by site.
 - **Boat diagnostics in ts3fixes (`boatgetoutdiag`, off; boat "no refusal" split, report only) and the household houseboat answer for the background lot check (`autofflot`, off).**
+- **Boat get-out script error guard (`boatgetoutguard`, ts3fixes, off).** A Sim you do not play that something resets while it fades out of a boat no longer hits a script error in `Boat.GetOutIntoWater`; it is reset instead, as the game itself does. Your household keeps the game's behaviour.
 
 ## v0.2.12 (2026-11-13)
 

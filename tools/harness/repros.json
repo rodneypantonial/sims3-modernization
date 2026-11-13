@@ -66125,5 +66125,83 @@
     "switches": [
       "autt2callpet"
     ]
+  },
+  {
+    "id": "ip-boat-getout-stress",
+    "bug": "docs/257 §7-§9: EA Boat.GetOut checks the SittingInBoat posture, clears RoutingParent, yields in FadeOut, then GetOutIntoWater reads (a.Posture as SittingInBoat).SeatSlot unchecked: NullReferenceException at GetOutIntoWater+0x1d when another task replaced the posture during the fade (33 natural sightings, all NPCs, mostly Isla Paradiso)",
+    "fix": "ts3fixes boatgetoutguard (BoatGetOutDiag.cs, docs/257 §9): the NRE out of GetOut with a stale posture is swallowed for a known NPC and the Sim is reset (EA reset end state); household / selected / unknown scope keep EA's error",
+    "save": "Baseline-IP",
+    "note": "Stress, forced (Rodney 11-13: repro by doing it over and over with many boats). boat_getout_stress picks up to 10 NPCs (known non-active household, teen or older, home lot) + the active Sim, teleports them to the nearest shore of the active Sim (setup_sims rules: cancel, teleport, motives, autonomy off), gives each its own BoatSpeedBoat on the water (owner lot = its home), forces Board Boat and Get Out Into Water (player-directed) in a loop, and in the GetOut fade window (still SittingInBoat, RoutingParent null) forces a posture writer on every 2nd NPC window (mix: boat reset = EA SittingInBoat.OnReset path, Sim reset, posture = Standing) and once on the household Sim (standing). Stops at the first hit (auto: guard off = first stale NRE, counter 947; guard on = first guard hit 953 + household kept 954) or 60 windows. boatgetoutdiag on in both arms logs the writer (boatgetout replaced/stale lines) before the guard acts.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "boatgetoutdiag": true
+        },
+        "waitS": 1,
+        "note": "diag on in both arms: writer line + stale counter"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "boat_getout_stress",
+        "args": {
+          "start": true,
+          "sims": 10,
+          "household": true,
+          "iterations": 60,
+          "every": 2,
+          "writer": "mix",
+          "stopOn": "auto"
+        },
+        "waitS": 20,
+        "note": "Board Boat first: the Sims swim / walk a few metres to their boats"
+      },
+      {
+        "cmd": "boat_getout_stress",
+        "args": {
+          "result": true
+        },
+        "waitS": 240,
+        "note": "progress row (no require yet)"
+      },
+      {
+        "cmd": "boat_getout_stress",
+        "args": {
+          "result": true
+        },
+        "waitS": 240,
+        "note": "progress row"
+      },
+      {
+        "cmd": "boat_getout_stress",
+        "args": {
+          "result": true,
+          "require": true,
+          "stop": true
+        },
+        "note": "FAILS unless forced in a fade window and (guard off) >= 1 stale NRE, or (guard on) guard hit >= 1, stale == hit + household, household kept >= 1 when the household Sim was forced"
+      }
+    ],
+    "expect": "OFF (boatgetoutguard off): >= 1 Boat:GetOutIntoWater NullReferenceException script error, boatgetoutdiag_stale >= 1, a \"boatgetout replaced\" line naming the writer; ON: boatgetoutguard_hit >= 1, every NPC NRE swallowed (stale == hit + household), boatgetoutguard_skipped_household >= 1 with exactly the household Sim's GetOutIntoWater script error; no crash",
+    "cleanup": [
+      {
+        "cmd": "boat_getout_stress",
+        "args": {
+          "stop": true
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": true
+        }
+      }
+    ]
   }
 ]
