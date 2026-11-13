@@ -411,6 +411,9 @@ static void JitReplayRun() {
     for (int i = 0; i < g_jrWhyN; i++) Log("jit replay reason %s: %s x%d\n", g_jrRow[g_jrWhy[i].meth].name, g_jrWhy[i].why, g_jrWhy[i].n);
     Log("jit replay: the hash walk reached %ld GC cells with no vtable (not followed)\n", g_jrNotObj);
     if (g_jitCover) JitCoverReport();
+    if (g_jitRtOn || g_jrtCtr.rtdKillWhy)  // docs/537 §26, before the summary line tools/jit-replay.ts waits for
+        Log("jit ret teardown: on %ld, sites %ld, bails %ld, verified %ld, MISMATCH %ld, skipped %ld, faults %ld, kill %ld\n", g_jrtCtr.rtdOn, g_jrtCtr.rtdSites,
+            g_jrtCtr.rtdBails, g_jrtCtr.rtdVerified, g_jrtCtr.rtdMismatch, g_jrtCtr.rtdVSkipped, g_jrtCtr.rtdFaults, g_jrtCtr.rtdKillWhy);
     Log("jit replay: %d inputs, %d ran, %d differ, %d unstable, %d skipped, %d faulted%s; per-call verify: ok %ld, MISMATCH %ld, abandoned (exception) %ld\n",
         tot[0], tot[1], tot[3], tot[2], tot[4], tot[6], tot[5] ? ", STOPPED on a fault" : "", g_jvOk - ok0, g_jvMismatch - mm0, g_jvAbandoned - ab0);
 }

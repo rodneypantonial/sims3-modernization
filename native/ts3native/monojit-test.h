@@ -935,6 +935,179 @@ static void TestMonoJitFastCopy() {
     g_jitFastCopy = false;
 }
 
+// docs/537 §26 [MonoJit] RetTeardown: the block on a fake interpreter frame (records, state, chunk, ThreadContext), every bail
+// condition, EmitExit's bytes on and off, the Mode=2 differential through the real JitEnter / verify path (equal, then a
+// negative control that kills the piece), and the fault watch (a fault in the tests resumes at the bail and kills)
+static BYTE g_jrFrm[0x5200], g_jrSt[0x150], g_jrChunk[0x200], g_jrCtx[0x18], g_jrInv[0x28], g_jrCInv[0x28], g_jrRm[0x48];
+static DWORD g_jrSlot[2], g_jrCEval[4], g_jrEv[4], g_jtRtTo, g_jtRtBlob2;
+static unsigned short g_jrCode[2] = {JT_MYSTERY, 0}, g_jrRetW[2] = {JT_RET, 0};
+static BYTE* const g_jrEbp = g_jrFrm + 0x5000;
+static __declspec(naked) void JtRtRun() {
+    __asm {
+        push ebp
+        push ebx
+        push esi
+        push edi
+        mov g_jtEsp, esp
+        mov ebp, g_jtEbpIn
+        mov esi, g_jtSpIn
+        mov edi, g_jtIpIn
+        jmp dword ptr [g_jtRtTo]
+    }
+}
+static __declspec(naked) void JtRtBadEa() {  // negative control: EA's path plus one write the block never makes (callee eval stack)
+    __asm {
+        inc dword ptr [esi - 8]
+        jmp dword ptr [g_jtRtBlob2]
+    }
+}
+static DWORD* JrW(BYTE* p, int off) { return (DWORD*)(p + off); }
+static BYTE* JrRec(int d) { return g_jrEbp - 0x4C74 + d * 0x130; }
+static void JrFix(bool isVoid) {  // depth 2: callee record 2, caller record 1; esi = callee eval + 8 (one value) or + 0
+    memset(g_jrFrm, 0, sizeof(g_jrFrm)), memset(g_jrSt, 0, sizeof(g_jrSt)), memset(g_jrChunk, 0, sizeof(g_jrChunk)), memset(g_jrCtx, 0, sizeof(g_jrCtx));
+    memset(g_jrInv, 0, sizeof(g_jrInv)), memset(g_jrCInv, 0, sizeof(g_jrCInv)), memset(g_jrRm, 0, sizeof(g_jrRm));
+    memset(g_jrSlot, 0, sizeof(g_jrSlot)), memset(g_jrCEval, 0, sizeof(g_jrCEval)), memset(g_jrEv, 0xEE, sizeof(g_jrEv));
+    g_jrEv[0] = 0x11111111, g_jrEv[1] = 0x22222222;
+    *JrW(g_jrEbp, 8) = (DWORD)(uintptr_t)g_jrSt, *JrW(g_jrEbp, 0xC) = (DWORD)(uintptr_t)g_jrCtx;
+    *JrW(g_jrEbp, -8) = (DWORD)(uintptr_t)g_jrInv, *JrW(g_jrEbp, -0x2C) = (DWORD)(uintptr_t)JrRec(2);
+    *JrW(g_jrSt, 0x140) = 2, *JrW(g_jrSt, 0x13C) = (DWORD)(uintptr_t)g_jrChunk;
+    *JrW(g_jrChunk, 0) = (DWORD)(uintptr_t)(g_jrChunk + 0x80), *JrW(g_jrChunk, 4) = (DWORD)(uintptr_t)(g_jrChunk + 0x200);
+    g_jrRm[0x44] = isVoid ? 1 : 0;
+    *JrW(g_jrInv, 4) = (DWORD)(uintptr_t)g_jrRm, *JrW(g_jrInv, 8) = (DWORD)(uintptr_t)g_jrSlot;
+    *JrW(g_jrInv, 0x10) = (DWORD)(uintptr_t)(g_jrChunk + 0x40), *JrW(g_jrInv, 0x18) = (DWORD)(uintptr_t)g_jrEv;  // eval stack base
+    *JrW(g_jrCInv, 4) = 0xC4C4C4C4;
+    *JrW(JrRec(2), 0) = (DWORD)(uintptr_t)g_jrInv;
+    BYTE* r1 = JrRec(1);
+    *JrW(r1, 0) = (DWORD)(uintptr_t)g_jrCInv, *JrW(r1, 4) = (DWORD)(uintptr_t)g_jrCode, *JrW(r1, 8) = (DWORD)(uintptr_t)g_jrCEval;
+    *JrW(r1, 0xC) = 0xCCCC0000, *JrW(r1, 0x10) = 0x10101010;
+    g_jtEbpIn = (DWORD)(uintptr_t)g_jrEbp, g_jtSpIn = (DWORD)(uintptr_t)g_jrEv + (isVoid ? 0 : 8), g_jtIpIn = (DWORD)(uintptr_t)g_jrRetW;
+}
+static void JrCheckReturned(bool isVoid) {  // EA's frame return, field by field (docs/130 §1.3, 0xE543C7)
+    BYTE* r1 = JrRec(1);
+    assert(g_jtEdi == (DWORD)(uintptr_t)g_jrCode && g_jtEax == JT_MYSTERY && *JrW(g_jrSt, 0x140) == 1);
+    assert(*JrW(g_jrEbp, -8) == (DWORD)(uintptr_t)g_jrCInv && *JrW(g_jrEbp, -4) == (DWORD)(uintptr_t)g_jrCode && *JrW(g_jrEbp, -0x2C) == (DWORD)(uintptr_t)r1);
+    assert(*JrW(g_jrEbp, -0x10) == 0xC4C4C4C4 && *JrW(g_jrEbp, -0xC) == 0xCCCC0000 && *JrW(g_jrEbp, -0x14) == 0x10101010);
+    assert(*JrW(g_jrCtx, 8) == (DWORD)(uintptr_t)g_jrCInv && *JrW(g_jrChunk, 0) == (DWORD)(uintptr_t)(g_jrChunk + 0x40) && !*JrW(g_jrInv, 0x10));
+    if (isVoid) assert(g_jtEsi == (DWORD)(uintptr_t)g_jrCEval && !g_jrCEval[0] && !g_jrSlot[0] && *JrW(r1, 8) == (DWORD)(uintptr_t)g_jrCEval);
+    else assert(g_jtEsi == (DWORD)(uintptr_t)(g_jrCEval + 2) && g_jrSlot[0] == 0x11111111 && g_jrSlot[1] == 0x22222222 && g_jrCEval[0] == 0x11111111 &&
+                g_jrCEval[1] == 0x22222222 && *JrW(r1, 8) == (DWORD)(uintptr_t)(g_jrCEval + 2));
+}
+static void JrRun(DWORD to) { g_jtRtTo = to; ((void (*)())JtRtRun)(); }
+static void TestMonoJitRetTeardown() {
+    Ts3nCounters& C = ts3native_counters;
+    u8* blk = (u8*)VirtualAlloc(NULL, 8192, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    assert(blk);
+    // install: refused while ret / ret.void are neither EA's nor CallPath's handlers (the test table's stop stub)
+    assert(!JitRtInstall(blk, 4096) && !g_jitRtEntry[0]);
+    g_jtTable[6] = MC_EA[0], g_jtTable[7] = MC_EA[1];
+    assert(JitRtEmit(blk + 4096, 4096));  // a second block: the "EA handler" of the differential below
+    const DWORD blob2Off = (DWORD)(uintptr_t)(blk + 4096);
+    const size_t n = JitRtInstall(blk, 4096);
+    g_jtTable[6] = g_jtTable[7] = (DWORD)(uintptr_t)JitTestStop;
+    assert(n > 200 && n < 1024 && C.rtdOn == 1 && g_jitRtEntry[0] && !((uintptr_t)g_jitRtEntry[0] & 3) && g_jitRtEntry[0][0] == 0x8B && g_jitRtEntry[0][1] == 0xFF);
+    g_jitRtOn = true, g_jitRtDead = 0;
+    // ret and ret.void: EA's frame return, the caller's next word dispatched through the table
+    const LONG b0 = C.rtdBails;
+    JrFix(false), JrRun((DWORD)(uintptr_t)g_jitRtEntry[0]), JrCheckReturned(false);
+    JrFix(true), JrRun((DWORD)(uintptr_t)g_jitRtEntry[1]), JrCheckReturned(true);
+    assert(C.rtdBails == b0);
+    // every EA special case leaves to EA's handler (the table entry of the opcode) with nothing written
+    for (int c = 0; c < 9; c++) {
+        JrFix(false);
+        switch (c) {
+        case 0: *JrW(g_jrInv, 0x18) -= 8; break;                                    // values left on the eval stack
+        case 1: *JrW(g_jrSt, 0x140) = 0; break;                                     // depth 0
+        case 2: g_jrSt[0x149] = 1; break;                                           // yield
+        case 3: *JrW(g_jrInv, 0x20) = 0x1234; break;                                // pending exception
+        case 4: *JrW(JrRec(2), 0x14) = 1; break;                                    // newobj return
+        case 5: *JrW(g_jrInv, 0x10) = 0; break;                                     // no arena base
+        case 6: *JrW(g_jrSt, 0x13C) = 0; break;                                     // no chunk
+        case 7: *JrW(g_jrInv, 0x10) = (DWORD)(uintptr_t)(g_jrChunk + 0xC); break;   // base in the chunk header: EA's out-of-line pop
+        case 8: *JrW(g_jrInv, 0x10) = (DWORD)(uintptr_t)(g_jrChunk + 0x84); break;  // base past the top: EA's out-of-line pop
+        }
+        const DWORD depth = *JrW(g_jrSt, 0x140);
+        assert(!JitRtEligible((DWORD)(uintptr_t)g_jrEbp, g_jtSpIn, 6));
+        JrRun((DWORD)(uintptr_t)g_jitRtEntry[0]);
+        assert(g_jtEax == 6 && g_jtEdi == (DWORD)(uintptr_t)g_jrRetW && g_jtEsi == g_jtSpIn && *JrW(g_jrEbp, -4) == (DWORD)(uintptr_t)g_jrRetW);
+        assert(*JrW(g_jrSt, 0x140) == depth && *JrW(g_jrEbp, -8) == (DWORD)(uintptr_t)g_jrInv && !g_jrSlot[0] && !g_jrCEval[0] && C.rtdBails == b0 + c + 1);
+    }
+    JrFix(false);
+    assert(JitRtEligible((DWORD)(uintptr_t)g_jrEbp, g_jtSpIn, 6));
+    // EmitExit: on = mov edi, ip; jmp entry; off, ret.vt and Mode=2 = the bytes as before (zero instructions off-path)
+    {
+        u8 buf[64];
+        const unsigned short* ip = g_jrRetW;
+        Em e{buf};
+        const LONG s0 = C.rtdSites;
+        EmitExit(e, ip, 6, true);
+        assert(e.p - buf == 16 && buf[6] == 0xBF && buf[11] == 0xE9 && buf + 16 + *(int*)(buf + 12) == g_jitRtEntry[0] && C.rtdSites == s0 + 1);
+        e.p = buf, EmitExit(e, ip, 7, true);
+        assert(buf + 16 + *(int*)(buf + 12) == g_jitRtEntry[1]);
+        e.p = buf, EmitExit(e, ip, 8, true);  // ret.vt
+        assert(e.p - buf == 30 && buf[11] == 0x89 && buf[24] == 0xFF && buf[25] == 0x25);
+        g_jitRtOn = false;
+        e.p = buf, EmitExit(e, ip, 6, true);
+        assert(e.p - buf == 30 && buf[11] == 0x89 && C.rtdSites == s0 + 2);
+        g_jitRtOn = true, g_jitMode = 2;
+        e.p = buf, EmitExit(e, ip, 6, true);
+        assert(e.p - buf == 16 && buf + 16 + *(int*)(buf + 12) == (const u8*)JitVerifyExitStub);
+        g_jitMode = 1;
+    }
+    // Mode=2 differential through JitEnter -> JitVerifyEnterStub -> JitVerifySlow -> JitRtTrap; "EA" = the second block
+    JitEnt* trap = JitAdd((DWORD)(uintptr_t)g_jitRtTrapW);
+    assert(trap);
+    trap->native = NULL, trap->orig = 0, trap->m = NULL;
+    g_jitVerifyOn = 1, g_jitRtEvery = 1;
+    g_jtRtBlob2 = blob2Off + (DWORD)(g_jitRtEntry[0] - blk), g_jtTable[6] = g_jtRtBlob2;
+    JitRegs r = {};
+    JrFix(false);
+    r.edi = g_jtIpIn, r.esi = g_jtSpIn, r.ebp = g_jtEbpIn;
+    assert(!JitRtBegin(&r, 6, true) && !JitRtBegin(&r, 8, false));  // busy activation; ret.vt
+    void* to = JitRtBegin(&r, 6, false);
+    assert(to == g_jitRtEntry[0] && g_jrtV.state == 1 && *JrW(JrRec(1), 4) == (DWORD)(uintptr_t)g_jitRtTrapW);
+    JrRun((DWORD)(uintptr_t)to);
+    assert(C.rtdVerified == 1 && !C.rtdMismatch && !g_jrtV.state && *JrW(JrRec(1), 4) == (DWORD)(uintptr_t)g_jrCode);
+    JrCheckReturned(false);
+    JrFix(true);  // ret.void
+    r.esi = g_jtSpIn;
+    g_jtTable[7] = blob2Off + (DWORD)(g_jitRtEntry[1] - blk);
+    JrRun((DWORD)(uintptr_t)JitRtBegin(&r, 7, false));
+    assert(C.rtdVerified == 2 && !C.rtdMismatch && !g_jrtV.state);
+    JrCheckReturned(true);
+    // negative control: "EA" writes one more word: mismatch, kill switch, both entries now jump to their bails
+    g_jtTable[6] = (DWORD)(uintptr_t)JtRtBadEa;
+    JrFix(false);
+    r.esi = g_jtSpIn;
+    JrRun((DWORD)(uintptr_t)JitRtBegin(&r, 6, false));
+    assert(C.rtdMismatch == 1 && C.rtdKillWhy == 1 && !C.rtdOn && g_jitRtDead && !g_jrtV.state && g_jitRtEntry[0][0] == 0xEB && g_jitRtEntry[1][0] == 0xEB);
+    assert(g_jtEdi == (DWORD)(uintptr_t)g_jrCode && *JrW(JrRec(1), 4) == (DWORD)(uintptr_t)g_jrCode && g_jrEv[0] == 0x11111112);  // EA's result stands
+    assert(!JitRtBegin(&r, 6, false));  // no verify after the kill
+    g_jtTable[6] = g_jtTable[7] = (DWORD)(uintptr_t)JitTestStop;
+    JrFix(false), JrRun((DWORD)(uintptr_t)g_jitRtEntry[0]);
+    assert(g_jtEax == 6 && *JrW(g_jrSt, 0x140) == 2);  // killed: the old exit
+    {   // after the kill no site jumps to the block
+        u8 buf[64];
+        Em e{buf};
+        EmitExit(e, g_jrRetW, 6, true);
+        assert(e.p - buf == 30);
+    }
+    // fault watch: a fault in the read-only tests resumes at the bail (EA's handler from the same state) and kills
+    JitRtPatch(g_jitRtEntry[0], 0x8B, 0xFF), JitRtPatch(g_jitRtEntry[1], 0x8B, 0xFF);
+    g_jitRtDead = 0, C.rtdOn = 1, C.rtdKillWhy = 0;
+    JrFix(false);
+    *JrW(g_jrEbp, -8) = 0x10;  // callee MonoInvocation unreadable
+    const LONG f0 = C.rtdFaults;
+    JrRun((DWORD)(uintptr_t)g_jitRtEntry[0]);
+    assert(C.rtdFaults == f0 + 1 && C.rtdKillWhy == 2 && !C.rtdOn && g_jtEax == 6 && g_jtEdi == (DWORD)(uintptr_t)g_jrRetW && g_jitRtEntry[0][0] == 0xEB);
+    // leave nothing behind
+    RemoveVectoredExceptionHandler(g_jitRtVeh);
+    g_jitRtVeh = NULL, g_jitRtOn = false, g_jitRtDead = 0, g_jitVerifyOn = 0, g_jitRtEvery = 16;
+    memset(g_jitRtEntry, 0, sizeof(g_jitRtEntry)), g_jitRtLo = g_jitRtHi = NULL;
+    trap->ip = 0xFFFFFFFF;  // a tombstone: the probe chain stays intact, nothing matches it
+    VirtualFree(blk, 0, MEM_RELEASE);
+    memset((void*)&C.rtdOn, 0, 8 * sizeof(LONG));
+    printf("monojit retteardown: ok\n");
+}
 static void TestMonoJit() {
     Ts3nCounters& C = ts3native_counters;
     // default: nothing installed without the switch, and the switch alone does nothing on another exe
@@ -1361,6 +1534,7 @@ static void TestMonoJit() {
     TestMonoJitNewVt();
     TestMonoJitCount();
     TestMonoJitFastCopy();
+    TestMonoJitRetTeardown();
 
     // the region: code pages are not writable once a method is done
     MEMORY_BASIC_INFORMATION mbi;

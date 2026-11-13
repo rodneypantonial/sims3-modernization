@@ -358,6 +358,14 @@ struct Em {
     }
 };
 static void Fix(u8* rel, const u8* target) { *(int*)rel = (int)(target - (rel + 4)); }
+// docs/537 §26 [MonoJit] RetTeardown (MONOHOST_JITRETTD=1): the game's code (monojit-ret.h), the game's rt* counters
+struct JrtCtr { volatile LONG rtdOn, rtdSites, rtdBails, rtdVerified, rtdMismatch, rtdVSkipped, rtdFaults, rtdKillWhy; };
+static JrtCtr g_jrtCtr;
+#define JRT_CTR g_jrtCtr
+#define JRT_TABLE MINT_TABLE
+#define JRT_UNIMPL MINT_UNIMPL
+#define JRT_NL "\n"
+#include "../ts3native/monojit-ret.h"
 
 // ---- compiled method table: ip -> native (open addressing, 16-byte entries) ----
 struct JitEnt { DWORD ip; u8* native; DWORD orig; u8* rm; };
@@ -507,6 +515,7 @@ static void EmitExit(Em& e, const unsigned short* ip, DWORD op, bool ret) {
     }
     e.b(0xBF); e.d((DWORD)(uintptr_t)ip);   // mov edi, ip
     if (ret && g_jitMode == 3) { e.jmpTo((const void*)JitVerifyExitStub); return; }
+    if (ret && (op == 6 || op == 7) && g_jitRtOn && !g_jitRtDead) { e.jmpTo(g_jitRtEntry[op - 6]); g_jrtCtr.rtdSites++; return; }  // RetTeardown
     e.op(0x89, EDI, EBP, -4);                // mov [ebp-4], edi
     e.movRI(EAX, op);
     e.rr(0x8B, EAX, EDX);                    // mov edx, eax (rr: r/m operand first, reg operand second)
@@ -1915,6 +1924,11 @@ static void* JitOrig(JitRegs* r, DWORD ip, DWORD op) {
     *(DWORD*)(uintptr_t)(r->ebp - 4) = ip;
     return (void*)(uintptr_t)((const DWORD*)(uintptr_t)MINT_TABLE)[op];  // the live entry, as EmitExit
 }
+using mt::McScratch;
+using mt::MC_EA;
+using mt::McOwns;
+#define JRT_PART2
+#include "../ts3native/monojit-ret.h"
 static JitMeth* JitMethOf(const u8* rm) {
     for (int i = 0; i < g_jitMethN; i++) if (g_jitMeth[i].rm == rm) return &g_jitMeth[i];
     return NULL;
@@ -1995,6 +2009,7 @@ static __declspec(naked) void JitLazyMat() {  // edi = exit ip, eax = opcode; [e
     }
 }
 static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
+    if (g_jrtV.state && r->edi == (DWORD)(uintptr_t)g_jitRtTrapW) return JitRtTrap(r);  // RetTeardown verify (docs/537 §26)
     if (!e) e = JitFind(r->edi);
     if (g_jitVerifyOn == 2) {  // count mode
         g_jitEnterN++;
@@ -2018,7 +2033,12 @@ static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
     int outer = 0;
     for (DWORD k = 0; k < depth; k++) if (g_jitV[k].active && g_jitV[k].ebp == r->ebp) outer = g_jitV[k].phase;
     if (fromExit) {  // a compiled ret
-        if (!mine || v.phase != 1) return JitOrig(r, r->edi, e->orig);
+        if (!mine || v.phase != 1) {
+            bool busy = g_jitVerifyOn != 1;  // RetTeardown verify only with the verify path on, outside every verified call of this activation
+            for (DWORD k = 0; k < JIT_VD; k++) busy |= g_jitV[k].active && g_jitV[k].ebp == r->ebp;
+            if (void* blk = JitRtBegin(r, e->orig, busy)) return blk;
+            return JitOrig(r, r->edi, e->orig);
+        }
         v.rn = JitRetBytes(r, e->orig, (const unsigned short*)(uintptr_t)r->edi, v.r1);
         v.s0->Take(*v.s1);
         JitKeepPass(*v.nw, *v.s0, *v.s1, v.r1, v.rn, v.calleeRegion);  // copies of what the compiled pass allocated, before the restore
@@ -2194,6 +2214,9 @@ static void JitStats() {
         g_jitEntN, (unsigned)(sizeof(JitEnt) * (JIT_TAB_N + 4096) / 1024), g_jitPosN);
     Log("jit: satb barrier: %ld compiled heap stores logged in spans, %ld worker entries sent back to the interpreter\n", g_jitSatbStores, g_jitSatbBails);
     Log("jit verify: free cells left out %ld\n", g_jvFreeCells);
+    if (g_jitRtOn || g_jrtCtr.rtdKillWhy)
+        Log("jit ret teardown: on %ld, sites %ld, bails %ld, verified %ld, MISMATCH %ld, skipped %ld, faults %ld, kill %ld\n", g_jrtCtr.rtdOn, g_jrtCtr.rtdSites,
+            g_jrtCtr.rtdBails, g_jrtCtr.rtdVerified, g_jrtCtr.rtdMismatch, g_jrtCtr.rtdVSkipped, g_jrtCtr.rtdFaults, g_jrtCtr.rtdKillWhy);
     if (g_jitInline) Log("jit: inlined call sites %ld, sites refused by the inliner %ld, fast paths run %ld (count mode)\n", g_jitInlined, g_jitInlineNo, g_jitInlineHits);
     if (g_jitLazy) {
         int gf = 0;
@@ -2630,6 +2653,14 @@ static bool InstallJit() {
         g_jitTab = (JitEnt*)VirtualAlloc(NULL, sizeof(JitEnt) * (JIT_TAB_N + 4096), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
         g_jitCode = (u8*)VirtualAlloc(NULL, 4 << 20, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
         g_jitCodeEnd = g_jitCode + (4 << 20);
+        if (g_jitCode && GetEnvironmentVariableA("MONOHOST_JITRETTD", x, sizeof(x)) && x[0] == '1') {  // docs/537 §26: before any compile
+            g_jitRtEvery = GetEnvironmentVariableA("MONOHOST_JITRETTD_EVERY", x, sizeof(x)) && atoi(x) > 0 ? (DWORD)atoi(x) : 1;
+            JitEnt* trap = g_jitMode == 3 && g_jitTab ? JitAdd((DWORD)(uintptr_t)g_jitRtTrapW) : NULL;  // the verify catch word
+            if (trap) trap->native = NULL, trap->orig = 0, trap->rm = NULL;
+            g_jitRtOn = (g_jitMode != 3 || trap) && JitRtInstall(g_jitCode, 4096);
+            if (g_jitRtOn) g_jitCodeUsed = 4096;
+            Log("jit: RetTeardown %s (verify every %lu)\n", g_jitRtOn ? "on" : "NOT installed", g_jitRtEvery);
+        }
         g_jitPos = (unsigned short*)malloc(400000 * 2), g_jitOrigW = (unsigned short*)malloc(400000 * 2);
         g_jitPatched = true;
         g_jitExitAll = GetEnvironmentVariableA("MONOHOST_JITEXITALL", x, sizeof(x)) && x[0] == '1';

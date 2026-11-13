@@ -305,6 +305,12 @@ struct Em {
     }
 };
 static void Fix(u8* rel, const u8* target) { *(int*)rel = (int)(target - (rel + 4)); }
+// docs/537 §26 [MonoJit] RetTeardown: compiled ret / ret.void run EA's frame return natively (shared with the host)
+#define JRT_CTR ts3native_counters
+#define JRT_TABLE ((DWORD)(uintptr_t)g_jitTableP)
+#define JRT_UNIMPL JIT_EA_UNIMPLEMENTED
+#define JRT_NL ""
+#include "monojit-ret.h"
 
 // ---- the region and its tables (one allocation at install, RW; code pages flip to RX per method) ----
 struct JitMeth;
@@ -531,6 +537,7 @@ static void EmitExit(Em& e, const unsigned short* ip, DWORD op, bool ret) {
         return;
     }
     if (ret && g_jitMode == 2) { e.jmpTo((const void*)JitVerifyExitStub); return; }
+    if (ret && (op == 6 || op == 7) && g_jitRtOn && !g_jitRtDead) { e.jmpTo(g_jitRtEntry[op - 6]); ts3native_counters.rtdSites++; return; }  // RetTeardown
     e.op(0x89, EDI, EBP, -4);                // mov [ebp-4], edi
     e.movRI(EAX, op);
     e.rr(0x8B, EAX, EDX);                    // mov edx, eax (rr: r/m operand first, reg operand second)
@@ -1937,6 +1944,8 @@ static void* JitOrig(JitRegs* r, DWORD ip, DWORD op) {
     *(DWORD*)(uintptr_t)(r->ebp - 4) = ip;
     return (void*)(uintptr_t)g_jitTableP[op];  // the live entry, as EmitExit
 }
+#define JRT_PART2
+#include "monojit-ret.h"
 
 // ---- reader trap (docs/537 §3, docs/223 §8 risk 1): proves nothing reads a frame a lazy call did not write. A sampled window
 // runs from the outermost lazy call to its return or first frame write: the dead record slots above the depth hold poison,
@@ -2211,6 +2220,7 @@ static bool JitVAlloc(JitV& v) {
 }
 
 static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
+    if (g_jrtV.state && r->edi == (DWORD)(uintptr_t)g_jitRtTrapW) return JitRtTrap(r);  // RetTeardown verify (docs/537 §26)
     if (!e) e = JitFind(r->edi);
     Ts3nCounters& C = ts3native_counters;
     JitMeth* const m = e->m;
@@ -2226,7 +2236,12 @@ static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
     int outer = 0;
     for (DWORD k = 0; k < depth; k++) if (g_jitV[k].active && g_jitV[k].ebp == r->ebp) outer = g_jitV[k].phase;
     if (fromExit) {  // a compiled ret
-        if (!mine || v.phase != 1) return JitOrig(r, r->edi, e->orig);
+        if (!mine || v.phase != 1) {
+            bool busy = false;  // RetTeardown verify only outside every verified call of this activation
+            for (DWORD k = 0; k < JIT_VD; k++) busy |= g_jitV[k].active && g_jitV[k].ebp == r->ebp;
+            if (void* blk = JitRtBegin(r, e->orig, busy)) return blk;
+            return JitOrig(r, r->edi, e->orig);
+        }
         v.rn = JitRetBytes(r, e->orig, (const unsigned short*)(uintptr_t)r->edi, v.r1);
         v.s0->Take(*v.s1);
         JitKeepPass(*v.nw, *v.s0, *v.s1, v.r1, v.rn, v.calleeRegion);  // copies of what the compiled pass allocated, before the restore
@@ -2572,6 +2587,13 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     g_jitCodeBytes = JitCodeBytes(GetPrivateProfileIntW(L"MonoJit", L"CodeKB", 4096, ini));  // R1, docs/537 §20.0
     C.jitRegionKB = (LONG)(g_jitCodeBytes >> 10);
     if (!JitAlloc()) { Log("SKIP mono jit: no address space for the region (%ld KB)", C.jitRegionKB); return false; }
+    // docs/537 §26 [MonoJit] RetTeardown: the block takes the region's first page before any compile (RX from here on)
+    if ((g_jitRtOn = GetPrivateProfileIntW(L"MonoJit", L"RetTeardown", 0, ini) != 0)) {
+        JitEnt* trap = mode == 2 ? JitAdd((DWORD)(uintptr_t)g_jitRtTrapW) : NULL;  // Mode=2: the verify catch word's ip-table entry
+        if (trap) trap->native = NULL, trap->orig = 0, trap->m = NULL;
+        if ((mode == 2 && !trap) || !JitRtInstall(g_jitCode, 4096)) g_jitRtOn = false, C.rtdOn = 0;
+        else g_jitCodeUsed = 4096, JitProt(g_jitCode, 4096, PAGE_EXECUTE_READ);
+    }
     if (mode == 2) g_jitV = (JitV*)VirtualAlloc(NULL, sizeof(JitV) * JIT_VD, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (mode == 2 && !g_jitV) { Log("SKIP mono jit: no memory for the verifier"); return false; }
     InitializeCriticalSection(&g_jitCs);
@@ -2584,6 +2606,7 @@ static bool ApplyMonoJit(const wchar_t* ini) {
         const int every = GetPrivateProfileIntW(L"MonoJit", L"VerifyEvery", 16, ini);
         g_jitEvery = every > 0 ? (DWORD)every : 1;
         g_jitVerifyOn = 1;
+        g_jitRtEvery = g_jitEvery;
         JitAtomic(ini);
     }
     g_jitLazy = GetPrivateProfileIntW(L"MonoJit", L"Direct", 0, ini) != 0;
@@ -2612,6 +2635,6 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     C.jitSwitch = 1;
     C.jitOn = mode;
     g_ilpPost = JitPostPass;
-    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %lu KB (CodeKB), Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d, Count=%d, FastCopy=%d, Ldsflda=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, (unsigned long)(g_jitCodeBytes >> 10), C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0, g_jcn ? 1 : 0, g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0);
+    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %lu KB (CodeKB), Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d, Count=%d, FastCopy=%d, Ldsflda=%d, RetTeardown=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, (unsigned long)(g_jitCodeBytes >> 10), C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0, g_jcn ? 1 : 0, g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0, g_jitRtOn ? 1 : 0);
     return true;
 }
