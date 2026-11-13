@@ -76,6 +76,11 @@ namespace MonoHostTest
         public static int JitOut(int x) { return JitPlain(x) + 1; }
         public static int JitOutPlain(int x) { return JitPlain(x) + 1; }
         public static int JitSum(int[] a) { int s = 0; for (int i = 0; i < a.Length; i++) s += a[i] ^ i; return s; }
+        // docs/537 §20 C3 ([MonoJit] Ldsflda): static struct fields read and called through their address (game shape: a holder
+        // class with a static ctor and static Vector3 / Rect style fields; ldsflda + ldfld, ldsflda + call on a struct method)
+        public struct JitBV { public int X, Y, Z; public JitBV(int x) { X = x; Y = x * 3; Z = x ^ 5; } public int Dot(int k) { return X * k + Y - Z; } }
+        public static class JitBLs { public static JitBV V; public static JitBV P; static JitBLs() { V = new JitBV(7); P = new JitBV(11); } }
+        public static int JitLs(int k) { int a = 0; for (int i = 0; i < 64; i++) a += JitBLs.V.Dot(i + k) + JitBLs.V.X + JitBLs.P.Y; return a; }
         public static int JitSumPlain(int[] a) { int s = 0; for (int i = 0; i < a.Length; i++) s += a[i] ^ i; return s; }
         // docs/207 §8 inlining: a compiled loop calling tiny instance methods (getter + arithmetic, Equals-style compare)
         public class IGet
@@ -206,6 +211,7 @@ namespace MonoHostTest
                 case 32: for (int r = 0; r < n; r += 64) acc += JitCp5I(r >> 6); break;
                 case 33: for (int r = 0; r < n; r += 64) acc += JitCp5O(r >> 6); break;
                 case 34: for (int r = 0; r < n; r += 64) acc += JitCp3M(r >> 6); break;
+                case 35: for (int r = 0; r < n; r += 64) acc += JitLs(r >> 6); break;
                 default: return -1;
             }
             return acc;
