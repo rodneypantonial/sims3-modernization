@@ -272,7 +272,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 945-947 | `BoatGetOutDiag.cs` (`fixes-945`, docs/257 §8), `boatgetoutdiag` | built 2026-11-12, NOT RUN: Boat.GetOut calls watched (945) / SittingInBoat replaced by another task during the fade (946) / NullReferenceException out of a watched GetOut, rethrown (947) |
 | 948-949 | `UnseenBoat.cs` `UbBookReplan` (`fixes-948`, docs/247 §12.11), `unseenboat` + `boatreplanlog` | built 2026-11-12, NOT RUN: boat replans booked with no `sUbLastWhy` entry (948, agent `unseenboat_norefusal_n`) / their ms (949, `unseenboat_norefusal_ms`) |
 | 950-952 | `HitchCause.cs` (`fixes-950`), `boatreplanlog` | built 2026-11-12 (docs/247 §13.3 R1): houseboat gangway fixup replans inside PostPlanCallback (`gangway:` lines, 950) / their ms with the Sim unseen (951) / not unseen: household, selected, unknown scope or seen (952) |
-| **953+** | next free | reserve here  |
+| 953-954 | `BoatGetOutDiag.cs` (`fixes-953`, docs/257 §9), `boatgetoutguard` | built 2026-11-13, default off, NOT RUN: stale-posture NREs out of Boat.GetOut swallowed for NPCs, Sim reset (953, agent `boatgetoutguard_hit`) / kept by the household rule (954, `boatgetoutguard_skipped_household`) |
+| **955+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
