@@ -890,6 +890,129 @@ static void TestMonoJitCount() {
 
 #include "monojit-capture-test.h"
 // [MonoJit] FastCopy (docs/537 §20 C3): EA's memmove path inline, every other input exits before any change
+// [MonoJit] ClauseLazy (handoff C5): a method with clauses gets a lazy body only with ClauseLazy (and CallExit); a word inside a try or
+// handler region exits there with the frame written first; the normal body is unchanged; a filter or a range past the code: no lazy body
+static void TestMonoJitClauseLazy() {
+    Ts3nCounters& C = ts3native_counters;
+    g_jitMode = 1, g_jitVerifyOn = 0, g_jitLazy = true, g_jitLeafOnly = false, g_jitCallExit = true, g_jitWide = true;
+    g_jitForceJit = &g_jtForceByte, g_jitProxyClassP = (const void* const*)&g_jtProxy;
+    g_jtLen[0xEA] = 2;
+    const auto make = [](JtMeth& m, unsigned short* code, int words, DWORD* clauses, int nc) -> bool {
+        JtInit(m, code, words);
+        *(DWORD*)(m.rm + 0x44) = 0x100;
+        *(WORD*)(m.rm + 0x38) = 256, *(WORD*)(m.rm + 0x34) = 64, *(WORD*)(m.rm + 0x36) = 8, *(WORD*)(m.rm + 0x3E) = 32;
+        *(DWORD**)(m.rm + 0x18) = clauses, m.rm[0x41] = (BYTE)nc;
+        return JitCompile(m.rm) == NULL;
+    };
+    // the try covers word 1, the catch handler word 2: two of four positions
+    static DWORD cl[6] = {0, 1, 1, 2, 1, 0}, clFilter[6] = {1, 1, 1, 2, 1, 0}, clPast[6] = {0, 1, 1, 2, 9, 0};
+    static unsigned short c0[] = {JT_LDC2, JT_LDC3, JT_ADD, JT_RET}, c1[] = {JT_LDC2, JT_LDC3, JT_ADD, JT_RET}, cF[] = {JT_LDC2, JT_LDC3, JT_ADD, JT_RET},
+                          cP[] = {JT_LDC2, JT_LDC3, JT_ADD, JT_RET}, cE[] = {JT_LDC2, JT_LDC3, JT_ADD, JT_RET};
+    static JtMeth m0, m1, mF, mP, mE;
+    const LONG bodies0 = C.jitLazyBodies;
+    static_assert(offsetof(Ts3nCounters, clOn) == 0x62A8 && offsetof(Ts3nCounters, clVerRuns) == 0x62BC && offsetof(Ts3nCounters, clSpare) == 0x62C0 &&
+                      sizeof(Ts3nCounters) == 6322 * 4, "counters v195 layout after v194 (docs/registry.md)");
+    g_jitClauseOk = true;  // JitOne's allow-list answer (tested below)
+    g_jitClauseLazy = false;
+    assert(make(m0, c0, 4, cl, 1) && C.jitLazyBodies == bodies0);  // ClauseLazy=0: as before
+    g_jitClauseLazy = true;
+    assert(make(mF, cF, 4, clFilter, 1) && make(mP, cP, 4, clPast, 1) && C.jitLazyBodies == bodies0);  // filter; handler past the code
+    g_jitCallExit = false;
+    assert(make(mE, cE, 4, cl, 1) && C.jitLazyBodies == bodies0);  // CallExit=0: a protected word is a hot exit
+    g_jitCallExit = true;
+    assert(make(m1, c1, 4, cl, 1) && C.jitLazyBodies == bodies0 + 1);
+    JtFrame();  // the normal body runs the region natively (EA's frame is there)
+    JtGo(c1);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 5 && g_jtEsi == (DWORD)(uintptr_t)(g_jtArena + 2));
+    // called lazily: ldc 2 runs, the try's first word writes the frame and exits to EA's handler with the eval stack as EA's
+    static DWORD items[1];
+    items[0] = (DWORD)(uintptr_t)m1.rm;
+    static unsigned short caller[] = {JT_LDC2, 0xEA, 0, JT_ADD, JT_RET};
+    static JtMeth mCall;
+    JtMake(mCall, caller, 5, 0, items);
+    const LONG mats0 = C.jitLazyMats, calls0 = C.jitLazyCalls;
+    JtLazyFrame();
+    JtLazyGo(caller);
+    assert(g_jtEax == JT_LDC3 && g_jtEdi == (DWORD)(uintptr_t)(c1 + 1) && g_jtL[-1] == g_jtEdi && C.jitLazyMats == mats0 + 1 && C.jitLazyCalls == calls0 + 1);
+    assert(*(const u8* const*)(*(const u8* const*)JtRec(1) + 4) == m1.rm);  // the callee's MonoInvocation: its method, so EA's clause search reads its table
+    // a protected region the run never reaches: the lazy body returns natively, no frame
+    static DWORD clLate[6] = {0, 2, 2, 2, 2, 0};
+    static unsigned short c2[] = {JT_LDC3, JT_RET, JT_LDC2, JT_RET};
+    static JtMeth m2, mCall2;
+    const LONG bodies2 = C.jitLazyBodies;
+    assert(make(m2, c2, 4, clLate, 1) && C.jitLazyBodies == bodies2 + 1);
+    static DWORD items2[1];
+    items2[0] = (DWORD)(uintptr_t)m2.rm;
+    static unsigned short caller2[] = {JT_LDC2, 0xEA, 0, JT_ADD, JT_RET};
+    JtMake(mCall2, caller2, 5, 0, items2);
+    JtLazyFrame();
+    JtLazyGo(caller2);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 5 && C.jitLazyMats == mats0 + 1 && C.jitLazyCalls == calls0 + 2);
+
+    // docs/537 §24 guards. Allow list: name, IL size and EA's IL bytes
+    {
+        BYTE sha[32];
+        memcpy(sha, kJitClauseOk[0].sha, 32);
+        assert(JitClauseAllowed("System.Array.Copy", 501, sha) && !JitClauseAllowed("System.Array.Copy", 51, sha) &&
+               !JitClauseAllowed("System.Buffer.BlockCopy", 501, sha));
+        sha[31] ^= 1;
+        assert(!JitClauseAllowed("System.Array.Copy", 501, sha));
+    }
+    // a clause method off the list: normal body only, counted
+    static unsigned short cN[] = {JT_LDC2, JT_LDC3, JT_ADD, JT_RET};
+    static JtMeth mN;
+    const LONG notListed0 = C.clNotListed, bodiesN = C.jitLazyBodies;
+    g_jitClauseOk = false;
+    assert(make(mN, cN, 4, cl, 1) && C.jitLazyBodies == bodiesN && C.clNotListed == notListed0 + 1);
+    g_jitClauseOk = true;
+    // the two clause lazy bodies above are in the kill-switch table, the fault watch is installed
+    assert(g_jitClMethN == 2 && g_jitMeth[g_jitClMeth[0]].rm == m1.rm && g_jitMeth[g_jitClMeth[1]].rm == m2.rm && g_jitClVeh);
+    // Mode=1 lazy bodies carry no guard code: no clVerRuns inc was emitted (the m1 / m2 calls above ran with verify off)
+    assert(C.clVerRuns == 0);
+    // fault watch: a C++ throw or a fault outside the clause methods' code is not ours
+    const JitMeth& j1 = g_jitMeth[g_jitClMeth[0]];
+    EXCEPTION_RECORD er = {};
+    CONTEXT cx = {};
+    EXCEPTION_POINTERS xp = {&er, &cx};
+    er.ExceptionCode = 0xE06D7363, cx.Eip = (DWORD)(uintptr_t)j1.native0 + 1;
+    assert(JitClauseVeh(&xp) == EXCEPTION_CONTINUE_SEARCH && C.clFaults == 0 && !g_jitClauseDead);
+    er.ExceptionCode = EXCEPTION_ACCESS_VIOLATION, cx.Eip = (DWORD)(uintptr_t)j1.native0 + (DWORD)j1.bytes;  // one past the end
+    assert(JitClauseVeh(&xp) == EXCEPTION_CONTINUE_SEARCH && C.clFaults == 0 && !g_jitClauseDead);
+    // an access violation inside: counted, ClauseLazy off for the session, both methods back to the interpreter, search goes on
+    cx.Eip = (DWORD)(uintptr_t)j1.native0 + 1;
+    C.clOn = 1;
+    assert(JitClauseVeh(&xp) == EXCEPTION_CONTINUE_SEARCH && C.clFaults == 1 && g_jitClauseDead && C.clOn == 0 && C.clKillWhy == 2);
+    assert(JitLazyCellFor(m1.rm)->entry == NULL && JitLazyCellFor(m2.rm)->entry == NULL && g_jitMeth[g_jitClMeth[0]].dead && g_jitMeth[g_jitClMeth[1]].dead);
+    assert(c1[1] == JT_LDC3 && c2[0] == JT_LDC3);  // EA's words back
+    // after the kill no clause method gets a lazy body again (counted as not listed); other methods are untouched
+    static unsigned short cK[] = {JT_LDC2, JT_LDC3, JT_ADD, JT_RET}, cPlain[] = {JT_LDC2, JT_LDC3, JT_ADD, JT_RET};
+    static JtMeth mK, mPlain;
+    const LONG bodiesK = C.jitLazyBodies;
+    assert(make(mK, cK, 4, cl, 1) && C.jitLazyBodies == bodiesK && C.clNotListed == notListed0 + 2);
+    assert(make(mPlain, cPlain, 4, NULL, 0) && C.jitLazyBodies == bodiesK + 1);
+    // Mode=2: a clause lazy body counts its entries (the mismatch kill switch compares them per verified call)
+    g_jitClauseDead = false, g_jitClMethN = 0, g_jitVerifyOn = 1;
+    static DWORD clLate2[6] = {0, 2, 2, 2, 2, 0};
+    static unsigned short c3[] = {JT_LDC3, JT_RET, JT_LDC2, JT_RET};
+    static JtMeth m3, mCall3;
+    assert(make(m3, c3, 4, clLate2, 1) && g_jitClMethN == 1);
+    g_jitVerifyOn = 0;
+    static DWORD items3[1];
+    items3[0] = (DWORD)(uintptr_t)m3.rm;
+    static unsigned short caller3[] = {JT_LDC2, 0xEA, 0, JT_ADD, JT_RET};
+    JtMake(mCall3, caller3, 5, 0, items3);
+    JtLazyFrame();
+    JtLazyGo(caller3);
+    assert(g_jtEax == JT_RET && g_jtArena[0] == 5 && C.clVerRuns == 1);
+    JitClauseKill(1, "selftest");
+    assert(C.clKillWhy == 1 && JitLazyCellFor(m3.rm)->entry == NULL);
+    RemoveVectoredExceptionHandler(g_jitClVeh);
+    g_jitClVeh = NULL, g_jitClauseDead = false, g_jitClMethN = 0, g_jitClauseOk = false, C.clOn = 0, C.clKillWhy = 0, C.clFaults = 0, C.clVerRuns = 0;
+
+    g_jitClauseLazy = false, g_jitWide = false, g_jitCallExit = false, g_jitLazy = false, g_jitLeafOnly = true, g_jitLazyCellN = 0, g_jitGuardN = 0;
+    g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D), g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);
+}
+
 static void TestMonoJitFastCopy() {
     // arrays: [0] vtable -> klass (+8 element class, +0x10 rank, +0x5C element size), [1] bounds, [2] max_length, data at +0x10
     static BYTE kI[0x60], kI2[0x60], kR[0x60], elI[0x20], elR[0x20], elJ[0x20];
@@ -964,7 +1087,7 @@ static void TestMonoJitBoundCall() {
     g_jtLen[0xEC] = 4;
     g_jitBc = (JitBoundStats*)&C.bcOn;
     static_assert(offsetof(Ts3nCounters, bcOn) == 0x6278 && offsetof(Ts3nCounters, bcSpare) == 0x62A0 && sizeof(JitBoundStats) == 12 * 4 &&
-                      sizeof(Ts3nCounters) == 6314 * 4, "counters v194 layout after the v193 hold (docs/registry.md)");
+                      sizeof(Ts3nCounters) == 6322 * 4, "counters v194 layout after the v193 hold (docs/registry.md)");
     const JitBoundEntryFn entry0 = g_jitBoundEntry;
     g_jitBoundEntry = JtE525C0, g_jitBoundInv[0] = (DWORD)(uintptr_t)JtBoundInv, g_jitBoundInv[1] = 0, C.bcOn = 1, g_jitBoundMask = 1;
     // the cache's class and target: a transformed instance method with an EA native body, no lazy body, one int result
@@ -1479,6 +1602,7 @@ static void TestMonoJit() {
     TestMonoJitCount();
     TestMonoJitFastCopy();
     TestMonoJitBoundCall();
+    TestMonoJitClauseLazy();
 
     // the region: code pages are not writable once a method is done
     MEMORY_BASIC_INFORMATION mbi;

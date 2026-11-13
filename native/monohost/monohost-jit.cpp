@@ -133,6 +133,9 @@ static bool g_jitLdsflda;
 // handoff C5, off by default. MONOHOST_JITCLAUSELAZY=1 ([MonoJit] ClauseLazy): a method with clauses (the 5-arg Array.Copy's two
 // try / catch) gets a lazy body too; every position inside a try or handler region is an exit there (JitClauseMark)
 static bool g_jitClauseLazy;
+// MONOHOST_JITCLAUSELAZY=2: the game's allow list (docs/537 §24): only System.Array.Copy with 2 clauses in 408 mint words (the 5-arg
+// overload, IL 501 bytes; the game also checks the IL sha256). 1 = every clause method (the 11-08 gates).
+static bool g_jitClauseList;
 // MONOHOST_JITDIRECTLEAF=1: the game's [MonoJit] DirectLeaf=1 rule (default 0 here, as the host ran so far): only leaves get a lazy
 // body (a call site drops it, CallExit or not), lazy bodies make no lazy calls, no guarded callvirt site
 static bool g_jitLeafOnly;
@@ -1193,7 +1196,9 @@ static void JitCompiled(u8* rm) {
     // 2. emit. With lazy frames, a method whose every position is native, ret / ret.void or a call this compiler makes
     // lazily (v2: its lazy body makes lazy calls; a target with no lazy body at run time means JitLazyMat, then EA's call)
     // first gets its lazy body, then the normal one; label[] and fix[] end as the normal body's.
-    bool lazyOk = g_jitLazy && !g_jitExitAll && (!rm[0x41] || g_jitClauseLazy);
+    char clName[256];
+    const bool clauseOk = g_jitClauseLazy && (!g_jitClauseList || (rm[0x41] == 2 && words == 408 && !strcmp(JitMethodName(rm, clName, sizeof(clName)), "System.Array.Copy")));
+    bool lazyOk = g_jitLazy && !g_jitExitAll && (!rm[0x41] || clauseOk);
     static bool posCold[4096], posProt[4096];
     if (lazyOk) JitMarkCold(n, posOp, posCold), lazyOk = JitClauseMark(rm, n, posW, words, posProt);
     for (int k = 0; k < n && lazyOk; k++) {
@@ -2713,9 +2718,10 @@ static bool InstallJit() {
         g_jitFastCopy = fcWant && JitFastCopyOk();
         if (fcWant && !g_jitFastCopy) Log("jit: FastCopy: EA's Array.FastCopy bytes differ, it stays an EA call\n");
         g_jitLdsflda = GetEnvironmentVariableA("MONOHOST_JITLDSFLDA", x, sizeof(x)) && x[0] == '1';
-        g_jitClauseLazy = GetEnvironmentVariableA("MONOHOST_JITCLAUSELAZY", x, sizeof(x)) && x[0] == '1';
+        g_jitClauseLazy = GetEnvironmentVariableA("MONOHOST_JITCLAUSELAZY", x, sizeof(x)) && (x[0] == '1' || x[0] == '2');
+        g_jitClauseList = g_jitClauseLazy && x[0] == '2';
         g_jitLeafOnly = GetEnvironmentVariableA("MONOHOST_JITDIRECTLEAF", x, sizeof(x)) && x[0] == '1';
-        Log("jit: switches FastCopy=%d Ldsflda=%d ClauseLazy=%d DirectLeaf=%d\n", g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0, g_jitClauseLazy ? 1 : 0, g_jitLeafOnly ? 1 : 0);
+        Log("jit: switches FastCopy=%d Ldsflda=%d ClauseLazy=%d DirectLeaf=%d\n", g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0, g_jitClauseLazy ? (g_jitClauseList ? 2 : 1) : 0, g_jitLeafOnly ? 1 : 0);
         if (g_jitCallExit && !g_jitPureIcalls) Log("jit: CallExit: the Array icall bytes differ, pure icalls stay EA calls\n");
         for (auto& t : kJitTmpl) {
             const unsigned g = t.kind >= K_FARITH ? 512 : t.kind == K_LDFLDA || !strcmp(t.name, "ldfld.r4") || !strcmp(t.name, "ldfld.r8") || !strcmp(t.name, "stfld.r4") || !strcmp(t.name, "stfld.r8") ? 1

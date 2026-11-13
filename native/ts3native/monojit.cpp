@@ -53,6 +53,31 @@ static bool g_jitFastCopy;
 // docs/537 §20 C3, off by default: [MonoJit] Ldsflda=1 (host MONOHOST_JITLDSFLDA): ldsflda compiles to its template (class-init exit,
 // then [vt+0xC] + offset; EA's 0xE56D20). Without it the row's width 0 sends every ldsflda to an exit (as before)
 static bool g_jitLdsflda;
+// handoff C5, off by default: [MonoJit] ClauseLazy=1 (host MONOHOST_JITCLAUSELAZY): a method with clauses (the 5-arg Array.Copy's two
+// try / catch; such a method compiles only with Wide=1) gets a lazy body too; every position inside a try or handler region is an
+// exit there (JitClauseMark)
+static bool g_jitClauseLazy;
+static int g_jitClauseLogN;
+// docs/537 §24 guards. Allow list: only these clause methods get a lazy body, matched by name, IL size and the IL's sha256 (EA's
+// bytes; the list row's hash). Every other clause method keeps its normal body only (interpreted calls), as with ClauseLazy=0.
+struct JitClauseRow { const char* key; DWORD size; BYTE sha[32]; };
+static const JitClauseRow kJitClauseOk[] = {
+    {"Array.Copy", 501, {0x20, 0x73, 0x14, 0x55, 0x73, 0x3c, 0x4b, 0xb1, 0x1d, 0x82, 0x7a, 0xfc, 0x0e, 0x7a, 0x80, 0x53, 0x92, 0x36, 0x65, 0x03,
+                         0x84, 0x44, 0x5d, 0xff, 0x1a, 0x82, 0xa6, 0xd1, 0x93, 0x3c, 0x7f, 0x77}},  // Copy(Array, int, Array, int, int)
+};
+static bool g_jitClauseOk;    // JitOne -> JitCompile: the method being compiled is on kJitClauseOk (bytes checked)
+static bool g_jitClauseDead;  // the session kill switch fired: no clause lazy body is entered or built again
+static const int JIT_CL_METH = 4;
+static int g_jitClMeth[JIT_CL_METH], g_jitClMethN;  // g_jitMeth indices of the methods with a clause lazy body
+static PVOID g_jitClVeh;
+static void JitClausePublished(int meth);
+static bool JitEndsWith(const char* full, const char* key);
+static bool JitClauseAllowed(const char* name, DWORD size, const BYTE sha[32]) {  // name, IL size and EA's IL bytes (sha256)
+    for (const JitClauseRow& c : kJitClauseOk)
+        if (size == c.size && !memcmp(sha, c.sha, 32) && JitEndsWith(name, c.key)) return true;
+    return false;
+}
+static void JitClausePublished(int meth);
 static const DWORD* g_jitArrCtorP = (const DWORD*)(uintptr_t)TS3A(0x01220E8C);  // newobj's array-ctor class test (0xE5617D); selftest redirects
 static const BYTE* g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D);     // MonoPatcher's jne; 0x75 = stock
 static const void* const* g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);  // mono_defaults transparent_proxy_class (docs/130 §10.2: stays NULL here)
@@ -323,7 +348,7 @@ static LONG g_jitRefSave = -1, g_jitRefLogged;  // JitTick: saveCount and jitRef
 struct JitMeth { u8* rm; unsigned short* code; int words; int pos0, posN; char name[96]; int nativeOps, exitOps, bytes; u8* native0; bool verifyOk, dead; DWORD tick; };
 struct JitFix { u8* rel; int targetW; bool abs; };  // abs: a switch table slot takes the label itself
 // posReal: an EA instruction start (dispatch can land there), not a superop's inner position
-struct JitScratch { int posW[JIT_MAX_POS + 64]; unsigned short posOp[JIT_MAX_POS + 64]; bool posReal[JIT_MAX_POS + 64], posCold[JIT_MAX_POS + 64]; u8* label[JIT_MAX_POS + 64]; JitFix fix[JIT_MAX_POS + 64]; int wordToPos[JIT_MAX_WORDS]; };
+struct JitScratch { int posW[JIT_MAX_POS + 64]; unsigned short posOp[JIT_MAX_POS + 64]; bool posReal[JIT_MAX_POS + 64], posCold[JIT_MAX_POS + 64], posProt[JIT_MAX_POS + 64]; u8* label[JIT_MAX_POS + 64]; JitFix fix[JIT_MAX_POS + 64]; int wordToPos[JIT_MAX_WORDS]; };
 static JitEnt* g_jitTab;                 // JIT_TAB_N entries + a 4096-entry overflow tail (no wrap in the probe loop)
 static JitMeth* g_jitMeth;
 static int g_jitMethN;
@@ -1111,6 +1136,25 @@ static void JitMarkCold(int n, const unsigned short* posOp, bool* cold) {
         cold[k] = c;
     }
 }
+// ClauseLazy: marks the positions inside a try or handler region; false = no lazy body (a filter, an unknown kind, a range past the
+// code). EA's clause table [verified: clause search 0xE5410A-0xE54127, finally walk 0xE542C1-0xE542D2]: [rm+0x18], [rm+0x41] entries
+// of 0x18 bytes: kind (0 catch, 1 filter = EA's assert at 0xE5414C, 2 finally), try start and length in mint words, handler start
+// (words); handler length at +0x10 [inferred: Mono's MonoExceptionClause; the host's clause lazy line shows it inside the code]. The
+// lazy body never runs a protected word: EA's frame is written first (JitLazyMat), so EA's clause search and leave / endfinally see
+// the frame an uncompiled call leaves, and a handler resumes in the normal body. Same code as the host's.
+static bool JitClauseMark(const u8* rm, int n, const int* posW, int words, bool* prot) {
+    for (int k = 0; k < n; k++) prot[k] = false;
+    const DWORD* cl = *(const DWORD* const*)(rm + 0x18);
+    if (rm[0x41] && !cl) return false;
+    for (int i = 0; i < rm[0x41]; i++, cl += 6) {
+        if (cl[0] != 0 && cl[0] != 2) return false;
+        for (int r = 1; r <= 3; r += 2) {
+            if (cl[r] > (DWORD)words || cl[r + 1] > (DWORD)words - cl[r]) return false;
+            for (int k = 0; k < n; k++) prot[k] |= (DWORD)posW[k] >= cl[r] && (DWORD)posW[k] < cl[r] + cl[r + 1];
+        }
+    }
+    return true;
+}
 // before a listed method is compiled: EA's transform for its listed direct callees that are not transformed yet (a lazy
 // site bakes in the callee's frame sizes, and a callee compiled first has its lazy body when the caller is emitted). Only
 // listed callees: nothing else gets a lazy body. Transform builds code only; a failure returns its exception and is left
@@ -1190,12 +1234,20 @@ static const char* JitCompile(u8* rm) {
     // (a target with no lazy body at run time means JitLazyMat, then EA's call; DirectLeaf: no call at all) first gets its
     // lazy body, then the normal one; label[] and fix[] end as the normal body's. A leaf or chain body with exit-free templates
     // can still exit (a null, a bound): that exit writes the frame.
-    bool lazyOk = g_jitLazy && !rm[0x41];
+    // ClauseLazy (docs/537 §24): only an allow-listed clause method, and never after the session kill switch
+    const bool clauseOk = g_jitClauseLazy && g_jitClauseOk && !g_jitClauseDead && g_jitClMethN < JIT_CL_METH;
+    if (rm[0x41] && g_jitLazy && g_jitClauseLazy && !clauseOk) ts3native_counters.clNotListed++;
+    bool lazyOk = g_jitLazy && (!rm[0x41] || clauseOk);
     bool* const posCold = g_js->posCold;
-    if (lazyOk) JitMarkCold(n, posOp, posCold);
+    bool* const posProt = g_js->posProt;
+    if (lazyOk) JitMarkCold(n, posOp, posCold), lazyOk = JitClauseMark(rm, n, posW, words, posProt);
     for (int k = 0; k < n && lazyOk; k++) {
         const JitOpInfo t = posOp[k] < 0x1C1 ? g_opInfo[posOp[k]] : JitOpInfo{K_EXIT, 0, 0};
         const u8* lc; bool lg;
+        if (posProt[k]) {  // ClauseLazy: an exit in the lazy body (CallExit rule; DirectLeaf: a call site drops it)
+            if (!posCold[k] && !(g_jitCallExit && !(g_jitLeafOnly && posOp[k] >= 0xEA && posOp[k] <= 0xED))) lazyOk = false;
+            continue;
+        }
         if (!g_jitLeafOnly && t.kind == K_EXIT && ((posOp[k] >= 0xEA && posOp[k] <= 0xED) || posOp[k] == 0xF4) && posReal[k] && JitLazySite(code + posW[k], posOp[k], rm, &lc, &lg)) continue;
         // CallExit: a hot exit (and ret.vt) writes the frame first and then is EA's, as a cold one: the body stays lazy. DirectLeaf keeps
         // its meaning (only leaves get a lazy body): a call site still drops it there (the host has no DirectLeaf).
@@ -1229,6 +1281,8 @@ static const char* JitCompile(u8* rm) {
     if (g_jitLazyPass) {
         lazyEntry = e.p;
         if (g_jcn) e.incAbs(&g_jcn->calls[g_jitMethN]);  // count mode: a lazy entry is a call (JitEnter never sees it)
+        // Mode=2 only: a verified call tree that ran a clause lazy body is seen by its mismatch (kill switch); Mode=1 emits nothing
+        if (rm[0x41] && g_jitVerifyOn) e.incAbs(&ts3native_counters.clVerRuns);
         if (g_jcOn) { e.b(0xE8); e.d((DWORD)(uintptr_t)JcLazyStub - ((DWORD)(uintptr_t)e.p + 4)); }  // capture: sample the lazy call, every register kept
     }
     for (int k = 0; k < n; k++) {
@@ -1241,6 +1295,7 @@ static const char* JitCompile(u8* rm) {
         const unsigned short* ip = code + posW[k];
         DWORD op = posOp[k];
         JitOpInfo t = op < 0x1C1 ? g_opInfo[op] : JitOpInfo{K_EXIT, 0, 0};
+        if (g_jitLazyPass && posProt[k]) { EmitExit(e, ip, op, false); ex++; continue; }  // ClauseLazy: EA runs the region on its frame
         int w = t.width, o16 = (short)ip[1];
         unsigned u16 = ip[1];
         u8* exitRel[3] = {NULL, NULL, NULL};
@@ -1668,6 +1723,16 @@ static const char* JitCompile(u8* rm) {
     ts3native_counters.jitCodeKB = (LONG)(g_jitCodeUsed >> 10);
     if (lazyEntry) {
         if (JitLazyCell* lc = JitLazyCellFor(rm)) lc->entry = lazyEntry, ts3native_counters.jitLazyBodies++;
+        if (rm[0x41] && g_jitClauseLogN++ < 64) {  // ClauseLazy: the proof line (the host's text), with the clause table as read
+            int np = 0;
+            for (int k = 0; k < n; k++) np += posProt[k];
+            const DWORD* cl = *(const DWORD* const*)(rm + 0x18);
+            char tab[256] = "";
+            for (int i = 0, o = 0; i < rm[0x41] && i < 4 && o >= 0 && o < (int)sizeof(tab); i++, cl += 6)
+                o += _snprintf_s(tab + o, sizeof(tab) - o, _TRUNCATE, ", kind %lu try %lu+%lu handler %lu+%lu", cl[0], cl[1], cl[2], cl[3], cl[4]);
+            Log("jit: clause lazy body %s: %d of %d positions in clauses, %d words%s", M.name, np, n, words, tab);
+        }
+        if (rm[0x41]) JitClausePublished(g_jitMethN - 1);  // docs/537 §24: kill-switch table + fault watch
         for (int i = 0; i < g_jitGuardN; i++)  // guard sites that met this method before it had a lazy body
             if (g_jitGuard[i].rm == rm && !g_jitGuard[i].entry) JitGuardFill(&g_jitGuard[i], rm);
     }
@@ -1691,6 +1756,49 @@ static void JitKill(JitMeth& m, DWORD ip) {
     JitLazyOff(m.rm);
     if (!C.jitFirstBad) C.jitFirstBad = (LONG)(&m - g_jitMeth) + 1;
     Log("jit verify: %s off for the session (its ret at word %ld, %ld mismatches so far)", m.name, (long)(((const unsigned short*)(uintptr_t)ip) - m.code), C.jitMismatch);
+}
+
+// ---- ClauseLazy guards (docs/537 §24). Nothing here is on a hot path: the kill switch clears the lazy cells (call sites then take
+// EA's call, as for any callee without a lazy body), the fault watch is a last vectored handler that only runs on an exception. ----
+// why: 1 = a verify mismatch in a call tree that ran a clause lazy body, 2 = a fault in a clause method's compiled code. Every clause
+// method goes back to EA's interpreter for the session (words restored, lazy cells and guard sites cleared); no new clause lazy body.
+static void JitClauseKill(int why, const char* what) {
+    Ts3nCounters& C = ts3native_counters;
+    if (g_jitClauseDead) return;
+    g_jitClauseDead = true;
+    C.clOn = 0, C.clKillWhy = why;
+    for (int i = 0; i < g_jitClMethN; i++) {
+        JitMeth& m = g_jitMeth[g_jitClMeth[i]];
+        m.dead = true;
+        JitPatchMeth(m, false);
+        JitLazyOff(m.rm);
+    }
+    Log("FAIL mono jit clause lazy: %s: ClauseLazy off for the session, %d method(s) back to the interpreter", what, g_jitClMethN);
+}
+static bool JitClauseHit(DWORD eip) {
+    for (int i = 0; i < g_jitClMethN; i++) {
+        const JitMeth& m = g_jitMeth[g_jitClMeth[i]];
+        if (eip >= (DWORD)(uintptr_t)m.native0 && eip < (DWORD)(uintptr_t)m.native0 + (DWORD)m.bytes) return true;
+    }
+    return false;
+}
+// first-chance system errors only (0xC0000000-0xCFFFFFFF: access violation, divide, illegal instruction, stack overflow...); breakpoints,
+// single steps (the reader trap), C++ and managed throws pass untouched. The fault itself is not resumed: the method is off for the
+// session and the exception goes on to the game's handlers (a fault there is a compiler bug; no resume point is exact).
+static LONG CALLBACK JitClauseVeh(EXCEPTION_POINTERS* x) {
+    const DWORD code = x->ExceptionRecord->ExceptionCode;
+    if ((code & 0xF0000000) != 0xC0000000 || !JitClauseHit(x->ContextRecord->Eip)) return EXCEPTION_CONTINUE_SEARCH;
+    InterlockedIncrement(&ts3native_counters.clFaults);
+    char what[96];
+    sprintf_s(what, "fault 0x%08lX at eip %08lX", code, x->ContextRecord->Eip);
+    JitClauseKill(2, what);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+static void JitClausePublished(int meth) {
+    if (g_jitClMethN >= JIT_CL_METH) return;  // JitCompile refuses a 5th before it gets here
+    g_jitClMeth[g_jitClMethN++] = meth;
+    ts3native_counters.clBodies++;
+    if (!g_jitClVeh) g_jitClVeh = AddVectoredExceptionHandler(0, JitClauseVeh);
 }
 
 // ---- JitEnter: the jump-table entry of JIT_OP (eax = edx = JIT_OP, edi = ip); jitCalls counts entries: calls and returns into a method ----
@@ -1777,7 +1885,7 @@ struct JitSnap {
     }
     void Restore() const { for (int i = 0; i < n; i++) memcpy(r[i].at, buf + r[i].off, r[i].n); }
 };
-struct JitV { bool active; int phase; u8* rm; JitMeth* meth; DWORD sp0, ebp, fr[6]; JitSnap *s0, *s1, *s2; u8 r1[64], r2[64]; int rn, calleeRegion; bool retried; struct JitNewSet* nw; };
+struct JitV { bool active; int phase; u8* rm; JitMeth* meth; DWORD sp0, ebp, fr[6]; JitSnap *s0, *s1, *s2; u8 r1[64], r2[64]; int rn, calleeRegion; bool retried; struct JitNewSet* nw; LONG clRuns0; };
 static const DWORD JIT_VD = 32;  // verified depths (snapshot buffers per depth)
 static JitV* g_jitV;           // [JIT_VD], sim thread only
 static int g_jvLogged;
@@ -2283,7 +2391,7 @@ static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
         if (outer) return outer == 2 ? JitOrig(r, r->edi, e->orig) : JitNative(r, e);
         if (!m->verifyOk || ++m->tick % g_jitEvery) return JitNative(r, e);  // one call in VerifyEvery per method
         if (!v.nw && !JitVAlloc(v)) { C.jitLarge++; return JitNative(r, e); }
-        v.active = true, v.phase = 1, v.rm = (u8*)rm, v.meth = m, v.sp0 = r->esi, v.ebp = r->ebp;
+        v.active = true, v.phase = 1, v.rm = (u8*)rm, v.meth = m, v.sp0 = r->esi, v.ebp = r->ebp, v.clRuns0 = C.clVerRuns;
         for (int i = 0; i < 6; i++) v.fr[i] = *(const DWORD*)(uintptr_t)(r->ebp - 0x8 - 4 * i);
         JitSweep();
         v.s0->Clear(), v.calleeRegion = -1, v.retried = false;
@@ -2357,6 +2465,7 @@ static void* __cdecl JitVerifySlow(JitRegs* r, JitEnt* e, int fromExit) {
             (ok ? C.jitVerified : C.jitMismatch)++;
             v.active = false;
             if (!ok) JitKill(*v.meth, r->edi);
+            if (!ok && ts3native_counters.clVerRuns != v.clRuns0) JitClauseKill(1, "verify mismatch in a call tree that ran a clause lazy body");  // docs/537 §24
         }
         return JitOrig(r, r->edi, e->orig);
     }
@@ -2433,6 +2542,7 @@ static const char* JitOne(BYTE* rm, void* ctx, char* name, int nameN, char* note
         sprintf_s(note, noteN, " (%lu bytes, sha256 %s...)", size, IlpHex(sha, 8, hex));
         return "the IL hash is not a known one";
     }
+    g_jitClauseOk = rm[0x41] && JitClauseAllowed(name, size, sha);
     g_jitDomain = ctx ? *(void**)ctx : NULL;
     g_jitObjectClass = *g_jitObjectClassP;
     if (g_jitLazy || g_jitInline) JitPreTransform(rm, ctx);
@@ -2646,6 +2756,8 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     g_jitFastCopy = fcWant && JitFastCopyOk();
     if (fcWant && !g_jitFastCopy) Log("jit: FastCopy: EA's Array.FastCopy bytes differ, it stays an EA call");
     g_jitLdsflda = GetPrivateProfileIntW(L"MonoJit", L"Ldsflda", 0, ini) != 0;  // docs/537 §20 C3
+    g_jitClauseLazy = GetPrivateProfileIntW(L"MonoJit", L"ClauseLazy", 0, ini) != 0;  // handoff C5, guards docs/537 §24
+    C.clOn = g_jitClauseLazy ? 1 : 0;
     C.jitDirect = g_jitLazy ? (g_jitLeafOnly ? 1 : 2) : 0;
     if (g_jitLazy && GetPrivateProfileIntW(L"MonoJit", L"Trap", 0, ini)) {
         const int every = GetPrivateProfileIntW(L"MonoJit", L"TrapEvery", 1024, ini);
@@ -2660,6 +2772,6 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     C.jitSwitch = 1;
     C.jitOn = mode;
     g_ilpPost = JitPostPass;
-    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %lu KB (CodeKB), Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d, Count=%d, FastCopy=%d, Ldsflda=%d, BoundCall=0x%lX", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, (unsigned long)(g_jitCodeBytes >> 10), C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0, g_jcn ? 1 : 0, g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0, (unsigned long)C.bcOn);
+    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %lu KB (CodeKB), Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d, Count=%d, FastCopy=%d, Ldsflda=%d, BoundCall=0x%lX, ClauseLazy=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, (unsigned long)(g_jitCodeBytes >> 10), C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0, g_jcn ? 1 : 0, g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0, (unsigned long)C.bcOn, g_jitClauseLazy ? 1 : 0);
     return true;
 }
