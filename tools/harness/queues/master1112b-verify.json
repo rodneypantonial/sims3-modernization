@@ -688,7 +688,7 @@
     },
     {
       "id": "ip-m1112b-gvunseen-loop",
-      "note": "[est 15 min] CORRECTNESS (household exemption). docs/250 §14 repro, correctness: 10 firings per arm (ABBA), household Go Here jobs hold +0x918 while 30 unseen townies plan home. M1Retry=0 so their own STARTs are refused and their plans are sync (the B2 case). Gate: gvuN > 0 on on-firings, no gvunseen line names a household route, household arrives in both arms, no stuck townie at the end.",
+      "note": "[est 15 min] CORRECTNESS (household exemption). docs/250 §14 repro, correctness: 10 firings per arm (ABBA), household Go Here jobs hold +0x918 while 30 unseen townies plan home. M1Retry=0 so their own STARTs are refused and their plans are sync (the B2 case). Gate: gvuN > 0 on on-firings, no gvunseen line names a household route, household arrives in both arms, no stuck townie at the end. 2026-11-13: run moved from run.repro (repro.ts has no native_set step: FAIL step failed, unknown command native_set) to profile.repro (profile-world.ts handles native_set).",
       "asi": "game-copy/ts3native.asi.master1112b",
       "fixesPackage": "game-copy/ts3fixes.package.master1112b",
       "pinReason": "master1112b pair (builds.json): ts3native 0.36.248 from master 7b4dcb66 + ts3fixes master (mooddrift/moodpending ON, every 11-12 import switch off); test of everything merged 2026-11-12",
@@ -706,9 +706,14 @@
         "GoalValidRO.Attr": 1
       },
       "run": {
-        "repro": "ip-gvunseen-defer-loop"
+        "profile": {
+          "seed": 12345,
+          "noSamplers": true,
+          "minutes": 15,
+          "repro": "ip-gvunseen-defer-loop"
+        }
       },
-      "timeoutMin": 30,
+      "timeoutMin": 35,
       "noiseCheck": false
     },
     {
