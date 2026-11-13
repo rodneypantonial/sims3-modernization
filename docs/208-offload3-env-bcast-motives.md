@@ -258,3 +258,23 @@ Gates: A0 > 0, A2 = 0, exceptions 0, autonomy A1-A3 still 0. Apply for the lot p
 - **Household rule:** the worker still never asks the row for a household houseboat or reads it; it only reads two values. The sim thread makes the call that `Camera.GetClosestVisibleLot` makes itself on every pick, with the same arguments at the same instant. It reads the boat and writes nothing, so no household object or Sim changes. The reference at the cut computes the same answer live, so the A0/A2 compare checks it.
 - **Gate:** `ip-t2e-houseboat-dry` (`tier2-ic-rows.json`) now requires `autoff_lot_exc<1,autoff_lot_a0>=1`. The job is still pinned to tier2mask1108, which predates this build, so it needs a repin to a pair that carries it.
 - Checks: ts3fixes build, `hook-sites --check`, `selftest-all`. No game run.
+
+## 10. Unseen-only gate on the env and bcast apply: `autoffunseen` (2026-11-13, ts3fixes `AutOffload.cs`, built, NOT RUN)
+
+Piece P1 of `docs/handoff/mono-offthread-next-1113.md`. Before this, `autoffenvapply` / `autoffbcastapply` applied the worker's answer for any Sim, household Sims included (no `UfWhy` on either apply path) [verified: grep before the change]. The go-live rule (docs/222, `autunseen`) is: worker answers only for unseen Sims, exact when seen, household untouched.
+
+**Switch:** `autoffunseen` (ts3fixes, default off in source, `Fixes.cs`; acts only with an apply switch on). With it on, a fresh answer (one that passed `EnvFresh` / `BcFresh`) is applied only when the scope rule passes; otherwise the game's own call runs (`EnvOrig` / `RadiusOrig`), exactly as with the switch off for that update. Not a player tunable (no PLAYERS.md row): P2 decides whether it ships, and then it ships together with the apply switches.
+
+**Scope rule** (same check as `autunseen`: `SafeUfWhy` from `AutLive.cs`, 0 = unseen, not household, not selected, not on the camera lot; selected Sims are `IsSelectable`, so household; -1 (threw), not-live and gone = unknown = the game's path). Code: `AutOffloadCore.Scope` / `OtherScope` (game-free, selftest), `AutOffload.cs` `EnvScopeOf` / `BcScopeOf`, checked live on the sim thread at the game's own call (the resume point), not at the cut: a household Sim filtered at the cut would only show as `apply_none` and hide the exemption.
+
+- **Env** (`EnvScopeOf`): the updating Sim must be `UfWhy 0`, and no other Sim in the stored scan sequence may be household or unknown (`EnvApply` runs that Sim's reaction to the actor, `DoSimEnvironmentUpdateInternal`). Seen non-household other Sims are allowed (design choice: only the actor's own reactions run, the same calls the game makes).
+- **Bcast** (`BcScopeOf`): the reactors are what changes, so: no active-household Sim on the broadcaster's lot (non-world lot) or within the game's query radius (pulse radius + buffer + 1 m; a household Sim that walked in after the cut is not among the candidates); the broadcaster's lot not seen (`UfLotSeen`) and its query circle unseen (`UfPosUnseen`, the position test inside `UfWhy`: a seen non-household Sim in range must get the game's set, it may not be a candidate); a Sim broadcaster and every live candidate `UfWhy 0`. No active household (menus, travel) = unknown.
+- Any exception in the check: the hook's existing catch (`autoff_env_exc` / `autoff_bcast_exc`), game's path.
+
+**Counters** (`fixes-957`, docs/registry.md; agent names): 957-959 env `autoff_env_scope_household` / `_seen` / `_unknown`, 960-962 bcast `autoff_bcast_scope_household` / `_seen` / `_unknown`. A scope skip is counted instead of `applied` (482/487), never with `apply_stale`. Apply share per world = applied / (applied + apply_none + apply_stale + the three scope counters).
+
+**Selftest:** `tools/selftest/autoffload` (31 scope cases): UfWhy 0 applies; household, goal-household, -1, not-live, gone never apply; every seen code (active lot, on screen, near viewers, held, social seen) is seen for the actor and allowed as another Sim in the scan; household / unknown other Sims block; no code other than 0 applies.
+
+**Not covered offline** [inferred, P2 reads it]: that household Sims in range really fire `scope_household` (gate `autoff_*_scope_household > 0` on a world with household Sims near unseen broadcasters), and the bcast seen share (the `UfPosUnseen` circle may refuse much of the bcast work near the camera).
+
+Checks: ts3fixes + ts3agent build, `hook-sites --check`, `selftest-all` (223 PASS). No game run.

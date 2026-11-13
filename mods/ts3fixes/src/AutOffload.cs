@@ -60,7 +60,7 @@ namespace Ts3Fixes
         const float kBcObjMoveMax = 0.5f;
         const long kDryTicks = 240;      // a worker answer older than this (Simulator ticks since the request) is not dry-checked or applied
         const long kBcApplyTicks = 15;   // bcast apply: kBcMargin covers about this many ticks of walking [inferred, I-404-4]
-        const int cEnv = 448, cBc = 457, cEnvAp = 481, cBcAp = 486, cTick = 534, cT2 = 763, cLot = 769, cIc = 878;
+        const int cEnv = 448, cBc = 457, cEnvAp = 481, cBcAp = 486, cScope = 957, cTick = 534, cT2 = 763, cLot = 769, cIc = 878;
         const int kT2Max = 16, kLotSims = 32, kLotHb = 4;
         const long kLotDryTicks = 15;    // autoffdry: a pick older than this is not compared with the game's call
 
@@ -1331,7 +1331,9 @@ namespace Ts3Fixes
                         if (ShortcutOn("autoffenvapply"))
                         {
                             apply = EnvFresh(s, a);
-                            c[apply ? cEnvAp + 1 : cEnvAp + 3]++;
+                            int sc = apply && ShortcutOn("autoffunseen") ? EnvScopeOf(s, a) : AutOffloadCore.kScopeApply;
+                            if (sc != AutOffloadCore.kScopeApply) { c[cScope + sc - 1]++; apply = false; }  // docs/208 §10: the game's own path
+                            else c[apply ? cEnvAp + 1 : cEnvAp + 3]++;
                         }
                     }
                     else if (s != null && ShortcutOn("autoffenvapply")) c[cEnvAp + 2]++;
@@ -1379,6 +1381,8 @@ namespace Ts3Fixes
                     {
                         w.Used = true;
                         if (apply && !BcFresh(b, w)) { c[cBcAp + 3]++; apply = false; }
+                        int sc = apply && ShortcutOn("autoffunseen") ? BcScopeOf(b, w, pulseRadius) : AutOffloadCore.kScopeApply;
+                        if (sc != AutOffloadCore.kScopeApply) { c[cScope + 3 + sc - 1]++; apply = false; }  // docs/208 §10: the game's own set
                         if (apply || dry) mine = BcRebuild(b, w, pulseRadius);  // a stale answer is rebuilt only to be measured
                     }
                     else if (apply) { c[cBcAp + 2]++; apply = false; }
@@ -1427,6 +1431,45 @@ namespace Ts3Fixes
                 return g;
             }
             public Lot LotOrig(Lot homeLot, ref Vector3 cameraTargetAsVec3) { return null; } // receives Camera.GetClosestVisibleLot's original header
+        }
+
+        // docs/208 §10 autoffunseen, env: the actor by the go-live rule (SafeUfWhy 0 = unseen, not household, not selected,
+        // not on the camera lot; unknown = household), and no household or unknown Sim among the other Sims of the stored
+        // scan (their reactions to the actor run in EnvApply).
+        static int EnvScopeOf(Sim s, EnvRes a)
+        {
+            int sc = AutOffloadCore.Scope(SafeUfWhy(s));
+            for (int i = 0; i < a.SeqN && sc == AutOffloadCore.kScopeApply; i++)
+            {
+                Sim o = a.Seq[i] as Sim;
+                if (o != null && o != s) sc = AutOffloadCore.OtherScope(SafeUfWhy(o));
+            }
+            return sc;
+        }
+
+        // docs/208 §10 autoffunseen, bcast: the reactors are what changes, so no active-household Sim on the broadcaster's lot
+        // or within the game's query radius (one that walked in since the cut is not among the worker's candidates), the
+        // broadcaster's lot and query circle unseen (UfLotSeen / UfPosUnseen, the checks inside UfWhy: a seen Sim in range must
+        // get the game's set), a Sim broadcaster and every candidate unseen by SafeUfWhy.
+        static int BcScopeOf(ReactionBroadcaster b, BcRes w, float pulseRadius)
+        {
+            IGameObject o = b.BroadcastingObject;
+            if (o == null) return AutOffloadCore.kScopeUnknown;
+            float rq = pulseRadius + sBcBuffer + kBcFoot;
+            Lot lot = o.LotCurrent;
+            Sims3.Gameplay.CAS.Household h = Sims3.Gameplay.CAS.Household.ActiveHousehold;
+            if (h == null) return AutOffloadCore.kScopeUnknown;
+            foreach (Sim hs in h.AllActors)
+            {
+                if (hs == null) continue;
+                if ((lot != null && !lot.IsWorldLot && hs.LotCurrent == lot) || o.GetDistanceToObject(hs) <= rq) return AutOffloadCore.kScopeHousehold;
+            }
+            Sim os = o as Sim;
+            int sc = os != null ? AutOffloadCore.Scope(SafeUfWhy(os)) : AutOffloadCore.kScopeApply;
+            if (sc == AutOffloadCore.kScopeApply && (UfLotSeen(lot) || !UfPosUnseen(o.Position, rq))) sc = AutOffloadCore.kScopeSeen;
+            for (int i = 0; i < w.N && sc == AutOffloadCore.kScopeApply; i++)
+                if (w.Sims[i] != null && !w.Sims[i].HasBeenDestroyed) sc = AutOffloadCore.Scope(SafeUfWhy(w.Sims[i]));
+            return sc;
         }
 
         // the broadcaster has not moved off its cut position (a broadcaster on a walking Sim moves with it)

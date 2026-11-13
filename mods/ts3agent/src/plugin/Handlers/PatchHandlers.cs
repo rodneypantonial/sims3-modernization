@@ -466,6 +466,12 @@ namespace Ts3Agent
                     "autoff_bcast_ready", "autoff_bcast_applied", "autoff_bcast_apply_none", "autoff_bcast_apply_stale", "autoff_bcast_dry_order" };
                 for (int i = 0; i < ap.Length; i++) r[ap[i]] = c[481 + i];
             }
+            if (c.Length > 962) // AutOffload.cs autoffunseen (docs/208 §10): fresh answers sent to the game's own path by scope
+            {
+                string[] sc = { "autoff_env_scope_household", "autoff_env_scope_seen", "autoff_env_scope_unknown",
+                    "autoff_bcast_scope_household", "autoff_bcast_scope_seen", "autoff_bcast_scope_unknown" };
+                for (int i = 0; i < sc.Length; i++) r[sc[i]] = c[957 + i];
+            }
             if (c.Length > 447) { r["venuememo_tuning_hits"] = c[440]; r["venuememo_tuning_misses"] = c[441]; r["venuememo_tuning_mismatches"] = c[442]; r["venuememo_clears"] = c[443]; r["venuememo_scores"] = c[444]; r["venuememo_passed"] = c[445]; r["venuememo_score_mismatches"] = c[446]; r["venuememo_score_checks"] = c[447]; } // VenueMemo.cs (docs/122 section 14.24)
             if (c.Length > 533) // WakePark.cs (docs/211): unseen wake-ups by class (seen/unseen x high/low LOD), park and poll
             {
