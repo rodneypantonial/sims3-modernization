@@ -473,8 +473,11 @@ struct JitLazyCell { const u8* rm; u8* entry; };  // callee -> its lazy body (NU
 static JitLazyCell g_jitLazyCell[8192];
 static int g_jitLazyCellN, g_jitLazyBodies, g_jitLazySites;
 static volatile LONG g_jitLazyCalls, g_jitLazyMats;
+static LONGLONG g_jitCellSearches, g_jitCellScanned;  // searches and rows walked (JitStats); MONOHOST_JITCELLBENCH times the scan
 static JitLazyCell* JitLazyCellFor(const u8* rm) {
-    for (int i = 0; i < g_jitLazyCellN; i++) if (g_jitLazyCell[i].rm == rm) return &g_jitLazyCell[i];
+    g_jitCellSearches++;
+    for (int i = 0; i < g_jitLazyCellN; i++) if (g_jitLazyCell[i].rm == rm) { g_jitCellScanned += i + 1; return &g_jitLazyCell[i]; }
+    g_jitCellScanned += g_jitLazyCellN;
     if (g_jitLazyCellN >= 8192) return NULL;
     g_jitLazyCell[g_jitLazyCellN].rm = rm;
     return &g_jitLazyCell[g_jitLazyCellN++];
@@ -2231,6 +2234,18 @@ static void JitStats() {
     Log("jit: %d methods compiled (%d instantiations incl. generics), %d native ops, %d exits, code %d bytes (%.1f KB, pool use %.1f KB), "
         "table %d entries (%u KB), shadow %d words\n", g_jitMethN, g_jitMethN, nat, ex, bytes, bytes / 1024.0, g_jitCodeUsed / 1024.0,
         g_jitEntN, (unsigned)(sizeof(JitEnt) * (JIT_TAB_N + 4096) / 1024), g_jitPosN);
+    Log("jit: lazy cells %d, %lld searches, %.1f rows walked a search\n", g_jitLazyCellN, g_jitCellSearches, g_jitCellSearches ? (double)g_jitCellScanned / g_jitCellSearches : 0.0);
+    { char cbv[16]; if (GetEnvironmentVariableA("MONOHOST_JITCELLBENCH", cbv, sizeof cbv)) { const char* cb = cbv;  // docs/537 §26 open (2): ns a JitLazyCellFor scan with N cells (dummy rm, no entry), hit at the middle / miss
+        int n = atoi(cb) > 8191 ? 8191 : atoi(cb); LARGE_INTEGER f, a, b; QueryPerformanceFrequency(&f);
+        JitLazyCell* save = (JitLazyCell*)malloc(sizeof g_jitLazyCell); memcpy(save, g_jitLazyCell, sizeof g_jitLazyCell); int saveN = g_jitLazyCellN;
+        for (int i = 0; i < n; i++) g_jitLazyCell[i].rm = (const u8*)(uintptr_t)(0x10000000 + i * 64), g_jitLazyCell[i].entry = NULL;
+        g_jitLazyCellN = n; const int R = 200000; volatile void* sink = NULL; LONGLONG s0 = g_jitCellSearches, c0 = g_jitCellScanned;
+        QueryPerformanceCounter(&a); for (int r = 0; r < R; r++) sink = JitLazyCellFor((const u8*)(uintptr_t)(0x10000000 + ((r * 2654435761u) % (unsigned)n) * 64)); QueryPerformanceCounter(&b);
+        double hit = (double)(b.QuadPart - a.QuadPart) * 1e9 / f.QuadPart / R; LONGLONG w = g_jitCellScanned - c0;
+        g_jitLazyCellN = n; g_jitCellSearches = s0, g_jitCellScanned = c0; (void)sink;
+        Log("jit: cell scan bench N=%d: hit (uniform target) %.0f ns a search (%.1f rows walked), full miss walks %d rows\n", n, hit, (double)w / R, n);
+        memcpy(g_jitLazyCell, save, sizeof g_jitLazyCell); g_jitLazyCellN = saveN; free(save);
+    } }
     Log("jit: method table %d of %d (MONOHOST_JITMAXMETHODS), %d fill rows, %ld refused \"method table full\"\n", g_jitMethN, g_jitMethCap, g_jitFillN, g_jitTableFull);
     Log("jit: satb barrier: %ld compiled heap stores logged in spans, %ld worker entries sent back to the interpreter\n", g_jitSatbStores, g_jitSatbBails);
     Log("jit verify: free cells left out %ld\n", g_jvFreeCells);
