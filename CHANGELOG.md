@@ -4,6 +4,10 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 
 ## Unreleased
 
+### Switched on (built, not in v0.2.12)
+
+- **Slightly faster game scripts (`[MonoFast] CallPath=1`, on).** The plugin handles the script engine's most common steps (calls, virtual calls, returns) in one pass and hands every unusual case to the game's own code. Measured offline: 0.4-2.3 ns saved per simple call, 5-9 ns on call-heavy code, never slower; about 2-3 ms per second of script time on a busy lot (estimate, not timed in game). Your Sims get the same results as before (the game check ran 4/4 exact). It stays off by itself if another mod changes the same game code.
+
 ### Fixed (built, not in v0.2.12)
 
 - **Moods match the moodlets again (EA bug, `mooddrift` and `moodpending`, on; by Dalexlol, PR #368).** Some moodlets (being scared again, a missed appointment, a prank and others) changed a Sim's mood without the game keeping track, so the Sim stayed happier or sadder than its moodlets said until the save was reloaded. Waking up Well Rested in a bed, and Conquered the Bull, counted their mood twice. The mood now always equals the sum of the moodlets, as after a reload. Not in the v0.2.12 `ts3fixes.package`.
