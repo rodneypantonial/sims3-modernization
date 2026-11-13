@@ -48,10 +48,12 @@ export function stepTally(steps: { cmd: string; r: { ok?: boolean; result?: unkn
 
 // nativeRequire: every numeric /native field's after - before (arrays as name.i), checked with the rules above;
 // `*Ready` fields are load-time install flags/masks, so they keep their after value (a delta is always 0: 3 FAILs 2026-10-23)
+// load-time sizes keep their after value like `*Ready` (jit-region.json's jitRegionKB>=4096 read a delta of 0): MonoJit table cap and code region
+const STARTUP_COUNTER = /Ready$|^jit(MethCap|RegionKB)$/;
 export function flatDelta(a: any, b: any): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(b ?? {})) {
-    if (typeof v === 'number' && typeof a?.[k] === 'number') out[k] = /Ready$/.test(k) ? v : v - a[k];
+    if (typeof v === 'number' && typeof a?.[k] === 'number') out[k] = STARTUP_COUNTER.test(k) ? v : v - a[k];
     else if (Array.isArray(v) && Array.isArray(a?.[k])) v.forEach((x, i) => { if (typeof x === 'number' && typeof a[k][i] === 'number') out[`${k}.${i}`] = x - a[k][i]; });
   }
   return out;
@@ -84,6 +86,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.deepEqual(checkRequire('v.queued>=2,w.queued>=1', tally), ['v.queued=1 (want >=2)', 'w.queued missing']);
   assert.deepEqual(checkRequire('v.queued>=1', stepTally([{ cmd: 'v', r: { ok: true, result: { queued: false } } }])), ['v.queued=0 (want >=1)']);
   assert.deepEqual(flatDelta({ a: 1, p: [1, 2], s: 'x', fgReady: 1 }, { a: 4, p: [1, 7], s: 'y', fgReady: 1 }), { a: 3, 'p.0': 0, 'p.1': 5, fgReady: 1 });
+  assert.deepEqual(flatDelta({ jitMethCap: 4096, jitRegionKB: 8192, jitTableFull: 2 }, { jitMethCap: 4096, jitRegionKB: 8192, jitTableFull: 9 }), { jitMethCap: 4096, jitRegionKB: 8192, jitTableFull: 7 });
   // native_mark / native_check: delta since the named mark only (the 2026-10-26 sv-ufc-buildbuy C4 tries were live mode)
   const seq = [{ ufcTry_3: 5, w: 1 }, { ufcTry_3: 5, w: 3 }, { ufcTry_3: 6, w: 3 }];
   let at = 0;
