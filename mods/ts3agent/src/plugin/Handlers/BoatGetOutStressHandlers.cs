@@ -188,17 +188,19 @@ namespace Ts3Agent
             sBgsMade++;
             // FindGoodLocationNearby can put the boat 100+ m along the coast (run 2: Sims never reached it): land next to the boat
             Vector3 land;
+            // no dry ground within 24 m (run 4: boats 130 m along the coast): the Sim starts 4 m from the boat in the water and swims aboard
             if (BgsLandNear(pos, b.Shore, out land)) b.Shore = land;
+            else b.Shore = pos + new Vector3(4f, 0f, 0f);
             DiagLine("boat_getout_stress: boat for " + b.S.FullName + " " + (int)(pos - b.Sea).Length() + " m from the planned spot, shore " + (int)(b.Shore - pos).Length() + " m from it");
         }
 
-        // the nearest dry ground around the boat: rings of 4..60 m, 16 points each, terrain height above sea level.
+        // the nearest dry ground around the boat: rings of 4..24 m, 16 points each, terrain height above sea level.
         // World.GetTerrainType says WorldSea on beach and lot ground here (run 3: no land found for 8 of 11 boats), so it is not used.
         static bool BgsLandNear(Vector3 boat, Vector3 toward, out Vector3 land)
         {
             float sea = World.GetSeaLevel();
             land = Vector3.Invalid;
-            for (float rad = 4f; rad <= 60f; rad += 4f)
+            for (float rad = 4f; rad <= 24f; rad += 4f)
             {
                 float best = float.MaxValue;
                 for (int i = 0; i < 16; i++)
