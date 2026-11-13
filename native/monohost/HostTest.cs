@@ -157,6 +157,7 @@ namespace MonoHostTest
             }
             s_lv3 = l;
         }
+        static string[] s_rA, s_rB; static System.Collections.Generic.Dictionary<string, int> s_dS;  // cases 49-51: 64 game-shaped keys (lowercase identifiers, lengths from the BP capture quantiles) in s_rA, partner s_rB: 40% equal other reference, 20% same reference, 20% differs in the last char, 20% longer by one
         static string[] s_strA, s_strB;  // case 31: lengths 7..15 as in the game capture (jit-capture-bp-c3g), even i equal, odd i differ in the last char
         static void JitSetup()
         {
@@ -175,6 +176,25 @@ namespace MonoHostTest
             }
             s_strA = new string[16]; s_strB = new string[16];
             for (int i = 0; i < 16; i++) { s_strA[i] = new string((char)('a' + i), 7 + i % 9) + i; s_strB[i] = new string((char)('a' + i), 7 + i % 9) + ((i & 1) == 0 ? i : i + 100); }
+            {
+                // cases 49-51 data: lengths follow jit-capture-bp-c3g string quantiles (p25 11, median 18, p75 39, p95 67); synthetic letters, 6 shared prefixes
+                int[] lens = { 3, 5, 8, 11, 11, 14, 18, 18, 22, 30, 39, 45, 67, 90, 12, 16 };
+                string[] pre = { "sim", "walk", "trait", "buff", "action", "skill" };
+                s_rA = new string[64]; s_rB = new string[64]; s_dS = new System.Collections.Generic.Dictionary<string, int>();
+                uint seed = 12345;
+                for (int i = 0; i < 64; i++)
+                {
+                    int len = lens[(i * 7 + i / 16) % 16]; if (len < 3) len = 3;
+                    System.Text.StringBuilder sb = new System.Text.StringBuilder(pre[i % 6]);
+                    while (sb.Length < len) { seed = seed * 1103515245 + 12345; sb.Append((char)('a' + (int)((seed >> 16) % 26))); }
+                    string ka = sb.ToString(0, len) + i; string a = ka; s_rA[i] = a; s_dS[a] = i;
+                    int k = i % 5;
+                    if (k == 0 || k == 1) s_rB[i] = new string(a.ToCharArray());
+                    else if (k == 2) s_rB[i] = a;
+                    else if (k == 3) s_rB[i] = a.Substring(0, a.Length - 1) + (a[a.Length - 1] == 'z' ? 'y' : 'z');
+                    else s_rB[i] = a + "x";
+                }
+            }
             for (int i = 0; i < 256; i++)
             {
                 Shape s;
@@ -266,6 +286,9 @@ namespace MonoHostTest
                 case 46: { RtBox o = s_rt; int[] a = s_rtA; for (int r = 0; r < n; r++) { o.Set(r); o.Add(1); RtV(a, r); o.Add(r & 3); acc += o.V + a[r & 15]; } break; }
                 case 47: for (int r = 0; r < n; r++) { RtBox b = new RtBox(r); acc += b.V; } break;
                 case 48: { RtBox o = s_rt; for (int r = 0; r < n; r++) { RtBox b = new RtBox(r); acc += b.V + o.GetV() + o.Prop + RtI(r); } break; }
+                case 49: for (int r = 0; r < n; r++) { string a = s_rA[r & 63], b = s_rB[r & 63]; if (string.Equals(a, b)) acc += 1; if (a == b) acc += 2; acc += a.GetHashCode() & 255; if (a.Equals(b)) acc += 4; } break;
+                case 50: for (int r = 0; r < n; r++) { int sv; if (s_dS.TryGetValue(s_rB[r & 63], out sv)) acc += sv + 1; } break;
+                case 51: { System.Collections.Generic.EqualityComparer<string> cmp = System.Collections.Generic.EqualityComparer<string>.Default; for (int r = 0; r < n; r++) { string a = s_rA[r & 63]; acc += cmp.GetHashCode(a) & 255; if (cmp.Equals(a, s_rB[r & 63])) acc += 3; } break; }
                 default: return -1;
             }
             return acc;
