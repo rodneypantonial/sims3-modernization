@@ -503,6 +503,216 @@ Host and native self-tests only (Rodney: no game runs for this build). Nothing b
 - Other owners: none found. `docs/24`, `docs/148`, `docs/254`, the S3SS source (`game-copy/s3ss-src`) and the Apex 3.0.0 / 3.1.0 sources and binaries have no `0xDB09xx` address, `GetTypeFromHandle`, `RuntimeTypeHandle` or `0x11EF06C` [verified: grep and a byte scan for every address `0xDB0940`-`0xDB09FF`].
 - Next: `tools/harness/queues/binder-typehandle.json` (prepared, not run): BP / IP / SV, off and on, 10 min each, release ini, samplers on, order off/on, on/off, off/on. Pass rule from I-475-2: `get_Value` gone from the sampler and the Mono bucket down >= 4 ms/s per world. If it passes at 3-5 ms/s+ with no script errors it is a default-ON candidate (clear-gain rule); until then it stays 0.
 
+## 21. Call exits from the C0 game count: scope, and why nothing was built (2026-11-12, branch `feature/monojit-callexits`, static + host, no game run)
+
+C4 (allocation exits: box, newarr, newobj) stays parked since 2026-11-10. This section ranks the call exits the C0 game count still shows (Dalexlol PR #355 census, his PR #362, the three C0 count logs of §20, which comes from branch `analysis/monojit-1112`) and checks which shapes are safe to build. Rodney's compiler rule applies: per-method correctness and the gain proven in the host, no stop rule on small gains. Ledger §476.
+
+**All C0 numbers are a lower bound** (§20.0, I-475-1): the 2 MB code region was full in the count runs, so only the first 841 bodies compiled. Exits in bodies past the cap were never counted, and a method missing from the table below may simply not have compiled.
+
+### 21.1 Scope, ranked by ms/s held back
+
+`est_ms_s_behind` of the game census (BP, non-ret exits) [measured, census model]; the bail split is the last interval of `game-count-bp.log` [measured, game count]. The "12.9 ms/s" for `GetPrev` and "5.7" for `MoveNext` quoted in the task are the whole method's sampled self time (docs/207), not the cost of the exit.
+
+| Rank | Method | Exit | ms/s held back (BP) | What holds it back | Verdict |
+|---:|---|---|---:|---|---|
+| 1 | `List.get_Item` | ret.vt | 0.162 | frame teardown at ret | not a call exit (B3 piece) |
+| 2 | `IEquatableOfTEqualityComparer.GetHashCode` | con.callvirt (ED, ip 4) | 0.156 | "no lazy body": 6.76 M lazy + 3.07 M normal bails/run | callee is an EA native body (21.2): needs a new shape |
+| 3 | `Dictionary.GetPrev` | callvirt (EC, ip 59/24/55/20) | 0.154 | "no lazy body": 2.2 + 0.93 + 0.64 + 0.44 M | callee class unknown in the game; a `DefaultComparer` of a value `T` boxes (C4) |
+| 4 | `List.GrowIfNeeded` | call | 0.124 | "no lazy body" (ip 27 / 23, 0.39 + 0.37 M) | callee allocates (`Array.Resize`, C4) |
+| 5 | `List.Enumerator.MoveNext` | ldelema | 0.104 | value-type element address | not a call exit (vt-ops piece) |
+| 6 | `IEquatableOfTEqualityComparer.GetHashCode` | con.call (EB) | 0.085 | struct `T.GetHashCode` | struct callees not identified |
+| 7 | `MoveNext` | call | 0.052 | "no lazy body" (ip 1 / 6, 0.52 + 0.48 M) | `VerifyState` throws (exception path) |
+| 8 | `Array.IndexOf` | callvirt | 0.052 | `EqualityComparer.Default` per call | class-init path |
+| 9 | `Dictionary.GetSlot` | call | 0.028 | "depth slot" (ip 9, 0.9 M) | not a compile shape (§20.4) |
+| 10 | `IEquatableOfTEqualityComparer.Equals` | con.callvirt (ED, ip 17) | 0.025 | "no lazy body": 9.32 M lazy + 1.76 M normal | as rank 2 |
+| 11 | `Dictionary.TryGetValue` | call | 0.018 | "depth slot" (ip 9, 0.7 M) | as rank 9 |
+| - | ret (all) | ret | 4.39, of which `RuntimeTypeHandle.get_Value` 2.47 | frame teardown | B3 piece; `get_Value` see §20.3 |
+
+**Bail split** (BP, last interval): 32.87 M bails; "no lazy body" 28.27 M (86%), "depth slot" 3.27 M, "arena full" 1.32 M, "cache class" ~0. IP and SV look the same.
+
+**C6 ("cache class") is not worth a build** [measured, game count]: ~0 here, 239 of 50 M in Dalexlol's census (max 0.024%, `GetPrev` site 55).
+
+### 21.2 The two biggest "no lazy body" sites call EA native bodies [inferred, ledger I-476-1]
+
+Ranks 2 and 10 are the string-keyed comparer: `T.GetHashCode()` and `IEquatable<T>.Equals(T)` through con.callvirt. Together they are 20.9 M of the 28.27 M "no lazy body" bails per BP run (74%). In the host, listing `String.GetHashCode` and `String.Equals` took those bails to 0 (ip 4: 3047 -> 0, ip 17: 936 -> 0) with corpus, verify and the three c3g game-capture replays clean (4307 / 4235 / 4275 inputs ran, 0 differ, 0 faulted, MISMATCH 0).
+
+That does not carry over to the game. `docs/data/binder-bodies.csv` binds `String::GetHashCode()`, `Equals(string)`, `Equals(object)`, `Equals(string,string)` and `op_Equality` to EA native code (`RuntimeMethod+0x24 != 0`; the interpreter calls them through `0xE5925F` -> `0xE525C0`, docs/130). `JitGuardFill` gives a target with a native body no lazy entry (`monojit.cpp`, "no this, or an EA native body"), so the guarded site bails with "no lazy body" whether or not `String` is on the list. The host has no binder, so it cannot show this. It also explains why the sampler has no `String.GetHashCode` samples (native code is not mint) while `UInt64.GetHashCode` has 9.
+
+So these 20.9 M bails are calls into EA C++ that already run natively, and listing `String` gains nothing (native-body keys get no rows, §20.0). A static `String.Equals(string,string)` direct site would even run our mint instead of EA's body.
+
+**What would remove them (next shape, not built):** a guarded site whose filled target has a native body calls EA's bound body directly (the `0xE525C0` path) instead of exiting. This saves the exit + EA's call dispatch, not the callee's work. It needs `0xE525C0`'s argument convention and a host stand-in for the binder before it can be tested; estimate one agent study (~1 h), then a build.
+
+### 21.3 Built and dropped: `StrKeys`
+
+A first build behind `[MonoJit] StrKeys` (default 0) did three things: the two `String` rows, `RuntimeHelpers.get_OffsetToStringData` inline (EA's icall `0x927420` is `mov eax, 8; ret`, slot `0x10B5E0C`, bytes compared at install), and leave / leave.s natively in a method without clauses. It passed the native selftest, the corpus (261 cases, 0 differ, per-call MISMATCH 0), the fixture replay and the three c3g replays. Without the `String` rows, a host count shows **0** native leave sites and **0** `OffsetToStringData` sites on the compile list (pure icall sites 24 with the key on and off). With the rows gone as native-body keys, the other two shapes have no target, so the build was removed again. Kept for a later piece [verified, disassembly; ledger I-476-2]: EA's leave `0xE59315` + `handle_finally` `0xE54198` with no clause sets `esi` to the stack base, `[inv+0x1C]` = ip, writes the target to the record's finally slot (`rec+0x28 + n*4`, count `rec+0x128`, asserts at n >= 0x40), pops it at `0xE54315` (`[rec+0x12C]` = 0), sets `esi = [inv+0x18]`, then dispatches the target. An exception in flight (`[inv+0x24] != 0`) takes the clause path.
+
+### 21.4 Skipped, and why
+
+- **Allocation exits (C4)**: parked 2026-11-10.
+- **C6 cache class**: ~0 share.
+- **Depth slot** (`GetSlot` / `TryGetValue` ip 9): EA's `alloca` per depth in `ves_exec` (§20.4), not code we compile.
+- **`GetPrev` callvirt**: the comparer class is unknown in the game; a `DefaultComparer` of a value `T` boxes (C4).
+- **ret teardown** (4.39 ms/s): a B3 piece.
+- **`MoveNext` ldelema**: not a call exit.
+- **A2 (why callees materialize frames so often, per method)**: the game count has no per-callee mat column; the host shows the comparer callees materializing only at depth-slot bails. A per-callee count needs a count build that names the callee class per guard bail. The same build would confirm I-476-1 (callee + native-body flag per bail) and name the `GetPrev` comparer. One game count run, no timing.
+
+Truncation (§20.0) affects this ranking as follows. Ranks 2-11 come from bodies that did compile, so they are counted. A hot caller past the 841-body cap is missing entirely. Once the region is sized (R1), the census has to be read again before the next call-exit piece.
+
+## 22. BoundCall: call EA's native String bodies from compiled code (2026-11-13, branch `feature/monojit-boundcall`, ts3native 0.36.250, ledger §484; built + host gates, NOT RUN in game)
+
+§21.2 left 74% of the "no lazy body" bails (20.9 M of 28.27 M per BP run) at the string comparer's two guarded sites, whose targets are EA native bodies. `[MonoJit] BoundCall=1` (default 0) lets such a site call the bound body itself, the way EA's interpreter does, and run on compiled instead of exiting. Code: `native/ts3native/monojit-bound.h` (shared with monohost), `monojit.cpp` (`JitGuardFill`, `EmitLazyCall`, `ApplyMonoJit`).
+
+### 22.1 EA's path for a bound body [verified: disassembly, Steam 1.67]
+
+- `ves_exec` call path `0xE56287`-`0xE563ED`: push a frame record, depth + 1, fill the callee's MonoInvocation (+0 parent = the current one `[ebp-8]`, +4 RuntimeMethod, +8 return slot = the caller's eval top, +0xC `this`, +0x14 args = top - 8 x params, +0x1C ip / +0x20 exception / +0x24 clause = 0), ThreadContext+8 = the new frame, transform if needed, arena bump; then `cmp [rm+0x24], 0; jne 0xE5925F`.
+- `0xE5925F` calls `0xE525C0(frame, ctx)`. A set `[frame+0x20]` takes the exception path; else `0xE543C7`, the common return: the slot's 8 bytes go to the caller's new top (the receiver's slot), and ret.void copies nothing.
+- `0xE525C0` is cdecl `(frame, ctx)`: it saves ctx+0x10 (jmp_buf*) and ctx+0xC (env frame), runs `_setjmp3` (`0xF7EE92`), sets ctx+0x10 = its jmp_buf and ctx+0xC = frame, calls `[[frame+4]+0x24](frame, ctx)`, then puts both back. A native raise longjmps to that setjmp and leaves the exception in frame+0x20, so `0xE525C0` always returns normally.
+- The binder (`0xD9A7B0`, run at RuntimeMethod creation `0xE52108` and at transform `0xE645FF`) writes +0x24 invoker, +0x28 body and +0x2C one-shot init from the registration map (key = FNV over name + signature via `mono_method_signature` `0xE85040`).
+
+### 22.2 Calling convention, `this`, exceptions, GC [verified unless marked]
+
+- **Frame.** `JitBoundCall(rm, top, self, ebp)` builds the 0x28-byte MonoInvocation on its own C stack with the words above, sets ctx+8 to it, calls `0xE525C0` (or whatever detour sits on it), and puts the caller's ctx+8 back. It writes no frame record, no depth and no arena: the two listed bodies read none of them (their invokers read frame +4/+8/+0xC/+0x14/+0x20 only).
+- **`this`.** For the two rows it is the string reference (`rm+0x44` 0x200 set, 0x400 clear). A bound target with the value-type flag 0x400 is refused at fill (`bcVtThis`): its `this` would be struct data in the caller's vt area, and docs/206 §17 shows EA bodies with such a `this` (DateAndTime) read it through a copy we do not make. The guard's earlier checks (receiver not null, has a vtable, not the remoting proxy, not a boxed value type, class = the cache's class) all run before this path, so a null receiver still exits.
+- **Exceptions.** A body that leaves `[frame+0x20]` set (for example `GetHashCode` on a null `this` via `0xE770E0`) makes `JitBoundCall` return 0: the site takes its normal exit at the callvirt with nothing of the caller's written, and EA's interpreter runs the call again and raises as vanilla. That double run is only allowed because both bodies are pure readers (no write, allocation or managed call once `this` is not null, docs/220 class `reader`). The guard rules out null receivers, so in practice this path is for the setjmp-raised case and has run 0 times in the host.
+- **SEH / setjmp.** Calling `0xE525C0` itself keeps EA's setjmp around the body, so a raise inside it cannot unwind through our compiled frame [verified: `0xE525C0`]. Compiled code itself has no SEH frame of its own here.
+- **GC [inferred].** EA's Mono uses Boehm with conservative stack scanning, so the MonoInvocation on the C stack, the receiver in `ecx` / the eval stack and the arguments stay roots during the call. Neither body allocates, so no collection can start inside them anyway.
+- **ForceJIT.** The site rechecks MonoPatcher's ForceJIT byte (`0xE5637D`) and exits when it is set, as the lazy path does.
+
+### 22.3 Satb and the worker rule
+
+`[AutShadow]` detours `0xE525C0` (`SatbBindCall`, `satb.cpp` ~1553-1640). Calling `g_jitBoundEntry` = `0xE525C0` goes through that detour exactly as EA's interpreter would, so a worker-side Satb run and a sim-side run behave as before; the sim side with a body Satb does not know just calls the next hop [verified: source]. Compiled code only runs on the sim thread (`JitEnter`), so the game never reaches this path from a worker; the host's worker corpus pass (below) runs it on another thread anyway and stays at 0 differ.
+
+Household / selected / unknown-scope Sim rules do not apply: these are pure `String` reads with results equal to EA's (the same EA body runs), with no Sim in scope.
+
+### 22.4 Callees: allowed and excluded
+
+| Callee | EA invoker / body | Verdict | Why |
+|---|---|---|---|
+| `String.GetHashCode()` | `0xDBFBF0` / `0xDBFAE0` | **allowed** (row 0) | hash loop h = h*31 + c over the chars; reads `[0x11EF7BC]` (OffsetToStringData's icall `0x927420` = `mov eax, 8; ret`); 4-byte result; null `this` = NRE in +0x20 without a longjmp [verified] |
+| `String.Equals(string)` | `0xDDD900` / `0xDDD880` (+ `0xDA4200`) | **allowed** (row 1) | calls Equals(string,string)'s bound body `0xDA4200` directly when `[[0x11F06E0]+0x28] != 0` (lengths, then chars; reads only its arguments), else the n2m `0xD8A8E0` [verified] |
+| `String.Equals(object)` | `0xDAA650` | excluded | calls `mono_runtime_invoke`: a managed call inside, not a pure reader |
+| `Equals(string,string)`, `op_Equality` | `0xDA4310` / `0xDA4200` | excluded | static: no guard site (only callvirt / con.callvirt sites have guards) |
+| bound bodies with a value-type `this` (DateAndTime, others in `binder-bodies.csv`) | - | excluded | `this` is struct data (22.2) |
+| any other bound body | - | excluded until listed | each row needs its own byte check, purity proof and corpus cases; it counts as `bcNotAllowed` |
+
+Each row carries the FNV-1a of its invoker + body (+ the extra callee) bytes: `0x958D9EA6` (0x28 + 0x104 bytes) and `0x8B23206C` (0x2E + 0x78 + 0x10A bytes). A row whose bytes differ stays off, and `[MonoJit] BoundCallMask` (bit per row, default 3) turns rows off for a per-callee A/B. MonoJit as a whole is Steam 1.67 only.
+
+### 22.5 Estimated gain [inferred, I-484-1]
+
+The C0 count runs (§21.1; intervals #3 - #2 over 300 s) give comparer guard bails of ~16.0k/s on BP (Equals 2.67 M + GetHashCode 2.12 M per run), ~18.9k/s on IP and ~13.9k/s on SV, and every one of them also materializes the comparer's lazy frame (jitmat 6.76 M / 9.32 M). BoundCall removes, per call, the exit, the frame write, EA's dispatch and record push, and the return re-entry into compiled code; the body's own work stays. At ~45-125 ns saved per call that is **~0.7-2.0 ms/s per world** (SV low end, IP high end). Upper bound ~2.6 ms/s: the comparer's sampled self time on BP (GetHashCode 2.00 + Equals 0.57 ms/s), which includes the exits but also work that stays. The census is a lower bound while the code region was full (§20.0), so a hot caller past the cap could add more. Measured by the in-load A/B below.
+
+### 22.6 Design
+
+- **Fill.** `JitGuardFill` on an IC miss: a transformed target with `rm+0x24 != 0` and `this` gets `bound = JitBoundOf(rm)` (row + 1, or 0 for value-type `this` / off the list), with `entry` left NULL as before.
+- **Site.** With BoundCall installed, the guard's "no lazy body" jump goes to a new block: `bound == 0` -> exit (why 6, as before); `bcOn == 0` (runtime off) -> exit; ForceJIT -> exit (why 7); else `push ebp; push ecx (this); push esi (top); push [site.rm]; call JitBoundCall`; eax 0 (exception) -> exit (why 6); else `esi = eax` and continue after the call. No new count reason: the old exits keep their reasons.
+- **Switch.** `[MonoJit] BoundCall=1` (default 0; needs `Direct=1`, `DirectLeaf=0`, since guards only exist then), `BoundCallMask=3`. Installed at `ApplyMonoJit`; `bcOn` (0x6278) is also a runtime switch (`--ab boundcall`, `tools/harness/native-switches.ts`): 0 sends every bound site back to its exit.
+- **Counters v194** (0x6278-0x62A7, 12 int32): `bcOn`, `bcFills`, `bcHits`, `bcExc`, `bcNotAllowed`, `bcVtThis`, `bcCallee[4]` (hits per row), `bcSpare[2]`. 0x6258-0x6277 (v193) is held for `[Crash2Diag]` on another branch.
+- **Count build folded in (I-476-1, A2).** With `Count=1`, each guard bail with why 6 also records its target (`JcnGuardBail`, 4 targets per site), and the report adds `jitcallee <caller> <ip> <op> <lazy|normal> <target> native=<0|1> bound=<row|0> nolazy=<n>` lines. One count run therefore names the remaining native callees per site, the `GetPrev` comparer, and which callees materialize frames.
+- **StrKeys stays out (I-476-2).** BoundCall does not turn `String` methods into compiled keys (they stay native-body keys), so the `StrKeys` shapes (OffsetToStringData inline, native leave) still have no sites. Not re-added.
+
+### 22.7 Host (monohost)
+
+- **Stand-in binder** `MONOHOST_JITBIND=1`: the host runs no registration table (docs/119 §9.4), so `JitBindStandIn` binds `System.String.GetHashCode()` and `System.String.Equals(string)` right after their transform by name + signature (`0xE85040`: param count, type byte 0x0E, not byref) to the same EA invokers and bodies, and does the one-shot inits (`[0x11EF7BC] = 0x927420`; `[0x11F06E0]` = a block whose +0x28 = `0xDA4200`). `MONOHOST_JITBOUNDCALL=<mask>` installs BoundCall. `tools/jit-replay.ts --switches` takes `Bind=1,BoundCall=3`.
+- **Corpus case** (`tools/jit-corpus.ts`, 263 cases): `EqualityComparer<string>.Default` GetHashCode / Equals, `string.GetHashCode`, `Equals(string)`, `Equals(object)`, `==` over null, empty, 1-3 chars, equal strings with different references, non-ASCII (`été`, CJK, a surrogate pair), an embedded NUL and a 257-char string, plus a `Dictionary<string,int>` on that comparer.
+- **Results (final build)** with `MONOHOST_JIT=verify MONOHOST_JITLAZY=1 VtOps CallExit NewVt Inline=2 Wide`, `JITBIND=1`:
+
+| Arm | Corpus (main) | Worker pass | Per-call verify | Bound calls |
+|---|---|---|---|---|
+| BoundCall=3 | 263 cases, 0 differ, 0 unstable | 209 cases, 0 differ | ok 61,468, MISMATCH 0 | 27,782 (GetHashCode 18,315, Equals 9,467), exceptions 0, off list 0, vt this 0; 6 guard sites bound |
+| BoundCall=3 + Count=1 | 263 / 0 differ | 209 / 0 differ | MISMATCH 0 | same |
+| BoundCall=0 | 263 / 0 differ | 209 / 0 differ | MISMATCH 0 | 0 |
+
+SELFTEST 41/41 in every arm. The c3g game-capture replays (`node tools/jit-replay.ts --run probe-out/jit-capture-<w>-c3g.txt --lazy --switches VtOps=1,CallExit=1,NewVt=1,Inline=2,Wide=1,Bind=1,BoundCall=3`):
+
+| World | Inputs ran | Differ / unstable / faulted | Per-call verify | Bound calls |
+|---|---|---|---|---|
+| BP | 4,307 of 4,466 | 0 / 0 / 0 | ok 1,080,046, MISMATCH 0 | 1,047 (GetHashCode 626, Equals 421), exceptions 0 |
+| IP | 4,235 of 4,374 | 0 / 0 / 0 | ok 1,049,936, MISMATCH 0 | 910 (599, 311), exceptions 0 |
+| SV | 4,275 of 4,416 | 0 / 0 / 0 | ok 1,084,301, MISMATCH 0 | 1,008 (636, 372), exceptions 0 |
+
+The same three with `BoundCall=0` (stand-in binder only): BP 4,307 / IP 4,235 / SV 4,275 ran, 0 differ, 0 faulted, MISMATCH 0 (identical counts to the BoundCall=3 runs).
+
+- **Native selftest** (`TestMonoJitBoundCall`): frame words, result in the receiver's slot, ctx+8 put back, exception -> exit with the slot unchanged, ForceJIT, runtime off then on, off-list and value-type refusals, a BoundCall=0 compile, counter offsets. It caught a real bug before any run: the first emitter pushed the arguments in the wrong order (ecx, ebp swapped).
+
+### 22.8 Game port and checks
+
+ts3native 0.36.250 (crash2diag took 0.36.249 on master first; the v193 slots 0x6258-0x6277 are its c2* counters). Checks: native selftest ok, `hook-sites --check` ok (no new patch site: BoundCall calls `0xE525C0` and only reads bytes), `patch-bytes-check` 3144 expectations, mismatch 0, `selftest-all` 227 PASS / 0 FAIL, `native-switches --self-check` ok.
+
+Pair `boundcall-1113`: `game-copy/ts3native.asi.boundcall-1113` + the release package `ts3fixes.package.rc1111e`. Queue `tools/harness/queues/boundcall.json` (prepared, NOT RUN): `bp-boundcall-smoke` (5 min, `--ab boundcall` 1-min slices, stops the queue on FAIL), `bp`/`ip-boundcall-correct` (10 min, Mode=2 verify, CodeKB=4096, BoundCall=1, Count=1; gates script errors 0, OK line `BoundCall=0x3`, `bcHits>=1000`, `bcFills>=1`, `jitMismatch` / `jitFaults` 0, a `jitcount: end` line), `bp`/`ip-boundcall-ab` (10 min in-load A/B, 2-min slices, Mode=1, Count=0). Run: `node tools/harness/queue.ts tools/harness/queues/boundcall.json`.
+
+### 22.9 Open
+
+- I-484-1: the gain (A/B above).
+- I-484-2: the count run's `jitcallee` lines name the remaining native callees (expected: none of the two rows at the comparer sites) and the `GetPrev` comparer class.
+- I-484-3: the host stand-in binder matches the game's binder for these two rows (same invoker, body and inits). The correctness jobs check it in game (bound calls > 0, script errors 0, verify MISMATCH 0).
+
+## 24. ClauseLazy back in the game, with guards (2026-11-13, branch `feature/monojit-clauselazy-guards`, ts3native 0.36.252, counters v195; built + host gates, NOT RUN in game)
+
+Rodney 2026-11-13: "Build it and ship, as long as static analysis shows a gain and no performance penalty." So the C5 game path parked in f25275bb (§20.1, handoff C5) is back, behind the guards below. `[MonoJit] ClauseLazy` stays **0** until the bench gate (§24.4) is in. (§23 is the bail census on `feature/monojit-bailcensus`, not merged yet.)
+
+### 24.1 What came back
+
+The f25275bb removal reversed on top of master 0.36.250: `JitClauseMark`, `posProt`, the lazy-pass exits for every protected word, the proof line `jit: clause lazy body ...`, the ini key (OK line now ends `, BoundCall=0x%lX, ClauseLazy=%d`), `TestMonoJitClauseLazy` and the four `Array.Copy` list rows (`jit-hot.ts --emit-native` regenerates the same 119 rows from jit-hot.csv row 13, whose verdict is `compile` again). The 2 MB region problem that made the rows unsafe in §20.1 is gone (R1, `CodeKB=4096`).
+
+### 24.2 Guards: found vs built
+
+| Guard | Before (master + 9cb60639) | Now |
+|---|---|---|
+| (d) allow list | none: every clause method on the game list got a lazy body (host: 30) | `kJitClauseOk` in monojit.cpp: only `Array.Copy` with IL size 501 and the IL sha256 of the list row (= EA's bytes; the 5-arg `Copy(Array, int, Array, int, int)`, 2 clauses, 408 mint words). `JitOne` sets `g_jitClauseOk` from name, size and hash; any other clause method keeps its normal body only and counts `clNotListed`. Host: `MONOHOST_JITCLAUSELAZY=2` = the same list (name, 2 clauses, 408 words; the host does not hash). |
+| (c) exceptions in try / handler regions | by design: every position in a try or handler range is a plain exit in the lazy body (frame written by JitLazyMat first), so EA's clause search, catch, finally and rethrow run on EA's frame; a handler resumes in the normal body | unchanged, confirmed in code (`JitClauseMark`, the `g_jitLazyPass && posProt[k]` exit) and in the host corpus block KCL (Array.Copy's catch paths: object[] with a string to int[], long[] to int[], object[] to string[]; clause callees with catch, rethrow, finally, uncaught types) with the allow list on: 0 differ (§24.3). A filter clause, any other kind or a range past the code: no lazy body. |
+| (a) session kill switch, verify | per method only: a Mode=2 mismatch kills the **verified** method (`JitKill`); a clause method itself is never verified (`verifyOk = !rm[0x41]`), so its lazy body was checked only inside a verified caller's tree, and a mismatch there killed the caller, not the clause body | Mode=2 lazy bodies of clause methods start with `inc [clVerRuns]` (emitted only when verify is on; Mode=1 bodies have no such instruction). Each verified call stores `clVerRuns` at its start; a mismatch whose tree ran a clause lazy body (`clVerRuns` moved) calls `JitClauseKill(1)`: `FAIL mono jit clause lazy: verify mismatch ...: ClauseLazy off for the session`, every clause method's words back to EA's (`dead`), lazy cells and guard sites cleared, no new clause lazy body. Conservative: a clause body run by another activation during the same verified call also counts, which can only turn ClauseLazy off too early, never leave it on. |
+| (b) fault fallback | none (a fault in compiled code was a game crash) | `JitClauseVeh`, a **last** vectored handler added with the first clause lazy body: on a first-chance system error (0xC0000000-0xCFFFFFFF; C++ throws 0xE06D7363, breakpoints and the reader trap's single steps pass) with eip inside a clause method's compiled code (lazy + normal body, `native0 .. +bytes`): `clFaults`++, `JitClauseKill(2)`, then `EXCEPTION_CONTINUE_SEARCH`. The faulting call itself is not resumed: a lazy body has no frame to hand to EA, and replaying the call is not exact after a partial copy (overlapping arrays). So the method and ClauseLazy go back to the interpreter for the session, and the fault still reaches the game's handlers (crash log as today). |
+
+Counters v195 (0x62A8-0x62C7, registry `native-v195`): `clOn` (1 = in force, 0 after the kill), `clBodies`, `clNotListed`, `clKillWhy` (1 mismatch, 2 fault), `clFaults`, `clVerRuns` (Mode=2 only), `clSpare[2]`.
+
+### 24.3 Host and native gates (no game run)
+
+- Native selftest `TestMonoJitClauseLazy` (build.cmd: monojit ok, selftest ok): the old checks plus the allow list (right name / size / hash only; one hash bit or the size off = refused), an unlisted clause method gets no lazy body and counts `clNotListed`, the kill-switch table holds the two lazy clause methods, **no `clVerRuns` instruction in Mode=1 bodies**, the fault watch ignores a C++ throw and an AV one byte past the method, takes an AV inside (clFaults 1, clKillWhy 2, clOn 0, both cells NULL, both methods dead), no clause lazy body after the kill while a plain method still gets one, and a Mode=2 clause lazy body counts its entry (`clVerRuns` 1) on a lazy call. v195 layout static_assert.
+- Host corpus, game switch set (`MONOHOST_JIT=verify`, Lazy, VtOps, CallExit, NewVt, Inline=2, Wide, FastCopy, Ldsflda = 1, DirectLeaf=0, **ClauseLazy=2**): 263 cases, **0 differ, 0 unstable, per-call verify ok 61,468, MISMATCH 0**; exactly one clause lazy body, `System.Array.Copy: 68 of 199 positions in clauses, 408 words, kind 0 try 205+15 handler 220+65, kind 0 try 317+15 handler 332+65`.
+- Host replay of the three c3g game captures (`probe-out/jit-capture-{bp,ip,sv}-c3g.txt`, `--mode verify --lazy`, same switches): BP 4,466 inputs, 4,307 ran; IP 4,374 / 4,235; SV 4,416 / 4,275; all **0 differ, 0 unstable, 0 faulted, MISMATCH 0** (per-call ok 1,080,046 / 1,049,936 / 1,084,301). These captures predate the Array.Copy rows, so they hold no 5-arg Copy inputs of their own; only captured callers that reach Array.Copy run its lazy body. **A fresh game capture with the rows is still needed** (§24.5).
+- IL branch coverage (`node tools/jit-coverage.ts --run`, lazy off + on): **FAIL for the new rows.** 5-arg Copy (il 501) 20 of 41 edges, 3-arg Copy (il 51) 3 of 5, the two long overloads (il 158, il 45) 0 (not compiled in the corpus); no reason rows. The 21 open 5-arg edges: the argument-check throws before the try (IL_0001, 000f, 001f, 0038, 0051, 00a0, 00b9 fall sides), IL_00ea / 00ee / 012b, the element-by-element loops (IL_019c, 01ae, 01c0, 01f2 both sides) and **both catch handlers (IL_0112, IL_0195 clause edges)**. The argument checks run natively in the lazy body, so these edges matter. So the KCL corpus block (built for exactly these paths, 11-08) does not reach them under the coverage switch set; to close: corpus cases per edge (null / negative / out-of-range arguments, rank mismatch, a mixed object[] to int[] copy that fails mid-loop) or reason rows, and drop the two long overloads from the list (not needed for ClauseLazy). The same run also lists 44 edges on master list rows with no reason row (master's `docs/data/jit-coverage.csv` predates the 115-row list); not touched here. Copy of the run: scratchpad, not committed.
+- hook-sites `--check` ok; patch-bytes-check 3148 expectations, mismatch 0 (no byte patch in this change).
+
+### 24.4 Gain and guard cost (static; bench pending)
+
+- **Guard cost on the hot path, Mode=1 (play): zero instructions** [verified: emitter + selftest]. The kill switch is data (it clears `JitLazyCell.entry`, which every lazy call site reads anyway), not a check; the fault watch runs only when Windows dispatches an exception. Methods without clauses compile byte for byte as before (`lazyOk` is unchanged for `rm[0x41] == 0`), so **no penalty for other methods**. Mode=2 (verify runs, never timing): one `inc` per clause lazy body entry and one store per verified call.
+- **Gain: not measured yet.** The saving is the lazy-call difference on calls into the 5-arg Copy from compiled code: the 3-arg `Copy(Array, Array, int)` (now compiled) calls it on every call [inferred: Mono 2.x shape; the host count's w44 site], so every 3-arg call, interpreted caller or not, takes the lazy path. Prior per-call estimate 22-33 ns (§18 host `JitLz` / `JitLzChain`), not this method. Rate: no game count has had Array.Copy on the list; the 11-13 bail census (BP, Count=1, rows absent) bounds calls from compiled code at <= ~10.5k/s, but that excludes the 3-arg path the rows add. At 10.5k/s x 22-33 ns = 0.23-0.35 ms/s; the true rate comes from the Count=1 correctness jobs (§24.5).
+- The bench (interp vs compiled vs compiled + guards, ns/call median + p95, real 5-arg Copy body incl. the exception paths) is handed to the shared bench tool (the other JIT agent's `native/monohost` work); its numbers go into `docs/data/jit-gains.csv` (row "C5 ClauseLazy", pending) and here.
+
+### 24.5 Not done / next
+
+- **Verdict: stays OFF** (`ClauseLazy=0`): the gate is not passed. Open: the IL coverage gap of the Array.Copy rows (§24.3), the bench (gain vs guard cost), and a fresh game capture with the rows for the replay. Note for the release ini: `[MonoJit] Enabled=0` in every release so far and the release CI refuses any section outside its list, so `ClauseLazy=1` in the release ini is inert until MonoJit itself ships; until then it can only be ON in MonoJit test bundles.
+- Queue `tools/harness/queues/jit-clauselazy.json` (prepared, NOT RUN; correctness only, `--no-smoke`): `{bp,ip,sv}-clauselazy-correct` 10 min Mode=2 verify + Count=1 (gates: no MISMATCH, no kill-switch line, proof line, `@clOn>=1,@clBodies>=1,@clKillWhy<=0,clFaults<=0,clVerRuns>=1`), then `{bp,ip,sv}-clauselazy-capture` 15 min Mode=1 Capture=1 for the fresh-capture replay gate. Pair `clauselazy-1113` parked (builds.json). The Count=1 rows give Array.Copy's calls/s per world for the gain model.
+- Unverified: that mint throws inside EA's interpreter never raise a first-chance system exception with eip in our code (the VEH only acts then); that no game path enters the 5-arg Copy's lazy body from a frame whose fault the game would otherwise handle (none known: compiled code has no SEH of its own).
+### 24.6 Coverage and bench closed on the host (2026-11-13, NOT RUN in game)
+
+- **List:** the two long overloads (`Copy(Array, long, Array, long, long)`, `Copy(Array, Array, long)`) are off the [MonoJit] list (`jit-hot.ts` `LEFT_OUT`; 117 bodies). They had no known caller and 0 corpus edges; ClauseLazy needs only the int overloads.
+- **Why the old cases missed the edges** [verified: trail log]: EA's interpreter carries an exception thrown in `Array.Copy` past a catch two frames up, so `JitKC3.Bad` escaped its case after the first throw and its other ten calls never ran; the 5-arg body ran once in that case. New corpus case 242 `JitKCL.Edges` puts every Copy in a try of its own caller.
+- **Handler hits:** monohost's cover file now has `H <handler word> <runs>` per clause (the handler's first position run compiled); `jit-coverage.ts` maps them to the IL handlers in clause order (before, every handler counted as a miss). The lazy-on coverage arm adds `MONOHOST_JITCLAUSELAZY=2`, so the shipped lazy body is what is measured.
+- **Coverage** (lazy off + on, case 110 `JitKO.S1AF` run out: its known stack-trace-text differ, §10 of docs/207, which a new class in MonoHostTest.dll brings back): 3-arg Copy **5 of 5**, 5-arg Copy **34 of 41** (was 20). The 7 left are the backward element loop's catch handler: `IL_0195` clause and the branches `IL_019C`, `IL_01AE`, `IL_01C0` (both sides). That loop runs only when source and dest are the same array (`IL_00EA` brfalse after `ReferenceEquals` not taken) with `source_pos <= dest_pos` (`IL_00EE` bgt not taken) and FastCopy refused (rank 2 / non-zero lower bound): SetValueImpl then stores a value GetValueImpl just read from that array and cannot throw [verified: IL; the loop itself runs in `JitKCL.Edges` on one `int[2,3]` both ways]. Reason rows in `docs/data/jit-coverage-reasons.csv`.
+- Corpus with the game switch set and `ClauseLazy=2`: 264 cases, 1 differ (case 110 only, as above), MISMATCH 0, one clause lazy body (System.Array.Copy).
+- **Regenerated `docs/data/jit-coverage.csv`** (separate commit; it predated the list): 117 bodies, 400 edges, 342 hit. Against the bar, not fixed here: 44 list bodies the host corpus never compiles (39 `*Component.get_BaseType`, `ScriptObject.get_Proxy`, `ScriptProxy.get_ObjectId`, 5 `Enumerator..ctor`), entry edge only, so `jit-coverage --self-check` FAILs until they get corpus calls or reason rows.
+- **The 44 closed with corpus calls, 0 reason rows** (2026-11-13): accessor fixtures in `native/monohost/JitAccessors.cs` (`ProxyCase`, `ProxyIdCase`, `BaseTypeCase` over every listed ObjectComponent subclass, `EnumCtorCase` through reflection for Hashtable, SortedList, SortedList<,>, MatchCollection, LinkedList serialization constructors), each compiled and compared with the interpreter (corpus 268 cases, 0 differ but case 110, MISMATCH 0). The abstract PortalComponent, PartComponent and RoutingComponent get bare `Fx` subclasses: an exception in a fixture would end the whole case. `jit-coverage.ts --run` now accepts a stack-trace-text-only differ (the known case 110), so it no longer needs case 110 run out. `jit-coverage --self-check` OK, selftest-all 230 PASS.
+- **Bench** (`tools/jit-piece-bench.ts --cases 32,33,34`, game switch set in both arms, `base` ClauseLazy=0 vs `clauselazy` =2, 4 rounds x 9 reps, core 1; `probe-out/jit-bench/clauselazy.csv`), ns per Copy call, median / p95:
+
+| case | interp | compiled ClauseLazy=0 | ClauseLazy=2 | saving |
+|---|---|---|---|---|
+| 32 5-arg int[] 4-64 | 146.6 / 174.7 | 66.9 / 86.3 | 43.2 / 55.8 | 23.7 |
+| 33 5-arg object[] 8-32 | 144.3 / 177.5 | 123.0 / 149.7 | 97.6 / 139.0 | 25.4 |
+| 34 3-arg int[] / object[] | 279.7 / 334.4 | 141.0 / 184.5 | 100.8 / 136.4 | 40.2 |
+
+  Checksums equal between the arms and against the interpreter. Model: 23.7-40.2 ns x <= 10.5k calls/s (BP bail census, an upper bound; the real rate comes from the Count=1 jobs) = **0.25-0.42 ms/s**. Verdict: **gain, no penalty** on the host; `ClauseLazy` stays 0 until the game correctness jobs and the fresh-capture replay (§24.5). The bench tool now writes one monohost log per run (`MONOHOST_LOG`).
+
+## 25. Piece bench: host ns per call for every MonoJit piece (2026-11-13, branch `feature/jit-default-on-1113`, host only)
+
+§23 is the bail census (branch `feature/monojit-bailcensus`), §24 ClauseLazy's (its own branch). Rodney: bench every built JIT piece and total the modelled gains.
+
+- **Tool** `tools/jit-piece-bench.ts` (`--self-check`): monohost runs `HostTest.JitBench` cases (the game's real method bodies from `game-copy/assemblies`, EA's interpreter and our compiled code in one process). Per process the reps alternate interpreter / compiled (`JitSetPatched`); one process per arm (env set, e.g. `MONOHOST_JITBOUNDCALL=3`), arms A B B A across rounds. Columns: interp, compiled (first arm), compiled + the piece (later arms); median and p95 per call over all reps, the empty loop (case 20, same process) and the case's step taken off. Warm-up: every case runs 4096 iterations before timing. Pinned: `MONOHOST_JITCORE` (default 2), high priority; the tool refuses a core in the running game's affinity mask.
+- **monohost change:** `JitBenchRun` swaps arm order per rep (was interpreter first always), keeps the best-of line (`tools/jit-bench.ts` parses it), adds `jitbench reps case <c> step <s> <interp|compiled> <ns>...`; `MONOHOST_JITCASES=<list>` times only those cases (+ case 20) and skips MintBench.
+- **Ledger** `docs/data/jit-gains.csv`: one row per piece (bench ns, game calls/s per world and their source run, modelled ms/s, guard cost, verdict, bench commit); `node tools/jit-gains-total.ts` sums per world for default-ON pieces, all built pieces and parked estimates, and checks every row. Modelled, not measured.
+- **How to bench one piece:** `docs/data/jit-bench-howto.md`.
+- **Smoke [measured, host, 2026-11-13, core 2 while a game queue ran on 0xFFF0]:** case 14 (trivial compiled call), 2 rounds x 5 reps: interp 14.3 ns (p95 21.9), compiled 13.7 (16.3), compiled + `MONOHOST_JITLAZY=1` 14.7 (17.3, +1.0 vs base). Proves the tool only; no piece is judged here.
+- **Shared guards [verified: source, monojit.cpp]:** a verify mismatch (Mode=2) unpatches that method for the session (`JitKill` + `JitLazyOff`); a fault inside the compiler stops all compiles (`g_jitDead`, `jitFaults`). Not present: a session-wide kill of all compiled code on the first mismatch or runtime fault, and a sampled verify cheap enough for play (Mode=2 is correctness-only). The ClauseLazy branch reserved counters v195 for "session kill switch, fault fallback" (`cl*`); not duplicated here, so one shared mechanism can come from there.
 ## 26. RetTeardown: a compiled ret runs EA's ret + frame return natively (2026-11-13, branch `feature/monojit-ret-teardown`, ts3native 0.36.255, counters v197; built + host gates, NOT benched, NOT RUN in game)
 
 Census piece B3 ("ret frame teardown", §21 table, 4.39 ms/s of held-back time). **Target is the remainder over E1 only:** the 4.39 includes `RuntimeTypeHandle.get_Value`'s 2.47 ms/s, which E1 (§20.6, `[Binder] TypeHandleDirect`, on this branch's base) removes outright, so RetTeardown is modelled against **~1.92 ms/s at most**, incremental over E1 [inferred: census split, not measured].

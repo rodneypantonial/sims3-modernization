@@ -94,6 +94,12 @@ namespace MonoHostTest
         static LzBox s_lz = new LzBox();
         public static int JitLz(LzBox o, int n) { int acc = 0; for (int i = 0; i < n; i++) acc += LzClamp(i, 8, 40) + o.Get(i - 32); return acc; }
         public static int JitLzPlain(LzBox o, int n) { int acc = 0; for (int i = 0; i < n; i++) acc += LzClamp(i, 8, 40) + o.Get(i - 32); return acc; }
+        // docs/537 §24 ClauseLazy bench: compiled callers of Array.Copy, 64 copies per call, game-like sizes (int[] 4..64, object[] 8..32);
+        // the 5-arg Copy runs its lazy body only with MONOHOST_JITCLAUSELAZY=2; the 3-arg Copy (compiled) calls the 5-arg on every call
+        static int[][] s_cpI, s_cpI2; static object[][] s_cpO, s_cpO2;
+        public static int JitCp5I(int k) { int acc = 0; for (int i = 0; i < 64; i++) { int j = (k + i) & 15; int[] a = s_cpI[j], b = s_cpI2[j]; Array.Copy(a, 0, b, i & 3, a.Length - 3); acc += b[a.Length - 1]; } return acc; }
+        public static int JitCp5O(int k) { int acc = 0; for (int i = 0; i < 64; i++) { int j = (k + i) & 15; object[] a = s_cpO[j], b = s_cpO2[j]; Array.Copy(a, 1, b, 0, a.Length - 1); if (b[0] == a[1]) acc++; } return acc; }
+        public static int JitCp3M(int k) { int acc = 0; for (int i = 0; i < 64; i++) { int j = (k + i) & 15; if ((i & 1) == 0) { Array.Copy(s_cpI[j], s_cpI2[j], s_cpI[j].Length); acc += s_cpI2[j][0]; } else { Array.Copy(s_cpO[j], s_cpO2[j], s_cpO[j].Length); if (s_cpO2[j][1] != null) acc++; } } return acc; }
         // docs/207 §12.7 (v2): a lazy chain (LzMid makes the two lazy calls of JitLz) and a class-guarded callvirt of a virtual method
         public static int LzMid(LzBox o, int k) { int t = LzClamp(k, 8, 40); if (t > 1000) return t; return t + o.Get(k - 32); }
         public class LzShape { public virtual int Area(int k) { if (k > 0) return k; return -k; } }
@@ -108,11 +114,28 @@ namespace MonoHostTest
         public static int JitLzAlloc(int n) { int acc = 0; for (int i = 0; i < n; i++) acc += LzAlloc(i); return acc; }
         public static int JitLzAllocPlain(int n) { int acc = 0; for (int i = 0; i < n; i++) acc += LzAlloc(i); return acc; }
 
+        // docs/537 §26 RetTeardown bench (cases 35-38): a compiled callee returns into the INTERPRETED JitBench loop, the only place the ret block runs.
+        // 35 getters (4 rets: int, int, long, int), 36 small void methods (4 ret.void), 37 ctor via newobj (1 ret.void: the block bails to EA), 38 mixed (1 ctor + 3 getters)
+        public class RtBox
+        {
+            public int V;
+            public RtBox(int v) { V = v; }
+            public int GetV() { return V; }
+            public int Prop { get { return V + 1; } }
+            public long Wide(int x) { return ((long)V << 2) + x; }
+            public void Set(int x) { V = x; }
+            public void Add(int x) { V += x; }
+        }
+        public static int RtI(int a) { return a * 7 - 3; }
+        public static void RtV(int[] a, int i) { a[i & 15] = i; }
+        static RtBox s_rt = new RtBox(9);
+        static int[] s_rtA = new int[16];
         static System.Collections.Generic.Dictionary<int, Shape> s_map;
         static System.Collections.Generic.Dictionary<ulong, int> s_mapU;
         static System.Collections.Generic.Dictionary<ObjectGuid, int> s_mapG;
         static System.Collections.Generic.List<Shape> s_list;
         static int[] s_arr;
+        static string[] s_strA, s_strB;  // case 31: lengths 7..15 as in the game capture (jit-capture-bp-c3g), even i equal, odd i differ in the last char
         static void JitSetup()
         {
             if (s_map != null) return;
@@ -121,6 +144,15 @@ namespace MonoHostTest
             s_mapG = new System.Collections.Generic.Dictionary<ObjectGuid, int>();
             s_list = new System.Collections.Generic.List<Shape>();
             s_arr = new int[64];
+            s_cpI = new int[16][]; s_cpI2 = new int[16][]; s_cpO = new object[16][]; s_cpO2 = new object[16][];
+            for (int j = 0; j < 16; j++)
+            {
+                s_cpI[j] = new int[4 + 4 * j]; s_cpI2[j] = new int[4 + 4 * j]; s_cpO[j] = new object[8 + (j * 8) / 5]; s_cpO2[j] = new object[8 + (j * 8) / 5];
+                for (int q = 0; q < s_cpI[j].Length; q++) s_cpI[j][q] = j * 100 + q;
+                for (int q = 0; q < s_cpO[j].Length; q++) s_cpO[j][q] = (q & 1) == 0 ? (object)("o" + q) : (object)new Sq();
+            }
+            s_strA = new string[16]; s_strB = new string[16];
+            for (int i = 0; i < 16; i++) { s_strA[i] = new string((char)('a' + i), 7 + i % 9) + i; s_strB[i] = new string((char)('a' + i), 7 + i % 9) + ((i & 1) == 0 ? i : i + 100); }
             for (int i = 0; i < 256; i++)
             {
                 Shape s;
@@ -134,6 +166,9 @@ namespace MonoHostTest
             }
         }
 
+        // docs/258 option C: [EqualsFast] exactness corpus (EqCorpus.cs; MONOHOST_EQFAST=1); info 0 = types, 1 = skipped, 2 = managed-side mismatches, 3 = assemblies, 4 = structs with pointer fields left out
+        public static int EqCorpusRun(int seed, int asm) { return EqCorpus.Run(seed, asm); }
+        public static int EqCorpusInfo(int which) { return which == 0 ? EqCorpus.Types : which == 1 ? EqCorpus.Skipped : which == 2 ? EqCorpus.Bad : which == 3 ? EqCorpus.AsmCount : EqCorpus.PtrSkipped; }
         // B4 differential corpus (JitCorpus.cs, generated by tools/jit-corpus.ts), driven by monohost with MONOHOST_JITCORPUS=1
         public static int JitCorpusCount() { return JitCorpus.Count + JitCorpusGates.Count; }
         public static int JitCorpusRun(int c) { return c < JitCorpus.Count ? JitCorpus.Run(c) : JitCorpusGates.Run(c - JitCorpus.Count); }
@@ -183,6 +218,14 @@ namespace MonoHostTest
                 case 28: for (int r = 0; r < n; r += 64) acc += JitLzVirtPlain(s_sq, 64); break;
                 case 29: for (int r = 0; r < n; r += 64) acc += JitLzAlloc(64); break;
                 case 30: for (int r = 0; r < n; r += 64) acc += JitLzAllocPlain(64); break;
+                case 31: { System.Collections.Generic.EqualityComparer<string> cmp = System.Collections.Generic.EqualityComparer<string>.Default; for (int r = 0; r < n; r++) { string a = s_strA[r & 15]; acc += cmp.GetHashCode(a) & 255; if (cmp.Equals(a, s_strB[r & 15])) acc += 3; } break; }
+                case 32: for (int r = 0; r < n; r += 64) acc += JitCp5I(r >> 6); break;
+                case 33: for (int r = 0; r < n; r += 64) acc += JitCp5O(r >> 6); break;
+                case 34: for (int r = 0; r < n; r += 64) acc += JitCp3M(r >> 6); break;
+                case 35: { RtBox o = s_rt; for (int r = 0; r < n; r++) { acc += o.GetV() + o.Prop; acc += (int)o.Wide(r) + RtI(r); } break; }
+                case 36: { RtBox o = s_rt; int[] a = s_rtA; for (int r = 0; r < n; r++) { o.Set(r); o.Add(1); RtV(a, r); o.Add(r & 3); acc += o.V + a[r & 15]; } break; }
+                case 37: for (int r = 0; r < n; r++) { RtBox b = new RtBox(r); acc += b.V; } break;
+                case 38: { RtBox o = s_rt; for (int r = 0; r < n; r++) { RtBox b = new RtBox(r); acc += b.V + o.GetV() + o.Prop + RtI(r); } break; }
                 default: return -1;
             }
             return acc;
@@ -316,7 +359,7 @@ namespace MonoHostTest
         public static int JitCorpusWorker(int c)
         {
             LastError = "";
-            try { LastWorker = JitCorpus.Run(c); }
+            try { LastWorker = JitCorpusRun(c); }  // the dispatcher: cases from JitCorpus.Count on are JitCorpusGates
             catch (Exception e) { LastError = e.GetType().FullName + ": " + e.Message + " @ " + e.StackTrace; LastWorker = -1000000; }
             return LastWorker;
         }

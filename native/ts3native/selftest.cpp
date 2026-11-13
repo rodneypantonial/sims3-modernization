@@ -989,6 +989,8 @@ static void TestA10() {
             return GetOptionHook(h, 0, kAsyncOptHi | kArHi | kArFgnHi | (DWORD)kind << 24, 1);
         };
         const int ownKinds = g_arOwnKinds;
+        LONG rf0[2][21];  // docs/247 §13.3 R1: kind 3 refusals by own / foreign and reason (v191)
+        memcpy(rf0, (const void*)k.arRf3, sizeof(rf0));
         for (int kind = 1; kind <= 3; kind++) {
             const int i = kind - 1;
             const float* pt = kind >= 2 ? p1 : NULL;
@@ -1025,6 +1027,13 @@ static void TestA10() {
             k.afKinds = 0;
         }
         assert(!AsyncBusy() && g_async.state == A_IDLE);
+        // kind 3 only (kinds 1-2 counted nowhere here): 2 foreign refused while ForeignKinds / afMode were off, 1 own with Kinds=0,
+        // 1 foreign Active, 1 foreign NoYield; started STARTs are not counted
+        LONG drf = 0;
+        for (int r = 0; r < 2; r++)
+            for (int c = 0; c < 21; c++) drf += k.arRf3[r][c] - rf0[r][c];
+        assert(k.arRf3[1][RFB_FOREIGN] - rf0[1][RFB_FOREIGN] == 2 && k.arRf3[0][kRf3KindsOff] - rf0[0][kRf3KindsOff] == 1);
+        assert(k.arRf3[1][RFB_ACTIVE] - rf0[1][RFB_ACTIVE] == 1 && k.arRf3[1][RFB_NOYIELD] - rf0[1][RFB_NOYIELD] == 1 && drf == 5);
         memset(&k.afMode, 0, offsetof(Ts3nCounters, afActiveTrip) + 4 - offsetof(Ts3nCounters, afMode));
     }
 
@@ -1103,6 +1112,22 @@ static void __fastcall FbFakeApply(void* world, void*) {
     (*(u8**)((u8*)world + 0x95C))[0x10E] = 0;
 }
 static LONG __fastcall FbBusyAcquire(void*, void*, const DWORD* deadline) { assert(*deadline == 0); return -2; }
+// docs/247 §13.1 L FbApplyLog=1: the written-out 0x82C420 walk over fake lots (ids in +0x48, the second word +0x4C)
+static u8 g_fbLot[3][0x50];
+static const u8* g_fbLotVec[4] = {g_fbLot[0], NULL, g_fbLot[1], g_fbLot[2]};
+static const u8* g_fbLotRange[2] = {(const u8*)&g_fbLotVec[0], (const u8*)&g_fbLotVec[4]};
+static void* g_fbLotsWm;
+static LONG g_fbLotOrder;  // applied lot ids, one hex digit each, in call order
+static const u8* const* __fastcall FbFakeLots(void* wm, void*, int which) {
+    assert(wm == g_fbLotsWm && which == 0);
+    return g_fbLotRange;
+}
+static char __fastcall FbFakeLotPend(void*, void*, DWORD a, DWORD b) { return b == 0x77 && a != 1; }  // lot 1 has no update
+static void __fastcall FbFakeLotApply(void*, void*, void* lot) {
+    const DWORD a = *(const DWORD*)((u8*)lot + 0x48);
+    g_fbLotOrder = g_fbLotOrder << 4 | (LONG)a;
+    if (a == 3) Sleep(5);  // the slow lot
+}
 static u8* __cdecl FbCapIc(u8* out, DWORD handle) {  // stands in for a sim plan whose world A* hit the cap
     g_fbSeenCap = t_fbCapUs;
     if (t_fbCapUs) t_fbCapHit = 1;
@@ -1226,6 +1251,25 @@ static void TestFallback() {
     WaitReady(kH1);  // the worker took +0x918 for the job, so the START released it
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid);
     Cancel(kH1);
+    assert(k.fbApN == 1 && k.fbApLots == 0 && k.fbApLong == 0);  // timed always; the per-lot split only with FbApplyLog=1
+    {  // docs/247 §13.1 L: FbApplyLog=1 walks the lots itself: pending ones only, in vector order, NULL skipped, flag cleared
+        for (int i = 0; i < 3; i++) *(DWORD*)(g_fbLot[i] + 0x48) = i + 1, *(DWORD*)(g_fbLot[i] + 0x4C) = 0x77;
+        g_fbLotsWm = *(void**)(world + 0x964);
+        g_fbLots = FbFakeLots, g_fbLotPend = FbFakeLotPend, g_fbLotApply = FbFakeLotApply;
+        k.fbApLog = 1;
+        p[0x10E] = 1;
+        assert(Start(kH1) && k.fbPendApplied == 2 && k.fbApN == 2 && p[0x10E] == 0);
+        assert(g_fbLotOrder == 0x23 && k.fbApLots == 2 && k.fbApLotMaxUs >= 4000 && k.fbApMaxUs >= k.fbApLotMaxUs);
+        WaitReady(kH1);
+        Cancel(kH1);
+        p[0x10E] = 0;  // flag already clear: the walk does not even read the lot list
+        g_fbLotsWm = (void*)1;
+        assert(Start(kH1) && k.fbApN == 2);  // RtM1Allows passes, no apply
+        WaitReady(kH1);
+        Cancel(kH1);
+        k.fbApLog = 0;
+        k.fbPendApplied = 1;  // the counts below were written before this block
+    }
     p[0x10E] = 1;  // +0x918 busy: one try, nothing applied, refused as before
     g_fbAcq = FbBusyAcquire;
     assert(!Start(kH1) && k.fbPendBusy == 1 && k.fbPendApplied == 1 && p[0x10E] == 1 && g_rfbWhy == RFB_M1 + 3);
@@ -1706,6 +1750,8 @@ static void TestFallback() {
     g_fbAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
     g_fbRel = (FbRelFn)(uintptr_t)0x004E17B0;
     g_fbApply = (FbApplyFn)(uintptr_t)0x0082C420;
+    g_fbLots = (FbLotsFn)(uintptr_t)0x00C68960, g_fbLotPend = (FbLotPendFn)(uintptr_t)0x00631A60;
+    g_fbLotApply = (FbLotApplyFn)(uintptr_t)0x0082B590;
     g_routeIsActive = savedActive;
     g_rfbHandle = 0;
     memset(&k.rfbLogMs, 0, sizeof(LONG) * 8);
@@ -5236,10 +5282,12 @@ static void TestFootprintDefer2() {
     k.rgOwnerTid = (LONG)me;
     assert(PfRemoveSite(world, NULL, A, 1) == 1 && log("ZX") && g_discCount == 2);
     k.rgOwnerTid = 0;
-    const LONG forced0 = k.discForced;
+    const LONG forced0 = k.discForced, rd0 = k.dsN[DS_FP2READ], pf0 = k.dsN[DS_PF];
     CloseHandle(CreateThread(NULL, 0, F2JobEnd, NULL, 0, NULL));
     assert(PfRemoveSite(world, NULL, A, 1) == 1);
     assert(log("ZXfQX") && settled() && k.fp2Forced == 1 && k.discForced == forced0 + 1 && g_async.state == A_IDLE);
+    // docs/247 §13.4 C: that wait is the reader flush's (a native IC point, not ours), with its time
+    assert(k.dsN[DS_FP2READ] == rd0 + 1 && k.dsN[DS_PF] == pf0 && k.dsUs[DS_FP2READ] > 0 && k.dsN[DS_START] == 0 && k.dsN[DS_READY] == 0);
     g_xLogN = 0;
     g_async.state = A_RUNNING;
     UolHook(world, NULL, B);
@@ -5522,8 +5570,11 @@ static void TestFp2LostRemoval() {
     __declspec(align(16)) float pts[3][4] = {{1.5f}, {2}, {3}};
     u8* vec[3] = {(u8*)pts, (u8*)pts + 48, (u8*)pts + 48};
     DiscAddHook(world, NULL, A, vec, 0, 0, 0);
+    const LONG lrs0 = k.lrsN[0], lrsUs0 = k.lrsUs[0], lrFl0 = k.fp2lrFlushUs;
     CloseHandle(CreateThread(NULL, 0, F2JobEnd, NULL, 0, NULL));
     UofSite(world, NULL, A);
+    // docs/247 §13.4 C: called from here, not from EA's second site, so site [0]; its wait is the fp2lrFlushUs growth
+    assert(k.lrsN[0] == lrs0 + 1 && k.lrsN[1] == 0 && k.lrsUs[0] - lrsUs0 == k.fp2lrFlushUs - lrFl0 && k.lrsUs[0] > lrsUs0);
     assert(k.fp2lrOrderMiss == 3 && g_discCount == 2 && g_disc[g_discHead].idLo == 0xB && g_disc[(g_discHead + 1) % kDiscCap].add);
     DiscPoll();
     assert(g_discCount == 0 && k.fp2ApplyInJob == 0 && k.rgOwnerTid == 0);
@@ -6360,6 +6411,8 @@ static void TestDestroyPark() {
 // The clone against the game's own code: steerro-test.exe (needs the exe). ---
 static int g_srLocoCalls;
 static void __fastcall FkLoco(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; }
+// docs/250 §8: the game's call waits 7 ms for the job at the EditPath gather key
+static void __fastcall FkLocoWait(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; g_w918Us += 7000; g_w918Key = 0x0085F6CB; }
 static u8 __fastcall FkS60(const u8*, void*, DWORD) { return 1; }
 static u8 __fastcall FkSFalse(const u8*, void*) { return 0; }
 static u8 __fastcall FkSTrue(const u8*, void*) { return 1; }
@@ -6775,9 +6828,45 @@ static void TestSteerRO() {
     CloseHandle(th);
     CloseHandle(held);
     CloseHandle(go);
+    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
+    // docs/250 §8 [SteerRO] Retry (counters v175): SrRetry reruns TRY / TRIP only, at most 4 times, only while the job runs;
+    // counted by the clone's failing site (g_srPhase); the fallback's job wait by key, with the switch off too
+    {
+        static_assert(offsetof(Ts3nCounters, srrMode) == 0x5E94 && offsetof(Ts3nCounters, srrN) == 0x5E98 &&
+                          offsetof(Ts3nCounters, srrOk) == 0x5EA0 && offsetof(Ts3nCounters, srrFb) == 0x5EA8 &&
+                          offsetof(Ts3nCounters, srrFbWaitUs) == 0x5EB0 && offsetof(Ts3nCounters, srrMaxUs) == 0x5EBC &&
+                          offsetof(Ts3nCounters, ctCellSeen) == 0x5EC0,
+                      "counters v175 layout after v174 (docs/registry.md)");
+        memset((void*)&k.srrMode, 0, offsetof(Ts3nCounters, srrMaxUs) + 4 - offsetof(Ts3nCounters, srrMode));  // v175 only (v176+ follow it)
+        int runs = 0;
+        g_srPhase = 0;
+        assert(SrRetry(SR_FB_TRY, [&]() { return ++runs == 1 ? SR_FB_TRY : SR_OK; }) == SR_OK && runs == 2 && k.srrN[0] == 1 &&
+               k.srrOk[0] == 1 && k.srrFb[0] == 0);
+        runs = 0, g_srPhase = 1;
+        assert(SrRetry(SR_FB_TRIP, [&]() { runs++; return SR_FB_TRIP; }) == SR_FB_TRIP && runs <= 4 && k.srrN[1] == 1 && k.srrFb[1] == 1);
+        runs = 0;  // a state fallback from a rerun ends the loop: given up
+        assert(SrRetry(SR_FB_TRY, [&]() { runs++; return SR_FB_STATE; }) == SR_FB_STATE && runs == 1 && k.srrFb[1] == 2);
+        runs = 0, g_async.state = A_IDLE;  // the job ended: no rerun
+        assert(SrRetry(SR_FB_TRY, [&]() { runs++; return SR_OK; }) == SR_FB_TRY && runs == 0);
+        g_async.state = A_RUNNING;
+        assert(SrWaitSite(0x0085FE10) == 0 && SrWaitSite(0x0085F6CB) == 1 && SrWaitSite(0x0075A64C) == -1);
+        // the fallback's game call waited 7 ms at the gather key: booked on site 1
+        const LocoFn savedLoco = g_locoOrig;
+        g_locoOrig = FkLocoWait;
+        fwm[0x1CC] = 1;  // dirty lot index: a fallback that is not retried
+        k.srrMode = 1;
+        const LONG calls0 = g_srLocoCalls, n0 = k.srrN[0] + k.srrN[1];
+        LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
+        assert(g_srLocoCalls == calls0 + 1 && k.srrFbWaitUs[1] == 7000 && k.srrFbWaitUs[0] == 0 && k.srrN[0] + k.srrN[1] == n0);
+        fwm[0x1CC] = 0;
+        g_w918Us -= 7000;
+        g_locoOrig = savedLoco;
+        k.steerFb[SR_FB_DIRTY - 1]--;  // the dirty-index case below counts from its own zero
+        g_srLocoCalls--;
+        k.srrMode = 0;
+    }
     // QL free, no lot anywhere: the read-only answer is "nothing to add" without the game's call
     const LONG taken0 = k.steerTaken;
-    if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     LocoHook(agent, NULL, (u8*)idsv, NULL, 0, NULL, 0);
     assert(g_srLocoCalls == 5 && k.steerTaken == taken0 + 1);
     // a dirty lot index: give up
@@ -12834,6 +12923,7 @@ static void TestP5() {
 #include "monojit-test.h"  // TestMonoJit ([MonoJit], docs/527 step 1)
 #include "mintfuse-test.h"  // TestMintFuse ([MintFuse] Sub, docs/139 §4)
 #include "autshadow-test.h"  // TestAutShadow ([AutShadow] part 1, docs/122 §13: T1, T2, T4)
+#include "autraces-test.h"  // TestAutRaces ([AutShadow] Races: R1b pre-warm, R2b/R3a witness, docs/data/races-handoff.md)
 #include "threadstack-test.h"  // TestThreadStack ([ThreadStack], docs/66 §6)
 #include "userdiag-test.h"  // TestUserDiag ([UserDiag], docs/188)
 #include "played-test.h"    // TestPlayed (played.cpp, docs/14 section 8.6)
@@ -12854,8 +12944,10 @@ static void TestP5() {
 #include "slotguard-test.h"  // TestSlotGuard ([SlotGuard], [UafCheck] Object frees, docs/539 §18)
 #include "float5free-test.h"  // TestFloat5Free ([Float5Free], docs/539 §19)
 #include "f5watch-test.h"  // TestFloat5Watch ([Float5Sticky], [Float5Watch], [UafCheck] TravelHold, docs/539 §21)
+#include "c2diag-test.h"      // TestCrash2Diag ([Crash2Diag], docs/259 §9)
 #include "monosig-test.h"     // TestMonoSigGuard ([MonoSigGuard], docs/539 §20)
 #include "bindertd-test.h"    // TestBinderTypeHandle ([Binder] TypeHandleDirect, docs/537 §20.3)
+#include "equalsfast-test.h"  // TestEqualsFast ([EqualsFast], docs/258 option C)
 #include "s3sscompat-test.h"  // TestS3ssCompat ([S3SSCompat] StaleWriteGuard, docs/539 §22)
 #include "pkglock-test.h"  // TestPkgLock ([PkgLock], docs/539 §13.9)
 #include "eafix-test.h"   // TestEaCrashFixes ([EaCrashFixes] ConformActor + ThumbPose, docs/67 §26.4 / §27.5)
@@ -14299,6 +14391,8 @@ int main() {
     TestMintCall();
     TestMintFuse();
     TestAutShadow();
+    TestAutRaces();
+    TestAutRacesR2c();
     TestThreadStack();
     TestCrashReport();
     TestUserDiag();
@@ -14328,8 +14422,10 @@ int main() {
     TestSlotGuard();  // docs/539 §18
     TestFloat5Free();  // docs/539 §19
     TestFloat5Watch();  // docs/539 §21
+    TestCrash2Diag();  // docs/259 §9
     TestMonoSigGuard();  // docs/539 §20
     TestBinderTypeHandle();  // docs/537 §20.3 E1
+    TestEqualsFast();  // docs/258 option C
     TestS3ssCompat();  // docs/539 §22
     TestEaCrashFixes();
     TestPkgLock();
@@ -14353,6 +14449,9 @@ int main() {
     TestRouteToObjRO();
     TestPlacementRO();
     TestGoalValidRO();
+    TestGvAttr();
+    TestGvAttrNoLater();  // docs/250 §13.3, §12.3 (v189)
+    TestGvUnseen();       // docs/250 §7.3 B2 (v189)
     TestFootstepRO();
     TestRouteToObjTail();
     TestIdleCheckRO();

@@ -15,7 +15,7 @@
 //   monohost.exe <repo>\game-copy\monohost\TS3W.exe <repo>\game-copy\assemblies selftest <repo>\game-copy\monohost\hostdata.txt
 // Yields are out of scope: P0 compiles only never-yielding methods, and monohost runs no task scheduler (P1 adds them).
 // Round 8 B6 (docs/207 §9.1): the ACCESSOR cases call the Sims3Gameplay* accessor fixtures of native/monohost/JitAccessors.cs
-// (hand-written; build.cmd compiles it against the game's Sims3GameplaySystems.dll); --env lists those 17 accessors too.
+// (hand-written; build.cmd compiles it against the game's Sims3GameplaySystems.dll); --env lists those accessors too.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -690,6 +690,18 @@ function bclCases(): Case[] {
     dict('ObjectGuid', i => `new ObjectGuid((ulong)${i} * 977UL)`, 'ObjectGuid'), dict('JitKey', i => `new JitKey(${i})`, 'colliding struct key'),
     dict('DayOfWeek', i => `(DayOfWeek)(${i} % 9)`, 'enum'),
     { name: 'Dictionary<string,int> null key', body: `Dictionary<string, int> d = new Dictionary<string, int>(); ${T('NullKey(d)')} int v; ${T('d.TryGetValue(null, out v)')}` },
+    // docs/537 §22 BoundCall: the comparer's guarded s.GetHashCode() / s.Equals(t) sites, on EA's native String bodies with MONOHOST_JITBIND=1
+    { name: 'String comparer: EqualityComparer<string>.Default GetHashCode/Equals, string.GetHashCode/Equals(string) (null, empty, non-ASCII, odd/even lengths, same reference)', body: `string[] ss = new string[] { null, "", "a", "ab", "abc", "k1", "k" + 1, "\\u00e9t\\u00e9", "\\u65e5\\u672c\\u8a9e", "\\ud83d\\ude00", new string('x', 257), "A", "a\\0b" };
+            EqualityComparer<string> c = EqualityComparer<string>.Default;
+            for (int i = 0; i < ss.Length; i++)
+            {
+                h = M(h, c.GetHashCode(ss[i])); ${T('ss[i].GetHashCode()')} ${T('ss[i].Length')}
+                for (int j = 0; j < ss.Length; j++) { h = M(h, c.Equals(ss[i], ss[j])); h = M(h, ss[i] == ss[j]); if (ss[i] != null) h = M(h, ss[i].Equals(ss[j])); }
+                if (ss[i] != null) { h = M(h, ss[i].Equals(ss[i])); h = M(h, ss[i].Equals((object)ss[i])); h = M(h, ss[i].Equals((object)i)); }
+            }
+            Dictionary<string, int> d = new Dictionary<string, int>(c);
+            for (int i = 1; i < ss.Length; i++) d[ss[i]] = i;
+            for (int i = 0; i < 200; i++) { int v; h = M(h, d.TryGetValue("k" + (i % 7), out v) ? v : -1); h = M(h, d.ContainsKey(ss[1 + i % (ss.Length - 1)])); }` },
     { name: 'List<int> / List<object> (growth, indexer bounds, enumerator, modification)', body: `for (int n = 0; n < 40; n++)
             {
                 List<int> l = new List<int>(); List<object> lo = new List<object>(n & 3);
@@ -912,6 +924,10 @@ export const ACCESSORS: [string, string, number, string][] = [
   ['SimDescription.get_Age', 'AgeCase', 5, 'SimDescription.get_Age'],
   ['Corners.get_Item', 'CornersCase', 5, 'Corners.get_Item'],
   ['Household.EveryHumanSimDescription', 'EveryHumanCase', 2, 'Household.EveryHumanSimDescription'],
+  ['ScriptObject.get_Proxy', 'ProxyCase', 2, 'ScriptObject.get_Proxy'],
+  ['ScriptProxy.get_ObjectId', 'ProxyIdCase', 2, 'ScriptProxy.get_ObjectId'],
+  ['ObjectComponent subclasses get_BaseType', 'BaseTypeCase', 37, 'ItemComponent.get_BaseType'],
+  ['Enumerator..ctor Hashtable, SortedList, SortedList<,>, MatchCollection, LinkedList', 'EnumCtorCase', 5, 'Enumerator..ctor'],
 ];
 const ACCESSOR_CASES: Case[] = ACCESSORS.map(([name, fn, n]) => ({ name: `Acc ${name}`, body: `for (int i = 0; i < ${n}; i++) ${T(`JitAcc.${fn}(i)`)}` }));
 // ---- docs/537 §20 B3: the value-type field, element and object ops of B1 (MONOHOST_JITVTOPS=1): stfld.vt, ldelem.any.vt,
@@ -1349,6 +1365,86 @@ const KRT = `
         }
     }
 `;
+
+// handoff C5 (ClauseLazy): lazy bodies for methods with clauses. Compiled callers (JitKCL loops) call the 5-arg Array.Copy (two
+// try / catch in its element loops) and our own try / catch / finally methods lazily; exceptions from a protected word, from a
+// lazy callee inside and outside a try, caught, rethrown, through a finally, and the elements copied before Array.Copy throws
+const KCL = `
+    public static class JitKCL
+    {
+        public static int Fin;
+        static int H(int s, object[] a) { for (int i = 0; i < a.Length; i++) s = s * 31 + (a[i] == null ? 1 : a[i] is string ? ((string)a[i]).Length + 7 : a[i].GetHashCode()); return s; }
+        static int H(int s, int[] a) { for (int i = 0; i < a.Length; i++) s = s * 31 + a[i]; return s; }
+        static int E(int s, Exception e) { string t = e.GetType().FullName + "|" + e.Message; for (int i = 0; i < t.Length; i++) s = s * 31 + t[i]; return s; }
+        static int Thrower(int k) { if (k % 3 == 1) throw new ArgumentException("k" + k); return k * 2; }
+        static int CatchIn(int[] a, int i) { try { return a[i] + Thrower(i); } catch (IndexOutOfRangeException) { return -1; } finally { Fin++; } }
+        static int Outside(int[] a, int i) { int v = Thrower(i + 1); try { v += a[i]; } catch (NullReferenceException) { v = -2; } return v; }
+        static int Rethrow(int i) { try { return Thrower(i); } catch (ArgumentException) { Fin += 10; throw; } }
+        static int Filtered(int i) { try { return Thrower(i); } catch (InvalidOperationException) { return -3; } }
+        // Array.Copy's slow loops: object[] holding a string to int[] (InvalidCastException from its catch), long[] to int[]
+        // (ArrayTypeMismatchException), object[] to string[], int[] to long[] (widening, no throw), string[] to object[]
+        public static int Copies(int n)
+        {
+            int s = 0; object[] o = new object[5], so = new object[4]; int[] x = new int[5]; long[] l = new long[5]; string[] t = new string[4];
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < 5; j++) { o[j] = (i + j) % 4 == 3 ? (object)"s" : (object)(i * 5 + j); l[j] = i * 7 + j; x[j] = 0; }
+                for (int j = 0; j < 4; j++) t[j] = (j & 1) == 0 ? "a" : null;
+                try { Array.Copy(o, 0, x, 0, 5); } catch (Exception e) { s = E(s, e); }
+                s = H(s, x);
+                try { Array.Copy(l, 1, x, 0, 3 + i % 2); } catch (Exception e) { s = E(s, e); }
+                try { Array.Copy(o, x, 4); } catch (Exception e) { s = E(s, e); }
+                try { Array.Copy(o, 1, t, 0, 3); } catch (Exception e) { s = E(s, e); }
+                try { Array.Copy(x, 0, l, 0, 5); Array.Copy(t, 0, so, 0, 4); Array.Copy(so, 1, so, 0, 3); } catch (Exception e) { s = E(s, e); }
+                s = H(H(s, x), so) * 31 + (int)l[i % 5];
+            }
+            return s;
+        }
+        // docs/537 §24: every edge of the 5-arg and 3-arg Copy. Each Copy sits in a try of the frame that calls it: EA's interpreter
+        // carries an exception thrown in Copy past a catch two frames up (JitKC3.Bad's case escapes after its first throw)
+        static int T5(int s, Array a, int ai, Array b, int bi, int n) { try { Array.Copy(a, ai, b, bi, n); return s * 31 + 1; } catch (Exception e) { return E(s, e); } }
+        static int T3(int s, Array a, Array b, int n) { try { Array.Copy(a, b, n); return s * 31 + 2; } catch (Exception e) { return E(s, e); } }
+        static int H(int s, Array a) { for (int i = 0; i < a.Length; i++) { object v = a.GetValue(i); s = s * 31 + (v == null ? 1 : v is string ? ((string)v).Length + 7 : v.GetHashCode()); } return s; }
+        static int H2(int s, int[,] g) { for (int i = 0; i < g.GetLength(0); i++) for (int j = 0; j < g.GetLength(1); j++) s = s * 31 + g[i, j]; return s; }
+        // g (2 x 3) and g2 come from the case body (a rank-2 array made here gives a verify MISMATCH in both arms, see JitKC3.Others)
+        public static int Edges(int[,] g, int[,] g2, int n)
+        {
+            int s = 0; int[] x = new int[6], y = new int[6]; long[] l = new long[6]; short[] sh = new short[6]; byte[] by = new byte[6];
+            object[] o = new object[6], ob = new object[6]; string[] t = new string[6]; JitC3E[] en = new JitC3E[6]; Exception[] xe = new Exception[6];
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < 6; j++) { x[j] = i * 6 + j; l[j] = i * 7 + j; sh[j] = (short)(j - i); by[j] = (byte)(i + j); o[j] = (i + j) % 5 == 4 ? (object)"s" : (object)(i + j); en[j] = (JitC3E)(j % 2); t[j] = j == i % 6 ? null : "t"; }
+                g[i % 2, i % 3] = i;
+                // argument checks: null source / dest, negative length / source index / dest index, source and dest past the end, rank
+                s = T5(s, null, 0, y, 0, 1); s = T5(s, x, 0, null, 0, 1); s = T5(s, x, 0, y, 0, -1 - i); s = T5(s, x, -1 - i, y, 0, 1);
+                s = T5(s, x, 0, y, -1 - i, 1); s = T5(s, x, 3 + i % 3, y, 0, 4); s = T5(s, x, 0, y, 3 + i % 3, 4); s = T5(s, g, 0, y, 0, 2);
+                s = T5(s, x, 6, y, 6, 0); s = T3(s, null, y, 1); s = T3(s, x, null, 1); s = T3(s, x, y, 7); s = T3(s, x, y, i % 7);
+                // element by element (FastCopy says no): boxing, unboxing, widening, enum to int, references, the catch handler's three throw tests
+                s = T5(s, x, 0, ob, i % 3, 3); s = T5(s, ob, 0, y, 0, 6); s = T5(s, o, 0, y, 0, 6); s = T5(s, sh, 0, x, 0, 6); s = T5(s, by, 1, l, 0, 5);
+                s = T5(s, x, 0, l, 1, 5); s = T5(s, en, 0, x, 0, 6); s = T5(s, l, 0, x, 0, 6); s = T5(s, t, 0, ob, 0, 6); s = T5(s, o, 0, t, 0, 6);
+                s = T5(s, ob, 0, t, 0, 6); s = T5(s, t, 0, x, 0, 3); s = T5(s, o, 0, xe, 0, 6); s = T3(s, o, x, 6);
+                // one array, rank 2 (FastCopy refuses bounds): forward (source after dest) and backward (source at or before dest)
+                s = T5(s, g, 1, g, 0, 4); s = T5(s, g, 0, g, 1 + i % 2, 4); s = T5(s, g, 2, g, 2, 3); s = T5(s, g, 0, g2, 0, 4);
+                s = H(H(H(H(H(s, x), y), l), ob), t) * 31 + H2(H2(s, g), g2);
+            }
+            return s;
+        }
+        public static int User(int n)
+        {
+            int s = 0; int[] a = new int[4];
+            Fin = 0;
+            for (int i = 0; i < n; i++)
+            {
+                a[i % 4] = i;
+                s = s * 31 + CatchIn(a, i % 6) + Fin;
+                try { s = s * 31 + Outside(i % 5 == 4 ? null : a, i % 4); } catch (Exception e) { s = E(s, e); }
+                try { s = s * 31 + Rethrow(i); } catch (Exception e) { s = E(s, e) + Fin; }
+                try { s = s * 31 + Filtered(i); } catch (Exception e) { s = E(s, e); }
+            }
+            return s;
+        }
+    }
+`;
 const RT_CASES: Case[] = [
   { name: 'JitKRT.Shapes (RetTeardown: ret of int, long, double, float, bool, object / null, string, ret.void, ret.vt of a struct)', body: T('JitKRT.Shapes(30)') },
   { name: 'JitKRT.Objects (RetTeardown: ctors (newobj return: EA), virtual and instance returns, a ctor chained to its base)', body: T('JitKRT.Objects(20)') },
@@ -1356,7 +1452,13 @@ const RT_CASES: Case[] = [
   { name: 'JitKRT.Throws / Caught (RetTeardown: divide by zero three compiled frames down, unwound with no handler, caught outside and in a compiled caller)', body: `${T('JitKRT.Throws(1)')} ${T('JitKRT.Throws(3)')} ${T('JitKRT.Caught(6)')}` },
 ];
 const RT_LIST = ['JitKRT.*', 'JitKRTObj.*', 'JitKRTSub.*', 'JitKRTObj..ctor', 'JitKRTSub..ctor'];
-export const cases = (): Case[] => [...kernelCases(), ...STMT_CASES, ...bclCases(), ...CLAUSE_CASES, ...LAZY_CASES, ...ACCESSOR_CASES, ...EXIT_CASES, ...VTOPS_CASES, ...NEWVT_CASES, ...C3_CASES, ...RT_CASES];
+const CL_CASES: Case[] = [
+  { name: 'JitKCL.Copies (C5 Array.Copy try / catch: object[] with a string to int[], long[] to int[], object[] to string[], widening, references)', body: T('JitKCL.Copies(24)') },
+  { name: 'JitKCL.User (C5 lazy callees with clauses: catch inside, throw outside a try, rethrow, finally, an uncaught type)', body: T('JitKCL.User(30)') },
+  { name: 'JitKCL.Edges (C5 every 5-arg / 3-arg Array.Copy edge: argument throws, boxing, widening, both catch handlers, one rank-2 array both directions)', body: `int[,] g = new int[2, 3], g2 = new int[2, 2]; ${T('JitKCL.Edges(g, g2, 12)')}` },
+];
+const CL_LIST = ['JitKCL.*'];
+export const cases = (): Case[] => [...kernelCases(), ...STMT_CASES, ...bclCases(), ...CLAUSE_CASES, ...LAZY_CASES, ...ACCESSOR_CASES, ...EXIT_CASES, ...VTOPS_CASES, ...NEWVT_CASES, ...C3_CASES, ...CL_CASES, ...RT_CASES];
 
 // ---- C# ----
 export function generate(): string {
@@ -1385,6 +1487,7 @@ ${KB1.replace(/^\n|\n$/g, '')}
 ${KB2.replace(/^\n|\n$/g, '')}
 ${KC3.replace(/^\n|\n$/g, '')}
 ${KRT.replace(/^\n|\n$/g, '')}
+${KCL.replace(/^\n|\n$/g, '')}
     public struct JitKey : IEquatable<JitKey>
     {
         public int K;
@@ -1531,7 +1634,7 @@ ${cs.map((k, i) => `                case ${i}: // ${k.name}
 export function jitList(src: string): string {
   const m = /kJitList\[\] = \{([\s\S]*?)\};/.exec(src);
   if (!m) throw new Error('kJitList not found in monohost-jit.cpp');
-  return [...m[1].replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]+)"/g)].map(x => x[1]).concat('JitK.*', 'JitKO.*', 'JitKL.*', 'JitKLPt.*', 'JitKV.*', 'JitKV2.*', 'JitKV3.*', 'JitKX.*', 'JitKT.*', 'JitKTF.*', 'JitKCV.*', 'JitKI.*', 'JitKIN.*', 'JitIN.*', 'JitINS.*', 'JitIND.*', 'JitC5A.*', 'JitRKey.*', 'JitRKey2.*', 'JitTPt.*', 'JitTBig.*', ...ACCESSORS.map(a => a[3]), ...KA_LIST, ...VTOPS_LIST, ...C2_LIST, ...NEWVT_LIST, ...C3_LIST, ...RT_LIST).join(',');
+  return [...m[1].replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]+)"/g)].map(x => x[1]).concat('JitK.*', 'JitKO.*', 'JitKL.*', 'JitKLPt.*', 'JitKV.*', 'JitKV2.*', 'JitKV3.*', 'JitKX.*', 'JitKT.*', 'JitKTF.*', 'JitKCV.*', 'JitKI.*', 'JitKIN.*', 'JitIN.*', 'JitINS.*', 'JitIND.*', 'JitC5A.*', 'JitRKey.*', 'JitRKey2.*', 'JitTPt.*', 'JitTBig.*', ...ACCESSORS.map(a => a[3]), ...KA_LIST, ...VTOPS_LIST, ...C2_LIST, ...NEWVT_LIST, ...C3_LIST, ...CL_LIST, ...RT_LIST).join(',');
 }
 
 // ---- report ----
@@ -1599,7 +1702,7 @@ function selfCheck() {
   try { disk = readFileSync(OUT, 'utf8'); } catch { /* missing = stale */ }
   ok(disk.replace(/\r\n/g, '\n') === g.replace(/\r\n/g, '\n'), 'native/monohost/JitCorpus.cs is up to date (node tools/jit-corpus.ts --write)');
   const src = 'static const char* const kJitList[] = {\n    // c\n    "A.B", "C`2.D",\n    "E.F",\n};';
-  ok(jitList(src) === 'A.B,C`2.D,E.F,JitK.*,JitKO.*,JitKL.*,JitKLPt.*,JitKV.*,JitKV2.*,JitKV3.*,JitKX.*,JitKT.*,JitKTF.*,JitKCV.*,JitKI.*,JitKIN.*,JitIN.*,JitINS.*,JitIND.*,JitC5A.*,JitRKey.*,JitRKey2.*,JitTPt.*,JitTBig.*,' + ACCESSORS.map(a => a[3]).join(',') + ',' + [...KA_LIST, ...VTOPS_LIST, ...C2_LIST, ...NEWVT_LIST, ...C3_LIST, ...RT_LIST].join(','), 'kJitList parse');
+  ok(jitList(src) === 'A.B,C`2.D,E.F,JitK.*,JitKO.*,JitKL.*,JitKLPt.*,JitKV.*,JitKV2.*,JitKV3.*,JitKX.*,JitKT.*,JitKTF.*,JitKCV.*,JitKI.*,JitKIN.*,JitIN.*,JitINS.*,JitIND.*,JitC5A.*,JitRKey.*,JitRKey2.*,JitTPt.*,JitTBig.*,' + ACCESSORS.map(a => a[3]).join(',') + ',' + [...KA_LIST, ...VTOPS_LIST, ...C2_LIST, ...NEWVT_LIST, ...C3_LIST, ...CL_LIST, ...RT_LIST].join(','), 'kJitList parse');
   const live = jitList(readFileSync(resolve(ROOT, 'native/monohost/monohost-jit.cpp'), 'utf8'));
   ok(live.split(',').length <= 256 && live.length < 8192, 'compile list fits monohost (g_jitNames[256], g_jitListBuf[8192])');
   ok(new Set(ACCESSORS.map(a => a[1])).size === ACCESSORS.length && ACCESSORS.every(a => /^\w+Case$/.test(a[1]) && a[2] > 0), 'accessor table');

@@ -61,7 +61,8 @@
 // (verify-verdicts.ts reads it with the profile files to fill docs/51). With ini Verify.Enabled the dump after the load also
 // zeroes the [Verify] maxima (/native?vfresetmax=1, read first), so `after` - `before` and the after maxima cover play only
 // (the dump says maxReset: true).
-// nativeRequire: "name>=n,..." over the /native after - before of the job (arrays as name.i, e.g. sypPlans.1 = failed sync plans);
+// nativeRequire: "name>=n,..." over the /native after - before of the job (arrays as name.i, e.g. sypPlans.1 = failed sync plans;
+// "@name>=n" reads the after value: required for values set at startup, fixes-require.ts STARTUP_COUNTERS, refused as deltas);
 // logRequire: { "<regex>": min lines } over the job's ts3native.log copy. Either failing turns the row FAIL (repro event checks, docs/169).
 // logForbid: { "<regex>": max lines } over the same copy (0 = the line must not appear, e.g. a replay audit MISMATCH); more turns the row FAIL.
 // regexCases: { "<regex>": { match: [line, ...], noMatch: [line, ...] } } (AGENTS.md: every regex tested against real lines): when
@@ -227,7 +228,7 @@ import { EA_PACKAGE_LOCK } from '../dump-locks.ts';
 import { clickLines, dumpHungGame, GUARD_MS, logTail, type ModeSnap, modeExit, modeSnap, noSafeButton, PKG_ABBA, pkgAbba } from './game-alive.ts';
 import { BIN, EA_LAUNCHER, EA_URI, GAME_EXE, gameRunning, isSteamGame, killLeftovers, LAUNCH, logUntrackedGame, MACHINE, machineTag, seenPids } from './game-exe.ts';
 import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, type FailFast } from './routing-failfast.ts';
-import { checkRequire, flatDelta, parseRequire } from './fixes-require.ts';
+import { checkRequire, flatDelta, parseRequire, startupDeltaLint } from './fixes-require.ts';
 import { parseHitchTasks } from './hitch-tasks.ts';
 import { parseRule } from './frame-lead.ts';
 import { abFixesClash } from './native-switches.ts';
@@ -455,7 +456,7 @@ export function parseQueue(json: unknown): Job[] {
     if (fridaAttach(j) && (j.callSites || Number(j.ini?.['ProbeSnap.CallSites']))) throw new Error(`${at}: ProbeSnap.CallSites with a second Frida agent (${fridaAttach(j)}): int3 traps + agent attach crashed the game (docs/67 §7); set run.profile.noProf (and drop the side probe) or callSites false`);
     if (j.timeoutMin !== undefined && !(j.timeoutMin > 0)) throw new Error(`${at}: timeoutMin must be > 0`);
     if (j.minCounters !== undefined && !(Number.isInteger(j.minCounters) && j.minCounters > 0)) throw new Error(`${at}: minCounters must be a positive integer (a counters version)`);
-    if (j.nativeRequire !== undefined) parseRequire(j.nativeRequire);
+    if (j.nativeRequire !== undefined) { const lint = startupDeltaLint(j.nativeRequire); if (lint.length) throw new Error(`${at}: ${lint.join('; ')}`); }
     if (j.logRequire !== undefined) for (const [re, n] of Object.entries(j.logRequire)) { new RegExp(re); if (!(Number.isInteger(n) && n > 0)) throw new Error(`${at}: logRequire "${re}" must map to a positive integer`); }
     if (j.logForbid !== undefined) for (const [re, n] of Object.entries(j.logForbid)) { new RegExp(re); if (!(Number.isInteger(n) && n >= 0)) throw new Error(`${at}: logForbid "${re}" must map to an integer >= 0`); }
     if (j.regexCases !== undefined) checkRegexCases(j.regexCases, [...Object.keys(j.logRequire ?? {}), ...Object.keys(j.logForbid ?? {})], at);
@@ -959,6 +960,8 @@ export const ACTIVITY: { what: string; on: string[]; counters: string[]; fix?: s
   // Verify runs (docs/236): 0 mismatches with 0 calls is no verification
   { what: '[WaterJps] Verify', on: ['WaterJps.Enabled', 'WaterJps.Verify'], counters: ['waterJpsCallsK', 'waterJpsCellsK'] },
   { what: '[LotSinCos] Verify', on: ['LotSinCos.Enabled', 'LotSinCos.Verify'], counters: ['lscCallsK', 'lscHitsK'] },
+  // docs/258 option C: plan answers or first-call learning; with --ab equalsfast the on arms carry it
+  { what: '[EqualsFast]', on: ['EqualsFast.Enabled'], counters: ['eqHits', 'eqFtNew'] },
   { what: 'ts3fixes overwatchchain', on: [], fix: 'overwatchchain', when: '3am', counters: ['owchain_alarms', 'owspread_types_run'], standDown: /^overwatchspread: .*\boff\b/ },
   { what: 'ts3fixes stuckcheckasync', on: [], fix: 'stuckcheckasync', when: '3am', counters: ['stuckcheckasync_queued', 'stuckcheckasync_run'] },
   { what: 'ts3fixes errortrapspread', on: [], fix: 'errortrapspread', when: 'load', counters: ['etspread_passes'], standDown: /^errortrapspread: .*\boff\b/ },
@@ -1024,6 +1027,9 @@ export function fixActivity(p0: any, p1: any, t0: any, t1: any, cfg: { fixesOn?:
 // A/B switch's own counters, so mono-cost-report printed no lines for it)
 // autoff* switch on: the agent's autoff_* counters (slots 763-776 autoff_t2_*/autoff_lot_*) and the autoff_reasons list (72-95 lot) are recorded too
 // (2026-11-08: ip-offranks-verify triage could not split A4/A5 because they were not saved)
+// script jobs (run.script, e.g. verify-shortcut.ts --on a,b) have no profile: their --on switches are the report prefixes, report
+// only (no fixesOn, so no new self-check fails). 2026-11-12, docs/247 §12.11: release-verify script rows carried no unseenboat_ms list
+export const scriptFixesCfg = (s?: string[]) => { const i = s ? s.indexOf('--on') : -1; return i >= 0 && s![i + 1] ? { fixesReport: s![i + 1] } : undefined; };
 export const jobFixesCfg = (p: any) => {
   const fixesOn = [p?.fixesOn, ...(p?.repros ?? []).map((r: any) => r?.fixesOn)].filter(Boolean).join(',') || undefined;
   return { fixesOn, fixesOff: p?.fixesOff, report: [p?.fixesReport, fixesOn, p?.ab, /autoff/.test(`${fixesOn} ${p?.ab}`) ? 'autoff_' : ''].filter(Boolean).join(',') || undefined };
@@ -1384,8 +1390,12 @@ if (values['self-check']) {
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', minCounters: 19.5, run: { soak: { minutes: 1 } } }]), /minCounters/);
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', minCounters: '20', run: { soak: { minutes: 1 } } }]), /minCounters/);
   // nativeRequire / logRequire (docs/169 route repro checks)
-  assert.deepEqual(flatDelta({ a: 1, p: [1, 2], s: 'x' }, { a: 4, p: [1, 7], s: 'y' }), { a: 3, 'p.0': 0, 'p.1': 5 });
-  assert.deepEqual(flatDelta({ fgReady: 1, gsReady: 255 }, { fgReady: 1, gsReady: 255 }), { fgReady: 1, gsReady: 255 }); // load-time flags
+  assert.deepEqual(flatDelta({ a: 1, p: [1, 2], s: 'x' }, { a: 4, p: [1, 7], s: 'y' }), { a: 3, '@a': 4, 'p.0': 0, 'p.1': 5, '@p.0': 1, '@p.1': 7 });
+  assert.deepEqual(flatDelta({ fgReady: 1, gsReady: 255 }, { fgReady: 1, gsReady: 255 }), { fgReady: 1, gsReady: 255, '@fgReady': 1, '@gsReady': 255 }); // load-time flags
+  // startup values need @name: a delta rule on one is refused at parse (--dry-run too)
+  assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', nativeRequire: 'tdOn>=1', run: { soak: { minutes: 1 } } }]), /write @tdOn>=1/);
+  assert.doesNotThrow(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', nativeRequire: '@tdOn>=1,jitFaults<=0', run: { soak: { minutes: 1 } } }]));
+  assert.deepEqual(checkRequire('@jitRegionKB>=4096,jitFaults<=0', flatDelta({ jitRegionKB: 4096, jitFaults: 0 }, { jitRegionKB: 4096, jitFaults: 0 })), []);
   assert.deepEqual(checkRequire('sypPlans.1>=5,a==3', flatDelta({ a: 1, sypPlans: [0, 0] }, { a: 4, sypPlans: [9, 5] })), []);
   assert.deepEqual(logFails('route async: sync plan 50 ms, IC Plan, reason NoStart\nx\nroute async: sync plan 9 ms, IC Plan, reason QueueFull', { 'reason NoStart': 1, 'reason QueueFull': 2 }), ['log /reason QueueFull/ 1 lines (want >= 2)']);
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', logRequire: { x: 0 }, run: { soak: { minutes: 1 } } }]), /logRequire/);
@@ -1471,6 +1481,14 @@ if (values['self-check']) {
   assert.deepEqual(jobFixesCfg({ fixesOn: 'a', fixesOff: 'c', repros: [{ id: 'r1', fixesOn: 'b' }, 'r2'] }), { fixesOn: 'a,b', fixesOff: 'c', report: 'a,b' });
   assert.deepEqual(jobFixesCfg({ fixesOn: 'autlive', fixesReport: 'g8_', ab: 'autunseen' }), { fixesOn: 'autlive', fixesOff: undefined, report: 'g8_,autlive,autunseen' });
   assert.equal(jobFixesCfg({ fixesOn: 'autofflot' }).report, 'autofflot,autoff_');
+  { // script rows (release-verify ip-ubrel-verify: verify-shortcut.ts --on ...) keep the unseenboat_ms list, report only
+    const sc = jobFixesCfg(scriptFixesCfg(['verify-shortcut.ts', '--name', 'unseenboat', '--on', 'unseenboat,unseenboatstart,boatreplanlog', '--tries', '5']));
+    assert.deepEqual(sc, { fixesOn: undefined, fixesOff: undefined, report: 'unseenboat,unseenboatstart,boatreplanlog' });
+    assert.deepEqual(fixActivity(null, { unseenboat_ms: ['trip: short | 3 replans, 900 ms'] }, night[0], night[1], sc).lists, { unseenboat_ms: ['trip: short | 3 replans, 900 ms'] });
+    assert.equal(scriptFixesCfg(['travel-trip.ts', '--to', 'france']), undefined);
+    assert.equal(scriptFixesCfg(['x.ts', '--on']), undefined);
+    assert.equal(scriptFixesCfg(undefined), undefined);
+  }
   const afR = fixActivity(null, { autoff_lot_a4: 7, autoff_reasons: [0, 3] }, night[0], night[1], jobFixesCfg({ fixesOn: 'autofflot' }));
   assert.deepEqual([afR.counters, afR.lists], [{ autoff_lot_a4: { before: null, after: 7 } }, { autoff_reasons: [0, 3] }]);
   assert.deepEqual(callsiteLogs({ nativeLog: 'm', repros: [{ nativeLog: 'a' }, {}, { nativeLog: 'm' }] }), ['a', 'm']);
@@ -3055,7 +3073,7 @@ for (const [n, j] of jobs.entries()) {
       for (const f of fails) { row.verdict.push(`FAIL: our mods present: ${f}`); row.selfCheckFail ||= f; }
       if (!fails.length) row.verdict.push(`PASS: clean baseline: ${row.ourMods.proof}`);
     } else if (fx0) {
-      const fx1 = await fixRead(), fa = fixActivity(fx0.p, fx1.p, fx0.t, fx1.t, jobFixesCfg(j.run.profile));
+      const fx1 = await fixRead(), fa = fixActivity(fx0.p, fx1.p, fx0.t, fx1.t, jobFixesCfg(j.run.profile ?? scriptFixesCfg(j.run.script)));
       row.fixActivity = { simStart: fx0.t?.clock, simMinutes: Number(fx1.t?.minutes_total) - Number(fx0.t?.minutes_total), counters: fa.counters, lists: fa.lists, notes: fa.notes };
       // 0->0 counters stay in the row only (a fixesReport prefix can match ~30 gates)
       const cs = Object.entries(fa.counters).filter(([, v]) => v.after || v.before).map(([k, v]) => `${k} ${v.before ?? '?'}->${v.after}`).join(', ');
