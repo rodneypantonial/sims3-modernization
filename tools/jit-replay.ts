@@ -235,7 +235,9 @@ async function runHost(replay: string | undefined, env: Record<string, string>, 
   for (const f of ['monohost.exe', 'MonoHostTest.dll']) copyFileSync(join(bin, f), join(dir, f));
   const log = join(dir, 'monohost.exe.log');
   const childEnv = { ...process.env, ...env, ...(replay ? { MONOHOST_JITREPLAY: replay } : {}) };
-  spawn(join(dir, 'monohost.exe'), [join(gc, 'monohost', 'TS3W.exe'), join(gc, 'assemblies'), 'selftest', join(gc, 'monohost', 'hostdata.txt')], { stdio: 'ignore', env: childEnv, cwd: dir, detached: true }).unref();
+  let exited = 0;  // a host that dies without a last log line (2026-11-13: bp replay hung 20 min after the 'jit bind' lines) ends the wait
+  const child = spawn(join(dir, 'monohost.exe'), [join(gc, 'monohost', 'TS3W.exe'), join(gc, 'assemblies'), 'selftest', join(gc, 'monohost', 'hostdata.txt')], { stdio: 'ignore', env: childEnv, cwd: dir, detached: true });
+  child.on('exit', () => { exited = Date.now(); }); child.unref();
   const end = Date.now() + timeoutMs;
   for (;;) {
     await new Promise(r => setTimeout(r, 1000));
@@ -244,6 +246,7 @@ async function runHost(replay: string | undefined, env: Record<string, string>, 
     if (marker.test(t)) return { log: t, path: log };
     if (/SELFTEST|fatal|unhandled/i.test(t.split('\n').slice(-3).join('\n'))) fail(`host ended without a summary, log ${log}`);
     if (Date.now() > end) fail(`no summary in ${timeoutMs / 1000} s, log ${log}`);
+    if (exited && Date.now() - exited > 3000) fail(`host exited without a summary, log ${log}`);
   }
 }
 // one replay over fresh host processes (an interpreter fault leaves old Mono's frame state unusable, so a fresh process continues at the next
