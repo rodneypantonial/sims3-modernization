@@ -114,6 +114,22 @@ namespace MonoHostTest
         public static int JitLzAlloc(int n) { int acc = 0; for (int i = 0; i < n; i++) acc += LzAlloc(i); return acc; }
         public static int JitLzAllocPlain(int n) { int acc = 0; for (int i = 0; i < n; i++) acc += LzAlloc(i); return acc; }
 
+        // docs/537 §27 RetTeardown bench (cases 35-38): a compiled callee returns into the INTERPRETED JitBench loop, the only place the ret block runs.
+        // 35 getters (4 rets: int, int, long, int), 36 small void methods (4 ret.void), 37 ctor via newobj (1 ret.void: the block bails to EA), 38 mixed (1 ctor + 3 getters)
+        public class RtBox
+        {
+            public int V;
+            public RtBox(int v) { V = v; }
+            public int GetV() { return V; }
+            public int Prop { get { return V + 1; } }
+            public long Wide(int x) { return ((long)V << 2) + x; }
+            public void Set(int x) { V = x; }
+            public void Add(int x) { V += x; }
+        }
+        public static int RtI(int a) { return a * 7 - 3; }
+        public static void RtV(int[] a, int i) { a[i & 15] = i; }
+        static RtBox s_rt = new RtBox(9);
+        static int[] s_rtA = new int[16];
         static System.Collections.Generic.Dictionary<int, Shape> s_map;
         static System.Collections.Generic.Dictionary<ulong, int> s_mapU;
         static System.Collections.Generic.Dictionary<ObjectGuid, int> s_mapG;
@@ -206,6 +222,10 @@ namespace MonoHostTest
                 case 32: for (int r = 0; r < n; r += 64) acc += JitCp5I(r >> 6); break;
                 case 33: for (int r = 0; r < n; r += 64) acc += JitCp5O(r >> 6); break;
                 case 34: for (int r = 0; r < n; r += 64) acc += JitCp3M(r >> 6); break;
+                case 35: { RtBox o = s_rt; for (int r = 0; r < n; r++) { acc += o.GetV() + o.Prop; acc += (int)o.Wide(r) + RtI(r); } break; }
+                case 36: { RtBox o = s_rt; int[] a = s_rtA; for (int r = 0; r < n; r++) { o.Set(r); o.Add(1); RtV(a, r); o.Add(r & 3); acc += o.V + a[r & 15]; } break; }
+                case 37: for (int r = 0; r < n; r++) { RtBox b = new RtBox(r); acc += b.V; } break;
+                case 38: { RtBox o = s_rt; for (int r = 0; r < n; r++) { RtBox b = new RtBox(r); acc += b.V + o.GetV() + o.Prop + RtI(r); } break; }
                 default: return -1;
             }
             return acc;
