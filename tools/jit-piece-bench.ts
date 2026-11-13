@@ -45,6 +45,8 @@ export function parseReps(log: string): Reps {
   return out;
 }
 // "jitbench warm case <c> (<name>): checksum <n>": the compiled warm-up result of each case, compared across arms
+// "jitbench case <c> sums off <interp> on <compiled>": the timed runs' checksums (n = 200000), logged for every case
+export const runSums = (log: string) => new Map([...log.matchAll(/^jitbench case (\d+) sums off (-?\d+) on (-?\d+)\s*$/gm)].map(m => [+m[1], { off: +m[2], on: +m[3] }]));
 export const warmSums = (log: string) => new Map([...log.matchAll(/^jitbench warm case (\d+) \(.*\): checksum (-?\d+)\s*$/gm)].map(m => [+m[1], +m[2]]));
 export const median = (x: number[]) => { const s = [...x].sort((a, b) => a - b), n = s.length; return !n ? NaN : n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 export const p95 = (x: number[]) => { const s = [...x].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.ceil(0.95 * s.length) - 1)] : NaN; };
@@ -100,6 +102,8 @@ function selfCheck() {
   const r = parseReps(log);
   const ws = warmSums('jitbench warm case 32 (Array.Copy 5-arg int[] 4-64 (64 copies)): checksum -17\r\njitbench warm case 33 (x): checksum\r\njitbench case 14 JitId checksum 5');
   ok(ws.size === 1 && ws.get(32) === -17, 'warm checksum parse: match + non-matches');
+  const rs = runSums('jitbench case 3 sums off -5 on -5\r\njitbench case 4 CHECKSUM DIFFERS: off 1 on 2\r\n');
+  ok(rs.size === 1 && rs.get(3)!.off === -5 && rs.get(3)!.on === -5, 'run checksum parse: match + non-match');
   ok(r.size === 3 && r.get(14)!.interp.length === 3 && r.get(14)!.compiled[1] === 12 && !r.has(15) && !r.has(16), 'reps parse: matches + non-matches');
   const pc = perCall(r);
   ok(pc.get(14)!.interp[0] === 28 && Math.abs(pc.get(18)!.compiled[0] - (100 - 2 / 64)) < 1e-9 && !pc.has(20), 'per call: loop off, per step');
@@ -125,7 +129,7 @@ if (import.meta.main) {
     const gc = gameCopy();
     let commit = '';
     try { commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* not a checkout */ }
-    const samples = new Map<string, Map<number, { interp: number[]; compiled: number[] }>>(), sums = new Map<string, Map<number, number>>();
+    const samples = new Map<string, Map<number, { interp: number[]; compiled: number[] }>>(), sums = new Map<string, Map<number, number>>(), rsums = new Map<string, Map<number, { off: number; on: number }>>();
     for (let round = 0; round < rounds; round++)
       for (const i of armOrder(arms.length, round)) {
         const a = arms[i], t0 = Date.now();
@@ -136,6 +140,7 @@ if (import.meta.main) {
         rmSync(logPath, { force: true });
         if (/CHECKSUM DIFFERS/.test(log)) console.log(`WARN ${a.name}: ${log.match(/jitbench case \d+ CHECKSUM DIFFERS.*/)![0]} (compiled result differs from the interpreter)`);
         sums.set(a.name, warmSums(log));
+        rsums.set(a.name, runSums(log));
         const pc = perCall(parseReps(log)), m = samples.get(a.name) ?? new Map();
         for (const [c, x] of pc) { const s = m.get(c) ?? { interp: [], compiled: [] }; s.interp.push(...x.interp); s.compiled.push(...x.compiled); m.set(c, s); }
         samples.set(a.name, m);
@@ -144,10 +149,12 @@ if (import.meta.main) {
     const rows = summarize(arms, samples);
     const want = cases.split(',').map(Number), checksums = Object.fromEntries(want.map(c => [c, Object.fromEntries(arms.map(a => [a.name, sums.get(a.name)?.get(c)]))]));
     for (const c of want) { const v = Object.values(checksums[c]); console.log(`checksum case ${c}: ${arms.map(a => `${a.name} ${checksums[c][a.name]}`).join(', ')}${v.every(x => x !== undefined && x === v[0]) ? '' : '  WARN: differs between arms'}`); }
+    const runChecksums = Object.fromEntries(want.map(c => [c, Object.fromEntries(arms.map(a => [a.name, rsums.get(a.name)?.get(c)]))]));
+    for (const c of want) { const r = arms.map(a => rsums.get(a.name)?.get(c)); console.log(`run checksum case ${c} (n = 200000): ${arms.map((a, i) => `${a.name} interp ${r[i]?.off} compiled ${r[i]?.on}`).join(', ')}${r.every(x => x && x.off === x.on && x.on === r[0]!.on) ? '' : '  WARN: differs'}`); }
     console.log(`ns per call, ${rounds} rounds x ${reps} reps per arm, core ${core}, commit ${commit || '?'}; first arm = compiled base, later arms = compiled + their switches`);
     console.log('case  arm            interp med   p95   compiled med   p95   vs base   n');
     for (const x of rows) console.log(`${String(x.c).padStart(4)}  ${x.arm.padEnd(14)} ${f1(x.interpMed).padStart(10)} ${f1(x.interpP95).padStart(6)} ${f1(x.compMed).padStart(14)} ${f1(x.compP95).padStart(6)} ${(x === rows.find(y => y.c === x.c) ? '' : (x.vsBase >= 0 ? '+' : '') + f1(x.vsBase)).padStart(9)} ${String(x.n).padStart(3)}`);
     const out = arg('--json');
-    if (out) writeFileSync(out, JSON.stringify({ commit, core, rounds, reps: +reps, common, arms, rows, checksums }, null, 1) + '\n');
+    if (out) writeFileSync(out, JSON.stringify({ commit, core, rounds, reps: +reps, common, arms, rows, checksums, runChecksums }, null, 1) + '\n');
   }
 }

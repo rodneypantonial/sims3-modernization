@@ -2629,6 +2629,7 @@ static void JitBenchRun() {
             }
         }
         off[c] = bOff, on[c] = bOn;
+        Log("jitbench case %d sums off %d on %d\n", c, sOff, sOn);  // the bench tool prints both values per case and arm
         if (sOff != sOn) Log("jitbench case %d CHECKSUM DIFFERS: off %d on %d\n", c, sOff, sOn);
     }
     JitSetPatched(true);
