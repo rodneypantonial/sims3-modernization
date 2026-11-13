@@ -1,5 +1,5 @@
 {
- "note": "jit-bundle-verify-1113 (PREPARED, NOT RUN; correctness first for the night chain): the whole JIT bundle in one build (game-copy/ts3native.asi.jitbundle-1113, branch feature/jit-bundle-1113: MaxMethods 4096 + CodeKB 8192, E1 [Binder] TypeHandleDirect, C2c list, Direct=1 DirectLeaf=0, ClauseLazy, Wide, BoundCall mask 3, [MonoFast] CallPath=1; RetTeardown, VtOps, CallExit stay 0; [MintFuse] Sub=1 with the fewest-dispatch matcher, rules of mintfuse-sub-on-1113 folded in). 3 jobs: bp/ip/sv-jb-verify (Mode=2 verify with Count=1 in the same load; the former separate bp/ip/sv-jb-count jobs, Mode=1 Count=1, are merged in, and jit-table-4096 is dropped: its rules (MaxMethods 4096 / CodeKB 8192 read back, no 2048 fallback, jitMethods vs cap, jitTableFull, jitFullN) are covered here). Correctness only: no noise check, no timing claims, samplers stay at the light default. The first job stops the queue on FAIL; the chain starts the timing queue only if this queue has no FAIL or VOID. Ini set taken from the task brief (the handoff docs/handoff/jit-bundle-1113.md did not exist when this queue was prepared; re-check every key, the OK-line wording, counter names and ASI name against it, then run --dry-run again). Unlisted [MonoJit] keys Inline=2, NewVt=1, FastCopy=1, Ldsflda=1 are ON too (every earlier jit queue ran them; shipped default is 0) [inferred, drop if the handoff says otherwise]. Rules: ON counters read back with @name (startup values), jitMismatch/jitFaults/mcMismatch/clFaults delta 0, @clKillWhy and @rtdKillWhy 0 (drop the rtd rule if the build has no RetTeardown counters), OK line shows every switch, no \"fell back to 2048 methods\", no jit verify/fault line. Run: node tools/harness/queue.ts tools/harness/queues/jit-bundle-verify-1113.json --no-smoke (or the chain, probe-out/queue/chain-jit-bundle-1113.sh). ~3 x 14.5 min = ~44 min (BP jobs took 14.4 min in the 11-13 BoundCall runs). Then: node tools/harness/run-verdict.ts jit-bundle-verify-1113.",
+ "note": "jit-bundle-verify-1113 (PREPARED, NOT RUN; correctness first for the night chain): the whole JIT bundle in one build (game-copy/ts3native.asi.jitbundle-1113, branch feature/jit-bundle-1113: MaxMethods 4096 + CodeKB 8192, E1 [Binder] TypeHandleDirect, C2c list, Direct=1 DirectLeaf=0, ClauseLazy, Wide, BoundCall mask 3, [MonoFast] CallPath=1; RetTeardown, VtOps, CallExit stay 0; [MintFuse] Sub=1 with the fewest-dispatch matcher, rules of mintfuse-sub-on-1113 folded in). 3 jobs: bp/ip/sv-jb-verify (Mode=2 verify with Count=1 in the same load; the former separate bp/ip/sv-jb-count jobs, Mode=1 Count=1, are merged in, and jit-table-4096 is dropped: its rules (MaxMethods 4096 / CodeKB 8192 read back, no 2048 fallback, jitMethods vs cap, jitTableFull, jitFullN) are covered here). Correctness only: no noise check, no timing claims, samplers stay at the light default. The first job stops the queue on FAIL; the chain starts the timing queue only if this queue has no FAIL or VOID. Ini set taken from the task brief (checked against docs/handoff/jit-bundle-1113.md on 2026-11-13). Per docs/handoff/jit-bundle-1113.md (checked 2026-11-13): Inline=2 is ON; NewVt=0, FastCopy=0, Ldsflda=0 (not host-gated in this bundle), Wide=1 set explicitly (no Wide line in the shipped ini). Rules: ON counters read back with @name (startup values), jitMismatch/jitFaults/mcMismatch/clFaults delta 0, @clKillWhy and @rtdKillWhy 0 (drop the rtd rule if the build has no RetTeardown counters), OK line shows every switch, no \"fell back to 2048 methods\", no jit verify/fault line. Run: node tools/harness/queue.ts tools/harness/queues/jit-bundle-verify-1113.json --no-smoke (or the chain, probe-out/queue/chain-jit-bundle-1113.sh). ~3 x 14.5 min = ~44 min (BP jobs took 14.4 min in the 11-13 BoundCall runs). Then: node tools/harness/run-verdict.ts jit-bundle-verify-1113.",
  "jobs": [
   {
    "id": "bp-jb-verify",
@@ -19,7 +19,7 @@
     "OK   mono jit .*Direct=2 \\(docs/537\\)": 1,
     "OK   mono jit .*BoundCall=0x3(?!\\w)": 1,
     "OK   mono jit .*ClauseLazy=1(?!\\w)": 1,
-    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=1": 1,
+    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=\\d, FastCopy=0, Ldsflda=0": 1,
     "^jit: clause lazy body .*Array\\.Copy": 1,
     "^OK   mintfuse: ": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, ": 1,
@@ -63,9 +63,9 @@
     "MonoJit.Wide": 1,
     "MonoJit.VtOps": 0,
     "MonoJit.CallExit": 0,
-    "MonoJit.NewVt": 1,
-    "MonoJit.FastCopy": 1,
-    "MonoJit.Ldsflda": 1,
+    "MonoJit.NewVt":0,
+    "MonoJit.FastCopy":0,
+    "MonoJit.Ldsflda":0,
     "MonoJit.Count": 1,
     "MonoJit.BoundCall": 1,
     "MonoJit.BoundCallMask": 3,
@@ -125,13 +125,13 @@
       "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 8192 KB (CodeKB), 4096 methods (MaxMethods), Direct=1 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1"
      ],
      "noMatch": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3",
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3",
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ]
     },
     "OK   mono jit .*Direct=2 \\(docs/537\\)": {
      "match": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3",
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3",
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ],
      "noMatch": [
@@ -140,11 +140,11 @@
     },
     "OK   mono jit .*BoundCall=0x3(?!\\w)": {
      "match": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ],
      "noMatch": [
       "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x0",
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x30",
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x30",
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ]
     },
@@ -154,15 +154,15 @@
      ],
      "noMatch": [
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=0",
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     },
-    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=1": {
+    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=\\d, FastCopy=0, Ldsflda=0": {
      "match": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ],
      "noMatch": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     },
     "^jit: clause lazy body .*Array\\.Copy": {
@@ -188,7 +188,7 @@
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ],
      "noMatch": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     },
     "jit verify MISMATCH": {
@@ -265,7 +265,7 @@
      ],
      "noMatch": [
       "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 8192 KB (CodeKB), 4096 methods (MaxMethods), Direct=1 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     }
    }
@@ -288,7 +288,7 @@
     "OK   mono jit .*Direct=2 \\(docs/537\\)": 1,
     "OK   mono jit .*BoundCall=0x3(?!\\w)": 1,
     "OK   mono jit .*ClauseLazy=1(?!\\w)": 1,
-    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=1": 1,
+    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=\\d, FastCopy=0, Ldsflda=0": 1,
     "^jit: clause lazy body .*Array\\.Copy": 1,
     "^OK   mintfuse: ": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, ": 1,
@@ -332,9 +332,9 @@
     "MonoJit.Wide": 1,
     "MonoJit.VtOps": 0,
     "MonoJit.CallExit": 0,
-    "MonoJit.NewVt": 1,
-    "MonoJit.FastCopy": 1,
-    "MonoJit.Ldsflda": 1,
+    "MonoJit.NewVt":0,
+    "MonoJit.FastCopy":0,
+    "MonoJit.Ldsflda":0,
     "MonoJit.Count": 1,
     "MonoJit.BoundCall": 1,
     "MonoJit.BoundCallMask": 3,
@@ -393,13 +393,13 @@
       "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 8192 KB (CodeKB), 4096 methods (MaxMethods), Direct=1 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1"
      ],
      "noMatch": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3",
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3",
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ]
     },
     "OK   mono jit .*Direct=2 \\(docs/537\\)": {
      "match": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3",
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3",
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ],
      "noMatch": [
@@ -408,11 +408,11 @@
     },
     "OK   mono jit .*BoundCall=0x3(?!\\w)": {
      "match": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ],
      "noMatch": [
       "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x0",
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x30",
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x30",
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ]
     },
@@ -422,15 +422,15 @@
      ],
      "noMatch": [
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=0",
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     },
-    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=1": {
+    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=\\d, FastCopy=0, Ldsflda=0": {
      "match": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ],
      "noMatch": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     },
     "^jit: clause lazy body .*Array\\.Copy": {
@@ -456,7 +456,7 @@
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ],
      "noMatch": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     },
     "jit verify MISMATCH": {
@@ -533,7 +533,7 @@
      ],
      "noMatch": [
       "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 8192 KB (CodeKB), 4096 methods (MaxMethods), Direct=1 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     }
    }
@@ -556,7 +556,7 @@
     "OK   mono jit .*Direct=2 \\(docs/537\\)": 1,
     "OK   mono jit .*BoundCall=0x3(?!\\w)": 1,
     "OK   mono jit .*ClauseLazy=1(?!\\w)": 1,
-    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=1": 1,
+    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=\\d, FastCopy=0, Ldsflda=0": 1,
     "^jit: clause lazy body .*Array\\.Copy": 1,
     "^OK   mintfuse: ": 1,
     "OK   mono jit \\(docs/527\\): Mode=2, ": 1,
@@ -600,9 +600,9 @@
     "MonoJit.Wide": 1,
     "MonoJit.VtOps": 0,
     "MonoJit.CallExit": 0,
-    "MonoJit.NewVt": 1,
-    "MonoJit.FastCopy": 1,
-    "MonoJit.Ldsflda": 1,
+    "MonoJit.NewVt":0,
+    "MonoJit.FastCopy":0,
+    "MonoJit.Ldsflda":0,
     "MonoJit.Count": 1,
     "MonoJit.BoundCall": 1,
     "MonoJit.BoundCallMask": 3,
@@ -661,13 +661,13 @@
       "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 8192 KB (CodeKB), 4096 methods (MaxMethods), Direct=1 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1"
      ],
      "noMatch": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3",
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3",
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ]
     },
     "OK   mono jit .*Direct=2 \\(docs/537\\)": {
      "match": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3",
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3",
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ],
      "noMatch": [
@@ -676,11 +676,11 @@
     },
     "OK   mono jit .*BoundCall=0x3(?!\\w)": {
      "match": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ],
      "noMatch": [
       "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x0",
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x30",
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x30",
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ]
     },
@@ -690,15 +690,15 @@
      ],
      "noMatch": [
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=0",
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     },
-    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=1": {
+    "OK   mono jit .*VtOps=0, CallExit=0, NewVt=0, Count=\\d, FastCopy=0, Ldsflda=0": {
      "match": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=0, CallExit=0, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ],
      "noMatch": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     },
     "^jit: clause lazy body .*Array\\.Copy": {
@@ -724,7 +724,7 @@
       "OK   mono jit (docs/527): Mode=2, 140 templates (Groups=3), 119 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=1, FastCopy=1, Ldsflda=1, BoundCall=0x0, ClauseLazy=1"
      ],
      "noMatch": [
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     },
     "jit verify MISMATCH": {
@@ -801,7 +801,7 @@
      ],
      "noMatch": [
       "OK   mono jit (docs/527): Mode=2, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 8192 KB (CodeKB), 4096 methods (MaxMethods), Direct=1 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1",
-      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=1, Count=0, FastCopy=1, Ldsflda=1, BoundCall=0x3"
+      "OK   mono jit (docs/527): Mode=1, 259 templates (Groups=2047), 115 list rows, VerifyEvery=16, code region 4096 KB (CodeKB), Direct=2 (docs/537), Trap=0, VtOps=1, CallExit=1, NewVt=0, Count=0, FastCopy=0, Ldsflda=0, BoundCall=0x3"
      ]
     }
    }
