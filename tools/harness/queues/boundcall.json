@@ -151,7 +151,7 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "bcHits>=1000,bcFills>=1,jitMismatch<=0,jitFaults<=0",
+      "nativeRequire": "bcHits>=1000,@bcFills>=1,jitMismatch<=0,jitFaults<=0",
       "regexCases": {
         "^jit: compiled ": {
           "match": [
@@ -249,7 +249,7 @@
         }
       },
       "timeoutMin": 30,
-      "nativeRequire": "bcHits>=1000,bcFills>=1,jitMismatch<=0,jitFaults<=0",
+      "nativeRequire": "bcHits>=1000,@bcFills>=1,jitMismatch<=0,jitFaults<=0",
       "regexCases": {
         "^jit: compiled ": {
           "match": [

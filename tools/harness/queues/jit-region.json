@@ -60,7 +60,7 @@
         }
       },
       "timeoutMin": 25,
-      "nativeRequire": "jitMismatch<=0,jitFaults<=0",
+      "nativeRequire": "@jitRegionKB>=4096,jitMismatch<=0,jitFaults<=0",
       "stopQueueOnFail": true,
       "regexCases": {
         "^jit: compiled ": {
@@ -167,7 +167,7 @@
         }
       },
       "timeoutMin": 25,
-      "nativeRequire": "jitMismatch<=0,jitFaults<=0",
+      "nativeRequire": "@jitRegionKB==2048,jitMismatch<=0,jitFaults<=0",
       "regexCases": {
         "^jit: compiled ": {
           "match": [

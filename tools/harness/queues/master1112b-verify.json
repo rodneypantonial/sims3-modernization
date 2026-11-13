@@ -489,7 +489,7 @@
         }
       },
       "timeoutMin": 25,
-      "nativeRequire": "jitMismatch<=0,jitFaults<=0",
+      "nativeRequire": "@jitRegionKB>=4096,jitMismatch<=0,jitFaults<=0",
       "stopQueueOnFail": true,
       "noiseCheck": false,
       "regexCases": {
