@@ -46,7 +46,13 @@ static void MfFuse(const unsigned short* win, int n, unsigned short* out, unsign
     }
 }
 static int __cdecl MfMatch(const unsigned short* win, int n, unsigned short* out, unsigned short* code) {
+#ifdef MF_TICKS  // monohost only: QPC ticks spent in the matcher (transform-time cost, docs/139 §4)
+    LARGE_INTEGER t0, t1; QueryPerformanceCounter(&t0);
+#endif
     MfFuse(win, n, out, code, (const u8*)(uintptr_t)MF_OPLEN, (const u8*)(uintptr_t)MF_DESC);
+#ifdef MF_TICKS
+    QueryPerformanceCounter(&t1); MF_TICKS += t1.QuadPart - t0.QuadPart;
+#endif
     return 0;  // the caller stores this only when the pass's stats argument is set; its one call 0xE63C2F passes 0 [verified]
 }
 #pragma warning(push)

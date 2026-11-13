@@ -1065,6 +1065,8 @@ static McCtr g_mcCtr;
 struct MfCtr { LONG mfReady, mfRuns, mfWhole, mfInner; };
 static MfCtr g_mfCtr;
 #define MF_CTR g_mfCtr
+static LONGLONG g_mfTicks;
+#define MF_TICKS g_mfTicks
 #include "../ts3native/mintfuse.cpp"
 // [EqualsFast] (docs/258 option C): the plan code, run against EA's own InternalEquals by the MONOHOST_EQFAST corpus
 struct EqCtr { LONG eqOn, eqMode, eqHits, eqPlans, eqRejects, eqFtNull, eqFtType, eqFtKind, eqFtNew, eqFtBusy, eqFtFull, eqRejGeneric, eqRejKind, eqRejMany; };
@@ -1781,6 +1783,7 @@ static const char* MintName(DWORD op, char* buf) {
 // log the top opcodes and pairs of this phase, append every non-zero pair to mint-pairs.csv next to the exe, reset
 static void MintDump(const char* phase) {
     if (mt::g_mfCtr.mfRuns) Log("mint %s: subfuse runs %ld, whole-run fusions %ld, inner fusions %ld\n", phase, mt::g_mfCtr.mfRuns, mt::g_mfCtr.mfWhole, mt::g_mfCtr.mfInner);
+    if (mt::g_mfCtr.mfRuns) { LARGE_INTEGER fq; QueryPerformanceFrequency(&fq); Log("mint %s: subfuse matcher time %.1f us total, %.0f ns per run (cumulative)\n", phase, 1e6 * mt::g_mfTicks / fq.QuadPart, 1e9 * mt::g_mfTicks / fq.QuadPart / mt::g_mfCtr.mfRuns); }
     if (g_mintMode != 1) return;
     unsigned long long tot = 0;
     for (DWORD i = 0; i < MINT_NOP; i++) tot += g_opN[i];
