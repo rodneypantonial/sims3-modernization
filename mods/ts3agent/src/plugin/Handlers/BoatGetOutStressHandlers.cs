@@ -79,13 +79,14 @@ namespace Ts3Agent
             r["stale"] = stale; r["guard_hit"] = hit; r["guard_household"] = hh;
             r["stop_reason"] = sBgsStop; r["last"] = sBgsLast; r["sims"] = BgsNames(); r["rows"] = sBgsRows;
             BgsStateLines();  // the progress rows are cut in the job log: per-Sim state goes to ts3native.log
-            bool hhForced = false;
-            foreach (BgsSim b in sBgsSims) if (!b.Npc && b.Forced > 0) hhForced = true;
+            bool hhForced = false, hhIn = false;
+            foreach (BgsSim b in sBgsSims) if (!b.Npc) { hhIn = true; if (b.Forced > 0) hhForced = true; }
             string expect = BgsAuto(a.Str("expect", "auto"));
             string bad = sBgsForced == 0 ? "no writer forced in a GetOut fade window (not exercised)"
                 : expect == "stale" ? (stale < 1 ? "no stale NRE out of GetOut (repro not proven)" : null)
                 : hit < 1 ? "guard never swallowed an NPC NRE"
                 : stale != hit + hh ? "stale NREs " + stale + " != guard hit " + hit + " + household " + hh + " (an NRE the guard did not decide)"
+                : hhIn && !hhForced ? "household Sim never reached a GetOut window (EA behaviour not shown)"
                 : hhForced && hh < 1 ? "household Sim forced but no household NRE kept (EA behaviour not shown)" : null;
             r["check_ok"] = bad == null;
             if (a.Bool("require", false) && bad != null) throw new McpException("boat_getout_stress: " + bad + " (windows " + sBgsWindows + ", forced " + sBgsForced + ")");
@@ -151,9 +152,8 @@ namespace Ts3Agent
                 sBgsSims.Add(b);
                 BgsBoat(b);
             }
-            List<Sim> sims = new List<Sim>();
-            foreach (BgsSim b in sBgsSims) sims.Add(b.S);
-            SetupSimsAt(sims, null, shore, true, true, true, false);  // AGENTS.md "Repro Sim setup": cancel, teleport, motives, autonomy off
+            // AGENTS.md "Repro Sim setup": cancel, teleport, motives, autonomy off; each Sim on the land spot next to its own boat
+            foreach (BgsSim b in sBgsSims) SetupSimsAt(new List<Sim> { b.S }, null, b.Shore, true, true, true, false);
         }
 
         // the first land point (from `from` outwards) whose next 10 and 20 m are sea
@@ -186,6 +186,30 @@ namespace Ts3Agent
             boat.SetPosition(pos); boat.SetForward(fwd); boat.AddToWorld();
             b.Boat = boat;
             sBgsMade++;
+            // FindGoodLocationNearby can put the boat 100+ m along the coast (run 2: Sims never reached it): land next to the boat
+            Vector3 land;
+            if (BgsLandNear(pos, b.Shore, out land)) b.Shore = land;
+            DiagLine("boat_getout_stress: boat for " + b.S.FullName + " " + (int)(pos - b.Sea).Length() + " m from the planned spot, shore " + (int)(b.Shore - pos).Length() + " m from it");
+        }
+
+        // the first land point on the line from the boat towards `toward` (2 m steps, 150 m at most)
+        static bool BgsLandNear(Vector3 boat, Vector3 toward, out Vector3 land)
+        {
+            Vector3 d = toward - boat; d.y = 0f;
+            float len = d.Length();
+            land = Vector3.Invalid;
+            if (len < 0.1f) return false;
+            d = d * (1f / len);
+            for (float t = 2f; t <= 150f; t += 2f)
+            {
+                Vector3 p = boat + d * t;
+                if ((TerrainType)World.GetTerrainType(p.x, p.z, 0) == TerrainType.WorldSea) continue;
+                p = p + d * 2f;  // a step inland, off the waterline
+                p.y = World.GetTerrainHeight(p.x, p.z);
+                land = p;
+                return true;
+            }
+            return false;
         }
 
         static void BgsCleanup()
@@ -209,7 +233,7 @@ namespace Ts3Agent
             foreach (BgsSim b in sBgsSims)
             {
                 Sim s = b.S;
-                if (s == null || s.HasBeenDestroyed) continue;
+                if (s == null || s.HasBeenDestroyed) { b.Writer = null; continue; }
                 if (b.Boat == null || b.Boat.HasBeenDestroyed) { BgsBoat(b); continue; }
                 SittingInBoat sib = s.Posture as SittingInBoat;
                 bool aboard = sib != null && sib.Container == b.Boat;
@@ -222,10 +246,11 @@ namespace Ts3Agent
                     else if (b.Windows % every == 0) BgsForce(b, writer == "mix" ? kBgsWriters[BgsNpcForced() % kBgsWriters.Length] : writer);
                     continue;
                 }
-                if (!window && b.InWindow && b.Writer != null)  // the forced window closed: did that writer give the NRE?
+                if (!window && b.Writer != null && !(s.CurrentInteraction is Boat.GetOutOfBoat))  // the forced GetOut ended: did that writer give the NRE?
                     DiagLine("boat_getout_stress: outcome " + b.Writer + " on " + s.FullName + (b.Npc ? " npc" : " household") + ": stale +" + (BgsDelta(947, 0) - b.StaleAt)
                         + ", guard hit " + BgsDelta(953, 1) + ", household kept " + BgsDelta(954, 2) + ", posture " + (s.Posture != null ? s.Posture.GetType().Name : "null"));
-                if (!window) { b.InWindow = false; b.Writer = null; }
+                if (!window && b.Writer != null && !(s.CurrentInteraction is Boat.GetOutOfBoat)) b.Writer = null;
+                if (!window) b.InWindow = false;
                 // aboard, an idle boat interaction can hold the Sim for good: Get Out Into Water is pushed anyway (user-directed cancels it)
                 bool busy = s.CurrentInteraction != null && !(aboard && !(s.CurrentInteraction is Boat.GetOutOfBoat) && s.InteractionQueue.Count <= 1);
                 if (window || busy || (!aboard && s.InteractionQueue.Count > 0) || sBgsTicks - b.LastPush < 30) continue;
@@ -238,10 +263,12 @@ namespace Ts3Agent
             }
             int stale = BgsDelta(947, 0), hit = BgsDelta(953, 1), hh = BgsDelta(954, 2);
             bool hhIn = false, hhForced = false;
-            foreach (BgsSim b in sBgsSims) if (!b.Npc) { hhIn = true; if (b.Forced > 0) hhForced = true; }
+            bool pending = false;  // a forced GetOut still running: its outcome line comes first
+            foreach (BgsSim b in sBgsSims) { if (b.Writer != null) pending = true; if (!b.Npc) { hhIn = true; if (b.Forced > 0) hhForced = true; } }
             bool allWriters = writer != "mix";  // mix: go on until each writer was forced on an NPC once, to tell which ones give the NRE
             if (!allWriters) { allWriters = true; foreach (string w in kBgsWriters) if (!sBgsByWriter.ContainsKey(w)) allWriters = false; }
-            if (stopOn == "stale" && stale > 0 && allWriters) sBgsStop = "first stale NRE" + (writer == "mix" ? ", every writer forced" : "");
+            if (pending && sBgsWindows < iterations) { }
+            else if (stopOn == "stale" && stale > 0 && allWriters) sBgsStop = "first stale NRE" + (writer == "mix" ? ", every writer forced" : "");
             else if (stopOn == "guard" && hit > 0 && (!hhIn || (hhForced && hh > 0))) sBgsStop = "first guard hit" + (hhIn ? " + household kept" : "");
             else if (sBgsWindows >= iterations) sBgsStop = "iterations done";
             if (sBgsStop != null)
