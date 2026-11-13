@@ -43,7 +43,7 @@ static const char* const kJitList[] = {
     "OpportunitySetupObjectComponent.get_BaseType", "SculptureComponent.get_BaseType", "OverlayComponent.get_BaseType",
     "TreasureComponent.get_BaseType", "WorldBuilderDeathComponent.get_BaseType",
     "HostTest.JitId", "HostTest.JitOut", "HostTest.JitSum", "HostTest.JitInl", "HostTest.JitLz", "HostTest.LzClamp", "LzBox.Get",
-    "HostTest.JitLzChain", "HostTest.LzMid", "HostTest.JitLzVirt", "LzSq.Area", "HostTest.JitLzAlloc", "HostTest.LzAlloc",
+    "HostTest.JitLzChain", "HostTest.LzMid", "HostTest.JitLzVirt", "LzSq.Area", "HostTest.JitLzAlloc", "HostTest.LzAlloc", "HostTest.JitCp5I", "HostTest.JitCp5O", "HostTest.JitCp3M",
 };
 static char g_jitListBuf[8192];
 static const char* g_jitNames[256];
@@ -133,6 +133,9 @@ static bool g_jitLdsflda;
 // handoff C5, off by default. MONOHOST_JITCLAUSELAZY=1 ([MonoJit] ClauseLazy): a method with clauses (the 5-arg Array.Copy's two
 // try / catch) gets a lazy body too; every position inside a try or handler region is an exit there (JitClauseMark)
 static bool g_jitClauseLazy;
+// MONOHOST_JITCLAUSELAZY=2: the game's allow list (docs/537 §24): only System.Array.Copy with 2 clauses in 408 mint words (the 5-arg
+// overload, IL 501 bytes; the game also checks the IL sha256). 1 = every clause method (the 11-08 gates).
+static bool g_jitClauseList;
 // MONOHOST_JITDIRECTLEAF=1: the game's [MonoJit] DirectLeaf=1 rule (default 0 here, as the host ran so far): only leaves get a lazy
 // body (a call site drops it, CallExit or not), lazy bodies make no lazy calls, no guarded callvirt site
 static bool g_jitLeafOnly;
@@ -1193,7 +1196,9 @@ static void JitCompiled(u8* rm) {
     // 2. emit. With lazy frames, a method whose every position is native, ret / ret.void or a call this compiler makes
     // lazily (v2: its lazy body makes lazy calls; a target with no lazy body at run time means JitLazyMat, then EA's call)
     // first gets its lazy body, then the normal one; label[] and fix[] end as the normal body's.
-    bool lazyOk = g_jitLazy && !g_jitExitAll && (!rm[0x41] || g_jitClauseLazy);
+    char clName[256];
+    const bool clauseOk = g_jitClauseLazy && (!g_jitClauseList || (rm[0x41] == 2 && words == 408 && !strcmp(JitMethodName(rm, clName, sizeof(clName)), "System.Array.Copy")));
+    bool lazyOk = g_jitLazy && !g_jitExitAll && (!rm[0x41] || clauseOk);
     static bool posCold[4096], posProt[4096];
     if (lazyOk) JitMarkCold(n, posOp, posCold), lazyOk = JitClauseMark(rm, n, posW, words, posProt);
     for (int k = 0; k < n && lazyOk; k++) {
@@ -2252,7 +2257,7 @@ static bool JitAtomic(bool on) {
     return on ? Jmp(0xE4BDC0, (const void*)(uintptr_t)0xE4BE30) : mt::Write((void*)(uintptr_t)0xE4BDC0, g_atomicOrig, 5);
 }
 
-static const int JIT_CASES = 31;
+static const int JIT_CASES = 35;
 static const char* const kJitCase[JIT_CASES] = {
     "Dictionary<int,Shape>.TryGetValue", "Dictionary<ulong,int>.TryGetValue", "Dictionary<ObjectGuid,int>.TryGetValue",
     "List foreach (per element)", "List get_Item + Count", "List.Add (+GrowIfNeeded)", "boxed Enum.Equals + GetHashCode",
@@ -2262,7 +2267,8 @@ static const char* const kJitCase[JIT_CASES] = {
     "JitSumPlain 64 (interpreted twin)", "empty loop", "JitInl 64 (compiled, tiny callees)", "JitInlPlain 64 (interpreted twin)",
     "JitLz 64 (compiled, direct calls to leaves)", "JitLzPlain 64 (interpreted twin)",
     "JitLzChain 64 (compiled, lazy chain)", "JitLzChainPlain 64 (interpreted twin)", "JitLzVirt 64 (compiled, class-guarded callvirt)",
-    "JitLzVirtPlain 64 (interpreted twin)", "JitLzAlloc 64 (compiled, callee exits at newobj)", "JitLzAllocPlain 64 (interpreted twin)"};
+    "JitLzVirtPlain 64 (interpreted twin)", "JitLzAlloc 64 (compiled, callee exits at newobj)", "JitLzAllocPlain 64 (interpreted twin)", "string comparer GetHashCode + Equals (2 calls)",
+    "Array.Copy 5-arg int[] 4-64 (64 copies)", "Array.Copy 5-arg object[] 8-32 (64 copies)", "Array.Copy 3-arg int[] / object[] (64 copies)"};
 static int JitCase(int c, int n) {
     void* a[2] = {&c, &n};
     return I32(T("JitBench", 2, a));
@@ -2594,34 +2600,56 @@ static void JitBenchRun() {
         JitCountReport();
         return;
     }
-    SetThreadAffinityMask(GetCurrentThread(), 1 << 2);
+    // MONOHOST_JITCORE (default 2): the pinned core; pick one the game's affinity leaves free when a game runs (tools/jit-piece-bench.ts)
+    char rv[16] = "", cv2[8] = "", cs[256] = "";
+    const int core = GetEnvironmentVariableA("MONOHOST_JITCORE", cv2, sizeof(cv2)) ? atoi(cv2) : 2;
+    SetThreadAffinityMask(GetCurrentThread(), (DWORD_PTR)1 << core);
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-    char rv[16] = "";
     GetEnvironmentVariableA("MONOHOST_JITREPS", rv, sizeof(rv));
-    const int reps = rv[0] ? atoi(rv) : 7;
+    const int reps = rv[0] ? (atoi(rv) < 1 ? 1 : atoi(rv) > 64 ? 64 : atoi(rv)) : 7;
+    // MONOHOST_JITCASES=14,15 (comma list): time only these cases (+ the empty loop 20) and skip MintBench; empty = all
+    bool want[JIT_CASES];
+    const bool pick = GetEnvironmentVariableA("MONOHOST_JITCASES", cs, sizeof(cs)) && cs[0];
+    for (int c = 0; c < JIT_CASES; c++) want[c] = !pick || c == 20;
+    for (char* p = cs; pick && *p;) { const int c = atoi(p); if (c >= 0 && c < JIT_CASES) want[c] = true; while (*p && *p != ',') p++; if (*p) p++; }
     double off[JIT_CASES], on[JIT_CASES];
+    static double sOffT[JIT_CASES][64], sOnT[JIT_CASES][64];  // every rep, for the median / p95 lines
     for (int c = 0; c < JIT_CASES; c++) {
+        if (!want[c]) continue;
         const int n = 200000;
         double bOff = 1e9, bOn = 1e9;
         int sOff = 0, sOn = 0;
-        for (int r = 0; r < reps; r++) {
-            JitSetPatched(false);
-            double t = JitTime(c, n, &sOff);
-            if (t < bOff) bOff = t;
-            JitSetPatched(true);
-            t = JitTime(c, n, &sOn);
-            if (t < bOn) bOn = t;
+        for (int r = 0; r < reps; r++) {  // arm order swapped each rep, as jit-bench's passes
+            for (int a = 0; a < 2; a++) {
+                const bool compiled = (a ^ (r & 1)) == 1;
+                JitSetPatched(compiled);
+                const double t = JitTime(c, n, compiled ? &sOn : &sOff);
+                (compiled ? sOnT : sOffT)[c][r] = t;
+                if (compiled) { if (t < bOn) bOn = t; } else if (t < bOff) bOff = t;
+            }
         }
         off[c] = bOff, on[c] = bOn;
         if (sOff != sOn) Log("jitbench case %d CHECKSUM DIFFERS: off %d on %d\n", c, sOff, sOn);
     }
+    JitSetPatched(true);
     const double loop = (off[20] + on[20]) / 2;
     // the empty loop's cost per iteration; a case whose loop steps by 64 or 256 (HostTest.JitBench) pays it that many times less
-    static const int kStep[JIT_CASES] = {1, 1, 1, 256, 1, 1, 1, 1, 1, 1, 1, 1, 256, 1, 1, 1, 1, 1, 64, 64, 1, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64};
-    Log("jitbench (best of %d, n = 200000, pinned; ns per iteration, loop overhead %.1f ns / the case's step subtracted):\n", reps, loop);
+    static const int kStep[JIT_CASES] = {1, 1, 1, 256, 1, 1, 1, 1, 1, 1, 1, 1, 256, 1, 1, 1, 1, 1, 64, 64, 1, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 1, 64, 64, 64};
+    Log("jitbench (best of %d, n = 200000, pinned core %d; ns per iteration, loop overhead %.1f ns / the case's step subtracted):\n", reps, core, loop);
     for (int c = 0; c < JIT_CASES; c++)
-        if (c != 20) Log("jitbench case %2d %-40s interp %7.1f ns  compiled %7.1f ns  speedup %.2fx  saved %6.1f ns\n", c, kJitCase[c], off[c] - loop / kStep[c],
+        if (c != 20 && want[c]) Log("jitbench case %2d %-40s interp %7.1f ns  compiled %7.1f ns  speedup %.2fx  saved %6.1f ns\n", c, kJitCase[c], off[c] - loop / kStep[c],
             on[c] - loop / kStep[c], (off[c] - loop / kStep[c]) / (on[c] - loop / kStep[c]), off[c] - on[c]);
+    // raw reps per case and arm (loop overhead not subtracted; the tool takes it off with case 20's median): tools/jit-piece-bench.ts
+    for (int c = 0; c < JIT_CASES; c++) {
+        if (!want[c]) continue;
+        char line[64 * 2 * 12 + 64];
+        for (int a = 0; a < 2; a++) {
+            int k = sprintf_s(line, sizeof(line), "jitbench reps case %d step %d %s", c, kStep[c], a ? "compiled" : "interp");
+            for (int r = 0; r < reps; r++) k += sprintf_s(line + k, sizeof(line) - k, " %.2f", (a ? sOnT : sOffT)[c][r]);
+            Log("%s\n", line);
+        }
+    }
+    if (pick) return;
     // whole MintBench (docs/139), JIT off vs on, interleaved
     int n = 3000, s0 = 0, s1 = 0;
     void* args[1] = {&n};
@@ -2713,9 +2741,10 @@ static bool InstallJit() {
         g_jitFastCopy = fcWant && JitFastCopyOk();
         if (fcWant && !g_jitFastCopy) Log("jit: FastCopy: EA's Array.FastCopy bytes differ, it stays an EA call\n");
         g_jitLdsflda = GetEnvironmentVariableA("MONOHOST_JITLDSFLDA", x, sizeof(x)) && x[0] == '1';
-        g_jitClauseLazy = GetEnvironmentVariableA("MONOHOST_JITCLAUSELAZY", x, sizeof(x)) && x[0] == '1';
+        g_jitClauseLazy = GetEnvironmentVariableA("MONOHOST_JITCLAUSELAZY", x, sizeof(x)) && (x[0] == '1' || x[0] == '2');
+        g_jitClauseList = g_jitClauseLazy && x[0] == '2';
         g_jitLeafOnly = GetEnvironmentVariableA("MONOHOST_JITDIRECTLEAF", x, sizeof(x)) && x[0] == '1';
-        Log("jit: switches FastCopy=%d Ldsflda=%d ClauseLazy=%d DirectLeaf=%d\n", g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0, g_jitClauseLazy ? 1 : 0, g_jitLeafOnly ? 1 : 0);
+        Log("jit: switches FastCopy=%d Ldsflda=%d ClauseLazy=%d DirectLeaf=%d\n", g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0, g_jitClauseLazy ? (g_jitClauseList ? 2 : 1) : 0, g_jitLeafOnly ? 1 : 0);
         if (g_jitCallExit && !g_jitPureIcalls) Log("jit: CallExit: the Array icall bytes differ, pure icalls stay EA calls\n");
         for (auto& t : kJitTmpl) {
             const unsigned g = t.kind >= K_FARITH ? 512 : t.kind == K_LDFLDA || !strcmp(t.name, "ldfld.r4") || !strcmp(t.name, "ldfld.r8") || !strcmp(t.name, "stfld.r4") || !strcmp(t.name, "stfld.r8") ? 1
