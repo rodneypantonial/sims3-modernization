@@ -113,6 +113,7 @@ namespace MonoHostTest
         static System.Collections.Generic.Dictionary<ObjectGuid, int> s_mapG;
         static System.Collections.Generic.List<Shape> s_list;
         static int[] s_arr;
+        static string[] s_strA, s_strB;  // case 31: lengths 7..15 as in the game capture (jit-capture-bp-c3g), even i equal, odd i differ in the last char
         static void JitSetup()
         {
             if (s_map != null) return;
@@ -121,6 +122,8 @@ namespace MonoHostTest
             s_mapG = new System.Collections.Generic.Dictionary<ObjectGuid, int>();
             s_list = new System.Collections.Generic.List<Shape>();
             s_arr = new int[64];
+            s_strA = new string[16]; s_strB = new string[16];
+            for (int i = 0; i < 16; i++) { s_strA[i] = new string((char)('a' + i), 7 + i % 9) + i; s_strB[i] = new string((char)('a' + i), 7 + i % 9) + ((i & 1) == 0 ? i : i + 100); }
             for (int i = 0; i < 256; i++)
             {
                 Shape s;
@@ -186,6 +189,7 @@ namespace MonoHostTest
                 case 28: for (int r = 0; r < n; r += 64) acc += JitLzVirtPlain(s_sq, 64); break;
                 case 29: for (int r = 0; r < n; r += 64) acc += JitLzAlloc(64); break;
                 case 30: for (int r = 0; r < n; r += 64) acc += JitLzAllocPlain(64); break;
+                case 31: { System.Collections.Generic.EqualityComparer<string> cmp = System.Collections.Generic.EqualityComparer<string>.Default; for (int r = 0; r < n; r++) { string a = s_strA[r & 15]; acc += cmp.GetHashCode(a) & 255; if (cmp.Equals(a, s_strB[r & 15])) acc += 3; } break; }
                 default: return -1;
             }
             return acc;
