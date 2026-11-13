@@ -273,7 +273,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 948-949 | `UnseenBoat.cs` `UbBookReplan` (`fixes-948`, docs/247 §12.11), `unseenboat` + `boatreplanlog` | built 2026-11-12, NOT RUN: boat replans booked with no `sUbLastWhy` entry (948, agent `unseenboat_norefusal_n`) / their ms (949, `unseenboat_norefusal_ms`) |
 | 950-952 | `HitchCause.cs` (`fixes-950`), `boatreplanlog` | built 2026-11-12 (docs/247 §13.3 R1): houseboat gangway fixup replans inside PostPlanCallback (`gangway:` lines, 950) / their ms with the Sim unseen (951) / not unseen: household, selected, unknown scope or seen (952) |
 | 953-954 | `BoatGetOutDiag.cs` (`fixes-953`, docs/257 §9), `boatgetoutguard` | built 2026-11-13, default off, NOT RUN: stale-posture NREs out of Boat.GetOut swallowed for NPCs, Sim reset (953, agent `boatgetoutguard_hit`) / kept by the household rule (954, `boatgetoutguard_skipped_household`) |
-| **955+** | next free | reserve here  |
+| 969-984 | `ReplanLog.cs`, ts3native `[RouteAsync] ReplanLog` (docs/261 §6 L1, reserved `fixes-969`) | replanlog: [969] own Replans seen, [970] their ms, [971-975] calls household / selected / seenNpc / unseen / unknown, [976-980] ms same order, [981] bursts, [982] call lines, [983] lines dropped by a cap, [984] calls whose A10 checks all passed but Kinds |
+| **985+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
