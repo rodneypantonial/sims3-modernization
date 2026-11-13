@@ -376,6 +376,14 @@ struct JitMeth { u8* rm; unsigned short* code; int words; int pos0, posN; char n
                  volatile LONG verified, mismatches, skipped, inner; };
 static JitMeth g_jitMeth[4096];
 static int g_jitMethN;
+static const DWORD JIT_METH_IX = 8192;  // rm -> row + 1 (open addressing, under half full at 4096 rows)
+static unsigned short g_jitMethIx[JIT_METH_IX];
+static DWORD JitMethSlot(const u8* rm) { return ((DWORD)(uintptr_t)rm * 2654435761u >> 19) & (JIT_METH_IX - 1); }
+static void JitMethIndex(int m) {
+    DWORD i = JitMethSlot(g_jitMeth[m].rm);
+    while (g_jitMethIx[i]) i = (i + 1) & (JIT_METH_IX - 1);
+    g_jitMethIx[i] = (unsigned short)(m + 1);
+}
 static unsigned short* g_jitPos;  // positions of all compiled methods (word pointers), [pos0, posN) per method
 static unsigned short* g_jitOrigW;
 static int g_jitPosN;
@@ -1613,7 +1621,7 @@ static void JitCompiled(u8* rm) {
     }
     M.posN = g_jitPosN;
     JitGatePublish(n, posW, posOp, wordToPos, code, label, benchStub, words);
-    g_jitMethN++;
+    JitMethIndex(g_jitMethN++);
     g_jitCodeUsed += M.bytes + 1;
     g_jitCodeUsed = (g_jitCodeUsed + 15) & ~(size_t)15;
     if (g_jitPatched) for (int k = M.pos0; k < M.posN; k++) code[g_jitPos[k]] = JitWord(g_jitOrigW[k]);
@@ -1945,8 +1953,9 @@ static void* JitOrig(JitRegs* r, DWORD ip, DWORD op) {
     *(DWORD*)(uintptr_t)(r->ebp - 4) = ip;
     return (void*)(uintptr_t)((const DWORD*)(uintptr_t)MINT_TABLE)[op];  // the live entry, as EmitExit
 }
-static JitMeth* JitMethOf(const u8* rm) {
-    for (int i = 0; i < g_jitMethN; i++) if (g_jitMeth[i].rm == rm) return &g_jitMeth[i];
+static JitMeth* JitMethOf(const u8* rm) {  // T4096: through g_jitMethIx (verify mode calls this per call; a scan of 4096 rows was too slow)
+    for (DWORD i = JitMethSlot(rm); g_jitMethIx[i]; i = (i + 1) & (JIT_METH_IX - 1))
+        if (g_jitMeth[g_jitMethIx[i] - 1].rm == rm) return &g_jitMeth[g_jitMethIx[i] - 1];
     return NULL;
 }
 
