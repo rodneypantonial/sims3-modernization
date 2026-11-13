@@ -1011,7 +1011,7 @@ namespace MonoHostTest
 
     public static class JitCorpus
     {
-        public const int Count = 243;
+        public const int Count = 247;
         static readonly int[] I4 = { 0, 1, -1, 2, -2, 3, 7, -7, 16, 31, 32, 33, 0x7FFF, 0x8000, 0xFFFF, 0x10000, 0x3FFFFFFF, 0x40000000, int.MaxValue, int.MinValue, int.MinValue + 1, int.MaxValue - 1 };
         static readonly long[] I8 = { 0L, 1L, -1L, 2L, -2L, 7L, 0x7FFFFFFFL, 0x80000000L, -0x80000000L, 0xFFFFFFFFL, 0x100000000L, long.MaxValue, long.MinValue, long.MinValue + 1, -3037000500L, 3037000500L };
         static readonly int[] SH = { 0, 1, 7, 15, 16, 31, 32, 33, 63, 64, 65, -1, int.MinValue };
@@ -2553,154 +2553,174 @@ namespace MonoHostTest
             for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.EveryHumanCase(i)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 213: // JitKA.Pure (pure Array icalls: szarray, rank 2 and 3, non-zero lower bounds, Rank)
+                case 213: // Acc ScriptObject.get_Proxy
+                {
+            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.ProxyCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 214: // Acc ScriptProxy.get_ObjectId
+                {
+            for (int i = 0; i < 2; i++) try { h = M(h, JitAcc.ProxyIdCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 215: // Acc ObjectComponent subclasses get_BaseType
+                {
+            for (int i = 0; i < 37; i++) try { h = M(h, JitAcc.BaseTypeCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 216: // Acc Enumerator..ctor Hashtable, SortedList, SortedList<,>, MatchCollection, LinkedList
+                {
+            for (int i = 0; i < 5; i++) try { h = M(h, JitAcc.EnumCtorCase(i)); } catch (Exception e) { h = X(h, e); }
+                    return h;
+                }
+                case 217: // JitKA.Pure (pure Array icalls: szarray, rank 2 and 3, non-zero lower bounds, Rank)
                 {
             int[] a1 = new int[5]; int[,] a2 = new int[3, 4]; int[,,] a3 = new int[2, 3, 4]; Array lb = Array.CreateInstance(typeof(int), new int[] { 3, 2 }, new int[] { -2, 5 });
             try { h = M(h, JitKA.Pure(a1, a2, a3, lb, 40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 214: // JitKA.PureBad (GetLength / GetLowerBound: dim past the rank, negative dim, null this; EA throws)
+                case 218: // JitKA.PureBad (GetLength / GetLowerBound: dim past the rank, negative dim, null this; EA throws)
                 {
             int[] a1 = new int[2]; int[,] a2 = new int[2, 3];
             try { h = M(h, JitKA.PureBad(a1, 0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.PureBad(a1, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.PureBad(a1, -1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.PureBad(a2, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.PureBad(a2, 2)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.PureBad(null, 0)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 215: // JitKA.Boxed (boxed struct receivers: an override (box + 4), ValueType.GetHashCode (the box), an interface call that mutates the box)
+                case 219: // JitKA.Boxed (boxed struct receivers: an override (box + 4), ValueType.GetHashCode (the box), an interface call that mutates the box)
                 {
             try { h = M(h, JitKA.Boxed(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 216: // JitKA.BoxedPoly / BoxedNull (two boxed structs and a class at one interface site, then runs of one class; a null receiver)
+                case 220: // JitKA.BoxedPoly / BoxedNull (two boxed structs and a class at one interface site, then runs of one class; a null receiver)
                 {
             try { h = M(h, JitKA.BoxedPoly(48)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.BoxedNull(null, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.BoxedNull(new JitKAC(), 2)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 217: // JitKA.Callee / Always (a newobj exit in a lazy callee, at the entry of every call)
+                case 221: // JitKA.Callee / Always (a newobj exit in a lazy callee, at the entry of every call)
                 {
             try { h = M(h, JitKA.Callee(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.Always(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 218: // JitKA.Chain5 (a lazy chain five deep, newobj exit at level 5)
+                case 222: // JitKA.Chain5 (a lazy chain five deep, newobj exit at level 5)
                 {
             try { h = M(h, JitKA.Chain5(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 219: // JitKA.Chain5Throw / CatchChain5 (DivideByZeroException at level 5 after a frame write; caught in the compiled caller)
+                case 223: // JitKA.Chain5Throw / CatchChain5 (DivideByZeroException at level 5 after a frame write; caught in the compiled caller)
                 {
             try { h = M(h, JitKA.Chain5Throw(4)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.Chain5Throw(5)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.CatchChain5(8)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.CatchChain5(9)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 220: // JitKA.ThrowAfterMat (the frame is written at the newobj exit, then the callee divides by zero)
+                case 224: // JitKA.ThrowAfterMat (the frame is written at the newobj exit, then the callee divides by zero)
                 {
             try { h = M(h, JitKA.ThrowAfterMat(3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKA.ThrowAfterMat(4)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 221: // JitKB.StFld / StFldNull (B1 stfld.vt of 1-, 7-, 12-, 20-byte structs and one with references; a null receiver exits, EA throws)
+                case 225: // JitKB.StFld / StFldNull (B1 stfld.vt of 1-, 7-, 12-, 20-byte structs and one with references; a null receiver exits, EA throws)
                 {
             JitKB o = new JitKB(); try { h = M(h, JitKB.StFld(o, 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.StFldNull(o, 3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.StFldNull(null, 4)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 222: // JitKB.Elem / ElemLd / ElemSt (B1 ldelem.any.vt / stelem.any.vt; null, -1 and the length exit, EA throws)
+                case 226: // JitKB.Elem / ElemLd / ElemSt (B1 ldelem.any.vt / stelem.any.vt; null, -1 and the length exit, EA throws)
                 {
             JitTPt[] a = new JitTPt[3]; JitBOdd[] d = new JitBOdd[2]; try { h = M(h, JitKB.Elem(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemLd(a, 2)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemLd(a, 3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemLd(a, -1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemLd(null, 0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemSt(d, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemSt(d, 2)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemSt(d, -1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.ElemSt(null, 0)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 223: // JitKB.Refs (B1 ldobj / stobj.vt through ref locals, array elements, heap fields; generic ref T of int, string, enum stay EA's)
+                case 227: // JitKB.Refs (B1 ldobj / stobj.vt through ref locals, array elements, heap fields; generic ref T of int, string, enum stay EA's)
                 {
             try { h = M(h, JitKB.Refs(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 224: // JitKB.Gen / GenBad (B1 generic T[] loads and stores of a struct, int, string, enum; bounds and null exits)
+                case 228: // JitKB.Gen / GenBad (B1 generic T[] loads and stores of a struct, int, string, enum; bounds and null exits)
                 {
             JitTPt[] a = new JitTPt[2]; try { h = M(h, JitKB.Gen(40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.GenBad(a, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.GenBad(a, 2)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKB.GenBad(null, 0)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 225: // JitKB.Coll (B1 List of a struct, Dictionary with colliding struct keys and struct values, Dictionary<int, 7-byte struct>, enumerators)
+                case 229: // JitKB.Coll (B1 List of a struct, Dictionary with colliding struct keys and struct values, Dictionary<int, 7-byte struct>, enumerators)
                 {
             try { h = M(h, JitKB.Coll(60)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 226: // JitKN.Sizes (B2b newobj of 1-, 7-, 12-, 20-byte structs and one with references; stored, passed, returned, boxed, in arrays and fields; a ctor with : this())
+                case 230: // JitKN.Sizes (B2b newobj of 1-, 7-, 12-, 20-byte structs and one with references; stored, passed, returned, boxed, in arrays and fields; a ctor with : this())
                 {
             JitKN o = new JitKN(); try { h = M(h, JitKN.Sizes(o, 40)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.Sizes(null, 2)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 227: // JitKN.Thr / CatchThr (B2b a ctor that throws ArgumentException or DivideByZeroException; caught outside and in the compiled caller)
+                case 231: // JitKN.Thr / CatchThr (B2b a ctor that throws ArgumentException or DivideByZeroException; caught outside and in the compiled caller)
                 {
             try { h = M(h, JitKN.Thr(5)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.Thr(0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.Thr(-1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.CatchThr(4)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.CatchThr(0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.CatchThr(-3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 228: // JitKN.Chain / ChainThrow (B2b newobj inside ctors four deep under a lazy chain three deep; the innermost ctor divides by zero)
+                case 232: // JitKN.Chain / ChainThrow (B2b newobj inside ctors four deep under a lazy chain three deep; the innermost ctor divides by zero)
                 {
             try { h = M(h, JitKN.Chain(24)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.ChainThrow(8)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKN.ChainThrow(9)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 229: // JitKN.Guid (B2b ObjectGuid and an ObjectGuid-like struct via newobj, compared and stored in an array; a Dictionary<ObjectGuid, int> made here gave one verify MISMATCH with NewVt on and off, fresh-object pairing)
+                case 233: // JitKN.Guid (B2b ObjectGuid and an ObjectGuid-like struct via newobj, compared and stored in an array; a Dictionary<ObjectGuid, int> made here gave one verify MISMATCH with NewVt on and off, fresh-object pairing)
                 {
             ObjectGuid[] a = new ObjectGuid[5]; try { h = M(h, JitKN.Guid(a, 40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 230: // JitKN.Coll (B2b foreach over List / Dictionary: Enumerator and KeyValuePair newobj; KeyValuePair of struct key and value)
+                case 234: // JitKN.Coll (B2b foreach over List / Dictionary: Enumerator and KeyValuePair newobj; KeyValuePair of struct key and value)
                 {
             try { h = M(h, JitKN.Coll(30)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 231: // JitKC3.Ints (C3 Array.Copy int[]: FastCopy memmove path, lengths 0 to 16, the 3-arg overload, zero-length copies at the end)
+                case 235: // JitKC3.Ints (C3 Array.Copy int[]: FastCopy memmove path, lengths 0 to 16, the 3-arg overload, zero-length copies at the end)
                 {
             try { h = M(h, JitKC3.Ints(40)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 232: // JitKC3.Overlap (C3 overlapping copies in one int[], byte[], struct[]: forward, backward, same place)
+                case 236: // JitKC3.Overlap (C3 overlapping copies in one int[], byte[], struct[]: forward, backward, same place)
                 {
             try { h = M(h, JitKC3.Overlap(30)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 233: // JitKC3.Kinds (C3 float, double, long, struct-without-references, 12-byte struct and enum arrays)
+                case 237: // JitKC3.Kinds (C3 float, double, long, struct-without-references, 12-byte struct and enum arrays)
                 {
             try { h = M(h, JitKC3.Kinds(30)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 234: // JitKC3.Others (C3 string[], struct-with-references, int to long, enum to int, rank 2: EA's other paths, the site exits)
+                case 238: // JitKC3.Others (C3 string[], struct-with-references, int to long, enum to int, rank 2: EA's other paths, the site exits)
                 {
             int[,] g = new int[2, 3], g2 = new int[2, 3]; try { h = M(h, JitKC3.Others(g, g2, 20)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 235: // JitKC3.Box (C3 object[] of boxed ints to int[], int[] to object[]: EA's unboxing and boxing paths)
+                case 239: // JitKC3.Box (C3 object[] of boxed ints to int[], int[] to object[]: EA's unboxing and boxing paths)
                 {
             object[] o = new object[6], o2 = new object[6]; for (int j = 0; j < 6; j++) o[j] = j * 5; try { h = M(h, JitKC3.Box(o, o2, 12)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 236: // JitKC3.Bad (C3 source / dest bounds, negative index and length, null source / dest, string to int, rank mismatch, null unboxing, empty copies at the end, 3-arg past the length)
+                case 240: // JitKC3.Bad (C3 source / dest bounds, negative index and length, null source / dest, string to int, rank mismatch, null unboxing, empty copies at the end, 3-arg past the length)
                 {
             try { h = M(h, JitKC3.Bad(0)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKC3.Bad(1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKC3.Bad(2)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKC3.Bad(3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKC3.Bad(4)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKC3.Bad(5)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKC3.Bad(6)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKC3.Bad(7)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKC3.Bad(8)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKC3.Bad(9)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKC3.Bad(10)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 237: // JitKLS.Read (LDSFLDA static struct fields read and called through their address; holder classes with a static ctor, the compiled run meets one not initialised yet)
+                case 241: // JitKLS.Read (LDSFLDA static struct fields read and called through their address; holder classes with a static ctor, the compiled run meets one not initialised yet)
                 {
             int r = JitLsRun.R0++; try { h = M(h, JitKLS.Read(r < 3 ? r : 3)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKLS.Read(r < 3 ? r : 3)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 238: // JitKLS.Write (LDSFLDA stfld, by-ref int / long / struct args, reference field of a struct static; a fresh holder class per run, values put back)
+                case 242: // JitKLS.Write (LDSFLDA stfld, by-ref int / long / struct args, reference field of a struct static; a fresh holder class per run, values put back)
                 {
             int r = JitLsRun.W0++; int g = r < 3 ? r : 3; try { h = M(h, JitKLS.Write(g, 1)); } catch (Exception e) { h = X(h, e); } try { h = M(h, JitKLS.Write(g, 4)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 239: // JitKLS.Own (LDSFLDA statics of the compiled class, no static ctor)
+                case 243: // JitKLS.Own (LDSFLDA statics of the compiled class, no static ctor)
                 {
             try { h = M(h, JitKLS.Own(20)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 240: // JitKCL.Copies (C5 Array.Copy try / catch: object[] with a string to int[], long[] to int[], object[] to string[], widening, references)
+                case 244: // JitKCL.Copies (C5 Array.Copy try / catch: object[] with a string to int[], long[] to int[], object[] to string[], widening, references)
                 {
             try { h = M(h, JitKCL.Copies(24)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 241: // JitKCL.User (C5 lazy callees with clauses: catch inside, throw outside a try, rethrow, finally, an uncaught type)
+                case 245: // JitKCL.User (C5 lazy callees with clauses: catch inside, throw outside a try, rethrow, finally, an uncaught type)
                 {
             try { h = M(h, JitKCL.User(30)); } catch (Exception e) { h = X(h, e); }
                     return h;
                 }
-                case 242: // JitKCL.Edges (C5 every 5-arg / 3-arg Array.Copy edge: argument throws, boxing, widening, both catch handlers, one rank-2 array both directions)
+                case 246: // JitKCL.Edges (C5 every 5-arg / 3-arg Array.Copy edge: argument throws, boxing, widening, both catch handlers, one rank-2 array both directions)
                 {
             int[,] g = new int[2, 3], g2 = new int[2, 2]; try { h = M(h, JitKCL.Edges(g, g2, 12)); } catch (Exception e) { h = X(h, e); }
                     return h;

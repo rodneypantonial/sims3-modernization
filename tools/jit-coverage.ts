@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { jitList } from './jit-corpus.ts';
+import { cases, jitList, report } from './jit-corpus.ts';
 import { decodeAll, loadStandalone, rva, type Asm } from './managed-callgraph.ts';
 import { csvFields, ilCode } from './jit-hot.ts';
 
@@ -242,7 +242,8 @@ if (import.meta.main) {
       for (const [tag, lazy] of [['off', '0'], ['on', '1']]) {
         const r = runHost({ MONOHOST_JIT: 'verify', MONOHOST_JITCOVER: '1', MONOHOST_JITLAZY: lazy, MONOHOST_JITCLAUSELAZY: lazy === '1' ? '2' : '0' }, gc, 280);  // lazy on: the game's ClauseLazy allow list too (docs/537 §24)
         console.log(`lazy ${tag}: ${r.line}`);
-        if (r.differ) throw new Error('the corpus differs: fix that before reading coverage');
+        const rep = report(r.log, undefined, cases().map(c => c.name));  // a stack-trace-text-only differ (case 110, docs/207 §10) is not a result differ
+        if (r.differ > rep.traceOnly) throw new Error('the corpus differs: fix that before reading coverage');
         const t = readFileSync(join(OUT, 'jit-cover.txt'), 'latin1'), p = join(OUT, `jit-cover-${tag}.txt`);
         writeFileSync(p, t); files.push(p);
       }
