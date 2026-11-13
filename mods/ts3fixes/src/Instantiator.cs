@@ -100,7 +100,7 @@ namespace Ts3Fixes
         // docs/250 §7.1 A1: StuckWatchdog.CheckIdle's route check as an own-task route job, verdict re-validated before acting.
         // OFF (rc1110b, 2026-11-09) until the wdasync-fix-1110 tests: the A1 path never sent a job (SpotVerdict -> PlanFromPoint ->
         // AsyncKindStart, no own-task START) and H4Core.WdRoute returned A1 before the lock check (docs/247 §12.4); both fixed 2026-11-10.
-        [Tunable] public static bool kWatchdogAsync = false;
+        [Tunable] public static bool kWatchdogAsync = true;
         [Tunable] public static bool kStuckCheckOwn = false;      // opt-in until measured: with stuckcheckasync, the stuck check's plans in our drain task go async as own-task plans (RouteBackoff.cs OwnerTaskStart, docs/163 §7)
         [Tunable] public static bool kFailRepeat = false;         // opt-in until measured: a Sim's plan that repeats its own no-path failure (same goal, same spot) within 500 ms returns that failure without searching again (RouteBackoff.cs, docs/163 §4)
         [Tunable] public static bool kDisposeSpread = false;       // opt-in until measured: Sims leaving the world, service Sims and traffic cars at despawn are destroyed one per sim tick by our task instead of in one tick (DisposeSpread.cs, docs/74 §12)
@@ -156,17 +156,17 @@ namespace Ts3Fixes
         [Tunable] public static bool kDatingProfile = true;      // on by default (repro docs/528): only a Sim who made an online dating profile has one; the sim thread's DidSimsMeetOnline makes no empty record (DatingProfile.cs, docs/528)
         [Tunable] public static bool kRelTablesApart = true;     // on by default (2026-11-08): a relationship whose two tables came apart is rejoined instead of EA's "same key" ArgumentException (RelTablesApart.cs, docs/535)
         [Tunable] public static bool kPetPoolOrphan = true;      // on by default (2026-11-08): a pet the adoption pools drop with no family links is disposed instead of staying alive with no household (PetPoolOrphan.cs, docs/534)
-        [Tunable] public static bool kErrorTrapSims = false;       // opt-in until measured: dead Sim objects dropped hourly from NRaas ErrorTrap's add-only CheckSim.mInited, which keeps each one alive (ErrorTrapSims.cs)
-        [Tunable] public static bool kCelebrityDeadSim = false;    // opt-in until measured: EA CelebrityManager listeners that still hold a destroyed Sim unregistered hourly (DeadSimHolders.cs)
+        [Tunable] public static bool kErrorTrapSims = true;        // ON in release (shipped v0.2.11): dead Sim objects dropped hourly from NRaas ErrorTrap's add-only CheckSim.mInited, which keeps each one alive (ErrorTrapSims.cs)
+        [Tunable] public static bool kCelebrityDeadSim = true;     // ON in release (shipped v0.2.11): EA CelebrityManager listeners that still hold a destroyed Sim unregistered hourly (DeadSimHolders.cs)
         [Tunable] public static bool kSeasonsDeadSim = false;      // opt-in until measured: EA Motives season-change listeners of gone Sims / replaced Motives removed hourly (DeadSimHolders.cs)
-        [Tunable] public static bool kGhostReactDeadSim = false;   // opt-in until measured: destroyed Sims removed from live ghosts' SimsReactedToGhost hourly (DeadSimHolders.cs)
+        [Tunable] public static bool kGhostReactDeadSim = true;    // ON in release (shipped v0.2.11): destroyed Sims removed from live ghosts' SimsReactedToGhost hourly (DeadSimHolders.cs)
         [Tunable] public static bool kCasUiHandlers = false;       // opt-in until measured: closed CAS windows' never-removed event handlers dropped hourly, CASController duplicates collapsed (CasUiHandlers.cs)
-        [Tunable] public static bool kErrorTrapLookup = false;     // opt-in until measured: NRaas ErrorTrap's ObjectLookup.sLookup cache emptied hourly (its Clear() forgets it; ErrorTrapSims.cs)
-        [Tunable] public static bool kErrorTrapCtl = false;        // opt-in until measured: NRaas ErrorTrap's dereference controllers' item lists of the last world-load scan dropped hourly once the scan is over (ErrorTrapSims.cs)
-        [Tunable] public static bool kDreamNodeDeadSim = false;    // opt-in until measured: EA dream nodes' owner-less listeners of gone Sim objects removed hourly (DeadSimHolders.cs)
-        [Tunable] public static bool kOverwatchDeadSim = false;    // opt-in until measured: NRaas Overwatch stuck-check entries of gone Sim objects removed hourly (DeadSimHolders.cs)
+        [Tunable] public static bool kErrorTrapLookup = true;      // ON in release (shipped v0.2.11): NRaas ErrorTrap's ObjectLookup.sLookup cache emptied hourly (its Clear() forgets it; ErrorTrapSims.cs)
+        [Tunable] public static bool kErrorTrapCtl = true;         // ON in release (shipped v0.2.11): NRaas ErrorTrap's dereference controllers' item lists of the last world-load scan dropped hourly once the scan is over (ErrorTrapSims.cs)
+        [Tunable] public static bool kDreamNodeDeadSim = true;     // ON in release (shipped v0.2.11): EA dream nodes' owner-less listeners of gone Sim objects removed hourly (DeadSimHolders.cs)
+        [Tunable] public static bool kOverwatchDeadSim = true;     // ON in release (shipped v0.2.11): NRaas Overwatch stuck-check entries of gone Sim objects removed hourly (DeadSimHolders.cs)
         [Tunable] public static bool kSimRefsDeadSim = false;     // opt-in until measured: live Sims' last talking-to, mid-route pusher and celebrity reactor references to gone Sim objects dropped hourly (SimRefsDeadSim.cs)
-        [Tunable] public static bool kOutfitWaitSaved = false;    // opt-in until measured: MagicalMakeover alarm tasks resumed from the save, actor gone, destroyed hourly (OutfitWaitSaved.cs)
+        [Tunable] public static bool kOutfitWaitSaved = true;     // ON in release (shipped v0.2.11): MagicalMakeover alarm tasks resumed from the save, actor gone, destroyed hourly (OutfitWaitSaved.cs)
         [Tunable] public static bool kDeadSimCount = false;       // diagnostic, read-only: counts destroyed Sim objects still in memory through weak references, hourly (DeadSimCount.cs)
         [Tunable] public static bool kDeadSimHollow = false;      // test: clears the own reference fields of destroyed Sims still held 6+ sim hours by something unknown (DeadSimCount.cs)
         [Tunable] public static bool kDnpSubjectCache = false;    // wishes: drops the cached description of removed Sims from the wish-subject table, hourly (DnpSubjectCache.cs)
@@ -178,7 +178,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kDnpPetKeys = false;         // test: drops ended Pet/SimOrPet wish nodes from the DnP manager removal table, hourly (DnpRemovalKeys.cs)
         [Tunable] public static bool kDnpObjKeys = false;         // test: drops ended wish nodes filed under a destroyed object from the DnP manager removal table, hourly (DnpRemovalKeys.cs)
         [Tunable] public static bool kFireworksFizzle = true;    // on by default (2026-11-08): a fireworks watcher finishes on a fizzle instead of EA's SacsTimeoutException and reset (FireworksFizzle.cs, docs/533)
-        [Tunable] public static bool kBookHand = false;           // opt-in until verified: a book Book.StopUsingBook left in the hand with no carry machine goes through EA's own PutBookInInventoryHandler at the put-down that would throw (BookHand.cs, docs/251)
+        [Tunable] public static bool kBookHand = true;            // ON in release (shipped v0.2.11): a book Book.StopUsingBook left in the hand with no carry machine goes through EA's own PutBookInInventoryHandler at the put-down that would throw (BookHand.cs, docs/251)
         [Tunable] public static bool kBookHandDiag = false;       // opt-in: logs a book still in the hand with no carry machine 10 s after StopUsingBook (BookHand.cs, docs/251)
         [Tunable] public static bool kMetricSkillMissing = true; // on by default (2026-11-08): a career skill metric whose skill is not registered gives an empty name and a neutral value instead of EA's NullReferenceException (MetricSkillMissing.cs, docs/532)
         [Tunable] public static bool kInvNotYet = true;         // on by default (2026-11-08): a Sim with no inventory yet (mid-creation) refuses the object instead of EA's NullReferenceException (InvNotYet.cs, docs/531)
