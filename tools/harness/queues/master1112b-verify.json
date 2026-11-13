@@ -430,7 +430,7 @@
     },
     {
       "id": "bp-m1112b-jit",
-      "note": "[est 8 min] CORRECTNESS. MonoJit R1 [MonoJit] CodeKB=4096 + refusal log, C2c game list 115 rows, E1 [Binder] TypeHandleDirect=1, on the jit-region.json c3g switch set. Gate: no crash, 0 jit verify MISMATCH, OK line with code region 4096 KB, refusals-by-reason line, jitMismatch 0, jitFaults 0. Read: jitCodeKB, jitFullN (want 0), jitMethods. 2026-11-13: jitRegionKB dropped from nativeRequire (startup value, after-before delta is 0) and stuckcheckasync dropped from fixesOn (3 AM self check false positive in 5-min BP jobs), as in jit-region.",
+      "note": "[est 8 min] CORRECTNESS. MonoJit R1 [MonoJit] CodeKB=4096 + refusal log, C2c game list 115 rows, E1 [Binder] TypeHandleDirect=1, on the jit-region.json c3g switch set. Gate: no crash, 0 jit verify MISMATCH, OK line with code region 4096 KB, refusals-by-reason line, jitMismatch 0, jitFaults 0. Read: jitCodeKB, jitFullN (want 0), jitMethods. 2026-11-13: jitRegionKB dropped from nativeRequire (startup value, after-before delta is 0) and stuckcheckasync dropped from fixesOn (3 AM self check false positive in 5-min BP jobs), as in jit-region. Then 5 -> 10 min: the 5-min rerun covered only 936 sim min (03:00 at 907), so the overwatchchain 3 AM self check voided it (owchain counters rose 0).",
       "asi": "game-copy/ts3native.asi.master1112b",
       "fixesPackage": "game-copy/ts3fixes.package.master1112b",
       "pinReason": "master1112b pair (builds.json): ts3native 0.36.248 from master 7b4dcb66 + ts3fixes master (mooddrift/moodpending ON, every 11-12 import switch off); test of everything merged 2026-11-12",
@@ -483,12 +483,12 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 5,
+          "minutes": 10,
           "fixesOn": "legreplanskip,bouncerskip,idlememo,errortrapspread",
           "noSamplers": true
         }
       },
-      "timeoutMin": 20,
+      "timeoutMin": 25,
       "nativeRequire": "jitMismatch<=0,jitFaults<=0",
       "stopQueueOnFail": true,
       "noiseCheck": false,
