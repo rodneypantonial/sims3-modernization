@@ -93,7 +93,7 @@ The steps above are the same, with these differences:
 
 - **Take the EA zip:** `ts3native-ea169-<version>.zip`. Its files have the same names as the Steam ones, `ts3native.asi` and `ts3native.ini`, but they are built for the EA game. `ts3fixes.package` is the same file for both editions.
 - **Game folder:** `C:\Program Files\EA Games\The Sims 3\Game\Bin` by default. Windows asks for administrator permission to copy files there; allow it.
-- **ASI loader:** the same `wininet.dll` step as above. DXVK (32-bit `d3d9.dll`) works too; our EA tests used DXVK 3.1.1.
+- **ASI loader:** the same `wininet.dll` step as above. DXVK (32-bit `d3d9.dll`) still works (legacy); our EA tests used DXVK 3.1.1. The recommended renderer is Apex Radiance's RTX Remix bridge.
 - **Start the game from the EA app**, not by double-clicking `TS3.exe`. The EA app starts the game's launcher, and the launcher's Play button writes which packs to load. In Task Manager the game shows up as `Sims3Launcher.exe` or `TS3.exe`.
 - **Only the base game loads?** The game loads only the packs listed in `Documents\Electronic Arts\The Sims 3\LoadOption.ini` (`selectedflags` under `[productoption]`), and only the EA launcher writes that list. If your expansions are missing, close the game and start it once through the EA app: the launcher rewrites the file. This is the game's own behaviour, not caused by our files.
 - **Check it works:** `Game\Bin\ts3native.log` has the line `host build: EA app 1.69.47`.
@@ -148,7 +148,7 @@ If you use NRaas Overwatch and notice a half-second freeze about once per game d
 
 Tiny UI Fix is not supported yet in this release: with it installed, the Mono speed-up (AutShadow) may switch itself off. The game still works; you just don't get that speed-up.
 
-Tested together with DXVK, Sims 3 Settings Setter, NRaas (ErrorTrap, Overwatch), the Smooth Patch and the Sims 3 Performance Patch. If something looks wrong, remove our files first and see if it goes away, then [open an issue](https://github.com/rodneypantonial/sims3-modernization/issues) with what you saw.
+Tested together with Apex Radiance and its RTX Remix bridge (the recommended setup), DXVK (legacy, smoke test only), Sims 3 Settings Setter, NRaas (ErrorTrap, Overwatch), the Smooth Patch and the Sims 3 Performance Patch. If something looks wrong, remove our files first and see if it goes away, then [open an issue](https://github.com/rodneypantonial/sims3-modernization/issues) with what you saw.
 
 ## Help port to the EA app version
 
