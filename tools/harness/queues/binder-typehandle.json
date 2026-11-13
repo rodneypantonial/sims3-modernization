@@ -1,5 +1,5 @@
 {
-  "note": "[repinned 2026-11-13 to master1112b (ts3native 0.36.248, sha256 1017eee08f92); r1e1-1112 was never parked] binder-typehandle (docs/537 §20.3 / §20.6 E1, prepared 2026-11-12, NOT RUN): sampler A/B of [Binder] TypeHandleDirect per world on the r1e1-1112 pair, release ini (releaseDefaults), 10 min arms (profile-run-length), managed + simstack samplers on (no noSamplers), [HitchAttr] on for the ms/s buckets, [MonoJit] off (release). The patch is applied at DllMain only (no runtime switch, so no in-load --ab): one load per arm, cross-run pairs, order off/on, on/off, off/on (BP, IP, SV) against drift. Pass per job: no crash, scriptErrorsMax 0, on arms the OK line 'OK   binder type handle direct' and tdOn 1, off arms no OK line. Read: node tools/compile-candidates.ts --run <w>=probe-out/profile/binder-typehandle-<date>-<w>-td-<arm>-managed.jsonl per arm: RuntimeTypeHandle.get_Value self ms/s (off ~7.4, I-475-2; on: gone, no depth-1 samples), Type.GetTypeFromHandle self ms/s, and the Mono / script bucket of the stutter profiler (pass rule of I-475-2: Mono bucket down >= 4 ms/s on each world). Also compare script errors and hitch p99 per pair. Before running: park native/ts3native/out/ts3native.asi of this branch as game-copy/ts3native.asi.r1e1-1112 (builds.json row). 60 timing minutes: queue.ts adds no smoke job; bp-td-on is the first load with the patch, read its OK line before the rest. Run: node tools/harness/queue.ts tools/harness/queues/binder-typehandle.json",
+  "note": "[repinned 2026-11-13 to master1112b (ts3native 0.36.248, sha256 1017eee08f92); r1e1-1112 was never parked] binder-typehandle (docs/537 §20.3 / §20.6 E1, prepared 2026-11-12, NOT RUN): sampler A/B of [Binder] TypeHandleDirect per world on the r1e1-1112 pair, release ini (releaseDefaults), 10 min arms (profile-run-length), managed + simstack samplers on (no noSamplers), [HitchAttr] on for the ms/s buckets, [MonoJit] off (release). The patch is applied at DllMain only (no runtime switch, so no in-load --ab): one load per arm, cross-run pairs, order off/on, on/off, off/on (BP, IP, SV) against drift. Pass per job: no crash, scriptErrorsMax 0, on arms the OK line 'OK   binder type handle direct' and tdOn 1 in -native.json after (read, not a gate: nativeRequire takes after - before and tdOn is set at startup, so tdOn>=1 always FAILed; dropped 2026-11-13), off arms no OK line. Read: node tools/compile-candidates.ts --run <w>=probe-out/profile/binder-typehandle-<date>-<w>-td-<arm>-managed.jsonl per arm: RuntimeTypeHandle.get_Value self ms/s (off ~7.4, I-475-2; on: gone, no depth-1 samples), Type.GetTypeFromHandle self ms/s, and the Mono / script bucket of the stutter profiler (pass rule of I-475-2: Mono bucket down >= 4 ms/s on each world). Also compare script errors and hitch p99 per pair. Before running: park native/ts3native/out/ts3native.asi of this branch as game-copy/ts3native.asi.r1e1-1112 (builds.json row). 60 timing minutes: queue.ts adds no smoke job; bp-td-on is the first load with the patch, read its OK line before the rest. Run: node tools/harness/queue.ts tools/harness/queues/binder-typehandle.json",
   "jobs": [
     {
       "id": "bp-td-off",
@@ -68,7 +68,6 @@
         "OK   binder type handle direct": 1,
         "^ts3native 0\\.36\\.248 ": 1
       },
-      "nativeRequire": "tdOn>=1",
       "scriptErrorsMax": 0,
       "run": {
         "profile": {
@@ -116,7 +115,6 @@
         "OK   binder type handle direct": 1,
         "^ts3native 0\\.36\\.248 ": 1
       },
-      "nativeRequire": "tdOn>=1",
       "scriptErrorsMax": 0,
       "run": {
         "profile": {
@@ -262,7 +260,6 @@
         "OK   binder type handle direct": 1,
         "^ts3native 0\\.36\\.248 ": 1
       },
-      "nativeRequire": "tdOn>=1",
       "scriptErrorsMax": 0,
       "run": {
         "profile": {
