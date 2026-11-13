@@ -66203,5 +66203,19 @@
         }
       }
     ]
+  },
+  {
+    "id": "ip-bridge-height-load",
+    "bug": "docs/67 §36/§37 (#384, Dalexlol PR #394): an Isla Paradiso bridge answers NaN, +-inf or 2.26e34 from 0xB745A0; the height queries keep it, post pass 16 halves an infinite segment forever and the game freezes (world load or play; footstep lot search on a NaN point)",
+    "fix": "[EaCrashFixes] HeightsInfLoop + BridgeHeightNaN (ini only, no runtime switch: one job per arm). Contributor repro (his harness, docs/data/results/2026-11-13-bridge-height-nan.md): IP seed 777, off = world-load freeze, on = nh2 / sm1 / in1 pass with 8 BridgeHeightNaN hits each",
+    "save": "Baseline-IP",
+    "note": "World load + 5 min seeded play is the trigger; no steps. His install used a community IslaParadiso.world (Phantom99's, adds the bad bridge). A job with no \"ea fix: BridgeHeightNaN\" line and no freeze in the off arm = our world lacks that bridge: N/A (not triggered), judge the on arm by side effects only (no crash, no hang guard, no new stuck Sims).",
+    "steps": [],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 5
+    },
+    "expect": "off: world load or play freezes (hang guard 'world load: nothing moved' or a stall) where the bad bridge exists; on: no freeze, \"ea fix: BridgeHeightNaN\" lines (and maybe \"ea fix: HeightsInfLoop\"), bhnHits > 0"
   }
 ]
