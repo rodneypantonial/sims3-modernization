@@ -18,7 +18,7 @@ export function parseRequire(s: string): { name: string; op: string; value: numb
 // /native fields set only at DllMain/install (or a switch read back once): after - before is always 0, so a delta rule on them
 // always FAILs (tdOn, jitRegionKB, bcFills on 2026-11-13; rwMode is a read-back switch). nativeRequire must write them as @name.
 // *Ready fields already keep their after value in flatDelta.
-export const STARTUP_COUNTERS = ['tdOn', 'jitRegionKB', 'bcFills', 'rwMode'];
+export const STARTUP_COUNTERS = ['tdOn', 'jitRegionKB', 'bcFills', 'rwMode', 'mcSwitch'];
 export function startupDeltaLint(s: string): string[] {
   return parseRequire(s).filter(r => STARTUP_COUNTERS.includes(r.name)).map(r =>
     `nativeRequire "${r.name}${r.op}${r.value}": ${r.name} is set at startup, its after - before is always 0; write @${r.name}${r.op}${r.value}`);
