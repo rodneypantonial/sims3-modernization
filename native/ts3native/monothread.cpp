@@ -211,7 +211,18 @@ static bool ApplyMonoThread(const wchar_t* ini) {
     if (k.mtMode < 0) k.mtMode = 0;
     DWORD* hook = (DWORD*)(uintptr_t)MT_PUSH_HOOK;
     DWORD* slot = (DWORD*)(uintptr_t)MT_SIM_SLOT;
-    if (!Readable(hook, 4) || !Readable(slot, 4) || !Readable(g_mtTable, 256 * 0x14)) { Log("SKIP mono thread: GC globals unreadable"); return false; }
+    if (!Readable(hook, 4) || !Readable(slot, 4) || !Readable(g_mtTable, 256 * 0x14)) {
+#ifdef TS3A_TABLE
+        MEMORY_BASIC_INFORMATION m = {};
+        VirtualQuery(g_mtTable, &m, sizeof(m));
+        Log("SKIP mono thread: GC globals unreadable (hook 0x%08lX %d, slot 0x%08lX %d, table 0x%08lX %d: region 0x%08lX+0x%lX state 0x%lX protect 0x%lX)",
+            (DWORD)(uintptr_t)hook, Readable(hook, 4), (DWORD)(uintptr_t)slot, Readable(slot, 4), (DWORD)(uintptr_t)g_mtTable,
+            Readable(g_mtTable, 256 * 0x14), (DWORD)(uintptr_t)m.BaseAddress, (DWORD)m.RegionSize, m.State, m.Protect);
+#else
+        Log("SKIP mono thread: GC globals unreadable");  // Steam: unchanged (the EA port fold keeps the Steam asi identical)
+#endif
+        return false;
+    }
     const bool viaThunk = *hook == MT_PUSH_THUNK && Matches((void*)(uintptr_t)MT_PUSH_THUNK, kMtThunk, 5) &&
                           Matches((void*)(uintptr_t)MT_PUSH_THUNK2, kMtThunk2, 5);
     if (!(viaThunk || *hook == MT_PUSH_EA) || !Matches((void*)(uintptr_t)MT_PUSH_EA, kMtPushEa, sizeof(kMtPushEa)) ||
@@ -238,6 +249,10 @@ static bool ApplyMonoThread(const wchar_t* ini) {
         (DWORD)(uintptr_t)g_mtOrigPush, MT_SIM_SLOT, (k.mtReady & 2) ? "hooked" : "not hooked", k.mtMode, g_mtWantP3, g_mtWantP4);
     // QuitStop (docs/30 §17): the worker stops and our GC hooks go back at the Mono shutdown entry
     g_mtQuitStop = GetPrivateProfileIntW(L"MonoThread", L"QuitStop", 1, ini) != 0;
+#ifdef TS3A_TABLE
+    if (g_mtQuitStop) Log("SKIP mono thread QuitStop ([MonoThread] QuitStop, Mono shutdown entry): no EA 1.69 address, docs/232 §8");
+    g_mtQuitStop = false;
+#endif
     g_mtQuitWaitMs = (DWORD)Clamp(GetPrivateProfileIntW(L"MonoThread", L"QuitWaitMs", 2000, ini), 100, 10000);
     if (g_mtQuitStop && (g_mtShutT = InstallDetour("Mono shutdown 0xE534D0 (QuitStop)", MT_SHUTDOWN, kMtShutdown, sizeof(kMtShutdown),
                                                    (void*)&MtShutdownHook, &g_mtShutT)) != NULL)
