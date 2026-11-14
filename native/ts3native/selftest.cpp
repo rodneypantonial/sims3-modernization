@@ -14445,6 +14445,7 @@ int main() {
     TestCellMemoProbe();
     TestReplanDedupe();
     TestPlanDeadline();
+    TestUncutCeil();   // docs/264: [RouteAsync] KdUncutCeilMs
     TestGate0Ro();
     TestRouteToObjRO();
     TestPlacementRO();
