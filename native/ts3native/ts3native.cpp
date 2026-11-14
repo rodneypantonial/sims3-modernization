@@ -2965,7 +2965,7 @@ struct Ts3nCounters {
     LONG resV196_197[10];                  // +0x62CC, v196 [MonoJit] MaxMethods (2) + v197 RetTeardown (8) reserved on their branches: zeros here
     // v198 (docs/264, issue #338): [RouteAsync] KdUncutCeilMs, the long hard ceiling of a route job that has no other deadline
     volatile LONG kdUncutMode;             // +0x62F4, switch (native_set / --ab kduncutceil): 1 = on (ini KdUncutCeilMs > 0)
-    LONG kdUncutCeilUs;                    // +0x62F8, KdUncutCeilMs in us (native_set kduncutceilus), 0 = no ceiling
+    LONG kdUncutCeilUs;                    // +0x62F8, KdUncutCeilMs in us, 0 = no ceiling; native_set kduncutceilus writes it raw (no 5 s clamp: test repros)
     LONG kdUncutHit;                       // +0x62FC, jobs cut at that ceiling ("uncut ceiling hit" lines)
     LONG kdUncutMaxUs;                     // +0x6300, the longest job that hit it (us)
 };
@@ -3347,6 +3347,14 @@ static DWORD g_ufCutH;  // docs/202: route handle whose marked plan or job was c
 static __declspec(thread) bool t_ufSess, t_pdHitLast;
 static __declspec(thread) LONG t_ufJob;
 static __declspec(thread) bool t_ucJob;  // docs/264 (issue #338): this job runs under KdUncutCeilMs, the only deadline it has
+// docs/264 §4 (issue #338 logging): why a job had no deadline of its own (UC_*; KdJobBegin sets the KindDeadlines reasons, the worker
+// the rest), and the work a job did after its cut fired (post-cut tail: plans started after t_jobCapAt, their time, host time)
+enum { UC_NONE, UC_BACKOFF, UC_SCLAST, UC_WATCHDOG, UC_KIND0, UC_KDOFF, UC_N };
+static const char* const kUcWhy[UC_N] = {"-", "backoff", "sc-last", "watchdog", "kind-0", "kd-off"};
+static __declspec(thread) LONG t_kdWhy, t_ucWhy;
+static __declspec(thread) LONG t_pcPlans, t_pcCapped, t_pcPlanUs, t_pcHostUs;
+static const AsyncJob* volatile g_runJob;  // the job the worker runs now (the sim thread reads it for its wait lines, log only)
+static volatile LONG g_runWhy;             // that job's UC_* (0 = it has a deadline of its own)
 // docs/202 §3.1.1: this marked job's Proxy waits past its deadline (QPC ticks): the sim thread's time, not overrun a cut can shorten
 static __declspec(thread) LONGLONG t_ufHostLateQ;
 // docs/202 §3.1.1: the last closed session's time past its deadline (us) and the exits that cut it (bit 0 world A*, 1 cell,
@@ -3405,6 +3413,10 @@ static u8 CallPlanBudget0(void* world, void* edx, int* outList, int* starts, int
     u8 r = g_planOrig(world, edx, outList, starts, goals, agent, doPlan, opts, out1, out2, guidLo, guidHi);
     LONG us = UsSince(t0), nodes = t_budget.nodes;
     if (t_jobT0) t_jobPlanUs += us;  // shortcut: a plan nested in this one counts twice; nesting is rare (docs/134 §4)
+    if (t_jobT0 && t_jobCapAt && t0.QuadPart >= t_jobCapAt) {  // docs/264 §4.3: a plan that started after the job's cut
+        t_pcPlans++, t_pcPlanUs += us;
+        if (t_budget.capped) t_pcCapped++;
+    }
     t_jobNodes += nodes, t_jobPlans++;  // routefail logging (plandeadline.cpp RfJobNote); shortcut: no budget (an uncut job) = 0 nodes
     if (t_budget.capped) InterlockedExchangeAdd(&ts3native_counters.budgetCapUs, us);
     if (t_budget.capped && cap) t_fbCapHit = 1;
@@ -3780,6 +3792,7 @@ static void* Proxy(InvokeJob& v) {
     }
     if (t_ufJob) UfHostLate(ufAt);
     if (t_jobT0) t_jobHostUs += UsSince(t0);  // docs/134 §11: the job waits for the sim thread to run its managed call
+    if (t_jobT0 && t_jobCapAt && t0.QuadPart >= t_jobCapAt) t_pcHostUs += UsSince(t0);  // docs/264 §4.3: a host call after the cut
     if (p6) t_p6.doorN++, t_p6.doorUs += UsSince(p6t);
     if (v.tPost) HcWake(v);
     if (rjp) RjpHostEnd((DWORD*)&t0);
@@ -3945,8 +3958,10 @@ static void JobLongNote(const AsyncJob* j, LONG us, bool capped, const JobSplit*
     if (lines++ >= 20) return;
     // arm, scope (kdScope from ts3fixes UfWhy at START: 1 = household or another seen Sim, 3 = seen NPC, 0 = no answer) and
     // wall stamp (GetTickCount, the same clock as the ufplan: lines' "at"; the native log has no time column)
-    char tag[64];
-    _snprintf_s(tag, sizeof(tag), _TRUNCATE, ", arm %s, scope %s, at %lu ms", AbArmTag(), KdScopeTag(j->kdScope), now);
+    char tag[128];
+    char uw[64] = "";  // docs/264 §4.1: a job with no deadline of its own names why, and the ceiling it ran under
+    if (t_ucWhy > 0 && t_ucWhy < UC_N) _snprintf_s(uw, sizeof(uw), _TRUNCATE, ", uncut: %s (%s)", kUcWhy[t_ucWhy], t_ucJob ? "KdUncutCeilMs" : "no ceiling");
+    _snprintf_s(tag, sizeof(tag), _TRUNCATE, "%s, arm %s, scope %s, at %lu ms", uw, AbArmTag(), KdScopeTag(j->kdScope), now);
     if (!s) {
         char sc[48] = "";
         if (!j->fb && !j->af) ScTagText(sc, sizeof(sc), j->sc);
@@ -3957,6 +3972,30 @@ static void JobLongNote(const AsyncJob* j, LONG us, bool capped, const JobSplit*
     Log("route async: long job %ld ms, foreign START, IC kind %d, route %08lX%s, capAt %ld ms tail %ld ms, plan %ld ms host %ld ms "
         "other %ld ms%s", us / 1000, j->kind, j->handle, !capped ? "" : t_ucJob ? ", capped (KdUncutCeilMs)" : j->uf ? ", capped (UnseenFallback)" : t_kdKind ? ", capped (KindDeadlines)" : ", capped (FbJobCapMs)", s->capAtUs < 0 ? -1 : s->capAtUs / 1000,
         s->tailUs < 0 ? -1 : s->tailUs / 1000, s->planUs / 1000, s->hostUs / 1000, (us - s->planUs - s->hostUs) / 1000, tag);
+}
+
+// docs/264 §4.3 (issue #338): a job that ran >= 300 ms past its cut: what it did there. Plans started after the cut (and how
+// many of them were capped at once: their deadline was already past), their time, host calls after the cut, the rest
+// (a search already running when the cut came, the IC's own failure handling). 20 lines a minute.
+static void PostCutTailNote(const AsyncJob* j, LONG us, LONG capAtUs, LONG tailUs) {
+    static DWORD minute, lines;
+    const DWORD now = GetTickCount();
+    if (now - minute >= 60000) minute = now, lines = 0;
+    if (lines++ >= 20) return;
+    Log("route async: post-cut tail %ld ms, route %08lX (%s START, IC kind %d, scope %s), job %ld ms, cut at %ld ms; plans after the cut %ld "
+        "(capped at once %ld) %ld ms, host after the cut %ld ms, other %ld ms", tailUs / 1000, j->handle, j->fb ? "foreign" : j->af ? "A10 foreign" : "own",
+        j->kind, KdScopeTag(j->uf ? 2 : j->kdScope), us / 1000, capAtUs / 1000, t_pcPlans, t_pcCapped, t_pcPlanUs / 1000, t_pcHostUs / 1000,
+        (tailUs - t_pcPlanUs - t_pcHostUs) / 1000);
+}
+// docs/264 §4.2: the job the worker runs now, for the sim thread's wait lines (reads a live slot: log text only)
+static void RunJobText(char* b, size_t n) {
+    const AsyncJob* r = g_runJob;
+    if (!r || g_async.state != A_RUNNING) { _snprintf_s(b, n, _TRUNCATE, "no job running"); return; }
+    char sc[48] = "";
+    if (!r->fb && !r->af) ScTagText(sc, sizeof(sc), r->sc);
+    const LONG w = g_runWhy;
+    _snprintf_s(b, n, _TRUNCATE, "%s START, IC kind %d, scope %s%s, uncut: %s", r->fb ? "foreign" : r->af ? "A10 foreign" : "own", r->kind,
+                KdScopeTag(r->uf ? 2 : r->kdScope), sc, w > 0 && w < UC_N ? kUcWhy[w] : "no");
 }
 
 // docs/134 §11 buckets: <100, <300, <500, <1000, <2000, >=2000 ms
@@ -4052,6 +4091,7 @@ static void ServeAsync() {
             LockAcquireHook(j->lock, NULL, &kInfinite);
             g_async.handle = j->handle;
             g_async.lock = j->lock;
+            g_runWhy = 0, g_runJob = j;  // docs/264 §4.2: the sim's wait lines name this job
             g_asyncSeq = j->seq;  // [MovedWaits]: which job a skip and a wait were behind
             InterlockedExchange(&g_async.state, A_RUNNING);
             inPass = g_g0wIn != 0;  // before the window check (G0wStarted)
@@ -4104,6 +4144,8 @@ static void ServeAsync() {
         }
         // docs/264 (issue #338) [RouteAsync] KdUncutCeilMs: a job left with no deadline at all (backoff level 2, stuck-check or
         // watchdog tag, a 0 ms kind, KindDeadlines off) gets the long hard ceiling, every scope: it ends through the same exits
+        t_ucWhy = t_fbCapUs ? UC_NONE : t_kdWhy ? t_kdWhy : kdUs < 0 ? UC_KDOFF : UC_KIND0;  // docs/264 §4.1
+        g_runWhy = t_ucWhy;
         const LONG ucUs = UcCapUs(t_fbCapUs);
         t_ucJob = ucUs != t_fbCapUs;
         t_fbCapUs = ucUs;
@@ -4111,6 +4153,7 @@ static void ServeAsync() {
         t_jobT0 = t0.QuadPart;  // docs/197 §7: every job, routefail logging reads its split (the clock only, nothing branches on it)
         t_jobCapAt = 0;
         t_jobPlanUs = t_jobHostUs = t_jobNodes = t_jobPlans = 0;
+        t_pcPlans = t_pcCapped = t_pcPlanUs = t_pcHostUs = 0;
         t_ufHostLateQ = 0;
         t_fbCapHit = 0;
         t_fbjdCut[0] = t_fbjdCut[1] = t_fbjdCut[2] = 0;
@@ -4193,7 +4236,9 @@ static void ServeAsync() {
         }
         if (us >= 200000) JobLongNote(j, us, capped, j->fb ? &split : NULL);
         UcJobEnd(j, capped, us);
+        if (split.tailUs >= 300000) PostCutTailNote(j, us, split.capAtUs, split.tailUs);  // docs/264 §4.3
         t_ucJob = false;
+        t_ucWhy = t_kdWhy = 0;
         RfJobNote(j, capped, us, split, rfCapUs, (t_fbjdCut[0] ? 1 : 0) | (t_fbjdCut[1] ? 2 : 0) | (t_fbjdCut[2] ? 4 : 0));
         j->doneTick = GetTickCount();
         InterlockedExchange(&j->state, J_DONE);
@@ -5324,9 +5369,12 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
     const bool hold = lock == g_rgLock;
     if (hold) InterlockedIncrement(&g_rgOffSimOpen);
     bool fb = false, own = false;  // docs/134 §11: a foreign job ran during this wait; docs/178 T4: an own one
+    DWORD lwHandle = 0;  // docs/264 §4.2: the last job seen running during this wait, and its fields
+    char lwJob[160] = "";
     DWORD ownHandle = 0;
     for (DWORD start = GetTickCount(), next = 2000;;) {
         fb = fb || (g_async.state == A_RUNNING && g_jobFb);
+        if (hold && g_async.state == A_RUNNING && g_async.handle != lwHandle) lwHandle = g_async.handle, RunJobText(lwJob, sizeof(lwJob));  // docs/264 §4.2
         if (!own && g_async.state == A_RUNNING && g_jobOwn) own = true, ownHandle = g_async.handle;
         if (!AsyncBusy()) { r = P5bLock(lock, edx, deadline); break; }  // no job left: wait as the game would
         HANDLE h[2] = {g_invReady, g_asyncDone};
@@ -5347,14 +5395,23 @@ static LONG LockAcquireAsync(void* lock, void* edx, const DWORD* deadline, DWORD
             InterlockedIncrement(&ts3native_counters.watchdogs);
             // 0.33.2: who holds it (the lock is a CRITICAL_SECTION at +0) and where the P4 worker / replay consumer are
             const DWORD owner = LockOwnerTid(lock);
+            char rj[160];
+            RunJobText(rj, sizeof(rj));  // docs/264 §4.2: which job, before it ends (a killed game never prints its long-job line)
             Log("route async: lock %p busy for %lu s during the job of route %08lX, still waiting (owner thread %lu: worker %lu, "
-                "replay consumer %lu, last gate acquirer %ld; async state %ld, P4 phase %ld, replay phase 0x%lX)", lock, next / 1000 - 2,
+                "replay consumer %lu, last gate acquirer %ld; async state %ld, P4 phase %ld, replay phase 0x%lX; job: %s)", lock, next / 1000 - 2,
                 g_async.handle, owner,
-                g_workerTid, g_rpTid, ts3native_counters.rgOwnerTid, g_async.state, g_p4Phase, g_rpPhase);
+                g_workerTid, g_rpTid, ts3native_counters.rgOwnerTid, g_async.state, g_p4Phase, g_rpPhase, rj);
         }
     }
     if (hold) RgOffSimDrop();
     const LONG waited = UsSince(t0);
+    if (hold && waited >= 1000000) {  // docs/264 §4.2 (issue #338): the busy line starts at 2 s; every wait >= 1 s gets one line, 20 a minute
+        static DWORD lwMinute, lwLines;
+        const DWORD now = GetTickCount();
+        if (now - lwMinute >= 60000) lwMinute = now, lwLines = 0;
+        if (lwLines++ < 20)
+            Log("route async: sim waited %ld ms on lock %p (route lock), last job seen route %08lX: %s", waited / 1000, lock, lwHandle, lwHandle ? lwJob : "none");
+    }
     InterlockedExchangeAdd(&ts3native_counters.asyncPumpUs, waited);
     WaitNote(key, waited, mwTok);
     HaNote(key, waited, hold ? HA_LOCK : HA_OTHERLOCK);

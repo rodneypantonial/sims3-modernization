@@ -23,7 +23,7 @@ One short load on any world.
 
 This is a test-lowered ceiling plus an uncut job:
 
-1. `native_set kduncutceilus 300000`. This forces 0.3 s and skips the 5 s ini clamp, because `native_set` writes the raw value.
+1. `native_set kduncutceilus 300000`. This sets a 0.3 s ceiling. The 5-300 s clamp applies only to the ini value (`UcIniUs`). `UcCapUs` uses the counter as it is, and `native_set` writes values raw (`native-switches.ts`). Selftest `TestUncutCeil` asserts that `UcCapUs(0)` returns 300000 after that write. `kdUncutMode` must be 1, which the default ini value 30000 gives; the code and this repro agree.
 2. Run any job that lands in an uncut branch. The cheapest is the watchdog idle check (tag `0x400`, docs/264 §1 (a)): it fires on its own for idle NPCs in SV/IP natural play. In `jit-bundle-verify-1113` SV it ran 39 jobs ≥ 200 ms in 10 min.
 3. Queue job: `sv-kd-uncut-ceiling`. SV, 10 min natural, `noiseCheck false`, `ini RouteAsync.KdUncutCeilMs=30000`, one setup step `native_set kduncutceilus 300000`. Set `nativeRequire` to `kdUncutHit>=1,watchdogs<=0` and `logRequire` to `uncut ceiling hit: 1`.
 
@@ -35,6 +35,16 @@ Pass when all of these hold:
 - `kd-arm-cuts.ts --expect-on-zero` stays green.
 
 `kdUncutHit` 0 after 10 min means N/A. Then use the docs/264 §3 forcing repro (`kd-uncut-ceiling`, needs agent target `sealed` and value `kdownplanus`; not built).
+
+### Logging checks (docs/264 §4, in the same build)
+
+Check these in the same SV job:
+
+- **`route async: sim waited N ms on lock … last job seen route …: <who> START, IC kind, scope, tag, uncut: <why>`.** Every sim-thread wait of 1 s or more on `+0x918` gets one line (20 a minute). Before this change, nothing printed below 2 s. Expect ≥ 1 line in the off arm of the docs/264 §3 repro.
+- **The `lock … busy for N s` line now ends in `; job: …`** with the same job fields.
+- **Long-job lines show `, uncut: backoff|sc-last|watchdog|kind-0|kd-off (KdUncutCeilMs|no ceiling)`** for jobs that had no deadline of their own. The watchdog check reads `uncut: watchdog`.
+- **`route async: post-cut tail N ms, route …`** appears for every job that ran ≥ 300 ms past its cut (20 a minute). It splits the tail into plans started after the cut (and how many were capped at once), host calls after the cut, and the rest. This decides docs/264 §1 (d).
+- **Harness:** an agent call that fails twice now prints `sim frozen on the route lock, docs/264: <last wait line>` instead of "agent package without the command?" whenever such a line is in `ts3native.log`. `tools/harness/lock-wait-line.ts --self-check` passes.
 
 ### Static safety review (if neither repro gives a hit)
 
@@ -56,4 +66,6 @@ Use the normal bundle job. Expect `kdUncutHit` 0 in natural play at 30 s. Any hi
 - `native/ts3native/plandeadline.cpp`: `UcIniUs`, `UcCapUs`, `UcJobEnd`, ini read and start line, `KdJobEnd` counters.
 - `native/ts3native/plandeadline-test.h` and `selftest.cpp`: `TestUncutCeil`.
 - `native/ts3native/ts3native.ini`: `KdUncutCeilMs=30000` with the player wording.
+- §4 logging (`ts3native.cpp`): `UC_*` reasons (`t_kdWhy` set in `KdJobBegin`, `t_ucWhy`), `g_runJob` / `g_runWhy` and `RunJobText`, the job fields in the busy line, the ≥ 1 s wait line in `LockAcquireAsync`, `PostCutTailNote` with `t_pc*` counted in `CallPlanBudget0` and `Proxy`.
+- `tools/harness/lock-wait-line.ts` (new, with self-check) and `profile-world.ts` (the FAIL text).
 - `docs/PLAYERS.md`, `docs/registry.md`, `docs/264-…`, `docs/index.md`, `tools/harness/native-switches.ts`, `tools/probe/agent.js`, `PLAN.md`.

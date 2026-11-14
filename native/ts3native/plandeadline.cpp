@@ -217,6 +217,7 @@ static bool KdKnownUnseen(DWORD handle) {
 // cannot reach those waits). Such a job gets this one long ceiling, every scope, household included: a crash guard (CLAUDE.md),
 // not a cut rule. It ends through the existing deadline exits (world A* cost stubs, cell / water stubs), so its IC runs the
 // game's own failure handling and the job releases +0x918 as any cut job does. A job with any other deadline keeps it.
+// The 5-300 s clamp is the ini (player) range only; UcCapUs uses kdUncutCeilUs as it is, so native_set kduncutceilus can test-lower it
 static LONG UcIniUs(int ms) { return ms <= 0 ? 0 : Clamp(ms, 5000, 300000) * 1000; }
 static LONG UcCapUs(LONG capUs) {
     const Ts3nCounters& k = ts3native_counters;
@@ -297,7 +298,7 @@ static KdRow* KdFind(u64 id, bool add) {
 // worker, before the job's IC: its deadline in us (0 = uncut), -1 = KindDeadlines off (the old rules apply)
 static LONG KdJobBegin(const AsyncJob* j) {
     Ts3nCounters& k = ts3native_counters;
-    t_kdKind = 0, t_kdUncut = false, t_kdExemptUs = 0, t_kdJobScope = j->uf ? 2 : j->kdScope;
+    t_kdKind = 0, t_kdWhy = UC_NONE, t_kdUncut = false, t_kdExemptUs = 0, t_kdJobScope = j->uf ? 2 : j->kdScope;
     static LONG noScope;
     static LONG lastExMode = -1;  // the KdExemptSeen switch flipped (native_set / --ab): one line, so a log reads by arm
     if (InterlockedExchange(&lastExMode, k.kdExMode) != k.kdExMode) Log("route async: KdExemptSeen switch now %ld (cuts so far unknown %ld seen %ld unseen %ld, exempt %ld)", k.kdExMode, k.kdCutUnk, k.kdCutSeen, k.kdCutUnseen, k.kdExempt);
@@ -315,10 +316,11 @@ static LONG KdJobBegin(const AsyncJob* j) {
     t_kdKind = kind + 1;
     if (kind != KD_PROBE && j->sc) {  // a stuck-check round without the probe mark: the last one, the only one that resets
         InterlockedIncrement(&k.kdExemptSc);
+        t_kdWhy = j->sc & 0x400 ? UC_WATCHDOG : UC_SCLAST;  // docs/264 §1 (a): the watchdog tag lands here too
         return 0;
     }
     LONG us = k.kdUs[kind];
-    if (!us) return 0;
+    if (!us) return t_kdWhy = UC_KIND0, 0;
     if (KdExempt(j)) {
         InterlockedIncrement(&k.kdExempt);
         t_kdExemptUs = us;
@@ -340,6 +342,7 @@ static LONG KdJobBegin(const AsyncJob* j) {
     if (level >= 2) {
         InterlockedIncrement(&k.kdBackoff[1]);
         t_kdUncut = true;
+        t_kdWhy = UC_BACKOFF;
         return 0;
     }
     if (level == 1) {

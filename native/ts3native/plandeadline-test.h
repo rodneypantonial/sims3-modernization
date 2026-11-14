@@ -255,6 +255,9 @@ static void TestUncutCeil() {
     // only a job with no deadline gets it; any other deadline stays as it was (smaller or larger)
     k.kdUncutMode = 1, k.kdUncutCeilUs = 30000000;
     assert(UcCapUs(0) == 30000000 && UcCapUs(250000) == 250000 && UcCapUs(10000000) == 10000000 && UcCapUs(60000000) == 60000000);
+    k.kdUncutCeilUs = 300000;  // native_set kduncutceilus 300000 (handoff repro): used raw, below the 5 s ini minimum
+    assert(UcCapUs(0) == 300000);
+    k.kdUncutCeilUs = 30000000;
     k.kdUncutMode = 0;  // switch off (native_set kduncutceil 0): uncut as before
     assert(UcCapUs(0) == 0);
     k.kdUncutMode = 1, k.kdUncutCeilUs = 0;  // ini 0

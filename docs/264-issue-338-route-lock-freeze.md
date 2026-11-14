@@ -182,4 +182,12 @@ Each of these needs a plan longer than 30 s, which is above the longest single j
 - that the switch off or ini 0 means no ceiling;
 - that the hit counter and max count only a capped job under the ceiling.
 
-The §3 repro and §4 logging items stay open, and so do B and C.
+**§4 logging, implemented in the same branch** (2026-11-14, not built). All of it is log-only: no new counters and no behaviour change.
+
+- **§4.1 Uncut reason.** Reasons are `UC_BACKOFF`, `UC_SCLAST`, `UC_WATCHDOG`, `UC_KIND0` and `UC_KDOFF`. `KdJobBegin` sets `t_kdWhy`; the worker turns it into `t_ucWhy` when the job has no deadline of its own. Long-job lines end in `, uncut: <why> (KdUncutCeilMs|no ceiling)`.
+- **§4.2 Who froze the sim thread.** The worker publishes the running job (`g_runJob`, `g_runWhy`). The `busy for N s` line appends `; job: <who> START, IC kind, scope, tag, uncut: <why>`.
+- **New line for 1-2 s waits.** Waits under 2 s used to print nothing. Now any wait of 1 s or more in `LockAcquireAsync` on `+0x918` prints `route async: sim waited N ms on lock … last job seen route …: …` (20 a minute). The job fields are snapshotted during the wait, because the job is gone by the time the wait ends.
+- **§4.3 Post-cut tail.** `CallPlanBudget0` counts plans that start after `t_jobCapAt` (`t_pcPlans`, `t_pcCapped` = capped at once, `t_pcPlanUs`). `Proxy` counts host time after the cut (`t_pcHostUs`). A job ≥ 300 ms past its cut prints `route async: post-cut tail …` with that split and the rest (20 a minute).
+- **§4.4 Harness.** `tools/harness/lock-wait-line.ts` (self-check on real match and non-match lines) is used by `profile-world.ts`: the "fixed_work failed twice" FAIL names the last route-lock wait line, if there is one.
+
+The §3 repro (agent target `sealed`, `kdownplanus`) stays open, and so do B and C. The handoff's natural SV job is the first check.
