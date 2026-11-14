@@ -57,4 +57,4 @@ with StoryProgression households move far more often and the stale state is comm
 Active household's first married pair (else two humans teen or older); B's mini home lot set to another lot (a mini is
 created if B has none). Off: `expect apart` after pick and after EA's `SetLot` (the bug). On: apart after pick, `expect same`
 after `SetLot` (the moved-in-later path) and after the world-load repair. Counters `minihomelot_setlot >= 1`,
-`minihomelot_load >= 1`. Result: pending (chain `chain-minihomelot-1114.sh`, after `chain-tinyui8-1114.sh`).
+`minihomelot_load >= 1`. Result: PASS 2026-11-14 12:12 UTC, job `bp-minihomelot-check` (docs/data/results/2026-11-14-queue-minihomelot-1114.md). Stale mini lot: `HasSameHomeLot` false (apart); after the `SetLot` hook both members hold the household lot, so the `MoveInWithSim` check throws the wish away; the world-load repair fixes a stale mini. Counters `minihomelot_setlot >= 1`, `minihomelot_load >= 1`, `minihomelot_apart >= 3`. Verdict: default ON (small fix + correctness + one repro).
