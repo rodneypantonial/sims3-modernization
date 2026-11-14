@@ -1546,7 +1546,8 @@
     "Binder.TypeHandleDirect": 1,
     "MonoFast.CallPath": 2,
     "MintFuse.Sub": 1,
-    "MonoFast.VerifyEvery": 16
+    "MonoFast.VerifyEvery": 16,
+    "AutShadow.Satb": 0
    },
    "run": {
     "profile": {
