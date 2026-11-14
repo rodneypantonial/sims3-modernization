@@ -15,7 +15,7 @@
 //   node tools/turbo-compat.ts --self-check
 // TURBO_COMPAT_DRY=1 with TS3_BIN/TS3_USER on copies: dry run of snapshot/state/restore while a game runs.
 // Windows-only by nature (game Bin, 32-bit Windows PowerShell for the WOW64 thread walk). Turbo files never come from the web
-// here: game-copy/turbo-3.4 (engine rar only, sha256 pinned below). Apex 3.1.1 + its RTX Remix bridge zip from game-copy/apex-3.1.1.
+// here: game-copy/turbo-3.4 (engine rar only, sha256 pinned below). Apex: the latest GitHub release's Manual-install zip (asi + RTX Remix bridge), fetched at snapshot into game-copy/apex-<ver>.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -32,12 +32,12 @@ const GC = join(ROOT, 'game-copy');
 const SRC = {
   turbo: { path: join(GC, 'turbo-3.4', 'Turbo.asi'), sha: '74f971bcaf1cc2c8ad9c9ec4af5f05a280a938bedd6d80cb9867aded5bae4326' },
   ual77: { path: join(GC, 'turbo-3.4', 'wininet.dll'), sha: '29fee0aa46414864ad1f65b2689b470bfb2cf2f09a94e2afd271e68f2e16743b' },
-  apex: { path: join(GC, 'apex-3.1.1', 'ApexRadiance.asi'), sha: 'b00f2092fecfbc68a59dc1ce06a10012bed8c8f14b4f8a1d7863cebce3b1b37a' },
-  bridgeZip: { path: join(GC, 'apex-3.1.1', 'Apex-Radiance-RTX-Remix-bridge.zip'), sha: '4676ad39527d92f2b8672aa461aaf13d340a102d40e621cdaf74fb64307150de' },
 };
-// bridge zip members (docs/259 §7 hash prefixes) -> Bin relative path
-const BRIDGE: Record<string, string> = { 'd3d9.dll': '8a392701', 'bridge.conf': '9acbee6a', 'dxvk.conf': '9b69ce8d', '.trex/NvRemixBridge.exe': '86842bed',
-  '.trex/d3d9vk_x64.dll': 'c126316f', '.trex/bridge.conf': '9acbee6a', 'Apex Radiance RTX Remix bridge.txt': '' };
+// Apex: always the latest GitHub release (Rodney 11-14), its "Manual install" zip, sha256 = the release asset digest
+const APEX_REPO = 'loinyx/Sims3-ApexRadiance';
+// files of the zip's "RTX Remix bridge" folder (= Bin relative paths, docs/259 §7); a file outside this list stops the fetch
+// (restore would not know it)
+const BRIDGE = ['d3d9.dll', 'bridge.conf', 'dxvk.conf', '.trex/NvRemixBridge.exe', '.trex/d3d9vk_x64.dll', '.trex/bridge.conf', 'Apex Radiance RTX Remix bridge.txt'];
 // SlimMain / UdHeaderMain RVAs in ts3native.asi rc1111g = rel0212 (game-copy/ts3native.map.rc1111g, base 0x10000000)
 const OUR_THREADS: Record<number, string> = { 0xAAE30: 'SlimMain (saveslim.cpp:592)', 0xB9230: 'UdHeaderMain (userdiag.cpp:559)' };
 export const ALL_ON = ['# TS3 Turbo Engine Configuration (all on, turbo-apex-1114 arm 5)', 'Turbo = 1000', 'Patch = 1', 'Delay = 0', 'QpsVsync = 0',
@@ -47,7 +47,7 @@ export const ALL_ON = ['# TS3 Turbo Engine Configuration (all on, turbo-apex-111
 type Src = string | null; // file to copy into Bin, null = absent
 export const STATES: Record<string, (unz: string) => Record<string, Src>> = {
   base: () => ({}),
-  apex: unz => ({ 'ApexRadiance.asi': SRC.apex.path, ...Object.fromEntries(Object.keys(BRIDGE).map(k => [k, join(unz, k)])) }),
+  apex: unz => ({ 'ApexRadiance.asi': join(unz, 'ApexRadiance.asi'), ...Object.fromEntries(BRIDGE.filter(k => !unz || existsSync(join(unz, k))).map(k => [k, join(unz, k)])) }),
   'apex-turbo': unz => ({ ...STATES.apex(unz), 'Turbo.asi': SRC.turbo.path }),
   'apex-turbo-ual77': unz => ({ ...STATES['apex-turbo'](unz), 'wininet.dll': SRC.ual77.path }),
   turbo: () => ({ 'Turbo.asi': SRC.turbo.path }),
@@ -76,16 +76,61 @@ function verify(s: { path: string; sha: string }) {
   if (h !== s.sha) throw new Error(`${s.path}: sha256 ${h.slice(0, 12)}, expected ${s.sha.slice(0, 12)}`);
 }
 
+// ------------------------------------------------------------------------------------------------ latest Apex
+export const pickZip = (assets: { name: string; digest?: string; browser_download_url: string }[]) =>
+  assets.find(a => /Manual-install\.zip$/i.test(a.name) && /^sha256:[0-9a-f]{64}$/.test(a.digest ?? ''));
+
+// latest release -> game-copy/apex-<ver>/<zip> (downloaded once, sha256 = the asset digest) -> <dir>/apex-unz with
+// ApexRadiance.asi + the bridge files at their Bin paths. No network: the newest game-copy/apex-*/apex.json zip, with a WARN.
+async function fetchApex(dir: string) {
+  let pin: { tag: string; zip: string; sha: string; from: string } | undefined;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${APEX_REPO}/releases/latest`, { headers: { 'User-Agent': 'turbo-compat', Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(30000) });
+    if (!r.ok) throw new Error(`GitHub API ${r.status}`);
+    const rel = await r.json(), a = pickZip(rel.assets ?? []);
+    if (!a) throw new Error(`release ${rel.tag_name}: no "Manual-install.zip" asset with a sha256 digest`);
+    const gd = join(GC, `apex-${String(rel.tag_name).replace(/^v/, '')}`), zip = join(gd, a.name), want = a.digest!.slice(7);
+    mkdirSync(gd, { recursive: true });
+    if (!existsSync(zip) || sha(zip) !== want) {
+      say(`apex: downloading ${a.name} (${rel.tag_name})`);
+      const d = await fetch(a.browser_download_url, { headers: { 'User-Agent': 'turbo-compat' }, signal: AbortSignal.timeout(300000) });
+      if (!d.ok) throw new Error(`download ${d.status}`);
+      writeFileSync(zip, Buffer.from(await d.arrayBuffer()));
+    }
+    pin = { tag: rel.tag_name, zip, sha: want, from: 'GitHub latest' };
+    writeFileSync(join(gd, 'apex.json'), JSON.stringify(pin, null, 1));
+  } catch (e) {
+    const known = existsSync(GC) ? readdirSync(GC).filter(d => /^apex-\d/.test(d) && existsSync(join(GC, d, 'apex.json'))).map(d => JSON.parse(readFileSync(join(GC, d, 'apex.json'), 'utf8')))
+      .sort((x, y) => y.tag.localeCompare(x.tag, undefined, { numeric: true })) : [];
+    if (!known.length) throw new Error(`apex: latest release not reachable (${(e as Error).message}) and no earlier fetch in game-copy`);
+    pin = { ...known[0], from: `WARN: GitHub not reachable (${(e as Error).message}): newest earlier fetch` };
+  }
+  verify({ path: pin.zip, sha: pin.sha });
+  const tmp = join(dir, 'apex-zip'), unz = join(dir, 'apex-unz');
+  for (const d of [tmp, unz]) { rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true }); }
+  // Windows bsdtar reads zip; Git Bash's GNU tar would take "C:" for a remote host
+  execFileSync(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', pin.zip, '-C', tmp]);
+  const files = walk(tmp), asi = files.find(f => /(^|\/)ApexRadiance\.asi$/i.test(f));
+  const bdir = files.map(f => /^(.*?RTX Remix bridge\/)/i.exec(f)?.[1]).find(Boolean);
+  if (!asi || !bdir) throw new Error(`apex zip ${pin.zip}: no ApexRadiance.asi or "RTX Remix bridge" folder`);
+  copyFileSync(join(tmp, asi), join(unz, 'ApexRadiance.asi'));
+  const bfiles = files.filter(f => f.startsWith(bdir)).map(f => f.slice(bdir.length));
+  const unknown = bfiles.filter(f => !BRIDGE.includes(f)), missing = BRIDGE.filter(f => !bfiles.includes(f) && f !== 'Apex Radiance RTX Remix bridge.txt');
+  if (unknown.length || missing.length) throw new Error(`apex ${pin.tag} bridge folder changed: new ${unknown.join(', ') || '-'}, missing ${missing.join(', ') || '-'} (update BRIDGE)`);
+  for (const f of bfiles) { mkdirSync(dirname(join(unz, f)), { recursive: true }); copyFileSync(join(tmp, bdir + f), join(unz, f)); }
+  rmSync(tmp, { recursive: true, force: true });
+  if (!readFileSync(join(unz, 'bridge.conf'), 'utf8').includes('TS3W.exe')) say('apex: WARN bridge.conf does not name TS3W.exe (Steam needs client.targetProcess = TS3W.exe)');
+  const out = { ...pin, asiSha: sha(join(unz, 'ApexRadiance.asi')), bridge: bfiles };
+  writeFileSync(join(dir, 'apex.json'), JSON.stringify(out, null, 1));
+  say(`apex ${pin.tag} (${pin.from}): zip sha256 ${pin.sha.slice(0, 12)} = release digest, ApexRadiance.asi ${out.asiSha.slice(0, 12)}, bridge ${bfiles.length} files; ts3wrap.exe not installed (optional restart host)`);
+}
+
 // ------------------------------------------------------------------------------------------------ snapshot / state / restore
-function snapshot(dir: string) {
+async function snapshot(dir: string) {
   if (existsSync(join(dir, 'snapshot.json'))) throw new Error(`${dir}/snapshot.json exists: restore first (or remove it after a verified restore)`);
   if (!DRY && gamePids().length) throw new Error('TS3W.exe runs');
   for (const s of Object.values(SRC)) verify(s);
-  const unz = join(dir, 'bridge-unz');
-  rmSync(unz, { recursive: true, force: true }); mkdirSync(unz, { recursive: true });
-  // Windows bsdtar reads zip; Git Bash's GNU tar would take "C:" for a remote host
-  execFileSync(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', SRC.bridgeZip.path, '-C', unz]);
-  for (const [k, pre] of Object.entries(BRIDGE)) if (!existsSync(join(unz, k)) || (pre && !sha(join(unz, k)).startsWith(pre))) throw new Error(`bridge zip member ${k}: missing or sha differs from docs/259 §7 (${pre})`);
+  await fetchApex(dir);
   const bak = join(dir, 'bin-bak');
   mkdirSync(bak, { recursive: true });
   const present: string[] = [];
@@ -102,7 +147,7 @@ const loadSnap = (dir: string) => JSON.parse(readFileSync(join(dir, 'snapshot.js
 function setState(dir: string, name: string) {
   if (!STATES[name]) throw new Error(`unknown state ${name} (${Object.keys(STATES).join(', ')})`);
   if (!DRY && gamePids().length) throw new Error('TS3W.exe runs');
-  const snap = loadSnap(dir), want = STATES[name](join(dir, 'bridge-unz'));
+  const snap = loadSnap(dir), want = STATES[name](join(dir, 'apex-unz'));
   for (const f of MANAGED) { // back to the snapshot first
     const p = join(BIN, f);
     if (snap.present.includes(f)) { if (!existsSync(p) || sha(p) !== snap.files[f]) copyFileSync(join(dir, 'bin-bak', f), p); }
@@ -268,6 +313,10 @@ function selfCheck() {
   assert.deepEqual(Object.keys(STATES.turbo('u')), ['Turbo.asi']);
   assert.equal(STATES['apex-turbo-ual77']('u')['wininet.dll'], SRC.ual77.path);
   assert.ok(!('wininet.dll' in STATES['apex-turbo']('u')), 'arm 2 keeps our loader');
+  const dg = `sha256:${'a'.repeat(64)}`, url = 'https://x/y';
+  assert.equal(pickZip([{ name: 'ApexRadianceSetup.exe', digest: dg, browser_download_url: url }, { name: 'Apex-Radiance-3.2.1-Manual-install.zip', digest: dg, browser_download_url: url }])?.name, 'Apex-Radiance-3.2.1-Manual-install.zip');
+  assert.equal(pickZip([{ name: 'Apex-Radiance-3.2.1-Manual-install.zip', browser_download_url: url }]), undefined, 'no digest = no pin');
+  assert.equal(pickZip([{ name: 'ApexRadiance.asi', digest: dg, browser_download_url: url }]), undefined);
   for (const f of ['rtx-remix/logs/bridge32.log', '.trex/x.dll', 'NvRemixBridge_d3d9.log', 'Turbo.txt', 'ts3native.log', 'imgui.ini', 'ApexRadiance_Crash.dmp']) assert.ok(EXTRA_OK.test(f), f);
   for (const f of ['TS3W.exe', 'Default.ini', 'Sims3Performance.ini', 'Gameplay/x.package', 'sub/ts3native.log']) assert.ok(!EXTRA_OK.test(f), f);
   assert.ok(IGNORE_DIFF.test('ts3native.log') && !IGNORE_DIFF.test('wininet.dll') && !IGNORE_DIFF.test('rtx-remix/logs/bridge32.log'));
@@ -287,7 +336,7 @@ function selfCheck() {
 const { values: v, positionals: [cmd, dir, arg] } = parseArgs({ allowPositionals: true, options: {
   'all-on': { type: 'boolean' }, f7: { type: 'boolean' }, 'max-min': { type: 'string' }, 'self-check': { type: 'boolean' } } });
 if (v['self-check']) selfCheck();
-else if (cmd === 'snapshot' && dir) snapshot(resolve(dir));
+else if (cmd === 'snapshot' && dir) await snapshot(resolve(dir));
 else if (cmd === 'state' && dir && arg) setState(resolve(dir), arg);
 else if (cmd === 'monitor' && dir && arg) monitor(resolve(dir), arg, { allOn: !!v['all-on'], f7: !!v.f7, maxMin: Number(v['max-min'] ?? 40) });
 else if (cmd === 'collect' && dir && arg) collect(resolve(dir), arg);

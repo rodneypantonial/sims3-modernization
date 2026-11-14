@@ -1,10 +1,10 @@
 {
-  "note": "turbo-apex-1114 (docs/263 §4, live arms): Turbo Simulation Engine V3.4 (Turbo.asi 74f971bc, engine rar only; game-copy/turbo-3.4) next to Apex Radiance 3.1.1 + RTX Remix bridge (game-copy/apex-3.1.1, docs/259 §7 install) + our v0.2.12 pair, IP world, ~10 min autopilot each. Retail Steam install: Turbo fails its install check, so its optional features are forced off and Turbo.txt is rewritten at each start; always on: HIGH class, timeBeginPeriod(1), working set limits 256 MB/1 GB, dummy d3d9 device + Reset/Present hooks, WndProc subclass, borderless window, Discord pipe (docs/263 §1.2-1.3). Arm 5 writes an all-on Turbo.txt after Turbo rewrote it (the 2 s reload applies it in retail mode, docs/263 §1.1). Bin is NOT changed by queue.ts: run only through probe-out/queue/chain-turbo-apex-1114.sh, which sets each Bin state with tools/turbo-compat.ts (snapshot, state, monitor, collect, restore; restore = hash compare of the whole Bin with the snapshot, Apex Documents folder back). Correctness only, not timing (Turbo present = timing-invalid). node tools/harness/queue.ts tools/harness/queues/turbo-apex-1114.json --only <id> --no-smoke",
+  "note": "turbo-apex-1114 (docs/263 §4, live arms): Turbo Simulation Engine V3.4 (Turbo.asi 74f971bc, engine rar only; game-copy/turbo-3.4) next to the latest Apex Radiance release + its RTX Remix bridge (resolved at chain start by tools/turbo-compat.ts snapshot: GitHub releases/latest Manual-install zip, sha256 = release digest, into game-copy/apex-<ver>; docs/259 §7 install; 3.2.1 on 11-14) + our v0.2.12 pair, IP world, ~10 min autopilot each. Retail Steam install: Turbo fails its install check, so its optional features are forced off and Turbo.txt is rewritten at each start; always on: HIGH class, timeBeginPeriod(1), working set limits 256 MB/1 GB, dummy d3d9 device + Reset/Present hooks, WndProc subclass, borderless window, Discord pipe (docs/263 §1.2-1.3). Arm 5 writes an all-on Turbo.txt after Turbo rewrote it (the 2 s reload applies it in retail mode, docs/263 §1.1). Bin is NOT changed by queue.ts: run only through probe-out/queue/chain-turbo-apex-1114.sh, which sets each Bin state with tools/turbo-compat.ts (snapshot, state, monitor, collect, restore; restore = hash compare of the whole Bin with the snapshot, Apex Documents folder back). Correctness only, not timing (Turbo present = timing-invalid). node tools/harness/queue.ts tools/harness/queues/turbo-apex-1114.json --only <id> --no-smoke",
   "stopQueueOnFail": false,
   "jobs": [
     {
       "id": "ip-turbo-a1-apex",
-      "note": "[est 15 min] Bin state apex (tools/turbo-compat.ts state, set by chain-turbo-apex-1114.sh before this job). Arm 1 baseline: Apex 3.1.1 + bridge + ours, no Turbo. Pass: no crash, ScriptErrors 0, no SKIP line, required lines present. The chain's monitor (probe-out/turbo-apex-1114/<arm>/monitor.txt) samples thread base priorities + working set; collect writes summary.txt (Apex log, bridge32/bridge64 logs, Turbo.txt). Correctness only, not timing.",
+      "note": "[est 15 min] Bin state apex (tools/turbo-compat.ts state, set by chain-turbo-apex-1114.sh before this job). Arm 1 baseline: latest Apex + bridge + ours, no Turbo. Pass: no crash, ScriptErrors 0, no SKIP line, required lines present. The chain's monitor (probe-out/turbo-apex-1114/<arm>/monitor.txt) samples thread base priorities + working set; collect writes summary.txt (Apex log, bridge32/bridge64 logs, Turbo.txt). Correctness only, not timing.",
       "asi": "game-copy/ts3native.asi.rc1111g",
       "iniBase": "game-copy/ts3native.ini.rc1111g",
       "fixesPackage": "game-copy/ts3fixes.package.rc1111e",
@@ -21,7 +21,7 @@
         "^ts3native 0\\.36\\.247 ": 1,
         "^diag: world load #\\d+, uptime": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
-        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v3\\.1\\.1\\.0": 1,
+        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v\\d+\\.\\d+": 1,
         "^diag: Bin add-ons: .*\\bwininet\\.dll \\d+ KB v9\\.7\\.4\\.0": 1
       },
       "logForbid": {
@@ -53,7 +53,7 @@
             "compat: Apex Radiance not found at start"
           ]
         },
-        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v3\\.1\\.1\\.0": {
+        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v\\d+\\.\\d+": {
           "match": [
             "diag: loaded modules outside Windows (Bin = game folder): d3d9.dll, WININET.dll v9.7.4.0, ApexRadiance.asi v3.1.1.0, MonoPatcher.asi, Sims3Performance.asi, Sims3SettingsSetter.asi, Turbo.asi, ts3native.asi, frida-agent.dll (outside Bin)"
           ],
@@ -116,7 +116,7 @@
         "^ts3native 0\\.36\\.247 ": 1,
         "^diag: world load #\\d+, uptime": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
-        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v3\\.1\\.1\\.0": 1,
+        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v\\d+\\.\\d+": 1,
         "^diag: Bin add-ons: .*\\bTurbo\\.asi \\d+ KB": 1,
         "^diag: loaded modules outside Windows .*\\bTurbo\\.asi\\b": 1,
         "^diag: Bin add-ons: .*\\bwininet\\.dll \\d+ KB v9\\.7\\.4\\.0": 1
@@ -149,7 +149,7 @@
             "compat: Apex Radiance not found at start"
           ]
         },
-        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v3\\.1\\.1\\.0": {
+        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v\\d+\\.\\d+": {
           "match": [
             "diag: loaded modules outside Windows (Bin = game folder): d3d9.dll, WININET.dll v9.7.4.0, ApexRadiance.asi v3.1.1.0, MonoPatcher.asi, Sims3Performance.asi, Sims3SettingsSetter.asi, Turbo.asi, ts3native.asi, frida-agent.dll (outside Bin)"
           ],
@@ -220,7 +220,7 @@
         "^ts3native 0\\.36\\.247 ": 1,
         "^diag: world load #\\d+, uptime": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
-        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v3\\.1\\.1\\.0": 1,
+        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v\\d+\\.\\d+": 1,
         "^diag: Bin add-ons: .*\\bTurbo\\.asi \\d+ KB": 1,
         "^diag: loaded modules outside Windows .*\\bTurbo\\.asi\\b": 1,
         "^diag: Bin add-ons: .*\\bwininet\\.dll \\d+ KB v9\\.7\\.4\\.0": 1
@@ -253,7 +253,7 @@
             "compat: Apex Radiance not found at start"
           ]
         },
-        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v3\\.1\\.1\\.0": {
+        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v\\d+\\.\\d+": {
           "match": [
             "diag: loaded modules outside Windows (Bin = game folder): d3d9.dll, WININET.dll v9.7.4.0, ApexRadiance.asi v3.1.1.0, MonoPatcher.asi, Sims3Performance.asi, Sims3SettingsSetter.asi, Turbo.asi, ts3native.asi, frida-agent.dll (outside Bin)"
           ],
@@ -324,7 +324,7 @@
         "^ts3native 0\\.36\\.247 ": 1,
         "^diag: world load #\\d+, uptime": 1,
         "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": 1,
-        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v3\\.1\\.1\\.0": 1,
+        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v\\d+\\.\\d+": 1,
         "^diag: Bin add-ons: .*\\bTurbo\\.asi \\d+ KB": 1,
         "^diag: loaded modules outside Windows .*\\bTurbo\\.asi\\b": 1,
         "^diag: Bin add-ons: .*\\bwininet\\.dll \\d+ KB v7\\.7\\.0": 1
@@ -357,7 +357,7 @@
             "compat: Apex Radiance not found at start"
           ]
         },
-        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v3\\.1\\.1\\.0": {
+        "^diag: loaded modules outside Windows .*\\bApexRadiance\\.asi v\\d+\\.\\d+": {
           "match": [
             "diag: loaded modules outside Windows (Bin = game folder): d3d9.dll, WININET.dll v9.7.4.0, ApexRadiance.asi v3.1.1.0, MonoPatcher.asi, Sims3Performance.asi, Sims3SettingsSetter.asi, Turbo.asi, ts3native.asi, frida-agent.dll (outside Bin)"
           ],
