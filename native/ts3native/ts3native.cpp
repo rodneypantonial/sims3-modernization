@@ -3349,8 +3349,8 @@ static __declspec(thread) LONG t_ufJob;
 static __declspec(thread) bool t_ucJob;  // docs/264 (issue #338): this job runs under KdUncutCeilMs, the only deadline it has
 // docs/264 §4 (issue #338 logging): why a job had no deadline of its own (UC_*; KdJobBegin sets the KindDeadlines reasons, the worker
 // the rest), and the work a job did after its cut fired (post-cut tail: plans started after t_jobCapAt, their time, host time)
-enum { UC_NONE, UC_BACKOFF, UC_SCLAST, UC_WATCHDOG, UC_KIND0, UC_KDOFF, UC_N };
-static const char* const kUcWhy[UC_N] = {"-", "backoff", "sc-last", "watchdog", "kind-0", "kd-off"};
+enum { UCW_NONE, UCW_BACKOFF, UCW_SCLAST, UCW_WATCHDOG, UCW_KIND0, UCW_KDOFF, UCW_N };
+static const char* const kUcWhy[UCW_N] = {"-", "backoff", "sc-last", "watchdog", "kind-0", "kd-off"};
 static __declspec(thread) LONG t_kdWhy, t_ucWhy;
 static __declspec(thread) LONG t_pcPlans, t_pcCapped, t_pcPlanUs, t_pcHostUs;
 static const AsyncJob* volatile g_runJob;  // the job the worker runs now (the sim thread reads it for its wait lines, log only)
@@ -3960,7 +3960,7 @@ static void JobLongNote(const AsyncJob* j, LONG us, bool capped, const JobSplit*
     // wall stamp (GetTickCount, the same clock as the ufplan: lines' "at"; the native log has no time column)
     char tag[128];
     char uw[64] = "";  // docs/264 §4.1: a job with no deadline of its own names why, and the ceiling it ran under
-    if (t_ucWhy > 0 && t_ucWhy < UC_N) _snprintf_s(uw, sizeof(uw), _TRUNCATE, ", uncut: %s (%s)", kUcWhy[t_ucWhy], t_ucJob ? "KdUncutCeilMs" : "no ceiling");
+    if (t_ucWhy > 0 && t_ucWhy < UCW_N) _snprintf_s(uw, sizeof(uw), _TRUNCATE, ", uncut: %s (%s)", kUcWhy[t_ucWhy], t_ucJob ? "KdUncutCeilMs" : "no ceiling");
     _snprintf_s(tag, sizeof(tag), _TRUNCATE, "%s, arm %s, scope %s, at %lu ms", uw, AbArmTag(), KdScopeTag(j->kdScope), now);
     if (!s) {
         char sc[48] = "";
@@ -3995,7 +3995,7 @@ static void RunJobText(char* b, size_t n) {
     if (!r->fb && !r->af) ScTagText(sc, sizeof(sc), r->sc);
     const LONG w = g_runWhy;
     _snprintf_s(b, n, _TRUNCATE, "%s START, IC kind %d, scope %s%s, uncut: %s", r->fb ? "foreign" : r->af ? "A10 foreign" : "own", r->kind,
-                KdScopeTag(r->uf ? 2 : r->kdScope), sc, w > 0 && w < UC_N ? kUcWhy[w] : "no");
+                KdScopeTag(r->uf ? 2 : r->kdScope), sc, w > 0 && w < UCW_N ? kUcWhy[w] : "no");
 }
 
 // docs/134 §11 buckets: <100, <300, <500, <1000, <2000, >=2000 ms
@@ -4144,7 +4144,7 @@ static void ServeAsync() {
         }
         // docs/264 (issue #338) [RouteAsync] KdUncutCeilMs: a job left with no deadline at all (backoff level 2, stuck-check or
         // watchdog tag, a 0 ms kind, KindDeadlines off) gets the long hard ceiling, every scope: it ends through the same exits
-        t_ucWhy = t_fbCapUs ? UC_NONE : t_kdWhy ? t_kdWhy : kdUs < 0 ? UC_KDOFF : UC_KIND0;  // docs/264 §4.1
+        t_ucWhy = t_fbCapUs ? UCW_NONE : t_kdWhy ? t_kdWhy : kdUs < 0 ? UCW_KDOFF : UCW_KIND0;  // docs/264 §4.1
         g_runWhy = t_ucWhy;
         const LONG ucUs = UcCapUs(t_fbCapUs);
         t_ucJob = ucUs != t_fbCapUs;
@@ -5603,12 +5603,12 @@ static_assert(offsetof(Ts3nCounters, aoReady) == 0x56D0 && offsetof(Ts3nCounters
 static_assert(offsetof(Ts3nCounters, rmReady) == 0x5830 && offsetof(Ts3nCounters, rmK) == 0x5840 && offsetof(Ts3nCounters, rmTailN) == 0x5890 &&
               offsetof(Ts3nCounters, rmZoneN) == 0x58C0 && offsetof(Ts3nCounters, rmDeltaN) == 0x5900 &&
               offsetof(Ts3nCounters, rmSlFallback) == 0x5928 && offsetof(Ts3nCounters, rmSpare) == 0x5944 &&
-              sizeof(Ts3nCounters) == 6323 * 4, "v151 layout (docs/registry.md)");
+              sizeof(Ts3nCounters) == 6337 * 4, "v151 layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, utbRowCalc) == 0x5950 && offsetof(Ts3nCounters, utbForced) == 0x5960, "v152 layout (docs/registry.md)");
-static_assert(offsetof(Ts3nCounters, rmSlIns) == 0x5964 && offsetof(Ts3nCounters, rmSlCandFull) == 0x5980 && sizeof(Ts3nCounters) == 6323 * 4,
+static_assert(offsetof(Ts3nCounters, rmSlIns) == 0x5964 && offsetof(Ts3nCounters, rmSlCandFull) == 0x5980 && sizeof(Ts3nCounters) == 6337 * 4,
               "v153 layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, gwMode) == 0x5AE8 && offsetof(Ts3nCounters, gwXmlMaxKB) == 0x5B0C && offsetof(Ts3nCounters, gcCapKB) == 0x5B10 &&
-                  offsetof(Ts3nCounters, gcExpandStreakMax) == 0x5B20 && offsetof(Ts3nCounters, gcSwitchSec) == 0x5B2C && sizeof(Ts3nCounters) == 6323 * 4,
+                  offsetof(Ts3nCounters, gcExpandStreakMax) == 0x5B20 && offsetof(Ts3nCounters, gcSwitchSec) == 0x5B2C && sizeof(Ts3nCounters) == 6337 * 4,
               "v161 + v162 + v163 layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, fsReady) == 0x5B30 && offsetof(Ts3nCounters, fsMode) == 0x5B34 && offsetof(Ts3nCounters, fsNearDiff) == 0x5B74,
               "v901 [FootstepRO] layout");

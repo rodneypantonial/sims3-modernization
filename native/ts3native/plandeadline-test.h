@@ -276,8 +276,7 @@ static void TestUncutCeil() {
     assert(k.kdUncutHit == 1 && k.kdUncutMaxUs == 30012000);
     k.kdUncutMode = mode0, k.kdUncutCeilUs = ceil0, k.kdUncutHit = hit0, k.kdUncutMaxUs = max0;
     printf("KdUncutCeilMs (docs/264): counters v198; ini range 0 / 5-300 s, ceiling only for a job with no deadline, switch and 0 off, "
-           "hit counter + max only for a capped ceiling job ok
-");
+           "hit counter + max only for a capped ceiling job ok\n");
 }
 static void TestPlanDeadline() {
     static_assert(offsetof(Ts3nCounters, fbjdMode) == 0x440C && offsetof(Ts3nCounters, fbjdCapped) == 0x441C &&
@@ -288,7 +287,7 @@ static void TestPlanDeadline() {
     static_assert(offsetof(Ts3nCounters, pdMode) == 0x4244 && offsetof(Ts3nCounters, pdSessions) == 0x4254 &&
                       offsetof(Ts3nCounters, pdLines) == 0x427C && offsetof(Ts3nCounters, fmMode) == 0x4280 &&
                       offsetof(Ts3nCounters, fmInval) == 0x4298 && offsetof(Ts3nCounters, fmServedUs) == 0x42C4 &&
-                      sizeof(Ts3nCounters) == 6323 * 4,
+                      sizeof(Ts3nCounters) == 6337 * 4,
                   "counters v99 layout after v98 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     assert(k.version == 912);
@@ -413,7 +412,7 @@ static void TestPlanDeadline() {
     //     exempt even as NoStart, once; nested in an open session it cannot be: a cut there counts pdCutSc
     {
         static_assert(offsetof(Ts3nCounters, pdExemptSc) == 0x52C0 && offsetof(Ts3nCounters, pdCutSc) == 0x52C4 &&
-                          offsetof(Ts3nCounters, pdSpare) == 0x52C8 && sizeof(Ts3nCounters) == 6323 * 4,
+                          offsetof(Ts3nCounters, pdSpare) == 0x52C8 && sizeof(Ts3nCounters) == 6337 * 4,
                       "counters v135 layout after v134 (docs/registry.md)");
         g_icPlanOrig = [](u8* o, DWORD) -> u8* {
             assert(t_pdNoCut && !PdPlanBegin() && !t_pd.open && !g_pdTid);

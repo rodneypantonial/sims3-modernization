@@ -69,3 +69,10 @@ Use the normal bundle job. Expect `kdUncutHit` 0 in natural play at 30 s. Any hi
 - §4 logging (`ts3native.cpp`): `UC_*` reasons (`t_kdWhy` set in `KdJobBegin`, `t_ucWhy`), `g_runJob` / `g_runWhy` and `RunJobText`, the job fields in the busy line, the ≥ 1 s wait line in `LockAcquireAsync`, `PostCutTailNote` with `t_pc*` counted in `CallPlanBudget0` and `Proxy`.
 - `tools/harness/lock-wait-line.ts` (new, with self-check) and `profile-world.ts` (the FAIL text).
 - `docs/PLAYERS.md`, `docs/registry.md`, `docs/264-…`, `docs/index.md`, `tools/harness/native-switches.ts`, `tools/probe/agent.js`, `PLAN.md`.
+
+## Status 2026-11-14 (build window)
+
+- Built: `native\ts3native\build.cmd` green, `selftest ok` incl. `TestUncutCeil` (KdUncutCeilMs line) and TestPlanDeadline. `native-switches.ts --self-check` ok (118 offsets), `lock-wait-line.ts --self-check` ok, `selftest-all` 226 PASS / 0 FAIL.
+- Build fixes needed (mechanical): the counters block grew to 6337 int32 (0x6304 bytes), so the `sizeof(Ts3nCounters)` asserts (6323 * 4 / 0x62CC) in ts3native.cpp, selftest.cpp and 49 `*-test.h` were moved to 6337 * 4 / 0x6304; the `UC_*` job-reason enum clashed with unseencost.cpp (`UC_N`) and is now `UCW_*`; a `\n` in the TestUncutCeil printf was a raw newline.
+- Parked: `game-copy/ts3native.asi.uncutceil-1114` (sha256 ad3e8ad4273fd8e874b3514073efd862f8056577dfbf3a179e59d3616fd911c3, 0.36.253 in the build; merge agent bumps), `game-copy/ts3native.ini.uncutceil-1114`; builds.json entry added.
+- Queue ready, not started: `tools/harness/queues/kd-uncut-ceiling-1114.json` (`sv-kduncut-smoke` 5 min, `sv-kd-uncut-ceiling` 10 min with repro `sv-kd-uncut-ceiling` in repros.json: native_set kduncutceil 1 + kduncutceilus 300000). fixesPackage pinned to rc1111e; swap if a newer release package is current.
