@@ -38,3 +38,9 @@ New counters (agent names): `autoff_env_pick_overdue` (985), `autoff_env_asked_e
 | `autoff_env_applied` | 0 | > 0 only when an unseen non-household Sim is high LOD at its update; may stay low |
 
 Risk [inferred]: unseen Sims are mostly low LOD and then get no env update at all, so `autoff_env_applied` may stay near 0 even with good pickup. That is why only the 10-min env jobs gate `applied`; if they fail on `applied` alone while `dry` and the scope counters are high, the finding is "env apply under autoffunseen has little to apply", not a pickup bug.
+
+## Status 2026-11-14 (build window)
+
+- Built from this worktree: `build-fixes.ts` + `build-agent.ts` ok; `selftest-all` 228 PASS / 0 FAIL; `hook-sites.ts --check` rc 0.
+- Parked: `game-copy/ts3fixes.package.offpickup1114` (sha256 efe9b53ec0e80437aa219561eb040f10d0942cab61516e601f6310a8247f3d61, builds.json entry, commit 8e87fd56), `game-copy/ts3agent.package.offpickup1114` (sha256 b0a5bbf694afb3fc35511749cb047eb9f6176b0fe9b5bdcd2b88c29202ca8238; not in builds.json, install first as the agent package: cycle.ts --restart installs build/ts3agent.package).
+- Repinned `offload-unseen-apply-1113.json` and `offload-unseen-apply-ab-1113.json` to ts3fixes.package.offpickup1114 + the agent package (asi/ini pins stay imp1113). Not run.
