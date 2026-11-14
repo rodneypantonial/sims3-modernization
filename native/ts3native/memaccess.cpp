@@ -2,17 +2,21 @@
 // access counters for the movable resource caches and the transient read buffers, so docs/190 §6 can pick an offload by
 // hot set instead of size alone. Included by ts3native.cpp right after memdiag.cpp (uses its manager slot g_mdRcMgrSlot,
 // sample numbers and tags). Two hooks, both chained (another module's earlier patch stays in front of ours):
-//   - ResourceCache Find 0x7324E0 through the cache vtable 0xFFDD94 slot 6 (the function has no direct callers): finds and
-//     hits per cache object (the priority-0 ResourceCache = "rc", the AnimationCache = "anim"), plus a 1 KB HyperLogLog of
-//     the 16-byte resource keys asked (distinct keys in the window, ~3% error).
+//   - ResourceCache Find 0x7324E0 through the cache vtable 0xFFDD94 slot 6 (the function has no direct callers): per cache
+//     object (the priority-0 ResourceCache = "rc", the AnimationCache = "anim") the gets (Find with an out pointer: the
+//     manager's get 0x7366B0 -> 0x736716 and the async loader 0x729E7E, each asking the one cache the manager picks for the
+//     key) with hits and a 1 KB HyperLogLog of their 16-byte keys (distinct keys in the window, ~3% error), and apart from
+//     them the owner scans (Find with out = NULL: 0x4B0070 asks every cache in the array in turn, call 0x4B009C, until one
+//     has the key) [verified disassembly 2026-11-15]. Run memdiag2-access-1115 counted both together: every scanned key
+//     reached anim and then rc, so the two caches showed the same key count and anim a 0.3% hit rate at load.
 //   - DBPF ReadDecompress 0x4A8380 (thiscall: compression, offset, fileSize, memSize, out buffer; ret 0x14, returns al
 //     [verified disassembly of 0x4A8380 and its two call sites 0x4A96BA / 0x4A97B1, 2026-11-15]): reads, decoded MB
 //     (memSize), raw MB (fileSize), the largest single read (fileSize + memSize: both buffers exist during the call), the
 //     peak bytes in flight over all threads, reads >= 4 MB, time inside, share on the exe's main thread, failed reads.
 // One "diag: memaccess" line after each diag: mem line of a world load, of the play timer (every 5 min with [MemDiag]),
 // of a mem_mark and at exit (not at saves or self-test samples); deltas over the window since the previous line:
-//   diag: memaccess #7 periodic win=300 rc get=48211 hit=97.1 miss=1398 keys=2911 anim get=812 hit=88.0 miss=97 keys=140
-//     rd n=1402 MB=212.4 rawMB=80.1 maxMB=5.3 flyMaxMB=11.0 big=3 ms=1840 main=41.2 fail=0 ourMs=0.6 t=1234
+//   diag: memaccess #7 periodic win=300 rc get=48211 hit=97.1 miss=1398 keys=2911 scan=9120 scanHit=40.2 anim get=812
+//     hit=88.0 miss=97 keys=140 scan=15302 scanHit=0.3 rd n=1402 MB=212.4 rawMB=80.1 maxMB=5.3 flyMaxMB=11.0 big=3 ms=1840 main=41.2 fail=0 ourMs=0.6 t=1234
 // Not built (docs/190 phase 2 rows left out, see docs/190 §5.2): CAS part cache GetCachedPart 0x5A44A0 and the script-side
 // string lookup (docs/209 #95 measured both caches at <= ~10 MB with S3PP: no offload case), AsyncLoader (instance RE §7 Q5).
 // Privacy: counts and sizes only; key hashes stay inside the sketch.
@@ -48,7 +52,7 @@ typedef bool(__fastcall* MaFindFn)(void* self, void* edx, const void* key, void*
 static MaFindFn g_maFind;  // the slot's value before ours (0x7324E0, or another module's hook)
 static DWORD g_maRcVt = 0x00FFDD94;  // selftest: its own
 static const int MA_CACHES = 4;      // cache objects told apart (ResourceCache, AnimationCache, spare); more go to "other"
-static volatile LONG g_maSelf[MA_CACHES], g_maGet[MA_CACHES + 1], g_maHit[MA_CACHES + 1];
+static volatile LONG g_maSelf[MA_CACHES], g_maGet[MA_CACHES + 1], g_maHit[MA_CACHES + 1], g_maScan[MA_CACHES + 1], g_maScanHit[MA_CACHES + 1];
 static MaHll g_maKeys[MA_CACHES + 1];
 static int MaSlot(const void* self) {
     for (int i = 0; i < MA_CACHES; i++) {
@@ -58,8 +62,13 @@ static int MaSlot(const void* self) {
     }
     return MA_CACHES;
 }
-static void MaFindCount(const void* self, const void* key, bool hit) {
+static void MaFindCount(const void* self, const void* key, bool hit, bool scan) {
     const int i = MaSlot(self);
+    if (scan) {  // an owner scan (out = NULL) asks every cache: counted apart, not in the key sketch
+        InterlockedIncrement(&g_maScan[i]);
+        if (hit) InterlockedIncrement(&g_maScanHit[i]);
+        return;
+    }
     InterlockedIncrement(&g_maGet[i]);
     if (hit) InterlockedIncrement(&g_maHit[i]);
     if (key) {  // ResourceKey: instance 8, type 4, group 4 (the original has already read it)
@@ -69,7 +78,7 @@ static void MaFindCount(const void* self, const void* key, bool hit) {
 }
 static bool __fastcall MaFind(void* self, void* edx, const void* key, void** out) {
     const bool r = g_maFind(self, edx, key, out);
-    MaFindCount(self, key, r);
+    MaFindCount(self, key, r, !out);
     return r;
 }
 
@@ -108,7 +117,7 @@ static void MaCalibrate() {
     static const DWORD key[4] = {1, 2, 3, 4};
     LARGE_INTEGER f, a, b, c, d;
     QueryPerformanceFrequency(&f), QueryPerformanceCounter(&a);
-    for (volatile int i = 0; i < 20000; i++) MaFindCount(key, key, true);
+    for (volatile int i = 0; i < 20000; i++) MaFindCount(key, key, true, false);
     QueryPerformanceCounter(&b);
     g_maRcNs = (b.QuadPart - a.QuadPart) * 1e9 / f.QuadPart / 20000;
     QueryPerformanceCounter(&a);
@@ -121,13 +130,13 @@ static void MaCalibrate() {
     QueryPerformanceCounter(&b);
     g_maRdNs = (b.QuadPart - a.QuadPart) * 1e9 / f.QuadPart / 20000;
     memset((void*)g_maSelf, 0, sizeof(g_maSelf)), memset((void*)g_maGet, 0, sizeof(g_maGet)), memset((void*)g_maHit, 0, sizeof(g_maHit));
-    memset((void*)g_maKeys, 0, sizeof(g_maKeys));
+    memset((void*)g_maKeys, 0, sizeof(g_maKeys)), memset((void*)g_maScan, 0, sizeof(g_maScan)), memset((void*)g_maScanHit, 0, sizeof(g_maScanHit));
     g_maRdN = g_maRdBig = g_maRdMain = g_maRdFail = g_maFlyKB = g_maRdMaxKB = g_maFlyMaxKB = 0;
     g_maRdMem = g_maRdRaw = g_maRdTicks = 0;
 }
 
 // ---- the line ----
-static LONG g_maPrevGet[MA_CACHES + 1], g_maPrevHit[MA_CACHES + 1], g_maPrevRdN, g_maPrevBig, g_maPrevMain, g_maPrevFail, g_maLineN;
+static LONG g_maPrevGet[MA_CACHES + 1], g_maPrevHit[MA_CACHES + 1], g_maPrevScan[MA_CACHES + 1], g_maPrevScanHit[MA_CACHES + 1], g_maPrevRdN, g_maPrevBig, g_maPrevMain, g_maPrevFail, g_maLineN;
 static LONGLONG g_maPrevMem, g_maPrevRaw, g_maPrevTicks;
 static DWORD g_maPrevMs;
 static LONG g_maSessRdMaxKB, g_maSessFlyMaxKB;
@@ -158,20 +167,31 @@ static void MaLine(LONG n, const char* tag) {
     char line[900], nm[16];
     int at = _snprintf_s(line, sizeof(line), _TRUNCATE, "diag: memaccess #%ld %s win=%lu", n, tag, winS);
     double ourNs = 0;
-    for (int i = 0; i <= MA_CACHES && at > 0; i++) {
-        const LONG self = i < MA_CACHES ? g_maSelf[i] : 0;
-        const LONG get = g_maGet[i], hit = g_maHit[i];
-        const LONG dg = get - g_maPrevGet[i], dh = hit - g_maPrevHit[i];
-        g_maPrevGet[i] = get, g_maPrevHit[i] = hit;
-        ourNs += dg * g_maRcNs;
-        if (i < MA_CACHES && !self) continue;
-        if (i == MA_CACHES && !get) continue;  // "other": only when more caches than slots asked
+    // names first (exit: the manager may be torn down, memdiag.cpp MdValues skips its walks there too, so the last name is
+    // reused), then the slots in a fixed order: rc, anim, the rest as first seen, "other" last (slots fill in the order the
+    // game first asks a cache, which put anim before rc in the 2026-11-14 run)
+    const bool exiting = !strcmp(tag, "exit");
+    int ord[MA_CACHES + 1], no = 0;
+    for (int i = 0; i < MA_CACHES; i++)
+        if (g_maSelf[i] && (!exiting || !g_maNames[i][0])) strcpy_s(g_maNames[i], exiting ? "c?" : MaName(g_maSelf[i], nm, sizeof(nm)));
+    for (const char* want : {"rc", "anim", (const char*)NULL})
+        for (int i = 0; i < MA_CACHES; i++) {
+            const bool named = !strcmp(g_maNames[i], "rc") || !strcmp(g_maNames[i], "anim");
+            if (g_maSelf[i] && (want ? !strcmp(g_maNames[i], want) : !named)) ord[no++] = i;
+        }
+    ord[no++] = MA_CACHES;
+    for (int j = 0; j < no && at > 0; j++) {
+        const int i = ord[j];
+        const LONG get = g_maGet[i], hit = g_maHit[i], sc = g_maScan[i], sh = g_maScanHit[i];
+        const LONG dg = get - g_maPrevGet[i], dh = hit - g_maPrevHit[i], ds = sc - g_maPrevScan[i], dsh = sh - g_maPrevScanHit[i];
+        g_maPrevGet[i] = get, g_maPrevHit[i] = hit, g_maPrevScan[i] = sc, g_maPrevScanHit[i] = sh;
+        ourNs += (dg + ds) * g_maRcNs;
+        if (i == MA_CACHES && !get && !sc) continue;  // "other": only when more caches than slots asked
         const double keys = MaHllCount(g_maKeys[i]);
         memset((void*)&g_maKeys[i], 0, sizeof(MaHll));  // a window sketch; racing adds land in either window
-        // exit: the manager may be torn down (memdiag.cpp MdValues skips its walks there too), so reuse the last name
-        if (i < MA_CACHES && (strcmp(tag, "exit") || !g_maNames[i][0])) strcpy_s(g_maNames[i], strcmp(tag, "exit") ? MaName(self, nm, sizeof(nm)) : "c?");
-        const int w = _snprintf_s(line + at, sizeof(line) - at, _TRUNCATE, " %s get=%ld hit=%.1f miss=%ld keys=%.0f",
-                                  i < MA_CACHES ? g_maNames[i] : "other", dg, dg ? 100.0 * dh / dg : 0.0, dg - dh, keys);
+        const int w = _snprintf_s(line + at, sizeof(line) - at, _TRUNCATE, " %s get=%ld hit=%.1f miss=%ld keys=%.0f scan=%ld scanHit=%.1f",
+                                  i < MA_CACHES ? g_maNames[i] : "other", dg, dg ? 100.0 * dh / dg : 0.0, dg - dh, keys, ds,
+                                  ds ? 100.0 * dsh / ds : 0.0);
         at = w < 0 ? -1 : at + w;
     }
     LARGE_INTEGER f;

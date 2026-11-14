@@ -17,7 +17,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.257-memdiag2"  // memdiag2-1115 (feature/memdiag-phase2-1115): master + [MemDiag] Access (docs/190 phase 2, off)
+#define TS3NATIVE_VERSION "0.36.257-memdiag2b"  // memdiag2b-1115 (feature/memdiag-phase2-1115): master + [MemDiag] Access (docs/190 phase 2, off; owner scans apart, rc first)
 #endif
 
 typedef unsigned char u8;
