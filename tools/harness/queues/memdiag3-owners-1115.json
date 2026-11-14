@@ -5,7 +5,7 @@
       "id": "bp-memdiag3-owners",
       "asi": "game-copy/ts3native.asi.memdiag3-1115",
       "fixesPackage": "game-copy/ts3fixes.package.rel0211b",
-      "pinReason": "memdiag3-1115 (builds.json): feature/memdiag-phase3-1115 = memdiag2-1115 + [MemDiag] AllocSitesOwners / AllocSitesWithApex (docs/190 phase 3, counters v200); ts3fixes = current release package rel0211b (no ts3fixes change on this branch)",
+      "pinReason": "memdiag3-1115 (builds.json): feature/memdiag-phase3-1115 = memdiag2b-1115 (0.36.257-memacc2) + [MemDiag] AllocSitesOwners / AllocSitesWithApex (docs/190 phase 3, counters v200); ts3fixes = current release package rel0211b (no ts3fixes change on this branch)",
       "minCounters": 912,
       "gameArgs": [
         "-disablestoryprogression"
