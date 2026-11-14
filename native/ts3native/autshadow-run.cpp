@@ -313,6 +313,7 @@ static void __cdecl AsSimLeave() {
     g_asGwNow = g_asFrame;  // go-live watch stamps: events from here on belong to the next frame
     if (g_satbMode == SATB_PROBE && g_satbLive) SatbEnd();  // probe: the span was this tick (from the Simulate entry)
     if (g_asRun == AS_RUN_WAIT) {
+        if (g_mtBusy && g_satbMode == SATB_ACT && g_satbLive) SatbColdLetGo();  // satb.cpp, docs/206 §18: a parked cold call runs now
         if (g_mtBusy) {  // the job (or a skip) has not left the worker yet
             k.waitTicks++;
             if (g_satbLive && g_satbMode == SATB_ACT) {

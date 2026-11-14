@@ -522,8 +522,70 @@ static void TestSatbColdDiag() {
     SatbCrashLine();
     g_satbLive = live0, g_satbMode = mode0, g_satbOn = on0, g_satbWTid = wtid0, g_satbColdNext[4] = next0;
 }
+// cold park (docs/206 §18): the worker waits at a cold entry until the sim lets it go; nested (owns a Mono lock) and an
+// already let-go job never wait; the cap releases it; the sim skips its wait for a parked worker
+static volatile LONG g_tspBusy;
+static bool __cdecl TestSatbParkBusy() { return g_tspBusy != 0; }
+static DWORD __cdecl TestSatbParkDomain() { return 0; }
+static DWORD WINAPI TestSatbParkSim(void*) {
+    for (int i = 0; g_satbColdPark != 1 && i < 2000; i++) Sleep(1);
+    SatbColdLetGo();  // the job "left" (busy 0): the wait returns at once
+    return 0;
+}
+static void TestSatbColdPark() {
+    const DWORD* locks0 = g_satbParkLocks;
+    const int lockN0 = g_satbParkLockN, mode0 = g_satbMode;
+    DWORD(__cdecl* dom0)() = g_satbDomainGet;
+    bool(__cdecl* busy0)() = g_satbWorkerBusy;
+    const DWORD wtid0 = g_satbWTid;
+    const LONG stale0 = g_satbStale;
+    static CRITICAL_SECTION cs;
+    InitializeCriticalSection(&cs);
+    static DWORD lockList[1];
+    lockList[0] = (DWORD)(uintptr_t)&cs;
+    g_satbParkLocks = lockList, g_satbParkLockN = 1, g_satbDomainGet = TestSatbParkDomain, g_satbWorkerBusy = TestSatbParkBusy;
+    // nested: the worker owns a Mono lock
+    EnterCriticalSection(&cs);
+    LONG n0 = g_satbParkN, nest0 = g_satbParkNested;
+    SatbColdPark(2);
+    assert(g_satbParkNested == nest0 + 1 && g_satbParkN == n0 && g_satbColdPark == 0);
+    LeaveCriticalSection(&cs);
+    // let go in this job: no wait
+    g_satbColdPark = 2;
+    SatbColdPark(0);
+    assert(g_satbParkN == n0 && g_satbColdPark == 2);
+    g_satbColdPark = 0;
+    SatbColdLetGo();  // nothing parked: no-op
+    assert(g_satbColdPark == 0);
+    // parked, the sim lets it go
+    const LONG go0 = g_satbParkGo, tmo0 = g_satbParkTmo;
+    g_tspBusy = 0;
+    HANDLE h = CreateThread(NULL, 0, TestSatbParkSim, NULL, 0, NULL);
+    assert(h);
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    SatbColdPark(3);
+    assert(SatbUs(t0) < SATB_PARK_US && g_satbParkN == n0 + 1 && g_satbParkGo == go0 + 1 && g_satbParkTmo == tmo0);
+    WaitForSingleObject(h, INFINITE);
+    CloseHandle(h);
+    assert(g_satbColdPark == 0);
+    // the sim's wait for a parked worker is skipped
+    g_satbMode = SATB_ACT, g_satbWTid = GetCurrentThreadId() + 1, g_tspBusy = 1, g_satbColdPark = 1;
+    const LONG skip0 = g_satbParkSimSkip, waits0 = ts3native_autshadow.satbWaits;
+    SatbSimWait(SATB_ST_CLASS);
+    assert(g_satbParkSimSkip == skip0 + 1 && ts3native_autshadow.satbWaits == waits0);
+    // nobody comes by: the cap releases the worker
+    g_satbColdPark = 0;
+    SatbColdPark(1);
+    assert(g_satbParkTmo == tmo0 + 1 && g_satbColdPark == 0);
+    g_tspBusy = 0;
+    DeleteCriticalSection(&cs);
+    g_satbParkLocks = locks0, g_satbParkLockN = lockN0, g_satbDomainGet = dom0, g_satbWorkerBusy = busy0;
+    g_satbMode = mode0, g_satbWTid = wtid0, g_satbStale = stale0;
+}
 static void TestSatbLog() {
     TestSatbColdDiag();
+    TestSatbColdPark();
     assert(SatbAlloc());
     // single thread: the first write's value is kept, bytes of a partly covered word are merged
     for (int i = 0; i < 4096; i++) g_sbArr[i] = 0x1000 + i;

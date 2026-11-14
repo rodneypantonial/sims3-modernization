@@ -162,10 +162,15 @@ static void SatbSwap(bool in) {
 
 // ---- sim: wait for the worker to leave before a write the log cannot cover (act); probe only counts ----
 static bool(__cdecl* g_satbWorkerBusy)() = NULL;  // part 2: the job is still inside the worker
+// docs/206 §18 cold park: 0 = none, 1 = the worker waits at a cold-site entry (before the EA call runs), 2 = the sim let it go
+static volatile LONG g_satbColdPark;
+static volatile LONG g_satbParkSimSkip;  // sim waits skipped: the worker was parked, outside every runtime call
 static void SatbSimWait(int why) {
     Ts3nAutShadow& k = ts3native_autshadow;
     InterlockedOr(&g_satbStale, why);
     if (g_satbMode != SATB_ACT || !g_satbWTid || !g_satbWorkerBusy || !g_satbWorkerBusy()) return;
+    // a parked worker runs nothing and its object is already given up: waiting would only reach the 100 ms timeout
+    if (g_satbColdPark == 1) { InterlockedIncrement(&g_satbParkSimSkip); return; }
     InterlockedExchange(&g_asStop, 1);  // the driver leaves after its current meta object; worker ICs abort `stop`
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
@@ -314,6 +319,7 @@ static void SatbBegin(DWORD workerTid, LONG jobUs) {
     QueryPerformanceCounter(&t0);
     SatbReset();
     SatbHookGrow();
+    InterlockedExchange(&g_satbColdPark, 0);  // cold park (docs/206 §18): no worker waits before its job starts
     g_satbWTid = workerTid;  // probe too: the worker's own stores and loads are never counted as the sim's
     g_satbWTidL.v = workerTid;
     g_satbGcNo0 = *g_satbGcNo;
@@ -1461,12 +1467,73 @@ static volatile LONG g_satbColdRmN;
 static volatile LONG g_satbColdGiveUps;  // worker cold-path give-ups (all sites), read by the feature mask
 static DWORD g_satbColdRm[16];
 static LONG g_satbColdNamed;
+// docs/206 §18 cold park (crash 2026-11-14 replan-burst-1114: sim AV in mono_class_init 0xE6EEDA on a garbage class; X11):
+// the give-up only flags the object, so the cold EA call (transform, thunk, vtable creation, .cctor, image load) used to run
+// on the worker while the sim ran script code. Now the worker waits at the entry, before the call runs, until the sim reaches
+// AsSimLeave (Simulate returned: no script and no Mono runtime call on the sim [inferred]) and lets it go, then the sim waits
+// there for the job to leave. Not parked: the worker already owns a Mono lock (nested runtime call: the sim could block on that
+// lock, never reach AsSimLeave), or the sim let it go in this job (2). Both waits are capped at 250 ms; a cap hit is today's
+// concurrent run, counted. The object's result is dropped either way (give-up), so only timing changes.
+static const DWORD kSatbMonoLocks[5] = {0x011F43A8, 0x011F4574, 0x011F45A0, 0x011F43E4, 0x011F4130};  // docs/58 §1 [verified]
+static const DWORD* g_satbParkLocks = kSatbMonoLocks;  // loader, type init, ldstr, marshal, RuntimeMethod (selftest swaps)
+static int g_satbParkLockN = 5;
+static DWORD(__cdecl* g_satbDomainGet)() = (DWORD(__cdecl*)())(uintptr_t)0x00E75260;  // mono_domain_get; MonoDomain+0 = its lock
+static const LONG SATB_PARK_US = 250000;
+static volatile LONG g_satbParkN, g_satbParkGo, g_satbParkTmo, g_satbParkNested, g_satbParkSimTmo, g_satbParkSimUs, g_satbParkLogged;
+static bool SatbOwnsMonoLock() {
+    const HANDLE me = (HANDLE)(uintptr_t)GetCurrentThreadId();  // CRITICAL_SECTION.OwningThread holds the owner's thread id
+    __try {
+        for (int i = 0; i < g_satbParkLockN; i++)
+            if (((const volatile CRITICAL_SECTION*)(uintptr_t)g_satbParkLocks[i])->OwningThread == me) return true;
+        const DWORD dom = g_satbDomainGet ? g_satbDomainGet() : 0;
+        return dom >= 0x10000 && ((const volatile CRITICAL_SECTION*)(uintptr_t)dom)->OwningThread == me;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return true; }  // unreadable: do not park (today's behaviour)
+}
+static void SatbParkLog(const char* what, int site, LONG us) {
+    if (InterlockedIncrement(&g_satbParkLogged) <= 32)
+        Log("autshadow satb cold park: %s at site %d after %ld us (parked %ld, let go %ld, worker cap %ld, nested %ld, sim skips %ld, "
+            "sim cap %ld)", what, site, us, (LONG)g_satbParkN, (LONG)g_satbParkGo, (LONG)g_satbParkTmo, (LONG)g_satbParkNested,
+            (LONG)g_satbParkSimSkip, (LONG)g_satbParkSimTmo);
+}
+// worker, act, at a cold-site entry after the give-up
+static void SatbColdPark(int site) {
+    if (g_satbColdPark == 2) return;  // the sim waits at AsSimLeave for this job: it runs nothing meanwhile
+    if (SatbOwnsMonoLock()) { InterlockedIncrement(&g_satbParkNested); return; }
+    InterlockedIncrement(&g_satbParkN);
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    InterlockedExchange(&g_satbColdPark, 1);
+    for (int spin = 0; g_satbColdPark == 1 && SatbUs(t0) < SATB_PARK_US; spin++)
+        if (spin < 64) YieldProcessor(); else Sleep(spin < 1024 ? 0 : 1);
+    if (InterlockedCompareExchange(&g_satbColdPark, 0, 1) == 1) {  // cap: the sim did not come by; run as before
+        InterlockedIncrement(&g_satbParkTmo);
+        SatbParkLog("worker cap, runs concurrently", site, SatbUs(t0));
+    }
+}
+// sim, AsSimLeave, the job still inside the worker: a parked worker may run its cold call now; wait for the job to leave
+static void SatbColdLetGo() {
+    if (InterlockedCompareExchange(&g_satbColdPark, 2, 1) != 1) return;
+    InterlockedIncrement(&g_satbParkGo);
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    bool cap = false;
+    for (int spin = 0; g_satbWorkerBusy && g_satbWorkerBusy(); spin++) {
+        if (SatbUs(t0) > SATB_PARK_US) { cap = true; break; }
+        if (spin < 64) YieldProcessor(); else SwitchToThread();
+    }
+    const LONG us = SatbUs(t0);
+    InterlockedExchangeAdd(&g_satbParkSimUs, us);
+    InterlockedExchange(&g_satbColdPark, 0);  // a later cold entry of a still-running job parks again
+    if (cap) InterlockedIncrement(&g_satbParkSimTmo);
+    SatbParkLog(cap ? "sim cap, job still in the worker" : "let go, job left", -1, us);
+}
 static void __cdecl SatbColdEnter(int site, DWORD arg0) {
     if (!g_satbLive || g_satbMode != SATB_ACT) return;
     if (GetCurrentThreadId() == g_satbWTid) {
         if (site == 0 && arg0 && g_satbColdRmN < 16) g_satbColdRm[g_satbColdRmN] = arg0, g_satbColdRmN++;
         g_satbColdGiveUps++;  // per-search feature mask: a cold give-up in this job
         SatbWGiveUp(0xC000 + site);
+        SatbColdPark(site);
     } else if (site == 2 && g_satbOn) SatbSimWait(SATB_ST_CLASS);
 }
 // diag (docs/130 §208; crash 2026-11-14 replan-burst-1114 sv-rl-abba-off-1-r2: sim AV in mono_class_init 0xE6EEDA reading
@@ -1512,6 +1579,9 @@ static void SatbCrashLine() {
     Log("  satb cold diag: on %ld live %ld worker tid %lu, entries worker %ld sim %ld, wait timeouts %ld (newest first: side seq "
         "site caller arg ebx readable flags +A8 busy wseq waitUs tmo age-ms)", (LONG)g_satbOn, (LONG)g_satbLive, (DWORD)g_satbWTid,
         wn, sn, (LONG)ts3native_autshadow.satbWaitTimeouts);
+    Log("  satb cold park: state %ld, parked %ld, let go %ld, worker cap %ld, nested %ld, sim skips %ld, sim cap %ld, sim wait us %ld",
+        (LONG)g_satbColdPark, (LONG)g_satbParkN, (LONG)g_satbParkGo, (LONG)g_satbParkTmo, (LONG)g_satbParkNested,
+        (LONG)g_satbParkSimSkip, (LONG)g_satbParkSimTmo, (LONG)g_satbParkSimUs);
     for (int s = 0; s < 2; s++) {
         const SatbColdRec* ring = s ? g_satbCrecS : g_satbCrecW;
         const LONG n = s ? sn : wn;
