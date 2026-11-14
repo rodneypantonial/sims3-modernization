@@ -781,3 +781,27 @@ Census piece B3 ("ret frame teardown", §21 table, 4.39 ms/s of held-back time).
 - Verify adds two JitEnter trips per sampled ret (`jitCalls` +2 each); Mode 2 timing is not representative (as for every verify arm).
 - EA's scratch slots (0x18, 0x1C, 0x24, 0x28, 0x34, 0x48, 0x50, 0x54, 0x58 below ebp) are excluded from the compare; they are dead across dispatch per CallPath's proof (docs/139), not re-proved here.
 - Gain unknown: the bail rate in game decides it (a ret to a depth-0 or newobj caller pays the tests and then the old exit). Bench next, then a Mode 2 + Mode 1 game queue.
+
+## 28. jit-bundle-ab2-1114 `bp-jb2-on` crash: crash I/V site, not JIT code (2026-11-14, static triage)
+
+Run: queue `jit-bundle-ab2-1114`, job `bp-jb2-on` (BP, seed 12345, 10 min, bundle ON: MonoJit core + Wide + Inline=2 + BoundCall + MintFuse Sub + TypeHandleDirect + `[MonoFast] CallPath=1`), ts3native 0.36.256-jitbundle2 (branch `bugfix/jit-bundle-ab2-1114`, contains the Satb cold park merge `090a2931`). Died 15:51:34 UTC, ~6.5 min into the profile. The OFF arm `bp-jb2-off` passed. Sources: the job's `ts3native.log` (forensics from line ~11060), EA report `xcpt LAPTOP-M15 26-11-14 23.51.34.txt`, `game-copy/ts3native.map.jitbundle2-1114`, docs/67 §11 / §26. No minidump.
+
+| | |
+|---|---|
+| Fault | sim thread 34008 (`mono thread: ... tid 34008 (sim)`): AV reading `0xFF37FF91` at `0x84EAC3` `mov eax, [edx+0x10]`; `ecx` `0x3EE1B958` = actor `[element+0x1C]`, `edx` `0xFF37FF81` = its vtable word (garbage: freed and reused block) [verified registers] |
+| Site | the same 11-byte ask as crash I (docs/67 §11, vtable word 0) and crash V (§26, `0x002B002B`): the follower list walker `0x84EA00` calls slot `+0x10` of a `ConformToRouteController`'s raw actor pointer [verified address; actor type per §26.4] |
+| Native frames | `0x957297` (`Locomotion_UpdateAgent 0x957210`) -> `0x956C6C` (agent step `0x956850`) -> `0x95669F` / `0x956684` (`0x9564A0`) -> `0x9559DE` -> `0x84EA00`. Matches crash I's path [verified stack refs vs docs/67 §11.1] |
+| `0x03E...` refs | inside **ts3native.asi** (module `0x03D70000-0x0482E000`), not the JIT code region: `0x03E38A37` = `UnAgentThunk+0x437` (agent update wrapper; `[UnseenThrottle]`/`[UnseenGhost]` off, `[UnseenFallback] FinishWalk=0`: plain pass-through to `0x957210`), `0x03ECA5F8` = `_ts3native_counters` (data), `0x03E445B0` = `__except_handler4` (stale stack word) [verified map]. **No JIT-compiled method on the stack** |
+| Second AV | `0x00008BF1` from `0x004D7001..` while the crash path ran: handler-path noise after the first fault |
+| Not these | SpeedTree rebuild (`0x7B7040` / `0x95CFD0`): different site. Satb `mono_class_init`: the cold-park ring is quiet (last sim entry with domain `0x7FFF0F00` 192 s before, state 0). Quit: the profile was still running |
+
+**Ours?** Both arms run the master ini: `[Discourage] DestroyPark=1` (P5c parked and released objects up to 0.7 s before the fault; the release ring has no object within 0x400 of `ecx`, as expected when the freed block is a separately allocated AnimationComponent, docs/67 §11.3 candidate A) and `[EaCrashFixes] ConformActor=0` (the guard written for exactly this site, docs/67 §26.4). The JIT pieces run managed code only; none touches the locomotion controller list or native actor lifetime [inferred: no JIT frame, no JIT write path to native objects known]. Verdict: **crash I/V family (EA raw actor pointer, possibly widened by DestroyPark's zombie window), not attributed to the JIT bundle** [inferred]. One ON crash vs one OFF pass is no evidence either way for a rare race; by the crash rule it stays ours until a ConformActor-on run shows it gone.
+
+This is the first sighting in our own normal BP play since crash I (2026-10-22): it is the missing "seen in play" for the 2026-11-01 release rule (PLAN.md release rule audit), and the OFF-arm repro the earlier `eafix-offarm` queue never got.
+
+**Next (no build needed, ini only).**
+1. Repro: BP ON arm with `[EaCrashFixes] ConformActor=1`, x3 (same build, same seed). Pass = 3 clean runs, `^OK   ea fix: ConformActor` line, `caSkip[1]`/`caSkip[2]` > 0 is the direct proof the guard fired. Optional control: ON arm with `ConformActor=0`, `DestroyPark=0`, x3 to split the DestroyPark share.
+2. If ConformActor fires and the runs stay clean: `ConformActor=1` default (rare-crash rule: seen + repro + fix works).
+3. JIT bundle verdict unchanged by this crash; if a crash recurs with ConformActor=1, rerun ON with one piece off at a time (CallPath first, then BoundCall), 3 runs each.
+
+Effort: triage ~40 min; repro queue 3-6 live jobs x ~12 min.
