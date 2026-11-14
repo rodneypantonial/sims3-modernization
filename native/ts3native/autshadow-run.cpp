@@ -541,6 +541,7 @@ static void AsCrashLine() {
     Log("  autshadow search: run %ld, posted req %ld, worker unit obj %d pair %d (thread %s), this cut's native bits 0x%lX; last finished "
         "search req %ld mask 0x%03lX [%s] top definition %s", (LONG)g_asRun, (LONG)g_asReqId, u >> 16, u & 0xFFFF,
         AsIcIsWorker() ? "worker" : "sim", g_asJobBits, g_asMarkReq, g_asMarkMask, names, g_asMarkDef[0] ? g_asMarkDef : "-");
+    SatbCrashLine();  // satb.cpp: the last cold-site entries per side (docs/130 §208 crash diag)
 }
 // docs/127 H11 (worker only; -1 elsewhere, so the sim-thread warm-up is a no-op): def != null arms the next callvirt of site
 // on def (satb.cpp SatbRainSkip), 1 armed, 0 not (no Satb act span: ts3fixes aborts the pair `rain` as before); def null

@@ -1469,6 +1469,60 @@ static void __cdecl SatbColdEnter(int site, DWORD arg0) {
         SatbWGiveUp(0xC000 + site);
     } else if (site == 2 && g_satbOn) SatbSimWait(SATB_ST_CLASS);
 }
+// diag (docs/130 §208; crash 2026-11-14 replan-burst-1114 sv-rl-abba-off-1-r2: sim AV in mono_class_init 0xE6EEDA reading
+// [class+0xA8]+0xC with class 0x7FFF0F00, stack through vtable creation 0xEA1E30 = site 2 and SatbSimWait): every cold-site
+// entry while Satb acts, one ring per side, with the detoured function's caller, its first stack arg and ebx (site 2: the
+// class, register arg [verified 0xEA2AD1/0xEA1E40]) plus the two class words mono_class_init reads first (+0x14 flags,
+// +0xA8); sim records also hold the wait result. Printed by the crash line (SatbCrashLine); sim anomalies logged. No
+// behaviour change.
+struct SatbColdRec { LONG seq; DWORD site, ret, arg0, ebxv, ok, f14, fa8, busy, wseq, waitUs, tmo; LARGE_INTEGER t; };
+static const LONG SATB_CREC = 16;  // power of two
+static SatbColdRec g_satbCrecW[SATB_CREC], g_satbCrecS[SATB_CREC];
+static volatile LONG g_satbCrecWN, g_satbCrecSN, g_satbCrecLogged;
+static bool SatbPeek(DWORD a, DWORD* out) {
+    if (a < 0x10000) return false;
+    __try { *out = *(const volatile DWORD*)(uintptr_t)a; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static void __cdecl SatbColdEnterR(int site, DWORD ret, DWORD arg0, DWORD ebxv) {
+    if (!g_satbLive || g_satbMode != SATB_ACT) return;
+    const bool w = GetCurrentThreadId() == g_satbWTid;
+    if (!w && !g_satbOn) return SatbColdEnter(site, arg0);  // sim outside a span: SatbColdEnter does nothing either
+    SatbColdRec r = {};
+    r.site = (DWORD)site, r.ret = ret, r.arg0 = arg0, r.ebxv = ebxv, r.wseq = (DWORD)g_satbCrecWN;
+    if (site == 2) r.ok = (SatbPeek(ebxv + 0x14, &r.f14) ? 1u : 0u) | (SatbPeek(ebxv + 0xA8, &r.fa8) ? 2u : 0u);
+    r.busy = g_satbWorkerBusy && g_satbWorkerBusy() ? 1u : 0u;
+    const LONG to0 = ts3native_autshadow.satbWaitTimeouts;
+    QueryPerformanceCounter(&r.t);
+    SatbColdEnter(site, arg0);
+    if (!w) r.waitUs = (DWORD)SatbUs(r.t), r.tmo = ts3native_autshadow.satbWaitTimeouts != to0 ? 1u : 0u;
+    r.seq = InterlockedIncrement(w ? &g_satbCrecWN : &g_satbCrecSN);
+    (w ? g_satbCrecW : g_satbCrecS)[(r.seq - 1) & (SATB_CREC - 1)] = r;
+    if (!w && (r.tmo || (site == 2 && (r.ok != 3 || r.fa8 == 0xFFFFFFFFu))) && InterlockedIncrement(&g_satbCrecLogged) <= 32)
+        Log("autshadow satb cold diag: sim site %lu caller %08lX arg %08lX class %08lX readable %lu flags %08lX +A8 %08lX worker "
+            "busy %lu after worker entry %lu, waited %lu us%s", r.site, r.ret, r.arg0, r.ebxv, r.ok, r.f14, r.fa8, r.busy, r.wseq,
+            r.waitUs, r.tmo ? " TIMEOUT" : "");
+}
+static void __cdecl SatbColdIlp(int site, DWORD arg0) { SatbColdEnterR(site, 0, arg0, 0); }  // [IlPatch] owns site 0
+// crash line (AsCrashLine): both rings, newest first
+static void SatbCrashLine() {
+    const LONG wn = g_satbCrecWN, sn = g_satbCrecSN;
+    if (!wn && !sn) return;
+    LARGE_INTEGER now, f;
+    QueryPerformanceCounter(&now), QueryPerformanceFrequency(&f);
+    Log("  satb cold diag: on %ld live %ld worker tid %lu, entries worker %ld sim %ld, wait timeouts %ld (newest first: side seq "
+        "site caller arg ebx readable flags +A8 busy wseq waitUs tmo age-ms)", (LONG)g_satbOn, (LONG)g_satbLive, (DWORD)g_satbWTid,
+        wn, sn, (LONG)ts3native_autshadow.satbWaitTimeouts);
+    for (int s = 0; s < 2; s++) {
+        const SatbColdRec* ring = s ? g_satbCrecS : g_satbCrecW;
+        const LONG n = s ? sn : wn;
+        for (LONG i = n; i > 0 && i > n - 8; i--) {
+            const SatbColdRec& r = ring[(i - 1) & (SATB_CREC - 1)];
+            Log("    %s %ld %lu %08lX %08lX %08lX %lu %08lX %08lX %lu %lu %lu %lu %.1f", s ? "sim" : "worker", r.seq, r.site, r.ret,
+                r.arg0, r.ebxv, r.ok, r.f14, r.fa8, r.busy, r.wseq, r.waitUs, r.tmo,
+                (double)(now.QuadPart - r.t.QuadPart) * 1000.0 / (double)f.QuadPart);
+        }
+    }
+}
 // sim, worker idle (SatbEnd): 'autshadow satb cold transform on the worker: <method>' once per method (warm-up list input).
 // 0xE72010 = mono_method_full_name(method, signature) [verified args, docs/130 G-I1]; its string is not freed (a few per run).
 typedef const char*(__cdecl* SatbNameFn)(DWORD method, int signature);
@@ -1484,10 +1538,12 @@ static void SatbColdNameLog() {
     static __declspec(naked) void SatbCold##i() {          \
         __asm { pushad }                                   \
         __asm { pushfd }                                   \
-        __asm { push dword ptr [esp + 40] }                \
+        __asm { push ebx }                                 \
+        __asm { push dword ptr [esp + 44] }                \
+        __asm { push dword ptr [esp + 44] }                \
         __asm { push i }                                   \
-        __asm { call SatbColdEnter }                       \
-        __asm { add esp, 8 }                               \
+        __asm { call SatbColdEnterR }                      \
+        __asm { add esp, 16 }                              \
         __asm { popfd }                                    \
         __asm { popad }                                    \
         __asm { jmp dword ptr [g_satbColdNext + i * 4] }   \
@@ -1502,7 +1558,7 @@ static int SatbInstallCold() {
     int n = 0;
     for (int i = 0; i < 5; i++) {
         if (i == 0 && g_ilpNext) {  // docs/526: [IlPatch] owns the transform entry; its detour calls SatbColdEnter(0, rm) first, as SatbCold0 did
-            if (!g_ilpColdEnter) g_ilpColdEnter = SatbColdEnter, n++;
+            if (!g_ilpColdEnter) g_ilpColdEnter = SatbColdIlp, n++;
             continue;
         }
         if (!g_satbColdNext[i] && (g_satbColdNext[i] = InstallDetour("satb cold path", kSatbCold[i].at, kSatbCold[i].bytes, kSatbCold[i].len,
