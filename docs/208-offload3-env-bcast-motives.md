@@ -278,3 +278,18 @@ Piece P1 of `docs/handoff/mono-offthread-next-1113.md`. Before this, `autoffenva
 **Not covered offline** [inferred, P2 reads it]: that household Sims in range really fire `scope_household` (gate `autoff_*_scope_household > 0` on a world with household Sims near unseen broadcasters), and the bcast seen share (the `UfPosUnseen` circle may refuse much of the bcast work near the camera).
 
 Checks: ts3fixes + ts3agent build, `hook-sites --check`, `selftest-all` (223 PASS). No game run.
+
+## 11. Env answer pickup: overdue Sims held the pick (2026-11-14, ts3fixes `AutOffload.cs`, source only, NOT BUILT, NOT RUN)
+
+**Symptom** (`bp-off3u-smoke`, offload-unseen-apply-1113, 4 min BP): `autoff_env_ready` 1213 answers kept, but only 3 reached a Sim's update (`autoff_env_dry` 3: scope_household 1, scope_seen 1, apply_stale 1), `apply_none` 3741, `applied` 0. The P1 scope gate is not the cause: it only sees answers that were picked up.
+
+**Cause** [inferred from the code, confirm with the §11 counters]: `PickDueSims` (§8.1) ranks Sims by the share of their period passed, with no upper bound. `SimUpdate.Simulate` runs `CalculateSimEnvironmentScore` only for high-LOD Sims within the per-tick limit; a low-LOD Sim runs none (docs/144 §1.1 [verified]). A Sim that drops to low LOD keeps its `sEnvDue` row, its share grows without end, and the 8 most overdue Sims take all 8 slots of every request. Their answers wait in the ready store until they age past `kDryTicks` (240) or are evicted, unasked; the Sims that do update get no answer (`apply_none`). The store's round-robin eviction could also drop a fresh unused answer while used or aged slots were free.
+
+**Fix** (exactness and the scope gate untouched: only which Sims are asked and which store slot is reused change; a Sim without a fresh answer runs the game's own call as before):
+- `PickDueSims`: a Sim later than its period by more than `kDryTicks` is skipped (its answer would age out before its next update).
+- `KeepEnv`: reuses an empty, used or aged slot first (as `KeepBc`), the round-robin slot only when none is free.
+- `ReadyEnvFor`: an unused answer found too old is marked used and counted.
+
+**Counters** (`fixes-985`, docs/registry.md; agent names): 985 `autoff_env_pick_overdue` (Sims skipped at the pick, per request), 986 `autoff_env_asked_expired` (the Sim's update came after its answer aged out), 987 `autoff_env_never_asked` (an answer left the store with no update of its Sim). Pickup share = `autoff_env_dry / autoff_env_ready` (with `autoffdry`); loss = 986 + 987.
+
+**Open** [inferred]: unseen Sims are often low LOD and then have no env update at all, so `autoff_env_applied` under `autoffunseen` may stay small even with a good pickup share; the 10-min env jobs gate it, the smoke and household jobs gate `autoff_env_dry` (docs/data/offload-pickup-handoff.md).

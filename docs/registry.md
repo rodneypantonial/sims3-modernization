@@ -274,7 +274,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 950-952 | `HitchCause.cs` (`fixes-950`), `boatreplanlog` | built 2026-11-12 (docs/247 §13.3 R1): houseboat gangway fixup replans inside PostPlanCallback (`gangway:` lines, 950) / their ms with the Sim unseen (951) / not unseen: household, selected, unknown scope or seen (952) |
 | 953-954 | `BoatGetOutDiag.cs` (`fixes-953`, docs/257 §9), `boatgetoutguard` | built 2026-11-13, default off, NOT RUN: stale-posture NREs out of Boat.GetOut swallowed for NPCs, Sim reset (953, agent `boatgetoutguard_hit`) / kept by the household rule (954, `boatgetoutguard_skipped_household`) |
 | 957-962 | `AutOffload.cs` (`fixes-957`, docs/208 §10), `autoffunseen` | built 2026-11-13, default off, NOT RUN: fresh env / bcast answers sent to the game's own path by scope: env 957 household, 958 seen, 959 unknown; bcast 960 household, 961 seen, 962 unknown (agent `autoff_env_scope_*`, `autoff_bcast_scope_*`) |
-| **955+** | next free | reserve here  |
+| 985-987 | `AutOffload.cs` (`fixes-985`, docs/208 §11), `autoffenv` | built 2026-11-14 (source only, NOT BUILT, NOT RUN): env answer pickup loss: 985 Sims skipped at the pick as overdue by more than kDryTicks (updates stopped, e.g. low LOD), 986 answer asked after it aged out (> kDryTicks), 987 answer left the ready store never asked (agent `autoff_env_pick_overdue`, `autoff_env_asked_expired`, `autoff_env_never_asked`) |
+| **988+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

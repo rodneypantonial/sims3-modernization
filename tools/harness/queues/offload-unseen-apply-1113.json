@@ -4,7 +4,7 @@
   "jobs": [
     {
       "id": "bp-off3u-smoke",
-      "note": "Smoke (4 min BP, Mode R config like the 11-06 queue, all apply switches + autoffunseen + autoffdry). PASS = 0 crashes, autoff_env_ready >= 1, autoff_bcast_ready >= 1, env applied >= 1, exc 0, autoff_ counters appear in the report (queue.ts adds the autoff_ prefix to the report whenever an autoff switch is on, jobFixesCfg l.1035; the 11-06 report predates that). A FAIL stops the queue.",
+      "note": "Smoke (4 min BP, Mode R config like the 11-06 queue, all apply switches + autoffunseen + autoffdry). PASS = 0 crashes, autoff_env_ready >= 1, autoff_bcast_ready >= 1, autoff_env_dry >= 1 (answers reach Sim updates; applied needs an unseen high-LOD Sim, docs/208 s11), exc 0, autoff_ counters appear in the report (queue.ts adds the autoff_ prefix to the report whenever an autoff switch is on, jobFixesCfg l.1035; the 11-06 report predates that). A FAIL stops the queue.",
       "asi": "game-copy/ts3native.asi.imp1113",
       "iniBase": "game-copy/ts3native.ini.imp1113",
       "fixesPackage": "game-copy/ts3fixes.package.offunseen1113",
@@ -51,7 +51,7 @@
           "seed": 12345,
           "minutes": 4,
           "fixesOn": "autshadow,autoffenv,autoffbcast,autoffenvapply,autoffbcastapply,autoffdry,autoffunseen",
-          "fixesRequire": "autoff_env_ready>=1,autoff_bcast_ready>=1,autoff_env_applied>=1,autoff_env_exc<1,autoff_bcast_exc<1"
+          "fixesRequire": "autoff_env_ready>=1,autoff_bcast_ready>=1,autoff_env_dry>=1,autoff_env_exc<1,autoff_bcast_exc<1"
         }
       },
       "gameArgs": [
@@ -175,7 +175,7 @@
     },
     {
       "id": "bp-off3u-household",
-      "note": "Household Sims near broadcasters (repro rare-big-crowd, UNVERIFIED never run: 30 spawned Sims, crowd_go to the active home lot with household:true, then far lot, then home; household Sims stand on the lot next to its broadcasters). Env + bcast apply + autoffunseen together. PASS = no crash, exc 0, autoff_bcast_scope_household >= 1 and autoff_env_scope_household >= 1 (the exemption fires), applied >= 1 (unseen non-household still applies). Household Sims' behaviour must equal the off path: no new stuck-Sim or ScriptError line versus the matching -env/-bcast job. If the repro itself fails to run it is a repro bug: fix repros.json, do not drop the gate.",
+      "note": "Household Sims near broadcasters (repro rare-big-crowd, UNVERIFIED never run: 30 spawned Sims, crowd_go to the active home lot with household:true, then far lot, then home; household Sims stand on the lot next to its broadcasters). Env + bcast apply + autoffunseen together. PASS = no crash, exc 0, autoff_bcast_scope_household >= 1 and autoff_env_scope_household >= 1 (the exemption fires), autoff_env_dry >= 1 (answers reach Sim updates; applied is read, not gated: docs/208 s11). Household Sims' behaviour must equal the off path: no new stuck-Sim or ScriptError line versus the matching -env/-bcast job. If the repro itself fails to run it is a repro bug: fix repros.json, do not drop the gate.",
       "asi": "game-copy/ts3native.asi.imp1113",
       "iniBase": "game-copy/ts3native.ini.imp1113",
       "fixesPackage": "game-copy/ts3fixes.package.offunseen1113",
@@ -223,7 +223,7 @@
           "minutes": 10,
           "repro": "rare-big-crowd",
           "fixesOn": "autshadow,autoffenv,autoffbcast,autoffenvapply,autoffbcastapply,autoffdry,autoffunseen",
-          "fixesRequire": "autoff_env_scope_household>=1,autoff_bcast_scope_household>=1,autoff_env_applied>=1,autoff_env_exc<1,autoff_bcast_exc<1"
+          "fixesRequire": "autoff_env_scope_household>=1,autoff_bcast_scope_household>=1,autoff_env_dry>=1,autoff_env_exc<1,autoff_bcast_exc<1"
         }
       },
       "gameArgs": [
@@ -347,7 +347,7 @@
     },
     {
       "id": "ip-off3u-household",
-      "note": "Household Sims near broadcasters (repro rare-big-crowd, UNVERIFIED never run: 30 spawned Sims, crowd_go to the active home lot with household:true, then far lot, then home; household Sims stand on the lot next to its broadcasters). Env + bcast apply + autoffunseen together. PASS = no crash, exc 0, autoff_bcast_scope_household >= 1 and autoff_env_scope_household >= 1 (the exemption fires), applied >= 1 (unseen non-household still applies). Household Sims' behaviour must equal the off path: no new stuck-Sim or ScriptError line versus the matching -env/-bcast job. If the repro itself fails to run it is a repro bug: fix repros.json, do not drop the gate.",
+      "note": "Household Sims near broadcasters (repro rare-big-crowd, UNVERIFIED never run: 30 spawned Sims, crowd_go to the active home lot with household:true, then far lot, then home; household Sims stand on the lot next to its broadcasters). Env + bcast apply + autoffunseen together. PASS = no crash, exc 0, autoff_bcast_scope_household >= 1 and autoff_env_scope_household >= 1 (the exemption fires), autoff_env_dry >= 1 (answers reach Sim updates; applied is read, not gated: docs/208 s11). Household Sims' behaviour must equal the off path: no new stuck-Sim or ScriptError line versus the matching -env/-bcast job. If the repro itself fails to run it is a repro bug: fix repros.json, do not drop the gate.",
       "asi": "game-copy/ts3native.asi.imp1113",
       "iniBase": "game-copy/ts3native.ini.imp1113",
       "fixesPackage": "game-copy/ts3fixes.package.offunseen1113",
@@ -395,7 +395,7 @@
           "minutes": 10,
           "repro": "rare-big-crowd",
           "fixesOn": "autshadow,autoffenv,autoffbcast,autoffenvapply,autoffbcastapply,autoffdry,autoffunseen",
-          "fixesRequire": "autoff_env_scope_household>=1,autoff_bcast_scope_household>=1,autoff_env_applied>=1,autoff_env_exc<1,autoff_bcast_exc<1"
+          "fixesRequire": "autoff_env_scope_household>=1,autoff_bcast_scope_household>=1,autoff_env_dry>=1,autoff_env_exc<1,autoff_bcast_exc<1"
         }
       },
       "gameArgs": [

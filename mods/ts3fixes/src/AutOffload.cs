@@ -48,7 +48,7 @@ namespace Ts3Fixes
     // docs/208 §9 (audit O7, O13), Mode R only, test switches, off: autofft2 reads the four docs/219 shared tier-2 rows for the
     // actor and up to kT2Max objects of its lot ([AutShadow] Tier2Rows=1); autofflot picks Camera.GetClosestVisibleLot's lot
     // on the worker from the request's inputs (autoffdry: against the game's own pick). No apply.
-    // Counters 448-465, 481-490, 763-776 (docs/registry.md); abort reasons by native reason index in AppDomain
+    // Counters 448-465, 481-490, 763-776, 957-962, 985-987 (docs/registry.md); abort reasons by native reason index in AppDomain
     // ts3fixes.autoffload.reasons (int[96]: env 0-23, bcast 24-47, t2 48-71, lot 72-95; 23 = a mod type on the worker's path).
     public static partial class Fixes
     {
@@ -61,6 +61,7 @@ namespace Ts3Fixes
         const long kDryTicks = 240;      // a worker answer older than this (Simulator ticks since the request) is not dry-checked or applied
         const long kBcApplyTicks = 15;   // bcast apply: kBcMargin covers about this many ticks of walking [inferred, I-404-4]
         const int cEnv = 448, cBc = 457, cEnvAp = 481, cBcAp = 486, cScope = 957, cTick = 534, cT2 = 763, cLot = 769, cIc = 878;
+        const int cEnvLoss = 985;        // docs/208 §11: pick_overdue, asked_expired, never_asked
         const int kT2Max = 16, kLotSims = 32, kLotHb = 4;
         const long kLotDryTicks = 15;    // autoffdry: a pick older than this is not compared with the game's call
 
@@ -313,6 +314,9 @@ namespace Ts3Fixes
                 if (d.Period <= 0 || s.LotCurrent == null) continue;
                 float f = (float)(now - d.Last) / d.Period;
                 if (f < kEnvDueMin) continue;
+                // docs/208 §11: later than its period by more than an answer lives = its updates stopped (low LOD runs none,
+                // docs/144 §1.1); with the largest share it held a top slot for good and its answers aged out unasked
+                if (now - d.Last - d.Period > kDryTicks) { PatchCounters()[cEnvLoss]++; continue; }
                 sEnvN = AutOffloadCore.InsertTop(sEnvPick, sEnvSims, sEnvN, kEnvMax, f, s);
             }
             for (int i = 0; i < sEnvGone.Count; i++) sEnvDue.Remove(sEnvGone[i]);
@@ -532,8 +536,19 @@ namespace Ts3Fixes
         static void KeepEnv(EnvRes w)
         {
             EnvRes d = null;
-            for (int i = 0; i < kEnvReady && d == null; i++) if (sEnvReady[i].S == w.S) d = sEnvReady[i];  // a newer cut replaces it
-            if (d == null) { d = sEnvReady[sEnvReadyAt]; sEnvReadyAt = (sEnvReadyAt + 1) % kEnvReady; }
+            int free = -1;
+            for (int i = 0; i < kEnvReady && d == null; i++)
+            {
+                EnvRes e = sEnvReady[i];
+                if (e.S == w.S) d = e;  // a newer cut replaces it
+                else if (free < 0 && (e.S == null || e.Used || sOffTick - e.Tick > kDryTicks)) free = i;  // as KeepBc: never evict a fresh unused answer first
+            }
+            if (d == null)
+            {
+                if (free >= 0) d = sEnvReady[free];
+                else { d = sEnvReady[sEnvReadyAt]; sEnvReadyAt = (sEnvReadyAt + 1) % kEnvReady; }
+                if (d.S != null && d.Done && !d.Used) PatchCounters()[cEnvLoss + 2]++;  // never asked: every ask marks its answer Used (ReadyEnvFor, EnvHook)
+            }
             d.S = w.S; d.Done = true; d.Used = false; d.Tick = sOffTick;
             d.Pos = w.Pos; d.Neg = w.Neg; d.Flags = w.Flags; d.Num = w.Num; d.Puddle = w.Puddle; d.Burnt = w.Burnt; d.Size = w.Size;
             d.Covered = w.Covered; d.Lot = w.Lot; d.Room = w.Room; d.At = w.At; d.SeqOver = w.SeqOver; d.SeqN = w.SeqN;
@@ -997,7 +1012,9 @@ namespace Ts3Fixes
             for (int i = 0; i < kEnvReady; i++)
             {
                 EnvRes a = sEnvReady[i];
-                if (a.S == s && a.Done && !a.Used && now - a.Tick <= kDryTicks) return a;
+                if (a.S != s || !a.Done || a.Used) continue;
+                if (now - a.Tick <= kDryTicks) return a;
+                a.Used = true; PatchCounters()[cEnvLoss + 1]++;  // asked too late: the Sim's update came after the answer aged out
             }
             return null;
         }
