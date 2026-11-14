@@ -14,6 +14,9 @@
 // SimNoTextureAtlas. Their TS3A literals sit outside any `#ifdef TS3A_TABLE` block, so the table regen maps them like the rest;
 // the selftest defines it too and tests them with its own dummies.
 #define TS3N_EA_PORT
+// a feature whose addresses have a 0 row (`// unresolved` in ts3addr-ea169.h, docs/232 §8) returns early behind this runtime
+// flag, so /W4 /WX sees no unreachable code; its SKIP line names the feature and "no EA 1.69 address"
+static volatile bool ts3a_noaddr = true;
 constexpr unsigned long ts3addr_find(unsigned long x, int lo, int hi) {
     return lo > hi ? throw "TS3A: address not in ts3addr-ea169.h (rerun tools/port-run.ts --table, docs/228)"
          : ts3addr_pairs[(lo + hi) / 2][0] == x ? ts3addr_pairs[(lo + hi) / 2][1]

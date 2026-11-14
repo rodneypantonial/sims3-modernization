@@ -93,5 +93,10 @@
  "ImageGuard": ["imgguard.cpp"],
  "IlPatch": ["ilpatch.cpp"],
  "GcGrowLog": ["gcgrow.cpp"],
- "LauncherFix": ["launcherfix.cpp"]
+ "LauncherFix": ["launcherfix.cpp"],
+ "Binder": ["bindertd.cpp"],
+ "Crash2Diag": ["c2diag.cpp"],
+ "EqualsFast": ["equalsfast.cpp"],
+ "ThumbStall": ["thumbstall.cpp"],
+ "ThumbCallers": ["thumbstall.cpp"]
 }

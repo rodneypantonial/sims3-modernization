@@ -224,6 +224,9 @@ static __declspec(naked) void C2DestroyHook() {  // cdecl, [esp+4] = route handl
 
 static bool ApplyCrash2Diag(const wchar_t* ini) {
     if (GetPrivateProfileIntW(L"Crash2Diag", L"Enabled", 0, ini) <= 0) return false;
+#ifdef TS3A_TABLE
+    if (ts3a_noaddr) { Log("SKIP crash2 diag ([Crash2Diag]): no EA 1.69 address, docs/232 §8"); return false; }
+#endif
     g_c2MaxLines = Clamp(GetPrivateProfileIntW(L"Crash2Diag", L"MaxLines", 200, ini), 0, 100000);
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f), g_c2Freq = f.QuadPart;
