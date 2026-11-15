@@ -978,6 +978,14 @@ namespace Ts3Agent
             return list;
         }
 
+        // buy_object near a lot: the centre of an island or water lot has no spot (FindGoodLocationNearby false); try its corners
+        static bool NearLotCorner(GameObject go, Lot lot, ref Vector3 pos, ref Vector3 fwd)
+        {
+            if (lot == null) return false;
+            for (int i = 0; i < 4; i++) { Vector3 p = lot.Corners[i]; if (GlobalFunctions.FindGoodLocationNearby(go, ref p, ref fwd)) { pos = p; return true; } }
+            return false;
+        }
+
         static readonly Dictionary<string, bool> sNotInventoriable = new Dictionary<string, bool>();  // product keys a Sim inventory refused (buy_object sim_inventory)
 
         static readonly Dictionary<string, string> sProductOfType = new Dictionary<string, string>();  // class name -> product key (buy_object type)
@@ -1080,8 +1088,9 @@ namespace Ts3Agent
             bool onLot = a.Bool("on_lot", false);
             Lot home = hh.LotHome;
             if (onLot && home == null) { go.Destroy(); throw new McpException("the active household has no home lot"); }
+            Lot nearLot = null;
             if (onLot) pos = Vector3.Zero;
-            else if (a.Has("near")) { GameObject nt = FindTarget(a, "near"); pos = nt is Lot ? ((Lot)nt).GetCenterPosition() : nt.Position; }  // a lot ("@far"): its centre, not its corner
+            else if (a.Has("near")) { GameObject nt = FindTarget(a, "near"); nearLot = nt as Lot; pos = nearLot != null ? nearLot.GetCenterPosition() : nt.Position; }  // a lot ("@far"): its centre, not its corner
             else if (a.Has("x")) pos = new Vector3((float)a.Double("x"), (float)a.Double("y", 0), (float)a.Double("z"));
             else pos = Util.ActiveSim().Position;
             Vector3 fwd = Vector3.UnitZ;
@@ -1096,13 +1105,16 @@ namespace Ts3Agent
                 go.AddToWorld();
                 where = "placed";
             }
-            else if (!a.Bool("to_inventory", false) && GlobalFunctions.FindGoodLocationNearby(go, ref pos, ref fwd))
+            else if (!a.Bool("to_inventory", false) && (GlobalFunctions.FindGoodLocationNearby(go, ref pos, ref fwd) || NearLotCorner(go, nearLot, ref pos, ref fwd)))
             {
                 go.SetPosition(pos);
                 go.SetForward(fwd);
                 go.AddToWorld();
                 where = "placed";
             }
+            // must_place: a repro object NPCs use in the world; the family inventory is a silent skip (2026-11-15 ip-ep-home-1115: all eight
+            // buys on the far Isla Paradiso lot went to the inventory and every later step found no object)
+            else if (a.Bool("must_place", false)) { go.Destroy(); throw new McpException("no free spot near the target for " + prod.CatalogName + " (must_place)"); }
             else if (hh.SharedFamilyInventory != null && hh.SharedFamilyInventory.Inventory.TryToAdd(go))
             {
                 where = "family inventory";
