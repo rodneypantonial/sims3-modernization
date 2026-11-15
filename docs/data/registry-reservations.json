@@ -10,7 +10,7 @@
       "by": "agent-abb285388a0192ba4",
       "what": "docs/89 §14 [Discourage] DeferPrivateFp (pf*): RemovePrivateFootprint 0x82A0C0 deferral from IC site 0x75465E",
       "at": "2026-10-24T10:00:35.182Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-abb285388a0192ba4"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-abb285388a0192ba4"
     },
     {
       "id": "fixes-290",
@@ -20,7 +20,7 @@
       "by": "overwatchstucknotice",
       "what": "overwatchstucknotice: Overwatch stuck notices held, summaries shown, Sims named",
       "at": "2026-10-24T11:11:41.583Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ab0856511fbd1c793"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ab0856511fbd1c793"
     },
     {
       "id": "native-v114",
@@ -31,7 +31,7 @@
       "by": "agent-ae63bc454a51ea96d",
       "what": "docs/157 §11.7 [CrashForensics] (cf*): free ring, guarded sites 0x5EE1E0/0x7B0A00, heap check, crash dump",
       "at": "2026-10-24T11:29:11.747Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae63bc454a51ea96d"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae63bc454a51ea96d"
     },
     {
       "id": "fixes-293",
@@ -41,7 +41,7 @@
       "by": "owprobeplans",
       "what": "owprobeplans: stuck-check probe plans hidden from Overwatch StuckCheck V2, stuck-check runs flagged",
       "at": "2026-10-24T11:41:33.184Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a3d3511e007f3fea2"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a3d3511e007f3fea2"
     },
     {
       "id": "fixes-295",
@@ -51,7 +51,7 @@
       "by": "preplancb",
       "what": "preplancb: AboutToPlanCallback pre-calls before START, LockedDoorsDuringPlan lists restored",
       "at": "2026-10-24T11:44:14.238Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa70b5325b9fd94b7"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa70b5325b9fd94b7"
     },
     {
       "id": "native-v115",
@@ -62,7 +62,7 @@
       "by": "agent-a22647d1ebb9cc740",
       "what": "docs/186 §8 [CrashForensics] DrawGuards + OurEvents (cd*/ce*): draw guards 0x6F6250/0x6FA0B0/0x71D440/0x6F4D40, our-events ring",
       "at": "2026-10-24T12:16:03.241Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a22647d1ebb9cc740"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a22647d1ebb9cc740"
     },
     {
       "id": "native-v116",
@@ -73,7 +73,7 @@
       "by": "worktree-agent-a827b66c09c73be3c",
       "what": "docs/186 §9 [CrashForensics] EffectLog (Swarm render list add/remove ring)",
       "at": "2026-10-24T12:49:56.091Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a827b66c09c73be3c"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a827b66c09c73be3c"
     },
     {
       "id": "native-v117",
@@ -84,7 +84,7 @@
       "by": "worktree-agent-af794ebdd82d2c528",
       "what": "docs/186 §10 CrashForensics ObjResLog (0.36.46)",
       "at": "2026-10-24T13:30:36.167Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af794ebdd82d2c528"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af794ebdd82d2c528"
     },
     {
       "id": "ledger-327",
@@ -94,7 +94,7 @@
       "by": "worktree-agent-af794ebdd82d2c528",
       "what": "docs/186 §10 fur model LOD handle crash, ObjResLog",
       "at": "2026-10-24T13:30:36.357Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af794ebdd82d2c528"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af794ebdd82d2c528"
     },
     {
       "id": "ledger-328",
@@ -104,7 +104,7 @@
       "by": "agent-ae6d9b88eae98e9a5",
       "what": "docs/187 Apex compat map",
       "at": "2026-10-24T13:41:40.192Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae6d9b88eae98e9a5"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae6d9b88eae98e9a5"
     },
     {
       "id": "native-v118",
@@ -115,7 +115,7 @@
       "by": "worktree-agent-ae0454ab099a027e6",
       "what": "docs/178 §7 T6 [GoalValidRO] (gv*): GoalPoint_Validate steering query 0x75A647 read-only, empty answers only",
       "at": "2026-10-24T14:39:05.389Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae0454ab099a027e6"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae0454ab099a027e6"
     },
     {
       "id": "ledger-329",
@@ -125,7 +125,7 @@
       "by": "worktree-agent-ae0454ab099a027e6",
       "what": "docs/178 §7 T6 GoalValidRO",
       "at": "2026-10-24T14:39:06.783Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae0454ab099a027e6"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae0454ab099a027e6"
     },
     {
       "id": "native-v119",
@@ -136,7 +136,7 @@
       "by": "worktree-agent-adec82d480e4cc7d3",
       "what": "docs/178 §8 [IdleCheckRO] (ic*): IsOkToIdleAtCurrentLocation gate-12 GetIfPresent 0x7558D7 + 0x625140 0x755916 read-only",
       "at": "2026-10-24T14:41:16.058Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adec82d480e4cc7d3"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adec82d480e4cc7d3"
     },
     {
       "id": "ledger-330",
@@ -146,7 +146,7 @@
       "by": "worktree-agent-adec82d480e4cc7d3",
       "what": "docs/178 §8 gate-12 GetIfPresent 0x62FB74 IdleCheckRO",
       "at": "2026-10-24T14:41:16.276Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adec82d480e4cc7d3"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adec82d480e4cc7d3"
     },
     {
       "id": "native-v120",
@@ -157,7 +157,7 @@
       "by": "agent-a7c5e1e917a63be21",
       "what": "v120 [MovedWaits] moved-wait log + next-taker keys (docs/178 §9, movedwait.cpp)",
       "at": "2026-10-24T15:03:35.144Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a7c5e1e917a63be21"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a7c5e1e917a63be21"
     },
     {
       "id": "ledger-331",
@@ -167,7 +167,7 @@
       "by": "agent-a7c5e1e917a63be21",
       "what": "docs/178 §9 moved-wait logging and next-taker ranking",
       "at": "2026-10-24T15:03:35.364Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a7c5e1e917a63be21"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a7c5e1e917a63be21"
     },
     {
       "id": "ledger-332",
@@ -177,7 +177,7 @@
       "by": "agent-a6eb0a4a",
       "what": "docs/94 §24.8 G1 BP M2 plan 5849 (recurring in-room pair, obst walk blind)",
       "at": "2026-10-24T15:15:33.035Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a6eb0a4aa949b50f1"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a6eb0a4aa949b50f1"
     },
     {
       "id": "ledger-333",
@@ -187,7 +187,7 @@
       "by": "agent-adce7c0f922369b78",
       "what": "P6 verify jobs: VerifyEvery=1 takes nothing",
       "at": "2026-10-24T15:19:33.192Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adce7c0f922369b78"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adce7c0f922369b78"
     },
     {
       "id": "native-v121",
@@ -198,7 +198,7 @@
       "by": "worktree-agent-a131b4dc80c22a225",
       "what": "docs/94 §24.8.4 [RouteSnap] M2LotDump/M2Box (ld*): start-lot Q leaf dump, obst frame fix, fp+0x20 live vs clone",
       "at": "2026-10-24T15:22:05.472Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a131b4dc80c22a225"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a131b4dc80c22a225"
     },
     {
       "id": "ledger-334",
@@ -208,7 +208,7 @@
       "by": "worktree-agent-a131b4dc80c22a225",
       "what": "docs/94 §24.8.4 M2LotDump build (obst frame fix, lock-key per entry)",
       "at": "2026-10-24T15:22:05.689Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a131b4dc80c22a225"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a131b4dc80c22a225"
     },
     {
       "id": "ledger-335",
@@ -218,7 +218,7 @@
       "by": "sims-3-modernization",
       "what": "G1 dump nolot",
       "at": "2026-10-24T21:23:53.316Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-336",
@@ -228,7 +228,7 @@
       "by": "sims-3-modernization",
       "what": "P6 lock hold",
       "at": "2026-10-24T21:40:16.943Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-297",
@@ -238,7 +238,7 @@
       "by": "stuckcheck-cap",
       "what": "stuckcheckcap: capped probe marks, stuck-check verdicts (no plan / not stuck / re-arm / reset)",
       "at": "2026-10-24T21:48:13.359Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-337",
@@ -248,7 +248,7 @@
       "by": "stuckcheck-cap",
       "what": "stuckcheckcap: stuck-check own jobs hold +0x918, sim waits at steering 0x85FE10",
       "at": "2026-10-24T21:48:13.554Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-338",
@@ -258,7 +258,7 @@
       "by": "sims-3-modernization",
       "what": "G1 dump Q slot by level",
       "at": "2026-10-24T22:25:23.015Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-339",
@@ -268,7 +268,7 @@
       "by": "sims-3-modernization",
       "what": "G1 gate v2",
       "at": "2026-10-24T22:44:25.172Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v122",
@@ -279,7 +279,7 @@
       "by": "p6fix",
       "what": "docs/94 §24.14 P6 early copy before the job's +0x918 ([RouteSnap] P6EarlyCopy, p6e*); P6Rebase not built",
       "at": "2026-10-24T23:20:42.816Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fix"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fix"
     },
     {
       "id": "ledger-340",
@@ -289,7 +289,7 @@
       "by": "p6fix",
       "what": "P6 early copy / rebase (docs/94 §24.14)",
       "at": "2026-10-24T23:20:43.049Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fix"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fix"
     },
     {
       "id": "native-v123",
@@ -300,7 +300,7 @@
       "by": "p6p0 agent",
       "what": "P6 phase 0 waiter classes (docs/189 phase 0)",
       "at": "2026-10-24T23:41:54.268Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-341",
@@ -310,7 +310,7 @@
       "by": "p6p0 agent",
       "what": "docs/189 P6 phase 0 + Q1 gate writers",
       "at": "2026-10-24T23:41:54.478Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v124",
@@ -321,7 +321,7 @@
       "by": "p6p1",
       "what": "P6 phase 1 A_HOLD: gate waits keyed on the worker's +0x918 hold ([RouteGate] HoldKeyed, hg*)",
       "at": "2026-10-24T23:48:48.934Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-342",
@@ -331,7 +331,7 @@
       "by": "p6p1",
       "what": "docs/189 phase 1 A_HOLD gate re-key",
       "at": "2026-10-24T23:48:49.137Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v125",
@@ -342,7 +342,7 @@
       "by": "p6p2 agent",
       "what": "P6 phase 2 per-lot stale (docs/189 phase 2, [RouteSnap] StaleLot, sl*)",
       "at": "2026-10-24T23:49:19.397Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-343",
@@ -352,7 +352,7 @@
       "by": "p6p2 agent",
       "what": "P6 phase 2 per-lot stale",
       "at": "2026-10-24T23:49:19.616Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-344",
@@ -362,7 +362,7 @@
       "by": "p6p3",
       "what": "P6 phase 3 ask lent / door memo x",
       "at": "2026-10-24T23:51:22.670Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v126",
@@ -373,7 +373,7 @@
       "by": "p6p3",
       "what": "P6 phase 3 ask lent / door memo x ([RouteSnap] AskLent, DoorMemoX; au*, dmx*)",
       "at": "2026-10-24T23:51:26.570Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v127",
@@ -384,7 +384,7 @@
       "by": "p6pk",
       "what": "P6 all own kinds: TakeKinds bits 2/4 (Replan, PlanFromPoint) via [RouteSnap] TakeKindsAll (p6All, pk*)",
       "at": "2026-10-24T23:58:09.055Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-345",
@@ -394,7 +394,7 @@
       "by": "p6pk",
       "what": "P6 all own kinds (docs/189 phase 2c)",
       "at": "2026-10-24T23:58:09.254Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v128",
@@ -405,7 +405,7 @@
       "by": "p6-phase4",
       "what": "P6 phase 4: FallbackAsync foreign Route.Plan STARTs armed for the clone answer with FbJobCapMs kept ([RouteSnap] TakeForeign, p6fb*), docs/189 §4",
       "at": "2026-10-24T23:58:57.761Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-p6-phase4"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-p6-phase4"
     },
     {
       "id": "ledger-346",
@@ -415,7 +415,7 @@
       "by": "p6-phase4",
       "what": "docs/189 P6 phase 4 (foreign jobs armed, JobYield arm)",
       "at": "2026-10-24T23:58:57.963Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-p6-phase4"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-p6-phase4"
     },
     {
       "id": "ledger-347",
@@ -425,7 +425,7 @@
       "by": "p6roomrec",
       "what": "docs/189 §10 room record fill under 0x63D2F0 vs the stale rule (p6/roomrec)",
       "at": "2026-10-25T00:15:17.663Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-348",
@@ -435,7 +435,7 @@
       "by": "p6fl",
       "what": "P6 footprint per-lot keys (docs/189 phase 2b)",
       "at": "2026-10-25T00:18:56.845Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fl"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fl"
     },
     {
       "id": "native-v129",
@@ -446,7 +446,7 @@
       "by": "p6/fplots",
       "what": "P6 footprint per-lot keys (StaleLot FpLots, docs/189 phase 2b)",
       "at": "2026-10-25T00:19:08.223Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fl"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\p6fl"
     },
     {
       "id": "native-v130",
@@ -457,7 +457,7 @@
       "by": "callsite-coverage",
       "what": "passive self-disarming call-site coverage ([ProbeSnap] CallSites, docs/133 §7)",
       "at": "2026-10-25T01:30:20.464Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\callsites"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\callsites"
     },
     {
       "id": "ledger-349",
@@ -467,7 +467,7 @@
       "by": "s3m-g1report",
       "what": "G1 dump round 3 result",
       "at": "2026-10-25T02:06:23.546Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-g1report"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-g1report"
     },
     {
       "id": "native-v131",
@@ -478,7 +478,7 @@
       "by": "p6-measure",
       "what": "[P6Waits] arm override from the in-load loop (p6wArmSet, switch p6warm), docs/189 ladder measurement",
       "at": "2026-10-25T07:14:27.359Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a44030f46ccd6de4b"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a44030f46ccd6de4b"
     },
     {
       "id": "native-v132",
@@ -489,7 +489,7 @@
       "by": "p6-slim",
       "what": "P6 clone slimming: [RouteSnap] PoolChunkMB (pl*), EpochHeap (rpGen*), StandDownMB (rpSd*), docs/66 §7",
       "at": "2026-10-25T10:05:36.596Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-accf6fb9f61f22f45"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-accf6fb9f61f22f45"
     },
     {
       "id": "ledger-350",
@@ -499,7 +499,7 @@
       "by": "p6-slim",
       "what": "docs/66 §7.1 P6 clone slimming (PoolChunkMB, EpochHeap, StandDownMB)",
       "at": "2026-10-25T10:17:42.825Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-accf6fb9f61f22f45"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-accf6fb9f61f22f45"
     },
     {
       "id": "native-v133",
@@ -510,7 +510,7 @@
       "by": "p6-slim",
       "what": "A4 per-lot readout: [RouteSnap] LotUseReadout (lu*), docs/66 §7.1",
       "at": "2026-10-25T10:33:20.911Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-accf6fb9f61f22f45"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-accf6fb9f61f22f45"
     },
     {
       "id": "ledger-351",
@@ -520,7 +520,7 @@
       "by": "memsus",
       "what": "GC.WaitForPendingFinalizers no-op in TS3W (mem_gc, docs/191 module 2)",
       "at": "2026-10-25T13:20:21.581Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adb0b4f82889df110"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adb0b4f82889df110"
     },
     {
       "id": "ledger-352",
@@ -530,7 +530,7 @@
       "by": "agent-afe53269255183e0f",
       "what": "docs/195 gate-12 F-F 0x62FB74: IsOkToIdle idle check, moved wait, IdleCheckRO + obstacle query site C",
       "at": "2026-10-25T13:33:29.051Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-afe53269255183e0f"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-afe53269255183e0f"
     },
     {
       "id": "native-v134",
@@ -541,7 +541,7 @@
       "by": "kinddl",
       "what": "[RouteAsync] KindDeadlines: per-kind route job deadlines, cut + per-follower backoff, outcome counters (kd*), docs/197",
       "at": "2026-10-25T15:30:15.956Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a3b5327f79ae2b6ed"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a3b5327f79ae2b6ed"
     },
     {
       "id": "ledger-353",
@@ -551,7 +551,7 @@
       "by": "kinddl",
       "what": "docs/197 per-kind route job deadlines (KindDeadlines)",
       "at": "2026-10-25T15:30:16.152Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a3b5327f79ae2b6ed"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a3b5327f79ae2b6ed"
     },
     {
       "id": "native-v135",
@@ -562,7 +562,7 @@
       "by": "pd2",
       "what": "[RouteAsync] PlanDeadlineMs sync-path stuck-check last-round exemption + own-IC nested plan exemption (pdExemptSc, pdCutSc), docs/164 §7",
       "at": "2026-10-25T20:55:50.694Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-302",
@@ -572,7 +572,7 @@
       "by": "owstuckslice-sel",
       "what": "OverwatchStuck.cs overwatchstuckslice: longest stretch measured at the IsSelectable hook (us), docs/145 §12",
       "at": "2026-10-25T20:56:38.446Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-354",
@@ -582,7 +582,7 @@
       "by": "memlite",
       "what": "player memory lines: destroyed-but-alive via ScriptObject.Destroy + weak refs (docs/191)",
       "at": "2026-10-25T22:51:48.478Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v136",
@@ -593,7 +593,7 @@
       "by": "rctrim",
       "what": "[ResourceCache] TrimAfterCleanup experiment (rctrim.cpp)",
       "at": "2026-10-25T22:56:10.565Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-355",
@@ -603,7 +603,7 @@
       "by": "rctrim",
       "what": "rctrim + Boehm heap decommit/release static check",
       "at": "2026-10-25T22:56:10.786Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v137",
@@ -614,7 +614,7 @@
       "by": "memexp",
       "what": "docs/199 [MemDiag] TypeGrowth + [GC] SqrtHeapLimit (memexp.cpp)",
       "at": "2026-10-25T23:14:07.655Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-356",
@@ -624,7 +624,7 @@
       "by": "sims-3-modernization",
       "what": "docs/199 TypeGrowth + SqrtHeapLimit addresses",
       "at": "2026-10-25T23:14:07.877Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-357",
@@ -634,7 +634,7 @@
       "by": "allocsites-agent",
       "what": "docs/201 [MemDiag] AllocSites hook table and attribution",
       "at": "2026-10-26T00:49:16.357Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-358",
@@ -644,7 +644,7 @@
       "by": "sims-3-modernization",
       "what": "docs/200 §10 CC library lots by file rewrite (cc-lot-gen)",
       "at": "2026-10-26T01:01:03.438Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-359",
@@ -654,7 +654,7 @@
       "by": "allocsites-fix",
       "what": "docs/201 §11 alloc sites hook fault",
       "at": "2026-10-26T01:41:12.195Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-360",
@@ -664,7 +664,7 @@
       "by": "agent-allocsites-cores",
       "what": "docs/201 §12 EA core and Boehm reservations, arena feasibility",
       "at": "2026-10-26T02:39:49.449Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-361",
@@ -674,7 +674,7 @@
       "by": "sims-3-modernization",
       "what": "allocsites own-hook frames skipped (docs/201 §12.1, 0.36.85)",
       "at": "2026-10-26T02:46:03.149Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-362",
@@ -684,7 +684,7 @@
       "by": "sims-3-modernization",
       "what": "docs/67 crash Q: bp-cc-lots sim stall in Library lot place",
       "at": "2026-10-26T02:51:05.892Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-363",
@@ -694,7 +694,7 @@
       "by": "sims-3-modernization",
       "what": "docs/201 §13 allocsites3 results 2026-10-26",
       "at": "2026-10-26T04:27:21.923Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-364",
@@ -704,7 +704,7 @@
       "by": "allocsites4",
       "what": "docs/201 §14 allocsites v4: untracked regions, Ex hooks (0.36.86)",
       "at": "2026-10-26T04:40:18.569Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-365",
@@ -714,7 +714,7 @@
       "by": "sims-3-modernization",
       "what": "docs/67 §21: steady-state Frida crash, AllocSites stale module AVs, edittown game bin",
       "at": "2026-10-26T04:57:47.267Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-366",
@@ -724,7 +724,7 @@
       "by": "unseenfb",
       "what": "unseen-sim fallback (docs/202)",
       "at": "2026-10-26T05:25:05.550Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa4cfeee1f92bf047"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa4cfeee1f92bf047"
     },
     {
       "id": "fixes-303",
@@ -734,7 +734,7 @@
       "by": "unseenfb",
       "what": "UnseenFallback.cs unseenfbstuck / unseenfbplan / unseenfbteleport (docs/202)",
       "at": "2026-10-26T05:25:05.758Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa4cfeee1f92bf047"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa4cfeee1f92bf047"
     },
     {
       "id": "native-v138",
@@ -745,7 +745,7 @@
       "by": "unseenfb",
       "what": "docs/202 [UnseenFallback] plan deadline for unseen Sims (unseenfb.cpp)",
       "at": "2026-10-26T05:25:05.975Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa4cfeee1f92bf047"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa4cfeee1f92bf047"
     },
     {
       "id": "fixes-313",
@@ -755,7 +755,7 @@
       "by": "unseenfb-d",
       "what": "docs/202 §3.5-§3.6 D / D-arrive / D-leave (unseenfbpre, unseenfbarrive, unseenfbleave)",
       "at": "2026-10-26T06:23:42.627Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-d"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-d"
     },
     {
       "id": "fixes-323",
@@ -765,7 +765,7 @@
       "by": "unseenfb-c",
       "what": "docs/202 C1-C4 unseenfbsites push: lists pushed, ids pushed, pushes refused",
       "at": "2026-10-26T06:28:04.461Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-c"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-c"
     },
     {
       "id": "native-v139",
@@ -776,7 +776,7 @@
       "by": "unseenfb-c",
       "what": "docs/202 C1-C4 [UnseenFallback] site fallbacks ufc*",
       "at": "2026-10-26T06:28:10.311Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-c"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-c"
     },
     {
       "id": "fixes-326",
@@ -786,7 +786,7 @@
       "by": "unseenfb-d",
       "what": "docs/202 §3.5 D: no-verdict skips, verdicts filled from normal plans",
       "at": "2026-10-26T06:44:54.408Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-d"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-d"
     },
     {
       "id": "ledger-367",
@@ -796,7 +796,7 @@
       "by": "unseenfb-c",
       "what": "docs/202 §3.4 C1-C4 site fallbacks (unseenfb-c)",
       "at": "2026-10-26T06:57:25.829Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-c"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\unseenfb-c"
     },
     {
       "id": "ledger-368",
@@ -806,7 +806,7 @@
       "by": "ufb-crash-agent",
       "what": "docs/67 §22 Crash S: mint callvirt-miss fault on a freed receiver in sv-ufb-farcrowd-loop",
       "at": "2026-10-26T08:21:02.996Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-fix-ufb-crash"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-fix-ufb-crash"
     },
     {
       "id": "ledger-369",
@@ -816,7 +816,7 @@
       "by": "s3m-ufb-arena",
       "what": "docs/67 §22.2 crash S static: ArenaGuard, narrowing jobs",
       "at": "2026-10-26T09:05:42.814Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-arena"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-ufb-arena"
     },
     {
       "id": "ledger-370",
@@ -826,7 +826,7 @@
       "by": "s3m-wt-ufbpatch",
       "what": "Crash S patch host + frame rooting static check (docs/67 §22.3)",
       "at": "2026-10-26T09:31:09.631Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-wt-ufbpatch"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-wt-ufbpatch"
     },
     {
       "id": "ledger-371",
@@ -836,7 +836,7 @@
       "by": "s3m-ufb-audit",
       "what": "docs/67 §22.5 crash S frame-word mark audit (ts3native 0.36.97)",
       "at": "2026-10-26T10:04:58.129Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-audit"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-ufb-audit"
     },
     {
       "id": "ledger-372",
@@ -846,7 +846,7 @@
       "by": "s3m-ufb-desc-watch",
       "what": "Crash S chunk descriptor watch and restore (docs/67 §22.6)",
       "at": "2026-10-26T10:32:49.346Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-desc-watch"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-ufb-desc-watch"
     },
     {
       "id": "ledger-373",
@@ -856,7 +856,7 @@
       "by": "s3m-ufb-tailpad",
       "what": "Crash S arena chunk tail pad + DR writer watch (docs/67 §22.7)",
       "at": "2026-10-26T11:21:24.698Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-tailpad"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-ufb-tailpad"
     },
     {
       "id": "ledger-374",
@@ -866,7 +866,7 @@
       "by": "s3m-ufb-tailwatch",
       "what": "Crash S tail watch filter: DR hits were next-chunk header writes (docs/67 §22.8)",
       "at": "2026-10-26T11:59:43.782Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-tailwatch"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-ufb-tailwatch"
     },
     {
       "id": "ledger-375",
@@ -876,7 +876,7 @@
       "by": "s3m-fix-initobj",
       "what": "Crash S writer: MINT_INITOBJ 12-byte size on 8-byte slots (docs/67 §22.9)",
       "at": "2026-10-26T13:02:20.599Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-fix-initobj"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-fix-initobj"
     },
     {
       "id": "fixes-341",
@@ -886,7 +886,7 @@
       "by": "ufbd-trip",
       "what": "docs/202 §3.6.4 unseenfbtrip / unseenfbtriphold: mod lot-trip subclass runs/shortcuts/no spot, trip holds done/given up, colour refusals, no yield",
       "at": "2026-10-26T21:54:25.172Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufbd-trip"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-ufbd-trip"
     },
     {
       "id": "fixes-348",
@@ -896,7 +896,7 @@
       "by": "bugfix/ufb-guard-cost",
       "what": "docs/202 §5.7 E loop detector + loop breaker",
       "at": "2026-10-26T22:22:48.444Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ufb-guard-cost"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-ufb-guard-cost"
     },
     {
       "id": "ledger-377",
@@ -906,7 +906,7 @@
       "by": "sims-3-modernization",
       "what": "MonoThread P4 stale frame global breaks RouteAsync CanYield",
       "at": "2026-10-29T04:38:49.699Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-378",
@@ -916,7 +916,7 @@
       "by": "sims-3-modernization",
       "what": "AutShadow L3 self-check and EA MonoString layout (mono-cost2 crash)",
       "at": "2026-10-29T06:26:17.531Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-379",
@@ -926,7 +926,7 @@
       "by": "sims-3-modernization",
       "what": "AutShadow warm-up dating dictionary + LocalizeString RuntimeMethod redirect (0.36.108)",
       "at": "2026-10-29T07:15:41.697Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-380",
@@ -936,7 +936,7 @@
       "by": "sims-3-modernization",
       "what": "mono-cost4 void Mode R: G-M5 interface over-match, window overrun, GC lock entry cost, lazy gate",
       "at": "2026-10-29T08:28:32.200Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-381",
@@ -946,7 +946,7 @@
       "by": "agent-a33ad31ce562ef5f0",
       "what": "UnseenFallback Sites build/buy byte world+0x97B",
       "at": "2026-10-29T09:47:01.430Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a33ad31ce562ef5f0"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a33ad31ce562ef5f0"
     },
     {
       "id": "ledger-382",
@@ -956,7 +956,7 @@
       "by": "agent-mono-cost6",
       "what": "AutShadow answer table full: memo rows fill 1024 at load, resize + LRU (docs/122 §14.14)",
       "at": "2026-10-29T09:56:47.985Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-383",
@@ -966,7 +966,7 @@
       "by": "sims-3-modernization",
       "what": "AutShadow mono-cost6 mismatch causes, A4 split, cut cost (docs/122 §14.15)",
       "at": "2026-10-29T10:41:57.570Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-384",
@@ -976,7 +976,7 @@
       "by": "agent-crash-1029",
       "what": "docs/67 §25 bp-simbudget-v024 sim stall (not a crash)",
       "at": "2026-10-29T12:11:15.470Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-385",
@@ -986,7 +986,7 @@
       "by": "agent-golive-1029",
       "what": "docs/124 go-live plan update after Mode R 10-29",
       "at": "2026-10-29T12:11:15.704Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-371",
@@ -996,7 +996,7 @@
       "by": "agent bugfix/uf-posture-cycle-hook-frames",
       "what": "issue #89: UfHeld posture chain loop/runaway cut; posturepopcycle pops taken through the unwind",
       "at": "2026-10-29T12:25:48.694Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a19aa78cecc86cd1e"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a19aa78cecc86cd1e"
     },
     {
       "id": "ledger-386",
@@ -1006,7 +1006,7 @@
       "by": "agent bugfix/uf-posture-cycle-hook-frames",
       "what": "issue #92: interpreter frames added by ts3fixes hooks",
       "at": "2026-10-29T12:25:48.926Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a19aa78cecc86cd1e"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a19aa78cecc86cd1e"
     },
     {
       "id": "ledger-387",
@@ -1016,7 +1016,7 @@
       "by": "agent-monocost8",
       "what": "AutShadow change-only list refresh and Sim tiers (0.36.114)",
       "at": "2026-10-29T13:24:50.133Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-388",
@@ -1026,7 +1026,7 @@
       "by": "agent-affinity-1029",
       "what": "docs/203 thread affinity and spin loops (Mjolnir_IV check)",
       "at": "2026-10-29T13:44:11.005Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-373",
@@ -1036,7 +1036,7 @@
       "by": "agent feature/seasons-spread-ea-fixes",
       "what": "issue #82 seasonimposter: lots queued, warm rebuilds in play, cold rebuilds in play, rebuilt at save/travel flush, dropped, longest rebuild ms, most waiting",
       "at": "2026-10-29T13:55:44.399Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a4f6bed55ef40a97a"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a4f6bed55ef40a97a"
     },
     {
       "id": "fixes-380",
@@ -1046,7 +1046,7 @@
       "by": "agent feature/seasons-spread-ea-fixes",
       "what": "issues #86-#90 EA fixes: preferredservice x3, socialworkeronlot x2, eanullguards x4, showstagethrowables, firepitchair",
       "at": "2026-10-29T13:55:44.641Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a4f6bed55ef40a97a"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a4f6bed55ef40a97a"
     },
     {
       "id": "ledger-389",
@@ -1056,7 +1056,7 @@
       "by": "sims-3-modernization",
       "what": "AutShadow dirty lots, tier cache, list tiers (docs/122 §14.17)",
       "at": "2026-10-29T14:32:27.394Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-390",
@@ -1066,7 +1066,7 @@
       "by": "sims-3-modernization",
       "what": "UnseenFallback Sites Build/Buy window: poll watch of world+0x97B (0.36.117)",
       "at": "2026-10-29T15:37:05.978Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-391",
@@ -1076,7 +1076,7 @@
       "by": "sims-3-modernization",
       "what": "AutShadow list kinds, lot-vector prints, tier triggers, shared cut, gardening A2 (0.36.116)",
       "at": "2026-10-29T15:40:02.293Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-392",
@@ -1086,7 +1086,7 @@
       "by": "agent-issue98-99",
       "what": "docs/67 §26-27: issues #98/#99 contributor crashes (ConformToRouteController actor, thumbnail pose buffer)",
       "at": "2026-10-29T23:49:50.752Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-393",
@@ -1096,7 +1096,7 @@
       "by": "sims-3-modernization",
       "what": "docs/122 §14.19 mono-cost11 BP cut round: seeding, causes, pointer prints, RowHot",
       "at": "2026-10-29T23:58:03.500Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v141",
@@ -1107,7 +1107,7 @@
       "by": "agent bugfix/ea-actor-pose-lifetime",
       "what": "[EaCrashFixes] ConformActor + ThumbPose guards (issues #98/#99)",
       "at": "2026-10-30T00:06:56.086Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af1f33dd99df8982c"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af1f33dd99df8982c"
     },
     {
       "id": "ledger-394",
@@ -1117,7 +1117,7 @@
       "by": "agent bugfix/ea-actor-pose-lifetime",
       "what": "EaCrashFixes ConformActor/ThumbPose fixes for #98/#99",
       "at": "2026-10-30T00:06:56.414Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af1f33dd99df8982c"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af1f33dd99df8982c"
     },
     {
       "id": "fixes-391",
@@ -1127,7 +1127,7 @@
       "by": "agent issue91-100",
       "what": "issues #100 ageupkeepoutfits (kept, empty-outfit Sims seen) + #91 deadrefguards/deadrefsweep (Get refusals, aging refusals, holder entries removed, passes, slices, max slice us, total ms, save pass us, aborted)",
       "at": "2026-10-30T01:05:15.414Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a8046dfa988b7195e"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a8046dfa988b7195e"
     },
     {
       "id": "ledger-395",
@@ -1137,7 +1137,7 @@
       "by": "agent issue91-100",
       "what": "issues #91/#100 EA dead-reference holders and age-up outfit wipe (docs/205)",
       "at": "2026-10-30T01:05:15.682Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a8046dfa988b7195e"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a8046dfa988b7195e"
     },
     {
       "id": "ledger-396",
@@ -1147,7 +1147,7 @@
       "by": "mono-cost12",
       "what": "docs/122 §14.20 mono-cost12: typed marks, IP overruns",
       "at": "2026-10-30T01:06:52.476Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae0aa58f1764a6bd7"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae0aa58f1764a6bd7"
     },
     {
       "id": "fixes-411",
@@ -1157,7 +1157,7 @@
       "by": "agent-save-cleanup-aggressive",
       "what": "savecleanup spread pass + savecleanupaggressive: passes, slices, max slice us, total ms, refused, non-household snapshots, aggressive pairs, history entries, dead outfits, dead disposed, cleanse Overwatch stand-downs, dead passport lists seen",
       "at": "2026-10-30T01:25:07.494Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ac4f1077eba8ef51f"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ac4f1077eba8ef51f"
     },
     {
       "id": "fixes-423",
@@ -1167,7 +1167,7 @@
       "by": "agent-save-cleanup-aggressive",
       "what": "played households: set size, new ids added, lighter-tier actions (played Sims within kPlayedGenerations), aggressive actions skipped for played Sims",
       "at": "2026-10-30T01:42:40.515Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ac4f1077eba8ef51f"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ac4f1077eba8ef51f"
     },
     {
       "id": "ledger-397",
@@ -1177,7 +1177,7 @@
       "by": "mono-cost13",
       "what": "docs/122 §14.21 mono-cost13: RunSkip, delta publish, cut split",
       "at": "2026-10-30T02:21:12.414Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae0aa58f1764a6bd7"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae0aa58f1764a6bd7"
     },
     {
       "id": "native-v142",
@@ -1188,7 +1188,7 @@
       "by": "agent worktree-agent-a61a3ed4277fcba86",
       "what": "[RouteAsync] WorkerWait: event-driven job-start wait (docs/203 C2)",
       "at": "2026-10-30T03:01:53.875Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a61a3ed4277fcba86"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a61a3ed4277fcba86"
     },
     {
       "id": "ledger-398",
@@ -1198,7 +1198,7 @@
       "by": "agent-ab06a65",
       "what": "docs/206 worker window options",
       "at": "2026-10-30T03:31:01.329Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ab06a65a8831a7240"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ab06a65a8831a7240"
     },
     {
       "id": "ledger-399",
@@ -1208,7 +1208,7 @@
       "by": "agent-af6b4ba7",
       "what": "docs/206 §7 Satb copy on first write: S0 probe, barrier, redirect, offline proof",
       "at": "2026-10-30T04:29:23.845Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af6b4ba7d6aa0fdcc"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af6b4ba7d6aa0fdcc"
     },
     {
       "id": "native-v143",
@@ -1219,7 +1219,7 @@
       "by": "mintcall-lane",
       "what": "docs/139 §5 [MonoFast] CallPath call/return fast path counters",
       "at": "2026-10-30T05:16:50.880Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aba3363f8bdf134e7"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aba3363f8bdf134e7"
     },
     {
       "id": "fixes-427",
@@ -1229,7 +1229,7 @@
       "by": "agent-compaction",
       "what": "docs/204 Compaction: verdicts asked, compactions started, offered, accepted, declined, refused by state, reload failed/skipped, queue items recorded, re-pushed, not restorable, Test failed or target gone, push threw",
       "at": "2026-10-30T06:15:37.878Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a6f8266a55a2771bd"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a6f8266a55a2771bd"
     },
     {
       "id": "fixes-439",
@@ -1239,7 +1239,7 @@
       "by": "agent-compaction",
       "what": "docs/204 Compaction: restores finished (world back, restore step ran)",
       "at": "2026-10-30T06:26:49.156Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a6f8266a55a2771bd"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a6f8266a55a2771bd"
     },
     {
       "id": "fixes-440",
@@ -1249,7 +1249,7 @@
       "by": "agent-venuememo",
       "what": "venuememo: GetTuning memo + venue score typed rain-list scan (docs/122 §14.24)",
       "at": "2026-10-30T09:25:55.882Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a9a9d86b67d5c5091"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a9a9d86b67d5c5091"
     },
     {
       "id": "ledger-400",
@@ -1259,7 +1259,7 @@
       "by": "agent-venuememo",
       "what": "venuememo exactness (docs/122 §14.24)",
       "at": "2026-10-30T09:25:56.129Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a9a9d86b67d5c5091"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a9a9d86b67d5c5091"
     },
     {
       "id": "ledger-401",
@@ -1269,7 +1269,7 @@
       "by": "satb-s0b-agent",
       "what": "Satb IC argument logging (docs/206 §9)",
       "at": "2026-10-30T09:38:16.886Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-acf9e349dffaa89b7"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-acf9e349dffaa89b7"
     },
     {
       "id": "fixes-448",
@@ -1279,7 +1279,7 @@
       "by": "agent-offload3",
       "what": "docs/208 offload3 Mode R: env + bcast items/A0/A1/A2/A4/A5/exc/dry/dryEq",
       "at": "2026-10-30T09:41:51.969Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adc1d339d8c12619b"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adc1d339d8c12619b"
     },
     {
       "id": "ledger-402",
@@ -1289,7 +1289,7 @@
       "by": "agent-offload3",
       "what": "docs/208 offload3 closures",
       "at": "2026-10-30T09:41:52.203Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adc1d339d8c12619b"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-adc1d339d8c12619b"
     },
     {
       "id": "ledger-403",
@@ -1299,7 +1299,7 @@
       "by": "mono-cost15-agent",
       "what": "docs/122 §14.25 mono-cost15: transient objects, host-test classes, shared list walk, RunSkip fix",
       "at": "2026-10-30T09:45:10.081Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ab281a1ce34a2f737"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ab281a1ce34a2f737"
     },
     {
       "id": "fixes-466",
@@ -1309,7 +1309,7 @@
       "by": "issue-97-vacation",
       "what": "Generations free vacation EA fixes (issue #97): export, store guard + load repair, return skip, teen delete, exit return, null listener, import ids/expiry",
       "at": "2026-10-30T10:30:43.528Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a057530aaf84bc935"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a057530aaf84bc935"
     },
     {
       "id": "fixes-481",
@@ -1319,7 +1319,7 @@
       "by": "offload3-act",
       "what": "docs/208 §8 offload apply: env ready/applied/none/stale/unchecked, bcast ready/applied/none/stale/unchecked",
       "at": "2026-10-30T10:37:08.424Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a75e200f02a29c62c"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a75e200f02a29c62c"
     },
     {
       "id": "ledger-404",
@@ -1329,7 +1329,7 @@
       "by": "offload3-act",
       "what": "docs/206 §10 + docs/208 §8 Satb runtime writers sized, offload apply",
       "at": "2026-10-30T10:37:08.639Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a75e200f02a29c62c"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a75e200f02a29c62c"
     },
     {
       "id": "fixes-491",
@@ -1339,7 +1339,7 @@
       "by": "agent wake-probe",
       "what": "docs/210 wakeprobe/wakepark/wakepoll: SimUpdate passes + sampled us by seen/unseen x LOD, exit-reason polls by class, waits seen/unseen, idle passes by class, UpdateReactions calls + sampled us, yielded samples, classify calls + us, parks, park ticks, parks woken early, wake-all, parks refused, long polls, polls woken, deadline ends, shared waiter, max overshoot",
       "at": "2026-10-30T10:38:47.316Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a12e01ce01e162268"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a12e01ce01e162268"
     },
     {
       "id": "ledger-405",
@@ -1349,7 +1349,7 @@
       "by": "agent wake-probe",
       "what": "docs/210 unseen wake-ups: UpdateTimer dead in 1.67, exit-reason writers, park/poll wake safety",
       "at": "2026-10-30T10:39:02.249Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a12e01ce01e162268"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a12e01ce01e162268"
     },
     {
       "id": "ledger-406",
@@ -1359,7 +1359,7 @@
       "by": "mono-cost16",
       "what": "docs/122 §14.27 mono-cost16 cut round",
       "at": "2026-10-30T10:39:48.080Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a8963c21eef774cea"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a8963c21eef774cea"
     },
     {
       "id": "fixes-530",
@@ -1369,7 +1369,7 @@
       "by": "agent wake-probe",
       "what": "docs/210 wakeprobe: SimUpdate timed samples by class (seenHi, seenLo, unseenHi, unseenLo)",
       "at": "2026-10-30T10:40:09.762Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a12e01ce01e162268"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a12e01ce01e162268"
     },
     {
       "id": "ledger-407",
@@ -1379,7 +1379,7 @@
       "by": "mono-cost17",
       "what": "docs/122 §14.28 mono-cost17 cut round",
       "at": "2026-10-30T12:38:14.439Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a8963c21eef774cea"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a8963c21eef774cea"
     },
     {
       "id": "ledger-408",
@@ -1389,7 +1389,7 @@
       "by": "agent-golive",
       "what": "docs/124 §17 go-live consume build (Mode 3, ObjStale, bands)",
       "at": "2026-10-30T15:12:20.995Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-acc34829cef6d432a"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-acc34829cef6d432a"
     },
     {
       "id": "fixes-534",
@@ -1399,7 +1399,7 @@
       "by": "satb7",
       "what": "docs/206 §15 autofftick: Mode R tick item: items, A0, A2, aborted/unfinished",
       "at": "2026-10-30T15:59:11.409Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a75e200f02a29c62c"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a75e200f02a29c62c"
     },
     {
       "id": "ledger-409",
@@ -1409,7 +1409,7 @@
       "by": "satb7",
       "what": "docs/206 §15 Satb native writers (PR #105)",
       "at": "2026-10-30T15:59:11.626Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a75e200f02a29c62c"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a75e200f02a29c62c"
     },
     {
       "id": "fixes-538",
@@ -1419,7 +1419,7 @@
       "by": "golive-cost-guard",
       "what": "docs/124 §17.10 go-live crowd cost guard: windows measured, skip windows, searches skipped, last ratio",
       "at": "2026-10-31T00:52:49.255Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-golive-guard"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-golive-guard"
     },
     {
       "id": "fixes-542",
@@ -1429,7 +1429,7 @@
       "by": "ghost-walk",
       "what": "docs/202 §3.8 D-ghost: ghosts started, finished, snapped by camera, no handoff point, refused route shape, last leg failed, physical steps, longest ghost sim-min",
       "at": "2026-10-31T01:10:09.543Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-ghost-walk"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-ghost-walk"
     },
     {
       "id": "fixes-550",
@@ -1439,7 +1439,7 @@
       "by": "mono-round-7",
       "what": "AutLive.cs autlivelate (docs/217 L1) 542-557 + G8 counters 558-566",
       "at": "2026-10-31T02:10:44.620Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-410",
@@ -1449,7 +1449,7 @@
       "by": "aut-rain-h11",
       "what": "docs/127 H11 shelter answer: worker callvirt skip",
       "at": "2026-10-31T03:46:03.171Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-aut-rain-h11"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-aut-rain-h11"
     },
     {
       "id": "fixes-575",
@@ -1459,7 +1459,7 @@
       "by": "aut-rain-h11",
       "what": "go-live feature mask (9 bits): searches per bit, mismatches per bit (dry unequal/sim-mis/nocmp), give-ups per bit (live-drop/nocmp)",
       "at": "2026-10-31T03:52:17.673Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-aut-rain-h11"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-aut-rain-h11"
     },
     {
       "id": "fixes-602",
@@ -1469,7 +1469,7 @@
       "by": "bugfix/autshadow-mvid-gap",
       "what": "[AutShadow] G-M6 closure IL hash: methods hashed, mismatches, time us",
       "at": "2026-10-31T04:16:58.627Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-autshadow-mvid-gap"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-autshadow-mvid-gap"
     },
     {
       "id": "fixes-605",
@@ -1479,7 +1479,7 @@
       "by": "bugfix/autshadow-mvid-gap",
       "what": "[AutShadow] G-M6 guard faults",
       "at": "2026-10-31T05:54:59.452Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-autshadow-mvid-gap"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-autshadow-mvid-gap"
     },
     {
       "id": "fixes-606",
@@ -1489,7 +1489,7 @@
       "by": "bugfix/autshadow-mvid-gap",
       "what": "[AutShadow] G-M6 owners skipped per load",
       "at": "2026-10-31T06:47:16.896Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-autshadow-mvid-gap"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-autshadow-mvid-gap"
     },
     {
       "id": "fixes-607",
@@ -1499,7 +1499,7 @@
       "by": "aut-rain-attrib",
       "what": "H11 rain abort paths: arm refused (no act span), arm refused (not worker), hook abort, done-rule abort",
       "at": "2026-10-31T07:26:47.876Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-aut-rain-h11"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-aut-rain-h11"
     },
     {
       "id": "ledger-411",
@@ -1509,7 +1509,7 @@
       "by": "pr-117-import",
       "what": "[EaCrashFixes] GeomBoneIndex (PR #117)",
       "at": "2026-10-31T10:40:02.622Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-412",
@@ -1519,7 +1519,7 @@
       "by": "pr-117-import",
       "what": "[EaCrashFixes] MintDivGuard (PR #117)",
       "at": "2026-10-31T10:40:02.845Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-413",
@@ -1529,7 +1529,7 @@
       "by": "pr-117-import",
       "what": "[EaCrashFixes] GeomNoMaterial (PR #117)",
       "at": "2026-10-31T10:40:03.081Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v144",
@@ -1540,7 +1540,7 @@
       "by": "pr-117-import",
       "what": "[EaCrashFixes] MintDivGuard counters (PR #117)",
       "at": "2026-10-31T10:40:03.300Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-611",
@@ -1550,7 +1550,7 @@
       "by": "golive-unseen",
       "what": "[AutShadow] unseen-direct go-live (docs/222): scope/snap counters, direct consume, D2 live Test, per-path guard, dry by class",
       "at": "2026-10-31T12:47:57.058Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-golive-unseen"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-golive-unseen"
     },
     {
       "id": "fixes-641",
@@ -1560,7 +1560,7 @@
       "by": "unseen-route-relaxed",
       "what": "docs/202 §3.9 unseenroute (relaxed unseen routing): acts, acts without verdict, acts with colour unknown, fast-leg travel estimates, snap-back placed mid-trip, snap-back planned from the stand",
       "at": "2026-10-31T13:22:21.224Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v145",
@@ -1571,7 +1571,7 @@
       "by": "unseen-route-relaxed2",
       "what": "docs/202 §3.9.5 [UnseenGhost]: ghost set adds/removes/live/max, footprint enables skipped, agent updates skipped, expiries, refusals",
       "at": "2026-10-31T13:46:26.921Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-647",
@@ -1581,7 +1581,7 @@
       "by": "unseen-route-relaxed2",
       "what": "docs/202 §3.9.6-3.9.8 unseenroute2: other-task acts by family, group acts, children, B pass, C learn plan, C cached hit/refuse, D repair, ghost starts/exits/exit-reinserts",
       "at": "2026-10-31T13:46:27.158Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-659",
@@ -1591,7 +1591,7 @@
       "by": "autunseen-pacing",
       "what": "unseen-direct pacing (charged us, forced yields) + G8 split by unseen/seen actor (pushes, no-pick, GoHome, searches) + unseen Sim-hours",
       "at": "2026-10-31T20:15:51.864Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-670",
@@ -1601,7 +1601,7 @@
       "by": "autunseen-defcmp",
       "what": "docs/222 §9 autunseencmp (Dry): unseen actors' worker Test/score vs the game's C2 per pair on every slice: searches, pairs, worker-fail/game-pass, worker-pass/game-fail, both pass, both fail, late-slice pairs, late-slice mismatches, objects skipped, snapped slices",
       "at": "2026-10-31T23:49:15.441Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-autunseen-defcmp"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-autunseen-defcmp"
     },
     {
       "id": "doc-224",
@@ -1611,7 +1611,7 @@
       "by": "pr-r6-import",
       "what": "outfitwaitpoll (PR #146, issue #115)",
       "at": "2026-11-01T00:45:02.558Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "doc-225",
@@ -1621,7 +1621,7 @@
       "by": "pr-r6-import",
       "what": "bakesaleseller (PR #147, issue #102)",
       "at": "2026-11-01T00:45:02.743Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-414",
@@ -1631,7 +1631,7 @@
       "by": "pr-r6-import",
       "what": "outfitwaitpoll (PR #146)",
       "at": "2026-11-01T00:45:02.959Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-415",
@@ -1641,7 +1641,7 @@
       "by": "pr-r6-import",
       "what": "bakesaleseller (PR #147)",
       "at": "2026-11-01T00:45:03.164Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-416",
@@ -1651,7 +1651,7 @@
       "by": "pr-r6-import",
       "what": "[EaCrashFixes] WorldAStarRefs + PortalFlagRefs (PR #136)",
       "at": "2026-11-01T00:45:03.354Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-680",
@@ -1661,7 +1661,7 @@
       "by": "pr-r6-import",
       "what": "outfitwaitpoll (PR #146): stale, polls, ended",
       "at": "2026-11-01T00:45:03.543Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-683",
@@ -1671,7 +1671,7 @@
       "by": "pr-r6-import",
       "what": "bakesaleseller (PR #147): reads, rearmed",
       "at": "2026-11-01T00:45:03.749Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v146",
@@ -1682,7 +1682,7 @@
       "by": "pr-r6-import",
       "what": "[EaCrashFixes] WorldAStarRefs + PortalFlagRefs counters (PR #136)",
       "at": "2026-11-01T00:45:03.959Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-685",
@@ -1692,7 +1692,7 @@
       "by": "autunseen-rh",
       "what": "docs/222 §10 autunseenrh: unseen-direct rabbit-hole pairs sent to the game's C1",
       "at": "2026-11-01T01:55:50.245Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-autunseen-rh"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-autunseen-rh"
     },
     {
       "id": "fixes-686",
@@ -1702,7 +1702,7 @@
       "by": "autunseen-rh",
       "what": "docs/222 §10 autunseencmp: worker-pass/game-fail pairs whose worker score is 0",
       "at": "2026-11-01T01:58:04.720Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-autunseen-rh"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-autunseen-rh"
     },
     {
       "id": "fixes-2002",
@@ -1712,7 +1712,7 @@
       "by": "dalexlol-pr148",
       "what": "uniformbackup (PR #148, issue #101): counter slot 2002, array int[2003]",
       "at": "2026-11-01T07:14:37.112Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-pr148"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-pr148"
     },
     {
       "id": "ledger-901",
@@ -1722,7 +1722,7 @@
       "by": "dalexlol-pr148",
       "what": "uniformbackup (PR #148, issue #101, docs/502)",
       "at": "2026-11-01T07:14:37.112Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-pr148"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-pr148"
     },
     {
       "id": "fixes-2000",
@@ -1732,7 +1732,7 @@
       "by": "dalexlol-pr153",
       "what": "menumaven (PR #153, docs/501)",
       "at": "2026-11-01T10:31:43.365Z",
-      "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+      "worktree": "<scratchpad>"
     },
     {
       "id": "ledger-900",
@@ -1742,7 +1742,7 @@
       "by": "dalexlol-pr153",
       "what": "menumaven (PR #153, docs/501)",
       "at": "2026-11-01T10:31:43.365Z",
-      "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+      "worktree": "<scratchpad>"
     },
     {
       "id": "doc-501",
@@ -1752,7 +1752,7 @@
       "by": "dalexlol-pr153",
       "what": "menumaven (PR #153)",
       "at": "2026-11-01T10:31:43.365Z",
-      "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+      "worktree": "<scratchpad>"
     },
     {
       "id": "fixes-2003",
@@ -1762,7 +1762,7 @@
       "by": "dalexlol-pr158",
       "what": "outfitwaitpoll causes (PR #158, docs/224 §5)",
       "at": "2026-11-01T10:31:43.365Z",
-      "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+      "worktree": "<scratchpad>"
     },
     {
       "id": "fixes-2008",
@@ -1772,7 +1772,7 @@
       "by": "dalexlol-pr158",
       "what": "outfitwaitpoll clears, dropped callbacks, on-screen (PR #158, docs/224 §5)",
       "at": "2026-11-01T10:31:43.365Z",
-      "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+      "worktree": "<scratchpad>"
     },
     {
       "id": "fixes-2014",
@@ -1782,7 +1782,7 @@
       "by": "dalexlol-pr164",
       "what": "nullservice (PR #164, docs/504)",
       "at": "2026-11-01T10:31:43.365Z",
-      "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+      "worktree": "<scratchpad>"
     },
     {
       "id": "ledger-903",
@@ -1792,7 +1792,7 @@
       "by": "dalexlol-pr164",
       "what": "nullservice (PR #164, docs/504)",
       "at": "2026-11-01T10:31:43.365Z",
-      "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+      "worktree": "<scratchpad>"
     },
     {
       "id": "doc-504",
@@ -1802,7 +1802,7 @@
       "by": "dalexlol-pr164",
       "what": "nullservice (PR #164)",
       "at": "2026-11-01T10:31:43.365Z",
-      "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+      "worktree": "<scratchpad>"
     },
     {
       "id": "fixes-2015",
@@ -1812,7 +1812,7 @@
       "by": "dalexlol-pr167",
       "what": "rabbitholedoor (PR #167, docs/505)",
       "at": "2026-11-01T10:31:43.365Z",
-      "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+      "worktree": "<scratchpad>"
     },
     {
       "id": "ledger-904",
@@ -1822,7 +1822,7 @@
       "by": "dalexlol-pr167",
       "what": "rabbitholedoor (PR #167, docs/505)",
       "at": "2026-11-01T10:31:43.365Z",
-      "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+      "worktree": "<scratchpad>"
     },
     {
       "id": "doc-505",
@@ -1832,7 +1832,7 @@
       "by": "dalexlol-pr167",
       "what": "rabbitholedoor (PR #167)",
       "at": "2026-11-01T10:31:43.365Z",
-      "worktree": "C:Users\rodneAppDataLocalTempclaudeC--Users-rodne-IdeaProjects-sims-3-modernizatione6bfb8b4-38e0-46f9-8504-9bab9fed282bscratchpadwt-dalex"
+      "worktree": "<scratchpad>"
     },
     {
       "id": "doc-506",
@@ -1913,7 +1913,7 @@
       "by": "unseenanim",
       "what": "[UnseenAnim] U-A1 docs/144 §3.4",
       "at": "2026-11-01T22:31:33.997Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-417",
@@ -1923,7 +1923,7 @@
       "by": "unseenanim",
       "what": "U-A1 unseen anim throttle (docs/144 §3.4)",
       "at": "2026-11-01T22:31:34.255Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-687",
@@ -1933,7 +1933,7 @@
       "by": "showoffbadges",
       "what": "routefaillog: active-household failed route plans / DoRoutes logged, lines over cap (showoff-badges-route)",
       "at": "2026-11-01T22:33:05.114Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "doc-226",
@@ -1943,7 +1943,7 @@
       "by": "showoffbadges",
       "what": "Show Off Badges route failure triage (routefaillog, showoff-badges-route)",
       "at": "2026-11-01T22:33:05.304Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v148",
@@ -1954,7 +1954,7 @@
       "by": "unseencost",
       "what": "[UnseenCost] probe, unseen-check cost per site",
       "at": "2026-11-01T23:32:30.512Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseenprobe"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-unseenprobe"
     },
     {
       "id": "fixes-690",
@@ -1964,7 +1964,7 @@
       "by": "unseencost",
       "what": "unseencost probe: per-site calls/top/sampled/us, interop, repeat ratio, self cost",
       "at": "2026-11-01T23:32:30.722Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseenprobe"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-unseenprobe"
     },
     {
       "id": "doc-227",
@@ -1974,7 +1974,7 @@
       "by": "unseencost",
       "what": "unseen-check cost probe and central unseen table",
       "at": "2026-11-01T23:32:30.931Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseenprobe"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-unseenprobe"
     },
     {
       "id": "native-v149",
@@ -1985,7 +1985,7 @@
       "by": "unseentable",
       "what": "[UnseenTable] central per-tick unseen table (utb*), docs/227 §5",
       "at": "2026-11-02T01:02:16.683Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseentable"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-unseentable"
     },
     {
       "id": "fixes-744",
@@ -1995,7 +1995,7 @@
       "by": "unseentable",
       "what": "unseentable: script table fetches, answers, misses, mismatches by direction",
       "at": "2026-11-02T01:02:16.915Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseentable"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-unseentable"
     },
     {
       "id": "ledger-418",
@@ -2005,7 +2005,7 @@
       "by": "unseentable",
       "what": "unseen table + UnseenAnim cap (docs/227 §6, docs/144 §3.5)",
       "at": "2026-11-02T01:02:17.163Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseentable"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-unseentable"
     },
     {
       "id": "native-v150",
@@ -2016,7 +2016,7 @@
       "by": "unseenobj",
       "what": "[UnseenAnim] Objects: non-Sim pose histogram + unseen object decimation (ao*)",
       "at": "2026-11-02T01:24:09.817Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseenobj"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-unseenobj"
     },
     {
       "id": "ledger-419",
@@ -2026,7 +2026,7 @@
       "by": "unseenobj",
       "what": "unseenobj",
       "at": "2026-11-02T01:24:10.068Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-unseenobj"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-unseenobj"
     },
     {
       "id": "doc-228",
@@ -2036,7 +2036,7 @@
       "by": "rm-agent",
       "what": "unseen root-motion coarse steps",
       "at": "2026-11-02T01:50:25.592Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-420",
@@ -2046,7 +2046,7 @@
       "by": "rm-agent",
       "what": "unseen root-motion coarse steps",
       "at": "2026-11-02T01:50:25.824Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v151",
@@ -2057,7 +2057,7 @@
       "by": "unseenrm",
       "what": "[UnseenRootMotion] probe + shortlist (rm*), docs/228",
       "at": "2026-11-02T01:58:33.336Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-rootmotion"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-rootmotion"
     },
     {
       "id": "native-v152",
@@ -2068,7 +2068,7 @@
       "by": "utblazy",
       "what": "[UnseenTable] lazy rows + RefreshTicks: utbRowCalc, utbRowSampUs10, utbRowSamp, utbLazyHits, utbForced (docs/227 §8)",
       "at": "2026-11-02T02:08:45.683Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-utblazy"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-utblazy"
     },
     {
       "id": "fixes-750",
@@ -2078,7 +2078,7 @@
       "by": "utblazy",
       "what": "unseencost sites utfetch + utlookup (UnseenCost.cs, docs/227 §9): calls/top/timed/us each",
       "at": "2026-11-02T03:13:48.363Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-utblazy"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-utblazy"
     },
     {
       "id": "doc-230",
@@ -2088,7 +2088,7 @@
       "by": "ea-laptop-session",
       "what": "EA-laptop / 1.69 port lane (2 of 10: 230 ea-app-edition, 231 mod-version-popup, 232 ea-port-design, 233 ea-mods-1-69, 234-239 smoke/ported-features/managed-side)",
       "at": "2026-11-02T04:20:15.148Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "doc-231",
@@ -2098,7 +2098,7 @@
       "by": "ea-laptop-session",
       "what": "EA-laptop / 1.69 port lane (3 of 10: 230 ea-app-edition, 231 mod-version-popup, 232 ea-port-design, 233 ea-mods-1-69, 234-239 smoke/ported-features/managed-side)",
       "at": "2026-11-02T04:20:15.362Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "doc-232",
@@ -2108,7 +2108,7 @@
       "by": "ea-laptop-session",
       "what": "EA-laptop / 1.69 port lane (4 of 10: 230 ea-app-edition, 231 mod-version-popup, 232 ea-port-design, 233 ea-mods-1-69, 234-239 smoke/ported-features/managed-side)",
       "at": "2026-11-02T04:20:15.574Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "doc-233",
@@ -2118,7 +2118,7 @@
       "by": "ea-laptop-session",
       "what": "EA-laptop / 1.69 port lane (5 of 10: 230 ea-app-edition, 231 mod-version-popup, 232 ea-port-design, 233 ea-mods-1-69, 234-239 smoke/ported-features/managed-side)",
       "at": "2026-11-02T04:20:15.764Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "doc-234",
@@ -2128,7 +2128,7 @@
       "by": "ea-laptop-session",
       "what": "EA-laptop / 1.69 port lane (6 of 10: 230 ea-app-edition, 231 mod-version-popup, 232 ea-port-design, 233 ea-mods-1-69, 234-239 smoke/ported-features/managed-side)",
       "at": "2026-11-02T04:20:15.995Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "doc-235",
@@ -2138,7 +2138,7 @@
       "by": "ea-laptop-session",
       "what": "EA-laptop / 1.69 port lane (7 of 10: 230 ea-app-edition, 231 mod-version-popup, 232 ea-port-design, 233 ea-mods-1-69, 234-239 smoke/ported-features/managed-side)",
       "at": "2026-11-02T04:20:16.184Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "doc-236",
@@ -2148,7 +2148,7 @@
       "by": "ea-laptop-session",
       "what": "EA-laptop / 1.69 port lane (8 of 10: 230 ea-app-edition, 231 mod-version-popup, 232 ea-port-design, 233 ea-mods-1-69, 234-239 smoke/ported-features/managed-side)",
       "at": "2026-11-02T04:20:16.406Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "doc-237",
@@ -2158,7 +2158,7 @@
       "by": "ea-laptop-session",
       "what": "EA-laptop / 1.69 port lane (9 of 10: 230 ea-app-edition, 231 mod-version-popup, 232 ea-port-design, 233 ea-mods-1-69, 234-239 smoke/ported-features/managed-side)",
       "at": "2026-11-02T04:20:16.639Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "doc-238",
@@ -2168,7 +2168,7 @@
       "by": "ea-laptop-session",
       "what": "EA-laptop / 1.69 port lane (10 of 10: 230 ea-app-edition, 231 mod-version-popup, 232 ea-port-design, 233 ea-mods-1-69, 234-239 smoke/ported-features/managed-side)",
       "at": "2026-11-02T04:20:16.865Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "doc-239",
@@ -2178,7 +2178,7 @@
       "by": "ea-laptop-session",
       "what": "EA-laptop / 1.69 port lane (239)",
       "at": "2026-11-02T04:20:23.797Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v153",
@@ -2189,7 +2189,7 @@
       "by": "fix/rm-shortlist-late",
       "what": "[UnseenRootMotion] Mode 1 late starts: insert hook, clip dirty, bit 15, audit walks (docs/228 §10)",
       "at": "2026-11-02T05:37:05.406Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-rmfix"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-rmfix"
     },
     {
       "id": "native-v154",
@@ -2200,7 +2200,7 @@
       "by": "fix/rm-shortlist-late",
       "what": "docs/228 §11 [UnseenRootMotion] Mode 2 coarse unseen Sims (rm2*): decisions per reason, merges, snaps, lost, camera, drift, route ends, route records",
       "at": "2026-11-02T06:13:33.247Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-rmfix"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-rmfix"
     },
     {
       "id": "native-v155",
@@ -2211,7 +2211,7 @@
       "by": "fix/rm-shortlist-late",
       "what": "docs/228 §11.x [UnseenRootMotion] Mode 2 script camera IC hooks: rm2CamIc[11] per IC, rm2CamIcOff",
       "at": "2026-11-02T06:21:43.789Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-rmfix"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-rmfix"
     },
     {
       "id": "native-v156",
@@ -2222,7 +2222,7 @@
       "by": "unseenrm5-crash",
       "what": "docs/144 §3.5 [UnseenAnim] aaSlotReset, aaStale (crash triage 11-02) + docs/228 [UnseenRootMotion] rmSlMissHold",
       "at": "2026-11-02T07:48:19.556Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-421",
@@ -2232,7 +2232,7 @@
       "by": "unseenrm5-crash",
       "what": "docs/144 §3.5 drain crash 11-02",
       "at": "2026-11-02T08:06:15.827Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v157",
@@ -2243,7 +2243,7 @@
       "by": "fix/rm-miss",
       "what": "UnseenRootMotion SacsHold mode + SACS driver/actor histograms (docs/228 §11)",
       "at": "2026-11-02T10:58:22.645Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims3-wt-rmmiss"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-rmmiss"
     },
     {
       "id": "native-v158",
@@ -2254,7 +2254,7 @@
       "by": "fix/rm-miss2",
       "what": "UnseenRootMotion Mode 1 walk-1 rescan rmSlW1Late (docs/228 §10.7)",
       "at": "2026-11-02T13:38:19.046Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-422",
@@ -2264,7 +2264,7 @@
       "by": "sims-3-modernization",
       "what": "docs/228 §10.7 walk-1 flips without a clip write",
       "at": "2026-11-02T13:38:19.279Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v159",
@@ -2275,7 +2275,7 @@
       "by": "mode2-round2",
       "what": "UnseenRootMotion Mode 2 SacsHold=3 bound-actor class histogram rm2SacsCls[8] (docs/228 §11.8)",
       "at": "2026-11-02T22:30:44.169Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-423",
@@ -2285,7 +2285,7 @@
       "by": "mode2-round2",
       "what": "docs/228 §11.8 SACS bound-actor classes",
       "at": "2026-11-02T22:30:44.372Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-758",
@@ -2295,7 +2295,7 @@
       "by": "asyncjigsync",
       "what": "asyncjigsync: plans kept sync while the Sim's interaction holds an unplaced SocialJig / of those on the partner side",
       "at": "2026-11-02T22:39:59.018Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-asyncjigsync"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-asyncjigsync"
     },
     {
       "id": "doc-240",
@@ -2305,7 +2305,7 @@
       "by": "asyncjigsync",
       "what": "asyncjigsync: RouteAsync paired-social jig race",
       "at": "2026-11-02T22:39:59.232Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-asyncjigsync"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-asyncjigsync"
     },
     {
       "id": "ledger-424",
@@ -2315,7 +2315,7 @@
       "by": "asyncjigsync",
       "what": "asyncjigsync -20000 goal origin",
       "at": "2026-11-02T22:39:59.461Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\s3m-asyncjigsync"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-asyncjigsync"
     },
     {
       "id": "native-v160",
@@ -2326,7 +2326,7 @@
       "by": "saveslim-optin",
       "what": "[SaveSlim] slimFails: worker passes that failed (exception or rewrite error), save left as the game wrote it",
       "at": "2026-11-03T00:27:46.711Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a9b915b9a46fcf7b1"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a9b915b9a46fcf7b1"
     },
     {
       "id": "doc-241",
@@ -2336,7 +2336,7 @@
       "by": "main",
       "what": "wrapper design: host window + auto-restart (draft for Dalexlol)",
       "at": "2026-11-03T04:14:00.993Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v161",
@@ -2347,7 +2347,7 @@
       "by": "v025-gc-blcap",
       "what": "[GcGrowLog] gw*: Boehm heap expansion counters + gcgrowlog switch (gcgrow.cpp, docs/232 Run 8l; from PR #238 v161)",
       "at": "2026-11-03T08:32:50.918Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a788a176bffe5762b"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a788a176bffe5762b"
     },
     {
       "id": "native-v162",
@@ -2358,7 +2358,7 @@
       "by": "v025-gc-blcap",
       "what": "[GC] BlackListCapKB gc*: cap in force, black-list punts, expand streak (gcgrow.cpp, docs/232 Run 8n; from PR #238 v162)",
       "at": "2026-11-03T08:32:51.143Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a788a176bffe5762b"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a788a176bffe5762b"
     },
     {
       "id": "native-v163",
@@ -2369,7 +2369,7 @@
       "by": "v025-gc-blcap",
       "what": "[GC] BlackListCapKB window: switches back to lenient, last switch time (gcgrow.cpp, docs/232 Run 8q)",
       "at": "2026-11-03T08:42:02.617Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a788a176bffe5762b"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a788a176bffe5762b"
     },
     {
       "id": "ledger-425",
@@ -2379,7 +2379,7 @@
       "by": "v025-gc-blcap",
       "what": "Steam GC_black_list_spacing and the [GC] BlackListCapKB window (docs/232 Run 8q)",
       "at": "2026-11-03T08:59:28.826Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a788a176bffe5762b"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a788a176bffe5762b"
     },
     {
       "id": "ledger-426",
@@ -2389,7 +2389,7 @@
       "by": "dalexlol-import",
       "what": "Isla Paradiso Error 12: LotGridMiss (PR #212)",
       "at": "2026-11-05T08:04:14.741Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "native-v907",
@@ -2400,7 +2400,7 @@
       "by": "dalexlol-import",
       "what": "[IlPatch] ilp* counters (PR #200, docs/526, ilpatch.cpp)",
       "at": "2026-11-05T08:05:52.449Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-465",
@@ -2410,7 +2410,7 @@
       "by": "ea-pkglock",
       "what": "EA package-lock ABBA fix design (docs/539 13.9)",
       "at": "2026-11-08T10:55:41.408Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\ea-pkglock"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\ea-pkglock"
     },
     {
       "id": "native-v177",
@@ -2421,7 +2421,7 @@
       "by": "ea-pkglock",
       "what": "[PkgLock] pkMode, pkCloseOk, pkCloseDefer, pkCloseForce, pkBeginUnowned, pkBeginLocked, pkAbbaSeen, pkDeferMax (pkglock.cpp, docs/539 13.9)",
       "at": "2026-11-08T11:00:24.722Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\ea-pkglock-fix"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\ea-pkglock-fix"
     },
     {
       "id": "fixes-937",
@@ -2431,7 +2431,7 @@
       "by": "boatparkgone-agent",
       "what": "boatparkgone: BoatOwnable.Park on a disposed boat skipped (EA NRE)",
       "at": "2026-11-11T02:01:26.949Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-472",
@@ -2441,7 +2441,7 @@
       "by": "sims-3-modernization",
       "what": "BoatOwnable.Park NRE: boat disposed before OnRouteFinished (Overwatch CleanupVehicles inferred)",
       "at": "2026-11-11T02:01:27.255Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "fixes-2200",
@@ -3452,7 +3452,1778 @@
       "by": "lane-sweep-1115",
       "what": "EP/SP interaction sweep",
       "at": "2026-11-15T02:16:02.764Z",
-      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-427",
+      "kind": "ledger",
+      "from": 427,
+      "to": 427,
+      "by": "agent-d7461e-b",
+      "what": "AsWatch repeat samples d7461e",
+      "at": "2026-11-05T10:00:13.539Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-d7461e-b"
+    },
+    {
+      "id": "fixes-760",
+      "kind": "fixes",
+      "from": 760,
+      "to": 762,
+      "by": "saved-stacks",
+      "what": "saved stacks kept at load (SavedStacks.cs): entries remapped to original-header stubs, entries still dropped, stub-checksum failures",
+      "at": "2026-11-06T02:35:01.733Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-acab4611a58692d66"
+    },
+    {
+      "id": "fixes-763",
+      "kind": "fixes",
+      "from": 763,
+      "to": 776,
+      "by": "agent-o7-o13",
+      "what": "autofft2 + autofflot Mode R items (AutOffload.cs, docs/208 §9)",
+      "at": "2026-11-06T02:38:46.254Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-afb3531224539fbfe"
+    },
+    {
+      "id": "ledger-428",
+      "kind": "ledger",
+      "from": 428,
+      "to": 428,
+      "by": "agent-afb3531224539fbfe",
+      "what": "O7/O13 tier-2 rows and closest-lot Mode R",
+      "at": "2026-11-06T02:38:46.664Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-afb3531224539fbfe"
+    },
+    {
+      "id": "doc-242",
+      "kind": "doc",
+      "from": 242,
+      "to": 242,
+      "by": "saved-stacks",
+      "what": "saved stacks: swaps vs load",
+      "at": "2026-11-06T02:48:51.007Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-acab4611a58692d66"
+    },
+    {
+      "id": "ledger-429",
+      "kind": "ledger",
+      "from": 429,
+      "to": 429,
+      "by": "saved-stacks",
+      "what": "saved stacks",
+      "at": "2026-11-06T02:48:51.287Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-acab4611a58692d66"
+    },
+    {
+      "id": "doc-243",
+      "kind": "doc",
+      "from": 243,
+      "to": 243,
+      "by": "agent-unseen-thread",
+      "what": "unseen lots on another thread: design study",
+      "at": "2026-11-06T03:00:00.917Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a21dac2b26c6a6fb8"
+    },
+    {
+      "id": "doc-537",
+      "kind": "doc",
+      "from": 537,
+      "to": 537,
+      "by": "monojit-c6-c7",
+      "what": "C6 frame reader census and C7 lazy frames in ts3native",
+      "at": "2026-11-06T04:35:16.100Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a95154896a26f6956"
+    },
+    {
+      "id": "ledger-942",
+      "kind": "ledger",
+      "from": 942,
+      "to": 942,
+      "by": "monojit-c6-c7",
+      "what": "C6 frame readers, C7 lazy frames",
+      "at": "2026-11-06T04:35:16.428Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a95154896a26f6956"
+    },
+    {
+      "id": "native-v909",
+      "kind": "native",
+      "version": 909,
+      "from": 23660,
+      "to": 23703,
+      "by": "monojit-c6-c7",
+      "what": "[MonoJit] Direct=1 lazy frames and the reader trap",
+      "at": "2026-11-06T04:35:16.738Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a95154896a26f6956"
+    },
+    {
+      "id": "native-v164",
+      "kind": "native",
+      "version": 164,
+      "from": 23704,
+      "to": 23719,
+      "by": "feature/mintfuse-sub",
+      "what": "[MintFuse] Sub mf* counters (docs/139 §4)",
+      "at": "2026-11-06T04:37:24.781Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ade86473461b868fb"
+    },
+    {
+      "id": "ledger-430",
+      "kind": "ledger",
+      "from": 430,
+      "to": 430,
+      "by": "feature/mintfuse-sub",
+      "what": "MintFuse sub-run fusion port (docs/139 §4)",
+      "at": "2026-11-06T04:37:26.050Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ade86473461b868fb"
+    },
+    {
+      "id": "doc-244",
+      "kind": "doc",
+      "from": 244,
+      "to": 244,
+      "by": "x4-agent",
+      "what": "X4 fixed-work bench",
+      "at": "2026-11-06T04:37:52.078Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a37ad57ad40617b0a"
+    },
+    {
+      "id": "doc-245",
+      "kind": "doc",
+      "from": 245,
+      "to": 245,
+      "by": "agent-motive",
+      "what": "motive decay redesign O14",
+      "at": "2026-11-06T04:39:09.507Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a889f5402d5c2b255"
+    },
+    {
+      "id": "fixes-777",
+      "kind": "fixes",
+      "from": 777,
+      "to": 784,
+      "by": "agent-motive",
+      "what": "unseenrefresh low-LOD refresh gate counters (O14)",
+      "at": "2026-11-06T04:39:09.938Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a889f5402d5c2b255"
+    },
+    {
+      "id": "ledger-431",
+      "kind": "ledger",
+      "from": 431,
+      "to": 431,
+      "by": "agent-motive",
+      "what": "motive decay redesign O14",
+      "at": "2026-11-06T04:39:10.365Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a889f5402d5c2b255"
+    },
+    {
+      "id": "fixes-785",
+      "kind": "fixes",
+      "from": 785,
+      "to": 817,
+      "by": "gate2-additions",
+      "what": "docs/222 §11.8 search queue wait, search length, worker wait by class, seen path and household split, autseengame, pace credit",
+      "at": "2026-11-06T04:46:34.527Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a7f5c862996b14323"
+    },
+    {
+      "id": "ledger-432",
+      "kind": "ledger",
+      "from": 432,
+      "to": 432,
+      "by": "agent-a7f5c862996b14323",
+      "what": "gate 2 search queue counters and V6 cause",
+      "at": "2026-11-06T04:55:34.507Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a7f5c862996b14323"
+    },
+    {
+      "id": "fixes-818",
+      "kind": "fixes",
+      "from": 818,
+      "to": 823,
+      "by": "feature/unseenpark",
+      "what": "unseenpark D1 search park counters (docs/243 §9)",
+      "at": "2026-11-06T04:57:44.686Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a5f95da446428c03c"
+    },
+    {
+      "id": "ledger-433",
+      "kind": "ledger",
+      "from": 433,
+      "to": 433,
+      "by": "feature/unseenpark",
+      "what": "unseenpark D1 gate site and behaviour",
+      "at": "2026-11-06T04:57:44.910Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a5f95da446428c03c"
+    },
+    {
+      "id": "ledger-434",
+      "kind": "ledger",
+      "from": 434,
+      "to": 434,
+      "by": "agent-a371e4549ac848126",
+      "what": "MonoJit C5 templates",
+      "at": "2026-11-06T05:04:41.599Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a371e4549ac848126"
+    },
+    {
+      "id": "doc-246",
+      "kind": "doc",
+      "from": 246,
+      "to": 246,
+      "by": "docs-unseen-routing-risk",
+      "what": "unseen routing risk audit",
+      "at": "2026-11-06T05:10:39.341Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ad7cebb8eb0fc6449"
+    },
+    {
+      "id": "ledger-435",
+      "kind": "ledger",
+      "from": 435,
+      "to": 435,
+      "by": "docs-unseen-routing-risk",
+      "what": "unseen routing risk",
+      "at": "2026-11-06T05:10:41.171Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ad7cebb8eb0fc6449"
+    },
+    {
+      "id": "native-v910",
+      "kind": "native",
+      "version": 910,
+      "from": 23720,
+      "to": 23775,
+      "by": "monojit-all",
+      "what": "[MonoJit] jit* block, moved off v908 (master v908 = RcRefCallers rrc*)",
+      "at": "2026-11-06T05:12:59.154Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a14cde0c853624659"
+    },
+    {
+      "id": "fixes-824",
+      "kind": "fixes",
+      "from": 824,
+      "to": 825,
+      "by": "unseen-routing-bars",
+      "what": "unseenpark stagger: 824 max snap releases in one tick, 825 polls deferred by the stagger slot (docs/243 s9, docs/246 s6)",
+      "at": "2026-11-06T05:18:19.291Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae2e2ea8d391154bc"
+    },
+    {
+      "id": "ledger-436",
+      "kind": "ledger",
+      "from": 436,
+      "to": 436,
+      "by": "monojit-all",
+      "what": "MonoJit cold exits, float compares, list growth, S4, S5",
+      "at": "2026-11-06T05:36:35.700Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a14cde0c853624659"
+    },
+    {
+      "id": "native-v911",
+      "kind": "native",
+      "version": 911,
+      "from": 23776,
+      "to": 23791,
+      "by": "monojit-all",
+      "what": "[MonoJit] jitInlined, jitInlineNo (S4), jitWide, jitWideNo (S5)",
+      "at": "2026-11-06T05:52:08.685Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a14cde0c853624659"
+    },
+    {
+      "id": "native-v912",
+      "kind": "native",
+      "version": 912,
+      "from": 23792,
+      "to": 23831,
+      "by": "dalexlol-import",
+      "what": "[CasTrim] ct* (PR #285, docs/191 step 2), moved off v909 (monojit-c6-c7 reservation)",
+      "at": "2026-11-06T06:00:20.002Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a25f573cc7422de8b"
+    },
+    {
+      "id": "doc-247",
+      "kind": "doc",
+      "from": 247,
+      "to": 247,
+      "by": "agent-hitch-sources",
+      "what": "hitch-sources-v027",
+      "at": "2026-11-06T07:45:40.033Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aee5a5097a0644972"
+    },
+    {
+      "id": "ledger-437",
+      "kind": "ledger",
+      "from": 437,
+      "to": 437,
+      "by": "agent-hitch-sources",
+      "what": "hitch-sources-v027",
+      "at": "2026-11-06T07:45:40.270Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aee5a5097a0644972"
+    },
+    {
+      "id": "fixes-826",
+      "kind": "fixes",
+      "from": 826,
+      "to": 833,
+      "by": "hitch-cause-logging",
+      "what": "alarmtime, boatreplanlog, owresettime (HitchCause.cs, docs/247 §9)",
+      "at": "2026-11-06T07:59:57.614Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a45482d0a27bb9d02"
+    },
+    {
+      "id": "ledger-438",
+      "kind": "ledger",
+      "from": 438,
+      "to": 438,
+      "by": "hitch-cause-logging",
+      "what": "hitch cause logging (docs/247 §9)",
+      "at": "2026-11-06T07:59:57.829Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a45482d0a27bb9d02"
+    },
+    {
+      "id": "fixes-834",
+      "kind": "fixes",
+      "from": 834,
+      "to": 835,
+      "by": "hitch-cause-logging",
+      "what": "boatreplanlog ms by seen/unseen (HitchCause.cs)",
+      "at": "2026-11-06T08:03:07.565Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a45482d0a27bb9d02"
+    },
+    {
+      "id": "fixes-836",
+      "kind": "fixes",
+      "from": 836,
+      "to": 849,
+      "by": "feature/unseen-boat-teleport",
+      "what": "unseenboat counters",
+      "at": "2026-11-06T08:09:35.248Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a947d566b36ea10a4"
+    },
+    {
+      "id": "doc-248",
+      "kind": "doc",
+      "from": 248,
+      "to": 248,
+      "by": "feature/unseen-boat-teleport",
+      "what": "unseen boat shortcut",
+      "at": "2026-11-06T08:09:35.556Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a947d566b36ea10a4"
+    },
+    {
+      "id": "ledger-439",
+      "kind": "ledger",
+      "from": 439,
+      "to": 439,
+      "by": "feature/unseen-boat-teleport",
+      "what": "unseen boat shortcut",
+      "at": "2026-11-06T08:09:35.790Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a947d566b36ea10a4"
+    },
+    {
+      "id": "ledger-440",
+      "kind": "ledger",
+      "from": 440,
+      "to": 440,
+      "by": "agent-ac0b7bbf774170035",
+      "what": "hitch fixes 1106: Follows Orig skip, wildflower default on, foreign cap",
+      "at": "2026-11-06T14:47:52.192Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ac0b7bbf774170035"
+    },
+    {
+      "id": "ledger-442",
+      "kind": "ledger",
+      "from": 442,
+      "to": 442,
+      "by": "agent-a58a592829e3dfa7f",
+      "what": "jit-autshadow crash: GC expand streak",
+      "at": "2026-11-06T19:22:29.788Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a58a592829e3dfa7f"
+    },
+    {
+      "id": "fixes-850",
+      "kind": "fixes",
+      "from": 850,
+      "to": 853,
+      "by": "feature/unseenboat-houseboat-start",
+      "what": "unseenboatstart_*: candidates, shortcuts, no_spot, left_dirty (UnseenBoat.cs, docs/248 §10)",
+      "at": "2026-11-06T21:32:58.026Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a3b6e0f40de15fb99"
+    },
+    {
+      "id": "ledger-443",
+      "kind": "ledger",
+      "from": 443,
+      "to": 443,
+      "by": "feature/unseenboat-houseboat-start",
+      "what": "unseenboat houseboat start",
+      "at": "2026-11-06T21:32:58.264Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a3b6e0f40de15fb99"
+    },
+    {
+      "id": "ledger-444",
+      "kind": "ledger",
+      "from": 444,
+      "to": 444,
+      "by": "agent-a54a9b15a1ce2ea68",
+      "what": "jit argument capture and replay",
+      "at": "2026-11-06T22:10:19.632Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a54a9b15a1ce2ea68"
+    },
+    {
+      "id": "doc-249",
+      "kind": "doc",
+      "from": 249,
+      "to": 249,
+      "by": "audit-agent",
+      "what": "household Sims audit",
+      "at": "2026-11-06T22:48:34.686Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-abd046d3d765a56f5"
+    },
+    {
+      "id": "native-v167",
+      "kind": "native",
+      "version": 167,
+      "from": 23880,
+      "to": 23891,
+      "by": "feature/kd-cut-camera-recheck",
+      "what": "[RouteAsync] KdSeenNpcCeilMs: kdNpcCeilUs, kdCeilNpc, kdCutNpc (plandeadline.cpp, docs/197 7)",
+      "at": "2026-11-07T00:26:27.842Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a137078b6b682bc8b"
+    },
+    {
+      "id": "native-v168",
+      "kind": "native",
+      "version": 168,
+      "from": 23892,
+      "to": 23911,
+      "by": "feature/kd-cut-camera-recheck",
+      "what": "[RouteAsync] KdCutCamRecheck: kdCamMode, kdCamChecks, kdCamHeld, kdCamStale, kdCamWould (plandeadline.cpp, docs/197 7)",
+      "at": "2026-11-07T00:36:54.872Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a137078b6b682bc8b"
+    },
+    {
+      "id": "fixes-854",
+      "kind": "fixes",
+      "from": 854,
+      "to": 861,
+      "by": "feature/scope-gap-counters",
+      "what": "scope gap counters: driverless routes (vehicle/ownable/occupant/non-vehicle), viewer-only 80 m plans (count, >250 ms, ms)",
+      "at": "2026-11-07T00:53:05.270Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a05be8ecfba59642f"
+    },
+    {
+      "id": "fixes-862",
+      "kind": "fixes",
+      "from": 862,
+      "to": 865,
+      "by": "goal-household-exempt",
+      "what": "goalhhexempt: routes exempted by lot goal, by Sim target, by a failed check, off-arm would-exempt",
+      "at": "2026-11-07T00:59:54.006Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a79aa585d61560f88"
+    },
+    {
+      "id": "native-v169",
+      "kind": "native",
+      "version": 169,
+      "from": 23912,
+      "to": 23931,
+      "by": "agent-unseenanim-held",
+      "what": "docs/249 [UnseenAnim] held table: kdAaHeldIn, kdAaHeldPar, kdAaHeldNoClass, kdAaHeldPush, kdAaHeldRows",
+      "at": "2026-11-07T01:01:39.445Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a80082f26296330a8"
+    },
+    {
+      "id": "ledger-445",
+      "kind": "ledger",
+      "from": 445,
+      "to": 445,
+      "by": "agent",
+      "what": "compositor registry liveness",
+      "at": "2026-11-07T08:08:19.956Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a2a38fb94188c5ab9"
+    },
+    {
+      "id": "native-v171",
+      "kind": "native",
+      "version": 171,
+      "from": 23936,
+      "to": 24039,
+      "by": "castrim-mode3",
+      "what": "[CasTrim] Mode 3/4 save sweep and docs/539 probes P1-P6",
+      "at": "2026-11-07T08:28:46.192Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ab81eaed03016e774"
+    },
+    {
+      "id": "ledger-446",
+      "kind": "ledger",
+      "from": 446,
+      "to": 446,
+      "by": "agent-ab81eaed03016e774",
+      "what": "compositor sweep Mode 3 and probes P1-P7",
+      "at": "2026-11-07T08:28:47.753Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ab81eaed03016e774"
+    },
+    {
+      "id": "fixes-866",
+      "kind": "fixes",
+      "from": 866,
+      "to": 866,
+      "by": "kd-household-ab",
+      "what": "routefaillog: household plans per plan hook, denominator of fails per plan (issue 304, kd-household-ab)",
+      "at": "2026-11-07T08:36:52.402Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a439343b729def08e"
+    },
+    {
+      "id": "native-v172",
+      "kind": "native",
+      "version": 172,
+      "from": 24040,
+      "to": 24119,
+      "by": "fp2-lost-removal",
+      "what": "[Discourage] LostRemovalFix + GhostSweep: fp2lr*, gh* (docs/89 §15)",
+      "at": "2026-11-07T10:19:11.191Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a12bc65be7cc3f242"
+    },
+    {
+      "id": "ledger-447",
+      "kind": "ledger",
+      "from": 447,
+      "to": 447,
+      "by": "agent-a12bc65be7cc3f242",
+      "what": "fp2 lost removal, ghost footprints",
+      "at": "2026-11-07T10:19:11.430Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a12bc65be7cc3f242"
+    },
+    {
+      "id": "ledger-448",
+      "kind": "ledger",
+      "from": 448,
+      "to": 448,
+      "by": "agent",
+      "what": "UfEffUs overrun without host waits",
+      "at": "2026-11-07T14:35:15.235Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "ledger-449",
+      "kind": "ledger",
+      "from": 449,
+      "to": 449,
+      "by": "wt-castrim-emu",
+      "what": "CasTrim Mode 3 sweep: static map and emulation (docs/539 §10)",
+      "at": "2026-11-07T22:31:11.953Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "ledger-450",
+      "kind": "ledger",
+      "from": 450,
+      "to": 450,
+      "by": "sims-3-modernization",
+      "what": "CAS/GeometryResource leak candidate verdict (casgeom agent)",
+      "at": "2026-11-07T23:11:29.125Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-867",
+      "kind": "fixes",
+      "from": 867,
+      "to": 870,
+      "by": "feature/gu2-arrive-hh-wait",
+      "what": "household wait (AutLive.cs QueueNote, WorkerWait): g8_hh_q_n, g8_hh_q_ticks, g8_hh_w_n, g8_hh_w_ticks",
+      "at": "2026-11-07T23:11:41.740Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-451",
+      "kind": "ledger",
+      "from": 451,
+      "to": 451,
+      "by": "docs-unknown-mem-owners",
+      "what": "unknown memory owners: lot message pool, DXVK mapped chunks (docs/215 §6)",
+      "at": "2026-11-07T23:36:05.997Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v173",
+      "kind": "native",
+      "version": 173,
+      "from": 24120,
+      "to": 24139,
+      "by": "g2pair1108b",
+      "what": "[UnseenFallback] HostLate switch + host-late us; [HitchAttr] JobNameMs rtjob-name lines, dropped, max wait",
+      "at": "2026-11-08T00:04:43.169Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "ledger-452",
+      "kind": "ledger",
+      "from": 452,
+      "to": 452,
+      "by": "agent-triage-1108",
+      "what": "247 §12.8-12.9: wildflower-save ScriptErrors verdict, boat no-refusal row, hbstart1 household check",
+      "at": "2026-11-08T00:06:13.839Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-250",
+      "kind": "doc",
+      "from": 250,
+      "to": 250,
+      "by": "h4-design",
+      "what": "H4 goal validation without the +0x918 wait (GoalValidRO in-job + read-only hits)",
+      "at": "2026-11-08T00:09:34.559Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-453",
+      "kind": "ledger",
+      "from": 453,
+      "to": 453,
+      "by": "h4-design",
+      "what": "docs/H4 goal validation design",
+      "at": "2026-11-08T00:09:34.846Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-871",
+      "kind": "fixes",
+      "from": 871,
+      "to": 871,
+      "by": "g2pair1108b",
+      "what": "watchdoglockskip: StuckWatchdog.CheckIdle Sims skipped while a route job holds +0x918",
+      "at": "2026-11-08T00:13:13.328Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "native-v174",
+      "kind": "native",
+      "version": 174,
+      "from": 24140,
+      "to": 24211,
+      "by": "h4-agent",
+      "what": "gvattr: [GoalValidRO] Attr (docs/250 §7.0)",
+      "at": "2026-11-08T00:18:51.400Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "fixes-872",
+      "kind": "fixes",
+      "from": 872,
+      "to": 875,
+      "by": "h4-agent",
+      "what": "watchdogasync A1: wdA1Sent/Started/Refused/Ms (docs/250 §7.1)",
+      "at": "2026-11-08T00:18:51.822Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "native-v175",
+      "kind": "native",
+      "version": 175,
+      "from": 24212,
+      "to": 24255,
+      "by": "h4-agent",
+      "what": "steerretry: [SteerRO] Retry SrRetry, per site steering 0x85FE10 / gather 0x85F6CB (docs/250 §8)",
+      "at": "2026-11-08T00:23:16.367Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "ledger-454",
+      "kind": "ledger",
+      "from": 454,
+      "to": 454,
+      "by": "claude",
+      "what": "docs/222 §11.10 bp-gu2-arrive-off pop triage",
+      "at": "2026-11-08T00:59:19.686Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-455",
+      "kind": "ledger",
+      "from": 455,
+      "to": 455,
+      "by": "agent",
+      "what": "castrim-live-mode3 travel_home triage",
+      "at": "2026-11-08T01:14:53.633Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-456",
+      "kind": "ledger",
+      "from": 456,
+      "to": 456,
+      "by": "sims-3-modernization",
+      "what": "bp-castrim-live-mode3 travel-save AV 0x5E772C triage",
+      "at": "2026-11-08T01:56:21.874Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-251",
+      "kind": "doc",
+      "from": 251,
+      "to": 251,
+      "by": "agent",
+      "what": "book in hand without carry machine: PutAwayLeftovers PutDownOnSurface NRE",
+      "at": "2026-11-08T04:42:18.300Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-876",
+      "kind": "fixes",
+      "from": 876,
+      "to": 877,
+      "by": "bookhand",
+      "what": "BookHand.cs (docs/251), bookhand: book in hand with no carry machine seen, moved to the inventory",
+      "at": "2026-11-08T04:48:59.982Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "doc-252",
+      "kind": "doc",
+      "from": 252,
+      "to": 252,
+      "by": "claude",
+      "what": "small-fix rule candidates 2026-11-08",
+      "at": "2026-11-08T06:03:12.893Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-878",
+      "kind": "fixes",
+      "from": 878,
+      "to": 883,
+      "by": "tier2-ic-rows",
+      "what": "autofft2 IC rows Mode R dry compare (docs/126 §8): items, equal, mismatch, aborts, not compared, exceptions",
+      "at": "2026-11-08T06:15:33.666Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-tier2rows"
+    },
+    {
+      "id": "ledger-457",
+      "kind": "ledger",
+      "from": 457,
+      "to": 457,
+      "by": "s3m-tier2rows",
+      "what": "docs/126 §8 tier-2 IC rows (owners, refusals)",
+      "at": "2026-11-08T06:27:55.825Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3m-tier2rows"
+    },
+    {
+      "id": "ledger-458",
+      "kind": "ledger",
+      "from": 458,
+      "to": 458,
+      "by": "sims-3-modernization",
+      "what": "CasTrim release smoke crash 0xD4B156 outfit dtor",
+      "at": "2026-11-08T06:29:55.254Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v176",
+      "kind": "native",
+      "version": 176,
+      "from": 24256,
+      "to": 24263,
+      "by": "castrimdiag1108b",
+      "what": "[CasTrim] CellGuard: ctCellSeen, ctCellSkip (docs/539 §13.7)",
+      "at": "2026-11-08T06:42:26.233Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "fixes-884",
+      "kind": "fixes",
+      "from": 884,
+      "to": 891,
+      "by": "tier2p1-1108",
+      "what": "tier-2 P1: get_InUse aborts by class (6), fire aborts, drag pre-warm fills (docs/219 §3.1)",
+      "at": "2026-11-08T07:25:21.202Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-460",
+      "kind": "ledger",
+      "from": 460,
+      "to": 460,
+      "by": "sims-3-modernization",
+      "what": "tier2 enablers E1 write mask + E2 ulong[] rows (#7 #15 #16 #21 houseboat)",
+      "at": "2026-11-08T07:31:00.722Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-253",
+      "kind": "doc",
+      "from": 253,
+      "to": 253,
+      "by": "claude",
+      "what": "dance floor follower Collection was modified triage (castrim-release-smoke-b1)",
+      "at": "2026-11-08T07:55:05.330Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-892",
+      "kind": "fixes",
+      "from": 892,
+      "to": 897,
+      "by": "dancediag1108",
+      "what": "dancefloorlistdiag (docs/253)",
+      "at": "2026-11-08T08:00:06.125Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\dancediag1108"
+    },
+    {
+      "id": "ledger-461",
+      "kind": "ledger",
+      "from": 461,
+      "to": 461,
+      "by": "sims-3-modernization",
+      "what": "R4a 0x11CB920 GetACP cache",
+      "at": "2026-11-08T08:31:52.652Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-462",
+      "kind": "ledger",
+      "from": 462,
+      "to": 462,
+      "by": "tier2p6",
+      "what": "P6 Query_CountObjectsInRange row (tier2 rows35)",
+      "at": "2026-11-08T08:34:11.197Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\tier2p6"
+    },
+    {
+      "id": "fixes-898",
+      "kind": "fixes",
+      "from": 898,
+      "to": 902,
+      "by": "tier2h7-1108",
+      "what": "tier-2 H7-H10 (docs/126 §3): 898 cache aborts, 899 tuning aborts, 900 H7 drag answers, 901 H10 lod answers, 902 H10 stale lod answers",
+      "at": "2026-11-08T08:53:49.302Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-463",
+      "kind": "ledger",
+      "from": 463,
+      "to": 463,
+      "by": "tier2-e3",
+      "what": "E3 level-bit gate rows #2 #4 (tier2e3-1108)",
+      "at": "2026-11-08T08:59:02.971Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\tier2-e3"
+    },
+    {
+      "id": "fixes-903",
+      "kind": "fixes",
+      "from": 903,
+      "to": 927,
+      "by": "tier2l0-1108",
+      "what": "tier-2 L0 local-phase probe (AutLocalProbe.cs, switch autt2l0, docs/data/tier2-local-phase-handoff.md L0)",
+      "at": "2026-11-08T10:14:00.905Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\tier2-l0"
+    },
+    {
+      "id": "ledger-464",
+      "kind": "ledger",
+      "from": 464,
+      "to": 464,
+      "by": "c4a-agent",
+      "what": "MonoJit C4a allocator leaf reach (box/newarr/newobj)",
+      "at": "2026-11-08T10:14:08.213Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\monojit-c4a"
+    },
+    {
+      "id": "ledger-466",
+      "kind": "ledger",
+      "from": 466,
+      "to": 466,
+      "by": "tier2p5",
+      "what": "P5 slot rows IsSlotEnabled + GetRoutingSlotNames (tier2p5-1108)",
+      "at": "2026-11-08T10:56:42.943Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\tier2-p5"
+    },
+    {
+      "id": "ledger-467",
+      "kind": "ledger",
+      "from": 467,
+      "to": 467,
+      "by": "races-r1-1108",
+      "what": "races R1a pre-warm map + R1b/R2b witness (races-r1-1108)",
+      "at": "2026-11-08T10:57:42.052Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\races-r1-r2b"
+    },
+    {
+      "id": "fixes-928",
+      "kind": "fixes",
+      "from": 928,
+      "to": 929,
+      "by": "bugfix/dancefloor-guard",
+      "what": "dancefloorlistguard (docs/253 §11): guarded calls, list changes the snapshot loop got past",
+      "at": "2026-11-08T10:59:33.981Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\dfguard"
+    },
+    {
+      "id": "native-v178",
+      "kind": "native",
+      "version": 178,
+      "from": 24296,
+      "to": 24311,
+      "by": "float5-modelbuilder",
+      "what": "[CasTrim] ModelBuilder float-5 detector mbCalls, mbCells, mbBad, mbSkip (castrim.cpp, docs/539 14; 0.36.218)",
+      "at": "2026-11-08T20:28:21.586Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae4df1de27fe7a355"
+    },
+    {
+      "id": "ledger-468",
+      "kind": "ledger",
+      "from": 468,
+      "to": 468,
+      "by": "agent-ae4df1de27fe7a355",
+      "what": "float-5 4th hit: ModelBuilder part-record release 0x5D82A0 -> 0xD4B154 (0.36.218)",
+      "at": "2026-11-08T20:28:21.852Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ae4df1de27fe7a355"
+    },
+    {
+      "id": "fixes-930",
+      "kind": "fixes",
+      "from": 930,
+      "to": 932,
+      "by": "wdasync-agent",
+      "what": "watchdogasync A1 (docs/250 §7.1): wdA1Stale verdicts dropped (Sim/route/position changed during the async wait), wdShadowRuns, wdShadowMismatch (watchdogasyncshadow)",
+      "at": "2026-11-08T22:40:16.611Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\wdasync"
+    },
+    {
+      "id": "native-v179",
+      "kind": "native",
+      "version": 179,
+      "from": 24344,
+      "to": 24359,
+      "by": "wdasync-agent",
+      "what": "watchdogasync A1 job time: wdJobN, wdJobUs, wdJobMaxUs, wdJobLong (watchdog-tagged own STARTs, docs/250 §7.1); placed after PR #313 lptrim v913 block 0x5EF8-0x5F17 (padded on master)",
+      "at": "2026-11-08T22:40:23.128Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\wdasync"
+    },
+    {
+      "id": "native-v180",
+      "kind": "native",
+      "version": 180,
+      "from": 24360,
+      "to": 24375,
+      "by": "float5-outfit-guard",
+      "what": "[CasTrim] outfit save string check at 0x5E7BC2 -> 0x5E61A0: osCalls, osObjs, osBad, osFix (castrim.cpp, docs/539 15; 0.36.225)",
+      "at": "2026-11-08T22:42:47.042Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\float5-outfit-guard"
+    },
+    {
+      "id": "ledger-469",
+      "kind": "ledger",
+      "from": 469,
+      "to": 469,
+      "by": "float5-outfit-guard",
+      "what": "float-5 5th hit: outfit save string 0x5E61A0 -> 0x5BF4C0 -> MSVCR80 memcpy (0.36.225)",
+      "at": "2026-11-08T22:42:47.348Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\float5-outfit-guard"
+    },
+    {
+      "id": "fixes-933",
+      "kind": "fixes",
+      "from": 933,
+      "to": 933,
+      "by": "bugfix/outfitwait-dead-sim",
+      "what": "outfitwaitpoll dead-Sim waits ended (issue #40)",
+      "at": "2026-11-08T23:32:17.377Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\outfitwait-dead"
+    },
+    {
+      "id": "native-v181",
+      "kind": "native",
+      "version": 181,
+      "from": 24376,
+      "to": 24391,
+      "by": "float5-writetrap",
+      "what": "[CasTrim] WriteTrap DR write trap on outfit result cells: trArms, trHits, trF5, trGone (castrim.cpp, docs/539 16)",
+      "at": "2026-11-09T00:36:51.749Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\float5-writetrap"
+    },
+    {
+      "id": "ledger-470",
+      "kind": "ledger",
+      "from": 470,
+      "to": 470,
+      "by": "float5-writetrap",
+      "what": "float-5 writer: DR write trap on [outfit+0xBC] cells (WriteTrap)",
+      "at": "2026-11-09T00:36:52.050Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\float5-writetrap"
+    },
+    {
+      "id": "native-v182",
+      "kind": "native",
+      "version": 182,
+      "from": 24392,
+      "to": 24407,
+      "by": "float5-writetrap",
+      "what": "[CasTrim] realm shape check at Realm_RemoveShape / Realm_AddShape call sites: rlCalls, rlBad, rlFix, rlSkip (castrim.cpp, docs/539 16.6)",
+      "at": "2026-11-09T00:53:57.949Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\float5-writetrap"
+    },
+    {
+      "id": "native-v183",
+      "kind": "native",
+      "version": 183,
+      "from": 24408,
+      "to": 24431,
+      "by": "float5-uaf",
+      "what": "[UafCheck] delayed-free quarantine uaf* (docs/539 §17)",
+      "at": "2026-11-09T01:44:31.650Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\float5-uaf"
+    },
+    {
+      "id": "ledger-471",
+      "kind": "ledger",
+      "from": 471,
+      "to": 471,
+      "by": "float5-uaf",
+      "what": "float5 uaf check",
+      "at": "2026-11-09T01:44:31.884Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\float5-uaf"
+    },
+    {
+      "id": "native-v184",
+      "kind": "native",
+      "version": 184,
+      "from": 24432,
+      "to": 24447,
+      "by": "swapsig-agent",
+      "what": "[MonoSigGuard] msgOn, msgSkip, msgParamCount, msgSpare (0xD70F90 SwapLoadScreen delegate sig guard)",
+      "at": "2026-11-09T04:06:24.859Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\swapsig"
+    },
+    {
+      "id": "fixes-934",
+      "kind": "fixes",
+      "from": 934,
+      "to": 935,
+      "by": "deadsim-hh",
+      "what": "dreamnodedeadsim/overwatchdeadsim household skips",
+      "at": "2026-11-09T17:43:13.564Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af822fa8e41ddda0b"
+    },
+    {
+      "id": "fixes-936",
+      "kind": "fixes",
+      "from": 936,
+      "to": 936,
+      "by": "deadsim-hh",
+      "what": "outfitwaitsaved household skips",
+      "at": "2026-11-09T17:44:18.879Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af822fa8e41ddda0b"
+    },
+    {
+      "id": "doc-254",
+      "kind": "doc",
+      "from": 254,
+      "to": 254,
+      "by": "agent-apex300",
+      "what": "apex-3.0.0-compat",
+      "at": "2026-11-10T01:13:12.913Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-256",
+      "kind": "doc",
+      "from": 256,
+      "to": 256,
+      "by": "agent",
+      "what": "TS3W direct-start hang (foulplay)",
+      "at": "2026-11-10T03:29:20.273Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-938",
+      "kind": "fixes",
+      "from": 938,
+      "to": 943,
+      "by": "feature/tier2-p2-p3",
+      "what": "tier-2 P2 CauseEffect pre-warm/guard, front-door memo, BuyModeSuite guard (AutShadow.cs)",
+      "at": "2026-11-12T10:09:26.403Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a56cbed42ad031287"
+    },
+    {
+      "id": "fixes-944",
+      "kind": "fixes",
+      "from": 944,
+      "to": 944,
+      "by": "feature/tier2-p2-p3",
+      "what": "tier-2 P3 CallPet worker-owned picker list (AutShadow.cs)",
+      "at": "2026-11-12T10:09:26.656Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a56cbed42ad031287"
+    },
+    {
+      "id": "ledger-473",
+      "kind": "ledger",
+      "from": 473,
+      "to": 473,
+      "by": "feature/tier2-p2-p3",
+      "what": "tier-2 P2/P3 worker guards",
+      "at": "2026-11-12T10:09:26.902Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a56cbed42ad031287"
+    },
+    {
+      "id": "native-v185",
+      "kind": "native",
+      "version": 185,
+      "from": 24448,
+      "to": 24463,
+      "by": "satb-struct-this",
+      "what": "[AutShadow] Satb struct this (#352, docs/206 §17): sbVtGiveUp, sbLowHdr, sbSpare[2] (satb.cpp; 0.36.241 rc1111f + master port)",
+      "at": "2026-11-12T10:19:53.054Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a8b85f285bc9f5b99"
+    },
+    {
+      "id": "doc-258",
+      "kind": "doc",
+      "from": 258,
+      "to": 258,
+      "by": "analysis/ic-lock-1112",
+      "what": "IC lock: loader_mutex cost under ValueType.InternalEquals",
+      "at": "2026-11-12T10:22:27.033Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af6497f476a1e0e4a"
+    },
+    {
+      "id": "ledger-474",
+      "kind": "ledger",
+      "from": 474,
+      "to": 474,
+      "by": "analysis/ic-lock-1112",
+      "what": "IC lock loader_mutex InternalEquals",
+      "at": "2026-11-12T10:22:27.250Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af6497f476a1e0e4a"
+    },
+    {
+      "id": "ledger-475",
+      "kind": "ledger",
+      "from": 475,
+      "to": 475,
+      "by": "maintainer",
+      "what": "docs/537 §20: monojit verdicts 11-12 (ClauseLazy, C2b, get_Value, A3, code region)",
+      "at": "2026-11-12T10:23:42.492Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-af023e28a8deee2f8"
+    },
+    {
+      "id": "ledger-476",
+      "kind": "ledger",
+      "from": 476,
+      "to": 476,
+      "by": "agent-callexits",
+      "what": "MonoJit StrKeys: string-keyed comparer exits in the game (T=string, inferred)",
+      "at": "2026-11-12T10:28:00.548Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a29c21509b2ab563e"
+    },
+    {
+      "id": "ledger-478",
+      "kind": "ledger",
+      "from": 478,
+      "to": 478,
+      "by": "agent-h4-static",
+      "what": "H4 static: validator callers, A2 switches, B1 hit-loop map (docs/250 §11-13)",
+      "at": "2026-11-12T10:33:09.674Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a5d1b752daa325c2a"
+    },
+    {
+      "id": "native-v186",
+      "kind": "native",
+      "version": 186,
+      "from": 24464,
+      "to": 24527,
+      "by": "feature/valuetype-equals-fast",
+      "what": "[EqualsFast] ValueType.InternalEquals 0xE7A590 compare-plan cache (docs/258 option C): eq* (equalsfast.cpp; ts3native 0.36.243)",
+      "at": "2026-11-12T10:34:56.586Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a9be6917fb90254f0"
+    },
+    {
+      "id": "ledger-479",
+      "kind": "ledger",
+      "from": 479,
+      "to": 479,
+      "by": "route-misc-1112",
+      "what": "offranks IP lot A0 gate (docs/208 §9.5)",
+      "at": "2026-11-12T10:35:14.598Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ac02670a7394b1a76"
+    },
+    {
+      "id": "ledger-480",
+      "kind": "ledger",
+      "from": 480,
+      "to": 480,
+      "by": "route-misc-1112",
+      "what": "UnseenAnim Objects histogram verdict (docs/144 §3.6.1)",
+      "at": "2026-11-12T10:35:14.859Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ac02670a7394b1a76"
+    },
+    {
+      "id": "ledger-481",
+      "kind": "ledger",
+      "from": 481,
+      "to": 481,
+      "by": "route-misc-1112",
+      "what": "Boat GetOut stale posture diag (docs/257 §8)",
+      "at": "2026-11-12T10:35:15.111Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ac02670a7394b1a76"
+    },
+    {
+      "id": "ledger-482",
+      "kind": "ledger",
+      "from": 482,
+      "to": 482,
+      "by": "route-misc-1112",
+      "what": "Boat no-refusal split entries (docs/247 §12.10)",
+      "at": "2026-11-12T10:35:15.374Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-ac02670a7394b1a76"
+    },
+    {
+      "id": "ledger-483",
+      "kind": "ledger",
+      "from": 483,
+      "to": 483,
+      "by": "agent-route-hitches",
+      "what": "route hitches 1112 (docs/247 §13)",
+      "at": "2026-11-12T10:36:45.396Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aa2be273889808eb5"
+    },
+    {
+      "id": "native-v187",
+      "kind": "native",
+      "version": 187,
+      "from": 24528,
+      "to": 24583,
+      "by": "feature/races-r2c",
+      "what": "[AutShadow] Races bit 2 R2c world drain (autraces.cpp, docs/data/races-handoff.md R2c): r2c* (ts3native 0.36.244)",
+      "at": "2026-11-12T10:41:49.576Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a2a7c47480d24a03e"
+    },
+    {
+      "id": "native-v188",
+      "kind": "native",
+      "version": 188,
+      "from": 24584,
+      "to": 24599,
+      "by": "feature/monojit-r1-c2c-e1",
+      "what": "[MonoJit] R1 code region (jitFullN, jitFullBytes, jitRegionKB) + [Binder] TypeHandleDirect tdOn (docs/537 §20; 0.36.242)",
+      "at": "2026-11-12T10:42:04.338Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a179de412d0f078e2"
+    },
+    {
+      "id": "native-v189",
+      "kind": "native",
+      "version": 189,
+      "from": 24600,
+      "to": 24743,
+      "by": "feature/h4-gvunseen",
+      "what": "[GoalValidRO] UnseenDefer B2 gvu* + gvattr diagnostics gvaPlansN/gvaNoLaterN/gvaNoLaterUs/gvaWhyWaitUs[20] (docs/250 §7.3, §12, §13; gvro.cpp)",
+      "at": "2026-11-12T10:43:16.307Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a6649464fea4a5913"
+    },
+    {
+      "id": "fixes-945",
+      "kind": "fixes",
+      "from": 945,
+      "to": 947,
+      "by": "route-misc-builds-1112",
+      "what": "boatgetoutdiag (docs/257 §7): watched GetOuts, replaced in window, stale throws",
+      "at": "2026-11-12T10:49:39.378Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aaf50c4ede881d668"
+    },
+    {
+      "id": "fixes-948",
+      "kind": "fixes",
+      "from": 948,
+      "to": 949,
+      "by": "route-misc-builds-1112",
+      "what": "unseenboat no-refusal split (docs/247 §12.10): replans booked with no sUbLastWhy entry, their ms",
+      "at": "2026-11-12T10:49:41.065Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-aaf50c4ede881d668"
+    },
+    {
+      "id": "native-v190",
+      "kind": "native",
+      "version": 190,
+      "from": 24744,
+      "to": 24775,
+      "by": "feature/route-hitch-logs-1112",
+      "what": "[RouteAsync] FbApplyPending timing fbAp* (docs/247 §13.1 L; ts3native 0.36.245)",
+      "at": "2026-11-12T10:53:39.650Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a2d84b941204f8982"
+    },
+    {
+      "id": "native-v191",
+      "kind": "native",
+      "version": 191,
+      "from": 24776,
+      "to": 24951,
+      "by": "feature/route-hitch-logs-1112",
+      "what": "RouteAsync ReplanFromPosition START refusal split arRf3 (docs/247 §13.3 R1; ts3native 0.36.245)",
+      "at": "2026-11-12T10:53:39.941Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a2d84b941204f8982"
+    },
+    {
+      "id": "native-v192",
+      "kind": "native",
+      "version": 192,
+      "from": 24952,
+      "to": 25175,
+      "by": "feature/route-hitch-logs-1112",
+      "what": "DiscDrain / LostRemovalFix per-site waits ds*/lrs* (docs/247 §13.4 C; ts3native 0.36.245)",
+      "at": "2026-11-12T10:53:40.188Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a2d84b941204f8982"
+    },
+    {
+      "id": "fixes-950",
+      "kind": "fixes",
+      "from": 950,
+      "to": 952,
+      "by": "feature/route-hitch-logs-1112",
+      "what": "boatreplanlog gangway fixup replans: lines, ms seen, ms unseen (docs/247 §13.3 R1)",
+      "at": "2026-11-12T10:53:40.419Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\agent-a2d84b941204f8982"
+    },
+    {
+      "id": "doc-259",
+      "kind": "doc",
+      "from": 259,
+      "to": 259,
+      "by": "apex311-agent",
+      "what": "Apex Radiance 3.1.1 vs rc1111g compat",
+      "at": "2026-11-12T12:05:36.685Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-260",
+      "kind": "doc",
+      "from": 260,
+      "to": 260,
+      "by": "apex-crash1",
+      "what": "Apex 3.1.1 crash 1 light vtable static analysis",
+      "at": "2026-11-12T22:13:58.333Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\apex-crash1"
+    },
+    {
+      "id": "native-v193",
+      "kind": "native",
+      "version": 193,
+      "from": 25176,
+      "to": 25207,
+      "by": "crash2diag-agent",
+      "what": "[Crash2Diag] route destination list lifetime detector (docs/259 §9)",
+      "at": "2026-11-12T22:29:48.364Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "native-v194",
+      "kind": "native",
+      "version": 194,
+      "from": 25208,
+      "to": 25255,
+      "by": "feature/monojit-boundcall",
+      "what": "[MonoJit] BoundCall: guarded sites call EA bound bodies (bc*; docs/537 §22; ts3native 0.36.249)",
+      "at": "2026-11-12T22:36:46.035Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "ledger-484",
+      "kind": "ledger",
+      "from": 484,
+      "to": 484,
+      "by": "feature/monojit-boundcall",
+      "what": "MonoJit BoundCall (docs/537 §22)",
+      "at": "2026-11-12T22:36:46.247Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "fixes-953",
+      "kind": "fixes",
+      "from": 953,
+      "to": 954,
+      "by": "boatgetoutguard-agent",
+      "what": "boatgetoutguard: guard_hit / guard_skipped_household (docs/257 §9)",
+      "at": "2026-11-13T09:02:40.291Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "fixes-955",
+      "kind": "fixes",
+      "from": 955,
+      "to": 956,
+      "by": "agent-ageupabortwait",
+      "what": "ageupabortwait: Instantiate waiter returned the other caller's Sim / rethrown (docs/512 §6)",
+      "at": "2026-11-13T09:09:40.849Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-485",
+      "kind": "ledger",
+      "from": 485,
+      "to": 485,
+      "by": "boatgetoutguard-agent",
+      "what": "boatgetoutguard stale-posture guard + stress repro (docs/257 §9)",
+      "at": "2026-11-13T09:16:10.600Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "native-v195",
+      "kind": "native",
+      "version": 195,
+      "from": 25256,
+      "to": 25287,
+      "by": "feature/monojit-clauselazy-guards",
+      "what": "[MonoJit] ClauseLazy guards: allow-list, session kill switch, fault fallback (cl*; docs/537 §24)",
+      "at": "2026-11-13T12:00:22.307Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "native-v918",
+      "kind": "native",
+      "version": 918,
+      "from": 25288,
+      "to": 25291,
+      "by": "import/dalexlol-prs-1113",
+      "what": "[EaCrashFixes] BridgeHeightNaN bhnHits (Dalexlol PR #394, docs/67 §37; ts3native 0.36.253)",
+      "at": "2026-11-13T12:15:21.823Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "native-v196",
+      "kind": "native",
+      "version": 196,
+      "from": 25292,
+      "to": 25299,
+      "by": "claude",
+      "what": "[MonoJit] MaxMethods: jitTableFull refusals, jitMethCap cap in force (docs/537 §25; ts3native 0.36.254)",
+      "at": "2026-11-13T13:12:37.120Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "native-v197",
+      "kind": "native",
+      "version": 197,
+      "from": 25300,
+      "to": 25331,
+      "by": "feature/monojit-ret-teardown",
+      "what": "[MonoJit] RetTeardown: compiled ret/ret.void run the frame return natively, verify trap + kill switch + fault fallback (rt*; docs/537 §26; ts3native 0.36.255)",
+      "at": "2026-11-13T13:16:23.951Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "fixes-957",
+      "kind": "fixes",
+      "from": 957,
+      "to": 962,
+      "by": "p1-offunseen-1113",
+      "what": "autoffunseen env/bcast skipped household/seen/unknown (docs/208 §10)",
+      "at": "2026-11-13T14:13:06.670Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-963",
+      "kind": "fixes",
+      "from": 963,
+      "to": 968,
+      "by": "diag-life-events-twopointjj",
+      "what": "lifeeventdiag (LifeEventDiag.cs): pregnancy starts, shows, leave calls, skill level-ups, notification/sting reach, lines dropped",
+      "at": "2026-11-13T21:46:29.345Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "doc-261",
+      "kind": "doc",
+      "from": 261,
+      "to": 261,
+      "by": "agent-npc-replan-1114",
+      "what": "NPC mid-route Route.Replan bursts (jit-bundle-ab-1113 SV)",
+      "at": "2026-11-13T22:06:30.690Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-969",
+      "kind": "fixes",
+      "from": 969,
+      "to": 984,
+      "by": "replan-burst-log",
+      "what": "docs/261 L1 replanlog: Replan calls/ms total and per scope, bursts, lines, dropped, would-start",
+      "at": "2026-11-13T22:16:40.236Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "doc-262",
+      "kind": "doc",
+      "from": 262,
+      "to": 262,
+      "by": "agent tiny-ui-fix triage",
+      "what": "tiny-ui-fix-triage",
+      "at": "2026-11-13T22:44:25.003Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-263",
+      "kind": "doc",
+      "from": 263,
+      "to": 263,
+      "by": "agent-turbo",
+      "what": "Turbo Simulation Engine V3.4 compat",
+      "at": "2026-11-13T23:33:36.895Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-264",
+      "kind": "doc",
+      "from": 264,
+      "to": 264,
+      "by": "issue-338-agent",
+      "what": "issue-338 route lock freeze",
+      "at": "2026-11-14T00:09:12.678Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "fixes-985",
+      "kind": "fixes",
+      "from": 985,
+      "to": 987,
+      "by": "offload-pickup-1114",
+      "what": "autoffenv pickup loss: asked_expired, never_asked, pick_overdue (AutOffload.cs)",
+      "at": "2026-11-14T00:46:08.660Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims3-wt-offpickup1114"
+    },
+    {
+      "id": "native-v198",
+      "kind": "native",
+      "version": 198,
+      "from": 25332,
+      "to": 25347,
+      "by": "issue-338-uncut-ceiling",
+      "what": "[RouteAsync] KdUncutCeilMs: kdUncutMode, kdUncutCeilUs, kdUncutHit, kdUncutMaxUs (docs/264)",
+      "at": "2026-11-14T00:47:01.942Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "fixes-988",
+      "kind": "fixes",
+      "from": 988,
+      "to": 990,
+      "by": "replan-async-kind1",
+      "what": "replanbudget: unseen NPC Replans checked by the per-route budget, answered failed over budget, of those with an async START refused first",
+      "at": "2026-11-14T02:45:30.037Z",
+      "worktree": "<scratchpad>"
+    },
+    {
+      "id": "doc-265",
+      "kind": "doc",
+      "from": 265,
+      "to": 265,
+      "by": "fn-coverage-agent",
+      "what": "function name coverage",
+      "at": "2026-11-14T05:15:56.808Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-991",
+      "kind": "fixes",
+      "from": 991,
+      "to": 993,
+      "by": "bugfix/wish-movein-same-household",
+      "what": "minihomelot: stale MiniSimDescription home lot sync (SetLot syncs, load repairs, stale reads)",
+      "at": "2026-11-14T08:36:52.972Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-266",
+      "kind": "doc",
+      "from": 266,
+      "to": 266,
+      "by": "bugfix/wish-movein-same-household",
+      "what": "minihomelot: Move In wish for a Sim already in the household (stale mini home lot)",
+      "at": "2026-11-14T08:37:07.851Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v199",
+      "kind": "native",
+      "version": 199,
+      "from": 25428,
+      "to": 25467,
+      "by": "memdiag-phase2-1115",
+      "what": "[MemDiag] Access (docs/190 phase 2): maOn, maRcNs, maRdNs, maRcGets, maRcHits, maRdN, maRdMB, maRdMaxKB, maRdFlyMaxKB, maLines",
+      "at": "2026-11-14T22:55:33.007Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\build-left-1115-memdiag"
+    },
+    {
+      "id": "native-v200",
+      "kind": "native",
+      "version": 200,
+      "from": 25468,
+      "to": 25507,
+      "by": "feature/memdiag-phase3-1115",
+      "what": "[MemDiag] AllocSites owner buckets + Apex coexist mode ao* (docs/190 phase 3)",
+      "at": "2026-11-14T23:22:59.157Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\build-left-1115-memdiag3"
+    },
+    {
+      "id": "ledger-486",
+      "kind": "ledger",
+      "from": 486,
+      "to": 486,
+      "by": "feature/memdiag-phase3-1115",
+      "what": "memdiag phase 3: owner ranges + AllocSites next to Apex 3.2.3",
+      "at": "2026-11-14T23:33:44.754Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\build-left-1115-memdiag3"
+    },
+    {
+      "id": "fixes-994",
+      "kind": "fixes",
+      "from": 994,
+      "to": 996,
+      "by": "lane-L3-1115",
+      "what": "deadrefcooking handlers / deadrefconvo members / takeariskguard skips",
+      "at": "2026-11-15T00:08:19.855Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\lane-L3-1115"
+    },
+    {
+      "id": "fixes-997",
+      "kind": "fixes",
+      "from": 997,
+      "to": 997,
+      "by": "lane-L3-1115",
+      "what": "takeariskguard skips",
+      "at": "2026-11-15T00:09:40.347Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\lane-L3-1115"
+    },
+    {
+      "id": "fixes-998",
+      "kind": "fixes",
+      "from": 998,
+      "to": 998,
+      "by": "lane-L5-1115",
+      "what": "AutLive autlivelod: go-live drops by LOD flag flip (docs/124 §3.1)",
+      "at": "2026-11-15T00:12:31.821Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\lane-L5-1115"
+    },
+    {
+      "id": "native-v201",
+      "kind": "native",
+      "version": 201,
+      "from": 25508,
+      "to": 25571,
+      "by": "lane-L9-1115",
+      "what": "[AnimPhase] G10 timers inside rig pose 0x940430 (docs/22 §6)",
+      "at": "2026-11-15T00:16:41.168Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\lane-L9-1115"
+    },
+    {
+      "id": "fixes-999",
+      "kind": "fixes",
+      "from": 999,
+      "to": 1011,
+      "by": "lane-L6-1115",
+      "what": "spawncap D1 + probe (5), routelen unseen counters 1/4 (8)",
+      "at": "2026-11-15T00:26:57.478Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\lane-L6-1115"
+    },
+    {
+      "id": "fixes-1012",
+      "kind": "fixes",
+      "from": 1012,
+      "to": 1013,
+      "by": "lane-L5-1115",
+      "what": "AutLive autlivetune: go-live drops by tuning fingerprint change (999), fingerprints taken (1000) (docs/124 §3.1)",
+      "at": "2026-11-15T00:27:24.139Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\lane-L5-1115"
+    },
+    {
+      "id": "fixes-1014",
+      "kind": "fixes",
+      "from": 1014,
+      "to": 1037,
+      "by": "lane-L4-1115",
+      "what": "L4 ts3fixes memos: permamemo, buffremovenoop, catnamecache, autroommemo/autslicetime (docs/245 §5 H, docs/95 §5.5, docs/96 B2, docs/97 §7)",
+      "at": "2026-11-15T00:29:07.083Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\lane-L4-1115"
+    },
+    {
+      "id": "native-v202",
+      "kind": "native",
+      "version": 202,
+      "from": 25572,
+      "to": 25635,
+      "by": "lane-L9-1115",
+      "what": "[Compat] Apex stand-down counters ap* + [StallWatch] sim stall sampler ss* (docs/148 §7, docs/67 §25)",
+      "at": "2026-11-15T00:31:10.720Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\lane-L9-1115"
+    },
+    {
+      "id": "fixes-1038",
+      "kind": "fixes",
+      "from": 1038,
+      "to": 1039,
+      "by": "lane-L6-1115",
+      "what": "vaclistenerpad: imports padded / left (vaclistenernull off)",
+      "at": "2026-11-15T00:32:26.566Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\lane-L6-1115"
+    },
+    {
+      "id": "doc-267",
+      "kind": "doc",
+      "from": 267,
+      "to": 267,
+      "by": "ep-worlds-1115",
+      "what": "EP worlds coverage (WA/UL/ITF mono + routing)",
+      "at": "2026-11-15T00:40:19.917Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-487",
+      "kind": "ledger",
+      "from": 487,
+      "to": 487,
+      "by": "ep-worlds-1115",
+      "what": "EP worlds coverage inferences",
+      "at": "2026-11-15T00:40:20.207Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-1040",
+      "kind": "fixes",
+      "from": 1040,
+      "to": 1045,
+      "by": "lane-f1f2-1115",
+      "what": "docs/267 F1 unseenfb teleport goal refusals (tomb/hidden, lot closed, no way out, raised outdoor) + load cleanup (moved ours, left unknown)",
+      "at": "2026-11-15T01:29:37.565Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "native-v921",
+      "kind": "native",
+      "version": 921,
+      "from": 25636,
+      "to": 25891,
+      "by": "import-395-1115",
+      "what": "PR #395 (Dalexlol) [DoorFast] df* counters (his v916 + v919 + v920, 64 int32)",
+      "at": "2026-11-15T03:05:25.704Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\import-395-1115"
+    },
+    {
+      "id": "doc-269",
+      "kind": "doc",
+      "from": 269,
+      "to": 269,
+      "by": "import-395-1115",
+      "what": "PR #395 (Dalexlol) door fast path (his docs/548)",
+      "at": "2026-11-15T03:05:35.376Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\import-395-1115"
+    },
+    {
+      "id": "fixes-1046",
+      "kind": "fixes",
+      "from": 1046,
+      "to": 1046,
+      "by": "import-405b-1115",
+      "what": "moveinpartner: story move-ins left to EA because a household / selected / unknown-scope Sim is involved (docs/563 §3)",
+      "at": "2026-11-15T03:18:24.078Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\import-405b-1115"
     }
   ]
 }
