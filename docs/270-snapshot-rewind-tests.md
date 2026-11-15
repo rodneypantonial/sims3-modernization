@@ -112,3 +112,12 @@ stay on the bridge copy.
 1. The spike (§5): build it outside this agent lane (by hand or another tool), or go to the VM fallback.
 2. Run `chain-rewind-census-1115.sh` after chain-reruns-1115.
 3. Census jobs with the Frida probe on count its threads as churn; allow a probe-off arm for the rewind jobs.
+
+## Spike on the toy process (2026-11-15) [verified]
+
+`tools/harness/rewind/rewind-spike.cpp` (x64) and `rewind-toy.cpp` (x86), built and run by `tools/harness/rewind/build.cmd`.
+- Snapshot: suspends all threads (`Wow64SuspendThread`), saves their WOW64 contexts, copies every committed writable region that is not a guard page, records the region map, resumes.
+- Rewind: suspends; refuses if the thread set changed; releases private allocations made after the snapshot; re-reserves and re-commits the ones freed after it; decommits pages committed after it; writes the memory back with the snapshot protections; restores the thread contexts. It counts unmapped views but does not re-map them.
+- Guard: only `rewind-toy.exe`, or `TS3W.exe` with `--allow-game`, and only 32-bit targets. It is test-only and never for players.
+- Toy result: 3 rewinds in a row put the counter and the allocation count back to the snapshot values exactly (for example a 187,289,601 -> 89,599,069 = snapshot). The toy's own checks (counter invariant, contents of the 64 KB blocks it allocates and frees) stayed clean after resuming, and it kept running. Each rewind writes 31 regions / 1.1 MB, and some rewinds re-reserved and re-committed a freed block.
+- Not proven yet: TS3W (mapped-view churn, threads in kernel waits, audio, the agent socket). Next step: `rewind-spike cycle <pid> <runMs> <n> --allow-game` on a test copy after the chain, with sound off.
