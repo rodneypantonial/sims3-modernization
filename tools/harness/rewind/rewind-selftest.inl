@@ -152,6 +152,15 @@ static void caseThreads(const char* exe) {
   Result r = rewind(t.S, false);
   CHECK(ok(r) && r.stat("workersReaped") >= 1 && t.state().tpRuns == runs);
   CHECK(t.cmd(C_TP) && t.state().tpRuns == runs + 1 && t.audit());
+  // a pool worker inside a work item (docs/270 §21): the snapshot waits until it is idle again, or refuses naming it
+  t.S.o.retries = 2;
+  CHECK(t.cmd(C_TP_SLEEP));
+  CHECK(refused(snapshot(t.S), "thread-pool worker inside a work item") && t.advancing());
+  t.S.o.retries = 40;
+  Sleep(400);
+  CHECK(t.cmd(C_TP_SLEEP));
+  Result p = snapshot(t.S); p.print();
+  CHECK(ok(p) && p.stat("freezeAttempts") > 1 && t.advancing());
 }
 static void caseMemory(const char* exe) {  // stack growth, protection changes, patched code, kernel object states
   Toy t; if (!t.start(exe, "")) return;
@@ -188,16 +197,24 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
     if (t.state().audioOpen) {
       CHECK(refused(snapshot(t.S), "sound module") && t.advancing());
       t.S.o.allowAudio = true;  // the sound stack also shares memory with the audio service: found as a shared view, left alone
-      Result a = snapshot(t.S);
+      Result a = snapshot(t.S); a.print();
       CHECK(ok(a) && a.stat("viewsForeign") >= 1 && !a.notes.empty() && t.advancing());
     } else printf("  skip: no sound device to open\n"); }
   { Toy t; if (!t.start(exe, "extshare")) return;
     HANDLE m = OpenFileMappingA(FILE_MAP_READ, FALSE, fmt("Local\\rewind-toy-ext-%lu", t.S.pid).c_str());
     volatile unsigned char* v = m ? (unsigned char*)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : nullptr;
     CHECK(v && v[0] == 1);
-    // shared with this host: left alone at a rewind, which goes on only while its bytes are as at the snapshot
-    Result a = snapshot(t.S); a.print();
-    CHECK(ok(a) && a.stat("viewsForeign") == 1 && !a.notes.empty() && a.notes[0].find("rewind-toy.exe x1") != std::string::npos);
+    // held only by the target (and this host, which is the tool): the target's own memory, restored like the rest
+    Result a = snapshot(t.S);
+    CHECK(ok(a) && a.stat("viewsSharedSelf") == 1 && a.stat("viewsForeign") == 0 && a.notes.empty());
+    // a second process holds it: left alone at a rewind, which goes on only while its bytes are as at the snapshot
+    STARTUPINFOA si{sizeof si}; PROCESS_INFORMATION pi{};
+    std::string peer = fmt("\"%s\" nocoop", exe);
+    CHECK(CreateProcessA(nullptr, peer.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi) != 0);
+    HANDLE inPeer = nullptr;
+    CHECK(pi.hProcess && DuplicateHandle(GetCurrentProcess(), m, pi.hProcess, &inPeer, 0, FALSE, DUPLICATE_SAME_ACCESS));
+    a = snapshot(t.S); a.print();
+    CHECK(ok(a) && a.stat("viewsForeign") == 1 && !a.notes.empty() && a.notes[0].find(fmt("rewind-toy.exe pid %lu x1", pi.dwProcessId)) != std::string::npos);
     Result b = rewind(t.S, false);
     CHECK(ok(b) && b.stat("viewsForeignSame") >= 1 && b.stat("hashEqual") == 1 && t.advancing() && t.audit());
     HANDLE mw = OpenFileMappingA(FILE_MAP_WRITE, FALSE, fmt("Local\\rewind-toy-ext-%lu", t.S.pid).c_str());
@@ -210,6 +227,7 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
     if (mw) CloseHandle(mw);
     t.S.o.allowShared = true;  // the old switch: restored with the rest
     CHECK(ok(snapshot(t.S)));
+    if (pi.hProcess) { TerminateProcess(pi.hProcess, 0); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
     if (v) UnmapViewOfFile((void*)v);
     if (m) CloseHandle(m); }
   { Toy t; if (!t.start(exe, "")) return;  // bridge protocol on the fake bridge client: snapshot = op 1, rewind = op 3 (plan) then op 2
@@ -365,6 +383,14 @@ static void caseWorkerPark(const char* exe) {
   Result r = rewind(t.S, false); r.print();
   CHECK(ok(r) && r.stat("workerParked") == 1 && t.state().busyRuns == b0 && t.audit());
   CHECK(t.cmd(C_BUSY_NOGAP) && t.state().busyRuns > b0 && t.state().bad == 0 && t.advancing());  // unparked: works again
+  // --no-coop (the game smoke jobs): the worker is parked all the same, at the snapshot and at the plan
+  t.S.o.coop = false;
+  Result a = snapshot(t.S);
+  CHECK(ok(a) && a.stat("workerParked") == 1);
+  uint32_t b1 = t.state().busyRuns;
+  CHECK(t.cmd(C_BUSY_NOGAP) && t.state().busyRuns > b1);
+  r = rewind(t.S, true); r.print();
+  CHECK(ok(r) && r.stat("workerParked") == 1 && r.stat("catchPolls") == 0 && t.advancing());
 }
 // Run by caseWatchdog in a second host: freezes the toy, marks the phase, and dies without cleaning up.
 static int crashtest(DWORD pid, int phase) {

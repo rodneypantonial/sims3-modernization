@@ -1040,6 +1040,48 @@ A writable view shared with another process that is neither ours nor the bridge'
 - Exit-3 risk: none new; the check runs before the change, at the first plan pass only. Under the bridge, a later write
   by another process lands like one made after the rewind.
 
+## 21. Rerun 4 fixes: park before the pause, private sections, pool workers (2026-11-16)
+
+### 21.1 Findings (rerun 4, tool 5cc36ebb, `ts3native.asi.rewind-park-1115` with Park and Offline on) [verified: job logs]
+
+- **Park not used in the `--no-coop` jobs.** `park()` returned before `parkWorker` under `--no-coop`, so plan, plan-probe
+  and strict never parked the worker (no `workerParked`). The second plan-probe plan refused on `WorkerMain` at its
+  `Proxy` depth again.
+- **Park asked after the pause.** In `bp-rewind-bridge-plan` the plan refused: "the route worker did not come back to its
+  idle wait within 5000 ms". `rewind-smoke.ts` pauses the game (agent `set_speed pause`) before each op. A route job's
+  managed call is served only at script IC points, which a paused game does not run, so a job caught by the pause holds
+  the worker in `Proxy` until the game runs again. The snapshot's park and the coop park were released correctly
+  (`unpark` on every exit path).
+- **Our Sleep thread**, `ts3native.asi+33720` = `CpMain` (rewind-park-1115 map): the `[ProbeSnap] CallSites` coverage
+  thread. queue.ts turns it on for every job unless the job says `callSites: false`. At the snapshot it was in its
+  start-up `Sleep(DelaySec)`; later it was in its 60 s loop sleep, with the int3 traps armed (code patches and a VEH).
+  A "same Sleep, only the timeout differs" rule would have left it in the loop while memory went back to before the
+  arming, so that rule is not safe here.
+- **Unnamed +3000 section "also open in TS3W.exe x1"**: that holder is the target itself (the owner list includes the
+  target). The section is the target's own memory with a second handle.
+- **Pool worker** 32104 (ntdll `TppWorkerThread`) was inside a work item (sleeping) at the snapshot and idle at the plan.
+
+### 21.2 Fixes (built)
+
+- `park()` parks the worker first, also under `--no-coop`. A new serve command, `park`, parks the worker while the game
+  still runs. `rewind-smoke.ts` sends it before every pause; the tool holds the park until the op after the pause ends.
+- The rewind queues set `callSites: false` (no coverage traps in rewind runs).
+- Shared-looking views: one handle scan per snapshot (this process first, then every process it can open). A view held
+  only by the target and the tool is the target's own memory (`viewsSharedSelf`) and is restored like the rest. A handle
+  count above twice the handles seen means a holder the tool cannot open (a protected process such as audiodg), so such
+  a view is foreign. Foreign notes name the holders by exe and pid and the first module data word that points at the
+  view ("pointed to from").
+- Snapshot quiescence: a thread with the start of an idle pool worker (`NtWaitForWorkViaWorkerFactory`, starts kept
+  across ops) that is doing anything else is inside a work item. The snapshot retries until every worker is idle, else
+  refuses with its stack modules (the callback's owner).
+- Cheap retries: once the catch has used its budget and only waits are in the way, the rewind stops retrying (it used to
+  run 41 freezes, 5 to 12 s).
+- Toy proof: `workerpark` under `--no-coop` (snapshot and plan, `workerParked` 1, no catch). `refusals` extshare: held
+  only by the target, the view is restored (`viewsSharedSelf`); with a second process holding it, it is left alone and
+  named with that process's pid. `threads`: a 300 ms work item, refused with `retries` 2, taken after it ends with
+  `retries` 40. Full rewind selftest PASS, selftest-all 0 FAIL.
+- ts3native is unchanged: `ts3native.asi.rewind-park-1115` stays pinned.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

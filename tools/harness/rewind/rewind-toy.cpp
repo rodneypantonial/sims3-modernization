@@ -291,6 +291,7 @@ static void run(unsigned c) {
         }
       break;
     }
+    case C_TP_SLEEP: QueueUserWorkItem(tpWork, (void*)1, WT_EXECUTEDEFAULT); Sleep(20); break;  // a work item that sleeps 300 ms
     case C_TP: case C_TP_BURST: {
       unsigned want = s.tpRuns + (c == C_TP ? 1 : 8);
       for (unsigned i = s.tpRuns; i < want; ++i) QueueUserWorkItem(tpWork, (void*)(UINT_PTR)(c == C_TP_BURST), c == C_TP_BURST ? WT_EXECUTELONGFUNCTION : WT_EXECUTEDEFAULT);
