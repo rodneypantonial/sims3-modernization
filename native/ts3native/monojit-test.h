@@ -1452,6 +1452,33 @@ static void TestMonoJitFaultRecover() {
     C.frRecovered = C.frPassed = C.frTestCalls = 0;
 }
 
+// D2 [MonoJit] CellHash (docs/537 §30): the hash index gives the linear scan's answer for every lookup: same cell order,
+// hits, misses that insert, the cap (NULL when full, a hit still found), and a reset to 0 cells mid-run.
+static void TestMonoJitCellHash() {
+    const int cap0 = g_jitCellCap, n0 = g_jitLazyCellN;
+    JitLazyCell* const save = (JitLazyCell*)HeapAlloc(GetProcessHeap(), 0, sizeof(JitLazyCell) * cap0);
+    memcpy(save, g_jitLazyCell, sizeof(JitLazyCell) * cap0);
+    static int ans[2][20000];
+    unsigned seed = 12345;
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass == 1) assert(JitCellHashOn(600) && g_jitCellHashMask == 2047);
+        g_jitCellCap = 600, g_jitLazyCellN = 0, seed = 12345;
+        for (int i = 0; i < 20000; i++) {
+            if (i == 12000) g_jitLazyCellN = 0;  // a reset (the tests' "g_jitLazyCellN = 0")
+            seed = seed * 1103515245u + 12345u;
+            // rm values 16 bytes apart (MonoMethod-like), some colliding in the low hash bits; 700 distinct > the 600 cap
+            const u8* rm = (const u8*)(uintptr_t)(0x10000000u + ((seed >> 8) % 700u) * ((i & 1) ? 16u : 0x4000u));
+            JitLazyCell* c = JitLazyCellFor(rm);
+            ans[pass][i] = c ? (int)(c - g_jitLazyCell) : -1;
+            if (c) assert(c->rm == rm);
+        }
+    int nulls = 0;
+    for (int i = 0; i < 20000; i++) { assert(ans[0][i] == ans[1][i]); nulls += ans[0][i] < 0; }
+    assert(nulls > 0 && g_jitLazyCellN == 600);  // the cap was reached in both passes
+    HeapFree(GetProcessHeap(), 0, g_jitCellHash), g_jitCellHash = NULL, g_jitCellHashMask = 0;
+    memcpy(g_jitLazyCell, save, sizeof(JitLazyCell) * cap0), HeapFree(GetProcessHeap(), 0, save);
+    g_jitCellCap = cap0, g_jitLazyCellN = n0;
+    printf("monojit: CellHash = linear on 20000 lookups (%d NULL at the cap)\n", nulls);
 static void TestMonoJit() {
     Ts3nCounters& C = ts3native_counters;
     // default: nothing installed without the switch, and the switch alone does nothing on another exe
@@ -1516,9 +1543,9 @@ static void TestMonoJit() {
         VirtualFree(g_jitTab, 0, MEM_RELEASE);
         g_jitAllocFail = 2;
         assert(!JitAllocOrFallback(JIT_METH_MAX) && g_jitAllocFail == 0);
-        printf("monojit: T4096 address space: R1 %u KB (2048 methods, ip table 2^16, 4096 KB code), now %u KB (%d methods, 8192 KB code), fallback %u KB\n",
+        printf("monojit: T4096 address space: R1 %u KB (2048 methods, ip table 2^16, 4096 KB code), now %u KB (%d methods, ip table 2^18, 16384 KB code), fallback %u KB\n",
                (unsigned)((((sizeof(JitEnt) * (65536 + 4096) + sizeof(JitMeth) * 2048 + 4 * 49152 + sizeof(JitLazyCell) * 2048 + sizeof(JitGuardSite) * 1024 + sizeof(JitScratch) + 0xFFF) & ~(size_t)0xFFF) + (4u << 20)) >> 10),
-               (unsigned)((JitDataBytes(JIT_METH_MAX) + (8u << 20)) >> 10), JIT_METH_MAX, (unsigned)((JitDataBytes(JIT_METH_OLD) + (4u << 20)) >> 10));
+               (unsigned)((JitDataBytes(JIT_METH_MAX) + (16u << 20)) >> 10), JIT_METH_MAX, (unsigned)((JitDataBytes(JIT_METH_OLD) + (4u << 20)) >> 10));
         g_jitCodeBytes = code0;
     }
     assert(JitAlloc() && g_jitMethCap == JIT_METH_MAX && g_jitPosCap == JIT_METH_MAX * JIT_POS_PER && g_jitGuardCap == JIT_METH_MAX / 2);
@@ -1885,10 +1912,13 @@ static void TestMonoJit() {
     JtCompile(mQ, q, 2);
     JitMeth& Q = g_jitMeth[g_jitMethN - 1];
     assert(Q.verifyOk);
+    assert(JtOn(g_jitMethCap));  // [MonoJit] Time: the verified pairs land in Q's row (docs/handoff/jit-paired-timing.md)
+    const JtRow& qt = g_jt[&Q - g_jitMeth];
     g_jtInterp = 2;
     JtFrame();
     JtGo(q, 8);
     assert(C.jitVerified == 1 && !C.jitMismatch && g_jtEax == JT_RET && g_jtEdi == (DWORD)(uintptr_t)(q + 1) && g_jtArena[8] == 2);
+    assert(qt.n == 1 && qt.jit && qt.interp && qt.ent1 >= 1 && qt.ent2 >= 1 && !qt.drop && !g_jtWrap && g_jtOver);
     g_jitEvery = 2;  // sampled: the next call runs compiled only, the one after is verified
     Q.tick = 0;
     JtFrame();
@@ -1902,6 +1932,8 @@ static void TestMonoJit() {
     JtFrame();
     JtGo(q, 8);
     assert(C.jitMismatch == 1 && C.jitVerified == 2 && C.jitFirstBad == (LONG)(&Q - g_jitMeth) + 1 && Q.dead && q[0] == JT_LDC2 && q[1] == JT_RET && g_jtArena[8] == 3);
+    assert(qt.n == 2 && !g_jtWrap);  // the sampled-out call adds nothing, a mismatch adds no pair
+    VirtualFree(g_jt, 0, MEM_RELEASE), g_jt = NULL;  // Time off again: no report from JitTick below
     const LONG calls1 = C.jitCalls;
     JtFrame();
     JtGo(q, 8);
@@ -1926,6 +1958,7 @@ static void TestMonoJit() {
     TestMonoJitClauseLazy();
     TestMonoJitRetTeardown();
     TestMonoJitFaultRecover();
+    TestMonoJitCellHash();
 
     // the region: code pages are not writable once a method is done
     MEMORY_BASIC_INFORMATION mbi;
