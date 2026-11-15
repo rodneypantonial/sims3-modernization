@@ -5831,43 +5831,69 @@ static_assert(offsetof(Ts3nCounters, dsN) == 0x6178 && offsetof(Ts3nCounters, lr
 // [Rewind] Offline (docs/270 §20, default 0; only the rewind test queues turn it on): EA's online code in TS3W.exe (store,
 // news, Exchange, login; docs/16) gets no internet session, so the system wininet behind the ASI loader's wininet.dll never
 // asks urlmon's zone manager, which maps the cross-process section UrlZonesSM_<user> that a rewind cannot put back.
-// InternetOpenA fails, InternetGetConnectedState says offline, cookies fail: the game's own no-connection path.
+// Every wininet import of TS3W.exe except InternetCrackUrlA (pure string parsing) is turned away with
+// ERROR_INTERNET_DISCONNECTED: InternetOpenA alone (0.36.261) still let a call on a NULL handle start the system wininet's
+// 30 s pool work item (callback rva 0x1d4760, Sleep(30000) debounce loop; docs/270 §22), which a snapshot sees as a
+// thread-pool worker inside a work item. Close succeeds, ErrorDlg cancels, the status callback setter reports none.
 // shortcut: TS3W.exe's import table only (TSLHost.dll too if it is already loaded); a module loaded later keeps its imports.
-static void* WINAPI OffOpen(const char*, DWORD, const char*, const char*, DWORD) { SetLastError(ERROR_NOT_CONNECTED); return NULL; }
-static BOOL WINAPI OffConnected(DWORD* flags, DWORD) { if (flags) *flags = 0; SetLastError(ERROR_NOT_CONNECTED); return FALSE; }
-static BOOL WINAPI OffSetCookie(const char*, const char*, const char*) { SetLastError(ERROR_NOT_CONNECTED); return FALSE; }
-static BOOL WINAPI OffGetCookie(const wchar_t*, const wchar_t*, wchar_t*, DWORD*) { SetLastError(ERROR_NOT_CONNECTED); return FALSE; }
-static int OffPatch(HMODULE mod) {
-    static const struct { const char* name; const void* fn; } kOff[] = {
-        {"InternetOpenA", (const void*)OffOpen}, {"InternetGetConnectedState", (const void*)OffConnected},
-        {"InternetSetCookieA", (const void*)OffSetCookie}, {"InternetGetCookieW", (const void*)OffGetCookie}};
+static const DWORD kOffErr = 12163;  // ERROR_INTERNET_DISCONNECTED
+static BOOL WINAPI OffConnected(DWORD* flags, DWORD) { if (flags) *flags = 0; SetLastError(kOffErr); return FALSE; }
+static BOOL WINAPI OffClose(void*) { return TRUE; }
+static DWORD WINAPI OffErrorDlg(HWND, void*, DWORD, DWORD, void**) { return ERROR_CANCELLED; }
+static void* WINAPI OffCallback(void*, void*) { return NULL; }
+static UINT_PTR WINAPI Off3(UINT_PTR, UINT_PTR, UINT_PTR) { SetLastError(kOffErr); return 0; }
+static UINT_PTR WINAPI Off4(UINT_PTR, UINT_PTR, UINT_PTR, UINT_PTR) { SetLastError(kOffErr); return 0; }
+static UINT_PTR WINAPI Off5(UINT_PTR, UINT_PTR, UINT_PTR, UINT_PTR, UINT_PTR) { SetLastError(kOffErr); return 0; }
+static UINT_PTR WINAPI Off8(UINT_PTR, UINT_PTR, UINT_PTR, UINT_PTR, UINT_PTR, UINT_PTR, UINT_PTR, UINT_PTR) {
+    SetLastError(kOffErr);
+    return 0;
+}
+// stdcall: the stub's argument count must match the import's, or the caller's stack breaks
+static const struct { const char* name; const void* fn; } kOffImports[] = {
+    {"InternetOpenA", (const void*)Off5}, {"InternetGetConnectedState", (const void*)OffConnected},
+    {"InternetSetCookieA", (const void*)Off3}, {"InternetGetCookieW", (const void*)Off4},
+    {"InternetCloseHandle", (const void*)OffClose}, {"InternetErrorDlg", (const void*)OffErrorDlg},
+    {"InternetSetStatusCallback", (const void*)OffCallback}, {"HttpAddRequestHeadersA", (const void*)Off4},
+    {"InternetSetOptionA", (const void*)Off4}, {"InternetQueryOptionA", (const void*)Off4},
+    {"InternetReadFile", (const void*)Off4}, {"InternetWriteFile", (const void*)Off4}, {"HttpEndRequestA", (const void*)Off4},
+    {"HttpQueryInfoA", (const void*)Off5}, {"HttpSendRequestA", (const void*)Off5}, {"HttpSendRequestExA", (const void*)Off5},
+    {"InternetConnectA", (const void*)Off8}, {"HttpOpenRequestA", (const void*)Off8}};
+// returns the imports turned away; *left counts wininet imports left alone (InternetCrackUrlA, unknown names, ordinals)
+static int OffPatch(HMODULE mod, int* left = nullptr) {
     const u8* b = (const u8*)mod;
     const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(b + ((const IMAGE_DOS_HEADER*)b)->e_lfanew);
     const IMAGE_DATA_DIRECTORY& d = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    int n = 0;
-    if (!d.VirtualAddress) return 0;
-    for (const IMAGE_IMPORT_DESCRIPTOR* i = (const IMAGE_IMPORT_DESCRIPTOR*)(b + d.VirtualAddress); i->Name; i++) {
-        if (_stricmp((const char*)(b + i->Name), "wininet.dll") || !i->OriginalFirstThunk) continue;
-        const DWORD* names = (const DWORD*)(b + i->OriginalFirstThunk);
-        DWORD* slots = (DWORD*)(b + i->FirstThunk);
-        for (int k = 0; names[k]; k++) {
-            if (names[k] & 0x80000000) continue;  // by ordinal
-            const char* fn = (const char*)(b + names[k] + 2);
-            for (const auto& o : kOff) {
-                const DWORD v = (DWORD)(uintptr_t)o.fn;
-                if (!strcmp(fn, o.name) && Write(&slots[k], &v, 4)) n++;
+    int n = 0, l = 0;
+    if (d.VirtualAddress)
+        for (const IMAGE_IMPORT_DESCRIPTOR* i = (const IMAGE_IMPORT_DESCRIPTOR*)(b + d.VirtualAddress); i->Name; i++) {
+            if (_stricmp((const char*)(b + i->Name), "wininet.dll") || !i->OriginalFirstThunk) continue;
+            const DWORD* names = (const DWORD*)(b + i->OriginalFirstThunk);
+            DWORD* slots = (DWORD*)(b + i->FirstThunk);
+            for (int k = 0; names[k]; k++) {
+                bool hit = false;
+                if (!(names[k] & 0x80000000)) {
+                    const char* fn = (const char*)(b + names[k] + 2);
+                    for (const auto& o : kOffImports) {
+                        const DWORD v = (DWORD)(uintptr_t)o.fn;
+                        if (!strcmp(fn, o.name) && Write(&slots[k], &v, 4)) hit = true;
+                    }
+                }
+                hit ? n++ : l++;
             }
         }
-    }
+    if (left) *left = l;
     return n;
 }
 static void RewindOfflineInit(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"Rewind", L"Offline", 0, ini)) return;
-    const int n = OffPatch(GetModuleHandleW(NULL));
+    int left = 0, tleft = 0;
+    const int n = OffPatch(GetModuleHandleW(NULL), &left);
     const HMODULE tsl = GetModuleHandleW(L"TSLHost.dll");
-    const int t = tsl ? OffPatch(tsl) : 0;
-    Log("[Rewind] Offline on: %d of 4 wininet imports of TS3W.exe turned away%s (no internet session for EA online code)", n,
-        tsl ? (t == 4 ? ", TSLHost.dll 4 of 4" : ", TSLHost.dll NOT all") : "; TSLHost.dll not loaded");
+    const int t = tsl ? OffPatch(tsl, &tleft) : 0;
+    char tb[96];
+    if (tsl) _snprintf_s(tb, sizeof tb, _TRUNCATE, ", TSLHost.dll %d turned away, %d left", t, tleft);
+    Log("[Rewind] Offline on: %d wininet imports of TS3W.exe turned away, %d left (InternetCrackUrlA only expected)%s "
+        "(no internet session, no wininet pool work for EA online code)", n, left, tsl ? tb : "; TSLHost.dll not loaded");
 }
 #include "watchpt.cpp"  // docs/157 §8: [Watchpoint] hardware data watchpoints (default off)
 #include "arenatail.cpp"  // docs/67 §22.7: Crash S fix [ArenaGuard] TailPad + writer watch [GcRootCheck] TailWatch (after crashreport.cpp: CrStack)
