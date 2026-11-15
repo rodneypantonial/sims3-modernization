@@ -91,6 +91,7 @@ namespace Ts3Fixes
             ApplyRelAlarmGuard();
             ApplyMoodDrift();
             ApplyListenerFixes();
+            ApplyEventCost();  // docs/545 §5 diagnostics, switch eventcost off
             ApplyWishListenerFixes();
             ApplyBuyCellRecycle();
             ApplyMoodPending();
