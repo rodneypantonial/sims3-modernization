@@ -69311,5 +69311,643 @@
         }
       }
     ]
+  },
+  {
+    "id": "ilp-b80-remote-chat-off",
+    "bug": "docs/506 §8 B80: Sim.DoOneRoundOfRemoteChat shows the target's portrait from its first Everyday outfit; a target with none throws (ThumbnailKey(SimOutfit) reads outfit.Key of null) [verified decompiled]",
+    "fix": "ilpatch b80-remote-chat-no-everyday-outfit ([IlPatch] ilp_remotechatnoeverydayoutfit, off by default): this is the OFF arm (EA), the step must throw",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (built 2026-11-15, lane L10, static only): never run. ilp_remote_chat_check: two uncontrolled Sims (never household, selected or without a household); the target's Everyday list is emptied and the portrait chance forced to 2 for one synchronous call, both put back in a finally (no tick sees them). Job ini IlPatch.Enabled=0 (or the switch 0). The step fails on the wrong outcome.",
+    "steps": [
+      {
+        "cmd": "ilp_remote_chat_check",
+        "args": {
+          "expect": "throw"
+        },
+        "waitS": 2,
+        "note": "off arm: EA throws NullReferenceException in ThumbnailKey"
+      }
+    ],
+    "expect": "the step throws (threw true, NullReferenceException from ThumbnailKey); outfit_back true; 0 new script errors besides the caught one; no crash"
+  },
+  {
+    "id": "ilp-b80-remote-chat-on",
+    "bug": "same as ilp-b80-remote-chat-off",
+    "fix": "ilpatch b80 on: IlPatch.Enabled=1, IlPatch.ilp_remotechatnoeverydayoutfit=1 (the speech-balloon branch at 0x5F runs instead)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (built 2026-11-15, lane L10, static only): never run. Same action as the off arm; the method is transformed at its first call, which is this step, so the patch applies here (\"il patch: b80-remote-chat-no-everyday-outfit applied\" line).",
+    "steps": [
+      {
+        "cmd": "ilp_remote_chat_check",
+        "args": {
+          "expect": "ok"
+        },
+        "waitS": 2,
+        "note": "on arm: no throw"
+      }
+    ],
+    "expect": "the step returns threw false, outfit_hidden true, outfit_back true; the b80 applied line; no crash"
+  },
+  {
+    "id": "ilp-b87-scavenger-off",
+    "bug": "docs/506 §8 B87: ScavengerOpportunity.OnAdded calls Simulator.Sleep(0) after each spawned item, also where the script may not yield",
+    "fix": "ilpatch b87-scavenger-sleep ([IlPatch] ilp_scavengersleep, off by default): OFF arm (EA)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (built 2026-11-15, lane L10, static only): never run. ilp_scavenger_check: a clone of each static scavenger opportunity (attached to no Sim, so no household change) runs OnAdded with Simulator.YieldingDisabled set (one of the two contexts where CheckYieldingContext(false) is false); the first clone that spawns or throws decides; its spawned gems / metals / insects are destroyed again. [inferred] EA's Sleep under YieldingDisabled throws in native: if this arm does not throw, the repro does not reach the bug (report N/A, not a fix result). Error \"N/A: none ... spawned\" = the world holds enough of every item.",
+    "steps": [
+      {
+        "cmd": "ilp_scavenger_check",
+        "args": {
+          "expect": "throw"
+        },
+        "waitS": 2,
+        "note": "off arm: EA sleeps in a non-yielding context"
+      }
+    ],
+    "expect": "the step throws (threw true, spawned >= 1); every spawned object destroyed; no crash"
+  },
+  {
+    "id": "ilp-b87-scavenger-on",
+    "bug": "same as ilp-b87-scavenger-off",
+    "fix": "ilpatch b87 on: IlPatch.Enabled=1, IlPatch.ilp_scavengersleep=1 (Sleep skipped when CheckYieldingContext(false) is false)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (built 2026-11-15, lane L10, static only): never run. Same action as the off arm; OnAdded is transformed at this first call (\"il patch: b87-scavenger-sleep applied\" line).",
+    "steps": [
+      {
+        "cmd": "ilp_scavenger_check",
+        "args": {
+          "expect": "ok"
+        },
+        "waitS": 2,
+        "note": "on arm: no throw, items spawned without the sleep"
+      }
+    ],
+    "expect": "the step returns threw false with spawned >= 1; the b87 applied line; no crash"
+  },
+  {
+    "id": "bp-bouncerskip-loop",
+    "bug": "docs/151 §6 D3 / docs/170 §5: VelvetRopes+WatchDoor.LoopDel re-routes the bouncer to RoutingSlot_2 every 5 s loop even when he already stands there (a route plan per loop per club)",
+    "fix": "ts3fixes bouncerskip (kBouncerSlotSkip, off): skips that route when RouteSrcCore.AtSlot; routesrc counts the loops at slot on both arms",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (built 2026-11-15, lane L10, static only): never run. docs/170 §5 had no forced path. Night clock (test_env hour 22), velvet_bouncer finds a velvet rope (IVelvetRopes, BP clubs), forces the role manager and, once the Bouncer role has a Sim, puts him on the rope's RoutingSlot_0 and pushes WatchDoor (EA's own calls). The bouncer is an uncontrolled role Sim; velvet_bouncer refuses a household or unknown-scope one. One firing = 30 s of WatchDoor loops (~6 LoopDel calls), counted by routesrc_bouncer_at_slot.",
+    "steps": [
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 22
+        },
+        "waitS": 3,
+        "note": "clubs open, Bouncer role hours"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "routesrc": true
+        },
+        "waitS": 1,
+        "note": "routesrc counts the at-slot loops on both arms (c[232])"
+      },
+      {
+        "cmd": "velvet_bouncer",
+        "args": {},
+        "until": {
+          "cmd": "velvet_bouncer",
+          "args": {},
+          "all": [
+            {
+              "path": "watching",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        },
+        "note": "wait until a bouncer stands at the rope in WatchDoor (pushed by the step itself)"
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "patches",
+          "setup": true,
+          "args": {
+            "bouncerskip": "$on"
+          },
+          "waitS": 1,
+          "note": "arm"
+        },
+        {
+          "cmd": "velvet_bouncer",
+          "setup": true,
+          "args": {},
+          "waitS": 1,
+          "note": "state: re-push WatchDoor if anything ended it"
+        },
+        {
+          "cmd": "velvet_bouncer",
+          "setup": false,
+          "args": {},
+          "waitS": 30,
+          "note": "fire: 30 s of WatchDoor loops",
+          "count": {
+            "counter": "routesrc_bouncer_at_slot"
+          }
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 20
+      },
+      "maxMinutes": 12
+    },
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "bouncerskip": false,
+          "routesrc": false
+        }
+      }
+    ],
+    "expect": ">= 20 at-slot loops per arm; off arms: bouncerskip_skipped flat; on arms: bouncerskip_skipped rises by the at-slot count; velvet_bouncer watching true on every firing (the bouncer keeps watching); 0 new script errors; no crash"
+  },
+  {
+    "id": "leak-place-mapview",
+    "bug": "docs/192 #1: IPlaceableObject_Place.Run subscribes Responder.Instance.GameStateChanging and CameraController.OnCameraMapViewEnabledCallback and never unsubscribes [verified decompiled]: +2 handlers per placement, each pinning the interaction",
+    "fix": "none yet (measure first, docs/191 module 2 \"#1 needs an inventory-placement action\")",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (built 2026-11-15, lane L10, static only): never run. place_cancel_loop: a sleeping bag (any IPlaceableObject by name) into the selected Sim's inventory, then 50 x the game's own Place from inventory with the hand tool closed after 10 ticks (EA's Cancel path; the item stays in the inventory and leaves at the end). Marks place-mv-r10..r50 carry ts3fixes memsus gsc / mapv. Then one map view on/off: every leaked handler runs Cancel (UserToolUtils.OnClose) once. Needs [MemDiag] for the memsus lines; the gsc / mapv before / after numbers in the step result work without it.",
+    "steps": [
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "place-mv-start"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "place_cancel_loop",
+        "args": {
+          "name": "sleeping bag",
+          "n": 50,
+          "mark_every": 10,
+          "dwell_ticks": 10
+        },
+        "until": {
+          "cmd": "place_cancel_loop",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 5,
+          "maxS": 600
+        },
+        "max": 1200
+      },
+      {
+        "cmd": "map_view",
+        "args": {
+          "on": true
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "map_view",
+        "args": {
+          "on": false
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "mem_gc",
+        "args": {
+          "rounds": 2
+        },
+        "optional": true,
+        "waitS": 5
+      }
+    ],
+    "expect": "rounds_done 50, rounds_stuck 0; leak real: gsc_after - gsc_before = +50 and mapv_after - mapv_before = +50 (0 = not a leak in this path); map view toggles without error; 0 new script errors; no crash"
+  },
+  {
+    "id": "rel-onesided-census",
+    "bug": "docs/535 §4: what makes two Sims' relationship tables come apart (seen after NRaas MasterController Reset All, docs/535 §1)",
+    "fix": "census only (reltablesapart rejoins pairs at the next lookup; counter 2065)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (built 2026-11-15, lane L10, static only): never run. Long session around NRaas resets: each firing takes rel_onesided, resets 10 uncontrolled in-world Sims with NRaas's own ResetSimTask.Perform (nraas_reset_sims, by reflection; never household, selected or without a household), waits 60 s at normal speed, takes rel_onesided again. 20 firings ~ 25 min; the arms are labels only (no switch is flipped), 10 firings each. Read: one_sided before / after each reset and its growth over the session; the sample names both Sims. Needs an NRaas mod with Common (MasterController / Overwatch); without one the reset step fails setup.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "rel_onesided",
+        "args": {
+          "sample": 12
+        },
+        "waitS": 1,
+        "note": "baseline at load"
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "rel_onesided",
+          "setup": true,
+          "args": {
+            "sample": 12
+          },
+          "waitS": 1,
+          "note": "before the reset"
+        },
+        {
+          "cmd": "nraas_reset_sims",
+          "setup": false,
+          "args": {
+            "count": 10
+          },
+          "waitS": 60,
+          "note": "fire: NRaas reset of 10 uncontrolled Sims, then a minute of play"
+        },
+        {
+          "cmd": "rel_onesided",
+          "setup": true,
+          "args": {
+            "sample": 12
+          },
+          "waitS": 1,
+          "note": "after"
+        }
+      ],
+      "arms": [
+        "off",
+        "on"
+      ],
+      "until": {
+        "perArm": 10
+      },
+      "maxMinutes": 30
+    },
+    "expect": "every firing resets >= 1 Sim; report one_sided / split_objects / one_sided_household per rel_onesided call (census, no pass threshold); 0 new script errors besides NRaas reset noise; no crash"
+  },
+  {
+    "id": "event-cost-probe",
+    "bug": "docs/545 §5: listener cost per event id is unknown (leak_census counts listeners only)",
+    "fix": "diagnostics: ts3fixes eventcost (EventCost.cs, switch off by default) times EventTracker.ProcessEvent per event id",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (built 2026-11-15, lane L10, static only): never run. event_cost on + reset, 10 min of play, read the top 25 ids by exclusive time, switch off. Inclusive time covers nested events; exclusive = minus nested ProcessEvent calls. hooked false = the patch did not go in (ProcessEvent already compiled): no data.",
+    "steps": [
+      {
+        "cmd": "event_cost",
+        "args": {
+          "on": true,
+          "reset": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 600,
+        "note": "10 min of play"
+      },
+      {
+        "cmd": "event_cost",
+        "args": {
+          "top": 25
+        },
+        "waitS": 1,
+        "max": 4000
+      },
+      {
+        "cmd": "event_cost",
+        "args": {
+          "on": false
+        },
+        "waitS": 1
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "event_cost",
+        "args": {
+          "on": false
+        }
+      }
+    ],
+    "expect": "hooked true, on true while measuring, calls > 0, the top 25 rows (calls, incl_us, excl_us, max_us); 0 new script errors; no crash"
+  },
+  {
+    "id": "ip-kd-uncut-ceiling",
+    "bug": "issue #338 / docs/264 §3: an unseen follower's own plan at backoff level 2 runs uncut and holds the route lock (+0x918) for >= 1 s while the sim thread waits",
+    "fix": "native [RouteAsync] KdUncutCeilMs (kduncutceil); the on arm lowers the ceiling to 0.3 s (kduncutceilus 300000)",
+    "save": "Baseline-IP-Spring",
+    "note": "UNVERIFIED (built 2026-11-15, lane L10, static only): never run. docs/264 §3 forcing repro. kdownplanus 1000 (test-lowered own-Plan deadline, 1 ms) cuts the townie's first two plans, so the third runs at backoff 2 (uncut). The goal is \"sealed\": an unroutable spot (enclosed room / fenced corner) on the nearest non-household lot, never swapped for a reachable one, so the A* floods the whole area. Deviation from §3 step 4: go_here (the townie's own task plans: kind own) instead of sim_route_to (the agent's task: foreign, kd-cut-camera-recheck note). The household Sim walks to \"far\" so steering takes +0x918 during plan 3. Household Sims keep their exemption (kdexemptseen, household floor); only kdUs[KD_PLAN] is lowered, put back to 250 ms (kKdDefMs) in cleanup. Off arm with plan 3 < 1 s = N/A (world too small).",
+    "steps": [],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "kinddeadlines": 1,
+            "kdexemptseen": 1,
+            "kduncutceil": "$on",
+            "kduncutceilus": 300000,
+            "kdownplanus": 1000
+          },
+          "waitS": 1,
+          "note": "arm (ceiling 0.3 s on the on arm, none on the off arm)"
+        },
+        {
+          "cmd": "pick_sims",
+          "setup": true,
+          "args": {
+            "count": 1,
+            "townies": true,
+            "noPets": true
+          },
+          "waitS": 0,
+          "note": "a townie"
+        },
+        {
+          "cmd": "cancel_interactions",
+          "setup": true,
+          "args": {
+            "sim": "picked:1"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "camera_to_tagged",
+          "setup": true,
+          "args": {
+            "sim": "active",
+            "height": 12,
+            "back": 12
+          },
+          "waitS": 2,
+          "note": "camera on the household: the townie answers unseen if he is not near it"
+        },
+        {
+          "cmd": "native_mark",
+          "setup": true,
+          "args": {
+            "name": "arm"
+          },
+          "waitS": 0,
+          "note": "per-arm snapshot start"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "sim": "picked:1",
+            "to": "sealed"
+          },
+          "waitS": 1,
+          "note": "fire: plan 1 (cut at 1 ms)"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "sim": "picked:1",
+            "to": "sealed"
+          },
+          "waitS": 1,
+          "note": "plan 2 (deadline doubled, cut)"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "sim": "picked:1",
+            "to": "sealed"
+          },
+          "waitS": 0,
+          "note": "plan 3: backoff 2, uncut"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 8,
+          "note": "the household Sim walks: steering takes +0x918 during plan 3"
+        },
+        {
+          "cmd": "native_check",
+          "setup": true,
+          "args": {
+            "name": "arm",
+            "require": "kdBackoff_1>=1,kdUncutHit>=0,kdCut_0>=0,kdExempt>=0"
+          },
+          "waitS": 0,
+          "note": "the uncut backoff job happened this firing (else setup fails)"
+        },
+        {
+          "cmd": "cancel_interactions",
+          "setup": true,
+          "args": {
+            "sim": "picked:1"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "cancel_interactions",
+          "setup": true,
+          "args": {},
+          "waitS": 1,
+          "note": "the household Sim stops walking"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 5
+      },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "kdownplanus": 250000,
+          "kduncutceilus": 30000000
+        }
+      }
+    ],
+    "expect": "off arms: a hitch >= 1000 ms with rtLock and a \"long job >= 1000 ms ... uncut: backoff\" line per firing; on arms: \"uncut ceiling hit\" lines, kdUncutHit >= 1 per firing, no hitch >= 1 s from that job; no household cut (kd-arm-cuts.ts --expect-on-zero); 0 new script errors; no crash"
+  },
+  {
+    "id": "bp-kd-uncut-ceiling",
+    "bug": "issue #338 / docs/264 §3: an unseen follower's own plan at backoff level 2 runs uncut and holds the route lock (+0x918) for >= 1 s while the sim thread waits",
+    "fix": "native [RouteAsync] KdUncutCeilMs (kduncutceil); the on arm lowers the ceiling to 0.3 s (kduncutceilus 300000)",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (built 2026-11-15, lane L10, static only): never run. docs/264 §3 forcing repro. kdownplanus 1000 (test-lowered own-Plan deadline, 1 ms) cuts the townie's first two plans, so the third runs at backoff 2 (uncut). The goal is \"sealed\": an unroutable spot (enclosed room / fenced corner) on the nearest non-household lot, never swapped for a reachable one, so the A* floods the whole area. Deviation from §3 step 4: go_here (the townie's own task plans: kind own) instead of sim_route_to (the agent's task: foreign, kd-cut-camera-recheck note). The household Sim walks to \"far\" so steering takes +0x918 during plan 3. Household Sims keep their exemption (kdexemptseen, household floor); only kdUs[KD_PLAN] is lowered, put back to 250 ms (kKdDefMs) in cleanup. Off arm with plan 3 < 1 s = N/A (world too small). BP copy: the flood is smaller, the off arm may stay under 1 s (N/A).",
+    "steps": [],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "kinddeadlines": 1,
+            "kdexemptseen": 1,
+            "kduncutceil": "$on",
+            "kduncutceilus": 300000,
+            "kdownplanus": 1000
+          },
+          "waitS": 1,
+          "note": "arm (ceiling 0.3 s on the on arm, none on the off arm)"
+        },
+        {
+          "cmd": "pick_sims",
+          "setup": true,
+          "args": {
+            "count": 1,
+            "townies": true,
+            "noPets": true
+          },
+          "waitS": 0,
+          "note": "a townie"
+        },
+        {
+          "cmd": "cancel_interactions",
+          "setup": true,
+          "args": {
+            "sim": "picked:1"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "camera_to_tagged",
+          "setup": true,
+          "args": {
+            "sim": "active",
+            "height": 12,
+            "back": 12
+          },
+          "waitS": 2,
+          "note": "camera on the household: the townie answers unseen if he is not near it"
+        },
+        {
+          "cmd": "native_mark",
+          "setup": true,
+          "args": {
+            "name": "arm"
+          },
+          "waitS": 0,
+          "note": "per-arm snapshot start"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "sim": "picked:1",
+            "to": "sealed"
+          },
+          "waitS": 1,
+          "note": "fire: plan 1 (cut at 1 ms)"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "sim": "picked:1",
+            "to": "sealed"
+          },
+          "waitS": 1,
+          "note": "plan 2 (deadline doubled, cut)"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "sim": "picked:1",
+            "to": "sealed"
+          },
+          "waitS": 0,
+          "note": "plan 3: backoff 2, uncut"
+        },
+        {
+          "cmd": "go_here",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 8,
+          "note": "the household Sim walks: steering takes +0x918 during plan 3"
+        },
+        {
+          "cmd": "native_check",
+          "setup": true,
+          "args": {
+            "name": "arm",
+            "require": "kdBackoff_1>=1,kdUncutHit>=0,kdCut_0>=0,kdExempt>=0"
+          },
+          "waitS": 0,
+          "note": "the uncut backoff job happened this firing (else setup fails)"
+        },
+        {
+          "cmd": "cancel_interactions",
+          "setup": true,
+          "args": {
+            "sim": "picked:1"
+          },
+          "waitS": 1
+        },
+        {
+          "cmd": "cancel_interactions",
+          "setup": true,
+          "args": {},
+          "waitS": 1,
+          "note": "the household Sim stops walking"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 5
+      },
+      "maxMinutes": 10
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "kdownplanus": 250000,
+          "kduncutceilus": 30000000
+        }
+      }
+    ],
+    "expect": "off arms: a hitch >= 1000 ms with rtLock and a \"long job >= 1000 ms ... uncut: backoff\" line per firing; on arms: \"uncut ceiling hit\" lines, kdUncutHit >= 1 per firing, no hitch >= 1 s from that job; no household cut (kd-arm-cuts.ts --expect-on-zero); 0 new script errors; no crash"
   }
 ]
