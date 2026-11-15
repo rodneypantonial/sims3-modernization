@@ -685,7 +685,7 @@ if (window) { samplerSpan('native', nativeT0); console.log(`${stamp()} native sa
 await Promise.all([upkeep, profDone, toggler, fwLoop, reproRun, mainOnlyRun, inroomDone, watchDone, lr2Done, f4bDone, vresDone, framesDone, nlogDone]);
 if (framesOn && framesShared) { await sleep(1000); console.log(`${stamp()} frames: ${sliceFrames(framesShared, `${pre}-${secs}-frames.csv`, t0, Date.now())} rows of the load's frame log copied`); } // drained every 250 ms
 if (values['camera-pan']) await ag('camera_pan', { stop: true });
-stopLoad();
+await stopLoad();
 await restoreFixes();
 console.log(`${stamp()} ${summarize(`${pre}-machine.jsonl`).line}`);
 rng.simMinutes.end = (await ag('time')).result?.minutes_total ?? null;
