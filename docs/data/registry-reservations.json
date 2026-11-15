@@ -3443,6 +3443,16 @@
       "what": "fieldtripadult: carpool home with no selected Sim / homeless selected Sim handled",
       "at": "2026-11-15T02:31:41.949Z",
       "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "doc-268",
+      "kind": "doc",
+      "from": 268,
+      "to": 268,
+      "by": "lane-sweep-1115",
+      "what": "EP/SP interaction sweep",
+      "at": "2026-11-15T02:16:02.764Z",
+      "worktree": "C:\\Users\\rodne\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
