@@ -310,6 +310,23 @@ namespace Ts3Fixes
         // docs/222 §11.8 enqueue-to-start wait bins in ticks: <= 1, 2-9, 10-49, 50-199, 200+
         public static int QueueBin(int ticks) { return ticks <= 1 ? 0 : ticks < 10 ? 1 : ticks < 50 ? 2 : ticks < 200 ? 3 : 4; }
 
+        // docs/124 §7.2 G8 pick histogram groups: actor class (u unseen, s seen, h household scope: household or unknown, which
+        // wins over unseen) x path (d worker direct pick, x exact consumer, g the game's search); name "<class>.<path>"
+        public static class PickGroup
+        {
+            public const int kDirect = 0, kExact = 1, kGame = 2, kPaths = 3, kN = 9;
+            static readonly string[] sNames = { "u.d", "u.x", "u.g", "s.d", "s.x", "s.g", "h.d", "h.x", "h.g" };
+            public static int Class(bool unseen, bool householdScope) { return householdScope ? 2 : unseen ? 0 : 1; }
+            public static int Index(int cls, int path) { return cls * kPaths + path; }
+            public static string Name(int i) { return sNames[i]; }
+            public static Dictionary<string, int>[] NewTables()
+            {
+                Dictionary<string, int>[] t = new Dictionary<string, int>[kN];
+                for (int i = 0; i < kN; i++) t[i] = new Dictionary<string, int>();
+                return t;
+            }
+        }
+
         public sealed class Pace
         {
             public double ChargedMs;

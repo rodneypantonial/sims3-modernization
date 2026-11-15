@@ -303,6 +303,12 @@ static class AutLiveTest
         Check("pace credit: the rest of the charge is added", Math.Abs(pw.Charge(30, 50, 0.2, 1) - 1.0) < 1e-9 && pw.CreditMs == 0 && pw.Forced);
         Check("queue bins", AutLiveCore.QueueBin(0) == 0 && AutLiveCore.QueueBin(1) == 0 && AutLiveCore.QueueBin(2) == 1 && AutLiveCore.QueueBin(9) == 1
             && AutLiveCore.QueueBin(10) == 2 && AutLiveCore.QueueBin(49) == 2 && AutLiveCore.QueueBin(50) == 3 && AutLiveCore.QueueBin(199) == 3 && AutLiveCore.QueueBin(200) == 4);
+        // docs/124 §7.2 G8 pick groups: household scope wins over unseen; every index distinct and named
+        Check("pick groups", AutLiveCore.PickGroup.Name(AutLiveCore.PickGroup.Index(AutLiveCore.PickGroup.Class(true, false), AutLiveCore.PickGroup.kDirect)) == "u.d"
+            && AutLiveCore.PickGroup.Name(AutLiveCore.PickGroup.Index(AutLiveCore.PickGroup.Class(false, false), AutLiveCore.PickGroup.kExact)) == "s.x"
+            && AutLiveCore.PickGroup.Name(AutLiveCore.PickGroup.Index(AutLiveCore.PickGroup.Class(true, true), AutLiveCore.PickGroup.kGame)) == "h.g"
+            && AutLiveCore.PickGroup.NewTables().Length == AutLiveCore.PickGroup.kN
+            && AutLiveCore.PickGroup.Index(2, AutLiveCore.PickGroup.kGame) == AutLiveCore.PickGroup.kN - 1);
         pc.Slice(); pc.Charge(30, 10, 0.3, 1); pc.Charge(30, 1, 0.9, 1);
         Check("pace: forced only when this charge crosses (0.9 + 0.03 stays under)", !pc.Forced);
         // docs/222 §9 per-definition compare: mismatch directions, both-pass ratios, age bins

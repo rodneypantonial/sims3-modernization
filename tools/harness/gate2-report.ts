@@ -171,6 +171,96 @@ export function bars(runs: { world: string; order: string; a: { on: Arm; off: Ar
   return L;
 }
 
+// ---- docs/124 §7.2 G8 pick histogram (ts3fixes {"t":"picks","g":"<class>.<path>"} lines in the job's autshadow.jsonl copy,
+// probe-out/queue/<tag>-<HHMM>-autshadow.jsonl). Class u unseen, s seen, h household scope; path d worker direct pick, x exact
+// consumer, g the game's search. Bar: household-scope Sims get no worker direct pick (h.d = 0). Log: unseen picks per definition,
+// worker (u.d) vs sim (u.x + u.g), chi-square over definitions with >= G8.minPicks picks (G8u reference p >= 0.001, docs/222 §5;
+// a log line since the 11-06 relaxed unseen bars). Self-contained block: G8, picksOf, addPicks, chiSqP, pickCompare, g8PickBars.
+export const G8 = { minPicks: 50, pRef: 0.001 }, AUTSHADOW_COPY = /^(.*)-\d{4}-autshadow\.jsonl$/; // queue.ts row.autshadowLog name -> tag
+export type Picks = Record<string, Record<string, number>>; // group -> definition -> pushes ("(other)" = past the line's size cap)
+export function picksOf(jsonl: string): Picks {
+  const best: Record<string, { n: number; d: Record<string, number> }> = {};
+  for (const l of jsonl.split(/\r?\n/)) {
+    if (!l.includes('"t":"picks"') || !l.includes('"g":')) continue; // builds before the groups wrote one line without "g"
+    let r: { n: number; g: string; def: [string, number][]; other?: number };
+    try { r = JSON.parse(l); } catch { continue; }
+    if (best[r.g] && best[r.g].n >= r.n) continue; // cumulative: the newest line of a group
+    const d: Record<string, number> = {};
+    for (const [k, v] of r.def) d[k] = v;
+    if (r.other) d['(other)'] = r.other;
+    best[r.g] = { n: r.n, d };
+  }
+  return Object.fromEntries(Object.entries(best).map(([g, v]) => [g, v.d]));
+}
+export function addPicks(a: Picks, b: Picks): Picks {
+  for (const [g, d] of Object.entries(b)) { const t = (a[g] ??= {}); for (const [k, v] of Object.entries(d)) t[k] = (t[k] ?? 0) + v; }
+  return a;
+}
+const pickSum = (d: Record<string, number> = {}) => Object.values(d).reduce((x, y) => x + y, 0);
+function lnGamma(x: number): number { // Lanczos, g = 7
+  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61566583863, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lnGamma(1 - x);
+  x -= 1; let s = c[0]; for (let i = 1; i < 9; i++) s += c[i] / (x + i);
+  const t = x + 7.5; return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(s);
+}
+// upper tail of chi-square(df) at x = Q(df/2, x/2): series below a + 1, continued fraction above (Numerical Recipes gammq)
+export function chiSqP(x: number, df: number): number {
+  if (df <= 0) return NaN;
+  if (x <= 0) return 1;
+  const a = df / 2, z = x / 2, pre = Math.exp(-z + a * Math.log(z) - lnGamma(a));
+  if (z < a + 1) { let s = 1 / a, t = s; for (let n = 1; n < 500 && Math.abs(t) > Math.abs(s) * 1e-14; n++) { t *= z / (a + n); s += t; } return Math.max(0, 1 - s * pre); }
+  let b = z + 1 - a, c = 1e300, d = 1 / b, h = d;
+  for (let i = 1; i < 500; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300; c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-14) break; }
+  return pre * h;
+}
+// 2 x k test of worker vs sim picks; definitions under minPicks (both columns together) pooled into one "(small)" row
+export function pickCompare(w: Record<string, number>, s: Record<string, number>, minPicks = G8.minPicks) {
+  const rows: [string, number, number][] = [];
+  let sw = 0, ss = 0;
+  for (const k of new Set([...Object.keys(w), ...Object.keys(s)])) { const a = w[k] ?? 0, b = s[k] ?? 0; if (a + b >= minPicks) rows.push([k, a, b]); else { sw += a; ss += b; } }
+  if (sw + ss > 0) rows.push(['(small)', sw, ss]);
+  const W = pickSum(w), S = pickSum(s), N = W + S;
+  if (!W || !S || rows.length < 2) return null;
+  let chi = 0;
+  for (const [, a, b] of rows) { const e = (a + b) / N; chi += (a - e * W) ** 2 / (e * W) + (b - e * S) ** 2 / (e * S); }
+  const shift = rows.map(([k, a, b]) => ({ k, d: 100 * (a / W - b / S) })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 3);
+  return { W, S, df: rows.length - 1, chi, p: chiSqP(chi, rows.length - 1), shift };
+}
+export function g8PickBars(perWorld: Record<string, Picks>): { name: string; ok: boolean | null; text: string }[] {
+  const L: { name: string; ok: boolean | null; text: string }[] = [];
+  for (const [w, P] of Object.entries(perWorld)) {
+    const any = Object.keys(P).length > 0, hd = pickSum(P['h.d']), sd = pickSum(P['s.d']);
+    L.push({ name: `G8 ${w} household-scope worker direct picks = 0`, ok: any ? hd === 0 : null, text: any ? `h.d ${hd} of ${hd + pickSum(P['h.x']) + pickSum(P['h.g'])} household-scope pushes` : 'no data (no picks lines with groups)' });
+    const sim = addPicks({ x: { ...(P['u.x'] ?? {}) } }, { x: P['u.g'] ?? {} }).x, c = pickCompare(P['u.d'] ?? {}, sim);
+    L.push({ name: `log ${w} G8 unseen picks per definition, worker vs sim (G8u reference p >= ${G8.pRef})`, ok: null,
+      text: c ? `worker ${c.W}, sim ${c.S}; chi-square ${c.chi.toFixed(1)} df ${c.df}, p ${c.p.toPrecision(2)}${c.p < G8.pRef ? ' (under the reference)' : ''}; largest share shifts ${c.shift.map(x => `${x.k} ${x.d >= 0 ? '+' : ''}${x.d.toFixed(1)} pts`).join(', ')}; seen direct picks ${sd}`
+        : `no data (worker ${pickSum(P['u.d'])}, sim ${pickSum(sim)} unseen picks); seen direct picks ${sd}` });
+  }
+  return L;
+}
+function g8PicksSelfCheck() {
+  assert.ok(Math.abs(chiSqP(3.841, 1) - 0.05) < 1e-3, 'chi2 3.841 df1 = 0.05');
+  assert.ok(Math.abs(chiSqP(9.21, 2) - 0.01) < 1e-3, 'chi2 9.21 df2 = 0.01');
+  assert.ok(Math.abs(chiSqP(30, 20) - 0.0699) < 1e-3, 'chi2 30 df20 = 0.0699 (series side)');
+  assert.ok(Math.abs(chiSqP(40, 10) - 1.75e-5) < 1e-6, 'chi2 40 df10 = 1.75e-5 (continued fraction side)');
+  const line = (n: number, g: string, def: [string, number][], other = 0) => JSON.stringify({ t: 'picks', n, g, gn: 0, def, other });
+  const j = [line(100, 'u.d', [['GoHome.Definition', 10]]), '{"t":"picks","n":500,"def":[["Old.Definition",9]]}', 'not json "t":"picks" "g":',
+    line(200, 'u.d', [['GoHome.Definition', 60], ['Shop.Definition', 40]], 5), line(200, 'u.g', [['GoHome.Definition', 50], ['Shop.Definition', 50]]), line(150, 'u.d', [['GoHome.Definition', 1]])].join('\n');
+  const p = picksOf(j);
+  assert.deepEqual(p['u.d'], { 'GoHome.Definition': 60, 'Shop.Definition': 40, '(other)': 5 }, 'newest cumulative line per group, other kept, old group-less line out');
+  const ok = g8PickBars({ bp: p });
+  assert.equal(ok[0].ok, true, 'no h.d: bar passes');
+  assert.match(ok[1].text, /worker 105, sim 100; chi-square [\d.]+ df 2/, 'GoHome, Shop rows + (other) 5 pooled into (small)');
+  assert.equal(g8PickBars({ bp: addPicks(picksOf(j), { 'h.d': { 'GoHome.Definition': 1 } }) })[0].ok, false, 'a household direct pick fails');
+  assert.equal(g8PickBars({ bp: {} })[0].ok, null, 'no picks lines: no data');
+  const same = pickCompare({ A: 500, B: 500 }, { A: 500, B: 500 })!, skew = pickCompare({ A: 800, B: 200 }, { A: 500, B: 500 })!;
+  assert.ok(same.p > 0.99 && skew.p < 1e-6, 'equal shares p ~1, skewed p tiny');
+  assert.equal(skew.shift[0].k, 'A');
+  assert.equal(AUTSHADOW_COPY.exec('golive-unseen-gate2-2026-11-07-bp-gu2-t-ab-1702-autshadow.jsonl')?.[1], 'golive-unseen-gate2-2026-11-07-bp-gu2-t-ab', 'real queue copy name');
+  assert.equal(AUTSHADOW_COPY.exec('golive-unseen-gate2-2026-11-07-bp-gu2-t-ab-1702-ts3native.log'), null, 'native log copy: no match');
+  console.log('gate2-report G8 picks self-check PASS');
+}
+
 function selfCheck() {
   const sl: Slice[] = [{ from: 0, on: true, warmup: true }, { from: 10, on: false }, { from: 20, on: true }];
   const c = (x: number) => ({ g8_simhours_x100: x * 1000, g8_unseen_simhours_x100: x * 800, g8_seen_searches: x, g8_seen_pushes: x, g8_unseen_searches: x * 4, autunseen_saved_us: x * 2000, autunseen_cost_us: x * 500, gohome_runs: x });
@@ -239,7 +329,7 @@ function selfCheck() {
   console.log('gate2-report self-check PASS');
 }
 
-if (process.argv.includes('--self-check')) { selfCheck(); process.exit(0); }
+if (process.argv.includes('--self-check')) { selfCheck(); g8PicksSelfCheck(); process.exit(0); }
 const prefixes = process.argv.slice(2);
 if (!prefixes.length) { console.error('usage: gate2-report.ts <tag or tag prefix> [...] | --self-check'); process.exit(2); }
 const files = readdirSync(PROFILE), runs: Parameters<typeof bars>[0] = [], out: Parameters<typeof bars>[1] = {};
@@ -261,5 +351,13 @@ for (const f of files) {
   if (o && prefixes.some(p => o[1].startsWith(p))) ((out[worldOf(o[1])] ??= {})[o[2] as 'on' | 'off'] = outcome(readFileSync(join(PROFILE, f), 'utf8')));
 }
 const res = bars(runs, out).filter(b => !routeOnly || /^R[1-6] /.test(b.name));
+{ // docs/124 §7.2 G8 pick histogram: the autshadow.jsonl copies of the same jobs (same tag filters), pooled per world
+  const QUEUE = join(ROOT, 'probe-out', 'queue'), perWorld: Record<string, Picks> = {};
+  for (const f of existsSync(QUEUE) && !routeOnly ? readdirSync(QUEUE) : []) {
+    const m = AUTSHADOW_COPY.exec(f), solo = m && /fastspeed|speed1|seengame|credit/.exec(m[1])?.[0];
+    if (m && prefixes.some(p => m[1].startsWith(p) && (!solo || p.includes(solo))) && !/-(rh|smoke)/.test(m[1])) addPicks(perWorld[worldOf(m[1])] ??= {}, picksOf(readFileSync(join(QUEUE, f), 'utf8')));
+  }
+  res.push(...g8PickBars(perWorld));
+}
 for (const b of res) console.log(`${b.ok === null ? (b.name.startsWith('log') ? 'log ' : 'NONE') : b.ok ? 'PASS' : 'FAIL'}  ${b.name}: ${b.text || 'no data'}`);
 process.exit(res.some(b => b.ok === false) ? 1 : 0);

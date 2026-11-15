@@ -306,7 +306,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 2435-2437 | `StoreWorldEvents.cs` (`fixes-2435`, docs/557 §4.2), `storeworldevents` | built 2026-11-14, default off, NOT RUN: dead object handlers on World quit / placed-in-lot and LoadSaveManager.ObjectGroupSaving (counts with the switch off too) (2435) / removed (2436) / errors (2437) |
 | 2438-2442 | reserved (claude, `fixes-2438`) | birthroute: birth routes not cut for unseen NPCs; failed hospital births fall back to EA's home birth; homeless mom hospital pick |
 | 2443-2447 | reserved (claude, `fixes-2443`) | putdownplace: NPC parent whose put-down search failed twice puts the carried child down in place |
-| **994+** | next free | reserve here  |
+| 998 | `AutLive.cs` (`fixes-998`, docs/124 §3.1), `autlivelod` | built 2026-11-15 (lane L5), default off, NOT RUN: go-live results dropped because `Autonomy.mbHighLOD` flipped since the request (`autlivelod_drops`; also counted in al[] slot 12 actor fields and, on late slices, `autlivelate_ref_actor`) |
+| **999+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
