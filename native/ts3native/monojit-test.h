@@ -1412,9 +1412,9 @@ static void TestMonoJit() {
         VirtualFree(g_jitTab, 0, MEM_RELEASE);
         g_jitAllocFail = 2;
         assert(!JitAllocOrFallback(JIT_METH_MAX) && g_jitAllocFail == 0);
-        printf("monojit: T4096 address space: R1 %u KB (2048 methods, ip table 2^16, 4096 KB code), now %u KB (%d methods, 8192 KB code), fallback %u KB\n",
+        printf("monojit: T4096 address space: R1 %u KB (2048 methods, ip table 2^16, 4096 KB code), now %u KB (%d methods, ip table 2^18, 16384 KB code), fallback %u KB\n",
                (unsigned)((((sizeof(JitEnt) * (65536 + 4096) + sizeof(JitMeth) * 2048 + 4 * 49152 + sizeof(JitLazyCell) * 2048 + sizeof(JitGuardSite) * 1024 + sizeof(JitScratch) + 0xFFF) & ~(size_t)0xFFF) + (4u << 20)) >> 10),
-               (unsigned)((JitDataBytes(JIT_METH_MAX) + (8u << 20)) >> 10), JIT_METH_MAX, (unsigned)((JitDataBytes(JIT_METH_OLD) + (4u << 20)) >> 10));
+               (unsigned)((JitDataBytes(JIT_METH_MAX) + (16u << 20)) >> 10), JIT_METH_MAX, (unsigned)((JitDataBytes(JIT_METH_OLD) + (4u << 20)) >> 10));
         g_jitCodeBytes = code0;
     }
     assert(JitAlloc() && g_jitMethCap == JIT_METH_MAX && g_jitPosCap == JIT_METH_MAX * JIT_POS_PER && g_jitGuardCap == JIT_METH_MAX / 2);
@@ -1763,10 +1763,13 @@ static void TestMonoJit() {
     JtCompile(mQ, q, 2);
     JitMeth& Q = g_jitMeth[g_jitMethN - 1];
     assert(Q.verifyOk);
+    assert(JtOn(g_jitMethCap));  // [MonoJit] Time: the verified pairs land in Q's row (docs/handoff/jit-paired-timing.md)
+    const JtRow& qt = g_jt[&Q - g_jitMeth];
     g_jtInterp = 2;
     JtFrame();
     JtGo(q, 8);
     assert(C.jitVerified == 1 && !C.jitMismatch && g_jtEax == JT_RET && g_jtEdi == (DWORD)(uintptr_t)(q + 1) && g_jtArena[8] == 2);
+    assert(qt.n == 1 && qt.jit && qt.interp && qt.ent1 >= 1 && qt.ent2 >= 1 && !qt.drop && !g_jtWrap && g_jtOver);
     g_jitEvery = 2;  // sampled: the next call runs compiled only, the one after is verified
     Q.tick = 0;
     JtFrame();
@@ -1780,6 +1783,8 @@ static void TestMonoJit() {
     JtFrame();
     JtGo(q, 8);
     assert(C.jitMismatch == 1 && C.jitVerified == 2 && C.jitFirstBad == (LONG)(&Q - g_jitMeth) + 1 && Q.dead && q[0] == JT_LDC2 && q[1] == JT_RET && g_jtArena[8] == 3);
+    assert(qt.n == 2 && !g_jtWrap);  // the sampled-out call adds nothing, a mismatch adds no pair
+    VirtualFree(g_jt, 0, MEM_RELEASE), g_jt = NULL;  // Time off again: no report from JitTick below
     const LONG calls1 = C.jitCalls;
     JtFrame();
     JtGo(q, 8);
