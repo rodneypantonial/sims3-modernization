@@ -168,7 +168,10 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 int why = SafeUfWhy(s);
                 float last = (float)sAutonomyLastTime.GetValue(a);
-                bool hold = UnseenMath.ParkHold(last, SimClock.ElapsedTime(TimeUnit.Minutes), Instantiator.kUnseenParkMinutes);
+                // household, selected, gone, not live and unknown scope (classifier error -1) are never held and never staggered:
+                // without this a recent search sent them down the snap branch and its stagger slot (up to 12 ticks late)
+                bool hold = !UnseenFallbackCore.HouseholdScope(why)
+                    && UnseenMath.ParkHold(last, SimClock.ElapsedTime(TimeUnit.Minutes), Instantiator.kUnseenParkMinutes);
                 switch (UnseenMath.ParkVerdict(why == 0, hold, why == 0 && hold && ParkExempt(a, s)))
                 {
                     case UnseenMath.kParkHold: c[818]++; return;
