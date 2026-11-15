@@ -301,11 +301,27 @@ static void caseRearm(const char* exe) {
     t.S.o.reapWorkers = true;
     r = rewind(t.S, false);
     CHECK(ok(r) && r.stat("workersReaped") == 1 && t.advancing() && t.audit()); }
+  { Toy t; if (!t.start(exe, "rearmdead")) return;  // esi differs but is overwritten right after the return: left
+    CHECK(ok(snapshot(t.S)));
+    uint32_t r1 = t.state().rearms[1];
+    CHECK(t.cmd(C_REARM) && t.state().rearms[1] == r1 + 1);
+    Result r = rewind(t.S, false); r.print();
+    CHECK(ok(r) && r.stat("threadsDeadRegs") >= 1 && t.state().rearms[1] == r1);
+    CHECK(t.cmd(C_REARM) && t.state().rearms[1] == r1 + 1 && t.state().bad == 0 && t.audit()); }
+  { Toy t; if (!t.start(exe, "")) return;  // condition-variable waiter at another depth: snapshot context, then alerted
+    CHECK(ok(snapshot(t.S)));
+    uint32_t a0 = t.state().addrRuns;
+    CHECK(t.cmd(C_ADDR_A) && t.state().addrRuns == a0 + 1);  // now waits on B, one frame deeper
+    Result r = rewind(t.S, false); r.print();
+    CHECK(ok(r) && r.stat("threadsRealerted") == 1 && t.state().addrRuns == a0);
+    Sleep(100);
+    CHECK(t.cmd(C_ADDR_A) && t.state().addrRuns == a0 + 1);  // back in the snapshot's wait on A: the waker finds it there
+    CHECK(t.cmd(C_ADDR_B) && t.cmd(C_ADDR_A) && t.state().addrRuns == a0 + 2 && t.advancing() && t.audit()); }
   Toy t; if (!t.start(exe, "rearmreg")) return;
   CHECK(ok(snapshot(t.S)) && t.cmd(C_REARM));
   t.S.o.retries = 3;
   Result r = rewind(t.S, false);
-  CHECK(refused(r, "differs: ebx") && t.advancing());
+  CHECK(refused(r, "differs: ebx") && r.why[0].find("returns to rewind-toy.exe+") != std::string::npos && t.advancing());
 }
 // Run by caseWatchdog in a second host: freezes the toy, marks the phase, and dies without cleaning up.
 static int crashtest(DWORD pid, int phase) {

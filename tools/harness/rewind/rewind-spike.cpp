@@ -41,7 +41,8 @@ static const NtQuery5 NtQueryMutant_ = nt<NtQuery5>("NtQueryMutant");
 static const auto NtMapViewOfSection_ = nt<LONG (NTAPI*)(HANDLE, HANDLE, PVOID*, ULONG_PTR, SIZE_T, PLARGE_INTEGER, PSIZE_T, DWORD, ULONG, ULONG)>("NtMapViewOfSection");
 static const auto NtGetNextThread_ = nt<LONG (NTAPI*)(HANDLE, HANDLE, ACCESS_MASK, ULONG, ULONG, PHANDLE)>("NtGetNextThread");
 static const auto NtUnmapViewOfSection_ = nt<LONG (NTAPI*)(HANDLE, PVOID)>("NtUnmapViewOfSection");
-static const auto NtGetWriteWatch_ = nt<LONG (NTAPI*)(HANDLE, ULONG, PVOID, SIZE_T, PVOID*, PULONG_PTR, PULONG)>("NtGetWriteWatch");
+static const auto NtCreateThreadEx_ = nt<LONG (NTAPI*)(PHANDLE, ACCESS_MASK, PVOID, HANDLE, PVOID, PVOID, ULONG, SIZE_T, SIZE_T, SIZE_T, PVOID)>("NtCreateThreadEx");
+static const auto NtGetWriteWatch_ =nt<LONG (NTAPI*)(HANDLE, ULONG, PVOID, SIZE_T, PVOID*, PULONG_PTR, PULONG)>("NtGetWriteWatch");
 static const auto CompareObjectHandles_ = (BOOL (WINAPI*)(HANDLE, HANDLE))(void*)GetProcAddress(GetModuleHandleA("kernelbase.dll"), "CompareObjectHandles");
 
 static LONGLONG qpc() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
@@ -887,6 +888,8 @@ static Result snapshot(Sess& S) {
 // ---------------------------------------------------------------- rewind
 struct Plan {
   std::vector<std::pair<const TS*, const Th*>> set, leave, late;  // threads: write the context back / already in the same wait / in a short Sleep
+  std::vector<std::pair<const TS*, const Th*>> alert;            // in an ntdll alert wait at another depth: snapshot context, then alerted
+  int deadRegs = 0;                                              // left although callee-saved registers differ (dead at the return site)
   std::vector<const Th*> reap;
   std::vector<ULONG_PTR> closeHandles, unmap, freeAllocs;
   std::vector<const HRec*> reinsert;
@@ -925,11 +928,56 @@ static const WaitShape waitShapes[] = {
 // (handle array, timeout) compared with the snapshot's memory copy. Stack words above the arguments may differ: they are
 // memory, put back by the rewind, and the kernel does not hold them. A thread that woke and went back into the same wait
 // at the same loop site passes. `handles` gets the handles waited on: planRest requires each to be the snapshot's object.
-static bool sameWait(Sess& S, const TS& o, const TS& n, std::string& diff, std::vector<DWORD>& handles) {
+// Registers (bit = x86 register number) that the code at `a` writes before it reads them, on the straight line from `a`.
+// Decodes only mov / xor-self / test / push / pop / mov imm forms and stops at anything else: what is not proven dead is
+// live. A wait whose caller's registers differ is still the same state when every differing register is dead at the
+// return site: the caller's own value lives in memory (a saved-register slot), which the rewind puts back. Example
+// [verified, Windows 11 26300 SysWOW64]: KernelBase WaitForSingleObjectEx and WaitForMultipleObjectsEx return from the
+// system call into `mov esi, eax` and restore the caller's esi with `pop esi` from their frame.
+static unsigned deadAt(HANDLE p, DWORD a) {
+  unsigned char c[64]{};
+  ReadProcessMemory(p, (void*)(ULONG_PTR)a, c, sizeof c, nullptr);
+  unsigned dead = 0, read = 0;
+  auto use = [&](int r) { if (!(dead >> r & 1)) read |= 1u << r; };
+  auto def = [&](int r) { if (!(read >> r & 1)) dead |= 1u << r; };
+  for (size_t i = 0; i + 6 < sizeof c;) {
+    unsigned char op = c[i];
+    if (op == 0x8B || op == 0x89 || op == 0x33 || op == 0x31 || op == 0x85) {
+      int m = c[i + 1], mod = m >> 6, reg = m >> 3 & 7, rm = m & 7;
+      if (mod == 3) {
+        if ((op == 0x33 || op == 0x31) && reg == rm) def(reg);
+        else if (op == 0x8B) { use(rm); def(reg); }
+        else if (op == 0x89) { use(reg); def(rm); }
+        else { use(reg); use(rm); }
+        i += 2; continue;
+      }
+      if (rm == 4) break;  // SIB form: not decoded
+      if (mod == 0 && rm == 5) { if (op == 0x8B) def(reg); else use(reg); i += 6; continue; }
+      use(rm);
+      if (op == 0x8B) def(reg); else use(reg);
+      i += 2 + (mod == 1 ? 1 : mod == 2 ? 4 : 0); continue;
+    }
+    if (op >= 0xB8 && op <= 0xBF) { def(op - 0xB8); i += 5; continue; }
+    if (op >= 0x58 && op <= 0x5F) { use(4); def(op - 0x58); i += 1; continue; }
+    if (op >= 0x50 && op <= 0x57) { use(op - 0x50); use(4); i += 1; continue; }
+    break;
+  }
+  return dead;
+}
+static bool sameWait(Sess& S, const TS& o, const TS& n, std::string& diff, std::vector<DWORD>& handles, bool* deadRegs = nullptr) {
   diff.clear(); handles.clear();
   if (!n.kernel || n.stub != o.stub || n.name != o.name) { diff = " another call"; return false; }
   static const char* reg[] = {"eip", "esp", "ebp", "ebx", "esi", "edi", "return address"};
-  for (int i = 0; i < 7; ++i) if (o.sig[i] != n.sig[i]) diff += fmt(" %s %lx->%lx", reg[i], o.sig[i], n.sig[i]);
+  static const int x86[] = {-1, -1, -1, 3, 6, 7, -1};  // ebx, esi, edi: may differ when dead at the return site
+  unsigned dead = ~0u;
+  for (int i = 0; i < 7; ++i) {
+    if (o.sig[i] == n.sig[i]) continue;
+    if (x86[i] >= 0 && o.sig[6] == n.sig[6]) {
+      if (dead == ~0u) dead = deadAt(S.p, o.sig[6]);
+      if (dead >> x86[i] & 1) { if (deadRegs) *deadRegs = true; continue; }
+    }
+    diff += fmt(" %s %lx->%lx", reg[i], o.sig[i], n.sig[i]);
+  }
   for (DWORD k = 1; k <= o.nargs; ++k) if (o.sig[6 + k] != n.sig[6 + k]) diff += fmt(" arg%lu %lx->%lx", k, o.sig[6 + k], n.sig[6 + k]);
   if (o.rsp64 != n.rsp64) diff += " 64-bit stack pointer";
   if (!diff.empty()) return false;
@@ -952,6 +1000,18 @@ static bool sameWait(Sess& S, const TS& o, const TS& n, std::string& diff, std::
   }
   return diff.empty();
 }
+// A thread in NtWaitForAlertByThreadId at the snapshot and again now, but at another depth (another lock or address).
+// Every user of that call is ntdll's own wait-on-address, SRW lock and condition variable code, built to take a
+// spurious return: it re-checks its condition and waits again. The rewind gives the thread its snapshot context at the
+// start of the stub (WOW64 keeps it until the current wait returns) and alerts it by thread id: the current wait
+// returns, the thread enters the snapshot's wait with the snapshot's arguments, its wait block is in the restored ntdll
+// state, and a waker that sees it there alerts it as before. Only when both return addresses are in the 32-bit ntdll
+// and the 64-bit stack pointer is the same (same WOW64 dispatch path). Counted objects (events, semaphores) never.
+static bool realert(Sess& S, const TS& o, const TS& n) {
+  if (!o.kernel || !n.kernel || o.name != "NtWaitForAlertByThreadId" || n.name != o.name || n.stub != o.stub || n.rsp64 != o.rsp64 || !o.xs.empty()) return false;
+  auto inNtdll = [&](DWORD a) { const View* v = viewAt(S.s.views, a); return v && v->type == MEM_IMAGE && baseName(v->file) == "ntdll.dll"; };
+  return inNtdll(o.sig[6]) && inNtdll(n.sig[6]);
+}
 static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
   const Snap& s = S.s;
   for (auto& o : s.threads) {
@@ -965,16 +1025,24 @@ static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
       else pl.retry.push_back(fmt("thread %lu left the %s wait it was parked in at the snapshot (now %s)", o.tid, o.name.c_str(), describe(*n).c_str()));
       continue;
     }
-    bool same = o.kernel && n->kernel && sameWait(S, o, *n, diff, hs);
-    if (same) { pl.leave.push_back({&o, th}); pl.waitOn.push_back({&o, hs}); pl.rearmed += memcmp(o.sig, n->sig, sizeof o.sig) != 0; continue; }
+    bool deadRegs = false;
+    bool same = o.kernel && n->kernel && sameWait(S, o, *n, diff, hs, &deadRegs);
+    if (same) { pl.leave.push_back({&o, th}); pl.waitOn.push_back({&o, hs}); pl.rearmed += memcmp(o.sig, n->sig, sizeof o.sig) != 0; pl.deadRegs += deadRegs; continue; }
+    if (realert(S, o, *n)) { pl.alert.push_back({&o, th}); continue; }
     if (!n->kernel && !n->transit) {
       if (!o.kernel && n->slots[0] != o.slots[0]) pl.retry.push_back(fmt("thread %lu is on another 64-bit stack frame than at the snapshot", o.tid));
       else pl.set.push_back({&o, th});
       continue;
     }
     if (shortSleep(S, *n) && o.xs.empty()) { pl.late.push_back({&o, th}); continue; }  // a late context cannot carry the vector state
-    pl.retry.push_back(fmt("thread %lu is %s; at the snapshot it was %s%s%s", o.tid, describe(*n).c_str(), describe(o).c_str(),
-                           diff.empty() ? "" : "; differs:", diff.c_str()));
+    std::string where;
+    if (o.kernel && n->kernel) {  // which code waits: start and return sites, so the next run names the owner
+      auto views = viewsOf(S.p, regions(S.p));
+      auto at = [&](DWORD a) { const View* v = viewAt(views, a); return v && v->type == MEM_IMAGE ? fmt("%s+%lx", baseName(v->file).c_str(), (unsigned long)(a - v->base)) : fmt("%08lx", a); };
+      where = fmt("; start %s, returns to %s (snapshot %s)", at(o.start).c_str(), at(n->sig[6]).c_str(), at(o.sig[6]).c_str());
+    }
+    pl.retry.push_back(fmt("thread %lu is %s; at the snapshot it was %s%s%s%s", o.tid, describe(*n).c_str(), describe(o).c_str(),
+                           diff.empty() ? "" : "; differs:", diff.c_str(), where.c_str()));
   }
   for (size_t i = 0; i < now.size(); ++i) {
     const TS& n = now[i];
@@ -1232,7 +1300,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
     if (r.code) { dirty(S, r, "the bridge server went back to the snapshot, then the plan for the game process refused"); return r; }
     break;
   }
-  r.add("threadsSet", (double)pl.set.size()); r.add("threadsLeft", (double)pl.leave.size()); r.add("threadsSetLate", (double)pl.late.size()); r.add("workersReaped", (double)pl.reap.size()); r.add("threadsRearmed", pl.rearmed);
+  r.add("threadsSet", (double)pl.set.size()); r.add("threadsLeft", (double)pl.leave.size()); r.add("threadsSetLate", (double)pl.late.size()); r.add("workersReaped", (double)pl.reap.size()); r.add("threadsRearmed", pl.rearmed); r.add("threadsDeadRegs", pl.deadRegs); r.add("threadsRealerted", (double)pl.alert.size());
   r.add("handlesClosed", (double)pl.closeHandles.size()); r.add("handlesReinserted", (double)pl.reinsert.size());
   r.add("viewsUnmapped", (double)pl.unmap.size()); r.add("viewsRemapped", (double)pl.remap.size()); r.add("viewsRecreated", (double)pl.recreate.size());
   r.add("allocsFreed", (double)pl.freeAllocs.size()); r.add("allocsReserved", (double)pl.reserve.size());
@@ -1248,6 +1316,40 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   }
   }
 
+  // Threads in an alert wait at another depth (realert): before any change, give each its snapshot context at the stub
+  // (WOW64 keeps it until the current wait returns) and have a short helper thread inside the target call the 32-bit
+  // NtAlertThreadByThreadId(tid) (from another process it is refused with STATUS_ACCESS_DENIED, verified on the toy; a
+  // special user APC does not end the wait, verified too). The helper starts without DLL thread-attach calls and ends at
+  // once; the plan of handles, views and allocations is then made again, so its traces are put back with the rest. If
+  // the helper fails, the contexts are put back and the rewind is refused (exit 2): the alerted thread then sees one
+  // spurious return, which ntdll's alert waits re-check by design.
+  if (!pl.alert.empty()) {
+    DWORD alert32 = 0;
+    for (auto& [a, n] : S.stubs) if (n == "NtAlertThreadByThreadId") alert32 = a;
+    std::string why;
+    for (auto& [o, th] : pl.alert) {
+      WOW64_CONTEXT c = o->ctx;
+      c.Eip = o->stub;
+      if (!Wow64SetThreadContext(th->h, &c)) { why = fmt("cannot set the context of alert-waiting thread %lu", o->tid); break; }
+      HANDLE h = nullptr;
+      LONG st = alert32 ? NtCreateThreadEx_(&h, THREAD_ALL_ACCESS, nullptr, S.p, (PVOID)(ULONG_PTR)alert32, (PVOID)(ULONG_PTR)o->tid, 0x6, 0, 0, 0, nullptr) : -1;
+      DWORD code = 1;
+      if (st >= 0 && WaitForSingleObject(h, 2000) == WAIT_OBJECT_0) GetExitCodeThread(h, &code);
+      else if (st >= 0) TerminateThread(h, 1);
+      if (h) CloseHandle(h);
+      if (code != 0) { why = fmt("the helper that wakes alert-waiting thread %lu failed (status %lx, exit %lx)", o->tid, st, code); break; }
+    }
+    if (!why.empty()) {
+      for (auto& [o, th] : pl.alert) for (auto& n : now) if (n.tid == o->tid) Wow64SetThreadContext(th->h, &n.ctx);
+      r.refuse(why); thaw(S); unpark(S); return r;
+    }
+    pl.closeHandles.clear(); pl.unmap.clear(); pl.freeAllocs.clear(); pl.reinsert.clear(); pl.remap.clear(); pl.recreate.clear(); pl.reserve.clear(); pl.waitOn.clear();
+    for (const char* k : {"handlesUnverified", "viewsUnverified", "gdiDelta", "userDelta"})  // counted again by the new plan
+      r.stats.erase(std::remove_if(r.stats.begin(), r.stats.end(), [&](auto& x) { return x.first == k; }), r.stats.end());
+    nowRegs = regions(S.p);
+    planRest(S, r, pl, nowRegs);
+    if (r.code) { for (auto& [o, th] : pl.alert) for (auto& n : now) if (n.tid == o->tid) Wow64SetThreadContext(th->h, &n.ctx); thaw(S); unpark(S); return r; }
+  }
   // ---- from here the target is changed: any failure ends it
   guard->phase = 2;
   std::string err;
@@ -1327,6 +1429,12 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
     got.ContextFlags = WOW64_CONTEXT_CONTROL;
     if (o->kernel) c.Eip = o->stub;
     if (!Wow64SetThreadContext(th->h, &c) || !Wow64GetThreadContext(th->h, &got) || got.Eip != c.Eip || got.Esp != c.Esp) { dirty(S, r, fmt("cannot set the context of sleeping thread %lu", o->tid)); return r; }
+  }
+  for (auto& [o, th] : pl.alert) {  // realert(): the memory restore wrote the snapshot's WOW64 state back: the stub context again
+    WOW64_CONTEXT c = o->ctx, got{};
+    got.ContextFlags = WOW64_CONTEXT_CONTROL;
+    c.Eip = o->stub;
+    if (!Wow64SetThreadContext(th->h, &c) || !Wow64GetThreadContext(th->h, &got) || got.Eip != c.Eip || got.Esp != c.Esp) { dirty(S, r, fmt("cannot set the context of alert-waiting thread %lu", o->tid)); return r; }
   }
   for (auto* list : {&pl.set, &pl.late})
     for (auto& [o, th] : *list)
