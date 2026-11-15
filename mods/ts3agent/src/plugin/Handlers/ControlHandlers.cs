@@ -986,7 +986,8 @@ namespace Ts3Agent
         // object is that class or a subclass (IsOfTypeName). Catalogue names are localized and EA class names are not, so EP
         // repros name the class (docs/267). Products matching the name hint, the class name or the OBJD instance name are tried
         // first, then the rest; each try creates the object out of world and destroys it. The key is cached per class.
-        // shortcut: at most 800 tries per call (a paused-setup hitch of a second or two), upgrade to a class index if repros need more
+        // shortcut: at most max_tries (800) tries per call (a paused-setup hitch of a second or two per 800), upgrade to a class index if
+        // repros need more often; 2026-11-15 ep-home-sv: WeatherStone, NectarMaker, BoardBreaker, SnakeCharmingBasket not in the first 800
         static object BuyOfType(Args a)
         {
             string type = a.Str("type").Trim(), hint = a.Str("name", type).ToLowerInvariant(), tl = type.ToLowerInvariant();
@@ -995,12 +996,15 @@ namespace Ts3Agent
             {
                 List<BuildBuyProduct> first = new List<BuildBuyProduct>(), rest = new List<BuildBuyProduct>();
                 foreach (BuildBuyProduct p in Catalog())
-                    if ((p.CatalogName ?? "").ToLowerInvariant().IndexOf(hint) >= 0 || (p.ObjectInstanceName ?? "").ToLowerInvariant().IndexOf(tl) >= 0) first.Add(p); else rest.Add(p);
+                    // the hint also matches the OBJD instance name: 2026-11-15 ShowStage (abstract; products are ShowStageSmall/Large) was not
+                    // in the first 800 tries with the class name alone; repros give a hint such as "stage"
+                    if ((p.CatalogName ?? "").ToLowerInvariant().IndexOf(hint) >= 0 || (p.ObjectInstanceName ?? "").ToLowerInvariant().IndexOf(tl) >= 0
+                        || (p.ObjectInstanceName ?? "").ToLowerInvariant().IndexOf(hint) >= 0) first.Add(p); else rest.Add(p);
                 first.AddRange(rest);
-                int tries = 0;
+                int tries = 0, maxTries = (int)a.Long("max_tries", 800);
                 foreach (BuildBuyProduct p in first)
                 {
-                    if (++tries > 800) break;
+                    if (++tries > maxTries) break;
                     GameObject g = null;
                     try { g = GlobalFunctions.CreateObjectOutOfWorld(p.ProductResourceKey) as GameObject; } catch (Exception) { }
                     if (g == null) continue;
