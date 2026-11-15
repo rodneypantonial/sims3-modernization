@@ -5224,6 +5224,156 @@
       "what": "moveinpartner: story move-ins left to EA because a household / selected / unknown-scope Sim is involved (docs/563 §3)",
       "at": "2026-11-15T03:18:24.078Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\import-405b-1115"
+    },
+    {
+      "id": "fixes-2541",
+      "kind": "fixes",
+      "from": 2541,
+      "to": 2543,
+      "by": "claude",
+      "what": "grouptalkstale: departed group-talk members dropped / sims moved out of a stale group / errors",
+      "at": "2026-11-15T02:52:31.531Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "fixes-2544",
+      "kind": "fixes",
+      "from": 2544,
+      "to": 2545,
+      "by": "claude",
+      "what": "convmerge: merged-away conversation discourage regions cleaned / errors",
+      "at": "2026-11-15T02:52:31.607Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "doc-566",
+      "kind": "doc",
+      "from": 566,
+      "to": 566,
+      "by": "claude",
+      "what": "social and skill-object logic batch (grouptalkstale, convmerge)",
+      "at": "2026-11-15T02:52:31.680Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "fixes-2546",
+      "kind": "fixes",
+      "from": 2546,
+      "to": 2547,
+      "by": "claude",
+      "what": "portraitpose: portrait subjects released after the painter failed / errors",
+      "at": "2026-11-15T02:57:20.444Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "fixes-2548",
+      "kind": "fixes",
+      "from": 2548,
+      "to": 2549,
+      "by": "claude",
+      "what": "picniccamera: picnic Serve map-view callbacks removed / errors",
+      "at": "2026-11-15T02:57:20.517Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "fixes-2550",
+      "kind": "fixes",
+      "from": 2550,
+      "to": 2552,
+      "by": "claude",
+      "what": "upgradefailalarm: failed-upgrade cancel alarms removed when the attempt ended early / dropped on restart / errors",
+      "at": "2026-11-15T03:12:28.607Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "fixes-2553",
+      "kind": "fixes",
+      "from": 2553,
+      "to": 2555,
+      "by": "claude",
+      "what": "repairtimecache: stale repair times dropped / fresh times for a waiting Sim / errors",
+      "at": "2026-11-15T03:12:28.682Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "doc-567",
+      "kind": "doc",
+      "from": 567,
+      "to": 567,
+      "by": "claude",
+      "what": "household objects, repair/upgrade, fire, burglar, inventory batch",
+      "at": "2026-11-15T03:12:28.754Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "fixes-2556",
+      "kind": "fixes",
+      "from": 2556,
+      "to": 2558,
+      "by": "claude",
+      "what": "burglaridle: burglar Stealing state idle after fire react / no household",
+      "at": "2026-11-15T03:19:38.307Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "doc-568",
+      "kind": "doc",
+      "from": 568,
+      "to": 568,
+      "by": "claude",
+      "what": "Burglar idle and Ambitions/Bridgeport activity logic",
+      "at": "2026-11-15T03:19:38.384Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "fixes-2559",
+      "kind": "fixes",
+      "from": 2559,
+      "to": 2561,
+      "by": "claude",
+      "what": "gigwaitleave: Stylist makeover / Singer singagram wait pulse keeps going after its own timeout ends the job",
+      "at": "2026-11-15T03:21:52.949Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "fixes-2562",
+      "kind": "fixes",
+      "from": 2562,
+      "to": 2563,
+      "by": "claude",
+      "what": "sculptpose: SculptSim failure paths leave the subject posing",
+      "at": "2026-11-15T03:22:49.057Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "fixes-2566",
+      "kind": "fixes",
+      "from": 2566,
+      "to": 2567,
+      "by": "claude",
+      "what": "trainboost: reset during Train Sim leaves trainee's doubled athletic/shape gain",
+      "at": "2026-11-15T03:34:53.625Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "fixes-2568",
+      "kind": "fixes",
+      "from": 2568,
+      "to": 2569,
+      "by": "claude",
+      "what": "eatoutsidecount: Bistro eat-outside follower counted twice (done then cancelled)",
+      "at": "2026-11-15T03:34:53.698Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "doc-569",
+      "kind": "doc",
+      "from": 569,
+      "to": 569,
+      "by": "claude",
+      "what": "Activity batch 2: consignment, gym training, bistro eat outside",
+      "at": "2026-11-15T03:34:53.764Z",
+      "worktree": "/home/<user>/dev/sims3-modernization"
     }
   ]
 }
