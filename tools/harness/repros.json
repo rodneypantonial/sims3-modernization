@@ -69955,7 +69955,7 @@
     "bug": "World Adventures tombs, mummies and tomb routing never ran under our routing or Mono changes (docs/267 §1: France, China and Egypt last ran 2026-10-28, travel cases only)",
     "fix": "measurement only: correctness and profile coverage of never-seen pack content (docs/267 §5)",
     "save": "Baseline-BP",
-    "note": "UNVERIFIED (static only, 2026-11-15): never run. Run by profile.travel france | china | egypt (one repro for the three WA worlds: same tomb classes). Tomb lots are world-placed; the @type: targets find the nearest one. Repro rules (docs/TESTING.md:33): Sims teleported (setup_sims) and actions forced (do_interaction def:<class>), no waiting for natural events. NPCs (pick_sims townies, spawn_sims) carry the pack content; the household only does normal player actions (one use of an object, a walk). Every forced step is optional: a world or install without the object logs the step failed and the run goes on; read <tag>-repro.jsonl for which steps forced their content. Targets: @type:<class> = the in-world object of that class (or a subclass) nearest the active Sim, @far = the community lot farthest from the active Sim (agent, docs/267 §5).",
+    "note": "UNVERIFIED (static only, 2026-11-15): never run. Run by profile.travel france | china | egypt (one repro for the three WA worlds: same tomb classes). Tomb lots are world-placed; the @type: targets find the nearest one. Repro rules (docs/TESTING.md:33): Sims teleported (setup_sims) and actions forced (do_interaction def:<class>), no waiting for natural events. NPCs (pick_sims townies, spawn_sims) carry the pack content; the household only does normal player actions (one use of an object, a walk). Load-bearing steps are not optional (2026-11-15: an optional crowd_go and every trap step failed in all three worlds and the jobs still PASSed): arming the nearest trap, its Inspect and Disarm, the sarcophagus LookInside, spawn_sims and both crowd legs fail the job, and so does a trip that ends mid-repro (stepsRequire). Optional stay the steps a world may not offer (crossing a wall trap, a blocked statue, a locked chest); read <tag>-repro.jsonl for which steps forced their content. Targets: @type:<class> = the in-world object of that class (or a subclass) nearest the active Sim, @far = the community lot farthest from the active Sim (agent, docs/267 §5).",
     "area": "ep-coverage",
     "steps": [
       {
@@ -70017,17 +70017,27 @@
           "near": "@type:Sarcophagus"
         },
         "waitS": 5,
-        "optional": true
+        "note": "load-bearing: picked:3 looks inside the sarcophagus"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@type:TombTrap.EnterState",
+          "args": [
+            "ArmedAndVisible"
+          ]
+        },
+        "waitS": 1,
+        "note": "force the trap content: a world tomb trap starts dormant and hidden, and every TombTrap test needs it armed (Disarm: ArmedAndVisible; Inspect: armed; AttemptToCross: visible). The private one-argument TombTrap.EnterState is the state change the build-mode Set Trap State runs (2026-11-15 fr/cn/eg: 'menu: ' empty for all three)"
       },
       {
         "cmd": "do_interaction",
         "args": {
-          "sim": "picked:1",
           "target": "@type:TombTrap",
-          "interaction": "def:TombTrap+Disarm"
+          "interaction": "def:TombTrap+Inspect"
         },
-        "waitS": 20,
-        "optional": true
+        "waitS": 1,
+        "note": "household: one normal player action (queued before the disarm and the crossing change the trap state)"
       },
       {
         "cmd": "do_interaction",
@@ -70036,9 +70046,18 @@
           "target": "@type:TombTrap",
           "interaction": "def:TombTrap+AttemptToCross"
         },
-        "waitS": 20,
+        "waitS": 1,
         "optional": true,
-        "note": "GetCaughtByTrap path"
+        "note": "GetCaughtByTrap path; optional: a wall trap may have no crossable routing slots (NoAvailableSlotsTooltip)"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:TombTrap",
+          "interaction": "def:TombTrap+Disarm"
+        },
+        "waitS": 20
       },
       {
         "cmd": "do_interaction",
@@ -70048,7 +70067,6 @@
           "interaction": "def:Sarcophagus+LookInside"
         },
         "waitS": 30,
-        "optional": true,
         "note": "mummy spawn path (SummonPlayableMummy / MummyExitSarcophagus)"
       },
       {
@@ -70060,7 +70078,7 @@
         },
         "waitS": 20,
         "optional": true,
-        "note": "route + SetPosition (PushableStatue.cs:479)"
+        "note": "route + SetPosition (PushableStatue.cs:479); optional: 2026-11-15 the nearest statue listed both Move definitions off (push and pull jig blocked, CannotPushDueToObstacle, inferred: the reason was not logged)"
       },
       {
         "cmd": "do_interaction",
@@ -70071,25 +70089,14 @@
         },
         "waitS": 20,
         "optional": true,
-        "note": "not set up: walks there, a route goal inside the tomb (docs/267 F1 path)"
-      },
-      {
-        "cmd": "do_interaction",
-        "args": {
-          "target": "@type:TombTrap",
-          "interaction": "def:TombTrap+Inspect"
-        },
-        "waitS": 20,
-        "optional": true,
-        "note": "household: one normal player action"
+        "note": "not set up: walks there, a route goal inside the tomb (docs/267 F1 path); optional: OpenWithAnimation needs the chest's keystone panel unlocked, and 2026-11-15 all three nearest chests were locked (empty menu)"
       },
       {
         "cmd": "spawn_sims",
         "args": {
           "count": 6
         },
-        "waitS": 20,
-        "optional": true
+        "waitS": 20
       },
       {
         "cmd": "crowd_go",
@@ -70097,7 +70104,6 @@
           "target": "@type:Sarcophagus"
         },
         "waitS": 90,
-        "optional": true,
         "note": "townie route goals inside the tomb (UfTeleport goal check gap, docs/267 F1)"
       },
       {
@@ -70119,8 +70125,13 @@
           "to": "far"
         },
         "waitS": 60,
-        "optional": true,
-        "note": "townies follow: cross-lot plans out of a tomb"
+        "note": "townies follow: cross-lot plans out of a tomb (2026-11-15 'no crowd' in all three worlds: the 2-day trip had ended and the household was back in Bridgeport; save-matrix --stay now books 5 days)"
+      },
+      {
+        "cmd": "travel_state",
+        "args": {},
+        "waitS": 1,
+        "note": "still in the destination world (stepsRequire travel_state.on_vacation>=2): a trip that ends mid-repro fails the job"
       },
       {
         "cmd": "list_sims",
@@ -70137,7 +70148,8 @@
         "note": "spawn_sims Sims out again"
       }
     ],
-    "expect": "no crash, 0 script errors; the tomb steps queue their interactions (repro.jsonl); townies route into and out of the tomb; the household is never cut, skipped or teleported by our code"
+    "expect": "no crash, 0 script errors; the tomb steps queue their interactions (repro.jsonl); townies route into and out of the tomb; the household is never cut, skipped or teleported by our code",
+    "stepsRequire": "travel_state.on_vacation>=2"
   },
   {
     "id": "ep-uni-campus",
@@ -70281,8 +70293,7 @@
         "args": {
           "count": 6
         },
-        "waitS": 20,
-        "optional": true
+        "waitS": 20
       },
       {
         "cmd": "crowd_go",
@@ -70290,7 +70301,6 @@
           "target": "@far"
         },
         "waitS": 90,
-        "optional": true,
         "note": "campus crowd onto the far lot"
       },
       {
@@ -70449,8 +70459,7 @@
         "args": {
           "count": 6
         },
-        "waitS": 20,
-        "optional": true
+        "waitS": 20
       },
       {
         "cmd": "crowd_go",
@@ -70458,7 +70467,6 @@
           "target": "@far"
         },
         "waitS": 90,
-        "optional": true,
         "note": "cross-lot plans: hover-train station checks after each plan"
       },
       {
@@ -70517,7 +70525,7 @@
     "bug": "Late Night, Showtime, Ambitions and Supernatural home-world objects (DJ booth, karaoke, stage, sculpting, inventing, alchemy) never seen in our managed data (docs/267 §2)",
     "fix": "measurement only: correctness and profile coverage of never-seen pack content (docs/267 §5)",
     "save": "Baseline-BP",
-    "note": "UNVERIFIED (static only, 2026-11-15): never run. Home world. Objects go on the far community lot, so NPCs use them away from the household; one household Sim walks over and sings (normal play). Bar brawls (BarBrawlSituation) start on their own at bars: here only a townie Fight! social. Repro rules (docs/TESTING.md:33): Sims teleported (setup_sims) and actions forced (do_interaction def:<class>), no waiting for natural events. NPCs (pick_sims townies, spawn_sims) carry the pack content; the household only does normal player actions (one use of an object, a walk). Every forced step is optional: a world or install without the object logs the step failed and the run goes on; read <tag>-repro.jsonl for which steps forced their content. Targets: @type:<class> = the in-world object of that class (or a subclass) nearest the active Sim, @far = the community lot farthest from the active Sim (agent, docs/267 §5).",
+    "note": "UNVERIFIED (static only, 2026-11-15): never run. Home world. Objects go on the far community lot, so NPCs use them away from the household; one household Sim walks over and sings (normal play). Bar brawls (BarBrawlSituation) start on their own at bars: here only a townie Fight! social. Repro rules (docs/TESTING.md:33): Sims teleported (setup_sims) and actions forced (do_interaction def:<class>), no waiting for natural events. NPCs (pick_sims townies, spawn_sims) carry the pack content; the household only does normal player actions (one use of an object, a walk). The pack steps are not optional (all packs are installed on the test machine; 2026-11-15 seven step errors still PASSed): the EP objects, their interactions, occults, celebrity and the three careers fail the job. Optional stay the store cauldron, Setup Stage (may open a picker) and the household walk; read <tag>-repro.jsonl for which steps forced their content. Targets: @type:<class> = the in-world object of that class (or a subclass) nearest the active Sim, @far = the community lot farthest from the active Sim (agent, docs/267 §5).",
     "area": "ep-coverage",
     "steps": [
       {
@@ -70533,10 +70541,10 @@
         "args": {
           "type": "DJTurntable",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
         "note": "DJTurntable on the far community lot (class match, docs/267)"
       },
       {
@@ -70544,32 +70552,35 @@
         "args": {
           "type": "KaraokeMachine",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
         "note": "KaraokeMachine on the far community lot (class match, docs/267)"
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "ShowStage",
+          "name": "stage",
+          "max_tries": 4000,
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "ShowStage on the far community lot (class match, docs/267)"
+        "timeoutS": 90,
+        "note": "ShowStage on the far community lot (class match, docs/267). ShowStage is abstract (ShowStageSmall / ShowStageLarge); name: 'stage' puts those products first (2026-11-15: 801 tries without a hint found none, EP6 is installed)"
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "SculptingStation",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
         "note": "SculptingStation on the far community lot (class match, docs/267)"
       },
       {
@@ -70577,10 +70588,10 @@
         "args": {
           "type": "InventionWorkbench",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
         "note": "InventionWorkbench on the far community lot (class match, docs/267)"
       },
       {
@@ -70588,10 +70599,10 @@
         "args": {
           "type": "AlchemyStation",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
         "note": "AlchemyStation on the far community lot (class match, docs/267)"
       },
       {
@@ -70599,7 +70610,8 @@
         "args": {
           "type": "MagicCauldronRegency",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
         "optional": true,
@@ -70630,18 +70642,7 @@
           "target": "@type:DJTurntable",
           "interaction": "def:DJTurntable+DoPlay"
         },
-        "waitS": 10,
-        "optional": true
-      },
-      {
-        "cmd": "do_interaction",
-        "args": {
-          "sim": "picked:2",
-          "target": "@type:DJTurntable",
-          "interaction": "def:DJTurntable+CheerDJ"
-        },
-        "waitS": 5,
-        "optional": true
+        "waitS": 10
       },
       {
         "cmd": "do_interaction",
@@ -70650,8 +70651,7 @@
           "target": "@type:KaraokeMachine",
           "interaction": "def:KaraokeMachine+SingAlone"
         },
-        "waitS": 5,
-        "optional": true
+        "waitS": 5
       },
       {
         "cmd": "do_interaction",
@@ -70661,7 +70661,8 @@
           "interaction": "def:ShowStage+SetupStage"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: Setup Stage may open the template picker (inferred, not seen run)"
       },
       {
         "cmd": "do_interaction",
@@ -70670,8 +70671,7 @@
           "target": "@type:SculptingStation",
           "interaction": "def:SculptingStation+CreateSculpture"
         },
-        "waitS": 5,
-        "optional": true
+        "waitS": 5
       },
       {
         "cmd": "do_interaction",
@@ -70680,8 +70680,7 @@
           "target": "@type:InventionWorkbench",
           "interaction": "def:InventionWorkbench+Invent"
         },
-        "waitS": 5,
-        "optional": true
+        "waitS": 5
       },
       {
         "cmd": "do_interaction",
@@ -70690,18 +70689,18 @@
           "target": "@type:AlchemyStation",
           "interaction": "def:AlchemyStation+ResearchAlchemy"
         },
-        "waitS": 5,
-        "optional": true
+        "waitS": 5
       },
       {
         "cmd": "do_interaction",
         "args": {
           "sim": "picked:8",
           "target": "@type:MagicCauldronRegency",
-          "interaction": "def:BrewPotion"
+          "interaction": "def:MagicCauldronRegency+Conjure"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "store cauldron: Conjure (BrewPotion's test needs ingredients in the cauldron, 2026-11-15 not offered)"
       },
       {
         "cmd": "social",
@@ -70711,7 +70710,6 @@
           "name": "Fight!"
         },
         "waitS": 20,
-        "optional": true,
         "note": "townie fight (EP3 brawl stand-in)"
       },
       {
@@ -70721,7 +70719,6 @@
           "type": "Genie"
         },
         "waitS": 5,
-        "optional": true,
         "note": "EP6 genie (OccultGenie)"
       },
       {
@@ -70731,7 +70728,6 @@
           "type": "Witch"
         },
         "waitS": 5,
-        "optional": true,
         "note": "EP7 witch"
       },
       {
@@ -70741,7 +70737,6 @@
           "level": 3
         },
         "waitS": 5,
-        "optional": true,
         "note": "EP3 celebrity: Follow Celebrity / paparazzi paths"
       },
       {
@@ -70752,8 +70747,7 @@
           "career": "Stylist"
         },
         "waitS": 5,
-        "optional": true,
-        "note": "EP2 Ambitions career"
+        "note": "EP2 Ambitions career; active career: joins by name (ts3agent career join, 2026-11-15 'no workplace')"
       },
       {
         "cmd": "career",
@@ -70763,8 +70757,7 @@
           "career": "Firefighter"
         },
         "waitS": 5,
-        "optional": true,
-        "note": "EP2 Ambitions career (FirefighterEmergencySituation)"
+        "note": "EP2 Ambitions career (FirefighterEmergencySituation); active career: joins by name (ts3agent career join, 2026-11-15 'no workplace')"
       },
       {
         "cmd": "career",
@@ -70774,16 +70767,14 @@
           "career": "SingerCareer"
         },
         "waitS": 5,
-        "optional": true,
-        "note": "EP6 performance career"
+        "note": "EP6 performance career; active career: joins by name (ts3agent career join, 2026-11-15 'no workplace')"
       },
       {
         "cmd": "spawn_sims",
         "args": {
           "count": 4
         },
-        "waitS": 20,
-        "optional": true
+        "waitS": 20
       },
       {
         "cmd": "zombies",
@@ -70792,7 +70783,6 @@
           "target": "@far"
         },
         "waitS": 30,
-        "optional": true,
         "note": "EP7 zombies from the spawn_sims townies, sent to the far lot"
       },
       {
@@ -70831,7 +70821,7 @@
     "bug": "Seasons, Generations, World Adventures home objects and Supernatural Bonehilda never seen in our managed data (docs/267 §2)",
     "fix": "measurement only: correctness and profile coverage of never-seen pack content (docs/267 §5)",
     "save": "Baseline-SV",
-    "note": "UNVERIFIED (static only, 2026-11-15): never run. Home world in winter with snow (test_env fixed: the job needs run.profile.noEnv, or the 30 s env guard turns winter into spring). Festivals start on their own at season start: not forced here. Repro rules (docs/TESTING.md:33): Sims teleported (setup_sims) and actions forced (do_interaction def:<class>), no waiting for natural events. NPCs (pick_sims townies, spawn_sims) carry the pack content; the household only does normal player actions (one use of an object, a walk). Every forced step is optional: a world or install without the object logs the step failed and the run goes on; read <tag>-repro.jsonl for which steps forced their content. Targets: @type:<class> = the in-world object of that class (or a subclass) nearest the active Sim, @far = the community lot farthest from the active Sim (agent, docs/267 §5).",
+    "note": "UNVERIFIED (static only, 2026-11-15): never run. Home world in winter with snow (test_env fixed: the job needs run.profile.noEnv, or the 30 s env guard turns winter into spring). Festivals start on their own at season start: not forced here. Repro rules (docs/TESTING.md:33): Sims teleported (setup_sims) and actions forced (do_interaction def:<class>), no waiting for natural events. NPCs (pick_sims townies, spawn_sims) carry the pack content; the household only does normal player actions (one use of an object, a walk). The pack objects and the steps every install offers are not optional (all packs installed; 2026-11-15 the job PASSed with step errors): the buys (not the store swing or the stone), Skate, Board Breaker Practice and Awaken Bonehilda fail the job; steps that need a state the repro does not build stay optional, each saying why; read <tag>-repro.jsonl for which steps forced their content. Targets: @type:<class> = the in-world object of that class (or a subclass) nearest the active Sim, @far = the community lot farthest from the active Sim (agent, docs/267 §5).",
     "area": "ep-coverage",
     "steps": [
       {
@@ -70858,10 +70848,10 @@
         "args": {
           "type": "SkatingRink",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
         "note": "SkatingRink on the far community lot (class match, docs/267)"
       },
       {
@@ -70869,21 +70859,25 @@
         "args": {
           "type": "WeatherStone",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "name": "weather",
+          "max_tries": 4000,
+          "must_place": true
         },
         "waitS": 3,
         "optional": true,
-        "note": "WeatherStone on the far community lot (class match, docs/267)"
+        "note": "WeatherStone on the far community lot (class match, docs/267); name hint 'weather' and max_tries 4000 (2026-11-15: not in the first 800 products); optional: the stone may be world-placed only (ICannotBeEyedropperPicked, inferred), and a world stone serves the SummonWeather step",
+        "timeoutS": 90
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "Treehouse",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
         "note": "Treehouse on the far community lot (class match, docs/267)"
       },
       {
@@ -70891,10 +70885,10 @@
         "args": {
           "type": "Clothesline",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
         "note": "Clothesline on the far community lot (class match, docs/267)"
       },
       {
@@ -70902,7 +70896,8 @@
         "args": {
           "type": "BabySwing",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
         "optional": true,
@@ -70913,43 +70908,52 @@
         "args": {
           "type": "NectarMaker",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "name": "nectar",
+          "max_tries": 4000,
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "NectarMaker on the far community lot (class match, docs/267)"
+        "note": "NectarMaker on the far community lot (class match, docs/267); name hint 'nectar' and max_tries 4000 (2026-11-15: not in the first 800 products)",
+        "timeoutS": 90
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "BoardBreaker",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "name": "board",
+          "max_tries": 4000,
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "BoardBreaker on the far community lot (class match, docs/267)"
+        "note": "BoardBreaker on the far community lot (class match, docs/267); name hint 'board' and max_tries 4000 (2026-11-15: not in the first 800 products)",
+        "timeoutS": 90
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "SnakeCharmingBasket",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "name": "snake",
+          "max_tries": 4000,
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "SnakeCharmingBasket on the far community lot (class match, docs/267)"
+        "note": "SnakeCharmingBasket on the far community lot (class match, docs/267); name hint 'snake' and max_tries 4000 (2026-11-15: not in the first 800 products)",
+        "timeoutS": 90
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "BonehildaCoffin",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
         "note": "BonehildaCoffin on the far community lot (class match, docs/267)"
       },
       {
@@ -70977,8 +70981,7 @@
           "target": "@type:SkatingRink",
           "interaction": "def:SkatingRink+Skate"
         },
-        "waitS": 5,
-        "optional": true
+        "waitS": 5
       },
       {
         "cmd": "do_interaction",
@@ -70988,7 +70991,8 @@
           "interaction": "def:SkatingRink+SkateBackward"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: SkateBackward is an immediate interaction for a Sim already on the rink (2026-11-15 not offered)"
       },
       {
         "cmd": "do_interaction",
@@ -70998,7 +71002,8 @@
           "interaction": "def:WeatherStone+SummonWeather"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: SummonWeather passes only WeatherStone.CommonTest (2026-11-15 not offered to this Sim)"
       },
       {
         "cmd": "do_interaction",
@@ -71008,7 +71013,8 @@
           "interaction": "def:Treehouse+GetIn"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: 2026-11-15 the clubhouse offered nothing to an adult (inferred: a child object)"
       },
       {
         "cmd": "do_interaction",
@@ -71018,7 +71024,8 @@
           "interaction": "def:NectarMaker+SquishGrapes"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: squishing needs fruit in the nectar maker"
       },
       {
         "cmd": "do_interaction",
@@ -71027,8 +71034,7 @@
           "target": "@type:BoardBreaker",
           "interaction": "def:BoardBreaker+Practice"
         },
-        "waitS": 5,
-        "optional": true
+        "waitS": 5
       },
       {
         "cmd": "do_interaction",
@@ -71039,7 +71045,7 @@
         },
         "waitS": 5,
         "optional": true,
-        "note": "first enabled snake-charming interaction"
+        "note": "first enabled snake-charming interaction; optional: the basket's own interactions are Purchase King Cobra / Tip (play comes from MusicalInstrument)"
       },
       {
         "cmd": "do_interaction",
@@ -71049,7 +71055,6 @@
           "interaction": "def:BonehildaCoffin+AwakenBonehilda"
         },
         "waitS": 5,
-        "optional": true,
         "note": "spawns Bonehilda (NPC service Sim)"
       },
       {
@@ -71060,7 +71065,8 @@
           "interaction": "def:Clothesline+DryClothing"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: needs dirty laundry"
       },
       {
         "cmd": "do_interaction",
@@ -71071,7 +71077,7 @@
         },
         "waitS": 20,
         "optional": true,
-        "note": "snowman on the terrain under the Sim"
+        "note": "snowman on the terrain under the Sim; optional: MakeSnowman needs snow on the ground (2026-11-15 not offered after test_env snow)"
       },
       {
         "cmd": "do_interaction",
@@ -71109,7 +71115,7 @@
     "bug": "Pets horses (box stalls, jumps), Into the Future and University Life home-world objects never seen in our managed data (docs/267 §2); no horse could be spawned before (docs/267 F3)",
     "fix": "measurement only: correctness and profile coverage of never-seen pack content (docs/267 §5)",
     "save": "Baseline-IP",
-    "note": "UNVERIFIED (static only, 2026-11-15): never run. Home world. spawn_horse (docs/267 F3) puts two townie horses at the far lot and REPLACES the pick_sims list, so the human steps run first. The meteor lands near the far lot while the household is at home. EP10 sharks are not forced (no step can spawn one). Repro rules (docs/TESTING.md:33): Sims teleported (setup_sims) and actions forced (do_interaction def:<class>), no waiting for natural events. NPCs (pick_sims townies, spawn_sims) carry the pack content; the household only does normal player actions (one use of an object, a walk). Every forced step is optional: a world or install without the object logs the step failed and the run goes on; read <tag>-repro.jsonl for which steps forced their content. Targets: @type:<class> = the in-world object of that class (or a subclass) nearest the active Sim, @far = the community lot farthest from the active Sim (agent, docs/267 §5).",
+    "note": "UNVERIFIED (static only, 2026-11-15): never run. Home world. spawn_horse (docs/267 F3) puts two townie horses at the far lot and REPLACES the pick_sims list, so the human steps run first. The meteor lands near the far lot while the household is at home. EP10 sharks are not forced (no step can spawn one). Repro rules (docs/TESTING.md:33): Sims teleported (setup_sims) and actions forced (do_interaction def:<class>), no waiting for natural events. NPCs (pick_sims townies, spawn_sims) carry the pack content; the household only does normal player actions (one use of an object, a walk). The pack buys (placed in the world, must_place), the Sims set up at them and spawn_horse are not optional (2026-11-15 ip-ep-home-1115: every buy went to the family inventory and the job FAILed only at spawn_horse); the reward Teleporter, the world-placed TimePortal and interactions whose test needs a state the repro does not build stay optional, each saying why; read <tag>-repro.jsonl for which steps forced their content. Targets: @type:<class> = the in-world object of that class (or a subclass) nearest the active Sim, @far = the community lot farthest from the active Sim (agent, docs/267 §5).",
     "area": "ep-coverage",
     "steps": [
       {
@@ -71125,110 +71131,118 @@
         "args": {
           "type": "BoxStall",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "BoxStall on the far community lot (class match, docs/267)"
+        "note": "BoxStall on the far community lot (class match, docs/267); must_place: 2026-11-15 all eight buys went to the family inventory (no spot at the island lot centre) and every later step found no object"
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "HorseJump",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "HorseJump on the far community lot (class match, docs/267)"
+        "note": "HorseJump on the far community lot (class match, docs/267); must_place: 2026-11-15 all eight buys went to the family inventory (no spot at the island lot centre) and every later step found no object"
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "HitchingPost",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "HitchingPost on the far community lot (class match, docs/267)"
+        "note": "HitchingPost on the far community lot (class match, docs/267); must_place: 2026-11-15 all eight buys went to the family inventory (no spot at the island lot centre) and every later step found no object"
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "WaterTrough",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "WaterTrough on the far community lot (class match, docs/267)"
+        "note": "WaterTrough on the far community lot (class match, docs/267); must_place: 2026-11-15 all eight buys went to the family inventory (no spot at the island lot centre) and every later step found no object"
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "FutureFoodSynthesizer",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "FutureFoodSynthesizer on the far community lot (class match, docs/267)"
+        "note": "FutureFoodSynthesizer on the far community lot (class match, docs/267); must_place: 2026-11-15 all eight buys went to the family inventory (no spot at the island lot centre) and every later step found no object"
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "BotMakingStation",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "BotMakingStation on the far community lot (class match, docs/267)"
+        "note": "BotMakingStation on the far community lot (class match, docs/267); must_place: 2026-11-15 all eight buys went to the family inventory (no spot at the island lot centre) and every later step found no object"
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "Teleporter",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true,
+          "name": "teleport",
+          "max_tries": 4000
         },
         "waitS": 3,
         "optional": true,
-        "note": "Teleporter on the far community lot (class match, docs/267)"
+        "note": "optional: the Teleporter is a lifetime-reward object (Objects.Rewards), likely not in the buy catalogue (inferred; 2026-11-15 not in the first 800 products)",
+        "timeoutS": 90
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "TimePortal",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true,
+          "name": "portal",
+          "max_tries": 4000
         },
         "waitS": 3,
         "optional": true,
-        "note": "world-placed in most saves; buy only if the catalogue has it"
+        "note": "world-placed in most saves; buy only if the catalogue has it; optional",
+        "timeoutS": 90
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "JuiceKeg",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "JuiceKeg on the far community lot (class match, docs/267)"
+        "note": "JuiceKeg on the far community lot (class match, docs/267); must_place: 2026-11-15 all eight buys went to the family inventory (no spot at the island lot centre) and every later step found no object"
       },
       {
         "cmd": "buy_object",
         "args": {
           "type": "Whiteboard",
           "free": true,
-          "near": "@far"
+          "near": "@far",
+          "must_place": true
         },
         "waitS": 3,
-        "optional": true,
-        "note": "Whiteboard on the far community lot (class match, docs/267)"
+        "note": "Whiteboard on the far community lot (class match, docs/267); must_place: 2026-11-15 all eight buys went to the family inventory (no spot at the island lot centre) and every later step found no object"
       },
       {
         "cmd": "setup_sims",
@@ -71243,8 +71257,7 @@
           ],
           "near": "@type:FutureFoodSynthesizer"
         },
-        "waitS": 5,
-        "optional": true
+        "waitS": 5
       },
       {
         "cmd": "do_interaction",
@@ -71254,7 +71267,8 @@
           "interaction": "def:SynthesizerOrder"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: test not verified statically (needs a recipe pick, skill or state); promote once a run shows it queues"
       },
       {
         "cmd": "do_interaction",
@@ -71264,7 +71278,8 @@
           "interaction": "def:BotMakingStation+DesignSchematics"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: test not verified statically (needs a recipe pick, skill or state); promote once a run shows it queues"
       },
       {
         "cmd": "do_interaction",
@@ -71274,7 +71289,8 @@
           "interaction": "def:Teleporter+TeleportToCommunityLot"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: test not verified statically (needs a recipe pick, skill or state); promote once a run shows it queues"
       },
       {
         "cmd": "do_interaction",
@@ -71284,7 +71300,8 @@
           "interaction": "def:JuiceKeg+KegStand"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: test not verified statically (needs a recipe pick, skill or state); promote once a run shows it queues"
       },
       {
         "cmd": "do_interaction",
@@ -71294,7 +71311,8 @@
           "interaction": "def:Whiteboard+GivePresentation"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: test not verified statically (needs a recipe pick, skill or state); promote once a run shows it queues"
       },
       {
         "cmd": "do_interaction",
@@ -71304,7 +71322,8 @@
           "interaction": "def:TimePortal+GatherAround"
         },
         "waitS": 5,
-        "optional": true
+        "optional": true,
+        "note": "optional: test not verified statically (needs a recipe pick, skill or state); promote once a run shows it queues"
       },
       {
         "cmd": "reflect_call",
@@ -71341,10 +71360,11 @@
         "args": {
           "sim": "picked:1",
           "target": "@type:BoxStall",
-          "interaction": "def:BoxStall+Enter"
+          "interaction": "def:BoxStall+"
         },
         "waitS": 20,
-        "optional": true
+        "optional": true,
+        "note": "first enabled stall interaction for the horse (BoxStall has no Enter class: BoxStallInteraction, PutHorseIn, WanderInBoxStall...); optional until one run shows which is offered"
       },
       {
         "cmd": "do_interaction",
@@ -71355,17 +71375,18 @@
         },
         "waitS": 20,
         "optional": true,
-        "note": "portal-component jump route"
+        "note": "portal-component jump route; optional: HorseJump's own classes are Watch / KickDown, the jump is offered from elsewhere (not found statically)"
       },
       {
         "cmd": "do_interaction",
         "args": {
           "sim": "picked:1",
           "target": "@type:WaterTrough",
-          "interaction": "def:WaterTrough+DrinkWater"
+          "interaction": "def:WaterTrough+"
         },
         "waitS": 20,
-        "optional": true
+        "optional": true,
+        "note": "first enabled trough interaction (WaterTrough has FillWater / UpgradeAutoFill, no DrinkWater class); optional"
       },
       {
         "cmd": "time",
