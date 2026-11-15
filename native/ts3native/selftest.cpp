@@ -12445,6 +12445,19 @@ static void TestP4() {
         g_asRoute = savedRoute, g_asRmSlot = savedSlot;
         k.asyncMode = savedMode, k.asyncReady = savedReady;
     }
+    // [Rewind] Park (docs/270 §19): while the rewind tool asks, no job starts (the plan runs inline, as with async off)
+    {
+        RwPark park = {};
+        const LONG savedMode = k.asyncMode, savedReady = k.asyncReady;
+        k.asyncMode = 1, k.asyncReady = 1;
+        g_rwPark = &park;
+        park.request = 1;
+        assert(AsyncStart(0x4C07) == 0 && park.held == 1 && !JobFor(0x4C07));
+        g_rwPark = NULL;
+        assert(!RewindHold());
+        assert(OffPatch(GetModuleHandleW(NULL)) == 0);  // [Rewind] Offline: selftest.exe imports no wininet, nothing written
+        k.asyncMode = savedMode, k.asyncReady = savedReady;
+    }
     // H20d: a portal IC (SetPortalCost) in the window is D5 family 9, always counted (no reader stub): M5 with nr 256
     {
         const LONG m5p = k.snM[5], bp = k.snNrBitPortal;

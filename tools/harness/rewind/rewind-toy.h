@@ -22,6 +22,15 @@ struct RewindCoop {
   volatile uint32_t bridgeStats[8];  // kept, revive, drop, buffers, surfaces, saved KB, writes not restored, refused
 };
 static const uint32_t REWIND_COOP_MAGIC = 0x444E5752;  // 'RWND'
+// Named mapping "Local\rewind-ts3n-<pid>", created by ts3native with [Rewind] Park=1 (docs/270 §19): the host asks that the
+// route worker sit in its idle wait; no new job starts meanwhile, running ones finish.
+struct RewindWorkerPark {
+  uint32_t magic, version;       // 'RWTN', 1
+  volatile int32_t request;      // host -> target: 1 = park the worker
+  volatile int32_t idle;         // target -> host: 1 = the worker is in its idle wait
+  volatile int32_t held;         // target: job starts turned away while asked
+};
+static const uint32_t REWIND_TS3N_MAGIC = 0x4E545752;  // 'RWTN'
 
 enum ToyCmd : uint32_t {
   C_AUDIT = 1, C_MAPNEW, C_UNMAP_A, C_UNMAP_A_CLOSE, C_REMAP_A_OTHER, C_UNMAP_B, C_SCRIBBLE, C_FILE_OPEN, C_FILE_SEEK,

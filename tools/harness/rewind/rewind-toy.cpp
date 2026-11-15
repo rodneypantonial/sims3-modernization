@@ -5,7 +5,7 @@
 // handle, file-backed, at an offset), file handles with positions, an ETW registration, a read-only and a no-access page.
 // A command thread runs ToyCmd codes the host writes into ToyState.cmd; C_AUDIT checks that the world still matches the
 // state block. Prints "state <address>" on stdout, then runs up to 2 min.
-//   rewind-toy.exe [nocoop|nopark|audio|audioflag|extshare|avx|rearmreg|rearmdead]
+//   rewind-toy.exe [nocoop|nopark|audio|audioflag|extshare|avx|rearmreg|rearmdead|ts3npark]
 #include <windows.h>
 #include <mmsystem.h>
 #include <evntprov.h>
@@ -146,12 +146,15 @@ __declspec(noinline) static void busyDeep(HANDLE* hs) {
   WaitForMultipleObjects(2, hs, FALSE, INFINITE);
   s.busyRuns = s.busyRuns + 1 + pad[0];
 }
+static RewindWorkerPark* tn;  // ts3npark mode: the worker park block, as ts3native [Rewind] Park=1 publishes it
 static DWORD WINAPI busyWorker(void*) {
   HANDLE shallow[2] = {(HANDLE)(UINT_PTR)s.hEvtW0, (HANDLE)(UINT_PTR)s.hEvtW2};
   HANDLE deep[2] = {(HANDLE)(UINT_PTR)s.hEvtW1, (HANDLE)(UINT_PTR)s.hEvtW2};
   volatile unsigned n = 0;  // in stack memory: goes back with the state block
   for (;;) {
+    if (tn) tn->idle = 1;
     WaitForMultipleObjects(2, shallow, FALSE, INFINITE);
+    if (tn) tn->idle = 0;
     busyDeep(deep);
     ++n;
     if (s.busyRuns != n) s.bad |= B_REARM;
@@ -160,6 +163,11 @@ static DWORD WINAPI busyWorker(void*) {
 static DWORD WINAPI busyPulser(void*) {
   for (;;) {
     if (!s.busy) { Sleep(5); continue; }
+    if (tn && tn->request) {  // parked: no new work; the one under way ends, then the worker is back at the shallow wait
+      if (!tn->idle) SetEvent((HANDLE)(UINT_PTR)s.hEvtW1);
+      Sleep(5);
+      continue;
+    }
     SetEvent((HANDLE)(UINT_PTR)s.hEvtW1);  // the deep wait ends: back to the shallow one
     if (s.busy == 2) { LARGE_INTEGER a, b; QueryPerformanceCounter(&a); do QueryPerformanceCounter(&b); while ((b.QuadPart - a.QuadPart) * 1000000 / qpf < 300); }
     SetEvent((HANDLE)(UINT_PTR)s.hEvtW0);  // the shallow wait ends: into the deep one
@@ -384,6 +392,12 @@ static void setup(const char* mode) {
   s.hEvtW0 = (uint32_t)(UINT_PTR)CreateEventA(nullptr, FALSE, FALSE, nullptr);
   s.hEvtW1 = (uint32_t)(UINT_PTR)CreateEventA(nullptr, FALSE, FALSE, nullptr);
   s.hEvtW2 = (uint32_t)(UINT_PTR)CreateEventA(nullptr, TRUE, FALSE, nullptr);
+  if (!strcmp(mode, "ts3npark")) {
+    char name[64]; sprintf_s(name, "Local\\rewind-ts3n-%lu", GetCurrentProcessId());
+    HANDLE m = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(RewindWorkerPark), name);
+    tn = m ? (RewindWorkerPark*)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, 0) : nullptr;
+    if (tn) { tn->version = 1; tn->magic = REWIND_TS3N_MAGIC; } else s.bad |= B_SETUP;
+  }
   CreateThread(nullptr, 0, busyWorker, nullptr, 0, nullptr);
   CreateThread(nullptr, 0, busyPulser, nullptr, 0, nullptr);
   if (!strcmp(mode, "extshare")) {

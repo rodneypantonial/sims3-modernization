@@ -187,17 +187,28 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
   { Toy t; if (!t.start(exe, "audio")) return;
     if (t.state().audioOpen) {
       CHECK(refused(snapshot(t.S), "sound module") && t.advancing());
-      t.S.o.allowAudio = true;  // the sound stack also shares memory with the audio service: found as a shared view
-      CHECK(refused(snapshot(t.S), "looks shared with another process") && t.advancing());
-      t.S.o.allowShared = true;
-      CHECK(ok(snapshot(t.S)));
+      t.S.o.allowAudio = true;  // the sound stack also shares memory with the audio service: found as a shared view, left alone
+      Result a = snapshot(t.S);
+      CHECK(ok(a) && a.stat("viewsForeign") >= 1 && !a.notes.empty() && t.advancing());
     } else printf("  skip: no sound device to open\n"); }
   { Toy t; if (!t.start(exe, "extshare")) return;
     HANDLE m = OpenFileMappingA(FILE_MAP_READ, FALSE, fmt("Local\\rewind-toy-ext-%lu", t.S.pid).c_str());
     volatile unsigned char* v = m ? (unsigned char*)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : nullptr;
     CHECK(v && v[0] == 1);
-    CHECK(refused(snapshot(t.S), "looks shared with another process") && t.advancing());
-    t.S.o.allowShared = true;
+    // shared with this host: left alone at a rewind, which goes on only while its bytes are as at the snapshot
+    Result a = snapshot(t.S); a.print();
+    CHECK(ok(a) && a.stat("viewsForeign") == 1 && !a.notes.empty() && a.notes[0].find("rewind-toy.exe x1") != std::string::npos);
+    Result b = rewind(t.S, false);
+    CHECK(ok(b) && b.stat("viewsForeignSame") >= 1 && b.stat("hashEqual") == 1 && t.advancing() && t.audit());
+    HANDLE mw = OpenFileMappingA(FILE_MAP_WRITE, FALSE, fmt("Local\\rewind-toy-ext-%lu", t.S.pid).c_str());
+    unsigned char* w = mw ? (unsigned char*)MapViewOfFile(mw, FILE_MAP_WRITE, 0, 0, 0) : nullptr;
+    CHECK(w != nullptr);
+    if (w) w[0] = 2;  // the other side writes: the rewind refuses before any change
+    b = rewind(t.S, false); b.print();
+    CHECK(refused(b, "changed since the snapshot and is not put back") && b.why[0].find("rewind-toy-ext-") != std::string::npos && t.advancing() && v[0] == 2);
+    if (w) UnmapViewOfFile(w);
+    if (mw) CloseHandle(mw);
+    t.S.o.allowShared = true;  // the old switch: restored with the rest
     CHECK(ok(snapshot(t.S)));
     if (v) UnmapViewOfFile((void*)v);
     if (m) CloseHandle(m); }
@@ -343,6 +354,18 @@ static void caseCatch(const char* exe) {
   Sleep(100);
   CHECK(t.state().busyRuns == b0 && t.cmd(C_BUSY_GAP) && t.state().busyRuns > b0 && t.state().bad == 0 && t.advancing());
 }
+// ts3native [Rewind] Park (docs/270 §19): the busy worker of the no-gap case above, but the target publishes the park
+// block: the worker comes back to its idle wait before the freeze, no catch needed.
+static void caseWorkerPark(const char* exe) {
+  Toy t; if (!t.start(exe, "ts3npark")) return;
+  CHECK(ok(snapshot(t.S)));
+  uint32_t b0 = t.state().busyRuns;
+  CHECK(t.cmd(C_BUSY_NOGAP) && t.state().busyRuns > b0);
+  t.S.o.retries = 3; t.S.o.catchMs = 0;
+  Result r = rewind(t.S, false); r.print();
+  CHECK(ok(r) && r.stat("workerParked") == 1 && t.state().busyRuns == b0 && t.audit());
+  CHECK(t.cmd(C_BUSY_NOGAP) && t.state().busyRuns > b0 && t.state().bad == 0 && t.advancing());  // unparked: works again
+}
 // Run by caseWatchdog in a second host: freezes the toy, marks the phase, and dies without cleaning up.
 static int crashtest(DWORD pid, int phase) {
   Sess S;
@@ -371,7 +394,7 @@ static int selftest(const char* exe, const char* only) {
   struct { const char* name; void (*fn)(const char*); } cases[] = {
     {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads},
     {"memory", caseMemory}, {"refusals", caseRefusals}, {"parked", caseParked}, {"writewatch", caseWriteWatch},
-    {"rearm", caseRearm}, {"catch", caseCatch}, {"watchdog", caseWatchdog},
+    {"rearm", caseRearm}, {"catch", caseCatch}, {"workerpark", caseWorkerPark}, {"watchdog", caseWatchdog},
   };
   for (auto& c : cases) {
     if (*only && strcmp(only, c.name)) continue;

@@ -4366,10 +4366,38 @@ static void ServeAsync() {
     }
 }
 
+// [Rewind] Park (docs/270 §19, default 0; only the rewind test queues turn it on): the rewind tool (tools/harness/rewind)
+// asks through the mapping Local\rewind-ts3n-<pid> that this worker sit in its idle wait below while it snapshots or
+// rewinds. While asked, no async job starts (AsyncStartBody: the plan runs inline, as with async off); running and queued
+// jobs finish as usual (their managed calls need the sim thread, so a job left running would hold the worker in Proxy's
+// deeper wait), and the worker comes back here. idle says the worker is in this wait.
+struct RwPark { DWORD magic, version; volatile LONG request, idle, held; };
+static RwPark* g_rwPark;  // NULL = off
+static void RewindParkInit(const wchar_t* ini) {
+    if (!GetPrivateProfileIntW(L"Rewind", L"Park", 0, ini)) return;
+    wchar_t name[64];
+    swprintf_s(name, L"Local\\rewind-ts3n-%lu", GetCurrentProcessId());
+    HANDLE m = CreateFileMappingW(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(RwPark), name);
+    RwPark* p = m ? (RwPark*)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(RwPark)) : NULL;
+    if (!p) { Log("FAIL [Rewind] Park: mapping %ls (err %lu)", name, GetLastError()); return; }
+    p->version = 1;
+    p->magic = 0x4E545752;  // 'RWTN', written last: the tool reads the block only with it
+    g_rwPark = p;
+    Log("[Rewind] Park on: the route worker parks in its idle wait when %ls asks", name);
+}
+static bool RewindHold() {
+    if (!g_rwPark || !g_rwPark->request) return false;
+    InterlockedIncrement(&g_rwPark->held);
+    return true;
+}
+
 static DWORD WINAPI WorkerMain(LPVOID) {
     for (;;) {
         HANDLE h[2] = {g_jobReady, g_asyncReady};
-        if (WaitForMultipleObjects(2, h, FALSE, INFINITE) == WAIT_OBJECT_0) ServePlan();
+        if (g_rwPark) InterlockedExchange(&g_rwPark->idle, 1);
+        const DWORD w = WaitForMultipleObjects(2, h, FALSE, INFINITE);
+        if (g_rwPark) InterlockedExchange(&g_rwPark->idle, 0);
+        if (w == WAIT_OBJECT_0) ServePlan();
         else ServeAsync();
     }
 }
@@ -5084,6 +5112,7 @@ static u8 AsyncStartBody(DWORD handle, int kind, const float* pt, bool foreign) 
     g_rfbHandle = 0;
     Ts3nCounters& k = ts3native_counters;
     if (k.asyncMode != 1 || !k.asyncReady) return 0;  // asyncMode is writable at runtime
+    if (RewindHold()) return 0;  // [Rewind] Park: the rewind tool waits for an idle worker, the plan runs inline
     if (kind && !(k.arReady & (1 << (kind - 1)))) return AsyncRefuse(handle, RFB_NOSTART, kind, false);  // that IC not hooked
     if (AsyncLosRoute(handle)) { InterlockedIncrement(&k.arLosRefused); return AsyncRefuse(handle, RFB_LOS, kind); }
     // the caller could not sleep (nested native->managed call: its yield would abort the game)
@@ -5799,6 +5828,47 @@ static_assert(offsetof(Ts3nCounters, dsN) == 0x6178 && offsetof(Ts3nCounters, lr
 #include "unseen.cpp"
 #include "worldimage.cpp"
 #include "crashreport.cpp"
+// [Rewind] Offline (docs/270 §20, default 0; only the rewind test queues turn it on): EA's online code in TS3W.exe (store,
+// news, Exchange, login; docs/16) gets no internet session, so the system wininet behind the ASI loader's wininet.dll never
+// asks urlmon's zone manager, which maps the cross-process section UrlZonesSM_<user> that a rewind cannot put back.
+// InternetOpenA fails, InternetGetConnectedState says offline, cookies fail: the game's own no-connection path.
+// shortcut: TS3W.exe's import table only (TSLHost.dll too if it is already loaded); a module loaded later keeps its imports.
+static void* WINAPI OffOpen(const char*, DWORD, const char*, const char*, DWORD) { SetLastError(ERROR_NOT_CONNECTED); return NULL; }
+static BOOL WINAPI OffConnected(DWORD* flags, DWORD) { if (flags) *flags = 0; SetLastError(ERROR_NOT_CONNECTED); return FALSE; }
+static BOOL WINAPI OffSetCookie(const char*, const char*, const char*) { SetLastError(ERROR_NOT_CONNECTED); return FALSE; }
+static BOOL WINAPI OffGetCookie(const wchar_t*, const wchar_t*, wchar_t*, DWORD*) { SetLastError(ERROR_NOT_CONNECTED); return FALSE; }
+static int OffPatch(HMODULE mod) {
+    static const struct { const char* name; const void* fn; } kOff[] = {
+        {"InternetOpenA", (const void*)OffOpen}, {"InternetGetConnectedState", (const void*)OffConnected},
+        {"InternetSetCookieA", (const void*)OffSetCookie}, {"InternetGetCookieW", (const void*)OffGetCookie}};
+    const u8* b = (const u8*)mod;
+    const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(b + ((const IMAGE_DOS_HEADER*)b)->e_lfanew);
+    const IMAGE_DATA_DIRECTORY& d = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    int n = 0;
+    if (!d.VirtualAddress) return 0;
+    for (const IMAGE_IMPORT_DESCRIPTOR* i = (const IMAGE_IMPORT_DESCRIPTOR*)(b + d.VirtualAddress); i->Name; i++) {
+        if (_stricmp((const char*)(b + i->Name), "wininet.dll") || !i->OriginalFirstThunk) continue;
+        const DWORD* names = (const DWORD*)(b + i->OriginalFirstThunk);
+        DWORD* slots = (DWORD*)(b + i->FirstThunk);
+        for (int k = 0; names[k]; k++) {
+            if (names[k] & 0x80000000) continue;  // by ordinal
+            const char* fn = (const char*)(b + names[k] + 2);
+            for (const auto& o : kOff) {
+                const DWORD v = (DWORD)(uintptr_t)o.fn;
+                if (!strcmp(fn, o.name) && Write(&slots[k], &v, 4)) n++;
+            }
+        }
+    }
+    return n;
+}
+static void RewindOfflineInit(const wchar_t* ini) {
+    if (!GetPrivateProfileIntW(L"Rewind", L"Offline", 0, ini)) return;
+    const int n = OffPatch(GetModuleHandleW(NULL));
+    const HMODULE tsl = GetModuleHandleW(L"TSLHost.dll");
+    const int t = tsl ? OffPatch(tsl) : 0;
+    Log("[Rewind] Offline on: %d of 4 wininet imports of TS3W.exe turned away%s (no internet session for EA online code)", n,
+        tsl ? (t == 4 ? ", TSLHost.dll 4 of 4" : ", TSLHost.dll NOT all") : "; TSLHost.dll not loaded");
+}
 #include "watchpt.cpp"  // docs/157 §8: [Watchpoint] hardware data watchpoints (default off)
 #include "arenatail.cpp"  // docs/67 §22.7: Crash S fix [ArenaGuard] TailPad + writer watch [GcRootCheck] TailWatch (after crashreport.cpp: CrStack)
 #include "crashfx.cpp"  // docs/157 §11.7: [CrashForensics] guarded sites + crash dump (default off)
@@ -5930,6 +6000,8 @@ static void Run(HMODULE self) {
         SeedWaitKeys();
         InstallXcptLog(ini);
         ApexDetect(ini);  // docs/148 §7: before every install (stand-downs, crash report line)
+        RewindParkInit(ini);  // before the route worker starts
+        RewindOfflineInit(ini);  // before the game's online code runs
         InstallCrashReport(ini, log);
         ApplyGc(ini);
         bool cache = ApplyRouteCache(ini);
