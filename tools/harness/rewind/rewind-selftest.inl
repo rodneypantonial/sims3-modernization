@@ -192,8 +192,6 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
       t.S.o.allowShared = true;
       CHECK(ok(snapshot(t.S)));
     } else printf("  skip: no sound device to open\n"); }
-  { Toy t; if (!t.start(exe, "writewatch")) return;
-    CHECK(refused(snapshot(t.S), "write watch") && t.advancing()); }
   { Toy t; if (!t.start(exe, "extshare")) return;
     HANDLE m = OpenFileMappingA(FILE_MAP_READ, FALSE, fmt("Local\\rewind-toy-ext-%lu", t.S.pid).c_str());
     volatile unsigned char* v = m ? (unsigned char*)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : nullptr;
@@ -267,6 +265,48 @@ static void caseParked(const char* exe) {
     Sleep(200);
     CHECK(t.alive() && t.state().bad == 0); }
 }
+// Write watch (docs/270 §15): the toy GC reads and resets dirty bits; after a rewind every write-watch page must report
+// dirty again (a superset), else the GC misses the page written before the snapshot. Owner guard: an unknown importer.
+static void caseWriteWatch(const char* exe) {
+  for (int redirty = 1; redirty >= 0; --redirty) {
+    Toy t; if (!t.start(exe, "")) return;
+    t.S.o.wwRedirty = redirty != 0;
+    CHECK(t.cmd(C_WW_DIRTY));        // page 3 written, the GC has not seen it yet
+    Result s = snapshot(t.S);
+    CHECK(ok(s) && s.stat("writeWatchAllocs") >= 1);
+    CHECK(t.cmd(C_GC) && t.audit()); // the GC takes page 3 and resets the bits
+    Result r = rewind(t.S, false);   // the heap is unchanged since the snapshot: no page of it is written back
+    if (redirty) r.print();
+    CHECK(ok(r) && (!redirty || (r.stat("writeWatchPages") == 16 && r.stat("writeWatchProbe") == 1)));
+    CHECK(t.cmd(C_GC));
+    if (redirty) CHECK(t.audit() && t.state().gcRuns >= 1);
+    else CHECK((t.state().bad & B_GC) != 0);  // control: without re-dirtying the GC keeps a stale copy of page 3
+  }
+  Toy t; if (!t.start(exe, "")) return;
+  t.S.o.wwOwners = {"kernel32.dll", "kernelbase.dll", "ntdll.dll"};
+  CHECK(refused(snapshot(t.S), "rewind-toy.exe imports GetWriteWatch") && t.advancing());
+}
+// Waits left and taken up again (docs/270 §16): a worker that woke and went back into the same wait, and threads made
+// after the snapshot that sit in a wait.
+static void caseRearm(const char* exe) {
+  { Toy t; if (!t.start(exe, "")) return;
+    CHECK(ok(snapshot(t.S)));
+    uint32_t r0 = t.state().rearms[0];
+    CHECK(t.cmd(C_REARM) && t.state().rearms[0] == r0 + 1);  // woke, back in the same wait; the word above its arguments changed
+    Result r = rewind(t.S, false); r.print();
+    CHECK(ok(r) && r.stat("threadsRearmed") >= 1 && t.state().rearms[0] == r0 && t.audit());
+    CHECK(t.cmd(C_REARM) && t.state().rearms[0] == r0 + 1 && t.state().bad == 0);  // wakes from the left wait, consistent
+    CHECK(ok(snapshot(t.S)) && t.cmd(C_THREAD_NEW));
+    CHECK(refused(rewind(t.S, false), "ends threads in a wait") && t.advancing());
+    t.S.o.reapWorkers = true;
+    r = rewind(t.S, false);
+    CHECK(ok(r) && r.stat("workersReaped") == 1 && t.advancing() && t.audit()); }
+  Toy t; if (!t.start(exe, "rearmreg")) return;
+  CHECK(ok(snapshot(t.S)) && t.cmd(C_REARM));
+  t.S.o.retries = 3;
+  Result r = rewind(t.S, false);
+  CHECK(refused(r, "differs: ebx") && t.advancing());
+}
 // Run by caseWatchdog in a second host: freezes the toy, marks the phase, and dies without cleaning up.
 static int crashtest(DWORD pid, int phase) {
   Sess S;
@@ -294,7 +334,8 @@ static void caseWatchdog(const char* exe) {
 static int selftest(const char* exe, const char* only) {
   struct { const char* name; void (*fn)(const char*); } cases[] = {
     {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads},
-    {"memory", caseMemory}, {"refusals", caseRefusals}, {"parked", caseParked}, {"watchdog", caseWatchdog},
+    {"memory", caseMemory}, {"refusals", caseRefusals}, {"parked", caseParked}, {"writewatch", caseWriteWatch},
+    {"rearm", caseRearm}, {"watchdog", caseWatchdog},
   };
   for (auto& c : cases) {
     if (*only && strcmp(only, c.name)) continue;

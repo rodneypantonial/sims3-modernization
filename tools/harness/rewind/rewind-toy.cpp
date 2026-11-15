@@ -5,7 +5,7 @@
 // handle, file-backed, at an offset), file handles with positions, an ETW registration, a read-only and a no-access page.
 // A command thread runs ToyCmd codes the host writes into ToyState.cmd; C_AUDIT checks that the world still matches the
 // state block. Prints "state <address>" on stdout, then runs up to 2 min.
-//   rewind-toy.exe [nocoop|nopark|audio|audioflag|writewatch|extshare|avx]
+//   rewind-toy.exe [nocoop|nopark|audio|audioflag|extshare|avx|rearmreg]
 #include <windows.h>
 #include <mmsystem.h>
 #include <evntprov.h>
@@ -81,6 +81,51 @@ static char pipeName[64];
 static HANDLE pipeClient;
 // Named-pipe server on a synchronous handle: ConnectNamedPipe blocks in NtFsControlFile(FSCTL_PIPE_LISTEN); with a client
 // it blocks in ReadFile until the client writes, then disconnects and listens again from the same place.
+// Toy GC on a write-watch heap (like Boehm's GWW mode, docs/270 §15): each run takes the pages the kernel reports dirty
+// (and resets the bits) into its shadow copy, then checks the shadow equals the heap. A page written but never reported
+// leaves the shadow stale: B_GC. Dirty bits that are a superset only cost copying.
+static unsigned char shadow[65536];
+static void gc() {
+  PVOID hit[16]; ULONG_PTR n = 16; ULONG gran;
+  unsigned char* heap = (unsigned char*)(UINT_PTR)s.wwBase;
+  if (GetWriteWatch(WRITE_WATCH_FLAG_RESET, heap, 65536, hit, &n, &gran)) { s.bad |= B_SETUP; return; }
+  for (ULONG_PTR i = 0; i < n; ++i) memcpy(shadow + ((unsigned char*)hit[i] - heap), hit[i], 4096);
+  s.gcRuns = s.gcRuns + 1;
+  if (memcmp(shadow, heap, 65536)) s.bad |= B_GC;
+}
+// Worker that wakes and goes back into the same wait at the same loop site, calling NtWaitForSingleObject itself so the
+// stack is known: mode 0 keeps a counter in the stack word just above the arguments (changes every round, memory),
+// mode 1 keeps it in ebx (a register the caller sees after the return).
+typedef LONG (NTAPI* NtWait)(HANDLE, BOOLEAN, PLARGE_INTEGER);
+static DWORD WINAPI rearm(void* arg) {
+  int mode = (int)(UINT_PTR)arg;
+  NtWait f = (NtWait)(void*)GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtWaitForSingleObject");
+  HANDLE h = (HANDLE)(UINT_PTR)(mode ? s.hEvtR1 : s.hEvtR0);
+  volatile unsigned n = 0;  // in stack memory: only mode 1 copies it into a register
+  for (;;) {
+    if (mode) {
+      __asm {
+        mov ebx, n
+        push 0
+        push 0
+        push h
+        call f
+      }
+    } else {
+      __asm {
+        push n
+        push 0
+        push 0
+        push h
+        call f
+        add esp, 4
+      }
+    }
+    ++n;
+    if (s.rearms[mode] + 1 != n) s.bad |= B_REARM;  // the stack local and the state block go back together
+    s.rearms[mode] = n;
+  }
+}
 static DWORD WINAPI pipeServer(void* h) {
   for (;;) {
     if (!ConnectNamedPipe(h, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED) { s.bad |= B_SETUP; return 1; }
@@ -193,6 +238,9 @@ static void run(unsigned c) {
     case C_BRIDGE_REFUSE: bridgeRefuse = 1; break;  // the fake server refuses plan and rewind
     case C_PIPE_CONNECT: pipeClient = CreateFileA(pipeName, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr); Sleep(50); break;
     case C_PIPE_DONE: { DWORD put; WriteFile(pipeClient, "x", 1, &put, nullptr); CloseHandle(pipeClient); Sleep(50); break; }
+    case C_WW_DIRTY: s.wwGen = s.wwGen + 1; ((unsigned*)(UINT_PTR)(s.wwBase + 3 * 4096))[5] = s.wwGen; break;
+    case C_GC: gc(); break;
+    case C_REARM: SetEvent((HANDLE)(UINT_PTR)s.hEvtR0); SetEvent((HANDLE)(UINT_PTR)s.hEvtR1); Sleep(50); break;
     case C_GUI: CreateWindowA("rewind-toy", "", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleA(nullptr), nullptr); break;
     case C_MUTEX: WaitForSingleObject((HANDLE)(UINT_PTR)s.hMtx, 0); break;  // the command thread now owns it
   }
@@ -258,7 +306,13 @@ static void setup(const char* mode) {
     s.audioOpen = waveOutOpen(&out, WAVE_MAPPER, &fmt, 0, 0, CALLBACK_NULL) == MMSYSERR_NOERROR;
   }
   if (!strcmp(mode, "audioflag")) coop->audioOn = 1;
-  if (!strcmp(mode, "writewatch")) VirtualAlloc(nullptr, 65536, MEM_COMMIT | MEM_RESERVE | MEM_WRITE_WATCH, PAGE_READWRITE);
+  s.wwBase = (uint32_t)(UINT_PTR)VirtualAlloc(nullptr, 65536, MEM_COMMIT | MEM_RESERVE | MEM_WRITE_WATCH, PAGE_READWRITE);
+  if (!s.wwBase) s.bad |= B_SETUP;
+  else { for (unsigned i = 0; i < 16; ++i) ((unsigned*)(UINT_PTR)s.wwBase)[i * 1024] = i; gc(); }
+  s.hEvtR0 = (uint32_t)(UINT_PTR)CreateEventA(nullptr, FALSE, FALSE, nullptr);
+  s.hEvtR1 = (uint32_t)(UINT_PTR)CreateEventA(nullptr, FALSE, FALSE, nullptr);
+  CreateThread(nullptr, 0, rearm, (void*)0, 0, nullptr);
+  if (!strcmp(mode, "rearmreg")) CreateThread(nullptr, 0, rearm, (void*)1, 0, nullptr);
   if (!strcmp(mode, "extshare")) {
     char name[64]; sprintf_s(name, "Local\\rewind-toy-ext-%lu", GetCurrentProcessId());
     HANDLE m = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 65536, name);

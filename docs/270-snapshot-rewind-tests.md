@@ -249,7 +249,7 @@ is not measured.
   `ensure_audio_off` only mutes (levels 0, mute 1); dsound.dll, AudioSes.dll and MMDevAPI.dll were mapped in the 11-15 census
   snapshot [verified: read]. Whether sound threads exist then is what smoke job 1 reports.
 - Window system: refused when the GDI or USER object count differs from the snapshot (`--allow-gui` overrides). Toy: `waits`.
-- Write-watch allocations (their dirty bits cannot be put back): refused at the snapshot. Toy: `refusals`.
+- Write-watch allocations: since §15 kept, every page made dirty again after a rewind (a superset for a Boehm-style GC); an unknown importer of GetWriteWatch refuses. Toy: `writewatch`.
 
 ### 8.7 Verification after each rewind (before any thread is resumed)
 
@@ -659,6 +659,126 @@ After this branch is merged into the rewind lane and `build.cmd` is run there: `
 `bp-rewind-plan-probe`, `bp-rewind-strict`, then `rewind-bridge-1115`, all on Bin state `apex-rewind` (patched bridge).
 `bp-rewind-refuse-dxvk` is removed (Rodney 2026-11-15: no plain-DXVK game runs; the in-process GPU guard is proved on the
 toy only, cases `refusals` and `parked`).
+
+## 15. Write-watch heaps (2026-11-15, branch `bugfix/rewind-writewatch-1115`)
+
+### 15.1 Finding
+
+After §14 the next in-game snapshot (`bp-rewind-plan`, patched bridge arm) refused on 40 allocations with
+`allocation ... uses write watch (its dirty bits cannot be put back)`, many of them 0x40000 (256 KB) apart [verified: job log].
+
+Owner [verified, static read of the Steam 1.67 `TS3W.exe`, no game run]: Mono's Boehm GC, which is statically linked into
+TS3W. Of the modules in `Game\Bin`, only `TS3W.exe` names GetWriteWatch. TS3W imports `GetWriteWatch` (IAT `0xF952D8`) and has
+exactly one call to it, at `0xE4F00A`, with `WRITE_WATCH_FLAG_RESET` and a 0x400-entry buffer (Boehm's `GC_gww_read_dirty`
+shape; the string "GC_gww_read_dirty unexpectedly failed" and the Boehm copyright are in the image). There are exactly two
+`VirtualAlloc(..., MEM_COMMIT | MEM_RESERVE | MEM_WRITE_WATCH, PAGE_EXECUTE_READWRITE)` sites (`0xD70908`, `0xD9AB01`).
+Their callers `0xE4EEFB` and `0xE51CEF` sit in the same code region as the GetWriteWatch call. That these callers are
+Boehm's heap growth is [inferred] from that proximity. 256 KB matches Boehm's minimum heap increment of 64 blocks of 4 KB.
+The thread seen once inside `NtGetWriteWatch` (§14.1) is this GC reading dirty pages, so it runs in incremental or
+generational mode [inferred].
+
+### 15.2 Why a superset is enough
+
+A Boehm GC in GWW mode asks the kernel which heap pages were written since its last read (and resets the bits), then
+rescans only those. An extra dirty page costs rescan time only. A missing one means a pointer stored in that page is not
+seen, which can free a live object. After a rewind the memory is the snapshot's, but the bits are not: the GC may have
+read and reset them after the snapshot. So every page of every write-watch heap is made dirty after the rewind. Other
+consumers may need exact bits, so any module other than TS3W.exe or the toy (and kernel32, kernelbase, ntdll) that
+imports GetWriteWatch or ResetWriteWatch is refused by name (`Opt.wwOwners`, no command-line switch). A user that calls
+them through GetProcAddress is not seen [inferred gap].
+
+### 15.3 Design (built)
+
+- Snapshot: each private allocation with write watch is recorded (base and end, stat `writeWatchAllocs`). The old
+  refusal is gone. The owner guard above runs when any exists.
+- Rewind plan, before any change: every committed page of those heaps must be writable (else refused, exit 2). One page
+  that is clean is written back with its own content, and the tool checks that its bit is now set (stat `writeWatchProbe`;
+  "a write from this tool does not set the write-watch bit" refuses with exit 2). Not run with `--plan-only`.
+- Rewind, after the memory restore: each committed page of each heap is written back with its own restored content
+  (`WriteProcessMemory`, content-equal). Then `NtGetWriteWatch` without reset must report every committed page dirty
+  (stat `writeWatchPages`). A heap that was released after the snapshot is reserved again with `MEM_WRITE_WATCH`.
+- `WriteProcessMemory` from another process sets the write-watch bit [verified on the toy, Windows 11 26300: probe and
+  16 of 16 pages]. No remote thread is needed.
+- Exit-3 risk: the re-dirty step and its check run after the first change. If a page cannot be written or does not report
+  dirty, the target is ended (exit 3) like every other failure there. The plan probe makes that unlikely: protection and
+  the bit mechanism are checked before the change.
+
+### 15.4 Toy proof (selftest case `writewatch`) [verified]
+
+The toy runs a "GC" on a 64 KB write-watch heap: each run copies the pages GetWriteWatch reports (with reset) into a
+shadow copy and checks that the shadow equals the heap (`B_GC` otherwise). Sequence: page 3 is written, snapshot, the
+GC takes page 3 and resets the bits, rewind, GC again. With re-dirtying: 16 of 16 pages dirty, the GC's shadow matches.
+Control with re-dirtying off: the restore writes no heap page (the heap is unchanged since the snapshot), the GC sees no
+dirty page and its restored shadow keeps the old page 3, so `B_GC` is set. Owner guard: with the toy taken off the owner
+list, the snapshot is refused with "rewind-toy.exe imports GetWriteWatch".
+
+## 16. Waits taken up again, and threads made after the snapshot (2026-11-15)
+
+### 16.1 Findings from the same game rerun [verified: job log]
+
+- One rewind refused on about 7 threads: `thread N is in NtWaitForSingleObject; at the snapshot it was in
+  NtWaitForSingleObject` (also NtWaitForMultipleObjects and NtWaitForWorkViaWorkerFactory). These threads woke and went
+  back into the same kind of wait. The tool did not say what differed. Its comparison then covered eip, esp, ebp, ebx, esi,
+  edi and 11 stack words. Since §14 that is 5 more words than before, which for a 3-argument wait reaches into the
+  caller's frame.
+- 7 threads made after the snapshot were refused, all in `NtWaitForSingleObject`: start `0x6935DBC0` (6 threads) and
+  `0x723C29E1` (1). Mapped with the module bases of the 11-15 census of the same machine (`bridge-rewind-1115-TS3W-*.json`):
+  `ApexRadiance.asi+0xADBC0` and `msdmo.dll+0x29E1` [inferred: the bases come from an earlier session on the same boot,
+  not from the run itself]. The census shows Apex with 23 threads at a time, so Apex starts and ends workers during play.
+
+### 16.2 Rule for a wait taken up again (built)
+
+A thread waiting at the snapshot and waiting now is left alone when it is the same call, defined as:
+- same stub, eip, esp and ebp;
+- same callee-saved registers (ebx, esi, edi), which the caller sees after the return;
+- same return address and arguments (the count comes from the stub's `ret n`);
+- same 64-bit stack pointer;
+- same inputs behind pointer arguments (handle array, timeout), compared with the snapshot's memory copy;
+- each handle it waits on is still the snapshot's object (`planRest`; this also closes the gap for waits that never woke).
+
+Stack words above the arguments may differ: they are memory, the rewind puts them back, and the kernel does not hold them.
+Why that is safe: after the rewind, everything the thread can observe when its wait returns equals the snapshot. That is
+its memory and stack, its callee-saved registers, and a call with the same arguments on the same object. The volatile
+registers are overwritten by the return. The wait itself started later, the same as the existing restarted waits in §8.2.
+Stat `threadsRearmed`. When the call differs, the refusal now lists what differs (for example `differs: esi 0->1`), so the
+next game run shows which case the 7 threads are.
+
+Toy [verified, case `rearm`]: a worker calls `NtWaitForSingleObject` itself and keeps a counter in the stack word just
+above the arguments. After it wakes and waits again, the rewind leaves it (`threadsRearmed` 1). It then wakes with a
+consistent state: the counter and the state block went back together. With the counter in ebx, the same worker is refused
+(`differs: ebx`). The first toy build kept the counter in esi on its own: the compiler does that for loop counters. That
+loop is not safe to leave and was refused (`differs: esi 0->1`).
+
+### 16.3 Threads made after the snapshot (built, under `--reap-workers`)
+
+Any thread made after the snapshot that sits in a wait-only call (the §8.2 list) is ended at the rewind under
+`--reap-workers`. Every smoke job already passes that flag. Before, only idle ntdll pool workers were ended. Without the
+flag, the refusal names the start module (`start ApexRadiance.asi+...`). Why that is safe [inferred, argued]: after the
+rewind, memory says the thread never existed (its creator's records, its stack and TLS data are put back). Handles made
+after the snapshot, including its own thread handle and anything its DLL attach opened, are closed by the rewind. A mutex
+it owns, or window objects, still refuse. It is in a wait, so it holds no user-mode lock the restored memory does not
+also show. Toy [verified]: a thread in `Sleep(INFINITE)` made after the snapshot is refused without the flag and ended
+with it; the toy runs on and passes its audit.
+
+### 16.4 What needs the `[Rewind]` hook (design, not built)
+
+Outside rules stop where a worker keeps loop state in a callee-saved register across its wait (the toy's esi case), and
+for a thread that exited after the snapshot (it cannot be made again from outside). If the next run's `differs:` lines
+show registers on the 7 threads, the tool cannot make the rewind safe alone. The hook (§9.1) then has to:
+1. Park the sim thread at a tick boundary (§9.1).
+2. Before setting `parked`, wait until our own threads (ts3native watchers and lanes) sit in their idle waits.
+3. Ask Apex through its own rewind or quiesce entry, which Apex would have to add, the same way the bridge server takes
+   ops in §12, to keep its worker set fixed and its workers in their idle wait. The thread set then stays stable between
+   snapshot and rewind, and every thread is either in the same wait or ended under 16.3.
+
+The game's own Mono and msvcr80 workers wait at fixed loop sites; whether their registers stay equal is what the next run
+shows.
+
+### 16.5 Next in game
+
+After merging into the rewind lane and building there, rerun `rewind-smoke-1115` `bp-rewind-plan` and then
+`bp-rewind-strict` on Bin state `apex-rewind`. Read the `differs:` lines first: arguments or words alone are handled now,
+registers mean 16.4.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 

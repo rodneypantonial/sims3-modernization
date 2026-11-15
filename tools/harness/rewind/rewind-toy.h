@@ -27,11 +27,11 @@ enum ToyCmd : uint32_t {
   C_AUDIT = 1, C_MAPNEW, C_UNMAP_A, C_UNMAP_A_CLOSE, C_REMAP_A_OTHER, C_UNMAP_B, C_SCRIBBLE, C_FILE_OPEN, C_FILE_SEEK,
   C_FILE_CLOSE, C_THREAD_NEW, C_THREAD_EXIT, C_SIGNAL, C_SPIN_ON, C_BLOCK2, C_UNBLOCK2, C_STACK, C_PROTECT, C_PATCH, C_TP,
   C_TP_BURST, C_ETW_CLOSE, C_CB_ON, C_CB_OFF, C_SYNC_DRAIN, C_SYNC_UP, C_MUTEX, C_GUI, C_SLEEPER_SPIN,
-  C_BRIDGE_ON, C_BRIDGE_REFUSE, C_PIPE_CONNECT, C_PIPE_DONE,
+  C_BRIDGE_ON, C_BRIDGE_REFUSE, C_PIPE_CONNECT, C_PIPE_DONE, C_WW_DIRTY, C_GC, C_REARM,
 };
 enum ToyBad : uint32_t {  // bits of ToyState.bad
   B_INV = 1, B_BLK = 2, B_ALLOC = 4, B_VIEW_A = 8, B_VIEW_B = 0x10, B_FILE = 0x20, B_RO = 0x40, B_CODE = 0x80, B_TP = 0x100,
-  B_SETUP = 0x200, B_VIEW_F = 0x400, B_SYNC = 0x800,
+  B_SETUP = 0x200, B_VIEW_F = 0x400, B_SYNC = 0x800, B_GC = 0x1000, B_REARM = 0x2000,
 };
 
 struct ToyState {
@@ -45,5 +45,7 @@ struct ToyState {
   uint32_t viewA, viewA2, hSecA, viewB, viewF, hFileA, posA, hEvt, hEvt2, hwnd, roPage, naPage, sigV;
   uint32_t etwLo, etwHi, hSem, hEvtM, hMtx;
   volatile uint32_t pipeConns;           // connections the pipe server took (it parks in ConnectNamedPipe in between)
+  uint32_t wwBase, hEvtR0, hEvtR1;       // write-watch heap of the toy GC; events of the two re-arming waiters
+  volatile uint32_t wwGen, gcRuns, rearms[2];
 };
 #pragma pack(pop)
