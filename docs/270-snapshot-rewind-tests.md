@@ -1136,6 +1136,42 @@ A writable view shared with another process that is neither ours nor the bridge'
   with code 0 and `viewsAudioMoved` 1 under `--allow-audio`, and is refused without it. Full rewind selftest PASS.
   ts3native is unchanged.
 
+## 24. Rerun 7: the first good rewind, then the probe stopped answering (2026-11-16)
+
+- `bp-rewind-bridge-apply` (rerun 7): the first rewind returned code 0 and verify passed (memory 18454 ms, verify
+  1166 ms, `bridgeRevive` 162, `viewsAudioMoved` 1). After it, every probe call timed out (`set_speed`, `game_state`),
+  and the job failed with "game does not answer".
+- The game kept playing [verified from the job's own files]:
+  - The machine samples after the rewind (16:51:56 to 16:54:06 UTC) show TS3W.exe at 4-9 % CPU and the bridge GPU at
+    23-28 %, the same as before.
+  - ts3native.log goes on with sim lines (route jobs, `ufplan` ticks) and the periodic "memory at 5 min" line, which is
+    written at 16:54 UTC, after the rewind.
+  - The probe's own memory sampler, a Frida call every 10 s, wrote its last row at 16:51:02. The 16:51:12 call fell
+    inside the rewind freeze and never returned.
+- The AVs in the log are not the cause:
+  - The summary line ("1486 more AVs ...") is printed before the world load, so all those AVs come before the rewind.
+  - `0x0F6689D8` and `0x0F6689E4` are ApexRadiance.asi+0xF89D8 and +0xF89E4, on the sim thread during the load. The
+    earlier job of the same queue, which never rewound, has the same two sites 3027 and 651 times.
+  - Module 0x66300000-0x66DDA000 is frida-agent.dll, the probe (`66E4BA69` x4 is frida-agent.dll+0x6BA69).
+- Cause: a Frida call in flight across a rewind. Toy proof (Frida 17.23 attached to `rewind-toy.exe`, one
+  `ping` RPC loop running while the tool rewinds):
+  - In one of 5 runs, the in-flight call never returned, later calls timed out, and a new `frida.attach` timed out too.
+    That matches the game.
+  - In the other runs only the in-flight call was lost. The agent and its host session (pipe, message state) are
+    put back to the snapshot while the host side moves on.
+- Fix (test harness only):
+  - `ts3probe.py` gets `/fridadetach` and `/fridaattach`. The HTTP server and the probe process stay up, so queue.ts
+    does not see a gone probe; game calls fail between the two.
+  - `rewind-smoke.ts` detaches the probe before every snapshot and rewind, waits until `frida-agent*.dll` is no longer
+    loaded (`tasklist /M`), runs the op, then attaches again.
+  - Ops that write into the game no longer pass `--allow-module frida-agent`, so the tool's `frida-agent` module guard proves
+    the agent is out. Plan ops keep the agent in (they write nothing).
+- Toy proof of the flow: detach, snapshot, attach, 200 pings, detach, rewind, attach, 200 pings, detach, a second
+  rewind, attach, ping. 5 of 5 runs had no lost call and code 0 every time, with the module guard on.
+- Still open from rerun 7: the second rewind was refused because 3 ntdll pool workers (start 77e34e70) and one thread
+  with start 679fe00c exited after the snapshot (next item). The memory restore of 18.5 s writes 87301 pages (see the
+  next item for a dirty-page-only restore).
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

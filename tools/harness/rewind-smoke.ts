@@ -36,20 +36,28 @@ const pidOf = (name: string): number => {  // not imported from rewind-census.ts
   return +m[1];
 };
 
+// `tasklist /M frida-agent* /FI "PID eq n"` output: a row while the probe's Frida agent is still loaded in the game
+export const fridaIn = (out: string) => TASK_ROW.test(out);
+const fridaLoaded = (pid: number) =>
+  fridaIn(execFileSync('tasklist', ['/M', 'frida-agent*', '/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 30000 }));
+
 export type Row = { op: string; code: number; why: string[]; ms?: Record<string, number>; stats?: Record<string, number> };
 export const RESULT = /^result (\{.*\})\s*$/;
 export const parseRow = (line: string): Row | null => { const m = RESULT.exec(line); return m ? JSON.parse(m[1]) : null; };
 
 // Rodney 2026-11-15 (docs/270 §7): sound, pool workers and unpinned views are allowed in every smoke job.
-const GAME = ['--allow-game', '--no-coop', '--allow-module', 'frida-agent', '--allow-audio', '--reap-workers', '--recreate-views'];
+// Ops that write into the game run with the probe's Frida agent out of the game (docs/270 §24): the tool's module guard
+// stays on and the probe detaches before each op and attaches after it. Plan ops write nothing and keep the agent in.
+const GAME = ['--allow-game', '--no-coop', '--allow-audio', '--reap-workers', '--recreate-views'];
+const PLAN = ['--allow-module', 'frida-agent', '--plan-only'];
 // Bridge modes (docs/270 §12): no --no-coop, the patched bridge client publishes the cooperation block and parks at a Present.
 const BRIDGE = GAME.filter(f => f !== '--no-coop');
 export const MODES: Record<string, { flags: string[]; op: 'plan' | 'rewind'; expectRefuse?: RegExp }> = {
-  plan: { flags: [...GAME, '--plan-only', '--no-view-probe'], op: 'plan' },
-  'plan-probe': { flags: [...GAME, '--plan-only'], op: 'plan' },
+  plan: { flags: [...GAME, ...PLAN, '--no-view-probe'], op: 'plan' },
+  'plan-probe': { flags: [...GAME, ...PLAN], op: 'plan' },
   strict: { flags: GAME, op: 'rewind' },
   override: { flags: [...GAME, '--allow-shared-views', '--allow-gui'], op: 'rewind' },
-  'bridge-plan': { flags: [...BRIDGE, '--plan-only'], op: 'plan' },
+  'bridge-plan': { flags: [...BRIDGE, ...PLAN], op: 'plan' },
   'bridge-apply': { flags: BRIDGE, op: 'rewind' },
   // plain DXVK: the GPU device sits in TS3W, the snapshot must be refused for that reason
   'refuse-gpu': { flags: GAME, op: 'rewind', expectRefuse: /the GPU device sits in this process/ },
@@ -91,6 +99,9 @@ async function selfCheck() {
   assert.ok(MODES.plan.flags.includes('--no-view-probe') && !MODES['plan-probe'].flags.includes('--no-view-probe'));
   assert.ok(!MODES.strict.flags.some(f => /^--(allow-shared-views|allow-gui|plan-only)$/.test(f)), 'strict keeps the shared-view and window guards');
   assert.ok(['--allow-audio', '--reap-workers', '--recreate-views'].every(f => Object.values(MODES).every(m => m.flags.includes(f))), 'audio, workers, views allowed in all jobs');
+  for (const [name, m] of Object.entries(MODES)) assert.equal(m.flags.includes('frida-agent'), m.op === 'plan', `${name}: the probe agent stays in only for plan ops`);
+  assert.equal(fridaIn('"TS3W.exe","61884","Console","1","1,812,344 K"\r\n'), true);
+  assert.equal(fridaIn('INFO: No tasks are running which match the specified criteria.\r\n'), false);
   for (const m of ['bridge-plan', 'bridge-apply']) assert.ok(!MODES[m].flags.some(f => /^--(no-coop|allow-shared-views|allow-gpu)$/.test(f)), `${m} uses the bridge client's block and keeps the guards`);
   // real refusal line of rewind-spike.cpp (GPU module guard) and one of another guard
   assert.ok(MODES['refuse-gpu'].expectRefuse!.test('module vulkan-1.dll is loaded: the GPU device sits in this process and is not rewound (run under the RTX Remix bridge)'));
@@ -149,9 +160,24 @@ async function main() {
   // ts3native's route worker parks while the sim still runs: a route job waits for script ticks, which a paused game does not
   // run (docs/270 §21); the tool holds the park until the op after the pause ends
   const parkWorker = async () => { const p = await s.cmd('park', 30); if (p.code) log(p); };
+  // an op that writes into the game: the probe's Frida agent leaves first and comes back after (docs/270 §24)
+  const probe = async (p: string) => {
+    try { return await (await fetch(`http://127.0.0.1:${values.port}/${p}`, { signal: AbortSignal.timeout(60000) })).json() as any; } catch (e: any) { return { error: String(e.message ?? e) }; }
+  };
+  const op = async (c: string) => {
+    if (mode.op === 'plan') return s.cmd(c, 300);
+    const d = await probe('fridadetach');
+    let t = 0;
+    for (; t < 100 && fridaLoaded(pid); t++) await sleep(200);
+    console.log(`rewind-smoke: probe agent out of the game (${d.detached ? `unloaded after ${t * 0.2} s` : `detach: ${d.error}`})`);
+    const r = await s.cmd(c, 300);
+    const a = await probe('fridaattach');
+    if (!a.attached) console.log(`rewind-smoke: probe attach after ${c}: ${a.error ?? JSON.stringify(a)}`);
+    return r;
+  };
   await parkWorker();
   await speed('pause');
-  const snap = await s.cmd('snapshot', 300);
+  const snap = await op('snapshot');
   log(snap);
   if (mode.expectRefuse) {  // the snapshot must be refused for the named reason, and the game must play on
     const hit = snap.code === 2 && snap.why.some(w => mode.expectRefuse!.test(w));
@@ -167,7 +193,7 @@ async function main() {
     await sleep(Number(values['run-s']) * 1000);
     await parkWorker();
     await speed('pause');
-    const r = await s.cmd(mode.op, 300);
+    const r = await op(mode.op);
     log(r);
     ended = r.code === 3;
     if (mode.op === 'rewind' && r.code !== 0) break;  // refused: later tries would say the same
