@@ -319,7 +319,6 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1024-1037 | `AutRoomMemo.cs` (`fixes-1014`, docs/97 §7 AM-1 H1-H3/H5), `autroommemo` (+verify), `autslicetime` | built 2026-11-15, default off, NOT RUN: pairs, segments, room memo hits / misses / verify mismatches, calls outside a pair, floods inside a pair, memo drops inside a pair, segment time buckets <1 / 1-2 / 2-5 / 5-10 / >=10 ms, max segment us (`autmemo_*`, `autroommemo_*`, `autslice_*`) |
 | 1038-1039 | `EaVacation.cs` (`fixes-1038`, docs/210 §6), `vaclistenerpad` | built 2026-11-15 (lane L6), default off, NOT RUN: travel imports padded to the event count (1038) / left because vaclistenernull is off (1039) |
 | 1040-1045 | `UnseenTeleportGoal.cs` (`fixes-1040`, docs/267 §6 F1), `unseenfbteleport` | built 2026-11-15, ships with the switch (on), NOT RUN: teleport goals refused, by reason: tomb or hidden room (1040), lot closed or special (1041), indoor room with no allowed way out (1042), raised outdoor (1043); [308] counts them too. Load cleanup: trapped NPCs our teleport placed there moved (1044), trapped NPCs not known to be ours left (1045) |
-| **1046+** | next free | reserve here  |
 | 2448-2452 | `BowlingLane.cs` (`fixes-2448`, docs/559 §3), `bowlinglane` | built 2026-11-14, default on since 2026-11-15 (PR #405 in-game off/on, Dalexlol), NOT RUN on Windows: cancelled bowling start waits released (2448) / ghost bowlers dropped (2449) / route-fail exits (2450) / join restarts applied to other bowlers (2451) / errors (2452) |
 | 2453-2454 | `GenieBanish.cs` (`fixes-2453`, docs/559 §4), `geniebanish` | built 2026-11-14, default on since 2026-11-15 (PR #405 in-game off/on, Dalexlol), NOT RUN on Windows: Genie Banish casts run through the fixed copy (2453) / errors (2454) |
 | 2455-2457 | `SpaceSimPartner.cs` (`fixes-2455`, docs/559 §5), `spacesimpartner` | built 2026-11-14, default on since 2026-11-15 (PR #405 in-game off/on, Dalexlol), NOT RUN on Windows: stranded ride partners released (2455) / partners left waiting, counted with the switch off too (2456) / errors (2457) |
@@ -368,6 +367,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 2536-2537 | reserved (claude, `fixes-2536`) | spoonreset: spoon pair released after partner reset / errors |
 | 2538-2539 | reserved (claude, `fixes-2538`) | homeworkhelp: helper stopped with no jig or child not waiting / errors |
 | 2540 | reserved (claude, `fixes-2540`) | fieldtripadult: carpool home with no selected Sim / homeless selected Sim handled |
+| 1046 | reserved (import-405b-1115, `fixes-1046`) | moveinpartner: story move-ins left to EA because a household / selected / unknown-scope Sim is involved (docs/563 §3) |
+| **1047+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
