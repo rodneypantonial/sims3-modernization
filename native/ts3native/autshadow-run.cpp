@@ -890,6 +890,7 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     // docs/206 §7: Satb=1 probe (S0 store counts in one job length of the next tick, no concurrency), 2 act (the worker runs
     // concurrently with the next tick and reads the cut through the log); needs Mode >= 1 and the worker (default 0)
     const int satb = ini ? GetPrivateProfileIntW(L"AutShadow", L"Satb", 0, ini) : 0;
+    g_satbTripwire = ini && GetPrivateProfileIntW(L"AutShadow", L"SatbTripwire", 0, ini) == 1;  // docs/206 §15 rows 4 / 9 (off)
     if (satb > 0 && slotStub && g_asMode >= 1) {
         g_satbRtSwapped = SatbInstallRt();
         const int m = SatbInstall(satb);

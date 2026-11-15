@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.256-jitbundle2"  // jitbundle2-1114 (bugfix/jit-bundle-ab2-1114): master + [MonoFast] CallPath=2 verify coexists with [MonoJit] (JIT_OP chained behind the verify catch, mintcall.cpp McVChain)
+#define TS3NATIVE_VERSION "0.36.256-laneL9-1115"  // lane-L9-1115 (feature/lane-L9-1115): master + [MonoThread] F1 behind [Verify], [EqualsFast] SmallEnums, [AutShadow] SatbTripwire, [AnimPhase], UserDiag leftovers, Apex FastMemory/counters, [StallWatch]
 #endif
 
 typedef unsigned char u8;
@@ -2914,7 +2914,8 @@ struct Ts3nCounters {
     volatile LONG eqRejGeneric;            // +0x5FBC, not eligible: byval_arg type not VALUETYPE (generic instance, ...)
     volatile LONG eqRejKind;               // +0x5FC0, not eligible: a field of another kind (R4/R8, I1-U2, bool, char, string, ref, struct, I/U)
     volatile LONG eqRejMany;               // +0x5FC4, not eligible: more than 8 instance fields
-    volatile LONG eqSpare[2];              // +0x5FC8
+    volatile LONG eqSmall;                 // +0x5FC8, of eqPlans: 1- or 2-byte enum plans ([EqualsFast] SmallEnums=1, docs/258 §5)
+    volatile LONG eqSpare[1];              // +0x5FCC
     // v187 (0.36.244, docs/data/races-handoff.md R2c, autraces.cpp): [AutShadow] Races bit 2, the worker drain at world load / travel / quit
     volatile LONG r2cOn;                   // +0x5FD0, 1 = Races bit 2 in force
     volatile LONG r2cDrainMs;              // +0x5FD4, [AutShadow] DrainMs read back (the bounded wait)
@@ -3017,6 +3018,27 @@ struct Ts3nCounters {
     LONG kdUncutCeilUs;                    // +0x62F8, KdUncutCeilMs in us, 0 = no ceiling; native_set kduncutceilus writes it raw (no 5 s clamp: test repros)
     LONG kdUncutHit;                       // +0x62FC, jobs cut at that ceiling ("uncut ceiling hit" lines)
     LONG kdUncutMaxUs;                     // +0x6300, the longest job that hit it (us)
+    LONG resv6304[20];                     // +0x6304-0x6353, held for v199 / v200 (other lanes' reservations, docs/registry.md)
+    // v201 (lane L9 2026-11-15, docs/22 §6, unseenanim.cpp): [AnimPhase] G10 timers inside rig pose 0x940430; per phase n, us, max us
+    LONG anReady;                          // +0x6354, 1 = the four call sites patched
+    LONG anAdvN, anAdvUs, anAdvMaxUs;      // +0x6358, TrackManager Advance 0x583D00 (call 0x940569)
+    LONG anNotN, anNotUs, anNotMaxUs;      // +0x6364, routing notify 0x947590 (call 0x94059E)
+    LONG anEvalN, anEvalUs, anEvalMaxUs;   // +0x6370, pose Evaluate 0x5833C0 (call 0x940742): n / anAdvN = share reaching step 6
+    LONG anPubN, anPubUs, anPubMaxUs;      // +0x637C, transform publish 0x959670 (call 0x94118B)
+    LONG anSpare[3];                       // +0x6388
+    // v202 (lane L9 2026-11-15): [Compat] Apex stand-down state (apex.cpp, docs/148 §7) and [StallWatch] (stallwatch.cpp, docs/67 §25)
+    LONG apFound;                          // +0x6394, bits: 1 ApexRadiance.asi, 2 zzApexRadiance.asi, 4 instance mutex (0 = not loaded)
+    LONG apOn;                             // +0x6398, AXF_* bits of the Apex switches that are on (toml or defaults)
+    LONG apStood;                          // +0x639C, our modules and [Verify] probes that stood down for Apex
+    LONG apStandDown;                      // +0x63A0, [Compat] ApexStandDown (1 = stand down)
+    LONG apLate;                           // +0x63A4, 1 = Apex found by the late thread (zzApexRadiance.asi)
+    LONG apSpare[3];                       // +0x63A8
+    LONG ssReady;                          // +0x63B4, 1 = the iteration stamp and the watchdog thread run
+    LONG ssStalls;                         // +0x63B8, stalls logged (no Simulate iteration for StallS with Simulate on the sim stack)
+    LONG ssLines;                          // +0x63BC, stack lines written
+    LONG ssMaxMs;                          // +0x63C0, longest stall seen at a logged check (ms)
+    LONG ssOpenMs;                         // +0x63C4, age of the open Simulate iteration at the last check (ms), docs/67 §25 (d)
+    LONG ssSpare[3];                       // +0x63C8
 };
 extern "C" __declspec(dllexport) Ts3nCounters ts3native_counters = {912,0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -5668,12 +5690,12 @@ static_assert(offsetof(Ts3nCounters, aoReady) == 0x56D0 && offsetof(Ts3nCounters
 static_assert(offsetof(Ts3nCounters, rmReady) == 0x5830 && offsetof(Ts3nCounters, rmK) == 0x5840 && offsetof(Ts3nCounters, rmTailN) == 0x5890 &&
               offsetof(Ts3nCounters, rmZoneN) == 0x58C0 && offsetof(Ts3nCounters, rmDeltaN) == 0x5900 &&
               offsetof(Ts3nCounters, rmSlFallback) == 0x5928 && offsetof(Ts3nCounters, rmSpare) == 0x5944 &&
-              sizeof(Ts3nCounters) == 6337 * 4, "v151 layout (docs/registry.md)");
+              sizeof(Ts3nCounters) == 6389 * 4, "v151 layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, utbRowCalc) == 0x5950 && offsetof(Ts3nCounters, utbForced) == 0x5960, "v152 layout (docs/registry.md)");
-static_assert(offsetof(Ts3nCounters, rmSlIns) == 0x5964 && offsetof(Ts3nCounters, rmSlCandFull) == 0x5980 && sizeof(Ts3nCounters) == 6337 * 4,
+static_assert(offsetof(Ts3nCounters, rmSlIns) == 0x5964 && offsetof(Ts3nCounters, rmSlCandFull) == 0x5980 && sizeof(Ts3nCounters) == 6389 * 4,
               "v153 layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, gwMode) == 0x5AE8 && offsetof(Ts3nCounters, gwXmlMaxKB) == 0x5B0C && offsetof(Ts3nCounters, gcCapKB) == 0x5B10 &&
-                  offsetof(Ts3nCounters, gcExpandStreakMax) == 0x5B20 && offsetof(Ts3nCounters, gcSwitchSec) == 0x5B2C && sizeof(Ts3nCounters) == 6337 * 4,
+                  offsetof(Ts3nCounters, gcExpandStreakMax) == 0x5B20 && offsetof(Ts3nCounters, gcSwitchSec) == 0x5B2C && sizeof(Ts3nCounters) == 6389 * 4,
               "v161 + v162 + v163 layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, fsReady) == 0x5B30 && offsetof(Ts3nCounters, fsMode) == 0x5B34 && offsetof(Ts3nCounters, fsNearDiff) == 0x5B74,
               "v901 [FootstepRO] layout");
@@ -5764,6 +5786,7 @@ static bool CostStubsWanted(bool routeBudget, int asyncMode) {
 #include "slotguard.cpp"   // docs/539 §18: [SlotGuard] float-5 SlotComponent slot arrays, CRASH-TRIAGE (needs uafcheck.cpp, castrim.cpp)
 #include "float5free.cpp"  // docs/539 §19: [Float5Free] float-5 pointers at EA Free / deque dtor 0x727E10, CRASH-TRIAGE (needs uafcheck.cpp, slotguard.cpp)
 #include "f5watch.cpp"     // docs/539 §21: [Float5Sticky] / [Float5Watch] float-5 writer catch, CRASH-TRIAGE (needs uafcheck, slotguard, float5free, watchpt, crashev)
+#include "stallwatch.cpp"  // docs/67 §25: [StallWatch] sim stall sampler (needs crashreport.cpp, castrim.cpp, simloop.cpp, userdiag.cpp)
 #include "c2diag.cpp"      // docs/259 §9: [Crash2Diag] route destination list lifetime detector, CRASH-TRIAGE (after autshadow.cpp: g_arGate; values.cpp: PvSwClass)
 #include "monosig.cpp"     // docs/539 §20: [MonoSigGuard] EA bug, delegate signature param_count before params[0] at 0xD70F90 (release ini on)
 #include "bindertd.cpp"    // docs/537 §20.3 E1: [Binder] TypeHandleDirect, GetTypeFromHandle's EA body reads the handle (no n2m call)
@@ -5965,6 +5988,8 @@ static void Run(HMODULE self) {
         keepLog = ApplyUnseenGhost(ini) || keepLog;  // docs/202 §3.9.5: last, a layer below every 0x833560 owner
         keepLog = ApplyUnseenCost(ini) || keepLog;   // docs/227: before the unseen hooks fire (no call sites of its own)
         keepLog = ApplyUnseenAnim(ini) || keepLog;   // docs/144 §3.4: the animation pass and pose call sites (no other owner)
+        keepLog = ApplyAnimPhase(ini) || keepLog;    // docs/22 §6 G10: timers at four call sites inside 0x940430 (off)
+        keepLog = ApplyStallWatch(ini) || keepLog;   // docs/67 §25: sim stall sampler (off; simloop.cpp iteration hook)
         keepLog = ApplyUnseenRootMotion(ini) || keepLog;   // docs/228: needs [UnseenAnim]'s pass hook (applied just above)
         keepLog = ApplyUnseenTable(ini) || keepLog;  // docs/227 §6: no call sites; a sim-pump callback and the UnObjClass hook
         keepLog = ApplyRouteJobPhases(ini) || keepLog;  // docs/150 §7: after every owner of a phase site (observe only)
