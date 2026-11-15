@@ -268,6 +268,7 @@ namespace Ts3Agent
             if (c.Length > 1003) { r["spawncap_pet_checks"] = c[999]; r["spawncap_pet_under"] = c[1000]; r["spawncap_flower_checks"] = c[1001]; r["spawncap_flower_under"] = c[1002]; r["spawncap_mismatch"] = c[1003]; } // SpawnCap.cs, docs/147 §5 D1
             if (c.Length > 1011) { r["routelen_seen_n"] = c[1004]; r["routelen_seen_m"] = c[1005]; r["routelen_seen_40m"] = c[1006]; r["routelen_unseen_n"] = c[1007]; r["routelen_unseen_m"] = c[1008]; r["routelen_unseen_40m"] = c[1009]; r["routelen_unseen_endseen"] = c[1010]; r["routelen_errors"] = c[1011]; } // RouteLen.cs, docs/246 §6 counters 1/4
             if (c.Length > 1039) { r["vaclistenerpad_padded"] = c[1038]; r["vaclistenerpad_left"] = c[1039]; } // EaVacation.cs, docs/210 §6
+            if (c.Length > 1045) { r["unseentp_refused_hidden"] = c[1040]; r["unseentp_refused_lot"] = c[1041]; r["unseentp_refused_closed"] = c[1042]; r["unseentp_refused_raised"] = c[1043]; r["unseentp_clean_moved"] = c[1044]; r["unseentp_clean_left"] = c[1045]; } // UnseenTeleportGoal.cs, docs/267 F1
             bool rlOn;
             if (sw.TryGetValue("routelen", out rlOn) && rlOn) // docs/246 §6 counter 3: cumulative pushes per definition, per --ab slice snapshot
             {
