@@ -1105,6 +1105,37 @@ A writable view shared with another process that is neither ours nor the bridge'
 - Build `ts3native.asi.rewind-park2-1115` (builds.json). The native selftest checks the stub table and return values.
   Both rewind queues are repinned to it. NOT run on the game yet.
 
+## 23. Rerun 6: the audio engine's shared buffer (2026-11-16)
+
+- Rerun 6 on `rewind-park2-1115`: the wininet work item is gone. The snapshot passes and all 4 plans return code 0.
+  The only refusal left in `bp-rewind-strict` (apart from the bridge channels under `--no-coop`) is the same one
+  `bp-rewind-bridge-apply` hit in rerun 4: an unnamed writable view of +3000. Its holders were the target and one
+  process the tool cannot open; no module data word points at it.
+- Who holds it:
+  - The system handle table (`SystemExtendedHandleInformation`) would give the holder's pid without opening it. On
+    this Windows build, without SeDebugPrivilege, it hides object addresses, so it cannot match the section. The tool
+    still tries it and names the process when the table shows addresses.
+  - Fallback: the tool scans the target's private memory for words equal to the view's base. Before each hit it looks
+    for the nearest vtable, a word that points into an image module whose first entry points into the same module.
+    The note then says "kept by objects of <module>".
+  - Toy proof: `rewind-toy.exe audio` (one `waveOutOpen`) makes exactly the same view: +3000, unnamed, one holder the
+    tool cannot open, pointed to from no module. Its note now reads "kept by objects of audioses.dll" [verified on the
+    toy]. That is the WASAPI audio client's render buffer, which the audio engine (audiodg.exe) reads. For the game the
+    same is [inferred] from the identical signature (3 sound threads, `--allow-audio` passed). The next run's note
+    shows the module.
+- Why it is not game state: the buffer holds samples and stream positions, written by the sound stack (audioses.dll,
+  driven by the game's audio threads through dsound/XAudio-style APIs) and read by audiodg. The pointer to it sits in
+  audioses.dll's own objects, not in TS3W.exe or ts3native data. The sim does not call the sound stack's buffer
+  functions; it only queues sounds, which the audio threads mix. [inferred: from who keeps the pointer]
+- Rule (only under `--allow-audio`): a foreign view whose other holder is audiodg.exe, or a process the tool cannot
+  open while a sound module's object (`dsound`, `audioses`, `xaudio`, `openal`, `wdmaud`, `mmdevapi`) keeps the view,
+  is an audio view (`viewsAudio`). At a rewind it is left as the engine left it and does not stop the rewind
+  (`viewsAudioMoved`). At worst there is a click. Without `--allow-audio` the same change still refuses with exit 2
+  before any change. Other foreign views are unchanged (§20).
+- Toy proof (`refusals`): the audio toy's view is classed as audio. A byte changed in it after the snapshot rewinds
+  with code 0 and `viewsAudioMoved` 1 under `--allow-audio`, and is refused without it. Full rewind selftest PASS.
+  ts3native is unchanged.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
