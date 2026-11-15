@@ -68748,7 +68748,7 @@
     "bug": "Conversation.mMembers keeps a Sim reset or destroyed mid-talk; EA's RemoveSim cannot take it out and throws later when the last live member leaves (issue #166 core build 40, docs/517 §4)",
     "fix": "ts3fixes DeadRefs.cs: deadrefsweep phase 15, switch deadrefconvo (default off; conversations with a household or selected member are skipped)",
     "save": "Baseline-BP",
-    "note": "Hard state built by the agent check (DeadRefConversationCheck seed): a conversation of two townies (no household member) reached from the first one; the second one's Sim object is destroyed (put back at the end of each arm). Off arm: the gone member stays. On arm: the sweep pass removes it, one live member left.",
+    "note": "Hard state built by the agent check (DeadRefConversationCheck seed): a conversation of two townies with no relationship to each other (no household member; a related pair is cleaned by EA itself on Destroy, SocialComponent.Dispose -> Relationship.RemoveReferencesToSim) reached from the first one; the second one's Sim object is destroyed (put back at the end of each arm). Off arm: the gone member stays. On arm: the sweep pass removes it, one live member left.",
     "expect": "off: expect left sees gone 1 with the switches off. on: expect cleaned sees gone 0, members 1; deadrefconvo_members >= 1, deadrefconvo_household unchanged.",
     "steps": [
       {
