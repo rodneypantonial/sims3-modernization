@@ -14,6 +14,7 @@ Read first: AGENTS.md, the ts3-agent-merge skill (`.claude/skills/ts3-agent-merg
 - After every keep-both conflict resolution, compile: brace and bracket loss in merged C++ is the usual damage. The committed tree must build, not only your working copy (`git status` clean before you build the set).
 
 ## Build set
+- Missing build tool or SDK: install it (project venv or portable copy first, system install only if needed) and say what and where; never stop at a design because a tool is missing.
 - Build asi, ini, ts3fixes, ts3agent from the merged master into `game-copy/*.<set-name>`, register them in builds.json, `node tools/builds.ts check` each.
 - `node tools/selftest-all.ts` 0 FAIL and the native selftest (known flakes: vanilla.ts during a game job, selftest.cpp timing asserts, offload3-closure / autonomy-tier2 timeouts under load: rerun once, say so).
 
