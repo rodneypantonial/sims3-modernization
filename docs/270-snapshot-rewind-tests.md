@@ -1246,6 +1246,19 @@ A writable view shared with another process that is neither ours nor the bridge'
 - Rerun 9 (chain-rewind-rerun9-1115.sh) checks it in game: bridge-apply with 2 rewinds, and bridge32.log and bridge64.log
   for each step.
 
+## 28. The bridge's event names are <base>_<guid> (2026-11-16)
+
+- The bridge builds its names with `gUniqueIdentifier.toString(base)` (util_guid.h): `RewindDone_<guid>`, 36 characters of
+  GUID after the underscore. §27 matched names that end with `RewindDone`, `RewindApplied` or `RewindResume`, so the real
+  events never matched and rerun 9 (old bridge pair) still resets them (found by the bridge agent).
+- Fix: `bridgeHandshakeName` takes the last path part and matches `RewindDone_`, `RewindApplied_` or `RewindResume_` plus a
+  GUID (hex and dashes in place). Toy test: 3 real-form names match; 7 near misses (no GUID, other base, trailing character,
+  bad dash, leading character, the old toy name, empty) do not. The toy's event is now `RewindDone_<pid as Data1>-0000-...`.
+- New bridge pair (feature/bridge-rewind 3eea11c): the server no longer waits on a kernel event. It holds on a word in
+  the channel view, and the view restore clears that word. Only `RewindDone_<guid>` is left; the tool keeps it.
+- Rerun 10 (chain-rewind-rerun10-1115.sh) runs the new pair and this tool. Read bridge64.log for "client is back ... after
+  N ms" after each Op 2.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
