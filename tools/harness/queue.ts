@@ -272,7 +272,9 @@ const log = (m: string) => console.log(`${stamp()} queue: ${m}`);
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
 // the "tested" source version: the release define only. ts3native.cpp's first define is the TS3N_RFTEST one ("0.36.189-rftest1",
 // never a release), which made every "tested" job STALE and refused; pr-preflight.ts reads the same digits-only form
-const SRC_VERSION_RE = /#define TS3NATIVE_VERSION "(\d+\.\d+\.\d+)"/;
+// the release define, suffix kept (the build tag 0.36.261-lanes1 left SRC_VERSION undefined on 2026-11-15, which turned the
+// "tested" version check and the pin checks off); the TS3N_RFTEST define stays out
+const SRC_VERSION_RE = /#define TS3NATIVE_VERSION "(\d+\.\d+\.\d+(?!\d|-rftest)[^"]*)"/;
 // machine column / jsonl field only off the main machine: main-machine results stay byte-identical (docs/TESTING.md)
 function machineCols(tag: string) { return tag ? { head: ' machine |', sep: '---|', cell: (m: string) => ` ${m} |` } : { head: '', sep: '', cell: (_m: string) => '' }; }
 function machineField(tag: string): { machineTag?: string } { return tag ? { machineTag: tag } : {}; }
@@ -1083,6 +1085,17 @@ export function pinWarnings(jobs: Job[], src: string | undefined, asiVer: (path:
   }
   return out;
 }
+// old asi under the repo ini (2026-11-15 lane-l3: v0.2.4 0.36.105 ran master's AutShadow Mode=3, refused every async plan and
+// crashed in AsStrKey): a pinned asi older than the source (x.y.z, suffix ignored) needs iniBase = its own ini; a refusal, pinReason or not
+const verNum = (v: string) => /^(\d+)\.(\d+)\.(\d+)/.exec(v)?.slice(1, 4).map(Number);
+export function iniPinRefusals(jobs: Job[], src: string | undefined, asiVer: (path: string) => string | undefined): string[] {
+  const s = src ? verNum(src) : undefined;
+  return jobs.flatMap(j => {
+    if (!s || j.asi === 'tested' || j.iniBase || j.ourMods === false) return [];
+    const v = asiVer(j.asi), x = v ? verNum(v) : undefined, d = x ? x.findIndex((n, i) => n !== s[i]) : -1;
+    return x && d >= 0 && x[d] < s[d] ? [`pin ${j.id}: asi ${j.asi} is ts3native ${v} but Bin/ts3native.ini would be the repo ini (source ${src}): set "iniBase" to that build's ini (game-copy/ts3native.ini.<build>, or the release zip's ts3native.ini)`] : [];
+  });
+}
 // logForbid: { "<regex>": max lines }; failed rules as text
 export function logForbidFails(text: string, forb: Record<string, number>): string[] {
   return Object.entries(forb).flatMap(([re, max]) => { const n = text.split(/\r?\n/).filter(l => new RegExp(re).test(l)).length; return n <= max ? [] : [`log /${re}/ ${n} lines (want <= ${max})`]; });
@@ -1234,6 +1247,7 @@ if (values['self-check']) {
     const src = '#ifdef TS3N_RFTEST\n#define TS3NATIVE_VERSION "0.36.189-rftest1"  // never a release\n#else\n#define TS3NATIVE_VERSION "0.36.239"  // release\n#endif\n';
     assert.equal(SRC_VERSION_RE.exec(src)?.[1], '0.36.239');
     assert.equal(SRC_VERSION_RE.exec('#define TS3NATIVE_VERSION "0.36.189-rftest1"'), null);
+    assert.equal(SRC_VERSION_RE.exec(src.replace('0.36.239"', '0.36.261-lanes1"'))?.[1], '0.36.261-lanes1');
   }
   { // end-of-queue publish hook
     assert.equal(publishPlan({ PERSONAL_GITHUB_TOKEN: 't' }, false, false).run, true);
@@ -1556,6 +1570,14 @@ if (values['self-check']) {
     '0.36.148', p => (p.endsWith('.now') ? '0.36.148' : '0.36.105'), () => true);
   assert.equal(pw.length, 2); assert.match(pw[0], /^WARN pin old: .*0\.36\.105, source is 0\.36\.148/); assert.match(pw[1], /^WARN pin pkg: fixesPackage/);
   assert.throws(() => parseQueue([{ ...pj('e'), pinReason: ' ' }]), /pinReason/);
+  { // old asi + repo ini refused (the 2026-11-15 lane-l3 pair); same base version with a suffix, iniBase, tested, newer: not
+    const vers: Record<string, string> = { 'game-copy/asi-v024/ts3native.asi': '0.36.105', 'game-copy/ts3native.asi.master-lanes-1115': '0.36.261-lanes1', 'game-copy/n': '0.37.0' };
+    const jobs = parseQueue([{ ...pj('old'), asi: 'game-copy/asi-v024/ts3native.asi', pinReason: 'v0.2.4 arm' }, { ...pj('ib'), asi: 'game-copy/asi-v024/ts3native.asi', iniBase: 'game-copy/asi-v024/ts3native.ini' },
+      { ...pj('lanes'), asi: 'game-copy/ts3native.asi.master-lanes-1115' }, pj('t'), { ...pj('new'), asi: 'game-copy/n' }]);
+    const ir = iniPinRefusals(jobs, '0.36.261-lanes1', p => vers[p]);
+    assert.equal(ir.length, 1); assert.match(ir[0], /^pin old: asi game-copy\/asi-v024\/ts3native\.asi is ts3native 0\.36\.105 .*iniBase/);
+    assert.deepEqual(iniPinRefusals(jobs, undefined, p => vers[p]), []);
+  }
   { const used = new Set(['q-d-j', 'q-d-j-r2']); assert.equal(freeTag('q-d-j', t => used.has(t)), 'q-d-j-r3'); assert.equal(freeTag('q-d-k', t => used.has(t)), 'q-d-k'); }
   // a longer sibling's files (its reruns too) do not take the shorter tag; a stranger with the same start does not either
   { const sib = ['q-d-j', 'q-d-j-x'];
@@ -2105,7 +2127,7 @@ const asiPath = (j: Job) => (j.asi === 'tested' ? TESTED_ASI : resolve(ROOT, j.a
 const SRC_VERSION = SRC_VERSION_RE.exec(readFileSync(join(ROOT, 'native', 'ts3native', 'ts3native.cpp'), 'utf8'))?.[1];
 const staleAsi = (j: Job) => {
   if (j.asi !== 'tested' || !existsSync(TESTED_ASI)) return '';
-  const v = /ts3native (\d+\.\d+\.\d+) %04d/.exec(readFileSync(TESTED_ASI).toString('latin1'))?.[1];
+  const v = /ts3native (\d+\.\d+\.\d+\S*) %04d/.exec(readFileSync(TESTED_ASI).toString('latin1'))?.[1];
   return v === SRC_VERSION ? '' : `tested build is ts3native ${v ?? '?'}, source is ${SRC_VERSION}: rebuild with native/ts3native/build.cmd`;
 };
 const saveOf = (j: Job) => j.save ?? (j.run.menuMemory ? 'menu' : REPROS.find(r => r.id === j.run.repro)?.save);
@@ -2190,6 +2212,8 @@ let fixesSrcAt = 0; // last commit time of the ts3fixes source (ms), for the sta
 try { fixesSrcAt = 1000 * Number(execFileSync('git', ['-C', ROOT, 'log', '-1', '--format=%ct', '--', 'mods/ts3fixes', 'tools/setup/build-fixes.ts']).toString().trim()); } catch { /* not a repo */ }
 const pairs = [...pairWarnings(all), ...pinWarnings(all, SRC_VERSION, p => (existsSync(resolve(ROOT, p)) ? asiVersion(readFileSync(resolve(ROOT, p))) : undefined),
   p => existsSync(resolve(ROOT, p)) && statSync(resolve(ROOT, p)).mtimeMs < fixesSrcAt)];
+const iniRefuse = VANILLA ? [] : iniPinRefusals(all, SRC_VERSION, p => (existsSync(resolve(ROOT, p)) ? asiVersion(readFileSync(resolve(ROOT, p))) : undefined));
+if (iniRefuse.length && !values['dry-run']) { console.error(iniRefuse.map(r => `refusing to start: ${r}`).join('\n')); process.exit(2); }
 
 // measurement smoke (header): planned here so --dry-run shows it, run below before the queue touches the machine
 const smoke = values['no-smoke'] || timingMinutes(jobs) <= SMOKE_OVER_MIN ? null : smokeJob(queueJson, jobs);
@@ -2208,6 +2232,7 @@ if (values['dry-run']) {
   if (VANILLA) console.log(`  vanilla mode (docs/236): ${existsSync(join(vanillaSpec().stash, 'manifest.json')) ? 'stash already installed: read back only, left in place' : `vanilla.ts install at the start (agent ${vanillaSpec().agent ?? '** TS3_AGENT_PACKAGE unset: a real run refuses **'}), restore at the end`}; N/A per row: ${VANILLA_NA.join(', ')}`);
   console.log(`  ${smokeLine}`);
   if (stale) console.log(`** a real run would refuse to start: ${stale}`);
+  for (const r of iniRefuse) console.log(`** a real run would refuse to start: ${r}`);
   if (existsSync(ourModsMf())) console.log(`** ts3native + ts3fixes are in the stash of an unfinished run (${ourModsSpec().stash}): a real run restores them first`);
   for (const w of pairs) console.log(`** ${w}`);
   let dryKey = '', dryWin = 0, dryPrev = '';
