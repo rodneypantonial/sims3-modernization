@@ -79,7 +79,7 @@ static LONG EqBuild(const u8* klass, EqPlan* p) {
     p->klass = klass;
     if (klass[0xA6] != 0x11) return -1;  // byval_arg (+0xA0) .type: MONO_TYPE_VALUETYPE (enums too); 0x15 = GENERICINST
     LONG n = 0;
-    bool small = false;
+    bool hasSmall = false;
     void* iter = NULL;
     for (const u8* f; (f = g_eqGetFields(klass, &iter)) != NULL;) {  // MonoClassField: +0 type, +8 offset, +0xC name
         const u8* type = *(const u8* const*)f;
@@ -89,7 +89,7 @@ static LONG EqBuild(const u8* klass, EqPlan* p) {
         const u8 t = type[6];
         u8 size = t == 0x08 || t == 0x09 ? 4 : t == 0x0A || t == 0x0B ? 8 : 0;  // I4 U4 : I8 U8
         if (!size && g_eqSmallEnums && t >= 0x04 && t <= 0x07 && !strcmp(*(const char* const*)(f + 0xC), "value__"))
-            size = t <= 0x05 ? 1 : 2, small = true;  // I1 U1 : I2 U2 enum backing field
+            size = t <= 0x05 ? 1 : 2, hasSmall = true;  // I1 U1 : I2 U2 enum backing field
         if (!size) return -2;
         const DWORD off = *(const DWORD*)(f + 8);
         if (n == EQ_MAXF || off > 0xFFF0) return -3;
@@ -97,7 +97,7 @@ static LONG EqBuild(const u8* klass, EqPlan* p) {
         p->size[n] = size;
         n++;
     }
-    return small && n != 1 ? -2 : n;  // a small field only as an enum's sole value__
+    return hasSmall && n != 1 ? -2 : n;  // a small field only as an enum's sole value__
 }
 
 static void EqLearn(const u8* klass) {

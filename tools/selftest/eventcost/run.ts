@@ -11,6 +11,11 @@ const CSC = 'C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe';
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'eventcost-test.exe');
-execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
-  join(import.meta.dirname, 'EventCostTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'EventCostCore.cs')], { stdio: 'inherit' });
-execFileSync(exe, [], { stdio: 'inherit' });
+try {
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
+    join(import.meta.dirname, 'EventCostTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'EventCostCore.cs')], { stdio: 'inherit' });
+  execFileSync(exe, [], { stdio: 'inherit' });
+} catch (e) {
+  console.error(`eventcost self-check failed: ${(e as Error).message}`);
+  process.exit(1);
+}
