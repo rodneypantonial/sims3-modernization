@@ -90,7 +90,7 @@ struct Opt {
 struct Result {
   const char* op = "";
   int code = 0;  // 0 ok, 2 refused (nothing changed), 3 dirty (target ended)
-  std::vector<std::string> why;
+  std::vector<std::string> why, notes;  // notes: things left as they are, said once (not refusals)
   std::vector<std::pair<std::string, double>> ms, stats;
   void refuse(const std::string& s) { if (code < 2) code = 2; if (why.size() < 40) why.push_back(s); }
   double stat(const char* k) const { for (auto& s : stats) if (s.first == k) return s.second; return 0; }
@@ -100,6 +100,12 @@ struct Result {
     for (size_t i = 0; i < why.size(); ++i) {
       std::string e;
       for (char c : why[i]) { if (c == '"' || c == '\\') e += '\\'; e += c; }
+      printf("%s\"%s\"", i ? "," : "", e.c_str());
+    }
+    printf("],\"notes\":[");
+    for (size_t i = 0; i < notes.size(); ++i) {
+      std::string e;
+      for (char c : notes[i]) { if (c == '"' || c == '\\') e += '\\'; e += c; }
       printf("%s\"%s\"", i ? "," : "", e.c_str());
     }
     printf("],\"ms\":{");
@@ -182,6 +188,7 @@ struct Snap {
   HANDLE file = INVALID_HANDLE_VALUE, map = nullptr; unsigned char* store = nullptr; size_t bytes = 0; uint64_t hash = 0;
   LONGLONG vAtFreeze = 0; uint32_t tick = 0; DWORD gdi = 0, user = 0;
   std::map<ULONG_PTR, ULONG_PTR> ww;  // allocations with write watch: base -> end
+  std::map<ULONG_PTR, std::pair<ULONG_PTR, std::string>> foreign;  // views shared with another process: base -> end, description
 };
 struct Sess {
   HANDLE p = nullptr; DWORD pid = 0; Opt o; Snap s; ULONG64 coop = 0; std::string name;
@@ -190,6 +197,7 @@ struct Sess {
   std::map<ULONG, std::wstring> kinds;           // object type index -> name
   std::vector<Th> frozen;
   std::map<DWORD, HANDLE> hold;                  // caught threads kept suspended until the next freeze takes them over
+  RewindWorkerPark* tn = nullptr;                // ts3native [Rewind] Park block, mapped here (docs/270 §19)
 };
 
 static std::vector<Reg> regions(HANDLE p) {
@@ -224,6 +232,13 @@ static bool sameMap(const std::vector<Reg>& a, const std::vector<Reg>& b, std::s
 }
 // Whether the snapshot keeps the content of a region: everything committed, except the kernel's shared page and views
 // mapped without write permission (not this process's to change).
+// The view shared with another process that holds this address, or null.
+static const std::pair<ULONG_PTR, std::string>* foreignAt(const Snap& s, ULONG_PTR a) {
+  auto it = s.foreign.upper_bound(a);
+  if (it == s.foreign.begin()) return nullptr;
+  --it;
+  return a < it->second.first ? &it->second : nullptr;
+}
 static bool copies(const Reg& r) { return r.state == MEM_COMMIT && r.base != 0x7FFE0000 && (r.type != MEM_MAPPED || writable(r.aprot)); }
 
 static bool readMem(HANDLE p, ULONG_PTR base, size_t size, DWORD prot, unsigned char* dst) {
@@ -432,6 +447,28 @@ static std::vector<HEnt> handleList(HANDLE p) {
   for (ULONG_PTR i = 0; i < n; ++i) out.push_back({e[i].value, e[i].access, e[i].type, e[i].attrs});
   return out;
 }
+// Which other processes hold a handle to this section, by image name and count (for a note or refusal: the owner).
+static std::string sectionOwners(HANDLE pin) {
+  std::map<std::string, int> n;
+  HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  PROCESSENTRY32W pe{sizeof pe};
+  for (BOOL more = snap != INVALID_HANDLE_VALUE && Process32FirstW(snap, &pe); more; more = Process32NextW(snap, &pe)) {
+    if (pe.th32ProcessID == GetCurrentProcessId()) continue;
+    HANDLE p = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_DUP_HANDLE, FALSE, pe.th32ProcessID);
+    if (!p) continue;
+    for (auto& e : handleList(p)) {
+      HANDLE t = nullptr;
+      if (!DuplicateHandle(p, (HANDLE)e.value, GetCurrentProcess(), &t, 0, FALSE, DUPLICATE_SAME_ACCESS)) continue;
+      if (CompareObjectHandles_ && CompareObjectHandles_(t, pin)) { std::string x; for (wchar_t c : std::wstring(pe.szExeFile)) x += (char)c; n[x]++; }
+      CloseHandle(t);
+    }
+    CloseHandle(p);
+  }
+  if (snap != INVALID_HANDLE_VALUE) CloseHandle(snap);
+  std::string out;
+  for (auto& [k, c] : n) out += fmt("%s%s x%d", out.empty() ? "" : ", ", k.c_str(), c);
+  return out.empty() ? "no other process found" : out;
+}
 static bool closeIn(HANDLE p, ULONG_PTR value) { return DuplicateHandle(p, (HANDLE)value, nullptr, nullptr, 0, FALSE, DUPLICATE_CLOSE_SOURCE) != 0; }
 static bool sameObject(HANDLE p, ULONG_PTR value, HANDLE pin) {
   HANDLE t = nullptr;
@@ -603,12 +640,19 @@ static void matchViews(Sess& S, Snap& s, Result& r) {
     NtQueryObject_(h.pin, 0, &obi, sizeof obi, nullptr);
     ULONG ours = 0;
     for (auto& o : s.handles) ours += o.pin && o.kind == L"Section" && CompareObjectHandles_ && CompareObjectHandles_(o.pin, h.pin) ? (o.strong ? 3 : 2) : 0;
-    bool coop = name.find(L"rewind-coop-") != std::wstring::npos;
+    bool coop = name.find(L"rewind-coop-") != std::wstring::npos || name.find(L"rewind-ts3n-") != std::wstring::npos;
     // the bridge names its channels <name>Channel_<guid> (util_ipcchannel.h, util_sharedmemory.cpp); its server follows our ops
-    if (S.bridge && name.find(L"Channel_") != std::wstring::npos) { r.add("viewsBridge", 1); coop = true; }
+    if (S.bridge && (name.find(L"Channel_") != std::wstring::npos || name.find(L"\\QueryResults_") != std::wstring::npos)) { r.add("viewsBridge", 1); coop = true; }
     if (!coop && (!name.empty() || obi.handles > ours)) {
       r.add("viewsShared", 1);
-      if (!S.o.allowShared) r.refuse(fmt("writable view %p (+%zx) looks shared with another process (section %ls, %lu handles, %lu ours)", (void*)v.base, (size_t)v.size, name.empty() ? L"unnamed" : name.c_str(), obi.handles, ours));
+      if (S.o.allowShared) continue;
+      // not ours and not the bridge's: a rewind leaves it as it is and refuses if its bytes changed since the snapshot
+      // (docs/270 §20); the note names the processes that also hold it
+      std::string d = fmt("%p (+%zx, section %ls, %lu handles, %lu ours; also open in %s)", (void*)v.base, (size_t)v.size,
+                          name.empty() ? L"unnamed" : name.c_str(), obi.handles, ours, sectionOwners(h.pin).c_str());
+      s.foreign[v.base] = {v.base + v.size, d};
+      r.add("viewsForeign", 1);
+      r.notes.push_back("writable view shared with another process, left alone at a rewind: " + d);
     }
   }
 }
@@ -634,8 +678,31 @@ static ULONG64 coopFind(DWORD pid) {
   return a;
 }
 #define COOP(f) (S.coop + offsetof(RewindCoop, f))
+// ts3native [Rewind] Park (docs/270 §19): the route worker back in its idle wait before the bridge parks the sim thread, whose
+// managed calls a running job needs. Absent block = nothing to do.
+static bool parkWorker(Sess& S, Result& r) {
+  if (!S.tn) {
+    HANDLE m = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, fmt("Local\\rewind-ts3n-%lu", S.pid).c_str());
+    if (!m) return true;
+    S.tn = (RewindWorkerPark*)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(RewindWorkerPark));
+    CloseHandle(m);
+    if (S.tn && (S.tn->magic != REWIND_TS3N_MAGIC || S.tn->version != 1)) { UnmapViewOfFile(S.tn); S.tn = nullptr; }
+    if (!S.tn) return true;
+  }
+  S.tn->request = 1;
+  int stable = 0;  // idle in 5 reads 2 ms apart: not a worker passing through between two jobs
+  for (LONGLONG end = qpc() + S.o.quiesceMs * qpf() / 1000; stable < 5 && qpc() < end; Sleep(2)) stable = S.tn->idle ? stable + 1 : 0;
+  if (stable < 5) {
+    S.tn->request = 0;
+    r.refuse(fmt("the ts3native route worker did not come back to its idle wait within %lu ms ([Rewind] Park)", S.o.quiesceMs));
+    return false;
+  }
+  r.add("workerParked", 1);
+  return true;
+}
 static bool park(Sess& S, Result& r) {
   if (!S.o.coop) return true;
+  if (!parkWorker(S, r)) return false;
   if (!S.coop) S.coop = coopFind(S.pid);
   if (!S.coop) { r.refuse("no cooperation block: the target cannot confirm it is quiet (ts3native [Rewind] off?)"); return false; }
   if (rd<int32_t>(S.p, COOP(audioOn)) && !S.o.allowAudio) { r.refuse("the target reports an open sound device"); return false; }
@@ -643,10 +710,14 @@ static bool park(Sess& S, Result& r) {
   for (LONGLONG end = qpc() + S.o.quiesceMs * qpf() / 1000; qpc() < end; Sleep(1))
     if (rd<int32_t>(S.p, COOP(parked)) == 1) { S.bridge = rd<int32_t>(S.p, COOP(bridge)) == 1; return true; }
   wr<int32_t>(S.p, COOP(request), 0);
+  if (S.tn) S.tn->request = 0;
   r.refuse(fmt("the target did not park within %lu ms", S.o.quiesceMs));
   return false;
 }
-static void unpark(Sess& S) { if (S.o.coop && S.coop) wr<int32_t>(S.p, COOP(request), 0); }
+static void unpark(Sess& S) {
+  if (S.o.coop && S.coop) wr<int32_t>(S.p, COOP(request), 0);
+  if (S.tn) S.tn->request = 0;
+}
 // Sends one op (1 snapshot, 2 rewind, 3 plan) to the bridge server through the parked bridge client and waits for the
 // acknowledgement. False = refused or no answer (reason in r); the caller decides whether that is harmless.
 static bool bridgeOp(Sess& S, Result& r, uint32_t op) {
@@ -1192,7 +1263,7 @@ static bool restoreMemory(Sess& S, Result& r, std::string& err) {
       if (!VirtualAllocEx(S.p, (void*)g.base, g.size, MEM_COMMIT, g.type == MEM_PRIVATE ? rw : normProt(g.prot) & 0xFF)) { err = fmt("commit %p (+%zx): error %lu", (void*)g.base, (size_t)g.size, GetLastError()); return false; }
       r.add("recommitted", 1); uniform = false;
     }
-    if (!g.copied) {
+    if (!g.copied || foreignAt(s, g.base)) {  // a view shared with another process is left as it is (docs/270 §20)
       DWORD old;
       if ((!uniform || p0 != g.prot) && g.base != 0x7FFE0000 && !VirtualProtectEx(S.p, (void*)g.base, g.size, g.prot, &old)) { err = fmt("protect %p: error %lu", (void*)g.base, GetLastError()); return false; }
       continue;
@@ -1236,6 +1307,7 @@ static bool verify(Sess& S, Result& r, const Plan& pl, std::string& err) {
   uint64_t h = 1;
   for (auto& g : s.regs) {
     if (!g.copied) continue;
+    if (foreignAt(s, g.base)) { h = hash64(s.store + g.off, g.size, h); continue; }  // left alone: the other process may write it
     buf.resize(g.size);
     if (!readMem(S.p, g.base, g.size, g.prot, buf.data())) { err = fmt("verify: cannot read %p", (void*)g.base); return false; }
     if (memcmp(buf.data(), s.store + g.off, g.size)) { err = fmt("verify: memory at %p (+%zx) differs from the snapshot", (void*)g.base, (size_t)g.size); return false; }
@@ -1314,6 +1386,22 @@ static bool catchWaits(Sess& S, const std::vector<DWORD>& tids, DWORD budget, Re
   return false;
 }
 
+// Views shared with another process are not put back (docs/270 §20): the rewind goes on only while their bytes still equal
+// the snapshot's, so the rewound target finds them as it left them. Checked before any change; plan-only has no copy.
+static void foreignCheck(Sess& S, Result& r) {
+  const Snap& s = S.s;
+  std::vector<unsigned char> buf;
+  for (auto& g : s.regs) {
+    const auto* f = foreignAt(s, g.base);
+    if (!f || !g.copied) continue;
+    if (!s.store) { r.add("viewsForeignUnchecked", 1); continue; }
+    buf.resize(g.size);
+    if (!readMem(S.p, g.base, g.size, g.prot, buf.data()) || memcmp(buf.data(), s.store + g.off, g.size))
+      r.refuse("a writable view shared with another process changed since the snapshot and is not put back: " + f->second);
+    else r.add("viewsForeignSame", 1);
+  }
+}
+
 static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   Result r; r.op = planOnly ? "plan" : "rewind";
   Snap& s = S.s;
@@ -1357,6 +1445,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   lap("freeze");
   nowRegs = regions(S.p);
   planRest(S, r, pl, nowRegs);
+  if (pass == 0) foreignCheck(S, r);
   if (!planOnly && S.o.wwRedirty && !r.code) wwProbe(S, r);
   lap("plan");
   if (pass == 1) {

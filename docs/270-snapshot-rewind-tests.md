@@ -940,6 +940,88 @@ deeper, and the next pulse lets it back to the shallow wait. It returns to `kern
   is a Steam thread, the shared-view guard still applies (§18.2). If it never comes back within 2 s, it is refused as
   before, and `catchPolls` shows that the catch tried.
 
+## 19. Our route worker parks for the rewind (2026-11-15, branch `bugfix/rewind-catch-1115`)
+
+### 19.1 Finding (rerun 3, tool c6d488bc) [verified: job log, map]
+
+The deep-wait thread is ours. The log says `start ts3native.asi+d4d40, returns to kernelbase.dll+160f3f`. The rewind jobs
+pin `ts3native.asi.master-merge-1115` (0.36.261-lanes1). In that build's map (`native/ts3native/out`, sha256 b75b706a,
+the same as builds.json), rva 0xd4d40 is `WorkerMain`, the route worker (`ts3native.cpp`, `StartWorker`).
+- **Shallow wait** (the snapshot's): `WorkerMain`'s idle `WaitForMultipleObjects(g_jobReady, g_asyncReady)`.
+- **Deeper waits** (0xB3C and 0x15B8 bytes): `Proxy`'s `WaitForMultipleObjects(g_invDone, g_jobReady)`. A route job's
+  managed call waits there for the sim thread, which serves it only at script IC points (READY polls). The two depths are
+  the same wait reached from a job directly and from a nested plan [inferred from the code; the call depth matches].
+
+While a job waits for the sim thread, the worker cannot come back. That is why the catch (§18) did not get it: 19152
+polls in 2000 ms, `threadsCaught` 0. A plan right after it passed on the first freeze, once the job had ended.
+
+### 19.2 Fix (built): `[Rewind] Park` (ts3native, default 0)
+
+- With `Park=1`, ts3native creates `Local\rewind-ts3n-<pid>` (`RewindWorkerPark` in `rewind-toy.h`: request, idle, held).
+- While `request` is 1, `AsyncStartBody` starts no job and returns 0, so the plan runs inline, as with async off
+  (`held` counts these). Running and queued jobs finish as usual. `WorkerMain` sets `idle` around its wait.
+- The tool parks the worker before the bridge client parks the sim thread: the sim thread must still serve a running job's
+  calls. The tool waits for `idle` in 5 reads 2 ms apart (`--quiesce-ms`), else it refuses (exit 2). It unparks with the
+  cooperation block. Stat `workerParked`.
+- Behaviour with `Park=0`: nothing is created, no check runs. With `Park=1` and no tool: one flag write per worker wake.
+  While parked, plans run inline as with `[RouteAsync]` off, which is a supported mode [inferred: same result, more sim-thread time].
+- Toy proof (case `workerpark`): the no-gap busy worker of §18, which the catch cannot take, is parked and rewound
+  exactly (`workerParked` 1, hash equal); after the unpark it works again. Native selftest: a START while parked starts no
+  job.
+- Build `ts3native.asi.rewind-park-1115` (builds.json) = master-merge-1115 + #408 (DiscDefer slot reset, already on
+  master) + `[Rewind]` Park / Offline.
+
+## 20. Writable views shared with other processes (2026-11-15)
+
+### 20.1 Finding (rerun 3, `bp-rewind-bridge-plan`) [verified: job log]
+
+The bridge's `Channel_` views passed (viewsBridge 4). Four views were still refused as shared:
+- `QueryResults_<guid>`: the bridge's. The bridge agent's verdict is that it is quiet at the park and the client view
+  restore covers it, so it is now classified with the bridge views.
+- `UrlZonesSM_<user>` (+1000, 42 handles): urlmon's zone map, shared by every process that uses urlmon or wininet.
+- An unnamed section (+1000, 12 handles) and an unnamed section (+3000, 4 handles): the owners are not known yet. The tool
+  now names them (§20.3). For the 4-handle one, "3 ours" is the target's handle plus the tool's 2, so 1 handle is held
+  somewhere else, perhaps in the target itself [inferred].
+
+### 20.2 Who loads wininet and urlmon [verified, static, Steam 1.67 Bin]
+
+- `Game\Bin\wininet.dll` (sha256 d5a059aa467a) is the **Ultimate ASI Loader** (`UltimateASILoader` and its build path in
+  the binary). It loads the ASI plugins and forwards to the system wininet.
+- `TS3W.exe` imports WININET statically: InternetOpenA, InternetConnectA, HttpOpenRequestA/SendRequestA/ExA,
+  InternetReadFile/WriteFile, cookies, InternetGetConnectedState and more. This is EA online code (store, news, Exchange,
+  login, patch check; docs/16). `TSLHost.dll` (launcher host) has the same imports. No ASI imports them.
+- So the system wininet is always loaded. The zone map comes from urlmon/iertutil when wininet handles URLs or cookies
+  [inferred: Windows behaviour, not traced].
+
+Fix: `[Rewind] Offline` (ts3native, default 0; rewind test queues only). It rewrites TS3W.exe's wininet import slots so
+that InternetOpenA fails, InternetGetConnectedState says offline and the two cookie calls fail. The game takes its own
+no-connection path. TSLHost.dll is patched only if it is already loaded (a `shortcut:` note in the code). Player installs
+keep `Offline=0`. Script-side offline behaviour (dialogs, gated interactions; docs/16 item 5) only matters in test runs.
+Not proven in game yet: the next run must show no `UrlZonesSM` view.
+
+Test isolation, the other half: `tools/harness/net-block.ts` turns an outbound firewall block for TS3W.exe on and off for a
+chain. This session is not elevated (Medium integrity), so a firewall rule cannot be changed from here. Rodney runs
+`node tools/harness/net-block.ts setup` once and pastes its 3 lines into an elevated PowerShell. They create a disabled
+rule and two scheduled tasks that run elevated and only enable or disable it. Chains then call `net-block.ts on` and set
+`trap 'node tools/harness/net-block.ts off' EXIT`. The rule matches the Steam install's TS3W.exe, so it also blocks
+Rodney's own play while it is on.
+
+### 20.3 Rule for the rest (built): left alone, checked unchanged
+
+A writable view shared with another process that is neither ours nor the bridge's is no longer refused at the snapshot.
+- The snapshot names it in `notes`, with the processes that also hold the section (handle scan of same-user processes,
+  `also open in <exe> xN`). Stat `viewsForeign`.
+- A rewind does not write it back. Before any change, it compares the view's bytes with the snapshot's and refuses
+  (exit 2) if they changed, naming the view. Verify skips its bytes.
+- Safe for read-mostly caches such as UrlZonesSM: the rewound target finds the view as it was at the snapshot, and nothing
+  of another process is written. The old `--allow-shared-views` (restore it with the rest) is unchanged.
+- Cost: the owner scan takes about 0.5 s per shared view at the snapshot.
+- Toy proof (case `refusals`, extshare): the view the host also maps is left alone, and the rewind is exact
+  (`viewsForeignSame`). After the host writes into the view, the rewind is refused before any change, naming the view;
+  the host's byte stays. The audio case is now a snapshot with foreign views (the audio service).
+- Exit-3 risk: none new; the check runs before the change, at the first plan pass only. Under the bridge, a later write
+  by another process lands like one made after the rewind.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
