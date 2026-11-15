@@ -275,11 +275,25 @@ static u8* MtEmitStub(u8* p, DWORD site, void** trampSlot) {
     return p;
 }
 
+// "Shared stub, one owner" (as F1, docs/120 §9.4): [Verify]'s count-only stubs gcFree 0xE4BEB0 and arenaGrow 0xD71900
+// (Threads group) own two P3 sites; they install at load, P3 at the first tick, so P3's prologue check saw their jmp and
+// wrote nothing (lane-L9-1115 bp-l9-f1verify). verify.cpp registers each hooked probe's trampoline slot here; P3 takes
+// that trampoline (original prologue, jmp +len) as its own and points the slot at its stub: Verify counts, then P3 locks.
+static struct { DWORD at; void* volatile* slot; } g_mtVfOwned[8];
+static int g_mtVfOwnedN;
+static void MtVfRegister(DWORD at, void* volatile* slot) {
+    if (g_mtVfOwnedN < 8) g_mtVfOwned[g_mtVfOwnedN].at = at, g_mtVfOwned[g_mtVfOwnedN++].slot = slot;
+}
+static void* volatile* MtVfOwner(DWORD at) {
+    for (int j = 0; j < g_mtVfOwnedN; j++) if (g_mtVfOwned[j].at == at && *g_mtVfOwned[j].slot) return g_mtVfOwned[j].slot;
+    return NULL;
+}
+
 // Checks every site first (all or nothing), then builds trampolines and stubs before writing any jmp, so a site is
-// never live without its trampoline. Returns the number of detours written.
+// never live without its trampoline. Returns the number of detours written (chained ones included).
 static int MtInstallLockSites(const MtSite* sites, int n) {
     for (int i = 0; i < n; i++)
-        if (!Matches((void*)(uintptr_t)sites[i].addr, sites[i].bytes, sites[i].len)) {
+        if (!MtVfOwner(sites[i].addr) && !Matches((void*)(uintptr_t)sites[i].addr, sites[i].bytes, sites[i].len)) {
             Log("SKIP mono thread P3: prologue at 0x%08X differs, nothing written", sites[i].addr);
             return 0;
         }
@@ -288,6 +302,11 @@ static int MtInstallLockSites(const MtSite* sites, int n) {
     for (int i = 0; i < n; i++) {
         u8* tramp = mem + i * 112;  // 32 trampoline + 80 stub
         u8* t = (u8*)(uintptr_t)sites[i].addr;
+        if (void* volatile* vf = MtVfOwner(sites[i].addr)) {  // Verify's trampoline runs the original prologue
+            g_mtTramp[i] = *vf;
+            MtEmitStub(tramp + 32, sites[i].addr, &g_mtTramp[i]);
+            continue;
+        }
 #ifdef TS3A_TABLE
         memcpy(tramp, t, sites[i].len);  // the live bytes (= the checked ones; on EA their globals differ from the Steam literal)
 #else
@@ -302,6 +321,12 @@ static int MtInstallLockSites(const MtSite* sites, int n) {
     int done = 0;
     for (int i = 0; i < n; i++) {
         u8* t = (u8*)(uintptr_t)sites[i].addr;
+        if (void* volatile* vf = MtVfOwner(sites[i].addr)) {
+            InterlockedExchangePointer(vf, (void*)(mem + i * 112 + 32));
+            Log("OK   mono thread P3: 0x%08X chained behind [Verify]'s stub", sites[i].addr);
+            done++;
+            continue;
+        }
         u8 jmp[16];
         memset(jmp, 0x90, sizeof(jmp));
         jmp[0] = 0xE9;
