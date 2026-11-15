@@ -223,9 +223,10 @@ static void TestMonoThreadM5() {
                   offsetof(Ts3nMtProbe, seq) == 0x64 && offsetof(Ts3nMtProbe, arenaRelNonEmpty) == 0x6C && offsetof(Ts3nMtProbe, lockStale) == 0x84 &&
                   offsetof(Ts3nMtProbe, lockOomReleased) == 0x88 && offsetof(Ts3nMtProbe, lazyOff) == 0x94 && offsetof(Ts3nMtProbe, simLockWaits) == 0x98 &&
                   offsetof(Ts3nMtProbe, lazyEarlyOff) == 0xA4 && offsetof(Ts3nMtProbe, quitReady) == 0xA8 &&
-                  offsetof(Ts3nMtProbe, quitRestored) == 0xB8 && sizeof(Ts3nMtProbe) == 0xBC,
-                  "ts3native_mtprobe v7 layout (docs/registry.md)");
-    assert(m.version == 7 && m.locking == 0);
+                  offsetof(Ts3nMtProbe, quitRestored) == 0xB8 && offsetof(Ts3nMtProbe, workerAllocs) == 0xBC &&
+                  offsetof(Ts3nMtProbe, workerAllocMaxJob) == 0xC4 && sizeof(Ts3nMtProbe) == 0xC8,
+                  "ts3native_mtprobe v8 layout (docs/registry.md)");
+    assert(m.version == 8 && m.locking == 0);
     MtLockInit();
     const DWORD me = GetCurrentThreadId();
 
@@ -244,6 +245,7 @@ static void TestMonoThreadM5() {
     assert(MtInstallLockSites(two, 2) == 0 && code[0] == 0x90);  // one prologue differs: nothing written
     assert(MtInstallLockSites(sites, 7) == 7 && code[0] == 0xE9 && code[16] == 0xE9 && code[32] == 0xE9);
     g_mtHAlloc = (MtAllocFn)(uintptr_t)sites[0].addr;
+    g_mtAllocAt[0] = sites[0].addr;  // v8: the fake alloc counts as an allocation entry
     g_mtHFree = (MtFreeFn)(uintptr_t)sites[1].addr;
     g_mtHGrow = (MtGrowFn)(uintptr_t)sites[2].addr;
     g_mtHJump = (MtJumpFn)(uintptr_t)sites[3].addr;
@@ -448,6 +450,7 @@ static void TestMonoThreadM5() {
     MtWaitFor(&m.seq, 1);
     assert(m.result == 0x41 && m.workerJobs == 1 && g_mtDup == 0 && g_mtNull == 0 && MtListLen() == 64);
     assert(m.lockedWorker >= 40000 && g_mtDepth == 0);
+    assert(m.workerAllocs == 20000 && m.workerAllocMaxJob == 20000 && m.workerAllocsTyped == 0);  // v8: the job's 20000 allocs, the sim's not counted
     MtWaitFor(&g_mtBusy, 0);
     assert(MtSubmit((void*)0x40, (void*)1, params));  // the invoke reports a managed exception
     MtWaitFor(&m.seq, 2);

@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.261-lanes1"  // master-lanes-1115 (master 2026-11-15): master-dalexlol-1115 + [MemDiag] Access / AllocSitesOwners (docs/190 phases 2-3) + lanes L1-L11 (L7 crash logging, L8 AutShadow rows, L9 native misc), all new switches off
+#define TS3NATIVE_VERSION "0.36.262-monogc1"  // mono-gc-1115 (master aae8e1d6): PR #334 verifier fixes ported (GC_gc_no abandon, EA native-body refusal, _TRUNCATE) + mtprobe v8 worker allocation counts (docs/30 §18); no new switch
 #endif
 
 typedef unsigned char u8;
