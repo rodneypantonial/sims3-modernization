@@ -50,7 +50,7 @@ template <class T> static T rd(HANDLE p, ULONG64 a) { T v{}; ReadProcessMemory(p
 template <class T> static bool wr(HANDLE p, ULONG64 a, T v) { return WriteProcessMemory(p, (void*)a, &v, sizeof v, nullptr) != 0; }
 static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((unsigned char)c); return s; }
 static std::string fmt(const char* f, ...) {
-  char b[512]; va_list a; va_start(a, f); vsnprintf(b, sizeof b, f, a); va_end(a);
+  char b[1024]; va_list a; va_start(a, f); vsnprintf(b, sizeof b, f, a); va_end(a);
   return b;
 }
 static uint64_t hash64(const unsigned char* d, size_t n, uint64_t h) {  // word-wise multiply-xorshift, for reports
@@ -149,12 +149,13 @@ static void startWatchdog(DWORD targetPid) {
 // ---------------------------------------------------------------- target state
 struct Reg { ULONG_PTR base, size, abase; DWORD state, prot, aprot, type; size_t off; bool copied; };
 struct TS {  // one thread
-  DWORD tid = 0, prevSuspend = 0, start = 0, stub = 0;
+  DWORD tid = 0, prevSuspend = 0, start = 0, stub = 0, nr = 0;
   int prio = 0;
   WOW64_CONTEXT ctx{};
-  bool kernel = false, transit = false, avx = false;
+  bool kernel = false, transit = false, avx = false, parked = false;
   std::string name;       // syscall the thread is inside, when known
-  DWORD sig[12]{};        // eip, esp, ebp, ebx, esi, edi, 6 stack words: the same wait call or not
+  DWORD sig[17]{};        // eip, esp, ebp, ebx, esi, edi, 11 stack words (in a system call: return address + 10 arguments)
+  std::vector<std::pair<DWORD, std::string>> xs;  // running 32-bit code: the extended vector state in use (XSTATE feature id, bytes)
   ULONG64 teb = 0, slots[6]{};  // 64-bit TEB and its first WOW64 TLS slots: 0 = 64-bit stack pointer, 2 = in 32-bit code, 5 = user callback chain
 };
 struct HRec {  // one handle of the target
@@ -331,6 +332,19 @@ static bool restartable(const std::string& n) {
   return false;
 }
 
+// A system call that waits for another process and keeps no state of its own (docs/270 §14): a named-pipe server in
+// ConnectNamedPipe (FSCTL_PIPE_LISTEN) or a client in WaitNamedPipe (FSCTL_PIPE_WAIT) on a synchronous handle. It cannot
+// be restarted from outside (a listen issued again would not be the same call), so a rewind leaves it alone: allowed only
+// when the thread still sits in the same call with the same context and the same handle.
+static bool parkedWait(const TS& t) {
+  return t.kernel && t.name == "NtFsControlFile" && (t.sig[12] == 0x110008 || t.sig[12] == 0x110018);
+}
+static bool sameParked(const TS& o, const TS& n) {
+  const WOW64_CONTEXT &a = o.ctx, &b = n.ctx;
+  return n.kernel && n.name == o.name && n.nr == o.nr && !memcmp(o.sig, n.sig, sizeof o.sig) && a.Eax == b.Eax && a.Ecx == b.Ecx &&
+         a.Edx == b.Edx && a.EFlags == b.EFlags && a.SegCs == b.SegCs && a.SegSs == b.SegSs && a.SegFs == b.SegFs;
+}
+
 static bool classify(Sess& S, const Th& t, TS& o) {
   o.tid = t.tid; o.prevSuspend = t.prev; o.prio = GetThreadPriority(t.h);
   o.ctx.ContextFlags = WOW64_CONTEXT_ALL;
@@ -345,7 +359,12 @@ static bool classify(Sess& S, const Th& t, TS& o) {
   if (!GetThreadContext(t.h, c)) return false;
   DWORD64 used = 0;
   if (feat) GetXStateFeaturesMask(c, &used);
-  o.avx = (used & feat) != 0;  // upper vector halves in use: a WOW64 context cannot carry them
+  o.avx = (used & feat) != 0;  // upper vector halves in use: a WOW64 context cannot carry them, the native XSTATE does
+  if (o.avx && c->SegCs == 0x23)
+    for (DWORD id = 2; id < 8; ++id) {
+      DWORD n = 0; void* at = (used >> id & 1) ? LocateXStateFeature(c, id, &n) : nullptr;
+      if (at && n) o.xs.push_back({id, std::string((char*)at, n)});
+    }
   if (c->SegCs != 0x23) {      // in 64-bit code: inside a system call (just behind a syscall instruction) or passing through
     unsigned short ins = rd<unsigned short>(S.p, c->Rip - 2);
     o.kernel = ins == 0x050F; o.transit = !o.kernel;
@@ -354,13 +373,13 @@ static bool classify(Sess& S, const Th& t, TS& o) {
     unsigned char st[12]{};
     ReadProcessMemory(S.p, (void*)(ULONG_PTR)(o.ctx.Eip - 12), st, 12, nullptr);
     if (st[0] == 0xB8 && st[5] == 0xBA && st[10] == 0xFF && st[11] == 0xD2) {
-      o.stub = o.ctx.Eip - 12;
+      o.stub = o.ctx.Eip - 12; memcpy(&o.nr, st + 1, 4);
       auto it = S.stubs.find(o.stub);
       o.name = it == S.stubs.end() ? fmt("syscall@%08lx", o.stub) : it->second;
     } else o.name = fmt("eip@%08lx", o.ctx.Eip);
   }
-  DWORD sig[12] = {o.ctx.Eip, o.ctx.Esp, o.ctx.Ebp, o.ctx.Ebx, o.ctx.Esi, o.ctx.Edi};
-  ReadProcessMemory(S.p, (void*)(ULONG_PTR)o.ctx.Esp, sig + 6, 24, nullptr);
+  DWORD sig[17] = {o.ctx.Eip, o.ctx.Esp, o.ctx.Ebp, o.ctx.Ebx, o.ctx.Esi, o.ctx.Edi};
+  ReadProcessMemory(S.p, (void*)(ULONG_PTR)o.ctx.Esp, sig + 6, 44, nullptr);
   memcpy(o.sig, sig, sizeof sig);
   struct { LONG status; PVOID teb; ULONG_PTR pid, tid, affinity; LONG prio, basePrio; } tbi{};
   NtQueryInformationThread_(t.h, 0, &tbi, sizeof tbi, nullptr);
@@ -369,6 +388,7 @@ static bool classify(Sess& S, const Th& t, TS& o) {
   ULONG64 start = 0;
   NtQueryInformationThread_(t.h, 9, &start, sizeof start, nullptr);
   o.start = (DWORD)start;
+  o.parked = parkedWait(o);
   return true;
 }
 static std::string describe(const TS& t) { return t.transit ? "between 32-bit and 64-bit code" : t.kernel ? "in " + t.name : "running"; }
@@ -398,18 +418,27 @@ static bool sameObject(HANDLE p, ULONG_PTR value, HANDLE pin) {
 }
 // File type and position through a helper thread with a deadline: a query on a synchronous handle that another (now
 // suspended) thread is reading from would wait forever.
-struct FileJob { HANDLE go, done, h; int op; LONGLONG pos; bool ok; };
+struct FileJob { HANDLE go, done, h; int op; LONGLONG pos; bool ok; wchar_t name[260]; };
 static DWORD WINAPI fileWorker(void* a) {
   FileJob* j = (FileJob*)a;
   for (;;) {
     WaitForSingleObject(j->go, INFINITE);
+    if (j->op == 2) {  // object name (a pipe: \Device\NamedPipe\<name>)
+      unsigned char b[1200]{}; UNICODE_STRING* u = (UNICODE_STRING*)b;
+      j->ok = NtQueryObject_(j->h, 1, b, sizeof b, nullptr) >= 0;
+      size_t n = j->ok && u->Buffer ? std::min<size_t>(u->Length / 2, 259) : 0;
+      if (n) memcpy(j->name, u->Buffer, n * 2);
+      j->name[n] = 0;
+      SetEvent(j->done);
+      continue;
+    }
     LARGE_INTEGER to, at{}; to.QuadPart = j->op ? j->pos : 0;
     j->ok = (j->op || GetFileType(j->h) == FILE_TYPE_DISK) && SetFilePointerEx(j->h, to, &at, j->op ? FILE_BEGIN : FILE_CURRENT);
     j->pos = at.QuadPart;
     SetEvent(j->done);
   }
 }
-static bool fileOp(HANDLE h, int op, LONGLONG& pos) {
+static bool fileOp(HANDLE h, int op, LONGLONG& pos, std::wstring* name = nullptr) {
   static FileJob* j; static HANDLE thread;
   if (!j) { j = new FileJob{CreateEventA(nullptr, FALSE, FALSE, nullptr), CreateEventA(nullptr, FALSE, FALSE, nullptr)}; thread = CreateThread(nullptr, 0, fileWorker, j, 0, nullptr); }
   j->h = h; j->op = op; j->pos = pos; j->ok = false;
@@ -420,6 +449,7 @@ static bool fileOp(HANDLE h, int op, LONGLONG& pos) {
     return false;
   }
   pos = j->pos;
+  if (name) *name = j->name;
   return j->ok;
 }
 static void syncState(HRec& h) {
@@ -609,30 +639,100 @@ static bool bridgeOp(Sess& S, Result& r, uint32_t op) {
 }
 
 // ---------------------------------------------------------------- snapshot
-// Freezes at a moment where every thread is in a state a rewind can put back: running 32-bit code, or inside a system
-// call that only waits. Tries again a few times; false = refused (reasons in r), threads resumed.
+// For a refusal: where the thread started, the system call with its number and arguments, the handle's name when the call
+// works on a file, and the first return-address-like stack words inside modules (who made the call).
+static std::string detail(Sess& S, const TS& t, const std::vector<View>& views) {
+  auto at = [&](DWORD a) {
+    const View* v = viewAt(views, a);
+    return v && v->type == MEM_IMAGE ? fmt("%s+%lx", baseName(v->file).c_str(), (unsigned long)(a - v->base)) : fmt("%08lx", a);
+  };
+  std::string d = "start " + at(t.start);
+  if (t.kernel) {
+    d += fmt(", syscall %lx, args", t.nr);
+    for (int i = 7; i < 17; ++i) d += fmt(" %lx", t.sig[i]);
+    if (t.name == "NtFsControlFile") d += fmt(", fsctl %lx", t.sig[12]);
+    static const char* fileCalls[] = {"NtFsControlFile", "NtDeviceIoControlFile", "NtReadFile", "NtWriteFile", "NtFlushBuffersFile", "NtQueryDirectoryFile"};
+    HANDLE dup = nullptr;
+    for (auto* k : fileCalls)
+      if (t.name == k && DuplicateHandle(S.p, (HANDLE)(ULONG_PTR)t.sig[7], GetCurrentProcess(), &dup, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
+        std::wstring name; LONGLONG pos = 0;
+        d += fileOp(dup, 2, pos, &name) ? fmt(", handle %lx = %ls", t.sig[7], name.c_str()) : fmt(", handle %lx (name query timed out)", t.sig[7]);
+        CloseHandle(dup);
+      }
+  }
+  DWORD w[64]{};
+  ReadProcessMemory(S.p, (void*)(ULONG_PTR)t.ctx.Esp, w, sizeof w, nullptr);
+  int k = 0;
+  d += ", stack";
+  for (DWORD x : w) { const View* v = viewAt(views, x); if (v && v->type == MEM_IMAGE && k < 6) { d += " " + at(x); ++k; } }
+  return d;
+}
+
+// Extended vector state (AVX, AVX-512) of a thread in 32-bit code: a WOW64 context carries only the lower 128 bits, the
+// native context with CONTEXT_XSTATE has the rest. Put back after the WOW64 context; a feature the snapshot did not have
+// in use goes back to zero. set = false compares the thread's state with the snapshot's.
+static DWORD64 xfeat() { return GetEnabledXStateFeatures() & (XSTATE_MASK_AVX | XSTATE_MASK_AVX512); }
+static bool xstate(HANDLE h, const TS& o, bool set) {
+  DWORD64 feat = xfeat();
+  if (!feat) return true;
+  DWORD len = 0;
+  InitializeContext(nullptr, CONTEXT_XSTATE, nullptr, &len);
+  std::vector<unsigned char> buf(len);
+  PCONTEXT c = nullptr;
+  if (!InitializeContext(buf.data(), CONTEXT_XSTATE, &c, &len) || !SetXStateFeaturesMask(c, feat)) return false;
+  auto want = [&](DWORD id, DWORD n) {
+    std::string b(n, '\0');
+    for (auto& [i, x] : o.xs) if (i == id && x.size() == n) b = x;
+    return b;
+  };
+  if (set) {
+    for (DWORD id = 2; id < 8; ++id) { DWORD n = 0; void* p = (feat >> id & 1) ? LocateXStateFeature(c, id, &n) : nullptr; if (p) memcpy(p, want(id, n).data(), n); }
+    return SetThreadContext(h, c) != 0;
+  }
+  if (!GetThreadContext(h, c)) return false;
+  DWORD64 used = 0;
+  GetXStateFeaturesMask(c, &used);
+  for (DWORD id = 2; id < 8; ++id) {
+    DWORD n = 0; void* p = (feat >> id & 1) ? LocateXStateFeature(c, id, &n) : nullptr;
+    if (!p) continue;
+    std::string now = (used >> id & 1) ? std::string((char*)p, n) : std::string(n, '\0');
+    if (now != want(id, n)) return false;
+  }
+  return true;
+}
+
+// Freezes at a moment where every thread is in a state a rewind can put back: running 32-bit code, inside a system call
+// that only waits, or parked in a wait for another process (parkedWait). Tries again a few times; false = refused (reasons
+// in r, with how often each thread was caught there), threads resumed.
 static bool freezeClean(Sess& S, Result& r, std::vector<TS>& out) {
-  std::vector<std::string> bad;
+  std::map<DWORD, int> badTries;
   for (int attempt = 0; attempt <= S.o.retries; ++attempt) {
-    bad.clear(); out.clear();
+    std::vector<std::pair<size_t, std::string>> bad;
+    std::vector<std::string> noCtx;
+    out.clear();
     if (!freeze(S)) { thaw(S); r.refuse("cannot suspend the target"); return false; }
     for (auto& t : S.frozen) {
       TS ts;
-      if (!classify(S, t, ts)) { bad.push_back(fmt("thread %lu: no context (error %lu)", t.tid, GetLastError())); continue; }
+      if (!classify(S, t, ts)) { noCtx.push_back(fmt("thread %lu: no context (error %lu)", t.tid, GetLastError())); continue; }
       out.push_back(ts);
     }
     if (S.stubs.empty()) loadStubs(S, viewsOf(S.p, regions(S.p)));
-    for (auto& ts : out) {
+    for (size_t i = 0; i < out.size(); ++i) {
+      TS& ts = out[i];
       if (ts.kernel && ts.name.rfind("syscall@", 0) == 0) { auto it = S.stubs.find(ts.stub); if (it != S.stubs.end()) ts.name = it->second; }
-      if (ts.transit) bad.push_back(fmt("thread %lu is between 32-bit and 64-bit code", ts.tid));
-      else if (ts.kernel && !restartable(ts.name)) bad.push_back(fmt("thread %lu is inside %s", ts.tid, ts.name.c_str()));
-      else if (!ts.kernel && ts.avx) bad.push_back(fmt("thread %lu has live upper vector registers", ts.tid));
+      ts.parked = parkedWait(ts);
+      std::string why = ts.transit ? "is between 32-bit and 64-bit code" : ts.kernel && !restartable(ts.name) && !ts.parked ? "is inside " + ts.name : "";
+      if (!why.empty()) { bad.push_back({i, why}); ++badTries[ts.tid]; }
     }
-    if (bad.empty()) { r.add("freezeAttempts", attempt + 1); return true; }
+    if (bad.empty() && noCtx.empty()) { r.add("freezeAttempts", attempt + 1); return true; }
+    if (attempt == S.o.retries) {  // last try: say who and what while the threads are still held
+      auto views = viewsOf(S.p, regions(S.p));
+      for (auto& [i, why] : bad) r.refuse(fmt("thread %lu %s (%s; caught there in %d of %d tries)", out[i].tid, why.c_str(), detail(S, out[i], views).c_str(), badTries[out[i].tid], attempt + 1));
+      for (auto& w : noCtx) r.refuse(w);
+    }
     thaw(S);
-    Sleep(5 + attempt);
+    if (attempt < S.o.retries) Sleep(5 + attempt);
   }
-  for (auto& b : bad) r.refuse(b);
   return false;
 }
 static bool hasAny(const std::string& s, const std::vector<std::string>& subs) { for (auto& k : subs) if (s.find(k) != std::string::npos) return true; return false; }
@@ -642,6 +742,13 @@ static Result snapshot(Sess& S) {
   Lap lap{r};
   freeSnap(S.s);
   Snap& s = S.s;
+  // module guards first, before the target is parked or frozen: a thread check would refuse too, for a less useful reason
+  for (auto& v : viewsOf(S.p, regions(S.p))) {
+    if (v.type != MEM_IMAGE) continue;
+    if (hasAny(baseName(v.file), S.o.forbid)) r.refuse("module " + baseName(v.file) + " is loaded (detach the probe first)");
+    if (!S.o.allowGpu && hasAny(baseName(v.file), S.o.gpu)) r.refuse("module " + baseName(v.file) + " is loaded: the GPU device sits in this process and is not rewound (run under the RTX Remix bridge)");
+  }
+  if (r.code && !S.o.planOnly) return r;
   if (!park(S, r)) return r;
   if (S.bridge && !bridgeOp(S, r, 1)) { unpark(S); return r; }
   lap("park");
@@ -650,10 +757,6 @@ static Result snapshot(Sess& S) {
   lap("freeze");
   s.regs = regions(S.p);
   s.views = viewsOf(S.p, s.regs);
-  for (auto& v : s.views)
-    if (v.type == MEM_IMAGE && hasAny(baseName(v.file), S.o.forbid)) r.refuse("module " + baseName(v.file) + " is loaded (detach the probe first)");
-  for (auto& v : s.views)
-    if (v.type == MEM_IMAGE && !S.o.allowGpu && hasAny(baseName(v.file), S.o.gpu)) r.refuse("module " + baseName(v.file) + " is loaded: the GPU device sits in this process and is not rewound (run under the RTX Remix bridge)");
   for (auto& t : s.threads) {
     const View* v = viewAt(s.views, t.start);
     if (v && hasAny(baseName(v->file), S.o.audio)) { r.add("audioThreads", 1); if (!S.o.allowAudio) r.refuse(fmt("thread %lu belongs to the sound module %s", t.tid, baseName(v->file).c_str())); }
@@ -690,7 +793,7 @@ static Result snapshot(Sess& S) {
     if (S.o.timeFix) wr<int64_t>(S.p, COOP(skewQpc), qpc() - s.vAtFreeze);  // no time passed for the target while it stood still
   }
   r.add("threads", (double)s.threads.size()); r.add("regions", (double)s.regs.size()); r.add("mb", (double)(s.bytes >> 20));
-  for (auto& t : s.threads) r.add(t.kernel ? "threadsWaiting" : "threadsRunning", 1);
+  for (auto& t : s.threads) { r.add(t.kernel ? "threadsWaiting" : "threadsRunning", 1); r.add("threadsParked", t.parked); r.add("threadsXState", !t.xs.empty()); }
   thaw(S);
   unpark(S);
   lap("resume");
@@ -707,6 +810,7 @@ struct Plan {
   std::vector<const View*> remap, recreate;
   std::vector<std::pair<ULONG_PTR, ULONG_PTR>> reserve;  // base, end
   std::vector<std::string> retry;                          // thread states that may be different in a moment
+  std::vector<const TS*> parked;                           // left in a parked wait: its handle must still be the same object
 };
 
 // Inside Sleep with at most 1 s to go: the call returns by itself, touches nothing, and a context set meanwhile takes
@@ -723,14 +827,18 @@ static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
     for (size_t i = 0; i < now.size(); ++i) if (now[i].tid == o.tid) { n = &now[i]; th = &S.frozen[i]; }
     if (!n) { r.refuse(fmt("thread %lu (start %08lx) exited after the snapshot", o.tid, o.start)); continue; }
     if (n->slots[5] != o.slots[5]) { pl.retry.push_back(fmt("thread %lu is at another user-callback depth than at the snapshot", o.tid)); continue; }
+    if (o.parked) {  // never restarted: only left where it is
+      if (sameParked(o, *n)) { pl.leave.push_back({&o, th}); pl.parked.push_back(&o); }
+      else pl.retry.push_back(fmt("thread %lu left the %s wait it was parked in at the snapshot (now %s)", o.tid, o.name.c_str(), describe(*n).c_str()));
+      continue;
+    }
     if (o.kernel && n->kernel && !memcmp(o.sig, n->sig, sizeof o.sig)) { pl.leave.push_back({&o, th}); continue; }
     if (!n->kernel && !n->transit) {
-      if (n->avx) pl.retry.push_back(fmt("thread %lu has live upper vector registers", o.tid));
-      else if (!o.kernel && n->slots[0] != o.slots[0]) pl.retry.push_back(fmt("thread %lu is on another 64-bit stack frame than at the snapshot", o.tid));
+      if (!o.kernel && n->slots[0] != o.slots[0]) pl.retry.push_back(fmt("thread %lu is on another 64-bit stack frame than at the snapshot", o.tid));
       else pl.set.push_back({&o, th});
       continue;
     }
-    if (shortSleep(S, *n)) { pl.late.push_back({&o, th}); continue; }
+    if (shortSleep(S, *n) && o.xs.empty()) { pl.late.push_back({&o, th}); continue; }  // a late context cannot carry the vector state
     pl.retry.push_back(fmt("thread %lu is %s; at the snapshot it was %s", o.tid, describe(*n).c_str(), describe(o).c_str()));
   }
   for (size_t i = 0; i < now.size(); ++i) {
@@ -762,6 +870,8 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
     if (!h.pin) r.refuse(fmt("handle %zx (type %lu, cannot be duplicated) was closed after the snapshot", (size_t)h.value, h.type));
     else pl.reinsert.push_back(&h);
   }
+  for (auto* o : pl.parked)
+    if (!kept.count(o->sig[7])) r.refuse(fmt("thread %lu is parked in %s on handle %lx, which is no longer the snapshot's object", o->tid, o->name.c_str(), o->sig[7]));
   for (auto& [v, e] : cur) {
     if (kept.count(v)) continue;
     if (e.attrs & 1) r.refuse(fmt("handle %zx made after the snapshot is protected from close (window-system state of a thread)", (size_t)v));
@@ -935,6 +1045,7 @@ static bool verify(Sess& S, Result& r, const Plan& pl, std::string& err) {
                         memcmp(c.ExtendedRegisters + 160, want.ExtendedRegisters + 160, 128) || memcmp(c.ExtendedRegisters + 24, want.ExtendedRegisters + 24, 4)))) {
       err = fmt("verify: context of thread %lu differs from the snapshot", o->tid); return false;
     }
+    if (!xstate(th->h, *o, false)) { err = fmt("verify: vector state of thread %lu differs from the snapshot", o->tid); return false; }
   }
   return true;
 }
@@ -1047,6 +1158,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
     WOW64_CONTEXT c = o->ctx;
     if (o->kernel) c.Eip = o->stub;  // back into the wait it was in
     if (!Wow64SetThreadContext(th->h, &c)) { dirty(S, r, fmt("cannot set the context of thread %lu: error %lu", o->tid, GetLastError())); return r; }
+    if (!xstate(th->h, *o, true)) { dirty(S, r, fmt("cannot set the vector state of thread %lu: error %lu", o->tid, GetLastError())); return r; }
   }
   for (auto& th : S.frozen)
     for (auto& o : s.threads)

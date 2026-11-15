@@ -215,9 +215,6 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
   { Toy t; if (!t.start(exe, "")) return;  // a GPU driver module in the target: the device is not rewound
     t.S.o.gpu = {"winmm"};
     CHECK(refused(snapshot(t.S), "GPU device") && t.advancing()); }
-  { Toy t; if (!t.start(exe, "avx")) return;
-    t.S.o.coop = false; t.S.o.retries = 5;
-    CHECK(refused(snapshot(t.S), "upper vector registers") && t.alive()); }
   { Toy t; if (!t.start(exe, "")) return;
     t.S.o.forbid = {"winmm"};
     CHECK(refused(snapshot(t.S), "is loaded") && t.advancing());
@@ -230,6 +227,45 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
     CHECK(ok(rewind(t.S, false)));
     Sleep(100);
     CHECK(t.state().timeJumps >= 1); }
+}
+// Threads parked in a wait for another process (docs/270 §14): the pipe server in ConnectNamedPipe and the waiter in
+// WaitForSingleObject are left alone; a pipe server that moved on is refused; a thread with live AVX state is put back whole.
+static void caseParked(const char* exe) {
+  { Toy t; if (!t.start(exe, "")) return;
+    uint32_t c0 = t.state().pipeConns;
+    Result s = snapshot(t.S); s.print();
+    CHECK(ok(s) && s.stat("threadsParked") == 1 && s.stat("threadsWaiting") >= 4);
+    Sleep(100);
+    Result r = rewind(t.S, false); r.print();
+    CHECK(ok(r) && r.stat("threadsLeft") >= 2 && r.stat("hashEqual") == 1 && t.advancing() && t.audit());
+    CHECK(t.cmd(C_PIPE_CONNECT) && t.state().pipeConns == c0 + 1);  // the server took a client and now sits in ReadFile
+    t.S.o.retries = 3;
+    CHECK(refused(rewind(t.S, false), "left the NtFsControlFile wait") && t.advancing());
+    Result n = snapshot(t.S);  // a server inside ReadFile is not a parked wait: refused, with who and where
+    CHECK(refused(n, "is inside NtReadFile") && n.why[0].find("rewind-toy") != std::string::npos && n.why[0].find("start rewind-toy.exe+") != std::string::npos);
+    printf("  refusal: %s\n", n.why.empty() ? "" : n.why[0].c_str());
+    t.S.o.gpu = {"winmm"};  // the module guard runs before the thread checks: its reason alone, nothing frozen (refuse-gpu)
+    Result g = snapshot(t.S);
+    CHECK(refused(g, "GPU device") && g.why.size() == 1 && g.ms.empty() && t.advancing());
+    t.S.o.gpu = Opt().gpu;
+    CHECK(t.cmd(C_PIPE_DONE) && ok(snapshot(t.S)));  // back in its listen at the same place: snapshot and rewind work again
+    CHECK(t.cmd(C_PIPE_CONNECT) && t.cmd(C_PIPE_DONE) && t.state().pipeConns == c0 + 2);
+    r = rewind(t.S, false);  // same call, same context, same handle after a whole connection: left alone
+    CHECK(ok(r) && t.state().pipeConns == c0 + 1 && t.advancing() && t.audit());
+    CHECK(t.cmd(C_PIPE_CONNECT) && t.state().pipeConns == c0 + 2 && t.cmd(C_PIPE_DONE) && t.audit()); }  // the pipe still works
+  { Toy t; if (!t.start(exe, "avx")) return;
+    t.S.o.coop = false; t.S.o.retries = 5;
+    Result s = snapshot(t.S);
+    CHECK(ok(s) && s.stat("threadsXState") >= 1);
+    for (int i = 0; i < 3; ++i) {
+      Sleep(100);
+      uint32_t tick = t.state().tick;
+      Result r = rewind(t.S, false);
+      if (i == 0) r.print();
+      CHECK(ok(r) && t.state().tick < tick);
+    }
+    Sleep(200);
+    CHECK(t.alive() && t.state().bad == 0); }
 }
 // Run by caseWatchdog in a second host: freezes the toy, marks the phase, and dies without cleaning up.
 static int crashtest(DWORD pid, int phase) {
@@ -258,7 +294,7 @@ static void caseWatchdog(const char* exe) {
 static int selftest(const char* exe, const char* only) {
   struct { const char* name; void (*fn)(const char*); } cases[] = {
     {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads},
-    {"memory", caseMemory}, {"refusals", caseRefusals}, {"watchdog", caseWatchdog},
+    {"memory", caseMemory}, {"refusals", caseRefusals}, {"parked", caseParked}, {"watchdog", caseWatchdog},
   };
   for (auto& c : cases) {
     if (*only && strcmp(only, c.name)) continue;

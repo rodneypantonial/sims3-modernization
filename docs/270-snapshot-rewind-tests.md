@@ -188,10 +188,10 @@ behind the call [verified on the toy, Windows 11 26300].
 
 - Snapshot is taken only when every thread is running 32-bit code or sits in a call that only waits (NtWaitForSingleObject,
   NtWaitForMultipleObjects, NtDelayExecution, NtRemoveIoCompletion(Ex), NtWaitForWorkViaWorkerFactory, NtWaitForAlertByThreadId,
-  NtWaitForKeyedEvent, NtUserGetMessage, NtUserWaitMessage, NtUserMsgWaitForMultipleObjectsEx), and no running thread has live
-  upper vector registers (a WOW64 context cannot carry them). The tool resumes, waits a few ms and tries again up to 40 times,
-  then refuses. Toy: `refusals` (AVX loop: refused).
-- Rewind, per thread: same wait as at the snapshot (eip, esp, ebp, ebx, esi, edi and 6 stack words equal): left alone
+  NtWaitForKeyedEvent, NtUserGetMessage, NtUserWaitMessage, NtUserMsgWaitForMultipleObjectsEx), or is parked in a wait for
+  another process (§14). The tool resumes, waits a few ms and tries again up to 40 times, then refuses. Live upper vector
+  registers no longer refuse: they are saved and put back (§14.4).
+- Rewind, per thread: same wait as at the snapshot (eip, esp, ebp, ebx, esi, edi and 11 stack words equal): left alone
   (`threadsLeft`). Running now: context written back; if it was waiting at the snapshot, eip is set to the start of the stub,
   so it calls the same wait again (`threadsRestarted`). In a Sleep of at most 1 s now: context written, it takes effect when
   the Sleep returns (`threadsSetLate`). Toy: `waits` (all three; the restarted waiter is signalled afterwards and wakes).
@@ -301,6 +301,8 @@ so it was not built in this lane.
 Order and flags: see §7. Chain: `probe-out/queue/chain-rewind-smoke-1115.sh` (waits for chain-mono-1115, builds the tool, then runs census, smoke and `rewind-bridge-1115` with a Bin state per step, §12.6). Next task after the smoke: probe detach/attach (§9.2).
 
 Renderer per job (2026-11-15). Before: `rewind-smoke-1115` ran on the Bin state the chain found, which is plain DXVK (`d3d9.dll` 7.9 MB in Bin, no `.trex`, no `ApexRadiance.asi`) [verified: read]; `rewind-census-bridge-1115` needed the Apex bridge state from its own chain, which was never started. After: jobs 1-4 of the smoke run on the bridge arm (Bin state `apex`: latest Apex Radiance release, `NvRemixBridge.exe` running; each job passes `--renderer bridge`, which fails the job at once on the wrong state, and reads the Apex compat line back). A fifth job `bp-rewind-refuse-dxvk` runs on plain DXVK (`--renderer inproc`) and passes only when the snapshot is refused with "the GPU device sits in this process" (new guard: a Vulkan loader or driver module in the target, `--allow-gpu` overrides; toy: `refusals`). The census runs first, on the same bridge state. Changed the same day (§7 item 10): the bridge state for all of them is the patched copy, `apex-rewind`, with `--renderer bridge-rewind`, and the `override` job is gone. `strict` keeps `--no-coop`, so on this arm it is still expected to refuse at the bridge's channel views; the rewind the server follows is `bp-rewind-bridge-apply`.
+
+Removed 2026-11-15 (Rodney, §14.5): `bp-rewind-refuse-dxvk`; every game job runs on Apex + the RTX Remix bridge.
 
 `tools/harness/queues/rewind-smoke-1115.json`, dry-run ok, RUN FIRST after chain-reruns-1115:
 `node tools/harness/queue.ts tools/harness/queues/rewind-smoke-1115.json --no-smoke` (build first:
@@ -483,6 +485,85 @@ id), the park at the end of Present, and the `Bridge_Rewind` command; `rewindMod
 What we provide: the client tool (`tools/harness/rewind/`, snapshot and rewind of TS3W with its guards), the census
 (`rewind-census.ts`), the toy tests including the fake bridge client, the queues and the test guide.
 Status: built and compiled; toy-tested on our side of the protocol; not yet run in game. The PR waits for `rewind-bridge-1115`.
+
+## 14. Threads parked in a wait for another process (2026-11-15, branch `bugfix/rewind-ntfs-1115`)
+
+### 14.1 What refused every game snapshot on 2026-11-15
+
+Every in-game snapshot of `rewind-smoke-1115` (patched bridge arm and plain DXVK) was refused before any change with
+`thread <tid> is inside NtFsControlFile` [verified: `probe-out/rewind/smoke-1115-*.jsonl`, 4 of 4 snapshots]. The other two
+reasons (`inside NtGetWriteWatch`, `has live upper vector registers`) showed up once each, always next to it.
+
+- Which thread [verified, static read of the Steam 1.67 `TS3W.exe`, no game run]: EA's own named-pipe server for the
+  launcher (strings `NamedPipeListenerThread`, `SIGS/NamedPipes/mGameServerPipeName`, `mLauncherServerPipeName`,
+  `NamedPipeServer::Shutdown`). Its only `CreateNamedPipeW` call (`0x60C766`) passes open mode 1 (`PIPE_ACCESS_INBOUND`, no
+  `FILE_FLAG_OVERLAPPED`), pipe mode 6 (message, `PIPE_WAIT`), unlimited instances, 1 KB buffers; right after it
+  `ConnectNamedPipe(pipe, NULL)` (`0x60C78A`, handle from `[this+0x34]`) is called in a loop. A synchronous listen blocks in
+  `NtFsControlFile(FSCTL_PIPE_LISTEN 0x110008)` until a client connects, which in a test game never happens: the thread sits
+  there for the whole session. `TSLHost.dll` has the same code (`0x1004EFC6`). That the refused tid is this thread is
+  [inferred]: no other module the game loads has a pipe server we know of (the Steam overlay imports `ConnectNamedPipe` too),
+  and the refusal stays on every try. The next game run prints it: refusals now carry the thread start (module+offset), the
+  system call number and its 10 arguments, the FSCTL code, the handle's name, and the module addresses on its stack.
+- Not ours [verified: no pipe code in the repo; ts3native, ts3probe and the agent use none], so there is no cooperation to
+  build on our side (cancelling and re-issuing the listen around a snapshot would need a hook in EA's thread for no gain over
+  §14.2).
+- `NtGetWriteWatch` and the AVX reason were most likely seen only because the tool ran all 41 tries against the
+  NtFsControlFile thread and printed what the last try saw [inferred]. Refusals now say in how many tries each thread was
+  caught there, which tells a stuck thread from a passing one.
+
+### 14.2 Design
+
+- **Parked wait**: a thread inside `NtFsControlFile` with `FSCTL_PIPE_LISTEN` (ConnectNamedPipe) or `FSCTL_PIPE_WAIT`
+  (WaitNamedPipe). It waits for another process and keeps no state of its own; it cannot be restarted from outside (a listen
+  issued again is a new call, and after a connection it would answer "already connected"). Snapshot: allowed; its syscall
+  number, arguments (11 stack words) and WOW64 context are kept (stat `threadsParked`).
+- **Rewind**: a parked thread is only ever left alone. Allowed only when it is still in the same system call, with the same
+  context (eip, esp, ebp, ebx, esi, edi, eax, ecx, edx, eflags, segments) and the same 11 stack words, and when its pipe handle
+  is still the snapshot's object at the same value. Otherwise refused before any change (exit 2): "left the ... wait it was
+  parked in", or "parked ... on handle ..., which is no longer the snapshot's object". It is never put into `set` (restart).
+- Every other unknown system call keeps refusing (the existing 40 tries over about 1 s stay the transient-syscall retry).
+- Module guards (probe module, GPU device) now run first, before the target is parked or frozen, so `refuse-gpu` gets its own
+  reason instead of a thread reason. `--plan-only` still keeps such a refused snapshot to list plans.
+- The exit-3 guard is unchanged: everything new refuses in the plan, before the first change. Two new failure points after
+  the change (vector state set, vector state verify, §14.4) end the target like every other failure there.
+- Accepted gap [inferred]: a pipe connection that came and went between snapshot and rewind leaves the server in an equal
+  listen and is not detected; the client side (another process) is not rewound. TS3W's launcher pipe gets no client in tests.
+
+### 14.3 Toy proof (selftest case `parked`, all cases PASS) [verified, Windows 11 26300, i7-11800H]
+
+The toy now runs a pipe server on a synchronous pipe (`ConnectNamedPipe(h, NULL)`, then `ReadFile`, `DisconnectNamedPipe`,
+listen again), next to the existing waiter in `WaitForSingleObject`.
+- Snapshot with the server parked: OK, `threadsParked` 1, 10 threads waiting. Rewind: OK, 10 threads left, memory hash equal.
+- Client connects (server now in `ReadFile`): rewind refused "left the NtFsControlFile wait", toy runs on. A snapshot then is
+  refused with the new detail, e.g. `thread 55924 is inside NtReadFile (start rewind-toy.exe+1368, syscall 1a0006, args 1b4 0
+  0 0 ..., handle 1b4 (name query timed out), stack kernelbase.dll+1616ee rewind-toy.exe+1368 ...; caught there in 4 of 4
+  tries)`. The handle's name query on a synchronous handle with a pending read waits on the file lock: it runs on the helper
+  thread with a 300 ms deadline and says so instead of hanging.
+- Client writes and closes (server back in its listen): snapshot OK; one more full connection, then rewind: OK (same call,
+  same context, same handle), the pipe still takes clients after it.
+- GPU guard order: with the server in `ReadFile` (a thread reason present) and a fake GPU module, the snapshot gives only the
+  GPU reason and freezes nothing.
+
+### 14.4 Upper vector registers (AVX, AVX-512)
+
+`Wow64GetThreadContext` / `Wow64SetThreadContext` carry only the FXSAVE area (lower 128 bits of xmm0-7). For a WOW64 thread
+suspended in 32-bit code the native context with `CONTEXT_XSTATE` (`InitializeContext`, `SetXStateFeaturesMask`,
+`LocateXStateFeature`) is that thread's real register file, upper halves included. Snapshot: for each thread running 32-bit
+code the AVX and AVX-512 components in use are kept (stat `threadsXState`). Rewind: after the WOW64 context, a native
+`SetThreadContext` with only `CONTEXT_XSTATE` writes them back (components not in use at the snapshot go back to zero); the
+verify step reads them back and compares. A thread caught inside a system call needs none (vector registers are volatile
+across the call); a thread that would get its context late (short Sleep) and had vector state is retried instead.
+Toy [verified]: `avx` mode keeps lane 7 of a ymm register equal to a plain sum, rewound 3 times without the cooperation
+block, no invariant break; with the XSTATE restore and check switched off the toy reports the break (negative control).
+`NtGetWriteWatch`: a plain transient call, left to the retries. Note: a game heap allocated with `MEM_WRITE_WATCH` is still
+refused by its own guard (§8.6), which the game snapshots never reached.
+
+### 14.5 Next in game
+
+After this branch is merged into the rewind lane and `build.cmd` is run there: `rewind-smoke-1115` jobs `bp-rewind-plan`,
+`bp-rewind-plan-probe`, `bp-rewind-strict`, then `rewind-bridge-1115`, all on Bin state `apex-rewind` (patched bridge).
+`bp-rewind-refuse-dxvk` is removed (Rodney 2026-11-15: no plain-DXVK game runs; the in-process GPU guard is proved on the
+toy only, cases `refusals` and `parked`).
 
 ## Spike on the toy process, first version (2026-11-15, history)
 

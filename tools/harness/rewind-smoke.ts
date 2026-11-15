@@ -14,7 +14,8 @@
 //                   switched off: experimental, may end the game
 //       bridge-plan / bridge-apply   on the patched RTX Remix bridge (docs/270 §12): the bridge client parks the game at a Present and
 //                   passes the ops to the bridge server; plan lists what both sides would do, apply is one real rewind
-//       refuse-gpu  plain DXVK check: the snapshot must be refused because the GPU device sits in TS3W
+//       refuse-gpu  plain DXVK check: the snapshot must be refused because the GPU device sits in TS3W (no queue job since
+//                   2026-11-15: no plain-DXVK game runs; the guard is proved on the toy, docs/270 §14)
 //       --renderer bridge|bridge-rewind|inproc: FAIL at once on the wrong Bin state: bridge = NvRemixBridge.exe runs,
 //                   bridge-rewind = also rewindMode = True in Bin\bridge.conf (the patched copy), inproc = it does not run
 // Verdict: FAIL when the tool ended the game (exit 3), the game is gone, or it no longer answers; a refusal is a result.

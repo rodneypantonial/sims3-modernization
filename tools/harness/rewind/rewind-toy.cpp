@@ -1,6 +1,7 @@
 // Toy 32-bit target for rewind-spike.exe (docs/270): a deterministic "sim" thread (busy counter, RNG, private-region churn)
 // that parks through the cooperation block, plus the things a rewind must put back or refuse: a thread in
-// WaitForSingleObject, one in Sleep, a window thread in GetMessage, a thread pool, mapped views (with and without a section
+// WaitForSingleObject, one in Sleep, a window thread in GetMessage, a named-pipe server parked in ConnectNamedPipe on a
+// synchronous pipe (FSCTL_PIPE_LISTEN, like TS3W's launcher pipe), a thread pool, mapped views (with and without a section
 // handle, file-backed, at an offset), file handles with positions, an ETW registration, a read-only and a no-access page.
 // A command thread runs ToyCmd codes the host writes into ToyState.cmd; C_AUDIT checks that the world still matches the
 // state block. Prints "state <address>" on stdout, then runs up to 2 min.
@@ -51,10 +52,15 @@ __declspec(noinline) static unsigned deep(int n) {
   pad[0] = (char)n;
   return n ? deep(n - 1) + pad[0] : 0;
 }
-// avx mode: the upper YMM halves stay live, so the thread never reaches a state the host can save in a WOW64 context
+// avx mode: the upper YMM halves stay live, so a WOW64 context alone cannot save this thread. Lane 7 (upper half) must
+// always equal the plain sum: a rewind that puts back memory and registers but not the vector state breaks it.
 __declspec(noinline) static void avxLoop() {
   __m256i y = _mm256_set1_epi32(1);
-  while (!s.quit) { y = _mm256_add_epi32(y, _mm256_set1_epi32((int)s.tick)); s.tick = s.tick + 1; }
+  unsigned sum = 1;
+  while (!s.quit) {
+    y = _mm256_add_epi32(y, _mm256_set1_epi32((int)s.tick)); sum += s.tick; s.tick = s.tick + 1;
+    if ((unsigned)_mm256_extract_epi32(y, 7) != sum) s.bad |= B_INV;
+  }
   s.a = (unsigned)_mm256_extract_epi32(y, 7);
 }
 
@@ -71,6 +77,19 @@ static DWORD WINAPI sleeper(void*) {
   return 0;
 }
 static DWORD WINAPI idle(void*) { Sleep(INFINITE); return 0; }
+static char pipeName[64];
+static HANDLE pipeClient;
+// Named-pipe server on a synchronous handle: ConnectNamedPipe blocks in NtFsControlFile(FSCTL_PIPE_LISTEN); with a client
+// it blocks in ReadFile until the client writes, then disconnects and listens again from the same place.
+static DWORD WINAPI pipeServer(void* h) {
+  for (;;) {
+    if (!ConnectNamedPipe(h, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED) { s.bad |= B_SETUP; return 1; }
+    s.pipeConns = s.pipeConns + 1;
+    char b; DWORD got;
+    ReadFile(h, &b, 1, &got, nullptr);
+    DisconnectNamedPipe(h);
+  }
+}
 static DWORD WINAPI tpWork(void* arg) {
   if (arg) Sleep(300);
   InterlockedIncrement((volatile LONG*)&s.tpRuns);
@@ -172,6 +191,8 @@ static void run(unsigned c) {
     case C_SLEEPER_SPIN: s.sleeperSpin = 1; Sleep(120); break;
     case C_BRIDGE_ON: coop->bridge = 1; break;       // act as a bridge client: answer ops (docs/270 §12)
     case C_BRIDGE_REFUSE: bridgeRefuse = 1; break;  // the fake server refuses plan and rewind
+    case C_PIPE_CONNECT: pipeClient = CreateFileA(pipeName, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr); Sleep(50); break;
+    case C_PIPE_DONE: { DWORD put; WriteFile(pipeClient, "x", 1, &put, nullptr); CloseHandle(pipeClient); Sleep(50); break; }
     case C_GUI: CreateWindowA("rewind-toy", "", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleA(nullptr), nullptr); break;
     case C_MUTEX: WaitForSingleObject((HANDLE)(UINT_PTR)s.hMtx, 0); break;  // the command thread now owns it
   }
@@ -248,6 +269,10 @@ static void setup(const char* mode) {
   CreateThread(nullptr, 0, sleeper, nullptr, 0, nullptr);
   CreateThread(nullptr, 0, ui, nullptr, 0, nullptr);
   CreateThread(nullptr, 0, commands, nullptr, 0, nullptr);
+  sprintf_s(pipeName, "\\\\.\\pipe\\rewind-toy-%lu", GetCurrentProcessId());
+  HANDLE pipe = CreateNamedPipeA(pipeName, PIPE_ACCESS_INBOUND, PIPE_TYPE_BYTE | PIPE_WAIT, 1, 64, 64, 0, nullptr);
+  if (pipe == INVALID_HANDLE_VALUE) s.bad |= B_SETUP;
+  else CreateThread(nullptr, 0, pipeServer, pipe, 0, nullptr);
   run(C_TP);  // the pool and its first worker exist before any snapshot
   for (int i = 0; i < 2000 && !s.hwnd; ++i) Sleep(1);
   if (!s.hwnd) s.bad |= B_SETUP;
