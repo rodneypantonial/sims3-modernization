@@ -71397,5 +71397,120 @@
       }
     ],
     "expect": "no crash, 0 script errors; spawn_horse answers two horses; stall, jump, trough, synthesizer, bot-station, keg and whiteboard interactions queue; the household is never cut, skipped or teleported by our code"
+  },
+  {
+    "id": "unseen-tp-goal-closed",
+    "bug": "docs/267 F1: the unseen teleport (unseenfbteleport, on by default) placed a cut own Route.Plan's unseen NPC at the plan goal with no tomb, hidden-room, indoor or lot check (UnseenFallback.cs UfTeleport), so the NPC could land in a World Adventures tomb room, a Late Night hidden room, a locked or doorless room or an upper floor the cut plan never proved reachable",
+    "fix": "ts3fixes UnseenTeleportGoal.cs UfTpGoalWhy (ships with unseenfbteleport, no own switch): refuses tomb/hidden rooms, indoor goals on lots UfLotOpen refuses, raised outdoor goals and indoor rooms with no allowed way out (HrReachesOutside, EA's allowed-room flood with the NPC's own door rights); a refused goal takes the cut plan's no-teleport path. Load cleanup: one sim-minute after world load, an NPC in a closed room that our teleport placed exactly there this session is moved by EA's placement; others are left and counted. Check: UnseenTpCheck",
+    "save": "Baseline-BP",
+    "switches": [
+      "unseenfbteleport"
+    ],
+    "note": "Calls the goal check and the load cleanup directly (the real cut plan needs a slow plan; the check is the same function UfTeleport calls). Baseline-BP's active lot (Trawler Lodge) has a floor-0 hidden room. A sealed room (four walls, no door) built in BP on any community lot is tested with goal <hex lot id>; goal prints N/A on a lot without a closed room. Household Sims: clean never judges them (who lists any household Sim inside, unchanged). Paused throughout: nothing else moves the trapped NPC.",
+    "expect": "goal active: hidden marker and every (H)/(N) spot \"refused (...)\", at least one open spot \"teleport ok\", last line PASS; no BROKEN. trap: \"(in the room) hidden=True exit=closed\". clean before mark: \"left 1\" (or more), moved 0, counter 1045 +1. mark: the trapped NPC. clean after mark: \"moved 1\", counter 1044 +1. lot active after: the trapped NPC no longer in the room (\"last move: unseenfb cleanup ...\"). 0 script errors.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "pause, act, unpause"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unseenfbteleport": true
+        },
+        "note": "the shipped default, read back",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.UnseenTpCheck",
+          "args": [
+            "goal active"
+          ]
+        },
+        "note": "the active lot: hidden room marker, one spot per floor-0 room, entry point; PASS"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.UnseenTpCheck",
+          "args": [
+            "goal hidden"
+          ]
+        },
+        "note": "the first non-active lot with a floor-0 hidden room (N/A if none)",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "trap active"
+          ]
+        },
+        "note": "one adult non-resident NPC directly into the active lot's hidden room; must read \"(in the room) hidden=True exit=closed\"",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.UnseenTpCheck",
+          "args": [
+            "clean"
+          ]
+        },
+        "note": "not marked as ours: left and counted, not moved"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.UnseenTpCheck",
+          "args": [
+            "mark"
+          ]
+        },
+        "note": "record the trapped NPC as placed there by our teleport"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.UnseenTpCheck",
+          "args": [
+            "clean"
+          ]
+        },
+        "note": "ours: moved by the game's safe-spot placement",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
+          "args": [
+            "lot active"
+          ]
+        },
+        "note": "the trapped NPC is out of the room; household Sims unchanged"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      }
+    ]
   }
 ]
