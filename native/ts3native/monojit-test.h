@@ -1472,6 +1472,7 @@ static void TestMonoJitCellHash() {
             ans[pass][i] = c ? (int)(c - g_jitLazyCell) : -1;
             if (c) assert(c->rm == rm);
         }
+    }
     int nulls = 0;
     for (int i = 0; i < 20000; i++) { assert(ans[0][i] == ans[1][i]); nulls += ans[0][i] < 0; }
     assert(nulls > 0 && g_jitLazyCellN == 600);  // the cap was reached in both passes
@@ -1479,6 +1480,8 @@ static void TestMonoJitCellHash() {
     memcpy(g_jitLazyCell, save, sizeof(JitLazyCell) * cap0), HeapFree(GetProcessHeap(), 0, save);
     g_jitCellCap = cap0, g_jitLazyCellN = n0;
     printf("monojit: CellHash = linear on 20000 lookups (%d NULL at the cap)\n", nulls);
+}
+
 static void TestMonoJit() {
     Ts3nCounters& C = ts3native_counters;
     // default: nothing installed without the switch, and the switch alone does nothing on another exe
