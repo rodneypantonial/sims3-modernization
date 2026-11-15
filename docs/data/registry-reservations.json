@@ -5374,6 +5374,67 @@
       "what": "Activity batch 2: consignment, gym training, bistro eat outside",
       "at": "2026-11-15T03:34:53.764Z",
       "worktree": "/home/<user>/dev/sims3-modernization"
+    },
+    {
+      "id": "native-v203",
+      "kind": "native",
+      "version": 203,
+      "from": 25892,
+      "to": 25907,
+      "by": "mono-jitfault-1115",
+      "what": "[MonoJit] FaultRecover: runtime fault recovery for compiled bodies (frOn, frRecovered, frPassed, frTestFaults)",
+      "at": "2026-11-15T09:42:25.538Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\mono-jitfault-1115"
+    },
+    {
+      "id": "fixes-1047",
+      "kind": "fixes",
+      "from": 1047,
+      "to": 1048,
+      "by": "mono-offload-1115",
+      "what": "autoffunseen pick scope: env Sims / bcast broadcasters skipped at the pick (not unseen non-household)",
+      "at": "2026-11-15T09:42:51.613Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\mono-offload-1115"
+    },
+    {
+      "id": "fixes-1049",
+      "kind": "fixes",
+      "from": 1049,
+      "to": 1049,
+      "by": "mono-park-1115",
+      "what": "unseenpark_household_held (must stay 0)",
+      "at": "2026-11-15T09:46:33.980Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\mono-park-1115"
+    },
+    {
+      "id": "fixes-1050",
+      "kind": "fixes",
+      "from": 1050,
+      "to": 1053,
+      "by": "feature/mono-autshadow-1115",
+      "what": "autliveseen: seen-NPC exact go-live (posted, dry runs, household at resume, household at post tripwire), docs/124 §17.12",
+      "at": "2026-11-15T09:53:16.036Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\mono-autshadow-1115"
+    },
+    {
+      "id": "fixes-1054",
+      "kind": "fixes",
+      "from": 1054,
+      "to": 1056,
+      "by": "feature/mono-autshadow-1115",
+      "what": "autliveseen dry compare misses: top-10 set, top 1 (up to ties), replay model (docs/124 §17.12)",
+      "at": "2026-11-15T09:59:56.367Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\mono-autshadow-1115"
+    },
+    {
+      "id": "ledger-488",
+      "kind": "ledger",
+      "from": 488,
+      "to": 488,
+      "by": "feature/mono-autshadow-1115",
+      "what": "mono-autshadow-1115: WorldIndex gain, seen-exact go-live, IC pass-through",
+      "at": "2026-11-15T10:01:17.068Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\mono-autshadow-1115"
     }
   ]
 }
