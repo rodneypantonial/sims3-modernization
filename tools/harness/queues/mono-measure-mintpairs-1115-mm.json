@@ -39,11 +39,11 @@
    "regexCases": {
     "^ts3native 0\\.36\\.261-mintpairs1 ": {
      "match": [
-      "ts3native 0.36.261-mintpairs1 2026-11-15 21:10:00"
+      "ts3native 0.36.264-mono1 2026-11-15 21:10:00"
      ],
      "noMatch": [
       "ts3native 0.36.261-lanes1 2026-11-15 17:24:21",
-      "prior log: ts3native 0.36.261-mintpairs1 2026-11-15 21:10:00"
+      "prior log: ts3native 0.36.264-mono1 2026-11-15 21:10:00"
      ]
     },
     "^OK   mint pair count \\(\\[MonoFast\\] PairCount": {
