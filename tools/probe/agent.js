@@ -1906,6 +1906,9 @@ rpc.exports = {
         ['r1On', 'r1Calls', 'r1Fills', 'r1Guard', 'r1Clear', 'r1Aborts', 'r2Rows', 'r2Bases', 'r2Cuts', 'r2Unexp', 'r2Runtime', 'r2First']
           .forEach((n, i) => { a[n] = rd(806 + i); });
       }
+      if (v >= 23) { // v23: +0xCC8..+0xCE4 ListWalk world part from one world-lot index a cut ([AutShadow] WorldIndex, docs/122 §14.29)
+        ['wiOn', 'wiBuilds', 'wiEntries', 'wiUs', 'wiLots', 'wiFall', 'wiChecks', 'wiMis'].forEach((n, i) => { a[n] = rd(818 + i); });
+      }
       r.autshadow = a;
     }
     return r;
