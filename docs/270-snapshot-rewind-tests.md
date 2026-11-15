@@ -409,7 +409,7 @@ File:line below is `bridge/src/...` of that tree with the 14 patches applied. No
 Second version (2026-11-15, Apex branch commits 2 to 4): a rewind is exact or refused. The first version (commit 1, the build the
 `rewind-bridge-1115` queue ran first) left render target contents alone and only counted what it could not undo.
 
-Parts: `util/util_rewind.h` (shared: ops, answers, cooperation block, three events), `server/rewind_mode.h` (the server
+Parts: `util/util_rewind.h` (shared: ops, answers, cooperation block, the "done" event, since §28 no other event), `server/rewind_mode.h` (the server
 logic, a header so a test can run it), a park function at the end of the client's swap chain Present, one new command
 `Bridge_Rewind` at the end of the command list (older numbers unchanged), `set_pos` on the data ring, two options in
 `GlobalOptions` (`rewindMode`, `rewindMaxKeptMB`), and one-line hooks in `server/main.cpp`: the destroy helper, the
@@ -469,10 +469,11 @@ dispatch, the loop tail, the buffer and surface uploads, `UpdateSurface`, `Updat
    kept contents back (locks, or `StretchRect` from the copies), releases the objects made since the snapshot (one Release
    each; a texture level or volume is only forgotten), restores the id maps (this revives tombstoned objects), render
    targets, depth surface, device state, gamma and the texture settings, makes the queries issued since answer with their
-   result at the snapshot, sets the data ring positions back, sets the "applied" and "done" events and then **reads no
-   command** until the "resume" event or 60 s. The tool freezes again, plans again and restores TS3W, including the bytes
-   of the bridge's channel mappings (`viewsBridge`). The restored client thread, back in the park loop of the snapshot,
-   sees "applied" (only a restored process can: the run that sent op 2 remembers it) and sets "resume". A command that
+   result at the snapshot, sets the data ring positions back, sets a mark word in the client's channel mapping and the
+   "done" event, and then **reads no command** until the mark is 0 again or 60 s have passed (§28; until commit 6 it
+   waited for a "resume" event that the client set after an "applied" event, which our tool reset, §27). The tool
+   freezes again, plans again and restores TS3W, including the bytes of the bridge's channel mappings (`viewsBridge`),
+   and that restore clears the mark. A command that
    another thread slipped in after op 2 is therefore never run and is wiped with the restore. If the second plan
    refuses, the server has already gone back: the tool ends the game (code 3).
 5. **Resume.** The tool clears `request`; the client thread lets go of both mutexes and runs on.
@@ -519,8 +520,8 @@ Limits left:
   pipeline caches, frame counters) is not rewound [inferred: no effect on the picture with plain DXVK; not measured].
 - A render target of the `NULL` format has no contents and is skipped. `GenerateMipSubLevels` and `GetDC` need nothing: the server ignores `GetDC`, and generated levels follow level 0.
 - The query answers end when the snapshot is dropped or given up.
-- Not run in game in this version. Op 2 over the real channels (ring positions, the server's hold, "applied" /
-  "resume") has no offline test: it needs the tool on a process that goes through the bridge.
+- Op 2 over the real channels (ring positions, the server's hold and its mark word) has no offline test: it needs the
+  tool on a process that goes through the bridge. In game: reruns 7 and 8 applied it and came back hash-equal (§24, §27).
 
 With the option off [verified by reading every hook; `test_rewind_device` mode off checks the client publishes nothing]:
 the client's park function tests one static pointer per Present; the server tests one flag per device command before
@@ -557,13 +558,16 @@ with the game running on, a GPU module gives the GPU refusal. 93 checks, PASS.
 ### 12.6 Build, install copy and test arm
 
 - Source and branch: a clone of Apex's repo at release 4.0.1 (their latest `main`, d563695) in
-  `game-copy/rewind-bridge-1115/apex-repo` (git-ignored), local branch `feature/bridge-rewind`, four commits:
+  `game-copy/rewind-bridge-1115/apex-repo` (git-ignored), local branch `feature/bridge-rewind`, six commits:
   1. `tools: add rewind mode to the RTX Remix bridge` (675be38): the first version.
   2. `tools: make bridge rewinds exact or refused, with offline tests`: 12.4 as described above, the two tests,
      `native/remix-bridge/test-rewind.cmd`, and the feature, validation and history pages (78aa5da).
   3. `tools: put back texture filter settings in bridge rewinds` (8caad90): `SetAutoGenFilterType` kept and put back,
      `NULL` targets skipped. Pair d3d9.dll 93584e9f, NvRemixBridge.exe de81c980: the one of the first in-game run.
-  4. `tools: leave Discard depth surfaces out of bridge rewind snapshots` (a358170, the tip): 12.4 step 2a.
+  4. `tools: leave Discard depth surfaces out of bridge rewind snapshots` (a358170): 12.4 step 2a. Pair f3716806 /
+     04dc12c1, the one of reruns up to 8.
+  5. `docs: name the shared views a bridge rewind host puts back` (bbfe752), docs only.
+  6. `tools: read a rewound client's return from shared memory` (3eea11c, the tip): §28. Pair de394c51 / 706346bf.
   Their text check (`tools/public_text_check.py`) passes for the files and the commit message. Not pushed. Our repo
   holds the same patch file and the steps: `tools/harness/rewind/bridge-patch/`.
 - Two builds exist on disk [verified 2026-11-15]:
@@ -1245,6 +1249,39 @@ A writable view shared with another process that is neither ours nor the bridge'
   The rewind keeps it set (`bridgeEventsKept` 1), and the toy's other events are still put back.
 - Rerun 9 (chain-rewind-rerun9-1115.sh) checks it in game: bridge-apply with 2 rewinds, and bridge32.log and bridge64.log
   for each step.
+
+## 28. Bridge side of §27: the server's hold no longer uses kernel objects; park on every way out (2026-11-16)
+
+Apex branch commit 6 (3eea11c), pair d3d9.dll de394c51, NvRemixBridge.exe 706346bf, in
+`game-copy/rewind-bridge-1115/pr/apex-repo/native/remix-bridge/out`. Built from a fresh fetch, offline tests pass, not run
+in game.
+
+- **Why the server stopped after a rewind** [verified: rerun 8's bridge64.log, §27; patch source]: after op 2 the server
+  set the event "applied" and waited up to 60 s for the event "resume", which only a restored client sets after it has
+  seen "applied". Our tool sets events and semaphores back to their snapshot state (§8.2), "applied" included, so the
+  client never saw it. Nothing about frame or semaphore counters: the present semaphore stands at the same count at
+  every park (one credit taken per Present, one given back by the server per Present, `client/d3d9_device.cpp:467-495`,
+  `server/main.cpp` Present case), and the tool puts it back anyway.
+- **Fix in the bridge**: no state that has to outlast a rewind lives in a kernel object. After op 2 the server writes 1
+  into a spare 64-bit word in the head of the device bridge's Client2Server mapping (word 2 of the 64 reserved bytes,
+  `util/util_ipcchannel.h` `kReservedSpace`; words 0 and 1 are the ring's overwrite protection) and reads no command
+  until the word is 0. It is 0 in every snapshot, and the tool's restore of that view (a bridge view, §12.4) puts the 0
+  back, exactly when the client's memory is back. The "applied" and "resume" events and the client's part of the
+  handshake are gone; "done" stays (set and used up within one op, so equal at every snapshot). The server logs
+  `[Rewind] The client is back at the snapshot after N ms.`, or after 60 s an error, and reads on.
+- **The tool's §27 change is no longer needed for this pair, and it did not match the old one** [verified in the bridge
+  source]: the bridge names its objects `<name>_<guid>` (`util/util_guid.h:63-74`), so the events were
+  `RewindApplied_<guid>`, while `bridgeHandshake()` tests whether the name ends in `RewindApplied`. For the tool's
+  lane: either drop that exception or test for `\\Rewind` in the name. With the new pair only `RewindDone_<guid>` exists.
+- **Park point** [verified in the patch source]: the client parked only at the end of a Present that got through its
+  semaphore wait (the wait retries up to `commandRetries` x `commandTimeout` = 300 x 1 s and returned before the park
+  when it gave up). Now: on every way out of `Present` (a scope exit: closing window, bridge off, semaphore given up,
+  normal end), and inside the semaphore wait each time it times out (1 s), without counting a tick. A game that makes
+  no Present call at all still cannot park; that stays the tool's "it never reached its park point" refusal. Under this
+  client the game never sees a lost device (`TestCooperativeLevel` answers `D3D_OK` locally,
+  `client/d3d9_device.cpp:174-180`), so it keeps presenting.
+- Not covered offline: the hold and its release (they need a restore of the client's view). First thing to read in the
+  next run's bridge64.log: the "client is back ... after N ms" line after each `Op 2`.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 

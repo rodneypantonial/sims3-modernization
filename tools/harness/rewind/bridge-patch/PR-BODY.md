@@ -24,7 +24,8 @@ hook is one test of a flag that is never set: no allocation, lock, system call o
   the game clears each one before it draws with it, and gives the snapshot up otherwise.
 - **Restore by id.** A rewind puts the contents back, releases the objects made since, and restores the handle tables
   (a destroyed object comes back under its id), render targets, device state and data queue positions. The server then
-  reads no command until the client's process is back at the snapshot.
+  reads no command until the client's process is back at the snapshot, which it reads from a word in shared memory
+  that the host's restore clears.
 
 **Limits.** A rewind is exact or refused before anything changes (`E_FAIL`, reason in `bridge64.log`). The server gives
 the snapshot up for multisampled render targets and depth surfaces, a write into a volume texture, a device reset and a
@@ -34,7 +35,7 @@ ends the game. The rewind of the game process itself is the host tool's work and
 
 ## Validation
 
-- Tested commit: a358170
+- Tested commit: 3eea11c
 - Build (public / developer): not affected, the change is in the bridge only. `native\remix-bridge\build.cmd` from a
   fresh fetch: all 15 patches apply, x86 and x64 build.
 - Offline checks: `native\remix-bridge\test-rewind.cmd` passes. `test_rewind_server` runs the server side on a D3D9
@@ -42,10 +43,11 @@ ends the game. The rewind of the game process itself is the host tool's work and
   render targets, back buffer and depth surface, device state, queries, the memory limit, every refusal, `E_ABORT`.
   `test_rewind_device` runs a 32-bit app through the built pair with the mode on (park, snapshot, plan, drop, a second
   thread kept from sending) and off (nothing published). `tools/public_text_check.py` passes.
-- In game (backend, scene) and what remains unverified: the pair of 8caad90 ran once (bridge with DXVK 3.1.1, a
-  loaded world at 1024x768) and refused its first snapshot with nothing changed, because the copy of a D24S8 depth
-  surface made with Discard failed. This commit fixes that and its test reproduces the failure code. Not run yet
-  with this commit. The runs are queued on the
+- In game (backend, scene) and what remains unverified: earlier commits of this branch ran under the bridge with
+  DXVK 3.1.1 in a loaded world at 1024x768. The snapshot kept 25,497 objects, 339 surfaces and 448 MB; a rewind was
+  applied and the game process came back equal to its snapshot. Two faults showed and are fixed here: the copy of a
+  depth surface made with Discard failed, and after the rewind the server read no command for 60 s, because the host
+  resets kernel events with the memory. Not run yet with this commit. The runs are queued on the
   sims-3-modernization harness's patched-bridge arm (`rewind-bridge-1115`, bridge with DXVK, a loaded world): the mode
   on and idle, a plan, and one rewind. Their results are added here before this leaves draft. The rewind request itself
   has no offline test, since it needs a host that puts the game process back. In their first runs on the test machine
