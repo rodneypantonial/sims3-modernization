@@ -1,0 +1,139 @@
+// Rewind smoke on the running test game (docs/270 §10), and the toy selftest of the rewind tool. Test-only, Windows only.
+//   node tools/harness/rewind-smoke.ts --self-check
+//       builds tools/harness/rewind (MSVC) and runs the toy selftest (every guard: success and refuse path), then drives
+//       `rewind-spike serve` on a toy the way a game job does. Skips cleanly when the MSVC build tools are missing.
+//   node tools/harness/rewind-smoke.ts --mode plan|plan-probe|strict|override [--run-s 20] [--n 2] [--port 47891] [--tag t]
+//       queue.ts run.script job, game in world: pause (agent set_speed), snapshot, then n times: play run-s seconds, pause,
+//       rewind or plan; then play on 20 s and check the game still answers. Rows go to probe-out/rewind/<tag>-<mode>.jsonl.
+//       plan        nothing is written into the game: threads are suspended for the checks, handles duplicated, memory read;
+//                   prints what a rewind would do and every reason it would refuse
+//       plan-probe  as plan, plus the one-byte view probe (which section each mapped view belongs to)
+//       strict      a real snapshot and rewind with every guard on (the probe module is allowed: queue.ts always attaches it)
+//       override    a real rewind with the guards for sound, shared views, window objects, pool workers and unpinned views
+//                   switched off: experimental, may end the game
+// Verdict: FAIL when the tool ended the game (exit 3), the game is gone, or it no longer answers; a refusal is a result.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+
+const ROOT = resolve(import.meta.dirname, '..', '..');
+const DIR = resolve(import.meta.dirname, 'rewind'), EXE = join(DIR, 'out', 'rewind-spike.exe'), TOY = join(DIR, 'out', 'rewind-toy.exe');
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+export const TASK_ROW = /^"[^"]+","(\d+)"/m;
+const pidOf = (name: string): number => {  // not imported from rewind-census.ts: that script runs its own command line on import
+  const m = execFileSync('tasklist', ['/FI', `IMAGENAME eq ${name}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 30000 }).match(TASK_ROW);
+  if (!m) throw new Error(`${name} not running`);
+  return +m[1];
+};
+
+export type Row = { op: string; code: number; why: string[]; ms?: Record<string, number>; stats?: Record<string, number> };
+export const RESULT = /^result (\{.*\})\s*$/;
+export const parseRow = (line: string): Row | null => { const m = RESULT.exec(line); return m ? JSON.parse(m[1]) : null; };
+
+const GAME = ['--allow-game', '--no-coop', '--allow-module', 'frida-agent'];
+export const MODES: Record<string, { flags: string[]; op: 'plan' | 'rewind' }> = {
+  plan: { flags: [...GAME, '--plan-only', '--no-view-probe'], op: 'plan' },
+  'plan-probe': { flags: [...GAME, '--plan-only'], op: 'plan' },
+  strict: { flags: GAME, op: 'rewind' },
+  override: { flags: [...GAME, '--allow-audio', '--allow-shared-views', '--allow-gui', '--reap-workers', '--recreate-views'], op: 'rewind' },
+};
+
+// One `rewind-spike serve` process: send a command, get its result row.
+export function serve(pid: number, flags: string[]) {
+  const child = spawn(EXE, ['serve', String(pid), ...flags], { stdio: ['pipe', 'pipe', 'inherit'] });
+  let buf = '', exit: number | null = null;
+  const rows: Row[] = [];
+  child.stdout.on('data', d => {
+    buf += d;
+    for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) { const r = parseRow(buf.slice(0, i)); if (r) rows.push(r); }
+  });
+  child.on('exit', c => { exit = c ?? 1; });
+  return {
+    async cmd(c: string, timeoutS = 120): Promise<Row> {
+      const n = rows.length;
+      child.stdin.write(c + '\n');
+      for (let t = 0; t < timeoutS * 20 && rows.length === n && exit === null; t++) await sleep(50);
+      return rows[n] ?? { op: c, code: exit === null ? 1 : exit, why: [exit === null ? `no answer in ${timeoutS} s` : `rewind-spike exited ${exit}`] };
+    },
+    async quit(): Promise<number> { if (exit === null) child.stdin.end('quit\n'); for (let t = 0; t < 100 && exit === null; t++) await sleep(50); if (exit === null) child.kill(); return exit ?? 1; },
+  };
+}
+
+async function selfCheck() {
+  assert.equal(parseRow('result {"op":"rewind","code":2,"why":["thread 9840 is in NtDelayExecution; at the snapshot it was running"],"ms":{"park":0.0},"stats":{"freezeAttempts":16}}')?.why.length, 1);
+  assert.equal(parseRow('  ok   ok(r) && r.stat("viewsRemapped") == 2'), null);
+  assert.equal(parseRow('case basic'), null);
+  assert.equal(TASK_ROW.exec('"TS3W.exe","23456","Console","1","1,812,344 K"')?.[1], '23456');
+  assert.equal(TASK_ROW.exec('INFO: No tasks are running which match the specified criteria.'), null);
+  for (const [name, m] of Object.entries(MODES)) assert.ok(m.flags.includes('--allow-game') && m.flags.includes('--no-coop'), name);
+  assert.ok(MODES.plan.flags.includes('--no-view-probe') && !MODES['plan-probe'].flags.includes('--no-view-probe'));
+  assert.ok(!MODES.strict.flags.some(f => /^--(allow-audio|allow-shared-views|allow-gui|reap-workers|recreate-views|plan-only)$/.test(f)), 'strict keeps every guard');
+  const vswhere = join(process.env['ProgramFiles(x86)'] ?? '', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
+  if (process.platform !== 'win32' || !existsSync(vswhere)) { console.log('rewind-smoke self-check: flags and parser ok; toy selftest skipped (no MSVC build tools)'); return; }
+  let out = '';
+  try { out = execFileSync('cmd', ['/c', join(DIR, 'build.cmd')], { encoding: 'utf8', timeout: 200000, stdio: ['ignore', 'pipe', 'pipe'] }); }
+  catch (e: any) { console.error(String(e.stdout ?? '').split('\n').filter((l: string) => /FAIL|error|result/.test(l)).join('\n')); throw new Error(`toy selftest failed: ${e.message.split('\n')[0]}`); }
+  const oks = out.split('\n').filter(l => l.startsWith('  ok')).length;
+  assert.ok(/^PASS\s*$/m.test(out) && !/^\s+FAIL/m.test(out) && oks >= 80, `toy selftest: ${oks} ok, no PASS line`);
+  // the serve protocol on a toy, as a game job uses it
+  const toy = spawn(TOY, [], { stdio: 'ignore' });
+  try {
+    await sleep(700);
+    const s = serve(toy.pid!, []);
+    const snap = await s.cmd('snapshot'), rew = await s.cmd('rewind'), plan = await s.cmd('plan'), bad = await s.cmd('nonsense');
+    assert.deepEqual([snap.code, rew.code, plan.code, bad.code], [0, 0, 0, 1], JSON.stringify([snap, rew, plan]));
+    assert.ok(rew.stats!.hashEqual === 1 && snap.stats!.viewsPinned >= 4);
+    assert.equal(await s.quit(), 0);
+  } finally { toy.kill(); }
+  console.log(`rewind-smoke self-check: toy selftest PASS (${oks} checks), serve protocol ok`);
+}
+
+async function main() {
+  const { values } = parseArgs({ options: { mode: { type: 'string' }, 'run-s': { type: 'string', default: '20' }, n: { type: 'string', default: '2' }, port: { type: 'string', default: '47891' }, tag: { type: 'string' }, 'self-check': { type: 'boolean' } } });
+  if (values['self-check']) return selfCheck();
+  const mode = MODES[values.mode ?? ''];
+  if (!mode) throw new Error(`--mode must be one of ${Object.keys(MODES).join(', ')}`);
+  if (!existsSync(EXE)) throw new Error(`${EXE} missing: run tools/harness/rewind/build.cmd first`);
+  const tag = values.tag ?? new Date().toISOString().slice(0, 16).replace(/[-:T]/g, ''), out = join(ROOT, 'probe-out', 'rewind');
+  mkdirSync(out, { recursive: true });
+  const file = join(out, `${tag}-${values.mode}.jsonl`);
+  const ag = async (cmd: string, args?: object) => {
+    const q = new URLSearchParams({ cmd, timeout: '10000' }); if (args) q.set('args', JSON.stringify(args));
+    try { return await (await fetch(`http://127.0.0.1:${values.port}/agent?${q}`, { signal: AbortSignal.timeout(30000) })).json() as any; } catch (e: any) { return { ok: false, error: String(e.message ?? e) }; }
+  };
+  const speed = async (s: string) => { const r = await ag('set_speed', { speed: s }); if (!r.ok) console.log(`rewind-smoke: set_speed ${s}: ${r.error ?? JSON.stringify(r)}`); await sleep(2000); return !!r.ok; };
+  const log = (r: Row) => {
+    appendFileSync(file, JSON.stringify({ utc: new Date().toISOString(), mode: values.mode, ...r }) + '\n');
+    console.log(`rewind-smoke: ${r.op} code=${r.code} ms=${JSON.stringify(r.ms ?? {})} stats=${JSON.stringify(r.stats ?? {})}`);
+    for (const w of r.why) console.log(`rewind-smoke:   ${r.code === 3 ? 'ENDED' : 'refuse'}: ${w}`);
+  };
+  const pid = pidOf('TS3W.exe'), s = serve(pid, mode.flags);
+  let ended = false;
+  await speed('pause');
+  const snap = await s.cmd('snapshot', 300);
+  log(snap);
+  for (let i = 0; i < Number(values.n) && !ended; i++) {
+    await speed('normal');
+    await sleep(Number(values['run-s']) * 1000);
+    await speed('pause');
+    const r = await s.cmd(mode.op, 300);
+    log(r);
+    ended = r.code === 3;
+    if (mode.op === 'rewind' && r.code !== 0) break;  // refused: later tries would say the same
+  }
+  const exit = await s.quit();
+  let alive = !ended;
+  if (alive) {
+    await speed('normal');
+    await sleep(20000);
+    const st = await ag('game_state');
+    alive = !!st.ok && !!st.result?.in_world;
+    if (!alive) console.log(`rewind-smoke: game_state after the run: ${JSON.stringify(st).slice(0, 200)}`);
+  }
+  console.log(`rewind-smoke: ${values.mode}: ${alive && exit !== 3 ? 'PASS' : 'FAIL'} (tool exit ${exit}, game ${alive ? 'answers' : ended ? 'ended by the tool' : 'does not answer'}); rows in ${file}`);
+  process.exit(alive && exit !== 3 ? 0 : 1);
+}
+
+await main();

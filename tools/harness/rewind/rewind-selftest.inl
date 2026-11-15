@@ -1,0 +1,259 @@
+// Toy selftest of rewind-spike.cpp (included there): one case per guard, each with the path that must work and the path
+// that must be refused. Every case starts its own rewind-toy.exe.
+static int fails;
+static void check(bool ok, const char* what) { printf("  %s %s\n", ok ? "ok  " : "FAIL", what); fails += !ok; }
+#define CHECK(c) check((c), #c)
+
+struct Toy {
+  PROCESS_INFORMATION pi{}; ULONG64 st = 0; Sess S;
+  bool start(const char* exe, const char* mode) {
+    SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
+    HANDLE rdEnd, wrEnd;
+    CreatePipe(&rdEnd, &wrEnd, &sa, 0);
+    SetHandleInformation(rdEnd, HANDLE_FLAG_INHERIT, 0);
+    STARTUPINFOA si{sizeof si}; si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = wrEnd; si.hStdError = wrEnd;
+    std::string cmd = fmt("\"%s\" %s", exe, mode);
+    if (!CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { printf("  FAIL cannot start %s\n", exe); ++fails; return false; }
+    CloseHandle(wrEnd);
+    char line[128]{}; DWORD got = 0;
+    ReadFile(rdEnd, line, sizeof line - 1, &got, nullptr);
+    CloseHandle(rdEnd);
+    if (sscanf_s(line, "state %llx", &st) != 1) { printf("  FAIL no state line: %s\n", line); ++fails; return false; }
+    S.p = pi.hProcess;
+    S.o.retries = 15;
+    if (!attach(S, pi.dwProcessId, false)) { ++fails; return false; }
+    Sleep(150);
+    if (state().bad) { printf("  FAIL toy setup, bad=%x\n", state().bad); ++fails; return false; }
+    return true;
+  }
+  ToyState state() { return rd<ToyState>(S.p, st); }
+  bool cmd(uint32_t c) {
+    wr<uint32_t>(S.p, st + offsetof(ToyState, cmd), c);
+    for (int i = 0; i < 6000; ++i, Sleep(1)) if (!state().cmd) return true;
+    return false;
+  }
+  bool alive() { DWORD c = 0; return GetExitCodeProcess(pi.hProcess, &c) && c == STILL_ACTIVE; }
+  bool advancing() { uint32_t a = state().a; Sleep(30); return alive() && state().a != a; }
+  bool audit() { return cmd(C_AUDIT) && state().bad == 0 && alive(); }
+  bool parkedAt(uint32_t tick) {  // waits until the toy parked itself at that tick
+    for (int i = 0; i < 5000; ++i, Sleep(1)) if (rd<int32_t>(S.p, S.coop + offsetof(RewindCoop, parked)) == 1 && state().tick >= tick) return true;
+    return false;
+  }
+  ~Toy() { freeSnap(S.s); if (pi.hProcess) { TerminateProcess(pi.hProcess, 0); CloseHandle(pi.hThread); } }
+};
+static bool ok(const Result& r) { if (r.code) r.print(); return r.code == 0; }
+static bool refused(const Result& r, const char* word) {
+  bool hit = false;
+  for (auto& w : r.why) hit |= w.find(word) != std::string::npos;
+  if (r.code != 2 || !hit) r.print();
+  return r.code == 2 && hit;
+}
+
+static void caseBasic(const char* exe) {  // memory, registers, region map; equal runs from one snapshot; the clock
+  Toy t; if (!t.start(exe, "")) return;
+  Result s = snapshot(t.S); s.print();
+  CHECK(ok(s) && s.stat("viewsPinned") >= 4 && s.stat("threadsWaiting") >= 3);
+  const uint32_t N = 2000000;
+  ToyState run[2];
+  for (int i = 0; i < 2; ++i) {
+    Sleep(450);
+    Result r = rewind(t.S, false, N);
+    if (i == 0) r.print();
+    CHECK(ok(r) && r.stat("hashEqual") == 1 && r.stat("pagesWritten") > 0);
+    CHECK(t.parkedAt(t.S.s.tick + N));
+    run[i] = t.state();
+  }
+  CHECK(run[0].tick == t.S.s.tick + N && run[0].a == run[0].tick);
+  CHECK(run[0].tick == run[1].tick && run[0].a == run[1].a && run[0].rng == run[1].rng && run[0].allocs == run[1].allocs);
+  CHECK(!memcmp(run[0].blk, run[1].blk, sizeof run[0].blk));
+  CHECK(ok(rewind(t.S, false)) && t.advancing() && t.audit());
+  CHECK(t.state().timeJumps == 0);
+}
+static void caseViews(const char* exe) {
+  Toy t; if (!t.start(exe, "")) return;
+  CHECK(ok(snapshot(t.S)));
+  CHECK(t.cmd(C_SCRIBBLE) && t.cmd(C_MAPNEW) && t.cmd(C_UNMAP_A));
+  Result r = rewind(t.S, false);
+  CHECK(ok(r) && r.stat("viewsRemapped") == 2 && r.stat("viewsUnmapped") == 2 && t.audit());
+  CHECK(t.cmd(C_UNMAP_A_CLOSE));
+  r = rewind(t.S, false);
+  CHECK(ok(r) && r.stat("viewsRemapped") == 2 && r.stat("handlesReinserted") == 1 && t.audit());
+  CHECK(t.cmd(C_REMAP_A_OTHER));
+  r = rewind(t.S, false);
+  CHECK(ok(r) && r.stat("viewsRemapped") == 1 && t.audit());
+  CHECK(t.cmd(C_UNMAP_B));  // no section handle left for B
+  CHECK(refused(rewind(t.S, false), "no section handle is left") && t.advancing());
+  t.S.o.recreateViews = true;
+  r = rewind(t.S, false);
+  CHECK(ok(r) && r.stat("viewsRecreated") == 1 && t.audit());
+}
+static void caseFiles(const char* exe) {
+  Toy t; if (!t.start(exe, "")) return;
+  Result s = snapshot(t.S);
+  CHECK(ok(s) && s.stat("diskFiles") >= 2);
+  CHECK(t.cmd(C_FILE_OPEN) && t.cmd(C_FILE_SEEK));
+  Result r = rewind(t.S, false);
+  CHECK(ok(r) && r.stat("handlesClosed") >= 1 && t.audit());
+  CHECK(t.cmd(C_FILE_CLOSE));
+  r = rewind(t.S, false);
+  CHECK(ok(r) && r.stat("handlesReinserted") == 1 && r.stat("handlesClosed") >= 3 && t.audit());
+  if (s.stat("handlesNotPinned") > 0) {  // a handle kind that cannot be duplicated (ETW registration): closing it is refused
+    CHECK(t.cmd(C_ETW_CLOSE));
+    CHECK(refused(rewind(t.S, false), "cannot be duplicated") && t.advancing());
+  } else printf("  skip: every handle kind of the toy can be duplicated here\n");
+}
+static void caseWaits(const char* exe) {
+  Toy t; if (!t.start(exe, "")) return;
+  CHECK(ok(snapshot(t.S)));
+  uint32_t w0 = t.state().wakes;
+  CHECK(t.cmd(C_SIGNAL) && t.state().wakes == w0 + 1);
+  Result r = rewind(t.S, false);  // the waiter is in the same wait again: left alone
+  CHECK(ok(r) && r.stat("threadsLeft") >= 1 && t.state().wakes == w0);
+  CHECK(t.cmd(C_SPIN_ON));        // the waiter now runs: put back into its wait
+  r = rewind(t.S, false);
+  CHECK(ok(r) && r.stat("threadsRestarted") >= 1 && t.state().spin == 0 && t.state().wakes == w0);
+  CHECK(t.cmd(C_SIGNAL) && t.state().wakes == w0 + 1 && t.audit());
+  CHECK(t.cmd(C_BLOCK2));         // the waiter sits in another wait: nothing can move it
+  t.S.o.retries = 3;
+  CHECK(refused(rewind(t.S, false), "at the snapshot it was") && t.advancing());
+  CHECK(t.cmd(C_UNBLOCK2) && ok(rewind(t.S, false)) && t.audit());
+  CHECK(t.cmd(C_SLEEPER_SPIN) && ok(snapshot(t.S)));  // snapshot with the sleeper running; then it sleeps again
+  wr<uint32_t>(t.S.p, t.st + offsetof(ToyState, sleeperSpin), 0);
+  Sleep(150);
+  r = rewind(t.S, false);         // a thread in a short Sleep takes the snapshot context when the Sleep returns
+  uint32_t spins = t.state().spinCount;
+  Sleep(200);
+  CHECK(ok(r) && r.stat("threadsSetLate") == 1 && t.state().sleeperSpin == 1 && t.state().spinCount != spins && t.audit());
+  wr<uint32_t>(t.S.p, t.st + offsetof(ToyState, sleeperSpin), 0);
+  Sleep(150);
+  CHECK(ok(snapshot(t.S)));
+  CHECK(t.cmd(C_CB_ON));          // the window thread is inside a callback from the kernel
+  CHECK(refused(rewind(t.S, false), "user-callback depth") && t.advancing());
+  CHECK(t.cmd(C_CB_OFF) && ok(rewind(t.S, false)) && t.audit());
+  CHECK(t.cmd(C_GUI));            // a window made after the snapshot: window-system objects are not rewound
+  CHECK(refused(rewind(t.S, false), "window-system objects changed") && t.advancing());
+  t.S.o.allowGui = true;
+  CHECK(ok(rewind(t.S, false)) && t.audit());
+}
+static void caseThreads(const char* exe) {
+  { Toy t; if (!t.start(exe, "")) return;
+    CHECK(ok(snapshot(t.S)) && t.cmd(C_THREAD_NEW));
+    CHECK(refused(rewind(t.S, false), "was made after the snapshot") && t.advancing()); }
+  { Toy t; if (!t.start(exe, "")) return;
+    CHECK(ok(snapshot(t.S)) && t.cmd(C_THREAD_EXIT));
+    CHECK(refused(rewind(t.S, false), "exited after the snapshot") && t.advancing()); }
+  Toy t; if (!t.start(exe, "")) return;
+  CHECK(ok(snapshot(t.S)));
+  uint32_t runs = t.state().tpRuns;
+  CHECK(t.cmd(C_TP_BURST));
+  Sleep(100);
+  CHECK(refused(rewind(t.S, false), "pool worker") && t.advancing());
+  t.S.o.reapWorkers = true;
+  Result r = rewind(t.S, false);
+  CHECK(ok(r) && r.stat("workersReaped") >= 1 && t.state().tpRuns == runs);
+  CHECK(t.cmd(C_TP) && t.state().tpRuns == runs + 1 && t.audit());
+}
+static void caseMemory(const char* exe) {  // stack growth, protection changes, patched code, kernel object states
+  Toy t; if (!t.start(exe, "")) return;
+  CHECK(ok(snapshot(t.S)));
+  CHECK(t.cmd(C_STACK) && t.cmd(C_PROTECT) && t.cmd(C_PATCH));
+  Result r = rewind(t.S, false);
+  CHECK(ok(r) && r.stat("decommitted") >= 1 && t.audit());
+  CHECK(t.cmd(C_STACK) && t.advancing());
+  CHECK(t.cmd(C_SYNC_DRAIN));
+  r = rewind(t.S, false);
+  CHECK(ok(r) && r.stat("semaphoresReset") == 1 && r.stat("eventsReset") == 1 && t.audit());
+  CHECK(t.cmd(C_SYNC_UP) && ok(rewind(t.S, false)) && t.audit());
+  CHECK(t.cmd(C_MUTEX));
+  CHECK(refused(rewind(t.S, false), "changed owner") && t.advancing());
+  CHECK(t.cmd(C_MAPNEW));  // --plan-only: lists the work, changes nothing
+  t.S.o.allowGui = true;
+  Result p1 = rewind(t.S, true), p2 = rewind(t.S, true);
+  CHECK(p1.code == 2 && p1.stat("viewsUnmapped") == 2 && p2.stat("viewsUnmapped") == 2);
+}
+static void caseRefusals(const char* exe) {  // states no snapshot is taken in
+  { Toy t; if (!t.start(exe, "nopark")) return;
+    t.S.o.quiesceMs = 300;
+    CHECK(refused(snapshot(t.S), "did not park") && t.advancing()); }
+  { Toy t; if (!t.start(exe, "nocoop")) return;
+    CHECK(refused(snapshot(t.S), "no cooperation block") && t.advancing());
+    t.S.o.coop = false;  // the caller vouches for a quiet target: the busy thread is caught wherever it is
+    CHECK(ok(snapshot(t.S)));
+    Sleep(100);
+    Result r = rewind(t.S, false);
+    CHECK(ok(r) && r.stat("threadsSet") >= 1 && t.advancing() && t.audit()); }
+  { Toy t; if (!t.start(exe, "audioflag")) return;
+    CHECK(refused(snapshot(t.S), "open sound device") && t.advancing()); }
+  { Toy t; if (!t.start(exe, "audio")) return;
+    if (t.state().audioOpen) {
+      CHECK(refused(snapshot(t.S), "sound module") && t.advancing());
+      t.S.o.allowAudio = true;  // the sound stack also shares memory with the audio service: found as a shared view
+      CHECK(refused(snapshot(t.S), "looks shared with another process") && t.advancing());
+      t.S.o.allowShared = true;
+      CHECK(ok(snapshot(t.S)));
+    } else printf("  skip: no sound device to open\n"); }
+  { Toy t; if (!t.start(exe, "writewatch")) return;
+    CHECK(refused(snapshot(t.S), "write watch") && t.advancing()); }
+  { Toy t; if (!t.start(exe, "extshare")) return;
+    HANDLE m = OpenFileMappingA(FILE_MAP_READ, FALSE, fmt("Local\\rewind-toy-ext-%lu", t.S.pid).c_str());
+    volatile unsigned char* v = m ? (unsigned char*)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : nullptr;
+    CHECK(v && v[0] == 1);
+    CHECK(refused(snapshot(t.S), "looks shared with another process") && t.advancing());
+    t.S.o.allowShared = true;
+    CHECK(ok(snapshot(t.S)));
+    if (v) UnmapViewOfFile((void*)v);
+    if (m) CloseHandle(m); }
+  { Toy t; if (!t.start(exe, "avx")) return;
+    t.S.o.coop = false; t.S.o.retries = 5;
+    CHECK(refused(snapshot(t.S), "upper vector registers") && t.alive()); }
+  { Toy t; if (!t.start(exe, "")) return;
+    t.S.o.forbid = {"winmm"};
+    CHECK(refused(snapshot(t.S), "is loaded") && t.advancing());
+    t.S.o.planOnly = true;  // --plan-only: the refused snapshot stays, so plans can still be listed; a real rewind cannot run
+    CHECK(refused(snapshot(t.S), "is loaded") && t.S.s.have && refused(rewind(t.S, true), "is loaded") && refused(rewind(t.S, false), "no memory copy")); }
+  { Toy t; if (!t.start(exe, "")) return;  // without the clock fix the toy sees the jump: the detector works
+    t.S.o.timeFix = false;
+    CHECK(ok(snapshot(t.S)));
+    Sleep(900);
+    CHECK(ok(rewind(t.S, false)));
+    Sleep(100);
+    CHECK(t.state().timeJumps >= 1); }
+}
+// Run by caseWatchdog in a second host: freezes the toy, marks the phase, and dies without cleaning up.
+static int crashtest(DWORD pid, int phase) {
+  Sess S;
+  if (!attach(S, pid)) return 1;
+  if (!freeze(S)) return 1;
+  guard->phase = phase;
+  TerminateProcess(GetCurrentProcess(), 99);
+  return 0;
+}
+static void caseWatchdog(const char* exe) {
+  for (int phase = 1; phase <= 2; ++phase) {
+    Toy t; if (!t.start(exe, "")) return;
+    char self[MAX_PATH]; GetModuleFileNameA(nullptr, self, MAX_PATH);
+    std::string cmd = fmt("\"%s\" crashtest %lu %d", self, t.S.pid, phase);
+    STARTUPINFOA si{sizeof si}; PROCESS_INFORMATION pi{};
+    CHECK(CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi) != 0);
+    WaitForSingleObject(pi.hProcess, 10000);
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    Sleep(500);
+    if (phase == 1) CHECK(t.advancing());  // host died with the target only suspended: resumed
+    else CHECK(!t.alive());                // host died mid-rewind: the target is ended
+  }
+}
+
+static int selftest(const char* exe, const char* only) {
+  struct { const char* name; void (*fn)(const char*); } cases[] = {
+    {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads},
+    {"memory", caseMemory}, {"refusals", caseRefusals}, {"watchdog", caseWatchdog},
+  };
+  for (auto& c : cases) {
+    if (*only && strcmp(only, c.name)) continue;
+    printf("case %s\n", c.name);
+    fflush(stdout);
+    c.fn(exe);
+  }
+  printf("%s\n", fails ? "FAIL" : "PASS");
+  return fails ? 1 : 0;
+}
