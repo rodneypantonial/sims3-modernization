@@ -2,7 +2,7 @@
 //   node tools/harness/rewind-smoke.ts --self-check
 //       builds tools/harness/rewind (MSVC) and runs the toy selftest (every guard: success and refuse path), then drives
 //       `rewind-spike serve` on a toy the way a game job does. Skips cleanly when the MSVC build tools are missing.
-//   node tools/harness/rewind-smoke.ts --mode plan|plan-probe|strict|override|bridge-plan|bridge-apply|refuse-gpu [--renderer bridge|inproc]
+//   node tools/harness/rewind-smoke.ts --mode plan|plan-probe|strict|override|bridge-plan|bridge-apply|refuse-gpu [--renderer bridge|bridge-rewind|inproc]
 //                                      [--run-s 20] [--n 2] [--port 47891] [--tag t]
 //       queue.ts run.script job, game in world: pause (agent set_speed), snapshot, then n times: play run-s seconds, pause,
 //       rewind or plan; then play on 20 s and check the game still answers. Rows go to probe-out/rewind/<tag>-<mode>.jsonl.
@@ -15,13 +15,15 @@
 //       bridge-plan / bridge-apply   on the patched RTX Remix bridge (docs/270 §12): the bridge client parks the game at a Present and
 //                   passes the ops to the bridge server; plan lists what both sides would do, apply is one real rewind
 //       refuse-gpu  plain DXVK check: the snapshot must be refused because the GPU device sits in TS3W
-//       --renderer bridge|inproc: FAIL at once when NvRemixBridge.exe does not run / runs (wrong Bin state for the job)
+//       --renderer bridge|bridge-rewind|inproc: FAIL at once on the wrong Bin state: bridge = NvRemixBridge.exe runs,
+//                   bridge-rewind = also rewindMode = True in Bin\bridge.conf (the patched copy), inproc = it does not run
 // Verdict: FAIL when the tool ended the game (exit 3), the game is gone, or it no longer answers; a refusal is a result.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { BIN } from './game-exe.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const DIR = resolve(import.meta.dirname, 'rewind'), EXE = join(DIR, 'out', 'rewind-spike.exe'), TOY = join(DIR, 'out', 'rewind-toy.exe');
@@ -52,7 +54,10 @@ export const MODES: Record<string, { flags: string[]; op: 'plan' | 'rewind'; exp
   'refuse-gpu': { flags: GAME, op: 'rewind', expectRefuse: /the GPU device sits in this process/ },
 };
 // Which renderer a job expects: bridge = NvRemixBridge.exe runs (GPU device out of process), inproc = it does not.
-export const rendererOk = (want: string | undefined, bridgeRuns: boolean) => !want || (want === 'bridge') === bridgeRuns;
+// bridge-rewind = the patched bridge copy: the bridge runs and Bin\bridge.conf turns rewindMode on (docs/270 §12.6).
+export const REWIND_ON = /^[ \t]*rewindMode[ \t]*=[ \t]*True[ \t]*\r?$/m;
+export const rendererOk = (want: string | undefined, bridgeRuns: boolean, rewindOn = false) =>
+  !want || (want === 'inproc' ? !bridgeRuns : bridgeRuns && (want !== 'bridge-rewind' || rewindOn));
 
 // One `rewind-spike serve` process: send a command, get its result row.
 export function serve(pid: number, flags: string[]) {
@@ -90,6 +95,9 @@ async function selfCheck() {
   assert.ok(MODES['refuse-gpu'].expectRefuse!.test('module vulkan-1.dll is loaded: the GPU device sits in this process and is not rewound (run under the RTX Remix bridge)'));
   assert.ok(!MODES['refuse-gpu'].expectRefuse!.test('thread 9840 belongs to the sound module dsound.dll'));
   assert.deepEqual([rendererOk('bridge', true), rendererOk('bridge', false), rendererOk('inproc', false), rendererOk('inproc', true), rendererOk(undefined, true)], [true, false, true, false, true]);
+  assert.deepEqual([rendererOk('bridge-rewind', true, true), rendererOk('bridge-rewind', true, false), rendererOk('bridge-rewind', false, true)], [true, false, false]);
+  // real lines: the install copy's bridge.conf ends with the first one; Apex's shipped conf with patch 0015 has the commented one
+  assert.ok(REWIND_ON.test('serverChannelMemSize = 72MB\r\n\r\nrewindMode = True\r\n') && !REWIND_ON.test('serverChannelMemSize = 72MB\n# rewindMode = True\n'));
   const vswhere = join(process.env['ProgramFiles(x86)'] ?? '', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
   if (process.platform !== 'win32' || !existsSync(vswhere)) { console.log('rewind-smoke self-check: flags and parser ok; toy selftest skipped (no MSVC build tools)'); return; }
   let out = '';
@@ -133,7 +141,8 @@ async function main() {
   let bridgeRuns = true;
   try { pidOf('NvRemixBridge.exe'); } catch { bridgeRuns = false; }
   console.log(`rewind-smoke: renderer: ${bridgeRuns ? 'RTX Remix bridge (NvRemixBridge.exe runs)' : 'in process (no NvRemixBridge.exe)'}`);
-  if (!rendererOk(values.renderer, bridgeRuns)) { console.log(`rewind-smoke: ${values.mode}: FAIL (this job expects renderer ${values.renderer}: wrong Bin state)`); process.exit(1); }
+  const conf = join(BIN, 'bridge.conf'), rewindOn = existsSync(conf) && REWIND_ON.test(readFileSync(conf, 'utf8'));
+  if (!rendererOk(values.renderer, bridgeRuns, rewindOn)) { console.log(`rewind-smoke: ${values.mode}: FAIL (this job expects renderer ${values.renderer}: wrong Bin state)`); process.exit(1); }
   const s = serve(pid, mode.flags);
   let ended = false;
   await speed('pause');

@@ -90,7 +90,7 @@
           "--tag",
           "bridge-1115",
           "--renderer",
-          "bridge"
+          "bridge-rewind"
         ]
       },
       "timeoutMin": 20
@@ -139,7 +139,7 @@
           "--tag",
           "bridge-1115",
           "--renderer",
-          "bridge"
+          "bridge-rewind"
         ]
       },
       "timeoutMin": 20
