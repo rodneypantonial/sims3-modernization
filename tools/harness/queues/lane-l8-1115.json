@@ -3,9 +3,9 @@
   "smoke": {
     "id": "bp-l8-smoke",
     "note": "Smoke (4 min BP): the per-arm switches read back (Tier2IcNew bits 5-6 = 3, Tier2RoomGate=1), autoff_t2ic_items > 0, 0 crashes.  10 min, Mode R only (no apply: no Sim, household or not, changes; IcG9 skips lots of the active household, as IcG5): PASS = 0 crashes, no freeze, 0 script errors; the log reads back Tier2IcNew bits 5-6 = 3 and Tier2RoomGate=1; autoff_t2ic_mis == 0 and autoff_t2ic_exc == 0 (gate: 0 mismatches over slots 0-27), autoff_t2ic_eq > 0; autshadow A1-A3 still 0 and autoff_t2_a2 == 0. Read the autshadow level gate lines for World_GetInformationAboutRoomImpl (skip vs fill). DumpOnMismatch=1: any A1-A3 pair writes t=dump/t=row lines to autshadow.jsonl (cap 20); a mismatch: off-t2ic records (slots 25-27 = IcG9) plus those dumps, triage before the next job.",
-    "asi": "game-copy/ts3native.asi.lane-L8-1115",
-    "fixesPackage": "game-copy/ts3fixes.package.lane-L8-1115",
-    "pinReason": "lane-L8-1115 pair (builds.json): feature/lane-L8-1115 on master 30e8feb0 (rows #14 GetPondInfo, #20 LotGetDisplayLevelInfo, #18 Tier2RoomGate, DumpCut) + ts3fixes (autofft2ic IcG9 slots 25-27, DumpCut call)",
+    "asi": "game-copy/ts3native.asi.master-lanes-1115",
+    "fixesPackage": "game-copy/ts3fixes.package.master-lanes-1115",
+    "pinReason": "master-lanes-1115 pair (builds.json, master 84ee284f): lane L8 merged (rows #14, #20, #18 Tier2RoomGate, DumpCut + ts3fixes IcG9 slots 25-27); repinned from lane-L8-1115 2026-11-15",
     "save": "Baseline-BP-Spring",
     "minCounters": 90,
     "ini": {
@@ -65,9 +65,9 @@
     {
       "id": "bp-l8-dry",
       "note": "Dry compare, Baseline-BP-Spring (lot ponds on community lots), 10 min, Mode R only (no apply: no Sim, household or not, changes; IcG9 skips lots of the active household, as IcG5): PASS = 0 crashes, no freeze, 0 script errors; the log reads back Tier2IcNew bits 5-6 = 3 and Tier2RoomGate=1; autoff_t2ic_mis == 0 and autoff_t2ic_exc == 0 (gate: 0 mismatches over slots 0-27), autoff_t2ic_eq > 0; autshadow A1-A3 still 0 and autoff_t2_a2 == 0. Read the autshadow level gate lines for World_GetInformationAboutRoomImpl (skip vs fill). DumpOnMismatch=1: any A1-A3 pair writes t=dump/t=row lines to autshadow.jsonl (cap 20); a mismatch: off-t2ic records (slots 25-27 = IcG9) plus those dumps, triage before the next job.",
-      "asi": "game-copy/ts3native.asi.lane-L8-1115",
-      "fixesPackage": "game-copy/ts3fixes.package.lane-L8-1115",
-      "pinReason": "lane-L8-1115 pair (builds.json): feature/lane-L8-1115 on master 30e8feb0 (rows #14 GetPondInfo, #20 LotGetDisplayLevelInfo, #18 Tier2RoomGate, DumpCut) + ts3fixes (autofft2ic IcG9 slots 25-27, DumpCut call)",
+      "asi": "game-copy/ts3native.asi.master-lanes-1115",
+      "fixesPackage": "game-copy/ts3fixes.package.master-lanes-1115",
+      "pinReason": "master-lanes-1115 pair (builds.json, master 84ee284f): lane L8 merged (rows #14, #20, #18 Tier2RoomGate, DumpCut + ts3fixes IcG9 slots 25-27); repinned from lane-L8-1115 2026-11-15",
       "save": "Baseline-BP-Spring",
       "minCounters": 90,
       "ini": {
@@ -126,9 +126,9 @@
     {
       "id": "ip-l8-dry",
       "note": "Dry compare, Baseline-IP-Spring (world ponds and sea lots, houseboats; the active household owns a houseboat, its lot is skipped), 10 min, Mode R only (no apply: no Sim, household or not, changes; IcG9 skips lots of the active household, as IcG5): PASS = 0 crashes, no freeze, 0 script errors; the log reads back Tier2IcNew bits 5-6 = 3 and Tier2RoomGate=1; autoff_t2ic_mis == 0 and autoff_t2ic_exc == 0 (gate: 0 mismatches over slots 0-27), autoff_t2ic_eq > 0; autshadow A1-A3 still 0 and autoff_t2_a2 == 0. Read the autshadow level gate lines for World_GetInformationAboutRoomImpl (skip vs fill). DumpOnMismatch=1: any A1-A3 pair writes t=dump/t=row lines to autshadow.jsonl (cap 20); a mismatch: off-t2ic records (slots 25-27 = IcG9) plus those dumps, triage before the next job.",
-      "asi": "game-copy/ts3native.asi.lane-L8-1115",
-      "fixesPackage": "game-copy/ts3fixes.package.lane-L8-1115",
-      "pinReason": "lane-L8-1115 pair (builds.json): feature/lane-L8-1115 on master 30e8feb0 (rows #14 GetPondInfo, #20 LotGetDisplayLevelInfo, #18 Tier2RoomGate, DumpCut) + ts3fixes (autofft2ic IcG9 slots 25-27, DumpCut call)",
+      "asi": "game-copy/ts3native.asi.master-lanes-1115",
+      "fixesPackage": "game-copy/ts3fixes.package.master-lanes-1115",
+      "pinReason": "master-lanes-1115 pair (builds.json, master 84ee284f): lane L8 merged (rows #14, #20, #18 Tier2RoomGate, DumpCut + ts3fixes IcG9 slots 25-27); repinned from lane-L8-1115 2026-11-15",
       "save": "Baseline-IP-Spring",
       "minCounters": 90,
       "ini": {

@@ -1,10 +1,10 @@
 {
-  "note": "Lane L10 (2026-11-15, NOT RUN) correctness repros: bouncerskip forced loop (docs/170 §5), inventory-placement leak #1 (docs/192 #1 / docs/191 module 2), one-sided relationship census around NRaas resets (docs/535 §4), EventTracker dispatch-cost probe (docs/545 §5). ts3fixes = game-copy/ts3fixes.package.lane-L10-1115 (master + eventcost, off by default); install game-copy/ts3agent.package.lane-L10-1115. The household is never touched by these actions (velvet_bouncer / nraas_reset_sims refuse household, selected and unknown-scope Sims; place_cancel_loop only opens and closes the hand tool on an item it adds and removes). Run: node tools/harness/queue.ts tools/harness/queues/l10-repros-1115.json",
+  "note": "Lane L10 (2026-11-15, NOT RUN) correctness repros: bouncerskip forced loop (docs/170 §5), inventory-placement leak #1 (docs/192 #1 / docs/191 module 2), one-sided relationship census around NRaas resets (docs/535 §4), EventTracker dispatch-cost probe (docs/545 §5). ts3fixes = game-copy/ts3fixes.package.master-lanes-1115 (master + eventcost, off by default); install game-copy/ts3agent.package.lane-L10-1115. The household is never touched by these actions (velvet_bouncer / nraas_reset_sims refuse household, selected and unknown-scope Sims; place_cancel_loop only opens and closes the hand tool on an item it adds and removes). Run: node tools/harness/queue.ts tools/harness/queues/l10-repros-1115.json",
   "jobs": [
     {
       "id": "bp-bouncerskip-loop",
       "asi": "tested",
-      "fixesPackage": "game-copy/ts3fixes.package.lane-L10-1115",
+      "fixesPackage": "game-copy/ts3fixes.package.master-lanes-1115",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -17,7 +17,7 @@
     {
       "id": "bp-leak-place-mapview",
       "asi": "tested",
-      "fixesPackage": "game-copy/ts3fixes.package.lane-L10-1115",
+      "fixesPackage": "game-copy/ts3fixes.package.master-lanes-1115",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "scriptErrorsMax": 0,
@@ -29,7 +29,7 @@
     {
       "id": "bp-rel-onesided-census",
       "asi": "tested",
-      "fixesPackage": "game-copy/ts3fixes.package.lane-L10-1115",
+      "fixesPackage": "game-copy/ts3fixes.package.master-lanes-1115",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "run": { "profile": { "minutes": 32, "seed": 12345, "noSamplers": true, "repro": "rel-onesided-census" } },
@@ -39,7 +39,7 @@
     {
       "id": "bp-event-cost-probe",
       "asi": "tested",
-      "fixesPackage": "game-copy/ts3fixes.package.lane-L10-1115",
+      "fixesPackage": "game-copy/ts3fixes.package.master-lanes-1115",
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
       "scriptErrorsMax": 0,

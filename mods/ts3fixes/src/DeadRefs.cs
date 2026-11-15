@@ -893,6 +893,7 @@ namespace Ts3Fixes
         // owner, or its owner object destroyed; then ObjectClickedOn is cleared as EA's handler would at disposal). A process
         // that names no object also loses its state listener. No Sim is touched. [994] handlers.
         static readonly MethodInfo sCpAddListeners = typeof(CookingProcess).GetMethod("AddObjectListeners", kDrAll);
+        delegate void CpAddFn(); // CookClickListener.cs swaps AddObjectListeners: MethodInfo.Invoke with a target would throw (swapinvoke selftest)
         static readonly FieldInfo sCpStateListener = typeof(CookingProcess).GetField("mStateChangedListener", kDrAll);
 
         // shortcut: a live owner whose CookingProcess is another process still counts as live; tighten if load scans show such handlers
@@ -964,8 +965,8 @@ namespace Ts3Fixes
                 foreach (Sims3.Gameplay.Objects.Appliances.Fridge f in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Objects.Appliances.Fridge>()) if (!f.HasBeenDestroyed && f.LotCurrent != null) { host = f; break; }
                 if (host == null) throw new InvalidOperationException("cooking seed: no fridge in the world");
                 CookingProcess a = new CookingProcess(), b = new CookingProcess();
-                a.ObjectClickedOn = host; sCpAddListeners.Invoke(a, null); a.ObjectClickedOn = null;
-                b.ObjectClickedOn = host; sCpAddListeners.Invoke(b, null);
+                a.ObjectClickedOn = host; ((CpAddFn)Delegate.CreateDelegate(typeof(CpAddFn), a, sCpAddListeners))(); a.ObjectClickedOn = null;
+                b.ObjectClickedOn = host; ((CpAddFn)Delegate.CreateDelegate(typeof(CpAddFn), b, sCpAddListeners))();
                 sCkObj = host; sCkA = a; sCkB = b;
                 return "cooking seed: two processes on " + host.GetType().Name + " " + host.ObjectId.Value + ", one let go, one dead";
             }
