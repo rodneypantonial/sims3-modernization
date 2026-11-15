@@ -1,5 +1,5 @@
 {
- "note": "lane-L9-1115 (PREPARED, NOT RUN; correctness only, no timing): the lane L9 native misc switches (branch feature/lane-L9-1115, ts3native 0.36.256-laneL9-1115). 2 x BP 10 min. Job 1 turns on the new logging / exact switches together: [EqualsFast] Enabled=1 SmallEnums=1 (exact compare, docs/258 §8), [AutShadow] SatbTripwire=1 (count + lines, docs/206 §15), [AnimPhase] Enabled=1 (timers, docs/22 §6 G10), [StallWatch] Enabled=1 (stall sampler, docs/67 §25). Job 2: [Verify] Enabled=1 with [MonoThread] (F1 chained behind the verify stub, docs/120 §9.4). Household Sims untouched by construction: no switch here changes what any Sim does (timers, logging, exact equality); a script error or a crash fails the job. Pass: no crash, 0 script errors, switch OK lines read back, counters read back. Run: node tools/harness/queue.ts tools/harness/queues/lane-L9-1115.json",
+ "note": "lane-L9-1115 (PREPARED, NOT RUN; correctness only, no timing): the lane L9 native misc switches (branch feature/lane-L9-1115, ts3native 0.36.261-lanes1). 2 x BP 10 min. Job 1 turns on the new logging / exact switches together: [EqualsFast] Enabled=1 SmallEnums=1 (exact compare, docs/258 §8), [AutShadow] SatbTripwire=1 (count + lines, docs/206 §15), [AnimPhase] Enabled=1 (timers, docs/22 §6 G10), [StallWatch] Enabled=1 (stall sampler, docs/67 §25). Job 2: [Verify] Enabled=1 with [MonoThread] (F1 chained behind the verify stub, docs/120 §9.4). Household Sims untouched by construction: no switch here changes what any Sim does (timers, logging, exact equality); a script error or a crash fails the job. Pass: no crash, 0 script errors, switch OK lines read back, counters read back. Run: node tools/harness/queue.ts tools/harness/queues/lane-L9-1115.json",
  "jobs": [
   {
    "id": "bp-l9-diag",
@@ -25,7 +25,7 @@
    "run": {"profile": {"seed": 12345, "minutes": 10, "noSamplers": true}},
    "nativeRequire": "@anReady>=1,@ssReady>=1,anAdvN>=1,anEvalN>=1",
    "logRequire": {
-    "^ts3native 0.36.256-laneL9-1115 ": 1,
+    "^ts3native 0.36.261-lanes1 ": 1,
     "^OK   equals fast .*SmallEnums=1": 1,
     "^OK   anim phase timers in rig pose 0x940430 .*: 4 call sites": 1,
     "^OK   stall watch \\(docs/67 §25\\): ": 1
@@ -34,8 +34,8 @@
     "^(SKIP|FAIL) (anim phase|stall watch)": 0
    },
    "regexCases": {
-    "^ts3native 0.36.256-laneL9-1115 ": {
-     "match": ["ts3native 0.36.256-laneL9-1115 2026-11-15 09:00:05"],
+    "^ts3native 0.36.261-lanes1 ": {
+     "match": ["ts3native 0.36.261-lanes1 2026-11-15 09:44:15"],
      "noMatch": ["ts3native 0.36.256-jitbundle2 2026-11-14 12:13:00"]
     },
     "^OK   equals fast .*SmallEnums=1": {
@@ -58,7 +58,7 @@
   },
   {
    "id": "bp-l9-f1verify",
-   "note": "[est 14 min] BP 10 min, correctness only: [Verify] Enabled=1 next to [MonoThread] (release on, N2mPrivate=1). Pass: no crash, 0 script errors, the F1 chained line (F1 rides behind the verify stub instead of skipping), no F1 SKIP. Not a timing run.",
+   "note": "[est 14 min] BP 10 min, correctness only: [Verify] Enabled=1 Threads=1 (the nativeToManaged probe is in the Threads group; with 0 probes F1 installs plainly) next to [MonoThread] (release on, N2mPrivate=1). Pass: no crash, 0 script errors, the F1 chained line (F1 rides behind the verify stub instead of skipping), no F1 SKIP. Not a timing run.",
    "asi": "game-copy/ts3native.asi.master-lanes-1115",
    "iniBase": "game-copy/ts3native.ini.master-lanes-1115",
    "fixesPackage": "game-copy/ts3fixes.package.rc1111e",
@@ -72,20 +72,21 @@
    "timeoutMin": 30,
    "ini": {
     "Verify.Enabled": 1,
+    "Verify.Threads": 1,
     "MonoThread.Enabled": 1,
     "MonoThread.N2mPrivate": 1
    },
    "run": {"profile": {"seed": 12345, "minutes": 10, "noSamplers": true}},
    "logRequire": {
-    "^ts3native 0.36.256-laneL9-1115 ": 1,
+    "^ts3native 0.36.261-lanes1 ": 1,
     "^OK   mono thread F1: chained behind \\[Verify\\] ": 1
    },
    "logForbid": {
     "^SKIP mono thread F1": 0
    },
    "regexCases": {
-    "^ts3native 0.36.256-laneL9-1115 ": {
-     "match": ["ts3native 0.36.256-laneL9-1115 2026-11-15 09:00:05"],
+    "^ts3native 0.36.261-lanes1 ": {
+     "match": ["ts3native 0.36.261-lanes1 2026-11-15 09:44:15"],
      "noMatch": ["ts3native 0.36.256-jitbundle2 2026-11-14 12:13:00"]
     },
     "^OK   mono thread F1: chained behind \\[Verify\\] ": {
