@@ -11,7 +11,8 @@ Apex's installed files; the built pair goes into a copy under `game-copy/` (git-
 |---|---|
 | `0015-bridge-rewind-mode.patch` | The patch, as it sits on the local branch `feature/bridge-rewind` of the Apex clone |
 | `build.cmd` | Clones Apex at the release tag, adds the patch, makes a venv with meson and ninja, runs Apex's `build.cmd` |
-| `PR-DRAFT.md` | Pull request text for Apex's repo (opened by Rodney after our runs pass) |
+| `PR-BODY.md` | Pull request body for Apex's repo, in their template |
+| `PR-DRAFT.md` | Title, the `gh pr create --draft` command, and what to fill in before it leaves draft |
 | `TEST-GUIDE.md` | Plain steps for Apex's maintainer to try it |
 
 ## Steps
@@ -24,12 +25,15 @@ Apex's installed files; the built pair goes into a copy under `game-copy/` (git-
    (`tools/turbo-compat.ts`): move both to the new tag, delete `apex-repo`, build again.
 3. Test arm: Bin state `apex-rewind` (`node tools/turbo-compat.ts snapshot <dir>`, `state <dir> apex-rewind`, run,
    `restore <dir>`). The chain `probe-out/queue/chain-rewind-smoke-1115.sh` does this around queue `rewind-bridge-1115`.
-4. Read: rows in `probe-out/rewind/bridge-1115-*.jsonl` (`bridge*` stats and refuse lines), and the server's `[Rewind]`
+4. Offline tests, no game: in the Apex clone, `native\remix-bridge\test-rewind.cmd` after its `build.cmd` (the server
+   logic on a D3D9 device, and a 32-bit app through the built pair; docs/270 §12.4).
+5. Read: rows in `probe-out/rewind/bridge-1115-*.jsonl` (`bridge*` stats and refuse lines), and the server's `[Rewind]`
    lines in `Bin\rtx-remix\logs\bridge64.log` (the chain copies the logs into its snapshot folder).
 
 ## Changing the patch
 
 Edit the fetched source in `apex-repo\native\remix-bridge\src\bridge\`, build, then write the diff against the tree with
 patches 0001-0014 applied back to `patches\0015-bridge-rewind-mode.patch` (keep its two header lines), copy it here, and
-commit both. Apex's rules for that repo: its `CONTRIBUTING.md`, `docs/PUBLIC-TEXT-POLICY.md`
+commit both. The patch also holds the two tests (`bridge/test/rtx/unit/test_rewind_*.cpp`) and their meson entries;
+run `test-rewind.cmd` before committing. Apex's rules for that repo: its `CONTRIBUTING.md`, `docs/PUBLIC-TEXT-POLICY.md`
 (`python tools/public_text_check.py` must pass), and the code style in the fetched source's `AGENTS.md`.
