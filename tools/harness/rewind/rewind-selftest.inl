@@ -237,6 +237,7 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
         CHECK(ReadProcessMemory(t.S.p, (void*)av, &x, 1, nullptr));
         x ^= 0x5A;
         CHECK(WriteProcessMemory(t.S.p, (void*)av, &x, 1, nullptr));
+        t.S.o.reapWorkers = true;  // the sound stack starts idle pool workers of its own after the snapshot now and then
         Result r = rewind(t.S, false);
         CHECK(ok(r) && r.stat("viewsAudioMoved") == 1 && t.advancing());
         t.S.o.allowAudio = false;  // without it, the same change (still there: the view is not put back) refuses before any change
@@ -403,8 +404,12 @@ static void caseCatch(const char* exe) {
     t.S.o.retries = 3; t.S.o.catchMs = 500;
     uint32_t b0 = t.state().busyRuns;
     Result r = rewind(t.S, false); r.print();
-    CHECK(refused(r, "differs: esp") && r.stat("catchPolls") > 0 && r.stat("threadsCaught") == 0);
-    CHECK(t.state().busyRuns > b0 && t.advancing() && t.state().bad == 0); }
+    // the shallow wait still shows up for a few us now and then; when the catch hits one, the rewind is exact instead
+    if (ok(r)) CHECK(r.stat("threadsCaught") >= 1 && t.state().busyRuns == b0 && t.audit() && t.advancing());
+    else {
+      CHECK(refused(r, "differs: esp") && r.stat("catchPolls") > 0 && r.stat("threadsCaught") == 0);
+      CHECK(t.state().busyRuns > b0 && t.advancing() && t.state().bad == 0);
+    } }
   Toy t; if (!t.start(exe, "")) return;  // ~300 us gap per pulse: caught there
   CHECK(ok(snapshot(t.S)));
   uint32_t b0 = t.state().busyRuns;
