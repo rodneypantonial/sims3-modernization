@@ -120,6 +120,17 @@ static void JcInlineStub();
 static void* g_jcInlineStubP = (void*)JcInlineStub;  // an inlined site calls through this cell: its code is built in a scratch buffer
 static bool g_jitLeafOnly = true;    // [MonoJit] DirectLeaf: docs/223 §8 "narrow scope first": no chains, no guarded callvirt
 static bool g_jitTrap;               // [MonoJit] Trap=1 (docs/537 §3): call sites open the reader-trap window
+// [MonoJit] FaultRecover (docs/223 §8 "Recovery", docs/537 §29; default 1: ships with the JIT, Rodney 2026-11-15): JitFrVeh. FaultTest=<name> / FaultTestN=<n> (test only,
+// needs FaultRecover=1): the first compiled method whose name ends in <name> reads address 0 on call <n> of its normal body
+static bool g_jitFrOn;
+static PVOID g_jitFrVeh;
+static char g_jitFrTestName[96];
+static LONG g_jitFrTestN;            // 0 = no FaultTest
+static const u8* g_jitFrTestRm;      // the method the hook went into (one per session)
+static bool g_jitFrTestNow;          // JitCompile: the method being compiled gets the hook
+static char g_jitFrBad[32][96];      // names faulted this session: a new transform of one is refused (JitOne)
+static int g_jitFrBadN;
+static LONG g_jitFrLogN;
 
 static bool JitEndsWith(const char* full, const char* key) {  // "ns.Class.Method" ends in "Class.Method" at a dot
     const size_t fl = strlen(full), l = strlen(key);
@@ -1219,6 +1230,8 @@ static const char* JitCompile(u8* rm) {
     if (g_jitMethN >= g_jitMethCap) return ts3native_counters.jitTableFull++, "method table full";
     if (g_jcn) g_jcn->meth = g_jitMethN;  // count mode: the index this method gets if it compiles
     if (rm[0x41] && !g_jitWide) return "exception clauses";
+    g_jitFrTestNow = false;
+    if (g_jitFrTestN > 0 && !g_jitFrTestRm) { char nm[96]; g_jitFrTestNow = JitEndsWith(JitMethodName(rm, nm, sizeof(nm)), g_jitFrTestName); }
     unsigned short* code = *(unsigned short**)rm;
     int words = *(unsigned short*)(rm + 0x3A);
     if (words >= JIT_MAX_WORDS) return "too many mint words";
@@ -1311,6 +1324,12 @@ static const char* JitCompile(u8* rm) {
             // shortcut: a branch back to word 0 counts as a call too (rare: M.verifyOk names those methods), fine for a census
             if (!k && !g_jitLazyPass) e.incAbs(&g_jcn->calls[g_jitMethN]);
             e.incAbs(&g_jcn->posRun[g_jitMethN]);
+        }
+        if (!k && !g_jitLazyPass && g_jitFrTestNow) {  // [MonoJit] FaultTest: call N of the normal body reads address 0 (JitFrVeh resumes it)
+            e.incAbs(&ts3native_counters.frTestCalls);
+            e.b(0x81); e.b(0x3D); e.d((DWORD)(uintptr_t)&ts3native_counters.frTestCalls); e.d((DWORD)g_jitFrTestN);  // cmp dword [abs], N
+            e.b(0x75); e.b(6);             // jne past the load
+            e.b(0x8B); e.b(0x05); e.d(0);  // mov eax, [0]
         }
         const unsigned short* ip = code + posW[k];
         DWORD op = posOp[k];
@@ -1741,6 +1760,7 @@ static const char* JitCompile(u8* rm) {
     if (g_jitPatched) JitPatchMeth(M, true);
     ts3native_counters.jitMethods = g_jitMethN;
     ts3native_counters.jitCodeKB = (LONG)(g_jitCodeUsed >> 10);
+    if (g_jitFrTestNow) g_jitFrTestRm = rm, Log("jit: FaultTest armed on %s: call %ld of its normal body faults (test only)", M.name, g_jitFrTestN);
     if (lazyEntry) {
         if (JitLazyCell* lc = JitLazyCellFor(rm)) lc->entry = lazyEntry, ts3native_counters.jitLazyBodies++;
         if (rm[0x41] && g_jitClauseLogN++ < 64) {  // ClauseLazy: the proof line (the host's text), with the clause table as read
@@ -1819,6 +1839,190 @@ static void JitClausePublished(int meth) {
     g_jitClMeth[g_jitClMethN++] = meth;
     ts3native_counters.clBodies++;
     if (!g_jitClVeh) g_jitClVeh = AddVectoredExceptionHandler(0, JitClauseVeh);
+}
+
+// ---- [MonoJit] FaultRecover (docs/223 §8 "Recovery", docs/537 §29), on by default with the JIT (0 = off). A first vectored handler for system faults
+// (access violation, in-page error, illegal / privileged instruction, integer divide / overflow, stack overflow) whose eip is inside a
+// compiled method, or (sim thread) whose stack holds a return address into one in its top 64 words (a helper the body called).
+// That method goes back to EA's interpreter for the session (words restored, lazy cells and guard sites cleared, its name refused
+// by later compiles). The fault is resumed only where that is exact: Mode=1, no Capture, sim thread, eip in the normal body, not a
+// string instruction, and every instruction from the position's start to eip is one JitFrClean knows to write no memory (a counter
+// inc aside) and none of esi / esp / ebp / ebx: the interpreter state is then the position's start state, so EmitExit's contract
+// (edi = [ebp-4] = ip, eax = edx = the word's original opcode, jmp to the live entry) hands the instruction to EA's handler, which runs
+// it again (and throws, or faults in EA's code, as without the JIT). Anything else: one log line, the fault goes on to the game's
+// handlers. A fault with neither eip nor such a return address in the region is never touched.
+static bool JitFrBanned(const char* name) {
+    for (int i = 0; i < g_jitFrBadN; i++) if (!strcmp(g_jitFrBad[i], name)) return true;
+    return false;
+}
+static JitMeth* JitFrMethAt(DWORD a) {
+    if (a < (DWORD)(uintptr_t)g_jitCode || a >= (DWORD)(uintptr_t)g_jitCodeEnd) return NULL;
+    for (int i = 0; i < g_jitMethN; i++) {
+        JitMeth& m = g_jitMeth[i];
+        if (a >= (DWORD)(uintptr_t)m.native0 && a < (DWORD)(uintptr_t)m.native0 + (DWORD)m.bytes) return &m;
+    }
+    return NULL;
+}
+// the normal-body position whose code holds eip (the last label at or below it); NULL = before the first: the lazy body
+static const JitEnt* JitFrPos(const JitMeth& m, DWORD eip) {
+    const JitEnt* best = NULL;
+    for (int k = m.pos0; k < m.posN; k++) {
+        const JitEnt* en = JitFind((DWORD)(uintptr_t)(m.code + g_jitPos[k]));
+        if (en && en->native && (DWORD)(uintptr_t)en->native <= eip && (!best || en->native >= best->native)) best = en;
+    }
+    return best;
+}
+static bool JitFrCounter(DWORD a) {  // an inc [abs] there is bookkeeping, not interpreter state
+    const DWORD c = (DWORD)(uintptr_t)&ts3native_counters, j = (DWORD)(uintptr_t)g_jcn;
+    return (a >= c && a < c + sizeof(ts3native_counters)) || (g_jcn && a >= j && a < j + sizeof(*g_jcn));
+}
+// ModRM (+ SIB + displacement) at q: its length; abs = the address of a [disp32] operand
+static int JitFrModrm(const u8* q, int& mod, int& reg, int& rm, DWORD& abs) {
+    mod = q[0] >> 6, reg = (q[0] >> 3) & 7, rm = q[0] & 7, abs = 0;
+    if (mod == 3) return 1;
+    if (mod == 0 && rm == 5) { memcpy(&abs, q + 1, 4); return 5; }
+    const int sib = rm == 4 ? 1 : 0;
+    if (sib && mod == 0 && (q[1] & 7) == 5) return 6;
+    return 1 + sib + (mod == 1 ? 1 : mod == 2 ? 4 : 0);
+}
+static bool JitFrR(int r) { return r != EBX && r != ESP_ && r != EBP && r != ESI; }
+static bool JitFrR8(int r) { return (r & 3) != EBX; }  // al..dl, ah..dh; bl / bh are ebx
+// [p, end): every instruction known and harmless to rerun from p (see above). Unknown bytes = false. Jumps may go anywhere: a body's
+// jumps inside a position only go forward and its backward jumps only to position starts (Em, Fix), so the path from p to eip ran
+// only bytes in [p, eip).
+static bool JitFrClean(const u8* p, const u8* end) {
+    while (p < end) {
+        const u8* q = p;
+        bool o16 = false;
+        while (*q == 0x66) o16 = true, q++;
+        const int iz = o16 ? 2 : 4;
+        const u8 op = *q++;
+        int mod = 0, reg = 0, rm = 0;
+        DWORD abs = 0;
+        bool ok = true;
+        if (op < 0x40 && (op & 7) < 6) {  // add / or / adc / sbb / and / sub / xor / cmp
+            const bool cmp = (op >> 3) == 7, b8 = !(op & 1);
+            if ((op & 7) < 4) {
+                q += JitFrModrm(q, mod, reg, rm, abs);
+                const int dst = (op & 7) < 2 ? rm : reg;
+                ok = cmp || (((op & 7) >= 2 || mod == 3) && (b8 ? JitFrR8(dst) : JitFrR(dst)));
+            } else q += (op & 7) == 4 ? 1 : iz;
+        } else if (op >= 0x40 && op < 0x50) ok = JitFrR(op & 7);  // inc / dec r32
+        else if (op == 0x69 || op == 0x6B) q += JitFrModrm(q, mod, reg, rm, abs) + (op == 0x69 ? iz : 1), ok = JitFrR(reg);
+        else if (op >= 0x70 && op < 0x80) q += 1;
+        else if (op == 0x80 || op == 0x81 || op == 0x83) {
+            q += JitFrModrm(q, mod, reg, rm, abs) + (op == 0x81 ? iz : 1);
+            ok = reg == 7 || (mod == 3 && (op == 0x80 ? JitFrR8(rm) : JitFrR(rm)));
+        } else if (op == 0x84 || op == 0x85) q += JitFrModrm(q, mod, reg, rm, abs);
+        else if (op == 0x88 || op == 0x89) q += JitFrModrm(q, mod, reg, rm, abs), ok = mod == 3 && (op == 0x88 ? JitFrR8(rm) : JitFrR(rm));
+        else if (op == 0x8A || op == 0x8B) q += JitFrModrm(q, mod, reg, rm, abs), ok = op == 0x8A ? JitFrR8(reg) : JitFrR(reg);
+        else if (op == 0x8D) q += JitFrModrm(q, mod, reg, rm, abs), ok = mod != 3 && JitFrR(reg);
+        else if (op == 0x90 || op == 0x98 || op == 0x99) {}
+        else if (op == 0xA1) q += 4;
+        else if (op == 0xA8 || op == 0xA9) q += op == 0xA8 ? 1 : iz;
+        else if (op >= 0xB0 && op < 0xB8) q += 1, ok = JitFrR8(op & 7);
+        else if (op >= 0xB8 && op < 0xC0) q += iz, ok = JitFrR(op & 7);
+        else if (op == 0xC0 || op == 0xC1 || (op >= 0xD0 && op <= 0xD3)) {
+            q += JitFrModrm(q, mod, reg, rm, abs) + (op <= 0xC1 ? 1 : 0);
+            ok = mod == 3 && (op & 1 ? JitFrR(rm) : JitFrR8(rm));
+        } else if (op == 0xE9 || op == 0xEB) q += op == 0xE9 ? 4 : 1;
+        else if (op == 0xF6 || op == 0xF7) {
+            q += JitFrModrm(q, mod, reg, rm, abs);
+            if (reg < 2) q += op == 0xF6 ? 1 : iz;                                   // test
+            else if (reg < 4) ok = mod == 3 && (op == 0xF6 ? JitFrR8(rm) : JitFrR(rm));  // not / neg
+        }  // mul / imul / div / idiv: eax, edx only
+        else if (op == 0xFF) {
+            q += JitFrModrm(q, mod, reg, rm, abs);
+            ok = reg < 2 && (mod == 3 ? JitFrR(rm) : reg == 0 && mod == 0 && rm == 5 && JitFrCounter(abs));
+        } else if (op == 0x0F) {
+            const u8 o2 = *q++;
+            if (o2 >= 0x80 && o2 < 0x90) q += 4;
+            else if (o2 >= 0x90 && o2 < 0xA0) q += JitFrModrm(q, mod, reg, rm, abs), ok = mod == 3 && JitFrR8(rm);
+            else if ((o2 >= 0x40 && o2 < 0x50) || o2 == 0xAF || o2 == 0xB6 || o2 == 0xB7 || o2 == 0xBE || o2 == 0xBF) q += JitFrModrm(q, mod, reg, rm, abs), ok = JitFrR(reg);
+            else if (o2 == 0xA3) q += JitFrModrm(q, mod, reg, rm, abs);  // bt
+            else ok = false;
+        } else ok = false;  // push / pop / call / ret / string ops / x87 / SSE / prefixes / anything else
+        if (!ok) return false;
+        p = q;
+    }
+    return p == end;
+}
+static bool JitFrStringOp(const u8* p) {  // a rep / string instruction may have moved esi / edi before it faulted
+    while (*p == 0x66) p++;
+    return *p == 0xF2 || *p == 0xF3 || (*p >= 0xA4 && *p <= 0xA7) || (*p >= 0xAA && *p <= 0xAF);
+}
+static bool JitFrRetAddr(const JitMeth& m, const u8* w) {  // w follows a call: E8 rel32, FF 15 [abs] or FF /2 reg
+    return w >= m.native0 + 6 && (w[-5] == 0xE8 || (w[-6] == 0xFF && w[-5] == 0x15) || (w[-2] == 0xFF && (w[-1] & 0xF8) == 0xD0));
+}
+static void JitFrBan(JitMeth& m) {
+    if (!m.dead) m.dead = true, JitPatchMeth(m, false), JitLazyOff(m.rm);
+    if (!JitFrBanned(m.name) && g_jitFrBadN < 32) strcpy_s(g_jitFrBad[g_jitFrBadN++], m.name);
+}
+// shortcut: no g_jitCs here (a compile on another thread could race the ban); compiles run on the sim thread, the faulting one
+static LONG CALLBACK JitFrVeh(EXCEPTION_POINTERS* x) {
+    const DWORD code = x->ExceptionRecord->ExceptionCode;
+    switch (code) {
+    case EXCEPTION_ACCESS_VIOLATION: case EXCEPTION_IN_PAGE_ERROR: case EXCEPTION_ILLEGAL_INSTRUCTION: case EXCEPTION_PRIV_INSTRUCTION:
+    case EXCEPTION_INT_DIVIDE_BY_ZERO: case EXCEPTION_INT_OVERFLOW: case EXCEPTION_STACK_OVERFLOW: break;
+    default: return EXCEPTION_CONTINUE_SEARCH;
+    }
+    Ts3nCounters& C = ts3native_counters;
+    CONTEXT* c = x->ContextRecord;
+    const DWORD eip = c->Eip;
+    const bool sim = GetCurrentThreadId() == g_jitSimTid;
+    const bool inRegion = eip >= (DWORD)(uintptr_t)g_jitCode && eip < (DWORD)(uintptr_t)g_jitCodeEnd;
+    JitMeth* m = JitFrMethAt(eip);
+    if (!inRegion) {
+        if (!sim) return EXCEPTION_CONTINUE_SEARCH;
+        __try {
+            const DWORD* sp = (const DWORD*)(uintptr_t)c->Esp;
+            for (int i = 0; i < 64 && !m; i++) {
+                JitMeth* r = JitFrMethAt(sp[i]);
+                if (r && JitFrRetAddr(*r, (const u8*)(uintptr_t)sp[i])) m = r;
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        if (!m) return EXCEPTION_CONTINUE_SEARCH;  // not ours: untouched
+    }
+    const JitEnt* at = NULL;
+    const char* why = !m ? "no compiled method there (a shared stub)"
+                    : !inRegion ? "in a helper the body called (a return address on the stack)"
+                    : code == EXCEPTION_STACK_OVERFLOW ? "stack overflow"
+                    : !sim ? "not the sim thread"
+                    : g_jitMode != 1 || g_jcOn ? "Mode=2 or Capture=1"
+                    : !(at = JitFrPos(*m, eip)) ? "in the lazy body (no frame to hand to EA)"
+                    : JitFrStringOp((const u8*)(uintptr_t)eip) ? "a string instruction"
+                    : !JitFrClean(at->native, (const u8*)(uintptr_t)eip) ? "the position had already written state"
+                    : NULL;
+    if (m) JitFrBan(*m);
+    if (!why) {
+        __try { *(DWORD*)(uintptr_t)(c->Ebp - 4) = at->ip; } __except (EXCEPTION_EXECUTE_HANDLER) { why = "the frame is not writable"; }
+    }
+    const bool log = InterlockedIncrement(&g_jitFrLogN) <= 64;
+    if (!why) {
+        if (JitClauseHit(eip)) JitClauseKill(2, "fault recovered (FaultRecover)");  // docs/537 §24 kill switch, as JitClauseVeh would
+        c->Edi = at->ip, c->Eax = c->Edx = at->orig, c->Eip = g_jitTableP[at->orig];
+        InterlockedIncrement(&C.frRecovered);
+        if (log) Log("jit: fault recovered: 0x%08lX at eip %08lX in %s word %ld: EA's interpreter runs that instruction, the method is off for the session",
+                     code, eip, m->name, (long)((const unsigned short*)(uintptr_t)at->ip - m->code));
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    InterlockedIncrement(&C.frPassed);
+    if (log) Log("jit: fault passed on: 0x%08lX at eip %08lX in %s: %s; %sthe game's handlers get the fault", code, eip, m ? m->name : "the code region", why,
+                 m ? "the method is off for the session, " : "");
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+static void JitFrInstall(const wchar_t* ini) {
+    if (!GetPrivateProfileIntW(L"MonoJit", L"FaultRecover", 1, ini)) return;
+    if (!(g_jitFrVeh = AddVectoredExceptionHandler(1, JitFrVeh))) { Log("SKIP mono jit FaultRecover: AddVectoredExceptionHandler (err %lu)", GetLastError()); return; }
+    g_jitFrOn = true, ts3native_counters.frOn = 1;
+    wchar_t w[96] = L"";
+    GetPrivateProfileStringW(L"MonoJit", L"FaultTest", L"", w, 96, ini);
+    int i = 0;
+    for (; w[i] && i < 95; i++) g_jitFrTestName[i] = (char)w[i];
+    g_jitFrTestName[i] = 0;
+    const int n = GetPrivateProfileIntW(L"MonoJit", L"FaultTestN", 1000, ini);
+    g_jitFrTestN = i ? (n > 0 ? n : 1) : 0;
+    if (g_jitFrTestN) Log("jit: FaultTest=%s FaultTestN=%ld: that method's normal body faults once (test only)", g_jitFrTestName, g_jitFrTestN);
 }
 
 // ---- JitEnter: the jump-table entry of JIT_OP (eax = edx = JIT_OP, edi = ip); jitCalls counts entries: calls and returns into a method ----
@@ -2555,6 +2759,7 @@ static const char* JitOne(BYTE* rm, void* ctx, char* name, int nameN, char* note
     if (!*(void**)rm) return NULL;
     JitMethodName(rm, name, nameN);
     if (!JitListed(name)) return NULL;
+    if (JitFrBanned(name)) return "faulted earlier this session (FaultRecover)";
     if (g_jitSimTid && GetCurrentThreadId() != g_jitSimTid) return "another thread";
     if (*g_jitForceJit != 0x75) return "MonoPatcher ForceJIT is on";
     for (int i = 0; i < g_jitMethN; i++) if (g_jitMeth[i].rm == rm) return NULL;  // a repeat transform: compiled once
@@ -2829,11 +3034,12 @@ static bool ApplyMonoJit(const wchar_t* ini) {
         C.jitTrapOn = 1;
     }
     if (GetPrivateProfileIntW(L"MonoJit", L"Capture", 0, ini)) JitCaptureOn(ini);
+    JitFrInstall(ini);  // docs/537 §29
     g_jitMode = mode;
     g_jitPatched = true;
     C.jitSwitch = 1;
     C.jitOn = mode;
     g_ilpPost = JitPostPass;
-    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %lu KB (CodeKB), %d methods (MaxMethods), Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d, Count=%d, FastCopy=%d, Ldsflda=%d, BoundCall=0x%lX, ClauseLazy=%d, RetTeardown=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, (unsigned long)(g_jitCodeBytes >> 10), g_jitMethCap, C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0, g_jcn ? 1 : 0, g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0, (unsigned long)C.bcOn, g_jitClauseLazy ? 1 : 0, g_jitRtOn ? 1 : 0);
+    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %lu KB (CodeKB), %d methods (MaxMethods), Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d, Count=%d, FastCopy=%d, Ldsflda=%d, BoundCall=0x%lX, ClauseLazy=%d, RetTeardown=%d, FaultRecover=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, (unsigned long)(g_jitCodeBytes >> 10), g_jitMethCap, C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0, g_jcn ? 1 : 0, g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0, (unsigned long)C.bcOn, g_jitClauseLazy ? 1 : 0, g_jitRtOn ? 1 : 0, g_jitFrOn ? 1 : 0);
     return true;
 }
