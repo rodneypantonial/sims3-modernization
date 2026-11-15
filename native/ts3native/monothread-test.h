@@ -616,6 +616,29 @@ static void TestMonoThreadM5() {
         g_mtExec = e0, g_mtSig = s0, g_mtUncoll = u0;
         printf("mono thread F1: worker-private call records, nested 2 deep, cleared after each call, overflow refused\n");
     }
+    // P3 behind [Verify] (lane-L9-1115 bp-l9-f1verify): a site whose entry is Verify's `jmp [slot]` (prologue differs)
+    // chains: its bytes stay, the slot points at P3's stub, the stub locks and runs Verify's trampoline (the original)
+    {
+        void* trampSave[17];
+        memcpy(trampSave, g_mtTramp, sizeof(trampSave));
+        void* volatile vslot = MtMakeFake(code + 128, (const void*)MtFakeAlloc);  // Verify's trampoline: prologue, jmp on
+        u8* entry = code + 144;
+        entry[0] = 0xFF, entry[1] = 0x25, *(DWORD*)(entry + 2) = (DWORD)(uintptr_t)&vslot;  // Verify's stub, count left out
+        MtSite own[1] = {{(DWORD)(uintptr_t)entry, 5, {0x90, 0x90, 0x90, 0x90, 0x90}}};
+        assert(MtInstallLockSites(own, 1) == 0);  // not registered: prologue differs, nothing written
+        MtVfRegister(own[0].addr, &vslot);
+        assert(MtInstallLockSites(own, 1) == 1 && entry[0] == 0xFF && entry[1] == 0x25);  // game bytes untouched
+        assert(vslot != (void*)(code + 128) && g_mtTramp[0] == (void*)(code + 128));
+        MtResetList();
+        const LONG lockSave = m.locking, lcVf = m.lockedCalls;
+        m.locking = 1;
+        void* q = ((MtAllocFn)(uintptr_t)entry)(8);
+        assert(q == &g_mtNodes[0] && m.lockedCalls == lcVf + 1 && g_mtDepth == 0);
+        g_mtVfOwnedN = 0, m.locking = lockSave;
+        memcpy(g_mtTramp, trampSave, sizeof(trampSave));
+        MtResetList();
+        printf("mono thread P3: chained behind [Verify]'s stub, game bytes untouched, locked call runs the original\n");
+    }
     // F1 behind [Verify] (docs/120 §9.4): with Verify's trampoline slot set, F1 takes the slot and writes no game bytes
     {
         void* slot = (void*)(uintptr_t)0x7E57;
