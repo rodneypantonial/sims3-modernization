@@ -79,6 +79,10 @@ struct Opt {
   std::vector<std::string> gpu = {"vulkan-1", "nvoglv", "amdvlk", "igvk"};                    // Vulkan loader and drivers: the GPU device is in the target
   bool allowGpu = false;
   std::vector<std::string> audio = {"dsound", "audioses", "xaudio", "openal", "wdmaud", "mmdevapi"};  // thread start modules
+  // modules allowed to import GetWriteWatch / ResetWriteWatch: their only user is a Boehm-style GC, which needs the dirty
+  // bits to be a superset only (TS3W.exe: Mono's statically linked Boehm GC, docs/270 §15)
+  std::vector<std::string> wwOwners = {"ts3w.exe", "rewind-toy.exe", "kernel32.dll", "kernelbase.dll", "ntdll.dll"};
+  bool wwRedirty = true;  // selftest only: false shows that the toy GC catches missing dirty bits
 };
 struct Result {
   const char* op = "";
@@ -149,7 +153,8 @@ static void startWatchdog(DWORD targetPid) {
 // ---------------------------------------------------------------- target state
 struct Reg { ULONG_PTR base, size, abase; DWORD state, prot, aprot, type; size_t off; bool copied; };
 struct TS {  // one thread
-  DWORD tid = 0, prevSuspend = 0, start = 0, stub = 0, nr = 0;
+  DWORD tid = 0, prevSuspend = 0, start = 0, stub = 0, nr = 0, nargs = 10;  // nargs: from the stub's ret n
+  ULONG64 rsp64 = 0;      // in a system call: the 64-bit stack pointer
   int prio = 0;
   WOW64_CONTEXT ctx{};
   bool kernel = false, transit = false, avx = false, parked = false;
@@ -173,6 +178,7 @@ struct Snap {
   std::vector<Reg> regs; std::vector<TS> threads; std::vector<HRec> handles; std::vector<View> views;
   HANDLE file = INVALID_HANDLE_VALUE, map = nullptr; unsigned char* store = nullptr; size_t bytes = 0; uint64_t hash = 0;
   LONGLONG vAtFreeze = 0; uint32_t tick = 0; DWORD gdi = 0, user = 0;
+  std::map<ULONG_PTR, ULONG_PTR> ww;  // allocations with write watch: base -> end
 };
 struct Sess {
   HANDLE p = nullptr; DWORD pid = 0; Opt o; Snap s; ULONG64 coop = 0; std::string name;
@@ -367,13 +373,17 @@ static bool classify(Sess& S, const Th& t, TS& o) {
     }
   if (c->SegCs != 0x23) {      // in 64-bit code: inside a system call (just behind a syscall instruction) or passing through
     unsigned short ins = rd<unsigned short>(S.p, c->Rip - 2);
-    o.kernel = ins == 0x050F; o.transit = !o.kernel;
+    o.kernel = ins == 0x050F; o.transit = !o.kernel; o.rsp64 = c->Rsp;
   }
   if (o.kernel) {  // the 32-bit stub: mov eax, n / mov edx, gate / call edx, with eip just behind the call
     unsigned char st[12]{};
     ReadProcessMemory(S.p, (void*)(ULONG_PTR)(o.ctx.Eip - 12), st, 12, nullptr);
     if (st[0] == 0xB8 && st[5] == 0xBA && st[10] == 0xFF && st[11] == 0xD2) {
       o.stub = o.ctx.Eip - 12; memcpy(&o.nr, st + 1, 4);
+      unsigned char ret[3]{};
+      ReadProcessMemory(S.p, (void*)(ULONG_PTR)o.ctx.Eip, ret, 3, nullptr);
+      if (ret[0] == 0xC3) o.nargs = 0;
+      else if (ret[0] == 0xC2) o.nargs = std::min(10, (ret[1] | ret[2] << 8) / 4);
       auto it = S.stubs.find(o.stub);
       o.name = it == S.stubs.end() ? fmt("syscall@%08lx", o.stub) : it->second;
     } else o.name = fmt("eip@%08lx", o.ctx.Eip);
@@ -737,6 +747,68 @@ static bool freezeClean(Sess& S, Result& r, std::vector<TS>& out) {
 }
 static bool hasAny(const std::string& s, const std::vector<std::string>& subs) { for (auto& k : subs) if (s.find(k) != std::string::npos) return true; return false; }
 
+// ---------------------------------------------------------------- write watch (docs/270 §15)
+// Whether a 32-bit module imports GetWriteWatch or ResetWriteWatch (by name; a GetProcAddress user is not seen).
+static bool importsWriteWatch(HANDLE p, ULONG_PTR base) {
+  IMAGE_DOS_HEADER dos = rd<IMAGE_DOS_HEADER>(p, base);
+  IMAGE_NT_HEADERS32 nth = rd<IMAGE_NT_HEADERS32>(p, base + dos.e_lfanew);
+  if (dos.e_magic != IMAGE_DOS_SIGNATURE || nth.FileHeader.Machine != IMAGE_FILE_MACHINE_I386) return false;
+  DWORD imp = nth.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
+  for (int d = 0; imp && d < 512; ++d) {
+    IMAGE_IMPORT_DESCRIPTOR id = rd<IMAGE_IMPORT_DESCRIPTOR>(p, base + imp + d * sizeof id);
+    if (!id.Name) break;
+    DWORD thunk = id.OriginalFirstThunk ? id.OriginalFirstThunk : id.FirstThunk;
+    for (int k = 0; k < 4096; ++k) {
+      DWORD t = rd<DWORD>(p, base + thunk + 4 * k);
+      if (!t) break;
+      if (t & 0x80000000) continue;
+      char nm[20]{};
+      ReadProcessMemory(p, (void*)(base + t + 2), nm, 19, nullptr);
+      if (!strcmp(nm, "GetWriteWatch") || !strcmp(nm, "ResetWriteWatch")) return true;
+    }
+  }
+  return false;
+}
+// Dirty pages the kernel reports for [a, a + n) without resetting them; -1 = no write watch there.
+static long wwDirty(HANDLE p, ULONG_PTR a, size_t n) {
+  std::vector<PVOID> hit(n / 4096 + 1);
+  ULONG_PTR cnt = hit.size(); ULONG gran = 0;
+  return NtGetWriteWatch_(p, 0, (void*)a, n, hit.data(), &cnt, &gran) < 0 ? -1 : (long)cnt;
+}
+// Writes every committed page of [a, e) back with its own content, so the kernel records a write on each: the dirty bits
+// become a superset of what the GC saw at the snapshot (content unchanged). Returns committed pages, or -1 on a failure.
+static long wwTouch(HANDLE p, ULONG_PTR a, ULONG_PTR e) {
+  long pages = 0;
+  std::vector<unsigned char> buf;
+  MEMORY_BASIC_INFORMATION m;
+  for (ULONG_PTR x = a; x < e && VirtualQueryEx(p, (void*)x, &m, sizeof m) == sizeof m; x = (ULONG_PTR)m.BaseAddress + m.RegionSize) {
+    size_t n = std::min<ULONG_PTR>((ULONG_PTR)m.BaseAddress + m.RegionSize, e) - x;
+    if (m.State != MEM_COMMIT) continue;
+    buf.resize(n);
+    SIZE_T got = 0;
+    if (!readMem(p, x, n, m.Protect, buf.data()) || !WriteProcessMemory(p, (void*)x, buf.data(), n, &got) || got != n) return -1;
+    pages += (long)(n / 4096);
+  }
+  return pages;
+}
+
+// Before any change: every committed write-watch page can be written by this tool, and one clean page shows that such a
+// write sets its dirty bit (the write is content-equal, harmless to a superset-safe owner). Not run by --plan-only.
+static void wwProbe(Sess& S, Result& r) {
+  bool proved = false;
+  MEMORY_BASIC_INFORMATION m;
+  for (auto& [b, e] : S.s.ww)
+    for (ULONG_PTR x = b; x < e && VirtualQueryEx(S.p, (void*)x, &m, sizeof m) == sizeof m; x = (ULONG_PTR)m.BaseAddress + m.RegionSize) {
+      if (m.State != MEM_COMMIT) continue;
+      if (!writable(m.Protect) || (m.Protect & PAGE_GUARD)) { r.refuse(fmt("write-watch pages at %p have protection %lx: they cannot be marked dirty", m.BaseAddress, m.Protect)); return; }
+      for (ULONG_PTR pg = x; !proved && pg < (ULONG_PTR)m.BaseAddress + m.RegionSize && pg < x + 64 * 4096; pg += 4096) {
+        if (wwDirty(S.p, pg, 4096) != 0) continue;
+        if (wwTouch(S.p, pg, pg + 4096) != 1 || wwDirty(S.p, pg, 4096) != 1) { r.refuse(fmt("a write from this tool does not set the write-watch bit (page %p)", (void*)pg)); return; }
+        proved = true; r.add("writeWatchProbe", 1);
+      }
+    }
+}
+
 static Result snapshot(Sess& S) {
   Result r; r.op = "snapshot";
   Lap lap{r};
@@ -764,7 +836,18 @@ static Result snapshot(Sess& S) {
   for (auto& g : s.regs) {
     if (g.type != MEM_PRIVATE || g.base != g.abase) continue;
     PVOID hit[1]; ULONG_PTR n = 1; ULONG gran = 0;
-    if (NtGetWriteWatch_(S.p, 0, (void*)g.base, 4096, hit, &n, &gran) >= 0) r.refuse(fmt("allocation %p uses write watch (its dirty bits cannot be put back)", (void*)g.base));
+    if (NtGetWriteWatch_(S.p, 0, (void*)g.base, 4096, hit, &n, &gran) < 0) continue;
+    ULONG_PTR end = g.base;
+    for (auto& x : s.regs) if (x.abase == g.base) end = std::max(end, x.base + x.size);
+    s.ww[g.base] = end;
+  }
+  if (!s.ww.empty()) {  // who reads the dirty bits: only a superset-safe owner may (docs/270 §15)
+    r.add("writeWatchAllocs", (double)s.ww.size());
+    for (auto& v : s.views) {
+      std::string b = baseName(v.file);
+      if (v.type == MEM_IMAGE && importsWriteWatch(S.p, v.base) && std::find(S.o.wwOwners.begin(), S.o.wwOwners.end(), b) == S.o.wwOwners.end())
+        r.refuse(fmt("module %s imports GetWriteWatch: not known to need only a superset of dirty bits after a rewind (%zu write-watch allocations)", b.c_str(), s.ww.size()));
+    }
   }
   for (auto& g : s.regs) if ((g.copied = copies(g)) != 0) { g.off = s.bytes; s.bytes += g.size; }
   if (r.code == 0 && !S.o.planOnly) {
@@ -810,7 +893,8 @@ struct Plan {
   std::vector<const View*> remap, recreate;
   std::vector<std::pair<ULONG_PTR, ULONG_PTR>> reserve;  // base, end
   std::vector<std::string> retry;                          // thread states that may be different in a moment
-  std::vector<const TS*> parked;                           // left in a parked wait: its handle must still be the same object
+  int rearmed = 0;                                         // left in the same wait, entered again after the snapshot
+  std::vector<std::pair<const TS*, std::vector<DWORD>>> waitOn;  // left in a wait: each handle it waits on must still be the same object
 };
 
 // Inside Sleep with at most 1 s to go: the call returns by itself, touches nothing, and a context set meanwhile takes
@@ -820,6 +904,54 @@ static bool shortSleep(Sess& S, const TS& n) {
   LONGLONG interval = rd<LONGLONG>(S.p, n.sig[8]);
   return interval < 0 && interval >= -10000000;
 }
+// Bytes of the snapshot's memory copy at a target address (false when that range was not copied).
+static bool snapBytes(const Snap& s, ULONG_PTR a, size_t n, void* out) {
+  if (!s.store) return false;  // --plan-only: no memory copy
+  for (auto& g : s.regs)
+    if (g.copied && a >= g.base && a + n <= g.base + g.size) { memcpy(out, s.store + g.off + (a - g.base), n); return true; }
+  return false;
+}
+// Inputs of the wait-only calls (argument numbers from 1): the handle waited on, a handle array and its count, a timeout.
+struct WaitShape { const char* name; int handle, array, count, timeout; };
+static const WaitShape waitShapes[] = {
+  {"NtWaitForSingleObject", 1, 0, 0, 3}, {"NtWaitForMultipleObjects", 0, 2, 1, 5}, {"NtWaitForMultipleObjects32", 0, 2, 1, 5},
+  {"NtDelayExecution", 0, 0, 0, 2}, {"NtRemoveIoCompletion", 1, 0, 0, 5}, {"NtRemoveIoCompletionEx", 1, 0, 0, 5},
+  {"NtWaitForWorkViaWorkerFactory", 1, 0, 0, 0}, {"NtWaitForAlertByThreadId", 0, 0, 0, 2}, {"NtWaitForKeyedEvent", 1, 0, 0, 4},
+  {"NtUserMsgWaitForMultipleObjectsEx", 0, 2, 1, 0}, {"NtFsControlFile", 1, 0, 0, 0},
+};
+// A thread in a wait at the snapshot and in a wait now: is it the same call, so that leaving it alone equals the snapshot?
+// Same stub, the same eip / esp / ebp / ebx / esi / edi (what the caller sees after the return), the same return address and
+// arguments (count from the stub's ret n), the same 64-bit stack pointer, and the same inputs behind pointer arguments
+// (handle array, timeout) compared with the snapshot's memory copy. Stack words above the arguments may differ: they are
+// memory, put back by the rewind, and the kernel does not hold them. A thread that woke and went back into the same wait
+// at the same loop site passes. `handles` gets the handles waited on: planRest requires each to be the snapshot's object.
+static bool sameWait(Sess& S, const TS& o, const TS& n, std::string& diff, std::vector<DWORD>& handles) {
+  diff.clear(); handles.clear();
+  if (!n.kernel || n.stub != o.stub || n.name != o.name) { diff = " another call"; return false; }
+  static const char* reg[] = {"eip", "esp", "ebp", "ebx", "esi", "edi", "return address"};
+  for (int i = 0; i < 7; ++i) if (o.sig[i] != n.sig[i]) diff += fmt(" %s %lx->%lx", reg[i], o.sig[i], n.sig[i]);
+  for (DWORD k = 1; k <= o.nargs; ++k) if (o.sig[6 + k] != n.sig[6 + k]) diff += fmt(" arg%lu %lx->%lx", k, o.sig[6 + k], n.sig[6 + k]);
+  if (o.rsp64 != n.rsp64) diff += " 64-bit stack pointer";
+  if (!diff.empty()) return false;
+  const WaitShape* w = nullptr;
+  for (auto& x : waitShapes) if (o.name == x.name) w = &x;
+  if (!w) return true;  // NtUserGetMessage, NtUserWaitMessage: no inputs
+  auto arg = [&](int k) { return o.sig[6 + k]; };
+  if (w->handle && arg(w->handle) && arg(w->handle) < 0xFFFFFFF0) handles.push_back(arg(w->handle));
+  bool copy = S.s.store != nullptr;  // --plan-only has no memory copy to compare inputs with: a plan only lists
+  if (copy && w->timeout && arg(w->timeout)) {
+    LONGLONG was = 0, is = rd<LONGLONG>(S.p, arg(w->timeout));
+    if (!snapBytes(S.s, arg(w->timeout), 8, &was) || was != is) diff += " timeout value";
+  }
+  if (w->array) {
+    DWORD cnt = std::min<DWORD>(arg(w->count), 64);
+    std::vector<DWORD> was(cnt), is(cnt);
+    if (cnt) ReadProcessMemory(S.p, (void*)(ULONG_PTR)arg(w->array), is.data(), cnt * 4, nullptr);
+    if (copy && cnt && (!snapBytes(S.s, arg(w->array), cnt * 4, was.data()) || was != is)) diff += " handle array";
+    for (DWORD h : is) if (h && h < 0xFFFFFFF0) handles.push_back(h);
+  }
+  return diff.empty();
+}
 static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
   const Snap& s = S.s;
   for (auto& o : s.threads) {
@@ -827,33 +959,42 @@ static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
     for (size_t i = 0; i < now.size(); ++i) if (now[i].tid == o.tid) { n = &now[i]; th = &S.frozen[i]; }
     if (!n) { r.refuse(fmt("thread %lu (start %08lx) exited after the snapshot", o.tid, o.start)); continue; }
     if (n->slots[5] != o.slots[5]) { pl.retry.push_back(fmt("thread %lu is at another user-callback depth than at the snapshot", o.tid)); continue; }
+    std::string diff; std::vector<DWORD> hs;
     if (o.parked) {  // never restarted: only left where it is
-      if (sameParked(o, *n)) { pl.leave.push_back({&o, th}); pl.parked.push_back(&o); }
+      if (sameParked(o, *n) && sameWait(S, o, *n, diff, hs)) { pl.leave.push_back({&o, th}); pl.waitOn.push_back({&o, hs}); }
       else pl.retry.push_back(fmt("thread %lu left the %s wait it was parked in at the snapshot (now %s)", o.tid, o.name.c_str(), describe(*n).c_str()));
       continue;
     }
-    if (o.kernel && n->kernel && !memcmp(o.sig, n->sig, sizeof o.sig)) { pl.leave.push_back({&o, th}); continue; }
+    bool same = o.kernel && n->kernel && sameWait(S, o, *n, diff, hs);
+    if (same) { pl.leave.push_back({&o, th}); pl.waitOn.push_back({&o, hs}); pl.rearmed += memcmp(o.sig, n->sig, sizeof o.sig) != 0; continue; }
     if (!n->kernel && !n->transit) {
       if (!o.kernel && n->slots[0] != o.slots[0]) pl.retry.push_back(fmt("thread %lu is on another 64-bit stack frame than at the snapshot", o.tid));
       else pl.set.push_back({&o, th});
       continue;
     }
     if (shortSleep(S, *n) && o.xs.empty()) { pl.late.push_back({&o, th}); continue; }  // a late context cannot carry the vector state
-    pl.retry.push_back(fmt("thread %lu is %s; at the snapshot it was %s", o.tid, describe(*n).c_str(), describe(o).c_str()));
+    pl.retry.push_back(fmt("thread %lu is %s; at the snapshot it was %s%s%s", o.tid, describe(*n).c_str(), describe(o).c_str(),
+                           diff.empty() ? "" : "; differs:", diff.c_str()));
   }
   for (size_t i = 0; i < now.size(); ++i) {
     const TS& n = now[i];
     bool known = false;
     for (auto& o : s.threads) known |= o.tid == n.tid;
     if (known) continue;
-    const View* v = viewAt(s.views, n.start);
+    auto views = viewsOf(S.p, regions(S.p));  // the module may have been loaded after the snapshot
+    const View* v = viewAt(views, n.start);
+    std::string where = v && v->type == MEM_IMAGE ? fmt("%s+%lx", baseName(v->file).c_str(), (unsigned long)(n.start - v->base)) : fmt("%08lx", n.start);
     bool idleWorker = n.kernel && n.name == "NtWaitForWorkViaWorkerFactory" && v && baseName(v->file) == "ntdll.dll";
+    // Any thread made after the snapshot that sits in a wait-only call: everything it did is in memory (put back to before it
+    // existed) or in handles made after the snapshot (closed by the rewind); a mutex it owns or window objects refuse.
+    bool waiting = n.kernel && restartable(n.name);
     bool ownsMutex = false;
     for (auto& h : s.handles) if (h.kind == L"Mutant") { HRec q = h; syncState(q); ownsMutex |= q.owner == n.tid; }
-    if (idleWorker && !ownsMutex && S.o.reapWorkers) pl.reap.push_back(&S.frozen[i]);
+    if ((idleWorker || waiting) && !ownsMutex && S.o.reapWorkers) pl.reap.push_back(&S.frozen[i]);
     else if (idleWorker && !ownsMutex) r.refuse(fmt("thread %lu is a pool worker made after the snapshot (--reap-workers ends idle ones)", n.tid));
+    else if (waiting && !ownsMutex) r.refuse(fmt("thread %lu (start %s, %s) was made after the snapshot (--reap-workers ends threads in a wait)", n.tid, where.c_str(), describe(n).c_str()));
     else if (n.kernel && n.name == "NtWaitForWorkViaWorkerFactory") pl.retry.push_back(fmt("pool worker %lu made after the snapshot is not idle and clean", n.tid));
-    else r.refuse(fmt("thread %lu (start %08lx, %s) was made after the snapshot", n.tid, n.start, describe(n).c_str()));
+    else r.refuse(fmt("thread %lu (start %s, %s) was made after the snapshot", n.tid, where.c_str(), describe(n).c_str()));
   }
 }
 
@@ -870,8 +1011,9 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
     if (!h.pin) r.refuse(fmt("handle %zx (type %lu, cannot be duplicated) was closed after the snapshot", (size_t)h.value, h.type));
     else pl.reinsert.push_back(&h);
   }
-  for (auto* o : pl.parked)
-    if (!kept.count(o->sig[7])) r.refuse(fmt("thread %lu is parked in %s on handle %lx, which is no longer the snapshot's object", o->tid, o->name.c_str(), o->sig[7]));
+  for (auto& [o, hs] : pl.waitOn)
+    for (DWORD h : hs)
+      if (!kept.count(h)) r.refuse(fmt("thread %lu %s in %s on handle %lx, which is no longer the snapshot's object", o->tid, o->parked ? "is parked" : "waits", o->name.c_str(), h));
   for (auto& [v, e] : cur) {
     if (kept.count(v)) continue;
     if (e.attrs & 1) r.refuse(fmt("handle %zx made after the snapshot is protected from close (window-system state of a thread)", (size_t)v));
@@ -1084,12 +1226,13 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   lap("freeze");
   nowRegs = regions(S.p);
   planRest(S, r, pl, nowRegs);
+  if (!planOnly && S.o.wwRedirty && !r.code) wwProbe(S, r);
   lap("plan");
   if (pass == 1) {
     if (r.code) { dirty(S, r, "the bridge server went back to the snapshot, then the plan for the game process refused"); return r; }
     break;
   }
-  r.add("threadsSet", (double)pl.set.size()); r.add("threadsLeft", (double)pl.leave.size()); r.add("threadsSetLate", (double)pl.late.size()); r.add("workersReaped", (double)pl.reap.size());
+  r.add("threadsSet", (double)pl.set.size()); r.add("threadsLeft", (double)pl.leave.size()); r.add("threadsSetLate", (double)pl.late.size()); r.add("workersReaped", (double)pl.reap.size()); r.add("threadsRearmed", pl.rearmed);
   r.add("handlesClosed", (double)pl.closeHandles.size()); r.add("handlesReinserted", (double)pl.reinsert.size());
   r.add("viewsUnmapped", (double)pl.unmap.size()); r.add("viewsRemapped", (double)pl.remap.size()); r.add("viewsRecreated", (double)pl.recreate.size());
   r.add("allocsFreed", (double)pl.freeAllocs.size()); r.add("allocsReserved", (double)pl.reserve.size());
@@ -1124,7 +1267,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   for (auto& [b, e] : pl.reserve) {
     DWORD ap = PAGE_READWRITE;
     for (auto& g : s.regs) if (g.abase == b) { ap = g.aprot; break; }
-    if (VirtualAllocEx(S.p, (void*)b, e - b, MEM_RESERVE, ap) != (void*)b) { dirty(S, r, fmt("cannot reserve %p (+%zx) again: error %lu", (void*)b, (size_t)(e - b), GetLastError())); return r; }
+    if (VirtualAllocEx(S.p, (void*)b, e - b, MEM_RESERVE | (s.ww.count(b) ? MEM_WRITE_WATCH : 0), ap) != (void*)b) { dirty(S, r, fmt("cannot reserve %p (+%zx) again: error %lu", (void*)b, (size_t)(e - b), GetLastError())); return r; }
   }
   for (auto* v : pl.remap) {
     PVOID base = (PVOID)v->base; SIZE_T size = v->size; LARGE_INTEGER off; off.QuadPart = v->off;
@@ -1142,6 +1285,13 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   }
   lap("map");
   if (!restoreMemory(S, r, err)) { dirty(S, r, err); return r; }
+  // the GC may have read and reset dirty bits after the snapshot: make every write-watch page dirty (a superset)
+  for (auto& [b, e] : s.ww) {
+    if (!S.o.wwRedirty) break;
+    long pages = wwTouch(S.p, b, e), got = wwDirty(S.p, b, e - b);
+    if (pages < 0 || got != pages) { dirty(S, r, fmt("write-watch allocation %p: %ld of %ld committed pages report dirty after the rewind", (void*)b, got, pages)); return r; }
+    r.add("writeWatchPages", (double)pages);
+  }
   lap("memory");
   for (auto& h : s.handles) {
     if (h.disk && !(h.access & (FILE_WRITE_DATA | FILE_APPEND_DATA))) { LONGLONG pos = h.pos; fileOp(h.pin, 1, pos); }
