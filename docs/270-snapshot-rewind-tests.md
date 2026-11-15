@@ -1224,6 +1224,28 @@ A writable view shared with another process that is neither ours nor the bridge'
   - The next bridge-apply run tells whether the server stopped after the rewind (its `[Rewind]` lines) or the client
     waits on the present semaphore.
 
+## 27. The second park: the tool reset the bridge's RewindApplied event (2026-11-16)
+
+- The chain collects the bridge logs per step (`probe-out/rewind-rerun-1115-<sfx>/step2-apex-rewind/`). In rerun 8,
+  bridge64.log has `Op 2` at 01:21:51, then at 01:22:51: "[Rewind] The client did not come back within 60 s of a
+  rewind. Reading commands again." The second park (01:22:28 to 01:22:33) fell inside those 60 s, while the server
+  read no commands: the client's Present waited for the present semaphore, and the GPU went to 0-2 % (§26).
+- Cause [verified in the patch source and the tool source; that it happened in rerun 8 is inferred from the log
+  order]:
+  - The server (patch 0015) sets `<id>RewindApplied` before `<id>RewindDone`. The client acks the op only after
+    `done`.
+  - The tool then puts every event of the target back to its snapshot state. `RewindApplied` was unset at the
+    snapshot, so the tool reset it.
+  - The client sends `<id>RewindResume` only when it sees `RewindApplied`. It never saw it, so the server waited
+    60 s.
+  - Rerun 7's second park answered. Why that run was not hit is not known.
+- Fix: the tool leaves events whose names end in `RewindDone`, `RewindApplied` or `RewindResume` alone at the rewind
+  and in verify (`bridgeEventsKept`). They belong to the op the server just ran, not to the snapshot.
+- Toy proof (`waits`): the toy makes an auto-reset event `...-RewindApplied`, and the host sets it after the snapshot.
+  The rewind keeps it set (`bridgeEventsKept` 1), and the toy's other events are still put back.
+- Rerun 9 (chain-rewind-rerun9-1115.sh) checks it in game: bridge-apply with 2 rewinds, and bridge32.log and bridge64.log
+  for each step.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

@@ -105,6 +105,13 @@ static void caseFiles(const char* exe) {
 static void caseWaits(const char* exe) {
   Toy t; if (!t.start(exe, "")) return;
   CHECK(ok(snapshot(t.S)));
+  {  // a bridge handshake event set after the snapshot (as the server's RewindApplied) is not put back (docs/270 §27)
+    HANDLE ev = OpenEventA(EVENT_ALL_ACCESS, FALSE, fmt("Local\\rewind-toy-%lu-RewindApplied", t.S.pid).c_str());
+    CHECK(ev && SetEvent(ev));
+    Result a = rewind(t.S, false);
+    CHECK(ok(a) && a.stat("bridgeEventsKept") == 1 && WaitForSingleObject(ev, 0) == WAIT_OBJECT_0);
+    if (ev) CloseHandle(ev);
+  }
   uint32_t w0 = t.state().wakes;
   CHECK(t.cmd(C_SIGNAL) && t.state().wakes == w0 + 1);
   Result r = rewind(t.S, false);  // the waiter is in the same wait again: left alone
