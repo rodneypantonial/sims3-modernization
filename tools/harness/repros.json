@@ -71406,8 +71406,9 @@
     "switches": [
       "unseenfbteleport"
     ],
-    "note": "Calls the goal check and the load cleanup directly (the real cut plan needs a slow plan; the check is the same function UfTeleport calls). Baseline-BP's active lot (Trawler Lodge) has a floor-0 hidden room. A sealed room (four walls, no door) built in BP on any community lot is tested with goal <hex lot id>; goal prints N/A on a lot without a closed room. Household Sims: clean never judges them (who lists any household Sim inside, unchanged). Paused throughout: nothing else moves the trapped NPC.",
-    "expect": "goal active: hidden marker and every (H)/(N) spot \"refused (...)\", at least one open spot \"teleport ok\", last line PASS; no BROKEN. trap: \"(in the room) hidden=True exit=closed\". clean before mark: \"left 1\" (or more), moved 0, counter 1045 +1. mark: the trapped NPC. clean after mark: \"moved 1\", counter 1044 +1. lot active after: the trapped NPC no longer in the room (\"last move: unseenfb cleanup ...\"). 0 script errors.",
+    "fixesRequire": "unseentp_clean_moved>=1,unseentp_clean_left>=1",
+    "note": "Calls the goal check and the load cleanup directly (the real cut plan needs a slow plan; the check is the same function UfTeleport calls). Baseline-BP's active lot (Air Spray) has no hidden room (2026-11-15 bp-unseen-tp-goal: trap N/A, mark 'no trapped NPC', clean moved 0, counters 1040-1045 all 0, yet PASS), so trap, mark, clean and lot run on 'hidden', the first non-active lot with a floor-0 hidden room (Founders Keep in Baseline-BP; its own household is not touched: the trapped NPC is a non-resident, never the active household or a selected Sim); goal active stays as the open-lot check. Each step that proves the case has mustMatch (an N/A, 'no trapped NPC' or moved 0 answer FAILs the job) and fixesRequire needs counters 1044 and 1045 to move (1040-1043 count only refusals inside a real UfTeleport, not this direct goal check: all 0 after the goal steps in that run). A sealed room (four walls, no door) built in BP on any community lot is tested with goal <hex lot id>; goal prints N/A on a lot without a closed room. Household Sims: clean never judges them (who lists any household Sim inside, unchanged). Paused throughout: nothing else moves the trapped NPC.",
+    "expect": "goal hidden: hidden marker and every (H)/(N) spot \"refused (...)\", at least one open spot \"teleport ok\", last line PASS; no BROKEN (goal active: N/A on a lot without a closed room). trap hidden: \"(in the room) hidden=True exit=closed\". clean before mark: \"left 1\" (or more), moved 0, counter 1045 +1. mark: the trapped NPC. clean after mark: \"moved 1\", counter 1044 +1. lot hidden after: the trapped NPC no longer in the room (\"last move: unseenfb cleanup ...\"). 0 script errors.",
     "steps": [
       {
         "cmd": "set_speed",
@@ -71442,18 +71443,19 @@
             "goal hidden"
           ]
         },
-        "note": "the first non-active lot with a floor-0 hidden room (N/A if none)",
-        "optional": true
+        "note": "the first non-active lot with a floor-0 hidden room (the trap lot): every closed spot refused, PASS",
+        "mustMatch": "\\nPASS: "
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
           "args": [
-            "trap active"
+            "trap hidden"
           ]
         },
-        "note": "one adult non-resident NPC directly into the active lot's hidden room; must read \"(in the room) hidden=True exit=closed\"",
+        "note": "one adult non-resident NPC (never household, never selected) directly into that lot's hidden room",
+        "mustMatch": "\\(in the room\\) hidden=True exit=closed",
         "waitS": 1
       },
       {
@@ -71464,7 +71466,8 @@
             "clean"
           ]
         },
-        "note": "not marked as ours: left and counted, not moved"
+        "note": "not marked as ours: left and counted, not moved",
+        "mustMatch": "moved 0, left [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -71474,7 +71477,8 @@
             "mark"
           ]
         },
-        "note": "record the trapped NPC as placed there by our teleport"
+        "note": "record the trapped NPC as placed there by our teleport",
+        "mustMatch": "^mark: (?!no trapped)"
       },
       {
         "cmd": "reflect_call",
@@ -71485,6 +71489,7 @@
           ]
         },
         "note": "ours: moved by the game's safe-spot placement",
+        "mustMatch": "moved [1-9]",
         "waitS": 2
       },
       {
@@ -71492,10 +71497,11 @@
         "args": {
           "path": "Ts3Fixes.Fixes.HiddenRoomCheck",
           "args": [
-            "lot active"
+            "lot hidden"
           ]
         },
-        "note": "the trapped NPC is out of the room; household Sims unchanged"
+        "note": "the trapped NPC is out of the room (our cleanup moved it); household Sims unchanged",
+        "mustMatch": "last move: unseenfb cleanup"
       },
       {
         "cmd": "set_speed",
