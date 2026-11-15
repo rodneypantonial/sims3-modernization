@@ -5,10 +5,11 @@
     {
       "id": "ip-rewind-bridge-census",
       "note": "[est 15 min] [natural play, no cheats] Bin state apex-rewind. IP world, 10 min profile with rewind mode on in the bridge and nobody asking for a park: proves the patched pair plays as the stock one (no crash, 0 script errors) and gives the TS3W / NvRemixBridge churn numbers on this arm. Census diffs land in probe-out/rewind (judged by hand into docs/270 §12).",
-      "asi": "game-copy/ts3native.asi.master-merge-1115",
+      "asi": "game-copy/ts3native.asi.rewind-park-1115",
       "iniBase": "game-copy/ts3native.ini.master-merge-1115",
+      "ini": { "Rewind.Park": 1, "Rewind.Offline": 1 },
       "fixesPackage": "game-copy/ts3fixes.package.master-merge-1115",
-      "pinReason": "master-merge-1115 set (builds.json, 0.36.261-lanes1), the set the 11-15 census ran with (docs/270 §3)",
+      "pinReason": "rewind-park-1115 (builds.json, 0.36.261-lanes1) = master-merge-1115, the set the 11-15 census ran with (docs/270 §3), + #408 + [Rewind] Park / Offline on (docs/270 §19-§20)",
       "releaseDefaults": true,
       "save": "Baseline-IP-Spring",
       "gameArgs": [
@@ -49,10 +50,11 @@
     {
       "id": "bp-rewind-bridge-plan",
       "note": "[est 6 min] [natural play, no cheats] Bin state apex-rewind. Plan only: 2 plans, 20 s of play before each. Numbers to read: bridgeKept / bridgeRevive / bridgeDrop / bridgeBuffers / bridgeSurfaces / bridgeSavedKB / bridgeNotRestored / bridgeRefused, viewsBridge, viewsShared and every refuse line. Pass: tool exit 0 or 2, game answers after, 0 script errors.",
-      "asi": "game-copy/ts3native.asi.master-merge-1115",
+      "asi": "game-copy/ts3native.asi.rewind-park-1115",
       "iniBase": "game-copy/ts3native.ini.master-merge-1115",
+      "ini": { "Rewind.Park": 1, "Rewind.Offline": 1 },
       "fixesPackage": "game-copy/ts3fixes.package.master-merge-1115",
-      "pinReason": "master-merge-1115 set (builds.json, 0.36.261-lanes1), the set the 11-15 census ran with (docs/270 §3)",
+      "pinReason": "rewind-park-1115 (builds.json, 0.36.261-lanes1) = master-merge-1115, the set the 11-15 census ran with (docs/270 §3), + #408 + [Rewind] Park / Offline on (docs/270 §19-§20)",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -98,10 +100,11 @@
     {
       "id": "bp-rewind-bridge-apply",
       "note": "[est 6 min] [stress: experimental] Bin state apex-rewind. One real snapshot and rewind with the bridge server following (2 rewinds when the first goes through). Outcomes: refused (nothing changed, game plays on: PASS, read the reasons), rewound (bridgeRewound 1, hashEqual 1, game answers after: PASS), or the tool or the game ends (FAIL, read the rows and bridge64.log).",
-      "asi": "game-copy/ts3native.asi.master-merge-1115",
+      "asi": "game-copy/ts3native.asi.rewind-park-1115",
       "iniBase": "game-copy/ts3native.ini.master-merge-1115",
+      "ini": { "Rewind.Park": 1, "Rewind.Offline": 1 },
       "fixesPackage": "game-copy/ts3fixes.package.master-merge-1115",
-      "pinReason": "master-merge-1115 set (builds.json, 0.36.261-lanes1), the set the 11-15 census ran with (docs/270 §3)",
+      "pinReason": "rewind-park-1115 (builds.json, 0.36.261-lanes1) = master-merge-1115, the set the 11-15 census ran with (docs/270 §3), + #408 + [Rewind] Park / Offline on (docs/270 §19-§20)",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
