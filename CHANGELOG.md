@@ -33,6 +33,9 @@ Needs the plugin from master, 0.36.256 or later (older plugins ignore the newer 
 
 ### Test features (all off by default, not tested in game yet)
 
+- **`[Alloc]` steps aside for Apex Radiance's FastMemory (`[Alloc]` stays off by default; lane L9, docs/148 §7).** With `[Alloc] Enabled=1` and Apex's FastMemory on, the plugin's small-allocation pool now stands down instead of running next to Apex's allocator; the log names it. Nothing changes for the shipped ini.
+- **Sim stall sampler (`[StallWatch] Enabled=1`, off).** After 5 s without a finished simulation step, the plugin log gets the sim thread's stack as module + offset, so a freeze report names where the game hung.
+
 - **Faster equality checks for enums and small number-only structs (`[EqualsFast] Enabled=1`, test feature, off, plugin 0.36.248).** Every time a script compares two enum values or two small structs, the game walks the type's fields and takes a global Mono lock it shares with the background threads, several times per compare. With this switch the plugin remembers, once per type, where the number fields are, and compares those bytes with no walk and no lock. Only types made purely of 32/64-bit integers use it; everything else (floats, text, references, generics) still goes through the game's own code. Gives the same answer as the game on all 61159 test pairs from the game's own types (docs/258 §7); speed not measured yet.
 - **Unseen townies wait instead of planning while another route search holds the lock (`[GoalValidRO] UnseenDefer=1`, off).** Only for Sims you don't play and can't see; your household, the selected Sim and any Sim of unknown scope always plan as normal. After `UnseenDeferMaxMs` (2 s) the plan runs as in the base game.
 - **Route hitch diagnostics (counters and log lines only; `[RouteAsync] FbApplyLog=1` for the per-lot log, off).** Times the game's pending lot updates before a route, counts refused replans by reason and the waits for the route worker by site.
