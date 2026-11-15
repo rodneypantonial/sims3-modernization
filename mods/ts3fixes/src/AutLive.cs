@@ -97,6 +97,9 @@ namespace Ts3Fixes
             public bool Selectable, Chip;
             // docs/124 §3.1 LOD rule (switch autlivelod, latched at the request): Autonomy.mbHighLOD at the request
             public bool LodOn, HighLod;
+            // docs/124 §3.1 tuning rule (switch autlivetune, latched at the request): per allow-listed pair, TuneFp at the request
+            public bool TunOn;
+            public uint[] TunFp = new uint[128];
             // dry: the game's C1 calls during its B13 (pair index, or a negative id for pairs outside the request)
             public int EvN;
             public int[] EvId = new int[128];
@@ -117,7 +120,7 @@ namespace Ts3Fixes
                     int n = Math.Max(pairs, Pair.Length * 2);
                     Pair = new InteractionObjectPair[n]; PairObj = new int[n]; Def = new int[n]; Code = new int[n]; Buf = new int[n];
                     W = new float[n]; Live = new float[n]; Acb = new bool[n]; LiveHas = new bool[n]; Sent = new bool[n]; Sel = new bool[n];
-                    Eligible = new bool[n];
+                    Eligible = new bool[n]; TunFp = new uint[n];
                 }
                 if (Bands.Order.Length < pairs) Bands.Order = new int[Math.Max(pairs, Bands.Order.Length * 2)];
             }
@@ -227,6 +230,7 @@ namespace Ts3Fixes
             }
             if (sLiveSw == null) sLiveSw = StopWatch.Create(StopWatch.TickStyles.Microseconds);
             if (sLiveB14Sw == null) sLiveB14Sw = StopWatch.Create(StopWatch.TickStyles.Microseconds);
+            TuneFields();
             sGuard.Reset();
             sGuard.OffPm = Instantiator.kAutLiveGuardOffPm; sGuard.OnPm = Instantiator.kAutLiveGuardOnPm;
             sGuard.MinSearches = Instantiator.kAutLiveGuardMinSearches; sGuard.MinFrames = Instantiator.kAutLiveGuardMinFrames;
@@ -338,6 +342,78 @@ namespace Ts3Fixes
                 out L.JobCount, out L.Job, out L.Career, out L.Chip);
             L.LodOn = fHighLod != null && ShortcutOn("autlivelod");
             L.HighLod = L.LodOn && (bool)fHighLod.GetValue(q.Aut);
+            L.TunOn = fTunFlags != null && fAvFlags != null && ShortcutOn("autlivetune");
+            if (L.TunOn)
+            {
+                sTunSw.Restart();
+                for (int p = 0; p < q.Pairs; p++) if (L.Def[p] >= 0) L.TunFp[p] = TuneFp(q.Pair[p].Tuning);
+                PatchCounters()[kCTunUs] += (int)sTunSw.GetElapsedTime();
+            }
+        }
+
+        // ---- docs/124 §3.1 tuning rule (autlivetune; fixes-1012 drops, 1013 fingerprint us at request + resume) ----
+        // The fields AutLiveCore.TunFp lists, read at the request and again at the resume: an in-place edit (Retuner) of any
+        // of them between the two drops the result and the game runs its own search. Only allow-listed pairs (off-list pairs
+        // go through the game's C1 live anyway).
+        const int kCTunDrop = 1012, kCTunUs = 1013;
+        static FieldInfo fTunFlags, fAvFlags;
+        static StopWatch sTunSw;
+        static void TuneFields()
+        {
+            const BindingFlags inst = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            fTunFlags = typeof(InteractionTuning).GetField("mFlags", inst);
+            fAvFlags = typeof(Availability).GetField("mFlags", inst);
+            if (sTunSw == null) sTunSw = StopWatch.Create(StopWatch.TickStyles.Microseconds);
+            if (fTunFlags == null || fAvFlags == null) AppliedLog().Add("AutShadow: go-live tuning rule off: InteractionTuning/Availability mFlags not found");
+        }
+        static uint TuneFp(InteractionTuning t)
+        {
+            if (t == null) return 1u;
+            uint h = AutLiveCore.TunFp.kSeed;
+            h = AutLiveCore.TunFp.Mix(h, Convert.ToInt32(fTunFlags.GetValue(t)));
+            h = AutLiveCore.TunFp.Mix(h, t.AlwaysChooseBest ? 1 : 0);
+            Availability a = t.Availability;
+            if (a != null)
+            {
+                h = AutLiveCore.TunFp.Mix(h, Convert.ToInt32(fAvFlags.GetValue(a)));
+                h = AutLiveCore.TunFp.Mix64(h, (long)a.AgeSpeciesAvailabilityFlags);
+                h = AutLiveCore.TunFp.Mix64(h, (long)a.MotiveThresholdType); h = AutLiveCore.TunFp.MixF(h, a.MotiveThresholdValue);
+                h = AutLiveCore.TunFp.Mix64(h, (long)a.MoodThresholdType); h = AutLiveCore.TunFp.MixF(h, a.MoodThresholdValue);
+                h = AutLiveCore.TunFp.Mix64(h, (long)a.SkillThresholdType); h = AutLiveCore.TunFp.Mix(h, a.SkillThresholdValue);
+                h = AutLiveCore.TunFp.Mix64(h, (long)a.CareerThresholdType); h = AutLiveCore.TunFp.Mix(h, a.CareerThresholdValue);
+                h = AutLiveCore.TunFp.Mix64(h, (long)a.WorldRestrictionType);
+                h = AutLiveCore.TunFp.Mix64(h, (long)a.OccultRestrictions); h = AutLiveCore.TunFp.Mix64(h, (long)a.OccultRestrictionType);
+                h = AutLiveCore.TunFp.Mix(h, a.SnowLevelValue);
+                h = AutLiveCore.TunFp.Mix(h, a.ExcludingTraits != null ? a.ExcludingTraits.Count : -1);
+                h = AutLiveCore.TunFp.Mix(h, a.RequiredTraits != null ? a.RequiredTraits.Count : -1);
+                h = AutLiveCore.TunFp.Mix(h, a.ExcludingBuffs != null ? a.ExcludingBuffs.Count : -1);
+                h = AutLiveCore.TunFp.Mix(h, a.RequiredBuffs != null ? a.RequiredBuffs.Count : -1);
+            }
+            Tradeoff tr = t.mTradeoff;
+            if (tr != null)
+            {
+                h = AutLiveCore.TunFp.MixF(h, tr.TimeEstimate);
+                List<CommodityChange> o = tr.mOutputs;
+                h = AutLiveCore.TunFp.Mix(h, o != null ? o.Count : -1);
+                if (o != null)
+                    for (int i = 0; i < o.Count; i++)
+                    {
+                        CommodityChange c = o[i];
+                        if (c == null) { h = AutLiveCore.TunFp.Mix(h, -1); continue; }
+                        h = AutLiveCore.TunFp.Mix64(h, (long)c.Commodity); h = AutLiveCore.TunFp.MixF(h, c.ConstantChange); h = AutLiveCore.TunFp.MixF(h, c.mMultiplier);
+                    }
+            }
+            return AutLiveCore.TunFp.End(h);
+        }
+        // resume (and each late slice): true = every allow-listed pair's tuning still has its request fingerprint
+        static bool TuneSame(LiveSearch L)
+        {
+            sTunSw.Restart();
+            bool same = true;
+            for (int p = 0; p < L.Pairs && same; p++)
+                if (L.Def[p] >= 0 && L.Pair[p] != null && TuneFp(L.Pair[p].Tuning) != L.TunFp[p]) same = false;
+            PatchCounters()[kCTunUs] += (int)sTunSw.GetElapsedTime();
+            return same;
         }
 
         static void ActorFields(Sim s, out int ageSpecies, out Lot lotCur, out Lot lotHome, out object household, out bool selectable,
@@ -584,6 +660,8 @@ namespace Ts3Fixes
             // LOD flag flipped since the request (the worker answered the on-screen check from the old one): an actor-field drop,
             // counted on its own in fixes-998 (al[] has no free slot until the next autshadow layout bump)
             if (L.LodOn && (bool)fHighLod.GetValue(a) != L.HighLod) { PatchCounters()[kCLodDrop]++; return kSDropActor; }
+            // tuning edited in place since the request (Retuner-style): al[] has no tuning slot, so kSDropOther there, fixes-1012 here
+            if (L.TunOn && !TuneSame(L)) { PatchCounters()[kCTunDrop]++; return kSDropOther; }
             return 0;
         }
 

@@ -1,14 +1,14 @@
 {
-  "note": "golive-checks-1115 (lane L5, PREPARED, NOT RUN; correctness only, no timing): docs/124 §3.1 LOD rule (switch autlivelod, default off; fixes-998 autlivelod_drops) and the §7.2 G8 pick histogram (grouped {\"t\":\"picks\",\"g\":...} lines every 100 pushes; gate2-report.ts G8 lines). One BP job, 10 min with repro aut-live-crowd-view, the gate2 full stack ini (go-live Mode=3 acting, Satb=2) on the master-dalexlol-1115 asi/ini. Needs the lane-L5 ts3agent (switch name autlivelod, counter autlivelod_drops) installed: run after the orchestrator merges feature/lane-L5-1115. Read-back: fixesOn reads autlive, autunseen, autlivelod on in game; fixesRequire proves pushes and the new slot. PASS = 0 script errors, read-backs, no crash, autshadow.jsonl copy holds picks lines with \"g\", and node tools/harness/gate2-report.ts golive-checks-1115 prints G8 bp household-scope worker direct picks = 0 PASS (household untouched). Run: node tools/harness/queue.ts tools/harness/queues/golive-checks-1115.json",
+  "note": "golive-checks-1115 (lane L5, PREPARED, NOT RUN; correctness only, no timing): docs/124 §3.1 LOD rule (switch autlivelod, default off; fixes-998 autlivelod_drops) and tuning rule (switch autlivetune, default off; fixes-1012 autlivetune_drops, 1013 autlivetune_us = in-game fingerprint cost, read it per posted search) and the §7.2 G8 pick histogram (grouped {\"t\":\"picks\",\"g\":...} lines every 100 pushes; gate2-report.ts G8 lines). One BP job, 10 min with repro aut-live-crowd-view, the gate2 full stack ini (go-live Mode=3 acting, Satb=2) on the master-dalexlol-1115 asi/ini. Needs the lane-L5 ts3agent (switch names autlivelod, autlivetune; their counters) installed: run after the orchestrator merges feature/lane-L5-1115. Read-back: fixesOn reads autlive, autunseen, autlivelod on in game; fixesRequire proves pushes and the new slot. PASS = 0 script errors, read-backs, no crash, autshadow.jsonl copy holds picks lines with \"g\", and node tools/harness/gate2-report.ts golive-checks-1115 prints G8 bp household-scope worker direct picks = 0 PASS (household untouched). Run: node tools/harness/queue.ts tools/harness/queues/golive-checks-1115.json",
   "stopQueueOnFail": true,
   "jobs": [
     {
       "id": "bp-golive-checks",
-      "note": "[est 16 min] Correctness (10 min): go-live acting with autlivelod on, repro aut-live-crowd-view (spawned Sims sent onto the active lot every 150 s: LOD flips while searches wait). Pass: read-backs, g8_unseen_pushes >= 1, autlivelod_drops counter present, 0 script errors, G8 h.d = 0.",
+      "note": "[est 16 min] Correctness (10 min): go-live acting with autlivelod and autlivetune on, repro aut-live-crowd-view (spawned Sims sent onto the active lot every 150 s: LOD flips while searches wait). Pass: read-backs, g8_unseen_pushes >= 1, autlivelod_drops and autlivetune_drops present, autlivetune_us >= 1 (fingerprints ran), 0 script errors, G8 h.d = 0.",
       "asi": "game-copy/ts3native.asi.master-dalexlol-1115",
       "iniBase": "game-copy/ts3native.ini.master-dalexlol-1115",
       "fixesPackage": "game-copy/ts3fixes.package.lane-L5-1115",
-      "pinReason": "lane-L5-1115 (builds.json): master 30e8feb0 + AutLive LOD rule and grouped picks lines (ts3fixes only; native unchanged, so the master-dalexlol-1115 asi/ini pair)",
+      "pinReason": "lane-L5-1115 (builds.json): master 30e8feb0 + AutLive LOD and tuning rules and grouped picks lines (ts3fixes only; native unchanged, so the master-dalexlol-1115 asi/ini pair)",
       "save": "Baseline-BP-Spring",
       "minCounters": 159,
       "noiseCheck": false,
@@ -61,10 +61,10 @@
           "minutes": 10,
           "seed": 12345,
           "noSamplers": true,
-          "fixesOn": "autshadow,autlive,autunseen,autunseenpace,autunseenrh,autlivelod",
+          "fixesOn": "autshadow,autlive,autunseen,autunseenpace,autunseenrh,autlivelod,autlivetune",
           "fixesOff": "autunseencmp",
-          "fixesReport": "g8_,autunseen_,autlivelod_",
-          "fixesRequire": "g8_unseen_pushes>=1,autlivelod_drops>=0,autunseen_exc<1",
+          "fixesReport": "g8_,autunseen_,autlivelod_,autlivetune_",
+          "fixesRequire": "g8_unseen_pushes>=1,autlivelod_drops>=0,autunseen_exc<1,autlivetune_drops>=0,autlivetune_us>=1",
           "repro": "aut-live-crowd-view"
         }
       }

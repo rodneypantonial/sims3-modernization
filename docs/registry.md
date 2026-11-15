@@ -307,7 +307,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 2438-2442 | reserved (claude, `fixes-2438`) | birthroute: birth routes not cut for unseen NPCs; failed hospital births fall back to EA's home birth; homeless mom hospital pick |
 | 2443-2447 | reserved (claude, `fixes-2443`) | putdownplace: NPC parent whose put-down search failed twice puts the carried child down in place |
 | 998 | `AutLive.cs` (`fixes-998`, docs/124 §3.1), `autlivelod` | built 2026-11-15 (lane L5), default off, NOT RUN: go-live results dropped because `Autonomy.mbHighLOD` flipped since the request (`autlivelod_drops`; also counted in al[] slot 12 actor fields and, on late slices, `autlivelate_ref_actor`) |
-| **999+** | next free | reserve here  |
+| 1012-1013 | `AutLive.cs` (`fixes-1012`, docs/124 §3.1), `autlivetune` | built 2026-11-15 (lane L5), default off, NOT RUN: go-live results dropped because an allow-listed pair's tuning fingerprint changed since the request (`autlivetune_drops`; in al[] as slot 51 other) (1012) / us spent fingerprinting at request + resume + late slices (`autlivetune_us`) (1013) |
+| **1014+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
