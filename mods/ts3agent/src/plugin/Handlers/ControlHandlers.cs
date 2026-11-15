@@ -650,7 +650,7 @@ namespace Ts3Agent
             }
             else if (a.Has("to")) pos = RequireRarePoint(s, a.Str("to"));  // "pond", "ocean", "far" (RareHandlers)
             else pos = new Vector3((float)a.Double("x"), (float)a.Double("y", 0), (float)a.Double("z"));
-            pos = WalkableClick(s, pos);
+            if (!IsSealed(a)) pos = WalkableClick(s, pos);  // "sealed" (docs/264 §3) must stay unreachable
             InteractionInstance ii = Terrain.GoHere.GetSingleton(s, pos).CreateInstance(Terrain.Singleton, s,
                 new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
             Terrain.GoHere gh = ii as Terrain.GoHere;

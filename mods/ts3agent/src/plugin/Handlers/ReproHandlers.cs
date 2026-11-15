@@ -733,7 +733,7 @@ namespace Ts3Agent
                 GameObject t = FindTarget(a, "target");
                 route.PlanToPointRadius(t, t.Position, (float)a.Double("radius", 1.0));
             }
-            else if (a.Has("to")) route.PlanToPoint(WalkableClick(s, RequireRarePoint(s, a.Str("to"))));  // "pond", "ocean", "far"; a lot centre can be a pond or a building (WalkableClick, ControlHandlers)
+            else if (a.Has("to")) { Vector3 tp = RequireRarePoint(s, a.Str("to")); route.PlanToPoint(IsSealed(a) ? tp : WalkableClick(s, tp)); }  // "pond", "ocean", "far"; a lot centre can be a pond or a building (WalkableClick, ControlHandlers); "sealed" stays unreachable
             else
             {
                 Vector3 p = new Vector3((float)a.Double("x"), 0f, (float)a.Double("z"));
