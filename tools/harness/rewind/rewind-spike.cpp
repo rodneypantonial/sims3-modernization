@@ -1496,14 +1496,23 @@ static bool restoreMemory(Sess& S, Result& r, std::string& err) {
 // the op the server just ran, not to the snapshot. Putting RewindApplied back to its snapshot state (unset) after the
 // server set it hid the rewind from the client: it never sent RewindResume, the server stopped reading commands for
 // 60 s and the client stopped presenting (rerun 8, bridge64.log; docs/270 §27).
+// The bridge names its events <base>_<guid> (util_guid.h toString), under ...\BaseNamedObjects\.
+static bool bridgeHandshakeName(const std::wstring& full) {
+  std::wstring n = full.substr(full.find_last_of(L'\\') + 1);
+  for (const wchar_t* k : {L"RewindDone_", L"RewindApplied_", L"RewindResume_"}) {
+    size_t kl = wcslen(k);
+    if (n.size() != kl + 36 || n.compare(0, kl, k) != 0) continue;
+    bool g = true;
+    for (size_t i = 0; i < 36; i++) { wchar_t c = n[kl + i]; g &= (i == 8 || i == 13 || i == 18 || i == 23) ? c == L'-' : iswxdigit(c) != 0; }
+    if (g) return true;
+  }
+  return false;
+}
 static bool bridgeHandshake(HANDLE h) {
   unsigned char nb[1024]{};
   UNICODE_STRING* u = (UNICODE_STRING*)nb;
   if (NtQueryObject_(h, 1, nb, sizeof nb, nullptr) < 0 || !u->Buffer) return false;
-  std::wstring n(u->Buffer, u->Length / 2);
-  for (const wchar_t* k : {L"RewindDone", L"RewindApplied", L"RewindResume"})
-    if (n.size() >= wcslen(k) && n.compare(n.size() - wcslen(k), wcslen(k), k) == 0) return true;
-  return false;
+  return bridgeHandshakeName(std::wstring(u->Buffer, u->Length / 2));
 }
 static bool verify(Sess& S, Result& r, const Plan& pl, std::string& err) {
   const Snap& s = S.s;

@@ -105,8 +105,20 @@ static void caseFiles(const char* exe) {
 static void caseWaits(const char* exe) {
   Toy t; if (!t.start(exe, "")) return;
   CHECK(ok(snapshot(t.S)));
-  {  // a bridge handshake event set after the snapshot (as the server's RewindApplied) is not put back (docs/270 §27)
-    HANDLE ev = OpenEventA(EVENT_ALL_ACCESS, FALSE, fmt("Local\\rewind-toy-%lu-RewindApplied", t.S.pid).c_str());
+  {  // the bridge's event names are <base>_<guid> (docs/270 §27, §28): real names match, near misses do not
+    const wchar_t* yes[] = {L"\\Sessions\\1\\BaseNamedObjects\\RewindDone_3f2a9c10-7b1d-4e2a-9f00-0a1b2c3d4e5f",
+                            L"\\BaseNamedObjects\\RewindApplied_3F2A9C10-7B1D-4E2A-9F00-0A1B2C3D4E5F",
+                            L"RewindResume_00000000-0000-0000-0000-000000000000"};
+    const wchar_t* no[] = {L"\\BaseNamedObjects\\RewindDone", L"\\BaseNamedObjects\\Rewind_3f2a9c10-7b1d-4e2a-9f00-0a1b2c3d4e5f",
+                           L"\\BaseNamedObjects\\RewindDone_3f2a9c10-7b1d-4e2a-9f00-0a1b2c3d4e5fx",
+                           L"\\BaseNamedObjects\\RewindDone_3f2a9c10x7b1d-4e2a-9f00-0a1b2c3d4e5f",
+                           L"\\BaseNamedObjects\\xRewindDone_3f2a9c10-7b1d-4e2a-9f00-0a1b2c3d4e5f",
+                           L"\\BaseNamedObjects\\rewind-toy-12-RewindApplied", L""};
+    for (auto n : yes) CHECK(bridgeHandshakeName(n));
+    for (auto n : no) CHECK(!bridgeHandshakeName(n));
+  }
+  {  // a bridge handshake event set after the snapshot (as the server's RewindDone) is not put back (docs/270 §27)
+    HANDLE ev = OpenEventA(EVENT_ALL_ACCESS, FALSE, fmt("Local\\RewindDone_%08lx-0000-0000-0000-000000000000", t.S.pid).c_str());
     CHECK(ev && SetEvent(ev));
     Result a = rewind(t.S, false);
     CHECK(ok(a) && a.stat("bridgeEventsKept") == 1 && WaitForSingleObject(ev, 0) == WAIT_OBJECT_0);

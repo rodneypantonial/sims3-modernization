@@ -1283,6 +1283,18 @@ in game.
 - Not covered offline: the hold and its release (they need a restore of the client's view). First thing to read in the
   next run's bridge64.log: the "client is back ... after N ms" line after each `Op 2`.
 
+## 29. Tool side of §28: the bridge's event names are <base>_<guid> (2026-11-16)
+
+- The bridge builds its names with `gUniqueIdentifier.toString(base)` (util_guid.h): `RewindDone_<guid>`, 36 characters of
+  GUID after the underscore. §27 matched names that end with `RewindDone`, `RewindApplied` or `RewindResume`, so the real
+  events never matched and rerun 9 (old bridge pair) still resets them (found by the bridge agent).
+- Fix: `bridgeHandshakeName` takes the last path part and matches `RewindDone_`, `RewindApplied_` or `RewindResume_` plus a
+  GUID (hex and dashes in place). Toy test: 3 real-form names match; 7 near misses (no GUID, other base, trailing character,
+  bad dash, leading character, the old toy name, empty) do not. The toy's event is now `RewindDone_<pid as Data1>-0000-...`.
+- With the new pair (§28) only `RewindDone_<guid>` is left; the tool keeps it.
+- Rerun 10 (chain-rewind-rerun10-1115.sh) runs the new pair and this tool. Read bridge64.log for "client is back ... after
+  N ms" after each Op 2.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
