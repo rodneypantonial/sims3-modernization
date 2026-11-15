@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.261-lanes1"  // master-lanes-1115 (master 2026-11-15): master-dalexlol-1115 + [MemDiag] Access / AllocSitesOwners (docs/190 phases 2-3) + lanes L1-L11 (L7 crash logging, L8 AutShadow rows, L9 native misc), all new switches off
+#define TS3NATIVE_VERSION "0.36.263-jitsmall1"  // mono-jitsmall-1115: master 0.36.261-lanes1 + jittimetable (0.36.259: docs/537 §29 table grow up to 8192 methods / ip table 2^18, [MonoJit] Time=1 paired timing) + [MonoJit] CellHash (D2), all new switches off, repo ini keeps MaxMethods=4096 CodeKB=8192; was: master-lanes-1115 (master 2026-11-15): master-dalexlol-1115 + [MemDiag] Access / AllocSitesOwners (docs/190 phases 2-3) + lanes L1-L11 (L7 crash logging, L8 AutShadow rows, L9 native misc), all new switches off
 #endif
 
 typedef unsigned char u8;

@@ -1348,6 +1348,35 @@ static void TestMonoJitBoundCall() {
     g_jitForceJit = (const BYTE*)(uintptr_t)TS3A(0x00E5637D), g_jitProxyClassP = (const void* const*)(uintptr_t)TS3A(0x01220EC0);
 }
 
+// D2 [MonoJit] CellHash (docs/537 §29): the hash index gives the linear scan's answer for every lookup: same cell order,
+// hits, misses that insert, the cap (NULL when full, a hit still found), and a reset to 0 cells mid-run.
+static void TestMonoJitCellHash() {
+    const int cap0 = g_jitCellCap, n0 = g_jitLazyCellN;
+    JitLazyCell* const save = (JitLazyCell*)HeapAlloc(GetProcessHeap(), 0, sizeof(JitLazyCell) * cap0);
+    memcpy(save, g_jitLazyCell, sizeof(JitLazyCell) * cap0);
+    static int ans[2][20000];
+    unsigned seed = 12345;
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass == 1) assert(JitCellHashOn(600) && g_jitCellHashMask == 2047);
+        g_jitCellCap = 600, g_jitLazyCellN = 0, seed = 12345;
+        for (int i = 0; i < 20000; i++) {
+            if (i == 12000) g_jitLazyCellN = 0;  // a reset (the tests' "g_jitLazyCellN = 0")
+            seed = seed * 1103515245u + 12345u;
+            // rm values 16 bytes apart (MonoMethod-like), some colliding in the low hash bits; 700 distinct > the 600 cap
+            const u8* rm = (const u8*)(uintptr_t)(0x10000000u + ((seed >> 8) % 700u) * ((i & 1) ? 16u : 0x4000u));
+            JitLazyCell* c = JitLazyCellFor(rm);
+            ans[pass][i] = c ? (int)(c - g_jitLazyCell) : -1;
+            if (c) assert(c->rm == rm);
+        }
+    }
+    int nulls = 0;
+    for (int i = 0; i < 20000; i++) { assert(ans[0][i] == ans[1][i]); nulls += ans[0][i] < 0; }
+    assert(nulls > 0 && g_jitLazyCellN == 600);  // the cap was reached in both passes
+    HeapFree(GetProcessHeap(), 0, g_jitCellHash), g_jitCellHash = NULL, g_jitCellHashMask = 0;
+    memcpy(g_jitLazyCell, save, sizeof(JitLazyCell) * cap0), HeapFree(GetProcessHeap(), 0, save);
+    g_jitCellCap = cap0, g_jitLazyCellN = n0;
+    printf("monojit: CellHash = linear on 20000 lookups (%d NULL at the cap)\n", nulls);
+}
 static void TestMonoJit() {
     Ts3nCounters& C = ts3native_counters;
     // default: nothing installed without the switch, and the switch alone does nothing on another exe
@@ -1808,6 +1837,7 @@ static void TestMonoJit() {
     TestMonoJitBoundCall();
     TestMonoJitClauseLazy();
     TestMonoJitRetTeardown();
+    TestMonoJitCellHash();
 
     // the region: code pages are not writable once a method is done
     MEMORY_BASIC_INFORMATION mbi;

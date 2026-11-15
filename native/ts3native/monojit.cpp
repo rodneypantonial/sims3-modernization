@@ -424,7 +424,33 @@ static int g_jitCellCap = JIT_METH_MAX, g_jitGuardCap = JIT_METH_MAX / 2;  // on
 static JitLazyCell* g_jitLazyCell;   // carved from the region
 static JitGuardSite* g_jitGuard;
 static int g_jitLazyCellN, g_jitGuardN;
+// D2 ([MonoJit] CellHash=1, default 0; docs/537 §29): an open-addressed index over the cells (slot = cell index + 1), so a
+// guard fill stops walking N/2 rows (0.23 ns a row, ~0.63 us a hit at ~5.5k cells). Cells are only appended and reset all at
+// once (N = 0, cleared here on the next lookup), so a slot whose index is >= N is free. Same answers as the scan (selftest).
+static int* g_jitCellHash;
+static unsigned g_jitCellHashMask;
+static bool JitCellHashOn(int cap) {
+    unsigned n = 1;
+    while (n < 2u * (unsigned)cap) n <<= 1;  // load <= 1/2, so a probe always meets a free slot
+    if (g_jitCellHash) HeapFree(GetProcessHeap(), 0, g_jitCellHash);
+    g_jitCellHash = (int*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(int) * n);
+    g_jitCellHashMask = g_jitCellHash ? n - 1 : 0;
+    return g_jitCellHash != NULL;
+}
 static JitLazyCell* JitLazyCellFor(const u8* rm) {
+    if (g_jitCellHash) {
+        if (!g_jitLazyCellN) memset(g_jitCellHash, 0, sizeof(int) * (g_jitCellHashMask + 1));
+        for (unsigned h = (unsigned)((uintptr_t)rm >> 2) * 2654435761u & g_jitCellHashMask;; h = (h + 1) & g_jitCellHashMask) {
+            const int s = g_jitCellHash[h] - 1;
+            if (s < 0 || s >= g_jitLazyCellN) {  // free: rm has no cell yet
+                if (g_jitLazyCellN >= g_jitCellCap) return NULL;
+                g_jitCellHash[h] = g_jitLazyCellN + 1;
+                g_jitLazyCell[g_jitLazyCellN].rm = rm;
+                return &g_jitLazyCell[g_jitLazyCellN++];
+            }
+            if (g_jitLazyCell[s].rm == rm) return &g_jitLazyCell[s];
+        }
+    }
     for (int i = 0; i < g_jitLazyCellN; i++) if (g_jitLazyCell[i].rm == rm) return &g_jitLazyCell[i];
     if (g_jitLazyCellN >= g_jitCellCap) return NULL;
     g_jitLazyCell[g_jitLazyCellN].rm = rm;
@@ -2861,6 +2887,10 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     g_jitFastCopy = fcWant && JitFastCopyOk();
     if (fcWant && !g_jitFastCopy) Log("jit: FastCopy: EA's Array.FastCopy bytes differ, it stays an EA call");
     g_jitLdsflda = GetPrivateProfileIntW(L"MonoJit", L"Ldsflda", 0, ini) != 0;  // docs/537 §20 C3
+    if (GetPrivateProfileIntW(L"MonoJit", L"CellHash", 0, ini)) {  // D2, docs/537 §29
+        if (JitCellHashOn(g_jitCellCap)) Log("OK   mono jit cell hash: CellHash=1, %u slots for %d cells (%u KB heap)", g_jitCellHashMask + 1, g_jitCellCap, (unsigned)((g_jitCellHashMask + 1) * 4 >> 10));
+        else Log("jit: CellHash: no memory for the index, linear scan");
+    }
     g_jitClauseLazy = GetPrivateProfileIntW(L"MonoJit", L"ClauseLazy", 0, ini) != 0;  // handoff C5, guards docs/537 §24
     C.clOn = g_jitClauseLazy ? 1 : 0;
     C.jitDirect = g_jitLazy ? (g_jitLeafOnly ? 1 : 2) : 0;
