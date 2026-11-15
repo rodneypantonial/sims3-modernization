@@ -381,6 +381,16 @@ static void setup(const char* mode) {
     s.audioOpen = waveOutOpen(&out, WAVE_MAPPER, &fmt, 0, 0, CALLBACK_NULL) == MMSYSERR_NOERROR;
   }
   if (!strcmp(mode, "audioflag")) coop->audioOn = 1;
+  if (!strcmp(mode, "big")) {  // about the game's sizes (docs/270 §26): 900 MB private, 380 MB write-watch, all pages touched
+    s.bigPrivMB = 900; s.bigWWMB = 380;
+    s.bigPriv = (uint32_t)(UINT_PTR)VirtualAlloc(nullptr, (SIZE_T)s.bigPrivMB << 20, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    s.bigWW = (uint32_t)(UINT_PTR)VirtualAlloc(nullptr, (SIZE_T)s.bigWWMB << 20, MEM_COMMIT | MEM_RESERVE | MEM_WRITE_WATCH, PAGE_READWRITE);
+    if (!s.bigPriv || !s.bigWW) s.bad |= B_SETUP;
+    else {
+      for (uint32_t i = 0; i < (s.bigPrivMB << 8); ++i) ((uint32_t*)(UINT_PTR)s.bigPriv)[i * 1024] = i * 2654435761u;
+      for (uint32_t i = 0; i < (s.bigWWMB << 8); ++i) ((uint32_t*)(UINT_PTR)s.bigWW)[i * 1024] = i;
+    }
+  }
   s.wwBase = (uint32_t)(UINT_PTR)VirtualAlloc(nullptr, 65536, MEM_COMMIT | MEM_RESERVE | MEM_WRITE_WATCH, PAGE_READWRITE);
   if (!s.wwBase) s.bad |= B_SETUP;
   else { for (unsigned i = 0; i < 16; ++i) ((unsigned*)(UINT_PTR)s.wwBase)[i * 1024] = i; gc(); }

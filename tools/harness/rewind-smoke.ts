@@ -21,7 +21,7 @@
 // Verdict: FAIL when the tool ended the game (exit 3), the game is gone, or it no longer answers; a refusal is a result.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { BIN } from './game-exe.ts';
@@ -206,6 +206,11 @@ async function main() {
     const st = await ag('game_state');
     alive = !!st.ok && !!st.result?.in_world;
     if (!alive) console.log(`rewind-smoke: game_state after the run: ${JSON.stringify(st).slice(0, 200)}`);
+  }
+  // the bridge's own [Rewind] lines (client and server): the Bin copy goes when the job puts Bin back (docs/270 §26)
+  for (const b of bridgeRuns ? ['bridge32.log', 'bridge64.log'] : []) {
+    const src = join(BIN, 'rtx-remix', 'logs', b);
+    if (existsSync(src)) copyFileSync(src, join(out, `${tag}-${values.mode}-${b}`));
   }
   console.log(`rewind-smoke: ${values.mode}: ${alive && exit !== 3 ? 'PASS' : 'FAIL'} (tool exit ${exit}, game ${alive ? 'answers' : ended ? 'ended by the tool' : 'does not answer'}); rows in ${file}`);
   process.exit(alive && exit !== 3 ? 0 : 1);

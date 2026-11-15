@@ -161,6 +161,17 @@ static void caseThreads(const char* exe) {
   CHECK(t.cmd(C_TP_SLEEP));
   Result p = snapshot(t.S); p.print();
   CHECK(ok(p) && p.stat("freezeAttempts") > 1 && t.advancing());
+  // while the snapshot is held, each worker factory's minimum is its thread count: idle workers do not end (docs/270 §25)
+  CHECK(p.stat("poolFactoriesHeld") >= 1 && p.stat("poolWorkersHeld") >= 1);
+  ULONG mn = 0, tot = 0, held = 0, orig = 0;
+  HANDLE f = t.S.s.poolMin.empty() ? nullptr : t.S.s.poolMin[0].first;
+  CHECK(f && poolCounts(f, mn, tot) && mn == tot && tot >= 1);
+  HANDLE f2 = nullptr;
+  CHECK(DuplicateHandle(GetCurrentProcess(), f, GetCurrentProcess(), &f2, 0, FALSE, DUPLICATE_SAME_ACCESS));
+  held = mn; orig = t.S.s.poolMin[0].second;
+  freeSnap(t.S.s);  // dropping the snapshot puts the minimum back
+  CHECK(poolCounts(f2, mn, tot) && mn == orig && held > orig);
+  CloseHandle(f2);
 }
 static void caseMemory(const char* exe) {  // stack growth, protection changes, patched code, kernel object states
   Toy t; if (!t.start(exe, "")) return;
@@ -183,7 +194,7 @@ static void caseMemory(const char* exe) {  // stack growth, protection changes, 
 static void caseRefusals(const char* exe) {  // states no snapshot is taken in
   { Toy t; if (!t.start(exe, "nopark")) return;
     t.S.o.quiesceMs = 300;
-    CHECK(refused(snapshot(t.S), "did not park") && t.advancing()); }
+    CHECK(refused(snapshot(t.S), "passed its park point") && t.advancing()); }
   { Toy t; if (!t.start(exe, "nocoop")) return;
     CHECK(refused(snapshot(t.S), "no cooperation block") && t.advancing());
     t.S.o.coop = false;  // the caller vouches for a quiet target: the busy thread is caught wherever it is
@@ -429,14 +440,39 @@ static void caseWatchdog(const char* exe) {
   }
 }
 
+// Restore timing at about the game's sizes (docs/270 §26): 340 MB of private pages changed, a 380 MB write-watch heap.
+// Only when named (build.cmd speed): the toy takes 1.3 GB.
+static void caseSpeed(const char* exe) {
+  Toy t; if (!t.start(exe, "big")) return;
+  ToyState st = t.state();
+  CHECK(st.bigPriv && st.bigWW);
+  Result a = snapshot(t.S); a.print();
+  CHECK(ok(a));
+  std::vector<unsigned char> one(1);
+  // one byte in every second page: 87040 separate page runs, as the game's 86802 changed pages
+  for (uint32_t i = 0; i < (340u << 8); ++i) {
+    one[0] = (unsigned char)(i % 255 + 1);  // never the page's 0 at +8
+    wvm(t.S.p, st.bigPriv + i * 8192 + 8, one.data(), 1);
+  }
+  Result r = rewind(t.S, false); r.print();
+  CHECK(ok(r) && r.stat("pagesWritten") >= 87040 && r.stat("hashEqual") == 1 && t.audit());
+  // a second and third rewind to the same snapshot (docs/270 §26)
+  for (int k = 0; k < 2; ++k) {
+    Sleep(200);
+    wvm(t.S.p, st.bigPriv + 8, one.data(), 1);
+    Result q = rewind(t.S, false);
+    CHECK(ok(q) && q.stat("hashEqual") == 1 && t.advancing() && t.audit());
+  }
+}
 static int selftest(const char* exe, const char* only) {
   struct { const char* name; void (*fn)(const char*); } cases[] = {
     {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads},
     {"memory", caseMemory}, {"refusals", caseRefusals}, {"parked", caseParked}, {"writewatch", caseWriteWatch},
     {"rearm", caseRearm}, {"catch", caseCatch}, {"workerpark", caseWorkerPark}, {"watchdog", caseWatchdog},
+    {"speed", caseSpeed},
   };
   for (auto& c : cases) {
-    if (*only && strcmp(only, c.name)) continue;
+    if (*only ? strcmp(only, c.name) != 0 : !strcmp(c.name, "speed")) continue;
     printf("case %s\n", c.name);
     fflush(stdout);
     c.fn(exe);

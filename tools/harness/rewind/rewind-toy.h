@@ -60,5 +60,6 @@ struct ToyState {
   volatile uint32_t addrA, addrB, addrRuns;  // condition-variable waiter: woken on A, then waits on B one frame deeper
   uint32_t hEvtW0, hEvtW1, hEvtW2;           // busy worker: shallow wait, deep wait, never signalled
   volatile uint32_t busy, busyRuns;          // busy: 0 idle, 1 no gap at the shallow wait, 2 a ~300 us gap there
+  uint32_t bigPriv, bigPrivMB, bigWW, bigWWMB;  // mode big: game-sized private memory and write-watch heap (restore timing)
 };
 #pragma pack(pop)
