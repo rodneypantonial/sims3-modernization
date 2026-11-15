@@ -137,6 +137,35 @@ static DWORD WINAPI rearm(void* arg) {
     s.rearms[slot] = n;
   }
 }
+// Busy worker (docs/270 §18): idle in a shallow WaitForMultipleObjects; when busy, each pulse sends it into a frame
+// 0x1600 bytes deeper that waits there, so it is back at the shallow wait only between two pulses (mode 2: ~300 us of
+// each ~20 ms; mode 1: hardly ever).
+__declspec(noinline) static void busyDeep(HANDLE* hs) {
+  volatile char pad[0x1600];
+  pad[0] = 0;
+  WaitForMultipleObjects(2, hs, FALSE, INFINITE);
+  s.busyRuns = s.busyRuns + 1 + pad[0];
+}
+static DWORD WINAPI busyWorker(void*) {
+  HANDLE shallow[2] = {(HANDLE)(UINT_PTR)s.hEvtW0, (HANDLE)(UINT_PTR)s.hEvtW2};
+  HANDLE deep[2] = {(HANDLE)(UINT_PTR)s.hEvtW1, (HANDLE)(UINT_PTR)s.hEvtW2};
+  volatile unsigned n = 0;  // in stack memory: goes back with the state block
+  for (;;) {
+    WaitForMultipleObjects(2, shallow, FALSE, INFINITE);
+    busyDeep(deep);
+    ++n;
+    if (s.busyRuns != n) s.bad |= B_REARM;
+  }
+}
+static DWORD WINAPI busyPulser(void*) {
+  for (;;) {
+    if (!s.busy) { Sleep(5); continue; }
+    SetEvent((HANDLE)(UINT_PTR)s.hEvtW1);  // the deep wait ends: back to the shallow one
+    if (s.busy == 2) { LARGE_INTEGER a, b; QueryPerformanceCounter(&a); do QueryPerformanceCounter(&b); while ((b.QuadPart - a.QuadPart) * 1000000 / qpf < 300); }
+    SetEvent((HANDLE)(UINT_PTR)s.hEvtW0);  // the shallow wait ends: into the deep one
+    Sleep(20);
+  }
+}
 // Condition-variable waiter (SleepConditionVariableSRW waits in NtWaitForAlertByThreadId, called from ntdll): waits for A,
 // then for B one frame deeper, so its wait depth differs between rounds.
 static SRWLOCK cvLock = SRWLOCK_INIT;
@@ -276,6 +305,8 @@ static void run(unsigned c) {
     case C_ADDR_A: cvSet(&s.addrA, &cvA); break;
     case C_ADDR_B: cvSet(&s.addrB, &cvB); break;
     case C_REARM: SetEvent((HANDLE)(UINT_PTR)s.hEvtR0); SetEvent((HANDLE)(UINT_PTR)s.hEvtR1); Sleep(50); break;
+    case C_BUSY_NOGAP: case C_BUSY_GAP:  // into the deep wait first: each pulse then lets it out to the shallow wait and back
+      SetEvent((HANDLE)(UINT_PTR)s.hEvtW0); Sleep(5); s.busy = c == C_BUSY_GAP ? 2 : 1; Sleep(100); break;
     case C_GUI: CreateWindowA("rewind-toy", "", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleA(nullptr), nullptr); break;
     case C_MUTEX: WaitForSingleObject((HANDLE)(UINT_PTR)s.hMtx, 0); break;  // the command thread now owns it
   }
@@ -350,6 +381,11 @@ static void setup(const char* mode) {
   if (!strcmp(mode, "rearmreg")) CreateThread(nullptr, 0, rearm, (void*)1, 0, nullptr);
   if (!strcmp(mode, "rearmdead")) CreateThread(nullptr, 0, rearm, (void*)2, 0, nullptr);
   CreateThread(nullptr, 0, cvWaiter, nullptr, 0, nullptr);
+  s.hEvtW0 = (uint32_t)(UINT_PTR)CreateEventA(nullptr, FALSE, FALSE, nullptr);
+  s.hEvtW1 = (uint32_t)(UINT_PTR)CreateEventA(nullptr, FALSE, FALSE, nullptr);
+  s.hEvtW2 = (uint32_t)(UINT_PTR)CreateEventA(nullptr, TRUE, FALSE, nullptr);
+  CreateThread(nullptr, 0, busyWorker, nullptr, 0, nullptr);
+  CreateThread(nullptr, 0, busyPulser, nullptr, 0, nullptr);
   if (!strcmp(mode, "extshare")) {
     char name[64]; sprintf_s(name, "Local\\rewind-toy-ext-%lu", GetCurrentProcessId());
     HANDLE m = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 65536, name);

@@ -323,6 +323,26 @@ static void caseRearm(const char* exe) {
   Result r = rewind(t.S, false);
   CHECK(refused(r, "differs: ebx") && r.why[0].find("returns to rewind-toy.exe+") != std::string::npos && t.advancing());
 }
+// Busy threads (docs/270 §18): a worker at its shallow wait at the snapshot that later sits mostly in a deeper wait. The
+// catch polls it alone until it is back in the snapshot's wait, holds it, and freezes the rest around it.
+static void caseCatch(const char* exe) {
+  { Toy t; if (!t.start(exe, "")) return;  // no gap: never back at the shallow wait; the catch gives up, nothing changed
+    CHECK(ok(snapshot(t.S)) && t.cmd(C_BUSY_NOGAP));
+    t.S.o.retries = 3; t.S.o.catchMs = 500;
+    uint32_t b0 = t.state().busyRuns;
+    Result r = rewind(t.S, false); r.print();
+    CHECK(refused(r, "differs: esp") && r.stat("catchPolls") > 0 && r.stat("threadsCaught") == 0);
+    CHECK(t.state().busyRuns > b0 && t.advancing() && t.state().bad == 0); }
+  Toy t; if (!t.start(exe, "")) return;  // ~300 us gap per pulse: caught there
+  CHECK(ok(snapshot(t.S)));
+  uint32_t b0 = t.state().busyRuns;
+  CHECK(t.cmd(C_BUSY_GAP) && t.state().busyRuns > b0);
+  t.S.o.retries = 3;  // a lucky first freeze needs no catch
+  Result r = rewind(t.S, false); r.print();
+  CHECK(ok(r) && (r.stat("threadsCaught") >= 1 || r.stat("freezeAttempts") == 1) && t.state().busy == 0 && t.state().busyRuns == b0 && t.audit());
+  Sleep(100);
+  CHECK(t.state().busyRuns == b0 && t.cmd(C_BUSY_GAP) && t.state().busyRuns > b0 && t.state().bad == 0 && t.advancing());
+}
 // Run by caseWatchdog in a second host: freezes the toy, marks the phase, and dies without cleaning up.
 static int crashtest(DWORD pid, int phase) {
   Sess S;
@@ -351,7 +371,7 @@ static int selftest(const char* exe, const char* only) {
   struct { const char* name; void (*fn)(const char*); } cases[] = {
     {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads},
     {"memory", caseMemory}, {"refusals", caseRefusals}, {"parked", caseParked}, {"writewatch", caseWriteWatch},
-    {"rearm", caseRearm}, {"watchdog", caseWatchdog},
+    {"rearm", caseRearm}, {"catch", caseCatch}, {"watchdog", caseWatchdog},
   };
   for (auto& c : cases) {
     if (*only && strcmp(only, c.name)) continue;
