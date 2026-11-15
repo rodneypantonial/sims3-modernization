@@ -1152,7 +1152,8 @@ A writable view shared with another process that is neither ours nor the bridge'
   - The summary line ("1486 more AVs ...") is printed before the world load, so all those AVs come before the rewind.
   - `0x0F6689D8` and `0x0F6689E4` are ApexRadiance.asi+0xF89D8 and +0xF89E4, on the sim thread during the load. The
     earlier job of the same queue, which never rewound, has the same two sites 3027 and 651 times.
-  - Module 0x66300000-0x66DDA000 is frida-agent.dll, the probe (`66E4BA69` x4 is frida-agent.dll+0x6BA69).
+  - Module 0x66300000-0x66DDA000 in log line 4 is ts3native.asi's own image range (the crash log names its own
+    module). frida-agent.dll, the probe, sits right after it at 0x66DE0000 (`66E4BA69` x4 is frida-agent.dll+0x6BA69).
 - Cause: a Frida call in flight across a rewind. Toy proof (Frida 17.23 attached to `rewind-toy.exe`, one
   `ping` RPC loop running while the tool rewinds):
   - In one of 5 runs, the in-flight call never returned, later calls timed out, and a new `frida.attach` timed out too.
@@ -1171,6 +1172,57 @@ A writable view shared with another process that is neither ours nor the bridge'
 - Still open from rerun 7: the second rewind was refused because 3 ntdll pool workers (start 77e34e70) and one thread
   with start 679fe00c exited after the snapshot (next item). The memory restore of 18.5 s writes 87301 pages (see the
   next item for a dirty-page-only restore).
+
+## 25. Idle pool workers end between rewinds (2026-11-16)
+
+- Rerun 7's second rewind was refused because 3 threads with start 77e34e70 (ntdll's pool worker) ended after the snapshot.
+  The snapshot was at 16:50:47 and the second rewind at 16:52:56, about 130 s later.
+- Measured on a 32-bit test process: 12 short work items grow the default pool to 8 threads. With no more work, they all
+  end together after 130-135 s idle (8 threads, then 1).
+- The kernel's worker factory counts its threads, and a rewind cannot bring an ended thread back. Raising the factory's
+  minimum stops idle workers from ending. Setting it to the thread count from another process
+  (`NtSetInformationWorkerFactory`, ThreadMinimum, on a duplicate of the target's `TpWorkerFactory` handle) kept all
+  7 workers past 150 s [verified on the test process].
+- Fix (in the rewind tool, not ts3native, so it works for any target and needs no game build): after a good snapshot,
+  each worker factory whose thread count is above its minimum gets its count as the minimum (`poolFactoriesHeld`,
+  `poolWorkersHeld`). The old minimum is put back when the snapshot is dropped (a new snapshot, or the tool ends).
+  Workers that are created after the snapshot are reaped as before (`--reap-workers`).
+- Toy proof (`threads`): after a snapshot the factory's minimum equals its count; after the snapshot is freed it is
+  back to the old value.
+- Thread start 679fe00c (rerun 7, also gone) is a Frida agent thread: frida-agent.dll+0xC1E00C. In the bridge census
+  of 11-15 (same boot, frida-agent.dll at 0x66DE0000, as in rerun 7) five threads start there. With the probe out of
+  the game during ops (§24) there are none at the snapshot.
+
+## 26. Faster memory restore; the second park after a rewind (2026-11-16)
+
+- The restore always wrote only pages that differ from the snapshot (read, compare, write changed runs). Its cost was
+  the write call: `WriteProcessMemory` also queries the protection and flushes the target's instruction cache on every
+  call. Toy measurement: 87040 one-page `WriteProcessMemory` calls into the toy took over 2 minutes. The game's
+  86802 changed pages are scattered, so most are their own run.
+- Fix: bulk writes go through `NtWriteVirtualMemory` alone, and executable regions that were written get one
+  `FlushInstructionCache` each (`codeRegionsFlushed`). The write-watch pass (`wwTouch`) uses the same call. The
+  `memory` lap now covers the page restore only; the write-watch pass is its own lap `writeWatch`.
+- Toy proof (`build.cmd speed`, mode `big`: 900 MB private memory, 380 MB write-watch heap, one byte changed in every
+  second page, 87040 runs): `memory` 412-495 ms, `writeWatch` 193-217 ms, `verify` 770-830 ms, hash equal. Then 2 more
+  rewinds to the same snapshot, both exact. Rerun 8 had `memory` 11278 ms for 86802 pages; that number now includes
+  the write-watch pass too. The game number is still to be measured.
+- Rerun 8 (Frida detach in place): rewind 1 code 0, verify ok. Rewind 2 was refused with "the target did not park within
+  5000 ms", and its stats show `workerParked` 1, so ts3native's route worker parked and the bridge client's park at a
+  Present did not answer.
+  - The machine samples of the job show why: before the snapshot NvRemixBridge used 7-9 % GPU, and after rewind 1 it
+    used 0-2 % (17:21:58 and 17:22:31). The bridge stopped presenting.
+  - The client parks only in `Present`, after `syncOnPresent` got the server's present semaphore. A Present that times
+    out there returns before `parkForRewind`, so no park can answer [inferred from the patched source].
+  - In rerun 7, rewind 1 was followed by 23-28 % GPU, so it does not happen every time.
+  - The bridge logs (`Bintx-remix\logsridge32.log`, `bridge64.log`) were gone with the job's Bin restore.
+- Changes:
+  - The park refusal now says whether the target still reached its park point (`parkTicksSeen`, the block's tick:
+    Presents for the bridge client): "it never reached its park point: a bridge client presented no frame", or "it
+    passed its park point N times".
+  - `rewind-smoke.ts` copies `bridge32.log` and `bridge64.log` to `probe-out/rewind/<tag>-<mode>-bridgeNN.log` at the
+    end of every bridge job.
+  - The next bridge-apply run tells whether the server stopped after the rewind (its `[Rewind]` lines) or the client
+    waits on the present semaphore.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 

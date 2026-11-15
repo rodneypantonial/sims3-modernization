@@ -51,6 +51,11 @@ static const auto CompareObjectHandles_ = (BOOL (WINAPI*)(HANDLE, HANDLE))(void*
 static LONGLONG qpc() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
 static LONGLONG qpf() { LARGE_INTEGER t; QueryPerformanceFrequency(&t); return t.QuadPart; }
 template <class T> static T rd(HANDLE p, ULONG64 a) { T v{}; ReadProcessMemory(p, (void*)a, &v, sizeof v, nullptr); return v; }
+// Bulk writes: NtWriteVirtualMemory alone. WriteProcessMemory also queries the protection and flushes the target's
+// instruction cache on every call; per page run that made most of a game rewind's 11-18 s (docs/270 §26). The restore
+// flushes once per executable region instead.
+static const auto NtWriteVirtualMemory_ = nt<LONG (NTAPI*)(HANDLE, PVOID, const void*, SIZE_T, PSIZE_T)>("NtWriteVirtualMemory");
+static bool wvm(HANDLE p, ULONG_PTR a, const void* src, size_t n) { SIZE_T got = 0; return NtWriteVirtualMemory_(p, (PVOID)a, src, n, &got) >= 0 && got == n; }
 template <class T> static bool wr(HANDLE p, ULONG64 a, T v) { return WriteProcessMemory(p, (void*)a, &v, sizeof v, nullptr) != 0; }
 static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((unsigned char)c); return s; }
 static std::string fmt(const char* f, ...) {
@@ -191,6 +196,7 @@ struct Snap {
   LONGLONG vAtFreeze = 0; uint32_t tick = 0; DWORD gdi = 0, user = 0;
   std::map<ULONG_PTR, ULONG_PTR> ww;  // allocations with write watch: base -> end
   std::map<ULONG_PTR, std::pair<ULONG_PTR, std::string>> foreign;  // views shared with another process: base -> end, description
+  std::vector<std::pair<HANDLE, ULONG>> poolMin;  // worker factories held at their thread count: our handle, the minimum to put back (docs/270 §25)
   std::set<ULONG_PTR> audioViews;  // foreign views of the audio engine: other holder audiodg.exe, or one the tool cannot open with a sound module's object keeping the view (docs/270 §23)
 };
 struct Sess {
@@ -671,7 +677,33 @@ static void pinHandles(Sess& S, Snap& s, Result& r) {
   }
   r.add("handles", (double)s.handles.size());
 }
+// Thread-pool worker factory of the target (NtQueryInformationWorkerFactory, WorkerFactoryBasicInformation, the x64
+// layout this tool sees): minimum and total worker threads.
+static const auto NtQueryInformationWorkerFactory_ = nt<LONG (NTAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG)>("NtQueryInformationWorkerFactory");
+static const auto NtSetInformationWorkerFactory_ = nt<LONG (NTAPI*)(HANDLE, ULONG, PVOID, ULONG)>("NtSetInformationWorkerFactory");
+static bool poolCounts(HANDLE f, ULONG& minimum, ULONG& total) {
+  unsigned char b[120]{};  // 3 timeouts, 7 flags, then BindingCount, ThreadMinimum, ThreadMaximum, Pending, Waiting, Total at 32
+  if (!NtQueryInformationWorkerFactory_ || NtQueryInformationWorkerFactory_(f, 7, b, sizeof b, nullptr) < 0) return false;
+  minimum = *(ULONG*)(b + 36); total = *(ULONG*)(b + 52);
+  return true;
+}
+static bool poolSetMin(HANDLE f, ULONG minimum) { return NtSetInformationWorkerFactory_ && NtSetInformationWorkerFactory_(f, 4, &minimum, sizeof minimum) >= 0; }
+// Idle pool workers end after about 130 s idle (toy: 8 threads to 1 at 130-135 s). The kernel worker factory counts its
+// threads and a rewind cannot put an ended thread back, so while a snapshot is held each factory's minimum is its thread
+// count at the snapshot: no worker ends (toy: minimum 7 kept all 7 past 150 s). Put back when the snapshot is dropped.
+static void poolHold(Snap& s, Result& r) {
+  for (auto& h : s.handles) {
+    ULONG mn = 0, tot = 0;
+    HANDLE f = nullptr;
+    if (h.kind != L"TpWorkerFactory" || !h.pin || !poolCounts(h.pin, mn, tot) || tot <= mn) continue;
+    if (!DuplicateHandle(GetCurrentProcess(), h.pin, GetCurrentProcess(), &f, 0, FALSE, DUPLICATE_SAME_ACCESS)) continue;
+    if (!poolSetMin(f, tot)) { CloseHandle(f); r.add("poolHoldFailed", 1); continue; }
+    s.poolMin.push_back({f, mn});
+    r.add("poolFactoriesHeld", 1); r.add("poolWorkersHeld", tot);
+  }
+}
 static void freeSnap(Snap& s) {
+  for (auto& [f, mn] : s.poolMin) { poolSetMin(f, mn); CloseHandle(f); }
   for (auto& h : s.handles) { if (h.pin) CloseHandle(h.pin); if (h.strong) CloseHandle(h.strong); }
   if (s.store) UnmapViewOfFile(s.store);
   if (s.map) CloseHandle(s.map);
@@ -850,12 +882,18 @@ static bool park(Sess& S, Result& r) {
   if (!S.coop) S.coop = coopFind(S.pid);
   if (!S.coop) { r.refuse("no cooperation block: the target cannot confirm it is quiet (ts3native [Rewind] off?)"); return false; }
   if (rd<int32_t>(S.p, COOP(audioOn)) && !S.o.allowAudio) { r.refuse("the target reports an open sound device"); return false; }
+  const uint32_t tick0 = rd<uint32_t>(S.p, COOP(tick));
   wr<int32_t>(S.p, COOP(request), 1);
   for (LONGLONG end = qpc() + S.o.quiesceMs * qpf() / 1000; qpc() < end; Sleep(1))
     if (rd<int32_t>(S.p, COOP(parked)) == 1) { S.bridge = rd<int32_t>(S.p, COOP(bridge)) == 1; return true; }
   wr<int32_t>(S.p, COOP(request), 0);
   if (S.tn) S.tn->request = 0;
-  r.refuse(fmt("the target did not park within %lu ms", S.o.quiesceMs));
+  // the block's tick counts the target's park points (a bridge client: Presents): it tells a target that no longer
+  // reaches them (a stuck renderer) from one that reaches them and does not park (docs/270 §26)
+  const uint32_t ticks = rd<uint32_t>(S.p, COOP(tick)) - tick0;
+  r.add("parkTicksSeen", ticks);
+  r.refuse(fmt("the target did not park within %lu ms (%s)", S.o.quiesceMs, ticks ? fmt("it passed its park point %u times", ticks).c_str()
+                                                                            : "it never reached its park point: a bridge client presented no frame"));
   return false;
 }
 static void unpark(Sess& S) {
@@ -1021,8 +1059,7 @@ static long wwTouch(HANDLE p, ULONG_PTR a, ULONG_PTR e) {
     size_t n = std::min<ULONG_PTR>((ULONG_PTR)m.BaseAddress + m.RegionSize, e) - x;
     if (m.State != MEM_COMMIT) continue;
     buf.resize(n);
-    SIZE_T got = 0;
-    if (!readMem(p, x, n, m.Protect, buf.data()) || !WriteProcessMemory(p, (void*)x, buf.data(), n, &got) || got != n) return -1;
+    if (!readMem(p, x, n, m.Protect, buf.data()) || !wvm(p, x, buf.data(), n)) return -1;
     pages += (long)(n / 4096);
   }
   return pages;
@@ -1116,7 +1153,8 @@ static Result snapshot(Sess& S) {
   thaw(S);
   unpark(S);
   lap("resume");
-  if (r.code && !S.o.planOnly) freeSnap(s); else s.have = true;  // --plan-only keeps a refused snapshot: its plans still list their reasons
+  if (r.code && !S.o.planOnly) freeSnap(s); else s.have = true;
+  if (!r.code && !S.o.planOnly) poolHold(s, r);  // --plan-only keeps a refused snapshot: its plans still list their reasons
   return r;
 }
 
@@ -1427,6 +1465,7 @@ static bool restoreMemory(Sess& S, Result& r, std::string& err) {
       tmp = true;
     }
     const size_t CH = 8 << 20;
+    bool wrote = false;
     for (size_t at = 0; at < g.size; at += CH) {
       size_t n = std::min(CH, (size_t)g.size - at);
       buf.resize(n);
@@ -1441,12 +1480,14 @@ static bool restoreMemory(Sess& S, Result& r, std::string& err) {
           if (!VirtualProtectEx(S.p, (void*)g.base, g.size, rw, &old)) { err = fmt("protect %p for writing: error %lu", (void*)g.base, GetLastError()); return false; }
           cur = rw; tmp = true;
         }
-        if (!WriteProcessMemory(S.p, (void*)(g.base + at + pg), want + pg, end - pg, &got) || got != end - pg) { err = fmt("write %p: error %lu", (void*)(g.base + at + pg), GetLastError()); return false; }
+        if (!wvm(S.p, g.base + at + pg, want + pg, end - pg)) { err = fmt("write %p (+%zx) failed", (void*)(g.base + at + pg), end - pg); return false; }
         r.add("pagesWritten", (double)((end - pg) / 4096));
+        wrote = true;
         pg = end;
       }
     }
     if ((tmp || p0 != g.prot) && !VirtualProtectEx(S.p, (void*)g.base, g.size, g.prot, &old)) { err = fmt("protect %p back to %lx: error %lu", (void*)g.base, g.prot, GetLastError()); return false; }
+    if (wrote && (g.prot & 0xF0)) { FlushInstructionCache(S.p, (void*)g.base, g.size); r.add("codeRegionsFlushed", 1); }  // PAGE_EXECUTE*
   }
   return true;
 }
@@ -1694,6 +1735,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   }
   lap("map");
   if (!restoreMemory(S, r, err)) { dirty(S, r, err); return r; }
+  lap("memory");
   // the GC may have read and reset dirty bits after the snapshot: make every write-watch page dirty (a superset)
   for (auto& [b, e] : s.ww) {
     if (!S.o.wwRedirty) break;
@@ -1701,7 +1743,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
     if (pages < 0 || got != pages) { dirty(S, r, fmt("write-watch allocation %p: %ld of %ld committed pages report dirty after the rewind", (void*)b, got, pages)); return r; }
     r.add("writeWatchPages", (double)pages);
   }
-  lap("memory");
+  lap("writeWatch");
   for (auto& h : s.handles) {
     if (h.disk && !(h.access & (FILE_WRITE_DATA | FILE_APPEND_DATA))) { LONGLONG pos = h.pos; fileOp(h.pin, 1, pos); }
     if (!h.syncOk || !h.strong) continue;
