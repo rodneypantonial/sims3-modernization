@@ -1693,7 +1693,22 @@ namespace Ts3Fixes
             {
                 if (!OnWorker())
                 {   // docs/125 addendum §4.1: a recalculation inside the reference draws from a scratch stream
-                    if (!sInRef) return AllowedOrig(lotId, roomId);
+                    if (!sInRef)
+                    {   // docs/97 AM-1 H2 (AutRoomMemo.cs, autroommemo): exact per-segment memo inside autonomy pairs
+                        Sim ms = (Sim)(object)this;
+                        bool kept;
+                        int k = ArmLookup(ms, lotId, roomId, out kept);
+                        if (k == 1)
+                        {
+                            if (!VerifyNow("autroommemoverify")) return kept;
+                            bool g = AllowedOrig(lotId, roomId);
+                            if (g != kept) PatchCounters()[1028]++;
+                            return g;
+                        }
+                        bool r = AllowedOrig(lotId, roomId);  // throws as the game's does (nothing kept)
+                        if (k == 0) ArmStore(ms, lotId, roomId, r);
+                        return r;
+                    }
                     AutShadowNative.RngPause(1);
                     try { return AllowedOrig(lotId, roomId); }
                     finally { AutShadowNative.RngPause(0); }

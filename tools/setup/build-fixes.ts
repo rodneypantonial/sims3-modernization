@@ -56,6 +56,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDetailPriorityCache value="False" />
     <kHoursMemo value="False" />
     <kVenueMemo value="False" />
+    <kPermaMoodletMemo value="False" />
+    <kBuffRemoveNoOp value="False" />
+    <kCatalogNameCache value="False" />
+    <kAutonomyRoomMemo value="False" />
+    <kAutonomySliceTime value="False" />
+    <kPortalInvocationCache value="False" />
     <kAutLive value="True" />
     <kAutLiveGuard value="True" />
     <kAutLiveGuardOffPm value="1000" />
