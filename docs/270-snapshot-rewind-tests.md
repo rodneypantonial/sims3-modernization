@@ -1082,6 +1082,29 @@ A writable view shared with another process that is neither ours nor the bridge'
   `retries` 40. Full rewind selftest PASS, selftest-all 0 FAIL.
 - ts3native is unchanged: `ts3native.asi.rewind-park-1115` stays pinned.
 
+## 22. Rerun 5: a wininet pool work item at every snapshot (2026-11-16)
+
+- Finding: the snapshot refused 41 of 41 tries on a thread-pool worker inside a work item, stack ending in
+  `wininet.dll+1d4807`. That is the system wininet (SysWOW64), not the ASI loader's `wininet.dll` in Bin [verified: the
+  return address follows `push 0x7530; call [Sleep]` in the system DLL]. The callback at rva 0x1d4760 is a `PTP_WORK`
+  callback that pins its module (`FreeLibraryWhenCallbackReturns`) and loops `while (flag) { flag = 0; Sleep(30000); }`;
+  each new submission sets the flag again, so the worker sleeps in the pool for as long as wininet keeps being used
+  [verified in the disassembly; what it does after the loop and who submits it are inferred]. `wininet.dll+206cbc` on
+  the stack is stale data.
+- Offline was on from the start (`[Rewind] Offline on: 4 of 4 ...` in the job's ts3native.log), but it turned away only
+  4 of TS3W.exe's 19 wininet imports. The others (`InternetSetOptionA`, `InternetQueryOptionA`,
+  `InternetSetStatusCallback` and the HTTP calls, some on NULL handles) still reached wininet, and that is the likely
+  source of the work item [inferred]. Apex uses winhttp, not wininet.
+- Fix: `[Rewind] Offline` now turns away 18 of the 19 imports. Each stub has the import's own stdcall argument count,
+  checked against the `ret N` of each system wininet export. Stubs return 0/NULL/FALSE with
+  `ERROR_INTERNET_DISCONNECTED` (12163). Exceptions: `InternetCloseHandle` returns TRUE, `InternetErrorDlg` returns
+  `ERROR_CANCELLED`, and `InternetSetStatusCallback` returns NULL. `InternetCrackUrlA` stays real because it only parses
+  a string. The log line now gives the number turned away and the number left (1 expected).
+- Limit: only TS3W.exe's import table (and TSLHost.dll's if it is already loaded). If the work item still shows up,
+  the next step is a rule that treats a pool worker in this known 30 s wininet sleep as idle. Prevention comes first.
+- Build `ts3native.asi.rewind-park2-1115` (builds.json). The native selftest checks the stub table and return values.
+  Both rewind queues are repinned to it. NOT run on the game yet.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

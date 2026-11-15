@@ -5,12 +5,12 @@
     {
       "id": "bp-rewind-plan",
       "note": "[est 6 min] Bin state apex-rewind (patched bridge copy, rewindMode on). [natural play, no cheats] Plan only, no view probe: threads are suspended for the checks, handles duplicated, memory read; nothing is written. 2 plans, 20 s of play before each. Pass: tool exit 0 or 2, game answers after, 0 script errors.",
-      "asi": "game-copy/ts3native.asi.rewind-park-1115",
+      "asi": "game-copy/ts3native.asi.rewind-park2-1115",
       "iniBase": "game-copy/ts3native.ini.master-merge-1115",
       "ini": { "Rewind.Park": 1, "Rewind.Offline": 1 },
       "callSites": false,
       "fixesPackage": "game-copy/ts3fixes.package.master-merge-1115",
-      "pinReason": "rewind-park-1115 (builds.json, 0.36.261-lanes1) = master-merge-1115, the set the 11-15 census ran with (docs/270 §3), + #408 + [Rewind] Park / Offline on (docs/270 §19-§20)",
+      "pinReason": "rewind-park2-1115 (builds.json, 0.36.261-lanes1) = master-merge-1115, the set the 11-15 census ran with (docs/270 §3), + #408 + [Rewind] Park / Offline on (docs/270 §19-§20; Offline covers 18 of 19 wininet imports, §22)",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -56,12 +56,12 @@
     {
       "id": "bp-rewind-plan-probe",
       "note": "[est 6 min] Bin state apex-rewind (patched bridge copy, rewindMode on). [natural play, no cheats] Plan only, with the view probe: the last byte of each pagefile-backed writable view is flipped and put back while the game is suspended, to tell which section handle it maps. Pass as job 1; viewsPinned / viewsAnonNotPinned are the numbers to read.",
-      "asi": "game-copy/ts3native.asi.rewind-park-1115",
+      "asi": "game-copy/ts3native.asi.rewind-park2-1115",
       "iniBase": "game-copy/ts3native.ini.master-merge-1115",
       "ini": { "Rewind.Park": 1, "Rewind.Offline": 1 },
       "callSites": false,
       "fixesPackage": "game-copy/ts3fixes.package.master-merge-1115",
-      "pinReason": "rewind-park-1115 (builds.json, 0.36.261-lanes1) = master-merge-1115, the set the 11-15 census ran with (docs/270 §3), + #408 + [Rewind] Park / Offline on (docs/270 §19-§20)",
+      "pinReason": "rewind-park2-1115 (builds.json, 0.36.261-lanes1) = master-merge-1115, the set the 11-15 census ran with (docs/270 §3), + #408 + [Rewind] Park / Offline on (docs/270 §19-§20; Offline covers 18 of 19 wininet imports, §22)",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -107,12 +107,12 @@
     {
       "id": "bp-rewind-strict",
       "note": "[est 6 min] Bin state apex-rewind (patched bridge copy, rewindMode on). [natural play, no cheats] Real snapshot and rewind, every guard on (only the probe module allowed). Expected: refused at the snapshot (sound devices open, maybe shared views); then nothing is changed and the game plays on. If it is not refused: 2 rewinds, each checked equal to the snapshot. Pass: tool exit 0 or 2, game answers after, 0 script errors. On this arm the tool still runs with --no-coop (it does not use the bridge client's block), so the bridge channel views are expected to refuse it; the rewind that the bridge server follows is job bp-rewind-bridge-apply of rewind-bridge-1115.",
-      "asi": "game-copy/ts3native.asi.rewind-park-1115",
+      "asi": "game-copy/ts3native.asi.rewind-park2-1115",
       "iniBase": "game-copy/ts3native.ini.master-merge-1115",
       "ini": { "Rewind.Park": 1, "Rewind.Offline": 1 },
       "callSites": false,
       "fixesPackage": "game-copy/ts3fixes.package.master-merge-1115",
-      "pinReason": "rewind-park-1115 (builds.json, 0.36.261-lanes1) = master-merge-1115, the set the 11-15 census ran with (docs/270 §3), + #408 + [Rewind] Park / Offline on (docs/270 §19-§20)",
+      "pinReason": "rewind-park2-1115 (builds.json, 0.36.261-lanes1) = master-merge-1115, the set the 11-15 census ran with (docs/270 §3), + #408 + [Rewind] Park / Offline on (docs/270 §19-§20; Offline covers 18 of 19 wininet imports, §22)",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
