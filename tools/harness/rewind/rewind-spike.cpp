@@ -5,7 +5,9 @@
 // first change ends the target (exit 3): a half-rewound process never runs on.
 //   rewind-spike selftest <rewind-toy.exe>            every guard on the toy: its success path and its refuse path
 //   rewind-spike cycle <pid> <runMs> <n> [options]    snapshot now, then n times: run runMs, rewind
-//   rewind-spike serve <pid> [options]                commands on stdin: snapshot | rewind | plan | ticks <n> | quit
+//   rewind-spike serve <pid> [options]                commands on stdin: snapshot | rewind | plan | ticks <n> | park | quit
+//     park: ts3native's route worker into its idle wait while the game still runs (before the caller pauses it); held until
+//     the next op ends (docs/270 §21)
 // Options: --allow-game  --plan-only (no memory copy, rewinds only list what they would do and why they would refuse)
 //   --no-coop (do not require the cooperation block; the caller has paused the target)  --quiesce-ms N  --no-time-fix
 //   --reap-workers  --recreate-views  --no-view-probe  --allow-shared-views  --allow-audio  --allow-gui  --allow-module <name>
@@ -197,6 +199,7 @@ struct Sess {
   std::map<ULONG, std::wstring> kinds;           // object type index -> name
   std::vector<Th> frozen;
   std::map<DWORD, HANDLE> hold;                  // caught threads kept suspended until the next freeze takes them over
+  std::set<DWORD> poolStarts;                    // thread-pool worker starts (TppWorkerThread) seen idle
   RewindWorkerPark* tn = nullptr;                // ts3native [Rewind] Park block, mapped here (docs/270 §19)
 };
 
@@ -447,27 +450,71 @@ static std::vector<HEnt> handleList(HANDLE p) {
   for (ULONG_PTR i = 0; i < n; ++i) out.push_back({e[i].value, e[i].access, e[i].type, e[i].attrs});
   return out;
 }
-// Which other processes hold a handle to this section, by image name and count (for a note or refusal: the owner).
-static std::string sectionOwners(HANDLE pin) {
-  std::map<std::string, int> n;
+// Section handles of every other process (one pass per snapshot, duplicated here), so each shared-looking view can be matched to
+// the processes that hold it. The target is included: a section only the target holds is its own memory.
+struct SecHolder { DWORD pid; std::string exe; HANDLE h; };
+static std::vector<SecHolder> sectionHolders(ULONG sectionType) {
+  std::vector<SecHolder> out;
+  // this process first, before any duplicate exists: its own handles (pins) are counted like everyone else's
+  for (auto& e : handleList(GetCurrentProcess())) {
+    HANDLE t = nullptr;
+    if ((!sectionType || e.type == sectionType) && DuplicateHandle(GetCurrentProcess(), (HANDLE)e.value, GetCurrentProcess(), &t, 0, FALSE, DUPLICATE_SAME_ACCESS))
+      out.push_back({GetCurrentProcessId(), "(tool)", t});
+  }
   HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   PROCESSENTRY32W pe{sizeof pe};
   for (BOOL more = snap != INVALID_HANDLE_VALUE && Process32FirstW(snap, &pe); more; more = Process32NextW(snap, &pe)) {
     if (pe.th32ProcessID == GetCurrentProcessId()) continue;
     HANDLE p = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_DUP_HANDLE, FALSE, pe.th32ProcessID);
     if (!p) continue;
+    std::string exe;
+    for (wchar_t c : std::wstring(pe.szExeFile)) exe += (char)c;
     for (auto& e : handleList(p)) {
       HANDLE t = nullptr;
-      if (!DuplicateHandle(p, (HANDLE)e.value, GetCurrentProcess(), &t, 0, FALSE, DUPLICATE_SAME_ACCESS)) continue;
-      if (CompareObjectHandles_ && CompareObjectHandles_(t, pin)) { std::string x; for (wchar_t c : std::wstring(pe.szExeFile)) x += (char)c; n[x]++; }
-      CloseHandle(t);
+      if (sectionType && e.type != sectionType) continue;
+      if (DuplicateHandle(p, (HANDLE)e.value, GetCurrentProcess(), &t, 0, FALSE, DUPLICATE_SAME_ACCESS)) out.push_back({pe.th32ProcessID, exe, t});
     }
     CloseHandle(p);
   }
   if (snap != INVALID_HANDLE_VALUE) CloseHandle(snap);
+  return out;
+}
+// Holders of one section: "exe xN" per process, and whether any process but the target (and this tool) holds it. Every
+// handle seen also has its duplicate here, so a section with more than twice the handles seen is also held where the tool
+// cannot look (a protected process such as audiodg): foreign too.
+static std::string sectionOwners(const std::vector<SecHolder>& all, HANDLE pin, DWORD target, bool& foreign) {
+  std::map<std::string, int> n;
+  foreign = false;
+  ULONG seen = 0;
+  for (auto& x : all)
+    if (CompareObjectHandles_ && CompareObjectHandles_(x.h, pin)) {
+      ++seen;
+      if (x.pid == GetCurrentProcessId()) continue;
+      n[x.pid == target ? x.exe + " (the target)" : fmt("%s pid %lu", x.exe.c_str(), x.pid)]++;
+      foreign |= x.pid != target;
+    }
+  struct { ULONG attr, access, handles, pointers; ULONG rest[10]; } obi{};
+  NtQueryObject_(pin, 0, &obi, sizeof obi, nullptr);
+  if (obi.handles > 2 * seen) { foreign = true; n[fmt("processes the tool cannot open (%lu handles)", obi.handles - 2 * seen)] = 1; }
   std::string out;
   for (auto& [k, c] : n) out += fmt("%s%s x%d", out.empty() ? "" : ", ", k.c_str(), c);
   return out.empty() ? "no other process found" : out;
+}
+// Where the target keeps a pointer to a view: the first image module data word equal to its base (who made it, roughly).
+static std::string pointedFrom(HANDLE p, const std::vector<View>& views, ULONG_PTR base) {
+  std::vector<DWORD> buf;
+  for (auto& r : regions(p)) {
+    if (r.type != MEM_IMAGE || r.state != MEM_COMMIT || !writable(r.prot) || (r.prot & PAGE_GUARD)) continue;
+    buf.resize(r.size / 4);
+    SIZE_T got = 0;
+    if (!ReadProcessMemory(p, (void*)r.base, buf.data(), r.size, &got)) continue;
+    for (size_t k = 0; k < got / 4; ++k)
+      if (buf[k] == (DWORD)base) {
+        const View* v = viewAt(views, r.base + 4 * k);
+        return v ? fmt("%s+%lx", baseName(v->file).c_str(), (unsigned long)(r.base + 4 * k - v->base)) : fmt("%08lx", (unsigned long)(r.base + 4 * k));
+      }
+  }
+  return "no module";
 }
 static bool closeIn(HANDLE p, ULONG_PTR value) { return DuplicateHandle(p, (HANDLE)value, nullptr, nullptr, 0, FALSE, DUPLICATE_CLOSE_SOURCE) != 0; }
 static bool sameObject(HANDLE p, ULONG_PTR value, HANDLE pin) {
@@ -629,6 +676,9 @@ static void matchViews(Sess& S, Snap& s, Result& r) {
   for (auto& sm : secs) UnmapViewOfFile(sm.m);
   // writable memory that looks shared with another process (a named section, or handles held outside the target): IPC or
   // a renderer bridge, whose other side is not rewound
+  std::vector<SecHolder> holders;
+  bool scanned = false;
+  struct Close { std::vector<SecHolder>& h; ~Close() { for (auto& x : h) CloseHandle(x.h); } } closeHolders{holders};
   for (auto& v : s.views) {
     if (v.type != MEM_MAPPED || !writable(v.aprot) || v.sec < 0) continue;
     HRec& h = s.handles[v.sec];
@@ -644,12 +694,21 @@ static void matchViews(Sess& S, Snap& s, Result& r) {
     // the bridge names its channels <name>Channel_<guid> (util_ipcchannel.h, util_sharedmemory.cpp); its server follows our ops
     if (S.bridge && (name.find(L"Channel_") != std::wstring::npos || name.find(L"\\QueryResults_") != std::wstring::npos)) { r.add("viewsBridge", 1); coop = true; }
     if (!coop && (!name.empty() || obi.handles > ours)) {
+      if (!scanned) {
+        ULONG secType = 0;
+        for (auto& [idx, kind] : S.kinds) if (kind == L"Section") secType = idx;
+        holders = sectionHolders(secType);
+        scanned = true;
+      }
+      bool foreign = false;
+      std::string owners = sectionOwners(holders, h.pin, S.pid, foreign);
+      if (!foreign) { r.add("viewsSharedSelf", 1); continue; }  // only the target holds it (a second handle there): its own memory
       r.add("viewsShared", 1);
       if (S.o.allowShared) continue;
       // not ours and not the bridge's: a rewind leaves it as it is and refuses if its bytes changed since the snapshot
-      // (docs/270 §20); the note names the processes that also hold it
-      std::string d = fmt("%p (+%zx, section %ls, %lu handles, %lu ours; also open in %s)", (void*)v.base, (size_t)v.size,
-                          name.empty() ? L"unnamed" : name.c_str(), obi.handles, ours, sectionOwners(h.pin).c_str());
+      // (docs/270 §20); the note names the processes that also hold it and where the target points at it
+      std::string d = fmt("%p (+%zx, section %ls, %lu handles, %lu ours; held by %s; pointed to from %s)", (void*)v.base, (size_t)v.size,
+                          name.empty() ? L"unnamed" : name.c_str(), obi.handles, ours, owners.c_str(), pointedFrom(S.p, s.views, v.base).c_str());
       s.foreign[v.base] = {v.base + v.size, d};
       r.add("viewsForeign", 1);
       r.notes.push_back("writable view shared with another process, left alone at a rewind: " + d);
@@ -701,8 +760,8 @@ static bool parkWorker(Sess& S, Result& r) {
   return true;
 }
 static bool park(Sess& S, Result& r) {
+  if (!parkWorker(S, r)) return false;  // also under --no-coop: the game jobs pause the sim through the agent, not this block
   if (!S.o.coop) return true;
-  if (!parkWorker(S, r)) return false;
   if (!S.coop) S.coop = coopFind(S.pid);
   if (!S.coop) { r.refuse("no cooperation block: the target cannot confirm it is quiet (ts3native [Rewind] off?)"); return false; }
   if (rd<int32_t>(S.p, COOP(audioOn)) && !S.o.allowAudio) { r.refuse("the target reports an open sound device"); return false; }
@@ -812,11 +871,19 @@ static bool freezeClean(Sess& S, Result& r, std::vector<TS>& out) {
       out.push_back(ts);
     }
     if (S.stubs.empty()) loadStubs(S, viewsOf(S.p, regions(S.p)));
+    for (auto& ts : out)
+      if (ts.kernel && ts.name.rfind("syscall@", 0) == 0) { auto it = S.stubs.find(ts.stub); if (it != S.stubs.end()) ts.name = it->second; }
+    // thread-pool workers: the start of any thread idle in NtWaitForWorkViaWorkerFactory (ntdll's TppWorkerThread). One with
+    // that start doing anything else is inside a work item; a snapshot there leaves the rewind a worker it cannot put back
+    // into a work item that has ended meanwhile (docs/270 §21), so the snapshot waits for a moment when all are idle
+    std::set<DWORD>& poolStarts = S.poolStarts;  // kept across tries and ops: at one moment every worker may be busy
+    for (auto& ts : out) if (ts.kernel && ts.name == "NtWaitForWorkViaWorkerFactory") poolStarts.insert(ts.start);
     for (size_t i = 0; i < out.size(); ++i) {
       TS& ts = out[i];
-      if (ts.kernel && ts.name.rfind("syscall@", 0) == 0) { auto it = S.stubs.find(ts.stub); if (it != S.stubs.end()) ts.name = it->second; }
       ts.parked = parkedWait(ts);
       std::string why = ts.transit ? "is between 32-bit and 64-bit code" : ts.kernel && !restartable(ts.name) && !ts.parked ? "is inside " + ts.name : "";
+      if (why.empty() && poolStarts.count(ts.start) && !(ts.kernel && ts.name == "NtWaitForWorkViaWorkerFactory"))
+        why = "is a thread-pool worker inside a work item (the stack modules below name its callback)";
       if (!why.empty()) { bad.push_back({i, why}); ++badTries[ts.tid]; }
     }
     if (bad.empty() && noCtx.empty()) { r.add("freezeAttempts", attempt + 1); return true; }
@@ -1425,7 +1492,8 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
     for (auto& ts : now) if (ts.kernel) { auto it = S.stubs.find(ts.stub); if (it != S.stubs.end()) ts.name = it->second; }
     if (!ok) pl.retry.push_back("a thread gave no context");
     planThreads(S, t, pl, now);
-    if (pl.retry.empty() || attempt >= S.o.retries || t.code) {
+    bool caughtOut = S.o.catchMs && catchSpent >= S.o.catchMs && !pl.catchable.empty() && pl.catchable.size() == pl.retry.size();
+    if (pl.retry.empty() || attempt >= S.o.retries || t.code || caughtOut) {  // caughtOut: the catch already polled for its budget
       for (auto& w : t.why) r.refuse(w);
       for (auto& w : pl.retry) r.refuse(w);
       r.add("freezeAttempts", attempt + 1);
@@ -1660,8 +1728,9 @@ static int serve(DWORD pid, const Opt& o) {
     else if (!strncmp(line, "rewind", 6)) { Result r = rewind(S, false); r.print(); code = r.code; }
     else if (!strncmp(line, "plan", 4)) { Result r = rewind(S, true); r.print(); code = r.code; }
     else if (sscanf_s(line, "ticks %u", &ticks) == 1) { Result r = rewind(S, false, ticks); r.print(); code = r.code; }
+    else if (!strncmp(line, "park", 4)) { Result r; r.op = "park"; parkWorker(S, r); r.print(); }  // held until the next op ends
     else if (!strncmp(line, "quit", 4)) break;
-    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | quit\"]}\n"), fflush(stdout);
+    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | park | quit\"]}\n"), fflush(stdout);
   }
   freeSnap(S.s);
   return code;

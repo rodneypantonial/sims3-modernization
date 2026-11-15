@@ -146,6 +146,10 @@ async function main() {
   if (!rendererOk(values.renderer, bridgeRuns, rewindOn)) { console.log(`rewind-smoke: ${values.mode}: FAIL (this job expects renderer ${values.renderer}: wrong Bin state)`); process.exit(1); }
   const s = serve(pid, mode.flags);
   let ended = false;
+  // ts3native's route worker parks while the sim still runs: a route job waits for script ticks, which a paused game does not
+  // run (docs/270 §21); the tool holds the park until the op after the pause ends
+  const parkWorker = async () => { const p = await s.cmd('park', 30); if (p.code) log(p); };
+  await parkWorker();
   await speed('pause');
   const snap = await s.cmd('snapshot', 300);
   log(snap);
@@ -161,6 +165,7 @@ async function main() {
   for (let i = 0; i < Number(values.n) && !ended; i++) {
     await speed('normal');
     await sleep(Number(values['run-s']) * 1000);
+    await parkWorker();
     await speed('pause');
     const r = await s.cmd(mode.op, 300);
     log(r);
