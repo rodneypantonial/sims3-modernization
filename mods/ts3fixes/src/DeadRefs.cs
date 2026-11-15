@@ -499,6 +499,7 @@ namespace Ts3Fixes
         //             and the townie put back where it stood.
         public class DartState { public int gone, players, teams; public bool current, cheating, destroyed; }
         static Dartboard sDartBoard;
+        static Sim sDartSim; // the seeded Sim object: its description may get a new one during the wait
         static SimDescription sDartDesc;
         static Vector3 sDartPos;
 
@@ -514,7 +515,7 @@ namespace Ts3Fixes
                 Dartboard.Team team = new Dartboard.Team();
                 team.AddPlayerToTeam(victim, board);
                 board.Teams.Add(team); board.CurrentTeam = team; board.CurrentPlayer = victim; board.CheatingSim = victim;
-                sDartBoard = board; sDartDesc = victim.SimDescription; sDartPos = victim.Position;
+                sDartBoard = board; sDartSim = victim; sDartDesc = victim.SimDescription; sDartPos = victim.Position;
                 string name = victim.FullName;
                 victim.Destroy();
                 return "dart seed: " + name + " on the board as player, current player and cheating Sim, then destroyed";
@@ -526,7 +527,7 @@ namespace Ts3Fixes
                 DartState st = new DartState();
                 st.gone = DartGone(b); st.players = b.Players.Count; st.teams = b.Teams.Count;
                 st.current = b.CurrentPlayer != null; st.cheating = b.CheatingSim != null;
-                st.destroyed = sDartDesc.CreatedSim == null || sDartDesc.CreatedSim.HasBeenDestroyed;
+                st.destroyed = SimGone(sDartSim);
                 return st;
             }
             if (what != "expect left" && what != "expect cleaned") return "dart <seed|state|expect left|expect cleaned>";
@@ -534,7 +535,7 @@ namespace Ts3Fixes
             int gone = DartGone(b), players = b.Players.Count, teams = b.Teams.Count;
             bool ok = what == "expect left" ? !on && gone == 3 : on && gone == 0 && players == 0 && teams == 0 && b.CurrentPlayer == null && b.CheatingSim == null;
             string line = "gone " + gone + ", players " + players + ", teams " + teams + ", current " + (b.CurrentPlayer != null) + ", cheating " + (b.CheatingSim != null) + " (switch " + on + ")";
-            sDartBoard = null;
+            sDartBoard = null; sDartSim = null;
             b.Destroy();
             string back = DrPutBack(sDartDesc, sDartPos);
             if (!ok) throw new InvalidOperationException("dart " + what + ": wrong outcome; " + line + "; " + sDartDesc.FullName + " " + back);
@@ -575,6 +576,7 @@ namespace Ts3Fixes
         //             the townie put back.
         public class UseState { public int gone, use, reference, routing; public bool destroyed; }
         static GameObject sUseObj;
+        static Sim sUseSim; // the seeded Sim object, as sDartSim
         static SimDescription sUseDesc;
         static Vector3 sUsePos;
 
@@ -587,7 +589,7 @@ namespace Ts3Fixes
                 Sim victim = DrPickTownie();
                 if (victim == null) { jig.Destroy(); throw new InvalidOperationException("use seed: no townie to use"); }
                 jig.AddToUseList(victim); jig.AddToReferenceList(victim); jig.AddToRoutingReferenceList(victim);
-                sUseObj = jig; sUseDesc = victim.SimDescription; sUsePos = victim.Position;
+                sUseObj = jig; sUseSim = victim; sUseDesc = victim.SimDescription; sUsePos = victim.Position;
                 string name = victim.FullName;
                 victim.Destroy();
                 return "use seed: " + name + " in the jig's use, reference and routing reference lists, then destroyed";
@@ -599,7 +601,7 @@ namespace Ts3Fixes
                 UseState st = new UseState();
                 st.gone = UseListGone(o); st.use = o.ActorsUsingMe.Count; st.reference = o.ReferenceList.Count;
                 st.routing = o.RoutingReferenceList != null ? o.RoutingReferenceList.Count : 0;
-                st.destroyed = sUseDesc.CreatedSim == null || sUseDesc.CreatedSim.HasBeenDestroyed;
+                st.destroyed = SimGone(sUseSim);
                 return st;
             }
             if (what != "expect left" && what != "expect cleaned") return "use <seed|state|expect left|expect cleaned>";
@@ -607,7 +609,7 @@ namespace Ts3Fixes
             int gone = UseListGone(o), use = o.ActorsUsingMe.Count, reference = o.ReferenceList.Count, routing = o.RoutingReferenceList != null ? o.RoutingReferenceList.Count : 0;
             bool ok = what == "expect left" ? !on && gone == 3 : on && gone == 0 && use == 0 && reference == 0 && routing == 0;
             string line = "gone " + gone + ", use " + use + ", reference " + reference + ", routing " + routing + " (switch " + on + ")";
-            sUseObj = null;
+            sUseObj = null; sUseSim = null;
             o.Destroy();
             string back = DrPutBack(sUseDesc, sUsePos);
             if (!ok) throw new InvalidOperationException("use " + what + ": wrong outcome; " + line + "; " + sUseDesc.FullName + " " + back);
