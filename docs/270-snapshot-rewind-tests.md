@@ -107,22 +107,24 @@ Setup: Windows evaluation guest on D:, Steam + TS3 + our pair, plain D3D9 (no DX
 [community-reported]), take a VM snapshot in world after load, `vmrun revertToSnapshot` per game. Screening only; final runs
 stay on the bridge copy.
 
-## 7. Decisions for Rodney
+## 7. Decisions for Rodney (answered 2026-11-15 unless marked open)
 
-1. Run order after chain-reruns-1115: `rewind-smoke-1115` (§10) and `chain-rewind-census-1115.sh`. Keep or drop the
-   experimental job 4 of the smoke.
-2. Sound: the harness only mutes (levels 0, mute 1 in Options.ini); the sound modules stay loaded (§8.6). Either find a real
-   sound-off start for test games, or accept `--allow-audio` for rewind jobs once job 4 shows what it breaks.
-3. Probe: queue.ts always attaches Frida and the agent talks through it. A clean rewind needs detach before each snapshot and
-   rewind and attach after (§9.2). OK to build that into ts3probe.py and queue.ts after the chain?
-4. Pool workers made after the snapshot: `--reap-workers` ends idle ones (argument and toy proof in §8.3). Default is refuse.
-5. Views without a section handle that the game unmaps: `--recreate-views` maps a fresh section with the old bytes. Right only if
-   nothing else shares that memory, which cannot be shown from outside (§8.1). Default is refuse.
-6. Pinning holds every handle of the game open in the host: a file the game closes and reopens with a conflicting share mode, or
-   deletes or renames, would fail (§11). Accept for test windows without saving, or ask for a no-pin mode for files.
-7. Build the ts3native `[Rewind]` hook (§9.1): park only (about 1 h plus one game check), or with the clock hooks too.
-8. Under the RTX Remix bridge the renderer process is not rewound. The tool refuses there (shared views). In-process rewind on
-   the baseline stack needs the bridge-server mode of §5.1, i.e. Apex.
+1. Run order: `rewind-smoke-1115` (§10) after chain-mono-1115, via `probe-out/queue/chain-rewind-smoke-1115.sh`. Keep the experimental override job, run it LAST (queue order plan, plan-probe, strict, override). Done.
+2. Sound: accept `--allow-audio` for the smoke (all four jobs pass it). Then find a real sound-off start: OPEN, see 2a.
+3. Probe detach/attach (§9.2): build AFTER the smoke run, as the next task (PLAN.md). Not built now.
+4. `--reap-workers`: allowed in all smoke jobs.
+5. `--recreate-views`: allowed in all smoke jobs (risk: it cannot be shown from outside that nothing else shares that memory, §8.1).
+6. Pinning files (§11): not asked; stays accepted for test windows without saving.
+7. ts3native `[Rewind]` hook (§9.1): not now. Build only if the smoke's refusal reasons show it is needed.
+8. Under the RTX Remix bridge the renderer process is not rewound; the tool refuses (shared views). Needs the bridge-server mode of §5.1 (Apex).
+
+Flags per job: all jobs `--allow-game --no-coop --allow-module frida-agent --allow-audio --reap-workers --recreate-views`; plan jobs add `--plan-only` (plan also `--no-view-probe`); override adds `--allow-shared-views --allow-gui`. strict therefore keeps only the shared-view and window guards.
+
+### 2a. Sound-off research (open item, static only, 2026-11-15)
+- Known: `ts3probe.py ensure_audio_off` sets voice/soundfx/ambient/music level 0 and mute 1 in Options.ini; devices and dsound/AudioSes/MMDevAPI stay loaded (§8.6). A new `lastdevice` resets Options.ini (docs/236 round 4).
+- Web search (EA forums, Steam): no documented Options.ini key or launch argument that disables the audio device [community-reported: none found].
+- Static string scan of `game-copy/bin/TS3W.exe` (ASCII): a bare string `nosound` exists, plus `OverrideAudio` and `XInputGetDSoundAudioDeviceGuids`. `nosound` is a candidate launch argument (`-nosound`) [inferred: string only, not proven an argument; xref it in Ghidra and find the reader]. No `-noaudio` or Options.ini device key found.
+- Next (not done): xref `nosound` and `OverrideAudio` in Ghidra on a game copy; if a command-line reader, test `-nosound` in one short game job and check that dsound/AudioSes are not mapped (rewind-census module list). Fallbacks: disable the playback device for the test user (Windows, outside the game) or a stub dsound.dll in the game-copy Bin.
 
 ## 8. The rewind tool and its guards (2026-11-15) [verified on the toy unless marked]
 
@@ -282,6 +284,8 @@ so it was not built in this lane.
 - ts3native.log and other files the game appends to are not rolled back: rows must be read per game before the next rewind.
 
 ## 10. Game smoke queue (not run)
+
+Order and flags: see §7. Chain: `probe-out/queue/chain-rewind-smoke-1115.sh` (waits for chain-mono-1115, builds the tool, runs the queue). Next task after the smoke: probe detach/attach (§9.2).
 
 `tools/harness/queues/rewind-smoke-1115.json`, dry-run ok, RUN FIRST after chain-reruns-1115:
 `node tools/harness/queue.ts tools/harness/queues/rewind-smoke-1115.json --no-smoke` (build first:

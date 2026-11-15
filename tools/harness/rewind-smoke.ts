@@ -32,12 +32,13 @@ export type Row = { op: string; code: number; why: string[]; ms?: Record<string,
 export const RESULT = /^result (\{.*\})\s*$/;
 export const parseRow = (line: string): Row | null => { const m = RESULT.exec(line); return m ? JSON.parse(m[1]) : null; };
 
-const GAME = ['--allow-game', '--no-coop', '--allow-module', 'frida-agent'];
+// Rodney 2026-11-15 (docs/270 §7): sound, pool workers and unpinned views are allowed in every smoke job.
+const GAME = ['--allow-game', '--no-coop', '--allow-module', 'frida-agent', '--allow-audio', '--reap-workers', '--recreate-views'];
 export const MODES: Record<string, { flags: string[]; op: 'plan' | 'rewind' }> = {
   plan: { flags: [...GAME, '--plan-only', '--no-view-probe'], op: 'plan' },
   'plan-probe': { flags: [...GAME, '--plan-only'], op: 'plan' },
   strict: { flags: GAME, op: 'rewind' },
-  override: { flags: [...GAME, '--allow-audio', '--allow-shared-views', '--allow-gui', '--reap-workers', '--recreate-views'], op: 'rewind' },
+  override: { flags: [...GAME, '--allow-shared-views', '--allow-gui'], op: 'rewind' },
 };
 
 // One `rewind-spike serve` process: send a command, get its result row.
@@ -69,7 +70,8 @@ async function selfCheck() {
   assert.equal(TASK_ROW.exec('INFO: No tasks are running which match the specified criteria.'), null);
   for (const [name, m] of Object.entries(MODES)) assert.ok(m.flags.includes('--allow-game') && m.flags.includes('--no-coop'), name);
   assert.ok(MODES.plan.flags.includes('--no-view-probe') && !MODES['plan-probe'].flags.includes('--no-view-probe'));
-  assert.ok(!MODES.strict.flags.some(f => /^--(allow-audio|allow-shared-views|allow-gui|reap-workers|recreate-views|plan-only)$/.test(f)), 'strict keeps every guard');
+  assert.ok(!MODES.strict.flags.some(f => /^--(allow-shared-views|allow-gui|plan-only)$/.test(f)), 'strict keeps the shared-view and window guards');
+  assert.ok(['--allow-audio', '--reap-workers', '--recreate-views'].every(f => Object.values(MODES).every(m => m.flags.includes(f))), 'audio, workers, views allowed in all jobs');
   const vswhere = join(process.env['ProgramFiles(x86)'] ?? '', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
   if (process.platform !== 'win32' || !existsSync(vswhere)) { console.log('rewind-smoke self-check: flags and parser ok; toy selftest skipped (no MSVC build tools)'); return; }
   let out = '';
