@@ -808,6 +808,78 @@ After merging into the rewind lane and building there, rerun `rewind-smoke-1115`
 `bp-rewind-strict` on Bin state `apex-rewind`. Read the `differs:` lines first: arguments or words alone are handled now,
 registers mean 16.4.
 
+## 17. Waits whose registers or depth differ (2026-11-15, branch `bugfix/rewind-waits-1115`)
+
+### 17.1 Finding (rerun 2, tool 7b5a5709, patched bridge) [verified: job log]
+
+The snapshot was taken; the rewind refused on 5 waiting threads:
+- 6120, 54528 and 45760: `NtWaitForSingleObject`, only esi differs (`271->290`, `6636eb60->0`, `18b0d116->18b13f90`).
+- 53900: `NtWaitForMultipleObjects`, esp, ebp and arg2 differ (another call depth).
+- 28148: `NtWaitForAlertByThreadId`, esp, ebp, esi and both arguments differ (another depth).
+
+The log names no module or return address for these threads, so their owners are not known yet. Refusals now print
+`start <module+offset>, returns to <module+offset> (snapshot <module+offset>)`.
+
+### 17.2 What the esi difference is [verified, static, Windows 11 26300 SysWOW64]
+
+`KernelBase!WaitForSingleObjectEx` saves ebx, esi and edi in its SEH prolog and does not touch esi before the system
+call. At the call, esi is still the caller's value, which is why it looks like a loop counter or pointer. The return site
+(`+0x1600C8`) starts with `mov esi, eax`, and the epilogue restores the caller's esi with `pop esi` from the frame. The
+frame is memory, so the rewind puts it back. `WaitForMultipleObjectsEx` has the same shape (`mov esi, eax` at `+0x160F3F`).
+So when the return site is one of these, an esi that differs is harmless [inferred for the 3 game threads until the next
+run prints their return sites].
+
+### 17.3 Design (built)
+
+- **(a) Dead registers at the return site.** When only ebx, esi or edi differ, the tool reads the code at the return
+  address in the target. It decodes a small set of instructions (mov, xor-self, test, push, pop, mov imm) and stops at
+  anything else. A register is allowed to differ only if it is written before it is read on that straight line. The
+  return address, esp, ebp, arguments, inputs and handle objects must still be equal. Stat `threadsDeadRegs`. A
+  different esp is another call depth, so (a) never applies there.
+- **(b) Alert waits at another depth.** This applies to `NtWaitForAlertByThreadId`, where both return addresses are in
+  the 32-bit ntdll and the 64-bit stack pointer is the same. Only ntdll's wait-on-address, SRW lock and condition
+  variable code waits this way, and it re-checks its condition after any return, so a spurious wake-up is safe. Before
+  any change, the tool gives the thread its snapshot context at the stub start (reversible). A helper thread is created
+  in the target without DLL thread-attach calls. It calls the 32-bit `NtAlertThreadByThreadId(tid)` and exits at once,
+  with a 2 s deadline and its exit status checked. The handle, view and allocation plan is then made again, so the
+  helper's traces are put back with the rest. On any failure the contexts go back and the rewind is refused (exit 2);
+  the thread then sees one spurious return, which its loop takes. The memory restore puts the snapshot's WOW64 state
+  back, so the thread leaves its current wait and enters the snapshot's (stat `threadsRealerted`).
+  - Tried first and rejected [verified on the toy]: `NtAlertThreadByThreadId` from the tool's process returns
+    `STATUS_ACCESS_DENIED` (c0000022), and it ran after the change, so exit 3. A special user APC
+    (`NtQueueApcThreadEx2`, flag 1) is queued but does not end the non-alertable wait.
+- **Everything else is refused by name**: another depth on a counted object (events, semaphores, multiple objects),
+  registers that are live or not proven dead, and any other call.
+- **(c) The `[Rewind]` hook** (§9.1, §16.4) is still the way to a stable thread set, but it covers only threads we own
+  or can park. These are the sim thread at a tick boundary, the ts3native watcher and lane threads, and the bridge
+  client (it already parks, §12). It would not cover Apex workers (`ApexRadiance.asi`), the Windows thread pool
+  (ntdll), `msdmo.dll` (DirectX Media Objects), Mono's GC and finalizer threads, msvcr80 worker threads, the Steam
+  overlay or sound threads. Those stay with (a), (b), §16.3 and the retries.
+- Exit-3 risk: none new. The helper runs and is checked before the change, and the context write is undone on a refusal.
+  After the change only the existing context set and verify paths remain.
+
+### 17.4 Toy proof (case `rearm`) [verified]
+
+- **Dead register.** A worker keeps a counter in esi across `NtWaitForSingleObject` and overwrites esi with `mov esi, eax`
+  right after the return. After it wakes and waits again, the rewind leaves it (`threadsDeadRegs` 1), and it wakes later
+  with a consistent state.
+- **Live register.** The same worker with the counter in ebx is still refused (`differs: ebx`, with
+  `returns to rewind-toy.exe+...`).
+- **Alert wait.** A condition-variable waiter (`SleepConditionVariableSRW`, so `NtWaitForAlertByThreadId` from ntdll) is
+  woken on A and then waits on B one frame deeper. The rewind puts it back into its wait on A (`threadsRealerted` 1; a
+  plan right after it shows the thread in the snapshot's wait), and the waker of A finds it there. B and A work again
+  afterwards.
+
+### 17.5 Prediction for the next game run (after merge and build, `bp-rewind-plan`, then `bp-rewind-strict`, Bin state `apex-rewind`)
+
+- 6120, 54528 and 45760 (esi only): left alone if their return site is KernelBase's `WaitForSingleObjectEx`, which is
+  likely for game, Apex and CRT code [inferred]. If not, the refusal now names the return site.
+- 28148 (alert wait at another depth): handled by (b) if both return sites are in ntdll and the 64-bit stack pointer
+  matches.
+- 53900 (`NtWaitForMultipleObjects` at another depth): still refused, now with its start and return modules. If it
+  persists, it needs the hook or an owner-specific rule.
+- New waiting threads are ended under `--reap-workers` (§16.3).
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
