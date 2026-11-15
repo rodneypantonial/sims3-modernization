@@ -369,6 +369,10 @@ static void setup(const char* mode) {
   sign(na, 1024, s.sigV + 4); VirtualProtect(na, 4096, PAGE_NOACCESS, &old); s.naPage = (uint32_t)(UINT_PTR)na;
   s.hEvt = (uint32_t)(UINT_PTR)CreateEventA(nullptr, FALSE, FALSE, nullptr);
   s.hEvt2 = (uint32_t)(UINT_PTR)CreateEventA(nullptr, FALSE, FALSE, nullptr);
+  {  // as the bridge's handshake event (patch 0015: <id>RewindApplied, auto-reset, set by the server after a rewind)
+    char name[64]; sprintf_s(name, "Local\\rewind-toy-%lu-RewindApplied", GetCurrentProcessId());
+    CreateEventA(nullptr, FALSE, FALSE, name);
+  }
   s.hSem = (uint32_t)(UINT_PTR)CreateSemaphoreA(nullptr, 2, 100, nullptr);
   s.hEvtM = (uint32_t)(UINT_PTR)CreateEventA(nullptr, TRUE, TRUE, nullptr);
   s.hMtx = (uint32_t)(UINT_PTR)CreateMutexA(nullptr, FALSE, nullptr);

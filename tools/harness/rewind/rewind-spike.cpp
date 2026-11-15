@@ -1492,6 +1492,19 @@ static bool restoreMemory(Sess& S, Result& r, std::string& err) {
   return true;
 }
 
+// The bridge's rewind handshake events (patch 0015: <id>RewindDone, <id>RewindApplied, <id>RewindResume) belong to
+// the op the server just ran, not to the snapshot. Putting RewindApplied back to its snapshot state (unset) after the
+// server set it hid the rewind from the client: it never sent RewindResume, the server stopped reading commands for
+// 60 s and the client stopped presenting (rerun 8, bridge64.log; docs/270 §27).
+static bool bridgeHandshake(HANDLE h) {
+  unsigned char nb[1024]{};
+  UNICODE_STRING* u = (UNICODE_STRING*)nb;
+  if (NtQueryObject_(h, 1, nb, sizeof nb, nullptr) < 0 || !u->Buffer) return false;
+  std::wstring n(u->Buffer, u->Length / 2);
+  for (const wchar_t* k : {L"RewindDone", L"RewindApplied", L"RewindResume"})
+    if (n.size() >= wcslen(k) && n.compare(n.size() - wcslen(k), wcslen(k), k) == 0) return true;
+  return false;
+}
 static bool verify(Sess& S, Result& r, const Plan& pl, std::string& err) {
   const Snap& s = S.s;
   if (!sameMap(s.regs, regions(S.p), err)) return false;
@@ -1518,7 +1531,7 @@ static bool verify(Sess& S, Result& r, const Plan& pl, std::string& err) {
       LONGLONG pos = 0;
       if (!fileOp(hr.pin, 0, pos) || pos != hr.pos) { err = fmt("verify: file handle %zx is at %lld, snapshot %lld", (size_t)hr.value, pos, hr.pos); return false; }
     }
-    if (hr.syncOk) { HRec q = hr; syncState(q); if (!q.syncOk || q.syncA != hr.syncA || q.owner != hr.owner) { err = fmt("verify: state of %ls %zx differs from the snapshot", hr.kind.c_str(), (size_t)hr.value); return false; } }
+    if (hr.syncOk) { HRec q = hr; syncState(q); if (!q.syncOk || ((q.syncA != hr.syncA || q.owner != hr.owner) && !(hr.kind == L"Event" && bridgeHandshake(hr.pin)))) { err = fmt("verify: state of %ls %zx differs from the snapshot", hr.kind.c_str(), (size_t)hr.value); return false; } }
   }
   // threads: the same set, and each context as planned
   auto ids = threadHandles(S.p);
@@ -1748,6 +1761,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
     if (h.disk && !(h.access & (FILE_WRITE_DATA | FILE_APPEND_DATA))) { LONGLONG pos = h.pos; fileOp(h.pin, 1, pos); }
     if (!h.syncOk || !h.strong) continue;
     HRec q = h; syncState(q);
+    if (h.kind == L"Event" && q.syncA != h.syncA && bridgeHandshake(h.pin)) { r.add("bridgeEventsKept", 1); continue; }
     if (h.kind == L"Event" && q.syncA != h.syncA) { h.syncA ? SetEvent(h.strong) : ResetEvent(h.strong); r.add("eventsReset", 1); }
     if (h.kind == L"Semaphore" && q.syncA != h.syncA) {
       for (LONG i = q.syncA; i > h.syncA; --i) WaitForSingleObject(h.strong, 0);
