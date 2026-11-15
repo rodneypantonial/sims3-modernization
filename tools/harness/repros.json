@@ -68589,5 +68589,239 @@
         }
       }
     ]
+  },
+  {
+    "id": "autonomy-memo",
+    "bug": "Autonomy pair scoring asks Sim.IsAllowedInRoom many times per pair (GetLot + two dictionary probes + the portal cache version each time): 1.01% of managed samples; the slice length of a scoring segment is unknown (docs/97 §3, §7)",
+    "fix": "ts3fixes AutRoomMemo.cs (switches autroommemo + autroommemoverify, autslicetime; tunings kAutonomyRoomMemo / kAutonomySliceTime, default off): exact (Sim, lot, room) memo inside the pairs of one (Autonomy, tick, task) segment, dropped on every allowed-room recalculation and lot cache refresh; segment time histogram. Rides on [AutShadow] AutRoomHook (docs/97 §7 H1-H3, H5)",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "autroommemo": true,
+          "autroommemoverify": true,
+          "autslicetime": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 5,
+        "note": "townies with meta autonomy, motive updates and routes through doors"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90,
+        "note": "autonomy runs: autroommemo_hits and autslice_* rise"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "autroommemo": false,
+          "autroommemoverify": false,
+          "autslicetime": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "autroommemo": false,
+          "autroommemoverify": false,
+          "autslicetime": false
+        },
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "autroommemo_hits",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "switch on: autmemo_pairs and autmemo_segments > 0, autroommemo_hits > 0, autroommemo_mismatches 0, autslice_* buckets sum = segments closed; ts3fixes.applied lists Sim.IsAllowedInRoom (AutShadow), RecalculateAllowedRooms, RefreshObjectCacheUsers, RefreshObjectCaches and CalculateScoreAndAddToCandidates ok; no script errors; household Sims route and pick actions as with the switch off"
+  },
+  {
+    "id": "lane-l4-memos",
+    "bug": "Motive.Update removes perma-moodlet buffs the Sim does not have (RemoveElement probes an enum-keyed dictionary that boxes) and asks IsPermaMoodlet through the static buff table on every trigger; Overwatch CleanupInventory asks every inventory item for its native catalog name (docs/95 §5.5, docs/245 §5 H, docs/96 B2)",
+    "fix": "ts3fixes ExactMemos.cs (switches permamemo + permamemoverify, buffremovenoop, catnamecache + catnamecacheverify; tunings kPermaMoodletMemo, kBuffRemoveNoOp, kCatalogNameCache, default off): exact memo per buff name (dropped on any buff table change), exact no-op early return, catalog name per product object and handle (cleared on new content / locale)",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "permamemo": true,
+          "permamemoverify": true,
+          "buffremovenoop": true,
+          "catnamecache": true,
+          "catnamecacheverify": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 5,
+        "note": "townies with meta autonomy, motive updates and routes through doors"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90,
+        "note": "motive updates: permamemo_hits and buffremovenoop_early rise"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "permamemo": false,
+          "permamemoverify": false,
+          "buffremovenoop": false,
+          "catnamecache": false,
+          "catnamecacheverify": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "permamemo": false,
+          "permamemoverify": false,
+          "buffremovenoop": false,
+          "catnamecache": false,
+          "catnamecacheverify": false
+        },
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "permamemo_hits",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "switch on: permamemo_hits >> permamemo_misses, permamemo_mismatches 0, buffremovenoop_early > 0, catnamecache_mismatches 0 (hits only where something asks catalog names: Overwatch daily cleanup, inventory UI); moodlets of household Sims identical to the switch off; no script errors"
+  },
+  {
+    "id": "event59-invcache",
+    "bug": "Lot.OnPortalPathPlan (World event 59, ~150 dispatches/s) clones every handler with GetInvocationList on each dispatch (docs/115 §1)",
+    "fix": "ts3fixes ScriptHotSpots.cs PortalInvCacheHook (switch invcache + invcacheverify, tuning kPortalInvocationCache, default off): the lot handler list kept by field reference (4 slots), dispatch as vanilla",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "invcache": true,
+          "invcacheverify": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 5,
+        "note": "townies with meta autonomy, motive updates and routes through doors"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90,
+        "note": "route plans through doors: invcache_hits rise; privacy situations (shower, toilet) add and remove handlers: invcache_rebuilds"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "invcache": false,
+          "invcacheverify": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "invcache": false,
+          "invcacheverify": false
+        },
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "invcache_hits",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "switch on: invcache_hits >> invcache_rebuilds, invcache_mismatches 0; doors lock and privacy works as with the switch off; no script errors"
   }
 ]
