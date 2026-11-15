@@ -406,7 +406,7 @@ File:line below is `bridge/src/...` of that tree with the 14 patches applied. No
 
 ### 12.4 The coordinated freeze (built: patch 0015, off unless `rewindMode = True` in both `bridge.conf`)
 
-Second version (2026-11-15, Apex branch commits 2 and 3): a rewind is exact or refused. The first version (commit 1, the build the
+Second version (2026-11-15, Apex branch commits 2 to 4): a rewind is exact or refused. The first version (commit 1, the build the
 `rewind-bridge-1115` queue ran first) left render target contents alone and only counted what it could not undo.
 
 Parts: `util/util_rewind.h` (shared: ops, answers, cooperation block, three events), `server/rewind_mode.h` (the server
@@ -431,8 +431,30 @@ dispatch, the loop tail, the buffer and surface uploads, `UpdateSurface`, `Updat
    copies every render target and depth surface alive (standalone ones, the levels and faces of render target textures,
    back buffers, the bound ones) into a second surface of the same kind with `StretchRect`; waits up to 0.5 s for the
    results of the queries in flight and keeps them; and after the command records the data ring positions of both
-   bridges. Not copied: the back buffers of a swap chain with `D3DSWAPEFFECT_DISCARD` (D3D9 leaves them undefined after
-   a Present). Then the tool freezes and snapshots TS3W as before.
+   bridges. A scene left open is closed for the copies and opened again. Not copied, because D3D9 leaves both undefined
+   after a Present: the back buffers of a swap chain with `D3DSWAPEFFECT_DISCARD`, and the depth surfaces made with
+   Discard (2a). Then the tool freezes and snapshots TS3W as before.
+
+   **2a. Depth surfaces made with Discard (commit 4, after the first run in game).** First in-game snapshot of commit
+   3's pair (`bp-rewind-bridge-plan`, 2026-11-15 22:27 PHT, Apex 4.0.1): op 1 refused, `a 1024x768 depth surface of format
+   75 could not be copied (0x8876086c)` = D24S8, `D3DERR_INVALIDCALL` [verified: `bridge64.log`]. Cause [verified]:
+   - TS3 makes its depth surfaces with Discard = TRUE: `Surface_CreateRTorDS 0x617C50` pushes 0, ppSurface, **1**, 0, 0,
+     format, height, width before the call through device vtable +0x74 (`0x617C5F`-`0x617C75`, disassembly of the Steam
+     1.67 exe). The automatic depth surface has no discard flag (docs/37: present Flags = 0).
+   - DXVK 3.1.1 `D3D9DeviceEx::StretchRect` returns `D3DERR_INVALIDCALL` for a depth source or destination when either
+     was made with Discard, when the copy is not the whole surface, or inside a scene (`d3d9_device.cpp`, the
+     `srcIsDS || dstIsDS` block). Depth to depth is otherwise supported, and our copy is whole and its target is made
+     without Discard, so Discard was the reason; the game is not in a scene at Present (docs/37 §5: EndScene, then
+     Present). System d3d9 returns the same code for the same call [verified: the test prints it on both].
+   - D24S8 is not one of D3D9's lockable depth formats, so a lock is no way to read it either [inferred: not tried].
+   Method: no copy. D3D9 defines a Discard depth surface as undefined after Present, which is where the snapshot is
+   taken. To not rely on the contract alone, the server proves from the command stream that the game does not read it:
+   per such surface it keeps the rectangle a `Clear` without rectangles has covered since the snapshot (viewport cut by
+   the scissor rectangle), and whether the stencil was cleared whole. A draw with the depth test on outside that
+   rectangle, or with the stencil test on before the stencil clear, gives the snapshot up ("the game drew with a depth
+   surface made with Discard before clearing it"). No refusal at plan or rewind time therefore means: cleared before
+   use in every frame since the snapshot. After a rewind the surfaces count as undefined again. The server learns
+   Discard from the create commands (a set, filled only with the mode on, emptied at the destroy).
 3. **Between snapshot and rewind.** Server: a destroy of an object from the snapshot is deferred (tombstone). Before the
    first write into a vertex buffer, index buffer or surface from the snapshot (a texture level counts through its
    texture; writes are uploads, `UpdateSurface`, `UpdateTexture`, `StretchRect`, `ColorFill`, `GetRenderTargetData`,
@@ -463,8 +485,9 @@ server drops the snapshot, logs an error and answers `E_ABORT` to every later op
 Refused by design (the snapshot is given up, reason in `bridge64.log`) [verified by `test_rewind_server` where marked T]:
 - a multisampled render target or depth surface alive at the snapshot [T]: DXVK may resolve on a copy between
   multisampled surfaces [inferred from memory of DXVK's `StretchRect`, not measured], which loses the samples;
-- a depth surface the D3D9 library does not copy (DXVK refuses surfaces made with Discard) [inferred for DXVK; plain depth
-  surfaces copy on system d3d9 and on DXVK, T];
+- a depth surface the D3D9 library does not copy, such as an automatic depth surface with the discard flag (not
+  tracked; TS3 has none) [plain depth surfaces copy on system d3d9 and on DXVK, T];
+- a draw that can read a depth surface made with Discard before the game cleared that part [T];
 - a write into a volume texture from before the snapshot; a query whose result was not ready at the snapshot and that
   is issued again;
 - a device reset, creation or destroy [T]; `SetDialogBoxMode`; Remix API or shared heap commands;
@@ -493,7 +516,9 @@ Offline tests (in the patch, `bridge/test/rtx/unit/`, run by Apex's `native\remi
   contents, render target, render target texture, back buffer and depth contents, bound target and render states,
   one Release for a new object, query answer, a second rewind to the same snapshot, the memory limit for contents and
   for tombstones, reset, drop, multisample refusal, `E_ABORT` after a failed write-back and after it, no reference
-  left on the device.
+  left on the device. Since commit 4, 63 checks: also a snapshot and rewind inside an open scene, and the game's case:
+  a 1024x768 device as TS3 makes it with a D24S8 depth surface made with Discard (not copied; kept while each frame
+  clears first; a part clear allows draws in that part; given up at a draw outside it or before any clear).
 - `test_rewind_device` (x86 app through the built pair): mode on: park, plan without snapshot refused, snapshot, a
   second thread's command blocked for the whole park, plan numbers (1 revive, 1 drop), drop; mode off: no cooperation
   block. PASS, 12 runs each.
@@ -514,12 +539,13 @@ with the game running on, a GPU module gives the GPU refusal. 93 checks, PASS.
 ### 12.6 Build, install copy and test arm
 
 - Source and branch: a clone of Apex's repo at release 4.0.1 (their latest `main`, d563695) in
-  `game-copy/rewind-bridge-1115/apex-repo` (git-ignored), local branch `feature/bridge-rewind`, three commits:
+  `game-copy/rewind-bridge-1115/apex-repo` (git-ignored), local branch `feature/bridge-rewind`, four commits:
   1. `tools: add rewind mode to the RTX Remix bridge` (675be38): the first version.
   2. `tools: make bridge rewinds exact or refused, with offline tests`: 12.4 as described above, the two tests,
      `native/remix-bridge/test-rewind.cmd`, and the feature, validation and history pages (78aa5da).
-  3. `tools: put back texture filter settings in bridge rewinds` (8caad90, the tip): `SetAutoGenFilterType` kept
-     and put back, `NULL` targets skipped.
+  3. `tools: put back texture filter settings in bridge rewinds` (8caad90): `SetAutoGenFilterType` kept and put back,
+     `NULL` targets skipped. Pair d3d9.dll 93584e9f, NvRemixBridge.exe de81c980: the one of the first in-game run.
+  4. `tools: leave Discard depth surfaces out of bridge rewind snapshots` (a358170, the tip): 12.4 step 2a.
   Their text check (`tools/public_text_check.py`) passes for the files and the commit message. Not pushed. Our repo
   holds the same patch file and the steps: `tools/harness/rewind/bridge-patch/`.
 - Two builds exist on disk [verified 2026-11-15]:
@@ -573,7 +599,9 @@ What we provide: the client tool (`tools/harness/rewind/`, snapshot and rewind o
 
 Status (2026-11-15):
 - The tip builds from a fresh fetch; offline tests pass (12.4); the tool's side of the protocol is toy-tested (12.5).
-- In game: the first `rewind-bridge-1115` run uses the pair of commit 1. Its results say whether the mode idles
+- In game, commit 3's pair: the first snapshot was refused cleanly on a Discard depth surface (12.4 step 2a), fixed in
+  commit 4, whose pair (d3d9.dll f3716806, NvRemixBridge.exe 04dc12c1) has not run in game.
+- In game, earlier: the first `rewind-bridge-1115` run uses the pair of commit 1. Its results say whether the mode idles
   cleanly and what a plan counts in a loaded world, but they are not results for the tip: the queue has to run again
   on the pair of the tip (12.6) before the PR leaves draft. Expect refusals to read first: a multisampled target
   (edge smoothing on) or a depth surface made with Discard gives the snapshot up by design, with the reason in

@@ -19,6 +19,9 @@ hook is one test of a flag that is never set: no allocation, lock, system call o
 - **Copy on write.** Render targets and depth surfaces are copied at the snapshot. The old contents of a vertex buffer,
   index buffer or surface are kept before the first write after it. Both are limited by `rewindMaxKeptMB` (1024) and
   logged as they grow; past the limit the snapshot is given up and freed.
+- **Depth surfaces made with Discard.** The game makes its depth surfaces that way, and `StretchRect` does not copy
+  one. D3D9 leaves them undefined after a `Present`, so none is kept; the server checks in the command stream that
+  the game clears each one before it draws with it, and gives the snapshot up otherwise.
 - **Restore by id.** A rewind puts the contents back, releases the objects made since, and restores the handle tables
   (a destroyed object comes back under its id), render targets, device state and data queue positions. The server then
   reads no command until the client's process is back at the snapshot.
@@ -31,15 +34,18 @@ ends the game. The rewind of the game process itself is the host tool's work and
 
 ## Validation
 
-- Tested commit: 8caad90
+- Tested commit: a358170
 - Build (public / developer): not affected, the change is in the bridge only. `native\remix-bridge\build.cmd` from a
   fresh fetch: all 15 patches apply, x86 and x64 build.
 - Offline checks: `native\remix-bridge\test-rewind.cmd` passes. `test_rewind_server` runs the server side on a D3D9
-  device, 50 checks on the system's d3d9.dll and on DXVK: tables, deferred destroys, contents of buffers, textures,
+  device, 63 checks on the system's d3d9.dll and on DXVK: tables, deferred destroys, contents of buffers, textures,
   render targets, back buffer and depth surface, device state, queries, the memory limit, every refusal, `E_ABORT`.
   `test_rewind_device` runs a 32-bit app through the built pair with the mode on (park, snapshot, plan, drop, a second
   thread kept from sending) and off (nothing published). `tools/public_text_check.py` passes.
-- In game (backend, scene) and what remains unverified: not run yet with this commit. The runs are queued on the
+- In game (backend, scene) and what remains unverified: the pair of 8caad90 ran once (bridge with DXVK 3.1.1, a
+  loaded world at 1024x768) and refused its first snapshot with nothing changed, because the copy of a D24S8 depth
+  surface made with Discard failed. This commit fixes that and its test reproduces the failure code. Not run yet
+  with this commit. The runs are queued on the
   sims-3-modernization harness's patched-bridge arm (`rewind-bridge-1115`, bridge with DXVK, a loaded world): the mode
   on and idle, a plan, and one rewind. Their results are added here before this leaves draft. The rewind request itself
   has no offline test, since it needs a host that puts the game process back. In their first runs on the test machine
