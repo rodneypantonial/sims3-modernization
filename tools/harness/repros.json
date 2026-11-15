@@ -68589,5 +68589,361 @@
         }
       }
     ]
+  },
+  {
+    "id": "cooking-handler-gone-check",
+    "bug": "CookingProcess handlers stay on an appliance's ObjectDisposed after the Prepare steps or the state-changed path let go of it, so the process, its ingredients and the dish go into every save (issue #91, docs/205 §4)",
+    "fix": "ts3fixes DeadRefs.cs: deadrefsweep phase 14, switch deadrefcooking (default off)",
+    "save": "Baseline-BP",
+    "note": "Hard state built by the agent check (DeadRefCookingCheck seed): two CookingProcesses subscribed to one fridge through EA's own AddObjectListeners; one lets go (ObjectClickedOn = null), one keeps naming it with no owner. No Sim is touched. Off arm: switches off, both handlers stay. On arm: the sweep pass removes both and the dead one's state listener.",
+    "expect": "off: expect left sees mine 2 with the switches off. on: expect cleaned sees mine 0; deadrefcooking_handlers >= 2.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "deadrefsweep": false,
+          "deadrefcooking": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCookingCheck",
+          "args": [
+            "seed"
+          ]
+        },
+        "note": "off: the hard state",
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.DeadRefCookingCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "mine",
+              "equals": 2
+            }
+          ],
+          "maxS": 60,
+          "everyS": 3
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "off: started False (switch off); nothing runs",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCookingCheck",
+          "args": [
+            "expect left"
+          ]
+        },
+        "note": "off: the stale entries still there; removed by the check"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "deadrefsweep": true,
+          "deadrefcooking": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCookingCheck",
+          "args": [
+            "seed"
+          ]
+        },
+        "note": "on: the same hard state again",
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.DeadRefCookingCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "mine",
+              "equals": 2
+            }
+          ],
+          "maxS": 60,
+          "everyS": 3
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "on: started True (safe); the phase reaches the holder within the pass",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCookingCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "on: poll until cleaned",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.DeadRefCookingCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "mine",
+              "equals": 0
+            }
+          ],
+          "maxS": 300,
+          "everyS": 3
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCookingCheck",
+          "args": [
+            "expect cleaned"
+          ]
+        },
+        "note": "on: cleaned; deadrefcooking_handlers +1"
+      }
+    ]
+  },
+  {
+    "id": "conversation-gone-check",
+    "bug": "Conversation.mMembers keeps a Sim reset or destroyed mid-talk; EA's RemoveSim cannot take it out and throws later when the last live member leaves (issue #166 core build 40, docs/517 §4)",
+    "fix": "ts3fixes DeadRefs.cs: deadrefsweep phase 15, switch deadrefconvo (default off; conversations with a household or selected member are skipped)",
+    "save": "Baseline-BP",
+    "note": "Hard state built by the agent check (DeadRefConversationCheck seed): a conversation of two townies (no household member) reached from the first one; the second one's Sim object is destroyed (put back at the end of each arm). Off arm: the gone member stays. On arm: the sweep pass removes it, one live member left.",
+    "expect": "off: expect left sees gone 1 with the switches off. on: expect cleaned sees gone 0, members 1; deadrefconvo_members >= 1, deadrefconvo_household unchanged.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "deadrefsweep": false,
+          "deadrefconvo": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefConversationCheck",
+          "args": [
+            "seed"
+          ]
+        },
+        "note": "off: the hard state",
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.DeadRefConversationCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "destroyed",
+              "equals": true
+            },
+            {
+              "path": "gone",
+              "equals": 1
+            }
+          ],
+          "maxS": 60,
+          "everyS": 3
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "off: started False (switch off); nothing runs",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefConversationCheck",
+          "args": [
+            "expect left"
+          ]
+        },
+        "note": "off: the stale entries still there; removed by the check"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "deadrefsweep": true,
+          "deadrefconvo": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefConversationCheck",
+          "args": [
+            "seed"
+          ]
+        },
+        "note": "on: the same hard state again",
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.DeadRefConversationCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "destroyed",
+              "equals": true
+            }
+          ],
+          "maxS": 60,
+          "everyS": 3
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefCheck",
+          "args": [
+            "sweep"
+          ]
+        },
+        "note": "on: started True (safe); the phase reaches the holder within the pass",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefConversationCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "on: poll until cleaned",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.DeadRefConversationCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "gone",
+              "equals": 0
+            }
+          ],
+          "maxS": 300,
+          "everyS": 3
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadRefConversationCheck",
+          "args": [
+            "expect cleaned"
+          ]
+        },
+        "note": "on: cleaned; deadrefconvo_members +1"
+      }
+    ]
+  },
+  {
+    "id": "takeariskguard-check",
+    "bug": "Political.PoliticalTakeARisk updates the boss's and co-workers' liking through GetRelationship(x, true).LTR with no check; a null boss or a gone co-worker throws after the notification (docs/529 §4)",
+    "fix": "ts3fixes TakeARiskGuard.cs: switch takeariskguard (default off)",
+    "save": "Baseline-BP",
+    "note": "The agent check (TakeARiskCheck) takes a townie's career (not household, not selectable), sets no boss and one never-valid co-worker, runs five Take a Risk results, then puts the boss, co-workers and ShouldPromote back. A notification may show for that townie.",
+    "expect": "off: expect throws (threw >= 1). on: expect guarded (threw 0, takeariskguard_skips up).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "takeariskguard": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TakeARiskCheck",
+          "args": [
+            "expect throws"
+          ]
+        },
+        "note": "off: EA throws on the null boss"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "takeariskguard": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TakeARiskCheck",
+          "args": [
+            "expect guarded"
+          ]
+        },
+        "note": "on: no throw, skips counted"
+      }
+    ]
   }
 ]

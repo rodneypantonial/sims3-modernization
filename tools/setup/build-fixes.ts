@@ -205,6 +205,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBoatGetOutDiag value="False" />
     <kBoatGetOutGuard value="False" />
     <kBoatParkGone value="True" />
+    <kDeadRefCooking value="False" />
+    <kDeadRefConvo value="False" />
+    <kTakeARiskGuard value="False" />
     <kMiniHomeLot value="True" />
     <kVehParkReserve value="False" />
     <kVehGetInLeak value="False" />
