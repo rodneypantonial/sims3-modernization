@@ -171,6 +171,55 @@ export function bars(runs: { world: string; order: string; a: { on: Arm; off: Ar
   return L;
 }
 
+// ---- docs/246 §6 missing counters 1, 3, 4 (ts3fixes routelen, RouteLen.cs): log rows only, never a bar ----
+// Per arm from the --ab slice snapshots: planned metres per successful plan seen / unseen and the >= 40 m share (1), the
+// share of unseen plans whose goal is in view (4), and pushes per definition from the "pick:<def>" keys (3).
+export type RlArm = { n: number[]; m: number[]; far: number[]; endSeen: number; picks: Record<string, number> };
+const rlZero = (): RlArm => ({ n: [0, 0], m: [0, 0], far: [0, 0], endSeen: 0, picks: {} });
+export function routeLenArms(slices: Slice[], rows: Row[]): { on: RlArm; off: RlArm } {
+  const a = { on: rlZero(), off: rlZero() };
+  for (let x = 0; x + 1 < rows.length; x++) {
+    const sl = slices[rows[x].i];
+    if (!sl || sl.warmup) continue;
+    const t = a[sl.on ? 'on' : 'off'], d = (k: string) => (rows[x + 1].c[k] ?? 0) - (rows[x].c[k] ?? 0);
+    ['seen', 'unseen'].forEach((k, i) => { t.n[i] += d(`routelen_${k}_n`); t.m[i] += d(`routelen_${k}_m`); t.far[i] += d(`routelen_${k}_40m`); });
+    t.endSeen += d('routelen_unseen_endseen');
+    for (const k of Object.keys(rows[x + 1].c)) if (k.startsWith('pick:')) t.picks[k.slice(5)] = (t.picks[k.slice(5)] ?? 0) + d(k);
+  }
+  return a;
+}
+export function routeLenLog(w: string, rs: { on: RlArm; off: RlArm }[]): Bar[] {
+  const sum = (k: 'on' | 'off') => rs.reduce((p, r) => { const q = r[k]; for (let i = 0; i < 2; i++) { p.n[i] += q.n[i]; p.m[i] += q.m[i]; p.far[i] += q.far[i]; } p.endSeen += q.endSeen;
+    for (const [d, v] of Object.entries(q.picks)) p.picks[d] = (p.picks[d] ?? 0) + v; return p; }, rlZero());
+  const on = sum('on'), off = sum('off'), L: Bar[] = [];
+  if (!(on.n[0] + on.n[1] + off.n[0] + off.n[1])) return [{ name: `log ${w} route length by class (routelen)`, ok: null, text: 'no data (routelen off)' }];
+  const len = (x: RlArm, i: number) => `${per(x.m[i], x.n[i], 1)} m, >= 40 m ${per(100 * x.far[i], x.n[i], 1)}% (n=${x.n[i]})`;
+  L.push({ name: `log ${w} route length seen (routelen)`, ok: null, text: `${len(off, 0)} -> ${len(on, 0)}` });
+  L.push({ name: `log ${w} route length unseen (routelen)`, ok: null, text: `${len(off, 1)} -> ${len(on, 1)}` });
+  L.push({ name: `log ${w} unseen plans ending in view (routelen)`, ok: null, text: `${per(100 * off.endSeen, off.n[1], 1)}% -> ${per(100 * on.endSeen, on.n[1], 1)}%` });
+  const tot = (x: RlArm) => Object.values(x.picks).reduce((s, v) => s + v, 0), tOn = tot(on), tOff = tot(off);
+  const share = (x: RlArm, t: number, d: string) => t ? 100 * (x.picks[d] ?? 0) / t : 0;
+  const top = [...new Set([...Object.keys(on.picks), ...Object.keys(off.picks)])].map(d => ({ d, off: share(off, tOff, d), on: share(on, tOn, d) }))
+    .sort((p, q) => Math.abs(q.on - q.off) - Math.abs(p.on - p.off)).slice(0, 5);
+  L.push({ name: `log ${w} pick shares, largest changes (routelen)`, ok: null, text: tOn && tOff ? top.map(p => `${p.d} ${p.off.toFixed(1)}% -> ${p.on.toFixed(1)}%`).join(', ') + ` (pushes ${tOff} -> ${tOn})` : 'no data (no pick keys: autlive off)' });
+  return L;
+}
+function routeLenSelfCheck() {
+  const sl: Slice[] = [{ from: 0, on: true, warmup: true }, { from: 10, on: false }, { from: 20, on: true }];
+  const c = (x: number, far: number) => ({ routelen_seen_n: 10 * x, routelen_seen_m: 100 * x, routelen_seen_40m: x, routelen_unseen_n: 10 * x, routelen_unseen_m: 200 * x, routelen_unseen_40m: far, routelen_unseen_endseen: x, 'pick:Go.Definition': 9 * x, 'pick:Sit.Definition': x });
+  const rows: Row[] = [{ i: 0, s: 0, c: c(0, 0) }, { i: 1, s: 10, c: c(1, 1) }, { i: 2, s: 20, c: c(2, 2) }, { i: 3, s: 30, c: { ...c(3, 6), 'pick:Go.Definition': 18, 'pick:Sit.Definition': 12 } }];
+  const a = routeLenArms(sl, rows);
+  assert.deepEqual([a.off.n, a.off.m, a.on.far, a.on.endSeen], [[10, 10], [100, 200], [1, 4], 1], 'warm-up slice out, per-arm deltas');
+  assert.deepEqual(a.on.picks, { 'Go.Definition': 0, 'Sit.Definition': 10 });
+  const L = routeLenLog('bp', [a]);
+  assert.match(L.find(b => b.name.includes('unseen (routelen)'))!.text, /^20\.0 m, >= 40 m 10\.0% \(n=10\) -> 20\.0 m, >= 40 m 40\.0% \(n=10\)$/);
+  assert.match(L.find(b => b.name.includes('ending in view'))!.text, /^10\.0% -> 10\.0%$/);
+  assert.equal(L.find(b => b.name.includes('pick shares'))!.text, 'Go.Definition 90.0% -> 0.0%, Sit.Definition 10.0% -> 100.0% (pushes 10 -> 10)');
+  assert.ok(L.every(b => b.ok === null), 'log rows only');
+  assert.equal(routeLenLog('bp', [routeLenArms(sl, rows.map(r => ({ ...r, c: {} })))])[0].text, 'no data (routelen off)');
+}
+// ---- end docs/246 §6 counters block ----
+
 function selfCheck() {
   const sl: Slice[] = [{ from: 0, on: true, warmup: true }, { from: 10, on: false }, { from: 20, on: true }];
   const c = (x: number) => ({ g8_simhours_x100: x * 1000, g8_unseen_simhours_x100: x * 800, g8_seen_searches: x, g8_seen_pushes: x, g8_unseen_searches: x * 4, autunseen_saved_us: x * 2000, autunseen_cost_us: x * 500, gohome_runs: x });
@@ -236,6 +285,7 @@ function selfCheck() {
   assert.equal(bar(flat.map(r => ({ ...r, a: { on: { ...r.a.on, rps: r.a.on.rps.map((x, i) => i % 100 === 0 ? 40 : x) }, off: r.a.off } })), 'R6').ok, false, 'burst p99.9 40 vs 16 fails R6');
   assert.equal(bar([pair('off-first', { rps: [] })], 'R6').ok, null, 'too few seconds: no data');
   assert.equal(bar([pair('off-first', { seenH: 0, unseenH: 0 }), pair('on-first', { seenH: 0, unseenH: 0 })], 'R1').ok, null, 'no Sim-hours (no kAutLive): no data');
+  routeLenSelfCheck();
   console.log('gate2-report self-check PASS');
 }
 
@@ -243,6 +293,7 @@ if (process.argv.includes('--self-check')) { selfCheck(); process.exit(0); }
 const prefixes = process.argv.slice(2);
 if (!prefixes.length) { console.error('usage: gate2-report.ts <tag or tag prefix> [...] | --self-check'); process.exit(2); }
 const files = readdirSync(PROFILE), runs: Parameters<typeof bars>[0] = [], out: Parameters<typeof bars>[1] = {};
+const rlRuns: { world: string; a: ReturnType<typeof routeLenArms> }[] = []; // docs/246 §6 counters block
 let routeOnly = false; // --ab unseenrm (rootmotion-retest), unseenboat (verify-shortcut-boat): only the docs/246 route bars apply
 const worldOf = (t: string) => /-(bp|ip|sv)-/.exec(t)?.[1] ?? '?';
 for (const f of files) {
@@ -256,10 +307,12 @@ for (const f of files) {
     const nx = join(PROFILE, `${tag}-ab-native.jsonl`), native = existsSync(nx) ? readFileSync(nx, 'utf8').trim().split('\n').map(l => JSON.parse(l)) as NativeRow[] : [];
     const rows = readFileSync(fx, 'utf8').trim().split('\n').map(l => JSON.parse(l)) as Row[], a = armsOf(ab.slices, rows, readFileSync(join(PROFILE, sec), 'utf8'), native);
     runs.push({ world: worldOf(tag), order: ab.slices.find((s: Slice) => !s.warmup)?.on ? 'on-first' : 'off-first', a });
+    rlRuns.push({ world: worldOf(tag), a: routeLenArms(ab.slices, rows) }); // docs/246 §6 counters block
   }
   const o = /^(.*-out-(on|off))-activity\.jsonl$/.exec(f);
   if (o && prefixes.some(p => o[1].startsWith(p))) ((out[worldOf(o[1])] ??= {})[o[2] as 'on' | 'off'] = outcome(readFileSync(join(PROFILE, f), 'utf8')));
 }
 const res = bars(runs, out).filter(b => !routeOnly || /^R[1-6] /.test(b.name));
 for (const b of res) console.log(`${b.ok === null ? (b.name.startsWith('log') ? 'log ' : 'NONE') : b.ok ? 'PASS' : 'FAIL'}  ${b.name}: ${b.text || 'no data'}`);
+for (const w of new Set(rlRuns.map(r => r.world))) for (const b of routeLenLog(w, rlRuns.filter(r => r.world === w).map(r => r.a))) console.log(`log   ${b.name}: ${b.text}`); // docs/246 §6 counters block
 process.exit(res.some(b => b.ok === false) ? 1 : 0);

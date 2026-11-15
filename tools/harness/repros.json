@@ -68589,5 +68589,137 @@
         }
       }
     ]
+  },
+  {
+    "id": "spawncap-check",
+    "bug": "docs/147 §5: every spawner try (insects, rocks/gems/metals, seeds) calls MinorPet.CanSpawnMoreMinorPetsInWorld and Wildflower.CanSpawnWildflowers, each building an array of every object of the type in the world to count up to a cap",
+    "fix": "ts3fixes SpawnCap.cs: spawncapcount (D1, default off) answers from the native count under the cap; spawncapprobe (diagnostic) compares D1 with EA's answer",
+    "save": "any world (EP5 for the minor-pet path; Seasons temperature decides the wildflower guard)",
+    "note": "UNVERIFIED (static only, 2026-11-15, lane L6): never run. SpawnCapCheck calls both checks 200 times per arm and throws when a D1 answer differs from EA's (1003 > 0). Arm 1 probe only (EA's answers, under-cap share), arm 2 probe + D1 (still EA's answer, compared), arm 3 D1 alone. Changes nothing in the world.",
+    "expect": "each SpawnCapCheck returns 'mismatches 0'; spawncap_pet_checks / spawncap_flower_checks +200 per arm; spawncap_pet_under / _flower_under = the under-cap share the design asks for",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "spawncapcount": false,
+          "spawncapprobe": true
+        },
+        "note": "probe only",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SpawnCapCheck",
+          "args": [
+            "200"
+          ]
+        },
+        "waitS": 2,
+        "note": "probe: EA's answers, under-cap counted"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "spawncapcount": true,
+          "spawncapprobe": true
+        },
+        "note": "probe + D1",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SpawnCapCheck",
+          "args": [
+            "200"
+          ]
+        },
+        "waitS": 2,
+        "note": "D1 compared with EA's answer"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "spawncapcount": true,
+          "spawncapprobe": false
+        },
+        "note": "D1 alone",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SpawnCapCheck",
+          "args": [
+            "200"
+          ]
+        },
+        "waitS": 2,
+        "note": "D1 answers"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "spawncapcount": false,
+          "spawncapprobe": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "spawncapcount": false,
+          "spawncapprobe": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "vacation-listener-pad",
+    "bug": "docs/210 §6: OpportunityExportInfo.ListenerStates is a fixed new [3]; the travel import (AcceptOpportunityFromTravel, existing-opportunity branch) reads it once per listener, so an opportunity with 4+ tuned events throws IndexOutOfRange",
+    "fix": "ts3fixes EaVacation.cs: vaclistenerpad (default off, needs vaclistenernull) pads the states with nulls for the AddOpportunityFromTravel call only",
+    "save": "any world",
+    "note": "UNVERIFIED (static only, 2026-11-15, lane L6): never run. VacPadCheck counts the opportunities whose tuning has more than 3 events (the inferred trigger). 0 = the import throw cannot happen with EA's tuning (close the row as dead). Otherwise run bp-vacation-roundtrip with vaclistenerpad + vaclistenernull on and an adult holding the named opportunity; vaclistenerpad_padded must rise.",
+    "expect": "VacPadCheck: 'with > 3 events N'; padded / left counters read back",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vaclistenerpad": true,
+          "vaclistenernull": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacPadCheck",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "opportunities with more than 3 events"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vaclistenerpad": false,
+          "vaclistenernull": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vaclistenerpad": false,
+          "vaclistenernull": false
+        }
+      }
+    ]
   }
 ]

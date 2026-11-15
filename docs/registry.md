@@ -306,7 +306,10 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 2435-2437 | `StoreWorldEvents.cs` (`fixes-2435`, docs/557 §4.2), `storeworldevents` | built 2026-11-14, default off, NOT RUN: dead object handlers on World quit / placed-in-lot and LoadSaveManager.ObjectGroupSaving (counts with the switch off too) (2435) / removed (2436) / errors (2437) |
 | 2438-2442 | reserved (claude, `fixes-2438`) | birthroute: birth routes not cut for unseen NPCs; failed hospital births fall back to EA's home birth; homeless mom hospital pick |
 | 2443-2447 | reserved (claude, `fixes-2443`) | putdownplace: NPC parent whose put-down search failed twice puts the carried child down in place |
-| **994+** | next free | reserve here  |
+| 999-1003 | `SpawnCap.cs` (`fixes-999`, docs/147 §5 D1), `spawncapcount`, `spawncapprobe` | built 2026-11-15 (lane L6), default off, NOT RUN: minor-pet cap checks (999) / under the cap (1000), wildflower checks (1001) / under the cap (1002), probe mismatches D1 vs EA (1003) |
+| 1004-1011 | `RouteLen.cs` (`fixes-999`, docs/246 §6 counters 1/4), `routelen` | built 2026-11-15 (lane L6), diagnostic, off, NOT RUN: successful plans seen (1004) / metres (1005) / >= 40 m (1006), unseen (1007) / metres (1008) / >= 40 m (1009), unseen plans with the goal in view (1010), errors (1011) |
+| 1038-1039 | `EaVacation.cs` (`fixes-1038`, docs/210 §6), `vaclistenerpad` | built 2026-11-15 (lane L6), default off, NOT RUN: travel imports padded to the event count (1038) / left because vaclistenernull is off (1039) |
+| **1040+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
