@@ -1,0 +1,35 @@
+# Bridge rewind mode: patch and build steps
+
+Design, protocol findings and limits: `docs/270-snapshot-rewind-tests.md` section 12. Test-only, never for players.
+
+The RTX Remix bridge belongs to Apex Radiance (`loinyx/Sims3-ApexRadiance`, `native/remix-bridge/`: NVIDIA's
+`dxvk-remix/bridge`, MIT, plus Apex's patches). This folder holds only our patch for it, as the diff Apex's build applies,
+and the steps to build and test it. The context lines of the diff are NVIDIA's code under the MIT license. We never change
+Apex's installed files; the built pair goes into a copy under `game-copy/` (git-ignored).
+
+| File | What |
+|---|---|
+| `0015-bridge-rewind-mode.patch` | The patch, as it sits on the local branch `feature/bridge-rewind` of the Apex clone |
+| `build.cmd` | Clones Apex at the release tag, adds the patch, makes a venv with meson and ninja, runs Apex's `build.cmd` |
+| `PR-DRAFT.md` | Pull request text for Apex's repo (opened by Rodney after our runs pass) |
+| `TEST-GUIDE.md` | Plain steps for Apex's maintainer to try it |
+
+## Steps
+
+1. Build: `tools\harness\rewind\bridge-patch\build.cmd` (about 5 min the first time). Output:
+   `game-copy\rewind-bridge-1115\apex-repo\native\remix-bridge\out\d3d9.dll` and `out\.trex\NvRemixBridge.exe`.
+2. Install copy: `node tools/turbo-compat.ts install-copy`. It unpacks the latest Apex release into
+   `game-copy\rewind-bridge-1115\install\apex-unz`, puts the pair over that copy and appends `rewindMode = True` to both
+   `bridge.conf`. It refuses when the latest release differs from the tag in `build.cmd` and `REWIND_BUILT_ON`
+   (`tools/turbo-compat.ts`): move both to the new tag, delete `apex-repo`, build again.
+3. Test arm: Bin state `apex-rewind` (`node tools/turbo-compat.ts snapshot <dir>`, `state <dir> apex-rewind`, run,
+   `restore <dir>`). The chain `probe-out/queue/chain-rewind-smoke-1115.sh` does this around queue `rewind-bridge-1115`.
+4. Read: rows in `probe-out/rewind/bridge-1115-*.jsonl` (`bridge*` stats and refuse lines), and the server's `[Rewind]`
+   lines in `Bin\rtx-remix\logs\bridge64.log` (the chain copies the logs into its snapshot folder).
+
+## Changing the patch
+
+Edit the fetched source in `apex-repo\native\remix-bridge\src\bridge\`, build, then write the diff against the tree with
+patches 0001-0014 applied back to `patches\0015-bridge-rewind-mode.patch` (keep its two header lines), copy it here, and
+commit both. Apex's rules for that repo: its `CONTRIBUTING.md`, `docs/PUBLIC-TEXT-POLICY.md`
+(`python tools/public_text_check.py` must pass), and the code style in the fetched source's `AGENTS.md`.

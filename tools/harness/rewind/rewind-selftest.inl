@@ -203,6 +203,18 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
     CHECK(ok(snapshot(t.S)));
     if (v) UnmapViewOfFile((void*)v);
     if (m) CloseHandle(m); }
+  { Toy t; if (!t.start(exe, "")) return;  // bridge protocol on the fake bridge client: snapshot = op 1, rewind = op 3 (plan) then op 2
+    CHECK(t.cmd(C_BRIDGE_ON));
+    Result a = snapshot(t.S);
+    CHECK(ok(a) && a.stat("bridgeKept") == 1);
+    Sleep(100);
+    Result b = rewind(t.S, false);
+    CHECK(ok(b) && b.stat("bridgeKept") == 3 && b.stat("bridgeRewound") == 1 && b.stat("hashEqual") == 1 && t.advancing());
+    CHECK(t.cmd(C_BRIDGE_REFUSE));
+    CHECK(refused(rewind(t.S, false), "bridge server") && t.advancing()); }
+  { Toy t; if (!t.start(exe, "")) return;  // a GPU driver module in the target: the device is not rewound
+    t.S.o.gpu = {"winmm"};
+    CHECK(refused(snapshot(t.S), "GPU device") && t.advancing()); }
   { Toy t; if (!t.start(exe, "avx")) return;
     t.S.o.coop = false; t.S.o.retries = 5;
     CHECK(refused(snapshot(t.S), "upper vector registers") && t.alive()); }

@@ -8,6 +8,11 @@ Status: census tool built and run on one DXVK job [verified]. Bridge-arm census 
 (§8), every guard proven on a toy process with its success and its refuse path [verified]; nothing of it has run on the game
 yet (smoke queue §10, not run). No game was started by this lane.
 
+Bridge (2026-11-15, §12-§13): the primary target is now the RTX Remix bridge arm, the stack we ship on. The bridge protocol is
+read from source [verified, file:line in §12]; a rewind mode for the bridge (server and client, patch 0015 on Apex Radiance's
+own bridge source, off by default) is built and compiles, and the tool speaks its protocol [verified on the toy with a fake
+bridge client]. Nothing of it has run on the game: queue `rewind-bridge-1115`, not run.
+
 ## 1. Why
 
 - A world load is ~12% of a 12-min test job (median 27 s load, 29 s launch, 8 s menu settle, ~15 s close + swap)
@@ -90,9 +95,9 @@ per-thread 64-bit state.
 Prior art in this repo: `native/worldimage` (docs/123 §8) already suspends TS3W at a cut and dumps private memory + writable
 sections for the Mono world image (capture only, into another process) [verified: worldimage.cpp header].
 
-### 5.1 Bridge-server rewind mode (proposal for Apex, not built)
+### 5.1 Bridge-server rewind mode (first sketch; built 2026-11-15, see §12)
 
-The bridge is Apex Radiance's; this is a patch we would propose with proof, built in our repo off by default, never shipped:
+The bridge is Apex Radiance's; this was the sketch of a patch to propose with proof, built off by default, never shipped by us:
 while a snapshot exists, resource frees are tombstoned, the first Lock/Update of a resource after the snapshot keeps a copy of
 the old contents (copy on write); on rewind the server revives tombstoned resources, drops resources created after the
 snapshot and puts the old contents back, then acks the client [inferred, Dalexlol's sketch]. Proof needed first: the bridge-arm
@@ -116,7 +121,15 @@ stay on the bridge copy.
 5. `--recreate-views`: allowed in all smoke jobs (risk: it cannot be shown from outside that nothing else shares that memory, §8.1).
 6. Pinning files (§11): not asked; stays accepted for test windows without saving.
 7. ts3native `[Rewind]` hook (§9.1): not now. Build only if the smoke's refusal reasons show it is needed.
-8. Under the RTX Remix bridge the renderer process is not rewound; the tool refuses (shared views). Needs the bridge-server mode of §5.1 (Apex).
+8. Under the stock RTX Remix bridge the renderer process is not rewound; the tool refuses (shared views). The bridge rewind mode of §12 is built for it (patch 0015, not yet run in game).
+
+Open after the bridge work (2026-11-15):
+
+9. Restart `probe-out/queue/chain-rewind-smoke-1115.sh`: it was edited while a copy waited. Its first 14 lines are unchanged byte for byte, so a waiting bash should read the new tail, but that is not proven for this shell; a restart is certain.
+10. The `override` smoke job now runs on the stock bridge. The protocol predicts it breaks the bridge (the server's data queue positions are private and not rewound, §12.2). Kept as the last smoke job per decision 1; drop it to save about 6-20 min.
+11. PR to Apex (§13): commit subject area `tools:` (their list has no bridge area), the flag is a `bridge.conf` option `rewindMode` instead of an environment variable (their idiom), and the commit ends with `Assisted with AI` (their public text policy forbids naming tools; this names none). Change any of the three before the PR is opened.
+12. The build needed meson and ninja, which were missing: they are installed from PyPI into a venv under `game-copy/rewind-bridge-1115/venv` only (nothing system-wide).
+13. Render target contents are not restored by the server (§12.4). If the plan job shows this matters (frames differ after a rewind), the next step is a readback of the targets written since the snapshot.
 
 Flags per job: all jobs `--allow-game --no-coop --allow-module frida-agent --allow-audio --reap-workers --recreate-views`; plan jobs add `--plan-only` (plan also `--no-view-probe`); override adds `--allow-shared-views --allow-gui`. strict therefore keeps only the shared-view and window guards.
 
@@ -285,7 +298,9 @@ so it was not built in this lane.
 
 ## 10. Game smoke queue (not run)
 
-Order and flags: see §7. Chain: `probe-out/queue/chain-rewind-smoke-1115.sh` (waits for chain-mono-1115, builds the tool, runs the queue). Next task after the smoke: probe detach/attach (§9.2).
+Order and flags: see §7. Chain: `probe-out/queue/chain-rewind-smoke-1115.sh` (waits for chain-mono-1115, builds the tool, then runs census, smoke and `rewind-bridge-1115` with a Bin state per step, §12.6). Next task after the smoke: probe detach/attach (§9.2).
+
+Renderer per job (2026-11-15). Before: `rewind-smoke-1115` ran on the Bin state the chain found, which is plain DXVK (`d3d9.dll` 7.9 MB in Bin, no `.trex`, no `ApexRadiance.asi`) [verified: read]; `rewind-census-bridge-1115` needed the Apex bridge state from its own chain, which was never started. After: jobs 1-4 of the smoke run on the bridge arm (Bin state `apex`: latest Apex Radiance release, `NvRemixBridge.exe` running; each job passes `--renderer bridge`, which fails the job at once on the wrong state, and reads the Apex compat line back). A fifth job `bp-rewind-refuse-dxvk` runs on plain DXVK (`--renderer inproc`) and passes only when the snapshot is refused with "the GPU device sits in this process" (new guard: a Vulkan loader or driver module in the target, `--allow-gpu` overrides; toy: `refusals`). The census runs first, on the same bridge state.
 
 `tools/harness/queues/rewind-smoke-1115.json`, dry-run ok, RUN FIRST after chain-reruns-1115:
 `node tools/harness/queue.ts tools/harness/queues/rewind-smoke-1115.json --no-smoke` (build first:
@@ -297,7 +312,7 @@ off, experimental. Rows: `probe-out/rewind/smoke-1115-<mode>.jsonl`. Results go 
 
 ## 11. Still unguarded
 
-- The renderer: GPU device state in TS3W (DXVK arm), or the bridge server process (bridge arm, refused through its shared views).
+- The renderer: GPU device state in TS3W (DXVK arm: refused by the GPU module guard, §10), or the bridge server process (stock bridge: refused through its shared views; patched bridge: §12, with the limits of §12.4).
 - Files on disk written after the snapshot (logs, caches) are not rolled back; positions of writable handles are left alone.
 - Pinned handles keep files, sockets and pipes open in the host while the game thinks it closed them.
 - Timers, I/O completion queues, pending APCs and pending overlapped I/O are not captured.
@@ -305,6 +320,169 @@ off, experimental. Rows: `probe-out/rewind/smoke-1115-<mode>.jsonl`. Results go 
 - Sockets: the kernel side of a connection is not rewound.
 - Thread affinity, and memory above 4 GB (the 64-bit side of WOW64) are left as they are.
 - A wait that completed at the exact snapshot instant (§8.2), and a second process that mapped a section and closed its handle (§8.1).
+
+## 12. Rewind under the bridge (2026-11-15)
+
+Source read: Apex Radiance's bridge is public in its repo (`loinyx/Sims3-ApexRadiance`, `native/remix-bridge/`, release 4.0.1):
+NVIDIA's `dxvk-remix` at commit f35b86a4, folder `bridge/` (MIT), plus Apex's patches 0001-0014. The older
+`NVIDIAGameWorks/bridge-remix` repo is deprecated (its README points to `dxvk-remix/bridge`) and was used for orientation only.
+File:line below is `bridge/src/...` of that tree with the 14 patches applied. No bridge code is copied here.
+
+### 12.1 How client and server talk [verified]
+
+- Two processes: the client is `d3d9.dll` in TS3W (32-bit), the server is `.trex\NvRemixBridge.exe` (64-bit) with the real
+  D3D9 device (DXVK x64, `server.useVanillaDxvk`). The client starts the server with a GUID on the command line
+  (`client/d3d9_lss.cpp:303-316`, `server/main.cpp:3703`); every shared object's name ends in that GUID (`util/util_guid.h:64-75`).
+- Two bridges, "Device" and "Module" (`util/util_devicecommand.h:30-35`, `util/util_modulecommand.h:29-33`), each with a
+  channel per direction, `Client2Server` and `Server2Client` (`util/util_bridgecommand.h:368-372`). The server runs device
+  commands on its main thread and module commands on a second thread (`server/main.cpp:3802-3806`).
+- One channel (`util/util_ipcchannel.h:47-73`) is one named read-write file mapping `<name>Channel_<guid>`
+  (`util/util_sharedmemory.cpp:33-56`) that holds: two 64-bit counters for overwrite protection (`serverDataPos`,
+  `clientDataExpectedPos`, lines 54-55 and 109-112), the command queue, and the data ring; plus a named semaphore and two
+  named wake events. Defaults 96 MB client channel, 32 MB server channel (`util/config/global_options.h:311-316`); Apex sets
+  the server channel to 72 MB.
+- Command queue (`util/util_atomiccircularqueue.h`): a ring of 16-byte headers `{command, flags, dataOffset, pHandle}`
+  (`util/util_commands.h:931-936`). Its two indices and two "sleeping" flags live in the shared memory at offsets 0, 128,
+  256 and 384 (lines 66-70); empty means the indices are equal (line 185). So "both queues empty" can be read from outside.
+- Data ring (`util/util_circularbuffer.h`, `util/util_circularqueue.h`): 32-bit words in the same mapping. **Its read and write
+  positions are private members of each process** (`m_pos`, `m_absPos`, `util_circularqueue.h:51-54`), not shared. A
+  command is: the client locks the channel, pushes a UID and the arguments into the data ring, then pushes the header, whose
+  `dataOffset` is the client's ring position after the data (`util/util_bridgecommand.cpp:277-283`, 354-436). The server pops
+  the header and pulls the same words at its own position (`server/main.cpp:325-355`); in release builds a mismatch with
+  `dataOffset` only logs "Data not in sync" (`main.cpp:102`, 3379-3381). After each command the server publishes its read
+  position (`main.cpp:3384-3385`).
+- Answers: `Bridge_Response` with the UID in `pHandle`; the client waits for it (`util_bridgecommand.h:36-43`,
+  `util_bridgecommand.cpp:163-266`) and pops it after reading the data (`consumeResponse`, lines 122-126).
+- Timeouts: a side that gets no command for `commandTimeout` x `commandRetries` = 1 s x 300 gives up
+  (`global_options.h:378-380`, `util_bridgecommand.cpp:173-174`, 262-264). A freeze of TS3W for a snapshot (seconds) is far below it.
+- The shared heap (`useSharedHeap`) is off by default (`global_options.h:436`) and not set by Apex; not covered here.
+
+### 12.2 Resource names across the boundary [verified]
+
+- Every client object gets an id from one counter that starts at 1 (`client/base.h:305-310`, 363; `client/d3d9_lss.cpp:68`).
+  The id is the header's `pHandle`. The counter is client memory: **after a rewind the client hands out the same ids again.**
+- The server keeps one map per kind from id to the real object: devices, resources (textures, buffers, surfaces), volumes,
+  vertex declarations, state blocks, vertex and pixel shaders, swap chains, queries (`server/main.cpp:157-165`). It keeps
+  nothing else per id: no contents, no state. A destroy releases the object until its count is 0 and erases the id
+  (`main.cpp:185-199`, e.g. 2069-2076); `Bridge_UnlinkResource` erases an id without a release (texture levels, `main.cpp:2957-2968`).
+- Contents reach the server on Unlock: the server locks the real buffer or surface and copies the bytes in
+  (`main.cpp:2448-2485` vertex buffer, 2656-2700 surface). The client keeps its own CPU copies (Apex patches 0003 / 0008 free
+  idle ones and fetch them back from the server).
+- What a client-only rewind therefore breaks [verified from the above]: the server's data ring positions (both directions,
+  both bridges) no longer match the client's; ids made after the snapshot are reused for new objects; objects destroyed
+  after the snapshot are gone on the server while the client uses them again; contents uploaded after the snapshot stay;
+  the device state on the server is the late one while the client's record of what it sent is the old one.
+
+### 12.3 Where both sides are quiet [verified unless marked]
+
+- `Present` is not a quiet point by itself: the client sends the Present command and then only waits for a credit of the
+  present semaphore, which lets it run `presentSemaphoreMaxFrames` (1) frames ahead (`client/d3d9_swapchain.cpp:153-198`,
+  `client/d3d9_device.cpp:467-496`, `global_options.h:409-410`; server side `main.cpp:745-775`).
+- A quiet point is made with one synchronous command at the end of a Present: when its answer has been popped, the server
+  has run every earlier command (the queue is first in, first out) and both command queues are empty. The swap chain's
+  Present holds the present mutex there (`d3d9_swapchain.cpp:158`).
+- [inferred, not checked] No other game thread sends D3D9 commands at that moment. A second sender would break the quiet
+  point. A check of the queue indices from outside while the game is frozen (12.1) would catch it; it is not built.
+
+### 12.4 The coordinated freeze (built: patch 0015, off unless `rewindMode = True` in both `bridge.conf`)
+
+Parts: `util/util_rewind.h` (new, shared), a park function at the end of the client's swap chain Present, one new command
+`Bridge_Rewind` at the end of the command list (older numbers unchanged), `set_pos` on the data ring, and a `rewind_mode`
+block in `server/main.cpp` with one-line hooks in the destroy helper, the dispatch, and the buffer and surface uploads.
+With the option off the client makes no cooperation block and the server never holds a snapshot, so every hook returns at
+its first test.
+
+1. **Park.** The bridge client publishes our cooperation block (`Local\rewind-coop-<pid>`, §9.1; three fields added:
+   `op`, `bridge`, `bridgeResult`, plus eight numbers). The tool sets `request`; the client stops at the end of the next
+   Present. For each `op` the tool writes (1 snapshot, 2 rewind, 3 plan) the client sends `Bridge_Rewind`, waits for the
+   answer, waits for the server's "done" event, stores the result and clears `op`.
+2. **Snapshot (op 1).** Server: copies its nine id maps and the set of live objects, takes a state block (`D3DSBT_ALL`) and
+   the render targets and depth surface of each device, and after its answer has left the queue records the data ring
+   positions of both bridges. Then the tool freezes and snapshots TS3W as before.
+3. **Between snapshot and rewind.** Server: a destroy of an object from the snapshot is deferred (tombstone). Before the
+   first upload into a vertex buffer, index buffer or surface from the snapshot (a texture level counts through its
+   texture) the old contents are read and kept (copy on write, 1 GB limit, then the snapshot refuses).
+4. **Rewind.** Tool: park with op 3, the server answers what it would do or that it refuses, nothing is changed. Then the
+   tool's own plan on the frozen TS3W; any refusal ends here with nothing changed on either side. Then the tool resumes
+   TS3W for a moment (the render thread stays parked) and sends op 2. Server: puts kept contents back, releases the
+   objects made since the snapshot (one Release each; a texture level or volume is only forgotten), restores the id maps
+   (this revives tombstoned objects), render targets, depth surface and device state, sets the data ring positions back,
+   publishes its read position and signals "done". The tool freezes again, plans again and restores TS3W, including the
+   bytes of the bridge's channel mappings (they pass the shared-view guard when a bridge client answered, `viewsBridge`).
+   If the second plan refuses, the server has already gone back: the tool ends the game (code 3).
+5. **Resume.** The tool clears `request`; the client thread, restored into the park loop of the snapshot, runs on.
+
+Limits [verified in the patch unless marked]:
+- Render target and depth contents are not restored. Exact only where the game redraws them each frame [inferred for TS3;
+  persistent targets such as the Sim texture compositor's are the risk]. `UpdateSurface`, `UpdateTexture`, `StretchRect`,
+  `ColorFill`, `GetDC`, `GenerateMipSubLevels` and volume uploads after the snapshot are counted (`bridgeNotRestored`), not undone.
+- A device reset, creation or destroy after the snapshot makes the server refuse.
+- Query results in flight, the present semaphore count and the cursor are not handled on the server (the tool restores the
+  semaphore from the client side, §8.2).
+- DXVK's own state (shader and pipeline caches, frame counters) is not rewound [inferred: no effect on the picture with
+  plain DXVK; not measured].
+- One "Data not in sync" warning per rewind in the server log is expected: the rewind command's own header carries the
+  position from before the positions were set back.
+- Reading a write-only or default-pool resource back works under DXVK [inferred]; where a lock fails the write is counted
+  as not restored.
+- Not run in game. The server logic has no offline test (it needs a D3D9 device); the tool's side of the protocol is toy-tested.
+
+### 12.5 Tool changes [verified on the toy]
+
+`rewind-spike.cpp`: `bridgeOp` (writes an op, waits 20 s for the acknowledgement, turns a refusal into a reason and the
+eight numbers into stats `bridgeKept`, `bridgeRevive`, `bridgeDrop`, `bridgeBuffers`, `bridgeSurfaces`, `bridgeSavedKB`,
+`bridgeNotRestored`, `bridgeRefused`); snapshot sends op 1; rewind sends op 3, plans, sends op 2, plans again; the GPU
+module guard (§10). Toy: `C_BRIDGE_ON` makes the toy answer ops like a bridge client, `C_BRIDGE_REFUSE` makes it refuse.
+Selftest `refusals`: snapshot saw op 1, rewind saw op 3 then op 2 and came back hash-equal, a refusing server gives code 2
+with the game running on, a GPU module gives the GPU refusal. 93 checks, PASS.
+`rewind-smoke.ts`: modes `bridge-plan`, `bridge-apply` (no `--no-coop`, shared-view guard on), `refuse-gpu`, and `--renderer`.
+
+### 12.6 Build, install copy and test arm
+
+- Source and branch: a clone of Apex's repo at release 4.0.1 in `game-copy/rewind-bridge-1115/apex-repo` (git-ignored),
+  local branch `feature/bridge-rewind`, one commit: `native/remix-bridge/patches/0015-bridge-rewind-mode.patch`, its README
+  row, a commented `bridge.conf` line and a section in `docs/features/rtx-remix-bridge.md`. Their text check
+  (`tools/public_text_check.py`) passes. Not pushed. Our repo holds the same patch file and the steps:
+  `tools/harness/rewind/bridge-patch/`.
+- Build [verified]: their `native\remix-bridge\build.cmd` from a fresh fetch applies all 15 patches and builds the x86
+  client and the x64 server (VS 2022; meson and ninja from a venv in `game-copy/rewind-bridge-1115/venv`).
+- Install copy: `node tools/turbo-compat.ts install-copy` unpacks the latest Apex release into
+  `game-copy/rewind-bridge-1115/install/apex-unz`, puts the patched `d3d9.dll` and `.trex\NvRemixBridge.exe` over that copy
+  and appends `rewindMode = True` to both `bridge.conf`. It refuses when the latest release is not the one the pair was
+  built on (rebuild first). Apex's zip and anything Apex installed are not touched.
+- Test arm: Bin state `apex-rewind` of `tools/turbo-compat.ts` (snapshot, state, restore with a whole-Bin hash compare, as
+  the other Apex arms). The `ts3-apex-run` skill cannot point at the copy by itself: `apex-run.ts` takes the game Bin from
+  `TS3_BIN` and an `--apex-asi`, swaps only our ts3native pair and leaves the bridge files to whatever Bin holds
+  [verified: read]. To run Apex's runner on the patched pair: set Bin state `apex-rewind` with turbo-compat first, then
+  start `apex-run.ts`, then restore (not tried).
+- Queue `tools/harness/queues/rewind-bridge-1115.json` (dry-run ok), RUN FIRST before any further rewind or bridge build:
+  census on the arm (10 min, also proves the patched pair plays like the stock one), `bridge-plan`, then one `bridge-apply`.
+  The chain runs: census on the stock bridge, smoke on the stock bridge, the DXVK refuse check, then this queue.
+
+## 13. What Apex gets, and the pull request
+
+Plan (Rodney, 2026-11-15): we build and test the bridge side ourselves and open the pull request to Apex's repo after our
+runs pass. Drafts: `tools/harness/rewind/bridge-patch/PR-DRAFT.md` and `TEST-GUIDE.md` (plain steps for Loinyx).
+
+What it is for on their side:
+- **Many checks from one load.** Their crash-triage and live-check runner needs about 6.3 min per load [community-reported:
+  Rodney]. With a snapshot after the load, N checks cost one load plus N times (check + rewind) instead of N loads. Example
+  [inferred, arithmetic]: 10 checks of 30 s each are about 6.3 + 10 x 0.6 = 12 min instead of 63 min, if a rewind takes
+  about 5 s. Our numbers: launch, load, menu and close are about 79 s of every one of our 12-min jobs [community-reported:
+  Dalexlol, 131 games, §1]; the toy rewinds in 7-9 ms plus 11-16 ms of checks for 18 MB [verified]; the game estimate of
+  a few seconds for about 2.3 GB is [inferred] until `bridge-apply` has run.
+- **Renderer regression checks from the same state.** Two builds of the renderer, or two settings, drawn from one snapshot
+  and compared by screenshot. Today each side comes from its own load, and load-to-load variation is large (in-load CV 0.23
+  on Isla Paradiso for our metrics [community-reported, §1]). Whether frames after a rewind are byte-identical is
+  [inferred] and limited by 12.4 (render targets); it needs the screenshot compare, which is not built.
+- **Shader and material A/B from identical states.** Same snapshot, switch the setting, look: differences come from the
+  setting, not from Sims having moved [inferred].
+
+What they would merge (one patch file, off by default): the server's rewind mode (tombstones, copy on write, restore by
+id), the park at the end of Present, and the `Bridge_Rewind` command; `rewindMode` in `bridge.conf` turns all three on.
+What we provide: the client tool (`tools/harness/rewind/`, snapshot and rewind of TS3W with its guards), the census
+(`rewind-census.ts`), the toy tests including the fake bridge client, the queues and the test guide.
+Status: built and compiled; toy-tested on our side of the protocol; not yet run in game. The PR waits for `rewind-bridge-1115`.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 

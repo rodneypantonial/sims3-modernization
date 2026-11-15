@@ -17,6 +17,15 @@ static const unsigned K = 2654435761u;
 static ToyState s;
 static RewindCoop localCoop;
 static RewindCoop* coop = &localCoop;
+static volatile int bridgeRefuse;
+// Fake bridge client: stats[0] = the op, so the selftest sees which op arrived.
+static void bridgeOp() {
+  uint32_t op = coop->op;
+  if (!op || !coop->bridge) return;
+  coop->bridgeStats[0] = op;
+  coop->bridgeResult = bridgeRefuse && op != 1 ? (int32_t)0x80004005 : 0;
+  coop->op = 0;
+}
 static LONGLONG qpf;
 static bool nopark, avx;
 static char filePath[MAX_PATH];
@@ -161,6 +170,8 @@ static void run(unsigned c) {
     case C_SYNC_DRAIN: WaitForSingleObject((HANDLE)(UINT_PTR)s.hSem, 0); WaitForSingleObject((HANDLE)(UINT_PTR)s.hSem, 0); ResetEvent((HANDLE)(UINT_PTR)s.hEvtM); break;
     case C_SYNC_UP: ReleaseSemaphore((HANDLE)(UINT_PTR)s.hSem, 5, nullptr); break;
     case C_SLEEPER_SPIN: s.sleeperSpin = 1; Sleep(120); break;
+    case C_BRIDGE_ON: coop->bridge = 1; break;       // act as a bridge client: answer ops (docs/270 §12)
+    case C_BRIDGE_REFUSE: bridgeRefuse = 1; break;  // the fake server refuses plan and rewind
     case C_GUI: CreateWindowA("rewind-toy", "", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleA(nullptr), nullptr); break;
     case C_MUTEX: WaitForSingleObject((HANDLE)(UINT_PTR)s.hMtx, 0); break;  // the command thread now owns it
   }
@@ -270,8 +281,9 @@ int main(int argc, char** argv) {
     }
     if ((s.tick & 255) == 0) timeCheck();
     if (!nopark && (coop->request || (coop->parkAtTick && s.tick >= coop->parkAtTick))) {
+      bridgeOp();
       coop->parked = 1;
-      while (coop->request || (coop->parkAtTick && s.tick >= coop->parkAtTick)) { Sleep(1); timeCheck(); }
+      while (coop->request || (coop->parkAtTick && s.tick >= coop->parkAtTick)) { bridgeOp(); Sleep(1); timeCheck(); }
       coop->parked = 0;
     }
   }

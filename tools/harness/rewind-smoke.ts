@@ -2,7 +2,8 @@
 //   node tools/harness/rewind-smoke.ts --self-check
 //       builds tools/harness/rewind (MSVC) and runs the toy selftest (every guard: success and refuse path), then drives
 //       `rewind-spike serve` on a toy the way a game job does. Skips cleanly when the MSVC build tools are missing.
-//   node tools/harness/rewind-smoke.ts --mode plan|plan-probe|strict|override [--run-s 20] [--n 2] [--port 47891] [--tag t]
+//   node tools/harness/rewind-smoke.ts --mode plan|plan-probe|strict|override|bridge-plan|bridge-apply|refuse-gpu [--renderer bridge|inproc]
+//                                      [--run-s 20] [--n 2] [--port 47891] [--tag t]
 //       queue.ts run.script job, game in world: pause (agent set_speed), snapshot, then n times: play run-s seconds, pause,
 //       rewind or plan; then play on 20 s and check the game still answers. Rows go to probe-out/rewind/<tag>-<mode>.jsonl.
 //       plan        nothing is written into the game: threads are suspended for the checks, handles duplicated, memory read;
@@ -11,6 +12,10 @@
 //       strict      a real snapshot and rewind with every guard on (the probe module is allowed: queue.ts always attaches it)
 //       override    a real rewind with the guards for sound, shared views, window objects, pool workers and unpinned views
 //                   switched off: experimental, may end the game
+//       bridge-plan / bridge-apply   on the patched RTX Remix bridge (docs/270 §12): the bridge client parks the game at a Present and
+//                   passes the ops to the bridge server; plan lists what both sides would do, apply is one real rewind
+//       refuse-gpu  plain DXVK check: the snapshot must be refused because the GPU device sits in TS3W
+//       --renderer bridge|inproc: FAIL at once when NvRemixBridge.exe does not run / runs (wrong Bin state for the job)
 // Verdict: FAIL when the tool ended the game (exit 3), the game is gone, or it no longer answers; a refusal is a result.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -34,12 +39,20 @@ export const parseRow = (line: string): Row | null => { const m = RESULT.exec(li
 
 // Rodney 2026-11-15 (docs/270 §7): sound, pool workers and unpinned views are allowed in every smoke job.
 const GAME = ['--allow-game', '--no-coop', '--allow-module', 'frida-agent', '--allow-audio', '--reap-workers', '--recreate-views'];
-export const MODES: Record<string, { flags: string[]; op: 'plan' | 'rewind' }> = {
+// Bridge modes (docs/270 §12): no --no-coop, the patched bridge client publishes the cooperation block and parks at a Present.
+const BRIDGE = GAME.filter(f => f !== '--no-coop');
+export const MODES: Record<string, { flags: string[]; op: 'plan' | 'rewind'; expectRefuse?: RegExp }> = {
   plan: { flags: [...GAME, '--plan-only', '--no-view-probe'], op: 'plan' },
   'plan-probe': { flags: [...GAME, '--plan-only'], op: 'plan' },
   strict: { flags: GAME, op: 'rewind' },
   override: { flags: [...GAME, '--allow-shared-views', '--allow-gui'], op: 'rewind' },
+  'bridge-plan': { flags: [...BRIDGE, '--plan-only'], op: 'plan' },
+  'bridge-apply': { flags: BRIDGE, op: 'rewind' },
+  // plain DXVK: the GPU device sits in TS3W, the snapshot must be refused for that reason
+  'refuse-gpu': { flags: GAME, op: 'rewind', expectRefuse: /the GPU device sits in this process/ },
 };
+// Which renderer a job expects: bridge = NvRemixBridge.exe runs (GPU device out of process), inproc = it does not.
+export const rendererOk = (want: string | undefined, bridgeRuns: boolean) => !want || (want === 'bridge') === bridgeRuns;
 
 // One `rewind-spike serve` process: send a command, get its result row.
 export function serve(pid: number, flags: string[]) {
@@ -68,10 +81,15 @@ async function selfCheck() {
   assert.equal(parseRow('case basic'), null);
   assert.equal(TASK_ROW.exec('"TS3W.exe","23456","Console","1","1,812,344 K"')?.[1], '23456');
   assert.equal(TASK_ROW.exec('INFO: No tasks are running which match the specified criteria.'), null);
-  for (const [name, m] of Object.entries(MODES)) assert.ok(m.flags.includes('--allow-game') && m.flags.includes('--no-coop'), name);
+  for (const [name, m] of Object.entries(MODES)) assert.ok(m.flags.includes('--allow-game') && m.flags.includes('--no-coop') !== name.startsWith('bridge-'), name);
   assert.ok(MODES.plan.flags.includes('--no-view-probe') && !MODES['plan-probe'].flags.includes('--no-view-probe'));
   assert.ok(!MODES.strict.flags.some(f => /^--(allow-shared-views|allow-gui|plan-only)$/.test(f)), 'strict keeps the shared-view and window guards');
   assert.ok(['--allow-audio', '--reap-workers', '--recreate-views'].every(f => Object.values(MODES).every(m => m.flags.includes(f))), 'audio, workers, views allowed in all jobs');
+  for (const m of ['bridge-plan', 'bridge-apply']) assert.ok(!MODES[m].flags.some(f => /^--(no-coop|allow-shared-views|allow-gpu)$/.test(f)), `${m} uses the bridge client's block and keeps the guards`);
+  // real refusal line of rewind-spike.cpp (GPU module guard) and one of another guard
+  assert.ok(MODES['refuse-gpu'].expectRefuse!.test('module vulkan-1.dll is loaded: the GPU device sits in this process and is not rewound (run under the RTX Remix bridge)'));
+  assert.ok(!MODES['refuse-gpu'].expectRefuse!.test('thread 9840 belongs to the sound module dsound.dll'));
+  assert.deepEqual([rendererOk('bridge', true), rendererOk('bridge', false), rendererOk('inproc', false), rendererOk('inproc', true), rendererOk(undefined, true)], [true, false, true, false, true]);
   const vswhere = join(process.env['ProgramFiles(x86)'] ?? '', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
   if (process.platform !== 'win32' || !existsSync(vswhere)) { console.log('rewind-smoke self-check: flags and parser ok; toy selftest skipped (no MSVC build tools)'); return; }
   let out = '';
@@ -93,7 +111,7 @@ async function selfCheck() {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { mode: { type: 'string' }, 'run-s': { type: 'string', default: '20' }, n: { type: 'string', default: '2' }, port: { type: 'string', default: '47891' }, tag: { type: 'string' }, 'self-check': { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { mode: { type: 'string' }, 'run-s': { type: 'string', default: '20' }, n: { type: 'string', default: '2' }, port: { type: 'string', default: '47891' }, tag: { type: 'string' }, renderer: { type: 'string' }, 'self-check': { type: 'boolean' } } });
   if (values['self-check']) return selfCheck();
   const mode = MODES[values.mode ?? ''];
   if (!mode) throw new Error(`--mode must be one of ${Object.keys(MODES).join(', ')}`);
@@ -111,11 +129,25 @@ async function main() {
     console.log(`rewind-smoke: ${r.op} code=${r.code} ms=${JSON.stringify(r.ms ?? {})} stats=${JSON.stringify(r.stats ?? {})}`);
     for (const w of r.why) console.log(`rewind-smoke:   ${r.code === 3 ? 'ENDED' : 'refuse'}: ${w}`);
   };
-  const pid = pidOf('TS3W.exe'), s = serve(pid, mode.flags);
+  const pid = pidOf('TS3W.exe');
+  let bridgeRuns = true;
+  try { pidOf('NvRemixBridge.exe'); } catch { bridgeRuns = false; }
+  console.log(`rewind-smoke: renderer: ${bridgeRuns ? 'RTX Remix bridge (NvRemixBridge.exe runs)' : 'in process (no NvRemixBridge.exe)'}`);
+  if (!rendererOk(values.renderer, bridgeRuns)) { console.log(`rewind-smoke: ${values.mode}: FAIL (this job expects renderer ${values.renderer}: wrong Bin state)`); process.exit(1); }
+  const s = serve(pid, mode.flags);
   let ended = false;
   await speed('pause');
   const snap = await s.cmd('snapshot', 300);
   log(snap);
+  if (mode.expectRefuse) {  // the snapshot must be refused for the named reason, and the game must play on
+    const hit = snap.code === 2 && snap.why.some(w => mode.expectRefuse!.test(w));
+    await s.quit();
+    await speed('normal');
+    await sleep(20000);
+    const st = await ag('game_state'), alive = !!st.ok && !!st.result?.in_world;
+    console.log(`rewind-smoke: ${values.mode}: ${hit && alive ? 'PASS' : 'FAIL'} (snapshot ${hit ? 'refused as expected' : `code ${snap.code}, expected refusal missing`}, game ${alive ? 'answers' : 'does not answer'}); rows in ${file}`);
+    process.exit(hit && alive ? 0 : 1);
+  }
   for (let i = 0; i < Number(values.n) && !ended; i++) {
     await speed('normal');
     await sleep(Number(values['run-s']) * 1000);

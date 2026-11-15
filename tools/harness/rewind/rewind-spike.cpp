@@ -9,6 +9,9 @@
 // Options: --allow-game  --plan-only (no memory copy, rewinds only list what they would do and why they would refuse)
 //   --no-coop (do not require the cooperation block; the caller has paused the target)  --quiesce-ms N  --no-time-fix
 //   --reap-workers  --recreate-views  --no-view-probe  --allow-shared-views  --allow-audio  --allow-gui  --allow-module <name>
+//   --allow-gpu (a Vulkan loader or driver module in the target is otherwise refused: the GPU device is then in this process)
+// Under the RTX Remix bridge (docs/270 §12) the bridge client publishes the cooperation block: the tool sends it the ops
+// snapshot / plan / rewind for the bridge server and lets the bridge's own shared views pass the shared-view guard.
 // Each operation prints one line: result {"op":..,"code":0|2|3,"why":[..],"ms":{..},"stats":{..}}.
 #define NOMINMAX
 #include <windows.h>
@@ -73,6 +76,8 @@ struct Opt {
   DWORD quiesceMs = 5000;
   int retries = 40;
   std::vector<std::string> forbid = {"frida-agent"};                                           // modules that must not be loaded
+  std::vector<std::string> gpu = {"vulkan-1", "nvoglv", "amdvlk", "igvk"};                    // Vulkan loader and drivers: the GPU device is in the target
+  bool allowGpu = false;
   std::vector<std::string> audio = {"dsound", "audioses", "xaudio", "openal", "wdmaud", "mmdevapi"};  // thread start modules
 };
 struct Result {
@@ -170,6 +175,7 @@ struct Snap {
 };
 struct Sess {
   HANDLE p = nullptr; DWORD pid = 0; Opt o; Snap s; ULONG64 coop = 0; std::string name;
+  bool bridge = false;                           // the cooperation block comes from a renderer bridge client (docs/270 §12)
   std::map<DWORD, std::string> stubs;            // 32-bit syscall stub address -> export name
   std::map<ULONG, std::wstring> kinds;           // object type index -> name
   std::vector<Th> frozen;
@@ -544,6 +550,8 @@ static void matchViews(Sess& S, Snap& s, Result& r) {
     ULONG ours = 0;
     for (auto& o : s.handles) ours += o.pin && o.kind == L"Section" && CompareObjectHandles_ && CompareObjectHandles_(o.pin, h.pin) ? (o.strong ? 3 : 2) : 0;
     bool coop = name.find(L"rewind-coop-") != std::wstring::npos;
+    // the bridge names its channels <name>Channel_<guid> (util_ipcchannel.h, util_sharedmemory.cpp); its server follows our ops
+    if (S.bridge && name.find(L"Channel_") != std::wstring::npos) { r.add("viewsBridge", 1); coop = true; }
     if (!coop && (!name.empty() || obi.handles > ours)) {
       r.add("viewsShared", 1);
       if (!S.o.allowShared) r.refuse(fmt("writable view %p (+%zx) looks shared with another process (section %ls, %lu handles, %lu ours)", (void*)v.base, (size_t)v.size, name.empty() ? L"unnamed" : name.c_str(), obi.handles, ours));
@@ -579,12 +587,26 @@ static bool park(Sess& S, Result& r) {
   if (rd<int32_t>(S.p, COOP(audioOn)) && !S.o.allowAudio) { r.refuse("the target reports an open sound device"); return false; }
   wr<int32_t>(S.p, COOP(request), 1);
   for (LONGLONG end = qpc() + S.o.quiesceMs * qpf() / 1000; qpc() < end; Sleep(1))
-    if (rd<int32_t>(S.p, COOP(parked)) == 1) return true;
+    if (rd<int32_t>(S.p, COOP(parked)) == 1) { S.bridge = rd<int32_t>(S.p, COOP(bridge)) == 1; return true; }
   wr<int32_t>(S.p, COOP(request), 0);
   r.refuse(fmt("the target did not park within %lu ms", S.o.quiesceMs));
   return false;
 }
 static void unpark(Sess& S) { if (S.o.coop && S.coop) wr<int32_t>(S.p, COOP(request), 0); }
+// Sends one op (1 snapshot, 2 rewind, 3 plan) to the bridge server through the parked bridge client and waits for the
+// acknowledgement. False = refused or no answer (reason in r); the caller decides whether that is harmless.
+static bool bridgeOp(Sess& S, Result& r, uint32_t op) {
+  wr<uint32_t>(S.p, COOP(op), op);
+  LONGLONG end = qpc() + 20 * qpf();
+  while (rd<uint32_t>(S.p, COOP(op)) != 0 && qpc() < end) Sleep(1);
+  if (rd<uint32_t>(S.p, COOP(op)) != 0) { wr<uint32_t>(S.p, COOP(op), 0); r.refuse(fmt("the bridge client did not answer op %u within 20 s", op)); return false; }
+  static const char* names[8] = {"bridgeKept", "bridgeRevive", "bridgeDrop", "bridgeBuffers", "bridgeSurfaces", "bridgeSavedKB", "bridgeNotRestored", "bridgeRefused"};
+  if (op != 2) for (int i = 0; i < 8; ++i) r.add(names[i], rd<uint32_t>(S.p, COOP(bridgeStats) + 4 * i));
+  int32_t res = rd<int32_t>(S.p, COOP(bridgeResult));
+  if (res != 0) { r.refuse(fmt("the bridge server refused op %u (result %08lx; its reason is in the bridge server log, [Rewind] lines)", op, (unsigned long)res)); return false; }
+  if (op == 2) r.add("bridgeRewound", 1);
+  return true;
+}
 
 // ---------------------------------------------------------------- snapshot
 // Freezes at a moment where every thread is in a state a rewind can put back: running 32-bit code, or inside a system
@@ -621,6 +643,7 @@ static Result snapshot(Sess& S) {
   freeSnap(S.s);
   Snap& s = S.s;
   if (!park(S, r)) return r;
+  if (S.bridge && !bridgeOp(S, r, 1)) { unpark(S); return r; }
   lap("park");
   if (!freezeClean(S, r, s.threads)) { unpark(S); return r; }
   LONGLONG tFreeze = qpc();
@@ -629,6 +652,8 @@ static Result snapshot(Sess& S) {
   s.views = viewsOf(S.p, s.regs);
   for (auto& v : s.views)
     if (v.type == MEM_IMAGE && hasAny(baseName(v.file), S.o.forbid)) r.refuse("module " + baseName(v.file) + " is loaded (detach the probe first)");
+  for (auto& v : s.views)
+    if (v.type == MEM_IMAGE && !S.o.allowGpu && hasAny(baseName(v.file), S.o.gpu)) r.refuse("module " + baseName(v.file) + " is loaded: the GPU device sits in this process and is not rewound (run under the RTX Remix bridge)");
   for (auto& t : s.threads) {
     const View* v = viewAt(s.views, t.start);
     if (v && hasAny(baseName(v->file), S.o.audio)) { r.add("audioThreads", 1); if (!S.o.allowAudio) r.refuse(fmt("thread %lu belongs to the sound module %s", t.tid, baseName(v->file).c_str())); }
@@ -921,9 +946,12 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   if (!s.have) { r.refuse("no snapshot"); return r; }
   if (!planOnly && !s.copied) { r.refuse("the snapshot was taken with --plan-only: it has no memory copy"); return r; }
   if (!park(S, r)) return r;
+  if (S.bridge && !bridgeOp(S, r, 3)) { unpark(S); return r; }  // the server only reports: nothing changed yet
   lap("park");
   Plan pl;
   std::vector<TS> now;
+  std::vector<Reg> nowRegs;
+  for (int pass = 0;; ++pass) {  // under the bridge the plan runs twice: before and after the server went back
   for (int attempt = 0;; ++attempt) {
     pl = Plan{}; now.clear();
     Result t;
@@ -943,15 +971,28 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
     Sleep(5 + attempt);
   }
   lap("freeze");
-  auto nowRegs = regions(S.p);
+  nowRegs = regions(S.p);
   planRest(S, r, pl, nowRegs);
   lap("plan");
+  if (pass == 1) {
+    if (r.code) { dirty(S, r, "the bridge server went back to the snapshot, then the plan for the game process refused"); return r; }
+    break;
+  }
   r.add("threadsSet", (double)pl.set.size()); r.add("threadsLeft", (double)pl.leave.size()); r.add("threadsSetLate", (double)pl.late.size()); r.add("workersReaped", (double)pl.reap.size());
   r.add("handlesClosed", (double)pl.closeHandles.size()); r.add("handlesReinserted", (double)pl.reinsert.size());
   r.add("viewsUnmapped", (double)pl.unmap.size()); r.add("viewsRemapped", (double)pl.remap.size()); r.add("viewsRecreated", (double)pl.recreate.size());
   r.add("allocsFreed", (double)pl.freeAllocs.size()); r.add("allocsReserved", (double)pl.reserve.size());
   for (auto& [o, th] : pl.set) r.add("threadsRestarted", o->kernel);
   if (r.code || planOnly) { thaw(S); unpark(S); return r; }
+  if (!S.bridge) break;
+  // The bridge client must run to send the rewind op: resume (its thread stays parked), let the server go back, plan again.
+  thaw(S);
+  if (!bridgeOp(S, r, 2)) {
+    if (rd<int32_t>(S.p, COOP(bridgeResult)) == (int32_t)0x80004005 || rd<int32_t>(S.p, COOP(bridgeResult)) == (int32_t)0x80004001) { unpark(S); return r; }  // refused before any change
+    if (!freeze(S)) thaw(S);
+    dirty(S, r, "no clear answer to the rewind op: the bridge server state is unknown"); return r;
+  }
+  }
 
   // ---- from here the target is changed: any failure ends it
   guard->phase = 2;
@@ -1063,6 +1104,7 @@ static Opt options(int argc, char** argv, int from) {
     else if (a == "--allow-shared-views") o.allowShared = true;
     else if (a == "--allow-audio") o.allowAudio = true;
     else if (a == "--allow-gui") o.allowGui = true;
+    else if (a == "--allow-gpu") o.allowGpu = true;
     else if (a == "--no-view-probe") o.viewProbe = false;
     else if (a == "--quiesce-ms" && i + 1 < argc) o.quiesceMs = strtoul(argv[++i], nullptr, 10);
     else if (a == "--allow-module" && i + 1 < argc) { std::string m = lower(argv[++i]); o.forbid.erase(std::remove(o.forbid.begin(), o.forbid.end(), m), o.forbid.end()); }

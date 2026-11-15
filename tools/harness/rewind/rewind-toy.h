@@ -14,6 +14,12 @@ struct RewindCoop {
   volatile uint32_t tick;        // target: sim ticks so far
   volatile uint32_t parkAtTick;  // host -> target: park when tick reaches this (0 = off), for equal-length runs
   volatile int64_t skewQpc;      // host -> target: QueryPerformanceCounter ticks the target subtracts from its clock
+  // Renderer bridge (docs/270 §12). A bridge client that publishes this block sets bridge = 1; the host then writes an op and
+  // the target sends it to the bridge server, stores the answer and clears op as the acknowledgement.
+  volatile uint32_t op;          // host -> target: 1 snapshot, 2 rewind, 3 plan (report only)
+  volatile int32_t bridge;       // target -> host: 1 = a bridge client answers here
+  volatile int32_t bridgeResult; // target -> host: the server's HRESULT for op, negative = refused or no answer
+  volatile uint32_t bridgeStats[8];  // kept, revive, drop, buffers, surfaces, saved KB, writes not restored, refused
 };
 static const uint32_t REWIND_COOP_MAGIC = 0x444E5752;  // 'RWND'
 
@@ -21,6 +27,7 @@ enum ToyCmd : uint32_t {
   C_AUDIT = 1, C_MAPNEW, C_UNMAP_A, C_UNMAP_A_CLOSE, C_REMAP_A_OTHER, C_UNMAP_B, C_SCRIBBLE, C_FILE_OPEN, C_FILE_SEEK,
   C_FILE_CLOSE, C_THREAD_NEW, C_THREAD_EXIT, C_SIGNAL, C_SPIN_ON, C_BLOCK2, C_UNBLOCK2, C_STACK, C_PROTECT, C_PATCH, C_TP,
   C_TP_BURST, C_ETW_CLOSE, C_CB_ON, C_CB_OFF, C_SYNC_DRAIN, C_SYNC_UP, C_MUTEX, C_GUI, C_SLEEPER_SPIN,
+  C_BRIDGE_ON, C_BRIDGE_REFUSE,
 };
 enum ToyBad : uint32_t {  // bits of ToyState.bad
   B_INV = 1, B_BLK = 2, B_ALLOC = 4, B_VIEW_A = 8, B_VIEW_B = 0x10, B_FILE = 0x20, B_RO = 0x40, B_CODE = 0x80, B_TP = 0x100,
