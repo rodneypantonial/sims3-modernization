@@ -10,6 +10,7 @@
 //   --no-coop (do not require the cooperation block; the caller has paused the target)  --quiesce-ms N  --no-time-fix
 //   --reap-workers  --recreate-views  --no-view-probe  --allow-shared-views  --allow-audio  --allow-gui  --allow-module <name>
 //   --allow-gpu (a Vulkan loader or driver module in the target is otherwise refused: the GPU device is then in this process)
+//   --catch-ms N (time a rewind may spend catching busy threads in their snapshot wait, default 2000; 0 = off; docs/270 §18)
 // Under the RTX Remix bridge (docs/270 §12) the bridge client publishes the cooperation block: the tool sends it the ops
 // snapshot / plan / rewind for the bridge server and lets the bridge's own shared views pass the shared-view guard.
 // Each operation prints one line: result {"op":..,"code":0|2|3,"why":[..],"ms":{..},"stats":{..}}.
@@ -76,6 +77,7 @@ struct Opt {
   bool allowAudio = false, allowGui = false, planOnly = false, viewProbe = true;
   DWORD quiesceMs = 5000;
   int retries = 40;
+  DWORD catchMs = 2000;  // per rewind: polling single threads until each is back in its snapshot wait (docs/270 §18)
   std::vector<std::string> forbid = {"frida-agent"};                                           // modules that must not be loaded
   std::vector<std::string> gpu = {"vulkan-1", "nvoglv", "amdvlk", "igvk"};                    // Vulkan loader and drivers: the GPU device is in the target
   bool allowGpu = false;
@@ -187,6 +189,7 @@ struct Sess {
   std::map<DWORD, std::string> stubs;            // 32-bit syscall stub address -> export name
   std::map<ULONG, std::wstring> kinds;           // object type index -> name
   std::vector<Th> frozen;
+  std::map<DWORD, HANDLE> hold;                  // caught threads kept suspended until the next freeze takes them over
 };
 
 static std::vector<Reg> regions(HANDLE p) {
@@ -240,21 +243,31 @@ static std::vector<HANDLE> threadHandles(HANDLE p) {
   while (NtGetNextThread_(p, prev, THREAD_ALL_ACCESS, 0, 0, &next) >= 0) { out.push_back(next); prev = next; }
   return out;
 }
+static void releaseHolds(Sess& S) {
+  for (auto& [tid, h] : S.hold) { ResumeThread(h); CloseHandle(h); }
+  S.hold.clear();
+}
 static bool freeze(Sess& S) {
-  guard->n = 0; guard->phase = 1;
+  guard->n = 0;
+  for (auto& [tid, h] : S.hold) guard->tids[guard->n++] = tid;  // caught threads stay covered by the watchdog
+  guard->phase = 1;
   std::set<DWORD> have;
+  bool ok = false;
   for (int round = 0; round < 50; ++round) {  // again until no thread was missed: one may start while the others stop
     bool added = false;
     for (HANDLE h : threadHandles(S.p)) {
       DWORD tid = GetThreadId(h);
       DWORD prev = have.count(tid) ? (DWORD)-1 : Wow64SuspendThread(h);
       if (prev == (DWORD)-1) { CloseHandle(h); continue; }  // already held, or exiting
+      auto hd = S.hold.find(tid);
+      if (hd != S.hold.end()) { ResumeThread(hd->second); CloseHandle(hd->second); S.hold.erase(hd); --prev; }  // the catch's suspension becomes this one
+      else if (guard->n < 16384) { guard->tids[guard->n] = tid; guard->n = guard->n + 1; }
       have.insert(tid); S.frozen.push_back({tid, h, prev}); added = true;
-      if (guard->n < 16384) { guard->tids[guard->n] = tid; guard->n = guard->n + 1; }
     }
-    if (!added) return !S.frozen.empty();
+    if (!added) { ok = !S.frozen.empty(); break; }
   }
-  return false;
+  releaseHolds(S);  // a caught thread that ended meanwhile
+  return ok;
 }
 static void thaw(Sess& S) {
   for (auto& t : S.frozen) { ResumeThread(t.h); CloseHandle(t.h); }
@@ -897,6 +910,7 @@ struct Plan {
   std::vector<std::pair<ULONG_PTR, ULONG_PTR>> reserve;  // base, end
   std::vector<std::string> retry;                          // thread states that may be different in a moment
   int rearmed = 0;                                         // left in the same wait, entered again after the snapshot
+  std::vector<DWORD> catchable;                            // retried only because they were not in their snapshot wait
   std::vector<std::pair<const TS*, std::vector<DWORD>>> waitOn;  // left in a wait: each handle it waits on must still be the same object
 };
 
@@ -1022,7 +1036,7 @@ static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
     std::string diff; std::vector<DWORD> hs;
     if (o.parked) {  // never restarted: only left where it is
       if (sameParked(o, *n) && sameWait(S, o, *n, diff, hs)) { pl.leave.push_back({&o, th}); pl.waitOn.push_back({&o, hs}); }
-      else pl.retry.push_back(fmt("thread %lu left the %s wait it was parked in at the snapshot (now %s)", o.tid, o.name.c_str(), describe(*n).c_str()));
+      else { pl.retry.push_back(fmt("thread %lu left the %s wait it was parked in at the snapshot (now %s)", o.tid, o.name.c_str(), describe(*n).c_str())); pl.catchable.push_back(o.tid); }
       continue;
     }
     bool deadRegs = false;
@@ -1041,6 +1055,7 @@ static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
       auto at = [&](DWORD a) { const View* v = viewAt(views, a); return v && v->type == MEM_IMAGE ? fmt("%s+%lx", baseName(v->file).c_str(), (unsigned long)(a - v->base)) : fmt("%08lx", a); };
       where = fmt("; start %s, returns to %s (snapshot %s)", at(o.start).c_str(), at(n->sig[6]).c_str(), at(o.sig[6]).c_str());
     }
+    if (o.kernel) pl.catchable.push_back(o.tid);
     pl.retry.push_back(fmt("thread %lu is %s; at the snapshot it was %s%s%s%s", o.tid, describe(*n).c_str(), describe(o).c_str(),
                            diff.empty() ? "" : "; differs:", diff.c_str(), where.c_str()));
   }
@@ -1260,6 +1275,45 @@ static bool verify(Sess& S, Result& r, const Plan& pl, std::string& err) {
   return true;
 }
 
+// Catch (docs/270 §18): a busy thread that is rarely in its snapshot wait is seldom there at the moment all threads stop.
+// Poll it alone (suspend, compare, resume) until it sits in that wait, then keep it suspended while the next freeze takes
+// the rest. Nothing in the target changes: a thread suspended in a wait is what freeze() makes too, and the same sameWait
+// checks decide. On a miss within the budget every held thread is resumed and the plain retries go on.
+static bool catchWaits(Sess& S, const std::vector<DWORD>& tids, DWORD budget, Result& r) {
+  LARGE_INTEGER f, t0, t; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&t0);
+  auto ms = [&] { QueryPerformanceCounter(&t); return (double)(t.QuadPart - t0.QuadPart) * 1000.0 / f.QuadPart; };
+  int polls = 0;
+  bool all = true;
+  for (DWORD tid : tids) {
+    const TS* o = nullptr;
+    for (auto& x : S.s.threads) if (x.tid == tid) o = &x;
+    HANDLE h = o ? OpenThread(THREAD_ALL_ACCESS, FALSE, tid) : nullptr;
+    bool got = false;
+    while (h && !got && ms() < budget) {
+      DWORD prev = Wow64SuspendThread(h);
+      if (prev == (DWORD)-1) break;
+      ++polls;
+      TS n; std::string diff; std::vector<DWORD> hs; bool dead = false;
+      if (classify(S, Th{tid, h, prev}, n) && n.kernel && n.slots[5] == o->slots[5]) {
+        auto it = S.stubs.find(n.stub); if (it != S.stubs.end()) n.name = it->second;
+        got = o->parked ? sameParked(*o, n) && sameWait(S, *o, n, diff, hs) : sameWait(S, *o, n, diff, hs, &dead);
+      }
+      if (got) break;
+      ResumeThread(h);
+      double until = ms() + 0.05;  // ~50 us between polls: short enough for a wait the thread sits in for a fraction of a ms
+      while (ms() < until) YieldProcessor();
+    }
+    if (!got) { if (h) CloseHandle(h); all = false; break; }
+    S.hold[tid] = h;
+    if (guard->n < 16384) { guard->tids[guard->n] = tid; guard->n = guard->n + 1; }
+    guard->phase = 1;  // a host crash resumes the caught threads
+  }
+  r.add("catchPolls", polls); r.add("catchMs", ms());
+  if (all) { r.add("threadsCaught", (double)tids.size()); return true; }
+  releaseHolds(S); guard->n = 0; guard->phase = 0;
+  return false;
+}
+
 static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   Result r; r.op = planOnly ? "plan" : "rewind";
   Snap& s = S.s;
@@ -1272,6 +1326,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   Plan pl;
   std::vector<TS> now;
   std::vector<Reg> nowRegs;
+  double catchSpent = 0;
   for (int pass = 0;; ++pass) {  // under the bridge the plan runs twice: before and after the server went back
   for (int attempt = 0;; ++attempt) {
     pl = Plan{}; now.clear();
@@ -1289,6 +1344,14 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
       break;
     }
     thaw(S);
+    // only busy threads not in their snapshot wait stand in the way: catch them one by one, then freeze the rest around them
+    if (S.o.catchMs && catchSpent < S.o.catchMs && !pl.catchable.empty() && pl.catchable.size() == pl.retry.size()) {
+      Result c;
+      bool caught = catchWaits(S, pl.catchable, (DWORD)(S.o.catchMs - catchSpent), c);
+      catchSpent += c.stat("catchMs");
+      for (auto& [k, v] : c.stats) r.add(k.c_str(), v);
+      if (caught) continue;
+    }
     Sleep(5 + attempt);
   }
   lap("freeze");
@@ -1477,6 +1540,7 @@ static Opt options(int argc, char** argv, int from) {
     else if (a == "--allow-gpu") o.allowGpu = true;
     else if (a == "--no-view-probe") o.viewProbe = false;
     else if (a == "--quiesce-ms" && i + 1 < argc) o.quiesceMs = strtoul(argv[++i], nullptr, 10);
+    else if (a == "--catch-ms" && i + 1 < argc) o.catchMs = strtoul(argv[++i], nullptr, 10);
     else if (a == "--allow-module" && i + 1 < argc) { std::string m = lower(argv[++i]); o.forbid.erase(std::remove(o.forbid.begin(), o.forbid.end(), m), o.forbid.end()); }
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); exit(2); }
   }

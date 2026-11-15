@@ -28,6 +28,7 @@ enum ToyCmd : uint32_t {
   C_FILE_CLOSE, C_THREAD_NEW, C_THREAD_EXIT, C_SIGNAL, C_SPIN_ON, C_BLOCK2, C_UNBLOCK2, C_STACK, C_PROTECT, C_PATCH, C_TP,
   C_TP_BURST, C_ETW_CLOSE, C_CB_ON, C_CB_OFF, C_SYNC_DRAIN, C_SYNC_UP, C_MUTEX, C_GUI, C_SLEEPER_SPIN,
   C_BRIDGE_ON, C_BRIDGE_REFUSE, C_PIPE_CONNECT, C_PIPE_DONE, C_WW_DIRTY, C_GC, C_REARM, C_ADDR_A, C_ADDR_B,
+  C_BUSY_NOGAP, C_BUSY_GAP,
 };
 enum ToyBad : uint32_t {  // bits of ToyState.bad
   B_INV = 1, B_BLK = 2, B_ALLOC = 4, B_VIEW_A = 8, B_VIEW_B = 0x10, B_FILE = 0x20, B_RO = 0x40, B_CODE = 0x80, B_TP = 0x100,
@@ -48,5 +49,7 @@ struct ToyState {
   uint32_t wwBase, hEvtR0, hEvtR1;       // write-watch heap of the toy GC; events of the two re-arming waiters
   volatile uint32_t wwGen, gcRuns, rearms[2];
   volatile uint32_t addrA, addrB, addrRuns;  // condition-variable waiter: woken on A, then waits on B one frame deeper
+  uint32_t hEvtW0, hEvtW1, hEvtW2;           // busy worker: shallow wait, deep wait, never signalled
+  volatile uint32_t busy, busyRuns;          // busy: 0 idle, 1 no gap at the shallow wait, 2 a ~300 us gap there
 };
 #pragma pack(pop)

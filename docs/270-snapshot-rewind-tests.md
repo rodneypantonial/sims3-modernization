@@ -880,6 +880,66 @@ run prints their return sites].
   persists, it needs the hook or an owner-specific rule.
 - New waiting threads are ended under `--reap-workers` (§16.3).
 
+## 18. Busy threads caught in their snapshot wait (2026-11-15, branch `bugfix/rewind-catch-1115`)
+
+### 18.1 Finding (reruns 1 and 2) [verified: job logs]
+
+One `NtWaitForMultipleObjects` thread refused in every run: 41368, 51412/58272, 53900 and 65176. Each time it was the
+same shape: esp, ebp and arg2 (the handle array) differ, for example `esp 11bdfdac->11bdf270`. At the snapshot the thread
+waited about 0x254 bytes below its stack top, so in a shallow main-loop wait. In the retries it was 0xB90 or 0x1600
+bytes deeper, so in nested waits. Over 41 tries (1.5 to 14 s) it was never back at the shallow wait. The owner is not
+known yet. Rerun 3 runs the §17 build, which prints the start and return modules.
+
+### 18.2 Candidates and the rule for each
+
+Re-entering a counted-object wait (events, semaphores, multiple objects) from outside could consume a signal, so §17 (b)
+never applies here. The safe tools are the catch (§18.3), the `[Rewind]` hook (§9.1), or an owner-specific rule.
+
+| Candidate | How it would wait | Rule |
+|---|---|---|
+| Message or COM STA loop (`MsgWaitForMultipleObjects`, `CoWaitForMultipleHandles` in an STA) | `NtUserMsgWaitForMultipleObjectsEx` in win32u, not this call [inferred: Windows docs] | not this thread; a GUI wait stays under the GUI guard |
+| COM MTA `CoWaitForMultipleHandles`, CRT or game worker | `WaitForMultipleObjectsEx`, returns to `kernelbase.dll+160f3f` | catch |
+| Apex or DXVK worker (`ApexRadiance.asi`, `d3d9.dll`) | own event loop | catch; a stable park point is Apex's to add (hook, docs/270 §12) |
+| Bridge client | already parks through the cooperation block (§12) | not this thread |
+| Audio mixer (dsound, XAudio2, FMOD, `msdmo.dll`) | timer or event loop with `WaitForMultipleObjects` | the sound-module guard sees it by start module (the game jobs pass `--allow-audio`); catch |
+| Steam API (`steam_api.dll`, `steamclient.dll`, overlay) | IPC worker with `WaitForMultipleObjects`; talks to steam.exe through shared memory | catch only while the shared-view guard passes; else refused |
+
+### 18.3 Design (built): catch and hold
+
+- A plan attempt can fail only because snapshot threads that were in a wait are elsewhere now (`catchable`, the same
+  list the retry refusals come from). When that happens, the tool polls each such thread alone: it suspends the thread,
+  classifies it, and runs the same `sameWait` (and `sameParked`) checks as the plan, then resumes it. Polls are about
+  50 us apart. Once a thread is in its snapshot wait, it stays suspended (held), and the next `freeze()` suspends the
+  rest around it. The hold's suspension then becomes the freeze's own: the count is net 1, and `prev` is unchanged for
+  the suspend-count restore.
+- Nothing in the target changes. A thread suspended in a wait is what `freeze()` makes too, and the plan still decides
+  with the same checks. Held threads are in the watchdog's list (phase 1), so a host crash resumes them. On a miss within
+  the budget, every held thread is resumed and the plain retries go on.
+- Budget `--catch-ms` (default 2000 per rewind, 0 = off). Stats: `catchPolls`, `catchMs`, `threadsCaught`.
+- Exit-3 risk: none new. Everything happens before the change. The hold only delays the thread, like the freeze. A
+  thread that never comes back gives the same exit 2, about 2 s later.
+- Limit: this does not help a thread that left the snapshot's wait for good, or that comes back too rarely for 2 s.
+  Those still need the hook or an owner rule.
+
+### 18.4 Toy proof (case `catch`) [verified]
+
+A busy worker waits in a shallow `WaitForMultipleObjects`. While busy, each pulse sends it into a frame 0x1600 bytes
+deeper, and the next pulse lets it back to the shallow wait. It returns to `kernelbase.dll+160f3f` like the game thread.
+- **No gap** (never back at the shallow wait): refused with `differs: esp ... ebp ... arg2`. 5802 polls in a 500 ms
+  budget, nothing held, and the toy runs on consistently.
+- **About 300 us at the shallow wait per ~20 ms pulse**: caught in 162 polls (14 ms), and the rewind is exact
+  (`threadsCaught` 1, hash equal, audit clean). The worker's stack counter and the state block went back together, and
+  it runs on after the rewind.
+- All other cases still pass.
+
+### 18.5 Prediction
+
+- Rerun 3 (§17 build) still refuses this thread, now with `start <module+offset>, returns to <module+offset>`.
+- With this build, if the thread returns to `kernelbase.dll+160f3f` and comes back to the shallow wait at least a few
+  times per second, the catch takes it (expect `threadsCaught` 1 and a `catchMs` of a few ms to a few hundred). If it
+  is a Steam thread, the shared-view guard still applies (§18.2). If it never comes back within 2 s, it is refused as
+  before, and `catchPolls` shows that the catch tried.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
