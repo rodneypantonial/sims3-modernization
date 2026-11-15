@@ -1582,6 +1582,10 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
   const rids = new Set((JSON.parse(readFileSync(H('repros.json'), 'utf8')) as { id: string }[]).map(r => r.id));
   assert.ok(vq.every(j => j.minCounters === 22 && j.ini?.['Verify.Enabled'] === 1 && j.run.profile?.mainstack === 'main' && rids.has(j.run.profile!.repro!) && (j.timeoutMin ?? 60) <= 25));
   assert.deepEqual(vq.map(j => j.save), ['Baseline-BP', 'Baseline-IP']);
+  // fixed waits count up to the first until/waitUntil step (it stops at the window end)
+  assert.equal(fixedStepMin([{ waitS: 60 }, { waitS: 120 }]), 3);
+  assert.equal(fixedStepMin([{ waitS: 60 }, { waitS: 600, until: {} }, { waitS: 600 }]), 1);
+  assert.equal(fixedStepMin(), 0);
   // the rare-scenario queues (docs/117) parse and point at existing repros
   // the loop example (docs/168 §6): its repro's loop passes checkLoop; the profile-world stop line reaches the row
   const lq = parseQueue(JSON.parse(readFileSync(H('queues/overwatch-loop2.json'), 'utf8')))[0];
@@ -2083,7 +2087,16 @@ if (values.only) {
   if (miss.length) { console.error(`--only: no job ${miss.join(', ')}`); process.exit(2); }
   jobs = jobs.filter(j => ids.includes(j.id));
 }
-const REPROS = JSON.parse(readFileSync(H('repros.json'), 'utf8')) as { id: string; save: string; loop?: Loop }[];
+// minutes a repro's steps always take: fixed waitS run to the end even after the window end, only until/waitUntil steps stop
+// there (repro-loop.ts runSteps), so the job needs this plus load time (golive-checks-1115 2026-11-15: 31 min of crowd_go
+// waits in a 10-min profile hit timeoutMin 30, the timeout kill was reported as a crash)
+function fixedStepMin(steps: { waitS?: number; until?: unknown; waitUntil?: unknown }[] = []): number {
+  let s = 0;
+  for (const t of steps) { if (t.until || t.waitUntil) break; s += t.waitS ?? 0; }
+  return s / 60;
+}
+const REPRO_LOAD_MIN = 3; // load + world ready before the window, measured ~2 min (bp-gf-g7-crowd: 31 min of waits, job 32.8 min)
+const REPROS = JSON.parse(readFileSync(H('repros.json'), 'utf8')) as { id: string; save: string; loop?: Loop; steps?: { waitS?: number; until?: unknown; waitUntil?: unknown }[] }[];
 const loopOfId = (id?: string) => REPROS.find(r => r.id === id)?.loop;
 const loopOf = (j: Job) => { const l = loopOfId(j.run.profile?.repro); return l && withRule(l, j.run.profile?.loopRule); };
 const asiPath = (j: Job) => (j.asi === 'tested' ? TESTED_ASI : resolve(ROOT, j.asi));
@@ -2144,6 +2157,10 @@ const canTakeOver = (key: string, next?: Job) => !!next && !!reuseOf(next) && !r
 for (const j of jobs) {
   if (j.run.repro && !REPROS.some(r => r.id === j.run.repro)) { console.error(`${j.id}: no repro ${j.run.repro} in tools/harness/repros.json`); process.exit(2); }
   if (j.run.profile?.repro && !REPROS.some(r => r.id === j.run.profile!.repro)) { console.error(`${j.id}: no repro ${j.run.profile.repro} in tools/harness/repros.json`); process.exit(2); }
+  if (j.run.profile?.repro) {
+    const need = fixedStepMin(REPROS.find(r => r.id === j.run.profile!.repro)!.steps) + REPRO_LOAD_MIN;
+    if (need > (j.timeoutMin ?? 60)) { console.error(`${j.id}: timeoutMin ${j.timeoutMin ?? 60} < ${need.toFixed(1)} min: repro ${j.run.profile.repro} fixed waits run past the window end (repro-loop.ts runSteps) plus ${REPRO_LOAD_MIN} min load`); process.exit(2); }
+  }
   try { if (loopOf(j)) { checkLoop(loopOf(j)); if (j.run.profile!.ab || j.run.profile!.untilCompares) throw new Error('a loop repro takes no profile.ab / untilCompares'); } } catch (e: any) { console.error(`${j.id}: repro ${j.run.profile!.repro}: ${e.message}`); process.exit(2); }
   for (const it of itemsOf(j) ?? []) {
     if (!REPROS.some(r => r.id === it.id)) { console.error(`${j.id}: profile.repros: no repro ${it.id} in tools/harness/repros.json`); process.exit(2); }
