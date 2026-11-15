@@ -10,6 +10,7 @@ Apex's installed files; the built pair goes into a copy under `game-copy/` (git-
 | File | What |
 |---|---|
 | `0015-bridge-rewind-mode.patch` | The patch, as it sits on the local branch `feature/bridge-rewind` of the Apex clone |
+| `0016-bridge-render-target-0-is-no-device-reference.patch` | Fix for Apex's patch 0010 (a new device lost its swap chain at the first `AddRef` + `Release`, docs/270 §29); on the same branch, independent of rewind mode |
 | `build.cmd` | Clones Apex at the release tag, adds the patch, makes a venv with meson and ninja, runs Apex's `build.cmd` |
 | `PR-BODY.md` | Pull request body for Apex's repo, in their template |
 | `PR-DRAFT.md` | Title, the `gh pr create --draft` command, and what to fill in before it leaves draft |

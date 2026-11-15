@@ -27,6 +27,11 @@ hook is one test of a flag that is never set: no allocation, lock, system call o
   reads no command until the client's process is back at the snapshot, which it reads from a word in shared memory
   that the host's restore clears.
 
+**Also in this branch: patch 0016.** A game start crashed in `GetBackBuffer` while the device was made. Patch 0010
+left render target 0 in the device's count of implicit references, so a new device had one reference less than its
+creator held, and a hook's `AddRef` and `Release` destroyed the implicit swapchain. Patch 0016 fixes the count. It
+does not depend on rewind mode and can be taken alone.
+
 **Limits.** A rewind is exact or refused before anything changes (`E_FAIL`, reason in `bridge64.log`). The server gives
 the snapshot up for multisampled render targets and depth surfaces, a write into a volume texture, a device reset and a
 few rare setters. Cursor commands are counted, not undone. A rewind that fails part-way answers `E_ABORT`, and the host
@@ -35,19 +40,21 @@ ends the game. The rewind of the game process itself is the host tool's work and
 
 ## Validation
 
-- Tested commit: 3eea11c
+- Tested commit: 956d61c
 - Build (public / developer): not affected, the change is in the bridge only. `native\remix-bridge\build.cmd` from a
   fresh fetch: all 15 patches apply, x86 and x64 build.
 - Offline checks: `native\remix-bridge\test-rewind.cmd` passes. `test_rewind_server` runs the server side on a D3D9
   device, 63 checks on the system's d3d9.dll and on DXVK: tables, deferred destroys, contents of buffers, textures,
   render targets, back buffer and depth surface, device state, queries, the memory limit, every refusal, `E_ABORT`.
   `test_rewind_device` runs a 32-bit app through the built pair with the mode on (park, snapshot, plan, drop, a second
-  thread kept from sending) and off (nothing published). `tools/public_text_check.py` passes.
+  thread kept from sending) and off (nothing published), and checks that a new device survives an `AddRef` and a
+  `Release` (patch 0016). `tools/public_text_check.py` passes.
 - In game (backend, scene) and what remains unverified: earlier commits of this branch ran under the bridge with
   DXVK 3.1.1 in a loaded world at 1024x768. The snapshot kept 25,497 objects, 339 surfaces and 448 MB; a rewind was
   applied and the game process came back equal to its snapshot. Two faults showed and are fixed here: the copy of a
   depth surface made with Discard failed, and after the rewind the server read no command for 60 s, because the host
-  resets kernel events with the memory. Not run yet with this commit. The runs are queued on the
+  resets kernel events with the memory. One start of two then crashed at device creation, which patch 0016 fixes.
+  Not run yet with this commit. The runs are queued on the
   sims-3-modernization harness's patched-bridge arm (`rewind-bridge-1115`, bridge with DXVK, a loaded world): the mode
   on and idle, a plan, and one rewind. Their results are added here before this leaves draft. The rewind request itself
   has no offline test, since it needs a host that puts the game process back. In their first runs on the test machine

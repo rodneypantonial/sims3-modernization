@@ -558,7 +558,7 @@ with the game running on, a GPU module gives the GPU refusal. 93 checks, PASS.
 ### 12.6 Build, install copy and test arm
 
 - Source and branch: a clone of Apex's repo at release 4.0.1 (their latest `main`, d563695) in
-  `game-copy/rewind-bridge-1115/apex-repo` (git-ignored), local branch `feature/bridge-rewind`, six commits:
+  `game-copy/rewind-bridge-1115/apex-repo` (git-ignored), local branch `feature/bridge-rewind`, seven commits:
   1. `tools: add rewind mode to the RTX Remix bridge` (675be38): the first version.
   2. `tools: make bridge rewinds exact or refused, with offline tests`: 12.4 as described above, the two tests,
      `native/remix-bridge/test-rewind.cmd`, and the feature, validation and history pages (78aa5da).
@@ -567,7 +567,9 @@ with the game running on, a GPU module gives the GPU refusal. 93 checks, PASS.
   4. `tools: leave Discard depth surfaces out of bridge rewind snapshots` (a358170): 12.4 step 2a. Pair f3716806 /
      04dc12c1, the one of reruns up to 8.
   5. `docs: name the shared views a bridge rewind host puts back` (bbfe752), docs only.
-  6. `tools: read a rewound client's return from shared memory` (3eea11c, the tip): §28. Pair de394c51 / 706346bf.
+  6. `tools: read a rewound client's return from shared memory` (3eea11c): §28. Pair de394c51 / 706346bf.
+  7. `tools: stop counting render target 0 as a device reference` (956d61c, the tip): §29, patch 0016. Pair
+     9b834944 / 7b2d7a77.
   Their text check (`tools/public_text_check.py`) passes for the files and the commit message. Not pushed. Our repo
   holds the same patch file and the steps: `tools/harness/rewind/bridge-patch/`.
 - Two builds exist on disk [verified 2026-11-15]:
@@ -1294,6 +1296,39 @@ in game.
 - With the new pair (§28) only `RewindDone_<guid>` is left; the tool keeps it.
 - Rerun 10 (chain-rewind-rerun10-1115.sh) runs the new pair and this tool. Read bridge64.log for "client is back ... after
   N ms" after each Op 2.
+
+## 29. Rerun 10 crash at device creation: Apex's patch 0010 miscounts the device's references (2026-11-16)
+
+Not from the rewind code. Fixed as a separate patch 0016 on the Apex branch (commit 7, 956d61c); pair d3d9.dll 9b834944,
+NvRemixBridge.exe 7b2d7a77 in `game-copy/rewind-bridge-1115/pr/apex-repo/native/remix-bridge/out`. Not run in game.
+
+- Crash [verified: xcpt file of 03.03.00, bridge64.log of `rewind-rerun-1115-11160302/step1-apex-rewind`]: access violation
+  reading 0 at `d3d9.dll` + 0x2D4B4 (base 0x6FA20000), called from ApexRadiance.asi, Sims3SettingsSetter.asi, TS3W
+  `0x6112E2` (inside `Device_Create`, the return of the `CreateDevice` call). No Present had run: bridge32.log has no
+  "[Rewind] Rewind mode is on" line, so the park code was never entered.
+- RVA to source [verified: the same objects linked again with `/MAP`, the client DLL in Bin has the pair's hash]:
+  0x2D4B4 = `Direct3DDevice9Ex_LSS<false>::GetBackBuffer` + 0x14 = `m_pSwapchain->GetBackBuffer(...)` with a null
+  `m_pSwapchain` (`client/d3d9_device.cpp:554-557`).
+- Why null [verified]: the server's command history ends `CreateDevice, LinkSwapchain, GetBackBuffer, LinkAutoDepthStencil,
+  GetDeviceCaps, IDirect3DSurface9_Destroy, IDirect3DSwapChain9_Destroy, Bridge_UnlinkResource`: the client destroyed its
+  implicit depth surface and swapchain right after the device's constructor. That is `destroyImplicitObjects`, reached
+  from the device's `Release` when the count equals `m_implicitRefCnt` (`client/d3d9_device.cpp:153-164`).
+- Cause [verified in the source, reproduced offline]: Apex's patch 0010 made render target 0 the swapchain's back buffer
+  0, which references the swapchain, but kept `m_implicitRefCnt++` for it. A new device then counts 3 references (its
+  creator's, the swapchain's, the depth surface's) against 3 "implicit" ones. Offline on the pair of commit 6: `AddRef`
+  returns 1, the `Release` after it returns 0 and destroys the swapchain, and `GetBackBuffer` then crashes at the same
+  place (d3d9 + 0x2D4xx). Any code that takes and returns a reference on the new device before it holds a second one
+  triggers it; in the game that is one of the two mods' `CreateDevice` hooks. Why only some starts do so is [not
+  established]: step 2 of the same rerun started on the same pair.
+- This also explains the access violations of the bridge test apps' early runs (12.4): same command history
+  (`IDirect3DSwapChain9_Destroy` right after `GetDeviceCaps`). What took the reference there is [not established].
+- Fix: patch 0016 removes the render target from the count (two lines in `client/d3d9_device.cpp`). Side effect: the
+  game's last `Release` now really destroys the device (before, the count never reached the implicit one from above
+  and the device leaked at exit) [inferred from the count; the test app's exit runs that path and passes].
+- Test: `test_rewind_device` takes and returns a reference on the new device and asks for the back buffer. FAIL on the
+  pair without 0016, PASS with it, mode on and off.
+- For Apex: this is their bug in a shipped patch (4.0.1 has 0010), independent of rewind mode. It rides on our branch
+  because the test arm needs it; it can go to them as its own PR (drop the test hunk, which needs 0015).
 
 ## Spike on the toy process, first version (2026-11-15, history)
 
