@@ -477,6 +477,24 @@ dispatch, the loop tail, the buffer and surface uploads, `UpdateSurface`, `Updat
    refuses, the server has already gone back: the tool ends the game (code 3).
 5. **Resume.** The tool clears `request`; the client thread lets go of both mutexes and runs on.
 
+Bridge views the tool has to cover (2026-11-15, after the first in-game snapshot that went through: bridgeKept 25493,
+surfaces 339, about 448 MB; the tool then refused the view `QueryResults_<guid>`, +0x2C000):
+- The four channel mappings `...Channel_<guid>` (12.1), as before.
+- `QueryResults_<guid>` (`util/util_queryresults.cpp`, made at start by `util/util_devicecommand.h:51`): 4096 slots of
+  44 bytes = 0x2C000, through which `GetData` of a query is answered without a wait. Not stateless [verified in the
+  source]: the client sends one request per query with a sequence number and then only compares the slot's
+  `answeredSeq` with it, without asking again (`client/d3d9_query_result.h:69-73`). A client put back to a snapshot
+  where that answer was in the slot would wait forever once a later answer has taken the slot. So the bytes have to
+  come back, and the tool's copy of the client's view does that (it copies every writable mapped view,
+  `rewind-spike.cpp` `copies()`): it is the same section the server writes.
+- Safe to save and restore at our two moments [verified in the source]: the server writes a slot only while it runs a
+  `GetData` command on its device thread (`server/main.cpp:2963-2976`); at a park every command sent before has been
+  run, so every request is answered and nothing writes; between op 2 and "resume" the server reads no command. The
+  server keeps no state of its own about the block; the client's (slot per query, free list, sequence counter) is
+  process memory and comes back with the process.
+- So no bridge change is needed, only the tool's name test (`rewind-spike.cpp`, the shared-view guard): accept
+  `\QueryResults_` next to `Channel_` when a bridge client answered. Not built here: the tool is another lane's.
+
 Answers: `S_OK`; `E_FAIL` = refused, nothing changed (the tool's "refused before any change" for op 2, unchanged);
 `E_NOTIMPL` = mode off on the server; `E_ABORT` = a rewind failed part-way (a write-back or a state call failed): the
 server drops the snapshot, logs an error and answers `E_ABORT` to every later op, and the tool ends the game (its
