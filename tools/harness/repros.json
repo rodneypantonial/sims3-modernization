@@ -69955,7 +69955,7 @@
     "bug": "World Adventures tombs, mummies and tomb routing never ran under our routing or Mono changes (docs/267 §1: France, China and Egypt last ran 2026-10-28, travel cases only)",
     "fix": "measurement only: correctness and profile coverage of never-seen pack content (docs/267 §5)",
     "save": "Baseline-BP",
-    "note": "UNVERIFIED (static only, 2026-11-15): never run. Run by profile.travel france | china | egypt (one repro for the three WA worlds: same tomb classes). Tomb lots are world-placed; the @type: targets find the nearest one. Repro rules (docs/TESTING.md:33): Sims teleported (setup_sims) and actions forced (do_interaction def:<class>), no waiting for natural events. NPCs (pick_sims townies, spawn_sims) carry the pack content; the household only does normal player actions (one use of an object, a walk). Every forced interaction step is optional: a world or install without the object logs the step failed and the run goes on; the routing legs are not (2026-11-15: an optional crowd_go failed in all three worlds and the jobs still PASSed): spawn_sims, the crowd into the tomb, picked:3/4 set up in the tomb and their walks out fail the job; read <tag>-repro.jsonl for which steps forced their content. Targets: @type:<class> = the in-world object of that class (or a subclass) nearest the active Sim, @far = the community lot farthest from the active Sim (agent, docs/267 §5).",
+    "note": "UNVERIFIED (static only, 2026-11-15): never run. Run by profile.travel france | china | egypt (one repro for the three WA worlds: same tomb classes). Tomb lots are world-placed; the @type: targets find the nearest one. Repro rules (docs/TESTING.md:33): Sims teleported (setup_sims) and actions forced (do_interaction def:<class>), no waiting for natural events. NPCs (pick_sims townies, spawn_sims) carry the pack content; the household only does normal player actions (one use of an object, a walk). Load-bearing steps are not optional (2026-11-15: an optional crowd_go and every trap step failed in all three worlds and the jobs still PASSed): arming the nearest trap, its Inspect and Disarm, the sarcophagus LookInside, spawn_sims and both crowd legs fail the job, and so does a trip that ends mid-repro (stepsRequire). Optional stay the steps a world may not offer (crossing a wall trap, a blocked statue, a locked chest); read <tag>-repro.jsonl for which steps forced their content. Targets: @type:<class> = the in-world object of that class (or a subclass) nearest the active Sim, @far = the community lot farthest from the active Sim (agent, docs/267 §5).",
     "area": "ep-coverage",
     "steps": [
       {
@@ -70017,17 +70017,27 @@
           "near": "@type:Sarcophagus"
         },
         "waitS": 5,
-        "note": "load-bearing: these two townies walk out of the tomb later"
+        "note": "load-bearing: picked:3 looks inside the sarcophagus"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@type:TombTrap.EnterState",
+          "args": [
+            "ArmedAndVisible"
+          ]
+        },
+        "waitS": 1,
+        "note": "force the trap content: a world tomb trap starts dormant and hidden, and every TombTrap test needs it armed (Disarm: ArmedAndVisible; Inspect: armed; AttemptToCross: visible). The private one-argument TombTrap.EnterState is the state change the build-mode Set Trap State runs (2026-11-15 fr/cn/eg: 'menu: ' empty for all three)"
       },
       {
         "cmd": "do_interaction",
         "args": {
-          "sim": "picked:1",
           "target": "@type:TombTrap",
-          "interaction": "def:TombTrap+Disarm"
+          "interaction": "def:TombTrap+Inspect"
         },
-        "waitS": 20,
-        "optional": true
+        "waitS": 1,
+        "note": "household: one normal player action (queued before the disarm and the crossing change the trap state)"
       },
       {
         "cmd": "do_interaction",
@@ -70036,9 +70046,18 @@
           "target": "@type:TombTrap",
           "interaction": "def:TombTrap+AttemptToCross"
         },
-        "waitS": 20,
+        "waitS": 1,
         "optional": true,
-        "note": "GetCaughtByTrap path"
+        "note": "GetCaughtByTrap path; optional: a wall trap may have no crossable routing slots (NoAvailableSlotsTooltip)"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "picked:1",
+          "target": "@type:TombTrap",
+          "interaction": "def:TombTrap+Disarm"
+        },
+        "waitS": 20
       },
       {
         "cmd": "do_interaction",
@@ -70048,7 +70067,6 @@
           "interaction": "def:Sarcophagus+LookInside"
         },
         "waitS": 30,
-        "optional": true,
         "note": "mummy spawn path (SummonPlayableMummy / MummyExitSarcophagus)"
       },
       {
@@ -70060,7 +70078,7 @@
         },
         "waitS": 20,
         "optional": true,
-        "note": "route + SetPosition (PushableStatue.cs:479)"
+        "note": "route + SetPosition (PushableStatue.cs:479); optional: 2026-11-15 the nearest statue listed both Move definitions off (push and pull jig blocked, CannotPushDueToObstacle, inferred: the reason was not logged)"
       },
       {
         "cmd": "do_interaction",
@@ -70071,17 +70089,7 @@
         },
         "waitS": 20,
         "optional": true,
-        "note": "not set up: walks there, a route goal inside the tomb (docs/267 F1 path)"
-      },
-      {
-        "cmd": "do_interaction",
-        "args": {
-          "target": "@type:TombTrap",
-          "interaction": "def:TombTrap+Inspect"
-        },
-        "waitS": 20,
-        "optional": true,
-        "note": "household: one normal player action"
+        "note": "not set up: walks there, a route goal inside the tomb (docs/267 F1 path); optional: OpenWithAnimation needs the chest's keystone panel unlocked, and 2026-11-15 all three nearest chests were locked (empty menu)"
       },
       {
         "cmd": "spawn_sims",
@@ -70103,13 +70111,6 @@
         "waitS": 60
       },
       {
-        "cmd": "list_sims",
-        "args": {},
-        "waitS": 1,
-        "optional": true,
-        "note": "log: are the spawn_sims Sims still in the world (11-15: gone by the out-of-tomb leg, cause not found yet)"
-      },
-      {
         "cmd": "go_here",
         "args": {
           "to": "far"
@@ -70119,22 +70120,18 @@
         "note": "household walks out of the tomb to the farthest community lot"
       },
       {
-        "cmd": "go_here",
+        "cmd": "crowd_go",
         "args": {
-          "sim": "picked:3",
-          "to": "far"
-        },
-        "waitS": 1,
-        "note": "townies follow: cross-lot plans out of a tomb (pick_sims residents set up in the tomb; 2026-11-15 fr/cn/eg: the six spawn_sims Sims were gone by this step, remove_sims 'already gone', so a crowd_go here never ran)"
-      },
-      {
-        "cmd": "go_here",
-        "args": {
-          "sim": "picked:4",
           "to": "far"
         },
         "waitS": 60,
-        "note": "townies follow: cross-lot plans out of a tomb"
+        "note": "townies follow: cross-lot plans out of a tomb (2026-11-15 'no crowd' in all three worlds: the 2-day trip had ended and the household was back in Bridgeport; save-matrix --stay now books 5 days)"
+      },
+      {
+        "cmd": "travel_state",
+        "args": {},
+        "waitS": 1,
+        "note": "still in the destination world (stepsRequire travel_state.on_vacation>=2): a trip that ends mid-repro fails the job"
       },
       {
         "cmd": "list_sims",
@@ -70151,7 +70148,8 @@
         "note": "spawn_sims Sims out again"
       }
     ],
-    "expect": "no crash, 0 script errors; the tomb steps queue their interactions (repro.jsonl); townies route into and out of the tomb; the household is never cut, skipped or teleported by our code"
+    "expect": "no crash, 0 script errors; the tomb steps queue their interactions (repro.jsonl); townies route into and out of the tomb; the household is never cut, skipped or teleported by our code",
+    "stepsRequire": "travel_state.on_vacation>=2"
   },
   {
     "id": "ep-uni-campus",
