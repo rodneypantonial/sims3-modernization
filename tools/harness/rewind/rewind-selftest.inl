@@ -199,6 +199,19 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
       t.S.o.allowAudio = true;  // the sound stack also shares memory with the audio service: found as a shared view, left alone
       Result a = snapshot(t.S); a.print();
       CHECK(ok(a) && a.stat("viewsForeign") >= 1 && !a.notes.empty() && t.advancing());
+      // the holder the tool cannot open is named from the system handle table when it shows object addresses: audiodg.exe,
+      // the audio engine. A change there (the engine moving its stream) does not stop the rewind under --allow-audio.
+      if (!t.S.s.audioViews.empty()) {
+        ULONG_PTR av = *t.S.s.audioViews.begin();
+        unsigned char x = 0;
+        CHECK(ReadProcessMemory(t.S.p, (void*)av, &x, 1, nullptr));
+        x ^= 0x5A;
+        CHECK(WriteProcessMemory(t.S.p, (void*)av, &x, 1, nullptr));
+        Result r = rewind(t.S, false);
+        CHECK(ok(r) && r.stat("viewsAudioMoved") == 1 && t.advancing());
+        t.S.o.allowAudio = false;  // without it, the same change (still there: the view is not put back) refuses before any change
+        CHECK(refused(rewind(t.S, false), "changed since the snapshot"));
+      } else printf("  skip: audio view holder not named (system handle table hides object addresses)\n");
     } else printf("  skip: no sound device to open\n"); }
   { Toy t; if (!t.start(exe, "extshare")) return;
     HANDLE m = OpenFileMappingA(FILE_MAP_READ, FALSE, fmt("Local\\rewind-toy-ext-%lu", t.S.pid).c_str());

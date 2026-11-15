@@ -191,6 +191,7 @@ struct Snap {
   LONGLONG vAtFreeze = 0; uint32_t tick = 0; DWORD gdi = 0, user = 0;
   std::map<ULONG_PTR, ULONG_PTR> ww;  // allocations with write watch: base -> end
   std::map<ULONG_PTR, std::pair<ULONG_PTR, std::string>> foreign;  // views shared with another process: base -> end, description
+  std::set<ULONG_PTR> audioViews;  // foreign views of the audio engine: other holder audiodg.exe, or one the tool cannot open with a sound module's object keeping the view (docs/270 §23)
 };
 struct Sess {
   HANDLE p = nullptr; DWORD pid = 0; Opt o; Snap s; ULONG64 coop = 0; std::string name;
@@ -317,6 +318,7 @@ static std::wstring mappedFile(HANDLE p, ULONG_PTR a) {
   DWORD n = K32GetMappedFileNameW(p, (void*)a, b, 1024);
   return std::wstring(b, n);
 }
+static bool hasAny(const std::string& s, const std::vector<std::string>& subs) { for (auto& k : subs) if (s.find(k) != std::string::npos) return true; return false; }
 static std::string baseName(const std::wstring& w) {
   size_t i = w.find_last_of(L'\\');
   std::string s;
@@ -479,23 +481,73 @@ static std::vector<SecHolder> sectionHolders(ULONG sectionType) {
   if (snap != INVALID_HANDLE_VALUE) CloseHandle(snap);
   return out;
 }
+// Processes holding the same object as `pin` in the system handle table (SystemExtendedHandleInformation, 64): this
+// names a holder the tool cannot open (a protected process such as audiodg) without opening it. Empty when the table
+// hides object addresses (no SeDebugPrivilege on newer Windows).
+static std::map<DWORD, int> objectHolders(HANDLE pin) {
+  std::map<DWORD, int> out;
+  static const auto NtQSI = nt<LONG (NTAPI*)(ULONG, PVOID, ULONG, PULONG)>("NtQuerySystemInformation");
+  std::vector<unsigned char> buf(1 << 20);
+  ULONG need = 0;
+  LONG st;
+  while ((st = NtQSI(64, buf.data(), (ULONG)buf.size(), &need)) == (LONG)0xC0000004) buf.resize(std::max<size_t>(need, buf.size()) + (1 << 20));
+  if (st < 0) return out;
+  struct E { PVOID obj; ULONG_PTR pid, value; ULONG access; USHORT trace, type; ULONG attrs, reserved; };
+  ULONG_PTR n = *(ULONG_PTR*)buf.data();
+  const E* e = (const E*)(buf.data() + 2 * sizeof(ULONG_PTR));
+  PVOID obj = nullptr;
+  for (ULONG_PTR i = 0; i < n && !obj; ++i)
+    if (e[i].pid == GetCurrentProcessId() && e[i].value == (ULONG_PTR)pin) obj = e[i].obj;
+  if (!obj) return out;
+  for (ULONG_PTR i = 0; i < n; ++i)
+    if (e[i].obj == obj) out[(DWORD)e[i].pid]++;
+  return out;
+}
+static std::string exeOf(DWORD pid) {
+  HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  PROCESSENTRY32W pe{sizeof pe};
+  std::string exe = "?";
+  for (BOOL more = snap != INVALID_HANDLE_VALUE && Process32FirstW(snap, &pe); more; more = Process32NextW(snap, &pe))
+    if (pe.th32ProcessID == pid) { exe.clear(); for (wchar_t c : std::wstring(pe.szExeFile)) exe += (char)c; break; }
+  if (snap != INVALID_HANDLE_VALUE) CloseHandle(snap);
+  return exe;
+}
 // Holders of one section: "exe xN" per process, and whether any process but the target (and this tool) holds it. Every
 // handle seen also has its duplicate here, so a section with more than twice the handles seen is also held where the tool
-// cannot look (a protected process such as audiodg): foreign too.
-static std::string sectionOwners(const std::vector<SecHolder>& all, HANDLE pin, DWORD target, bool& foreign) {
+// cannot look (a protected process such as audiodg): foreign too, named through the system handle table when it shows
+// object addresses. `audio`: the only other holder is audiodg.exe.
+static std::string sectionOwners(const std::vector<SecHolder>& all, HANDLE pin, DWORD target, bool& foreign, bool* audio = nullptr) {
   std::map<std::string, int> n;
+  std::set<DWORD> opened;
   foreign = false;
   ULONG seen = 0;
+  bool others = false;
   for (auto& x : all)
     if (CompareObjectHandles_ && CompareObjectHandles_(x.h, pin)) {
       ++seen;
+      opened.insert(x.pid);
       if (x.pid == GetCurrentProcessId()) continue;
       n[x.pid == target ? x.exe + " (the target)" : fmt("%s pid %lu", x.exe.c_str(), x.pid)]++;
       foreign |= x.pid != target;
+      others |= x.pid != target;
     }
   struct { ULONG attr, access, handles, pointers; ULONG rest[10]; } obi{};
   NtQueryObject_(pin, 0, &obi, sizeof obi, nullptr);
-  if (obi.handles > 2 * seen) { foreign = true; n[fmt("processes the tool cannot open (%lu handles)", obi.handles - 2 * seen)] = 1; }
+  bool onlyAudiodg = false;
+  if (obi.handles > 2 * seen) {
+    foreign = true;
+    int named = 0, audiodg = 0;
+    for (auto& [pid, c] : objectHolders(pin)) {
+      if (opened.count(pid)) continue;
+      std::string exe = exeOf(pid);
+      n[fmt("%s pid %lu (the tool cannot open it)", exe.c_str(), pid)] += c;
+      named += c;
+      audiodg += _stricmp(exe.c_str(), "audiodg.exe") == 0 ? c : 0;
+    }
+    onlyAudiodg = named && audiodg == named && !others;
+    if (!named) n[fmt("processes the tool cannot open (%lu handles)", obi.handles - 2 * seen)] = 1;
+  }
+  if (audio) *audio = onlyAudiodg;
   std::string out;
   for (auto& [k, c] : n) out += fmt("%s%s x%d", out.empty() ? "" : ", ", k.c_str(), c);
   return out.empty() ? "no other process found" : out;
@@ -515,6 +567,29 @@ static std::string pointedFrom(HANDLE p, const std::vector<View>& views, ULONG_P
       }
   }
   return "no module";
+}
+// Which module's object keeps the view: heap words equal to its base, each with the nearest vtable before it (a word that
+// points into an image module whose first entry points into the same module). Works without opening the other holder.
+static std::set<std::string> heapOwners(HANDLE p, const std::vector<View>& views, ULONG_PTR base) {
+  std::set<std::string> out;
+  std::vector<DWORD> buf;
+  for (auto& r : regions(p)) {
+    if (r.type != MEM_PRIVATE || r.state != MEM_COMMIT || !writable(r.prot) || (r.prot & PAGE_GUARD) || out.size() >= 4) continue;
+    buf.resize(r.size / 4);
+    SIZE_T got = 0;
+    if (!ReadProcessMemory(p, (void*)r.base, buf.data(), r.size, &got)) continue;
+    for (size_t k = 0; k < got / 4 && out.size() < 4; ++k) {
+      if (buf[k] != (DWORD)base) continue;
+      for (size_t j = k; j-- > 0 && k - j <= 64;) {
+        const View* m = viewAt(views, buf[j]);
+        DWORD first = 0;
+        if (!m || m->type != MEM_IMAGE || !ReadProcessMemory(p, (void*)(ULONG_PTR)buf[j], &first, 4, nullptr) || viewAt(views, first) != m) continue;
+        out.insert(baseName(m->file));
+        break;
+      }
+    }
+  }
+  return out;
 }
 static bool closeIn(HANDLE p, ULONG_PTR value) { return DuplicateHandle(p, (HANDLE)value, nullptr, nullptr, 0, FALSE, DUPLICATE_CLOSE_SOURCE) != 0; }
 static bool sameObject(HANDLE p, ULONG_PTR value, HANDLE pin) {
@@ -700,17 +775,27 @@ static void matchViews(Sess& S, Snap& s, Result& r) {
         holders = sectionHolders(secType);
         scanned = true;
       }
-      bool foreign = false;
-      std::string owners = sectionOwners(holders, h.pin, S.pid, foreign);
+      bool foreign = false, audio = false;
+      std::string owners = sectionOwners(holders, h.pin, S.pid, foreign, &audio);
       if (!foreign) { r.add("viewsSharedSelf", 1); continue; }  // only the target holds it (a second handle there): its own memory
       r.add("viewsShared", 1);
       if (S.o.allowShared) continue;
       // not ours and not the bridge's: a rewind leaves it as it is and refuses if its bytes changed since the snapshot
       // (docs/270 §20); the note names the processes that also hold it and where the target points at it
-      std::string d = fmt("%p (+%zx, section %ls, %lu handles, %lu ours; held by %s; pointed to from %s)", (void*)v.base, (size_t)v.size,
-                          name.empty() ? L"unnamed" : name.c_str(), obi.handles, ours, owners.c_str(), pointedFrom(S.p, s.views, v.base).c_str());
+      // a holder the tool cannot open and cannot name: who keeps the view in the target (the audio client's object for
+      // the audio engine's buffers, docs/270 §23)
+      std::string kept;
+      if (owners.find("processes the tool cannot open") != std::string::npos && owners.find(" pid ") == std::string::npos)
+        for (auto& m : heapOwners(S.p, s.views, v.base)) {
+          kept += (kept.empty() ? "" : ", ") + m;
+          audio |= hasAny(m, S.o.audio);
+        }
+      std::string d = fmt("%p (+%zx, section %ls, %lu handles, %lu ours; held by %s; pointed to from %s%s%s)", (void*)v.base, (size_t)v.size,
+                          name.empty() ? L"unnamed" : name.c_str(), obi.handles, ours, owners.c_str(), pointedFrom(S.p, s.views, v.base).c_str(),
+                          kept.empty() ? "" : "; kept by objects of ", kept.c_str());
       s.foreign[v.base] = {v.base + v.size, d};
       r.add("viewsForeign", 1);
+      if (audio) { s.audioViews.insert(v.base); r.add("viewsAudio", 1); }
       r.notes.push_back("writable view shared with another process, left alone at a rewind: " + d);
     }
   }
@@ -897,7 +982,6 @@ static bool freezeClean(Sess& S, Result& r, std::vector<TS>& out) {
   }
   return false;
 }
-static bool hasAny(const std::string& s, const std::vector<std::string>& subs) { for (auto& k : subs) if (s.find(k) != std::string::npos) return true; return false; }
 
 // ---------------------------------------------------------------- write watch (docs/270 §15)
 // Whether a 32-bit module imports GetWriteWatch or ResetWriteWatch (by name; a GetProcAddress user is not seen).
@@ -1463,9 +1547,12 @@ static void foreignCheck(Sess& S, Result& r) {
     if (!f || !g.copied) continue;
     if (!s.store) { r.add("viewsForeignUnchecked", 1); continue; }
     buf.resize(g.size);
-    if (!readMem(S.p, g.base, g.size, g.prot, buf.data()) || memcmp(buf.data(), s.store + g.off, g.size))
+    if (!readMem(S.p, g.base, g.size, g.prot, buf.data()) || memcmp(buf.data(), s.store + g.off, g.size)) {
+      // the audio engine's buffer (samples and stream positions the sound stack and audiodg share; no game state):
+      // under --allow-audio it goes on as the engine left it, at worst a click (docs/270 §23)
+      if (S.o.allowAudio && s.audioViews.count(std::prev(s.foreign.upper_bound(g.base))->first)) { r.add("viewsAudioMoved", 1); continue; }
       r.refuse("a writable view shared with another process changed since the snapshot and is not put back: " + f->second);
-    else r.add("viewsForeignSame", 1);
+    } else r.add("viewsForeignSame", 1);
   }
 }
 
