@@ -274,7 +274,9 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 953-954 | `BoatGetOutDiag.cs` (`fixes-953`, docs/257 §9), `boatgetoutguard` | built 2026-11-13, default off, NOT RUN: stale-posture NREs out of Boat.GetOut swallowed for NPCs, Sim reset (953, agent `boatgetoutguard_hit`) / kept by the household rule (954, `boatgetoutguard_skipped_household`) |
 | 969-984 | `ReplanLog.cs`, ts3native `[RouteAsync] ReplanLog` (docs/261 §6 L1, reserved `fixes-969`) | replanlog: [969] own Replans seen, [970] their ms, [971-975] calls household / selected / seenNpc / unseen / unknown, [976-980] ms same order, [981] bursts, [982] call lines, [983] lines dropped by a cap, [984] calls whose A10 checks all passed but Kinds |
 | 991-993 | `MiniHomeLot.cs` (`fixes-991`, docs/266), `minihomelot` | built 2026-11-14, default ON: 991 minis synced after `Household.SetLot` (`minihomelot_setlot`), 992 stale minis repaired at world load (`minihomelot_load`), 993 same-household pairs the repro check found apart by `HasSameHomeLot` (`minihomelot_apart`) |
-| **994+** | next free | reserve here  |
+| 994-996 | `DeadRefs.cs` phases 14-15 (`fixes-994`, docs/205 §4, docs/517 §4), `deadrefcooking`, `deadrefconvo` | built 2026-11-15, default off, NOT RUN: 994 CookingProcess ObjectDisposed handlers removed (`deadrefcooking_handlers`), 995 gone conversation members removed (`deadrefconvo_members`), 996 conversation visits skipped for a household / selected member (`deadrefconvo_household`) |
+| 997 | `TakeARiskGuard.cs` (`fixes-997`, docs/529 §4), `takeariskguard` | built 2026-11-15, default off, NOT RUN: Take a Risk liking updates skipped for a null relationship (`takeariskguard_skips`) |
+| **998+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
