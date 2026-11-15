@@ -32,7 +32,8 @@ export function matchKnown(xml: string, known: KnownError[] = loadKnown()): Know
   return known.find(k => {
     const fs = frames.filter(f => !k.passFrames?.some(p => is(f, p)));
     return fs.length > 0 && fs.every(f => EA.test(f)) && k.exception === exception && (!k.message || new RegExp(k.message).test(message))
-      && k.frames.length <= fs.length && k.frames.every((w, i) => is(fs[i], w));
+      // an entry with passFrames also takes the hook's renamed original (MonoPatcher <Method>Orig) in place of EA's frame
+      && k.frames.length <= fs.length && k.frames.every((w, i) => is(fs[i], w) || (!!k.passFrames && is(fs[i], w + 'Orig')));
   });
 }
 
@@ -76,6 +77,21 @@ if (argv[0] === '--self-check') {
   assert.equal(matchKnown(bx(plate, eaBook), known), undefined, 'same stack, Plate (not BookGeneral) is not known');
   assert.equal(matchKnown(bx(book, [...hookBook, 'NRaas.NRaas.ErrorTrap:Wrap']), known), undefined, 'a mod frame outside passFrames never matches');
   assert.equal(matchKnown(xml(nre, [...wed.slice(0, 4), 'Ts3Fixes.Fixes+BookHandQueueHook:PutDownCarriedObjects', ...wed.slice(4)]), known), undefined, 'passFrames apply only to their own entry');
+  // wedding NRE through the WeddingArchKeepHook pass-through (real frames, rewind-census-bridge-1115 2026-11-15)
+  const wedHook = [wed[0], wed[1], wed[2] + 'Orig', 'Ts3Fixes.Fixes+WeddingArchKeepHook:OnRouteFailed', ...wed.slice(3)];
+  assert.equal(matchKnown(xml(nre, wedHook), known)?.id, 'ea-wedding-cleanup-nre', 'wedding stack through WeddingArchKeepHook is known');
+  assert.equal(matchKnown(xml(nre, [wed[0], wed[1], wed[2] + 'Orig', ...wed.slice(3)]), known)?.id, 'ea-wedding-cleanup-nre', 'Orig frame alone (hook frame missing) still EA-only');
+  assert.equal(matchKnown(bx(book, [iq + 'OnErrorOrig', ...tail]), known)?.id, 'ea-book-carry-no-statemachine', 'Orig suffix only for entries with passFrames (book has them)');
+  // boat GetOutOntoLand SacsErrorException (real frames: EA-only probe-out 2026-10-17..11-10; through BoatGetOutDiagHook 2026-11-15)
+  const sacs = 'Sims3.SimIFace.SacsErrorException';
+  const smc = 'Sims3.SimIFace.Sims3.SimIFace.StateMachineClient:RequestState', boat = 'Sims3.Gameplay.Objects.Vehicles.Sims3.Gameplay.Objects.Vehicles.Boat:';
+  const eaBoat = [smc, smc, boat + 'GetOutOntoLand', boat + 'GetOut', boat + 'GetOut', boat + 'GetOut', ...tail];
+  const hookBoat = [smc, smc, boat + 'GetOutOntoLand', boat + 'GetOutOrig', 'Ts3Fixes.Fixes+BoatGetOutDiagHook:GetOut', boat + 'GetOut', boat + 'GetOut', ...tail];
+  const sx = (frames: string[]) => xml(nre, frames).replace(`${nre}: A null value was found where an object instance was required.`, `${sacs}: `);
+  assert.equal(matchKnown(sx(eaBoat), known)?.id, 'ea-boat-getout-onto-land-sacs', 'all-EA boat SACS stack is known');
+  assert.equal(matchKnown(sx(hookBoat), known)?.id, 'ea-boat-getout-onto-land-sacs', 'boat SACS stack through BoatGetOutDiagHook is known');
+  assert.equal(matchKnown(xml(nre, hookBoat), known), undefined, 'boat stack with an NRE (the guard case) is not known');
+  assert.equal(matchKnown(sx([smc, smc, boat + 'GetOutIntoWater', ...tail]), known), undefined, 'other boat frame is not known');
   // ErrorTrap deref report (real 2026-11-15 shape): known; with a stack it is judged by the stack
   const deref = '<NRaas.ErrorTrap>\n<Content>\n\n-- Correction Logs --\n\nDestroyed Object Found: Sims3.Gameplay.Objects.CookingObjects.PlateServing\n\n\n-- Dereferencing --\n\nPotential Object Found: Sims3.Gameplay.Core.SocialJigOnePerson (ID=0x1, W=False, I=False)\n  Reference Continue: Sims3.Gameplay.Roles.RolePaparazzi+FollowCelebrity mJig\n    UNHANDLED Reference: Sims3.SimIFace.World+FindGoodLocationParams PlacementCheckFunc\n\nLoaded Assemblies:\n System\n</Content>\n</NRaas.ErrorTrap>';
   assert.equal(matchKnown(deref, known)?.id, 'errortrap-deref-report', 'deref report is known');

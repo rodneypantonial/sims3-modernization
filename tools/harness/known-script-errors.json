@@ -1,19 +1,21 @@
 {
- "_doc": "Known EA script errors that fire without our code (ScriptError_*.xml / ErrorTrap). Matched by exception type + the top stack frames in order (suffix of 'Namespace.Type:Method'); a stack with any frame outside EA game script (Sims3.Gameplay*, Sims3.SimIFace, Sims3.UI, ScriptCore, System) never matches, except an entry's own passFrames (verified pass-through hooks of ours, dropped before matching); optional message = regex on the exception message. Matched errors are reported as 'known EA error <id> (ignored)' and counted, never dropped. Loader + matcher: tools/harness/known-script-errors.ts.",
+ "_doc": "Known EA script errors that fire without our code (ScriptError_*.xml / ErrorTrap). Matched by exception type + the top stack frames in order (suffix of 'Namespace.Type:Method'); a stack with any frame outside EA game script (Sims3.Gameplay*, Sims3.SimIFace, Sims3.UI, ScriptCore, System) never matches, except an entry's own passFrames (verified pass-through hooks of ours, dropped before matching; such an entry also takes the hook's renamed original <Method>Orig in place of the EA frame); optional message = regex on the exception message. Matched errors are reported as 'known EA error <id> (ignored)' and counted, never dropped. Loader + matcher: tools/harness/known-script-errors.ts.",
  "errors": [
   {
    "id": "ea-wedding-cleanup-nre",
    "exception": "System.NullReferenceException",
    "frames": ["WeddingCeremony:CleanUp", "Situation:Exit", "WeddingCeremony+RouteToWeddingArch:OnRouteFailed"],
-   "why": "EA WeddingCeremony.CleanUp dereferences null when the route to the wedding arch fails (InteractionQueue DeQueue -> CleanupInteraction -> OnRouteFailed -> Situation.Exit), lot Sparkling Sands in the Baseline-IP save; fires at random after load, with and without our fixes [verified: 27 probe-out runs from 2026-10-12, before the v0.1.6 hotfix; all frames EA]",
+   "why": "EA WeddingCeremony.CleanUp dereferences null when the route to the wedding arch fails (InteractionQueue DeQueue -> CleanupInteraction -> OnRouteFailed -> Situation.Exit), lot Sparkling Sands in the Baseline-IP save; fires at random after load, with and without our fixes [verified: 27 probe-out runs from 2026-10-12, before the v0.1.6 hotfix; all frames EA] ts3fixes WeddingArchKeepHook (weddingarchkeep, docs/546 §12) runs EA's OnRouteFailed (renamed OnRouteFailedOrig) unchanged unless it keeps the wedding, and a kept wedding never reaches EA's Exit [verified code, WeddingArchKeep.cs], so that frame is a listed pass-through.",
    "first_seen": "2026-10-12",
    "evidence": [
     "probe-out/20261012-174026/events.jsonl",
     "probe-out/20261025-034427/events.jsonl",
     "<Documents>/Electronic Arts/The Sims 3/ScriptError_*__10-25-2026__08-31-19__FED401E4.xml",
     "<Documents>/Electronic Arts/The Sims 3/ScriptError_*__10-25-2026__03-46-48__BB72BED7.xml",
-    "hotfix gate job ip-hf-matrix reload case, 2026-10-25"
-   ]
+    "hotfix gate job ip-hf-matrix reload case, 2026-10-25",
+    "<Documents>/Electronic Arts/The Sims 3/ScriptError_*__11-15-2026__21-13-56__867FA881.xml (through WeddingArchKeepHook, DeQueue path, rewind-census-bridge-1115)"
+   ],
+   "passFrames": ["Fixes+WeddingArchKeepHook:OnRouteFailed"]
   },
   {
    "id": "ea-book-carry-no-statemachine",
@@ -29,6 +31,19 @@
     "probe-out/20261112-100240/events.jsonl",
     "freeze-stress-1112-04 job: household Lala Angelista, Bookshelf_ReadSomething, 2026-11-12",
     "docs/251-book-in-hand-no-carry.md"
+   ]
+  },
+  {
+   "id": "ea-boat-getout-onto-land-sacs",
+   "exception": "Sims3.SimIFace.SacsErrorException",
+   "frames": ["StateMachineClient:RequestState", "StateMachineClient:RequestState", "Boat:GetOutOntoLand"],
+   "passFrames": ["Fixes+BoatGetOutDiagHook:GetOut"],
+   "why": "EA Boat.GetOutOntoLand: the boat exit animation request (StateMachineClient.RequestState) throws a SACS error when a Sim gets out of a boat onto land (Boat+GetOutOfBoat / RouteBoatToLandOnWayToPosition), IP world, NPC boaters; fires at random, before any boat hook existed and on DXVK runs [verified: all-EA stacks in probe-out 20261017-135155, 20261025-173239, 20261110-094901 events.jsonl; the same throw under a boat leg route (20261025-135445, 20261103-135911) passes BoatLegHook/RflRouteHook frames and stays unknown]. ts3fixes BoatGetOutDiagHook catches only NullReferenceException and calls the original (GetOutOrig) unchanged otherwise [verified code, BoatGetOutDiag.cs], so that frame is a listed pass-through.",
+   "first_seen": "2026-10-17",
+   "evidence": [
+    "probe-out/20261017-135155/events.jsonl",
+    "probe-out/20261110-094901/events.jsonl",
+    "<Documents>/Electronic Arts/The Sims 3/ScriptError_*__11-15-2026__21-11-55__D7983392.xml (through BoatGetOutDiagHook, rewind-census-bridge-1115)"
    ]
   }
  ]
