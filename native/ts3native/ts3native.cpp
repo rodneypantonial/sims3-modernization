@@ -4432,7 +4432,84 @@ static void RewindParkInit(const wchar_t* ini) {
 // above 1 SockAsyncThread waits in NtRemoveIoCompletion with no timeout. The socket listens on 127.0.0.1 at a free port
 // and nobody connects: no traffic, so [Rewind] Offline holds. Window and socket exist before any snapshot. Everything is
 // loaded by name: ts3native does not import ws2_32 or user32.
+// [Rewind] Park=1 only (docs/270 §32): combase's RPC cache workers (CRpcThreadCache::RpcWorkerThreadEntry) end after 30 s
+// idle, and a rewind refuses a thread that ended after the snapshot. CRpcThread::WorkerLoop waits for work with
+// WaitCoalesced(timer, 1, &event, 30000, 30000, TRUE, &r) (coalescable timer, due -30000 * 10000 as 64-bit) or, when the
+// timer cannot be made, WaitForSingleObjectEx(event, 30000, TRUE); a timeout makes the worker leave the cache and exit.
+// The pattern covers the whole block from the WaitCoalesced arguments to the fallback call (register use, the cmovs on
+// the result, the branch to the fallback), not only the constant, so it finds the block wherever the function moves;
+// only the two imm32 30000 values are written: +5 (mov ecx, 7530h: WaitCoalesced's due time and tolerance) and +47
+// (push 7530h: the fallback's timeout), both to 0xFFFFFFFF. WaitCoalesced then sets its timer ~49.7 days out (no overflow:
+// the multiply is 64-bit), the fallback waits INFINITE. In this process's memory only; the file is never touched.
+static const char kCbPat[] = "8D 44 24 ?? B9 30 75 00 00 50 33 C0 40 50 51 51 56 8B D0 8B CF E8 ?? ?? ?? ?? 85 C0 0F B6 DB 6A 01 58 "
+                             "0F 48 D8 89 5C 24 ?? 84 DB 74 ?? 50 68 30 75 00 00 FF 36 FF 15";
+static const int kCbPatch[2] = {5, 47};
+// matches of a "AB ?? CD" pattern in [p, p + n); *at = the first one
+static int PatScan(const BYTE* p, size_t n, const char* pat, size_t* at) {
+    BYTE v[128]; bool any[128]; int m = 0;
+    for (const char* c = pat; *c && m < 128;) {
+        if (*c == ' ') { ++c; continue; }
+        any[m] = c[0] == '?';
+        v[m] = any[m] ? 0 : (BYTE)strtoul(c, NULL, 16);
+        ++m;
+        c += 2;
+    }
+    int hits = 0;
+    for (size_t i = 0; m && i + m <= n; ++i) {
+        int k = 0;
+        while (k < m && (any[k] || p[i + k] == v[k])) ++k;
+        if (k == m && hits++ == 0 && at) *at = i;
+    }
+    return hits;
+}
+// .text of a PE image: loaded (section RVA) or a file read into memory (raw offset)
+static bool PeText(const BYTE* b, size_t size, bool loaded, const BYTE** text, size_t* len) {
+    if (size < 0x40 || *(const WORD*)b != 0x5A4D) return false;
+    const DWORD pe = *(const DWORD*)(b + 0x3C);
+    if (pe + 0x18 > size || *(const DWORD*)(b + pe) != 0x4550) return false;
+    const IMAGE_FILE_HEADER* fh = (const IMAGE_FILE_HEADER*)(b + pe + 4);
+    const IMAGE_SECTION_HEADER* sh = (const IMAGE_SECTION_HEADER*)(b + pe + 0x18 + fh->SizeOfOptionalHeader);
+    for (int i = 0; i < fh->NumberOfSections; ++i)
+        if (!memcmp(sh[i].Name, ".text", 6)) {
+            const DWORD off = loaded ? sh[i].VirtualAddress : sh[i].PointerToRawData;
+            const DWORD n = loaded ? sh[i].Misc.VirtualSize : sh[i].SizeOfRawData;
+            if (!loaded && (size_t)off + n > size) return false;
+            *text = b + off; *len = n;
+            return true;
+        }
+    return false;
+}
+static void ModVersion(HMODULE m, char* out, size_t n) {
+    _snprintf_s(out, n, _TRUNCATE, "?");
+    HRSRC r = FindResourceW(m, MAKEINTRESOURCEW(1), MAKEINTRESOURCEW(16) /*RT_VERSION*/);
+    const BYTE* v = r ? (const BYTE*)LockResource(LoadResource(m, r)) : NULL;
+    const DWORD sz = r ? SizeofResource(m, r) : 0;
+    for (DWORD i = 0; v && i + sizeof(VS_FIXEDFILEINFO) <= sz; i += 4)
+        if (*(const DWORD*)(v + i) == 0xFEEF04BD) {
+            const VS_FIXEDFILEINFO* f = (const VS_FIXEDFILEINFO*)(v + i);
+            _snprintf_s(out, n, _TRUNCATE, "%u.%u.%u.%u", HIWORD(f->dwFileVersionMS), LOWORD(f->dwFileVersionMS), HIWORD(f->dwFileVersionLS), LOWORD(f->dwFileVersionLS));
+            return;
+        }
+}
+static void RewindCombaseKeep() {
+    const HMODULE cb = LoadLibraryW(L"combase.dll");
+    char ver[48] = "not loaded";
+    if (cb) ModVersion(cb, ver, sizeof ver);
+    const BYTE* text = NULL; size_t len = 0, at = 0;
+    const int hits = cb && PeText((const BYTE*)cb, ~(size_t)0, true, &text, &len) ? PatScan(text, len, kCbPat, &at) : 0;
+    bool ok = hits == 1;
+    for (int k = 0; ok && k < 2; ++k) {
+        BYTE* imm = (BYTE*)text + at + kCbPatch[k];
+        DWORD old = 0;
+        ok = VirtualProtect(imm, 4, PAGE_EXECUTE_READWRITE, &old) != 0;
+        if (ok) { *(volatile DWORD*)imm = 0xFFFFFFFF; VirtualProtect(imm, 4, old, &old); }
+    }
+    if (hits == 1) FlushInstructionCache(GetCurrentProcess(), text + at, 64);
+    if (ok) Log("[Rewind] combase keepalive: patched (combase %s, CRpcThread::WorkerLoop idle wait at +%zx: 30 s -> INFINITE, this process only)", ver, (size_t)(text - (const BYTE*)cb) + at);
+    else Log("[Rewind] combase keepalive: pattern not found, settle wait used (combase %s, %d matches)", ver, hits);
+}
 static DWORD WINAPI RewindKeepAsync(LPVOID) {
+    RewindCombaseKeep();  // first: before any cache worker of the game waits (docs/270 §32)
     const HMODULE ws = LoadLibraryW(L"ws2_32.dll"), us = LoadLibraryW(L"user32.dll");
     auto wsaStartup = ws ? (int(WINAPI*)(WORD, void*))GetProcAddress(ws, "WSAStartup") : NULL;
     auto sock = ws ? (UINT_PTR(WINAPI*)(int, int, int))GetProcAddress(ws, "socket") : NULL;

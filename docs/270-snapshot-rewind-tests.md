@@ -1488,6 +1488,25 @@ game. Pushed to the fork branch of draft PR 89.
     time. If combase threads are still there, the snapshot is taken anyway (note line); a rewind then refuses if one
     ends. Toy `keepalive`: settle returns at once when no thread matches, and waits its time and names them when they
     stay.
+- combase in-memory patch (built after the settle wait, only with `[Rewind] Park=1`) [verified: static + ts3native
+  selftest]: `RewindCombaseKeep` (ts3native, on the keepalive thread at start) scans combase's loaded `.text` for a
+  wildcarded 55-byte block of `CRpcThread::WorkerLoop`. The block runs from the `WaitCoalesced` arguments
+  (`lea eax,[esp+?]; mov ecx,7530h; push eax; xor eax,eax; inc eax; push eax; push ecx; push ecx; push esi; mov edx,eax;
+  mov ecx,edi; call ?`) through the result handling (`test eax,eax; movzx ebx,bl; push 1; pop eax; cmovs ebx,eax; ...;
+  je ?`) to the fallback `push eax; push 7530h; push [esi]; call [?]` (WaitForSingleObjectEx). Calls, stack offsets and
+  jumps are wildcards, so the block is found wherever the function moves. Only the two imm32 values are written, both
+  to 0xFFFFFFFF:
+  - +5 is `mov ecx, 7530h`: WaitCoalesced's due time and tolerance. Its timer is then set about 49.7 days out. The
+    multiply by -10000 is 64-bit, so there is no overflow.
+  - +47 is `push 7530h`: the fallback's timeout. It then waits INFINITE.
+  So a cache worker never times out, and the cache keeps its idle threads. Written with VirtualProtect, write, restore
+  and FlushInstructionCache, in this process only; the file is never touched. Exactly one match is required. Otherwise
+  it logs `[Rewind] combase keepalive: pattern not found, settle wait used (combase <version>, <n> matches)` and changes
+  nothing. On success it logs `[Rewind] combase keepalive: patched (combase <version>, ...)`. queue.ts then passes
+  `settleS: 0` (`COMBASE_KEPT`) and the snapshot skips the settle wait. ts3native selftest: synthetic 0/1/2-copy cases,
+  then the system combase.dll read from disk, 10.0.26100.9818: **1 match**. Then the patch applied in the selftest's own
+  process: the pattern no longer matches, and the patched form matches once. Limit: a cache worker already in its 30 s
+  wait when the patch lands keeps that one wait. The patch runs at ts3native start, before the game's COM use.
 - Stopping the workers at the source instead (checked first, not possible from static data alone):
   - mswsock: no game module imports `WSAAsyncSelect` (ws2_32 #101). Checked: TS3W.exe, TSLHost.dll and the ASI
     loader (`Bin\ddraw.dll`, Ultimate ASI Loader). The worker is also started by `SockDoConnectReal` (connect
