@@ -12520,6 +12520,14 @@ static void TestP4() {
     }
     assert(g_xcptN == xcptN);
     RemoveVectoredExceptionHandler(xcpt);
+    {  // docs/67 §39: past the 16-line cap one line per new eip, 64 eips at most
+        const LONG lateN = g_xcptLateN;
+        g_xcptLateN = 0;
+        assert(XcptLateNew(0x604B89D8) && !XcptLateNew(0x604B89D8) && XcptLateNew(0x00D4B154));
+        for (DWORD a = 1; a <= 62; a++) assert(XcptLateNew(0x1000 + a));
+        assert(!XcptLateNew(0x2000) && !XcptLateNew(0x1001));
+        g_xcptLateN = lateN;
+    }
     // door miss: refused, NoListeners answered, no managed call
     rec = P4RunJob(4, list, s, g, opts);
     assert(strstr(rec, "\"refused\":\"door-miss\"") && strstr(rec, "\"copy\":null"));
