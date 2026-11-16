@@ -177,7 +177,12 @@ priorities. All handles duplicated into the host. States of events, semaphores a
   section mapped at the same base).
 - Refused: a view (or module) unmapped after the snapshot that has no section handle. Toy: `views`, "no section handle is left".
   `--recreate-views` maps a fresh pagefile section with the snapshot bytes instead (toy: same case); this is right only when no
-  one else maps that memory, which cannot be shown from outside [inferred]. Also refused: pages committed inside a kept view.
+  one else maps that memory, which cannot be shown from outside [inferred]. Also refused: pages committed inside a kept view,
+  except in the window system's read-only views (desktop heap from each thread's 64-bit TEB CLIENTINFO, server info and USER
+  handle table from user32's `gSharedInfo`; no file, no section handle in the target, stat `viewsSystem`): win32k commits
+  pages there when any process on the desktop makes windows (measured 2026-11-16: 600 windows made by the host committed
+  pages in both views of the toy; the inferred cause of the ~3% `refusals`/toy smoke flake, whose address was not logged). They are left out of the plan, memory
+  restore and region-map check; a note and `viewsSystemGrew` log each. Toy: `views`.
 - Refused at the snapshot: a writable pinned view whose section has a name or more handles than the target's own (shared with
   another process: IPC, a renderer bridge; the other side is not rewound). `--allow-shared-views` overrides. Toy: `refusals`
   (named section; and the real sound stack, which shares a section with the audio service). Not seen by this check: a section
