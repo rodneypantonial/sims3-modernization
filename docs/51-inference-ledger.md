@@ -6523,3 +6523,13 @@ Read in the decompiled class library and the call-graph index (`game-copy/analys
 | I-488-3 | 124 §17.12 | The exact path picks as vanilla for seen NPCs (0 dry misses on the crowd) | every pushed score is the game's C1; misses only from pairs left out of the bands (§16.1) | `mono-autshadow-seenexact-1115.json` dry job | top-10, top-1, replay misses 0 | any miss | inferred |
 | I-488-4 | 124 §17.12 | Seen-NPC exact go-live gains ~+4.3 ms/s on the BP crowd, ~0 in natural play | inventory row B11, docs/222 §11.5 | `mono-autshadow-seenexact-timing-1115.json` | outside the pooled noise band | inside it | inferred |
 | I-488-5 | races-handoff §6 | IC pass-through can take at most ~0.5-0.6 ms/s off the sim for today's rows | mono-cost17 object bodies 47-58 us a cut at ~10 cuts/s [measured] | per-IC body split on Mode R BP/IP with tier-2 rows | load-constant ICs >= 1 ms/s | < 1 ms/s | inferred |
+
+## 495. Env list memo and bcast position table dry probes (2026-11-16, docs/274 §8; built, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-495-1 | 274 §8.1 | Managed lot / room / destroy / place events plus the PlaceObjectOnLot and ExitBuildBuyMode hooks catch every change of the env scan's lot and room lists; the native host filter changes no list without one | `mRoomId` only written via `UpdateObjectLot` / `AddObjectToLot` [verified decompiled]; native list = lot vector + host filter (docs/122 §14.26) | `env-bcast-dry-probe-1116.json` BP + IP | `envlistmemo_hit_wrong` = 0 | > 0 (log lines name lot, room, list) | inferred |
+| I-495-2 | 274 §8.1 | The native lot vector changes no later than the next tick after the managed event | destroy / add order not traced | same | as I-495-1 | as I-495-1 | inferred |
+| I-495-3 | 274 §8.1 | Our handler stays in front of LotManager's on `sOnObjectLotUpdateEventHandler` (LotManager re-subscribes behind ours after a quit; ours is put in front again) | `Delegate.Combine` order | same; wrong hits on room lists after travel | 0 | > 0 | inferred |
+| I-495-4 | 274 §8.2 | A per-tick table of in-world actors plus the game's filters gives the game's set for >= 99% of unseen pulses | docs/274 §3.2 dry rebuild 99.1% at up to 240 ticks of age [measured]; table age 0 | same | `bcposdry_set_eq / compared` >= 0.99 | < 0.99 | inferred |
+
