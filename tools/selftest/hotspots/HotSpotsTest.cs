@@ -377,6 +377,103 @@ static class HotSpotsTest
         e.Get(hs[4], k, 0, 1); Check(k[0] == 1, "invcache: newest kept");
     }
 
+    // docs/275 Z1 zdemptyout: random table adds (count step, reset, stereo set), PostWorldStartup removals, instance swaps
+    // (load / ClearStatics). The hook answers false / returns only on an empty table; answers and table state must match
+    // the game's method run on a copy.
+    sealed class ZdInfo { public float TimeOut; public bool Stereo; public bool StereoAlive; }
+    static bool ZdGameStereo(Dictionary<ulong, ZdInfo> t, ulong lot)
+    {
+        ZdInfo v;
+        if (t.TryGetValue(lot, out v) && v.Stereo) { if (v.StereoAlive) return true; v.Stereo = false; }
+        return false;
+    }
+    static void ZdGameUpdate(Dictionary<ulong, ZdInfo> t, ulong lot, float dt)
+    {
+        ZdInfo v;
+        if (t.TryGetValue(lot, out v)) { v.TimeOut -= dt; if (v.TimeOut < 0f) v.TimeOut = 0f; }
+    }
+    static void ZdModel()
+    {
+        Random r = new Random(275);
+        TableKeeper k = new TableKeeper();
+        object owner = new object();
+        Dictionary<ulong, ZdInfo> game = new Dictionary<ulong, ZdInfo>(), ours = new Dictionary<ulong, ZdInfo>();
+        int early = 0;
+        for (int step = 0; step < 40000 && sFails < 10; step++)
+        {
+            int op = r.Next(1000);
+            ulong lot = (ulong)r.Next(8);
+            if (op < 20) { ZdInfo a = new ZdInfo(), b = new ZdInfo(); a.TimeOut = b.TimeOut = 5f; a.Stereo = b.Stereo = r.Next(2) == 0; a.StereoAlive = b.StereoAlive = r.Next(2) == 0; if (!game.ContainsKey(lot)) { game.Add(lot, a); ours.Add(lot, b); } }
+            else if (op < 22) { game.Remove(lot); ours.Remove(lot); }
+            else if (op < 23) { owner = new object(); game = new Dictionary<ulong, ZdInfo>(); ours = new Dictionary<ulong, ZdInfo>(); } // new instance, new table
+            else if (op < 26) { game.Clear(); ours.Clear(); }
+            else
+            {
+                if (!k.Same(owner)) k.Keep(owner, ours);
+                bool empty = TableKeeper.Empty(k.Table);
+                if (empty) early++;
+                if (op < 500)
+                {
+                    bool g = ZdGameStereo(game, lot), o = empty ? false : ZdGameStereo(ours, lot);
+                    Check(g == o, "zdemptyout stereo at step " + step);
+                }
+                else
+                {
+                    float dt = (float)r.NextDouble();
+                    ZdGameUpdate(game, lot, dt);
+                    if (!empty) ZdGameUpdate(ours, lot, dt);
+                }
+                ZdInfo gi, oi;
+                Check(game.Count == ours.Count && (!game.TryGetValue(lot, out gi) || (ours.TryGetValue(lot, out oi) && gi.TimeOut == oi.TimeOut && gi.Stereo == oi.Stereo)), "zdemptyout table at step " + step);
+            }
+        }
+        Check(early > 3000 && early < 30000, "zdemptyout early-outs " + early);
+        Check(!TableKeeper.Empty(null), "zdemptyout: null table is never empty");
+        k.Clear();
+        Check(!k.Same(owner), "zdemptyout: Clear drops the owner");
+    }
+
+    // docs/275 M1 decaymemo: managers with random watched (3) and other buffs, adds bumping the generation before and after
+    // the body with a decay check possibly made inside it (OnAddition), removals without a bump, manager swaps (load, travel).
+    static void DecayModel()
+    {
+        Random r = new Random(2751);
+        AbsentMemo m = new AbsentMemo();
+        List<HashSet<int>> mgrs = new List<HashSet<int>>();
+        for (int i = 0; i < 4; i++) mgrs.Add(new HashSet<int>());
+        int gen = 0, hits = 0;
+        for (int step = 0; step < 60000 && sFails < 10; step++)
+        {
+            int op = r.Next(1000);
+            int mi = r.Next(mgrs.Count);
+            HashSet<int> bm = mgrs[mi];
+            int buff = r.Next(6); // 0-2 watched
+            if (op < 5)
+            {
+                gen++;
+                if (r.Next(2) == 0) DecayCall(m, bm, gen, ref hits, step); // check inside the body, before the Add
+                bm.Add(buff);
+                gen++;
+            }
+            else if (op < 40) bm.Remove(buff);
+            else if (op < 41) mgrs[mi] = new HashSet<int>(bm); // same buffs, new manager object
+            else DecayCall(m, op < 990 ? mgrs[0] : bm, gen, ref hits, step);
+        }
+        Check(hits > 15000, "decaymemo hits " + hits);
+        m.Clear();
+        Check(!m.Hit(mgrs[0], gen), "decaymemo: Clear drops the owner");
+        Check(!m.Hit(null, gen), "decaymemo: null owner never hits");
+    }
+    static void DecayCall(AbsentMemo m, HashSet<int> bm, int gen, ref int hits, int step)
+    {
+        float game = 1f;
+        for (int b = 0; b < 3; b++) if (bm.Contains(b)) game *= 0.5f + b;
+        float got;
+        if (m.Hit(bm, gen)) { got = 1f; hits++; }
+        else { got = game; m.Store(bm, gen, !bm.Contains(0) && !bm.Contains(1) && !bm.Contains(2)); }
+        Check(got == game, "decaymemo at step " + step);
+    }
+
     static int Main()
     {
         StampRules();
@@ -390,6 +487,8 @@ static class HotSpotsTest
         RoomModel();
         ScopeAndHistogram();
         InvCacheModel();
+        ZdModel();
+        DecayModel();
         Console.WriteLine(sFails == 0 ? "hotspots selftest: PASS" : "hotspots selftest: FAIL (" + sFails + ")");
         return sFails == 0 ? 0 : 1;
     }

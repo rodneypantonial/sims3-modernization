@@ -69107,6 +69107,72 @@
     "expect": "switch on: permamemo_hits >> permamemo_misses, permamemo_mismatches 0, buffremovenoop_early > 0, catnamecache_mismatches 0 (hits only where something asks catalog names: Overwatch daily cleanup, inventory UI); moodlets of household Sims identical to the switch off; no script errors"
   },
   {
+    "id": "writer-memos",
+    "bug": "Lot.UpdateNumZombiesOnLot (every simulating lot, Supernatural installed) looks the lot up twice in ZombieDanceTimeOut's per-lot table, which is usually empty; Motive.GetCommodityDecayMultiplier asks every visible Sim's buff manager for three reward buffs on every motive decay step although almost no Sim has them (docs/275 §2.2, §4.1)",
+    "fix": "ts3fixes WriterMemos.cs (switches zdemptyout + zdemptyoutverify, decaymemo + decaymemoverify; tunings kZombieDanceEmptyOut, kDecayMultMemo, default off): Z1 answers HasStereoOnTheLot false / returns from UpdateTimeOutOnTheLots while the table is empty; M1 answers 1 for the same buff manager while none of the three buffs was there at the last check and no BuffManager.AddBuff ran since. Exact for every Sim and lot; the verify switches run the game's method on every early-out and count mismatches",
+    "save": "Baseline-BP-Spring",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "zdemptyout": true,
+          "zdemptyoutverify": true,
+          "decaymemo": true,
+          "decaymemoverify": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 5
+        },
+        "waitS": 5,
+        "note": "townies on the active lot: more high-LOD motive decay and buff adds"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90,
+        "note": "lots simulate (zdemptyout_*_calls rise), motives decay (decaymemo_hits rise), buffs are added (decaymemo_buffadds)"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "zdemptyout": false,
+          "zdemptyoutverify": false,
+          "decaymemo": false,
+          "decaymemoverify": false
+        },
+        "waitS": 1
+      }
+    ],
+    "watch": {
+      "kind": "counter",
+      "counter": "decaymemo_hits",
+      "min": 1,
+      "minutes": 2
+    },
+    "expect": "switches on: decaymemo_hits >> decaymemo_misses, decaymemo_mismatches 0, decaymemo_buffadds > 0, zdemptyout_stereo_calls > 0, zdemptyout_mismatches 0; zdemptyout_stereo_empty / zdemptyout_stereo_calls is the Z1 probe (docs/275 §3.1 stop rule: under 0.8 = park Z1, consider Z2); every mismatch counter covers household and selected Sims too (no scope gate: exact); ts3fixes.applied lists ZombieDanceTimeOut.HasStereoOnTheLot, UpdateTimeOutOnTheLots, BuffManager.AddBuff (2) and Motive.GetCommodityDecayMultiplier; no script errors"
+  },
+  {
     "id": "event59-invcache",
     "bug": "Lot.OnPortalPathPlan (World event 59, ~150 dispatches/s) clones every handler with GetInvocationList on each dispatch (docs/115 §1)",
     "fix": "ts3fixes ScriptHotSpots.cs PortalInvCacheHook (switch invcache + invcacheverify, tuning kPortalInvocationCache, default off): the lot handler list kept by field reference (4 slots), dispatch as vanilla",
