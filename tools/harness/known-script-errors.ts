@@ -65,6 +65,10 @@ if (argv[0] === '--self-check') {
   const hookWed = [wed[0], wed[1], wed[2] + 'Orig', 'Ts3Fixes.Fixes+WeddingArchKeepHook:OnRouteFailed', ...wed.slice(3)];
   assert.equal(matchKnown(xml(nre, hookWed), known)?.id, 'ea-wedding-cleanup-nre', 'stack through the WeddingArchKeepHook pass-through is known');
   assert.equal(matchKnown(xml(nre, hookWed.map(f => f.replace('WeddingArchKeepHook', 'OtherHook'))), known), undefined, 'another hook frame never matches');
+  // weddingcleanup on and EA's body still throws: CleanUpOrig under the WeddingCleanupHook pass-through frame (no catch in the hook)
+  const cleanWed = [wed[0] + 'Orig', 'Ts3Fixes.Fixes+WeddingCleanupHook:CleanUp', ...hookWed.slice(1)];
+  assert.equal(matchKnown(xml(nre, cleanWed), known)?.id, 'ea-wedding-cleanup-nre', 'stack through both wedding pass-through hooks is known');
+  assert.equal(matchKnown(xml(nre, [wed[0] + 'Orig', 'Ts3Fixes.Fixes+WeddingCleanupHook:WcuThrowLog', ...hookWed.slice(1)]), known), undefined, 'a throw from inside our hook body never matches');
   assert.equal(matchKnown(xml(nre, hookWed.filter(f => !f.includes('Ts3Fixes'))).replace('System.NullReferenceException', 'System.InvalidCastException'), known), undefined, 'hook stack, other exception is not known');
   assert.equal(matchKnown('<Content>Destroyed Object Found: Glass</Content>', known), undefined, 'no stack, not known');
   // household book carry error: real frames (probe-out 2026-10-11 all EA; 2026-11-12 through BookHandQueueHook)

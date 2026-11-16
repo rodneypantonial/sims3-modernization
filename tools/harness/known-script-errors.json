@@ -5,7 +5,7 @@
    "id": "ea-wedding-cleanup-nre",
    "exception": "System.NullReferenceException",
    "frames": ["WeddingCeremony:CleanUp", "Situation:Exit", "WeddingCeremony+RouteToWeddingArch:OnRouteFailed"],
-   "passFrames": ["Fixes+WeddingArchKeepHook:OnRouteFailed"],
+   "passFrames": ["Fixes+WeddingArchKeepHook:OnRouteFailed", "Fixes+WeddingCleanupHook:CleanUp"],
    "why": "EA WeddingCeremony.CleanUp dereferences null when the route to the wedding arch fails (InteractionQueue DeQueue -> CleanupInteraction -> OnRouteFailed -> Situation.Exit), lot Sparkling Sands in the Baseline-IP save; fires at random after load, with and without our fixes [verified: 27 probe-out runs from 2026-10-12, before the v0.1.6 hotfix; all frames EA; probe-out/20261012-174026 etc. have no Ts3Fixes assembly loaded]. Since weddingarchkeep (docs/546 §12, ON in master-1116) the stack runs through Ts3Fixes.Fixes+WeddingArchKeepHook:OnRouteFailed and EA's body renamed OnRouteFailedOrig: that frame pair only appears when the hook returned false and EA's unchanged body ran (a state the fix replaced never reaches the Orig body) [verified code, WeddingArchKeep.cs]; same NRE offset 0x3b as the all-EA 2026-10-16..10-20 runs. Seen 2026-11-15 21:13 and 2026-11-16 13:44 (mono-jitfault-correct-1116 ip-jitfault-on, JIT on; not JIT: the all-EA runs predate the JIT).",
    "first_seen": "2026-10-12",
    "evidence": [
