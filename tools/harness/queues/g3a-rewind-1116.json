@@ -9,23 +9,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -56,23 +56,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -102,23 +102,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -148,23 +148,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -195,23 +195,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -242,23 +242,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -288,23 +288,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -334,23 +334,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -381,23 +381,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -428,23 +428,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -474,23 +474,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -520,23 +520,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -567,23 +567,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -614,23 +614,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -660,23 +660,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -707,23 +707,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -753,23 +753,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -799,23 +799,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -846,23 +846,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -893,23 +893,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -939,23 +939,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -985,23 +985,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -1032,23 +1032,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -1079,23 +1079,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -1125,23 +1125,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -1171,23 +1171,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -1218,23 +1218,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
@@ -1265,23 +1265,23 @@
     "-disablestoryprogression"
    ],
    "noiseCheck": true,
-   "asi": "game-copy/ts3native.asi.master-1116b",
-   "iniBase": "game-copy/ts3native.ini.master-1116b",
-   "fixesPackage": "game-copy/ts3fixes.package.master-1116b",
-   "pinReason": "master-1116b (builds.json, 0.36.266-mb1116, merge/master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
+   "asi": "game-copy/ts3native.asi.master-1116c",
+   "iniBase": "game-copy/ts3native.ini.master-1116c",
+   "fixesPackage": "game-copy/ts3fixes.package.master-1116c",
+   "pinReason": "master-1116c (builds.json, 0.36.267-mc1116, merge/master-1116c aa67083f; repinned 2026-11-17 in merge/master-1117 from master-1116b): newest registered master set with [Rewind] Park/Offline; repin to the newest registered master set before the run",
    "releaseDefaults": true,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0.36.266-mb1116 ": 1,
+    "^ts3native 0.36.267-mc1116 ": 1,
     "^compat: Apex Radiance found ": 1
    },
    "regexCases": {
-    "^ts3native 0.36.266-mb1116 ": {
+    "^ts3native 0.36.267-mc1116 ": {
      "match": [
-      "ts3native 0.36.266-mb1116 2026-11-16 17:37:20"
+      "ts3native 0.36.267-mc1116 2026-11-16 22:30:00"
      ],
      "noMatch": [
-      "prior log: ts3native 0.36.266-mb1116 2026-11-16 17:12:18",
+      "prior log: ts3native 0.36.267-mc1116 2026-11-16 22:10:00",
       "ts3native 0.36.265-m1116 2026-11-16 03:30:00"
      ]
     },
