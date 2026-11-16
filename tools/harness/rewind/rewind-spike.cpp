@@ -197,6 +197,7 @@ struct Snap {
   std::map<ULONG_PTR, ULONG_PTR> ww;  // allocations with write watch: base -> end
   std::map<ULONG_PTR, std::pair<ULONG_PTR, std::string>> foreign;  // views shared with another process: base -> end, description
   std::vector<std::pair<HANDLE, ULONG>> poolMin;  // worker factories held at their thread count: our handle, the minimum to put back (docs/270 §25)
+  std::map<ULONG_PTR, std::string> sysViews;  // the window system's read-only views (win32k maps them into every GUI process): base -> what
   std::set<ULONG_PTR> audioViews;  // foreign views of the audio engine: other holder audiodg.exe, or one the tool cannot open with a sound module's object keeping the view (docs/270 §23)
 };
 struct Sess {
@@ -846,6 +847,47 @@ static bool stillSame(Sess& S, const View& v) {
   return same;
 }
 
+// The window system's shared read-only views in the target: server info and the USER handle table (user32's gSharedInfo,
+// 64-bit layout under WOW64: psi, aheList) and the desktop heap (pDeskInfo in each thread's 64-bit TEB CLIENTINFO, +0x800 +0x20).
+// win32k maps them and commits pages there when any process on the desktop makes windows; a rewind never restores them, so
+// pages committed there after the snapshot are not the target's memory. Only mapped, read-only views without a file and
+// without a section handle in the target count.
+static void systemViews(Sess& S, Snap& s, Result& r) {
+  std::vector<std::pair<ULONG64, const char*>> at;
+  for (auto& v : s.views) {
+    if (v.type != MEM_IMAGE || baseName(v.file) != "user32.dll") continue;
+    IMAGE_DOS_HEADER dos = rd<IMAGE_DOS_HEADER>(S.p, v.base);
+    IMAGE_NT_HEADERS32 nth = rd<IMAGE_NT_HEADERS32>(S.p, v.base + dos.e_lfanew);
+    if (dos.e_magic != IMAGE_DOS_SIGNATURE || nth.FileHeader.Machine != IMAGE_FILE_MACHINE_I386) continue;
+    IMAGE_EXPORT_DIRECTORY ed = rd<IMAGE_EXPORT_DIRECTORY>(S.p, v.base + nth.OptionalHeader.DataDirectory[0].VirtualAddress);
+    if (!ed.NumberOfNames || ed.NumberOfNames > 20000) continue;
+    std::vector<DWORD> names(ed.NumberOfNames), funcs(ed.NumberOfFunctions);
+    std::vector<WORD> ords(ed.NumberOfNames);
+    ReadProcessMemory(S.p, (void*)(v.base + ed.AddressOfNames), names.data(), names.size() * 4, nullptr);
+    ReadProcessMemory(S.p, (void*)(v.base + ed.AddressOfNameOrdinals), ords.data(), ords.size() * 2, nullptr);
+    ReadProcessMemory(S.p, (void*)(v.base + ed.AddressOfFunctions), funcs.data(), funcs.size() * 4, nullptr);
+    for (DWORD i = 0; i < ed.NumberOfNames; ++i) {
+      char nm[16]{};
+      ReadProcessMemory(S.p, (void*)(v.base + names[i]), nm, 15, nullptr);
+      if (strcmp(nm, "gSharedInfo") || ords[i] >= funcs.size()) continue;
+      ULONG64 si[2]{};
+      ReadProcessMemory(S.p, (void*)(v.base + funcs[ords[i]]), si, sizeof si, nullptr);
+      at.push_back({si[0], "server info"});
+      at.push_back({si[1], "USER handle table"});
+    }
+  }
+  for (auto& t : s.threads)
+    if (t.teb) at.push_back({rd<ULONG64>(S.p, t.teb + 0x800 + 0x20), "desktop heap"});
+  for (auto& [a, what] : at) {
+    MEMORY_BASIC_INFORMATION m{};
+    if (!a || a >= 0x100000000ull || !VirtualQueryEx(S.p, (void*)a, &m, sizeof m) || m.Type != MEM_MAPPED || m.AllocationProtect != PAGE_READONLY) continue;
+    const View* v = viewAt(s.views, (ULONG_PTR)m.AllocationBase);
+    if (!v || v->base != (ULONG_PTR)m.AllocationBase || !v->file.empty() || v->sec >= 0 || s.sysViews.count(v->base)) continue;
+    s.sysViews[v->base] = what;
+    r.add("viewsSystem", 1);
+  }
+}
+
 // ---------------------------------------------------------------- cooperation block
 static ULONG64 coopFind(DWORD pid) {
   HANDLE m = OpenFileMappingA(FILE_MAP_READ, FALSE, fmt("Local\\rewind-coop-%lu", pid).c_str());
@@ -1144,6 +1186,7 @@ static Result snapshot(Sess& S) {
   pinHandles(S, s, r);
   lap("handles");
   matchViews(S, s, r);
+  systemViews(S, s, r);
   lap("views");
   s.gdi = GetGuiResources(S.p, GR_GDIOBJECTS); s.user = GetGuiResources(S.p, GR_USEROBJECTS);
   if (S.coop) {
@@ -1404,7 +1447,19 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
   // pages committed inside a kept view cannot be taken back
   for (auto& g : s.regs)
     if (g.type != MEM_PRIVATE && g.state == MEM_RESERVE && keptViews.count(g.abase))
-      for (auto& c : now) if (c.state == MEM_COMMIT && c.base < g.base + g.size && g.base < c.base + c.size) { r.refuse(fmt("pages at %p were committed inside a mapped view after the snapshot", (void*)c.base)); break; }
+      for (auto& c : now) {
+        if (c.state != MEM_COMMIT || c.base >= g.base + g.size || g.base >= c.base + c.size) continue;
+        if (auto sv = s.sysViews.find(g.abase); sv != s.sysViews.end()) {
+          r.add("viewsSystemGrew", 1);
+          r.notes.push_back(fmt("pages at %p were committed after the snapshot in the window system's %s (read-only view %p, shared by every GUI "
+                                "process on the desktop): not the target's memory, left alone", (void*)c.base, sv->second.c_str(), (void*)g.abase));
+        } else {
+          const View* vw = viewAt(s.views, g.abase);
+          r.refuse(fmt("pages at %p were committed inside a mapped view after the snapshot (view %p +%zx, protection %lx, %ls)", (void*)c.base,
+                       (void*)g.abase, vw ? (size_t)vw->size : 0, vw ? vw->aprot : 0, vw && !vw->file.empty() ? vw->file.c_str() : L"no file"));
+        }
+        break;
+      }
   for (auto& v : nowViews)
     if (v.type == MEM_IMAGE && hasAny(baseName(v.file), S.o.forbid)) r.refuse("module " + baseName(v.file) + " is loaded (detach the probe first)");
   DWORD gdi = GetGuiResources(S.p, GR_GDIOBJECTS), user = GetGuiResources(S.p, GR_USEROBJECTS);
@@ -1441,6 +1496,7 @@ static bool restoreMemory(Sess& S, Result& r, std::string& err) {
   auto now = regions(S.p);
   size_t ni = 0;
   for (auto& g : s.regs) {
+    if (s.sysViews.count(g.abase)) continue;  // the window system's read-only view: win32k commits and decommits there, never restored
     // what is at this range now
     bool anyCommit = false, anyOther = false, uniform = true; DWORD p0 = 0; bool first = true;
     while (ni < now.size() && now[ni].base + now[ni].size <= g.base) ++ni;
@@ -1529,7 +1585,8 @@ static bool bridgeHandshake(HANDLE h) {
 }
 static bool verify(Sess& S, Result& r, const Plan& pl, std::string& err) {
   const Snap& s = S.s;
-  if (!sameMap(s.regs, regions(S.p), err)) return false;
+  auto mine = [&](std::vector<Reg> v) { v.erase(std::remove_if(v.begin(), v.end(), [&](const Reg& g) { return s.sysViews.count(g.abase) > 0; }), v.end()); return v; };  // the window system's views change on their own
+  if (!sameMap(mine(s.regs), mine(regions(S.p)), err)) return false;
   std::vector<unsigned char> buf;
   uint64_t h = 1;
   for (auto& g : s.regs) {
