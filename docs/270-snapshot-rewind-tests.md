@@ -1088,6 +1088,11 @@ A writable view shared with another process that is neither ours nor the bridge'
   only by the target, the view is restored (`viewsSharedSelf`); with a second process holding it, it is left alone and
   named with that process's pid. `threads`: a 300 ms work item, refused with `retries` 2, taken after it ends with
   `retries` 40. Full rewind selftest PASS, selftest-all 0 FAIL.
+- Fix 2026-11-16 (extshare flake, 2 of 60 `refusals` runs): after the first shared-looking view, the owner scan holds a
+  duplicate of every section handle in the system, so a later view of the target's own unnamed section counted more handles
+  than the target holds and went through the scan too (`viewsSharedSelf` 2: still restored, never foreign). The tool's
+  duplicates are no longer counted; the extshare toy maps an unnamed section above the named view, so the case fails every
+  time without the fix (3 of 3) instead of by address layout.
 - ts3native is unchanged: `ts3native.asi.rewind-park-1115` stays pinned.
 
 ## 22. Rerun 5: a wininet pool work item at every snapshot (2026-11-16)

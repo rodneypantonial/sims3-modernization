@@ -433,6 +433,11 @@ static void setup(const char* mode) {
     HANDLE m = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 65536, name);
     unsigned* v = (unsigned*)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, 0);
     if (v) v[0] = 1; else s.bad |= B_SETUP;
+    // an unnamed section of its own mapped above the named view: classified after the owner scan, still not shared
+    HANDLE u = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 65536, nullptr);
+    void* uv = nullptr;
+    for (int k = 1; v && u && !uv && k < 4096; ++k) uv = MapViewOfFileEx(u, FILE_MAP_ALL_ACCESS, 0, 0, 0, (char*)v + 65536 * k);
+    if (!uv) s.bad |= B_SETUP;
   }
   CreateThread(nullptr, 0, waiter, nullptr, 0, nullptr);
   CreateThread(nullptr, 0, sleeper, nullptr, 0, nullptr);

@@ -795,6 +795,9 @@ static void matchViews(Sess& S, Snap& s, Result& r) {
     if (NtQueryObject_(h.pin, 1, nb, sizeof nb, nullptr) >= 0 && u->Buffer) name.assign(u->Buffer, u->Length / 2);
     struct { ULONG attr, access, handles, pointers; ULONG rest[10]; } obi{};
     NtQueryObject_(h.pin, 0, &obi, sizeof obi, nullptr);
+    // once a view was scanned, this tool holds a duplicate of every section handle in the system: not counted, or a later
+    // view of the target's own unnamed section looks shared (viewsSharedSelf 2 when it lies above the first shared view)
+    for (auto& x : holders) obi.handles -= CompareObjectHandles_ && CompareObjectHandles_(x.h, h.pin) ? 1 : 0;
     ULONG ours = 0;
     for (auto& o : s.handles) ours += o.pin && o.kind == L"Section" && CompareObjectHandles_ && CompareObjectHandles_(o.pin, h.pin) ? (o.strong ? 3 : 2) : 0;
     bool coop = name.find(L"rewind-coop-") != std::wstring::npos || name.find(L"rewind-ts3n-") != std::wstring::npos;
