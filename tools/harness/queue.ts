@@ -1140,14 +1140,17 @@ export function logForbidFails(text: string, forb: Record<string, number>): stri
 const delta = (a: any, b: any) => (a && b ?Object.fromEntries(Object.keys(b).filter(k => typeof b[k] === 'number' && typeof a[k] === 'number' && b[k] !== a[k]).map(k => [k, b[k] - a[k]])) : null);
 
 // verdict lines of a child's output: repro.ts "<id>: PASS (...)", "FAIL: ...", save-matrix.ts "<case>: PASS", "summary: ..."
-export function profileHead(code: number | null, timedOut: boolean, stop: string | null, out: string): 'PASS' | 'ran' | 'FAIL' {
+export function profileHead(code: number | null, timedOut: boolean, stop: string | null, out: string): 'PASS' | 'ran' | 'FAIL' | 'N/A' {
   if (code === 0) return 'PASS';
+  const vs = verdicts(out);
+  if (!timedOut && vs.some(v => /^N\/A: /.test(v)) && !vs.some(isFail)) return 'N/A';
   return !timedOut && !!stop && /^stopped at /.test(stop) && verdicts(out).some(v => /^FAIL: /.test(v)) ? 'ran' : 'FAIL';
 }
 
 // every FAIL line plus the last 8 others: an early FAIL must not drop out of the row (docs/236 #15)
 export function verdicts(out: string): string[] {
-  const v = out.split(/\r?\n/).map(l => l.replace(/^\d\d:\d\d:\d\d /, '').trim())
+  // a repro step that reports N/A (precondition not triggered) is an N/A line, not a FAIL (2026-11-16 bp-ilp-b87-off)
+  const v = out.split(/\r?\n/).map(l => l.replace(/^\d\d:\d\d:\d\d /, '').trim().replace(/^FAIL: (repro step \S+) failed: (N\/A: )/, '$2$1: '))
     .filter(l => /(^|[\s:])(PASS|FAIL|PENDING|UNKNOWN)\b|^summary:|^N\/A: /.test(l) && !/^(fix under test|step )/.test(l));
   return v.filter((l, i) => isFail(l) || i >= v.length - 8);
 }
@@ -1746,6 +1749,16 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
   // profile-world.ts failed repro step: the reason reaches the job verdict (2026-10-19 bp-ab-wildflowertask)
   const reproFail = '12:00:00 repro wildflower-drain step wildflower_drain: {"id":29,"error":"Wildflower drain members not found","ok":false}\n12:00:00 FAIL: repro step wildflower_drain failed: Wildflower drain members not found\n12:00:01 cleanup wildflower_drain: ok\n';
   assert.deepEqual(silentFail(1, reproFail, false), ['FAIL: repro step wildflower_drain failed: Wildflower drain members not found']);
+  { // a repro step answering N/A is an N/A row, not a FAIL (2026-11-16 bp-ilp-b87-off); stopQueueOnFail does not stop on it
+    const naLine = '12:00:00 FAIL: repro step ilp_scavenger_check failed: N/A: none of 4 scavenger opportunities spawned anything (the world holds enough of every item)\n';
+    const v = silentFail(1, naLine, false);
+    assert.deepEqual(v, ['N/A: repro step ilp_scavenger_check: none of 4 scavenger opportunities spawned anything (the world holds enough of every item)']);
+    assert.equal(profileHead(1, false, null, naLine), 'N/A');
+    const row = { pass: false, crashed: false, timedOut: false, error: null, verdict: [`${profileHead(1, false, null, naLine)}: profile 10 min`, ...v] };
+    assert.ok(naRow(row)); assert.equal(failStop({ id: 'x', stopQueueOnFail: true }, { ...row, na: true }, false), '');
+    assert.equal(profileHead(1, false, null, naLine + '12:00:01 FAIL: fixes counters: x=0\n'), 'FAIL'); // a real FAIL beside it stays FAIL
+    assert.equal(profileHead(1, false, null, reproFail), 'FAIL');
+  }
 
   // child killed from outside (signal, or non-zero with no verdict line): reason logged, game closed; own FAIL line: left alone
   {
