@@ -6,7 +6,7 @@
     { "file": "tools/harness/queue.ts", "replace": [
       ["^// recordGif: .*\\r?\\n", ""],
       ["^import \\{ checkRecordGif.*\\r?\\n", ""],
-      ["; recordGif\\?: RecordGif \\}", " }"],
+      ["; recordGif\\?: RecordGif(?=[; }])", ""],
       [", 'recordGif'\\]", "]"],
       ["^ *if \\(j\\.recordGif !== undefined\\).*\\r?\\n", ""],
       ["^assert\\.\\w+\\(.*recordGif.*\\r?\\n", ""],
