@@ -274,7 +274,7 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
     volatile unsigned char* v = m ? (unsigned char*)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : nullptr;
     CHECK(v && v[0] == 1);
     // held only by the target (and this host, which is the tool): the target's own memory, restored like the rest
-    Result a = snapshot(t.S);
+    Result a = snapshot(t.S); a.print();
     CHECK(ok(a) && a.stat("viewsSharedSelf") == 1 && a.stat("viewsForeign") == 0 && a.notes.empty());
     // a second process holds it: left alone at a rewind, which goes on only while its bytes are as at the snapshot
     STARTUPINFOA si{sizeof si}; PROCESS_INFORMATION pi{};
