@@ -255,6 +255,19 @@ static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; 
 // handled AVs at 1-2 addresses before the world loads took every slot, so a later TS3W crash had no line); repeats are counted.
 static volatile LONG g_xcptN, g_xcptCpp, g_xcptOtherN, g_xcptOtherHits[8];
 static DWORD g_selfLo, g_selfHi, g_xcptOther[8];
+// docs/67 §39 (2026-11-16 bp-seen-smoke): every run spends the 16 slots before the world loads (start-up AVs in spfileq /
+// setupapi / Frida, then Apex Radiance's handled AVs), so the fault that ended the game had no line. Past the cap, an
+// exception at an eip not seen past the cap still gets its lines, 64 addresses at most.
+static volatile LONG g_xcptLateN;
+static DWORD g_xcptLate[64];
+static bool XcptLateNew(DWORD eip) {
+    for (LONG i = 0, n = g_xcptLateN < 64 ? g_xcptLateN : 64; i < n; i++)
+        if (g_xcptLate[i] == eip) return false;
+    const LONG k = InterlockedIncrement(&g_xcptLateN);
+    if (k > 64) return false;
+    g_xcptLate[k - 1] = eip;  // a racing thread with the same eip may log it twice: harmless
+    return true;
+}
 // "name+0xoffset" when a is in a loaded image other than TS3W.exe (base 0x400000) and this module. No loader lock.
 static bool XcptOtherModule(DWORD a, char* out, int cap) {
     MEMORY_BASIC_INFORMATION mbi;
@@ -335,7 +348,7 @@ static LONG CALLBACK XcptLog(EXCEPTION_POINTERS* e) {
     if (code == EXCEPTION_ACCESS_VIOLATION)  // docs/172 §7: another module's address already logged
         for (LONG i = 0, n = g_xcptOtherN < 8 ? g_xcptOtherN : 8; i < n; i++)
             if (g_xcptOther[i] == c->Eip) return InterlockedIncrement(&g_xcptOtherHits[i]), EXCEPTION_CONTINUE_SEARCH;
-    if (InterlockedIncrement(&g_xcptN) > 16) return EXCEPTION_CONTINUE_SEARCH;
+    if (InterlockedIncrement(&g_xcptN) > 16 && !XcptLateNew(c->Eip)) return EXCEPTION_CONTINUE_SEARCH;
     char refs[128], mod[MAX_PATH + 16] = "", in[MAX_PATH + 24] = "";
     if (code == EXCEPTION_ACCESS_VIOLATION && XcptOtherModule(c->Eip, mod, sizeof(mod))) {
         const LONG k = InterlockedIncrement(&g_xcptOtherN);
@@ -371,7 +384,7 @@ static void InstallXcptLog(const wchar_t* ini) {
     g_selfLo = (DWORD)(uintptr_t)self;
     g_selfHi = nt ? g_selfLo + nt->OptionalHeader.SizeOfImage : g_selfLo;
     CfModInit();
-    if (AddVectoredExceptionHandler(1, XcptLog)) Log("crash log: first 16 first-chance exceptions, an AV in another module once per address (module 0x%08lX-0x%08lX)", g_selfLo, g_selfHi);
+    if (AddVectoredExceptionHandler(1, XcptLog)) Log("crash log: first 16 first-chance exceptions, an AV in another module once per address, then one per new eip up to 64 (module 0x%08lX-0x%08lX)", g_selfLo, g_selfHi);
 }
 
 static void ApplyGc(const wchar_t* ini) {
