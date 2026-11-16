@@ -1651,6 +1651,32 @@ format (§31 limit, Apex side); named pipes and change notifications (no profile
 - Self-check on real reasons from the chain logs (match and non-match lines, the cut queue form, the new owner form),
   queue.ts self-check and selftest-all pass.
 
+## 34. Our memory worker in a different wait (2026-11-16, branch `bugfix/rewind-udmem-wait-1116`)
+
+### 34.1 Finding [verified: chain-1116c.out 15:12:51 UTC, master-1116c map]
+
+`rewind-pilot-1116-1116c` `bp-rewind-pilot-b`: "rewind refused -> fresh (thread 37132 is in NtWaitForSingleObject; at the
+snapshot it was in NtWaitForSingleObject; differs: timeout value; start ts3native.asi+ca8f0, returns to
+kernelbase.dll+1600c8". `ts3native.map.master-1116c`: RVA 0xca8f0 = `UdMemMain` (userdiag.cpp), the [UserDiag] /
+[MemDiag] memory worker. It waited `min(period - since, MdWorkerPoll())`, the time left to its next deadline, so every
+loop (and every wake by a memory-at sample) passed another timeout. Likely also the unnamed "different
+NtWaitForSingleObject wait" of §33.1 / §33.4 item 1 (71284, 57156, owner cut off) [inferred: same kind, owner not printed
+then].
+
+### 34.2 Fix (built, `ts3native.asi.rwud1116`, 0.36.268-rwud1116)
+
+`UdMemMain` now waits a fixed 1000 ms and keeps `last` in a global (`g_udMemLast`). The polls it runs (`MdWorkerPoll`,
+the memory-at line) are deadline checks, so they run up to 1 s late; periods are minutes or `RcRefPeriodSec`. Proof the
+wait is now the same call [verified: dumpbin of the new asi]: across the call esi holds `GetTickCount` and edi
+`WaitForSingleObject` (import pointers), ebx and ebp are unused, esp is the fixed loop depth, the arguments are the event
+global and 0x3E8, and kernelbase turns 1000 ms into the same relative due time. So the §16.2 rule takes it up again. No
+tool change. Left: if `last` moves between snapshot and rewind it is memory, put back by the rewind.
+
+Other own waits [verified: grep of native/ts3native]: every other ts3native wait or Sleep uses a constant or an ini value
+fixed at start (f5watch, route worker `g_rwTimeoutMs`, `[UserDiag]` watchdog, values, vcall, pkglock); none computes a
+remaining time. `CpMain` (§21.1) is off in rewind runs. Rerun: `tools/harness/queues/rewind-pilot-1116-rerun1-1116.json`
+(unproven in game until it runs).
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
