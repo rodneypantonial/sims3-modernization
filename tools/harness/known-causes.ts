@@ -79,7 +79,7 @@ if (import.meta.main) {
     const k = matchCause({ crashed: true, crash: crash.cases!.match![0] }, causes)!;
     const row: any = { verdict: ['FAIL: events not fired: log x 0 lines'], error: 'cycle.ts exit 1', selfCheckFail: 's', crashed: true };
     voidRow(row, k, `sv-x${KC_SUFFIX}`); voidRow(row, k, `sv-x${KC_SUFFIX}`);
-    assert.equal(row.verdict[0], 'VOID: known cause apex-0010-backbuffer (Apex Radiance 4.0.1 bridge client, patch 0010): run void, relaunched once as sv-x-kc; fixed by our bridge patch 0016, Apex PR #89 (docs/270 §29)');
+    assert.equal(row.verdict[0], 'VOID: known cause apex-0010-backbuffer (Apex Radiance 4.0.1 bridge client, patch 0010): run void, relaunched once as sv-x-kc; fixed by our bridge patch 0016, https://github.com/loinyx/Sims3-ApexRadiance/pull/89 (docs/270 §29)');
     assert.deepEqual(row.verdict.slice(1), ['first attempt (known cause): FAIL: events not fired: log x 0 lines', 'first attempt (known cause): error: cycle.ts exit 1', 'first attempt (known cause): self-check: s']);
     assert.ok(row.error === null && row.selfCheckFail === undefined && row.relaunchedAs === 'sv-x-kc' && row.knownCause.id === k.id);
     assert.ok(!row.verdict.some((v: string) => /^(FAIL|UNKNOWN): |^[\w.\- ]+: (FAIL|UNKNOWN)\b/.test(v)), 'no FAIL line left (queue.ts isFail)');
