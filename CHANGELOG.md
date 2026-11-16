@@ -53,6 +53,7 @@ Needs the plugin from master, 0.36.256 or later (older plugins ignore the newer 
 
 ### Test features (all off by default, not tested in game yet)
 
+- **Door answers reused across route plans (`[RouteSnap] DoorMemoX=3` with ts3fixes `doorgen`, off; by Dalexlol, PR #430).** Background route plans can reuse a door's answer from an earlier plan until a lock, owner, greeting, household, fire, occult, role, age or similar change is seen; in his Bridgeport test, host calls per route job fell from 9.4 to 5.3 with 0 wrong answers. Off until household Sims are exempt.
 - **`[Alloc]` steps aside for Apex Radiance's FastMemory (`[Alloc]` stays off by default; lane L9, docs/148 §7).** With `[Alloc] Enabled=1` and Apex's FastMemory on, the plugin's small-allocation pool now stands down instead of running next to Apex's allocator; the log names it. Nothing changes for the shipped ini.
 - **Sim stall sampler (`[StallWatch] Enabled=1`, off).** After 5 s without a finished simulation step, the plugin log gets the sim thread's stack as module + offset, so a freeze report names where the game hung.
 
