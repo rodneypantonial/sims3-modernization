@@ -32,7 +32,8 @@ export function matchKnown(xml: string, known: KnownError[] = loadKnown()): Know
   return known.find(k => {
     const fs = frames.filter(f => !k.passFrames?.some(p => is(f, p)));
     return fs.length > 0 && fs.every(f => EA.test(f)) && k.exception === exception && (!k.message || new RegExp(k.message).test(message))
-      && k.frames.length <= fs.length && k.frames.every((w, i) => is(fs[i], w));
+      // a listed pass-through hook runs EA's original body under the name <method>Orig (ts3fixes Patch), so that frame counts as EA's
+      && k.frames.length <= fs.length && k.frames.every((w, i) => is(fs[i], w) || (!!k.passFrames && is(fs[i], w + 'Orig')));
   });
 }
 
@@ -60,6 +61,11 @@ if (argv[0] === '--self-check') {
   assert.equal(matchKnown(xml(nre, [...wed, 'NRaas.NRaas.ErrorTrap:Wrap']), known), undefined, 'an NRaas frame never matches');
   assert.equal(matchKnown(xml('System.InvalidCastException', wed), known), undefined, 'other exception type is not known');
   assert.equal(matchKnown(xml(nre, [wed[1], wed[0], ...wed.slice(2)]), known), undefined, 'frame order matters');
+  // real 2026-11-16 13:44 stack (weddingarchkeep on): EA's body renamed OnRouteFailedOrig under the pass-through hook frame
+  const hookWed = [wed[0], wed[1], wed[2] + 'Orig', 'Ts3Fixes.Fixes+WeddingArchKeepHook:OnRouteFailed', ...wed.slice(3)];
+  assert.equal(matchKnown(xml(nre, hookWed), known)?.id, 'ea-wedding-cleanup-nre', 'stack through the WeddingArchKeepHook pass-through is known');
+  assert.equal(matchKnown(xml(nre, hookWed.map(f => f.replace('WeddingArchKeepHook', 'OtherHook'))), known), undefined, 'another hook frame never matches');
+  assert.equal(matchKnown(xml(nre, hookWed.filter(f => !f.includes('Ts3Fixes'))).replace('System.NullReferenceException', 'System.InvalidCastException'), known), undefined, 'hook stack, other exception is not known');
   assert.equal(matchKnown('<Content>Destroyed Object Found: Glass</Content>', known), undefined, 'no stack, not known');
   // household book carry error: real frames (probe-out 2026-10-11 all EA; 2026-11-12 through BookHandQueueHook)
   const ae = 'System.ApplicationException';

@@ -5,14 +5,17 @@
    "id": "ea-wedding-cleanup-nre",
    "exception": "System.NullReferenceException",
    "frames": ["WeddingCeremony:CleanUp", "Situation:Exit", "WeddingCeremony+RouteToWeddingArch:OnRouteFailed"],
-   "why": "EA WeddingCeremony.CleanUp dereferences null when the route to the wedding arch fails (InteractionQueue DeQueue -> CleanupInteraction -> OnRouteFailed -> Situation.Exit), lot Sparkling Sands in the Baseline-IP save; fires at random after load, with and without our fixes [verified: 27 probe-out runs from 2026-10-12, before the v0.1.6 hotfix; all frames EA]",
+   "passFrames": ["Fixes+WeddingArchKeepHook:OnRouteFailed"],
+   "why": "EA WeddingCeremony.CleanUp dereferences null when the route to the wedding arch fails (InteractionQueue DeQueue -> CleanupInteraction -> OnRouteFailed -> Situation.Exit), lot Sparkling Sands in the Baseline-IP save; fires at random after load, with and without our fixes [verified: 27 probe-out runs from 2026-10-12, before the v0.1.6 hotfix; all frames EA; probe-out/20261012-174026 etc. have no Ts3Fixes assembly loaded]. Since weddingarchkeep (docs/546 §12, ON in master-1116) the stack runs through Ts3Fixes.Fixes+WeddingArchKeepHook:OnRouteFailed and EA's body renamed OnRouteFailedOrig: that frame pair only appears when the hook returned false and EA's unchanged body ran (a state the fix replaced never reaches the Orig body) [verified code, WeddingArchKeep.cs]; same NRE offset 0x3b as the all-EA 2026-10-16..10-20 runs. Seen 2026-11-15 21:13 and 2026-11-16 13:44 (mono-jitfault-correct-1116 ip-jitfault-on, JIT on; not JIT: the all-EA runs predate the JIT).",
    "first_seen": "2026-10-12",
    "evidence": [
     "probe-out/20261012-174026/events.jsonl",
     "probe-out/20261025-034427/events.jsonl",
     "<Documents>/Electronic Arts/The Sims 3/ScriptError_*__10-25-2026__08-31-19__FED401E4.xml",
     "<Documents>/Electronic Arts/The Sims 3/ScriptError_*__10-25-2026__03-46-48__BB72BED7.xml",
-    "hotfix gate job ip-hf-matrix reload case, 2026-10-25"
+    "hotfix gate job ip-hf-matrix reload case, 2026-10-25",
+    "<Documents>/Electronic Arts/The Sims 3/ScriptError_*__11-15-2026__21-13-56__867FA881.xml",
+    "<Documents>/Electronic Arts/The Sims 3/ScriptError_*__11-16-2026__13-44-05__5E6E00F2.xml"
    ]
   },
   {
