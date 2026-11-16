@@ -6523,3 +6523,10 @@ Read in the decompiled class library and the call-graph index (`game-copy/analys
 | I-488-3 | 124 §17.12 | The exact path picks as vanilla for seen NPCs (0 dry misses on the crowd) | every pushed score is the game's C1; misses only from pairs left out of the bands (§16.1) | `mono-autshadow-seenexact-1115.json` dry job | top-10, top-1, replay misses 0 | any miss | inferred |
 | I-488-4 | 124 §17.12 | Seen-NPC exact go-live gains ~+4.3 ms/s on the BP crowd, ~0 in natural play | inventory row B11, docs/222 §11.5 | `mono-autshadow-seenexact-timing-1115.json` | outside the pooled noise band | inside it | inferred |
 | I-488-5 | races-handoff §6 | IC pass-through can take at most ~0.5-0.6 ms/s off the sim for today's rows | mono-cost17 object bodies 47-58 us a cut at ~10 cuts/s [measured] | per-IC body split on Mode R BP/IP with tier-2 rows | load-constant ICs >= 1 ms/s | < 1 ms/s | inferred |
+
+## 500. Camera sweep segment clock vs Apex frame profiler tick_ms (2026-11-17, docs/280; built, no run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-500-1 | 280 §1 | The agent's `Environment.TickCount` (as uint32) equals the low 32 bits of Apex's `tick_ms` (GetTickCount64), so camera_sweep segments split `ApexRadiance_FrameTimeline.csv` exactly | Mono on Windows reads GetTickCount; Apex writes GetTickCount64 (frame_profiler.cpp:3278) [verified Apex side only] | first `camera-sweep-apexprof-1117` run: `camera` column 0 in still_start / still_end rows, `eye_target_m` changing in zoom rows | rows match segment motion | still rows show motion or offsets ~ms off | inferred |
+| I-500-2 | 280 §1 | `SetPositionAndTarget` at 5-180 m from the target is not clamped by the live camera's zoom limits | camera_pan sets 25 m freely; zoom limits unread | segment `distEnd` in `<tag>-camsweep.json` | zoom_smooth / zoom_steps end ~30 m and min/max reached | distEnd stuck at a limit | inferred |
