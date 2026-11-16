@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.268-motive1116"  // feature/m2-motive-jit-1116 on master-1116c: [MonoJit] YRows (docs/537 §31, default 0)
+#define TS3NATIVE_VERSION "0.36.269-motive1117"  // feature/m2-motive-jit-1116 on master-1116c: [MonoJit] YRows (docs/537 §31, default 0) + simler90 twin row (§31.1)
 #endif
 
 typedef unsigned char u8;
