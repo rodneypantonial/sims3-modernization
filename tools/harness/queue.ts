@@ -1029,6 +1029,11 @@ export function fixActivity(p0: any, p1: any, t0: any, t1: any, cfg: { fixesOn?:
       counters[gate] = { before: p0 && gate in p0 ? Number(p0[gate]) : null, after: Number(p1[gate]) };
       const up = Number(p1[gate]) - Number(p0?.[gate] ?? 0);
       if (up <= 0) { notes.push(`${a.what}: not reached (${gate} rose ${up}: the 3 AM venue cleanup had not armed the stuck checks yet)`); continue; }
+      // EA's RunStuckCheckHelper.CreateAlarm fires each armed check 20-60 sim min later: a pass that ended < 60 sim min before
+      // the end read queued nothing yet (sv-jitsmall-time 11-16, Mode=2 verify: the time-sliced pass took most of the night)
+      const end = [...(Array.isArray(p1.easpread_log) ? p1.easpread_log : [])].reverse().map(l => /^simmin (\d+) venue cleanup \(ours\)/.exec(String(l))).find(Boolean);
+      const left = end ? Number(t1?.minutes_total) - Number(end[1]) : NaN;
+      if (left < 60) { notes.push(`${a.what}: not reached (venue cleanup ended at simmin ${end![1]}, ${Math.round(left)} sim min before the end; EA fires the stuck checks 20-60 sim min after arming)`); continue; }
     }
     if (eventCovered(a.when!, t0, t1)) fails.push(`self check: ${a.what} on but ${a.counters.join('+')} ${a.when === 'load' ? 'is' : 'rose'} ${d} although sim time ${t0?.clock}+${Math.round(Number(t1?.minutes_total) - Number(t0?.minutes_total))} min covered ${a.when === '3am' ? '03:00' : 'the after-load pass'}: fix idle, run void`);
     else notes.push(`${a.what}: not reached (sim ${t0?.clock ?? '?'} +${Math.round(Number(t1?.minutes_total) - Number(t0?.minutes_total)) || 0} min, no ${a.when === '3am' ? '03:00' : 'after-load pass'})`);
@@ -1504,6 +1509,10 @@ if (values['self-check']) {
   assert.deepEqual([eaR.fails.length, eaR.notes, eaR.counters.easpread_lots_passes], [1, ['ts3fixes stuckcheckasync: not reached (easpread_lots_passes rose 0: the 3 AM venue cleanup had not armed the stuck checks yet)'], { before: 3, after: 3 }]);
   assert.match(fixActivity(ea, { ...ea, easpread_lots_passes: 4 }, night[0], night[1]).fails.join(), /stuckcheckasync on but .* rose 0/);
   assert.match(fixActivity(ea, { ...ea, easpreadlots: false }, night[0], night[1]).fails.join(), /stuckcheckasync on but .* rose 0/);
+  // pass ended < 60 sim min before the end (EA's 20-60 min alarms): not reached; >= 60 min (or no log line) = judged
+  const eaLog = (m: number) => ({ ...ea, easpread_lots_passes: 4, easpread_log: [`simmin ${m} venue cleanup (ours): cleaned 3, virtual-slot lots 0, season only 1, velvet ropes 0, NPCs seeded 2, stuck checks armed 300, failed steps 0; 900 ticks, longest 9.1 ms, most units in a tick 64`, "simmin 290 venue cleanup (game's): lots per kind: cleaned 3", 'simmin 295 venue cleanup stopped: world gone'] });
+  assert.match(fixActivity(ea, eaLog(280), night[0], night[1]).notes.join(), /not reached \(venue cleanup ended at simmin 280, 20 sim min/);
+  assert.match(fixActivity(ea, eaLog(200), night[0], night[1]).fails.join(), /stuckcheckasync on but .* rose 0/);
   // fixesReport (docs/202 §3.6.3): prefix-matched numbers before/after, lists as read, switches and other keys skipped
   const uf0 = { unseenfbpre: true, unseenfbpre_rj_samelot: 1 }, uf1 = { ...uf0, unseenfbpre_rj_samelot: 9, unseenfbleave_rj_goalseen: 2, unseenfbpre_callers: ['3 Foo.Run'], unseenenv_x: 1 };
   const ufR = fixActivity(uf0, uf1, night[0], night[1], jobFixesCfg({ fixesOn: 'unseenfbpre', fixesReport: 'unseenfb' }));
