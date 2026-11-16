@@ -62,3 +62,12 @@ DoorFast predicts the same door asks natively from mirrored door data and runs f
 reaches DoorMemo / DoorMemoX, and an ask it lets through is memoized as now. Both are exact under their own self-checks, so both
 on is consistent. Merging both needs a textual merge in `HcDoorEnter` (both edit its first lines) and in `ApplyHostCalls`
 (PR #395 still rejects `DoorMemoX` > 2: keep 3).
+
+## 5. Household rule (2026-11-16)
+
+In the acting modes (1, 3) a memo answer is used only when the running route job is known unseen (scope 2 or a ts3fixes
+`uf` mark) or a seen NPC's (scope 3, ts3fixes op 13). Household and selected Sims (op 10, scope 1) and unknown scope (no
+answer, 0) always get the live host call, so their door answers are exactly vanilla [verified: selftest `TestAskLent`, one
+case per scope]. Their live answer is still kept for others and compared with a valid row, so a stale row seen on a household
+ask turns the memo off for the session. Counter `ts3native_doorgen.exempt` (0x20) counts those asks. The scope (`t_hcScope`) is set at each worker job start from `j->kdScope`. PR #430's 0 mismatches covered all scopes, NPCs
+included, so the restricted memo ships ON: `DoorMemoX=3` in the ini, `doorgen` on in ts3fixes.
