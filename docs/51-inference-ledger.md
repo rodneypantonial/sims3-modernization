@@ -6576,3 +6576,9 @@ Read in the decompiled class library and the call-graph index (`game-copy/analys
 | I-495-3 | 274 §8.1 | Our handler stays in front of LotManager's on `sOnObjectLotUpdateEventHandler` (LotManager re-subscribes behind ours after a quit; ours is put in front again) | `Delegate.Combine` order | same; wrong hits on room lists after travel | 0 | > 0 | inferred |
 | I-495-4 | 274 §8.2 | A per-tick table of in-world actors plus the game's filters gives the game's set for >= 99% of unseen pulses | docs/274 §3.2 dry rebuild 99.1% at up to 240 ticks of age [measured]; table age 0 | same | `bcposdry_set_eq / compared` >= 0.99 | < 0.99 | inferred |
 
+## 500. Camera sweep segment clock vs Apex frame profiler tick_ms (2026-11-17, docs/280; built, no run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-500-1 | 280 §1 | The agent's `Environment.TickCount` (as uint32) equals the low 32 bits of Apex's `tick_ms` (GetTickCount64), so camera_sweep segments split `ApexRadiance_FrameTimeline.csv` exactly | Mono on Windows reads GetTickCount; Apex writes GetTickCount64 (frame_profiler.cpp:3278) [verified Apex side only] | first `camera-sweep-apexprof-1117` run: `camera` column 0 in still_start / still_end rows, `eye_target_m` changing in zoom rows | rows match segment motion | still rows show motion or offsets ~ms off | inferred |
+| I-500-2 | 280 §1 | `SetPositionAndTarget` at 5-180 m from the target is not clamped by the live camera's zoom limits | camera_pan sets 25 m freely; zoom limits unread | segment `distEnd` in `<tag>-camsweep.json` | zoom_smooth / zoom_steps end ~30 m and min/max reached | distEnd stuck at a limit | inferred |
