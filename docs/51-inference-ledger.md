@@ -6566,3 +6566,13 @@ Read in the decompiled class library and the call-graph index (`game-copy/analys
 | I-493-3 | 276 §9.2 | `Autonomy.IsRunningLocalAutonomy` at the push decision still holds the value B8 set for this search | field set in B8 of each search, no reset before the push in the decompiled flow | `hhsearch-sv-1116`: `hhsearch_local` close to `aut_l0_n_hh` | within ~10% | far off | inferred |
 | I-493-4 | 277 §7.2 | The `AutonomyManager.Add` read gives DoInteraction's enqueue reason (the other Add caller is rare in natural play) | decompiled idle branch; docs/243 §217: two callers | `hhsearch-sv-1116`: `hhsearch_why_none` small, why-counts sum close to `hhsearch_n` | none < 10% | none large | inferred |
 | I-493-5 | 277 §7.3 | The Keaton burnt tile at 1064.7,52.8,1243.2 sits above the ground floor with no solid floor | goal exactly 3.0 m above the Sims' floor, same shape as splashroof's roof puddles | `burnttilefloor-sv-1116`: `BurntTileCheck list` + on arm | tile listed "nofloor", on arm without the routefail | "floor" (needs a reachability rule) | inferred |
+
+## 495. Env list memo and bcast position table dry probes (2026-11-16, docs/274 §8; built, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-495-1 | 274 §8.1 | Managed lot / room / destroy / place events plus the PlaceObjectOnLot and ExitBuildBuyMode hooks catch every change of the env scan's lot and room lists; the native host filter changes no list without one | `mRoomId` only written via `UpdateObjectLot` / `AddObjectToLot` [verified decompiled]; native list = lot vector + host filter (docs/122 §14.26) | `env-bcast-dry-probe-1116.json` BP + IP | `envlistmemo_hit_wrong` = 0 | > 0 (log lines name lot, room, list) | inferred |
+| I-495-2 | 274 §8.1 | The native lot vector changes no later than the next tick after the managed event | destroy / add order not traced | same | as I-495-1 | as I-495-1 | inferred |
+| I-495-3 | 274 §8.1 | Our handler stays in front of LotManager's on `sOnObjectLotUpdateEventHandler` (LotManager re-subscribes behind ours after a quit; ours is put in front again) | `Delegate.Combine` order | same; wrong hits on room lists after travel | 0 | > 0 | inferred |
+| I-495-4 | 274 §8.2 | A per-tick table of in-world actors plus the game's filters gives the game's set for >= 99% of unseen pulses | docs/274 §3.2 dry rebuild 99.1% at up to 240 ticks of age [measured]; table age 0 | same | `bcposdry_set_eq / compared` >= 0.99 | < 0.99 | inferred |
+
