@@ -1397,6 +1397,33 @@ static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
   }
 }
 
+// "Kind \name" of a pinned handle, for refusal and verify messages (a file name through fileOp: a query can block)
+static std::string handleWhat(const HRec& h) {
+  std::wstring n;
+  if (h.kind == L"File") { LONGLONG pos = 0; fileOp(h.pin, 2, pos, &n); }
+  else if (h.pin) {
+    unsigned char b[1200]{}; UNICODE_STRING* u = (UNICODE_STRING*)b;
+    if (NtQueryObject_(h.pin, 1, b, sizeof b - 2, nullptr) >= 0 && u->Buffer) n.assign(u->Buffer, u->Length / 2);
+  }
+  std::string k, a;  // names are ASCII in practice; enough for a log line
+  for (wchar_t c : h.kind) k += (char)(c < 128 ? c : '?');
+  for (wchar_t c : n) a += (char)(c < 128 ? c : '?');
+  return (k.empty() ? fmt("type %lu", h.type) : k) + (a.empty() ? "" : " " + a);
+}
+// What verify will check on a reinserted handle (type, access, object), tried before any change: one duplicate of the pin
+// into the target, read back, closed again. A rewind applied without this failed verify on the one reinserted handle and
+// ended the game (rewind-games-smoke-1116-1116c, handle 7a8/7ac, docs/270 §35). '' = it comes back as the snapshot's.
+static std::string reinsertProbe(Sess& S, const HRec& h) {
+  HANDLE got = nullptr;
+  if (!DuplicateHandle(GetCurrentProcess(), h.pin, S.p, &got, 0, (h.attrs & 2) != 0, DUPLICATE_SAME_ACCESS)) return fmt("cannot be duplicated back (error %lu)", GetLastError());
+  std::string why = "its duplicate is not in the handle list";
+  for (auto& e : handleList(S.p))
+    if (e.value == (ULONG_PTR)got)
+      why = e.type != h.type || e.access != h.access ? fmt("comes back as type %lu access %lx (snapshot type %lu access %lx)", e.type, e.access, h.type, h.access)
+          : !sameObject(S.p, e.value, h.pin) ? "its duplicate is not the snapshot's object" : "";
+  closeIn(S.p, (ULONG_PTR)got);
+  return why;
+}
 static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) {
   const Snap& s = S.s;
   // handles
@@ -1407,8 +1434,10 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
     auto it = cur.find(h.value);
     bool same = it != cur.end() && it->second.type == h.type && it->second.access == h.access && (!h.pin || sameObject(S.p, h.value, h.pin));
     if (same) { kept.insert(h.value); if (!h.pin) r.add("handlesUnverified", 1); continue; }
-    if (!h.pin) r.refuse(fmt("handle %zx (type %lu, cannot be duplicated) was closed after the snapshot", (size_t)h.value, h.type));
-    else pl.reinsert.push_back(&h);
+    if (!h.pin) { r.refuse(fmt("handle %zx (type %lu, cannot be duplicated) was closed after the snapshot", (size_t)h.value, h.type)); continue; }
+    std::string why = reinsertProbe(S, h);
+    if (why.empty()) pl.reinsert.push_back(&h);
+    else r.refuse(fmt("handle %zx (%s) was closed or replaced after the snapshot and would not come back as the snapshot's object: %s", (size_t)h.value, handleWhat(h).c_str(), why.c_str()));
   }
   for (auto& [o, hs] : pl.waitOn)
     for (DWORD h : hs)
@@ -1602,10 +1631,14 @@ static bool verify(Sess& S, Result& r, const Plan& pl, std::string& err) {
   // handles: the same values, and the same objects where we hold a pin
   auto cur = handleList(S.p);
   if (cur.size() != s.handles.size()) { err = fmt("verify: %zu handles, %zu at the snapshot", cur.size(), s.handles.size()); return false; }
+  std::set<ULONG_PTR> back;
+  for (auto* rh : pl.reinsert) back.insert(rh->value);
   for (auto& hr : s.handles) {
-    bool ok = false;
-    for (auto& e : cur) ok |= e.value == hr.value && e.type == hr.type && e.access == hr.access;
-    if (!ok || (hr.pin && !sameObject(S.p, hr.value, hr.pin))) { err = fmt("verify: handle %zx is not the snapshot's object", (size_t)hr.value); return false; }
+    const HEnt* at = nullptr;
+    for (auto& e : cur) if (e.value == hr.value) at = &e;
+    std::string bad = !at ? "no handle at that value" : at->type != hr.type || at->access != hr.access ? fmt("type %lu access %lx, snapshot type %lu access %lx", at->type, at->access, hr.type, hr.access)
+                    : hr.pin && !sameObject(S.p, hr.value, hr.pin) ? "another object" : "";
+    if (!bad.empty()) { err = fmt("verify: handle %zx (%s, %s) is not the snapshot's object: %s", (size_t)hr.value, handleWhat(hr).c_str(), back.count(hr.value) ? "reinserted" : "kept by the plan", bad.c_str()); return false; }
     if (hr.disk && !(hr.access & (FILE_WRITE_DATA | FILE_APPEND_DATA))) {
       LONGLONG pos = 0;
       if (!fileOp(hr.pin, 0, pos) || pos != hr.pos) { err = fmt("verify: file handle %zx is at %lld, snapshot %lld", (size_t)hr.value, pos, hr.pos); return false; }

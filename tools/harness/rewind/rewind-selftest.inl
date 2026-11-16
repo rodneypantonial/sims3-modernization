@@ -118,6 +118,20 @@ static void caseFiles(const char* exe) {
   CHECK(t.cmd(C_FILE_CLOSE));
   r = rewind(t.S, false);
   CHECK(ok(r) && r.stat("handlesReinserted") == 1 && r.stat("handlesClosed") >= 3 && t.audit());
+  {  // a reinsert verify would reject is refused by the plan, game as it was (docs/270 §35): fake a snapshot access the
+     // duplicate cannot come back with
+    CHECK(t.cmd(C_FILE_CLOSE));
+    HRec* gone = nullptr;
+    for (auto& h : t.S.s.handles) if (h.pin && h.kind == L"File" && !sameObject(t.S.p, h.value, h.pin)) gone = &h;
+    CHECK(gone != nullptr);
+    if (gone) {
+      gone->access ^= FILE_READ_EA;
+      CHECK(refused(rewind(t.S, false), "would not come back") && t.advancing());
+      gone->access ^= FILE_READ_EA;
+      r = rewind(t.S, false);
+      CHECK(ok(r) && r.stat("handlesReinserted") == 1 && t.audit());
+    }
+  }
   if (s.stat("handlesNotPinned") > 0) {  // a handle kind that cannot be duplicated (ETW registration): closing it is refused
     CHECK(t.cmd(C_ETW_CLOSE));
     CHECK(refused(rewind(t.S, false), "cannot be duplicated") && t.advancing());
