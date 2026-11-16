@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 
 namespace Ts3Fixes
@@ -408,5 +409,29 @@ namespace Ts3Fixes
             int u = us > int.MaxValue ? int.MaxValue : (int)us;
             if (u > c[b + 5]) c[b + 5] = u;
         }
+    }
+
+    // docs/275 Z1 zdemptyout (WriterMemos.cs): a private table read once per owner object (its field is written only by the
+    // owner's constructor). Empty = the table exists and has no entry; a null table is never empty (the game's method runs).
+    public sealed class TableKeeper
+    {
+        object mOwner;
+        ICollection mTable;
+        public bool Same(object owner) { return owner != null && ReferenceEquals(owner, mOwner); }
+        public void Keep(object owner, ICollection table) { mOwner = owner; mTable = table; }
+        public ICollection Table { get { return mTable; } }
+        public static bool Empty(ICollection t) { return t != null && t.Count == 0; }
+        public void Clear() { mOwner = null; mTable = null; }
+    }
+
+    // docs/275 M1 decaymemo (WriterMemos.cs): one owner (a buff manager) whose watched entries were all absent at add
+    // generation mGen. A hit needs the same owner and no add since; anything else is a miss and the caller stores again.
+    public sealed class AbsentMemo
+    {
+        object mOwner;
+        int mGen;
+        public bool Hit(object owner, int gen) { return owner != null && ReferenceEquals(owner, mOwner) && gen == mGen; }
+        public void Store(object owner, int gen, bool allAbsent) { mOwner = allAbsent ? owner : null; mGen = gen; }
+        public void Clear() { mOwner = null; }
     }
 }

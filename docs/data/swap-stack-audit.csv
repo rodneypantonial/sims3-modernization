@@ -471,3 +471,8 @@ DoorGenVipHook.RemHook,ResortManager.VIPRoomData,RemoveGuest,DoorGen.cs,RemOrig,
 DoorGenDescHook.GenderHook,SimDescription,set_Gender,DoorGen.cs,GenderOrig,no,no path to a yield in 1 overload(s),DoorGen,keep
 DoorGenDescHook.AgeHook,SimDescription,set_Age,DoorGen.cs,AgeOrig,no,no path to a yield in 1 overload(s),DoorGen,keep
 DoorGenDescHook.PregHook,SimDescription,set_IsVisuallyPregnant,DoorGen.cs,PregOrig,no,no path to a yield in 1 overload(s),DoorGen,keep
+ZdHook.StereoHook,ZombieDanceTimeOut,HasStereoOnTheLot,WriterMemos.cs,StereoOrig,no,no path to a yield in 1 overload(s),docs/275 Z1 zdemptyout: zombie time-out lookups skipped while the table is empty,keep
+ZdHook.TimeOutHook,ZombieDanceTimeOut,UpdateTimeOutOnTheLots,WriterMemos.cs,TimeOutOrig,no,no path to a yield in 1 overload(s),docs/275 Z1 zdemptyout: zombie time-out lookups skipped while the table is empty,keep
+BuffAddHook.AddHook,BuffManager,AddBuff,WriterMemos.cs,AddOrig,yes,BuffManager::AddBuff > BuffManager::AddBuff > .. 2 .. > Simulator::Sleep,docs/275 M1 decaymemo: add generation bumped around every buff add,"keep, stub remap (SavedStacks.cs)"
+BuffAddHook.AddFullHook,BuffManager,AddBuff,WriterMemos.cs,AddFullOrig,yes,BuffManager::AddBuff > BuffManager::AddBuff > .. 2 .. > Simulator::Sleep,docs/275 M1 decaymemo: add generation bumped around every buff add,"keep, stub remap (SavedStacks.cs)"
+DecayMultHook.MultHook,Motive,GetCommodityDecayMultiplier,WriterMemos.cs,MultOrig,no,no path to a yield in 1 overload(s),docs/275 M1 decaymemo: decay multiplier 1 while the three reward buffs are absent,keep
