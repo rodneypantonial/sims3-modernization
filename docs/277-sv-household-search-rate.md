@@ -231,3 +231,46 @@ Decision rule:
   - NRaas Overwatch has stuck-Sim and reset tools but no backoff for idle searches [community-reported, not checked here].
 - The test install contains NRaas ErrorTrap and LynMods (seen in managed stacks). Neither shows up inside the SV B9 caller
   split (§0), but a mod that leaves a household Sim with nothing to pick would only show up in the probe's §5 item 2/4.
+
+## 7. Built 2026-11-16 (branch `feature/hoursmemo-svprobe-1116`, NOT RUN)
+
+### 7.1 The `aut_l0_pairn_hh` "anomaly" (§1) is a report cut, not a counter bug [verified]
+
+- The results md writer (`tools/harness/queue.ts`, the row's verdict cell) cut every cell at 400 characters.
+- In the BP and SV rows the `ts3fixes activity:` list ends exactly at that limit, on `aut_l0_pairn_hh 0->3` and `0->316`. The full values were 397 and 3,163, the same as `aut_l0_n_hh`.
+- The IP row, where the list goes on past `aut_l0_pairn_hh 0->281` (= `n_hh` 281), shows the slot is right.
+- Fix: `mdCell` cuts at the last item boundary (", ", "; ", "<br>") and appends "[cut: full row in the jsonl]" (self-check cases in `queue.ts`). The pair figures of docs/276 (727 per search on SV) stand.
+
+### 7.2 Probe as built (`hhsearchprobe`, test-only switch)
+
+Hook points (all read-only; household Sims are only counted):
+- `AutonomyManager.Add` (`AutQueueHook`): why the Sim was enqueued. It reads the fields `Sim.DoInteraction`'s idle branch just read: `IsRunningLocalAutonomy` as `CanRunAutonomyImmediately` left it, `mLastInteractionWasAutonomous`, `mLastInteractionSucceeded`, `TimeSinceInteractionQueueBecameEmpty`. `ShouldRunLocalAutonomy` is not called, because its getter writes `IsRunningLocalAutonomy`.
+- `Autonomy.ConsiderPerformingAutonomousAction` (`AutPushHook`): every `RunAutonomy` search with `addToQueue` reaches it, with a pick or with null [verified, decompiled].
+- `L0Close` (with `autt2l0` on): the pair count of the same household search.
+
+§5 items, counters fixes-1073..1084 and 1115..1134, per-Sim lines `hhsearch_sims` (top 6 by count):
+
+| §5 item | Where |
+|---|---|
+| 1 actor | per-Sim line: name, SimDescriptionId, pet, selectable, scope; counters `hhsearch_scope_*`, `hhsearch_pets` |
+| 2 outcome | `hhsearch_nopick`, `_busyuser` + `_busyauto` (picked, not queued, by the queue head), `_push`; top 10 pushed picks per Sim |
+| 3 why enqueued | `hhsearch_why_immok`, `_immfail`, `_lt5`, `_5to10`, `_10to60`, `_over60`, `_none`; `hhsearch_nopick_over60` |
+| 4 last interaction | top 10 "previous autonomous pick or user/other, ok/fail" per Sim. EA keeps no name of the last interaction, so the previous autonomous pick stands in; a continuation such as `MopBurnt` shows as its parent `MopBurntTiles` [inferred] |
+| 5 gap | `hhsearch_gap_lt500ms`, `_lt2s`, `_lt10s`, `_ge10s`; `hhsearch_shortgap` (< 2 sim-min) |
+| 6 motive at no pick | lowest of Hunger, Energy, Bladder, Hygiene, Social, Fun, bucketed to 25, top 3 per Sim |
+| 7 lot and level | per-Sim last lot id and level; `hhsearch_activelot` |
+| 8 pairs | `hhsearch_pairs` / `hhsearch_pairn` beside `aut_l0_pairs_hh` / `aut_l0_n_hh` |
+
+- Queues: `tools/harness/queues/hhsearch-sv-1116.json` (SV-Spring + BP-Spring, 12 min each) and `hhsearch-dalexlol-1116.json` (the same two jobs for his machine and save).
+- Offline: `tools/selftest/autlocalprobe` (record, EA idle-branch order, scope, gaps).
+
+### 7.3 `burnttilefloor` as built (§4.1)
+
+- One hook: `Sim+MopBurntTiles+Definition.GetMoppableLocations(lot)`. Both `MopFloorDefintion.Test` and `MopFloor.Run` read the tile list through it [verified, decompiled].
+- Tiles above the ground floor with no solid floor (`level > 0 && !World.HasSolidFloor`, splashroof's floor rule) are left out; EA's order is kept otherwise.
+- Applies to every Sim: the visible outcome equals vanilla's (the tile is never mopped either way). The save is not written.
+- Not covered: a tile that has a floor but cannot be reached (another level with no stairs). If the Keaton tile is one, the repro's on arm still fails and the rule needs a reachability test [inferred risk; `BurntTileCheck list` prints level and floor per tile].
+- Not checked: that a reachable burnt tile is still mopped (no agent `SetBurnt` step yet).
+- Counters fixes-1135..1138 (`burnttile_dropped`, `_lists`, `_empty`, `_err`).
+- Repros `burnt-tile-floor-off` / `-on` force MopBurntTiles 3 times, 60 s apart, on the Keaton lot.
+- Queue `tools/harness/queues/burnttilefloor-sv-1116.json`: the off arm must show the routefail line for goal 1064.7,52.8,1243.2, the on arm must not.

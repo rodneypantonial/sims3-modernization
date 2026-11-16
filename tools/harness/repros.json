@@ -2681,7 +2681,7 @@
   {
     "id": "hours-memo",
     "bug": "Lot.GetHoursOfOperation (from IsOpenVenue: camera, autonomy, route plans, doors, venue visits) re-reads two tuning dictionaries and, on bars, scans all live situations for a bachelor party on every call: 1.09% of managed samples (docs/74 §6.3)",
-    "fix": "ts3fixes ScriptHotSpots.cs HoursMemoHook (switch hoursmemo, tuning kHoursMemo, default off): (answer, open, close) per lot for one sim tick, outputs written only on true as the game's method; nothing kept while paused. hoursmemoverify checks 1 answer in 8 against the game's",
+    "fix": "ts3fixes ScriptHotSpots.cs HoursMemoHook (switch hoursmemo, tuning kHoursMemo, default off): (answer, open, close) per lot for one sim tick, outputs written only on true as the game's method; nothing kept while paused. hoursmemoverify (docs/276 §1.3: venue key per entry, live bachelor-party check on bar hits, so exact mid-tick) checks every kept answer against the game's",
     "save": "Baseline-BP",
     "steps": [
       {
@@ -2747,7 +2747,7 @@
       "min": 1,
       "minutes": 2
     },
-    "expect": "switch on: hoursmemo_hits >> hoursmemo_misses (repeat questions in a tick); hoursmemo_mismatches 0 (a bachelor party started on a bar mid-tick is the only allowed cause; start one by hand on a bar lot to see it); venues open and close at the same hours as with the switch off; no script errors"
+    "expect": "switch on: hoursmemo_hits >> hoursmemo_misses (repeat questions in a tick); hoursmemo_mismatches 0 (exact since docs/276 §1.3: any mismatch is a bug; hoursmemo_checked = hits verified, hoursmemo_barhits = bar answers with the live party check); venues open and close at the same hours as with the switch off; no script errors"
   },
   {
     "id": "venue-memo",
@@ -67299,6 +67299,172 @@
         "args": {
           "speed": "normal"
         }
+      }
+    ]
+  },
+  {
+    "id": "burnt-tile-floor-off",
+    "bug": "Sim+MopBurntTiles offers and runs mopping for every burnt tile World.GetBurntTiles returns, with no floor test; on the SV-Spring Keaton lot every MopBurnt plan in 11 runs aimed at goal 1064.7,52.8,1243.2 (3.0 m above the Sims' floor) and ended FailedBecauseNoDestinationSpecified; the tile stays burnt, so autonomy offers it again (docs/277 §3)",
+    "fix": "ts3fixes BurntTileFloor.cs: burnttilefloor (default off), all Sims (outcome as vanilla: the tile is never mopped either way): burnt tiles above the ground floor with no solid floor are left out of MopBurntTiles' GetMoppableLocations, so Test no longer offers them and Run never plans to them. Check: BurntTileCheck (list, push, result)",
+    "save": "Baseline-SV-Spring",
+    "note": "Off arm. Needs the Keatons (active household) on their lot. 'push' queues EA's MopBurntTiles for every household human on the active lot (forces the try; the Sims also try on their own every few sim-minutes). The routefail line (routefaillog, on in release) names MopBurnt and the goal.",
+    "expect": "off: >= 1 routefail line 'MopBurnt, Plan async FailedBecauseNoDestinationSpecified ... goal 1064.7,52.8,1243.2'; burnttile_* stay 0",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "burnttilefloor": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "list"
+          ]
+        },
+        "note": "burnt tiles on the active lot and how many have no floor"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "note": "try 1: queue MopBurntTiles",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "note": "try 2: queue MopBurntTiles",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "note": "try 3: queue MopBurntTiles",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "counters 1135-1138"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "burnttilefloor": false
+        },
+        "note": "back to the default"
+      }
+    ]
+  },
+  {
+    "id": "burnt-tile-floor-on",
+    "bug": "Sim+MopBurntTiles offers and runs mopping for every burnt tile World.GetBurntTiles returns, with no floor test; on the SV-Spring Keaton lot every MopBurnt plan in 11 runs aimed at goal 1064.7,52.8,1243.2 (3.0 m above the Sims' floor) and ended FailedBecauseNoDestinationSpecified; the tile stays burnt, so autonomy offers it again (docs/277 §3)",
+    "fix": "ts3fixes BurntTileFloor.cs: burnttilefloor (default off), all Sims (outcome as vanilla: the tile is never mopped either way): burnt tiles above the ground floor with no solid floor are left out of MopBurntTiles' GetMoppableLocations, so Test no longer offers them and Run never plans to them. Check: BurntTileCheck (list, push, result)",
+    "save": "Baseline-SV-Spring",
+    "note": "On arm. Needs the Keatons (active household) on their lot. 'push' queues EA's MopBurntTiles for every household human on the active lot (forces the try; the Sims also try on their own every few sim-minutes). The routefail line (routefaillog, on in release) names MopBurnt and the goal.",
+    "expect": "on: no 'MopBurnt, Plan async FailedBecauseNoDestinationSpecified' routefail line for goal 1064.7,52.8,1243.2; burnttile_dropped and burnttile_lists > 0; burnttile_err 0; 'list' still shows the tile (save unchanged)",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "burnttilefloor": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "list"
+          ]
+        },
+        "note": "burnt tiles on the active lot and how many have no floor"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "note": "try 1: queue MopBurntTiles",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "note": "try 2: queue MopBurntTiles",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "push"
+          ]
+        },
+        "note": "try 3: queue MopBurntTiles",
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "counters 1135-1138"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "burnttilefloor": false
+        },
+        "note": "back to the default"
       }
     ]
   },
