@@ -1088,6 +1088,11 @@ A writable view shared with another process that is neither ours nor the bridge'
   only by the target, the view is restored (`viewsSharedSelf`); with a second process holding it, it is left alone and
   named with that process's pid. `threads`: a 300 ms work item, refused with `retries` 2, taken after it ends with
   `retries` 40. Full rewind selftest PASS, selftest-all 0 FAIL.
+- Fix 2026-11-16 (extshare flake, 2 of 60 `refusals` runs): after the first shared-looking view, the owner scan holds a
+  duplicate of every section handle in the system, so a later view of the target's own unnamed section counted more handles
+  than the target holds and went through the scan too (`viewsSharedSelf` 2: still restored, never foreign). The tool's
+  duplicates are no longer counted; the extshare toy maps an unnamed section above the named view, so the case fails every
+  time without the fix (3 of 3) instead of by address layout.
 - ts3native is unchanged: `ts3native.asi.rewind-park-1115` stays pinned.
 
 ## 22. Rerun 5: a wininet pool work item at every snapshot (2026-11-16)
@@ -1444,6 +1449,84 @@ game. Pushed to the fork branch of draft PR 89.
   pool texture written by `UpdateTexture` from a system memory texture; cannot be locked; written after the snapshot
   the snapshot stays; after a rewind it holds its old contents float for float (values outside 0..1); twice; then the
   game's next `UpdateTexture` finds both alike. Before the fix this case ends in the pilot's refusal.
+
+## 32. Threads that end during a long job (2026-11-16, branch `feature/rewind-thread-exits-1116`)
+
+- First in-queue rewind on the new bridge pair (queue `mono-autshadow-seenexact-1116-rerun1-1116-1116b`, job
+  bp-seen-dry-crowd): refused. The snapshot was taken after bp-seen-smoke's load, 32 min (one job) earlier. Two threads
+  had ended and one was in another NtWaitForSingleObject wait (its owner was cut off by the queue's 200-character line).
+- Owners [verified: SysWOW64 module bases of this boot, then disassembly of the start routines]:
+  - 76dd3bf0 = combase.dll+0x123bf0: COM RPC thread-cache worker entry (thread id into the cache object, worker loop,
+    cleanup, FreeLibraryAndExitThread). The loop waits on its own event with a 30 s timeout (0x7530) and leaves the cache
+    when idle [inferred from the code shape].
+  - 74497710 = mswsock.dll+0x17710: Winsock async worker. Loops on NtRemoveIoCompletion; the last worker waits with a
+    300 s relative timeout and on timeout swaps the global worker count 1 -> 0 and exits [verified: disassembly].
+- Rule: a snapshot thread that ended still refuses, always. No class is allowed:
+  - combase and mswsock keep a user-mode cache entry or worker count. The memory restore puts it back, so work would be
+    handed to a thread that no longer exists (a hang).
+  - Even an idle ntdll pool worker cannot be left out. The kernel decommits the dead thread's TEB pages in the TEB
+    region, and `VirtualAllocEx(MEM_COMMIT)` from outside fails there with error 87 (toy: a rewind with the pool hold
+    lifted failed dirty at the TEB allocation). Pool workers are already held by §25, so they do not end.
+  - Threads are never made again.
+- What changed: the refusal names the start module and the worker class (`thread N (start combase.dll+123bf0, COM RPC
+  cache worker (ends after 30 s idle)) exited after the snapshot`). The queue logs the tool's full reason list
+  (`rewind: why in full:`). Toy `threads`: a game thread ends -> refused naming rewind-toy.exe; a pool worker ends (hold
+  lifted) -> refused before any change, toy runs pool work after it. All toy cases PASS.
+- Workers made after the snapshot stay safe to reap (§16.3): the memory rollback removes their cache entry or count too.
+- Keeping the workers alive (built; the names come from Microsoft's public symbols for this Windows build, found by
+  disassembly) [verified: static + toy]:
+  - mswsock: `SockAsyncThread` takes the 300 s timeout only while the global reference count is 1 (`cmovg`: above 1
+    it waits with no timeout). `WSPAsyncSelect` -> `SockAsyncSelectHelper` -> `SockCheckAndReferenceAsyncThread` adds a
+    reference. `SockAsyncSelectCompletion` re-arms the AFD poll (`SockProcessAsyncSelect`) and drops the reference
+    only when the select ends. So one live `WSAAsyncSelect` registration keeps the thread in a wait with no timeout,
+    with no traffic needed. ts3native `RewindKeepAsync` (only with `[Rewind] Park=1`, never in release defaults) does
+    this: a message-only window and one `WSAAsyncSelect(FD_ACCEPT)` on a TCP socket listening on 127.0.0.1 at a free
+    port. Nobody connects, so `[Rewind] Offline` holds. ws2_32 and user32 are loaded by name only in that mode. Log line:
+    `[Rewind] keepalive on`. Toy `keepalive`: after the same calls, the mswsock thread at the snapshot is in
+    `NtRemoveIoCompletion` with a NULL timeout, and the rewind is exact.
+  - combase: cannot be kept alive cleanly. `CRpcThread::WorkerLoop` waits 30 s on its own event. Work goes to the head
+    of `CRpcThreadCache::_pFreeList` (users: `OXIDEntry::PostCall` for cross-apartment calls into the MTA,
+    `CROIDTable::EnsureWorkerThread`, GIT revoke, `CDllHost::GetApartmentActivators`). A 20 s call would keep only one
+    cached thread alive, and the others would still end. Fallback: settle for this worker only. The tool has a new
+    command `settle <s> [module]` (no freeze; it polls the live threads' start modules), and queue-rewind runs
+    `settle 40` before each snapshot. That costs at most 40 s per group, and usually the remainder of the 30 s idle
+    time. If combase threads are still there, the snapshot is taken anyway (note line); a rewind then refuses if one
+    ends. Toy `keepalive`: settle returns at once when no thread matches, and waits its time and names them when they
+    stay.
+- combase in-memory patch (built after the settle wait, only with `[Rewind] Park=1`) [verified: static + ts3native
+  selftest]: `RewindCombaseKeep` (ts3native, on the keepalive thread at start) scans combase's loaded `.text` for a
+  wildcarded 55-byte block of `CRpcThread::WorkerLoop`. The block runs from the `WaitCoalesced` arguments
+  (`lea eax,[esp+?]; mov ecx,7530h; push eax; xor eax,eax; inc eax; push eax; push ecx; push ecx; push esi; mov edx,eax;
+  mov ecx,edi; call ?`) through the result handling (`test eax,eax; movzx ebx,bl; push 1; pop eax; cmovs ebx,eax; ...;
+  je ?`) to the fallback `push eax; push 7530h; push [esi]; call [?]` (WaitForSingleObjectEx). Calls, stack offsets and
+  jumps are wildcards, so the block is found wherever the function moves. Only the two imm32 values are written, both
+  to 0xFFFFFFFF:
+  - +5 is `mov ecx, 7530h`: WaitCoalesced's due time and tolerance. Its timer is then set about 49.7 days out. The
+    multiply by -10000 is 64-bit, so there is no overflow.
+  - +47 is `push 7530h`: the fallback's timeout. It then waits INFINITE.
+  So a cache worker never times out, and the cache keeps its idle threads. Written with VirtualProtect, write, restore
+  and FlushInstructionCache, in this process only; the file is never touched. Exactly one match is required. Otherwise
+  it logs `[Rewind] combase keepalive: pattern not found, settle wait used (combase <version>, <n> matches)` and changes
+  nothing. On success it logs `[Rewind] combase keepalive: patched (combase <version>, ...)`. queue.ts then passes
+  `settleS: 0` (`COMBASE_KEPT`) and the snapshot skips the settle wait. ts3native selftest: synthetic 0/1/2-copy cases,
+  then the system combase.dll read from disk, 10.0.26100.9818: **1 match**. Then the patch applied in the selftest's own
+  process: the pattern no longer matches, and the patched form matches once. Limit: a cache worker already in its 30 s
+  wait when the patch lands keeps that one wait. The patch runs at ts3native start, before the game's COM use.
+- Stopping the workers at the source instead (checked first, not possible from static data alone):
+  - mswsock: no game module imports `WSAAsyncSelect` (ws2_32 #101). Checked: TS3W.exe, TSLHost.dll and the ASI
+    loader (`Bin\ddraw.dll`, Ultimate ASI Loader). The worker is also started by `SockDoConnectReal` (connect
+    completion through `SockAsyncConnectCompletion`) [inferred: a connect in a non-blocking mode]. TS3W.exe (ordinals
+    4 connect and 10 ioctlsocket, used by EA's own socket code, not wininet, so `[Rewind] Offline` does not block it),
+    TSLHost.dll (wsock32 connect) and the ASI loader (connect + WSAEventSelect) can all do that. Which one does it in a
+    rewind run is not known; it needs the creator's stack at run time. So the keepalive stays.
+  - combase: the cache serves cross-apartment calls into the MTA (`OXIDEntry::PostCall`) and COM's own housekeeping.
+    Likely users at load are audio (MMDevAPI/WASAPI), text input (msctf) or shell calls [inferred]. None of these can be
+    turned off safely, so the settle wait stays.
+- Fallback load: after a refused or failed rewind, `rwStart` -> `reloadGame` drops the old snapshot, and the
+  `rwNext && !sess.rw` check right after the load takes a new one when the next job is in the same group (queue.ts
+  game-start block). So the next job already rewinds to the newest snapshot. No change needed.
+- Thread 71284 (the NtWaitForSingleObject wait with other arguments): not identified yet. The next refusal's
+  `rewind: why in full:` line gives its start and return sites.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 
