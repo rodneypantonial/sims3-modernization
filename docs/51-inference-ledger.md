@@ -6523,3 +6523,11 @@ Read in the decompiled class library and the call-graph index (`game-copy/analys
 | I-488-3 | 124 §17.12 | The exact path picks as vanilla for seen NPCs (0 dry misses on the crowd) | every pushed score is the game's C1; misses only from pairs left out of the bands (§16.1) | `mono-autshadow-seenexact-1115.json` dry job | top-10, top-1, replay misses 0 | any miss | inferred |
 | I-488-4 | 124 §17.12 | Seen-NPC exact go-live gains ~+4.3 ms/s on the BP crowd, ~0 in natural play | inventory row B11, docs/222 §11.5 | `mono-autshadow-seenexact-timing-1115.json` | outside the pooled noise band | inside it | inferred |
 | I-488-5 | races-handoff §6 | IC pass-through can take at most ~0.5-0.6 ms/s off the sim for today's rows | mono-cost17 object bodies 47-58 us a cut at ~10 cuts/s [measured] | per-IC body split on Mode R BP/IP with tier-2 rows | load-constant ICs >= 1 ms/s | < 1 ms/s | inferred |
+
+## 496. M2: `[MonoJit] YRows` for Motive.UpdateMotiveWithDecay (2026-11-16, docs/537 §31; built + host corpus, no game run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-496-1 | 537 §31 | In the game the posture callvirt to `InSwingPosture` / `InWalkerPosture` exits to EA's callvirt (no lazy cell, BoundCall bound 0), so their yields run on EA's frames | monojit.cpp `JitGuardFill` / `JitBoundEmit` read; host yield task same hash in 19 runs interpreted and compiled | `m2-motive-correct-1116`: no fault, no MISMATCH, script errors 0 with BabySwing / walker in play | 0 faults, 0 script errors | a fault or a script error in a yield path | inferred |
+| I-496-2 | 537 §31 | The game's exits per compiled call of the method are lower than the host's ~19 (host inputs over-weight throws and posture calls) | host count over 576 synthetic inputs | `jitcount yrow` line in `m2-motive-correct-1116` | other exits / entries well below 19 | about 19 or more: M2 parks | inferred |
+| I-496-3 | 537 §31 | YRows=1 gains >= 1.0 ms/s on BP and IP | docs/275 §4.3 estimate 1.0-2.3 ms/s from 2-3 ms/s self time | `m2-motive-time-1116` ABBA | >= 1.0 ms/s both worlds, halves agree | < 1.0 ms/s: park | inferred |

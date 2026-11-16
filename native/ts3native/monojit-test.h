@@ -880,6 +880,22 @@ static void TestMonoJitCount() {
     assert(JtcFind("jitmat 1 ", " 0 Ns.S.ctor"));
     sprintf_s(want, "jitnew %d 0 1 0 1C Ns.S.ctor", nem);
     assert(JtcFind(want));
+    {  // docs/537 §31: a YRows method gets its uncapped summary line, only with YRows=1 (own name: the test methods share one)
+        static const JitRow yr = {"Ns.Cls.YRow", 1, {0}};
+        char keep[96];
+        strcpy_s(keep, g_jitMeth[fm].name), strcpy_s(g_jitMeth[fm].name, "Ns.Cls.YRow");
+        const JitRow* yp0 = g_jitYRowP;
+        const int yn0 = g_jitYRowCnt;
+        g_jitYRowP = &yr, g_jitYRowCnt = 1;
+        g_jtcN = 0;
+        JcnReportTo("test", JtcSink);
+        assert(!JtcFind("jitcount yrow "));
+        g_jitYRows = true, g_jtcN = 0;
+        JcnReportTo("test", JtcSink);
+        assert(JtcFind("jitcount yrow Ns.Cls.YRow: entries 2, ret exits 0, other exits 2, exit sites taken 1, call-exit sites taken 1"));
+        g_jitYRows = false, g_jitYRowP = yp0, g_jitYRowCnt = yn0;
+        strcpy_s(g_jitMeth[fm].name, keep);
+    }
 
     VirtualFree(g_jcn, 0, MEM_RELEASE), g_jcn = NULL;
     g_jtLen[0xF4] = 1;
@@ -1891,6 +1907,21 @@ static void TestMonoJit() {
     g_jitUser[0] = "Cls.Meth";
     assert(JitListed("Ns.Cls.Meth") && !JitListed("NsCls.Meth"));
     g_jitUserN = 0;
+    // docs/537 §31 YRows: the hand-checked Y rows are listed and their hash known only with [MonoJit] YRows=1 (default 0)
+    {
+        static JitRow yrow = {"Motive.UpdateMotiveWithDecay", 8, {0}};
+        memcpy(yrow.sha, sha, 32);
+        const JitRow* yp0 = g_jitYRowP;
+        const int yn0 = g_jitYRowCnt;
+        assert(!g_jitYRows && yn0 >= 1 && !strcmp(kJitYRows[0].key, "Motive.UpdateMotiveWithDecay") && kJitYRows[0].size == 5132);
+        g_jitYRowP = &yrow, g_jitYRowCnt = 1;
+        const char* full = "Sims3.Gameplay.Autonomy.Motive.UpdateMotiveWithDecay";
+        assert(!JitListed(full) && !JitHashKnown(full, "UpdateMotiveWithDecay", 8, sha));
+        g_jitYRows = true;
+        assert(JitListed(full) && JitHashKnown(full, "UpdateMotiveWithDecay", 8, sha) && !JitHashKnown(full, "UpdateMotiveWithDecay", 9, sha));
+        assert(!JitListed("Sims3.Gameplay.Autonomy.Motive.Update") && !JitListed("XMotive.UpdateMotiveWithDecay"));
+        g_jitYRows = false, g_jitYRowP = yp0, g_jitYRowCnt = yn0;
+    }
     // an [IlPatch] spec's patched form counts as known, under that method's name only
     assert(JitHashKnown("X.Y.Z", kIlpSpecs[0].name, 1, kIlpSpecs[0].builds[0].patched) && !JitHashKnown("X.Y.Z", "NotThatName", 1, kIlpSpecs[0].builds[0].patched));
     *(BYTE**)(mP.rm + 8) = (BYTE*)16;  // a fault in the compiler: counted, no more compiles, the session goes on

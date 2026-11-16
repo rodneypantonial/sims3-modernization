@@ -100,6 +100,12 @@ struct JitRow { const char* key; DWORD size; BYTE sha[32]; };
 #include "monojit-list.h"  // kJitRows, kJitRowN: the built-in list, name + size + SHA-256 of each known IL body (tools/jit-hot.ts --emit-native)
 static const JitRow* g_jitRows = kJitRows;
 static int g_jitRowN = kJitRowN;
+// docs/537 §31 (M2), default 0: [MonoJit] YRows=1 adds kJitYRows, the hand-checked class-Y methods (tools/jit-hot.ts Y_ADMIT; today
+// Motive.UpdateMotiveWithDecay), to the list. Their yields are reached only through unlisted virtual targets: the call site exits to
+// EA's callvirt, the method keeps EA's frame (no lazy body: clauses), and the resume dispatches the compiled word after the call.
+static bool g_jitYRows;
+static const JitRow* g_jitYRowP = kJitYRows;
+static int g_jitYRowCnt = kJitYRowN;
 static char g_jitUserBuf[512];       // [MonoJit] List=: narrows the built-in list (a name not in it stays refused: no known hash)
 static const char* g_jitUser[32];
 static int g_jitUserN;
@@ -153,6 +159,7 @@ static const char* JitMethodName(const u8* rm, char* buf, int n) {  // "ns.Class
 static bool JitListed(const char* full) {
     bool hit = false;
     for (int i = 0; i < g_jitRowN && !hit; i++) hit = JitEndsWith(full, g_jitRows[i].key);
+    for (int i = 0; g_jitYRows && i < g_jitYRowCnt && !hit; i++) hit = JitEndsWith(full, g_jitYRowP[i].key);
     if (!hit || !g_jitUserN) return hit;
     for (int i = 0; i < g_jitUserN; i++) if (JitEndsWith(full, g_jitUser[i])) return true;
     return false;
@@ -618,6 +625,27 @@ static int JcnReportTo(const char* why, JcnOut out) {
         if (!S.n || S.meth >= g_jitMethN) continue;
         sprintf_s(line, "jitexit %d %X %s %s %ld", S.meth, S.op, JcnOpName(S.op), S.slow ? "slow" : "op", S.n);
         put();
+    }
+    // docs/537 §31 (M2 gate): one uncapped line per YRows method (the capped jitexit rows of ~5k methods can leave them out):
+    // entries, ret exits, other exits, exit sites taken, call-exit sites (call, con.call, callvirt, con.callvirt, newobj) taken
+    for (int m = 0; g_jitYRows && m < g_jitMethN; m++) {
+        bool y = false;
+        for (int i = 0; i < g_jitYRowCnt && !y; i++) y = JitEndsWith(g_jitMeth[m].name, g_jitYRowP[i].key);
+        if (!y) continue;
+        LONG rets = 0, exits = 0;
+        int taken = 0, callTaken = 0;
+        for (int s = 0; s < t->siteN; s++) {
+            const JcnSite& S = t->site[s];
+            if (S.meth != m || !S.n) continue;
+            const char* on = JcnOpName(S.op);
+            taken++;
+            if (!strncmp(on, "ret", 3)) { rets += S.n; continue; }
+            exits += S.n;
+            if ((S.op >= 0xEA && S.op <= 0xED) || S.op == 0xF4) callTaken++;
+        }
+        sprintf_s(line, "jitcount yrow %s: entries %ld, ret exits %ld, other exits %ld, exit sites taken %d, call-exit sites taken %d",
+                  g_jitMeth[m].name, t->calls[m], rets, exits, taken, callTaken);
+        out(line);
     }
     sprintf_s(line, "jitcount: end %s #%d, %d lines, %d left out (cap %d)", why, ++t->reports, lines, cut, JCN_LINES);
     out(line);
@@ -2823,6 +2851,8 @@ static JitMeth* JcMethOfRm(const u8* rm) { const JitEnt* en = JitFind(*(const DW
 static bool JitHashKnown(const char* full, const char* mn, DWORD size, const BYTE sha[32]) {
     for (int i = 0; i < g_jitRowN; i++)
         if (g_jitRows[i].size == size && !memcmp(g_jitRows[i].sha, sha, 32) && JitEndsWith(full, g_jitRows[i].key)) return true;
+    for (int i = 0; g_jitYRows && i < g_jitYRowCnt; i++)
+        if (g_jitYRowP[i].size == size && !memcmp(g_jitYRowP[i].sha, sha, 32) && JitEndsWith(full, g_jitYRowP[i].key)) return true;
     for (int i = 0; i < kIlpSpecN; i++) {  // a core that carries an [IlPatch] fix in the converter's form (docs/527 §1)
         if (strcmp(mn, kIlpSpecs[i].name)) continue;
         for (DWORD b = 0; b < kIlpSpecs[i].nBuilds; b++) if (!memcmp(kIlpSpecs[i].builds[b].patched, sha, 32)) return true;
@@ -3114,6 +3144,7 @@ static bool ApplyMonoJit(const wchar_t* ini) {
         else Log("jit: CellHash: no memory for the index, linear scan");
     }
     g_jitClauseLazy = GetPrivateProfileIntW(L"MonoJit", L"ClauseLazy", 0, ini) != 0;  // handoff C5, guards docs/537 §24
+    g_jitYRows = GetPrivateProfileIntW(L"MonoJit", L"YRows", 0, ini) != 0;  // docs/537 §31 M2
     C.clOn = g_jitClauseLazy ? 1 : 0;
     C.jitDirect = g_jitLazy ? (g_jitLeafOnly ? 1 : 2) : 0;
     if (g_jitLazy && GetPrivateProfileIntW(L"MonoJit", L"Trap", 0, ini)) {
@@ -3130,7 +3161,7 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     C.jitSwitch = 1;
     C.jitOn = mode;
     g_ilpPost = JitPostPass;
-    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %lu KB (CodeKB), %d methods (MaxMethods), Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d, Count=%d, FastCopy=%d, Ldsflda=%d, BoundCall=0x%lX, ClauseLazy=%d, RetTeardown=%d, FaultRecover=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, (unsigned long)(g_jitCodeBytes >> 10), g_jitMethCap, C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0, g_jcn ? 1 : 0, g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0, (unsigned long)C.bcOn, g_jitClauseLazy ? 1 : 0, g_jitRtOn ? 1 : 0, g_jitFrOn ? 1 : 0);
+    Log("OK   mono jit (docs/527): Mode=%d, %d templates (Groups=%d), %d list rows%s, VerifyEvery=%lu, code region %lu KB (CodeKB), %d methods (MaxMethods), Direct=%ld (docs/537), Trap=%d, VtOps=%d, CallExit=%d, NewVt=%d, Count=%d, FastCopy=%d, Ldsflda=%d, BoundCall=0x%lX, ClauseLazy=%d, RetTeardown=%d, FaultRecover=%d, YRows=%d", mode, templates, g_jitGroups, g_jitRowN, g_jitUserN ? " narrowed by List=" : "", g_jitEvery, (unsigned long)(g_jitCodeBytes >> 10), g_jitMethCap, C.jitDirect, g_jitTrap ? 1 : 0, g_jitVtOps ? 1 : 0, g_jitCallExit ? 1 : 0, g_jitNewVt ? 1 : 0, g_jcn ? 1 : 0, g_jitFastCopy ? 1 : 0, g_jitLdsflda ? 1 : 0, (unsigned long)C.bcOn, g_jitClauseLazy ? 1 : 0, g_jitRtOn ? 1 : 0, g_jitFrOn ? 1 : 0, g_jitYRows ? g_jitYRowCnt : 0);
     if (g_jt) Log("OK   mono jit time (docs/handoff/jit-paired-timing.md): Time=1, VerifyEvery=%lu, Count=%d, %d rows, report every 10 min, after saves and at exit", g_jitEvery, g_jcn ? 1 : 0, g_jtCap);  // a separate line: the OK line above stays as it is
     return true;
 }

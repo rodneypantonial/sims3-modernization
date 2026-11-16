@@ -854,3 +854,35 @@ Queue `tools/harness/queues/mono-jitfault-correct-1115.json` (PREPARED, NOT RUN,
 **D2 `[MonoJit] CellHash` (default 0).** `JitLazyCellFor` keeps its linear scan; with `CellHash=1` an open-addressed index (slot = cell index + 1, size the power of two >= 2 x cells, 64 KB heap at 8192) answers instead. Cells stay append-only and reset only to 0, so a slot whose index is >= N counts as free and a reset clears the index on the next lookup. Selftest `TestMonoJitCellHash` [verified: native selftest]: 20000 lookups over 700 rm values (two spacings, colliding low bits) with a 600-cell cap and a mid-run reset give the same cell index (or NULL at the cap) as the scan in every call. Log `OK   mono jit cell hash: CellHash=1, <n> slots for <cap> cells`. Gain is static (a guard fill hit: ~0.63 us scan at ~5.5k cells vs a few probes) and only matters above ~430 fills/s [inferred, §26 bench]; the fill rate comes from the `mono-jitsmall-time-1115` run.
 
 **Host bench cases ported.** The unmerged bench branches' cases (feature/jitbench-newvt case 35, -ldsflda case 35, -groups cases 35-39) collided with master's 35-52; they are now HostTest.JitBench cases 53 (JitVt, NewVt), 54 (JitLs, Ldsflda), 55-59 (Groups families). Smoke 2026-11-15 (core 2, 1 x 1, game chain running, noisy) [measured]: checksums equal interp vs compiled for all seven. The branches' raw-rows column in tools/jit-piece-bench.ts was not ported (two different versions; summary rows unchanged). Rerun a piece: `node tools/jit-piece-bench.ts --cases 53 --arm base: --arm nv:MONOHOST_JITNEWVT=1 --rounds 2 --reps 9 --core 2` (54: `MONOHOST_JITLDSFLDA=1`; 32-34: `MONOHOST_JITFASTCOPY=1`; 45-48: `MONOHOST_JITRETTD=1`), quiet machine.
+
+## 31. M2: `[MonoJit] YRows` compiles `Motive.UpdateMotiveWithDecay` (2026-11-16, branch `feature/m2-motive-jit-1116`, built + host corpus, NOT RUN, ledger §496)
+
+docs/275 §4.3 (branch `feature/g3-rewind-measure-1116`) ranks M2 third for motive decay: the method is 2-3 ms/s of interpreted self time, stays out of the list only because jit-hot classes it Y (it can reach a yield), and the estimate is 1.0-2.3 ms/s if the compiled body does not exit too often.
+
+**Why class Y is safe here [verified, static].** The Y closure is only the two store-object overrides of `Posture.GetPostureMotiveDecayUpdate`: BabySwing `InSwingPosture` (calls `StartChildNapping` / `StopChildCrying`) and WalkerClassic `InWalkerPosture` (calls `ClearInvalidInteractions`) (docs/275 §4.3). Neither override is listed. In the compiled body the posture callvirt is a guarded site: `JitGuardFill` finds no lazy cell for an unlisted target, and with BoundCall the bound path bails on `bound == 0`. The site therefore exits to EA's callvirt handler, so the override runs interpreted on EA's frame. `UpdateMotiveWithDecay` has no lazy body (two finally clauses; not on `kJitClauseOk`), so its own frame is EA's too. A yield inside the override suspends the interpreter frames as vanilla; the resume dispatches the caller's patched word after the call and continues in compiled code (§5 of docs/223).
+
+**Built.**
+- `tools/jit-hot.ts`: `Y_ADMIT` (hand-checked Y rows with the reason) and the verdict `opt-in Y ([MonoJit] YRows=1)`. `--emit-native` writes those rows to `kJitYRows` in `monojit-list.h`; today there is one row (`Motive.UpdateMotiveWithDecay`, IL 5132 bytes, sha256 `a08afbd9…`). `--game-count <log> --method Class.Method` prints executions, exits per execution, exits by opcode and call-exit sites taken. `docs/data/jit-hot.csv` row 22 carries the new verdict.
+- `native/ts3native/monojit.cpp`: `[MonoJit] YRows` (default 0; ini key under `ClauseLazy`) adds `kJitYRows` to `JitListed` and `JitHashKnown`. A size or hash mismatch refuses as for every row. The OK line ends with `YRows=<rows in force>`. With Count=1 and YRows=1, each Y method gets one `jitcount yrow <name>: entries N, ret exits N, other exits N, exit sites taken N, call-exit sites taken N` line. The line is outside the 4000-line cap, which can drop `jitexit` rows.
+- Native selftest: YRows off = not listed or known; on = listed and known; a wrong size is refused; no false name match; the yrow line appears only with YRows=1. Also fixed a page-straddle flake in the `PatchImm32` selftest (its buffer is now 16-aligned).
+- ts3native `0.36.268-motive1116`, `game-copy/ts3native.asi.m2y1116` (builds.json `ts3native.asi.m2-motive-jit-1116`).
+
+**Host corpus [measured, monohost].** `JitAcc.MotiveDecayCase` is corpus case 251 (`tools/jit-corpus.ts` `Y_ACCESSORS`). It drives the real method on 576 inputs (9 commodities x 64 shapes):
+- buffs and traits present or absent;
+- tuning decay types;
+- no interaction, an interaction with three deltas, a matching delta then null, or a `MotiveDeltas` getter that throws;
+- a stand-in posture override (`FxMotivePosture`) or none;
+- positive or negative values.
+
+Exceptions are caught in the fixture and hashed (type + first trace token). This is needed because the host interpreter loses a throw that leaves a case through a rethrow or reflection. Results:
+- Coverage per run: 294 / 384 returns (none / deltas), 1050 throws (600 in the method's own frame, through the foreach finally; 450 in a callee), 864 posture calls, 1152 getter calls.
+- Case 251: 0 differ, 0 unstable.
+- Full corpus: 273 cases, 1 differ (the known case 110 `JitKO.S1AF`, stack text), per-call verify MISMATCH 0. The method also ran 576 times inside verified callers.
+- **Yield task** (`HostTest.JitMotiveYield`): a scheduler task whose posture override sleeps (yields) inside each call, 18 calls, run interpreted and then compiled: `interpreted 63EA95D1 in 19 runs, compiled 63EA95D1 in 19 runs: same`. This is the dynamic proof that the override's exit, the yield and the resume into compiled code work.
+
+**Early warning [measured, host count].** `MONOHOST_JITCOUNT=1` on case 251 lists 233 call-exit sites (83 taken) and about 19 non-ret exits per compiled call: callvirt ~11, call ~4.6, ldc.i8 ~1.9, endfinally / leave.s ~0.7. That is far above jit-hot's 0.1 exits-per-execution veto. Host inputs over-weight throws and posture calls, so the game number decides.
+
+**Queues (NOT RUN).**
+- `m2-motive-correct-1116` (RUN FIRST): BP + IP, 10 min, YRows=1, Mode=2, Count=1. It requires the version, the OK line with `YRows=1`, the method compiled, a yrow line with entries > 0 and a jitcount end. It forbids MISMATCH, faults and `FAIL mono jit`; script errors 0. Household: the compiled body is exact for every Sim, so household untouched = jitMismatch 0 + jitFaults 0 + script errors 0 (no gate needed, Rodney's brief). Read the yrow line plus `node tools/jit-hot.ts --game-count <log> --method Motive.UpdateMotiveWithDecay`.
+- `m2-motive-time-1116` (needs quiet machine; only after the correctness queue passes): ABBA YRows 0/1 on BP then IP, 10 min, Mode=1, Count=0, smoke first.
+- **Stop rule:** park M2 (YRows stays 0) when the pooled gain is under 1.0 ms/s on BP and on IP, or when the correctness job's exits per entry already eat the modelled gain (skip timing then).
