@@ -1424,6 +1424,19 @@ static std::string reinsertProbe(Sess& S, const HRec& h) {
   closeIn(S.p, (ULONG_PTR)got);
   return why;
 }
+// Type and object name of a handle the target made after the snapshot (pinHandles' type lookup, then handleWhat), so a
+// refusal names it (docs/270 §36: 654/1c1c were only numbers)
+static std::string newHandleWhat(Sess& S, const HEnt& e) {
+  HRec h{e.value, e.access, e.attrs, e.type};
+  if (DuplicateHandle(S.p, (HANDLE)e.value, GetCurrentProcess(), &h.pin, 0, FALSE, DUPLICATE_SAME_ACCESS) && !S.kinds.count(e.type)) {
+    unsigned char b[1024]{};
+    if (NtQueryObject_(h.pin, 2, b, sizeof b, nullptr) >= 0) { UNICODE_STRING* u = (UNICODE_STRING*)b; S.kinds[e.type] = std::wstring(u->Buffer, u->Length / 2); }
+  }
+  if (S.kinds.count(e.type)) h.kind = S.kinds[e.type];
+  std::string w = handleWhat(h);
+  if (h.pin) CloseHandle(h.pin);
+  return w;
+}
 static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) {
   const Snap& s = S.s;
   // handles
@@ -1444,7 +1457,7 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
       if (!kept.count(h)) r.refuse(fmt("thread %lu %s in %s on handle %lx, which is no longer the snapshot's object", o->tid, o->parked ? "is parked" : "waits", o->name.c_str(), h));
   for (auto& [v, e] : cur) {
     if (kept.count(v)) continue;
-    if (e.attrs & 1) r.refuse(fmt("handle %zx made after the snapshot is protected from close (window-system state of a thread)", (size_t)v));
+    if (e.attrs & 1) r.refuse(fmt("handle %zx (%s) made after the snapshot is protected from close (window-system state of a thread)", (size_t)v, newHandleWhat(S, e).c_str()));
     pl.closeHandles.push_back(v);
   }
   for (auto& h : s.handles) {
@@ -2017,6 +2030,25 @@ static Result settle(Sess& S, unsigned secs, const std::string& mod, bool busy =
   else if (left) r.notes.push_back(fmt("%.0f %s thread(s) still there after %u s: the snapshot is taken anyway (a rewind refuses if one ends)", left, mod.c_str(), secs));
   return r;
 }
+// Waits without a freeze until no forbidden module (default frida-agent, --allow-module drops one) is mapped, at most secs
+// (docs/270 §36): after the probe detaches its agent unloads on its own thread a little later, and any other Frida session
+// keeps it loaded. The harness polled tasklist /M before, which lists only the 64-bit WOW64 modules of a 32-bit process and
+// so always said "unloaded after 0 s". Refused (code 2, nothing changed) when one is still loaded at the end.
+static Result gone(Sess& S, unsigned secs) {
+  Result r; r.op = "gone";
+  ULONGLONG t0 = GetTickCount64();
+  std::string left;
+  for (;;) {
+    left.clear();
+    for (auto& v : viewsOf(S.p, regions(S.p)))
+      if (v.type == MEM_IMAGE && hasAny(baseName(v.file), S.o.forbid)) { left = baseName(v.file); break; }
+    if (left.empty() || GetTickCount64() - t0 >= secs * 1000ull) break;
+    Sleep(200);
+  }
+  r.add("goneMs", (double)(GetTickCount64() - t0));
+  if (!left.empty()) r.refuse(fmt("module %s is still loaded %u s after the probe detached: another Frida session is in the game (a kept frames session?)", left.c_str(), secs));
+  return r;
+}
 static int serve(DWORD pid, const Opt& o) {
   Sess S; S.o = o;
   if (!attach(S, pid)) return 1;
@@ -2033,9 +2065,10 @@ static int serve(DWORD pid, const Opt& o) {
       sscanf_s(line, "settle %*u %63s %15s", mod, (unsigned)sizeof mod, how, (unsigned)sizeof how);
       settle(S, ticks, mod, !strcmp(how, "busy")).print();
     }
+    else if (sscanf_s(line, "gone %u", &ticks) == 1) gone(S, ticks).print();  // gone <s>: forbidden modules unloaded
     else if (!strncmp(line, "park", 4)) { Result r; r.op = "park"; parkWorker(S, r); r.print(); }  // held until the next op ends
     else if (!strncmp(line, "quit", 4)) break;
-    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] [busy] | park | quit\"]}\n"), fflush(stdout);
+    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] [busy] | gone <s> | park | quit\"]}\n"), fflush(stdout);
   }
   freeSnap(S.s);
   return code;

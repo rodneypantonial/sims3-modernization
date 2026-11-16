@@ -201,6 +201,12 @@ static void caseThreads(const char* exe) {
   { Toy t; if (!t.start(exe, "")) return;
     CHECK(ok(snapshot(t.S)) && t.cmd(C_THREAD_NEW));
     CHECK(refused(rewind(t.S, false), "was made after the snapshot") && t.advancing()); }
+  { Toy t; if (!t.start(exe, "")) return;  // a thread made after the snapshot that turns into a window-system thread
+    CHECK(ok(snapshot(t.S)) && t.cmd(C_GUI_THREAD));
+    Result r = rewind(t.S, false); r.print();
+    CHECK(refused(r, "was made after the snapshot") && t.advancing());
+    for (auto& w : r.why)  // a protected handle it brings is named by type (docs/270 §36: 654/1c1c were numbers only)
+      if (w.find("protected from close") != std::string::npos) CHECK(w.find(") made after") != std::string::npos); }
   { Toy t; if (!t.start(exe, "")) return;
     CHECK(ok(snapshot(t.S)) && t.cmd(C_THREAD_EXIT));  // a game thread ends: refused, named by its start module
     CHECK(refused(rewind(t.S, false), "(start rewind-toy.exe+") && t.advancing()); }
@@ -271,6 +277,14 @@ static void caseKeepalive(const char* exe) {  // ts3native's [Rewind] keepalive 
   TS roid = idle; roid.sig[7] = 1; roid.sig[10] = 0;
   TS other = idle; other.name = "NtWaitForSingleObject";
   CHECK(comIdleWait(idle) && !comIdleWait(roid) && !comIdleWait(other));
+  // gone (docs/270 §36): no forbidden module returns at once; one that stays (the toy's own image) refuses after its time,
+  // names the module, changes nothing
+  r = gone(t.S, 5);
+  CHECK(r.code == 0 && r.stat("goneMs") < 1000);
+  auto forbid = t.S.o.forbid; t.S.o.forbid = {"rewind-toy"};
+  r = gone(t.S, 1);
+  CHECK(r.code == 2 && r.stat("goneMs") >= 1000 && r.why.size() == 1 && r.why[0].find("rewind-toy.exe is still loaded") != std::string::npos && t.advancing());
+  t.S.o.forbid = forbid;
 }
 static void caseMemory(const char* exe) {  // stack growth, protection changes, patched code, kernel object states
   Toy t; if (!t.start(exe, "")) return;

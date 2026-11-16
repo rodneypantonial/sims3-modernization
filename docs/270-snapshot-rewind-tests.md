@@ -1754,7 +1754,43 @@ returns to kernelbase.dll+160f3f (snapshot kernelbase.dll+160f3f)". The snapshot
 - Unproven: whether the ping loop ends within 60 s after a load (it ended within the 5.7 min between snapshot and rewind
   here). If the proxy lives longer, the queue line says so and the owner of the COM proxy is the next thing to find.
   The other refusals of the same rewind (frida-agent.dll still loaded, handles 654/1c1c made after the snapshot with
-  window-system state, GDI 170 -> 194 / USER 76 -> 86) are separate classes.
+  window-system state, GDI 170 -> 194 / USER 76 -> 86) are separate classes (§36.3).
+
+### 36.3 The other four refusals of the same rewind: ours (harness)
+
+1. **frida-agent.dll still loaded although the queue logged "unloaded after 0 s"** [verified]. Two harness faults:
+   - The wait never waited: `fridaLoaded` ran `tasklist /M frida-agent* /FI "PID eq <pid>"`. For a 32-bit process tasklist
+     (64-bit and the SysWOW64 copy alike) lists only the WOW64 modules (`ntdll.dll, wow64.dll, wow64base.dll, wow64win.dll,
+     wow64con.dll, wow64cpu.dll`, checked on a live 32-bit process), so it always said "gone".
+   - The holder: profile-world keeps its frames session (`frame-times.js`, `side(..., keep=true)`, `-t secs+86400`) in the game
+     for every profile run, not only with `--frames-shared` (79ec7db8e, after one crash at a frames unload). Job b's
+     `-frames.csv` and `-frames.log` were written until 21:08:27 UTC, the second the refused rewind ended the game
+     (`Process terminated`). The probe's own detach was fine.
+   - Fix: tool command `gone <s>` (no freeze; polls the target's image views for the forbidden modules every 200 ms; refuses,
+     code 2, naming the module). queue-rewind and rewind-smoke call `gone 30` after `fridadetach`; on a refusal queue-rewind
+     runs no op, ends the park hold with `plan`, attaches the probe again and the job starts fresh. queue.ts passes
+     `--rewind-next` to profile-world when the next job of the group rewinds: the frames session then ends with the run like
+     the other side sessions (the unload crash risk of 79ec7db8e is taken there; cause still unverified).
+2. **ALPC port 7b8 replaced** (access 1f0001 -> 1f0000) [inferred]: the COM connection that §36.1's ping loop served, dropped
+   when the process released its last out-of-process proxy. The busy settle (§36.2) takes the snapshot after the loop ended;
+   whether rpcrt4 has closed or reopened the port by then is not known. No own fix: a replaced ALPC port cannot be put back.
+3. **Handles 654/1c1c made after the snapshot, protected from close** [verified on the toy, inferred for the game]: toy
+   `threads`, new command `C_GUI_THREAD` (a thread made after the snapshot calls `GetForegroundWindow` and sleeps): the rewind
+   names `handle 26c (Event)` and `handle 270 (IoCompletion)` made after the snapshot, protected from close, and USER 4 -> 5.
+   So one new window-system thread brings two such handles, as 654 + 1c1c did. In the game the thread with user32 calls that
+   lived past job b is the kept frames session's (`frame-times.js` calls `GetForegroundWindow`); the probe agent's threads end
+   with its detach. Fix: item 1 (no kept session); the refusal now names the handle type and object name.
+4. **GDI 170 -> 194, USER 76 -> 86** [inferred, owner not proven]: USER +1 per new window-system thread (toy). Job b also
+   wrote a repro save after the profile (`repro save: Repro-...-bp-rewind-pilot-b-2107`, stuck Romeo Rake; most BP jobs write
+   one), against §33.3's rule that profile jobs do not save. With `--rewind-next` profile-world skips the repro save (stuck
+   Sims stay in `<tag>-stuck.json`). Rule: window-system growth keeps refusing; a count cannot show that no object of the
+   snapshot was destroyed, so there is no safe-to-ignore class. If the rerun still shows growth with neither the frames
+   session nor the save, the owner is the game's own UI or Apex, and the next step is a per-stage GUI count.
+- `rewind-refusals.ts` kinds `handle-replaced`, `gui-thread-handle`, `gui-objects`; `module-guard` also takes the `gone` form.
+- Self-checks: toy `keepalive` (`gone` returns at once with no forbidden module; with the toy's own image forbidden it refuses
+  after its time, names it, the toy runs on), toy `threads` (`C_GUI_THREAD`), queue-rewind (op order with `gone`; agent still
+  loaded: code 2 before the op, park ended, probe back), rewind-refusals on the chain-1117a lines.
+- Unproven until `rewind-pilot-1116-rerun2-1117` runs: that items 2 and 4 go away with the frames session and the save gone.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 
