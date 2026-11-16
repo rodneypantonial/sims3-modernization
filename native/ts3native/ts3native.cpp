@@ -4411,6 +4411,7 @@ static void ServeAsync() {
 // deeper wait), and the worker comes back here. idle says the worker is in this wait.
 struct RwPark { DWORD magic, version; volatile LONG request, idle, held; };
 static RwPark* g_rwPark;  // NULL = off
+static DWORD WINAPI RewindKeepAsync(LPVOID);
 static void RewindParkInit(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"Rewind", L"Park", 0, ini)) return;
     wchar_t name[64];
@@ -4422,6 +4423,38 @@ static void RewindParkInit(const wchar_t* ini) {
     p->magic = 0x4E545752;  // 'RWTN', written last: the tool reads the block only with it
     g_rwPark = p;
     Log("[Rewind] Park on: the route worker parks in its idle wait when %ls asks", name);
+    if (HANDLE t = CreateThread(NULL, 64 * 1024, RewindKeepAsync, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL)) CloseHandle(t);
+}
+// [Rewind] Park=1 only (docs/270 §32): keeps mswsock's async thread from ending during a long job. A rewind refuses a
+// thread that ended after the snapshot, and SockAsyncThread (mswsock.dll) ends after 300 s idle when its reference count
+// is 1. One WSAAsyncSelect registration holds a reference while its AFD poll is pending (SockAsyncSelectHelper ->
+// SockCheckAndReferenceAsyncThread; dropped only in SockAsyncSelectCompletion when the select ends), and with the count
+// above 1 SockAsyncThread waits in NtRemoveIoCompletion with no timeout. The socket listens on 127.0.0.1 at a free port
+// and nobody connects: no traffic, so [Rewind] Offline holds. Window and socket exist before any snapshot. Everything is
+// loaded by name: ts3native does not import ws2_32 or user32.
+static DWORD WINAPI RewindKeepAsync(LPVOID) {
+    const HMODULE ws = LoadLibraryW(L"ws2_32.dll"), us = LoadLibraryW(L"user32.dll");
+    auto wsaStartup = ws ? (int(WINAPI*)(WORD, void*))GetProcAddress(ws, "WSAStartup") : NULL;
+    auto sock = ws ? (UINT_PTR(WINAPI*)(int, int, int))GetProcAddress(ws, "socket") : NULL;
+    auto bindF = ws ? (int(WINAPI*)(UINT_PTR, const void*, int))GetProcAddress(ws, "bind") : NULL;
+    auto listenF = ws ? (int(WINAPI*)(UINT_PTR, int))GetProcAddress(ws, "listen") : NULL;
+    auto asyncSel = ws ? (int(WINAPI*)(UINT_PTR, HWND, UINT, long))GetProcAddress(ws, "WSAAsyncSelect") : NULL;
+    auto lastErr = ws ? (int(WINAPI*)())GetProcAddress(ws, "WSAGetLastError") : NULL;
+    auto mkWnd = us ? (HWND(WINAPI*)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID))GetProcAddress(us, "CreateWindowExW") : NULL;
+    auto getMsg = us ? (BOOL(WINAPI*)(MSG*, HWND, UINT, UINT))GetProcAddress(us, "GetMessageW") : NULL;
+    if (!wsaStartup || !sock || !bindF || !listenF || !asyncSel || !lastErr || !mkWnd || !getMsg) { Log("FAIL [Rewind] keepalive: ws2_32/user32 exports"); return 0; }
+    BYTE wsaData[512];
+    struct { short family; unsigned short port; DWORD addr; char zero[8]; } sa = {2 /*AF_INET*/, 0, 0x0100007F /*127.0.0.1*/, {}};
+    const HWND w = wsaStartup(0x0202, wsaData) ? NULL : mkWnd(0, L"STATIC", NULL, 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, NULL, NULL);
+    const UINT_PTR s = w ? sock(2 /*AF_INET*/, 1 /*SOCK_STREAM*/, 6 /*IPPROTO_TCP*/) : ~(UINT_PTR)0;
+    if (!w || s == ~(UINT_PTR)0 || bindF(s, &sa, sizeof sa) || listenF(s, 1) || asyncSel(s, w, WM_APP, 8 /*FD_ACCEPT*/)) {
+        Log("FAIL [Rewind] keepalive: loopback async select (window %p, wsa error %d)", w, w ? lastErr() : 0);
+        return 0;
+    }
+    Log("[Rewind] keepalive on: one async select on a loopback listen socket holds mswsock's async thread (no idle end)");
+    MSG m;
+    while (getMsg(&m, NULL, 0, 0) > 0) {}  // FD_ACCEPT never comes: nobody connects
+    return 0;
 }
 static bool RewindHold() {
     if (!g_rwPark || !g_rwPark->request) return false;

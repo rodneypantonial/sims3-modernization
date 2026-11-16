@@ -203,6 +203,20 @@ static void caseThreads(const char* exe) {
   CHECK(poolCounts(f2, mn, tot) && mn == orig && held > orig);
   CloseHandle(f2);
 }
+static void caseKeepalive(const char* exe) {  // ts3native's [Rewind] keepalive and the settle command (docs/270 §32)
+  Toy t; if (!t.start(exe, "")) return;
+  CHECK(t.cmd(C_WSA_KEEP) && ok(snapshot(t.S)));
+  const TS* a = nullptr;
+  for (auto& o : t.S.s.threads) { const View* v = viewAt(t.S.s.views, o.start); if (v && baseName(v->file) == "mswsock.dll") a = &o; }
+  // SockAsyncThread holding the select's reference waits in NtRemoveIoCompletion with no timeout (5th argument NULL),
+  // so it never reaches its 300 s idle end
+  CHECK(a && a->kernel && a->name == "NtRemoveIoCompletion" && a->sig[11] == 0);
+  CHECK(ok(rewind(t.S, false)) && t.audit());
+  Result r = settle(t.S, 5, "nosuch.dll");  // no such threads: returns at once
+  CHECK(r.stat("settleLeft") == 0 && r.stat("settleMs") < 1000);
+  r = settle(t.S, 1, "mswsock.dll");  // still there: waits its time, names them, the target runs on
+  CHECK(r.stat("settleLeft") >= 1 && r.stat("settleMs") >= 1000 && !r.notes.empty() && t.advancing());
+}
 static void caseMemory(const char* exe) {  // stack growth, protection changes, patched code, kernel object states
   Toy t; if (!t.start(exe, "")) return;
   CHECK(ok(snapshot(t.S)));
@@ -503,7 +517,7 @@ static void caseSpeed(const char* exe) {
 }
 static int selftest(const char* exe, const char* only) {
   struct { const char* name; void (*fn)(const char*); } cases[] = {
-    {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads},
+    {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads}, {"keepalive", caseKeepalive},
     {"memory", caseMemory}, {"refusals", caseRefusals}, {"parked", caseParked}, {"writewatch", caseWriteWatch},
     {"rearm", caseRearm}, {"catch", caseCatch}, {"workerpark", caseWorkerPark}, {"watchdog", caseWatchdog},
     {"speed", caseSpeed},

@@ -1879,6 +1879,30 @@ static int cycle(DWORD pid, DWORD runMs, int n, const Opt& o) {
   freeSnap(S.s);
   return r.code;
 }
+// Waits without a freeze until no live thread of the target starts in module mod, at most secs (docs/270 §32): combase's
+// RPC cache workers end after 30 s idle and cannot be kept alive one by one, so the snapshot is taken after they ended.
+static Result settle(Sess& S, unsigned secs, const std::string& mod) {
+  Result r; r.op = "settle";
+  ULONGLONG t0 = GetTickCount64();
+  auto views = viewsOf(S.p, regions(S.p));
+  double left = 0;
+  for (;;) {
+    left = 0;
+    for (HANDLE th : threadHandles(S.p)) {
+      ULONG64 st = 0;
+      if (WaitForSingleObject(th, 0) == WAIT_TIMEOUT && NtQueryInformationThread_(th, 9, &st, sizeof st, nullptr) >= 0) {
+        const View* v = viewAt(views, (DWORD)st);
+        left += v && v->type == MEM_IMAGE && baseName(v->file) == mod;
+      }
+      CloseHandle(th);
+    }
+    if (!left || GetTickCount64() - t0 >= secs * 1000ull) break;
+    Sleep(500);
+  }
+  r.add("settleMs", (double)(GetTickCount64() - t0)); r.add("settleLeft", left);
+  if (left) r.notes.push_back(fmt("%.0f %s thread(s) still there after %u s: the snapshot is taken anyway (a rewind refuses if one ends)", left, mod.c_str(), secs));
+  return r;
+}
 static int serve(DWORD pid, const Opt& o) {
   Sess S; S.o = o;
   if (!attach(S, pid)) return 1;
@@ -1890,9 +1914,14 @@ static int serve(DWORD pid, const Opt& o) {
     else if (!strncmp(line, "rewind", 6)) { Result r = rewind(S, false); r.print(); code = r.code; }
     else if (!strncmp(line, "plan", 4)) { Result r = rewind(S, true); r.print(); code = r.code; }
     else if (sscanf_s(line, "ticks %u", &ticks) == 1) { Result r = rewind(S, false, ticks); r.print(); code = r.code; }
+    else if (sscanf_s(line, "settle %u", &ticks) == 1) {  // settle <s> [module], default combase.dll
+      char mod[64] = "combase.dll";
+      sscanf_s(line, "settle %*u %63s", mod, (unsigned)sizeof mod);
+      settle(S, ticks, mod).print();
+    }
     else if (!strncmp(line, "park", 4)) { Result r; r.op = "park"; parkWorker(S, r); r.print(); }  // held until the next op ends
     else if (!strncmp(line, "quit", 4)) break;
-    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | park | quit\"]}\n"), fflush(stdout);
+    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] | park | quit\"]}\n"), fflush(stdout);
   }
   freeSnap(S.s);
   return code;

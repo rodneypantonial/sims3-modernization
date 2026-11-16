@@ -118,6 +118,8 @@ export const switchDiff = (a: Switches, b: Switches): string[] => [
 // wall time: a fresh start (cycle.ts --restart, launch, load) measured ~2 min on BP (more on IP and big saves); a rewind op with
 // park, pause, probe detach/attach and the switch read-back ~8 s; one snapshot per group about the same
 export const FRESH_EST_MS = 120000, REWIND_EST_MS = 8000;
+// before each snapshot: wait up to this long for combase's RPC cache workers to end (30 s idle timeout, docs/270 §32)
+export const SETTLE_S = 40;
 const sum = (x: number[]) => x.reduce((a, b) => a + b, 0);
 // dry run (plan) or end of a run (with rewinds/fresh: what happened, saved against this run's own fresh starts when it had any)
 export function rewindSummary(x: { groups: number; members: number; jobs: number; rewinds?: number[]; fresh?: number[]; refused?: number; failed?: number }): string {
@@ -135,6 +137,10 @@ export function rewindSession(pid: number, io: Io, dep = { serve, loaded: fridaL
   let speed = 'normal', ap: string | undefined; // game speed and the autopilot's speed target before the snapshot (set_speed changes the target)
   const op = async (c: 'snapshot' | 'rewind'): Promise<Op> => {
     const t0 = Date.now(), why: string[] = [];
+    if (c === 'snapshot') { // combase's RPC cache workers end after 30 s idle: snapshot after they did (docs/270 §32)
+      const st = await s.cmd(`settle ${SETTLE_S}`, SETTLE_S + 30);
+      io.log(`rewind: settle ${Math.round((st.stats?.settleMs ?? 0) / 1000)} s, ${st.stats?.settleLeft ?? '?'} combase worker(s) left`);
+    }
     if (c === 'snapshot') { speed = speedArg((await io.agent('time'))?.result?.speed); ap = (await io.agent('autopilot'))?.result?.speed; }
     const p = await s.cmd('park', 30); // before the pause: a route job waits for script ticks (docs/270 §21); held until the op ends
     if (p.code) why.push(`park: ${p.why.join('; ')}`);
@@ -224,7 +230,7 @@ async function selfCheck() {
   // the op sequence on fakes: park, pause, detach, op, attach, speed back, game_state; and the fallback paths
   const run = async (rows: Row[], o: { attach?: boolean; inWorld?: boolean; pause?: boolean } = {}) => {
     const calls: string[] = [];
-    const fake = (_pid: number, _f: string[]) => ({ cmd: async (c: string) => { calls.push(`tool ${c}`); return c === 'park' ? { op: 'park', code: 0, why: [] } : c === 'plan' ? { op: 'plan', code: 0, why: [] } : rows.shift()!; }, quit: async () => 0 });
+    const fake = (_pid: number, _f: string[]) => ({ cmd: async (c: string) => { calls.push(`tool ${c}`); return c === 'park' ? { op: 'park', code: 0, why: [] } : c.startsWith('settle') ? { op: 'settle', code: 0, why: [], stats: { settleMs: 31000, settleLeft: 0 } } : c === 'plan' ? { op: 'plan', code: 0, why: [] } : rows.shift()!; }, quit: async () => 0 });
     const io: Io = { log: () => {}, get: async (p: string) => { calls.push(p); return p === 'fridadetach' ? { detached: true } : { attached: o.attach !== false }; },
       agent: async (c: string, a?: any) => { calls.push(`${c}${a?.speed ? ` ${a.speed}` : ''}`); return c === 'time' ? { ok: true, result: { speed: 'Triple' } } : c === 'autopilot' ? { ok: true, result: { speed: 'none' } } : c === 'game_state' ? { ok: true, result: { in_world: o.inWorld !== false } } : { ok: c !== 'set_speed' || a.speed !== 'pause' || o.pause !== false, error: 'game speed is locked' }; } };
     const s = rewindSession(1, io, { serve: fake as any, loaded: () => false, settleMs: 0 });
@@ -233,7 +239,7 @@ async function selfCheck() {
   const snapRow = parseRow('result {"op":"snapshot","code":0,"why":[],"ms":{"park":150.3,"freeze":37.9,"copy":1645.7,"handles":5.1,"views":953.5,"resume":0.5},"stats":{}}')!;
   const a = await run([snapRow, good]);
   assert.deepEqual([a.snap.code, a.rew!.code], [0, 0]);
-  assert.deepEqual(a.calls.slice(0, 11), ['time', 'autopilot', 'tool park', 'set_speed pause', 'fridadetach', 'tool snapshot', 'fridaattach', 'set_speed ultra', 'autopilot none', 'game_state', 'tool park'], 'speed and autopilot target read first, put back after');
+  assert.deepEqual(a.calls.slice(0, 12), ['tool settle 40', 'time', 'autopilot', 'tool park', 'set_speed pause', 'fridadetach', 'tool snapshot', 'fridaattach', 'set_speed ultra', 'autopilot none', 'game_state', 'tool park'], 'speed and autopilot target read first, put back after');
   assert.deepEqual((await run([{ ...snapRow }, refused])).rew!.code, 2, 'refused: fresh, nothing changed');
   assert.deepEqual((await run([{ ...snapRow }, ended])).rew!.code, 3, 'ended: kill + fresh');
   assert.deepEqual((await run([{ ...snapRow }, { ...good, stats: { hashEqual: 0 } }])).rew!.code, 3, 'hash differs: kill + fresh');
