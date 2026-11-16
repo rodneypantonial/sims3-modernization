@@ -1445,6 +1445,115 @@ game. Pushed to the fork branch of draft PR 89.
   the snapshot stays; after a rewind it holds its old contents float for float (values outside 0..1); twice; then the
   game's next `UpdateTexture` finds both alike. Before the fix this case ends in the pilot's refusal.
 
+## 33. Refusal census and tally (2026-11-16, branch `feature/rewind-refusal-census-1116`, harness only, no game run)
+
+Rodney: "Can we also check for other refusal like it? So we can do memory patches and guard against them?" §32 covers
+combase and mswsock (branch `feature/rewind-thread-exits-1116`). This section lists every refusal seen so far, the other
+in-process sources that change over time, and a guard for each.
+
+### 33.1 Refusals seen so far [verified: chain logs, counted by `rewind-refusals.ts backfill`]
+
+Source: `probe-out/queue/chain-*.out` (rewind-smoke `refuse:` lines of reruns 1-13 and the smoke chain; queue.ts
+`rewind refused -> fresh` lines of the pilot and chain-correct-1116b). Toy build logs (deliberate refusals) are left out.
+A reason counts once per chain (thread ids ignored). 231 reasons in 13 chains:
+
+| Kind | Count | Owner(s) | Status |
+|---|---|---|---|
+| write-watch allocation | 116 | GC heap (1 chain, rerun 1) | fixed §15 |
+| shared writable view changed | 70 | bridge `DeviceClient`/`DeviceServer` 20, `QueryResults` 14, `ModuleClient`/`ModuleServer` 8, `UrlZonesSM` 8, unnamed 20 | fixed §12, §20, §23 |
+| wait with other registers or depth | 23 | ts3native 4, ntdll 1, not named 18 | fixed §17 |
+| wait taken up again / other wait | 4 | not named | §16.2; one still open (below) |
+| no snapshot (tool use) | 5 | harness | fixed in rewind-smoke |
+| thread made after the snapshot | 2 | starts 723c29e1, 6935dbc0 | §16.3 `--reap-workers` |
+| thread ended after the snapshot | 4 | ntdll pool worker, Frida agent, combase RPC cache worker, mswsock async thread | §25, §24, §32 |
+| route worker did not park | 2 | ts3native | fixed §27 |
+| bridge server refused op 3 | 2 | bridge (pilot b, c) | fixed §31 |
+| pool worker inside a work item | 1 | ntdll (wininet item) | §18, §22 |
+| thread inside NtFsControlFile | 1 | not named | §14 |
+| live upper vector registers | 1 | not named | §14.4 |
+
+In queue.ts all 4 rewinds so far were refused: pilot b and c (bridge op 3), and both in chain-correct-1116b (combase +
+mswsock ended, plus one thread in a different `NtWaitForSingleObject` wait: 71284, then 57156; owner still unknown, the
+queue line cut it off).
+
+### 33.2 Census of what changes over time [measured: `probe-out/rewind/ts3w-bp-{start,mid,end}.json`, BP, 7 min, 11-15, DXVK arm]
+
+Thread starts by module (start / end of the 442 s): msvcr80 `_beginthreadex` (the game's own threads) 98/98,
+frida-agent 14/9, d3d9 (DXVK) 12/12, ntdll pool 10/11, nvoglv32 9/9, dsound 3/3, ts3native 4/4, graphics-hook32 (OBS game
+capture) 2/2, one each for TS3W.exe, Sims3Performance, Sims3SettingsSetter, InputHost, netbios, ucrtbase, and three
+private (non-image) starts. Ended: combase+123bf0, mswsock+17710, 5 Frida agent threads, and the private start at
+0x41430000 (a thread that starts at an allocation base: an injected loader thread, Frida's [inferred]). Handles: Event
+513 -> 506, Thread 173 -> 167, File 240 -> 242, Section 71 -> 70, Timer 1 -> 0; IoCompletion, WaitCompletionPacket,
+TpWorkerFactory, IRTimer, ALPC Port, Mutant and Semaphore unchanged.
+
+Imports [verified: import tables of the Steam 1.67 Bin files and this Windows build's SysWOW64]:
+
+| Module | Threads / timers it can make | Idle exit or churn | Status |
+|---|---|---|---|
+| ntdll thread pool | workers on demand | end after ~130 s idle | verified, held by §25 |
+| combase | RPC thread cache | 30 s idle wait, then ends | verified, §32 patch + settle |
+| mswsock | async select thread | 300 s while its count is 1 | verified, §32 keepalive |
+| rpcrt4 | LRPC calls on the ntdll pool | no own idle exit seen | inferred (no ended thread in the census) |
+| wininet (Bin wrapper) | `QueueUserWorkItem`, `WSAEventSelect` | pool items | verified import; `[Rewind] Offline` §22 |
+| winhttp | `CreateThreadpoolWait/Work`, `SetThreadpoolTimer` | pool items, connection cache timers | verified import; user: ApexRadiance.asi imports `WinHttpOpen` (what it fetches: not established) |
+| dsound | `CreateThread`, `SetThreadpoolTimer`, `timeBeginPeriod` | 3 threads, stable 7 min | measured |
+| MMDevAPI, AudioSes | `CreateThreadpoolWait/Work`, `SetThreadpoolTimer`, waitable timers | pool items | verified import; §23 for the shared buffer |
+| winmm / winmmbase | `CreateThread`, `timeSetEvent` | timer thread on first `timeSetEvent` | verified import; no game module imports `timeSetEvent` (TS3W, ts3native, Apex, S3SS, S3PP checked) |
+| XInput1_4, InputHost, msctf, dxgi | `SetThreadpoolTimer`, `QueueUserWorkItem` / `TrySubmitThreadpoolCallback` | pool items (device polling, text input) | verified import; InputHost 1 thread stable |
+| netbios | `CreateThread` | 1 thread stable | measured |
+| d3d9 (bridge client) | `RegisterWaitForSingleObject`, `GetRawInputData` | pool wait | verified import; bridge side §28 |
+| Mono (inside TS3W.exe) | finalizer thread, Boehm GC (no GC threads) | no TS3W start ended in the census | measured; finalizer wait INFINITE [inferred] |
+| ts3native | route worker, offload workers, `CreateWaitableTimer(Ex)W` | park §21 | verified |
+| ApexRadiance.asi | `CreateThread`, `SetWaitableTimerEx`, `WinHttpOpen`, `CoInitializeEx` | not measured on Apex 4.0.1 | inferred |
+| TS3W.exe, TSLHost.dll | `CreateNamedPipeW`, `FindFirstChangeNotificationW`, `RegisterDeviceNotificationA`, `connect`, `timeBeginPeriod` | kernel object state | verified import |
+| graphics-hook32 (OBS), com_antivirus / product_info (antivirus, in the 11-16 logs) | injected, not ours | unknown | measured present |
+
+### 33.3 State a rewind cannot restore
+
+- Kernel objects: event, semaphore and mutex states are checked after a rewind (§8.7); a change notification handle
+  (`FindFirstChangeNotificationW`) signalled by a file write, a pipe's buffered bytes, a socket's kernel side, pending
+  overlapped I/O and APCs are not (§11). Profile jobs do not save (rewindBlock), so the change handle stays quiet [inferred].
+- Timers: waitable and pool timers keep their kernel due time; after a rewind they fire as if no time had passed in
+  between, or at once. The pool hold (§25) keeps workers to run them.
+- Clock: QueryPerformanceCounter, `timeGetTime` and `GetTickCount64` jump by the time since the snapshot. The game is
+  paused across the op, but the first frame's delta and any ts3native deadline taken from `GetTickCount64` see the jump.
+  `skewQpc` (§8.5) needs the ts3native clock hooks (§9.1, design only).
+- GPU: the bridge server (§12, §28, §31). Compressed default pool surfaces still give the snapshot up (§31 limit).
+- Sound: buffers and the device are outside the process; §8.6 and §23.
+
+### 33.4 Guards, ranked by likelihood x cost
+
+1. **The unnamed different wait (71284 / 57156)**, seen in every in-queue rewind after the bridge fix. Guard: §32's
+   `why in full` line names its start; if it is a timed worker loop, an in-memory signature patch of the timeout (wildcard
+   pattern, single match only, `[Rewind] Park=1` only, never on disk), else add it to the §16.2 rule when its loop keeps
+   no state between waits.
+2. **Injected third-party modules** (OBS `graphics-hook32`, antivirus `com_antivirus` / `product_info`): threads and pipes
+   to their own services can start or end at any time. Guard: the tally names their module; a pre-snapshot module check
+   that logs every loaded module outside Windows and Bin; a machine rule (OBS closed during rewind runs).
+3. **Clock jump after a rewind**: not a refusal but a first-frame hitch and early deadlines in timing data. Guard: drop the
+   first seconds after a rewind start from profile rows (cheap, queue side), then the `skewQpc` hooks.
+4. **Pool timer callbacks running at the snapshot** (dsound, MMDevAPI, AudioSes, XInput1_4, InputHost, msctf, dxgi,
+   winhttp): caught by §18 catch-and-hold; a long callback refuses. Guard: the existing retry, then a short settle.
+5. **Apex's `WinHttpOpen` user and other idle caches**: a winhttp session keeps sockets (mswsock) and pool timers.
+   Guard: find what Apex fetches and switch it off in rewind runs (Apex setting, or a `[Rewind] Offline` extension);
+   the mswsock keepalive (§32) covers the thread meanwhile.
+
+Lower: combase patch missing on another Windows build (settle wait fallback, §32); bridge surfaces with no render-target
+format (§31 limit, Apex side); named pipes and change notifications (no profile job writes saves).
+
+### 33.5 Refusal tally (built)
+
+- `tools/harness/rewind-refusals.ts`: `classify` sorts a reason into one of 22 kinds and an owner (`combase.dll` from
+  §32's `start <module>+<off>` form, `addr:<hex>` from the older form, `section:<name>`, `bridge`, `ts3native.asi`). An
+  unmatched reason is kind `new`.
+- queue.ts writes every reason of a refused or failed snapshot and rewind to `probe-out/rewind-refusals.jsonl` (queue,
+  job, op, code, kind, owner, doc reference, full reason) and logs `rewind: new refusal kind: <kind> <owner>: <reason>`
+  when the kind and owner pair is not yet in the file.
+- `tally` counts by kind and owner; `backfill [--write]` reads past chain logs. The file was seeded with the 231 reasons
+  of §33.1, so only new pairs are reported from now on.
+- Self-check on real reasons from the chain logs (match and non-match lines, the cut queue form, the new owner form),
+  queue.ts self-check and selftest-all pass.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
