@@ -42,7 +42,7 @@ export const fridaIn = (out: string) => TASK_ROW.test(out);
 export const fridaLoaded = (pid: number) =>
   fridaIn(execFileSync('tasklist', ['/M', 'frida-agent*', '/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 30000 }));
 
-export type Row = { op: string; code: number; why: string[]; ms?: Record<string, number>; stats?: Record<string, number> };
+export type Row = { op: string; code: number; why: string[]; notes?: string[]; ms?: Record<string, number>; stats?: Record<string, number> };
 export const RESULT = /^result (\{.*\})\s*$/;
 export const parseRow = (line: string): Row | null => { const m = RESULT.exec(line); return m ? JSON.parse(m[1]) : null; };
 

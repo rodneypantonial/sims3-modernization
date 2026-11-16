@@ -1972,20 +1972,40 @@ static int cycle(DWORD pid, DWORD runMs, int n, const Opt& o) {
   freeSnap(S.s);
   return r.code;
 }
+// A combase RPC cache worker idle in CRpcThread::WorkerLoop: WaitCoalesced on its own event plus the coalescing timer,
+// alertable, so WaitForMultipleObjectsEx(2, ..., alertable 1) (docs/270 §36) [verified, static, combase 10.0.26100.9818].
+// The worker's other WaitCoalesced user, the COM remote-object ping loop (CROIDTable worker), waits on its timer alone and
+// not alertable (count 1, alertable 0): the thread is lent to that loop while the process holds out-of-process COM proxies.
+static bool comIdleWait(const TS& t) { return t.kernel && t.name == "NtWaitForMultipleObjects" && t.sig[7] == 2 && t.sig[10] == 1; }
 // Waits without a freeze until no live thread of the target starts in module mod, at most secs (docs/270 §32): combase's
 // RPC cache workers end after 30 s idle and cannot be kept alive one by one, so the snapshot is taken after they ended.
-static Result settle(Sess& S, unsigned secs, const std::string& mod) {
+// busy (combase kept alive by ts3native, docs/270 §36): waits instead until every such thread is in its idle wait; a worker
+// lent to the remote-object ping loop at the snapshot is back idle at the rewind, a different wait that refuses.
+static Result settle(Sess& S, unsigned secs, const std::string& mod, bool busy = false) {
   Result r; r.op = "settle";
   ULONGLONG t0 = GetTickCount64();
   auto views = viewsOf(S.p, regions(S.p));
+  if (busy && S.stubs.empty()) loadStubs(S, views);
   double left = 0;
+  std::string last;
   for (;;) {
-    left = 0;
+    left = 0; last.clear();
     for (HANDLE th : threadHandles(S.p)) {
       ULONG64 st = 0;
       if (WaitForSingleObject(th, 0) == WAIT_TIMEOUT && NtQueryInformationThread_(th, 9, &st, sizeof st, nullptr) >= 0) {
         const View* v = viewAt(views, (DWORD)st);
-        left += v && v->type == MEM_IMAGE && baseName(v->file) == mod;
+        bool in = v && v->type == MEM_IMAGE && baseName(v->file) == mod;
+        if (in && busy) {  // a short suspend to read where it waits; the watchdog resumes it if this host dies meanwhile
+          TS t; DWORD prev = Wow64SuspendThread(th);
+          if (prev != (DWORD)-1) {
+            guard->n = 1; guard->tids[0] = GetThreadId(th); guard->phase = 1;
+            bool got = classify(S, {GetThreadId(th), th, prev}, t);
+            ResumeThread(th); guard->phase = 0; guard->n = 0;
+            in = !got || !comIdleWait(t);
+            if (in) last += fmt(" %lu (%s)", GetThreadId(th), got ? describe(t).c_str() : "context not read");
+          } else in = false;  // exiting
+        }
+        left += in;
       }
       CloseHandle(th);
     }
@@ -1993,7 +2013,8 @@ static Result settle(Sess& S, unsigned secs, const std::string& mod) {
     Sleep(500);
   }
   r.add("settleMs", (double)(GetTickCount64() - t0)); r.add("settleLeft", left);
-  if (left) r.notes.push_back(fmt("%.0f %s thread(s) still there after %u s: the snapshot is taken anyway (a rewind refuses if one ends)", left, mod.c_str(), secs));
+  if (left && busy) r.notes.push_back(fmt("%.0f %s thread(s) still out of their idle wait after %u s:%s; the snapshot is taken anyway (a rewind refuses if one is back idle)", left, mod.c_str(), secs, last.c_str()));
+  else if (left) r.notes.push_back(fmt("%.0f %s thread(s) still there after %u s: the snapshot is taken anyway (a rewind refuses if one ends)", left, mod.c_str(), secs));
   return r;
 }
 static int serve(DWORD pid, const Opt& o) {
@@ -2007,14 +2028,14 @@ static int serve(DWORD pid, const Opt& o) {
     else if (!strncmp(line, "rewind", 6)) { Result r = rewind(S, false); r.print(); code = r.code; }
     else if (!strncmp(line, "plan", 4)) { Result r = rewind(S, true); r.print(); code = r.code; }
     else if (sscanf_s(line, "ticks %u", &ticks) == 1) { Result r = rewind(S, false, ticks); r.print(); code = r.code; }
-    else if (sscanf_s(line, "settle %u", &ticks) == 1) {  // settle <s> [module], default combase.dll
-      char mod[64] = "combase.dll";
-      sscanf_s(line, "settle %*u %63s", mod, (unsigned)sizeof mod);
-      settle(S, ticks, mod).print();
+    else if (sscanf_s(line, "settle %u", &ticks) == 1) {  // settle <s> [module] [busy], default combase.dll
+      char mod[64] = "combase.dll", how[16] = "";
+      sscanf_s(line, "settle %*u %63s %15s", mod, (unsigned)sizeof mod, how, (unsigned)sizeof how);
+      settle(S, ticks, mod, !strcmp(how, "busy")).print();
     }
     else if (!strncmp(line, "park", 4)) { Result r; r.op = "park"; parkWorker(S, r); r.print(); }  // held until the next op ends
     else if (!strncmp(line, "quit", 4)) break;
-    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] | park | quit\"]}\n"), fflush(stdout);
+    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] [busy] | park | quit\"]}\n"), fflush(stdout);
   }
   freeSnap(S.s);
   return code;

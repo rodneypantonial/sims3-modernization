@@ -261,6 +261,16 @@ static void caseKeepalive(const char* exe) {  // ts3native's [Rewind] keepalive 
   CHECK(r.stat("settleLeft") == 0 && r.stat("settleMs") < 1000);
   r = settle(t.S, 1, "mswsock.dll");  // still there: waits its time, names them, the target runs on
   CHECK(r.stat("settleLeft") >= 1 && r.stat("settleMs") >= 1000 && !r.notes.empty() && t.advancing());
+  // busy (docs/270 §36): the toy's own threads are not in combase's idle wait, so each counts, is named, and the target
+  // runs on after the short suspends; the idle-wait test itself on the two combase shapes (WorkerLoop / ROID ping loop)
+  r = settle(t.S, 5, "nosuch.dll", true);
+  CHECK(r.stat("settleLeft") == 0 && r.stat("settleMs") < 1000);
+  r = settle(t.S, 1, "rewind-toy.exe", true);
+  CHECK(r.stat("settleLeft") >= 1 && r.stat("settleMs") >= 1000 && r.notes.size() == 1 && r.notes[0].find("idle wait") != std::string::npos && t.advancing());
+  TS idle; idle.kernel = true; idle.name = "NtWaitForMultipleObjects"; idle.sig[7] = 2; idle.sig[10] = 1;
+  TS roid = idle; roid.sig[7] = 1; roid.sig[10] = 0;
+  TS other = idle; other.name = "NtWaitForSingleObject";
+  CHECK(comIdleWait(idle) && !comIdleWait(roid) && !comIdleWait(other));
 }
 static void caseMemory(const char* exe) {  // stack growth, protection changes, patched code, kernel object states
   Toy t; if (!t.start(exe, "")) return;

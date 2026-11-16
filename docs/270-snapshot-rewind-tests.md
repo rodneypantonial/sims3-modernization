@@ -1707,6 +1707,55 @@ applied and ended the game [verified: queue jsonl rows]:
 - **Unproven:** if the cause is the race (a kept handle changed after the plan), this fix only names it; the next game run
   says which.
 
+## 36. A COM cache worker lent to the remote-object ping loop at the snapshot (2026-11-17, branch `bugfix/rewind-com-roid-1117`)
+
+### 36.1 Finding [verified: chain-1117a-1-rewind-pilot-1116-rerun1-1116.out 21:08:26 UTC; static, SysWOW64 combase 10.0.26100.9818]
+
+`rewind-pilot-1116-rerun1-1116` `bp-rewind-pilot-c` (asi rwud1116, `[Rewind] combase keepalive: patched` in both logs) was
+refused: "thread 37136 is in NtWaitForMultipleObjects; at the snapshot it was in NtWaitForMultipleObjects; differs: esp
+181cfc2c->181cfc54 ebp 181cfdb8->181cfde0 ebx 0->1 arg1 1->2 arg2 181cfdf0->181cfe18 arg4 0->1; start combase.dll+123bf0,
+returns to kernelbase.dll+160f3f (snapshot kernelbase.dll+160f3f)". The snapshot was taken 25 s after the world load.
+
+- combase+123bf0 is the RPC cache worker entry (§32); it runs `CRpcThread::WorkerLoop` (+e77a1). kernelbase+160f3f is
+  the return from `NtWaitForMultipleObjects` inside `WaitForMultipleObjectsEx`.
+- combase calls `WaitForMultipleObjectsEx` (IAT +25d558) from one place only: `WaitCoalesced` (+e79da). WaitCoalesced
+  copies the caller's handles, adds its coalescing waitable timer and waits on count + 1 handles with the caller's
+  alertable flag. It has two callers:
+  - `WorkerLoop` idle wait (+e78d4): one handle (the worker's event), alertable 1 -> **2 handles, alertable**. This is
+    the wait at the rewind (arg1 2, arg4 1).
+  - +eab70 (+eabbe): no handles, period from global +25a42c, tolerance 0xfa0, alertable 0 -> **1 handle (the timer), not
+    alertable**. This is the wait at the snapshot (arg1 1, arg4 0). +eab70 is handed to the cache by
+    `QueueWork` (+82fc7, pops a free CRpcThread, sets fn/arg, SetEvent) from the sites at +b3ec3, +eb245 and +1e6a36,
+    which set the "worker running" flag +25a424 and the period (+25a42c = ping period / 6). It loops until its tables
+    are empty, then clears the flag and returns, and the thread goes back to the idle wait. This is COM's remote-object
+    ping / release worker (`CROIDTable::WorkerThreadLoop` shape [inferred: name]; it runs while the process holds
+    proxies to out-of-process COM objects).
+- Stack depth: arg2 (the handle array on WaitCoalesced's frame) and esp move by the same 0x28, the extra frame of +eab70
+  under WorkerLoop's `call edi` [inferred: arithmetic within one alignment slot].
+- So at the snapshot the worker was lent to the ping loop; between snapshot and rewind the process released its last
+  out-of-process proxy, the loop ended and the thread went idle. Not ours (combase, Windows). Who held the proxy: not
+  known (an out-of-process COM call during or right after the load). The same rewind also had ALPC port 7b8 replaced
+  (access 1f0001 -> 1f0000), consistent with that COM connection going away [inferred].
+- The tool's refusal is right: putting the memory back would set the ping flag and tables with no thread running the
+  loop (remote objects then time out on the server side).
+
+### 36.2 Fix (tool + queue, no asi change)
+
+- `rewind-spike settle <s> [module] busy`: waits until every live thread that starts in the module is in combase's idle
+  wait (`comIdleWait`: `NtWaitForMultipleObjects`, count 2, alertable 1), at most s seconds. Each such thread is
+  suspended briefly to read its context (watchdog-covered); the note names the threads still out of it and where they
+  wait. Without `busy` the command is unchanged (waits for threads to end, the unpatched case of §32).
+- queue.ts / queue-rewind.ts: when ts3native's log has `[Rewind] combase keepalive: patched`, the snapshot is preceded by
+  `settle 60 combase.dll busy` (`BUSY_S`), logged as `rewind: settle busy <n> s, <k> combase worker(s) out of their idle
+  wait`. The snapshot is still taken after 60 s (the rewind then refuses as before).
+- Self-checks: toy case `keepalive` (busy mode on no threads returns at once; on the toy's own non-idle threads it waits,
+  names them, the toy runs on; `comIdleWait` on the WorkerLoop, ping-loop and single-object shapes), full toy selftest
+  PASS, queue-rewind self-check (busy settle before the snapshot only).
+- Unproven: whether the ping loop ends within 60 s after a load (it ended within the 5.7 min between snapshot and rewind
+  here). If the proxy lives longer, the queue line says so and the owner of the COM proxy is the next thing to find.
+  The other refusals of the same rewind (frida-agent.dll still loaded, handles 654/1c1c made after the snapshot with
+  window-system state, GDI 170 -> 194 / USER 76 -> 86) are separate classes.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

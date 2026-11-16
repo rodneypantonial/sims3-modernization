@@ -107,7 +107,7 @@ export function rewindReady(x: { exe: boolean; conf: string | null; bridgeRuns: 
 // the agent's game speed names (time / game_state "speed") as set_speed arguments
 const SPEED: Record<string, string> = { Pause: 'pause', Normal: 'normal', Double: 'fast', Triple: 'ultra' };
 export const speedArg = (s: unknown) => SPEED[String(s)] ?? 'normal';
-export type Io = { agent: (cmd: string, args?: object) => Promise<any>; get: (path: string, timeoutMs?: number) => Promise<any>; log: (m: string) => void; settleS?: number };
+export type Io = { agent: (cmd: string, args?: object) => Promise<any>; get: (path: string, timeoutMs?: number) => Promise<any>; log: (m: string) => void; settleS?: number; settleBusy?: boolean };
 // code 0 = done and verified; 2 = refused before any change (game as it was); 3 = failed after a change or the game does not answer
 export type Op = { code: number; why: string[]; ms: number; row?: Row };
 // a rewind counts only with code 0 and, when the tool reports it, the memory hash equal to the snapshot's
@@ -122,6 +122,8 @@ export const switchDiff = (a: Switches, b: Switches): string[] => [
 export const FRESH_EST_MS = 120000, REWIND_EST_MS = 8000;
 // before each snapshot: wait up to this long for combase's RPC cache workers to end (30 s idle timeout, docs/270 §32)
 export const SETTLE_S = 40;
+// combase kept alive: wait up to this long for a cache worker lent to COM's remote-object ping loop to be back idle (docs/270 §36)
+export const BUSY_S = 60;
 const sum = (x: number[]) => x.reduce((a, b) => a + b, 0);
 // dry run (plan) or end of a run (with rewinds/fresh: what happened, saved against this run's own fresh starts when it had any)
 export function rewindSummary(x: { groups: number; members: number; jobs: number; rewinds?: number[]; fresh?: number[]; refused?: number; failed?: number }): string {
@@ -143,6 +145,9 @@ export function rewindSession(pid: number, io: Io, dep = { serve, loaded: fridaL
     if (c === 'snapshot' && settleS > 0) { // combase's RPC cache workers end after 30 s idle: snapshot after they did (docs/270 §32)
       const st = await s.cmd(`settle ${settleS}`, settleS + 30);
       io.log(`rewind: settle ${Math.round((st.stats?.settleMs ?? 0) / 1000)} s, ${st.stats?.settleLeft ?? '?'} combase worker(s) left`);
+    } else if (c === 'snapshot' && io.settleBusy) {
+      const st = await s.cmd(`settle ${BUSY_S} combase.dll busy`, BUSY_S + 30);
+      io.log(`rewind: settle busy ${Math.round((st.stats?.settleMs ?? 0) / 1000)} s, ${st.stats?.settleLeft ?? '?'} combase worker(s) out of their idle wait${st.notes?.length ? ` (${st.notes.join('; ')})` : ''}`);
     }
     if (c === 'snapshot') { speed = speedArg((await io.agent('time'))?.result?.speed); ap = (await io.agent('autopilot'))?.result?.speed; }
     const p = await s.cmd('park', 30); // before the pause: a route job waits for script ticks (docs/270 §21); held until the op ends
@@ -232,10 +237,10 @@ async function selfCheck() {
   assert.match(startLine({ code: 3, why: ended.why, ms: 900 }), /^rewind failed -> fresh \(no clear answer/);
   assert.deepEqual(['Pause', 'Normal', 'Double', 'Triple', undefined].map(speedArg), ['pause', 'normal', 'fast', 'ultra', 'normal']);
   // the op sequence on fakes: park, pause, detach, op, attach, speed back, game_state; and the fallback paths
-  const run = async (rows: Row[], o: { attach?: boolean; inWorld?: boolean; pause?: boolean; settleS?: number } = {}) => {
+  const run = async (rows: Row[], o: { attach?: boolean; inWorld?: boolean; pause?: boolean; settleS?: number; settleBusy?: boolean } = {}) => {
     const calls: string[] = [];
     const fake = (_pid: number, _f: string[]) => ({ cmd: async (c: string) => { calls.push(`tool ${c}`); return c === 'park' ? { op: 'park', code: 0, why: [] } : c.startsWith('settle') ? { op: 'settle', code: 0, why: [], stats: { settleMs: 31000, settleLeft: 0 } } : c === 'plan' ? { op: 'plan', code: 0, why: [] } : rows.shift()!; }, quit: async () => 0 });
-    const io: Io = { settleS: o.settleS, log: () => {}, get: async (p: string) => { calls.push(p); return p === 'fridadetach' ? { detached: true } : { attached: o.attach !== false }; },
+    const io: Io = { settleS: o.settleS, settleBusy: o.settleBusy, log: () => {}, get: async (p: string) => { calls.push(p); return p === 'fridadetach' ? { detached: true } : { attached: o.attach !== false }; },
       agent: async (c: string, a?: any) => { calls.push(`${c}${a?.speed ? ` ${a.speed}` : ''}`); return c === 'time' ? { ok: true, result: { speed: 'Triple' } } : c === 'autopilot' ? { ok: true, result: { speed: 'none' } } : c === 'game_state' ? { ok: true, result: { in_world: o.inWorld !== false } } : { ok: c !== 'set_speed' || a.speed !== 'pause' || o.pause !== false, error: 'game speed is locked' }; } };
     const s = rewindSession(1, io, { serve: fake as any, loaded: () => false, settleMs: 0 });
     return { snap: await s.snapshot(), rew: rows.length ? await s.rewind() : null, calls };
@@ -246,6 +251,8 @@ async function selfCheck() {
   assert.deepEqual(a.calls.slice(0, 12), ['tool settle 40', 'time', 'autopilot', 'tool park', 'set_speed pause', 'fridadetach', 'tool snapshot', 'fridaattach', 'set_speed ultra', 'autopilot none', 'game_state', 'tool park'], 'speed and autopilot target read first, put back after');
   assert.deepEqual((await run([{ ...snapRow }, refused])).rew!.code, 2, 'refused: fresh, nothing changed');
   assert.ok(!(await run([{ ...snapRow }, good], { settleS: 0 })).calls.some(c => c.startsWith('tool settle')), 'combase patched: no settle');
+  const busy = (await run([{ ...snapRow }, good], { settleS: 0, settleBusy: true })).calls;
+  assert.deepEqual([busy[0], busy.filter(c => c.startsWith('tool settle')).length], [`tool settle ${BUSY_S} combase.dll busy`, 1], 'combase patched: settle until the cache workers are idle, before the snapshot only');
   // ts3native log line formats (RewindCombaseKeep; offset as on combase 10.0.26100.9818)
   assert.ok(COMBASE_KEPT.test('[Rewind] combase keepalive: patched (combase 10.0.26100.9818, CRpcThread::WorkerLoop idle wait at +e78bf: 30 s -> INFINITE, this process only)'));
   assert.ok(!COMBASE_KEPT.test('[Rewind] combase keepalive: pattern not found, settle wait used (combase 10.0.26100.9818, 0 matches)'));
