@@ -713,7 +713,7 @@ if (reproEntry.stepsRequire) { // repro step answers (fixes-require.ts stepTally
   console.log(`${stamp()} ${fails.length ? `FAIL: repro steps: ${fails.join('; ')}` : `PASS: repro steps ${reproEntry.stepsRequire}`}`);
   if (fails.length) process.exitCode = 1;
 }
-if (reproSteps.some(s => s.cmd === 'camera_sweep')) { // camera sweep split per segment (camera-sweep-report.ts, docs/278 §9)
+if (reproSteps.some(s => s.cmd === 'camera_sweep')) { // camera sweep split per segment (camera-sweep-report.ts, docs/280)
   // Apex's frame profiler timeline (Developer build + queue apexProfiler): taken when written during this window
   const apexTl = join(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), 'Apex Radiance', 'ApexRadiance_FrameTimeline.csv');
   const tl = existsSync(apexTl) && statSync(apexTl).mtimeMs >= t0 ? `${pre}-ApexRadiance_FrameTimeline.csv` : undefined;

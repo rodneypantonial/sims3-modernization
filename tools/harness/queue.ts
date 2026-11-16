@@ -287,7 +287,7 @@ const log = (m: string) => console.log(`${stamp()} queue: ${m}`);
 // Apex Radiance + RTX Remix bridge logs of one job (docs/67 §38): the bridge rewrites Bin/rtx-remix/logs at every launch and Apex
 // appends to its log, so keep both before the next launch: <prefix>-bridge32.log, -bridge64.log, -ApexRadiance_LOG.txt (from apexOff)
 const APEX_LOG = join(USER, 'Apex Radiance', 'ApexRadiance_LOG.txt'); // as turbo-compat.ts
-// apexProfiler (docs/278 §9): Apex's frame profiler at load (Developer build only: the public build compiles it out and refuses
+// apexProfiler (docs/280): Apex's frame profiler at load (Developer build only: the public build compiles it out and refuses
 // developer_mode); keys of ApexRadiance.toml set for the job and put back after it. Its Hitches.txt grows across sessions: the job's
 // part is kept from the size at launch; FrameTimeline.csv is taken by profile-world.ts for a camera_sweep window.
 const APEX_TOML = join(USER, 'Apex Radiance', 'ApexRadiance.toml'), APEX_HITCHES = join(USER, 'Apex Radiance', 'ApexRadiance_Hitches.txt');
@@ -3589,7 +3589,7 @@ for (const [n, j] of jobs.entries()) {
   const AUTSHADOW = join(BIN, 'autshadow.jsonl');
   if (launched && existsSync(AUTSHADOW) && statSync(AUTSHADOW).size > (rwOffs?.aut ?? 0)) try { copyFrom(AUTSHADOW, row.autshadowLog = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}-autshadow.jsonl`), rwOffs?.aut); } catch (e) { log(`${j.id}: copy autshadow.jsonl: ${e}`); }
   if (launched) try { const ap = join(OUT, `${queueName}-${date}-${j.id}-${t0.slice(11, 16).replace(':', '')}`), k = keepApexLogs(ap, apexLogOff, BIN, APEX_LOG, APEX_HITCHES, apexHitchesOff); if (k.length) log(`${j.id}: kept ${k.join(', ')}`);
-    if (j.apexProfiler) log(`${j.id}: Apex frame profiler ${existsSync(`${ap}-ApexRadiance_LOG.txt`) && APEX_PROFILER_STARTED.test(readFileSync(`${ap}-ApexRadiance_LOG.txt`, 'utf8')) ? 'ran (Timeline section line in the Apex log)' : 'did NOT start: no Timeline section line in the Apex log (public Apex build ignores developer_mode; needs the Developer build, docs/278 §9)'}`); } catch (e) { log(`${j.id}: copy bridge/Apex logs: ${e}`); }
+    if (j.apexProfiler) log(`${j.id}: Apex frame profiler ${existsSync(`${ap}-ApexRadiance_LOG.txt`) && APEX_PROFILER_STARTED.test(readFileSync(`${ap}-ApexRadiance_LOG.txt`, 'utf8')) ? 'ran (Timeline section line in the Apex log)' : 'did NOT start: no Timeline section line in the Apex log (public Apex build ignores developer_mode; needs the Developer build, docs/280)'}`); } catch (e) { log(`${j.id}: copy bridge/Apex logs: ${e}`); }
   let keep = mayKeep && (rwKeep || row.pass);
   if (rwKeep) row.session.next = `rewind for ${next.id}`;
   else if (keep) {

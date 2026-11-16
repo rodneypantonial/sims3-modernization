@@ -6,7 +6,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Agent
 {
-    // camera_sweep (docs/278 §9): a fixed camera-only motion script for camera-stutter profiling, so frame times can be split per
+    // camera_sweep (docs/280): a fixed camera-only motion script for camera-stutter profiling, so frame times can be split per
     // motion type. Only the in-game camera moves (CameraController.SetPositionAndTarget, as camera_pan): no Sim, lot or object is
     // touched, the game window is never moved or focused, nothing is saved.
     public static partial class Handlers

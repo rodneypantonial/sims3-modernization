@@ -1,4 +1,4 @@
-// Camera sweep report (docs/278 §9): splits one profile window's frame times by the agent's camera_sweep segments.
+// Camera sweep report (docs/280): splits one profile window's frame times by the agent's camera_sweep segments.
 //   node tools/harness/camera-sweep-report.ts --tag <profile tag> [--apex-timeline <csv>]   reads probe-out/profile/<tag>-repro.jsonl
 //        (segments from the last camera_sweep {status} reply, else the start reply's plan) and <tag>-*-frames.csv (frame-times.js);
 //        writes <tag>-camsweep.json + prints one table row per segment. --apex-timeline: Apex Radiance's FrameTimeline.csv

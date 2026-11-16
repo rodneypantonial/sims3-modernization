@@ -68,7 +68,7 @@ some of the Apex features, and ours ran before the Apex-bridge baseline.
 
 Not found: **no priority or size ordering** in the finalize queue or the scene drain. The drain is a plain intrusive list
 (push_back at the tail by `0x6E42E0`, drained newest first) [Apex-verified; loop order verified here]. Whether JobManager's
-main-thread queue has a priority field is open (I-278-3).
+main-thread queue has a priority field is open (I-498-3).
 
 ## 4. Gain estimate
 
@@ -134,6 +134,6 @@ the camera stops, Apex developer checks 0. Fail: inside noise -> drop, record in
 
 ## 8. Open questions
 
-- I-278-3: does JobManager's main-thread queue (`[svc+0x18]` vfunc `+0x24`, called at `0x599A56`) order by a priority?
+- I-498-3: does JobManager's main-thread queue (`[svc+0x18]` vfunc `+0x24`, called at `0x599A56`) order by a priority?
 - Which resource kinds the finalize jobs on a camera sweep are (models vs textures vs impostor parts).
 - Whether current Apex already leaves any moving hitch led by small-object work (step 0).
