@@ -249,6 +249,7 @@ import { abFixesClash } from './native-switches.ts';
 import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loop.ts';
 import { drift, driftLine, failMode, logCopy, parseReuse, readSwitches, REUSE_DEFAULTS, reproItems, restoreSwitches, reuseBlock, snapshot, stableKey, subTag, type Extra, type ReproItem, type ReuseOpts, type WorldSnap } from './session-reuse.ts';
 import { bySaveGain, COMBASE_KEPT, groupBySave, parseRewindMode, SETTLE_S, queueRewind, REWIND_INI, rewindBlock, rewindGroups, rewindReady, rewindSession, rewindSummary, startLine, switchDiff } from './queue-rewind.ts';
+import { recordRefusals, REFUSALS } from './rewind-refusals.ts';
 import { EXE as REWIND_EXE, pidOf, REWIND_ON } from './rewind-smoke.ts';
 import { saveForeground } from './focus-game.ts';
 import { parseStory, smokeFails, storyFile } from './story-report.ts';
@@ -2874,6 +2875,12 @@ async function reloadGame(j: Job, logFile: string, deadline: number, why: string
 }
 // docs/270 §30: the tool holds the snapshot; quit it before the game closes (puts the pool worker minimums back)
 async function rwDrop() { if (sess?.rw) { const rw = sess.rw; sess.rw = undefined; log(`rewind: snapshot dropped (tool exit ${await rw.quit()})`); } }
+// docs/270 §33: every refusal reason with its owner goes to probe-out/rewind-refusals.jsonl; a kind+owner pair not seen before is logged
+function noteRefusals(j: Job, c: string, op: { code: number; why: string[] }) {
+  if (!op.code) return;
+  try { for (const m of recordRefusals(REFUSALS, { queue: queueName, job: j.id, op: c, code: op.code, why: op.why })) log(`${j.id}: rewind: new refusal kind: ${m}`); }
+  catch (e) { log(`rewind: refusal tally not written (${(e as Error).message})`); }
+}
 // after the load of a group's job whose next job is in the same group: snapshot; nothing ready -> the next job starts fresh
 async function rwSnapshot(j: Job, row: any, logFile: string, deadline: number) {
   let bridgeRuns = true;
@@ -2885,6 +2892,7 @@ async function rwSnapshot(j: Job, row: any, logFile: string, deadline: number) {
   const op = await rw.snapshot();
   row.snapshot = op.code === 0 ? `taken (${op.ms} ms)` : `${op.code === 2 ? 'refused' : 'failed'}: ${op.why.join('; ').slice(0, 200)}`;
   log(`${j.id}: rewind snapshot ${row.snapshot}`);
+  noteRefusals(j, 'snapshot', op);
   if (op.code === 0) { sess!.rw = rw; sess!.rwUsed = true; return; }
   log(`rewind: tool exit ${await rw.quit()}`);
   if (op.code === 2) return; // refused before any change: the game plays on, the next job starts fresh
@@ -2897,6 +2905,7 @@ async function rwStart(j: Job, row: any, logFile: string, deadline: number) {
   const op = await sess!.rw!.rewind();
   if (op.code === 0 && sess!.base) { const d = switchDiff(sess!.base, await readSwitches(ioAgent)); if (d.length) Object.assign(op, { code: 3, why: [`switches differ from the load after the rewind: ${d.slice(0, 6).join(', ')}`] }); }
   row.start = startLine(op); row.startMs = op.ms;
+  noteRefusals(j, 'rewind', op);
   log(`${j.id}: start: ${row.start}`);
   if (op.code) log(`${j.id}: rewind: why in full: ${op.why.join('; ')}`); // row.start cuts it at 200 characters
   if (op.code === 0) { rwRun.rewinds.push(op.ms); row.session = { load: sess!.load, window: sess!.windows, line: `rewind to the snapshot after load #${sess!.load}` }; return; }
