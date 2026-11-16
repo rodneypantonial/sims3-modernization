@@ -155,7 +155,8 @@ export function rewindSession(pid: number, io: Io, dep = { serve, loaded: fridaL
     for (; n < 150 && dep.loaded(pid); n++) await new Promise(r => setTimeout(r, 200));
     io.log(`rewind: probe agent out (${d?.detached ? `unloaded after ${n * 0.2} s` : `detach: ${d?.error ?? 'no answer'}`})`);
     const row = await s.cmd(c, 300); // the tool's frida-agent module guard refuses when an agent is still in the game
-    const a = await io.get('fridaattach', 60000);
+    // code 3: the tool ended the game (TerminateProcess); an attach then only adds STATUS_PROCESS_IS_TERMINATING noise (0xc000010a)
+    const a = row.code === 3 ? { attached: true } : await io.get('fridaattach', 60000);
     const ok = c === 'snapshot' ? row.code === 0 : rewindOk(row);
     if (row.code === 0 && !ok) row.why.push('memory hash differs from the snapshot');
     const code = ok ? 0 : row.code === 2 ? 2 : 3;
@@ -248,7 +249,9 @@ async function selfCheck() {
   // ts3native log line formats (RewindCombaseKeep; offset as on combase 10.0.26100.9818)
   assert.ok(COMBASE_KEPT.test('[Rewind] combase keepalive: patched (combase 10.0.26100.9818, CRpcThread::WorkerLoop idle wait at +e78bf: 30 s -> INFINITE, this process only)'));
   assert.ok(!COMBASE_KEPT.test('[Rewind] combase keepalive: pattern not found, settle wait used (combase 10.0.26100.9818, 0 matches)'));
-  assert.deepEqual((await run([{ ...snapRow }, ended])).rew!.code, 3, 'ended: kill + fresh');
+  const e3 = await run([{ ...snapRow }, ended]);
+  assert.deepEqual(e3.rew!.code, 3, 'ended: kill + fresh');
+  assert.equal(e3.calls.filter(c => c === 'fridaattach').length, 1, 'ended: no probe attach to the ended game (only after the snapshot)');
   assert.deepEqual((await run([{ ...snapRow }, { ...good, stats: { hashEqual: 0 } }])).rew!.code, 3, 'hash differs: kill + fresh');
   assert.equal((await run([{ ...snapRow }], { attach: false })).snap.code, 3, 'probe not back: kill');
   assert.equal((await run([{ ...snapRow }], { inWorld: false })).snap.code, 3, 'game does not answer: kill');

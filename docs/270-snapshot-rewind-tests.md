@@ -1651,6 +1651,31 @@ format (§31 limit, Apex side); named pipes and change notifications (no profile
 - Self-check on real reasons from the chain logs (match and non-match lines, the cut queue form, the new owner form),
   queue.ts self-check and selftest-all pass.
 
+## 35. A reinserted handle failed verify: code 3 instead of a refusal (2026-11-16, branch `bugfix/rewind-reinsert-check-1116`)
+
+`rewind-games-smoke-1116-1116c` (chain-1116c step 5, BP, Bin state apex-rewind) PASSed only on reloads: both rewinds were
+applied and ended the game [verified: queue jsonl rows]:
+`verify: handle 7a8 is not the snapshot's object (target ended)` (15:33:12) and the same for `7ac` (15:37:49). Both rows:
+`hashEqual 1` (memory exact), `handlesReinserted 1`, `handlesClosed 41/42`, `workersReaped 12/15`.
+
+- **Gap [verified, source]:** `planRest` refuses a changed handle only when it has no pin; a pinned one goes to
+  `pl.reinsert` without any check that the duplicate comes back with the type, access and object `verify` asks for. Verify
+  runs after the irreversible phase, so a mismatch can only end the game (code 3).
+- **Which handle [unknown]:** the tool printed only the value. One reinserted handle and one failing handle in both rows
+  makes the reinserted handle the likely one [inferred]; a kernel worker-factory thread started during the apply (not
+  frozen) touching a handle is the other candidate [inferred]. Nothing ties it to ts3native.asi: no handle value or name
+  in our log; not ours unproven either way.
+- **0xc000010a on probe attach [verified, source]:** STATUS_PROCESS_IS_TERMINATING. `dirty()` calls `TerminateProcess`
+  before code 3; the harness then still attached Frida. Noise, not a second fault.
+- **Fix:** `reinsertProbe` duplicates each pin into the target once before any change, reads type/access back, compares the
+  object, closes it; a mismatch refuses (exit 2, game plays on) naming the handle (`handle 7a8 (<kind> <name>) was closed
+  or replaced after the snapshot and would not come back as the snapshot's object: ...`). Verify names kind, object name,
+  `reinserted` or `kept by the plan`, and which test failed, so a repeat identifies the handle (and tells the two causes
+  apart). queue-rewind.ts no longer attaches after a code 3. Selftest `files`: a faked snapshot access the duplicate
+  cannot match is refused, then the true one rewinds.
+- **Unproven:** if the cause is the race (a kept handle changed after the plan), this fix only names it; the next game run
+  says which.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
