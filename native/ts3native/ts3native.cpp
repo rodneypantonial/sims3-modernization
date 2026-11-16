@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.266-xg1116"  // bugfix/exe-identity-guard-1116: master-1116b + host build guard (Steam 1.67 stamp + size, docs/230)
+#define TS3NATIVE_VERSION "0.36.267-mc1116"  // merge/master-1116c set: master-1116b + exe guard, rewind mswsock keepalive + combase idle-wait patch (docs/270 §32), hhtoo-off fix, boat land-near
 #endif
 
 typedef unsigned char u8;
