@@ -86,6 +86,14 @@ if (argv[0] === '--self-check') {
   assert.equal(matchKnown(bx(plate, eaBook), known), undefined, 'same stack, Plate (not BookGeneral) is not known');
   assert.equal(matchKnown(bx(book, [...hookBook, 'NRaas.NRaas.ErrorTrap:Wrap']), known), undefined, 'a mod frame outside passFrames never matches');
   assert.equal(matchKnown(xml(nre, [...wed.slice(0, 4), 'Ts3Fixes.Fixes+BookHandQueueHook:PutDownCarriedObjects', ...wed.slice(4)]), known), undefined, 'passFrames apply only to their own entry');
+  // follower vehicle NRE: real frames (probe-out 2026-10-16 all EA via the LynMods visit; 2026-11-16 through VclSubHook0; 2026-11-11 through GoHomeHook)
+  const A = 'Sims3.Gameplay.Actors.Sims3.Gameplay.Actors.', lyn = 'Sims3.Gameplay.Objects.LynMods.StudentUnionLibrary.Sims3.Gameplay.Objects.LynMods.StudentUnionLibrary.VisitCommunityLotLabLecture:';
+  const veh = [A + 'Sim:GetOwnedAndUsableVehicle', A + 'Sim:GetOwnedAndUsableVehicle', A + 'SimRoutingComponent:CanBePreferredLeader', A + 'SimRoutingComponent:GetProperLeader', A + 'SimRoutingComponent:CreateGoHereWithInteractionInstance', A + 'SimRoutingComponent:DoRouteWithFollowers', A + 'Sim:DoRouteWithFollowers'];
+  const run = ['Sims3.Gameplay.Interactions.Sims3.Gameplay.Interactions.InteractionInstance:RunInteractionWithoutCleanup', ...tail];
+  assert.equal(matchKnown(xml(nre, [...veh, lyn + 'Run', ...run]), known)?.id, 'ea-follower-vehicle-nre', 'all-EA follower vehicle NRE is known');
+  assert.equal(matchKnown(xml(nre, [...veh, lyn + 'RunOrig', 'Ts3Fixes.Fixes+VclSubHook0:Run', ...run]), known)?.id, 'ea-follower-vehicle-nre', 'through the VclSubHook0 pass-through is known');
+  assert.equal(matchKnown(xml(nre, [...veh, 'Sims3.Gameplay.Core.Sims3.Gameplay.Core.GoHome:RunOrig', 'Ts3Fixes.Fixes+GoHomeHook:Run', ...run]), known), undefined, 'through GoHomeHook (not a listed pass-through) is not known');
+  assert.equal(matchKnown(xml(nre, [veh[0], ...veh.slice(2), lyn + 'Run', ...run]), known), undefined, 'GetOwnedAndUsableVehicle not from CanBePreferredLeader is not known');
   // ErrorTrap deref report (real 2026-11-15 shape): known; with a stack it is judged by the stack
   const deref = '<NRaas.ErrorTrap>\n<Content>\n\n-- Correction Logs --\n\nDestroyed Object Found: Sims3.Gameplay.Objects.CookingObjects.PlateServing\n\n\n-- Dereferencing --\n\nPotential Object Found: Sims3.Gameplay.Core.SocialJigOnePerson (ID=0x1, W=False, I=False)\n  Reference Continue: Sims3.Gameplay.Roles.RolePaparazzi+FollowCelebrity mJig\n    UNHANDLED Reference: Sims3.SimIFace.World+FindGoodLocationParams PlacementCheckFunc\n\nLoaded Assemblies:\n System\n</Content>\n</NRaas.ErrorTrap>';
   assert.equal(matchKnown(deref, known)?.id, 'errortrap-deref-report', 'deref report is known');

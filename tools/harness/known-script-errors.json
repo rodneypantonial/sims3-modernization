@@ -33,6 +33,20 @@
     "freeze-stress-1112-04 job: household Lala Angelista, Bookshelf_ReadSomething, 2026-11-12",
     "docs/251-book-in-hand-no-carry.md"
    ]
+  },
+  {
+   "id": "ea-follower-vehicle-nre",
+   "exception": "System.NullReferenceException",
+   "frames": ["Sim:GetOwnedAndUsableVehicle", "Sim:GetOwnedAndUsableVehicle", "SimRoutingComponent:CanBePreferredLeader", "SimRoutingComponent:GetProperLeader", "SimRoutingComponent:CreateGoHereWithInteractionInstance"],
+   "passFrames": ["Fixes+VclSubHook0:Run", "Fixes+VclSubHook1:Run", "Fixes+VclSubHook2:Run"],
+   "why": "Game script NRE in Sim.GetOwnedAndUsableVehicle (IL ~0x15f) when DoRouteWithFollowers picks the group leader and CanBePreferredLeader asks a follower for its vehicle; seen from the LynMods StudentUnionLibrary VisitCommunityLotLabLecture visit (a Sims3.Gameplay.* namespace mod, runs every community visit in this install). Same stack and offsets with no ts3fixes frame [verified: probe-out/20261016-181827 and 20261020-111857 events.jsonl, VisitCommunityLotLabLecture:Run 0x3f7, before VclSubHook existed]; since unseenfbtrip the mod's Run is renamed RunOrig under Ts3Fixes.Fixes+VclSubHookN:Run (ret at 0x6: Shortcut() then RunOrig, which only presets an empty follower list when it moves an unseen actor; the NRE needs a non-empty follower list). The same NRE through GoHome under GoHomeHook (2026-11-11) is not covered: GoHomeHook is not listed as a pass-through.",
+   "first_seen": "2026-10-16",
+   "evidence": [
+    "probe-out/20261016-181827/events.jsonl",
+    "probe-out/20261020-111857/events.jsonl",
+    "probe-out/20261102-130132/events.jsonl",
+    "<Documents>/Electronic Arts/The Sims 3/ScriptError_*__11-16-2026__16-12-38__82C58041.xml (mono-autshadow-seenexact-1116 bp-seen-smoke, NPC Marina Prattle, household Mixture of Good and Bad)"
+   ]
   }
  ]
 }
