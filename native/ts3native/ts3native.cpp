@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.264-mono1"  // merge/mono-1115: master + Mono lanes jitfault, measure, autshadow, gc, jitsmall + L9 P3 Verify chain (docs/537 §29, docs/139 §3, docs/122 §14.29)
+#define TS3NATIVE_VERSION "0.36.265-m1116"  // merge/master-1116: master (rewind, DoorMemoX) + stuckcheckasync, b6 logs, HouseholdToo v204, seenexact crash log, queue rewind, rmr snapback
 #endif
 
 typedef unsigned char u8;
