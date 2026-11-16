@@ -59,25 +59,41 @@ static class HotSpotsTest
         }
     }
 
-    // Model of Lot.GetHoursOfOperation: per lot and tick a fixed answer; the outputs are written only when it is true.
-    static bool Game(ulong lot, long tick, ref float open, ref float close)
+    // Model of Lot.GetHoursOfOperation (docs/276 §1.3): the answer depends on the lot's venue key, on whether that key is a
+    // bar (bar hours) and, on a bar, on a started bachelor party (closing hour = party end). Keys and parties change mid-tick.
+    const float kPartyEnd = 6f;
+    static int[] sKey = new int[30];
+    static bool[] sParty = new bool[30];
+    static bool IsBar(int key) { return key % 3 == 0; }
+    static bool Bar(int key, ref float open, ref float close) { if (!IsBar(key)) return false; open = key % 24; close = (key * 5) % 24 + 0.5f; return true; }
+    static bool Game(int lot, ref float open, ref float close)
     {
-        int h = (int)(lot * 7 + (ulong)(tick / 3)); // answers change every few ticks (a party starting, a venue changing)
-        if (h % 4 == 0) return false;
-        open = h % 24; close = (h * 5) % 24 + 0.5f;
+        int key = sKey[lot];
+        if (Bar(key, ref open, ref close)) { if (sParty[lot]) close = kPartyEnd; return true; }
+        if (key % 4 == 1) return false;
+        open = (key * 7) % 24; close = (key * 11) % 24 + 0.25f;
         return true;
     }
 
-    // The hook's logic around HoursMemo, without the game: same stamp, same hit and miss paths.
-    static bool Memo(HoursMemo m, ulong lot, long tick, int nowMs, ref float open, ref float close, out bool hit)
+    // The hook's logic around HoursMemo, without the game: same stamp, key, live party check, hit and miss paths.
+    static bool Memo(HoursMemo m, int lot, long tick, int nowMs, ref float open, ref float close, out bool hit)
     {
         if (m.Stamp.Renew(tick, null, nowMs)) m.Clear();
+        ulong id = (ulong)lot + 0x1000000000UL;
         float o = open, c = close;
-        bool res;
-        hit = m.TryGet(lot, ref o, ref c, out res);
-        if (hit) { open = o; close = c; return res; }
-        res = Game(lot, tick, ref open, ref close);
-        m.Store(lot, res, open, close);
+        bool res, bar;
+        int got = m.TryGet(id, sKey[lot], ref o, ref c, out res, out bar);
+        hit = got == HoursMemo.kHit;
+        if (hit)
+        {
+            if (bar && res && sParty[lot]) c = kPartyEnd;
+            if (res) { open = o; close = c; }
+            return res;
+        }
+        res = Game(lot, ref open, ref close);
+        float bo = 0f, bc = 0f;
+        bool barOk = Bar(sKey[lot], ref bo, ref bc);
+        m.Store(id, sKey[lot], res, open, close, barOk, bo, bc, kPartyEnd);
         return res;
     }
 
@@ -85,22 +101,34 @@ static class HotSpotsTest
     {
         Random r = new Random(87);
         HoursMemo m = new HoursMemo();
-        long tick = 0; int now = 0, hits = 0;
+        for (int i = 0; i < sKey.Length; i++) sKey[i] = r.Next(40);
+        long tick = 0; int now = 0, hits = 0, barHits = 0;
         for (int step = 0; step < 50000; step++)
         {
             if (r.Next(12) == 0) { tick++; now += 25; }
             if (r.Next(500) == 0) now += 150; // ticks stopped: the time cap must rebuild
-            ulong lot = (ulong)r.Next(30) + 0x1000000000UL;
+            int lot = r.Next(30);
+            if (r.Next(200) == 0) sKey[lot] = r.Next(40);        // venue changed mid-tick
+            if (r.Next(50) == 0) sParty[lot] = !sParty[lot];     // a bachelor party starts or ends mid-tick
             float inOpen = r.Next(3) == 0 ? -1f : (float)r.NextDouble(), inClose = (float)r.NextDouble() * 3f; // caller's values
             float go = inOpen, gc = inClose, mo = inOpen, mc = inClose;
             bool hit;
-            bool g = Game(lot, tick, ref go, ref gc);
+            bool g = Game(lot, ref go, ref gc);
             bool a = Memo(m, lot, tick, now, ref mo, ref mc, out hit);
-            if (hit) hits++;
+            if (hit) { hits++; if (IsBar(sKey[lot])) barHits++; }
             Check(g == a && go == mo && gc == mc, "hours memo at step " + step + " lot " + lot + " tick " + tick);
             if (sFails > 10) return;
         }
         Check(hits > 10000, "hours memo hits " + hits);
+        Check(barHits > 1000, "hours memo bar hits " + barHits);
+        // a foreign answer on a bar (not the bar formula) is not kept: the next ask is a miss again
+        HoursMemo f = new HoursMemo();
+        float fo = 0f, fc = 0f; bool fr, fb;
+        Check(!f.Store(1UL, 3, true, 9f, 10f, true, 8f, 10f, kPartyEnd), "foreign bar answer refused");
+        Check(f.TryGet(1UL, 3, ref fo, ref fc, out fr, out fb) == HoursMemo.kMiss, "refused answer is a miss");
+        Check(f.Store(1UL, 3, true, 8f, kPartyEnd, true, 8f, 10f, kPartyEnd), "bar answer with the party end kept");
+        Check(f.TryGet(1UL, 3, ref fo, ref fc, out fr, out fb) == HoursMemo.kHit && fb && fc == 10f, "bar entry keeps the bar's own close");
+        Check(f.TryGet(1UL, 4, ref fo, ref fc, out fr, out fb) == HoursMemo.kKeyChanged, "other key = key-changed miss");
     }
 
     static void GateRules()

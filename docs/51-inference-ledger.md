@@ -6523,3 +6523,13 @@ Read in the decompiled class library and the call-graph index (`game-copy/analys
 | I-488-3 | 124 §17.12 | The exact path picks as vanilla for seen NPCs (0 dry misses on the crowd) | every pushed score is the game's C1; misses only from pairs left out of the bands (§16.1) | `mono-autshadow-seenexact-1115.json` dry job | top-10, top-1, replay misses 0 | any miss | inferred |
 | I-488-4 | 124 §17.12 | Seen-NPC exact go-live gains ~+4.3 ms/s on the BP crowd, ~0 in natural play | inventory row B11, docs/222 §11.5 | `mono-autshadow-seenexact-timing-1115.json` | outside the pooled noise band | inside it | inferred |
 | I-488-5 | races-handoff §6 | IC pass-through can take at most ~0.5-0.6 ms/s off the sim for today's rows | mono-cost17 object bodies 47-58 us a cut at ~10 cuts/s [measured] | per-IC body split on Mode R BP/IP with tier-2 rows | load-constant ICs >= 1 ms/s | < 1 ms/s | inferred |
+
+## 493. hoursmemo exactness inputs, household search-rate probe (2026-11-16, docs/276 §9; built, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-493-1 | 276 §9.1 | Within one sim tick, outside edit mode, only a lot's type / meta-autonomy type and a started BachelorParty on it change `GetHoursOfOperation`'s answer | decompiled inputs (tuning tables static after load) | `ts3fixes-hotspots.json`: `hoursmemoverify` on every hit, BP + IP | `hoursmemo_mismatches` 0 | any mismatch line in ts3fixes.applied | inferred |
+| I-493-2 | 276 §9.1 | A hook on `Situation.Dispose(bool)` could miss calls because Mono may inline it into `Dispose()` before the patch | ~18 bytes of IL, Mono's small-method inliner | not needed (live check used instead) | - | - | inferred, not acted on |
+| I-493-3 | 276 §9.2 | `Autonomy.IsRunningLocalAutonomy` at the push decision still holds the value B8 set for this search | field set in B8 of each search, no reset before the push in the decompiled flow | `hhsearch-sv-1116`: `hhsearch_local` close to `aut_l0_n_hh` | within ~10% | far off | inferred |
+| I-493-4 | 277 §7.2 | The `AutonomyManager.Add` read gives DoInteraction's enqueue reason (the other Add caller is rare in natural play) | decompiled idle branch; docs/243 §217: two callers | `hhsearch-sv-1116`: `hhsearch_why_none` small, why-counts sum close to `hhsearch_n` | none < 10% | none large | inferred |
+| I-493-5 | 277 §7.3 | The Keaton burnt tile at 1064.7,52.8,1243.2 sits above the ground floor with no solid floor | goal exactly 3.0 m above the Sims' floor, same shape as splashroof's roof puddles | `burnttilefloor-sv-1116`: `BurntTileCheck list` + on arm | tile listed "nofloor", on arm without the routefail | "floor" (needs a reachability rule) | inferred |
