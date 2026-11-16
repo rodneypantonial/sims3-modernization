@@ -159,8 +159,19 @@ static void caseThreads(const char* exe) {
     CHECK(ok(snapshot(t.S)) && t.cmd(C_THREAD_NEW));
     CHECK(refused(rewind(t.S, false), "was made after the snapshot") && t.advancing()); }
   { Toy t; if (!t.start(exe, "")) return;
-    CHECK(ok(snapshot(t.S)) && t.cmd(C_THREAD_EXIT));
-    CHECK(refused(rewind(t.S, false), "exited after the snapshot") && t.advancing()); }
+    CHECK(ok(snapshot(t.S)) && t.cmd(C_THREAD_EXIT));  // a game thread ends: refused, named by its start module
+    CHECK(refused(rewind(t.S, false), "(start rewind-toy.exe+") && t.advancing()); }
+  { Toy t; if (!t.start(exe, "")) return;  // an idle pool worker ends although held (hold lifted here): refused before any change
+    CHECK(t.cmd(C_TP_BURST));               // (docs/270 §32: its TEB pages are gone and cannot be committed again from outside)
+    Sleep(100);
+    CHECK(ok(snapshot(t.S)) && !t.S.s.poolMin.empty());
+    ULONG mn = 0, tot0 = 0, tot = 0;
+    HANDLE f = t.S.s.poolMin.empty() ? nullptr : t.S.s.poolMin[0].first;
+    LARGE_INTEGER idle; idle.QuadPart = -2000000;  // minimum back, WorkerFactoryIdleTimeout 200 ms: idle workers end now
+    CHECK(f && poolCounts(f, mn, tot0) && poolSetMin(f, t.S.s.poolMin[0].second) && NtSetInformationWorkerFactory_(f, 2, &idle, sizeof idle) >= 0);
+    for (int i = 0; i < 100 && f && poolCounts(f, mn, tot) && tot >= tot0; ++i) Sleep(100);
+    CHECK(tot < tot0);
+    CHECK(refused(rewind(t.S, false), "(start ntdll.dll+") && t.advancing() && t.cmd(C_TP) && t.audit()); }
   Toy t; if (!t.start(exe, "")) return;
   CHECK(ok(snapshot(t.S)));
   uint32_t runs = t.state().tpRuns;

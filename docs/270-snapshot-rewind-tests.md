@@ -1445,6 +1445,35 @@ game. Pushed to the fork branch of draft PR 89.
   the snapshot stays; after a rewind it holds its old contents float for float (values outside 0..1); twice; then the
   game's next `UpdateTexture` finds both alike. Before the fix this case ends in the pilot's refusal.
 
+## 32. Threads that end during a long job (2026-11-16, branch `feature/rewind-thread-exits-1116`)
+
+- First in-queue rewind on the new bridge pair (queue `mono-autshadow-seenexact-1116-rerun1-1116-1116b`, job
+  bp-seen-dry-crowd): refused. The snapshot was taken after bp-seen-smoke's load, 32 min (one job) earlier. Two threads
+  had ended and one was in another NtWaitForSingleObject wait (its owner was cut off by the queue's 200-character line).
+- Owners [verified: SysWOW64 module bases of this boot, then disassembly of the start routines]:
+  - 76dd3bf0 = combase.dll+0x123bf0: COM RPC thread-cache worker entry (thread id into the cache object, worker loop,
+    cleanup, FreeLibraryAndExitThread). The loop waits on its own event with a 30 s timeout (0x7530) and leaves the cache
+    when idle [inferred from the code shape].
+  - 74497710 = mswsock.dll+0x17710: Winsock async worker. Loops on NtRemoveIoCompletion; the last worker waits with a
+    300 s relative timeout and on timeout swaps the global worker count 1 -> 0 and exits [verified: disassembly].
+- Rule: a snapshot thread that ended still refuses, always. No class is allowed:
+  - combase and mswsock keep a user-mode cache entry or worker count. The memory restore puts it back, so work would be
+    handed to a thread that no longer exists (a hang).
+  - Even an idle ntdll pool worker cannot be left out. The kernel decommits the dead thread's TEB pages in the TEB
+    region, and `VirtualAllocEx(MEM_COMMIT)` from outside fails there with error 87 (toy: a rewind with the pool hold
+    lifted failed dirty at the TEB allocation). Pool workers are already held by §25, so they do not end.
+  - Threads are never made again.
+- What changed: the refusal names the start module and the worker class (`thread N (start combase.dll+123bf0, COM RPC
+  cache worker (ends after 30 s idle)) exited after the snapshot`). The queue logs the tool's full reason list
+  (`rewind: why in full:`). Toy `threads`: a game thread ends -> refused naming rewind-toy.exe; a pool worker ends (hold
+  lifted) -> refused before any change, toy runs pool work after it. All toy cases PASS.
+- Workers made after the snapshot stay safe to reap (§16.3): the memory rollback removes their cache entry or count too.
+- Snapshot timing (proposal, not built): the queue already takes the snapshot once per group, right after the first
+  job's load and setup (§30). Taking it again per job would not help, because the churn happens during the job. Better:
+  before the snapshot, wait with the game paused until no combase or mswsock worker is left (combase about 30 s; mswsock
+  up to 300 s after the last async socket call). Cap the wait at about 330 s and do it only for groups with 3 or more
+  later jobs, so the saved fresh starts (about 2 min each) pay for the wait.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

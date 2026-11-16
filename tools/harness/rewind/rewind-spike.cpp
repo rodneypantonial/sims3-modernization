@@ -1291,7 +1291,17 @@ static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
   for (auto& o : s.threads) {
     const TS* n = nullptr; const Th* th = nullptr;
     for (size_t i = 0; i < now.size(); ++i) if (now[i].tid == o.tid) { n = &now[i]; th = &S.frozen[i]; }
-    if (!n) { r.refuse(fmt("thread %lu (start %08lx) exited after the snapshot", o.tid, o.start)); continue; }
+    if (!n) {  // never allowed (docs/270 §32): the thread cannot be made again, and the kernel already decommitted its TEB
+      // pages in the TEB region, which cannot be committed from outside (error 87). Named by start module, so the log says
+      // which worker ended: combase/mswsock workers also keep a user-mode list or count that the memory would put back.
+      const View* v = viewAt(s.views, o.start);
+      std::string mod = v && v->type == MEM_IMAGE ? baseName(v->file) : "";
+      std::string where = mod.empty() ? fmt("%08lx", o.start) : fmt("%s+%lx", mod.c_str(), (unsigned long)(o.start - v->base));
+      const char* what = mod == "combase.dll" ? ", COM RPC cache worker (ends after 30 s idle)" : mod == "mswsock.dll" ? ", Winsock async worker (ends after 300 s idle)"
+                       : mod == "ntdll.dll" ? ", thread-pool worker" : "";
+      r.refuse(fmt("thread %lu (start %s%s) exited after the snapshot", o.tid, where.c_str(), what));
+      continue;
+    }
     if (n->slots[5] != o.slots[5]) { pl.retry.push_back(fmt("thread %lu is at another user-callback depth than at the snapshot", o.tid)); continue; }
     std::string diff; std::vector<DWORD> hs;
     if (o.parked) {  // never restarted: only left where it is
