@@ -115090,5 +115090,79 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "doormemox-privacy",
+    "bug": "DoorMemoX=3 (docs/585 §6): PrivacySituation's Lot.PortalPathPlan handler answers from the asking Sim's current interaction, which no generation tracks; sv-hhsearch 2026-11-16 logged FAIL door memo x (household dog, room 1 -> 4)",
+    "fix": "bugfix/doormemox-privacy-1117: DoorGen.cs sends op 36 hi 1/2 per lot handler add / remove and at arm; native asks on held lots skip the memo (ts3native_doorgen.held)",
+    "save": "Baseline-SV-Spring",
+    "note": "Repro rules (docs/TESTING.md): forced, no waiting for natural events. Townies spawned near the household, the active Sim forced onto the toilet and into the shower (each a GenericPrivacySituation handler on the home lot), ultra speed so the townies, pets and household route through the home's doors while the handlers exist. Read: 'door memo x misses:' line, '(live, not kept) N' > 0 = held asks happened; no 'FAIL door memo x'.",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 6
+        },
+        "waitS": 5,
+        "note": "NPC asks (scope 2 / 3) through the home's doors"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:Toilet",
+          "interaction": "def:Toilet+UseToilet"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "household: one normal player action; privacy handler on the home lot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "routes through the bathroom door while the handler exists"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:Shower",
+          "interaction": "def:Shower+TakeShower"
+        },
+        "waitS": 1,
+        "optional": true,
+        "note": "second privacy situation (ShowerPrivacySituation)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:Toilet",
+          "interaction": "def:Toilet+UseToilet"
+        },
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 10
+      }
+    ],
+    "expect": "no 'FAIL door memo x'; 'door memo x misses:' line with '(live, not kept)' > 0 (held asks happened) and hits > 0 elsewhere; household door answers live (exempt count > 0); no script errors"
   }
 ]
