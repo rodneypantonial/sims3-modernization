@@ -890,3 +890,43 @@ Exceptions are caught in the fixture and hashed (type + first trace token). This
 ### 31.1 First run: the simler90 core's twin body (2026-11-17)
 
 `m2-motive-correct-1116` bp FAILed with no compile line [verified, log]: `jit: Sims3.Gameplay.Autonomy.Motive.UpdateMotiveWithDecay refused: the IL hash is not a known one (5132 bytes, sha256 e2bc359b31a349ed...)`. The test Mods hold `simler90GameplayCoreMod-UPDATE242-Steam.package`, whose Sims3GameplaySystems rebuild carries this method with renumbered metadata tokens: same 5132 bytes, 895 bytes differ, all in token operands; the token-resolved shape (`ilShapeBody`: header, locals, code, clauses) equals EA's [verified, static, `game-copy/simler90-242/dll`]. The row held only EA's hash (`a08afbd9…`), so the hash guard refused it as designed. `tools/jit-hot.ts --emit-native <EA dir> --alt <simler90 dll>` now adds a Y body of the alt assembly when its shape equals one of EA's (`shapeTwins`); a changed body never joins. kJitYRows has 2 bodies, so the OK line reads `YRows=2` with YRows=1. ts3native 0.36.269-motive1117 (`game-copy/ts3native.asi.m2y1117`), rerun queue `m2-motive-correct-1116-rerun1-1117`. `m2-motive-time-1116` still pins m2y1116 and needs the same repin (version, asi, `YRows=2$`) before it runs. The ordinary kJitRows are unchanged (their simler90 twins, e.g. the 11-byte `get_BaseType` getters, stay refused: a separate decision).
+
+## 32. `[MonoJit] HotReserve`: room for the YRows body at the shipped region size (2026-11-17, branch `feature/jit-hot-reserve-1117`, built + selftest, NOT RUN, ledger §501)
+
+**Problem [verified, log].** `m2-motive-correct-1116-rerun1-1117` (bp, Mode=2, master-1116c ini base CodeKB=8192 / MaxMethods=4096) logged `Motive.UpdateMotiveWithDecay refused: code region full`. It was the first region-full refusal, and at save the region held 8188 of 8192 KB in 4080 methods. The first run's log (`m2-motive-correct-1116`, same ini) shows the same fill: `code region 8188 of 8192 KB, 4084 methods, 1075 refused "code region full" asking 22732 KB`. Compiles are first come, first served at each method's first transform. The ~4k general bodies (one runtime method per closed generic, §30) come before the hot row's first transform. At shipped sizes a player with YRows=1 would never get the method compiled. The queue workaround (rerun2: CodeKB=16384) costs +8 MB of 32-bit address space.
+
+**Data used.**
+- Region fill: 4084 bodies in 8188 KB, ~2.0 KB a body in Mode=2 with Count=1. The 1075 refused bodies asked for 22732 KB of bound, ~21 KB each, so the bound sits far above the real size.
+- The Y body [measured, monohost `MONOHOST_JITLAZY=1`, corpus case 251, `jit-dump.txt`]: 3931 mint words, 1686 positions (1474 native, 212 exits), 120873 bytes of code. The median compiled body in the same dump (480 bodies) has 16 positions.
+- `JitCompile`'s refusal bound is `need = ((Direct ? 768 : 256) + (Count ? 256 : 0)) x positions + 2 x words + 512`. It is checked before emitting, because the emitter has no end check. For this body: 1694 KB with Direct + Count=1, 1273 KB with Direct, 431 KB with neither. The reserve must cover the bound, not the ~118 KB real size.
+
+**Design.** Two alternatives were rejected. Evicting low-value bodies is unsafe: compiled code has live ip-table entries, lazy cells and possibly frames on the stack. Compiling hot rows first at startup needs new machinery: a method compiles only at EA's transform, and forcing one is new code. Instead, with YRows=1 and `HotReserve=1` (default), while any Y key is pending:
+- a general body may not take the last `g_jitHotBytes` of the region (`code region full (HotReserve)`), the last method slot per pending key (`method table full (HotReserve)`) or the last 1792 positions (`position table full (HotReserve)`). Each refusal counts `jitHotHeld`.
+- a Y row compiles as before and may use the whole region.
+- a Y key is settled when it compiles or is refused for any reason except `another thread`. When every key is settled, the reserve is released (`jit: HotReserve released (...)`, `jitHotKB` 0) and general bodies may use the room again.
+- the reserve is the bound formula for 1792 positions / 4096 words (measured + ~6%) under the session's Direct / Count: 1800 KB (Direct + Count=1), 1352 KB (Direct), 456 KB (neither), at most half the region. It logs `OK   mono jit hot reserve (docs/537 §32): HotReserve=1, <KB> KB of the <KB> KB region, ...`; the OK line itself is unchanged.
+- the Y body's `jit: compiled` line is now outside the 256-line cap, because it comes after ~4k others.
+
+**Address space.** None added: the reserve lives inside `CodeKB`. The cost: a general body whose first transform lands while the reserve is held is refused for the session (a refusal is final). That is at most one reserve's worth (1352-1800 KB, ~650-900 bodies at ~2 KB), and only when the region would otherwise fill before the Y transform. After the release, 1.2-1.7 MB of the bound comes back, since the body uses ~120 KB. The general bodies that lose out are the tail of the transform order: those not reached in the first minutes [inferred, I-501-2].
+
+**Default.** `HotReserve=1`, but it acts only with `YRows=1` (default 0), so shipped behaviour is unchanged. It counts as a fix of YRows: without it, YRows does nothing at the shipped region size in Mode=2.
+
+**Shortcut.** One method's room covers all Y keys (today one key, two twin bodies). Size it per key when a second Y key is admitted.
+
+**Built.**
+- ts3native `0.36.270-hotres1117` (`game-copy/ts3native.asi.hotres1117`, builds.json `ts3native.asi.jit-hot-reserve-1117`).
+- Counters v206: `jitHotHeld` 0x6578 and `jitHotKB` 0x657C, after the v205 placeholder `resV205[16]` (gc-idle-gate-1117). `tools/probe/agent.js` names them.
+- Native selftest:
+  - YRows=0 means no reserve.
+  - A general body that fits the region, but not the region minus the reserve, is held.
+  - The last method slot is held.
+  - `another thread` and a foreign name do not settle the key.
+  - The Y body compiles into the reserve and releases it.
+  - The general body then compiles.
+
+**Queue (NOT RUN).** `jit-hot-reserve-correct-1117` (correctness, BP + IP 10 min, YRows=1, Mode=2, Count=1, CodeKB=8192, MaxMethods=4096 = shipped, HotReserve=1).
+- Requires: the version, the OK line at 8192 / 4096 with `YRows=2`, the hot-reserve line at 1800 KB, the method's compile line, the release line naming it compiled, a `jitcount yrow` line with entries > 0, and `jitcount: end`.
+- Forbids: MISMATCH, faults, `FAIL mono jit` and any `UpdateMotiveWithDecay refused`.
+- nativeRequire `jitHotKB<=0`; script errors 0.
+
+It supersedes `m2-motive-correct-1116-rerun2-1117`, which has two problems [verified, monojit.cpp + the 1116 log]. Its `^jit: compiled .*UpdateMotiveWithDecay \(` regex cannot match the real line (`NAME: N positions, ...`). Its asi (m2y1117) also caps compile lines at 256. So rerun2 would FAIL hollow on that regex even if the method compiled; its `jitcount yrow` line is still a valid proof.

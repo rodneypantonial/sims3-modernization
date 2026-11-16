@@ -927,7 +927,7 @@ static void TestMonoJitClauseLazy() {
     static JtMeth m0, m1, mF, mP, mE;
     const LONG bodies0 = C.jitLazyBodies;
     static_assert(offsetof(Ts3nCounters, clOn) == 0x62A8 && offsetof(Ts3nCounters, clVerRuns) == 0x62BC && offsetof(Ts3nCounters, clSpare) == 0x62C0 &&
-                      sizeof(Ts3nCounters) == 6478 * 4, "counters v195 layout after v194 (docs/registry.md)");
+                      sizeof(Ts3nCounters) == 6496 * 4, "counters v195 layout after v194 (docs/registry.md)");
     g_jitClauseOk = true;  // JitOne's allow-list answer (tested below)
     g_jitClauseLazy = false;
     assert(make(m0, c0, 4, cl, 1) && C.jitLazyBodies == bodies0);  // ClauseLazy=0: as before
@@ -1276,7 +1276,7 @@ static void TestMonoJitBoundCall() {
     g_jtLen[0xEC] = 4;
     g_jitBc = (JitBoundStats*)&C.bcOn;
     static_assert(offsetof(Ts3nCounters, bcOn) == 0x6278 && offsetof(Ts3nCounters, bcSpare) == 0x62A0 && sizeof(JitBoundStats) == 12 * 4 &&
-                      sizeof(Ts3nCounters) == 6478 * 4, "counters v194 layout after the v193 hold (docs/registry.md)");
+                      sizeof(Ts3nCounters) == 6496 * 4, "counters v194 layout after the v193 hold (docs/registry.md)");
     const JitBoundEntryFn entry0 = g_jitBoundEntry;
     g_jitBoundEntry = JtE525C0, g_jitBoundInv[0] = (DWORD)(uintptr_t)JtBoundInv, g_jitBoundInv[1] = 0, C.bcOn = 1, g_jitBoundMask = 1;
     // the cache's class and target: a transformed instance method with an EA native body, no lazy body, one int result
@@ -1552,7 +1552,7 @@ static void TestMonoJit() {
     assert(JitTemplates(511) == 29);  // Groups bit 256: the nine C5 rows above and two float compares
     assert(g_opInfo[JT_RET].kind == K_RET && g_opInfo[JT_MYSTERY].kind == K_EXIT);
     {  // T4096 (docs/537 §26): MaxMethods clamp, the fallback to 2048 / 4096 KB when the asked region does not fit, and the counters' place
-        static_assert(offsetof(Ts3nCounters, jitTableFull) == 0x62CC && offsetof(Ts3nCounters, jitMethCap) == 0x62D0 && sizeof(Ts3nCounters) == 6478 * 4,
+        static_assert(offsetof(Ts3nCounters, jitTableFull) == 0x62CC && offsetof(Ts3nCounters, jitMethCap) == 0x62D0 && sizeof(Ts3nCounters) == 6496 * 4,
                       "counters v196 layout after the v189-v195 / v918 gap (docs/registry.md)");
         assert(JitMaxMethods(0) == 512 && JitMaxMethods(3000) == 3000 && JitMaxMethods(1 << 20) == JIT_METH_MAX);
         const size_t code0 = g_jitCodeBytes;
@@ -1901,6 +1901,41 @@ static void TestMonoJit() {
         JitPostPass(mT4.rm, &domain);
         assert(C.jitTableFull == tf0 + 1 && nOf("method table full") == tfR0 + 1 && C.jitRefused == ++refused && pT[0] == JT_LDC2);
         g_jitMethN = methN0;
+        // docs/537 §32 HotReserve: with a Y key pending, a general body leaves the reserve's room (code, method slot); the Y body
+        // may use it; "another thread" does not settle the key; once it compiled, the room is the general bodies' again
+        static JitRow hrow = {"Cls.Hot", 8, {0}};
+        memcpy(hrow.sha, sha, 32);
+        const JitRow* hyp0 = g_jitYRowP;
+        const int hyn0 = g_jitYRowCnt;
+        g_jitYRowP = &hrow, g_jitYRowCnt = 1, g_jitYRows = false;
+        JitHotInit(L"C:\\ts3native-selftest-no-such.ini");
+        assert(!g_jitHotPend && !g_jitHotBytes && !C.jitHotKB);  // YRows=0: no reserve
+        g_jitYRows = true;
+        JitHotInit(L"C:\\ts3native-selftest-no-such.ini");  // HotReserve defaults to 1
+        assert(g_jitHotPend == 1 && g_jitHotBytes >= 456u << 10 && g_jitHotBytes <= g_jitCodeBytes / 2 && C.jitHotKB == (LONG)(g_jitHotBytes >> 10));
+        const size_t hUsed0 = g_jitCodeUsed;
+        const LONG held0 = C.jitHotHeld, hfR0 = nOf("code region full (HotReserve)");
+        g_jitCodeUsed = (g_jitCodeBytes - g_jitHotBytes - 256) & ~(size_t)15;
+        static unsigned short pG[] = {JT_LDC2, JT_RET}, pH[] = {JT_LDC2, JT_RET};
+        static JtMeth mG, mH;
+        JtInit(mG, pG, 2);
+        JtInit(mH, pH, 2, "Hot");
+        JitPostPass(mG.rm, &domain);  // general: fits the region, not region minus the reserve
+        assert(C.jitHotHeld == held0 + 1 && nOf("code region full (HotReserve)") == hfR0 + 1 && C.jitRefused == ++refused && pG[0] == JT_LDC2);
+        g_jitMethN = g_jitMethCap - 1;  // the last slot is the Y key's
+        JitPostPass(mG.rm, &domain);
+        assert(C.jitHotHeld == held0 + 2 && nOf("method table full (HotReserve)") == 1 && C.jitRefused == ++refused && pG[0] == JT_LDC2);
+        g_jitMethN = methN0;
+        JitHotSettle("Ns.Cls.Hot", "another thread");
+        JitHotSettle("Ns.Cls.Other", NULL);
+        assert(g_jitHotPend == 1 && g_jitHotBytes);
+        JitPostPass(mH.rm, &domain);  // the Y body takes the reserve's room: compiled, reserve released
+        assert(pH[0] == JIT_OP && g_jitMethN == methN0 + 1 && !g_jitHotPend && !g_jitHotBytes && !C.jitHotKB && C.jitRefused == refused);
+        JitPostPass(mG.rm, &domain);  // general again
+        assert(pG[0] == JIT_OP && g_jitMethN == methN0 + 2 && C.jitHotHeld == held0 + 2 && C.jitRefused == refused);
+        compiled += 2;
+        g_jitCodeUsed = hUsed0;  // the two bodies sit at the region end; the rest of the selftest stays far below them
+        g_jitYRows = false, g_jitYRowP = hyp0, g_jitYRowCnt = hyn0;
     }
     g_jitUserN = 1, g_jitUser[0] = "Other.Thing";  // List= narrows
     assert(!JitListed("Ns.Cls.Meth") && JitListed("Ns.Other.Thing") == false);

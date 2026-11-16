@@ -106,6 +106,20 @@ static int g_jitRowN = kJitRowN;
 static bool g_jitYRows;
 static const JitRow* g_jitYRowP = kJitYRows;
 static int g_jitYRowCnt = kJitYRowN;
+// docs/537 §32 [MonoJit] HotReserve (default 1; acts only with YRows=1): the Y rows' room in the code region, the method table and the
+// positions stays free for them until each Y key compiled or was refused for good, so the ~4k general (closed-generic) bodies a
+// Mode=2 session compiles first cannot fill the region before the hot row's first transform (m2-motive-correct rerun: "code region
+// full" at 8188 of 8192 KB, 4084 methods). The room is JitCompile's own `need` bound for the measured body, not its real size.
+// shortcut: one method's room for all Y keys (today one key); size it per key when a second Y key is admitted.
+static const int JIT_HOT_POS = 1792, JIT_HOT_WORDS = 4096;  // Motive.UpdateMotiveWithDecay: 1686 positions, 3931 mint words (monohost dump), + ~6%
+static size_t g_jitHotBytes;         // the code reserve while any Y key is pending (0: off or released)
+static int g_jitHotPend;             // Y keys not settled yet
+static bool g_jitHotNow;             // JitOne -> JitCompile: the method being compiled is a Y row (it may use the reserve)
+static const char* g_jitHotSettled[8];
+static const char* JitHotKey(const char* full) {  // the Y row key this method name ends in, else NULL
+    for (int i = 0; i < g_jitYRowCnt; i++) if (JitEndsWith(full, g_jitYRowP[i].key)) return g_jitYRowP[i].key;
+    return NULL;
+}
 static char g_jitUserBuf[512];       // [MonoJit] List=: narrows the built-in list (a name not in it stays refused: no known hash)
 static const char* g_jitUser[32];
 static int g_jitUserN;
@@ -1299,6 +1313,8 @@ static unsigned short JitWord(unsigned short orig) { return orig == 0x9C ? orig 
 // compile one method: returns why not (and leaves the code alone) if anything does not fit, else NULL
 static const char* JitCompile(u8* rm) {
     if (g_jitMethN >= g_jitMethCap) return ts3native_counters.jitTableFull++, "method table full";
+    const bool hotHold = g_jitHotPend > 0 && !g_jitHotNow;  // docs/537 §32: a general body leaves the Y rows' room alone
+    if (hotHold && g_jitMethN >= g_jitMethCap - g_jitHotPend) return ts3native_counters.jitHotHeld++, "method table full (HotReserve)";
     if (g_jcn) g_jcn->meth = g_jitMethN;  // count mode: the index this method gets if it compiles
     if (rm[0x41] && !g_jitWide) return "exception clauses";
     g_jitFrTestNow = false;
@@ -1366,6 +1382,7 @@ static const char* JitCompile(u8* rm) {
         ts3native_counters.jitFullN++, ts3native_counters.jitFullBytes += (LONG)need;  // R1: what a larger region would have to hold
         return "code region full";
     }
+    if (hotHold && (size_t)(g_jitCodeEnd - (g_jitCode + g_jitCodeUsed)) < need + g_jitHotBytes) return ts3native_counters.jitHotHeld++, "code region full (HotReserve)";
     u8* const start = g_jitCode + g_jitCodeUsed;
     JitProt(start, need, PAGE_READWRITE);  // from the end of the last method on: no finished code lives here (its last page flips below)
     u8** const label = g_js->label;
@@ -1812,6 +1829,7 @@ static const char* JitCompile(u8* rm) {
     // 3. publish: table entries for every position, then patch the opcode words (positions of EA instruction starts and
     // superop inner positions alike; inner words are never read by the superop handlers)
     if (g_jitPosN + n > g_jitPosCap) return "position table full";
+    if (hotHold && g_jitPosN + n > g_jitPosCap - JIT_HOT_POS) return ts3native_counters.jitHotHeld++, "position table full (HotReserve)";
     JitMeth& M = g_jitMeth[g_jitMethN];
     M.rm = rm, M.code = code, M.words = words, M.pos0 = g_jitPosN, M.nativeOps = nat, M.exitOps = ex, M.native0 = start, M.bytes = bytes;
     JitMethodName(rm, M.name, sizeof(M.name));
@@ -1847,7 +1865,8 @@ static const char* JitCompile(u8* rm) {
         for (int i = 0; i < g_jitGuardN; i++)  // guard sites that met this method before it had a lazy body
             if (g_jitGuard[i].rm == rm && !g_jitGuard[i].entry) JitGuardFill(&g_jitGuard[i], rm);
     }
-    if (g_jitLogN++ < 256) Log("jit: compiled %s: %d positions, %d native, %d exits, %d bytes%s%s%s", M.name, n, nat, ex, bytes, lazyEntry ? ", lazy body" : "", M.verifyOk ? "" : ", not verified (branch to word 0)", pure ? ", pure icalls" : "");
+    // docs/537 §32: a YRows body's line is outside the 256-line cap (it compiles after ~4k others; the M2 queues require it)
+    if (g_jitLogN++ < 256 || (g_jitYRows && JitHotKey(M.name))) Log("jit: compiled %s: %d positions, %d native, %d exits, %d bytes%s%s%s", M.name, n, nat, ex, bytes, lazyEntry ? ", lazy body" : "", M.verifyOk ? "" : ", not verified (branch to word 0)", pure ? ", pure icalls" : "");
     return NULL;
 }
 
@@ -2889,7 +2908,9 @@ static const char* JitOne(BYTE* rm, void* ctx, char* name, int nameN, char* note
     if (g_jitLazy || g_jitInline) JitPreTransform(rm, ctx);
     const int s0 = g_jcn ? g_jcn->siteN : 0, b0 = g_jcn ? g_jcn->bailN : 0;
     JtTagBegin();
+    g_jitHotNow = g_jitHotPend > 0 && JitHotKey(name);
     const char* why = JitCompile(rm);
+    g_jitHotNow = false;
     if (!why) JtTagEnd(g_jitMethN - 1, rm[0x41] ? 1u << 5 : 0);  // [MonoJit] Time: the pieces this method's compile used
     if (why && g_jcn) g_jcn->siteN = s0, g_jcn->bailN = b0;  // count mode: a refused method leaves no rows
     return why;
@@ -2912,6 +2933,37 @@ static void JitRefSummary(const char* when) {
     Log("%s%s; code region %lu of %ld KB, %d methods, %ld refused \"code region full\" asking %ld KB", line, g_jitRefWhyN ? "" : " none",
         (unsigned long)(g_jitCodeUsed >> 10), C.jitRegionKB, g_jitMethN, C.jitFullN, C.jitFullBytes >> 10);
 }
+// docs/537 §32: a Y key is settled once compiled or refused for any reason but "another thread" (a later transform can still come);
+// the reserve goes back to general compiles when every Y key is settled. Under g_jitCs.
+static void JitHotSettle(const char* name, const char* why) {
+    const char* key = JitHotKey(name);
+    if (!key || (why && !strcmp(why, "another thread"))) return;
+    for (int i = 0; i < 8; i++) if (g_jitHotSettled[i] && !strcmp(g_jitHotSettled[i], key)) return;
+    for (int i = 0; i < 8; i++) if (!g_jitHotSettled[i]) { g_jitHotSettled[i] = key; break; }
+    if (--g_jitHotPend > 0) return;
+    Log("jit: HotReserve released (%s %s%s) at code region %lu of %ld KB, %d methods; general compiles held back: %ld", name, why ? "refused: " : "compiled",
+        why ? why : "", (unsigned long)(g_jitCodeUsed >> 10), ts3native_counters.jitRegionKB, g_jitMethN, ts3native_counters.jitHotHeld);
+    g_jitHotBytes = 0, ts3native_counters.jitHotKB = 0;
+}
+// docs/537 §32: [MonoJit] HotReserve (default 1) with YRows=1: the room JitCompile's bound asks for one Y body under this session's
+// Direct / Count switches (Direct + Count=1: 1800 KB; Direct only: 1352 KB; neither: 456 KB), at most half the region
+static void JitHotInit(const wchar_t* ini) {
+    g_jitHotPend = 0, g_jitHotBytes = 0, g_jitHotNow = false;
+    memset(g_jitHotSettled, 0, sizeof(g_jitHotSettled));
+    if (!g_jitYRows || !GetPrivateProfileIntW(L"MonoJit", L"HotReserve", 1, ini)) return;
+    for (int i = 0; i < g_jitYRowCnt; i++) {
+        bool dup = false;
+        for (int j = 0; j < i; j++) dup |= !strcmp(g_jitYRowP[i].key, g_jitYRowP[j].key);
+        g_jitHotPend += !dup;
+    }
+    if (g_jitHotPend > 8) g_jitHotPend = 8;  // g_jitHotSettled's size; kJitYRows has one key today
+    if (!g_jitHotPend) return;
+    g_jitHotBytes = ((g_jitLazy ? 768 : 256) + (g_jcn ? 256 : 0)) * (size_t)JIT_HOT_POS + 2 * JIT_HOT_WORDS + 512;
+    if (g_jitHotBytes > g_jitCodeBytes / 2) g_jitHotBytes = g_jitCodeBytes / 2;
+    ts3native_counters.jitHotKB = (LONG)(g_jitHotBytes >> 10);
+    Log("OK   mono jit hot reserve (docs/537 §32): HotReserve=1, %lu KB of the %lu KB region, %d method slots, %d positions held for %d YRows keys until they compile",
+        (unsigned long)(g_jitHotBytes >> 10), (unsigned long)(g_jitCodeBytes >> 10), g_jitHotPend, JIT_HOT_POS, g_jitHotPend);
+}
 static void __cdecl JitPostPass(BYTE* rm, void* ctx) {
     if (g_jitDead) return;
     char name[256] = "?", note[64] = "";
@@ -2925,6 +2977,8 @@ static void __cdecl JitPostPass(BYTE* rm, void* ctx) {
         JitProt(g_jitCode, g_jitCodeBytes, PAGE_EXECUTE_READ);
         Log("jit: fault 0x%08lX while compiling %s: no more compiles this session", GetExceptionCode(), name);
     }
+    g_jitHotNow = false;
+    if (g_jitHotPend > 0) JitHotSettle(name, why);
     if (why) {  // R1: own cap per reason (they shared the compile lines' 256 and lost: docs/537 §20.0)
         ts3native_counters.jitRefused++;
         const int r = JitRefSlot(why);
@@ -3157,6 +3211,7 @@ static bool ApplyMonoJit(const wchar_t* ini) {
     if (GetPrivateProfileIntW(L"MonoJit", L"Capture", 0, ini)) JitCaptureOn(ini);
     JitFrInstall(ini);  // docs/537 §29
     g_jitMode = mode;
+    JitHotInit(ini);  // docs/537 §32: its own line; the OK line stays as it is (queues read it)
     g_jitPatched = true;
     C.jitSwitch = 1;
     C.jitOn = mode;

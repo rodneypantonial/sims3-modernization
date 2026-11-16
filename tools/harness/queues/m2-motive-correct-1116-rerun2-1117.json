@@ -122,7 +122,8 @@
       "jitcount: begin exit #3, 5463 methods, 9000 exit sites, 300 call sites, 12 mat rows"
      ]
     }
-   }
+   },
+   "noiseCheck": false
   },
   {
    "id": "ip-m2-motive-correct",
@@ -245,7 +246,8 @@
       "jitcount: begin exit #3, 5463 methods, 9000 exit sites, 300 call sites, 12 mat rows"
      ]
     }
-   }
+   },
+   "noiseCheck": false
   }
  ]
 }
