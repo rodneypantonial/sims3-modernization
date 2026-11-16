@@ -1,33 +1,46 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // burnttilefloor (tuning kBurntTileFloor, off by default; docs/277 §3, §4.1). EA bug fix.
+    // burnttilefloor (tuning kBurntTileFloor, off by default; docs/277 §3, §4.1, §8). EA bug fix.
     //
-    // Sim+MopBurntTiles (MopFloor, solo, autonomous "clean up burnt floor") asks its definition's GetMoppableLocations(lot)
-    // = World.GetBurntTiles(lot) in both its Test (offer while any tile passes IsLocationMoppableBySim + CanMopPuddle) and its
-    // Run (pushes Terrain.MopBurnt for the first valid tile) [verified, decompiled]. Nothing tests the floor: on the SV-Spring
-    // Keaton lot every MopBurnt plan in 11 runs aimed at goal 1064.7,52.8,1243.2, 3.0 m above the floor the Sims stand on, and
-    // ended FailedBecauseNoDestinationSpecified; the tile stays burnt, so autonomy offers the same tile again (docs/277 §3;
-    // same shape as the roof puddles of splashroof, docs/546 §16).
+    // Sim+MopBurntTiles (MopFloor, solo, hidden "clean up burnt floor") asks its definition's GetMoppableLocations(lot)
+    // = World.GetBurntTiles(lot) in both its Test (offer while any tile passes CanMopPuddle) and its Run (pushes
+    // Terrain.MopBurnt for the first valid tile); MopBurnt's RouteToPuddle plans a radial goal around the tile, limited to the
+    // tile's room and level, and retries once with CheckForFootprintsNearGoals off [verified, decompiled]. On the SV-Spring
+    // Keaton lot all 432 MopBurnt plans in our logs (async and one sync, so not our async planner) aimed at the same goal
+    // 1064.7,52.8,1243.2 and ended FailedBecauseNoDestinationSpecified; the tile stays burnt, so autonomy offers it again.
     //
-    // The fix filters that one list: a burnt tile above the ground floor with no solid floor under it (SrRoofSpot's floor rule
-    // on the tile's own LotLocation: level > 0 and !World.HasSolidFloor) is left out. Test then answers false when only such
-    // tiles are left (no offer, no search spent on it), and Run goes to the first real tile. For every Sim, household included:
-    // the visible outcome equals vanilla's (the tile is never mopped either way, docs/277 §4.1 household rule; EA bug fix behind
-    // its own switch). Nothing is written: the tile stays burnt in the save. Other GetBurntTiles callers are untouched.
-    // Counters (registry fixes-1135): [1135] tiles left out, [1136] lists that lost a tile, [1137] lists left empty, [1138] errors.
-    // Harness check: BurntTileCheck ("list", "push", "result"), repro burnt-tile-floor.
+    // Design 2 (2026-11-17, docs/277 §8): the first design dropped burnt tiles above the ground floor with no solid floor;
+    // the SV list step counted 80 burnt tiles, no floor 0, while 20 MopBurnt plans failed, so that guess matched no real tile.
+    // Now EA's own planner decides: when the last plan of an autonomous MopBurnt (footprint check off, EA's fallback) ends
+    // FailedBecauseNoDestinationSpecified, its goal tile is learned as unreachable for kBtMemoHours sim-hours, and
+    // GetMoppableLocations leaves learned tiles out. Test then answers false when only such tiles are left, and Run goes to
+    // the next tile. Learned tiles are forgotten when build/buy adds or removes an object on that lot (stairs, ladders,
+    // doors), after kBtMemoHours, and at world quit.
+    // Household rule: only autonomous mop targets go. MopBurntTiles is only ever autonomous in EA code (solo ad, imaginary
+    // friend push, both isAutonomous true [verified]); a player-ordered Terrain.MopBurnt (click on a tile) is never learned
+    // from and never filtered. A plan with no Sim or no lot (unknown scope) learns nothing. The visible outcome equals
+    // vanilla's: EA's planner already said no destination, so the tile is never mopped either way. Nothing is written: the
+    // tile stays burnt in the save. Other GetBurntTiles callers are untouched.
+    // Counters (registry fixes-1135, fixes-1139): [1135] tiles left out, [1136] lists that lost a tile, [1137] lists left
+    // empty, [1138] errors, [1139] tiles learned unreachable, [1140] NoDestination fails on a tile already learned (0 = the
+    // memo held). Harness check: BurntTileCheck ("list", "push", "result"), repro burnt-tile-floor.
     public static partial class Fixes
     {
-        const int kCBtDropped = 1135, kCBtLists = 1136, kCBtEmpty = 1137, kCBtErr = 1138;
+        const int kCBtDropped = 1135, kCBtLists = 1136, kCBtEmpty = 1137, kCBtErr = 1138, kCBtLearned = 1139, kCBtRepeat = 1140;
+        const float kBtMemoHours = 24f;
         static bool sBtReady;
+        // lot -> tile key -> sim-hour learned (main thread only: plan results and autonomy tests)
+        static readonly Dictionary<ulong, Dictionary<int, float>> sBtUnreach = new Dictionary<ulong, Dictionary<int, float>>();
 
         static void ApplyBurntTileFloor()
         {
@@ -37,10 +50,49 @@ namespace Ts3Fixes
             sBtReady = Patch(def, "GetMoppableLocations", new Type[] { typeof(ulong) }, typeof(BurntTileHook), "LocHook", "LocOrig");
         }
 
-        // a tile a Sim cannot stand on: above the ground floor, no solid floor there (world lot never)
-        static bool BtNoFloor(ulong lot, LotLocation loc)
+        static int BtKey(LotLocation l) { return (l.mLevel & 0xFF) << 24 | (l.mX & 0xFFF) << 12 | (l.mZ & 0xFFF); }
+
+        static bool BtLearned(ulong lot, LotLocation l)
         {
-            return lot != 0 && lot != ulong.MaxValue && loc.mLevel > 0 && !World.HasSolidFloor(lot, loc);
+            Dictionary<int, float> m;
+            float at;
+            if (!sBtUnreach.TryGetValue(lot, out m) || !m.TryGetValue(BtKey(l), out at)) return false;
+            float now = SimClock.ElapsedTime(TimeUnit.Hours);
+            if (now >= at && now - at < kBtMemoHours) return true;
+            m.Remove(BtKey(l));
+            return false;
+        }
+
+        // RouteFailLog.RflPlan, after every failed plan: learn the goal tile of an autonomous MopBurnt whose last try found no destination
+        static void BtPlanFailed(ScriptCore.Route r, Sim sim, RoutePlanResult res)
+        {
+            if (!sBtReady || res.mType != RoutePlanResultType.FailedBecauseNoDestinationSpecified) return;
+            Terrain.MopBurnt mb = sim.CurrentInteraction as Terrain.MopBurnt;
+            if (mb == null || !mb.Autonomous || !ShortcutOn("burnttilefloor")) return;
+            int[] c = PatchCounters();
+            try
+            {
+                if (r.GetOption(Route.RouteOption.CheckForFootprintsNearGoals)) return;  // EA retries with the footprint check off; only that answer counts
+                Vector3 goal = r.GetApproximateOriginalDestination();
+                LotLocation l = LotLocation.Invalid;
+                ulong lot = World.GetLotLocation(goal, ref l);
+                World.GetLotLocationAtFloor(goal, ref l);  // the level EA's RouteToPuddle limits the goals to
+                if (lot == 0 || lot == ulong.MaxValue) return;  // unknown scope: keep
+                if (BtLearned(lot, l)) { c[kCBtRepeat]++; return; }
+                Dictionary<int, float> m;
+                if (!sBtUnreach.TryGetValue(lot, out m)) sBtUnreach[lot] = m = new Dictionary<int, float>();
+                if (m.Count >= 256) return;  // a lot with more unreachable tiles than that keeps EA's behaviour for the rest
+                m[BtKey(l)] = SimClock.ElapsedTime(TimeUnit.Hours);
+                c[kCBtLearned]++;
+            }
+            catch (Exception) { c[kCBtErr]++; }
+        }
+
+        // RouteFailLog.RflObjectEvent in build/buy, and world quit (lot null = all)
+        static void BtForget(ulong lot)
+        {
+            if (sBtUnreach.Count == 0) return;
+            if (lot == 0) sBtUnreach.Clear(); else sBtUnreach.Remove(lot);
         }
 
         public class BurntTileHook
@@ -48,13 +100,14 @@ namespace Ts3Fixes
             public LotLocation[] LocHook(ulong lotId)
             {
                 LotLocation[] all = LocOrig(lotId);
-                if (!sBtReady || all == null || all.Length == 0 || OnWorker() || !ShortcutOn("burnttilefloor")) return all;
+                if (!sBtReady || all == null || all.Length == 0 || sBtUnreach.Count == 0 || OnWorker() || !ShortcutOn("burnttilefloor")) return all;
                 int[] c = PatchCounters();
                 try
                 {
+                    if (!sBtUnreach.ContainsKey(lotId)) return all;
                     int keep = 0;
                     bool[] drop = new bool[all.Length];
-                    for (int i = 0; i < all.Length; i++) { drop[i] = BtNoFloor(lotId, all[i]); if (!drop[i]) keep++; }
+                    for (int i = 0; i < all.Length; i++) { drop[i] = BtLearned(lotId, all[i]); if (!drop[i]) keep++; }
                     if (keep == all.Length) return all;
                     LotLocation[] r = new LotLocation[keep];
                     for (int i = 0, k = 0; i < all.Length; i++) if (!drop[i]) r[k++] = all[i];  // EA's order kept
@@ -68,14 +121,15 @@ namespace Ts3Fixes
         }
 
         // Harness check (test only, agent reflect_call), on the active Sim's lot:
-        //   list    burnt tiles: count, how many have no floor (level, HasSolidFloor), first 12
-        //   push    queues EA's MopBurntTiles on every household Sim on that lot (the repro forces the try, docs rule "repro actions")
-        //   result  counters 1135-1138
+        //   list    burnt tiles: count, levels, solid floor, learned unreachable; the first 12 with world position and room
+        //   push    queues EA's MopBurntTiles (autonomous, as EA pushes it) on every household Sim on that lot, with why not
+        //   result  counters 1135-1140
         public static object BurntTileCheck(string what)
         {
             int[] c = PatchCounters();
             if (what == "result")
-                return "burnttilefloor: tiles left out 1135=" + c[kCBtDropped] + ", lists 1136=" + c[kCBtLists] + ", left empty 1137=" + c[kCBtEmpty] + ", errors 1138=" + c[kCBtErr];
+                return "burnttilefloor: tiles left out 1135=" + c[kCBtDropped] + ", lists 1136=" + c[kCBtLists] + ", left empty 1137=" + c[kCBtEmpty]
+                    + ", errors 1138=" + c[kCBtErr] + ", learned 1139=" + c[kCBtLearned] + ", repeat 1140=" + c[kCBtRepeat];
             Sim sim = Sim.ActiveActor;
             Lot lot = sim != null ? sim.LotCurrent : null;
             if (lot == null || lot.IsWorldLot) return "burnttilefloor check: no active Sim on a lot";
@@ -83,25 +137,42 @@ namespace Ts3Fixes
             {
                 LotLocation[] t = World.GetBurntTiles(lot.LotId, LotLocation.Invalid);
                 StringBuilder b = new StringBuilder();
-                int nf = 0;
+                int nf = 0, learned = 0;
+                int[] lv = new int[8];
                 for (int i = 0; i < t.Length; i++)
                 {
-                    bool no = BtNoFloor(lot.LotId, t[i]);
-                    if (no) nf++;
-                    if (i < 12) b.Append(" [").Append(t[i].mX).Append(',').Append(t[i].mZ).Append(" L").Append(t[i].mLevel).Append(no ? " nofloor]" : " floor]");
+                    bool floor = World.HasSolidFloor(lot.LotId, t[i]);
+                    bool un = BtLearned(lot.LotId, t[i]);
+                    if (!floor) nf++;
+                    if (un) learned++;
+                    lv[t[i].mLevel & 7]++;
+                    if (i >= 12) continue;
+                    Vector3 p = Vector3.Invalid;
+                    World.GetWorldPosition(lot.LotId, t[i], ref p);
+                    LotLocation at = LotLocation.Invalid;
+                    World.GetLotLocationAtFloor(p, ref at);
+                    b.Append(" [").Append(t[i].mX).Append(',').Append(t[i].mZ).Append(" L").Append(t[i].mLevel).Append(" r").Append(at.mRoom)
+                        .Append(" at ").Append(V(p)).Append(floor ? " floor" : " nofloor").Append(un ? " unreachable]" : "]");
                 }
-                return "burnttilefloor: lot " + lot.LotId.ToString("X") + " burnt tiles " + t.Length + ", no floor " + nf + ":" + b;
+                StringBuilder lvs = new StringBuilder();
+                for (int i = 0; i < lv.Length; i++) if (lv[i] > 0) lvs.Append(" L").Append(i).Append('=').Append(lv[i]);
+                return "burnttilefloor: lot " + lot.LotId.ToString("X") + " burnt tiles " + t.Length + ", levels" + lvs + ", no floor " + nf
+                    + ", learned unreachable " + learned + " (switch " + (ShortcutOn("burnttilefloor") ? "on" : "off") + "):" + b;
             }
             if (what == "push")
             {
-                int n = 0;
+                int n = 0, other = 0, pet = 0, noIa = 0, refused = 0;
                 foreach (Sim s in lot.GetSims())
                 {
-                    if (s == null || s.Household != sim.Household || s.IsPet) continue;
-                    InteractionInstance ii = Sim.MopBurntTiles.Singleton.CreateInstance(s, s, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
-                    if (ii != null && s.InteractionQueue.Add(ii)) n++;
+                    if (s == null || s.Household != sim.Household) { other++; continue; }
+                    if (s.IsPet) { pet++; continue; }
+                    InteractionInstance ii = Sim.MopBurntTiles.Singleton.CreateInstance(s, s, new InteractionPriority(InteractionPriorityLevel.Autonomous), true, true);
+                    if (ii == null) noIa++;
+                    else if (s.InteractionQueue.Add(ii)) n++;
+                    else refused++;
                 }
-                return "burnttilefloor: MopBurntTiles queued for " + n + " household Sims on lot " + lot.LotId.ToString("X") + " (switch " + (ShortcutOn("burnttilefloor") ? "on" : "off") + ")";
+                return "burnttilefloor: MopBurntTiles queued for " + n + " household Sims on lot " + lot.LotId.ToString("X") + " (not household " + other + ", pets " + pet
+                    + ", no instance " + noIa + ", queue refused " + refused + "; switch " + (ShortcutOn("burnttilefloor") ? "on" : "off") + ")";
             }
             return "burnttilefloor <list|push|result>";
         }
