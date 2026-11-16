@@ -319,3 +319,22 @@ Hook points (all read-only; household Sims are only counted):
   `tools/harness/queues/burnttilefloor-sv-1116-rerun2-1117.json` (supersedes rerun1): off arm = goal line >= 1, nothing
   dropped or learned; on arm = goal lines <= 4 (one try: 2 plans x up to 2 Sims), learned >= 1, dropped >= 1, repeat 0, err 0.
 - Not checked: that a reachable burnt tile is still mopped (no agent `SetBurnt` step; unchanged from §7.3).
+
+### 8.3 rerun2 result and the memo length (2026-11-17)
+
+- `burnttilefloor-sv-1116-rerun2-1117` (chain-1117b): off arm PASS. On arm FAIL on the gate only: 6 routefail lines for goal
+  1064.7,52.8,1243.2 (want <= 4), while `burnttile_learned` 5, `burnttile_dropped` 555 in 311 lists, `burnttile_repeat` 0,
+  `burnttile_err` 0 [measured].
+- Learning works [verified]: the fallback plan's `CheckForFootprintsNearGoals` reads back off after the async plan (ledger
+  I-497-2), and no failure hit a tile while it was learned (repeat 0). The tile Run picks next was reachable for none of the
+  6 tiles seen (all L2 room 0: 1064.7, 1063.8, 1065.1, 1064.2, 1066.4, 1065.5), each failing once with 2 plans from one Sim.
+- Cause of the 6 lines [verified, counted]: the memo's 24 sim-hours. The harness runs at ultra speed: `SimClock.CurrentTicks`
+  in the `ufplan` lines grows 444 ticks/s = 11.8 sim-minutes per real second, so 24 sim-hours is ~122 s real. Every learned
+  tile failed again 122-155 s after it was learned (1064.7 at +0, +178, +306 s; 1063.8 at +27, +180, +335 s; the others the same).
+- Fix: memo 7 sim-days (`kBtMemoHours` 168; ~14 min real at ultra, ~2.8 h at speed 1). Still one try per tile per 7 sim-days
+  instead of one per ~5 sim-minutes per Sim. Build/buy object changes on the lot still forget at once; a wall or floor change
+  alone (not an object) waits for the expiry; a player click on the tile is never filtered. Gates unchanged: with the memo
+  holding, each tile gave exactly 2 lines from one Sim. Queue `burnttilefloor-sv-1116-rerun3-1117.json` (fixes
+  `burnttile-reach-1117b`, same agent).
+- Seen in the list step: all 80 burnt tiles are L2, room 0 at their world position, with a solid floor (ledger I-497-1: an
+  outdoor L2 floor, e.g. a deck or roof floor, with no route up; still inferred).

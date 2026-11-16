@@ -22,7 +22,7 @@ namespace Ts3Fixes
     // Design 2 (2026-11-17, docs/277 §8): the first design dropped burnt tiles above the ground floor with no solid floor;
     // the SV list step counted 80 burnt tiles, no floor 0, while 20 MopBurnt plans failed, so that guess matched no real tile.
     // Now EA's own planner decides: when the last plan of an autonomous MopBurnt (footprint check off, EA's fallback) ends
-    // FailedBecauseNoDestinationSpecified, its goal tile is learned as unreachable for kBtMemoHours sim-hours, and
+    // FailedBecauseNoDestinationSpecified, its goal tile is learned as unreachable for kBtMemoHours sim-hours (7 sim-days), and
     // GetMoppableLocations leaves learned tiles out. Test then answers false when only such tiles are left, and Run goes to
     // the next tile. Learned tiles are forgotten when build/buy adds or removes an object on that lot (stairs, ladders,
     // doors), after kBtMemoHours, and at world quit.
@@ -37,7 +37,9 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kCBtDropped = 1135, kCBtLists = 1136, kCBtEmpty = 1137, kCBtErr = 1138, kCBtLearned = 1139, kCBtRepeat = 1140;
-        const float kBtMemoHours = 24f;
+        // 7 sim-days: 24 sim-hours expired within ~2 real minutes at ultra speed (rerun2 on arm: every learned tile failed again
+        // 122-155 s after it was learned, docs/277 §8.3); build/buy object changes on the lot still forget at once
+        const float kBtMemoHours = 168f;
         static bool sBtReady;
         // lot -> tile key -> sim-hour learned (main thread only: plan results and autonomy tests)
         static readonly Dictionary<ulong, Dictionary<int, float>> sBtUnreach = new Dictionary<ulong, Dictionary<int, float>>();
