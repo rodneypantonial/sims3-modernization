@@ -243,7 +243,7 @@ Correction to F2 (from `docs/13-gc-tuning.md`, agent, verified in disassembly): 
 
 `Baseline-BP`, full mod, 6 min x3 each, same build: default heap vs `GC_INITIAL_HEAP_SIZE` = 352 MB (env var via `ts3probe.py serve --launch --env`). Forced collections 128 -> **1** (max 160 -> 27 ms), forced GC 13.9 -> **0.1** ms/s, GC mark 15.4 -> 4.8 ms/s, hitches 3.25 -> **2.80** /s (-14%), iterations/s 40.1 vs 38.3 (noise), stuck Sims 0 and 0. Heap 120 MB (default, 6 MB free) vs 360 MB (151 MB free), one collection per 30 s instead of seven. Address space with the big heap: 2.25 GB committed, largest free block 1.29 GB. Shipped through `ts3native.asi` (`InitialHeapMB=352`, growth step 32 MB) so players need no environment variable; first in-game check of the plugin in progress.
 
-Correction 2026-11-17 (docs/279 §3): "GC mark" here timed only `GC_stopped_mark`; the whole per-tick `GC_try_to_collect` costs ~120 ms/s on BP (one cycle per ~8 s), and a bigger heap does not lower it (the GC never idles).
+Correction 2026-11-17 (docs/281 §3): "GC mark" here timed only `GC_stopped_mark`; the whole per-tick `GC_try_to_collect` costs ~120 ms/s on BP (one cycle per ~8 s), and a bigger heap does not lower it (the GC never idles).
 
 ## F16. Route fixes and ts3native in game [measured 2026-10-12]
 

@@ -1,4 +1,4 @@
-# 279. Script GC on every sim tick: caller, cost, what is left (2026-11-17)
+# 281. Script GC on every sim tick: caller, cost, what is left (2026-11-17)
 
 Static RE plus existing run data; no game run. Trigger: Apex Radiance's camera-pan profile (Steam 1.67.2, Apex 4.0.x,
 S3SS Smooth Patch, WinterRoadsFix, Tiny UI Fix, ts3native; SV save, about 7 min) timed the sim thread's
@@ -78,7 +78,7 @@ Sim slot = vtable `+0x20` (docs/36 §3.3).
 
 | # | Option | Gain | Risk | Effort |
 |---|---|---|---|---|
-| G1 | **Idle gate at `0xD819AA`**: retarget the call (the `MxStep` call-site pattern in `memexp.cpp`) to a gate that returns 0 without calling when `[0x11F3078] == 0` (no mark), `[0x11F2F94] == 0` (no finish or sweep pending) and `GC_words_allocd [0x12225C4] * 4` is below a threshold `T`. `T` from the free space after the last cycle (heap minus last live, `sqLiveKB` when the event-3 hook runs, else heap / 4) minus twice the allocation of one cycle, capped by an ini `GateMB`; `T <= 0` = vanilla. Runtime counter switch for in-load A/B | cycles every ~20-30 s instead of ~8 s at the same ~1 s per cycle: **30-80 ms/s on BP** [inferred, ledger I-499-3] | an allocation burst past the free space hits EA's forced full collection (27 ms max at 352 MB, docs/04 F15): count `forced`; finalizers and weak refs clear later (I-499-4); more garbage per sweep | ~1 h build + selftest, smoke, 2 x 10-min BP/SV A/B |
+| G1 | **Idle gate at `0xD819AA`**: retarget the call (the `MxStep` call-site pattern in `memexp.cpp`) to a gate that returns 0 without calling when `[0x11F3078] == 0` (no mark), `[0x11F2F94] == 0` (no finish or sweep pending) and `GC_words_allocd [0x12225C4] * 4` is below a threshold `T`. `T` from the free space after the last cycle (heap minus last live, `sqLiveKB` when the event-3 hook runs, else heap / 4) minus twice the allocation of one cycle, capped by an ini `GateMB`; `T <= 0` = vanilla. Runtime counter switch for in-load A/B | cycles every ~20-30 s instead of ~8 s at the same ~1 s per cycle: **30-80 ms/s on BP** [inferred, ledger I-499-3] | an allocation burst past the free space hits EA's forced full collection (27 ms max at 352 MB, docs/04 F15): count `forced`; finalizers and weak refs clear later (I-499-4); more garbage per sweep | ~1 h build + selftest, smoke, 2 x 10-min BP/SV A/B. **Built 2026-11-17, §8** |
 | G2 | Finish-attempt waste: each aborted stop-the-world finish rescans roots and dirty pages. Read `[0x11F2FB4]` (attempts) per cycle first; if cycles often need 20-40, give the finish attempt a longer budget | unknown until measured | timing only | counter read: minutes |
 | G3 | `BudgetCeiling` up | none on ms/s (same work, fewer ticks), more per-tick latency | - | - |
 | G4 | Mark on a second thread while the sim runs (GetWriteWatch catches the writes, the final stop-the-world rescans dirty pages) | in theory most of the ~100 ms/s | mark stack, free lists and EA's free bits (`+0x9C`) are single-threaded; allocation during a concurrent mark has no allocate-black path [inferred]: a port, not a patch (docs/542 L1) | weeks |
@@ -93,3 +93,64 @@ reads GC timing except finalizer order, I-499-4].
 - Finish attempts per cycle on BP/SV/IP (G2).
 - Whether skipping a call also delays `GC_notify_or_invoke_finalizers 0xE4B480` enough to matter; Simulate's own
   `mono_gc_invoke_finalizers 0xE697F0` call still runs every tick (I-499-4).
+
+## 8. Built: `[GC] IdleGate` (2026-11-17, branch `feature/gc-idle-gate-1117`, NOT RUN)
+
+Build `ts3native.asi.gcgate-1117` (0.36.268-gcgate1 = master-1116c + this; `gcgate.cpp`, counters v205 `gcg*` at
+0x6538, `docs/registry.md`). Default **off** (`IdleGate=0`). Steam 1.67 only: the byte checks embed Steam data
+addresses, so the EA build logs SKIP until ported.
+
+### 8.1 Fields checked before use [verified, `game-copy/Bin/TS3W.exe` Steam 1.67 bytes]
+
+| Field | Address | Evidence |
+|---|---|---|
+| mark state (`GC_collection_in_progress`) | `[0x11F3078]` | `0xE4C060` = `xor eax,eax; cmp [0x11F3078],eax; setne al; ret` |
+| finish / sweep pending | `[0x11F2F94]` | set 1 at `0xE4A022` right after `GC_gc_no++` when a mark completes (then `GC_finish_collection 0xE49A50`); cleared at `0xE49F91` when the lazy sweep `0xE50380` returns done; `0xE49F10` returns 1 (start the next cycle) only after that |
+| bytes since the last collection | `GC_words_allocd [0x12225C4]` (x4) | zeroed in `GC_finish_collection` at `0xE49AD9` after `add [0x12225C0], eax` (`words_allocd_before_gc`) |
+| incremental mode | `GC_incremental [0x11F2F9C]` | `0xE4A120` / `0xE49F1C` test it; the per-tick path needs it on |
+| others | `GC_heapsize [0x12225A0]`, `GC_gc_no [0x11F2F90]`, `GC_dont_gc [0x11F30A8]`, `GC_is_initialized [0x11F30D0]`, start hook `[0x11F3094]` / `[0x11F309C]` | `0xE4A1C6` (heap / free-space divisor), `0xE4A01B`, `0xE49F10`, `0xE4A064`, `0xE4A050` |
+| allocation never drives the GC | `GC_collect_a_little_inner 0xE49DA0` | one caller only, `0xE49F49` inside `0xE49F10` (call scan of `.text`) |
+| forced collection | `0xE4A120` -> `0xE4A1B4 call 0xD70800` = `jmp 0xE4A320` | in incremental mode an allocation that finds no free block with words allocated > 0 runs a full collection with `GC_never_stop_func 0x5BFB90` (`xor eax,eax; ret`); `0xD70800` has that one caller |
+| caller after the call | `0xD819AF` | return value unused; `[0x11F2F98]` (finish attempts) drives EA's budget +/-100 and is reset there, so a skipped tick leaves it unchanged |
+
+### 8.2 Design
+
+- `0xD819AA` retargeted (call-site pattern, `PatchCalls`) to `GcgStep`; it chains to whatever was there (EA's `0xE4A050`,
+  or `MxStep` when `[GC] SqrtHeapLimit` timing is on). `[MonoThread] GcLock`'s detour on `0xE4A050` stays in the path.
+- Skip only when **all** hold: mark state 0, pending 0, GC initialized, incremental, not `dont_gc`, and
+  `words_allocd * 4 < T`, `T = min(IdleGateMB, IdleGateHeapPct % of GC_heapsize) >> backoff` (defaults 64 MB, 15%: 52.8
+  MB at 352 MB). A skip still runs what `0xE4A050` runs before any GC work (start hook if set,
+  `GC_notify_or_invoke_finalizers 0xE4B480`), so finalizer notification per tick is vanilla (I-499-6).
+- The jmp at `0xD70800` is retargeted to `GcgForced` (counts and times the forced collection, then calls on). A forced
+  collection right after a skipped tick halves `T` (max 8 halvings, log line) so the gate cannot keep causing them.
+- `IdleGate=1` gate on; `IdleGate=2` installed with the gate open (counters only: the off arm). Run-time switch counter
+  `gcgMode` (`--ab gcidlegate`, `tools/harness/native-switches.ts`).
+- Household: GC timing changes no Sim decision (§6); no Sim-scope code path exists here.
+- Shortcut: `T` is a fixed share of the heap, not "free space after the last cycle minus two cycles of allocation" (§6
+  G1); live bytes are not known without a heap walk. The backoff covers the case where that matters (big live set).
+
+### 8.3 Counters (v205, 0x6538-0x6577)
+
+`gcgMode`, `gcgReady` (bit 0 call site, bit 1 forced thunk), `gcgCalls`, `gcgSkipped`, `gcgRan`, `gcgCycles`
+(collections completed inside passed calls), `gcgOutside` (completed between per-tick calls: forced, explicit
+`GC.Collect`), `gcgForced`, `gcgForcedMs`, `gcgMs` (ms in passed calls), `gcgMaxUs`, `gcgThreshKB`, `gcgHeapMaxKB`
+(heap high-water), `gcgBackoff`, `gcgSpare[2]`. GC ms/s = (`gcgMs` + `gcgForcedMs`) per second.
+
+### 8.4 Queues (dry-run only)
+
+- `tools/harness/queues/gc-idle-gate-correct-1117.json`: smoke (BP 5 min, gate on, stops the queue on fail), then BP and
+  IP pairs of 10 min, gate on (`IdleGate=1`) vs off arm (`IdleGate=2`). Pass: no crash, script errors 0, version and gate
+  lines, `gcgSkipped > 0` (on) / `0` (off), forced on <= off + 1, `gcgBackoff` 0, heap high-water on <= 1.10 x off.
+- `tools/harness/queues/gc-idle-gate-time-1117.json` (**needs quiet machine**): BP and SV, 25 min in one load,
+  `--ab gcidlegate`, 5-min slices = 10 min per arm ABBA. Read: `node tools/harness/wait-ab.ts <tag> --counters
+  gcgMs,gcgForcedMs,gcgForced,gcgCycles,gcgSkipped,gcgCalls` (option added for this) and `profile-compare.mjs` for hitch
+  p99 / p99.9 / max.
+- Both need this branch merged first (`tools/probe/agent.js` names the v205 counters).
+
+### 8.5 Expected gain [inferred, I-499-5]
+
+BP 11-16: ~1.0 s of GC per cycle, one cycle per ~8.4 s, 6-10 MB/s allocated. With `T` = 52.8 MB the GC idles 5-9 s
+between cycles: ~1.0 s per 13.7-17.2 s = **58-73 ms/s instead of ~120, about 45-60 ms/s less** on BP, if the per-cycle
+cost stays set by the live set (more garbage per cycle adds sweep work, not mark work). Heap headroom: `T` plus the
+50-80 MB allocated during one cycle is ~105-135 MB of ~260 MB free on BP. A bigger `IdleGateMB` / `IdleGateHeapPct`
+gains more and leaves less headroom; tune only after the first A/B.
