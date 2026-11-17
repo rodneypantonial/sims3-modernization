@@ -1832,6 +1832,42 @@ pilot-b FAIL at 02:14:38 UTC, "sim clock stuck at day 15 11:53 for ~60 s".
   minimizes only in the `clock-minimize-pause` repro, so it came from outside (light laptop use). Machine/noise: rerun
   `rewind-pilot-1116-rerun4-1117`.
 
+## 39. Who holds the COM proxy: TS3W's own DxDiag VRAM query (2026-11-17, branch `bugfix/rewind-com-roid-1117`)
+
+### 39.1 Finding
+
+- **Owner** [verified on a probe target, inferred for the game]: TS3W.exe itself. `DeviceCaps_Probe 0x613CB0` calls
+  `VRAM_DxDiag 0x612640` at start-up (docs/37 §6) on every Windows run (only the Mac flag takes the DirectDraw path):
+  `CoInitialize(NULL)` (main thread, STA, never uninitialized), `CoCreateInstance(CLSID_DxDiagProvider, CLSCTX_INPROC_SERVER)`,
+  `Initialize({0x10, 0x6F, bAllowWHQLChecks FALSE})`, reads `DxDiag_DisplayDevices`, releases everything [verified: disassembly,
+  IAT slots 0xF95AAC/0xF95AA8]. The in-process provider gathers system data through WMI, out of process: the game has
+  `wbemprox.dll`, `wbemsvc.dll`, `fastprox.dll`, `wbemcomn.dll` loaded and no other module of the game, Apex, S3SS, S3PP,
+  MonoPatcher or ts3native references WMI (string scan of the Bin binaries; census `ts3w-bp-start.json` module list).
+- **Probe** (scratch 32-bit target with the game's exact calls, watched with `settle 2 combase.dll busy` every 10 s, 13 min,
+  2026-11-17): `dxdiag` mode: a combase worker enters the ping-loop wait (count 1, alertable 0) while `Initialize` runs (60 s on
+  this laptop), stays there after the release and is back in its idle wait **321 s after the release**. `wmi` mode (one
+  `Win32_Processor` query, released): same, back idle 314-322 s after. `none` mode (no COM): no worker out of idle at any poll.
+  So the loop outlives the last proxy by ~5.3 min (COM sends the OID releases with its pings, then the tables empty) [measured].
+- **Fits the game runs** [inferred]: rerun3 launched 01:58:22 UTC, menu 01:59:46 (DxDiag done about then), snapshot settle
+  ran out at 02:02:21 (busy), the 02:08:36 rewind found the worker idle: release + 5.3 min = about 02:05. rerun1's snapshot
+  25 s after the load was in the loop, its rewind 5.7 min later idle. Not the bridge (its IPC is shared memory + events), not
+  Steam, audio, XInput or the Frida agent (none of them needed: the probe reproduces the shape and duration with DxDiag alone).
+- Side finding: `IDxDiagProvider::Initialize` took 60 s on the probe; the game pays it on every launch (docs/37 C4, I-37-5).
+
+### 39.2 Fix (tool + queue, no asi change)
+
+- `rewind-spike settle ... busy` now names each worker's wait (`count N alertable A`, `the remote-object ping loop`) and reports
+  `settlePing` (how many of the workers still out of their idle wait are in the ping loop).
+- queue-rewind: after `settle 60 combase.dll busy`, when every worker left is in the ping loop it runs `settle 420 combase.dll
+  busy` (`PING_S`) and logs `rewind: settle ping loop <n> s, <k> combase worker(s) ...`. Any other wait left: no extra wait (it
+  refuses anyway). Cost: about 2.5 min once per rewind group after a fresh launch (snapshot ~6.5 min after the launch instead of
+  ~4); snapshots later than that do not wait. Self-check: queue-rewind (ping only -> second settle; mixed -> none; idle -> one).
+- Queue: `rewind-pilot-1116-rerun5-1117` (supersedes rerun4, which never ran; noiseCheck false).
+- Next, zero-cost (asi change, not built): under `[Rewind] Park=1` (test-only), skip `VRAM_DxDiag` and return 0, keeping its
+  `CoInitialize`. Under the bridge the game already reads 0 here (`DeviceConfig.log`: `Texture memory: 1024MB <<OVERRIDE>>`, the
+  sgr fallback), so the graphics presets stay the same; it also saves the ~60 s DxDiag init per launch. Needs a Steam/EA address
+  gate and one game run.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

@@ -1990,6 +1990,13 @@ static int cycle(DWORD pid, DWORD runMs, int n, const Opt& o) {
 // The worker's other WaitCoalesced user, the COM remote-object ping loop (CROIDTable worker), waits on its timer alone and
 // not alertable (count 1, alertable 0): the thread is lent to that loop while the process holds out-of-process COM proxies.
 static bool comIdleWait(const TS& t) { return t.kernel && t.name == "NtWaitForMultipleObjects" && t.sig[7] == 2 && t.sig[10] == 1; }
+static bool comPingWait(const TS& t) { return t.kernel && t.name == "NtWaitForMultipleObjects" && t.sig[7] == 1 && t.sig[10] == 0; }
+// Names a combase worker's wait in settle notes: the ping-loop shape (count 1, not alertable) is the §36 blocker.
+static std::string comWaitShape(const TS& t) {
+  if (!t.kernel || t.name != "NtWaitForMultipleObjects") return describe(t);
+  bool ping = comPingWait(t);
+  return fmt("in NtWaitForMultipleObjects count %lu alertable %lu%s", t.sig[7], t.sig[10], ping ? ", the remote-object ping loop" : "");
+}
 // Waits without a freeze until no live thread of the target starts in module mod, at most secs (docs/270 §32): combase's
 // RPC cache workers end after 30 s idle and cannot be kept alive one by one, so the snapshot is taken after they ended.
 // busy (combase kept alive by ts3native, docs/270 §36): waits instead until every such thread is in its idle wait; a worker
@@ -1999,10 +2006,10 @@ static Result settle(Sess& S, unsigned secs, const std::string& mod, bool busy =
   ULONGLONG t0 = GetTickCount64();
   auto views = viewsOf(S.p, regions(S.p));
   if (busy && S.stubs.empty()) loadStubs(S, views);
-  double left = 0;
+  double left = 0, ping = 0;  // ping: of left, the threads lent to the remote-object ping loop
   std::string last;
   for (;;) {
-    left = 0; last.clear();
+    left = 0; ping = 0; last.clear();
     for (HANDLE th : threadHandles(S.p)) {
       ULONG64 st = 0;
       if (WaitForSingleObject(th, 0) == WAIT_TIMEOUT && NtQueryInformationThread_(th, 9, &st, sizeof st, nullptr) >= 0) {
@@ -2015,7 +2022,8 @@ static Result settle(Sess& S, unsigned secs, const std::string& mod, bool busy =
             bool got = classify(S, {GetThreadId(th), th, prev}, t);
             ResumeThread(th); guard->phase = 0; guard->n = 0;
             in = !got || !comIdleWait(t);
-            if (in) last += fmt(" %lu (%s)", GetThreadId(th), got ? describe(t).c_str() : "context not read");
+            if (in) last += fmt(" %lu (%s)", GetThreadId(th), got ? comWaitShape(t).c_str() : "context not read");
+            ping += in && got && comPingWait(t);
           } else in = false;  // exiting
         }
         left += in;
@@ -2026,6 +2034,7 @@ static Result settle(Sess& S, unsigned secs, const std::string& mod, bool busy =
     Sleep(500);
   }
   r.add("settleMs", (double)(GetTickCount64() - t0)); r.add("settleLeft", left);
+  if (busy) r.add("settlePing", ping);
   if (left && busy) r.notes.push_back(fmt("%.0f %s thread(s) still out of their idle wait after %u s:%s; the snapshot is taken anyway (a rewind refuses if one is back idle)", left, mod.c_str(), secs, last.c_str()));
   else if (left) r.notes.push_back(fmt("%.0f %s thread(s) still there after %u s: the snapshot is taken anyway (a rewind refuses if one ends)", left, mod.c_str(), secs));
   return r;

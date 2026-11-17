@@ -272,11 +272,12 @@ static void caseKeepalive(const char* exe) {  // ts3native's [Rewind] keepalive 
   r = settle(t.S, 5, "nosuch.dll", true);
   CHECK(r.stat("settleLeft") == 0 && r.stat("settleMs") < 1000);
   r = settle(t.S, 1, "rewind-toy.exe", true);
-  CHECK(r.stat("settleLeft") >= 1 && r.stat("settleMs") >= 1000 && r.notes.size() == 1 && r.notes[0].find("idle wait") != std::string::npos && t.advancing());
+  CHECK(r.stat("settleLeft") >= 1 && r.stat("settleMs") >= 1000 && r.notes.size() == 1 && r.notes[0].find("idle wait") != std::string::npos && r.stat("settlePing") == 0 && t.advancing());
   TS idle; idle.kernel = true; idle.name = "NtWaitForMultipleObjects"; idle.sig[7] = 2; idle.sig[10] = 1;
   TS roid = idle; roid.sig[7] = 1; roid.sig[10] = 0;
   TS other = idle; other.name = "NtWaitForSingleObject";
   CHECK(comIdleWait(idle) && !comIdleWait(roid) && !comIdleWait(other));
+  CHECK(comPingWait(roid) && !comPingWait(idle) && !comPingWait(other) && comWaitShape(roid).find("ping loop") != std::string::npos && comWaitShape(idle).find("ping loop") == std::string::npos);
   // gone (docs/270 §36): no forbidden module returns at once; one that stays (the toy's own image) refuses after its time,
   // names the module, changes nothing
   r = gone(t.S, 5);
