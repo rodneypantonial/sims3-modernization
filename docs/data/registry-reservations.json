@@ -6071,6 +6071,16 @@
       "what": "[AnimPhase] Split part 2: time step 0x942C00 by class, pass-end drains, event push 0x742710, locomotion pass total (docs/22 §6.1)",
       "at": "2026-11-17T20:33:34.132Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-513",
+      "kind": "ledger",
+      "from": 513,
+      "to": 513,
+      "by": "envlistmemo-reorder-diag-1118",
+      "what": "envlistmemo reorder order-dependence (docs/274 §8.6)",
+      "at": "2026-11-17T20:56:24.594Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
