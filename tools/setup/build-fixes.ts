@@ -320,6 +320,14 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSpoonSlaveChecks value="False" />
     <kPetWakeBed value="False" />
     <kSlaveWakeReason value="False" />
+    <kHandsetReset value="False" />
+    <kFlowersInUse value="False" />
+    <kUseListPrune value="False" />
+    <kChestUseList value="False" />
+    <kResetInUseFree value="False" />
+    <kPutDownInUse value="False" />
+    <kAutonomyInUseBlock value="False" />
+    <kNpcBusyPartner value="False" />
     <kBirthRoute value="True" />
     <kPutDownPlace value="True" />
     <kAwardKeep value="False" />
