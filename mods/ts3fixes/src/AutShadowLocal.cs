@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Text;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.Core;
@@ -27,7 +28,9 @@ namespace Ts3Fixes
     //      order over the live maps at the cut with their own LocalPairSet (never InteractionCheckTable, never BestScores,
     //      never the B12 map removal: an exception aborts that pair `exc`). Off-list definitions (exact runtime type not in
     //      AutShadowLocalList) are `skip` without Test; pairs past kMaxLocalPairs are `skip`, counted lpcap.
-    //   3. finish: counters only (piece 5 adds the per-pair compare, the walk-order check and the jsonl lines).
+    //   3. finish: counters, then (piece 5) the Mode R per-pair compare by walk index, the walk-order check, the game report
+    //      against the game's own B9 C2 calls of the same search (recorded in AutScoreHook while the B7 window is open) and
+    //      the {"t":"local"} / {"t":"LA<k>"} lines.
     // H8 local rule (L1): inside ScoreLocal, on both sides, Autonomy.UpdateCacheIfNeeded is a no-op only for the request's
     // own autonomy with its C0 still equal to the request's copy; anything else aborts `cache` (other) for that pair.
     // Household Sims: AutShadowLocalCore.Post lets a household-scope actor through only with HouseholdLift (switch on, live
@@ -67,6 +70,8 @@ namespace Ts3Fixes
         {
             if (sLocB7 != null || OnWorker() || !ShortcutOn("autt2local")) return false;
             sLocB7 = a; sLocC = c;
+            sLocGP.Clear(); sLocGS.Clear();
+            sLocRec = HouseholdTooOn();  // piece 5: record the game's C2 only when a post can follow (flag off = nothing recorded)
             return true;
         }
 
@@ -98,6 +103,7 @@ namespace Ts3Fixes
                 if (code == AutShadowLocalCore.kPost && !LocalRequest(a, actor)) c[kCLpNotReady]++;
             }
             catch (Exception e) { c[kCLpExc]++; AutNote("local post: " + e.Message); }
+            finally { sLocRec = false; sLocGP.Clear(); sLocGS.Clear(); }  // copied into the request by LocalRequest, never kept here
         }
 
         // The request (sim thread, after the game's B9 of the same search; no yield in between, docs/59 §1.3). False = not posted.
@@ -123,6 +129,7 @@ namespace Ts3Fixes
             LocalClear(q);
             try { LocalFill(q, a, actor); }
             catch (Exception e) { LocalClear(q); PatchCounters()[kCLpExc]++; AutNote("local request: " + e.Message); }  // posted empty (no walk)
+            q.LGame.AddRange(sLocGP); q.LGameS.AddRange(sLocGS);
             PreWarm(actor);
             T2P1Fill(q, actor);
             T2HFill(q);
@@ -239,7 +246,7 @@ namespace Ts3Fixes
         static void LocalClear(Request q)
         {
             q.LLot = null; q.LSrc = 0; q.LKindN = 0;
-            q.LSims.Clear(); q.LSit.Clear();
+            q.LSims.Clear(); q.LSit.Clear(); q.LGame.Clear(); q.LGameS.Clear();
             q.LC0.CopyFrom(sLocC0Empty);
         }
         static readonly LocalC0 sLocC0Empty = new LocalC0();
@@ -360,6 +367,113 @@ namespace Ts3Fixes
             AutShadowNative.Abort(kReasonOther);
         }
 
+        // ---- piece 5 (L5 + L6): Mode R compare and the game report ----
+        // Counters 1185-1199 (fixes-1185, agent aut_lp_*): [1185-1190] A0..A5 over local pairs (reference vs worker by walk
+        // index, Mode 1 only; off-list skips on both sides have no class; A5 = the worker stopped before that index), [1191]
+        // walk-order misses (the two walks hold different pairs at an index, or one walk is longer without a stop), [1192-1196]
+        // game report over worker pairs the game's own B9 C2 also scored (AutShadowCore.Report): pairs, bit-equal scores, Test
+        // agree, requests with a top 1, top 1 agree; [1197] game C2 order misses against the worker walk, [1198] game C2 pairs
+        // not in the worker walk, [1199] searches whose game record hit kMaxLocalPairs. Lines in autshadow.jsonl: {"t":"local"}
+        // per used worker result (cap kMaxLocalLines a process) and {"t":"LA<k>"} per non-A0 pair (the meta log cap, sLogged).
+        // The game record is the game's C2 calls of B9 inside the open B7 window (AutScoreHook), same score returned, and only
+        // with HouseholdToo=1 at the open; the replay walks the live maps at the cut, so a map change between B9 and the cut
+        // shows as game-only pairs or order misses, not as a bug.
+        const int kCLpA = 1185, kCLpWalk = 1191, kCLpG = 1192, kCLpGOrder = 1197, kCLpGOnly = 1198, kCLpGCap = 1199;
+        const int kMaxLocalLines = 2000;
+        static bool sLocRec;  // the open B7 window records the game's C2
+        static readonly List<InteractionObjectPair> sLocGP = new List<InteractionObjectPair>();
+        static readonly List<float> sLocGS = new List<float>();
+        static readonly Dictionary<InteractionObjectPair, int> sLocWorkIdx = new Dictionary<InteractionObjectPair, int>();
+        static readonly int[] sLocGIdx = new int[AutShadowLocalCore.kMaxLocalPairs];
+        static readonly float[] sLocGScore = new float[AutShadowLocalCore.kMaxLocalPairs];
+        static readonly bool[] sLocGHas = new bool[AutShadowLocalCore.kMaxLocalPairs];
+        static readonly int[] sLocA = new int[6];
+        static int sLocLines;
+
+        // AutScoreHook inside the open B7 window (sim thread, the game's own B9): record only
+        static void LocalGameScored(InteractionObjectPair iop, float s)
+        {
+            if (sLocGP.Count < AutShadowLocalCore.kMaxLocalPairs) { sLocGP.Add(iop); sLocGS.Add(s); return; }
+            if (sLocGP.Count == AutShadowLocalCore.kMaxLocalPairs) { PatchCounters()[kCLpGCap]++; sLocGP.Add(null); sLocGS.Add(0f); }  // once per search
+        }
+
+        // a used worker result (sim thread, inside LocalFinish): cmp = the reference ran on this request (Mode 1)
+        static void LocalCompare(int[] c, bool cmp)
+        {
+            int walk = 0;
+            Array.Clear(sLocA, 0, sLocA.Length);
+            if (cmp)
+            {
+                int n = Math.Min(sRef.LN, sWork.LN), m = Math.Max(sRef.LN, sWork.LN);
+                for (int i = 0; i < n; i++)
+                {
+                    int k = AutShadowLocalCore.LocalClass(sRef.LPair[i].Equals(sWork.LPair[i]), sRef.Code[i], sRef.Score[i], sWork.Code[i], sWork.Score[i]);
+                    if (k == AutShadowCore.kNoClass) continue;
+                    if (k == AutShadowLocalCore.kWalkMiss) { walk++; continue; }
+                    sLocA[k]++;
+                    if (k != AutShadowCore.A0 && sLogged < kMaxLogPerLoad) { sLogged++; LogLocalPair(i, k); }
+                }
+                for (int i = n; i < m; i++) { if (sWork.Partial && i >= sWork.LN) sLocA[AutShadowCore.A5]++; else walk++; }
+                for (int k = 0; k < 6; k++) c[kCLpA + k] += sLocA[k];
+                c[kCLpWalk] += walk;
+            }
+            // the game's own C2 of this search against the worker walk (value equality, first index wins)
+            sLocWorkIdx.Clear();
+            for (int i = 0; i < sWork.LN; i++) if (!sLocWorkIdx.ContainsKey(sWork.LPair[i])) sLocWorkIdx[sWork.LPair[i]] = i;
+            int gn = Math.Min(sReq.LGame.Count, AutShadowLocalCore.kMaxLocalPairs);
+            Array.Clear(sLocGHas, 0, sWork.LN);
+            for (int g = 0; g < gn; g++)
+            {
+                InteractionObjectPair p = sReq.LGame[g];
+                int w;
+                if (p != null && sLocWorkIdx.TryGetValue(p, out w))
+                {
+                    sLocGIdx[g] = w;
+                    if (!sLocGHas[w]) { sLocGHas[w] = true; sLocGScore[w] = sReq.LGameS[g]; }
+                }
+                else sLocGIdx[g] = -1;
+            }
+            sLocWorkIdx.Clear();
+            int only, order = AutShadowLocalCore.GameOrderMisses(sLocGIdx, gn, out only);
+            AutShadowCore.LReport r = AutShadowCore.Report(sLocGScore, sLocGHas, sWork.Score, sWork.Code, sWork.LN);
+            c[kCLpG] += r.Pairs; c[kCLpG + 1] += r.Equal; c[kCLpG + 2] += r.TestAgree;
+            if (r.Top1Valid) c[kCLpG + 3]++;
+            if (r.Top1Agree) c[kCLpG + 4]++;
+            c[kCLpGOrder] += order; c[kCLpGOnly] += only;
+            if (sLocLines >= kMaxLocalLines) return;
+            sLocLines++;
+            StringBuilder s = new StringBuilder(320);
+            s.Append("{\"t\":\"local\",\"req\":").Append(sReq.Id).Append(",\"actor\":").Append(sReq.Actor.ObjectId.Value)
+             .Append(",\"hh\":").Append(sReq.Hh ? 1 : 0).Append(",\"c\":").Append((int)sReq.C).Append(",\"src\":").Append(sReq.LSrc)
+             .Append(",\"ref\":").Append(cmp ? sRef.LN : -1).Append(",\"work\":").Append(sWork.LN).Append(",\"partial\":").Append(sWork.Partial ? 1 : 0)
+             .Append(",\"a\":");
+            if (cmp) s.Append('[').Append(sLocA[0]).Append(',').Append(sLocA[1]).Append(',').Append(sLocA[2]).Append(',').Append(sLocA[3])
+                .Append(',').Append(sLocA[4]).Append(',').Append(sLocA[5]).Append("],\"walk\":").Append(walk);
+            else s.Append("null");
+            s.Append(",\"game\":").Append(gn).Append(",\"gpairs\":").Append(r.Pairs).Append(",\"gequal\":").Append(r.Equal)
+             .Append(",\"gtest\":").Append(r.TestAgree).Append(",\"gtop1\":").Append(r.Top1Valid ? (r.Top1Agree ? 1 : 0) : -1)
+             .Append(",\"gorder\":").Append(order).Append(",\"gonly\":").Append(only).Append('}');
+            AutShadowNative.Log(s.ToString());
+        }
+
+        static void LogLocalPair(int i, int k)
+        {
+            try
+            {
+                InteractionObjectPair p = sWork.LPair[i];
+                StringBuilder s = new StringBuilder(320);
+                s.Append("{\"t\":\"LA").Append(k).Append("\",\"req\":").Append(sReq.Id).Append(",\"actor\":").Append(sReq.Actor.ObjectId.Value)
+                 .Append(",\"hh\":").Append(sReq.Hh ? 1 : 0).Append(",\"i\":").Append(i)
+                 .Append(",\"def\":\"").Append(p.InteractionDefinition != null ? p.InteractionDefinition.GetType().FullName : "")
+                 .Append("\",\"target\":").Append(p.Target != null ? p.Target.ObjectId.Value : 0UL);
+                AutNum(s, "ref", sRef.Score[i]); AutNum(s, "work", sWork.Score[i]);
+                s.Append(",\"refCode\":").Append(sRef.Code[i]).Append(",\"workCode\":").Append(sWork.Code[i])
+                 .Append(",\"refReason\":").Append(sRef.Reason[i]).Append(",\"workReason\":").Append(sWork.Reason[i]).Append('}');
+                AutShadowNative.Log(s.ToString());
+            }
+            catch (Exception) { }
+        }
+
         // AutFinish for a local request (sim thread): counters, then drop every reference the request and results hold
         static void LocalFinish(int[] c, int lr)
         {
@@ -382,6 +496,7 @@ namespace Ts3Fixes
                         else if (k == AutShadowCore.kTestFailed) c[kCLpFail]++;
                         else if (k == AutShadowCore.kAbort) { c[kCLpAbort]++; if (sWork.Reason[i] == kReasonExc) c[kCLpPairExc]++; }
                     }
+                    LocalCompare(c, refOk && sReq.Mode == 1);
                 }
             }
             catch (Exception) { c[kCLpExc]++; }

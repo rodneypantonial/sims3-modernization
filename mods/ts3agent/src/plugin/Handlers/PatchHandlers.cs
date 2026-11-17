@@ -522,6 +522,7 @@ namespace Ts3Agent
                 for (int i = 0; i < lp.Length; i++) r[lp[i]] = c[1158 + i];
             }
             if (c.Length > 1184) { r["aut_lp_rows"] = c[1182]; r["aut_lp_rowcap"] = c[1183]; r["aut_lp_rowmax"] = c[1184]; } // AutShadowLocal.cs piece 4 local object rows
+            if (c.Length > 1199) { string[] lm = { "aut_lp_a0", "aut_lp_a1", "aut_lp_a2", "aut_lp_a3", "aut_lp_a4", "aut_lp_a5", "aut_lp_walkmiss", "aut_lp_g_pairs", "aut_lp_g_equal", "aut_lp_g_testagree", "aut_lp_g_top1", "aut_lp_g_top1agree", "aut_lp_g_ordermiss", "aut_lp_g_only", "aut_lp_g_cap" }; for (int k = 0; k < lm.Length; k++) r[lm[k]] = c[1185 + k]; } // AutShadowLocal.cs piece 5 Mode R compare + game report
             if (c.Length > 537) { r["autoff_tick_items"] = c[534]; r["autoff_tick_a0"] = c[535]; r["autoff_tick_a2"] = c[536]; r["autoff_tick_unfinished"] = c[537]; } // AutOffload.cs autofftick (docs/206 §15)
             if (c.Length > 490) // AutOffload.cs (docs/208 §8): ready store and the apply at the game's own call
             {

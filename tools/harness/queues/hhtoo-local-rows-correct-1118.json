@@ -1,5 +1,5 @@
 {
-  "note": "CORRECTNESS (not run) of docs/276 rank 5 piece 4 (L4 local object rows, branch feature/hhtoo-local4-1118), superseding hhtoo-local-driver-correct-1118 (piece 3) when both are unrun: same jobs, plus object rows (kind 0) for every local target at the request, cap 256 per request. Shadow only (Mode R/W): no Sim, household or not, scores, chooses or acts differently. PASS = 0 crashes, no freeze, scriptErrors 0, switches read back on, the fixesRequire lines. Read, per world: aut_lp_rows / aut_lp_post (rows per request), aut_lp_rowcap (requests at the cap), aut_lp_rowmax; ts3native autshadow full (row table refusals, want 0) and cutUs / cutMaxUs against a piece-3 run (cut cost of the rows); aut_lp_abort share should fall against piece 3 (local ICs now answer from rows). Run: TS3_AGENT_PACKAGE=game-copy/ts3agent.package.hhtoo-local4-1118 node tools/harness/queue.ts tools/harness/queues/hhtoo-local-rows-correct-1118.json",
+  "note": "CORRECTNESS (not run) of docs/276 rank 5 piece 4 (L4 local object rows, branch feature/hhtoo-local4-1118), superseding hhtoo-local-driver-correct-1118 (piece 3) when both are unrun: same jobs, plus object rows (kind 0) for every local target at the request, cap 256 per request. Shadow only (Mode R/W): no Sim, household or not, scores, chooses or acts differently. PASS = 0 crashes, no freeze, scriptErrors 0, switches read back on, the fixesRequire lines. Read, per world: aut_lp_rows / aut_lp_post (rows per request), aut_lp_rowcap (requests at the cap), aut_lp_rowmax; ts3native autshadow full (row table refusals, want 0; early gate autshadow.full<=0 from 540 s in the two on jobs, so a non-zero count FAILs the job near its end with the value in the FAIL line) and cutUs / cutMaxUs against a piece-3 run (cut cost of the rows); aut_lp_abort share should fall against piece 3 (local ICs now answer from rows). Run: TS3_AGENT_PACKAGE=game-copy/ts3agent.package.hhtoo-local4-1118 node tools/harness/queue.ts tools/harness/queues/hhtoo-local-rows-correct-1118.json",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -57,6 +57,13 @@
           "op": ">",
           "value": 0,
           "why": "no local request posted: autt2local switch, HouseholdToo=1 read-back, autshadow Mode 1 ready (sHooksOk/sWarmOk) or agent package"
+        },
+        {
+          "afterSec": 540,
+          "counter": "autshadow.full",
+          "op": "<=",
+          "value": 0,
+          "why": "ts3native autshadow row table refused inserts (AS_CAP 8192 shared by the batch's meta rows and the local object rows, cap 256 a request): lower kMaxLocalObjs (AutShadowLocal.cs) before piece 6; the FAIL line carries the count"
         }
       ],
       "run": {
@@ -125,6 +132,13 @@
           "op": ">",
           "value": 0,
           "why": "no local request posted: autt2local switch, HouseholdToo=1 read-back, autshadow Mode 1 ready or agent package"
+        },
+        {
+          "afterSec": 540,
+          "counter": "autshadow.full",
+          "op": "<=",
+          "value": 0,
+          "why": "ts3native autshadow row table refused inserts (AS_CAP 8192 shared by the batch's meta rows and the local object rows, cap 256 a request): lower kMaxLocalObjs (AutShadowLocal.cs) before piece 6; the FAIL line carries the count"
         }
       ],
       "run": {
