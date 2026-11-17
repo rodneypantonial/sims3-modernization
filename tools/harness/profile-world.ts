@@ -67,10 +67,13 @@
 // --camera-pan: a slow scripted camera pan through the agent's camera_pan (8 lots around the densest one, 120 s per pass, there
 // and back) for the whole window; no window focus, no input. Off by default: the camera decides which Sims are seen (EA LOD,
 // unseen throttles), so pan runs only compare with pan runs.
+// A --repro with a camera_sweep step (docs/280): at the end the frames csv is split per sweep segment (camera-sweep-report.ts) into
+// <tag>-camsweep.json + a PASS/FAIL line; Apex's FrameTimeline.csv (frame profiler, Developer build) is copied and split too when
+// it was written during the window.
 // Output: probe-out/profile/<tag>-{600-seconds.csv,600-hitches.jsonl,600.log,upkeep.log,managed.*,simstack.jsonl,mainstack.jsonl,stuck.json,houseboats.json,
 // rng.json (seed reply, sim minutes at window start and end), activity.jsonl (every Sim's interaction per 30 s check; rng-compare.ts, then lot, at home, community lot, lowest need, routing; gate2-report.ts)}.
 import { spawn } from 'node:child_process';
-import { appendFileSync, closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, copyFileSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { classify } from './shadow-compare-report.ts';
 import { lastLockWaitLineInFile } from './lock-wait-line.ts';
@@ -91,8 +94,10 @@ import { captureHang, clockStep, hangDir, stuckRunning, watchGame } from './game
 import { startMachineLoad, summarize } from './machine-load.ts';
 import { BIN, GAME_EXE } from './game-exe.ts';
 import { startRecorder } from './repro-gif.ts';
+import { report as camSweepReport, segmentsOf, table as camSweepTable, verdict as camSweepVerdict } from './camera-sweep-report.ts';
+import { homedir } from 'node:os';
 
-const { values } = parseArgs({ options: { svcsplit: { type: 'boolean' }, tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, fixedwork: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'quit-jobs': { type: 'boolean' }, 'no-env-guard': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'frame-lead': { type: 'string' }, 'hitch-tasks': { type: 'string' }, 'since-load': { type: 'string' }, 'frames-shared': { type: 'string' }, 'loop-rule': { type: 'string' }, story: { type: 'string' } } });
+const { values } = parseArgs({ options: { svcsplit: { type: 'boolean' }, tag: { type: 'string' }, minutes: { type: 'string', default: '10' }, ab: { type: 'string' }, fixedwork: { type: 'string' }, 'ab-on-first': { type: 'boolean' }, 'fixes-off': { type: 'string' }, 'fixes-on': { type: 'string' }, 'until-compares': { type: 'string' }, slice: { type: 'string', default: '2' }, taskstall: { type: 'string' }, seed: { type: 'string' }, repro: { type: 'string' }, mainstack: { type: 'string' }, inroom: { type: 'boolean' }, watchstalk: { type: 'boolean' }, 'watchstalk-worker': { type: 'boolean' }, livereads2: { type: 'boolean' }, f4b: { type: 'boolean' }, vres: { type: 'boolean' }, 'vres-dry': { type: 'string' }, 'no-samplers': { type: 'boolean' }, 'no-env': { type: 'boolean' }, 'quit-jobs': { type: 'boolean' }, 'no-env-guard': { type: 'boolean' }, 'no-prof': { type: 'boolean' }, 'no-frames': { type: 'boolean' }, 'camera-pan': { type: 'boolean' }, 'prof-opts': { type: 'string' }, travel: { type: 'string' }, 'fixes-require': { type: 'string' }, 'frame-lead': { type: 'string' }, 'hitch-tasks': { type: 'string' }, 'since-load': { type: 'string' }, 'frames-shared': { type: 'string' }, 'rewind-next': { type: 'boolean' }, 'loop-rule': { type: 'string' }, story: { type: 'string' } } });
 if (!values.tag) throw new Error('--tag required');
 const profOpts = values['prof-opts'] ? JSON.parse(values['prof-opts']) : {}; // fail before the game is touched on bad JSON
 if (values['vres-dry'] !== undefined && !/^[1-9]\d*$/.test(values['vres-dry'])) throw new Error('--vres-dry must be a positive integer');
@@ -346,11 +351,14 @@ const watchDone = side(values.watchstalk, 'watch-stalk.js', 'watchstalk', values
 const lr2Done = side(values.livereads2, 'live-reads2.js', 'livereads2');
 const f4bDone = side(values.f4b, 'f4b-reads.js', 'f4b');
 // frame-times.js lives in tools/harness; side() loads from tools/frida
-const framesOn = !values['no-frames'] && !values['no-prof'] && !values.watchstalk;
+// --rewind-next (docs/270 §37): no frames session at all, as in the rewound jobs (rewindGameProfile noFrames): a kept one refuses
+// the rewind (§36) and ending it crashed the game (bp-rewind-pilot-a 2026-11-17 00:26:05, Frida thread, 1 s after its last row)
+const framesOn = !values['no-frames'] && !values['no-prof'] && !values.watchstalk && !values['rewind-next'];
 // --frames-shared FILE (queue.ts, one per game load): the kept frames session writes the load's frames there; the first window of
 // the load starts it, later ones find it running (a second session would refuse the hooked prologue) and every window copies
 // its own span into <tag>-<secs>-frames.csv at the end (sliceFrames), so readers see one file per run as before
 const framesShared = values['frames-shared'];
+// kept in the game (79ec7db8e, after a crash at a frames unload); --rewind-next runs start none (above)
 const framesDone = side(framesOn && !(framesShared && existsSync(framesShared)), join('..', 'harness', 'frame-times.js'), 'frames', { out: (framesShared ?? `${pre}-${secs}-frames.csv`).replace(/\\/g, '/'), svcsplit: !!values.svcsplit }, true);
 // --camera-pan: the agent moves the camera from a sim-thread task (camera_pan), so the scripted pan stops while the sim is frozen;
 // a player's camera keeps moving then (docs/162 §4)
@@ -708,6 +716,21 @@ if (reproEntry.stepsRequire) { // repro step answers (fixes-require.ts stepTally
   console.log(`${stamp()} ${fails.length ? `FAIL: repro steps: ${fails.join('; ')}` : `PASS: repro steps ${reproEntry.stepsRequire}`}`);
   if (fails.length) process.exitCode = 1;
 }
+if (reproSteps.some(s => s.cmd === 'camera_sweep')) { // camera sweep split per segment (camera-sweep-report.ts, docs/280)
+  // Apex's frame profiler timeline (Developer build + queue apexProfiler): taken when written during this window
+  const apexTl = join(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), 'Apex Radiance', 'ApexRadiance_FrameTimeline.csv');
+  const tl = existsSync(apexTl) && statSync(apexTl).mtimeMs >= t0 ? `${pre}-ApexRadiance_FrameTimeline.csv` : undefined;
+  if (tl) copyFileSync(apexTl, tl);
+  try {
+    const { segs, from } = segmentsOf(existsSync(`${pre}-repro.jsonl`) ? readFileSync(`${pre}-repro.jsonl`, 'utf8') : '');
+    const rows = camSweepReport(segs, readFileSync(`${pre}-${secs}-frames.csv`, 'utf8'), tl ? readFileSync(tl, 'utf8') : undefined);
+    writeFileSync(`${pre}-camsweep.json`, JSON.stringify({ from, segs, rows, apexTimeline: tl ?? null }, null, 1));
+    console.log(camSweepTable(rows));
+    const fails = camSweepVerdict(segs, from, rows);
+    console.log(`${stamp()} ${fails.length ? `FAIL: camera sweep: ${fails.join('; ')}` : `PASS: camera sweep: ${segs.length} segments${tl ? ', Apex timeline split' : ', no Apex timeline (profiler off or public build)'}`}`);
+    if (fails.length) process.exitCode = 1;
+  } catch (e) { console.log(`${stamp()} FAIL: camera sweep report: ${(e as Error).message}`); process.exitCode = 1; }
+}
 if (values['frame-lead']) { // main-thread repro pass rule (frame-lead.ts, docs/169): frames led by the target service, lot adds
   const r = checkTag(OUT, values.tag!, parseRule(values['frame-lead']));
   console.log(`${stamp()} ${r.fails.length ? `FAIL: frame lead: ${r.fails.join('; ')}` : `PASS: frame lead: ${r.line}`}`);
@@ -733,7 +756,9 @@ if (reproLoop && slices.length) { // the last firing's end snapshot, then the ar
   writeFileSync(`${pre}-ab.json`, JSON.stringify({ names: [`loop:${values.repro}`], loop: true, slices }, null, 1));
 }
 writeFileSync(`${pre}-stuck.json`, JSON.stringify(stuck, null, 1));
-if (stuck.length) await reproSave(ag, values.tag!, stuck);
+// no save in a run the next job rewinds: it writes files and makes window-system objects the rewind cannot put back (docs/270 §36)
+if (stuck.length && values['rewind-next']) console.log(`${stamp()} repro save skipped (--rewind-next: the game is rewound after this run); stuck Sims in ${pre}-stuck.json`);
+else if (stuck.length) await reproSave(ag, values.tag!, stuck);
 console.log(`${stamp()} stuck Sims: ${stuck.length}${stuck.length ? ` (${stuck.map(x => `${x.name}${x.shortcut ? ` [teleported: ${x.shortcut}]` : ''} on ${x.interaction}`).join('; ')})` : ''}`);
 if (boats0.length) {
   const boats1 = (await ag('houseboats')).result ?? [];

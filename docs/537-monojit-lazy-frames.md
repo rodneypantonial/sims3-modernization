@@ -915,7 +915,7 @@ Exceptions are caught in the fixture and hashed (type + first trace token). This
 
 **Built.**
 - ts3native `0.36.270-hotres1117` (`game-copy/ts3native.asi.hotres1117`, builds.json `ts3native.asi.jit-hot-reserve-1117`).
-- Counters v206: `jitHotHeld` 0x6578 and `jitHotKB` 0x657C, after the v205 placeholder `resV205[16]` (gc-idle-gate-1117). `tools/probe/agent.js` names them.
+- Counters v206: `jitHotHeld` 0x6578 and `jitHotKB` 0x657C, after v205 `gcg*` (in the master struct since 0.36.273-hotres2, which filled the `resV206[2]` slot). `tools/probe/agent.js` names them.
 - Native selftest:
   - YRows=0 means no reserve.
   - A general body that fits the region, but not the region minus the reserve, is held.
@@ -929,4 +929,4 @@ Exceptions are caught in the fixture and hashed (type + first trace token). This
 - Forbids: MISMATCH, faults, `FAIL mono jit` and any `UpdateMotiveWithDecay refused`.
 - nativeRequire `jitHotKB<=0`; script errors 0.
 
-It supersedes `m2-motive-correct-1116-rerun2-1117`, which has two problems [verified, monojit.cpp + the 1116 log]. Its `^jit: compiled .*UpdateMotiveWithDecay \(` regex cannot match the real line (`NAME: N positions, ...`). Its asi (m2y1117) also caps compile lines at 256. So rerun2 would FAIL hollow on that regex even if the method compiled; its `jitcount yrow` line is still a valid proof.
+It supersedes `m2-motive-correct-1116-rerun2-1117` (dropped at the 11-17 merge, never run), which has two problems [verified, monojit.cpp + the 1116 log]. Its `^jit: compiled .*UpdateMotiveWithDecay \(` regex cannot match the real line (`NAME: N positions, ...`). Its asi (m2y1117) also caps compile lines at 256. So rerun2 would FAIL hollow on that regex even if the method compiled; its `jitcount yrow` line is still a valid proof.
