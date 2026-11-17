@@ -305,6 +305,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSubRouteFail value="False" />
     <kMopUnreachable value="False" />
     <kPetPuddleTile value="False" />
+    <kOutfitWaitEnd value="False" />
+    <kOutfitWaitEndMinutes value="30" />
     <kBirthRoute value="True" />
     <kPutDownPlace value="True" />
     <kAwardKeep value="False" />
