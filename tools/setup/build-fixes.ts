@@ -130,7 +130,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kWatchdogAsync value="True" />
     <kStuckCheckOwn value="False" />
     <kOverwatchStuckSlice value="True" />
+    <kTagUnseen value="False" />
     <kSeasonMarkerCache value="False" />
+    <kSpotCheck value="False" />
+    <kSafeSpotPool value="False" />
     <kSafeSpotYield value="False" />
     <kDisposeSpread value="False" />
     <kOverwatchStuckNoticeSummary value="False" />
@@ -225,6 +228,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDanceFloorListGuard value="True" />
     <kBoatGetOutDiag value="False" />
     <kBoatGetOutGuard value="False" />
+    <kUnseenOutfitDefer value="False" />
     <kBoatParkGone value="True" />
     <kDeadRefCooking value="False" />
     <kDeadRefConvo value="False" />
