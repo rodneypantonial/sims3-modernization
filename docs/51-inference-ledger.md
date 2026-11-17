@@ -6653,3 +6653,9 @@ Static only, TS3W.exe Steam 1.67 copy disassembled with capstone. Source: `probe
 |---|---|---|---|---|---|---|---|
 | I-506-1 | 276 §4.3 | Two go-live B13 calls (from different Sims) practically never fall in one frame before its cut, so `autliveseenride` would ride ~0 times in natural play and its gain is ~0 (< 0.5 ms/s stop bar) | `bp-seen-act-crowd` (master-1116b) native `autshadow`: cuts 6,343 = batchReqs 6,343, batchMax 1, batchCuts 0 [measured]; ride smokes rode 0 twice [measured]; the per-frame cause is read from `AutShadow.cs` TryRequest / AutFinish and `AutLive.cs` LiveMeta [verified] | any later go-live job's `batchMax` / `batchCuts` | batchMax 1 and batchCuts ~0 in natural play | batchCuts > 5% of cuts | inferred (measured basis) |
 | I-506-2 | 274 §8.4 | The R1 wrong hits (BP 5, IP 15) come from a list change the managed lot/room events do not report, not from probe noise | `envlistmemo_hit_wrong` > 0 in all 3 probe jobs [measured]; which change is not yet named | `envlistmemo-wronghit-1117` `fixesApplied` lines name lot, room, list | one change kind explains every line | lines with no common change | inferred |
+
+## 507. `0xE525C0` bound-body call convention re-check (2026-11-17, docs/537 §33; static, no build, no run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-507-1 | 537 §33 | After BoundCall's two `String` rows, no other EA native body has enough guard bails to be worth a third row | §21.2: the two comparer sites were 74% of the "no lazy body" bails; the rest (26%, ~7.4 M per BP run) are spread over callees not yet named | one `[MonoJit] Count=1` game run: `jitcallee ... native=1 bound=0` lines per callee (I-484-2) | no single native callee >= ~1 M bails per BP run | a callee with >= ~1 M bails: write its row (byte hash, purity, corpus) | inferred |

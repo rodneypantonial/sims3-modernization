@@ -540,7 +540,7 @@ That does not carry over to the game. `docs/data/binder-bodies.csv` binds `Strin
 
 So these 20.9 M bails are calls into EA C++ that already run natively, and listing `String` gains nothing (native-body keys get no rows, §20.0). A static `String.Equals(string,string)` direct site would even run our mint instead of EA's body.
 
-**What would remove them (next shape, not built):** a guarded site whose filled target has a native body calls EA's bound body directly (the `0xE525C0` path) instead of exiting. This saves the exit + EA's call dispatch, not the callee's work. It needs `0xE525C0`'s argument convention and a host stand-in for the binder before it can be tested; estimate one agent study (~1 h), then a build.
+**What would remove them (next shape, not built):** a guarded site whose filled target has a native body calls EA's bound body directly (the `0xE525C0` path) instead of exiting. This saves the exit + EA's call dispatch, not the callee's work. It needs `0xE525C0`'s argument convention and a host stand-in for the binder before it can be tested; estimate one agent study (~1 h), then a build. **Built as §22 BoundCall** (default ON since b0507f79); §33 re-checks the convention (2026-11-17).
 
 ### 21.3 Built and dropped: `StrKeys`
 
@@ -930,3 +930,17 @@ Exceptions are caught in the fixture and hashed (type + first trace token). This
 - nativeRequire `jitHotKB<=0`; script errors 0.
 
 It supersedes `m2-motive-correct-1116-rerun2-1117` (dropped at the 11-17 merge, never run), which has two problems [verified, monojit.cpp + the 1116 log]. Its `^jit: compiled .*UpdateMotiveWithDecay \(` regex cannot match the real line (`NAME: N positions, ...`). Its asi (m2y1117) also caps compile lines at 256. So rerun2 would FAIL hollow on that regex even if the method compiled; its `jitcount yrow` line is still a valid proof.
+
+## 33. `0xE525C0` call convention re-check: the "call EA's bound body directly" item is §22 (2026-11-17, static, no build, ledger §507)
+
+`probe-out/mono-build-list-1117.md` item #8 listed "a guarded site calls EA's bound body directly (the `0xE525C0` path)" as unbuilt, from the §21.2 "next shape" paragraph. That shape is §22 `[MonoJit] BoundCall` (`monojit-bound.h`, `JitBoundCall`, `g_jitBoundEntry` = `0xE525C0`), default ON since b0507f79. Nothing in the item is left to build for the two `String` rows.
+
+Convention, read again in the Steam 1.67 bytes [verified, disassembly `0xE525C0`-`0xE52621`]:
+
+- **cdecl, two stack arguments `(MonoInvocation* frame, ThreadContext* ctx)`**: `[ebp+8]` = frame, `[ebp+0xC]` = ctx; plain `ret`, the caller pops 8 bytes. Prologue `55 8B EC 83 EC 48` (as docs/206 §17 states for the Satb detour).
+- Saves ctx+0x10 (jmp_buf pointer) and ctx+0xC (env frame) in `[ebp-4]` / `[ebp-8]`, then `_setjmp3(&jb, 0)` (`0xF7EE92`, jmp_buf at `[ebp-0x48]`). Return path of a longjmp: restores both words and returns.
+- Normal path: ctx+0x10 = &jb, ctx+0xC = frame, `call [[frame+4]+0x24]` with `(frame, ctx)` pushed (cdecl, `add esp, 8` after), restores both words, returns.
+- **No usable return value**: `eax` holds the restored ctx+0x10 word at `ret`. The result is in the caller's slot that frame+8 points at; an exception is in frame+0x20. Registers: `esi` saved / restored here; `ebx` / `edi` / `ebp` are the invoker's to keep (cdecl callee-saved), and `ecx` / `edx` are clobbered.
+- ctx+8 (current frame) is not touched by `0xE525C0`; the caller sets and restores it (EA's `ves_exec` at the call path, `JitBoundCall` in ours, §22.2).
+
+What is still open is the scope, not the convention: §22.4 allows only `String.GetHashCode()` and `String.Equals(string)`. Any other bound body needs its own row (byte hash, purity proof, corpus case), and which native callees still bail after BoundCall is I-484-2, answered by one `Count=1` game run (`jitcallee ... native=1 bound=0` lines). Until that count names a callee with a real share, a third row has no measured target [inferred, I-507-1]. No code change from this check.
