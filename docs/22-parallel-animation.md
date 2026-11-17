@@ -136,6 +136,46 @@ If Evaluate is under ~1% of sim-thread time, drop the idea. If it is above ~2%, 
 
 **Timers built 2026-11-15 (lane L9, offline, not run): `[AnimPhase] Enabled=1`** (default 0, counters v201 `an*`) times four calls inside `0x940430` by rel32 rewrite: Advance `0x940569 -> 0x583D00` (`ret 0xC`), routing notify `0x94059E -> 0x947590` (`ret 8`), Evaluate `0x940742 -> 0x5833C0` (`ret 8`), publish `0x94118B -> 0x959670` (`ret 4`) [verified call sites and rets, Steam 1.67]. n / us / max us per phase; `anEvalN / anAdvN` = share reaching step 6. Not covered: actors per pass, clip events `0x568710`. Queue (not run): `tools/harness/queues/lane-L9-1115.json (job bp-l9-diag)`.
 
+### 6.1 First G10 numbers and the class split (2026-11-18, `[AnimPhase] Split`, NOT RUN)
+
+**The timers did run once** (`bp-l9-diag` 2026-11-15 16:17 PHT, rerun, PASS, noise medium; `probe-out/queue/lane-L9-1115-*-native.json`,
+cumulative from game start incl. the world load, ~12 min) [measured]: Advance 9.46 M calls 12.2 s (max 61 ms), notify 0.51 M 0.06 s,
+**Evaluate 0.31 M calls 0.25 s** (3.3% of Advance calls reach step 6, max 0.28 ms), publish 0.20 M 1.7 s. So Evaluate is ~0.4 ms/s,
+under §6's 1% drop line: the parallel-Evaluate idea (§7, docs/23 Next big wins #8) has no target [measured, one noisy run]. The four
+phases sum to ~21 ms/s of BP's 65 ms/s animPose bucket; the rest is pose-pass work outside these four calls (time step 0x942C00,
+the sub-step walks, 0x940430's own body) [inferred, the split below measures it].
+
+**Split built (branch `feature/animsplit-1118`, ts3native 0.36.275-animsplit1, `[AnimPhase] Split=0` default, needs Enabled=1,
+counters v208 `anx*` at 0x6590; measurement only)** for Rodney's 11-18 question "what animates off camera, can it be simplified and
+snapped back when visible" (measure before building):
+- every rig pose call `0x940430` timed by **pose kind** (`anxPoseN/Us[kind][class]`: 0 whole tick `0x571C3C`, 1 root-motion sub-steps
+  `0x571D20` / `0x571DDC`, 2 sub-step loop `0x942C50` at `0x942CC6` / `0x942CF1`) and **actor class** (0 household Sim or unknown scope,
+  1-3 NPC on screen / off screen within the camera reach / unseen, 4-6 object the same, 7 not classified). All five sites are
+  `mov ecx, actor; push dt; call 0x940430` [verified disassembly, Steam 1.67]. `0x571C3C` rides behind `[UnseenAnim]` when that is on
+  (shipped default: Mode 1, so unseen NPC time is after its decimation); `0x571D20` / `0x571DDC` are left to `[UnseenRootMotion]` when
+  it is enabled (bit 16 of `anxReady`).
+- the four §6 phase timers per class of the enclosing pose call (`anxPhN/Us[phase][class]`): Evaluate share and Advance / publish cost
+  of off-screen actors.
+- clip event dispatches `0x568710` (3 call sites, thiscall one argument `ret 4` [verified]) inside / outside a pose call
+  (`anxClipN/Us`).
+- locomotion `Locomotion_UpdateAgent 0x957210` of Sims by household / seen NPC / unseen NPC (`anxLocoN/Us`, with `[UnseenProbe]`
+  Enabled=1, which already splits visible / unseen x Sim / other in `unAgent*`).
+- actors per pass = `anxPoseN / aaPasses` (`[UnseenAnim]` counts the passes).
+- Household = the fresh held table ts3fixes pushes (`PushHeld`: all active-household actors plus riders / mount partners); no fresh
+  table counts as household (ledger I-512-1).
+- **Part 2 (counters v209, struct 6660 int32)**, after the static RE note (§8: the drawn pose runs on the main thread and EA already
+  skips it off camera; ~40 ms/s of the `0x571B90` pass had no timer): time step `0x942C00` at `0x571BF3` by class (`anxTsN/Us`), the
+  pass-end drains `0x577060` (`0x571E0F`) and `0x571A50` (`0x571E1A`) (`anxDrainN/Us`), the SACS event push `0x742710` at `0x801E51`
+  inside / outside a pose call (`anxEvN/Us`), and the whole `Locomotion_Update 0x83CED0` pass at `0xD81C5C` (`anxLocoPassN/Us`, behind
+  locowin.cpp's thunk through `g_g0wOrig` when `[RouteAsync] H2=1`, the shipped value). All `ret` / argument shapes [verified
+  disassembly, Steam 1.67]. Remainders: `aaPassUs` - (pose + time step + drains) = the pass's own walk and root-motion tests;
+  `anxLocoPassUs` - `unAgentUs` = locomotion outside the agent updates (route follow `0x83AC20` / `0x83B230`, allocs, the tail
+  [inferred from the callee list]). `0x571BF3` is left to `[UnseenRootMotion]` when that is enabled. Drawn pose: not timed (main thread).
+
+Queue (correctness + profile, not timing, not run): `tools/harness/queues/anim-split-profile-1118.json`, BP + IP + SV 10 min, ~42 min. Pass needs the `anxReady` line with every site group on.
+Decision it feeds: off-screen NPC / object pose time large enough (>= ~3 ms/s per world) = design a coarse off-camera pose with
+snap-back (the `[UnseenAnim]` debt model, extended to root-motion sub-steps and objects); small = park the animation lane.
+
 ## 7. H3: callee sweep to depth 3 and controller vtables (2026-10-15)
 
 **Method.** Ghidra headless on the copy project `game-copy/ghidra-h1`, read-only: the call tree of `0x940430` to depth 3 (99 functions); every caller of the controller constructor `0x565A80` and the vtables they install (54 primary and secondary vtables in `0xFC1AA0-0xFC2548`, plus TrackManager `0xFCBA70`); slots `+0x8` (Advance) and `+0xC` (Evaluate) of each, to depth 1 (~100 more functions). Each function was tagged by pattern (Mono/IC names, event dispatchers `0x568710`/`0x5689A0`/`0x583AB0`/`0x805870`, allocators, `LOCK()` increments, plain `x[1]++`, global writes, routing range `0x82xxxx-0x83xxxx`, render publish) and the hits were read. Decompiled output stayed under `game-copy/`.
