@@ -330,6 +330,7 @@ namespace Ts3Fixes
             ApplyEpBatch5b();   // docs/587 EP5 §11.2
             ApplyEpBatch6();   // docs/587 EP6 §12.1
             ApplyStoreBatch1();   // docs/587 store §13
+            ApplyPushWaitSkip();   // docs/606 §2 (PushWaitSkip.cs)
             ApplyAwardKeep();  // docs/546 §11, off by default
             ApplyEventRouteRetry();  // docs/546 §11, docs/548, off by default (ceremonyspot, eventcrowdring, eventrouteretry)
             ApplySimFestKeep();  // docs/546 §11, off by default
@@ -888,6 +889,7 @@ namespace Ts3Fixes
         // [2272-2277] buyclearrecycle / buygridsweep (BuyCellRecycle.cs): cells at ShowCatalogGrid(false) (also off) / cached / errors / icons in other grids at Dispose (also off) / disposed / errors.
         // [2269-2271] buycellrecycle (BuyCellRecycle.cs): Buy catalog cells dropped by AddGridItem (also off) / returned to a cache / errors.
         // [2793-2796] detailprioexact (DetailPrioExact.cs, docs/605 §3): exact answers / EA's body (null list or description, error) / check mismatches / errors.
+        // [3385-3387] pushwaitskip (PushWaitSkip.cs, docs/606 §2): done Sims EA's double-step wait pass would have skipped / waiting calls on EA's body (switch off) / errors.
         // [2260-2268] dreamrootorphan / blogorphan / dnpupdateguard (WishListenerFixes.cs): root listeners left by a thrown-away test (also off) / removed / errors / blog one-off listeners left (also off) / removed / errors / Update exceptions seen / swallowed / errors.
         // [2254-2259] dnpdisposelistener / seasondup (ListenerFixes.cs): wish managers created (also off) / object listeners moved / errors / duplicate season adds (also off) / skipped / errors.
         // [2251-2253] mooddrift (MoodDrift.cs): Sims whose mood target had drifted off their buffs (also counted off) / mood points corrected / errors.
@@ -1568,6 +1570,7 @@ namespace Ts3Fixes
                 case "pokerdeadplayer": return Instantiator.kPokerDeadPlayer;
                 case "roulettehackreset": return Instantiator.kRouletteHackReset;
                 case "coopeggquality": return Instantiator.kCoopEggQuality;
+                case "pushwaitskip": return Instantiator.kPushWaitSkip;  // docs/606 §2 (PushWaitSkip.cs), EA bug fix, off
                 case "birthroute": return Instantiator.kBirthRoute;
                 case "putdownplace": return Instantiator.kPutDownPlace;
                 case "awardkeep": return Instantiator.kAwardKeep;

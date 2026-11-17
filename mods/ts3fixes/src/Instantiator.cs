@@ -432,6 +432,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kPokerDeadPlayer = false;    // pokerdeadplayer (docs/587 store §13.11): a seated Sim who no longer exists throws in the poker dealer and kills the table
         [Tunable] public static bool kRouletteHackReset = false;    // roulettehackreset (docs/587 store §13.12): a reset leaves the roulette table hacked forever
         [Tunable] public static bool kCoopEggQuality = false;    // coopeggquality (docs/587 store §13.13): chicken coop eggs come out one quality tier low and never Perfect
+        [Tunable] public static bool kPushWaitSkip = false; // pushwaitskip (docs/606 §2): RoutingComponent.PushSimsStatic's wait pass checks every pushed Sim once (EA steps twice and keeps the pusher idle an extra 10 sim-minutes)
         [Tunable] public static bool kEatOutsideCount = true;    // eatoutsidecount (docs/569 §2): Bistro eat-outside follower counted twice (done, then cancelled)
         [Tunable] public static bool kQueueProximity = false;    // queueproximity (docs/597 §2): SimQueue OrderByProximity places a new Sim by squared distance on both sides (elevator lines)
         [Tunable] public static bool kSubRouteFail = false;    // subroutefail (docs/597 §3): no route-fail balloon/animation when SimQueue.TryReplacementInteraction pushed a substitute object

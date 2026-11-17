@@ -98,6 +98,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenCarThrottle value="False" />
     <kHitchCauseHooks value="False" />
     <kDetailPriorityExact value="False" />
+    <kPushWaitSkip value="False" />
     <kWakeHooks value="False" />
     <kWakePark value="False" />
     <kWakePoll value="False" />

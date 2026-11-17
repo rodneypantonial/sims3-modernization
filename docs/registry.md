@@ -600,6 +600,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 3376-3378 | `StoreBatch1Logic.cs` (`fixes-3376`, contributor range, docs/587 store §13.11), `pokerdeadplayer` | built 2026-11-16, default off, proven in game (1 run off BROKEN / on FIXED): gone players unseated |
 | 3379-3381 | `StoreBatch1Logic.cs` (`fixes-3379`, contributor range, docs/587 store §13.12), `roulettehackreset` | built 2026-11-16, default off, proven in game (1 run off BROKEN / on FIXED): hacks cleared on reset |
 | 3382-3384 | `StoreBatch1Logic.cs` (`fixes-3382`, contributor range, docs/587 store §13.13), `coopeggquality` | built 2026-11-16, default off, proven in game (1 run off BROKEN / on FIXED): egg quality index shifted to the Quality enum |
+| 3385-3387 | `PushWaitSkip.cs` (`fixes-3385`, contributor range, docs/606 §2), `pushwaitskip` | built 2026-11-16, default off, proven in game 2026-11-16 (one load off BROKEN / on FIXED, r63 force check): done Sims EA's double-step wait pass would have skipped / waiting calls on EA's body (switch off) / errors |
 | **1141+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
