@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.269-mb1117"  // merge/master-1117b set: master-1116c + [GC] IdleGate (off), Z1/M1 memos, hoursmemo, hhsearch probe, burnttilefloor, envlist/bcpos probes, camera sweep
+#define TS3NATIVE_VERSION "0.36.269-gchold1"  // master-1117b + [GC] IdleGate cycle hold (0xE49FB6, docs/281 §8.6); was: merge/master-1117b set: master-1116c + [GC] IdleGate (off), Z1/M1 memos, hoursmemo, hhsearch probe, burnttilefloor, envlist/bcpos probes, camera sweep
 #endif
 
 typedef unsigned char u8;

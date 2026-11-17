@@ -154,3 +154,16 @@ between cycles: ~1.0 s per 13.7-17.2 s = **58-73 ms/s instead of ~120, about 45-
 cost stays set by the live set (more garbage per cycle adds sweep work, not mark work). Heap headroom: `T` plus the
 50-80 MB allocated during one cycle is ~105-135 MB of ~260 MB free on BP. A bigger `IdleGateMB` / `IdleGateHeapPct`
 gains more and leaves less headroom; tune only after the first A/B.
+
+### 8.6 Fix 11-17: hold the next cycle at sweep end (`bugfix/gc-idle-gate-hold-1117`)
+
+Smoke `gc-idle-gate-correct-1117-master-1117b` bp-gcgate-smoke FAILED: `gcgCalls 18368, gcgSkipped 0, gcgRan 18368,
+gcgCycles 208`. Cause [verified, `game-copy/Bin/TS3W.exe` Steam 1.67 disassembly]: `0xE4A050` calls `0xE49FB0`, which
+calls `0xE49F10` at `0xE49FB6`; `0xE49F10` clears pending (`0xE49F91`) and returns 1 when the lazy sweep is done, and
+`0xE49FB0` then starts the next mark (`0xE49980`) in the same call. Between per-tick calls mark or pending is therefore
+always set, so the §8.2 check never skips. Fix: `GcgHold` wraps the call at `0xE49FB6` (direct callers of `0xE49F10`:
+`0xE49FB6`, `0xE4A33B`; `0xE49FB0` has 7) and returns 0 ("cycle not done") when 0xE49F10 returned 1, the gate is on, the
+call runs inside a per-tick call that `GcgStep` passed on (same thread) and the stop function is not `GC_never_stop_func
+0x5BFB90` (forced / full collections untouched), and `GcgDecide` says skip. The collector is then idle and `GcgStep`
+skips the next ticks until `T` is allocated. Held cycles count in `gcgSkipped` and `gcgSpare_0`. Build
+`ts3native.asi.gchold1-1117` (0.36.269-gchold1); rerun `tools/harness/queues/gc-idle-gate-correct-1117-rerun1-1117.json`.
