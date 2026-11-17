@@ -25,6 +25,7 @@
 | 2691-2692 | `InUseLogic.cs` (`fixes-2691`, contributor range, docs/576 §3), `putdowninuse` | built 2026-11-16, default off, proven in game 2026-11-15/16 (Bridgeport soaks phase-20261115-1321 and phase-20261116-0234, off BROKEN / on FIXED): put-downs repaired / errors |
 | 2693-2695 | `AutonomyInUseBlock.cs` (`fixes-2693`, contributor range, docs/577 §1), `autonomyinuseblock` | built 2026-11-16, default off, proven in game 2026-11-15/16 (Bridgeport soaks phase-20261115-1321 and phase-20261116-0234, off BROKEN / on FIXED): taken objects blocked / seen with switch off / errors |
 | 2696-2698 | `NpcBusyPartner.cs` (`fixes-2696`, contributor range, docs/577 §4), `npcbusypartner` | built 2026-11-16, default off, proven in game 2026-11-15/16 (Bridgeport soaks phase-20261115-1321 and phase-20261116-0234, off BROKEN / on FIXED): NPC waits ended / seen with switch off / errors |
+| 2736-2738 | `RouteBackoff.cs` (`fixes-2736`, contributor range, docs/518), `routableasync` | built 2026-11-15, default off, one short in-game run 2026-11-16 (stable, no speed change; counters not dumped): PlanFromPoint STARTs let through for unseen NPCs' IsPointInLotSafelyRoutable (2736) / every other PlanFromPoint refused here, stays sync (2737) / let through but not started by ts3native (2738) |
 
 Shared numbers that two PRs must never both take. Test tools, logs and results files refer to them, so a number is never reused or renumbered, even after its fix is removed.
 
