@@ -165,6 +165,9 @@ namespace Ts3Fixes
             public readonly List<Sim> LSims = new List<Sim>();
             public readonly List<InteractionObjectPair> LSit = new List<InteractionObjectPair>();
             public readonly LocalC0 LC0 = new LocalC0();
+            // piece 5: the game's own C2 calls of this search's B9 (pair, score) in call order, for the Mode R game report
+            public readonly List<InteractionObjectPair> LGame = new List<InteractionObjectPair>();
+            public readonly List<float> LGameS = new List<float>();
         }
 
         public sealed class Result
@@ -1174,7 +1177,7 @@ namespace Ts3Fixes
                 if (sWork.Id == sReq.Id) for (int w = 0; w < AutShadowCore.kT2HN; w++) c[kCT2H + w] += sWork.T2H[w];  // fixes-898
                 if (sWork.Id == sReq.Id) for (int w = 0; w < AutShadowCore.kT2P2N; w++) c[kCT2P2 + w] += sWork.T2P2[w];  // fixes-938
                 if (sWork.Id == sReq.Id) c[kCT2CallPet] += sWork.T2CallPet;  // fixes-944
-                if (sReq.Local) { LocalFinish(c, lr); continue; }  // docs/276 rank 5 piece 3 (AutShadowLocal.cs): counters only, no compare yet
+                if (sReq.Local) { LocalFinish(c, lr); continue; }  // docs/276 rank 5 pieces 3 + 5 (AutShadowLocal.cs): counters, Mode R compare, game report
                 // KeepPartial (docs/122 §14.21): an overrun (LastRun 1) whose worker result says Done kept the objects it
                 // finished before the stop; those are compared, the rest are A4 `stop`. An epoch drop (2) stays dropped.
                 bool partial = lr == 1 && sKeepPartial && sWork.Done && sWork.Partial && sWork.Id == sReq.Id;
@@ -1693,6 +1696,12 @@ namespace Ts3Fixes
                     LiveScored(L, iop, ls);
                     if (sL0Cov && sL0Aut != null && (object)this == (object)sL0Aut) PatchCounters()[AutLocalProbeCore.kCovLive]++;
                     return ls;
+                }
+                if (sLocRec && sLocB7 != null && (object)this == (object)sLocB7 && !sL0Cov && !OnWorker())  // autt2local piece 5: the game's own local C2, same score (AutShadowLocal.cs)
+                {
+                    float gs = ScoreOrig(iop);
+                    LocalGameScored(iop, gs);
+                    return gs;
                 }
                 if (sL0Cov && sL0Aut != null && (object)this == (object)sL0Aut)  // autt2lcov (AutLocalProbe.cs): time + file, same score
                 {
