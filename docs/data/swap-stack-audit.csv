@@ -474,6 +474,8 @@ DoorGenVipHook.RemHook,ResortManager.VIPRoomData,RemoveGuest,DoorGen.cs,RemOrig,
 DoorGenDescHook.GenderHook,SimDescription,set_Gender,DoorGen.cs,GenderOrig,no,no path to a yield in 1 overload(s),DoorGen,keep
 DoorGenDescHook.AgeHook,SimDescription,set_Age,DoorGen.cs,AgeOrig,no,no path to a yield in 1 overload(s),DoorGen,keep
 DoorGenDescHook.PregHook,SimDescription,set_IsVisuallyPregnant,DoorGen.cs,PregOrig,no,no path to a yield in 1 overload(s),DoorGen,keep
+PwCleanupHook.CleanupHook,Sim.WakeUpSim,Cleanup,PetWakeBed.cs,CleanupOrig,yes,Sim+WakeUpSim::Cleanup > InteractionInstance::Cleanup > .. 2 .. > StateMachineClient::RequestState,petwakebed (docs/543 §4),"keep, stub remap (SavedStacks.cs)"
+SbSyncHook.SyncHook,Sim,IsAtSynchronizationLevelWith,PetWakeBed.cs,SyncOrig,yes,"original: no path to a yield; the hook body runs the slave wait (Simulator::Sleep) on BedSleep.Run's thread",slavewakereason (docs/543 §5),"keep, stub remap (SavedStacks.cs)"
 HtStationHook.StartHook,HoverTrainStation,OnStartupRabbitHole,HoverTrain598.cs,StartOrig,yes,HoverTrainStation::OnStartupRabbitHole > GameObject::AddComponent`1 > .. 6 .. > StateMachineClient::RequestState,hovertraintest (docs/598 §5; a station start forgets the station memo),"keep, stub remap (SavedStacks.cs)"
 HtTestHook.TestHook,Sims3.Gameplay.Actors.Sim+NPCUseHoverTrain+Definition,Test,HoverTrain598.cs,TestOrig,no,no path to a yield in 1 overload(s),hovertraintest (docs/598 §5; >= 2 stations from the memo),keep
 HtRunHook.RunHook,Sims3.Gameplay.Actors.Sim+NPCUseHoverTrain,Run,HoverTrain598.cs,RunOrig,yes,Sim+NPCUseHoverTrain::Run > HoverTrainStation::GetTravelToDefinition > .. 6 .. > StateMachineClient::RequestState,hovertraintest (docs/598 §5; Run null guards),"keep, stub remap (SavedStacks.cs)"

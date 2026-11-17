@@ -313,6 +313,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kWeatherStoneListener = false;    // weatherstonelistener (docs/594 §2): WeatherStone.Dispose removes the summon's weather listener
         [Tunable] public static bool kHoverTrainTest = false;    // hovertraintest (docs/598 §5): Sim.NPCUseHoverTrain.Definition.Test answers ">= 2 stations" from a memo of EA's last station query, forgotten on every station add path (same result)
         [Tunable] public static bool kNewCarTest = false;    // newcartest (docs/598 §6): SocialTest.TestHasNewCar / TestHasExpensiveNewCar answered from a memo of the cars that were new at EA's last car query, forgotten on every car start (same result)
+        [Tunable] public static bool kSpoonSlaveChecks = false;    // spoonslavechecks (docs/543 §1): the spooning slave partner gets EA's light-sleeper / TiredFromMoving / NoMonsters checks like every other sleeper
+        [Tunable] public static bool kPetWakeBed = false;    // petwakebed (docs/543 §4): pet WakeUpSim Cleanup clears the bed part that still holds the pet (reset mid-wake)
+        [Tunable] public static bool kSlaveWakeReason = false;    // slavewakereason (docs/543 §5): the spooning slave keeps the exit reason that woke it across its wait for the master
         [Tunable] public static bool kEatOutsideCount = true;    // eatoutsidecount (docs/569 §2): Bistro eat-outside follower counted twice (done, then cancelled)
         [Tunable] public static bool kQueueProximity = false;    // queueproximity (docs/597 §2): SimQueue OrderByProximity places a new Sim by squared distance on both sides (elevator lines)
         [Tunable] public static bool kSubRouteFail = false;    // subroutefail (docs/597 §3): no route-fail balloon/animation when SimQueue.TryReplacementInteraction pushed a substitute object
