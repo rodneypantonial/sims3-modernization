@@ -106,6 +106,15 @@ static int g_jitRowN = kJitRowN;
 static bool g_jitYRows;
 static const JitRow* g_jitYRowP = kJitYRows;
 static int g_jitYRowCnt = kJitYRowN;
+// ts3fixes' body swaps (Fixes.SwapMethod keeps each method's own name) move EA's body of a Y key into the hook's stub, on the key's
+// class: with motivemultonce (docs/589 B11 §2, default on) EA's UpdateMotiveWithDecay runs as Motive.DecayOrig and the key name never
+// transforms (hotres2 BP 1117: no Motive line, jitHotKB 1800 to the end). The IL hash still has to be EA's.
+static const char* const kJitYAlias[][2] = {{"Motive.UpdateMotiveWithDecay", "Motive.DecayOrig"}};
+static bool JitYEnds(const char* full, const char* key) {  // full is the Y key, or its swap stub's name on the same class
+    if (JitEndsWith(full, key)) return true;
+    for (const auto& a : kJitYAlias) if (!strcmp(a[0], key) && JitEndsWith(full, a[1])) return true;
+    return false;
+}
 // docs/537 §32 [MonoJit] HotReserve (default 1; acts only with YRows=1): the Y rows' room in the code region, the method table and the
 // positions stays free for them until each Y key compiled or was refused for good, so the ~4k general (closed-generic) bodies a
 // Mode=2 session compiles first cannot fill the region before the hot row's first transform (m2-motive-correct rerun: "code region
@@ -117,7 +126,7 @@ static int g_jitHotPend;             // Y keys not settled yet
 static bool g_jitHotNow;             // JitOne -> JitCompile: the method being compiled is a Y row (it may use the reserve)
 static const char* g_jitHotSettled[8];
 static const char* JitHotKey(const char* full) {  // the Y row key this method name ends in, else NULL
-    for (int i = 0; i < g_jitYRowCnt; i++) if (JitEndsWith(full, g_jitYRowP[i].key)) return g_jitYRowP[i].key;
+    for (int i = 0; i < g_jitYRowCnt; i++) if (JitYEnds(full, g_jitYRowP[i].key)) return g_jitYRowP[i].key;
     return NULL;
 }
 static char g_jitUserBuf[512];       // [MonoJit] List=: narrows the built-in list (a name not in it stays refused: no known hash)
@@ -173,7 +182,7 @@ static const char* JitMethodName(const u8* rm, char* buf, int n) {  // "ns.Class
 static bool JitListed(const char* full) {
     bool hit = false;
     for (int i = 0; i < g_jitRowN && !hit; i++) hit = JitEndsWith(full, g_jitRows[i].key);
-    for (int i = 0; g_jitYRows && i < g_jitYRowCnt && !hit; i++) hit = JitEndsWith(full, g_jitYRowP[i].key);
+    for (int i = 0; g_jitYRows && i < g_jitYRowCnt && !hit; i++) hit = JitYEnds(full, g_jitYRowP[i].key);
     if (!hit || !g_jitUserN) return hit;
     for (int i = 0; i < g_jitUserN; i++) if (JitEndsWith(full, g_jitUser[i])) return true;
     return false;
@@ -652,7 +661,7 @@ static int JcnReportTo(const char* why, JcnOut out) {
     // entries, ret exits, other exits, exit sites taken, call-exit sites (call, con.call, callvirt, con.callvirt, newobj) taken
     for (int m = 0; g_jitYRows && m < g_jitMethN; m++) {
         bool y = false;
-        for (int i = 0; i < g_jitYRowCnt && !y; i++) y = JitEndsWith(g_jitMeth[m].name, g_jitYRowP[i].key);
+        for (int i = 0; i < g_jitYRowCnt && !y; i++) y = JitYEnds(g_jitMeth[m].name, g_jitYRowP[i].key);
         if (!y) continue;
         LONG rets = 0, exits = 0;
         int taken = 0, callTaken = 0;
@@ -2879,7 +2888,7 @@ static bool JitHashKnown(const char* full, const char* mn, DWORD size, const BYT
     for (int i = 0; i < g_jitRowN; i++)
         if (g_jitRows[i].size == size && !memcmp(g_jitRows[i].sha, sha, 32) && JitEndsWith(full, g_jitRows[i].key)) return true;
     for (int i = 0; g_jitYRows && i < g_jitYRowCnt; i++)
-        if (g_jitYRowP[i].size == size && !memcmp(g_jitYRowP[i].sha, sha, 32) && JitEndsWith(full, g_jitYRowP[i].key)) return true;
+        if (g_jitYRowP[i].size == size && !memcmp(g_jitYRowP[i].sha, sha, 32) && JitYEnds(full, g_jitYRowP[i].key)) return true;
     for (int i = 0; i < kIlpSpecN; i++) {  // a core that carries an [IlPatch] fix in the converter's form (docs/527 §1)
         if (strcmp(mn, kIlpSpecs[i].name)) continue;
         for (DWORD b = 0; b < kIlpSpecs[i].nBuilds; b++) if (!memcmp(kIlpSpecs[i].builds[b].patched, sha, 32)) return true;

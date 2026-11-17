@@ -1958,6 +1958,10 @@ static void TestMonoJit() {
         g_jitYRows = true;
         assert(JitListed(full) && JitHashKnown(full, "UpdateMotiveWithDecay", 8, sha) && !JitHashKnown(full, "UpdateMotiveWithDecay", 9, sha));
         assert(!JitListed("Sims3.Gameplay.Autonomy.Motive.Update") && !JitListed("XMotive.UpdateMotiveWithDecay"));
+        // ts3fixes motivemultonce's swap: EA's body runs as Motive.DecayOrig; same key, same hash check, other classes' stubs not
+        const char* stub = "Sims3.Gameplay.Autonomy.Motive.DecayOrig";
+        assert(JitListed(stub) && JitHashKnown(stub, "DecayOrig", 8, sha) && !JitHashKnown(stub, "DecayOrig", 9, sha));
+        assert(JitHotKey(stub) == yrow.key && JitHotKey(full) == yrow.key && !JitListed("Ns.BMmHook.DecayOrig") && !JitHotKey("X.Other.DecayOrig"));
         g_jitYRows = false, g_jitYRowP = yp0, g_jitYRowCnt = yn0;
     }
     // an [IlPatch] spec's patched form counts as known, under that method's name only
