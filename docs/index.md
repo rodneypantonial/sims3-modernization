@@ -253,3 +253,32 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/523-celebrity-waiting-gone.md` (issue #166): `deadrefsweep` phase 13, `Celebrity.mWaitingToReact` keeps gone Sims.
 - `docs/547-openbarrio-name-map.md` (2026-11-15): native hot spots named with the OpenBarrio map (names local only, never committed).
 - `docs/850-cut-on-wait.md` (2026-11-14, contributor switch, off): `[RouteAsync] CutOnWait` ends a townie route job when the sim thread waits for it (`CowJobBegin`, plandeadline.cpp).
+- `docs/09-save-bloat-research.md` (verified/community/inferred markers): what makes long-running saves grow and fill with errors, what existing mods clean, where our own cleanup script would add value.
+- `docs/117-routing-rare-scenarios.md` (2026-10-19, repros built, none run): rare routing situations as repros for probe coverage, queue `rare-scenarios.json`.
+- `docs/149-h2-job-start-gating.md` (2026-10-22, offline build, ts3native 0.36.21, counters v85): `[RouteAsync] H2`, no route job starts during the locomotion pass.
+- `docs/150-route-job-hold-breakdown.md` (2026-10-22, static + data, ledger §222): route job `+0x918` hold by job kind and phase (`[RouteJobPhases]`), ~115 ms/s `asyncUs` on BP.
+- `docs/151-route-job-sources.md` (2026-10-22, static + data): where route jobs and sync plans come from, per second in play.
+- `docs/154-p5-loop-model.md` (2026-10-22, static): route job loop state machines, bounded model check for deadlocks and lost lends, `tools/model/p5-lock-model.ts`.
+- `docs/156-p5-clone-writer-audit.md` (2026-10-22, static): `[RouteSnap] Mode=2` clone search inputs vs every native writer; is the clone's answer the game's answer.
+- `docs/162-visible-freezes.md` (2026-10-22, measurement built, not run): Sims frozen while camera moves, camera stutter; metrics, files.
+- `docs/164-sync-plan-phases.md` (2026-10-22, offline build, not run): where a multi-second sync plan spends its time and which cap (`SyncCapMs`) would cut it.
+- `docs/165-main-thread-waits.md` (2026-10-22, static + one capture): which lock the render thread waits on in `ts3native.asi` frames; how much of the frame is ours.
+- `docs/168-hitch-confidence-scenarios.md` (2026-10-22, tools dry-run): hitch-ab.ts Confidence table, natural vs forced play, per-action scenario cost, profiler cost.
+- `docs/170-faster-tests.md` (2026-10-22, ledger §272): `run.profile.repros`, several repros per load in one queue job.
+- `docs/173-crash-567121.md` (2026-10-22, triage, ledger §283): crash at `0x00567121`, SequenceController drains its node list, job `bp-profcost-on-2`.
+- `docs/176-foreign-replan.md` (2026-10-23, ts3native 0.36.29, counters v101, not run, ledger §286): `[RouteAsync] ForeignKinds`, Isla Paradiso ReplanFromPosition freezes.
+- `docs/177-route-job-goal-generation.md` (2026-10-23, static): route job goal candidate generation, duplicate ring, footprint refcount race; P-G, D1.
+- `docs/178-next-routing-targets.md` (2026-10-23, static + runs): routing targets after v0.1.5 ranked by player-visible hitch value.
+- `docs/179-gameplay-rules.md` (2026-10-23, static): what a player can do and what our tests may do (Sim creation, objects), command table and enforcement.
+- `docs/195-gate12-ff-idle-check.md` (2026-10-25, static, ledger §352): route gate site 12 wait `0x62FB74` (`LotTable_GetIfPresent 0x62FB60` -> `LotTable_Contains 0x628A90`), what would remove it.
+- `docs/196-natural-hitch-leads-after-p6.md` (2026-10-25, read-only): what leads natural-play hitches after P6 stopped; counts >= 300 ms and >= 1000 ms.
+- `docs/199-type-growth-and-sqrt-heap.md` (2026-10-26, ts3native 0.36.81, counters v137, both off): Boehm heap experiments, Cork type growth and MemBalancer sqrt heap limit; queue `mem-exp.json`.
+- `docs/203-affinity-and-spin-loops.md` (2026-10-29, static): thread affinity and spin loops (Mjolnir_IV check) vs S3SS.
+- `docs/217-golive-late-bucket.md` (2026-10-31, static + data): go-live "late" bucket composition and moving it to the worker; `mono-cost-report.ts --tag golive-g7`.
+- `docs/71-main-thread-profile.md` (PLAN gap 2): render/UI thread (`MainLoop 0xECA960`) wall time in BP and IP, `tools/harness/main-profile.ts`.
+- `docs/MEMORY-RESEARCH.md`: start-here page for contributors on Error 12 and memory: what we know, measured, tools, open items.
+- `docs/RELEASE.md`: release checklist, current version, build hashes.
+- `docs/REQUIREMENTS.md`: contributor hardware and software requirements for reproducing measurements.
+- `docs/TESTING-AND-BUG-HUNTING.md`: harness overview and the crash/hang/hitch hunting method.
+- `docs/TESTING.md`: how a change is measured from clean start to result table; tools and commands.
+- `docs/mts-site-map.md` (2026-10-29): modthesims.info structure for the MTS helper tooling (upload wizard, read-only scan).
