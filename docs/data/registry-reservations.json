@@ -5919,6 +5919,16 @@
       "what": "unseenoutfitdefer",
       "at": "2026-11-16T16:37:16.770Z",
       "worktree": "<scratchpad>"
+    },
+    {
+      "id": "ledger-506",
+      "kind": "ledger",
+      "from": 506,
+      "to": 506,
+      "by": "mono-laneb-1117",
+      "what": "B11 cut-riding drop + R1 wrong hits (lane B 1117)",
+      "at": "2026-11-17T11:46:00.879Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
