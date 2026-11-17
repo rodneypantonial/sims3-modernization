@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.270-ddc1"  // feature/dxdiag-skip-1117: [Startup] DxDiagCache (docs/284, off) on merge/master-1117b set: master-1116c + [GC] IdleGate (off), Z1/M1 memos, hoursmemo, hhsearch probe, burnttilefloor, envlist/bcpos probes, camera sweep
+#define TS3NATIVE_VERSION "0.36.271-mc1117"  // merge/harness-1117 (master-1117c set): master a7ceaa3e (Dalexlol batch #452-#518) + [Startup] DxDiagCache (docs/284, off) + rewind COM ping-loop settle + memory worker re-arm (docs/270 §34-37)
 #endif
 
 typedef unsigned char u8;
