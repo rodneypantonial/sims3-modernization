@@ -155,6 +155,7 @@ Same columns. `emu` in "how to test" = better settled by the offline emulator ha
 | I-53-6 | 53 §7 | The shader block is ~1.6-1.7% of main samples in world | main sampler share in 0x799780-0x7A1000 | verify-sweep | > 1% | `mainshare:799780-7A1000>1` | confirmed (verify-2026-10-16-bp-verify+verify-2026-10-16-ip-verify: 341 of 4520 main samples (7.54%)) |
 | I-53-7 | 53 §2, §10 | `ShaderWatcher_Poll 0x7A0D40` (dev hot reload) runs in release play | not built: low value (MS5, one `stat` per 3 s); a count-only probe would settle it | - | - | - |  |
 | I-53-8 | 53 §6 | D3DShaderReplacer compiles replacements at create time | static only (not installed) | - | - | - |  |
+| I-53-9 | 53 §2 | TS3W 1.67 sets shader constants in only two places: `Shader_SetFloatConstants 0x79DFE0` (VS+PS) and instancing `0x696980` (VS, c0 and c40); `0x527E60` and `0x77C030` are not setters | static: capstone scan of every virtual call through device vtable `+0x178`/`+0x1B4` (2026-11-17), matches Apex note 15 §6 | - | - | - |  |
 | I-54-1 | 54 §1, §3.1 | A localized-string lookup probes the tables in list order and a miss costs one probe per table | emu: `LocStrSvc_GetString_A 0x59C5B0` / `STBL_Find 0x59AF50` on fake tables (live probes on `0x59C5B0` are off: S3PP's LocalizedStringCache owns it, docs/68 §4 #3) | - | - | - |  |
 | I-54-2 | 54 §3.1 | `STBL_Find` buckets on the low dword mod 7,919 | emu: `0x59AF50` on chosen keys | - | - | - |  |
 | I-54-3 | 54 §1, §6 | `GetLocalizedStringByString` costs 0.32% managed, half from Sim name getters | sampler (managed) | - | - | - |  |
