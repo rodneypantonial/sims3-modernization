@@ -5949,6 +5949,16 @@
       "what": "0xE525C0 bound-body call convention re-check (docs/537 §21.2 item, lane A 1117)",
       "at": "2026-11-17T12:09:29.767Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-508",
+      "kind": "ledger",
+      "from": 508,
+      "to": 508,
+      "by": "ts3-wt-corecount-1117",
+      "what": "EA core-count probe and harness pin race",
+      "at": "2026-11-17T12:31:38.179Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\ts3-wt-corecount-1117"
     }
   ]
 }
