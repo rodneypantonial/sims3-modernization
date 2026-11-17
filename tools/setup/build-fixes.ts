@@ -98,9 +98,6 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenCarThrottle value="False" />
     <kHitchCauseHooks value="False" />
     <kDetailPriorityExact value="False" />
-    <kPushWaitSkip value="False" />
-    <kTreasureSpawnInvDup value="False" />
-    <kSarcMummyNpc value="False" />
     <kMegaphoneRun value="False" />
     <kDragonCurseRun value="False" />
     <kVirtualHomeWalk value="False" />
@@ -281,7 +278,6 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStatueLine value="True" />
     <kCleanFlag value="True" />
     <kBirdTvNull value="True" />
-    <kGoHomeSpot2 value="False" />
     <kGoHomeWalk value="True" />
     <kPhotoBoothFunds value="True" />
     <kShellLighting value="True" />

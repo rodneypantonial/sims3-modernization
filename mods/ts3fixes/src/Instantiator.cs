@@ -516,9 +516,6 @@ namespace Ts3Fixes
         [Tunable] public static bool kPokerDeadPlayer = false;    // pokerdeadplayer (docs/587 store §13.11): a seated Sim who no longer exists throws in the poker dealer and kills the table
         [Tunable] public static bool kRouletteHackReset = false;    // roulettehackreset (docs/587 store §13.12): a reset leaves the roulette table hacked forever
         [Tunable] public static bool kCoopEggQuality = false;    // coopeggquality (docs/587 store §13.13): chicken coop eggs come out one quality tier low and never Perfect
-        [Tunable] public static bool kPushWaitSkip = false; // pushwaitskip (docs/606 §2): RoutingComponent.PushSimsStatic's wait pass checks every pushed Sim once (EA steps twice and keeps the pusher idle an extra 10 sim-minutes)
-        [Tunable] public static bool kTreasureSpawnInvDup = false; // tspawninvdup (docs/607 §2): TreasureSpawnPoint keeps one add-to-inventory subscription per treasure (EA adds one per setup, so a vacation arrival fires the tomb RemovedItem trigger twice)
-        [Tunable] public static bool kSarcMummyNpc = false; // sarcmummynpc (docs/607 §3): a reset or deleted Sarcophagus takes its tomb mummy out of NpcHousehold, as TombMummyDestroy does
         [Tunable] public static bool kMegaphoneRun = false; // megaphonerun (docs/608 §2): Wake With Megaphone's Run request lasts only for its route-away (EA leaves the waker running for good)
         [Tunable] public static bool kDragonCurseRun = false; // dragoncurserun (docs/608 §3): the baby dragon's Phantasmal Curse target runs only during its route-away (EA leaves it running for good)
         [Tunable] public static bool kVirtualHomeWalk = false; // vhomewalk (docs/608 §4): GoToVirtualHomeInternal takes back its walk-style request (busted-party guests with apartment homes kept running)
@@ -536,7 +533,6 @@ namespace Ts3Fixes
         [Tunable] public static bool kHomeworkHelp = true;    // homeworkhelp (docs/565 §7): helper starting Help with Homework after the child finished hits a null jig
         [Tunable] public static bool kShellLighting = true;      // shelllighting (docs/561 §5): a buildable shell shows the lighting of the latest passed lighting time after load (EA keeps Default until the next alarm)
         [Tunable] public static bool kPhotoBoothFunds = true;    // photoboothfunds (docs/561 §2): a Sim that entered a photo booth and then lacked the fee is walked out (EA leaves it faded out inside)
-        [Tunable] public static bool kGoHomeSpot2 = false;       // opt-in: a GoHome shortcut with no landing spot searches once more from the lot's mailbox / front door (Fixes.cs GhSecondSpot, docs/802)
         [Tunable] public static bool kGoHomeWalk = true;         // gohomewalk (docs/560 §2): GoHome takes back the walk style (Run) it requested, so Sims sent home from a busted party stop running
         [Tunable] public static bool kBirdTvNull = true;         // birdtvnull (docs/559 §9): large bird TV reaction skips TVs on with no channel instead of throwing
         [Tunable] public static bool kBirthRoute = true;        // birthroute (docs/558 §1): EA's birth flow fixed (lost / duplicate / stale births, homeless mom crashes, Cleanup NRE: every Sim); NPC moms: birth routes never cut, re-haves wait 1/15/60 min, unseen moms placed at the hospital after a failed trip, the other birth kind (home safety net) after 3 failed attempts
