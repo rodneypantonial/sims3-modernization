@@ -171,6 +171,105 @@ namespace Ts3Fixes
             ApplyInUseLogic();       // docs/576 §2-3 (InUseLogic.cs)
             ApplyAutonomyInUseBlock(); // docs/577 §1 (AutonomyInUseBlock.cs)
             ApplyNpcBusyPartner();   // docs/577 §4 (NpcBusyPartner.cs)
+            ApplyButlerPayAlarm();   // docs/593 V1 B13 §16
+            ApplySandwichAlarm();   // docs/580 §16 (SandwichAlarm.cs)
+            ApplyDreamCleanup();   // docs/580 §18 (DreamCleanup.cs), memory only
+            ApplyVehicleFxHelper();   // docs/582 §1 (Batch582Logic.cs)
+            ApplyPrankDitchEmpty();   // docs/582 §2
+            ApplyServiceAssignExit();   // docs/582 §3
+            ApplyServiceShowAlarm();   // docs/582 §4
+            ApplyMailDogChaser();   // docs/582 §6
+            ApplyLifeguardSurvey();   // docs/582 §7
+            ApplyMoonRiseListener();   // docs/582 §8
+            ApplyHolidayLights();   // docs/582 §9
+            ApplyDoorLockOwner();   // docs/582 B4 §1
+            ApplyElevatorKitten();   // docs/582 B4 §2
+            ApplyElevatorResetRiders();   // docs/582 B4 §3
+            ApplyStarLightReset();   // docs/582 B4 §5
+            ApplyMoonDialListener();   // docs/582 B4 §6
+            ApplySnubListener();   // docs/582 B4 §7
+            ApplyElevatorRiderTimeout();   // docs/582 B4 §3b
+            ApplyRoleNullGuard();   // docs/582 B5 §1
+            ApplyHomeworkSkillBonus();   // docs/582 B5 §2
+            ApplyHorseRanchChallenge();   // docs/582 B5 §3
+            ApplyDigSiteEmptyPick();   // docs/582 B5 §4
+            ApplyOppChainWorld();   // docs/582 B5 §5
+            ApplyTeleportCommunityLot();   // docs/582 B5 §6
+            ApplyPhotoSubjectStars();   // docs/582 B5 §7
+            ApplyResidentSpawnSlot();   // docs/582 B5 §8
+            ApplyTalkOccupationChance();   // docs/582 B5 §9
+            ApplyShellDoorSummon();   // docs/582 B5 §10
+            ApplyDisposeBase();   // docs/582 B6 §1
+            ApplyFreshClothingResume();   // docs/582 B6 §3
+            ApplyTwinBellyShape();   // docs/582 B6 §4
+            ApplyBoatStaleSwimmer();   // docs/582 B7 §1
+            ApplyOppCategoryProtect();   // docs/582 B7 §2
+            ApplyNoCommercialCar();   // docs/582 B7 §3
+            ApplyScavengerNoLot();   // docs/582 B7 §4
+            ApplyPartyLotListener();   // docs/582 B7 §5
+            ApplyWeddingListener();   // docs/582 B8 §5
+            ApplyInnerBeautyOnce();   // docs/582 B8b §2
+            ApplySpRelCount();   // docs/588 B10 §1-2
+            ApplySpCloneDict();   // docs/588 B10 §3
+            ApplySpLotLookup();   // docs/588 B10 §4
+            ApplySpBucketIndex();   // docs/588 B10 §5
+            ApplySpCreateMoveIn();   // docs/588 B10 §6
+            ApplySpLotDensity();   // docs/588 B10 §7
+            ApplySpRoommateJob();   // docs/588 B10 §8
+            ApplySpOccultPick();   // docs/588 B10 §9
+            ApplySpJobAtWork();   // docs/588 B10 §10
+            ApplySpRecheck();   // docs/588 B10 §11
+            ApplySpPensionPrompt();   // docs/588 B10 §12
+            ApplyHhCleanupDup();   // docs/588 B10 §13
+            ApplyVirtualHomeShare();   // docs/588 B10 §14
+            ApplyCelebAlarmNull();   // docs/588 B10 §15
+            ApplyDisposeVirtualSlot();   // docs/588 B10 §16
+            ApplyAgingAlarmCancel();   // docs/588 B10 §17
+            ApplyVirtualMoveInDup();   // docs/588 B10 §18
+            ApplyPetPoolGhost();   // docs/588 B10 §19
+            ApplyEatPostOnce();   // docs/589 B11 §1
+            ApplyMotiveMultOnce();   // docs/589 B11 §2
+            ApplyFightBroadcastEnd();   // docs/589 B11 §3
+            ApplyReactionCopy();   // docs/589 B11 §4
+            ApplyCarpoolSchoolSkip();   // docs/589 B11 §5
+            ApplyTvSyncAlarm();   // docs/589 B11 §6
+            ApplyPhotoFunds();   // docs/589 B11 §7
+            ApplyLtrHistoryBits();   // docs/589 B11 §8
+            ApplyGoodbyePure();   // docs/589 B11 §9
+            ApplyBathCleanup();   // docs/589 B11 §10
+            ApplyTvWatchSkill();   // docs/589 B11 §11
+            ApplyComputerGameType();   // docs/589 B11 §12
+            ApplyMoodTankReset();   // docs/589 B11 §13
+            ApplyReactionGrumpy();   // docs/589 B11 §14
+            ApplyTrainSimGone();   // docs/589 B11 §15
+            ApplyStereoUpgrade();   // docs/589 B11 §16
+            ApplyBuffRemoveDelayed();   // docs/589 B11 §17
+            ApplyTvDiscListener();   // docs/589 B11 §18
+            ApplyFridgeTestNull();   // docs/589 B11 §19
+            ApplyCancelPostureDef();   // docs/589 B11 §20
+            ApplyFacialIdleWeight();   // docs/589 B11 §21
+            ApplyBathSituationFx();   // docs/589 B11 §22
+            ApplySocialNoEffect();   // docs/589 B11 §23
+            ApplyGuitarGnomeBoost();   // docs/589 B11 §24
+            ApplyDistressGate();   // docs/589 B11 §25
+            ApplyMoodIdleFlavor();   // docs/589 B11 §26
+            ApplyProtestExit();   // docs/590 B2 B12 §1
+            ApplyJogTerrain();   // docs/590 B3 B12 §2
+            ApplyLifeguardQuit();   // docs/590 B4 B12 §3
+            ApplyFrolicExit();   // docs/590 B5 B12 §4
+            ApplyShooDef();   // docs/590 B6 B12 §5
+            ApplyIglooLookats();   // docs/590 B8 B12 §6
+            ApplyGoHereBoatList();   // docs/590 B10 B12 §7
+            ApplyBouncerRole();   // docs/590 B12 B12 §8
+            ApplyTrickSocials();   // docs/590 B13 B12 §9
+            ApplyFearFaintUndo();   // docs/590 B13 B12 §10
+            ApplyLotPrune();   // docs/590 B14 B12 §11
+            ApplyWerewolfFind();   // docs/590 B15 B12 §12
+            ApplyCopyHomeworkFx();   // docs/590 A2 B12 §13
+            ApplySpellTargetEnd();   // docs/590 A3 B12 §14
+            ApplyFoodTrayGrill();   // docs/590 A6 B12 §15
+            ApplyCompositionNull();   // docs/590 A7, 591 C8 B12 §16
+            ApplyPetDreamTimer();   // docs/590 A10 B12 §17
             ApplyAwardKeep();  // docs/546 §11, off by default
             ApplyEventRouteRetry();  // docs/546 §11, docs/548, off by default (ceremonyspot, eventcrowdring, eventrouteretry)
             ApplySimFestKeep();  // docs/546 §11, off by default
@@ -464,6 +563,7 @@ namespace Ts3Fixes
         // [2435-2437] storeworldevents (StoreWorldEvents.cs, docs/557 §4.2): dead object handlers on World quit / placed-in-lot and ObjectGroupSaving (also off) / removed / errors.
         // [2448-2452] bowlinglane (BowlingLane.cs, docs/559 §3): cancelled start waits released / ghost bowlers dropped / route-fail exits / join restarts applied to other bowlers / errors.
         // [2458-2460] bandjam (BandJam.cs, docs/559 §6): sweet-move requests refused for a non-playing jammer (also off) / empty-jam sounds stopped / errors. [2461-2462] statueline (§7): statue-line entries fixed (wrong dequeues also off) / errors.
+        // [2926-2928] butlerpayalarm (Batch593Logic.cs, B13 §16, docs/593 V1): alarms removed / left (switch off) / errors.
         // [2463-2464] cleanflag (§8): BeingCleaned left set by an already-cleaned exit (also off; cleared when on) / errors. [2465-2466] birdtvnull (§9): TVs on with no channel skipped / errors. [2467-2468] spacesimpartner ride ends (§10, always): partner already gone / still riding.
         // [2477-2478] gohomewalk (docs/560 §2): walk-style requests GoHome.Run left set, released / errors (hook in GoHomeHook).
         // [2479-2480] photoboothfunds (PhotoBoothFunds.cs, docs/561 §2): Sims left faded out inside a photo booth taken out / errors.
@@ -517,6 +617,108 @@ namespace Ts3Fixes
         // [2693-2695] autonomyinuseblock (AutonomyInUseBlock.cs, docs/577 §1): taken objects blocked / seen with switch off / errors.
         // [2696-2698] npcbusypartner (NpcBusyPartner.cs, docs/577 §4): NPC waits ended / seen with switch off / errors.
         // [2736-2738] routableasync (RouteBackoff.cs, docs/518): kind-2 STARTs let through (unseen routable checks) / refused here / let through but not started.
+        // [2800-2802] sandwichalarm (SandwichAlarm.cs, docs/580 §16): stale handles removed / seen with switch off / errors.
+        // [2803] sandwichalarm (SandwichAlarm.cs, docs/580 §16): saved duplicate ResetSandwichBoards alarms removed at world load.
+        // [2804-2807] dreamcleanup (DreamCleanup.cs, docs/580 §18): pet nodes unfiled / woken nodes filed / seen with switch off / errors.
+        // [2808-2810] vehiclefxhelper (Batch582Logic.cs, docs/582 §1): destroyed before re-create / seen with switch off / errors.
+        // [2811-2813] prankditchempty (Batch582Logic.cs, docs/582 §2): empty-list ends handled / thrown with switch off / errors.
+        // [2814-2817] serviceassignexit (Batch582Logic.cs, docs/582 §3): entries removed at exit / seen with switch off / saved stale removed at load / errors.
+        // [2818-2820] serviceshowalarm (Batch582Logic.cs, docs/582 §4): re-arms skipped / seen with switch off / errors.
+        // [2821-2823] maildogchaser (Batch582Logic.cs, docs/582 §6): chasers cleared / seen with switch off / errors.
+        // [2824-2826] lifeguardsurvey (Batch582Logic.cs, docs/582 §7): alarms removed / seen with switch off / errors.
+        // [2827-2829] moonriselistener (Batch582Logic.cs, docs/582 §8): listeners removed before re-add / seen with switch off / errors.
+        // [2830-2833] holidaylights (Batch582Logic.cs, docs/582 §9): pulses raised from 0 / held alarms removed / saved orphans removed at load / errors.
+        // [2834-2838] doorlockowner (Batch582bLogic.cs, docs/582 B4 §1): locks fixed at removal or move-in / seen with switch off / saved stale fixed at load / owner-list callbacks re-registered at load / errors.
+        // [2839-2841] elevatorkitten (Batch582bLogic.cs, docs/582 B4 §2): refused at planning / seen with switch off / errors.
+        // [2842-2844] elevatorresetriders (Batch582bLogic.cs, docs/582 B4 §3): waiting riders released / seen with switch off / errors.
+        // [2845-2848] elevatorsavedlog (Batch582bLogic.cs, docs/582 B4 §4): elevators with saved entries / entries not sleeping / rider missing or no live task / errors.
+        // [2849-2851] starlightreset (Batch582bLogic.cs, docs/582 B4 §5): selected-Sim resets skipped / seen with switch off / errors.
+        // [2852-2854] moondiallistener (Batch582bLogic.cs, docs/582 B4 §6): listeners removed at Dispose / seen with switch off / errors.
+        // [2855-2857] snublistener (Batch582bLogic.cs, docs/582 B4 §7): listeners removed at Sim.Destroy / seen with switch off / errors.
+        // [2858-2860] elevatorridertimeout (Batch582bLogic.cs, docs/582 B4 §3b): rides run by the replacement / own-30-minute failsafe resets / errors (EA ran).
+        // [2861-2863] rolenullguard (Batch582cLogic.cs, docs/582 B5 §1): answered no role / seen with switch off / errors.
+        // [2864-2866] homeworkskillbonus (Batch582cLogic.cs, docs/582 B5 §2): rates raised / seen with switch off / errors.
+        // [2867-2869] horseranchchallenge (Batch582cLogic.cs, docs/582 B5 §3): answers hidden / seen with switch off / errors.
+        // [2870-2872] digsiteemptypick (Batch582cLogic.cs, docs/582 B5 §4): empty digs kept the treasure / seen with switch off / errors.
+        // [2873-2875] oppchainworld (Batch582cLogic.cs, docs/582 B5 §5): world-change branch taken / seen with switch off / errors.
+        // [2876-2878] teleportcommunitylot (Batch582cLogic.cs, docs/582 B5 §6): options hidden / seen with switch off / errors.
+        // [2879-2881] photosubjectstars (Batch582cLogic.cs, docs/582 B5 §7): values corrected / seen with switch off / errors.
+        // [2882-2885] residentspawnslot (ResidentSpawnSlot.cs, docs/582 B5 §8): slots accepted / would accept with switch off / failures kept / errors.
+        // [2886-2888] talkoccupationchance (Batch582dLogic.cs, docs/582 B5 §9): menus built / Unemployment through the fixed chance / errors.
+        // [2889-2891] shelldoorsummon (Batch582dLogic.cs, docs/582 B5 §10): summons run / teleport refused, exit not queued / errors.
+        // [2892-2894] disposebase (Batch582eLogic.cs, docs/582 B6 §1): base disposes run / seen with switch off / errors.
+        // [2895-2897] boardingschoolmoney (Batch582eLogic.cs, docs/582 B6 §2): schools corrected / would change with switch off / errors.
+        // [2898-2901] freshclothingresume (Batch582eLogic.cs, docs/582 B6 §3): resumed / skipped worn off / seen with switch off / errors.
+        // [2902-2904] twinbellyshape (Batch582eLogic.cs, docs/582 B6 §4): shapes corrected / seen with switch off / errors.
+        // [2905-2907] boatstaleswimmer (Batch582fLogic.cs, docs/582 B7 §1): stale keys removed / would throw with switch off / errors.
+        // [2908-2910] oppcategoryprotect (Batch582fLogic.cs, docs/582 B7 §2): early returns kept unprotected / seen with switch off / errors.
+        // [2911-2913] nocommercialcar (Batch582fLogic.cs, docs/582 B7 §3): cars idled / seen with switch off / errors.
+        // [2914-2916] scavengernolot (Batch582fLogic.cs, docs/582 B7 §4): accepts handled / seen with switch off / errors.
+        // [2917-2919] partylotlistener (Batch582fLogic.cs, docs/582 B7 §5): stale listeners removed / would throw with switch off / errors.
+        // [2920-2922] weddinglistener (Batch582gLogic.cs, docs/582 B8 §5): listeners removed / left with switch off / errors.
+        // [2923-2925] innerbeautyonce (Batch582hLogic.cs, docs/582 B8b §2): duplicate calls skipped / duplicates seen with switch off / errors.
+        // [2929-2931] sprelcount (Batch588Logic.cs, docs/588 B10 §1): Collects with own counts / incremental Collects (switch off) / errors.
+        // [2932-2934] spcollectnull (Batch588Logic.cs, docs/588 B10 §2): null households skipped / seen with switch off / errors.
+        // [2935-2937] spclonedict (Batch588Logic.cs, docs/588 B10 §3): clones given their own dictionary / clones sharing (switch off) / errors.
+        // [2938-2940] splotlookup (Batch588Logic.cs, docs/588 B10 §4): specs counted on their lot / dropped by EA (switch off) / errors.
+        // [2941-2943] spbucketindex (Batch588Logic.cs, docs/588 B10 §5): targeted actions with the bucket / targeted draws (switch off) / errors.
+        // [2944-2946] spcreatemovein (Batch588Logic.cs, docs/588 B10 §6): predictions made once / double predictions (switch off) / errors.
+        // [2947-2949] splotdensity (Batch588Logic.cs, docs/588 B10 §7): left out by the lot test / off-lot households EA counted (switch off) / errors.
+        // [2950-2952] sproommatejob (Batch588Logic.cs, docs/588 B10 §8): roommates given the job / left jobless (switch off) / errors.
+        // [2953-2955] spoccultpick (Batch588Logic.cs, docs/588 B10 §9): random occult picks / first-in-list picks (switch off) / errors.
+        // [2956-2958] spjobatwork (Batch588Logic.cs, docs/588 B10 §10): new jobs kept / new jobs EA dropped (switch off) / errors.
+        // [2959-2961] sprecheck (Batch588Logic.cs, docs/588 B10 §11): actions not run on a played household / rounds with switch off / errors.
+        // [2962-2964] sppensionprompt (Batch588Logic.cs, docs/588 B10 §12): pension prompts asked first / asked after the leave (switch off) / errors.
+        // [2965-2967] hhcleanupdup (Batch588Logic.cs, docs/588 B10 §13): cleanups run fixed / shared-member loads (switch off) / errors.
+        // [2968-2970] virtualhomeshare (Batch588Logic.cs, docs/588 B10 §14): homes from the tuned share / draws over every lot (switch off) / errors.
+        // [2971-2973] celebalarmnull (Batch588Logic.cs, docs/588 B10 §15): alarms removed with no Sim / would have thrown (switch off) / errors.
+        // [2974-2976] disposevirtualslot (Batch588bLogic.cs, docs/588 B10 §16): virtual move-outs at Dispose / left in their slot (switch off) / stale entries swept at load.
+        // [2977-2979] agingalarmcancel (Batch588bLogic.cs, docs/588 B10 §17): graduation alarms cancelled / left armed (switch off) / errors.
+        // [2980-2982] virtualmoveindup (Batch588bLogic.cs, docs/588 B10 §18): repeat move-ins not added twice / added twice (switch off) / errors.
+        // [2983-2985] petpoolghost (Batch588bLogic.cs, docs/588 B10 §19): ghost ids dropped / ghost ids seen (switch off) / errors.
+        // [2986-2988] eatpostonce (Batch589Logic.cs, docs/589 B11 §1): Cleanup posts skipped / doubled posts (switch off) / cut-off eats posted by Cleanup.
+        // [2989-2991] motivemultonce (Batch589Logic.cs, docs/589 B11 §2): updates with the multiplier once / stacked updates (switch off) / errors.
+        // [2992-2994] fightbroadcastend (Batch589Logic.cs, docs/589 B11 §3): broadcasters ended at Cleanup / left running (switch off) / errors.
+        // [2995-2997] reactioncopy (Batch589Logic.cs, docs/589 B11 §4): Sims given the caller's reaction / Sims given an earlier Sim's trait reaction (switch off) / errors.
+        // [2998-3000] carpoolschoolskip (Batch589Logic.cs, docs/589 B11 §5): skipping riders sent on their own / Runs that threw (switch off) / errors.
+        // [3001-3003] tvsyncalarm (Batch589bLogic.cs, docs/589 B11 §6): handles reset / stale handles kept (switch off) / errors.
+        // [3004-3006] photofunds (Batch589bLogic.cs, docs/589 B11 §7): photo payments taken / funds doubled (switch off) / errors.
+        // [3007-3009] ltrhistorybits (Batch589bLogic.cs, docs/589 B11 §8): forced changes with history kept / history wiped (switch off) / errors.
+        // [3010-3012] goodbyepure (Batch589bLogic.cs, docs/589 B11 §9): menu builds kept pure / side effects run (switch off) / errors.
+        // [3013-3015] bathcleanup (Batch589bLogic.cs, docs/589 B11 §10): bathers' alarm and footprint kept / cleared by another Sim's Cleanup (switch off) / errors.
+        // [3016-3018] tvwatchskill (Batch589bLogic.cs, docs/589 B11 §11): stray stops skipped / stray stops (switch off) / errors.
+        // [3019-3021] computergametype (Batch589bLogic.cs, docs/589 B11 §12): shared picks reset / picks left in the Singleton (switch off) / errors.
+        // [3022-3024] moodtankreset (Batch589bLogic.cs, docs/589 B11 §13): tank memories cleared / kept with a recovered mood (switch off) / errors.
+        // [3025-3027] reactiongrumpy (Batch589bLogic.cs, docs/589 B11 §14): reactions set / left at Angry (switch off) / errors.
+        // [3028-3030] trainsimgone (Batch589bLogic.cs, docs/589 B11 §15): trainee-less runs ended / runs that threw (switch off) / errors.
+        // [3031-3033] stereoupgrade (Batch589bLogic.cs, docs/589 B11 §16): rebuilds skipped on a silent stereo / dismissals of other dancers skipped / off-switch hits.
+        // [3034-3036] buffremovedelayed (Batch589cLogic.cs, docs/589 B11 §17): live buffs removed after a pending timer / left on the Sim (switch off) / errors.
+        // [3037-3039] tvdisclistener (Batch589cLogic.cs, docs/589 B11 §18): old listeners removed / old listeners kept (switch off) / errors.
+        // [3040-3042] fridgetestnull (Batch589cLogic.cs, docs/589 B11 §19): tests answered without the throw / tests that threw (switch off) / errors.
+        // [3043-3045] cancelposturedef (Batch589cLogic.cs, docs/589 B11 §20): duplicate stand-ups not queued / queued again (switch off) / errors.
+        // [3046-3048] facialidleweight (Batch589cLogic.cs, docs/589 B11 §21): lists built with float shares / lists with a truncated share (switch off) / errors.
+        // [3049-3051] bathsituationfx (Batch589dLogic.cs, docs/589 B11 §22): second exits skipped / old effects disposed / seen with the switch off.
+        // [3052-3054] socialnoeffect (Batch589dLogic.cs, docs/589 B11 §23): null rules seen / null rules with ilp_socialnoeffect expected on / errors.
+        // [3055-3057] guitargnomeboost (Batch589dLogic.cs, docs/589 B11 §24): extra boosts removed / boosts left on (switch off) / errors.
+        // [3058-3060] distressgate (Batch589dLogic.cs, docs/589 B11 §25): tests answered by a buff / missed (switch off) / errors.
+        // [3061-3063] moodidleflavor (Batch589dLogic.cs, docs/589 B11 §26): rows appended / rows dropped (switch off) / errors.
+        // [3064-3066] protestexit (Batch590Logic.cs, B12 §1, docs/590 B2): exits / root-only cancels (switch off) / errors.
+        // [3067-3069] jogterrain (Batch590Logic.cs, B12 §2, docs/590 B3): walk-backs queued / fatigue checks with the switch off / errors.
+        // [3070-3072] lifeguardquit (Batch590Logic.cs, B12 §3, docs/590 B4): loops ended / quit loops run on (switch off) / errors.
+        // [3073-3075] frolicexit (Batch590Logic.cs, B12 §4, docs/590 B5): frolics ended / missed with the switch off / errors.
+        // [3076-3078] shoodef (Batch590Logic.cs, B12 §5, docs/590 B6): shoos with an own definition / shared writes (switch off) / errors.
+        // [3079-3081] igloolookats (Batch590Logic.cs, B12 §6, docs/590 B8): look-ats restored / left off (switch off) / errors.
+        // [3082-3084] gohereboatlist (Batch590Logic.cs, B12 §7, docs/590 B10): Sims dropped / left in a list (switch off) / errors.
+        // [3085-3087] bouncerrole (Batch590Logic.cs, B12 §8, docs/590 B12): notice tests answered our way / tests with the switch off / null-role runs ended.
+        // [3088-3090] tricksocials (Batch590Logic.cs, B12 §9, docs/590 B13): restored / left off (switch off) / errors.
+        // [3091-3093] fearfaintundo (Batch590Logic.cs, B12 §10, docs/590 B13): undone / left (switch off) / errors.
+        // [3094-3096] lotprune (Batch590Logic.cs, B12 §11, docs/590 B14): lots pruned / lots kept (switch off) / errors.
+        // [3097-3099] werewolffind (Batch590Logic.cs, B12 §12, docs/590 B15): null finds and insect sums fixed / seen with the switch off / errors.
+        // [3100-3102] copyhomeworkfx (Batch590Logic.cs, B12 §13, docs/590 A2): cleared / left (switch off) / errors.
+        // [3103-3105] spelltargetend (Batch590Logic.cs, B12 §14, docs/590 A3): targets released / left waiting (switch off) / errors.
+        // [3106-3108] foodtraygrill (Batch590Logic.cs, B12 §15, docs/590 A6): fixed returns / seen with the switch off / errors.
+        // [3109-3111] compositionnull (Batch590Logic.cs, B12 §16, docs/590 A7, 591 C8): imports cleaned / nulls kept (switch off) / errors.
+        // [3112-3114] petdreamtimer (Batch590Logic.cs, B12 §17, docs/590 A10): timers reset / left due (switch off) / errors.
         // [2453-2454] geniebanish (docs/559 §4): banishes run through the fixed copy / errors. [2455-2457] spacesimpartner (docs/559 §5): partners released / partners left waiting (also off) / errors.
         // [2438-2442] birthroute (BirthRoute.cs, docs/558 §1): birth plans kept uncut / failed hospital births (also off) / home births queued instead / homeless moms sent to a hospital / errors.
         // [2469-2476] birthroute (BirthRoute.cs, docs/558 §1): re-haves deferred / lost births re-armed / stale or duplicate calls dropped / BabyIsComing restored / unseen moms placed at the hospital / watchdogs / homeless after-birth / born after a failure.
@@ -920,6 +1122,7 @@ namespace Ts3Fixes
                 case "vehparkreserve": return Instantiator.kVehParkReserve;
                 case "vehgetinleak": return Instantiator.kVehGetInLeak;
                 case "vehseatdestroy": return Instantiator.kVehSeatDestroy;
+                case "butlerpayalarm": return Instantiator.kButlerPayAlarm;
                 case "vehfrankentaxi": return Instantiator.kVehFrankenTaxi;
                 case "vehprotestcar": return Instantiator.kVehProtestCar;
                 case "buyiconleak": return Instantiator.kBuyIconLeak;
@@ -1023,6 +1226,107 @@ namespace Ts3Fixes
                 case "putdowninuse": return Instantiator.kPutDownInUse;
                 case "autonomyinuseblock": return Instantiator.kAutonomyInUseBlock;
                 case "npcbusypartner": return Instantiator.kNpcBusyPartner;
+                case "sandwichalarm": return Instantiator.kSandwichAlarm;
+                case "dreamcleanup": return Instantiator.kDreamCleanup;
+                case "vehiclefxhelper": return Instantiator.kVehicleFxHelper;
+                case "prankditchempty": return Instantiator.kPrankDitchEmpty;
+                case "serviceassignexit": return Instantiator.kServiceAssignExit;
+                case "serviceshowalarm": return Instantiator.kServiceShowAlarm;
+                case "maildogchaser": return Instantiator.kMailDogChaser;
+                case "lifeguardsurvey": return Instantiator.kLifeguardSurvey;
+                case "moonriselistener": return Instantiator.kMoonRiseListener;
+                case "holidaylights": return Instantiator.kHolidayLights;
+                case "doorlockowner": return Instantiator.kDoorLockOwner;
+                case "elevatorkitten": return Instantiator.kElevatorKitten;
+                case "elevatorresetriders": return Instantiator.kElevatorResetRiders;
+                case "elevatorsavedlog": return Instantiator.kElevatorSavedLog;
+                case "starlightreset": return Instantiator.kStarLightReset;
+                case "moondiallistener": return Instantiator.kMoonDialListener;
+                case "snublistener": return Instantiator.kSnubListener;
+                case "elevatorridertimeout": return Instantiator.kElevatorRiderTimeout;
+                case "rolenullguard": return Instantiator.kRoleNullGuard;
+                case "homeworkskillbonus": return Instantiator.kHomeworkSkillBonus;
+                case "horseranchchallenge": return Instantiator.kHorseRanchChallenge;
+                case "digsiteemptypick": return Instantiator.kDigSiteEmptyPick;
+                case "oppchainworld": return Instantiator.kOppChainWorld;
+                case "teleportcommunitylot": return Instantiator.kTeleportCommunityLot;
+                case "photosubjectstars": return Instantiator.kPhotoSubjectStars;
+                case "residentspawnslot": return Instantiator.kResidentSpawnSlot;
+                case "talkoccupationchance": return Instantiator.kTalkOccupationChance;
+                case "shelldoorsummon": return Instantiator.kShellDoorSummon;
+                case "disposebase": return Instantiator.kDisposeBase;
+                case "boardingschoolmoney": return Instantiator.kBoardingSchoolMoney;
+                case "freshclothingresume": return Instantiator.kFreshClothingResume;
+                case "twinbellyshape": return Instantiator.kTwinBellyShape;
+                case "boatstaleswimmer": return Instantiator.kBoatStaleSwimmer;
+                case "oppcategoryprotect": return Instantiator.kOppCategoryProtect;
+                case "nocommercialcar": return Instantiator.kNoCommercialCar;
+                case "scavengernolot": return Instantiator.kScavengerNoLot;
+                case "partylotlistener": return Instantiator.kPartyLotListener;
+                case "weddinglistener": return Instantiator.kWeddingListener;
+                case "innerbeautyonce": return Instantiator.kInnerBeautyOnce;
+                case "sprelcount": return Instantiator.kSpRelCount;
+                case "spcollectnull": return Instantiator.kSpCollectNull;
+                case "spclonedict": return Instantiator.kSpCloneDict;
+                case "splotlookup": return Instantiator.kSpLotLookup;
+                case "spbucketindex": return Instantiator.kSpBucketIndex;
+                case "spcreatemovein": return Instantiator.kSpCreateMoveIn;
+                case "splotdensity": return Instantiator.kSpLotDensity;
+                case "sproommatejob": return Instantiator.kSpRoommateJob;
+                case "spoccultpick": return Instantiator.kSpOccultPick;
+                case "spjobatwork": return Instantiator.kSpJobAtWork;
+                case "sprecheck": return Instantiator.kSpRecheck;
+                case "sppensionprompt": return Instantiator.kSpPensionPrompt;
+                case "hhcleanupdup": return Instantiator.kHhCleanupDup;
+                case "virtualhomeshare": return Instantiator.kVirtualHomeShare;
+                case "celebalarmnull": return Instantiator.kCelebAlarmNull;
+                case "disposevirtualslot": return Instantiator.kDisposeVirtualSlot;
+                case "agingalarmcancel": return Instantiator.kAgingAlarmCancel;
+                case "virtualmoveindup": return Instantiator.kVirtualMoveInDup;
+                case "petpoolghost": return Instantiator.kPetPoolGhost;
+                case "eatpostonce": return Instantiator.kEatPostOnce;
+                case "motivemultonce": return Instantiator.kMotiveMultOnce;
+                case "fightbroadcastend": return Instantiator.kFightBroadcastEnd;
+                case "reactioncopy": return Instantiator.kReactionCopy;
+                case "carpoolschoolskip": return Instantiator.kCarpoolSchoolSkip;
+                case "tvsyncalarm": return Instantiator.kTvSyncAlarm;
+                case "photofunds": return Instantiator.kPhotoFunds;
+                case "ltrhistorybits": return Instantiator.kLtrHistoryBits;
+                case "goodbyepure": return Instantiator.kGoodbyePure;
+                case "bathcleanup": return Instantiator.kBathCleanup;
+                case "tvwatchskill": return Instantiator.kTvWatchSkill;
+                case "computergametype": return Instantiator.kComputerGameType;
+                case "moodtankreset": return Instantiator.kMoodTankReset;
+                case "reactiongrumpy": return Instantiator.kReactionGrumpy;
+                case "trainsimgone": return Instantiator.kTrainSimGone;
+                case "stereoupgrade": return Instantiator.kStereoUpgrade;
+                case "buffremovedelayed": return Instantiator.kBuffRemoveDelayed;
+                case "tvdisclistener": return Instantiator.kTvDiscListener;
+                case "fridgetestnull": return Instantiator.kFridgeTestNull;
+                case "cancelposturedef": return Instantiator.kCancelPostureDef;
+                case "facialidleweight": return Instantiator.kFacialIdleWeight;
+                case "bathsituationfx": return Instantiator.kBathSituationFx;
+                case "socialnoeffect": return Instantiator.kSocialNoEffect;
+                case "guitargnomeboost": return Instantiator.kGuitarGnomeBoost;
+                case "distressgate": return Instantiator.kDistressGate;
+                case "moodidleflavor": return Instantiator.kMoodIdleFlavor;
+                case "protestexit": return Instantiator.kProtestExit;
+                case "jogterrain": return Instantiator.kJogTerrain;
+                case "lifeguardquit": return Instantiator.kLifeguardQuit;
+                case "frolicexit": return Instantiator.kFrolicExit;
+                case "shoodef": return Instantiator.kShooDef;
+                case "igloolookats": return Instantiator.kIglooLookats;
+                case "gohereboatlist": return Instantiator.kGoHereBoatList;
+                case "bouncerrole": return Instantiator.kBouncerRole;
+                case "tricksocials": return Instantiator.kTrickSocials;
+                case "fearfaintundo": return Instantiator.kFearFaintUndo;
+                case "lotprune": return Instantiator.kLotPrune;
+                case "werewolffind": return Instantiator.kWerewolfFind;
+                case "copyhomeworkfx": return Instantiator.kCopyHomeworkFx;
+                case "spelltargetend": return Instantiator.kSpellTargetEnd;
+                case "foodtraygrill": return Instantiator.kFoodTrayGrill;
+                case "compositionnull": return Instantiator.kCompositionNull;
+                case "petdreamtimer": return Instantiator.kPetDreamTimer;
                 case "birthroute": return Instantiator.kBirthRoute;
                 case "putdownplace": return Instantiator.kPutDownPlace;
                 case "awardkeep": return Instantiator.kAwardKeep;
@@ -1137,6 +1441,7 @@ namespace Ts3Fixes
                 throw new InvalidOperationException(what + " " + h.Name + " returns " + h.ReturnType.Name + ", original returns " + t.ReturnType.Name + ": not patched");
         }
 
+        // PetPoolOrphan's and petpoolghost's on PetPool.RandomRemovePet) chains: the later hook's stub receives the earlier
         static bool Patch(Type target, string method, Type[] args, Type hook, string replacement, string stub)
         {
             const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
