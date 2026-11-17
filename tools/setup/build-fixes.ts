@@ -315,6 +315,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSoakedStat value="False" />
     <kOuterwearAutoLoop value="False" />
     <kOuterwearRestore value="False" />
+    <kHoverTrainTest value="False" />
+    <kNewCarTest value="False" />
     <kBirthRoute value="True" />
     <kPutDownPlace value="True" />
     <kAwardKeep value="False" />
