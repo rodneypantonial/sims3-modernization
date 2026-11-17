@@ -155,6 +155,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x006112A4, 0x00612384},
     {0x006112B9, 0x00612399},
     {0x006119F0, 0x00612A00},
+    {0x00612640, 0x00000000},
     {0x00619540, 0x0061A770},
     {0x00619770, 0x0061A9A0},
     {0x00619C80, 0x0061AE50},
@@ -1574,4 +1575,5 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x011F3078 no-ea-1.69-address native/ts3native/gcgate.cpp ([GC] IdleGate, master-1117b)
 // unresolved: 0x011F3094 no-ea-1.69-address native/ts3native/gcgate.cpp ([GC] IdleGate, master-1117b)
 // unresolved: 0x011F309C no-ea-1.69-address native/ts3native/gcgate.cpp ([GC] IdleGate, master-1117b)
-constexpr int ts3addr_count = 1434;
+// unresolved: 0x00612640 no-ea-1.69-address native/ts3native/dxdiagcache.cpp ([Startup] DxDiagCache, no decrypted EA exe on hand)
+constexpr int ts3addr_count = 1435;
