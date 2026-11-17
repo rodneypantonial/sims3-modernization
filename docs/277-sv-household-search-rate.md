@@ -274,3 +274,67 @@ Hook points (all read-only; household Sims are only counted):
 - Counters fixes-1135..1138 (`burnttile_dropped`, `_lists`, `_empty`, `_err`).
 - Repros `burnt-tile-floor-off` / `-on` force MopBurntTiles 3 times, 60 s apart, on the Keaton lot.
 - Queue `tools/harness/queues/burnttilefloor-sv-1116.json`: the off arm must show the routefail line for goal 1064.7,52.8,1243.2, the on arm must not.
+
+## 8. `burnttilefloor` design 2: EA's planner decides (2026-11-17, branch `bugfix/burnttile-reach-1117`, NOT RUN)
+
+### 8.1 Why design 1 missed [verified data, cause inferred]
+
+- `burnttilefloor-sv-1116` off arm (chain-1116d): the list step logged `burnt tiles 80, no floor 0`; the 12 tiles shown are all
+  L2 with a solid floor. The same job has 20 MopBurnt routefails, all at goal 1064.7,52.8,1243.2. Design 1's no-floor rule
+  (§7.3) matched no tile, so the on arm could never pass (ledger I-493-5 refuted).
+- Every MopBurnt plan in our logs (432 lines over all queue dirs) has that one goal and `FailedBecauseNoDestinationSpecified`,
+  431 async and 1 sync (`rebaseline-1116c` sv-apex-on-3): not our async planner [verified, counted].
+- EA flow [verified, decompiled]: `MopFloor.Run` pushes `Terrain.MopBurnt` for the first tile of `GetBurntTiles` (list order is
+  fixed, so always the same tile); `Mopping.Run` takes the nearest burnt tile in that tile's room and level;
+  `PuddleInteraction.RouteToPuddle` plans a `RadialRangeDestination` around it (min radius 1 m, max auto) with
+  `SetValidRooms(lot, {tile room})` and `ConstrainGoalsToSingleLevel`, and retries once with `CheckForFootprintsNearGoals` off.
+  Both plans end with no destination left after the room/level limits.
+- So the failing target is an L2 tile with a floor (the Sims stand at y 49.1-49.8 = L1 on a foundation lot, the goal is
+  y 52.8 = L2) whose room gives the planner no usable goal: most likely an upstairs room with no stairs link to the Sims'
+  level, or no free spot inside it [inferred, ledger I-497-1]. Not off-lot (the lot id resolves) and not floorless [verified].
+  The rerun2 list steps print room and world position of the first 12 tiles to name it.
+
+### 8.2 Design as built
+
+- Learn, don't guess: in `RouteFailLog.RflPlan` (runs after every Plan/Replan/PlanFromPoint/ReplanFromPoint), a failed plan
+  with result `FailedBecauseNoDestinationSpecified` whose Sim's current interaction is an **autonomous** `Terrain.MopBurnt`
+  and whose route has `CheckForFootprintsNearGoals` off (EA's last try) marks its goal tile (`GetLotLocation` +
+  `GetLotLocationAtFloor`, x/z/level) unreachable on that lot.
+- `GetMoppableLocations` hook (same as design 1) leaves learned tiles out, EA's order kept. Test answers false when only
+  learned tiles are left; Run goes to the next tile.
+- Forgotten: after 24 sim-hours, when build/buy adds or removes an object on that lot (`RflObjectEvent`, e.g. stairs), and at
+  world quit. Max 256 tiles per lot (the rest keep EA's behaviour). Nothing is written to the save.
+- Household rule: `Sim+MopBurntTiles` is only ever autonomous in EA code (solo ad; imaginary friend push with
+  `isAutonomous: true`) [verified]. A player click on a burnt tile runs `Terrain.MopBurnt` directly: never learned from (not
+  autonomous) and never filtered (other path). No Sim or no lot id = unknown scope: nothing learned. The outcome equals
+  vanilla's (EA's own planner already said no destination). Cost: one failed try per tile per 24 sim-hours instead of one per
+  ~5 sim-minutes per Sim.
+- Design 1's no-floor rule is removed (it matched nothing; a floorless tile also fails EA's planner and is learned the same way).
+- Counters: fixes-1135..1138 as before, plus fixes-1139 `burnttile_learned` (tiles learned) and fixes-1140 `burnttile_repeat`
+  (a NoDestination fail on an already learned tile: 0 = the memo held).
+- Harness: `BurntTileCheck list` prints levels, floor, learned unreachable and room + world position of the first 12;
+  `push` now queues MopBurntTiles autonomous (as EA does) and reports why a Sim was not queued (design 1's pushes queued
+  0 Sims in that job; cause not known, the counts will say).
+- Repros `burnt-tile-floor-off/-on` list before and after the tries. Queue
+  `tools/harness/queues/burnttilefloor-sv-1116-rerun2-1117.json` (supersedes rerun1): off arm = goal line >= 1, nothing
+  dropped or learned; on arm = goal lines <= 4 (one try: 2 plans x up to 2 Sims), learned >= 1, dropped >= 1, repeat 0, err 0.
+- Not checked: that a reachable burnt tile is still mopped (no agent `SetBurnt` step; unchanged from §7.3).
+
+### 8.3 rerun2 result and the memo length (2026-11-17)
+
+- `burnttilefloor-sv-1116-rerun2-1117` (chain-1117b): off arm PASS. On arm FAIL on the gate only: 6 routefail lines for goal
+  1064.7,52.8,1243.2 (want <= 4), while `burnttile_learned` 5, `burnttile_dropped` 555 in 311 lists, `burnttile_repeat` 0,
+  `burnttile_err` 0 [measured].
+- Learning works [verified]: the fallback plan's `CheckForFootprintsNearGoals` reads back off after the async plan (ledger
+  I-497-2), and no failure hit a tile while it was learned (repeat 0). The tile Run picks next was reachable for none of the
+  6 tiles seen (all L2 room 0: 1064.7, 1063.8, 1065.1, 1064.2, 1066.4, 1065.5), each failing once with 2 plans from one Sim.
+- Cause of the 6 lines [verified, counted]: the memo's 24 sim-hours. The harness runs at ultra speed: `SimClock.CurrentTicks`
+  in the `ufplan` lines grows 444 ticks/s = 11.8 sim-minutes per real second, so 24 sim-hours is ~122 s real. Every learned
+  tile failed again 122-155 s after it was learned (1064.7 at +0, +178, +306 s; 1063.8 at +27, +180, +335 s; the others the same).
+- Fix: memo 7 sim-days (`kBtMemoHours` 168; ~14 min real at ultra, ~2.8 h at speed 1). Still one try per tile per 7 sim-days
+  instead of one per ~5 sim-minutes per Sim. Build/buy object changes on the lot still forget at once; a wall or floor change
+  alone (not an object) waits for the expiry; a player click on the tile is never filtered. Gates unchanged: with the memo
+  holding, each tile gave exactly 2 lines from one Sim. Queue `burnttilefloor-sv-1116-rerun3-1117.json` (fixes
+  `burnttile-reach-1117b`, same agent).
+- Seen in the list step: all 80 burnt tiles are L2, room 0 at their world position, with a solid floor (ledger I-497-1: an
+  outdoor L2 floor, e.g. a deck or roof floor, with no route up; still inferred).

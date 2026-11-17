@@ -67345,11 +67345,11 @@
   },
   {
     "id": "burnt-tile-floor-off",
-    "bug": "Sim+MopBurntTiles offers and runs mopping for every burnt tile World.GetBurntTiles returns, with no floor test; on the SV-Spring Keaton lot every MopBurnt plan in 11 runs aimed at goal 1064.7,52.8,1243.2 (3.0 m above the Sims' floor) and ended FailedBecauseNoDestinationSpecified; the tile stays burnt, so autonomy offers it again (docs/277 §3)",
-    "fix": "ts3fixes BurntTileFloor.cs: burnttilefloor (default off), all Sims (outcome as vanilla: the tile is never mopped either way): burnt tiles above the ground floor with no solid floor are left out of MopBurntTiles' GetMoppableLocations, so Test no longer offers them and Run never plans to them. Check: BurntTileCheck (list, push, result)",
+    "bug": "Sim+MopBurntTiles offers and runs mopping for every burnt tile World.GetBurntTiles returns; on the SV-Spring Keaton lot all 432 MopBurnt plans in our logs (async and sync) aimed at goal 1064.7,52.8,1243.2 (an L2 tile with a solid floor, 3.0 m above the Sims' floor) and ended FailedBecauseNoDestinationSpecified; the tile stays burnt, so autonomy offers it again. The first design's no-floor test matched none of the 80 burnt tiles (docs/277 §3, §8)",
+    "fix": "ts3fixes BurntTileFloor.cs: burnttilefloor (default off, design 2, docs/277 §8): EA's own planner decides. When the last plan of an autonomous Terrain.MopBurnt (EA's fallback, footprint check off) ends FailedBecauseNoDestinationSpecified, its goal tile is learned as unreachable (24 sim-hours, forgotten on build/buy on that lot and at world quit) and left out of MopBurntTiles' GetMoppableLocations, so Test no longer offers it and Run goes to the next tile. Player-ordered MopBurnt is never learned from or filtered; unknown scope learns nothing; outcome as vanilla (the tile is never mopped either way). Check: BurntTileCheck (list, push, result)",
     "save": "Baseline-SV-Spring",
-    "note": "Off arm. Needs the Keatons (active household) on their lot. 'push' queues EA's MopBurntTiles for every household human on the active lot (forces the try; the Sims also try on their own every few sim-minutes). The routefail line (routefaillog, on in release) names MopBurnt and the goal.",
-    "expect": "off: >= 1 routefail line 'MopBurnt, Plan async FailedBecauseNoDestinationSpecified ... goal 1064.7,52.8,1243.2'; burnttile_* stay 0",
+    "note": "Off arm. Needs the Keatons (active household) on their lot. 'push' queues EA's MopBurntTiles (autonomous, as EA pushes it) for every household human on the active lot and says why a Sim was not queued (forces the try; the Sims also try on their own every few sim-minutes). 'list' runs before and after the tries: burnt tiles, levels, solid floor, learned unreachable, first 12 with room and world position. The routefail line (routefaillog, on in release) names MopBurnt and the goal.",
+    "expect": "off: >= 1 routefail line 'MopBurnt target Terrain, Plan ... FailedBecauseNoDestinationSpecified ... goal 1064.7,52.8,1243.2'; burnttile_* stay 0; both 'list' steps show learned unreachable 0",
     "steps": [
       {
         "cmd": "patches",
@@ -67366,7 +67366,7 @@
             "list"
           ]
         },
-        "note": "burnt tiles on the active lot and how many have no floor"
+        "note": "burnt tiles on the active lot before the tries: levels, floor, learned unreachable (new criterion), first 12"
       },
       {
         "cmd": "reflect_call",
@@ -67406,10 +67406,20 @@
         "args": {
           "path": "Ts3Fixes.Fixes.BurntTileCheck",
           "args": [
+            "list"
+          ]
+        },
+        "note": "burnt tiles after the tries: learned unreachable (the new criterion) and the tile still in the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
             "result"
           ]
         },
-        "note": "counters 1135-1138"
+        "note": "counters 1135-1140"
       },
       {
         "cmd": "patches",
@@ -67428,11 +67438,11 @@
   },
   {
     "id": "burnt-tile-floor-on",
-    "bug": "Sim+MopBurntTiles offers and runs mopping for every burnt tile World.GetBurntTiles returns, with no floor test; on the SV-Spring Keaton lot every MopBurnt plan in 11 runs aimed at goal 1064.7,52.8,1243.2 (3.0 m above the Sims' floor) and ended FailedBecauseNoDestinationSpecified; the tile stays burnt, so autonomy offers it again (docs/277 §3)",
-    "fix": "ts3fixes BurntTileFloor.cs: burnttilefloor (default off), all Sims (outcome as vanilla: the tile is never mopped either way): burnt tiles above the ground floor with no solid floor are left out of MopBurntTiles' GetMoppableLocations, so Test no longer offers them and Run never plans to them. Check: BurntTileCheck (list, push, result)",
+    "bug": "Sim+MopBurntTiles offers and runs mopping for every burnt tile World.GetBurntTiles returns; on the SV-Spring Keaton lot all 432 MopBurnt plans in our logs (async and sync) aimed at goal 1064.7,52.8,1243.2 (an L2 tile with a solid floor, 3.0 m above the Sims' floor) and ended FailedBecauseNoDestinationSpecified; the tile stays burnt, so autonomy offers it again. The first design's no-floor test matched none of the 80 burnt tiles (docs/277 §3, §8)",
+    "fix": "ts3fixes BurntTileFloor.cs: burnttilefloor (default off, design 2, docs/277 §8): EA's own planner decides. When the last plan of an autonomous Terrain.MopBurnt (EA's fallback, footprint check off) ends FailedBecauseNoDestinationSpecified, its goal tile is learned as unreachable (24 sim-hours, forgotten on build/buy on that lot and at world quit) and left out of MopBurntTiles' GetMoppableLocations, so Test no longer offers it and Run goes to the next tile. Player-ordered MopBurnt is never learned from or filtered; unknown scope learns nothing; outcome as vanilla (the tile is never mopped either way). Check: BurntTileCheck (list, push, result)",
     "save": "Baseline-SV-Spring",
-    "note": "On arm. Needs the Keatons (active household) on their lot. 'push' queues EA's MopBurntTiles for every household human on the active lot (forces the try; the Sims also try on their own every few sim-minutes). The routefail line (routefaillog, on in release) names MopBurnt and the goal.",
-    "expect": "on: no 'MopBurnt, Plan async FailedBecauseNoDestinationSpecified' routefail line for goal 1064.7,52.8,1243.2; burnttile_dropped and burnttile_lists > 0; burnttile_err 0; 'list' still shows the tile (save unchanged)",
+    "note": "On arm. Needs the Keatons (active household) on their lot. 'push' queues EA's MopBurntTiles (autonomous, as EA pushes it) for every household human on the active lot and says why a Sim was not queued (forces the try; the Sims also try on their own every few sim-minutes). 'list' runs before and after the tries: burnt tiles, levels, solid floor, learned unreachable, first 12 with room and world position. The routefail line (routefaillog, on in release) names MopBurnt and the goal.",
+    "expect": "on: the goal-1064.7,52.8,1243.2 tile is learned after one try (<= 4 MopBurnt NoDestination routefail lines for that goal: 2 plans per try, 2 Sims), then no more; burnttile_learned >= 1, burnttile_dropped >= 1, burnttile_repeat 0, burnttile_err 0; the second 'list' shows learned unreachable >= 1 and the tile still burnt (save unchanged)",
     "steps": [
       {
         "cmd": "patches",
@@ -67449,7 +67459,7 @@
             "list"
           ]
         },
-        "note": "burnt tiles on the active lot and how many have no floor"
+        "note": "burnt tiles on the active lot before the tries: levels, floor, learned unreachable (new criterion), first 12"
       },
       {
         "cmd": "reflect_call",
@@ -67489,10 +67499,20 @@
         "args": {
           "path": "Ts3Fixes.Fixes.BurntTileCheck",
           "args": [
+            "list"
+          ]
+        },
+        "note": "burnt tiles after the tries: learned unreachable (the new criterion) and the tile still in the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurntTileCheck",
+          "args": [
             "result"
           ]
         },
-        "note": "counters 1135-1138"
+        "note": "counters 1135-1140"
       },
       {
         "cmd": "patches",
