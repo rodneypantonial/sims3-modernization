@@ -115096,7 +115096,7 @@
     "bug": "DoorMemoX=3 (docs/585 §6): PrivacySituation's Lot.PortalPathPlan handler answers from the asking Sim's current interaction, which no generation tracks; sv-hhsearch 2026-11-16 logged FAIL door memo x (household dog, room 1 -> 4)",
     "fix": "bugfix/doormemox-privacy-1117: DoorGen.cs sends op 36 hi 1/2 per lot handler add / remove and at arm; native asks on held lots skip the memo (ts3native_doorgen.held)",
     "save": "Baseline-SV-Spring",
-    "note": "Repro rules (docs/TESTING.md): forced, no waiting for natural events. Townies spawned near the household, the active Sim forced onto the toilet and into the shower (each a GenericPrivacySituation handler on the home lot), ultra speed so the townies, pets and household route through the home's doors while the handlers exist. Read: 'door memo x misses:' line, '(live, not kept) N' > 0 = held asks happened; no 'FAIL door memo x'.",
+    "note": "Repro rules (docs/TESTING.md): forced, no waiting for natural events. rerun1 (2026-11-17) was hollow: spawn_sims puts townies on their own home lots, the shower step found no menu, and no plan crossed the home lot's doors during the short toilet windows (held 0). Now: 4 picked townies teleported into the bathroom (setup_sims near the toilet), the active Sim forced onto that toilet at normal speed (ToiletSituation = a PrivacySituation handler on the home lot): ClearRoom shoos the townies out through the bathroom door, then two are sent back to the toilet (Go Here, routes in through the door) while the handler exists; twice. Read: 'door memo x misses:' line, '(live, not kept) N' > 0 = held asks happened; no 'FAIL door memo x'.",
     "steps": [
       {
         "cmd": "spawn_sims",
@@ -115104,7 +115104,39 @@
           "count": 6
         },
         "waitS": 5,
-        "note": "NPC asks (scope 2 / 3) through the home's doors"
+        "note": "background NPC asks (scope 2 / 3) for memo hits"
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "youngadult,adult",
+          "count": 4,
+          "townies": true,
+          "noPets": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "a long toilet window in real time"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "picked:1",
+            "picked:2",
+            "picked:3",
+            "picked:4"
+          ],
+          "near": "@type:Toilet"
+        },
+        "waitS": 8,
+        "note": "townies into the home's bathroom"
       },
       {
         "cmd": "do_interaction",
@@ -115112,34 +115144,41 @@
           "target": "@type:Toilet",
           "interaction": "def:Toilet+UseToilet"
         },
-        "waitS": 1,
-        "optional": true,
-        "note": "household: one normal player action; privacy handler on the home lot"
+        "waitS": 8,
+        "note": "household: one normal player action; ToiletSituation handler on the home lot, ClearRoom shoos the townies out through the door"
       },
       {
-        "cmd": "set_speed",
+        "cmd": "go_here",
         "args": {
-          "speed": "ultra"
-        },
-        "waitS": 60,
-        "note": "routes through the bathroom door while the handler exists"
-      },
-      {
-        "cmd": "do_interaction",
-        "args": {
-          "target": "@type:Shower",
-          "interaction": "def:Shower+TakeShower"
+          "sim": "picked:1",
+          "target": "@type:Toilet"
         },
         "waitS": 1,
         "optional": true,
-        "note": "second privacy situation (ShowerPrivacySituation)"
+        "note": "routes back in through the bathroom door while the handler exists"
       },
       {
-        "cmd": "set_speed",
+        "cmd": "go_here",
         "args": {
-          "speed": "ultra"
+          "sim": "picked:2",
+          "target": "@type:Toilet"
         },
-        "waitS": 90
+        "waitS": 20,
+        "optional": true
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "picked:1",
+            "picked:2",
+            "picked:3",
+            "picked:4"
+          ],
+          "near": "@type:Toilet"
+        },
+        "waitS": 8,
+        "note": "second window"
       },
       {
         "cmd": "do_interaction",
@@ -115147,7 +115186,24 @@
           "target": "@type:Toilet",
           "interaction": "def:Toilet+UseToilet"
         },
+        "waitS": 8
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "picked:3",
+          "target": "@type:Toilet"
+        },
         "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "picked:4",
+          "target": "@type:Toilet"
+        },
+        "waitS": 20,
         "optional": true
       },
       {
@@ -115155,7 +115211,8 @@
         "args": {
           "speed": "ultra"
         },
-        "waitS": 60
+        "waitS": 60,
+        "note": "memo hits elsewhere"
       },
       {
         "cmd": "remove_sims",
