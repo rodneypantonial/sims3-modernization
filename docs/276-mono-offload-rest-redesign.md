@@ -306,3 +306,11 @@ Ranks 1 and 3 are built (§9); no other household path changed. Every redesign a
 - **Offline:** `tools/selftest/autlocalprobe` (`HhSearchRec`).
 - **Queue:** `tools/harness/queues/hhsearch-sv-1116.json` (SV + BP) and a copy for Dalexlol's save. Extended the same day to the docs/277 §5 item list (docs/277 §7.2: scope, why enqueued, gap bins, lowest motive, lot, pairs). The decision rule is in the queue note.
 - **Existing fixes checked:** no NRaas mod memoises lot hours or limits household search repeats (grep of the NRaas source: only `Bartending.TryGetHoursOfOperation` callers in Career/Traffic); a web search found no Sims 3 fix at this level.
+
+## 10. Rank 5 started 2026-11-17: piece 1 (branch `feature/hhtoo-local-1117`, NOT RUN)
+
+Rodney's go: "HouseholdToo build it". Gate state [measured]: rank 3 (`hhsearch-sv`) voided twice on the DoorMemoX self-check, no values; the L8 rerun passed but its tier-2 A0 share is 5-13% of items (BP 1,362 / 10,642 and 1,647 / 15,520, IP 703 / 14,122), under the §2.3 stop rule's 50%. Building anyway on Rodney's go; the stop rule stays the main risk (decision for Rodney after the coverage run).
+
+- **Piece 1 (built):** local allow-list L3 (`tools/autonomy-allow-local.ts` writes `mods/ts3fixes/src/AutShadowLocalList.cs` from `docs/data/autonomy-tier2.csv`: 238 ready local definitions) and the coverage probe `autt2lcov` (default off, needs `autt2l0`, read-only for every Sim): each counted local search's C2 calls timed and filed on/off that list per actor class, counters fixes-1145..1157 (agent `aut_lcov_*`). Name-only match, so the on-list share is an upper bound [inferred].
+- **Queue (RUN FIRST, not run):** `tools/harness/queues/hhtoo-local-cov-1117.json`, SV + BP 12 min with `hhsearchprobe` + `autt2l0` + `autt2lcov`, `[RouteSnap] DoorMemoX=0` (the rank 3 rerun as well). Gate for piece 3 on: household coverage x household local ms/s >= 3 ms/s on SV.
+- **Piece plan, household rule, next steps:** `probe-out/householdtoo-handoff-1117.md` (local handoff) mirrors §2.3 B: L1+L2 core, L2 driver, L4 native rows, L5/L6 Mode R, L7 exact consumer, gates. Every later piece posts household / selected / unknown actors only through `HouseholdLift` (HouseholdToo=1); with 0 they never post.

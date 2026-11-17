@@ -631,7 +631,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 3442-3445 | `LotCallbacks80.cs` (`fixes-3442`, contributor range, docs/611 §4), `rummagebcast` | built 2026-11-17, default off, proven in game 2026-11-17 (one load off BROKEN / on FIXED, r69 force check): broadcasters disposed at Cleanup (3442) / stale ones disposed at create (3443) / left with the switch off (3444) / errors (3445) |
 | 3446-3449 | `StairDup82.cs` (`fixes-3446`, contributor range, docs/612 §2), `stairwaitend` | built 2026-11-17, default off, proven in game 2026-11-17 (one load off BROKEN / on FIXED, r70 force check): stair waits ended at 30 sim-min (3446) / past deadline with the switch off (3447) / past deadline kept by the household rule (3448) / errors (3449) |
 | 3450-3452 | `StairDup82.cs` (`fixes-3450`, contributor range, docs/612 §3), `simdisposelink` | built 2026-11-17, default off, proven in game 2026-11-17 (one load off BROKEN / on FIXED, r70 force check): description links kept over an unbound Sim's Dispose (3450) / unbound disposes with the switch off (3451) / errors (3452) |
-| **1141+** | next free | reserve here  |
+| 1145-1157 | reserved (hhtoo-local-1117, `fixes-1145`) | autt2lcov: household local-phase C2 coverage by local allow-list (docs/276 rank 5 piece 1) |
+| **1158+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
