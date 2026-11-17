@@ -1816,6 +1816,22 @@ it at 00:26:16), at the end of its 5 min profile and before any rewind op. No mi
 - **Fix**: `profile-world --rewind-next` starts no frames session (as `rewindGameProfile` already does for rewound jobs). The
   frames session stays kept in every other run. Rerun: `rewind-pilot-1116-rerun3-1117` (noiseCheck false).
 
+## 38. Rerun3: the busy settle timed out; pilot-b's stuck clock was a minimized window (2026-11-17)
+
+`rewind-pilot-1116-rerun3-1117` (chain-1117e step 3): pilot-a PASS in 9.9 min, no crash at the profile end (§37 fix holds).
+pilot-b FAIL at 02:14:38 UTC, "sim clock stuck at day 15 11:53 for ~60 s".
+
+- **No rewind ran** [verified, chain out]: `start: rewind refused -> fresh (thread 41020 ... differs: esp 17f7fc2c->17f7fc54
+  ... ebx 0->1 arg1 1->2 ... start combase.dll+123bf0)`, the §36.1 shape (ping loop at the snapshot, idle wait at the
+  rewind). The busy settle (§36.2) had run its full 60 s at both snapshots: `settle busy 60 s, 1 combase worker(s) out of
+  their idle wait` at 02:02:21 (world loaded 02:00:26) and 02:13:20 (loaded 02:11:01). So §36.2's open question is answered:
+  the ping loop runs longer than ~2 min after a load, and ended within ~6 min (idle at the 02:08:36 rewind). Owner of the
+  out-of-process COM proxy still unknown; that is the next step (a longer settle only moves the cost).
+- **The stuck clock** [verified]: the fresh load's probe logged `game window minimized` at 02:09:59 UTC (events.jsonl) and
+  `clock_state` at the trip had `minimize_pause: true`, `pause_bits: 2`, `window.iconic: true` (docs/85 H5). The harness
+  minimizes only in the `clock-minimize-pause` repro, so it came from outside (light laptop use). Machine/noise: rerun
+  `rewind-pilot-1116-rerun4-1117`.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
