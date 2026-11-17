@@ -45,6 +45,10 @@ static int g_gcgPct = 15, g_gcgBackoff, g_gcgLastSkipped, g_gcgSeen;
 static u64 g_gcgUs, g_gcgForcedUs;
 static const DWORD* const g_gcgMark = (const DWORD*)(uintptr_t)TS3A(0x011F3078);
 static const DWORD* const g_gcgPending = (const DWORD*)(uintptr_t)TS3A(0x011F2F94);
+// G2 (docs/281 §8.7): GC_n_attempts [0x11F2FB4], aborted stop-the-world finish attempts of the current mark: +1 at
+// 0xE49E6D when GC_stopped_mark 0xE49980 aborts, reset at 0xE49ACD (GC_finish_collection) and 0xE49E16; > 40
+// ([0x1194820]) forces the finish with GC_never_stop_func.
+static const LONG* const g_gcgAttempts = (const LONG*)(uintptr_t)TS3A(0x011F2FB4);
 static const DWORD* const g_gcgHookOn = (const DWORD*)(uintptr_t)TS3A(0x011F3094);
 static const GcgVoidFn* const g_gcgHook = (const GcgVoidFn*)(uintptr_t)TS3A(0x011F309C);
 static const GcgVoidFn g_gcgNotify = (GcgVoidFn)(uintptr_t)TS3A(0x00E4B480);
@@ -71,8 +75,12 @@ static int __cdecl GcgStep(void* stop) {
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     g_gcgTid = GetCurrentThreadId();
+    const LONG a0 = *g_gcgAttempts;
     const int r = g_gcgNext(stop);
     g_gcgTid = 0;
+    const LONG a1 = *g_gcgAttempts;
+    // gcgSpare_1 = aborted finish attempts in passed calls (one call tries at most once; a reset inside the call leaves a1)
+    k.gcgSpare[1] += a1 >= a0 ? a1 - a0 : a1;
     const LONG us = UsSince(t0);
     k.gcgRan++;
     k.gcgCycles += (LONG)(*g_mx.gcNo - no0);
@@ -114,6 +122,7 @@ static void __cdecl GcgForced() {
 static const u8 kGcgInProgress[12] = {0x33, 0xC0, 0x39, 0x05, 0x78, 0x30, 0x1F, 0x01, 0x0F, 0x95, 0xC0, 0xC3};  // 0xE4C060
 static const u8 kGcgPendingSet[10] = {0xC7, 0x05, 0x94, 0x2F, 0x1F, 0x01, 0x01, 0x00, 0x00, 0x00};              // 0xE4A022
 static const u8 kGcgAllocdZero[6] = {0x89, 0x35, 0xC4, 0x25, 0x22, 0x01};                                       // 0xE49AD9
+static const u8 kGcgAttemptInc[6] = {0x89, 0x0D, 0xB4, 0x2F, 0x1F, 0x01};                                       // 0xE49E6D
 
 // [GC] IdleGate=1 installs the gate with gcgMode 1 (on); 2 installs it with gcgMode 0 (counters only, the per-tick call
 // always runs: the off arm). gcgMode is the run-time switch (--ab gcidlegate).
@@ -121,12 +130,16 @@ static bool ApplyGcIdleGate(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
     const int mode = GetPrivateProfileIntW(L"GC", L"IdleGate", 0, ini);
     if (!mode) { Log("GC idle gate off (IdleGate=0)"); return false; }
+#ifdef TS3A_TABLE
+    if (ts3a_noaddr) { Log("SKIP GC idle gate ([GC] IdleGate): no EA 1.69 address, docs/232 §8"); return false; }
+#endif
     g_gcgCap = (DWORD)Clamp(GetPrivateProfileIntW(L"GC", L"IdleGateMB", 64, ini), 1, 512) << 20;
     g_gcgPct = Clamp(GetPrivateProfileIntW(L"GC", L"IdleGateHeapPct", 15, ini), 1, 50);
     if (!Matches((void*)(uintptr_t)TS3A(0x00E4C060), kGcgInProgress, sizeof(kGcgInProgress)) ||
         !Matches((void*)(uintptr_t)TS3A(0x00E4A022), kGcgPendingSet, sizeof(kGcgPendingSet)) ||
-        !Matches((void*)(uintptr_t)TS3A(0x00E49AD9), kGcgAllocdZero, sizeof(kGcgAllocdZero))) {
-        Log("SKIP GC idle gate: Boehm state code differs (0xE4C060 / 0xE4A022 / 0xE49AD9)");
+        !Matches((void*)(uintptr_t)TS3A(0x00E49AD9), kGcgAllocdZero, sizeof(kGcgAllocdZero)) ||
+        !Matches((void*)(uintptr_t)TS3A(0x00E49E6D), kGcgAttemptInc, sizeof(kGcgAttemptInc))) {
+        Log("SKIP GC idle gate: Boehm state code differs (0xE4C060 / 0xE4A022 / 0xE49AD9 / 0xE49E6D)");
         return false;
     }
     // the forced-collection thunk 0xD70800: jmp 0xE4A320

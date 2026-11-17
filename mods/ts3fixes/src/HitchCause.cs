@@ -19,8 +19,8 @@ namespace Ts3Fixes
     // has none of these swaps. Runtime switches, all off: alarmtime, boatreplanlog, owresettime.
     //
     // alarmtime: which alarm or lot update made a long Lot.Simulate pass. AlarmManager.Simulate reaches a yield (an inline alarm
-    // may sleep, docs/141), so it is not swapped: its leaf AlarmManager.Timer.get_YieldRequired, which it reads once just before
-    // each callback, stamps the alarm, and the next stamp closes the one before. Not PriorityQueue.RemoveAt: bp-hitch-cause timed 0, it is
+    // may sleep, docs/141), so it is not swapped: its leaf AlarmManager.Timer.get_YieldRequired (swapped by GameSpeed78.cs AzTimerHook,
+    // shared with alarmzeroperiod), which it reads once just before each callback, stamps the alarm, and the next stamp closes the one before. Not PriorityQueue.RemoveAt: bp-hitch-cause timed 0, it is
     // an EA binder body (docs/130 D17, docs/220), and the void hook did not match its object return (a header swap hands callers the hook's signature).
     // AlarmWillYield-marked alarms run in an AlarmOneShot task: only their dispatch is timed here. The rest of the pass is stamped by the
     // leaves Lot.UpdateDoorPrivacy and Lot.UpdateDetailPriority (neither yields, swap-stack-audit). After them come the display
@@ -62,7 +62,8 @@ namespace Ts3Fixes
             sHcCallBack = sHcTimer != null ? sHcTimer.GetField("CallBack") : null;
             sHcDue = sHcTimer != null ? sHcTimer.GetField("AlarmDateAndTime") : null;
             // each on its own: one refused target must not take the others with it, Patch logs which one
-            bool ok = sHcCallBack != null && sHcDue != null && Patch(sHcTimer, "get_YieldRequired", Type.EmptyTypes, typeof(HcTimerHook), "YieldHook", "YieldOrig");
+            // Timer.get_YieldRequired is swapped by GameSpeed78.cs (AzTimerHook, alarmzeroperiod), which calls HcAlarmDue when alarmtime is on
+            bool ok = sHcCallBack != null && sHcDue != null;
             ok &= Patch(typeof(Lot), "UpdateDoorPrivacy", Type.EmptyTypes, typeof(HcLotHook), "DoorHook", "DoorOrig");
             ok &= Patch(typeof(Lot), "UpdateDetailPriority", Type.EmptyTypes, typeof(HcLotHook), "DetailHook", "DetailOrig");
             // here, before the first world load compiles it
@@ -70,11 +71,9 @@ namespace Ts3Fixes
             // reset task's record (HcRstNow), so any other selection runs straight through. DoSelectActor does not sleep [inferred, decompile]
             ok &= Patch(typeof(PlumbBob), "DoSelectActor", new Type[] { typeof(Sim), typeof(bool) }, typeof(HcTailHook), "SelHook", "SelOrig");
             ok &= Patch(typeof(Sims3.Gameplay.GlobalFunctions), "CreateObjectWithOverrides", new Type[] { typeof(string), typeof(ProductVersion), typeof(Vector3), typeof(int), typeof(Vector3), typeof(System.Collections.Hashtable), typeof(Simulator.ObjectInitParameters) }, typeof(HcInstHook), "CowHook", "CowOrig");
-            // spawner placement (docs/546 row 5): ObjectSpawner.TriggerSpawn took up to 242 ms (SeaLifeSpawner, phase-20261114-0032);
-            // TryPlaceSpawnedObjectInWorld tries up to kMaxSpawnAttempts+1 = 11 PlaceAtGoodLocation searches and places the object
-            // at the last start position when all fail. Logs each placement >= 10 ms: spawner, attempts, whether one succeeded.
-            ok &= Patch(typeof(Sims3.Gameplay.Abstracts.ObjectSpawner), "TryPlaceSpawnedObjectInWorld", new Type[] { typeof(IGameObject).MakeByRefType(), typeof(bool), typeof(FindGoodLocationBooleans) }, typeof(HcSpawnHook), "PlaceHook", "PlaceOrig");
-            ok &= Patch(typeof(Sims3.Gameplay.GlobalFunctions), "PlaceAtGoodLocation", new Type[] { typeof(IGameObject), typeof(World.FindGoodLocationParams), typeof(bool) }, typeof(HcSpawnHook), "FglHook", "FglOrig");
+            // spawner placement (docs/546 row 5): ObjectSpawner.TriggerSpawn took up to 242 ms (SeaLifeSpawner, phase-20261114-0032).
+            // TryPlaceSpawnedObjectInWorld and PlaceAtGoodLocation are swapped by SpawnerMapTag79.cs (SpkPlaceHook, spawnerskip,
+            // docs/610 §2), which writes the spawnplace line (each placement >= 10 ms: spawner, tries, successes) when alarmtime is on.
             ok &= ApplySyncWaitLog();  // SyncWaitLog.cs, docs/546 §9
             TunedLog("kHitchCauseHooks", ok, "alarm and lot pass stamps");
             HcApplyOverwatch();
@@ -210,17 +209,6 @@ namespace Ts3Fixes
             }
             catch (Exception) { }
             return SrcNowUs();
-        }
-
-        // same signature as the target: a header swap hands callers the hook's
-        public class HcTimerHook
-        {
-            public bool YieldHook()
-            {
-                if (ShortcutOn("alarmtime")) HcAlarmDue(this);
-                return YieldOrig();
-            }
-            public bool YieldOrig() { return false; } // receives Timer.get_YieldRequired's original header
         }
 
         public class HcLotHook
@@ -546,37 +534,6 @@ namespace Ts3Fixes
         }
 
         // docs/247 §12.4: the reset tail's steps, stamped into the reset task's record; outside a reset they run straight through
-        static int sHcSpTries, sHcSpOk; static bool sHcSpIn;
-        public class HcSpawnHook
-        {
-            public void PlaceHook(ref IGameObject retObj, bool deleteObjOnFailure, FindGoodLocationBooleans booleanConstraints)
-            {
-                if (!ShortcutOn("alarmtime") || sHcSpIn) { PlaceOrig(ref retObj, deleteObjOnFailure, booleanConstraints); return; }
-                sHcSpIn = true; sHcSpTries = 0; sHcSpOk = 0;
-                uint t0 = SrcNowUs();
-                try { PlaceOrig(ref retObj, deleteObjOnFailure, booleanConstraints); }
-                finally
-                {
-                    sHcSpIn = false;
-                    uint us = unchecked(SrcNowUs() - t0);
-                    if (us >= 10000)
-                    {
-                        object sp = this;
-                        HcLine("spawnplace: " + (us / 1000) + " ms, " + sp.GetType().Name + " " + HcName(sp) + ", fgl tries " + sHcSpTries + ", ok " + sHcSpOk
-                            + ", obj " + (retObj != null ? retObj.GetType().Name : "null(deleted)") + ", " + HcSimTime());
-                    }
-                }
-            }
-            public void PlaceOrig(ref IGameObject retObj, bool deleteObjOnFailure, FindGoodLocationBooleans booleanConstraints) { }
-            public static bool FglHook(IGameObject obj, World.FindGoodLocationParams fglParams, bool deleteOnFailure)
-            {
-                bool r = FglOrig(obj, fglParams, deleteOnFailure);
-                if (sHcSpIn) { sHcSpTries++; if (r) sHcSpOk++; }
-                return r;
-            }
-            public static bool FglOrig(IGameObject obj, World.FindGoodLocationParams fglParams, bool deleteOnFailure) { return false; }
-        }
-
         public class HcTailHook
         {
             public static bool SelHook(Sim actor, bool force)

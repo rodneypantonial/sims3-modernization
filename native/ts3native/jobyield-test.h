@@ -6,7 +6,7 @@ static void TestJobYield() {
     static_assert(offsetof(Ts3nCounters, jyMode) == 0x45CC && offsetof(Ts3nCounters, jyBusy) == 0x45D4 &&
                       offsetof(Ts3nCounters, swN) == 0x45D8 && offsetof(Ts3nCounters, swUs) == 0x45F0 &&
                       offsetof(Ts3nCounters, swMaxUs) == 0x4608 && offsetof(Ts3nCounters, swYieldable) == 0x460C &&
-                      offsetof(Ts3nCounters, swLines) == 0x4624 && sizeof(Ts3nCounters) == 6494 * 4,
+                      offsetof(Ts3nCounters, swLines) == 0x4624 && sizeof(Ts3nCounters) == 6500 * 4,
                   "counters v109 layout after v108 (docs/registry.md)");
     Ts3nCounters& k = ts3native_counters;
     assert(k.version == 912);
@@ -50,6 +50,20 @@ static void TestJobYield() {
     SwNote(SW_RTWAIT, 250000, true, kH1, true);
     SwNote(SW_RTWAIT, 400000, true, kH1, true);
     assert(k.swN[SW_RTWAIT] == 2 && k.swYieldable[SW_RTWAIT] == 2 && k.swLines == 1 && k.swMaxUs == 400000);
+
+    // 5. [RouteAsync] CutOnWait on (docs/850), real worker: a wait at disc behind a job of unknown scope (no ts3fixes answer =
+    // household) polls until the worker has looked at the job, asks nothing, and ends with the job, uncut
+    k.cowMode = 1;
+    const LONG cut0 = k.kdCutUnk + k.kdCutSeen + k.kdCutNpc + k.kdCutUnseen + k.budgetCapped;
+    assert(Start(kH1));
+    while (g_async.state != A_RUNNING) Sleep(0);
+    const DWORD cowSeq = g_asyncSeq;
+    WaitAsyncDone(SW_DISC);
+    assert(g_async.state != A_RUNNING && k.cowAsks == 0 && k.cowCut == 0 && g_cowReq == 0 && g_cowDecided == (LONG)cowSeq && k.swN[SW_DISC] == 1);
+    assert(k.kdCutUnk + k.kdCutSeen + k.kdCutNpc + k.kdCutUnseen + k.budgetCapped == cut0);
+    WaitReady(kH1);
+    assert(IcPlanHook(out, kH1) == out);
+    k.cowMode = 0;
 
     g_icSleepMs = 0;
     memset((void*)&k.jyMode, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, jyMode));
