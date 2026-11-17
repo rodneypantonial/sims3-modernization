@@ -1328,10 +1328,30 @@ static void JitPreTransform(u8* rm, void* ctx) {
 // word as a 32-bit offset and jumps to a wild ip. leave.s always exits to that handler, so its own word can stay.
 static unsigned short JitWord(unsigned short orig) { return orig == 0x9C ? orig : (unsigned short)JIT_OP; }
 // compile one method: returns why not (and leaves the code alone) if anything does not fit, else NULL
+// docs/537 §32 deadline: a Y key that never transforms (renamed, never called) must not hold the room all session (hotres2 BP 1117:
+// 2147 general compiles held, jitHotKB 1800 to the end). The reserve holds for at most JIT_HOT_DEADLINE_MS after its first held
+// compile, then goes back to general compiles with one log line. Under g_jitCs; true = this general body leaves the room alone.
+static const DWORD JIT_HOT_DEADLINE_MS = 300000;
+static DWORD g_jitHotT0;  // GetTickCount at the reserve's first held compile (0: none yet)
+static bool JitHotHold() {
+    if (g_jitHotPend <= 0 || g_jitHotNow) return false;
+    if (g_jitHotT0 && (LONG)(GetTickCount() - g_jitHotT0) > (LONG)JIT_HOT_DEADLINE_MS) {  // signed: T0 is the tick | 1, one ahead on an even tick
+        Log("jit: HotReserve released (deadline: %d YRows keys not transformed %lu s after the first held compile) at code region %lu of %ld KB, %d methods; general compiles held back: %ld",
+            g_jitHotPend, JIT_HOT_DEADLINE_MS / 1000, (unsigned long)(g_jitCodeUsed >> 10), ts3native_counters.jitRegionKB, g_jitMethN, ts3native_counters.jitHotHeld);
+        g_jitHotPend = 0, g_jitHotBytes = 0, ts3native_counters.jitHotKB = 0;
+        return false;
+    }
+    return true;
+}
+static const char* JitHotHeld(const char* why) {  // a general body refused for the reserve: counted, starts the deadline
+    if (!g_jitHotT0) g_jitHotT0 = GetTickCount() | 1;
+    ts3native_counters.jitHotHeld++;
+    return why;
+}
 static const char* JitCompile(u8* rm) {
     if (g_jitMethN >= g_jitMethCap) return ts3native_counters.jitTableFull++, "method table full";
-    const bool hotHold = g_jitHotPend > 0 && !g_jitHotNow;  // docs/537 §32: a general body leaves the Y rows' room alone
-    if (hotHold && g_jitMethN >= g_jitMethCap - g_jitHotPend) return ts3native_counters.jitHotHeld++, "method table full (HotReserve)";
+    const bool hotHold = JitHotHold();  // docs/537 §32: a general body leaves the Y rows' room alone (until the deadline)
+    if (hotHold && g_jitMethN >= g_jitMethCap - g_jitHotPend) return JitHotHeld("method table full (HotReserve)");
     if (g_jcn) g_jcn->meth = g_jitMethN;  // count mode: the index this method gets if it compiles
     if (rm[0x41] && !g_jitWide) return "exception clauses";
     g_jitFrTestNow = false;
@@ -1399,7 +1419,7 @@ static const char* JitCompile(u8* rm) {
         ts3native_counters.jitFullN++, ts3native_counters.jitFullBytes += (LONG)need;  // R1: what a larger region would have to hold
         return "code region full";
     }
-    if (hotHold && (size_t)(g_jitCodeEnd - (g_jitCode + g_jitCodeUsed)) < need + g_jitHotBytes) return ts3native_counters.jitHotHeld++, "code region full (HotReserve)";
+    if (hotHold && (size_t)(g_jitCodeEnd - (g_jitCode + g_jitCodeUsed)) < need + g_jitHotBytes) return JitHotHeld("code region full (HotReserve)");
     u8* const start = g_jitCode + g_jitCodeUsed;
     JitProt(start, need, PAGE_READWRITE);  // from the end of the last method on: no finished code lives here (its last page flips below)
     u8** const label = g_js->label;
@@ -1846,7 +1866,7 @@ static const char* JitCompile(u8* rm) {
     // 3. publish: table entries for every position, then patch the opcode words (positions of EA instruction starts and
     // superop inner positions alike; inner words are never read by the superop handlers)
     if (g_jitPosN + n > g_jitPosCap) return "position table full";
-    if (hotHold && g_jitPosN + n > g_jitPosCap - JIT_HOT_POS) return ts3native_counters.jitHotHeld++, "position table full (HotReserve)";
+    if (hotHold && g_jitPosN + n > g_jitPosCap - JIT_HOT_POS) return JitHotHeld("position table full (HotReserve)");
     JitMeth& M = g_jitMeth[g_jitMethN];
     M.rm = rm, M.code = code, M.words = words, M.pos0 = g_jitPosN, M.nativeOps = nat, M.exitOps = ex, M.native0 = start, M.bytes = bytes;
     JitMethodName(rm, M.name, sizeof(M.name));
@@ -2965,7 +2985,7 @@ static void JitHotSettle(const char* name, const char* why) {
 // docs/537 §32: [MonoJit] HotReserve (default 1) with YRows=1: the room JitCompile's bound asks for one Y body under this session's
 // Direct / Count switches (Direct + Count=1: 1800 KB; Direct only: 1352 KB; neither: 456 KB), at most half the region
 static void JitHotInit(const wchar_t* ini) {
-    g_jitHotPend = 0, g_jitHotBytes = 0, g_jitHotNow = false;
+    g_jitHotPend = 0, g_jitHotBytes = 0, g_jitHotNow = false, g_jitHotT0 = 0;
     memset(g_jitHotSettled, 0, sizeof(g_jitHotSettled));
     if (!g_jitYRows || !GetPrivateProfileIntW(L"MonoJit", L"HotReserve", 1, ini)) return;
     for (int i = 0; i < g_jitYRowCnt; i++) {

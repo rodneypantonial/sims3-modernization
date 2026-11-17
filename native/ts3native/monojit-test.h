@@ -1937,6 +1937,19 @@ static void TestMonoJit() {
         JitPostPass(mG.rm, &domain);  // general again
         assert(pG[0] == JIT_OP && g_jitMethN == methN0 + 2 && C.jitHotHeld == held0 + 2 && C.jitRefused == refused);
         compiled += 2;
+        // deadline: a Y key that never transforms holds the room only JIT_HOT_DEADLINE_MS after the first held compile
+        JitHotInit(L"C:\\ts3native-selftest-no-such.ini");
+        assert(g_jitHotPend == 1 && !g_jitHotT0);
+        static unsigned short pD[] = {JT_LDC2, JT_RET};
+        static JtMeth mD;
+        JtInit(mD, pD, 2);
+        g_jitCodeUsed = (g_jitCodeBytes - g_jitHotBytes - 256) & ~(size_t)15;
+        JitPostPass(mD.rm, &domain);
+        assert(pD[0] == JT_LDC2 && g_jitHotT0 && g_jitHotPend == 1 && C.jitHotKB && C.jitRefused == ++refused);
+        g_jitHotT0 = GetTickCount() - JIT_HOT_DEADLINE_MS - 1000;
+        JitPostPass(mD.rm, &domain);  // past the deadline: released, the general body compiles
+        assert(pD[0] == JIT_OP && !g_jitHotPend && !g_jitHotBytes && !C.jitHotKB && C.jitRefused == refused);
+        compiled++;
         g_jitCodeUsed = hUsed0;  // the two bodies sit at the region end; the rest of the selftest stays far below them
         g_jitYRows = false, g_jitYRowP = hyp0, g_jitYRowCnt = hyn0;
     }
