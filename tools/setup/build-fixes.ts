@@ -101,6 +101,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPushWaitSkip value="False" />
     <kTreasureSpawnInvDup value="False" />
     <kSarcMummyNpc value="False" />
+    <kMegaphoneRun value="False" />
+    <kDragonCurseRun value="False" />
+    <kVirtualHomeWalk value="False" />
     <kWakeHooks value="False" />
     <kWakePark value="False" />
     <kWakePoll value="False" />
