@@ -58,9 +58,22 @@ function mainCheckout(): string {
   return dirname(git(import.meta.dirname, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
 }
 function procsNow(): Proc[] {
-  if (win) return realProcs();
-  const out = execFileSync('ps', ['-eo', 'pid=,ppid=,comm=,args='], { encoding: 'utf8', timeout: 30e3 });
-  return out.split('\n').map(l => l.trim().match(/^(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean).map(m => ({ pid: +m![1], ppid: +m![2], name: basename(m![3]), cmd: m![4] }));
+  let all: Proc[];
+  if (win) all = realProcs();
+  else {
+    const out = execFileSync('ps', ['-eo', 'pid=,ppid=,comm=,args='], { encoding: 'utf8', timeout: 30e3 });
+    all = out.split('\n').map(l => l.trim().match(/^(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean).map(m => ({ pid: +m![1], ppid: +m![2], name: basename(m![3]), cmd: m![4] }));
+  }
+  return notSelf(all, process.pid);
+}
+// Our own process and its callers (`agent-merge.cjs finish <branch>`, the shell that ran it) name the worktree in their
+// command lines: they are not users of it (every finish was refused as "referenced by a running ... process"). Git Bash
+// forks break the parent chain on Windows, so a command line that runs the cleaner itself counts as self too.
+const CLEANER = /agent-merge\.cjs["']?\s+finish\s|cleanup\.ts["']?\s+(worktrees|all|builds|saves)\b/;
+export function notSelf(all: Proc[], pid: number): Proc[] {
+  const by = new Map(all.map(p => [p.pid, p])), self = new Set<number>();
+  for (let p = by.get(pid); p && !self.has(p.pid); p = by.get(p.ppid)) self.add(p.pid);
+  return all.filter(p => !self.has(p.pid) && !CLEANER.test(p.cmd));
 }
 function ghState(repo: string, branch: string): string {
   const env = { ...process.env, ...(process.env.PERSONAL_GITHUB_TOKEN ? { GH_TOKEN: process.env.PERSONAL_GITHUB_TOKEN } : {}) };
@@ -249,6 +262,12 @@ function selfCheck(): number {
       assert.ok(TEMP_SAVE.test(s), `temp save ${s}`);
     for (const s of ['Baseline-BP-Spring', 'Repro-family-v021', 'ApexTest-Town', 'Story-BP-s1', 'Validation-SV-fixes']) assert.ok(!TEMP_SAVE.test(s), `not temp ${s}`);
     assert.equal(('https://github.com/loinyx/Sims3-ApexRadiance.git'.match(GH_REPO) || [])[1], 'loinyx/Sims3-ApexRadiance');
+    { // finish's own caller chain is not a user of the worktree; a sibling chain is
+      const ps: Proc[] = [{ pid: 1, ppid: 0, name: 'bash.exe', cmd: 'bash' }, { pid: 2, ppid: 1, name: 'node.exe', cmd: 'node tools/agent-merge.cjs finish bugfix/x-1117' },
+        { pid: 3, ppid: 2, name: 'node.exe', cmd: 'node cleanup.ts worktrees --branch bugfix/x-1117' }, { pid: 4, ppid: 0, name: 'bash.exe', cmd: 'bash probe-out/queue/chain-x.sh' },
+        { pid: 5, ppid: 9, name: 'bash.exe', cmd: 'bash.exe -c "cd /c/r && node tools/agent-merge.cjs finish bugfix/x-1117"' }];
+      assert.deepEqual(notSelf(ps, 3).map(p => p.pid), [4], 'own process + ancestors dropped, others kept');
+    }
     assert.equal(('git@github.com:rodneypantonial/dxvk-remix.git'.match(GH_REPO) || [])[1], 'rodneypantonial/dxvk-remix');
     assert.equal('https://gitlab.com/a/b.git'.match(GH_REPO), null);
     assert.deepEqual('node tools/harness/queue.ts $QD/gc-idle-gate-correct-1117-master-1117b.json --only bp'.match(JSON_REF), ['$QD/gc-idle-gate-correct-1117-master-1117b.json']);
