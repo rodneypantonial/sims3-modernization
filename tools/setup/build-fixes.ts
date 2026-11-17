@@ -104,6 +104,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMegaphoneRun value="False" />
     <kDragonCurseRun value="False" />
     <kVirtualHomeWalk value="False" />
+    <kSpeedSkipLevel value="False" />
+    <kSpeedSkipNoActor value="False" />
+    <kSpeedRecalcLock value="False" />
+    <kSpeedLockOwner value="False" />
+    <kAlarmZeroPeriod value="False" />
+    <kHeartBrokenBcast value="False" />
     <kWakeHooks value="False" />
     <kWakePark value="False" />
     <kWakePoll value="False" />
