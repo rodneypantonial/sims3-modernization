@@ -43,7 +43,10 @@ const SECRETS: [string, RegExp][] = [
   ['private key', /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/],
 ];
 const SHORTCUTS = ['GoHome', 'BuildingTrip', 'LotTrip', 'VirtualHome'];
-export const MARKER = join(ROOT, 'probe-out', 'publish-public-last.json');
+// the main checkout's probe-out: a queue run from a worktree reads the same marker (2026-11-16/17: each worktree had none, so
+// every worktree queue end re-synced as "no sync marker yet")
+const MAIN = (() => { try { return resolve(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: ROOT, encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(), '..'); } catch { return ROOT; } })();
+export const MARKER = join(MAIN, 'probe-out', 'publish-public-last.json');
 const sha256 = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 
 // --- pure checks (self-checked) ---

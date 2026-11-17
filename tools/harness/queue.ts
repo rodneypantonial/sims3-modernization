@@ -239,6 +239,7 @@ export function allowedCorrection(xml: string, allow: string[]): boolean {
   return lines.length > 0 && lines.every(l => res.some(r => r.test(l)));
 }
 import { EA_PACKAGE_LOCK } from '../dump-locks.ts';
+import { MARKER } from '../publish-public.ts';
 import { clickLines, dumpHungGame, GUARD_MS, logTail, type ModeSnap, modeExit, modeSnap, noSafeButton, PKG_ABBA, pkgAbba } from './game-alive.ts';
 import { BIN, EA_LAUNCHER, EA_URI, GAME_EXE, gameRunning, isSteamGame, killLeftovers, LAUNCH, logUntrackedGame, MACHINE, machineTag, relaunched, seenPids } from './game-exe.ts';
 import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, type FailFast } from './routing-failfast.ts';
@@ -1022,6 +1023,7 @@ export function routeHookState(ini: string, n: any): string {
 // post-run self check: [RouteAsync] on but no async job started = the async arm never ran ('' when fine)
 export function asyncIdle(ini: string, c0: any, c1: any): string {
   if (iniNum(ini, 'RouteAsync', 'Enabled') !== 1 || iniNum(ini, 'RouteAsync', 'Mode') < 1) return '';
+  if (c1?.error) c1 = null;  // an error reply ("script has been destroyed" after an early-gate stop) is no answer, not an asi without the counter
   if (!c1 || !('asyncStarted' in c1)) return `UNKNOWN: [RouteAsync] on but /native ${c1 ? 'has no asyncStarted' : 'did not answer'}: run void`; // docs/236: absent is never ok
   const d = Number(c1.asyncStarted) - Number(c0?.asyncStarted ?? 0);
   return d > 0 ? '' : `self check: [RouteAsync] on but ${d} async route jobs started (invokeHook ${c1.invokeHook ?? '?'}): async off, run void`;
@@ -1057,6 +1059,7 @@ export const ACTIVITY: { what: string; on: string[]; counters: string[]; fix?: s
     counters: ['stuckcheckcap_marked', 'stuckcheck_noplan', 'stuckcheck_notstuck', 'stuckcheck_rearmed', 'stuckcheck_reset'] })),
 ];
 export function featureIdle(ini: string, c0: any, c1: any): string[] {
+  if (c1?.error) c1 = null;  // as asyncIdle
   return ACTIVITY.filter(a => !a.fix && a.on.every(k => iniNum(ini, k.split('.')[0], k.split('.')[1]) >= 1)).flatMap(a => {
     const miss = c1 ? a.counters.filter(k => !(k in c1)) : a.counters; // docs/236: an absent counter is UNKNOWN, never ok (was: skipped)
     if (miss.length) return [`UNKNOWN: ${a.what} on but ${miss.join('+')} missing from /native${c1 ? ' (asi without the counter)' : ' (no answer)'}: run void`];
@@ -1304,6 +1307,11 @@ function publishMessage(sha: string, queueName: string, subjects: string[], cap 
   const more = subjects.length - cap;
   return `\u{1F4DD} Sync: local master ${sha} after queue ${queueName}\n\n${subjects.slice(0, cap).map(x => `- ${x}`).join('\n')}${more > 0 ? `\n- ... and ${more} more` : ''}\n`;
 }
+// the cause is gh's/git's own stderr on the row after "Command failed: <cmd>" (2026-11-17: only that first row was kept)
+function publishReason(rows: string[]): string {
+  const at = Math.max(rows.findIndex(l => /^publish-public:/.test(l)), 0);
+  return (rows.slice(at, at + 2).join(' | ').replace(/^publish-public: /, '') || 'unknown').slice(0, 400);
+}
 function publishAtEnd(queueName: string): void {
   const plan = publishPlan(process.env, !!values['no-publish'], !!values['dry-run']);
   const failed = join(OUT, 'publish-failed');
@@ -1313,7 +1321,7 @@ function publishAtEnd(queueName: string): void {
     const sha = git('rev-parse', '--short=8', 'master');
     let subjects: string[] = [];
     try {
-      const m = JSON.parse(readFileSync(join(ROOT, 'probe-out', 'publish-public-last.json'), 'utf8'));
+      const m = JSON.parse(readFileSync(MARKER, 'utf8'));
       subjects = git('log', '--format=%s', '-n', '200', `${m.sha}..master`).split(/\r?\n/).filter(Boolean);
     } catch { subjects = git('log', '--format=%s', '-n', '20', 'master').split(/\r?\n/).filter(Boolean); }
     const msg = join(OUT, 'publish-message.txt');
@@ -1326,7 +1334,7 @@ function publishAtEnd(queueName: string): void {
   } catch (e: any) {
     const text = `${e?.stderr ?? ''}\n${e?.message ?? e}`.split(plan.token).join('<token>');
     const rows = text.split(/\r?\n/).filter(Boolean);
-    const reason = rows.find(l => /^publish-public:/.test(l))?.replace(/^publish-public: /, '') ?? rows[0] ?? 'unknown';
+    const reason = publishReason(rows);
     log(`publish: FAILED: ${reason}`);
     try { writeFileSync(failed, `${new Date().toISOString()} ${reason}\n`); } catch { /* best effort */ }
   }
@@ -1370,6 +1378,9 @@ if (values['self-check']) {
     assert.equal(publishPlan({ GH_TOKEN: 't' }, false, false).run, true, 'GH_TOKEN alone');
     assert.equal(publishPlan({ PERSONAL_GITHUB_TOKEN: 'p', GH_TOKEN: 'g' }, false, false).token, 'p', 'personal token wins');
     assert.equal(publishPlan({}, false, false).run, false, 'no token');
+    assert.equal(publishReason(['(node) warning', 'publish-public: Command failed: gh api user -q .login', 'HTTP 401: Bad credentials (https://api.github.com/user)']), 'Command failed: gh api user -q .login | HTTP 401: Bad credentials (https://api.github.com/user)');
+    assert.equal(publishReason(['publish-public: git add timed out after 30 s']), 'git add timed out after 30 s');
+    assert.equal(publishReason([]), 'unknown');
     assert.equal(publishPlan({ PERSONAL_GITHUB_TOKEN: 't' }, true, false).run, false, '--no-publish');
     assert.equal(publishPlan({ PERSONAL_GITHUB_TOKEN: 't', TS3_NO_PUBLISH: '1' }, false, false).run, false, 'TS3_NO_PUBLISH=1');
     assert.equal(publishPlan({ PERSONAL_GITHUB_TOKEN: 't' }, false, true).run, false, 'dry run');
@@ -1590,6 +1601,8 @@ if (values['self-check']) {
   assert.deepEqual(featureIdle(fIni, { rgEntries: 5, usfDeferred: 1, rcDeferred: 2, rcWould: 0 }, { rgEntries: 5, usfDeferred: 7, rcDeferred: 2, rcWould: 0 }),
     ['self check: [RouteGate] Enforce on but rgEntries rose 0: feature idle, run void', 'self check: [RouteAsync] RefcountGuard on but rcDeferred+rcWould rose 0: feature idle, run void']);
   assert.deepEqual(iniFeaturesOn('[General]\nLog=1\n[RouteAsync]\nEnabled=1\nMode=1\n[WaterJps]\nEnabled=0\n[LotSinCos]\r\nEnabled = 1\r\n'), ['RouteAsync', 'LotSinCos']);
+  assert.match(asyncIdle(raOn, {}, { error: 'InvalidOperationError: script has been destroyed' }), /\/native did not answer: run void/);
+  assert.ok(featureIdle(fIni, {}, { error: 'x' }).every(l => l.endsWith('(no answer): run void')), 'an error reply is no answer');
   assert.deepEqual(featureIdle(fIni, {}, { rgEntries: 3 }), ['UNKNOWN: [Discourage] DeferFootprint on but usfDeferred missing from /native (asi without the counter): run void',
     'UNKNOWN: [RouteAsync] RefcountGuard on but rcDeferred+rcWould missing from /native (asi without the counter): run void'], 'docs/236: absent counters are UNKNOWN');
   const vIni = '[WaterJps]\nEnabled=1\nVerify=1\n[LotSinCos]\nEnabled=1\nVerify=0\n';
