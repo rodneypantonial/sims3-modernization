@@ -6,6 +6,7 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 using AutonomyT = Sims3.Gameplay.Autonomy.Autonomy;
@@ -177,6 +178,60 @@ namespace Ts3Fixes
             }
             foreach (Sim s in LotManager.Actors)
                 if (s != null && s != actor) AutShadowNative.AddRow(s.ObjectId.Value, Reachable(s) ? 1 : 2);
+            LocalRows(q, actor);
+        }
+
+        // ---- piece 4 (L4): object rows for every local target ----
+        // The targets of every pair the replay will walk (same sources, same map lists, read here on the sim thread at the
+        // request) get an object row (kind 0: the (ulong) ICs and GetTask, refreshed at the cut when dirty, docs/122 §2.3), so
+        // their ICs answer from the cut instead of aborting on the worker. Sims are rows already (kind 1/2 above). Cap
+        // kMaxLocalObjs per request (the native table is shared, AS_CAP 8192 rows; `full` counts its refusals: read it in the Mode R runs). Cut cost: ts3native's
+        // cutUs / cutMaxUs / full counters of the same run.
+        // Counters [1182] target rows added, [1183] requests that hit the cap, [1184] most rows in one request.
+        const int kMaxLocalObjs = 256, kCLpRows = 1182;  // ~22 (ulong) object ICs per object: 256 objects = ~5.6k of AS_CAP 8192 rows
+        static readonly Dictionary<ulong, bool> sLocObjSeen = new Dictionary<ulong, bool>();
+        static int sLocRowN;
+        static bool sLocRowCap;
+
+        static void LocalRows(Request q, Sim actor)
+        {
+            sLocObjSeen.Clear(); sLocRowN = 0; sLocRowCap = false;
+            int m = q.LSrc;
+            if ((m & 1 << AutShadowLocalCore.kSrcLotMap) != 0) LocalRowsMap(q, q.LLot.Map);
+            if ((m & 1 << AutShadowLocalCore.kSrcOwnMap) != 0) LocalRowsMap(q, actor.SimCommodityInteractionMap);
+            if ((m & 1 << AutShadowLocalCore.kSrcOtherSims) != 0) for (int i = 0; i < q.LSims.Count; i++) LocalRowsMap(q, q.LSims[i].SimCommodityInteractionMap);
+            if ((m & 1 << AutShadowLocalCore.kSrcInventory) != 0 && actor.Inventory != null) LocalRowsMap(q, actor.Inventory.CommodityInteractionMap);
+            if ((m & 1 << AutShadowLocalCore.kSrcSituations) != 0) LocalRowsList(q.LSit);
+            if ((m & 1 << AutShadowLocalCore.kSrcSolo) != 0) LocalRowsList(actor.SoloInteractions);
+            int[] c = PatchCounters();
+            c[kCLpRows] += sLocRowN;
+            if (sLocRowCap) c[kCLpRows + 1]++;
+            if (sLocRowN > c[kCLpRows + 2]) c[kCLpRows + 2] = sLocRowN;
+            sLocObjSeen.Clear();  // no destroyed object id kept between requests
+        }
+
+        static void LocalRowsMap(Request q, CommodityInteractionMap map)
+        {
+            if (map == null) return;
+            if (q.C != CommodityKind.None) { LocalRowsList(map.InteractionsForCommodity(q.C)); return; }
+            for (int k = 0; k < q.LKindN; k++) LocalRowsList(map.InteractionsForCommodity((CommodityKind)q.LKinds[k]));
+        }
+
+        static void LocalRowsList(List<InteractionObjectPair> list)
+        {
+            if (list == null) return;
+            for (int j = 0; j < list.Count; j++)
+            {
+                InteractionObjectPair iop = list[j];
+                IGameObject t = iop != null ? iop.Target : null;
+                if (t == null || t is Sim || t.HasBeenDestroyed) continue;
+                ulong id = t.ObjectId.Value;
+                if (sLocObjSeen.ContainsKey(id)) continue;
+                if (sLocRowN >= kMaxLocalObjs) { sLocRowCap = true; return; }
+                sLocObjSeen[id] = true;
+                AutShadowNative.AddRow(id, 0);
+                sLocRowN++;
+            }
         }
 
         static CommodityKind sLocC;  // c of the open B7 (AutLocalHook), read by LocalFill
