@@ -309,6 +309,11 @@ Ranks 1 and 3 are built (§9); no other household path changed. Every redesign a
 
 ## 10. Rank 5 started 2026-11-17: piece 1 (branch `feature/hhtoo-local-1117`, NOT RUN)
 
+**PARKED 2026-11-18 after piece 5 (Rodney).** The rule review says household Sims must score every local pair live, so piece 6
+(L7 exact consumer) has zero household gain plus a wait, and its NPC gain is already covered by the seen-NPC exact path. Pieces 1-5
+are on master, inert, default off. Branch `feature/hhtoo-local6-1118` (263f3841a) stays unmerged for reference; its queue
+`hhtoo-local-act-correct-1118.json` is not to run. The queued chain-1118a rows / Mode R jobs (pieces 3-5) run as planned.
+
 Rodney's go: "HouseholdToo build it". Gate state [measured]: rank 3 (`hhsearch-sv`) voided twice on the DoorMemoX self-check, no values; the L8 rerun passed but its tier-2 A0 share is 5-13% of items (BP 1,362 / 10,642 and 1,647 / 15,520, IP 703 / 14,122), under the §2.3 stop rule's 50%. Building anyway on Rodney's go; the stop rule stays the main risk (decision for Rodney after the coverage run).
 
 - **Piece 1 (built):** local allow-list L3 (`tools/autonomy-allow-local.ts` writes `mods/ts3fixes/src/AutShadowLocalList.cs` from `docs/data/autonomy-tier2.csv`: 238 ready local definitions) and the coverage probe `autt2lcov` (default off, needs `autt2l0`, read-only for every Sim): each counted local search's C2 calls timed and filed on/off that list per actor class, counters fixes-1145..1157 (agent `aut_lcov_*`). Name-only match, so the on-list share is an upper bound [inferred].
