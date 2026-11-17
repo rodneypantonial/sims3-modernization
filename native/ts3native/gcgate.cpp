@@ -98,6 +98,9 @@ static bool ApplyGcIdleGate(const wchar_t* ini) {
     Ts3nCounters& k = ts3native_counters;
     const int mode = GetPrivateProfileIntW(L"GC", L"IdleGate", 0, ini);
     if (!mode) { Log("GC idle gate off (IdleGate=0)"); return false; }
+#ifdef TS3A_TABLE
+    if (ts3a_noaddr) { Log("SKIP GC idle gate ([GC] IdleGate): no EA 1.69 address, docs/232 §8"); return false; }
+#endif
     g_gcgCap = (DWORD)Clamp(GetPrivateProfileIntW(L"GC", L"IdleGateMB", 64, ini), 1, 512) << 20;
     g_gcgPct = Clamp(GetPrivateProfileIntW(L"GC", L"IdleGateHeapPct", 15, ini), 1, 50);
     if (!Matches((void*)(uintptr_t)TS3A(0x00E4C060), kGcgInProgress, sizeof(kGcgInProgress)) ||
