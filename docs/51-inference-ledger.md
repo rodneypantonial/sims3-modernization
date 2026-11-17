@@ -6524,6 +6524,7 @@ Read in the decompiled class library and the call-graph index (`game-copy/analys
 | I-488-3 | 124 §17.12 | The exact path picks as vanilla for seen NPCs (0 dry misses on the crowd) | every pushed score is the game's C1; misses only from pairs left out of the bands (§16.1) | `mono-autshadow-seenexact-1115.json` dry job | top-10, top-1, replay misses 0 | any miss | inferred |
 | I-488-4 | 124 §17.12 | Seen-NPC exact go-live gains ~+4.3 ms/s on the BP crowd, ~0 in natural play | inventory row B11, docs/222 §11.5 | `mono-autshadow-seenexact-timing-1115.json` | outside the pooled noise band | inside it | inferred |
 | I-488-5 | races-handoff §6 | IC pass-through can take at most ~0.5-0.6 ms/s off the sim for today's rows | mono-cost17 object bodies 47-58 us a cut at ~10 cuts/s [measured] | per-IC body split on Mode R BP/IP with tier-2 rows | load-constant ICs >= 1 ms/s | < 1 ms/s | inferred |
+| I-270-37-1 | 270 §37 | The bp-rewind-pilot-a crash (2026-11-17 00:26:05 UTC, eip 0x4BB10607 in no module, bootstrap stub at 0x1E1A0000) is the Frida frames session ending with the run (`--rewind-next`), as the 2026-10-22 frames-unload crash | rerun with no frames session in the pre-rewind job | `rewind-pilot-1116-rerun3-1117` | no crash at the profile end; a later crash at another Frida unload keeps it open | - | inferred |
 
 ## 490. Mono offload redesign for the writers: motive decay and zombies on lot (2026-11-16, docs/275; static + existing samples, no build, no game run)
 
