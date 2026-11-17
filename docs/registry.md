@@ -1,4 +1,8 @@
 # Registry: counter slots and ts3native counter versions
+| 2760-2762 | `SleepQueue597.cs` (`fixes-2760`, contributor range, docs/597 §2), `queueproximity` | built 2026-11-16, default off, proven in game (off BROKEN / on FIXED): places by squared distance (2760) / places that differ with the switch off (2761) / errors (2762) |
+| 2763-2765 | `SleepQueue597b.cs` (`fixes-2763`, contributor range, docs/597 §3), `subroutefail` | built 2026-11-16, default off, proven in game (off BROKEN / on FIXED): route fails skipped after a substitute was pushed (2763) / would be skipped with the switch off (2764) / errors (2765) |
+| 2766-2771 | `MopUnreachable.cs` (`fixes-2766`, contributor range, docs/578 §3b), `mopunreachable` | built 2026-11-15, default off, proven in game (off BROKEN / on FIXED): puddles skipped in a run (2766) / runs that mopped after a skip (2767) / runs ended on an unreachable puddle with others left, switch off (2768) / locations withheld by the memo (2769) / the same seen with the switch off (2770) / errors (2771) |
+| 2772-2774 | `MopUnreachable.cs` (`fixes-2772`, contributor range, docs/578 §3b), `petpuddletile` | built 2026-11-15, default off, proven in game (off BROKEN / on FIXED): pet hits moved to the puddle used (2772) / hits that dried another puddle, switch off (2773) / errors (2774) |
 
 Shared numbers that two PRs must never both take. Test tools, logs and results files refer to them, so a number is never reused or renumbered, even after its fix is removed.
 
