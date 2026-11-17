@@ -521,6 +521,7 @@ namespace Ts3Agent
                     "aut_lp_fail", "aut_lp_abort", "aut_lp_pairexc", "aut_lp_noop", "aut_lp_cacheab", "aut_lp_exc", "aut_lp_refpairs" };
                 for (int i = 0; i < lp.Length; i++) r[lp[i]] = c[1158 + i];
             }
+            if (c.Length > 1184) { r["aut_lp_rows"] = c[1182]; r["aut_lp_rowcap"] = c[1183]; r["aut_lp_rowmax"] = c[1184]; } // AutShadowLocal.cs piece 4 local object rows
             if (c.Length > 537) { r["autoff_tick_items"] = c[534]; r["autoff_tick_a0"] = c[535]; r["autoff_tick_a2"] = c[536]; r["autoff_tick_unfinished"] = c[537]; } // AutOffload.cs autofftick (docs/206 §15)
             if (c.Length > 490) // AutOffload.cs (docs/208 §8): ready store and the apply at the game's own call
             {
