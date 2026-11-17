@@ -11,7 +11,7 @@ Tags: **[verified]** = code or doc line read for this note; **[measured]** = cou
 | 1 | Closest visible lot `autofflot` | Mode R works (IP A0 518 of 1,064, A2 0, exc 0). There is no apply because the camera lot is by definition what the player is looking at, and the residual left after `kHoursMemo` is ~1 ms/s. `kHoursMemo` itself has never run | **Drop the apply**, keep Mode R code. **Save `kHoursMemo`** instead | hoursmemo exactness stamp + correctness/timing |
 | 2 | Tier-2 rows `autofft2` / `Tier2IcRows` / local driver | Not the wrong place for unseen Sims: there is **no unseen local-phase work**. EA's B8 gate already keeps unseen Sims out (0 unseen non-household local searches on BP/IP/SV). The local-phase cost is household (SV 70 ms/s), seen NPCs and side entries | **Drop as an unseen offload.** **Open a new lead**: the SV household local-search rate | SV search-rate probe; HouseholdToo local exact path only after that |
 | 3 | D10 IC pass-through | Never built. Its proof runs (`races-r1`, `races-r2c`) never ran. With `Satb=2` only ICs whose inputs are load-constant stay exact, and the upper bound is 0.5-0.6 ms/s | **Drop** as a performance item. Keep the race runs as a proof gate | none |
-| 4 | Seen-crowd go-live `autliveseen` (B11) | Exact (dry: 540 seen searches, 0 misses). In acting runs it loses: cost guard ratio 3,438 per mille, all 8 windows skipped. The fixed per-search cost (cut, lock waits, band re-score) is larger than the saved B14 scoring | **Park**, switch stays off | optional: cut-riding post (seen search rides an unseen cut) |
+| 4 | Seen-crowd go-live `autliveseen` (B11) | Exact (dry: 540 seen searches, 0 misses). In acting runs it loses: cost guard ratio 3,438 per mille, all 8 windows skipped. The fixed per-search cost (cut, lock waits, band re-score) is larger than the saved B14 scoring | **Dropped 2026-11-17** (§4.3): cut-riding has nothing to ride, go-live cuts never carry 2 requests | none |
 | 5 | G3 whole-stack cost | Every attempt was noise-void. The structure also cannot resolve it: the sim runs flat out, so 5 ms/s ≈ 0.1 ms/iter against a slice sd of ~3 ms/iter. Separate loads start from different states. The prepared G3 queue has an `ourMods:false` arm, which the rewind cannot reuse | **Save** with a two-part design: G3a same-start rewind segments, G3b installed-only price | fix the rewind refusals, then the G3a queue |
 | 6 | D7 K_LIFT | ≤ 0.004 ms/s; would need a runtime relocator for EA handler bytes | **Drop (confirmed)** | none |
 
@@ -168,6 +168,15 @@ Source: `mono-autshadow-seenexact-1116-rerun1-1116-1116b`, master-1116b; jsonl r
 - **Optional save:** option (a).
 - **Stop rule for (a):** the exact guard ratio must stay < 1,000 per mille in ≥ 8 windows of the BP crowd and the timing pair must show ≥ 0, else drop B11 for good.
 
+### 4.3 Option (a) built, smoked twice, dropped (2026-11-17)
+
+Built on `feature/autliveseen-cutride-1116` (switch `autliveseenride`, default off; slots fixes-1085..1090; household, selected and unknown scope never ride, HouseholdToo-lifted household Sims never ride): a seen NPC posts only when `sPosted` (an earlier B13 this frame opened a batch whose cut has not run) and the guard charges a rider no cut words.
+
+- **Smokes** [measured]: `bp-ride-smoke` failed twice on its own gate `autliveseenride_rode > 0 by 200 s` (chain-1116d; rerun1 with a mixed seen/unseen crowd, chain-1117c). Rerun1 at 170 s: rode 0, skipped 8, refused 0, `autunseen_posted` 263.
+- **Why** [verified + measured]: a go-live batch is open only from its first request to the end-of-frame cut (`AutShadow.cs` TryRequest `join = sPosted`, AutFinish clears it); every posting search then waits in `Simulator.Sleep(0)` for the answer (`AutLive.cs` LiveMeta wait loop), so a rider must be a different Sim's B13 later in the same frame. That never happens in practice: the 11-16 BP act crowd (`bp-seen-act-crowd`, master-1116b) took **6,343 cuts for 6,343 requests, `batchMax` 1, `batchCuts` 0** (native.json `autshadow`). Not one cut in a full crowd job served two requests, so the shared cut that §4.2 (a) assumed does not occur.
+- **Upper bound** [inferred, ledger §506]: even if every seen search rode, ~540 seen searches per 10 min x ~1 ms cut = ~0.9 ms/s; with the measured same-frame rate (0 of 6,343) the realistic gain is ~0, under the 0.5 ms/s stop bar. Forcing co-occurrence (the rerun2 `crowd_cancel` stress on `bugfix/ride-mixed-crowd-1117`) would only prove the mechanism under stress, not a gain in play.
+- **Verdict: B11 dropped for good** (stop rule above). `feature/autliveseen-cutride-1116` and `bugfix/ride-mixed-crowd-1117` are not merged; their rerun2 queue is not run. `autliveseen` stays parked and default off. Salvage, if anyone reopens it: a seen search would have to *open* a batch that unseen requests join, which puts the cut on the seen search again (the §4.1 cost); no cheaper shape is known.
+
 ## 5. G3 whole-stack cost (docs/222 §11.5)
 
 ### 5.1 Why every timing was invalid
@@ -241,10 +250,10 @@ Drop confirmed [verified, docs/524 §6]:
 | 1 | `kHoursMemo` exactness stamp (BachelorParty / venue generation) + repin `ts3fixes-hotspots.json` (or a hoursmemo-only queue): correctness (verify mismatches 0, counters > 0), then one bundle timing slot | build + queue | 3.9-4.8 ms/s camera share, up to 5-8 ms/s [inferred] | build ~1 h; queue ~20 min; 2 jobs ~30 min; 1 clean-night slot | none |
 | 2 | Rewind refusal fixes (thread exit after snapshot, bridge op refusal), then the G3a rewind queue (12 jobs per world) + G3b microbench | harness + queue | prices the shipped stack; enables same-start A/B for every later Mono item | rewind fixes: own lane; G3 prep ~2.5 h; game ~40 min per world | rewind pilot |
 | 3 | SV household local-search rate probe (§2.3 A) | small counter add + 1 SV job | lead to an EA retry loop or a real 70 ms/s household load | ~1 h + 12 min | none |
-| 4 | `autliveseen` cut-riding (§4.2 a) | build + 3 jobs | +0.5-1.5 ms/s in crowds [inferred] | ~1-2 h + ~1 h game | rank 2 for a valid timing |
+| 4 | ~~`autliveseen` cut-riding (§4.2 a)~~ dropped 2026-11-17 (§4.3) | - | ~0 (no shared cuts) | - | - |
 | 5 | HouseholdToo local exact path (§2.3 B) | lane L2-L7 | opt-in only; SV-type saves up to ~30-50 ms/s [inferred, wide] | 11-18 h + 6-12 jobs + 1 night | rank 3 result, L8 rerun green, Rodney's go |
 
-Dropped: the `autofflot` apply, D10, D7 (and docs/208 §9.3 zombies, as before). Rodney's decisions needed: rank 5 (opt-in-only gain worth 11-18 h?) and whether B11 gets the rank-4 attempt or is dropped now.
+Dropped: the `autofflot` apply, D10, D7 (and docs/208 §9.3 zombies, as before). Rodney's decisions needed: rank 5 (opt-in-only gain worth 11-18 h?) B11 was tried and dropped (§4.3).
 
 ## 8. Household statement
 

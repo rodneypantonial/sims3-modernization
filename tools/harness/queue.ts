@@ -599,9 +599,9 @@ export function parseQueue(json: unknown): Job[] {
 }
 
 // ts3fixes.applied (agent `patches` .applied): the AutShadow / AutLedger lines and every refused patch, for the job row
-// (docs/51 §188: a refused hook used to leave no trace in the row)
+// (docs/51 §188: a refused hook used to leave no trace in the row); docs/274 §8.4: the R1 dry probe's wrong-hit lines
 export const fixesApplied = (applied: unknown): string[] => (Array.isArray(applied) ? applied.map(String) : [])
-  .filter(l => /^(Aut(Shadow|Ledger)\b|tuned: )/.test(l) || (/^[\w.+]+\.\w+: /.test(l) && !/: ok$/.test(l))).slice(0, 40);
+  .filter(l => /^(Aut(Shadow|Ledger)\b|tuned: |EnvListMemo: wrong hit )/.test(l) || (/^[\w.+]+\.\w+: /.test(l) && !/: ok$/.test(l))).slice(0, 40);
 
 // tuning-gated patches (ts3fixes Fixes.ApplyTuned, docs/124 §17.8): a tuning is on but its patch did not go in, so the switch
 // reads on while the code path is absent (golive-g7 round 1). Every profile/soak job with ts3fixes fails on such a line.
@@ -1938,6 +1938,8 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
     'AutLedger: ts3native Ledger=0 this load (off)', 'TooltipManager.Simulate at patch time: not started', 'Autonomy.CalculateScore: ok']),
     ['Localization.LocalizeString: already compiled', 'AutShadow: game assemblies = accepted set 1', 'AutLedger: ts3native Ledger=0 this load (off)']);
   assert.deepEqual(fixesApplied(null), []);
+  assert.deepEqual(fixesApplied(['EnvListMemo: wrong hit lot 12 room 3 list Sims n 4', 'EnvListMemo: on', 'EnvListMemoX: wrong hit lot 1']),
+    ['EnvListMemo: wrong hit lot 12 room 3 list Sims n 4']);
   assert.deepEqual(fixesApplied(['tuned: tuning-gated patches at app startup', 'tuned: kVenueMemo on: venue score hook patched']),
     ['tuned: tuning-gated patches at app startup', 'tuned: kVenueMemo on: venue score hook patched']);
   assert.deepEqual(tunedFails(['tuned: kVenueMemo on: venue score hook patched', 'tuned: kAutLive on: go-live B14 hook MISSING', 'GoHome.Run: ok']),
