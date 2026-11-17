@@ -1792,6 +1792,30 @@ returns to kernelbase.dll+160f3f (snapshot kernelbase.dll+160f3f)". The snapshot
   loaded: code 2 before the op, park ended, probe back), rewind-refusals on the chain-1117a lines.
 - Unproven until `rewind-pilot-1116-rerun2-1117` runs: that items 2 and 4 go away with the frames session and the save gone.
 
+## 37. Rerun2: the game crashed when the frames session ended (2026-11-17)
+
+`rewind-pilot-1116-rerun2-1117` (chain-1117d, Bin state apex-rewind): bp-rewind-pilot-a died at 00:26:05 UTC (harness saw
+it at 00:26:16), at the end of its 5 min profile and before any rewind op. No minidump, no ts3native crash file.
+
+- **Where** [verified, logs]: the first exception in the job's ts3native.log is `C0000005 at 0x4BB10607` (write to `0x1048`),
+  thread 27860, eip in no module, empty stack refs; ebp's return goes into `0x1E1A004A`. EA's xcpt report shows that block:
+  `53 56 57 8B 5C 24 10 8D 8B 18 00 00 00 51 FF 53 04 85 C0 ... 8D 93 22 02`, a remote-thread bootstrap stub
+  (`call [ebx+4]` on `ebx+0x18`, then a name at `+0x222`), with `ebx`/`esi` = `0x786B0000` (an `MZ` image). Later
+  exceptions on the same thread (`0x4BB1040A`, then S3SS+0x4E313 under EA's crash-report frames `0x4D7001`/`0x58D945`) are
+  crash handling (docs/539 §12.1 pattern).
+- **When** [verified]: the last `-300-frames.csv` row is 00:26:04.567 UTC, 0.9 s before; the frames session (`-t 300`,
+  ended with the run since §36's `--rewind-next`) never logged its dispose line. Same signature as the 2026-10-22 freeze-pan
+  crash (eip `0x409205EA` in no module, at a frames unload) that made 79ec7db8e keep the session.
+- **Who** [inferred]: the stub is a Frida injector bootstrap (LoadLibrary + GetProcAddress of the agent entry); the thread is
+  the frames agent's (or an agent loading while it unloads). Not ts3native (no fault in its code), not Apex (its
+  `ApexRadiance.asi+0xF89D8` first-chance AVs are the known handled ones, docs/270 §24), not the bridge (bridge64 only saw
+  the client exit), not the rewind tool (no op ran). Free address space was 1916 MB (not Error 12); physical load 93 % with
+  build agents running.
+- **/native UNKNOWN lines** [verified]: `-native.json` `before` has 6514 keys, `after` is null: the read after the crash.
+  ts3native was loaded and answering; the same holds for the 1116/1117c bp-ride-smoke lines.
+- **Fix**: `profile-world --rewind-next` starts no frames session (as `rewindGameProfile` already does for rewound jobs). The
+  frames session stays kept in every other run. Rerun: `rewind-pilot-1116-rerun3-1117` (noiseCheck false).
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored

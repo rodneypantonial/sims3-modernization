@@ -346,15 +346,15 @@ const watchDone = side(values.watchstalk, 'watch-stalk.js', 'watchstalk', values
 const lr2Done = side(values.livereads2, 'live-reads2.js', 'livereads2');
 const f4bDone = side(values.f4b, 'f4b-reads.js', 'f4b');
 // frame-times.js lives in tools/harness; side() loads from tools/frida
-const framesOn = !values['no-frames'] && !values['no-prof'] && !values.watchstalk;
+// --rewind-next (docs/270 §37): no frames session at all, as in the rewound jobs (rewindGameProfile noFrames): a kept one refuses
+// the rewind (§36) and ending it crashed the game (bp-rewind-pilot-a 2026-11-17 00:26:05, Frida thread, 1 s after its last row)
+const framesOn = !values['no-frames'] && !values['no-prof'] && !values.watchstalk && !values['rewind-next'];
 // --frames-shared FILE (queue.ts, one per game load): the kept frames session writes the load's frames there; the first window of
 // the load starts it, later ones find it running (a second session would refuse the hooked prologue) and every window copies
 // its own span into <tag>-<secs>-frames.csv at the end (sliceFrames), so readers see one file per run as before
 const framesShared = values['frames-shared'];
-// --rewind-next (queue.ts, docs/270 §36): the game is rewound after this run, so the frames session ends with the run like the
-// other side sessions; kept, its frida-agent.dll and its window-system thread (GetForegroundWindow) refuse the rewind.
-// shortcut: the session is kept after one crash at a frames unload (79ec7db8e, cause unverified); rewind runs take that risk
-const framesDone = side(framesOn && !(framesShared && existsSync(framesShared)), join('..', 'harness', 'frame-times.js'), 'frames', { out: (framesShared ?? `${pre}-${secs}-frames.csv`).replace(/\\/g, '/'), svcsplit: !!values.svcsplit }, !values['rewind-next']);
+// kept in the game (79ec7db8e, after a crash at a frames unload); --rewind-next runs start none (above)
+const framesDone = side(framesOn && !(framesShared && existsSync(framesShared)), join('..', 'harness', 'frame-times.js'), 'frames', { out: (framesShared ?? `${pre}-${secs}-frames.csv`).replace(/\\/g, '/'), svcsplit: !!values.svcsplit }, true);
 // --camera-pan: the agent moves the camera from a sim-thread task (camera_pan), so the scripted pan stops while the sim is frozen;
 // a player's camera keeps moving then (docs/162 §4)
 if (values['camera-pan']) {
