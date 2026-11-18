@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.288-hdrguard1"  // bugfix/crash-class-audit-1118: transform of a method with no IL header returns a NullReferenceException instead of the AV at 0xE6463F (docs/51 §530); on 0.36.287-rc1118n: merge/rc-1118n: RC set = 0.36.286-nohdr1 (bugfix/xform-noheader-log-1118, docs/51 §530) + 0.36.286-s3mm1 (bugfix/s3mm-standdown-1118: [Compat] S3mmStandDown, docs/291 §6, default 1); on 0.36.285-g5p4: feature/gc-markhelpers-p4-1118: [GC] MarkHelpersVerify (docs/287 §8, default 0; g5VerifySub / g5VerifySkip in v214 spares); on 0.36.284-exact1 (feature/r1x-1118)
+#define TS3NATIVE_VERSION "0.36.288-hdrguard2"  // bugfix/crash-class-audit-1118: hdrguard2: guard installed in every config (ApplyIlpGuard); transform of a method with no IL header returns a NullReferenceException instead of the AV at 0xE6463F (docs/51 §530); on 0.36.287-rc1118n: merge/rc-1118n: RC set = 0.36.286-nohdr1 (bugfix/xform-noheader-log-1118, docs/51 §530) + 0.36.286-s3mm1 (bugfix/s3mm-standdown-1118: [Compat] S3mmStandDown, docs/291 §6, default 1); on 0.36.285-g5p4: feature/gc-markhelpers-p4-1118: [GC] MarkHelpersVerify (docs/287 §8, default 0; g5VerifySub / g5VerifySkip in v214 spares); on 0.36.284-exact1 (feature/r1x-1118)
 #endif
 
 typedef unsigned char u8;
@@ -6649,6 +6649,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
         P5Snapshot();                           // P5 M2-1: the code bytes of every site the clone run passes, after every install
         keepLog = ApplyIlPatch(ini) || keepLog;    // docs/506 §2: the transform-entry detour, before Satb (its cold site 0 then registers as a client)
+        ApplyIlpGuard(ini);                        // docs/51 §537: the same detour for the no-IL-header guard when [IlPatch] did not install it
         keepLog = ApplyMintFuse(ini) || keepLog;   // docs/139 §4: matcher call 0xE5C8CA, before MonoScriptHost_Init transforms anything
         keepLog = ApplyMintCall(ini) || keepLog;   // docs/139 §8: after every code patch (checks EA's call path bytes), before Satb
         keepLog = ApplyMonoJit(ini) || keepLog;    // docs/527 §4.1: after every code patch, before [AutShadow]

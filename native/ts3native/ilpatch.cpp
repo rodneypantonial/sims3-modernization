@@ -438,3 +438,16 @@ static bool ApplyIlPatch(const wchar_t* ini) {
     Log("OK   il patch (docs/506 §2, docs/526): %d of %d fixes armed; each is applied at the first transform of its method, on an exact body hash only", armed, kIlpSpecN);
     return true;  // keep the log open for the apply / skip lines
 }
+
+// The no-IL-header guard (docs/51 I-537-hdr4) in every configuration, not only when [IlPatch] or [MonoJit] installed the
+// detour: a managed delegate on a body-less method crashes EA's transform whatever else is on, and with [AutShadow] Satb on
+// alone, Satb's own cold detour owned 0xE643B0 without the guard. Called after ApplyIlPatch and before [MonoJit] / Satb, so
+// both find g_ilpNext and become clients (Satb site 0 then logs no caller address / ebx, as with [IlPatch] on). Cost per
+// transform (once per method): EA's own header call plus a name compare. Crash guard: on unless [IlPatch] HeaderGuard=0.
+static bool ApplyIlpGuard(const wchar_t* ini) {
+    if (g_ilpNext) return false;  // [IlPatch] owns it already, guard included
+    if (!GetPrivateProfileIntW(L"IlPatch", L"HeaderGuard", 1, ini)) { Log("il transform guard: off ([IlPatch] HeaderGuard=0)"); return false; }
+    if (!IlpHook()) { Log("SKIP il transform guard: the transform prologue differs (another mod owns 0xE643B0)"); return false; }
+    Log("OK   il transform guard (docs/51 §537): a method with no IL header gets a NullReferenceException, not EA's AV at 0x00E6463F");
+    return false;
+}
