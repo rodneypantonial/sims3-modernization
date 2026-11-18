@@ -2452,6 +2452,53 @@ namespace Ts3Fixes
                 throw new InvalidOperationException(what + " " + h.Name + " returns " + h.ReturnType.Name + ", original returns " + t.ReturnType.Name + ": not patched");
         }
 
+        // docs/293: the callee bodies the game's IL transform inlines at a call site instead of emitting a call (GenerateCode
+        // 0xE5DE08-0xE5E3A9 [verified, capstone]; tested on the body alone: no exception clause and no local unless it
+        // starts with ret). 1 = starts with ret (the arguments are popped), 2 = ldsfld; ret, 3 = ldarg.0; ldfld; ret,
+        // 4 = ldarg.0; ldarg.1; stfld; ret, 5 = volatile. ldsfld; ret, 6 = ldsfld; ldfld; ret; 0 = a call.
+        internal static int InlineShape(byte[] il, bool localsOrClauses, int paramCount)
+        {
+            if (il == null || il.Length == 0) return 0;
+            if (il[0] == 0x2A) return 1;
+            if (localsOrClauses) return 0;
+            int n = il.Length;
+            if (n == 6 && paramCount == 0 && il[0] == 0x7E && il[5] == 0x2A) return 2;
+            if (n == 7 && paramCount == 0 && il[0] == 2 && il[1] == 0x7B && il[6] == 0x2A) return 3;
+            if (n == 8 && paramCount == 1 && il[0] == 2 && il[1] == 3 && il[2] == 0x7D && il[7] == 0x2A) return 4;
+            if (n == 8 && paramCount == 0 && il[0] == 0xFE && il[1] == 0x13 && il[2] == 0x7E && il[7] == 0x2A) return 5;
+            if (n == 11 && paramCount == 0 && il[0] == 0x7E && il[5] == 0x7B && il[10] == 0x2A) return 6;
+            return 0;
+        }
+
+        // Pure: does replacing a body of this shape by one the transform calls (or the reverse) change the length of the
+        // callers' code? Not for an instance field getter or setter of a non-struct type: ldfld / stfld take 2 words, as a
+        // call does (struct fields take 4). Every other inlined shape differs from the 2-word call.
+        internal static bool InlineShapeMovesLayout(int shape, bool structField)
+        {
+            return shape != 0 && ((shape != 3 && shape != 4) || structField);
+        }
+
+        static bool IsStructType(Type t) { return t != null && t.IsValueType && !t.IsPrimitive && !t.IsEnum; }
+
+        // 0 = swapping this method's body leaves its callers' code layout alone, else its inline shape. A saved task frame
+        // holds a raw word index into its method's code (ScriptCore.TaskFrame.mIPOffset, guarded only by an IL checksum), so
+        // a swap that turns an inlined call site into a call, or back, makes saves resume inside an instruction: in the
+        // game without this mod, in a build with another set of hooks, and a vanilla save here (the McCall+0x42 crash of
+        // 2026-11-19: Lot.get_ChanceOfGoingToCommunityLotByCar, one word in MetaRabbitHoleInteraction.Run).
+        static int SwapMovesLayout(MethodInfo m)
+        {
+            try
+            {
+                MethodBody b = m.GetMethodBody();
+                if (b == null) return 0;
+                ParameterInfo[] ps = m.GetParameters();
+                int shape = InlineShape(b.GetILAsByteArray(), b.LocalVariables.Count != 0 || b.ExceptionHandlingClauses.Count != 0, ps.Length);
+                bool structField = shape == 3 ? IsStructType(m.ReturnType) : shape == 4 && IsStructType(ps[0].ParameterType);
+                return InlineShapeMovesLayout(shape, structField) ? shape : 0;
+            }
+            catch (Exception) { return 0; }  // no readable body: nothing the transform could inline
+        }
+
         // Swaps that went in, per hook class. A method swapped by two hooks (HitchCause's and a fix's on Lot.UpdateDoorPrivacy,
         // PetPoolOrphan's and petpoolghost's on PetPool.RandomRemovePet) chains: the later hook's stub receives the earlier
         // hook's body. sPatched maps the method to the later hook only, so the live-path asserts count here (s58).
@@ -2472,6 +2519,11 @@ namespace Ts3Fixes
                 // caller's pop/use of the result underflow Mono's transform (transform.c:1170 `td.sp >= td.stack`, int3 at
                 // 0x58D9B6: the game dies on the first call, buycellrecycle v1/v2 2026-11-11), so refuse such pairs
                 PatchSigCheck(t, r, "hook");
+                // docs/293: never move the callers' saved frame offsets (counter [1263] = swaps refused for it)
+                int moved = SwapMovesLayout(t);
+                if (moved != 0) { PatchCounters()[1263]++; throw new InvalidOperationException("REFUSED: the game inlines this method at its call sites (shape " + moved + "), a hook would move saved task frames (docs/293)"); }
+                moved = SwapMovesLayout(r);
+                if (moved != 0) { PatchCounters()[1263]++; throw new InvalidOperationException("REFUSED: the hook body " + r.Name + " would be inlined at the call sites (shape " + moved + "), that would move saved task frames (docs/293)"); }
                 if (stub != null) PatchSigCheck(t, hook.GetMethod(stub, all), "stub");
                 Type sdOwner = t.DeclaringType;  // docs/576 §1: the class the save must name (SwapMethod moves the class word)
                 string swName = AutShadowCore.MemberName(t);  // G-M6: callers' IL hashes name t as before the swap

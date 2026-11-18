@@ -400,7 +400,27 @@ static void* IlpTransform(BYTE* rm, void* ctx) {
     if (!ok) return g_ilpNext(rm, ctx);
     return IlpTransformPatched(si, rm, ctx, hdr, first);
 }
+static volatile LONG g_ydOn;  // [MonoDiag] YieldDiag (yielddiag.cpp, log only): repeat transforms with another code layout
+static void YdRetransform(BYTE* rm, const unsigned short* old, int oldWords, const unsigned short* oldAt);
+static int YdKeep(const BYTE* rm, unsigned short* old, const unsigned short** at) {
+    __try {
+        *at = *(const unsigned short* const*)rm;
+        if (!*at) return -1;
+        const int w = *(const unsigned short*)(rm + 0x3A);
+        memcpy(old, *at, (w < 2048 ? w : 2048) * 2);
+        return w;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+}
 static void* __cdecl IlpXform(BYTE* rm, void* ctx) {
+    if (g_ydOn && rm) {
+        unsigned short old[2048];
+        const unsigned short* at = NULL;
+        const int ow = YdKeep(rm, old, &at);
+        void* r = IlpTransform(rm, ctx);
+        if (!r && g_ilpPost) g_ilpPost(rm, ctx);
+        if (!r && ow >= 0) YdRetransform(rm, old, ow, at);
+        return r;
+    }
     void* r = IlpTransform(rm, ctx);
     if (!r && rm && g_ilpPost) g_ilpPost(rm, ctx);
     return r;
