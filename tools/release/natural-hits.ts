@@ -77,9 +77,11 @@ const list = (s: unknown) => String(s ?? '').split(',').map(x => x.trim()).filte
 
 type Agg = { kind: 'native' | 'ts3fixes'; runsOn: number; runsMeasured: number; runsOnNatural: number; onInferred: number; hitsNatural: number; hitRunsNatural: number;
   hitsRepro: number; hitRunsRepro: number; offHits: number; offHitRuns: number; errCount: number; crashHitRuns: number; scriptErrorHitRuns: number;
-  examples: string[]; naturalVerified?: boolean };
+  examples: string[]; bases: Record<string, number>; naturalVerified?: boolean };
 const agg = (kind: Agg['kind']): Agg => ({ kind, runsOn: 0, runsMeasured: 0, runsOnNatural: 0, onInferred: 0, hitsNatural: 0, hitRunsNatural: 0, hitsRepro: 0, hitRunsRepro: 0,
-  offHits: 0, offHitRuns: 0, errCount: 0, crashHitRuns: 0, scriptErrorHitRuns: 0, examples: [] });
+  offHits: 0, offHitRuns: 0, errCount: 0, crashHitRuns: 0, scriptErrorHitRuns: 0, examples: [], bases: {} });
+// the base a row ran on (queue.ts row.base from 2026-11-18: repo / dogfood <id> / iniBase <path> / release / none)
+export const baseOf = (row: any) => String(row.base ?? 'unrecorded (before 11-18)');
 
 export type Catalog = { native: Map<string, string[]>; repoIni: Record<string, Record<string, string>>; names: Map<string, string>; defaults: Map<string, boolean> };
 const nameList = new WeakMap<Catalog, string[]>();
@@ -129,7 +131,7 @@ export function census(rows: { row: any; nativeJson: any }[], cat: Catalog, min:
       const a = res[s.sw] ??= agg(s.kind);
       if (s.on === false) { if (s.offHit > 0) { a.offHits += s.offHit; a.offHitRuns++; } continue; }
       if (s.on === null && !s.hit) continue;
-      a.runsOn++; if (s.measured) a.runsMeasured++; if (!rep) a.runsOnNatural++; if (s.inferred) a.onInferred++;
+      a.runsOn++; a.bases[baseOf(row)] = (a.bases[baseOf(row)] ?? 0) + 1; if (s.measured) a.runsMeasured++; if (!rep) a.runsOnNatural++; if (s.inferred) a.onInferred++;
       a.errCount += s.err;
       if (s.hit > 0) {
         if (rep) { a.hitsRepro += s.hit; a.hitRunsRepro++; } else { a.hitsNatural += s.hit; a.hitRunsNatural++; }
@@ -212,6 +214,8 @@ function selfCheck() {
     { row: { queue: 'q', job: 'old', run: { profile: { fixesOn: 'bouncerskip' } }, fixActivity: { counters: { bouncerskip_skipped: { before: null, after: 2 } } } }, nativeJson: null },
     { row: { queue: 'v', job: 'vanilla', ourMods: false }, nativeJson: null }], cat, 3);
   assert.deepEqual([r['[PkgLock]'].runsOn, r['[PkgLock]'].hitsNatural, r['[PkgLock]'].hitRunsNatural, r['[PkgLock]'].naturalVerified, r['[PkgLock]'].offHitRuns], [3, 3, 2, true, 0]);
+  assert.deepEqual(r['[PkgLock]'].bases, { 'unrecorded (before 11-18)': 3 });
+  assert.deepEqual(census([nat(1, { base: 'dogfood x 1234' })], cat, 3)['[PkgLock]'].bases, { 'dogfood x 1234': 1 });
   assert.equal(r['[GC]'].hitsNatural, 15, 'gcRuns counts, gcFails is an error field');
   assert.deepEqual([r.mooddrift.runsOn, r.mooddrift.hitsNatural, r.mooddrift.onInferred], [5, 6, 1]);
   assert.deepEqual([r.bouncerskip.runsOn, r.bouncerskip.hitsNatural, r.bouncerskip.naturalVerified], [1, 2, false], 'below --min');
@@ -232,7 +236,7 @@ if (import.meta.main) {
   if (!existsSync(dir)) { console.error(`no queue dir ${dir}`); process.exit(1); }
   const cat = loadCatalog(), rows = loadRows(dir, since), res = census(rows, cat, min);
   const vs = JSON.parse(readFileSync(join(ROOT, 'docs', 'data', 'verified-switches.json'), 'utf8')).switches ?? [];
-  const out = { schema: 1, generated: new Date().toISOString(), since, rows: rows.length, min, about: 'tools/release/natural-hits.ts (docs/279 "Natural evidence"): per-switch natural-play evidence from queue rows; verifiedSwitches = docs/data/verified-switches.json entries with their members\' natural status', verifiedSwitches: crossRef(vs, res, cat.names), switches: res };
+  const out = { schema: 1, generated: new Date().toISOString(), since, rows: rows.length, rowsByBase: rows.reduce((m: Record<string, number>, r) => ({ ...m, [baseOf(r.row)]: (m[baseOf(r.row)] ?? 0) + 1 }), {}), min, about: 'tools/release/natural-hits.ts (docs/279 "Natural evidence"): per-switch natural-play evidence from queue rows; verifiedSwitches = docs/data/verified-switches.json entries with their members\' natural status', verifiedSwitches: crossRef(vs, res, cat.names), switches: res };
   const md = markdown(res, { since, rows: rows.length, min }, cat);
   if (values['dry-run']) console.log(md);
   else { writeFileSync(join(ROOT, 'docs', 'data', 'natural-hits.json'), `${JSON.stringify(out, null, 1)}\n`); writeFileSync(join(ROOT, 'docs', 'data', 'natural-hits.md'), md); console.log(`natural-hits: ${rows.length} rows since ${since}, ${Object.keys(res).length} switches -> docs/data/natural-hits.json, natural-hits.md`); }
