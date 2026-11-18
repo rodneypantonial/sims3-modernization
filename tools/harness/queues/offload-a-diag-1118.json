@@ -30,21 +30,23 @@
   },
   "^OK   lot stream: ready 0x[0-9A-F]+ ": {
    "match": [
-    "OK   lot stream: ready 0x9F (Mode=1, event log on, ObjLogMs=5)"
+    "OK   lot stream: ready 0xBF (Mode=1, event log on, ObjLogMs=5)"
    ],
    "noMatch": [
     "FAIL lot stream: ready 0x1B (Mode=1, event log on, ObjLogMs=5)",
     "lot stream disabled (Enabled=0)"
    ]
   },
-  "^(SKIP|FAIL) (job queue|lot stream)": {
+  "^(SKIP|FAIL) (job queue|lot stream|detour CreateThumbnailTexture)": {
    "match": [
     "SKIP job queue sim pump: vtable slot 0x00FD97C8 holds 0x12345678, not RunJobs 0x0059A430",
     "FAIL lot stream: ready 0x1B (Mode=1, event log on, ObjLogMs=5)",
-    "SKIP lot stream: RunJobs (lot stream) prologue at 0x0059A430 differs (found 00), nothing hooked"
+    "SKIP lot stream: RunJobs (lot stream) prologue at 0x0059A430 differs (found 00), nothing hooked",
+    "SKIP detour CreateThumbnailTexture (lot stream thumb): prologue at 0x00D5D910 differs"
    ],
    "noMatch": [
-    "OK   lot stream: ready 0x9F (Mode=1, event log on, ObjLogMs=5)"
+    "OK   lot stream: ready 0xBF (Mode=1, event log on, ObjLogMs=5)",
+    "OK   detour CreateThumbnailTexture (lot stream thumb) at 0x00D5D910"
    ]
   }
  },
@@ -83,14 +85,14 @@
      "ab": "simskipshared"
     }
    },
-   "nativeRequire": "jqSimPumps>=1,pumpCalls>=1",
+   "nativeRequire": "jqSimPumps>=1,pumpCalls>=1,@lsReady>=160",
    "logRequire": {
     "^ts3native 0.36.278-offloada1 ": 1,
     "^OK   job queue sim pump: vtable slot 0x[0-9A-F]{8} -> stub": 1,
     "^OK   lot stream: ready 0x[0-9A-F]+ ": 1
    },
    "logForbid": {
-    "^(SKIP|FAIL) (job queue|lot stream)": 0
+    "^(SKIP|FAIL) (job queue|lot stream|detour CreateThumbnailTexture)": 0
    },
    "earlyGates": [
     {
@@ -136,14 +138,14 @@
      "ab": "simskipshared"
     }
    },
-   "nativeRequire": "jqSimPumps>=1,pumpCalls>=1",
+   "nativeRequire": "jqSimPumps>=1,pumpCalls>=1,@lsReady>=160",
    "logRequire": {
     "^ts3native 0.36.278-offloada1 ": 1,
     "^OK   job queue sim pump: vtable slot 0x[0-9A-F]{8} -> stub": 1,
     "^OK   lot stream: ready 0x[0-9A-F]+ ": 1
    },
    "logForbid": {
-    "^(SKIP|FAIL) (job queue|lot stream)": 0
+    "^(SKIP|FAIL) (job queue|lot stream|detour CreateThumbnailTexture)": 0
    },
    "earlyGates": [
     {
