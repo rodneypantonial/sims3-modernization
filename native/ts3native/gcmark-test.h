@@ -351,6 +351,107 @@ static void TestG5Stubs() {
     assert(g_g5.fn == TMarkFrom);  // fn survives (a retargeted site never calls NULL)
 }
 
+// P4 [GC] MarkHelpersVerify: G5Verify on a toy block index (2 bottom indices, 5 used blocks + 1 free + a forwarding entry)
+// with a toy GC_mark_some that marks a fixed pattern and dirties everything the check must restore
+static u8 g_tvHdr[6][0x11C];
+static DWORD g_tvBi[2][0x403], g_tvBiHead, g_tvInvalid = 0x1234;
+static const DWORD kTvPat[6] = {0x00000101, 0x80000000, 0x0000F0F0, 0, 0x00000001, 0x00010000};  // live marks, word 5 of each block
+static volatile LONG g_tvScan, g_tvObj, g_tvResc, g_tvWorld, g_tvPend, g_tvStops, g_tvLose, g_tvHang, g_tvRuns;
+static G5E g_tvStk[8], *g_tvBase = g_tvStk, *g_tvTop = g_tvStk - 1;
+static u8 g_tvBl[2][0x2000], *g_tvBlP[2] = {g_tvBl[0], g_tvBl[1]};
+static DWORD* TvMarks(int b) { return (DWORD*)(g_tvHdr[b] + 0x1C); }
+static void __cdecl TvStop() {
+    assert(!g_tvStops && !g_tvWorld);
+    g_tvStops++;
+}
+static void __cdecl TvStart() {
+    assert(g_tvStops == 1 && !g_tvWorld);
+    g_tvStops--;
+}
+static int __cdecl TvMarkSome(void* cold) {
+    assert(cold && g_tvWorld == 1 && g_tvStops == 1);
+    if (g_tvHang) return g_tvTop = g_tvStk + 2, 0;  // never finishes, entries left on the stack
+    if (g_tState == 5) {  // first step of a full mark: collectable blocks arrive cleared, uncollectable ones keep their marks
+        assert(!g_tvObj && !g_tvScan);
+        for (int b = 0; b < 6; b++)
+            assert(TvMarks(b)[5] == (b == 2 || b == 5 ? kTvPat[b] : b == 3 ? 0xDEADu : 0u) && TvMarks(b)[0] == (b == 3 ? 0xDEADu : 0u));
+        g_tState = 3, g_tvObj = 1, g_tvScan = 0x77, g_tTooSmall = 1, g_tvResc += 7, g_tvBl[0][3] |= 0x10, g_tvBl[1][9] ^= 0xFF, g_tvRuns++;
+        return 0;
+    }
+    assert(g_tState == 3);
+    for (int b = 0; b < 6; b++)
+        if (b != 3) TvMarks(b)[5] |= kTvPat[b];
+    if (g_tvLose && g_g5.active) TvMarks(1)[5] = 0;  // the helper mark loses an object
+    g_tState = 0, g_tvScan = 0;
+    return 1;
+}
+static int __cdecl TvLittle(int, void*) { return g_tvPend = 1; }
+static void TestG5Verify() {
+    Ts3nCounters& k = ts3native_counters;
+    assert(G5Init(2, TMarkFrom, &g_tState, &g_tTooSmall) == 2 && k.g5Mode == 1);
+    const int kind[6] = {0, 1, 2, 0, 0, 3};
+    for (int b = 0; b < 6; b++) {
+        memset(g_tvHdr[b], 0, sizeof g_tvHdr[b]);
+        ((DWORD*)g_tvHdr[b])[0] = 4 + b, ((DWORD*)g_tvHdr[b])[4] = b == 3 ? g_tvInvalid : 0x5000 + b, g_tvHdr[b][0x14] = (u8)kind[b];
+    }
+    memset(g_tvBi, 0, sizeof g_tvBi);
+    g_tvBi[0][3] = (DWORD)(uintptr_t)g_tvHdr[0], g_tvBi[0][4] = 1 /* forwarding */, g_tvBi[0][5] = (DWORD)(uintptr_t)g_tvHdr[1];
+    g_tvBi[0][9] = (DWORD)(uintptr_t)g_tvHdr[2], g_tvBi[0][10] = (DWORD)(uintptr_t)g_tvHdr[3] /* free */;
+    g_tvBi[0][0x3FF] = (DWORD)(uintptr_t)g_tvHdr[4], g_tvBi[0][0x400] = (DWORD)(uintptr_t)g_tvBi[1], g_tvBi[0][0x402] = 5;
+    g_tvBi[1][0] = (DWORD)(uintptr_t)g_tvHdr[5], g_tvBi[1][0x402] = 6;
+    g_tvBiHead = (DWORD)(uintptr_t)g_tvBi[0];
+    g_g5v = {&g_tvBiHead, &g_tvInvalid, &g_tvScan, &g_tvObj,   &g_tvResc, &g_tvWorld, &g_tvPend,
+             &g_tvBase,   &g_tvTop,     {&g_tvBlP[0], &g_tvBlP[1]}, TvMarkSome, TvStop,    TvStart};
+    G5VRec rec[8];
+    assert(G5VBlocks(NULL, 0) == 5 && G5VBlocks(rec, 4) == -1 && G5VBlocks(rec, 8) == 5);
+    assert(rec[0].hdr == (DWORD*)g_tvHdr[0] && rec[0].blk == ((5u << 10 | 3) << 12) && rec[3].blk == ((5u << 10 | 0x3FF) << 12) &&
+           rec[4].hdr == (DWORD*)g_tvHdr[5] && rec[4].blk == (6u << 10) << 12);
+    static u8 hdr0[6][0x11C], bl0[2][0x2000];
+    auto arm = [&](DWORD miss) {  // the cycle's marks: the live pattern plus floating garbage (word 0), minus `miss` in block 0
+        for (int b = 0; b < 6; b++) TvMarks(b)[5] = b == 3 ? 0xDEAD : kTvPat[b], TvMarks(b)[0] = b == 3 ? 0xDEAD : b == 2 || b == 5 ? 0 : 0x40 + b;
+        TvMarks(0)[5] &= ~miss;
+        memset(g_tvBl, 0x5A, sizeof g_tvBl);
+        g_tState = 0, g_tTooSmall = 0, g_tvScan = 0x11, g_tvObj = 1, g_tvResc = 3, g_tvTop = g_tvBase - 1, g_tvLose = g_tvHang = g_tvRuns = 0;
+        memcpy(hdr0, g_tvHdr, sizeof hdr0), memcpy(bl0, g_tvBl, sizeof bl0);
+        InterlockedExchange(&k.g5Mode, 1);
+    };
+    auto same = [&] {  // everything back as the cycle left it, the world started
+        return !memcmp(hdr0, g_tvHdr, sizeof hdr0) && !memcmp(bl0, g_tvBl, sizeof bl0) && g_tState == 0 && g_tTooSmall == 0 && g_tvScan == 0x11 &&
+               g_tvObj == 1 && g_tvResc == 3 && g_tvTop == g_tvBase - 1 && !g_tvWorld && !g_tvStops && G5OutsideN() == 0 && !g_g5.active;
+    };
+    const LONG n0 = k.g5VerifyN, bad0 = k.g5VerifyBad, sub0 = k.g5VerifySub, skip0 = k.g5VerifySkip;
+    arm(0);
+    G5Verify();  // clean: helper mark == serial mark, both inside the cycle's marks
+    assert(same() && g_tvRuns == 2 && k.g5VerifyN == n0 + 1 && k.g5VerifyBad == bad0 && k.g5VerifySub == sub0 && k.g5Mode == 1);
+    arm(0), g_tvLose = 1;
+    G5Verify();  // the helper mark lost a bit: bad, latched
+    assert(same() && k.g5VerifyN == n0 + 2 && k.g5VerifyBad == bad0 + 1 && k.g5VerifySub == sub0 && k.g5Mode == 0);
+    arm(0), g_tvLose = 1, InterlockedExchange(&k.g5Mode, 0);
+    G5Verify();  // g5Mode 0: no window, both marks serial, nothing to find
+    assert(same() && k.g5VerifyN == n0 + 3 && k.g5VerifyBad == bad0 + 1 && k.g5Mode == 0);
+    arm(0x100);
+    G5Verify();  // the cycle's marks lack a live object: counted, no latch
+    assert(same() && k.g5VerifyN == n0 + 4 && k.g5VerifyBad == bad0 + 1 && k.g5VerifySub == sub0 + 1 && k.g5Mode == 1);
+    arm(0), g_tvHang = 1, g_g5vMaxMs = 20;
+    G5Verify();  // time limit inside the helper mark: skipped, stack emptied, marks back
+    g_tvHang = 0, g_g5vMaxMs = 60000;
+    assert(same() && k.g5VerifyN == n0 + 4 && k.g5VerifySkip == skip0 + 1 && k.g5Mode == 1);
+    arm(0), g_tState = 1;
+    G5Verify();  // a mark is running: skipped before the world stop
+    assert(g_tState == 1 && g_tvRuns == 0 && k.g5VerifySkip == skip0 + 2 && !memcmp(hdr0, g_tvHdr, sizeof hdr0));
+    // through G5Little: only a call that turns finish pending 0 -> 1 counts as a cycle; every 2nd is checked
+    arm(0), g_g5LittleOrig = TvLittle, g_g5vEvery = 2, g_g5vCycle = 0, g_tvPend = 0;
+    G5Little(1, NULL);
+    assert(g_g5vCycle == 1 && k.g5VerifyN == n0 + 4);
+    G5Little(1, NULL);  // pending already set: not a new cycle
+    assert(g_g5vCycle == 1 && k.g5VerifyN == n0 + 4);
+    g_tvPend = 0;
+    G5Little(1, NULL);
+    assert(g_g5vCycle == 2 && k.g5VerifyN == n0 + 5 && same() && k.g5VerifyBad == bad0 + 1);
+    g_g5vEvery = 0, g_g5vCycle = 0, g_g5LittleOrig = NULL, memset(&g_g5v, 0, sizeof g_g5v);
+    G5Shutdown();
+}
+
 static void TestGcMarkHelpers() {
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER t0;
@@ -437,9 +538,10 @@ static void TestGcMarkHelpers() {
     }
     free(g_tOff), free(g_tEdge), free((void*)g_tMark), free((void*)g_tScan);
     g_tOff = g_tEdge = NULL, g_tMark = g_tScan = NULL;
+    TestG5Verify();
     g_g5LittleOrig = NULL, g_g5ClearNext = NULL, g_g5GrowOrig = g_g5OvfResume = g_g5OvfPrintStats = 0;
     const LONG ms = UsSince(t0) / 1000;
     memset(&k.g5Mode, 0, 24 * sizeof(LONG));
     printf("gc mark helpers: emulated sites (8 lock bts, 2 lock or, 4-thread race), stubs, N=1..4 toy heaps exact through "
-           "G5Little (I1, reset, mode flip, fault, latch, overflow deferral, join) in %ld ms\n", ms);
+           "G5Little (I1, reset, mode flip, fault, latch, overflow deferral, join), verify (equal, lost bit, missed object, time limit) in %ld ms\n", ms);
 }

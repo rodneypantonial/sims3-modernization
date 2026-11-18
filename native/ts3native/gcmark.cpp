@@ -438,11 +438,167 @@ typedef int(__cdecl* G5LittleFn)(int, void*);
 typedef int(__cdecl* G5ClearFn)();
 static G5LittleFn g_g5LittleOrig;
 static G5ClearFn g_g5ClearNext;
+
+// ---- P4: [GC] MarkHelpersVerify=N (docs/287 §8; debug, default 0 = no code below runs; correctness queues only) ----
+// Every Nth incremental cycle, right after the collect-a-little call whose stop-the-world finish completed (finish
+// pending [0x11F2F94] 0 -> 1 at 0xE49EEC, mark state 0: the cycle's marks M_par are final, nothing is swept, no managed
+// code ran since; notify event 3 can come a tick later, after allocations), with the world stopped again: from cleared
+// marks one full mark with a helper window (M_par2) and one without (M_ser), each on a scrubbed stack.
+// - M_par2 != M_ser: g5VerifyBad, g5Mode latched 0 (the helper marker is not exact).
+// - M_ser not inside M_par: g5VerifySub, no latch (the cycle missed a live object, or a conservative root differs).
+// Marks, incomplete black lists and mark globals are restored; the mark stack may have grown (the game's own growth).
+// Inside the stopped world: no log, no heap call, no lock a suspended thread could hold.
+struct G5VEnv {
+    const DWORD* biHead;                          // GC_all_bottom_indices [0x11F3054]: index[1024], +0x1000 next, +0x1008 key
+    const DWORD* invalidMap;                      // [0x11F30D8]: hdr+0x10 of a free block
+    volatile LONG *scanPtr, *objMarked, *nResc;   // [0x11F3070], [0x11F3080], [0x123433C]
+    volatile LONG *worldStopped, *finishPending;  // [0x11F2FA8], [0x11F2F94]
+    G5E **stkBase, **stkTop;                      // [0x1234338], [0x1234340] (empty: top = base - 1)
+    u8** bl[2];                                   // incomplete black lists [0x1234350] / [0x1234358], 0x2000 bytes each
+    int(__cdecl* markSome)(void* cold);           // GC_mark_some 0xE4D460 (SEH wrapper), 1 = mark done
+    void(__cdecl* stopWorld)();                   // 0xE511A0
+    void(__cdecl* startWorld)();                  // 0xE51290
+};
+struct G5VRec {
+    DWORD *hdr, blk;
+    DWORD par[32], par2[32];  // hdr+0x1C mark words: the cycle's, the helper mark's
+};
+struct G5VDiff {
+    DWORD blk, hdr, sz, kind, word, a, b;
+};
+static G5VEnv g_g5v;
+static LONG g_g5vEvery, g_g5vCycle;
+static LONG g_g5vMaxMs = 60000;  // time limit of one full mark inside a check
+
+// used blocks as GC_apply_to_all_blocks 0xE4B850 finds them (entries <= 0xFFF: nil / forwarding; free: hb_map invalid).
+// r NULL: count only. -1: more than cap.
+static LONG G5VBlocks(G5VRec* r, LONG cap) {
+    LONG n = 0;
+    for (const DWORD* bi = (const DWORD*)(uintptr_t)*g_g5v.biHead; bi; bi = (const DWORD*)(uintptr_t)bi[0x400])
+        for (DWORD j = 0; j < 0x400; j++) {
+            DWORD* const h = (DWORD*)(uintptr_t)bi[j];
+            if (bi[j] <= 0xFFF || h[4] == *g_g5v.invalidMap) continue;
+            if (r) {
+                if (n >= cap) return -1;
+                r[n].hdr = h, r[n].blk = (bi[0x402] << 10 | j) << 12;
+            }
+            n++;
+        }
+    return n;
+}
+static bool G5VUncollectable(const DWORD* hdr) { return (((const u8*)hdr)[0x14] & 0xFE) == 2; }  // kinds 2 / 3: marks never cleared (0xE4C117)
+// zeroes the stack the marker's frames are about to use, so its uninitialised slots hold no old pointer (conservative scan)
+static __declspec(noinline) void G5VScrub() {
+    volatile char pad[32768];
+    for (int i = 0; i < (int)sizeof pad; i++) pad[i] = 0;
+}
+// one full mark from cleared marks (what GC_clear_marks 0xE4C270 + GC_invalidate_mark_state 0xE4C370 set up: state 5,
+// objects_are_marked 0 -> uncollectable blocks, then all roots). 0 = gave up (time limit): nothing is left on any stack.
+static __declspec(noinline) int G5VMark(const G5VRec* r, LONG n, int helpers) {
+    for (LONG i = 0; i < n; i++)
+        if (G5VUncollectable(r[i].hdr)) memcpy(r[i].hdr + 7, r[i].par, 0x80);
+        else memset(r[i].hdr + 7, 0, 0x80);
+    *g_g5v.scanPtr = 0, *g_g5v.objMarked = 0, *g_g5.state = 5;
+    G5VScrub();
+    if (helpers) G5WindowEnter();
+    const DWORD t0 = GetTickCount();
+    void* cold = NULL;
+    int done = 0;
+    for (LONG i = 1; (done = g_g5v.markSome(&cold)) == 0; i++)
+        if (!(i & 0x3FF) && GetTickCount() - t0 > (DWORD)g_g5vMaxMs) break;
+    if (helpers) G5WindowLeave();
+    if (done && !*g_g5.state && *g_g5v.stkTop == *g_g5v.stkBase - 1 && !(g_g5.n && G5OutsideN())) return 1;
+    if (g_g5.n) G5Drop();
+    *g_g5v.stkTop = *g_g5v.stkBase - 1;
+    return 0;
+}
+static void G5Verify() {
+    Ts3nCounters& k = ts3native_counters;
+    const G5VEnv& e = g_g5v;
+    if (*g_g5.state || *e.stkTop != *e.stkBase - 1 || (g_g5.n && G5OutsideN())) {  // not a finished mark: nothing to compare
+        k.g5VerifySkip++;
+        return;
+    }
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    LONG n = -1;
+    __try {
+        n = G5VBlocks(NULL, 0);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    const LONG cap = n + 64;
+    G5VRec* const r = n < 0 ? NULL : (G5VRec*)VirtualAlloc(NULL, (SIZE_T)cap * sizeof(G5VRec) + 0x4000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    if (!r) {
+        k.g5VerifySkip++;
+        Log("GC mark verify: skipped (%s)", n < 0 ? "block list unreadable" : "no memory for the mark copies");
+        return;
+    }
+    u8* const blSave = (u8*)(r + cap);
+    G5VDiff d[16];
+    LONG nBad = 0, nSub = 0;
+    volatile LONG saved = 0, ok = 0;  // saved = blocks copied + 1 (read after a fault)
+    e.stopWorld();
+    *e.worldStopped = 1;
+    const LONG g[4] = {*e.scanPtr, *e.objMarked, *e.nResc, *g_g5.tooSmall};
+    __try {
+        n = G5VBlocks(r, cap);
+        if (n >= 0) {
+            for (LONG i = 0; i < n; i++) memcpy(r[i].par, r[i].hdr + 7, 0x80);
+            for (int b = 0; b < 2; b++) memcpy(blSave + b * 0x2000, *e.bl[b], 0x2000);
+            saved = n + 1;
+            if (G5VMark(r, n, 1)) {
+                for (LONG i = 0; i < n; i++) memcpy(r[i].par2, r[i].hdr + 7, 0x80);
+                if (G5VMark(r, n, 0)) {
+                    for (LONG i = 0; i < n; i++) {
+                        const DWORD* const ser = r[i].hdr + 7;
+                        const DWORD kind = ((const u8*)r[i].hdr)[0x14];
+                        for (DWORD w = 0; w < 32; w++) {
+                            if (ser[w] != r[i].par2[w] && nBad++ < 8) d[nBad - 1] = {r[i].blk, (DWORD)(uintptr_t)r[i].hdr, r[i].hdr[0], kind, w, r[i].par2[w], ser[w]};
+                            if ((ser[w] & ~r[i].par[w]) && nSub++ < 8) d[8 + nSub - 1] = {r[i].blk, (DWORD)(uintptr_t)r[i].hdr, r[i].hdr[0], kind, w, r[i].par[w], ser[w]};
+                        }
+                    }
+                    ok = 1;
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        ok = 0;
+    }
+    if (saved) {  // back to the cycle's result, whatever happened above
+        if (!ok && g_g5.n) G5WindowLeave(), G5Drop();
+        for (LONG i = 0; i < saved - 1; i++) memcpy(r[i].hdr + 7, r[i].par, 0x80);
+        for (int b = 0; b < 2; b++) memcpy(*e.bl[b], blSave + b * 0x2000, 0x2000);
+        *e.stkTop = *e.stkBase - 1;
+        *g_g5.state = 0, *e.scanPtr = g[0], *e.objMarked = g[1], *e.nResc = g[2], *g_g5.tooSmall = g[3];
+    }
+    *e.worldStopped = 0;
+    e.startWorld();
+    VirtualFree(r, 0, MEM_RELEASE);
+    const LONG ms = UsSince(t0) / 1000;
+    if (!ok) {
+        k.g5VerifySkip++;
+        Log("GC mark verify: gave up after %ld ms (%s), marks restored", ms, saved ? "time limit or fault" : "block list changed or unreadable");
+        return;
+    }
+    k.g5VerifyN++;
+    if (nSub) k.g5VerifySub++;
+    if (nBad) k.g5VerifyBad++;
+    Log("%s GC mark verify %ld: %ld blocks, %ld ms, g5Mode %ld; helper mark vs serial mark: %ld words differ; serial mark outside the cycle's "
+        "marks: %ld words",
+        nBad ? "FAIL" : nSub ? "WARN" : "OK  ", k.g5VerifyN, n, ms, k.g5Mode, nBad, nSub);
+    for (LONG i = 0; i < 16; i++)
+        if (i < 8 ? i < nBad : i - 8 < nSub)
+            Log("  %s: block 0x%08lX hdr 0x%08lX kind %lu size %lu words, mark word %lu: %s 0x%08lX, serial 0x%08lX", i < 8 ? "differ" : "outside",
+                d[i].blk, d[i].hdr, d[i].kind, d[i].sz, d[i].word, i < 8 ? "helper" : "cycle", d[i].a, d[i].b);
+    if (nBad && InterlockedExchange(&k.g5Mode, 0)) Log("FAIL GC mark helpers: verify mismatch, g5Mode latched 0 (serial marker, patches stay)");
+}
+
 // 0xE49F49: the one call that continues a running mark (S3): helpers work only while it runs
 static int __cdecl G5Little(int n, void* stop) {
+    const LONG pend0 = g_g5vEvery ? *g_g5v.finishPending : 1;
     if (*g_g5.state) G5WindowEnter();  // no-op with g5Mode 0
     const int r = g_g5LittleOrig(n, stop);
     G5WindowLeave();  // joins, then applies any helper overflow / fault (state 5)
+    if (!pend0 && *g_g5v.finishPending && ++g_g5vCycle % g_g5vEvery == 0) G5Verify();  // P4: this call finished a cycle's mark
     return r;
 }
 static int __cdecl G5Clear() {
@@ -462,6 +618,7 @@ static bool ApplyGcMarkHelpers(const wchar_t* ini) {
     const int want = GetPrivateProfileIntW(L"GC", L"MarkHelpers", 0, ini);
     if (want <= 0) { Log("GC mark helpers off (MarkHelpers=0)"); return false; }
     const int n = Clamp(want, 1, 4);
+    LONG every = Clamp(GetPrivateProfileIntW(L"GC", L"MarkHelpersVerify", 0, ini), 0, 1000000);
     const LONG minSplit = Clamp(GetPrivateProfileIntW(L"GC", L"MarkHelpersMinSplit", 64, ini), 8, 4096);
 #ifdef TS3A_TABLE
     if (ts3a_noaddr) { k.g5Fallback++; Log("SKIP GC mark helpers ([GC] MarkHelpers): no EA 1.69 address, docs/232 §8"); return false; }
@@ -505,6 +662,25 @@ static bool ApplyGcMarkHelpers(const wchar_t* ini) {
         Log("SKIP GC mark helpers: %s differs at 0x%08lX, nothing written", bad, badAt);
         return false;
     }
+    if (every) {  // P4: the three functions as the game's own stopped mark calls them, and the finish-pending store
+        const DWORD markSome = TS3A(0x00E4D460), stopW = TS3A(0x00E511A0), startW = TS3A(0x00E51290), pend = TS3A(0x011F2F94);
+        u8 store[5] = {0xA3};  // 0xE49EEC mov [finish pending],eax
+        memcpy(store + 1, &pend, 4);
+        const G5VEnv v = {(const DWORD*)(uintptr_t)TS3A(0x011F3054), (const DWORD*)(uintptr_t)TS3A(0x011F30D8),
+                          (volatile LONG*)(uintptr_t)TS3A(0x011F3070), (volatile LONG*)(uintptr_t)TS3A(0x011F3080),
+                          (volatile LONG*)(uintptr_t)TS3A(0x0123433C), (volatile LONG*)(uintptr_t)TS3A(0x011F2FA8),
+                          (volatile LONG*)(uintptr_t)pend, (G5E**)(uintptr_t)TS3A(0x01234338), (G5E**)(uintptr_t)TS3A(0x01234340),
+                          {(u8**)(uintptr_t)TS3A(0x01234350), (u8**)(uintptr_t)TS3A(0x01234358)},
+                          (int(__cdecl*)(void*))(uintptr_t)markSome, (void(__cdecl*)())(uintptr_t)stopW, (void(__cdecl*)())(uintptr_t)startW};
+        if (G5CallIs(TS3A(0x00E499D5), markSome) && G5CallIs(TS3A(0x00E49981), stopW) && G5CallIs(TS3A(0x00E49A3E), startW) &&
+            Matches((void*)(uintptr_t)TS3A(0x00E49EEC), store, sizeof store) && Readable(v.biHead, 4) && Readable(v.invalidMap, 4) &&
+            Readable(v.stkBase, 12) && Readable(v.bl[0], 12) && Readable((const void*)v.nResc, 4))
+            g_g5v = v;
+        else {
+            every = 0, k.g5Fallback++;
+            Log("SKIP GC mark verify ([GC] MarkHelpersVerify): a stopped-mark call site differs, the helpers install without it");
+        }
+    }
     // threads and stacks first, then the mark-word patches (no mark runs before the game's first tick), then the calls
     if (G5Init(n, (G5MarkFromFn)(uintptr_t)markFrom, state, (volatile LONG*)(uintptr_t)ts, 65536, 65536, minSplit) <= 0) {
         k.g5Fallback++;
@@ -514,6 +690,7 @@ static bool ApplyGcMarkHelpers(const wchar_t* ini) {
     k.g5Ready = 0;
     g_g5OvfResume = ovf + 7, g_g5OvfPrintStats = ps, g_g5GrowOrig = grow;
     g_g5LittleOrig = (G5LittleFn)(uintptr_t)little, g_g5ClearNext = (G5ClearFn)(uintptr_t)clearCur;
+    g_g5vEvery = every, g_g5vCycle = 0;
     u8 det[7] = {0xE9, 0, 0, 0, 0, 0x90, 0x90};
     const LONG rel = (LONG)((uintptr_t)G5OvfStub - (ovf + 5));
     memcpy(det + 1, &rel, 4);
@@ -533,8 +710,8 @@ static bool ApplyGcMarkHelpers(const wchar_t* ini) {
         return true;
     }
     k.g5Ready = 1;
-    Log("OK   GC mark helpers: MarkHelpers=%d (threads %ld) MinSplit=%ld g5Mode=%ld: 8 mark-bit sites lock bts, 2 lock or, overflow "
+    Log("OK   GC mark helpers: MarkHelpers=%d (threads %ld) MinSplit=%ld Verify=%ld g5Mode=%ld: 8 mark-bit sites lock bts, 2 lock or, overflow "
         "deferral 0xE4C390, 6 call sites (0xE49FDF %s)",
-        want, k.g5Threads, minSplit, k.g5Mode, clearCur == TS3A(0x00E4C270) ? "direct" : "chained after SubTimers");
+        want, k.g5Threads, minSplit, every, k.g5Mode, clearCur == TS3A(0x00E4C270) ? "direct" : "chained after SubTimers");
     return true;
 }
