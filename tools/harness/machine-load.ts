@@ -18,7 +18,7 @@
 //   node tools/harness/machine-load.ts [seconds]   self-check: samples every 5 s for N s (default 30: a row takes ~8 s with the clock and GPU reads) and prints the summary
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
+import { cpus as osCpus } from 'node:os';
 import { BRIDGE_NAME, cpuMask, gameCpus, maskCpus } from './pin.ts';
 import { GAME_NAME } from './game-exe.ts';
 
@@ -37,7 +37,7 @@ export const OG_OTHER_MIN = 5;
 export { BRIDGE_NAME }; // defined in pin.ts (the timing sweep pins it to the game CPUs)
 
 const script = (file: string, everyS: number, cpus: string | null) => {
-  const game = cpus ? cpuMask(cpus) : 0n, rest = ((1n << BigInt(availableParallelism())) - 1n) & ~game;
+  const game = cpus ? cpuMask(cpus) : 0n, rest = ((1n << BigInt(osCpus().length)) - 1n) & ~game;
   return `
 $ErrorActionPreference = 'SilentlyContinue'
 $n = [Environment]::ProcessorCount
