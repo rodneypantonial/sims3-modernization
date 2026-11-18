@@ -228,7 +228,7 @@ checked cycle (a visible hitch): correctness queues only.
 |---|---|---|
 | P1 | `[GC] SubTimers`, counters v211, queue `gc-subtimers-measure-1118` | built, NOT RUN |
 | S1-S3 | Static checks before P3: every writer of a mark word in the Boehm range and whether it can run inside the window (S1); register liveness after the 5 non-`GC_mark_from` patch sites (S2); every path that continues or restarts a mark goes through `0xE49F49` / `0xE49FDF` (S3) | open |
-| P2 | `gcmark.cpp`: helper pool, private stacks, chunk pool, `ParMarkFrom`, I1, selftest on a toy heap with a toy `GC_mark_from` (many threads, random graphs, result equals the serial closure). Nothing patched | open |
+| P2 | `gcmark.cpp`: helper pool, private stacks, chunk pool, `G5ParMarkFrom`, I1, selftest on a toy heap with a toy `GC_mark_from` (many threads, random graphs, result equals the serial closure). Nothing patched | built (0.36.280-g5p2, counters v214 `g5*`, §6); library only, no caller |
 | P3 | The patches of §4.3 behind `MarkHelpers`, `g5Mode`, counters, fallbacks, byte checks, emulated-site selftest of the `lock bts` drop-in | open, after S1-S3 |
 | P4 | `MarkHelpersVerify` (§4.5) | open |
 | P5 | Queues: correctness (BP 10 min, `MarkHelpersVerify=4`, switch read-back, script errors 0, `g5VerifyBad` 0, save-hash guard) and timing (`IdleGate=1`, in-load ABBA `--ab gcmarkhelpers`, plus a vanilla-marker load; needs quiet machine). Retail port; EA SKIP | open |
@@ -236,3 +236,50 @@ checked cycle (a visible hitch): correctness queues only.
 Timer notes: the `gct*` counts and times are plain adds; a collection on another thread at the same moment can lose
 an update (measurement only). `SubTimers=1` with `IdleGate=0` runs the idle-gate wrapper with the gate open; compare
 `gcgCycles` per minute of the smoke with the 11-17 `IdleGate=2` runs once to confirm the pacing is unchanged.
+
+## 6. P2 implementation notes (`native/ts3native/gcmark.cpp`, `gcmark-test.h`)
+
+Built 2026-11-18 as ts3native 0.36.280-g5p2 (build `ts3native.asi.gcmark-p2-1118`). Library only: no ini switch, no
+caller, no thread at DLL load; nothing exists until a later piece calls `G5Init`. The asi behaves exactly as 0.36.279
+in game. No game queue for this piece (nothing changes in the game). Household rule: not applicable; the GC marks
+objects, it decides nothing about Sims, and the marked set must equal the serial one bit for bit (§4.4).
+
+API (coordinator calls from one thread only, the sim thread in P3):
+
+| Function | Does |
+|---|---|
+| `G5Init(n, fn, ovf, privCap = 65536, poolCap = 65536, minSplit = 64)` | `n` = 1..4 helper threads (256 KB stack reservation, `STACK_SIZE_PARAM_IS_A_RESERVATION`), parked on a manual-reset event; `fn` = the marker (`G5MarkFromFn`, cdecl `(top, base, limit)` -> new top, 8-byte entries `G5E {start, descr}`, empty = top < base); `ovf` = the game's overflow flag (`[0x11F307C]` in P3) for `g5PrivOverflow`. Pool 512 KB at init; each private stack 512 KB, allocated by its helper on its first window. Sets `g5Mode` = 1, `g5Ready` = 1. Returns the helpers started (0 = serial) |
+| `G5WindowEnter()` / `G5WindowLeave()` | open: `active` = 1, wake. Close: `active` = 0, reset the event, wait until no helper is inside its loop: after Leave no helper is inside `fn` or touches a private stack. Enter does nothing with `g5Mode` = 0 |
+| `G5ParMarkFrom(top, base, limit)` | in place of `GC_mark_from`. Window open and mode on: donates the bottom half of a stack deeper than `minSplit` while the pool is low, then one `fn` call. Otherwise first hands back pool entries and (window closed) parked private entries. Never lets the stack exceed `limit - 512` entries on hand-back; the rest stays outside. Empty after `fn`: I1 loop (take from the pool, else wait with `wantDonate` set until a chunk arrives or the pool is empty and no helper is busy) |
+| `G5Reset()` | joins the helpers if a window is open, drops every pool and private entry and a pending fault, reopens |
+| `G5TakeAv()` | returns and clears "a helper faulted"; the caller replays the SEH handler (state 5) |
+| `G5OutsideN()` | pool + private entries + busy helpers (I1 instrumentation, exact when helpers are idle or joined) |
+| `G5Shutdown()` | stops and frees everything (selftest; never from `DllMain`) |
+
+Helper loop: `fn(privTop, privBase, privLimit)` inside `__try / __except (EXCEPTION_ACCESS_VIOLATION)`; donate the bottom
+half above half full or when the coordinator waits; take `max(minSplit, pool / 2)` entries (at most half a private stack)
+when empty; spin 64 pauses, then `SwitchToThread`. With `g5Mode` = 0 in an open window a helper hands its whole stack
+back through the pool. A helper fault drops that helper's stack, sets the flag for `G5TakeAv` and counts `g5HelperAv`.
+The I1 proof: a helper sets `busy` only under the pool lock, in the same step that takes entries, and clears it only with
+an empty stack, so "pool empty and no helper busy" read under the lock means no entry exists outside the coordinator.
+
+Counters v214 (`0x68A8`, after the v213 placeholder `resV213[2]` at `0x68A0`): `g5Mode`, `g5Ready`, `g5Threads`,
+`g5Windows`, `g5WindowUs`, `g5HelperUs`, `g5Donated`, `g5Taken`, `g5HandBack` (chunks), `g5SimWaits`, `g5SimWaitUs`,
+`g5PrivOverflow`, `g5HelperAv`, `g5Fallback`, `g5VerifyN`, `g5VerifyBad` (P4), `g5PoolHigh`, `g5Resets`, `g5Spare[6]`.
+
+Selftest `TestGcMarkHelpers` (~2 s): toy heaps of 1e5 / 2e5 / 1e6 nodes (random out-degree 0-5, 1 in 64 nodes with
+40-99 edges, scanned 16 edges per entry with the rest pushed back), toy marker with `_interlockedbittestandset`, credit
+128 edges per call and the game's overflow rule (flag, drop 512 newest); the driver emulates `GC_mark_some_inner`
+(roots in batches, windows of 1-20 calls, a call outside the window every third boundary, state-5 rescan after an
+overflow or a fault). For N = 1..4 and three seeds it asserts: marked set equal to the serial closure; I1 at every
+empty return; every reachable node scanned exactly once and pushes = pops (no entry lost or duplicated); helpers really
+took work; `G5Reset` mid-mark plus a full re-mark exact; a mode-flipping thread (every ~0.5 ms) exact; a helper access
+violation contained, counted and repaired by the rescan; no helper calls the marker after `G5WindowLeave` (poisoned
+interval with a 1 ms sleep); tiny private stacks (16 entries) report `g5PrivOverflow` and stay exact; `G5Init(0)` creates
+nothing. Mutation checks during the build: dropping the I1 loop, dropping the join, and a plain (non-atomic) mark-bit
+set each fail the test.
+
+Left for P3: the 8 `lock bts` patches, the call retargets at `0xE4D2B7` / `0xE4D33B`, the window wrapper at `0xE49F49`,
+the reset at `0xE49FDF`, the SEH replay after `G5TakeAv`, `[GC] MarkHelpers` / `MarkHelpersMinSplit`, the
+`--ab gcmarkhelpers` switch. The real `GC_mark_from` overflow drops the 512 newest entries of a private stack too and
+sets state 5 itself; P3 must check `privCap` > 512 (default 65536).
