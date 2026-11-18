@@ -5,7 +5,7 @@
       "id": "bp-rc1119-smoke",
       "note": "[rc-1119 set smoke, version RC1119VER] [natural play, no cheats] master-1117c (0.36.271-mc1117) smoke, Baseline-BP-Spring: Dalexlol batch switches ON; version, LostRemovalFix, GhostSweep=2 and RemovalFirst=1 read back, 0 script errors.",
       "asi": "game-copy/ts3native.asi.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]",
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "releaseDefaults": true,

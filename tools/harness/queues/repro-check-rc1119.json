@@ -53,7 +53,7 @@
       "timeoutMin": 26,
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
     },
     {
       "id": "bp-rcr-save-write-rc1119",
@@ -107,7 +107,7 @@
       "timeoutMin": 26,
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
     },
     {
       "id": "bp-rcr-alloc-churn-rc1119",
@@ -161,7 +161,7 @@
       "timeoutMin": 26,
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
     },
     {
       "id": "bp-rcr-unseen-crowd-rc1119",
@@ -216,7 +216,7 @@
       "timeoutMin": 26,
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
     },
     {
       "id": "ip-rcr-route-legs-rc1119",
@@ -273,7 +273,7 @@
       "timeoutMin": 28,
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
     },
     {
       "id": "bp-rcr-winter-pond-rc1119",
@@ -328,7 +328,7 @@
       "timeoutMin": 26,
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
     },
     {
       "id": "bp-rcr-pet-guard-rc1119",
@@ -382,7 +382,7 @@
       "timeoutMin": 26,
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
     },
     {
       "id": "bp-rcr-object-churn-rc1119",
@@ -436,7 +436,7 @@
       "timeoutMin": 26,
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
     },
     {
       "id": "sv-rcr-diner-crowd-rc1119",
@@ -490,7 +490,7 @@
       "timeoutMin": 26,
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
     },
     {
       "id": "bp-rcr-candidate-loops-rc1119",
@@ -544,7 +544,7 @@
       "timeoutMin": 26,
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
     },
     {
       "id": "bp-rcr-replan-buildbuy-rc1119",
@@ -598,7 +598,7 @@
       "timeoutMin": 26,
       "iniBase": "game-copy/ts3native.ini.rc-1119",
       "fixesPackage": "game-copy/ts3fixes.package.rc-1119",
-      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (Sat 11-21 release plan, probe-out/release-0213-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
+      "pinReason": "[pinned 2026-11-18 to placeholder rc-1119 (v0.3.0 release plan (Sat 11-21), probe-out/release-030-plan.md): asi game-copy/ts3native.asi.rc-1119 + ini game-copy/ts3native.ini.rc-1119 + ts3fixes game-copy/ts3fixes.package.rc-1119; RC1119VER = the rc ts3native version. Thu 11-19 after the build: replace RC1119VER (logRequire, regexCases) with the real version, register the three files in docs/data/builds.json, then --dry-run.]"
     }
   ]
 }
