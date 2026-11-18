@@ -203,7 +203,8 @@ Every Nth cycle at notify event 3, with the world stopped: save all mark arrays,
 (`M_par`); clear, mark serially (`M_ser`); clear, mark with helpers (`M_par2`); require `M_par2 == M_ser` and
 `M_ser` contained in `M_par` (floating garbage from the incremental cycle is allowed, a missing bit is not); restore.
 A mismatch logs the first differing blocks, counts `g5VerifyBad` and latches the helpers off. Two extra full marks per
-checked cycle (a visible hitch): correctness queues only.
+checked cycle (a visible hitch): correctness queues only. Built as §8; the check point moved from event 3 to the end of
+the stopped mark (§8.1).
 
 ### 4.6 Fallback and kill switch
 
@@ -242,7 +243,7 @@ checked cycle (a visible hitch): correctness queues only.
 | P2 | `gcmark.cpp`: helper pool, private stacks, chunk pool, `G5ParMarkFrom`, I1, selftest on a toy heap with a toy `GC_mark_from` (many threads, random graphs, result equals the serial closure). Nothing patched | built (0.36.280-g5p2, counters v214 `g5*`, §6); library only, no caller |
 | P3 | The patches of §4.3 behind `MarkHelpers`, `g5Mode`, counters, fallbacks, byte checks, emulated-site selftest of the `lock bts` drop-in | built (0.36.283-g5p3, §7), NOT RUN; queues `gc-markhelpers-correct-1118` / `gc-markhelpers-time-1118` written, not launched |
 
-| P4 | `MarkHelpersVerify` (§4.5) | open |
+| P4 | `MarkHelpersVerify` (§4.5) | built (0.36.285-g5p4, §8), NOT RUN; queue `gc-markhelpers-verify-1118` written, not launched |
 | P5 | Queues: correctness (BP 10 min, `MarkHelpersVerify=4`, switch read-back, script errors 0, `g5VerifyBad` 0, save-hash guard) and timing (`IdleGate=1`, in-load ABBA `--ab gcmarkhelpers`, plus a vanilla-marker load; needs quiet machine). Retail port; EA SKIP | open |
 
 Timer notes: the `gct*` counts and times are plain adds; a collection on another thread at the same moment can lose
@@ -275,7 +276,8 @@ back through the pool. A helper fault drops that helper's stack, sets the flag f
 The I1 proof: a helper sets `busy` only under the pool lock, in the same step that takes entries, and clears it only with
 an empty stack, so "pool empty and no helper busy" read under the lock means no entry exists outside the coordinator.
 
-Counters v214 (`0x68A8`, after the v213 placeholder `resV213[2]` at `0x68A0`): `g5Mode`, `g5Ready`, `g5Threads`,
+Counters v214 (`0x68A8`, after v213 `arScopeRefused` / `arPrereqRefused` at `0x68A0`, which filled the placeholder
+`resV213[2]` in place, docs/288): `g5Mode`, `g5Ready`, `g5Threads`,
 `g5Windows`, `g5WindowUs`, `g5HelperUs`, `g5Donated`, `g5Taken`, `g5HandBack` (chunks), `g5SimWaits`, `g5SimWaitUs`,
 `g5PrivOverflow`, `g5HelperAv`, `g5Fallback`, `g5VerifyN`, `g5VerifyBad` (P4), `g5PoolHigh`, `g5Resets`, `g5Spare[6]`.
 
@@ -378,4 +380,100 @@ Queues (written, dry-run, NOT launched): `gc-markhelpers-correct-1118` (BP smoke
 before any timing: the S1 writer scan is heuristic.
 
 Not verified: that the GC lock is held for the whole of `0xE4A050` (S1); the helper-fault path against a real fault in
-game; that nothing outside the S1 scan writes mark words (P4).
+game; that nothing outside the S1 scan writes mark words (P4, §8).
+
+## 8. P4 exactness check (`[GC] MarkHelpersVerify`, `gcmark.cpp` `G5Verify`; built, NOT RUN)
+
+Build 0.36.285-g5p4 (`ts3native.asi.gcmark-p4-1118`). Debug switch for correctness queues, never for timing or release.
+
+### 8.1 Switch and check point
+
+`[GC] MarkHelpersVerify=N` (default 0; needs `MarkHelpers > 0`): every Nth finished incremental mark is checked.
+With 0 no new code runs and no byte differs from P3: the check adds **no patch site**. It runs in `G5Little` (the
+`0xE49F49` retarget P3 installed) right after the `GC_collect_a_little_inner` call during which "finish pending"
+`[0x11F2F94]` went 0 -> 1 (store at `0xE49EEC`, reached only when `GC_stopped_mark` succeeded) [verified].
+
+Why not notify event 3 as §4.5 planned: after the stopped mark succeeds, `0xE49F10` asks the stop function once more
+(`0xE49F5A`); when the budget is spent it returns and `GC_finish_collection` (event 3) runs on a later tick
+(`0xE49F60`-`0xE49F79`) [verified]. The game runs managed code and allocates in between, so at event 3 a serial mark
+would find objects the cycle never had to mark. At the end of the stopped mark the marks are final and nothing ran
+since. Cycles that finish in the stop-the-world mark at a cycle start (`0xE49FF9` -> `0xE4A036`) are not checked: no
+helper window is open there (§7.3).
+
+Install checks (all before the helpers install; a mismatch drops only the check, logs `SKIP GC mark verify`, counts
+`g5Fallback`): the calls `0xE499D5` -> `GC_mark_some 0xE4D460`, `0xE49981` -> `GC_stop_world 0xE511A0`, `0xE49A3E` ->
+`GC_start_world 0xE51290`, and the bytes of the store at `0xE49EEC`.
+
+Builds: Steam 1.67 and retail 1.67 (14 new rows in `ts3addr-retail167.h`: code +0x2F0, data +0x1000, each read in the
+retail exe [verified]; the retail asi compiles). EA 1.69: rows with 0, refused together with `MarkHelpers`.
+
+### 8.2 What one check does
+
+1. Skip (`g5VerifySkip`) unless the mark state is 0, the mark stack is empty and nothing is in the pool or a private
+   stack.
+2. Count the used blocks, allocate the copy buffer (260 bytes per block + 16 KB; freed after the check).
+3. `GC_stop_world`, `GC_world_stopped [0x11F2FA8]` = 1 (as `GC_stopped_mark` does; no notify events).
+4. Walk the block index as `GC_apply_to_all_blocks 0xE4B850` does (`[0x11F3054]`, 1024 entries, next at `+0x1000`, key
+   at `+0x1008`, entries <= 0xFFF and free blocks skipped) [verified]; save each header's 0x80 mark bytes (`M_par`),
+   both incomplete black lists (`[0x1234350]`, `[0x1234358]`, 0x2000 bytes each) and `scan_ptr`,
+   `GC_objects_are_marked`, `GC_n_rescuing_pages`, `GC_mark_stack_too_small`.
+5. Fresh marks: clear every block except kinds 2 / 3 (the `0xE4C0F0` rule; the `+0x18` stamp is not touched), state 5,
+   `scan_ptr` 0, `GC_objects_are_marked` 0 (what `0xE4C370` + `0xE4C270` leave), zero 32 KB of stack below the frame,
+   open a helper window, loop `GC_mark_some(&local)` until it returns 1, close the window -> `M_par2`.
+6. The same without a window -> `M_ser` (no window: `G5ParMarkFrom` is the serial marker).
+7. Compare, restore marks, black lists and the four globals, state 0, `GC_world_stopped` 0, `GC_start_world`.
+8. Log after the world runs again (nothing is logged or allocated from a heap while threads are suspended).
+
+A mark that does not finish within 60 s, or a fault in our code, gives up: stacks and pool emptied, marks restored,
+`g5VerifySkip`. The mark stack may grow during a check (the game's own growth path; not undone).
+Known gap: the failure paths of P3 (`g5Anomaly`, the 3-fault latch) and the game's own "ACCESS_VIOLATION in marker"
+print still log inside the stopped world; with a `[MonoThread]` worker suspended inside a log call that could hang the
+check [inferred]. The verify queue runs without the worker.
+
+### 8.3 Results
+
+| Result | Counter | Effect |
+|---|---|---|
+| check completed | `g5VerifyN` | log line `OK   GC mark verify n: blocks, ms, g5Mode; ... 0 words differ; ... 0 words` |
+| `M_par2 != M_ser` (same snapshot, helpers vs serial) | `g5VerifyBad` | `FAIL` line + up to 8 `differ:` lines (block, header, kind, size, mark word, both values); `g5Mode` latched 0 |
+| `M_ser` has a bit `M_par` lacks (kinds 2 / 3 left out) | `g5VerifySub` | `WARN` line + up to 8 `outside:` lines; no latch |
+| not done | `g5VerifySkip` | log line with the reason |
+
+`g5VerifySub` (0x68FC) and `g5VerifySkip` (0x6900) take two v214 spares (`g5Spare` at 0x6904 is the last); no layout
+change. Floating garbage (a bit in `M_par` that `M_ser` lacks) is normal for an incremental cycle and not counted.
+
+### 8.4 What each result proves
+
+- `g5VerifyBad` 0 over many checks: marking with helpers from a stopped snapshot gives the serial marker's result
+  (the atomic mark-word sites, pool, private stacks, overflow deferral). It does not cover the race between helpers and
+  a running `[MonoThread]` worker, because the world is stopped.
+- `g5VerifySub` 0: the incremental cycle with helper windows missed no object that is reachable right after its
+  stopped finish. This is the check for the S1 scan (a mark-word writer outside the 10 atomic sites) and for the
+  overflow / fault paths in real cycles [inferred, I-516-19].
+- A `g5VerifySub` hit is not proof of a helper bug: the conservative scan of the sim thread's stack below `G5Little`
+  and its registers differs from the stopped mark's (the stack below the check is zeroed first to keep this small), and
+  with `[MonoThread]` on, the worker's stack moved between the two stops. Triage: the `outside:` lines; then the same
+  job with `g5Mode` 0 from the start (the checks still run, the cycle is serial) gives the noise floor.
+- With `g5Mode` 0 (`--ab` arm, a latch) checks still run; both marks are then serial.
+
+Cost per check: one world stop, two full marks, about 260 bytes of address space per used heap block for the copies
+(about 32 MB at a 500 MB heap) for the length of the check.
+
+### 8.5 Selftest and queue
+
+Selftest (`TestG5Verify` inside `TestGcMarkHelpers`): toy block index (two bottom indices, forwarding entry, free
+block, kinds 0 / 1 / 2 / 3) and a toy `GC_mark_some` that dirties black lists and globals: block walk and block
+addresses, clean check, a helper mark that loses a bit (bad + latch), the same with `g5Mode` 0 (nothing found), a cycle
+that missed an object (sub, no latch), the time limit, the "mark running" skip, and the 0 -> 1 pending rule with
+`MarkHelpersVerify=2` through `G5Little`; marks, black lists, globals and the world state restored bit for bit each
+time.
+
+Queue (written, dry-run, NOT launched): `gc-markhelpers-verify-1118` (correctness; BP smoke 5 min with
+`MarkHelpersVerify=1`, BP / SV / IP 10 min with `MarkHelpersVerify=4`, `MarkHelpers=2 IdleGate=1 SubTimers=1`; gates
+`g5VerifyN > 0`, `g5VerifyBad` 0 (early gate), `g5VerifySub` 0, `g5VerifySkip` 0, an `OK   GC mark verify` line, no
+FAIL / WARN / skip line, plus the P3 gates). Order: `gc-subtimers-measure-1118`, `gc-markhelpers-correct-1118`, this
+queue, then `gc-markhelpers-time-1118`.
+
+Not built: the in-game injection of a helper fault and of tiny private stacks (I-516-13 / -16 are exercised by the toy
+selftest only). Not verified: how EA keeps objects allocated between the stopped mark and the deferred finish alive
+(not needed here: the check runs before that gap); nothing ran in game.

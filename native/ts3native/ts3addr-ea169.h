@@ -928,6 +928,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E49900, 0x00E49950},
     {0x00E49950, 0x00E499A0},
     {0x00E49980, 0x00000000},
+    {0x00E49981, 0x00000000},
+    {0x00E499D5, 0x00000000},
+    {0x00E49A3E, 0x00000000},
     {0x00E49A50, 0x00E49AA0},
     {0x00E49A63, 0x00000000},
     {0x00E49A69, 0x00000000},
@@ -938,6 +941,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E49E32, 0x00000000},
     {0x00E49E4C, 0x00000000},
     {0x00E49E6D, 0x00000000},
+    {0x00E49EEC, 0x00000000},
     {0x00E49F10, 0x00000000},
     {0x00E49F49, 0x00000000},
     {0x00E49F81, 0x00000000},
@@ -1006,6 +1010,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00E50DE0, 0x00E50E30},
     {0x00E51000, 0x00E51050},
     {0x00E51070, 0x00E510C0},
+    {0x00E511A0, 0x00000000},
+    {0x00E51290, 0x00000000},
     {0x00E51350, 0x00E513A0},
     {0x00E51400, 0x00E51450},
     {0x00E51FC0, 0x00E52010},
@@ -1461,11 +1467,14 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x011F2F90, 0x0124D020},
     {0x011F2F94, 0x0124D024},
     {0x011F2F9C, 0x0124D02C},
+    {0x011F2FA8, 0x00000000},
     {0x011F2FB4, 0x00000000},
     {0x011F303C, 0x0124D0CC},
     {0x011F3054, 0x0124D0E4},
+    {0x011F3070, 0x00000000},
     {0x011F3078, 0x00000000},
     {0x011F307C, 0x00000000},
+    {0x011F3080, 0x00000000},
     {0x011F3094, 0x00000000},
     {0x011F309C, 0x00000000},
     {0x011F30A8, 0x0124D138},
@@ -1499,6 +1508,11 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x012225D4, 0x0127C954},
     {0x012225D8, 0x0127C958},
     {0x01233318, 0x0128D698},
+    {0x01234338, 0x00000000},
+    {0x0123433C, 0x00000000},
+    {0x01234340, 0x00000000},
+    {0x01234350, 0x00000000},
+    {0x01234358, 0x00000000},
     {0x0123435C, 0x0128E6DC},
     {0x01234360, 0x0128E6E0},
     {0x01234374, 0x0128E6F4},
@@ -1669,7 +1683,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00D7FB53 no-ea-1.69-address native/ts3native/taskserve.cpp
 // unresolved: 0x00D7FE01 no-ea-1.69-address native/ts3native/taskserve.cpp
 // unresolved: 0x00D800FC no-ea-1.69-address native/ts3native/taskserve.cpp
-constexpr int ts3addr_count = 1498;
+constexpr int ts3addr_count = 1512;
 
 
 // unresolved: 0x00568710 no-ea-1.69-address native/ts3native/unseenanim.cpp ([AnimPhase] Split, merge 6942a6e3a)
@@ -1705,4 +1719,17 @@ constexpr int ts3addr_count = 1498;
 // unresolved: 0x00E50B43 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpers, gc-markhelpers-p3-1118)
 // unresolved: 0x011F307C no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpers, gc-markhelpers-p3-1118)
 // unresolved: 0x011F30B4 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpers, gc-markhelpers-p3-1118)
-
+// unresolved: 0x00E49981 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x00E499D5 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x00E49A3E no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x00E49EEC no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x00E511A0 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x00E51290 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x011F2FA8 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x011F3070 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x011F3080 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x01234338 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x0123433C no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x01234340 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x01234350 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
+// unresolved: 0x01234358 no-ea-1.69-address native/ts3native/gcmark.cpp ([GC] MarkHelpersVerify, gc-markhelpers-p4-1118)
