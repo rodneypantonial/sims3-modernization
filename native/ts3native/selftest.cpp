@@ -1516,6 +1516,13 @@ static void TestFallback() {
         WaitReady(kH1);
         assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid);
         Cancel(kH1);
+        // docs/631 PlayerFirst: off = oldest first; on = a marked job before an older unmarked one, oldest first within each
+        assert(PfBefore(0, 0, 1, 1, 2) && !PfBefore(0, 1, 2, 0, 1) && PfBefore(1, 1, 2, 0, 1) && !PfBefore(1, 0, 1, 1, 2));
+        assert(PfBefore(1, 1, 1, 1, 2) && PfBefore(1, 0, 1, 0, 2) && PfBefore(1, 1, 0xFFFFFFFF, 1, 0));  // seq wraps
+        PfSet(kH1);
+        assert(PfTake(kH1 + 1) == 0 && PfTake(kH1) == 0);  // used up by any START, its own or not
+        PfSet(kH1);
+        assert(PfTake(kH1) == 1 && PfTake(kH1) == 0);
         // J_PEND audit: household and unknown scope park, known unseen queues; CANCEL frees; a world closing and a Plan without READY plan here
         g_discDraining = true;
         rec = DiscRec{};
@@ -13243,6 +13250,7 @@ static void TestP5() {
 #include "cellmemo-test.h"  // TestCellMemoProbe ([CellMemoProbe], docs/150 §12)
 #include "replandedupe-test.h"  // TestReplanDedupe ([RouteAsync] ReplanDedupe, docs/150 §13)
 #include "plandeadline-test.h"  // TestPlanDeadline ([RouteAsync] PlanDeadlineMs / FailMemo, docs/164 §7)
+#include "taskserve-test.h"  // TestTaskServe ([RouteAsync] TaskServe, docs/637)
 #include "gate0ro-test.h"     // TestGate0Ro ([Gate0RO], docs/152 §G1)
 #include "rtotail-test.h"  // TestRouteToObjTail ([RouteToObjRO] Tail); its stubs serve rtoro-test.h
 #include "rtoro-test.h"  // TestRouteToObjRO ([RouteToObjRO], docs/140 §12)
@@ -14809,6 +14817,7 @@ int main() {
     TestCellMemoProbe();
     TestReplanDedupe();
     TestPlanDeadline();
+    TestTaskServe();  // docs/637
     TestUncutCeil();   // docs/264: [RouteAsync] KdUncutCeilMs
     TestGate0Ro();
     TestRouteToObjRO();

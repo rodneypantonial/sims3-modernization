@@ -205,6 +205,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kInvNotYet value="True" />
     <kMetricSkillMissing value="True" />
     <kFireworksFizzle value="True" />
+    <kFireworksWatchLate value="True" />
+    <kRoleNullPurge value="True" />
+    <kErrorTrapLoop value="True" />
+    <kFightStayCap value="True" />
+    <kLoopIdleBridge value="True" />
     <kBookHand value="True" />
     <kBookHandDiag value="False" />
     <kPetPoolOrphan value="True" />
@@ -551,6 +556,117 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPokerDeadPlayer value="True" />
     <kRouletteHackReset value="True" />
     <kCoopEggQuality value="True" />
+    <kFireActiveJob value="False" />
+    <kFireTrapCount value="False" />
+    <kBirthdayAgers value="False" />
+    <kSneakOutListener value="False" />
+    <kPromCarpool value="False" />
+    <kCurfewAlarm value="False" />
+    <kTrickOrTreatAlarm value="False" />
+    <kSnowFightJoinWait value="False" />
+    <kHauntedUmbrella value="False" />
+    <kPermaZombieMoon value="False" />
+    <kSteadyGigMiss value="False" />
+    <kNpcShowStuck value="False" />
+    <kGigPullAudience value="False" />
+    <kLunacySocials value="False" />
+    <kFairyAuraTimer value="False" />
+    <kNpcSeasonalParty value="False" />
+    <kProfessorTerm value="False" />
+    <kProtestLastDay value="False" />
+    <kSeasickPaused value="False" />
+    <kResortWeddingAlarm value="False" />
+    <kPlumbotFaceListener value="False" />
+    <kEfficientChip value="False" />
+    <kSentienceName value="False" />
+    <kJetpackFlyingBuff value="False" />
+    <kHorseTraitScore value="False" />
+    <kWildHorseGender value="False" />
+    <kLitterCap value="False" />
+    <kPhoneLoadReset value="False" />
+    <kPhoneCallSchedule value="False" />
+    <kPhoneCallRearm value="False" />
+    <kWooHootyWait value="False" />
+    <kInviteCallReply value="False" />
+    <kGradVisitors value="False" />
+    <kResumeTns value="False" />
+    <kUniTravelFlag value="False" />
+    <kReturnHomeAlarms value="False" />
+    <kPhoneFixUp value="False" />
+    <kPhoneGive value="False" />
+    <kWildHerdMother value="False" />
+    <kSplitPartner value="False" />
+    <kMovingFlag value="False" />
+    <kSandsCoins value="False" />
+    <kTombMusic value="False" />
+    <kArtSellNoArtist value="False" />
+    <kRoyaltyOrphan value="False" />
+    <kPromoteShift value="False" />
+    <kGoToWorkStale value="False" />
+    <kSocialReplanLog value="False" />
+    <kBarOrderLog value="False" />
+    <kPetPutDownWait value="True" />
+    <kPuddleReach value="True" />
+    <kPushWaitSkip value="False" />
+    <kRouteCauseLog value="False" />
+    <kScarePriority value="True" />
+    <kGroupChatPriority value="True" />
+    <kTrashPileImport value="False" />
+    <kCatGymWatch value="False" />
+    <kBadSecretKey value="False" />
+    <kTraitListenerRemove value="False" />
+    <kPortAskNoHome value="False" />
+    <kLectureBroadcaster value="False" />
+    <kResidentSpawnWalk value="False" />
+    <kMidlifeWishSave value="False" />
+    <kBetrayedNullSim value="False" />
+    <kTopicTestNull value="False" />
+    <kOppTrackerRelisten value="False" />
+    <kTraitRemoveNull value="False" />
+    <kHomeworkCopyOld value="False" />
+    <kLaundryMoodEach value="False" />
+    <kPartyCleanupNull value="False" />
+    <kSafeLocUnhide value="False" />
+    <kMidlifeUiEnding value="False" />
+    <kNemesisNoRomance value="False" />
+    <kDisplayCaseReset value="True" />
+    <kMermaidSharkNull value="True" />
+    <kJetpackFlyHereCleanup value="True" />
+    <kNaniteRouteFail value="True" />
+    <kSpringDanceClear value="True" />
+    <kNectarCopyLevel10 value="True" />
+    <kHarvestEatVfx value="True" />
+    <kBuffetEmptyPick value="True" />
+    <kKrakenFriendSailor value="True" />
+    <kMummyCurseTrait value="True" />
+    <kBullRiderCleanup value="True" />
+    <kBroomTipPerformer value="True" />
+    <kBalancingBallCareer value="True" />
+    <kElvisGnomeGuard value="True" />
+    <kElvisGnomeCap value="True" />
+    <kGourmetPetRecipe value="True" />
+    <kChipFamilyCrystal value="True" />
+    <kChipComponentOrphan value="True" />
+    <kChipAnyCount value="True" />
+    <kNaniteMerge value="True" />
+    <kConsignmentLastDay value="True" />
+    <kBartendingHourlyPay value="True" />
+    <kInfluenceFollowerBonus value="True" />
+    <kBroomArenaChoice value="True" />
+    <kFortuneTellerScamOdds value="True" />
+    <kConsignmentSkillCurve value="True" />
+    <kConsignmentStockLeak value="True" />
+    <kHerbQualityFloor value="True" />
+    <kSnackBowlSlobVfx value="True" />
+    <kWorldPondSkateTest value="True" />
+    <kPingPongOpponent value="True" />
+    <kMermaidDehydrateLook value="True" />
+    <kMeteorMagnetOrphan value="True" />
+    <kDaycareLateAlarm value="True" />
+    <kBoxOfMysteryWooHoo value="True" />
+    <kBodySculptorWeight value="True" />
+    <kNectarConsignValue value="True" />
+    <kStrayGnomeTns value="True" />
     <kBirthRoute value="True" />
     <kPutDownPlace value="True" />
     <kAwardKeep value="False" />
@@ -581,6 +697,39 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCasExitSweep value="True" />
     <kSeasonListener value="True" />
     <kCasFilterGrid value="True" />
+    <kUnseenLoopSkipStep value="False" />
+    <kDoorGen value="True" />
+    <kTreasureSpawnInvDup value="False" />
+    <kRouteFailProbe value="True" />
+    <kRhEntryRelax value="True" />
+    <kRhEntryRelaxNear value="True" />
+    <kPlayerFirst value="True" />
+    <kZoomTier value="True" />
+    <kAutMetaRows value="True" />
+    <kBuffRemoveMerge value="True" />
+    <kSwSlots value="True" />
+    <kStuckWatchScan value="True" />
+    <kLifeEventIdFirst value="True" />
+    <kBuffSrcEmpty value="True" />
+    <kBuffPausedTimeout value="True" />
+    <kMoodDriftNoAlloc value="True" />
+    <kUnseenService value="True" />
+    <kUnseenServiceOffscreen value="True" />
+    <kBouncerPlace value="True" />
+    <kUnseenPianist value="True" />
+    <kUnseenMusicWatch value="True" />
+    <kUnseenJam value="True" />
+    <kUnseenShow value="True" />
+    <kUnseenLoopSkip value="True" />
+    <kUnseenLoopSkipOffscreen value="False" />
+    <kTimerAlarmLeak value="True" />
+    <kWishFeedbackKeep value="True" />
+    <kWishSubjectGone value="True" />
+    <kWishUpdateLost value="True" />
+    <kSocialWorkerPromise value="True" />
+    <kEnumCmpNoBox value="True" />
+    <kAlarmCmpNoBox value="True" />
+    <kSarcMummyNpc value="False" />
   </Current_Tuning>
 </base>
 `;
@@ -597,6 +746,8 @@ if (tagArg > 0 && !/^[\w.]+(-[\w.]+)*$/.test(tag)) { console.error(`--tag: '${ta
 const tagXml = (xml: string) => tag ? xml.replace('<base>', `<base>\n  <!-- build ${tag} -->`) : xml;
 const src = join(ROOT, 'mods', 'ts3fixes', 'src');
 const dll = join(outDir, `${ASSEMBLY}.dll`);
+// CheckLiveMap.cs (the batch Checks' live-path assert) is generated from the source; it also gates the constant gap.
+execFileSync(process.execPath, [join(ROOT, 'tools', 'static', 'check-live-map.ts')], { stdio: 'inherit' });
 // EA's Mono never attaches a MonoThread, so any [ThreadStatic] / [ContextStatic] field access faults in
 // mono_get_special_static_data (TS3W 0x00EBAB5B, null+0x40; docs/191). Refuse to build them.
 const lintStatics = (srcDir: string) => {
@@ -612,6 +763,9 @@ const compile = (srcDir: string, out: string, extraRefs: string[] = []) => (lint
     // file names relative to cwd: absolute paths from a worktree overflow Windows' 32 K command line
     ...readdirSync(srcDir).filter(f => f.endsWith('.cs'))], { stdio: 'inherit', cwd: srcDir }));
 compile(src, dll);
+// what only the game's Mono finds: unresolved refs and name-only GetMethod lookups that are ambiguous in the game's
+// assemblies (one in a static initializer killed every fix in r43). Local-only: skipped without game-copy.
+execFileSync(process.execPath, [join(ROOT, 'tools', 'static', 'refs-resolve-check.ts'), dll, '--src', src], { stdio: 'inherit' });
 const pkg = writePackage([
   { type: TYPE_S3SA, group: 0, instance: fnv64(ASSEMBLY), data: s3saEncode(readFileSync(dll)) },
   { type: TYPE_XML, group: 0, instance: fnv64(`${ASSEMBLY}.Instantiator`), data: Buffer.from(tagXml(TUNING_XML), 'utf8') },

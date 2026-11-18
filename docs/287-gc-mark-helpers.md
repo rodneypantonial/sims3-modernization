@@ -240,7 +240,7 @@ checked cycle (a visible hitch): correctness queues only.
 | P1 | `[GC] SubTimers`, counters v211, queue `gc-subtimers-measure-1118` | built, NOT RUN |
 | S1-S3 | Static checks before P3: every writer of a mark word in the Boehm range and whether it can run inside the window (S1); register liveness after the 5 non-`GC_mark_from` patch sites (S2); every path that continues or restarts a mark goes through `0xE49F49` / `0xE49FDF` (S3) | done 11-18: S2 go, S1 three fixes, S3 go with conditions (§7) |
 | P2 | `gcmark.cpp`: helper pool, private stacks, chunk pool, `G5ParMarkFrom`, I1, selftest on a toy heap with a toy `GC_mark_from` (many threads, random graphs, result equals the serial closure). Nothing patched | built (0.36.280-g5p2, counters v214 `g5*`, §6); library only, no caller |
-| P3 | The patches of §4.3 behind `MarkHelpers`, `g5Mode`, counters, fallbacks, byte checks, emulated-site selftest of the `lock bts` drop-in | built (0.36.282-g5p3, §7), NOT RUN; queues `gc-markhelpers-correct-1118` / `gc-markhelpers-time-1118` written, not launched |
+| P3 | The patches of §4.3 behind `MarkHelpers`, `g5Mode`, counters, fallbacks, byte checks, emulated-site selftest of the `lock bts` drop-in | built (0.36.283-g5p3, §7), NOT RUN; queues `gc-markhelpers-correct-1118` / `gc-markhelpers-time-1118` written, not launched |
 
 | P4 | `MarkHelpersVerify` (§4.5) | open |
 | P5 | Queues: correctness (BP 10 min, `MarkHelpersVerify=4`, switch read-back, script errors 0, `g5VerifyBad` 0, save-hash guard) and timing (`IdleGate=1`, in-load ABBA `--ab gcmarkhelpers`, plus a vanilla-marker load; needs quiet machine). Retail port; EA SKIP | open |
@@ -298,7 +298,7 @@ sets state 5 itself; P3 must check `privCap` > 512 (default 65536).
 
 ## 7. P3 live wiring (`[GC] MarkHelpers`, `gcmark.cpp` `ApplyGcMarkHelpers`; built, NOT RUN)
 
-Built 2026-11-18 as ts3native 0.36.282-g5p3 (build `ts3native.asi.gcmark-p3-1118`). Experimental, not released, default
+Built 2026-11-18 as ts3native 0.36.283-g5p3 (build `ts3native.asi.gcmark-p3-1118`). Experimental, not released, default
 `MarkHelpers=0`: no thread, no byte written, the marker is EA's. Household rule: not applicable (the GC decides nothing
 about Sims; the marked set must equal the serial one, §4.4); the correctness queue keeps the standard save-hash guard.
 
