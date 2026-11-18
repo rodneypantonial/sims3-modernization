@@ -272,7 +272,7 @@ namespace Ts3Fixes
                 {
                     MethodInfo runOrder = SvcRunOrderOf(ia.GetType());
                     if (runOrder == null) throw new InvalidOperationException("no RunOrderBehavior body on " + ia.GetType().Name);
-                    ((SvcRunOrderFn)Delegate.CreateDelegate(typeof(SvcRunOrderFn), ia, runOrder))();   // EA: hands description / recipe to the server's instance (a delegate: barorderlog swaps RunOrderBehavior, see PrefRemoveFn)
+                    ((SvcRunOrderFn)Fixes.Bind(typeof(SvcRunOrderFn), ia, runOrder))();   // EA: hands description / recipe to the server's instance (a delegate: barorderlog swaps RunOrderBehavior, see PrefRemoveFn)
                     mk.BeginCommodityUpdates();
                     GameObject made;
                     if (kind == kSvcDrink)

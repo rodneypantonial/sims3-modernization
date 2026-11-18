@@ -2452,10 +2452,21 @@ namespace Ts3Fixes
                 throw new InvalidOperationException(what + " " + h.Name + " returns " + h.ReturnType.Name + ", original returns " + t.ReturnType.Name + ": not patched");
         }
 
+        // Why m has no IL body to swap (abstract, pinvoke, icall / runtime / native implementation), null when it has one.
+        internal static string NoBody(MethodInfo m)
+        {
+            if (m == null) return null;
+            if (m.IsAbstract) return m.Name + " is abstract";
+            if ((m.Attributes & MethodAttributes.PinvokeImpl) != 0) return m.Name + " is pinvoke";
+            if ((m.GetMethodImplementationFlags() & (MethodImplAttributes.InternalCall | MethodImplAttributes.Runtime | MethodImplAttributes.Native)) != 0) return m.Name + " has no IL (icall/runtime)";
+            return null;
+        }
+
         // Swaps that went in, per hook class. A method swapped by two hooks (HitchCause's and a fix's on Lot.UpdateDoorPrivacy,
         // PetPoolOrphan's and petpoolghost's on PetPool.RandomRemovePet) chains: the later hook's stub receives the earlier
         // hook's body. sPatched maps the method to the later hook only, so the live-path asserts count here (s58).
         static readonly Dictionary<Type, int> sSwapsByHook = new Dictionary<Type, int>();
+        static readonly Dictionary<IntPtr, List<Type>> sHooksOn = new Dictionary<IntPtr, List<Type>>();  // every hook swapped onto a method (PATCHED TWICE guard)
 
         static bool Patch(Type target, string method, Type[] args, Type hook, string replacement, string stub)
         {
@@ -2466,13 +2477,19 @@ namespace Ts3Fixes
                 if (Compiled(t)) throw new InvalidOperationException("already compiled");
                 // the same hook on the same method twice (an Apply call listed twice, 2026-11-18): the stub would then hold the hook's
                 // body and call itself (StackOverflowException on the first call; Gameflow.SetGameSpeed killed every world load)
-                Type prevHook;
-                if (sPatched.TryGetValue(t.MethodHandle.Value, out prevHook) && prevHook == hook) throw new InvalidOperationException("PATCHED TWICE by " + hook.Name + ", second swap refused");
+                // also A,B,A: sPatched keeps only the last hook, so every hook ever swapped onto the method is checked
+                List<Type> onIt;
+                if (!sHooksOn.TryGetValue(t.MethodHandle.Value, out onIt)) sHooksOn[t.MethodHandle.Value] = onIt = new List<Type>();
+                if (onIt.Contains(hook)) throw new InvalidOperationException("PATCHED TWICE by " + hook.Name + ", second swap refused");
                 // a swapped body keeps the hook's signature: a void hook for a method that returns a value makes every
                 // caller's pop/use of the result underflow Mono's transform (transform.c:1170 `td.sp >= td.stack`, int3 at
                 // 0x58D9B6: the game dies on the first call, buycellrecycle v1/v2 2026-11-11), so refuse such pairs
                 PatchSigCheck(t, r, "hook");
                 if (stub != null) PatchSigCheck(t, hook.GetMethod(stub, all), "stub");
+                // a body-less method (abstract, pinvoke, icall) on either side of a swap: EA's transform reads its NULL IL header
+                // and the game dies at 0x00E6463F (docs/51 I-530-3); refuse the pair
+                string nb = NoBody(t) ?? NoBody(r) ?? (stub != null ? NoBody(hook.GetMethod(stub, all)) : null);
+                if (nb != null) throw new InvalidOperationException(nb + ": not patched");
                 Type sdOwner = t.DeclaringType;  // docs/576 §1: the class the save must name (SwapMethod moves the class word)
                 string swName = AutShadowCore.MemberName(t);  // G-M6: callers' IL hashes name t as before the swap
                 if (swName != null) AutShadowCore.SwapNames[t.MethodHandle.Value] = swName;
@@ -2480,6 +2497,7 @@ namespace Ts3Fixes
                 SwapMethod(t, r);
                 sStubs.Add(t);  // docs/242: a frame in the hook's body saves as the hook's class, which often cannot find it again
                 int nSw; sSwapsByHook.TryGetValue(hook, out nSw); sSwapsByHook[hook] = nSw + 1;  // per hook: sPatched keeps only the last hook of a stacked swap (s58)
+                onIt.Add(hook);
                 sPatched[t.MethodHandle.Value] = hook;  // docs/128 G-M4: our own swap, accepted by the closure sweep (by MonoMethod: GetMethods hands out other MethodInfo objects)
                 AppliedLog().Add(target.Name + "." + method + ": ok");
                 SdRecord(hook, sdOwner, t, r, stub != null ? hook.GetMethod(stub, all) : null);  // docs/576 §1 swapdelegates
@@ -3343,7 +3361,7 @@ namespace Ts3Fixes
 
         // at tuning time and again at world load (script mods may load after us); Run must not be compiled yet (Patch checks)
         internal static void ApplyTripSubclasses()
-        {
+        { // reapply-safe: each subclass once (sVclSubPatched)
             const BindingFlags inst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
             string ours = typeof(Fixes).Assembly.GetName().Name;
             foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
