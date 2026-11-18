@@ -36,6 +36,10 @@ namespace Ts3Fixes
         // (no way out, raised, unknown flood); counted in UfTeleport only (UnseenTpCheck's direct calls do not count)
         const int kUfTpAptSlot = 2753;
 
+        // tpaptgoal counters [kUfTpAptSlot] home apartment goals allowed, [+1] refused as tomb or hidden room, [+2] refused otherwise
+        // (no way out, raised, unknown flood); counted in UfTeleport only (UnseenTpCheck's direct calls do not count)
+        const int kUfTpAptSlot = 1951;
+
         static int UfTpGoalWhy(Sim sim, Vector3 dest)
         {
             bool aptRoom;
@@ -185,6 +189,8 @@ namespace Ts3Fixes
             if (sUfTpLogAlarm != AlarmHandle.kInvalidHandle) AlarmManager.Global.RemoveAlarm(sUfTpLogAlarm);
             sUfTpLogLast = null;
             sUfTpLogAlarm = AlarmManager.Global.AddAlarmRepeating(1f, TimeUnit.Hours, delegate { try { UfTpLogPass(); } catch (Exception) { } }, 1f, TimeUnit.Hours, "Ts3Fixes.UnseenTpLog", AlarmType.NeverPersisted, null);
+            CallCensusWorldLoad();  // callcensus (CallCensus.cs): its hourly line rides on this world-load call
+            DormantProbeWorldLoad();  // dormantprobe (DormantProbe.cs, docs/630): its hourly line, same ride
         }
 
         // returns "moved m, left l" (the harness reads it)
@@ -344,6 +350,94 @@ namespace Ts3Fixes
             int hookSwaps = 0;
             foreach (Type h in sPatched.Values) if (h == typeof(RouteBackoffHook)) hookSwaps++;
             if (hookSwaps == 0) live = "RouteBackoffHook swaps 0";
+            string verdict;
+            if (live.Length > 0) verdict = "FAIL (live path: " + live + ")";
+            else if (!on) verdict = insideOk == 0 ? "PASS (off: every inside goal refused, as upstream)" : "FAIL (off but an inside goal passed)";
+            else if (bad > 0) verdict = "FAIL (closed goal accepted)";
+            else if (visOk > 0) verdict = "FAIL (visitor goal accepted)";
+            else if (closed == 0) verdict = "N/A (no hidden or closed room on this lot)";
+            else verdict = open > 0 ? "PASS" : "FAIL (no open inside goal passed)";
+            sb.Append(verdict).Append(": closed ").Append(closed).Append(", accepted closed ").Append(bad).Append(", open passed ").Append(open)
+              .Append(", inside ").Append(inside).Append(", visitor accepted ").Append(visOk);
+            return sb.ToString();
+        }
+
+        // an instantiated resident of the lot (Household.LotHome) the room rule may judge: human teen or older, not household or selected
+        static Sim UfTpAptResident(Lot lot)
+        {
+            foreach (Sim s in LotManager.Actors)
+            {
+                if (s == null || s.HasBeenDestroyed || s.SimDescription == null || !s.IsHuman || !s.SimDescription.TeenOrAbove) continue;
+                if (s.LotHome == lot && !IsPlayerSim(s)) return s;
+            }
+            return null;
+        }
+        // UnseenTpCheck("apt <hex id|any>"), read-only (docs/584 §8 tpaptgoal): on an apartment or shell lot ("any": the first
+        // non-active one with an instantiated resident NPC, one with a hidden-room marker first), the goal check for a resident NPC
+        // probe (never household or selected) at every hidden-room marker, one object spot per inside room on every floor, and the
+        // entry point; then the same inside spots for a non-resident NPC probe (the visitor control). Switch on: PASS when every
+        // hidden / closed (H/N) spot is refused, at least one open inside room passes for the resident, and no inside spot passes
+        // for the visitor. Switch off: PASS when no inside spot passes (upstream). Also the live-path assert of the hook F1 runs in.
+        static string UfTpAptCheck(string q)
+        {
+            Lot lot = null;
+            Sim res = null;
+            if (q == "any")
+            {
+                for (int pass = 0; pass < 2 && lot == null; pass++)
+                    foreach (Lot l in LotManager.AllLots)
+                    {
+                        if (l == null || l.IsWorldLot || l == LotManager.ActiveLot || UfTpAptLot(l, null) == UfPreCore.kTpAptNone) continue;
+                        bool marker = false;
+                        foreach (Sims3.Gameplay.Objects.HiddenRoomMarker m in l.GetObjects<Sims3.Gameplay.Objects.HiddenRoomMarker>()) { marker = true; break; }
+                        if (pass == 0 && !marker) continue;
+                        Sim r = UfTpAptResident(l);
+                        if (r != null) { lot = l; res = r; break; }
+                    }
+                if (lot == null) return "apt: N/A (no apartment or shell lot with an instantiated resident NPC)";
+            }
+            else
+            {
+                lot = HrLot(q);
+                if (lot == null) return "apt: no lot " + q;
+                if (UfTpAptLot(lot, null) == UfPreCore.kTpAptNone) return "apt: N/A (" + lot.Name + " is not an apartment or shell lot)";
+                res = UfTpAptResident(lot);
+                if (res == null) return "apt: N/A (no instantiated resident NPC on " + lot.Name + ")";
+            }
+            bool on = ShortcutOn("tpaptgoal");
+            Sim vis = HrProbe(lot, false);
+            System.Text.StringBuilder sb = new System.Text.StringBuilder("apt: lot " + lot.Name + " (" + lot.LotId.ToString("X") + ", apartment " + lot.IsApartmentLot
+                + ", shells " + (lot.BuildableShells == null ? 0 : lot.BuildableShells.Length) + "), tpaptgoal " + (on ? "on" : "off") + ", resident " + res.FullName
+                + ", visitor " + (vis == null ? "none" : vis.FullName) + "\n");
+            List<KeyValuePair<string, Vector3>> spots = new List<KeyValuePair<string, Vector3>>();
+            foreach (Sims3.Gameplay.Objects.HiddenRoomMarker m in lot.GetObjects<Sims3.Gameplay.Objects.HiddenRoomMarker>())
+                if (spots.Count < 8) spots.Add(new KeyValuePair<string, Vector3>("hidden marker", m.Position));
+            Dictionary<int, bool> rooms = new Dictionary<int, bool>();
+            foreach (Sims3.Gameplay.Abstracts.GameObject o in lot.GetObjects<Sims3.Gameplay.Abstracts.GameObject>())
+            {
+                if (o == null || o is Sim || o.Parent != null || LotManager.RoomIdIsOutside(o.RoomId) || rooms.ContainsKey(o.RoomId) || rooms.Count >= 48) continue;
+                rooms[o.RoomId] = true;
+                spots.Add(new KeyValuePair<string, Vector3>(o.GetType().Name + " L" + o.Level, o.Position));
+            }
+            spots.Add(new KeyValuePair<string, Vector3>("entry point", lot.EntryPoint()));
+            Dictionary<int, string> none = new Dictionary<int, string>();
+            int closed = 0, bad = 0, open = 0, inside = 0, insideOk = 0, visOk = 0;
+            foreach (KeyValuePair<string, Vector3> sp in spots)
+            {
+                string tag = HrRoomTag(lot, sp.Value, res, none);
+                bool indoor = !LotManager.RoomIdIsOutside(World.GetRoomId(sp.Value));
+                bool shut = tag.Contains("(H)") || tag.Contains("(N)") || TombRoomManager.IsPointInATombOrHiddenRoom(sp.Value);
+                bool aptRoom;
+                int why = UfTpGoalWhy(res, sp.Value, out aptRoom);
+                int vwhy = vis == null || !indoor ? -1 : UfTpGoalWhy(vis, sp.Value);
+                if (shut) { closed++; if (why == UfPreCore.kTpOk) bad++; }
+                else if (why == UfPreCore.kTpOk && indoor) open++;
+                if (indoor) { inside++; if (why == UfPreCore.kTpOk) insideOk++; if (vwhy == UfPreCore.kTpOk) visOk++; }
+                sb.Append("  ").Append(sp.Key).Append(" ").Append(tag).Append(shut ? " closed" : "").Append(": ").Append(why == 0 ? "teleport ok" : "refused (" + UfTpWhyName(why) + ")")
+                  .Append(aptRoom ? " [room rule]" : "").Append(vwhy < 0 ? "" : vwhy == 0 ? "; visitor teleport ok VISITOR-BROKEN" : "; visitor refused (" + UfTpWhyName(vwhy) + ")")
+                  .Append(shut && why == 0 ? " BROKEN" : "").Append('\n');
+            }
+            string live = EpLive(typeof(RouteBackoffHook), 4);
             string verdict;
             if (live.Length > 0) verdict = "FAIL (live path: " + live + ")";
             else if (!on) verdict = insideOk == 0 ? "PASS (off: every inside goal refused, as upstream)" : "FAIL (off but an inside goal passed)";
