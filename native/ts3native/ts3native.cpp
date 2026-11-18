@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.308-jcs1129"  // feature/jit-countsites-1129: [MonoJit] Count exit-site table in chunks (ExitSiteMaxMB, docs/537 §38; counters v228 jcs*)
+#define TS3NATIVE_VERSION "0.36.308-yb1129"  // feature/jit-yieldbodies-1129: [MonoJit] YieldBodies (docs/537 §36, default 0; counters v217 jitYb* 0x69C8) on master 5e4b9287b (countsites §38)
 // was "0.36.308-sweep5"  // bugfix/dalexlol-sweep5-on-1128: sweep4 + SwarmGuard (#677), PlayerFirst bound (#683), DoorGen op 42 mismatch naming (#718), standwaitlocked/strand lines (#668)
 // was "0.36.307-m1128"  // master set m1128 (merge/poc-1128): exithooks1 + Atlas 4096 PoC merge (ts3agent lot targets, camera_line); native source otherwise unchanged
 // was "0.36.307-exithooks1"  // bugfix/exit-hook-uaf-1127 (docs/67 section 47)
@@ -3428,8 +3428,19 @@ struct Ts3nCounters {
     LONG g5VerifySub;                       // +0x68FC, checks where the serial mark set a bit the cycle's marks lack (missed object or a root that differs)
     LONG g5VerifySkip;                      // +0x6900, checks not done (mark not idle, no memory, time limit, fault)
     LONG g5Spare;                           // +0x6904
-    // v215-v218 reserved by unmerged lanes (gengc-1118, lane-CW, jit-yieldbodies-1118, jit-ybclauses-1118; docs/registry.md)
-    LONG resV215_218[64];                   // +0x6908
+    // v215-v216 reserved by unmerged lanes (gengc-1118, lane-CW; docs/registry.md)
+    LONG resV215[48];                       // +0x6908
+    // v217 (jit-yieldbodies-1129, docs/537 §36): [MonoJit] YieldBodies. Entries / Pos / Exits / YieldExits count only with Count=1.
+    volatile LONG jitYbOn;                  // +0x69C8, run-time switch (--ab yieldbodies), starts as [MonoJit] YieldBodies: 0 = the yield bodies run on EA's words (the code stays), 1 = compiled; acts only with YieldBodies=1
+    LONG jitYbRows;                         // +0x69CC, kJitYbRows bodies in force (0 with the switch off)
+    volatile LONG jitYbMeth;                // +0x69D0, yield bodies compiled
+    volatile LONG jitYbEntries;             // +0x69D4, entries at word 0 of a yield body
+    volatile LONG jitYbPos;                 // +0x69D8, positions run in yield bodies
+    volatile LONG jitYbExits;               // +0x69DC, exits taken from yield bodies (rets, calls, yield opcodes, slow paths)
+    volatile LONG jitYbYieldExits;          // +0x69E0, of those: 0x1A6-0x1A8 (the yield opcodes) handed to EA's handler
+    volatile LONG jitYbAbandon;             // +0x69E4, verify passes ended because the activation reached a body that can yield (Mode=2)
+    // v218 reserved (jit-ybclauses-1129, docs/registry.md)
+    LONG resV218[8];                        // +0x69E8
     // v219 (keep-options-gpu-1119, docs/37 §12): [EaCrashFixes] KeepOptionsOnGpuChange (keepopts.cpp)
     LONG koMode;                            // +0x6A08, 1 = hook installed
     LONG koFires;                           // +0x6A0C, option loads that met a new device
@@ -6759,7 +6770,7 @@ static_assert(offsetof(Ts3nCounters, fbApN) == 0x60A8 && offsetof(Ts3nCounters, 
 static_assert(offsetof(Ts3nCounters, arRf3) == 0x60C8 && offsetof(Ts3nCounters, arRf3Spare) == 0x6170, "v191 arRf3 layout");
 static_assert(offsetof(Ts3nCounters, dsN) == 0x6178 && offsetof(Ts3nCounters, lrsN) == 0x6238 && offsetof(Ts3nCounters, dsSpare) == 0x6250 &&
               DS_N == 16, "v192 drain sites layout");
-static_assert(offsetof(Ts3nCounters, resV215_218) == 0x6908 && offsetof(Ts3nCounters, koMode) == 0x6A08 && offsetof(Ts3nCounters, mdtOn) == 0x6A18 && offsetof(Ts3nCounters, mdtBusyPct) == 0x6A34, "v220 [Diag] ModTime layout");
+static_assert(offsetof(Ts3nCounters, resV215) == 0x6908 && offsetof(Ts3nCounters, jitYbOn) == 0x69C8 && offsetof(Ts3nCounters, jitYbAbandon) == 0x69E4 && offsetof(Ts3nCounters, resV218) == 0x69E8 && offsetof(Ts3nCounters, koMode) == 0x6A08 && offsetof(Ts3nCounters, mdtOn) == 0x6A18 && offsetof(Ts3nCounters, mdtBusyPct) == 0x6A34, "v220 [Diag] ModTime layout");
 static_assert(offsetof(Ts3nCounters, resV221) == 0x6A38 && offsetof(Ts3nCounters, tskOn) == 0x6AF8 && offsetof(Ts3nCounters, tskIters) == 0x6B24 && offsetof(Ts3nCounters, tskSpare) == 0x6B28 && sizeof(Ts3nCounters) == 6898 * 4, "v222 [Diag] TaskSeam layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, lhReady) == 0x6B48 && offsetof(Ts3nCounters, lhLotGen) == 0x6B4C && offsetof(Ts3nCounters, lhWorldGen) == 0x6B50 && offsetof(Ts3nCounters, lhFired) == 0x6B5C, "v223 CP-1 lot hub layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, jcsChunks) == 0x6BB8 && offsetof(Ts3nCounters, jcsDrop) == 0x6BC4 && sizeof(Ts3nCounters) == 6898 * 4, "v228 jcs* after v227 (docs/registry.md)");
