@@ -204,8 +204,16 @@ async function recompute(): Promise<void> {
   console.log(`swap-stack-audit: ${rows.length} swaps, yes ${n('yes')}, no ${n('no')}, mod ${n('mod')}, unresolved ${n('?')}`);
 }
 
+// Apply calls listed more than once in Fixes.cs: a second run swaps every hook of that fix again, and a stub then holds the
+// hook's body and calls itself (2026-11-18: a merge listed 204 calls twice, no world load started)
+export function dupApplies(text: string): string[] {
+  const n = new Map<string, number>();
+  for (const m of text.matchAll(/^\s+(Apply[A-Za-z0-9_]+\((?:false|true)?\));/gm)) n.set(m[1], (n.get(m[1]) ?? 0) + 1);
+  return [...n].filter(([, c]) => c > 1).map(([k, c]) => `${k} is called ${c} times in Fixes.cs (every hook of it would be swapped twice)`);
+}
+
 function runGate(): number {
-  const bad = gate(sourcePatches(SRC), parseCsv(readFileSync(CSV, 'utf8')));
+  const bad = [...gate(sourcePatches(SRC), parseCsv(readFileSync(CSV, 'utf8'))), ...dupApplies(readFileSync(join(SRC, 'Fixes.cs'), 'utf8'))];
   for (const b of bad) console.log(`FAIL ${b}`);
   if (!bad.length) console.log('swap-stack-audit: every swap is in the table, every yielding swap has a stub');
   return bad.length ? 1 : 0;
@@ -229,6 +237,8 @@ function selfCheck(): void {
   assert.match(gate([p[2]], [row(p[2])])[0], /swap with no stub/);                 // nor one with no stub
   assert.match(gate([], [row(p[0])])[0], /stale row/);
   assert.match(gate(p.slice(0, 1), [{ ...row(p[0]), stub: 'Other' }])[0], /stub changed/);
+  assert.deepEqual(dupApplies('    ApplyA();\n    ApplyB(false);   // x\n    // ApplyA();\n    ApplyB(true);\n'), []);  // commented out and other arguments do not count
+  assert.match(dupApplies('    ApplyA();\n    ApplyB();\n    ApplyA();   // again\n')[0], /^ApplyA\(\) is called 2 times/);
   assert.equal(runGate(), 0, 'repo gate');
   console.log('swap-stack-audit self-check ok');
 }
