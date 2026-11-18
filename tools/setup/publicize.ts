@@ -5,7 +5,7 @@
 //   node tools/setup/publicize.ts <in.dll> <out.dll> <TypeName>...
 //   node tools/setup/publicize.ts --self-check     (Windows .NET Framework csc: fixture compiled, patched, consumed)
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 // each name must match exactly one TypeDef, and that one must be nested private (3); returns the patched bytes
@@ -68,6 +68,7 @@ export function publicize(dll: Buffer, names: string[]): Buffer {
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
   if (process.argv[2] === '--self-check') {
     const CSC = process.env.TS3_CSC ?? 'C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe';
+    if (!existsSync(CSC)) { console.log('skip: no csc'); process.exit(0); }
     const dir = join(resolve(import.meta.dirname, '..', '..'), 'build', 'selftest', 'publicize');
     mkdirSync(dir, { recursive: true });
     const w = (n: string, s: string) => (writeFileSync(join(dir, n), s), n);
