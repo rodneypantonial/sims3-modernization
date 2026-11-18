@@ -341,12 +341,12 @@ So the result is exact for the native order (the cause of every wrong hit measur
 
 ### 11.4 Household rule
 
-**Rodney 2026-11-18 ~18:00 PHT: "Use the reused list. [...] We manage risks for it. Turn it on for household Sims."** So household, selected and unknown-scope Sims (unknown counts as household) use the reused list with no per-reuse verify; the sampled verify (every 4th reuse, `envlistmemoverify`) and the per-lot kill on the first difference stay. Household, selected and unknown-scope Sims are included: the scan is the game's code and the list is the game's list under §11.2. Explicit fallback in code: after the first sampled verify difference anywhere in the session, `IsPlayerSim` Sims and Sims of household or unknown scope take the game's call (`fb_player`), and the lot where it happened is off for every Sim (`lot_off`). `HouseholdToo` plays no part.
+**Rodney 2026-11-18 ~18:00 PHT: "Use the reused list. [...] We manage risks for it. Turn it on for household Sims."** So household, selected and unknown-scope Sims (unknown counts as household) use the reused list with no per-reuse verify; the sampled verify (every 4th reuse; always on with `envlistmemoexact`, not tied to `envlistmemoverify`, so timing arms and any ON build pay and keep it) and the per-lot kill on the first difference stay. Accepted residual (Rodney: "we manage risks for it"): the sample is per process, so a stale list can reach a household Sim on up to 3 reuses before a difference is seen. Household, selected and unknown-scope Sims are included: the scan is the game's code and the list is the game's list under §11.2. Explicit fallback in code: after the first sampled verify difference anywhere in the session, `IsPlayerSim` Sims and Sims of household or unknown scope take the game's call (`fb_player`), and the lot where it happened is off for every Sim (`lot_off`). `HouseholdToo` plays no part.
 
 ### 11.5 Switches, counters, verify
 
 - `envlistmemoexact` (test switch, default off; acts when `autoffenv` is off, before `envlistmemoapply`).
-- `envlistmemoverify` (default off, **on in every correctness job**): every 4th full reuse also lists live before the scan and compares element by element; a difference logs `EnvListMemo: wrong hit exact lot .. room .. list .. n .. <diff> (lot off for the session)` and the scan lists live.
+- Sampled verify (always with `envlistmemoexact` since 2026-11-18; `envlistmemoverify` now drives only the §9 apply path): every 4th full reuse also lists live before the scan and compares element by element; a difference logs `EnvListMemo: wrong hit exact lot .. room .. list .. n .. <diff> (lot off for the session)` and the scan lists live.
 - `envscancost` (test switch, default off, counts only): calls and microseconds of the whole env scan hook by scope.
 - Counters 1241-1254, 1261, 1262 `envlistexact_*`: `scans`, `reuse` (both lists from the memo), `capture` (listed by the game, copy kept), `fb_notindoor`, `fb_puddle`, `fb_lot`, `fb_noprint` (no IC or failed read), `exc`, `verify`, `verify_diff`, `fb_player`, `lot_off`, `foreign` (our cache met a call that was not the scan's, or was removed by an event), `refresh_seen`; 1261 `fb_worker`; 1262 `standdown` (§11.8). 1255-1260 `envscancost_calls_{household,seen,unseen}`, `envscancost_us_{household,seen,unseen}` (household = `IsPlayerSim`, household or unknown scope).
 
@@ -386,7 +386,7 @@ So it is internal API: a private interface and field of EA's script assembly tha
 | compat matrix / test mods (`docs/COMPATIBILITY.md`, 163 compat-mods packages) | no entry, no name hit | verified, weak: most packages compressed |
 | Apex Radiance, S3SS, S3PP | no hook on the env score, the managed cache or the native walker `0x7499B0` | verified (grep of docs/148, docs/187, `apex-hooks.csv`); native code cannot reach the managed table [inferred] |
 
-Known conflicting assemblies: none found (`EnvListExactCore.ConflictMods` is empty; add names there).
+Known conflicting assemblies: none found, so `EnvListExactCore.ConflictMods` is empty by survey (ledger I-518-8); a name goes there when a `stand down:` line or a report names one.
 
 Stand-down (`EnvListExactCore.Why`, self-check `tools/selftest/envlistexact`): the exact path turns off for the session, logs `EnvListMemo.Exact: stand down: <mod> (<what>)` once and counts 1262 `envlistexact_standdown` when
 

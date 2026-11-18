@@ -254,7 +254,7 @@ namespace Ts3Fixes
                 if (sig == 0) { c[cEx + 6]++; return false; }
                 long tick = Simulator.TicksElapsed();
                 object[] m0 = sEl.GetExact(lot, room, 0, tick, sig), m2 = sEl.GetExact(lot, room, 2, tick, sig);
-                if (m0 != null && m2 != null && ShortcutOn("envlistmemoverify") && (++sExVerifyN & 3) == 0)
+                if (m0 != null && m2 != null && (++sExVerifyN & 3) == 0)  // always with the exact path: household Sims rely on it (docs/274 §11.4)
                 {
                     c[cEx + 8]++;
                     bool ok0 = ExVerify(lot, room, 0, m0, lot.GetObjectsInRoom<GameObject>(room));
