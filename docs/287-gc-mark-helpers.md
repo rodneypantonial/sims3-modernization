@@ -338,7 +338,12 @@ Run time:
   latches 0 (logged).
 - Growth wrappers: join, drop pool + private entries + pending flags, reopen. At `0xE4D3FF` (state 5, before the
   rescan starts) this is exact and counted in `g5GrowDrop`; at `0xE4D3A3` (mark done) I1 says nothing is outside, a drop
-  there counts `g5Anomaly` too.
+  there counts `g5Anomaly` too. Either anomaly (also a flag found after the mark ended) latches `g5Mode` 0 for the
+  session. The `0xE4D3FF` call runs only when too_small is set (`je` at `0xE4D3F5`); after a fault-only state 5 nothing
+  quiesces, and the pool entries left are re-pushed marked objects (duplicates, harmless).
+- A `FAIL GC mark helpers: write failed` run keeps whatever atomic sites and the overflow detour were written, with
+  `g5Mode` 0 and no window: it is not a clean vanilla run.
+
 - Helpers are plain `CreateThread` threads from the asi: `DllMain` calls `DisableThreadLibraryCalls`, ts3native has no
   `DLL_THREAD_ATTACH` path, and `[MonoThread]` registers only its worker (`g_mtTable`), so helpers are never registered
   with Boehm or Mono [verified in our source; that Boehm in the exe sees no thread attach for them inferred: it is linked

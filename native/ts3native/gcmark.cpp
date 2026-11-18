@@ -212,8 +212,8 @@ static void G5ApplyLk() {
     for (LONG i = 0; i < g_g5.n; i++) ov |= InterlockedExchange(&g_g5.h[i].ovf, 0);
     const LONG av = InterlockedExchange(&g_g5.avPending, 0);
     if (!ov && !av) return;
-    if (!*g_g5.state) {  // the mark ended with entries dropped: impossible by I1; never fake a running mark
-        k.g5Anomaly++;
+    if (!*g_g5.state) {  // the mark ended with entries dropped: impossible by I1; never fake a running mark, stop the helpers
+        k.g5Anomaly++, InterlockedExchange(&k.g5Mode, 0);
         Log("FAIL GC mark helpers: helper %s pending after the mark ended (g5Anomaly %ld)", ov ? "overflow" : "fault", k.g5Anomaly);
         return;
     }
@@ -407,7 +407,11 @@ static void __cdecl G5Quiesce(int doneSite) {
     Ts3nCounters& k = ts3native_counters;
     if (!G5Drop()) return;
     k.g5GrowDrop++;
-    if (doneSite) k.g5Anomaly++, Log("FAIL GC mark helpers: entries outside at the mark-done stack growth (g5Anomaly %ld)", k.g5Anomaly);
+    if (doneSite) {  // I1 broken: the mark already ended; stop the helpers for the session
+        k.g5Anomaly++, InterlockedExchange(&k.g5Mode, 0);
+        Log("FAIL GC mark helpers: entries outside at the mark-done stack growth (g5Anomaly %ld), g5Mode latched 0", k.g5Anomaly);
+    }
+
 }
 static __declspec(naked) void G5GrowDone() {
     __asm {

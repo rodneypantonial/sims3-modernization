@@ -90,7 +90,7 @@ struct TOpt {
 };
 static struct {
     G5E* top;
-    LONG phase, pos, calls, inWin, rescans, win, resetAt, done, reset;
+    LONG phase, pos, calls, inWin, rescans, win, resetAt, done, reset, resets;
 } g_td;
 
 // fake GC_collect_a_little_inner 0xE49DA0 behind G5Little: up to win marker calls, then back (the window closes)
@@ -137,7 +137,7 @@ static int TDrive(const TOpt& o, unsigned seed) {
         G5Little(1, NULL);
         if (g_td.done) break;
         if (g_td.reset) {  // cycle restart mid-mark (0xE49FDF, outside the window), then a full re-mark
-            G5Clear();
+            G5Clear(), g_td.resets++;
             assert(G5OutsideN() == 0);
             TClear();
             g_td.reset = 0, g_td.top = base - 1, g_td.phase = 0, g_td.pos = 0;
@@ -372,7 +372,8 @@ static void TestGcMarkHelpers() {
             const TOpt reset = {8, 150 + (int)seed * 40, 0};  // G5Clear mid-mark, then a full re-mark
             const LONG r0 = k.g5Resets;
             TCheck(ref, TDrive(reset, seed + 5) == 0, "reset");
-            assert(k.g5Resets == r0 + 1);
+            assert(k.g5Resets == r0 + g_td.resets);  // the mark may end before resetAt calls when helpers take most of it
+
             if (seed == 1) {  // mode flips mid-mark from another thread
                 volatile LONG run = 1;
                 HANDLE th = CreateThread(NULL, 0, TModeFlipper, (void*)&run, 0, NULL);
