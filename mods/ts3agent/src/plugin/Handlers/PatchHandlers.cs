@@ -566,6 +566,7 @@ namespace Ts3Agent
                     "envscancost_us_household", "envscancost_us_seen", "envscancost_us_unseen" };
                 for (int i = 0; i < ex.Length; i++) r[ex[i]] = c[1241 + i];
                 if (c.Length > 1261) r["envlistexact_fb_worker"] = c[1261];
+                if (c.Length > 1262) r["envlistexact_standdown"] = c[1262];
             }
             if (c.Length > 447) { r["venuememo_tuning_hits"] = c[440]; r["venuememo_tuning_misses"] = c[441]; r["venuememo_tuning_mismatches"] = c[442]; r["venuememo_clears"] = c[443]; r["venuememo_scores"] = c[444]; r["venuememo_passed"] = c[445]; r["venuememo_score_mismatches"] = c[446]; r["venuememo_score_checks"] = c[447]; } // VenueMemo.cs (docs/122 section 14.24)
             if (c.Length > 533) // WakePark.cs (docs/211): unseen wake-ups by class (seen/unseen x high/low LOD), park and poll

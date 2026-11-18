@@ -32,14 +32,18 @@ namespace Ts3Fixes
     //     no object of the lot pending destruction (§8.5);
     //   - nothing runs between our check and the scan's list calls but reads: scans with a puddle or burnt tile (an event
     //     is sent first) and lots of another class than Lot take the game's call.
-    // Household, selected and unknown-scope Sims are included because the list is the game's own; the first sampled verify
+    // Household, selected and unknown-scope Sims are included because the list is the game's own (Rodney 2026-11-18: "Turn it
+    // on for household Sims"): no per-reuse verify for them; the sampled verify (every 4th reuse) stays, and the first
     // difference anywhere sends them back to the game's call for the session (and turns the lot's memo off for everyone).
     // Threads: the lot's cache table is only read in the game; we write it. So nothing happens while the ts3native script
     // worker has a job (ExWorkerBusy; jobs are dispatched by the sim thread between ticks, never inside a scan).
-    // Counters 1241-1254 and 1261 (envlistexact_*). envscancost (test switch): env scan calls and us by scope, counters 1255-1260.
+    // Stand-down (docs/274 §11.8): a known conflicting mod assembly, another mod's swap of CalculateSimEnvironmentScore
+    // (before or after ours) or another mod's cache object in a lot's cache table turns the path off for the session with
+    // one "EnvListMemo.Exact: stand down: <mod> (<what>)" line; counter 1262.
+    // Counters 1241-1254, 1261, 1262 (envlistexact_*). envscancost (test switch): env scan calls and us by scope, counters 1255-1260.
     public static partial class Fixes
     {
-        const int cEx = 1241, cEc = 1255, cExWorker = 1261, kExLog = 20;
+        const int cEx = 1241, cEc = 1255, cExWorker = 1261, cExStand = 1262, kExLog = 20;
         static FieldInfo fExCaches;
         static ElCache sExG, sExA;
         static bool sExOff, sExDiffSeen, sExInstalled, sExIcTried;
@@ -48,6 +52,9 @@ namespace Ts3Fixes
         static long sExTick;
         static readonly Dictionary<ulong, bool> sExLotOff = new Dictionary<ulong, bool>();
         static StopWatch sEcWatch;
+        static MethodInfo sExEnvM;  // SimUpdate.CalculateSimEnvironmentScore (ExNoteEnvSwap, before our swap)
+        static string sExPreOwner;  // assembly that owned its header before our swap; null = EA's
+        static bool sExModsChecked;
 
         sealed class ElCache : Lot.IObjectCache
         {
@@ -109,6 +116,40 @@ namespace Ts3Fixes
             if (sExG != null) { sExG.Remove(); sExG.Armed = null; sExG.Owner = null; }
             if (sExA != null) { sExA.Remove(); sExA.Armed = null; sExA.Owner = null; }
             sExInstalled = false;
+        }
+
+        // ApplyAutOffload, just before our swap of SimUpdate.CalculateSimEnvironmentScore: another mod's swap already in place?
+        // (MethodBase.DeclaringType reads the header's class, so it names that mod's class.)
+        static void ExNoteEnvSwap(MethodInfo m)
+        {
+            sExEnvM = m;
+            try { if (m != null && !L3Ok(m)) sExPreOwner = m.DeclaringType.Assembly.GetName().Name; } catch (Exception) { }
+        }
+
+        // true = stand down (sExOff set, logged and counted once). Loaded assemblies are read at the first scan only (mods
+        // load at start-up); the header and the lot's table at every scan (a pointer read and a 1-3 entry table).
+        // shortcut: Lot.GetObjectsInRoom<T> is generic, so a swap of it is not checked (L3Ok passes generic code); add an
+        // inflated-method check if a mod is ever found that swaps it.
+        static bool ExStandDown(IDictionary table)
+        {
+            string[] loaded = null;
+            if (!sExModsChecked)
+            {
+                sExModsChecked = true;
+                List<string> n = new List<string>();
+                foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) n.Add(a.GetName().Name);
+                loaded = n.ToArray();
+            }
+            string now = sExEnvM == null || OwnSwap(sExEnvM) || L3Ok(sExEnvM) ? null : sExEnvM.DeclaringType.Assembly.GetName().Name;
+            string[] caches = new string[table.Count];
+            int i = 0;
+            foreach (object v in table.Values) caches[i++] = v == null ? EnvListExactCore.Ea : v.GetType().Assembly.GetName().Name;
+            string why = EnvListExactCore.Why(EnvListExactCore.ConflictMods, loaded, sExPreOwner, now, caches);
+            if (why == null) return false;
+            sExOff = true;
+            PatchCounters()[cExStand]++;
+            AppliedLog().Add("EnvListMemo.Exact: stand down: " + why);
+            return true;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)] static ulong ExPrintIc(ulong lot) { return EnvOrderNative.LotPrint(lot); }
@@ -205,7 +246,9 @@ namespace Ts3Fixes
                 if (!ElPrep()) { c[cEx + 7]++; return false; }
                 if (sExG == null && !ExMake()) { c[cEx + 7]++; return false; }
                 IDictionary d = fExCaches.GetValue(lot) as IDictionary;
-                if (d == null || d.Contains(sExG.Key) || d.Contains(sExA.Key)) { c[cEx + 5]++; return false; }  // someone else caches these types: theirs
+                if (d == null) { c[cEx + 5]++; return false; }
+                if (ExStandDown(d)) return false;
+                if (d.Contains(sExG.Key) || d.Contains(sExA.Key)) { c[cEx + 5]++; return false; }  // EA's own cache of these types (none known): theirs
                 if (ExWorkerBusy()) { c[cExWorker]++; return false; }
                 ulong sig = ExPrint(lot.LotId);
                 if (sig == 0) { c[cEx + 6]++; return false; }

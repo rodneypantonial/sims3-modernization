@@ -185,6 +185,7 @@ namespace Ts3Fixes
             }
             catch (Exception e) { AppliedLog().Add("AutOffload: off: " + e.Message); return; }
             List<string> failed = new List<string>();
+            ExNoteEnvSwap(typeof(SimUpdate).GetMethod("CalculateSimEnvironmentScore", kAnyAll));  // docs/274 §11.8 stand-down: a mod's swap before ours
             sOffHooksOk = Hook(failed, typeof(SimUpdate), "CalculateSimEnvironmentScore", null, typeof(AutEnvHook), "EnvHook", "EnvOrig")
                 & Hook(failed, typeof(ReactionBroadcaster), "GetInRadiusSims", new Type[] { typeof(float) }, typeof(AutBcastHook), "RadiusHook", "RadiusOrig");
             // docs/274 R1 envlistmemo: object start-up joins a lot with no event; build/buy exit can move rooms and portals

@@ -341,14 +341,14 @@ So the result is exact for the native order (the cause of every wrong hit measur
 
 ### 11.4 Household rule
 
-Household, selected and unknown-scope Sims are included: the scan is the game's code and the list is the game's list under §11.2. Explicit fallback in code: after the first sampled verify difference anywhere in the session, `IsPlayerSim` Sims and Sims of household or unknown scope take the game's call (`fb_player`), and the lot where it happened is off for every Sim (`lot_off`). `HouseholdToo` plays no part.
+**Rodney 2026-11-18 ~18:00 PHT: "Use the reused list. [...] We manage risks for it. Turn it on for household Sims."** So household, selected and unknown-scope Sims (unknown counts as household) use the reused list with no per-reuse verify; the sampled verify (every 4th reuse, `envlistmemoverify`) and the per-lot kill on the first difference stay. Household, selected and unknown-scope Sims are included: the scan is the game's code and the list is the game's list under §11.2. Explicit fallback in code: after the first sampled verify difference anywhere in the session, `IsPlayerSim` Sims and Sims of household or unknown scope take the game's call (`fb_player`), and the lot where it happened is off for every Sim (`lot_off`). `HouseholdToo` plays no part.
 
 ### 11.5 Switches, counters, verify
 
 - `envlistmemoexact` (test switch, default off; acts when `autoffenv` is off, before `envlistmemoapply`).
 - `envlistmemoverify` (default off, **on in every correctness job**): every 4th full reuse also lists live before the scan and compares element by element; a difference logs `EnvListMemo: wrong hit exact lot .. room .. list .. n .. <diff> (lot off for the session)` and the scan lists live.
 - `envscancost` (test switch, default off, counts only): calls and microseconds of the whole env scan hook by scope.
-- Counters 1241-1254 + 1261 `envlistexact_*`: `scans`, `reuse` (both lists from the memo), `capture` (listed by the game, copy kept), `fb_notindoor`, `fb_puddle`, `fb_lot`, `fb_noprint` (no IC or failed read), `exc`, `verify`, `verify_diff`, `fb_player`, `lot_off`, `foreign` (our cache met a call that was not the scan's, or was removed by an event), `refresh_seen`; 1261 `fb_worker`. 1255-1260 `envscancost_calls_{household,seen,unseen}`, `envscancost_us_{household,seen,unseen}` (household = `IsPlayerSim`, household or unknown scope).
+- Counters 1241-1254, 1261, 1262 `envlistexact_*`: `scans`, `reuse` (both lists from the memo), `capture` (listed by the game, copy kept), `fb_notindoor`, `fb_puddle`, `fb_lot`, `fb_noprint` (no IC or failed read), `exc`, `verify`, `verify_diff`, `fb_player`, `lot_off`, `foreign` (our cache met a call that was not the scan's, or was removed by an event), `refresh_seen`; 1261 `fb_worker`; 1262 `standdown` (§11.8). 1255-1260 `envscancost_calls_{household,seen,unseen}`, `envscancost_us_{household,seen,unseen}` (household = `IsPlayerSim`, household or unknown scope).
 
 ### 11.6 Cost and expected gain [inferred]
 
@@ -363,3 +363,36 @@ Builds: `ts3native.asi.r1x-1118` + `ts3native.ini.r1x-1118` (0.36.284-exact1 = m
 - `envlistexact-time-1118.json` (timing, needs quiet machine): BP + IP 45 min ABBAABBA `--ab envlistmemoexact`, verify, cost and the dry probe off, smoke first. Valid only after the correctness PASS. Ship rule: ON at a clean 3-5 ms/s; < 1.5 ms/s = park.
 
 Follow-up if the print walk eats the gain: a per-lot version bumped by hooks on `0xC71340`, `0xC70150`, `0xC8ADD0` / `0xC8A3B0` (no walk at use time), checked against the print in test runs.
+
+### 11.8 What we touch, who else does, stand-down
+
+API (Sims3GameplaySystems, decompiled 1.67 read for names and visibility only) [verified]:
+
+| What | Visibility | How we use it |
+|---|---|---|
+| `Sims3.Gameplay.Core.Lot` | public class (EA subclass `WorldLot`, skipped by the exact type check) | `GetObjectsInRoom<T>(int)` public, called as EA does |
+| `Lot.IObjectCache` | **private nested interface** (`Version`, `GetObjectsInRoom<T>`, `Refresh`, `RefreshUsers`); EA's only implementer is private nested `Lot.ObjectCache<T>` | `ElCache` implements it (compiled against a publicized reference copy, §11.3) |
+| `Lot.mObjectCaches` | private instance field `Dictionary<Type, IObjectCache>` | read by reflection; our two keys put in for the scan head and taken out after |
+| `Lot.CacheRoomObjects<T>`, `RefreshObjectCaches*` | public; EA registers only `IPortalConnectionObject` (one call), refreshes from `GameObject` / `LotManager` | a refresh reaching our cache turns the switch off (`refresh_seen`) |
+| `Sims3.Gameplay.Actors.SimUpdate.CalculateSimEnvironmentScore()` | private instance void | header swapped by `AutEnvHook` (AutOffload) and stacked by `EnvScoreHook` (UnseenThrottle); the exact path runs the game's body |
+| `EnvOrderNative.LotPrint(ulong)` | our ts3native IC, reads only | the order print, §11.2 |
+
+So it is internal API: a private interface and field of EA's script assembly that no public mod API exposes. Other mods (survey 2026-11-18):
+
+| Who | Finding | Confidence |
+|---|---|---|
+| NRaas (source, read only) | only calls `Lot.GetObjectsInRoom<T>` (Instantiation, StoryProgression, Vector, Ani, GoHere, Woohooer); nothing names `mObjectCaches`, `IObjectCache`, `CacheRoomObjects`, `RefreshObjectCaches` or `CalculateSimEnvironmentScore`; ErrorTrap only names `SimUpdate` in log text | verified (grep); a call landing inside our scan head is inferred unlikely (same thread, between our check and the scan's own calls, §11.3) |
+| simler90 core mod (replaces SGS / SGO, same names) | no changed method on `SimUpdate` or `Lot`'s cache members (`docs/data/mod-method-diff.csv`, UPDATE242 Steam); same private names, so the reflection still binds | verified Steam 242; EA-app build inferred |
+| compat matrix / test mods (`docs/COMPATIBILITY.md`, 163 compat-mods packages) | no entry, no name hit | verified, weak: most packages compressed |
+| Apex Radiance, S3SS, S3PP | no hook on the env score, the managed cache or the native walker `0x7499B0` | verified (grep of docs/148, docs/187, `apex-hooks.csv`); native code cannot reach the managed table [inferred] |
+
+Known conflicting assemblies: none found (`EnvListExactCore.ConflictMods` is empty; add names there).
+
+Stand-down (`EnvListExactCore.Why`, self-check `tools/selftest/envlistexact`): the exact path turns off for the session, logs `EnvListMemo.Exact: stand down: <mod> (<what>)` once and counts 1262 `envlistexact_standdown` when
+
+- a `ConflictMods` assembly is loaded (read at the first scan);
+- `CalculateSimEnvironmentScore`'s header was another class's before our swap (read in `ApplyAutOffload`, `L3Ok`, the G-M4 check) or is another class's now (every scan, `OwnSwap` / `L3Ok`); the line names that class's assembly;
+- a lot's cache table holds an object of an assembly other than EA's and ours (every scan, 1-3 entries).
+
+A `GameObject` / `IAromainator` key that is EA's own (none known) still takes the game's call for that scan (`fb_lot`); we only insert our keys when absent, so nothing of anyone else's is overwritten. Not checked: a swap of the generic `Lot.GetObjectsInRoom<T>` (no mod found that does it; `shortcut:` in the code).
+

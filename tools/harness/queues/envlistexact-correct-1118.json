@@ -1,11 +1,11 @@
 {
- "note": "envlistexact-correct-1118 (branch feature/r1x-1118, PREPARED, NOT RUN, correctness, dry-run checked; est ~45 min game time): docs/274 §11. envlistmemoexact serves the env scan room lists (GameObject, IAromainator) from the memo for EVERY Sim (household and selected included) inside the game own CalculateSimEnvironmentScore, valid only at an equal native order print (EnvOrderNative.LotPrint) and unchanged managed generations; envlistmemoverify lists live on every 4th full reuse and compares. Gate (FAIL): envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envscancost_calls_household>=1 over the whole run (reuse > 0, 0 verify differences; a difference logs EnvListMemo: wrong hit exact ... in fixesApplied, turns that lot off and sends player Sims to the game call), envscancost_calls_household>=1 = household Sims went through the hook, 0 script errors. Read: reuse/(reuse+capture), fb_* split, foreign (expect 0), envscancost_us_* vs envscancost-measure-1118. exc>=1 with an EnvListMemo.Exact: off: line = the game Mono refused our IObjectCache class (ledger I-518-4). Apex + bridge (Bin state apex). Agent: game-copy/ts3agent.package.r1x-1118.",
+ "note": "envlistexact-correct-1118 (branch feature/r1x-1118, PREPARED, NOT RUN, correctness, dry-run checked; est ~45 min game time): docs/274 §11. envlistmemoexact serves the env scan room lists (GameObject, IAromainator) from the memo for EVERY Sim (household and selected included) inside the game own CalculateSimEnvironmentScore, valid only at an equal native order print (EnvOrderNative.LotPrint) and unchanged managed generations; envlistmemoverify lists live on every 4th full reuse and compares. Gate (FAIL): envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envlistexact_standdown<1,envscancost_calls_household>=1 over the whole run (reuse > 0, 0 verify differences; a difference logs EnvListMemo: wrong hit exact ... in fixesApplied, turns that lot off and sends player Sims to the game call), envscancost_calls_household>=1 = household Sims went through the hook, 0 script errors. Read: reuse/(reuse+capture), fb_* split, foreign (expect 0), envscancost_us_* vs envscancost-measure-1118. exc>=1 with an EnvListMemo.Exact: off: line = the game Mono refused our IObjectCache class (ledger I-518-4). Apex + bridge (Bin state apex). Agent: game-copy/ts3agent.package.r1x-1118.",
  "rewind": "auto",
  "stopQueueOnFail": false,
  "jobs": [
   {
    "id": "bp-elexact",
-   "note": "BP 10 min, envlistmemoexact + envlistmemoverify + envscancost on: gate envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envscancost_calls_household>=1, 0 script errors.",
+   "note": "BP 10 min, envlistmemoexact + envlistmemoverify + envscancost on: gate envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envlistexact_standdown<1,envscancost_calls_household>=1, 0 script errors.",
    "asi": "game-copy/ts3native.asi.r1x-1118",
    "iniBase": "game-copy/ts3native.ini.r1x-1118",
    "fixesPackage": "game-copy/ts3fixes.package.r1x-1118",
@@ -26,7 +26,7 @@
      "minutes": 10,
      "fixesOn": "envlistmemoexact,envlistmemoverify,envscancost",
      "fixesOff": "envlistmemoapply,envlistmemo",
-     "fixesRequire": "envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envscancost_calls_household>=1",
+     "fixesRequire": "envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envlistexact_standdown<1,envscancost_calls_household>=1",
      "fixesReport": "envlistexact_,envscancost_"
     }
    },
@@ -57,7 +57,7 @@
   },
   {
    "id": "ip-elexact",
-   "note": "IP 10 min, envlistmemoexact + envlistmemoverify + envscancost on: gate envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envscancost_calls_household>=1, 0 script errors.",
+   "note": "IP 10 min, envlistmemoexact + envlistmemoverify + envscancost on: gate envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envlistexact_standdown<1,envscancost_calls_household>=1, 0 script errors.",
    "asi": "game-copy/ts3native.asi.r1x-1118",
    "iniBase": "game-copy/ts3native.ini.r1x-1118",
    "fixesPackage": "game-copy/ts3fixes.package.r1x-1118",
@@ -78,7 +78,7 @@
      "minutes": 10,
      "fixesOn": "envlistmemoexact,envlistmemoverify,envscancost",
      "fixesOff": "envlistmemoapply,envlistmemo",
-     "fixesRequire": "envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envscancost_calls_household>=1",
+     "fixesRequire": "envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envlistexact_standdown<1,envscancost_calls_household>=1",
      "fixesReport": "envlistexact_,envscancost_"
     }
    },
@@ -109,7 +109,7 @@
   },
   {
    "id": "sv-elexact",
-   "note": "SV 10 min, envlistmemoexact + envlistmemoverify + envscancost on: gate envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envscancost_calls_household>=1, 0 script errors.",
+   "note": "SV 10 min, envlistmemoexact + envlistmemoverify + envscancost on: gate envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envlistexact_standdown<1,envscancost_calls_household>=1, 0 script errors.",
    "asi": "game-copy/ts3native.asi.r1x-1118",
    "iniBase": "game-copy/ts3native.ini.r1x-1118",
    "fixesPackage": "game-copy/ts3fixes.package.r1x-1118",
@@ -130,7 +130,7 @@
      "minutes": 10,
      "fixesOn": "envlistmemoexact,envlistmemoverify,envscancost",
      "fixesOff": "envlistmemoapply,envlistmemo",
-     "fixesRequire": "envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envscancost_calls_household>=1",
+     "fixesRequire": "envlistexact_reuse>=1,envlistexact_verify>=1,envlistexact_verify_diff<1,envlistexact_exc<1,envlistexact_refresh_seen<1,envlistexact_fb_noprint<1,envlistexact_standdown<1,envscancost_calls_household>=1",
      "fixesReport": "envlistexact_,envscancost_"
     }
    },
