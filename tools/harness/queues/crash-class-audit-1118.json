@@ -1,5 +1,5 @@
 {
-  "note": "crash-class-audit-1118 (2026-11-18, BP, correctness): 2x bp-hh-exempt-audit of hh-exempt-audit-correct-1118-rc-1118n on the crash-class audit builds (docs/51 §535-537). Pass = world loads, both 10-min windows alive, scriptErrorsMax 0, no il transform no-header line, version read back. Needs master merge of bugfix/crash-class-audit-1118 or a run from its worktree. Not launched. logForbid on purpose: with hdrguard2 a no-header transform no longer crashes, so the line is the only sign a site still binds a body-less method; any hit = FAIL + triage the named method. Version match line uses the real line format (0.36.288 not run yet).",
+  "note": "crash-class-audit-1118 (2026-11-18, BP, correctness): 2x bp-hh-exempt-audit of hh-exempt-audit-correct-1118-rc-1118n on the crash-class audit builds (docs/51 §535-537). Pass = world loads, both 10-min windows alive, scriptErrorsMax 0, no il transform no-header line, version read back. Needs master merge of bugfix/crash-class-audit-1118 or a run from its worktree. Not launched. logForbid on purpose: with hdrguard2 a no-header transform no longer crashes, so the line is the only sign a site still binds a body-less method; any hit = FAIL + triage the named method. Version match line uses the real line format (0.36.288 not run yet). The guard detour is proven by either OK line: ApplyIlpGuard logs only when [IlPatch] did not install the detour (whose OK line then stands for it).",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "jobs": [
@@ -28,7 +28,8 @@
         }
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.288-hdrguard2 ": 1
+        "^ts3native 0\\.36\\.288-hdrguard2 ": 1,
+        "^OK   il (transform guard|patch \\(docs/506)": 1
       },
       "timeoutMin": 40,
       "scriptErrorsMax": 0,
@@ -49,6 +50,16 @@
             "ts3native 0.36.285-g5p4 2026-11-18 22:13:18",
             "ts3native 0.36.287-rc1118n 2026-11-18 23:50:00",
             "ts3native 0.36.286-nohdr1 2026-11-18 22:37:00"
+          ]
+        },
+        "^OK   il (transform guard|patch \\(docs/506)": {
+          "match": [
+            "OK   il transform guard (docs/51 §537): a method with no IL header gets a NullReferenceException, not EA's AV at 0x00E6463F",
+            "OK   il patch (docs/506 §2, docs/526): 3 of 5 fixes armed; each is applied at the first transform of its method, on an exact body hash only"
+          ],
+          "noMatch": [
+            "SKIP il transform guard: the transform prologue differs (another mod owns 0xE643B0)",
+            "SKIP il patch: the transform prologue differs (another mod or probe owns 0xE643B0): no fix applied"
           ]
         }
       },
@@ -81,7 +92,8 @@
         }
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.288-hdrguard2 ": 1
+        "^ts3native 0\\.36\\.288-hdrguard2 ": 1,
+        "^OK   il (transform guard|patch \\(docs/506)": 1
       },
       "timeoutMin": 40,
       "scriptErrorsMax": 0,
@@ -102,6 +114,16 @@
             "ts3native 0.36.285-g5p4 2026-11-18 22:13:18",
             "ts3native 0.36.287-rc1118n 2026-11-18 23:50:00",
             "ts3native 0.36.286-nohdr1 2026-11-18 22:37:00"
+          ]
+        },
+        "^OK   il (transform guard|patch \\(docs/506)": {
+          "match": [
+            "OK   il transform guard (docs/51 §537): a method with no IL header gets a NullReferenceException, not EA's AV at 0x00E6463F",
+            "OK   il patch (docs/506 §2, docs/526): 3 of 5 fixes armed; each is applied at the first transform of its method, on an exact body hash only"
+          ],
+          "noMatch": [
+            "SKIP il transform guard: the transform prologue differs (another mod owns 0xE643B0)",
+            "SKIP il patch: the transform prologue differs (another mod or probe owns 0xE643B0): no fix applied"
           ]
         }
       },
