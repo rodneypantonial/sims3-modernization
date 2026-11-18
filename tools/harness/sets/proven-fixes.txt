@@ -5,52 +5,6 @@
 # Excluded below: measurement, diagnostics, test-only, perf experiments, regressions and fixes not proven yet.
 # One switch per line; `node tools/harness/proven-fixes.ts` checks the file and prints it for EARLYFIX / `ag patches`.
 # Built 2026-11-15 from the 207 default-off switches (Fixes.cs ShortcutOn names -> Instantiator k* = false).
-artsellnoartist
-birthdayagers
-curfewalarm
-efficientchip
-fairyauratimer
-fireactivejob
-firetrapcount
-gigpullaudience
-gotoworkstale
-gradvisitors
-hauntedumbrella
-horsetraitscore
-invitecallreply
-jetpackflyingbuff
-littercap
-lunacysocials
-movingflag
-npcseasonalparty
-npcshowstuck
-permazombiemoon
-phonecallrearm
-phonecallschedule
-phonefixup
-phonegive
-phoneloadreset
-plumbotfacelistener
-professorterm
-promcarpool
-promoteshift
-protestlastday
-resortweddingalarm
-resumetns
-returnhomealarms
-royaltyorphan
-sandscoins
-seasickpaused
-sentiencename
-sneakoutlistener
-snowfightjoinwait
-splitpartner
-steadygigmiss
-tombmusic
-trickortreatalarm
-unitravelflag
-wildherdmother
-wildhorsegender
 woohootywait
 
 # Built 2026-11-15 from the 215 default-off switches (+8 docs/575-577, soak verdicts BROKEN/FIXED) (Fixes.cs ShortcutOn names -> Instantiator k* = false).
@@ -91,18 +45,11 @@ woohootywait
 # built 2026-11-15, in-game off/on test pending (ufplansplit is log only; doorgen is default on since upstream #439):
 #   ufplansplit
 # new on upstream main 2026-11-15 (PR #424 lanes), default off, NOT RUN:
-#   permamemo buffremovenoop catnamecache autroommemo autslicetime invcache vaclistenerpad spawncapcount deadrefcooking deadrefconvo takeariskguard
-bouncerskip
-pushwaitskip
-tspawninvdup
+#   permamemo buffremovenoop catnamecache autroommemo autslicetime invcache vaclistenerpad spawncapcount deadrefcooking deadrefconvo
 sarcmummynpc
-tipsnpcend
-putdownsurfaceuse
-swiperestore
-unicornspawnfail
-spoilbroadcast
-weatherstonerelisten
-birthdayagerecord
+# 2026-11-18 (Rodney: Dalexlol switches with his in-game repro go ON): 56 set switches + takeariskguard moved to default ON
+# (docs/data/results/2026-11-18-dalexlol-repro-switches-on.md). Still off: woohootywait (wait cap with no household
+# exemption, PhoneLogic.cs) and sarcmummynpc (removes a persisted NpcHousehold description: save-data change, opt-in).
 # passed in game 2026-11-17 (s75) but kept OFF by choice: near off-screen Sims could be noticed and it rarely applies (docs/632):
 #   unseenloopskip_offscreen
 # maintainer switches added on master, not reviewed for this set (merge 2026-11-18):
