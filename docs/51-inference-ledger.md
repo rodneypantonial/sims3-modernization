@@ -8037,3 +8037,10 @@ Consequence (Rodney 11-29): the ybc crowd stress and the LazyRetVt stress are dr
 | ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
 |---|---|---|---|---|---|---|---|
 | I-644-1 | 537 §36 | If TS3 ever unloads the Mono script domain (and frees its mint code), `JitPatchMeth` (monojit.cpp) would later write `0x1A9` words into freed mint code: the compiled-method table keeps raw code pointers and nothing drops them on an unload | review read of our code; no unload path seen in game so far (quit to menu and reload keep the domain: save-reload runs show jitMethods only growing, no recompile) | static: find whether EA ever calls the domain unload (`mono_domain_unload` / its 1.2.3 equivalent) on any path (quit, travel, EP world switch); if yes, a hook that drops the table | no unload path | an unload path exists | unverified |
+
+## 637. J5 `[MonoJit] LazyRetVt` (docs/537 §35, 2026-11-18)
+
+| id | where | claim | evidence | test | pass | fail | status |
+|---|---|---|---|---|---|---|---|
+| I-637-1 | Enumerator.get_Current | With NewVt=1 + LazyRetVt=1 the game compiles Dictionary / List `Enumerator.get_Current` as a lazy leaf and recovers part of its 5.5 ms/s (§8): the call / frame overhead, ~22-33 ns per call (host §18) | host corpus: `jitlazy retvt Enumerator.get_Current` compiled, equal answers; no game count | `jit-lrv-correct-1129` job bp-lrv-newvt-on-m2 (`jit: lazy ret.vt ...get_Current`), then a Count=1 run for calls/s and an ABBA timing pair | lazy ret.vt line names get_Current in game, MISMATCH 0, then >= 1 ms/s per world | not compiled in game (another gate refuses it) or no ms/s change | open |
+| I-637-2 | EmitLazyRetVt | Skipping the frame return's pending-exception and yield checks at a lazy ret.vt is exact, as for the existing lazy ret: a lazy body has no pending exception without an exit and lists only non-yielding methods | same argument as EmitLazyRet (§8 / §10); verified only by the host corpus (MISMATCH 0) | Mode=2 game jobs of the queue | MISMATCH 0, 0 script errors | any MISMATCH or script error in an on arm | open |
