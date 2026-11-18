@@ -33,9 +33,11 @@ $payload = Join-Path (Split-Path -Parent $here) 'payload'
 $CapBytes = 5MB          # copied text files above this are listed, not copied
 $HashCapBytes = 256MB    # Bin files above this are listed without a hash
 $Days = 14
-# The release candidate (GitHub pre-release retail167-test-1118).
-$RcAsiSha = '83df334a20ed4088e96d1bef47e0c00749feea2994653c11b43e8b93ec01ceb2'
-$RcIniSha = '137d53ac9af7f549f8928bedb74ae65877d25aa0b614f094725a81448d29e52f'
+# The retail test build of kit 1119: retail167-test-1118 basis (b666b151a) + [EaCrashFixes] KeepOptionsOnGpuChange
+# (0.36.276-retail1-ko1); ini = that tree's defaults with personal names scrubbed; ts3fixes.package = v0.2.13-exp.20261118.
+$RcAsiSha = 'a2ab9cf226f318a6de7a7767382150acf6536b9adde44661fe9cf9c6b8fea199'
+$RcIniSha = '86b7d521eea54ecea76673ec7395df56208b267b3860bbe8faf11ee957fc1f01'
+$RcPkgSha = '5deb4c3d920d29c08c64bd47b9879e714c8ddf02c36436255924e5f367421842'
 $RunNames = @($ProcNames) + @('Sims3Launcher', 'Sims3LauncherW')
 $Editions = @{ '52D872DA/E5B000' = 'retail 1.67'; '52DEC247/E5A000' = 'Steam 1.67'; '6707155C/EB5000' = 'EA app 1.69' }
 
@@ -858,7 +860,7 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
   $src = $payload; if ($useDiag) { $src = $diag }
   $srcAsi = Join-Path $payload 'ts3native-retail167.asi'; $srcIni = Join-Path $src 'ts3native.ini'; $srcPkg = Join-Path $src 'ts3fixes.package'; $srcToml = Join-Path $payload 'S3SS-tunings.toml'
   foreach ($f in $srcAsi, $srcIni, $srcPkg, $srcToml) { if (-not (Test-Path -LiteralPath $f)) { throw "Kit file missing: $f. Extract the whole zip first." } }
-  if ((Sha $srcAsi) -ne $RcAsiSha -or (-not $useDiag -and (Sha $srcIni) -ne $RcIniSha)) { throw 'The kit''s payload files do not match their expected sha256 (damaged download?). Nothing was changed.' }
+  if ((Sha $srcAsi) -ne $RcAsiSha -or (-not $useDiag -and ((Sha $srcIni) -ne $RcIniSha -or (Sha $srcPkg) -ne $RcPkgSha))) { throw 'The kit''s payload files do not match their expected sha256 (damaged download?). Nothing was changed.' }
   if (-not $user) { throw 'No Sims 3 user folder (Documents\Electronic Arts\The Sims 3) found for ts3fixes.package. Start the game once, or pass -UserDir. Nothing was changed.' }
   $utf8 = New-Object System.Text.UTF8Encoding($false)
   $kind = $(if ($useDiag) { 'diagnostic build' } else { 'test build' })

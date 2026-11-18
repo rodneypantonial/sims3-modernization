@@ -3,8 +3,23 @@ TS3 kit: ts3native retail 1.67 TEST BUILD + diagnostic tool
 
 What this is
 - A TEST build of ts3native for the retail / disc (non-Steam, non-EA-app) TS3W.exe 1.67 only
-  (PE timestamp 52D872DA, SizeOfImage 0xE5B000, file version 0.2.0.209). It is ts3native 0.36.276-retail1,
-  the same files as the GitHub pre-release "retail167-test-1118". Not a release. Not run in game by us yet.
+  (PE timestamp 52D872DA, SizeOfImage 0xE5B000, file version 0.2.0.209). It is ts3native 0.36.276-retail1-ko1:
+  the GitHub pre-release "retail167-test-1118" plus ONE new fix (below), and the ts3fixes.package of the public
+  experimental build v0.2.13-exp.20261118. Not a release. Not run in game by us yet.
+
+What is new in this kit (1119)
+- Fix: the game no longer resets ALL your options when it sees another graphics card. The game remembers the
+  card in Options.ini ("lastdevice"); when the next start reports another one (a second GPU, a d3d9 wrapper
+  added or removed, the Apex Radiance / RTX Remix bridge versus a direct TS3W.exe start), EA's code puts every
+  option back to default: ageing and season lengths, pack toggles, clock, units, audio and graphics. With this
+  build only the graphics options (quality levels, edge smoothing, draw distance, resolution...) are detected
+  again for the new card; every other option keeps your value. Switch: ts3native.ini [EaCrashFixes]
+  KeepOptionsOnGpuChange=1 (0 = the game's own full reset). When it happens, ts3native.log gets one line
+  "options: device changed <old> -> <new>, kept N gameplay keys, graphics re-detected".
+- Install (option 3) now also installs ts3fixes.package, so you no longer need to copy it by hand. If you put
+  one in Mods\Packages yourself, the install backs it up first and uninstall puts it back.
+- Launch and capture (option 2) starts the game the way you normally do (your shortcut / launcher).
+- Diagnose (option 1) lists which ts3native features loaded or stood down on your game.
 - A tool (TS3Kit.bat) that can diagnose your setup, start the game and capture what it writes, install the
   test build for you, and undo the install.
 
@@ -46,8 +61,9 @@ Menu
    It checks each written file by sha256. TS3W.exe and Options.ini are never changed.
    Backup folder: Documents\Electronic Arts\The Sims 3\TS3Kit-Backup\<date-time>\
    You still need an ASI loader in Game\Bin, as for any .asi mod. The kit does not install one.
-4. Uninstall
-   Puts back the files from the newest backup; files the kit added are removed. Backups are kept.
+4. Uninstall (restore)
+   Puts back the files from the newest backup (your old ts3native.asi / .ini / ts3fixes.package); files the kit
+   added are removed. Backups are kept.
    By hand: delete ts3native.asi and ts3native.ini from Game\Bin and Mods\Packages\ts3fixes.package (or copy
    your old ones back from the backup folder).
 
@@ -55,16 +71,16 @@ Please use a COPY of your game folder for testing, and back up Documents\Electro
 When the tool asks for the game folder, paste the path of that copy.
 
 After a game start, Game\Bin\ts3native.log should contain:
-  release: 0.36.276-retail1 retail
+  release: 0.36.276-retail1-ko1 retail
   host build: retail 1.67
 and no "SKIP all" or "FAIL" lines. Steam and EA app players: this build is not for you.
 
 Files
   TS3Kit.bat                         starts the tool
   tools\TS3Kit.ps1                   the tool (plain text, readable)
-  payload\ts3native-retail167.asi    sha256 83df334a20ed4088e96d1bef47e0c00749feea2994653c11b43e8b93ec01ceb2
-  payload\ts3native.ini              sha256 137d53ac9af7f549f8928bedb74ae65877d25aa0b614f094725a81448d29e52f
-  payload\ts3fixes.package           the ts3fixes script mod that goes with the test build
+  payload\ts3native-retail167.asi    sha256 a2ab9cf226f318a6de7a7767382150acf6536b9adde44661fe9cf9c6b8fea199
+  payload\ts3native.ini              sha256 86b7d521eea54ecea76673ec7395df56208b267b3860bbe8faf11ee957fc1f01
+  payload\ts3fixes.package           sha256 5deb4c3d920d29c08c64bd47b9879e714c8ddf02c36436255924e5f367421842 (v0.2.13-exp.20261118)
   payload\S3SS-tunings.toml          the S3SS settings the installer can merge
   payload\diag\                      (only in some kits) diagnostic ts3fixes.package + ts3native.ini
 
