@@ -637,7 +637,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1185-1199 | reserved (hhtoo-local5-1118, `fixes-1185`) | autt2local L5 Mode R: local A0-A5, walk-order misses, game C2 report (pairs/equal/test agree/top-1/order misses/game-only/cap) (docs/276 rank 5 piece 5) |
 | 1200-1227 | reserved (hhtoo-local6-1118, `fixes-1200`) | autt2localact/autt2localdry HouseholdToo local exact path piece 6 (AutShadowLocalAct.cs) |
 | 1228-1229 | reserved (hhtoo-local6-1118, `fixes-1228`) | autt2localact piece 6: drift>0 searches, stuck windows reclaimed |
-| **1230+** | next free | reserve here  |
+| 1230-1240 | `EnvBcProbes.cs` (envlistmemo-apply-1118, `fixes-1230`, docs/274 §9), `envlistmemoapply` / `envlistmemoverify` | built 2026-11-18, default off, NOT RUN: env scans tried (1230), full memo reuse (1231), live listed (1232), game's call: actor out of scope (1233), other Sim out of scope (1234), not indoor (1235), seq overflow (1236), errors (1237); verify checks (1238), differences (1239), reorder-only differences (1240) |
+| **1241+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
