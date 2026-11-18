@@ -11,7 +11,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // ts3native 0.36.282+ (registered with the [UnseenTable] ICs): the print of the id sequence the game's lot walk would
+    // ts3native 0.36.283+ (registered with the [UnseenTable] ICs): the print of the id sequence the game's lot walk would
     // push for the lot right now (lot vector in order, then the world-lot objects whose component names the lot); 0 = no read
     public static class EnvOrderNative
     {
@@ -135,7 +135,7 @@ namespace Ts3Fixes
                 if (!sExIcTried)
                 {
                     sExIcTried = true; sExOff = true;
-                    AppliedLog().Add("EnvListMemo.Exact: off: no EnvOrderNative.LotPrint (needs ts3native 0.36.282+ with [UnseenTable] Enabled=1): " + e.GetType().Name);
+                    AppliedLog().Add("EnvListMemo.Exact: off: no EnvOrderNative.LotPrint (needs ts3native 0.36.283+ with [UnseenTable] Enabled=1): " + e.GetType().Name);
                 }
                 return 0;
             }

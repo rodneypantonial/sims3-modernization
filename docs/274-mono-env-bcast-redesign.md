@@ -314,7 +314,7 @@ No sort, swap or insert exists on these vectors [verified: call and pointer scan
 
 ### 11.2 Design: read the order at use time, do not hook the writers
 
-Hooking the writers and bumping a per-lot version is feasible (thiscall, lot id at container `+0x48`; a world-lot write would bump every lot), but each hook sits on a hot native path, the prologues are not checked yet, and a missed writer would be a silent wrong answer. The order source can be mirrored exactly instead: `EnvOrderNative.LotPrint(lot)` (ts3native 0.36.282, registered with the `[UnseenTable]` ICs, reads only) returns the FNV print of the id sequence the walker would push right now, using `AsLotPrintGame`, the print the autonomy shadow has used since docs/122 §14.17 (same reads as the walker, selftested, mapped on all three editions). A memo list is reused only when the print now equals the print taken just before the list was built. Any writer, known or not, changes the print.
+Hooking the writers and bumping a per-lot version is feasible (thiscall, lot id at container `+0x48`; a world-lot write would bump every lot), but each hook sits on a hot native path, the prologues are not checked yet, and a missed writer would be a silent wrong answer. The order source can be mirrored exactly instead: `EnvOrderNative.LotPrint(lot)` (ts3native 0.36.283, registered with the `[UnseenTable]` ICs, reads only) returns the FNV print of the id sequence the walker would push right now, using `AsLotPrintGame`, the print the autonomy shadow has used since docs/122 §14.17 (same reads as the walker, selftested, mapped on all three editions). A memo list is reused only when the print now equals the print taken just before the list was built. Any writer, known or not, changes the print.
 
 What the print does not see, and what covers it:
 
@@ -356,7 +356,7 @@ Per indoor scan the game makes three native walks plus two managed filter loops 
 
 ### 11.7 Builds and queues (dry-run checked, NOT RUN)
 
-Builds: `ts3native.asi.r1x-1118` + `ts3native.ini.r1x-1118` (0.36.282-exact1 = master 0.36.281 + the IC), `ts3fixes.package.r1x-1118`, `ts3agent.package.r1x-1118` (reader names).
+Builds: `ts3native.asi.r1x-1118` + `ts3native.ini.r1x-1118` (0.36.283-exact1 = master 0.36.282-dlx540 + the IC), `ts3fixes.package.r1x-1118`, `ts3agent.package.r1x-1118` (reader names).
 
 - **RUN FIRST** `envscancost-measure-1118.json` (BP, IP, SV 10 min, `envscancost` only): env scan ms/s and calls/s per scope, the ceiling for any env-list work.
 - `envlistexact-correct-1118.json` (correctness, BP + IP + SV 10 min, exact + verify + cost on): FAIL unless `envlistexact_reuse >= 1`, `verify >= 1`, `verify_diff < 1`, `exc < 1`, `refresh_seen < 1`, `fb_noprint < 1`, `envscancost_calls_household >= 1` (household Sims went through the hook), 0 script errors. Chain `probe-out/queue/chain-r1x-1118.sh`.
