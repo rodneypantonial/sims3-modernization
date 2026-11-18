@@ -5,24 +5,29 @@
 #   TS3Kit.bat                                   menu (1 diagnose, 2 launch and capture, 3 install, 4 uninstall, 5 quit)
 #   TS3Kit.bat -Mode Diag                        diagnose only, no questions; zip lands on the Desktop
 #   TS3Kit.bat -Mode Diag -OutDir D:\x           zip lands in D:\x
-#   TS3Kit.bat -Mode Capture -GameDir "..."     start the game, wait until it exits, then diagnose with a before/after
-#                                                comparison of every settings file (-Launch Direct|Steam|Launcher|Self)
-#   TS3Kit.bat -Mode Install -GameDir "D:\Games\The Sims 3 copy"     (-Yes skips the question, -S3SS adds the S3SS tunings)
+#   TS3Kit.bat -Mode Capture -GameDir "..."     start the game the way the player does (asks: his shortcuts, launcher,
+#                                                Steam, EA app; TS3W.exe directly only as a last, warned choice), wait until
+#                                                it exits, then diagnose with a before/after comparison of every settings
+#                                                file (-Launch Direct|Steam|Launcher|Self skips the question)
+#   TS3Kit.bat -Mode Install -GameDir "D:\Games\The Sims 3 copy"     (-Yes skips the question, -S3SS adds the S3SS tunings,
+#                                                -Build Normal|Diag picks the build when payload\diag exists)
 #   TS3Kit.bat -Mode Uninstall -GameDir "..."
 #   -UserDir "<Documents>\Electronic Arts\The Sims 3"   use this user folder
 #   -NoSystem      look only at -GameDir / -UserDir (no registry, no system, no event log); used by the tests
 #   -Mode SelfTest checks of the merge / mask / exe-header code on temp data, then exit
 # The diagnostic never writes outside its zip (and a temp staging folder it removes). The installer writes only
-# Game\Bin\ts3native.asi, Game\Bin\ts3native.ini and (if asked) S3SS\S3SS.toml, after a backup. TS3W.exe and
-# Options.ini are never changed.
+# Game\Bin\ts3native.asi, Game\Bin\ts3native.ini, Mods\Packages\ts3fixes.package (and Mods\Resource.cfg when there is
+# none) and (if asked) S3SS\S3SS.toml, after a backup. TS3W.exe and Options.ini are never changed.
 param(
   [ValidateSet('Menu', 'Diag', 'Capture', 'Install', 'Uninstall', 'SelfTest')][string]$Mode = 'Menu',
   [ValidateSet('', 'Direct', 'Steam', 'Launcher', 'Self')][string]$Launch = '', [int]$CaptureMaxSec = 0, [int]$InfoAfterSec = 20,
   [string[]]$ProcNames = @('TS3W', 'TS3'), [string]$DirectExe = '',   # tests only: a stub under another name, so no fake TS3W process shows up
+  [string]$LinkDir = '', [string]$Answers = '',   # tests only: a folder of .lnk files instead of Desktop / Start Menu; comma-separated answers to the questions
+  [ValidateSet('', 'Normal', 'Diag')][string]$Build = '',
   [string]$GameDir = '', [string]$UserDir = '', [string]$OutDir = '', [switch]$Yes, [switch]$S3SS, [switch]$NoSystem
 )
 $ErrorActionPreference = 'Stop'
-$KitVersion = '1118.1'
+$KitVersion = '1119.1'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $payload = Join-Path (Split-Path -Parent $here) 'payload'
 $CapBytes = 5MB          # copied text files above this are listed, not copied
@@ -74,6 +79,8 @@ function Sec([string]$name, [scriptblock]$body) {
   try { & $body } catch { Line "  (section failed: $($_.Exception.Message))" }
 }
 function Try1([scriptblock]$b, $default = $null) { try { & $b } catch { $default } }
+$AnswerQ = New-Object System.Collections.Queue; if ($Answers) { foreach ($a in ($Answers -split ',')) { $AnswerQ.Enqueue($a) } }
+function Ask([string]$q) { if ($AnswerQ.Count) { $a = "$($AnswerQ.Dequeue())"; Say "$q $a"; return $a }; return (Read-Host $q) }
 function Sha([string]$p) { Try1 { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() } '?' }
 function Sha12([string]$p) { $h = Sha $p; if ($h.Length -ge 12) { $h.Substring(0, 12) } else { $h } }
 function Stamp($d) { if ($d) { ([datetime]$d).ToString('yyyy-MM-dd HH:mm:ss') } else { '' } }
@@ -396,6 +403,20 @@ function DiagGame($g, [int]$n) {
     $log = Join-Path $bin 'ts3native.log'
     # "$_" below: Get-Content lines carry provider objects that ConvertTo-Json would walk for minutes
     if (Test-Path -LiteralPath $log) { $o['ts3nativeLogModified'] = (Stamp (Get-Item -LiteralPath $log).LastWriteTime); $o['ts3nativeLogHead'] = @(Get-Content -LiteralPath $log -TotalCount 12 -ErrorAction SilentlyContinue | ForEach-Object { "$_" }) } else { $o['ts3nativeLogModified'] = '' ; if ($ours) { Line '  ts3native.asi is there but no ts3native.log: the asi never loaded, or Bin is not writable' } }
+    # which features stood down, were refused or loaded. The log sits next to the asi (native Run: <asi path>.log), so
+    # Bin or the ASI loader's scripts / plugins folder. "refused <n>" counters of the periodic stat lines are left out.
+    $notes = New-Object System.Collections.ArrayList; $fx = ''; $more = 0
+    foreach ($d in @($bin, (Join-Path $bin 'scripts'), (Join-Path $bin 'plugins'))) {
+      $lp = Join-Path $d 'ts3native.log'; if (-not (Test-Path -LiteralPath $lp)) { continue }
+      foreach ($l in @(Get-Content -LiteralPath $lp -ErrorAction SilentlyContinue)) {
+        $l = "$l".Trim()
+        if (-not $fx -and $l -match 'ts3fixes (\d+\.\d+\.\d+[^\s,]*)') { $fx = $Matches[1] }
+        if ($l -match '^(SKIP |compat:|ts3native 0\.)|ts3fixes \d|unsupported|stands? down|refused(?!\s*\d)' -and -not $notes.Contains($l)) { if ($notes.Count -lt 80) { [void]$notes.Add($l) } else { $more++ } }
+      }
+    }
+    $o['ts3nativeLogNotes'] = @($notes); $o['ts3nativeLogNotesMore'] = $more; $o['ts3fixesVersion'] = $fx
+    Line "  ts3native.log stand-downs / refusals / loads: $($notes.Count)$(if ($more) { " (+$more not listed)" }); ts3fixes version in the log: $(if ($fx) { $fx } else { '-' })"
+    foreach ($l in $notes) { Line "    $l" }
     $o['elevated'] = (IsAdmin)
     if ($o.underProgramFiles -and -not (IsAdmin)) { Line '  Bin is under Program Files: files there need administrator rights to change' }
     # VirtualStore: writes of a non-elevated old program to Program Files land here instead
@@ -470,6 +491,8 @@ function DiagUser($u, [int]$n, $games) {
       $m['packages'] = @($m.files | Where-Object { $_.file -like '*.package' }).Count
       $m['overrides'] = @($m.files | Where-Object { $_.file -like 'Overrides\*' }).Count
       $m['totalBytes'] = ($m.files | ForEach-Object { $_.size } | Measure-Object -Sum).Sum
+      $m['ts3fixes'] = @($m.files | Where-Object { (Split-Path -Leaf $_.file) -like 'ts3fixes*.package' } | ForEach-Object { [ordered]@{ file = $_.file; size = $_.size; modified = $_.modified; sha12 = (Sha12 (Join-Path $mods $_.file)) } })
+      foreach ($x in $m.ts3fixes) { Line "  ts3fixes package: Mods\$($x.file)  $($x.size) bytes  sha $($x.sha12)  $($x.modified)" }
       Line "  Mods: Resource.cfg $($m.resourceCfg), $($m.packages) packages ($([math]::Round($m.totalBytes / 1MB)) MB), $($m.overrides) in Overrides"
     } else { Line '  no Mods folder' }
     $o['mods'] = $m
@@ -576,9 +599,63 @@ function RunDiag([string[]]$extraGames, [scriptblock]$session = $null) {
 
 # ---------- launch and capture ----------
 $GameProcs = $ProcNames
-function DefaultLaunch([string]$game) {
-  $ed = Try1 { (PeInfo (Join-Path $game 'Game\Bin\TS3W.exe')).edition } ''
-  if ($ed -like 'Steam*') { return 'Steam' } elseif ($ed -like 'EA app*') { return 'Self' } else { return 'Direct' }
+# How the player starts the game. A launcher, an Apex Radiance / RTX Remix bridge setup or Steam can make the game see
+# another graphics device than a plain TS3W.exe start; the game then resets ALL its options (Options.ini 'lastdevice').
+# So the capture starts the game his usual way, and TS3W.exe directly only as a last, warned choice.
+function LinkDirs {
+  if ($LinkDir) { return @(@{ dir = $LinkDir; deep = $true; where = 'shortcut' }) }
+  if ($NoSystem) { return @() }
+  $d = @()
+  foreach ($f in 'Desktop', 'CommonDesktopDirectory') { $p = [Environment]::GetFolderPath($f); if ($p) { $d += @{ dir = $p; deep = $false; where = 'Desktop shortcut' } } }
+  foreach ($f in 'Programs', 'CommonPrograms') { $p = [Environment]::GetFolderPath($f); if ($p) { $d += @{ dir = $p; deep = $true; where = 'Start Menu shortcut' } } }
+  return $d
+}
+function Route([string]$kind, [string]$label, [string]$file) { [ordered]@{ kind = $kind; label = $label; file = $file; usual = $false } }
+function FindRoutes([string]$game) {
+  $game = $game.TrimEnd('\'); $bin = Join-Path $game 'Game\Bin'
+  $r = New-Object System.Collections.ArrayList; $seen = @{}
+  $sh = Try1 { New-Object -ComObject WScript.Shell } $null
+  foreach ($ld in @(LinkDirs)) {
+    if (-not $sh -or -not (Test-Path -LiteralPath $ld.dir)) { continue }
+    foreach ($f in @(Get-ChildItem -LiteralPath $ld.dir -Filter '*.lnk' -File -Force -Recurse:$ld.deep -ErrorAction SilentlyContinue)) {
+      $l = Try1 { $sh.CreateShortcut($f.FullName) } $null; if (-not $l) { continue }
+      $t = "$($l.TargetPath)"; $a = "$($l.Arguments)".Trim(); if (-not $t) { continue }
+      $leaf = Split-Path -Leaf $t
+      $inGame = $t.ToLower().StartsWith($game.ToLower() + '\') -and $leaf -match '(?i)\.(exe|bat|cmd)$' -and "$leaf $($f.BaseName)" -notmatch '(?i)unins|setup|Create.?a.?(World|Pattern)|\bCAW\b|\bCAP\b'
+      $client = $leaf -match '(?i)^(steam|Origin|EADesktop|EALauncher|EALaunchHelper)\.exe$' -and "$a $($f.BaseName)" -match '(?i)47890|Sims\W?3(?!\d)'
+      if (-not ($inGame -or $client)) { continue }
+      $k = "$t|$a".ToLower(); if ($seen[$k]) { continue }; $seen[$k] = $true
+      [void]$r.Add((Route 'Shortcut' ("$($ld.where) '$($f.BaseName)' ($t $a".TrimEnd() + ')') $f.FullName))
+    }
+  }
+  $la = Join-Path $bin 'Sims3Launcher.exe'; if (Test-Path -LiteralPath $la) { [void]$r.Add((Route 'Launcher' 'Sims3Launcher.exe in Game\Bin (you press Play)' $la)) }
+  if ($game -match '(?i)\\steamapps\\') { [void]$r.Add((Route 'Steam' 'Steam (steam://rungameid/47890)' 'steam://rungameid/47890')) }
+  if (-not $NoSystem) {
+    foreach ($c in @((Join-Path "$env:ProgramFiles" 'Electronic Arts\EA Desktop\EA Desktop\EADesktop.exe'), (Join-Path "${env:ProgramFiles(x86)}" 'Origin\Origin.exe'))) {
+      if (Test-Path -LiteralPath $c) { [void]$r.Add((Route 'Client' "$(if ($c -match 'Origin') { 'Origin' } else { 'EA app' }) (it opens; you press Play on The Sims 3)" $c)) }
+    }
+  }
+  if ($r.Count) { $r[0].usual = $true }   # Desktop shortcuts first, then Start Menu, launcher, Steam, EA app
+  [void]$r.Add((Route 'Self' 'I start it myself (the tool waits)' ''))
+  $exe = Join-Path $bin 'TS3W.exe'; if ($DirectExe) { $exe = Join-Path $bin $DirectExe }
+  [void]$r.Add((Route 'Direct' "TS3W.exe directly ($exe)" $exe))
+  return @($r)
+}
+function PickRoute([string]$game) {
+  $all = @(FindRoutes $game); $found = @($all | Where-Object { $_.kind -ne 'Self' -and $_.kind -ne 'Direct' })
+  if ($found.Count -eq 1) { if ((Ask "Start the game the way you normally do: $($found[0].label)? (Y/N)") -match '^[Yy]') { return $found[0] } }
+  Say ''; Say 'How do you normally start the game?'
+  $i = 0
+  foreach ($x in $all) {
+    $i++; Say "  $i. $($x.label)$(if ($x.usual) { '   <- looks like your usual way' })"
+    if ($x.kind -eq 'Direct') { Say '     Warning: a direct start can make the game see another graphics device than your usual start and reset ALL game options.' 'Yellow' }
+  }
+  Say '  0. Cancel'
+  $u = @($all | Where-Object { $_.usual })
+  $a = Ask "Type a number$(if ($u.Count) { ', or Enter for the marked one' })"
+  if ($a -eq '' -and $u.Count) { return $u[0] }
+  if ($a -match '^\d+$' -and [int]$a -ge 1 -and [int]$a -le $all.Count) { return $all[[int]$a - 1] }
+  return $null
 }
 # Every settings / log file the game or a mod may write: size, time, sha256 (small files).
 function SnapRoots([string]$game, $users) {
@@ -651,10 +728,14 @@ public static class Ts3Tok {
 function RunCapture([string]$game, [string]$how) {
   if (-not (HasExe $game)) { throw "No Game\Bin\TS3W.exe (or TS3.exe) in $game" }
   if (@(Get-Process -Name $GameProcs -ErrorAction SilentlyContinue).Count) { throw 'The game is already running. Close it first, then start the capture.' }
-  if (-not $how) { $how = DefaultLaunch $game }
+  # -Launch given: that route (an explicit choice); else the player picks from his own routes
+  if ($how) { $route = @(FindRoutes $game | Where-Object { $_.kind -eq $how })[0]; if (-not $route) { $route = Route $how $how '' } } else { $route = PickRoute $game }
+  if (-not $route) { Say 'Cancelled. Nothing was started.'; return '' }
+  $how = $route.kind
   $script:GameDir = $game
   $zip = RunDiag @() {
-    $ses = [ordered]@{ game = $game; launch = $how }
+    $ses = [ordered]@{ game = $game; launch = $how; route = $route.label }
+    Line "  launch route: $($route.label)"
     $bin = Join-Path $game 'Game\Bin'
     $users = @(FindUserDirs | Where-Object { Test-Path -LiteralPath $_.path })
     $roots = SnapRoots $game $users
@@ -666,6 +747,8 @@ function RunCapture([string]$game, [string]$how) {
     Line "  before: $($before.Count) settings / log files noted in $($roots.Count) folders"
     $start = Get-Date; $ses['started'] = (Stamp $start); $cwd = ''
     if ($how -eq 'Direct') { $exe = Join-Path $bin 'TS3W.exe'; if (-not (Test-Path -LiteralPath $exe)) { $exe = Join-Path $bin 'TS3.exe' }; if ($DirectExe) { $exe = Join-Path $bin $DirectExe }; $cwd = $bin; Start-Process -FilePath $exe -WorkingDirectory $bin; Line "  started $exe (working folder Game\Bin)" }
+    elseif ($how -eq 'Shortcut') { Start-Process -FilePath $route.file; Line "  opened the shortcut $($route.file)" }
+    elseif ($how -eq 'Client') { Start-Process -FilePath $route.file; Line "  started $($route.file); press Play on The Sims 3 there" }
     elseif ($how -eq 'Launcher') { $exe = Join-Path $bin 'Sims3Launcher.exe'; if (-not (Test-Path -LiteralPath $exe)) { throw 'No Sims3Launcher.exe in Game\Bin' }; Start-Process -FilePath $exe -WorkingDirectory $bin; Line "  started $exe; press Play in the launcher" }
     elseif ($how -eq 'Steam') { Start-Process 'steam://rungameid/47890'; Line '  asked Steam to start The Sims 3 (app 47890)' }
     else { Line '  waiting for you to start the game the way you normally do' }
@@ -761,16 +844,30 @@ function CheckGameForInstall([string]$game) {
   if ($pe.edition -ne 'retail 1.67') { throw "This TS3W.exe is '$($pe.edition)' (PE $($pe.peTimestamp)/$($pe.sizeOfImage)). The test build is for the retail / disc 1.67 exe only (52D872DA/0xE5B000). Nothing was changed." }
   if (@(Get-Process -Name $RunNames -ErrorAction SilentlyContinue).Count) { throw 'The game or its launcher is running. Close it first. Nothing was changed.' }
 }
+# The game's usual Mods\Resource.cfg (Mod The Sims): loads .package files up to 5 folders deep under Mods\Packages.
+$StdResourceCfg = "Priority 500`r`nPackedFile Packages/*.package`r`nPackedFile Packages/*/*.package`r`nPackedFile Packages/*/*/*.package`r`nPackedFile Packages/*/*/*/*.package`r`nPackedFile Packages/*/*/*/*/*.package`r`n`r`nPriority 501`r`nPackedFile DCCache/*.dbc`r`n"
 function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
   CheckGameForInstall $game
   $bin = Join-Path $game 'Game\Bin'
-  $srcAsi = Join-Path $payload 'ts3native-retail167.asi'; $srcIni = Join-Path $payload 'ts3native.ini'; $srcToml = Join-Path $payload 'S3SS-tunings.toml'
-  foreach ($f in $srcAsi, $srcIni, $srcToml) { if (-not (Test-Path -LiteralPath $f)) { throw "Kit file missing: $f. Extract the whole zip first." } }
-  if ((Sha $srcAsi) -ne $RcAsiSha -or (Sha $srcIni) -ne $RcIniSha) { throw 'The kit''s payload files do not match their expected sha256 (damaged download?). Nothing was changed.' }
+  # payload\diag (optional): a diagnostic ts3fixes.package + ts3native.ini that log more; same asi, same backup / restore
+  $diag = Join-Path $payload 'diag'; $useDiag = $false
+  if (Test-Path -LiteralPath $diag) {
+    if ($Build) { $useDiag = ($Build -eq 'Diag') }
+    elseif (-not $Yes) { $useDiag = ((Ask 'Install the normal test build (N) or the diagnostic build (D, logs more for us)? (N/D)') -match '^[Dd]') }
+  } elseif ($Build -eq 'Diag') { throw 'No payload\diag folder in this kit: there is no diagnostic build to install. Nothing was changed.' }
+  $src = $payload; if ($useDiag) { $src = $diag }
+  $srcAsi = Join-Path $payload 'ts3native-retail167.asi'; $srcIni = Join-Path $src 'ts3native.ini'; $srcPkg = Join-Path $src 'ts3fixes.package'; $srcToml = Join-Path $payload 'S3SS-tunings.toml'
+  foreach ($f in $srcAsi, $srcIni, $srcPkg, $srcToml) { if (-not (Test-Path -LiteralPath $f)) { throw "Kit file missing: $f. Extract the whole zip first." } }
+  if ((Sha $srcAsi) -ne $RcAsiSha -or (-not $useDiag -and (Sha $srcIni) -ne $RcIniSha)) { throw 'The kit''s payload files do not match their expected sha256 (damaged download?). Nothing was changed.' }
+  if (-not $user) { throw 'No Sims 3 user folder (Documents\Electronic Arts\The Sims 3) found for ts3fixes.package. Start the game once, or pass -UserDir. Nothing was changed.' }
   $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $kind = $(if ($useDiag) { 'diagnostic build' } else { 'test build' })
   $plan = @(
     [ordered]@{ target = (Join-Path $bin 'ts3native.asi'); bytes = [System.IO.File]::ReadAllBytes($srcAsi); what = 'retail test build' },
-    [ordered]@{ target = (Join-Path $bin 'ts3native.ini'); bytes = [System.IO.File]::ReadAllBytes($srcIni); what = 'test build default settings' })
+    [ordered]@{ target = (Join-Path $bin 'ts3native.ini'); bytes = [System.IO.File]::ReadAllBytes($srcIni); what = "$kind default settings" },
+    [ordered]@{ target = (Join-Path $user 'Mods\Packages\ts3fixes.package'); bytes = [System.IO.File]::ReadAllBytes($srcPkg); what = "ts3fixes script mod ($kind)" })
+  $cfg = Join-Path $user 'Mods\Resource.cfg'
+  if (-not (Test-Path -LiteralPath $cfg)) { $plan += [ordered]@{ target = $cfg; bytes = $utf8.GetBytes($StdResourceCfg); what = 'the standard Resource.cfg (there was none, so the game would load no mods; uninstall removes it again)' } }
   if ($withS3ss) {
     if (-not $user) { throw 'No Sims 3 user folder found for the S3SS tunings. Start the game once, or pass -UserDir.' }
     $toml = Join-Path $user 'S3SS\S3SS.toml'; $old = ''; if (Test-Path -LiteralPath $toml) { $old = [System.IO.File]::ReadAllText($toml) }
@@ -796,7 +893,7 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
   foreach ($p in $todo) { Say "  $(if ($p.existed) { 'replace' } else { 'add    ' }) $($p.target)   ($($p.what))" }
   Say "  first copy the current files (and Options.ini, which is not changed) to $bdir"
   Say '  TS3W.exe and Options.ini are not changed.'
-  if (-not $Yes) { $a = Read-Host 'Go ahead? (Y/N)'; if ($a -notmatch '^[Yy]') { Say 'Cancelled. Nothing was changed.'; return $false } }
+  if (-not $Yes) { $a = Ask 'Go ahead? (Y/N)'; if ($a -notmatch '^[Yy]') { Say 'Cancelled. Nothing was changed.'; return $false } }
   [void](New-Item -ItemType Directory -Force -Path $bdir)
   $entries = @(); $i = 0
   foreach ($p in $todo) { $i++; $bn = ''; if ($p.existed) { $bn = "$i-" + (Split-Path -Leaf $p.target); Copy-Item -LiteralPath $p.target -Destination (Join-Path $bdir $bn) }; $entries += [ordered]@{ target = $p.target; existed = [bool]$p.existed; backup = $bn; installedSha = $p.sha } }
@@ -818,7 +915,7 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
     return $false
   }
   if (-not @(Get-ChildItem -LiteralPath $bin -File | Where-Object { $_.Name -match '^(dinput8|dinput|wininet|winmm|version|d3d9|dsound|winhttp)\.dll$' }).Count) { Say 'Warning: no ASI loader dll seen in Game\Bin. ts3native.asi needs one (as any .asi mod does), or it will not load.' 'Yellow' }
-  Say "Installed. Backup: $bdir" 'Green'
+  Say "Installed ($kind). Backup: $bdir" 'Green'
   Say 'After a game start the log is Game\Bin\ts3native.log; it should say "host build: retail 1.67".'
   return $true
 }
@@ -841,10 +938,10 @@ function DoUninstall([string]$game, [string]$user) {
   if (@(Get-Process -Name $RunNames -ErrorAction SilentlyContinue).Count) { throw 'The game or its launcher is running. Close it first. Nothing was changed.' }
   $cands = @()
   foreach ($r in (BackupRoots $user)) { if (Test-Path -LiteralPath $r) { Get-ChildItem -LiteralPath $r -Directory | ForEach-Object { $m = Join-Path $_.FullName 'manifest.json'; if ((Test-Path -LiteralPath $m) -and -not (Test-Path -LiteralPath (Join-Path $_.FullName 'restored.txt'))) { $j = Get-Content -LiteralPath $m -Raw | ConvertFrom-Json; if ("$($j.game)".TrimEnd('\') -eq $game.TrimEnd('\')) { $cands += $_ } } } } }
-  if ($cands.Count -eq 0) { Say "No backup of this kit found for $game. Nothing to undo. (By hand: delete ts3native.asi and ts3native.ini from Game\Bin.)"; return $false }
+  if ($cands.Count -eq 0) { Say "No backup of this kit found for $game. Nothing to undo. (By hand: delete ts3native.asi and ts3native.ini from Game\Bin and Mods\Packages\ts3fixes.package.)"; return $false }
   $b = ($cands | Sort-Object Name -Descending)[0]
   Say "This puts back the files saved in $($b.FullName) (the newest install of $($cands.Count) not yet undone)."
-  if (-not $Yes) { $a = Read-Host 'Go ahead? (Y/N)'; if ($a -notmatch '^[Yy]') { Say 'Cancelled. Nothing was changed.'; return $false } }
+  if (-not $Yes) { $a = Ask 'Go ahead? (Y/N)'; if ($a -notmatch '^[Yy]') { Say 'Cancelled. Nothing was changed.'; return $false } }
   $ok = RestoreBackup $b.FullName
   if ($ok) { Say 'Restored. The backup folder is kept.' 'Green' } else { Say 'Some files could not be restored (see above). Run TS3Kit.bat as administrator if the game is under Program Files.' 'Yellow' }
   return $ok
@@ -898,8 +995,8 @@ try {
         Write-Host ''
         Write-Host "TS3 kit $KitVersion (ts3native retail 1.67 test build)" -ForegroundColor Cyan
         Write-Host '  1. Diagnose (read-only): writes a report zip to your Desktop'
-        Write-Host '  2. Launch the game and capture (read-only): compares your settings files before and after, collects all logs'
-        Write-Host '  3. Install the retail test build (asks before it writes, keeps a backup)'
+        Write-Host '  2. Launch the game your usual way and capture (read-only): compares your settings files before and after, collects all logs'
+        Write-Host '  3. Install the retail test build and ts3fixes.package (asks before it writes, keeps a backup)'
         Write-Host '  4. Uninstall: put the earlier files back'
         Write-Host '  5. Quit'
         $c = Read-Host 'Choose 1-5'
@@ -907,11 +1004,7 @@ try {
           if ($c -eq '1') { $x = Read-Host 'If you test on a copied game folder, paste its path here (or just press Enter)'; [void](RunDiag @($x)) }
           elseif ($c -eq '2') {
             $g = AskGame; if (-not $g) { continue }
-            $def = DefaultLaunch $g
-            Write-Host "How do you normally start the game? D = TS3W.exe directly, L = Sims3Launcher.exe, S = Steam, M = I start it myself (the tool waits).  Default: $def"
-            $l = Read-Host 'D / L / S / M, or Enter for the default'
-            $how = @{ 'D' = 'Direct'; 'L' = 'Launcher'; 'S' = 'Steam'; 'M' = 'Self' }["$l".ToUpper()]; if (-not $how) { $how = $def }
-            [void](RunCapture $g $how)
+            [void](RunCapture $g '')
           }
           elseif ($c -eq '3') {
             $g = AskGame; if (-not $g) { continue }
