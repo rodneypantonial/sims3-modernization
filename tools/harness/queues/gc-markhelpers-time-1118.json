@@ -244,7 +244,8 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 10
+          "minutes": 10,
+          "noSamplers": true
         }
       },
       "logRequire": {
@@ -289,7 +290,8 @@
       "run": {
         "profile": {
           "seed": 12345,
-          "minutes": 10
+          "minutes": 10,
+          "noSamplers": true
         }
       },
       "logRequire": {
