@@ -124,6 +124,17 @@ part 1 keeps new saves out of that case. Counters line: `saved frame guard: N fr
   the new package must log no repair), `save-portability-1119` (save, quit and reload mid-interaction across switch sets
   and without the mod).
 
+- Walker check [measured]: with the guard's length rules (EA's table `0x1195088`, the 22 superop descriptors, `switch`) a walk
+  from word 0 ends exactly at the word count for all 272,753 dumped vanilla methods (1,238,598 call instructions passed),
+  0 overshoots, 0 unknown words.
+
+### 7.1 First game run: `save-frames-smoke-1119` (2026-11-19, Baseline-BP-Spring, 10 min each, both PASS)
+
+| Job | ts3fixes | Result |
+|---|---|---|
+| `bp-sfguard-repair` | RC package `rc-1118n` (hooks still move the layout) | PASS. 8 repairs at load: the 5 diners in `MetaRabbitHoleInteraction.Run` word 118 of 210 -> 117, and 3 Sims in `StudentUnionLibrary.VisitCommunityLotLabLecture.RunOrig` word 1236 of 1478 -> 1235 (the same getter, one word; nobody had seen these three). Every `yielddiag resume` of `Run` at word 117, no drop, no crash (this job crashed 7 of 7 before). |
+| `bp-sfguard-refused` | new package (layout-moving swaps refused) | PASS. `Run` is 211 words and resumes at 118; `saved frame guard: 561 frames checked at load, 0 repaired, 0 stacks dropped, 0 not walked, 0 boundaries that follow no call`: every saved frame of this save sits on a call return of the build's code, i.e. the layout is the save's (vanilla) one. |
+
 ## 8. Open
 
 1. Rebuild the five refused hooks on non-inlined methods (each ~30-60 min + its repro).
