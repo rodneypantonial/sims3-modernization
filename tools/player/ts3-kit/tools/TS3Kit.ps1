@@ -345,7 +345,8 @@ function DiagSecurity([string[]]$exePaths) {
       if ($ours.Count -gt 0) { Finding 1 'cfa-blocked' "Windows 'Controlled folder access' is ON and blocked the game $($ours.Count) time(s) in the last $Days days: the game cannot save Options.ini (or saves) into Documents, so settings come back as defaults. Fix: Windows Security > Virus & threat protection > Ransomware protection > Allow an app through Controlled folder access > add TS3W.exe (and TS3.exe / Sims3Launcher.exe)." }
       elseif (-not $allowed) { Finding 2 'cfa-on' "Windows 'Controlled folder access' is ON and TS3W.exe is not in its allowed list: the game may be unable to write Options.ini into Documents. Add TS3W.exe under Ransomware protection > Allow an app." }
     }
-    foreach ($l in $layers) { if ($l.flags -match 'RUNASADMIN') { Finding 7 'runasadmin' "The game exe has 'Run as administrator' set ($($l.exe)). If the admin account is another Windows user, the game uses that user's Documents folder and its own settings." } }
+    $ra = @($layers | Where-Object { $_.flags -match 'RUNASADMIN' } | ForEach-Object { $_.exe } | Select-Object -Unique)   # one finding, not one per exe and hive
+    if ($ra.Count -gt 0) { Finding 7 'runasadmin' "The game exe has 'Run as administrator' set ($($ra -join ', ')). If the admin account is another Windows user, the game uses that user's Documents folder and its own settings." }
   }
   Sec "Windows event log (last $Days days)" {
     $d['events'] = @(GameEvents ((Get-Date).AddDays(-$Days)))
@@ -499,7 +500,8 @@ function DiagUser($u, [int]$n, $games) {
 }
 
 function Verdict($games, $users, $sys) {
-  $withOpt = @($users | Where-Object { $_['options'] })
+  # other EA products and Sims 3 tools keep their own Options.ini in the same Electronic Arts folder: never the game's settings
+  $withOpt = @($users | Where-Object { $_['options'] -and ((Split-Path -Leaf $_.path) -notmatch 'Medieval|Create a (Pattern|World) Tool|Backup') })
   if ($withOpt.Count -gt 1) {
     $list = ($withOpt | Sort-Object { $_.options.modified } -Descending | ForEach-Object { "$($_.path) (Options.ini written $($_.options.modified))" }) -join '; '
     Finding 3 'several-user-folders' "There are $($withOpt.Count) Sims 3 user folders with their own Options.ini: $list. The game uses only the one under the Documents known folder; a second one (OneDrive move, other language, other Windows user) holds the 'old' settings."
@@ -539,7 +541,7 @@ function RunDiag([string[]]$extraGames, [scriptblock]$session = $null) {
   $R['gameRunning'] = @(Try1 { Get-Process -Name $RunNames -ErrorAction SilentlyContinue | ForEach-Object { $_.ProcessName } } @())
   if ($session) { & $session }
   if (-not $NoSystem) { DiagSystem }
-  $games = @(FindGames); foreach ($x in $extraGames) { if ($x) { $games += [ordered]@{ path = $x.Trim('"').TrimEnd('\'); sources = @('typed in'); exists = (HasExe $x.Trim('"')) } } }
+  $games = @(FindGames); foreach ($x in $extraGames) { if ($x -and -not ($games | Where-Object { $_.path -eq $x.Trim('"').TrimEnd('\') })) { $games += [ordered]@{ path = $x.Trim('"').TrimEnd('\'); sources = @('typed in'); exists = (HasExe $x.Trim('"')) } } }
   $users = @(FindUserDirs)
   $go = @(); $i = 0; foreach ($g in $games) { $i++; $go += (DiagGame $g $i) }
   if ($games.Count -eq 0) { Line ''; Line 'No game install found.'; Finding 9 'no-game' 'No Sims 3 install was found through the registry, Steam or the usual folders. If you test on a copied game folder, start the kit again and type that folder in.' }
