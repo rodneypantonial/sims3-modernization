@@ -19,7 +19,7 @@
 //     YdRetransform logs a repeat transform whose word count or words differ (compiled / fused opcode words excepted).
 static const DWORD YD_FREE_SITE = TS3A(0x00E5404D), YD_FREE = TS3A(0x00E535E0);
 typedef void(__cdecl* YdFreeFn)(BYTE* state);
-static LONG g_ydSuspect, g_ydWatch, g_ydPairs, g_ydRe, g_ydReDiff, g_ydResumes;
+static LONG g_ydNoCode, g_ydDump, g_ydSuspect, g_ydWatch, g_ydPairs, g_ydRe, g_ydReDiff, g_ydResumes;
 struct YdState { const BYTE* state; LONG n; };
 static YdState g_ydStates[4096];  // direct-mapped: a collision restarts the count (the line says "resume #n")
 static DWORD g_ydPair[48];        // distinct (word 4 back, word 2 back) pairs seen before a non-top resume ip
@@ -42,12 +42,17 @@ static void YdResume(const BYTE* state) {
         if (!cell) continue;
         const BYTE* rm = *(const BYTE* const*)cell;
         const unsigned short* code = rm ? *(const unsigned short* const*)rm : NULL;
-        if (!code) continue;
+        if (!code) {  // round 4: a frame whose method has no code at the resume
+            char nm[200] = "?";
+            if (rm) YdName(rm, nm, sizeof(nm));
+            if (InterlockedIncrement(&g_ydNoCode) <= 40) Log("yielddiag resume: state %08lX resume #%ld frame %ld of %ld %s: NO CODE (cell %08lX, rm %08lX, ip word %ld)", (DWORD)(uintptr_t)state, nth, d, depth, nm, (DWORD)(uintptr_t)cell, (DWORD)(uintptr_t)rm, *(const LONG*)(cell + 8));
+            continue;
+        }
         const LONG idx = *(const LONG*)(cell + 8), words = *(const unsigned short*)(rm + 0x3A);
         unsigned short w[6] = {};
         for (int i = 0; i < 6; i++) if (idx - 4 + i >= 0 && idx - 4 + i < words) w[i] = code[idx - 4 + i];
         const bool top = d == depth;
-        const bool call = idx >= 2 && idx <= words && (w[2] == 0xEA || w[2] == JIT_OP || (idx >= 4 && (w[0] == 0xEC || w[0] == JIT_OP)));
+        const bool call = idx >= 2 && idx <= words && (w[2] == 0xEA || w[2] == 0xEF || w[2] == JIT_OP || (idx >= 4 && (w[0] == 0xEC || w[0] == JIT_OP)));
         bool newPair = false;
         if (!top) {
             const DWORD key = (DWORD)w[0] << 16 | w[2];
@@ -60,6 +65,12 @@ static void YdResume(const BYTE* state) {
         char name[200];
         const bool watched = YdName(rm, name, sizeof(name));
         if (suspect ? InterlockedIncrement(&g_ydSuspect) > 60 : !newPair && (!watched || InterlockedIncrement(&g_ydWatch) > 80)) continue;
+        if (watched && idx >= 0 && idx <= words && InterlockedIncrement(&g_ydDump) <= 30) {  // round 4: the code up to the resume ip
+            char b[900];
+            int n = sprintf_s(b, "yielddiag code: state %08lX frame %ld %s rm %08lX flags %08lX:", (DWORD)(uintptr_t)state, d, name, (DWORD)(uintptr_t)rm, *(const DWORD*)(rm + 0x44));
+            for (LONG i = idx > 130 ? idx - 130 : 0; i < idx + 6 && i < words && n < 880; i++) n += sprintf_s(b + n, sizeof(b) - n, i == idx ? " |%04X" : " %04X", code[i]);
+            Log("%s", b);
+        }
         Log("yielddiag resume: state %08lX resume #%ld frame %ld of %ld %s: ip word %ld of %ld, stack %ld, vt off %ld, words %04X %04X %04X %04X | %04X %04X, ForceJIT byte %02X%s%s",
             (DWORD)(uintptr_t)state, nth, d, depth, name, idx, words, *(const LONG*)(cell + 0xC), *(const LONG*)(cell + 0x10), w[0], w[1], w[2], w[3], w[4], w[5],
             *g_jitForceJit, suspect ? " SUSPECT: the resume ip does not follow a call op" : "", newPair ? " (first of this word pair)" : "");
