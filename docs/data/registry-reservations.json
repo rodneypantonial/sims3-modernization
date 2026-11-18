@@ -8418,6 +8418,16 @@
       "what": "envlistexact_fb_worker, docs/274 §11",
       "at": "2026-11-18T09:25:18.877Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\r1x-1118"
+    },
+    {
+      "id": "fixes-1262",
+      "kind": "fixes",
+      "from": 1262,
+      "to": 1262,
+      "by": "r1x-1118",
+      "what": "EnvListExact stand-down count (envlistexact_standdown)",
+      "at": "2026-11-18T09:59:14.620Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\r1x-1118"
     }
   ]
 }
