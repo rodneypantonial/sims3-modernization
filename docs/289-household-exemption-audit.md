@@ -37,8 +37,8 @@ When the evidence was not conclusive the exemption stayed and the site is listed
 
 | | Sites |
 |---|---|
-| Exemption dropped (or never had one, switch now ON) | 3 |
-| Ask Rodney | 4 |
+| Exemption dropped (or never had one, switch now ON) | 7 (Rodney 2026-11-18: hiddenroomspawn both sites, residentspawnslot, deadrefconvo, ghostreactdeadsim) |
+| Ask Rodney | 0 |
 | Kept (needed) | 58 rows (native mechanisms grouped) + the unseen / worker lanes left out in §2 |
 | N/A (check code, labels, copies of EA's own rule) | 37 |
 
@@ -53,15 +53,15 @@ When the evidence was not conclusive the exemption stayed and the site is listed
 Decisions are in `HhAuditCore.cs` (pure) and checked by `tools/selftest/hhaudit` (PASS): household takes the fixed
 path, and the guards that stay still hold (wait under the cap = EA, a live route's own callback stays for every Sim, a
 worker that `CleanUp` destroys is left alone, switch off = EA).
+| `HiddenRoomSpawn.cs:79` (reset fallback) and `:146` (new Sim) | `hiddenroomspawn` (on) | NPCs only (`IsNpcSim`) | every Sim, household and unknown scope too (Rodney 2026-11-18, both sites) | EA bug fix (a): vanilla puts a reset Sim whose safe-spot searches all failed at `Lot.Position`, and EA places a new Sim at a spot with no room check; on apartment lots that can be inside a hidden NPC unit where every door is locked, so the Sim is trapped for good (EA's nightly stuck check skips the active lot) [verified, docs/552]. The hook acts only when the spot is bad (`HrSpotBad`: hidden room or no allowed way out); a good spot is EA's. Decision `HhAuditCore.HrActs` (no scope input), selftest `tools/selftest/hhaudit`. Check: `HiddenRoomCheck "fallback"`. |
+| `ResidentSpawnSlot.cs:200` | `residentspawnslot` (on) | active household skipped | household too (Rodney 2026-11-18) | EA bug fix (a): EA tests the resident's door slot against the caller's lot instead of `VirtualLotHome` (wrong reference) [verified]. Where a household Sim appears can change in the rare case a household Sim has a `VirtualLotHome` [inferred]. Decision `HhAuditCore.RsUseHome`. |
+| `DeadRefs.cs:1019` | `deadrefconvo` (off, needs `deadrefsweep`) | a conversation with a household member was left | cleaned for household too (Rodney 2026-11-18); default stays OFF | removes gone Sims from conversations (EA leaves a destroyed Sim that throws in `Conversation.RemoveSim`). **Changes saved data for household Sims: save matrix required** (queue job `bp-hh-exempt-save-matrix`, RC list). Counter [996] unused now. |
+| `DeadSimHolders.cs:159-163` | `ghostreactdeadsim` (on) | household ghosts, selected Sim and unknown scope skipped | household too (Rodney 2026-11-18) | play result exact (the list is only read by a reference `Contains`) [verified]; the list is a saved field, so a household ghost saves a smaller list [inferred]. **Save matrix required** (same queue job). Only the "no active household yet" load guard stays. |
 
 ### 3.2 Ask Rodney
 
 | Site | Switch | What dropping the exemption would do | Why it is not decided here |
 |---|---|---|---|
-| `HiddenRoomSpawn.cs:79` | `hiddenroomspawn` (on) | EA's reset fallback `Sim.AttemptToPutInSafeLocation` can put a Sim at `Lot.Position` inside a hidden room (stuck) [verified]; the fix picks another spot | For a household Sim the replacement can be a service-style random-lot sidewalk spot, not where EA meant the Sim to go. Would qualify if narrowed to the lot's entry point for household Sims. Check: `HiddenRoomCheck "fallback"`. |
-| `ResidentSpawnSlot.cs:200` | `residentspawnslot` (on) | EA tests the resident's door slot against the caller's lot instead of `VirtualLotHome` (wrong reference) [verified] | It changes where a Sim appears, and an active-household Sim with a `VirtualLotHome` is not expected [inferred]: no gain, small risk. |
-| `DeadRefs.cs:1019` | `deadrefconvo` (off, needs `deadrefsweep`) | removes gone Sims from conversations that have a live household member | Changes saved conversation data; EA's decay step for the gone Sim is skipped. Save-changing stays opt-in. |
-| `DeadSimHolders.cs:159-163` | `ghostreactdeadsim` (on) | drops gone Sims from a household ghost's `SimsReactedToGhost` | Play result is exact (the list is only read by a reference `Contains`) [verified], but the list is a saved field, so the save changes [inferred]. Lean "drop" if a smaller saved list is fine. |
 
 ### 3.3 Kept (needed)
 
@@ -70,7 +70,6 @@ worker that `CleanUp` destroys is left alone, switch off = EA).
 | `Fixes.cs:2764`, `3292`, `3377` | `gohome`, trip shortcuts, `unseenfbtrip` | teleports |
 | `Fixes.cs:3066` | `spotasync` | an answer that arrives a tick later |
 | `HiddenRoom.cs:144` | `hiddenroomnpc` | a teleport out of a hidden room (the player can act) |
-| `HiddenRoomSpawn.cs:146` | `hiddenroomspawn` | moving a new Sim of unknown scope |
 | `NpcBusyPartner.cs:47` | `npcbusypartner` | a shorter cap on a wait that EA bounds itself (45 min) |
 | `OutfitWait.cs:173`, `259` | `outfitwaitpoll`, `outfitwaitend` | a throttle; an instant switch (fake) |
 | `PutDownPlace.cs:104` | `putdownplace` | a relaxed put-down in place |
@@ -120,7 +119,7 @@ EA's own rule that must stay for vanilla equality (`FewerPlans.cs:170`, `EaSprea
 
 ## 5. Build, queue, next
 
-- Build `ts3fixes.package.hh-exempt-audit-1118` (docs/data/builds.json), on the master native set. No new counters,
+- Build `ts3fixes.package.hh-exempt-audit-1118b` (adds hiddenroomspawn, residentspawnslot, deadrefconvo, ghostreactdeadsim for every Sim; the queue `hh-exempt-audit-correct-1118` pins it; `hidden-room-trap` puts an NPC in the room, so there is no household arm: the household path is covered by the offline selftest and `HiddenRoomCheck fallback`). Earlier build `ts3fixes.package.hh-exempt-audit-1118` (docs/data/builds.json), on the master native set. No new counters,
   no ini change, no native change.
 - Queue `tools/harness/queues/hh-exempt-audit-correct-1118.json` (correctness, not launched; Thursday RC repro day):
   BP 10 min with `woohootywait` read back ON, the `woohootywait-check` and `serviceshowalarm` repros, counters
@@ -129,3 +128,7 @@ EA's own rule that must stay for vanilla equality (`FewerPlans.cs:170`, `EaSprea
 - No timing queue: none of the three is a speed change.
 - Risk: `exitcbsweep` now touches household Sims once an hour; a household route that needed a callback of a killed
   action would be a new fault (none found: `mKillType` is never reset and a killed action does not run again [verified, `FollowRouteAction`, second read by the rule review]).
+
+## 6. Save-matrix bundle ON (Rodney 2026-11-18)
+
+**Save-matrix bundle ON (Rodney 2026-11-18, build 1118b; tested as one bundle on the RC day, a FAIL turns the culprit off, per-switch only after a FAIL):** deadrefsweep, deadrefconvo, deadrefcooking, sarcmummynpc, kSpouseUnlink, kRelRemoveSafe, kFamilyInvGhost, kAttractionAlarm (+ ghostreactdeadsim, already ON). None of them has a scope test (no household exemption); deadrefconvo / ghostreactdeadsim lost theirs. **Kept OFF, another reason too:** kSaveCleanup / kSaveCleanupAggressive (drop NPC relationships, household tiers, own gain test), kPreferredService (hooks cut by the v0.2.6 hotfix), kShowStageThrowables, kFirePitChair (built, never run, no repro), kMidlifeWishSave (not a save blocker: no gain test). The queue `hh-exempt-audit-correct-1118.json` (jobs 2-6, not launched) runs the matrix on release defaults: BP, SV, IP, BigSave-LR, cc-2k-v2 mods; travel save and byte compare vs off by hand (docs/205).

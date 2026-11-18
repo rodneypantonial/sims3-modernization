@@ -36,5 +36,16 @@ namespace Ts3Fixes
             if (killType != 0) return true;
             return !current && !player;
         }
+
+        // hiddenroomspawn (HiddenRoomSpawn.cs, docs/289): act on a placement? No scope input: household, selected and unknown-scope
+        // Sims too, because it only acts when EA's spot is a hidden or closed room (vanilla traps the Sim there for good).
+        public static bool HrActs(bool on, bool spotBad) { return on && spotBad; }
+
+        // residentspawnslot (ResidentSpawnSlot.cs, docs/289): test the resident's own door slot against its VirtualLotHome? No scope input.
+        public static bool RsUseHome(bool on, bool hasHome, bool sameLot) { return on && hasHome && !sameLot; }
+
+        // deadrefconvo (DeadRefs.cs) and ghostreactdeadsim (DeadSimHolders.cs), docs/289: drop a gone Sim from a live holder's list.
+        // Saved data, household too (Rodney 2026-11-18); a live Sim is never dropped.
+        public static bool DeadHolderDrop(bool on, bool simGone) { return on && simGone; }
     }
 }

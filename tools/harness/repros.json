@@ -42464,7 +42464,9 @@
         "args": {
           "ageupkeepoutfits": true,
           "deadrefguards": true,
-          "deadrefsweep": true
+          "deadrefsweep": true,
+          "deadrefconvo": true,
+          "ghostreactdeadsim": true
         },
         "waitS": 1
       },

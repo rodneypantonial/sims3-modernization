@@ -42,6 +42,17 @@ static class HhAuditTest
         Check(HhAuditCore.XcbRemove(false, 0, false), "exitcbsweep: townie, replaced adaptor on a live action removed");
         Check(!HhAuditCore.XcbRemove(false, 0, true), "exitcbsweep: household keeps a replaced adaptor on a live action (not proven exact)");
 
+        // hiddenroomspawn: no scope input; a bad spot is repicked for any Sim (household too), a good spot is left as EA, off = EA
+        Check(HhAuditCore.HrActs(true, true), "hiddenroomspawn: bad spot (hidden room) is repicked, household too");
+        Check(!HhAuditCore.HrActs(true, false), "hiddenroomspawn: good spot unchanged");
+        Check(!HhAuditCore.HrActs(false, true), "hiddenroomspawn: off = EA");
+
+        // residentspawnslot / deadrefconvo / ghostreactdeadsim: no scope input, household Sims take the fixed path
+        Check(HhAuditCore.RsUseHome(true, true, false), "residentspawnslot: resident with a home on another lot tests its own door slot, household too");
+        Check(!HhAuditCore.RsUseHome(true, true, true) && !HhAuditCore.RsUseHome(true, false, false) && !HhAuditCore.RsUseHome(false, true, false), "residentspawnslot: same lot, no home, off = EA");
+        Check(HhAuditCore.DeadHolderDrop(true, true), "deadrefconvo / ghostreactdeadsim: gone Sim dropped from a household holder");
+        Check(!HhAuditCore.DeadHolderDrop(true, false) && !HhAuditCore.DeadHolderDrop(false, true), "deadrefconvo / ghostreactdeadsim: live Sim kept, off = EA");
+
         Console.WriteLine(sFail == 0 ? "hhaudit: PASS" : "hhaudit: " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;
     }
