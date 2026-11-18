@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { TYPE_S3SA, fnv64, s3saEncode, writePackage } from '../dbpf.ts';
+import { publicize } from './publicize.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const CSC = process.env.TS3_CSC ?? 'C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe'; // TS3_CSC: another C# compiler, e.g. Roslyn on Linux
@@ -606,9 +607,19 @@ const lintStatics = (srcDir: string) => {
         throw new Error(`${f}:${i + 1}: [ThreadStatic]/[ContextStatic] crashes the game's Mono (no thread statics); use a plain static`);
     });
 };
+// docs/274 §11: ts3fixes implements EA's private Lot.IObjectCache (envlistmemoexact); csc gets a reference copy of
+// Sims3GameplaySystems with that one type's visibility bits set to nested public (tools/setup/publicize.ts, build/ only)
+const PUB_REF: Record<string, string[]> = { Sims3GameplaySystems: ['IObjectCache'] };
+const refPath = (r: string) => {
+  if (!PUB_REF[r]) return join(REF_DIR, `${r}.dll`);
+  const pub = join(outDir, 'ref', `${r}.dll`);
+  mkdirSync(join(outDir, 'ref'), { recursive: true });
+  writeFileSync(pub, publicize(readFileSync(join(REF_DIR, `${r}.dll`)), PUB_REF[r]));
+  return pub;
+};
 const compile = (srcDir: string, out: string, extraRefs: string[] = []) => (lintStatics(srcDir),
   execFileSync(CSC, ['/nologo', '/nostdlib+', '/noconfig', '/target:library', '/optimize+', '/langversion:5', '/warn:4',
-    '/nowarn:414,169,649', `/out:${out}`, ...REFS.map(r => `/reference:${join(REF_DIR, `${r}.dll`)}`), ...extraRefs.map(r => `/reference:${r}`),
+    '/nowarn:414,169,649', `/out:${out}`, ...REFS.map(r => `/reference:${refPath(r)}`), ...extraRefs.map(r => `/reference:${r}`),
     // file names relative to cwd: absolute paths from a worktree overflow Windows' 32 K command line
     ...readdirSync(srcDir).filter(f => f.endsWith('.cs'))], { stdio: 'inherit', cwd: srcDir }));
 compile(src, dll);

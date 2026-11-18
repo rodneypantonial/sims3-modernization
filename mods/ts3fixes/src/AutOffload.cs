@@ -1398,6 +1398,18 @@ namespace Ts3Fixes
             public void EnvHook()
             {
                 if (!sOffHooksOk) { EnvOrig(); return; }
+                if (ShortcutOn("envscancost"))  // docs/274 §11: time of the whole hook (the game's scan and what is switched on) by scope; counts only
+                {
+                    long ct = EnvCostStart();
+                    try { EnvRun(); } finally { EnvCostEnd((SimUpdate)(object)this, ct); }
+                    return;
+                }
+                EnvRun();
+            }
+
+            // called on a SimUpdate, as EnvHook and EnvOrig are
+            public void EnvRun()
+            {
                 if (ShortcutOn("envlistmemo"))  // docs/274 R1 dry: counts only, before the game's own scan
                 {
                     Sim ls = null;
@@ -1406,6 +1418,12 @@ namespace Ts3Fixes
                 }
                 if (!ShortcutOn("autoffenv"))
                 {
+                    if (ShortcutOn("envlistmemoexact"))  // docs/274 §11 R1 exact: every Sim, the game's own method, its room lists from the memo
+                    {
+                        bool armed = EnvListExactBegin((SimUpdate)(object)this);
+                        try { EnvOrig(); } finally { if (armed) EnvListExactEnd(); }
+                        return;
+                    }
                     if (!ShortcutOn("envlistmemoapply") || !EnvListApply((SimUpdate)(object)this)) EnvOrig();  // docs/274 §9 R1 apply, unseen NPCs only
                     return;
                 }

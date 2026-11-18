@@ -638,7 +638,9 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1200-1227 | reserved (hhtoo-local6-1118, `fixes-1200`) | autt2localact/autt2localdry HouseholdToo local exact path piece 6 (AutShadowLocalAct.cs) |
 | 1228-1229 | reserved (hhtoo-local6-1118, `fixes-1228`) | autt2localact piece 6: drift>0 searches, stuck windows reclaimed |
 | 1230-1240 | `EnvBcProbes.cs` (envlistmemo-apply-1118, `fixes-1230`, docs/274 §9), `envlistmemoapply` / `envlistmemoverify` | built 2026-11-18, default off, NOT RUN: env scans tried (1230), full memo reuse (1231), live listed (1232), game's call: actor out of scope (1233), other Sim out of scope (1234), not indoor (1235), seq overflow (1236), errors (1237); verify checks (1238), differences (1239), reorder-only differences (1240) |
-| **1241+** | next free | reserve here  |
+| 1241-1260 | `EnvListExact.cs` (r1x-1118, `fixes-1241`, docs/274 §11), `envlistmemoexact` / `envscancost` (+ `envlistmemoverify`) | built 2026-11-18, default off, NOT RUN: exact env list reuse for every Sim inside the game's scan: 1241 scans, 1242 reuse, 1243 capture, 1244 fb_notindoor, 1245 fb_puddle, 1246 fb_lot, 1247 fb_noprint, 1248 exc, 1249 verify, 1250 verify_diff, 1251 fb_player, 1252 lot_off, 1253 foreign, 1254 refresh_seen (agent `envlistexact_*`); env scan cost by scope: 1255-1257 calls household / seen / unseen, 1258-1260 us household / seen / unseen (agent `envscancost_*`) |
+| 1261 | `EnvListExact.cs` (r1x-1118, `fixes-1261`, docs/274 §11), `envlistmemoexact` | built 2026-11-18, default off, NOT RUN: scans sent to the game's call because the ts3native script worker had a job (agent `envlistexact_fb_worker`) |
+| **1262+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

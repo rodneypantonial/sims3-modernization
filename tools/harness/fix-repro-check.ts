@@ -70,6 +70,8 @@ export const EXEMPT: Record<string, string> = {
   envlistmemo: 'dry probe (docs/274 R1, EnvBcProbes.cs): compares a lot/room list memo with the game env lists, changes no result; run by env-bcast-dry-probe-1116.json, not a fix',
   envlistmemoapply: 'Mono speed, not a hitch fix (docs/274 §9 R1 apply, EnvBcProbes.cs): reuses env lists for unseen NPCs only; correctness by envlistmemo-apply-correct-1118.json (sampled verify, envlistapply_verify_diff 0), timing by envlistmemo-apply-time-1118.json',
   envlistmemoverify: DIAG,
+  envlistmemoexact: 'Mono speed, not a hitch fix (docs/274 §11 R1 exact, EnvListExact.cs): the env scan room lists from the memo for every Sim inside the game method, valid by native order print + managed generations; correctness by envlistexact-correct-1118.json (sampled verify, envlistexact_verify_diff 0), timing by envlistexact-time-1118.json',
+  envscancost: 'measurement probe (docs/274 §11, EnvListExact.cs): env scan calls and us by scope (household / seen / unseen), changes no result; run by envscancost-measure-1118.json, not a fix',
   bcposdry: 'dry probe (docs/274 R2, EnvBcProbes.cs): compares a per-tick position-table bcast set with the game set, changes no result; run by env-bcast-dry-probe-1116.json, not a fix',
   autofftick: OFFLOAD,
   jit: 'Mono speed, not a hitch fix: no repro makes script calls more frequent than plain play; correctness by jit-verify.json (Mode=2) and the selftest TestMonoJit, timing by jit-ab.json once jit-verify passed (docs/527 §5)',
