@@ -119,9 +119,19 @@ Steam 1.67, Apex + bridge, S3MM `main` build plus its example mod, master pair.
 
 ## 8. Reply draft for the Discord user
 
-> Not tested together yet. From reading both sources: on the current release (v0.2.11, Steam) they should load side by side, but one of our background-thread features hooks the same Mono function as S3MM's profiler, so please set `[AutShadow] Enabled=0` in ts3native.ini while S3MM is installed. On the experimental builds also set `[MonoJit] Enabled=0` and `[MonoFast] CallPath=0`: our JIT can keep running the original method after S3MM hot-reloads a hook, and S3MM's profiler misses JIT-compiled calls. On a non-Steam exe do not combine them for now. We are adding automatic detection so these switch themselves off when S3MM is present, and we will test both together before the next release.
+> (Before 0.36.286 / v0.3.0; from then on ts3native switches the three off by itself when S3MM is installed.) Not tested together yet. From reading both sources: on the current release (v0.2.11, Steam) they should load side by side, but one of our background-thread features hooks the same Mono function as S3MM's profiler, so please set `[AutShadow] Enabled=0` in ts3native.ini while S3MM is installed. On the experimental builds also set `[MonoJit] Enabled=0` and `[MonoFast] CallPath=0`: our JIT can keep running the original method after S3MM hot-reloads a hook, and S3MM's profiler misses JIT-compiled calls. On a non-Steam exe do not combine them for now. We are adding automatic detection so these switch themselves off when S3MM is present, and we will test both together before the next release.
 
-## 9. Open questions
+## 9. Built (2026-11-18, branch `bugfix/s3mm-standdown-1118`, ts3native `0.36.286-s3mm1`, NOT RUN)
+
+Native selftest only; no game run, no S3MM install on the test machine.
+
+- **Satb act refusal (6.1, our bug):** `SatbInstall` (satb.cpp) now installs the native-writer detours (binder bodies `0xE525C0`, static set / address / get `0xD89BF0` / `0xD89C60` / `0xD89CD0`) before act mode goes live and refuses act when any of the four is not in (`g_satbNatMask`): `REFUSE autshadow satb act: the <site> detour is not installed (foreign bytes: another mod hooks it, docs/291 §4.1); Satb off, the worker never runs concurrently`, `satbMode` -1, the existing `FAIL autshadow satb: Satb=2 -> mode 0 (off)` line follows. Any foreign hook counts, not only S3MM's. The AutShadow worker then runs as with `Satb=0` (the sim waits for it). Selftest `TestS3mm`: fake code pages with the game's prologues, one with a foreign `jmp` at the binder site: 3 of 4 installed, foreign bytes untouched, act refused; all four good: act allowed [verified, selftest].
+- **`[Compat] S3mmStandDown=1` (default 1, 6.2; s3mm.cpp):** found = `Sims3MonoModder.asi` loaded at our `DllMain` (GetModuleHandle) or the file in Bin, `scripts\` or `plugins\`. Then `[MonoJit]`, `[MonoFast] CallPath` and the whole `[AutShadow]` (worker and Satb) do not install. Log: one `compat: S3MM detected, standing down [MonoJit], [MonoFast] CallPath, [AutShadow] (module loaded, file found; [Compat] S3mmStandDown=1, docs/291)` line, then `compat: stood down for S3MM: <module> not installed (docs/291 §6)` per switch that was on. `S3mmStandDown=0` logs `not standing down` and installs everything (tests only). Not detected: a renamed ASI (no byte probe; shortcut noted in s3mm.cpp). `[MonoThread]` stays (its P3/P4 have no jobs without AutShadow).
+- Household rule: not applicable (the stand-down only disables modules).
+- `tools/compat-scan.ts`: a `Sims3MonoModder.asi` in the scanned folders is a named finding (`S3mmStandDown`) instead of "unknown ASI".
+- No queue: a live check needs S3MM installed; §7 is the plan. A queue that checks the line uses the regex `^.*compat: S3MM detected, standing down \[MonoJit\], \[MonoFast\] CallPath, \[AutShadow\]` (match: the line above; non-match: `compat: S3MM detected, not standing down (...; [Compat] S3mmStandDown=0, docs/291)`).
+
+## 10. Open questions
 
 - Load order in practice: does S3MM's start thread scan before or after our `DllMain` writes (depends on whether the ASI loader loads plugins under the loader lock)? Both logs answer it (I-528-1).
 - Does current S3MM still produce the bad callvirt receiver, and how often (I-528-3)?

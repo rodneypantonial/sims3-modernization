@@ -8428,6 +8428,26 @@
       "what": "EnvListExact stand-down count (envlistexact_standdown)",
       "at": "2026-11-18T09:59:14.620Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\r1x-1118"
+    },
+    {
+      "id": "doc-291",
+      "kind": "doc",
+      "from": 291,
+      "to": 291,
+      "by": "s3mm-compat-1118",
+      "what": "S3MM (Sims3MonoModder) static compat",
+      "at": "2026-11-18T13:56:45.024Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-528",
+      "kind": "ledger",
+      "from": 528,
+      "to": 528,
+      "by": "s3mm-compat-1118",
+      "what": "S3MM compat",
+      "at": "2026-11-18T13:56:45.288Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
