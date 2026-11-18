@@ -3,12 +3,12 @@
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
-    "^ts3native 0\\.36\\.281-g5p3 ": {
+    "^ts3native 0\\.36\\.282-g5p3 ": {
       "match": [
-        "ts3native 0.36.281-g5p3 2026-11-18 21:00:00"
+        "ts3native 0.36.282-g5p3 2026-11-18 21:00:00"
       ],
       "noMatch": [
-        "ts3native 0.36.280-g5p2 2026-11-18 12:00:00"
+        "ts3native 0.36.281-offloada2 2026-11-18 12:00:00"
       ]
     },
     "^GC idle gate: IdleGate=1 \\(gcgMode 1\\) IdleGateMB=64 IdleGateHeapPct=15 ready=0x3$": {
@@ -75,7 +75,7 @@
       "asi": "game-copy/ts3native.asi.gcmark-p3-1118",
       "iniBase": "game-copy/ts3native.ini.gcmark-p3-1118",
       "fixesPackage": "game-copy/ts3fixes.package.master-1117c",
-      "pinReason": "ts3native.asi.gcmark-p3-1118 (0.36.281-g5p3: [GC] MarkHelpers P3 live wiring, docs/287 §7, counters v214 g5*) with its own ini and ts3fixes.package.master-1117c",
+      "pinReason": "ts3native.asi.gcmark-p3-1118 (0.36.282-g5p3: [GC] MarkHelpers P3 live wiring, docs/287 §7, counters v214 g5*) with its own ini and ts3fixes.package.master-1117c",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -100,7 +100,7 @@
       },
       "nativeRequire": "@g5Ready>=1,g5Windows>=1,g5Donated>=1,g5HelperAv<=0,g5Fallback<=0,g5Anomaly<=0,gctReady>=1,gcgReady>=3",
       "logRequire": {
-        "^ts3native 0\\.36\\.281-g5p3 ": 1,
+        "^ts3native 0\\.36\\.282-g5p3 ": 1,
         "^GC idle gate: IdleGate=1 \\(gcgMode 1\\) IdleGateMB=64 IdleGateHeapPct=15 ready=0x3$": 1,
         "^OK   GC mark helpers: MarkHelpers=2 \\(threads 2\\) MinSplit=64 g5Mode=1: 8 mark-bit sites lock bts, 2 lock or, overflow deferral 0xE4C390, 6 call sites \\(0xE49FDF chained after SubTimers\\)$": 1
       },
@@ -160,7 +160,7 @@
       "asi": "game-copy/ts3native.asi.gcmark-p3-1118",
       "iniBase": "game-copy/ts3native.ini.gcmark-p3-1118",
       "fixesPackage": "game-copy/ts3fixes.package.master-1117c",
-      "pinReason": "ts3native.asi.gcmark-p3-1118 (0.36.281-g5p3: [GC] MarkHelpers P3 live wiring, docs/287 §7, counters v214 g5*) with its own ini and ts3fixes.package.master-1117c",
+      "pinReason": "ts3native.asi.gcmark-p3-1118 (0.36.282-g5p3: [GC] MarkHelpers P3 live wiring, docs/287 §7, counters v214 g5*) with its own ini and ts3fixes.package.master-1117c",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -185,7 +185,7 @@
       },
       "nativeRequire": "@g5Ready>=1,g5Windows>=1,g5Donated>=1,g5HelperAv<=0,g5Fallback<=0,g5Anomaly<=0,gctReady>=1,gcgReady>=3",
       "logRequire": {
-        "^ts3native 0\\.36\\.281-g5p3 ": 1,
+        "^ts3native 0\\.36\\.282-g5p3 ": 1,
         "^GC idle gate: IdleGate=1 \\(gcgMode 1\\) IdleGateMB=64 IdleGateHeapPct=15 ready=0x3$": 1,
         "^OK   GC mark helpers: MarkHelpers=2 \\(threads 2\\) MinSplit=64 g5Mode=1: 8 mark-bit sites lock bts, 2 lock or, overflow deferral 0xE4C390, 6 call sites \\(0xE49FDF chained after SubTimers\\)$": 1
       },
@@ -244,7 +244,7 @@
       "asi": "game-copy/ts3native.asi.gcmark-p3-1118",
       "iniBase": "game-copy/ts3native.ini.gcmark-p3-1118",
       "fixesPackage": "game-copy/ts3fixes.package.master-1117c",
-      "pinReason": "ts3native.asi.gcmark-p3-1118 (0.36.281-g5p3: [GC] MarkHelpers P3 live wiring, docs/287 §7, counters v214 g5*) with its own ini and ts3fixes.package.master-1117c",
+      "pinReason": "ts3native.asi.gcmark-p3-1118 (0.36.282-g5p3: [GC] MarkHelpers P3 live wiring, docs/287 §7, counters v214 g5*) with its own ini and ts3fixes.package.master-1117c",
       "releaseDefaults": true,
       "save": "Baseline-SV-Spring",
       "gameArgs": [
@@ -269,7 +269,7 @@
       },
       "nativeRequire": "@g5Ready>=1,g5Windows>=1,g5Donated>=1,g5HelperAv<=0,g5Fallback<=0,g5Anomaly<=0,gctReady>=1,gcgReady>=3",
       "logRequire": {
-        "^ts3native 0\\.36\\.281-g5p3 ": 1,
+        "^ts3native 0\\.36\\.282-g5p3 ": 1,
         "^GC idle gate: IdleGate=1 \\(gcgMode 1\\) IdleGateMB=64 IdleGateHeapPct=15 ready=0x3$": 1,
         "^OK   GC mark helpers: MarkHelpers=2 \\(threads 2\\) MinSplit=64 g5Mode=1: 8 mark-bit sites lock bts, 2 lock or, overflow deferral 0xE4C390, 6 call sites \\(0xE49FDF chained after SubTimers\\)$": 1
       },
@@ -328,7 +328,7 @@
       "asi": "game-copy/ts3native.asi.gcmark-p3-1118",
       "iniBase": "game-copy/ts3native.ini.gcmark-p3-1118",
       "fixesPackage": "game-copy/ts3fixes.package.master-1117c",
-      "pinReason": "ts3native.asi.gcmark-p3-1118 (0.36.281-g5p3: [GC] MarkHelpers P3 live wiring, docs/287 §7, counters v214 g5*) with its own ini and ts3fixes.package.master-1117c",
+      "pinReason": "ts3native.asi.gcmark-p3-1118 (0.36.282-g5p3: [GC] MarkHelpers P3 live wiring, docs/287 §7, counters v214 g5*) with its own ini and ts3fixes.package.master-1117c",
       "releaseDefaults": true,
       "save": "Baseline-IP-Spring",
       "gameArgs": [
@@ -353,7 +353,7 @@
       },
       "nativeRequire": "@g5Ready>=1,g5Windows>=1,g5Donated>=1,g5HelperAv<=0,g5Fallback<=0,g5Anomaly<=0,gctReady>=1,gcgReady>=3",
       "logRequire": {
-        "^ts3native 0\\.36\\.281-g5p3 ": 1,
+        "^ts3native 0\\.36\\.282-g5p3 ": 1,
         "^GC idle gate: IdleGate=1 \\(gcgMode 1\\) IdleGateMB=64 IdleGateHeapPct=15 ready=0x3$": 1,
         "^OK   GC mark helpers: MarkHelpers=2 \\(threads 2\\) MinSplit=64 g5Mode=1: 8 mark-bit sites lock bts, 2 lock or, overflow deferral 0xE4C390, 6 call sites \\(0xE49FDF chained after SubTimers\\)$": 1
       },
