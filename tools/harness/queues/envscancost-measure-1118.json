@@ -9,7 +9,7 @@
    "asi": "game-copy/ts3native.asi.r1x-1118",
    "iniBase": "game-copy/ts3native.ini.r1x-1118",
    "fixesPackage": "game-copy/ts3fixes.package.r1x-1118",
-   "pinReason": "ts3native.asi.r1x-1118 (0.36.283-exact1 = master 601605133 + EnvOrderNative::LotPrint IC, reads only) + ts3native.ini.r1x-1118 + ts3fixes.package.r1x-1118 (feature/r1x-1118: docs/274 §11 envlistmemoexact + envscancost, default off); agent game-copy/ts3agent.package.r1x-1118 (envlistexact_* / envscancost_* keys) installed by the chain",
+   "pinReason": "ts3native.asi.r1x-1118 (0.36.284-exact1 = master 06351e330 + EnvOrderNative::LotPrint IC, reads only) + ts3native.ini.r1x-1118 + ts3fixes.package.r1x-1118 (feature/r1x-1118: docs/274 §11 envlistmemoexact + envscancost, default off); agent game-copy/ts3agent.package.r1x-1118 (envlistexact_* / envscancost_* keys) installed by the chain",
    "save": "Baseline-BP-Spring",
    "minCounters": 90,
    "noiseCheck": false,
@@ -18,7 +18,7 @@
    },
    "logRequire": {
     "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
-    "^ts3native 0\\.36\\.283-exact1 ": 1
+    "^ts3native 0\\.36\\.284-exact1 ": 1
    },
    "run": {
     "profile": {
@@ -36,12 +36,12 @@
    "timeoutMin": 40,
    "scriptErrorsMax": 0,
    "regexCases": {
-    "^ts3native 0\\.36\\.283-exact1 ": {
+    "^ts3native 0\\.36\\.284-exact1 ": {
      "match": [
-      "ts3native 0.36.283-exact1 2026-11-18 18:30:00"
+      "ts3native 0.36.284-exact1 2026-11-18 18:30:00"
      ],
      "noMatch": [
-      "ts3native 0.36.282-dlx540 2026-11-18 17:20:00",
+      "ts3native 0.36.283-g5p3 2026-11-18 17:40:00",
       "ts3native 0.36.271-mc1117 2026-11-17 16:30:00"
      ]
     },
@@ -61,7 +61,7 @@
    "asi": "game-copy/ts3native.asi.r1x-1118",
    "iniBase": "game-copy/ts3native.ini.r1x-1118",
    "fixesPackage": "game-copy/ts3fixes.package.r1x-1118",
-   "pinReason": "ts3native.asi.r1x-1118 (0.36.283-exact1 = master 601605133 + EnvOrderNative::LotPrint IC, reads only) + ts3native.ini.r1x-1118 + ts3fixes.package.r1x-1118 (feature/r1x-1118: docs/274 §11 envlistmemoexact + envscancost, default off); agent game-copy/ts3agent.package.r1x-1118 (envlistexact_* / envscancost_* keys) installed by the chain",
+   "pinReason": "ts3native.asi.r1x-1118 (0.36.284-exact1 = master 06351e330 + EnvOrderNative::LotPrint IC, reads only) + ts3native.ini.r1x-1118 + ts3fixes.package.r1x-1118 (feature/r1x-1118: docs/274 §11 envlistmemoexact + envscancost, default off); agent game-copy/ts3agent.package.r1x-1118 (envlistexact_* / envscancost_* keys) installed by the chain",
    "save": "Baseline-IP-Spring",
    "minCounters": 90,
    "noiseCheck": false,
@@ -70,7 +70,7 @@
    },
    "logRequire": {
     "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
-    "^ts3native 0\\.36\\.283-exact1 ": 1
+    "^ts3native 0\\.36\\.284-exact1 ": 1
    },
    "run": {
     "profile": {
@@ -88,12 +88,12 @@
    "timeoutMin": 40,
    "scriptErrorsMax": 0,
    "regexCases": {
-    "^ts3native 0\\.36\\.283-exact1 ": {
+    "^ts3native 0\\.36\\.284-exact1 ": {
      "match": [
-      "ts3native 0.36.283-exact1 2026-11-18 18:30:00"
+      "ts3native 0.36.284-exact1 2026-11-18 18:30:00"
      ],
      "noMatch": [
-      "ts3native 0.36.282-dlx540 2026-11-18 17:20:00",
+      "ts3native 0.36.283-g5p3 2026-11-18 17:40:00",
       "ts3native 0.36.271-mc1117 2026-11-17 16:30:00"
      ]
     },
@@ -113,7 +113,7 @@
    "asi": "game-copy/ts3native.asi.r1x-1118",
    "iniBase": "game-copy/ts3native.ini.r1x-1118",
    "fixesPackage": "game-copy/ts3fixes.package.r1x-1118",
-   "pinReason": "ts3native.asi.r1x-1118 (0.36.283-exact1 = master 601605133 + EnvOrderNative::LotPrint IC, reads only) + ts3native.ini.r1x-1118 + ts3fixes.package.r1x-1118 (feature/r1x-1118: docs/274 §11 envlistmemoexact + envscancost, default off); agent game-copy/ts3agent.package.r1x-1118 (envlistexact_* / envscancost_* keys) installed by the chain",
+   "pinReason": "ts3native.asi.r1x-1118 (0.36.284-exact1 = master 06351e330 + EnvOrderNative::LotPrint IC, reads only) + ts3native.ini.r1x-1118 + ts3fixes.package.r1x-1118 (feature/r1x-1118: docs/274 §11 envlistmemoexact + envscancost, default off); agent game-copy/ts3agent.package.r1x-1118 (envlistexact_* / envscancost_* keys) installed by the chain",
    "save": "Baseline-SV-Spring",
    "minCounters": 90,
    "noiseCheck": false,
@@ -122,7 +122,7 @@
    },
    "logRequire": {
     "OK   sim loop: .* runs at the end of every Simulate iteration": 1,
-    "^ts3native 0\\.36\\.283-exact1 ": 1
+    "^ts3native 0\\.36\\.284-exact1 ": 1
    },
    "run": {
     "profile": {
@@ -140,12 +140,12 @@
    "timeoutMin": 40,
    "scriptErrorsMax": 0,
    "regexCases": {
-    "^ts3native 0\\.36\\.283-exact1 ": {
+    "^ts3native 0\\.36\\.284-exact1 ": {
      "match": [
-      "ts3native 0.36.283-exact1 2026-11-18 18:30:00"
+      "ts3native 0.36.284-exact1 2026-11-18 18:30:00"
      ],
      "noMatch": [
-      "ts3native 0.36.282-dlx540 2026-11-18 17:20:00",
+      "ts3native 0.36.283-g5p3 2026-11-18 17:40:00",
       "ts3native 0.36.271-mc1117 2026-11-17 16:30:00"
      ]
     },
