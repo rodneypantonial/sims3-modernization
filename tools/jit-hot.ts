@@ -157,6 +157,11 @@ export const Y_VERDICT = 'opt-in Y ([MonoJit] YRows=1): hand-checked, docs/537 �
 // EA's frame (no Direct, lazy frame or inlining), never verified. Bodies with exception clauses are refused by --emit-native.
 export const YB_ADMIT = new Set(['Lot.Simulate', 'Sim.DoInteraction', 'Sim.WaitForExitReason', 'InteractionDefinitionUtilities.CommonTests', 'IdleManager.DistressIdle']);
 export const YB_VERDICT = 'opt-in Y body ([MonoJit] YieldBodies=1): region compile, docs/537 §36';
+// docs/537 §37: yield bodies WITH exception clauses. Compiled only with [MonoJit] YieldBodiesClauses=1 (default 0, needs YieldBodies=1):
+// §34's region code, the catch / finally handler bodies stay interpreted and a native run ends at every clause boundary. --emit-native
+// writes them to kJitYbcRows and throws when a row has no clause (it belongs in YB_ADMIT then).
+export const YBC_ADMIT = new Set(['SimUpdate.Simulate', 'Motive.UpdateMotiveBuffs', 'Lot.UpdateReactions']);
+export const YBC_VERDICT = 'opt-in Y clause body ([MonoJit] YieldBodiesClauses=1): region compile, handlers interpreted, docs/537 §37';
 export const execs = (c: Count): number => Math.max(c.calls, c.rets);
 export type Verdict = { row: Row; listed: string; count?: Count; verdict: string };
 export function judge(rows: Row[], listed: Set<string>, acc: Set<string>, cnt: Map<string, Count>, threshold: number): Verdict[] {
@@ -166,6 +171,7 @@ export function judge(rows: Row[], listed: Set<string>, acc: Set<string>, cnt: M
     let verdict: string;
     if (row.cls === 'Y' && Y_ADMIT.has(row.key)) verdict = Y_VERDICT;
     else if (row.cls === 'Y' && YB_ADMIT.has(row.key)) verdict = YB_VERDICT;
+    else if (row.cls === 'Y' && YBC_ADMIT.has(row.key)) verdict = YBC_VERDICT;
     else if (row.cls === 'Y') verdict = 'yields: stays interpreted';
     else if (row.cls === '?') verdict = 'not in the index (mod or unmatched frame)';
     else if (row.ms < threshold) verdict = 'below threshold';
@@ -244,7 +250,7 @@ export function shapeTwins(ea: Asm, alt: Asm, frame: string, key: string): Nativ
   const eaShas = new Set(bodies(ea).map(p => ilRow(key, ilCode(ea.buf, p)).sha));
   return bodies(alt).filter(p => eaShapes.has(ilShapeBody(alt, alt.buf, p))).map(p => ilRow(key, ilCode(alt.buf, p))).filter(r => !eaShas.has(r.sha));
 }
-export function nativeHeader(rows: NativeRow[], csv: string, yRows: NativeRow[] = [], norm: NativeRow[] = [], yNorm: NativeRow[] = [], ybRows: NativeRow[] = []): string {
+export function nativeHeader(rows: NativeRow[], csv: string, yRows: NativeRow[] = [], norm: NativeRow[] = [], yNorm: NativeRow[] = [], ybRows: NativeRow[] = [], ybcRows: NativeRow[] = []): string {
   const row = (r: NativeRow) => `    {"${r.key}", ${r.size}, {${r.sha.match(/../g)!.map(h => '0x' + h).join(', ')}}},`;
   // an empty table keeps one blank row (C++ has no empty arrays) and a count of 0
   const table = (name: string, rs: NativeRow[]) => [`static const JitRow ${name}s[] = {`, ...(rs.length ? rs.map(row) : ['    {"", 0, {0}},']), '};',
@@ -253,7 +259,8 @@ export function nativeHeader(rows: NativeRow[], csv: string, yRows: NativeRow[] 
     ...table('kJitRow', rows), '// docs/537 §31: the hand-checked class-Y rows (Y_ADMIT), compiled only with [MonoJit] YRows=1', ...table('kJitYRow', yRows),
     '// docs/537 §34: the token-normalized hashes (monojit-norm.h, form jn1) of the bodies above, [MonoJit] CoreModMatch=1',
     ...table('kJitNormRow', norm), ...table('kJitYNormRow', yNorm),
-    '// docs/537 §36: the yield-body rows (YB_ADMIT), compiled only with [MonoJit] YieldBodies=1', ...table('kJitYbRow', ybRows), ''].join('\r\n');
+    '// docs/537 §36: the yield-body rows (YB_ADMIT), compiled only with [MonoJit] YieldBodies=1', ...table('kJitYbRow', ybRows),
+    '// docs/537 §37: the clause yield-body rows (YBC_ADMIT), compiled only with [MonoJit] YieldBodiesClauses=1 (and YieldBodies=1)', ...table('kJitYbcRow', ybcRows), ''].join('\r\n');
 }
 // docs/537 §34: one line per offset of `selftest.exe --jitnorm <dll> <offset hex>...`: "<offset> <IL size> <sha256 | ->"
 export const NORM_RE = /^([0-9a-f]+) (\d+) ([0-9a-f]{64}|-)$/;
@@ -376,6 +383,9 @@ function selfCheck() {
   const yv = judge(yr, new Set(), new Set(), new Map(), 1);
   ok(judge([{ frame: 'N.Lot.Simulate', key: 'Lot.Simulate', cls: 'Y', worlds: 3, samples: 30, ms: 5.3, il: 214, asm: 'm' }], new Set(), new Set(), new Map(), 1)[0].verdict === YB_VERDICT, 'YB_ADMIT: its own verdict, never a compile row');
   ok(nativeHeader([], 'x', [], [], [], [{ key: 'E.F', size: 2, sha: 'ab'.repeat(32) }]).includes('kJitYbRows[] = {\r\n    {"E.F", 2,'), 'yield-body rows in their own table');
+  ok(judge([{ frame: 'N.SimUpdate.Simulate', key: 'SimUpdate.Simulate', cls: 'Y', worlds: 3, samples: 54, ms: 9.2, il: 1817, asm: 'm' }], new Set(), new Set(), new Map(), 1)[0].verdict === YBC_VERDICT, 'YBC_ADMIT: its own verdict, never a compile row');
+  ok(nativeHeader([], 'x', [], [], [], [], [{ key: 'G.H', size: 3, sha: 'cd'.repeat(32) }]).includes('kJitYbcRows[] = {\r\n    {"G.H", 3,') && !nativeHeader([], 'x', [], [], [], [], [{ key: 'G.H', size: 3, sha: 'cd'.repeat(32) }]).includes('kJitYbRows[] = {\r\n    {"G.H"'), 'clause yield-body rows in their own table');
+  ok(![...YBC_ADMIT].some(k => YB_ADMIT.has(k) || Y_ADMIT.has(k)), 'a key is on one Y list only');
   ok(yv[0].verdict === Y_VERDICT && !yv[0].verdict.startsWith('compile') && yv[1].verdict === 'yields: stays interpreted', 'Y_ADMIT: only the hand-checked Y row, never a compile row');
   const fake = { sections: [{ va: 0x1000, size: 16, raw: 0 }], buf: tiny, types: [{ name: 'C', ns: 'N', methods: [{ name: 'M', rva: 0x1001 }, { name: 'M', rva: 0 }, { name: 'X', rva: 0x1001 }] }] } as unknown as Asm;
   ok(rowsOf(fake, 'N.C.M', 'C.M').length === 1 && rowsOf(fake, 'O.C.M', 'C.M').length === 0, 'overloads with a body, in the namespace of the frame');
@@ -528,8 +538,8 @@ if (process.argv[1] && /jit-hot\.ts$/.test(process.argv[1])) {
     for (const id of [...n.eqShapeDiffNorm.slice(0, 10).map(i => 'shape= hash!= ' + i), ...n.diffShapeEqNorm.slice(0, 10).map(i => 'shape!= hash= ' + i)]) console.log('  ' + id);
   } else if (process.argv.includes('--emit-native')) {
     const dir = arg('--emit-native')!, csv = arg('--csv') ?? 'docs/data/jit-hot.csv', out = arg('--out') ?? 'native/ts3native/monojit-list.h';
-    const hot = readFileSync(resolve(ROOT, csv), 'utf8').split(/\r?\n/).slice(1).filter(l => l.trim()).map(csvFields).filter(f => f[13].startsWith('compile') || f[13] === Y_VERDICT || f[13] === YB_VERDICT);
-    const asms = new Map<string, Asm>(), rows: NativeRow[] = [], yRows: NativeRow[] = [], ybRows: NativeRow[] = [];
+    const hot = readFileSync(resolve(ROOT, csv), 'utf8').split(/\r?\n/).slice(1).filter(l => l.trim()).map(csvFields).filter(f => f[13].startsWith('compile') || f[13] === Y_VERDICT || f[13] === YB_VERDICT || f[13] === YBC_VERDICT);
+    const asms = new Map<string, Asm>(), rows: NativeRow[] = [], yRows: NativeRow[] = [], ybRows: NativeRow[] = [], ybcRows: NativeRow[] = [];
     const bound = binderSigs(readFileSync(resolve(ROOT, 'docs/data/binder-bodies.csv'), 'utf8'));
     let methods = 0, dropped = 0;
     const alt = arg('--alt');
@@ -544,7 +554,8 @@ if (process.argv[1] && /jit-hot\.ts$/.test(process.argv[1])) {
       if (all.length > r.length) console.log(`${f[1].padEnd(60)} binder: native body, ${all.length - r.length} of ${all.length} bodies left out (docs/537 §20.2)`);
       if (!r.length) continue;
       methods++;
-      const yTab = f[13] === YB_VERDICT ? ybRows : yRows, isY = f[13] === Y_VERDICT || f[13] === YB_VERDICT;
+      const yTab = f[13] === YB_VERDICT ? ybRows : f[13] === YBC_VERDICT ? ybcRows : yRows, isY = f[13] === Y_VERDICT || f[13] === YB_VERDICT || f[13] === YBC_VERDICT;
+      if (f[13] === YBC_VERDICT && !methodBodies(asms.get(f[8])!, f[2], f[1]).every(p => hasClauses(asms.get(f[8])!.buf, p))) throw new Error(`${f[1]}: a clause yield body without exception clauses (docs/537 §37: YB_ADMIT is its list)`);
       if (f[13] === YB_VERDICT && methodBodies(asms.get(f[8])!, f[2], f[1]).some(p => hasClauses(asms.get(f[8])!.buf, p))) throw new Error(`${f[1]}: a yield body with exception clauses (docs/537 §36: excluded)`);
       (isY ? yTab : rows).push(...r);
       if (isY && alt) {
@@ -569,8 +580,8 @@ if (process.argv[1] && /jit-hot\.ts$/.test(process.argv[1])) {
       return res;
     };
     const normR = norm(rows), normY = norm(yRows);
-    writeFileSync(resolve(ROOT, out), nativeHeader(rows, csv, yRows, normR, normY, ybRows));
-    console.log(`wrote ${out}: ${methods} methods, ${rows.length} bodies + ${yRows.length} YRows bodies + ${ybRows.length} YieldBodies bodies (${dropped} binder-bound bodies left out), ` +
+    writeFileSync(resolve(ROOT, out), nativeHeader(rows, csv, yRows, normR, normY, ybRows, ybcRows));
+    console.log(`wrote ${out}: ${methods} methods, ${rows.length} bodies + ${yRows.length} YRows bodies + ${ybRows.length} YieldBodies bodies + ${ybcRows.length} YieldBodiesClauses bodies (${dropped} binder-bound bodies left out), ` +
       `${normR.length} + ${normY.length} normalized rows`);
   } else {
     const threshold = +(arg('--threshold') ?? 1);
