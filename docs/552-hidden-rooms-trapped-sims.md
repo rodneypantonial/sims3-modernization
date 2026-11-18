@@ -176,7 +176,7 @@ The trap status now follows the Sim through its description and says where it is
 **Rescue sooner.** `hiddenroomnpc` now acts on the first pass when the Sim has a failed route plan (≤ 10 sim-min after
 it tries to leave), still at most two tries per sim-day; the 2-pass rule stays for a Sim with no recorded failure.
 
-**Prevention: `hiddenroomspawn` (HiddenRoomSpawn.cs, default off, every Sim since 2026-11-18; counters [2387-2390]).** A second switch,
+**Prevention: `hiddenroomspawn` (HiddenRoomSpawn.cs, every Sim since 2026-11-18; counters [2387-2390]).** A second switch,
 not part of `hiddenroomnpc`: it changes EA placement code (three hooks, swap-stack rows added) where `hiddenroomnpc` only
 sweeps, so each can be A/B-tested and turned off alone. A spot is bad when it is in a hidden room or (with a Sim) in a
 room it has no allowed way out of (`HrReachesOutside`).

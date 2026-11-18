@@ -24,7 +24,7 @@ namespace Ts3Fixes
 {
     // EA fields that keep disposed SimDescriptions and destroyed Sims, so the object graph behind them goes into every save
     // (issue #91, docs/205). Holders read in the decompiled game code [verified] unless marked; the per-holder counts are the
-    // reporter's [community]. Two switches, both default off:
+    // reporter's [community]. Two switches, both default ON since 2026-11-18 (save-matrix bundle):
     //   deadrefguards: Relationship.Get(SimDescription) makes no new entry for an invalid description (it re-adds one for any
     //     description asked about, e.g. from Dispose's own later steps after RemoveSimDescriptionRelationships); an existing
     //     entry is still returned, so EA's removal walks see it. AgingManager.IsAgingStateValid is false for an invalid
