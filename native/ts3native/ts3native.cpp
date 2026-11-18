@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.281-offloada2"  // feature/offload-a2-1118: docs/288 A10 own Kinds unseen-only gate (counters v213 arScopeRefused / arPrereqRefused in the slot held as resV213); before: 0.36.280-g5p2 feature/gc-markhelpers-p2-1118: [GC] MarkHelpers P2 helper pool library gcmark.cpp (docs/287 §6, counters v214 g5*, nothing created or patched); before: 0.36.279-gcsub1 feature/gc-offload-1118: [GC] SubTimers (docs/287 §2, v211 gct* in the held slot, default 0); before: 0.36.278-offloada1 feature/offload-a-1118: [LotStream] Thumb=1 CreateThumbnailTexture timer (counters v212, default 0); before: feature/unseen-measure-1118: docs/286 §5 measurement (sub-us carry timers, own-check timers, loco thunk split, Rate=1 household table + catch-up counters, v210); before:  feature/retail-167-port-1118: retail 1.67 table on master (docs/273 §8; Steam asi code unchanged); before: feature/animsplit-1118: [AnimPhase] Split (docs/22 §6.1, counters v208 anx*, default 0); before: bugfix/jit-yrow-swap-alias-1117: Y keys also match ts3fixes swap stubs (Motive.DecayOrig), HotReserve 300 s deadline; master 0.36.272-gchold2 + feature/jit-hot-reserve-1117: [MonoJit] YRows (M2 Motive.UpdateMotiveWithDecay, default 0) + HotReserve (docs/537 §32, default 1, acts only with YRows=1)
+#define TS3NATIVE_VERSION "0.36.282-dlx540"  // merge/dalexlol-540-1118: Dalexlol batch 3 (#540 #543 #544 #559) + natural-hits: TaskServe (docs/637), [RouteAsync] PlayerFirst (docs/631), ReadyDrain (off), host build guard
 #endif
 
 typedef unsigned char u8;
