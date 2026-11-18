@@ -56427,6 +56427,27 @@
     "expect": "the save is written"
   },
   {
+    "id": "sp-saveidle-vanilla-1119",
+    "bug": "save portability arm E (docs/293): a save written without our mods, Sims parked mid-interaction",
+    "fix": "none: evidence run, makes the save save-portability-1119 sp-e-vanilla-new reads",
+    "save": "Baseline-BP-Spring",
+    "note": "sim-gone-saveidle with a scratch name of its own (SavePort-Van-1119): SgIdle exists on disk from older builds, so a failed save here would let arm E pass on the stale file. Delete the save after the queue.",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "waitS": 20
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SavePort-Van-1119"
+        },
+        "waitS": 30
+      }
+    ],
+    "expect": "the save is written"
+  },
+  {
     "id": "inv-not-yet-check",
     "bug": "Sim.TryAddObjectToInventory(IGameObject) calls base.Inventory.TryToAdd(obj) with no null check; Inventory is still null while a Sim is created (Sim.OnCreation), so a mod's school skill (BandSkill.OnSkillAddition hands a pupil a free instrument) throws NullReferenceException, stops the creation half way and leaves the Sim at 0,0,0 with no lot (issue #166 build 13, docs/531)",
     "fix": "ts3fixes InvNotYet.cs: invnotyet (default off), docs/531",
