@@ -344,8 +344,38 @@ static void* IlpTransformPatched(int si, BYTE* rm, void* ctx, BYTE* hdr, bool fi
     } else InterlockedIncrement(&ts3native_counters.ilpReused);
     return r;
 }
+// Crash 2026-11-18 (loadcycle-3, docs/51 §530): EA's transform faulted at 0x00E6463F (cmp word [header+8]) on the sim thread
+// for a managed method with no IL header (not icall/native/runtime, iflags & 0x1003 = 0: abstract, pinvoke or a damaged
+// MonoMethod). This names the method and the interpreter frames above it before EA's code reads NULL+8. Log only; the
+// header call is the one EA's transform makes first (0xE643CB), so it adds no new reads.
+typedef const char*(__cdecl* IlpNameFn)(DWORD method, int signature);
+static const IlpNameFn g_ilpName = (IlpNameFn)(uintptr_t)TS3A(0x00E72010);  // mono_method_full_name (satb.cpp's g_satbMethodName)
+static volatile LONG g_ilpNoHdrLogged;
+static const char* IlpName(DWORD mm) {
+    __try { return mm ? g_ilpName(mm, 1) : NULL; } __except (EXCEPTION_EXECUTE_HANDLER) { return NULL; }
+}
+static void IlpNoHeaderCheck(BYTE* rm) {
+    DWORD mm = 0, tok = 0; WORD fl = 0, ifl = 0;
+    __try {
+        mm = rm ? *(DWORD*)(rm + 8) : 0;
+        if (!mm) return;
+        fl = *(WORD*)(uintptr_t)mm; ifl = *(WORD*)(uintptr_t)(mm + 2);
+        if (ifl & 0x1003) return;  // icall / native / runtime: EA's transform takes the 0xE64498 path, never the header read
+        if (g_ilpHeader((BYTE*)(uintptr_t)mm)) return;
+        tok = *(DWORD*)(uintptr_t)(mm + 4);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
+    if (InterlockedIncrement(&g_ilpNoHdrLogged) > 32) return;
+    DWORD f[3] = {0, 0, 0};
+    AsLgFrames(f, 3);
+    const char* n0 = IlpName(f[0]); const char* n1 = IlpName(f[1]); const char* n2 = IlpName(f[2]);
+    const char* nm = IlpName(mm);
+    Log("il transform: no IL header: %s (MonoMethod %08lX flags 0x%04X iflags 0x%04X token %08lX, runtime method %08lX, thread %lu); "
+        "frames %s < %s < %s; EA's transform reads NULL+8 at 0x00E6463F next",
+        nm ? nm : "?", mm, fl, ifl, tok, (DWORD)(uintptr_t)rm, GetCurrentThreadId(), n0 ? n0 : "-", n1 ? n1 : "-", n2 ? n2 : "-");
+}
 static void* IlpTransform(BYTE* rm, void* ctx) {
     if (g_ilpColdEnter) g_ilpColdEnter(0, (DWORD)(uintptr_t)rm);
+    IlpNoHeaderCheck(rm);
     const int si = rm ? IlpMatch(rm) : -1;
     if (si < 0) return g_ilpNext(rm, ctx);
     IlpPatched& P = g_ilpPatched[si];
