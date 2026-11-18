@@ -6184,6 +6184,48 @@
       "what": "[LotStream] Thumb: thumbnail texture create+fill 0xD5D910 timer (thumbCalls, thumbUs, thumbMaxUs, thumbOffSim)",
       "at": "2026-11-18T08:09:02.143Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\offload-a-1118"
+    },
+    {
+      "id": "doc-288",
+      "kind": "doc",
+      "from": 288,
+      "to": 288,
+      "by": "offload-a2-1118",
+      "what": "routing offload remainder (A10 own Kinds unseen-only)",
+      "at": "2026-11-18T08:27:45.430Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\offload-a2-1118"
+    },
+    {
+      "id": "ledger-517",
+      "kind": "ledger",
+      "from": 517,
+      "to": 517,
+      "by": "offload-a2-1118",
+      "what": "routing offload remainder",
+      "at": "2026-11-18T08:27:46.497Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\offload-a2-1118"
+    },
+    {
+      "id": "native-v213",
+      "kind": "native",
+      "version": 213,
+      "from": 26784,
+      "to": 26791,
+      "by": "offload-a2-1118",
+      "what": "v213 arScopeRefused/arPrereqRefused: A10 own Kinds unseen-only gate (docs/288)",
+      "at": "2026-11-18T08:27:56.834Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\offload-a2-1118"
+    },
+    {
+      "id": "native-v214",
+      "kind": "native",
+      "version": 214,
+      "from": 26792,
+      "to": 26887,
+      "by": "gc-markhelpers-p2",
+      "what": "[GC] MarkHelpers g5*",
+      "at": "2026-11-18T08:37:31.305Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
