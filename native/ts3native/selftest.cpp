@@ -13211,6 +13211,7 @@ static void TestP5() {
 #include "dxdiagcache-test.h"  // TestDxDiagCache ([Startup] DxDiagCache, docs/284)
 #include "gcgate-test.h"    // TestGcIdleGate ([GC] IdleGate, docs/281 §8)
 #include "gcmark-test.h"    // TestGcMarkHelpers ([GC] MarkHelpers P2 helper pool, docs/287 §6)
+#include "gcgen-toy-test.h"  // TestGenGcToyHeap ([GC] Generational: sticky-mark model of EA's sweep / finalize, docs/290 §8.8)
 #include "memexp-test.h"    // TestMemExp ([MemDiag] TypeGrowth, [GC] SqrtHeapLimit, docs/199)
 #include "gcgrow-test.h"    // TestGcGrowLog ([GcGrowLog], [GC] BlackListCapKB, docs/232 Run 8l/8n)
 #include "allocsites-test.h"  // TestAllocSites ([MemDiag] AllocSites, docs/201)
@@ -14765,6 +14766,7 @@ int main() {
     TestMemExp();
     TestGcIdleGate();
     TestGcMarkHelpers();
+    TestGenGcToyHeap();
     TestDxDiagCache();
     TestGcGrowLog();
     TestAllocSites();
