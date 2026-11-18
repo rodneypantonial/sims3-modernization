@@ -8388,6 +8388,36 @@
       "what": "[GC] MarkHelpers g5*",
       "at": "2026-11-18T08:37:31.305Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-1241",
+      "kind": "fixes",
+      "from": 1241,
+      "to": 1260,
+      "by": "r1x-1118",
+      "what": "envlistmemoexact (14) + envscancost (6), docs/274 §11",
+      "at": "2026-11-18T09:06:30.211Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\r1x-1118"
+    },
+    {
+      "id": "ledger-518",
+      "kind": "ledger",
+      "from": 518,
+      "to": 518,
+      "by": "r1x-1118",
+      "what": "R1 exact env list memo",
+      "at": "2026-11-18T09:06:30.620Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\r1x-1118"
+    },
+    {
+      "id": "fixes-1261",
+      "kind": "fixes",
+      "from": 1261,
+      "to": 1261,
+      "by": "r1x-1118",
+      "what": "envlistexact_fb_worker, docs/274 §11",
+      "at": "2026-11-18T09:25:18.877Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\r1x-1118"
     }
   ]
 }
