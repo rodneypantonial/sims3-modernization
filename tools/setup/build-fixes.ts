@@ -205,6 +205,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kInvNotYet value="True" />
     <kMetricSkillMissing value="True" />
     <kFireworksFizzle value="True" />
+    <kFireworksWatchLate value="True" />
+    <kRoleNullPurge value="True" />
+    <kErrorTrapLoop value="True" />
+    <kFightStayCap value="True" />
+    <kLoopIdleBridge value="True" />
     <kBookHand value="True" />
     <kBookHandDiag value="False" />
     <kPetPoolOrphan value="True" />

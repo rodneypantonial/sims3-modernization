@@ -8153,6 +8153,96 @@
       "what": "function coverage (PR #540 docs/586, renumbered on merge)",
       "at": "2026-11-18T03:00:00.000Z",
       "worktree": "<merge>"
+    },
+    {
+      "id": "fixes-2719",
+      "kind": "fixes",
+      "from": 2719,
+      "to": 2721,
+      "by": "dalexlol-559",
+      "what": "fightstaycap (PR #559)",
+      "at": "2026-11-18T12:00:00.000Z",
+      "worktree": "<merge>"
+    },
+    {
+      "id": "fixes-2775",
+      "kind": "fixes",
+      "from": 2775,
+      "to": 2777,
+      "by": "dalexlol-559",
+      "what": "rolenullpurge (PR #559)",
+      "at": "2026-11-18T12:00:00.000Z",
+      "worktree": "<merge>"
+    },
+    {
+      "id": "fixes-2778",
+      "kind": "fixes",
+      "from": 2778,
+      "to": 2779,
+      "by": "dalexlol-559",
+      "what": "errortraploop (PR #559)",
+      "at": "2026-11-18T12:00:00.000Z",
+      "worktree": "<merge>"
+    },
+    {
+      "id": "fixes-2780",
+      "kind": "fixes",
+      "from": 2780,
+      "to": 2782,
+      "by": "dalexlol-559",
+      "what": "fireworkswatchlate (PR #559)",
+      "at": "2026-11-18T12:00:00.000Z",
+      "worktree": "<merge>"
+    },
+    {
+      "id": "fixes-2783",
+      "kind": "fixes",
+      "from": 2783,
+      "to": 2783,
+      "by": "dalexlol-559",
+      "what": "tagunseen no-route cap (PR #559)",
+      "at": "2026-11-18T12:00:00.000Z",
+      "worktree": "<merge>"
+    },
+    {
+      "id": "fixes-2784",
+      "kind": "fixes",
+      "from": 2784,
+      "to": 2784,
+      "by": "dalexlol-559",
+      "what": "errortraploop hook calls (PR #559)",
+      "at": "2026-11-18T12:00:00.000Z",
+      "worktree": "<merge>"
+    },
+    {
+      "id": "fixes-2785",
+      "kind": "fixes",
+      "from": 2785,
+      "to": 2787,
+      "by": "dalexlol-559",
+      "what": "socialnoeffect guard (PR #559)",
+      "at": "2026-11-18T12:00:00.000Z",
+      "worktree": "<merge>"
+    },
+    {
+      "id": "fixes-2788",
+      "kind": "fixes",
+      "from": 2788,
+      "to": 2788,
+      "by": "dalexlol-559",
+      "what": "watchdog: bouncer plans not counted (PR #559)",
+      "at": "2026-11-18T12:00:00.000Z",
+      "worktree": "<merge>"
+    },
+    {
+      "id": "fixes-2797",
+      "kind": "fixes",
+      "from": 2797,
+      "to": 2799,
+      "by": "dalexlol-559",
+      "what": "loopidlebridge (PR #559)",
+      "at": "2026-11-18T12:00:00.000Z",
+      "worktree": "<merge>"
     }
   ]
 }
