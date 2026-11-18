@@ -132,6 +132,19 @@ export const EXEMPT: Record<string, string> = {
   tagunseen: 'all-unseen-townie Tag games skip the run routes (docs/60 §3), on by default: no forced repro yet',
   tpdoorrights: 'F1 unseen-teleport lot test by the Sim\'s own door rights (docs/584 §7), on by default: judged by the unseen-fallback jobs, no own repro',
   weddingcleanup: 'EA WeddingCeremony.CleanUp throw guard (counters 1058/1059), on by default: no forced repro yet',
+// 2026-11-18 merge of Dalexlol #540 / #559: switches his PRs ship without a forced repro (his checks or natural runs are the evidence)
+  fightstaycap: 'PR #559: natural runs (Bridgeport 25 released, Sunset Valley 18, 0 errors); no forced repro yet',
+  autlastsearch: 'Dalexlol #540: log, check or measurement switch, changes no game state; no forced repro',
+  callcensus: 'Dalexlol #540: log, check or measurement switch, changes no game state; no forced repro',
+  dormantprobe: 'Dalexlol #540: log, check or measurement switch, changes no game state; no forced repro',
+  buffbufcheck: 'Dalexlol #540: log, check or measurement switch, changes no game state; no forced repro',
+  motivebufcheck: 'Dalexlol #540: log, check or measurement switch, changes no game state; no forced repro',
+  stcsocialscheck: 'Dalexlol #540: log, check or measurement switch, changes no game state; no forced repro',
+  routableasync: 'Dalexlol #540: default off, not proven in game yet (routableasync held, #469); no forced repro',
+  stcsocials: 'Dalexlol #540: default off, not proven in game yet (routableasync held, #469); no forced repro',
+  motivebuf: 'Dalexlol #540: default off, not proven in game yet (routableasync held, #469); no forced repro',
+  visitcar: 'Dalexlol docs/584 §1 unseen visit trips: judged by his harness evidence, no forced repro',
+  visitwalkfinish: 'Dalexlol docs/584 §1 unseen visit trips: judged by his harness evidence, no forced repro',
 };
 
 // Every ts3fixes switch (a ShortcutOn("x") call or a SwDefault case in mods/ts3fixes/src) must be in the agent's names list,

@@ -61,6 +61,7 @@ namespace Ts3Fixes
         static readonly FieldInfo sSvcDest = typeof(BarAdvanced.BarInteraction).GetField("mDestination", kInstAll);
         static readonly MethodInfo sSvcRunBehavior = typeof(BarAdvanced.BarInteraction).GetMethod("RunBehavior", kInstAll, null, Type.EmptyTypes, null);
         static readonly MethodInfo sSvcRunOrder = typeof(BarAdvanced.BarInteraction).GetMethod("RunOrderBehavior", kInstAll, null, Type.EmptyTypes, null);
+        delegate bool SvcRunOrderFn();  // RunOrderBehavior through a delegate: MethodInfo.Invoke throws on a swapped method
         static readonly MethodInfo sSvcUseIngr = typeof(BarAdvanced).GetMethod("UseIngredients", kInstAll);
         static readonly MethodInfo sSvcCreateDrink = typeof(BarAdvanced).GetMethod("CreateDrink", kInstAll);
         static readonly Type sSvcOrderFood = typeof(BarAdvanced).GetNestedType("OrderFood", BindingFlags.Public | BindingFlags.NonPublic);
@@ -256,7 +257,7 @@ namespace Ts3Fixes
                 }
                 else
                 {
-                    sSvcRunOrder.Invoke(ia, null);   // EA: hands description / recipe to the server's instance
+                    ((SvcRunOrderFn)Delegate.CreateDelegate(typeof(SvcRunOrderFn), ia, sSvcRunOrder))();   // EA: hands description / recipe to the server's instance (a delegate: barorderlog swaps RunOrderBehavior, see PrefRemoveFn)
                     mk.BeginCommodityUpdates();
                     GameObject made;
                     if (kind == kSvcDrink)

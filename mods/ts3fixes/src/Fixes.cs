@@ -2251,7 +2251,6 @@ namespace Ts3Fixes
                 case "unseenmusicwatch": return Instantiator.kUnseenMusicWatch;  // docs/634, unseen piano watcher ends at the cap, off
                 case "unseenjam": return Instantiator.kUnseenJam;  // docs/634, unseen guitar jam stepped, off
                 case "unseenshow": return Instantiator.kUnseenShow;  // docs/634, unseen show-venue visit stepped, off
-                case "unseenloopskip_offscreen_dup_removed": return false;  // docs/632 tier 2 (off-screen near / zoomtier), off
                 case "unseenservice_offscreen": return Instantiator.kUnseenServiceOffscreen;  // docs/628 tier 2 (off-screen, not far), off
                 case "birthdayagerecord": return Instantiator.kBirthdayAgeRecord;  // docs/615 §3 (Scan85.cs), EA bug fix, off
                 case "autmetarows": return Instantiator.kAutMetaRows;  // docs/622 §1 (Hitch622.cs), exact speedup, off
