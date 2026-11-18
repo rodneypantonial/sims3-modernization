@@ -91,8 +91,6 @@ namespace Ts3Fixes
                 }
                 object self = this;
                 bool slaveChecks = SsBefore(self, ShortcutOn("spoonslavechecks"));  // spoonslavechecks (SpoonSlaveChecks.cs, docs/543 §1): read before EA's body
-                object self = this;
-                bool slaveChecks = SsBefore(self, ShortcutOn("spoonslavechecks"));  // spoonslavechecks (SleepQueue597.cs, docs/597 §1): read before EA's body
                 LoopOrig(smc, data);
                 if (slaveChecks) SsAfter(self);
             }

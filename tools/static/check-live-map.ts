@@ -46,7 +46,7 @@ export function scan(files: Map<string, string>) {
   const ours = new Set<string>();
   const handleKind = new Map<string, string>();
   for (const s of files.values()) {
-    for (const m of s.matchAll(/\bclass (\w+)/g)) ours.add(m[1]);
+    for (const m of s.replace(/\/\/.*$/gm, '').matchAll(/\bclass (\w+)/g)) ours.add(m[1]);  // not in comments ("household-class Sim")
     // only members of partial class Fixes (8-space indent): handles of other classes are not in scope in CheckLiveMap.cs
     for (const m of s.matchAll(/^ {8}(?:(?:private|internal|public) )?static (?:readonly )?(FieldInfo|MethodInfo|PropertyInfo)\s+(s\w+)\b/gm)) handleKind.set(m[2], m[1]);
   }

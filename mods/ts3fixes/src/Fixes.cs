@@ -2276,7 +2276,6 @@ namespace Ts3Fixes
                 case "vhomewalk": return Instantiator.kVirtualHomeWalk;  // docs/608 §4 (WalkStyleLeak77.cs), EA bug fix, off
                 case "sarcmummynpc": return Instantiator.kSarcMummyNpc;  // docs/607 §3 (TreasureSpawn74.cs), EA bug fix, off
                 case "pushwaitskip": return Instantiator.kPushWaitSkip;  // docs/604 §2 (PushWait604.cs), EA bug fix, off
-                case "detailprioexact": return Instantiator.kDetailPriorityExact;  // docs/605 §3 (DetailPrio603.cs), exact, off
                 case "newcartest": return Instantiator.kNewCarTest;
                 case "outerwearautoloop": return Instantiator.kOuterwearAutoLoop;
                 case "outerwearrestore": return Instantiator.kOuterwearRestore;
@@ -2448,7 +2447,6 @@ namespace Ts3Fixes
                 case "firefightercount": return Instantiator.kFirefighterCount;
                 case "repairmanskill": return Instantiator.kRepairmanSkill;
                 case "roundupreturn": return Instantiator.kRoundUpReturn;
-                case "butlerpayalarm": return Instantiator.kButlerPayAlarm;
                 case "petharvestvfx": return Instantiator.kPetHarvestVfx;
                 case "displaycasereset": return Instantiator.kDisplayCaseReset;
                 case "suatgradebonus": return Instantiator.kSuatGradeBonus;
