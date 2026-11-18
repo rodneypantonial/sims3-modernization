@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.280-g5p2"  // feature/gc-markhelpers-p2-1118: [GC] MarkHelpers P2 helper pool library gcmark.cpp (docs/287 §6, counters v214 g5*, nothing created or patched); before: 0.36.279-gcsub1 feature/gc-offload-1118: [GC] SubTimers (docs/287 §2, v211 gct* in the held slot, default 0); before: 0.36.278-offloada1 feature/offload-a-1118: [LotStream] Thumb=1 CreateThumbnailTexture timer (counters v212, default 0); before: feature/unseen-measure-1118: docs/286 §5 measurement (sub-us carry timers, own-check timers, loco thunk split, Rate=1 household table + catch-up counters, v210); before:  feature/retail-167-port-1118: retail 1.67 table on master (docs/273 §8; Steam asi code unchanged); before: feature/animsplit-1118: [AnimPhase] Split (docs/22 §6.1, counters v208 anx*, default 0); before: bugfix/jit-yrow-swap-alias-1117: Y keys also match ts3fixes swap stubs (Motive.DecayOrig), HotReserve 300 s deadline; master 0.36.272-gchold2 + feature/jit-hot-reserve-1117: [MonoJit] YRows (M2 Motive.UpdateMotiveWithDecay, default 0) + HotReserve (docs/537 §32, default 1, acts only with YRows=1)
+#define TS3NATIVE_VERSION "0.36.281-g5p3"  // feature/gc-markhelpers-p3-1118: [GC] MarkHelpers P3 live wiring (docs/287 §7, default 0; g5StateApply / g5GrowDrop / g5Anomaly in v214 spares); before: 0.36.280-g5p2 feature/gc-markhelpers-p2-1118: [GC] MarkHelpers P2 helper pool library gcmark.cpp (docs/287 §6, counters v214 g5*, nothing created or patched); before: 0.36.279-gcsub1 feature/gc-offload-1118: [GC] SubTimers (docs/287 §2, v211 gct* in the held slot, default 0); before: 0.36.278-offloada1 feature/offload-a-1118: [LotStream] Thumb=1 CreateThumbnailTexture timer (counters v212, default 0); before: feature/unseen-measure-1118: docs/286 §5 measurement (sub-us carry timers, own-check timers, loco thunk split, Rate=1 household table + catch-up counters, v210); before:  feature/retail-167-port-1118: retail 1.67 table on master (docs/273 §8; Steam asi code unchanged); before: feature/animsplit-1118: [AnimPhase] Split (docs/22 §6.1, counters v208 anx*, default 0); before: bugfix/jit-yrow-swap-alias-1117: Y keys also match ts3fixes swap stubs (Motive.DecayOrig), HotReserve 300 s deadline; master 0.36.272-gchold2 + feature/jit-hot-reserve-1117: [MonoJit] YRows (M2 Motive.UpdateMotiveWithDecay, default 0) + HotReserve (docs/537 §32, default 1, acts only with YRows=1)
 #endif
 
 typedef unsigned char u8;
@@ -3195,7 +3195,11 @@ struct Ts3nCounters {
     LONG g5Fallback;                        // +0x68DC, helper / pool creation failures (later: byte mismatches, latches)
     LONG g5VerifyN, g5VerifyBad;            // +0x68E0, [GC] MarkHelpersVerify cycles / mismatches (P4)
     LONG g5PoolHigh, g5Resets;              // +0x68E8, deepest pool (entries), G5Reset calls
-    LONG g5Spare[6];                        // +0x68F0
+    // P3 (gc-markhelpers-p3-1118, docs/287 §7) takes three spares:
+    LONG g5StateApply;                      // +0x68F0, coordinator writes of state 5 for a helper overflow / fault (G5ApplyLk)
+    LONG g5GrowDrop;                        // +0x68F4, mark-stack growths that dropped entries outside the game's stack (state 5 site: exact)
+    LONG g5Anomaly;                         // +0x68F8, I1 broken: helper flag after the mark ended, or entries at the mark-done growth (must stay 0)
+    LONG g5Spare[3];                        // +0x68FC
 };
 // [RouteSnap] DoorMemoX=3 (hostcalls.cpp): the managed door-input generation ts3fixes DoorGen.cs bumps through UserDiag op 36
 // + why the cross-job memo missed (any DoorMemoX mode): no row for the key, a row of another generation / delegate set, a row past
@@ -6023,7 +6027,8 @@ static void SlimWait();
 #include "gcgrow.cpp"  // docs/232 Run 8l/8n: [GcGrowLog] + [GC] BlackListCapKB (after memexp.cpp: g_mx; savewrite.cpp: PatchCalls)
 #include "dxdiagcache.cpp"  // docs/284: [Startup] DxDiagCache, cached start-up VRAM answer (default 0)
 #include "gcgate.cpp"  // docs/281 §8: [GC] IdleGate (default off; after memexp.cpp: g_mx, MxStep; savewrite.cpp: PatchCalls)
-#include "gcmark.cpp"  // docs/287 §6: [GC] MarkHelpers P2 helper pool (library only: no caller, nothing patched)
+#include "gcmark.cpp"  // docs/287 §6-§7: [GC] MarkHelpers helper pool + live wiring (default 0: nothing created or patched)
+
 #ifdef TS3N_EA_PORT
 #include "imgguard.cpp"  // docs/232 Run 8d: [ImageGuard], EA build only (after savewrite.cpp: PatchCalls)
 #endif
@@ -6109,7 +6114,7 @@ static_assert(offsetof(Ts3nCounters, anxReady) == 0x6590 && offsetof(Ts3nCounter
 static_assert(offsetof(Ts3nCounters, anxTsN) == 0x6790 && offsetof(Ts3nCounters, anxEvN) == 0x67E0 && offsetof(Ts3nCounters, anxLocoPassUs) == 0x67F4 && offsetof(Ts3nCounters, anxSpare2) == 0x67F8, "v209 [AnimPhase] Split part 2 layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, unThunkN) == 0x6810 && offsetof(Ts3nCounters, aaPreUs) == 0x6830 && offsetof(Ts3nCounters, utRateCatchUpUs) == 0x6838 && offsetof(Ts3nCounters, v210Spare) == 0x683C, "v210 unseen measure layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, gctReady) == 0x6850 && offsetof(Ts3nCounters, gctStopN) == 0x6860 && offsetof(Ts3nCounters, gctSweepN) == 0x6878 && offsetof(Ts3nCounters, gctClearUs) == 0x688C && offsetof(Ts3nCounters, thumbCalls) == 0x6890 && offsetof(Ts3nCounters, thumbOffSim) == 0x689C, "v212 [LotStream] Thumb layout (docs/registry.md)");
-static_assert(offsetof(Ts3nCounters, resV213) == 0x68A0 && offsetof(Ts3nCounters, g5Mode) == 0x68A8 && offsetof(Ts3nCounters, g5Donated) == 0x68C0 && offsetof(Ts3nCounters, g5VerifyN) == 0x68E0 && offsetof(Ts3nCounters, g5Spare) == 0x68F0 && sizeof(Ts3nCounters) == 6722 * 4, "v214 [GC] MarkHelpers layout (docs/registry.md)");
+static_assert(offsetof(Ts3nCounters, resV213) == 0x68A0 && offsetof(Ts3nCounters, g5Mode) == 0x68A8 && offsetof(Ts3nCounters, g5Donated) == 0x68C0 && offsetof(Ts3nCounters, g5VerifyN) == 0x68E0 && offsetof(Ts3nCounters, g5StateApply) == 0x68F0 && offsetof(Ts3nCounters, g5Spare) == 0x68FC && sizeof(Ts3nCounters) == 6722 * 4, "v214 [GC] MarkHelpers layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, jitHotHeld) == 0x6578 && offsetof(Ts3nCounters, jitHotKB) == 0x657C && sizeof(Ts3nCounters) == 6722 * 4, "v206 [MonoJit] HotReserve layout (docs/registry.md)");
 static_assert(offsetof(Ts3nCounters, jitOn) == 0x5CA8 && offsetof(Ts3nCounters, jitCodeKB) == 0x5CDC, "v910 [MonoJit] layout");
 static_assert(offsetof(Ts3nCounters, jitInlined) == 0x5CE0 && offsetof(Ts3nCounters, jitWideNo) == 0x5CEC, "v911 [MonoJit] Inline, Wide layout");
@@ -6424,6 +6429,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyGcThreadCheck(ini) || keepLog;
         keepLog = ApplyMemExp(ini) || keepLog;  // docs/199 (default off)
         keepLog = ApplyGcIdleGate(ini) || keepLog;  // docs/281 §8 (default off): after ApplyMemExp, chains its MxStep call-site retarget
+        keepLog = ApplyGcMarkHelpers(ini) || keepLog;  // docs/287 §7 (default off): after ApplyGcIdleGate, chains SubTimers' 0xE49FDF
         ApplyDxDiagCache(ini);  // docs/284 (default off): before DeviceCaps_Probe runs
         keepLog = ApplyGcGrowLog(ini) || keepLog;  // docs/232 Run 8l/8n: [GcGrowLog] log + [GC] BlackListCapKB (both off by default)
         keepLog = ApplyGcRootCheck(ini) || keepLog;  // docs/67 §22.4 (off): after ApplyMemExp, chains its GC_notify_event hook

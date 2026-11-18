@@ -142,14 +142,17 @@ off with a SKIP line):
 
 1. **Atomic mark bit** at the 8 sites: `F0 0F AB 77 1C` (`lock bts [edi+1Ch], esi`), `72 rr` (`jc` to the old
    already-marked target, rr = old rel8 + 1), 7-byte nop. `esi` is the word index at all 8 sites [verified]. `eax` /
-   `ecx` are dead afterwards at the three `GC_mark_from` sites [verified]; at the other five this must be read before the
-   build [inferred, I-516-5].
+   `ecx` are dead afterwards on both paths at all 8 sites [verified, S2, I-516-5]. S1 found two more in-window
+   mark-word writers, made atomic too: `0xE4CE3D` (`GC_mark_and_push_stack`, `lock or`) and `0xE4C17E`
+   (`GC_set_mark_bit`, `lock or`), see §7.
 2. **Mark loop entry**: retarget `0xE4D2B7` and `0xE4D33B` to `ParMarkFrom(top, base, limit)`.
 3. **Active window**: wrap the single call to `GC_collect_a_little_inner` (`0xE49F49`): wake the helpers on entry, park
    and join them on exit. Helpers therefore run only while the sim thread is inside the incremental mark loop or the
    stop-the-world finish of that call. Waking per `GC_mark_from` call is not an option: one call is ~4 KB of scanning,
    a wake-up costs more [inferred].
 4. `GC_clear_marks` site `0xE49FDF` (already a timer site): drop any private entries (a cycle restart).
+5. (S1 fix 3, S3 b) Overflow deferral at `GC_signal_mark_stack_overflow 0xE4C390` and a quiesce before
+   `alloc_mark_stack` at `0xE4D3A3` / `0xE4D3FF` (§7).
 
 Run-time shape:
 
@@ -167,11 +170,14 @@ Run-time shape:
   gets a chunk or every helper is idle and empty. So "mark stack empty" keeps EA's meaning: closure reached. That is
   the condition `GC_mark_some_inner` uses to leave state 3 and `GC_stopped_mark` to finish.
 - Leftovers at the end of a window stay in the pool and private stacks; I1 hands them back in a later call. Every path
-  that continues a mark goes through `0xE49F49` [to verify, S3].
-- Private stack overflow is handled by the game's own overflow routine (state 5 = rescan from the marked objects): slow
-  but exact. Sizes are chosen to make it rare (64 K entries = 512 KB per helper).
-- A helper access violation sets a flag; the sim thread then does what the SEH handler `0xE4D4D4` does (state 5,
-  empty stack, scan pointer 0) and clears that helper's stack.
+  that continues a mark goes through `0xE49F49` [verified, S3, I-516-11; the new cycle's stop-the-world mark at
+  `0xE49FF9` runs right after the `0xE49FDF` drop and stays serial].
+- Private stack overflow: the game's routine drops 512 entries; on a helper the `0xE4C390` detour only flags it, and the
+  sim thread writes state 5 + too_small (rescan from the marked objects): slow but exact. Helpers never write the mark
+  state (S1: the sim thread's check-then-store at `0xE4D2F2` / `0xE4D30A` / `0xE4D404` / `0xE4D421` could overwrite it).
+  Sizes make it rare (64 K entries = 512 KB per helper).
+- A helper access violation drops that helper's stack and sets a flag; the sim thread writes state 5 the same way (§7:
+  no global stack reset).
 
 ### 4.4 Why the result is exact
 
@@ -183,8 +189,13 @@ Run-time shape:
   snapshot does not [inferred, I-516-7].
 - I1 keeps the termination test exact.
 - The risk that remains is a non-atomic writer of a mark word running on the sim thread while helpers are active (a
-  plain `or` can undo a helper's bit and free a live object). All such writers inside the window must be among the 8
-  patched sites [to verify, S1, I-516-10].
+  plain `or` can undo a helper's bit and free a live object). S1 refuted "the 8 sites are all" (I-516-10): two more
+  writers and the overflow state race; P3 fixes all three. The scan is heuristic (a pointer built through registers can
+  be missed): `MarkHelpersVerify` (P4) is the backstop and runs before any timing.
+- Mono's descriptor table `[0x11F4248]` can be reallocated by `0xE69720` (class init, not under the GC lock) while proc
+  `0xE694D0` reads it during a mark. The race exists today with the `[MonoThread]` worker; helpers add readers, not the
+  race [verified writers, race inferred, I-516-15].
+- `MarkHelpers` refuses to install with `[MonoThread] Mode=1` and `GcLock=0` (I-516-14).
 
 ### 4.5 Self-check (`[GC] MarkHelpersVerify=N`, debug, default 0)
 
@@ -227,9 +238,10 @@ checked cycle (a visible hitch): correctness queues only.
 | Piece | Content | State |
 |---|---|---|
 | P1 | `[GC] SubTimers`, counters v211, queue `gc-subtimers-measure-1118` | built, NOT RUN |
-| S1-S3 | Static checks before P3: every writer of a mark word in the Boehm range and whether it can run inside the window (S1); register liveness after the 5 non-`GC_mark_from` patch sites (S2); every path that continues or restarts a mark goes through `0xE49F49` / `0xE49FDF` (S3) | open |
+| S1-S3 | Static checks before P3: every writer of a mark word in the Boehm range and whether it can run inside the window (S1); register liveness after the 5 non-`GC_mark_from` patch sites (S2); every path that continues or restarts a mark goes through `0xE49F49` / `0xE49FDF` (S3) | done 11-18: S2 go, S1 three fixes, S3 go with conditions (§7) |
 | P2 | `gcmark.cpp`: helper pool, private stacks, chunk pool, `G5ParMarkFrom`, I1, selftest on a toy heap with a toy `GC_mark_from` (many threads, random graphs, result equals the serial closure). Nothing patched | built (0.36.280-g5p2, counters v214 `g5*`, §6); library only, no caller |
-| P3 | The patches of §4.3 behind `MarkHelpers`, `g5Mode`, counters, fallbacks, byte checks, emulated-site selftest of the `lock bts` drop-in | open, after S1-S3 |
+| P3 | The patches of §4.3 behind `MarkHelpers`, `g5Mode`, counters, fallbacks, byte checks, emulated-site selftest of the `lock bts` drop-in | built (0.36.281-g5p3, §7), NOT RUN; queues `gc-markhelpers-correct-1118` / `gc-markhelpers-time-1118` written, not launched |
+
 | P4 | `MarkHelpersVerify` (§4.5) | open |
 | P5 | Queues: correctness (BP 10 min, `MarkHelpersVerify=4`, switch read-back, script errors 0, `g5VerifyBad` 0, save-hash guard) and timing (`IdleGate=1`, in-load ABBA `--ab gcmarkhelpers`, plus a vanilla-marker load; needs quiet machine). Retail port; EA SKIP | open |
 
@@ -283,3 +295,82 @@ Left for P3: the 8 `lock bts` patches, the call retargets at `0xE4D2B7` / `0xE4D
 the reset at `0xE49FDF`, the SEH replay after `G5TakeAv`, `[GC] MarkHelpers` / `MarkHelpersMinSplit`, the
 `--ab gcmarkhelpers` switch. The real `GC_mark_from` overflow drops the 512 newest entries of a private stack too and
 sets state 5 itself; P3 must check `privCap` > 512 (default 65536).
+
+## 7. P3 live wiring (`[GC] MarkHelpers`, `gcmark.cpp` `ApplyGcMarkHelpers`; built, NOT RUN)
+
+Built 2026-11-18 as ts3native 0.36.281-g5p3 (build `ts3native.asi.gcmark-p3-1118`). Experimental, not released, default
+`MarkHelpers=0`: no thread, no byte written, the marker is EA's. Household rule: not applicable (the GC decides nothing
+about Sims; the marked set must equal the serial one, §4.4); the correctness queue keeps the standard save-hash guard.
+
+Switches (`[GC]`): `MarkHelpers=N` (0 default, 1..4 helper threads), `MarkHelpersMinSplit` (64 entries, 8..4096: the
+smallest sim-thread stack it shares). Run-time switch `g5Mode` (`--ab gcmarkhelpers`, counter `0x68A8`): 0 = serial
+marker through the same (atomic) sites, no window opens. Refused (SKIP, `g5Fallback`) on EA 1.69 (no addresses), and with
+`[MonoThread] Enabled=1 Mode>=1 GcLock=0` (I-516-14).
+
+Install (`ApplyGcMarkHelpers`, after `ApplyGcIdleGate`, at DLL load before the exe entry, so no mark runs; `[0x11F3078]`
+must read 0). Every check first, then threads (`G5Init`), then the mark-word writes, then the call retargets with the
+window last. One mismatch: nothing written, `SKIP GC mark helpers: <what> differs at 0x...`. A failed write after that:
+`FAIL ...`, `g5Mode` 0 (what was written is the serial-equivalent atomic form; no window without the last retarget).
+
+| Site | Bytes checked | Written |
+|---|---|---|
+| 8 mark-bit sites (S2 table in §4.3: `0xE4C5F9` 3B, `0xE4C797` 39, `0xE4C8E0` 39, `0xE4CD21` C4, `0xE506B9` / `0xE5085D` / `0xE509C9` / `0xE50B43` 30) | `8B 4C 97 1C 85 C1 75 rr 0B C1 89 44 97 1C` with each site's rr | `F0 0F AB 77 1C 72 rr+1` + 7 x `90` |
+| `0xE4CE3D` `GC_mark_and_push_stack` | `B8 01 00 00 00 D3 E0 09 44 96 1C` | `31 C0 40 D3 E0 F0 09 44 96 1C 90` |
+| `0xE4C17E` `GC_set_mark_bit` | `5E 09 10 C3 CC` | `5E F0 09 10 C3` |
+| `0xE4C390` `GC_signal_mark_stack_overflow` | first 29 bytes (`cmp [0x11F30B4],0`, `mov [0x11F3078],5`, `mov [0x11F307C],1`, `je`) built with this build's data addresses (retail differs), and the tail `0xE4C3CA` `8B 44 24 04 05 00 F0 FF FF C3` | `E9 G5OvfStub` + 2 x `90` |
+| `0xE4D2B7`, `0xE4D33B` -> `GC_mark_from 0xE4C3E0` | `E8` to the target | `G5ParMarkFrom` |
+| `0xE4D3A3` (mark done), `0xE4D3FF` (state 5) -> `alloc_mark_stack 0xE4C950` (size in `edi`) | same | naked `G5GrowDone` / `G5GrowInvalid`: `pushad`, quiesce, `popad`, `jmp` original |
+| `0xE49FDF` -> `GC_clear_marks 0xE4C270` or `[GC] SubTimers`' `GctClear` | same (either target) | `G5Clear`: `G5Reset`, then the previous target |
+| `0xE49F49` -> `GC_collect_a_little_inner 0xE49DA0` (cdecl `n`, `stop`) | same | `G5Little`: window open while a mark runs (`[0x11F3078]` != 0) |
+
+Run time:
+- `G5OvfStub` (overflow routine): on a helper thread (`G5HelperOverflow` matches its thread id) it sets that helper's
+  flag and returns `[esp+4] - 0x1000` like EA's code, writing no global; on any other thread it replays `cmp
+  [GC_print_stats],0` and jumps to `0xE4C397` (EA's code, flags intact).
+- `G5ApplyLk` (sim thread): at every `G5ParMarkFrom` return (after its last idle check) and after each window join, any
+  helper overflow flag or fault becomes `state = 5` (+ `too_small = 1` for an overflow), `g5StateApply`++. So a mark can
+  end only after every flag raised before it was applied. A flag found with the state already 0 is never applied (it
+  would fake a running mark): `g5Anomaly`++ and a FAIL line; it must stay 0 (I1 says it cannot happen).
+- Helper access violation: as the brief, the helper's stack is dropped and counted (`g5HelperAv`), but the sim thread
+  writes state 5 only, without the SEH handler's global stack reset and scan pointer 0. Differs from the brief: state 5
+  already rescans every marked object and the roots (`0xE4D3B0` path, the same as an overflow), and the replay after the
+  join could hit a mark that finished inside the window [inferred, I-516-16]. After 3 faults in a session `g5Mode`
+  latches 0 (logged).
+- Growth wrappers: join, drop pool + private entries + pending flags, reopen. At `0xE4D3FF` (state 5, before the
+  rescan starts) this is exact and counted in `g5GrowDrop`; at `0xE4D3A3` (mark done) I1 says nothing is outside, a drop
+  there counts `g5Anomaly` too.
+- Helpers are plain `CreateThread` threads from the asi: `DllMain` calls `DisableThreadLibraryCalls`, ts3native has no
+  `DLL_THREAD_ATTACH` path, and `[MonoThread]` registers only its worker (`g_mtTable`), so helpers are never registered
+  with Boehm or Mono [verified in our source; that Boehm in the exe sees no thread attach for them inferred: it is linked
+  into the exe, not a DLL].
+
+P2 defects fixed: `G5Init` keeps `fn` set even with 0 helpers and `G5Shutdown` keeps it (a retargeted site never calls
+NULL; the install retargets only after `G5Init` started helpers); a `G5Init` after one with 0 helpers tries again; the
+pool / event failure path frees what it made. API changes: `G5Init(n, fn, state, tooSmall, privCap, poolCap, minSplit)`
+(the game's mark state and too_small instead of the overflow flag), `G5TakeAv` removed (`G5ApplyLk` applies faults),
+`G5HelperOverflow()`, `G5Drop()`.
+
+Counters (v214 spares, no layout change): `g5StateApply` (0x68F0), `g5GrowDrop` (0x68F4), `g5Anomaly` (0x68F8),
+`g5Spare[3]` (0x68FC). Also used: `g5Ready` (1 = all written), `g5Threads`, `g5Windows`, `g5WindowUs`, `g5HelperUs`,
+`g5Donated`, `g5Taken`, `g5HandBack`, `g5SimWaits`, `g5SimWaitUs`, `g5PrivOverflow`, `g5HelperAv`, `g5Fallback`,
+`g5Resets`, `g5PoolHigh`.
+
+Selftest `TestGcMarkHelpers` (~2 s): (1) emulated sites: each of the 8 sites' original and patched 14 bytes in an
+executable buffer behind the game's pre-code (ecx, eax, edx from the bit index), on a fake header for every bit index
+0..1023 with a random header, the bit already set and the bit clear: same header bytes and the same branch (taken =
+already marked) for both; the patched site from 4 threads on 64 shared headers loses no bit and takes no skip; the
+`0xE4CE3D` pair (header, eax and CF / PF / ZF / SF / OF equal) and the `0xE4C17E` pair (word, popped esi) the same way.
+(2) the naked stubs with fake targets: the growth stubs keep `edi` / `esi` and drop (counted, anomaly only at the done
+site); the overflow stub returns EA's value with `GC_print_stats` 0 and 1 on the coordinator and `arg - 0x1000` plus
+the flag on a helper. (3) the P2 toy heaps for N = 1..4 now run through `G5Little` (fake `GC_collect_a_little_inner`
+driving `G5ParMarkFrom`), `G5Clear` (fake `GC_clear_marks`) and the overflow rule of the detour (helpers flag, the
+coordinator writes state 5): exact closure, I1, reset, mode flips, a helper fault repaired by the coordinator's state 5,
+the 3-fault latch, tiny private stacks, and `g5Anomaly` 0 throughout.
+
+Queues (written, dry-run, NOT launched): `gc-markhelpers-correct-1118` (BP smoke 5 min, BP / SV / IP 10 min,
+`MarkHelpers=2 IdleGate=1 SubTimers=1`) and `gc-markhelpers-time-1118` (needs quiet machine, smoke first; in-load ABBA
+`--ab gcmarkhelpers` plus a `MarkHelpers=0` vanilla-marker load). Run P4 (`MarkHelpersVerify`) on the correctness worlds
+before any timing: the S1 writer scan is heuristic.
+
+Not verified: that the GC lock is held for the whole of `0xE4A050` (S1); the helper-fault path against a real fault in
+game; that nothing outside the S1 scan writes mark words (P4).
