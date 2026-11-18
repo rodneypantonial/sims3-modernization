@@ -10,7 +10,7 @@ Tags: [verified] = read in the bytes or disassembly of `game-copy/Bin/TS3W.exe` 
 
 | Question | Answer |
 |---|---|
-| What is built | §2: `[GC] SubTimers` (default 0), counters v211 `gct*`, build `ts3native.asi.gcsub-1118` (0.36.278-gcsub1). Splits the GC step into incremental mark, stop-the-world finish mark, finalization marking, sweep, mark clear and finalizer notify. |
+| What is built | §2: `[GC] SubTimers` (default 0), counters v211 `gct*`, build `ts3native.asi.gcsub-1118` (0.36.279-gcsub1). Splits the GC step into incremental mark, stop-the-world finish mark, finalization marking, sweep, mark clear and finalizer notify. |
 | What it costs | Two clock reads per timed call. The hot one is `GC_mark_some` (25 per `GC_collect_a_little_inner`), each call far longer than a clock read [inferred, I-516-1]. Off by default anyway: it retargets ten Boehm call sites. |
 | Gate for the helpers | Mark (incremental + stop-the-world) >= 60% of the per-tick GC time `gcgMs` on BP and SV. Not measured yet: queue `gc-subtimers-measure-1118` is RUN FIRST. Rodney 2026-11-18: build the helpers anyway, default off, time later. |
 | Household rule | Not applicable. The GC decides nothing about a Sim; marking the same objects on more threads changes no script-visible result. Timers change nothing at all. |

@@ -3,9 +3,9 @@
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
-    "^ts3native 0.36.278-gcsub1 ": {
+    "^ts3native 0.36.279-gcsub1 ": {
       "match": [
-        "ts3native 0.36.278-gcsub1 2026-11-18 17:30:00"
+        "ts3native 0.36.279-gcsub1 2026-11-18 17:30:00"
       ],
       "noMatch": [
         "ts3native 0.36.277-unseenmeas1 2026-11-18 08:30:00"
@@ -48,7 +48,7 @@
       "asi": "game-copy/ts3native.asi.gcsub-1118",
       "iniBase": "game-copy/ts3native.ini.gcsub-1118",
       "fixesPackage": "game-copy/ts3fixes.package.master-1117c",
-      "pinReason": "ts3native.asi.gcsub-1118 (0.36.278-gcsub1: master 10f33f91c + [GC] SubTimers, counters v211, docs/287 §2) with its own ini and ts3fixes.package.master-1117c",
+      "pinReason": "ts3native.asi.gcsub-1118 (0.36.279-gcsub1: master 59b1cabe6 (0.36.278-offloada1) + [GC] SubTimers, counters v211, docs/287 §2) with its own ini and ts3fixes.package.master-1117c",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -71,7 +71,7 @@
       },
       "nativeRequire": "@gctReady>=1,gcgReady>=3,gctMarkN>=1,gctStopN>=1,gctFinN>=1,gctSweepN>=1,gcgSkipped<=0",
       "logRequire": {
-        "^ts3native 0.36.278-gcsub1 ": 1,
+        "^ts3native 0.36.279-gcsub1 ": 1,
         "^GC idle gate: IdleGate=2 (gcgMode 0) IdleGateMB=64 IdleGateHeapPct=15 ready=0x3$": 1,
         "^OK   GC sub-timers: 10 call sites$": 1
       },
@@ -109,7 +109,7 @@
       "asi": "game-copy/ts3native.asi.gcsub-1118",
       "iniBase": "game-copy/ts3native.ini.gcsub-1118",
       "fixesPackage": "game-copy/ts3fixes.package.master-1117c",
-      "pinReason": "ts3native.asi.gcsub-1118 (0.36.278-gcsub1: master 10f33f91c + [GC] SubTimers, counters v211, docs/287 §2) with its own ini and ts3fixes.package.master-1117c",
+      "pinReason": "ts3native.asi.gcsub-1118 (0.36.279-gcsub1: master 10f33f91c + [GC] SubTimers, counters v211, docs/287 §2) with its own ini and ts3fixes.package.master-1117c",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -132,7 +132,7 @@
       },
       "nativeRequire": "@gctReady>=1,gcgReady>=3,gctMarkN>=1,gctStopN>=1,gctFinN>=1,gctSweepN>=1,gcgSkipped<=0",
       "logRequire": {
-        "^ts3native 0.36.278-gcsub1 ": 1,
+        "^ts3native 0.36.279-gcsub1 ": 1,
         "^GC idle gate: IdleGate=2 (gcgMode 0) IdleGateMB=64 IdleGateHeapPct=15 ready=0x3$": 1,
         "^OK   GC sub-timers: 10 call sites$": 1
       },
@@ -169,7 +169,7 @@
       "asi": "game-copy/ts3native.asi.gcsub-1118",
       "iniBase": "game-copy/ts3native.ini.gcsub-1118",
       "fixesPackage": "game-copy/ts3fixes.package.master-1117c",
-      "pinReason": "ts3native.asi.gcsub-1118 (0.36.278-gcsub1: master 10f33f91c + [GC] SubTimers, counters v211, docs/287 §2) with its own ini and ts3fixes.package.master-1117c",
+      "pinReason": "ts3native.asi.gcsub-1118 (0.36.279-gcsub1: master 10f33f91c + [GC] SubTimers, counters v211, docs/287 §2) with its own ini and ts3fixes.package.master-1117c",
       "releaseDefaults": true,
       "save": "Baseline-SV-Spring",
       "gameArgs": [
@@ -192,7 +192,7 @@
       },
       "nativeRequire": "@gctReady>=1,gcgReady>=3,gctMarkN>=1,gctStopN>=1,gctFinN>=1,gctSweepN>=1,gcgSkipped<=0",
       "logRequire": {
-        "^ts3native 0.36.278-gcsub1 ": 1,
+        "^ts3native 0.36.279-gcsub1 ": 1,
         "^GC idle gate: IdleGate=2 (gcgMode 0) IdleGateMB=64 IdleGateHeapPct=15 ready=0x3$": 1,
         "^OK   GC sub-timers: 10 call sites$": 1
       },
@@ -229,7 +229,7 @@
       "asi": "game-copy/ts3native.asi.gcsub-1118",
       "iniBase": "game-copy/ts3native.ini.gcsub-1118",
       "fixesPackage": "game-copy/ts3fixes.package.master-1117c",
-      "pinReason": "ts3native.asi.gcsub-1118 (0.36.278-gcsub1: master 10f33f91c + [GC] SubTimers, counters v211, docs/287 §2) with its own ini and ts3fixes.package.master-1117c",
+      "pinReason": "ts3native.asi.gcsub-1118 (0.36.279-gcsub1: master 10f33f91c + [GC] SubTimers, counters v211, docs/287 §2) with its own ini and ts3fixes.package.master-1117c",
       "releaseDefaults": true,
       "save": "Baseline-IP-Spring",
       "gameArgs": [
@@ -252,7 +252,7 @@
       },
       "nativeRequire": "@gctReady>=1,gcgReady>=3,gctMarkN>=1,gctStopN>=1,gctFinN>=1,gctSweepN>=1,gcgSkipped<=0",
       "logRequire": {
-        "^ts3native 0.36.278-gcsub1 ": 1,
+        "^ts3native 0.36.279-gcsub1 ": 1,
         "^GC idle gate: IdleGate=2 (gcgMode 0) IdleGateMB=64 IdleGateHeapPct=15 ready=0x3$": 1,
         "^OK   GC sub-timers: 10 call sites$": 1
       },
