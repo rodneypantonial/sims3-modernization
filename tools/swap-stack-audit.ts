@@ -238,7 +238,8 @@ export function reapplyUnguarded(files: Record<string, string>): string[] {
 
 // Delegate.CreateDelegate(type, target, method) binds the exact method: on an abstract/interface method the game dies at
 // 0x00E6463F (docs/51 §531). ts3fixes uses Fixes.Bind (DelegateBind.cs); ts3agent lines need `bind-ok` (method reviewed concrete).
-// shortcut: two-argument open-instance delegates are not checked (none in the tree on 2026-11-18); check them if one appears.
+// shortcut: line-based (a call split over lines, e.g. Wishes86.cs W86 wrapper, is not seen) and two-argument open-instance
+// delegates are not checked (none in the tree on 2026-11-18); parse whole files if either appears.
 export function rawDelegates(text: string, file: string, marker: boolean): string[] {
   const out: string[] = [], K = 'Delegate.CreateDelegate(';
   text.split(/\r?\n/).forEach((l, i) => {

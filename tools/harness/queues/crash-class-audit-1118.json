@@ -1,5 +1,5 @@
 {
-  "note": "crash-class-audit-1118 (2026-11-18, BP, correctness): 2x bp-hh-exempt-audit of hh-exempt-audit-correct-1118-rc-1118n on the crash-class audit builds (docs/51 §535-537). Pass = world loads, both 10-min windows alive, scriptErrorsMax 0, no il transform no-header line, version read back. Needs master merge of bugfix/crash-class-audit-1118 or a run from its worktree. Not launched.",
+  "note": "crash-class-audit-1118 (2026-11-18, BP, correctness): 2x bp-hh-exempt-audit of hh-exempt-audit-correct-1118-rc-1118n on the crash-class audit builds (docs/51 §535-537). Pass = world loads, both 10-min windows alive, scriptErrorsMax 0, no il transform no-header line, version read back. Needs master merge of bugfix/crash-class-audit-1118 or a run from its worktree. Not launched. logForbid on purpose: with hdrguard1 a no-header transform no longer crashes, so the line is the only sign a site still binds a body-less method; any hit = FAIL + triage the named method. Version match line uses the real line format (0.36.288 not run yet).",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "jobs": [
@@ -38,16 +38,17 @@
             "ts3native 0.36.288-hdrguard1 2026-11-19 01:00:00"
           ],
           "noMatch": [
+            "ts3native 0.36.285-g5p4 2026-11-18 22:13:18",
             "ts3native 0.36.287-rc1118n 2026-11-18 23:50:00",
             "ts3native 0.36.286-nohdr1 2026-11-18 22:37:00"
           ]
         },
         "il transform: no IL header": {
           "match": [
-            "il transform: no IL header: X:Y () (MonoMethod 4E6AF6A0 flags 0x05C4 iflags 0x0000 ...)"
+            "il transform: no IL header: Sims3.Gameplay.Objects.Counters.BarAdvanced+BarInteraction:RunOrderBehavior () (MonoMethod 4E6AF6A0 flags 0x05C4 iflags 0x0000 token 06005014, runtime method EF32EE78"
           ],
           "noMatch": [
-            "il patch: 3 sites patched"
+            "ts3native 0.36.285-g5p4 2026-11-18 22:13:18"
           ]
         }
       },
@@ -90,16 +91,17 @@
             "ts3native 0.36.288-hdrguard1 2026-11-19 01:00:00"
           ],
           "noMatch": [
+            "ts3native 0.36.285-g5p4 2026-11-18 22:13:18",
             "ts3native 0.36.287-rc1118n 2026-11-18 23:50:00",
             "ts3native 0.36.286-nohdr1 2026-11-18 22:37:00"
           ]
         },
         "il transform: no IL header": {
           "match": [
-            "il transform: no IL header: X:Y () (MonoMethod 4E6AF6A0 flags 0x05C4 iflags 0x0000 ...)"
+            "il transform: no IL header: Sims3.Gameplay.Objects.Counters.BarAdvanced+BarInteraction:RunOrderBehavior () (MonoMethod 4E6AF6A0 flags 0x05C4 iflags 0x0000 token 06005014, runtime method EF32EE78"
           ],
           "noMatch": [
-            "il patch: 3 sites patched"
+            "ts3native 0.36.285-g5p4 2026-11-18 22:13:18"
           ]
         }
       },
