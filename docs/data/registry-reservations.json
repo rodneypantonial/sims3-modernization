@@ -8662,6 +8662,66 @@
       "what": "J9 YieldBodiesClauses: EA clause search / leave / endfinally read inv+0x1C, yield in try",
       "at": "2026-11-18T15:00:28.096Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\jit-ybclauses-1118"
+    },
+    {
+      "id": "ledger-535",
+      "kind": "ledger",
+      "from": 535,
+      "to": 535,
+      "by": "crash-class-audit-1118",
+      "what": "crash-class audit: delegate binding to abstract methods (Fixes.Bind)",
+      "at": "2026-11-18T15:40:09.549Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\crash-class-audit-1118"
+    },
+    {
+      "id": "ledger-536",
+      "kind": "ledger",
+      "from": 536,
+      "to": 536,
+      "by": "crash-class-audit-1118",
+      "what": "crash-class audit: A,B,A double swap guard + static gates",
+      "at": "2026-11-18T15:40:10.043Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\crash-class-audit-1118"
+    },
+    {
+      "id": "ledger-537",
+      "kind": "ledger",
+      "from": 537,
+      "to": 537,
+      "by": "crash-class-audit-1118",
+      "what": "crash-class audit: native no-IL-header guards",
+      "at": "2026-11-18T15:40:10.466Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\crash-class-audit-1118"
+    },
+    {
+      "id": "doc-293",
+      "kind": "doc",
+      "from": 293,
+      "to": 293,
+      "by": "save-ip-portable-1119",
+      "what": "save frame layout portability (inlined swap targets, saved-frame guard)",
+      "at": "2026-11-18T17:50:59.874Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\save-ip-portable-1119"
+    },
+    {
+      "id": "ledger-538",
+      "kind": "ledger",
+      "from": 538,
+      "to": 538,
+      "by": "save-ip-portable-1119",
+      "what": "save frame layout: EA inliner, TaskFrame ip, SetTaskContext",
+      "at": "2026-11-18T17:51:00.114Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\save-ip-portable-1119"
+    },
+    {
+      "id": "fixes-1263",
+      "kind": "fixes",
+      "from": 1263,
+      "to": 1263,
+      "by": "save-ip-portable-1119",
+      "what": "swaps refused: would move saved task frames (docs/293)",
+      "at": "2026-11-18T17:53:39.212Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\save-ip-portable-1119"
     }
   ]
 }
