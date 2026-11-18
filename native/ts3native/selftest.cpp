@@ -13219,6 +13219,7 @@ static void TestP5() {
 #include "watchpt-test.h"  // TestWatchpoint ([Watchpoint], docs/157 §8)
 #include "crashfx-test.h"  // TestCrashForensics ([CrashForensics], docs/157 §11.7)
 #include "apex-test.h"  // TestApex ([Compat] ApexStandDown, docs/148 §7)
+#include "saveframes-test.h"  // TestSavedFrames ([EaCrashFixes] SavedFrameGuard, docs/293)
 #include "s3mm-test.h"  // TestS3mm ([Compat] S3mmStandDown, Satb act refusal, docs/291 §6)
 #include "compaction-test.h"  // TestCompaction ([Compaction], docs/204)
 #include "saveslim-test.h"  // TestSaveSlim ([SaveSlim], docs/15 phase 11)
@@ -14778,6 +14779,7 @@ int main() {
     TestCrashForensicsObjRes();  // docs/186 §10
     TestApex();
     TestS3mm();
+    TestSavedFrames();
     TestCompaction();
     TestRcTrim();
     TestLotPoolTrim();
