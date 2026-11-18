@@ -1419,9 +1419,9 @@ if (values['self-check']) {
   if (pinConfig(undefined)) { // machines with rest CPUs only (CI runners have <= 8)
     assert.equal(pinConfig(sw(undefined).pin, process.env, undefined, isTimingJob(sw(undefined)))!.sweep, true);
     const nc = sw(undefined, { noiseCheck: false }); assert.equal(pinConfig(nc.pin, process.env, undefined, isTimingJob(nc))!.sweep, false);
+    assert.throws(() => sw({ sweep: 'yes' }), /pin: sweep must be true or false/); // validated after the small-machine exit
     const ns = sw({ sweep: true }, { noiseCheck: false }); assert.equal(pinConfig(ns.pin, process.env, undefined, isTimingJob(ns))!.sweep, true);
   }
-  assert.throws(() => sw({ sweep: 'yes' }), /pin: sweep must be true or false/);
   // docs/170: reuseSession (queue-level default, job wins) and profile.repros
   const rq = parseQueue({ reuseSession: { maxJobs: 3 }, jobs: [{ id: 'r1', asi: 'tested', save: 'S', run: { profile: { minutes: 5, repros: ['a', { id: 'b', minutes: 3, nativeRequire: 'x>=1' }] } } },
     { id: 'r2', asi: 'tested', save: 'S', reuseSession: false, run: { profile: { minutes: 5 } } }] });
