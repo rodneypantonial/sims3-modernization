@@ -21,7 +21,7 @@
     ] },
     { "file": "tools/harness/realism.ts", "replace": [[", 'gif_begin', 'gif_label', 'gif_end'", ""]] },
     { "file": "tools/harness/repros.json", "replace": [
-      ["\\{\"cmd\":\"gif_\\w+\"(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\")*\\})*\\},", ""]
+      ["^[ \\t]*\\{\\s*\"cmd\":\\s*\"gif_\\w+\"(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\"|\\{(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\.)*\")*\\})*\\},?[ \\t]*\\r?\\n", ""]
     ] },
     { "file": "tools/harness/queues/stove-wall.json", "replace": [["^ *\"recordGif\": .*\\r?\\n", ""]] },
     { "file": "tools/harness/queues/layout-repro-smoke.json", "replace": [["^ *\"recordGif\": .*\\r?\\n", ""]] },
