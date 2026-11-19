@@ -1125,6 +1125,7 @@ ts3fixes `DiagSend(op, lo)` (`UserDiag.cs`): `Route.GetOption2` with optHi = `0x
 | 35 | `gvro.cpp` | gvattr: the next plan's source class and scope (docs/250 §7.0) |
 | 36 | `DoorGen.cs` / `hostcalls.cpp` | doorgen: lo 1 arms DoorMemoX=3, lo 0 bumps the managed door-input generation |
 | 37 | `Responsive631.cs` | playerfirst: route lo is player-ordered, for its next START; answers 1 when `[RouteAsync] PlayerFirst=1` (docs/631) |
+| 62 | `PcCheck.cs` / `pccheck.cpp` | [PcCheck] (docs/299): hi 0 with lo 0 on?, with lo = one PC_* bit: problem set and Notify=1?; hi 1 sim hour `lo` ended; hi 2 world quit. 62 = the same op as on the docs/298 diag branch (61 = its [Diag] ModTime) |
 | **38+** | next free | add a row with the `case` |
 
 ## ts3native `ts3native_readydrain` export (`ReadyDrainCounters` in `native/ts3native/ts3native.cpp`)
