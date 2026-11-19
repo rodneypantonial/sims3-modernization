@@ -110794,40 +110794,11 @@
         "cmd": "tomb_mummy",
         "args": {
           "action": "spawn",
-          "tag": "on"
+          "tag": "on",
+          "reset": true
         },
         "waitS": 3,
-        "note": "ON arm: EA's TombMummyCreate (NpcHousehold.Add + Instantiate + MummyExitSarcophagus)",
-        "until": {
-          "cmd": "tomb_mummy",
-          "args": {
-            "action": "state"
-          },
-          "all": [
-            {
-              "path": "mummy_out",
-              "equals": true
-            },
-            {
-              "path": "mummy_in_npc",
-              "equals": true
-            },
-            {
-              "path": "on_in_npc",
-              "equals": 1
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        }
-      },
-      {
-        "cmd": "tomb_mummy",
-        "args": {
-          "action": "reset"
-        },
-        "waitS": 3,
-        "note": "ON arm: Reset Object on the sarcophagus while its mummy is out",
+        "note": "ON arm: EA's TombMummyCreate (NpcHousehold.Add + Instantiate + MummyExitSarcophagus); spawn + Reset Object in one call while the mummy is out (EA wander/return otherwise removes it cleanly within seconds, rerun1 1119)",
         "until": {
           "cmd": "tomb_mummy",
           "args": {
@@ -110991,35 +110962,11 @@
         "cmd": "tomb_mummy",
         "args": {
           "action": "spawn",
-          "tag": "reload"
+          "tag": "reload",
+          "reset": true
         },
         "waitS": 3,
-        "note": "the sarcophagus still spawns its mummy after the reload",
-        "until": {
-          "cmd": "tomb_mummy",
-          "args": {
-            "action": "state"
-          },
-          "all": [
-            {
-              "path": "mummy_out",
-              "equals": true
-            },
-            {
-              "path": "reload_in_npc",
-              "equals": 1
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        }
-      },
-      {
-        "cmd": "tomb_mummy",
-        "args": {
-          "action": "reset"
-        },
-        "waitS": 3,
+        "note": "the sarcophagus still spawns its mummy after the reload; spawn + Reset Object in one call while the mummy is out (EA wander/return otherwise removes it cleanly within seconds, rerun1 1119)",
         "until": {
           "cmd": "tomb_mummy",
           "args": {
@@ -111070,35 +111017,10 @@
         "cmd": "tomb_mummy",
         "args": {
           "action": "spawn",
-          "tag": "off"
+          "tag": "off",
+          "reset": true
         },
         "waitS": 3,
-        "until": {
-          "cmd": "tomb_mummy",
-          "args": {
-            "action": "state"
-          },
-          "all": [
-            {
-              "path": "mummy_out",
-              "equals": true
-            },
-            {
-              "path": "off_in_npc",
-              "equals": 1
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        }
-      },
-      {
-        "cmd": "tomb_mummy",
-        "args": {
-          "action": "reset"
-        },
-        "waitS": 3,
-        "note": "OFF arm: EA bug reproduced = the mummy's description stays in NpcHousehold without a Sim, c3392 grows",
         "until": {
           "cmd": "tomb_mummy",
           "args": {
@@ -111124,7 +111046,8 @@
           ],
           "everyS": 3,
           "maxS": 30
-        }
+        },
+        "note": "spawn + Reset Object in one call while the mummy is out (EA wander/return otherwise removes it cleanly within seconds, rerun1 1119)"
       },
       {
         "cmd": "set_speed",
@@ -111266,35 +111189,11 @@
         "cmd": "tomb_mummy",
         "args": {
           "action": "spawn",
-          "tag": "old"
+          "tag": "old",
+          "reset": true
         },
         "waitS": 3,
-        "note": "the sarcophagus works in the old save with ON",
-        "until": {
-          "cmd": "tomb_mummy",
-          "args": {
-            "action": "state"
-          },
-          "all": [
-            {
-              "path": "mummy_out",
-              "equals": true
-            },
-            {
-              "path": "old_in_npc",
-              "equals": 1
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        }
-      },
-      {
-        "cmd": "tomb_mummy",
-        "args": {
-          "action": "reset"
-        },
-        "waitS": 3,
+        "note": "the sarcophagus works in the old save with ON; spawn + Reset Object in one call while the mummy is out (EA wander/return otherwise removes it cleanly within seconds, rerun1 1119)",
         "until": {
           "cmd": "tomb_mummy",
           "args": {

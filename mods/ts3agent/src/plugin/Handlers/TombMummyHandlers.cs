@@ -16,6 +16,7 @@ namespace Ts3Agent
     // EA's own paths and reports where the tomb mummy's SimDescription ends up. Reflection only (no WA type reference):
     //   {action: "spawn", tag}  Sarcophagus.TombMummyCreate (the LookInside / ActivatedBehavior path: NpcHousehold.Add, Instantiate,
     //                           MummyExitSarcophagus push); the new mummy's SimDescriptionId is remembered under tag
+    //   {action: "spawn", tag, reset: true}  spawn, then Reset Object at once (the mummy is still out: CommonCleanup runs)
     //   {action: "reset"}       GameObject.SetObjectToReset() on that sarcophagus (the player's Reset Object; EA's DoReset ->
     //                           CommonCleanup runs on the reset pass)
     //   {action: "state"}       (default) read only
@@ -83,6 +84,14 @@ namespace Ts3Agent
                     List<ulong> ids;
                     if (!sTombMummyIds.TryGetValue(tag, out ids)) sTombMummyIds[tag] = ids = new List<ulong>();
                     ids.Add(m.SimDescription.SimDescriptionId);
+                }
+                // reset: true = the player's Reset Object in the same call, while the mummy is still out. Needed: EA's own
+                // flow (MummyWander route fail -> MummyReturnToSarcophagus -> TombMummyDestroy, the clean path) removed the
+                // mummy within 3 s in the rerun1 run (on_tracked 1, on_in_npc 0, 3391-3393 0), before a separate reset step
+                if (a.Bool("reset", false))
+                {
+                    if (m.HasBeenDestroyed || fMummy.GetValue(sarc) != m) throw new McpException("mummy gone before the reset");
+                    sarc.SetObjectToReset();
                 }
             }
             else if (action == "reset") sarc.SetObjectToReset();
