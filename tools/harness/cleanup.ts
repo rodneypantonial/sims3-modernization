@@ -18,7 +18,7 @@
 //   files .obj .o .iobj .ipdb .pch .ilk .idb. Outputs (.asi .dll .exe .pdb .package) stay. Never follows links, never enters
 //   a nested repo, game-copy or probe-out.
 // saves: Saves/ harness temp saves (ApexRunner-*, Matrix-*, QuitCrash-*, QuitStop-*, Repro-<tag>-HHMM*; .sims3 + .backup),
-//   probe-out dumps (*.dmp), *-frames dirs, probe-out/rewind-* dirs: older than --days, not referenced (as above); the newest
+//   probe-out dumps (*.dmp, dumps/<subdirs>), *-frames dirs, probe-out/rewind-* dirs: older than --days, not referenced (as above); the newest
 //   save per family (name without its trailing -N) always stays. Baseline/story saves never match.
 // --min-free-gb N (not gate): do nothing while free >= N GB. Env: TS3_CLEANUP_AUTO_GB, TS3_CLEANUP_MIN_GB, TS3_USER.
 import assert from 'node:assert/strict';
@@ -202,6 +202,7 @@ function doBuilds(x: Ctx): number {
   return 0;
 }
 
+const isDir = (p: string) => { try { return lstatSync(p).isDirectory(); } catch { return false; } };
 function doSaves(x: Ctx): number {
   const refs = references(x.main, x.procs), old = (p: string) => x.now - mtime(p) > x.days * 24 * H; let freed = 0;
   const drop = (p: string, why: string) => { const s = size(p); freed += s; x.log(`${x.apply ? 'deleted' : 'would delete'} ${p} ${gb(s)} (${why})`); if (x.apply) rmSync(p, { recursive: true, force: true }); };
@@ -216,7 +217,8 @@ function doSaves(x: Ctx): number {
   }
   // probe-out artifacts
   const po = join(x.main, 'probe-out');
-  const cand = [...ls(join(po, 'dumps')).filter(f => /\.dmp$/i.test(f)).map(f => join(po, 'dumps', f)),
+  // dumps/: top-level *.dmp and every subdir (gi-pixel-* job dumps hold 5 GB each; 31 GB sat unpruned on 11-19)
+  const cand = [...ls(join(po, 'dumps')).filter(f => /\.dmp$/i.test(f) || isDir(join(po, 'dumps', f))).map(f => join(po, 'dumps', f)),
     ...ls(po).filter(f => /^rewind-/.test(f) || /\.dmp$/i.test(f)).map(f => join(po, f)),
     ...['queue', 'profile'].flatMap(d => ls(join(po, d)).filter(f => /-frames$/.test(f)).map(f => join(po, d, f)))];
   for (const p of cand) if (old(p) && !referenced(refs, p)) drop(p, `artifact > ${x.days} d`);
@@ -341,12 +343,15 @@ function selfCheck(): number {
     const t2 = new Date(Date.now() - 5 * 24 * H); utimesSync(join(S, 'Repro-x-1200-2.sims3'), t2, t2);
     mkdirSync(join(main, 'probe-out', 'dumps')); writeFileSync(join(main, 'probe-out', 'dumps', 'old.dmp'), 'd'); old(join(main, 'probe-out', 'dumps', 'old.dmp'));
     writeFileSync(join(main, 'probe-out', 'dumps', 'new.dmp'), 'd');
+    mkdirSync(join(main, 'probe-out', 'dumps', 'pix-old')); writeFileSync(join(main, 'probe-out', 'dumps', 'pix-old', 'a.dmp'), 'd'); old(join(main, 'probe-out', 'dumps', 'pix-old'));
+    mkdirSync(join(main, 'probe-out', 'dumps', 'pix-new'));
     lines.length = 0; doSaves(ctx({ procs: chainProc }));
     assert.ok(!existsSync(join(S, 'Repro-x-1200-1.sims3')) && existsSync(join(S, 'Repro-x-1200-2.sims3')), 'older family member deleted, newest kept');
     assert.ok(existsSync(join(S, 'Baseline-BP.sims3')), 'baseline never touched');
     assert.ok(existsSync(join(S, 'Matrix-BP-off-1.sims3')), 'save named by a running queue kept');
     assert.ok(existsSync(join(S, 'QuitCrash-0412.sims3')), 'sole family member kept');
     assert.ok(!existsSync(join(main, 'probe-out', 'dumps', 'old.dmp')) && existsSync(join(main, 'probe-out', 'dumps', 'new.dmp')), 'old dump deleted, new kept');
+    assert.ok(!existsSync(join(main, 'probe-out', 'dumps', 'pix-old')) && existsSync(join(main, 'probe-out', 'dumps', 'pix-new')), 'old dump subdir deleted, new kept');
     console.log('ok   cleanup self-check');
     return 0;
   } catch (e) { console.log('FAIL', (e as Error).message); console.log(lines.join('\n')); return 1; }
