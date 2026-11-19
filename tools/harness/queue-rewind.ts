@@ -30,7 +30,12 @@ export const parseRewindMode = (v: unknown, at = 'rewind'): RewindMode => {
 // queue-level "rewind" (TS3_REWIND=auto|off overrides it: dry-run census of old queues, a chain forcing it off)
 export const queueRewind = (queueJson: any, env: Record<string, string | undefined> = process.env): RewindMode =>
   parseRewindMode(env.TS3_REWIND || (Array.isArray(queueJson) ? undefined : queueJson?.rewind), env.TS3_REWIND ? 'TS3_REWIND' : 'queue rewind');
-export const REWIND_INI = { 'Rewind.Park': 1, 'Rewind.Offline': 1 } as const;
+// PoolPark (docs/270 §40, ts3native with RewindPoolParkInit; older asis ignore the key): EA pool workers stop ending after 500 ms idle
+export const REWIND_INI = { 'Rewind.Park': 1, 'Rewind.Offline': 1, 'Rewind.PoolPark': 1 } as const;
+// job key rewindRequire: '' or why the job fails it (snapshot: one was taken after this job's load; rewind: it started from one)
+export const rewindRequireFail = (kind: 'snapshot' | 'rewind', row: { snapshot?: string; start?: string }): string =>
+  kind === 'snapshot' ? (/^taken \(\d+ ms\)/.test(row.snapshot ?? '') ? '' : `rewindRequire snapshot: ${row.snapshot ?? 'no snapshot after this job'}`)
+    : /^rewind \(\d+ ms\)$/.test(row.start ?? '') ? '' : `rewindRequire rewind: start ${row.start ?? '?'}`;
 
 // '' when a job may start from a rewind (its run plays from the loaded world and ends in it), else why not
 export function rewindBlock(j: any, vanilla = false): string {
@@ -225,6 +230,13 @@ async function selfCheck() {
     assert.match(rewindBlock(J('x', 'A', x)), re, JSON.stringify(x));
   assert.match(rewindBlock(J('x', 'A'), true), /ts3native/, 'vanilla');
   assert.equal(rewindBlock(J('x', 'A', { run: { repro: 'r' } })), '');
+  // rewindRequire on the row strings queue.ts writes (real lines: chain-1117h park pair, chain-night-1118 step 4)
+  assert.equal(rewindRequireFail('snapshot', { snapshot: 'taken (6461 ms)' }), '');
+  assert.match(rewindRequireFail('snapshot', { snapshot: 'refused: thread set not steady for 10 s within 60 s; last change: 59696 (start msvcr80.dll+29e1) ended;' }), /not steady/);
+  assert.match(rewindRequireFail('snapshot', {}), /no snapshot/);
+  assert.equal(rewindRequireFail('rewind', { start: 'rewind (9247 ms)' }), '');
+  assert.match(rewindRequireFail('rewind', { start: 'rewind refused -> fresh (thread 59696 (start msvcr80.dll+29e1) exited after the snapshot)' }), /exited after the snapshot/);
+  assert.match(rewindRequireFail('rewind', { start: 'fresh' }), /start fresh/);
   // modes
   assert.equal(parseRewindMode(undefined), REWIND_DEFAULT);
   assert.throws(() => parseRewindMode('on'), /auto/);

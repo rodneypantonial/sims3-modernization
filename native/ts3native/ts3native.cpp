@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.295-rc1119b"  // RC set rc-1119b (v0.3.0 final candidate): master 0.36.293-m1119s + bugfix/gohere-gotopoint-boatlist-1119 (ts3fixes) + bugfix/verify-s3mm-standdown-1119 ([Verify] S3MM stand-down at 0xE59FD0) + docs/s3mm-profiler-incompatible-1119 (harness); 0.36.294 is taken by feature/keep-options-gpu-1119
+#define TS3NATIVE_VERSION "0.36.296-rwab1119"  // bugfix/rewind-ab-1119: [Rewind] PoolPark (docs/270 §40), test-only. Was: RC set rc-1119b (v0.3.0 final candidate): master 0.36.293-m1119s + bugfix/gohere-gotopoint-boatlist-1119 (ts3fixes) + bugfix/verify-s3mm-standdown-1119 ([Verify] S3MM stand-down at 0xE59FD0) + docs/s3mm-profiler-incompatible-1119 (harness); 0.36.294 is taken by feature/keep-options-gpu-1119
 #endif
 
 typedef unsigned char u8;
@@ -6453,6 +6453,34 @@ static void RewindOfflineInit(const wchar_t* ini) {
     Log("[Rewind] Offline on: %d wininet imports of TS3W.exe turned away, %d left (InternetCrackUrlA only expected)%s "
         "(no internet session, no wininet pool work for EA online code)", n, left, tsl ? tb : "; TSLHost.dll not loaded");
 }
+// [Rewind] PoolPark (docs/270 §40; default 0, test-only: only harness rewind queues set it, tools/release-ini-guard refuses it
+// in a shipped ini). EA's SIGS thread-pool worker EAThreadPool_WorkerProc 0x4E1DF0 waits for a job until now + 500 ms
+// (deadline DWORD at [esp+14], `lea eax,[esp+14]; push eax` at +0xFE) and ends on the timeout, so a worker alive at a
+// rewind snapshot can end during the job and the rewind must refuse it. The patch pushes the address of a -1 deadline
+// instead (EA's own "no timeout" constant is -1 too, 0xFB8960): idle workers wait until a job comes. Their handles are only
+// polled (GetExitCodeThread 0x4E2A87) and closed, never waited on [verified, static]. The pool runs store/online jobs only
+// ([Rewind] Offline turns their wininet calls away): no sim-thread work changes. Exported (own block, counters layout
+// unchanged): 0 off, 1 patched, 2 skipped (bytes differ or edition not verified).
+extern "C" __declspec(dllexport) volatile LONG ts3native_poolpark = 0;
+static const DWORD kPoolParkNoDeadline[2] = {0xFFFFFFFF, 0xFFFFFFFF};
+static const u8 kPoolParkWas[] = {0x8D, 0x44, 0x24, 0x14, 0x50};  // lea eax,[esp+14h]; push eax
+static void RewindPoolParkInit(const wchar_t* ini) {
+    if (!GetPrivateProfileIntW(L"Rewind", L"PoolPark", 0, ini)) return;
+#if defined(TS3A_TABLE) && !defined(TS3A_RETAIL)
+    ts3native_poolpark = 2;
+    Log("SKIP [Rewind] PoolPark: EA 1.69 site not verified (no EA exe checked), pool workers end after 500 ms idle as before");
+    return;
+#else
+    u8* at = (u8*)(uintptr_t)TS3A(0x004E1DF0) + 0xFE;  // same bytes at +0xFE on Steam and retail 1.67 [verified, file bytes]
+    if (!Matches(at, kPoolParkWas, sizeof kPoolParkWas)) { ts3native_poolpark = 2; Log("SKIP [Rewind] PoolPark: EAThreadPool_WorkerProc+0xFE bytes differ, nothing written"); return; }
+    u8 push[5] = {0x68};  // push imm32
+    const DWORD p = (DWORD)(uintptr_t)kPoolParkNoDeadline;
+    memcpy(push + 1, &p, 4);
+    if (!Write5(at, push)) { ts3native_poolpark = 2; Log("FAIL [Rewind] PoolPark: VirtualProtect at %p (err %lu)", at, GetLastError()); return; }
+    ts3native_poolpark = 1;
+    Log("[Rewind] PoolPark on: EA thread-pool workers wait for a job without the 500 ms idle end (%p, test-only)", at);
+#endif
+}
 #include "watchpt.cpp"  // docs/157 §8: [Watchpoint] hardware data watchpoints (default off)
 #include "arenatail.cpp"  // docs/67 §22.7: Crash S fix [ArenaGuard] TailPad + writer watch [GcRootCheck] TailWatch (after crashreport.cpp: CrStack)
 #include "crashfx.cpp"  // docs/157 §11.7: [CrashForensics] guarded sites + crash dump (default off)
@@ -6663,6 +6691,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyGcIdleGate(ini) || keepLog;  // docs/281 §8 (default off): after ApplyMemExp, chains its MxStep call-site retarget
         keepLog = ApplyGcMarkHelpers(ini) || keepLog;  // docs/287 §7 (default off): after ApplyGcIdleGate, chains SubTimers' 0xE49FDF
         ApplyDxDiagCache(ini);  // docs/284 (default off): before DeviceCaps_Probe runs
+        RewindPoolParkInit(ini);  // docs/270 §40 (test-only, default off): before the first pool worker idles
         keepLog = ApplyGcGrowLog(ini) || keepLog;  // docs/232 Run 8l/8n: [GcGrowLog] log + [GC] BlackListCapKB (both off by default)
         keepLog = ApplyGcRootCheck(ini) || keepLog;  // docs/67 §22.4 (off): after ApplyMemExp, chains its GC_notify_event hook
         keepLog = ApplyThreadStack(ini) || keepLog;  // docs/66 §6: exe IAT CreateThread/_beginthreadex (default off)

@@ -1914,6 +1914,14 @@ vs fresh starts (141 s each)" [measured, probe-out/queue/chain-night-1118-4-z1-m
    start after the snapshot (up to 16), which the made-after rule handles. (b) is rejected for watchers and movie
    (their handles are waited on: a deadlock). (a) waiting for no pool worker is racy between job bursts. Not built yet:
    next step after the smoke's refusal names the thread.
+5. **Built: `[Rewind] PoolPark=1`** (ts3native 0.36.296-rwab1119, default 0, test-only). `RewindPoolParkInit` checks
+   `8D 44 24 14 50` at `TS3A(0x4E1DF0)+0xFE` and writes `68 <&kPoolParkNoDeadline>` (push of our own -1 DWORD, so no data
+   address per edition): Steam and retail 1.67 have the same bytes there [verified, file bytes]; the EA 1.69 build logs
+   SKIP (no EA exe checked). Log `[Rewind] PoolPark on: ...`; export `ts3native_poolpark` (0 off, 1 patched, 2 skipped;
+   own block, counters layout unchanged). queue-rewind REWIND_INI adds it to every rewind group (older asis ignore the
+   key); release-defaults-check refuses Rewind.Park/Offline/PoolPark on in a shipped or master ini. The 10 s steady
+   thread set stays the general rule. Job key `rewindRequire: "snapshot" | "rewind"` makes a refused snapshot or a
+   refused rewind start a FAIL; rewind-ab-smoke-1119 uses it on every job.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 
