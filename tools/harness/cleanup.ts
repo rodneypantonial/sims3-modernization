@@ -249,7 +249,10 @@ export function diskGate(): { ok: boolean; line: string } {
 }
 export function sweepSaves(): string {
   const r = spawnSync(process.execPath, [join(import.meta.dirname, 'cleanup.ts'), 'saves', '--apply'], { encoding: 'utf8', timeout: 600e3 });
-  return `${r.stdout ?? ''}`.trim().split(/\r?\n/).pop() ?? `cleanup saves exit ${r.status}`;
+  const last = `${r.stdout ?? ''}`.trim().split(/\r?\n/).pop() ?? `cleanup saves exit ${r.status}`;
+  // merged worktrees whose agent-merge finish was blocked by a running chain never got a retry, and the gate sweep only runs below 30 GB free
+  const w = spawnSync(process.execPath, [join(import.meta.dirname, 'cleanup.ts'), 'worktrees', '--apply'], { encoding: 'utf8', timeout: 1800e3 });
+  return `${last}; ${`${w.stdout ?? ''}`.trim().split(/\r?\n/).filter(l => /worktrees: /.test(l)).pop() ?? `worktrees exit ${w.status}`}`;
 }
 
 function selfCheck(): number {
