@@ -1,4 +1,4 @@
-# 852. `[Discourage] UofDefer`: event 9's footprint insert is queued behind the object's records while a job runs (2026-11-16, contributor, default off, not measured alone)
+# 852. `[Discourage] UofDefer`: event 9's footprint insert is queued behind the object's records while a job runs (2026-11-16, contributor, default ON since 2026-11-19)
 
 Code: `native/ts3native/discourage.cpp` (`UofQueue`, `UofApply`, record kind `fp2 == 3`, one branch in `DiscApplyOne`, `UolFlushFor`), selftest block "UofDefer (docs/852)". Needs `[Discourage] LostRemovalFix=1` (docs/89 §16). Tags: [verified] = log or code; [measured] = run numbers; [inferred] = reasoning.
 
@@ -26,3 +26,7 @@ Deciding test (not run): Bridgeport apartment in-load A/B of `UofDefer` alone, 2
 ## 4. Counters
 
 No counter fields (the `ts3native_counters` layout is unchanged). `DiscRfLog` writes "uof defer: mode N queued N applied N dropped N full N".
+
+## Evidence and default (2026-11-19)
+
+Dalexlol's 17 fresh game loads (Apex + bridge, 493.5 min, all PASS): inserts queued 3,249, applied 3,236, dropped because the object was gone 13 (at most 6 in a job), queue full 0, 0 access violations, 0 crashes. The result of the insert is vanilla's (the same 0x833680 call on the same object, only later, behind the object's own records; a gone or reused object is dropped). It touches no Sim, so household, selected and unknown-scope Sims are unaffected. Default ON (`UofDefer=1`, needs `LostRemovalFix=1`) for the set after rc-1119b. The Bridgeport rtwait gain is still not measured alone.

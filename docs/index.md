@@ -285,6 +285,7 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/523-celebrity-waiting-gone.md` (issue #166): `deadrefsweep` phase 13, `Celebrity.mWaitingToReact` keeps gone Sims.
 - `docs/547-openbarrio-name-map.md` (2026-11-15): native hot spots named with the OpenBarrio map (names local only, never committed).
 - `docs/850-cut-on-wait.md` (2026-11-14, contributor switch, off): `[RouteAsync] CutOnWait` ends a townie route job when the sim thread waits for it (`CowJobBegin`, plandeadline.cpp).
+- `docs/852-uof-defer.md` (2026-11-16, contributor switch, ON since 2026-11-19): `[Discourage] UofDefer=1` queues event 9's footprint insert 0x833680 behind the object's deferred records while a route job runs (record kind fp2 3) instead of waiting for the job; needs LostRemovalFix; 17-job soak 3,249 queued / 3,236 applied / 13 dropped (object gone) / 0 full, 0 AV
 - `docs/09-save-bloat-research.md` (verified/community/inferred markers): what makes long-running saves grow and fill with errors, what existing mods clean, where our own cleanup script would add value.
 - `docs/117-routing-rare-scenarios.md` (2026-10-19, repros built, none run): rare routing situations as repros for probe coverage, queue `rare-scenarios.json`.
 - `docs/149-h2-job-start-gating.md` (2026-10-22, offline build, ts3native 0.36.21, counters v85): `[RouteAsync] H2`, no route job starts during the locomotion pass.

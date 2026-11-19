@@ -691,7 +691,7 @@ static void UolFlushFor(u8* world, const u8* obj, int site) {
 }
 static void UofApply(void* world, void* obj) { g_uof(world, NULL, obj); }
 
-// UofDefer (docs/852, [Discourage] UofDefer=1, default 0; needs LostRemovalFix). Bridgeport: the sim thread waited 10.2 s a game at
+// UofDefer (docs/852, [Discourage] UofDefer=1, default 1 since 2026-11-19; needs LostRemovalFix). Bridgeport: the sim thread waited 10.2 s a game at
 // "rtwait", most of it here: event 9 queues the object's remove (kind 2) while a job runs, then this insert flushes it, waiting for
 // the job (UolFlushFor), or 0x833680 waits for +0x918 itself. With the switch on, the insert becomes a kind 3 record behind the
 // object's records instead, as Fp2Hook's records: same pass-through rules, FIFO per object (the drain runs remove then insert,
@@ -859,7 +859,7 @@ static void InstallFootprintDefer2(const wchar_t* ini) {
     k.fp2lrReady = 1;
     k.fp2lrMode = 1;
     Log("OK   lost removal fix: queued UpdateObjectLot records keep the lot of the call and always reach the lot map (docs/89 §16)");
-    g_udMode = GetPrivateProfileIntW(L"Discourage", L"UofDefer", 0, ini) == 1 ? 1 : 0;
+    g_udMode = GetPrivateProfileIntW(L"Discourage", L"UofDefer", 1, ini) == 1 ? 1 : 0;
     if (g_udMode) Log("OK   uof defer: event 9's insert 0x833680 is queued behind the object's records while a job runs (UofDefer=1)");
 }
 
