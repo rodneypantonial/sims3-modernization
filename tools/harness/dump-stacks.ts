@@ -3,8 +3,8 @@
 //   node tools/harness/dump-stacks.ts --self-check
 // Content: cdb ~*kvn 64 + !locks (marker line "# cdb ~*kvn 64"; only that counts as done), then tools/dump-locks.ts lock-wait text.
 // (hang capture, kill dump) and by cleanup.ts for dumps that have no stacks file yet (docs/283).
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -18,15 +18,28 @@ export function findCdb(arch: 'x86' | 'x64'): string | null {
   if (process.env.TS3_CDB) return existsSync(process.env.TS3_CDB) ? process.env.TS3_CDB : null;
   for (const pf of [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, 'C:\Program Files (x86)'])
     if (pf) { const c = join(pf, 'Windows Kits', '10', 'Debuggers', arch, 'cdb.exe'); if (existsSync(c)) return c; }
+  // WinDbg (store) ships amd64|x86|arm64\cdb.exe under WindowsApps: not listable (ACL), but it runs; ask the package registry for the folder
+  try {
+    const loc = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-AppxPackage Microsoft.WinDbg* | Select-Object -First 1).InstallLocation'], { encoding: 'utf8', timeout: 30e3, windowsHide: true }).trim();
+    const c = loc && join(loc, arch === 'x86' ? 'x86' : 'amd64', 'cdb.exe'); if (c && existsSync(c)) return c;
+  } catch { /* no PowerShell / no package */ }
   return null;
 }
 export const archOf = (dmp: string): 'x86' | 'x64' => /^(ts3w|ts3-|ts3\.)/i.test(dmp.split(/[\/]/).at(-1)!) ? 'x86' : 'x64';
 
-export function cdbArgs(dmp: string, main: string): string[] {
-  const dirs = [...(process.env.TS3_PDB_DIRS?.split(';') ?? []), join(main, 'out'), join(main, 'out-master'), join(main, 'native', 'build')].filter(d => existsSync(d));
-  const cache = join(main, 'probe-out', 'symcache');
-  return ['-z', dmp, '-c', `.symfix+ ${cache}; ${dirs.map(d => `.sympath+ ${d}`).join('; ')}${dirs.length ? '; ' : ''}.reload; ~*kvn 64; !locks; q`];
+export function cdbArgs(dmp: string, main: string, extraDirs: string[] = []): string[] {
+  const dirs = [...extraDirs, ...(process.env.TS3_PDB_DIRS?.split(';') ?? []), ...pdbDirs(main)].filter(d => d && existsSync(d));
+  const cache = join(main, 'probe-out', 'symcache'); try { mkdirSync(cache, { recursive: true }); } catch { /* cdb makes it or skips */ }
+  // -y, not .symfix+/.sympath+: those take the rest of the line, so a `;` after them is part of the path
+  return ['-y', [`srv*${cache}*https://msdl.microsoft.com/download/symbols`, ...dirs].join(';'), '-z', dmp, '-c', '.reload; ~*kvn 64; !locks; q'];
 }
+// folders that hold our .pdb files: ts3native / Apex / bridge build output (found under game-copy: rewind-bridge-*/<tree>/Release|Public, _output, apex-*)
+export function pdbDirs(main: string): string[] {
+  const out = [join(main, 'out'), join(main, 'out-master'), join(main, 'native', 'build')], gc = join(main, 'game-copy');
+  for (const l1 of safeLs(gc)) for (const d of [join(gc, l1), ...safeLs(join(gc, l1)).map(l2 => join(gc, l1, l2))]) for (const sub of ['Release', 'Public', '_output', '']) if (existsSync(join(d, sub)) && safeLs(join(d, sub)).some(f => /\.pdb$/i.test(f))) { out.push(join(d, sub)); break; }
+  return out.slice(0, 40); // path length stays below dbghelp's limits
+}
+const safeLs = (d: string) => { try { return readdirSync(d); } catch { return []; } };
 
 export function extractStacks(dmp: string, o: { tool?: string; cdb?: string | null; main?: string } = {}): boolean {
   if (hasStacks(dmp)) return true;
@@ -35,7 +48,7 @@ export function extractStacks(dmp: string, o: { tool?: string; cdb?: string | nu
   const locks = lock.status === 0 ? `${lock.stdout ?? ''}`.trim() : '';
   let cdbOut = '';
   if (cdb) { const js = /\.(ts|js)$/.test(cdb), r = spawnSync(js ? process.execPath : cdb, [...(js ? [cdb] : []), ...cdbArgs(dmp, main)], { encoding: 'utf8', timeout: 300e3, windowsHide: true, maxBuffer: 256 << 20 }); cdbOut = `${r.stdout ?? ''}`; }
-  const stacks = /^\s*\d+\s+Id: /m.test(cdbOut) || /^\s*# ChildEBP|^\s*# Child-SP/m.test(cdbOut); // thread headers / kvn frames
+  const stacks = /^[.# ]*\d+\s+Id: /m.test(cdbOut) || /^\s*# ChildEBP|^\s*# Child-SP/m.test(cdbOut); // thread headers / kvn frames
   if (!stacks && !locks) return false;
   writeFileSync(stacksPath(dmp), `# triage extraction of ${dmp.split(/[\/]/).at(-1)}, ${new Date().toISOString()}\n${stacks ? `${CDB_MARK}\n${cdbOut.trim()}\n` : '# no cdb stacks (cdb missing or failed): lock-wait text only, the .dmp stays\n'}${locks ? `# tools/dump-locks.ts\n${locks}\n` : ''}`);
   return stacks;

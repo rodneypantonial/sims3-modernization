@@ -4,10 +4,10 @@
 # Own task, not a step of "TS3 Apex Sync" (register-apex-sync-task.ps1 on feature/apex-sync-1119: its own task, daily 12:15 + hourly retries):
 # if that task is ever folded into the 12:00 tools update, add `node tools/harness/cleanup.ts all --apply` after its sync step instead.
 # Skips anything a running chain/queue/process names; log: probe-out/cleanup/<date>.log.
-param([string]$At = '12:30', [switch]$Unregister)
+param([string]$At = '12:30', [string]$Root = '', [switch]$Unregister) # -Root: the main checkout (a worktree copy of this script would point the task at a deletable folder)
 $name = 'TS3 Cleanup Daily'
 if ($Unregister) { Unregister-ScheduledTask -TaskName $name -Confirm:$false; "removed $name"; return }
-$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$root = if ($Root) { (Resolve-Path $Root).Path } else { (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 $node = (Get-Command node).Source
 $action = New-ScheduledTaskAction -Execute $node -Argument '--no-warnings tools/harness/cleanup.ts all --apply' -WorkingDirectory $root
 $trigger = New-ScheduledTaskTrigger -Daily -At $At
