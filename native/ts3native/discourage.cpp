@@ -859,7 +859,7 @@ static void InstallFootprintDefer2(const wchar_t* ini) {
     k.fp2lrReady = 1;
     k.fp2lrMode = 1;
     Log("OK   lost removal fix: queued UpdateObjectLot records keep the lot of the call and always reach the lot map (docs/89 §16)");
-    g_udMode = GetPrivateProfileIntW(L"Discourage", L"UofDefer", 1, ini) == 1 ? 1 : 0;
+    g_udMode = GetPrivateProfileIntW(L"Discourage", L"UofDefer", 0, ini) == 1 ? 1 : 0;
     if (g_udMode) Log("OK   uof defer: event 9's insert 0x833680 is queued behind the object's records while a job runs (UofDefer=1)");
 }
 

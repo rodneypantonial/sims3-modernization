@@ -11,7 +11,7 @@ namespace Ts3Fixes
     // outer key before it throws (the Remove that broke the walk), so running it again makes progress, and a run that finds
     // only keys already gone completes. Fix: that exact exception runs Overwatch's method again, at most 50 times. With
     // Overwatch not installed nothing is hooked. The upstream fix (remove from relationsA.Value) is for its authors.
-    // Counters [3991] re-runs, [3998] seen with the switch off (Overwatch's exception goes on), [3993] still failing after
+    // Counters [3991] re-runs, [3992] seen with the switch off (Overwatch's exception goes on), [3993] still failing after
     // 50 runs (rethrown).
     public static partial class Fixes
     {
@@ -41,7 +41,7 @@ namespace Ts3Fixes
                     catch (InvalidOperationException e)
                     {
                         if (e.Message != "out of sync") throw;
-                        if (!ShortcutOn("overwatchrelretry")) { PatchCounters()[3998]++; throw; }
+                        if (!ShortcutOn("overwatchrelretry")) { PatchCounters()[3992]++; throw; }
                         if (i >= 50) { PatchCounters()[3993]++; throw; }
                         PatchCounters()[3991]++;
                     }
