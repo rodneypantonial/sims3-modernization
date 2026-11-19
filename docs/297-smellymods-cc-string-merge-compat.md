@@ -1,10 +1,10 @@
 # SmellyMods CC String Merge: compatibility (static)
 
-Written 2026-11-19. Static only: no game run, no build, the tool was not run. Phase 2 (fix branch + correctness queue) is planned in §7, not started.
+Written 2026-11-19. Static only: no game run, no build, the tool was not run. Update 2026-11-19 evening: F4 static RE done (§5a, ledger §543). F2 (compat-scan) and F3 (COMPATIBILITY.md) are done. F1 (`[UserDiag]` lines) is coded but not built. The F5 upstream text is drafted (§6a) and not posted. Rodney dropped the Phase 2 conversion and game queue: the tool is not run by us (§7).
 
 Question (Rodney): "check this out and make it compatible": https://modthesims.info/d/701426/smellymods-cc-string-merge-faster-sim-menus-and-loading-with-lots-of-cc.html
 
-**Short answer: compatible in strings mode, with no change needed on our side for correctness. It is an offline tool, not a mod.** It loads nothing into the game: no ASI, no DLL, no script, no hook. It rewrites `.package` files in `Mods\Packages` while the game is closed. Nothing of ours patches the same address, hooks the same managed method or uses the same resource keys. None of our caches is keyed on the package set across sessions. Two of its behaviours can change in-game text compared with the unmerged folder; neither is caused by us (§5, items C1 and C2). Merge mode (`--merge`) also changes which file wins a duplicate resource (C3). The fixes on our side are small diagnostics and compat-scan changes (§6). Nothing of ours does the same job, so nothing needs to stand down (§4).
+**Short answer: compatible in strings mode, with no change needed on our side for correctness. It is an offline tool, not a mod.** It loads nothing into the game: no ASI, no DLL, no script, no hook. It rewrites `.package` files in `Mods\Packages` while the game is closed. Nothing of ours patches the same address, hooks the same managed method or uses the same resource keys. None of our caches is keyed on the package set across sessions. Static RE of EA's string tables (§5a) shows that two of its behaviours can change in-game text only in narrow cases, and neither is caused by us. In C1, a text-replacement mod's missing keys show EA text instead of blank. In C2, it depends on name order versus package priority (§5). Merge mode (`--merge`) also changes which file wins a duplicate resource (C3). The fixes on our side are small diagnostics and compat-scan changes (§6). Nothing of ours does the same job, so nothing needs to stand down (§4).
 
 ## 1. Sources
 
@@ -25,7 +25,7 @@ Question (Rodney): "check this out and make it compatible": https://modthesims.i
 
 The author's numbers for 6,282 CC packages (~150,000 STBLs) are community-reported, not measured by us. Own-Sim pie menu: 949-1,200 ms before, 207-211 ms in strings mode, 142 ms in merge mode. Start to main menu: 106 s, 78 s, 29 s. Save load: ~220 s, 194 s, ~30 s.
 
-**Why it helps:** our own notes describe the same mechanism. `NameCache.cs` (docs/54) has "LocalizeString: a native FNV-64 of the key, the table walk". S3PP's `LocalizedStringCache` detours `LocStrSvc_GetString_A` `0x59C5B0` (docs/17 §8.3) because every lookup walks the loaded tables. So lookup cost grows with the number of tables [inferred from both; the walk is not disassembled here]. docs/17 also puts STBL layout at about 29 KB per table [community], so thousands of CC tables are also an address-space cost (§3, A1).
+**Why it helps** [verified, §5a]: EA keeps one hash table per STBL in a list. `GetString_A 0x59C5B0` walks the list and probes each table until one has the key with a non-empty text, and a key that no table has walks them all. So lookup cost grows with the number of tables, and merging thousands of CC tables into one per language shortens every walk. docs/17 also puts STBL layout at about 29 KB per table [community], so thousands of CC tables are also an address-space cost (§3, A1).
 
 ## 3. Overlap with our stack
 
@@ -60,8 +60,8 @@ Prior art: S3PP `StblBucketLayoutTuning` and `LocalizedStringCache` (in-game, do
 
 | # | Case | Effect | Ours? | Status |
 |---|---|---|---|---|
-| C1 | **Text-replacement or translation packages** without a script, whose STBL has the **same TGI as a game STBL** (overriding a whole EA table by key priority) | The tool gives their strings a new random instance. The EA table then loads too, and for each shared key the text depends on which table EA's walk reaches first. The mod's text can disappear or be mixed with EA's | no (tool + EA) | inferred: the instance renumbering is verified in source; EA's override-by-TGI and walk order are not verified |
-| C2 | Same string key, different text in two CC packages | The tool keeps the first in name order; the game keeps whichever its walk finds first. The text can change for those keys (the report lists 20 examples) | no | inferred (walk order not verified) |
+| C1 | **Text-replacement or translation packages** without a script, whose STBL has the **same TGI as a game STBL** (overriding a whole EA table by key priority) | Before the tool, the mod's copy replaces EA's table outright: one copy loads per TGI, and keys the mod lacks show blank. After it renumbers them, both tables load. The merged strings package sits in Mods, which outranks the game, so the mod's text still wins for shared keys, and keys it lacks now show EA text instead of blank. Its text would stop showing only if Mods ranked below the game, which no normal Resource.cfg does | no (tool + EA) | verified (§5a), except the Mods-above-game priority [inferred] |
+| C2 | Same string key, different text in two CC packages | **Game:** the first table in list order with a non-empty text wins: higher priority first, then registration order. All Mods packages share one priority, so registration order decides, and that is likely the file order of each Resource.cfg pattern. **Tool:** keeps the first in full relative path order, and a non-empty text beats an empty one, which matches the game's skip of empty texts. Same result when the two orders agree. They can differ between files in the Packages root and in subfolders, which are separate Resource.cfg patterns. Only for keys the tool reports as "Same key, different text" | no | verified game rule (§5a); registration order [inferred] |
 | C3 | Merge mode with duplicate TGIs (CC overriding CC, e.g. defaults and replacements) | The first in name order is kept. Which one won in the game before is not verified | no | inferred |
 | C4 | Merge mode with known-bad CC detection by file name (our compat-scan, `[UserDiag]`) | Names are gone; key matches remain | ours (diagnostics) | verified code |
 | C5 | `[UserDiag]` Mods counts on merge parts | Undercounts CASP/OBJD in parts with indexes over 2 MB | ours (diagnostics) | verified code |
@@ -70,20 +70,44 @@ Prior art: S3PP `StblBucketLayoutTuning` and `LocalizedStringCache` (in-game, do
 
 Nothing found where our code crashes or misbehaves because of the tool.
 
+A side effect that helps: when two CC packages hold the same STBL TGI, the game loads only the winner's table today, so the loser's keys show blank. The tool pools both tables, so those keys get their text back [verified game rule, §5a].
+
+## 5a. EA string tables (F4, static RE, Steam 1.67, ledger §543)
+
+- **Which tables load:** the table-list rebuild `0x59BDE0` asks the resource manager for every STBL key in every database (`GetKeyList 0x4B1AE0`, slot `0x20`, flag 0). Databases come in priority order, highest first, with no de-duplication. A key is kept when the top byte of its instance equals the service locale `+0x1C`, so the tool's `lang << 56` instance is the right encoding. Alternate-locale keys (`+0x24`) are appended after them [verified].
+- **Loading:** `0x59B190` loads each table by key through the manager's slot `0xC`, which returns one winner per TGI: the highest-priority copy. It fills the first list node with that key; duplicate nodes stay empty and are skipped [verified].
+- **When:** the rebuild runs at service start (`0x59BFF0`) and on a locale change (`0x59C430`). The change listener `0x59BFC0` puts new keys at the front of the list; when it fires at run time is [inferred].
+- **Lookup:** each STBL is its own hash table (7,919 buckets, `STBL_Find 0x59AF50`) in a list at service `+0x48`; there is no merged map. `GetString_A 0x59C5B0` returns the first table in list order with a non-empty text. Cost is one hash probe per table passed, and a missing key passes all of them [verified].
+- **Duplicates inside one table:** `0x59F750` keeps the existing entry, and the parser `0x59FA20` ignores the inserted flag, so the first entry wins [verified]. The tool writes each key once, so this does not come up for its tables.
+- **Open:** the real Resource.cfg priority values (Mods above the game is inferred). Registration order among packages of equal priority (inferred: the file order of each Resource.cfg pattern).
+
 ## 6. Compat plan (our side)
 
 | # | Change | Why | Size | Status |
 |---|---|---|---|---|
-| F1 | `[UserDiag]`: on the Mods line, name `CCStringMerge_Strings.package` and count `CCStringMerge_Merged_*.package` (e.g. `ccstringmerge=strings` or `ccstringmerge=merge(N parts)`). Count a package whose index is over the cap as `bigindex` instead of "other" | C5, C6: player reports | ~30 min + build | to build |
-| F2 | `tools/compat-scan.ts`: recognise the tool's outputs (kind `cc-merged`, note the mode and that file-name matches are lost); flag a non-script package whose STBL TGI equals a game STBL (game index from `--game`) as "replaces an EA string table; CC String Merge renumbers it" | C1, C4 | ~45 min + self-check cases | to build |
-| F3 | `docs/COMPATIBILITY.md` row: compatible (offline tool); merge mode advice; run it with the game closed; clear caches after merge mode | players | ~10 min | to write |
-| F4 | Static RE (ts3-static-re): EA STBL load model. Is a same-TGI STBL in Mods an override or a second table? Walk order of `LocStrSvc_GetString_A` `0x59C5B0` over tables. This turns C1/C2 into verified or not | C1, C2 | ~1 h static | to do |
-| F5 | Upstream issue/PR to `smellybellyy/ccstringmerge` (after F4): skip STBLs whose TGI matches a game STBL, or keep their instance; order conflicts like the game's walk. Short note to the author; credit them in COMPATIBILITY.md | C1, C2 ("other mods' bugs: upstream PR + ours") | ~45 min | after F4 |
+| F1 | `[UserDiag]`: two extra lines, logged only when they apply; the `Mods\Packages` line keeps its format because `player-log-digest.ts` parses it. `diag: CC String Merge output in Mods\Packages: strings package yes/no, merged parts N` matches the names by `UdCcsmKind`. `diag: N packages with an index over 2048 KB: ...` covers merge parts the counts skip. Selftest has match and non-match cases | C5, C6: player reports | ~30 min + build | **coded, NOT BUILT** (build single-threaded after CHAIN-GCGATE-RR3 DONE) |
+| F2 | `tools/compat-scan.ts`: `CCSM_RE` / `ccStringMergeNote` note the strings package and the merge parts (file-name known-bad matches are lost). `stblOverrides` / `stblOverrideNote` flag a non-script package whose STBL TGI equals a game STBL; the game index is read from the install's package indexes only when such a package exists. Self-check: regex match and non-match cases, synthetic STBL packages. Smoke on the real Steam install: 42 game STBLs (21 each in FullBuild0 and DeltaBuild0); a synthetic override package was flagged, and the two tool-named packages got their notes | C1, C4 | done | done |
+| F3 | `docs/COMPATIBILITY.md` section "Tools that rewrite your Mods folder" | players | done | done |
+| F4 | Static RE: EA STBL load and lookup model (§5a, ledger §543) | C1, C2 | done | done |
+| F5 | Upstream note to `smellybellyy/ccstringmerge`: text drafted in §6a, **not posted** (needs Rodney's OK) | C2 order; C1 is cosmetic | draft | draft |
 | I1 | Idea (docs/23): native STBL index by key at `0x59C5B0`, the in-game version of the tool's gain. Measure pie-menu build ms on `cc-2k` first | §4 | measure ~1 game run; build later | idea |
 
 No change is needed in ts3fixes, ts3agent, the JIT, CasTrim, PkgLock or MemAccess.
 
-## 7. Phase 2 plan (not started)
+### 6a. F5 draft (issue text for smellybellyy/ccstringmerge; not posted)
+
+> **Conflict order and EA table overrides: notes from a static look at TS3W 1.67**
+>
+> Thanks for CC String Merge. We looked at how the game loads and searches string tables (Steam 1.67, static disassembly) to check it next to our mods (sims3-modernization). It looks sound; two notes on edge cases:
+>
+> 1. **Same key, different text.** The game walks its tables in database priority order and returns the first non-empty text. All Mods\Packages files share one priority, so the order in which the game registers them decides. We believe that is the file order of each Resource.cfg `PackedFile` pattern: root files and each subfolder depth are separate patterns. `scan()` sorts by the full relative path, so a file in the root and one in a subfolder can come out in a different order than the game's. Ordering the pool by Resource.cfg pattern order first, then by name within each pattern, would match the game more closely. Your empty-text rule already matches the game, which skips empty texts.
+> 2. **Packages that replace an EA string table by key** (same TGI as a game STBL, e.g. translations or text edits). Today one copy loads per TGI, so the mod's table replaces EA's outright and keys it lacks show blank. After renumbering, both load. The mod still wins on shared keys because Mods outrank the game, and the missing keys now show EA text. That is probably fine, but it changes what players see. You might list such packages in the report, or leave their STBLs in place.
+>
+> Details: the table list is rebuilt from every database's STBL keys at service start and on a locale change. A key is kept when its instance's top byte equals the locale, which matches your `lang << 56`. Lookup is a linear walk of per-table hash maps, which is why merging helps.
+
+## 7. Phase 2 plan: DROPPED (Rodney 2026-11-19: no need to run the tool)
+
+The conversion and the `cc-stringmerge-correct` game queue below are not planned any more; the text stays for reference. What is left: build F1 after CHAIN-GCGATE-RR3 DONE (single-threaded), with the native selftest (`UdCcsmKind` cases), and merge with the next batch.
 
 **Placement:** after the rc-1119b release-verify chain (until ~08:30 PHT Fri 11-20), then sp-rerun2, then gcgate. It is not part of the release gate.
 

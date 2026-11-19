@@ -251,7 +251,7 @@ export function stblOverrides(keys: Iterable<string>, gameStbl: Set<string>): st
 export function stblOverrideNote(hits: string[]): string | undefined {
   if (!hits.length) return undefined;
   return `replaces ${hits.length} EA string table(s) by key (${hits.slice(0, 2).join(', ')}${hits.length > 2 ? ', ...' : ''}): `
-    + 'CC String Merge would renumber them, so their text may stop showing (docs/297 C1); keep this package out of its run';
+    + 'CC String Merge renumbers them, so the EA table loads too: the mod text still wins while Mods outrank the game, keys the mod lacks show EA text instead of blank (docs/297 C1)';
 }
 const loadKnownBad = (f: string): KnownBad[] => { try { return JSON.parse(readFileSync(f, 'utf8')).entries ?? []; } catch { return []; } };
 
