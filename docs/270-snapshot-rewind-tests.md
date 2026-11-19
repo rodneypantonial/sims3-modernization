@@ -1896,6 +1896,24 @@ vs fresh starts (141 s each)" [measured, probe-out/queue/chain-night-1118-4-z1-m
    (mono-park-timing-1117 with `TS3_REWIND=auto`: 9 of 12 jobs from a rewind, 3 groups). Arms that differ by an ini value
    (m2-motive-time: `MonoJit.YRows` 0/1) are different start keys and never group: they need the switch set at runtime
    (`native_set` step or `profile.ab`). Default `auto` waits for tools/harness/queues/rewind-ab-smoke-1119.json to pass.
+4. **Which EA threads end on their own (static, Ghidra headless on Steam 1.67 TS3W.exe, 2026-11-19).** All three
+   `_beginthreadex` sites (`0x4DB355`, `0x4E2FCE`, `0x4E323E`) start at msvcr80+29e1 [verified]. SIGS thread-pool workers
+   (`0x4E1DF0`) wait now + `[pool+0x14]` = 500 ms (`0x4E1EDF`, set at `0x893660`) and any non-zero wait result sets the exit
+   flag (`0x4E1EFD`): every idle worker ends after 500 ms, no minimum [verified]; Submit `0x4E1F90` grows the pool
+   (`0x4E1FAB`, up to 16). Its jobs are store/online code (`0x873210`, 104 callers: DownloadPngJob, StartLoadThumbnail,
+   IgsPurchaseJob, ...) [verified names; in-world trigger inferred]: the prime suspect for thread 59696 [inferred, the
+   next refusal's "called from" frames tell: pool worker idle frames TS3W+E27A9/E27DF, +E14EE, +E1EF9, +E2ED7/E2EDE].
+   Other exits: file watcher `0x4DB220` on Stop, notification failure or one-shot flag `+0x210` bit 1; movie decode
+   `0xF1C800` only on player teardown; RenderWare worker `0x401BE0` never in-world (infinite wait) [verified].
+   Handle uses: pool keeps it in record `+0`, Restart `0x4E1F30` -> GetStatus `0x4E2A70` (GetExitCodeThread `0x4E2A87`,
+   CloseHandle `0x4E2AAA`), never WaitForEnd `0x4E29A0`; watcher Stop `0x4DAA70` waits INFINITE on it (`0x4DAA9A`); movie
+   `0xF1B4F0` waits on it [verified]. **Option 4 (test-only ts3native `[Rewind]` patch, never in player builds):** (b) for
+   the pool only: at `0x4E1EEE` `8D 44 24 14 50` -> `68 60 89 FB 00` (push the constant -1 at `0xFB8960`): idle workers
+   wait forever, exit only on Init's null-job shrink; no caller waits on a worker handle, GetStatus just sees it alive
+   [verified bytes]. Sim thread unchanged (online jobs only; Submit spawns less) [inferred neutral]. New workers may still
+   start after the snapshot (up to 16), which the made-after rule handles. (b) is rejected for watchers and movie
+   (their handles are waited on: a deadlock). (a) waiting for no pool worker is racy between job bursts. Not built yet:
+   next step after the smoke's refusal names the thread.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 
