@@ -18,8 +18,10 @@
 //   files .obj .o .iobj .ipdb .pch .ilk .idb. Outputs (.asi .dll .exe .pdb .package) stay. Never follows links, never enters
 //   a nested repo, game-copy or probe-out.
 // saves: Saves/ harness temp saves (ApexRunner-*, Matrix-*, QuitCrash-*, QuitStop-*, Repro-<tag>-HHMM*; .sims3 + .backup),
-//   probe-out dumps (*.dmp, dumps/<subdirs>), *-frames dirs, probe-out/rewind-* dirs: older than --days, not referenced (as above); the newest
+//   probe-out dumps (dumps rule below), *-frames dirs, probe-out/rewind-* dirs: older than --days, not referenced (as above); the newest
 //   save per family (name without its trailing -N) always stays. Baseline/story saves never match.
+// dumps: any .dmp under probe-out/dumps (any depth) and CrashDumps TS3W*/NvRemixBridge*: deleted once <name>-stacks.txt is non-empty (extracted by
+//   dump-stacks.ts first); no stacks and extraction fails: kept --days, then deleted. Kept: `keep` file in the folder, name in docs/ or the ledger.
 // --min-free-gb N (not gate): do nothing while free >= N GB. Env: TS3_CLEANUP_AUTO_GB, TS3_CLEANUP_MIN_GB, TS3_USER.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -27,6 +29,7 @@ import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirS
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { extractStacks, hasStacks } from './dump-stacks.ts';
 import { removeWorktree } from '../worktree-clean.ts';
 import { classify, realProcs, type Proc } from './track.ts';
 
@@ -202,7 +205,36 @@ function doBuilds(x: Ctx): number {
   return 0;
 }
 
-const isDir = (p: string) => { try { return lstatSync(p).isDirectory(); } catch { return false; } };
+// Dump rule (docs/283): a .dmp under probe-out/dumps (any depth) or %LOCALAPPDATA%\CrashDumps (TS3W*/NvRemixBridge*) goes as soon as
+// <name>-stacks.txt is non-empty (all .txt stay). No stacks: extract first (dump-stacks.ts); still none: kept < --days, then deleted with a log line.
+// Kept: a `keep` file in its folder, the dump's name in docs/ or the data ledger, a running process/chain naming it, written < 10 min ago.
+function dumpFiles(dir: string, out: string[] = []): string[] {
+  let es; try { es = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const e of es) { const f = join(dir, e.name); if (e.isSymbolicLink()) continue; if (e.isDirectory()) dumpFiles(f, out); else if (/\.dmp$/i.test(e.name)) out.push(f); }
+  return out;
+}
+function docsText(main: string): string {
+  let t = ''; const add = (d: string) => { try { for (const f of readdirSync(d)) if (/\.(md|json|jsonl)$/.test(f)) t += readFileSync(join(d, f), 'utf8').toLowerCase(); } catch { /* none */ } };
+  add(join(main, 'docs')); add(join(main, 'docs', 'data')); return t;
+}
+export function doDumps(x: Ctx, refs: string, extra: string[] = []): number {
+  const po = join(x.main, 'probe-out', 'dumps'), cd = process.env.TS3_CRASHDUMPS ?? join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'CrashDumps');
+  const dmps = [...dumpFiles(po), ...dumpFiles(cd).filter(f => /^(TS3W|NvRemixBridge)/i.test(basename(f))), ...extra]; let freed = 0, docs: string | null = null;
+  for (const p of dmps) {
+    const s = size(p), name = basename(p).toLowerCase();
+    if (x.now - mtime(p) < 10 * 60e3 || referenced(refs, p)) continue;
+    if (existsSync(join(dirname(p), 'keep'))) { x.log(`keep ${p}: keep marker`); continue; }
+    docs ??= docsText(x.main); if (docs.includes(name)) { x.log(`keep ${p}: named in docs/ or the ledger`); continue; }
+    let why = '';
+    if (hasStacks(p)) why = 'stacks file exists';
+    else if (x.apply && extractStacks(p)) why = 'stacks extracted';
+    else if (!x.apply) { x.log(`would extract stacks of ${p}, then delete it`); continue; }
+    else if (x.now - mtime(p) > x.days * 24 * H) why = `no stacks and extraction failed, > ${x.days} d`;
+    else { x.log(`keep ${p}: no stacks file yet, < ${x.days} d`); continue; }
+    freed += s; x.log(`${x.apply ? 'deleted' : 'would delete'} ${p} ${gb(s)} (${why})`); if (x.apply) rmSync(p, { force: true });
+  }
+  return freed;
+}
 function doSaves(x: Ctx): number {
   const refs = references(x.main, x.procs), old = (p: string) => x.now - mtime(p) > x.days * 24 * H; let freed = 0;
   const drop = (p: string, why: string) => { const s = size(p); freed += s; x.log(`${x.apply ? 'deleted' : 'would delete'} ${p} ${gb(s)} (${why})`); if (x.apply) rmSync(p, { recursive: true, force: true }); };
@@ -217,9 +249,8 @@ function doSaves(x: Ctx): number {
   }
   // probe-out artifacts
   const po = join(x.main, 'probe-out');
-  // dumps/: top-level *.dmp and every subdir (gi-pixel-* job dumps hold 5 GB each; 31 GB sat unpruned on 11-19)
-  const cand = [...ls(join(po, 'dumps')).filter(f => /\.dmp$/i.test(f) || isDir(join(po, 'dumps', f))).map(f => join(po, 'dumps', f)),
-    ...ls(po).filter(f => /^rewind-/.test(f) || /\.dmp$/i.test(f)).map(f => join(po, f)),
+  freed += doDumps(x, refs, ls(po).filter(f => /\.dmp$/i.test(f)).map(f => join(po, f)));
+  const cand = [...ls(po).filter(f => /^rewind-/.test(f)).map(f => join(po, f)),
     ...['queue', 'profile'].flatMap(d => ls(join(po, d)).filter(f => /-frames$/.test(f)).map(f => join(po, d, f)))];
   for (const p of cand) if (old(p) && !referenced(refs, p)) drop(p, `artifact > ${x.days} d`);
   x.log(`saves: ${x.apply ? 'freed' : 'would free'} ${gb(freed)}`);
@@ -256,6 +287,7 @@ export function sweepSaves(): string {
 }
 
 function selfCheck(): number {
+  process.env.TS3_CRASHDUMPS = join(tmpdir(), 'ts3-cleanup-no-crashdumps'); // fixtures never touch the real CrashDumps
   const d = realpathSync.native(mkdtempSync(join(tmpdir(), 'ts3-cleanup-check-'))), main = join(d, 'repo'), tgt = join(d, 'real-game-copy');
   const g = (cwd: string, ...a: string[]) => git(cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.autocrlf=false', ...a);
   const lines: string[] = [];
@@ -346,15 +378,19 @@ function selfCheck(): number {
     const t2 = new Date(Date.now() - 5 * 24 * H); utimesSync(join(S, 'Repro-x-1200-2.sims3'), t2, t2);
     mkdirSync(join(main, 'probe-out', 'dumps')); writeFileSync(join(main, 'probe-out', 'dumps', 'old.dmp'), 'd'); old(join(main, 'probe-out', 'dumps', 'old.dmp'));
     writeFileSync(join(main, 'probe-out', 'dumps', 'new.dmp'), 'd');
-    mkdirSync(join(main, 'probe-out', 'dumps', 'pix-old')); writeFileSync(join(main, 'probe-out', 'dumps', 'pix-old', 'a.dmp'), 'd'); old(join(main, 'probe-out', 'dumps', 'pix-old'));
-    mkdirSync(join(main, 'probe-out', 'dumps', 'pix-new'));
+    const D = join(main, 'probe-out', 'dumps'), put = (n: string, stacks: boolean, keep = false, aged = false) => { mkdirSync(join(D, n), { recursive: true }); const f = join(D, n, 'a.dmp');
+      writeFileSync(f, 'd'); if (stacks) writeFileSync(join(D, n, 'a-stacks.txt'), 'frames'); if (keep) writeFileSync(join(D, n, 'keep'), ''); if (aged) old(f); const t = new Date(Date.now() - 3600e3); if (!aged) utimesSync(f, t, t); };
+    put('with-stacks', true); put('no-stacks-new', false); put('keep-marker', true, true); put('no-stacks-old', false, false, true);
     lines.length = 0; doSaves(ctx({ procs: chainProc }));
     assert.ok(!existsSync(join(S, 'Repro-x-1200-1.sims3')) && existsSync(join(S, 'Repro-x-1200-2.sims3')), 'older family member deleted, newest kept');
     assert.ok(existsSync(join(S, 'Baseline-BP.sims3')), 'baseline never touched');
     assert.ok(existsSync(join(S, 'Matrix-BP-off-1.sims3')), 'save named by a running queue kept');
     assert.ok(existsSync(join(S, 'QuitCrash-0412.sims3')), 'sole family member kept');
     assert.ok(!existsSync(join(main, 'probe-out', 'dumps', 'old.dmp')) && existsSync(join(main, 'probe-out', 'dumps', 'new.dmp')), 'old dump deleted, new kept');
-    assert.ok(!existsSync(join(main, 'probe-out', 'dumps', 'pix-old')) && existsSync(join(main, 'probe-out', 'dumps', 'pix-new')), 'old dump subdir deleted, new kept');
+    assert.ok(!existsSync(join(D, 'with-stacks', 'a.dmp')) && existsSync(join(D, 'with-stacks', 'a-stacks.txt')), 'stacks present: dmp deleted, txt kept');
+    assert.ok(existsSync(join(D, 'no-stacks-new', 'a.dmp')), 'no stacks, < 3 d: kept');
+    assert.ok(existsSync(join(D, 'keep-marker', 'a.dmp')), 'keep marker: kept');
+    assert.ok(!existsSync(join(D, 'no-stacks-old', 'a.dmp')), 'no stacks, > 3 d: deleted');
     console.log('ok   cleanup self-check');
     return 0;
   } catch (e) { console.log('FAIL', (e as Error).message); console.log(lines.join('\n')); return 1; }
