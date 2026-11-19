@@ -144,6 +144,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStuckCheckNear value="False" />
     <kFailRepeat value="False" />
     <kJobYield value="True" />
+    <kJobYieldRoad value="True" />
+    <kJobYieldRoadOw value="True" />
+    <kJobYieldSpawn value="True" />
+    <kJobYieldReady value="True" />
+    <kJobYieldFp value="True" />
     <kDriverTaskAsync value="False" />
     <kWatchdogAsync value="True" />
     <kStuckCheckOwn value="False" />
