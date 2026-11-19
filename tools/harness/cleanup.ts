@@ -20,7 +20,7 @@
 // saves: Saves/ harness temp saves (ApexRunner-*, Matrix-*, QuitCrash-*, QuitStop-*, Repro-<tag>-HHMM*; .sims3 + .backup),
 //   probe-out dumps (dumps rule below), *-frames dirs, probe-out/rewind-* dirs: older than --days, not referenced (as above); the newest
 //   save per family (name without its trailing -N) always stays. Baseline/story saves never match.
-// dumps: any .dmp under probe-out/dumps (any depth) and CrashDumps TS3W*/NvRemixBridge*: deleted once <name>-stacks.txt is non-empty (extracted by
+// dumps: any .dmp under probe-out/dumps (any depth) and CrashDumps TS3W*/NvRemixBridge*: deleted once <name>-stacks.txt holds cdb stacks (marker line; extracted by
 //   dump-stacks.ts first); no stacks and extraction fails: kept --days, then deleted. Kept: `keep` file in the folder, name in docs/ or the ledger.
 // --min-free-gb N (not gate): do nothing while free >= N GB. Env: TS3_CLEANUP_AUTO_GB, TS3_CLEANUP_MIN_GB, TS3_USER.
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirS
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { extractStacks, hasStacks } from './dump-stacks.ts';
+import { CDB_MARK, extractStacks, hasStacks } from './dump-stacks.ts';
 import { removeWorktree } from '../worktree-clean.ts';
 import { classify, realProcs, type Proc } from './track.ts';
 
@@ -379,8 +379,9 @@ function selfCheck(): number {
     mkdirSync(join(main, 'probe-out', 'dumps')); writeFileSync(join(main, 'probe-out', 'dumps', 'old.dmp'), 'd'); old(join(main, 'probe-out', 'dumps', 'old.dmp'));
     writeFileSync(join(main, 'probe-out', 'dumps', 'new.dmp'), 'd');
     const D = join(main, 'probe-out', 'dumps'), put = (n: string, stacks: boolean, keep = false, aged = false) => { mkdirSync(join(D, n), { recursive: true }); const f = join(D, n, 'a.dmp');
-      writeFileSync(f, 'd'); if (stacks) writeFileSync(join(D, n, 'a-stacks.txt'), 'frames'); if (keep) writeFileSync(join(D, n, 'keep'), ''); if (aged) old(f); const t = new Date(Date.now() - 3600e3); if (!aged) utimesSync(f, t, t); };
-    put('with-stacks', true); put('no-stacks-new', false); put('keep-marker', true, true); put('no-stacks-old', false, false, true);
+      writeFileSync(f, 'd'); if (stacks) writeFileSync(join(D, n, 'a-stacks.txt'), n === 'lock-only' ? '# lock-wait text only' : `${CDB_MARK}
+frames`); if (keep) writeFileSync(join(D, n, 'keep'), ''); if (aged) old(f); const t = new Date(Date.now() - 3600e3); if (!aged) utimesSync(f, t, t); };
+    put('with-stacks', true); put('no-stacks-new', false); put('keep-marker', true, true); put('no-stacks-old', false, false, true); put('lock-only', true);
     lines.length = 0; doSaves(ctx({ procs: chainProc }));
     assert.ok(!existsSync(join(S, 'Repro-x-1200-1.sims3')) && existsSync(join(S, 'Repro-x-1200-2.sims3')), 'older family member deleted, newest kept');
     assert.ok(existsSync(join(S, 'Baseline-BP.sims3')), 'baseline never touched');
@@ -390,6 +391,7 @@ function selfCheck(): number {
     assert.ok(!existsSync(join(D, 'with-stacks', 'a.dmp')) && existsSync(join(D, 'with-stacks', 'a-stacks.txt')), 'stacks present: dmp deleted, txt kept');
     assert.ok(existsSync(join(D, 'no-stacks-new', 'a.dmp')), 'no stacks, < 3 d: kept');
     assert.ok(existsSync(join(D, 'keep-marker', 'a.dmp')), 'keep marker: kept');
+    assert.ok(existsSync(join(D, 'lock-only', 'a.dmp')), 'lock-wait text only (no cdb stacks): dmp kept');
     assert.ok(!existsSync(join(D, 'no-stacks-old', 'a.dmp')), 'no stacks, > 3 d: deleted');
     console.log('ok   cleanup self-check');
     return 0;
