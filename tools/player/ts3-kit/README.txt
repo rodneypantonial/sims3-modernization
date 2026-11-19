@@ -7,7 +7,19 @@ What this is
   the GitHub pre-release "retail167-test-1118" plus ONE new fix (below), and the ts3fixes.package of the public
   experimental build v0.2.13-exp.20261118. Not a release. Not run in game by us yet.
 
-What is new in this kit (1119)
+What is new in kit 1119.2
+- Install picks the user folder the game really uses: Documents\Electronic Arts\The Sims 3 (or Die / Les / Los /
+  De Sims 3), never a folder named like a copy or backup ("Sims 3 Backup", "... - Copy", "... old", "... (2)").
+  Kit 1119.1 could put ts3fixes.package into "Sims 3 Backup\Mods", so the game kept loading an older one. If
+  several real-looking folders are left, it lists them (newest activity first) and asks which one.
+- Install finds other ts3fixes*.package files anywhere under Mods and other ts3native*.asi files in Game\Bin
+  (and Bin\scripts, Bin\plugins). The game loads them all, and mixed versions break things. It offers to move
+  them into its backup folder (never deleted; uninstall puts them back).
+- After the install it checks and prints OK or MISMATCH for: exactly one ts3native asi (ts3native.asi), its
+  version equals the kit's, exactly one ts3fixes.package under Mods and it is the kit's.
+- The diagnostic build (payload\diag) can bring its own asi; the install then writes it as ts3native.asi.
+
+What was new in kit 1119
 - Fix: the game no longer resets ALL your options when it sees another graphics card. The game remembers the
   card in Options.ini ("lastdevice"); when the next start reports another one (a second GPU, a d3d9 wrapper
   added or removed, the Apex Radiance / RTX Remix bridge versus a direct TS3W.exe start), EA's code puts every
@@ -56,6 +68,9 @@ Menu
      Documents\Electronic Arts\The Sims 3\Mods\Resource.cfg   (only if you have none: the standard one, so the
                                                                game loads Mods\Packages; uninstall removes it again)
    If the kit has a payload\diag folder, it first asks: normal test build or diagnostic build (logs more for us).
+   The user folder is Documents\Electronic Arts\The Sims 3 (copies and backups are skipped; if it is not clear
+   which folder the game uses, it asks). Other ts3fixes packages under Mods and other ts3native*.asi files in
+   Game\Bin are offered to be moved into the backup. At the end it prints "Install check: OK" or MISMATCH lines.
    and, only if you say yes, merges the recommended Sims3SettingsSetter settings into
      Documents\Electronic Arts\The Sims 3\S3SS\S3SS.toml   (your other S3SS settings are kept).
    It checks each written file by sha256. TS3W.exe and Options.ini are never changed.
@@ -82,7 +97,9 @@ Files
   payload\ts3native.ini              sha256 86b7d521eea54ecea76673ec7395df56208b267b3860bbe8faf11ee957fc1f01
   payload\ts3fixes.package           sha256 5deb4c3d920d29c08c64bd47b9879e714c8ddf02c36436255924e5f367421842 (v0.2.13-exp.20261118)
   payload\S3SS-tunings.toml          the S3SS settings the installer can merge
-  payload\diag\                      (only in some kits) diagnostic ts3fixes.package + ts3native.ini
+  payload\diag\                      (only in some kits) diagnostic ts3fixes.package + ts3native.ini, and
+                                     ts3native-retail167.asi when the diagnostic has its own (installed as
+                                     Game\Bin\ts3native.asi)
 
 Credits
 - Sims3SettingsSetter (S3SS) is by sims3fiend: https://github.com/sims3fiend/Sims3SettingsSetter

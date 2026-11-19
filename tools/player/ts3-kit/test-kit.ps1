@@ -104,14 +104,41 @@ try {
   Write-Host 'Install the diagnostic build (payload\diag, answers typed in)'
   $dg = Join-Path $kc 'payload\diag'; [void](New-Item -ItemType Directory -Force -Path $dg)
   Set-Content -LiteralPath (Join-Path $dg 'ts3fixes.package') -Value 'diag package'; Set-Content -LiteralPath (Join-Path $dg 'ts3native.ini') -Value "[UserDiag]`r`nVerbose=1"
+  Set-Content -LiteralPath (Join-Path $dg 'ts3native-retail167.asi') -Value 'ts3native 0.36.999-diagtest'   # the diagnostic's own asi
   [System.IO.File]::WriteAllText((Join-Path $user 'Mods\Resource.cfg'), 'Priority 500 mine')
   $o = Run @('-Mode', 'Install', '-NoSystem', '-Answers', 'D,y', '-GameDir', $game, '-UserDir', $user)
   Check ($code -eq 0 -and $o -match 'normal test build \(N\) or the diagnostic build' -and $o -match 'Installed \(diagnostic build\)') 'asked normal or diagnostic, installed the diagnostic build'; if ($code) { Write-Host $o }
-  Check ((FileSha (Join-Path $user 'Mods\Packages\ts3fixes.package')) -eq (FileSha (Join-Path $dg 'ts3fixes.package')) -and (FileSha (Join-Path $bin 'ts3native.ini')) -eq (FileSha (Join-Path $dg 'ts3native.ini'))) 'diagnostic package and ini in place'
+  Check ((FileSha (Join-Path $user 'Mods\Packages\ts3fixes.package')) -eq (FileSha (Join-Path $dg 'ts3fixes.package')) -and (FileSha (Join-Path $bin 'ts3native.ini')) -eq (FileSha (Join-Path $dg 'ts3native.ini')) -and (FileSha (Join-Path $bin 'ts3native.asi')) -eq (FileSha (Join-Path $dg 'ts3native-retail167.asi')) -and $o -match 'OK +ts3native\.asi version 0\.36\.999-diagtest \(kit 0\.36\.999-diagtest\)') 'diagnostic package, ini and its own asi in place, version read back'
   Check ([System.IO.File]::ReadAllText((Join-Path $user 'Mods\Resource.cfg')) -eq 'Priority 500 mine') 'existing Resource.cfg left alone'
   $o = Run @('-Mode', 'Uninstall', '-NoSystem', '-Yes', '-GameDir', $game, '-UserDir', $user)
   Check ($code -eq 0 -and (Get-Content -LiteralPath (Join-Path $user 'Mods\Packages\ts3fixes.package') -Raw) -match 'old fixes' -and (Get-Content -LiteralPath (Join-Path $bin 'ts3native.ini') -Raw) -match 'Mine=1' -and (Test-Path -LiteralPath (Join-Path $user 'Mods\Resource.cfg'))) 'diagnostic uninstall: old package and ini back, user Resource.cfg kept'
   Remove-Item -LiteralPath $dg -Recurse -Force; Remove-Item -LiteralPath (Join-Path $user 'Mods\Resource.cfg') -Force
+
+  Write-Host 'Install finds the user folder in a fake Documents (The Sims 3 + a newer "Sims 3 Backup"), moves an old ts3fixes and a second asi out'
+  $docs = Join-Path $sb 'FakeDocs'; $real = Join-Path $docs 'Electronic Arts\The Sims 3'; $bak = Join-Path $docs 'Electronic Arts\Sims 3 Backup'
+  foreach ($d in $real, $bak) { [void](New-Item -ItemType Directory -Force -Path (Join-Path $d 'Mods\Packages\Old'), (Join-Path $d 'Saves')); Set-Content -LiteralPath (Join-Path $d 'Options.ini') -Value '[options]' }
+  Get-ChildItem -LiteralPath $real -Recurse -Force | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-3) }
+  $oldPkg = Join-Path $real 'Mods\Packages\Old\ts3fixes_v0211b.package'; Set-Content -LiteralPath $oldPkg -Value 'old 0211b'
+  $oldAsi = Join-Path $bin 'ts3native-retail167.asi'; Set-Content -LiteralPath $oldAsi -Value 'old asi'
+  $bak0 = Tree $bak
+  $o = Run @('-Mode', 'Install', '-NoSystem', '-Yes', '-DocsDir', $docs, '-GameDir', $game)
+  Check ($code -eq 0 -and $o -match 'skipped \(named like a copy or backup' -and $o -match 'Sims 3 user folder: .*\\The Sims 3\r?\n') 'backup skipped, "The Sims 3" picked'; if ($code) { Write-Host $o }
+  Check ((FileSha (Join-Path $real 'Mods\Packages\ts3fixes.package')) -eq (FileSha $pkg) -and (Tree $bak) -eq $bak0) 'package in The Sims 3\Mods\Packages, backup folder untouched'
+  Check (-not (Test-Path -LiteralPath $oldPkg) -and -not (Test-Path -LiteralPath $oldAsi) -and @(Get-ChildItem -LiteralPath (Join-Path $real 'TS3Kit-Backup') -Recurse -Filter '*-moved-*').Count -eq 2) 'old ts3fixes package and second asi moved into the backup (not deleted)'
+  Check ($o -match 'OK +ts3native asi files the game loads: 1 \(ts3native\.asi\)' -and $o -match 'OK +ts3native\.asi version 0\.\d+\.\d+' -and $o -match 'OK +ts3fixes packages under .*: 1' -and $o -match 'Install check: OK') 'check after the install: OK lines'
+  $o = Run @('-Mode', 'Uninstall', '-NoSystem', '-Yes', '-DocsDir', $docs, '-GameDir', $game)
+  Check ($code -eq 0 -and (Get-Content -LiteralPath $oldPkg -Raw) -match 'old 0211b' -and (Get-Content -LiteralPath $oldAsi -Raw) -match 'old asi' -and -not (Test-Path -LiteralPath (Join-Path $real 'Mods\Packages\ts3fixes.package'))) 'uninstall puts the moved files back'
+  $o = Run @('-Mode', 'Install', '-NoSystem', '-Answers', 'n,y', '-DocsDir', $docs, '-GameDir', $game, '-UserDir', $real)
+  Check ($code -eq 2 -and $o -match 'MISMATCH ts3native asi files the game loads: 2' -and $o -match 'MISMATCH ts3fixes packages under .*: 2' -and $o -match 'also loaded: .*ts3fixes_v0211b' -and $o -match 'Install check: MISMATCH') 'moving declined: MISMATCH lines, exit 2'
+  $o = Run @('-Mode', 'Uninstall', '-NoSystem', '-Yes', '-GameDir', $game, '-UserDir', $real)
+  $die = Join-Path $docs 'Electronic Arts\Die Sims 3'; [void](New-Item -ItemType Directory -Force -Path $die); Set-Content -LiteralPath (Join-Path $die 'Options.ini') -Value '[options]'
+  $t1 = Tree $docs
+  $o = Run @('-Mode', 'Install', '-NoSystem', '-Yes', '-DocsDir', $docs, '-GameDir', $game)
+  Check ($code -ne 0 -and $o -match 'Several Sims 3 user folders' -and (Tree $docs) -eq $t1) 'two real-looking folders and -Yes: refused, nothing changed'
+  $o = Run @('-Mode', 'Install', '-NoSystem', '-Answers', '2,y,y', '-DocsDir', $docs, '-GameDir', $game)
+  Check ($code -eq 0 -and $o -match '(?s)1\. .*Die Sims 3.*2\. .*The Sims 3 .*number of the folder the game uses' -and (Test-Path -LiteralPath (Join-Path $real 'Mods\Packages\ts3fixes.package')) -and -not (Test-Path -LiteralPath (Join-Path $die 'Mods'))) 'two real-looking folders: listed newest first, the typed number is used'; if ($code) { Write-Host $o }
+  $o = Run @('-Mode', 'Uninstall', '-NoSystem', '-Yes', '-GameDir', $game, '-UserDir', $real)
+  Remove-Item -LiteralPath $docs -Recurse -Force; Remove-Item -LiteralPath $oldAsi -Force
 
   Write-Host 'Install refused on a Steam exe'
   $steam = Join-Path $sb 'Steam\The Sims 3'; $sbin = NewGame $steam 0x52DEC247 0xE5A000; $ts = Tree $steam

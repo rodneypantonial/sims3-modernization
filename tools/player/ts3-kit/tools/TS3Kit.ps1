@@ -14,6 +14,7 @@
 #   TS3Kit.bat -Mode Uninstall -GameDir "..."
 #   -UserDir "<Documents>\Electronic Arts\The Sims 3"   use this user folder
 #   -NoSystem      look only at -GameDir / -UserDir (no registry, no system, no event log); used by the tests
+#   -DocsDir <dir> tests only: a fake Documents folder whose Electronic Arts\* folders are searched like the real one
 #   -Mode SelfTest checks of the merge / mask / exe-header code on temp data, then exit
 # The diagnostic never writes outside its zip (and a temp staging folder it removes). The installer writes only
 # Game\Bin\ts3native.asi, Game\Bin\ts3native.ini, Mods\Packages\ts3fixes.package (and Mods\Resource.cfg when there is
@@ -24,10 +25,11 @@ param(
   [string[]]$ProcNames = @('TS3W', 'TS3'), [string]$DirectExe = '',   # tests only: a stub under another name, so no fake TS3W process shows up
   [string]$LinkDir = '', [string]$Answers = '',   # tests only: a folder of .lnk files instead of Desktop / Start Menu; comma-separated answers to the questions
   [ValidateSet('', 'Normal', 'Diag')][string]$Build = '',
-  [string]$GameDir = '', [string]$UserDir = '', [string]$OutDir = '', [switch]$Yes, [switch]$S3SS, [switch]$NoSystem
+  [string]$GameDir = '', [string]$UserDir = '', [string]$OutDir = '', [switch]$Yes, [switch]$S3SS, [switch]$NoSystem,
+  [string]$DocsDir = ''   # tests only: stands in for the Documents known folder (with -NoSystem)
 )
 $ErrorActionPreference = 'Stop'
-$KitVersion = '1119.1'
+$KitVersion = '1119.2'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $payload = Join-Path (Split-Path -Parent $here) 'payload'
 $CapBytes = 5MB          # copied text files above this are listed, not copied
@@ -216,7 +218,7 @@ function FindGames {
 function FindUserDirs {
   $docs = [ordered]@{}; $info = [ordered]@{}
   $addDoc = { param($p, $src) if ($p -and (Test-Path -LiteralPath $p)) { $k = "$p".TrimEnd('\').ToLower(); if (-not $docs.Contains($k)) { $docs[$k] = [ordered]@{ path = "$p".TrimEnd('\'); source = $src } } } }
-  $out = New-Object System.Collections.ArrayList
+  $out = New-Object System.Collections.ArrayList; $known = ''
   if ($UserDir) { [void]$out.Add([ordered]@{ path = $UserDir.TrimEnd('\'); docs = 'given on the command line'; expected = $true }) }
   if (-not $NoSystem) {
     $known = [Environment]::GetFolderPath('MyDocuments')
@@ -244,6 +246,9 @@ function FindUserDirs {
         foreach ($c2 in @(Try1 { Get-ChildItem -LiteralPath $c.FullName -Directory -Force -ErrorAction Stop } @())) { if (Test-Path -LiteralPath (Join-Path $c2.FullName 'Electronic Arts')) { & $addDoc $c2.FullName 'another Windows user (OneDrive)' } }
       }
     }
+  }
+  if ($DocsDir) { $known = $DocsDir; & $addDoc $DocsDir 'Documents given by -DocsDir (tests)' }
+  if ($docs.Count) {
     foreach ($d in $docs.Values) {
       $ea = Join-Path $d.path 'Electronic Arts'
       foreach ($c in @(Try1 { Get-ChildItem -LiteralPath $ea -Directory -Force -ErrorAction Stop } @())) {
@@ -838,7 +843,40 @@ function RunCapture([string]$game, [string]$how) {
 
 # ---------- installer ----------
 function BackupRoots([string]$user) { $r = @(); if ($user) { $r += (Join-Path $user 'TS3Kit-Backup') }; $r += (Join-Path (Split-Path -Parent $here) 'backup'); return $r }
-function PickUser { $u = @(FindUserDirs | Where-Object { Test-Path -LiteralPath $_.path }); $e = @($u | Where-Object { $_.expected }); if ($e.Count) { return $e[0].path }; if ($u.Count) { return $u[0].path }; return '' }
+# The user folder names the game itself creates (localized); a folder named like a copy is never picked.
+$GameUserNames = @('The Sims 3', 'Die Sims 3', 'Les Sims 3', 'Los Sims 3', 'De Sims 3')
+function IsCopyName([string]$n) { $n -match '(?i)backup|\bbak\b|\bcop(y|ia|ie)\b|kopie|\bold\b|\(\d+\)' }
+function LastActivity([string]$p) {   # newest write in Options.ini / Saves / DCCache / DeviceConfig.log (one level deep)
+  $t = [datetime]::MinValue
+  foreach ($n in 'Options.ini', 'Saves', 'DCCache', 'DeviceConfig.log') {
+    $f = Join-Path $p $n; if (-not (Test-Path -LiteralPath $f)) { continue }
+    $all = @(Get-Item -LiteralPath $f -Force) + @(Try1 { Get-ChildItem -LiteralPath $f -Force -ErrorAction Stop } @())
+    foreach ($i in $all) { if ($i -and $i.LastWriteTime -gt $t) { $t = $i.LastWriteTime } }
+  }
+  return $t
+}
+# Narrows the user folder candidates to the ones the game can be using, newest activity first: no copy / backup names;
+# then under the Documents folder the game uses; then the game's own folder names; then with an Options.ini.
+function RankUsers($cands) {
+  $c = @($cands | Where-Object { -not (IsCopyName (Split-Path -Leaf $_.path)) })
+  foreach ($f in { $_.expected }, { $GameUserNames -contains (Split-Path -Leaf $_.path) }, { Test-Path -LiteralPath (Join-Path $_.path 'Options.ini') }) {
+    $n = @($c | Where-Object $f); if ($n.Count) { $c = $n }
+  }
+  return @($c | Sort-Object { LastActivity $_.path } -Descending)
+}
+function PickUser {
+  $u = @(FindUserDirs | Where-Object { Test-Path -LiteralPath $_.path })
+  foreach ($x in $u) { if (IsCopyName (Split-Path -Leaf $x.path)) { Say "  skipped (named like a copy or backup, the game does not use it): $($x.path)" } }
+  $r = @(RankUsers $u)
+  if ($r.Count -eq 0) { Say 'No Sims 3 user folder found that the game uses (copies and backups are never picked).' 'Yellow'; return '' }
+  if ($r.Count -eq 1) { Say "Sims 3 user folder: $($r[0].path)"; return $r[0].path }
+  Say 'Several Sims 3 user folders look like the one the game uses:' 'Yellow'
+  $i = 0; foreach ($x in $r) { $i++; Say "  $i. $($x.path)   (last activity $(Stamp (LastActivity $x.path)))" }
+  if ($Yes) { throw 'Several Sims 3 user folders found (listed above). Pass -UserDir "<the one the game uses>". Nothing was changed.' }
+  $a = Ask "Type the number of the folder the game uses (1-$($r.Count)), or Enter to cancel"
+  if ($a -match '^\d+$' -and [int]$a -ge 1 -and [int]$a -le $r.Count) { return $r[[int]$a - 1].path }
+  return ''
+}
 function CheckGameForInstall([string]$game) {
   $exe = Join-Path $game 'Game\Bin\TS3W.exe'
   if (-not (Test-Path -LiteralPath $exe)) { throw "No Game\Bin\TS3W.exe in $game" }
@@ -851,21 +889,24 @@ $StdResourceCfg = "Priority 500`r`nPackedFile Packages/*.package`r`nPackedFile P
 function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
   CheckGameForInstall $game
   $bin = Join-Path $game 'Game\Bin'
-  # payload\diag (optional): a diagnostic ts3fixes.package + ts3native.ini that log more; same asi, same backup / restore
+  # payload\diag (optional): a diagnostic ts3fixes.package + ts3native.ini that log more, plus its own asi when the
+  # diagnostic needs native code (payload\diag\ts3native-retail167.asi); same backup / restore
   $diag = Join-Path $payload 'diag'; $useDiag = $false
   if (Test-Path -LiteralPath $diag) {
     if ($Build) { $useDiag = ($Build -eq 'Diag') }
     elseif (-not $Yes) { $useDiag = ((Ask 'Install the normal test build (N) or the diagnostic build (D, logs more for us)? (N/D)') -match '^[Dd]') }
   } elseif ($Build -eq 'Diag') { throw 'No payload\diag folder in this kit: there is no diagnostic build to install. Nothing was changed.' }
   $src = $payload; if ($useDiag) { $src = $diag }
-  $srcAsi = Join-Path $payload 'ts3native-retail167.asi'; $srcIni = Join-Path $src 'ts3native.ini'; $srcPkg = Join-Path $src 'ts3fixes.package'; $srcToml = Join-Path $payload 'S3SS-tunings.toml'
+  $srcAsi = Join-Path $payload 'ts3native-retail167.asi'; $diagAsi = $useDiag -and (Test-Path -LiteralPath (Join-Path $diag 'ts3native-retail167.asi'))
+  if ($diagAsi) { $srcAsi = Join-Path $diag 'ts3native-retail167.asi' }
+  $srcIni = Join-Path $src 'ts3native.ini'; $srcPkg = Join-Path $src 'ts3fixes.package'; $srcToml = Join-Path $payload 'S3SS-tunings.toml'
   foreach ($f in $srcAsi, $srcIni, $srcPkg, $srcToml) { if (-not (Test-Path -LiteralPath $f)) { throw "Kit file missing: $f. Extract the whole zip first." } }
-  if ((Sha $srcAsi) -ne $RcAsiSha -or (-not $useDiag -and ((Sha $srcIni) -ne $RcIniSha -or (Sha $srcPkg) -ne $RcPkgSha))) { throw 'The kit''s payload files do not match their expected sha256 (damaged download?). Nothing was changed.' }
+  if ((-not $diagAsi -and (Sha $srcAsi) -ne $RcAsiSha) -or (-not $useDiag -and ((Sha $srcIni) -ne $RcIniSha -or (Sha $srcPkg) -ne $RcPkgSha))) { throw 'The kit''s payload files do not match their expected sha256 (damaged download?). Nothing was changed.' }
   if (-not $user) { throw 'No Sims 3 user folder (Documents\Electronic Arts\The Sims 3) found for ts3fixes.package. Start the game once, or pass -UserDir. Nothing was changed.' }
   $utf8 = New-Object System.Text.UTF8Encoding($false)
   $kind = $(if ($useDiag) { 'diagnostic build' } else { 'test build' })
   $plan = @(
-    [ordered]@{ target = (Join-Path $bin 'ts3native.asi'); bytes = [System.IO.File]::ReadAllBytes($srcAsi); what = 'retail test build' },
+    [ordered]@{ target = (Join-Path $bin 'ts3native.asi'); bytes = [System.IO.File]::ReadAllBytes($srcAsi); what = "retail $kind" },
     [ordered]@{ target = (Join-Path $bin 'ts3native.ini'); bytes = [System.IO.File]::ReadAllBytes($srcIni); what = "$kind default settings" },
     [ordered]@{ target = (Join-Path $user 'Mods\Packages\ts3fixes.package'); bytes = [System.IO.File]::ReadAllBytes($srcPkg); what = "ts3fixes script mod ($kind)" })
   $cfg = Join-Path $user 'Mods\Resource.cfg'
@@ -888,17 +929,27 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
     $p['existed'] = (Test-Path -LiteralPath $p.target)
     if ($p.existed -and (Sha $p.target) -eq $p.sha) { Say "  already in place: $($p.target)" } else { $todo += $p }
   }
-  if ($todo.Count -eq 0) { Say 'Everything is already installed. Nothing to do.' 'Green'; return $true }
+  # Other ts3native asis in Bin and other ts3fixes packages anywhere under Mods: the game loads them all, and mixed
+  # versions break things. They are moved into the backup folder (never deleted); uninstall puts them back.
+  $moves = @(Strays $bin $user | ForEach-Object { [ordered]@{ target = $_ } })
+  if ($moves.Count) {
+    Say ''; Say 'Found other copies the game would load as well (mixed versions break things):' 'Yellow'
+    foreach ($m in $moves) { Say "  $($m.target)   sha $(Sha12 $m.target)" }
+    if (-not $Yes -and (Ask 'Move them into the kit''s backup folder (not deleted; uninstall puts them back)? (Y/N)') -notmatch '^[Yy]') { $moves = @(); Say '  Left in place: the check after the install will say MISMATCH.' 'Yellow' }
+  }
+  if ($todo.Count -eq 0 -and $moves.Count -eq 0) { Say 'Everything is already installed. Nothing to do.' 'Green'; return (VerifyInstall $bin $user $srcAsi $plan[2].sha) }
   $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
   $bdir = Join-Path (BackupRoots $user)[0] $stamp
   Say ''; Say 'The installer will:'
   foreach ($p in $todo) { Say "  $(if ($p.existed) { 'replace' } else { 'add    ' }) $($p.target)   ($($p.what))" }
+  foreach ($m in $moves) { Say "  move    $($m.target)   (into the backup folder)" }
   Say "  first copy the current files (and Options.ini, which is not changed) to $bdir"
   Say '  TS3W.exe and Options.ini are not changed.'
   if (-not $Yes) { $a = Ask 'Go ahead? (Y/N)'; if ($a -notmatch '^[Yy]') { Say 'Cancelled. Nothing was changed.'; return $false } }
   [void](New-Item -ItemType Directory -Force -Path $bdir)
   $entries = @(); $i = 0
   foreach ($p in $todo) { $i++; $bn = ''; if ($p.existed) { $bn = "$i-" + (Split-Path -Leaf $p.target); Copy-Item -LiteralPath $p.target -Destination (Join-Path $bdir $bn) }; $entries += [ordered]@{ target = $p.target; existed = [bool]$p.existed; backup = $bn; installedSha = $p.sha } }
+  foreach ($m in $moves) { $i++; $bn = "$i-moved-" + (Split-Path -Leaf $m.target); Copy-Item -LiteralPath $m.target -Destination (Join-Path $bdir $bn); $entries += [ordered]@{ target = $m.target; existed = $true; backup = $bn; installedSha = '' } }
   if ($user -and (Test-Path -LiteralPath (Join-Path $user 'Options.ini'))) { Copy-Item -LiteralPath (Join-Path $user 'Options.ini') -Destination (Join-Path $bdir 'Options.ini.safety-copy') }
   $man = [ordered]@{ kit = $KitVersion; created = $stamp; game = $game; entries = $entries }
   [System.IO.File]::WriteAllText((Join-Path $bdir 'manifest.json'), ($man | ConvertTo-Json -Depth 5), $utf8)
@@ -909,6 +960,7 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
       if ((Sha $p.target) -ne $p.sha) { throw "sha256 check failed after writing $($p.target)" }
       Say "  written and verified: $($p.target)  sha $($p.sha.Substring(0, 12))"
     }
+    foreach ($m in $moves) { Remove-Item -LiteralPath $m.target -Force; Say "  moved into the backup: $($m.target)" }
   } catch {
     Say "Install failed: $($_.Exception.Message)" 'Red'
     if ($_.Exception.GetBaseException() -is [System.UnauthorizedAccessException]) { Say 'Windows refused the write. If the game is under Program Files, right-click TS3Kit.bat and choose "Run as administrator".' 'Yellow' }
@@ -919,7 +971,33 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
   if (-not @(Get-ChildItem -LiteralPath $bin -File | Where-Object { $_.Name -match '^(dinput8|dinput|wininet|winmm|version|d3d9|dsound|winhttp)\.dll$' }).Count) { Say 'Warning: no ASI loader dll seen in Game\Bin. ts3native.asi needs one (as any .asi mod does), or it will not load.' 'Yellow' }
   Say "Installed ($kind). Backup: $bdir" 'Green'
   Say 'After a game start the log is Game\Bin\ts3native.log; it should say "host build: retail 1.67".'
-  return $true
+  return (VerifyInstall $bin $user $srcAsi $plan[2].sha)
+}
+# Every ts3native*.asi an ASI loader could load (Bin, Bin\scripts, Bin\plugins) and every ts3fixes*.package under Mods.
+function AllAsis([string]$bin) { foreach ($d in '', 'scripts', 'plugins') { Try1 { Get-ChildItem -LiteralPath (Join-Path $bin $d) -File -Filter 'ts3native*.asi' -ErrorAction Stop | Where-Object { $_.Extension -eq '.asi' } | ForEach-Object { $_.FullName } } @() } }
+function AllFixesPkgs([string]$user) { Try1 { Get-ChildItem -LiteralPath (Join-Path $user 'Mods') -Recurse -File -Filter '*.package' -ErrorAction Stop | Where-Object { $_.Extension -eq '.package' -and $_.Name -match '(?i)ts3fixes' } | ForEach-Object { $_.FullName } } @() }
+function Strays([string]$bin, [string]$user) {
+  @(AllAsis $bin) | Where-Object { $_ -ne (Join-Path $bin 'ts3native.asi') }
+  @(AllFixesPkgs $user) | Where-Object { $_ -ne (Join-Path $user 'Mods\Packages\ts3fixes.package') }
+}
+# The version the asi carries (ts3native has no version resource): its most frequent 0.N.N[-tag] string.
+function AsiVersion([string]$p) {
+  $m = @(Try1 { [regex]::Matches([System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($p)), '\b0\.\d{1,3}\.\d{1,4}(-[A-Za-z0-9]+)*') } @())
+  if (-not $m.Count) { return '?' }
+  return ($m | Group-Object Value | Sort-Object Count -Descending | Select-Object -First 1).Name
+}
+function OkLine([bool]$r, [string]$text) { Say "  $(if ($r) { 'OK      ' } else { 'MISMATCH' }) $text" $(if ($r) { 'Green' } else { 'Red' }); return $r }
+function VerifyInstall([string]$bin, [string]$user, [string]$srcAsi, [string]$pkgSha) {
+  Say 'Check after the install:'
+  $asi = Join-Path $bin 'ts3native.asi'; $asis = @(AllAsis $bin); $want = AsiVersion $srcAsi; $have = AsiVersion $asi
+  $a = OkLine ($asis.Count -eq 1 -and $asis[0] -eq $asi) "ts3native asi files the game loads: $($asis.Count) ($((@($asis) | ForEach-Object { Split-Path -Leaf $_ }) -join ', ')); expected only ts3native.asi"
+  $b = OkLine ($want -ne '?' -and $have -eq $want) "ts3native.asi version $have (kit $want)"
+  $pk = @(AllFixesPkgs $user); $target = Join-Path $user 'Mods\Packages\ts3fixes.package'
+  $c = OkLine ($pk.Count -eq 1 -and $pk[0] -eq $target -and (Sha $target) -eq $pkgSha) "ts3fixes packages under $user\Mods: $($pk.Count), sha $(Sha12 $target) (kit $($pkgSha.Substring(0, 12)))"
+  foreach ($x in $pk) { if ($x -ne $target) { Say "           also loaded: $x   sha $(Sha12 $x)" 'Red' } }
+  if ($a -and $b -and $c) { Say 'Install check: OK' 'Green'; return $true }
+  Say 'Install check: MISMATCH (see above). Move the extra files out of Game\Bin / Mods, or run the install again and answer Y to moving them.' 'Red'
+  return $false
 }
 function RestoreBackup([string]$bdir) {
   $man = Get-Content -LiteralPath (Join-Path $bdir 'manifest.json') -Raw | ConvertFrom-Json
@@ -979,6 +1057,31 @@ function SelfTest {
   [BitConverter]::GetBytes([uint32]0x52D872DA).CopyTo($b, 0x88); [BitConverter]::GetBytes([uint16]0x0122).CopyTo($b, 0x96); [BitConverter]::GetBytes([uint32]0xE5B000).CopyTo($b, 0x80 + 24 + 56)
   [System.IO.File]::WriteAllBytes($tmp, $b)
   try { $pe = PeInfo $tmp; Check ($pe.edition -eq 'retail 1.67' -and $pe.largeAddressAware) 'exe header: retail 1.67 with Large Address Aware' } finally { Remove-Item -LiteralPath $tmp -Force }
+  Check ((@('Sims 3 Backup', 'The Sims 3 Backup', 'The Sims 3 - Copy', 'The Sims 3 (2)', 'The Sims 3 old', 'Copia de The Sims 3', 'The Sims 3 bak') | Where-Object { -not (IsCopyName $_) }).Count -eq 0 -and
+    (@('The Sims 3', 'Die Sims 3', 'Sims 3', 'The Sims 3 Gold') | Where-Object { IsCopyName $_ }).Count -eq 0) 'copy / backup folder names'
+  $fx = Join-Path ([System.IO.Path]::GetTempPath()) "ts3kit-selftest-$PID"
+  try {
+    function Fx([string]$name, [int]$ageDays, [bool]$opts = $true, [string]$docs = 'Docs') {
+      $p = Join-Path $fx "$docs\Electronic Arts\$name"; [void](New-Item -ItemType Directory -Force -Path (Join-Path $p 'Saves\Town.sims3'))
+      if ($opts) { Set-Content -LiteralPath (Join-Path $p 'Options.ini') -Value '[options]' }
+      $t = (Get-Date).AddDays(-$ageDays); Get-ChildItem -LiteralPath $p -Recurse -Force | ForEach-Object { $_.LastWriteTime = $t }; (Get-Item -LiteralPath $p).LastWriteTime = $t
+      return [ordered]@{ path = $p; expected = ($docs -eq 'Docs') }
+    }
+    $main = Fx 'The Sims 3' 5; $bak = Fx 'The Sims 3 Backup' 1; $bak2 = Fx 'Sims 3 Backup' 0
+    $r = @(RankUsers @($bak2, $bak, $main))
+    Check ($r.Count -eq 1 -and $r[0].path -eq $main.path) 'user folder: "The Sims 3" wins over newer "Sims 3 Backup" / "The Sims 3 Backup" (sorted first)'
+    Check (@(RankUsers @($bak2, $bak)).Count -eq 0) 'user folder: only backups = none picked'
+    $die = Fx 'Die Sims 3' 2
+    $r = @(RankUsers @($main, $die))
+    Check ($r.Count -eq 2 -and $r[0].path -eq $die.path) 'user folder: two real-looking folders = both offered (ask), newest first'
+    $plain = Fx 'Sims 3' 0; $noopt = Fx 'Les Sims 3' 9 $false; $other = Fx 'The Sims 3' 0 $true 'OtherDocs'
+    $r = @(RankUsers @($plain, $main, $other))
+    Check ($r.Count -eq 1 -and $r[0].path -eq $main.path) 'user folder: game''s own name in the game''s Documents beats a renamed folder and another Documents folder'
+    $r = @(RankUsers @($noopt, $main))
+    Check ($r.Count -eq 1 -and $r[0].path -eq $main.path) 'user folder: Options.ini decides between game-named folders'
+    $asi = Join-Path $fx 'v.asi'; [System.IO.File]::WriteAllBytes($asi, [System.Text.Encoding]::ASCII.GetBytes("x0.36.2`0ts3native 0.36.276-abdiag2`0release: 0.36.276-abdiag2`0"))
+    Check ((AsiVersion $asi) -eq '0.36.276-abdiag2' -and (AsiVersion (Join-Path $fx 'none.asi')) -eq '?') 'asi version read-back'
+  } finally { if (Test-Path -LiteralPath $fx) { Remove-Item -LiteralPath $fx -Recurse -Force } }
   if ($script:stFail) { Write-Host "SelfTest: $($script:stFail) FAIL" -ForegroundColor Red; exit 1 } else { Write-Host 'SelfTest: 0 FAIL' }
 }
 
@@ -990,8 +1093,8 @@ try {
   switch ($Mode) {
     'Diag' { [void](RunDiag @()) }
     'Capture' { if (-not $GameDir) { throw 'Capture needs -GameDir "<game folder>"' }; [void](RunCapture $GameDir.TrimEnd('\') $Launch) }
-    'Install' { if (-not $GameDir) { throw 'Install needs -GameDir "<game folder>"' }; $u = $UserDir; if (-not $u -and -not $NoSystem) { $u = PickUser }; if (-not (DoInstall $GameDir.TrimEnd('\') $u ([bool]$S3SS))) { exit 2 } }
-    'Uninstall' { if (-not $GameDir) { throw 'Uninstall needs -GameDir "<game folder>"' }; $u = $UserDir; if (-not $u -and -not $NoSystem) { $u = PickUser }; if (-not (DoUninstall $GameDir.TrimEnd('\') $u)) { exit 2 } }
+    'Install' { if (-not $GameDir) { throw 'Install needs -GameDir "<game folder>"' }; $u = $UserDir; if (-not $u -and (-not $NoSystem -or $DocsDir)) { $u = PickUser }; if (-not (DoInstall $GameDir.TrimEnd('\') $u ([bool]$S3SS))) { exit 2 } }
+    'Uninstall' { if (-not $GameDir) { throw 'Uninstall needs -GameDir "<game folder>"' }; $u = $UserDir; if (-not $u -and (-not $NoSystem -or $DocsDir)) { $u = PickUser }; if (-not (DoUninstall $GameDir.TrimEnd('\') $u)) { exit 2 } }
     'Menu' {
       while ($true) {
         Write-Host ''
