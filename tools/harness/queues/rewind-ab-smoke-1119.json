@@ -1,0 +1,157 @@
+{
+  "note": "rewind-ab-smoke-1119 (PREPARED, NOT RUN; correctness smoke, no timing): proves rewind for A/B arms after bugfix/rewind-ab-1119 (docs/270 §40: steady thread set before the snapshot, ping-loop wait capped by payback, exited-thread refusal names its TS3W callers). Needs bugfix/rewind-ab-1119 merged into the checkout queue.ts runs from and tools/harness/rewind/build.cmd run after it (rewindReady refuses a stale exe). Bin state apex-rewind (node tools/harness/queue-rewind.ts state <this file> prints it). IP, where chain-night-1118 step 4 refused (thread 59696, start msvcr80.dll+29e1, exited after the snapshot). Order: OFF-1 fresh load + snapshot, ON rewound, OFF-2 rewound (same build set; arms differ only by runtime fixesOn/fixesOff). Pass: queue log (1) ip-rwab-off-1 'rewind: thread set steady after N s' and 'rewind snapshot taken (N ms)' with N below this run's fresh start (~141 s on IP) and no 'settle ping loop' line; (2) ip-rwab-on and ip-rwab-off-2 row.start 'rewind (N ms)'; (3) summary 'rewind: 2 of 2 planned jobs started from a rewind'; (4) arm read-backs: ON unseen_park_held>=1, OFF <1 (fixesRequire). A refusal is data, not a PASS: 'not steady' or 'exited after the snapshot ..., called from TS3W.exe+X' names the thread to classify (docs/36 §4). Household: unseenpark exempts household, selected and unknown-scope Sims; script errors 0. Run after the rc-1119b release-verify chain unless Rodney says otherwise: node tools/harness/queue.ts tools/harness/queues/rewind-ab-smoke-1119.json",
+  "rewind": "auto",
+  "jobs": [
+    {
+      "id": "ip-rwab-off-1",
+      "note": "[est 9 min] OFF arm, fresh launch + load; the queue snapshots after the load (steady thread set first). Compare snapshot ms with this job's start ms.",
+      "asi": "game-copy/ts3native.asi.rc-1119b",
+      "iniBase": "game-copy/ts3native.ini.rc-1119b",
+      "fixesPackage": "game-copy/ts3fixes.package.rc-1119b",
+      "pinReason": "pinned 2026-11-19 to RC set rc-1119b (0.36.295-rc1119b: [Rewind] Park=1 forces DxDiagCache 2, so no COM ping loop at the snapshot); install game-copy/ts3agent.package.rc-1119b as build/ts3agent.package",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "save": "Baseline-IP-Spring",
+      "timeoutMin": 20,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.295-rc1119b ": 1,
+        "^\\[Rewind\\] Park on: ": 1
+      },
+      "regexCases": {
+        "^ts3native 0\\.36\\.295-rc1119b ": {
+          "match": [
+            "ts3native 0.36.295-rc1119b 2026-11-19 14:10:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.293-m1119s 2026-11-19 05:01:02",
+            "ts3native 0.36.292-rc1119a 2026-11-19 02:34:18"
+          ]
+        },
+        "^\\[Rewind\\] Park on: ": {
+          "match": [
+            "[Rewind] Park on: the route worker parks in its idle wait when Local\\rewind-ts3n-59840 asks"
+          ],
+          "noMatch": [
+            "[Rewind] Park off",
+            "prior log: [Rewind] Park on: the route worker parks"
+          ]
+        }
+      },
+      "stopQueueOnFail": true,
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 4,
+          "noSamplers": true,
+          "fixesReport": "unseen_park_",
+          "fixesOff": "unseenpark",
+          "fixesRequire": "unseen_park_held<1"
+        }
+      }
+    },
+    {
+      "id": "ip-rwab-on",
+      "note": "[est 6 min] ON arm from a rewind to off-1's snapshot (row.start 'rewind (N ms)').",
+      "asi": "game-copy/ts3native.asi.rc-1119b",
+      "iniBase": "game-copy/ts3native.ini.rc-1119b",
+      "fixesPackage": "game-copy/ts3fixes.package.rc-1119b",
+      "pinReason": "pinned 2026-11-19 to RC set rc-1119b (0.36.295-rc1119b: [Rewind] Park=1 forces DxDiagCache 2, so no COM ping loop at the snapshot); install game-copy/ts3agent.package.rc-1119b as build/ts3agent.package",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "save": "Baseline-IP-Spring",
+      "timeoutMin": 20,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.295-rc1119b ": 1,
+        "^\\[Rewind\\] Park on: ": 1
+      },
+      "regexCases": {
+        "^ts3native 0\\.36\\.295-rc1119b ": {
+          "match": [
+            "ts3native 0.36.295-rc1119b 2026-11-19 14:10:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.293-m1119s 2026-11-19 05:01:02",
+            "ts3native 0.36.292-rc1119a 2026-11-19 02:34:18"
+          ]
+        },
+        "^\\[Rewind\\] Park on: ": {
+          "match": [
+            "[Rewind] Park on: the route worker parks in its idle wait when Local\\rewind-ts3n-59840 asks"
+          ],
+          "noMatch": [
+            "[Rewind] Park off",
+            "prior log: [Rewind] Park on: the route worker parks"
+          ]
+        }
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 4,
+          "noSamplers": true,
+          "fixesReport": "unseen_park_",
+          "fixesOn": "unseenpark",
+          "fixesRequire": "unseen_park_held>=1,unseenpark_household_held<1"
+        }
+      }
+    },
+    {
+      "id": "ip-rwab-off-2",
+      "note": "[est 6 min] OFF arm again from a rewind (row.start 'rewind (N ms)').",
+      "asi": "game-copy/ts3native.asi.rc-1119b",
+      "iniBase": "game-copy/ts3native.ini.rc-1119b",
+      "fixesPackage": "game-copy/ts3fixes.package.rc-1119b",
+      "pinReason": "pinned 2026-11-19 to RC set rc-1119b (0.36.295-rc1119b: [Rewind] Park=1 forces DxDiagCache 2, so no COM ping loop at the snapshot); install game-copy/ts3agent.package.rc-1119b as build/ts3agent.package",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "save": "Baseline-IP-Spring",
+      "timeoutMin": 20,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.295-rc1119b ": 1,
+        "^\\[Rewind\\] Park on: ": 1
+      },
+      "regexCases": {
+        "^ts3native 0\\.36\\.295-rc1119b ": {
+          "match": [
+            "ts3native 0.36.295-rc1119b 2026-11-19 14:10:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.293-m1119s 2026-11-19 05:01:02",
+            "ts3native 0.36.292-rc1119a 2026-11-19 02:34:18"
+          ]
+        },
+        "^\\[Rewind\\] Park on: ": {
+          "match": [
+            "[Rewind] Park on: the route worker parks in its idle wait when Local\\rewind-ts3n-59840 asks"
+          ],
+          "noMatch": [
+            "[Rewind] Park off",
+            "prior log: [Rewind] Park on: the route worker parks"
+          ]
+        }
+      },
+      "run": {
+        "profile": {
+          "seed": 12345,
+          "minutes": 4,
+          "noSamplers": true,
+          "fixesReport": "unseen_park_",
+          "fixesOff": "unseenpark",
+          "fixesRequire": "unseen_park_held<1"
+        }
+      }
+    }
+  ]
+}

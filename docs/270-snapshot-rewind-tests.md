@@ -1868,6 +1868,35 @@ pilot-b FAIL at 02:14:38 UTC, "sim clock stuck at day 15 11:53 for ~60 s".
   sgr fallback), so the graphics presets stay the same; it also saves the ~60 s DxDiag init per launch. Needs a Steam/EA address
   gate and one game run.
 
+## 40. A/B arms: 0 of 2 rewinds in chain-night-1118 step 4 (2026-11-19, branch `bugfix/rewind-ab-1119`)
+
+z1-m1-timing-1116-master-1117b (asi 0.36.269-mb1117): "0 of 2 planned jobs started from a rewind, 2 refused ... ~0 min saved
+vs fresh starts (141 s each)" [measured, probe-out/queue/chain-night-1118-4-z1-m1-timing-1116-master-1117b.out].
+
+1. **Snapshot cost 283 s / 292 s.** Components (log times): settle busy 60 s + settle ping loop 213 s / 210 s + probe agent
+   out ~1 s + snapshot ~9 s / ~20 s. The ping loop is TS3W's own DxDiag VRAM query (§39). Since 0.36.270 `[Rewind] Park=1`
+   forces `DxDiagCache=2` (no DxDiag): chain-1117h bp-ddc-park1 logged "settle busy 0 s", "snapshot taken (6461 ms)", and
+   park2 "start: rewind (9247 ms)" [measured]. The z1-m1 queue was pinned to 0.36.269, before that. queue-rewind.ts now caps
+   the ping-loop wait to what the later jobs of the group pay back (`pingBudgetS`: later x (fresh - rewind) - BUSY_S, at
+   most PING_S; 1 later job = 52 s, 0 = skipped with a log line).
+2. **Thread 59696 (start msvcr80.dll+29e1) exited after the snapshot.** `+29e1` is the CRT's `_threadstartex`, so the
+   start names no owner: every EA thread made by `_beginthreadex`/`EAThread_Begin` starts there (docs/36 §4). The refusal
+   stays (a thread cannot be made again; its TEB pages are gone; the game would hold a dead thread's handle, id and CRT
+   `_tiddata`). Changes: (a) the refusal now scans the snapshot copy of that thread's stack for return addresses into a
+   non-system module that follow a call ("..., called from TS3W.exe+X, ..."; toy selftest: "called from rewind-toy.exe+");
+   (b) snapshot precondition `steady <s> [window]`: with the game paused, the route worker parked and the probe agent out,
+   no thread may start or end for STEADY_WINDOW_S (10 s) in a row, at most STEADY_S (60 s); else the snapshot is refused
+   (code 2) naming the threads that came or went with their start site, and the group starts fresh. A transient worker
+   is waited out; a long-lived thread that the job itself ends (world or streaming change) still reaches the backstop
+   refusal, now with its TS3W callers, so that job kind can be marked not rewindable. Toy fixtures: steady toy ->
+   steady at once; a thread made every 300 ms -> "not steady ... started;" and no snapshot; steady, snapshot, then a
+   steady thread ends -> "exited after the snapshot".
+3. **"rewind (0 groups)" in most queues.** `REWIND_DEFAULT` is `off` (queue-rewind.ts) and only queues with
+   `"rewind": "auto"` group; that is the whole cause for ABBA queues whose arms differ by `profile.fixesOn/fixesOff`
+   (mono-park-timing-1117 with `TS3_REWIND=auto`: 9 of 12 jobs from a rewind, 3 groups). Arms that differ by an ini value
+   (m2-motive-time: `MonoJit.YRows` 0/1) are different start keys and never group: they need the switch set at runtime
+   (`native_set` step or `profile.ab`). Default `auto` waits for tools/harness/queues/rewind-ab-smoke-1119.json to pass.
+
 ## Spike on the toy process, first version (2026-11-15, history)
 
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
