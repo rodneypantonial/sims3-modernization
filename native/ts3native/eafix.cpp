@@ -934,7 +934,7 @@ static bool ApplySlaveLink(const wchar_t* ini) {
 #ifdef TS3A_TABLE
     if (ts3a_noaddr) { Log("SKIP ea fix SlaveUnlink / DeadSlaveTrip: no EA 1.69 address, docs/232 §8"); return false; }
 #endif
-    if (GetPrivateProfileIntW(L"EaCrashFixes", L"SlaveUnlink", 0, ini)) {
+    if (GetPrivateProfileIntW(L"EaCrashFixes", L"SlaveUnlink", 1, ini)) {
         if (FpCallOk(SL_SET_SITE, SL_SET) && FpCallOk(SL_DTOR_SITE, SL_DTOR) && FpRedirect(SL_SET_SITE, (const void*)&SlSetHook) &&
             FpRedirect(SL_DTOR_SITE, (const void*)&SlDtorHook)) {
             ts3native_slavelink.unlinkOn = 1, keep = true;
@@ -942,7 +942,7 @@ static bool ApplySlaveLink(const wchar_t* ini) {
                 "off its master's slave list before it is freed");
         } else Log("SKIP ea fix: SlaveUnlink: calls at 0x%08X / 0x%08X differ: not installed", SL_SET_SITE, SL_DTOR_SITE);
     }
-    if (GetPrivateProfileIntW(L"EaCrashFixes", L"DeadSlaveTrip", 0, ini)) {
+    if (GetPrivateProfileIntW(L"EaCrashFixes", L"DeadSlaveTrip", 1, ini)) {
         bool ok = true;
         for (int i = 0; i < 4; i++) ok = ok && FpCallOk(kSlTripSites[i], SL_GET);
         for (int i = 0; i < 4 && ok; i++) ok = FpRedirect(kSlTripSites[i], (const void*)&SlTripGet);
