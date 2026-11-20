@@ -1,5 +1,5 @@
 {
-  "note": "Smoke of the core-mod tester kit 1120.k1 payload (Steam build of the same source; the kit asi is the retail table build). One BP job, Mode=1 as in the release ini, kit diag ini. Correctness only: version read-back, CoreModMatch line, normalized hits, no mismatch / fault, 0 script errors.",
+  "note": "Smoke of the core-mod tester kit 1120.k1 payload (Steam build of the same source; the kit asi is the retail table build). One BP job, Mode=1 as in the release ini, kit diag ini. Correctness only: version read-back, CoreModMatch line, normalized hits, no mismatch / fault, 0 script errors. 11-21: the refusal-summary count is written at the first tick and after a save only, so the job requires the per-method normalized-hit line instead (the first run FAILed hollow on it: 28 hits, 0 mismatch).",
   "rewind": "off",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -140,8 +140,7 @@
         "OK   mono jit \\(docs/527\\): Mode=1, .*code region 12288 KB \\(CodeKB\\), 8192 methods \\(MaxMethods\\)": 1,
         "^jit: refusals by reason \\(": 1,
         "^OK   mono jit core-mod match \\(docs/537 .34\\): CoreModMatch=1, 117 normalized rows \\+ 1 YRows, form jn1$": 1,
-        "^jit: \\S+ matched by the token-normalized IL hash \\([0-9]+ bytes, CoreModMatch, docs/537 .34\\)$": 1,
-        "^jit: refusals by reason \\(.*; [1-9][0-9]* matched by the normalized hash$": 1
+        "^jit: \\S+ matched by the token-normalized IL hash \\([0-9]+ bytes, CoreModMatch, docs/537 .34\\)$": 1
       },
       "logForbid": {
         "jit verify MISMATCH": 0,
