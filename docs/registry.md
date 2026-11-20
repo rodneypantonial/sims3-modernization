@@ -738,7 +738,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1263 | reserved (save-ip-portable-1119, `fixes-1263`) | swaps refused: would move saved task frames (docs/293) |
 | 1264-1269 | `BoatTaxiMemo.cs` (`fixes-1264`, docs/851, PR #581; his 3974-3979 clashed with #540 and the contributor range is full), `boattaximemo` | built 2026-11-18 (any Boat since 2026-11-19), ON since import 2026-11-19, proven in game 2026-11-19 (forced repro `ip-boat-nopath-memo`, Isla Paradiso, off BROKEN / on FIXED): boat no-path failures recorded (1264) / rider routes with the boat off (1265) / of those succeeded (1266) / stranded boat plans answered (1267) / ms those answers stand for (1268) / refused (household, selected, unknown) or errors (1269) |
 | 1270-1291 | `JobYieldRoad.cs` + `RouteBackoff.cs` AsyncWait (`fixes-1270`, docs/800, PR #473; his 3400-3421 clashed with #516/#518), `jobyieldroad`, `jobyieldroadow`, `jobyieldspawn`, `jobyieldready`, `jobyieldfp` | built 2026-11-16, ON since import 2026-11-19 (his 17-job soak 2026-11-19, all PASS, each fired): step-aside asks / sleeps / ms slept / cars or objects gone per site (1270-1274 road, 1275-1276 ready, 1277-1279 fp, 1280-1284 spawn, 1285-1291 roadow) |
-| **1292+** | next free | reserve here  |
+| 1476-1481 | `Fixes.cs` SafeSpot (`fixes-1476`, docs/808, PR #511; his 3531-3536 clashed with Wishes86 3529-3540), `safespotdedupe` | built 2026-11-20, ON since import 2026-11-20 (Instantiator kSafeSpotDedupe true): fresh retry found the same spot / another / none / a spot after none (counted always); fresh tries stopped / second verified tries skipped (switch on) |
+| **1482+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

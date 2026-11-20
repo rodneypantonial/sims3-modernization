@@ -129,6 +129,7 @@ export const EXEMPT: Record<string, string> = {
   doorgen: 'Dalexlol PR #430 (docs/585): bumps ts3native door generation for DoorMemoX=3; judged by his harness evidence and the DoorMemo selftest, no forced repro',
   eventcost: DIAG + ' (docs/545 §5, EventTracker.ProcessEvent timing; ts3agent event_cost turns it on)',
   gm6trace: DIAG + ' (AutShadow.cs IL trace of bad methods)',
+  safespotdedupe: 'Dalexlol #511: ON 2026-11-20 on his 17-job soak counters (5,854 repeats stopped), a search shortcut for unseen townies, no forced repro',
   safespotpool: 'SafeSpot never answers a pool or below-ground outdoor cell (docs/74 §13), on by default: no forced repro yet',
   savedstacks: 'on by default (docs/242): a swapped method keeps its saved Sims at load; judged by save/load correctness jobs, no forced repro',
   spotcheck: 'GoHome / lot-trip teleport with an in-view landing spot walks instead (docs/560 §7), on by default: no forced repro yet',
