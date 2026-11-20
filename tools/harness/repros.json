@@ -112785,6 +112785,117 @@
     ]
   },
   {
+    "id": "hostmap-iter-stale",
+    "bug": "docs/67 §43 (Eli, EA 1.69, 2026-11-18): ProcessTaskState 0xD80BC0 keeps a host id -> handle map iterator across call 0xD80460 and erases with it at 0xD814B6; a rehash of the map inside that call leaves the bucket slot stale and erase 0xD71E40 faults at 0xD71E7D reading 0x10",
+    "fix": "ts3native 0.36.295-hostmapiter1 [HostMapIterFix] Enabled=1 (hostmapiter.cpp): the erase call re-finds the slot in the live bucket array; TestRehash=N (repro only) forces the rehash right before the first N erases at the site (Steam / retail only)",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static only, 2026-11-20): never run. A natural rehash in the window is rare (the map must cross a prime bucket count inside one 0xD80460 call), so the arms force it with [HostMapIterFix] TestRehash=20: the map is rehashed (count + 1) right before each of the first 20 erases at 0xD814B6, the same state a rehash inside 0xD80460 leaves. Creating and destroying Sims and objects drives ProcessTaskState's erases [inferred: which ids reach the task list is not traced]. OFF arm = Enabled=1 Repair=0 (detector: stale lines, EA gets the stale slot, a 0xD71E7D AV is the expected outcome); ON arm = Repair=1. Hollow when the ON arm logs no 'host map iter:' line (no erase at the site during the run).",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20,
+        "note": "round 1: 8 townies (script objects into the host id map)"
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "ea",
+          "count": 20
+        },
+        "waitS": 30,
+        "note": "scripted objects created on the active lot"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 20,
+        "note": "objects destroyed: ProcessTaskState erases their ids at 0xD814B6"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20,
+        "note": "Sims destroyed: more erases at 0xD814B6"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20,
+        "note": "round 2: 8 townies (script objects into the host id map)"
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "ea",
+          "count": 20
+        },
+        "waitS": 30,
+        "note": "scripted objects created on the active lot"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 20,
+        "note": "objects destroyed: ProcessTaskState erases their ids at 0xD814B6"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20,
+        "note": "Sims destroyed: more erases at 0xD814B6"
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 8
+        },
+        "waitS": 20,
+        "note": "round 3: 8 townies (script objects into the host id map)"
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "ea",
+          "count": 20
+        },
+        "waitS": 30,
+        "note": "scripted objects created on the active lot"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 20,
+        "note": "objects destroyed: ProcessTaskState erases their ids at 0xD814B6"
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 20,
+        "note": "Sims destroyed: more erases at 0xD814B6"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "expect": "ON arm: 'OK   host map iter fix' with 'TestRehash', no crash, 'host map iter:' lines up to 20, each 're-found by id % buckets' (or by scan) and 'fixed'; 'in no chain' 0 expected. OFF arm (Repair=0): the same lines with 'passed to EA (Repair=0)', then most likely the 0xD71E7D AV (erase chain walk) or a later heap fault from the write into the freed bucket array"
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
