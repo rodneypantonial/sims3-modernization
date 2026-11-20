@@ -282,6 +282,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBoatGetOutDiag value="False" />
     <kBoatGetOutGuard value="False" />
     <kUnseenOutfitDefer value="True" />
+    <kUnseenOutfitNoSpin value="True" />
     <kBoatParkGone value="True" />
     <kDeadRefCooking value="True" />
     <kDeadRefConvo value="True" />
