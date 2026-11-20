@@ -351,6 +351,7 @@ namespace Ts3Fixes
                 bool ok = res.mType == RoutePlanResultType.Succeeded;
                 IScriptProxy f = r.Follower;
                 Sim sim = f != null ? f.Target as Sim : null;
+                if (sNePending.Count > 0) NeLearn(r, f, res);  // npccarexit (UnseenTraffic.cs)
                 if (sim == null) return;
                 if (!ok) BtPlanFailed(r, sim, res);  // burnttilefloor: learn MopBurnt tiles EA's planner finds no destination for (BurntTileFloor.cs)
                 if (!ok) SrlReplan(r, sim, kind, res);  // socialreplanlog (SocialReplanLog.cs, docs/577 §2), logging only
