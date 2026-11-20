@@ -1367,7 +1367,7 @@
   },
   {
     "id": "stbl-index-check",
-    "bug": "GetString (0x0059C5B0) walks every loaded string table per lookup; with thousands of CC packages each lookup pays thousands of probes (docs/297 §5a, docs/301)",
+    "bug": "GetString (0x0059C5B0) walks every loaded string table per lookup; with thousands of CC packages each lookup pays thousands of probes (docs/301 §2, §8)",
     "fix": "Apex StringTableIndex (default off): the walk starts at the table an index names. A/B by [patches.StringTableIndex] enabled: label_check hash and counts equal ON vs OFF; bench gives us per lookup (found and missing keys)",
     "save": "Baseline-BP",
     "steps": [
