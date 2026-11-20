@@ -11,7 +11,7 @@ using Sims3.SimIFace;
 namespace Ts3Fixes
 {
     // Live-mode fallback for unseen Sims (docs/202, "hitch guard"): no freeze >= 300 ms from routing work for a Sim the player
-    // cannot see. All switches default off.
+    // cannot see. Each switch defaults to its kUnseenFallback* tunable (Instantiator.cs).
     //   unseenfbstuck    (phase B, docs/202 §3.3): the stuck check plans nothing for an unseen Sim and re-arms itself at the
     //                    same round (the game's own CreateAlarm); a Sim that moves ends it, a seen Sim gets the game's check.
     //   unseenfbplan     (phase A, §3.1-§3.2): a plan whose follower is unseen is marked for ts3native ([UnseenFallback]),
@@ -1685,7 +1685,7 @@ namespace Ts3Fixes
                     && Simulator.CheckYieldingContext(false) && JigPending(sim) == 0;
             }
 
-            // unseenfbnosync (default off): a marked kind-0 plan of an unseen Sim that was about to run on the sim thread (ts3native refused the
+            // unseenfbnosync (default ON): a marked kind-0 plan of an unseen Sim that was about to run on the sim thread (ts3native refused the
             // async START) skips that search: the G3 recovery runs instead (far: hold, place at H; medium: ghost) with its proof gates; false =
             // not done, the plan runs as today. Never for seen, household or no-household Sims (UfTierOf), nor a nested call (sUfMarked
             // is cleared first, so the recovery's own plan cannot come back here). Counters [4086] asked, [4087] recovered (refused = asked - recovered).

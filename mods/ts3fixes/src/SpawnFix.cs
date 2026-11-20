@@ -9,7 +9,7 @@ using Sims3.SimIFace.CustomContent;
 
 namespace Ts3Fixes
 {
-    // spawnfix (2026-11-14, contributor, default off) and spawnoffworld (default off, changes gameplay). Spawner code in general.
+    // spawnfix (2026-11-14, contributor, default ON) and spawnoffworld (default off, changes gameplay). Spawner code in general.
     //
     // Why [verified, decompile ObjectSpawner.cs 393 / 420 / 243, FishingSpotData.cs 84 / 95, CollectionHelperSingleton.cs 27-47,
     // SpawnerBase.cs 43-81]: every spawn, every removal of a spawned object that had a helper effect, every spawner at save load and

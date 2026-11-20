@@ -7,7 +7,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/853 §2 houseboatlegmemo (default off). EA's SimRoutingComponent.PostPlanRouteCallback runs CheckAndUpdateForHouseboats
+    // docs/853 §2 houseboatlegmemo (default ON). EA's SimRoutingComponent.PostPlanRouteCallback runs CheckAndUpdateForHouseboats
     // after every Plan / Replan / ReplanFromPoint of a Sim or boat whose start or goal is a houseboat lot. Its boat entry
     // (EnterHouseboatThroughBoat) plans a new route from the router's start with PlanFromPoint: EnablePlanningAsBoat, EndAsBoat,
     // DestinationMustBeInDeepWater, a 5-15 m radial goal off the houseboat's RoutingSlot_0. Isla Paradiso phase-20261119-0746:

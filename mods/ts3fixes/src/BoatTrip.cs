@@ -12,7 +12,7 @@ namespace Ts3Fixes
 {
     public static partial class Fixes
     {
-        // ---- boattrip (tuning kBoatTrip, off by default, townies only): a failed boat trip is made to work, not dropped ----
+        // ---- boattrip (tuning kBoatTrip, ON by default since the 2026-11-20 import, townies only): a failed boat trip is made to work, not dropped ----
         // An earlier version remembered a failed trip and failed its next plans at once (a memo design, withdrawn). That ends
         // the trip, autonomy starts another one, boardings rise (1288 vs 1132 in an A/B) and each boarding pays a sim-thread
         // wait, so the saved plan time came back as boarding waits. This version has no memory of failures and never answers a

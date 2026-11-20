@@ -245,7 +245,7 @@ namespace Ts3Fixes
             public void LoopDelOrig(StateMachineClient smc, InteractionInstance.LoopData ld) { } // receives WatchDoor.LoopDel's original header
         }
 
-        // bouncermemo (default off, townie bouncers only). Data: Bridgeport games of 10 min, 850-940 WatchDoor route plans a game
+        // bouncermemo (default ON, townie bouncers only). Data: Bridgeport games of 10 min, 850-940 WatchDoor route plans a game
         // (90-105 s of plan work); in one game 800 of 888 had a 0.0 m path with the goal 1.2-1.6 m away (RoutingSlot_2 is not
         // reachable exactly), so the bouncer never moves and LoopDel plans the same route again every loop (720-835 same start +
         // goal repeats a game). bouncerskip never fires there: it needs 0.1 m from the slot.

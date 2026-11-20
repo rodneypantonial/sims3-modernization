@@ -44,9 +44,9 @@ namespace Ts3Fixes
                 StuckCheckPlanned(r.mType == RoutePlanResultType.Succeeded); // docs/163 §10 stuck-check outcome counters (FewerPlans.cs)
                 RouteSrcEnd(this, src, r.mType == RoutePlanResultType.Succeeded);
                 RflPlan(this, 0, rflT0, r);
-                IaNote(0, Vector3.Invalid, r, rflT0);
                 if (urx != 0) UrxAfter(urx, 0, Vector3.Invalid, r);
                 if (ShortcutOn("boattrip")) { try { r = BtAfter(0, Vector3.Invalid, r, rflT0); } finally { KdRescopeEnd(); } }  // boattrip (BoatTrip.cs) + retryscope (RetryScope.cs)
+                IaNote(0, Vector3.Invalid, r, rflT0);  // after BtAfter: iafailmemo sees the final result (boattrip may turn a failed boat plan into a working one)  // note: start and ms are read after BtAfter
                 return r;
             }
 
@@ -390,9 +390,9 @@ namespace Ts3Fixes
                 RouteSrcEnd(this, src, r.mType == RoutePlanResultType.Succeeded);
                 SemCapture(r);  // docs/636 spotedgememo: which goal EA's full routability plan reached
                 RflPlan(this, 2, rflT0, r);
-                IaNote(2, startPosition, r, rflT0);
                 if (urx != 0) UrxAfter(urx, 2, startPosition, r);
                 if (ShortcutOn("boattrip")) { try { r = BtAfter(2, startPosition, r, rflT0); } finally { KdRescopeEnd(); } }  // boattrip (BoatTrip.cs) + retryscope (RetryScope.cs)
+                IaNote(2, startPosition, r, rflT0);  // after BtAfter, as above
                 return r;
             }
             RoutePlanResult PlanFromPointAsync(Vector3 startPosition)
@@ -476,7 +476,7 @@ namespace Ts3Fixes
                 // job (v179 wdJob*). CheckIdle picks A1 only when ts3native answers q 9 (RouteFixes.cs WdA1Would).
                 bool a1 = WdA1Here(), spot = !a1 && kind == 2 && SpotAsyncHere();  // docs/616 spotasync: SafeSpot's check takes A1's tagged path
                 bool wd = (a1 || spot) && ForeignEligible();
-                // routableasync (docs/584 §3, default off; for an A/B with [RouteAsync] Kinds=2): a PlanFromPoint START only from
+                // routableasync (docs/584 §3, default ON; for an A/B with [RouteAsync] Kinds=2): a PlanFromPoint START only from
                 // EA's Sim.IsPointInLotSafelyRoutable (RoutableCacheHook, sInRoutableCheck; our SpotVerdict's calls go through it
                 // too) for an unseen NPC (UfWhy 0: never household, selected or unknown scope); every other PlanFromPoint stays
                 // sync, as with Kinds=0. [2736] STARTs let through, [2737] refused here, [2738] let through but not started.
@@ -511,7 +511,7 @@ namespace Ts3Fixes
             // route job the worker runs, blocking the whole sim thread for the rest of it. Instead this task sleeps a tick at a
             // time while ts3native answers JOBBUSY (a job runs, this is the sim thread at the task's root state), then plans
             // with no job left to wait for. Off: one switch read. Without ts3native's [RouteAsync] JobYield the game answers
-            // false (bit 63 has no name) and nothing changes. Switch "jobyield" (default off). Counters: [248] step-asides,
+            // false (bit 63 has no name) and nothing changes. Switch "jobyield" (default ON). Counters: [248] step-asides,
             // [249] ticks slept, [250] gave up at the cap (the plan then waits natively, as before).
             static void StepAside()
             {

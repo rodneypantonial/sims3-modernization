@@ -11,7 +11,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/853 §4 boatroamcap (default off). An NPC driving a boat on a world lot stays in EA's Boat.BoatAround loop for many sim
+    // docs/853 §4 boatroamcap (default ON). An NPC driving a boat on a world lot stays in EA's Boat.BoatAround loop for many sim
     // hours, overnight too (Isla Paradiso 2026-11-19: one Sim roamed every ~2 sim-hours from 10 PM to the next afternoon, another
     // made 50 roam plans in one session [verified, log]). Each run is a CreateRoamingBoatPath plan (~150-275 ms on the route
     // worker) plus a plan back to the start. BoatAround.Definition.Test only asks that the Sim drives the boat, the boat is not

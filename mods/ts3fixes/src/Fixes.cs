@@ -68,7 +68,7 @@ namespace Ts3Fixes
             // rhoutside (RabbitHoleDirect.cs, docs/806): the 7-argument overload every RouteOutside call ends in
             Patch(typeof(RabbitHole), "RouteOutside", new Type[] { typeof(Sims3.Gameplay.Actors.Sim), typeof(List<Sims3.Gameplay.Actors.Sim>), typeof(Slot), typeof(bool), typeof(bool), typeof(bool), typeof(bool) }, typeof(RabbitHoleHook), "OutsideHook", "OutsideOrig");
             Patch(typeof(VisitCommunityLot), "Run", typeof(VisitCommunityLotHook), "RunHook", "RunOrig");
-            // spawnfix / spawnoffworld (SpawnFix.cs, docs/857), both default off: a spawn or removal refreshes one spawner, not every spawner in the world
+            // spawnfix / spawnoffworld (SpawnFix.cs, docs/857), spawnfix default ON, spawnoffworld default off: a spawn or removal refreshes one spawner, not every spawner in the world
             Patch(typeof(Sims3.Gameplay.Objects.Rewards.CollectionHelperSingleton), "FireEvent", typeof(SpawnFixHook), "FireHook", "FireOrig");
             Patch(typeof(ObjectSpawner), "AddObjectToSpawner", typeof(SpawnFixHook), "AddHook", "AddOrig");
             Patch(typeof(ObjectSpawner), "RemoveObjectFromSpawner", typeof(SpawnFixHook), "RemoveHook", "RemoveOrig");
@@ -106,7 +106,7 @@ namespace Ts3Fixes
             ApplyFewerPlans();
             ApplyCandidateLoops();
             ApplyUnseenTraffic();  // docs/855: npccarexit's hook; unseentraffic lives in ParkingSpotHook / TrafficReleaseHook
-            // festivalhidden (FestivalHidden.cs, docs/856), default off: out-of-season festival objects stay out of autonomy's map
+            // festivalhidden (FestivalHidden.cs, docs/856), default ON: out-of-season festival objects stay out of autonomy's map
             Patch(typeof(GameObject), "UpdateCommodityInteractionMap", Type.EmptyTypes, typeof(FestivalHiddenHook), "CimHook", "CimOrig");
             ApplyRefTable();
             ApplyCachedReflection();
@@ -154,7 +154,7 @@ namespace Ts3Fixes
             ApplyPhotoBoothFunds();   // docs/561 §2 (PhotoBoothFunds.cs)
             ApplyShellLighting();     // docs/561 §5 (ShellLighting.cs)
             ApplyBonfireSpice();      // docs/561 §6 (BonfireSpice.cs)
-            ApplyBoatRoamCap();       // docs/853 §4, off by default (BoatRoamCap.cs)
+            ApplyBoatRoamCap();       // docs/853 §4, ON by default (BoatRoamCap.cs)
             ApplyDjBoothCleanup();    // docs/561 §7 (DjBoothCleanup.cs)
             ApplyVampireHuntGlow();   // docs/561 §7 (VampireHuntGlow.cs)
             ApplyHotTubWoohooFx();    // docs/561 §7 (HotTubWoohooFx.cs)
@@ -520,7 +520,7 @@ namespace Ts3Fixes
             ApplyEaVacation();
             ApplyCompaction();  // docs/204: hooks only with ts3native [Compaction] Enabled=1 or 2
             ApplyCasTrimKeep();  // docs/539: hooks only with [CasTrim] save hooks in native
-            ApplyUnseenOutfitDefer();  // issue #451, off by default (UnseenOutfitDefer.cs)
+            ApplyUnseenOutfitDefer();  // issue #451, ON by default (UnseenOutfitDefer.cs)
             ApplyTagUnseen();          // docs/60 §3 (TagUnseen.cs), off by default
             ApplyUnseenOutfitNoSpin();  // docs/809, ON 2026-11-20, needs unseenoutfitdefer (UnseenOutfitNoSpin.cs)
         }
@@ -1339,7 +1339,7 @@ namespace Ts3Fixes
         // [3944-3946] bodysculptorweight (EpBatch3Logic.cs, docs/587 EP3 §8.12): weights corrected / mirrored with switch off / errors.
         // [3947-3949] nectarconsignvalue (EpBatch3Logic.cs, docs/587 EP3 §8.13): values re-rolled / minimum with switch off / errors.
         // [3950-3952] straygnometns (EpBatch3Logic.cs, docs/587 EP3 §8.14): runs with right notice / stale notices with switch off / errors.
-        // [4058-4061, 4084-4089] UnseenFallback.cs docs/202 §3.10 (all default off, townies only): unseenfbghost holds with a ghost line (4058) / last legs planned after a ghost or
+        // [4058-4061, 4084-4089] UnseenFallback.cs docs/202 §3.10 (townies only; unseenfbghost and unseenfbnosync default ON since the 2026-11-20 import, the rest per kUnseenFallback*): unseenfbghost holds with a ghost line (4058) / last legs planned after a ghost or
         //   G3 hold (4059) / of those, failed or cut (4060) / G3 recoveries refused, no async start or colour not proven (4061); unseenhouseboatview sightings asked at the shown
         //   spot (4084) / answered otherwise than the hidden-spot rule (4085); unseenfbnosync asked / recovered (4086-4087, refused = asked - recovered);
         //   safespotplanyield (Fixes.cs SafeSpot) yields after a verdict plan / given up after the yield, Sim gone or seen (4088-4089).
@@ -2713,7 +2713,7 @@ namespace Ts3Fixes
                         sCounters[2]++;
                         return HgrRun(RunOrig());
                     }
-                    // spotcheck (default off): Unseen(Actor, Target) judged the home lot, but the spot is a random outdoor point
+                    // spotcheck (default ON): Unseen(Actor, Target) judged the home lot, but the spot is a random outdoor point
                     // anywhere on it (up to ~45 m from the centre on a 64 m lot): one in view = the Sim walks.
                     // (A merged copy of this check counted into 2713, which docs/registry.md never gave spotcheck; 2702 is its slot.)
                     if (ShortcutOn("spotcheck") && !UfGoalUnseen(pos)) { sCounters[2702]++; return HgrRun(RunOrig()); }
@@ -2924,7 +2924,7 @@ namespace Ts3Fixes
             bool spread = ShortcutOn("spotspread");
             bool reuse = ShortcutOn("safespotreuse");
             int[] c = PatchCounters();
-            // safespotpool (default off): spots in a pool or under the ground outdoors are refused, so the caller runs EA's trip
+            // safespotpool (default ON): spots in a pool or under the ground outdoors are refused, so the caller runs EA's trip
             bool noPool = ShortcutOn("safespotpool");
             // safespotdedupe (ON 2026-11-20; docs/808): the three fresh tries all search from the same `near`, and with one verified
             // spot (or spotspread off) both verified tries start from the same spot, so a deterministic search repeats an answer this
@@ -3111,7 +3111,7 @@ namespace Ts3Fixes
             return key;
         }
 
-        // ---- docs/616 spotasync (default off) and the spot caller tag ----------------------------------------------------------
+        // ---- docs/616 spotasync (default ON) and the spot caller tag ----------------------------------------------------------
         // The only game hitch of three Bridgeport sessions (314-370 ms, Sun 12:46 PM, tick ~28760) was one SpotVerdict full check:
         // Sim.IsPointInLotSafelyRoutable's PlanFromPoint, ~280 ms sync on the sim thread ("START refused": [RouteAsync] Kinds=0).
         // With the switch on, a SafeSpot full check of an unseen NPC in its own task that may yield, when ts3native would start it
@@ -3164,7 +3164,7 @@ namespace Ts3Fixes
             DiagLine("spotasync shadow mismatch: " + sim.FullName + " async " + ok + " sync " + sync + " @" + Math.Round(pos.x, 2) + "," + Math.Round(pos.z, 2) + " on " + lot.Name);
         }
 
-        // ---- docs/635 spotbusydefer (default off) ------------------------------------------------------------------------------
+        // ---- docs/635 spotbusydefer (default ON) ------------------------------------------------------------------------------
         // The recurring Sun 12:47 PM hitch (s84 phase-20261117-1604, 305 ms; s86 0857 / 0127 / 0923 the same tick ~28760) with
         // spotasync on: Armstrong's spot:visit check started a tagged kind-2 job (route async: long job 286 ms, own START, watchdog
         // check, uncut); ~10 ms later Bianca's spot:rabbithole check sent its own tagged START, ts3native refused it (the worker
@@ -3191,7 +3191,7 @@ namespace Ts3Fixes
         {
             return sSpotDeferred.Count > 0 && sSpotDeferred.Remove(task);
         }
-        // ---- docs/635 spotcut (default off) -------------------------------------------------------------------------------------
+        // ---- docs/635 spotcut (default ON) -------------------------------------------------------------------------------------
         // s82 (phase-20261117-1648, r93, spotbusydefer + spotasync on): the Sun 12:47 PM hitch stayed (326 ms, tick 28768) in a
         // new shape: no refused START, but Bart Hammer's spot:visit check of Bridgeport Eternal Rest Cemetery ran as a tagged job
         // of 275 ms ("watchdog check, uncut: watchdog (KdUncutCeilMs), scope unseen"); the hitch frame spans that job and every
@@ -3473,7 +3473,7 @@ namespace Ts3Fixes
             if (!FarFromViewers(lot.Position)) return ShortcutOn("stagedarrival") && StageNear(sim, lot.EntryPoint(), lot, kStageLot, mode, null);
             Sims3.SimIFace.Vector3 pos, fwd;
             if (!SafeSpot(sim, lot, lot.EntryPoint(), out pos, out fwd, name, true)) { c[idx + 2]++; return false; }
-            // spotcheck (default off): the gate judged the lot's position; the spot itself must be out of view too
+            // spotcheck (default ON): the gate judged the lot's position; the spot itself must be out of view too
             if (ShortcutOn("spotcheck") && !UfGoalUnseen(pos)) { c[2703]++; return false; }
             if (mode == 2 && !UfTripHold(sim, lot, pos)) return false;  // the game's own trip runs (the Sim lost only the hold)
             string from = sim.LotCurrent != null ? sim.LotCurrent.Name : "street";
@@ -3593,7 +3593,7 @@ namespace Ts3Fixes
         {
             public bool RunHook()
             {
-                // visitonlot (default off, townies only; nothing is moved): a townie already standing on the lot it visits arrives
+                // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
                 // without EA's route to the front door. EA's Run routes there anyway (RouteToFrontDoor, then PlanToLotEx); on a lot whose
                 // front door cannot be reached from inside every such visit fails, idles and is picked again. Arrive() is the game's own
                 // arrival. Household, selected Sims, followers, apartment shells, resorts and diving lots keep EA's Run.
@@ -3631,7 +3631,7 @@ namespace Ts3Fixes
 
             public bool RunOrig() { return false; } // receives VisitCommunityLot.Run's original header
 
-            // visitarrive (default off; only after the shortcut above placed an unseen townie on the lot): the game's Run then still
+            // visitarrive (default ON; only after the shortcut above placed an unseen townie on the lot): the game's Run then still
             // routed to the front door (RouteToFrontDoor) or planned to the lot (PlanToLotEx), one 110-150 ms plan for a Sim already
             // standing at the lot's entry point. Here the game's Run is followed line by line minus the route: carpool wait, outfits
             // (cocktail venue, own workplace), then its success tail (NumSuccess, "do something after arriving" when autonomous,

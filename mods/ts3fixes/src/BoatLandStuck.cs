@@ -5,7 +5,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // boatlandstuck (tuning kBoatLandStuck, EA bug fix, off by default). [verified, decompiled Boat.GetOutOfBoat.Run] With a
+    // boatlandstuck (tuning kBoatLandStuck, EA bug fix, ON by default since the 2026-11-20 import). [verified, decompiled Boat.GetOutOfBoat.Run] With a
     // next interaction queued, Run first steers the boat to land (Boat.RouteBoatToLandOnWayToPosition: Lot.PlanToLot, then
     // PlanToPointRadialRange 50 m). When both plans fail it returns false and the Sim stays seated, so the next interaction
     // queues GetOutOfBoat again: a Twinbrook run (2026-11-17) had two water-taxi Sims stuck at one spot, 119 failed boat plans

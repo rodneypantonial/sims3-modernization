@@ -8,7 +8,7 @@ using Sims3.Gameplay.Interfaces;
 
 namespace Ts3Fixes
 {
-    // autonomyinuseblock (tuning kAutonomyInUseBlock, off by default; docs/577 §1). EA bug fix: autonomy's failure memory
+    // autonomyinuseblock (tuning kAutonomyInUseBlock, ON by default; docs/577 §1). EA bug fix: autonomy's failure memory
     // (GameObject.UpdateBlockTime: 1 sim-minute hard block in autonomous tests, then a score penalty fading over 30
     // sim-minutes) is skipped when an autonomous action finds its object taken by another Sim and its Run() just returns
     // false.

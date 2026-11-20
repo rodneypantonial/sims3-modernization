@@ -11,7 +11,7 @@ namespace Ts3Fixes
 {
     public static partial class Fixes
     {
-        // ---- boatplace (tuning kBoatPlace, off by default, townie boats only) ----
+        // ---- boatplace (tuning kBoatPlace, ON by default since the 2026-11-20 import, townie boats only) ----
         // Where EA puts a boat for a Sim: GetInBoatRouteAction.PerformAction calls boat.PlaceAt(pt) with pt = the first node of
         // the first boat leg of the Sim's own plan (mOriginalRoute.GetSegmentStartPoint(0)), seats the Sim and returns
         // ContinueAndPopPathAndReplan; RoutingComponent.DoRoute then replans from the boat's PositionOnFloor with the boat as
