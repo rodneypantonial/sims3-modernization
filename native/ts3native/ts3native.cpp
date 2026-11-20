@@ -6453,7 +6453,7 @@ static void RewindOfflineInit(const wchar_t* ini) {
     Log("[Rewind] Offline on: %d wininet imports of TS3W.exe turned away, %d left (InternetCrackUrlA only expected)%s "
         "(no internet session, no wininet pool work for EA online code)", n, left, tsl ? tb : "; TSLHost.dll not loaded");
 }
-// [Rewind] PoolPark (docs/270 §40; default 0, test-only: only harness rewind queues set it, tools/release-ini-guard refuses it
+// [Rewind] PoolPark (docs/270 §40; default 0, test-only: only harness rewind queues set it, tools/release-defaults-check.ts refuses it
 // in a shipped ini). EA's SIGS thread-pool worker EAThreadPool_WorkerProc 0x4E1DF0 waits for a job until now + 500 ms
 // (deadline DWORD at [esp+14], `lea eax,[esp+14]; push eax` at +0xFE) and ends on the timeout, so a worker alive at a
 // rewind snapshot can end during the job and the rewind must refuse it. The patch pushes the address of a -1 deadline
