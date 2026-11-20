@@ -6718,6 +6718,7 @@ static void Run(HMODULE self) {
         keepLog = ApplyGcIdleGate(ini) || keepLog;  // docs/281 §8 (default off): after ApplyMemExp, chains its MxStep call-site retarget
         keepLog = ApplyGcMarkHelpers(ini) || keepLog;  // docs/287 §7 (default off): after ApplyGcIdleGate, chains SubTimers' 0xE49FDF
         ApplyDxDiagCache(ini);  // docs/284 (default off): before DeviceCaps_Probe runs
+        ApplyKeepOptions(ini);  // docs/37 §12 (default 0): before DeviceConfig_Init reads Options.ini
         RewindPoolParkInit(ini);  // docs/270 §40 (test-only, default off): before the first pool worker idles
         keepLog = ApplyGcGrowLog(ini) || keepLog;  // docs/232 Run 8l/8n: [GcGrowLog] log + [GC] BlackListCapKB (both off by default)
         keepLog = ApplyGcRootCheck(ini) || keepLog;  // docs/67 §22.4 (off): after ApplyMemExp, chains its GC_notify_event hook
