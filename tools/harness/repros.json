@@ -1366,6 +1366,66 @@
     "expect": "Within one load: both label_check results have the same hash and counts. Across loads (same save, content and language): s3pp on and s3pp off give the same hash, empty, placeholder, mismatch and hash_empty. Different -> run label_check {dump:true} in both and diff values by key; hash_empty or mismatch only with s3pp on = stale cache, set LocalizedStringCache=0"
   },
   {
+    "id": "stbl-index-check",
+    "bug": "GetString (0x0059C5B0) walks every loaded string table per lookup; with thousands of CC packages each lookup pays thousands of probes (docs/301 §2, §8)",
+    "fix": "Apex StringTableIndex (default off): the walk starts at the table an index names. A/B by [patches.StringTableIndex] enabled: label_check hash and counts equal ON vs OFF; bench gives us per lookup (found and missing keys)",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "label_check",
+        "args": {
+          "bench": 5
+        },
+        "timeoutS": 600,
+        "waitS": 5
+      },
+      {
+        "cmd": "cas_open",
+        "waitS": 30
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 15
+      },
+      {
+        "cmd": "buy_category",
+        "args": {
+          "category": "Decor"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "buy_close",
+        "waitS": 20
+      },
+      {
+        "cmd": "label_check",
+        "args": {
+          "bench": 5
+        },
+        "timeoutS": 600,
+        "waitS": 5
+      }
+    ],
+    "watch": {
+      "kind": "stuck",
+      "sims": [],
+      "minutes": 1
+    },
+    "expect": "ON and OFF loads (same save, CC set, language): both label_check results have equal hash, total, empty, placeholder, mismatch, hash_empty; bench_us / bench_miss_us lower ON. Apex log ON: [StringTableIndex] On at, Index built, never differed > 0"
+  },
+  {
     "id": "ip-portal-leak",
     "bug": "Isla Paradiso saves leak routing objects (ScriptCore.Route, PortalAnimateThroughAction, Sim script/steering/path adaptors; ~23 per sim day, 0 -> 326 by day 14): PortalAnimateThroughAction.DoPortal creates the route adaptors (ScriptAdaptor.Init subscribes Sim.OnExitReasonsAdded) but skips PerformRoute for Ocean / Houseboat portals, so the only unsubscribe (FollowRouteAction.Kill) never runs (docs/09 section 5)",
     "fix": "ts3fixes PortalAdaptorHook (switch portaladaptorleak, tuning kPortalAdaptorLeak): unsubscribe the adaptor DoPortal created once it returns; existing saves: opt-in SaveCleanup (d) RunRouteAdaptorCleanupOnce",
