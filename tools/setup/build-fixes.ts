@@ -180,6 +180,17 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenBoatStart value="True" />
     <kBoatTaxiMemo value="True" />
     <kBoatTaxiMemoHours value="4" />
+    <kHouseboatLegMemo value="True" />
+    <kHouseboatLegMemoHours value="2" />
+    <kHouseboatGangwayRescue value="True" />
+    <kBoatRoamCap value="True" />
+    <kBoatRoamCapHours value="2" />
+    <kBoatRoamCapRoams value="3" />
+    <kBoatRoamCapGapHours value="4" />
+    <kBoatRoamCapBackoffHours value="1" />
+    <kBoatRoamCapNightFrom value="23" />
+    <kBoatRoamCapNightTo value="6" />
+    <kBoatRoamCapMotive value="-50" />
     <kPosturePopCycle value="False" />
     <kOverwatchIgnoreStuckProbes value="True" />
     <kSeasonImposter value="False" />
