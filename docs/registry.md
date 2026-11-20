@@ -1163,6 +1163,7 @@ Separate struct of `LONG`, not versioned (`[RouteSnap] DoorMemoX=3`, switch `doo
 | 0x00-0x0F | `gen` (managed door-input generation), `armed` (op 36 lo 1 seen this session), `bumps`, `unarmedAsks` (mode 3 asks before arming, run as mode 0) |
 | 0x10-0x1F | `missCold` (no row for the key), `missGen` (row of another generation / delegate set), `missAge` (row older than DoorMemoXMs), `notUnlocked` (live answers not "unlocked", never stored); any DoorMemoX mode, "door memo x misses:" line |
 | 0x20-0x23 | `exempt`: mode 1 / 3 asks of a household, selected or unknown-scope job, asked live (docs/585 §5); "door memo x mode 3:" line |
+| 0x24-0x27 | `held`: mode 3 asks on a lot with a privacy / mod door handler (op 36 hi 1), asked live, not kept or compared (docs/585 §6); "door memo x misses:" line |
 
 ## ts3native `ts3native_slavelink` export (`SlaveLinkCounters` in `native/ts3native/eafix.cpp`)
 
