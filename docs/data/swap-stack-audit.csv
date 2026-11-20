@@ -1195,3 +1195,4 @@ BoatRouteNullHook.RouteHook,Sims3.Gameplay.Objects.Vehicles.Boat,RouteBoatToLand
 OutfitMissingHook.InitHook,Sim.SwitchOutfitHelper,Init,EaFixes.cs,InitOrig,yes,Sim+SwitchOutfitHelper::Init > Sim::GetCategoryAndIndexToUse > .. 3 .. > Simulator::Sleep,EaFixes,"keep, stub remap (SavedStacks.cs)"
 OverwatchResetGoneHook.ResetHook,Sim,SetObjectToReset,EaFixes.cs,ResetOrig,no,no path to a yield in 1 overload(s),EaFixes,keep
 OwRelRetryHook.LoadHook,t,OnDelayedWorldLoadFinished,OwRelRetry.cs,LoadOrig,?,not found in the index: t::OnDelayedWorldLoadFinished,OwRelRetry,"keep, stub remap (SavedStacks.cs)"
+RabbitHoleHook.OutsideHook,RabbitHole,RouteOutside,RabbitHoleDirect.cs,OutsideOrig,yes,"RabbitHole::RouteOutside > .. > Simulator::Sleep (plans and walks a route; written by hand, not recomputed: no call graph on the posting machine)",RabbitHoleDirect,"keep, stub remap (SavedStacks.cs)"
