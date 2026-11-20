@@ -339,6 +339,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStagedArrival value="False" />
     <kIceCreamDirect value="True" />
     <kNearVenue value="True" />
+    <kVisitArrive value="True" />
+    <kVisitOnLot value="True" />
+    <kGoHomeShell value="False" />
     <kGoHomeWalk value="True" />
     <kRabbitHoleDirect value="True" />
     <kRhOutside value="True" />
