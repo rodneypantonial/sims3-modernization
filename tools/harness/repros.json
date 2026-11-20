@@ -113087,6 +113087,78 @@
     "expect": "no 'FAIL door memo x'; 'door memo x misses:' line with '(live, not kept)' > 0 (held asks happened) and hits > 0 elsewhere; household door answers live (exempt count > 0); no script errors"
   },
   {
+    "id": "ip-neighbourmemo-crowd",
+    "bug": "docs/663 §2: the in-room cell A* is 18.8% of PlanHierarchical time on 2026-11-19 (216,685 ms over 287,458 cell searches, 11 runs) and 44.4% near hitches; every search re-expands the same cells, and QuadCell_Neighbours 0x66B9C0 rebuilds the same neighbour list each time (climb, mirror, table find per side)",
+    "fix": "ts3native [RouteSpeed] NeighbourMemo (default 0): per-thread memo (cell, Q) -> neighbour list until Q's table clear 0x61C020 or a quadtree / lot-structure write ([RouteSnap] writer rows); served answer = the same cells, order and references (docs/663 §4)",
+    "save": "Baseline-IP-Spring",
+    "note": "Run in game 2026-11-20 only inside the route storm bundle (docs/668): shadow s143 (105,102 checks, 0 mismatches), serve s144 / s146; this repro itself not run yet. Job ini must have [RouteSpeed] NeighbourMemo=2 (shadow: hooks installed, the game's function always runs); [RouteSnap] counting is turned on by the NeighbourMemo key. Arms flip the runtime mode by export (native_set neighbourmemo: off = 0, on = 1 serve). Read per arm: the 'route speed: neighbour memo' line (hits, stores, saved ~ms) and, in a shadow-only pass first, mismatch 0. Crowd: unseen townies across the island (boats, gangways, lot legs).",
+    "expect": "shadow pass: nmChecks > 0 and nmMismatch 0, no NEIGHBOUR MEMO MISMATCH line. on arms: nmHits > 0, route results (ufplansplit codes, stuck Sims) unchanged; no crash",
+    "steps": [
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "spawn_sims",
+        "args": {
+          "count": 10
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      }
+    ],
+    "loop": {
+      "steps": [
+        {
+          "cmd": "native_set",
+          "setup": true,
+          "args": {
+            "neighbourmemo": "$on"
+          },
+          "waitS": 1,
+          "note": "arm: 0 off, 1 serve"
+        },
+        {
+          "cmd": "crowd_go",
+          "setup": false,
+          "args": {
+            "to": "far"
+          },
+          "waitS": 180,
+          "note": "unseen townies route across the island; 3 minutes = 3 counter lines per arm"
+        }
+      ],
+      "arms": [
+        "off",
+        "on",
+        "on",
+        "off"
+      ],
+      "until": {
+        "perArm": 2
+      },
+      "maxMinutes": 30
+    },
+    "cleanup": [
+      {
+        "cmd": "native_set",
+        "args": {
+          "neighbourmemo": 2
+        },
+        "note": "back to shadow (the ini value)"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
