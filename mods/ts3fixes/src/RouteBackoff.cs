@@ -46,6 +46,7 @@ namespace Ts3Fixes
                 RflPlan(this, 0, rflT0, r);
                 IaNote(0, Vector3.Invalid, r, rflT0);
                 if (urx != 0) UrxAfter(urx, 0, Vector3.Invalid, r);
+                if (ShortcutOn("boattrip")) { try { r = BtAfter(0, Vector3.Invalid, r, rflT0); } finally { KdRescopeEnd(); } }  // boattrip (BoatTrip.cs) + retryscope (RetryScope.cs)
                 return r;
             }
 
@@ -391,6 +392,7 @@ namespace Ts3Fixes
                 RflPlan(this, 2, rflT0, r);
                 IaNote(2, startPosition, r, rflT0);
                 if (urx != 0) UrxAfter(urx, 2, startPosition, r);
+                if (ShortcutOn("boattrip")) { try { r = BtAfter(2, startPosition, r, rflT0); } finally { KdRescopeEnd(); } }  // boattrip (BoatTrip.cs) + retryscope (RetryScope.cs)
                 return r;
             }
             RoutePlanResult PlanFromPointAsync(Vector3 startPosition)
