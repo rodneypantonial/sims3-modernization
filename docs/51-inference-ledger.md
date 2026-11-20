@@ -7050,3 +7050,10 @@ I-521-4 (docs/290 §7.3): **closed, corrected**: the destination of `stackval_to
 | I-540-2 | 37 §12 | Taking the read path for non-hardware options on a new device keeps exactly the player's values and the game then writes the new `lastdevice` (no second reset next start) | the read path is EA's same-device path; LastDevice written at `0x592B54` after the load | change `lastdevice` by hand, launch with the fix | gameplay keys kept, graphics keys = sgr defaults, one log line, next start no line | any gameplay key reset | inferred |
 | I-540-3 | 37 §12 | `twelvehourclock` / `iscelcius` conditional defaults depend on locale, not hardware | sgr conditions read by name | read the sgr conditions | locale only | hardware test | inferred |
 
+## 556. `[Diag] TaskSeam` (2026-11-20, docs/308; static + host tests, not run)
+
+| ID | Doc | Claim | Based on | Check | Pass | Fail | Verdict |
+|---|---|---|---|---|---|---|---|
+| I-556-1 | 308 §1 | A ScriptProxy task's map key (node +0/+4) is the proxy target's ObjectId, so a Sim target can be matched against the household table by the key | `ScriptProxy.mObjectId` is the proxy's id; GameObject.ObjectId comes from its proxy (decompiled ScriptCore, local only) | attribution job: npc-candidate share 0 with the household table fresh and only household Sims on screen; > 0 with NPCs around | household Sims never npc-candidate | a household Sim counted npc-candidate | inferred |
+| I-556-2 | 308 §1 | Seam self cost is ~100-300 ns per run (two QPC reads + one probe) | Frida dummy ~300 ns incl. trampoline (docs/166 §3) | smoke: `tskSelfNs`, summary "Seam self cost" | <= 500 ns per run, < 0.1% of a core | more | inferred |
+| I-556-3 | 308 §3 | Mod-owned task runs almost never resolve to a Sim target (Sim proxies are EA-owned; mod delegates target closures), so the docs/302 §4.7 gate fails under the household rule | owner rules of docs/302 §4.2 + EA/NRaas task shapes (docs/166, I-184-15) | many-mods attribution job: npc-candidate share of mod task time | < 20% | >= 20% | inferred |
