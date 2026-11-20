@@ -7,7 +7,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // festivalhidden (contributor, default off). Reported: hidden objects from festivals.
+    // festivalhidden (contributor, default ON). Reported: hidden objects from festivals.
     // Why [verified, decompile]: SeasonalLotMarker.SetSeason (898-913) and InitialUpdate (418-427) take out-of-season objects out of the
     // world with GameObject.RemoveFromWorld (GameObject.cs 4254-4277): InWorld cleared, SetCommodityInteractionMap(null) (autonomy no
     // longer sees the object), hidden flags uint.MaxValue (model and footprint). But GameObject.UpdateCommodityInteractionMap

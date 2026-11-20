@@ -3,7 +3,7 @@ using System;
 namespace Ts3Fixes
 {
     // Game-independent parts of stagedarrival (TripStage.cs), icecreamdirect (IceCreamDirect.cs) and nearvenue (NearVenue.cs),
-    // all default off. Self-check: tools/selftest/tripstage.
+    // stagedarrival default off, icecreamdirect and nearvenue default ON. Self-check: tools/selftest/tripstage.
     public static class TripStageCore
     {
         // ---- stagedarrival: candidate street points from the destination back along the straight line to the Sim ----

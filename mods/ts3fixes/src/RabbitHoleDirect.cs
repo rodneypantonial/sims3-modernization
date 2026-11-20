@@ -16,7 +16,7 @@ namespace Ts3Fixes
 
         public partial class RabbitHoleHook
         {
-            // ---- rabbitholedirect (default off; townies only) ----
+            // ---- rabbitholedirect (default ON; townies only) ----
             // An unseen townie entering a rabbit hole skips the trip, RouteOutside and the walk-up: it is placed on one of the
             // building's enter slots (EA's own random pick) and EA's post-route steps run as RouteNearEntranceAndEnterRabbitHole
             // runs them after a successful route [verified, IL 490562-491193]: the NumSuccess tally (unless HigherPriorityNext or
@@ -79,7 +79,7 @@ namespace Ts3Fixes
 
             static bool DoorSeen(RabbitHole proxy, Vector3 door) { return UcOnScreen(proxy) || !FarFromViewers(door) || !UfGoalUnseen(door); }
 
-            // ---- rhoutside (default off; townies only) ----
+            // ---- rhoutside (default ON; townies only) ----
             // RabbitHole.RouteOutside (this 7-argument overload; the 2-argument one calls it) plans a whole trip to 2-4 m outside an
             // entrance slot and walks it. Callers that go there first (EA's EatOutside, and other mods' eat-outside interactions that
             // call it) fail before RouteNearEntranceAndEnterRabbitHole, so rabbitholedirect and the rabbithole shortcut never see

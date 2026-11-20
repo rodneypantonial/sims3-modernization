@@ -8,7 +8,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/853 §3 houseboatgangwayrescue (default off). An NPC rides a boat home to its DOCKED houseboat and is dropped on shore
+    // docs/853 §3 houseboatgangwayrescue (default ON). An NPC rides a boat home to its DOCKED houseboat and is dropped on shore
     // ~15-22 m from the gangway at a spot with no walkable path to it. SimRoutingComponent.CheckAndUpdateForHouseboats then runs
     // EnterHouseboatThroughGangway: PlanToPointFromPoint to the port gangway's RoutingSlot_0 with water and boat planning off,
     // which fails (~650 ms). GoHome.Run plans its route again (three DoRoutes, each with EA's replans) and returns false;

@@ -8,7 +8,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // errortrapsims (opt-in until measured): NRaas ErrorTrap's CheckSim.PrePerform adds every Sim object it checks to
+    // errortrapsims (ON in release since v0.2.11): NRaas ErrorTrap's CheckSim.PrePerform adds every Sim object it checks to
     // CheckSim.mInited (Dictionary<Sim, bool>) and returns true whether or not the key was there. Nothing else reads or
     // removes a key (NRaasErrorTrap IL: PrePerform and the constructor are its only users), so the entry changes nothing
     // ErrorTrap does. It does keep every destroyed Sim object, and the object graph behind it (queue, motives, autonomy,

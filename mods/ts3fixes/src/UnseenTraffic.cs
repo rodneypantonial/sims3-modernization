@@ -1,4 +1,4 @@
-// unseentraffic + npccarexit (contributor, both default off). Drafted by the traffic agent (drafts_cars), wired and changed
+// unseentraffic + npccarexit (contributor, both default ON). Drafted by the traffic agent (drafts_cars), wired and changed
 // to the teleport-leg design here. Two hook bodies live in their old files, merged with what was there:
 // UnseenThrottle.cs ParkingSpotHook.SpotHook (unseencars) and DisposeSpread.cs TrafficReleaseHook.ReleaseHook (disposespread).
 // The selftest is tools/selftest/unseentraffic (UnseenTrafficCore.cs).

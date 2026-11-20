@@ -226,7 +226,7 @@ namespace Ts3Fixes
         // docs/134 §8: the stuck check's alarm runs inside the world lot's task (Lot.Simulate -> AlarmManager.Simulate, a plain
         // alarm, not YieldRequired). Its plans are foreign-task plans there, so with [RouteAsync] FallbackAsync=1 the world lot
         // task sleeps inside the alarm while the worker plans (up to 10 plans per Sim), holding back every later world alarm
-        // and the world lot's own updates; with FallbackAsync=0 they all run in one tick. Switch "stuckcheckasync" (default off):
+        // and the world lot's own updates; with FallbackAsync=0 they all run in one tick. Switch "stuckcheckasync" (default ON):
         // the alarm only queues the check; our one task runs the game's own RunStuckCheck (RunOrig, same helper object, so the
         // same position test, attempt count, reset or re-arm) for one Sim per tick. Its plans are still foreign-task plans (our
         // task is not the Sim's), so FallbackAsync sends them to the worker and only our task sleeps. The check runs >= 1 tick

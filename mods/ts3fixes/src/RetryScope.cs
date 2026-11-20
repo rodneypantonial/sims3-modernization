@@ -1,6 +1,6 @@
 namespace Ts3Fixes
 {
-    // retryscope (tuning kRetryScope, off by default). Every plan through UfPlan first tells ts3native the route's scope
+    // retryscope (tuning kRetryScope, ON by default since the 2026-11-20 import). Every plan through UfPlan first tells ts3native the route's scope
     // (UfPlanBody: UserDiag op 11 unseen, 13 seen NPC, 10 household or unknown, docs/197 §7) and ends with op 12 (plan over).
     // The async job's START consumes the answer (KdScopeTake). boattrip's own sync plans that run after UfPlan returns
     // (BtAfter: BtStart / BtBoat call EA's PlanOrig / PlanFromPointOrig directly) therefore reach KdSyncCeilUs with no
