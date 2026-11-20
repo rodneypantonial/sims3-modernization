@@ -7,6 +7,16 @@ static void* g_tskFakeEntry;
 static void __fastcall TskFakeRun(void*, void*, void* entry, DWORD a, DWORD b) { assert(entry == g_tskFakeEntry && a == 1 && b == 0); g_tskFakeRuns++; }
 static DWORD __cdecl TskFakeInvoke(DWORD m, DWORD o, DWORD, DWORD* exc) { g_tskFakeRuns++; if (exc) *exc = 0; return m + o; }
 
+static void __fastcall TskFakeRunThrow(void*, void*, void*, DWORD, DWORD) { RaiseException(0xE0001234, 0, 0, NULL); }
+static DWORD __cdecl TskFakeInvokeThrow(DWORD, DWORD, DWORD, DWORD*) { RaiseException(0xE0001234, 0, 0, NULL); return 0; }
+// an SEH exception out of the next hook: the seam's depth is back to 0 after the unwind
+static bool TskThrowLeavesDepth0(void* entry) {
+    __try { TskRunHook(NULL, NULL, entry, 1, 0); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    if (g_tskDepth) return false;
+    __try { TskInvokeHook(0, 0, 0, NULL); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return g_tskDepth == 0;
+}
+
 static void TestTaskSeam() {
     assert(TsBucket(0) == 0 && TsBucket(0.9) == 0 && TsBucket(1) == 1 && TsBucket(3) == 2 && TsBucket(4) == 3 && TsBucket(1e12) == TS_HB - 1);
     LONG h[TS_HB] = {};
@@ -67,6 +77,10 @@ static void TestTaskSeam() {
     assert(TskInvokeHook(0, 0, 0, &exc) == 0 && exc == 0 && k.tskInvRuns == i0 + 1 && g_tskOwn[1].invRuns == 1 && g_tskFakeRuns == 8);
     g_tskOn = 0;
     assert(TskInvokeHook(0x100, 2, 0, &exc) == 0x102 && k.tskInvRuns == i0 + 1);
+    g_tskOn = 1;
+    g_tskNext = TskFakeRunThrow, g_tskInvNext = TskFakeInvokeThrow;
+    assert(TskThrowLeavesDepth0(&entry));
+    g_tskNext = TskFakeRun, g_tskInvNext = TskFakeInvoke;
     // a call site's target (E8 rel32); anything else is no call
     static u8 site[8] = {0xE8};
     *(LONG*)(site + 1) = 0x1000;
@@ -77,5 +91,5 @@ static void TestTaskSeam() {
     g_tskNext = savedNext, g_tskInvNext = savedInv, g_tskOn = savedOn, g_tskSimTid = savedTid;
     memset(g_tskEnt, 0, sizeof(g_tskEnt));
     memset(g_tskOwn, 0, sizeof(g_tskOwn));
-    printf("taskseam: histogram, run / invoke hooks (owner rows, node reuse, threads, nesting, off) ok\n");
+    printf("taskseam: histogram, run / invoke hooks (owner rows, node reuse, threads, nesting, off, SEH unwind) ok\n");
 }

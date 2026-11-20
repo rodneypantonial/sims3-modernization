@@ -141,8 +141,7 @@ static void __fastcall TskRunHook(void* host, void* edx, void* entry, DWORD a, D
     } __except (EXCEPTION_EXECUTE_HANDLER) { e = NULL; }
     const LONGLONG t0 = TskNow();
     g_tskDepth++;
-    g_tskNext(host, edx, entry, a, b);
-    g_tskDepth--;
+    __try { g_tskNext(host, edx, entry, a, b); } __finally { g_tskDepth--; }  // an SEH unwind through the run must not leave the seam off
     const LONGLONG t1 = TskNow();
     TskAccount(e, t1 - t0, false);
     if (self) g_tskSelfTicks += (t0 - s0) + (TskNow() - t1), g_tskSelfN++;
@@ -155,8 +154,8 @@ static DWORD __cdecl TskInvokeHook(DWORD method, DWORD obj, DWORD params, DWORD*
     __try { e = TskLookup(obj | 1, method, obj, method, 0, 0, false); } __except (EXCEPTION_EXECUTE_HANDLER) { e = NULL; }  // | 1: own key space
     const LONGLONG t0 = TskNow();
     g_tskDepth++;
-    const DWORD r = g_tskInvNext(method, obj, params, exc);
-    g_tskDepth--;
+    DWORD r = 0;
+    __try { r = g_tskInvNext(method, obj, params, exc); } __finally { g_tskDepth--; }
     TskAccount(e, TskNow() - t0, true);
     return r;
 }

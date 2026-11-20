@@ -73,8 +73,8 @@ frames only.
   (`@tskOn==1`, `@tskSites==3`, log lines), `tskRuns`/`tskInvRuns` > 0, a summary written, 0 script errors, household
   untouched (read-only: seed compare + no behaviour switch changed), no SKIP/FAIL task seam lines. Read the self cost.
 - `tools/harness/queues/taskseam-manymods-1120.json` (**RUN FIRST** for the `[ModBudget]` build decision, docs/302 §6.3 job
-  3): the many-mods set via queue key `modSet` (sub-lane A4, branch `feature/many-mods-harness-1120`: not on master yet,
-  the queue needs it merged), TaskSeam + ModTime on, 20 min live; read the npc-candidate share against the 20% gate.
+  3): the many-mods set via queue key `modSet` (on master) on save ManyMods-IP-aged (run many-mods-age-1120 first);
+  TaskSeam + ModTime on, 20 min live; read the npc-candidate share against the 20% gate. Script errors of the third-party set are reported, not gated (TaskSeam is read-only; the 0-error gate is the smoke).
 
 ## 5. Host tests
 
