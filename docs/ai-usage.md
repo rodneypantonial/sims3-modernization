@@ -2528,3 +2528,7 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-18 | 00:00 | 5h -, 7d 46% | G | bp-gcgate-smoke | |
 | 2026-11-18 | 00:00 | 5h -, 7d 46% | G | bp-gcgate-on | |
 | 2026-11-18 | 04:41 | 5h -, 7d 50% | G | sv-lp-on | |
+| 2026-11-20 | 10:47 | 5h -, 7d 7% | G | bp-stbl-off-a | |
+| 2026-11-20 | 10:47 | 5h -, 7d 7% | G | bp-stbl-on-b | |
+| 2026-11-20 | 11:13 | 5h -, 7d 8% | G | bp-stbl-on-b2 | |
+| 2026-11-20 | 11:23 | 5h -, 7d 8% | G | bp-stbl-off-a2 | |

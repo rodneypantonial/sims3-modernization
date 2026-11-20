@@ -1,0 +1,131 @@
+{
+ "note": "stbl-index-correct-1120 (docs/301): Apex StringTableIndex ON vs OFF on the same game start, ABBA (OFF, ON, ON, OFF). Bin state apex (turbo-compat) with Bin/ApexRadiance.asi replaced by the fork build apex.stbl-index-1120 (builds.json); ts3native rc-1119b pair, releaseDefaults; ts3agent with label_check bench (build/ts3agent.package of feature/stbl-index-1120 in Mods/Packages); user CC plus cc-2k-v2 (about 2,000 extra STBLs). S3PP StblBucketLayoutTuning and LocalizedStringCache off in all four jobs: the first re-lays the string tables (the index stands down on a changed layout), the second detours GetString's entry (the index stands down on a changed entry) and caches answers. Repro stbl-index-check: label_check {bench: 5}, CAS + Buy browse, label_check {bench: 5}. Correctness: label_check hash, total, empty, placeholder, mismatch, hash_empty equal in all four jobs and between the two calls of each; no ScriptError; no crash. Switch read-back by hand: each job's -ApexRadiance_LOG.txt has '[StringTableIndex] On at' + 'Index built' in ON jobs only, never 'differed' above 0 in its Off line. Timing (light tools, noisy machine allowed for this read): bench_us and bench_miss_us per arm. Measurement only; no Sim is changed (household check n/a). ~4 x 8 min.",
+ "rewind": "off",
+ "stopQueueOnFail": true,
+ "jobs": [
+  {
+   "id": "bp-stbl-off-a",
+   "note": "OFF (A)",
+   "asi": "game-copy/ts3native.asi.rc-1119b",
+   "ini": {},
+   "save": "Baseline-BP",
+   "fixesPackage": "game-copy/ts3fixes.package.rc-1119b",
+   "pinReason": "release pair rc-1119b on purpose: the A/B is an Apex switch, ours stays fixed",
+   "ccSet": "game-copy/cc-synth/cc-2k-v2",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "scriptErrorsMax": 0,
+   "s3ppIni": {
+    "Patches.StblBucketLayoutTuning": 0,
+    "Patches.LocalizedStringCache": 0
+   },
+   "apexToml": {
+    "patches.StringTableIndex.enabled": false
+   },
+   "run": {
+    "profile": {
+     "minutes": 10,
+     "seed": 12345,
+     "repro": "stbl-index-check"
+    }
+   },
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "timeoutMin": 30
+  },
+  {
+   "id": "bp-stbl-on-b",
+   "note": "ON (B)",
+   "asi": "game-copy/ts3native.asi.rc-1119b",
+   "ini": {},
+   "save": "Baseline-BP",
+   "fixesPackage": "game-copy/ts3fixes.package.rc-1119b",
+   "pinReason": "release pair rc-1119b on purpose: the A/B is an Apex switch, ours stays fixed",
+   "ccSet": "game-copy/cc-synth/cc-2k-v2",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "scriptErrorsMax": 0,
+   "s3ppIni": {
+    "Patches.StblBucketLayoutTuning": 0,
+    "Patches.LocalizedStringCache": 0
+   },
+   "apexToml": {
+    "patches.StringTableIndex.enabled": true
+   },
+   "run": {
+    "profile": {
+     "minutes": 10,
+     "seed": 12345,
+     "repro": "stbl-index-check"
+    }
+   },
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "timeoutMin": 30
+  },
+  {
+   "id": "bp-stbl-on-b2",
+   "note": "ON (B, second)",
+   "asi": "game-copy/ts3native.asi.rc-1119b",
+   "ini": {},
+   "save": "Baseline-BP",
+   "fixesPackage": "game-copy/ts3fixes.package.rc-1119b",
+   "pinReason": "release pair rc-1119b on purpose: the A/B is an Apex switch, ours stays fixed",
+   "ccSet": "game-copy/cc-synth/cc-2k-v2",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "scriptErrorsMax": 0,
+   "s3ppIni": {
+    "Patches.StblBucketLayoutTuning": 0,
+    "Patches.LocalizedStringCache": 0
+   },
+   "apexToml": {
+    "patches.StringTableIndex.enabled": true
+   },
+   "run": {
+    "profile": {
+     "minutes": 10,
+     "seed": 12345,
+     "repro": "stbl-index-check"
+    }
+   },
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "timeoutMin": 30
+  },
+  {
+   "id": "bp-stbl-off-a2",
+   "note": "OFF (A, second)",
+   "asi": "game-copy/ts3native.asi.rc-1119b",
+   "ini": {},
+   "save": "Baseline-BP",
+   "fixesPackage": "game-copy/ts3fixes.package.rc-1119b",
+   "pinReason": "release pair rc-1119b on purpose: the A/B is an Apex switch, ours stays fixed",
+   "ccSet": "game-copy/cc-synth/cc-2k-v2",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "scriptErrorsMax": 0,
+   "s3ppIni": {
+    "Patches.StblBucketLayoutTuning": 0,
+    "Patches.LocalizedStringCache": 0
+   },
+   "apexToml": {
+    "patches.StringTableIndex.enabled": false
+   },
+   "run": {
+    "profile": {
+     "minutes": 10,
+     "seed": 12345,
+     "repro": "stbl-index-check"
+    }
+   },
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "timeoutMin": 30
+  }
+ ]
+}
