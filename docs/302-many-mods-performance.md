@@ -369,10 +369,13 @@ the social pie on another Sim is not in it yet.
 - `many-mods-load-split-1120.json` (RUN FIRST: names the CC startup owner for §7 9b): Baseline-IP, release set rc-1119b,
   arms ours / +CC / +script / +both / pkgs-2000, one fresh load each, job 1 = smoke on +both (stops the queue on FAIL).
   Read-backs: version line, `diag: Mods\Packages N .package files` size class, the MoarInteractions assembly present or
-  absent. One load per arm: a difference under ~10% needs a second round.
+  absent. A one-shot load survey, not a timing A/B: one load per arm and no reversed pass, because it only has to name
+  which part of the load grows with the sets (expected differences are tens of seconds); a difference under ~10% needs a
+  second round, and any fix built from it gets its own A/B. Needs a quiet machine (load seconds are wall time).
 - `many-mods-modtime-1120.json` (RUN FIRST: feeds §7 8 and 11): `[Diag] ModTime=1 ModTimeHz=50`, 10 min live per arm
   (+script, +both) on ManyMods-IP-aged after a 5 min smoke. Pinned to sub-lane A1's `modtime-master-1120` asi/ini/ts3fixes
   (0.36.295-mdt1, not merged yet: repin when it lands).
+- The ModTime and pie-cost queues also need a quiet machine (busy % and per-menu ms are wall time).
 - No two jobs share a game start in these queues (every arm installs other sets), so there is no rewind group.
 - Bin state apex (tools/turbo-compat.ts) for every queue; all jobs `scriptErrorsMax: 0` (a mod's script error is a finding).
 

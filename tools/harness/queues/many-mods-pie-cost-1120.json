@@ -1,5 +1,5 @@
 {
-  "note": "RUN FIRST for the Test memo question (docs/302 §3 #8: a memo only if the cost is big) - PREPARED, dry-run only, 2026-11-20. Measurement only, no memo, no switch. NEEDS the ModTime master build (A1, repin) and MasterController in many-mods-s (Rodney's NRaas download; logRequire NRaasMasterController). Two jobs on ManyMods-IP-aged: with the script set (MasterController + Moar Interactions + TSS interaction mods) and without (ours only), same repro, so per-menu ms and the share of NRaas / interaction-mod frames in the hitches compare. Bin state apex, Apex latest + bridge. ~2 x 15 min.",
+  "note": "RUN FIRST for the Test memo question (docs/302 §3 #8: a memo only if the cost is big) - PREPARED, dry-run only, 2026-11-20. Measurement only, no memo, no switch. NEEDS A QUIET MACHINE (per-menu ms and hitches are wall time). NEEDS the ModTime master build (A1, repin) and MasterController in many-mods-s (Rodney's NRaas download; logRequire NRaasMasterController). Two jobs on ManyMods-IP-aged: with the script set (MasterController + Moar Interactions + TSS interaction mods) and without (ours only), same repro, so per-menu ms and the share of NRaas / interaction-mod frames in the hitches compare. Bin state apex, Apex latest + bridge. ~2 x 15 min.",
   "stopQueueOnFail": false,
   "jobs": [
     {
