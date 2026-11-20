@@ -157,6 +157,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSeasonMarkerCache value="False" />
     <kSpotCheck value="True" />
     <kSafeSpotPool value="True" />
+    <kSafeSpotDedupe value="True" />
     <kSafeSpotYield value="False" />
     <kDisposeSpread value="False" />
     <kOverwatchStuckNoticeSummary value="False" />
