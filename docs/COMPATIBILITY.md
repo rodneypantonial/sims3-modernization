@@ -74,7 +74,7 @@ It needs Node 22.18 or newer and your game folder (set `TS3_GAME` if it is not i
 Our fixes move work to other CPU threads. On a PC that slows its CPU (heat, power limit, power-saver plan, battery), runs
 other heavy programs, or limits the game to a few cores, those gains get smaller. Builds with `[PcCheck]` (docs/299) check this
 while you play and write `pccheck-summary.txt` in `Game\Bin`: one line says "CPU: no throttle seen" or "CPU: clock limited X% of
-the time", plus power plan, battery, other programs' CPU and the game's affinity / priority / efficiency mode. A notice appears
+the time", plus power plan, battery, other programs' CPU and the game's affinity / priority / efficiency mode. With [PcCheck] Notify=1 (off by default) a notice appears
 in the game only when it finds a real problem, with a one-line fix. The tester kit prints the same short check before it
 installs (warnings only). The check reads Windows numbers only; it changes nothing.
 

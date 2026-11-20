@@ -1,4 +1,4 @@
-// [PcCheck] (docs/299; Enabled=1 Notify=1 by default: read-only, user-mode APIs only, no admin, no driver). Included by
+// [PcCheck] (docs/299; Enabled=1 Notify=0 by default: the log part is read-only, user-mode APIs only, no admin, no driver; the in-game notice is opt-in). Included by
 // ts3native.cpp after userdiag.cpp. Shared by the normal build and [Diag] ModTime (modtime.cpp adds this block to its summary).
 //
 // "Is this PC able to give the game (and our worker threads) the CPU it needs?" Once at start: CPU name, logical / physical
@@ -108,7 +108,7 @@ static int PcPerfMin(const LONG* hist, int bins) {
 }
 
 // ---- live part ----
-static LONG g_pcOn, g_pcNotify = 1;
+static LONG g_pcOn, g_pcNotify = 0;
 static int g_pcFlags;  // PC_* problems of the session so far (op 62)
 struct PcAcc;
 static PcFacts PcFactsOf(const PcAcc& a);
@@ -589,7 +589,7 @@ static u8 PcOp(DWORD lo, DWORD hi) {
 
 static bool ApplyPcCheck(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"PcCheck", L"Enabled", 1, ini)) { Log("SKIP pccheck ([PcCheck] Enabled=0)"); return false; }
-    g_pcNotify = GetPrivateProfileIntW(L"PcCheck", L"Notify", 1, ini) ? 1 : 0;
+    g_pcNotify = GetPrivateProfileIntW(L"PcCheck", L"Notify", 0, ini) ? 1 : 0;
     wcscpy_s(g_pcSum, ini);
     wchar_t* slash = wcsrchr(g_pcSum, L'\\');
     if (!slash) return false;

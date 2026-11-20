@@ -49,8 +49,8 @@ Performance" here, so the fixed buffer failed and printed "?"); stock schemes fa
 | few cores | <= 4 usable threads, or busy game threads + other load + 1 > usable threads: "our worker threads (N) compete with the game; expect smaller gains" | no (summary line) |
 
 Notice: ts3fixes asks op 62 bit by bit at each world load and sim hour and shows ONE notice per game session for the first
-problem in the order battery, power saver, efficiency, affinity, priority, throttle, with a one-sentence fix (`Notify=0`
-turns it off). Proposal only (§4): "fewer route workers on this PC would leave a core for the game" when busy threads + 1 >
+problem in the order battery, power saver, efficiency, affinity, priority, throttle, with a one-sentence fix (opt-in: `Notify=1`;
+default 0). Proposal only (§4): "fewer route workers on this PC would leave a core for the game" when busy threads + 1 >
 logical cores.
 
 ## 4. Worker count (proposal, not built)
@@ -63,7 +63,7 @@ one). Read-only now: the summary prints the proposal line.
 
 `pccheck:` lines in ts3native.log (start facts; one per sim hour with the CPU verdict, other load, problem bits and hint),
 `pccheck-summary.txt` (session block + last-window block, rewritten each hour, at world quit and every 10 min) and
-`pccheck.csv` (one row per sim hour) next to the log. `[PcCheck] Enabled=1 Notify=1` (log part default on: read-only).
+`pccheck.csv` (one row per sim hour) next to the log. `[PcCheck] Enabled=1 Notify=0`: the log part is on by default because it is diagnostic-only (reads Windows numbers, writes only its own log lines and report files, changes nothing in the game, the save or settings); the in-game notice is player-visible, so it is opt-in.
 
 Kit (`tools/player/ts3-kit`, 1120.1): `PcPreflight` before an install prints CPU threads, power plan, battery and free RAM
 and warns (never blocks). Player note: COMPATIBILITY.md "Is my PC throttled?".
