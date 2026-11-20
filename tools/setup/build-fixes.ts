@@ -212,6 +212,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kLeaveJobDispose value="True" />
     <kInvNotYet value="True" />
     <kMetricSkillMissing value="True" />
+    <kFightOrphanWait value="True" />
+    <kPoolNoLane value="True" />
+    <kAutonomyFailCooldown value="True" />
+    <kVenuePickTime value="True" />
+    <kVenuePickFast value="False" />
     <kFireworksFizzle value="True" />
     <kBoatRouteNull value="False" />
     <kOutfitMissing value="True" />
