@@ -8722,6 +8722,27 @@
       "what": "swaps refused: would move saved task frames (docs/293)",
       "at": "2026-11-18T17:53:39.212Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\save-ip-portable-1119"
+    },
+    {
+      "id": "native-v219",
+      "kind": "native",
+      "version": 219,
+      "from": 27144,
+      "to": 27159,
+      "by": "keep-options-gpu-1119",
+      "what": "[EaCrashFixes] KeepOptionsOnGpuChange ko*",
+      "at": "2026-11-18T23:17:39.056Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\keep-options-gpu-1119"
+    },
+    {
+      "id": "ledger-540",
+      "kind": "ledger",
+      "from": 540,
+      "to": 540,
+      "by": "keep-options-gpu-1119",
+      "what": "KeepOptionsOnGpuChange Options.ini device reset",
+      "at": "2026-11-18T23:17:39.384Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\keep-options-gpu-1119"
     }
   ]
 }

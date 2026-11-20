@@ -1,4 +1,4 @@
-// [EaCrashFixes] KeepOptionsOnGpuChange (docs/37 §12, counters v219 ko*, ledger §540; default 1: it only keeps player data).
+// [EaCrashFixes] KeepOptionsOnGpuChange (docs/37 §12, counters v219 ko*, ledger §540; default 0, opt-in until the game check passes).
 // Included by ts3native.cpp after dxdiagcache.cpp (needs Log, Matches, Write5, ts3native_counters); selftest: keepopts-test.h.
 //
 // EA bug: when Options.ini `lastdevice` (adapter;vendor;device;n) differs from the adapter the game sees, every option goes
@@ -85,7 +85,7 @@ static __declspec(naked) void KoStub() {
 static const u8 kKoSite[6] = {0x80, 0x7F, 0x74, 0x00, 0x75, 0x43};  // cmp byte [edi+0x74],0; jne +0x43
 
 static bool ApplyKeepOptions(const wchar_t* ini) {
-    if (GetPrivateProfileIntW(L"EaCrashFixes", L"KeepOptionsOnGpuChange", 1, ini) <= 0) {
+    if (GetPrivateProfileIntW(L"EaCrashFixes", L"KeepOptionsOnGpuChange", 0, ini) <= 0) {
         Log("keep options on GPU change off ([EaCrashFixes] KeepOptionsOnGpuChange=0): a new device resets every option (EA)");
         return false;
     }
