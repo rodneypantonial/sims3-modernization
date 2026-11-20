@@ -2691,12 +2691,11 @@ namespace Ts3Fixes
                 {
                     if (sCounters == null) sCounters = PatchCounters();
                     sCounters[0]++;
-                    if (!ShortcutOn("gohome") || !Unseen(Actor, Target)) return HgrRun(RunOrig());
                     sGhDestSeen = false;
                     if (!ShortcutOn("gohome") || !Unseen(Actor, Target))
                     {
                         if (sGhDestSeen) Stage();
-                        return RunOrig();
+                        return HgrRun(RunOrig());
                     }
                     // a Sim shortcut twice within 10 sim-minutes is in some loop the game drives: let it walk
                     ulong id = Actor.SimDescription.SimDescriptionId;
@@ -2742,6 +2741,7 @@ namespace Ts3Fixes
             {
                 if (!ok && sHgr.Count > 0 && ShortcutOn("houseboatgangwayrescue")) HgrAfterGoHome(Actor, Target, this);
                 return ok;
+            }
 
             // stagedarrival: home in view or near the household (Unseen's last test): the Sim leaves its lot as GoHome.Run's lead-in
             // does, is placed at the nearest unseen street point, then GoHome.Run walks it in. Apartment shells keep EA's walk.
@@ -2755,6 +2755,7 @@ namespace Ts3Fixes
                     Sims3.Gameplay.Situations.VisitSituation.OnSimLeavingLot(a);
                     Sims3.Gameplay.Situations.GroupingSituation.RemoveSimFromGroupSituation(a);
                 });
+            }
 
             // gohomeshell (default off, townies only): an apartment home (a lot with a building shell) is always left to the walk: a
             // random spot on the lot can be inside the closed building. The shortcut ends the trip the way the house shortcut does, with
@@ -2810,10 +2811,6 @@ namespace Ts3Fixes
                 // GoHome.Run may add the household horse as a follower after this point; keep pet households on foot
                 if (sim.Household != null && sim.Household.Pets.Count > 0) return false;
                 if (sim.LotHome != home || sim.LotCurrent == home || home == Household.ActiveHouseholdLot) return false;
-                if (!HouseboatOk(home) || home.BuildableShells.Length > 0) return false;
-                if (FarFromViewers(home.Position)) return true;
-                sGhDestSeen = true;
-                return false;
                 if (!HouseboatOk(home)) return false;
                 if (home.BuildableShells.Length > 0)
                 {
@@ -2821,7 +2818,9 @@ namespace Ts3Fixes
                     sCounters[1294]++;
                     sGhShell = true;  // ShellArrive, read right after Unseen returns (no yield in between)
                 }
-                return FarFromViewers(home.Position);
+                if (FarFromViewers(home.Position)) return true;
+                sGhDestSeen = !sGhShell;  // stagedarrival: apartment shells keep EA's walk
+                return false;
             }
         }
 
