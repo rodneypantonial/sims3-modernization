@@ -1067,10 +1067,14 @@ export function routeHookState(ini: string, n: any): string {
   return v > 0 ? '' : v < 0 ? 'self check: route worker hook failed (invokeHook -1): async off, run void' : 'wait';
 }
 // post-run self check: [RouteAsync] on but no async job started = the async arm never ran ('' when fine)
-export function asyncIdle(ini: string, c0: any, c1: any): string {
+export function asyncIdle(ini: string, c0: any, c1: any, saveOnly = false): string {
   if (iniNum(ini, 'RouteAsync', 'Enabled') !== 1 || iniNum(ini, 'RouteAsync', 'Mode') < 1) return '';
   if (c1?.error) c1 = null;  // an error reply ("script has been destroyed" after an early-gate stop) is no answer, not an asi without the counter
   if (!c1 || !('asyncStarted' in c1)) return `UNKNOWN: [RouteAsync] on but /native ${c1 ? 'has no asyncStarted' : 'did not answer'}: run void`; // docs/236: absent is never ok
+  // a save-and-quit job (quitsGame: quit-cycle --minutes 0, ~15 s in world) may see no route plan at all: nothing to run async, so no void
+  // (2026-11-19 sp-save-oldpkg: planOnCalls 30 -> 30, asyncStarted 0); one plan in the window and the check applies again
+  const plans = (o: any) => Number(o?.planOnCalls ?? NaN) + Number(o?.planOffCalls ?? 0);
+  if (saveOnly && plans(c1) - plans(c0) === 0) return '';
   const d = Number(c1.asyncStarted) - Number(c0?.asyncStarted ?? 0);
   return d > 0 ? '' : `self check: [RouteAsync] on but ${d} async route jobs started (invokeHook ${c1.invokeHook ?? '?'}): async off, run void`;
 }
@@ -1684,6 +1688,12 @@ if (values['self-check']) {
   assert.equal(routeHookState('[RouteAsync]\nEnabled=0\nMode=1\n', { invokeHook: -1 }), ''); assert.equal(routeHookState(raOn, {}), ''); // old asi: no field
   assert.match(asyncIdle(raOn, { asyncStarted: 0 }, { asyncStarted: 0, invokeHook: -1 }), /0 async route jobs started \(invokeHook -1\)/);
   assert.equal(asyncIdle(raOn, { asyncStarted: 3 }, { asyncStarted: 90 }), ''); assert.equal(asyncIdle('[RouteAsync]\nEnabled=1\nMode=0\n', {}, { asyncStarted: 0 }), '');
+  // save-only job: no plan in the window = no void; a plan with no async job, or a normal job with no plan, stays void
+  const np = { asyncStarted: 0, invokeHook: 0, planOnCalls: 30, planOffCalls: 0 };
+  assert.equal(asyncIdle(raOn, np, np, true), '');
+  assert.match(asyncIdle(raOn, np, { ...np, planOnCalls: 31 }, true), /0 async route jobs started/);
+  assert.match(asyncIdle(raOn, np, np), /0 async route jobs started/);
+  assert.match(asyncIdle(raOn, {}, { asyncStarted: 0, invokeHook: 0 }, true), /0 async route jobs started/); // asi without plan counters: no skip
   // feature activity table: enabled + counter present + no rise = void; counter missing (old asi) or feature off = skip
   const fIni = '[RouteAsync]\nEnabled=1\nMode=1\nRefcountGuard=1\n[RouteGate]\nEnabled=1\nEnforce=1\n[Discourage]\nEnabled=1\nDeferFootprint=1\n';
   assert.deepEqual(featureIdle(fIni, { rgEntries: 5, usfDeferred: 1, rcDeferred: 0, rcWould: 0 }, { rgEntries: 90, usfDeferred: 7, rcDeferred: 0, rcWould: 3 }), []);
@@ -3648,7 +3658,7 @@ for (const [n, j] of jobs.entries()) {
     const c1 = afterRun?.native ?? await get('native');
     if (j.nativeRequire) row.nativeDelta = flatDelta(c0, c1);
     // no world loaded (save "menu", e.g. the dxdiag-cache menu arms 11-17): no route plan can run, so 0 async jobs is no void
-    const idle = j.run.menuMemory || j.run.matrix || noOurs(j) || !j.save || j.save === 'menu' ? '' : asyncIdle(jobIniText, c0, c1); // the hook can still fail after the check: plans prove it ran
+    const idle = j.run.menuMemory || j.run.matrix || noOurs(j) || !j.save || j.save === 'menu' ? '' : asyncIdle(jobIniText, c0, c1, !!j.quitsGame); // the hook can still fail after the check: plans prove it ran
     if (idle) { row.verdict.push(`FAIL: ${idle}`); row.selfCheckFail = idle; }
     // forced repro loops exercise one path: a default-on feature the job's own ini does not name may idle there (2026-10-25:
     // DeferFootprint voided the boat and Overwatch verify jobs), so it is a note; natural and bundle runs keep the void
