@@ -481,6 +481,7 @@ SpawnFixHook.StartHook,SpawnerBase,OnStartup,Fixes.cs,StartOrig,no,no path to a 
 SpawnFixHook.DisposeHook,SpawnerBase,Dispose,Fixes.cs,DisposeOrig,yes,SpawnerBase::Dispose > GameObject::Dispose > .. 6 .. > StateMachineClient::RequestState,spawnfix (docs/853),"keep, stub remap (SavedStacks.cs)"
 SpawnFixHook.ActivateHook,Sims3.Gameplay.Objects.Fishing.FishingSpotData,ActivateSpot,Fixes.cs,ActivateOrig,no,no path to a yield in 1 overload(s),spawnfix (docs/853),keep
 SpawnFixHook.DeactivateHook,Sims3.Gameplay.Objects.Fishing.FishingSpotData,DeactivateSpot,Fixes.cs,DeactivateOrig,no,no path to a yield in 1 overload(s),spawnfix (docs/853),keep
+FestivalHiddenHook.CimHook,GameObject,UpdateCommodityInteractionMap,Fixes.cs,CimOrig,no,no path to a yield in 1 overload(s),festivalhidden (docs/856),keep
 PeSnoopHook.AlarmHook,PrivateEyeInteractions.SnoopForClues,SnoopAlarmDelegate,PrivateEyeCase.cs,AlarmOrig,no,no path to a yield in 1 overload(s),(c),keep
 PeBreakHook.RunHook,PrivateEyeInteractions.BreakIntoHouse,Run,PrivateEyeCase.cs,RunOrig,yes,PrivateEyeInteractions+BreakIntoHouse::Run > InteractionInstance::AnimateSim > StateMachineClient::RequestState,(d),"keep, stub remap (SavedStacks.cs)"
 PeBreakHook.CleanupHook,PrivateEyeInteractions.BreakIntoHouse,Cleanup,PrivateEyeCase.cs,CleanupOrig,yes,PrivateEyeInteractions+BreakIntoHouse::Cleanup > InteractionInstance::Cleanup > .. 2 .. > StateMachineClient::RequestState,(d),"keep, stub remap (SavedStacks.cs)"

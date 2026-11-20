@@ -106,6 +106,8 @@ namespace Ts3Fixes
             ApplyFewerPlans();
             ApplyCandidateLoops();
             ApplyUnseenTraffic();  // docs/855: npccarexit's hook; unseentraffic lives in ParkingSpotHook / TrafficReleaseHook
+            // festivalhidden (FestivalHidden.cs, docs/856), default off: out-of-season festival objects stay out of autonomy's map
+            Patch(typeof(GameObject), "UpdateCommodityInteractionMap", Type.EmptyTypes, typeof(FestivalHiddenHook), "CimHook", "CimOrig");
             ApplyRefTable();
             ApplyCachedReflection();
             ApplyUiCaches();
@@ -1545,6 +1547,7 @@ namespace Ts3Fixes
         // unknown-scope asks the flag let through to a realistic-only path (worker answers, exact go-live); 0 with the flag off
         // [1230-1240] envlistmemoapply / envlistmemoverify (EnvBcProbes.cs EnvListApply, docs/274 §9): scans tried, memo reuse, live listed,
         // game's call (actor / other Sim out of scope, not indoor, seq overflow), errors, verify checks, differences, reorder-only differences
+        // [1370-1373] festivalhidden (FestivalHidden.cs, docs/856): see the list there.
         // [1328-1344] spawnfix / spawnoffworld (SpawnFix.cs, docs/853): see the list there.
         // [1301-1327] unseentraffic (1301-1315) + npccarexit (1316-1327) (UnseenTraffic.cs, docs/855): see the list there.
         // [1292-1300] trip arrivals (Fixes.cs, docs/804): visitarrive [1292] visits that arrived after the shortcut without a route;
@@ -2011,6 +2014,7 @@ namespace Ts3Fixes
                 case "burglaridle": return Instantiator.kBurglarIdle;
                 case "gigwaitleave": return Instantiator.kGigWaitLeave;
                 case "sculptpose": return Instantiator.kSculptPose;
+                case "festivalhidden": return Instantiator.kFestivalHidden;
                 case "trainboost": return Instantiator.kTrainBoost;
                 case "tagunseen": return Instantiator.kTagUnseen;
                 case "eatoutsidecount": return Instantiator.kEatOutsideCount;
