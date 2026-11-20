@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.295-pccheck1"  // feature/pccheck-1120: [PcCheck] read-only PC check (docs/299) on RC set rc-1119b (0.36.295-rc1119b); version number set at merge
+#define TS3NATIVE_VERSION "0.36.295-pccheck3"  // feature/pccheck-1120: [PcCheck] read-only PC check (docs/299, Notify default 0; pccheck1 = the two earlier builds) on RC set rc-1119b (0.36.295-rc1119b); version number set at merge
 #endif
 
 typedef unsigned char u8;
