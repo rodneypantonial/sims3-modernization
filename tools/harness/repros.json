@@ -98741,7 +98741,7 @@
     "bug": "Firefighter emergency: the burning lot locks the firefighter out. EA greets only via Respond to Emergency, large-fire setup (the selected Sim) and small-fire placement, and drops a household's greeting as soon as no family Sim is inside the lot, so stepping out once (e.g. carrying a child out of the front door) or arriving another way leaves the doors locked (docs/681)",
     "fix": "ts3fixes FireGreet.cs: firegreet (default off), docs/681",
     "save": "any world (pure check)",
-    "note": "FireGreetCheck 'run' puts the reported case through the greet decision with controls (read-only) and prints the live emergency if one is on. End to end: firefighter household, emergency set up, step the firefighter off the lot with no family Sim inside, step back: 'result' shows 4248 rising and the doors open.",
+    "note": "FireGreetCheck 'run' puts the reported case through the greet decision with controls (read-only) and prints the live emergency if one is on. End to end: firefighter household, emergency set up, step the firefighter off the lot with no family Sim inside, step back: 'result' shows 1494 rising and the doors open.",
     "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
     "steps": [
       {
