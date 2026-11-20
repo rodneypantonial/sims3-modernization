@@ -338,6 +338,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kGoHomeWalk value="True" />
     <kRabbitHoleDirect value="True" />
     <kRhOutside value="True" />
+    <kUnseenLaneSnap value="True" />
+    <kUnseenLegSnap value="True" />
     <kPhotoBoothFunds value="True" />
     <kShellLighting value="True" />
     <kBonfireSpice value="True" />
