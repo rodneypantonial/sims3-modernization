@@ -13,7 +13,7 @@
 //   files (from a source dir): "<dir>/<x>.package" copied; "<dir>/<x>.zip" every .package inside; "<dir>/<x>.zip!<name>.package"
 //   that one. from "downloads": a name prefix; the newest file named <prefix>_* or <prefix>.* (.zip or .package) is used.
 // Output: <out>/*.package (flat; Resource.cfg loads Mods/Packages/*/ subfolders) + <out>/set.json (file, mod, bytes, sha256).
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -32,6 +32,9 @@ const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('
 // shortcut: zip extraction needs bsdtar (Windows 10+ System32\tar.exe, macOS tar; Linux: libarchive-tools bsdtar); rar/7z are read
 // from the .unpacked folders next to them in compat-mods
 const TAR = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : process.platform === 'darwin' ? 'tar' : 'bsdtar';
+// GNU tar cannot read or write zip: only a libarchive tar counts (the self-check skips its zip cases without one)
+const ZIP_TAR_RE = /bsdtar|libarchive/i;
+const hasZipTar = () => { const r = spawnSync(TAR, ['--version'], { encoding: 'utf8', timeout: 10000 }); return r.status === 0 && ZIP_TAR_RE.test(r.stdout ?? ''); };
 const packagesIn = (dir: string): string[] => readdirSync(dir, { recursive: true, withFileTypes: true })
   .filter(e => e.isFile() && e.name.toLowerCase().endsWith('.package')).map(e => join(e.parentPath, e.name));
 
@@ -119,6 +122,8 @@ if (import.meta.main) {
     assert.deepEqual(ZIP_PICK_RE.exec('a b/Gardening Modifiers.zip!JJ_GardeningIsFun.package')?.slice(1), ['a b/Gardening Modifiers.zip', 'JJ_GardeningIsFun.package']);
     assert.equal(ZIP_PICK_RE.exec('579548-x/k.7z.unpacked/!!_install_one_package_only_!!/k.package'), null);
     assert.equal(ZIP_PICK_RE.exec('1-a/bc.zip'), null);
+    assert.ok(ZIP_TAR_RE.test('bsdtar 3.8.9 - libarchive 3.8.9 zlib/1.2.13.1-motley liblzma/5.8.3 bz2lib/1.0.8'));
+    assert.ok(!ZIP_TAR_RE.test('tar (GNU tar) 1.35'));
     assert.equal(scriptAsmLine('a\r\nts3fixes: script assemblies (2): A  1, B  2\r\nb'), 'ts3fixes: script assemblies (2): A  1, B  2');
     const t = mkdtempSync(join(tmpdir(), 'mod-set-check-'));
     const name = `selfcheck-${process.pid}`, out = `game-copy/mod-sets/${name}`; // under the temp root, never the checkout
@@ -127,6 +132,7 @@ if (import.meta.main) {
       mkdirSync(join(comp, '1-a'), { recursive: true }); mkdirSync(dl); mkdirSync(join(pk, 'sub'), { recursive: true }); mkdirSync(join(pk, 'mod-set'));
       writeFileSync(join(comp, '1-a', 'A.package'), 'a');
       mkdirSync(join(t, 'z')); writeFileSync(join(t, 'z', 'B.package'), 'b'); writeFileSync(join(t, 'z', 'C.package'), 'c');
+      if (hasZipTar()) {
       execFileSync(TAR, ['-a', '-cf', join(comp, '1-a', 'bc.zip'), '-C', join(t, 'z'), 'B.package', 'C.package']);
       writeFileSync(join(dl, 'NRaas_Thing_V12.package'), 'n'); writeFileSync(join(dl, 'NRaas_ThingElse_V1.package'), 'x');
       const mf: Manifest = { set: name, out, sources: { compat: comp, downloads: dl }, mods: [
@@ -146,12 +152,13 @@ if (import.meta.main) {
       assert.throws(() => build(mf, { root: t }), /A: 1-a\/missing\.package/, 'a missing include is a problem, not a wait');
       writeFileSync(join(pk, 'mod-set', 'manifest.json'), '{}');
       assert.throws(() => build(mf, { installed: join(pk, 'mod-set'), root: t }), /is installed/);
+      const inv = inventory(name, join(t, out), ['A.package', 'Q.package'], '{"packages": 3}');
+      assert.match(inv, /^modSet selfcheck-\d+: 2 packages/); assert.match(inv, /A\.package\tA\t1\t/); assert.match(inv, /Q\.package\t\?\t\?/); assert.match(inv, /"packages": 3/);
+      } else console.log(`skip zip/build cases: no libarchive tar (${TAR})`);
       // clash: same name elsewhere under Packages counts, the set's own folder does not
       writeFileSync(join(pk, 'sub', 'a.PACKAGE'), 'x'); writeFileSync(join(pk, 'mod-set', 'C.package'), 'c');
       assert.deepEqual(modClash(pk, ['A.package', 'C.package'], join(pk, 'mod-set')), ['A.package']);
       assert.deepEqual(modClash(join(t, 'none'), ['A.package'], join(pk, 'mod-set')), []);
-      const inv = inventory(name, join(t, out), ['A.package', 'Q.package'], '{"packages": 3}');
-      assert.match(inv, /^modSet selfcheck-\d+: 2 packages/); assert.match(inv, /A\.package\tA\t1\t/); assert.match(inv, /Q\.package\t\?\t\?/); assert.match(inv, /"packages": 3/);
     } finally { rmSync(t, { recursive: true, force: true }); }
     console.log('self-check ok');
   } else if ((cmd === 'build' || cmd === 'status') && arg) {
