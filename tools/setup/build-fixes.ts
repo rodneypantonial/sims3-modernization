@@ -298,6 +298,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kJoyrideCostume value="True" />
     <kAlarmKillLog value="True" />
     <kEtDerefDiag value="True" />
+    <kSpawnFix value="True" />
+    <kSpawnOffWorld value="False" />
     <kSocialFinish value="True" />
     <kSocialReceiveFail value="True" />
     <kPetFirePlan value="False" />
