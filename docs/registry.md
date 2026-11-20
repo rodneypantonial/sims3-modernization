@@ -771,7 +771,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 4084-4085 | `UnseenFallback.cs` / `Fixes.cs` `TownieUnseenBody` (`fixes-4084`, contributor range, docs/202 §3.10), `unseenhouseboatview` | built 2026-11-20, default off (his houseboat-view change was never run in game): townie sightings on a foreign houseboat lot asked at the shown spot, at `TownieUnseenBody`, `UfSimSeen`, `UfGoalUnseen` and `UfWhyBody` together (4084, `unseenhouseboatview_asked`) / answered otherwise than the hidden-spot rule (4085, `_changed`) |
 | 4086-4087 | `UnseenFallback.cs` `UfNoSync`, `RouteBackoff.cs` (`fixes-4086`, contributor range, docs/202 §3.10), `unseenfbnosync` | built 2026-11-20, ON since import 2026-11-20: marked unseen plans about to search on the sim thread asked (4086, `unseenfbnosync_asked`) / recovered by the G3 hold (4087, `_recovered`); refused (the plan runs as before) = asked - recovered |
 | 4088-4089 | `Fixes.cs` `SafeSpot` / `SafeSpotYield` (`fixes-4088`, contributor range, docs/202 §3.10), `safespotplanyield` | built 2026-11-20, ON since import 2026-11-20: yields after a spot verdict that planned (4088, `safespotplanyield_yields`) / given up after the yield, Sim gone or seen (4089, `_given_up`) |
-| **1492+** | next free | reserve here  |
+| 1494-1495 | `FireGreet.cs` `firegreet` (docs/681, `fixes-1494`; his PR #618 used 4248-4249, renumbered): firefighter greeted on the emergency lot / errors | built 2026-11-21, default off, in-game check off BROKEN / on FIXED |
+| **1496+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

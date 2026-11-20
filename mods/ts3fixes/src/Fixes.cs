@@ -2039,6 +2039,7 @@ namespace Ts3Fixes
                 case "spawnfix": return Instantiator.kSpawnFix;
                 case "spawnoffworld": return Instantiator.kSpawnOffWorld;
                 case "fireactivejob": return Instantiator.kFireActiveJob;
+                case "firegreet": return Instantiator.kFireGreet;
                 case "firetrapcount": return Instantiator.kFireTrapCount;
                 case "birthdayagers": return Instantiator.kBirthdayAgers;
                 case "sneakoutlistener": return Instantiator.kSneakOutListener;
