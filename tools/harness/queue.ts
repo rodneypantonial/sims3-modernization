@@ -1358,6 +1358,15 @@ export function failStop(j: { id: string; stopQueueOnFail?: boolean }, row: { pa
 }
 // all FAIL lines: a run head line ('FAIL: profile 16 min, seed N (rng-compare.ts)') carries no reason; the child's FAIL line after it does
 export const failText = (verdict?: string[]) => (verdict ?? []).filter(isFail).join(' | ');
+// a game that died before or during the save load showed only "cycle.ts --save exit 1" (timing-v030-1120 smoke rerun 2026-11-20):
+// name the crash with its code (xcpt type or the probe's exit code) and address from crash-ledger triage's last block
+export function loadCrashError(error: string | null | undefined, crash: string): string | null | undefined {
+  if (!error || !/cycle\.ts --save exit/.test(error)) return error;
+  const exit = crash.match(/game exit code (0x[0-9A-Fa-f]+(?: \([^)]+\))?)/)?.[1];
+  const x = crash.match(/^\s+\S+Z\s+(\S+).*?\s{2}at (0x[0-9a-f]+ in \S+)/m);
+  const code = x?.[1] ?? exit ?? 'unknown';
+  return `crashed during load (code ${code}${x ? ` at ${x[2]}` : ''}); ${error}`;
+}
 // stop rule after a job: same job crashed twice (earlier rows count), or this and the previous job both crashed
 export function crashStop(crashed: boolean, earlierCrashesOfJob: number, prevCrashed: boolean, crashHunt = false): string {
   if (!crashed || crashHunt) return '';
@@ -2098,6 +2107,17 @@ assert.equal(parseQueue([{ ...pj('n'), noiseCheck: false, recordGif: { everySec:
   assert.equal(crashStop(true, 1, false), 'same job crashed twice');
   assert.equal(crashStop(true, 0, true), 'two jobs in a row crashed');
   assert.equal(crashStop(true, 1, true, true), ''); // crashHunt: crashes never stop the queue
+  { // loadCrashError: real crash-ledger triage lines (2026-10-22 xcpt, 2026-11-07 no-report exit code); non-matching: no crash text, other errors
+    const xc = '\nxcpt LAPTOP-M15 26-10-22 09.11.05.txt\n  2026-10-22T01:11:05.000Z  ACCESS_VIOLATION reading from address 0x00000010 (Unmappable address)  at 0x0084eac3 in TS3W.exe  stack: TS3W.exe, MSVCR80.dll, ntdll.dll\n  pid 1';
+    assert.equal(loadCrashError('cycle.ts --save exit 1', xc), 'crashed during load (code ACCESS_VIOLATION at 0x0084eac3 in TS3W.exe); cycle.ts --save exit 1');
+    assert.equal(loadCrashError('reload: cycle.ts --save exit 1', '  2026-11-20T11:58:00.000Z  ACCESS_VIOLATION reading from address 0x00000010  at 0x00d71e7d in TS3W.exe+0x971e7d  stack: TS3W.exe'),
+      'crashed during load (code ACCESS_VIOLATION at 0x00d71e7d in TS3W.exe+0x971e7d); reload: cycle.ts --save exit 1');
+    assert.equal(loadCrashError('cycle.ts --save exit 1', 'no crash report of this run written since 2026-11-07T10:54:18.502Z with pid 43144; game exit code 0xC0000409 (fast fail)'),
+      'crashed during load (code 0xC0000409 (fast fail)); cycle.ts --save exit 1');
+    assert.equal(loadCrashError('cycle.ts --save exit 1', 'no crash report of this run written since 2026-11-09T04:18:52.078Z with pid 50132'), 'crashed during load (code unknown); cycle.ts --save exit 1');
+    assert.equal(loadCrashError('agentArm x: nothing moved', xc), 'agentArm x: nothing moved');
+    assert.equal(loadCrashError(null, xc), null);
+  }
   assert.equal(parseQueue({ crashHunt: true, jobs: [{ id: 's', asi: 'x', save: 'S', run: { soak: { minutes: 1 } } }] })[0].crashHunt, true);
   assert.throws(() => parseQueue([{ id: 's', asi: 'x', save: 'S', crashHunt: 1, run: { soak: { minutes: 1 } } }]), /crashHunt must be true or false/);
   // stopQueueOnFail / --stop-on-fail (2026-10-31): queue-level default, type check, STOP reason names the job
@@ -3773,7 +3793,7 @@ for (const [n, j] of jobs.entries()) {
     !killedWhy && (launched && !closedByUs && !guardClosed && !j.quitsGame && !gameRunning() || // quitsGame: gone by design; its script's 'game died' line counts
     xcptMs > 0);
   guardClosed = false;
-  if (row.crashed) { row.crash = triage(t0); log(`${j.id}: game crashed\n${row.crash}`); await logUntrackedGame(s => log(`${j.id}: ${s}`)); } // EA only: names game processes this run never saw (docs/236 #20)
+  if (row.crashed) { row.crash = triage(t0); row.error = loadCrashError(row.error, row.crash); log(`${j.id}: game crashed\n${row.crash}`); await logUntrackedGame(s => log(`${j.id}: ${s}`)); } // EA only: names game processes this run never saw (docs/236 #20)
   let jobLogText = ''; try { jobLogText = readFileSync(logFile).subarray(logOff).toString(); } catch { /* no job log */ }
   try { row.hangCapture = hangCaptureLine(jobLogText); } catch { /* no job log */ }
   const retry = deadlockRetry(j, row, jobLogText, [...all, ...jobs].map(x => x.id));
