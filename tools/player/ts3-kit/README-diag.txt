@@ -1,4 +1,4 @@
-TS3 diagnostic build (EA app 1.69, TEST BUILD): where does the time go?
+TS3 diagnostic build (retail 1.67, TEST BUILD): where does the time go?
 =======================================================================
 
 What it is

@@ -1,6 +1,6 @@
 # TS3 kit for testers: a read-only diagnostic (writes one zip report) and an optional installer / uninstaller for the
-# ts3native EA app 1.69 build that sits in ..\payload (kit 1120.e4: the published v0.2.12 EA files; payload\diag = the
-# read-only EA 1.69 diagnostic build, docs/300).
+# ts3native build that sits in ..\payload ($KitEdition below; kit 1120.k1: retail 1.67 TEST BUILD; payload\diag = the
+# read-only diagnostic build, docs/300).
 # Why PowerShell and not Node like the rest of this repo: a player has no Node, and Windows PowerShell 5.1 ships with
 # every Windows 10/11. Windows only by nature (registry, The Sims 3 PC folders). No network, no upload, no AI.
 #   TS3Kit.bat                                   menu (1 diagnose, 2 launch and capture, 3 install, 4 uninstall, 5 quit)
@@ -30,20 +30,21 @@ param(
   [string]$DocsDir = ''   # tests only: stands in for the Documents known folder (with -NoSystem)
 )
 $ErrorActionPreference = 'Stop'
-$KitVersion = '1120.e6'  # e6: exe section table, ts3native.launcher.log SKIP line when there is no ts3native.log; e5: EA 1.69 matched on the link timestamp (other image sizes), unknown builds install with a note; e4: payload\diag asi 0.36.247-elidiag4 (ModTime checked name reads, relaxed frame walk, docs/300 §8; e3 §7, e2 §6)
-# Kit target: the EA app 1.69 exe (Game\Bin\TS3.exe). Kit 1119.2 (retail) used 'retail 1.67' / TS3W.exe / ts3native-retail167.asi.
-$KitEdition = 'EA app 1.69'; $KitExe = 'TS3.exe'; $KitAsi = 'ts3native-ea169.asi'
+$KitVersion = '1120.k1'  # k1: e6 code retargeted to retail 1.67 for the core-mod tester (asi 0.36.298-mkit1: [MonoJit] CoreModMatch=1, docs/537 section 34); e6: exe section table, ts3native.launcher.log SKIP line when there is no ts3native.log; e5: EA 1.69 matched on the link timestamp (other image sizes), unknown builds install with a note; e4: payload\diag asi 0.36.247-elidiag4 (ModTime checked name reads, relaxed frame walk, docs/300 §8; e3 §7, e2 §6)
+# Kit target: the retail 1.67 exe (Game\Bin\TS3W.exe). Kits 1120.e1-e6 used 'EA app 1.69' / TS3.exe / ts3native-ea169.asi; kit 1119.2 (retail) used 'retail 1.67' / TS3W.exe / ts3native-retail167.asi.
+$KitEdition = 'retail 1.67'; $KitExe = 'TS3W.exe'; $KitAsi = 'ts3native-retail167.asi'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $payload = Join-Path (Split-Path -Parent $here) 'payload'
 $CapBytes = 5MB          # copied text files above this are listed, not copied
 $HashCapBytes = 256MB    # Bin files above this are listed without a hash
 $Days = 14
-# The normal build of kit 1120.e6 is a TEST BUILD, not the release: EA asi 0.36.297-eaooa1 (master m1120t + the .ooa host
-# gate, builds.json ts3native-ea169.asi.eaooa1-1120), the v0.3.0 EA release ini + [HostMapIterFix] Enabled=1 (e6normal),
-# ts3fixes.package m1120t. payloaddiag holds the same asi + the diag ini (e6diag, same package); its hashes are not pinned here.
-$RcAsiSha = 'baf7c06bd96d2aa085639fb3d1c3ae5c37a64293419ecd5b4a8c1f0550dd289a'
-$RcIniSha = '683d535e19c8a567a5579ae04de3ee7c3ec35ec150660c00671c50a05fbcdf45'
-$RcPkgSha = '53d571ae8954e83e60237c7e1e7ed7dbd6561c77f8cbeb97e8151bbfbc5271c5'
+# The normal build of kit 1120.k1 is a TEST BUILD, not the release: retail asi 0.36.298-mkit1 (master m1120u + [MonoJit]
+# CoreModMatch + the JIT foreign-fault fix, builds.json ts3native-retail167.asi.mkit1-1120), the v0.3.0 release ini + CoreModMatch=1,
+# CodeKB=12288, MaxMethods=8192, [HostMapIterFix] Enabled=1 Repair=1 (k1normal), ts3fixes.package m1120u. payload\diag: same asi
+# and package + the diag ini (k1diag: [Diag] ModTime, TaskSeam, [PcCheck]); its hashes are not pinned here.
+$RcAsiSha = 'ee55a2c908b9c2ebb06ef71ac9ab08d890a7add7cbde88a693ce981942585da9'
+$RcIniSha = '45d04fac1c0829184eb4cf165c3f6e701a332ebdaf66e2814d3326ff6fa2830c'
+$RcPkgSha = '2200ddc5c013cfd66a646dc0d623dfaab67e1db92045ef2147d86a3b84fae8f2'
 $RcTomlSha = '706ad37b61382a28935740087cb3e07e844eadce485880b1b9c65ea5cd4569aa'   # payload\S3SS-tunings.toml, LF line ends
 $RunNames = @($ProcNames) + @('Sims3Launcher', 'Sims3LauncherW')
 $Editions = @{ '52D872DA/E5B000' = 'retail 1.67'; '52DEC247/E5A000' = 'Steam 1.67'; '6707155C/EB5000' = 'EA app 1.69' }
@@ -1074,7 +1075,7 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
   }
   if (-not @(Get-ChildItem -LiteralPath $bin -File | Where-Object { $_.Name -match $Rx.LoaderDllInstall }).Count) { Say 'Warning: no ASI loader dll seen in Game\Bin. ts3native.asi needs one (as any .asi mod does), or it will not load.' 'Yellow' }
   Say "Installed ($kind). Backup: $bdir" 'Green'
-  Say 'After a game start the log is Game\Bin\ts3native.log; it should say "host build: EA app 1.69.47".'
+  Say "After a game start the log is Game\Bin\ts3native.log; it should say `"host build: $KitEdition`"."
   return (VerifyInstall $bin $user $srcAsi $plan[2].sha)
 }
 # Every ts3native*.asi an ASI loader could load (Bin, Bin\scripts, Bin\plugins) and every ts3fixes*.package under Mods.

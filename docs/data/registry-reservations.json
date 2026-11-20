@@ -9296,6 +9296,16 @@
       "what": "task seam + ModBudget inferences",
       "at": "2026-11-20T07:42:36.071Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\mod-seam-budget-1120"
+    },
+    {
+      "id": "ledger-562",
+      "kind": "ledger",
+      "from": 562,
+      "to": 562,
+      "by": "jit-coremod-1120",
+      "what": "jit-coremod-1120 CoreModMatch normalized IL hash",
+      "at": "2026-11-20T11:47:52.173Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\jit-coremod-1120"
     }
   ]
 }
