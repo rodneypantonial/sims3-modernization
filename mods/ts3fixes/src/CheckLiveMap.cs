@@ -74,6 +74,7 @@ namespace Ts3Fixes
                 case "callcensus": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CcActionData), 1), EpLive(typeof(CcAutonomy), 1)), EpLive(typeof(CcBar), 1)), EpLive(typeof(CcBuffs), 1)), EpLive(typeof(CcQueue), 1)), EpLive(typeof(CcSinging), 1)), EpLive(typeof(CcSocial), 2)), EpLive(typeof(CcStatic), 12)), EpLive(typeof(CcTraits), 1)), EpLive(typeof(CcTv), 1));
                 case "cancelposturedef": return EpLive(typeof(BCpHook), 1);
                 case "caneearly": return EpLive(typeof(CaneEarlyOutHook), 0);
+                case "careerskillnull": return EpLive(typeof(CareerSkillNullHook), 1);
                 case "carnoroute": return EpLive(typeof(CarNoRouteHook), 1);
                 case "carpoolschoolskip": return EpLive(typeof(BCsHook), 1, "sCsData", sCsData, null);
                 case "casfiltergrid": return EpLive(typeof(CesHook), 0, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sCfgSingleton", sCfgSingleton, null, "sCfgSingleton", sCfgSingleton, "static");
@@ -168,6 +169,7 @@ namespace Ts3Fixes
                 case "freshclothingresume": return EpLive(typeof(BFcHook), 1, "sFcMap", sFcMap, null);
                 case "fridgetestnull": return EpLive(typeof(BFtHook), 1);
                 case "frolicexit": return EpLive(typeof(B12FeHook), 1, "sFeSustained", sFeSustained, typeof(long));
+                case "frontstageowner": return EpLive(typeof(FrontStageOwnerHook), 1);
                 case "genealogycycle": return EpLive(typeof(GgHook), 4, "sGgAnc", sGgAnc, null);
                 case "geniebanish": return EpLive(typeof(GbHook), 0);
                 case "ghostspawnargs": return EpLive(typeof(GsHook), 1);
@@ -218,6 +220,8 @@ namespace Ts3Fixes
                 case "jobyieldroad": return EpJoin(EpJoin(EpLive(typeof(FpYieldHook), 2), EpLive(typeof(RoadOffScreenHook), 1)), EpLive(typeof(TrafficCreateHook), 1));
                 case "jobyieldroadow": return EpJoin(EpLive(typeof(FpYieldHook), 2), EpLive(typeof(TrafficCreateHook), 1));
                 case "jobyieldspawn": return EpLive(typeof(FpYieldHook), 2);
+                case "jobyieldroad": return EpJoin(EpLive(typeof(RoadOffScreenHook), 1), EpLive(typeof(TrafficCreateHook), 1));
+                case "jobyieldroadow": return EpLive(typeof(TrafficCreateHook), 1);
                 case "jogterrain": return EpLive(typeof(B12JtHook), 1, "sJtDest", sJtDest, null, "sJtRoad", sJtRoad, typeof(bool), "sJtLast", sJtLast, typeof(float), "sJtLast", sJtLast, null, "sJtTime", sJtTime, null, "sJtTime", sJtTime, typeof(float));
                 case "joyridecostume": return EpJoin(EpLive(typeof(JcJoyrideHook), 1), EpLive(typeof(JcRouteHook), 1));
                 case "kegbreakage": return EpLive(typeof(B12KbHook), 1, "sKbChance", sKbChance, 0, "sKbDorm", sKbDorm, typeof(float), "sKbDorm", sKbDorm, "static");
@@ -433,6 +437,7 @@ namespace Ts3Fixes
                 case "stereoupgrade": return EpJoin(EpJoin(EpLive(typeof(BSuDanceHook), 1), EpLive(typeof(BSuSpeakerHook), 1)), EpLive(typeof(BSuUpHook), 1));
                 case "stuckcheckasync": return EpLive(typeof(StuckCheckBusyHook), 1);
                 case "stuckcheckbusy": return EpLive(typeof(StuckCheckBusyHook), 1);
+                case "stuckhbskip": return EpLive(typeof(StuckCheckBusyHook), 1);
                 case "subroutefail": return EpJoin(EpLive(typeof(SrfPlayHook), 1), EpLive(typeof(SrfTryHook), 1));
                 case "swiperestore": return EpLive(typeof(SwrRunHook), 1, "sSwrObj", sSwrObj, null, "sSwrFinal", sSwrFinal, null, "sSwrParent", sSwrParent, null, "sSwrSlot", sSwrSlot, null);
                 case "synctime": return EpLive(typeof(SfHook), 1);
@@ -452,6 +457,7 @@ namespace Ts3Fixes
                 case "trickortreatalarm": return EpLive(typeof(TrickOrTreatHook), 1);
                 case "tricksocials": return EpLive(typeof(B12MtHook), 1);
                 case "tspawninvdup": return EpLive(typeof(TspHook), 1);
+                case "turnjigskip": return EpLive(typeof(FpYieldHook), 3);
                 case "tvdisclistener": return EpLive(typeof(BTdHook), 1, "sTdListener", sTdListener, null);
                 case "tvsyncalarm": return EpJoin(EpLive(typeof(BTsMsHook), 1), EpLive(typeof(BTsTvHook), 1));
                 case "tvwatchskill": return EpLive(typeof(BTwHook), 2, "sTwList", sTwList, null);
