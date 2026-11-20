@@ -11,9 +11,9 @@ cut-off for a mod that takes too much sim-thread time.
 
 ## 0. Short answer
 
-- **The big many-mods cost today is script mods on the sim thread, not CC.** Mihai's install (743 packages, 287 script
+- **The big many-mods cost today is script mods on the sim thread, not CC.** The many-mods tester's install (743 packages, 287 script
   mods, i5-7400 4c/4t) has the sim thread at 950-980 ms/s, ~122 script hitches per hour, sim p99 1.3-1.5 s, and a 284 s
-  load iteration (world load + world-load-finished handlers) [measured, probe-out/mihai-diag-results-1119.md]. Our
+  load iteration (world load + world-load-finished handlers) [measured, local tester diag results 11-19]. Our
   switches are not the cause (same in both AbHourly arms). Render is ~60 fps.
 - **CC lookups are mostly covered.** Apex has the per-key resource lookup cache, missing-file memo, file-list cache and
   fast CAS sort; STBL is done (merged index PR to Apex, docs/297). What is left on the CC side is unmeasured startup
@@ -70,7 +70,7 @@ cut-off for a mod that takes too much sim-thread time.
 | L5 | CAS part cache + part lists | every CASP decoded at startup | `CASPartCacheService::Init 0x5AEDF0` -> `GetKeyList` type `0x034AEECB`, fills `CASPartCache.package` (`0x5AE170`) [verified, docs/08 §2.5] | Apex `FileListCache`, `FastCasSort`; ours `CasTrim`; cache clear in installer | startup time and MB per part never measured (docs/08 §9 Q4); EA bug `GetCachedPart 0x5A44A0` (types 53/54 pick a random part) [verified static, docs/550] unfixed |
 | L6 | Build/buy catalog | every OBJD + 14 product types decoded at startup and kept: 576 B fixed per OBJD, 8 MB for 14,577 (CC 2.1 MB) + heap blocks | `Catalog::Init 0xC93000` -> `0xC92E20`, `0xC922C0` `GetKeyList` on `0x319E4F1D`; filter in memory `0xC90100` [verified; sizes inferred, docs/08 §2.5 H1] | Apex `FileListCache`, Nexus 242 (LAYO) | startup time unmeasured; lazy decode not viable (docs/23 #10) |
 | L7 | Script assemblies (S3SA) | each mod assembly loaded, tunables found by reflection | `ScriptCore.CacheManager`, gate `CacheManager_IsCachingAllowed 0x73C6C0`; a signature miss clears the cache and leaves caching off for the session [verified code, docs/581 §2.1]; ours is 260 B (signature only), rewritten each start, so `FindTunables` reruns every boot [verified file, docs/581 §2.1] | none | **gap**: cost of `FindTunables` + `PersistStatic` scans grows with every S3SA mod; never measured; why the cache never turns on in a normal player install is not known [inferred: it is the same for players] |
-| L8 | Mod startup work | `OnWorldLoadFinished` / Instantiator handlers of every mod, ErrorTrap's load-up scan, Overwatch/StoryProgression init | Mihai: one 284 s Simulate iteration at load (S3PP: `ProcessTaskState` 280 s + ThreadedObjects 57.8 s) and ~64 GC iterations of ~1 s right after [measured, mihai results round 2 §1]; ErrorTrap load-up 0.5-0.9 s tick [measured, docs/146] | `kErrorTrapSpread` built, not run (docs/146) | **gap**: ModTime samples only while a world is live (op 61 hour open, docs/298 §2), so load-phase mod work is not attributed |
+| L8 | Mod startup work | `OnWorldLoadFinished` / Instantiator handlers of every mod, ErrorTrap's load-up scan, Overwatch/StoryProgression init | Many-mods tester: one 284 s Simulate iteration at load (S3PP: `ProcessTaskState` 280 s + ThreadedObjects 57.8 s) and ~64 GC iterations of ~1 s right after [measured, tester results round 2 §1]; ErrorTrap load-up 0.5-0.9 s tick [measured, docs/146] | `kErrorTrapSpread` built, not run (docs/146) | **gap**: ModTime samples only while a world is live (op 61 hour open, docs/298 §2), so load-phase mod work is not attributed |
 | L9 | Mono JIT of mod code | our `[MonoJit]` code region (2 MB, `MaxMethods` 4096) is full in every game run since 11-08 [measured, docs/537 §20, §26] | `0xE643B0` transform | `MaxMethods`/`CodeKB` raised | with 287 mods the hot set is wider; region pressure unmeasured on a mod-heavy install [inferred] |
 
 ### 2.2 In game, sim thread
@@ -93,7 +93,7 @@ All managed work runs in `MonoScriptHost::Simulate 0xD81840` [verified, docs/28,
 | S5 | Buff/moodlet hooks, tuning lookups | per mod listener or tuning override | inferred via S3 and ITUN overrides (docs/128: 419 ITUN in a 171-package install) | none | inferred small; measure with ModTime |
 | S6 | CAS with heavy CC | part lists, thumbnails, compositors | `CASThumbnails.package`, compositor registry at SimService `+0x104`, no release after `Uncache 0x5EE5A0` [inferred growth 14-52 MB/h, docs/539 §0]; one new 64 KB texture per catalog cell per populate, no native cache, freed only by the `UIImage` finalizer (`0x779430`) [verified, docs/193 §3.3] | Apex `FileListCache`, `FastCasSort`; ours `CasTrim` (`Mode=3` built, not run) | thumbnail dispose; CASThumbnails growth not analysed |
 | S7 | Build/buy catalog paging | filter/sort over all products | in memory, no resource read per page [verified, docs/08 §2.5] | - | per-page cost with 20k+ products unmeasured |
-| S8 | GC from mod heap | Mono heap 480-544 MB on Mihai's install, 1-3 GC per hour of ~0.8-1.4 s, post-load burst [measured, mihai round 2 §1] | Boehm full cycles only (docs/290) | generational GC lane (docs/290), `[GC] IdleGate` | heap per mod unknown |
+| S8 | GC from mod heap | Mono heap 480-544 MB on the many-mods tester's install, 1-3 GC per hour of ~0.8-1.4 s, post-load burst [measured, tester results round 2 §1] | Boehm full cycles only (docs/290) | generational GC lane (docs/290), `[GC] IdleGate` | heap per mod unknown |
 
 ### 2.3 Memory and address space
 
@@ -110,7 +110,7 @@ Error 12 is practically solved (memory "Error 12 practically solved"); the addre
 
 ## 3. Ranked features
 
-Gain is for a many-mods player (Mihai-like install). Effort is wall-clock for Claude with agents; game runs listed apart.
+Gain is for a many-mods player (install like the many-mods tester's). Effort is wall-clock for Claude with agents; game runs listed apart.
 
 | Rank | Feature | Expected gain | Risk | Effort | Owner |
 |---|---|---|---|---|---|
@@ -118,7 +118,7 @@ Gain is for a many-mods player (Mihai-like install). Effort is wall-clock for Cl
 | 2 | **Run the built NRaas/EA spread fixes** (`kOverwatchChain`, `kErrorTrapSpread`, `kEaSpreadLots/Pets/Decay`, docs/145-147) on the mod set | removes known 0.5-0.9 s ticks (load-up, nightly 3 AM) [measured, docs/146; docs/196: Overwatch one-tick alarm 5.4 of 17.4 hitches >= 300 ms per 10 min on IP, chain-off builds] | low (built, default off, correctness repro needed) | ~30 min queue writing + 2 jobs | ours (+ upstream NRaas PR per docs/145) |
 | 3 | **Exact per-task-run attribution** at the resume seam `0xD7F000` (+ `0xEA1090` invoke path), diag only: per owner ms/s, run-length histogram, runs per iteration | tells "many short runs" (deferrable) from "one long run" (not deferrable); prerequisite for 4 | medium (new native detour; Frida-proven only, ~300 ns per run [measured, docs/166]) | ~2-3 h agent + 1 smoke | ours |
 | 4 | **Per-mod fair share for NPC-scoped mod task runs** (§4), default off | bounds one mod's share of a sim iteration; hitch p99 only, not ms/s; size depends on 3 [inferred] | medium-high (task order, household rule) | ~3 h agent + correctness + timing jobs | ours |
-| 5 | **Mod startup attribution + spread** (L8): ModTime in the load phase, then per-mod spread of world-load-finished work like `kErrorTrapSpread` | Mihai's 284 s load iteration is the biggest single number we have [measured]; share per mod unknown | low for diag, medium for spreads | ~1 h diag; spreads per mod later | ours |
+| 5 | **Mod startup attribution + spread** (L8): ModTime in the load phase, then per-mod spread of world-load-finished work like `kErrorTrapSpread` | The many-mods tester's 284 s load iteration is the biggest single number we have [measured]; share per mod unknown | low for diag, medium for spreads | ~1 h diag; spreads per mod later | ours |
 | 6 | **CC startup cost in our Apex fork** (L1, L5, L6): load split first (docs/17 M1, M4: launch->menu, menu->live; `pkgs-N` synthetic), then per measured owner: CAS part cache build (`CASPartCacheService::Init 0x5AEDF0`, keep `CASPartCache.package` valid across starts), catalog decode (`Catalog::Init 0xC93000`: compact flags + key record, full product on demand, docs/08 H1), package index read off the single `g_PackedFileLock` (parallel index read at startup) | load time at 60-100 GB; size unknown until the split [inferred: startup decode grows per CASP/OBJD] | medium (engine code, cache staleness when CC changes) | ~1 h measure + ~2-3 h fork build per owner | ours in the Apex fork, default off in `ApexRadiance.toml`, proof, PR to Apex |
 | 7 | **Script tuning cache that stays on** (L7, docs/581 §2.1) | skip `FindTunables` reflection scan each boot; grows with mod count; size unknown [inferred] | medium (stale tunables if the signature is wrong; core mods change `GameplayData`) | ~1 h static + 2 boots | ours (managed/Mono side) |
 | 8 | **Pie-menu / autonomy Test cost after STBL** (S4): measure with MasterController + many interaction mods; memo only if big | pie lag is the most visible many-mods complaint [community]; after STBL fix unknown | low to measure; a Test memo is risky (Tests read live state) | ~1 h measure | ours |
@@ -296,11 +296,11 @@ Times in PHT, wall-clock for Claude with agents; game jobs and nights listed apa
 | 9c | Resource cache fill under heavy CC (§3 11): counters in the fork, one job; a change only if the cache is full | ~1 h | 1 job | 0, 3 |
 | 10 | Pie-menu / autonomy Test cost with MasterController + interaction mods (ModTime hitch stacks around pie clicks) | ~1 h agent | 1 job | 1, 2 |
 | 11 | Decision point: build `[ModBudget]` (feature 4) only if task 8 shows >= 20% NPC-scoped deferrable mod time | - | - | 8 |
-| 12 | Offer Mihai the master ModTime build (kit) once task 1 passes its smoke | ~30 min | his session | 1 |
+| 12 | Offer the many-mods tester the master ModTime build (kit) once task 1 passes its smoke | ~30 min | his session | 1 |
 
 ## 8. Open questions
 
-- How much of Mihai's 950-980 ms/s is StoryProgression vs the other 280 mods (his single-mod test, or ModTime round 3).
+- How much of the many-mods tester's 950-980 ms/s is StoryProgression vs the other 280 mods (his single-mod test, or ModTime round 3).
 - Whether `scriptCache.package` ever turns on in a normal player install (L7), and what `FindTunables` costs per mod.
 - Whether newer Apex releases already cover catalog / CAS part cache startup or thumbnails (task 0 answers it before
   any fork build).
