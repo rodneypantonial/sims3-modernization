@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.295-mdt1"  // feature/modtime-master-1120: [Diag] ModTime on master (docs/298: own + with-game owners, load block, 10 Hz, mod cost report; off) on master 0.36.295-rc1119b
+#define TS3NATIVE_VERSION "0.36.297-m1120n"  // master set m1120n: 0.36.295-mdt1 + doormemox-privacy, pccheck, keep-options-gpu, stbl-index (next-week merges 2026-11-20)
+// was "0.36.295-mdt1"  // feature/modtime-master-1120: [Diag] ModTime on master (docs/298: own + with-game owners, load block, 10 Hz, mod cost report; off) on master 0.36.295-rc1119b
 // was "0.36.295-rc1119b"  // RC set rc-1119b (v0.3.0 final candidate): master 0.36.293-m1119s + bugfix/gohere-gotopoint-boatlist-1119 (ts3fixes) + bugfix/verify-s3mm-standdown-1119 ([Verify] S3MM stand-down at 0xE59FD0) + docs/s3mm-profiler-incompatible-1119 (harness); 0.36.294 is taken by feature/keep-options-gpu-1119
 // + bugfix/rewind-ab-1119 ([Rewind] PoolPark, test-only); its own builds keep "0.36.296-rwab1119"
 // + bugfix/hostmap-iter-fix-1120 ([HostMapIterFix], default off); its own builds keep "0.36.295-hostmapiter1"
