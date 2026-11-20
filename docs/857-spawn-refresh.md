@@ -1,4 +1,4 @@
-# 853. `spawnfix` and `spawnoffworld`: a spawn refreshes one spawner, and spawners out of the world stop spawning (2026-11-14, contributor, spawnfix ON, spawnoffworld off since the 2026-11-20 import)
+# 857. `spawnfix` and `spawnoffworld`: a spawn refreshes one spawner, and spawners out of the world stop spawning (2026-11-14, contributor, spawnfix ON, spawnoffworld off since the 2026-11-20 import)
 
 Code: `mods/ts3fixes/src/SpawnFix.cs`, patches in `Fixes.cs` (`FireEvent`, `Add/RemoveObjectFromSpawner`, `ImportContent`, `TrySpawnObject`, `SpawnerBase.OnStartup/Dispose`, `FishingSpotData.Activate/DeactivateSpot`), tunables `kSpawnFix`, `kSpawnOffWorld` (False), switches `spawnfix`, `spawnoffworld`. Counters 1328-1344 (docs/registry.md). Tags: [verified] = decompiled scripts read locally (not committed) or logs; [inferred] = reasoning.
 

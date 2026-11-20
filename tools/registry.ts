@@ -26,7 +26,6 @@ interface Used { fixesMax: number; nativeVer: number; nativeEnd: number; cFixesM
 // Contributor ranges (docs/registry.md "Contributor ranges"); maintainer numbers never enter them.
 // Each kind is a list of blocks, handed out in order. fixes: 2000-2199 (full since the PR #368 import, 2026-11-12), 2200-2799
 // (2400-2799 added 2026-11-14, PR #405), 2800-3999 (added 2026-11-17 for ~150 more fixes), 4000-4089 (added 2026-11-19, PR autonomy quality: 2800-3999 full; ts3fixes kCounterSlots = 4200; 4090-4199 hold fork-local test counters);
-// (2400-2799 added 2026-11-14, PR #405), 2800-3999 (added 2026-11-17 for ~150 more fixes), 4000-4089 (added 2026-11-19: 2800-3999 full; ts3fixes kCounterSlots = 4200; 4090-4199 hold fork-local test counters);
 // docs 600-899 and ledger §1000-1499 added 2026-11-17 too.
 type Ranges = readonly (readonly [number, number])[];
 export const CONTRIB = {

@@ -766,8 +766,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kFireTrapCount = true;    // firetrapcount (docs/570 §5): firefighter "free N Sims" counts trapped Sims who left the lot or sit in hidden apartment units
         [Tunable] public static bool kFireActiveJob = true;    // fireactivejob (docs/570 §1): the firefighter's current emergency (a static) survives a world quit; afterwards every new emergency is dropped
         [Tunable] public static bool kEatOutsideCount = true;    // eatoutsidecount (docs/569 §2): Bistro eat-outside follower counted twice (done, then cancelled)
-        [Tunable] public static bool kSpawnFix = true;             // ON (PR #490, 8,357 fan-outs skipped in 17 soak jobs): a spawn or removal refreshes one spawner, not every spawner in the world (SpawnFix.cs, docs/853)
-        [Tunable] public static bool kSpawnOffWorld = false;       // off, Rodney call (fired 208x in the soak, clean; fewer objects appear): a spawner that is not in the world spawns nothing (SpawnFix.cs, docs/853)
+        [Tunable] public static bool kSpawnFix = true;             // ON (PR #490, 8,357 fan-outs skipped in 17 soak jobs): a spawn or removal refreshes one spawner, not every spawner in the world (SpawnFix.cs, docs/857)
+        [Tunable] public static bool kSpawnOffWorld = false;       // off, Rodney call (fired 208x in the soak, clean; fewer objects appear): a spawner that is not in the world spawns nothing (SpawnFix.cs, docs/857)
         [Tunable] public static bool kHomeworkHelp = true;    // homeworkhelp (docs/565 §7): helper starting Help with Homework after the child finished hits a null jig
         [Tunable] public static bool kShellLighting = true;      // shelllighting (docs/561 §5): a buildable shell shows the lighting of the latest passed lighting time after load (EA keeps Default until the next alarm)
         [Tunable] public static bool kRabbitHoleDirect = true;   // ON 2026-11-20 (PR #507, his 17-job soak 11-19: entered 7,667, no problem seen): an unseen townie entering a rabbit hole is placed at an entry slot, no trip / walk-up (RabbitHoleDirect.cs, docs/806)
