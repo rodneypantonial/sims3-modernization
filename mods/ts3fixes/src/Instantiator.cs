@@ -98,6 +98,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kWakePoll = false;    // opt-in until measured: an unseen Sim's exit-reason wait sleeps up to kWakePollTicks per poll, capped at its deadline, woken by AddExitReason (WakePark.cs, docs/211)
         [Tunable] public static int kWakeParkTicks = 12;   // park length (ticks) for kWakePark; also how long an unseen verdict is cached
         [Tunable] public static int kWakePollTicks = 30;   // longest parked poll (ticks) for kWakePoll; the AddExitReason wake ends it earlier
+        [Tunable] public static bool kBouncerMemo = true;         // ON (PR #478, skipped 71-430 loops a game in 7 Bridgeport games, all PASS): a townie bouncer within 0.25 m of where its last WatchDoor loop routed skips the loop (RouteSources.cs BouncerMemoSkip, docs/801)
         [Tunable] public static int kUnseenCarEvery = 4;           // N for the traffic car rule
         [Tunable] public static bool kRouteSources = false;        // test only: route plans counted by source (docs/151 §2 buckets), repeats, leg-end and bouncer shares; no behaviour change (RouteSources.cs)
         [Tunable] public static bool kLegReplanSkip = false;       // opt-in until measured: no replan after a boat/vehicle get-out when the planned rest of the route starts within 0.5 m of the Sim (RouteSources.cs, docs/151 D1)

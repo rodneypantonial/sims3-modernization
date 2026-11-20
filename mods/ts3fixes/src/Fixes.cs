@@ -1547,6 +1547,7 @@ namespace Ts3Fixes
         // unknown-scope asks the flag let through to a realistic-only path (worker answers, exact go-live); 0 with the flag off
         // [1230-1240] envlistmemoapply / envlistmemoverify (EnvBcProbes.cs EnvListApply, docs/274 §9): scans tried, memo reuse, live listed,
         // game's call (actor / other Sim out of scope, not indoor, seq overflow), errors, verify checks, differences, reorder-only differences
+        // [1376-1377] bouncermemo (RouteSources.cs, docs/801): townie bouncer WatchDoor loops skipped / routed
         // [1370-1373] festivalhidden (FestivalHidden.cs, docs/856): see the list there.
         // [1328-1344] spawnfix / spawnoffworld (SpawnFix.cs, docs/853): see the list there.
         // [1301-1327] unseentraffic (1301-1315) + npccarexit (1316-1327) (UnseenTraffic.cs, docs/855): see the list there.
@@ -1872,6 +1873,7 @@ namespace Ts3Fixes
                 case "doorgen": return Instantiator.kDoorGen;  // DoorGen.cs: bump ts3native's door generation when a door answer input changes (DoorMemoX=3)
                 case "alarmtime": case "boatreplanlog": case "owresettime": case "synctime": return false; // docs/247 §9: logging, hooks only with kHitchCauseHooks
                 case "legreplanskip": return Instantiator.kLegReplanSkip;
+                case "bouncermemo": return Instantiator.kBouncerMemo;
                 case "bouncerskip": return Instantiator.kBouncerSlotSkip;
                 case "bouncerplace": return Instantiator.kBouncerPlace;  // docs/633 (RouteSources.cs), unseen bouncer placed on its slot, off
                 case "idlememo": return Instantiator.kIdlePlanMemo;

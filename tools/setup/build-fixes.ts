@@ -109,6 +109,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAlarmZeroPeriod value="True" />
     <kSpoilBroadcast value="True" />
     <kWeatherStoneRelisten value="True" />
+    <kBouncerMemo value="True" />
     <kBirthdayAgeRecord value="True" />
     <kHeartBrokenBcast value="True" />
     <kRhExitUnseen value="True" />
