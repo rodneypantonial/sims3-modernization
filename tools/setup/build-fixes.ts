@@ -318,6 +318,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStatueLine value="True" />
     <kCleanFlag value="True" />
     <kBirdTvNull value="True" />
+    <kVisitArrive value="True" />
+    <kVisitOnLot value="True" />
+    <kGoHomeShell value="False" />
     <kGoHomeWalk value="True" />
     <kPhotoBoothFunds value="True" />
     <kShellLighting value="True" />
