@@ -49,6 +49,9 @@ function selfCheck(): void {
   assert.strictEqual(viaZip, digest(load(Buffer.from(JSON.stringify(r)))).join('\n'));
   for (const want of ['verdict: V', 'finding 4 lastdevice-mismatch', 'game game1: X [retail 1.67] asi: ts3native.asi', 'last start device 8086:3e9b UHD', 'changed: [user1] Options.ini (1 settings)', '      a : 1 -> 2', 'Options.ini written in: Options.ini', 'stand-downs / refusals / loads: 1 (+2 not listed); ts3fixes 0.36.290', '    SKIP alloc cache: x', 'ts3fixes package: Mods\\Packages\\ts3fixes.package 9 bytes sha abcdef012345', "session: Shortcut (Desktop shortcut 'The Sims 3')"]) assert.ok(viaZip.includes(want), want);
   assert.throws(() => load(zip([['x.txt', Buffer.from('x')]])), /no report.json/);
+  // regex cases (AGENTS.md): the BOM strip only at the start, the error pattern not on another file name
+  assert.strictEqual('﻿{"a":"﻿"}'.replace(/^﻿/, ''), '{"a":"﻿"}');
+  assert.doesNotMatch('no report.txt in the zip', /no report.json/);
   console.log('ts3diag-read self-check ok');
 }
 

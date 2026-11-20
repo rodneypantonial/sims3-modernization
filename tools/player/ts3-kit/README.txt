@@ -72,7 +72,9 @@ Menu
    which folder the game uses, it asks). Other ts3fixes packages under Mods and other ts3native*.asi files in
    Game\Bin are offered to be moved into the backup. At the end it prints "Install check: OK" or MISMATCH lines.
    and, only if you say yes, merges the recommended Sims3SettingsSetter settings into
-     Documents\Electronic Arts\The Sims 3\S3SS\S3SS.toml   (your other S3SS settings are kept).
+     Documents\Electronic Arts\The Sims 3\S3SS\S3SS.toml   (your other S3SS settings are kept; the keys in the
+     file below are set to its values). With the Sims 3 Performance Patch in Game\Bin, S3SS AdaptiveWait and
+     OversizedThreadStackFix are set to off (the patch does the same job).
    It checks each written file by sha256. TS3W.exe and Options.ini are never changed.
    Backup folder: Documents\Electronic Arts\The Sims 3\TS3Kit-Backup\<date-time>\
    You still need an ASI loader in Game\Bin, as for any .asi mod. The kit does not install one.
@@ -96,7 +98,8 @@ Files
   payload\ts3native-retail167.asi    sha256 a2ab9cf226f318a6de7a7767382150acf6536b9adde44661fe9cf9c6b8fea199
   payload\ts3native.ini              sha256 86b7d521eea54ecea76673ec7395df56208b267b3860bbe8faf11ee957fc1f01
   payload\ts3fixes.package           sha256 5deb4c3d920d29c08c64bd47b9879e714c8ddf02c36436255924e5f367421842 (v0.2.13-exp.20261118)
-  payload\S3SS-tunings.toml          the S3SS settings the installer can merge
+  payload\S3SS-tunings.toml          sha256 706ad37b61382a28935740087cb3e07e844eadce485880b1b9c65ea5cd4569aa (LF line ends),
+                                     the S3SS settings the installer can merge
   payload\diag\                      (only in some kits) diagnostic ts3fixes.package + ts3native.ini, and
                                      ts3native-retail167.asi when the diagnostic has its own (installed as
                                      Game\Bin\ts3native.asi)

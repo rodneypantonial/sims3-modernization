@@ -40,8 +40,80 @@ $Days = 14
 $RcAsiSha = 'a2ab9cf226f318a6de7a7767382150acf6536b9adde44661fe9cf9c6b8fea199'
 $RcIniSha = '86b7d521eea54ecea76673ec7395df56208b267b3860bbe8faf11ee957fc1f01'
 $RcPkgSha = '5deb4c3d920d29c08c64bd47b9879e714c8ddf02c36436255924e5f367421842'
+$RcTomlSha = '706ad37b61382a28935740087cb3e07e844eadce485880b1b9c65ea5cd4569aa'   # payload\S3SS-tunings.toml, LF line ends
 $RunNames = @($ProcNames) + @('Sims3Launcher', 'Sims3LauncherW')
 $Editions = @{ '52D872DA/E5B000' = 'retail 1.67'; '52DEC247/E5A000' = 'Steam 1.67'; '6707155C/EB5000' = 'EA app 1.69' }
+# Every regex the kit uses, by name; SelfTest runs each against a real matching and a real non-matching line (AGENTS.md).
+$Rx = [ordered]@{
+  MaskOtherUser = '(?i)\b([A-Z]:(?:\\\\|\\|/)Users(?:\\\\|\\|/))(?!Public\b|Default\b|All Users\b|<)[^\\/"<>|\r\n]+(?=\\|/)'
+  AnswerSep = ','
+  FileNameBad = '[<>%]'
+  IniSection = '^\s*\[([^\]]+)\]\s*$'
+  IniKeyValue = '^\s*([A-Za-z0-9_\-]+)\s*=\s*(.+?)\s*$'
+  IniKey = '^\s*([A-Za-z0-9_\-]+)\s*='
+  SimsWord = 'Sims'
+  Sims3Name = 'Sims 3'
+  UninstallSims3 = 'Sims.{0,3}3'
+  VdfPath = '"path"\s+"([^"]+)"'
+  DocsDir = '^(Documents|OneDrive.*)$'
+  UserSims3Dir = 'Sims\D{0,2}3'
+  LastPathPart = '\\[^\\]+$'
+  Ts3OrSims = 'TS3|Sims'
+  VcRedist = 'Visual C\+\+.*(Redist|Runtime)'
+  GameEvent = 'TS3W|TS3\.exe|Sims3'
+  Ws = '\s+'
+  Ts3wExe = 'TS3W?\.exe'
+  RunAsAdmin = 'RUNASADMIN'
+  ProgramFiles = '(?i)\\Program Files'
+  LoaderDll = '^(dinput8|dinput|wininet|winmm|version|d3d9|dsound|msacm32|msvfw32|winhttp|xlive|binkw32)\.dll$'
+  ApexAsi = '^ApexRadiance.*\.asi$'
+  S3ssFile = 'Sims3SettingsSetter|^S3SS'
+  S3ppFile = 'Sims3Performance'
+  FixesVersion = 'ts3fixes (\d+\.\d+\.\d+[^\s,]*)'
+  LogNote = '^(SKIP |compat:|ts3native 0\.)|ts3fixes \d|unsupported|stands? down|refused(?!\s*\d)'
+  VsExt = '^\.(ini|log|txt|toml|conf|cfg)$'
+  BinExt = '^\.(ini|toml|conf|cfg|log|jsonl)$'
+  ApexTxt = '^(Turbo|Apex Radiance.*)\.txt$'
+  RemixExt = '^\.(log|conf|txt)$'
+  OptKeyValue = '^\s*([A-Za-z0-9_]+)\s*=\s*(.*)$'
+  DcNumber = '(?m)^Number:\s*(\d+)'
+  DcNameDriver = '(?m)^Name \(driver\):\s*(.+?)\s*$'
+  DcNameDb = '(?m)^Name \(database\):\s*(.+?)\s*$'
+  DcVendorDevice = 'Vendor:\s*([0-9a-fA-F]{4}),\s*Device:\s*([0-9a-fA-F]{4})'
+  DcDriverVersion = '(?m)^Driver version:\s*(\d+)'
+  DcTextureMemory = '(?m)^Texture memory:\s*(.+?)\s*$'
+  DcMatched = 'Matched:\s*1'
+  LastDeviceSep = ';'
+  UserCfgExt = '^\.(toml|ini|txt|log|json|jsonl|bak)$'
+  CrashFile = '^xcpt|\.mdmp$|\.dmp$'
+  NotPlayUser = 'Medieval|Create a (Pattern|World) Tool|Backup'
+  RunExt = '(?i)\.(exe|bat|cmd)$'
+  NotGameExe = '(?i)unins|setup|Create.?a.?(World|Pattern)|\bCAW\b|\bCAP\b'
+  ClientExe = '(?i)^(steam|Origin|EADesktop|EALauncher|EALaunchHelper)\.exe$'
+  ClientArgs = '(?i)47890|Sims\W?3(?!\d)'
+  SteamApps = '(?i)\\steamapps\\'
+  OriginName = 'Origin'
+  Yes = '^[Yy]'
+  Number = '^\d+$'
+  TomlKeyValue = '^\s*([A-Za-z0-9_\-]+)\s*=\s*(.*?)\s*$'
+  WindowsDir = '(?i)\\Windows\\'
+  CfgFile = '\.(ini|toml|conf|cfg)$'
+  IniTomlFile = '\.(ini|toml)$'
+  CollectKey = '^[cC]$'
+  SessionFile = '\.(ini|toml|conf|cfg|log|jsonl|txt|xml)$'
+  LastDeviceChange = '(^|.)lastdevice '
+  CopyName = '(?i)backup|\bbak\b|\bcop(y|ia|ie)\b|kopie|\bold\b|\(\d+\)'
+  Diag = '^[Dd]'
+  LoaderDllInstall = '^(dinput8|dinput|wininet|winmm|version|d3d9|dsound|winhttp)\.dll$'
+  FixesPkg = '(?i)ts3fixes'
+  PkgVersion = '\b0\.\d{1,3}\.\d{1,4}(-[A-Za-z0-9]+)*'
+  GameBinDir = '(?i)\\Game\\Bin$'
+  S3ppOff = '(?m)(^\[patches\.(?:AdaptiveWait|OversizedThreadStackFix)\]\r?\nenabled = )true'
+  Eol = "`r?`n"
+  SnapBinFile = '\.(ini|toml|conf|cfg|log|jsonl|txt|xml|dmp)$'
+  SnapRemixFile = '\.(log|conf|txt)$'
+  Any = '.'
+}
 
 # ---------- masking ----------
 $maskExact = New-Object System.Collections.ArrayList   # [regex, replacement], longest first
@@ -65,7 +137,7 @@ function Mask([string]$s) {
   if (-not $s) { return $s }
   foreach ($m in $maskExact) { $s = [regex]::Replace($s, $m[0], $m[1], 'IgnoreCase') }
   # other profiles: X:\Users\<name>\...  (the name ends at the next separator)
-  $s = [regex]::Replace($s, '(?i)\b([A-Z]:(?:\\\\|\\|/)Users(?:\\\\|\\|/))(?!Public\b|Default\b|All Users\b|<)[^\\/"<>|\r\n]+(?=\\|/)', '${1}<other-user>')
+  $s = [regex]::Replace($s, $Rx.MaskOtherUser, '${1}<other-user>')
   return $s
 }
 
@@ -83,9 +155,10 @@ function Sec([string]$name, [scriptblock]$body) {
   try { & $body } catch { Line "  (section failed: $($_.Exception.Message))" }
 }
 function Try1([scriptblock]$b, $default = $null) { try { & $b } catch { $default } }
-$AnswerQ = New-Object System.Collections.Queue; if ($Answers) { foreach ($a in ($Answers -split ',')) { $AnswerQ.Enqueue($a) } }
+$AnswerQ = New-Object System.Collections.Queue; if ($Answers) { foreach ($a in ($Answers -split $Rx.AnswerSep)) { $AnswerQ.Enqueue($a) } }
 function Ask([string]$q) { if ($AnswerQ.Count) { $a = "$($AnswerQ.Dequeue())"; Say "$q $a"; return $a }; return (Read-Host $q) }
 function Sha([string]$p) { Try1 { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() } '?' }
+function TextSha([string]$p) { Try1 { $t = [System.IO.File]::ReadAllText($p) -replace $Rx.Eol, "`n"; ([System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.UTF8Encoding]::new($false).GetBytes($t))) -replace '-', '').ToLower() } '?' }
 function Sha12([string]$p) { $h = Sha $p; if ($h.Length -ge 12) { $h.Substring(0, 12) } else { $h } }
 function Stamp($d) { if ($d) { ([datetime]$d).ToString('yyyy-MM-dd HH:mm:ss') } else { '' } }
 function FileRow([string]$p, [bool]$hash = $true) {
@@ -123,7 +196,7 @@ function CopyText([string]$src, [string]$rel) {
     if ($f.Length -gt $CapBytes) { [void]$Skipped.Add([ordered]@{ file = $src; size = $f.Length; why = "over $([int]($CapBytes / 1MB)) MB" }); return }
     $fs = New-Object System.IO.FileStream($src, 'Open', 'Read', 'ReadWrite')
     try { $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8, $true); $txt = $sr.ReadToEnd() } finally { $fs.Close() }
-    $rel = (Mask $rel) -replace '[<>%]', '_'   # the masks' own <> are not allowed in file names
+    $rel = (Mask $rel) -replace $Rx.FileNameBad, '_'   # the masks' own <> are not allowed in file names
     $dst = Join-Path $script:stage $rel
     [void](New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst))
     [System.IO.File]::WriteAllText($dst, (Mask $txt), (New-Object System.Text.UTF8Encoding($false)))
@@ -138,12 +211,15 @@ function CopyNewest([string]$dir, [string]$filter, [int]$max, [string]$relDir) {
 # ---------- S3SS.toml merge (line based: sets our keys, keeps every other line) ----------
 function ParseToml([string]$text) {
   $d = [ordered]@{}; $sec = ''
-  foreach ($l in ($text -split "`r?`n")) {
-    if ($l -match '^\s*\[([^\]]+)\]\s*$') { $sec = $Matches[1].Trim(); if (-not $d.Contains($sec)) { $d[$sec] = [ordered]@{} } }
-    elseif ($sec -and $l -match '^\s*([A-Za-z0-9_\-]+)\s*=\s*(.+?)\s*$') { $d[$sec][$Matches[1]] = $Matches[2] }
+  foreach ($l in ($text -split $Rx.Eol)) {
+    if ($l -match $Rx.IniSection) { $sec = $Matches[1].Trim(); if (-not $d.Contains($sec)) { $d[$sec] = [ordered]@{} } }
+    elseif ($sec -and $l -match $Rx.IniKeyValue) { $d[$sec][$Matches[1]] = $Matches[2] }
   }
   return $d
 }
+# With the Sims 3 Performance Patch, S3SS AdaptiveWait and OversizedThreadStackFix must be off (S3PP's ShortWaitSpin and its
+# thread stack change do the same job, docs/07 §4 and §5). Written as enabled = false, so a value the player had on goes off too.
+function S3ppTune([string]$tune) { [regex]::Replace($tune, $Rx.S3ppOff, '${1}false') }
 function MergeToml([string]$existing, [string]$tuning) {
   $want = ParseToml $tuning
   $out = New-Object System.Collections.ArrayList
@@ -154,10 +230,10 @@ function MergeToml([string]$existing, [string]$tuning) {
       foreach ($k in $want[$sec].Keys) { if (-not $done["$sec|$k"]) { $out.Insert($ins, "$k = $($want[$sec][$k])"); $ins++; $done["$sec|$k"] = $true } }
     }
   }
-  $lines = @(); if ($existing) { $lines = $existing -split "`r?`n" }
+  $lines = @(); if ($existing) { $lines = $existing -split $Rx.Eol }
   foreach ($l in $lines) {
-    if ($l -match '^\s*\[([^\]]+)\]\s*$') { & $flush; $sec = $Matches[1].Trim(); $done["sec|$sec"] = $true; [void]$out.Add($l); continue }
-    if ($sec -and $want.Contains($sec) -and $l -match '^\s*([A-Za-z0-9_\-]+)\s*=') {
+    if ($l -match $Rx.IniSection) { & $flush; $sec = $Matches[1].Trim(); $done["sec|$sec"] = $true; [void]$out.Add($l); continue }
+    if ($sec -and $want.Contains($sec) -and $l -match $Rx.IniKey) {
       $k = $Matches[1]
       if ($want[$sec].Contains($k)) { [void]$out.Add("$k = $($want[$sec][$k])"); $done["$sec|$k"] = $true; continue }
     }
@@ -185,7 +261,7 @@ function FindGames {
       foreach ($sk in @(Try1 { Get-ChildItem -LiteralPath $base -ErrorAction Stop } @())) {
         $p = RegProps $sk.PSPath; if (-not $p) { continue }
         $dir = $null; foreach ($n in 'Install Dir', 'InstallDir', 'Install Location', 'InstallLocation') { if ($p[$n]) { $dir = $p[$n]; break } }
-        if (-not $dir -or ($sk.PSChildName -notmatch 'Sims') -and ($dir -notmatch 'Sims 3')) { continue }
+        if (-not $dir -or ($sk.PSChildName -notmatch $Rx.SimsWord) -and ($dir -notmatch $Rx.Sims3Name)) { continue }
         [void]$reg.Add([ordered]@{ key = "$base\$($sk.PSChildName)".Replace('HKLM:\', 'HKLM\'); installDir = $dir; onDisk = (Test-Path -LiteralPath $dir); values = $p })
         if ($sk.PSChildName -eq 'The Sims 3' -or (HasExe $dir)) { & $add $dir "registry $($sk.PSChildName)" }
       }
@@ -193,7 +269,7 @@ function FindGames {
     foreach ($u in 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall') {
       foreach ($sk in @(Try1 { Get-ChildItem -LiteralPath $u -ErrorAction Stop } @())) {
         $p = Try1 { Get-ItemProperty -LiteralPath $sk.PSPath -ErrorAction Stop } $null
-        if ($p -and "$($p.DisplayName)" -match 'Sims.{0,3}3') {
+        if ($p -and "$($p.DisplayName)" -match $Rx.UninstallSims3) {
           [void]$reg.Add([ordered]@{ key = "Uninstall\$($sk.PSChildName)"; displayName = "$($p.DisplayName)"; version = "$($p.DisplayVersion)"; installDir = "$($p.InstallLocation)" })
           if (HasExe "$($p.InstallLocation)") { & $add "$($p.InstallLocation)" 'uninstall entry' }
         }
@@ -203,7 +279,7 @@ function FindGames {
     $libs = @()
     foreach ($s in ($steam | Where-Object { $_ } | ForEach-Object { $_.Replace('/', '\') } | Select-Object -Unique)) {
       $libs += $s; $vdf = Join-Path $s 'steamapps\libraryfolders.vdf'
-      if (Test-Path -LiteralPath $vdf) { foreach ($l in (Get-Content -LiteralPath $vdf)) { if ($l -match '"path"\s+"([^"]+)"') { $libs += $Matches[1].Replace('\\', '\') } } }
+      if (Test-Path -LiteralPath $vdf) { foreach ($l in (Get-Content -LiteralPath $vdf)) { if ($l -match $Rx.VdfPath) { $libs += $Matches[1].Replace('\\', '\') } } }
     }
     foreach ($l in ($libs | Select-Object -Unique)) { $g = Join-Path $l 'steamapps\common\The Sims 3'; if (HasExe $g) { & $add $g 'Steam library' } }
     foreach ($d in @(Try1 { [System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } } @())) {
@@ -241,7 +317,7 @@ function FindUserDirs {
     $usersRoot = Split-Path -Parent "$env:USERPROFILE"
     foreach ($u in @(Try1 { Get-ChildItem -LiteralPath $usersRoot -Directory -Force -ErrorAction Stop } @())) {
       if ($u.FullName -eq $env:USERPROFILE) { continue }
-      foreach ($c in @(Try1 { Get-ChildItem -LiteralPath $u.FullName -Directory -Force -ErrorAction Stop | Where-Object { $_.Name -match '^(Documents|OneDrive.*)$' } } @())) {
+      foreach ($c in @(Try1 { Get-ChildItem -LiteralPath $u.FullName -Directory -Force -ErrorAction Stop | Where-Object { $_.Name -match $Rx.DocsDir } } @())) {
         if (Test-Path -LiteralPath (Join-Path $c.FullName 'Electronic Arts')) { & $addDoc $c.FullName 'another Windows user' }
         foreach ($c2 in @(Try1 { Get-ChildItem -LiteralPath $c.FullName -Directory -Force -ErrorAction Stop } @())) { if (Test-Path -LiteralPath (Join-Path $c2.FullName 'Electronic Arts')) { & $addDoc $c2.FullName 'another Windows user (OneDrive)' } }
       }
@@ -254,7 +330,7 @@ function FindUserDirs {
       foreach ($c in @(Try1 { Get-ChildItem -LiteralPath $ea -Directory -Force -ErrorAction Stop } @())) {
         # localized folder names: The Sims 3, Die Sims 3, Les Sims 3, Los Sims 3, De Sims 3; names in other scripts are
         # caught by the game's own files (The Sims 4 has neither)
-        $looks = ($c.Name -match 'Sims\D{0,2}3') -or (Test-Path -LiteralPath (Join-Path $c.FullName 'DeviceConfig.log')) -or (Test-Path -LiteralPath (Join-Path $c.FullName 'DCCache'))
+        $looks = ($c.Name -match $Rx.UserSims3Dir) -or (Test-Path -LiteralPath (Join-Path $c.FullName 'DeviceConfig.log')) -or (Test-Path -LiteralPath (Join-Path $c.FullName 'DCCache'))
         if ($looks -and -not ($out | Where-Object { $_.path -eq $c.FullName })) { [void]$out.Add([ordered]@{ path = $c.FullName; docs = $d.source; expected = ($d.path -eq "$known".TrimEnd('\')) }) }
       }
     }
@@ -276,14 +352,14 @@ function DiagSystem {
     $s['ramGB'] = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1); $s['ramFreeGB'] = [math]::Round($os.FreePhysicalMemory / 1MB, 1)
     $s['pageFiles'] = @(Try1 { Get-CimInstance Win32_PageFileUsage | ForEach-Object { [ordered]@{ file = $_.Name; allocatedMB = $_.AllocatedBaseSize; usedMB = $_.CurrentUsage; peakMB = $_.PeakUsage } } } @())
     $s['pageFileAuto'] = Try1 { [bool](Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile } $null
-    $s['gpus'] = @(Get-CimInstance Win32_VideoController | ForEach-Object { [ordered]@{ name = $_.Name; driverVersion = $_.DriverVersion; driverDate = (Stamp $_.DriverDate); vramMB_wmi = [int]($_.AdapterRAM / 1MB); pnp = "$($_.PNPDeviceID)" -replace '\\[^\\]+$', ''; resolution = "$($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)@$($_.CurrentRefreshRate)"; status = $_.Status } })
+    $s['gpus'] = @(Get-CimInstance Win32_VideoController | ForEach-Object { [ordered]@{ name = $_.Name; driverVersion = $_.DriverVersion; driverDate = (Stamp $_.DriverDate); vramMB_wmi = [int]($_.AdapterRAM / 1MB); pnp = "$($_.PNPDeviceID)" -replace $Rx.LastPathPart, ''; resolution = "$($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)@$($_.CurrentRefreshRate)"; status = $_.Status } })
     $s['gpuCount'] = $s['gpus'].Count
     $s['monitors'] = @(Try1 { Get-CimInstance Win32_DesktopMonitor | ForEach-Object { "$($_.Name) $($_.ScreenWidth)x$($_.ScreenHeight)" } } @())
     $dpi = RegProps 'HKCU:\Control Panel\Desktop\WindowMetrics'; if ($dpi) { $s['appliedDpi'] = $dpi['AppliedDPI'] }
     $s['battery'] = [bool](Try1 { @(Get-CimInstance Win32_Battery).Count } 0)
     $s['powerPlan'] = Try1 { (& powercfg.exe /getactivescheme 2>$null | Out-String).Trim() } ''
     $gp = RegProps 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
-    $s['gpuPreferences'] = @(); if ($gp) { $s['gpuPreferences'] = @($gp.Keys | Where-Object { $_ -match 'TS3|Sims' } | ForEach-Object { "$_ = $($gp[$_])" }) }
+    $s['gpuPreferences'] = @(); if ($gp) { $s['gpuPreferences'] = @($gp.Keys | Where-Object { $_ -match $Rx.Ts3OrSims } | ForEach-Object { "$_ = $($gp[$_])" }) }
     Line "  $($s.os) build $($s.build) $($s.displayVersion); elevated: $($s.elevated); locale $($s.locale)"
     Line "  CPU $($s.cpu) ($($s.cores)c/$($s.threads)t); RAM $($s.ramGB) GB ($($s.ramFreeGB) free); page file auto: $($s.pageFileAuto)"
     foreach ($g in $s.gpus) { Line "  GPU $($g.name), driver $($g.driverVersion) ($($g.driverDate)), $($g.resolution)" }
@@ -300,7 +376,7 @@ function DiagSystem {
     $rt['vulkan_64bit'] = & $ver (Join-Path $sys32 'vulkan-1.dll'); $rt['vulkan_32bit'] = & $ver (Join-Path $wow 'vulkan-1.dll')
     $vc = @(); $net = [ordered]@{}
     foreach ($u in 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall') {
-      foreach ($sk in @(Try1 { Get-ChildItem -LiteralPath $u -ErrorAction Stop } @())) { $p = Try1 { Get-ItemProperty -LiteralPath $sk.PSPath -ErrorAction Stop } $null; if ($p -and "$($p.DisplayName)" -match 'Visual C\+\+.*(Redist|Runtime)') { $vc += "$($p.DisplayName) $($p.DisplayVersion)" } }
+      foreach ($sk in @(Try1 { Get-ChildItem -LiteralPath $u -ErrorAction Stop } @())) { $p = Try1 { Get-ItemProperty -LiteralPath $sk.PSPath -ErrorAction Stop } $null; if ($p -and "$($p.DisplayName)" -match $Rx.VcRedist) { $vc += "$($p.DisplayName) $($p.DisplayVersion)" } }
     }
     $rt['vcRedists'] = @($vc | Sort-Object -Unique)
     $n4 = RegProps 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full'; if ($n4) { $net['v4'] = "$($n4['Version']) (release $($n4['Release']))" }
@@ -318,9 +394,9 @@ function GameEvents([datetime]$since) {
   $ev = New-Object System.Collections.ArrayList
   foreach ($q in @(@('Application', 'Application Error'), @('Application', 'Application Hang'), @('Application', 'Windows Error Reporting'), @('System', 'nvlddmkm'), @('System', 'Display'), @('System', 'amdkmdag'), @('System', 'igfx'), @('Microsoft-Windows-Windows Defender/Operational', 'Microsoft-Windows-Windows Defender'))) {
     $got = @(Try1 { Get-WinEvent -FilterHashtable @{ LogName = $q[0]; ProviderName = $q[1]; StartTime = $since } -MaxEvents 400 -ErrorAction Stop } @())
-    if ($q[0] -eq 'Application') { $got = @($got | Where-Object { $_.Message -match 'TS3W|TS3\.exe|Sims3' -or ("$($_.Properties | ForEach-Object { $_.Value })" -match 'TS3W|TS3\.exe|Sims3') }) }
+    if ($q[0] -eq 'Application') { $got = @($got | Where-Object { $_.Message -match $Rx.GameEvent -or ("$($_.Properties | ForEach-Object { $_.Value })" -match $Rx.GameEvent) }) }
     if ($q[0] -like '*Defender*') { $got = @($got | Where-Object { $_.Id -in 1116, 1117, 1121, 1123, 1127 }) }   # detections and blocks only
-    foreach ($e in ($got | Select-Object -First 40)) { $m = "$($e.Message)" -replace '\s+', ' '; if ($m.Length -gt 700) { $m = $m.Substring(0, 700) }; [void]$ev.Add([ordered]@{ time = (Stamp $e.TimeCreated); log = $q[0]; source = $q[1]; id = $e.Id; text = $m }) }
+    foreach ($e in ($got | Select-Object -First 40)) { $m = "$($e.Message)" -replace $Rx.Ws, ' '; if ($m.Length -gt 700) { $m = $m.Substring(0, 700) }; [void]$ev.Add([ordered]@{ time = (Stamp $e.TimeCreated); log = $q[0]; source = $q[1]; id = $e.Id; text = $m }) }
     Line "  $($q[1]): $($got.Count)"
   }
   return @($ev | Sort-Object { $_.time } -Descending)
@@ -343,11 +419,11 @@ function DiagSecurity([string[]]$exePaths) {
     $since = (Get-Date).AddDays(-$Days)
     $blocks = @(Try1 { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; Id = 1123, 1127; StartTime = $since } -MaxEvents 300 -ErrorAction Stop } @())
     $d['cfaBlockEvents'] = $blocks.Count
-    $ours = @($blocks | Where-Object { $_.Message -match 'TS3|Sims' })
-    $d['cfaBlockEventsGame'] = @($ours | Select-Object -First 10 | ForEach-Object { [ordered]@{ time = (Stamp $_.TimeCreated); text = ("$($_.Message)" -replace '\s+', ' ') } })
+    $ours = @($blocks | Where-Object { $_.Message -match $Rx.Ts3OrSims })
+    $d['cfaBlockEventsGame'] = @($ours | Select-Object -First 10 | ForEach-Object { [ordered]@{ time = (Stamp $_.TimeCreated); text = ("$($_.Message)" -replace $Rx.Ws, ' ') } })
     $layers = @()
     foreach ($k in 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers', 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers') {
-      $p = RegProps $k; if ($p) { foreach ($n in $p.Keys) { if ($n -match 'TS3|Sims') { $layers += [ordered]@{ hive = $k.Substring(0, 4); exe = $n; flags = $p[$n] } } } }
+      $p = RegProps $k; if ($p) { foreach ($n in $p.Keys) { if ($n -match $Rx.Ts3OrSims) { $layers += [ordered]@{ hive = $k.Substring(0, 4); exe = $n; flags = $p[$n] } } } }
     }
     $d['compatFlags'] = @($layers)
     Line "  Controlled Folder Access: $($d.controlledFolderAccess); block events in $Days days: $($d.cfaBlockEvents) (game: $($ours.Count))"
@@ -355,11 +431,11 @@ function DiagSecurity([string[]]$exePaths) {
     foreach ($l in $layers) { Line "  compatibility flags $($l.hive) $($l.exe): $($l.flags)" }
     if ($layers.Count -eq 0) { Line '  no compatibility / run-as-admin flags on the game exes' }
     if ("$($d.controlledFolderAccessRaw)" -eq '1') {
-      $allowed = [bool]($d.cfaAllowedApps | Where-Object { $_ -match 'TS3W?\.exe' })
+      $allowed = [bool]($d.cfaAllowedApps | Where-Object { $_ -match $Rx.Ts3wExe })
       if ($ours.Count -gt 0) { Finding 1 'cfa-blocked' "Windows 'Controlled folder access' is ON and blocked the game $($ours.Count) time(s) in the last $Days days: the game cannot save Options.ini (or saves) into Documents, so settings come back as defaults. Fix: Windows Security > Virus & threat protection > Ransomware protection > Allow an app through Controlled folder access > add TS3W.exe (and TS3.exe / Sims3Launcher.exe)." }
       elseif (-not $allowed) { Finding 2 'cfa-on' "Windows 'Controlled folder access' is ON and TS3W.exe is not in its allowed list: the game may be unable to write Options.ini into Documents. Add TS3W.exe under Ransomware protection > Allow an app." }
     }
-    $ra = @($layers | Where-Object { $_.flags -match 'RUNASADMIN' } | ForEach-Object { $_.exe } | Select-Object -Unique)   # one finding, not one per exe and hive
+    $ra = @($layers | Where-Object { $_.flags -match $Rx.RunAsAdmin } | ForEach-Object { $_.exe } | Select-Object -Unique)   # one finding, not one per exe and hive
     if ($ra.Count -gt 0) { Finding 7 'runasadmin' "The game exe has 'Run as administrator' set ($($ra -join ', ')). If the admin account is another Windows user, the game uses that user's Documents folder and its own settings." }
   }
   Sec "Windows event log (last $Days days)" {
@@ -387,16 +463,16 @@ function DiagGame($g, [int]$n) {
     $main = $exes | Where-Object { $_.name -eq 'TS3W.exe' } | Select-Object -First 1
     $o['edition'] = if ($main) { $main.edition } else { 'no TS3W.exe' }
     $sku = Join-Path $bin 'skuversion.txt'; if (Test-Path -LiteralPath $sku) { $o['skuversion'] = (Get-Content -LiteralPath $sku -Raw).Trim(); CopyText $sku "files\game$n-bin\skuversion.txt" }
-    $o['underProgramFiles'] = [bool]($bin -match '(?i)\\Program Files')
-    $o['packFolders'] = @(Try1 { Get-ChildItem -LiteralPath (Split-Path -Parent $g.path) -Directory -ErrorAction Stop | Where-Object { $_.Name -match 'Sims 3' } | ForEach-Object { $_.Name } } @())
+    $o['underProgramFiles'] = [bool]($bin -match $Rx.ProgramFiles)
+    $o['packFolders'] = @(Try1 { Get-ChildItem -LiteralPath (Split-Path -Parent $g.path) -Directory -ErrorAction Stop | Where-Object { $_.Name -match $Rx.Sims3Name } | ForEach-Object { $_.Name } } @())
     $files = @(Get-ChildItem -LiteralPath $bin -File -Force | Sort-Object Name | ForEach-Object { FileRow $_.FullName })
     $o['binFiles'] = $files
     $o['binDirs'] = @(Get-ChildItem -LiteralPath $bin -Directory -Force | ForEach-Object { $z = DirSize $_.FullName; [ordered]@{ name = $_.Name; bytes = $z.bytes; files = $z.files } })
     $names = @($files | ForEach-Object { $_.name })
     $asis = @($files | Where-Object { $_.name -like '*.asi' })
-    $loaders = @($names | Where-Object { $_ -match '^(dinput8|dinput|wininet|winmm|version|d3d9|dsound|msacm32|msvfw32|winhttp|xlive|binkw32)\.dll$' })
+    $loaders = @($names | Where-Object { $_ -match $Rx.LoaderDll })
     $o['asi'] = @($asis | ForEach-Object { $_.name }); $o['possibleAsiLoaders'] = $loaders
-    $o['hasApex'] = [bool]($names -match '^ApexRadiance.*\.asi$'); $o['hasS3SS'] = [bool]($names -match 'Sims3SettingsSetter|^S3SS'); $o['hasS3PP'] = [bool]($names -match 'Sims3Performance')
+    $o['hasApex'] = [bool]($names -match $Rx.ApexAsi); $o['hasS3SS'] = [bool]($names -match $Rx.S3ssFile); $o['hasS3PP'] = [bool]($names -match $Rx.S3ppFile)
     $o['hasBridge'] = (Test-Path -LiteralPath (Join-Path $bin '.trex')); $o['hasD3d9Wrapper'] = [bool]($names -contains 'd3d9.dll'); $o['hasDxvkConf'] = [bool]($names -contains 'dxvk.conf')
     $d9 = Join-Path $bin 'd3d9.dll'; if (Test-Path -LiteralPath $d9) { $vi = (Get-Item -LiteralPath $d9).VersionInfo; $o['d3d9Wrapper'] = "$($vi.ProductName) $($vi.FileVersion) $($vi.FileDescription)".Trim() }
     Line "  Bin: $($files.Count) files; ASI: $($o.asi -join ', '); loader candidates: $($loaders -join ', ')"
@@ -417,8 +493,8 @@ function DiagGame($g, [int]$n) {
       $lp = Join-Path $d 'ts3native.log'; if (-not (Test-Path -LiteralPath $lp)) { continue }
       foreach ($l in @(Get-Content -LiteralPath $lp -ErrorAction SilentlyContinue)) {
         $l = "$l".Trim()
-        if (-not $fx -and $l -match 'ts3fixes (\d+\.\d+\.\d+[^\s,]*)') { $fx = $Matches[1] }
-        if ($l -match '^(SKIP |compat:|ts3native 0\.)|ts3fixes \d|unsupported|stands? down|refused(?!\s*\d)' -and -not $notes.Contains($l)) { if ($notes.Count -lt 80) { [void]$notes.Add($l) } else { $more++ } }
+        if (-not $fx -and $l -match $Rx.FixesVersion) { $fx = $Matches[1] }
+        if ($l -match $Rx.LogNote -and -not $notes.Contains($l)) { if ($notes.Count -lt 80) { [void]$notes.Add($l) } else { $more++ } }
       }
     }
     $o['ts3nativeLogNotes'] = @($notes); $o['ts3nativeLogNotesMore'] = $more; $o['ts3fixesVersion'] = $fx
@@ -433,12 +509,12 @@ function DiagGame($g, [int]$n) {
         $vf = @(Get-ChildItem -LiteralPath $vs -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object { [ordered]@{ file = $_.FullName.Substring($vs.Length); size = $_.Length; modified = (Stamp $_.LastWriteTime) } })
         $o['virtualStore'] = $vf; Line "  VirtualStore copy exists with $($vf.Count) file(s): Windows redirected writes away from the game folder"
         if ($vf.Count -gt 0) { Finding 3 'virtualstore' "Windows redirected $($vf.Count) file(s) of this install to VirtualStore ($vs). Files written there (ini, log) hide or replace the ones in the game folder, so an edited ini can look 'reset'. Move the game out of Program Files or run the kit as administrator." }
-        Get-ChildItem -LiteralPath $vs -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -match '^\.(ini|log|txt|toml|conf|cfg)$' } | Select-Object -First 20 | ForEach-Object { CopyText $_.FullName ("files\game$n-virtualstore" + $_.FullName.Substring($vs.Length)) }
+        Get-ChildItem -LiteralPath $vs -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -match $Rx.VsExt } | Select-Object -First 20 | ForEach-Object { CopyText $_.FullName ("files\game$n-virtualstore" + $_.FullName.Substring($vs.Length)) }
       }
     }
     # settings and logs in Bin (text only; EA's own files are hashed above, not copied)
-    Get-ChildItem -LiteralPath $bin -File -Force | Where-Object { $_.Extension -match '^\.(ini|toml|conf|cfg|log|jsonl)$' -or $_.Name -match '^(Turbo|Apex Radiance.*)\.txt$' } | ForEach-Object { CopyText $_.FullName "files\game$n-bin\$($_.Name)" }
-    foreach ($sub in 'rtx-remix\logs', '.trex', 'rtx-remix') { $p = Join-Path $bin $sub; if (Test-Path -LiteralPath $p) { Get-ChildItem -LiteralPath $p -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -match '^\.(log|conf|txt)$' } | Sort-Object LastWriteTime -Descending | Select-Object -First 8 | ForEach-Object { CopyText $_.FullName "files\game$n-bin\$sub\$($_.Name)" } } }
+    Get-ChildItem -LiteralPath $bin -File -Force | Where-Object { $_.Extension -match $Rx.BinExt -or $_.Name -match $Rx.ApexTxt } | ForEach-Object { CopyText $_.FullName "files\game$n-bin\$($_.Name)" }
+    foreach ($sub in 'rtx-remix\logs', '.trex', 'rtx-remix') { $p = Join-Path $bin $sub; if (Test-Path -LiteralPath $p) { Get-ChildItem -LiteralPath $p -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -match $Rx.RemixExt } | Sort-Object LastWriteTime -Descending | Select-Object -First 8 | ForEach-Object { CopyText $_.FullName "files\game$n-bin\$sub\$($_.Name)" } } }
     foreach ($sgr in 'GraphicsCards.sgr', 'GraphicsRules.sgr') { $p = Join-Path $bin $sgr; if (Test-Path -LiteralPath $p) { $rules = FileRow $p; $o[$sgr] = $rules; Line "  $sgr  $($rules.size)  $($rules.sha12)  $($rules.modified)" } }
   }
   return $o
@@ -457,7 +533,7 @@ function DiagUser($u, [int]$n, $games) {
     $opt = Join-Path $p 'Options.ini'
     if (Test-Path -LiteralPath $opt) {
       $f = Get-Item -LiteralPath $opt -Force
-      $kv = [ordered]@{}; foreach ($l in (Get-Content -LiteralPath $opt)) { if ($l -match '^\s*([A-Za-z0-9_]+)\s*=\s*(.*)$') { $kv[$Matches[1]] = $Matches[2].Trim() } }
+      $kv = [ordered]@{}; foreach ($l in (Get-Content -LiteralPath $opt)) { if ($l -match $Rx.OptKeyValue) { $kv[$Matches[1]] = $Matches[2].Trim() } }
       $o['options'] = [ordered]@{ size = $f.Length; modified = (Stamp $f.LastWriteTime); created = (Stamp $f.CreationTime); readOnly = [bool]$f.IsReadOnly; cloudOnly = [bool]($f.Attributes -band 0x400000); writable = (CanOpenWrite $opt); lastdevice = "$($kv['lastdevice'])"; keys = $kv.Count; values = $kv }
       Line "  Options.ini  $($f.Length) bytes, written $(Stamp $f.LastWriteTime), created $(Stamp $f.CreationTime), read-only $($f.IsReadOnly), writable $($o.options.writable), lastdevice $($kv['lastdevice'])"
       CopyText $opt "files\user$n\Options.ini"
@@ -469,18 +545,18 @@ function DiagUser($u, [int]$n, $games) {
     if (Test-Path -LiteralPath $dc) {
       $txt = Get-Content -LiteralPath $dc -Raw; $f = Get-Item -LiteralPath $dc
       $g = [ordered]@{ modified = (Stamp $f.LastWriteTime) }
-      if ($txt -match '(?m)^Number:\s*(\d+)') { $g['number'] = $Matches[1] }
-      if ($txt -match '(?m)^Name \(driver\):\s*(.+?)\s*$') { $g['nameDriver'] = $Matches[1] }
-      if ($txt -match '(?m)^Name \(database\):\s*(.+?)\s*$') { $g['nameDatabase'] = $Matches[1] }
-      if ($txt -match 'Vendor:\s*([0-9a-fA-F]{4}),\s*Device:\s*([0-9a-fA-F]{4})') { $g['vendor'] = $Matches[1].ToLower(); $g['device'] = $Matches[2].ToLower() }
-      if ($txt -match '(?m)^Driver version:\s*(\d+)') { $g['driverVersion'] = $Matches[1] }
-      if ($txt -match '(?m)^Texture memory:\s*(.+?)\s*$') { $g['textureMemory'] = $Matches[1] }
-      $g['cardRecognized'] = [bool]("$($g['nameDatabase'])" -match 'Matched:\s*1')
+      if ($txt -match $Rx.DcNumber) { $g['number'] = $Matches[1] }
+      if ($txt -match $Rx.DcNameDriver) { $g['nameDriver'] = $Matches[1] }
+      if ($txt -match $Rx.DcNameDb) { $g['nameDatabase'] = $Matches[1] }
+      if ($txt -match $Rx.DcVendorDevice) { $g['vendor'] = $Matches[1].ToLower(); $g['device'] = $Matches[2].ToLower() }
+      if ($txt -match $Rx.DcDriverVersion) { $g['driverVersion'] = $Matches[1] }
+      if ($txt -match $Rx.DcTextureMemory) { $g['textureMemory'] = $Matches[1] }
+      $g['cardRecognized'] = [bool]("$($g['nameDatabase'])" -match $Rx.DcMatched)
       $o['deviceConfig'] = $g
       Line "  DeviceConfig.log ($($g.modified)): $($g.nameDriver) [$($g.vendor):$($g.device)] driver $($g.driverVersion); database: $($g.nameDatabase); texture memory $($g.textureMemory)"
       CopyText $dc "files\user$n\DeviceConfig.log"
       if ($o['options'] -and $o.options.lastdevice) {
-        $ld = $o.options.lastdevice -split ';'
+        $ld = $o.options.lastdevice -split $Rx.LastDeviceSep
         $now = "$($g.number);$($g.vendor);$($g.device);$($g.driverVersion)"
         $o['lastdeviceMatchesDeviceConfig'] = ($o.options.lastdevice.ToLower() -eq $now)
         Line "  Options.ini lastdevice $($o.options.lastdevice) vs last start $now : match $($o.lastdeviceMatchesDeviceConfig)"
@@ -518,12 +594,12 @@ function DiagUser($u, [int]$n, $games) {
       $q = Join-Path $p $sub; if (-not (Test-Path -LiteralPath $q)) { continue }
       $o["folder_$sub"] = @(Get-ChildItem -LiteralPath $q -File -Force -ErrorAction SilentlyContinue | ForEach-Object { [ordered]@{ name = $_.Name; size = $_.Length; modified = (Stamp $_.LastWriteTime); readOnly = [bool]$_.IsReadOnly } })
       Line "  $sub\: $(($o["folder_$sub"] | ForEach-Object { "$($_.name) ($($_.modified))" }) -join ', ')"
-      Get-ChildItem -LiteralPath $q -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -match '^\.(toml|ini|txt|log|json|jsonl|bak)$' } | Sort-Object LastWriteTime -Descending | Select-Object -First 15 | ForEach-Object { CopyText $_.FullName "files\user$n\$sub\$($_.Name)" }
+      Get-ChildItem -LiteralPath $q -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -match $Rx.UserCfgExt } | Sort-Object LastWriteTime -Descending | Select-Object -First 15 | ForEach-Object { CopyText $_.FullName "files\user$n\$sub\$($_.Name)" }
     }
     CopyNewest $p 'ScriptError_*.xml' 10 "files\user$n\crash"
     CopyNewest $p 'xcpt*.txt' 10 "files\user$n\crash"
     $o['scriptErrors'] = @(Get-ChildItem -LiteralPath $p -File -Filter 'ScriptError_*.xml' -ErrorAction SilentlyContinue).Count
-    $o['crashFiles'] = @(Get-ChildItem -LiteralPath $p -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^xcpt|\.mdmp$|\.dmp$' } | Sort-Object LastWriteTime -Descending | Select-Object -First 30 | ForEach-Object { [ordered]@{ name = $_.Name; size = $_.Length; modified = (Stamp $_.LastWriteTime) } })
+    $o['crashFiles'] = @(Get-ChildItem -LiteralPath $p -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $Rx.CrashFile } | Sort-Object LastWriteTime -Descending | Select-Object -First 30 | ForEach-Object { [ordered]@{ name = $_.Name; size = $_.Length; modified = (Stamp $_.LastWriteTime) } })
     Line "  ScriptError files: $($o.scriptErrors); crash files: $($o.crashFiles.Count)"
   }
   return $o
@@ -531,7 +607,7 @@ function DiagUser($u, [int]$n, $games) {
 
 function Verdict($games, $users, $sys) {
   # other EA products and Sims 3 tools keep their own Options.ini in the same Electronic Arts folder: never the game's settings
-  $withOpt = @($users | Where-Object { $_['options'] -and ((Split-Path -Leaf $_.path) -notmatch 'Medieval|Create a (Pattern|World) Tool|Backup') })
+  $withOpt = @($users | Where-Object { $_['options'] -and ((Split-Path -Leaf $_.path) -notmatch $Rx.NotPlayUser) })
   if ($withOpt.Count -gt 1) {
     $list = ($withOpt | Sort-Object { $_.options.modified } -Descending | ForEach-Object { "$($_.path) (Options.ini written $($_.options.modified))" }) -join '; '
     Finding 3 'several-user-folders' "There are $($withOpt.Count) Sims 3 user folders with their own Options.ini: $list. The game uses only the one under the Documents known folder; a second one (OneDrive move, other language, other Windows user) holds the 'old' settings."
@@ -628,18 +704,18 @@ function FindRoutes([string]$game) {
       $l = Try1 { $sh.CreateShortcut($f.FullName) } $null; if (-not $l) { continue }
       $t = "$($l.TargetPath)"; $a = "$($l.Arguments)".Trim(); if (-not $t) { continue }
       $leaf = Split-Path -Leaf $t
-      $inGame = $t.ToLower().StartsWith($game.ToLower() + '\') -and $leaf -match '(?i)\.(exe|bat|cmd)$' -and "$leaf $($f.BaseName)" -notmatch '(?i)unins|setup|Create.?a.?(World|Pattern)|\bCAW\b|\bCAP\b'
-      $client = $leaf -match '(?i)^(steam|Origin|EADesktop|EALauncher|EALaunchHelper)\.exe$' -and "$a $($f.BaseName)" -match '(?i)47890|Sims\W?3(?!\d)'
+      $inGame = $t.ToLower().StartsWith($game.ToLower() + '\') -and $leaf -match $Rx.RunExt -and "$leaf $($f.BaseName)" -notmatch $Rx.NotGameExe
+      $client = $leaf -match $Rx.ClientExe -and "$a $($f.BaseName)" -match $Rx.ClientArgs
       if (-not ($inGame -or $client)) { continue }
       $k = "$t|$a".ToLower(); if ($seen[$k]) { continue }; $seen[$k] = $true
       [void]$r.Add((Route 'Shortcut' ("$($ld.where) '$($f.BaseName)' ($t $a".TrimEnd() + ')') $f.FullName))
     }
   }
   $la = Join-Path $bin 'Sims3Launcher.exe'; if (Test-Path -LiteralPath $la) { [void]$r.Add((Route 'Launcher' 'Sims3Launcher.exe in Game\Bin (you press Play)' $la)) }
-  if ($game -match '(?i)\\steamapps\\') { [void]$r.Add((Route 'Steam' 'Steam (steam://rungameid/47890)' 'steam://rungameid/47890')) }
+  if ($game -match $Rx.SteamApps) { [void]$r.Add((Route 'Steam' 'Steam (steam://rungameid/47890)' 'steam://rungameid/47890')) }
   if (-not $NoSystem) {
     foreach ($c in @((Join-Path "$env:ProgramFiles" 'Electronic Arts\EA Desktop\EA Desktop\EADesktop.exe'), (Join-Path "${env:ProgramFiles(x86)}" 'Origin\Origin.exe'))) {
-      if (Test-Path -LiteralPath $c) { [void]$r.Add((Route 'Client' "$(if ($c -match 'Origin') { 'Origin' } else { 'EA app' }) (it opens; you press Play on The Sims 3)" $c)) }
+      if (Test-Path -LiteralPath $c) { [void]$r.Add((Route 'Client' "$(if ($c -match $Rx.OriginName) { 'Origin' } else { 'EA app' }) (it opens; you press Play on The Sims 3)" $c)) }
     }
   }
   if ($r.Count) { $r[0].usual = $true }   # Desktop shortcuts first, then Start Menu, launcher, Steam, EA app
@@ -650,7 +726,7 @@ function FindRoutes([string]$game) {
 }
 function PickRoute([string]$game) {
   $all = @(FindRoutes $game); $found = @($all | Where-Object { $_.kind -ne 'Self' -and $_.kind -ne 'Direct' })
-  if ($found.Count -eq 1) { if ((Ask "Start the game the way you normally do: $($found[0].label)? (Y/N)") -match '^[Yy]') { return $found[0] } }
+  if ($found.Count -eq 1) { if ((Ask "Start the game the way you normally do: $($found[0].label)? (Y/N)") -match $Rx.Yes) { return $found[0] } }
   Say ''; Say 'How do you normally start the game?'
   $i = 0
   foreach ($x in $all) {
@@ -661,18 +737,18 @@ function PickRoute([string]$game) {
   $u = @($all | Where-Object { $_.usual })
   $a = Ask "Type a number$(if ($u.Count) { ', or Enter for the marked one' })"
   if ($a -eq '' -and $u.Count) { return $u[0] }
-  if ($a -match '^\d+$' -and [int]$a -ge 1 -and [int]$a -le $all.Count) { return $all[[int]$a - 1] }
+  if ($a -match $Rx.Number -and [int]$a -ge 1 -and [int]$a -le $all.Count) { return $all[[int]$a - 1] }
   return $null
 }
 # Every settings / log file the game or a mod may write: size, time, sha256 (small files).
 function SnapRoots([string]$game, $users) {
   $roots = New-Object System.Collections.ArrayList
   $bin = Join-Path $game 'Game\Bin'
-  [void]$roots.Add(@('game-bin', $bin, '\.(ini|toml|conf|cfg|log|jsonl|txt|xml|dmp)$'))
-  foreach ($sub in 'rtx-remix\logs', '.trex') { [void]$roots.Add(@("game-bin\$sub", (Join-Path $bin $sub), '\.(log|conf|txt)$')) }
-  if ($env:LOCALAPPDATA) { $vs = Join-Path $env:LOCALAPPDATA ('VirtualStore' + $game.Substring(2)); [void]$roots.Add(@('game-virtualstore', (Join-Path $vs 'Game\Bin'), '.')) }
+  [void]$roots.Add(@('game-bin', $bin, $Rx.SnapBinFile))
+  foreach ($sub in 'rtx-remix\logs', '.trex') { [void]$roots.Add(@("game-bin\$sub", (Join-Path $bin $sub), $Rx.SnapRemixFile)) }
+  if ($env:LOCALAPPDATA) { $vs = Join-Path $env:LOCALAPPDATA ('VirtualStore' + $game.Substring(2)); [void]$roots.Add(@('game-virtualstore', (Join-Path $vs 'Game\Bin'), $Rx.Any)) }
   $i = 0
-  foreach ($u in $users) { $i++; [void]$roots.Add(@("user$i", $u.path, '.')); foreach ($sub in 'S3SS', 'Apex Radiance', 'ts3native') { [void]$roots.Add(@("user$i\$sub", (Join-Path $u.path $sub), '.')) } }
+  foreach ($u in $users) { $i++; [void]$roots.Add(@("user$i", $u.path, $Rx.Any)); foreach ($sub in 'S3SS', 'Apex Radiance', 'ts3native') { [void]$roots.Add(@("user$i\$sub", (Join-Path $u.path $sub), $Rx.Any)) } }
   return $roots
 }
 function Snap($roots) {
@@ -689,7 +765,7 @@ function Snap($roots) {
 function KeyValues([string]$path) {
   $kv = [ordered]@{}; $sec = ''
   foreach ($l in @(Try1 { Get-Content -LiteralPath $path -ErrorAction Stop } @())) {
-    if ($l -match '^\s*\[([^\]]+)\]\s*$') { $sec = $Matches[1] + '.' } elseif ($l -match '^\s*([A-Za-z0-9_\-]+)\s*=\s*(.*?)\s*$') { $kv[$sec + $Matches[1]] = $Matches[2] }
+    if ($l -match $Rx.IniSection) { $sec = $Matches[1] + '.' } elseif ($l -match $Rx.TomlKeyValue) { $kv[$sec + $Matches[1]] = $Matches[2] }
   }
   return $kv
 }
@@ -729,7 +805,7 @@ public static class Ts3Tok {
   if (Test-Path -LiteralPath $ps32) { $mods = @(Try1 { $null | & $ps32 -NoProfile -NonInteractive -Command $cmd 2>$null } @()) }   # $null |: it must never wait on our stdin
   if ($mods.Count -lt 5) { $mods = @(Try1 { (Get-Process -Id $id -ErrorAction Stop).Modules | ForEach-Object { '{0}|{1}|{2}|{3}' -f $_.ModuleName, $_.FileVersionInfo.FileVersion, $_.FileVersionInfo.CompanyName, $_.FileName } } @()) }
   $o['modules'] = @($mods | Where-Object { $_ } | ForEach-Object { $p = "$_".Split('|'); [ordered]@{ name = $p[0]; version = $p[1]; company = $p[2]; path = $p[3] } })
-  $o['modulesNotWindows'] = @($o.modules | Where-Object { $_.path -notmatch '(?i)\\Windows\\' } | ForEach-Object { $_.name })
+  $o['modulesNotWindows'] = @($o.modules | Where-Object { $_.path -notmatch $Rx.WindowsDir } | ForEach-Object { $_.name })
   return $o
 }
 function RunCapture([string]$game, [string]$how) {
@@ -749,8 +825,8 @@ function RunCapture([string]$game, [string]$how) {
     Line ''; Line '== Session capture'
     Line '  Verbose logging: ts3native.ini has no single log-level switch ([UserDiag] is already on), so no ini is changed.'
     $before = Snap $roots
-    foreach ($p in $before.Keys) { if ($p -match '\.(ini|toml|conf|cfg)$') { CopyText $p "session\before\$($before[$p].label)\$($before[$p].name)" } }
-    $kvBefore = @{}; foreach ($p in $before.Keys) { if ($p -match '\.(ini|toml)$') { $kvBefore[$p] = KeyValues $p } }
+    foreach ($p in $before.Keys) { if ($p -match $Rx.CfgFile) { CopyText $p "session\before\$($before[$p].label)\$($before[$p].name)" } }
+    $kvBefore = @{}; foreach ($p in $before.Keys) { if ($p -match $Rx.IniTomlFile) { $kvBefore[$p] = KeyValues $p } }
     Line "  before: $($before.Count) settings / log files noted in $($roots.Count) folders"
     $start = Get-Date; $ses['started'] = (Stamp $start); $cwd = ''
     if ($how -eq 'Direct') { $exe = Join-Path $bin 'TS3W.exe'; if (-not (Test-Path -LiteralPath $exe)) { $exe = Join-Path $bin 'TS3.exe' }; if ($DirectExe) { $exe = Join-Path $bin $DirectExe }; $cwd = $bin; Start-Process -FilePath $exe -WorkingDirectory $bin; Line "  started $exe (working folder Game\Bin)" }
@@ -776,13 +852,13 @@ function RunCapture([string]$game, [string]$how) {
       elseif ($el -gt $waitStart) { Line "  no game process appeared within $waitStart s"; $ses['neverStarted'] = $true; break }
       if ($CaptureMaxSec -gt 0 -and $el -gt $CaptureMaxSec) { Line "  stopped waiting after $CaptureMaxSec s"; $collectNow = $true; break }
       $key = Try1 { if ([Console]::KeyAvailable) { [Console]::ReadKey($true).KeyChar } } $null
-      if ("$key" -match '^[cC]$') { $collectNow = $true; break }
+      if ("$key" -match $Rx.CollectKey) { $collectNow = $true; break }
     }
     $ses['ended'] = (Stamp (Get-Date)); $ses['collectedWhileRunning'] = $collectNow
     if ($collectNow -and $proc -and -not $proc.HasExited) {
       $info = Try1 { ProcInfo $proc.Id $cwd } $info
       $a = 'N'; if (-not $Yes -and $CaptureMaxSec -eq 0) { $a = Read-Host 'Write a memory dump of the game for us? It can be up to 4 GB and holds whatever the game had in memory. (Y/N)' }
-      if ($a -match '^[Yy]') {
+      if ($a -match $Rx.Yes) {
         $dmp = Join-Path $script:dest "$($script:zipName)-TS3W.dmp"
         # built-in Windows dump writer (the 32-bit one for the 32-bit game); no extra tool, nothing downloaded
         $rd = Join-Path $env:WINDIR 'SysWOW64\rundll32.exe'; $cs = Join-Path $env:WINDIR 'SysWOW64\comsvcs.dll'
@@ -806,14 +882,14 @@ function RunCapture([string]$game, [string]$how) {
       if (-not $b) { $st = 'created' } elseif ($a.ticks -ne $b.ticks -or $a.size -ne $b.size -or $a.sha -ne $b.sha) { $st = $(if ($a.sha -and $a.sha -eq $b.sha) { 'rewritten, same content' } else { 'changed' }) }
       if (-not $st) { continue }
       $row = [ordered]@{ file = $p; where = $a.label; state = $st; sizeBefore = $(if ($b) { $b.size } else { $null }); sizeAfter = $a.size; modifiedBefore = $(if ($b) { $b.modified } else { '' }); modifiedAfter = $a.modified }
-      if ($p -match '\.(ini|toml)$') {
+      if ($p -match $Rx.IniTomlFile) {
         $k1 = $kvBefore[$p]; if (-not $k1) { $k1 = [ordered]@{} }; $k2 = KeyValues $p; $kd = @()
         foreach ($k in $k2.Keys) { if (-not $k1.Contains($k)) { $kd += "+ $k = $($k2[$k])" } elseif ("$($k1[$k])" -ne "$($k2[$k])") { $kd += "$k : $($k1[$k]) -> $($k2[$k])" } }
         foreach ($k in $k1.Keys) { if (-not $k2.Contains($k)) { $kd += "- $k (was $($k1[$k]))" } }
         $row['keyChanges'] = @($kd | Select-Object -First 150); $row['keyChangeCount'] = $kd.Count
       }
       [void]$changes.Add($row)
-      if ($p -match '\.(ini|toml|conf|cfg|log|jsonl|txt|xml)$') { CopyText $p "session\after\$($a.label)\$($a.name)" }
+      if ($p -match $Rx.SessionFile) { CopyText $p "session\after\$($a.label)\$($a.name)" }
     }
     foreach ($p in $before.Keys) { if (-not $after.Contains($p)) { [void]$changes.Add([ordered]@{ file = $p; where = $before[$p].label; state = 'deleted'; sizeBefore = $before[$p].size; modifiedBefore = $before[$p].modified }) } }
     $ses['fileChanges'] = @($changes)
@@ -829,7 +905,7 @@ function RunCapture([string]$game, [string]$how) {
     $ses['optionsWrittenIn'] = @($optCh | ForEach-Object { $_.file }); $ses['optionsWrittenElsewhere'] = @($elsewhere | Select-Object -Unique)
     foreach ($c in $optCh) {
       Line "  Options.ini $($c.state) in $(Split-Path -Parent $c.file) at $($c.modifiedAfter)"
-      $ld = @($c['keyChanges'] | Where-Object { $_ -match '(^|.)lastdevice ' })
+      $ld = @($c['keyChanges'] | Where-Object { $_ -match $Rx.LastDeviceChange })
       if ($ld.Count -and $c.keyChangeCount -ge 4) { Finding 1 'session-reset-observed' "Seen during the captured session: the game changed 'lastdevice' in Options.ini ($($ld[0])) together with $($c.keyChangeCount - 1) other settings. That is the game's own new-hardware reset: it saw another graphics device (or driver version) than at the start before. Every changed setting is in session.fileChanges of report.json." }
     }
     foreach ($e in $ses.optionsWrittenElsewhere) { Line "  an Options.ini was written OUTSIDE the known folders: $e"; Finding 1 'session-options-elsewhere' "During the captured session the game wrote an Options.ini in an unexpected place: $e. The game reads and writes a different folder than the one you edit or back up." }
@@ -845,7 +921,7 @@ function RunCapture([string]$game, [string]$how) {
 function BackupRoots([string]$user) { $r = @(); if ($user) { $r += (Join-Path $user 'TS3Kit-Backup') }; $r += (Join-Path (Split-Path -Parent $here) 'backup'); return $r }
 # The user folder names the game itself creates (localized); a folder named like a copy is never picked.
 $GameUserNames = @('The Sims 3', 'Die Sims 3', 'Les Sims 3', 'Los Sims 3', 'De Sims 3')
-function IsCopyName([string]$n) { $n -match '(?i)backup|\bbak\b|\bcop(y|ia|ie)\b|kopie|\bold\b|\(\d+\)' }
+function IsCopyName([string]$n) { $n -match $Rx.CopyName }
 function LastActivity([string]$p) {   # newest write in Options.ini / Saves / DCCache / DeviceConfig.log (one level deep)
   $t = [datetime]::MinValue
   foreach ($n in 'Options.ini', 'Saves', 'DCCache', 'DeviceConfig.log') {
@@ -874,7 +950,7 @@ function PickUser {
   $i = 0; foreach ($x in $r) { $i++; Say "  $i. $($x.path)   (last activity $(Stamp (LastActivity $x.path)))" }
   if ($Yes) { throw 'Several Sims 3 user folders found (listed above). Pass -UserDir "<the one the game uses>". Nothing was changed.' }
   $a = Ask "Type the number of the folder the game uses (1-$($r.Count)), or Enter to cancel"
-  if ($a -match '^\d+$' -and [int]$a -ge 1 -and [int]$a -le $r.Count) { return $r[[int]$a - 1].path }
+  if ($a -match $Rx.Number -and [int]$a -ge 1 -and [int]$a -le $r.Count) { return $r[[int]$a - 1].path }
   return ''
 }
 function CheckGameForInstall([string]$game) {
@@ -894,14 +970,14 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
   $diag = Join-Path $payload 'diag'; $useDiag = $false
   if (Test-Path -LiteralPath $diag) {
     if ($Build) { $useDiag = ($Build -eq 'Diag') }
-    elseif (-not $Yes) { $useDiag = ((Ask 'Install the normal test build (N) or the diagnostic build (D, logs more for us)? (N/D)') -match '^[Dd]') }
+    elseif (-not $Yes) { $useDiag = ((Ask 'Install the normal test build (N) or the diagnostic build (D, logs more for us)? (N/D)') -match $Rx.Diag) }
   } elseif ($Build -eq 'Diag') { throw 'No payload\diag folder in this kit: there is no diagnostic build to install. Nothing was changed.' }
   $src = $payload; if ($useDiag) { $src = $diag }
   $srcAsi = Join-Path $payload 'ts3native-retail167.asi'; $diagAsi = $useDiag -and (Test-Path -LiteralPath (Join-Path $diag 'ts3native-retail167.asi'))
   if ($diagAsi) { $srcAsi = Join-Path $diag 'ts3native-retail167.asi' }
   $srcIni = Join-Path $src 'ts3native.ini'; $srcPkg = Join-Path $src 'ts3fixes.package'; $srcToml = Join-Path $payload 'S3SS-tunings.toml'
   foreach ($f in $srcAsi, $srcIni, $srcPkg, $srcToml) { if (-not (Test-Path -LiteralPath $f)) { throw "Kit file missing: $f. Extract the whole zip first." } }
-  if ((-not $diagAsi -and (Sha $srcAsi) -ne $RcAsiSha) -or (-not $useDiag -and ((Sha $srcIni) -ne $RcIniSha -or (Sha $srcPkg) -ne $RcPkgSha))) { throw 'The kit''s payload files do not match their expected sha256 (damaged download?). Nothing was changed.' }
+  if ((-not $diagAsi -and (Sha $srcAsi) -ne $RcAsiSha) -or (-not $useDiag -and ((Sha $srcIni) -ne $RcIniSha -or (Sha $srcPkg) -ne $RcPkgSha)) -or (TextSha $srcToml) -ne $RcTomlSha) { throw 'The kit''s payload files do not match their expected sha256 (damaged download?). Nothing was changed.' }
   if (-not $user) { throw 'No Sims 3 user folder (Documents\Electronic Arts\The Sims 3) found for ts3fixes.package. Start the game once, or pass -UserDir. Nothing was changed.' }
   $utf8 = New-Object System.Text.UTF8Encoding($false)
   $kind = $(if ($useDiag) { 'diagnostic build' } else { 'test build' })
@@ -915,12 +991,11 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
     if (-not $user) { throw 'No Sims 3 user folder found for the S3SS tunings. Start the game once, or pass -UserDir.' }
     $toml = Join-Path $user 'S3SS\S3SS.toml'; $old = ''; if (Test-Path -LiteralPath $toml) { $old = [System.IO.File]::ReadAllText($toml) }
     $tune = [System.IO.File]::ReadAllText($srcToml)
-    if (@(Get-ChildItem -LiteralPath $bin -File -Filter 'Sims3Performance*' -ErrorAction SilentlyContinue).Count) {
-      # S3SS AdaptiveWait must not run together with the Sims 3 Performance Patch's ShortWaitSpin
-      $tune = [regex]::Replace($tune, '(?ms)^\[patches\.AdaptiveWait\].*?(?=^\[|\z)', ''); Say '  Sims 3 Performance Patch found: the AdaptiveWait tuning is left out.'
+    if (@(Get-ChildItem -LiteralPath $bin -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $Rx.S3ppFile }).Count) {
+      $tune = S3ppTune $tune; Say '  Sims 3 Performance Patch found: S3SS AdaptiveWait and OversizedThreadStackFix are set to off.'
     }
     $plan += [ordered]@{ target = $toml; bytes = $utf8.GetBytes((MergeToml $old $tune)); what = 'S3SS tunings merged into your file (your other S3SS settings stay)' }
-    if (-not @(Get-ChildItem -LiteralPath $bin -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'Sims3SettingsSetter|^S3SS' }).Count) { Say '  Note: Sims3SettingsSetter is not in Game\Bin; the tunings only take effect once it is installed.' 'Yellow' }
+    if (-not @(Get-ChildItem -LiteralPath $bin -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $Rx.S3ssFile }).Count) { Say '  Note: Sims3SettingsSetter is not in Game\Bin; the tunings only take effect once it is installed.' 'Yellow' }
   }
   $sha = [System.Security.Cryptography.SHA256]::Create()
   $todo = @()
@@ -935,7 +1010,7 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
   if ($moves.Count) {
     Say ''; Say 'Found other copies the game would load as well (mixed versions break things):' 'Yellow'
     foreach ($m in $moves) { Say "  $($m.target)   sha $(Sha12 $m.target)" }
-    if (-not $Yes -and (Ask 'Move them into the kit''s backup folder (not deleted; uninstall puts them back)? (Y/N)') -notmatch '^[Yy]') { $moves = @(); Say '  Left in place: the check after the install will say MISMATCH.' 'Yellow' }
+    if (-not $Yes -and (Ask 'Move them into the kit''s backup folder (not deleted; uninstall puts them back)? (Y/N)') -notmatch $Rx.Yes) { $moves = @(); Say '  Left in place: the check after the install will say MISMATCH.' 'Yellow' }
   }
   if ($todo.Count -eq 0 -and $moves.Count -eq 0) { Say 'Everything is already installed. Nothing to do.' 'Green'; return (VerifyInstall $bin $user $srcAsi $plan[2].sha) }
   $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -945,7 +1020,7 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
   foreach ($m in $moves) { Say "  move    $($m.target)   (into the backup folder)" }
   Say "  first copy the current files (and Options.ini, which is not changed) to $bdir"
   Say '  TS3W.exe and Options.ini are not changed.'
-  if (-not $Yes) { $a = Ask 'Go ahead? (Y/N)'; if ($a -notmatch '^[Yy]') { Say 'Cancelled. Nothing was changed.'; return $false } }
+  if (-not $Yes) { $a = Ask 'Go ahead? (Y/N)'; if ($a -notmatch $Rx.Yes) { Say 'Cancelled. Nothing was changed.'; return $false } }
   [void](New-Item -ItemType Directory -Force -Path $bdir)
   $entries = @(); $i = 0
   foreach ($p in $todo) { $i++; $bn = ''; if ($p.existed) { $bn = "$i-" + (Split-Path -Leaf $p.target); Copy-Item -LiteralPath $p.target -Destination (Join-Path $bdir $bn) }; $entries += [ordered]@{ target = $p.target; existed = [bool]$p.existed; backup = $bn; installedSha = $p.sha } }
@@ -968,21 +1043,21 @@ function DoInstall([string]$game, [string]$user, [bool]$withS3ss) {
     [void](RestoreBackup $bdir)
     return $false
   }
-  if (-not @(Get-ChildItem -LiteralPath $bin -File | Where-Object { $_.Name -match '^(dinput8|dinput|wininet|winmm|version|d3d9|dsound|winhttp)\.dll$' }).Count) { Say 'Warning: no ASI loader dll seen in Game\Bin. ts3native.asi needs one (as any .asi mod does), or it will not load.' 'Yellow' }
+  if (-not @(Get-ChildItem -LiteralPath $bin -File | Where-Object { $_.Name -match $Rx.LoaderDllInstall }).Count) { Say 'Warning: no ASI loader dll seen in Game\Bin. ts3native.asi needs one (as any .asi mod does), or it will not load.' 'Yellow' }
   Say "Installed ($kind). Backup: $bdir" 'Green'
   Say 'After a game start the log is Game\Bin\ts3native.log; it should say "host build: retail 1.67".'
   return (VerifyInstall $bin $user $srcAsi $plan[2].sha)
 }
 # Every ts3native*.asi an ASI loader could load (Bin, Bin\scripts, Bin\plugins) and every ts3fixes*.package under Mods.
 function AllAsis([string]$bin) { foreach ($d in '', 'scripts', 'plugins') { Try1 { Get-ChildItem -LiteralPath (Join-Path $bin $d) -File -Filter 'ts3native*.asi' -ErrorAction Stop | Where-Object { $_.Extension -eq '.asi' } | ForEach-Object { $_.FullName } } @() } }
-function AllFixesPkgs([string]$user) { Try1 { Get-ChildItem -LiteralPath (Join-Path $user 'Mods') -Recurse -File -Filter '*.package' -ErrorAction Stop | Where-Object { $_.Extension -eq '.package' -and $_.Name -match '(?i)ts3fixes' } | ForEach-Object { $_.FullName } } @() }
+function AllFixesPkgs([string]$user) { Try1 { Get-ChildItem -LiteralPath (Join-Path $user 'Mods') -Recurse -File -Filter '*.package' -ErrorAction Stop | Where-Object { $_.Extension -eq '.package' -and $_.Name -match $Rx.FixesPkg } | ForEach-Object { $_.FullName } } @() }
 function Strays([string]$bin, [string]$user) {
   @(AllAsis $bin) | Where-Object { $_ -ne (Join-Path $bin 'ts3native.asi') }
   @(AllFixesPkgs $user) | Where-Object { $_ -ne (Join-Path $user 'Mods\Packages\ts3fixes.package') }
 }
 # The version the asi carries (ts3native has no version resource): its most frequent 0.N.N[-tag] string.
 function AsiVersion([string]$p) {
-  $m = @(Try1 { [regex]::Matches([System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($p)), '\b0\.\d{1,3}\.\d{1,4}(-[A-Za-z0-9]+)*') } @())
+  $m = @(Try1 { [regex]::Matches([System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($p)), $Rx.PkgVersion) } @())
   if (-not $m.Count) { return '?' }
   return ($m | Group-Object Value | Sort-Object Count -Descending | Select-Object -First 1).Name
 }
@@ -1021,7 +1096,7 @@ function DoUninstall([string]$game, [string]$user) {
   if ($cands.Count -eq 0) { Say "No backup of this kit found for $game. Nothing to undo. (By hand: delete ts3native.asi and ts3native.ini from Game\Bin and Mods\Packages\ts3fixes.package.)"; return $false }
   $b = ($cands | Sort-Object Name -Descending)[0]
   Say "This puts back the files saved in $($b.FullName) (the newest install of $($cands.Count) not yet undone)."
-  if (-not $Yes) { $a = Ask 'Go ahead? (Y/N)'; if ($a -notmatch '^[Yy]') { Say 'Cancelled. Nothing was changed.'; return $false } }
+  if (-not $Yes) { $a = Ask 'Go ahead? (Y/N)'; if ($a -notmatch $Rx.Yes) { Say 'Cancelled. Nothing was changed.'; return $false } }
   $ok = RestoreBackup $b.FullName
   if ($ok) { Say 'Restored. The backup folder is kept.' 'Green' } else { Say 'Some files could not be restored (see above). Run TS3Kit.bat as administrator if the game is under Program Files.' 'Yellow' }
   return $ok
@@ -1032,8 +1107,8 @@ function AskGame {
   $i = 0; foreach ($g in $games) { $i++; $ed = Try1 { (PeInfo (Join-Path $g.path 'Game\Bin\TS3W.exe')).edition } '?'; Say "  $i. $($g.path)   ($ed)" }
   $a = Read-Host 'Type a number, or paste the full path of the game folder (the copy you test on), or Enter to cancel'
   if (-not $a) { return '' }
-  if ($a -match '^\d+$' -and [int]$a -ge 1 -and [int]$a -le $games.Count) { return $games[[int]$a - 1].path }
-  $p = $a.Trim('"').TrimEnd('\'); if ($p -match '(?i)\\Game\\Bin$') { $p = Split-Path -Parent (Split-Path -Parent $p) }
+  if ($a -match $Rx.Number -and [int]$a -ge 1 -and [int]$a -le $games.Count) { return $games[[int]$a - 1].path }
+  $p = $a.Trim('"').TrimEnd('\'); if ($p -match $Rx.GameBinDir) { $p = Split-Path -Parent (Split-Path -Parent $p) }
   return $p
 }
 
@@ -1041,10 +1116,87 @@ function SelfTest {
   $fail = 0
   function Check([bool]$c, [string]$what) { if ($c) { Write-Host "  ok   $what" } else { Write-Host "  FAIL $what" -ForegroundColor Red; $script:stFail++ } }
   $script:stFail = 0
+  # regex cases: name, a real line it must match, a real line it must not (-match, case-insensitive as the kit uses it)
+  $RxCases = @(
+    @('S3ppOff', "[patches.AdaptiveWait]`r`nenabled = true", "[patches.AdaptiveWait]`r`nenabled = false"),
+    @('Eol', "a`r`nb", 'ab'),
+    @('SnapBinFile', 'ts3native.log', 'TS3W.exe'),
+    @('SnapRemixFile', 'remix-dxvk.log', 'd3d9.dll'),
+    @('Any', 'S3SS.toml', ''),
+    @('MaskOtherUser', 'D:\Users\Bob\Documents\Electronic Arts', 'C:\Users\Public\Documents'),
+    @('AnswerSep', '1,y', '1'),
+    @('FileNameBad', '%USERPROFILE%\x.ini', 'Options.ini'),
+    @('IniSection', '[patches.AdaptiveWait]', 'enabled = true'),
+    @('IniKeyValue', 'tickRateLimit = 480', '[patches.SmoothPatchPrecise]'),
+    @('IniKey', 'enabled = true', '# frameRateLimit 60 caps the game'),
+    @('SimsWord', 'The Sims 3', 'Steam'),
+    @('Sims3Name', 'The Sims 3 Late Night', 'The Sims 4'),
+    @('UninstallSims3', 'The Sims 3 Late Night', 'The Sims 4'),
+    @('VdfPath', '		"path"		"D:\\SteamLibrary"', '		"label"		""'),
+    @('DocsDir', 'OneDrive - Personal', 'Downloads'),
+    @('UserSims3Dir', 'Die Sims 3', 'The Sims 4'),
+    @('LastPathPart', 'PCI\VEN_10DE&DEV_249D\4&1', 'NoBackslash'),
+    @('Ts3OrSims', 'C:\Games\The Sims 3\Game\Bin\TS3W.exe', 'C:\Windows\explorer.exe'),
+    @('VcRedist', 'Microsoft Visual C++ 2015-2022 Redistributable (x86) - 14.40.33810', 'Microsoft Edge WebView2 Runtime'),
+    @('GameEvent', 'Faulting application name: TS3W.exe, version: 1.67.2.24002', 'Faulting application name: chrome.exe'),
+    @('Ws', 'a  b', 'ab'),
+    @('Ts3wExe', 'C:\Games\The Sims 3\Game\Bin\TS3W.exe', 'C:\Games\The Sims 3\Game\Bin\Sims3Launcher.exe'),
+    @('RunAsAdmin', '~ RUNASADMIN', '~ HIGHDPIAWARE'),
+    @('ProgramFiles', 'C:\Program Files (x86)\Steam\steamapps\common\The Sims 3\Game\Bin', 'D:\Games\The Sims 3\Game\Bin'),
+    @('LoaderDll', 'dinput8.dll', 'd3dx9_31.dll'),
+    @('ApexAsi', 'ApexRadiance.asi', 'ApexRadiance.toml'),
+    @('S3ssFile', 'Sims3SettingsSetter.asi', 'ts3native.asi'),
+    @('S3ppFile', 'Sims3PerformancePatch.asi', 'Sims3SettingsSetter.asi'),
+    @('FixesVersion', 'ts3fixes: ts3fixes 0.1.1 build 23e76546, 447 settings on/valued, 115 off', 'ts3fixes: settings read'),
+    @('LogNote', 'SKIP pccheck ([PcCheck] Enabled=0)', 'OK   GC initial heap: 0x00E4E168 imm 0x2800 -> 0x16000'),
+    @('VsExt', '.toml', '.dll'),
+    @('BinExt', '.jsonl', '.asi'),
+    @('ApexTxt', 'Apex Radiance README.txt', 'readme.txt'),
+    @('RemixExt', '.conf', '.dds'),
+    @('OptKeyValue', 'lastdevice = 0;10de;249d;3070', '[options]'),
+    @('DcNumber', 'Number:          0', 'Chipset:         Vendor: 10de, Device: 1080, Board: 00000000, Chipset: 0000'),
+    @('DcNameDriver', 'Name (driver):   NVIDIA GeForce RTX 3070 Laptop GPU', 'Name (database): Geforce GTX 580 [Found: 1, Matched: 1]'),
+    @('DcNameDb', 'Name (database): Geforce GTX 580 [Found: 1, Matched: 1]', 'Name (driver):   NVIDIA GeForce RTX 3070 Laptop GPU'),
+    @('DcVendorDevice', 'Chipset:         Vendor: 10de, Device: 1080, Board: 00000000, Chipset: 0000', 'Vendor:          NVIDIA'),
+    @('DcDriverVersion', 'Driver version:  65535', 'Driver date:     2024'),
+    @('DcTextureMemory', 'Texture memory:  1024MB <<OVERRIDE>>', 'Number:          0'),
+    @('DcMatched', 'Geforce GTX 580 [Found: 1, Matched: 1]', 'Unknown [Found: 0, Matched: 0]'),
+    @('LastDeviceSep', '0;10de;249d', '0'),
+    @('UserCfgExt', '.bak', '.package'),
+    @('CrashFile', 'xcpt_1234.txt', 'ScriptError_1.xml'),
+    @('NotPlayUser', 'The Sims Medieval', 'The Sims 3'),
+    @('RunExt', 'TS3W.exe', 'TS3W.exe.orig'),
+    @('NotGameExe', 'CAW.exe CAW', 'TS3W.exe TS3W'),
+    @('ClientExe', 'steam.exe', 'steamwebhelper.exe'),
+    @('ClientArgs', '-applaunch 47890 The Sims 3', '-applaunch 1222670 The Sims 4'),
+    @('SteamApps', 'C:\Program Files (x86)\Steam\steamapps\common\The Sims 3', 'D:\Games\The Sims 3'),
+    @('OriginName', 'C:\Program Files (x86)\Origin\Origin.exe', 'C:\Program Files\Electronic Arts\EA Desktop\EA Desktop\EADesktop.exe'),
+    @('Yes', 'y', 'n'),
+    @('Number', '2', '2a'),
+    @('TomlKeyValue', 'frameRateLimit = 60', '[patches.SmoothPatchPrecise]'),
+    @('WindowsDir', 'C:\Windows\System32\ntdll.dll', 'C:\Games\The Sims 3\Game\Bin\ts3native.asi'),
+    @('CfgFile', 'ts3native.ini', 'ts3native.log'),
+    @('IniTomlFile', 'S3SS.toml', 'S3SS.log'),
+    @('CollectKey', 'C', 'x'),
+    @('SessionFile', 'ScriptError_1.xml', 'TS3W.exe'),
+    @('LastDeviceChange', 'Options.ini lastdevice 0;10de;249d -> 0;10de;1080', 'Options.ini lastdevicex 1'),
+    @('CopyName', 'The Sims 3 Backup', 'The Sims 3'),
+    @('Diag', 'D', 'N'),
+    @('LoaderDllInstall', 'winmm.dll', 'binkw32.dll'),
+    @('FixesPkg', 'ts3fixes.package', 'NRaas_Overwatch.package'),
+    @('PkgVersion', 'ts3fixes 0.2.13-exp', 'ts3fixes 1.0'),
+    @('GameBinDir', 'D:\Games\The Sims 3\Game\Bin', 'D:\Games\The Sims 3\Game')
+  )
+  foreach ($c in $RxCases) { Check (("$($c[1])" -match $Rx[$c[0]]) -and -not ("$($c[2])" -match $Rx[$c[0]])) "regex $($c[0])" }
+  Check (@($Rx.Keys | Where-Object { $k = $_; -not @($RxCases | Where-Object { $_[0] -eq $k }).Count }).Count -eq 0) every $Rx regex has cases
   $m = MergeToml "[patches.A]`r`nenabled = false`r`nkeep = 7`r`n`r`n[mine.x]`r`nv = 1`r`n" "[patches.A]`nenabled = true`nrate = 60`n`n[patches.B]`nenabled = true`n"
   Check ($m -match '(?s)\[patches\.A\]\r\nenabled = true\r\nkeep = 7\r\nrate = 60\r\n\r\n\[mine\.x\]\r\nv = 1') 'merge sets our keys, keeps theirs, adds a missing key inside its section'
   Check ($m -match '(?s)\[mine\.x\].*\[patches\.B\]\r\nenabled = true\r\n$') 'merge appends a missing section'
   Check ((MergeToml $m "[patches.A]`nenabled = true`nrate = 60`n`n[patches.B]`nenabled = true`n") -eq $m) 'merge twice = same text'
+  $t = S3ppTune "[patches.Mimalloc]`nenabled = true`n`n[patches.OversizedThreadStackFix]`nenabled = true`n`n[patches.AdaptiveWait]`r`nenabled = true`r`n"
+  Check ($t -eq "[patches.Mimalloc]`nenabled = true`n`n[patches.OversizedThreadStackFix]`nenabled = false`n`n[patches.AdaptiveWait]`r`nenabled = false`r`n") 'S3PP: AdaptiveWait and OversizedThreadStackFix off, others kept'
+  Check ((MergeToml "[patches.AdaptiveWait]`r`nenabled = true`r`n" (S3ppTune "[patches.AdaptiveWait]`nenabled = true`n")) -eq "[patches.AdaptiveWait]`r`nenabled = false`r`n") 'S3PP: a player''s AdaptiveWait = true is turned off'
+  Check ((TextSha (Join-Path $payload 'S3SS-tunings.toml')) -eq $RcTomlSha) 'payload S3SS-tunings.toml matches its pin'
   Check ((MergeToml '' "[a.b]`nx = 1`n") -eq "[a.b]`r`nx = 1`r`n") 'merge into an empty file'
   InitMask 'C:\Users\Jane Doe' 'Jane Doe' 'JANE-PC' 'S-1-5-21-1-2-3-1001'
   Check ((Mask 'C:\Users\Jane Doe\Documents\x.ini on JANE-PC') -eq '%USERPROFILE%\Documents\x.ini on <pc>') 'mask: profile path and computer name'
@@ -1115,7 +1267,7 @@ try {
             $g = AskGame; if (-not $g) { continue }
             $u = $UserDir; if (-not $u) { $u = PickUser }
             $s = Read-Host 'Also apply the recommended Sims3SettingsSetter (S3SS) tunings to S3SS.toml? Your other S3SS settings stay. (Y/N)'
-            [void](DoInstall $g $u ($s -match '^[Yy]'))
+            [void](DoInstall $g $u ($s -match $Rx.Yes))
           }
           elseif ($c -eq '4') { $g = AskGame; if (-not $g) { continue }; $u = $UserDir; if (-not $u) { $u = PickUser }; [void](DoUninstall $g $u) }
           elseif ($c -eq '5' -or $c -eq '') { break }
