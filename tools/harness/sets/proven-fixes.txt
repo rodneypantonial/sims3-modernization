@@ -54,3 +54,5 @@
 #   unseenloopskip_offscreen
 # maintainer switches added on master, not reviewed for this set (merge 2026-11-18):
 #   zdemptyout decaymemo burnttilefloor
+# autonomy quality PR #575 (import 2026-11-20): fightorphanwait poolnolane autonomyfailcooldown venuepicktime default ON; still off, no verdict (timing only):
+#   venuepickfast
