@@ -232,6 +232,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kVenuePickFast value="False" />
     <kFireworksFizzle value="True" />
     <kBoatRouteNull value="False" />
+    <kUnseenRelax value="True" />
+    <kIaFailMemo value="False" />
     <kOutfitMissing value="True" />
     <kAgeUpDupInst value="False" />
     <kOverwatchResetGone value="False" />
