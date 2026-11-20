@@ -3,11 +3,14 @@
   "remove": ["tools/harness/repro-gif.ts", ".claude/skills/ts3-repro-gif", "tools/public-strip.json"],
   "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder",
   "edits": [
+    { "file": "tools/harness/queues/modtime-master-smoke-1120.json", "replace": [
+      [",\\r?\\n *\"recordGif\": \\{[^}]*\\}", ""]
+    ] },
     { "file": "tools/harness/queue.ts", "replace": [
       ["^// recordGif: .*\\r?\\n", ""],
       ["^import \\{ checkRecordGif.*\\r?\\n", ""],
       ["; recordGif\\?: RecordGif(?=[; }])", ""],
-      [", 'recordGif'\\]", "]"],
+      [", 'recordGif'(?=[\\],])", ""],
       ["^ *if \\(j\\.recordGif !== undefined\\).*\\r?\\n", ""],
       ["^assert\\.\\w+\\(.*recordGif.*\\r?\\n", ""],
       ["^ *// recordGif \\(repro-gif\\.ts\\)[\\s\\S]*?^ *const gifTail = .*\\r?\\n", ""],
