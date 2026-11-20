@@ -18,7 +18,7 @@ static void TestUserDiag() {
     assert(UdInstallClass(L"C:\\Program Files (x86)\\Electronic Arts\\The Sims 3\\Game\\Bin\\TS3W.exe") == UD_RETAIL);
     assert(UdInstallClass(L"E:\\Games\\TS3\\Game\\Bin\\TS3W.exe") == UD_OTHER);
 
-    // CC String Merge output names (docs/297): matches and non-matches
+    // CC String Merge output names (docs/304): matches and non-matches
     assert(UdCcsmKind(L"CCStringMerge_Strings.package") == 1 && UdCcsmKind(L"ccstringmerge_strings.PACKAGE") == 1);
     assert(UdCcsmKind(L"CCStringMerge_Merged_001.package") == 2 && UdCcsmKind(L"ccstringmerge_merged_999.Package") == 2);
     assert(UdCcsmKind(L"CCStringMerge_Merged_1.package") == 0 && UdCcsmKind(L"CCStringMerge_Merged_0001.package") == 0);

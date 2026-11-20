@@ -233,14 +233,14 @@ export function modExtras(mod: string, size: number, keys: Iterable<string>, lis
   else if (size > 2 * GB) out.push(`${(size / GB).toFixed(2)} GB: merged package over 2 GB, split it`);
   return out;
 }
-/** CC String Merge (SmellyMods, docs/297) output packages, by the names its source writes. */
+/** CC String Merge (SmellyMods, docs/304) output packages, by the names its source writes. */
 export const CCSM_RE = /^CCStringMerge_(Strings|Merged_\d{3})$/i;
 export function ccStringMergeNote(mod: string): string | undefined {
   const m = CCSM_RE.exec(mod);
   if (!m) return undefined;
   return m[1].toLowerCase() === 'strings'
-    ? 'CC String Merge strings package: the STBLs of the processed CC, one per language (docs/297); offline tool, no overlap'
-    : 'CC String Merge merged part (--merge): many CC packages in one file, so known-bad matches by file name cannot hit; keys still do (docs/297)';
+    ? 'CC String Merge strings package: the STBLs of the processed CC, one per language (docs/304); offline tool, no overlap'
+    : 'CC String Merge merged part (--merge): many CC packages in one file, so known-bad matches by file name cannot hit; keys still do (docs/304)';
 }
 const TYPE_STBL = 0x220557da;
 const isStbl = (k: string) => k.startsWith('220557da:');
@@ -251,7 +251,7 @@ export function stblOverrides(keys: Iterable<string>, gameStbl: Set<string>): st
 export function stblOverrideNote(hits: string[]): string | undefined {
   if (!hits.length) return undefined;
   return `replaces ${hits.length} EA string table(s) by key (${hits.slice(0, 2).join(', ')}${hits.length > 2 ? ', ...' : ''}): `
-    + 'CC String Merge renumbers them, so the EA table loads too: the mod text still wins while Mods outrank the game, keys the mod lacks show EA text instead of blank (docs/297 C1)';
+    + 'CC String Merge renumbers them, so the EA table loads too: the mod text still wins while Mods outrank the game, keys the mod lacks show EA text instead of blank (docs/304 C1)';
 }
 const loadKnownBad = (f: string): KnownBad[] => { try { return JSON.parse(readFileSync(f, 'utf8')).entries ?? []; } catch { return []; } };
 
@@ -374,7 +374,7 @@ function run() {
       for (const u of units) u.findings.push(...typeFindings(perUnit.get(u) ?? [], (u as any).replaced ?? [], resolved, ours.named));
       if (skipped.length) modelNote = `unparsed assemblies: ${skipped.length}`;
     } else modelNote = gameDlls.size ? 'no ts3fixes source: patched methods unknown' : 'no game assemblies (--asm or --game): type checks skipped';
-    // EA string tables a non-script package replaces by key (docs/297 C1); game indexes read only when such a package has STBLs
+    // EA string tables a non-script package replaces by key (docs/304 C1); game indexes read only when such a package has STBLs
     const stblUnits = units.filter((u) => !u.kind.has('script') && [...u.keys].some(isStbl));
     if (stblUnits.length) {
       const gameStbl = new Set<string>();
@@ -461,7 +461,7 @@ function selfCheck() {
   assert(modExtras('fine', 10, ['0333406c:00000000:0000000000000007'], kb).join() === 'known-bad: breaks saves', 'known-bad by key');
   assert(modExtras('fine', 10, [], kb).length === 0 && modExtras('x', 3 * GB, [], []).join().includes('over 2 GB') && modExtras('x', 4 * GB, [], []).join().includes('unreadable'), 'no match / size limits');
   assert(asiFinding('Bin/Sims3MonoModder.asi')?.feature === 'S3mmStandDown' && asiFinding('sims3monomodder.ASI') && !asiFinding('Sims3MonoModder.asi.bak') && !asiFinding('xSims3MonoModder.asi'), 'known ASI by name');
-  // CC String Merge output names (docs/297): regex cases, match and non-match
+  // CC String Merge output names (docs/304): regex cases, match and non-match
   for (const m of ['CCStringMerge_Strings', 'ccstringmerge_strings', 'CCStringMerge_Merged_001', 'CCStringMerge_Merged_123']) assert(CCSM_RE.test(m) && ccStringMergeNote(m), `ccsm match ${m}`);
   for (const m of ['CCStringMerge_Strings_old', 'MyCCStringMerge_Strings', 'CCStringMerge_Merged_1', 'CCStringMerge_Merged_0001', 'CCStringMerge', 'Strings']) assert(!CCSM_RE.test(m) && !ccStringMergeNote(m), `ccsm non-match ${m}`);
   assert(ccStringMergeNote('CCStringMerge_Merged_002')!.includes('file name') && ccStringMergeNote('CCStringMerge_Strings')!.includes('one per language'), 'ccsm note per kind');

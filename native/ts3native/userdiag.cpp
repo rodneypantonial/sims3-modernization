@@ -368,7 +368,7 @@ static void UdBinLines(const wchar_t* bin) {
     UdListFlush(l);
 }
 
-// CC String Merge (SmellyMods, docs/297) outputs by the names its source writes: 1 = CCStringMerge_Strings.package,
+// CC String Merge (SmellyMods, docs/304) outputs by the names its source writes: 1 = CCStringMerge_Strings.package,
 // 2 = CCStringMerge_Merged_NNN.package (--merge part), 0 = other.
 static int UdCcsmKind(const wchar_t* name) {
     if (!_wcsicmp(name, L"CCStringMerge_Strings.package")) return 1;
@@ -507,7 +507,7 @@ static void UdModsLines(const wchar_t* user) {
         s.files, s.bytes >> 20, s.script, s.files - s.script, s.deep, UsSince(t0) / 1000, s.cas, s.obj);
     // separate lines, only when they apply: the Mods\Packages line above keeps its format (player-log-digest.ts parses it)
     if (s.ccsmStr || s.ccsmParts)
-        Log("diag: CC String Merge output in Mods\\Packages: strings package %s, merged parts %d (offline STBL merge tool, docs/297)",
+        Log("diag: CC String Merge output in Mods\\Packages: strings package %s, merged parts %d (offline STBL merge tool, docs/304)",
             s.ccsmStr ? "yes" : "no", s.ccsmParts);
     if (s.bigIdx) Log("diag: %d packages with an index over %lu KB: script and CC-kind counts skip them", s.bigIdx, kUdIdxCap >> 10);
     UdListFlush(s.scripts);

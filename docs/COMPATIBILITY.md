@@ -59,7 +59,7 @@ The file is in our test install, so every game test of ours ran with it loaded.
 
 ### Tools that rewrite your Mods folder
 
-- **SmellyMods CC String Merge** (MTS, offline tool, added 2026-11-19, source read, docs/297): compatible, no overlap. It runs while the game is closed. It moves the string tables of your CC into one table per language, and with `--merge` it also packs the CC into a few big packages. It leaves script mods (ours included) alone. Nothing of ours hooks what it changes, and none of our caches depend on your CC files.
+- **SmellyMods CC String Merge** (MTS, offline tool, added 2026-11-19, source read, docs/304): compatible, no overlap. It runs while the game is closed. It moves the string tables of your CC into one table per language, and with `--merge` it also packs the CC into a few big packages. It leaves script mods (ours included) alone. Nothing of ours hooks what it changes, and none of our caches depend on your CC files.
   - Text can change in two rare cases. A package that replaces one of the game's own string tables (some translations and text edits) still shows its text, but the keys it leaves out now show the game's text instead of nothing. When two CC packages give the same string different text, the tool picks by file name, which may not match the game's own pick for files in different subfolders.
   - `compat-scan.ts` names the tool's output files and flags packages that replace a game string table. Our diagnostics log names the tool's output once that build ships.
   - After merge mode, known-bad checks by file name no longer work; checks by resource key still do.
