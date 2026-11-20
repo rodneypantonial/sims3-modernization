@@ -17,8 +17,9 @@ cut-off for a mod that takes too much sim-thread time.
   switches are not the cause (same in both AbHourly arms). Render is ~60 fps.
 - **CC lookups are mostly covered.** Apex has the per-key resource lookup cache, missing-file memo, file-list cache and
   fast CAS sort; STBL is done (merged index PR to Apex, docs/297). What is left on the CC side is unmeasured startup
-  cost (CAS part cache, catalog decode), thumbnail growth, and one unlocked package-list walk. These are Apex's area
-  (engine), so we measure and propose.
+  cost (CAS part cache, catalog decode), thumbnail growth, and one unlocked package-list walk. These are engine
+  items: we build them ourselves in our Apex fork (default off in Apex's config), prove them and PR them to Apex, the
+  same way as the STBL index; first a diff of the newest Apex release against our late-October fork checkouts (§7 task 0).
 - **Our gap is attribution and control of script-mod work.** We can now name the mods (`[Diag] ModTime`, docs/298, on a
   branch, not on master, sampling only while a world is live). We have no per-mod budget, nothing that times load-phase
   mod work, and several built spread fixes for NRaas (docs/145, 146, 147) that were never run.
@@ -118,16 +119,22 @@ Gain is for a many-mods player (Mihai-like install). Effort is wall-clock for Cl
 | 3 | **Exact per-task-run attribution** at the resume seam `0xD7F000` (+ `0xEA1090` invoke path), diag only: per owner ms/s, run-length histogram, runs per iteration | tells "many short runs" (deferrable) from "one long run" (not deferrable); prerequisite for 4 | medium (new native detour; Frida-proven only, ~300 ns per run [measured, docs/166]) | ~2-3 h agent + 1 smoke | ours |
 | 4 | **Per-mod fair share for NPC-scoped mod task runs** (§4), default off | bounds one mod's share of a sim iteration; hitch p99 only, not ms/s; size depends on 3 [inferred] | medium-high (task order, household rule) | ~3 h agent + correctness + timing jobs | ours |
 | 5 | **Mod startup attribution + spread** (L8): ModTime in the load phase, then per-mod spread of world-load-finished work like `kErrorTrapSpread` | Mihai's 284 s load iteration is the biggest single number we have [measured]; share per mod unknown | low for diag, medium for spreads | ~1 h diag; spreads per mod later | ours |
-| 6 | **Script tuning cache that stays on** (L7, docs/581 §2.1) | skip `FindTunables` reflection scan each boot; grows with mod count; size unknown [inferred] | medium (stale tunables if the signature is wrong; core mods change `GameplayData`) | ~1 h static + 2 boots | ours (managed/Mono side) |
-| 7 | **Pie-menu / autonomy Test cost after STBL** (S4): measure with MasterController + many interaction mods; memo only if big | pie lag is the most visible many-mods complaint [community]; after STBL fix unknown | low to measure; a Test memo is risky (Tests read live state) | ~1 h measure | ours |
-| 8 | **Load split + CC startup cost** (docs/17 M1, M4: launch->menu, menu->live; `pkgs-N` synthetic) | decides whether L1/L5/L6 matter at 60-100 GB | low | ~1 h + 3 load jobs | ours to measure, Apex to fix engine parts |
-| 9 | **Thumbnail dispose + CASThumbnails growth** (S6) | memory in long CAS/Buy sessions [inferred] | low-medium | ~1 h static | Apex (engine) or ours (managed `UIImage` dispose) |
-| 10 | **`GetKeyList` unlocked walk** (L2) | crash risk while packages change (DLC/launcher, cache rebuild) [inferred] | low to check | ~30 min static | Apex if not already in `FileListCache` |
-| 11 | **`GetCachedPart` random-part EA bug** (L5, docs/550) | correctness, CC outfits | low | ~1 h | ours (EA bug, behind a switch) |
-| 12 | In-game duplicate/conflict report (M5) | support help, no perf | low | ~1 h (extend `check-conflicts.ts` / compat-scan) | ours (tool), conflict tool to Apex per memory |
+| 6 | **CC startup cost in our Apex fork** (L1, L5, L6): load split first (docs/17 M1, M4: launch->menu, menu->live; `pkgs-N` synthetic), then per measured owner: CAS part cache build (`CASPartCacheService::Init 0x5AEDF0`, keep `CASPartCache.package` valid across starts), catalog decode (`Catalog::Init 0xC93000`: compact flags + key record, full product on demand, docs/08 H1), package index read off the single `g_PackedFileLock` (parallel index read at startup) | load time at 60-100 GB; size unknown until the split [inferred: startup decode grows per CASP/OBJD] | medium (engine code, cache staleness when CC changes) | ~1 h measure + ~2-3 h fork build per owner | ours in the Apex fork, default off in `ApexRadiance.toml`, proof, PR to Apex |
+| 7 | **Script tuning cache that stays on** (L7, docs/581 §2.1) | skip `FindTunables` reflection scan each boot; grows with mod count; size unknown [inferred] | medium (stale tunables if the signature is wrong; core mods change `GameplayData`) | ~1 h static + 2 boots | ours (managed/Mono side) |
+| 8 | **Pie-menu / autonomy Test cost after STBL** (S4): measure with MasterController + many interaction mods; memo only if big | pie lag is the most visible many-mods complaint [community]; after STBL fix unknown | low to measure; a Test memo is risky (Tests read live state) | ~1 h measure | ours |
+| 9 | **Thumbnail dispose + CASThumbnails growth** (S6): dispose the old `UIImage` texture on repopulate (`GetThumbnailImage 0x782D00`, finalizer `0x779430`, docs/193 §3.3), bound `CASThumbnails.package` growth | memory in long CAS/Buy sessions with heavy CC [inferred] | low-medium | ~1 h static + ~2 h fork build | ours in the Apex fork (engine part) / ts3fixes (managed dispose), default off, proof, PR |
+| 10 | **`GetKeyList` unlocked walk** (L2, `0x4B1AE0`): take the DB array lock (or Apex `FileListCache`'s, if it already has one) | crash risk while packages change (DLC/launcher, cache rebuild) [inferred] | low | ~30 min static + ~1 h fork build | ours in the Apex fork, default off, proof, PR |
+| 11 | **Resource cache fill under heavy CC** (M4): measure `CacheBudget` fill and read-buffer heap with the CC set; tune only if full | address space / stutter on cache churn [inferred] | low to measure | ~1 h + 1 job | ours in the Apex fork if a change is needed |
+| 12 | **`GetCachedPart` random-part EA bug** (L5, docs/550) | correctness, CC outfits | low | ~1 h | ours (EA bug, behind a switch) |
+| 13 | In-game duplicate/conflict report (M5) | support help, no perf | low | ~1 h (extend `check-conflicts.ts` / compat-scan) | ours (tool), conflict tool to Apex per memory |
+
+Engine-side items (6, 9, 10, 11) follow the STBL index route: we build them in our Apex fork, default off in Apex's
+config, prove them (selftest + game job on the many-mods set), and PR them to Apex. Task 0 (§7) first diffs the newest
+Apex release against our late-October fork checkouts so none of them duplicates a feature Apex added since.
 
 Dropped or parked: package index memory (M1, negligible); our own lookup index (docs/23 #20, Apex covers it); catalog lazy
-decode (not viable, docs/23 #10); moving package indexes out of process (no gain, docs/215).
+decode of the filter fields (not viable, docs/23 #10; item 6 keeps the flags resident); moving package indexes out of
+process (no gain, docs/215).
 
 ## 4. Round-robin + cut-off design for script mods
 
@@ -275,6 +282,7 @@ Times in PHT, wall-clock for Claude with agents; game jobs and nights listed apa
 
 | # | Task | Effort | Game runs | Depends |
 |---|---|---|---|---|
+| 0 | **Apex diff first:** newest Apex release (docs `features/**`, changelog, `features/` sources) vs our fork checkouts (`game-copy/apex-src` 2026-10-27, `game-copy/rewind-bridge-1115/apex-gi`); list every feature added since that touches resources, packages, CAS, catalog, thumbnails, caches or scripts; drop or rebase items 6, 9, 10, 11 of §3 that it covers; update the fork to that release | ~1 h agent | - | - |
 | 1 | ModTime to master: Steam + retail, self vs inclusive column, load-phase sampling, 10 Hz player default, report text | ~2 h agent | 1 smoke (~15 min) | - |
 | 2 | Harness `modSet` key + inventory per job; script set downloaded and installed into a set folder | ~1 h agent + Rodney downloads | - | - |
 | 3 | CC set: `cc-gen.ts --kind all` 20k (free-space check first), `pkgs-2000` variant | ~1 h agent (gen time extra) | - | disk space |
@@ -283,7 +291,9 @@ Times in PHT, wall-clock for Claude with agents; game jobs and nights listed apa
 | 6 | Spread fixes run on the set (feature 2): correctness repros + on/off | ~30 min queue | 2-4 jobs | 2, 4 |
 | 7 | Script tuning cache static check (why the signature never matches; cost of `FindTunables` with 287-mod-like set) | ~1 h agent | 2 boots | 2 |
 | 8 | Seam attribution (feature 3): `0xD7F000` / `0xEA1090` detour into the asi, diag only, counters reserved | ~2-3 h agent | 1 smoke + 1 job | 1 |
-| 9 | Static checks for Apex: `GetKeyList` lock vs `FileListCache`; thumbnail dispose / CASThumbnails growth; findings to Apex as issue/PR text | ~1.5 h agent | - | - |
+| 9 | Apex fork lane, small items (§3 10, 9): `GetKeyList` lock (unless `FileListCache` already has one); thumbnail dispose + CASThumbnails bound; each default off in `ApexRadiance.toml`, fork selftest, then PR to Apex | ~1.5 h static + ~3 h fork build | 1 smoke + 1 CAS/Buy job | 0, 3 |
+| 9b | Apex fork lane, CC startup (§3 6): per owner the load split (task 5) names (CAS part cache, catalog decode, index read lock), default off, load-time A/B on the CC set, PR to Apex | ~2-3 h fork build per owner | 2 load jobs per owner | 0, 5 |
+| 9c | Resource cache fill under heavy CC (§3 11): counters in the fork, one job; a change only if the cache is full | ~1 h | 1 job | 0, 3 |
 | 10 | Pie-menu / autonomy Test cost with MasterController + interaction mods (ModTime hitch stacks around pie clicks) | ~1 h agent | 1 job | 1, 2 |
 | 11 | Decision point: build `[ModBudget]` (feature 4) only if task 8 shows >= 20% NPC-scoped deferrable mod time | - | - | 8 |
 | 12 | Offer Mihai the master ModTime build (kit) once task 1 passes its smoke | ~30 min | his session | 1 |
@@ -292,6 +302,6 @@ Times in PHT, wall-clock for Claude with agents; game jobs and nights listed apa
 
 - How much of Mihai's 950-980 ms/s is StoryProgression vs the other 280 mods (his single-mod test, or ModTime round 3).
 - Whether `scriptCache.package` ever turns on in a normal player install (L7), and what `FindTunables` costs per mod.
-- Whether newer Apex releases already cover catalog / CAS part cache startup or thumbnails (re-read Apex main docs
-  before task 9).
+- Whether newer Apex releases already cover catalog / CAS part cache startup or thumbnails (task 0 answers it before
+  any fork build).
 - Whether the ts3fixes 38% (inclusive) hides a real own cost; the self column in task 1 answers it.
