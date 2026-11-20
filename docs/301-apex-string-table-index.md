@@ -1,7 +1,7 @@
 # Apex string table index (StringTableIndex) PR
 
 Written 2026-11-20 (Rodney 11-20: build the in-game string table index in our Apex Radiance fork and send it upstream;
-it replaces the offline merge idea of the dropped compat branch, whose RE notes are §8). Ledger §547. Branch `feature/string-table-index` in the fork, from
+it replaces the offline merge idea of the compat branch `feature/compat-smellymods-stringmerge-1119`, whose RE notes are §8). Ledger §547. Branch `feature/string-table-index` in the fork, from
 upstream `main` at 4.0.11; harness and agent parts on `feature/stbl-index-1120` here.
 
 Credit: the idea to cut the per-lookup table walk comes from SmellyBelly's offline tool SmellyMods CC String Merge
@@ -96,7 +96,7 @@ commit `48e9aba8`).
 
 ## 8. EA string tables: load, priority and lookup (static RE, Steam 1.67, ledger §543)
 
-Kept from the dropped compat branch `feature/compat-smellymods-stringmerge-1119` (docs/297 §5a there, not merged; Rodney 11-20).
+Kept from the compat branch `feature/compat-smellymods-stringmerge-1119` (docs/304 §5a there, renumbered from 297; not merged). That branch adds the same ledger §543: whichever merges second keeps one copy.
 
 
 - **Which tables load:** the table-list rebuild `0x59BDE0` asks the resource manager for every STBL key in every database (`GetKeyList 0x4B1AE0`, slot `0x20`, flag 0). Databases come in priority order, highest first, with no de-duplication. A key is kept when the top byte of its instance equals the service locale `+0x1C`, so CCStringMerge's `lang << 56` instance is the right encoding. Alternate-locale keys (`+0x24`) are appended after them [verified].

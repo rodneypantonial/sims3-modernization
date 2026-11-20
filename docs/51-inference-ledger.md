@@ -6908,7 +6908,7 @@ Static only, TS3W.exe Steam 1.67 copy disassembled with capstone. Source: `probe
 | V-539-2 | 590 B10 | The only readers of `mSimsToPutInBoat` / `mSimsToPutInHoverTrain` (`PreBoatRouteCallback`, `PreHoverTrainRouteCallback`) return before reading when `!Parent.IsRunning \|\| Parent.Child != this`, so emptying them at `CleanUp` is exact | decompiled `GoHereWithSituation.GoToPointState` (adds only in `RouteCompleteCallback`, which returns on `Parent.Child != this` too); `GoToPointState` declares no `CleanUp`, `GoHereWithChildSituation.CleanUp` always runs `Situation.CleanUp` (finally), which clears `mParent.mChild` and `mParent` before the hook clears the lists | - | - | - | verified |
 | I-539-3 | 590 B10 | The RC bp-save-bundle-ip ErrorTrap Sim was deleted after its GoToPointState left (not a refused or failed `OnParticipantDeleted` swap) | `gohereboatlist` was on and its swap applied; the state is referenced only through event delegates once it is not the child | bp-save-bundle-ip rerun with the gohere-gtp-1119 package: 0 `mSimsToPutInBoat` ErrorTrap entries, counter 3082 > 0 if a go-here boat state ends with a list | no entry | entry again | inferred |
 
-## 543. EA string tables: load, priority and lookup (2026-11-19, from the dropped compat branch docs/297 §5a, kept in docs/301 §8; static, Steam 1.67, no game run)
+## 543. EA string tables: load, priority and lookup (2026-11-19, from the compat branch docs/304 §5a (renumbered from 297), kept in docs/301 §8; static, Steam 1.67, no game run)
 
 | ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
 |---|---|---|---|---|---|---|---|
