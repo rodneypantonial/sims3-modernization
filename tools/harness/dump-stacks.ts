@@ -16,7 +16,7 @@ export const hasStacks = (dmp: string) => { try { return statSync(stacksPath(dmp
 // Windows Kits\10\Debuggers\x86|x64\cdb.exe; x86 for TS3W (32-bit), x64 for NvRemixBridge and the rest. TS3_CDB overrides (x86 path).
 export function findCdb(arch: 'x86' | 'x64'): string | null {
   if (process.env.TS3_CDB) return existsSync(process.env.TS3_CDB) ? process.env.TS3_CDB : null;
-  for (const pf of [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, 'C:\Program Files (x86)'])
+  for (const pf of [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, 'C:\\Program Files (x86)'])
     if (pf) { const c = join(pf, 'Windows Kits', '10', 'Debuggers', arch, 'cdb.exe'); if (existsSync(c)) return c; }
   // WinDbg (store) ships amd64|x86|arm64\cdb.exe under WindowsApps: not listable (ACL), but it runs; ask the package registry for the folder
   try {
