@@ -14,3 +14,12 @@ and unknown-scope Sims (`IsPlayerSim`, not the HouseholdToo-liftable `HouseholdE
 | venuepickfast | yields 1591-4194 per job, 168-283 not yielded; no off/on, no gain shown | OFF (Rodney call) |
 
 Not measured by him: off/on failed plans per hour; no timing table. 0 errors in every error slot (1347, 1350, 1356, 1359, 1365).
+
+## PR #588 (follow-up, branch import/dalexlol-588-1120)
+
+By Dalexlol, natural play 2026-11-19 on his local build (counters 4359 / 4360, now 1374 / 1375; his version also covered household
+Sims, this one does not). Verdicts from his run-verdict.ts: search type None not recorded (1374): 16 games, sum 2,041, largest
+etl14k-1119 ak19-sv-31413 (Sunset Valley, 25 min) 301, PASS. NPC pianist breaks (1375): 3 games, sum 158, largest 124
+(etl14k-1119 ak19-bp-31411, Bridgeport, 25 min; also ar19-bp-reload 14), PASS. No off/on comparison; the 124 breaks in one game
+mean the route still fails after each break (retries now 30 sim-minutes apart). Cause (his, decompiled, [verified] by him): `PianistPerform`
+is pushed by `Piano.PushRoleStartingInteraction` from `Pianist.SimulateRole` on every role pass with search type None.
