@@ -240,7 +240,7 @@ export function doDumps(x: Ctx, refs: string, extra: string[] = []): number {
     let why = '';
     if (hasStacks(p)) why = 'stacks file exists';
     else if (x.apply && extractStacks(p)) why = 'stacks extracted';
-    else if (!x.apply) { x.log(`would extract stacks of ${rel}, then delete it`); continue; }
+    else if (!x.apply) { x.log(`would extract stacks of ${rel} ${(s / 2 ** 20).toFixed(1)} MB, then delete it`); continue; }
     else if (x.now - mtime(p) > x.days * 24 * H) why = `no stacks and extraction failed, > ${x.days} d`;
     else { x.log(`keep ${rel}: no stacks file yet, < ${x.days} d`); continue; }
     freed += s; x.log(`${x.apply ? 'deleted' : 'would delete'} ${rel} ${(s / 2 ** 20).toFixed(1)} MB (${why})`); if (x.apply) rmSync(p, { force: true });

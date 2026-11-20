@@ -25,7 +25,7 @@ export function findCdb(arch: 'x86' | 'x64'): string | null {
   } catch { /* no PowerShell / no package */ }
   return null;
 }
-export const archOf = (dmp: string): 'x86' | 'x64' => /^(ts3w|ts3-|ts3\.)/i.test(dmp.split(/[\/]/).at(-1)!) ? 'x86' : 'x64';
+export const archOf = (dmp: string): 'x86' | 'x64' => /^(ts3w|ts3-|ts3\.)/i.test(dmp.split(/[\\/]/).at(-1)!) ? 'x86' : 'x64';
 
 export function cdbArgs(dmp: string, main: string, extraDirs: string[] = []): string[] {
   const dirs = [...extraDirs, ...(process.env.TS3_PDB_DIRS?.split(';') ?? []), ...pdbDirs(main)].filter(d => d && existsSync(d));
@@ -50,7 +50,7 @@ export function extractStacks(dmp: string, o: { tool?: string; cdb?: string | nu
   if (cdb) { const js = /\.(ts|js)$/.test(cdb), r = spawnSync(js ? process.execPath : cdb, [...(js ? [cdb] : []), ...cdbArgs(dmp, main)], { encoding: 'utf8', timeout: 300e3, windowsHide: true, maxBuffer: 256 << 20 }); cdbOut = `${r.stdout ?? ''}`; }
   const stacks = /^[.# ]*\d+\s+Id: /m.test(cdbOut) || /^\s*# ChildEBP|^\s*# Child-SP/m.test(cdbOut); // thread headers / kvn frames
   if (!stacks && !locks) return false;
-  writeFileSync(stacksPath(dmp), `# triage extraction of ${dmp.split(/[\/]/).at(-1)}, ${new Date().toISOString()}\n${stacks ? `${CDB_MARK}\n${cdbOut.trim()}\n` : '# no cdb stacks (cdb missing or failed): lock-wait text only, the .dmp stays\n'}${locks ? `# tools/dump-locks.ts\n${locks}\n` : ''}`);
+  writeFileSync(stacksPath(dmp), `# triage extraction of ${dmp.split(/[\\/]/).at(-1)}, ${new Date().toISOString()}\n${stacks ? `${CDB_MARK}\n${cdbOut.trim()}\n` : '# no cdb stacks (cdb missing or failed): lock-wait text only, the .dmp stays\n'}${locks ? `# tools/dump-locks.ts\n${locks}\n` : ''}`);
   return stacks;
 }
 
@@ -67,6 +67,12 @@ if (import.meta.main) {
       if (!existsSync(join(d, 'x-stacks.txt'))) throw new Error('lock-only file still written');
       rmSync(join(d, 'x-stacks.txt'));
       if (!extractStacks(f, { tool: t, cdb: fakeCdb }) || !hasStacks(f)) throw new Error('cdb output must count');
+      // archOf: Windows (backslash) and / paths; bridge and other dumps are x64
+      for (const [p, w] of [['C:\\x\\TS3W-1.dmp', 'x86'], ['C:/x/ts3-hang-1.dmp', 'x86'], ['C:\\x\\NvRemixBridge.exe.123.dmp', 'x64'], ['C:\\ts3w\\other.dmp', 'x64']] as const)
+        if (archOf(p) !== w) throw new Error(`archOf ${p}: ${archOf(p)}, want ${w}`);
+      const fakeErr = join(d, 'cdb-err.ts'); writeFileSync(fakeErr, "console.log('Could not open dump file [x.dmp], Win32 error 0n2\\n    \"The system cannot find the file specified.\"');");
+      rmSync(join(d, 'x-stacks.txt')); const g = join(d, 'y.dmp'); writeFileSync(g, 'junk');
+      if (extractStacks(g, { tool: join(d, 'missing.ts'), cdb: fakeErr }) || hasStacks(g)) throw new Error('cdb error output is not stacks');
       console.log('ok   dump-stacks self-check');
     } finally { rmSync(d, { recursive: true, force: true }); }
   } else if (a) process.exit(extractStacks(a) ? 0 : 3);
