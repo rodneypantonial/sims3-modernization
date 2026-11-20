@@ -7041,3 +7041,12 @@ I-521-4 (docs/290 §7.3): **closed, corrected**: the destination of `stackval_to
 | V-550-2 | 585 §6 | `Lot.mOnPortalPathPlanHandler` is the private instance delegate field the `PortalPathPlan` event add / remove writes (`Delegate.Combine` / `Remove`); EA's only subscribers are `Sim.OnPortalPathPlan` (static, added by `Lot` itself) and `PrivacySituation` (add / remove in its start / end; `GenericPrivacySituation` does not override the handler) | managed Sims3GameplaySystems, all decompiled assemblies searched | static | field name and two subscribers | other EA subscriber | verified (static) |
 | V-550-3 | 585 §6 | `PrivacySituation.OnPortalPathPlan` reads the asker's current (else transition) interaction, its `Autonomous` flag and priority, `OtherSimCanIgnorePrivacy` (per subclass) and `SyncTarget` room / lot, none of which bumps the DoorMemoX generation | managed `PrivacySituation.OnPortalPathPlan` | static | per-ask inputs untracked | answer fixed per lot | verified (static) |
 | I-550-4 | 585 §6 | Mods that write `mOnPortalPathPlanHandler` directly instead of using the event are never held (DoorGen only sees event add / remove and the arm-time scan) | not searched in mods | static scan of common mods | none found | a mod writes the field | inferred |
+
+## 540. Options reset on a new graphics device (2026-11-19, docs/37 §12; static, no run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-540-1 | 37 §12 | A new `lastdevice` resets options only by skipping the ini read at `0x58E4AF` (retail `0x58E8BF`) in `Options_LoadFromIni 0x58E470`; nothing clears the store or reloads Default.ini | capstone, Steam + retail call chain from `DeviceConfig_Init` | - | - | - | verified (disassembly) |
+| I-540-2 | 37 §12 | Taking the read path for non-hardware options on a new device keeps exactly the player's values and the game then writes the new `lastdevice` (no second reset next start) | the read path is EA's same-device path; LastDevice written at `0x592B54` after the load | change `lastdevice` by hand, launch with the fix | gameplay keys kept, graphics keys = sgr defaults, one log line, next start no line | any gameplay key reset | inferred |
+| I-540-3 | 37 §12 | `twelvehourclock` / `iscelcius` conditional defaults depend on locale, not hardware | sgr conditions read by name | read the sgr conditions | locale only | hardware test | inferred |
+

@@ -13326,6 +13326,7 @@ static void TestP5() {
 #include "pkglock-test.h"  // TestPkgLock ([PkgLock], docs/539 §13.9)
 #include "pkgprobe-test.h"  // TestPkgProbe ([PkgProbe], docs/549 §4)
 #include "audiodup-test.h"  // TestAudioStateDup ([AudioStateDup], docs/549 §5)
+#include "keepopts-test.h"  // TestKeepOptions ([EaCrashFixes] KeepOptionsOnGpuChange, docs/37 §12)
 #include "eafix-test.h"   // TestEaCrashFixes ([EaCrashFixes] ConformActor + ThumbPose, docs/67 §26.4 / §27.5)
 #include "imgguard-test.h"  // TestImageGuard ([ImageGuard], docs/232 Run 8d, EA port)
 #include "wastar-test.h"  // TestWorldAStarRefs ([EaCrashFixes] WorldAStarRefs, docs/67 §30)
@@ -14898,6 +14899,7 @@ int main() {
     TestPkgLock();
     TestPkgProbe();  // docs/549 §4
     TestAudioStateDup();  // docs/549 §5
+    TestKeepOptions();  // docs/37 §12
     TestWorldAStarRefs();
     TestIlPatch();
     TestMonoJit();
