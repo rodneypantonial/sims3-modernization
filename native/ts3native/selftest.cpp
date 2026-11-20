@@ -13274,6 +13274,7 @@ static void TestP5() {
 #include "unseenanim-test.h"  // TestUnseenAnim ([UnseenAnim], docs/144 §3.4)
 #include "stallwatch-test.h"  // TestStallWatch ([StallWatch], docs/67 §25)
 #include "modtime-test.h"  // TestModTime ([Diag] ModTime, docs/298)
+#include "pccheck-test.h"  // TestPcCheck ([PcCheck], docs/299)
 #include "unseenrm-test.h"  // TestUnseenRootMotion, TestUnseenRootMotion2 ([UnseenRootMotion] Mode 1 / Mode 2, docs/228)
 #include "unseentable-test.h"  // TestUnseenTable ([UnseenTable], docs/227 §6)
 #include "unseencost-test.h"  // TestUnseenCost ([UnseenCost] probe, docs/227)
@@ -14831,6 +14832,7 @@ int main() {
     TestAnimPhase();
     TestStallWatch();
     TestModTime();
+    TestPcCheck();
     TestUnseenRootMotion();
     TestUnseenRootMotion2();
     TestUnseenTable();
