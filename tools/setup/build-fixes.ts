@@ -160,6 +160,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSafeSpotPool value="True" />
     <kSafeSpotDedupe value="True" />
     <kSafeSpotYield value="False" />
+    <kSafeSpotPlanYield value="True" />
     <kDisposeSpread value="False" />
     <kOverwatchStuckNoticeSummary value="False" />
     <kPrePlanCallback value="False" />
@@ -167,6 +168,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenFallbackStuck value="True" />
     <kUnseenFallbackPlan value="True" />
     <kUnseenFallbackTeleport value="True" />
+    <kUnseenFallbackGhost value="True" />
+    <kUnseenFallbackNoSync value="True" />
+    <kUnseenHouseboatView value="False" />
+    <kUnseenGhostMediumM value="200" />
+    <kUnseenGhostGoalM value="120" />
     <kUnseenFallbackSites value="False" />
     <kUnseenFallbackPre value="True" />
     <kUnseenFallbackArrive value="True" />

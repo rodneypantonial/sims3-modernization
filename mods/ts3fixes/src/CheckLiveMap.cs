@@ -20,6 +20,7 @@ namespace Ts3Fixes
                 case "alarmzeroperiod": return EpLive(typeof(AzTimerHook), 1);
                 case "aptleave": return EpJoin(EpLive(typeof(AlLeaveHook), 1), EpLive(typeof(AlRoomHook), 1));
                 case "artsellnoartist": return EpLive(typeof(ArtSellHook), 1);
+                case "asyncroute": return EpLive(typeof(RouteBackoffHook), 4);
                 case "attractionalarm": return EpLive(typeof(RagHook), 0, "sRagParent", sRagParent, null);
                 case "autonomyfailblock": return EpLive(typeof(AfbHook), 1);
                 case "autonomyinuseblock": return EpLive(typeof(AibHook), 1, "sAibHeadActive", sAibHeadActive, typeof(bool));
@@ -471,7 +472,9 @@ namespace Ts3Fixes
                 case "unseencars": return EpLive(typeof(ParkingSpotHook), 0);
                 case "unseenenv": return EpLive(typeof(EnvScoreHook), 0, "sSimUpdateSim", sSimUpdateSim, null);
                 case "unseenfbarrive": return EpLive(typeof(RouteBackoffHook), 4);
+                case "unseenfbghost": return EpLive(typeof(RouteBackoffHook), 4);
                 case "unseenfbleave": return EpLive(typeof(RouteBackoffHook), 4);
+                case "unseenfbnosync": return EpLive(typeof(RouteBackoffHook), 4);
                 case "unseenfbplan": return EpLive(typeof(RouteBackoffHook), 4);
                 case "unseenfbpre": return EpLive(typeof(RouteBackoffHook), 4);
                 case "unseenfbstuck": return EpLive(typeof(StuckCheckBusyHook), 1);
