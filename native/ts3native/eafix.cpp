@@ -1008,7 +1008,11 @@ static bool ApplyVbFreeDelay(const wchar_t* ini) {
     return ok;
 }
 #else
-static bool ApplyVbFreeDelay(const wchar_t*) { return false; }
+static bool ApplyVbFreeDelay(const wchar_t* ini) {  // EA 1.69: the VB wrapper dtor sites are unmapped
+    if (GetPrivateProfileIntW(L"EaCrashFixes", L"VbFreeDelayMs", 0, ini))
+        Log("SKIP ea fix: VbFreeDelay (docs/67 §44): Steam 1.67 only, no EA 1.69 rows: not installed");
+    return false;
+}
 #endif
 
 static bool ApplyEaCrashFixes(const wchar_t* ini) {
