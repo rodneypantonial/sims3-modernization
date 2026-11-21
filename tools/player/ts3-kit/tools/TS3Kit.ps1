@@ -30,7 +30,7 @@ param(
   [string]$DocsDir = ''   # tests only: stands in for the Documents known folder (with -NoSystem)
 )
 $ErrorActionPreference = 'Stop'
-$KitVersion = '1120.k1'  # k1: e6 code retargeted to retail 1.67 for the core-mod tester (asi 0.36.298-mkit1: [MonoJit] CoreModMatch=1, docs/537 section 34); e6: exe section table, ts3native.launcher.log SKIP line when there is no ts3native.log; e5: EA 1.69 matched on the link timestamp (other image sizes), unknown builds install with a note; e4: payload\diag asi 0.36.247-elidiag4 (ModTime checked name reads, relaxed frame walk, docs/300 §8; e3 §7, e2 §6)
+$KitVersion = '1121.k2'  # k2: k1 + larger JIT method table and code region (asi 0.36.298-mkit2: ip table 2^19, ini CodeKB=18432, MaxMethods=12288, docs/537 section 35) + ts3fixes with Dalexlol PR #616 speedlockowner fix; k1: e6 code retargeted to retail 1.67 for the core-mod tester (asi 0.36.298-mkit1: [MonoJit] CoreModMatch=1, docs/537 section 34); e6: exe section table, ts3native.launcher.log SKIP line when there is no ts3native.log; e5: EA 1.69 matched on the link timestamp (other image sizes), unknown builds install with a note; e4: payload\diag asi 0.36.247-elidiag4 (ModTime checked name reads, relaxed frame walk, docs/300 §8; e3 §7, e2 §6)
 # Kit target: the retail 1.67 exe (Game\Bin\TS3W.exe). Kits 1120.e1-e6 used 'EA app 1.69' / TS3.exe / ts3native-ea169.asi; kit 1119.2 (retail) used 'retail 1.67' / TS3W.exe / ts3native-retail167.asi.
 $KitEdition = 'retail 1.67'; $KitExe = 'TS3W.exe'; $KitAsi = 'ts3native-retail167.asi'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -38,13 +38,14 @@ $payload = Join-Path (Split-Path -Parent $here) 'payload'
 $CapBytes = 5MB          # copied text files above this are listed, not copied
 $HashCapBytes = 256MB    # Bin files above this are listed without a hash
 $Days = 14
-# The normal build of kit 1120.k1 is a TEST BUILD, not the release: retail asi 0.36.298-mkit1 (master m1120u + [MonoJit]
-# CoreModMatch + the JIT foreign-fault fix, builds.json ts3native-retail167.asi.mkit1-1120), the v0.3.0 release ini + CoreModMatch=1,
-# CodeKB=12288, MaxMethods=8192, [HostMapIterFix] Enabled=1 Repair=1 (k1normal), ts3fixes.package m1120u. payload\diag: same asi
-# and package + the diag ini (k1diag: [Diag] ModTime, TaskSeam, [PcCheck]); its hashes are not pinned here.
-$RcAsiSha = 'ee55a2c908b9c2ebb06ef71ac9ab08d890a7add7cbde88a693ce981942585da9'
-$RcIniSha = '45d04fac1c0829184eb4cf165c3f6e701a332ebdaf66e2814d3326ff6fa2830c'
-$RcPkgSha = '2200ddc5c013cfd66a646dc0d623dfaab67e1db92045ef2147d86a3b84fae8f2'
+# The normal build of kit 1121.k2 is a TEST BUILD, not the release: retail asi 0.36.298-mkit2 (master m1120u + [MonoJit]
+# CoreModMatch + the JIT foreign-fault fix + the 2^19 ip table / 16384-method cap, builds.json ts3native-retail167.asi.mkit2-1121),
+# the v0.3.0 release ini + CoreModMatch=1, CodeKB=18432, MaxMethods=12288, [HostMapIterFix] Enabled=1 Repair=1 (k2normal),
+# ts3fixes.package m1120u + PR #616 (mkit2-1121). payload\diag: same asi and package + the diag ini (k2diag: [Diag] ModTime,
+# TaskSeam, [PcCheck]); its hashes are not pinned here.
+$RcAsiSha = 'b35f693302dd6dcfde755f0b618325e85eaa4a8f1edab44eddccb3b871f81bef'
+$RcIniSha = 'd493f1ed2f01b1be94a1b9d50b13229ad7c4190c89c45cceeaeb8fb4d7db1117'
+$RcPkgSha = '6c470a991d7770661afa1f3e3d6132180c05404fb90b913f3682c43a2db0daf1'
 $RcTomlSha = '706ad37b61382a28935740087cb3e07e844eadce485880b1b9c65ea5cd4569aa'   # payload\S3SS-tunings.toml, LF line ends
 $RunNames = @($ProcNames) + @('Sims3Launcher', 'Sims3LauncherW')
 $Editions = @{ '52D872DA/E5B000' = 'retail 1.67'; '52DEC247/E5A000' = 'Steam 1.67'; '6707155C/EB5000' = 'EA app 1.69' }

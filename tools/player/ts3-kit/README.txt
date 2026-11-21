@@ -1,13 +1,14 @@
-TS3 kit 1120.k1: ts3native TEST BUILD for the retail game (disc / EA folder install, TS3W.exe 1.67) + diagnostic tool
+TS3 kit 1121.k2: ts3native TEST BUILD for the retail game (disc / EA folder install, TS3W.exe 1.67) + diagnostic tool
 =================================================================================================================
 
 What is in this kit
-- payload\            a TEST BUILD of ts3native for the retail 1.67 game, not the published release: asi 0.36.298-mkit1
+- payload\            a TEST BUILD of ts3native for the retail 1.67 game, not the published release: asi 0.36.298-mkit2
                       (current code plus core-mod matching: script methods of core mods such as simler90's gameplay core
                       mod or NRaas ErrorTrap can now use the faster compiled path; plus a fix for a rare crash in that
                       compiled path), the v0.3.0 settings with that matching switched on ([MonoJit] CoreModMatch=1, a
-                      larger method table), the fix for the 0xD71EBD crash switched on ([HostMapIterFix]), and
-                      ts3fixes.package from the same code.
+                      larger method table and code region than kit k1, so more script methods with many mods
+                      fit), the fix for the 0xD71EBD crash switched on ([HostMapIterFix]), and ts3fixes.package
+                      from the same code plus a fix for Buy <-> Build mode switching leaving the game paused.
 - payload\diag\       the same asi and package, with read-only measurements switched on in its ini (PC check,
                       mod timing, task timing). See README-diag.txt.
 - TS3Kit.bat          the tool: 1 diagnose (read-only report zip on your Desktop), 2 launch the game your usual

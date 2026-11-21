@@ -1006,3 +1006,14 @@ So the exact hash refuses ~95% of unchanged EA bodies under these core mods; the
 **Correction to the tester triage:** `InteractionObjectPair.Equals` is not on the compile list at all (`jit-hot.csv` verdict "template first: callvirt, 0.3 exits per execution"), so it was never compiled, core mod or not; I-562-3 is refuted. Its 13.4% on that PC is the O(n^2) `List<InteractionObjectPair>.Contains` duplicate check (tester triage §5), a separate EA-perf item.
 
 Build `ts3native.asi.coremod-1120` (0.36.298-coremod1) + `ts3native.ini.coremod-1120`; native selftest ok (first run hit the known `SrRetry` timing assert under load, `UsSince < 1000 us`; rerun ok). Queue `tools/harness/queues/jit-coremod-correct-1120.json` (correctness + coverage, 4 jobs ~65 min, dry-run clean): BP off vs on (Mode=1) for the coverage numbers, BP + IP Mode=2 verify with CoreModMatch=1 for exactness. NOT RUN.
+
+### 34.5 Kit 1121.k2 sizing: ip table 2^19, MaxMethods up to 16384, CodeKB up to 24576 (2026-11-21, built, not run)
+
+Kit k1 on a tester's PC (retail, ~1070 packages, core mods) filled the code region: 12285 of 12288 KB, 8059 methods,
+1555 refused [verified, his ts3native.log]. ~1.52 KB a body, so ~9.6k bodies wanted ~14.6 MB.
+Change (branch `feature/coremod-kit2-1121`, 0.36.298-mkit2): `JIT_TAB_N` 2^19 (JitEnter's and-mask `0x7FFFF`, a
+static_assert ties the two), `JIT_METH_MAX` 16384 (`MaxMethods` default stays 8192, `JIT_METH_DEF`), `CodeKB` clamp 24576.
+Cost: the ip table is 8 MB instead of 4 MB, committed whenever the jit is on, at any MaxMethods. Kit ini: `CodeKB=18432`,
+`MaxMethods=12288` (selftest: 16384 methods + 24 MB code = 37764 KB of address space; 12288 / 18 MB is less). Release ini
+unchanged. Smoke queue `kit-k2-smoke-1121` (Steam build of the same source, kit diag ini; version, the Mode=1 line with
+18432 KB / 12288 methods, `@jitMethCap>=12288`, no mismatch / fault). I-566-2.
