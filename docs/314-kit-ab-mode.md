@@ -91,7 +91,7 @@ Fixed on the way: uninstall did not reset the next arm on a kit without an off a
 rerun3 VOID (ts3agent did not answer within 300 s at the menu after the script-cache clear; no world load); rerun4 with
 `TS3_AGENT_WAIT_S=900` (new cycle.ts knob, default 300) FAIL the same way after 900 s: the script layer never loaded (0
 `ts3fixes:` lines, the game alive with JIT and task-seam lines). Not a commodmap result (the hook lives in ts3fixes, which never
-ran); triage of the many-mods startup is a separate item. By the rule "fast only when both jobs pass", Mihai's kit goes out as
+ran); triage (bugfix/manymods-menu-hang-1121): the same set hangs before the main menu with ourMods false too, and without the XCAS core mod too, so the hang is in the many-mods-s set, not ours [verified]; the package is not named yet (bisect of the set needs an OK). Job 2 needs a mod set that reaches the world. By the rule "fast only when both jobs pass", Mihai's kit goes out as
 **k4s** (arm A = commodmapshadow check, `ts3fixes.package.kit4s-1121`); **k4** (arm A = commodmapfast) is built and staged.
 Whether Mihai's k3 log shows the shadow check exact on his save is not checked in this lane; k4s re-runs that check per session.
 
