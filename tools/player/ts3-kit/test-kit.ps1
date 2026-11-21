@@ -145,6 +145,19 @@ try {
   $o = Run @('-Mode', 'Uninstall', '-NoSystem', '-Yes', '-GameDir', $game, '-UserDir', $real)
   Remove-Item -LiteralPath $docs -Recurse -Force; Remove-Item -LiteralPath $oldAsi -Force
 
+  Write-Host 'Install moves TS3 Turbo Engine (fake Turbo.asi + Turbo.txt) into the backup, kit.log line, uninstall puts them back by sha'
+  $tAsi = Join-Path $bin 'Turbo.asi'; $tTxt = Join-Path $bin 'Turbo.txt'
+  Set-Content -LiteralPath $tAsi -Value 'fake turbo engine'; Set-Content -LiteralPath $tTxt -Value 'Turbo = 2018'
+  $tAsiSha = FileSha $tAsi; $tTxtSha = FileSha $tTxt
+  $o = Run @('-Mode', 'Install', '-NoSystem', '-Yes', '-Build', 'Normal', '-GameDir', $game, '-UserDir', $user)
+  $tl = @(Get-ChildItem -LiteralPath (Join-Path $user 'TS3Kit-Backup') -Recurse -Filter 'kit.log' | Sort-Object LastWriteTime -Descending)
+  Check ($code -eq 0 -and -not (Test-Path -LiteralPath $tAsi) -and -not (Test-Path -LiteralPath $tTxt) -and @(Get-ChildItem -LiteralPath (Join-Path $user 'TS3Kit-Backup') -Recurse -Filter '*-moved-Turbo.*').Count -eq 2) 'Turbo.asi and Turbo.txt moved into the backup (not deleted)'; if ($code) { Write-Host $o }
+  Check ($o -match 'Found TS3 Turbo Engine' -and $o -match 'not the copy we know' -and $tl.Count -ge 1 -and (Get-Content -LiteralPath $tl[0].FullName -Raw) -match 'moved Turbo\.asi to .*-moved-Turbo\.asi, restore with TS3Kit\.bat -Mode Uninstall \(sha [0-9a-f]{12}, not the known') 'Turbo: notice, unknown-sha note, kit.log line'
+  $o = Run @('-Mode', 'Uninstall', '-NoSystem', '-Yes', '-GameDir', $game, '-UserDir', $user)
+  Check ($code -eq 0 -and (Test-Path -LiteralPath $tAsi) -and (FileSha $tAsi) -eq $tAsiSha -and (FileSha $tTxt) -eq $tTxtSha -and $o -notmatch 'sha differs') 'uninstall puts Turbo.asi and Turbo.txt back, same sha'
+  Remove-Item -LiteralPath $tAsi, $tTxt -Force
+  if (Test-Path -LiteralPath (Join-Path $user 'Mods\Resource.cfg')) { Remove-Item -LiteralPath (Join-Path $user 'Mods\Resource.cfg') -Force }
+
   Write-Host 'Install refused on a Steam exe'
   $steam = Join-Path $sb 'Steam\The Sims 3'; $sbin = NewGame $steam 0x52DEC247 0xE5A000; $ts = Tree $steam
   $o = Run @('-Mode', 'Install', '-NoSystem', '-Yes', '-GameDir', $steam, '-UserDir', $user)
