@@ -785,7 +785,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | (no slot) | ts3native `smoothcut.cpp` exported block `ts3native_smoothcut` (native, docs/676 §15; runtime switch +0x00 via `native_set smoothcut`; no `ts3native_counters` version taken) | built 2026-11-20, default off, shadow s216 mismatch 0, serve s217 / s222: +0x00 mode (0 off, 1 serve, 2 shadow), +0x04 ready (1 the call site), +0x08 segment queries run by our walk, +0x0C passed to the game (class word in use / no context), +0x10 blocked by a remembered cell, +0x14 blocked at a cell inside the walk, +0x18 walked whole: blocked, +0x1C walked whole: clear, +0x20 remembered cells tried, +0x24 of those reached and evaluated, +0x28 cells evaluated in walks, +0x2C shadow checks, +0x30 mismatches (must stay 0), +0x34 mismatch lines, +0x38 queries with mode 0, +0x3C unused, +0x40 timer ticks in our walk (64-bit), +0x48 timer ticks in the game's query of the shadow checks (64-bit) |
 | 1496-1499 | `SwapInvokeDiag.cs` (`fixes-1496`, docs/312), `swapinvokediag` | built 2026-11-21, default off (load-time tuning kSwapInvokeDiag; on in the diag kit), NOT RUN: TargetException out of MethodInfo.Invoke on a method we swapped / other exception from one / TargetException from a method we did not swap / lines not written |
 | 1500-1507 | reserved (commodmap-fast-1121, `fixes-1500`) | commodmapfast (CommodMapFast.cs) |
-| **1508+** | next free | reserve here  |
+| 1508-1517 | `FglInBound.cs` `fglinbound`, `fglinboundhh` (docs/682 §9, `fixes-1508`; native half ts3native `[FglInside]` in `fglprof.cpp`, log lines `fgl inside:`, no counter version, no exported block; ts3fixes -> ts3native op 48; his combo branch used 4250-4259) | built 2026-11-20, default off, shadow s227 mismatch 0, serve s228: indoors stages of FindGoodLocationNearby by our path (1496) / ts3native not answering op 48 (1497) / found (1498) / no indoor spot (1499) / household or unknown Sim (1500) / shadow compares (1501) / shadow different, must stay 0 (1502) / errors (1503) / our ms (1504) / EA's stage ms in shadow (1505) |
+| **1518+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 
@@ -1148,7 +1149,8 @@ ts3fixes `DiagSend(op, lo)` (`UserDiag.cs`): `Route.GetOption2` with optHi = `0x
 | 61 | `ModTime.cs` / `modtime.cpp` | [Diag] ModTime (docs/298): hi 0 on?, hi 1 sim hour `lo` starts (the previous one is written), hi 2 world quit, hi 3 notice text ready?, hi 4 bit `lo` of the notice text (61 keeps the number the 2026-11-20 diag kit used) |
 | 62 | `PcCheck.cs` / `pccheck.cpp` | [PcCheck] (docs/299): hi 0 with lo 0 on?, with lo = one PC_* bit: problem set and Notify=1?; hi 1 sim hour `lo` ended; hi 2 world quit. 62 = the same op as on the docs/298 diag branch (61 = its [Diag] ModTime) |
 | 63 | `AdaptDiag.cs` / `adaptdiag.cpp` | [AdaptDiag] (docs/316, kit diag ini only): hi&0xFF 0 activity `lo` (0xFF = probe: on?); 1 bit (hi>>8) of the install-check missing count; 2 world quit (report); 3 swapinvokediag asked this session?; 4 bit (hi>>8) of the kit-test InduceScriptErrors count |
-| **38+** | next free | add a row with the `case` |
+| 48 | `FglInBound.cs` / `fglprof.cpp` | fglinbound (docs/682 §9): lo 1 = this thread's next FindGoodLocation search is `FindGoodLocationNearby`'s indoors stage with `IsInside` as its check (`[FglInside]` may answer facing tests on tiles without a room), lo 0 = over; answers 1 when `[FglInside]` is installed |
+| **38-39, 42-47, 49-60, 63+** | next free | add a row with the `case` (38-39 and 42-47 are in use on contributor branches not yet in this repo) |
 
 ## ts3native `ts3native_readydrain` export (`ReadyDrainCounters` in `native/ts3native/ts3native.cpp`)
 
