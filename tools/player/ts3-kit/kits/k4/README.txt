@@ -8,7 +8,7 @@ What is in this kit
                       mode switching leaving the game paused).
                       New in k4: the faster way to update autonomy's object lists when objects move (the long pauses in
                       your last log, "commodmapfast") is switched ON in arm A and OFF in arm B, so you can compare the
-                      two in normal play. The k3 check showed the faster answer is the same as the game's own.
+                      two in normal play. Our own test save gave the same answer both ways.
 - payload\diag\       the same asi and package, with read-only measurements switched on in its ini (PC check,
                       mod timing, task timing). See README-diag.txt.
 - TS3Kit.bat          the tool: 1 diagnose (read-only report zip on your Desktop), 2 launch the game your usual

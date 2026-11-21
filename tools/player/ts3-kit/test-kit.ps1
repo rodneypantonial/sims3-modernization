@@ -286,10 +286,17 @@ public static class Stub { public static void Main() {
     $o = Run @('-Mode', 'Diag', '-NoSystem', '-GameDir', $game, '-UserDir', $user, '-OutDir', $out)
     $zip = @(Get-ChildItem -LiteralPath $out -Filter 'TS3Diag-*.zip' | Sort-Object LastWriteTime -Descending)
     if ($zip.Count) { $x = Unzip $zip[0].FullName; $rt = Get-Content -LiteralPath (Join-Path $x 'report.txt') -Raw; Check (@(Get-ChildItem -LiteralPath (Join-Path $x 'ab\results') -Filter '*.txt').Count -eq 4 -and (Test-Path -LiteralPath (Join-Path $x 'ab\state.json')) -and $rt -match 'A/B mode: 4 session summaries .*arm A: 2, arm B: 2.*next arm B') 'diagnose zip: all 4 summaries, state and the A/B line'
-      $leak = @(Get-ChildItem -LiteralPath $x -Recurse -File | Where-Object { Select-String -LiteralPath $_.FullName -Pattern ([regex]::Escape($env:USERNAME)), ([regex]::Escape($env:COMPUTERNAME)), ([regex]::Escape($env:USERPROFILE)) -Quiet })
+      # the installed payload ini is the kit's own text (its comments name the maintainer), not the player's
+      $leak = @(Get-ChildItem -LiteralPath $x -Recurse -File | Where-Object { (FileSha $_.FullName) -ne (FileSha (Join-Path $kc 'payload\ts3native.ini')) } | Where-Object { Select-String -LiteralPath $_.FullName -Pattern ([regex]::Escape($env:USERNAME)), ([regex]::Escape($env:COMPUTERNAME)), ([regex]::Escape($env:USERPROFILE)) -Quiet })
       Check ($leak.Count -eq 0) "no user name / home path / computer name in the A/B zip ($($leak.Name -join ', '))"; Remove-Item -LiteralPath $x -Recurse -Force } else { Check $false 'diagnose zip written' }
     if ($real.arms.B.off) { $o = Run ($play + @('-Arm', 'B')); Check ($code -eq 0 -and -not (Test-Path -LiteralPath $asiB)) 'arm B again before the uninstall (asi in ab\off)' }
     $o = Run @('-Mode', 'Uninstall', '-NoSystem', '-Yes', '-GameDir', $game, '-UserDir', $user)
+    $why = @(); if ($code) { $why += "exit $code" }; if (Test-Path -LiteralPath $asiB) { $why += 'asi still there' }
+    if ((Get-Content -LiteralPath $pkgU -Raw) -notmatch 'old fixes') { $why += 'package: ' + (Get-Content -LiteralPath $pkgU -Raw) }
+    if ((Get-Content -LiteralPath (Join-Path $bin 'ts3native.ini') -Raw) -notmatch 'Mine=1') { $why += 'ini not the old one' }
+    if (Test-Path -LiteralPath (Join-Path $kc 'ab\off')) { $why += 'ab\off: ' + (@(Get-ChildItem -LiteralPath (Join-Path $kc 'ab\off') -Force).Name -join ',') }
+    if ((Get-Content -LiteralPath $state -Raw | ConvertFrom-Json).next -ne 'A') { $why += 'next ' + (Get-Content -LiteralPath $state -Raw | ConvertFrom-Json).next }
+    if ($why.Count) { Write-Host ('  uninstall: ' + ($why -join '; ')); Write-Host $o }
     Check ($code -eq 0 -and -not (Test-Path -LiteralPath $asiB) -and (Get-Content -LiteralPath $pkgU -Raw) -match 'old fixes' -and (Get-Content -LiteralPath (Join-Path $bin 'ts3native.ini') -Raw) -match 'Mine=1' -and -not (Test-Path -LiteralPath (Join-Path $kc 'ab\off')) -and (Get-Content -LiteralPath $state -Raw | ConvertFrom-Json).next -eq 'A') 'uninstall after A/B sessions: old package and ini back, kit asi gone, ab\off cleared, next arm A'; if ($code) { Write-Host $o }
   }
 } finally {

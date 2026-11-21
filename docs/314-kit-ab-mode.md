@@ -64,4 +64,34 @@ different arm letter is flagged), the last stats line parsed (in-world minutes, 
 
 ## 5. Results
 
-(filled in below by the lane)
+Kit-ab-1121 lane, 2026-11-21, Steam 1.67 on Apex latest + RTX Remix bridge (Bin state `apex`).
+
+**Game smoke (queue `kit-ab-smoke-1121`, all 4 PASS):**
+
+| Job | Arm | Notice + read-back line | Stats (last minute line) |
+|---|---|---|---|
+| k4-armA | A, commodmapfast ON | `kit: arm A: TS3 test kit: arm A - commodmapfast ON (our faster object-list update) \| read-back commodmapfast=on commodmapshadow=off` | 4.5 min, hitches >= 250 ms 3, >= 1 s 2, longest 3750 ms, save pauses 1 (18797 ms) |
+| k4-armB | B, commodmapfast OFF | `... arm B - commodmapfast OFF (game's own code) \| read-back commodmapfast=off commodmapshadow=off` | 3.0 min, 3 / 1, longest 2921 ms |
+| e7b-armA-steam | A, our mod ON (Steam asi m1120t stand-in) | arm A line, `read-back swapinvokediag=on` | 3.0 min, 3 / 2, longest 2937 ms |
+| e7b-armB-off | B, our mod off (harness vanilla arm) | none (by design) | not measured in this arm |
+
+- The 20 s pause in k4-armA added no hitch (I-569-1 verified) and the save landed in "save pauses" only (I-569-2 verified).
+- All three hitches per arm come in the first seconds after world load; the kit summary shows them as they are (no warm-up cut).
+- On-screen notice: `StyledNotification.Show` returned without an exception in every arm-A/B run (no `kit: notice failed` line), but the
+  harness clears the notification panel right after world load (`quiet_ui`), so the screenshot cannot show it. Visual check open.
+- No `world quit` stats line: the harness closes the game without quitting to the menu; the kit summary reads the last minute line.
+- e7b on EA 1.69: not runnable here (no EA install). Queue `kit-ab-smoke-ea-1121.json` is ready for the EA laptop; the EA asi and the
+  kit's arm-B disable path were checked offline only (test-kit stub).
+
+**Kit side:** `TS3Kit.ps1 -Mode SelfTest` 0 FAIL in PowerShell 7 and Windows PowerShell 5.1; `test-kit.ps1` on both kits in both shells
+(A/B sessions A, B, forced B, A; state ABBA; zips; uninstall puts the asi back from `ab\off` and resets the next arm to A).
+Fixed on the way: uninstall did not reset the next arm on a kit without an off arm (k4).
+
+**commodmap-fast-1121 correctness:** job 1 (Baseline-IP, rerun2) PASS, EXACT on every arm, 1505 = 0. Job 2 (many-mods-s):
+rerun3 VOID (ts3agent did not answer within 300 s at the menu after the script-cache clear; no world load); rerun4 with
+`TS3_AGENT_WAIT_S=900` (new cycle.ts knob, default 300) FAIL the same way after 900 s: the script layer never loaded (0
+`ts3fixes:` lines, the game alive with JIT and task-seam lines). Not a commodmap result (the hook lives in ts3fixes, which never
+ran); triage of the many-mods startup is a separate item. By the rule "fast only when both jobs pass", Mihai's kit goes out as
+**k4s** (arm A = commodmapshadow check, `ts3fixes.package.kit4s-1121`); **k4** (arm A = commodmapfast) is built and staged.
+Whether Mihai's k3 log shows the shadow check exact on his save is not checked in this lane; k4s re-runs that check per session.
+

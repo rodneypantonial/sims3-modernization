@@ -2,7 +2,7 @@
 // tools/player/ts3-kit (TS3Kit.bat, tools/TS3Kit.ps1, READMEs, payload/S3SS-tunings.toml) + the kit's asi / ini / ts3fixes
 // packages (sha256 from docs/data/builds.json, checked) + payload/ab/arms.json, then zips it. Windows / Ubuntu / macOS
 // (zip through PowerShell's Compress-Archive on Windows, `zip` elsewhere).
-//   node tools/player/build-kit-ab.ts k4|e7b --out <dir>     (writes <dir>/<kit folder> and <dir>/<kit folder>.<suffix>.zip)
+//   node tools/player/build-kit-ab.ts k4|k4s|e7b --out <dir>     (writes <dir>/<kit folder> and <dir>/<kit folder>.<suffix>.zip)
 //   node tools/player/build-kit-ab.ts --self-check
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -27,6 +27,15 @@ export const SPECS: Record<string, Spec> = {
     asi: 'ts3native-retail167.asi.mkit2-1121', ini: 'ts3native-retail167.ini.k2normal-1121', diagIni: 'ts3native-retail167.ini.k2diag-1121',
     arms: { A: { label: "commodmapfast ON (our faster object-list update)", build: 'ts3fixes.package.kit4a-1121' }, B: { label: "commodmapfast OFF (game's own code)", build: 'ts3fixes.package.kit4b-1121' } },
     readmeDir: join(KIT, 'kits', 'k4'),
+  },
+  // k4 with the shadow check in arm A: the kit to send while commodmap-fast-1121-correct job 2 (many-mods) has not passed
+  k4s: {
+    folder: 'TS3Kit-retail167-coremod-1121', suffix: 'k4s', version: '1121.k4s',
+    versionNote: 'k4s: A/B mode (docs/314): arm A commodmapshadow ON (the game keeps its own result, our faster path is checked against it and mismatches logged), arm B OFF, switched per game session by option 6, asi / inis as k3, ts3fixes master m1121 + kit lines',
+    edition: 'retail 1.67', exe: 'TS3W.exe', asiName: 'ts3native-retail167.asi',
+    asi: 'ts3native-retail167.asi.mkit2-1121', ini: 'ts3native-retail167.ini.k2normal-1121', diagIni: 'ts3native-retail167.ini.k2diag-1121',
+    arms: { A: { label: "commodmapshadow ON (check only; game's own result kept)", build: 'ts3fixes.package.kit4s-1121' }, B: { label: "commodmapfast OFF (game's own code)", build: 'ts3fixes.package.kit4b-1121' } },
+    readmeDir: join(KIT, 'kits', 'k4s'),
   },
   e7b: {
     folder: 'TS3Kit-ea169-diag-1121', suffix: 'e7b', version: '1121.e7b',
@@ -61,7 +70,7 @@ export function retarget(ps1: string, s: Spec, asiSha: string, iniSha: string, p
 }
 
 function build(name: string, outDir: string) {
-  const s = SPECS[name]; if (!s) throw new Error(`unknown kit ${name} (k4, e7b)`);
+  const s = SPECS[name]; if (!s) throw new Error(`unknown kit ${name} (k4, k4s, e7b)`);
   const dir = join(outDir, s.folder);
   rmSync(dir, { recursive: true, force: true });
   const put = (src: string, rel: string) => { const d = join(dir, rel); mkdirSync(dirname(d), { recursive: true }); copyFileSync(src, d); };
@@ -103,6 +112,6 @@ const a = process.argv.slice(2);
 if (a[0] === '--self-check') selfCheck();
 else {
   const o = a.indexOf('--out');
-  if (!a[0] || o < 0 || !a[o + 1]) { console.error('usage: node tools/player/build-kit-ab.ts k4|e7b --out <dir> | --self-check'); process.exit(2); }
+  if (!a[0] || o < 0 || !a[o + 1]) { console.error('usage: node tools/player/build-kit-ab.ts k4|k4s|e7b --out <dir> | --self-check'); process.exit(2); }
   build(a[0], resolve(a[o + 1]));
 }

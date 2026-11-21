@@ -1241,11 +1241,14 @@ function AbApply($cfg, [string]$arm, [string]$bin, [string]$user) {
 }
 # Uninstall: a moved asi goes back first so the install backup restores the usual way; the moved copies are dropped
 function AbUnwind([string]$bin) {
-  $off = Join-Path $AbDir 'off'; if (-not (Test-Path -LiteralPath $off)) { return }
-  $offAsi = Join-Path $off 'ts3native.asi'; $asi = Join-Path $bin 'ts3native.asi'
-  if ((Test-Path -LiteralPath $offAsi) -and -not (Test-Path -LiteralPath $asi)) { Copy-Item -LiteralPath $offAsi -Destination $asi; Say "  A/B: put ts3native.asi back from $off" }
-  Remove-Item -LiteralPath $off -Recurse -Force
-  $s = AbState; $s.next = 'A'; AbSaveState $s
+  $off = Join-Path $AbDir 'off'
+  if (Test-Path -LiteralPath $off) {
+    $offAsi = Join-Path $off 'ts3native.asi'; $asi = Join-Path $bin 'ts3native.asi'
+    if ((Test-Path -LiteralPath $offAsi) -and -not (Test-Path -LiteralPath $asi)) { Copy-Item -LiteralPath $offAsi -Destination $asi; Say "  A/B: put ts3native.asi back from $off" }
+    Remove-Item -LiteralPath $off -Recurse -Force
+  }
+  # a kit without an off arm (k4) has no ab\off, but a reinstall still starts at arm A
+  if (Test-Path -LiteralPath (Join-Path $AbDir 'state.json')) { $s = AbState; $s.next = 'A'; AbSaveState $s }
 }
 # The arm's summary after the game closed: lines for the report and ab\results\<time>-arm<X>.txt
 function AbSessionEnd([datetime]$start, [datetime]$end) {
