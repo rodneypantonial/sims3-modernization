@@ -35,4 +35,4 @@ hitches it owned, 57404 ms and 13113 ms (230 and 208 of 256 samples), on `Ts3Fix
 
 Verdict: refuted; the switch stays on (off leaves the same EA work, then labelled game). The real cost is EA's list
 removal; the JIT VSlot work (`InteractionObjectPair.Equals` off the interpreter, feature/jit-iopequals-1120) speeds the
-Equals chain; an exact faster removal (same list order) is a separate item (docs/74, row `RemoveInteractionForCommodity`).
+Equals chain; an exact faster removal (same list order) is a separate item (docs/74, row `RemoveInteractionForCommodity`): built 2026-11-21 as `commodmapfast` / `commodmapshadow` (docs/313, default off; kit k3 ships shadow).
