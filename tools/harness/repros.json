@@ -110474,6 +110474,155 @@
     ]
   },
   {
+    "id": "cas-targetexc-check",
+    "bug": "Player report 2026-11-20 (EA 1.69, CAS / Create-a-Style with NRaas MasterController, BetterCAS): 10 ScriptErrors TargetException 'Unable to invoke an invalid target.' with a one-frame stack (Type.get_HasElementType) from a CASLogic task and MasterController's CASClothingCategory OnButtonMouseDown handler; Mono's reflection Invoke refuses a method our swaps moved to the hook class (docs/312)",
+    "fix": "ts3fixes SwapInvokeDiag.cs: swapinvokediag (tuning kSwapInvokeDiag, load-time, default off; on in the diag package ts3fixes-on-kSwapInvokeDiag): logs who invokes a swapped method by reflection, with the managed stack. Diagnostic only, no fix yet",
+    "save": "Baseline-BP",
+    "note": "Needs the diag package (kSwapInvokeDiag True) and the ts3agent build with cas_click (cas-targetexc-1121). CAS on the active Sim's temporary copy, left through the discard path: no Sim changes. Clicks go through UIManager.ProcessEvent, so other mods' button handlers run as in play.",
+    "expect": "SwapInvokeDiagCheck: 'swapinvokediag check: OK' (every CAS swap throws TargetException on a reflection Invoke, invoke hook in, switch on, [1496] grew by the swap count, pure ok); ts3native.log has 'ts3fixes: swapinvokediag: TargetException' lines with 'swapinvokediag stack:' after each; cas_click results true / no 'threw'; designer true after the second tops click; 0 script errors",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "swapinvokediag": true
+        },
+        "waitS": 1,
+        "note": "runtime switch on (the load-time tuning put the hook in)"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "everyday"
+        },
+        "waitS": 30,
+        "note": "CAS on the active Sim, everyday",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "everyday"
+        },
+        "waitS": 15,
+        "note": "clothing panel"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SwapInvokeDiagCheck"
+        },
+        "waitS": 2,
+        "note": "reflection Invoke on every swapped CAS method: expect OK"
+      },
+      {
+        "cmd": "cas_click",
+        "args": {
+          "button": "bottoms"
+        },
+        "waitS": 8,
+        "note": "type button (MouseDown + Click)"
+      },
+      {
+        "cmd": "cas_click",
+        "args": {
+          "button": "shoes"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "cas_click",
+        "args": {
+          "button": "tops"
+        },
+        "waitS": 8
+      },
+      {
+        "cmd": "cas_click",
+        "args": {
+          "button": "tops",
+          "key": "right"
+        },
+        "waitS": 8,
+        "note": "right click (MasterController: random part)"
+      },
+      {
+        "cmd": "cas_click",
+        "args": {
+          "button": "tops"
+        },
+        "waitS": 15,
+        "note": "tops again = the designer (Create-a-Style, ObjectDesigner.SetCASPart)"
+      },
+      {
+        "cmd": "cas_state",
+        "waitS": 2
+      },
+      {
+        "cmd": "cas_click",
+        "args": {
+          "button": "bottoms"
+        },
+        "waitS": 10,
+        "note": "leave the designer by another type"
+      },
+      {
+        "cmd": "cas_click",
+        "args": {
+          "button": "bottoms"
+        },
+        "waitS": 15,
+        "note": "designer on bottoms"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SwapInvokeDiagCheck"
+        },
+        "waitS": 2,
+        "note": "again with the designer open: expect OK"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1,
+        "note": "counters 1496-1499"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "swapinvokediag": false
+        }
+      }
+    ],
+    "switches": [
+      "swapinvokediag"
+    ]
+  },
+  {
     "id": "errortraploop-check",
     "bug": "NRaas ErrorTrap ScriptCore re-runs a task after every handled error (OnScriptError true); a task that throws at once loops (af4 2026-11-17 LiteDriver NREs)",
     "fix": "ts3fixes ErrorTrapLoop.cs: errortraploop (default off)",
