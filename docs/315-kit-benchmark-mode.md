@@ -13,7 +13,8 @@ measurement on their own hardware and mod sets. This is not the story fuzzer (st
 2. The game starts by itself. After the world loads, a notice appears: "TS3 test kit: automated benchmark running, please
    don't touch (about N min). Run i of n." At the end of each run: "benchmark run i of n done, closing the game." The runner
    then goes to the main menu and quits.
-3. `bench-results\bench-<stamp>\bench-summary.txt` (one line per run) and `bench-report.json` (everything). Example line:
+3. `Game\Bin\adaptdiag-bench.txt` (newest summary, one line per run) and `Game\Bin\adaptdiag-bench\bench-<stamp>-summary.txt`,
+   `-report.jsonl` (everything, one JSON line), `-log.txt`; TS3Kit.bat option 6 (Make report) zips them (docs/317 §3-§4). Example line:
    `1/4 A: ok; fps median 59.5 min 30; hitches >=250ms 3 >=1s 1; longest pause 1200 ms; script errors 0; noise quiet`.
 
 ## 2. Scenario (per arm run, ~13 min with the defaults)
@@ -78,20 +79,28 @@ I-570-3]; the world load itself is not seeded.
 
 ## 5. Hook points (interface for the kit lanes)
 
-Until the adaptive-diag-kit handoff doc lands this is the stub contract; adapt there.
+Built against the adaptive diag kit's contract, docs/317 (branch `feature/adaptive-diag-kit-1121`, 0ef0e7291).
 
 - **Entry**: `tools\TS3Bench.ps1` (one script; `TS3Bench.cs` beside it is its Add-Type source). `Benchmark.cmd` starts it.
-- **Arms** (kit A/B lane, `feature/kit-ab-1121`): `-ArmsFile <json>` = `{"arms":[{"name":"A","apply":"<ps1>","restore":"<ps1>"}, ...]}`.
-  `apply` runs before each arm's launch and `restore` after its game exits, each with `-Arm <name> -Game <dir> -User <dir>`.
-  Without `-ArmsFile`: two no-change arms A and B (a noise check: A must equal B).
-- **Report** (adaptive diag lane): `-ReportHook <ps1>` is called with `-Report <bench-report.json>`; `-OutDir` overrides
-  `bench-results\`. Report schema: `kind: ts3kit-benchmark`, `version: 1`.
+- **Session state** (docs/317 §1): before each arm's launch `[Session] Benchmark=1`, `BenchmarkName=ts3bench`,
+  `BenchmarkRun=<stamp>-<i>`, `Arm=<arm name>` (ASCII, capped 40 / 40 / 16); after the arm's game exits `Benchmark=0`,
+  `Arm=` (also in `-Cleanup` and after a crash). Written only through the kit's own `SetAdSession`: TS3Bench loads it with
+  `ParseToml` / `MergeToml` / `$Rx` / `$AdState` from `TS3Kit.ps1` by AST into a private module (TS3Kit.ps1's menu never runs).
+  A kit without `SetAdSession` (pre-1121.a1) runs the benchmark without session labels. `-KitScript` points elsewhere (tests).
+  With `Benchmark=1` the rule engine turns nothing on mid-run (docs/317 §1), so every arm runs with identical diagnostics.
+- **Results** (docs/317 §3): `Game\Bin\adaptdiag-bench.txt` + `Game\Bin\adaptdiag-bench\bench-<stamp>-*` (`.txt`, `.jsonl`,
+  ASCII); the kit's Make report zips and masks them. Report schema: `kind: ts3kit-benchmark`, `version: 1`. ts3native's own
+  `## benchmark` section (sim fps p50, hitches per clean minute, from `adaptdiag.csv` rows with `bench=1`) sits beside it in the
+  same zip. `-OutDir` / `-ReportHook` of the stub are gone.
+- **Arms** (kit A/B lane, `feature/kit-ab-1121`; docs/317 does not cover arm switching): `-ArmsFile <json>` =
+  `{"arms":[{"name":"A","apply":"<ps1>","restore":"<ps1>"}, ...]}`; `apply` runs before each arm's launch and `restore` after
+  its game exits, each with `-Arm <name> -Game <dir> -User <dir>`. Without `-ArmsFile`: two no-change arms A and B (noise check).
 - **Payload**: the kit zip must carry `payload\bench\ts3agent.package` (or pass `-AgentPackage`): the ts3agent build with
   `session_lock` + `notify` (builds.json `ts3agent.kit-benchmark-1121`).
-- **Uninstall**: the installer should call `TS3Bench.ps1 -Cleanup -User <dir>`. Not wired into TS3Kit.ps1 here, because the
-  installer belongs to the other lane.
-- **Level 0 data**: when the adaptive kit's level-0 log (fps, hitches) exists, the report hook can attach it; the runner's own
-  numbers do not depend on it.
+- **Uninstall**: docs/317 has no hook point for it, so this is a one-line change for the adaptive-diag lane in `DoUninstall`
+  (TS3Kit.ps1), right after its `SetAdSession $bin 'Benchmark' '0'` line:
+  `$bp = Join-Path $here 'TS3Bench.ps1'; if ($user -and (Test-Path -LiteralPath $bp)) { & $bp -Cleanup -Game $game -User $user | Out-Null }`
+  (removes a leftover `TS3Kit-Bench.sims3` copy, its `.backup`, the agent package and the benchmark state file).
 
 ## 6. Runner choice
 
@@ -119,5 +128,27 @@ Every wait also has its own cap (menu 300 s, load 900 s, CAS 180 s, save 600 s).
 - Local run when the game is free (track.ts status empty, kit A/B lane done), Steam, throwaway save, both arms. On a dev
   machine the harness's `Mods\Packages\ts3agent.package` must be moved out for the run (the runner refuses a second agent):
   `powershell -File tools\player\ts3-kit\tools\TS3Bench.ps1 -Save <throwaway> -AgentPackage build\ts3agent.package -LiveS 60 -BuyLoops 2`
-  then check: both notices seen in the screenshot/log, `bench-summary.txt` "original save untouched: yes", no `TS3Kit-Bench*`
-  folder left in Saves, no `TS3KitBench-ts3agent.package` left in Mods, Bin unchanged.
+  then check: both notices seen in the screenshot/log, the summary says "original save untouched: yes", no `TS3Kit-Bench*`
+  folder left in Saves, no `TS3KitBench-ts3agent.package` left in Mods, Bin unchanged except `adaptdiag-bench*`, `[Session]
+  Benchmark=0` afterwards, and **record whether Kaspersky reacts** (§8): its notification / quarantine list / the summary's
+  "AV log lines" count, and `OpenProcess ... failed: 5` or "no mailbox" in the log.
+
+## 8. Antivirus
+
+The runner does what game trainers do: `OpenProcess` with VM_READ / VM_WRITE / VM_OPERATION on TS3W.exe, a VirtualQueryEx
+scan and Read/WriteProcessMemory, from a PowerShell host that compiled C# with Add-Type. Behaviour blockers (Kaspersky on the
+dev PC; Defender ASR / AMSI on others) may flag or block this: quarantine of `TS3Bench.ps1` / the Add-Type assembly, a denied
+`OpenProcess` (error 5), or silently failed reads (mailbox never found).
+
+What the runner records: the installed AV products (`root/SecurityCenter2 AntiVirusProduct`), per arm every line of an event
+log named `*Kaspersky*` since the arm started whose text names TS3Bench / TS3W.exe / TS3.exe / powershell / pwsh (count + first
+line in the summary, full list in the report), and the OpenProcess / scan failures with an antivirus hint in the error.
+Not detected: blocks that leave no log line (the summary then shows a FAIL "no mailbox" with 0 AV lines).
+
+If an AV reacts, the proposed alternative (not built) keeps cross-process memory access out of the runner entirely:
+ts3native, already in the game process, opens a named pipe `\\.\pipe\ts3bench-<token>` only when `[Session] Benchmark=1`
+(current-user ACL, one client, `PIPE_REJECT_REMOTE_CLIENTS`) and relays each request into the agent mailbox in-process (it can
+find the buffer with the same magic scan from inside, or the agent can hand ts3native its address through a small icall);
+the runner talks to the pipe with `System.IO.Pipes`. Fallback without native changes: a request / reply file pair in
+`Game\Bin\adaptdiag-bench\` polled by ts3native (slower, ~100 ms per command). Either needs a ts3native build and a switch,
+default off.

@@ -1,7 +1,10 @@
 # TS3 test kit: benchmark mode (docs/315). Opt-in, unattended, repeatable scripted run on the tester's own PC for A/B
 # measurement. Windows PowerShell 5.1 or PowerShell 7, no node / python. One entry point: this script (Benchmark.cmd starts it).
 #   Benchmark.cmd                                        asks for the save, shows the plan, asks YES, runs
-#   TS3Bench.ps1 -Save <name> [-Game <dir>] [-User <dir>] [-ArmsFile <json>] [-Rounds 1] [-OutDir <dir>] [-Yes]
+#   TS3Bench.ps1 -Save <name> [-Game <dir>] [-User <dir>] [-ArmsFile <json>] [-Rounds 1] [-Yes]
+# Results (docs/317 §3): Game\Bin\adaptdiag-bench.txt (newest summary) + Game\Bin\adaptdiag-bench\bench-<stamp>-*.{txt,jsonl};
+# the kit's Make report step zips them. [Session] Benchmark/BenchmarkName/BenchmarkRun/Arm of ts3native.adaptdiag-state.ini
+# are set through the kit's own SetAdSession (TS3Kit.ps1, loaded by AST) around every arm and reset to 0 after.
 #   TS3Bench.ps1 -Save <name> -DryRun                    plan and checks only, nothing changed
 #   TS3Bench.ps1 -Cleanup [-User <dir>]                  removes a leftover save copy / agent package (uninstall hook)
 #   TS3Bench.ps1 -SelfCheck [-FakeTarget <exe>]          offline checks; with a fake game exe also the mailbox round trip
@@ -11,9 +14,9 @@
 # game window is never focused. Arms come from the kit A/B lane through -ArmsFile (see docs/315 "Hook points"); without it
 # two no-change arms A and B run (noise check: A must equal B).
 param(
-  [string]$Save = '', [string]$Game = '', [string]$User = '', [string]$OutDir = '', [string]$ArmsFile = '',
+  [string]$Save = '', [string]$Game = '', [string]$User = '', [string]$KitScript = '', [string]$ArmsFile = '',
   [string]$AgentPackage = '', [int]$Rounds = 1, [int]$LiveS = 180, [int]$BuyLoops = 5, [int]$MinFreeGB = 5, [long]$Seed = 1121,
-  [string]$ReportHook = '', [switch]$Yes, [switch]$DryRun, [switch]$Cleanup, [switch]$SelfCheck, [string]$FakeTarget = ''
+  [switch]$Yes, [switch]$DryRun, [switch]$Cleanup, [switch]$SelfCheck, [string]$FakeTarget = ''
 )
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -68,6 +71,33 @@ function Get-PhaseMax($phases, [string]$key, [string[]]$tags) { $m = 0; foreach 
 function Format-ArmLine($a) {
   $f = if ($a.fps.median -ne $null) { "fps median $($a.fps.median) min $($a.fps.min)" } else { 'fps n/a' }
   "$($a.label): $($a.status); $f; hitches >=250ms $($a.hitch250) >=1s $($a.hitch1000); longest pause $($a.longestMs) ms; script errors $($a.scriptErrors); noise $($a.noise)"
+}
+
+# ---------------------------------------------------------------- kit session state (docs/317 §1) and antivirus
+# The kit's SetAdSession (+ MergeToml, ParseToml, $Rx, $AdState) from TS3Kit.ps1, by AST, into a private module: one writer
+# for ts3native.adaptdiag-state.ini, and TS3Kit.ps1's menu never runs. $null when the kit predates the adaptive diag kit.
+function Import-KitSession([string]$kit) {
+  if (-not $kit -or -not (Test-Path -LiteralPath $kit)) { return $null }
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile($kit, [ref]$null, [ref]$null)
+  $fns = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and @('SetAdSession', 'MergeToml', 'ParseToml') -contains $n.Name }, $false))
+  if (-not @($fns | Where-Object { $_.Name -eq 'SetAdSession' }).Count) { return $null }
+  $vars = @($ast.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and @('$Rx', '$AdState') -contains $_.Left.Extent.Text })
+  $text = (@($vars) + @($fns) | ForEach-Object { $_.Extent.Text }) -join "`n"
+  return (New-Module -Name 'TS3BenchKitSession' -ScriptBlock ([scriptblock]::Create($text + "`nExport-ModuleMember -Function SetAdSession")) -AsCustomObject)
+}
+function Set-Session([string]$key, [string]$value) {   # one [Session] key; ascii only, length caps of docs/317 §1
+  if (-not $script:KitSession) { return }
+  $v = ($value -replace '[^\x20-\x7E]', '_'); $cap = @{ BenchmarkName = 40; BenchmarkRun = 40; Arm = 16 }[$key]; if ($cap -and $v.Length -gt $cap) { $v = $v.Substring(0, $cap) }
+  $script:KitSession.SetAdSession((Join-Path $Game 'Game\Bin'), $key, $v)
+}
+# Antivirus (docs/315 §8): the runner opens the game with VM_READ/VM_WRITE and calls Read/WriteProcessMemory, which behaviour
+# blockers (Kaspersky on the dev PC) may flag. Recorded per benchmark: products, OpenProcess / scan result, AV log lines.
+function Get-AvProducts { @(Try1 { Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName AntiVirusProduct -ErrorAction Stop | ForEach-Object { $_.displayName } } @()) }
+$AvRelevant = '(?i)(TS3Bench|TS3W\.exe|TS3\.exe|powershell|pwsh)'   # an AV log line about this run
+function Get-AvEvents([datetime]$since) {   # Kaspersky's own event log channel when it exists (no admin needed to read it on most installs)
+  $logs = @(Try1 { Get-WinEvent -ListLog '*Kaspersky*' -ErrorAction Stop | Where-Object { $_.RecordCount } } @())
+  $out = @(); foreach ($l in $logs) { $out += @(Try1 { Get-WinEvent -FilterHashtable @{ LogName = $l.LogName; StartTime = $since } -MaxEvents 200 -ErrorAction Stop | Where-Object { $_.Message -match $AvRelevant } | ForEach-Object { "$($_.TimeCreated.ToString('HH:mm:ss')) $($l.LogName) id $($_.Id): $(($_.Message -split "`n")[0])" } } @()) }
+  return ,$out
 }
 
 # ---------------------------------------------------------------- game side
@@ -141,7 +171,9 @@ function Run-Arm($arm, [int]$idx, [int]$total, [int]$minutesLeft) {
     # fresh copy per arm: every arm starts from the same bytes
     foreach ($d in @($script:CopyDir, "$($script:CopyDir).backup")) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force } }
     Copy-Item -LiteralPath $script:OrigDir -Destination $script:CopyDir -Recurse
-    $exe = Join-Path $Game "Game\Bin\$($script:ExeName)"
+    # docs/317 §1: label the session before the start, so ts3native runs every arm with identical diagnostics
+    Set-Session 'Benchmark' '1'; Set-Session 'BenchmarkName' 'ts3bench'; Set-Session 'BenchmarkRun' "$($script:Stamp)-$idx"; Set-Session 'Arm' $arm.name
+    $exe =Join-Path $Game "Game\Bin\$($script:ExeName)"
     $script:Proc = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -PassThru
     $script:State.pid = $script:Proc.Id; $script:State.pidStart = $script:Proc.StartTime.ToString('o'); Save-State
     Log "  started $($script:ExeName) pid $($script:Proc.Id)"
@@ -151,7 +183,8 @@ function Run-Arm($arm, [int]$idx, [int]$total, [int]$minutesLeft) {
     $script:CheckAt = [Environment]::TickCount; $script:Misses = 0; $script:Prog = @{ hb = -2; fr = -2; cpu = -1 }; $script:Fps = New-Object System.Collections.ArrayList
     # agent mailbox (scan every 5 s; the native mod-version warning is answered on the way)
     $script:Token = ''
-    [void](Wait-Until 'agent mailbox' 300 { $d = [Ts3Bench.Win]::AnswerModVersionDialog($script:Proc.Id); if ($d) { Log "  start-up warning: Continue ($d)" }; $script:Mb.Scan() } 5000)
+    try { [void](Wait-Until 'agent mailbox' 300 { $d = [Ts3Bench.Win]::AnswerModVersionDialog($script:Proc.Id); if ($d) { Log "  start-up warning: Continue ($d)" }; $script:Mb.Scan() } 5000) }
+    catch { throw "$_ (no mailbox: the agent package did not load, or an antivirus blocks reading game memory; see docs/315 §8)" }
     Log "  mailbox found ($($script:Mb.LastScanMs) ms scan)"
     $tok = New-Token
     $lk = Agent 'session_lock' @{ token = $tok } 60
@@ -220,6 +253,8 @@ function Run-Arm($arm, [int]$idx, [int]$total, [int]$minutesLeft) {
     if ($script:Mb) { $script:Mb.Dispose(); $script:Mb = $null }
     if ($script:Proc -and -not $script:Proc.HasExited) { Log "  stopping own game pid $($script:Proc.Id)"; Stop-Process -Id $script:Proc.Id -Force; $script:Proc.WaitForExit(60000) | Out-Null }
     if ($arm.restore) { Try1 { & $arm.restore -Arm $arm.name -Game $Game -User $User } }
+    Try1 { Set-Session 'Benchmark' '0'; Set-Session 'Arm' '' }
+    $res.av = [ordered]@{ events = (Get-AvEvents $started) }
   }
   $wall = ((Get-Date) - $w0).TotalSeconds
   if ($cpu0 -ne $null -and $wall -gt 0) { $res.otherCpuPct = [math]::Round(((OtherCpuSeconds -1) - $cpu0) * 100.0 / ($wall * [Environment]::ProcessorCount), 1); $res.noise = Get-NoiseGrade $res.otherCpuPct }
@@ -243,6 +278,7 @@ function Do-Cleanup([string]$user) {
     if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force; $done += $p }
   }
   if (Test-Path -LiteralPath $sf) { Remove-Item -LiteralPath $sf -Force }
+  if ($script:KitSession -and $Game -and (Test-Path -LiteralPath (Join-Path $Game 'Game\Bin\ts3native.adaptdiag-state.ini'))) { Try1 { Set-Session 'Benchmark' '0'; Set-Session 'Arm' '' } }   # a crashed run never labels later play
   return ,$done
 }
 
@@ -253,6 +289,8 @@ function Resolve-Paths {
     $steam = Join-Path ${env:ProgramFiles(x86)} 'Steam\steamapps\common\The Sims 3'   # stale registry: Steam default library
     if ((-not $script:Game -or -not (Test-Path -LiteralPath (Join-Path $script:Game 'Game\Bin'))) -and (Test-Path -LiteralPath (Join-Path $steam 'Game\Bin'))) { $script:Game = $steam }
   }
+  if (-not $script:KitScript) { $script:KitScript = Join-Path $here 'TS3Kit.ps1' }
+  $script:KitSession = Import-KitSession $script:KitScript
   if (-not $script:AgentPackage) { $script:AgentPackage = Join-Path (Split-Path -Parent $here) 'payload\bench\ts3agent.package' }
 }
 
@@ -287,15 +325,19 @@ function Invoke-Bench {
   if ($freeGB -lt $needGB) { $refuse += "free disk $freeGB GB < $needGB GB" }
   if ($running.Count) { $refuse += 'The Sims 3 is running; close it first' }
   if ($other.Count) { $refuse += "another ts3agent package is installed: $($other[0].FullName)" }
+  $probe = Join-Path $Game "Game\Bin\ts3bench-write-$PID.tmp"   # results go to Game\Bin (docs/317 §3)
+  if (-not (Try1 { [System.IO.File]::WriteAllText($probe, 'x'); Remove-Item -LiteralPath $probe -Force; $true } $false)) { $refuse += 'Game\Bin is not writable (run Benchmark.cmd as administrator)' }
   if ($refuse.Count) { throw "refused: $($refuse -join '; ')" }
   if ($DryRun) { Write-Host 'Dry run: nothing changed.'; return }
   if (-not $Yes) { if ((Read-Host "The game will start and run by itself for about $mins min. Don't touch the PC meanwhile. Type YES to start") -ne 'YES') { Write-Host 'Cancelled, nothing changed.'; return } }
 
   Load-Native
-  $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
-  if (-not $OutDir) { $script:OutDir = Join-Path (Split-Path -Parent $here) 'bench-results' }
-  $run = Join-Path $OutDir "bench-$stamp"; [void](New-Item -ItemType Directory -Force -Path $run)
-  $script:LogFile = Join-Path $run 'bench-log.txt'
+  $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss'); $script:Stamp = $stamp
+  $bin = Join-Path $Game 'Game\Bin'
+  $run = Join-Path $bin 'adaptdiag-bench'; [void](New-Item -ItemType Directory -Force -Path $run)   # docs/317 §3: zipped by Make report
+  $script:LogFile = Join-Path $run "bench-$stamp-log.txt"
+  $av0 = Get-AvProducts
+  Log "antivirus: $(if ($av0.Count) { $av0 -join ', ' } else { 'none reported' }); kit session state: $(if ($script:KitSession) { 'SetAdSession from TS3Kit.ps1' } else { 'not available (kit without adaptive diag)' })"
   $sd = Join-Path $User 'TS3Kit-Bench'; [void](New-Item -ItemType Directory -Force -Path $sd)
   $script:StateFile = Join-Path $sd 'bench-state.json'
   if (Test-Path -LiteralPath $StateFile) { Log "leftover from an earlier run removed: $((Do-Cleanup $User) -join ', ')"; [void](New-Item -ItemType Directory -Force -Path $sd) }
@@ -324,15 +366,18 @@ function Invoke-Bench {
   $safe = ($h0 -eq $h1) -and ($hb0 -eq $hb1)
   $report = [ordered]@{
     kind = 'ts3kit-benchmark'; version = 1; started = $State.started; save = $Save; saveMB = $saveMB; exe = $script:ExeName; seed = $Seed
-    order = $order; originalSaveUntouched = $safe; originalHash = $h0; runs = $results
+    order = $order; originalSaveUntouched = $safe; originalHash = $h0; antivirus = $av0; runs = $results
     perArm = @($arms | ForEach-Object { $n = $_.name; $rs = @($results | Where-Object { $_.arm -eq $n -and $_.status -eq 'ok' })
       [ordered]@{ arm = $n; runs = $rs.Count; fpsMedian = (Get-Median @($rs | Where-Object { $_.fps.median -ne $null } | ForEach-Object { [double]$_.fps.median })); hitch250 = (Get-Median @($rs | ForEach-Object { [double]$_.hitch250 })); hitch1000 = (Get-Median @($rs | ForEach-Object { [double]$_.hitch1000 })); longestMs = (Get-Median @($rs | ForEach-Object { [double]$_.longestMs })) } })
   }
-  $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $run 'bench-report.json') -Encoding UTF8
-  $sum = @("TS3 kit benchmark $stamp, save '$Save', order $($order -join ' ')", "original save untouched: $(if ($safe) { 'yes (hash match)' } else { 'NO: HASH CHANGED' })") + @($results | ForEach-Object { Format-ArmLine $_ })
-  $sum | Set-Content -LiteralPath (Join-Path $run 'bench-summary.txt') -Encoding UTF8
+  $report | ConvertTo-Json -Depth 8 -Compress | Set-Content -LiteralPath (Join-Path $run "bench-$stamp-report.jsonl") -Encoding ASCII
+  $avLines = @($results | ForEach-Object { $_.av.events } | Where-Object { $_ })
+  $sum = @("TS3 kit benchmark $stamp, save '$Save', order $($order -join ' ')", "original save untouched: $(if ($safe) { 'yes (hash match)' } else { 'NO: HASH CHANGED' })",
+    "antivirus: $(if ($av0.Count) { $av0 -join ', ' } else { 'none reported' }); AV log lines about this run: $($avLines.Count)") + @($avLines | ForEach-Object { "  av: $_" }) + @($results | ForEach-Object { Format-ArmLine $_ })
+  $sum | Set-Content -LiteralPath (Join-Path $run "bench-$stamp-summary.txt") -Encoding ASCII
+  $sum | Set-Content -LiteralPath (Join-Path $bin 'adaptdiag-bench.txt') -Encoding ASCII   # newest summary, docs/317 §3
   $sum | ForEach-Object { Write-Host $_ }
-  if ($ReportHook) { & $ReportHook -Report (Join-Path $run 'bench-report.json') }
+  Write-Host 'Make the report for us with TS3Kit.bat option 6 (Make report): it zips these results with the diag files.'
   if (-not $safe) { throw 'original save hash changed' }
 }
 
@@ -365,6 +410,22 @@ function Invoke-SelfCheck {
   Set-Content -LiteralPath "$u\Mods\Packages\$AgentDest" -Value 'p'; Set-Content -LiteralPath "$u\TS3Kit-Bench\bench-state.json" -Value '{}'
   $gone = Do-Cleanup $u
   Check ($gone.Count -eq 2 -and -not (Test-Path -LiteralPath "$u\Saves\$CopyName.sims3") -and (Test-Path -LiteralPath "$u\Saves\Keep.sims3") -and -not (Test-Path -LiteralPath "$u\TS3Kit-Bench\bench-state.json")) 'cleanup removes only the copy, the agent package and the state file'
+  Check (('12:01:02 Kaspersky Event Log id 302: Detected: PDM:Trojan.Win32.Generic C:\kit\tools\TS3Bench.ps1' -match $AvRelevant) -and ('process TS3W.exe blocked' -match $AvRelevant) -and -not ('Database update completed' -match $AvRelevant)) 'AV log line regex: about this run / not'
+  $noKit = "$tmp\old-kit.ps1"; Set-Content -LiteralPath $noKit -Value "function Say { 'x' }`n`$Rx = @{ Eol = '\r?\n' }"
+  Check ($null -eq (Import-KitSession $noKit) -and $null -eq (Import-KitSession "$tmp\missing.ps1")) 'kit without SetAdSession: no session state, no error'
+  $kitPs1 = if ($KitScript) { $KitScript } else { Join-Path $here 'TS3Kit.ps1' }
+  $script:KitSession = Import-KitSession $kitPs1
+  if ($script:KitSession) {
+    $gm = "$tmp\game"; [void](New-Item -ItemType Directory -Force -Path "$gm\Game\Bin"); $script:Game = $gm
+    Set-Content -LiteralPath "$gm\Game\Bin\ts3native.adaptdiag-state.ini" -Value "[Live]`r`nClean=1`r`n" -Encoding ASCII
+    Set-Session 'Benchmark' '1'; Set-Session 'Arm' 'k4-on-but-too-long-name'; Set-Session 'BenchmarkName' "ts3b$([char]0xE9)nch"
+    $ini = [System.IO.File]::ReadAllText("$gm\Game\Bin\ts3native.adaptdiag-state.ini")
+    Check ($ini -match '(?m)^\s*Benchmark\s*=\s*1' -and $ini -match '(?m)^\s*Arm\s*=\s*k4-on-but-too-lo\s*$' -and $ini -match '(?m)^\s*BenchmarkName\s*=\s*ts3b_nch' -and $ini -match '(?m)^\s*Clean\s*=\s*1') "kit SetAdSession: keys set, ascii, capped, [Live] kept"
+    [void](Do-Cleanup "$tmp\user")
+    $ini = [System.IO.File]::ReadAllText("$gm\Game\Bin\ts3native.adaptdiag-state.ini")
+    Check ($ini -match '(?m)^\s*Benchmark\s*=\s*0') 'cleanup resets [Session] Benchmark to 0'
+    $script:KitSession = $null; $script:Game = ''
+  } else { Write-Host "  skip kit session state: $kitPs1 has no SetAdSession (pass -KitScript <adaptive diag kit TS3Kit.ps1>)" }
   Remove-Item -LiteralPath $tmp -Recurse -Force
   Load-Native
   Check ([Ts3Bench.Win]::IsModVersionDialog('#32770', $true, $true, $true) -and -not [Ts3Bench.Win]::IsModVersionDialog('#32770', $true, $false, $true) -and -not [Ts3Bench.Win]::IsModVersionDialog('Button', $true, $true, $true)) 'mod-version dialog match'

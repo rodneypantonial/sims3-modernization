@@ -34,7 +34,11 @@ namespace Ts3Bench
         {
             // VM_READ | VM_WRITE | VM_OPERATION | QUERY_INFORMATION
             mH = OpenProcess(0x0010 | 0x0020 | 0x0008 | 0x0400, false, pid);
-            if (mH == IntPtr.Zero) throw new InvalidOperationException("OpenProcess " + pid + " failed: " + Marshal.GetLastWin32Error());
+            if (mH == IntPtr.Zero)
+            {
+                int err = Marshal.GetLastWin32Error();
+                throw new InvalidOperationException("OpenProcess " + pid + " failed: " + err + (err == 5 ? " (access denied: an antivirus or the game running as administrator; see docs/315 section 8)" : ""));
+            }
         }
 
         public void Dispose() { if (mH != IntPtr.Zero) { CloseHandle(mH); mH = IntPtr.Zero; } }
