@@ -34,6 +34,26 @@ Measured with the harness (`tools/harness/profile-world.ts`), 10 minutes of play
 
 Same machine and saves, runs alternated (off, on, on, off per town), other programs used 4-6% of the CPU on average and 0.2-0.7% of the game's cores in each run's noise check. Build: the v0.3.1 ts3native.asi and ts3native.ini with the v0.3.0 ts3fixes.package (v0.3.1 only adds the Buy/Build mode fix there). Our mods cost about 115-220 MB of address space (Isla Paradiso varied: 1359 and 1704 MB in its two runs). Older numbers (v0.2.7 on the earlier DXVK setup) are in this README's git history.
 
+**The same runs as charts** (drawn from the run data by `node tools/harness/proof-chart.ts`, no new game run).
+
+![Steps of 300 ms or longer and sim steps per second, Baseline vs v0.3.1](docs/img/proof-summary.svg)
+
+The table's two rows, mean of the two runs per side: steps of 300 ms or longer per run 5.5 -> 0.5 (Bridgeport), 151 -> 18 (Isla Paradiso), 10 -> 0.5 (Sunset Valley); sim steps per second 42.6 -> 54.5, 41.9 -> 48.0, 59.4 -> 67.0.
+
+Below, one Baseline run and one v0.3.1 run per town, plotted over the run. Each town shows its run 2 pair: the pair whose change is closest to the table's average change, not the pair with the biggest gain. Each mark is the slowest sim step in a 0.7 s slice; the dashed line is 300 ms.
+
+![Bridgeport: sim step time over the run, Baseline vs v0.3.1](docs/img/proof-bp.svg)
+
+Bridgeport, run 2 per side: 5 -> 1 steps of 300 ms or longer, worst step 583 -> 314 ms, 44.7 -> 50.7 sim steps per second.
+
+![Isla Paradiso: sim step time over the run, Baseline vs v0.3.1](docs/img/proof-ip.svg)
+
+Isla Paradiso, run 2 per side: 188 -> 15 steps of 300 ms or longer, worst step 795 -> 528 ms, 39.0 -> 45.9 sim steps per second.
+
+![Sunset Valley: sim step time over the run, Baseline vs v0.3.1](docs/img/proof-sv.svg)
+
+Sunset Valley, run 2 per side: 11 -> 0 steps of 300 ms or longer, worst step 1443 -> 298 ms (this Baseline run had both of the town's 1 s steps), 60.8 -> 64.6 sim steps per second.
+
 **Other results:**
 
 - **Address space (Error 12):** DXVK alone frees about 1.75 GB on a fresh save (vanilla: 176 MB largest free block after load and an out-of-memory crash; DXVK: 1,853 MB) [measured, docs/05]. The Sims 3 Performance Patch (S3PP 2.1) frees another ~70 MB with heavy store content (committed -71 MB, largest free block +64 MB); its string cache broke no labels in our check [measured, docs/17 §8-9; label check result in `PLAN.md`].
