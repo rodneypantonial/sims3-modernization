@@ -379,7 +379,8 @@ namespace Ts3Agent
             Button btn = f != null ? f.GetValue(cc) as Button : null;
             if (btn == null) throw new McpException("no button '" + b + "' on the clothing panel");
             bool right = a.Str("key", "left").Trim().ToLowerInvariant() == "right";
-            MethodInfo pe = typeof(UIManager).GetMethod("ProcessEvent", kPriv | BindingFlags.Public);
+            MethodInfo pe = null;   // ProcessEvent has overloads (AmbiguousMatchException 2026-11-21): take the 13-argument one CasSend passes
+            foreach (MethodInfo m in typeof(UIManager).GetMethods(kPriv | BindingFlags.Public | BindingFlags.Static)) if (m.Name == "ProcessEvent" && m.GetParameters().Length == 13) { pe = m; break; }
             if (pe == null) throw new McpException("UIManager.ProcessEvent not found");
             Dictionary<string, object> r = Util.Obj();
             r["button"] = b;
