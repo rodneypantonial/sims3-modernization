@@ -17,18 +17,22 @@
 #   -NoSystem      look only at -GameDir / -UserDir (no registry, no system, no event log); used by the tests
 #   -DocsDir <dir> tests only: a fake Documents folder whose Electronic Arts\* folders are searched like the real one
 #   -Mode SelfTest checks of the merge / mask / exe-header code on temp data, then exit
+#   TS3Kit.bat -Mode Play -GameDir "..."        A/B mode (payload\ab\arms.json, docs/314): set the next arm's files (A, B, A, ...;
+#                                                -Arm A|B picks it), start and capture one session as -Mode Capture, write the
+#                                                arm's summary to ab\results and into the zip
 # The diagnostic never writes outside its zip (and a temp staging folder it removes). The installer writes only
 # Game\Bin\ts3native.asi, Game\Bin\ts3native.ini, Mods\Packages\ts3fixes.package (and Mods\Resource.cfg when there is
 # none) and (if asked) S3SS\S3SS.toml, after a backup; it moves stray ts3native asis / ts3fixes packages and TS3 Turbo
 # Engine (Turbo.asi + its config) into the backup, never deletes them. TS3W.exe and Options.ini are never changed.
 param(
-  [ValidateSet('Menu', 'Diag', 'Capture', 'Install', 'Uninstall', 'SelfTest')][string]$Mode = 'Menu',
+  [ValidateSet('Menu', 'Diag', 'Capture', 'Install', 'Uninstall', 'Play', 'SelfTest')][string]$Mode = 'Menu',
   [ValidateSet('', 'Direct', 'Steam', 'Launcher', 'Self')][string]$Launch = '', [int]$CaptureMaxSec = 0, [int]$InfoAfterSec = 20,
   [string[]]$ProcNames = @('TS3W', 'TS3'), [string]$DirectExe = '',   # tests only: a stub under another name, so no fake TS3W process shows up
   [string]$LinkDir = '', [string]$Answers = '',   # tests only: a folder of .lnk files instead of Desktop / Start Menu; comma-separated answers to the questions
   [ValidateSet('', 'Normal', 'Diag')][string]$Build = '',
   [string]$GameDir = '', [string]$UserDir = '', [string]$OutDir = '', [switch]$Yes, [switch]$S3SS, [switch]$NoSystem,
-  [string]$DocsDir = ''   # tests only: stands in for the Documents known folder (with -NoSystem)
+  [string]$DocsDir = '',   # tests only: stands in for the Documents known folder (with -NoSystem)
+  [ValidateSet('', 'A', 'B')][string]$Arm = ''   # -Mode Play: this arm instead of the next one
 )
 $ErrorActionPreference = 'Stop'
 $KitVersion = '1121.e7'  # e7: ts3fixes with swapinvokediag (diag package on, docs/312) + PR #616, the install moves TS3 Turbo Engine (Turbo.asi + its config) into the backup; e6: exe section table, ts3native.launcher.log SKIP line when there is no ts3native.log; e5: EA 1.69 matched on the link timestamp (other image sizes), unknown builds install with a note; e4: payload\diag asi 0.36.247-elidiag4 (ModTime checked name reads, relaxed frame walk, docs/300 §8; e3 §7, e2 §6)
@@ -123,6 +127,12 @@ $Rx = [ordered]@{
   SnapBinFile = '\.(ini|toml|conf|cfg|log|jsonl|txt|xml|dmp)$'
   SnapRemixFile = '\.(log|conf|txt)$'
   Any = '.'
+  ArmLetter = '^[AB]$'
+  KitArmLine = '^ts3fixes: kit: arm ([AB]): (.*) \| read-back (.*)$'
+  KitStatsLine = '^ts3fixes: kit: stats arm ([AB]) \(([^)]*)\): (.*)$'
+  KitStatsNums = '^in world ([\d.]+) min, worlds (\d+), sim updates/s median (-?\d+) min (-?\d+) \((\d+) s\), hitches >= 250 ms (\d+), >= 1 s (\d+), longest (\d+) ms, save pauses (\d+) \(longest (\d+) ms\), read-back (.*)$'
+  ApexFps = '\[Screen\].*?\b(\d+(?:\.\d+)?) ?fps\b'
+  ScriptErrorFile = '^ScriptError.*\.xml$'
 }
 
 # ---------- masking ----------
@@ -679,6 +689,7 @@ function RunDiag([string[]]$extraGames, [scriptblock]$session = $null) {
   if (-not $NoSystem) { DiagSystem }
   $games = @(FindGames); foreach ($x in $extraGames) { if ($x -and -not ($games | Where-Object { $_.path -eq $x.Trim('"').TrimEnd('\') })) { $games += [ordered]@{ path = $x.Trim('"').TrimEnd('\'); sources = @('typed in'); exists = (HasExe $x.Trim('"')) } } }
   $users = @(FindUserDirs)
+  AbDiagFiles
   $go = @(); $i = 0; foreach ($g in $games) { $i++; $go += (DiagGame $g $i) }
   if ($games.Count -eq 0) { Line ''; Line 'No game install found.'; Finding 9 'no-game' 'No Sims 3 install was found through the registry, Steam or the usual folders. If you test on a copied game folder, start the kit again and type that folder in.' }
   $uo = @(); $i = 0; foreach ($u in $users) { $i++; $uo += (DiagUser $u $i $go) }
@@ -885,6 +896,7 @@ function RunCapture([string]$game, [string]$how) {
       if ("$key" -match $Rx.CollectKey) { $collectNow = $true; break }
     }
     $ses['ended'] = (Stamp (Get-Date)); $ses['collectedWhileRunning'] = $collectNow
+    if ($script:AbRun) { $now = Get-Date; $script:AbRun.seen = [bool]$proc; $script:AbRun.started = (Stamp $start); $script:AbRun.minutes = [math]::Round(($now - $start).TotalMinutes, 1); AbSessionEnd $start $now }
     if ($collectNow -and $proc -and -not $proc.HasExited) {
       $info = Try1 { ProcInfo $proc.Id $cwd } $info
       $a = 'N'; if (-not $Yes -and $CaptureMaxSec -eq 0) { $a = Read-Host 'Write a memory dump of the game for us? It can be up to 4 GB and holds whatever the game had in memory. (Y/N)' }
@@ -1143,7 +1155,8 @@ function RestoreBackup([string]$bdir) {
       }
       elseif (Test-Path -LiteralPath $e.target) {
         # only remove a file this kit put there and nobody changed since
-        if ((Sha $e.target) -eq $e.installedSha) { Remove-Item -LiteralPath $e.target -Force; Say "  removed: $($e.target)" } else { Say "  kept (changed since the install): $($e.target)" 'Yellow' }
+        # (an A/B arm's own ts3fixes.package counts as the install's: docs/314)
+        if ((Sha $e.target) -eq $e.installedSha -or (AbKnownShas) -contains (Sha $e.target)) { Remove-Item -LiteralPath $e.target -Force; Say "  removed: $($e.target)" } else { Say "  kept (changed since the install): $($e.target)" 'Yellow' }
       }
     } catch { $ok = $false; Say "  could not restore $($e.target): $($_.Exception.Message)" 'Red' }
   }
@@ -1158,6 +1171,7 @@ function DoUninstall([string]$game, [string]$user) {
   $b = ($cands | Sort-Object Name -Descending)[0]
   Say "This puts back the files saved in $($b.FullName) (the newest install of $($cands.Count) not yet undone)."
   if (-not $Yes) { $a = Ask 'Go ahead? (Y/N)'; if ($a -notmatch $Rx.Yes) { Say 'Cancelled. Nothing was changed.'; return $false } }
+  AbUnwind (Join-Path $game 'Game\Bin')
   $ok = RestoreBackup $b.FullName
   if ($ok) { Say 'Restored. The backup folder is kept.' 'Green' } else { Say 'Some files could not be restored (see above). Run TS3Kit.bat as administrator if the game is under Program Files.' 'Yellow' }
   return $ok
@@ -1173,6 +1187,148 @@ function AskGame {
   return $p
 }
 
+# ---------- A/B mode (kits 1121.k4 / 1121.e7b, docs/314) ----------
+# payload\ab\arms.json names two arms. One session = one game start through menu option 6 (-Mode Play): the kit sets the
+# arm's files BEFORE the game starts (never while it runs), starts the game the player's way (as option 2), waits until
+# it closes, writes the arm's summary (kit folder ab\results\<time>-arm<X>.txt, also in the session's zip) and flips the
+# next arm. The first session is A; -Arm A|B (menu option 7) picks the next one. An arm is either a ts3fixes.package
+# (the two differ only in the arm's switches and the kit notice tunings) or "off": ts3native.asi and ts3fixes.package
+# moved into ab\off (sha256 checked) so the game loads neither; the next "on" arm puts the asi back byte for byte.
+# Uninstall first puts a moved asi back, then restores the install backup as before (Turbo.asi included).
+$AbDir = Join-Path (Split-Path -Parent $here) 'ab'
+function AbConfig { $f = Join-Path $payload 'ab\arms.json'; if (-not (Test-Path -LiteralPath $f)) { return $null }; return (Get-Content -LiteralPath $f -Raw | ConvertFrom-Json) }
+function AbState {
+  $f = Join-Path $AbDir 'state.json'
+  $s = $null; if (Test-Path -LiteralPath $f) { $s = Try1 { Get-Content -LiteralPath $f -Raw | ConvertFrom-Json } $null }
+  if (-not $s -or "$($s.next)" -notmatch $Rx.ArmLetter) { $s = [pscustomobject]@{ next = 'A'; route = ''; sessions = @() } }
+  return $s
+}
+function AbSaveState($s) { [void](New-Item -ItemType Directory -Force -Path $AbDir); [System.IO.File]::WriteAllText((Join-Path $AbDir 'state.json'), ($s | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false))) }
+function AbLog([string]$s) { [void](New-Item -ItemType Directory -Force -Path $AbDir); [System.IO.File]::AppendAllText((Join-Path $AbDir 'kit.log'), "$(Get-Date -Format 's') $(Mask $s)`r`n", (New-Object System.Text.UTF8Encoding($false))) }
+function AbNotice($cfg, [string]$arm) { return "TS3 test kit: arm $arm - $($cfg.arms.$arm.label)" }
+function AbOther([string]$arm) { if ($arm -eq 'A') { 'B' } else { 'A' } }
+# sha256 of every ts3fixes.package an arm installs: uninstall removes those like the install's own
+function AbKnownShas { $c = AbConfig; if (-not $c) { return @() }; return @(foreach ($n in 'A', 'B') { if ($c.arms.$n.package) { Sha (Join-Path $payload $c.arms.$n.package) } }) }
+function AbApply($cfg, [string]$arm, [string]$bin, [string]$user) {
+  $a = $cfg.arms.$arm; if (-not $a) { throw "No arm $arm in payload\ab\arms.json. Nothing was changed." }
+  $asi = Join-Path $bin 'ts3native.asi'; $pkg = Join-Path $user 'Mods\Packages\ts3fixes.package'
+  $off = Join-Path $AbDir 'off'; $offAsi = Join-Path $off 'ts3native.asi'; $offPkg = Join-Path $off 'ts3fixes.package'
+  if ($a.off) {
+    [void](New-Item -ItemType Directory -Force -Path $off)
+    foreach ($p in @(@($asi, $offAsi), @($pkg, $offPkg))) {
+      if (-not (Test-Path -LiteralPath $p[0])) { continue }
+      $h = Sha $p[0]; Copy-Item -LiteralPath $p[0] -Destination $p[1] -Force
+      if ((Sha $p[1]) -ne $h) { throw "Could not copy $($p[0]) into $off (sha differs). Nothing was moved." }
+      Remove-Item -LiteralPath $p[0] -Force
+    }
+  } else {
+    if (-not (Test-Path -LiteralPath $asi) -and (Test-Path -LiteralPath $offAsi)) {
+      $h = Sha $offAsi; Copy-Item -LiteralPath $offAsi -Destination $asi
+      if ((Sha $asi) -ne $h) { throw "Could not put ts3native.asi back from $off (sha differs)." }
+      Remove-Item -LiteralPath $offAsi -Force
+    }
+    if (Test-Path -LiteralPath $offPkg) { Remove-Item -LiteralPath $offPkg -Force }   # the arm's own package replaces it
+    $src = Join-Path $payload $a.package
+    if (-not (Test-Path -LiteralPath $src)) { throw "Kit file missing: $src. Extract the whole zip first." }
+    if ((Sha $src) -ne "$($a.packageSha)") { throw "The kit's arm $arm package does not match its expected sha256 (damaged download?). Nothing was changed." }
+    if ((Sha $pkg) -ne $a.packageSha) { [void](New-Item -ItemType Directory -Force -Path (Split-Path -Parent $pkg)); Copy-Item -LiteralPath $src -Destination $pkg -Force }
+  }
+  # read back what the game will load
+  $hasAsi = Test-Path -LiteralPath $asi; $hasPkg = Test-Path -LiteralPath $pkg
+  if ($a.off) { $ok = -not $hasAsi -and -not $hasPkg } else { $ok = $hasAsi -and (Sha $pkg) -eq $a.packageSha }
+  $text = "ts3native.asi $(if ($hasAsi) { "present (sha $(Sha12 $asi))" } else { 'not loaded (moved to the kit''s ab\off folder)' }), ts3fixes.package $(if ($hasPkg) { "sha $(Sha12 $pkg)" } else { 'not loaded' })"
+  return [ordered]@{ ok = $ok; text = $text }
+}
+# Uninstall: a moved asi goes back first so the install backup restores the usual way; the moved copies are dropped
+function AbUnwind([string]$bin) {
+  $off = Join-Path $AbDir 'off'; if (-not (Test-Path -LiteralPath $off)) { return }
+  $offAsi = Join-Path $off 'ts3native.asi'; $asi = Join-Path $bin 'ts3native.asi'
+  if ((Test-Path -LiteralPath $offAsi) -and -not (Test-Path -LiteralPath $asi)) { Copy-Item -LiteralPath $offAsi -Destination $asi; Say "  A/B: put ts3native.asi back from $off" }
+  Remove-Item -LiteralPath $off -Recurse -Force
+  $s = AbState; $s.next = 'A'; AbSaveState $s
+}
+# The arm's summary after the game closed: lines for the report and ab\results\<time>-arm<X>.txt
+function AbSessionEnd([datetime]$start, [datetime]$end) {
+  $run = $script:AbRun; $cfg = $run.cfg; $arm = $run.arm; $bin = $run.bin; $user = $run.user
+  $L = @("TS3 test kit $KitVersion A/B session summary", (AbNotice $cfg $arm), "files before the start: $($run.rb.text)")
+  $L += "session: $(Stamp $start) to $(Stamp $end), $([math]::Round(($end - $start).TotalMinutes, 1)) min from the kit's start to the game's close$(if (-not $run.seen) { ' (NO game process seen: this session does not count)' })"
+  $log = Join-Path $bin 'ts3native.log'
+  $fresh = (Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).LastWriteTime -ge $start
+  if ($cfg.arms.$arm.off) {
+    $L += 'ts3native and ts3fixes: not loaded in this arm (by design), so the hitch counts and sim updates/s are not measured in this arm.'
+    $L += $(if ($fresh) { 'WARNING: Game\Bin\ts3native.log was written during this session: our mod was loaded after all.' } else { 'check: Game\Bin\ts3native.log not written during this session (our mod was not loaded): OK' })
+  } elseif (-not $fresh) {
+    $L += 'WARNING: Game\Bin\ts3native.log was not written during this session (the game did not load our mod?).'
+  } else {
+    $lines = @(Try1 { [System.IO.File]::ReadAllLines($log) } @())
+    $al = @($lines | Where-Object { $_ -match $Rx.KitArmLine }) | Select-Object -Last 1
+    $sl = @($lines | Where-Object { $_ -match $Rx.KitStatsLine }) | Select-Object -Last 1
+    if ($al -and $al -match $Rx.KitArmLine) {
+      $L += "in-game notice (ts3native.log): $($Matches[2])"
+      $L += "switch read-back at world load: $($Matches[3])$(if ($Matches[1] -ne $arm) { "   WARNING: the game ran arm $($Matches[1]), not $arm" })"
+    } else { $L += 'WARNING: no "kit: arm" line in ts3native.log (no world was loaded, or the kit tunings are missing).' }
+    if ($sl -and $sl -match $Rx.KitStatsLine -and $Matches[3] -match $Rx.KitStatsNums) {
+      $L += "in world $($Matches[1]) min (worlds loaded: $($Matches[2])); sim updates per second: median $($Matches[3]), lowest $($Matches[4]) (over $($Matches[5]) s)"
+      $L += "hitches (one sim update took): >= 250 ms $($Matches[6]), >= 1 s $($Matches[7]); longest pause $($Matches[8]) ms; save pauses (counted apart) $($Matches[9]), longest $($Matches[10]) ms"
+      $L += "switch read-back at the last stats line: $($Matches[11])"
+    } else { $L += 'no "kit: stats" line in ts3native.log (the game closed within a minute of the world load, or before one loaded).' }
+  }
+  $apex = Join-Path $user 'Apex Radiance\ApexRadiance_LOG.txt'
+  if (Test-Path -LiteralPath $apex) {
+    $fps = @(Try1 { [System.IO.File]::ReadAllLines($apex) } @() | Where-Object { $_ -match $Rx.ApexFps } | ForEach-Object { if ($_ -match $Rx.ApexFps) { [double]$Matches[1] } } | Sort-Object)
+    if ($fps.Count) { $L += "Apex fps ([Screen] lines): median $($fps[[int][math]::Floor(($fps.Count - 1) / 2)]), lowest $($fps[0]) ($($fps.Count) lines)" }
+    else { $L += 'Apex fps: the Apex log has no [Screen] fps lines (this Apex logs none); the sim updates per second above are our own timer.' }
+  }
+  $se = @(Try1 { Get-ChildItem -LiteralPath $user -File -ErrorAction Stop | Where-Object { $_.Name -match $Rx.ScriptErrorFile -and $_.LastWriteTime -ge $start } } @())
+  $L += "script error files written during this session: $($se.Count)$(if ($se.Count) { " ($((@($se | Select-Object -First 5 | ForEach-Object { $_.Name })) -join ', '))" })"
+  $res = Join-Path $AbDir 'results'; [void](New-Item -ItemType Directory -Force -Path $res)
+  $f = Join-Path $res "$($start.ToString('yyyyMMdd-HHmmss'))-arm$arm.txt"
+  [System.IO.File]::WriteAllText($f, ((@($L | ForEach-Object { Mask $_ }) -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
+  Line ''; Line '== A/B session'; foreach ($l in $L) { Line "  $l" }
+  AbLog "session end: arm $arm, summary $(Split-Path -Leaf $f)"
+}
+# every zip carries the kit's A/B results, state and log
+function AbDiagFiles {
+  if (-not (Test-Path -LiteralPath $AbDir)) { return }
+  $res = Join-Path $AbDir 'results'
+  $n = 0; if (Test-Path -LiteralPath $res) { foreach ($f in @(Get-ChildItem -LiteralPath $res -File -Filter '*.txt' | Sort-Object Name)) { CopyText $f.FullName "ab\results\$($f.Name)"; $n++ } }
+  foreach ($x in 'state.json', 'kit.log') { $p = Join-Path $AbDir $x; if (Test-Path -LiteralPath $p) { CopyText $p "ab\$x" } }
+  $s = AbState; $by = @($s.sessions | Group-Object arm | ForEach-Object { "arm $($_.Name): $($_.Count)" })
+  Line ''; Line "== A/B mode: $n session summaries in ab\results; sessions $(if ($by.Count) { $by -join ', ' } else { 'none yet' }); next arm $($s.next)"
+}
+function DoPlay([string]$game, [string]$user, [string]$how) {
+  $cfg = AbConfig; if (-not $cfg) { throw 'This kit has no A/B mode (no payload\ab\arms.json).' }
+  if (@(Get-Process -Name $RunNames -ErrorAction SilentlyContinue).Count) { throw 'The game or its launcher is running. Close it first, then start the A/B session.' }
+  if (-not $user) { throw 'No Sims 3 user folder (Documents\Electronic Arts\The Sims 3) found. Pass -UserDir.' }
+  CheckGameForInstall $game
+  $bin = Join-Path $game 'Game\Bin'
+  if (-not (Test-Path -LiteralPath (Join-Path $bin 'ts3native.asi')) -and -not (Test-Path -LiteralPath (Join-Path $AbDir 'off\ts3native.asi'))) { throw 'The kit is not installed in this game folder: run option 3 (Install) first.' }
+  $st = AbState
+  $arm = $(if ($Arm) { $Arm.ToUpper() } else { "$($st.next)" })
+  $rb = AbApply $cfg $arm $bin $user
+  $n = AbNotice $cfg $arm
+  Say ''; Say "  $n" 'Cyan'; Say "  $($rb.text)"
+  if (-not $rb.ok) { AbLog "session refused: $n; files: $($rb.text)"; throw "Arm $arm files did not read back as expected (see the line above). Nothing was started." }
+  if ($cfg.arms.$arm.off) { Say '  Our mod is off in this arm, so no kit message shows in the game: this window is the arm notice.' 'Cyan' } else { Say '  At world load a game notification repeats this line.' 'Cyan' }
+  AbLog "session start: $n; files: $($rb.text)"
+  if (-not $how -and $st.route) { $how = "$($st.route)" }
+  $script:AbRun = @{ cfg = $cfg; arm = $arm; bin = $bin; user = $user; rb = $rb; seen = $false }
+  try { $zip = RunCapture $game $how } finally { $run = $script:AbRun; $script:AbRun = $null }
+  $st = AbState
+  if ($run.seen) {
+    $st.sessions = @(@($st.sessions) + @([ordered]@{ arm = $arm; started = $run.started; minutes = $run.minutes }))
+    $st.next = AbOther $arm
+    if ($R['session'] -and $R['session'].launch -and $R['session'].launch -ne 'Self') { $st.route = "$($R['session'].launch)" }
+    AbSaveState $st
+    Say "Next session: arm $($st.next). Send the zip after at least one session of each arm." 'Green'
+  } else { Say "No game process was seen: arm $arm stays the next one." 'Yellow' }
+  return $zip
+}
+function AbSetNext([string]$arm) {
+  if ($arm -notmatch $Rx.ArmLetter) { throw 'The arm is A or B.' }
+  $s = AbState; $s.next = $arm.ToUpper(); AbSaveState $s; AbLog "next arm set to $($s.next) by hand"; Say "Next session: arm $($s.next)." 'Green'
+}
+
 function SelfTest {
   $fail = 0
   function Check([bool]$c, [string]$what) { if ($c) { Write-Host "  ok   $what" } else { Write-Host "  FAIL $what" -ForegroundColor Red; $script:stFail++ } }
@@ -1184,6 +1340,12 @@ function SelfTest {
     @('SnapBinFile', 'ts3native.log', 'TS3W.exe'),
     @('SnapRemixFile', 'remix-dxvk.log', 'd3d9.dll'),
     @('Any', 'S3SS.toml', ''),
+    @('ArmLetter', 'B', 'C'),
+    @('KitArmLine', 'ts3fixes: kit: arm B: TS3 test kit: arm B - commodmapfast OFF (game''s own code) | read-back commodmapfast=off commodmapshadow=off', 'ts3fixes: kit: stats arm B (minute): in world 1.0 min'),
+    @('KitStatsLine', 'ts3fixes: kit: stats arm A (world quit): in world 12.3 min, worlds 1', 'ts3fixes: kit: arm A: TS3 test kit: arm A | read-back -'),
+    @('KitStatsNums', 'in world 12.3 min, worlds 1, sim updates/s median 30 min 0 (712 s), hitches >= 250 ms 5, >= 1 s 1, longest 1830 ms, save pauses 2 (longest 9100 ms), read-back commodmapfast=on commodmapshadow=off', 'in world 12.3 min, worlds 1'),
+    @('ApexFps', '10:34:08.847 [INFO] [Screen] frame rate 58.5 fps', '10:34:08.847 [INFO] [Screen] At start: window game, resolution game, limit 60, background on, FPS counter on'),
+    @('ScriptErrorFile', 'ScriptError_6a1b2c3d_4e5f.xml', 'ScriptError_6a1b.txt'),
     @('MaskOtherUser', 'D:\Users\Bob\Documents\Electronic Arts', 'C:\Users\Public\Documents'),
     @('AnswerSep', '1,y', '1'),
     @('FileNameBad', '%USERPROFILE%\x.ini', 'Options.ini'),
@@ -1328,6 +1490,7 @@ try {
     'Diag' { [void](RunDiag @()) }
     'Capture' { if (-not $GameDir) { throw 'Capture needs -GameDir "<game folder>"' }; [void](RunCapture $GameDir.TrimEnd('\') $Launch) }
     'Install' { if (-not $GameDir) { throw 'Install needs -GameDir "<game folder>"' }; $u = $UserDir; if (-not $u -and (-not $NoSystem -or $DocsDir)) { $u = PickUser }; if (-not (DoInstall $GameDir.TrimEnd('\') $u ([bool]$S3SS))) { exit 2 } }
+    'Play' { if (-not $GameDir) { throw 'Play needs -GameDir "<game folder>"' }; $u = $UserDir; if (-not $u -and (-not $NoSystem -or $DocsDir)) { $u = PickUser }; [void](DoPlay $GameDir.TrimEnd('\') $u $Launch) }
     'Uninstall' { if (-not $GameDir) { throw 'Uninstall needs -GameDir "<game folder>"' }; $u = $UserDir; if (-not $u -and (-not $NoSystem -or $DocsDir)) { $u = PickUser }; if (-not (DoUninstall $GameDir.TrimEnd('\') $u)) { exit 2 } }
     'Menu' {
       while ($true) {
@@ -1338,7 +1501,9 @@ try {
         Write-Host '  3. Install the test build (D = diagnostic) and ts3fixes.package (asks before it writes, keeps a backup)'
         Write-Host '  4. Uninstall: put the earlier files back'
         Write-Host '  5. Quit'
-        $c = Read-Host 'Choose 1-5'
+        $abc = AbConfig
+        if ($abc) { $abs = AbState; Write-Host "  6. Play one A/B test session (next: arm $($abs.next) - $($abc.arms.$($abs.next).label)); start the game here every time"; Write-Host '  7. Choose the arm of the next session (A or B)' }
+        $c = Read-Host $(if ($abc) { 'Choose 1-7' } else { 'Choose 1-5' })
         try {
           if ($c -eq '1') { $x = Read-Host 'If you test on a copied game folder, paste its path here (or just press Enter)'; [void](RunDiag @($x)) }
           elseif ($c -eq '2') {
@@ -1353,6 +1518,8 @@ try {
           }
           elseif ($c -eq '4') { $g = AskGame; if (-not $g) { continue }; $u = $UserDir; if (-not $u) { $u = PickUser }; [void](DoUninstall $g $u) }
           elseif ($c -eq '5' -or $c -eq '') { break }
+          elseif ($c -eq '6' -and $abc) { $g = AskGame; if (-not $g) { continue }; $u = $UserDir; if (-not $u) { $u = PickUser }; [void](DoPlay $g $u '') }
+          elseif ($c -eq '7' -and $abc) { AbSetNext ((Read-Host 'Next arm (A or B)').Trim().ToUpper()) }
         } catch { Say "Stopped: $($_.Exception.Message)" 'Red' }
       }
     }

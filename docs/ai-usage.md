@@ -2647,3 +2647,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-20 | 23:41 | 5h -, 7d 28% | G | ip-vslot-verify | |
 | 2026-11-20 | 23:52 | 5h -, 7d 28% | G | ip-coremod-verify | |
 | 2026-11-21 | 00:11 | 5h -, 7d 28% | G | bp-kit-k1-smoke | |
+| 2026-11-21 | 11:06 | 5h -, 7d 31% | G | bp-commodmap-check | |
