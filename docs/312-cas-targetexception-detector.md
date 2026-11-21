@@ -71,7 +71,7 @@ selected type opens the designer.
 
 - Queue `tools/harness/queues/cas-targetexc-1121.json` (correctness, PREPARED, NOT RUN): BP 10 min, repro
   `cas-targetexc-check`, diag package, agent cas-targetexc-1121; pass = check OK, detector lines present, 0 script errors.
-- EA diag kit 1121.e7 (`probe-out/outbox/eli-e7`, not sent): e6 asi and inis, ts3fixes from this branch (master incl. PR
+- EA diag kit 1121.e7 (`probe-out/outbox/eli-e7/TS3Kit-ea169-diag-1121.e7.zip`, sha256 4fbf0cb249ae66e1, not sent; ts3fixes builds.json `ts3fixes.package.cas-targetexc-1121` 6add2728 / `-diag` 81c9eabd, agent `ts3agent.package.cas-targetexc-1121` b3575526): e6 asi and inis, ts3fixes from this branch (master incl. PR
   #616) normal (switch off) and diag (tuning on). The install also moves TS3 Turbo Engine (`Turbo.asi` + `Turbo.txt` /
   `Turbo.ini`) into the backup folder (it takes the CreateThread import first, so our thread stack fix SKIPs; e6 log
   `SKIP thread stack CreateThread: IAT 0x00FDF244 holds 0x00D982A0`), with a `kit.log` line; uninstall restores it with a
