@@ -14,7 +14,7 @@ measurement on their own hardware and mod sets. This is not the story fuzzer (st
    don't touch (about N min). Run i of n." At the end of each run: "benchmark run i of n done, closing the game." The runner
    then goes to the main menu and quits.
 3. `Game\Bin\adaptdiag-bench.txt` (newest summary, one line per run) and `Game\Bin\adaptdiag-bench\bench-<stamp>-summary.txt`,
-   `-report.jsonl` (everything, one JSON line), `-log.txt`; TS3Kit.bat option 6 (Make report) zips them (docs/317 §3-§4). Example line:
+   `-report.jsonl` (everything, one JSON line), `-log.txt`; TS3Kit.bat option 8 (Make report) zips them (docs/317 §3-§4). Example line:
    `1/4 A: ok; fps median 59.5 min 30; hitches >=250ms 3 >=1s 1; longest pause 1200 ms; script errors 0; noise quiet`.
 
 ## 2. Scenario (per arm run, ~13 min with the defaults)
@@ -94,11 +94,14 @@ Built against the adaptive diag kit's contract, docs/317 (branch `feature/adapti
   same zip. `-OutDir` / `-ReportHook` of the stub are gone.
 - **Arms** (kit A/B lane, `feature/kit-ab-1121`; docs/317 does not cover arm switching): `-ArmsFile <json>` =
   `{"arms":[{"name":"A","apply":"<ps1>","restore":"<ps1>"}, ...]}`; `apply` runs before each arm's launch and `restore` after
-  its game exits, each with `-Arm <name> -Game <dir> -User <dir>`. Without `-ArmsFile`: two no-change arms A and B (noise check).
+  its game exits, each with `-Arm <name> -Game <dir> -User <dir>`. Without `-ArmsFile` the arms come from the kit's A/B arms
+  file (`payloadbrms.json`, docs/314; merge 2026-11-21): arm A and B are set by `TS3Kit.ps1 -Mode ArmApply -Arm X` (the
+  A/B kit's own `AbApply`: package by sha, or the off arm's asi moved to `ab\off`), no session is counted in the A/B state;
+  the next normal A/B session (menu 6) sets its own arm again. A kit without `arms.json`: two no-change arms A and B (noise check).
 - **Payload**: the kit zip must carry `payload\bench\ts3agent.package` (or pass `-AgentPackage`): the ts3agent build with
   `session_lock` + `notify` (builds.json `ts3agent.kit-benchmark-1121`).
-- **Uninstall**: docs/317 has no hook point for it, so this is a one-line change for the adaptive-diag lane in `DoUninstall`
-  (TS3Kit.ps1), right after its `SetAdSession $bin 'Benchmark' '0'` line:
+- **Uninstall** (in TS3Kit.ps1 since the 2026-11-21 merge; test-kit.ps1 case "benchmark leftovers removed"): `DoUninstall`,
+  right after its `SetAdSession $bin 'Benchmark' '0'` line:
   `$bp = Join-Path $here 'TS3Bench.ps1'; if ($user -and (Test-Path -LiteralPath $bp)) { & $bp -Cleanup -Game $game -User $user | Out-Null }`
   (removes a leftover `TS3Kit-Bench.sims3` copy, its `.backup`, the agent package and the benchmark state file).
 

@@ -103,7 +103,14 @@ try {
   Check ($o -match 'Nothing to do' -and @(Get-ChildItem -LiteralPath (Join-Path $user 'TS3Kit-Backup') -Directory).Count -eq 1) 'second install: nothing to do, no new backup'
 
   Write-Host 'Uninstall'
+  # benchmark leftovers (docs/315 §5): the uninstall hook runs TS3Bench.ps1 -Cleanup
+  $bl = @((Join-Path $user 'Saves\TS3Kit-Bench.sims3'), (Join-Path $user 'Saves\TS3Kit-Bench.sims3.backup'), (Join-Path $user 'TS3Kit-Bench'))
+  foreach ($d in $bl) { [void](New-Item -ItemType Directory -Force -Path $d) }
+  Set-Content -LiteralPath (Join-Path $bl[0] 'x.nhd') -Value 'copy'; Set-Content -LiteralPath (Join-Path $bl[2] 'bench-state.json') -Value '{}'
+  Set-Content -LiteralPath (Join-Path $user 'Mods\Packages\TS3KitBench-ts3agent.package') -Value 'agent'
   $o = Run @('-Mode', 'Uninstall', '-NoSystem', '-Yes', '-GameDir', $game, '-UserDir', $user)
+  Check (-not (Test-Path -LiteralPath $bl[0]) -and -not (Test-Path -LiteralPath $bl[1]) -and -not (Test-Path -LiteralPath (Join-Path $bl[2] 'bench-state.json')) -and -not (Test-Path -LiteralPath (Join-Path $user 'Mods\Packages\TS3KitBench-ts3agent.package'))) 'uninstall: benchmark leftovers removed (TS3Bench.ps1 -Cleanup)'
+  if (Test-Path -LiteralPath $bl[2]) { Remove-Item -LiteralPath $bl[2] -Recurse -Force }   # the state folder itself is not ours to compare
   Check ($code -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $bin 'ts3native.asi'))) 'asi removed'
   Check ((Get-Content -LiteralPath (Join-Path $bin 'ts3native.ini') -Raw) -match 'Mine=1' -and [System.IO.File]::ReadAllText((Join-Path $user 'S3SS\S3SS.toml')) -eq $toml0) 'old ini and S3SS.toml back'
   Check ((Get-Content -LiteralPath (Join-Path $user 'Mods\Packages\ts3fixes.package') -Raw) -match 'old fixes' -and -not (Test-Path -LiteralPath (Join-Path $user 'Mods\Resource.cfg'))) 'old ts3fixes.package back, the kit''s Resource.cfg removed'
@@ -302,6 +309,11 @@ public static class Stub { public static void Main() {
     Check ($code -eq 0 -and (FileSha $asiB) -eq $asiSha -and (Get-Content -LiteralPath $pkgU -Raw) -match 'arm A' -and -not (Test-Path -LiteralPath (Join-Path $kc 'ab\off\ts3native.asi'))) 'back to arm A: asi back byte for byte, arm A package'; if ($code) { Write-Host $o }
     $st = Get-Content -LiteralPath $state -Raw | ConvertFrom-Json
     Check (@($st.sessions).Count -eq 4 -and (@($st.sessions | ForEach-Object { $_.arm }) -join '') -eq 'ABBA' -and $st.route -eq 'Direct') 'state: 4 sessions A B B A, the launch route kept'
+    # benchmark arms (docs/315): TS3Bench sets each arm through -Mode ArmApply, no game start, no session counted
+    $o = Run @('-Mode', 'ArmApply', '-NoSystem', '-Yes', '-Arm', 'B', '-GameDir', $game, '-UserDir', $user); $c1 = $code
+    $bOk = if ($real.arms.B.off) { -not (Test-Path -LiteralPath $asiB) } else { (Get-Content -LiteralPath $pkgU -Raw) -match 'arm B' }
+    $o = Run @('-Mode', 'ArmApply', '-NoSystem', '-Yes', '-Arm', 'A', '-GameDir', $game, '-UserDir', $user)
+    Check ($c1 -eq 0 -and $code -eq 0 -and $bOk -and (FileSha $asiB) -eq $asiSha -and (Get-Content -LiteralPath $pkgU -Raw) -match 'arm A' -and @((Get-Content -LiteralPath $state -Raw | ConvertFrom-Json).sessions).Count -eq 4) '-Mode ArmApply: arm B then A set the files, no session counted'; if ($code) { Write-Host $o }
     $o = Run @('-Mode', 'Diag', '-NoSystem', '-GameDir', $game, '-UserDir', $user, '-OutDir', $out)
     $zip = @(Get-ChildItem -LiteralPath $out -Filter 'TS3Diag-*.zip' | Sort-Object LastWriteTime -Descending)
     if ($zip.Count) { $x = Unzip $zip[0].FullName; $rt = Get-Content -LiteralPath (Join-Path $x 'report.txt') -Raw; Check (@(Get-ChildItem -LiteralPath (Join-Path $x 'ab\results') -Filter '*.txt').Count -eq 4 -and (Test-Path -LiteralPath (Join-Path $x 'ab\state.json')) -and $rt -match 'A/B mode: 4 session summaries .*arm A: 2, arm B: 2.*next arm B') 'diagnose zip: all 4 summaries, state and the A/B line'

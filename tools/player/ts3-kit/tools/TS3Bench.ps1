@@ -167,7 +167,7 @@ function Run-Arm($arm, [int]$idx, [int]$total, [int]$minutesLeft) {
   $script:Phases = New-Object System.Collections.ArrayList
   $started = Get-Date; $w0 = Get-Date; $cpu0 = $null
   try {
-    if ($arm.apply) { Log "  arm $($arm.name): $($arm.apply)"; & $arm.apply -Arm $arm.name -Game $Game -User $User }
+    if ($arm.apply) { Log "  arm $($arm.name): $(if ($arm.apply -is [scriptblock]) { kit A/B arm } else { $arm.apply })"; & $arm.apply -Arm $arm.name -Game $Game -User $User }
     # fresh copy per arm: every arm starts from the same bytes
     foreach ($d in @($script:CopyDir, "$($script:CopyDir).backup")) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force } }
     Copy-Item -LiteralPath $script:OrigDir -Destination $script:CopyDir -Recurse
@@ -313,14 +313,20 @@ function Invoke-Bench {
   $saveMB = [math]::Ceiling((Get-ChildItem -LiteralPath $OrigDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
   $freeGB = [math]::Round((Get-PSDrive -Name ($User.Substring(0, 1))).Free / 1GB, 1)
   $needGB = [math]::Max($MinFreeGB, [math]::Ceiling($saveMB * 3 / 1024) + 2)
-  $arms = if ($ArmsFile) { @((Get-Content -LiteralPath $ArmsFile -Raw | ConvertFrom-Json).arms) } else { @([pscustomobject]@{ name = 'A' }, [pscustomobject]@{ name = 'B' }) }
+  $abFile = Join-Path (Split-Path -Parent $here) 'payload\ab\arms.json'   # the kit's A/B arms (docs/314): TS3Kit.ps1 -Mode ArmApply sets each
+  $kit = $script:KitScript
+  $abApply = { param($Arm, $Game, $User) $global:LASTEXITCODE = 0; & $kit -Mode ArmApply -Arm $Arm -GameDir $Game -UserDir $User -Yes; if ($LASTEXITCODE) { throw "arm $Arm could not be set (TS3Kit.ps1 -Mode ArmApply exit $LASTEXITCODE)" } }.GetNewClosure()
+  $arms = if ($ArmsFile) { @((Get-Content -LiteralPath $ArmsFile -Raw | ConvertFrom-Json).arms) }
+    elseif (Test-Path -LiteralPath $abFile) { @('A', 'B' | ForEach-Object { [pscustomobject]@{ name = $_; apply = $abApply } }) }
+    else { @([pscustomobject]@{ name = 'A' }, [pscustomobject]@{ name = 'B' }) }
+  $stub = -not $ArmsFile -and -not (Test-Path -LiteralPath $abFile)
   $order = Get-ArmOrder @($arms | ForEach-Object { $_.name }) $Rounds
   $perArm = [math]::Ceiling(5 + ($LiveS + $BuyLoops * 25 + 60 + 50 + 60) / 60.0)
   $mins = $perArm * $order.Count
   $running = @(Get-Process -Name 'TS3W', 'TS3' -ErrorAction SilentlyContinue)
   $other = @(Get-ChildItem -LiteralPath (Join-Path $User 'Mods') -Recurse -File -Filter 'ts3agent*.package' -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne $AgentDest })
   Write-Host "Benchmark plan: save '$Save' ($saveMB MB) copied to '$CopyName' per run; $($order.Count) runs, order $($order -join ' '); about $mins min."
-  Write-Host "  game $Game ($script:ExeName), user folder $User, free $freeGB GB (need $needGB GB)$(if (-not $ArmsFile) { '; arms: no-change stub A/B (noise check)' })"
+  Write-Host "  game $Game ($script:ExeName), user folder $User, free $freeGB GB (need $needGB GB)$(if ($stub) { '; arms: no-change stub A/B (noise check)' } elseif (-not $ArmsFile) { '; arms: the kit''s A/B arms (payload\ab\arms.json)' })"
   $refuse = @()
   if ($freeGB -lt $needGB) { $refuse += "free disk $freeGB GB < $needGB GB" }
   if ($running.Count) { $refuse += 'The Sims 3 is running; close it first' }
@@ -377,7 +383,7 @@ function Invoke-Bench {
   $sum | Set-Content -LiteralPath (Join-Path $run "bench-$stamp-summary.txt") -Encoding ASCII
   $sum | Set-Content -LiteralPath (Join-Path $bin 'adaptdiag-bench.txt') -Encoding ASCII   # newest summary, docs/317 §3
   $sum | ForEach-Object { Write-Host $_ }
-  Write-Host 'Make the report for us with TS3Kit.bat option 6 (Make report): it zips these results with the diag files.'
+  Write-Host 'Make the report for us with TS3Kit.bat option 8 (Make report): it zips these results with the diag files.'
   if (-not $safe) { throw 'original save hash changed' }
 }
 

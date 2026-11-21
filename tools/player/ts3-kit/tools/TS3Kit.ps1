@@ -25,7 +25,7 @@
 # none) and (if asked) S3SS\S3SS.toml, after a backup; it moves stray ts3native asis / ts3fixes packages and TS3 Turbo
 # Engine (Turbo.asi + its config) into the backup, never deletes them. TS3W.exe and Options.ini are never changed.
 param(
-  [ValidateSet('Menu', 'Diag', 'Capture', 'Install', 'Uninstall', 'Play', 'Report', 'SelfTest')][string]$Mode = 'Menu',
+  [ValidateSet('Menu', 'Diag', 'Capture', 'Install', 'Uninstall', 'Play', 'Report', 'ArmApply', 'SelfTest')][string]$Mode = 'Menu',
   [ValidateSet('', 'Direct', 'Steam', 'Launcher', 'Self')][string]$Launch = '', [int]$CaptureMaxSec = 0, [int]$InfoAfterSec = 20,
   [string[]]$ProcNames = @('TS3W', 'TS3'), [string]$DirectExe = '',   # tests only: a stub under another name, so no fake TS3W process shows up
   [string]$LinkDir = '', [string]$Answers = '',   # tests only: a folder of .lnk files instead of Desktop / Start Menu; comma-separated answers to the questions
@@ -1219,6 +1219,7 @@ function DoUninstall([string]$game, [string]$user) {
   AbUnwind (Join-Path $game 'Game\Bin')
   $ok = RestoreBackup $b.FullName
   $bin = Join-Path $game 'Game\Bin'; if (Test-Path -LiteralPath (Join-Path $bin $AdState)) { SetAdSession $bin 'Benchmark' '0' }
+  $bp = Join-Path $here 'TS3Bench.ps1'; if ($user -and (Test-Path -LiteralPath $bp)) { & $bp -Cleanup -Game $game -User $user | Out-Null }
   if ($ok) { Say 'Restored. The backup folder is kept.' 'Green' } else { Say 'Some files could not be restored (see above). Run TS3Kit.bat as administrator if the game is under Program Files.' 'Yellow' }
   return $ok
 }
@@ -1562,6 +1563,8 @@ try {
     'Play' { if (-not $GameDir) { throw 'Play needs -GameDir "<game folder>"' }; $u = $UserDir; if (-not $u -and (-not $NoSystem -or $DocsDir)) { $u = PickUser }; [void](DoPlay $GameDir.TrimEnd('\') $u $Launch) }
     'Uninstall' { if (-not $GameDir) { throw 'Uninstall needs -GameDir "<game folder>"' }; $u = $UserDir; if (-not $u -and (-not $NoSystem -or $DocsDir)) { $u = PickUser }; if (-not (DoUninstall $GameDir.TrimEnd('\') $u)) { exit 2 } }
     'Report' { $x = @(); if ($GameDir) { $x = @($GameDir) }; [void](MakeReport $x) }
+    # TS3Bench.ps1 (docs/315): set one A/B arm's files without starting the game; benchmark arms = payload\ab\arms.json
+    'ArmApply' { $c = AbConfig; if (-not $c) { throw 'This kit has no A/B arms (payload\ab\arms.json).' }; if (-not $GameDir -or -not $UserDir -or -not $Arm) { throw 'ArmApply needs -GameDir, -UserDir and -Arm' }; $r = AbApply $c $Arm (Join-Path $GameDir.TrimEnd('\') 'Game\Bin') $UserDir; Say "  arm $($Arm): $($r.text)"; if (-not $r.ok) { exit 2 } }
     'Menu' {
       while ($true) {
         Write-Host ''

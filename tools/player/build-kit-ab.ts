@@ -2,7 +2,9 @@
 // tools/player/ts3-kit (TS3Kit.bat, tools/TS3Kit.ps1, READMEs, payload/S3SS-tunings.toml) + the kit's asi / ini / ts3fixes
 // packages (sha256 from docs/data/builds.json, checked) + payload/ab/arms.json, then zips it. Windows / Ubuntu / macOS
 // (zip through PowerShell's Compress-Archive on Windows, `zip` elsewhere).
-//   node tools/player/build-kit-ab.ts k4|k4s|e7b --out <dir>     (writes <dir>/<kit folder> and <dir>/<kit folder>.<suffix>.zip)
+//   node tools/player/build-kit-ab.ts k4|k4s|e7b --out <dir> [--bench-agent <ts3agent build>]   (writes <dir>/<kit folder> and its .<suffix>.zip)
+// The benchmark runner (docs/315: Benchmark.cmd, tools/TS3Bench.ps1/.cs; arms = payload/ab/arms.json) always ships; it runs only
+// with --bench-agent (payload/bench/ts3agent.package, a builds.json ts3agent row in game-copy).
 //   node tools/player/build-kit-ab.ts --self-check
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -69,13 +71,16 @@ export function retarget(ps1: string, s: Spec, asiSha: string, iniSha: string, p
   return ps1;
 }
 
-function build(name: string, outDir: string) {
+function build(name: string, outDir: string, benchAgent = '') {
   const s = SPECS[name]; if (!s) throw new Error(`unknown kit ${name} (k4, k4s, e7b)`);
   const dir = join(outDir, s.folder);
   rmSync(dir, { recursive: true, force: true });
   const put = (src: string, rel: string) => { const d = join(dir, rel); mkdirSync(dirname(d), { recursive: true }); copyFileSync(src, d); };
   const asi = pinned(s.asi), ini = pinned(s.ini), diagIni = pinned(s.diagIni), pkgA = pinned(s.arms.A.build);
   put(join(KIT, 'TS3Kit.bat'), 'TS3Kit.bat');
+  put(join(KIT, 'Benchmark.cmd'), 'Benchmark.cmd');
+  for (const f of ['TS3Bench.ps1', 'TS3Bench.cs']) put(join(KIT, 'tools', f), `tools/${f}`);
+  if (benchAgent) put(pinned(benchAgent), 'payload/bench/ts3agent.package');
   put(join(KIT, 'payload', 'S3SS-tunings.toml'), 'payload/S3SS-tunings.toml');
   for (const r of ['README.txt', 'README-diag.txt']) put(join(s.readmeDir, r), r);
   put(asi, `payload/${s.asiName}`); put(ini, 'payload/ts3native.ini'); put(pkgA, 'payload/ts3fixes.package');
@@ -112,6 +117,7 @@ const a = process.argv.slice(2);
 if (a[0] === '--self-check') selfCheck();
 else {
   const o = a.indexOf('--out');
-  if (!a[0] || o < 0 || !a[o + 1]) { console.error('usage: node tools/player/build-kit-ab.ts k4|k4s|e7b --out <dir> | --self-check'); process.exit(2); }
-  build(a[0], resolve(a[o + 1]));
+  if (!a[0] || o < 0 || !a[o + 1]) { console.error('usage: node tools/player/build-kit-ab.ts k4|k4s|e7b --out <dir> [--bench-agent <ts3agent build>] | --self-check'); process.exit(2); }
+  const b = a.indexOf('--bench-agent');
+  build(a[0], resolve(a[o + 1]), b >= 0 ? a[b + 1] ?? '' : '');
 }
