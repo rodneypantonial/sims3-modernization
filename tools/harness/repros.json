@@ -113959,6 +113959,160 @@
     ]
   },
   {
+    "id": "commodmap-fast-check",
+    "bug": "CommodityInteractionMap.RemoveObject removes each pair of a moved object from each commodity list with List.Remove (one pair.Equals per element from the start): k pairs on a list of n cost ~k*n Equals chains; with ~1070 packages a mod moving many objects took 57 s / 13 s (docs/856 §4, I-566-1)",
+    "fix": "ts3fixes CommodMapFast.cs: commodmapfast (exact one-pass removal per list) and commodmapshadow (plan + EA + compare), both default off, docs/313",
+    "save": "Baseline-BP",
+    "switches": [
+      "commodmapfast",
+      "commodmapshadow"
+    ],
+    "note": "Read-only: throwaway CommodityInteractionMaps filled with the real pairs of up to N world objects (+ Clone() copies for a mod-heavy load), disposed at the end; no object, lot map or Sim changes. Map A by EA rule per pair, map B by the batch plan; then maps C / D through the hooked RemoveObject in the arm mode. Answers carry EA vs batch ms per removal.",
+    "expect": "every run: 'verdict: EXACT'; shadow arm: 'hook path (shadow, N calls): same' and 'mismatches 1505=0'; fast arm: 'hook path (fast, N calls): same'; heavy run: batch ms below EA ms. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "read-only checks, paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "commodmapfast": false,
+          "commodmapshadow": false
+        },
+        "note": "off arm: EA",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CommodMapFastCheck",
+          "args": [
+            "run",
+            150,
+            4,
+            2
+          ]
+        },
+        "waitS": 2,
+        "note": "off: batch vs EA on throwaway maps, hook path = EA both sides",
+        "mustMatch": "verdict: EXACT"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "commodmapshadow": true
+        },
+        "note": "shadow arm",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CommodMapFastCheck",
+          "args": [
+            "run",
+            150,
+            4,
+            2
+          ]
+        },
+        "waitS": 2,
+        "note": "shadow: hooked RemoveObject compares plan and EA",
+        "mustMatch": "hook path (shadow, [1-9][0-9]* calls): same; verdict: EXACT"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CommodMapFastCheck",
+          "args": [
+            "result",
+            0,
+            0,
+            0
+          ]
+        },
+        "waitS": 2,
+        "note": "no mismatch, switch still live",
+        "mustMatch": "mismatches 1505=0, "
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "commodmapshadow": false,
+          "commodmapfast": true
+        },
+        "note": "fast arm",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CommodMapFastCheck",
+          "args": [
+            "run",
+            150,
+            4,
+            2
+          ]
+        },
+        "waitS": 2,
+        "note": "fast: hooked RemoveObject applies the plan",
+        "mustMatch": "hook path (fast, [1-9][0-9]* calls): same; verdict: EXACT"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CommodMapFastCheck",
+          "args": [
+            "run",
+            200,
+            6,
+            3
+          ]
+        },
+        "waitS": 2,
+        "note": "heavy (mod-heavy timing): 200 objects, 6 copies, every third removed",
+        "mustMatch": "verdict: EXACT"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CommodMapFastCheck",
+          "args": [
+            "result",
+            0,
+            0,
+            0
+          ]
+        },
+        "waitS": 2,
+        "note": "counters",
+        "mustMatch": "mismatches 1505=0, "
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "commodmapfast": false,
+          "commodmapshadow": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "commodmapfast": false,
+          "commodmapshadow": false
+        }
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

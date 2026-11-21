@@ -363,6 +363,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kGigWaitLeave = true;    // gigwaitleave (docs/568 §2): Stylist/Singer gig customer still pushed to wait after the gig timed out
         [Tunable] public static bool kSculptPose = true;    // sculptpose (docs/568 §3): Sculpt Sim failure paths leave the subject posing
         [Tunable] public static bool kFestivalHidden = true;    // ON (PR #501, fired in two Starlight Shores runs: 44 and 40 skips, 0 errors): out-of-season festival objects are not re-advertised to autonomy after a room change (FestivalHidden.cs, docs/856)
+        [Tunable] public static bool kCommodMapFast = false;    // off: exact one-pass CommodityInteractionMap.RemoveObject (CommodMapFast.cs, docs/313)
+        [Tunable] public static bool kCommodMapShadow = false;  // off: plan + EA body + compare, EA result kept; first mismatch = both off (docs/313)
         [Tunable] public static bool kDoorGen = true;    // doorgen (docs/585, by Dalexlol, PR #430): bump ts3native's door generation for DoorMemoX=3; memo answers only unseen / seen-NPC jobs (docs/585 §5)
         [Tunable] public static bool kDoorShare = false;  // doorshare (docs/674): tell ts3native which door answers do not depend on the Sim ([RouteSnap] DoorShare shares them between route jobs); needs doorgen; off until its in-game A/B
         [Tunable] public static bool kTrainBoost = true;    // trainboost (docs/569 §1): a trainer reset during Train Sim leaves the trainee's doubled Athletic / shape gain for good
