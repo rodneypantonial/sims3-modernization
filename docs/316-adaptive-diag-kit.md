@@ -113,6 +113,8 @@ the zip size and resets `[Session] Benchmark=0`.
 - Game: queue `tools/harness/queues/adaptdiag-kit-correct-1121.json` (job 1 level 0 read-back, 0 script errors; job 2
   induced hitches and script errors must log `turn on hitchstack` and `next session turns on scripterr`). NOT RUN.
 
+Builds (docs/data/builds.json): `asi.adaptive-diag-kit-1121` (sha256 1f9c54e19ce0..., Steam 1.67), `ts3native-ea169.asi.adaptive-diag-kit-1121` (60753ada1907..., EA 1.69, /DTS3A_TABLE), `ts3fixes.package.adaptive-diag-kit-1121` (bc168eac84bd...) and `-diag` (851ce42eeba9..., kSwapInvokeDiag True). Kit zip TS3Kit-ea169-adaptdiag-1121.zip (kit e7 normal payload unchanged; payload/diag = the EA adk1 asi + the diag package + payload/adaptdiag), sha256 418969eabba357101d958491f3eaed3002edad82bf9ad4f6fe7fe2f90fa5d309, local only (probe-out/outbox), not for testers before the smoke passes.
+
 ## 10. Unverified
 
 - Own cost (target <= 1 ms/s) and the noise grade on a real session: needs the smoke.
