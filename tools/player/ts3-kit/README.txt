@@ -1,4 +1,4 @@
-TS3 kit 1121.k2: ts3native TEST BUILD for the retail game (disc / EA folder install, TS3W.exe 1.67) + diagnostic tool
+TS3 kit 1121.k3: ts3native TEST BUILD for the retail game (disc / EA folder install, TS3W.exe 1.67) + diagnostic tool
 =================================================================================================================
 
 What is in this kit
@@ -9,6 +9,12 @@ What is in this kit
                       larger method table and code region than kit k1, so more script methods with many mods
                       fit), the fix for the 0xD71EBD crash switched on ([HostMapIterFix]), and ts3fixes.package
                       from the same code plus a fix for Buy <-> Build mode switching leaving the game paused.
+                      New in k3: a faster way to update autonomy's object lists when objects move (the long pauses
+                      in your last log). In this kit it runs as a check only: the game still does its own update and
+                      keeps that result; ts3fixes computes the faster answer next to it and writes a
+                      "commodmapfast:" line to Game\Bin\ts3native.log when a move takes 50 ms or more, or when the
+                      two answers ever differ. The pauses do not get shorter yet; the next kit switches it on once
+                      these lines show it is exact.
 - payload\diag\       the same asi and package, with read-only measurements switched on in its ini (PC check,
                       mod timing, task timing). See README-diag.txt.
 - TS3Kit.bat          the tool: 1 diagnose (read-only report zip on your Desktop), 2 launch the game your usual

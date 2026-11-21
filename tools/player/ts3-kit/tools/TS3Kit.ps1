@@ -30,7 +30,7 @@ param(
   [string]$DocsDir = ''   # tests only: stands in for the Documents known folder (with -NoSystem)
 )
 $ErrorActionPreference = 'Stop'
-$KitVersion = '1121.k2'  # k2: k1 + larger JIT method table and code region (asi 0.36.298-mkit2: ip table 2^19, ini CodeKB=18432, MaxMethods=12288, docs/537 section 35) + ts3fixes with Dalexlol PR #616 speedlockowner fix; k1: e6 code retargeted to retail 1.67 for the core-mod tester (asi 0.36.298-mkit1: [MonoJit] CoreModMatch=1, docs/537 section 34); e6: exe section table, ts3native.launcher.log SKIP line when there is no ts3native.log; e5: EA 1.69 matched on the link timestamp (other image sizes), unknown builds install with a note; e4: payload\diag asi 0.36.247-elidiag4 (ModTime checked name reads, relaxed frame walk, docs/300 §8; e3 §7, e2 §6)
+$KitVersion = '1121.k3'  # k3: k2 + ts3fixes commodmapshadow ON (docs/313: the faster commodity-map removal checked against the game's own, game result used); k2: k1 + larger JIT method table and code region (asi 0.36.298-mkit2: ip table 2^19, ini CodeKB=18432, MaxMethods=12288, docs/537 section 35) + ts3fixes with Dalexlol PR #616 speedlockowner fix; k1: e6 code retargeted to retail 1.67 for the core-mod tester (asi 0.36.298-mkit1: [MonoJit] CoreModMatch=1, docs/537 section 34); e6: exe section table, ts3native.launcher.log SKIP line when there is no ts3native.log; e5: EA 1.69 matched on the link timestamp (other image sizes), unknown builds install with a note; e4: payload\diag asi 0.36.247-elidiag4 (ModTime checked name reads, relaxed frame walk, docs/300 §8; e3 §7, e2 §6)
 # Kit target: the retail 1.67 exe (Game\Bin\TS3W.exe). Kits 1120.e1-e6 used 'EA app 1.69' / TS3.exe / ts3native-ea169.asi; kit 1119.2 (retail) used 'retail 1.67' / TS3W.exe / ts3native-retail167.asi.
 $KitEdition = 'retail 1.67'; $KitExe = 'TS3W.exe'; $KitAsi = 'ts3native-retail167.asi'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -38,14 +38,14 @@ $payload = Join-Path (Split-Path -Parent $here) 'payload'
 $CapBytes = 5MB          # copied text files above this are listed, not copied
 $HashCapBytes = 256MB    # Bin files above this are listed without a hash
 $Days = 14
-# The normal build of kit 1121.k2 is a TEST BUILD, not the release: retail asi 0.36.298-mkit2 (master m1120u + [MonoJit]
+# The normal build of kit 1121.k3 is a TEST BUILD, not the release: retail asi 0.36.298-mkit2 (master m1120u + [MonoJit]
 # CoreModMatch + the JIT foreign-fault fix + the 2^19 ip table / 16384-method cap, builds.json ts3native-retail167.asi.mkit2-1121),
 # the v0.3.0 release ini + CoreModMatch=1, CodeKB=18432, MaxMethods=12288, [HostMapIterFix] Enabled=1 Repair=1 (k2normal),
-# ts3fixes.package m1120u + PR #616 (mkit2-1121). payload\diag: same asi and package + the diag ini (k2diag: [Diag] ModTime,
+# ts3fixes.package m1120u + PR #616 + commodmapshadow ON (mkit3-1121). payload\diag: same asi and package + the diag ini (k2diag: [Diag] ModTime,
 # TaskSeam, [PcCheck]); its hashes are not pinned here.
 $RcAsiSha = 'b35f693302dd6dcfde755f0b618325e85eaa4a8f1edab44eddccb3b871f81bef'
 $RcIniSha = 'd493f1ed2f01b1be94a1b9d50b13229ad7c4190c89c45cceeaeb8fb4d7db1117'
-$RcPkgSha = '6c470a991d7770661afa1f3e3d6132180c05404fb90b913f3682c43a2db0daf1'
+$RcPkgSha = 'b5603d78644fec6655ce48cc5623dc945497b051947c908850f2e3d3b34933b7'
 $RcTomlSha = '706ad37b61382a28935740087cb3e07e844eadce485880b1b9c65ea5cd4569aa'   # payload\S3SS-tunings.toml, LF line ends
 $RunNames = @($ProcNames) + @('Sims3Launcher', 'Sims3LauncherW')
 $Editions = @{ '52D872DA/E5B000' = 'retail 1.67'; '52DEC247/E5A000' = 'Steam 1.67'; '6707155C/EB5000' = 'EA app 1.69' }
