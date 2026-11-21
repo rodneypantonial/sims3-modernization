@@ -113,14 +113,33 @@ try {
 
   Write-Host 'Install the diagnostic build (payload\diag, answers typed in)'
   $dg = Join-Path $kc 'payload\diag'; [void](New-Item -ItemType Directory -Force -Path $dg)
+  $hasAd = Test-Path -LiteralPath (Join-Path $kc 'payload\adaptdiag')   # kit 1121.a1+: the adaptive diag kit rides on the diagnostic build
+  # the benchmark lane's flag (docs/317) as it would leave it; report and uninstall reset it
+  function SetBench([string]$b) { $p = Join-Path $b 'ts3native.adaptdiag-state.ini'; [System.IO.File]::WriteAllText($p, ([System.IO.File]::ReadAllText($p) -replace 'Benchmark = 0', 'Benchmark = 1')) }
   Set-Content -LiteralPath (Join-Path $dg 'ts3fixes.package') -Value 'diag package'; Set-Content -LiteralPath (Join-Path $dg 'ts3native.ini') -Value "[UserDiag]`r`nVerbose=1"
   Set-Content -LiteralPath (Join-Path $dg $kAsi) -Value 'ts3native 0.36.999-diagtest'   # the diagnostic's own asi
   [System.IO.File]::WriteAllText((Join-Path $user 'Mods\Resource.cfg'), 'Priority 500 mine')
   $o = Run @('-Mode', 'Install', '-NoSystem', '-Answers', 'D,y', '-GameDir', $game, '-UserDir', $user)
   Check ($code -eq 0 -and $o -match 'normal test build \(N\) or the diagnostic build' -and $o -match 'Installed \(diagnostic build\)') 'asked normal or diagnostic, installed the diagnostic build'; if ($code) { Write-Host $o }
-  Check ((FileSha (Join-Path $user 'Mods\Packages\ts3fixes.package')) -eq (FileSha (Join-Path $dg 'ts3fixes.package')) -and (FileSha (Join-Path $bin 'ts3native.ini')) -eq (FileSha (Join-Path $dg 'ts3native.ini')) -and (FileSha (Join-Path $bin 'ts3native.asi')) -eq (FileSha (Join-Path $dg $kAsi)) -and $o -match 'OK +ts3native\.asi version 0\.36\.999-diagtest \(kit 0\.36\.999-diagtest\)') 'diagnostic package, ini and its own asi in place, version read back'
+  Check ((FileSha (Join-Path $user 'Mods\Packages\ts3fixes.package')) -eq (FileSha (Join-Path $dg 'ts3fixes.package')) -and $(if ($hasAd) { $bi = Get-Content -LiteralPath (Join-Path $bin 'ts3native.ini') -Raw; $bi -match '(?m)^Verbose=1' -and $bi -match '(?m)^\[AdaptDiag\]\r?\nEnabled = 1' -and $bi -match '(?m)^HitchMs = 1000' } else { (FileSha (Join-Path $bin 'ts3native.ini')) -eq (FileSha (Join-Path $dg 'ts3native.ini')) }) -and (FileSha (Join-Path $bin 'ts3native.asi')) -eq (FileSha (Join-Path $dg $kAsi)) -and $o -match 'OK +ts3native\.asi version 0\.36\.999-diagtest \(kit 0\.36\.999-diagtest\)') 'diagnostic package, ini and its own asi in place, version read back'
   Check ([System.IO.File]::ReadAllText((Join-Path $user 'Mods\Resource.cfg')) -eq 'Priority 500 mine') 'existing Resource.cfg left alone'
+  if ($hasAd) {
+    Check ((Test-Path -LiteralPath (Join-Path $bin 'ts3native.adaptdiag-known.tsv')) -and (Test-Path -LiteralPath (Join-Path $bin 'ts3native.adaptdiag-expect.txt')) -and (Get-Content -LiteralPath (Join-Path $bin 'ts3native.adaptdiag-state.ini') -Raw) -match 'Benchmark = 0') 'adaptive diag kit: known-issue library, expected list and state file (Benchmark = 0) in Bin'
+    Write-Host 'Make report (-Mode Report): size first, then the zip with the adaptdiag files, masked'
+    Set-Content -LiteralPath (Join-Path $bin 'adaptdiag-report.txt') -Value "## session`r`nuser folder $env:USERPROFILE\Documents"
+    Set-Content -LiteralPath (Join-Path $bin 'adaptdiag.csv') -Value 'minute,activity,noise'
+    [void](New-Item -ItemType Directory -Force -Path (Join-Path $bin 'adaptdiag-bench')); Set-Content -LiteralPath (Join-Path $bin 'adaptdiag-bench\run1.txt') -Value 'bench'
+    SetBench $bin
+    $ro = Join-Path $sb 'report-out'; [void](New-Item -ItemType Directory -Force -Path $ro)
+    $o = Run @('-Mode', 'Report', '-NoSystem', '-Yes', '-GameDir', $game, '-UserDir', $user, '-OutDir', $ro)
+    $rz = @(Get-ChildItem -LiteralPath $ro -Filter 'TS3Diag-*.zip')
+    Check ($code -eq 0 -and $o -match 'Make report: \d+ log / diag files' -and $o -match 'adaptive diag report: found' -and $o -match 'Zip size: \d+ KB' -and $rz.Count -eq 1) 'report: size line first, then one zip'; if ($code) { Write-Host $o }
+    if ($rz.Count) { $rx = Unzip $rz[0].FullName; $rt = Join-Path $rx 'files\game1-bin\adaptdiag-report.txt'
+      Check ((Test-Path -LiteralPath $rt) -and (Test-Path -LiteralPath (Join-Path $rx 'files\game1-bin\adaptdiag.csv')) -and (Test-Path -LiteralPath (Join-Path $rx 'files\game1-bin\adaptdiag-bench\run1.txt')) -and (Get-Content -LiteralPath $rt -Raw) -notmatch [regex]::Escape($env:USERNAME)) 'report zip: adaptdiag report, csv and bench folder, user name masked' }
+    Check ((Get-Content -LiteralPath (Join-Path $bin 'ts3native.adaptdiag-state.ini') -Raw) -match 'Benchmark = 0') 'report resets the benchmark flag'
+  }
   $o = Run @('-Mode', 'Uninstall', '-NoSystem', '-Yes', '-GameDir', $game, '-UserDir', $user)
+  if ($hasAd) { Check (-not (Test-Path -LiteralPath (Join-Path $bin 'ts3native.adaptdiag-known.tsv')) -and -not (Test-Path -LiteralPath (Join-Path $bin 'ts3native.adaptdiag-expect.txt'))) 'diagnostic uninstall: adaptive diag kit files removed' }
   Check ($code -eq 0 -and (Get-Content -LiteralPath (Join-Path $user 'Mods\Packages\ts3fixes.package') -Raw) -match 'old fixes' -and (Get-Content -LiteralPath (Join-Path $bin 'ts3native.ini') -Raw) -match 'Mine=1' -and (Test-Path -LiteralPath (Join-Path $user 'Mods\Resource.cfg'))) 'diagnostic uninstall: old package and ini back, user Resource.cfg kept'
   Remove-Item -LiteralPath $dg -Recurse -Force; Remove-Item -LiteralPath (Join-Path $user 'Mods\Resource.cfg') -Force
 
