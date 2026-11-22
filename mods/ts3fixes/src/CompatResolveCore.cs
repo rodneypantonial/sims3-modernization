@@ -1,0 +1,77 @@
+namespace Ts3Fixes
+{
+    // Game-independent table of the docs/328 §7 runtime precedence targets (CompatResolve.cs): mod methods that replace a game
+    // method one of our EA fixes hooks, without calling the game's (an override with no base call, or a same-named copy that
+    // hides a non-virtual method), where the comparison found our fix better and safe to add around the mod's own body. The
+    // mod's files are never changed: our hook goes onto its method at run time, the way it sits on the game's. Matched by
+    // assembly and type name, any build: each hook is a no-op when the mod's method does not have the bug (see the kind notes).
+    // Self-check: tools/selftest/compatresolve.
+    public static class CompatResolveCore
+    {
+        // Kinds: the fix and the hook shape.
+        //   Cleanup:     cleanupvfx after the mod's Cleanup: a live game disposes the interaction's effect list (mVfxs), then
+        //                nulls it, so a build that does call the base (whose hook already disposed and nulled it) sees null.
+        //   SurveyLot:   lifeguardquit before the mod's survey loop body: the mod's own exit test (no job) ends the loop at
+        //                once, as EA's fix does, instead of running on into the rescue check that reads the missing job.
+        //   PortalStart: stairwaitend around the mod's OnPortalStart: the 30 sim-minute deadline on the wait entry the mod's
+        //                copy puts in its own mSleepingTasks (SweTasksOf); household Sims keep the wait (HouseholdExempt).
+        public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2;
+        public static readonly int[] Slots = { 12, 1, 1 };  // hook classes per kind in CompatResolve.cs
+
+        public sealed class Target
+        {
+            public readonly int Kind; public readonly string Fix, Asm, Type, Method, Mod;
+            public Target(int kind, string fix, string asm, string type, string method, string mod)
+            { Kind = kind; Fix = fix; Asm = asm; Type = type; Method = method; Mod = mod; }
+        }
+
+        // From the docs/328 §3 rescan (static: no base call / hiding copy read from the IL; the method's tokens read for the
+        // fix's field or test). Within a kind, table order = hook slot.
+        public static readonly Target[] Targets = {
+            new Target(Cleanup, "cleanupvfx", "StoreObjectsWoodFireOven", "Sims3.Store.Objects.WoodFireOven+WOBake", "Cleanup", "Sims 3 Store Updates 021-040"),
+            new Target(Cleanup, "cleanupvfx", "StoreObjectsTeppanyakiGrill", "Sims3.Store.Objects.TeppanyakiGrill+TGCook", "Cleanup", "Sims 3 Store Updates 041-051"),
+            new Target(Cleanup, "cleanupvfx", "StoreObjectsTeppanyakiGrill", "Sims3.Store.Objects.TeppanyakiGrill+JuggleEggTrick", "Cleanup", "Sims 3 Store Updates 041-051"),
+            new Target(Cleanup, "cleanupvfx", "StoreObjectsTeppanyakiGrill", "Sims3.Store.Objects.TeppanyakiGrill+OnionVolcano", "Cleanup", "Sims 3 Store Updates 041-051"),
+            new Target(Cleanup, "cleanupvfx", "Savanita.RomanticInteractions", "Savanita.RomanticInteractions.RomanticInteractionsBase+TakeShowerWithSim+ShowerTogetherX", "Cleanup", "More Romantic Interactions v2 (691427)"),
+            new Target(Cleanup, "cleanupvfx", "ani_BistroSet", "Sims3.Gameplay.Objects.TombObjects.ani_BistroSet.OFBOven+DoWaiterIdles", "Cleanup", "Business as Unusual Bistro Set (513025)"),
+            new Target(Cleanup, "cleanupvfx", "PuddingFace_EnhancedVampires", "VampInteraction.DemoClass+CompelToDrink", "Cleanup", "Enhanced Vampires (648599)"),
+            new Target(Cleanup, "cleanupvfx", "PuddingFace_EnhancedVampires", "VampInteraction.DemoClass+AskForPermissionToDrink", "Cleanup", "Enhanced Vampires (648599)"),
+            new Target(Cleanup, "cleanupvfx", "PuddingFace_EnhancedVampires", "VampInteraction.DemoClass+CompelToDrinkAuto", "Cleanup", "Enhanced Vampires (648599)"),
+            new Target(Cleanup, "cleanupvfx", "PuddingFace_EnhancedVampires", "VampInteraction.DemoClass+CompelToDrinkMaster", "Cleanup", "Enhanced Vampires (648599)"),
+            new Target(Cleanup, "cleanupvfx", "PuddingFace_EnhancedVampires", "VampInteraction.DemoClass+CommandToDrink", "Cleanup", "Enhanced Vampires (648599)"),
+            new Target(SurveyLot, "lifeguardquit", "icarusallsorts.PoolLifeguard", "Sims3.Gameplay.ActiveCareer.ActiveCareers.icarusallsorts.SurveyBeach", "SurveyLot", "Pool Jobs for Lifeguards (574660)"),
+            new Target(PortalStart, "stairwaitend", "lizcandorToddlerIndependence", "Sims3.Gameplay.Core.lizcandor.ToddlerIndependence.lizcandorStairs+StairsPortalComponent", "OnPortalStart", "Toddler Independence (655350)"),
+        };
+
+        // Hook slot of table entry i: its index among the entries of its kind; -1 when the kind has no slot left.
+        public static int Slot(Target[] table, int i)
+        {
+            int n = 0;
+            for (int k = 0; k < i; k++) if (table[k].Kind == table[i].Kind) n++;
+            return n < Slots[table[i].Kind] ? n : -1;
+        }
+
+        // Table entries whose assembly is loaded, in table order (loaded: names of the loaded assemblies).
+        public static int[] Loaded(Target[] table, string[] loaded)
+        {
+            int[] tmp = new int[table.Length];
+            int n = 0;
+            for (int i = 0; i < table.Length; i++)
+                foreach (string a in loaded)
+                    if (a == table[i].Asm) { tmp[n++] = i; break; }
+            int[] r = new int[n];
+            System.Array.Copy(tmp, r, n);
+            return r;
+        }
+
+        // The SurveyLot stop test for the mod's copy: its own exit test (no occupation or no current job), not EA's
+        // "is a Lifeguard" test, so a mod career that is no Lifeguard class keeps working.
+        public static bool SurveyStop(bool hasOccupation, bool hasJob) { return !(hasOccupation && hasJob); }
+
+        // One log line per target: "compat precedence: <fix> on <type>.<method> (<asm> <mvid8>): <result>".
+        public static string Line(Target t, string mvid8, string result)
+        {
+            return "compat precedence: " + t.Fix + " on " + t.Type + "." + t.Method + " (" + t.Asm + " " + mvid8 + "): " + result;
+        }
+    }
+}

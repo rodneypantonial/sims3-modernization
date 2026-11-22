@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+
+namespace Ts3Fixes
+{
+    // Runtime precedence for mod methods that skip one of our EA fixes (docs/328 §7, table in CompatResolveCore.cs). A mod
+    // whose override does not call the game's method (or whose copy hides a non-virtual one) never reaches our hook on the
+    // game's method, so the EA bug stays for its interactions. Here the same fix goes onto the mod's method at run time; the
+    // mod's files stay as they are. No switch of its own: each hook is pass-through while its fix's switch is off, and the
+    // fix's counters count these cases too. Household rule: as each fix (cleanupvfx and lifeguardquit are exact EA bug fixes
+    // for every Sim; stairwaitend keeps household and unknown-scope Sims waiting, HouseholdExempt).
+    // When: after the fixes at tuning time and again at every world load (script mods may load after us), each target once;
+    // a mod method that is already compiled is refused by Patch and logged. One "compat precedence: ..." line per target
+    // found goes to ts3native.log at the first world load (DiagLine) and to the applied log.
+    public static partial class Fixes
+    {
+        static readonly List<string> sCrDone = new List<string>();   // "<asm>/<type>.<method>" handled (once per session)
+        static readonly List<string> sCrLines = new List<string>();  // lines not yet sent to ts3native.log
+        static readonly Type[][] kCrHooks = {
+            new Type[] { typeof(CrCv0), typeof(CrCv1), typeof(CrCv2), typeof(CrCv3), typeof(CrCv4), typeof(CrCv5), typeof(CrCv6), typeof(CrCv7), typeof(CrCv8), typeof(CrCv9), typeof(CrCv10), typeof(CrCv11) },
+            new Type[] { typeof(CrLq0) },
+            new Type[] { typeof(CrSwe0) } };
+
+        internal static void ApplyCompatPrecedence()
+        {
+            List<string> names = new List<string>();
+            List<Assembly> asms = new List<Assembly>();
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) { names.Add(a.GetName().Name); asms.Add(a); }
+            CompatResolveCore.Target[] table = CompatResolveCore.Targets;
+            foreach (int i in CompatResolveCore.Loaded(table, names.ToArray()))
+            {
+                CompatResolveCore.Target t = table[i];
+                string key = t.Asm + "/" + t.Type + "." + t.Method;
+                if (sCrDone.Contains(key)) continue;
+                sCrDone.Add(key);
+                Assembly a = asms[names.IndexOf(t.Asm)];
+                string line = CompatResolveCore.Line(t, ShortMvid(a), CrApply(a, t, CompatResolveCore.Slot(table, i)));
+                AppliedLog().Add(line);
+                sCrLines.Add(line);
+            }
+        }
+
+        // Called at world load (Instantiator), after ApplyCompatPrecedence: the lines go to ts3native.log once.
+        internal static void CompatPrecedenceLog()
+        {
+            while (sCrLines.Count > 0 && DiagLine(sCrLines[0])) sCrLines.RemoveAt(0);
+        }
+
+        static string CrApply(Assembly a, CompatResolveCore.Target t, int slot)
+        {
+            Type type;
+            try { type = a.GetType(t.Type, false); } catch (Exception e) { return "type lookup failed: " + e.GetType().Name; }
+            if (type == null) return "type not in this build, left alone";
+            if (slot < 0) return "no hook slot, left alone";
+            Type[] args;
+            string hook, stub;
+            switch (t.Kind)
+            {
+                case CompatResolveCore.Cleanup:
+                    if (sCvList == null) return "cleanupvfx not available (InteractionInstance.mVfxs not found)";
+                    args = Type.EmptyTypes; hook = "CleanupHook"; stub = "CleanupOrig"; break;
+                case CompatResolveCore.SurveyLot:
+                    args = new Type[] { typeof(StateMachineClient), typeof(InteractionInstance.LoopData) }; hook = "LoopHook"; stub = "LoopOrig"; break;
+                case CompatResolveCore.PortalStart:
+                    if (sSweSleeping == null || sSweResult == null) return "stairwaitend not available (ActiveUserEntry fields not found)";
+                    if (SweTasksOf(type) == null) return "no mSleepingTasks on the type, left alone";
+                    args = new Type[] { typeof(Sim) }; hook = "StartHook"; stub = "StartOrig"; break;
+                default: return "unknown kind";
+            }
+            const BindingFlags decl = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            if (type.GetMethod(t.Method, decl, null, args, null) == null) return "method not declared with the expected parameters, left alone";
+            if (Patch(type, t.Method, args, kCrHooks[t.Kind][slot], hook, stub)) return "ok";
+            List<object> log = AppliedLog();
+            return "refused: " + (log.Count > 0 ? log[log.Count - 1] : "?");
+        }
+
+        // ---- the fix steps the hooks share ----
+
+        // cleanupvfx (Batch592Logic.cs) after the mod's Cleanup.
+        static void CrCleanupAfter(object self)
+        {
+            try
+            {
+                InteractionInstance ii = self as InteractionInstance;
+                if (ii == null || sCvList.GetValue(ii) == null || GameStates.IsGameShuttingDown) return;
+                if (!ShortcutOn("cleanupvfx")) { PatchCounters()[3179]++; return; }
+                if (CvDisposeList(ii, true)) PatchCounters()[3178]++;
+            }
+            catch (Exception) { PatchCounters()[3180]++; }
+        }
+
+        // lifeguardquit (Batch590Logic.cs) before the mod's survey loop body; true = the loop ends here.
+        static bool CrSurveyStop(object self)
+        {
+            InteractionInstance ii = self as InteractionInstance;
+            Sim a = ii == null ? null : ii.InstanceActor as Sim;
+            bool quit = false;
+            try { quit = a != null && CompatResolveCore.SurveyStop(a.Occupation != null, a.Occupation != null && a.Occupation.CurrentJob != null); }
+            catch (Exception) { PatchCounters()[3072]++; }
+            if (!quit) return false;
+            if (ShortcutOn("lifeguardquit")) { a.AddExitReason(ExitReason.Finished); PatchCounters()[3070]++; return true; }
+            PatchCounters()[3071]++;
+            return false;
+        }
+
+        // One hook class per patched method (each stub receives that method's original body).
+        public class CrCv0 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+        public class CrCv1 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+        public class CrCv2 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+        public class CrCv3 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+        public class CrCv4 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+        public class CrCv5 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+        public class CrCv6 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+        public class CrCv7 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+        public class CrCv8 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+        public class CrCv9 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+        public class CrCv10 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+        public class CrCv11 { public void CleanupHook() { CleanupOrig(); CrCleanupAfter(this); } public void CleanupOrig() { } }
+
+        public class CrLq0
+        {
+            public void LoopHook(StateMachineClient smc, InteractionInstance.LoopData ld) { if (CrSurveyStop(this)) return; LoopOrig(smc, ld); }
+            public void LoopOrig(StateMachineClient smc, InteractionInstance.LoopData ld) { }
+        }
+
+        public class CrSwe0
+        {
+            public bool StartHook(Sim s)
+            {
+                AlarmHandle h = SweArm(this, s);
+                try { return StartOrig(s); }
+                finally { SweDisarm(h); }
+            }
+            public bool StartOrig(Sim s) { return false; }
+        }
+    }
+}
