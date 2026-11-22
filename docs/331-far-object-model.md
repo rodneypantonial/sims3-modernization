@@ -1,58 +1,59 @@
-# 331. Far-object model: parked lots and calculated object state for non-Sim work far from the household (2026-11-23)
+# 331. Far-object model: computed state for every non-Sim system far from the household (2026-11-23)
 
 Status: **design + static analysis only.** Nothing built, nothing queued. Rodney's request (2026-11-22): "Can we also make
-this into a deterministic state machine similar to our plan", then "Plan this too". Companion of the far-Sim model
-(docs/324, branch `feature/far-sim-model-1122`), whose structure, tiers, one-owner rule, sidecar and phase format this
-doc follows. Branch `feature/far-object-model-1123`. Ledger §585 (docs/51).
+this into a deterministic state machine similar to our plan", then "Plan this too". **Revised 2026-11-23 after his
+decision on the first version: compute everything.** In his words: "we still compute those with timers instead of
+letting them go off on their own. For everything that doesn't compute, we compute them because they will eventually add
+up on unbounded worlds." So a parked lot holds **all** of its timers, no timer wakes a lot, and every class that has no
+closed form gets a computed model with a seeded event log (§3, §4). Exceptions are only where computing is impossible
+or unsafe (§5).
 
-Inputs: docs/329 (non-Sim split, `[Diag] NonSimSplit`, branch `feature/nonsim-split-1122`; **its queue ran
-2026-11-22, 5/5 PASS**, and §2 below uses those measured bands; docs/329 §3 still shows the provisional table), docs/160
-(sim budget m1122), docs/326 (prior art, ideas #1-#12, pitfalls P1-P10; branch `feature/unbounded-sim-research-1122`),
-docs/330 (our own loop costs; branch `feature/ts3fixes-loop-cost-1122`), docs/320 (large worlds, §2 cost table, §7
-region streaming), docs/321 (unbounded sweep, lane A lifecycle hub), docs/243 (unseen-lots study: option D2 "lots
-suspended, fast-forward on seen"), docs/328 (compat rules, runtime precedence; branch `feature/compat-resolve-1122`).
-EA script DLLs decompiled read-only in `game-copy/decompiled/` (nothing quoted here). Tags: **[verified]** read in the
-decompile, our source or the run data named; **[measured]** a run; **[inferred]** reasoning, still to confirm (docs/51
-§585).
+Companion of the far-Sim model (docs/324, branch `feature/far-sim-model-1122`), whose structure, tiers, one-owner rule,
+sidecar and phase format this doc follows. Branch `feature/far-object-model-1123`. Ledger §585 (docs/51).
+
+Inputs: docs/329 (non-Sim split, `[Diag] NonSimSplit`, branch `feature/nonsim-split-1122`; its queue ran 2026-11-22,
+5/5 PASS; docs/329 §3 now holds the measured table), docs/160 (sim budget m1122), docs/326 (prior art, ideas #1-#12,
+pitfalls P1-P10; branch `feature/unbounded-sim-research-1122`), docs/330 (our own loop costs; branch
+`feature/ts3fixes-loop-cost-1122`), docs/320 (large worlds, §2 cost table, §7 region streaming), docs/321 (unbounded
+sweep, lane A lifecycle hub), docs/243 (unseen-lots study: option D2 "lots suspended, fast-forward on seen"),
+docs/328 (compat rules, runtime precedence; branch `feature/compat-resolve-1122`). EA script DLLs decompiled read-only
+in `game-copy/decompiled/` (nothing quoted here). Tags: **[verified]** read in the decompile, our source or the run
+data named; **[measured]** a run; **[inferred]** reasoning, still to confirm (docs/51 §585).
 
 ## 0. Short answer
 
-- **Measured (nonsim-split-1122, 10 min seeded, 2026-11-22):** per-lot and per-object work that is far (>= 150 m) and
-  not household is **27.7 / 33.9 / 11.8 ms/s (BP / IP / SV)** [measured]. Another **~39-40 ms/s per world** of the
-  same class (world-lot alarms, yielding-alarm tasks, one-shot functions) has no position in the probe, so its far share
-  is unknown. `SimUpdate` (97-109 ms/s) is Sim-driven and belongs to docs/324; services, traffic and our own loops are
-  throttle work (class c), not this model.
-- **The unit is the lot, not the object.** EA puts an object's alarms on its lot's `AlarmManager`; only Sims and
-  lot-less objects use `AlarmManager.Global` [verified, `GameObject.AddAlarm`]. `Lot.Simulate` runs that manager, door
-  privacy, detail priority and reaction pulses per lot [verified]. A **parked lot** skips its alarm manager and its
-  Sim-dependent passes; EA keeps running everything else.
-- **Wake on anything not allow-listed.** A parked lot holds only timers whose callback is on an allow-list with a
-  catch-up handler. Any other timer coming due wakes the lot before its due time, so it fires at its real time as in
-  vanilla. Fire, Sim spawns, object destruction, opportunities and anything household-facing are never held.
-- **Catch-up is exact EA code or a closed form, applied at unpark.** EA itself fires an overdue repeating alarm once
-  and skips the missed periods [verified, `AlarmManager.Simulate`], so "just resume" would lose growth days. Each
-  allow-listed class gets a handler: closed form (fishing spots, puddle evaporation, fish-tank dirt, seasons sliders),
-  seeded replay of EA's daily roll (plants, spawners), or "fire once" where that equals vanilla.
-- **Household untouched:** the household home lot, any lot a household Sim stands on, routes to or is travelling to,
-  the active and visited lot, objects a household Sim owns, uses or reserves, and every lot while the household table is
-  stale (unknown scope) never park. Default off. Nothing new in the .sims3: before every save all parked lots unpark and
-  catch up, so EA writes EA state.
-- **Gain [inferred]:** ceiling ~39-51 / 46-58 / 24-36 ms/s (BP / IP / SV), realised **~20-40 / 23-46 / 12-29 ms/s**
-  (2-5% of the sim thread), part of it shared with docs/324 (residential reaction pulses need far NPCs on the lot;
-  commercial lots pulse even when empty). The
-  larger value is scaling: on a 4x world this cost grows with lot count today and stays bounded by the lots near the
-  viewers with the model (§8). A second value is flattening daily alarm bursts (docs/320 §2 row 7: world lot alarm pass
-  up to 956 ms) [inferred].
-- **Phases P0-P6: ~13-20 h agent time**, plus ~20 game jobs (§10). P0 (final measurement, §7) needs a small managed
-  probe on top of `[Diag] NonSimSplit`: designed here, not built.
+- **Measured (nonsim-split-1122, 10 min seeded, 2026-11-22):** far (>= 150 m), non-household per-lot and per-object
+  work is **27.7 / 33.9 / 11.8 ms/s (BP / IP / SV)** of class b, plus 8.9 / 10.0 / 10.5 ms/s of far lot alarm
+  callbacks, plus **~39-40 ms/s per world** of world-lot alarms, yielding-alarm tasks and one-shot functions without a
+  position, plus ambient traffic (BP 10.7) [measured]. `SimUpdate` (97-109 ms/s) is the far-Sim model's (docs/324).
+- **The unit is the lot.** EA puts an object's alarms on its lot's `AlarmManager`; only Sims and lot-less objects use
+  `AlarmManager.Global` [verified, `GameObject.AddAlarm`]. A **parked lot** runs none of its timers, no reaction
+  pulses, no door privacy, no zombie pass and no own-thread object loops. Its state is a pure function of
+  `(seed, version, park start, now, recorded world history)` and is evaluated only when read or at promotion.
+- **Every timer is computed, none fires on its own.** Each held timer has a model (§4): closed form, seeded schedule,
+  or (for callbacks without a dedicated model yet) a recorded fire list replayed through EA's own callback at
+  promotion. Outcomes that need a real object or Sim (spawn, burn, destroy, create, Sim arrival) go into a
+  **deterministic event log** and are materialised at promotion through EA's own code, in time order. Sim outcomes
+  hand off to docs/324 (T3 / T4).
+- **Exceptions (§5), each with a reason and a later path:** household-facing timers pass through at their real time
+  (household rule), fire within reach of a household lot, Sim or object stays EA's, unknown scope parks nothing,
+  own-thread classes from mods without a pause hook stay live, and the world-global Seasons loop keeps running (it is
+  one loop for the world, not lot work; its lot effects are computed).
+- **Household untouched**, unchanged from the first version: household lots, lots with a household Sim or its route
+  target, the active and visited lot, objects a household Sim owns, uses or reserves never park; a stale household
+  table parks nothing. Default off. Nothing new in the .sims3: before every save all lots materialise their logs and
+  unpark, so EA writes EA state.
+- **Gain [inferred]:** ceiling ~54-77 / 57-76 / 35-55 ms/s, realised **~35-65 / 35-65 / 20-45 ms/s** (BP / IP / SV;
+  3.5-6.5% of the sim thread). On a 4x or streamed world all object work is near-only (§9).
+- **Phases P0-P8: ~24-34 h agent time, ~50 game jobs** (§11).
 
 ## 1. Goal, rules, tiers
 
 ### 1.1 Goal
 
-Cut the sim-thread cost of lots and objects the player cannot see and no household Sim touches, so that non-Sim cost
-follows the lots near the viewers, not the lot count of the world (AGENTS.md "Build for unbounded worlds"). The player's
-lots and Sims see no difference.
+Cut the sim-thread cost of every lot and object the player cannot see and no household Sim touches, so that non-Sim
+cost follows the lots near the viewers, not the lot or object count of the world (AGENTS.md "Build for unbounded
+worlds"). The player's lots and Sims see no difference.
 
 ### 1.2 Hard rules (each one a code-level check)
 
@@ -62,408 +63,475 @@ lots and Sims see no difference.
    owns (household inventory, `CarOwnable` of the household, owned-by component), is using, has reserved or is routing
    to. No fresh household table = no lot parks (unknown scope counts as household). Use the shared predicates
    (`Fixes.HouseholdExempt`, `mods/ts3fixes/src/PlayerSims.cs`; native `HhExempt`). `[Experimental] HouseholdToo=1`
-   does **not** apply: parking is a skip (docs/271).
-2. **Never held, always live** (§3.4): fire and anything that can start a fire, anything that spawns or kills Sims,
-   destroys objects other than its own spawned children, raises events the household listens to, touches money of a
-   household, or starts an opportunity, situation or service. Such timers wake the lot.
-3. **One owner per lot** (docs/326 #2): a lot is advanced by EA or held by the model. A lot parks only when every Sim
-   on it, or routing to it, is model-owned (docs/324 T3 / T4) or there is none. A lot never parks with an EA-owned
-   Sim on it.
-4. **Default off.** ts3fixes `farobj` (master) + `farobjlot` (lot parking) + `farobjworld` (world-lot object holds,
-   later phase). Diagnostics separate and off (`[Diag] FarObjProbe`, §7).
-5. **Sidecar only, deltas only.** Nothing new in the .sims3. Before every save the model unparks every lot through the
-   catch-up (§4.3). `<Save>.farobj.json` holds only the generator version and the per-lot park start (for a crash
-   between park and save, rule 7). Missing or mismatched sidecar = ignored and logged.
-6. **Never cull.** The model never deletes an object, a lot or an alarm. Spawned children that EA would have deleted
-   are deleted by EA's own callback in the catch-up.
-7. **Clean up on load.** Parking writes nothing into EA state (timers stay in EA's queue untouched, §4.1). A load with
-   the switch off, or after a crash, finds overdue timers that EA fires once on the first pass: the same as a long lag
-   spike in vanilla. The sidecar lets the model run the catch-up for those lots on the first pass when the switch is on.
+   does **not** apply: parking is a skip, the event log a fake (docs/271).
+2. **Compute, never fire.** A parked lot's timers never run on their own and never wake the lot. Promotion comes only
+   from viewers, household triggers, Sim arrivals, on-demand reads, save, travel and switch-off (§6.2). The only timers
+   that run at their real time are household-facing ones (exception E1, §5), and they run alone through our dispatch,
+   without unparking the lot.
+3. **One owner per lot** (docs/326 #2): EA or the model. A lot parks only when every Sim on it, or routing to it, is
+   model-owned (docs/324 T3 / T4) or there is none.
+4. **Event log, materialised exactly.** Outcomes needing a real object or Sim are pending events with a computed time,
+   kind, subject and seed; at promotion they run through EA's own code in time order (§6.3). Sim outcomes are handed to
+   docs/324, which owns every Sim.
+5. **Default off.** ts3fixes `farobj` (master) + `farobjlot` (lot parking) + `farobjworld` (world-lot objects) +
+   `farobjfire` (fire model) + `farobjtraffic` (traffic model). Diagnostics separate and off (`[Diag] FarObjProbe`,
+   §8).
+6. **Sidecar only, deltas only.** Nothing new in the .sims3. Before every save the model materialises every log and
+   unparks every lot (§6.4). `<Save>.farobj.json` holds the generator version and, per parked lot, the park start and
+   the weather-history range it read, so a crash between park and save can be repaired (rule 8). Missing or mismatched
+   sidecar = ignored and logged.
+7. **Never cull.** The model deletes nothing on its own. A destroy happens only as a materialised EA event (a burn, a
+   spawner's delete-untaken, a harvestable's fade), through EA's code.
+8. **Clean up on load.** Parking writes nothing into EA state (timers stay in EA's queue, objects untouched until
+   materialisation). A load with the switch off, or after a crash, finds overdue timers that EA fires once on its first
+   pass: vanilla lag semantics. With the switch on, the sidecar lets the model compute and materialise those lots on
+   the first pass instead.
 
 ### 1.3 Tier ladder (lots)
 
 Viewer points as docs/324 §1.3: camera target, camera position, every household Sim. Lot distance = distance from the
 nearest viewer point to the lot's centre minus its half diagonal (docs/329 lot table, `Lot.GetCenterPosition`,
-`GetClosestCornerToPoint` [verified there]), so a big lot counts by its near edge. Radii in metres from the ini, never
-fractions of the world.
+`GetClosestCornerToPoint` [verified there]). Radii in metres from the ini, never fractions of the world.
 
 | Tier | Which lots | Enter | Leave | What runs |
 |---|---|---|---|---|
 | **H** | rule 1 | always | never | full EA |
-| **L1 Live** | lot distance < 150 m; in the camera frustum; holds an EA-owned Sim or one routes to it; has a fire, a burning object or a held-never timer due within `WakeLeadMin`; in a situation, party, service visit or opportunity; observed (map selection, Edit Town, lot info) | at once | to L2 when no trigger holds | full EA |
-| **L2 Ready** | 150-200 m, or past 200 m for less than `ParkDwellMin` (30 sim-min) | from L1 | to L3 at a periodic pass (every 5 s real) past 200 m after the dwell | full EA (hysteresis band; catch-up is done here on the way back) |
-| **L3 Parked** | past 200 m, dwell met, eligible (§3) | from L2 at a safe point (§4.1) | unpark by time-to-view, wake timer, rule-1 trigger, Sim arrival, save, travel, switch off | lot alarm manager skipped; door privacy, zombies and reaction pulses skipped; held timers waiting for catch-up |
+| **L1 Live** | lot distance < 150 m; in the camera frustum; holds an EA-owned Sim or one routes to it; a fire within reach of a household lot, Sim or object (E2); in a situation or party with a household Sim; observed (map selection, Edit Town, lot info) | at once | to L2 when no trigger holds | full EA |
+| **L2 Ready** | 150-200 m, or past 200 m for less than `ParkDwellMin` (30 sim-min) | from L1 | to L3 at a periodic pass (every 5 s real) past 200 m after the dwell | full EA (hysteresis band; materialisation finishes here on the way back) |
+| **L3 Parked** | past 200 m, dwell met, eligible (§6.1) | from L2 | promotion (§6.2) | nothing of the lot's own: state computed, events logged |
 
-Why 200 m and not docs/324's 450 m: a parked lot is not a moved Sim. Catch-up is a state write out of view, with no
-spawn or route (except allow-listed spawner children, placed by EA's own code), so the risk is lower; and a lot with
-an EA-owned Sim (docs/324 T1 / T2, < 450 m) never parks anyway (rule 3). In practice an NPC-occupied lot parks only
-when its Sims reach T3. Per-world T3 edge changes in docs/324 (decision 1, ~300 m for SV) move this indirectly.
+200 m is Rodney-approved as a recommendation (decision 1, §12) and stays unless it conflicts with docs/324: a lot with
+an EA-owned Sim (T1 / T2, < 450 m) never parks anyway (rule 3), so an NPC-occupied lot parks only when its Sims reach
+T3.
 
-**Lot level versus object level.** Lot-level parking is the default: EA's driver is the lot (§2.2), the lot table
-already exists (docs/329), and one check per lot per pass covers all its objects. Object-level holds are needed only
-for (a) objects on the world lot (`AlarmManager.Global`, no lot), and (b) objects with their own script thread
-(`TreeOfProsperity` runs a `OneShotFunction` loop every 0.25 sim-min [verified]). (a) is phase P5 behind
-`farobjworld` and shares the dispatch-hold hook docs/324 §5.2 needs for alarms on T3 Sims. (b) is left live in this
-design: holding a coroutine is what docs/243 rejected (stale waits, wake storms) [verified there].
+**Lot level and object level.** Lot-level parking is the default: EA's driver is the lot (§3.1) and one check per lot
+per pass covers its objects. Object-level holds cover the rest: lot-less objects on the world lot (`AlarmManager.Global`
+by `Timer.ObjectRef`) and objects with their own script thread (§4.9), both keyed by the object's position band.
 
 ## 2. Inventory: what scales with world size or object count
 
 ### 2.1 Measured split (nonsim-split-1122, 2026-11-22, all jobs PASS) [measured]
 
-`node tools/harness/nonsim-split-report.ts` in the `nonsim-split-1122` worktree. ms per wall second over a 698-699 s
-dump, seed 12345, `-disablestoryprogression`, heavy probes on (self cost ~0.3 us per run). Rows are the docs/329 owner
-classes; "far" = bands >= 150 m, household rows apart. Class b = per-lot / per-object state.
+`node tools/harness/nonsim-split-report.ts` in the `nonsim-split-1122` worktree; the same table is now in docs/329 §3.
+ms per wall second over a 698-699 s dump, seed 12345, `-disablestoryprogression`, heavy probes on (self cost ~0.3 us
+per run). "far" = bands >= 150 m, household rows apart; "-" = no position (global row).
 
-| Owner (class) | BP total / far | IP total / far | SV total / far | Model |
+| Owner (docs/329 class) | BP total / far | IP total / far | SV total / far | Model here |
 |---|---:|---:|---:|---|
 | `SimUpdate` (b, Sim-driven) | 101.4 / 28.0 | 97.4 / 26.5 | 108.8 / 34.6 | docs/324 (far part); household 60-67 stays |
-| `StateMachine` tasks (c, global) | 34.4 / - | 35.4 / - | 34.3 / - | unknown owners (§7); not this model until placed |
-| `Lot`: reaction broadcaster pulses (b) | 26.1 / 19.4 | 22.4 / 18.7 | 7.6 / 5.9 | this model; residential part shared with docs/324, commercial lots pulse even when empty |
-| `WorldLot` (b, global: world alarm manager) | 20.0 / ? | 27.5 / ? | 24.1 / ? | this model for lot-less objects (P5); Sims' alarms are docs/324 |
-| `Lot`: zombies, door privacy, rest (b) | 8.9 / 6.7 | 15.7 / 13.1 | 6.1 / 4.7 | this model |
-| `Lot`: alarms, other callbacks (c) | 11.9 / 8.9 | 12.0 / 10.0 | 13.7 / 10.5 | partly (allow-listed callbacks only) |
-| `Lot`: detail priority (c) | 9.7 / 7.2 | 11.2 / 9.3 | 6.1 / 4.7 | no (engine LOD request; stays) |
-| `Lot`: alarms, object state: spawners, plants, wildflowers, spoil (b) | < 3 / - | 2.2 / 1.9 | < 3 / - | this model; low in a 10-min window (§2.3) |
-| `AlarmOneShot` (b, global: yielding alarms) | 7.8 / ? | 9.7 / ? | 12.5 / ? | this model via its owner's lot (P0 places them) |
-| `OneShotFunction` (b, global) | 10.9 / ? | 2.2 / ? | 3.1 / ? | per-object threads (e.g. Tree of Prosperity): live (§1.3) |
-| `Services` (b, global) | 10.8 | 13.7 | 10.7 | no: service Sims are docs/324 / throttle |
-| `UpdateTrafficTask` (b, global) | 10.7 | (< 2) | (< 2) | no: ambient cars, throttle (§3.3) |
-| `SeasonsManager` (b, global) | 5.8 | 9.4 | 7.9 | no: one world-global loop, closed form but visible (weather) |
-| our loops: `DeadRefSweepRun`, viewer push, `StuckWatchdog`, `OdSweep` (c) | 36.2 | 35.9 | 41.4 | docs/330 (ours, fixed without any model) |
-| `SimBuilderTask` (c) | 6.7 | 16.7 | 15.0 | no |
-| engine (d): anim / loco / publish of non-Sims, preLoco, svcUpdate, scheduler, rest | 304.7 | 288.1 | 300.3 | no (anim of far objects: §3.3 note) |
+| `StateMachine` tasks (c, global) | 34.4 / - | 35.4 / - | 34.3 / - | owners unknown; P0 places them, then §4 by owner |
+| `Lot`: reaction broadcaster pulses (b) | 26.1 / 19.4 | 22.4 / 18.7 | 7.6 / 5.9 | §4.1 |
+| `WorldLot` (b, global: world alarm manager + world-lot pulses) | 20.0 / - | 27.5 / - | 24.1 / - | §4.3 (objects); Sims' alarms docs/324 |
+| `Lot`: zombies, door privacy, rest (b) | 8.9 / 6.7 | 15.7 / 13.1 | 6.1 / 4.7 | §4.10 |
+| `Lot`: alarms, other callbacks (c) | 11.9 / 8.9 | 12.0 / 10.0 | 13.7 / 10.5 | §4.2 |
+| `Lot`: detail priority (c) | 9.7 / 7.2 | 11.2 / 9.3 | 6.1 / 4.7 | kept (engine LOD request, render-facing) |
+| `Lot`: alarms, object state (b) | < 3 / - | 2.2 / 1.9 | < 3 / - | §4.4, §4.5 |
+| `AlarmOneShot` (b, global: yielding alarms) | 7.8 / - | 9.7 / - | 12.5 / - | §4.3 |
+| `OneShotFunction` (b, global: own-thread objects and functions) | 10.9 / - | 2.2 / - | 3.1 / - | §4.9 |
+| `Services` (b, global) | 10.8 | 13.7 | 10.7 | service Sims: docs/324 |
+| `UpdateTrafficTask` (b, global) | 10.7 | (< 2) | (< 2) | §4.6 |
+| `SeasonsManager` (b, global) | 5.8 | 9.4 | 7.9 | world loop stays (E5); lot effects §4.7 |
+| our loops: `DeadRefSweepRun`, viewer push, `StuckWatchdog`, `OdSweep` (c) | 36.2 | 35.9 | 41.4 | docs/330 |
+| `SimBuilderTask` (c) | 6.7 | 16.7 | 15.0 | Sim outfits: docs/324 |
+| engine (d) | 304.7 | 288.1 | 300.3 | no |
 
-Report line "far-lot model could remove (class b, >= 150 m, household excluded)": **27.7 / 33.9 / 11.8 ms/s**
-[measured]. It counts the lot rows above plus small object rows; it excludes `SimUpdate` (docs/324) and the
-no-position rows.
+### 2.2 Unmeasured
 
-### 2.2 Top classes, ranked by measured far ms/s
+Not in the 10-min window or without a position: daily plant bursts (~05:00), spawner rolls, wildflower lifecycles,
+Seasons-era dormancy, story progression's object side (off in the queue), pets' objects, traffic by band,
+`StateMachine` owners. Daily alarm bursts grow with the lot count: docs/320 §2 row 7 measured a 956 ms world lot alarm
+pass [measured there]. P0 (§8) measures all of them.
 
-| Rank | Class | Far ms/s (BP / IP / SV) | Closed form? (§3) |
-|---|---|---|---|
-| 1 | Lot reaction pulses (`Lot.UpdateReactions`) | 19.4 / 18.7 / 5.9 | not state: broadcaster pulses; residential lots pulse only with Sims, commercial lots always |
-| 2 | Lot alarms, other callbacks (pets, phone, meta autonomy, neighbour chores, ours) | 8.9 / 10.0 / 10.5 | per callback: some fire-once, most wake (§3.2) |
-| 3 | `Lot.Simulate` rest: door privacy, zombies | 6.7 / 13.1 / 4.7 | no state to compute: Sim-driven, skipped while no Sim |
-| 4 | World-lot alarms of lot-less objects (inside `WorldLot` 20-28) | unmeasured share | per callback (P5) |
-| 5 | Object-state alarms: plants, spawners, wildflowers, fish tanks, spoil | ~2 (10-min window) | plants partly, spawners by seeded replay, fishing spots and puddles yes (§3.2) |
-
-Unmeasured (not in the 10-min window or no position): daily plant evaluation bursts at ~05:00, spawner rolls,
-wildflower lifecycles, Seasons-era plant dormancy, story progression's object side (off in the queue), pets' objects,
-Edit-Town-placed community-lot objects, traffic by band, `StateMachine` owners. §7 measures them.
-
-### 2.3 Why object state is small in the window, and why it still matters
-
-Plants evaluate once per sim-day [verified, `Plant` daily alarm], spawners every few sim-hours, fish tanks every 8-13
-sim-hours [verified, agent read of the classes listed in §3.2]. A 10-minute run covers well under one sim-day at the
-harness speed, so these rows sit near zero, and the cost they do have comes in bursts: one alarm pass per lot when the
-day's alarms come due. docs/320 §2 row 7 measured a 956 ms world lot alarm pass [measured there]. With N lots this
-burst grows with N; parking flattens it to the lots near the viewers, and catch-up runs spread (§5).
-
-## 3. The state model per class
-
-### 3.1 How EA advances non-Sim state [verified]
+## 3. How EA advances non-Sim state [verified]
 
 - `GameObject.AddAlarm*` puts an alarm on `mLotCurrent.AlarmManager`; only a Sim or an object with no lot uses
   `AlarmManager.Global` (the world lot's manager).
 - `Lot.Simulate` is a threaded script loop per lot: its `AlarmManager.Simulate()`, `UpdateDoorPrivacy()`,
   `UpdateDetailPriority()`, then `UpdateReactions` (+ `UpdateNumZombiesOnLot` with EP7) when `ShouldSimulate` (active
   lot, world lot, active Sim's lot or any commercial lot) or when `mBroadcastersWithSims` is not empty; otherwise it
-  sleeps `kInactiveLotSleepTicks` (30). An inactive far lot therefore still runs its alarm pass every ~30 ticks.
-- `AlarmManager.Simulate` pops every due timer in time order. A repeating timer that is late is rescheduled past "now"
-  and **fires once**; the missed periods are skipped. A timer whose callback target is a script object with no proxy is
-  dropped. A yielding timer becomes an `AlarmOneShot` task (`Simulator.AddObject`); a throwing repeating timer is
+  sleeps `kInactiveLotSleepTicks` (30). An inactive far lot still runs its alarm pass every ~30 ticks.
+- `AlarmManager.Simulate` pops every due timer in time order. A late repeating timer is rescheduled past "now" and
+  **fires once**; missed periods are skipped. A timer whose callback target has no proxy is dropped. A yielding timer
+  becomes an `AlarmOneShot` task (`InvokeYieldingAlarm` -> `Simulator.AddObject`); a throwing repeating timer is
   removed for the session (`AlarmKillLog.cs` covers this).
-- `UpdateAlarmTime` / `SetNewAlarmTime` reschedule a timer through a clone and keep its handle (EA's own API).
+- Each `Timer` carries `CallBack`, `ObjectRef` (`IAlarmOwner`), due time, repeat length and unit, yield flag.
+- `ReactionBroadcaster` registers on its owner's lot (lot-less ones on the world lot); a pulse at most about once per
+  sim-minute does one `Queries.GetObjects<Sim>(pos, PulseRadius)` and processes up to `MaxSimsToProcessPerTick` Sims.
+- `UpdateNumZombiesOnLot` counts zombies on the lot every `kSearchForZombieInterval`; at `kNumZombiesToDance` with no
+  stereo and the lot's `ZombieDanceTimeOut` at 0 it adds a zombie dance stereo; it decrements the lot's timeout by
+  elapsed time.
 
-### 3.2 Per class
+## 4. Computed models, every class
 
-Formulas use EA's tuning field names as read in the decompile (values from tuning, not quoted). "Seeded replay" =
-run EA's own roll per missed period with `S = H_v(lotId, objectId, periodIndex, worldId)` (fixed 64-bit mix, generator
-version v, docs/324 §2.1 style), so the same save + same version gives the same catch-up.
+Notation: **seed** `S(k) = H_v(lotId, objectId, timerKey, k, worldId)` (fixed 64-bit mix, generator version v, k = the
+period or roll index; docs/324 §2.1 style). Same save + same version = same log on every machine and reload. EA's own
+rolls use the shared game RNG, so no computed run matches an unparked run draw for draw; vanilla is not repeatable
+draw for draw either. Models are judged by distributions in P5 shadow calibration (§11). **World history**: a ring
+buffer, recorded while the game runs, of `(time, weather kind, intensity, temperature, FrostLevel, snow, wet,
+season)` at every weather change (from `SeasonsManager`), so lot models read the real weather, not a guess.
 
-| Class | Driver + interval [verified] | Closed form? | State at t (formula) | Breaks closed form / side effects | Handler |
-|---|---|---|---|---|---|
-| **Plant** (`Gardening.Plant`, `EvaluatePlantGrowth`) | daily `AddAlarmDay` at ~5:00 + jitter `kDailyEvaluatePlantGrowthVarianceInSimMinutes`, persisted | **partly** | per day: perf = `kGrowthPerformanceBase` + `PerformanceBonusFromWater[dampness]` + `kGrowthPerformanceFertilizer` x `mFertilizerValue`, x (1 - `kGrowthPerformancePenaltyWeeds`) with weeds, clamped [`mPlantSpecificMinPerformence`, 100]; `GrowthProgress` += perf, >= 100 = next stage; water -= `WaterDecay` x hours (rain unsheltered = full); dampness thresholds `kSoilWetWaterLevel` / `kSoilDryWaterLevel`; fertilizer days -1 per day; dormant when `SeasonsManager.FrostLevel` > `kDormantFrostThreshold` | weed roll each day (`RandomGen`) feeds back into perf: path-dependent; `kPlantChangedGrowthState` / `kGrewPlantToMaturity` events; death at min perf | seeded replay day by day (pure arithmetic + one roll per day), then one EA evaluation for the last day; events raised once |
-| **HarvestPlant** (`PostGrowthEvaluation`, `CreateHarvestables`, `DeleteHarvestables`) | on entering Harvest; one-shot fade alarm after `HarvestStateDurationMin..Max` days | **no** | yield = round(Gauss(`NumHarvestablesMin`, `NumHarvestablesMax`)) capped by `NumLifetimeHarvestables` | spawns objects with Gaussian quality, deletes them later, barren -> `SetDead` | EA's own callbacks in order at unpark, once per missed transition (exact EA code, spread) |
-| **ObjectSpawner** (rocks, gems, insects, seeds, dig sites) | one-shot re-armed by `UpdateSpawnAlarm`: `SpawnFrequency[0..1]` hours; at capacity `DeleteUntakenObjectFrequency`; NeverPersisted | **no** (expected value yes) | per roll: spawn if r < `SpawnChance` + `PercentChanceBoost`, up to `MaxSpawnCapacity` | spawns at random spots; deletes the oldest untaken; opportunity hooks; save resets the alarm (NeverPersisted) | replay k = missed rolls, capped at `MaxSpawnCapacity` (bounded work), EA's callback |
-| **Wildflower** | lifespan alarms `kBaseLifespan` + jitter days; spring global hourly spawn per community lot | no | - | random lot order and placement; winter kills all | world-global spawn alarm: live; per-flower lifespan alarm: fire once (death is idempotent) |
-| **FishingSpot** | 3 daily alarms at `HourActive` / `HourDeplete` / `HourInactive`, NeverPersisted | **yes** | active iff hour in [`HourActive`, `HourInactive`) | VFX only | fire-once of the latest due alarm = exact state |
-| **FishTank** | repeating: dirt every `kIntervalToIncreaseDirtiness`, filthy kill every `kIntervalToKillFishWhenFilthy`, hunger kill every `kIntervalToKillHungryFish`; per fish unfed after skewed `kTimeForFishToBecomeUnfed` | **partly** | dirt = floor(dt / interval) steps (+ Bernoulli `kChanceForAdditionalDirtinessIncrease` per fish) | random fish killed; woohoo spawns fish | seeded replay of k steps (dirt), EA's kill callback per step; tanks are rare far from the household [inferred] |
-| **Puddles** (`PuddleManager`) | lot one-shot `EvaporatePuddle` after `kPuddleTerrainLifetime` / floor lifetime; flowing puddles repeat `SpreadPuddle` | evaporation yes, spread no | gone iff t > spawn + lifetime | random tile spread | evaporation: fire once; a spreading source (broken object) = wake (it is a broken-object state the lot owner fixes) |
-| **Seasons snow / frost / leaves** (`SeasonsManager.Simulate`) | one global threaded loop | yes given the weather queue | snow += 100 h / `kSnowAccumulationTime[i]`, minus melt terms, clamp 0-100 | world-global, visible | **not parked**: global, cheap (6-9 ms/s), visible everywhere |
-| **LeafPile** | no timer (created by Rake) | static | - | - | nothing to do |
-| **Tree of Prosperity** | own `OneShotFunction` loop every 0.25 sim-min + 4 h fruit alarm | fruit cycle yes, rest no | fruit index = start + floor(dt / `kHoursToTreeReset`) | AOE queries, random VFX shows | live (own thread, §1.3); fruit alarm fire-once |
-| **PreparedFood spoil** (`ForceSpoil`, `mSpoilageAlarm`) | one-shot, persisted, re-armed per stage: `kBaseTimeToNextFoodSpoilageStage` hours, x `FridgeSpoilageMultiplier` in a fridge (`FridgeTuning.SpoilageMultiplier`; -1 pauses: alarm removed, `mSpoilageTimeLeft` kept) | **yes** while the food does not move | stage n reached at n x base x multiplier after `mTimeOfCreation`; quality steps down to the last spoil state, then stops | each stage makes a disgust broadcaster + flies VFX and calls `SharedFridgeInventory.FoodSpoiledCallback` (docs/615 `spoilbroadcast` fixes a leak here) | closed form: run EA's `ForceSpoil` once per missed stage (bounded: few stages) so broadcasters and callbacks are EA's |
-| **Dirty dishes** (`ServingContainerSingle` / `Group`, `mDirtyAlarm`) | one-shot `kMinutesUntilDirty` after eating | **yes** | dirty iff t > eaten + `kMinutesUntilDirty` | dirty broadcaster | fire once |
-| **TrashPile, LitterPile** | one-shot `kMinutesToOld`, `kMinutesToAncient`; `kMinutesToStartStinkEffect` | **yes** | age class by elapsed minutes | smelly broadcaster, flies VFX | fire each missed one-shot once, in order |
-| **Dirt, breakage, trash cans, pet bowls, litter boxes, water troughs** (`CleanableComponent.DirtyInc`, `RepairableComponent.UpdateBreakage`, `Trashcan`, `PetBowl`, `LitterBox`, `WaterTrough`) | **use only** (no timer) | n/a | unchanged while no Sim uses them | - | nothing to do: a parked lot has no EA-owned Sim |
-| **Fireplace** catch-fire check | repeating `MinsPerCatchOnFireCheck`, `kChanceCatchFire` / `kChanceCatchFireWhenNoSimsInRoom` | no | - | can start a fire | never held: a lit fireplace keeps the lot L1 (§3.3) |
-| **Lot reaction pulses** (`Lot.UpdateReactions`) | residential lot: every pass while `mBroadcastersWithSims` is not empty; **commercial lot and world lot: every pass, full lot** (`ShouldSimulate`); each broadcaster pulses about once per sim-minute with one `Queries.GetObjects<Sim>` per pulse | n/a (no state) | - | needs Sims in its radius to do anything | skipped while parked: a parked lot has no EA-owned Sim (rule 3), so the pulses find nobody [inferred: model-owned T3 Sims are hidden and inert, docs/324 §5.2]. Far **commercial** lots pulse even when empty, so part of this row is this model's alone (I-585-2) |
-| **Door privacy, zombies** (`UpdateDoorPrivacy`, `UpdateNumZombiesOnLot`) | every lot pass | n/a | - | Sim-driven | skipped while parked, same reason; the next live pass recomputes from the Sims present [inferred, I-585-3] |
-| **Detail priority** (`UpdateDetailPriority` -> `World.LotSetDetailPriority`) | every lot pass | n/a | - | engine LOD request | kept: render-facing and cheap per lot |
+### 4.0 Timer table: every held timer and how it is computed
 
-### 3.3 Classes that stay live (never parked, never held)
+At park the lot's timers are read from EA's queue (read only) into the lot's census. Each is matched by callback
+declaring type + method to a model:
 
-Fire (`Fire`: smolder, spread and go-out alarms with random spread, object destruction and firefighter situations
-[verified]; a burning object anywhere on the lot or within its spread radius makes the lot L1). `FireManager.AddFire`
-by default creates fire only on a lot the active household owns or one already in a fire emergency [verified], so far
-NPC lots rarely burn; the callers (stoves, fireplaces, candles, fireworks, meteors, solar panels and more) stay live
-regardless, and a fireplace's catch-fire check is never held. Anything that spawns or kills Sims, burglars and repo, ghosts, service visits and
-situations, opportunities with a lot alarm (`Lot.AlarmManager` opportunity activation [verified, `Lot.cs`]), anything
-with household money, neighbour chores that create Sims' interactions, ambient traffic (`TrafficManager.UpdateTrafficTask` sleeps a random
-0.5-1 h, then spawns `CarTaxiLightweight` per lot, each with a `LiteDriver` task that drives to random commercial
-lots and destroys itself after 0.5-1 h [verified]: transient random spawns, not state; the fitting fix is a throttle
-that spawns only near the viewers (docs/326 #12), outside this model), `SeasonsManager`, objects with their own script
-thread. Rabbit holes have no per-tick work, only per-visit alarms [verified]; lights switch by room events, not timers
-[verified]; `Situation` and service alarms live on `AlarmManager.Global` [verified] and are docs/324's. These timers wake
-the lot (§4.2). Anim / locomotion of far non-Sim rigs (engine row, 47-75 ms/s) is not script work and not in scope;
-docs/329 lists it as class d [measured there].
+| Timer class (callback) | Model | Computed result | Pending events |
+|---|---|---|---|
+| `Plant` daily `EvaluatePlantGrowth` | seeded schedule (§4.5) | growth stage, progress, water, weeds, fertilizer days, dormancy | death (`SetDead`), harvest-state entry, state-change events |
+| `HarvestPlant` fade / delete, `PostGrowthEvaluation` | event log (§4.4) | harvestables alive at now | create / delete harvestables (compacted) |
+| `ObjectSpawner` spawn / delete-untaken | seeded schedule (§4.4) | items alive at now, capped by `MaxSpawnCapacity` | spawn (spot by EA at materialisation), delete oldest |
+| `Wildflower` lifespan | closed form | alive iff now < spawn + `kBaseLifespan` + jitter(seed); winter kills | death |
+| `PreparedFood` `mSpoilageAlarm` | closed form | stage n at n x `kBaseTimeToNextFoodSpoilageStage` x fridge multiplier | one `ForceSpoil` per missed stage (EA broadcaster, flies, fridge callback) |
+| `ServingContainer*` `mDirtyAlarm` | closed form | dirty iff now > eaten + `kMinutesUntilDirty` | `AddDirtyCallback` once |
+| `TrashPile` old / ancient, `LitterPile` stink | closed form | age class | each missed one-shot once, in order |
+| `FishingSpot` active / deplete / inactive | closed form | active iff hour in [`HourActive`, `HourInactive`) | none (VFX at materialisation) |
+| `FishTank` dirt, filthy kill, hunger kill, per-fish unfed | seeded schedule (§4.5) | dirt level, hungry flags | fish deaths in order |
+| `PuddleManager` evaporate / spread | closed form (static) + seeded spread (§4.7) | puddle tiles alive at now | spread tiles, evaporations |
+| `Fireplace` catch-fire check, every `Fire` alarm | fire model (§4.8) | fire start / spread / out timeline | burn states, destroys, fire end |
+| neighbour chores (`CheckMail`, `EmptyTrash`, `GardenOutside`), pet, meta-autonomy alarms on the lot | Sim hand-off (§4.2) | none on the lot | Sim activity proposals to docs/324 |
+| opportunity, phone, invitation, bill / repo alarms of the household | **E1 pass-through** (§5) | - | - |
+| our own ts3fixes alarms on a lot | per alarm: ours declares a model (most are sweeps: run once at promotion) | - | - |
+| any other callback (packs, mods) | generic recorded fires (§4.2) | fire times list (repeat: every period, not once) | replay through EA's callback at promotion, k times in order, each with its recorded due time |
 
-## 4. Ownership, park, wake and catch-up
+The generic row is the fallback that keeps rule 2 for callbacks without a dedicated model: the timer still never fires
+on its own; its fires are computed (times from the timer's own repeat data) and replayed at promotion. P0's census
+lists every callback in the shipped packs and the top-100 mods, and each gets a dedicated model over time.
 
-### 4.1 Park (EA -> model) at a safe point
+### 4.1 Lot reaction pulses, commercial lots included
+
+A pulse finds Sims in radius and gives them a reaction (buff, autonomy push). On a parked lot no EA-owned Sim exists,
+so the only consumers are model-owned Sims whose computed plan (docs/324 §2.4) puts them on the lot.
+
+Model: **exposure table per lot**. From the lot's computed object timeline (spoiled food, dirty dishes, trash piles,
+broken objects: each a broadcaster with a start and end time) the model builds `(broadcaster kind, room, start, end)`
+rows. docs/324 reads it at a Sim's snap: for each plan block on this lot, overlapping rows give the buffs EA would have
+given (kind -> buff from the broadcaster's tuning), applied through `BuffManager` at the snap. Commercial lots, which
+EA pulses every pass even when empty [verified, `ShouldSimulate`], cost nothing while parked and resume at promotion
+with fresh pulse timers (`mTimeSinceLastSimulate` reset, so no burst of catch-up pulses).
+
+### 4.2 Other lot alarm callbacks
+
+- **Sim-driving callbacks** (neighbour chores, pets' alarms, meta autonomy): their effect is a Sim doing something on
+  the lot. The model converts each computed fire into an activity proposal for docs/324 (the Sim's plan gets a block,
+  e.g. "empty trash at 07:10"); docs/324 decides, and its result on the lot (trash can emptied) is written back as a
+  pending lot event. With docs/324 off, these Sims are EA-owned, and a lot with an EA-owned resident at home does not
+  park (rule 3); EA-owned residents elsewhere fire the chore alarm on their own return, as in vanilla.
+- **Generic recorded fires**: as in §4.0.
+- **Household-facing**: E1.
+
+### 4.3 World-lot alarms and yielding-alarm tasks
+
+- World-lot timers whose `ObjectRef` is a lot-less object (`farobjworld`): held per object by the object's band,
+  computed with the same table (§4.0). Timers whose owner is a Sim are docs/324 §5.2's (same hold hook). Owner-less
+  global timers (managers, services, story progression, situations) are not object work: they run as EA's unless their
+  manager has a model (traffic §4.6, seasons E5) or they act on a parked lot's object (then the action is routed to that
+  lot's log through the on-demand guard, §6.2).
+- **Yielding alarms**: the hold sits before `InvokeYieldingAlarm`, so a held yielding timer never creates an
+  `AlarmOneShot` task. At materialisation, EA's own path runs it (it becomes a task then, exactly as in vanilla).
+- **World-lot pulses** (lot-less broadcasters): exposure rows as §4.1, keyed by the broadcaster's position band.
+
+### 4.4 Spawners and harvests
+
+- **Spawner** seeded schedule: roll times from the alarm chain (`SpawnFrequency[0..1]` hours, seeded uniform; x
+  `GathererTraitSpawnModifier` only with a Gatherer Sim on the lot, never on a parked lot), success if `S(k)` <
+  `SpawnChance` + `PercentChanceBoost`, capacity `MaxSpawnCapacity`, delete-untaken every
+  `DeleteUntakenObjectFrequency` hours at capacity. Output: the multiset alive at now plus the spawn and delete events.
+- **Harvest** event log: the plant model (§4.5) gives the day it enters Harvest; yield = round(Gauss(seeded,
+  `NumHarvestablesMin`, `NumHarvestablesMax`)) capped by `NumLifetimeHarvestables`; quality seeded
+  (`kHarvestableQualityRandomDistributionRange`); fade after seeded `HarvestStateDurationMin..Max` days.
+- **Compaction**: a spawn followed by its delete before promotion cancels out and is never materialised; only the net
+  set at now is created. Side effects of the cancelled pair (opportunity hooks) are none for NPC lots [inferred,
+  I-585-8].
+- **Materialisation**: EA's own spawn code places each item (its random spot search, `CreateObjectOutOfWorld` +
+  placement), so spots are EA's; EA's create / delete callbacks run in time order.
+
+### 4.5 Plants and fish tanks
+
+- **Plant** day-by-day replay, pure arithmetic: perf = `kGrowthPerformanceBase` + `PerformanceBonusFromWater[dampness]`
+  + `kGrowthPerformanceFertilizer` x `mFertilizerValue`, x (1 - `kGrowthPerformancePenaltyWeeds`) with weeds, clamped
+  [`mPlantSpecificMinPerformence`, 100]; progress += perf, >= 100 = next stage; water -= `WaterDecay` x hours, full when
+  the world history shows rain over an unsheltered plant; dampness thresholds `kSoilWetWaterLevel` /
+  `kSoilDryWaterLevel`; fertilizer days -1 per day; dormant when the history's `FrostLevel` > `kDormantFrostThreshold`;
+  weed roll per day `S(day)` <= `WeedProblem` + water and fertilizer increments (x master-planter reduction). The weed
+  feedback is path-dependent, which a day loop handles exactly. Auto-grow lots: seeded `kNextGrowthStateChanceForAutoGrowLots`.
+  Output fields are written through EA's setters at materialisation; stage changes raise EA's events once each, in
+  order; death and harvest entry are events.
+- **Fish tank** seeded schedule: dirt steps every `kIntervalToIncreaseDirtiness` (+ seeded
+  `kChanceForAdditionalDirtinessIncrease` per fish), hunger after seeded skewed `kTimeForFishToBecomeUnfed`
+  (`kTimeSkewFactor`), kills at `kIntervalToKillFishWhenFilthy` / `kIntervalToKillHungryFish` with seeded victim choice;
+  woohoo spawns need fish interactions with no EA Sim present: none. Deaths are events (EA's kill callback).
+
+### 4.6 Traffic
+
+`TrafficManager.UpdateTrafficTask` sleeps a random 0.5-1 h, then per lot spawns `CarTaxiLightweight` up to a random
+count; each car's `LiteDriver` drives to random commercial lots, waits 5-10 min and destroys itself after 0.5-1 h
+[verified]. Model (`farobjtraffic`): for parked lots the per-lot spawn step is skipped (hook in the per-lot loop) and a
+seeded schedule records the cars that lot would have spawned, each with its route (seeded commercial lot sequence) and
+lifetime. At a lot's promotion, or when a recorded car's route passes a live lot or the frustum ring, only cars alive
+at now are materialised at their computed point on the route, out of view, through EA's spawn and `LiteDriver` start;
+dead ones never exist. Cost is then the cars near the viewers only.
+
+### 4.7 Seasons on lots
+
+The world `SeasonsManager` loop stays (E5). Its lot-side effects are computed from the world history: rain waters
+plants (§4.5) and puts out fires (§4.8), frost sets dormancy, snow and leaf sliders are global (no lot state), puddles
+from rain and broken objects follow `PuddleManager` lifetimes (`kPuddleTerrainLifetime`, floor-tile lifetime) with a
+seeded spread for flowing sources (`ScoreTiles` radius <= `kMaxPuddleRadius`), season-change lot timers (`Lot.cs`
+season alarms) use the history's season boundaries, and wildflowers die at winter's boundary. Snowmen, leaf piles and
+other season objects: leaf piles have no timer [verified]; others get rows in the §4.0 table from the P0 census.
+
+### 4.8 Fire
+
+Far NPC lots rarely start fires: `FireManager.AddFire` by default allows only lots the active household owns or lots
+already in a fire emergency [verified]. Sources on a parked lot are timer-driven ones (fireplace catch-fire checks
+with `kChanceCatchFireWhenNoSimsInRoom`) and lot-less events. Model (`farobjfire`), seeded:
+- start: per fireplace check `S(k)` < the no-Sims chance -> fire at the fireplace;
+- smolder `kSmolderTime` -> flame; spread every `kSpreadFrequency` with the floor / object chances to adjacent tiles
+  and objects (the grid from the lot's footprint at park time); objects burn after `kTimeTillObjectBurns` (semi-burn
+  12); go-out checks from `kFireLifetime` every 5 min with `kChanceFireGoesOut`; rain from the world history puts it
+  out;
+- firefighters: EA's emergency situation would send a service Sim; the model computes its arrival from EA's service
+  delay tuning and ends the fire then, and hands the visit to docs/324 as a service-Sim block (no Sim is spawned for a
+  parked lot);
+- output: burned / destroyed objects and burn marks as events, fire ended or still burning at now. A fire still
+  burning at promotion is materialised as live EA fire at its computed tiles (EA's `AddFire` with the emergency flag),
+  then EA runs it.
+- Exception E2: if the computed spread front comes within reach (spread radius x remaining lifetime) of a household
+  lot, household Sim or household-owned object, the lot promotes and EA runs the fire live from that point.
+
+### 4.9 Objects with their own script thread
+
+`TreeOfProsperity` runs a `OneShotFunction` loop every 0.25 sim-min plus a 4 h fruit alarm [verified]; other
+own-thread objects come from the P0 census (`OneShotFunction` row 2-11 ms/s). Freezing a coroutine is what docs/243
+rejected, so the model **pauses** instead: a per-class hook on the loop body (for the tree, `SimulateTree`) sleeps long
+(`Simulator.Sleep` with the next periodic-pass interval) while the object's lot is parked; the coroutine stays valid,
+holds no waits on Sims (none is present). Computed state: fruit index = start + floor(dt / `kHoursToTreeReset`), AOE
+effects on Sims none (no EA Sims), the hour-23 VFX shows skipped (visual only). Classes without a hook: E4.
+
+### 4.10 Door privacy and zombies
+
+- **Door privacy**: state follows the Sims on the lot; with none, nothing changes. At promotion EA's next pass
+  recomputes it from the Sims present [inferred, I-585-3].
+- **Zombies** (EP7, only on `ShouldSimulate` lots: commercial while parked): zombie count on the lot = the zombies
+  docs/324 places there by plan; the lot's `ZombieDanceTimeOut` decrements by elapsed time (closed form); when the
+  count reaches `kNumZombiesToDance` with the timeout at 0, a pending "dance stereo" event is logged at that time and
+  materialised through `AddZombieDanceStereo` at promotion if the condition still holds at now.
+
+## 5. Exceptions (only where computing is impossible or unsafe)
+
+| # | What stays EA's | Reason | How it could be computed later |
+|---|---|---|---|
+| E1 | Household-facing timers on a parked lot (owner or target is a household Sim or object; opportunity activation on the lot [verified, `Lot.cs`], phone, invitation, household bills and repo) | household rule: results for controlled Sims equal vanilla, at their real time | none needed: they run alone at their due time through our dispatch, the lot stays parked |
+| E2 | Fire whose computed front can reach a household lot, Sim or owned object | unsafe: household Sims and property must see EA's fire | compute the front with a tighter bound (room walls, fire-blocking floors) so fewer lots promote; promote later |
+| E3 | Any lot while household scope is unknown (stale table, travel, household change) | household rule | none: the rule stays |
+| E4 | Own-thread object classes without a pause hook (mods' coroutines, census leftovers) | a foreign coroutine cannot be paused safely without knowing its loop (docs/243) | P0 census lists them; add a per-class pause hook (the §4.9 pattern), one class at a time |
+| E5 | The world `SeasonsManager` loop | one loop for the whole world, visible weather everywhere, cost does not grow with lots | its weather queue is seeded and could run as a closed form between viewer reads on a streamed world; lot effects are already computed (§4.7) |
+| E6 | Fire materialised while the lot is in view | a running fire cannot be placed unseen and must not pop in | none: an in-view lot is L1, so it never parks; listed for completeness |
+
+## 6. Ownership, park, promotion and materialisation
+
+### 6.1 Park (EA -> model) at a safe point
 
 A lot parks at the periodic pass (every 5 s real) when it is in L2 past 200 m, the dwell is met, and:
-- no EA-owned Sim on it or routing to it (route destinations from the native route table or `Sim.RoutingComponent`
-  destination, read only); no Sim inside a portal on its edge;
+- no EA-owned Sim on it or routing to it (route destinations read only); no Sim inside a portal on its edge;
 - no running interaction targets one of its objects; no reservation or use list holds an EA-owned Sim;
-- no fire, no burning or broken-and-spreading object (puddle source);
-- no timer that is not allow-listed due within `WakeLeadMin` (default 10 sim-min);
+- no live fire (a fire under the fire model is fine only when it started while parked);
 - not saving, travelling, in Edit Town, build/buy or CAS; the household table is fresh (rule 1).
 
-On park: record `parkStart` (sim ticks) and the lot's held-timer census (handle, callback type and method, due time,
-repeat length) in memory; set the lot's owner flag. **Nothing in EA's state changes**: the timers stay in EA's queue.
-Our hook around `AlarmManager.Simulate` (`Patch` with orig, the `AlarmKillLog.cs` pattern [verified our source])
-returns at once when the manager's `LotId` is a parked lot; hooks on `UpdateDoorPrivacy` (already hooked by
-`Batch591Logic.cs`, chain inside the same hook), `UpdateNumZombiesOnLot` and `UpdateReactions` return early for parked
-lots.
+On park: record `parkStart`, the timer census (§4.0, handle, callback, due, repeat, owner), the lot's footprint grid
+for the fire model, and the object rows the models need (plant fields, spawner sets, food stages); set the owner flag.
+**Nothing in EA's state changes.** Our hook around `AlarmManager.Simulate` (`Patch` with orig, the `AlarmKillLog.cs`
+pattern [verified our source]) does not call orig for a parked lot; for E1 timers due now it runs our own minimal
+dispatch (pop that timer, reschedule or remove as EA does, invoke). Hooks on `UpdateDoorPrivacy` (already hooked by
+`Batch591Logic.cs`; chain inside the same hook), `UpdateNumZombiesOnLot`, `UpdateReactions`, the traffic per-lot step
+and own-thread loop bodies return early for parked lots.
 
-### 4.2 Wake (model -> EA)
+### 6.2 Promotion (model -> EA)
 
-Triggers (each queues an unpark, priority by time-to-view as docs/324 §6.2):
-- the lot enters L1 (distance, frustum, pre-expand ring along camera motion, observation);
-- a not-allow-listed timer's due time minus `WakeLeadMin` is reached (the periodic pass reads the next such due time
-  from EA's queue, read only);
-- a Sim is promoted onto the lot or starts a route to it (docs/324 promotion, any household route);
-- an EA or mod call reads a held object's state (on-demand guard, §6.2);
-- save, travel, world change, Edit Town, switch off (flush, §4.4).
+Triggers (each queues a promotion, priority by time-to-view as docs/324 §6.2): the lot enters L1 (distance, frustum,
+pre-expand ring, observation); a Sim is promoted onto the lot or starts a route to it (docs/324, any household route);
+an EA or mod call reads a parked object (on-demand guard: the read site hooks where they exist, e.g. harvest helpers;
+the read waits for the lot's materialisation); E2; save, travel, world change, Edit Town, switch off. **No timer
+promotes a lot** (rule 2).
 
-### 4.3 Catch-up at unpark
+### 6.3 Materialisation at promotion
 
-1. Compute `elapsed = now - parkStart`.
-2. Walk the held timers of the lot in due-time order. For each, its handler (§3.2): closed form (write the EA fields
-   through EA's setters where they exist), seeded replay (k = missed periods, EA's own roll arithmetic, one seeded
-   draw per period), EA callback replay (EA's own callback, k times, each bounded) or fire once.
-3. After the handler, the timer is left in EA's queue with its EA due time (now overdue), so EA's next pass fires it
-   once and reschedules it exactly as it would after a lag spike. Handlers that already applied the last period skip
-   that fire through a one-shot "applied" mark checked in the dispatch hook.
-4. Clear the owner flag. The lot is L2; it can re-park only after a full dwell.
+1. Evaluate every model at `now` (pure, cheap).
+2. Write computed fields through EA's setters (plant stage, water, food stage, dirt).
+3. Run the event log in time order through EA's code: create / delete, `ForceSpoil` per stage, kill callbacks, burns,
+   generic recorded fires (EA's callback, k times), with the yield path for yielding timers. Compacted pairs are
+   skipped.
+4. Hand Sim outcomes to docs/324 (proposals already consumed; service visits, zombie counts).
+5. Reset the lot's EA timers to their next real due time after now (`UpdateAlarmTime`, EA's API [verified], computed
+   from each timer's repeat data), so EA's next pass does not fire the held timers a second time.
+6. Reset pulse timers; clear the owner flag. The lot is L2; it re-parks only after a full dwell.
 
-**Seen-in-view guard** (docs/326 P1): a catch-up that changes a visible object (growth stage model swap, spawned
-children, dead fish) never runs while the lot is in the frustum. A lot that must unpark while already in view (camera
-jump) unparks without the visible handlers, which wait until the camera turns away or until 1 real second at most,
-then run with EA's own fade (`kGlobalObjectFadeTime` paths) [inferred: the swap is a model change, the same as a plant
-growing while the player watches in vanilla]. Counter `catchupInView` must stay near 0.
+**Seen-in-view guard** (docs/326 P1): visible changes (model swaps, spawns, deaths, burn marks) never run while the lot
+is in the frustum; a lot promoted while already in view (camera jump) defers visible steps until the camera turns away
+or at most 1 real second, then runs them with EA's own fades [inferred]. Counter `catchupInView` near 0.
 
-**Partial periods** are credited: the handler applies only whole missed periods; the timer's own next fire handles the
-rest (it is rescheduled from its EA due time).
-
-### 4.4 Save flush
+### 6.4 Save flush
 
 Before `OptionsModel.SaveGame` (the `UnseenOutfitDefer` `DisposeSaveHook` precedent, docs/586 [verified our source]):
-unpark every lot through §4.3, unthrottled (the save screen hides it). The .sims3 then holds plain EA state: EA fields,
-EA timers. The sidecar keeps only `{version, lotId, parkStart}` rows written at park time and cleared at unpark, so a
-crash between park and save loses nothing: the save on disk predates the park. A save from a mod path that skips
-`OptionsModel.SaveGame` (NRaas save helpers) writes overdue EA timers only, which EA fires once on load: vanilla lag
-semantics, logged (I-585-5).
+materialise and unpark every lot, unthrottled behind the save screen. The .sims3 holds plain EA state. Mod save paths
+that skip `OptionsModel.SaveGame` write overdue EA timers only (vanilla lag semantics on load), logged (I-585-5).
 
-### 4.5 One owner
+### 6.5 One owner and the far-Sim model
 
-Ownership flag per lot in ts3fixes, mirrored to native only if a native consumer appears (none in this design). With
-docs/324: a lot parks only when its Sims are model-owned or absent; a Sim promotion onto a parked lot unparks the lot
-first, in the same queue item, before the Sim's first live tick. A model-owned Sim never uses, reserves, dirties or
-breaks an object (docs/324 §3.10 [design there]), so no object state on a parked lot depends on far Sims.
+Owner flag per lot in ts3fixes. Promotion order: lot first, then its Sims; demotion: Sims first (to T3), then the lot.
+Shared with docs/324: viewer points, TTV priority, periodic pass, spread task, save flush, sidecar folder, and the
+alarm hold hook (§5.2 there; one owner table with Sim ids and lot ids). A model-owned Sim never uses, reserves, dirties
+or breaks an object (docs/324 §3.10); its effects on a lot come only through §4.2 proposals the far-Sim model accepts.
 
-## 5. Spread and budget
+## 7. Spread and budget
 
-Catch-up runs in a sim-thread task with the EaSpread pattern (`EaSpreadCore.SliceFull`, `SlicedPass<T>`; docs/146,
-147), as docs/324 §6.1:
-- **budget 2 ms of catch-up per sim frame**, none in a frame already over 25 ms (existing frame counters);
-- one lot is the unit of priority, a held timer the unit of work: a lot's catch-up may span frames; the lot stays
-  parked (dispatch skipped) until its last handler ran, then the flag clears in one step (no half-advanced lot);
-- EA callback replays that spawn objects (harvestables, spawners) are capped per frame (start: 4 spawns) because
-  `CreateObject` cost is unmeasured for small objects [inferred];
-- priority = time-to-view (docs/324 §6.2), wake timers by due time, save flush unthrottled;
-- throughput check: one lot with 20 plants x 3 sim-days = 60 daily steps of arithmetic + 20 EA evaluations [inferred:
-  well under 2 ms]; the cap matters only for spawners.
+Materialisation runs in a sim-thread task with the EaSpread pattern (`EaSpreadCore.SliceFull`, `SlicedPass<T>`;
+docs/146, 147), as docs/324 §6.1: **2 ms per sim frame**, none in a frame already over 25 ms; one lot is the unit of
+priority, one event the unit of work; a lot stays parked until its last event ran, then the flag clears in one step;
+object creates are capped per frame (start: 4) because small-object `CreateObject` cost is unmeasured [inferred];
+traffic cars use the same cap; save flush unthrottled. A lot with 20 plants x 3 sim-days is 60 arithmetic steps + 20
+field writes [inferred: well under 2 ms]; spawners, harvests and fires carry the create / destroy cost.
 
-## 6. Interplay
+## 8. Final split measurement (P0, design only, not queued)
 
-### 6.1 Far-Sim model (docs/324)
+Gaps after the 11-22 run: (1) no-position owners (`WorldLot`, `AlarmOneShot`, `OneShotFunction`, `StateMachine`);
+their timers carry `Timer.ObjectRef` [verified field], and world-lot broadcasters have positions; (2) lot sub-owners
+are a sample mix (I-582-5); (3) 10 minutes cover less than one sim-day; (4) story progression off. Closing them needs a
+managed hook on EA's alarm dispatch, more than a small diag, so it is designed here and not queued.
 
-- Shared parts: viewer points, TTV priority, periodic pass, spread task, save flush, sidecar folder, and the **alarm
-  dispatch hold** docs/324 §5.2 needs for T3 Sims' alarms (same hook on `AlarmManager.Simulate`, one owner table with
-  Sim ids and lot ids). Build it once (P1).
-- Order of promotion: lot first, then its Sims. Order of demotion: Sims first (to T3), then the lot.
-- Gain overlap: on residential lots, reaction pulses run only while broadcasters hold Sims; with docs/324 T3 on,
-  far ones mostly stop. Commercial lots pulse every pass whether or not a Sim is there (`ShouldSimulate`), so that
-  part is this model's alone. §9 counts the residential overlap once.
+**Probe `[Diag] FarObjProbe`** (ts3fixes, default off; agent ~2-3 h): hook around `AlarmManager.Simulate`: read the
+due timers (read only), time the orig call, split by count across them (exact with one due timer) [inferred share
+otherwise]; key = callback type + method, `ObjectRef` kind and band, lot kind; count `AlarmOneShot` creations by the
+same key; per lot per periodic pass a "would park" census (tier, eligibility reasons, timer counts per §4.0 model,
+E1 count); `StateMachine` creator class; traffic spawns by lot band; dumps every 60 s via the TaskSeam writer
+(`farobj:` lines), report `nonsim-split-report.ts --farobj`. Also the static **callback census**: every `AddAlarm*`
+callback in the shipped packs and top-100 mods, classified into the §4.0 rows.
 
-### 6.2 Mods that tick objects (docs/328)
+**Queue when built** (`far-object-split-<mmdd>.json`, Bin state `apex`, saves and seed as nonsim-split-1122): smoke 3
+min; `bp-` / `ip-` / `sv-farobj-split` 10 min with `[UnseenProbe] Bands=150,200,450,1000`, TaskSeam, NonSimSplit,
+FarObjProbe; `bp-` / `sv-farobj-day` 25 min at speed 3 across 05:00, story progression ON. Correctness only. Placement:
+after every chain listed by `node tools/harness/track.ts status`, waiter without the `chain-` prefix, never
+preempting. Est ~90 min.
 
-- NRaas StoryProgression and Overwatch read lot objects (harvest, cleanup) and mark alarms (Overwatch marks one-shot
-  alarms to run in its own task every 15 sim-min, docs/318 [verified there]). Our hold sits at `AlarmManager.Simulate`
-  (before any marking), as docs/324 §5.2 decided. A mod reading a parked lot's object (harvest, `HarvestEx.DoHarvest`,
-  docs/328 §7.3 `harvestextras`) goes through the on-demand guard: the first read of a held object unparks its lot
-  before the read (hook on the read site where one exists; else the lot's wake by the mod's own alarm on that lot).
-- Rule (docs/328 resolution policy): a mod that ticks a parked lot's objects with its own timers (not EA's queue) is
-  outside the hold; where it changes held state, the catch-up runs before its read (guard) or the class is removed
-  from the allow-list while that mod is loaded (stand-down by assembly name, the `CompatResolve.cs` table pattern).
-  Default: stand down per class, not per lot.
-- Story progression (EA and NRaas) acts on Sims and households, not lot objects, except move-in / move-out (lot
-  becomes household: rule 1 makes it H at once) and lot sales / Edit Town (flush first). With
-  `-disablestoryprogression` off, the P0 run measures its object side.
+## 9. 4x and streamed worlds
 
-### 6.3 Our existing fallbacks and throttles
+- Every object system is now near-only: alarms, pulses, own-thread loops, traffic spawns and lot passes run for H, L1
+  and L2 lots; parked lots cost one periodic check each (a distance test from the lot table) and nothing per tick.
+  Lot count grows ~4x with area (BP 83, IP 120 lots in the run [measured]); today every far lot's work grows with it
+  [inferred: ~linear]; with the model, object cost follows the lots near the viewers and the household.
+- The remaining per-lot term is the periodic distance check (5 s real, a few us per lot) and the world history ring
+  (one row per weather change). Both are negligible at 4x [inferred].
+- Keys are lot id, object id and region id; radii are metres; the lot table grows with the lot count (docs/329, no
+  cap). The event log is per lot and bounded by compaction (only the net state at now is materialised).
+- A parked lot is the natural page-out candidate of docs/320 §7.5 (quiesced: no Sim, no route, no alarm running).
+  Page-out = park + serialize, with the lot's census and seeds in `<Save>.lw/`; page-in = deserialize + materialise.
+  The models here are the fast-forward a streamed world needs, so a lot paged out for days catches up in one pass.
+- Needs docs/321 lane A (lot load / unload hub, `lotstream.cpp`) for streamed lots.
 
-- Unseen-Sim fallbacks and throttles (`autunseen`, unseen park D1, docs/243 / 322) act on Sims: unchanged.
-- `deadrefsweep` and the viewer push (docs/330) are ours and get cheaper on their own; the viewer push's lot table
-  (docs/329 `PushLots`) is this model's input, no second walk.
-- `autoffbcast` (docs/208, off) moves broadcaster candidate sets to the worker for live lots; parked lots skip the
-  pulse entirely, so the two do not overlap.
-- `lotmgrcallbacks` (docs/611), `spoilbroadcast` (docs/615): EA bug fixes on the same classes; they stay and run on
-  live lots and in catch-up (exact EA code paths keep their fixes).
-
-## 7. Final split measurement (P0, design only, not queued)
-
-The docs/329 split ran (§2.1). Four gaps remain, and closing them needs code beyond a small diag, so this doc
-designs it and queues nothing:
-1. **No-position owners:** `WorldLot` (20-28 ms/s) and `AlarmOneShot` (8-13) are global rows; their timers carry an
-   owner (`Timer.ObjectRef`, `IAlarmOwner`) [verified field], which has a position. The world lot also pulses its
-   lot-less broadcasters every pass (`ShouldSimulate`, broadcasters with no lot register on the world lot [verified]),
-   so part of `WorldLot` is reaction pulses, each with a position.
-2. **Lot sub-owners are a sample mix** (I-582-5): per-callback time inside a lot's alarm pass is not timed.
-3. **Window:** 10 minutes cover less than one sim-day; daily bursts (plants ~05:00, neighbour chores) are missed.
-4. **Story progression off** in the queue.
-
-**Probe `[Diag] FarObjProbe`** (ts3fixes, default off; agent ~1.5-2 h; not built):
-- hook around `AlarmManager.Simulate` (`Patch` + orig): before orig, read the due timers (read-only walk of the
-  queue head, `Timer.CallBack.Method`, `ObjectRef`); time the orig call (one `Stopwatch` pair); split the measured
-  time across the due timers by count (exact when one timer is due, which is the common case) [inferred share
-  otherwise]; key = callback declaring type + method, band of `ObjectRef` (or of the lot centre), lot kind (household /
-  residential / commercial / world). Also count `AlarmOneShot` tasks by the same key at creation (`InvokeYieldingAlarm`
-  caller).
-- "would park" census per lot per periodic pass: tier by §1.3, eligibility reasons (§4.1), held / wake timer counts,
-  next wake due. Measurement only, no skip.
-- `StateMachine` owner: the creating object of each `StateMachine` task (constructor caller class), band by it.
-- dump every 60 s into ts3native.log through the existing TaskSeam writer (`farobj:` lines); report extension
-  `nonsim-split-report.ts --farobj`.
-
-**Queue when built** (`far-object-split-<mmdd>.json`, Bin state `apex`, same saves and seed as nonsim-split-1122):
-
-| Job | What | Pass |
-|---|---|---|
-| `bp-farobj-split-smoke` | 3 min, all probes, stops the queue on fail | version, `farobj:` dump with keys and bands, 0 script errors |
-| `bp-` / `ip-` / `sv-farobj-split` | 10 min seeded, `[UnseenProbe] Bands=150,200,450,1000`, TaskSeam + NonSimSplit + FarObjProbe | same; attribution, not timing |
-| `bp-` / `sv-farobj-day` | 25 min at speed 3 across 05:00 (one full sim-day), story progression ON | daily burst rows present; `would park` census |
-
-Placement: after every chain listed by `node tools/harness/track.ts status` (empty at 2026-11-23 06:16 PHT), waiter
-without the `chain-` prefix, never preempting. Est ~90 min of game time. Correctness only, no timing.
-
-## 8. 4x and streamed worlds
-
-- Lot count grows ~4x with area (BP 83, IP 120 lots in the run [measured]); today every far lot runs its alarm pass and
-  its object alarms, so the class-b far rows grow with it [inferred: ~linear]. With parking, live lots are those near
-  the viewers, the household's and those with EA-owned Sims; the cost stops following the lot count.
-- Keys are lot id and object id; radii are metres from the viewers; the lot table grows with the lot count (docs/329,
-  no cap). No fixed tables.
-- A parked lot is the natural page-out candidate of docs/320 §7.5 (quiesced: no Sim, no route, no alarm holding an
-  object, which are §4.1's rules). Page-out = park + serialize; page-in = deserialize + catch-up. The catch-up handlers
-  are the "fast-forward on page-in" a streamed world needs.
-- Needs docs/321 lane A (lot load / unload hub, `lotstream.cpp`) for streamed lots: a lot that streams in while
-  parked state exists runs its catch-up first.
-- Sidecar `<Save>.farobj.json` shares the `<Save>.lw/` folder on a streamed world.
-
-## 9. Gain estimates [inferred]
+## 10. Gain estimates [inferred]
 
 | | BP | IP | SV | Basis |
 |---|---:|---:|---:|---|
-| measured far class b, household excluded | 27.7 | 33.9 | 11.8 | §2.1 [measured] |
-| + far share of no-position rows (`WorldLot` + `AlarmOneShot` + `OneShotFunction`, minus Sims' alarms) at 30-60% | 11.6-23.2 | 11.8-23.6 | 11.9-23.8 | [inferred]; P0 measures |
-| **ceiling** | **39-51** | **46-58** | **24-36** | |
-| of which reaction pulses (residential part overlaps docs/324) | 19.4 | 18.7 | 5.9 | counted once: whichever model lands first |
-| exclusions (wake timers, lots with EA-owned Sims, own-thread objects) and catch-up cost | -20 to -50% | | | P0 census |
-| **realised** | **~20-40** | **~23-46** | **~12-29** | 2-5% of the sim thread |
-| hitch | daily alarm burst flattened to near lots | | | docs/320 §2 row 7 (956 ms worst) |
+| far class b, household excluded | 27.7 | 33.9 | 11.8 | §2.1 [measured] |
+| far lot alarms, other callbacks | 8.9 | 10.0 | 10.5 | §2.1 [measured]; now held too |
+| far share of no-position rows (`WorldLot` + `AlarmOneShot` + `OneShotFunction`, minus Sims' alarms) at 30-80% | 11.6-31.0 | 11.8-31.5 | 11.9-31.8 | [inferred]; P0 measures |
+| traffic of far lots at 50-90% | 5.4-9.6 | ~1 | ~1 | [inferred] |
+| **ceiling** | **~54-77** | **~57-76** | **~35-55** | |
+| minus exceptions (E1-E6), lots with EA-owned Sims, materialisation cost; residential pulse overlap with docs/324 counted once | -15 to -40% | | | P0 census |
+| **realised** | **~35-65** | **~35-65** | **~20-45** | 3.5-6.5% of the sim thread |
+| hitch | daily alarm bursts confined to near lots | | | docs/320 §2 row 7 (956 ms worst) |
 
-Catch-up cost: arithmetic per missed period plus EA callbacks for spawners and harvests, spread at 2 ms per frame; at
-a few unparks per minute, < 1 ms/s [inferred]. Memory: none (no object removed). On a 4x world the removable part
-scales with the far lots, so the gain grows ~4x while the cost stays near-only [inferred].
+Materialisation cost: arithmetic per period plus EA creates / destroys, spread at 2 ms per frame; at a few promotions
+per minute, ~1 ms/s [inferred]. On a 4x world the removable part scales with the far lots (~4x), the cost stays
+near-only.
 
-## 10. Phased plan and tests
+## 11. Phased plan and tests
 
 Agent wall-clock time (CLAUDE.md effort rule); game runs separate. Every switch default off, household exemption in
 code, one repro per behaviour (AGENTS.md).
 
 | Phase | Work | Agent time | Game runs |
 |---|---|---|---|
-| P0 | `[Diag] FarObjProbe` (§7) + report; static census of every `AddAlarm*` callback on lot managers in the shipped packs (allow-list candidates: class, method, side effects, persisted or not); NRaas / top-100 mods census of object ticks (docs/328 matrix) | ~2-3 h | smoke + 3 x 10 min + 2 x 25 min (§7) |
-| P1 | Shared hold hook on `AlarmManager.Simulate` with docs/324 (lot skip + dispatch hold table), park / wake / owner flag, periodic pass, eligibility, save flush, sidecar; **shadow mode** (`farobjlot` with `Shadow=1`: census and would-park only, nothing skipped) | ~3-4 h | 1 correctness + shadow 3 x 10 min |
-| P2 | Catch-up handlers for the P0 top classes: plants (seeded replay), spawners, harvest replay, fishing spots, puddles, fish tanks, fire-once list; spread task; seen-in-view guard | ~3-5 h | repros 1-9 |
-| P3 | **Shadow calibration** (docs/326 #9): park in shadow, let EA run, compare the handler's catch-up against EA's real state at unpark per class (growth stage, water, spawned count, dirt) over 2 sim-days | ~1-2 h | 2 x 25 min (BP, IP) |
-| P4 | Timing: in-load A/B, `farobjlot` off / on, BP / IP / SV, docs/324 off in both arms; then with docs/324 T3 on in both arms (overlap) | ~30 min | smoke + 3 x 2 arms x 10 min; + 2 arms x 25 min day run |
-| P5 | `farobjworld`: dispatch hold for lot-less objects on `AlarmManager.Global` by `ObjectRef` band | ~2-3 h | 3 repros + 1 timing pair |
-| P6 | Streamed-world hand-off: park as page-out precondition, catch-up on page-in (with docs/320 §7.5 work and docs/321 lane A) | ~1-2 h | 4x world proof (`tools/world-gen.ts`), 3 jobs |
-| **Total** | | **~13-20 h** | **~20 jobs** (+ P4 timing on a quiet machine) |
+| P0 | `[Diag] FarObjProbe` + report (§8); static callback census of packs and top-100 mods into §4.0 rows; own-thread class census; NRaas / mod object-tick census (docs/328) | ~3-4 h | smoke + 3 x 10 min + 2 x 25 min |
+| P1 | Shared hold hook with docs/324 (lot skip, E1 own dispatch, world-lot holds by owner), park / promote / owner flag, periodic pass, eligibility, timer census, world history ring, sidecar, save flush; **shadow mode** (census + would-park only) | ~4-5 h | 1 correctness + 3 x 10 min shadow |
+| P2 | Closed-form and seeded models: plants, food spoil, dishes, trash / litter piles, fishing spots, fish tanks, puddles, wildflowers; generic recorded fires; event log + compaction + ordered materialisation; spread task; seen-in-view guard; `UpdateAlarmTime` reset | ~5-7 h | repros 1-7, 13 |
+| P3 | Spawners and harvests (seeded schedule, EA spawn at materialisation); exposure tables for pulses (commercial included) and the docs/324 read; door privacy and zombies; own-thread pause hooks (Tree of Prosperity first) | ~4-5 h | repros 14, 16, 18, 19 |
+| P4 | Fire model (`farobjfire`) with E2 promotion; traffic model (`farobjtraffic`); seasons lot effects from the history | ~4-6 h | repros 8, 15, 17, 20 |
+| P5 | **Shadow calibration** (docs/326 #9): park in shadow, EA keeps running, compare model vs EA per class at the would-be promotion over 2 sim-days (stage, water, spawned count, spoil stage, dirt, fire outcome on a seeded fire lot, traffic count near viewers) | ~2 h | 2 x 25 min (BP, IP) + 1 x 25 min SV |
+| P6 | Timing: in-load A/B, `farobjlot` off / on, BP / IP / SV with docs/324 off in both arms; then with docs/324 T3 on in both arms (overlap); then day runs | ~30 min | smoke + 3 x 2 arms x 10 min + 2 arms x 2 x 25 min |
+| P7 | `farobjworld`: lot-less objects on `AlarmManager.Global` by `ObjectRef` band; world-lot pulses | ~2-3 h | 3 repros + 1 timing pair |
+| P8 | Streamed-world hand-off: park as page-out precondition, materialise on page-in (with docs/320 §7.5 and docs/321 lane A); 4x proof with `tools/world-gen.ts` | ~1-2 h | 3 jobs |
+| **Total** | | **~24-34 h** | **~50 jobs** (timing on a quiet machine) |
 
 **Correctness repros** (each a `tools/harness/repros.json` entry with off / on arms, rewind on):
 
-1. `farobj-household-never`: 10-min soak, household spread over town (home, work, a community lot, a friend's lot);
-   counter `parkedHousehold` = 0; every lot with a household Sim or route destination stays L1.
-2. `farobj-pan-promote`: camera pans to a parked lot with plants mid-growth; catch-up done before the lot enters the
-   frustum, `catchupInView` = 0, growth stage equals the shadow prediction.
-3. `farobj-save-parked`: save with parked lots, reload with the switch off; .sims3 holds only EA state (save hash of
-   EA fields vs an off-arm save at the same sim time within tolerance), 0 script errors (save matrix).
-4. `farobj-travel`: household travels to a parked community lot; the lot unparks before arrival, objects in their
-   caught-up state.
-5. `farobj-harvest`: a far NPC garden parked for 3 sim-days, then the household visits and harvests; harvestables
-   exist, counts within EA's range, no duplicates, fade alarms correct.
-6. `farobj-spawner`: a parked lot with gem / insect spawners for 2 sim-days; spawned count <= `MaxSpawnCapacity`,
-   distribution vs the off arm over 5 runs.
-7. `farobj-spoil`: food left on a far lot's counter, lot parked past its spoil time; on unpark the food is spoiled
-   (or as the off arm), flies / disgust broadcaster per EA (and `spoilbroadcast` fix).
-8. `farobj-fire-never-parked`: (a) a lit fireplace on a far NPC lot: the lot stays L1 (catch-fire check never held);
-   (b) a fire forced on a lot in a fire emergency (agent action, `FireManager.AddFire` with off-home-lot allowed): the
-   lot never parks while it burns and the firefighter situation runs as in the off arm.
-9. `farobj-wake-timer`: a not-allow-listed lot alarm (e.g. opportunity activation) due on a parked lot fires at its
-   real time (log time vs the off arm), lot unparked `WakeLeadMin` before.
-10. `farobj-farsim-order`: with docs/324 T3 on, a far NPC promoted onto its parked home lot: lot unparks first,
+1. `farobj-household-never`: 10-min soak, household over town (home, work, community lot, friend's lot); counter
+   `parkedHousehold` = 0; every lot with a household Sim or route destination stays L1.
+2. `farobj-pan-promote`: camera pans to a parked lot with plants mid-growth; materialised before the frustum,
+   `catchupInView` = 0, stage equals the shadow prediction.
+3. `farobj-save-parked`: save with parked lots, reload with the switch off; .sims3 holds only EA state, 0 script errors
+   (save matrix).
+4. `farobj-travel`: household travels to a parked community lot; materialised before arrival.
+5. `farobj-harvest`: far NPC garden parked 3 sim-days, household visits and harvests; harvestables exist, counts in
+   EA's range, no duplicates, fade alarms correct.
+6. `farobj-spoil`: food on a far counter, parked past its spoil time; one `ForceSpoil` per stage, broadcaster and flies
+   as the off arm (with `spoilbroadcast`).
+7. `farobj-no-timer-fire`: a parked lot with 20 timers due over 2 sim-days: counter `heldTimerFired` = 0 while parked;
+   at promotion each fires per its model, none twice (`UpdateAlarmTime` reset checked).
+8. `farobj-fire-never-near-household`: a seeded fire on a far NPC lot (fireplace roll forced): the model owns it;
+   then the same with the household 30 m away: the lot promotes before the front can reach, EA runs it, counter
+   `fireNearHousehold` = 0 under the model.
+9. `farobj-e1-passthrough`: a household opportunity alarm on a parked lot fires at its real time (log time vs the off
+   arm) and the lot stays parked.
+10. `farobj-farsim-order`: docs/324 T3 on, a far NPC promoted onto its parked home lot: lot materialised first,
     `ownerConflict` = 0.
-11. `farobj-nraas`: Overwatch + StoryProgression installed; a mod harvest on a parked lot unparks it before the read;
+11. `farobj-nraas`: Overwatch + StoryProgression installed; a mod harvest on a parked lot waits for materialisation;
     no double catch-up.
-12. `farobj-crash-parked`: kill the game while lots are parked (harness kill), reload with the switch on and off; the
-    sidecar runs the catch-up (on) or EA fires once (off), 0 script errors.
+12. `farobj-crash-parked`: harness kill while lots are parked; reload on (sidecar materialises) and off (EA fires
+    once); 0 script errors.
+13. `farobj-generic-replay`: a mod timer with no model (test mod, 15-min repeat) on a parked lot for 2 sim-hours: 8
+    recorded fires replayed in order at promotion, each callback sees its recorded index.
+14. `farobj-spawn-at-promotion`: spawner lot parked 2 sim-days; spawns appear at promotion through EA's spot search,
+    count <= `MaxSpawnCapacity`, compacted pairs never created (counter), distribution vs the off arm over 5 runs.
+15. `farobj-seasons-catchup`: Seasons world, a parked garden across a rain day and a frost day; water refilled by the
+    recorded rain, dormancy from the recorded frost, equal to the shadow run's EA state.
+16. `farobj-commercial-pulse-resume`: a far commercial lot parked, then a Sim arrives: pulses resume on the first live
+    pass, no catch-up burst (pulse count per sim-minute <= the off arm's), no missed reaction for the arriving Sim.
+17. `farobj-traffic-near-only`: camera tour; taxis exist only near the viewers, a car whose computed route crosses the
+    ring appears out of view, `trafficSpawnFar` = 0.
+18. `farobj-tree-pause`: Tree of Prosperity on a parked lot: its loop sleeps (run count ~0 while parked), fruit index
+    at promotion equals the closed form.
+19. `farobj-zombie-dance`: EP7 full moon, zombies placed by docs/324 on a parked commercial lot: dance stereo
+    materialised once if the condition holds at promotion.
+20. `farobj-firefighter-handoff`: a model-owned fire ends at the computed firefighter arrival; docs/324 gets the
+    service block; no service Sim spawned for the parked lot.
 
-**Timing:** in-load A/B (`profile.ab`), 10 min per arm, Bin state `apex`, docs/322 band probe and NonSimSplit on to read
-the per-class rows per arm; ABBA order; judge by sim ms/s by band, hitch p99 / p99.9 / max, sim it/s; **needs quiet
-machine**. queue.ts runs the measurement smoke first. No timing before P3 shadow calibration passes.
+**Timing:** in-load A/B (`profile.ab`), 10 min per arm and 25-min day runs, Bin state `apex`, docs/322 band probe and
+NonSimSplit on for per-class rows per arm; ABBA order; judge by sim ms/s by band, hitch p99 / p99.9 / max, sim it/s;
+**needs quiet machine**. queue.ts runs the measurement smoke first. No timing before P5 passes.
 
-## 11. Open questions for Rodney (each with a recommendation)
+## 12. Decisions and open questions
 
-1. **Park radius 200 m (lots) vs docs/324's 450 m (Sims).** Recommend 200 m: a lot with EA-owned Sims never parks
-   anyway, and catch-up is an out-of-view state write. Shadow (P3) can raise it per world.
-2. **Fidelity of catch-up: seeded replay vs exact EA replay.** EA's own rolls use the shared game RNG, so no catch-up
-   can match an unparked run draw for draw (and vanilla is not draw-for-draw repeatable either). Recommend seeded
-   replay (repeatable per save) for arithmetic classes, EA callback replay for spawns; judge by distributions in P3.
-3. **World-lot objects (P5).** Recommend after P4: the lot-level gain is measurable alone, and P5 shares the risky
-   dispatch hook with docs/324 T3, which should land first.
-4. **Mods that tick held classes.** Recommend stand-down per class per mod (remove the class from the allow-list
-   while that assembly is loaded) over waking lots on every mod read; log one line per stand-down.
-5. **Build the P0 probe now or wait for docs/324 P1?** Recommend now (~2 h, measurement only): it decides whether the
-   no-position rows (~40 ms/s) are far objects or Sims, which sets this model's priority against docs/324.
-6. **Ship order.** Recommend: docs/330 loop fixes (ours, no model) first, docs/324 T3 second (bigger gain, removes the
-   reaction-pulse overlap), this model third. Its main payoff is 4x / streamed worlds and daily-burst hitches.
+Rodney decided on the first version (2026-11-23):
 
-## 12. docs/51 entries
+| # | Question | Decision | Where |
+|---|---|---|---|
+| D0 | Allow-list and wake-on-timer vs compute everything | **compute everything**: parked lots hold all timers, nothing fires or wakes on its own, every class has a computed model; exceptions only where impossible or unsafe | §1.2 rule 2, §4, §5 |
+| 1 | Park radius 200 m (lots) vs 450 m (Sims) | 200 m stays as the recommendation; no conflict found with docs/324 (rule 3 keeps NPC-occupied lots live until T3) | §1.3 |
+| 2 | Fidelity of catch-up | compute everything with seeded models; EA callbacks only to **materialise** events at promotion (creates, destroys, spoil stages, kills, generic recorded fires) | §4, §6.3 |
 
-Written in docs/51 §585 (I-585-1 .. I-585-6).
+Open (recommendations):
+3. **World-lot objects (P7).** Recommend after P6: the lot-level gain is measurable alone, and P7 shares the dispatch
+   hook with docs/324 T3, which should land first.
+4. **Mods that tick held classes with their own timers.** Recommend: route their reads through the on-demand guard;
+   where a mod writes state the model also computes, the mod's class model goes into the §4.0 table from the census,
+   and until then the class's lots do not park while that assembly is loaded (stand-down by assembly name, the
+   `CompatResolve.cs` pattern), logged.
+5. **Build the P0 probe now or wait for docs/324 P1?** Recommend now (~3 h, measurement only): it places the ~40 ms/s
+   no-position rows and the daily bursts and fills the §4.0 census.
+6. **Ship order.** Recommend: docs/330 loop fixes first, docs/324 T3 second (bigger gain, owns every Sim hand-off this
+   model needs), this model third.
+
+## 13. docs/51 entries
+
+docs/51 §585 (I-585-1 .. I-585-9).
