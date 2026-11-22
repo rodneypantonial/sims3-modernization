@@ -172,7 +172,7 @@ Status: static only. The ranks 101-500 extension of the compat set (docs/COMPATI
 | Online Center | 541640 | V30 | 0 / 0 / 0 / 0 / 0 / 3 | - | harmless |
 | Toddlers Extra Activities | 593434 | no version | 0 / 0 / 0 / 0 / 0 / 1 | - | harmless |
 | More Vampire Powers | 489366 | V2.0 | 0 / 0 / 0 / 0 / 0 / 2 | - | harmless |
-| Modern Elevators | 469658 | 1.48 | 0 / 0 / 0 / 0 / 0 / 1 | - | harmless |
+| Modern Elevators | 469658 | 1.48 | 0 / 0 / 0 / 0 / 0 / 1 | - | **our elevator rider fixes do not reach it**: it ships its own copy of the game's elevator logic, so modern elevators keep the game's old rider behaviour (found by the batch 3 copy check; nothing breaks) |
 | Canning Station Overhaul | 580462 | 1.0.1 | 0 / 0 / 0 / 0 / 0 / 1 | - | harmless |
 | Yoga Mod | 671837 | V3.0 | 0 / 0 / 0 / 0 / 0 / 3 | - | harmless |
 | Pick Up Toddler Fixes | 678824 | single build | 0 / 0 / 0 / 0 / 0 / 0 | no findings | harmless |
@@ -195,6 +195,17 @@ Batch 2 (items 49-98; 24 first-pass findings rejected on review):
 | Toddlers Can Learn to Walk Alone | 670796 | single build | 0 / 0 / 0 / 0 / 0 / 0 | no findings | harmless |
 | Level Up Video Game Skill | 681789 | current build | 0 / 0 / 0 / 0 / 0 / 2 | - | harmless |
 | Debug Console Command Enabler, No Shoo Mod | 343068, 354513 | load check only | n/a | 2009 core mods: they replace the gameplay module with a game patch 1.2 build that lacks types every later script module needs, so they cannot load on 1.67 (era verified, load failure inferred). Not audited. | n/a |
+
+Batch 3 (items 99-148; 8 first-pass findings rejected on review). From this batch on, every mod was also checked for copies of game classes whose methods we patch (a copy is invisible to the compat scan, as in Pool Jobs):
+
+| Mod | MTS id | Version audited | Findings | Issues above minor (plain description) | Our fixes |
+|---|---|---|---|---|---|
+| Take Sims to Court | 670856 | single build | 1 / 1 / 0 / 0 / 0 / 2 | hang (confirmed, player: yes): in Serve Jail Time, a loop waits on a flag that nothing ever clears and never pauses, so a Sim who serves the full sentence freezes the game. crash (possible, rare): asking the lawyer about adoption, marriage or no case resets the Sim. | harmless |
+| Break Into House | 650590 | ArrestAndAlarm (2024; other builds compared) | 3 / 0 / 1 / 0 / 0 / 3 | crash (confirmed, player: yes): when a resident catches the burglar, its alarm-off step runs once per burglar alarm in town and throws when the house has none or the town has several; that lot likely stops updating until reload (effect inferred). crash (possible, rare): a late alarm switch-off on an empty list; a lot without a front door resets the Sim. leak (possible, rare): references to the old world's lot and Sim after quit. | **our private-eye case fix does not reach its copy** of the game's break-in action (the copy keeps the door-lock bug); the game's own action still gets the fix |
+| The Savvier Seller | 515159 | 17.06.2014 set | 1 / 0 / 1 / 0 / 0 / 0 | crash (confirmed, rare): deleting a store rug after the item on it was deleted. leak (confirmed): every rug stays subscribed to a world event the game never clears, so old rugs stay in memory across reloads. | harmless; our `storeworldevents` fix (off by default) would clean those up |
+| No Shopping From Fridge | 466990 | 18.8.2014 build (7 builds compared) | 0 / 0 / 1 / 0 / 0 / 1 | leak (confirmed): every placed object adds another purchase listener and scans every kitchen appliance in the world. | harmless in the newest build; its 2012 build has its own copy of the food tray step and skips our `foodtraygrill` fix |
+| Working Futon, Reheat Food in Microwave, Custom Beverages, Family Kiss, One With Nature, Investment Mod, Livestreaming Mod | 542123, 548273, 579816, 616968, 672189, 677347, 681938 | current builds | 0 / 0 / 0 / 0 / 0 / 1-3 each | - | harmless |
+| Eiffel Tower, Gardening Spells, Mud Bathtub / Sauna | 518835, 543219, 561028 | current builds | none | no findings | harmless |
 
 ## Gaps
 - Ranks 101-500 audit: no game runs; Enhanced Vampires, Job Overhaul, Online Center and Randomizer partly skimmed; a few methods read from IL only.
