@@ -254,5 +254,5 @@ Every repro step passed: off arm `gone 1, members 1, removed by phase 15 0`; on 
   after the seed). The second file of the run (06:14:23) is ErrorTrap's correction log (known, ignored).
 - So the repro cannot pass `scriptErrorsMax: 0` whenever the off-arm host walks away inside its 20 s window. Timing chain
   stopped at its gate (06:27 PHT, `conversation rerun not PASS`). Options for Rodney: allow exactly this stack in the off arm
-  (`scriptErrorsAllow` match on `Conversation:RemoveSim` + `LeaveOrig` for this job) and re-arm timing, or shorten the off arm
+  (job key `scriptErrorsReport` with a regex on `Conversation:RemoveSim` + `LeaveOrig`: reported, not counted; `scriptErrorsAllow` only covers stack-free ErrorTrap correction logs) and re-arm timing, or shorten the off arm
   (check right after the seed) so the host has no time to leave.
