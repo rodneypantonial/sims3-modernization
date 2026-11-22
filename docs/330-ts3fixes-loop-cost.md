@@ -256,3 +256,25 @@ Every repro step passed: off arm `gone 1, members 1, removed by phase 15 0`; on 
   stopped at its gate (06:27 PHT, `conversation rerun not PASS`). Options for Rodney: allow exactly this stack in the off arm
   (job key `scriptErrorsReport` with a regex on `Conversation:RemoveSim` + `LeaveOrig`: reported, not counted; `scriptErrorsAllow` only covers stack-free ErrorTrap correction logs) and re-arm timing, or shorten the off arm
   (check right after the seed) so the host has no time to leave.
+
+**Try 2 (Rodney 2026-11-23: option 1 + several samples), built, queued:**
+
+- **Multi-sample check** (`DeadRefs.cs`): `seed` builds 5 conversations per arm (distinct townies, each pair unrelated to each
+  other and to every other seeded Sim, so one Destroy cannot reach another sample; < 3 pairs = the seed throws). Phase-15
+  removals are counted per seeded conversation. Each sample is judged by `DeadRefsCore.ConvSampleVerdict` (pass / fail / n/a):
+  off arm = gone member kept (pass), gone with the host still in it (fail), host left before the check (n/a); on arm = host
+  still listed and no gone member (pass), empty list with that conversation's own removal (pass), empty without it while the
+  host left (n/a), a gone member left while the host is there or after a removal (fail). `ConvArmVerdict`: any fail = FAIL,
+  fewer than 3 pass = inconclusive (FAIL of the step), else PASS. The step result lists every sample as
+  `<host>: <verdict> (gone g, members m, removedHere r[, host left])`. 18 selftest cases (`tools/selftest/deadrefs`).
+  `repros.json`: the off seed waits for >= 3 samples holding their gone member; the on poll waits for `pending` 0.
+- **Off-arm-only report** (`queue.ts`, harness): job key `scriptErrorsReportBefore: "on"`: a `scriptErrorsReport` match counts as
+  studied only when its XML `Log-Time` is before the repro's `[on]` step; at or after it, or with no readable window, it
+  counts. Regex `System\.NullReferenceException ... #0: ...Socializing\.Conversation:RemoveSim ( ... #1: ...SocialComponent:(LeaveOrig|LeaveConversation) (`
+  (two adjacent frames), with job regexCases (match: our hook / EA frame; noMatch: another caller, another exception, another
+  Conversation method). Checked on the kept try-1 XML: matches, Log-Time 06:13:32 PHT < `[on]` 06:13:49 PHT = studied; the
+  ErrorTrap correction log does not match. queue.ts self-check covers the on-arm throw, other stacks, unknown window.
+- **Build** `ts3fixes.package.ts3fixes-loop-cost-1122c` (`game-copy/ts3fixes.package.loopcost3`, sha 4fd939842e0e; loop code
+  unchanged). Rerun and timing queues pinned to it; `deadrefconvo_members >= 3`.
+- **Queue:** `probe-out/loopcost-conv2-wait-1123.sh` after `chain-eh-birth-repro-1123` (compat-resolve, running since 06:44 PHT,
+  ~50-70 min), then the rerun chain (try 1 logs renamed `*-try1`), then the timing chain with its gate on the new rerun log.
