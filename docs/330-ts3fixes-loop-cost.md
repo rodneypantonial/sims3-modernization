@@ -220,3 +220,20 @@ files the run itself writes (`pccheck*`, `rtx-remix/logs/bridge*.log` sha differ
 Next (decision for Rodney): (a) fix the conversation check to accept `members 0` when the phase's own counter [995] moved
 since the seed (the host left after the clean), keep the script-error stack (kept xml), rerun that job alone, then re-arm the
 timing chain; or (b) accept 13/14 (the FAIL is in a pre-existing repro) and run the timing queue now.
+
+### 8.3 Option (a): verdict fix and rerun (Rodney 2026-11-23)
+
+- **Fix** (`DeadRefs.cs`, `DeadRefsCore.ConvCheckOk`, selftest `tools/selftest/deadrefs`): `expect cleaned` passes when the
+  switches are on, no gone member is listed, and either the live host is still listed (members 1) or the list is empty and
+  phase 15 removed a member from *the seeded conversation* (`sCvRemovedHere`, counted inside `ConversationHolders` only for
+  that conversation, not the global [995], so another conversation's clean cannot pass it). A gone member never removed, an
+  empty list without the phase acting, or switches off still fail (10 selftest cases). The off arm is unchanged.
+- **Script-error XML:** the 2026-11-22 file was not kept (the harness restores the user folder), so its stack is unread.
+  `queue.ts` on this branch (harness change) now copies every new `ScriptError_*.xml` of a job into `probe-out/queue` as
+  `<queue>-<date>-<job>-ScriptError_*.xml` before the chain's restore; the rerun keeps it.
+- **Build** `ts3fixes.package.ts3fixes-loop-cost-1122b` (`game-copy/ts3fixes.package.loopcost2`, sha ec84dccffdcc, tuning
+  1467b8d4c707 = loopcost1; loop code unchanged). Timing queue repinned to it.
+- **Queue** `ts3fixes-loop-cost-conv-rerun-1123` (the one job, ~15 min), chain `chain-ts3fixes-loop-cost-conv-rerun-1123.sh`,
+  started by `probe-out/loopcost-conv-wait-1123.sh` after `wait-dalexlol-637-644-1122`; the same waiter then runs the re-armed
+  `chain-ts3fixes-loop-cost-time-1122.sh`, whose gate now needs every correctness row PASS on its last attempt (VOID + passing
+  `-kc` = PASS) and the rerun PASS, else it logs why and stops.
