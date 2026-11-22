@@ -64,3 +64,7 @@ needs a swap on the whole `SetupTask`, and it would not repair a leak already pl
   possessable objects in hidden units (if not, both bugs need a player-built apartment).
 - Gas-leak side effects in the hidden unit before the drop (smell, explosion timer) were not read.
 - Leads #3 and #4 need an in-game look before any fix.
+
+## Import 2026-11-22 (maintainer)
+
+PR #639 (stacked on #638), counters 2181-2186 kept. `aptgasleak` and `aptpossess` are **ON by default** at import: in-game repro `apt-job-targets` off BROKEN / on FIXED, controls ok, error counters 0 (Bridgeport apartment save, 28 apartment lots). [verified in his run] The live job path (a real earthquake with a stove in a hidden unit, a failed exorcise next to a hidden unit) is unseen. Household rule: EA bug fix, job outcome only.

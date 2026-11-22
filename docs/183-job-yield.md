@@ -321,3 +321,7 @@ climbs down the other; no failed plan in either arm.
 So the fix's own path is proven live four times (detect, EA's push accepted by a household Sim, the wait ends when the
 push is done, the second plan succeeds, the Sim climbs), errors 0. Not shown: a gain over the off arm for an idle
 blocker (there is none to show), the "no path" entry, a busy blocker (equal priority, §9.4).
+
+### 9.7 Import 2026-11-22 (maintainer)
+
+PR #637 (alexvixell35-stack). Counters 4352-4363 and `kCounterSlots` 4364 kept: nothing on master uses 4200-4363. `ladderfootshoo` is **ON by default** at import (forced case in game: 4 fix-on arms `retry ok`, errors 0; his off arms crossed too, so no gain over off is shown, only the path working). `ladderfootshoohh` stays **off**: no run is documented with household Sims in both roles, and the household rule keeps household and selected Sims untouched until it is proven. The pure check repro `ladderfootshoo-check` (off BROKEN / on FIXED) is in `tools/harness/repros.json`; the forced repros stayed on his combo branch. Not a gain claim: a clear strand reduction is still unmeasured.

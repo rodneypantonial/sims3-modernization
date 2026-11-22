@@ -110,3 +110,7 @@ first target is in the household's unit.
   valuable pick is a public-room object (up to 36000). So the case players hit is the public one (each public object ranked
   above the reachable loot costs a failed insert and a sim-minute); the hidden-unit case needs a player-built apartment.
 - Still to do: the end-to-end burglary on an apartment.
+
+## Import 2026-11-22 (maintainer)
+
+PR #644, counters 2195-2198 kept. `burglarapt` is **ON by default** at import: in-game repro `burglar-apt` off BROKEN / on FIXED, errors 0, live path ok (Bridgeport apartment save, 28 lots). [verified in his run] No live burglary was run. Household rule: the burglar is a service NPC; the fix only drops loot nobody can steal (EA bug fix on the household's own apartment lot).

@@ -68,15 +68,5 @@
 #   doorshare
 # perf: exact one-pass CommodityInteractionMap.RemoveObject (docs/313, 2026-11-21), default off, NOT RUN:
 #   commodmapfast commodmapshadow
-# docs/183 §9 (ladder foot 2026-11-21), default off, forced case run on the Deck (4 fix-on arms retry ok, errors 0; off arms crossed too): Sims standing on a ladder's lane ends are asked to step away, the failed plan is made once more (household behind ladderfootshoohh):
-#   ladderfootshoo ladderfootshoohh
-# EA bug fix: firefighter emergency ends when its last rescue / window-fire task cannot be done any more (docs/862, 2026-11-21), default off, NOT RUN:
-#   fireleftover
-# EA bug fix: apartment job targets: earthquake gas leak in a hidden unit dropped; ghost-hunter spirit hop never lands in a hidden unit (docs/863, 2026-11-21), default off, NOT RUN:
-#   aptgasleak aptpossess
-# EA bug fix: firefighter jobs keep the lot's door locks (large-fire cleanup) and undo their own locks after other job types (docs/864, 2026-11-22), default off, NOT RUN:
-#   firedoorkeep
-# EA bug fix: horseshoes played alone never end; lost players leave a court's queue (docs/865, 2026-11-22), default off, NOT RUN:
-#   horseshoesolo
-# EA bug fix: the burglar never picks loot in hidden neighbour units or public rooms of apartment lots (docs/866, 2026-11-22), default off, NOT RUN:
-#   burglarapt
+# docs/183 §9 (ladder foot 2026-11-21): ladderfootshoo is ON by default since the 2026-11-22 import (forced case in game, retry ok, errors 0). Household and selected Sims as planner / asked Sim stay opt-in, no household run:
+#   ladderfootshoohh

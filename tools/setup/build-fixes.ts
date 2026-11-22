@@ -150,7 +150,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kJobYieldSpawn value="True" />
     <kJobYieldReady value="True" />
     <kJobYieldFp value="True" />
-    <kLadderFootShoo value="False" />
+    <kLadderFootShoo value="True" />
     <kLadderFootShooHousehold value="False" />
     <kLadderFootWaitMinutes value="5" />
     <kLadderFootCooldownMinutes value="2" />
@@ -402,7 +402,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUpgradeFailAlarm value="True" />
     <kRepairTimeCache value="True" />
     <kBurglarIdle value="True" />
-    <kBurglarApt value="False" />
+    <kBurglarApt value="True" />
     <kGigWaitLeave value="True" />
     <kSculptPose value="True" />
     <kFestivalHidden value="True" />
@@ -634,11 +634,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCoopEggQuality value="True" />
     <kFireActiveJob value="True" />
     <kFireTrapCount value="True" />
-    <kFireLeftover value="False" />
-    <kAptGasLeak value="False" />
-    <kAptPossess value="False" />
-    <kFireDoorKeep value="False" />
-    <kHorseshoeSolo value="False" />
+    <kFireLeftover value="True" />
+    <kAptGasLeak value="True" />
+    <kAptPossess value="True" />
+    <kFireDoorKeep value="True" />
+    <kHorseshoeSolo value="True" />
     <kHorseshoeSoloHours value="2" />
     <kBirthdayAgers value="True" />
     <kSneakOutListener value="True" />

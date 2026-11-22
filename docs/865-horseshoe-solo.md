@@ -92,3 +92,7 @@ the NPC routes away. Gone player: two Sims queued, delete the one throwing; on: 
   controls kept, 2194 = 0, every reflected member found; `scan`: no horseshoe court in that world. Still to do: the
   end-to-end festival case.
 - A two-player game where one player keeps getting skipped is not covered (not seen).
+
+## Import 2026-11-22 (maintainer)
+
+PR #643, counters 2191-2194 kept. `horseshoesolo` is **ON by default** at import (Rodney's rule, contributor repro with harness evidence), with a weaker proof than the others: repro `horseshoe-solo` off BROKEN / on FIXED, controls kept, errors 0 in game (Isla Paradiso), but that world had **no horseshoe court**, so the live cut (a non-household NPC alone for `kHorseshoeSoloHours` = 2 sim-hours) has not run in game. [inferred] to work live; to be confirmed on a festival world. Household rule in code: `IsPlayerSim` (household, selected, unknown scope never cut; the `HouseholdToo` lift does not apply to cuts). The lost-player removal only drops queue entries of destroyed or not-playing Sims through EA's `RemoveSimFromQueue`, it does not change what a Sim does.

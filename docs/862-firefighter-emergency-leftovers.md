@@ -73,3 +73,7 @@ fires).
 | `ExtinguishBase.RemoveFire` | a route that plans but fails while walked ends the whole extinguish chain (only planning failures move on to the next fire) [verified code] | no log of such a failure; may be the "standing" of symptom 2 |
 | `Fire.StartExtinguishAlarm` | empty, while windows put themselves out after `kMinTillExtinguish` when unreachable; emergency fire tiles never go out by themselves (`EmergencyFireObject.TestGoingOut` empty) [verified] | a fallback would also put out fires behind doors the player is meant to break down |
 | `Occupation.OnSimCompletedOccupationTask` | an event from a Sim with no occupation (e.g. mopping) clears `mTaskEventListener` but keeps the listener; a later `RegisterForTaskEvents` adds a second one, so each task completion counts twice (rescue counts drop by two, task pay twice) [verified code] | the opposite of this report (jobs end sooner); separate fix if seen |
+
+## Import 2026-11-22 (maintainer)
+
+PR #638 (alexvixell35-stack), counters 2178-2180 kept (free on master). `fireleftover` is **ON by default** at import (Rodney 2026-11-22: contributor repro with harness evidence goes ON): in-game repro `fire-leftover-stuck` off BROKEN / on FIXED, controls ok, error counter 0 (Isla Paradiso, contributor beta). [verified in his run] A real emergency with a leftover task has not come up; the live path is unseen. Household rule: EA bug fix, the household firefighter is affected only through the job's outcome (the emergency ends); NPC victims untouched.

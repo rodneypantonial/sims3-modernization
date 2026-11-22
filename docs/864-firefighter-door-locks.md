@@ -95,3 +95,7 @@ kept. (2) does not occur with EA's job data (§2).
   `UnlockEntrances` before `CleanUpJob`; not covered.
 - A VIP room checked out during the job gets its old owner back [inferred rare: a resort fire with a checked-in VIP room].
 - No `live` mode (staging a job on a real lot was judged not cheap or safe enough).
+
+## Import 2026-11-22 (maintainer)
+
+PR #640 (stacked on #638 and #639), counters 2187-2190 kept. `firedoorkeep` is **ON by default** at import: in-game repro `fire-door-keep` off BROKEN (4 cases False) / on FIXED (4 True), errors 0, `jobs` table in §2 (Isla Paradiso). [verified in his run] The end-to-end large fire on a lot with a locked door is not done. Household rule: it only puts back lock states the player set before the job (EA bug fix); the household's own doors are included.

@@ -110,7 +110,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kJobYieldSpawn = true;  // ON since import 2026-11-19 (his 11-19 17-job soak): spawner placement steps aside from a running route job (JobYieldRoad.cs, docs/800)
         [Tunable] public static bool kJobYieldReady = true;  // ON since import 2026-11-19 (his 11-19 17-job soak): no READY poll while a route job runs (JobYieldRoad.cs, docs/800)
         [Tunable] public static bool kJobYieldFp = true;  // ON since import 2026-11-19 (his 11-19 17-job soak): townies' turn-in-place checks step aside from a running route job (JobYieldRoad.cs, docs/800)
-        [Tunable] public static bool kLadderFootShoo = false;  // ladderfootshoo (docs/183 §9): a plan to another level that fails with no path because Sims stand on the lane ends of the ladder or stair it needs asks them to step away (the game's own push, as at doors), waits for them and plans once more
+        [Tunable] public static bool kLadderFootShoo = true;   // ladderfootshoo (docs/183 §9): a plan to another level that fails with no path because Sims stand on the lane ends of the ladder or stair it needs asks them to step away (the game's own push, as at doors), waits for them and plans once more
         [Tunable] public static bool kLadderFootShooHousehold = false;  // ladderfootshoohh: ladderfootshoo for household and selected Sims too, as the planning Sim and as the Sim asked to step away
         [Tunable] public static float kLadderFootWaitMinutes = 5f;  // sim-minutes the planning Sim waits for the asked Sims before it gives up (never above the game's own wait for pushed Sims; 0 = ask, do not wait)
         [Tunable] public static float kLadderFootCooldownMinutes = 2f;  // sim-minutes between two looks at the level links for the same Sim
@@ -364,7 +364,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kUpgradeFailAlarm = true;    // upgradefailalarm (docs/567 §1): a failed upgrade cut short leaves its alarm, which later cancels whatever the Sim is doing
         [Tunable] public static bool kRepairTimeCache = true;    // repairtimecache (docs/567 §2): repair time cached for the last Sim that started (and dropped) a repair is used for the next Sim
         [Tunable] public static bool kBurglarIdle = true;    // burglaridle (docs/568 §1): burglar stands in the house after a fire reaction that did not leave, or when the household is gone
-        [Tunable] public static bool kBurglarApt = false;    // burglarapt (docs/866): on apartment lots the burglar no longer picks loot in hidden neighbour units or public rooms, which no Sim can steal
+        [Tunable] public static bool kBurglarApt = true;     // burglarapt (docs/866): on apartment lots the burglar no longer picks loot in hidden neighbour units or public rooms, which no Sim can steal
         [Tunable] public static bool kGigWaitLeave = true;    // gigwaitleave (docs/568 §2): Stylist/Singer gig customer still pushed to wait after the gig timed out
         [Tunable] public static bool kSculptPose = true;    // sculptpose (docs/568 §3): Sculpt Sim failure paths leave the subject posing
         [Tunable] public static bool kFestivalHidden = true;    // ON (PR #501, fired in two Starlight Shores runs: 44 and 40 skips, 0 errors): out-of-season festival objects are not re-advertised to autonomy after a room change (FestivalHidden.cs, docs/856)
@@ -771,12 +771,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kStrayGnomeTns = true;    // straygnometns (docs/587 EP3 §8.14): the stray-wildlife gnome notice names the chosen animal, once
         [Tunable] public static bool kFireTrapCount = true;    // firetrapcount (docs/570 §5): firefighter "free N Sims" counts trapped Sims who left the lot or sit in hidden apartment units
         [Tunable] public static bool kFireActiveJob = true;    // fireactivejob (docs/570 §1): the firefighter's current emergency (a static) survives a world quit; afterwards every new emergency is dropped
-        [Tunable] public static bool kFireLeftover = false;    // fireleftover (docs/862): an emergency whose last rescue / window-fire task nobody can do any more ends instead of waiting out the timeout
-        [Tunable] public static bool kAptGasLeak = false;    // aptgasleak (docs/863): an earthquake gas leak on a stove inside a hidden apartment unit (nobody can reach it) is dropped instead of holding the job open
-        [Tunable] public static bool kAptPossess = false;    // aptpossess (docs/863): a ghost-hunter spirit that hops after a failed exorcise never lands in a hidden apartment unit
-        [Tunable] public static bool kFireDoorKeep = false;    // firedoorkeep (docs/864): a firefighter job's end keeps the lot's own door locks (EA's large-fire cleanup unlocks every door) and undoes the job's locks after other job types
+        [Tunable] public static bool kFireLeftover = true;     // fireleftover (docs/862): an emergency whose last rescue / window-fire task nobody can do any more ends instead of waiting out the timeout
+        [Tunable] public static bool kAptGasLeak = true;     // aptgasleak (docs/863): an earthquake gas leak on a stove inside a hidden apartment unit (nobody can reach it) is dropped instead of holding the job open
+        [Tunable] public static bool kAptPossess = true;     // aptpossess (docs/863): a ghost-hunter spirit that hops after a failed exorcise never lands in a hidden apartment unit
+        [Tunable] public static bool kFireDoorKeep = true;     // firedoorkeep (docs/864): a firefighter job's end keeps the lot's own door locks (EA's large-fire cleanup unlocks every door) and undoes the job's locks after other job types
         [Tunable] public static bool kFireGreet = false;    // firegreet (docs/681): the firefighter is greeted on the emergency lot again after EA drops the greeting (stepped out) or never gave it
-        [Tunable] public static bool kHorseshoeSolo = false;    // horseshoesolo (docs/865): a non-household Sim playing horseshoes alone stops (EA never ends a solo game) and gone or idle Sims leave a court's queue
+        [Tunable] public static bool kHorseshoeSolo = true;     // horseshoesolo (docs/865): a non-household Sim playing horseshoes alone stops (EA never ends a solo game) and gone or idle Sims leave a court's queue
         [Tunable] public static float kHorseshoeSoloHours = 2f;    // horseshoesolo: sim-hours of solo play before the turn ends (0 = only when a non-autonomous interaction waits behind it)
         [Tunable] public static bool kEatOutsideCount = true;    // eatoutsidecount (docs/569 §2): Bistro eat-outside follower counted twice (done, then cancelled)
         [Tunable] public static bool kSpawnFix = true;             // ON (PR #490, 8,357 fan-outs skipped in 17 soak jobs): a spawn or removal refreshes one spawner, not every spawner in the world (SpawnFix.cs, docs/857)
