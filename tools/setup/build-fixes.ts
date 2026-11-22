@@ -812,6 +812,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kLaneWaitLog value="False" />
     <kBlockedUse value="False" />
     <kBlockedUseHousehold value="False" />
+    <kMakeBedBoth value="False" />
+    <kMakeBedBothHousehold value="False" />
+    <kMakeBedBothLog value="False" />
     <kTreasureSpawnInvDup value="True" />
     <kRouteFailProbe value="True" />
     <kRhEntryRelax value="True" />

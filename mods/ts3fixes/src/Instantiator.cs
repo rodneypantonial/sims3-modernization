@@ -401,6 +401,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kLaneWaitLog = false;  // lanewaitlog (docs/686 §8): one "lanewait:" line per wait for a portal lane (who, which portal, how long, who held it); test runs
         [Tunable] public static bool kBlockedUse = false;  // blockeduse (docs/686 §10): a Sim the player does not control whose route to an object's routing slot fails because furniture or a wall closes the slot or the last stretch walks up to the object, then walks the last stretch through objects, or is put on the slot and back where it came from afterwards
         [Tunable] public static bool kBlockedUseHousehold = false;  // blockedusehh: blockeduse for household and selected Sims (stands alone)
+        [Tunable] public static bool kMakeBedBoth = false;  // makebedboth (docs/686 §13): a Sim the player does not control who makes a bed whose unmade half cannot be reached stands at the other side and the bed plays the unmade half's animation; both halves end made. A half that can be reached is walked to as before
+        [Tunable] public static bool kMakeBedBothHousehold = false;  // makebedbothhh: makebedboth for household and selected Sims (stands alone)
+        [Tunable] public static bool kMakeBedBothLog = false;  // makebedbothlog: one ts3native.log line per act
         [Tunable] public static bool kDoorShare = false;  // doorshare (docs/674): tell ts3native which door answers do not depend on the Sim ([RouteSnap] DoorShare shares them between route jobs); needs doorgen; off until its in-game A/B
         [Tunable] public static bool kTrainBoost = true;    // trainboost (docs/569 §1): a trainer reset during Train Sim leaves the trainee's doubled Athletic / shape gain for good
         [Tunable] public static bool kInitStackTrace = true;    // initstacktrace (docs/594 §1): InteractionInstance.Init / OnAddedToQueue without the dead O(depth^2) StackTrace walks (fields only read by compiled-out debug code; exact)
