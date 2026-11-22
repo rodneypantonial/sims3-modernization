@@ -124,7 +124,7 @@ static DWORD g_adSession;
 static int g_adMaxActive = 3, g_adTtlMin = 15;
 static LONG g_adBudgetUs = 5000, g_adLineCapKB = 4096, g_adLogCapMB = 200;
 
-static void AdPath(wchar_t* out, const wchar_t* name) { swprintf_s(out, MAX_PATH, L"%s%s", g_adBin, name); }
+static void AdPath(wchar_t* out, const wchar_t* name) { PathFmt(out, MAX_PATH, L"%s%s", g_adBin, name); }
 
 static void AdLoadLists();
 // Before CrPreLog: overrides from the state file into a copy of the ini (ini is MAX_PATH and changes to the copy).
@@ -306,7 +306,7 @@ static FILETIME g_adStartFt;
 static LONG AdScriptErrors(char* head, size_t cap) {
     if (!g_adUser[0]) return 0;
     wchar_t pat[MAX_PATH], best[MAX_PATH] = L"";
-    swprintf_s(pat, L"%s\\ScriptError*.xml", g_adUser);
+    PathFmt(pat, L"%s\\ScriptError*.xml", g_adUser);
     WIN32_FIND_DATAW f;
     FILETIME newest = g_adStartFt;
     LONG n = 0;
@@ -314,7 +314,7 @@ static LONG AdScriptErrors(char* head, size_t cap) {
     for (BOOL ok = h != INVALID_HANDLE_VALUE; ok; ok = FindNextFileW(h, &f)) {
         if (CompareFileTime(&f.ftLastWriteTime, &g_adStartFt) <= 0) continue;
         n++;
-        if (CompareFileTime(&f.ftLastWriteTime, &newest) > 0) newest = f.ftLastWriteTime, swprintf_s(best, L"%s\\%s", g_adUser, f.cFileName);
+        if (CompareFileTime(&f.ftLastWriteTime, &newest) > 0) newest = f.ftLastWriteTime, PathFmt(best, L"%s\\%s", g_adUser, f.cFileName);
     }
     if (h != INVALID_HANDLE_VALUE) FindClose(h);
     if (head && best[0]) {
@@ -333,11 +333,11 @@ static bool AdOwnFile(const wchar_t* n) {
 // mod set (Mods\Packages names + sizes + times) and mod config (content of small config files) hashes
 static void AdHashTree(const wchar_t* dir, int depth, bool content, const wchar_t* const* exts, unsigned long long* h, LONG* files) {
     wchar_t pat[MAX_PATH], p[MAX_PATH];
-    if (swprintf_s(pat, L"%s\\*", dir) < 0) return;
+    if (!PathFmt(pat, L"%s\\*", dir)) return;
     WIN32_FIND_DATAW f;
     HANDLE fh = FindFirstFileExW(pat, FindExInfoBasic, &f, FindExSearchNameMatch, NULL, 0);
     for (BOOL ok = fh != INVALID_HANDLE_VALUE; ok; ok = FindNextFileW(fh, &f)) {
-        if (f.cFileName[0] == L'.' || swprintf_s(p, L"%s\\%s", dir, f.cFileName) < 0) continue;
+        if (f.cFileName[0] == L'.' || !PathFmt(p, L"%s\\%s", dir, f.cFileName)) continue;
         if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { if (depth < 6) AdHashTree(p, depth + 1, content, exts, h, files); continue; }
         const wchar_t* ext = wcsrchr(f.cFileName, L'.');
         bool want = false;
@@ -364,8 +364,8 @@ static void AdHashMods() {
     static const wchar_t* const kCfg[] = {L".cfg", L".ini", L".toml", L".xml", L".json", L".conf", NULL};  // not .txt: logs and summaries
     unsigned long long m = kAdFnv0, c = kAdFnv0;
     wchar_t d[MAX_PATH];
-    if (g_adUser[0] && swprintf_s(d, L"%s\\Mods\\Packages", g_adUser) > 0) AdHashTree(d, 0, false, kPkg, &m, &g_adModFiles);
-    if (g_adUser[0] && swprintf_s(d, L"%s\\Mods", g_adUser) > 0) AdHashTree(d, 5, true, kCfg, &c, &g_adConfFiles);  // depth 5: Mods top + one level
+    if (g_adUser[0] && PathFmt(d, L"%s\\Mods\\Packages", g_adUser)) AdHashTree(d, 0, false, kPkg, &m, &g_adModFiles);
+    if (g_adUser[0] && PathFmt(d, L"%s\\Mods", g_adUser)) AdHashTree(d, 5, true, kCfg, &c, &g_adConfFiles);  // depth 5: Mods top + one level
     wcscpy_s(d, g_adBin);
     d[wcslen(d) - 1] = 0;
     AdHashTree(d, 5, true, kCfg, &c, &g_adConfFiles);  // Game\Bin (ts3native.ini, S3SS, Apex configs) + one level
@@ -548,7 +548,7 @@ static bool AdLastFault(char* out, size_t cap) {
     if (!g_crDir[0]) return false;
     wchar_t pat[MAX_PATH], best[MAX_PATH] = L"";
     FILETIME bt = {};
-    if (swprintf_s(pat, L"%s\\crash-*.txt", g_crDir) < 0) return false;
+    if (!PathFmt(pat, L"%s\\crash-*.txt", g_crDir)) return false;
     WIN32_FIND_DATAW f;
     HANDLE h = FindFirstFileW(pat, &f);
     if (h == INVALID_HANDLE_VALUE) return false;
@@ -556,7 +556,7 @@ static bool AdLastFault(char* out, size_t cap) {
     FindClose(h);
     wchar_t p[MAX_PATH];
     static char buf[8192];
-    if (swprintf_s(p, L"%s\\%s", g_crDir, best) < 0 || AdReadLines(p, buf, sizeof(buf)) <= 0) return false;
+    if (!PathFmt(p, L"%s\\%s", g_crDir, best) || AdReadLines(p, buf, sizeof(buf)) <= 0) return false;
     const char* s = strstr(buf, "fault: ");
     if (!s) return false;
     size_t n = strcspn(s, "\r\n");

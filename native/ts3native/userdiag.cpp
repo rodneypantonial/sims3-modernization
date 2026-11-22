@@ -343,7 +343,7 @@ static void UdBinLines(const wchar_t* bin) {
     UdListBegin(l, "diag: Bin add-ons:");
     wchar_t pat[MAX_PATH], p[MAX_PATH];
     WIN32_FIND_DATAW f;
-    swprintf_s(pat, L"%s\\*", bin);
+    PathFmt(pat, L"%s\\*", bin);
     HANDLE h = FindFirstFileExW(pat, FindExInfoBasic, &f, FindExSearchNameMatch, NULL, 0);
     // ASI plugins and the DLL names the ASI loaders and wrappers use (the game ships none of these in Bin [inferred])
     static const wchar_t* const kProxies[] = {L"d3d9.dll", L"dinput8.dll", L"dsound.dll", L"version.dll", L"winmm.dll", L"wininet.dll",
@@ -354,7 +354,7 @@ static void UdBinLines(const wchar_t* bin) {
         bool want = ext && (!_wcsicmp(ext, L".asi") || !_wcsicmp(ext, L".orig"));
         for (const wchar_t* x : kProxies) want = want || !_wcsicmp(f.cFileName, x);
         if (!want) continue;
-        swprintf_s(p, L"%s\\%s", bin, f.cFileName);
+        PathFmt(p, L"%s\\%s", bin, f.cFileName);
         char name[MAX_PATH * 3], ver[40], item[MAX_PATH * 3 + 96];
         CrUtf8(f.cFileName, name, sizeof(name));
         UdFileVersion(p, ver, sizeof(ver));
@@ -383,14 +383,14 @@ static const DWORD kUdIdxCap = 1 << 21;  // index read cap 2 MB (~65k entries); 
 struct UdScan { int files, script, deep, cas, obj, ccsmStr, ccsmParts, bigIdx; u64 bytes; u8* idx; UdList names, scripts; };
 static void UdScanPackages(const wchar_t* dir, int depth, UdScan& s) {
     wchar_t pat[MAX_PATH], p[MAX_PATH];
-    if (swprintf_s(pat, L"%s\\*", dir) < 0) return;
+    if (!PathFmt(pat, L"%s\\*", dir)) return;
     WIN32_FIND_DATAW f;
     HANDLE h = FindFirstFileExW(pat, FindExInfoBasic, &f, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
     if (h == INVALID_HANDLE_VALUE) return;
     static u8 hdr[96];
     do {
         if (f.cFileName[0] == L'.') continue;
-        if (swprintf_s(p, L"%s\\%s", dir, f.cFileName) < 0) continue;
+        if (!PathFmt(p, L"%s\\%s", dir, f.cFileName)) continue;
         if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
             if (depth >= 5) s.deep++;  // the game reads Packages\*\* only as deep as Resource.cfg says [community]
             else UdScanPackages(p, depth + 1, s);
@@ -432,13 +432,13 @@ static u64 UdTreeBytes(const wchar_t* dir, int depth, int* files) {
     wchar_t pat[MAX_PATH], p[MAX_PATH];
     WIN32_FIND_DATAW f;
     u64 b = 0;
-    if (swprintf_s(pat, L"%s\\*", dir) < 0) return 0;
+    if (!PathFmt(pat, L"%s\\*", dir)) return 0;
     HANDLE h = FindFirstFileExW(pat, FindExInfoBasic, &f, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
     if (h == INVALID_HANDLE_VALUE) return 0;
     do {
         if (f.cFileName[0] == L'.') continue;
         if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            if (depth < 6 && swprintf_s(p, L"%s\\%s", dir, f.cFileName) > 0) b += UdTreeBytes(p, depth + 1, files);
+            if (depth < 6 && PathFmt(p, L"%s\\%s", dir, f.cFileName)) b += UdTreeBytes(p, depth + 1, files);
         } else {
             b += ((u64)f.nFileSizeHigh << 32) | f.nFileSizeLow;
             if (files) (*files)++;
@@ -450,8 +450,8 @@ static u64 UdTreeBytes(const wchar_t* dir, int depth, int* files) {
 
 static void UdSavesLine(const wchar_t* user) {
     wchar_t dir[MAX_PATH], pat[MAX_PATH], p[MAX_PATH];
-    swprintf_s(dir, L"%s\\Saves", user);
-    swprintf_s(pat, L"%s\\*", dir);
+    PathFmt(dir, L"%s\\Saves", user);
+    PathFmt(pat, L"%s\\*", dir);
     WIN32_FIND_DATAW f;
     int saves = 0, backups = 0, files = 0;
     u64 bytes = 0, biggest = 0;
@@ -461,7 +461,7 @@ static void UdSavesLine(const wchar_t* user) {
         const wchar_t* ext = wcsrchr(f.cFileName, L'.');
         if (ext && !_wcsicmp(ext, L".sims3")) saves++;
         else if (ext && !_wcsicmp(ext, L".backup")) backups++;
-        if (swprintf_s(p, L"%s\\%s", dir, f.cFileName) < 0) continue;
+        if (!PathFmt(p, L"%s\\%s", dir, f.cFileName)) continue;
         const u64 b = UdTreeBytes(p, 0, &files);
         bytes += b;
         if (ext && !_wcsicmp(ext, L".sims3") && b > biggest) biggest = b;
@@ -472,8 +472,8 @@ static void UdSavesLine(const wchar_t* user) {
 
 static void UdModsLines(const wchar_t* user) {
     wchar_t mods[MAX_PATH], p[MAX_PATH];
-    swprintf_s(mods, L"%s\\Mods", user);
-    swprintf_s(p, L"%s\\Resource.cfg", mods);
+    PathFmt(mods, L"%s\\Mods", user);
+    PathFmt(p, L"%s\\Resource.cfg", mods);
     HANDLE h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     char cfg[8192];
     DWORD r = 0;
@@ -495,7 +495,7 @@ static void UdModsLines(const wchar_t* user) {
     UdScan s = {};
     UdListBegin(s.names, "diag: packages (first 200 names):");
     UdListBegin(s.scripts, "diag: script mods (S3SA packages):");
-    swprintf_s(p, L"%s\\Packages", mods);
+    PathFmt(p, L"%s\\Packages", mods);
     LARGE_INTEGER t0;
     QueryPerformanceCounter(&t0);
     s.idx = (u8*)VirtualAlloc(NULL, kUdIdxCap, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);  // freed after: no address space kept
@@ -595,9 +595,9 @@ static DWORD WINAPI UdHeaderMain(LPVOID) {
     char sha[65] = "?";
     CrFileSha(exe, sha);
     sha[12] = 0;
-    swprintf_s(p, L"%s.orig", exe);
+    PathFmt(p, L"%s.orig", exe);
     const u64 orig = UdFileSize(p);
-    swprintf_s(p, L"%s\\steam_api.dll", bin);
+    PathFmt(p, L"%s\\steam_api.dll", bin);
     char sv[40] = "";
     const u64 steamApi = UdFileSize(p);
     if (steamApi != ~0ull) UdFileVersion(p, sv, sizeof(sv));

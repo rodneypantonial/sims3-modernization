@@ -558,14 +558,14 @@ static void MdtScanFile(const wchar_t* path, const wchar_t* rel) {
 }
 static void MdtWalk(const wchar_t* dir, const wchar_t* rel, int depth) {
     wchar_t pat[MAX_PATH];
-    if (swprintf_s(pat, L"%s\\*", dir) < 0) return;
+    if (!PathFmt(pat, L"%s\\*", dir)) return;
     WIN32_FIND_DATAW fd;
     HANDLE f = FindFirstFileW(pat, &fd);
     if (f == INVALID_HANDLE_VALUE) return;
     do {
         if (fd.cFileName[0] == L'.') continue;
         wchar_t sub[MAX_PATH], subRel[MAX_PATH];
-        if (swprintf_s(sub, L"%s\\%s", dir, fd.cFileName) < 0 || swprintf_s(subRel, L"%s%s%s", rel, rel[0] ? L"\\" : L"", fd.cFileName) < 0) continue;
+        if (!PathFmt(sub, L"%s\\%s", dir, fd.cFileName) || !PathFmt(subRel, L"%s%s%s", rel, rel[0] ? L"\\" : L"", fd.cFileName)) continue;
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { if (depth < 6 && !(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) MdtWalk(sub, subRel, depth + 1); }
         else {
             const size_t l = wcslen(fd.cFileName);
@@ -580,18 +580,18 @@ static DWORD WINAPI MdtScan(LPVOID) {
     if (g_mdtPkg) {
         wchar_t user[MAX_PATH], mods[MAX_PATH];
         UserSims3Dir(user);
-        if (swprintf_s(mods, L"%s\\Mods", user) > 0) MdtWalk(mods, L"", 0);  // the game's own folder first: its match wins
+        if (PathFmt(mods, L"%s\\Mods", user)) MdtWalk(mods, L"", 0);  // the game's own folder first: its match wins
         wchar_t* cut = wcsrchr(user, L'\\');  // <Documents>\Electronic Arts: other language / copy folders
         if (cut) {
             *cut = 0;
             wchar_t pat[MAX_PATH];
             WIN32_FIND_DATAW fd;
-            HANDLE f = swprintf_s(pat, L"%s\\*", user) > 0 ? FindFirstFileW(pat, &fd) : INVALID_HANDLE_VALUE;
+            HANDLE f = PathFmt(pat, L"%s\\*", user) ? FindFirstFileW(pat, &fd) : INVALID_HANDLE_VALUE;
             if (f != INVALID_HANDLE_VALUE) {
                 do {
                     if (fd.cFileName[0] == L'.' || !(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || !_wcsicmp(fd.cFileName, L"The Sims 3")) continue;
                     wchar_t other[MAX_PATH], rel[MAX_PATH];
-                    if (swprintf_s(other, L"%s\\%s\\Mods", user, fd.cFileName) > 0 && swprintf_s(rel, L"(%s)", fd.cFileName) > 0 &&
+                    if (PathFmt(other, L"%s\\%s\\Mods", user, fd.cFileName) && PathFmt(rel, L"(%s)", fd.cFileName) &&
                         GetFileAttributesW(other) != INVALID_FILE_ATTRIBUTES)
                         MdtWalk(other, rel, 0);
                 } while (FindNextFileW(f, &fd));

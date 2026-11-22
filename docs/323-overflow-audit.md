@@ -1,6 +1,6 @@
 # 323. Overflow audit of our own code (2026-11-22)
 
-Status: static audit only. No build, no game run, no code change. Branch `feature/overflow-audit-1122`.
+Status: static audit on branch `feature/overflow-audit-1122`; fixes on `bugfix/overflow-fixes-1122` (§5: per finding, built + selftest, NOT RUN in game).
 Scope: `native/ts3native` (all non-test `*.cpp`/`*.h`), `mods/ts3fixes/src`, `mods/ts3agent/src`, and how
 `ts3native.ini` values are read. Skipped: test code (`*-test.*`, `selftest.cpp`), address tables (`ts3addr*`,
 `ts3bytes*`, `vcallsites*`, `stallnames*`), build folders.
@@ -166,3 +166,18 @@ Order: A first (two ON crash paths and the kit's crash reporter), then C and D, 
   it returns -1 there, `list[pick]` throws. Needs a look at EA's original `TryOneAction` (decompile, local only).
 </content>
 </invoke>
+
+## 5. Fix status (branch `bugfix/overflow-fixes-1122`, 2026-11-22)
+
+Built and native selftest only; no game run yet (queue `overflow-fixes-correct-1122`, §5.1). All fixes stay ON with no new
+switch: normal inputs give the same paths, texts and decisions as before, only the overflow case changes (fails soft).
+Self-tests: `native/ts3native/overflow-test.h` (`TestOverflow*`), plus the JobYield host test.
+
+| # | Lane | Status | What changed | Self-test |
+|---|---|---|---|---|
+| H1 | A | fixed | `PathFmt` (`ts3native.cpp`, after `Log`): `_vsnwprintf_s(..., _TRUNCATE)`, false and `out = ""` when the text does not fit (a cut path is never used), one log line for the first 4 (`path: longer than N chars, skipped`, no folder names), count `g_pathLong`. Every `swprintf_s` path build in `userdiag.cpp` (walkers + Saves / Mods / Bin lines) uses it; a long entry is skipped | 280+ char file and folder under a real temp tree (`\?\`-made): `UdScanPackages` counts the normal package only, `UdTreeBytes` no kill; PathFmt fit at 259 chars, fail at 260 and 300, equal text for normal input |
+| H2 | A | fixed | `savewrite.cpp` `Join` and the `.backup` name on `PathFmt`: false = no job (`SaveJobPaths`) or a failed copy, so the game's own save path runs; never a cut path | `Join` / `.backup` of a 255-char src fail with `""`; `TreeHash` / `CopyTree` on the long tree return failure, no kill |
+| H3 | A | fixed | `crashreport.cpp` (`CrPackages`, report / marker / xcpt paths, `CrFindDirs`' `wcscat_s`), `adaptdiag.cpp` (`AdHashTree`, `AdPath`, ScriptError / crash file finds), `modtime.cpp` (`MdtWalk` incl. `subRel`, `MdtScan`) on `PathFmt` | `CrPackages`, `AdHashTree`, `MdtWalk` (also with a 240-char `rel`) on the long tree |
+| L4 | A | fixed | `apex.cpp` `UserSims3Dir` (`USERPROFILE` + `wcscat_s` -> `PathFmt`), new `ApexTomlPath` for both toml finds (was `wcscat_s`); `s3mm.cpp` probe on `PathFmt` | `S3mmProbe` from a 250-char Bin: 0, no kill |
+| L5 | A | fixed | `ts3native.cpp` `Run`: ini and `.launcher.log` names on `PathFmt` (`""` = no log for that launcher start) | covered by the PathFmt cases |
+| — | A | fixed (found here) | `played.cpp` `PlPath` / `.tmp` name: same `swprintf_s` pattern | PathFmt cases |

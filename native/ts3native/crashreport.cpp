@@ -247,7 +247,7 @@ static size_t CrTailOf(const wchar_t* path, char* out, size_t cap, int lines) {
 
 static void CrPackages(const wchar_t* dir, int depth, int* n) {
     wchar_t pat[MAX_PATH];
-    if (swprintf_s(pat, L"%s\\*", dir) < 0) return;
+    if (!PathFmt(pat, L"%s\\*", dir)) return;
     WIN32_FIND_DATAW f;
     HANDLE h = FindFirstFileExW(pat, FindExInfoBasic, &f, FindExSearchNameMatch, NULL, 0);
     if (h == INVALID_HANDLE_VALUE) return;
@@ -255,7 +255,7 @@ static void CrPackages(const wchar_t* dir, int depth, int* n) {
         if (f.cFileName[0] == L'.') continue;
         if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
             wchar_t sub[MAX_PATH];
-            if (depth < 4 && swprintf_s(sub, L"%s\\%s", dir, f.cFileName) > 0) CrPackages(sub, depth + 1, n);
+            if (depth < 4 && PathFmt(sub, L"%s\\%s", dir, f.cFileName)) CrPackages(sub, depth + 1, n);
         } else if (wcsrchr(f.cFileName, L'.') && !_wcsicmp(wcsrchr(f.cFileName, L'.'), L".package") && (*n)++ < 400) {
             char name[MAX_PATH * 3];
             CrUtf8(f.cFileName, name, sizeof(name));
@@ -320,7 +320,7 @@ static void CrCommonTail(HANDLE h, const char* tail, size_t tailN, const char* t
     CrPut("--- package files (names only) ---\r\n");
     if (g_crUser[0]) {
         wchar_t mods[MAX_PATH];
-        if (swprintf_s(mods, L"%s\\Mods\\Packages", g_crUser) > 0) CrPackages(mods, 0, &n);
+        if (PathFmt(mods, L"%s\\Mods\\Packages", g_crUser)) CrPackages(mods, 0, &n);
     }
     CrPut("packages: %d%s\r\n--- %s ---\r\n", n, n > 400 ? " (first 400 listed)" : "", tailWhat);
     CrFlush(h);
@@ -340,8 +340,8 @@ static HANDLE CrOpenReport(const char* kind) {
     SYSTEMTIME st;
     GetSystemTime(&st);
     wchar_t path[MAX_PATH];
-    if (swprintf_s(path, L"%s\\crash-%04d%02d%02d-%02d%02d%02d-%lu%s.txt", g_crDir, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute,
-                   st.wSecond, GetCurrentProcessId(), *kind == 'h' ? L"-hard" : L"") < 0)
+    if (!PathFmt(path, L"%s\\crash-%04d%02d%02d-%02d%02d%02d-%lu%s.txt", g_crDir, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute,
+                 st.wSecond, GetCurrentProcessId(), *kind == 'h' ? L"-hard" : L""))
         return INVALID_HANDLE_VALUE;
     HANDLE h = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
     g_crLen = 0;
@@ -353,7 +353,7 @@ static HANDLE CrOpenReport(const char* kind) {
 static bool g_crRdata;  // [CrashReport] RdataCheck=1 (docs/260 §7, default off): the .rdata protection + vtable compare line
 static void CfRdataText(const u8* img, const wchar_t* file, char* out, size_t cap);  // crashfx.cpp
 
-static void CrMarkerPath(wchar_t* out) { swprintf_s(out, MAX_PATH, L"%s\\running.txt", g_crDir); }
+static void CrMarkerPath(wchar_t* out) { PathFmt(out, MAX_PATH, L"%s\\running.txt", g_crDir); }
 
 static void CrReport(const EXCEPTION_POINTERS* e) {
     const EXCEPTION_RECORD* r = e->ExceptionRecord;
@@ -449,7 +449,7 @@ static void CrHardReport(const char* marker) {
     char fault[96] = "hard exit", xtype[128] = "", xaddr[160] = "";
     WIN32_FIND_DATAW f, best = {};
     wchar_t pat[MAX_PATH];
-    if (g_crUser[0] && swprintf_s(pat, L"%s\\xcpt*.txt", g_crUser) > 0) {
+    if (g_crUser[0] && PathFmt(pat, L"%s\\xcpt*.txt", g_crUser)) {
         HANDLE fh = FindFirstFileW(pat, &f);
         if (fh != INVALID_HANDLE_VALUE) {
             do if (CompareFileTime(&f.ftLastWriteTime, &best.ftLastWriteTime) > 0) best = f; while (FindNextFileW(fh, &f));
@@ -463,7 +463,7 @@ static void CrHardReport(const char* marker) {
         wchar_t xp[MAX_PATH];
         static char x[16384];
         x[0] = 0;
-        if (swprintf_s(xp, L"%s\\%s", g_crUser, best.cFileName) > 0) {
+        if (PathFmt(xp, L"%s\\%s", g_crUser, best.cFileName)) {
             HANDLE xh = CreateFileW(xp, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
             DWORD r = 0;
             if (xh != INVALID_HANDLE_VALUE) ReadFile(xh, x, sizeof(x) - 1, &r, NULL), CloseHandle(xh);
@@ -507,11 +507,12 @@ static void CrFindDirs() {
     if (GetFileAttributesW(g_crUser) == INVALID_FILE_ATTRIBUTES) {
         // shortcut: localized folder names ("Die Sims 3") are not searched; the reports go next to ts3native.asi instead
         g_crUser[0] = 0;
-        wcscpy_s(g_crDir, g_crLog);
-        if (wchar_t* s = wcsrchr(g_crDir, L'\\')) *s = 0;
-        wcscat_s(g_crDir, L"\\ts3native-crashes");
+        wchar_t bin[MAX_PATH];
+        wcscpy_s(bin, g_crLog);  // g_crLog has the same size
+        if (wchar_t* s = wcsrchr(bin, L'\\')) *s = 0;
+        PathFmt(g_crDir, L"%s\\ts3native-crashes", bin);  // docs/323: "" when too long (no report file opens)
     } else {
-        swprintf_s(g_crDir, L"%s\\ts3native-crashes", g_crUser);
+        PathFmt(g_crDir, L"%s\\ts3native-crashes", g_crUser);
     }
 }
 

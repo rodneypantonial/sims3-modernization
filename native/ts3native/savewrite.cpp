@@ -38,7 +38,7 @@ static SaveFinalFn g_saveFinalOrig = (SaveFinalFn)(uintptr_t)SAVE_FINAL;
 
 // --- folder helpers (plain Win32, no game code: they run on the worker) ---
 static bool Join(wchar_t* out, const wchar_t* dir, const wchar_t* name) {
-    return swprintf_s(out, MAX_PATH, L"%s\\%s", dir, name) > 0;
+    return PathFmt(out, MAX_PATH, L"%s\\%s", dir, name);
 }
 static const wchar_t* Tail(const wchar_t* p) {  // last path part: log lines carry no user folders (docs/188)
     const wchar_t* s = p ? wcsrchr(p, L'\\') : NULL;
@@ -220,7 +220,7 @@ static bool SaveJobPaths(const u8* info) {
     CutLast(user);  // <Saves>
     if (!EndsWithI(g_sj.src, L".sims3") || !EndsWithI(user, L"\\Saves")) return false;
     CutLast(user);  // the TS3 user folder: same volume as Saves (rename works), not listed as a save
-    return swprintf_s(g_sj.bak, L"%s.backup", g_sj.src) > 0 && Join(g_sj.tmp, user, L"ts3native-backup.tmp");
+    return PathFmt(g_sj.bak, L"%s.backup", g_sj.src) && Join(g_sj.tmp, user, L"ts3native-backup.tmp");
 }
 
 static void SaveJobDiscard() {  // wait for the worker and drop its copy
@@ -258,7 +258,7 @@ static bool SaveJobPromote(const wchar_t* name) {
     const wchar_t* last = wcsrchr(g_sj.src, L'\\');
     wchar_t want[MAX_PATH];
     bool same = last && name && Readable(name, MAX_PATH * sizeof(wchar_t)) && wcsnlen(name, MAX_PATH) < MAX_PATH - 8 &&
-                (!_wcsicmp(last + 1, name) || (swprintf_s(want, L"%s.sims3", name) > 0 && !_wcsicmp(last + 1, want)));
+                (!_wcsicmp(last + 1, name) || (PathFmt(want, L"%s.sims3", name) && !_wcsicmp(last + 1, want)));
     u64 h, b;
     if (!g_sj.ok || !same || !TreeHashOf(g_sj.src, &h, &b) || h != g_sj.hash || b != g_sj.bytes) {
         Log("save backup: worker copy not used (ok %ld, same folder %d), game copies", g_sj.ok, same);

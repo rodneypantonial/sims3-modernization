@@ -39,10 +39,20 @@ static void UserSims3Dir(wchar_t* out) {
     DWORD sz = sizeof(docs);
     if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders", L"Personal",
                      RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL, docs, &sz) != ERROR_SUCCESS) {
-        if (!GetEnvironmentVariableW(L"USERPROFILE", docs, MAX_PATH)) docs[0] = 0;
-        wcscat_s(docs, MAX_PATH, L"\\Documents");
+        wchar_t prof[MAX_PATH];
+        const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", prof, MAX_PATH);
+        if (!n || n >= MAX_PATH) prof[0] = 0;
+        PathFmt(docs, L"%s\\Documents", prof);  // docs/323: was wcscat_s, a kill past MAX_PATH
     }
-    swprintf_s(out, MAX_PATH, L"%s\\Electronic Arts\\The Sims 3", docs);
+    PathFmt(out, MAX_PATH, L"%s\\Electronic Arts\\The Sims 3", docs);  // "" when too long
+}
+// g_apexToml = <user>\Apex Radiance\ApexRadiance.toml; "" when missing or too long (docs/323 L4: was wcscat_s, a kill)
+static void ApexTomlPath() {
+    wchar_t user[MAX_PATH];
+    UserSims3Dir(user);
+    if (!user[0] || !PathFmt(g_apexToml, L"%s\\Apex Radiance\\ApexRadiance.toml", user) ||
+        GetFileAttributesW(g_apexToml) == INVALID_FILE_ATTRIBUTES)
+        g_apexToml[0] = 0;
 }
 
 static int ApexProbe() {
@@ -118,9 +128,7 @@ static void ApexDetect(const wchar_t* ini) {
     g_apexFound = ApexProbe();
     ApexCounters(false);
     if (!g_apexFound) { Log("compat: Apex Radiance not loaded at start"); return; }
-    UserSims3Dir(g_apexToml);
-    wcscat_s(g_apexToml, L"\\Apex Radiance\\ApexRadiance.toml");
-    if (GetFileAttributesW(g_apexToml) == INVALID_FILE_ATTRIBUTES) g_apexToml[0] = 0;
+    ApexTomlPath();
     g_apexOn = ApexReadToml();
     ApexCounters(false);
     ApexLogFound("at start");
@@ -159,9 +167,7 @@ static DWORD WINAPI ApexLateThread(LPVOID) {
     for (int i = 0; i < 300; i++) {  // 100 ms steps, 30 s
         Sleep(100);
         if (!(g_apexFound = ApexProbe())) continue;
-        UserSims3Dir(g_apexToml);
-        wcscat_s(g_apexToml, L"\\Apex Radiance\\ApexRadiance.toml");
-        if (GetFileAttributesW(g_apexToml) == INVALID_FILE_ATTRIBUTES) g_apexToml[0] = 0;
+        ApexTomlPath();
         g_apexOn = ApexReadToml();
         ApexCounters(true);
         ApexLogFound("after our start");

@@ -1,0 +1,134 @@
+// TestOverflow (docs/323, the overflow audit fixes). Included by selftest.cpp. Each fix: an overflow input that used to kill
+// the process (the /MT CRT's invalid-parameter path) or write past a table must now fail soft, and a normal input must give
+// what the old code gave.
+
+// a file tree whose deepest names pass MAX_PATH (made through \\?\ paths, as an unpacked CC archive can leave them)
+struct OvTree {
+    wchar_t base[MAX_PATH], deep[MAX_PATH];  // base\A..A\B..B: under MAX_PATH; its long file and long folder are not
+    wchar_t xLongFile[600], xLongDir[600], xNormal[MAX_PATH];
+};
+static void OvMakeFile(const wchar_t* path, const char* text) {
+    HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    assert(h != INVALID_HANDLE_VALUE);
+    DWORD w;
+    WriteFile(h, text, (DWORD)strlen(text), &w, NULL);
+    CloseHandle(h);
+}
+static void OvTreeMake(OvTree& t) {
+    wchar_t tmp[MAX_PATH], a[101], b[101], x[160];
+    GetTempPathW(MAX_PATH, tmp);
+    swprintf_s(t.base, L"%sts3n-ovf-%lu", tmp, GetCurrentProcessId());
+    const size_t room = MAX_PATH - 1 - wcslen(t.base) - 2 - 3;  // base\A\B\* still fits
+    assert(room > 40);
+    const size_t la = room / 2 < 100 ? room / 2 : 100, lb = room - la < 100 ? room - la : 100;
+    for (size_t i = 0; i < la; i++) a[i] = L'a';
+    a[la] = 0;
+    for (size_t i = 0; i < lb; i++) b[i] = L'b';
+    b[lb] = 0;
+    for (int i = 0; i < 150; i++) x[i] = L'x';
+    x[150] = 0;
+    wchar_t xp[600];
+    swprintf_s(xp, L"\\\\?\\%s", t.base);
+    CreateDirectoryW(xp, NULL);
+    swprintf_s(xp, L"\\\\?\\%s\\%s", t.base, a);
+    assert(CreateDirectoryW(xp, NULL) || GetLastError() == ERROR_ALREADY_EXISTS);
+    swprintf_s(t.deep, L"%s\\%s\\%s", t.base, a, b);
+    assert(wcslen(t.deep) + 2 < MAX_PATH);
+    swprintf_s(xp, L"\\\\?\\%s", t.deep);
+    assert(CreateDirectoryW(xp, NULL) || GetLastError() == ERROR_ALREADY_EXISTS);
+    swprintf_s(t.xLongFile, L"\\\\?\\%s\\%s.package", t.deep, x);  // 250-300+ chars as a plain path
+    OvMakeFile(t.xLongFile, "not a dbpf");
+    swprintf_s(t.xLongDir, L"\\\\?\\%s\\%s", t.deep, x);
+    assert(CreateDirectoryW(t.xLongDir, NULL) || GetLastError() == ERROR_ALREADY_EXISTS);
+    swprintf_s(t.xNormal, L"%s\\normal.package", t.base);
+    OvMakeFile(t.xNormal, "not a dbpf either, but a .package name");
+    assert(wcslen(t.xLongFile) - 4 >= 250);
+}
+static void OvTreeFree(OvTree& t) {
+    DeleteFileW(t.xLongFile), RemoveDirectoryW(t.xLongDir), DeleteFileW(t.xNormal);
+    wchar_t xp[600];
+    swprintf_s(xp, L"\\\\?\\%s", t.deep);
+    RemoveDirectoryW(xp);
+    if (wchar_t* s = wcsrchr(xp, L'\\')) *s = 0;
+    RemoveDirectoryW(xp);
+    swprintf_s(xp, L"\\\\?\\%s", t.base);
+    assert(RemoveDirectoryW(xp));
+}
+
+// lane A: PathFmt and every walker / path builder that used swprintf_s / wcscat_s on MAX_PATH buffers
+static void TestOverflowPaths() {
+    // 1. PathFmt: normal input = swprintf_s's text; exact fit; one char over = false and "" (never a cut path)
+    wchar_t a[MAX_PATH], b[MAX_PATH], name[300];
+    swprintf_s(b, L"%s\\%s", L"C:\\dir", L"file.package");
+    assert(PathFmt(a, L"%s\\%s", L"C:\\dir", L"file.package") && !wcscmp(a, b));
+    assert(PathFmt(a, MAX_PATH, L"%s.backup", L"C:\\x") && !wcscmp(a, L"C:\\x.backup"));
+    for (int i = 0; i < 299; i++) name[i] = L'n';
+    name[299] = 0;
+    const LONG long0 = g_pathLong;
+    name[MAX_PATH - 1] = 0;  // 259 chars + NUL = exactly MAX_PATH
+    assert(PathFmt(a, L"%s", name) && wcslen(a) == MAX_PATH - 1 && g_pathLong == long0);
+    name[MAX_PATH - 1] = L'n';
+    name[MAX_PATH] = 0;  // 260 chars: one over
+    a[0] = L'?';
+    assert(!PathFmt(a, L"%s", name) && a[0] == 0 && g_pathLong == long0 + 1);
+    name[MAX_PATH] = L'n';
+    assert(!PathFmt(a, L"C:\\Users\\%s\\Documents", name) && a[0] == 0);  // 300-char folder name
+    wchar_t small[8];
+    assert(!PathFmt(small, L"%s.backup", L"C:\\x") && small[0] == 0);
+    assert(!PathFmt((wchar_t*)NULL, 4, L"x") && !PathFmt(small, 0, L"x"));
+
+    // 2. SaveWrite: Join of a long name fails (the job is skipped); the .backup name of a src near MAX_PATH fails too
+    wchar_t dir[MAX_PATH];
+    for (int i = 0; i < 255; i++) dir[i] = L'd';  // a src within 4 chars of MAX_PATH: ".backup" does not fit
+    dir[255] = 0;
+    assert(Join(a, L"C:\\Saves", L"x.sims3") && !wcscmp(a, L"C:\\Saves\\x.sims3"));
+    assert(!Join(a, dir, L"ts3native-backup.tmp") && a[0] == 0);
+    assert(!PathFmt(g_sj.bak, L"%s.backup", dir) && g_sj.bak[0] == 0);
+    g_sj.bak[0] = 0;
+
+    // 3. the walkers on a real tree with a 280+ char file and folder: no kill, the long entries skipped, the rest counted
+    OvTree t;
+    OvTreeMake(t);
+    const LONG long1 = g_pathLong;
+    UdScan s = {};
+    UdListBegin(s.names, "test names:");
+    UdListBegin(s.scripts, "test scripts:");
+    UdScanPackages(t.base, 0, s);
+    assert(s.files == 1 && s.script == 0 && g_pathLong >= long1 + 2);  // normal.package only; long file + long folder skipped
+    int files = 0;
+    assert(UdTreeBytes(t.base, 0, &files) > 0 && files == 2);  // files are counted by name (no join); the long folder is skipped
+    int n = 0;
+    g_crLen = 0;
+    CrPackages(t.base, 0, &n);
+    assert(n == 2 && strstr(g_crBuf, "normal.package"));  // names only (no join for files); the long folder is skipped
+    g_crLen = 0, g_crBuf[0] = 0;
+    static const wchar_t* const kPkg[] = {L".package", NULL};
+    unsigned long long h = 0xCBF29CE484222325ull;
+    LONG hf = 0;
+    AdHashTree(t.base, 0, false, kPkg, &h, &hf);
+    assert(hf == 1);
+    MdtWalk(t.base, L"", 0);  // not a DBPF: nothing scanned, nothing killed
+    wchar_t rel[MAX_PATH];
+    for (int i = 0; i < 240; i++) rel[i] = L'r';
+    rel[240] = 0;
+    MdtWalk(t.base, rel, 0);  // subRel = rel + name passes MAX_PATH for "normal.package": skipped, not a kill
+    // SaveWrite's tree walkers on the same tree: TreeHash and CopyTree report failure instead of a kill
+    u64 th = 0, tb = 0;
+    TreeHash(t.base, &th, &tb);
+    wchar_t dst[MAX_PATH];
+    swprintf_s(dst, L"%s-copy", t.base);
+    assert(!CopyTree(t.base, dst));  // the long file cannot be copied by a MAX_PATH path: the job fails, the game's copy runs
+    RemoveTree(dst);
+    OvTreeFree(t);
+
+    // 4. S3MM probe from a Bin folder of ~250 chars: no kill, nothing found
+    wchar_t bin[MAX_PATH];
+    for (int i = 0; i < 250; i++) bin[i] = L'q';
+    bin[0] = L'C', bin[1] = L':', bin[2] = L'\\', bin[249] = L'\\', bin[250] = 0;
+    const wchar_t* mod0 = g_s3mmModule;
+    g_s3mmModule = L"ts3n-no-such-s3mm.asi";
+    assert(S3mmProbe(bin) == 0);
+    g_s3mmModule = mod0;
+    printf("overflow paths ok (PathFmt fit / over by one, Join, UdScanPackages, UdTreeBytes, CrPackages, AdHashTree, MdtWalk, "
+           "TreeHash, CopyTree, S3mmProbe on 250-300 char paths)\n");
+}

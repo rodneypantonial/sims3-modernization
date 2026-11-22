@@ -23,7 +23,7 @@ static int S3mmProbe(const wchar_t* bin = NULL) {
     }
     static const wchar_t* const kSub[3] = {L"", L"scripts\\", L"plugins\\"};
     for (const wchar_t* sub : kSub) {
-        swprintf_s(p, L"%s%s%s", dir, sub, g_s3mmModule);
+        PathFmt(p, L"%s%s%s", dir, sub, g_s3mmModule);
         if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) f |= 2;
     }
     return f;

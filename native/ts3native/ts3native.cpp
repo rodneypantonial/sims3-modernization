@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.299-m1122"  // master set m1122: e1122 + unseen-distance-probe-1122 ([UnseenProbe] Bands, TaskSeam 65536/4096, docs/322, off) + world-scale-perf-1122 ([WaterGrid] Prof, LoadProf counter-clear fix, docs/100 §13, off) (2026-11-22); was uband2 / wgprof1 on the branches; e1122: m1121b + Dalexlol 1122 imports
+#define TS3NATIVE_VERSION "0.36.299-ovf1122"  // bugfix/overflow-fixes-1122: docs/323 lanes A-F (PathFmt, per-call _TRUNCATE, JobYield full table, JIT limits) on m1122
+// was "0.36.299-m1122"  // master set m1122: e1122 + unseen-distance-probe-1122 ([UnseenProbe] Bands, TaskSeam 65536/4096, docs/322, off) + world-scale-perf-1122 ([WaterGrid] Prof, LoadProf counter-clear fix, docs/100 §13, off) (2026-11-22); was uband2 / wgprof1 on the branches; e1122: m1121b + Dalexlol 1122 imports
 // was "0.36.297-m1120n" (the same merges on 0.36.295-mdt1, before TaskSeam)
 // was "0.36.295-tsk1"  // feature/mod-seam-budget-1120: [Diag] TaskSeam (docs/308, off) on 0.36.295-mdt1; feature/modtime-master-1120: [Diag] ModTime on master (docs/298: own + with-game owners, load block, 10 Hz, mod cost report; off) on master 0.36.295-rc1119b
 // was "0.36.295-mdt1"  // feature/modtime-master-1120: [Diag] ModTime on master (docs/298: own + with-game owners, load block, 10 Hz, mod cost report; off) on master 0.36.295-rc1119b
@@ -47,6 +48,33 @@ static void Log(const char* fmt, ...) {
     buf[n++] = '\n';
     DWORD w;
     if (g_log != INVALID_HANDLE_VALUE) WriteFile(g_log, buf, (DWORD)n, &w, NULL);
+}
+
+// docs/323 lane A: the DLL links the static CRT (/MT) and installs no _set_invalid_parameter_handler, so a swprintf_s /
+// wcscat_s that does not fit kills the game on the spot (its "< 0" return is never seen). Paths are built here instead:
+// false, and out = "" (never a cut path that names another file), when the text does not fit in cap chars.
+static volatile LONG g_pathLong;  // paths that did not fit (entry skipped / write not done)
+static bool PathFmtV(wchar_t* out, size_t cap, const wchar_t* fmt, va_list ap) {
+    if (!out || !cap) return false;
+    if (_vsnwprintf_s(out, cap, _TRUNCATE, fmt, ap) >= 0) return true;
+    out[0] = 0;
+    const LONG k = InterlockedIncrement(&g_pathLong);
+    if (k <= 4) Log("path: longer than %u chars, skipped (%ld so far; docs/323)", (unsigned)cap - 1, k);  // no folder names (docs/188)
+    return false;
+}
+static bool PathFmt(wchar_t* out, size_t cap, const wchar_t* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    const bool ok = PathFmtV(out, cap, fmt, ap);
+    va_end(ap);
+    return ok;
+}
+template <size_t N> static bool PathFmt(wchar_t (&out)[N], const wchar_t* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    const bool ok = PathFmtV(out, N, fmt, ap);
+    va_end(ap);
+    return ok;
 }
 
 static void Hex(const u8* p, size_t n, char* out, size_t cap) {
@@ -6725,9 +6753,10 @@ static void Run(HMODULE self) {
     // a TS3W.exe of another build (retail 1.67 moves every address, docs/230): the game's log says so, nothing installs
     const bool wrongBuild = !g_otherHost && !HostBuildOk(base);
 #endif
-    swprintf_s(ini, L"%s.ini", path);
+    PathFmt(ini, L"%s.ini", path);  // fits: path lost its ".asi"
     if (!g_otherHost && !wrongBuild) AdOverlay(ini);  // docs/316: [AdaptDiag] next-session turn-ons (a copy of the ini); before anything reads it
-    swprintf_s(log, g_otherHost ? L"%s.launcher.log" : L"%s.log", path);  // a launcher start must not truncate the game's log
+    // a launcher start must not truncate the game's log; docs/323 L5: ".launcher.log" can pass MAX_PATH ("" = no log)
+    PathFmt(log, g_otherHost ? L"%s.launcher.log" : L"%s.log", path);
     if (!g_otherHost) CrPreLog(ini, log);  // [CrashReport]: the previous session's last lines, before the log is truncated
     char priorLog[64] = "";  // the version that wrote the old log: the only trace of the last installed build
     HANDLE oldLog = CreateFileW(log, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);

@@ -75,11 +75,11 @@ static int PlParse(const char* txt, size_t len, u64* ids, int cap, int* bad) {
 static bool PlPath(const char* key, wchar_t* out) {
     wchar_t base[MAX_PATH], dir[MAX_PATH];
     UserSims3Dir(base);  // apex.cpp: <Documents>\Electronic Arts\The Sims 3
-    if (swprintf_s(dir, L"%s\\ts3native", base) < 0) return false;
+    if (!PathFmt(dir, L"%s\\ts3native", base)) return false;
     CreateDirectoryW(dir, NULL);
-    if (swprintf_s(dir, L"%s\\ts3native\\played", base) < 0) return false;
+    if (!PathFmt(dir, L"%s\\ts3native\\played", base)) return false;
     CreateDirectoryW(dir, NULL);
-    return swprintf_s(out, MAX_PATH, L"%s\\%S.txt", dir, key) > 0;
+    return PathFmt(out, MAX_PATH, L"%s\\%S.txt", dir, key);
 }
 
 static void PlLoad(const char* key) {
@@ -102,7 +102,7 @@ static void PlLoad(const char* key) {
 
 static void PlSave() {
     wchar_t path[MAX_PATH], tmp[MAX_PATH];
-    if (!PlPath(g_plKey, path) || swprintf_s(tmp, L"%s.tmp", path) < 0) { Log("played: %s: no path, not written", g_plKey); return; }
+    if (!PlPath(g_plKey, path) || !PathFmt(tmp, L"%s.tmp", path)) { Log("played: %s: no path, not written", g_plKey); return; }
     HANDLE h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) { Log("played: %s: cannot write (%lu)", g_plKey, GetLastError()); return; }
     SYSTEMTIME st;
