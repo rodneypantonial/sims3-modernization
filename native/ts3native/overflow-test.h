@@ -181,3 +181,21 @@ static void TestOverflowCalls() {
     assert(CdCode((DWORD)(uintptr_t)&TestOverflowCalls, code, sizeof(code)) && strlen(code) == 7 && !strncmp(code, full, 7));
     printf("overflow calls ok (SFmt / SCpy / SCat / WCpy / WCat equal text and fail-soft, mono fault text cut, CdCode cut)\n");
 }
+
+// lane F: L9 (does UserSims3Dir read the shell folder, moved or not?); L3 / L6 are in equalsfast-test.h / fsro-test.h
+static void TestOverflowSmall() {
+    static const wchar_t kKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders";
+    wchar_t raw[MAX_PATH], exp[MAX_PATH], want[MAX_PATH], got[MAX_PATH];
+    DWORD sz = sizeof(raw);
+    // the audit read the API docs as "these flags fail with ERROR_INVALID_PARAMETER"; measured here they succeed (L9 refuted)
+    const LONG old = RegGetValueW(HKEY_CURRENT_USER, kKey, L"Personal", RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL, raw, &sz);
+    printf("UserSims3Dir: RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ -> %ld\n", old);
+    assert(old == ERROR_SUCCESS);
+    sz = sizeof(raw);
+    if (RegGetValueW(HKEY_CURRENT_USER, kKey, L"Personal", RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND, NULL, raw, &sz) == ERROR_SUCCESS) {
+        assert(ExpandEnvironmentStringsW(raw, exp, MAX_PATH) && PathFmt(want, L"%s\\Electronic Arts\\The Sims 3", exp));
+        UserSims3Dir(got);
+        assert(!_wcsicmp(got, want));  // the shell folder itself, moved or not
+    }
+    printf("overflow small ok (UserSims3Dir = the expanded shell Documents folder; L9 not a bug)\n");
+}

@@ -39,6 +39,7 @@ static void UserSims3Dir(wchar_t* out) {
     DWORD sz = sizeof(docs);
     if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders", L"Personal",
                      RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL, docs, &sz) != ERROR_SUCCESS) {
+        // docs/323 L9 refuted [measured, TestOverflowSmall]: these flags succeed on Windows 11 and return the expanded folder
         wchar_t prof[MAX_PATH];
         const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", prof, MAX_PATH);
         if (!n || n >= MAX_PATH) prof[0] = 0;

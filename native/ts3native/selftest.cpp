@@ -14902,6 +14902,7 @@ int main(int argc, char** argv) {
     TestS3mm();
     TestOverflowPaths();  // docs/323 lane A
     TestOverflowCalls();  // docs/323 lane B
+    TestOverflowSmall();  // docs/323 lane F (L9)
     TestSavedFrames();
     TestCompaction();
     TestRcTrim();
