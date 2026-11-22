@@ -65,6 +65,43 @@ actions, release defaults + the probes above, external-load check on: a noisy jo
 RTX Remix bridge via `tools/turbo-compat.ts` snapshot -> state -> restore), chain `probe-out/queue/chain-unseen-bands-1122.sh`.
 Runs from the lane worktree (its agent.js reads the new export). Rodney approved the run 2026-11-22.
 
-## 3. Results
+## 3. Results (2026-11-22, run 2, all 4 jobs PASS)
 
-Pending (filled by the run).
+Full tables: `docs/data/results/2026-11-22-unseen-bands-1122-digest.md`. 600 s windows, Bin apex, release defaults + probes,
+0 script errors, machine load 7-9% (no reruns). Run 1 (uband1) was stopped after its smoke: the TaskSeam node table (8192) and
+class list (512) were full and 70% of task runs had no owner; uband2 raised them (side table full 0, 913 classes) [measured].
+
+Sim-thread ms/s per band (total = loco + pose + Sim task + autonomy; Sims/pass = Sims with a locomotion agent update) [measured]:
+
+| band | BP ms/s | BP Sims | IP ms/s | IP Sims | SV ms/s | SV Sims |
+|---|---:|---:|---:|---:|---:|---:|
+| <50 m | 11.6 | 2.7 | 2.9 | 0.1 | 8.5 | 1.4 |
+| 50-150 m | 31.8 | 8.7 | 28.7 | 0.7 | 24.0 | 4.0 |
+| 150-400 m | 57.7 | 15.4 | 31.7 | 1.9 | **167.4** | 20.5 |
+| 400-1000 m | **187.5** | 46.4 | **218.6** | 15.1 | 27.1 | 5.7 |
+| >=1000 m | 4.6 | 0.8 | 0.5 | 0.0 | 0.2 | 0.0 |
+| no position | 0.8 | 0.0 | 0.6 | 0.0 | 0.7 | 0.0 |
+| household (not a band) | 44.8 | 8.1 | 68.0 | 1.7 | 123.4 | 3.3 |
+| NPC total | 293.9 | | 283.0 | | 228.0 | |
+
+By site, the far band's time is mostly the Sims' own script tasks (interactions, idle, script route calls): BP 400-1000 m
+122.5 Sim task + 30.4 autonomy + 27.6 loco + 7.0 pose; IP 400-1000 m 149.8 + 36.8 + 26.0 + 6.0 (plans 10.7 inside); SV
+150-400 m 94.0 + 40.0 + 24.8 + 8.6. Keyed waits and footprint updates are < 2 ms/s in every band.
+
+Readings:
+- **Bands over ~5 ms/s** (docs/320 §5.4 step 4 candidates): every band from 50 m out in all three worlds; the dominant one is
+  400-1000 m in BP (64% of NPC time) and IP (77%), 150-400 m in SV (73%). Beyond 150 m: BP 85%, IP 89%, SV 85% of NPC time.
+- **Cost follows the Sim count, not the distance.** Per Sim with an agent update, BP costs 3.7-4.3 ms/s in every band
+  and SV 4.8-8.2, so a Sim 600 m away costs as much as one 40 m away [measured]. The existing unseen fallbacks (EA's
+  off-screen brain, `[UnseenAnim]`, caps and skips) do not make a far Sim cheaper per second than a near one in this profile.
+  (IP has few walking agents per pass: its Sims are on boats or in rabbit holes, so its per-Sim figure is not meaningful.)
+- `no position` < 1 ms/s everywhere and autonomy runs with no named actor 0-1: I-576-1 and I-576-2 hold for these runs.
+- These are attribution shares with heavy tools on (a QPC pair per pose and task run; seam self cost ~3.4 ms/s), not a
+  timing verdict.
+
+**4x / streamed world [inferred]:** at the same density a 4x-area world holds ~4x the NPCs, and nearly all of the added ones
+land in the >=400 m bands (the viewers do not move). With cost per Sim flat by distance (~4 ms/s per BP NPC), the NPC share
+would grow from ~290 to ~1,100 ms/s: more than the sim thread has. So a large or streamed world needs far bands to become
+cheaper per Sim (park, dormant, longer search and task intervals by band), not only the existing per-decision cuts. Next
+step per docs/320 §5.4: tighten the existing caps / skips / park thresholds for >=150 m first (household and selected Sims
+exempt, unknown scope = household), then measure the same table again.
