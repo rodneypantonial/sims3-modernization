@@ -1078,7 +1078,7 @@ namespace Ts3Fixes
         // (the hourly sample's unseen actors), so per-search rates and the cadence (searches per Sim-hour) split by class.
         const int kCPushes = 566, kCNullPicks = 567, kCGoHome = 568, kCSimHours100 = 569, kCLatency0 = 570, kPicksEvery = 100;
         const int kCG8Unseen = 661, kCG8Seen = 665, kCG8UnseenHours100 = 669;  // + 0 searches, 1 pushes, 2 no-pick, 3 GoHome
-        static readonly Dictionary<object, int> sMetaStart = new Dictionary<object, int>();  // autonomy -> frame of its B13 entry
+        static readonly Dictionary<ulong, int> sMetaStart = new Dictionary<ulong, int>();  // actor ObjectId (EnqKey) -> frame of its B13 entry (docs/323 M3: no Autonomy kept alive)
         static readonly Dictionary<string, int>[] sPicks = AutLiveCore.PickGroup.NewTables();
         static float sG8Hours = -1f;
         static int sPushN;
@@ -1136,8 +1136,9 @@ namespace Ts3Fixes
         static void MetaStart(AutonomyT a)
         {
             if (!sLiveMode) return;
-            if (sMetaStart.Count > 256) sMetaStart.Clear();  // searches that never reached the push (destroyed Sims) keep no autonomy alive
-            sMetaStart[a] = AutShadowNative.Config(19);
+            if (sMetaStart.Count > 256) sMetaStart.Clear();  // searches that never reached the push (destroyed Sims)
+            ulong mk = EnqKey(a);
+            if (mk != 0) sMetaStart[mk] = AutShadowNative.Config(19);
         }
 
         static void G8Note(AutonomyT a, InteractionInstance best, bool pushed)
@@ -1154,12 +1155,13 @@ namespace Ts3Fixes
                 k[kCG8UnseenHours100] += (int)(nu * (h - sG8Hours) * 100f);
                 sG8Hours = h;
             }
-            int f0;
+            int f0 = 0;
             // before QueueNote clears sExactAut; the PushHook clears sDirectInst after this call
             int path = best != null && ReferenceEquals(best, sDirectInst) ? AutLiveCore.PickGroup.kDirect
                 : ReferenceEquals(sExactAut, a) ? AutLiveCore.PickGroup.kExact : AutLiveCore.PickGroup.kGame;
-            bool timed = sMetaStart.TryGetValue(a, out f0);
-            if (timed) sMetaStart.Remove(a);
+            ulong mk = EnqKey(a);
+            bool timed = mk != 0 && sMetaStart.TryGetValue(mk, out f0);
+            if (timed) sMetaStart.Remove(mk);
             Sim actor = a.Actor;
             int wc = SafeUfWhy(actor), cls = wc == 0 ? kCG8Unseen : kCG8Seen;
             k[cls]++;
