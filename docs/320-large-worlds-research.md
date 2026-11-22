@@ -1,7 +1,8 @@
-# 320. Large worlds (4x area), memory headroom, fog-of-war streaming (2026-11-22)
+# 320. Large worlds (4x area and unbounded), memory headroom, fog-of-war streaming (2026-11-22)
 
-Status: research only. Static reads of `game-copy/bin/TS3W.exe` (Steam 1.67) and three shipped `.world` files, plus
-existing docs and run data. No build, no game run, no queue. Branch `docs/large-worlds-research-1122`.
+Status: research only (round 1 `docs/large-worlds-research-1122`; round 2 `feature/large-worlds-1122`: open A1 sites
+read, generator `tools/world-gen.ts`, first-proof queue `large-worlds-load-1122` written and dry-run, NOT RUN,
+streaming design §7-§8). Implementation of the cap removal moves to a separate project (§1.4).
 Tags: [verified] = disassembly, file decode, decompiled code or our source, cited; [measured] = from a run, cited;
 [inferred] = reasoning, to be confirmed; [community] = reported by others.
 
@@ -14,13 +15,12 @@ Rodney's questions (2026-11-22):
 
 ## 0. Short answers
 
-- **A1: no hard 2048 m cap found in TS3W 1.67 at the sites read.** World bounds and cell counts come from the world
-  file; every world grid checked (water grid G, footprint grid, lot hash grid, routing graph R, heightmap, blend
-  layers) is sized from them at load [verified, §1]. The 256-2048 m limit is CAW's menu, not the exe [community].
-  Unread sites that could still hold a cap: terrain paint/texture constants in `0xC36FA0..0xC40189`, the terrain
-  render chunk/LOD vectors, camera clamp, map view, save format. So implementing 4096 m worlds is mainly a
-  **world-generator** job (CAW cannot make one), plus a fix per site where the first load breaks. First proof: a
-  terrain-only synthetic 4096 m world, one load on Apex + bridge (§1.4).
+- **A1: no TS3W cap blocks exactly 4096 m** (round 2, §1.2). World size comes from the world file in metres
+  (`WM+0xCC/+0xD0` = u32 metres, not cell counts); grids are sized from it. Two limits sit at exactly 4096 m (blend
+  map 0x3D8632D0 u16 tile index; physics quadtree root), one at 8192 m (R 16-bit chunk index), one is soft at 2048 m
+  (scene quadtree culling box, overridable by a config key). The terrain cell grid is sized from the WTXT paint
+  resource, so the data must grow it. CAW's 2048 m object-placement limit is not in TS3W. So 4096 m is a data job:
+  generator `tools/world-gen.ts` (§1.5) + first-proof queue (§1.6, not run). Past 4096 m: format changes (§8 a6).
 - **A2: biggest scaling risks for a 4x world:** failing world A* floods (multi-second freezes, ~linear in area,
   4 s BP / 7.4 s SV crowd today), GC cost and address space (heap grows with objects), routing clone memory, water
   grid build at load, then routing and unseen-Sim ms/s (§2).
@@ -28,77 +28,118 @@ Rodney's questions (2026-11-22):
   has not shown up in normal play since the leak fixes, but ~1.5 GB of unmovable game memory stays in the 32-bit
   process and headroom is ~1.5-1.7 GB after 10 min on standard worlds. A 4x world would plausibly eat
   +0.5-1.35 GB of that [inferred], which brings Error 12 risk back (§4).
-- **C: partly.** The "fog of war" for the simulation already exists and is the right shape (`FarFromViewers`,
-  unseen caps/skips/fakes, go-live); more gain there comes from designed items, best done by distance band. The
-  "world streaming" part (unloading terrain, routing or lot data far away) is not worth it: little memory to gain,
-  breaks routing and household Sims, and needs new engine lifecycle code in a closed 32-bit exe (§5).
+- **C: possible and staged, with sidecar saves allowed (§7.8, re-evaluated 2026-11-22).** The sim fog of war exists
+  and is the right shape (`FarFromViewers`, unseen caps/skips/fakes, go-live). Region streaming (lot objects and NPC
+  instances paged per 2048 m tile, R / bounds resident, household tiles always active, state in a sidecar next to the
+  save) is the enabling path for dense 4096 m and larger worlds (§7, phases §8); for today's 2048 m worlds it is still
+  not worth it (little memory to gain, §5.3).
 
 ## 1. A1: where world size lives and what implementing 4096 m takes
 
+Round 2 (2026-11-22, branch `feature/large-worlds-1122`): static reads of the open sites (ts3-static-re agent on
+`game-copy/bin/TS3W.exe` 1.67), file decode of Sunset Valley, `GPE8_Future` and `SWE7UniversityTest` (base game
+`NonPackaged/Worlds`), generator `tools/world-gen.ts` (§1.5) and a first-proof queue (§1.6, not run). Ledger docs/51 §575.
+
 ### 1.1 World size source
 
-- `WorldManager_CreateLotsFromLayer 0xC65E00` reads, at `0xC65E92..0xC65F02`, four values from the world layer
-  stream: float min x `WM+0xB4`, float min z `WM+0xB8`, int `WM+0xCC`, int `WM+0xD0` [verified]. Nothing else in
-  `0xC5F000..0xC70000` writes them except `WorldManager_Init` zeroing `+0xCC/+0xD0` at `0xC672CC` [verified].
-- `0xC62663..0xC626B1`: max x `WM+0xBC` = min x + `WM+0xCC` x `[[WM+0x54]+0x38]`; max z `WM+0xC0` likewise from
-  `+0xD0` [verified]. `+0x38` is the 256 m terrain cell, so `+0xCC/+0xD0` are cell counts (8 for 2048 m)
-  [inferred; matches the players' "X*256 by Z*256" rule, community].
-- Heightmap resource `0x2AD195F2`: u32 width, u32 height (2049 x 2049 in Sunset Valley, Bridgeport, Isla Paradiso),
-  two floats, a flag, then u16 samples, 8,396,822 bytes [verified, file decode]. Loader `0xC2A290` reading those
-  dimensions [inferred].
+- `WorldManager_CreateLotsFromLayer 0xC65E00` opens resource **0x90624C1B** (push at `0xC65E0F`) and reads, through
+  `0x4DD540` (u16) / `0x4DD700` (u32, byte swap when the stream flag is not 1): u16 version (13 SV, 14 GPE8 / SWE7),
+  f32 min x @2 -> `WM+0xB4`, f32 min z @6 -> `WM+0xB8`, u32 size x @10 -> `WM+0xCC`, u32 size z @14 -> `WM+0xD0`, then
+  (version >= 7) more u32 fields (four distances 35000 / 40000 / 35000 / 10000 in GPE8) [verified, disassembly + decode].
+- **Correction of round 1:** `WM+0xCC/+0xD0` hold **metres** (2048 in SV and GPE8, 512 in SWE7), not 256 m cell counts.
+  `[[WM+0x54]+0x38]` is the integer 1, read from WTXT 0x9063660D at `0xC2DD6E`; `0xC62663..0xC626B1` computes
+  max = min + size x 1 as an int multiply [verified]. I-575-1, I-575-2.
+- The same size sits in four more resources, all of which the generator rewrites: 0x06CE4804 u32 @28 / @32,
+  heightmap 0x2AD195F2 (u32 w, u32 h = size + 1, f32 scale, f32 1.0, u32 1, u16 samples), WTXT 0x9063660D u32 @6 / @10,
+  routing graph R 0x05CD4BB3 (size / 32 chunks per side) [verified, decode of 3 worlds].
 
 ### 1.2 Per site
 
-| Site | Sized from | 4096 m cost | Patch needed |
-|---|---|---|---|
-| Water grid G (docs/100) | `(maxX-minX)/4+1` by `(maxZ-minZ)/4` [verified] | ~1M 2-byte cells + 15 byte maps, ~17 MB [inferred]; build 688 ms BP today [measured, docs/100, docs/112], ~2-3 s [inferred] | none found |
-| Footprint grid `P+0xDC` (docs/107 §10) | `ceil(size/256)` per side [verified] | small | none found |
-| Lot hash grid `0xC688A0` (docs/38) | origin `WM+0xB4` [verified] | small | none found |
-| Point-in-world test `0xC6BAB0` | `WM` bounds [verified] | none | none |
-| Routing graph R (docs/99) | chunk counts w x h from file [verified]; waypoint ref `chunk \| wp<<16` = 16-bit chunk index, max 65,536 chunks; 4096 m needs 128 x 128 = 16,384 [verified field width, inferred need] | ~3 MB vs 739 KB [inferred] | none; generator must write valid edges (no bounds check on chunk deltas) |
-| Blend layers (docs/107 §11) | u32 width/height in header [verified] | up to 16 MB per raw paint layer [inferred] | none found; `tools/rtdata-decode.ts` handles only 16x16 records and needs a fix |
-| Heightmap | dimensions in file [verified] | 33.6 MB vs 8.4 MB (u16) | none found |
-| Houseboat strip `WM+0xC4` | 2048.0f at `0x10795A8`, loaded at `0xC675EA` when `0xC88DB0` is true [verified] | none | not a size cap (strip beyond max z, docs/100 §12) |
-| 4096.0f at `0x810B48` / `0x811B52` | squared-distance 64 m test [verified] | none | not a size cap |
-| 4096.0f / 0x1000 in `0xC36FA0..0xC40189` | unread; likely terrain paint/texture [inferred] | ? | **open: could be the one real cap** |
-| Terrain render chunks / LOD (`WorldTerrain_Update 0xC845C0`, docs/38) | not read | 4x chunks (16x16 cells vs 8x8) [inferred] | open |
-| Camera clamp, map view, save format | not read | ? | open |
-| Managed code | grep of decompiled assemblies for 2048 / 4096: no world bounds [verified] | - | - |
+| Site | Sized from | Cap | 4096 m | Patch needed | Tag |
+|---|---|---|---|---|---|
+| World bounds `0xC65E00` (0x90624C1B) | file, u32 metres | none (u32) | fine | generator writes the size | [verified] |
+| Point-in-world `0xC6BAB0`, camera checks `0x96ECB0`, `0x9713E0`, `0x9729D0`, `0x97C410`, world centre `0x96C010` | `WM+0xB4..+0xC4` | none; no 2048 / 4096 constants in `0x960000..0x980000` | fine | none (camera clamp routine itself not found) | [verified] checks |
+| Terrain cell grid (TerrainData `0xC2DA80`, `0xC2E550`) | WTXT +6 / +10 (object +0x3C / +0x40): cols / rows = ceil(size / 256), cell vectors +0xAC / +0xBC | none | **WTXT must be grown**, else no terrain cells past 2048 m | generator `--wtxt size` (default) | [verified] |
+| Terrain cell lookups `0xC2A470`, `0xC2A4B0`; rect clamp `0xC29C10`; checks `0xC29F43`, `0xC2B5D9`, `0xC2C164` | unsigned check against cols / rows, null when outside | - | no OOB | none; callers' null handling [inferred] | [verified] |
+| Heightmap 0x2AD195F2 (`0xC2A420..0xC2A4D7`) | dims in file; cell = coord >> 8 checked against the row count; terrain chunk 0x101 samples (`0xC2AA24`) | none | 33.6 MB vs 8.4 MB | generator | [verified] |
+| Blend / paint weight map **0x3D8632D0** (loader `0xC238E0`, header `0xC21A20`) | magic `0xA5FF03xx`, u32 w / h, 16 x 16 m tiles only (`0xC239EE`), tile count ceil(w/16) x ceil(h/16) (`0xC23880`) | **tile index u16** (hi / lo bytes, `0xC23BD4`): 65,536 tiles = 256 x 256 = **4096 m max**; layer id u8 | exactly fits | > 4096 m: wider index in format + loader + saver (`0xC22A70`, [inferred] mirror) + CAW writer | [verified] loader |
+| Blend reads `0xC21AE0` (0x3D8632D0, world-builder layer 0x05DA8AF6) | x / z checked against the map's own w / h | - | a 2048 map in a 4096 world reads 0 outside | none (generator leaves them at template size) | [verified] |
+| Physics LooseQuadTree `0x681A70` (one call, `0x682344`) | root 4096.0 fixed (`0xFEFBCC`, read only at `0x682337`), half 2048, 11 levels; insert `0x6818F0` rejects any shape outside [0, 4096] (counter +0x14) | **4096 m** | exactly fits (0..4096) | > 4096 m: raise `0xFEFBCC` or pass the world extent at `0x682337` | [verified]; effect of a reject on collision [inferred] |
+| Scene quadtree `0xEC9CD0` (renderer culling) | default box 0..2048 (`0x10795A8`), y +-512, depth 6; never resized from the world; outside objects clamp into edge nodes (`0x705738..0x705771`) | soft (culling only) | edge nodes get crowded past 2048 m | config key `SceneQuadTree=X,Y,depth` read by `0x58B160` from the Default.ini family (`0xEC9D5D..0xEC9D91`): `SceneQuadTree=4096,512,7`, no code patch | [verified] key + parse; section and cost [inferred] |
+| Per-256 m terrain resources 0x033B2B66 (`0xC2EDF2`) / 0xAE39399F | one per cell (two LODs for 0xAE39399F), instance z << 16 \| x in metres (u16 each) | 65,535 m | 256 cells | generator `--cells clone` (default) or `none` | [verified] instance; behaviour with missing cells unread |
+| Water grid G (docs/100) | `(maxX-minX)/4+1` by `(maxZ-minZ)/4` | none | 1,049,600 cells (~17 MB), build ~2-3 s [inferred] | none | [verified] |
+| Routing graph R (docs/99) | chunk counts w x h from file; ref = 16-bit chunk index | 65,536 chunks = **8192 m** | 128 x 128 chunks | generator validates every ref (no bounds check in game) | [verified] |
+| 0x044735DD (routing loader `0xB80E40`, `0xB81E23..0xB81E9B`) | (size / 256)^2 8-byte entries into a growable vector | none | 256 entries | generator | [verified] count; meaning [inferred] |
+| 0x06DC847E instance 1 (`0xC2BBC0`, `0xC2BE80`; GPE8 / SWE7 only) | u32 1, w, h, 0, then u32 + u8 plane of 4 m cells | none seen | 1 M cells | generator | [inferred] |
+| Footprint grid `P+0xDC`, lot hash grid `0xC688A0` | world size / origin | none | small | none | [verified] (round 1) |
+| Houseboat strip `WM+0xC4`, 4096.0f at `0x810B48` / `0x811B52` | 2048.0f strip beyond max z; 64 m squared-distance test | not size caps | - | none | [verified] (round 1) |
+| 4096.0f / 0x1000 in `0xC36FA0..0xC40189` | wall cutout texture (next power of two up to 2048 texels, `0xC370CF..0xC37117`); wall UVs as s16 x 4096 (`0x1077164`) | not world size | - | none | [verified] |
+| Object placement past 2048 m | no 2048.0f / 2048.0 read in TS3W except the houseboat strip and the scene quadtree | **not in TS3W**: the 2048 limit SandrineD hit is CAW's | - | none | [verified] scan, CAW-only [inferred] |
+| Map view (`Camera_EnableMapViewMode`, ClipPlaneMapViewDistances `0x96C273`) | camera mode + clip distances | none found | - | none | [verified] scan; no world map texture [inferred] |
+| Save format | managed persistence (`LoadSaveManager`, `NativePersistWriter`); positions are float Vector3 | none found | - | none | field types [verified]; native object save not traced |
+| Managed code | grep of decompiled assemblies for 2048 / 4096: no world bounds | - | - | - | [verified] (round 1) |
+
+**Caps in TS3W, summary:** none blocks exactly 4096 m. Two sit **at** 4096 m (0x3D8632D0 u16 tile index; physics
+quadtree root) and one at 8192 m (R 16-bit chunk index); one is soft at 2048 m (scene quadtree, ini key). The only
+must-do for 4096 m is in the data: grow WTXT with the rest (the generator does). Open: the camera clamp routine,
+the minimap, the native object save path, and how callers of the null terrain-cell lookup behave.
 
 ### 1.3 Community
 
-[community] CAW offers 256 to 2048 m per side. Players have swapped size resources with S3PE; no report found of a
-working world over 2048 m. Big custom worlds are reported to crash on memory, not on a size check.
+[community] CAW offers 256 to 2048 m per side. SandrineD (MTS thread 453513, Aug 2011) grew a Large CAW world past
+2048 m by importing types 0x2AD195F2, 0x3D8632D0, 0x05CD4BB3, 0x06DC847E, 0x044735DD (group 0, instance 1) and
+0x9063660D (WTXT) from a bigger file; she read 4096 x 4096 as the 0x3D8632D0 format maximum (confirmed above,
+I-575-3). It loaded and saved in CAW, terrain past 2047 existed, but CAW would not place objects past 2048 and the
+layer file refused to save; no in-game test was reported. Others: no working world over 2048 m reported; big custom
+worlds crash on memory, not on a size check.
 - https://forums.thesims.com/en_uS/discussion/963528/map-size
 - https://forums.thesims.com/en_US/discussion/comment/12041122
 - https://forums.thesims.com/en_us/discussion/519878/caw-crashing-cant-create-large-worlds
 
-### 1.4 Implementation plan (wall-clock agent time; game runs listed separately)
+### 1.4 Scope: research here, implementation in a separate project
 
-CAW will not make a 4096 m world, so we generate one. `tools/dbpf.ts` already writes packages. The generator writes:
-layer header `+0xCC/+0xD0` = 16, a 4097 x 4097 heightmap, blend layers at 4096, routing graph R with 128 x 128
-chunks, lots inside the bounds, and if needed the world-builder layer `0x05DA8AF6` (without it the whole area may
-count as routable, I-107-27, unverified).
+Rodney 2026-11-22: large worlds are **research only in this repo**; the actual removal of size caps moves to a
+separate project (name TBD). The goal is enabling work: make larger and unbounded worlds possible, not ship a bigger
+world now. This repo keeps the cap inventory (§1.2), the generator as a test tool (§1.5), the first-proof queue (§1.6)
+and the streaming design (§7, §8). No ts3native patches or switches for caps here.
 
-| Phase | Work | Agent time | Game runs |
-|---|---|---|---|
-| 0 | Read the open sites: `0xC3xxxx` constants, `[WM+0x54]+0x38` value, terrain chunk/LOD vectors, camera clamp, map view, save format | ~1 h | - |
-| 1 | Terrain-only generator: Sunset Valley copied into one 2048 m quadrant, rest flat, no lots, R padded with empty chunks; self-test (decode round trip) | ~1-2 h | - |
-| 2 | **First proof:** load it on Apex + bridge; read back `WM+0xB4..+0xD0`, G size, terrain LOD behaviour at the far quadrant, largest free block | ~15 min prep | 1-2 live jobs |
-| 3 | Fix what breaks: per site, cause first, then a ts3native hook or binary patch behind a default-off switch | ~30-60 min per site (count unknown) | 1 job per fix |
-| 4 | Lots and routing at full size (copy/offset existing lots, R edges across quadrants), routing and story progression checks | ~2-4 h | 3-5 jobs |
-| 5 | Save/reload matrix (docs save-change rules), memory and timing profile vs SV | ~1 h | save matrix + 3-4 timing jobs |
+### 1.5 Generator: `tools/world-gen.ts` (test tool, prototype)
 
-Blockers and risks:
-- 32-bit address space (§4): data alone adds ~100-200 MB; with 4x lots and objects the total is +0.5-1.35 GB
-  [inferred].
-- Load time: G build grows ~4x; lot scoring passes go past the 128-lot stack buffer (docs/65) [inferred].
-- Routing graph R has no bounds check on chunk deltas: a bad generator edge is a crash, not an error [verified, docs/99].
-- No world content: a 4x world needs 4x the lots, roads and decoration; generating playable content is a separate,
-  larger job than the limits.
+`node tools/world-gen.ts grow <template.world> <out.world> --size 4096 [--cells clone|none] [--wtxt size|keep]
+[--fill median|edge]`; `check <file.world>`; `install <file.world> [--uninstall]` (copies to
+`<Documents>\Electronic Arts\The Sims 3\InstalledWorlds`); `--self-check` (synthetic 512 m template, no game data).
+Node, no dependencies; reads the template with `tools/extract-assemblies.ts` and writes with `tools/dbpf.ts`.
+Output stays outside git (it carries the template's EA data).
 
-Proposed ledger rows (not added; read-only task): `0xC65E00` reads bounds and cell counts from the world layer
-[verified]; max = min + count x `[WM+0x54]+0x38` [verified]; `+0x38` = 256 [inferred].
+- Grows: 0x90624C1B and 0x06CE4804 sizes; heightmap (template in the 0..size quadrant, rest flat at the template's
+  median sample, or `--fill edge` = clamp); R (template chunks keep their place, new chunks empty, same file version);
+  0x044735DD cell list; 0x06DC847E 4 m grid when present (template cells kept, rest = the template's most common
+  value); WTXT size fields (paint data itself not grown); per-cell 0x033B2B66 / 0xAE39399F (a copy of the template's
+  smallest cell per LOD, coordinates patched).
+- Leaves: blend maps (bounds-checked reader), lots and every other resource byte for byte (still compressed). Lots stay
+  in the template quadrant: "no lots" mode skipped, the per-lot resource set is not decoded; the proof loads a new game
+  to the family picker, so there is no active household anyway.
+- Guards: refuses a size that is not a multiple of 256, smaller than the template, or over 4096 (0x3D8632D0 tile
+  index); refuses a template whose R has a ref that leaves its own grid (the game decodes chunk deltas with no bounds or
+  row-wrap check, docs/99: a bad edge is a crash) and re-validates every ref of the grown R; checks each size field
+  holds the template size before writing.
+- Verified offline: self-check (grow 512 -> 1024: fields, sample placement, fills, R row remap and dz refs, cell clones,
+  trailer, control identity, version-1 R byte for byte, the three refusals). On the real Sunset Valley:
+  `grow --size 2048` gives a package whose 6,766 resources are all content-identical to the template (control), and
+  `--size 4096` writes 103.6 MB with bounds 4096, heightmap 4097^2, R 128 x 128 (39,265 waypoints, 0 bad refs), 256
+  cells, WTXT 4096 [measured, offline].
+
+### 1.6 First proof: queue `large-worlds-load-1122` (written, dry-run clean, NOT RUN)
+
+`tools/harness/queues/large-worlds-load-1122.json`, repros `lw-load-2048-control`, `lw-load-4096`,
+`lw-load-4096-nocells`. Bin state apex; set e1122; `ProbeValues.Enabled=1` logs the WM bounds (float bits: 2048.0 =
+`0x45000000`, 4096.0 = `0x45800000`) and the G cell count (262,656 / 1,049,600), each a `logRequire` with regex cases
+from real log lines. Each job: new game up to the family picker (PlayFlow map view: no household, nothing saved, save
+guard on), camera poses over the template and the grown quadrants, `memory: true` (largest free block per step), load
+time = the load step time, fail-fast (load until 600 s, timeout 25 min). Job 1 = control (a FAIL is the install path
+or the harness, not size), job 2 = default 4096, job 3 = without cloned cells. Prep / cleanup commands in the queue
+note. ~35 min of game time. Risk: that a bare .world in InstalledWorlds is listed is [inferred] (I-575-13); fallback in
+the note.
 
 ## 2. A2: costs that scale with area, lots or population
 
@@ -280,11 +321,13 @@ risk returns [inferred].
 
 Verdict: **partly**. Keep the sim fog of war (exists) and extend it by distance band after measuring; drop data
 streaming / unloading.
+Re-evaluated 2026-11-22 with sidecar saves allowed and unbounded worlds as the goal: **possible and staged** (§7.8);
+the "drop data streaming" verdict stands for today's 2048 m worlds only.
 
 ## 6. Gaps
 
-- A1: `0xC36FA0..0xC40189` 4096.0f / 0x1000 constants, `[WM+0x54]+0x38` value, terrain render/texture sizes,
-  camera clamp, map view, save format: unread. No 4096 m world has been loaded.
+- A1: no 4096 m world loaded yet (queue `large-worlds-load-1122`); camera clamp routine, minimap, native object save path,
+  callers of the null terrain-cell lookup, WTXT per-cell paint layout, per-lot resource set (no-lots mode) unread.
 - No run records world dimensions, SV's lot count, heap size or GC ms/s by world or population.
 - RouteEarlyOut probe never run, so world A* time on failed plans is not split from lot legs and portal A*;
   the SV 7.3 s crowd plans have no named cause.
@@ -294,3 +337,136 @@ streaming / unloading.
 - Memory: no AllocSites rescan on the bridge, no bridge long session, no big save on the bridge; terrain/routing/lot
   memory has never been measured by name.
 - docs/143, 176, 194 §7, 222, 228, 276, 288 read from their index lines only; D1 build state not checked.
+
+## 7. Design: larger and unbounded worlds by region streaming (sidecar saves allowed)
+
+Rodney 2026-11-22: the goal is to make larger and unbounded worlds possible; sidecar files next to the save are
+allowed for anything the .sims3 cannot hold (no mod data inside saves). Design only; implementation belongs to the
+separate project (§1.4). All [inferred] unless cited.
+
+### 7.1 Two levels
+
+- **Level 1, bounded big world (up to 4096 m):** everything resident, as today. Needs only the data (generator) and
+  the §1.2 sites; the sim-side fog (FarFromViewers, unseen caps / park / go-live, §5.1) keeps the per-tick cost of far
+  areas low. Memory is the limit: +0.5-1.35 GB for a fully built 4x world (§4.3).
+- **Level 2, region-streamed world:** the world is a grid of regions (tiles); only an active set holds lot objects,
+  instantiated NPCs and render data. World bounds are fixed at load to the full extent (they are cached, below); the
+  contents inside are paged. This is what makes "unbounded" possible inside 32-bit memory: the active set stays near
+  today's 2048 m content, the rest lives on disk.
+
+### 7.2 Regions and the active set
+
+- Tile = 2048 m (8 x 8 terrain cells; matches today's worlds, so one tile's content ~ one shipped world) or 1024 m if
+  page-in hitches are too long. Tile ids from the 256 m cell instance scheme (z << 16 | x).
+- Active set = tiles within a radius of the camera, **plus every tile that holds a household Sim, the selected Sim, a
+  Sim of unknown scope, or the destination of one of their routes or alarms** (hard rule: household Sims are always
+  simulated and their surroundings stay loaded; results for them must equal vanilla, so they never wait on a fogged
+  region they are walking into: the tile pages in ahead, by route destination and career / rabbit hole alarm).
+- Hysteresis: a tile leaves the set only after N sim minutes outside every reason, never during a save, travel, reset
+  or Edit Town.
+
+### 7.3 Per data owner: resident or paged
+
+| Owner | Size at 4096 m | Plan | Why / hard part |
+|---|---|---|---|
+| World bounds `WM+0xB4..+0xD0`, physics / scene quadtree roots, terrain cell vectors, G dims | small | resident, sized once for the full extent | cached at load (§1.2): growing at runtime means reallocating and re-pointing every cached copy in a closed exe |
+| Terrain heightmap + WTXT cells | 33.6 MB heightmap; cells per 256 m | heightmap resident to 4096 m; past that page per cell | the cell vectors already allow empty cells: lookups return null past range (`0xC2A470`), so "absent" exists in principle; render chunks live in a growable vector (docs/38) |
+| Routing graph R | ~3 MB at 4096 m, ~0.2 MB per km² | **resident** | small; world A* must see the whole graph so routes cross tiles; refs have no bounds check, so paging R records is a crash risk for no memory gain |
+| Water / footprint grid G | ~17 MB at 4096 m (4 m cells) | resident to 4096 m; past that a paged grid behind hooks on every G accessor | one allocation sized at load and every lot footprint rasterised in at load (`0x835390`, docs/100); insertion order matters for `blockedNodeMap` (docs/100 §3, §5) |
+| Lot hash / footprint grid, lot list | small | resident | managed `LotManager.AllLots` and native lists hold every Lot; keep the Lot objects, page only their contents |
+| Lot objects (furniture, buildings, scene nodes) | the big owner with lots | **paged per lot** | `Lot::Load 0xACF520` builds them only at world load (§5.2); needs a lot-level unload / reload path (§7.5) |
+| Instantiated NPC Sims | ~0.15 MB each (docs/66 M11) + animation | paged: drop `CreatedSim`, keep the `SimDescription` | EA already runs most townies with no `CreatedSim`; GoHome / vanish destroy the instance today; careers and alarms live on the description |
+| Household Sims and their lots | - | always resident and simulated | hard rule |
+| ResourceCache, render data | bounded by camera | unchanged | already camera-driven (docs/39) |
+
+### 7.4 Crossing region edges
+
+- NPC routes into an unloaded tile: no walk; the Sim is de-instantiated at the edge and re-instantiated on arrival
+  (the existing staged-arrival / teleport-when-`FarFromViewers` pattern, unseen only).
+- Household / selected-Sim routes: the destination tile is paged in before the route starts; the route itself is
+  vanilla (R is resident, so the world A* path is the same). A wait for page-in is the only difference, and it happens
+  before the route is planned.
+- Visitors and services coming from fogged tiles spawn at the active-set edge (as off-lot arrivals already spawn).
+- Objects never cross: an object's tile is its lot's tile.
+
+### 7.5 Lot page-out / page-in (the hardest part)
+
+- Candidate path: the lot library serializer (Edit Town "save to library" / place from the bin) already turns a built
+  lot into a package and back onto a plot; page-out = serialize the lot's objects to a sidecar lot package, then
+  delete them through EA's normal destroy path (as a player bulldozing furniture); page-in = place from that package
+  onto the same plot (no fee, same ids where possible).
+- Quiesce rules before a page-out: no Sim on the lot, no route job in flight that touches it, no interaction or alarm
+  holding one of its objects, no save in progress; else retry later.
+- Object identity: other objects, Sims and managed code hold `ObjectGuid`s and native pointers into the lot (route
+  plans, footprints, quadtree and scene nodes, Mono handles). Destroy goes through EA's own path, so dangling native
+  pointers are EA's normal delete case; managed references by id must be re-bound on page-in (sidecar keeps an old ->
+  new id map) or the objects must keep their ids.
+
+### 7.6 Sidecar save
+
+- Next to the save: `<Save>.sims3` + `<Save>.lw/` (manifest JSON, per-lot packages of paged-out lots, per-tile
+  version hash of the world file it was built from). Nothing in the .sims3.
+- Save: EA saves the loaded part as today; paged-out lots are already in the sidecar. Simplest safe first version:
+  page every lot in before EA's save (slow, never inconsistent), then optimise.
+- Load: EA restores the loaded tiles; the manifest says which lots were paged out, which are then cleared and served
+  from the sidecar on demand. Missing or mismatched sidecar = those lots come back as the world file has them, logged
+  (clean up our damage on load rule).
+- Travel, moving, Edit Town, reset: page everything in first.
+
+### 7.7 What the closed 32-bit exe makes hard
+
+1. **Pointers into region data:** route plans, footprints, quadtree / scene nodes, script handles; unload must quiesce
+   (§7.5) and use EA's delete path only.
+2. **World bounds cached at load:** `WM` bounds, G dims, physics root (4096), scene quadtree box, terrain cell vectors;
+   so "unbounded" means a fixed, generous extent chosen at load, contents streamed inside it. A truly endless world
+   would need coordinate rebasing, which the exe cannot do; f32 positions keep ~1-2 mm steps out to ~16 km, so a fixed
+   extent of several km is not limited by float precision.
+3. **Format caps past 4096 m:** 0x3D8632D0 u16 tile index, physics root, R 16-bit chunk index (8192 m), 256 m cell
+   instance in u16 metres (65,535 m). Each needs a loader hook or a data split (e.g. several blend maps by tile).
+4. **Mono-side world refs:** lists of lots, rabbit holes, world objects, venue caches; keep the Lot objects alive and
+   page only contents, so these lists stay valid.
+5. **Address space:** the active set must stay bounded; page-in of a tile is a burst of allocations (heap
+   fragmentation, largest free block), measured per tile before any rollout.
+6. **Story progression and services** (EA and NRaas) iterate all lots and Sims: they must see paged-out lots as
+   "present but empty" or skip them; a census of those loops comes first.
+
+### 7.8 Verdict C re-evaluated (sidecar saves allowed)
+
+- The save blocker of §5.2 is gone: region state, paged-out lots and NPC bookkeeping fit a sidecar.
+- The household rule is met by design (household tiles always active, page-in before their routes).
+- What remains is engine lifecycle work: a lot-level object unload / reload (§7.5) and, past 4096 m, paged G and wider
+  formats. Memory gain is real only when a world holds more content than the 32-bit process can keep resident.
+- **New verdict: possible and staged.** Still not worth it for today's 2048 m worlds (little memory to gain, §5.3);
+  it is the enabling path for dense 4096 m worlds and for anything past 4096 m. Level 1 (lifted caps) comes first and
+  is useful on its own.
+
+## 8. Phases, effort, first proof (for the separate project)
+
+Wall-clock agent time; game runs listed separately.
+
+**(a) Lifted caps, to 4096 m (level 1)**
+
+| Phase | Work | Agent time | Game runs |
+|---|---|---|---|
+| a0 | Cap inventory (§1.2), generator (§1.5), queue (§1.6) | done | - |
+| a1 | **First proof:** run `large-worlds-load-1122`; read bounds, G, load time, largest free, far-corner render | ~15 min prep | 3 jobs (~35 min) |
+| a2 | Per broken site: cause from the fault, then a fix (data in the generator, or a hook / patch behind a default-off switch in that project); `SceneQuadTree=4096,512,7` key test | ~30-60 min per site | 1 job per site |
+| a3 | Grow WTXT paint data (decode its per-cell layers) so the grown area can be painted | ~1-2 h | 1 job |
+| a4 | Lots across the whole area (copy / offset template lots, R edges across quadrants, lot footprints into G) | ~2-4 h | 3-5 jobs |
+| a5 | Save / reload matrix, memory and timing profile vs SV | ~1 h | save matrix + 3-4 timing jobs |
+| a6 | Past 4096 m: 0x3D8632D0 wider index (loader `0xC238E0` / saver hook or split maps), physics root `0xFEFBCC`, R past 8192 m | ~4-8 h per format | 2-3 jobs each |
+
+**(b) Region streaming (level 2)**
+
+| Phase | Work | Agent time | Game runs |
+|---|---|---|---|
+| b0 | Measure: distance-band split in the unseen probes + per-lot memory line (§5.4) | ~1 h | smoke + 3 jobs |
+| b1 | NPC instance paging: drop `CreatedSim` of NPCs in far tiles (unseen only), memory per tile | ~2-3 h | 2-3 jobs |
+| b2 | **First proof:** one far empty-of-Sims lot serialized to a sidecar package, cleared and restored; object list and ids compared before / after, no script errors, household untouched | ~4-6 h RE + build | 3-4 jobs |
+| b3 | Tile manager: active set, household / route prefetch, quiesce rules, manifest | ~8-12 h | 5+ jobs |
+| b4 | Sidecar save / load / travel with page-all-in first, clean-up on load | ~4-6 h | save matrix |
+| b5 | Story progression / services census over paged-out lots | ~2-3 h static | 2 jobs |
+| b6 | Past 4096 m: paged G behind accessor hooks | ~8-16 h RE + build | 3-5 jobs |
+
+First proof per track: (a) the queued 4096 m load (a1); (b) the single-lot round trip (b2), the smallest test of the
+hardest lifecycle question.
