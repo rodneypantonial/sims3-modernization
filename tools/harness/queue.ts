@@ -243,12 +243,13 @@ export function xmlLogTime(xml: string): number | null {
   const m = xml.match(/Log-Time:\s*(\d{1,2})\/(\d{1,2})\/(\d{4}) (\d{1,2}):(\d{2}):(\d{2})/);
   return m ? new Date(+m[3], +m[1] - 1, +m[2], +m[4], +m[5], +m[6]).getTime() : null;
 }
+// The job log is appended per run (a same-day rerun of the job adds to it): the LAST such step counts, dated by the last ISO stamp before it.
 export function reproStepStart(jobLog: string, note: string): number | null {
-  const iso = jobLog.match(/(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z/);
-  if (!iso) return null;
   const esc = note.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const st = jobLog.match(new RegExp(String.raw`^(\d{2}):(\d{2}):(\d{2}) repro \S+ step \S+ \[${esc}\]`, 'm'));
+  const st = [...jobLog.matchAll(new RegExp(String.raw`^(\d{2}):(\d{2}):(\d{2}) repro \S+ step \S+ \[${esc}\]`, 'gm'))].at(-1);
   if (!st) return null;
+  const iso = [...jobLog.slice(0, st.index).matchAll(/(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z/g)].at(-1);
+  if (!iso) return null;
   const base = Date.UTC(+iso[1], +iso[2] - 1, +iso[3]), t0 = base + ((+iso[4] * 60 + +iso[5]) * 60 + +iso[6]) * 1000;
   let t = base + ((+st[1] * 60 + +st[2]) * 60 + +st[3]) * 1000;
   if (t < t0 - 60_000) t += 86_400_000; // the step ran after midnight UTC
@@ -1892,6 +1893,8 @@ if (values['self-check']) {
       assert.equal(on, Date.UTC(2026, 10, 22, 22, 13, 50));
       assert.equal(reproStepStart(jobLog, 'nope'), null);
       assert.equal(reproStepStart('x 2026-11-22T23:59:00Z\n00:00:05 repro r step patches [on] (setup)', 'on'), Date.UTC(2026, 10, 23, 0, 0, 5), 'after midnight UTC');
+      // a same-day rerun appends to the job log (2026-11-23 try 2: the first run's [on] at 22:13:49 made a 23:17 off-arm throw count)
+      assert.equal(reproStepStart(jobLog + '17:2026-11-22T23:17:10.000Z $ node profile-world.ts\n23:18:04 repro conversation-gone-check step patches [on] (setup): {}\n', 'on'), Date.UTC(2026, 10, 22, 23, 18, 4), 'last run of an appended log');
       const loc = (d: Date) => [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
       const offT = new Date(Date.UTC(2026, 10, 22, 22, 13, 32)), onT = new Date(Date.UTC(2026, 10, 22, 22, 14, 2));
       // xmlLogTime reads local time: fixtures use 11/23 only when the local date is 11/23 (PHT); else build the date from offT
