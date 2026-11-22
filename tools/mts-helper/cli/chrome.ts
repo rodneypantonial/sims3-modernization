@@ -98,7 +98,9 @@ if (resolve(process.argv[1] ?? '') === import.meta.filename && process.argv.incl
   const { tmpdir } = await import('node:os');
   const { request } = await import('node:http');
   const keyDir = mkdtempSync(join(tmpdir(), 'mts-key-'));
-  const key = jobKey(keyDir), id = 'a'.repeat(32), port = 46000 + Math.floor(Math.random() * 800);
+  // A free port from the OS: a fixed random range can sit inside a Windows excluded port range (Hyper-V / WinNAT), where listen gets EACCES.
+  const port = await new Promise<number>((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
+  const key = jobKey(keyDir), id = 'a'.repeat(32);
   assert.match(key, /^[0-9a-f]{64}$/);
   assert.equal(jobKey(keyDir), key, 'second call reads the same key');
   // node:http, not fetch: fetch never sends a custom Host header.
