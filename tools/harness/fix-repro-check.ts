@@ -25,6 +25,8 @@ const MONO ='Mono offload, parked: no Mono game runs allowed now (memory mono-pa
 const DEADSIM = 'opt-in, Dalexlol leak stress (#40, al342-al358)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
+  unseenfbgohere: 'docs/328 §7.5 (2026-11-23), not yet run: needs NRaas GoHere V46 in the set and an unseen townie on a GoHere visit; compat-rules-proof-1122 ip-rules-r-resolve-on proves the hooks go on (switch off there)',
+  modquitguard: 'docs/328 §7.5 (2026-11-23), not yet run: needs a world quit with Functional Sewing Table installed (no harness quit-to-menu job yet); ip-rules-r-resolve-on proves the hook goes on',
   unseenoutfitdefer: 'speed change with no bug to trigger (issue #451, docs/586): counters 2570-2588 per game, natural-play compositor and frame times on 4 worlds; the next test is the in-load --ab unseenoutfitdefer on BP',
   cutonwait: 'no forced repro yet: the waits need many townies routing behind each other (DiscDrain, event-9 flush, +0x918); judged by the native selftest (11b, jobyield step 5) and the Isla Paradiso in-load --ab cutonwait pairs, both orders (docs/850 §4)',
   boundcall: 'exact speedup, no hitch to repro (docs/537 §22): the same EA String bodies run, judged by the native selftest, the monohost corpus + c3g replays (MONOHOST_JITBIND=1 MONOHOST_JITBOUNDCALL=3, 0 differ) and boundcall.json (BP/IP correctness, --ab boundcall timing)',

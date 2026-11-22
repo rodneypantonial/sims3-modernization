@@ -1581,6 +1581,7 @@ namespace Ts3Fixes
         // [1456-1470] unseenlanesnap (LaneSnap.cs, docs/807): see the list there; [1471-1475] unseenlegsnap (RouteSources.cs LegSnap)
         // [1441-1455] rabbitholedirect [1441-1452] and rhoutside [1453-1455] (RabbitHoleDirect.cs, docs/806): see the lists there
         // [1476-1481] SafeSpot repeat-search counters and safespotdedupe (Fixes.cs SafeSpot, docs/808)
+        // [1585-1586] modquitguard (CompatResolve.cs CrQg0, docs/328 §7.5): mod world-quit handler exceptions caught / seen with the switch off.
         // [1508-1517] fglinbound (FglInBound.cs, docs/682 §9): indoors stages by our path / ts3native [FglInside] not answering / found / no indoor spot /
         // household or unknown Sim / shadow compares / shadow different (must stay 0) / errors / our ms / EA's stage ms in shadow.
         // One size for every slot a fix may take (maintainer slots below 2000, contributor ranges up to 3999 since 2026-11-17, then
@@ -1930,6 +1931,8 @@ namespace Ts3Fixes
                 case "unseenfbarrive": return Instantiator.kUnseenFallbackArrive;
                 case "unseenfbleave": return Instantiator.kUnseenFallbackLeave;
                 case "unseenfbtrip": return Instantiator.kUnseenFallbackTrip;
+                case "unseenfbgohere": return Instantiator.kUnseenFbGoHere;
+                case "modquitguard": return Instantiator.kModQuitGuard;
                 case "unseenfbtriphold": return Instantiator.kUnseenFallbackTripHold;
                 case "unseenfbloopdet": return Instantiator.kUnseenFallbackLoopDetect;
                 case "goalhhexempt": return Instantiator.kGoalHouseholdExempt;
@@ -3693,15 +3696,25 @@ namespace Ts3Fixes
             {
                 object d = InteractionDefinition;
                 if (!ReferenceEquals(d, VisitCommunityLot.Singleton) && !ReferenceEquals(d, VisitCommunityLot.NoAdditionalActionsSingleton)) return;
-                if ((mFollowers == null || mFollowers.Count == 0) && ShortcutToLot(Actor, Target, "unseenfbtrip", 341, true))
+                if (mFollowers != null && mFollowers.Count > 0) return;
+                // docs/328 §7.5: a mod Run that is EA's for the lots the shortcut takes gets the game's visit shortcut ("visit", counters
+                // [7]-[9]) instead of the opt-in unseenfbtrip path (CompatResolveCore.VisitEaShortcut)
+                Type t = GetType();
+                bool ea = CompatResolveCore.VisitEaShortcut(t.Assembly.GetName().Name, t.FullName, GameUtils.IsUniversityWorld(), ShortcutOn("unseenfbgohere"));
+                if (ea ? ShortcutToLot(Actor, Target, "visit", 7) : ShortcutToLot(Actor, Target, "unseenfbtrip", 341, true))
                     mFollowers = new List<Sims3.Gameplay.Actors.Sim>();
             }
         }
         public class VclSubHook0 : VclSubBase { public bool RunHook() { Shortcut(); return RunOrig(); } public bool RunOrig() { return false; } }
         public class VclSubHook1 : VclSubBase { public bool RunHook() { Shortcut(); return RunOrig(); } public bool RunOrig() { return false; } }
         public class VclSubHook2 : VclSubBase { public bool RunHook() { Shortcut(); return RunOrig(); } public bool RunOrig() { return false; } }
-        static readonly Type[] kVclSubHooks = { typeof(VclSubHook0), typeof(VclSubHook1), typeof(VclSubHook2) };
+        // 3-5 (docs/328 §7.5): GoHere (VisitCommunityLotEx, VisitCommunityLotWithEx) and More Shell Entries (two) in one install take 4
+        public class VclSubHook3 : VclSubBase { public bool RunHook() { Shortcut(); return RunOrig(); } public bool RunOrig() { return false; } }
+        public class VclSubHook4 : VclSubBase { public bool RunHook() { Shortcut(); return RunOrig(); } public bool RunOrig() { return false; } }
+        public class VclSubHook5 : VclSubBase { public bool RunHook() { Shortcut(); return RunOrig(); } public bool RunOrig() { return false; } }
+        static readonly Type[] kVclSubHooks = { typeof(VclSubHook0), typeof(VclSubHook1), typeof(VclSubHook2), typeof(VclSubHook3), typeof(VclSubHook4), typeof(VclSubHook5) };
         static readonly List<Type> sVclSubPatched = new List<Type>();
+        static readonly List<Type> sVclSubOk = new List<Type>();  // Patch went in (CompatResolve's VisitRun line reports it)
 
         // at tuning time and again at world load (script mods may load after us); Run must not be compiled yet (Patch checks)
         internal static void ApplyTripSubclasses()
@@ -3719,7 +3732,7 @@ namespace Ts3Fixes
                     sVclSubPatched.Add(t);
                     int slot = sVclSubPatched.Count - 1;
                     if (slot >= kVclSubHooks.Length) { AppliedLog().Add(t.FullName + ".Run: no unseenfbtrip hook slot, left alone"); continue; }
-                    Patch(t, "Run", Type.EmptyTypes, kVclSubHooks[slot], "RunHook", "RunOrig");
+                    if (Patch(t, "Run", Type.EmptyTypes, kVclSubHooks[slot], "RunHook", "RunOrig")) sVclSubOk.Add(t);
                 }
             }
         }

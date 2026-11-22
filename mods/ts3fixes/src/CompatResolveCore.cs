@@ -30,8 +30,24 @@ namespace Ts3Fixes
         //                call does nothing), F1 (NPC re-haves wait 1, 15, then 60 min; an unseen NPC mom is placed at the
         //                hospital from the 2nd attempt), F2 (re-arm when nothing was queued, 3 h watchdog); Cleanup: F5 and the
         //                failed / completed birth counts. Household, selected and unknown-scope moms: EA's 1-minute re-have.
-        public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2, HarvestCopy = 3, WishCopy = 4, OccultAdd = 5, OccultRemove = 6, BoatRun = 7, BirthHave = 8, BirthCleanup = 9;
-        public static readonly int[] Slots = { 12, 1, 1, 2, 1, 24, 24, 1, 2, 2 };  // hook classes per kind in CompatResolve.cs
+        //   VisitRun:    our visit shortcut ("visit", default on) on a mod's VisitCommunityLot subclass Run that ApplyTripSubclasses
+        //                patched (VclSubHook*, no hook class of its own): only where the mod's Run is EA's for the lots the shortcut
+        //                takes (VisitEaShortcut). The line reports that patch.
+        //   ElevReset:   elevatorresetriders after a mod's copy of ElevatorInterior.ElevatorPortalComponent.OnReset (same fields:
+        //                mAssignedSims, ActiveUserEntry.mbSleeping / mTask): waiting riders get EA's failsafe reset at once.
+        //   BreakRun / BreakCleanup: privateeyecase part d around a mod's copy of the break-in interaction (Run sets the front
+        //                door to Nobody, Cleanup to Anybody): the lock read before Run is put back after Cleanup.
+        //   QuitGuard:   modquitguard (default off) around a mod's world-quit handler that always throws: the exception stops
+        //                at the handler, so the handlers after it in World.sOnWorldQuitEventHandler (EA's, ours, other mods') run.
+        //   RouteOpts:   failreplan after a mod's static copy of SimRoutingComponent.SetRouteOptions (NRaas GoHere's routing
+        //                component calls it for every Sim route): unseen townies only (TownieUnseen), as on EA's method.
+        //   WooHootyWait: woohootywait before a mod's copy of SendWooHootyText.GoToLotSuccess (a subclass of EA's): our bounded
+        //                wait for the texter; given up = the mod's body is skipped (EA's steps were never reached either).
+        //   CasAdd / CasRow: casrowleak on a mod's static copy of CASClothingCategory.AddGridItem and its own row filler
+        //                (NRaas MasterController): the empty row it neither adds nor disposes is disposed, as on EA's.
+        public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2, HarvestCopy = 3, WishCopy = 4, OccultAdd = 5, OccultRemove = 6, BoatRun = 7, BirthHave = 8, BirthCleanup = 9,
+            VisitRun = 10, ElevReset = 11, BreakRun = 12, BreakCleanup = 13, QuitGuard = 14, RouteOpts = 15, WooHootyWait = 16, CasAdd = 17, CasRow = 18;
+        public static readonly int[] Slots = { 12, 1, 1, 2, 1, 24, 24, 1, 2, 2, 4, 1, 3, 3, 1, 1, 1, 1, 1 };  // hook classes per kind in CompatResolve.cs (VisitRun: report only)
 
         public sealed class Target
         {
@@ -48,7 +64,7 @@ namespace Ts3Fixes
             new Target(Cleanup, "cleanupvfx", "StoreObjectsTeppanyakiGrill", "Sims3.Store.Objects.TeppanyakiGrill+JuggleEggTrick", "Cleanup", "Sims 3 Store Updates 041-051"),
             new Target(Cleanup, "cleanupvfx", "StoreObjectsTeppanyakiGrill", "Sims3.Store.Objects.TeppanyakiGrill+OnionVolcano", "Cleanup", "Sims 3 Store Updates 041-051"),
             new Target(Cleanup, "cleanupvfx", "Savanita.RomanticInteractions", "Savanita.RomanticInteractions.RomanticInteractionsBase+TakeShowerWithSim+ShowerTogetherX", "Cleanup", "More Romantic Interactions v2 (691427)"),
-            new Target(Cleanup, "cleanupvfx", "ani_BistroSet", "Sims3.Gameplay.Objects.TombObjects.ani_BistroSet.OFBOven+DoWaiterIdles", "Cleanup", "Business as Unusual Bistro Set (513025)"),
+            // not listed: Bistro Set (513025) OFBOven+DoWaiterIdles.Cleanup, an empty body the game inlines (shape 1): Patch refuses it (docs/293)
             new Target(Cleanup, "cleanupvfx", "PuddingFace_EnhancedVampires", "VampInteraction.DemoClass+CompelToDrink", "Cleanup", "Enhanced Vampires (648599)"),
             new Target(Cleanup, "cleanupvfx", "PuddingFace_EnhancedVampires", "VampInteraction.DemoClass+AskForPermissionToDrink", "Cleanup", "Enhanced Vampires (648599)"),
             new Target(Cleanup, "cleanupvfx", "PuddingFace_EnhancedVampires", "VampInteraction.DemoClass+CompelToDrinkAuto", "Cleanup", "Enhanced Vampires (648599)"),
@@ -63,6 +79,20 @@ namespace Ts3Fixes
             new Target(BirthHave, "birthroute", "PuddingFace_EnhancedHospital", "PuddingFace_EnhancedHospital.DemoClass+CreateDonorBabySurrogate", "HaveTheBaby", "Enhanced Hospitals (666384)"),
             new Target(BirthCleanup, "birthroute", "PuddingFace_EnhancedHospital", "PuddingFace_EnhancedHospital.DemoClass+HaveBabyHospitalDonor", "Cleanup", "Enhanced Hospitals (666384)"),
             new Target(BirthCleanup, "birthroute", "PuddingFace_EnhancedHospital", "PuddingFace_EnhancedHospital.DemoClass+HaveBabyHospital", "Cleanup", "Enhanced Hospitals (666384)"),
+            new Target(VisitRun, "visit", "StudentUnionLibrary", "Sims3.Gameplay.Objects.LynMods.StudentUnionLibrary.VisitCommunityLotLabLecture", "Run", "University More Shell Entries (611709)"),
+            new Target(VisitRun, "visit", "NRaasGoHere", "NRaas.GoHereSpace.Interactions.VisitCommunityLotEx", "Run", "NRaas GoHere"),
+            new Target(ElevReset, "elevatorresetriders", "Sims3.Diriel.Elevator", "Sims3.Diriel.Elevator.ModernElevatorInterior+ElevatorPortalComponent", "OnReset", "Modern Elevators (469658)"),
+            new Target(BreakRun, "privateeyecase", "_b_BreakIntoHouse", "Jadaytime.BreakIntoHouse", "Run", "Break Into House (650590)"),
+            new Target(BreakRun, "privateeyecase", "BreakIntoHouseModFixed", "Jadaytime.BreakIntoHouse", "Run", "Break Into House (650590), FIXED build"),
+            new Target(BreakRun, "privateeyecase", "BreakIntoHouseModFlavor2", "Jadaytime.BreakIntoHouse", "Run", "Break Into House (650590), Flavor2 FIXED build"),
+            new Target(BreakCleanup, "privateeyecase", "_b_BreakIntoHouse", "Jadaytime.BreakIntoHouse", "Cleanup", "Break Into House (650590)"),
+            new Target(BreakCleanup, "privateeyecase", "BreakIntoHouseModFixed", "Jadaytime.BreakIntoHouse", "Cleanup", "Break Into House (650590), FIXED build"),
+            new Target(BreakCleanup, "privateeyecase", "BreakIntoHouseModFlavor2", "Jadaytime.BreakIntoHouse", "Cleanup", "Break Into House (650590), Flavor2 FIXED build"),
+            new Target(QuitGuard, "modquitguard", "GlobalOptionsSewingTable", "Lyralei.GlobalOptionsSewingTable", "OnWorldQuit", "Functional Sewing Table (643837)"),
+            new Target(RouteOpts, "failreplan", "NRaasGoHere", "NRaas.CommonSpace.Helpers.SimRoutingComponentEx", "SetRouteOptions", "NRaas GoHere"),
+            new Target(WooHootyWait, "woohootywait", "NRaasWoohooer", "NRaas.WoohooerSpace.Interactions.SendWooHootyTextEx", "GoToLotSuccessEx", "NRaas Woohooer"),
+            new Target(CasAdd, "casrowleak", "NRaasMasterController", "NRaas.MasterControllerSpace.CAS.CASClothingCategoryEx", "AddGridItem", "NRaas MasterController"),
+            new Target(CasRow, "casrowleak", "NRaasMasterController", "NRaas.MasterControllerSpace.CAS.CASClothingRowEx", "CreateGridItems", "NRaas MasterController"),
             new Target(WishCopy, "wishupdatelost", "NRaasDreamer", "NRaas.DreamerSpace.Helpers.DreamsAndPromisesManagerEx", "Update", "NRaas Dreamer"),
             new Target(OccultAdd, "doorgen", "NRaasCareer", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasCareer"),
             new Target(OccultAdd, "doorgen", "NRaasConsigner", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasConsigner"),
@@ -147,6 +177,16 @@ namespace Ts3Fixes
         // After the mod's body: re-arm (F2) only when it queued no birth interaction and the pregnancy is still the mom's (the
         // mod clears it itself when no hospital exists: nothing left to birth).
         public static bool BirthModRearm(bool queuedAfter, bool stillCurrent) { return !queuedAfter && stillCurrent; }
+
+        // VisitRun: does this mod visit Run get our EA visit shortcut ("visit") instead of the opt-in unseenfbtrip path? LynMods'
+        // Run is EA's line for line outside the University world [verified, docs/318 611709]; GoHere's is a near copy that the
+        // placement composes with [inferred, docs/328 §7.5], so only with unseenfbgohere on. Anything else: no.
+        public static bool VisitEaShortcut(string asm, string type, bool universityWorld, bool goHereOn)
+        {
+            if (asm == "StudentUnionLibrary" && type == "Sims3.Gameplay.Objects.LynMods.StudentUnionLibrary.VisitCommunityLotLabLecture") return !universityWorld;
+            if (asm == "NRaasGoHere" && type == "NRaas.GoHereSpace.Interactions.VisitCommunityLotEx") return goHereOn;
+            return false;
+        }
 
         // One log line per target: "compat precedence: <fix> on <type>.<method> (<asm> <mvid8>): <result>".
         public static string Line(Target t, string mvid8, string result)

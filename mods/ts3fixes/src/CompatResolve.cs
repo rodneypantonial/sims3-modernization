@@ -13,6 +13,11 @@ using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 using Sims3.UI.Hud;
+using Sims3.UI;
+using Sims3.UI.CAS;
+using System.Collections;
+using Sims3.Gameplay.Objects.Electronics;
+using Sims3.Gameplay.Core;
 
 namespace Ts3Fixes
 {
@@ -39,7 +44,16 @@ namespace Ts3Fixes
             new Type[] { typeof(CrOr0), typeof(CrOr1), typeof(CrOr2), typeof(CrOr3), typeof(CrOr4), typeof(CrOr5), typeof(CrOr6), typeof(CrOr7), typeof(CrOr8), typeof(CrOr9), typeof(CrOr10), typeof(CrOr11), typeof(CrOr12), typeof(CrOr13), typeof(CrOr14), typeof(CrOr15), typeof(CrOr16), typeof(CrOr17), typeof(CrOr18), typeof(CrOr19), typeof(CrOr20), typeof(CrOr21), typeof(CrOr22), typeof(CrOr23) },
             new Type[] { typeof(CrBr0) },
             new Type[] { typeof(CrBh0), typeof(CrBh1) },
-            new Type[] { typeof(CrBc0), typeof(CrBc1) } };
+            new Type[] { typeof(CrBc0), typeof(CrBc1) },
+            Type.EmptyTypes,  // VisitRun: VclSubHook* (ApplyTripSubclasses) is the hook
+            new Type[] { typeof(CrEr0) },
+            new Type[] { typeof(CrPbR0), typeof(CrPbR1), typeof(CrPbR2) },
+            new Type[] { typeof(CrPbC0), typeof(CrPbC1), typeof(CrPbC2) },
+            new Type[] { typeof(CrQg0) },
+            new Type[] { typeof(CrRo0) },
+            new Type[] { typeof(CrWw0) },
+            new Type[] { typeof(CrCa0) },
+            new Type[] { typeof(CrCr0) } };
 
         internal static void ApplyCompatPrecedence()
         { // reapply-safe: each target once (sCrDone)
@@ -106,6 +120,33 @@ namespace Ts3Fixes
                 case CompatResolveCore.BirthCleanup:
                     if (CrBirthFields(type) == null) return "no BabyShouldBeBorn / mNewborns on the type, left alone";
                     args = Type.EmptyTypes; hook = "CleanupHook"; stub = "CleanupOrig"; break;
+                case CompatResolveCore.VisitRun:
+                    if (!type.IsSubclassOf(typeof(VisitCommunityLot))) return "not a VisitCommunityLot subclass, left alone";
+                    return sVclSubOk.Contains(type) ? "ok" : "Run not patched by the trip-subclass pass (" + (sVclSubPatched.Contains(type) ? "refused or no slot" : "not seen") + ")";
+                case CompatResolveCore.ElevReset:
+                    if (CrErFields(type) == null) return "no mAssignedSims / ActiveUserEntry.mbSleeping / mTask on the type, left alone";
+                    args = Type.EmptyTypes; hook = "ResetHook"; stub = "ResetOrig"; break;
+                case CompatResolveCore.BreakRun:
+                case CompatResolveCore.BreakCleanup:
+                    if (!typeof(InteractionInstance).IsAssignableFrom(type) || CrPbDoorField(type) == null) return "no Door mDoor on an interaction type, left alone";
+                    args = Type.EmptyTypes;
+                    if (t.Kind == CompatResolveCore.BreakRun) { hook = "RunHook"; stub = "RunOrig"; } else { hook = "CleanupHook"; stub = "CleanupOrig"; }
+                    break;
+                case CompatResolveCore.QuitGuard:
+                    args = new Type[] { typeof(object), typeof(EventArgs) }; hook = "QuitHook"; stub = "QuitOrig"; break;
+                case CompatResolveCore.RouteOpts:
+                    args = new Type[] { typeof(SimRoutingComponent), typeof(Route), typeof(uint) }; hook = "OptsHook"; stub = "OptsOrig"; break;
+                case CompatResolveCore.WooHootyWait:
+                    if (!typeof(Phone.SendWooHootyText).IsAssignableFrom(type)) return "not a SendWooHootyText subclass, left alone";
+                    args = new Type[] { typeof(Sim), typeof(float) }; hook = "WaitHook"; stub = "WaitOrig"; break;
+                case CompatResolveCore.CasAdd:
+                    if (sCrlDict == null || sCrlDeregister == null || sCrlHandle == null) return "casrowleak not available (UIManager members not found)";
+                    args = new Type[] { typeof(ItemGrid), typeof(object), typeof(ResourceKey), typeof(object) }; hook = "AddHook"; stub = "AddOrig"; break;
+                case CompatResolveCore.CasRow:
+                    if (sCrlDict == null || sCrlDeregister == null || sCrlHandle == null) return "casrowleak not available (UIManager members not found)";
+                    args = CrCasRowArgs(type);  // (CASClothingRow, List<the mod's preset type>, bool): the mod's own type, read here
+                    if (args == null) return "no static CreateGridItems(CASClothingRow, list, bool), left alone";
+                    hook = "CreateHook"; stub = "CreateOrig"; break;
                 default: return "unknown kind";
             }
             const BindingFlags decl = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
@@ -424,5 +465,224 @@ namespace Ts3Fixes
         public class CrOr22 { public static bool RemoveHook(SimDescription s, OccultTypes t, bool outfit) { bool r = RemoveOrig(s, t, outfit); DoorGenBump(DoorShareCore.kSrcOccult, 0); return r; } public static bool RemoveOrig(SimDescription s, OccultTypes t, bool outfit) { return false; } public static bool Remove2Hook(SimDescription s, OccultTypes t) { bool r = Remove2Orig(s, t); DoorGenBump(DoorShareCore.kSrcOccult, 0); return r; } public static bool Remove2Orig(SimDescription s, OccultTypes t) { return false; } }
         public class CrOa23 { public static bool AddHook(OccultManager m, OccultTypes t, bool outfit, bool reward, bool restore, OccultBaseClass o) { bool r = AddOrig(m, t, outfit, reward, restore, o); DoorGenBump(DoorShareCore.kSrcOccult, 0); return r; } public static bool AddOrig(OccultManager m, OccultTypes t, bool outfit, bool reward, bool restore, OccultBaseClass o) { return false; } }
         public class CrOr23 { public static bool RemoveHook(SimDescription s, OccultTypes t, bool outfit) { bool r = RemoveOrig(s, t, outfit); DoorGenBump(DoorShareCore.kSrcOccult, 0); return r; } public static bool RemoveOrig(SimDescription s, OccultTypes t, bool outfit) { return false; } public static bool Remove2Hook(SimDescription s, OccultTypes t) { bool r = Remove2Orig(s, t); DoorGenBump(DoorShareCore.kSrcOccult, 0); return r; } public static bool Remove2Orig(SimDescription s, OccultTypes t) { return false; } }
+
+        // ---- docs/328 §7.5 (2026-11-23): the six top500 / NRaas mods with no hook before ----
+
+        // elevatorresetriders on a mod's copy of the elevator portal (Modern Elevators: Sims3.Diriel.Elevator, its own
+        // ElevatorPortalComponent deriving PortalComponent; OnReset clears mAssignedSims while riders sleep in OnPortalStart's
+        // wait, as EA's) [verified, decompiled 1.48 build]. Same release as BErHook; household riders too (EA's failsafe action).
+        static FieldInfo[] sCrEr;  // { mAssignedSims, ActiveUserEntry.mbSleeping, ActiveUserEntry.mTask } (one slot)
+        static FieldInfo[] CrErFields(Type t)
+        {
+            FieldInfo a = t.GetField("mAssignedSims", kInstAll);
+            Type e = t.GetNestedType("ActiveUserEntry", BindingFlags.Public | BindingFlags.NonPublic);
+            FieldInfo s = e == null ? null : e.GetField("mbSleeping", kInstAll), k = e == null ? null : e.GetField("mTask", kInstAll);
+            if (a == null || s == null || k == null || s.FieldType != typeof(bool) || k.FieldType != typeof(ObjectGuid) || !typeof(IDictionary).IsAssignableFrom(a.FieldType)) return null;
+            return sCrEr = new FieldInfo[] { a, s, k };
+        }
+        static List<Sim> CrErWaiting(object pc)
+        {
+            List<Sim> w = new List<Sim>();
+            try
+            {
+                IDictionary d = sCrEr == null ? null : sCrEr[0].GetValue(pc) as IDictionary;
+                if (d == null) return w;
+                foreach (DictionaryEntry e in d)
+                {
+                    SimDescription sd = e.Key as SimDescription;
+                    Sim s = sd == null ? null : sd.CreatedSim;
+                    ObjectGuid task = (ObjectGuid)sCrEr[2].GetValue(e.Value);
+                    bool live = task != ObjectGuid.InvalidObjectGuid && Simulator.GetTask(task) != null;
+                    if (ErRelease(true, (bool)sCrEr[1].GetValue(e.Value), live, s != null && !s.HasBeenDestroyed)) w.Add(s);
+                }
+            }
+            catch (Exception) { PatchCounters()[2844]++; }
+            return w;
+        }
+        static void CrErRelease(List<Sim> w)
+        {
+            if (w.Count == 0) return;
+            try
+            {
+                if (!ShortcutOn("elevatorresetriders")) { PatchCounters()[2843] += w.Count; return; }
+                foreach (Sim s in w) { s.SetObjectToReset(); PatchCounters()[2842]++; }  // EA's failsafe action, now instead of in 30 minutes
+            }
+            catch (Exception) { PatchCounters()[2844]++; }
+        }
+        public class CrEr0 { public void ResetHook() { List<Sim> w = CrErWaiting(this); ResetOrig(); CrErRelease(w); } public void ResetOrig() { } }
+
+        // privateeyecase part d on a mod's copy of the break-in interaction (Break Into House: Jadaytime.BreakIntoHouse, its own
+        // Interaction<Sim, Lot>: Run sets Target.FindFrontDoor() to Nobody, Cleanup sets mDoor to Anybody and nulls it)
+        // [verified, decompiled, all 6 builds]. The lock (type, owner, one-way room) is read before Run and put back after
+        // Cleanup when Cleanup reset that door (PeRestoreLock), as PeBreakHook does on EA's; an EA bug fix for every Sim.
+        static readonly Dictionary<Type, FieldInfo> sCrPbDoor = new Dictionary<Type, FieldInfo>();
+        static FieldInfo CrPbDoorField(Type t)
+        {
+            FieldInfo f = null;
+            if (sCrPbDoor.TryGetValue(t, out f)) return f;
+            for (Type x = t; x != null && f == null; x = x.BaseType)
+            {
+                f = x.GetField("mDoor", kInstAll | BindingFlags.DeclaredOnly);
+                if (f != null && !typeof(Door).IsAssignableFrom(f.FieldType)) f = null;
+            }
+            sCrPbDoor[t] = f;
+            return f;
+        }
+        static void CrPbBeforeRun(object self)
+        {
+            if (!ShortcutOn("privateeyecase")) return;
+            try
+            {
+                InteractionInstance ia = self as InteractionInstance;
+                Lot lot = ia == null ? null : ia.Target as Lot;
+                Door d = lot == null ? null : lot.FindFrontDoor();  // the mod's own pick (FindFrontDoor only)
+                if (d != null)
+                {
+                    PeLock l = new PeLock { Door = d, Type = d.LockType, Owner = d.LockOwner, OneWay = d.OneWayRoomDestinationId };
+                    lock (sPeLocks) sPeLocks[self] = l;
+                }
+            }
+            catch (Exception) { PatchCounters()[2503]++; }
+        }
+        static object[] CrPbBeforeCleanup(object self)
+        {
+            PeLock l = null;
+            lock (sPeLocks) { if (sPeLocks.TryGetValue(self, out l)) sPeLocks.Remove(self); }
+            if (l == null) return null;
+            Door used = null;
+            try { FieldInfo f = CrPbDoorField(self.GetType()); used = f == null ? null : f.GetValue(self) as Door; } catch (Exception) { PatchCounters()[2503]++; }
+            return new object[] { l, used };
+        }
+        static void CrPbAfterCleanup(object[] st)
+        {
+            if (st == null) return;
+            PeLock l = (PeLock)st[0];
+            Door used = st[1] as Door;
+            if (!PeRestoreLock(ShortcutOn("privateeyecase"), used != null && ReferenceEquals(used, l.Door), l.Type == CommonDoor.tLock.Anybody)) return;
+            try
+            {
+                if (l.Door.HasBeenDestroyed) return;
+                l.Door.SetLockTypeAndOwner(l.Type, l.Owner, l.OneWay);
+                PatchCounters()[2502]++;
+            }
+            catch (Exception) { PatchCounters()[2503]++; }
+        }
+        public class CrPbR0 { public bool RunHook() { CrPbBeforeRun(this); return RunOrig(); } public bool RunOrig() { return false; } }
+        public class CrPbR1 { public bool RunHook() { CrPbBeforeRun(this); return RunOrig(); } public bool RunOrig() { return false; } }
+        public class CrPbR2 { public bool RunHook() { CrPbBeforeRun(this); return RunOrig(); } public bool RunOrig() { return false; } }
+        public class CrPbC0 { public void CleanupHook() { object[] st = CrPbBeforeCleanup(this); CleanupOrig(); CrPbAfterCleanup(st); } public void CleanupOrig() { } }
+        public class CrPbC1 { public void CleanupHook() { object[] st = CrPbBeforeCleanup(this); CleanupOrig(); CrPbAfterCleanup(st); } public void CleanupOrig() { } }
+        public class CrPbC2 { public void CleanupHook() { object[] st = CrPbBeforeCleanup(this); CleanupOrig(); CrPbAfterCleanup(st); } public void CleanupOrig() { } }
+
+        // modquitguard (kModQuitGuard, default off): Functional Sewing Table's OnWorldQuit throws TypeInitializationException on
+        // every quit (Ferry<PersistedData> has no [PersistableStatic] field) [verified, docs/318 643837], and World.OnWorldQuit
+        // runs the multicast with no catch, so every handler after it is skipped (EA's AutoSave flag, DynamicChallengeManager,
+        // other mods', maybe ours). On: the exception ends at the mod's handler (it had done nothing anyway). Off: rethrown, as
+        // now. No Sim is touched. Counters [1585] caught, [1586] seen with the switch off.
+        public class CrQg0
+        {
+            public static void QuitHook(object sender, EventArgs e)
+            {
+                try { QuitOrig(sender, e); }
+                catch (Exception)
+                {
+                    if (!ShortcutOn("modquitguard")) { PatchCounters()[1586]++; throw; }
+                    PatchCounters()[1585]++;
+                }
+            }
+            public static void QuitOrig(object sender, EventArgs e) { }
+        }
+
+        // failreplan after NRaas GoHere's static Common SimRoutingComponentEx.SetRouteOptions (its routing component's
+        // CreateRoute() calls it for every Sim route, never EA's SimRoutingComponent.SetRouteOptions) [verified, V46 binary +
+        // source]: the same step as RouteOptionsHook; TownieUnseen leaves household, selected and seen Sims alone.
+        public class CrRo0
+        {
+            public static void OptsHook(SimRoutingComponent ths, Route r, uint ageGenderFlags)
+            {
+                OptsOrig(ths, r, ageGenderFlags);
+                try
+                {
+                    if (r != null && ths != null && ShortcutOn("failreplan") && TownieUnseen(ths.OwnerSim, null))
+                    {
+                        r.SetOption(Route.RouteOption.ReplanToFindObstacleWhenPathPlanFails, false);
+                        PatchCounters()[29]++;
+                    }
+                }
+                catch (Exception) { }
+            }
+            public static void OptsOrig(SimRoutingComponent ths, Route r, uint ageGenderFlags) { }
+        }
+
+        // woohootywait before NRaas Woohooer's GoToLotSuccessEx (SendWooHootyTextEx, a SendWooHootyText subclass: the same
+        // unbounded while (Actor.CurrentInteraction != null) Sleep(5) after the texter's queue is cancelled) [verified, V130].
+        // Our steps run first: relationship test, STC, cancel, then the bounded wait (WwPoll, kWwCap, every Sim, docs/289). Given
+        // up: the mod's body is skipped (no WooHoo; EA's never got there either). Free: the mod's body runs; its own wait ends at
+        // once. Not mapped: KamaSimtraSettings+ServiceData.GoToLotSuccessEx (its guard chain differs; docs/328 §7.5).
+        static bool CrWwBefore(object self, Sim sim)
+        {
+            if (!ShortcutOn("woohootywait")) return true;
+            try
+            {
+                Phone.SendWooHootyText me = self as Phone.SendWooHootyText;
+                Sim actor = me == null ? null : me.Actor;
+                if (actor == null) return true;  // the mod's body returns at once
+                Sims3.Gameplay.Socializing.Relationship rel = Sims3.Gameplay.Socializing.Relationship.Get(actor.SimDescription, me.mOtherSimDesc as SimDescription, false);
+                if (rel == null) return true;
+                rel.STC.Set(actor, sim, Sims3.Gameplay.Socializing.CommodityTypes.Amorous, 500f);
+                actor.InteractionQueue.CancelAllInteractions();
+                for (int polls = 0; ; polls++)
+                {
+                    int r = WwPoll(true, polls, actor.HasBeenDestroyed, sim == null || sim.HasBeenDestroyed, actor.CurrentInteraction != null);
+                    if (r == 2) { PatchCounters()[2642]++; return false; }
+                    if (r == 0) return true;
+                    Simulator.Sleep(5u);
+                }
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { PatchCounters()[2643]++; return true; }
+        }
+        public class CrWw0 { public void WaitHook(Sim sim, float f) { if (CrWwBefore(this, sim)) WaitOrig(sim, f); } public void WaitOrig(Sim sim, float f) { } }
+
+        // casrowleak on NRaas MasterController's static AddGridItem copy (CASClothingCategoryEx) and its preset row filler
+        // (CASClothingRowEx.CreateGridItems): an empty row is neither added to the grid nor disposed, as in EA's [verified, V135].
+        // The same depth / recorder / dispose steps as CrlCategoryHook / CrlRowHook (CasRowLeak.cs); its featured branch calls
+        // EA's row.CreateGridItems, which CrlRowHook records once the depth is up. CAS only; no Sim state.
+        static Type[] CrCasRowArgs(Type t)
+        {
+            foreach (MethodInfo m in t.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            {
+                if (m.Name != "CreateGridItems" || m.ReturnType != typeof(ArrayList)) continue;
+                ParameterInfo[] p = m.GetParameters();
+                if (p.Length == 3 && p[0].ParameterType == typeof(CASClothingRow) && p[2].ParameterType == typeof(bool) && !p[1].ParameterType.IsValueType)
+                    return new Type[] { p[0].ParameterType, p[1].ParameterType, p[2].ParameterType };
+            }
+            return null;
+        }
+        public class CrCa0
+        {
+            public static bool AddHook(ItemGrid grid, object current, ResourceKey key, object context)
+            {
+                sCrlEmpty = null;
+                sCrlDepth++;
+                bool r;
+                try { r = AddOrig(grid, current, key, context); }
+                finally { sCrlDepth--; }
+                CrlAfterAdd();
+                return r;
+            }
+            public static bool AddOrig(ItemGrid grid, object current, ResourceKey key, object context) { return false; }
+        }
+        public class CrCr0
+        {
+            public static ArrayList CreateHook(CASClothingRow row, object parts, bool allowTemp)
+            {
+                ArrayList r = CreateOrig(row, parts, allowTemp);
+                WindowBase w = (object)row as WindowBase;
+                if (sCrlDepth > 0 && (r == null || r.Count == 0) && w != null && w.Parent == null) sCrlEmpty = w;
+                return r;
+            }
+            public static ArrayList CreateOrig(CASClothingRow row, object parts, bool allowTemp) { return null; }
+        }
     }
 }

@@ -109,7 +109,7 @@ namespace Ts3Fixes
             if (s.GetSituationOfType<Sims3.Gameplay.Situations.GroupingSituation>() != null) return false;
             if (Sims3.Gameplay.Controllers.TombRoomManager.IsObjectInATombOrHiddenRoom(s)) return false;  // docs/267 F2: hidden rooms too
             Sims3.Gameplay.Interactions.InteractionInstance cur = s.CurrentInteraction;
-            return cur != null && !(cur is Sims3.Gameplay.Socializing.SocialInteraction) && !UfFinishCore.Denied(cur.GetType().FullName);
+            return cur != null && !(cur is Sims3.Gameplay.Socializing.SocialInteraction) && !UfFinishCore.Denied(cur.GetType().FullName, ShortcutOn("unseenfbgohere"));
         }
 
         // the end is out of view with its lot (UfGoalUnseen) and on no lot where an active-household Sim is

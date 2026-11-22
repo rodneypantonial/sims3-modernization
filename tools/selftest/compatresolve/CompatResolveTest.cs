@@ -21,9 +21,11 @@ static class CompatResolveTest
                 Check(!(t[k].Kind == t[i].Kind && CompatResolveCore.Slot(t, k) == s), "unique slot " + t[i].Type);
                 Check(!(t[k].Asm == t[i].Asm && t[k].Type == t[i].Type && t[k].Method == t[i].Method), "listed once " + t[i].Type);
             }
-            string fix = new string[] { "cleanupvfx", "lifeguardquit", "stairwaitend", "harvestextras", "wishupdatelost", "doorgen", "doorgen", "boatroamcap", "birthroute", "birthroute" }[t[i].Kind];
+            string fix = new string[] { "cleanupvfx", "lifeguardquit", "stairwaitend", "harvestextras", "wishupdatelost", "doorgen", "doorgen", "boatroamcap", "birthroute", "birthroute",
+                "visit", "elevatorresetriders", "privateeyecase", "privateeyecase", "modquitguard", "failreplan", "woohootywait", "casrowleak", "casrowleak" }[t[i].Kind];
             Check(t[i].Fix == fix, "fix name matches kind " + t[i].Type);
-            string m = new string[] { "Cleanup", "SurveyLot", "OnPortalStart", "DoHarvest", "Update", "AddOccultType", "Remove", "Run", "HaveTheBaby", "Cleanup" }[t[i].Kind];
+            string m = new string[] { "Cleanup", "SurveyLot", "OnPortalStart", "DoHarvest", "Update", "AddOccultType", "Remove", "Run", "HaveTheBaby", "Cleanup",
+                "Run", "OnReset", "Run", "Cleanup", "OnWorldQuit", "SetRouteOptions", "GoToLotSuccessEx", "AddGridItem", "CreateGridItems" }[t[i].Kind];
             Check(t[i].Method == m, "method matches kind " + t[i].Type);
         }
         // a fixture table: more entries of a kind than slots -> the extra one gets -1
@@ -66,6 +68,27 @@ static class CompatResolveTest
         Check(CompatResolveCore.BirthModRearm(false, true), "nothing queued, pregnancy live: re-arm (F2)");
         Check(!CompatResolveCore.BirthModRearm(false, false), "the mod cleared the pregnancy (no hospital): no re-arm");
         Check(!CompatResolveCore.BirthModRearm(true, true), "queued: no re-arm");
+
+        // docs/328 §7.5: the six mods with no hook before. Each attaches only with its own assembly loaded.
+        Check(Array.Exists(t, x => x.Asm == "ani_BistroSet") == false, "bistro: not listed (inlined empty Cleanup, Patch refuses it)");
+        foreach (string bih in new string[] { "_b_BreakIntoHouse", "BreakIntoHouseModFixed", "BreakIntoHouseModFlavor2" })
+        {
+            int[] on = CompatResolveCore.Loaded(t, new string[] { "Sims3GameplaySystems", bih, "ts3fixes" });
+            Check(on.Length == 2 && t[on[0]].Kind == CompatResolveCore.BreakRun && t[on[1]].Kind == CompatResolveCore.BreakCleanup && t[on[0]].Type == "Jadaytime.BreakIntoHouse", "break into house " + bih + ": Run + Cleanup");
+        }
+        int[] gh = CompatResolveCore.Loaded(t, new string[] { "NRaasGoHere" });
+        Check(gh.Length == 4, "gohere: visit Run, failreplan SetRouteOptions, doorgen x2 (" + gh.Length + ")");
+        Check(CompatResolveCore.Loaded(t, new string[] { "NRaasMasterController" }).Length == 4, "mastercontroller: casrowleak x2 + doorgen x2");
+        Check(CompatResolveCore.Loaded(t, new string[] { "NRaasWoohooer" }).Length == 3, "woohooer: woohootywait + doorgen x2");
+        Check(CompatResolveCore.Loaded(t, new string[] { "Sims3.Diriel.Elevator" }).Length == 1, "modern elevators: elevatorresetriders");
+        Check(CompatResolveCore.Loaded(t, new string[] { "GlobalOptionsSewingTable" }).Length == 1, "sewing table: modquitguard");
+        Check(CompatResolveCore.Loaded(t, new string[] { "StudentUnionLibrary" }).Length == 1, "student union: visit Run");
+        const string lyn = "Sims3.Gameplay.Objects.LynMods.StudentUnionLibrary.VisitCommunityLotLabLecture", ghv = "NRaas.GoHereSpace.Interactions.VisitCommunityLotEx";
+        Check(CompatResolveCore.VisitEaShortcut("StudentUnionLibrary", lyn, false, false), "lynmods outside university: EA visit shortcut");
+        Check(!CompatResolveCore.VisitEaShortcut("StudentUnionLibrary", lyn, true, true), "lynmods in the university world: its own Run, opt-in path only");
+        Check(!CompatResolveCore.VisitEaShortcut("StudentUnionLibrary", lyn + "X", false, false) && !CompatResolveCore.VisitEaShortcut("Other", lyn, false, false), "exact asm + type only");
+        Check(CompatResolveCore.VisitEaShortcut("NRaasGoHere", ghv, true, true) && !CompatResolveCore.VisitEaShortcut("NRaasGoHere", ghv, false, false), "gohere: only with unseenfbgohere on");
+        Check(!CompatResolveCore.VisitEaShortcut("NRaasGoHere", "NRaas.GoHereSpace.Interactions.VisitCommunityLotWithEx", false, true), "gohere With visit: never");
 
         // survey stop: the mod's own exit test (no occupation or no job), not EA's Lifeguard class test
         Check(CompatResolveCore.SurveyStop(false, false), "no occupation: stop");
