@@ -346,7 +346,12 @@ NPC only (§1.2). Not eligible:
 - a pet of the household, a service or role Sim;
 - a `Sim.Placeholder` child (EA's own data-only state, §5.1).
 
-T4 adds: not pregnant (§5.3), and an inventory that holds only the item kinds `AddInitialObjects` gives (§5.6).
+T4 adds three conditions:
+- not pregnant (§5.3);
+- an inventory that holds only the item kinds `AddInitialObjects` gives (§5.6);
+- not in a group NRaas skips (docs/318): boarding-school students, adults away while a parents-leaving-town
+  situation runs, early vacation returners, SimPort travellers. Overwatch's instantiation check destroys such a Sim
+  right after it is built, so the queue never demotes them to T4 or rebuilds them; they stay T3 or EA's own.
 
 ### 3.6 Always live
 
@@ -478,6 +483,21 @@ Cars driving through are EA's ambient traffic, unchanged.
   `Instantiation.Perform`. It skips placeholders, boarding-school students, parents away, early vacation returners and
   SimPort travellers [verified]. Left alone, it would undo T4 daily; it does not affect T3. **Decision: we override
   it** (mechanism in §5.6).
+- **The full NRaas audit** (docs/318 "Every other NRaas project", NRaas source at commit `2f57186`, read and cited
+  only) adds these facts [verified unless marked]:
+  - The missing-Sim rebuild has **two triggers**: Overwatch's nightly alarm, and **ErrorTrap's check on every world
+    load**, which rebuilds every resident without a Sim object.
+  - The rebuild task is shared NRaas code that **each assembly compiles in**. ErrorTrap, Overwatch, Debug Enabler,
+    Porter, MasterController, StoryProgression, Careers, Register and Traveler each carry a copy with the same type
+    name. A hook resolved by name must patch **every loaded copy**. Our current `HitchCause` timing hooks patch only
+    Overwatch's copy.
+  - NRaas finds a placeholder **only on the Sim's home lot**.
+  - Overwatch's manual "Recover Missing Sims" menu run **ignores placeholders**, so it could build an EA placeholder
+    child a second time (possible, rare).
+  - Overwatch's on-by-default instantiation check destroys a Sim right after it is built when it belongs to a group
+    NRaas skips (boarding school, parents away, early vacation return, SimPort).
+  - **Alarm marking:** every 15 sim-minutes Overwatch marks every one-shot alarm to run in its own task. This may move
+    where EA's stuck-check alarm runs (docs/134 I-199-1) [inferred]. It also bears on our held-alarm rule (§5.2).
 - **Aging:** `AgingManager` alarms run on descriptions [verified, mostly null-checked: 8 of 12 uses]. An age-up of a
   T3 Sim promotes it first, through the guard. In T4, EA's age-up of a description without a body
   (`AgeTransitionWithoutCake`; `AgingState` builds out of world) must never meet a second instantiate from our queue
@@ -534,6 +554,13 @@ once, not once per missed period. Global alarms that only read the Sim (the work
 Mechanism: a hook on EA's alarm dispatch that checks the alarm's owner against the ownership table [inferred: alarm
 owner field and dispatch site to confirm in P0]. At the save flush, held alarms stay EA's (the object is saved with its
 alarms not yet run), so the .sims3 holds plain EA state.
+
+With NRaas Overwatch installed, its **alarm marking** (every 15 sim-minutes it marks every one-shot alarm to run in its
+own task, docs/318) changes where a held alarm would run [verified marking; effect on our rule inferred]. The hold
+check therefore sits at EA's dispatch of the alarm callback, not at the task that runs it, so a marked alarm is still
+held. A held one-shot alarm released at promotion may then run in Overwatch's own task, not inline. That is the same
+as vanilla with Overwatch, so it is accepted. The same marking may move where EA's stuck-check alarm runs (docs/134
+I-199-1) [inferred]; the docs/318 game check of the stuck-check counters with Overwatch on covers both.
 
 ### 5.3 Save and load
 
@@ -623,14 +650,29 @@ and verified):
 ### 5.6 T4 (stage 2b): risks and the placeholder variant
 
 Top 5 risks [verified sites, inferred effect] and their guards:
-1. **NRaas Overwatch `RecoverMissingSims`** rebuilds every missing resident once a day: thrash plus a full build burst
-   at its alarm hour. **Guard (we override it, runtime precedence), two layers:**
-   - T4 residents are demoted through EA's `Sim.Placeholder` path (below). Overwatch skips Sims with a placeholder
-     [verified], so its daily pass never sees them as missing.
-   - A hook on Overwatch's per-Sim recovery (where it queues `RecoverMissingSimTask`, resolved by name at load)
-     skips any description our ownership table marks as model-owned, placeholder or not. If the method is not found,
-     the one-instance guard (§5.5) still turns its `Instantiation.Perform` call into a queue promotion at TTV 0 (one
-     Sim, no duplicate), and a counter logs it.
+1. **NRaas missing-Sim rebuilds** of every missing resident: Overwatch's nightly `RecoverMissingSims` and ErrorTrap's
+   check on **every world load** (§4, docs/318), plus the same task copied into seven more NRaas assemblies. Effect:
+   thrash, plus a full build burst at the alarm hour and inside every load. **Guard (we override it, runtime
+   precedence), four layers:**
+   - **Placeholder on the home lot:** T4 residents are demoted through EA's `Sim.Placeholder` path (below), and the
+     placeholder is placed on the Sim's **home lot** with its description set. NRaas looks for placeholders only
+     there, so a placeholder left at the Sim's last position would not be found. The placeholder's position is the
+     home lot's spawn spot. The Sim's real last position stays in the model's snap point and is used at
+     rematerialize (Vector3 entry, §6.1), not EA's placeholder position.
+   - **Hook every loaded copy:** at load, the hook finds every loaded NRaas assembly that holds the rebuild task type
+     (by type name: ErrorTrap, Overwatch, Debug Enabler, Porter, MasterController, StoryProgression, Careers, Register,
+     Traveler, and any other assembly found with the same type). It patches the per-Sim recovery in **each copy** to
+     skip descriptions our ownership table marks as model-owned, placeholder or not. The hook logs one line per patched
+     copy and one per copy found but not patched. The existing `HitchCause` hooks (Overwatch's copy only) are widened
+     the same way when this is built.
+   - **One-instance guard as the last layer:** any copy not patched, and Overwatch's manual "Recover Missing Sims"
+     menu run, which ignores placeholders, still end in `Instantiation.Perform` -> `SimDescription.Instantiate`.
+     There the one-instance guard (§5.5) answers with the existing Sim, or turns the call into a queue promotion at
+     TTV 0. So neither a T4 Sim nor an EA placeholder child is ever built twice. A counter logs every call caught
+     this way.
+   - **Installer setting (Apex installer list, docs/318):** turn Overwatch `mRecoverMissingSims` off **only when
+     `farsimt4` is on**, as a second layer behind the hooks. ErrorTrap's load rebuild has no setting, so the hooks are
+     the only guard for it.
 2. **Object-bound alarms are lost** (pregnancy, work-skipping, buff timeouts); time does not pass for them. Guard:
    pregnant Sims are never T4 (§5.3); with the placeholder variant the Sim's alarms are handled as EA handles a
    placeholder child's [inferred; P0 static check].
@@ -904,7 +946,7 @@ off, with the household exemption in code and a repro per fix (AGENTS.md). Order
 | P4 | Spread queue with TTV priority, hysteresis pass, pre-expand ring, prebuild, loading-screen batching; visit proposals with distance decay (§3.9) | ~2-3 h | 3 jobs (camera sweep, travel, visit rate) |
 | P5 | Timing: T3 in-load A/B on BP / IP / SV; T2 on vs off inside it (measured, ships as the hand-off tier either way) | ~30 min | smoke + 3 x 2 arms x 10 min, + 1 T2 arm pair |
 | P6 | NRaas override (decision 4): hooks on its instantiate helpers and repair sites, our precedence, fixes for its bugs we hit (upstream PRs); EA story progression night with T3 Sims | ~2-4 h | 3 jobs (EA SP night, NRaas core SP night, NRaas scenario touching a T3 Sim) |
-| P7 | **T4 placeholder variant** (`farsimt4`, default off even with the model on), Overwatch override (§5.6), inventory eligibility test and `SeedNPCInventory` determinism check (§5.6), build spacing rule and Vector3 entry (§6.1), `Sim.OnCreation` timing added to the docs/325 probe, sidecar event log, career drift, save matrix (save-change rules); resource warm-up only after a docs/325 native-create split shows the resource reads are worth it | ~5-7 h | save matrix + `farsim-placeholder-adult` + Overwatch repro + 3 timing |
+| P7 | **T4 placeholder variant** (`farsimt4`, default off even with the model on), Overwatch / ErrorTrap / every NRaas rebuild copy overridden (§5.6 risk 1), placeholder on the home lot, installer setting `mRecoverMissingSims` off only with `farsimt4` on, NRaas skip groups excluded, inventory eligibility test and `SeedNPCInventory` determinism check (§5.6), build spacing rule and Vector3 entry (§6.1), `Sim.OnCreation` timing added to the docs/325 probe, sidecar event log, career drift, save matrix (save-change rules); resource warm-up only after a docs/325 native-create split shows the resource reads are worth it | ~5-7 h | save matrix + `farsim-placeholder-adult` + Overwatch repro + 3 timing |
 | P8 | 4x world proof with `tools/world-gen.ts` (docs/320 §1.5) | ~1-2 h | 3 jobs |
 
 **Correctness repros** (each a `tools/harness/repros.json` entry with off / on arms, rewind on):
@@ -933,8 +975,14 @@ off, with the household exemption in code and a repro per fix (AGENTS.md). Order
 12. `farsim-held-alarms`: a T3 Sim with a buff timeout due while parked; it fires once at promotion, not while parked.
 13. `farsim-nraas-sp`: NRaas StoryProgression scenario targeting a T3 Sim (move-in or situation): promoted by our
     hook first, one Sim, the model's state wins on conflicting repairs.
-14. `farsim-dup-build`, `farsim-ageup-build` (§5.5), `farsim-placeholder-adult` and `farsim-overwatch` (Overwatch's
-    daily recovery leaves T4 Sims alone; counter `owRecoverSkipped` > 0, no build) (§5.6).
+14. `farsim-dup-build`, `farsim-ageup-build` (§5.5), `farsim-placeholder-adult` (§5.6).
+15. `farsim-nraas-rebuild` (§5.6 risk 1), with ErrorTrap + Overwatch + MasterController installed:
+    - a reload with T4 Sims (ErrorTrap's load rebuild);
+    - Overwatch's nightly alarm;
+    - the manual "Recover Missing Sims" menu run with an EA placeholder child and a T4 Sim present.
+
+    Pass: one Sim per description, counter `nraasRebuildSkipped` > 0, a patched-copy log line per loaded NRaas
+    assembly that holds the task, no build from an unpatched copy.
 
 **Timing:** in-load A/B (`profile.ab`) on BP / IP / SV, 10 min per arm, Bin state `apex`, with the docs/322 band probe
 on to read the band table per arm. Judge by sim ms/s by band, hitch p99 / p99.9 / max and sim it/s (AGENTS.md
