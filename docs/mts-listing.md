@@ -101,7 +101,8 @@ Delete ts3fixes.package from Mods\Packages, and ts3native.asi and ts3native.ini 
 [*][b]Other ASI plugins:[/b] every patch of ours checks the original bytes first and skips itself if another plugin changed them; we mapped every address S3SS and S3PP patch. Where Apex Radiance has a fix for the same code, ours steps aside.
 [*][b]Sims3MonoModder (S3MM):[/b] its profiler is [b]not compatible[/b] with ts3native; don't use them together.
 [*][b]Tiny UI Fix:[/b] works, but one of our speed-ups may switch itself off.
-[*]A static code scan of 334 mod files (49 of MTS's 100 most downloaded mods) is on GitHub (docs/COMPATIBILITY.md). It is a code scan, not a game test.
+[*]A static code scan of all 100 of MTS's most downloaded TS3 mods against ours (842 files, 2026-11-22) is on GitHub (docs/COMPATIBILITY.md). It is a code scan, not a game test.
+[*][b]Check your own Mods folder:[/b] use [url=https://github.com/loinyx/Sims3-ApexRadiance/blob/main/tools/mod_conflicts/README.md]Apex Radiance's mod conflict scan[/url] (by loinyx and the Apex Radiance project). It only reads your Mods folder and Game\Bin and lists mods that clash with each other. Windows, .NET 8 SDK, in a copy of the Apex Radiance repository: [code]dotnet run --project tools/mod_conflicts[/code]
 [/list]
 
 [b]Known conflicts (seen on our setup)[/b]

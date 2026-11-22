@@ -118,7 +118,7 @@ All numbers come from one machine and one set of saves. Treat percentages as "th
 
 Just want our fixes? Download them from the [releases](https://github.com/rodneypantonial/sims3-modernization/releases) page and follow **[docs/PLAYERS.md](docs/PLAYERS.md)** (copy the script mod into `Mods\Packages`, the native plugin into `Game\Bin`; about five minutes). Every release lists everything that is switched on.
 
-Using other mods? See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the static compatibility scan of 49 popular mods.
+Using other mods? See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the static compatibility scan of all 100 of MTS's most downloaded TS3 mods against ours. To check your own Mods folder for mods that clash, use Apex Radiance's [mod conflict scan](https://github.com/loinyx/Sims3-ApexRadiance/blob/main/tools/mod_conflicts/README.md).
 
 Using Sims 3 Settings Setter (S3SS) 1.6.3 with `LotStreamingOptimizations` on? Its camera speed threshold setting writes into freed game memory after you travel or change worlds, which can crash the game. `ts3native` sends that write to the right place (on the EA app it drops the write) for S3SS 1.6.3 only: the official build and a re-stamped copy with the same code (`[S3SSCompat] StaleWriteGuard`, on). It leaves every other S3SS version alone. Without `ts3native`, set `streamingSettings = false` under `[patches.LotStreamingOptimizations]` in `S3SS.toml`.
 
