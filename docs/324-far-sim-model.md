@@ -2,7 +2,7 @@
 
 Status: **design only.** Nothing built, nothing run. Rodney's idea (approved for design 2026-11-22). Branch
 `feature/far-sim-model-1122`. Prior art: docs/326 (branch `feature/unbounded-sim-research-1122`); op costs for the
-spread queue: docs/325 (inst-probe, in progress). Rodney's decisions of 2026-11-22 are in §11 and applied in every
+spread queue: docs/325 (inst-probe, measured 2026-11-22, branch `feature/inst-probe-1122`). Rodney's decisions of 2026-11-22 are in §11 and applied in every
 section below.
 
 Inputs: docs/322 (cost by distance band, measured), docs/320 (large worlds, §5 fog of war, §7 region streaming),
@@ -346,6 +346,8 @@ NPC only (§1.2). Not eligible:
 - a pet of the household, a service or role Sim;
 - a `Sim.Placeholder` child (EA's own data-only state, §5.1).
 
+T4 adds: not pregnant (§5.3), and an inventory that holds only the item kinds `AddInitialObjects` gives (§5.6).
+
 ### 3.6 Always live
 
 These promote the Sim to T1 **before** they happen:
@@ -643,8 +645,10 @@ Top 5 risks [verified sites, inferred effect] and their guards:
    (docs/512, docs/612, #553). Guard: the one-instance guard and age-up ordering (§5.5), with self-tests and two
    repros.
 5. **Build cost on approach:** each rebuild is a full Sim build (outfit, compositor, init) as the player gets close.
-   That is the stutter we are trying to remove, plus placement risk (`residentspawnslot`). The budgeted queue,
-   prebuild and docs/325 costs address it. EA has no load-time rebuild pass (§5.3).
+   That is the stutter we are trying to remove, plus placement risk (`residentspawnslot`). Measured in docs/325
+   (steady p50 / p95: BP 10.8 / 58.4, IP 15.1 / 20.5, SV 21.5 / 35.4 ms, plus a deferred `Sim.OnStartup` of 4-9 ms
+   p50 one step later) [measured]. Guard: the spacing rule, the Vector3 entry, prebuild and resource warm-up (§6.1).
+   EA has no load-time rebuild pass (§5.3).
 
 **Placeholder variant (the T4 design, decision 6):** demote a T4 resident through EA's own `Sim.Placeholder` path
 (the one EA uses for NPC children without a caregiver) instead of a bare destroy. Overwatch skips placeholders, and
@@ -654,7 +658,37 @@ before `farsimt4` can be switched on:
   `Rematerialize`, for age tests or child-only assumptions (caregiver monitor, `AgeUpNpcSituation`), plus what the
   save writes for a placeholder;
 - a correctness repro `farsim-placeholder-adult`: an adult NPC demoted to a placeholder, saved, reloaded,
-  rematerialized on approach; one Sim, same description, no script errors, Overwatch installed and not rebuilding it.
+  rematerialized on approach; one Sim, same description, same inventory, no script errors, Overwatch installed and
+  not rebuilding it.
+
+EA's placeholder path [verified, `Sim.Placeholder.DoDematerialize` / `Rematerialize`]: dematerialize disables
+autonomy, waits for the Sim's interactions on the lot to finish, resets it if it is not standing, copies position and
+facing, and calls `Sim.Destroy`. Rematerialize calls `SimDescription.Instantiate(Position)`, which is the Vector3 entry
+with `addInitialObjects: true`, then `AttemptToPutInSafeLocation` and an outfit switch without spin. So the
+placeholder already uses the cheap entry the spacing rule wants (§6.1).
+
+**Inventory on re-instantiation (docs/325 item b)** [verified, decompile]:
+- The inventory belongs to the **Sim object**, not the `SimDescription`: `Sim` adds its own `InventoryComponent` in
+  its init, and the description keeps only passport-time items (`mInventoryItemsWhileInPassport`).
+- `SimDescription.Instantiate(..., addInitialObjects)` calls `Sim.AddInitialObjects(!IsSelectable)`. For an NPC human
+  this seeds the inventory (`SeedNPCInventory`, plus a diploma for University graduates without one).
+- `Sim.Destroy` (and so the placeholder path) does not move the inventory anywhere [inferred: no inventory transfer
+  found on the destroy path; EA moves inventories only in explicit paths such as `Inventory.MoveObjectsTo`].
+- So a T4 round trip **loses the Sim's inventory and re-seeds a fresh one**. Nothing is duplicated, but it is not
+  equal to vanilla, where the resident keeps its object and its inventory.
+
+Decision in this design, so the inventory stays equal to vanilla:
+1. T4 eligibility adds an inventory test: a Sim goes to T4 only if its inventory holds nothing but the item kinds
+   `AddInitialObjects` would give it (seed items, diploma). Any other item (bought, gifted, collected, crafted)
+   keeps the Sim in T3.
+2. Such a Sim is re-instantiated with `addInitialObjects: true` (EA's own placeholder behaviour), so it gets the
+   same kinds back. Whether `SeedNPCInventory` gives the same items each time (random choice or fixed set) is
+   checked in P0 [inferred]. If it is random, the test compares kinds, not instances, and the repro checks kinds.
+3. Never `addInitialObjects: false` for a T4 Sim: it would save docs/325's 0-8 ms `AddInitialObjects` p50 but leave
+   the Sim with an empty inventory (no phone).
+4. A later variant may move the items out before destroy and back after re-instantiation (`Inventory.MoveObjectsTo`
+   to a holder, then `addInitialObjects: false`). It is not designed here: the holder would be a saved object and
+   needs its own save-matrix check.
 
 **Verdict:** T3 (2a) is safe enough to build behind the switch: references, alarms and saves stay EA's [verified
 precedents, inferred whole]. T4 (2b) is opt-in and default off even with the model on (decision 5). It uses the
@@ -667,16 +701,54 @@ pregnant Sims, and needs the save matrix and a docs/325 cost before anyone switc
 
 | Op | T3 | T4 | Sliceable |
 |---|---|---|---|
-| Demote | capture + hide + inert | capture + EA `Sim.Placeholder` path (§5.6) | no (one Sim) |
-| Promote | apply + unhide | instantiate / rematerialize (EA path) + apply | no; outfit build in the prebuild window (§6.6) |
-| Move (block edge) | move hidden object to the next plan lot | none | no (cheap) |
-| Plan | build day plan | same | yes (pure, cheap) |
+| Op | T3 | T4 | Cost (docs/325, steady p50 / p95) | Sliceable |
+|---|---|---|---|---|
+| Demote | capture + hide + inert | capture + EA `Sim.Placeholder` path (§5.6) | T4: `Sim.Destroy` 0.7-0.9 / <= 2.3 ms [measured]; T3 hide not measured [inferred: ~ a rabbit-hole entry] | no (one Sim) |
+| Promote | apply + unhide | `Placeholder.Rematerialize` = `Instantiate(Vector3)` + apply | T4: call BP 10.8 / 58.4, IP 15.1 / 20.5, SV 21.5 / 35.4 ms, then deferred `Sim.OnStartup` 4-9 / 10-18 ms one step later [measured]; T3 not measured | no; one Sim is the unit |
+| Move (block edge) | move hidden object to the next plan lot | none | not measured [inferred: a position set] | no (cheap) |
+| Plan | build day plan | same | not measured [inferred: microseconds] | yes (pure) |
 
-Creating and removing Sims never happens all at once. Queue entries `{simId, op, dueRealMs, priority}` run in a sim
-thread task using the EaSpread pattern (`EaSpreadCore.SliceFull`, `SlicedPass<T>`; docs/146, docs/147), with a
-per-frame ms budget `BudgetMs` and a max op count per frame. Both are set from docs/325's measured op costs
-(placeholder: 2 ms per sim frame). An op that exceeds the budget runs alone, and the next op waits k frames so the
-average stays in budget.
+Where a T4 promotion's time goes (docs/325 §3, steady p50) [measured]:
+- engine object create (rig, model; native, inside `CreateObjectWithOverrides`): 8-16 ms, 50-75% of the call on every
+  world;
+- `AddInitialObjects` (starting inventory, script): 0-8 ms;
+- skills, occult, listeners, health, footprint, age-up check: < 0.5 ms together;
+- `Sim.OnStartup` does **not** run inside the call (ledger I-577-1 refuted). It runs later as a second sim-thread
+  chunk of 4-9 ms; the next frame is 2-11 ms longer at p50 (`f1x`);
+- `Sim.OnCreation` is not inside the call either, and **its cost is still unmeasured** (docs/51 §577 open). The
+  budget below assumes it is small; the docs/325 probe should time it before T4 is switched on.
+- The `Instantiate(Lot)` entry adds a spot search: up to 92.5 ms p95 during load on BP (14.5 ms p50), 77 ms p95 on
+  travel. The Vector3 entry has none.
+
+**Budget** (docs/325 proposal, adopted). A single build cannot be split and does not fit a 16 ms frame at SV's p50, so
+the budget is a spacing rule, not a ms cap per frame:
+- **At most one far-Sim instantiation per 3 sim frames:** the call, the deferred `OnStartup`, and one quiet frame.
+- **None in a frame that already ran longer than 25 ms** (sim-frame time read from the existing hitch / frame
+  counters); the build waits for the next frame under the limit.
+- **Always `SimDescription.Instantiate(Vector3, ...)`** with the spot the model holds: the plan place or the Sim's
+  last position, route-checked (§3.8). Never the `Instantiate(Lot)` entries. The on-demand guard (§5.5) rewrites a
+  Lot-entry request for a model-owned Sim into the Vector3 entry with the model's spot.
+- **Removals need no spreading** (Destroy p95 <= 2.3 ms). Up to ~10 per frame are fine; they only avoid sharing a
+  frame with an instantiation.
+- T3 promotions and block-edge moves are not instantiations and are not limited by the spacing rule. They use a
+  small op cap per frame (start: 4) until their cost is measured.
+- Throughput: one build per 3 frames = ~10-20 builds per real second at 30-60 sim frames per second. That is enough
+  for the prebuild horizon. Only a camera jump outruns it, and that case is handled by "late Sims appear out of view"
+  (§6.4).
+- Cost spread per build: ~25-30 ms at p50 over ~50 ms of frames, about a tenth of the 10-Sim visitor burst's worst
+  frame (docs/325).
+
+Queue entries `{simId, op, dueRealMs, priority}` run in a sim-thread task using the EaSpread pattern
+(`EaSpreadCore.SliceFull`, `SlicedPass<T>`; docs/146, docs/147). The task enforces the spacing rule for builds and the
+op cap for the rest.
+
+**Resource warm-up before a build (docs/325 item a)** [inferred; needs a finer split of the engine create]: the engine
+create is the largest part of every build. The cheapest way to shorten it is not to move it, but to have its inputs
+ready: when a T4 promotion is queued (hours ahead for prebuilds, seconds ahead for TTV promotions), a worker thread
+pre-reads the outfit's model and texture resources into the resource cache. The sim-thread create then finds them
+resident. Gate: a docs/325 follow-up that splits the native create (resource reads vs rig / scene setup) must show the
+resource reads are a real share before this is built. It must also respect the in-process memory budget (docs/539
+compositor growth; warm only the next few Sims in the queue).
 
 ### 6.2 Priority = time-to-view (docs/326 #5, P10)
 
@@ -699,11 +771,19 @@ short (the camera moves past) is skipped (docs/326 P10).
 - Prebuild: the plan is deterministic, so known visits, calls and household-lot arrivals are queued `PrebuildHours`
   (default 2 sim-hours) ahead. A Sim whose block lies on a lot a household Sim routes to (route destination, rabbit
   hole, a community lot the household travels to) is promoted when that route starts.
+- **The prebuild window covers the whole build (docs/325 item c):** a build counts as done only when its deferred
+  `Sim.OnStartup` has run (seen as the Sim's first SimUpdate step / startup flag), not when the `Instantiate` call
+  returns. The visit's push (`VisitLot`, §3.9) waits for that point. The window's floor is then: queue wait (at most
+  one build per 3 frames, times the builds ahead of it) + the call + the `OnStartup` step + the route-in time from the
+  out-of-view spot. Two sim-hours is far above that at normal speed. At speed 3 and with many visits due together,
+  the queue raises a due visit's priority to TTV 0 when its floor gets within 2x of the time left.
 
 ### 6.4 Loading screens and late Sims
 
-- World load and lot travel: the queue runs without budget behind the loading screen. It demotes all eligible far
-  Sims after load and promotes everyone whose block is on the destination lot before the screen ends.
+- World load and lot travel: the queue runs without the spacing rule behind the loading screen. It demotes all
+  eligible far Sims after load and promotes everyone whose block is on the destination lot before the screen ends.
+  Builds still use the Vector3 entry, because the load's own `Instantiate(Lot)` spot search is the 92 ms p95 case
+  in docs/325.
 - Late Sim (TTV < op cost): made live at the nearest out-of-view point on its way, then routes in; never pops in view.
 
 ### 6.5 Hooks
@@ -749,7 +829,9 @@ Estimates [inferred]:
 - **Model cost:** lazy plan per Sim per sim-day when read, plus one closed-form evaluation per snap: ~0.
 - **Churn:** docs/243 §3 counted 2.9 unseen-class flips/s in BP under harness camera moves [measured]. Far-tier flips
   with 150/200/450 m hysteresis and a 30 sim-min dwell should be one to two orders of magnitude rarer. At an assumed
-  2-5 ms per T3 promotion and 0.1 promotions/s, churn costs < 0.5 ms/s. T4 promotion cost: docs/325.
+  2-5 ms per T3 promotion and 0.1 promotions/s, churn costs < 0.5 ms/s. T4 promotion: ~15-30 ms p50 per Sim (call +
+  `OnStartup`, docs/325 [measured]), plus the unmeasured `OnCreation`. At 0.1 promotions/s that is ~2-3 ms/s, so T4
+  must keep churn low: T4 only after a long T3 stretch, never for Sims near the ring.
 - **Realised:** BP ~95-150, IP ~115-175, SV ~15-25 ms/s (T3 only; SV more with a lower edge or a working T2) of
   sim-thread time. This is upper-bound reasoning over attribution shares; only the in-load A/B decides (§10).
 - **Memory (T4 only):** ~0.15 MB per Sim object (docs/66 M11), plus outfit and compositor entries (docs/539) and
@@ -822,7 +904,7 @@ off, with the household exemption in code and a repro per fix (AGENTS.md). Order
 | P4 | Spread queue with TTV priority, hysteresis pass, pre-expand ring, prebuild, loading-screen batching; visit proposals with distance decay (§3.9) | ~2-3 h | 3 jobs (camera sweep, travel, visit rate) |
 | P5 | Timing: T3 in-load A/B on BP / IP / SV; T2 on vs off inside it (measured, ships as the hand-off tier either way) | ~30 min | smoke + 3 x 2 arms x 10 min, + 1 T2 arm pair |
 | P6 | NRaas override (decision 4): hooks on its instantiate helpers and repair sites, our precedence, fixes for its bugs we hit (upstream PRs); EA story progression night with T3 Sims | ~2-4 h | 3 jobs (EA SP night, NRaas core SP night, NRaas scenario touching a T3 Sim) |
-| P7 | **T4 placeholder variant** (`farsimt4`, default off even with the model on), Overwatch override (§5.6), sidecar event log, career drift, save matrix (save-change rules) | ~4-6 h | save matrix + `farsim-placeholder-adult` + Overwatch repro + 3 timing |
+| P7 | **T4 placeholder variant** (`farsimt4`, default off even with the model on), Overwatch override (§5.6), inventory eligibility test and `SeedNPCInventory` determinism check (§5.6), build spacing rule and Vector3 entry (§6.1), `Sim.OnCreation` timing added to the docs/325 probe, sidecar event log, career drift, save matrix (save-change rules); resource warm-up only after a docs/325 native-create split shows the resource reads are worth it | ~5-7 h | save matrix + `farsim-placeholder-adult` + Overwatch repro + 3 timing |
 | P8 | 4x world proof with `tools/world-gen.ts` (docs/320 §1.5) | ~1-2 h | 3 jobs |
 
 **Correctness repros** (each a `tools/harness/repros.json` entry with off / on arms, rewind on):
