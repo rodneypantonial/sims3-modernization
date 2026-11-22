@@ -1,0 +1,168 @@
+# 323. Overflow audit of our own code (2026-11-22)
+
+Status: static audit only. No build, no game run, no code change. Branch `feature/overflow-audit-1122`.
+Scope: `native/ts3native` (all non-test `*.cpp`/`*.h`), `mods/ts3fixes/src`, `mods/ts3agent/src`, and how
+`ts3native.ini` values are read. Skipped: test code (`*-test.*`, `selftest.cpp`), address tables (`ts3addr*`,
+`ts3bytes*`, `vcallsites*`, `stallnames*`), build folders.
+
+Not repeated here: world-size tables (docs/321), and the caps being fixed in another lane right now (AutShadow
+1024/8192, plandeadline `kKdRows=64`, NearVenue 32, SlaveUnlink `SL_CAP=64`).
+
+What we looked for: fixed tables with unchecked indexes or silent drops at a cap; string and buffer overruns
+(`sprintf_s`, `swprintf_s`, `wcscpy_s`, `memcpy`, wchar count vs byte size); 32-bit tick and ms counter wrap,
+QPC multiplies, `size*count`, signed/unsigned compares, narrowing casts; caches that grow for the whole session;
+ring buffer full/empty mistakes; managed static collections that keep dead Sims or old worlds alive; trampoline
+stolen-byte lengths; ini values that are not clamped.
+
+Method: eight read-only passes (four native slices, two ts3fixes slices, ts3agent, ini reads), grep first and then
+reading the code around each hit. Every candidate above "minor" got a second, adversarial read of its whole path
+(callers, caps, clamps, who clears it, which thread). Anything a guard already prevents was dropped: about 220
+candidates in total. The five ON items ranked highest were re-read a third time for this doc (UserDiag, SaveWrite,
+JobYield, AutLive, mono fault text).
+
+Tags: **CONFIRMED** = the path was read end to end and the overflow happens with the stated input; **PLAUSIBLE** =
+the code is wrong, but the trigger was not reproduced, or it depends on an input we did not find in the game data.
+Defaults: native keys from `native/ts3native/ts3native.ini` (the release ini, which is the code default unless noted);
+managed switches from the `k*` tunable defaults. Code without a switch counts as ON. "Kit" = the adaptive diag
+tester kit `tools/player/ts3-kit/payload/adaptdiag/ts3native-adaptdiag.ini`, which turns on `[AdaptDiag]`,
+`[CrashReport]`, `[Diag] ModTime`, `[UserDiag]`, `[StallWatch]` and `[PcCheck]`.
+
+## 0. Summary
+
+- **One cross-cutting cause behind the worst native items: the DLL links the static CRT (`/MT`, `build.cmd`) and
+  installs no `_set_invalid_parameter_handler`.** So any `sprintf_s` / `swprintf_s` / `wcscpy_s` that overflows its
+  buffer does not return -1. It calls `_invoke_watson` and the game process is killed on the spot. Every
+  `if (swprintf_s(...) < 0)` and `> 0` check in our code is dead code. The `_TRUNCATE` forms
+  (`_snprintf_s` / `_snwprintf_s` with `_TRUNCATE`) are the only ones that fail soft; `Log` and `CrPut` already use them.
+- **The realistic overflow is the Windows path length.** Folder walkers build `dir + "\\" + cFileName` into
+  `wchar_t[MAX_PATH]`. A Mods folder holding one file whose full path is 258 characters or more (nested CC folders
+  from archives, a long or OneDrive Documents path) makes `UserDiag` kill the game at every start (H1). The same
+  pattern sits in SaveWrite (crash on save, H2) and in three diagnostics walkers that the tester kit turns on (H3).
+- No hard memory corruption found in the hot ON paths (AutShadow, CasTrim, MonoJit tables, SATB, rings, hash
+  tables). They are consistently guarded: masked rings, cap checks before every push, generation counters reset
+  before wrap, unsigned `now - t` tick math (no `GetTickCount` 49.7-day bug found), clamped ini reads.
+- Managed side: no crash found. Two bounded leaks keep dead Sims or old-world objects alive after quit to menu
+  (M3, L-row ErrorTrapLoop); the rest of the static collections have a cap-clear, a world-load clear, or a
+  per-request clear.
+- ini: 749 reads (725 int, 24 string). About 470 are clamped, about 275 are on/off flags, mode tests or masks
+  that are harmless unclamped. Four real gaps, all in OFF or test-only code. All 24 `GetPrivateProfileStringW`
+  calls pass the wchar count, not the byte size.
+
+| | High | Medium | Minor |
+|---|---|---|---|
+| Release default ON | 2 | 3 | 9 |
+| OFF in release (ON in the tester kit) | 1 | 0 | 0 |
+| OFF (built, test or diagnostics) | 0 | 0 | 10 |
+| ts3agent (test machines only, never shipped) | 0 | 2 | 2 |
+| **Total** | **3** | **5** | **21** |
+
+## 1. Findings, ranked (default ON first)
+
+### 1.1 Release default ON
+
+| # | Sev | Tag | file:line | Kind | Trigger | Consequence | Switch = default | Fix |
+|---|---|---|---|---|---|---|---|---|
+| H1 | High | CONFIRMED | `native/ts3native/userdiag.cpp:386, 393, 441` | `swprintf_s(p[MAX_PATH], "%s\\%s", dir, cFileName)` in `UdScanPackages` / `UdTreeBytes`; the `< 0` check is dead (see §0) | Any file or folder up to 5 levels under `Mods\Packages` with a full path of 258+ chars. Archives with nested long folder names, long or OneDrive Documents paths | Game killed at startup, at every launch, while the file exists. Looks like an EA crash to the player | `[UserDiag] Enabled=1` (code and ini) | Shared path-join helper with `_snwprintf_s(..., _TRUNCATE)`; skip the entry (count it) on -1 |
+| H2 | High | PLAUSIBLE | `native/ts3native/savewrite.cpp:41` (`Join`), `:223` (`"%s.backup"`) | Same `swprintf_s` MAX_PATH overrun on the save worker. The copy goes to `<user>\ts3native-backup.tmp\<file>`, which is longer than the game's `<user>\Saves\<name>.sims3\<file>` when the save name is under 8 chars | Save whose game path is within ~8 chars of MAX_PATH (long user or Documents path, short save name); `.backup` adds 7 chars to a `src` that was only checked against MAX_PATH | Crash on save; the session since the last save is lost (whether the old save on disk stays intact was not checked) | `[SaveWrite] Enabled=1 Mode=1` | Same helper; on overflow return false so the job is skipped and the game's own copy path runs |
+| M1 | Medium | PLAUSIBLE | `native/ts3native/ts3native.cpp:367` (`MonoFaultText`, buffer `mono[1500]` at `:445`) | `sprintf_s` overrun: fixed text ~215 + caller (119) + callee (119) + stack text (1099) = up to ~1552 | An access violation inside the fast call path with 16 script frames and long class names (NRaas generic names) | Fastfail inside the vectored exception handler: the fault line is lost, and a fault Mono could have turned into a NullReferenceException becomes a hard kill | `[MonoFast] CallPath=1` (ini; code default 0), `[Crash] Log=1` | `_snprintf_s(d, room, _TRUNCATE, ...)` in both branches |
+| M2 | Medium | PLAUSIBLE | `native/ts3native/jobyield-core.h:62`, `jobyield.cpp:76` | Entries dropped at a cap: `JYP_SLOTS = 8`. When the park table is full, `JypPark` returns 0 and leaves the route's records in the single slots, but `JyBusy` still returns 1 and the task sleeps | More than 8 route tasks asleep at once in one async job (busy lot, 10 s sleeps) | Silent wrong result: the next route's marks overwrite the records, or a plan with no route handle takes this route's scope (the docs/183 §7 hazard): wrong deadline class or scope. Only counted as `jyLostN` | `[RouteAsync] JobYield=1` | Let `JypPark` report "no slot"; on that, `JyBusy` returns 0 (do not sleep) |
+| M3 | Medium | CONFIRMED | `mods/ts3fixes/src/AutLive.cs:1081, 1139-1140, 1162` | Static `Dictionary<object,int> sMetaStart` keyed by the `Autonomy` object; removed only when the search reaches the push; cap = clear past 256; the world-quit reset (`:250`) does not clear it | Searches that never push: Sim destroyed or reset mid-search, quit to menu or travel mid-search | Bounded leak: up to 257 `Autonomy` objects keep their actor Sim, and through it old-world objects, alive after a quit (the issue #40 pattern that `sEnq` was fixed for) | `[AutShadow] Mode=3` (go-live) | Key by `a.Actor.ObjectId.Value` like `EnqKey`; add `sMetaStart.Clear()` to the `:250` reset |
+| L1 | Minor | PLAUSIBLE | `native/ts3native/monojit.cpp:1663-1673, 1712-1720, 1834` (`fix[]` at `:427`) | Fixed array: `fix[]` holds `JIT_MAX_POS+64` = 4064; only the switch case checks `nf + cnt > 4000`, later branch pushes do not | A method with ~3940+ switch cases followed by 64+ branches; none found in the game scripts | `fix[]` runs into `wordToPos[]`: wrong native branch target or AV during compile | `[MonoJit] Enabled=1` | Check `nf < JIT_MAX_POS + 64` before every push; refuse the compile otherwise |
+| L2 | Minor | PLAUSIBLE | `native/ts3native/monojit.cpp:1432-1433, 1877` | JIT code budget (256 / 768 bytes per position) never compared with the emitted size | A template longer than its budget; none found in the templates read | Silent write past the reserved range into the next method's code | `[MonoJit] Enabled=1` | `if (bytes > need)` log and refuse; selftest assert of the largest template sizes |
+| L3 | Minor | PLAUSIBLE | `native/ts3native/equalsfast.cpp:113-117, 152-154` | Bounded pool used up: `EqLearn` takes a `g_eqPool` slot on every call for a class whose publish failed (16-probe window full) | One hash cluster fills a probe window, then that class's Equals repeats | The 4096 pool runs out; every later class stays on EA's slow walk (results stay correct, gain lost) | `[EqualsFast] Enabled=1` | Store a reject plan on publish failure, or `EqFind` again before taking a slot |
+| L4 | Minor | PLAUSIBLE | `native/ts3native/apex.cpp:43-45, 124`; `native/ts3native/s3mm.cpp:~17` | `swprintf_s` path overrun in DllMain-time probes | Documents path over ~200 chars (`...\Apex Radiance\ApexRadiance.toml`), or exe folder over ~231 chars | Process killed at DLL load | Apex probe whenever Apex is loaded (baseline); `[Compat] S3mmStandDown=1` | Same helper, skip the probe on overflow |
+| L5 | Minor | PLAUSIBLE | `native/ts3native/ts3native.cpp:6730` | `swprintf_s(log, "%s.launcher.log")` adds 9 chars past the `n < MAX_PATH` check | Install path of `ts3native.asi` of 251-259 chars | Launcher process killed | launcher start, always | `_TRUNCATE`, or check `n + 9 < MAX_PATH` |
+| L6 | Minor | CONFIRMED | `native/ts3native/fsro.cpp:7, 14-17` | Session cache `g_fsc[4096]` keyed by x/z/level/flags only, never cleared on world change; `(LONG)(now - tick)` age compare | New world within `MaxAgeMs` (60 s) at the same coordinates; or an entry older than 24.8 days | Wrong footstep surface (cosmetic), bounded | `[FootstepRO] Enabled=1 Mode=1` | `memset` on world load or quit; unsigned age with an explicit empty flag |
+| L7 | Minor | CONFIRMED | `mods/ts3fixes/src/ErrorTrapLoop.cs:25, 51-58` | Static `Dictionary<ScriptProxy,...> sErrLoop`; removed only on the 3rd repeat; clear past 256; no world-quit clear | Tasks that throw once or twice under NRaas ErrorTrap re-runs, then quit to menu | Bounded leak: up to 257 dead proxies and their targets kept across worlds | `errortraploop` = ON (needs NRaas ErrorTrap) | Clear in the world-quit reset, or key by the target's ObjectId |
+| L8 | Minor | CONFIRMED | `mods/ts3fixes/src/EpBatch4bLogic.cs:40, 124` | Static `List<Sim> sJgPending`, no world-quit clear | Look-out tower deleted or reset, or quit to menu, inside the 3-minute exit alarm | Dead Sim refs kept across worlds; linear `Contains` scans | `kJungleGymExitQueue` = ON | Clear on world quit; drop `HasBeenDestroyed` Sims in `JgPurge` |
+| L9 | Minor | PLAUSIBLE (not an overflow) | `native/ts3native/apex.cpp:39-40` | `RegGetValueW` with `RRF_RT_REG_EXPAND_SZ` and without `RRF_NOEXPAND` returns `ERROR_INVALID_PARAMETER` (per the API docs, not run) | Always; it matters when Documents was moved (OneDrive) | Apex TOML not found, so Apex switches read as defaults and stand-down decisions can be wrong | with Apex | `RRF_RT_REG_SZ` alone, or `SHGetKnownFolderPath(FOLDERID_Documents)` |
+
+### 1.2 OFF in release, ON in the tester kit
+
+| # | Sev | Tag | file:line | Kind | Trigger | Consequence | Switch = default | Fix |
+|---|---|---|---|---|---|---|---|---|
+| H3 | High | CONFIRMED | `native/ts3native/crashreport.cpp:250, 258`; `adaptdiag.cpp:336, 340`; `modtime.cpp:561, 568, 594` (`MdtWalk` also overflows `subRel`) | Same `swprintf_s` MAX_PATH walker overrun as H1 | Same long-path file under `Mods`, `Mods\Packages` or other `Documents\Electronic Arts\*\Mods` folders | Game killed. In `CrPackages` this runs inside the crash handler, so the crash report itself is lost, exactly for the players we hand a kit to | `[CrashReport] Enabled=0`, `[AdaptDiag] Enabled=0`, `[Diag] ModTime=0` in release; all three **=1 in the kit ini** | Same shared helper as H1 |
+
+### 1.3 OFF (built, test or diagnostics)
+
+| # | Sev | Tag | file:line | Kind | Trigger | Consequence | Switch = default | Fix |
+|---|---|---|---|---|---|---|---|---|
+| L10 | Minor | PLAUSIBLE | `native/ts3native/unseentable.cpp:54` (with `:38, :84-91, :103-117`) | Open addressing: `g_utbGen` starts at 0 and zeroed slots also have `gen == 0`, so generation 0 looks full and `UtbInsert` never finds a free slot | `RefreshTicks >= 2` and the first ask arrives before the first build (no camera yet) | Sim thread spins forever (hang) | `[UnseenTable] Enabled=1`, but only with `RefreshTicks >= 2` (default 1 always builds first) | Start `g_utbGen = 1`, or build when `g_utbGen == 0` |
+| L11 | Minor | CONFIRMED | `native/ts3native/castrim.cpp:644-646` (`CtFrames`) | Loop guard `w < cap-40` is smaller than one entry (up to 48 bytes); `sprintf_s` kills the process | Stack frames with module names of ~33+ chars | Process killed in the trap log path | `[CasTrim] WriteTrap=0` | `_snprintf_s(..., _TRUNCATE)` or `w < cap - 49` |
+| L12 | Minor | PLAUSIBLE | `native/ts3native/crashfx.cpp:369` (callers `:442, :610, :635`) | `sprintf_s` "module+0xoff" into `c[96]`; loops keep a 100-byte margin, one item can be 104 | Module file name of 85+ chars on the stack during a fault | Fastfail in the forensics dump | `[CrashForensics] Enabled=0` | `_TRUNCATE` in `CdCode` |
+| L13 | Minor | PLAUSIBLE | `native/ts3native/iclock.cpp:41-43` | Check-then-increment cap (`< 32`, then `[count++]`) without a lock | Two threads adding the 32nd caller at once | One DWORD written past `g_ilCallers[32]` | `[IcLockCheck] Enabled=0` | `InterlockedIncrement` to reserve, then bounds-check |
+| L14 | Minor | CONFIRMED | `native/ts3native/unseenband.cpp:96` | 64-bit QPC sum cast to 32-bit LONG µs; wraps after ~2147 s per site/row | Long sessions with bands set | Diag readout negative or wrong | `[UnseenProbe] Bands` empty | Keep ms, or saturate |
+| L15 | Minor | CONFIRMED | `native/ts3native/compaction.cpp:161-162` (uses `:46, :83`) | ini `MinMinutes` / `AfterMinutes` × 60000, not clamped | -1, or >= 71583 | Spacing wraps: re-offers too early or never; log line at the wrong time. No crash | `[Compaction] Enabled=0` | `Clamp(v, 1, 1440)` |
+| L16 | Minor | CONFIRMED | `native/ts3native/lotstream.cpp:261` (use `:214`) | ini `ObjLogMs * 1000` as LONG, not clamped | -1, or >= 2147484 | Every object load logged: log flood | `[LotStream] Enabled=0` | `Clamp(v, 0, 60000) * 1000` |
+| L17 | Minor | CONFIRMED | `native/ts3native/monojit.cpp:3231-3233` -> `monojit-capture.h:225, 513` | ini `CaptureDepth`, `CaptureMaxMb`, `CaptureFirst`, `CaptureReservoir` passed raw | `CaptureDepth=2000000000` (hang), `CaptureMaxMb >= 4096` (`<<20` wraps to 0), negatives | Sim-thread hang or no capture written | test only, needs `CaptureFile` | Clamp depth 0..16, MaxMb 1..1024, First/Reservoir 0..1024 |
+| L18 | Minor | CONFIRMED | `native/ts3native/unseen.cpp:1048-1049, 1063, 1093` (use `:669-670`) | `(float)GetPrivateProfileIntW(...)` converts the UINT, so a negative becomes 4.29e9 m; the `portalM < 0` "check off" branch is unreachable | `PortalM=-1` (or any negative `NearM`/`AvoidNearM`/`RateNearM`) | Throttle never holds that Sim (safe direction); a typed -1 does not do what the code says | `[UnseenThrottle]`, OFF | `(float)(int)GPI(...)` plus `Clamp(..., -1, 200)` |
+| L19 | Minor | CONFIRMED | `mods/ts3fixes/src/EnvListExact.cs:53, 266` | Static `Dictionary<LotId,bool> sExLotOff` never cleared | A verify mismatch marks a LotId off; the id is reused in the next world | Exact path stays off on that lot id for the session (perf only) | `envlistmemoexact` hard-off (`Fixes.cs:1820`) | Clear on world load or quit |
+
+### 1.4 ts3agent (test harness, never shipped)
+
+`README.md:75` ("Test-only, never for players") and `tools/mts-zip.ts:38, 140` (refuses to pack `ts3agent.package`
+or anything with `Ts3Agent`). Severity here is about voided or wrong test runs.
+
+| # | Sev | Tag | file:line | Kind | Trigger | Consequence | Fix |
+|---|---|---|---|---|---|---|---|
+| T1 | Medium | CONFIRMED | `mods/ts3agent/src/plugin/Handlers/GcStreakHandlers.cs:24-46` | Unclamped args, int shift overflow, state not restored on exception | `gc_streak_force` with negative `chars`, OOM in the guard-off arm (`gcstreakat=12`), or `spacing_kb >= 2097152` (`<<10` wraps) | Black-list bits and `GC_black_list_spacing` stay forced: heap keeps growing for the rest of the job, wrong memory numbers or an Error 12 that voids the run | Clamp `chars >= 0`, `spacing_kb` 1..1048576; restore in `finally` |
+| T2 | Medium | PLAUSIBLE | `mods/ts3agent/src/plugin/Handlers/HitchWatchHandlers.cs:59-67, 224-233` | Gaps timed with the wall clock; `(int)(ms*10)` | System clock step during a run (time sync after resume, manual change) | Backward step: negative gap into bin 0, lower `mSum`. Forward step: fake max hitch and p99.9 | `Stopwatch.GetTimestamp()` deltas; drop gaps < 0 |
+| T3 | Minor | PLAUSIBLE | `mods/ts3agent/src/loader/Json.cs:117-170` | Unbounded recursion in the parser | Mailbox request of deeply nested `[`/`{` (64 KB cap; only a same-user process can write it) | Uncatchable stack overflow kills TS3W.exe | Depth counter, `FormatException` past 64 |
+| T4 | Minor | CONFIRMED | `mods/ts3agent/src/plugin/Handlers/FocusHandlers.cs:226` | Static List without a cap | Long focus run in a crowded world | `sFocusArrivalNames` grows until `focus_reset` | Cap ~200 like `sApCleared` |
+
+## 2. Checked, fine (dropped after the second read)
+
+Grouped; each was a grep hit that a guard already covers.
+
+- **Tick math:** every `GetTickCount` / `timeGetTime` compare we found is an unsigned `now - t` or a signed delta
+  (pkgprobe, pkglock, gvro, routephases, p5, fglprof, lptrim, pccheck, unseenfbc, monojit, ts3fixes `TickCount`
+  uses). Long-lived timers use `GetTickCount64`. No 49.7-day bug found.
+- **Rings and queues:** masked or count-checked (disc, prRing, aaEv, ctGRing, heightcache ring 64, hostcalls door
+  rings, VbFreeDelay ring, AutShadow learn ring, ReplanBurst, `sOffBcRing`). Lock-free single producer where used
+  (`UdMemQ`).
+- **Fixed tables:** cap checks before every push in AutShadow (`g_asClsQ` 512, AsSet, AsOl, touch 4096, LwIds),
+  steerro (`kSrCap`, `kSrNodes+1`), routesnap (`SnPush` stops at 16), p4/p4clone/p5 tables, connro, pccheck (prunes
+  exited), lptrim, MonoJit ip table (4096, checked at 4000), lazy/guard/FrBad tables, `MtLock` depth 64 (overflow
+  counter), rcguard 8 and verify 16 frame stacks, snap 512-lot door cache (falls back to the guard path).
+- **Hash tables:** ConformActor 17-bit hash matches `CA_CAP`, SATB 2^17 at <=50% load with epoch-wrap memset,
+  managed `DirectMemo`/`RoomMemo` wrap-wipe, `WpCache` epoch needs 2^32 bumps, `SwitchCache` refuses past half full.
+- **Decompression and saves:** `RefpackFast` wild copies stay inside `wend`/`send`; savecompress jobs capped by
+  `b.cap`, `CcGet` checks `outLen <= cap`; saveslim DBPF count and size validated, 32-bit products cannot wrap.
+- **Patches and trampolines:** stolen-byte counts end on instruction boundaries (wastar 7/11/6/6/7, optsinit 5,
+  launcherfix 8, bindertd 32-byte window, AutShadow 10-byte thunk, unseenrm E9 math); `DetourCore`/`AsDetourCore`
+  trampolines fit their 32-byte slot; SATB load thunk 32 bytes fits.
+- **Strings:** `Log`, `CrPut`, `hitchsum` use `_TRUNCATE`; `FbName`/`FbStackText` bounded by room; played.cpp keys
+  length-checked (104/64), file capped at 256 KB; all 24 `GetPrivateProfileStringW` calls pass the wchar count.
+- **ini:** clamped values that are shifted or multiplied all fit (largest: `2048<<20` as DWORD, `600000*1000`);
+  every modulus divisor is clamped to >= 1; `Clamp` (`ts3native.cpp:264`) is int-only and never called with lo > hi
+  except where lo is an already-clamped sibling.
+- **Managed collections:** cap-clear, world-load clear or per-request clear everywhere else (GigWaitLeave,
+  LoopSkip632 256, MemSuspects 2000, TripStage 256, interaction-keyed maps freed in Cleanup/finally, AFC cleared at
+  world quit). `sLastShortcut` (`Fixes.cs:2811`) is a real leak but already listed in docs/321 (L15).
+
+## 3. Fix lanes
+
+| Lane | Items | What | Size | Default after fix |
+|---|---|---|---|---|
+| A. Path join | H1, H2, H3, L4, L5 | One shared `PathJoin(out, cap, dir, name)` on `_snwprintf_s(..., _TRUNCATE)` that returns false on overflow; replace every walker and SaveWrite `Join`; selftest with a 300-char name. Callers skip the entry (count it in a counter); SaveWrite skips the job so the game's own path runs | ~1 h build + selftest; one smoke run with a long-path file under `Mods\Packages` | Bug fix, no switch (rare-crash rule: repro + fix = ON) |
+| B. CRT fail-soft (decision) | all remaining `*_s` overruns (M1, L11, L12) | Either turn each into `_TRUNCATE` (safe, small, one by one) or install a no-op `_set_invalid_parameter_handler` at DLL init so `*_s` returns -1. The handler changes behaviour for the whole module, so this needs Rodney's call; lane A + per-site `_TRUNCATE` works without it | per-site: ~30 min; handler: ~15 min + a crash-path check | — |
+| C. JobYield full table | M2 | `JypPark` reports "no slot"; `JyBusy` returns 0 then; counter for the case | ~30 min + correctness queue (`[RouteAsync]` A/B) | ON (it is ON today) |
+| D. Managed leaks | M3, L7, L8, L19 | Key by ObjectId; clear in the world-quit resets | ~30 min, one build; quit-to-menu repro with a memory read | ON |
+| E. JIT hard limits | L1, L2 | Bounds check before every `fix[]` push; emitted-size check against `need`; selftest of the largest templates | ~45 min + JIT selftest | ON |
+| F. Small ON fixes | L3, L6, L9 | EqualsFast reject plan; fsro clear on world change; Apex `RegGetValueW` flags | ~45 min | ON |
+| G. OFF / test cleanup | L10, L13-L18, T1-T4 | Clamps and `finally` restores; `g_utbGen = 1`; monotonic timer in hitch_watch | ~1 h, no runs needed beyond selftest | unchanged |
+
+Order: A first (two ON crash paths and the kit's crash reporter), then C and D, then E/F, G last.
+
+## 4. Limits of this audit
+
+- Static only; no item was reproduced in game. H1 is CONFIRMED in code; how often players have 258+ char paths
+  under `Mods` is not measured.
+- Not walked line by line: `replay.cpp` (OFF), memdiag/allocsites sampler internals, `gcroots`, `arenatail`,
+  `idcache`, `cellmemo`, `values`, `verify`, `memaccess` (all default 0, grep-scanned only); every MonoJit template's
+  byte length against its budget (L2); `p4door.h`/`p4lotdump.h` (RouteSnap, OFF).
+- Values that `native_set` changes at runtime were not checked against the clamps (only ini reads).
+- Managed: EA's `RandomUtil.GetWeightedIndex` on all-zero weights (`Batch588Logic.cs:825`, ON) was not checked; if
+  it returns -1 there, `list[pick]` throws. Needs a look at EA's original `TryOneAction` (decompile, local only).
+</content>
+</invoke>
