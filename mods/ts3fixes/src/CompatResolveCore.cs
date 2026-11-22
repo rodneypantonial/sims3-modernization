@@ -19,8 +19,11 @@ namespace Ts3Fixes
         //                our fixed body (B13HeHook.HeDoHarvest); a MoneyTree keeps the mod's copy (its own money-tree journal).
         //   WishCopy:    wishupdatelost and dreamcleanup part 2 around a mod's static copy of DreamsAndPromisesManager.Update
         //                (the same W86UpdateBegin / DcBeforeUpdate / DcAfterUpdate / W86UpdateEnd calls as WlMgr.UpdateHook).
-        public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2, HarvestCopy = 3, WishCopy = 4;
-        public static readonly int[] Slots = { 12, 1, 1, 1, 1 };  // hook classes per kind in CompatResolve.cs
+        //   OccultAdd / OccultRemove: doorgen's door-answer refresh (DoorGenBump, occult source) after NRaas Common's
+        //                OccultTypeHelper.AddOccultType copy / Remove (it flips mCurrentOccultTypes itself, never calling EA's
+        //                Add/RemoveOccultType), compiled into most NRaas mods: one target per assembly.
+        public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2, HarvestCopy = 3, WishCopy = 4, OccultAdd = 5, OccultRemove = 6;
+        public static readonly int[] Slots = { 12, 1, 1, 2, 1, 24, 24 };  // hook classes per kind in CompatResolve.cs
 
         public sealed class Target
         {
@@ -46,7 +49,48 @@ namespace Ts3Fixes
             new Target(SurveyLot, "lifeguardquit", "icarusallsorts.PoolLifeguard", "Sims3.Gameplay.ActiveCareer.ActiveCareers.icarusallsorts.SurveyBeach", "SurveyLot", "Pool Jobs for Lifeguards (574660)"),
             new Target(PortalStart, "stairwaitend", "lizcandorToddlerIndependence", "Sims3.Gameplay.Core.lizcandor.ToddlerIndependence.lizcandorStairs+StairsPortalComponent", "OnPortalStart", "Toddler Independence (655350)"),
             new Target(HarvestCopy, "harvestextras", "NRaasOverwatch", "NRaas.OverwatchSpace.Helpers.HarvestPlantEx", "DoHarvest", "NRaas Overwatch"),
+            new Target(HarvestCopy, "harvestextras", "NRaasStoryProgressionSkill", "NRaas.StoryProgressionSpace.Interactions.HarvestEx", "DoHarvest", "NRaas StoryProgression Skill"),
             new Target(WishCopy, "wishupdatelost", "NRaasDreamer", "NRaas.DreamerSpace.Helpers.DreamsAndPromisesManagerEx", "Update", "NRaas Dreamer"),
+            new Target(OccultAdd, "doorgen", "NRaasCareer", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasCareer"),
+            new Target(OccultAdd, "doorgen", "NRaasConsigner", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasConsigner"),
+            new Target(OccultAdd, "doorgen", "NRaasDebugEnabler", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasDebugEnabler"),
+            new Target(OccultAdd, "doorgen", "NRaasDresser", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasDresser"),
+            new Target(OccultAdd, "doorgen", "NRaasErrorTrap", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasErrorTrap"),
+            new Target(OccultAdd, "doorgen", "NRaasGoHere", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasGoHere"),
+            new Target(OccultAdd, "doorgen", "NRaasHybrid", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasHybrid"),
+            new Target(OccultAdd, "doorgen", "NRaasMasterController", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasMasterController"),
+            new Target(OccultAdd, "doorgen", "NRaasMover", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasMover"),
+            new Target(OccultAdd, "doorgen", "NRaasOverwatch", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasOverwatch"),
+            new Target(OccultAdd, "doorgen", "NRaasPorter", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasPorter"),
+            new Target(OccultAdd, "doorgen", "NRaasPortraitPanel", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasPortraitPanel"),
+            new Target(OccultAdd, "doorgen", "NRaasRegister", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasRegister"),
+            new Target(OccultAdd, "doorgen", "NRaasRelationshipPanel", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasRelationshipPanel"),
+            new Target(OccultAdd, "doorgen", "NRaasRelativity", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasRelativity"),
+            new Target(OccultAdd, "doorgen", "NRaasSelector", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasSelector"),
+            new Target(OccultAdd, "doorgen", "NRaasStoryProgression", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasStoryProgression"),
+            new Target(OccultAdd, "doorgen", "NRaasTagger", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasTagger"),
+            new Target(OccultAdd, "doorgen", "NRaasTraveler", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasTraveler"),
+            new Target(OccultAdd, "doorgen", "NRaasWoohooer", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasWoohooer"),
+            new Target(OccultRemove, "doorgen", "NRaasCareer", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasCareer"),
+            new Target(OccultRemove, "doorgen", "NRaasConsigner", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasConsigner"),
+            new Target(OccultRemove, "doorgen", "NRaasDebugEnabler", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasDebugEnabler"),
+            new Target(OccultRemove, "doorgen", "NRaasDresser", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasDresser"),
+            new Target(OccultRemove, "doorgen", "NRaasErrorTrap", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasErrorTrap"),
+            new Target(OccultRemove, "doorgen", "NRaasGoHere", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasGoHere"),
+            new Target(OccultRemove, "doorgen", "NRaasHybrid", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasHybrid"),
+            new Target(OccultRemove, "doorgen", "NRaasMasterController", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasMasterController"),
+            new Target(OccultRemove, "doorgen", "NRaasMover", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasMover"),
+            new Target(OccultRemove, "doorgen", "NRaasOverwatch", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasOverwatch"),
+            new Target(OccultRemove, "doorgen", "NRaasPorter", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasPorter"),
+            new Target(OccultRemove, "doorgen", "NRaasPortraitPanel", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasPortraitPanel"),
+            new Target(OccultRemove, "doorgen", "NRaasRegister", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasRegister"),
+            new Target(OccultRemove, "doorgen", "NRaasRelationshipPanel", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasRelationshipPanel"),
+            new Target(OccultRemove, "doorgen", "NRaasRelativity", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasRelativity"),
+            new Target(OccultRemove, "doorgen", "NRaasSelector", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasSelector"),
+            new Target(OccultRemove, "doorgen", "NRaasStoryProgression", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasStoryProgression"),
+            new Target(OccultRemove, "doorgen", "NRaasTagger", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasTagger"),
+            new Target(OccultRemove, "doorgen", "NRaasTraveler", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasTraveler"),
+            new Target(OccultRemove, "doorgen", "NRaasWoohooer", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasWoohooer"),
         };
 
         // Hook slot of table entry i: its index among the entries of its kind; -1 when the kind has no slot left.
