@@ -121,7 +121,44 @@ No audited mod has a public source repo: GitHub was checked per author, and Game
 - **Moar Interactions (437344)** fully replaces the two visit interactions our fixes patch. The overlap is confirmed.
 - No other audited mod touches code we patch.
 
+## NRaas mods (source audit, 2026-11-22)
+Status: static only, read from the public NRaas source (github.com/Chain-Reaction/NRaas, commit `2f57186` of 2026-07-29, no license: read and cited, never copied). The release zips were not downloaded: nraas.net asks for no automated downloads (announcement topic15303, 2026-03-01), so the current releases (StoryProgression V269, Traffic V21, Woohooer V130, MasterController V135 and so on) may differ from this source. Same checklist and second review as above: 42 first-pass findings were rejected (about 20 match EA's own code or are bounded, about 12 are cleared at load, quit, save or CAS, about 8 are handler lifetimes that are fine, and saved settings are dropped by EA's loader once a mod is removed). Reports to NRaas are drafted as GitHub issues and not posted.
+
+Audited: StoryProgression with its modules, Traffic, Retuner, Relativity, Woohooer, Careers, Traveler, Hybrid, Portrait Panel, Dresser, Tagger, Saver, GoHere, Shooless, Mover, Consigner, MasterController (with Cheats and Integration), Register.
+
+| Mod | Severity | Review verdict | Evidence | What happens (plain words) | Touches our fixes |
+|---|---|---|---|---|---|
+| Shared NRaas helper (all NRaas mods that create Sims) | perf | possible | code verified, effect inferred | Every Sim an NRaas mod creates gets EA's "always animate" setting, which EA itself uses only for stand-in models. | Our off-screen animation and throttle work; our three Sim-creation fixes do not run for these Sims |
+| StoryProgression | leak | confirmed | verified | One-time timers are kept until you quit the world. They hold Sims that were removed from town and grow every sim-day. | no |
+| StoryProgression | perf | possible | verified, size not measured | Every 10 sim-minutes it works up to 100 ms before letting a frame draw, and it rebuilds its town tables in one go. | no (shows in hitch numbers) |
+| StoryProgression Skill module | leak | confirmed | verified | A workout table is never cleared, not even at world quit. | no |
+| StoryProgression Career module | crash | possible | inferred | After an error, the commute step can queue an empty work action. | close to one of our work-trip fixes |
+| Woohooer | hang | possible | verified code, reach inferred | When a Sim arrives after a WooHooty text (also the KamaSimtra visit), it waits with no limit for the texter. | yes: our fix for the same EA wait (`woohootywait`, on by default) does not reach Woohooer's copy |
+| Woohooer | leak | confirmed | verified | An attraction record for every pair of Sims that ever socialized stays in the save forever. | no |
+| Traffic | leak | confirmed | verified | Lists of food and ice-cream trucks are never cleared, so removed trucks stay in memory and their lots stay marked as taken. | our road step-aside fix does not run for its trucks |
+| Careers | perf | confirmed | verified, cost not measured | About 75 event listeners start a script task on every event, even when no Sim has the career. | no |
+| Careers | leak | confirmed | verified | A table of changed objects survives world quit. | no |
+| Traveler | hang | possible | inferred | The save before travel waits forever if the save step throws an error. | our save-path fixes sit on that path |
+| Portrait Panel | perf | confirmed | verified | With its optional "only idle Sims" filter, any interaction change in town rebuilds the panel. | no |
+| Dresser | perf | confirmed | verified | One script task per room change, object use, moodlet and similar event. | its outfit changes still go through our fixes |
+| Tagger | perf | confirmed | verified | Map handlers are added again on every world load, so the map view rebuilds its tags several times. | no |
+| GoHere | leak | confirmed (rare in play) | verified | A list of Sims that used ancient portals is never cleared. | no |
+| MasterController | leak | possible | verified code | Its copy of the CAS grid keeps an EA bug that leaves empty rows. | yes: our CAS row fix does not reach its copy |
+
+StoryProgression and our features (verified unless marked):
+- **Our EA story-progression fixes go idle.** StoryProgression switches EA's own story progression off, so those fixes never run. Nothing breaks.
+- **Visits and trips home** that StoryProgression sends go through our visit, routing and unseen-Sim fixes. It adds many more of these trips, but replaces none of the code.
+- **Sim creation.** NRaas creates Sims with its own copy of EA's code, so our three Sim-creation fixes (outfit deferral, age-up duplicate, resident spawn slot) do not run for those Sims. This is ours to fix.
+- **School trips** (StoryProgression Career, NRaas Careers) use their own copy of the rabbit-hole entry, so our speed-up there is lost. Nothing breaks.
+- **Autonomy scoring work on other cores (AutShadow, go-live):** no overlap. StoryProgression pushes actions directly and does not score autonomy.
+- **Household Sims:** StoryProgression gives household Sims work, school and money actions that the base game does not. Our household checks read household membership live, so household Sims never take an unseen-Sim path. A check that household play matches vanilla must run with StoryProgression off.
+
+GoHere has the largest overlap of any mod read so far. Our unseen-Sim fallbacks deliberately stand down for NRaas interactions, and GoHere puts its own interaction on most NPC trips. Its community-lot visit never calls EA's code, and its routing skips one of our route-option fixes. So with GoHere installed, much of our unseen-Sim routing work does not run (inferred from the code; not measured).
+
+In-game checks worth running: GoHere on and off on the same world (visit and unseen-routing counters), a townie created by StoryProgression seen after being off screen, a WooHooty text with Woohooer, and StoryProgression on and off on a big save (hitch p99, p99.9, max). Queue `compat-sp-1122` (StoryProgression, written, not started) waits for a hand download.
+
 ## Gaps
+- NRaas: source of 2026-07-29 read, not the current release zips; no game runs; Woohooer's location add-ons skimmed only.
 - Second review: 42 of the 52 first-pass minor findings were not re-checked. What TS3's Mono throws for Builder Stuff's wrapped null handler (an error is expected on any .NET runtime, but its type on that Mono is not proven) and which later mods it skips depend on load order. Neither was run.
 - No game runs. Every in-game effect is reasoning from the code, and the hitch sizes of the perf findings are not measured.
 - Core mods: one build each was diffed. The other builds of the 2x mod (46) and the xCAS basics and 1.69 builds were not. For simler90's replaced assemblies, the change lists were read, but not every changed method was checked against vanilla.
