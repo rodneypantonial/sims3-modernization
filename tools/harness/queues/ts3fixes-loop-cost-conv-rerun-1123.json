@@ -59,6 +59,31 @@
       "System.InvalidCastException: A null value was found where an object instance was required.\r\n#0: 0x0010f callvirt   in Sims3.Gameplay.Socializing.Sims3.Gameplay.Socializing.Conversation:RemoveSim (Sims3.Gameplay.Actors.Sim) (3D166BD0 [44045000] )\r\n#1: 0x0010a callvirt   in Sims3.Gameplay.Socializing.Sims3.Gameplay.Socializing.SocialComponent:LeaveOrig ()\r\n#2: 0x0002e call       in Ts3Fixes.Fixes+B12LvHook:LeaveConversation () ()",
       "System.NullReferenceException: x\r\n#0: 0x1 in Sims3.Gameplay.Socializing.Conversation:AddSim (Sim) ()\r\n#1: 0x2 in Sims3.Gameplay.Socializing.SocialComponent:LeaveOrig ()"
      ]
+    },
+    "^ts3native 0\\.36\\.299-m1122 ": {
+     "match": [
+      "ts3native 0.36.299-m1122 2026-11-22 06:55:20"
+     ],
+     "noMatch": [
+      "ts3native 0.36.299-nsplit1 2026-11-22 20:00:00",
+      "ts3native 0.36.298-m1121b 2026-11-21 10:00:00"
+     ]
+    },
+    "^compat: Apex Radiance found at start \\(.*ApexStandDown=1": {
+     "match": [
+      "compat: Apex Radiance found at start (ApexRadiance.asi mutex), ApexRadiance.toml read, owned switches on: ObjectLookupIndex FastCacheCompression MemoryGuard ResourceLookupCache FileListCache FastMemory; ApexStandDown=1"
+     ],
+     "noMatch": [
+      "compat: Apex Radiance not loaded at start"
+     ]
+    },
+    "^diag: Bin add-ons: ApexRadiance\\.asi \\d+ KB v\\d+\\.\\d+\\.\\d+\\.\\d+, d3d9\\.dll 1\\d{3} KB ": {
+     "match": [
+      "diag: Bin add-ons: ApexRadiance.asi 16268 KB v4.0.13.0, d3d9.dll 1028 KB v10.0.17763.1 (DXVK), MonoPatcher.asi 38 KB, ts3native.asi 1602 KB"
+     ],
+     "noMatch": [
+      "diag: Bin add-ons: d3d9.dll 7672 KB v10.0.17763.1 (DXVK), MonoPatcher.asi 38 KB, ts3native.asi 1537 KB"
+     ]
     }
    }
   }
