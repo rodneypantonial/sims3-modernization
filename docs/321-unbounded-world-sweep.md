@@ -1,6 +1,6 @@
 # 321. Unbounded-world sweep: code that assumes today's world (2026-11-22)
 
-Status: static sweep only. Read `native/ts3native` (*.cpp/*.h), `mods/ts3fixes/src` (*.cs) and `tools/harness`; no build,
+Status: static sweep; lanes 0 and B built 2026-11-22 on `feature/unbounded-caps-1122` (§7, NOT RUN). Sweep: Read `native/ts3native` (*.cpp/*.h), `mods/ts3fixes/src` (*.cs) and `tools/harness`; no build,
 no game run, no code change. Follows the AGENTS.md rule "Build for unbounded worlds" and docs/320 (4x-area worlds,
 streaming). Branch `docs/unbounded-sweep-1122`.
 
@@ -169,3 +169,45 @@ Today, on a 4x world: no crash found in our ON code from world size alone; H1-H3
 let an EA crash back in, and the Med items lose most of their gain or add sim-thread cost roughly in proportion to lots
 or Sims. On a streamed world: everything in lane A goes stale or fills because nothing listens to lot unload; lane A
 is the prerequisite for any streaming work (docs/320 §5).
+
+## 7. Lanes 0 and B built (2026-11-22, branch `feature/unbounded-caps-1122`, 0.36.299-ucap1, NOT RUN)
+
+Builds (docs/data/builds.json): `ts3native.asi.unbounded-caps-1122` (sha256 `672d3c2002ec`, 0.36.299-ucap1 = m1122 + this
+lane), `ts3native.ini.unbounded-caps-1122` (= m1122 ini, no new keys), `ts3fixes.package.unbounded-caps-1122` (tuning
+`7474070e74fe`), `ts3agent.package.unbounded-caps-1122` (names the new slots). No new switch: the four items were already ON
+and stay ON; each fix changes only what happens past its cap. Native selftest and the tripstage / autshadow managed
+self-checks pass. Queue: `tools/harness/queues/unbounded-caps-correct-1122.json` (correctness + fill, not timing).
+
+### 7.1 Lane 0: fill counters (always on, measurement only)
+
+- **Native:** new export block `ts3native_caps` (`native/ts3native/caps.h`, docs/registry.md): per table `cap`, `hw` (most
+  rows at once) and `full` (an add refused, a live row evicted or a fallback taken). Rows: SlaveUnlink pairs (H4), KindDeadlines
+  rows cut in the last 30 s (H2), the fullest AutShadow `AsSet` and `simIds` (M1), object-lot map (M2), Sim and lot tiers (M3,
+  M4), UnseenTable rows and walk (M6), route jobs (M7), ReplanDedupe (M8), snap door lots and image MB (M9, M10), DoorMemoX ring
+  and held lots (M11), UnseenAnim slots (L4), deferred unseen routes (L5). ReplanDedupe, DoorMemoX and UnseenAnim are
+  set-associative or direct-mapped: they report `full` (a live row lost) but no high water. One line
+  `caps (minute, docs/321 lane 0: name hw/cap full): slave .. kd .. ...` goes to ts3native.log at most once a minute and only
+  after a change (checked at every route START and every `full`) [verified: code].
+- **Managed:** ts3fixes slots 1518-1529 (`Caps.cs`): AutShadow requests capped (by objects, by pairs) and the most objects /
+  pairs in one request (H1); NearVenue groups over 32 and the most open lots of one venue type (H3); spawnerskip, backoff and
+  cookclicklistener high water and clears (L14). One `ts3fixes: caps (docs/321 lane 0: hw/cap): ...` line through the UserDiag
+  text channel, at most once a minute after a change, sim thread only.
+- Not covered: M5, M13-M16 and the L-items other than L4, L5, L14 (cost items, not tables), the OFF items.
+
+### 7.2 Lane B: the four High items
+
+| # | change | at or under the cap | past the cap, 4x / streamed world | self-test | V/I |
+|---|---|---|---|---|---|
+| H1 | `AddObj` marks the request `CapObjs` / `CapPairs` (`AutShadowCore.CapRoom`) instead of dropping silently; a go-live search whose request was capped is dropped to the game's own search (`LiveAbandon` + `kSDropOther`) right after the post, as a worker that never answered. Counters 1518-1522. | Unchanged: every object and pair is added as before, `Capped` stays false, no drop. | Exact: the game scores the whole set (vanilla) for that search; the go-live gain is lost only for capped requests, and fixes-1518 says how often. Not done: sizing the arrays per request (the docs/321 "then" step). The arrays are shared with the worker (`Result` arrays written there) and the units encode `o << 16 \| pair` with local units at `0x40000000` (AutShadowLocal.cs), so growth needs a worker-side review; lane 0 tells first whether any world gets near 1024 / 8192. | autshadow selftest: 1024 adds pass uncapped, the 1025th object and a pair past 8192 refused and capped | V |
+| H2 | `KdFind(add)` takes a free row, else the row cut longest ago **if that cut is older than kKdStuckMs (30 s)**, else doubles the table (heap, under `g_kdLock` exclusive) up to 4,096 rows; only at that ceiling a live row is evicted (`CAP_KD` full). | Unchanged: a free row is taken exactly as before; with all rows stale the same victim is picked. | Every follower cut in the last 30 s keeps its backoff (doubled, then uncut) up to 4,096 such followers (64 times today's table). Keyed by follower id only: no lot or world dependence, so streaming changes nothing. | native selftest: stale 64 rows evict the oldest as before; 64 live rows grow to 128 and every row keeps its level; at the ceiling the oldest live row goes and counts full | V |
+| H3 | `NvGroupOf` collects every open lot of the venue type, then keeps the nearest `kNvGroupMax` (32) by weight (`TripStageCore.KeepNearest`, ties to the earlier lot in the walk). Counters 1523-1524. | Unchanged: with 32 or fewer open lots every lot is kept, in walk order, with the same weights and sum. | The nearest 32 get the gravity weighting; lots past them keep EA's score, as before, but they are now the far ones instead of whatever came after the 32nd in `LotManager.AllLots`, so a streamed world that reorders `AllLots` no longer changes the pick. Cost: the walk no longer stops at the 32nd lot (one more `SharedVisitVenueTests` per extra open lot); M13 (cache per type) still applies. | tripstage selftest: 20 lots all kept; exactly 32 all kept; 100 lots in far-to-near order keep the last 32; ties keep the first 32 | V |
+| H4 | SlaveUnlink pairs start at 64 in the image and double on the heap (under `g_slBusy`, copy then free) when every pair is live, up to 65,536 pairs (2.3 MB); `overflow` only at that ceiling. `ts3native_slavelink` gains `cap`, `hw`, `grows`; each grow logs `ea fix: SlaveUnlink: N live master/slave pairs, table grown to M`. | Unchanged: free or stale pairs are reused exactly as before. | Every live slave list is recorded and guarded, so the purecall crash at `0x58D996` cannot come back through a full table on a world with more boats, strollers and led horses. All Sims (a crash guard, no household change). | native selftest: stale pairs reused without growth; 64 live pairs grow to 128, old pairs keep their slots, the pair past the old cap unlinks; at the ceiling overflow as before | V |
+
+Household: no household or selected-Sim code path changed. H1 only adds a drop to the game's search; H2 rows are only
+written for cut jobs (KdExemptSeen exempts seen and unknown scope as before); H3 keeps `NvOutOfScope` (player, no household,
+role, situation) untouched; H4 is the existing crash guard for all Sims.
+
+### 7.3 Fill on today's worlds (RUN `unbounded-caps-correct-1122`)
+
+Not measured yet. After the run, copy the last `caps (minute` and `ts3fixes: caps` line of each of BP / IP / SV here and
+mark which caps today's worlds already touch; those go first in lanes C and D.

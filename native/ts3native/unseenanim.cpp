@@ -104,7 +104,7 @@ static int AaHoldWhy(bool parented, const float* pos, const AaSlot* s, bool mine
     if (AaNearVisible(pos)) return AAH_NEARVIS;
     const int vw = UtViewerWhy(pos);
     if (vw >= 0) return vw == UTW_VIEWER ? AAH_VIEWER : AAH_NOVIEW;
-    if (!mine && s->actor && s->owed > 0) return AAH_SLOT;
+    if (!mine && s->actor && s->owed > 0) { CapFull(CAP_AA); return AAH_SLOT; }
     if (owed + dt > AaCap(dt)) return AAH_CAP;
     return -1;
 }

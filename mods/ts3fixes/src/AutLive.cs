@@ -487,15 +487,20 @@ namespace Ts3Fixes
             bool seenDry = seenExact && seenPath == AutLiveCore.Unseen.kSeenDry;
             if (!seenDry && !GuardAllow(direct)) return h.MetaOrig(c);
             LiveSearch L = null;
+            bool capped = false;
             try
             {
                 Request q = TryRequest(a, c, true);
                 L = q != null ? q.Live : null;
+                capped = q != null && q.Capped;
             }
             catch (Exception e) { PatchCounters()[121]++; AutNote("go-live request: " + e.Message); }
             if (L == null) { LiveStat(kSNotPosted); return h.MetaOrig(c); }
             double share = 0;  // consumed share of the allow-listed pairs (0 = dropped; live-use record)
             LiveStat(kSPosted);
+            // docs/321 H1: the request left objects or pairs out (fixes-1518): the worker's answer would cover a subset, so the
+            // game's own search runs, as for a worker that never answered (al[] has no cap slot: kSDropOther)
+            if (capped) { LiveAbandon(L); LiveDrop(L, kSDropOther); return h.MetaOrig(c); }
             L.Direct = direct; L.UnseenDry = sLiveDry && unseenOn && why0 == 0; L.SavedPairs = 0;
             L.SeenExact = seenExact;
             if (seenDry) L.Dry = true;  // this search only: the game's B14 runs, the C2 hook records, DryCompare after B13

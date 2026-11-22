@@ -137,8 +137,12 @@ static void DmxHoldSet(DWORD lot, bool on) {  // sim thread
         if (!g_dmxHold[i] && free < 0) free = i;
     }
     if (!on) return;
-    if (lot && free >= 0) g_dmxHold[free] = lot;
-    else InterlockedExchange(&g_dmxHoldAll, 1);
+    if (lot && free >= 0) {
+        g_dmxHold[free] = lot;
+        LONG held = 0;
+        for (int i = 0; i < 32; i++) held += g_dmxHold[i] != 0;
+        CapSee(CAP_DMXHOLD, held, 32);
+    } else InterlockedExchange(&g_dmxHoldAll, 1), CapFull(CAP_DMXHOLD);
 }
 // sub >= DS_SRC_OP_BASE (docs/674 §9, DoorGen.cs with DoorShare): a bump from source sub - DS_SRC_OP_BASE (DS_SRC_*), lo =
 // DsIdHash of the door or lot it names (0 = neither). DoorMemoX's generation moves on every one; DoorShare's stamps by the
@@ -191,6 +195,7 @@ static const DmxRow* DmxFind(const DWORD* key, LONG gen, DWORD deleg, LONGLONG n
 static void DmxPut(const DWORD* key, DWORD ans, LONG gen, DWORD deleg, LONGLONG now) {
     if (ans != 2) { InterlockedIncrement(&ts3native_doorgen.notUnlocked); return; }  // only "unlocked": see the header
     DmxRow& w = g_dmx[g_dmxI];
+    if (w.t && now - w.t <= g_dmxTicks) CapFull(CAP_DMX);  // docs/321 lane 0: a row still inside its life overwritten
     g_dmxI = (g_dmxI + 1) & 255;
     memcpy(w.key, key, sizeof(w.key));
     w.ans = ans, w.gen = gen, w.deleg = deleg, w.t = now;

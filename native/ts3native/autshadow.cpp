@@ -1129,8 +1129,14 @@ static bool AsSetAdd(AsSet& s, AsU64 id) {
     for (DWORD h = (DWORD)(id ^ id >> 29) * 0x9E3779B1u, i = 0; i < 4096; i++) {
         AsU64& v = s.k[(h + i) & 4095];
         if (v == id) return true;
-        if (!v) { if (s.n >= 3072) return false; v = id; s.at[s.n++] = (WORD)((h + i) & 4095); return true; }
+        if (!v) {
+            if (s.n >= 3072) { CapFull(CAP_ASSET); return false; }
+            v = id, s.at[s.n++] = (WORD)((h + i) & 4095);
+            CapSee(CAP_ASSET, s.n, 3072);  // docs/321 lane 0: the fullest of all sets
+            return true;
+        }
     }
+    CapFull(CAP_ASSET);
     return false;
 }
 static void AsSetClear(AsSet& s) {
@@ -1168,8 +1174,9 @@ static AsOl* AsOlSlot(AsU64 id, bool add) {
         AsOl& o = g_as->ol[(h + i) & (AS_OL - 1)];
         if (o.id == id) return &o;
         if (!o.id) {
-            if (!add || g_as->olN >= AS_OL_MAX) return NULL;
-            g_as->olN++;
+            if (!add) return NULL;
+            if (g_as->olN >= AS_OL_MAX) { CapFull(CAP_ASOL); return NULL; }
+            CapSee(CAP_ASOL, ++g_as->olN, AS_OL_MAX);
             memset(&o, 0, sizeof(o));
             o.id = id;
             return &o;
@@ -1765,7 +1772,7 @@ void AsAddRowKind(AsU64 id, int kind) {
         }
     }
     if (sim) AsSetAdd(g_as->always, id);
-    if (kind) AsSetAdd(g_as->simIds, id);  // docs/122 §14.18: its moves mark the Sim sets
+    if (kind) AsSetAdd(g_as->simIds, id), CapSee(CAP_ASSIMIDS, g_as->simIds.n, 3072);  // docs/122 §14.18: its moves mark the Sim sets
     // the request's first reachable Sim is its actor (ts3fixes adds it first); a shared cut has one per request
     if (sim && (!g_asActor || g_asNextActor)) {
         if (!g_asActor) g_asActor = id, g_asActorN = 0;  // a new batch
@@ -2676,12 +2683,14 @@ static int g_asTierMoveLot;
 // Exact by the same rule as TierMoveLot: a tier gates refreshes, never an answer
 static int g_asTierClassMax, g_asTierClassCut;
 static AsTierEnt g_asTierTab[1024];
+static LONG g_asTierN, g_asLotTierN;  // docs/321 lane 0: slots taken (never cleared, as the tables)
 static AsTierEnt* AsTierSlot(AsU64 id) {
     for (DWORD h = (DWORD)(id ^ id >> 29) * 0x9E3779B1u, i = 0; i < 1024; i++) {
         AsTierEnt& t = g_asTierTab[(h + i) & 1023];
         if (t.id == id) return &t;
-        if (!t.id) { memset(&t, 0, sizeof(t)); t.id = id; return &t; }
+        if (!t.id) { memset(&t, 0, sizeof(t)); t.id = id; CapSee(CAP_ASTIER, ++g_asTierN, 1024); return &t; }
     }
+    CapFull(CAP_ASTIER);
     return NULL;  // full: tier 1
 }
 static void AsT1Lot(AsU64 id) {  // CutLean=2 + TierMs: the lot a tier-1 Sim was last placed on is a tier-1 lot
@@ -2696,8 +2705,9 @@ static AsLotTier* AsLotTierSlot(AsU64 lot) {
     for (DWORD h = (DWORD)(lot ^ lot >> 29) * 0x9E3779B1u, i = 0; i < 512; i++) {
         AsLotTier& t = g_asLotTier[(h + i) & 511];
         if (t.lot == lot) return &t;
-        if (!t.lot) { memset(&t, 0, sizeof(t)); t.lot = lot; return &t; }
+        if (!t.lot) { memset(&t, 0, sizeof(t)); t.lot = lot; CapSee(CAP_ASLOTTIER, ++g_asLotTierN, 512); return &t; }
     }
+    CapFull(CAP_ASLOTTIER);
     return NULL;  // full: tier 1
 }
 static bool AsLotDue(AsU64 lot, DWORD now) {

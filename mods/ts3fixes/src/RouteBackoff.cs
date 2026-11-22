@@ -166,6 +166,7 @@ namespace Ts3Fixes
                     e.Until = now + kBackoffTicks;
                     e.Type = r.mType;
                     sBackoff[key] = e;
+                    CapHw(kCBackoffHw, sBackoff.Count);  // docs/321 lane 0
                     c[25]++;
                 }
                 return r;
@@ -818,7 +819,7 @@ namespace Ts3Fixes
             foreach (KeyValuePair<BackoffKey, BackoffEntry> kv in sBackoff)
                 if (now >= kv.Value.Until || kv.Value.From > now) dead.Add(kv.Key);
             foreach (BackoffKey k in dead) sBackoff.Remove(k);
-            if (sBackoff.Count >= kMaxBackoffEntries) sBackoff.Clear();
+            if (sBackoff.Count >= kMaxBackoffEntries) { sBackoff.Clear(); CapCount(kCBackoffClears); }
         }
 
         const float kBackoffMinutes = 30f, kBackoffMinDistance = 5f;
