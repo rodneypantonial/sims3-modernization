@@ -8,7 +8,7 @@ enum {
     CAP_KD,        // plandeadline.cpp KindDeadlines rows cut within 30 s (H2; grows, see KdFind)
     CAP_ASSET,     // autshadow.cpp any AsSet (3072 ids): largest set; full = an add refused
     CAP_ASSIMIDS,  // autshadow.cpp simIds (M1, never cleared)
-    CAP_ASOL,      // autshadow.cpp object-lot map rows (M2, AS_OL_MAX)
+    CAP_ASOL,      // autshadow.cpp object-lot map rows (M2; cap = 3/4 of the AS_OL_CEIL table, full = map full)
     CAP_ASTIER,    // autshadow.cpp g_asTierTab Sim tiers (M3, never cleared)
     CAP_ASLOTTIER, // autshadow.cpp g_asLotTier lot tiers (M4, never cleared)
     CAP_UTB,       // unseentable.cpp rows per generation (M6); full = the old rule answered
@@ -21,10 +21,12 @@ enum {
     CAP_DMXHOLD,   // hostcalls.cpp held lots (M11); full = every lot held
     CAP_AA,        // unseenanim.cpp direct-mapped actor slots: full = a collision hold (L4; no fill count)
     CAP_GVU,       // unseenfb.cpp deferred unseen routes (L5); full = a live streak evicted
+    CAP_DMXROWS,   // hostcalls.cpp DoorMemoX live rows at a put (M11 lane C, of the 4096 ceiling); full = CAP_DMX
+    CAP_AAPROBE,   // unseenanim.cpp distinct actors whose home slot another actor owed in (L4 lane C); full = chain exhausted
     CAP_N
 };
 static const char* const kCapName[CAP_N] = {"slave", "kd", "asSet", "asSimIds", "asOl", "asTier", "asLotTier", "utb", "utbWalk",
-                                            "jobs", "rd", "spDoor", "spMB", "dmx", "dmxHold", "aa", "gvu"};
+                                            "jobs", "rd", "spDoor", "spMB", "dmx", "dmxHold", "aa", "gvu", "dmxLive", "aaDisp"};
 struct CapRow { volatile LONG cap, hw, full; };
 struct Ts3nCaps { LONG version, n; CapRow r[CAP_N]; };
 extern "C" __declspec(dllexport) Ts3nCaps ts3native_caps = {1, CAP_N, {}};

@@ -1200,7 +1200,7 @@ Separate struct of `LONG`, not versioned (`[EaCrashFixes] SlaveUnlink` and `Dead
 
 ## ts3native `ts3native_caps` export (`Ts3nCaps` in `native/ts3native/caps.h`)
 
-docs/321 lane 0 (0.36.299-ucap1): fill of our own fixed-size tables, always on, measurement only. `version` (1), `n` (rows), then per row three `LONG`: `cap` (rows now), `hw` (most rows at once), `full` (an add refused, a live row evicted or a fallback taken). Rows in `CAP_*` order; append rows at the end only. The same values go to ts3native.log as `caps (minute, docs/321 lane 0: name hw/cap full): slave .. kd .. ...`, at most once a minute and only after a change.
+docs/321 lane 0 (0.36.299-ucap1; rows 17-18 since ucap2): fill of our own fixed-size tables, always on, measurement only. `version` (1), `n` (rows), then per row three `LONG`: `cap` (rows now), `hw` (most rows at once), `full` (an add refused, a live row evicted or a fallback taken). Rows in `CAP_*` order; append rows at the end only. The same values go to ts3native.log as `caps (minute, docs/321 lane 0: name hw/cap full): slave .. kd .. ...`, at most once a minute and only after a change.
 
 | Row | Name | Table (docs/321 item) | `full` means |
 |---|---|---|---|
@@ -1208,7 +1208,7 @@ docs/321 lane 0 (0.36.299-ucap1): fill of our own fixed-size tables, always on, 
 | 1 | `kd` | plandeadline.cpp KindDeadlines rows cut in the last 30 s (H2, grows) | a live row evicted at the 4096-row ceiling |
 | 2 | `asSet` | autshadow.cpp fullest AsSet of 3072 ids | an add refused (any set) |
 | 3 | `asSimIds` | autshadow.cpp simIds (M1, never cleared) | - |
-| 4 | `asOl` | autshadow.cpp object-lot map, AS_OL_MAX 49,152 (M2) | a row refused |
+| 4 | `asOl` | autshadow.cpp object-lot map, 3/4 of its table (M2; ucap2: the table grows from 65,536 to 262,144 rows, cap = 196,608) | a row refused |
 | 5 | `asTier` | autshadow.cpp g_asTierTab 1024 (M3) | a Sim left at tier 1 |
 | 6 | `asLotTier` | autshadow.cpp g_asLotTier 512 (M4) | a lot left at tier 1 |
 | 7 | `utb` | unseentable.cpp rows per generation 1024 (M6) | the old rule answered |
@@ -1217,10 +1217,12 @@ docs/321 lane 0 (0.36.299-ucap1): fill of our own fixed-size tables, always on, 
 | 10 | `rd` | replandedupe.cpp 256 rows, 4-way (M8; hw not kept) | a row inside its 1 s window evicted |
 | 11 | `spDoor` | snap.cpp door lots per session 512 (M9) | a lot not recorded |
 | 12 | `spMB` | snap.cpp P3 image MB vs CapMB (M10) | P3 switched off |
-| 13 | `dmx` | hostcalls.cpp DoorMemoX ring 256 (M11; hw not kept) | a row inside its life overwritten |
+| 13 | `dmx` | hostcalls.cpp DoorMemoX ring 256 (M11; hw not kept; ucap2: grows to 4096, see row 17) | a row inside its life overwritten (ucap2: only at the 4096 ceiling) |
 | 14 | `dmxHold` | hostcalls.cpp held lots 32 (M11) | every lot held |
-| 15 | `aa` | unseenanim.cpp 4096 direct-mapped slots (L4; hw not kept) | a collision hold |
+| 15 | `aa` | unseenanim.cpp 4096 slots (L4; hw not kept; ucap2: hashed, 16-slot probe chains) | a collision hold (ucap2: all 16 slots of the chain owed) |
 | 16 | `gvu` | unseenfb.cpp deferred unseen routes 32 (L5) | a live streak evicted |
+| 17 | `dmxLive` | hostcalls.cpp DoorMemoX live rows at a put, of the 4096 ceiling (M11 lane C, ucap2) | - (see row 13) |
+| 18 | `aaDisp` | unseenanim.cpp distinct actors whose home slot another actor owed in (L4 lane C, ucap2; cleared with the table) | - (see row 15) |
 
 ## ts3native `ts3native_routespeed` export (`RouteSpeedCounters` in `native/ts3native/routespeed.cpp`)
 

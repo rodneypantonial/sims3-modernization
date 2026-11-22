@@ -170,7 +170,7 @@ let an EA crash back in, and the Med items lose most of their gain or add sim-th
 or Sims. On a streamed world: everything in lane A goes stale or fills because nothing listens to lot unload; lane A
 is the prerequisite for any streaming work (docs/320 §5).
 
-## 7. Lanes 0 and B built (2026-11-22, branch `feature/unbounded-caps-1122`, 0.36.299-ucap1, correctness PASS)
+## 7. Lanes 0, B and C built (2026-11-22, branch `feature/unbounded-caps-1122`, 0.36.299-ucap1 correctness PASS; lane C 0.36.299-ucap2)
 
 Builds (docs/data/builds.json): `ts3native.asi.unbounded-caps-1122` (sha256 `672d3c2002ec`, 0.36.299-ucap1 = m1122 + this
 lane), `ts3native.ini.unbounded-caps-1122` (= m1122 ini, no new keys), `ts3fixes.package.unbounded-caps-1122` (tuning
@@ -244,3 +244,24 @@ Today no cap is hit in the four High items (H1-H4). The caps already touched on 
 live rows overwritten), the UnseenAnim direct-mapped slots (L4, collision holds) and the AutShadow object-lot map (M2, 73%
 on IP). Those three go first in lane C. Bin restore after the chain reported 4 sha changes, all logs written during the run
 (pccheck-summary.txt, pccheck.csv, rtx-remix bridge32/64.log), every managed file read back.
+
+### 7.4 Lane C: the three tables today's worlds already hit (0.36.299-ucap2, built 2026-11-22)
+
+All three are fixes to default-ON items: they stay ON, no new switch. Under the old cap each table behaves as before. Native only
+(ts3fixes, ini and agent unchanged from ucap1). Build `ts3native.asi.unbounded-caps-1122c` (sha256 eb590e1ce5ea). Self-tests
+cover the overflow case and under-cap equality for each item.
+
+| item | was | now | under the cap | 4x / streamed world |
+|---|---|---|---|---|
+| M2 AutShadow object-lot map | 65,536-row table, 49,152 usable, then refused (resync cuts) | the table doubles at a cut once it passes the old compaction mark (45,056), and while seeding at the old seed headroom; ceiling 262,144 rows (196,608 usable, 10 MB); log line `autonomy shadow: object-lot map grown to N rows` | same 65,536 table, same probe order; compaction still runs first, in place (same layout as before) | IP x4 is ~143k rows: fits under the ceiling; at the ceiling the old full path (resync) |
+| M11 DoorMemoX table | 256-row ring: each put overwrote the next row, live or not | a put reuses the key's own row, else the oldest dead row (empty or past DoorMemoXMs) in ring order, else doubles the table (worker only) up to 4096 rows (240 KB); only at the ceiling does the ring evict a live row (`dmx` full) | every answer is the newest put of its key, as before (one row per key is that row); only the miss split counters can differ (a row past its age is reused, so a later miss counts as cold, not age) | live rows scale with door asks per DoorMemoXMs, not with world size; 4096 is 11x BP's need [inferred: BP lost 368 live rows in 10 min, i.e. more than 256 alive at once at peaks] |
+| L4 UnseenAnim slots | `(actor >> 4) & 4095`, direct-mapped; a home slot another actor owed in held the call (AAH_SLOT) | Fibonacci hash of the address and a 16-slot probe chain: the actor's own slot anywhere in the chain first, else the first slot nobody owes in, else the home slot (a hold, as before); new caps row `aaDisp` = distinct actors whose home another actor owed in (the "real contention" count asked for) | an actor whose home is free or its own gets the slot the old table gave; skip phase and debt rules unchanged; a stale debt in the chain is dropped as before (the actor's own next lookup would drop it too) | ~4x actors still fit 4096 slots at 16-slot chains; `aa` full counts only a fully owed chain |
+
+The ucap1 collision count (16,909 / 8,891 / 1,182 holds) was per call; `aaDisp` gives the distinct-actor count for the next
+run. [inferred: the address bits 4-15 of actor objects repeat because they come from a few allocator size classes]: the rerun's
+`aaDisp` with `aa` full 0 settles it either way.
+
+Queue `unbounded-caps-correct-1122c` (smoke BP 2 min, then BP / IP / SV 10 min; Apex + bridge; same checks as §7.3 plus: the native
+caps line has the lane C rows, and no caps line may show `asOl`, `dmx` or `aa` full > 0). Waiter
+`probe-out/queue/wait-unbounded-caps-1122c.sh` (not `chain-*`): waits for `probe-out/queue/ovf-rerun-1122.done` and no chain listed.
+Results: (pending, filled after the run).
