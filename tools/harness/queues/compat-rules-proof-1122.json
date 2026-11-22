@@ -180,6 +180,59 @@
       "noMatch": [
         "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, NRaasOverwatchExpanded 1.0.0.0 0badf00d"
       ]
+    },
+    "^ts3fixes: compat precedence: wishupdatelost on NRaas\\.DreamerSpace\\.Helpers\\.DreamsAndPromisesManagerEx\\.Update \\(NRaasDreamer \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: wishupdatelost on NRaas.DreamerSpace.Helpers.DreamsAndPromisesManagerEx.Update (NRaasDreamer 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: wishupdatelost on NRaas.DreamerSpace.Helpers.DreamsAndPromisesManagerEx.Update (NRaasDreamer 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: wishupdatelost on NRaas.DreamerSpace.Helpers.DreamsAndPromisesManagerEx.PartialUpdate (NRaasDreamer 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: script assemblies \\(\\d+\\): .*\\bNRaasDreamer\\b": {
+      "match": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, NRaasDreamer 1.0.0.0 0badf00d, ts3agent 1.0.0.0 12345678"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, NRaasDreamerX 1.0.0.0 0badf00d"
+      ]
+    },
+    "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.AddOccultType \\(NRaasOverwatch \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasOverwatch 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasOverwatch 1a2b3c4d): method not declared with the expected parameters, left alone",
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasOverwatchX 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.Remove \\(NRaasOverwatch \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasOverwatch 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasOverwatch 1a2b3c4d): method not declared with the expected parameters, left alone",
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasOverwatchX 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.AddOccultType \\(NRaasErrorTrap \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasErrorTrap 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasErrorTrap 1a2b3c4d): method not declared with the expected parameters, left alone",
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasErrorTrapX 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.Remove \\(NRaasErrorTrap \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasErrorTrap 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasErrorTrap 1a2b3c4d): method not declared with the expected parameters, left alone",
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasErrorTrapX 1a2b3c4d): ok"
+      ]
     }
   },
   "jobs": [
@@ -389,11 +442,11 @@
     },
     {
       "id": "ip-rules-r-resolve-on",
-      "note": "[est 18-22 min] group R (docs/328 §7 runtime precedence): ts3fixes compat-resolve-1122b (master m1122 sources + CompatResolve.cs) with Pool Jobs for Lifeguards, Toddler Independence and the Bistro Set; the Store Updates 021-040 / 041-051 repacks and NRaas Overwatch are in the test install. NRaas Dreamer is not downloaded: its WishCopy hook (wishupdatelost on DreamsAndPromisesManagerEx.Update) is PENDING, no line required (a refused line still fails via logForbid). 10 min ON. PASS = one \"compat precedence: ... ok\" line per target (8: 7 + Overwatch harvestextras), none refused, the four assemblies load, 0 script errors, no crash or hang. Proves the hooks go on and play runs; the fixes themselves are the in-game-checked EA fixes.",
+      "note": "[est 18-22 min] group R (docs/328 §7 runtime precedence): ts3fixes compat-resolve-1122c (master m1122 sources + CompatResolve.cs) with Pool Jobs for Lifeguards, Toddler Independence, the Bistro Set and NRaas Dreamer V15; the Store Updates 021-040 / 041-051 repacks and NRaas Overwatch are in the test install. Dreamer V15 comes from game-copy/mod-sets/downloads/nraas-1122; the test-install Overwatch is byte-identical to the V123 download (a set copy would be refused as a second copy). 10 min ON. PASS = one \"compat precedence: ... ok\" line per target (13: 7 + Overwatch harvestextras + Dreamer wishupdatelost + doorgen on the OccultTypeHelper AddOccultType / Remove copies in Overwatch and ErrorTrap), none refused, the five assemblies load. The occult hooks fire only on an NRaas occult change (a menu action this run does not make): this job proves they go on; their effect is self-test only. Also 0 script errors, no crash or hang. Proves the hooks go on and play runs; the fixes themselves are the in-game-checked EA fixes.",
       "asi": "game-copy/ts3native.asi.m1122",
       "iniBase": "game-copy/ts3native.ini.m1122",
-      "fixesPackage": "game-copy/ts3fixes.package.compat-resolve-1122b",
-      "pinReason": "compat-resolve-1122b (builds.json ts3fixes.package.compat-resolve-1122b, commit bc2bedc10: master m1122 sources + docs/328 §7 incl. the NRaas Overwatch / Dreamer copy hooks) with ts3native + ini m1122, release defaults",
+      "fixesPackage": "game-copy/ts3fixes.package.compat-resolve-1122c",
+      "pinReason": "compat-resolve-1122c (builds.json ts3fixes.package.compat-resolve-1122c, commit e5c503fa6: master m1122 sources + docs/328 §7 incl. the NRaas copy hooks) with ts3native + ini m1122, release defaults",
       "releaseDefaults": true,
       "save": "Baseline-IP",
       "modSet": "game-copy/mod-sets/compat-resolve-1122",
@@ -417,10 +470,16 @@
         "^ts3fixes: compat precedence: lifeguardquit on Sims3\\.Gameplay\\.ActiveCareer\\.ActiveCareers\\.icarusallsorts\\.SurveyBeach\\.SurveyLot \\(icarusallsorts\\.PoolLifeguard \\w+\\): ok$": 1,
         "^ts3fixes: compat precedence: stairwaitend on Sims3\\.Gameplay\\.Core\\.lizcandor\\.ToddlerIndependence\\.lizcandorStairs\\+StairsPortalComponent\\.OnPortalStart \\(lizcandorToddlerIndependence \\w+\\): ok$": 1,
         "^ts3fixes: compat precedence: harvestextras on NRaas\\.OverwatchSpace\\.Helpers\\.HarvestPlantEx\\.DoHarvest \\(NRaasOverwatch \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: wishupdatelost on NRaas\\.DreamerSpace\\.Helpers\\.DreamsAndPromisesManagerEx\\.Update \\(NRaasDreamer \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.AddOccultType \\(NRaasOverwatch \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.Remove \\(NRaasOverwatch \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.AddOccultType \\(NRaasErrorTrap \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.Remove \\(NRaasErrorTrap \\w+\\): ok$": 1,
         "^ts3fixes: script assemblies \\(\\d+\\): .*\\bicarusallsorts\\.PoolLifeguard\\b": 1,
         "^ts3fixes: script assemblies \\(\\d+\\): .*\\blizcandorToddlerIndependence\\b": 1,
         "^ts3fixes: script assemblies \\(\\d+\\): .*\\bani_BistroSet\\b": 1,
         "^ts3fixes: script assemblies \\(\\d+\\): .*\\bNRaasOverwatch\\b": 1,
+        "^ts3fixes: script assemblies \\(\\d+\\): .*\\bNRaasDreamer\\b": 1,
         "^ts3native 0\\.36\\.299-m1122 ": 1
       },
       "logForbid": {

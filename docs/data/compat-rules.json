@@ -32,7 +32,7 @@
       "outcome": "caveat",
       "wording": "The mod has its own copy of a game step we fix and calls it instead of the game's. Where the mod calls its copy, our fix does not run unless we hook the copy too (docs/328 §7). The mod works as its author wrote it.",
       "evidence": "static",
-      "counterExamples": ["NRaas Overwatch: Helpers/HarvestPlantEx.DoHarvest, a static copy of HarvestPlant.DoHarvest called by its Harvest replacement; the old scan called Overwatch compatible (named) because nothing derived from the patched type (docs/318 Every other NRaas project, O1)","NRaas Dreamer: DreamerSpace.Helpers.DreamsAndPromisesManagerEx.Update, its copy of DreamsAndPromisesManager.Update run before EA's drain (source-level; binary not scanned)"]
+      "counterExamples": ["NRaas Overwatch: Helpers/HarvestPlantEx.DoHarvest, a static copy of HarvestPlant.DoHarvest called by its Harvest replacement (also NRaas Common OccultTypeHelper.AddOccultType in 20 NRaas mods); the old scan called Overwatch compatible (named) because nothing derived from the patched type (docs/318 Every other NRaas project, O1)","NRaas Dreamer: DreamerSpace.Helpers.DreamsAndPromisesManagerEx.Update, its copy of DreamsAndPromisesManager.Update run before EA's drain; the V15 binary scan does NOT flag it (the copy calls its own PartialUpdate / node copies, so under half of EA's calls match): found by the source audit, a known miss of the call-graph check"]
     },
     {
       "id": "override-calls-base", "kind": "overrides",
