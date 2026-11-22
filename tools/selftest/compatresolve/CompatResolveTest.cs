@@ -21,9 +21,9 @@ static class CompatResolveTest
                 Check(!(t[k].Kind == t[i].Kind && CompatResolveCore.Slot(t, k) == s), "unique slot " + t[i].Type);
                 Check(!(t[k].Asm == t[i].Asm && t[k].Type == t[i].Type && t[k].Method == t[i].Method), "listed once " + t[i].Type);
             }
-            string fix = new string[] { "cleanupvfx", "lifeguardquit", "stairwaitend", "harvestextras", "wishupdatelost", "doorgen", "doorgen", "boatroamcap" }[t[i].Kind];
+            string fix = new string[] { "cleanupvfx", "lifeguardquit", "stairwaitend", "harvestextras", "wishupdatelost", "doorgen", "doorgen", "boatroamcap", "birthroute", "birthroute" }[t[i].Kind];
             Check(t[i].Fix == fix, "fix name matches kind " + t[i].Type);
-            string m = new string[] { "Cleanup", "SurveyLot", "OnPortalStart", "DoHarvest", "Update", "AddOccultType", "Remove", "Run" }[t[i].Kind];
+            string m = new string[] { "Cleanup", "SurveyLot", "OnPortalStart", "DoHarvest", "Update", "AddOccultType", "Remove", "Run", "HaveTheBaby", "Cleanup" }[t[i].Kind];
             Check(t[i].Method == m, "method matches kind " + t[i].Type);
         }
         // a fixture table: more entries of a kind than slots -> the extra one gets -1
@@ -41,6 +41,31 @@ static class CompatResolveTest
         Check(CompatResolveCore.Loaded(fx, new string[] { "mscorlib", "Sims3GameplaySystems" }).Length == 0, "no mod loaded: nothing");
         Check(CompatResolveCore.Loaded(fx, new string[] { "moda" }).Length == 0, "assembly names match case-sensitively");
         Check(CompatResolveCore.Loaded(t, new string[] { "Sims3GameplaySystems", "Sims3GameplayObjects", "Sims3StoreObjects", "ts3fixes" }).Length == 0, "game assemblies alone: no target");
+
+        // Enhanced Hospitals (birthroute on the mod's birth step): attach only with its assembly loaded, all four targets
+        // (two HaveTheBaby overrides, two birth Cleanups), each in its own slot; stand down (nothing) without it
+        const string eh = "PuddingFace_EnhancedHospital";
+        int[] ehOn = CompatResolveCore.Loaded(t, new string[] { "Sims3GameplaySystems", eh, "ts3fixes" });
+        int nHave = 0, nClean = 0;
+        foreach (int i in ehOn)
+        {
+            Check(t[i].Asm == eh && t[i].Fix == "birthroute", "eh: only its targets attach (" + t[i].Type + ")");
+            if (t[i].Kind == CompatResolveCore.BirthHave) nHave++;
+            if (t[i].Kind == CompatResolveCore.BirthCleanup) nClean++;
+        }
+        Check(ehOn.Length == 4 && nHave == 2 && nClean == 2, "eh: 2 HaveTheBaby + 2 Cleanup targets (" + ehOn.Length + ")");
+        Check(CompatResolveCore.Loaded(t, new string[] { "Sims3GameplaySystems", "PuddingFace_EnhancedVampires", "ts3fixes" }).Length == 5, "eh absent: only the Enhanced Vampires rows attach");
+        Check(Array.IndexOf(ehOn, -1) < 0, "eh targets have slots");
+        // the decision before the mod's HaveTheBaby body
+        Check(CompatResolveCore.BirthModBefore(false, true, false, true, true) == CompatResolveCore.BmOff, "birthroute off: the mod's body alone");
+        Check(CompatResolveCore.BirthModBefore(true, false, false, true, false) == CompatResolveCore.BmNothing, "finished pregnancy: nothing (F3)");
+        Check(CompatResolveCore.BirthModBefore(true, true, true, false, false) == CompatResolveCore.BmNothing, "birth already queued: nothing (F3)");
+        Check(CompatResolveCore.BirthModBefore(true, true, false, true, true) == CompatResolveCore.BmDefer, "npc inside its wait: deferred (F1)");
+        Check(CompatResolveCore.BirthModBefore(true, true, false, false, true) == CompatResolveCore.BmRun, "household / unknown scope never waits: EA's 1 minute");
+        Check(CompatResolveCore.BirthModBefore(true, true, false, true, false) == CompatResolveCore.BmRun, "npc past its wait: the mod's body");
+        Check(CompatResolveCore.BirthModRearm(false, true), "nothing queued, pregnancy live: re-arm (F2)");
+        Check(!CompatResolveCore.BirthModRearm(false, false), "the mod cleared the pregnancy (no hospital): no re-arm");
+        Check(!CompatResolveCore.BirthModRearm(true, true), "queued: no re-arm");
 
         // survey stop: the mod's own exit test (no occupation or no job), not EA's Lifeguard class test
         Check(CompatResolveCore.SurveyStop(false, false), "no occupation: stop");

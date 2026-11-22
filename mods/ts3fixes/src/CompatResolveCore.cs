@@ -24,8 +24,14 @@ namespace Ts3Fixes
         //                Add/RemoveOccultType), compiled into most NRaas mods: one target per assembly.
         //   BoatRun:     boatroamcap before a mod's Boat.BoatAround subclass Run that roams on its own for some boats (no base
         //                call there); while the mod's body runs, a base call it makes is not checked a second time.
-        public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2, HarvestCopy = 3, WishCopy = 4, OccultAdd = 5, OccultRemove = 6, BoatRun = 7;
-        public static readonly int[] Slots = { 12, 1, 1, 2, 1, 24, 24, 1 };  // hook classes per kind in CompatResolve.cs
+        //   BirthHave / BirthCleanup: birthroute around a mod's own birth step (Enhanced Hospitals: donor and surrogate
+        //                pregnancies override Pregnancy.HaveTheBaby without base and queue their own HaveBabyHospital*
+        //                interactions, whose Cleanup re-haves 1 sim-minute later for ever). HaveTheBaby: F3 (stale or duplicate
+        //                call does nothing), F1 (NPC re-haves wait 1, 15, then 60 min; an unseen NPC mom is placed at the
+        //                hospital from the 2nd attempt), F2 (re-arm when nothing was queued, 3 h watchdog); Cleanup: F5 and the
+        //                failed / completed birth counts. Household, selected and unknown-scope moms: EA's 1-minute re-have.
+        public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2, HarvestCopy = 3, WishCopy = 4, OccultAdd = 5, OccultRemove = 6, BoatRun = 7, BirthHave = 8, BirthCleanup = 9;
+        public static readonly int[] Slots = { 12, 1, 1, 2, 1, 24, 24, 1, 2, 2 };  // hook classes per kind in CompatResolve.cs
 
         public sealed class Target
         {
@@ -53,6 +59,10 @@ namespace Ts3Fixes
             new Target(HarvestCopy, "harvestextras", "NRaasOverwatch", "NRaas.OverwatchSpace.Helpers.HarvestPlantEx", "DoHarvest", "NRaas Overwatch"),
             new Target(HarvestCopy, "harvestextras", "NRaasStoryProgressionSkill", "NRaas.StoryProgressionSpace.Interactions.HarvestEx", "DoHarvest", "NRaas StoryProgression Skill"),
             new Target(BoatRun, "boatroamcap", "icarusallsorts.AutonomousFunInTheSun", "Sims3.Gameplay.Objects.Vehicles.icarusallsorts.BoatAround", "Run", "Autonomous Fun in the Sun (530601)"),
+            new Target(BirthHave, "birthroute", "PuddingFace_EnhancedHospital", "PuddingFace_EnhancedHospital.DemoClass+CreateDonorBaby", "HaveTheBaby", "Enhanced Hospitals (666384)"),
+            new Target(BirthHave, "birthroute", "PuddingFace_EnhancedHospital", "PuddingFace_EnhancedHospital.DemoClass+CreateDonorBabySurrogate", "HaveTheBaby", "Enhanced Hospitals (666384)"),
+            new Target(BirthCleanup, "birthroute", "PuddingFace_EnhancedHospital", "PuddingFace_EnhancedHospital.DemoClass+HaveBabyHospitalDonor", "Cleanup", "Enhanced Hospitals (666384)"),
+            new Target(BirthCleanup, "birthroute", "PuddingFace_EnhancedHospital", "PuddingFace_EnhancedHospital.DemoClass+HaveBabyHospital", "Cleanup", "Enhanced Hospitals (666384)"),
             new Target(WishCopy, "wishupdatelost", "NRaasDreamer", "NRaas.DreamerSpace.Helpers.DreamsAndPromisesManagerEx", "Update", "NRaas Dreamer"),
             new Target(OccultAdd, "doorgen", "NRaasCareer", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasCareer"),
             new Target(OccultAdd, "doorgen", "NRaasConsigner", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasConsigner"),
@@ -120,6 +130,23 @@ namespace Ts3Fixes
         // The SurveyLot stop test for the mod's copy: its own exit test (no occupation or no current job), not EA's
         // "is a Lifeguard" test, so a mod career that is no Lifeguard class keeps working.
         public static bool SurveyStop(bool hasOccupation, bool hasJob) { return !(hasOccupation && hasJob); }
+
+        // BirthHave: what our hook does before the mod's HaveTheBaby body. Off = 3 (the mod's body alone). A call for a finished
+        // pregnancy or while the mod's birth interaction is queued with the birth due = 1 (nothing, F3). An NPC mom inside her
+        // re-have wait = 2 (deferred, F1); household / selected / unknown-scope moms (npc false) never wait: EA's 1 minute.
+        // Else 0 (the mod's body, then BirthModRearm).
+        public const int BmRun = 0, BmNothing = 1, BmDefer = 2, BmOff = 3;
+        public static int BirthModBefore(bool on, bool current, bool queued, bool npc, bool inWait)
+        {
+            if (!on) return BmOff;
+            if (!current || queued) return BmNothing;
+            if (npc && inWait) return BmDefer;
+            return BmRun;
+        }
+
+        // After the mod's body: re-arm (F2) only when it queued no birth interaction and the pregnancy is still the mom's (the
+        // mod clears it itself when no hospital exists: nothing left to birth).
+        public static bool BirthModRearm(bool queuedAfter, bool stillCurrent) { return !queuedAfter && stillCurrent; }
 
         // One log line per target: "compat precedence: <fix> on <type>.<method> (<asm> <mvid8>): <result>".
         public static string Line(Target t, string mvid8, string result)

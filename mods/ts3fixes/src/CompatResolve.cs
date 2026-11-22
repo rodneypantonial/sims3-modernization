@@ -6,6 +6,7 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.DreamsAndPromises;
+using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Objects.Gardening;
 using Sims3.Gameplay.Services;
@@ -36,7 +37,9 @@ namespace Ts3Fixes
             new Type[] { typeof(CrDu0) },
             new Type[] { typeof(CrOa0), typeof(CrOa1), typeof(CrOa2), typeof(CrOa3), typeof(CrOa4), typeof(CrOa5), typeof(CrOa6), typeof(CrOa7), typeof(CrOa8), typeof(CrOa9), typeof(CrOa10), typeof(CrOa11), typeof(CrOa12), typeof(CrOa13), typeof(CrOa14), typeof(CrOa15), typeof(CrOa16), typeof(CrOa17), typeof(CrOa18), typeof(CrOa19), typeof(CrOa20), typeof(CrOa21), typeof(CrOa22), typeof(CrOa23) },
             new Type[] { typeof(CrOr0), typeof(CrOr1), typeof(CrOr2), typeof(CrOr3), typeof(CrOr4), typeof(CrOr5), typeof(CrOr6), typeof(CrOr7), typeof(CrOr8), typeof(CrOr9), typeof(CrOr10), typeof(CrOr11), typeof(CrOr12), typeof(CrOr13), typeof(CrOr14), typeof(CrOr15), typeof(CrOr16), typeof(CrOr17), typeof(CrOr18), typeof(CrOr19), typeof(CrOr20), typeof(CrOr21), typeof(CrOr22), typeof(CrOr23) },
-            new Type[] { typeof(CrBr0) } };
+            new Type[] { typeof(CrBr0) },
+            new Type[] { typeof(CrBh0), typeof(CrBh1) },
+            new Type[] { typeof(CrBc0), typeof(CrBc1) } };
 
         internal static void ApplyCompatPrecedence()
         { // reapply-safe: each target once (sCrDone)
@@ -97,6 +100,12 @@ namespace Ts3Fixes
                     if (type.GetMethod(t.Method, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, args, null) == null)
                     { args = new Type[] { typeof(SimDescription), typeof(OccultTypes) }; hook = "Remove2Hook"; stub = "Remove2Orig"; }  // older NRaas Common builds
                     break;
+                case CompatResolveCore.BirthHave:
+                    if (!typeof(Pregnancy).IsAssignableFrom(type)) return "not a Pregnancy subclass, left alone";
+                    args = Type.EmptyTypes; hook = "HaveHook"; stub = "HaveOrig"; break;
+                case CompatResolveCore.BirthCleanup:
+                    if (CrBirthFields(type) == null) return "no BabyShouldBeBorn / mNewborns on the type, left alone";
+                    args = Type.EmptyTypes; hook = "CleanupHook"; stub = "CleanupOrig"; break;
                 default: return "unknown kind";
             }
             const BindingFlags decl = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
@@ -222,6 +231,147 @@ namespace Ts3Fixes
                 finally { sBrcModRuns.Remove(this); }
             }
             public bool RunOrig() { return false; }
+        }
+
+        // birthroute around a mod's own birth step (Enhanced Hospitals' donor / surrogate pregnancies: HaveTheBaby without base,
+        // their own HaveBabyHospital* interactions). BrHave's F3 / F1 / F2 steps and BrCleanupStep's F5 on the mod's types; the
+        // home-birth switch, the homeless-mom hospital and the BabyIsComing restore are EA-flow steps and stay EA-only (docs/328
+        // §7). Household, selected and unknown-scope moms (IsNpcSim false) keep the 1-minute re-have, as in BrHave.
+        public class CrBh0 : Pregnancy
+        {
+            public void HaveHook()
+            {
+                Sim mom = null;
+                int act = CompatResolveCore.BmOff;
+                try { act = CrBirthBefore((object)this as Pregnancy, mMom, HaveTheBaby, out mom); } catch (Exception) { PatchCounters()[2442]++; act = CompatResolveCore.BmOff; }
+                if (act == CompatResolveCore.BmNothing || act == CompatResolveCore.BmDefer) return;
+                HaveOrig();
+                if (act == CompatResolveCore.BmRun) try { CrBirthAfter((object)this as Pregnancy, mom, HaveTheBaby); } catch (Exception) { PatchCounters()[2442]++; }
+                if (sBmrMom != null) BmrFailQueued((object)this as Pregnancy, mMom);  // harness repro only (CompatResolveChecks.cs)
+            }
+            public void HaveOrig() { }
+        }
+        public class CrBh1 : Pregnancy
+        {
+            public void HaveHook()
+            {
+                Sim mom = null;
+                int act = CompatResolveCore.BmOff;
+                try { act = CrBirthBefore((object)this as Pregnancy, mMom, HaveTheBaby, out mom); } catch (Exception) { PatchCounters()[2442]++; act = CompatResolveCore.BmOff; }
+                if (act == CompatResolveCore.BmNothing || act == CompatResolveCore.BmDefer) return;
+                HaveOrig();
+                if (act == CompatResolveCore.BmRun) try { CrBirthAfter((object)this as Pregnancy, mom, HaveTheBaby); } catch (Exception) { PatchCounters()[2442]++; }
+                if (sBmrMom != null) BmrFailQueued((object)this as Pregnancy, mMom);  // harness repro only (CompatResolveChecks.cs)
+            }
+            public void HaveOrig() { }
+        }
+        public class CrBc0 { public void CleanupHook() { CrBirthCleanup(this); CleanupOrig(); } public void CleanupOrig() { } }
+        public class CrBc1 { public void CleanupHook() { CrBirthCleanup(this); CleanupOrig(); } public void CleanupOrig() { } }
+
+        static readonly Dictionary<Type, FieldInfo[]> sCrBirthF = new Dictionary<Type, FieldInfo[]>();
+
+        // { BabyShouldBeBorn, mNewborns } of a mod's birth interaction (public fields, as on EA's HaveBabyHospital), else null
+        static FieldInfo[] CrBirthFields(Type t)
+        {
+            FieldInfo[] f;
+            if (sCrBirthF.TryGetValue(t, out f)) return f;
+            FieldInfo b = t.GetField("BabyShouldBeBorn", BindingFlags.Instance | BindingFlags.Public), n = t.GetField("mNewborns", BindingFlags.Instance | BindingFlags.Public);
+            f = typeof(InteractionInstance).IsAssignableFrom(t) && b != null && b.FieldType == typeof(bool) && n != null && n.FieldType == typeof(List<Sim>) ? new FieldInfo[] { b, n } : null;
+            sCrBirthF[t] = f;
+            return f;
+        }
+
+        // The Sim who gives birth: a surrogate pregnancy's mSurrogateMom (null until the mod sets it: then no step of ours), else mMom.
+        static Sim CrBirthMom(Pregnancy p, Sim mMom)
+        {
+            for (Type t = p.GetType(); t != null && t != typeof(Pregnancy); t = t.BaseType)
+            {
+                FieldInfo f = t.GetField("mSurrogateMom", kInstAll | BindingFlags.DeclaredOnly);
+                if (f != null) return f.GetValue(p) as Sim;
+            }
+            return mMom;
+        }
+
+        // The mod's birth interaction in the mom's queue with the birth due (BrBirthInteraction for the mod's types).
+        static InteractionInstance CrBirthQueued(Sim mom, Assembly modAsm)
+        {
+            InteractionQueue q = mom.InteractionQueue;
+            if (q == null) return null;
+            foreach (InteractionInstance ia in q.InteractionList)
+            {
+                if (ia == null || ia.GetType().Assembly != modAsm) continue;
+                FieldInfo[] f = CrBirthFields(ia.GetType());
+                if (f != null && (bool)f[0].GetValue(ia)) return ia;
+            }
+            return null;
+        }
+
+        static int CrBirthBefore(Pregnancy p, Sim mMom, AlarmTimerCallback reHave, out Sim mom)  // reHave: the mod's HaveTheBaby (protected: bound in the hook)
+        {
+            mom = null;
+            if (!ShortcutOn("birthroute") || p == null) return CompatResolveCore.BmOff;
+            mom = CrBirthMom(p, mMom);
+            if (mom == null || mom.HasBeenDestroyed || mom.SimDescription == null) return CompatResolveCore.BmOff;
+            ulong id = mom.SimDescription.SimDescriptionId;
+            bool current = mom.SimDescription.Pregnancy == p, npc = IsNpcSim(mom);
+            BrState st;
+            sBr.TryGetValue(id, out st);
+            long now = SimClock.CurrentTicks;
+            float waitLeft = 0f;
+            if (npc && st != null && st.Attempts > 0)
+            {
+                long left = st.Last + SimClock.ConvertToTicks(BirthRetryWaitMin(true, true, st.Attempts), TimeUnit.Minutes) - now;
+                if (left > 0 && now >= st.Last) waitLeft = SimClock.ConvertFromTicks(left, TimeUnit.Minutes);
+            }
+            int act = CompatResolveCore.BirthModBefore(true, current, current && CrBirthQueued(mom, p.GetType().Assembly) != null, npc, waitLeft > 0f);
+            if (act == CompatResolveCore.BmNothing) { if (!current) sBr.Remove(id); PatchCounters()[2471]++; }
+            else if (act == CompatResolveCore.BmDefer)
+            {
+                mom.AddAlarm(Math.Max(1f, waitLeft), TimeUnit.Minutes, reHave, "Re-have the baby.", AlarmType.AlwaysPersisted);
+                PatchCounters()[2469]++;
+            }
+            return act;
+        }
+
+        static void CrBirthAfter(Pregnancy p, Sim mom, AlarmTimerCallback reHave)
+        {
+            if (mom == null || mom.SimDescription == null) return;
+            int[] c = PatchCounters();
+            ulong id = mom.SimDescription.SimDescriptionId;
+            InteractionInstance queued = CrBirthQueued(mom, p.GetType().Assembly);
+            if (CompatResolveCore.BirthModRearm(queued != null, mom.SimDescription.Pregnancy == p))
+            {
+                mom.AddAlarm(kBirthLostRetryMin, TimeUnit.Minutes, reHave, "Re-have the baby.", AlarmType.AlwaysPersisted);  // F2
+                c[2470]++;
+                return;
+            }
+            if (queued == null) { sBr.Remove(id); return; }  // the mod ended the pregnancy itself (no hospital)
+            BrState st;
+            if (!sBr.TryGetValue(id, out st))
+            {
+                if (sBr.Count > 256) sBr.Clear();  // shortcut: a storm of distinct moms starts over
+                sBr[id] = st = new BrState();
+            }
+            st.Attempts++;
+            st.Last = SimClock.CurrentTicks;
+            st.LastKind = 1;
+            if (IsNpcSim(mom) && st.Attempts >= 2) BrPlaceNearHospital(mom, queued.Target as RabbitHole);
+            if (st.Watch != AlarmHandle.kInvalidHandle) mom.RemoveAlarm(st.Watch);
+            st.Watch = mom.AddAlarm(kBirthWatchdogMin, TimeUnit.Minutes, reHave, "Re-have the baby.", AlarmType.AlwaysPersisted);  // F2 watchdog
+            c[2474]++;
+        }
+
+        // before the mod's birth Cleanup: BrCleanupStep (failed / completed counts, F5) on the mod's fields
+        static void CrBirthCleanup(object self)
+        {
+            try
+            {
+                InteractionInstance ii = self as InteractionInstance;
+                FieldInfo[] f = ii == null ? null : CrBirthFields(ii.GetType());
+                if (f == null) return;
+                if (BrCleanupStep(ii.InstanceActor as Sim, (bool)f[0].GetValue(ii), f[1].GetValue(ii) != null)) f[0].SetValue(ii, false);
+            }
+            catch (Exception) { PatchCounters()[2442]++; }
         }
 
         // doorgen after NRaas Common's occult add / remove (each NRaas assembly has its own copy): the same occult-source refresh
