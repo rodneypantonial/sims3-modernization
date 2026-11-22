@@ -2,7 +2,8 @@
 
 Status: **design only.** Nothing built, nothing run. Rodney's idea (approved for design 2026-11-22). Branch
 `feature/far-sim-model-1122`. Prior art: docs/326 (branch `feature/unbounded-sim-research-1122`); op costs for the
-spread queue: docs/325 (inst-probe, in progress).
+spread queue: docs/325 (inst-probe, in progress). Rodney's decisions of 2026-11-22 are in §11 and applied in every
+section below.
 
 Inputs: docs/322 (cost by distance band, measured), docs/320 (large worlds, §5 fog of war, §7 region streaming),
 docs/321 (unbounded sweep, lane A lifecycle hub), docs/243 (unseen-lots thread study: tick skipping measured dead,
@@ -24,8 +25,14 @@ quoted). Tags: **[verified]** read in the decompile, the tuning XML or our code;
   ("snap"). Then EA runs it live again. One owner per Sim at any time: EA or the model.
 - First target: T3 with the Sim object kept, hidden and inert (stage 2a). The static check (§5) finds this safe for
   references and saves; it saves CPU, not memory. T4 (SimDescription only, stage 2b) is what a 4x or streamed world
-  needs for memory, and it has five real risks (§5.6). The largest is NRaas Overwatch `RecoverMissingSims`, which
-  rebuilds missing residents every day.
+  needs for memory. It is opt-in and default off even with the model on. Its five risks (§5.6) each get a guard. The
+  largest is NRaas Overwatch `RecoverMissingSims`, which rebuilds missing residents every day; our runtime precedence
+  stops it from touching T4 Sims (§5.6).
+- Far Sims are not frozen: NPC-NPC relationships, skills and career performance drift by seed, bounded, and never
+  touch a relationship with a household Sim (§2.7). The model also proposes visits, with a distance-decay weight, and
+  the real game spawns and runs them (§3.9).
+- The model stays active with NRaas StoryProgression installed and takes precedence at runtime where they conflict
+  (§4).
 - Household Sims, the selected Sim, Sims of unknown scope and any Sim about to touch the household are always live.
   Default off. Nothing goes into the .sims3. No Sim is ever culled.
 - Ceiling gain: most of the 195-251 ms/s above. Realised share after exclusions, residuals and churn: 50-80%
@@ -47,13 +54,16 @@ must not grow with world size (AGENTS.md "Build for unbounded worlds").
    (docs/271).
 2. **Always live** (§3.6): any Sim about to interact with the household is promoted before it happens. Relationships
    with household Sims change only through real interactions.
-3. **Default off.** ts3fixes `farsim` (master) + per-tier sub-switches; native `[FarSim] Enabled=0`.
+3. **Default off.** ts3fixes `farsim` (master) + per-tier sub-switches (`farsimt2`, `farsimt3`, `farsimt4`); native
+   `[FarSim] Enabled=0`. `farsimt4` stays off even when `farsim` is on (decision 5).
 4. **Sidecar only, deltas only.** Nothing new in the .sims3. Before every save the model flushes (T3: computed state
    applied to the real object, so EA writes EA state). `<Save>.farsim.json` holds only the generator version and
    pending events (§2.5), with a size cap and pruning. A missing or mismatched sidecar is ignored and logged ("clean
    up our damage on load").
-5. **Big life events stay with EA** (births, deaths, marriages, moves, age-ups, promotions): EA story progression or
-   NRaas StoryProgression decide them (§4). The model never invents a life event.
+5. **Big life events stay with story progression** (births, deaths, marriages, moves, age-ups, promotions): EA story
+   progression or NRaas StoryProgression decide them (§4). The model never invents a life event; its drift (§2.7)
+   stays below every life-event threshold. Where NRaas StoryProgression and the model conflict on a model-owned Sim,
+   ours takes precedence at runtime (§4, decision 4).
 6. **Never cull.** No Sim, household or description is ever deleted to save cost (docs/326 P5; TS4 culling lost
    favourites [community]). T4 removes only a Sim *object*, and only through EA's own paths (§5.6).
 7. **Clean up on load.** A load with the switch off, or after a crash while Sims were parked, leaves only EA state:
@@ -88,9 +98,12 @@ the tie holds).
 - The T3 edge at 450 m sits just inside docs/322's 400 m edge, so almost all of BP's and IP's dominant band becomes
   T3. The 400-450 m slice stays T2 [inferred: small, the band is 600 m wide].
 - SV's cost sits in 150-400 m. So in SV, T2 is the tier that matters, and T2 is the riskiest gain. docs/322 found
-  per-Sim cost flat under the existing throttles, and docs/243 found cadence skips ~0 [measured]. T2 therefore ships
-  only if its own A/B shows a gain (phase P5). Fallback for SV: lower the T3 edge to ~300 m once shadow calibration
-  (§10 P1) shows the model is close enough at that distance.
+  per-Sim cost flat under the existing throttles, and docs/243 found cadence skips ~0 [measured]. **Decision R3
+  (§11):** T2 may gain nothing, and that is accepted. T2 is the hand-off tier on the way to T3 (safe points, partial
+  credit, pre-expand), so it ships with T3 even without its own gain: household-exempt and default off like the rest.
+- **Decision 1:** radii 150 / 200 / 450 m. The T3 edge is then set **per world** (ini key per world name, default
+  450 m) to ~300 m where shadow calibration (§10 P1) shows the model is close enough at that distance. SV is the first
+  candidate.
 - No re-cut of the band edges is needed: the docs/322 probe can be rerun with `Bands=150,200,450,1000` to read T1 /
   T2 / T3 shares directly.
 
@@ -160,7 +173,7 @@ Model formula per commodity between plan-block edges (closed form, no stepping):
   - fun rises in a leisure block.
 - **Snap clamp:** applied motives are clamped to >= -40. An NPC never snaps into distress, which would start an
   expensive autonomy chain the moment it goes live and could fire `Motive.MotiveDistress` / social-worker paths
-  [inferred design choice]. EA itself starts a new townie with fresh `initialMin..initialMax` values, so NPC motives
+  (decision 2, Rodney 2026-11-22). EA itself starts a new townie with fresh `initialMin..initialMax` values, so NPC motives
   at instantiation are already not continuous [verified, `MotiveTuning` initial values].
 
 These are allowed fakes for Sims the player does not control (unseen-Sim fallback rule). They never touch household
@@ -223,6 +236,38 @@ older than 7 sim-days are pruned [inferred size: a handful per save].
 EA restores every resident Sim object as today: EA has no rebuild pass for missing residents, the objects come back
 from the save (§5.3) [verified]. Each eligible far Sim is demoted to T3 at the next periodic pass, with t0 = load time
 and its loaded motives as v0. So no snap-point data has to be saved.
+
+### 2.7 Seeded drift: relationships, skills, career performance (decision 3)
+
+A model-owned Sim's life does not freeze. Its NPC-NPC relationships, skills and (T4 only) career performance drift
+by seed. The drift is computed lazily for the elapsed days and applied at snap or at the save flush, the single
+apply point (docs/326 P8).
+
+Common rules:
+- **Deterministic and versioned:** each delta comes from `H_v(SimDescriptionId, otherId or skillId, dayIndex,
+  worldId, logRevision)`, so the same save and day give the same drift on every machine. A generator version change
+  applies only to later days (§2.1).
+- **Driven by the plan, not invented:** a delta needs a plan reason. Two Sims share a block (coworkers in one rabbit
+  hole, a visit to an NPC friend, the same community lot in the same block), or a leisure block maps to a skill.
+- **Bounded per day and per far stretch** (a far stretch runs from demotion to the next promotion; caps are ini
+  values).
+- **Applied through EA's own APIs** at snap (relationship LTR setter, `SkillManager` add-points path, career
+  performance setter), so EA's own clamps, level-ups and listeners run. Exact method names are confirmed in P0
+  [inferred: EA's public setters; to verify].
+- **Never** touches a relationship in which either side is a household Sim, the selected Sim or a Sim of unknown
+  scope. The pair filter is the shared household predicate (§1.2), checked for both ids.
+
+| Kind | Delta per plan reason | Bounds | Stays below |
+|---|---|---|---|
+| NPC-NPC relationship (LTR) | seeded in [-1, +2] per shared block, sign biased by the pair's current LTR and trait compatibility | +-3 per pair per day, +-15 per far stretch | the romance, steady, engaged, married and enemy state changes: drift moves LTR only inside the pair's current relationship state; state changes stay with story progression |
+| Skill points | seeded share (0.25-0.5) of EA's own gain rate for that skill x leisure hours | +1 skill level per far stretch; never a skill the Sim has not started | — (a level-up fires EA's own NPC level-up path at snap) |
+| Career performance (T4 only) | seeded step toward EA's level average, sign from mood at snap | +-10 points per sim-day | promotion and demotion: those stay with EA's own work-day evaluation |
+
+In T3, work blocks run EA's own work interaction (§3.4). Career performance therefore stays real there and gets no
+drift, so nothing is counted twice. In T4 there is no object at work, so the seeded career drift stands in for it.
+
+Shadow calibration (§10 P1) compares the drift distributions with what EA's full simulation gives over the same days
+(LTR change per pair-day, skill points per Sim-day, performance per work day) and tunes the shares and bounds.
 
 ## 3. Ownership, hand-off and snap rules
 
@@ -313,19 +358,19 @@ These promote the Sim to T1 **before** they happen:
 - it is in a situation with a household Sim, or the household travels to its current lot.
 
 Relationship changes with household Sims therefore come only from real EA interactions on a live Sim. NPC-NPC
-relationship and skill changes do not happen while the model owns the Sim [design choice; EA's own un-instantiated
-townies gain nothing either, §11 Q3].
+relationships, skills and (T4) career performance drift by seed while the model owns the Sim (§2.7, decision 3).
 
 ### 3.7 Observation promotes (docs/326 #7)
 
-These count as viewer points or as direct promotion triggers:
-- the map view (the Sims shown on it);
-- the Sim info / relationship panel of a Sim;
-- the phone contact list (the Sim being called);
-- hover and Edit Town.
+Decision 8: "looking" at a Sim promotes it in exactly these cases:
+- the Sim info panel of that Sim;
+- the relationship panel (the Sims listed in it);
+- the phone contact list (the contacts shown);
+- selecting the Sim on the map.
 
-A promotion from a UI view goes through the queue with TTV = 0. Map view does not promote all far Sims at once: only
-the Sims the UI actually shows (thumbnails), within the queue budget. Hook points still to find (§11 Q8).
+Hover and map thumbnails do **not** count; nor does simply opening the map view. A promotion from a UI view goes
+through the queue with TTV = 0. A list (relationship panel, contacts) promotes its entries in list order within the
+queue budget. Hook points are found in P0.
 
 ### 3.8 Arrivals and ambient roles (docs/326 #11, #12)
 
@@ -345,11 +390,40 @@ Ambient walk-by roles (joggers, idle-service roles) fill only near viewers, by t
 named Sims**. EA's own `RoleManagerTask` / `CarNpcManager` keep choosing who fills them [verified as EA's spawn path,
 §5.1]. The model only says how many roles a far zone needs (zero).
 
-### 3.9 Visitors and traffic
+### 3.9 Visitors: the model proposes visits (decision 9)
 
-The model decides **who and when**; EA does the rest. "Sim X visits the household at 15:00" comes from EA's own visit
-decision. The model prebuilds X live at ~13:00, out of view, and EA's normal visit code walks X in. Cars driving
-through are EA's ambient traffic, unchanged. The model never fakes a visitor.
+**How EA makes a visit** [verified]: a visit is not scheduled. An NPC's autonomy (or a phone call) pushes `VisitLot`
+to another household's lot (`Phone` pushes `VisitLot.Singleton` at the callee's `LotHome`). When the Sim arrives,
+`Sim.LotChanged` sees a lot that is not its home and has a household, and calls `VisitSituation.Create(sim, lot)`.
+That runs the doorbell, greeting, socializing and leave logic. `VisitSituation.IsTooLateToVisit` blocks the
+unacceptable night hours (`kStartUnacceptableVisitTime` .. `kEndUnacceptableVisitTime`).
+
+A model-owned Sim runs no autonomy, so without a proposal far friends would never visit. The model therefore
+**proposes visits** the way EA's autonomy would choose them, and the real game spawns and runs them:
+
+1. **Candidates**, once per household lot per sim-day, lazily on first need: model-owned NPCs (T3 / T4) with a
+   relationship to a household Sim. Sims in T1 / T2 still visit through EA's own autonomy, so nothing is counted
+   twice.
+2. **Weight** per candidate:
+   `w = base x rel(LTR, relationship kind) x decay(T) x ea_ok`
+   - `rel`: rises with the best LTR to any household Sim; family, best friend and romance kinds get higher factors
+     [inferred factors; tuned in P1].
+   - `decay(T) = 1 / (1 + (T / T0)^2)`: falls with travel time T from the Sim's plan lot at the visit hour to the
+     household lot (route distance / the Sim's travel speed: car, bike or walk from its description; straight-line
+     distance x 1.3 when no route length is known). T0 = ~15 sim-min [inferred]. People farther away visit less
+     often, but never zero, so Sims from far locations still visit.
+   - `ea_ok`: EA's own conditions, called, not copied: not `IsTooLateToVisit` at the arrival time; not at work or
+     school then (`Occupation.IsWorkHour`); the household lot accepts visitors (lot and situation checks EA's visit
+     path uses); not already visiting.
+   - `base`: calibrated so that the total visit rate of a far friend set matches what EA's autonomy gives the same
+     Sims when they run live (P1 shadow).
+3. **Draw:** a seeded draw per day picks zero or more visits and their hour inside the visitor's free blocks. Each
+   becomes an event-log entry (§2.5), so it is deterministic and survives a save if pending.
+4. **Run:** the visitor is prebuilt live `PrebuildHours` before (§6.3), out of view. At the visit hour the model
+   pushes EA's own `VisitLot` interaction to the household lot at non-user priority. From then on EA owns everything:
+   the route in (walk-in, §3.8), `VisitSituation`, greeting, leave. The model never fakes a visitor.
+
+Cars driving through are EA's ambient traffic, unchanged.
 
 ### 3.10 Food, bills and objects on their lot
 
@@ -379,13 +453,29 @@ through are EA's ambient traffic, unchanged. The model never fakes a visitor.
     finding, career pushes and parties.
   - It dereferences `CreatedSim` 343 times with 93 null checks, many of the rest inside try/catch (heuristic count).
   - In T3 these see a live object, so they work as today, through the on-demand guard. In T4 they would instantiate
-    behind our queue's back.
-  - First version: T3 with the guard; T4 **stands down** while NRaas StoryProgression or Overwatch is installed
-    (§5.6). Rodney decides whether T3 also stands down (§11 Q4).
+    behind our queue's back unless guarded.
+  - **Decision 4: we override it and stay active.** The model runs with NRaas StoryProgression installed, and where
+    the two conflict on a model-owned Sim, ours takes precedence at runtime:
+    - *Its instantiate path:* our guard hooks NRaas's helpers by method name at load (`Instantiation.Perform`,
+      `PerformOffLot`, `EnsureInstantiate`, `ManagerSim.Instantiate`). Every call for a model-owned description goes
+      through our one-instance guard (§5.5): it returns the existing Sim, or builds through our queue at TTV 0, in
+      age-up order. They all end in EA's `SimDescription.Instantiate` choke point as well, which our guard also
+      holds.
+    - *Its actions on a model-owned Sim:* a scenario that pushes an interaction, moves the Sim or starts a situation
+      promotes it first through the on-demand guard. The scenario then runs on a real Sim (its effect is real).
+    - *Its repairs that fight the model:* scenario code that rewrites a model-owned Sim's state the model also
+      writes (for example its motive repair in `ManagerHousehold`) is skipped for model-owned Sims, and the model's
+      state wins at snap. The list of such sites comes from the P0 census of NRaas reads and writes.
+    - *Its bugs:* fixed ourselves in ts3fixes behind switches, with an upstream PR and a note to the author where they
+      are real NRaas bugs (AGENTS.md "Bugs in other mods"). NRaas has no license: its source is read and cited for
+      behaviour only, never copied or ported line by line.
+  - If NRaas internals change (method not found at load), the hook logs and the model falls back to promoting the Sim
+    on any NRaas touch it can see (pushes, positions), never to standing down silently.
 - **NRaas Overwatch** `RecoverMissingSims` (default `kRecoverMissingSims = true`) runs once a day at its alarm hour.
   For every household with a home lot it rebuilds each missing Sim through `RecoverMissingSimTask` ->
   `Instantiation.Perform`. It skips placeholders, boarding-school students, parents away, early vacation returners and
-  SimPort travellers [verified]. It undoes T4 daily. It does not affect T3.
+  SimPort travellers [verified]. Left alone, it would undo T4 daily; it does not affect T3. **Decision: we override
+  it** (mechanism in §5.6).
 - **Aging:** `AgingManager` alarms run on descriptions [verified, mostly null-checked: 8 of 12 uses]. An age-up of a
   T3 Sim promotes it first, through the guard. In T4, EA's age-up of a description without a body
   (`AgeTransitionWithoutCake`; `AgingState` builds out of world) must never meet a second instantiate from our queue
@@ -429,11 +519,19 @@ sleeps inside its work interaction). On top of that:
 - the native locomotion agent update and `[UnseenAnim]` pose skip it (ownership flag, §3.1).
 
 A hidden Sim would otherwise still run its task, needs and alarms [inferred]. That is why the parked interaction and
-the frozen motives are needed, not only the hide. Whether its object-bound alarms still fire is open (§11 Q7).
+the frozen motives are needed, not only the hide. Its object-bound alarms are held until promotion (decision 7, below).
 
 Safety: the object, its alarms and every reference stay valid, so the 293 unguarded `CreatedSim.` uses (§5.4) see a
 real Sim [verified count, inferred safety]. Saves contain the object as today (§5.3). Hidden and inert state is
 runtime-only: on load the Sim is a normal Sim again (rule 7).
+
+**Alarms on a T3 Sim wait until it goes live (decision 7).** An alarm whose owner object is a model-owned Sim (buff
+timeouts, skipping-work, per-Sim situation alarms) is held when it comes due instead of running on the parked Sim. At
+promotion the held alarms fire once each, in due-time order, before the Sim's first live tick. A repeating alarm fires
+once, not once per missed period. Global alarms that only read the Sim (the work-day alarm, §3.4) are not held.
+Mechanism: a hook on EA's alarm dispatch that checks the alarm's owner against the ownership table [inferred: alarm
+owner field and dispatch site to confirm in P0]. At the save flush, held alarms stay EA's (the object is saved with its
+alarms not yet run), so the .sims3 holds plain EA state.
 
 ### 5.3 Save and load
 
@@ -500,12 +598,40 @@ Reading of the census:
 - Reads that do not build the Sim (the 293 unguarded `CreatedSim.` uses) are not covered by the choke point
   [inferred]. In T3 they meet a real object. In T4 they are the risk list below.
 
+**One-instance guard per SimDescription** (risk decision: duplicates and builds during a deferred age-up are guarded
+and verified):
+- A per-`SimDescriptionId` build state: `none`, `building`, `live`. Every build path (EA's `Instantiate` choke point,
+  `Placeholder.Rematerialize`, NRaas's helpers, our queue) checks it first.
+  - `live` with a `CreatedSim`: return that Sim, build nothing.
+  - `building`: the second caller waits for the first build and gets its Sim (the `AgeUpDupInst.cs` semantics,
+    #553); never a second build.
+- **Age-up ordering:** if the description has a deferred age-up in progress (`AgingState` waiting in
+  `PreInstantiateSim` for its outfit), the queue does not start a build. The age-up's own instantiate runs first, and
+  the queue's op then finds `live` and becomes a no-op promotion. Our queue never calls `Instantiate` while an age-up
+  holds the description.
+- Dispose side: `Sim.Dispose` of a Sim that is not the description's current `CreatedSim` must not clear it
+  (docs/612 `simdisposelink`); the guard moves to `none` only when the current Sim is disposed.
+- Self-tests (pure state machine, `tools/selftest/farsim`): two concurrent requests give one build; a request during
+  `building` returns the first Sim; age-up first then queue gives no build; dispose of a stale Sim keeps `live`; a
+  failed build returns to `none` and logs.
+- Correctness repros: `farsim-dup-build` (two build paths on one description in the same tick: one Sim, counter
+  `dupBuildBlocked` > 0, no duplicate in `LotManager.Actors`) and `farsim-ageup-build` (age-up of a T4 Sim while the
+  queue wants to promote it: one Sim with the new age, no null reference).
+
 ### 5.6 T4 (stage 2b): risks and the placeholder variant
 
-Top 5 risks [verified sites, inferred effect]:
+Top 5 risks [verified sites, inferred effect] and their guards:
 1. **NRaas Overwatch `RecoverMissingSims`** rebuilds every missing resident once a day: thrash plus a full build burst
-   at its alarm hour.
-2. **Object-bound alarms are lost** (pregnancy, work-skipping, buff timeouts); time does not pass for them.
+   at its alarm hour. **Guard (we override it, runtime precedence), two layers:**
+   - T4 residents are demoted through EA's `Sim.Placeholder` path (below). Overwatch skips Sims with a placeholder
+     [verified], so its daily pass never sees them as missing.
+   - A hook on Overwatch's per-Sim recovery (where it queues `RecoverMissingSimTask`, resolved by name at load)
+     skips any description our ownership table marks as model-owned, placeholder or not. If the method is not found,
+     the one-instance guard (§5.5) still turns its `Instantiation.Perform` call into a queue promotion at TTV 0 (one
+     Sim, no duplicate), and a counter logs it.
+2. **Object-bound alarms are lost** (pregnancy, work-skipping, buff timeouts); time does not pass for them. Guard:
+   pregnant Sims are never T4 (§5.3); with the placeholder variant the Sim's alarms are handled as EA handles a
+   placeholder child's [inferred; P0 static check].
 3. **293 unguarded + 86 copied-then-used `CreatedSim` uses** in EA code. Unguarded by area: Skills 75, Careers 46,
    ActorSystems 31, ActiveCareers 28, Roles 14. Risky sites: `AgingState.AgeTransitionCompleted` (age-down
    `IsPet`), `BuffMalePregnancy.OnTimeOutUpdated`, `OccultWitch.OnRemoval`, `School.UpdateDetention` /
@@ -514,19 +640,26 @@ Top 5 risks [verified sites, inferred effect]:
    `CelebrityManager` alarms (docs/588 P4). ts3fixes: 53 files use `CreatedSim`, 28 of 36 direct uses are checked; the
    one real unchecked use (`Batch582iLogic.cs`, `TargetSim.CreatedSim.BuffManager`) is inside a try/catch.
 4. **Double build:** two rebuilds at once, or one during a deferred age-up, give a null reference or a duplicate Sim
-   (docs/512, docs/612, #553).
+   (docs/512, docs/612, #553). Guard: the one-instance guard and age-up ordering (§5.5), with self-tests and two
+   repros.
 5. **Build cost on approach:** each rebuild is a full Sim build (outfit, compositor, init) as the player gets close.
    That is the stutter we are trying to remove, plus placement risk (`residentspawnslot`). The budgeted queue,
    prebuild and docs/325 costs address it. EA has no load-time rebuild pass (§5.3).
 
-**Placeholder variant (preferred T4 design):** demote a T4 resident through EA's own `Sim.Placeholder` path (the one
-EA uses for NPC children without a caregiver) instead of a bare destroy. Overwatch skips placeholders, and EA's own
-`Placeholder.Rematerialize` rebuilds them. Open: whether the placeholder path is safe for adults and how often it runs
-with Overwatch installed (§11 Q6).
+**Placeholder variant (the T4 design, decision 6):** demote a T4 resident through EA's own `Sim.Placeholder` path
+(the one EA uses for NPC children without a caregiver) instead of a bare destroy. Overwatch skips placeholders, and
+EA's own `Placeholder.Rematerialize` rebuilds them through the choke point. Adults may use it, behind two gates
+before `farsimt4` can be switched on:
+- a static check (P0): every reader of `Sim.Placeholder` and every caller of `DematerializeChildren` /
+  `Rematerialize`, for age tests or child-only assumptions (caregiver monitor, `AgeUpNpcSituation`), plus what the
+  save writes for a placeholder;
+- a correctness repro `farsim-placeholder-adult`: an adult NPC demoted to a placeholder, saved, reloaded,
+  rematerialized on approach; one Sim, same description, no script errors, Overwatch installed and not rebuilding it.
 
 **Verdict:** T3 (2a) is safe enough to build behind the switch: references, alarms and saves stay EA's [verified
-precedents, inferred whole]. T4 (2b) stays opt-in, stands down with NRaas Overwatch / StoryProgression, uses the
-placeholder variant, excludes pregnant Sims, and needs the save matrix and a docs/325 cost before any default.
+precedents, inferred whole]. T4 (2b) is opt-in and default off even with the model on (decision 5). It uses the
+placeholder variant, overrides Overwatch and NRaas StoryProgression at runtime instead of standing down, excludes
+pregnant Sims, and needs the save matrix and a docs/325 cost before anyone switches it on.
 
 ## 6. Spread queue
 
@@ -534,7 +667,7 @@ placeholder variant, excludes pregnant Sims, and needs the save matrix and a doc
 
 | Op | T3 | T4 | Sliceable |
 |---|---|---|---|
-| Demote | capture + hide + inert | capture + placeholder / destroy (EA path) | no (one Sim) |
+| Demote | capture + hide + inert | capture + EA `Sim.Placeholder` path (§5.6) | no (one Sim) |
 | Promote | apply + unhide | instantiate / rematerialize (EA path) + apply | no; outfit build in the prebuild window (§6.6) |
 | Move (block edge) | move hidden object to the next plan lot | none | no (cheap) |
 | Plan | build day plan | same | yes (pure, cheap) |
@@ -605,7 +738,9 @@ From docs/322 §3 (attribution shares with heavy tools on; seam self cost ~3.4 m
 Estimates [inferred]:
 - **T3 ceiling** (>= 400 m, every Sim eligible): BP ~190, IP ~219, SV ~27 ms/s attributed.
 - **T2 ceiling** (150-400 m at 1/N cadence): unknown. docs/243 and docs/322 found cadence skips ~0, so T2 counts as 0
-  until P5 measures it. If the T3 edge moves to ~300 m after calibration, SV gains up to ~half of its 167 ms/s.
+  here. It ships anyway as the hand-off tier (decision R3, §11); its gain is whatever P5 measures. Where the T3 edge
+  moves to ~300 m for a world after calibration (decision 1), SV gains up to ~half of its 167 ms/s.
+- **Drift and visit proposals** (§2.7, §3.9): evaluated lazily at snap or once per household lot per day; ~0.
 - **Exclusions** (role, situation, relationship-tied, mid-interaction Sims): unknown; P1 shadow measures them. Assume
   20-40% of far Sims are excluded at any time.
 - **T3 residual:** an inert object still shows up in `LotManager.Actors`, in AutShadow `AddRow` per Sim (docs/321
@@ -680,14 +815,14 @@ off, with the household exemption in code and a repro per fix (AGENTS.md). Order
 
 | Phase | Work | Agent time | Game runs |
 |---|---|---|---|
-| P0 | Prerequisites: docs/321 lane A hub (lot load / unload generation + managed hook) and caps M1 / M3 / M5 / M6; docs/325 op costs (other agent); facade census refined (§5.4: exact call sites per read for phone, invite, story progression) | ~2-3 h lane A + ~1 h census | 1 correctness + travel / save matrix (lane A) |
-| P1 | **Shadow calibration, our machine only, before any timing:** compute plan and state for far Sims with EA still running them; when a far Sim comes near (or for a sample, every sim-hour), compare model vs EA (motive error per commodity, lot match, activity match); count eligible / excluded Sims by reason; rerun the docs/322 probe with `Bands=150,200,450,1000` | ~1-2 h | smoke + 3 x 10 min (BP / IP / SV) |
-| P2 | **T3 demote / promote** behind `farsim`, ownership table, parked interaction, frozen motives, physical facade (block-edge moves), lazy motive reads, on-demand guard, flush before save, always-live hooks, observation hooks | ~4-6 h | 9 correctness repros (below) |
-| P3 | Spread queue with TTV priority, hysteresis pass, pre-expand ring, prebuild, loading-screen batching | ~1-2 h | 2 jobs (camera sweep, travel) |
-| P4 | T3 timing: in-load A/B on BP / IP / SV | ~30 min | smoke + 3 x 2 arms x 10 min |
-| P5 | T2 reduced cadence, own A/B; ships only on a measured gain | ~2-4 h | 2 runs |
-| P6 | Story progression: EA night with T3 Sims; NRaas StoryProgression / Overwatch with T3 | ~1-2 h | 2 jobs (EA SP night, NRaas core) |
-| P7 | **T4 placeholder variant**, sidecar event log, load-time pass, save matrix (save-change rules), Overwatch stand-down | ~4-6 h | save matrix + 3 timing |
+| P0 | Prerequisites and static checks: docs/321 lane A hub (lot load / unload generation + managed hook) and caps M1 / M3 / M5 / M6; docs/325 op costs (other agent); facade census refined (§5.4: exact call sites per read for phone, invite, story progression); census of NRaas StoryProgression / Overwatch reads, writes and instantiate sites on model-owned Sims (§4); EA setters for drift (§2.7); alarm owner and dispatch site (§5.2); UI hook points for decision 8 (§3.7); placeholder static check for adults (§5.6) | ~2-3 h lane A + ~2-3 h static | 1 correctness + travel / save matrix (lane A) |
+| P1 | **Shadow calibration, our machine only, before any timing:** compute plan, state, drift and visit proposals for far Sims with EA still running them; when a far Sim comes near (or for a sample, every sim-hour), compare model vs EA (motive error per commodity, lot, activity, LTR change per pair-day, skill points per Sim-day, visits per friend-day by distance); count eligible / excluded Sims by reason; set the per-world T3 edge (450 m or ~300 m, decision 1); rerun the docs/322 probe with `Bands=150,200,300,450,1000` | ~2-3 h | smoke + 3 x 10 min (BP / IP / SV) |
+| P2 | **One-instance guard** (§5.5) with self-tests, first, since every later phase builds Sims through it | ~1 h | 2 repros (`farsim-dup-build`, `farsim-ageup-build`) |
+| P3 | **T2 + T3 demote / promote** behind `farsim` / `farsimt2` / `farsimt3`: ownership table, T2 cadence as the hand-off tier, parked interaction, frozen motives, held alarms (decision 7), physical facade (block-edge moves), lazy motive reads, on-demand guard, flush before save, always-live hooks, observation hooks (decision 8), seeded drift (§2.7) | ~5-7 h | correctness repros 1-10 (below) |
+| P4 | Spread queue with TTV priority, hysteresis pass, pre-expand ring, prebuild, loading-screen batching; visit proposals with distance decay (§3.9) | ~2-3 h | 3 jobs (camera sweep, travel, visit rate) |
+| P5 | Timing: T3 in-load A/B on BP / IP / SV; T2 on vs off inside it (measured, ships as the hand-off tier either way) | ~30 min | smoke + 3 x 2 arms x 10 min, + 1 T2 arm pair |
+| P6 | NRaas override (decision 4): hooks on its instantiate helpers and repair sites, our precedence, fixes for its bugs we hit (upstream PRs); EA story progression night with T3 Sims | ~2-4 h | 3 jobs (EA SP night, NRaas core SP night, NRaas scenario touching a T3 Sim) |
+| P7 | **T4 placeholder variant** (`farsimt4`, default off even with the model on), Overwatch override (§5.6), sidecar event log, career drift, save matrix (save-change rules) | ~4-6 h | save matrix + `farsim-placeholder-adult` + Overwatch repro + 3 timing |
 | P8 | 4x world proof with `tools/world-gen.ts` (docs/320 §1.5) | ~1-2 h | 3 jobs |
 
 **Correctness repros** (each a `tools/harness/repros.json` entry with off / on arms, rewind on):
@@ -708,29 +843,47 @@ off, with the household exemption in code and a repro per fix (AGENTS.md). Order
 8. `farsim-ageup-parked`: age-up of a T3 Sim; in T4, an age-up while the queue wants to instantiate the Sim.
 9. `farsim-work-day`: a far NPC's work day runs EA's work interaction in the rabbit hole, and pay equals the off
    arm's.
+10. `farsim-drift-bounds`: three sim-days with a far NPC friend group; NPC-NPC LTR, skill and (T4) performance deltas
+    within bounds and identical on a rerun of the same save; every relationship with a household Sim unchanged
+    (counter `driftHousehold` = 0).
+11. `farsim-visit-far`: a far friend of the household (> 450 m) visits within the expected rate, walks in through
+    `VisitSituation`; a nearer friend visits more often over a 3-day run (decay check).
+12. `farsim-held-alarms`: a T3 Sim with a buff timeout due while parked; it fires once at promotion, not while parked.
+13. `farsim-nraas-sp`: NRaas StoryProgression scenario targeting a T3 Sim (move-in or situation): promoted by our
+    hook first, one Sim, the model's state wins on conflicting repairs.
+14. `farsim-dup-build`, `farsim-ageup-build` (§5.5), `farsim-placeholder-adult` and `farsim-overwatch` (Overwatch's
+    daily recovery leaves T4 Sims alone; counter `owRecoverSkipped` > 0, no build) (§5.6).
 
 **Timing:** in-load A/B (`profile.ab`) on BP / IP / SV, 10 min per arm, Bin state `apex`, with the docs/322 band probe
 on to read the band table per arm. Judge by sim ms/s by band, hitch p99 / p99.9 / max and sim it/s (AGENTS.md
 regression bars). queue.ts runs the measurement smoke first. No timing run before P1 shadow passes.
 
-## 11. Open questions for Rodney
+## 11. Decisions (Rodney, 2026-11-22) and open questions
 
-1. **Radii:** start with docs/326's 150 / 200 / 450 m, or move the T3 edge to ~300 m for SV after shadow calibration?
-2. **Snap clamp:** OK that far NPCs never snap into distress (motives >= -40)?
-3. **NPC-NPC life while model-owned:** no relationship, skill or career-performance change (EA's own townies without
-   objects gain nothing either; work stays EA's). Acceptable, or should the plan grant seeded skill and relationship
-   drift?
-4. **NRaas StoryProgression:** run T3 with the on-demand guard (proposed), or stand down entirely when it is installed?
-5. **T4:** stay opt-in until a 4x / streamed world needs it (proposed), or ship to everyone once the save matrix
-   passes?
-6. **T4 placeholder variant:** OK to use EA's NPC-child `Placeholder` path for adult residents, if a static check and a
-   repro show it is safe?
-7. **Hidden Sim alarms (T3):** object-bound alarms (buff timeouts, skipping-work) on a parked Sim fire normally. Let
-   them run, or defer them to promotion? Needs one repro.
-8. **Observation hooks:** which UI points count as "looking" (map thumbnails, Sim info, relationship panel, phone
-   contacts, hover)? Hook points are still to be found.
-9. **Visitor decisions:** keep EA's own visit and party choices only (proposed; the model just prebuilds the chosen
-   Sim), or let the model propose NPC visits too?
+Rodney decided the open questions of the first version of this doc on 2026-11-22. Each is applied in the section
+named.
+
+| # | Question | Decision | Where |
+|---|---|---|---|
+| 1 | Radii | 150 / 200 / 450 m; the T3 edge is set per world to ~300 m after shadow calibration where the model is close enough | §1.3, §10 P1 |
+| 2 | Snap clamp | yes: far NPCs never snap back into distress (motives >= -40) | §2.2 |
+| 3 | NPC-NPC life while model-owned | relationships, skills and career performance **drift by seed**: deterministic, versioned seed, bounded, never touching relationships with household Sims | §2.7 |
+| 4 | NRaas StoryProgression | **override it and fix it ourselves**: our guard covers its instantiate path, the model stays active with it installed, ours takes precedence at runtime; NRaas source read / cite only, never copied | §4 |
+| 5 | T4 | opt-in, default off even when the far-Sim model is on | §1.2, §5.6 |
+| 6 | Placeholder path for adults | allowed, behind a static check plus a repro | §5.6 |
+| 7 | Alarms on a hidden T3 Sim | wait until it goes live | §5.2 |
+| 8 | What counts as "looking" | Sim info, relationship panel, phone contacts, map selection; not hover, not map thumbnails | §3.7 |
+| 9 | Visits | the model **proposes visits too**, following EA's visit logic; frequency falls with distance (distance-decay weight with relationship strength and EA's visit conditions); the real game spawns and runs the visit | §3.9 |
+| R1 | NRaas Overwatch `RecoverMissingSims` | override it: it must not undo T4 (placeholder path it skips, plus our hook winning) | §5.6 risk 1 |
+| R2 | Duplicate Sims, build during a deferred age-up | guard and verify: one-instance guard per SimDescription plus age-up ordering, self-tests and repros | §5.5 |
+| R3 | T2 may gain nothing | accepted: T2 ships as the hand-off tier to T3 without its own gain, household-exempt and default off | §1.3, §7, §10 P5 |
+
+Open questions that remain (to settle in P0 / P1, not blocking):
+1. Visit decay constant T0 and the `rel` factors: calibrated in P1 against EA's live visit rate; Rodney to check the
+   resulting visits per friend-week feel right in play.
+2. Drift bounds (§2.7): first values are guesses; P1 compares them with EA's full simulation.
+3. If NRaas renames or removes the hooked methods in a later version, the model falls back to promote-on-touch (§4);
+   is a log line enough, or should the player see a notice?
 
 ## 12. Proposed docs/51 entries (not written; reserve with `node tools/registry.ts reserve ledger` when building)
 
