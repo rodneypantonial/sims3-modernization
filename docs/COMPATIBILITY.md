@@ -1,6 +1,6 @@
 # Compatibility with other mods
 
-Date: 2026-11-22 (scan of our v0.3.1 mods with their release settings). Data: [`docs/data/compat-matrix.csv`](data/compat-matrix.csv) (717 rows).
+Date: 2026-11-22 (scan of our v0.3.1 mods with their release settings). Data: [`docs/data/compat-matrix.csv`](data/compat-matrix.csv) (827 rows; ranks 101-500 being added, see Coverage).
 
 **Every verdict here comes from a static code-overlap scan, not from playing the game with the mod. "No overlap" does not guarantee that a mod works with ours, and "overlap" does not mean it is broken.**
 
@@ -33,8 +33,8 @@ The scan reads a mod file (it never runs it) and compares it with what our mods 
 | `mod`, `file` | Mod name and the file's place in a Mods folder or MTS download |
 | `kind` | `script`, `tuning`, `script+tuning`, `cc`, `archive` (could not be read here) or `empty` |
 | `overlap` | Which of our features (and their switches) touch the same code; `[off by default]` marks features whose switches are off in the release |
-| `verdict` | `no overlap` (612 rows), `overlap` (104), `overlap, off by default` (0: the mod only touches features that are off), `unknown` (1) |
-| `status` | Overlap rows only: `in our test setup` (7), `same code, not tested together` (96), `known limit` (1) |
+| `verdict` | `no overlap` (698 rows), `overlap` (128), `overlap, off by default` (0: the mod only touches features that are off), `unknown` (1) |
+| `status` | Overlap rows only: `in our test setup` (7), `same code, not tested together` (120), `known limit` (1) |
 | `note` | Our reading of the row, when there is one |
 | `evidence` | What the scan saw (for example "overrides X::Y" or "replaces module Z"), tagged with the scan it came from |
 
@@ -43,6 +43,7 @@ An overlap means a mod and one of our features reach the same game code. It show
 ## Coverage
 
 - **All 100** of Mod The Sims' 100 most downloaded TS3 game mods (list of 2026-11-22). Every download was scanned: 49 mods from 2026-11-05 were rescanned and the other 51 were downloaded for this scan ([docs/24](24-community-re-projects.md)). 842 files in total, together with our test install.
+- **Ranks 101-500 (in progress, started 2026-11-22):** the script mods among Mod The Sims' ranks 101-500 (all dates) plus the tuning and other override mods dated 2014 or later: 218 items (153 script, 65 tuning/override; CC-like and miscellaneous items left out). Scanned so far: 48 items, 110 files: no overlap 86, overlap 24. Skipped as too big and without script or tuning: HD Textures Terrain Pack (666599, 3.5 GB of textures) and More BITS! soundtrack (635893, 0.9 GB of audio). Sources: [docs/24](24-community-re-projects.md).
 - Our own test install: NRaas ErrorTrap and Overwatch, the Sims 3 Store packages, simler90's core mod and other fixes.
 - A player's Mods folder of 108 files (Dalexlol, issue #165, scanned 2026-11-02). These rows were not rescanned and still reflect our mods as of 2026-11-02.
 
@@ -109,9 +110,18 @@ Seen on our setup, not caused by our mods, and not proven for every setup. If yo
   - `compat-scan.ts` names the tool's output files and flags packages that replace a game string table.
   - After merge mode, known-bad checks by file name no longer work; checks by resource key still do.
 
-### Not scanned yet
+### Ranks 101-500: new overlap rows
 
-- **GoHere** and **Story Progression**: they build on trip types we patch.
+Most new rows are the same base-method overlap as the interaction mods above (`cleanupvfx`, `initstacktrace`, `serviceshowalarm`): Working Sim's Bed, Modern Elevators, More Vampire Powers, Eat Outside Restaurant, Online Center, Canning Station Overhaul, Toddlers Extra Activities, Enhanced Vampires, Yoga Mod, Pick Up Toddler Fixes. Rows that reach more of our code:
+- **Job Overhaul (gamefreak130, 629524):** overlaps our trip fixes (go home, rabbit holes, safe spots). Static audit pending.
+- **University Student Union and Library shells (611709):** our visit-arrival fixes and shell lighting.
+- **The Randomizer Mod (668302)** and **Gardener Service 2 (575912):** our service fixes (`serviceshowalarm`, `serviceleave`).
+
+### NRaas mods
+
+The NRaas source was read for StoryProgression, GoHere and 17 more NRaas mods ([docs/318](318-mod-audit.md), NRaas section). The release files are not scanned here: nraas.net asks for no automated downloads.
+- **StoryProgression:** its trips go through our fixes; our own fixes to EA's story progression go idle while it runs; Sims it creates skip three of our Sim-creation fixes. Game test written (queue `compat-sp-1122`), not run.
+- **GoHere:** the largest overlap found. Our fallbacks for off-screen Sims deliberately leave NRaas interactions alone, and GoHere puts its own interaction on most NPC trips, so much of that work of ours does not run with it. Not tested in game.
 
 ## Our scan, for developers
 
