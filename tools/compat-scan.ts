@@ -417,6 +417,7 @@ function run() {
       if (!['.package', '.zip', '.rar', '.7z', '.asi', '.dbc'].includes(ext)) continue;
       const u: Unit = { mod: basename(f, extname(f)), file: label(root, f), kind: new Set(), asms: [], findings: [], keys: new Set() };
       if (OURS.test(u.mod)) continue;
+      if (ext === '.rar' && existsSync(`${firstVolume(f)}.unpacked`)) continue; // later volume of a multi-part .rar unpacked from part 1
       if ((ext === '.rar' || ext === '.7z') && existsSync(`${f}.unpacked`)) continue; // its unpacked copy (<archive>.unpacked/) is scanned instead
       if (ext === '.rar' || ext === '.7z') { u.unknown = `${ext.slice(1)} archive: unpack needed (tar -xf <archive> -C <archive>.unpacked)`; }
       else if (ext === '.asi') {
@@ -514,6 +515,11 @@ function run() {
 let cg: any;
 const await_import_callgraph = () => cg;
 
+/** Part 1 of a multi-volume rar (x.part2.rar / x.part02.rar -> x.part1.rar / x.part01.rar); other files unchanged. */
+export function firstVolume(f: string): string {
+  const m = /^(.*\.part)(\d+)\.rar$/i.exec(f);
+  return m && Number(m[2]) > 1 ? `${m[1]}${'1'.padStart(m[2].length, '0')}.rar` : f;
+}
 function selfCheck() {
   const assert = (cond: unknown, msg: string) => { if (!cond) throw new Error(`compat-scan self-check: ${msg}`); };
   const src = `using Sims3.Gameplay.Core;\nType helper = typeof(LotManager).GetNestedType("RunStuckCheckHelper", BindingFlags.NonPublic);
@@ -615,6 +621,7 @@ function selfCheck() {
   if (existsSync(join(REPO, 'mods', 'ts3fixes', 'src'))) assert(o.defaults.get('gohome') === true && o.defaults.get('venuememoverify') === false && o.defaults.size > 500
     && o.targets.some((t) => t.feature === 'AutOffload' && t.method === 'CalculateSimEnvironmentScore') && o.targets.some((t) => t.on) && o.targets.some((t) => t.on === false), 'ts3fixes switch defaults / Hook swaps');
   if (existsSync(join(REPO, 'native', 'ts3native'))) assert(nativeHooks().length > 50, 'ts3native hook addresses');
+  assert(firstVolume('a/x.part2.rar') === 'a/x.part1.rar' && firstVolume('x.part03.rar') === 'x.part01.rar' && firstVolume('x.part1.rar') === 'x.part1.rar' && firstVolume('y.rar') === 'y.rar', 'multi-volume rar part 1');
   console.log('compat-scan self-check ok');
 }
 
