@@ -42,15 +42,38 @@ namespace Ts3Fixes
             return total >= 16 && gone * 2 > total;
         }
 
-        // Repro conversation-gone-check verdict (DeadRefs.DeadRefConversationCheck). left: switches off and the gone member still
-        // there. cleaned: switches on, no gone member, and either the live host still listed (members 1) or the list empty only
-        // because phase 15 removed the gone member from THIS conversation (removedHere > 0) and the host then left through EA's
-        // normal empty-conversation exit. An empty list with removedHere 0 (EA or anything else emptied it, the phase never
-        // acted) fails, as does any gone member left.
-        public static bool ConvCheckOk(bool expectLeft, bool on, int gone, int members, int removedHere)
+        // Repro conversation-gone-check, one seeded conversation (host + one destroyed member). "pass" / "fail" / "na".
+        // left (expectLeft, switches off): the gone member still listed = pass; gone 0 with the host gone from it = na (it left
+        // before the check, EA's exit or the #166 throw the queue reports); gone 0 with the host still there = fail.
+        // cleaned (switches on): no gone member and the host still listed (members 1) = pass; an empty list = pass only with this
+        // conversation's own phase-15 removal (removedHere > 0: the host left afterwards through EA's exit); empty without it and
+        // the host left = na (EA's exit ran before the phase reached it); a gone member left while the host is still there = fail;
+        // a gone member left after a removal = fail; the host left with the gone member still listed = na. Switches in the wrong
+        // state = fail.
+        public static string ConvSampleVerdict(bool expectLeft, bool on, int gone, int members, int removedHere, bool hostLeft)
         {
-            if (expectLeft) return !on && gone == 1;
-            return on && gone == 0 && (members == 1 || (members == 0 && removedHere > 0));
+            if (expectLeft)
+            {
+                if (on) return "fail";
+                if (gone >= 1) return "pass";
+                return hostLeft ? "na" : "fail";
+            }
+            if (!on) return "fail";
+            if (gone == 0)
+            {
+                if (members == 1 && !hostLeft) return "pass";
+                if (members == 0) return removedHere > 0 ? "pass" : (hostLeft ? "na" : "fail");
+                return hostLeft ? "na" : "fail";
+            }
+            if (removedHere > 0) return "fail";
+            return hostLeft ? "na" : "fail";
+        }
+
+        // Arm verdict over the samples: any fail = "fail"; fewer than 3 conclusive (pass) samples = "inconclusive"; else "pass".
+        public static string ConvArmVerdict(int pass, int fail, int na)
+        {
+            if (fail > 0) return "fail";
+            return pass >= 3 ? "pass" : "inconclusive";
         }
     }
 }

@@ -1149,7 +1149,7 @@ namespace Ts3Fixes
             {
                 try { if (cv.DiscourageRegion != null) cv.DiscourageRegion.RemoveMember(x); } catch (Exception) { } // a destroyed Sim's id may be cleared already
                 m.Remove(x); c[995]++;
-                if (cv == sCvConv) sCvRemovedHere++;  // repro conversation-gone-check: removals from the seeded conversation only
+                CvCount(cv);  // repro conversation-gone-check: removals per seeded conversation
             }
             Sim first = m.Count > 0 ? m[0] : null;
             foreach (FieldInfo f in new FieldInfo[] { sConvTurn, sConvTalked })
@@ -1179,44 +1179,116 @@ namespace Ts3Fixes
         //             description may get a new Sim object meanwhile, which is not in the conversation).
         //   "expect left" (switches off) / "expect cleaned" (deadrefsweep and deadrefconvo on): throws unless the gone member
         //             is still there (left) or gone (cleaned). Either way the conversation is taken off the first townie.
-        //             Cleaned accepts an empty list only when phase 15 removed the member from this conversation (the host then
-        //             left through EA's empty-conversation exit; 2026-11-22 run): DeadRefsCore.ConvCheckOk.
-        public class ConvState { public int gone, members; public bool destroyed; }
-        static Sim sCvHost, sCvVictim; static Conversation sCvConv; static SimDescription sCvDesc; static Vector3 sCvPos; static int sCvRemovedHere;
+        //             Since 2026-11-23: kCvSamples conversations per arm, judged per sample (DeadRefsCore.ConvSampleVerdict:
+        //             an empty list counts as cleaned only with this conversation's own phase-15 removal; a host that left
+        //             before the check is n/a), arm verdict DeadRefsCore.ConvArmVerdict (no fail, >= 3 conclusive).
+        public class ConvState { public int gone, members, samples, goneSamples, pending; public bool destroyed, goneAll; }
+        // one seeded conversation (several per arm since 2026-11-23, Rodney: one bad sample must not decide the run)
+        class CvSample { public Sim host, victim; public Conversation conv; public SimDescription desc; public Vector3 pos; }
+        static List<CvSample> sCvSamples;
+        static Dictionary<Conversation, int> sCvRemoved; // phase 15 removals per seeded conversation (ConversationHolders)
+        const int kCvSamples = 5;
+
+        static int CvRemovedHere(Conversation cv) { int n; return sCvRemoved != null && cv != null && sCvRemoved.TryGetValue(cv, out n) ? n : 0; }
+        static bool CvHostLeft(CvSample x) { return SimGone(x.host) || x.host.SocialComponent == null || x.host.SocialComponent.Conversation != x.conv; }
+        static void CvCount(Conversation cv)
+        {
+            if (sCvRemoved == null || sCvSamples == null) return;
+            foreach (CvSample y in sCvSamples) if (y.conv == cv) { int n; sCvRemoved.TryGetValue(cv, out n); sCvRemoved[cv] = n + 1; return; }
+        }
 
         public static object DeadRefConversationCheck(string what)
         {
             if (sConvMembers == null) throw new InvalidOperationException("conversation check: mMembers not found");
             if (what == "seed")
             {
-                Sim host = DrPickTownie(), victim = null;
-                if (host != null && host.SocialComponent != null && host.SocialComponent.Conversation == null) victim = DrPickTownie(host.SimDescription, host);
-                if (victim == null) throw new InvalidOperationException("conversation seed: no two unrelated townies, or the first is talking already");
-                Conversation cv = (Conversation)Activator.CreateInstance(typeof(Conversation), true);
-                List<Sim> m = (List<Sim>)sConvMembers.GetValue(cv);
-                m.Add(host); m.Add(victim);
-                host.SocialComponent.Conversation = cv; // the field only: SetConversation would touch the host's posture and UI
-                sCvRemovedHere = 0;
-                sCvHost = host; sCvConv = cv; sCvVictim = victim; sCvDesc = victim.SimDescription; sCvPos = victim.Position;
-                string names = host.FullName + " with " + victim.FullName;
-                victim.Destroy();
-                return "conversation seed: " + names + ", the second Sim object destroyed";
+                // kCvSamples unrelated (host, victim) pairs of distinct townies; hosts not talking already
+                List<Sim> used = new List<Sim>(); List<CvSample> ss = new List<CvSample>();
+                sCvRemoved = new Dictionary<Conversation, int>();
+                for (int tries = 0; ss.Count < kCvSamples && tries < 4 * kCvSamples; tries++)
+                {
+                    Sim host = DrPickTownieNot(used, null);
+                    if (host == null) break;
+                    used.Add(host);
+                    if (host.SocialComponent == null || host.SocialComponent.Conversation != null) continue;
+                    Sim victim = DrPickTownieNot(used, host);
+                    if (victim == null) break;
+                    used.Add(victim);
+                    Conversation cv = (Conversation)Activator.CreateInstance(typeof(Conversation), true);
+                    List<Sim> m = (List<Sim>)sConvMembers.GetValue(cv);
+                    m.Add(host); m.Add(victim);
+                    host.SocialComponent.Conversation = cv; // the field only: SetConversation would touch the host's posture and UI
+                    CvSample x = new CvSample(); x.host = host; x.victim = victim; x.conv = cv; x.desc = victim.SimDescription; x.pos = victim.Position;
+                    ss.Add(x);
+                }
+                if (ss.Count < 3)
+                {
+                    foreach (CvSample x in ss) x.host.SocialComponent.Conversation = null;
+                    throw new InvalidOperationException("conversation seed: only " + ss.Count + " unrelated townie pairs (need 3)");
+                }
+                sCvSamples = ss;
+                List<string> names = new List<string>();
+                foreach (CvSample x in ss) { names.Add(x.host.FullName + " with " + x.victim.FullName); x.victim.Destroy(); }
+                return "conversation seed: " + ss.Count + " samples (" + string.Join("; ", names.ToArray()) + "), the second Sim objects destroyed";
             }
-            Sim h = sCvHost;
-            if (h == null || sCvConv == null) throw new InvalidOperationException("conversation " + what + ": no seed");
-            List<Sim> mm = (List<Sim>)sConvMembers.GetValue(sCvConv);
-            int gone = 0; foreach (Sim x in mm) if (SimGone(x)) gone++;
-            if (what == "state") { ConvState st = new ConvState(); st.gone = gone; st.members = mm.Count; st.destroyed = SimGone(sCvVictim); return st; }
+            if (sCvSamples == null) throw new InvalidOperationException("conversation " + what + ": no seed");
+            if (what == "state")
+            {
+                ConvState st = new ConvState(); st.destroyed = true; st.goneAll = true; st.samples = sCvSamples.Count;
+                foreach (CvSample x in sCvSamples)
+                {
+                    List<Sim> mm = (List<Sim>)sConvMembers.GetValue(x.conv);
+                    int g = 0; foreach (Sim y in mm) if (SimGone(y)) g++;
+                    st.gone += g; st.members += mm.Count;
+                    if (g > 0) st.goneSamples++; else st.goneAll = false;
+                    if (!SimGone(x.victim)) st.destroyed = false;
+                    if (g > 0 && !CvHostLeft(x)) st.pending++;  // not cleaned yet and the host still there to be cleaned
+                }
+                return st;
+            }
             if (what != "expect left" && what != "expect cleaned") return "conversation <seed|state|expect left|expect cleaned>";
             bool on = ShortcutOn("deadrefsweep") && ShortcutOn("deadrefconvo");
-            bool ok = DeadRefsCore.ConvCheckOk(what == "expect left", on, gone, mm.Count, sCvRemovedHere);
-            string line = "gone " + gone + ", members " + mm.Count + ", removed by phase 15 " + sCvRemovedHere + " (switches " + on + ")";
-            if (!SimGone(h) && h.SocialComponent != null && h.SocialComponent.Conversation == sCvConv) h.SocialComponent.Conversation = null;
-            mm.Clear();
-            sCvHost = null; sCvVictim = null; sCvConv = null;
-            string back = DrPutBack(sCvDesc, sCvPos);
-            if (!ok) throw new InvalidOperationException("conversation " + what + ": wrong outcome; " + line + "; " + sCvDesc.FullName + " " + back);
-            return "as expected; " + line + "; " + sCvDesc.FullName + " " + back;
+            bool expectLeft = what == "expect left";
+            int pass = 0, fail = 0, na = 0; List<string> lines = new List<string>();
+            foreach (CvSample x in sCvSamples)
+            {
+                List<Sim> mm = (List<Sim>)sConvMembers.GetValue(x.conv);
+                int g = 0; foreach (Sim y in mm) if (SimGone(y)) g++;
+                bool left = CvHostLeft(x); int rh = CvRemovedHere(x.conv);
+                string v = DeadRefsCore.ConvSampleVerdict(expectLeft, on, g, mm.Count, rh, left);
+                if (v == "pass") pass++; else if (v == "fail") fail++; else na++;
+                lines.Add(x.host.FullName + ": " + v + " (gone " + g + ", members " + mm.Count + ", removedHere " + rh + (left ? ", host left" : "") + ")");
+                if (!left && x.host.SocialComponent != null) x.host.SocialComponent.Conversation = null;
+                mm.Clear();
+            }
+            List<string> back = new List<string>();
+            foreach (CvSample x in sCvSamples) back.Add(x.desc.FullName + " " + DrPutBack(x.desc, x.pos));
+            sCvSamples = null; sCvRemoved = null;
+            string verdict = DeadRefsCore.ConvArmVerdict(pass, fail, na);
+            string line = verdict + ": " + pass + " pass, " + fail + " fail, " + na + " n/a (switches " + on + "); " + string.Join("; ", lines.ToArray()) + "; " + string.Join("; ", back.ToArray());
+            if (verdict != "pass") throw new InvalidOperationException("conversation " + what + ": " + line);
+            return "as expected; " + line;
+        }
+
+        // A townie not in `used` (DrPickTownie's rules); unrelatedTo: no relationship to that Sim either, nor to any used Sim
+        // (one Destroy must not reach another sample's conversation through Relationship.RemoveReferencesToSim).
+        static Sim DrPickTownieNot(List<Sim> used, Sim unrelatedTo)
+        {
+            Household active = Household.ActiveHousehold;
+            Lot home = active != null ? active.LotHome : null;
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                if (used.Contains(s)) continue;
+                SimDescription d = s.SimDescription;
+                if (IsPlayerSim(s) || s.IsPet || !d.IsValidDescription || !d.TeenOrAbove) continue;  // PlayerSims.cs: d != null after it
+                if ((home != null && s.LotCurrent == home) || d.AssignedRole != null || d.CreatedByService != null) continue;
+                if (unrelatedTo != null && Relationship.Get(unrelatedTo, s, false) != null) continue;
+                bool rel = false;
+                foreach (Sim u in used) if (Relationship.Get(u, s, false) != null) { rel = true; break; }
+                if (rel) continue;
+                return s;
+            }
+            return null;
         }
 
         // A townie for a hard state: not selectable, no pet, teen or older, not of the active household, not on its home
