@@ -1,6 +1,6 @@
 # 328. Compatibility rules: when an overlap actually breaks something
 
-Date: 2026-11-22. Status: **static** (rules written, scan layer built, applied to both matrices; the in-game proof queue `compat-rules-proof-1122` is written and **not run**). Step 1 of the three-step plan Rodney approved on 2026-11-22: (1) one rule per overlap kind, (2) prove the rules in game on a few sample mods, (3) put them into `compat-scan.ts` and offer them to Apex's ModConflicts. The step-3 code here is only the rule layer in `compat-scan.ts` (a new `rule` column, on by default). The `verdict` column is unchanged.
+Date: 2026-11-22. Status: **static** (rules written, scan layer built, applied to both matrices; the in-game proof queue `compat-rules-proof-1122` is written, queued behind the 11-22 chains, **not run yet**; §7 resolution: runtime precedence for 3 fixes on 13 mod methods built, default on, in the same queue). Step 1 of the three-step plan Rodney approved on 2026-11-22: (1) one rule per overlap kind, (2) prove the rules in game on a few sample mods, (3) put them into `compat-scan.ts` and offer them to Apex's ModConflicts. The step-3 code here is only the rule layer in `compat-scan.ts` (a new `rule` column, on by default). The `verdict` column is unchanged.
 
 Data: [`docs/data/compat-rules.json`](data/compat-rules.json) (every rule: id, kind, condition, outcome, player wording, evidence level, counter-examples). Code: `tools/compat-scan.ts` (`findingRule`, `rowRule`, `pairRule`, `moduleFacts`, `keyFinding`, `tuningOverlap`, `findingsFromEvidence`). Self-test: `node tools/compat-scan.ts --self-check` runs a fixture for every rule in the JSON file (no EA or mod content) and the regex cases.
 
@@ -110,9 +110,9 @@ The same rules decide Apex's pair reports (`pairRule`, and `keyFinding` + `findi
 
 Step 3 (later): the JSON rule file and these mappings go to Apex as a PR against `installer/ApexSetup.Core/ModConflicts.json` / `ModConflicts.cs`, after step 2.
 
-## 5. Step 2: proof queue (written, not run)
+## 5. Step 2: proof queue (queued 2026-11-22, waiter `probe-out/compat-wait-1122.sh`, after the sp-instantiate-guard chain)
 
-`tools/harness/queues/compat-rules-proof-1122.json`, 13 jobs, about 3.5-4 h; it also runs the `compat-overlap-1122` set, so it replaces that queue. v0.3.1 Steam release pair, release defaults, Apex + bridge, Baseline-IP. Sets: `docs/data/compat-rules-*-1122.json` (`tools/mod-set.ts build` first).
+`tools/harness/queues/compat-rules-proof-1122.json`, 14 jobs, about 4 h; it also runs the `compat-overlap-1122` set, so it replaces that queue. Master set m1122 (0.36.299-m1122), release defaults; group R on `ts3fixes.package.compat-resolve-1122`, Apex + bridge, Baseline-IP. Sets: `docs/data/compat-rules-*-1122.json` (`tools/mod-set.ts build` first).
 
 | group | rules | sample mods | PASS |
 |---|---|---|---|
@@ -120,6 +120,7 @@ Step 3 (later): the JSON rule file and these mappings go to Apex as a PR against
 | B | override-no-base, derives-hides (caveat) | Buy Takeout (413311), Moar Interactions (437344), Pool Jobs for Lifeguards (574660) | as A, assemblies in the script line; the mods' own actions keep working |
 | C | module-current, module-changed, pair-core-other-module | xCAS full Steam 1.67 (434270) with the test install's simler90 core | as A |
 | overlap set | the 21 overlap mods of compat-overlap-1122 | docs/data/compat-overlap-1122.json | as A; PASS moves them to "in our test setup" |
+| R | runtime precedence (§7.3) | Pool Jobs for Lifeguards (574660), Toddler Independence (655350), Bistro Set (513025); Store Updates repacks in the test install | 7 `compat precedence: ... ok` lines, none refused, 0 script errors, no crash or hang |
 | E | own-issues | Builder Stuff Make NPC Door Fix (450059), OFF only | a REPORT line: its world-load script error shows with none of our mods |
 | D | module-old (incompatible) | Debug Enabler 1.2.7 (343068), No Shoo base game (354513), 2x Weight patch 1.50 build (470349), each alone, OFF only | expected FAIL with our mods OFF (load error, script errors or hang), judged by hand; INCONCLUSIVE if it plays clean |
 
@@ -135,3 +136,54 @@ Open point for group D: the test install's simler90 core also replaces `Sims3Gam
 - Tuning disjointness without the game's base version treats a field that only one side has as that side's own.
 - The pair rules have no scanner here; Apex finds the pairs.
 - `docs/COMPATIBILITY.md` and the matrix CSV are not changed on this branch (branch `feature/compat-top500-1122` is still adding rows): the next matrix write (`--matrix`) adds the `rule` column, and the page's column table then needs a `rule` line.
+
+## 7. Resolution: their fix or ours (2026-11-22, branch `feature/compat-resolve-1122`)
+
+Rodney (2026-11-22): where a mod conflicts, use their fix when it is better than ours, make ours win when ours is better, and send per-mod setting fixes to Apex's setup installer. Every caveat and incompatible row of both matrices was compared statically: what the mod's method does (member tokens of its IL: calls, fields, strings, read locally, nothing copied) against what our fix does at the same place, then correctness, crash / hang / save safety, cost, the household rule and the audit evidence (docs/318, `known-bad-mods.json`).
+
+Verdicts: **OURS-BETTER** = our fix is missing for the mod's interactions and can sit around the mod's own code at run time; **THEIRS-BETTER** = the mod fixes the same EA bug better, so our feature would stand down; **EQUAL / COMPLEMENTARY** = no change: the mod has no copy of the bug we fix, or both fixes run side by side; **N/A (old build)** = the mod's copy of a game module is for an older patch: no fix comparison, the player needs the mod's current build.
+
+### 7.1 Counts
+
+| matrix | rows | OURS-BETTER | THEIRS-BETTER | EQUAL / COMPLEMENTARY | N/A (old build) |
+|---|---|---|---|---|---|
+| master | 46 (8 caveat, 38 incompatible) | 3 | 0 | 5 | 38 |
+| top500 branch | 62 (20 caveat, 42 incompatible) | 9 | 0 | 11 | 42 |
+
+### 7.2 Per row
+
+| mod (MTS id) | rows m / t | rule | their method vs our fix | verdict | resolution |
+|---|---|---|---|---|---|
+| Sims 3 Store Updates 021-040, 041-051 (test install) | 2 / 2 | override-no-base | `WOBake`, `TGCook`, `JuggleEggTrick`, `OnionVolcano` `Cleanup` never call `InteractionInstance.Cleanup` and never touch `mVfxs` [verified, IL tokens]: EA's effect-list leak (cleanupvfx) stays for them | OURS-BETTER | runtime precedence (7.3) |
+| More Romantic Interactions v2 (691427) | 1 / 1 | override-no-base | `ShowerTogetherX.Cleanup` exits its situation only, no base call, no `mVfxs` [verified, IL] | OURS-BETTER | runtime precedence |
+| Bistro Set (513025), both builds | 0 / 2 | override-no-base | `OFBOven+DoWaiterIdles.Cleanup` is an empty body [verified, IL: 1 instruction] | OURS-BETTER | runtime precedence |
+| Enhanced Vampires (648599) | 0 / 1 | override-no-base | 5 drink interactions' `Cleanup` destroy their jig only [verified, IL] | OURS-BETTER | runtime precedence |
+| Pool Jobs for Lifeguards (574660) | 0 / 1 | derives-hides | its `SurveyBeach.SurveyLot` copy adds the exit reason when the job is gone and goes on into `RescueCheck` [verified, IL; audit-confirmed crash, docs/318]: EA's bug, which lifeguardquit fixes for the game's class | OURS-BETTER | runtime precedence |
+| Toddler Independence (655350), both builds | 0 / 2 | override-no-base | its `OnPortalStart` copy (625 instructions vs EA's 326) waits on EA's `ActiveUserEntry.mbSleeping` in its **own** `mSleepingTasks` and adds an exit when the interaction is cancelled [verified, IL]; no deadline, so an NPC stuck on a stair waits for ever (stairwaitend). Their cancel exit stays | OURS-BETTER (deadline) + theirs kept (cancel) | runtime precedence |
+| Buy Takeout (413311) | 1 / 1 | override-no-base | `FoodDeliverySituation.OnServiceStarting` shows the Sim at once (`MakeServiceSimVisible`), sets no show alarm [verified, IL]: the alarm re-arm our serviceshowalarm fixes does not exist there | EQUAL / COMPLEMENTARY | none. Open, inferred: a route retry calls their method again, so the Sim is made visible once per retry (EA's over-decrement in another form); not built |
+| Moar Interactions (437344) | 1 / 1 | override-no-base | `UpgradeSituation.OnServiceStarting`: as Buy Takeout. `VisitLotWith` / `VisitCommunityLotWith.Run` are the mod's own visits (player-directed, household Sims, which visitonlot / visit shortcuts leave alone anyway) [inferred from the interaction names] | EQUAL / COMPLEMENTARY | none |
+| University More Shell Entries (611709) | 0 / 1 | override-no-base | `VisitCommunityLotLabLecture` / `...NpcFollower.Run` are the mod's feature (docs/202 §3.6.4: every community visit in an install with it) | EQUAL / COMPLEMENTARY | none; our placement shortcut already reaches its Run through `unseenfbtrip` (`VclSubHook*`, off by default) |
+| Chef's Plant (495651), 4 builds | 0 / 4 | override-no-base | `ChefPlant.UpdateGardeningSkillJournal` only logs harvests, no mushroom / collecting step [verified, IL]: the selected-Sim credit bug harvestextras fixes is mushroom-only | EQUAL / COMPLEMENTARY | none (the skipped fix has nothing to fix there) |
+| Enhanced Hospitals (666384) | 0 / 1 | override-no-base | donor / surrogate `HaveTheBaby` runs its own hospital flow [verified, IL] | EQUAL / COMPLEMENTARY | none; birthroute's route protection (F6) keys on the interaction priority, not on this method [inferred: their priority level not read] |
+| simler90 core (659969), compat-mods + test install | 2 / 2 | module-changed | 25 patched methods changed, nearly all by added calls (`simler90Extras.*`, null / household checks) [verified, IL diff]. Every one of our 25 hooks (6 more are off by default) calls the original on its normal path, so their version runs inside ours. Already integrated: sprecheck calls their story notification, the venue cleanup spread calls their four extras, petpoolorphan was built over their pet disposal. Same bug fixed twice, both harmless together: vampire hunt glow, Perform For Tips end for NPCs, uncle-check null guards. One gap: visitonlot's townie arrival (`Arrive()`) skips their `VisitCommunityLot.Run` and its added household check (unseen townies only) | EQUAL / COMPLEMENTARY | none |
+| NRaas ErrorTrap (test install) | 1 / 1 | module-changed | its `ScriptCore` changes `ScriptProxy.OnScriptError`; our errortraploop hook was built for that version and wraps it | EQUAL / COMPLEMENTARY | none |
+| 2x Weight and Fitness, old builds (470349) | 38 / 38 | module-old | a full `Sims3GameplaySystems` for patch 1.63 or older | N/A (old build) | installer notice: use the 1.66 / 1.67 / 1.69 build |
+| Debug Enabler 1.2.7 (343068), No Shoo (354513) | 0 / 4 | module-old | 2009 `Sims3GameplaySystems` copies | N/A (old build) | installer notice: remove |
+
+THEIRS-BETTER: none found. The closest cases are simler90's duplicates of three of our fixes; both run and neither undoes the other, so a stand-down would only save microseconds. **Stand-down list: unchanged** (S3MM, docs/291; the envlistmemoexact conflict list stays empty).
+
+### 7.3 Runtime precedence (built, default on)
+
+`mods/ts3fixes/src/CompatResolve.cs` + `CompatResolveCore.cs` (table), build `ts3fixes.package.compat-resolve-1122` (master m1122 sources + this). At tuning time and at every world load, for each loaded mod assembly in the table, our hook goes onto the mod's own method with `Patch` (the mod's files are never touched). Each hook calls the fix's shared step and is pass-through while that fix's switch is off; no new switch, no new counter slots (the fix's counters count these too). One line per target goes to `ts3native.log` at world load: `ts3fixes: compat precedence: <fix> on <type>.<method> (<assembly> <mvid8>): ok`, or why it was left alone.
+
+| fix | hook on | targets |
+|---|---|---|
+| cleanupvfx | after the mod's `Cleanup`: a live game disposes `mVfxs`, then nulls it (a build that does call the base finds null) | 11: Store 021-040 `WOBake`; Store 041-051 `TGCook`, `JuggleEggTrick`, `OnionVolcano`; MRI v2 `ShowerTogetherX`; Bistro `DoWaiterIdles`; Enhanced Vampires `CompelToDrink`, `AskForPermissionToDrink`, `CompelToDrinkAuto`, `CompelToDrinkMaster`, `CommandToDrink` |
+| lifeguardquit | before the mod's `SurveyBeach.SurveyLot` copy: the mod's own test (no occupation or no job) ends the loop, as EA's fix does | Pool Jobs for Lifeguards |
+| stairwaitend | around the mod's `OnPortalStart` copy: the 30 sim-minute deadline on the entry in the copy's own `mSleepingTasks` (`SweTasksOf` reads the subclass field); household, selected and unknown-scope Sims keep the wait | Toddler Independence (both builds) |
+
+Household rule: cleanupvfx and lifeguardquit are EA bug fixes exact for every Sim (as on the game's methods); stairwaitend keeps its `HouseholdExempt` test. Existing hook bodies are unchanged (saved task frames, docs/242 / 293); the stair hook's deadline step moved into shared helpers used only by the new hooks. Self-check: `node tools/selftest/compatresolve/run.ts` (table slots, loaded match, survey stop test, log line). In-game check: queue `compat-rules-proof-1122` job `ip-rules-r-resolve-on` (Pool Jobs, Toddler Independence, Bistro Set; the Store repacks are in the test install): PASS = 7 `ok` lines, none refused, 0 script errors, no crash or hang. Evidence level until then: static.
+
+### 7.4 Installer settings (for Apex's setup installer)
+
+`docs/data/compat-installer-settings.json`. No verified per-mod setting turns off a conflicting part, so `settings` is empty; the three `module-old` mods get player notices (no setting can fix an old module; the installer must not change mod files). `candidatesChecked` lists the rows where a setting was looked for. PR body draft for Apex: not opened (Rodney first).
