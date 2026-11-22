@@ -33,7 +33,7 @@ namespace Ts3Fixes
             new Type[] { typeof(CrDu0) } };
 
         internal static void ApplyCompatPrecedence()
-        {
+        { // reapply-safe: each target once (sCrDone)
             List<string> names = new List<string>();
             List<Assembly> asms = new List<Assembly>();
             foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) { names.Add(a.GetName().Name); asms.Add(a); }

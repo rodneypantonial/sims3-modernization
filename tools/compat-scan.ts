@@ -198,8 +198,9 @@ export function nativeHooks(dir = join(REPO, 'native', 'ts3native'), iniText = '
 // chain = base types, nearest first; hides = name(params) of every method the type declares that is no override (non-virtual or newslot); baseCalls = names of its methods whose IL
 // calls the same-named method of a type in its chain (undefined: IL not read); ilUnread = methods whose IL did not decode
 // statics = name(params) of every static method the type declares (static-copy rule)
-export type ModType = { asm: string; full: string; chain: string[]; virtuals: string[]; hides?: string[]; baseCalls?: string[]; ilUnread?: string[]; statics?: string[]; forwards?: string[] };
-export type Resolved = Target & { full: string; module: string; virtual: boolean; sigs?: string[] }; // sigs: params of the game's overloads
+export type ModType = { asm: string; full: string; chain: string[]; virtuals: string[]; hides?: string[]; baseCalls?: string[]; ilUnread?: string[]; statics?: string[]; forwards?: string[]; staticCalls?: Record<string, string[]> };
+// staticCalls = name(params) of a static -> the Type::method its IL calls (only statics named like a patched method)
+export type Resolved = Target & { full: string; module: string; virtual: boolean; sigs?: string[]; calls?: string[] }; // sigs: params of the game's overloads; calls: Type::method its overloads' IL calls
 // Rule facts (docs/328): base = the override calls the base method; hides = a same-named non-override method; current / changed =
 // replaced module built for this game version / the mod changed this patched method; same / script / tuning = same-key content;
 // standDown / unguarded = an ASI we step aside for / one that hooks our addresses with no stand-down. undefined = not read.
@@ -249,7 +250,9 @@ export function typeFindings(types: ModType[], replaced: string[], patched: Reso
   for (const t of types) for (const p of patched) {
     if (t.full === p.full || t.chain.includes(p.full) || !p.sigs?.length) continue;
     const want = new Set(p.sigs.flatMap((g) => [...(g ? [`${p.method}(${g})`] : []), `${p.method}(${p.full}${g ? ',' + g : ''})`])); // no-param statics (Startup(), Shutdown()) are too common to count
-    if (t.statics?.some((x) => want.has(x) && !t.forwards?.includes(x))) out.push({ kind: 'copies', text: `${t.full} has a static copy of ${p.full}::${p.method}`, feature: p.feature, switches: p.switches, on: p.on });
+    // call-graph match: when both call lists are read, the copy must make at least half of the game method's calls
+    const like = (x: string) => { const c = t.staticCalls?.[x]; if (!c || !p.calls?.length) return true; const m = new Set(c); return p.calls.filter((k) => m.has(k)).length * 2 >= p.calls.length; };
+    if (t.statics?.some((x) => want.has(x) && !t.forwards?.includes(x) && like(x))) out.push({ kind: 'copies', text: `${t.full} has a static copy of ${p.full}::${p.method}`, feature: p.feature, switches: p.switches, on: p.on });
   }
   return out;
 }
@@ -534,6 +537,16 @@ function members(a: any, keys: Set<string>): Map<string, string[]> {
   }
   return out;
 }
+/** Type::method targets of a method's call / callvirt / newobj instructions (throws when the IL does not decode). */
+function callTargets(m: any): string[] {
+  if (!m.rva || m.flags & 0x400 || m.impl & 0x1000 || m.flags & 0x2000) return [];
+  const b = m.asm.buf, p = cg.rva(m.asm, m.rva);
+  const ins = (b[p] & 3) === 2 ? cg.decodeIl(b, p + 1, b[p] >> 2) : cg.decodeIl(b, p + (b.readUInt16LE(p) >> 12) * 4, b.readUInt32LE(p + 4));
+  return [...new Set(ins.filter((x: any) => x.op === 0x28 || x.op === 0x6f || x.op === 0x73).map((x: any) => {
+    const r = cg.resolveMethodToken(m.asm, x.tok); if (r.m) return `${r.m.type.full}::${r.m.name}`;
+    const s = /^(.+)::([^:(]+)/.exec(r.stub ?? ''); return s ? `${s[1]}::${s[2]}` : '';
+  }).filter(Boolean))] as string[];
+}
 /** Which of a mod type's methods call their base method (IL `call` to the same name on a type in the chain). */
 // forwards = name(params) of its static methods that call a same-named method of another type (a wrapper, no copy: static-copy rule)
 function baseCallsOf(t: any, chain: string[]): { baseCalls: string[]; ilUnread: string[]; forwards: string[] } {
@@ -649,6 +662,9 @@ function run() {
       const game = all.filter((t: any) => !isMod(t.asm.name)).map((t: any) => ({ full: t.full, module: t.asm.name,
         methods: t.methods.map((m: any) => ({ name: m.name, virtual: !!(m.flags & M.VIRT), params: m.params })) }));
       ({ resolved, unresolved } = resolveTargets(ours.targets, ours.usings, game));
+      const gameByFull = new Map(all.filter((t: any) => !isMod(t.asm.name)).map((t: any) => [t.full, t]));
+      for (const r of resolved) { try { r.calls = [...new Set(((gameByFull.get(r.full) as any)?.methods ?? []).filter((m: any) => m.name === r.method).flatMap(callTargets))] as string[]; } catch { r.calls = undefined; } }
+      const patchedNames = new Set(resolved.map((r) => r.method));
       const byFile = new Map(modDlls.map((d) => [d.file, d]));
       const perUnit = new Map<Unit, ModType[]>();
       for (const t of all.filter((t: any) => isMod(t.asm.name) && t.name !== '<Module>')) {
@@ -657,6 +673,7 @@ function run() {
         const il = baseCallsOf(t, chain);
         perUnit.set(d.unit, [...(perUnit.get(d.unit) ?? []), { asm: d.name, full: t.full, chain, hides: t.methods.filter((m: any) => !(m.flags & M.VIRT) || m.flags & M.NEWSLOT).map((m: any) => `${m.name}(${m.params})`), ...il,
           statics: t.methods.filter((m: any) => m.flags & 0x10).map((m: any) => `${m.name}(${m.params})`),
+          staticCalls: Object.fromEntries(t.methods.filter((m: any) => m.flags & 0x10 && patchedNames.has(m.name)).flatMap((m: any) => { try { return [[`${m.name}(${m.params})`, callTargets(m)]]; } catch { return []; } })),
           virtuals: t.methods.filter((m: any) => m.flags & M.VIRT && !(m.flags & M.NEWSLOT)).map((m: any) => m.name) }]);
       }
       const gameMembers = new Map<string, Map<string, string[]>>();
@@ -753,10 +770,13 @@ function rulesCheck(assert: (c: unknown, m: string) => void) {
   want('derives', findingRule(by('M.E derives')), 'compatible');
   // static-copy: a static with the patched name and params (instance copy: declaring type first); other names / params / the
   // patched type itself do not count
-  const sc = typeFindings([{ asm: 'M', full: 'M.Ex', chain: [], virtuals: [], statics: ['Clean(G.Lot,Sim)', 'Clean(int)'] },
+  const ptc: Resolved[] = pt.map((p) => p.method === 'Clean' ? { ...p, calls: ['G.X::A', 'G.X::B', 'G.Lot::Dirt', 'G.Y::C'] } : p);
+  const sc = typeFindings([{ asm: 'M', full: 'M.Ex', chain: [], virtuals: [], statics: ['Clean(G.Lot,Sim)', 'Clean(int)'], staticCalls: { 'Clean(G.Lot,Sim)': ['G.X::A', 'G.X::B', 'G.Z::D'] } },
     { asm: 'M', full: 'M.Other', chain: [], virtuals: [], statics: ['Clean(G.Lot,int)', 'Cleaner(G.Lot,Sim)', 'Run()', 'Clean()'] },
     { asm: 'M', full: 'M.Wrap', chain: [], virtuals: [], statics: ['Clean(G.Lot,Sim)'], forwards: ['Clean(G.Lot,Sim)'] },
-    { asm: 'M', full: 'G.Lot', chain: [], virtuals: [], statics: ['Clean(G.Lot,Sim)'] }], [], pt);
+    { asm: 'M', full: 'M.Unlike', chain: [], virtuals: [], statics: ['Clean(G.Lot,Sim)'], staticCalls: { 'Clean(G.Lot,Sim)': ['G.X::A', 'G.Lot::Other'] } },
+    { asm: 'M', full: 'G.Lot', chain: [], virtuals: [], statics: ['Clean(G.Lot,Sim)'] }], [], ptc);
+  // M.Unlike: 1 of the game's 4 calls (below half): no copy; M.Ex: 2 of 4 (half): copy
   assert(sc.filter((x) => x.kind === 'copies').length === 1, `static-copy: one hit, got ${sc.map((x) => x.text)}`);
   want('static-copy', findingRule(sc.find((x) => x.kind === 'copies')!), 'caveat');
   assert(sc.find((x) => x.kind === 'copies')!.text === 'M.Ex has a static copy of G.Lot::Clean', 'static-copy text');
