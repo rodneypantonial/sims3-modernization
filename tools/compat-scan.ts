@@ -351,6 +351,12 @@ export function matrixCsv(rows: { mod: string; file: string; kind: string; overl
   return `${MATRIX_COLS.join(',')}\n${[...fresh, ...kept].join('\n')}\n`;
 }
 
+/** Files of a zip, one nested zip level opened in place (`outer.zip!inner.zip/x.package`); folder entries ("x.zip/") skipped. */
+export function zipEntries(buf: Buffer): [string, Buffer][] {
+  return [...unzip(buf)].filter(([n]) => !n.endsWith('/')).flatMap(([n, b]): [string, Buffer][] =>
+    /\.zip$/i.test(n) ? [...unzip(b)].filter(([m]) => !m.endsWith('/')).map(([m, c]) => [`${n}!${m}`, c]) : [[n, b]]);
+}
+
 function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]);
@@ -420,7 +426,7 @@ function run() {
       }
       else if (ext === '.zip') {
         try {
-          for (const [n, b] of unzip(readFileSync(f))) {
+          for (const [n, b] of zipEntries(readFileSync(f))) {
             const e = extname(n).toLowerCase();
             if (e === '.package') addPackage(u, b, n);
             else if (e === '.asi') {
@@ -428,7 +434,7 @@ function run() {
               const k = asiFinding(n);
               if (k) u.findings.push(k); else u.unknown = 'ASI inside: native hooks, check it with the Apex Radiance mod conflict scan (hook table) or hook-sites.ts / docs/68';
             }
-            else if (e === '.rar' || e === '.7z' || e === '.zip') u.unknown = `nested ${e.slice(1)} (${n}): unpack needed`;
+            else if (e === '.rar' || e === '.7z') u.unknown = `nested ${e.slice(1)} (${n}): unpack needed`;
           }
         } catch (e) { u.unknown = `zip not readable here (${(e as Error).message})`; }
       } else addPackage(u, f, basename(f));
@@ -593,6 +599,8 @@ function selfCheck() {
     writeFileSync(join(tmp, 'a.package'), pkg);
     assert(packageIndex(join(tmp, 'a.package')).map(keyOf).includes('0333406c:00000000:0000000000000007'), 'index from disk');
     const z = unzip(zip([['Mods/a.package', pkg]]));
+    const nz = zipEntries(zip([['x.zip/', Buffer.alloc(0)], ['in.zip', zip([['b.package', pkg]])], ['c.package', pkg]]));
+    assert(nz.map(([n]) => n).sort().join() === 'c.package,in.zip!b.package' && packageIndex(nz.find(([n]) => n.includes('!'))![1]).length === 2, `nested zip ${nz.map(([n]) => n)}`);
     assert(packageIndex(z.get('Mods/a.package')!).length === 2, 'index from zip');
     const gameStbl = new Set(packageIndex(gamePkg).filter((e) => e.type === TYPE_STBL).map(keyOf));
     const hits = stblOverrides(packageIndex(cc).map(keyOf), gameStbl);
