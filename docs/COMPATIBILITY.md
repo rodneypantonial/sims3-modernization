@@ -1,6 +1,6 @@
 # Compatibility with other mods
 
-Date: 2026-11-22 (scan of our v0.3.1 mods with their release settings). Data: [`docs/data/compat-matrix.csv`](data/compat-matrix.csv) (978 rows; ranks 101-500 being added, see Coverage).
+Date: 2026-11-22 (scan of our v0.3.1 mods with their release settings). Data: [`docs/data/compat-matrix.csv`](data/compat-matrix.csv) (1118 rows; ranks 101-500 being added, see Coverage).
 
 **Every verdict here comes from a static code-overlap scan, not from playing the game with the mod. "No overlap" does not guarantee that a mod works with ours, and "overlap" does not mean it is broken.**
 
@@ -33,8 +33,8 @@ The scan reads a mod file (it never runs it) and compares it with what our mods 
 | `mod`, `file` | Mod name and the file's place in a Mods folder or MTS download |
 | `kind` | `script`, `tuning`, `script+tuning`, `cc`, `archive` (could not be read here) or `empty` |
 | `overlap` | Which of our features (and their switches) touch the same code; `[off by default]` marks features whose switches are off in the release |
-| `verdict` | `no overlap` (819 rows), `overlap` (158), `overlap, off by default` (0: the mod only touches features that are off), `unknown` (1) |
-| `status` | Overlap rows only: `in our test setup` (7), `same code, not tested together` (150), `known limit` (1) |
+| `verdict` | `no overlap` (925 rows), `overlap` (192), `overlap, off by default` (0: the mod only touches features that are off), `unknown` (1) |
+| `status` | Overlap rows only: `in our test setup` (7), `same code, not tested together` (184), `known limit` (1) |
 | `note` | Our reading of the row, when there is one |
 | `evidence` | What the scan saw (for example "overrides X::Y" or "replaces module Z"), tagged with the scan it came from |
 
@@ -43,7 +43,7 @@ An overlap means a mod and one of our features reach the same game code. It show
 ## Coverage
 
 - **All 100** of Mod The Sims' 100 most downloaded TS3 game mods (list of 2026-11-22). Every download was scanned: 49 mods from 2026-11-05 were rescanned and the other 51 were downloaded for this scan ([docs/24](24-community-re-projects.md)). 842 files in total, together with our test install.
-- **Ranks 101-500 (in progress, started 2026-11-22):** the script mods among Mod The Sims' ranks 101-500 (all dates) plus the tuning and other override mods dated 2014 or later: 218 items (153 script, 65 tuning/override; CC-like and miscellaneous items left out). Scanned so far: 98 items, 261 files: no overlap 207, overlap 54. Skipped as too big and without script or tuning: HD Textures Terrain Pack (666599, 3.5 GB of textures) and More BITS! soundtrack (635893, 0.9 GB of audio). Sources: [docs/24](24-community-re-projects.md).
+- **Ranks 101-500 (in progress, started 2026-11-22):** the script mods among Mod The Sims' ranks 101-500 (all dates) plus the tuning and other override mods dated 2014 or later: 218 items (153 script, 65 tuning/override; CC-like and miscellaneous items left out). Scanned so far: 148 items, 401 files: no overlap 313, overlap 88. Skipped as too big and without script or tuning: HD Textures Terrain Pack (666599, 3.5 GB of textures) and More BITS! soundtrack (635893, 0.9 GB of audio). Sources: [docs/24](24-community-re-projects.md).
 - Our own test install: NRaas ErrorTrap and Overwatch, the Sims 3 Store packages, simler90's core mod and other fixes.
 - A player's Mods folder of 108 files (Dalexlol, issue #165, scanned 2026-11-02). These rows were not rescanned and still reflect our mods as of 2026-11-02.
 
@@ -112,7 +112,7 @@ Seen on our setup, not caused by our mods, and not proven for every setup. If yo
 
 ### Ranks 101-500: new overlap rows
 
-Most new rows are the same base-method overlap as the interaction mods above (`cleanupvfx`, `initstacktrace`, `serviceshowalarm`): Working Sim's Bed, Modern Elevators, More Vampire Powers, Eat Outside Restaurant, Online Center, Canning Station Overhaul, Toddlers Extra Activities, Enhanced Vampires, Yoga Mod, Pick Up Toddler Fixes, Bistro set, Consort's Age, Zerbu's Ultimate Careers and its 2.0 rework, Professional Massage Table, Pool Jobs for Lifeguards, Toddlers Can Learn to Walk Alone, Level Up Video Game Skill. Rows that reach more of our code:
+Most new rows are the same base-method overlap as the interaction mods above (`cleanupvfx`, `initstacktrace`, `serviceshowalarm`): Working Sim's Bed, Modern Elevators, More Vampire Powers, Eat Outside Restaurant, Online Center, Canning Station Overhaul, Toddlers Extra Activities, Enhanced Vampires, Yoga Mod, Pick Up Toddler Fixes, Bistro set, Consort's Age, Zerbu's Ultimate Careers and its 2.0 rework, Professional Massage Table, Pool Jobs for Lifeguards, Toddlers Can Learn to Walk Alone, Level Up Video Game Skill, No Shopping From Fridge, The Savvier Seller, Eiffel Tower, Working Futon, Gardening Spells, Reheat Food in Microwave, Mud Bathtub, Custom Beverages, Family Kiss, Break Into House, Take Sims to Court, One With Nature, Investment Mod, Livestreaming Mod. Rows that reach more of our code:
 - **Job Overhaul (gamefreak130, 629524):** overlaps our trip fixes (go home, rabbit holes, safe spots). Harmless: the code was read, and it calls the game's own code wherever we hook ([docs/318](318-mod-audit.md)).
 - **University Student Union and Library shells (611709):** it replaces the game's community-lot visit in every world, so our visit fixes (arrival, on-lot, car and walk) do not run while it is installed. Outside the University world its visit is the game's own, so play is as without our visit fixes. Our shell lighting fix still runs, but not on the mod's own light pieces. Not tested in game.
 - **Debug Console Command Enabler (343068) and No Shoo Mod (354513):** core mods from 2009 (game patches 1.0-1.2) that replace the whole gameplay module with a copy of that time. Every one of our script fixes lands on that old copy. They lack parts that every later game module needs, so they cannot load on today's game (read from the files, not tested).
