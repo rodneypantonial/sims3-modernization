@@ -10,7 +10,8 @@ run or another lane: commit, write the block, stop.
 |---|---|---|---|
 | ME-0 | queued (no agent) 2026-11-23 07:42 PHT | - | `probe-out/queue/chain-unbounded-capsc-rerun-1123.sh` |
 | ME-1 | queued (no agent) 2026-11-23 07:42 PHT | feature/unbounded-packages-1123 (queue file) | `probe-out/queue/chain-farmodel-bands-1123.sh` |
-| ME-2 | queued (no agent) 2026-11-23 07:42 PHT | - | `probe-out/queue/chain-large-worlds-load-1123.sh` |
+| ME-2 | deferred until WS-0 (Rodney 2026-11-23), removed from the waiter 07:56 PHT | - | chain parked as `chain-large-worlds-load-1123.sh.deferred` |
+| WS-0 | not started, waiting on Rodney (test world design) | - | docs/332 §2.6 |
 | all others | not started | - | see docs/332 §2 |
 
 ## Log

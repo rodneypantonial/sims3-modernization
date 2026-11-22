@@ -20,14 +20,17 @@ with the household, selected-Sim and unknown-scope exemption in code (unknown co
   docs/323 overflow fixes (4/4 PASS), docs/325 instantiation probe (PASS), docs/329 non-Sim split (5/5 PASS), docs/330 loop-cost
   fixes (13/14, conversation check FAIL twice, rerun 3 armed), docs/327 SP instantiate guard (FAIL, rerun running), docs/324 and
   docs/331 designs (docs only).
-- **Packages (§2): 87** = FS 20, FO 16, WS 9, CP 13, ME 11, ST 18. 21 of them are new research or measurement packages that close
+- **Packages (§2): 88** = FS 20, FO 16, WS 10, CP 13, ME 11, ST 18. 21 of them are new research or measurement packages that close
   facts the split found missing (§2.7).
 - **Critical path (§4):** to the first far-Sim timing verdict (docs/324 P5): 13 packages, **~10.5 h agent + ~6 h game**. The whole
   program is bound by the one game machine: **~40 h of serial game time** over all packages; agent time ~60 h spread over lanes.
 - **Lanes (§5):** at most **4 build agents + 3 static agents = 7 at once**, 0 agents during a timing run.
-- **Queued now, no agent (§6):** ME-0 ip-capsc rerun, ME-1 band rerun at the model edges `Bands=150,200,300,450,1000`, ME-2 the
-  4096 m first load. Waiter `probe-out/unbounded-notests-wait-1123.sh`, FIFO after compat-resolve-1122f; ETA ~12:45-14:50 PHT
-  2026-11-23 (earliest ~11:10 if the loop-cost timing gate stops).
+- **Queued now, no agent (§6):** ME-0 ip-capsc rerun, ME-1 band rerun at the model edges `Bands=150,200,300,450,1000`. Waiter
+  `probe-out/unbounded-notests-wait-1123.sh`, FIFO after compat-resolve-1122f; ETA ME-0 ~11:10, ME-1 ~12:10 PHT 2026-11-23
+  (earliest ~09:00 / ~10:00 if the loop-cost timing gate stops).
+- **Large-world game tests are deferred** (Rodney 2026-11-23) until WS-0, a purpose-built test world (oceans, houseboats, dense
+  cities, rabbit holes, community lots) with the scenarios each test needs: ME-2, ME-5, ME-9, WS-1, WS-2, WS-4b, WS-5, FS-20 and
+  the 4x proof of FO-16. WS-0 is not started and waits on Rodney.
 
 ## 1. Built inventory
 
@@ -68,14 +71,14 @@ exemption in code; R = read-only, household untouched by construction; - = no Si
 |---|---|---|---|---|---|---|---|---|---|
 | ME-0 | Rerun the VOID ip-capsc job (caps lane C on IP) | queue `unbounded-caps-correct-1122c.json` (lane worktree), set unbounded-caps-1122 + asi 1122c | `ip-capsc` result, last `caps (minute` line | ip-capsc PASS; `asOl` / `dmx` / `aa` full 0 | - | ME-1/2 (serial on machine) | game-run | 0 + 1 job ~20 min (**queued**) | R |
 | ME-1 | NPC and non-Sim ms/s at the model edges 150/200/300/450/1000 m (docs/324 P1 band rerun, decision 1; docs/331 L3 edge) | queue `farmodel-bands-1123.json` (this branch), nsplit1 set | band tables per world | 4/4 PASS, bands line `edges 150,200,300,450,1000 m (6 bands` read back | - | - | game-run | 0 + smoke + 3 x 10 min ~60 min (**queued**) | R |
-| ME-2 | First 4096 m load (docs/320 §8 a1) | queue `large-worlds-load-1122.json`, `tools/world-gen.ts`, set e1122 | load time, bounds / G read-back, largest free, fault site if any | control PASS; 4096 jobs PASS or a fault mapped to a docs/320 §1.2 site | - | - | game-run | 0 + prep + 3 jobs ~45 min (**queued**) | - (menu only, no household) |
+| ME-2 | **DEFERRED until WS-0** (Rodney 2026-11-23: no large-world tests before a purpose-built test world). First 4096 m load (docs/320 §8 a1) | queue `large-worlds-load-1122.json`, `tools/world-gen.ts`, set e1122 | load time, bounds / G read-back, largest free, fault site if any | control PASS; 4096 jobs PASS or a fault mapped to a docs/320 §1.2 site | WS-0 | - | game-run | 0 + prep + 3 jobs ~45 min (removed from the queue 2026-11-23) | - (menu only, no household) |
 | ME-3 | Digest ME-0 into docs/321 §7.4 (`asOl` hw vs 49,152, `dmxLive`, `aaDisp`), settle the [inferred] address-bit note | ME-0 log, lane worktree results file | docs/321 §7.4 results row, commit on `feature/unbounded-caps-1122` | table filled, inference marked verified or refuted | ME-0 | ME-4, ME-5 | doc | 15 | - |
 | ME-4 | Digest ME-1: Sims and ms/s per tier band, choose the T3 edge per world (300 or 450 m), non-Sim ms/s past 200 m | ME-1 jobs, `unseen-band-report.ts`, `nonsim-split-report.ts` | docs/324 §1.3 band check table, docs/331 §2.1 row at 200 m | per-world T3 edge written with its numbers | ME-1 | ME-3, ME-5 | doc | 25 | - |
-| ME-5 | Digest ME-2: load time, memory, each fault -> docs/320 §1.2 site | ME-2 logs, crash reports | docs/320 §1.6 results, WS-1 input list | every job verdict explained | ME-2 | ME-3, ME-4 | doc | 25 | - |
+| ME-5 | **DEFERRED until WS-0** (Rodney 2026-11-23: no large-world tests before a purpose-built test world). Digest ME-2: load time, memory, each fault -> docs/320 §1.2 site | ME-2 logs, crash reports | docs/320 §1.6 results, WS-1 input list | every job verdict explained | ME-2 | ME-3, ME-4 | doc | 25 | - |
 | ME-6 | Day-run queue (25 min, speed 3, across 05:00, story progression ON) on the nsplit1 set: daily plant bursts, spawner rolls, SP object side (docs/331 §2.2) | ST-9 answer, `nonsim-split-1122.json` | queue `farmodel-day-<mmdd>.json` | dry-run clean; 2 jobs PASS | ST-9 | FS/FO builds | doc + game-run | 20 + 2 x 25 min | R |
 | ME-7 | Native-create split of docs/325 (engine object vs rig vs model vs resource reads) and `Sim.OnCreation` timing, for FS-18 warm-up | docs/325 §1, inst-probe branch | probe extension, counters, queue | 3 worlds PASS, split sums to `native` row | CP-0 | FS-1..3 | build + game-run | 45 + smoke + 3 jobs | R |
 | ME-8 | Per-lot memory line (docs/320 §5.4 / b0): bytes per lot and per NPC instance | docs/320 §4-5, MemDiag | probe (off), `memory` line per lot | smoke + 3 jobs PASS | CP-0 | ME-7 (other files) | build + game-run | 45 + smoke + 3 jobs | R |
-| ME-9 | Caps fill on the generated 4096 m world once it loads with lots (re-run of the caps queue there) | ME-5, WS-4b | queue variant on the LwSV4096 save | caps lines read, no `full` | WS-4b, CP-0 | - | game-run | 15 + 2 jobs | R |
+| ME-9 | **DEFERRED until WS-0** (Rodney 2026-11-23: no large-world tests before a purpose-built test world). Caps fill on the generated 4096 m world once it loads with lots (re-run of the caps queue there) | ME-5, WS-4b | queue variant on the LwSV4096 save | caps lines read, no `full` | WS-4b, CP-0 | - | game-run | 15 + 2 jobs | R |
 | ME-10 | Visit-rate baseline: EA's live visits per friend-day by distance (decay calibration for docs/324 §3.9) | ST-13 answer | counter or log tally on the nsplit1 / m1122 set, 3-day run | rate table by distance band | ST-13 | any build | build (small diag) + game-run | 30 + 1 x 25 min | R |
 
 ### 2.2 Static research (ST)
@@ -144,7 +147,7 @@ P0 is the prerequisite set: CP-1..CP-4 (lane A), CP-6 (M6), CP-8 (M5), ST-1..ST-
 | FS-17 | P7b | Overwatch / ErrorTrap / every NRaas rebuild copy overridden (R1), installer `mRecoverMissingSims` only with `farsimt4` on | FS-16, ST-2 | overrides | selftest, repro 15 | FS-16 | FO-11 | build | 60 | H |
 | FS-18 | P7c | Inventory eligibility, `SeedNPCInventory` determinism, build spacing, sidecar event log (ST-14 format), career drift | FS-17, ST-14, ME-7 | build | selftest | FS-17, ST-14 | FO-12 | build | 60 | H (nothing in .sims3) |
 | FS-19 | P7d | Save matrix + repros 14-15 + 3 timing | FS-18 | queue | save matrix PASS | FS-18 | - | doc + game-run | 30 + save matrix + 4 jobs | H |
-| FS-20 | P8 | 4x proof on the generated world | FS-19, WS-4b | queue | 3 jobs PASS | FS-19, WS-4b | - | doc + game-run | 45 + 3 jobs | H |
+| FS-20 | P8 | **DEFERRED until WS-0** (Rodney 2026-11-23: no large-world tests before a purpose-built test world). 4x proof on the WS-0 test world | FS-19, WS-4b | queue | 3 jobs PASS | FS-19, WS-0, WS-4b | - | doc + game-run | 45 + 3 jobs | H |
 
 ### 2.5 Far-object model (FO, docs/331)
 
@@ -165,18 +168,19 @@ P0 is the prerequisite set: CP-1..CP-4 (lane A), CP-6 (M6), CP-8 (M5), ST-1..ST-
 | FO-13 | P5 | Shadow calibration 2 sim-days per class (BP, IP, SV 25 min) | FO-12 | queue | per-class error tables | FO-12 | - | doc + game-run | 30 + 3 x 25 min | R |
 | FO-14 | P6 | Timing: `farobjlot` A/B with docs/324 off, then with T3 on (needs quiet machine) | FO-13, FS-13 | queue | per-arm ms/s, hitch | FO-13, FS-13 | none (timing) | doc + game-run | 30 + ~220 min | H |
 | FO-15 | P7 | `farobjworld`: lot-less objects on `AlarmManager.Global` by `ObjectRef` band; world-lot pulses + 3 repros + timing pair | FO-14 | build + queue | repros PASS | FO-14 | - | build + game-run | 60 + ~60 min | H |
-| FO-16 | P8 | Streamed-world hand-off (park as page-out precondition) + 4x proof | FO-15, WS-8 | build + queue | 3 jobs PASS | FO-15, WS-8 | - | build + game-run | 60 + 3 jobs | H |
+| FO-16 | P8 | Streamed-world hand-off (park as page-out precondition) + 4x proof (the 4x proof part **DEFERRED until WS-0** (Rodney 2026-11-23: no large-world tests before a purpose-built test world).) | FO-15, WS-8 | build + queue | 3 jobs PASS | FO-15, WS-8 | - | build + game-run | 60 + 3 jobs | H |
 
 ### 2.6 World and streaming prerequisites (WS, docs/320 §8; implementation beyond these goes to the separate project)
 
 | ID | Goal | Inputs | Outputs | Done check | Dep | Par | Kind | Est | HH |
 |---|---|---|---|---|---|---|---|---|---|
-| WS-1 | a2 triage: cause per fault ME-2 found, fix proposal per site (generator data or a hook in the separate project) | ME-5 | docs/320 §1.2 rows | each fault has a cause [verified] | ME-5 | ST-* | static | 30-60 | - |
-| WS-2 | `SceneQuadTree=4096,512,7` key test as a queue variant of ME-2 | ST-16, ME-5 | queue | 1 job | ST-16, ME-5 | - | doc + game-run | 20 + 1 job | - |
-| WS-3 | a3 grow WTXT paint data in world-gen (from ST-17) | ST-17 | `tools/world-gen.ts` change + self-check | world-gen self-check | ST-17 | WS-4a | build (tool) | 60 | - |
-| WS-4a | a4 part 1: lots across the area (copy / offset template lots) | ME-5 | world-gen change | self-check | ME-5 | WS-3 | build (tool) | 60 | - |
-| WS-4b | a4 part 2: R edges across quadrants, lot footprints into G; a playable 4096 m save | WS-4a | world-gen change + save | 1 load job with a household | WS-4a | - | build (tool) + game-run | 60 + 2 jobs | H (new household in a test save only) |
-| WS-5 | a5 save / reload matrix, memory and timing vs SV on the 4096 m world | WS-4b | queue | save matrix + 3 jobs | WS-4b | - | doc + game-run | 30 + ~90 min | H |
+| WS-0 | **Test world build (planning, NOT STARTED, waiting on Rodney):** design a large test world on `tools/world-gen.ts`: lots of ocean, houseboats and boat routes (the IP crash and SlaveUnlink cases), dense cities, rabbit holes, community and commercial lots, far NPC homes at the docs/324 / 331 band distances; plus a scenario sheet per test (ME-2 load, ME-9 caps fill, WS-2 / WS-5, FS-20, FO-16 4x proof: which lots, households, Sims and camera tour each needs) | docs/320 §1.5, §8 a3-a5, docs/321 §7.3 fill table, docs/324 §1.3, docs/331 §1.3, Rodney's scenario list | design doc (layout, lot list, scenarios, the world-gen features it needs = WS-3 / WS-4a / WS-4b scope) | Rodney approves the design | Rodney | all | doc | 45 (after Rodney's input) | H (test households in a test save only) |
+| WS-1 | **DEFERRED until WS-0** (Rodney 2026-11-23: no large-world tests before a purpose-built test world). a2 triage: cause per fault ME-2 found, fix proposal per site (generator data or a hook in the separate project) | ME-5 | docs/320 §1.2 rows | each fault has a cause [verified] | ME-5 | ST-* | static | 30-60 | - |
+| WS-2 | **DEFERRED until WS-0** (Rodney 2026-11-23: no large-world tests before a purpose-built test world). `SceneQuadTree=4096,512,7` key test as a queue variant of ME-2 | ST-16, ME-5 | queue | 1 job | ST-16, ME-5, WS-0 | - | doc + game-run | 20 + 1 job | - |
+| WS-3 | a3 grow WTXT paint data in world-gen (from ST-17), scope per WS-0 | ST-17, WS-0 | `tools/world-gen.ts` change + self-check | world-gen self-check | ST-17, WS-0 | WS-4a | build (tool) | 60 | - |
+| WS-4a | a4 part 1: lots across the area (copy / offset template lots), layout per WS-0 | WS-0 | world-gen change | self-check | WS-0 | WS-3 | build (tool) | 60 | - |
+| WS-4b | **DEFERRED until WS-0** (Rodney 2026-11-23: no large-world tests before a purpose-built test world). (game part) a4 part 2: R edges across quadrants, lot footprints into G; a playable 4096 m save | WS-4a | world-gen change + save | 1 load job with a household | WS-4a | - | build (tool) + game-run | 60 + 2 jobs | H (new household in a test save only) |
+| WS-5 | **DEFERRED until WS-0** (Rodney 2026-11-23: no large-world tests before a purpose-built test world). a5 save / reload matrix, memory and timing vs SV on the 4096 m world | WS-4b | queue | save matrix + 3 jobs | WS-4b | - | doc + game-run | 30 + ~90 min | H |
 | WS-6 | b2 step 1: write one far lot's object list to a sidecar package (no clear) | ST-10, ST-14 | build (off) | object list round-trips offline | ST-10, ST-14 | FS / FO | build | 60 | H (never a household lot) |
 | WS-7 | b2 step 2: clear + restore one far empty lot, compare ids before / after | WS-6 | build + repro | repro PASS, 0 script errors | WS-6 | - | build + game-run | 60 + 3 jobs | H |
 | WS-8 | b2 step 3: page-out precondition API for FO-16 (lot parked + materialised -> eligible) | WS-7, FO-15 | API note + build | selftest | WS-7 | - | build | 45 | H |
@@ -186,7 +190,7 @@ separate project and get no package here.)
 
 ### 2.7 Packages added during the split (missing facts)
 
-Static: ST-7b (mods were not in the docs/331 census scope), ST-9 (no proof the harness can run a speed-3 day job), ST-10, ST-11,
+Planning: WS-0 (Rodney 2026-11-23: large-world tests need a purpose-built test world first). Static: ST-7b (mods were not in the docs/331 census scope), ST-9 (no proof the harness can run a speed-3 day job), ST-10, ST-11,
 ST-12 (lane A hub coverage unproven), ST-13 (no EA visit-rate source for the decay constant), ST-14 (three sidecar formats were
 about to be designed apart), ST-15 (FS and FO both planned the same alarm hook), ST-16 (whether `SceneQuadTree` is settable
 without a build), ST-17. Measurement: ME-0, ME-1 (docs/322 edges 50/150/400/1000 do not include the model's 200, 300 and 450 m
@@ -225,21 +229,21 @@ ST-3 --+-> FS-1 -> FS-2 -> FS-3 ----> FS-4 -> FS-6 -> FS-7 -> FS-8 -> FS-9 -> FS
 ST-13 -+               docs/327 + FS-5 --^                  ^                     |                 ^
 ST-4 -> ST-15 -> FO-3 <- CP-2 <- CP-1 <- ST-12              |                     +-> FS-14 -> FS-15 |
          FO-1 -> FO-2 --^   +-------------------------------+                         ME-10 --------+
-FS-13 -> FS-16 -> FS-17 -> FS-18 -> FS-19 -> FS-20 <- WS-4b <- WS-4a <- ME-5 <- ME-2
+FS-13 -> FS-16 -> FS-17 -> FS-18 -> FS-19 -> FS-20 <- WS-4b <- WS-4a <- WS-0 (Rodney)   [ME-2 -> ME-5 -> WS-1 deferred behind WS-0]
 FO-3 -> FO-4 -> FO-5 -> FO-6 -> FO-7 -> FO-8 -> FO-9 -> FO-10 -> FO-11 -> FO-12 -> FO-13 -> FO-14 (needs FS-13) -> FO-15 -> FO-16 <- WS-8
 CP-1 -> CP-3 --+-> CP-5 -> CP-8 -> CP-9 -> CP-10      CP-0 -> CP-6 -> CP-7      ST-10 + ST-14 -> WS-6 -> WS-7 -> WS-8
 CP-2 -> CP-4 --+
 ```
 
-**Critical path to the first far-Sim gain verdict (FS-13):** CP-0 -> FS-1 -> FS-2 -> FS-3 -> FS-4 -> FS-6 -> FS-7 -> FS-8 ->
+**Critical path to the first far-Sim gain verdict (FS-13), unchanged by the 2026-11-23 large-world deferral (no large-world package is on it):** CP-0 -> FS-1 -> FS-2 -> FS-3 -> FS-4 -> FS-6 -> FS-7 -> FS-8 ->
 FS-9 -> FS-10 -> FS-11 -> FS-12 -> FS-13 (13 packages; ME-3, ME-4, FO-3 and FS-5 run beside it). Agent time 45 + 60 + 60 + 45 +
 20 + 60 + 60 + 60 + 45 + 45 + 60 + 45 + 30 = **635 min (~10.5 h)**; game time FS-4 50 + FS-10 130 + FS-12 45 + FS-13 130 =
 **~355 min (~6 h)**, plus the queued ME-1 (~60 min) that FS-4 reads. FS-8 waits for FO-3 (shared hook): start FO-3 right after
 CP-2 so it is never the long pole.
 
 **Whole program:** FO is the longest chain (16 packages, ~14 h agent, ~13 h game, FO-14 after FS-13). All game runs share one
-machine and timing runs block agents, so the program is bound by **~40 h of serial game time** (FS ~11 h, FO ~13 h, CP ~8 h,
-WS ~5 h, ME ~3 h), not by agent time (~60 h over 4-7 lanes).
+machine and timing runs block agents, so the program is bound by **~35 h of serial game time** now (FS ~10 h, FO ~12 h, CP ~8 h,
+WS ~1 h, ME ~2 h) plus ~5.5 h of large-world runs deferred behind WS-0 (ME-2, ME-9, WS-2, WS-4b, WS-5, FS-20, FO-16 proof), not by agent time (~60 h over 4-7 lanes).
 
 ## 5. Lanes
 
@@ -251,7 +255,7 @@ File ownership decides the lanes, so two agents never edit the same file:
 | MS (managed shared) | `mods/ts3fixes/src/FarHold.cs`, the managed lot hub | CP-2, CP-4, FO-3, CP-11 | build |
 | FS (far-Sim) | `mods/ts3fixes/src/FarSim*.cs` | FS-1 .. FS-20 | build |
 | FO (far-object) | `mods/ts3fixes/src/FarObj*.cs`, `nonsim-split-report.ts --farobj` | FO-1, FO-2, FO-4 .. FO-16 | build |
-| T (tools / worlds) | `tools/world-gen.ts`, WS queues | WS-3, WS-4a, WS-4b, WS-6, WS-7, WS-8, ME-10 | build (light) |
+| T (tools / worlds) | `tools/world-gen.ts`, WS queues | WS-0 (design), WS-3, WS-4a, WS-4b, WS-6, WS-7, WS-8, ME-10 | build (light) |
 | S (static / doc) | docs only, REA on game-copy copies | ST-1 .. ST-17, ME-3 .. ME-6, WS-1, WS-2, CP-0 (merger) | static |
 
 - **At most 4 build agents at once** (agent-lanes 2+2 rule, 2026-11-17: 4 CPU-heavy lanes) from N, MS, FS, FO, T, plus up to **3
@@ -263,15 +267,14 @@ File ownership decides the lanes, so two agents never edit the same file:
 - Game runs are serial: every game-run package queues FIFO behind the chains in `node tools/harness/track.ts status`, waiter
   without the `chain-` prefix, never preempting.
 
-## 6. Tests with no agent (queued 2026-11-23 07:42 PHT)
+## 6. Tests with no agent (queued 2026-11-23 07:42 PHT, ME-2 removed and waiter re-armed 07:56 PHT)
 
-Only existing builds and queues; no new build. One waiter runs the three chains in order, each whatever the previous verdict:
+Only existing builds and queues; no new build. One waiter runs the two chains in order, each whatever the previous verdict:
 
 | Chain | Queue | Set / build | Jobs | Est | Read into |
 |---|---|---|---|---|---|
 | `probe-out/queue/chain-unbounded-capsc-rerun-1123.sh` (ME-0) | `unbounded-caps-correct-1122c.json --only ip-capsc` (lane worktree) | unbounded-caps-1122 + asi 1122c (0.36.299-ucap2) | ip-capsc 10 min | ~20 min | docs/321 §7.4 (ME-3) |
 | `probe-out/queue/chain-farmodel-bands-1123.sh` (ME-1) | `tools/harness/queues/farmodel-bands-1123.json` (this branch; = nonsim-split-1122 with `Bands=150,200,300,450,1000`, light job dropped) | nsplit1 (0.36.299-nsplit1), agent m1122 | smoke 3 min, BP / IP / SV 10 min | ~60 min | docs/324 §1.3, docs/331 §2.1 (ME-4) |
-| `probe-out/queue/chain-large-worlds-load-1123.sh` (ME-2) | `large-worlds-load-1122.json` (master) | e1122; prep `tools/world-gen.ts grow` x 3 + `install`, uninstall in the EXIT trap | lw-2048-control, lw-4096, lw-4096-nocells | ~45 min | docs/320 §1.6 (ME-5) |
 
 - **Waiter** `probe-out/unbounded-notests-wait-1123.sh` (armed 07:42 PHT, log `probe-out/queue/unbounded-notests-wait-1123.log`).
   FIFO: chain-sp-instantiate-guard-rerun1-1123 (running) -> `loopcost-conv3-wait-1123.sh` (conv rerun 3 + loop-cost timing, quiet
@@ -279,16 +282,16 @@ Only existing builds and queues; no new build. One waiter runs the three chains 
   waiter is gone), a `chain-compat-resolve-1122f*.log` shows CHAIN END / STOP (or `probe-out/queue/compat-resolve-1122f.skip`
   exists: touch it if that chain is dropped), and no real `bash .../chain-*.sh`, TS3W.exe, job or queue is seen twice 90 s
   apart. It reads `ps` for chains, because track.ts also lists other agents' `bash -c` monitors that name chain files.
-- Dry-runs: all three clean (ip-capsc as `-r2`; farmodel-bands from the nonsim worktree with the new regex case; large-worlds from
-  master). `bash -n` clean on the four scripts. The band edge list is valid: up to 6 ascending edges (`unseenband.cpp` `UbParse`),
+- ME-2 (`large-worlds-load-1122`, 4096 m load, world install into InstalledWorlds) is out of the waiter (Rodney 2026-11-23);
+  its chain script is parked as `probe-out/queue/chain-large-worlds-load-1123.sh.deferred` and nothing in the waiter or the two
+  chains calls `world-gen.ts` or touches InstalledWorlds (grep and both dry-runs, 07:56 PHT).
+- Dry-runs: both clean (ip-capsc as `-r2`; farmodel-bands from the nonsim worktree with the new regex case). `bash -n` clean. The band edge list is valid: up to 6 ascending edges (`unseenband.cpp` `UbParse`),
   household row fixed at 7, both reports read the edge count from the export [verified: code].
-- **ETA (PHT, 2026-11-23):** spguard rerun ~07:45-09:55; conv rerun 3 ~10:10; loop-cost timing (~100 min, only if the gate
-  passes) ~11:50; compat-resolve-1122f (not armed yet, assumed ~60 min) ~12:45; then ME-0 ~13:05, ME-1 ~14:05, ME-2 ~14:50.
-  Earliest (gate stops, compat short) ~11:10-13:15.
-- Not queued (need a build or an agent): day runs (ME-6 needs ST-9), docs/331 far-object split (FO-1 build), caps fill on a
-  4096 m world (needs WS-4b lots), the docs/330 timing (already armed by its own lane).
-- Risks: ME-0 can VOID again on the same Apex present-lock ABBA (known cause, not ours). ME-2 is discovery: a crash on the 4096 jobs
-  is a result. That a bare `.world` in InstalledWorlds is listed is [inferred] (I-575-13); the job then fails at `load_world`.
+- **ETA (PHT, 2026-11-23):** spguard rerun ended 07:50 (smoke FAIL, its own lane); conv rerun 3 started 07:53, ~08:10; loop-cost
+  timing (~100 min, only if the gate passes) ~09:50; compat-resolve-1122f (not armed yet, assumed ~60 min) ~10:50; then ME-0
+  ~11:10, ME-1 ~12:10. Earliest (gate stops, compat ~30 min): ME-0 ~09:00, ME-1 ~10:00.
+- Not queued (need a build or an agent): day runs (ME-6 needs ST-9), docs/331 far-object split (FO-1 build), every large-world test (deferred behind WS-0), the docs/330 timing (already armed by its own lane).
+- Risks: ME-0 can VOID again on the same Apex present-lock ABBA (known cause, not ours).
   `loopcost-conv3-wait-1123.sh` checks the track.ts "chains:" line, which a stale `bash -c` monitor (pid 61232) keeps non-empty; if
   that waiter never starts, this one waits too (FIFO holds; the conv3 owner should switch it to the `ps` check).
 
