@@ -641,6 +641,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kHorseshoeSolo value="True" />
     <kHorseshoeSoloHours value="2" />
     <kFireNre value="False" />
+    <kFireCount value="False" />
     <kBirthdayAgers value="True" />
     <kSneakOutListener value="True" />
     <kPromCarpool value="True" />

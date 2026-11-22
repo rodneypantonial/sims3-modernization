@@ -770,6 +770,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kNectarConsignValue = true;    // nectarconsignvalue (docs/587 EP3 §8.13): consignment-shop nectar bottles roll their value over the tuned range, not its minimum
         [Tunable] public static bool kStrayGnomeTns = true;    // straygnometns (docs/587 EP3 §8.14): the stray-wildlife gnome notice names the chosen animal, once
         [Tunable] public static bool kFireTrapCount = true;    // firetrapcount (docs/570 §5): firefighter "free N Sims" counts trapped Sims who left the lot or sit in hidden apartment units
+        [Tunable] public static bool kFireCount = false;    // firecount (docs/868): firefighter "free N Sims" / dig-out count: a passer-by's rescue, a second rubble pile or a freed Sim's death no longer takes a real victim's task, and the last trapped Sim's death ends the job
         [Tunable] public static bool kFireActiveJob = true;    // fireactivejob (docs/570 §1): the firefighter's current emergency (a static) survives a world quit; afterwards every new emergency is dropped
         [Tunable] public static bool kFireNre = false;    // firenre (docs/867): a visibly pregnant firefighter on the lot no longer aborts the emergency setup, and a thank-you pick who left the fire career no longer aborts the job's completion (two EA NullReferenceExceptions)
         [Tunable] public static bool kAptGasLeak = true;     // aptgasleak (docs/863): an earthquake gas leak on a stove inside a hidden apartment unit (nobody can reach it) is dropped instead of holding the job open

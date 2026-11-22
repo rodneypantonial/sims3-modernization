@@ -72,3 +72,5 @@
 #   ladderfootshoohh
 # EA bug fix: firefighter emergency NREs (pregnant firefighter at setup, thank-you pick out of the career; docs/867, 2026-11-22), default off, NOT RUN:
 #   firenre
+# EA bug fix: firefighter emergency rescue count (passer-by / re-trapped rescues, second rubble pile, deaths; docs/868, 2026-11-22), default off, NOT RUN:
+#   firecount
