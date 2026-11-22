@@ -278,3 +278,20 @@ Every repro step passed: off arm `gone 1, members 1, removed by phase 15 0`; on 
   unchanged). Rerun and timing queues pinned to it; `deadrefconvo_members >= 3`.
 - **Queue:** `probe-out/loopcost-conv2-wait-1123.sh` after `chain-eh-birth-repro-1123` (compat-resolve, running since 06:44 PHT,
   ~50-70 min), then the rerun chain (try 1 logs renamed `*-try1`), then the timing chain with its gate on the new rerun log.
+
+**Try 2 result (2026-11-23 07:15-07:29 PHT): every sample PASS in both arms; job FAIL on the script-error rule (harness bug).**
+
+- Off arm (switches off): `pass: 5 pass, 0 fail, 0 n/a`. Seeds: Diana Jones / Katrina Pala, Alexy Fresco / Elvira Slayer,
+  Polly Maloney / Rafael Striker, Lilly-Bo Chique / Tom Wordy, Lisa King / (name cut in the log). Logged lines: Diana Jones
+  `pass (gone 1, members 1, removedHere 0, host left)`, Alexy Fresco `pass (gone 2, members 2, ...)`; the rest of the line was
+  cut at 200 characters (the repro logger's default; `max: 2000` set on these steps since).
+- On arm: `pass: 5 pass, 0 fail, 0 n/a`. Seeds: Johnny Jones / Hannah Smyth, Matilda Smart / Polly Maloney, Romeo Rake /
+  Jessica Talon, Bianca Rubble / Big Hartley, Wayne Bumble / (cut). Logged: Johnny Jones `pass (gone 0, members 0, removedHere 1,
+  host left)` (phase cleaned, then the host left by EA's exit), Matilda Smart `pass (gone 0, members 1, ...)`.
+  `deadrefconvo_members >= 3` PASS.
+- The one counted script error (07:17:47 PHT) is again the off-arm #166 throw: `Conversation:RemoveSim` <- `LeaveOrig` <-
+  `B12LvHook` <- Diana Jones's interaction, 17 s before this run's `[on]` (07:18:04 PHT). It counted because the job log is
+  appended per same-day run and `reproStepStart` took try 1's `[on]` (06:13:49 PHT). Fixed: the last matching step, dated by
+  the last ISO stamp before it (self-check case); checked on this log: last `[on]` 23:18:04 UTC, so the throw is studied.
+- Try 3 (harness fix only; same build `-1122c`): `probe-out/loopcost-conv3-wait-1123.sh`, FIFO after
+  `chain-sp-instantiate-guard-rerun1-1123` (its waiter started first at 07:31), then the timing chain. Try-2 logs: `*-try2`.
