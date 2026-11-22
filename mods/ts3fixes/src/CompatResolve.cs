@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.DreamsAndPromises;
 using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Objects.Gardening;
+using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 
@@ -25,7 +28,9 @@ namespace Ts3Fixes
         static readonly Type[][] kCrHooks = {
             new Type[] { typeof(CrCv0), typeof(CrCv1), typeof(CrCv2), typeof(CrCv3), typeof(CrCv4), typeof(CrCv5), typeof(CrCv6), typeof(CrCv7), typeof(CrCv8), typeof(CrCv9), typeof(CrCv10), typeof(CrCv11) },
             new Type[] { typeof(CrLq0) },
-            new Type[] { typeof(CrSwe0) } };
+            new Type[] { typeof(CrSwe0) },
+            new Type[] { typeof(CrHe0) },
+            new Type[] { typeof(CrDu0) } };
 
         internal static void ApplyCompatPrecedence()
         {
@@ -71,9 +76,14 @@ namespace Ts3Fixes
                     if (sSweSleeping == null || sSweResult == null) return "stairwaitend not available (ActiveUserEntry fields not found)";
                     if (SweTasksOf(type) == null) return "no mSleepingTasks on the type, left alone";
                     args = new Type[] { typeof(Sim) }; hook = "StartHook"; stub = "StartOrig"; break;
+                case CompatResolveCore.HarvestCopy:
+                    if (sHeM13.Length > 0) return "harvestextras not available (not found: " + sHeM13 + ")";
+                    args = new Type[] { typeof(HarvestPlant), typeof(Sim), typeof(bool), typeof(BurglarSituation) }; hook = "HarvestHook"; stub = "HarvestOrig"; break;
+                case CompatResolveCore.WishCopy:
+                    args = new Type[] { typeof(DreamsAndPromisesManager) }; hook = "UpdateHook"; stub = "UpdateOrig"; break;
                 default: return "unknown kind";
             }
-            const BindingFlags decl = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            const BindingFlags decl = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
             if (type.GetMethod(t.Method, decl, null, args, null) == null) return "method not declared with the expected parameters, left alone";
             if (Patch(type, t.Method, args, kCrHooks[t.Kind][slot], hook, stub)) return "ok";
             List<object> log = AppliedLog();
@@ -138,6 +148,34 @@ namespace Ts3Fixes
                 finally { SweDisarm(h); }
             }
             public bool StartOrig(Sim s) { return false; }
+        }
+
+        // harvestextras for a mod's static DoHarvest copy (NRaas Overwatch: its Harvest replacement calls it, so B13HeHook never
+        // runs for menu harvests). Switch off, or a MoneyTree (the mod's copy has its own money-tree journal): the mod's body.
+        public class CrHe0
+        {
+            public static bool HarvestHook(HarvestPlant hp, Sim actor, bool hasHarvested, BurglarSituation b)
+            {
+                if (hp is MoneyTree) return HarvestOrig(hp, actor, hasHarvested, b);
+                if (!ShortcutOn("harvestextras")) { PatchCounters()[3209]++; return HarvestOrig(hp, actor, hasHarvested, b); }
+                return B13HeHook.HeDoHarvest(hp, actor, hasHarvested, b);
+            }
+            public static bool HarvestOrig(HarvestPlant hp, Sim actor, bool hasHarvested, BurglarSituation b) { return false; }
+        }
+
+        // wishupdatelost + dreamcleanup part 2 around a mod's static Update copy (NRaas Dreamer drains the update list with it
+        // before EA's drain runs). Each step checks its own switch (pass-through while off); the mod's own exception handling stays.
+        public class CrDu0
+        {
+            public static void UpdateHook(DreamsAndPromisesManager mgr)
+            {
+                object prev; bool prevLost;
+                W86UpdateBegin(mgr, out prev, out prevLost);
+                bool ok = false;
+                try { List<object> woke = DcBeforeUpdate(mgr); UpdateOrig(mgr); DcAfterUpdate(mgr, woke); ok = true; }
+                finally { W86UpdateEnd(mgr, prev, prevLost, ok); }
+            }
+            public static void UpdateOrig(DreamsAndPromisesManager mgr) { }
         }
     }
 }

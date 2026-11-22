@@ -197,12 +197,13 @@ export function nativeHooks(dir = join(REPO, 'native', 'ts3native'), iniText = '
 // ---------- (b) per mod file ----------
 // chain = base types, nearest first; hides = name(params) of every method the type declares that is no override (non-virtual or newslot); baseCalls = names of its methods whose IL
 // calls the same-named method of a type in its chain (undefined: IL not read); ilUnread = methods whose IL did not decode
-export type ModType = { asm: string; full: string; chain: string[]; virtuals: string[]; hides?: string[]; baseCalls?: string[]; ilUnread?: string[] };
+// statics = name(params) of every static method the type declares (static-copy rule)
+export type ModType = { asm: string; full: string; chain: string[]; virtuals: string[]; hides?: string[]; baseCalls?: string[]; ilUnread?: string[]; statics?: string[]; forwards?: string[] };
 export type Resolved = Target & { full: string; module: string; virtual: boolean; sigs?: string[] }; // sigs: params of the game's overloads
 // Rule facts (docs/328): base = the override calls the base method; hides = a same-named non-override method; current / changed =
 // replaced module built for this game version / the mod changed this patched method; same / script / tuning = same-key content;
 // standDown / unguarded = an ASI we step aside for / one that hooks our addresses with no stand-down. undefined = not read.
-export type Finding = { kind: 'replaces' | 'named' | 'overrides' | 'derives' | 'key'; text: string; feature?: string; switches?: string[]; on?: boolean;
+export type Finding = { kind: 'replaces' | 'named' | 'overrides' | 'derives' | 'key' | 'copies'; text: string; feature?: string; switches?: string[]; on?: boolean;
   base?: boolean; hides?: boolean; current?: boolean; changed?: boolean; same?: boolean; script?: boolean; tuning?: 'disjoint' | 'overlap'; standDown?: boolean; unguarded?: string };
 export type ModuleFacts = { current: boolean; missing: number; changed: Set<string> };
 
@@ -241,6 +242,15 @@ export function typeFindings(types: ModType[], replaced: string[], patched: Reso
       // by name); a newslot copy of a virtual one is not hiding here: the game's virtual calls still dispatch to the patched base
       const hides = !p.virtual && t.hides?.some((h) => h.startsWith(`${p.method}(`) && (!p.sigs?.length || p.sigs.includes(h.slice(p.method.length + 1, -1)))); out.push({ kind: 'derives', text: `${t.full} ${hides ? 'hides' : 'derives'} ${p.full} (patched ${p.method})`, feature: p.feature, switches: p.switches, on: p.on, hides }); }
   }
+  // static-copy (docs/328): a static method with the patched method's name and its params (an instance method's copy takes the
+  // declaring type first), on a type outside the patched type's chain, that does not call a same-named method (a wrapper such as
+  // a mod's own LocalizeString forwards to the game's, so our patch runs), e.g. NRaas Overwatch's HarvestPlantEx.DoHarvest.
+  // shortcut: name + signature only, no IL similarity; upgrade if a same-named static helper turns up as a false hit.
+  for (const t of types) for (const p of patched) {
+    if (t.full === p.full || t.chain.includes(p.full) || !p.sigs?.length) continue;
+    const want = new Set(p.sigs.flatMap((g) => [...(g ? [`${p.method}(${g})`] : []), `${p.method}(${p.full}${g ? ',' + g : ''})`])); // no-param statics (Startup(), Shutdown()) are too common to count
+    if (t.statics?.some((x) => want.has(x) && !t.forwards?.includes(x))) out.push({ kind: 'copies', text: `${t.full} has a static copy of ${p.full}::${p.method}`, feature: p.feature, switches: p.switches, on: p.on });
+  }
   return out;
 }
 
@@ -270,6 +280,7 @@ export function findingRule(f: Finding): string {
     case 'overrides': return f.base === true ? 'override-calls-base' : f.base === false ? 'override-no-base' : 'override-unread';
     case 'replaces': return f.current === undefined ? 'module-unread' : f.changed ? 'module-changed' : 'module-current';
     case 'named': return f.standDown ? 'asi-standdown' : 'named';
+    case 'copies': return 'static-copy';
     case 'key': return f.same === undefined ? 'key-unread' : f.same ? 'key-same' : f.script ? 'key-script'
       : f.tuning === 'overlap' ? 'tuning-overlap' : f.tuning === 'disjoint' ? 'tuning-disjoint' : 'key-different';
   }
@@ -360,7 +371,7 @@ export function tuningOverlap(a: string, b: string, base?: string): 'disjoint' |
  *  text does not carry (base call, module build, key content) stay unread, so those rows get the *-unread rules. */
 export const EVIDENCE_RES: [Finding['kind'], RegExp][] = [
   ['replaces', /^replaces \w+ \(patched [^)]+\)$/], ['named', /^ts3fixes \w+ looks up \S+ by name/], ['key', /^same resource key as ts3fixes\.package \S+/],
-  ['overrides', /^\S+ overrides \S+::\w+/], ['derives', /^\S+ (derives|hides) \S+ \(patched \w+\)$/]];
+  ['overrides', /^\S+ overrides \S+::\w+/], ['derives', /^\S+ (derives|hides) \S+ \(patched \w+\)$/], ['copies', /^\S+ has a static copy of \S+::\w+$/]];
 export function findingsFromEvidence(evidence: string, verdict: string, mod: string): Finding[] {
   if (/^sims3monomodder$/i.test(mod)) return asiFinding(`${mod}.asi`);
   const off = verdict === 'overlap, off by default';
@@ -392,19 +403,19 @@ function packageIndex(file: string | Buffer) {
 // overlap = touches a feature that is live with the release defaults; 'overlap, off by default' = only features whose switches are off
 export const verdict = (u: Pick<Unit, 'findings' | 'unknown'>) => {
   if (u.unknown) return 'unknown';
-  const f = u.findings.filter((x) => x.kind !== 'derives');
+  const f = u.findings.filter((x) => x.kind !== 'derives' && x.kind !== 'copies'); // copies: rule column only (verdict as before docs/328)
   return f.some((x) => x.on !== false) ? 'overlap' : f.length ? 'overlap, off by default' : 'no overlap';
 };
 export const VERDICTS = ['no overlap', 'overlap', 'overlap, off by default', 'unknown'];
 const overlapText = (u: Unit) => {
   const by = new Map<string, Set<string>>(), live = new Set<string>();
-  for (const f of u.findings.filter((f) => f.kind !== 'derives')) {
+  for (const f of u.findings.filter((f) => f.kind !== 'derives' && f.kind !== 'copies')) {
     const k = f.feature ?? 'resource', s = by.get(k) ?? new Set();
     f.switches?.forEach((x) => s.add(x)); by.set(k, s); if (f.on !== false) live.add(k);
   }
   return [...by].map(([k, s]) => `${k}${s.size ? ` (${[...s].sort().join('/')})` : ''}${live.has(k) ? '' : ' [off by default]'}`).join('; ');
 };
-const RANK = { replaces: 0, named: 1, key: 2, overrides: 3, derives: 4 };
+const RANK = { replaces: 0, named: 1, key: 2, overrides: 3, copies: 3, derives: 4 };
 const evidenceText = (u: Unit) => {
   // the findings that decide the rule column first (worst outcome), then by kind, so the 12 shown carry the reason
   const worse = (x: Finding) => OUTCOME_RANK[outcomeOf(findingRule(x))];
@@ -524,22 +535,24 @@ function members(a: any, keys: Set<string>): Map<string, string[]> {
   return out;
 }
 /** Which of a mod type's methods call their base method (IL `call` to the same name on a type in the chain). */
-function baseCallsOf(t: any, chain: string[]): { baseCalls: string[]; ilUnread: string[] } {
-  const baseCalls: string[] = [], ilUnread: string[] = [];
+// forwards = name(params) of its static methods that call a same-named method of another type (a wrapper, no copy: static-copy rule)
+function baseCallsOf(t: any, chain: string[]): { baseCalls: string[]; ilUnread: string[]; forwards: string[] } {
+  const baseCalls: string[] = [], ilUnread: string[] = [], forwards: string[] = [];
   for (const m of t.methods) {
     if (!m.rva || m.flags & 0x400 || m.impl & 0x1000 || m.flags & 0x2000) continue; // abstract / internal call / pinvoke: no body
     try {
       const b = m.asm.buf, p = cg.rva(m.asm, m.rva);
       const ins = (b[p] & 3) === 2 ? cg.decodeIl(b, p + 1, b[p] >> 2) : cg.decodeIl(b, p + (b.readUInt16LE(p) >> 12) * 4, b.readUInt32LE(p + 4));
-      const calls = ins.filter((x: any) => x.op === 0x28).map((x: any): [number, string, string] => {
+      const calls = ins.filter((x: any) => x.op === 0x28 || x.op === 0x6f).map((x: any): [number, string, string] => {
         const r = cg.resolveMethodToken(m.asm, x.tok);
-        if (r.m) return [0x28, r.m.type.full, r.m.name];
-        const s = /^(.+)::([^:(]+)/.exec(r.stub ?? ''); return [0x28, s?.[1] ?? '', s?.[2] ?? ''];
+        if (r.m) return [x.op, r.m.type.full, r.m.name];
+        const s = /^(.+)::([^:(]+)/.exec(r.stub ?? ''); return [x.op, s?.[1] ?? '', s?.[2] ?? ''];
       });
-      if (callsBase(calls, m.name, chain)) baseCalls.push(m.name);
+      if (callsBase(calls.filter((c) => c[0] === 0x28), m.name, chain)) baseCalls.push(m.name);
+      if (m.flags & 0x10 && calls.some((c) => c[2] === m.name && c[1] !== t.full)) forwards.push(`${m.name}(${m.params})`);
     } catch { ilUnread.push(m.name); }
   }
-  return { baseCalls, ilUnread };
+  return { baseCalls, ilUnread, forwards };
 }
 
 // ---------- main scan ----------
@@ -643,6 +656,7 @@ function run() {
         const d = byFile.get(t.asm.name)!;
         const il = baseCallsOf(t, chain);
         perUnit.set(d.unit, [...(perUnit.get(d.unit) ?? []), { asm: d.name, full: t.full, chain, hides: t.methods.filter((m: any) => !(m.flags & M.VIRT) || m.flags & M.NEWSLOT).map((m: any) => `${m.name}(${m.params})`), ...il,
+          statics: t.methods.filter((m: any) => m.flags & 0x10).map((m: any) => `${m.name}(${m.params})`),
           virtuals: t.methods.filter((m: any) => m.flags & M.VIRT && !(m.flags & M.NEWSLOT)).map((m: any) => m.name) }]);
       }
       const gameMembers = new Map<string, Map<string, string[]>>();
@@ -737,6 +751,16 @@ function rulesCheck(assert: (c: unknown, m: string) => void) {
   want('override-unread', findingRule(by('M.C overrides')), 'not decided');
   want('derives-hides', findingRule(by('M.D hides')), 'caveat');
   want('derives', findingRule(by('M.E derives')), 'compatible');
+  // static-copy: a static with the patched name and params (instance copy: declaring type first); other names / params / the
+  // patched type itself do not count
+  const sc = typeFindings([{ asm: 'M', full: 'M.Ex', chain: [], virtuals: [], statics: ['Clean(G.Lot,Sim)', 'Clean(int)'] },
+    { asm: 'M', full: 'M.Other', chain: [], virtuals: [], statics: ['Clean(G.Lot,int)', 'Cleaner(G.Lot,Sim)', 'Run()', 'Clean()'] },
+    { asm: 'M', full: 'M.Wrap', chain: [], virtuals: [], statics: ['Clean(G.Lot,Sim)'], forwards: ['Clean(G.Lot,Sim)'] },
+    { asm: 'M', full: 'G.Lot', chain: [], virtuals: [], statics: ['Clean(G.Lot,Sim)'] }], [], pt);
+  assert(sc.filter((x) => x.kind === 'copies').length === 1, `static-copy: one hit, got ${sc.map((x) => x.text)}`);
+  want('static-copy', findingRule(sc.find((x) => x.kind === 'copies')!), 'caveat');
+  assert(sc.find((x) => x.kind === 'copies')!.text === 'M.Ex has a static copy of G.Lot::Clean', 'static-copy text');
+  assert(findingsFromEvidence('M.Ex has a static copy of G.Lot::Clean', 'overlap', 'x').map(findingRule).join() === 'static-copy', 'static-copy from evidence text');
   assert(findingRule(by('M.F derives')) === 'derives', 'a newslot copy of a virtual patched method is derives');
   want('module-current', findingRule(by('replaces Sims3GameplaySystems (patched G.GoHome')), 'compatible');
   want('module-changed', findingRule(by('replaces Sims3GameplaySystems (patched G.Lot')), 'caveat');

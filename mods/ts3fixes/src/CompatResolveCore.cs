@@ -15,8 +15,12 @@ namespace Ts3Fixes
         //                once, as EA's fix does, instead of running on into the rescue check that reads the missing job.
         //   PortalStart: stairwaitend around the mod's OnPortalStart: the 30 sim-minute deadline on the wait entry the mod's
         //                copy puts in its own mSleepingTasks (SweTasksOf); household Sims keep the wait (HouseholdExempt).
-        public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2;
-        public static readonly int[] Slots = { 12, 1, 1 };  // hook classes per kind in CompatResolve.cs
+        //   HarvestCopy: harvestextras instead of a mod's static copy of HarvestPlant.DoHarvest (docs/328 rule static-copy):
+        //                our fixed body (B13HeHook.HeDoHarvest); a MoneyTree keeps the mod's copy (its own money-tree journal).
+        //   WishCopy:    wishupdatelost and dreamcleanup part 2 around a mod's static copy of DreamsAndPromisesManager.Update
+        //                (the same W86UpdateBegin / DcBeforeUpdate / DcAfterUpdate / W86UpdateEnd calls as WlMgr.UpdateHook).
+        public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2, HarvestCopy = 3, WishCopy = 4;
+        public static readonly int[] Slots = { 12, 1, 1, 1, 1 };  // hook classes per kind in CompatResolve.cs
 
         public sealed class Target
         {
@@ -26,7 +30,7 @@ namespace Ts3Fixes
         }
 
         // From the docs/328 §3 rescan (static: no base call / hiding copy read from the IL; the method's tokens read for the
-        // fix's field or test). Within a kind, table order = hook slot.
+        // fix's field or test) and the NRaas source audit (docs/318: copies called by name). Within a kind, table order = hook slot.
         public static readonly Target[] Targets = {
             new Target(Cleanup, "cleanupvfx", "StoreObjectsWoodFireOven", "Sims3.Store.Objects.WoodFireOven+WOBake", "Cleanup", "Sims 3 Store Updates 021-040"),
             new Target(Cleanup, "cleanupvfx", "StoreObjectsTeppanyakiGrill", "Sims3.Store.Objects.TeppanyakiGrill+TGCook", "Cleanup", "Sims 3 Store Updates 041-051"),
@@ -41,6 +45,8 @@ namespace Ts3Fixes
             new Target(Cleanup, "cleanupvfx", "PuddingFace_EnhancedVampires", "VampInteraction.DemoClass+CommandToDrink", "Cleanup", "Enhanced Vampires (648599)"),
             new Target(SurveyLot, "lifeguardquit", "icarusallsorts.PoolLifeguard", "Sims3.Gameplay.ActiveCareer.ActiveCareers.icarusallsorts.SurveyBeach", "SurveyLot", "Pool Jobs for Lifeguards (574660)"),
             new Target(PortalStart, "stairwaitend", "lizcandorToddlerIndependence", "Sims3.Gameplay.Core.lizcandor.ToddlerIndependence.lizcandorStairs+StairsPortalComponent", "OnPortalStart", "Toddler Independence (655350)"),
+            new Target(HarvestCopy, "harvestextras", "NRaasOverwatch", "NRaas.OverwatchSpace.Helpers.HarvestPlantEx", "DoHarvest", "NRaas Overwatch"),
+            new Target(WishCopy, "wishupdatelost", "NRaasDreamer", "NRaas.DreamerSpace.Helpers.DreamsAndPromisesManagerEx", "Update", "NRaas Dreamer"),
         };
 
         // Hook slot of table entry i: its index among the entries of its kind; -1 when the kind has no slot left.

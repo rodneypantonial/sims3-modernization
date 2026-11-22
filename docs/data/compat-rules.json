@@ -27,6 +27,14 @@
       "counterExamples": ["Pool Jobs for Lifeguards (574660): bypasses our lifeguard-quit fix for its lifeguards (docs/318 on branch feature/compat-top500-1122); older matrix rows show it as derives only, because the evidence text predates this check"]
     },
     {
+      "id": "static-copy", "kind": "copies",
+      "condition": "a mod type outside the patched type's chain declares a static method with the patched method's name and the params of one of the game's overloads (for an instance method: the declaring type first, then its params): the mod calls its own copy of a step we fix (name and signature match; no IL similarity yet)",
+      "outcome": "caveat",
+      "wording": "The mod has its own copy of a game step we fix and calls it instead of the game's. Where the mod calls its copy, our fix does not run unless we hook the copy too (docs/328 §7). The mod works as its author wrote it.",
+      "evidence": "static",
+      "counterExamples": ["NRaas Overwatch: Helpers/HarvestPlantEx.DoHarvest, a static copy of HarvestPlant.DoHarvest called by its Harvest replacement; the old scan called Overwatch compatible (named) because nothing derived from the patched type (docs/318 Every other NRaas project, O1)","NRaas Dreamer: DreamerSpace.Helpers.DreamsAndPromisesManagerEx.Update, its copy of DreamsAndPromisesManager.Update run before EA's drain (source-level; binary not scanned)"]
+    },
+    {
       "id": "override-calls-base", "kind": "overrides",
       "condition": "finding kind overrides and the mod method's IL has a `call` (not callvirt) to the same-named method of a type in its base chain",
       "outcome": "compatible",

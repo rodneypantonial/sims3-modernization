@@ -21,9 +21,9 @@ static class CompatResolveTest
                 Check(!(t[k].Kind == t[i].Kind && CompatResolveCore.Slot(t, k) == s), "unique slot " + t[i].Type);
                 Check(!(t[k].Asm == t[i].Asm && t[k].Type == t[i].Type && t[k].Method == t[i].Method), "listed once " + t[i].Type);
             }
-            string fix = t[i].Kind == CompatResolveCore.Cleanup ? "cleanupvfx" : t[i].Kind == CompatResolveCore.SurveyLot ? "lifeguardquit" : "stairwaitend";
+            string fix = new string[] { "cleanupvfx", "lifeguardquit", "stairwaitend", "harvestextras", "wishupdatelost" }[t[i].Kind];
             Check(t[i].Fix == fix, "fix name matches kind " + t[i].Type);
-            string m = t[i].Kind == CompatResolveCore.Cleanup ? "Cleanup" : t[i].Kind == CompatResolveCore.SurveyLot ? "SurveyLot" : "OnPortalStart";
+            string m = new string[] { "Cleanup", "SurveyLot", "OnPortalStart", "DoHarvest", "Update" }[t[i].Kind];
             Check(t[i].Method == m, "method matches kind " + t[i].Type);
         }
         // a fixture table: more entries of a kind than slots -> the extra one gets -1
