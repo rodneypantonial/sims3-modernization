@@ -177,6 +177,25 @@ Status: static only. The ranks 101-500 extension of the compat set (docs/COMPATI
 | Yoga Mod | 671837 | V3.0 | 0 / 0 / 0 / 0 / 0 / 3 | - | harmless |
 | Pick Up Toddler Fixes | 678824 | single build | 0 / 0 / 0 / 0 / 0 / 0 | no findings | harmless |
 
+Batch 2 (items 49-98; 24 first-pass findings rejected on review):
+
+| Mod | MTS id | Version audited | Findings | Issues above minor (plain description) | Our fixes |
+|---|---|---|---|---|---|
+| Chef Service | 495287 | v1.7 (v1.2-v1.6 compared) | 0 / 1 / 0 / 0 / 0 / 9 | hang (possible, rare): on a lot with a counter or stove but no fridge, the chef cannot find a recipe and stays until you cancel the service. | harmless |
+| The Chef Plant | 495651 | 1.30 | 0 / 0 / 0 / 0 / 0 / 3 | - | harmless; with our harvest fix, skilled harvesters may get its seeds more often than the mod intends (inferred) |
+| Autonomous Fun in the Sun | 530601 | single build | 0 / 0 / 0 / 0 / 0 / 5 | - | **bypasses our boat roaming cap** for rowboats and paddleboats (its roam replaces the game's) |
+| Toddlers Can Use Stairs (and its GoHere variant) | 655350 | single build | 0 / 0 / 0 / 0 / 0 / 3 | - | **bypasses our stair wait fix** (its own copy of the stair start) |
+| Enhanced Hospitals | 666384 | single build | 0 / 0 / 0 / 0 / 0 / 4 | - | **bypasses most of our birth trip fix** (its own birth step); one part still applies |
+| Pool Jobs for Lifeguards | 574660 | single build | 1 / 0 / 0 / 0 / 0 / 2 | crash (confirmed, rare): a lifeguard who quits or is fired mid-shift still gets the rescue check, which reads the missing job and throws. The base game has the same bug. | **bypasses our lifeguard-quit fix** for it (the mod hides the game's method with its own instead of overriding it, so the compat scan did not see it) |
+| Professional Massage Table | 559245 | single build | 0 / 0 / 0 / 1 / 0 / 2 | save (possible): the masseur role turns needs decay off and never turns it back on. | harmless |
+| Consort Age | 517293 | 1.2 | 0 / 0 / 0 / 0 / 1 / 5 | perf (possible, size not measured): every day at 1 AM all tracked Sims get their outfits rebuilt at once (as in Consort Grow). | harmless |
+| Business as Unusual Bistro set | 513025 | 1.63 build | 0 / 0 / 0 / 0 / 0 / 4 | - | harmless |
+| Zerbu Ultimate Careers | 517911 | 4.3.1 | 0 / 0 / 0 / 0 / 0 / 5 | - | harmless |
+| Ultimate Careers rework, Lot Events, Career Opportunities | 657354 | 2.0.3 | 0 / 0 / 0 / 0 / 0 / 7 | - | harmless |
+| Toddlers Can Learn to Walk Alone | 670796 | single build | 0 / 0 / 0 / 0 / 0 / 0 | no findings | harmless |
+| Level Up Video Game Skill | 681789 | current build | 0 / 0 / 0 / 0 / 0 / 2 | - | harmless |
+| Debug Console Command Enabler, No Shoo Mod | 343068, 354513 | load check only | n/a | 2009 core mods: they replace the gameplay module with a game patch 1.2 build that lacks types every later script module needs, so they cannot load on 1.67 (era verified, load failure inferred). Not audited. | n/a |
+
 ## Gaps
 - Ranks 101-500 audit: no game runs; Enhanced Vampires, Job Overhaul, Online Center and Randomizer partly skimmed; a few methods read from IL only.
 - NRaas: source of 2026-07-29 read, not the current release zips; no game runs; Woohooer's location add-ons skimmed only.
