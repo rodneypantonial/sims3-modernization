@@ -115087,6 +115087,182 @@
     ]
   },
   {
+    "id": "ladderfootshoo-check",
+    "bug": "A floor reached only by a ladder is cut off while Sims stand on the ladder's lane ends: the route search's endpoint test (PortalEdgeCost 0x634500 -> 0x6338A0) makes the ladder a wall, the plan answers NoPathToDestination and the route fails at once. Doors and spiral stairs ask such Sims to step away (DoAdditionalLaneChecks -> PushSimsStatic); Ladder has no such step (docs/183 §9; Colonial Casa storms, 'routefail strand link: Ladder ... B free (with Sims: sim)')",
+    "fix": "ts3fixes LadderFoot.cs: ladderfootshoo (+ ladderfootshoohh for household and selected Sims), default off, docs/183 §9",
+    "save": "any world (pure check)",
+    "note": "Pure check (read-only), not a forced case. LadderFootCheck 'run' evaluates the rules with controls; 'result' shows the counters 4352-4363 and the last ladderfoot: line; 'lot' lists the level links of the selected Sim's lot with their lanes by the game's slot test. The forced in-game case (a Sim stood on a ladder end, another sent across) was run on the contributor's rig with harness pieces not in this repo (docs/183 §9.6); the Colonial Casa storms show the strand about 2 times in 12 runs (docs/183 §9.5).",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 'members found=True' in both.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ladderfootshoo": false,
+          "ladderfootshoohh": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LadderFootCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "off: EA's path",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LadderFootCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ladderfootshoo": true,
+          "ladderfootshoohh": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LadderFootCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "on: the fix",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LadderFootCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ladderfootshoo": false,
+          "ladderfootshoohh": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ladderfootshoo": false,
+          "ladderfootshoohh": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "burglar-apt",
+    "bug": "Burglar on apartment lots: private BurglarSituation+Stealing.CanBeStolen has no room test, so FindObjectToSteal picks loot in hidden neighbour units (every door refuses every Sim, Steal.Run's route fails) and in public rooms (Steal+Definition.Test refuses them), most valuable first; each costs a Stealing state and a sim-minute on the lot, no cap (docs/866)",
+    "fix": "ts3fixes BurglarApt.cs: burglarapt (default off), docs/866",
+    "save": "any world (pure check); scan: a world with apartment lots (Bridgeport)",
+    "note": "BurglarAptCheck 'run' puts the bug layouts and controls through BaCore (read-only); 'scan' counts per apartment lot the objects EA's CanBeStolen rules accept (own unit / hidden / public) and the room of the most valuable. End to end: household in a Bridgeport apartment, a burglar at night; off: 2196 rises; on: 2195 rises and the first target is in the household's unit.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 2198 (errors) stays 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "burglarapt": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's path",
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
+          "args": [
+            "scan"
+          ]
+        },
+        "waitS": 2,
+        "note": "live apartment lots",
+        "max": 4000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "burglarapt": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the fix",
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "burglarapt": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "burglarapt": false
+        }
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -118271,181 +118447,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "ladderfootshoo-check",
-    "bug": "A floor reached only by a ladder is cut off while Sims stand on the ladder's lane ends: the route search's endpoint test (PortalEdgeCost 0x634500 -> 0x6338A0) makes the ladder a wall, the plan answers NoPathToDestination and the route fails at once. Doors and spiral stairs ask such Sims to step away (DoAdditionalLaneChecks -> PushSimsStatic); Ladder has no such step (docs/183 §9; Colonial Casa storms, 'routefail strand link: Ladder ... B free (with Sims: sim)')",
-    "fix": "ts3fixes LadderFoot.cs: ladderfootshoo (+ ladderfootshoohh for household and selected Sims), default off, docs/183 §9",
-    "save": "any world (pure check)",
-    "note": "Pure check (read-only), not a forced case. LadderFootCheck 'run' evaluates the rules with controls; 'result' shows the counters 4352-4363 and the last ladderfoot: line; 'lot' lists the level links of the selected Sim's lot with their lanes by the game's slot test. The forced in-game case (a Sim stood on a ladder end, another sent across) was run on the contributor's rig with harness pieces not in this repo (docs/183 §9.6); the Colonial Casa storms show the strand about 2 times in 12 runs (docs/183 §9.5).",
-    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 'members found=True' in both.",
-    "steps": [
-      {
-        "cmd": "patches",
-        "args": {
-          "ladderfootshoo": false,
-          "ladderfootshoohh": false
-        },
-        "note": "off first",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.LadderFootCheck",
-          "args": [
-            "run"
-          ]
-        },
-        "note": "off: EA's path",
-        "waitS": 2
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.LadderFootCheck",
-          "args": [
-            "result"
-          ]
-        },
-        "note": "off: counters",
-        "waitS": 2
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "ladderfootshoo": true,
-          "ladderfootshoohh": true
-        },
-        "note": "on",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.LadderFootCheck",
-          "args": [
-            "run"
-          ]
-        },
-        "note": "on: the fix",
-        "waitS": 2
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.LadderFootCheck",
-          "args": [
-            "result"
-          ]
-        },
-        "note": "on: counters",
-        "waitS": 2
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "ladderfootshoo": false,
-          "ladderfootshoohh": false
-        },
-        "note": "back to the default"
-      }
-    ],
-    "cleanup": [
-      {
-        "cmd": "patches",
-        "args": {
-          "ladderfootshoo": false,
-          "ladderfootshoohh": false
-        }
-      }
-    ]
-  },
-  {
-    "id": "burglar-apt",
-    "bug": "Burglar on apartment lots: private BurglarSituation+Stealing.CanBeStolen has no room test, so FindObjectToSteal picks loot in hidden neighbour units (every door refuses every Sim, Steal.Run's route fails) and in public rooms (Steal+Definition.Test refuses them), most valuable first; each costs a Stealing state and a sim-minute on the lot, no cap (docs/866)",
-    "fix": "ts3fixes BurglarApt.cs: burglarapt (default off), docs/866",
-    "save": "any world (pure check); scan: a world with apartment lots (Bridgeport)",
-    "note": "BurglarAptCheck 'run' puts the bug layouts and controls through BaCore (read-only); 'scan' counts per apartment lot the objects EA's CanBeStolen rules accept (own unit / hidden / public) and the room of the most valuable. End to end: household in a Bridgeport apartment, a burglar at night; off: 2196 rises; on: 2195 rises and the first target is in the household's unit.",
-    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. 2198 (errors) stays 0.",
-    "steps": [
-      {
-        "cmd": "patches",
-        "args": {
-          "burglarapt": false
-        },
-        "note": "off first",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
-          "args": [
-            "run"
-          ]
-        },
-        "waitS": 2,
-        "note": "off: EA's path",
-        "max": 4000
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
-          "args": [
-            "scan"
-          ]
-        },
-        "waitS": 2,
-        "note": "live apartment lots",
-        "max": 4000
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "burglarapt": true
-        },
-        "note": "on",
-        "waitS": 1
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
-          "args": [
-            "run"
-          ]
-        },
-        "waitS": 2,
-        "note": "on: the fix",
-        "max": 4000
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.BurglarAptCheck",
-          "args": [
-            "result"
-          ]
-        },
-        "max": 4000
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "burglarapt": false
-        },
-        "note": "back to the default"
-      }
-    ],
-    "cleanup": [
-      {
-        "cmd": "patches",
-        "args": {
-          "burglarapt": false
-        }
-      }
-    ]
   }
 ]
