@@ -8,9 +8,7 @@ class, so a deterministic far-lot model (Minecraft-style catch-up on approach or
 Branch `feature/nonsim-split-1122` (off master e555c9a9c = m1122). ts3native **0.36.299-nsplit1**, ts3fixes nonsim-split-1122.
 Ledger §582. Tags: [verified] = our source, decompiled code or disassembly; [measured] = a run; [inferred] = to confirm (docs/51 §582).
 
-**Status: built + selftests, queue written and dry-run, NOT RUN** (the game chains inst-probe -> unbounded-caps -> overflow-fixes
-hold the machine; this queue runs after them, §5). §3 has **provisional** numbers from the m1122 run (managed-sample shares, no
-bands); §3 is replaced by the measured table once `nonsim-split-1122` has run.
+**Status: built + selftests, queue RUN 2026-11-22, 5/5 PASS.** §3 holds the measured per-owner x band table.
 
 ## 1. What was built
 
@@ -64,51 +62,54 @@ as (a); far object / invoke / lot-state rows are (b); simdrv far rows are (b) bu
 apart; UI, camera, seasons, clock and situations are (a); services, population, role managers, our own loops are (c); every
 engine row is (d).
 
-## 3. Provisional split from the m1122 run (no bands) [measured buckets x sample shares, inferred split]
+## 3. Measured split, run 2026-11-22 (nonsim-split-1122, 5/5 PASS) [measured]
 
-`TS3_REPO=<main checkout> node tools/harness/nonsim-split-report.ts --provisional sim-budget-m1122-2026-11-22-{bp,ip,sv}-sim-budget`.
-Script owners = the scheduler stages (664 / 694 / 690 ms/s) x the share of managed samples under each root (~570-600 non-empty
-samples per world, 5 Hz, minutes 1-4: one sample = ~1.1 ms/s, so rows under ~10 ms/s are rough).
+`node tools/harness/nonsim-split-report.ts` (from this worktree) on `nonsim-split-1122-2026-11-22-{bp,ip,sv}-nonsim-split`;
+results `docs/data/results/2026-11-22-queue-nonsim-split-1122.md`. Dumps over 698-699 s, seed 12345, `-disablestoryprogression`;
+self cost 330 / 328 / 282 ns per run; owner table never full; lots 83 / 120 / 93 (1 household lot each). Rows: ms/s total, then
+near (< 150 m) / far (>= 150 m) / household / no position. The provisional table of the first version (managed-sample shares, no
+bands) is superseded.
 
-| Owner (ms/s) | BP | IP | SV | class |
-|---|---:|---:|---:|---|
-| `SimUpdate` (motives, mood, environment score, `AutonomyUpdateHook.Update` 47 / 32 / 52 of it) | 99.0 | 102.1 | 124.6 | b, Sim-driven: far part = far-Sim model |
-| Lot: reaction broadcaster pulses | 31.4 | 34.4 | 28.5 | b far / a near |
-| Lot: zombies, door privacy, rest of `Lot.Simulate` | 21.0 | 19.5 | 19.0 | b far / a near |
-| Lot: alarms, object state (spawners, plants, wildflowers) | < 6 (below the report's top 25) | 3.4 | 2.4 | b far / a near |
-| Lot: alarms, other callbacks (pets, phone, meta autonomy, ours) | 16.3 | 20.6 | 32.0 | c |
-| Lot: detail priority (lot LOD) | 14.0 | 26.4 | 17.8 | c |
-| our ts3fixes loops (`LoopTask`: `DeadRefSweepRun` 14 / 24 / 29, viewer push 7 / 7 / 15, pet / decay / lot cleanup passes) | 26.8 | 37.8 | 68.8 | c (ours) |
-| `World.OnObjectLotUpdate` (event handlers) | 19.8 | 17.2 | 13.1 | c |
-| `SimBuilderTask` (outfits on age-up) | 19.8 | 14.9 | 11.9 | c |
-| services, traffic, role manager, alarm one-shots, function tasks, events (sum of the report's smaller rows, rounded) | ~45 | ~35 | ~60 | c |
-| UI, camera, tooltips, seasons | ~35 | ~45 | ~33 | a |
-| script roots under 3 samples | 34.9 | 33.3 | 42.7 | c |
-| non-Sim anim + locomotion + publish | 75.7 | 62.2 | 44.5 | d |
-| pre-locomotion step `0x7FD520` | 35.9 | 35.8 | 37.2 | d |
-| services `0x59ED70` (UTFWin visuals, audio, camera) | 30.4 | 38.1 | 30.2 | d |
-| GC step + finalizers | 7.6 | 7.6 | 8.7 | d |
-| pump | 1.9 | 0.9 | 1.7 | d |
-| other (untimed remainder) | 102.3 | 87.8 | 61.6 | d |
+Sim rows (docs/322 sites), ms/s: household 42.2 / 65.0 / 108.6, NPC near 52.5 / 36.2 / 32.6, NPC far 230.5 / 245.0 / 204.4.
 
-| Class (ms/s, share of the thread) | BP | IP | SV |
+| Owner (class) | BP total: near / far / hh / none | IP total: near / far / hh / none | SV total: near / far / hh / none |
+|---|---|---|---|
+| `SimUpdate` (b, simdrv) | 101.4: 13.3 / 28.0 / 60.2 / 0 | 97.4: 3.5 / 26.5 / 67.4 / 0 | 108.8: 8.1 / 34.6 / 66.1 / 0 |
+| `StateMachine` (c, task) | 34.4: global | 35.4: global | 34.3: global |
+| Lot: reaction pulses (b) | 26.1: 2.5 / 19.4 / 4.2 / 0 | 22.4: 0.8 / 18.7 / 2.9 / 0 | 7.6: 1.0 / 5.9 / 0.8 / 0 |
+| `WorldLot` (b, object) | 20.0: global (hh 0.2) | 27.5: global (hh 0.4) | 24.1: global (hh 0.3) |
+| `DeadRefSweepRun` (c, ours) | 17.7 | 21.4 | 22.9 |
+| Lot: alarms, other callbacks (c) | 11.9: 1.1 / 8.9 / 1.9 / 0 | 12.0: 0.4 / 10.0 / 1.6 / 0 | 13.7: 1.7 / 10.5 / 1.4 / 0 |
+| `OneShotFunction` (b) | 10.9: global | 2.2: global | 3.1: global |
+| `Services` (b) | 10.8: global | 13.7: global | 10.7: global |
+| `UpdateTrafficTask` (b) | 10.7: global | below top rows | below top rows |
+| Lot: detail priority (c) | 9.7: 0.9 / 7.2 / 1.5 / 0 | 11.2: 0.4 / 9.3 / 1.5 / 0 | 6.1: 0.8 / 4.7 / 0.6 / 0 |
+| Lot: zombies / door privacy / rest (b) | 8.9: 0.8 / 6.7 / 1.4 / 0 | 15.7: 0.6 / 13.1 / 2.1 / 0 | 6.1: 0.8 / 4.7 / 0.6 / 0 |
+| viewer push delegate (c, ours) | 8.1 | 7.1 | 8.0 |
+| `AlarmOneShot` (b) | 7.8: global | 9.7: global | 12.5: global |
+| `SimBuilderTask` (c) | 6.7 | 16.7 | 15.0 |
+| `SeasonsManager` (b) | 5.8 | 9.4 | 7.9 |
+| UI / camera (a: tooltips, camera, map tags, notifications) | 22.6 | 22.8 | 24.3 |
+| Lot: alarms, object state (b) | < top rows | 2.2: 0.1 / 1.9 / 0.3 / 0 | < top rows |
+| engine (d): other 93.3 / 78.5 / 112.9, scheduler 57.2 / 62.4 / 61.3, non-Sim anim + loco + publish 75.0 / 62.0 / 46.6, preLoco 35.5 / 35.9 / 36.0, svcUpdate 31.8 / 39.9 / 30.4, GC 9.0 / 8.6 / 10.7, pump 2.9 / 0.9 / 2.4 | 304.7 | 288.1 | 300.3 |
+
+| Class (ms/s, share) | BP | IP | SV |
 |---|---:|---:|---:|
-| (a) live (incl. household + near-NPC Sim rows 102 / 98 / 140) | 138.2 (13.8%) | 144.0 (14.4%) | 173.6 (17.4%) |
-| (b) lazy catch-up (incl. all of `SimUpdate`) | 152.6 (15.3%) | 159.4 (15.9%) | 174.5 (17.4%) |
-| (c) throttle | 209.7 (21.0%) | 206.4 (20.6%) | 259.9 (26.0%) |
-| (d) engine | 253.9 (25.4%) | 232.5 (23.3%) | 184.0 (18.4%) |
-| far NPC Sim rows (far-Sim model, docs/324) | 245.7 (24.6%) | 257.6 (25.8%) | 208.1 (20.8%) |
+| (a) live: visible / global / household | 213.0 (21.3%) | 211.0 (21.1%) | 255.7 (25.6%) |
+| (b) lazy per-lot / per-object | 127.9 (12.8%) | 123.4 (12.3%) | 106.9 (10.7%) |
+| (c) throttle | 123.8 (12.4%) | 132.4 (13.2%) | 132.6 (13.3%) |
+| (d) engine | 304.7 (30.5%) | 288.1 (28.8%) | 300.3 (30.0%) |
+| far NPC Sim rows (docs/324) | 230.5 (23.1%) | 245.0 (24.5%) | 204.4 (20.4%) |
 
-Readings [inferred until the run]:
-- **Per-lot state a far-lot model could take (class b without SimUpdate): ~52 / 57 / 50 ms/s at most** (all bands; the run
-  gives the >= 150 m part). Lot reactions and the rest of `Lot.Simulate` are the bulk; plant / spawner alarms are small in
-  these profiles (a 10-minute window holds few growth ticks).
-- **`SimUpdate` (99-125 ms/s) is the largest single non-Sim owner and is Sim-driven:** it runs in its own task, so docs/322
-  counted it as non-Sim. Its far part is the far-Sim model's (motives / mood lerp / environment score catch-up), not the
-  far-lot model's. If it follows the NPC split of docs/322 (85-89% beyond 150 m), ~70-95 ms/s of it is far NPCs [inferred].
-- **Our own ts3fixes loops are 27-69 ms/s**, led by `DeadRefSweepRun` (14-29) and the viewer push (7-15, mostly `PushHeld`
-  walking `LotManager.Actors`). Class (c), owned by us: a cheap target independent of any model.
-- Engine (d) 184-254 ms/s cannot be modelled; the non-Sim anim / locomotion part (45-76) is objects, vehicles and pets rigs.
+Readings:
+- **Far-lot model removable (class b, >= 150 m, household excluded): 27.7 / 33.9 / 11.8 ms/s** (2.8 / 3.4 / 1.2%); plus far Sims'
+  Sim-driven work outside their own task (`SimUpdate` far) 28.0 / 26.5 / 34.6 ms/s, which is the far-Sim model's (docs/324).
+  The no-position rows (`WorldLot`, `AlarmOneShot`, `OneShotFunction`, ~40 ms/s per world) are not banded; docs/331 §8 designs
+  the probe that places them.
+- **`SimUpdate` household share is the largest part (60-67 ms/s)**; far is 26-35 ms/s, much less than the provisional
+  70-95 estimate.
+- Our own loops (`DeadRefSweepRun` 18-23, viewer push 7-8, `StuckWatchdog` 5-7, `OdSweep` 2-4) are 36-41 ms/s: docs/330.
+- Engine (d) 288-305 ms/s cannot be modelled.
 
 ## 4. Blind spots
 
@@ -125,7 +126,7 @@ Readings [inferred until the run]:
 8. Samplers (5 Hz, minutes 1-8) suspend the thread inside whichever run is active (docs/160 blind spot 2).
 9. `-disablestoryprogression` is on in these queues (as sim-budget-m1122): story progression is absent from every table.
 
-## 5. Queues (written, dry-run OK, NOT RUN)
+## 5. Queues (run 2026-11-22, 5/5 PASS)
 
 `tools/harness/queues/nonsim-split-1122.json`, Bin state `apex` (Apex latest + RTX Remix bridge, snapshot -> state -> restore),
 asi / ini / ts3fixes `game-copy/*.nsplit1` (builds.json `*.nonsim-split-1122`, asi sha256 c66bc9a06fc9), agent m1122. Runs
@@ -146,6 +147,4 @@ chain's "no other chain" wait is not blocked) starts `probe-out/queue/chain-nons
 
 ## 6. Next
 
-After the run: replace §3 with the measured per-world owner x band x class table and the far-lot removable ms/s (class b,
->= 150 m, household excluded); then scope the far-lot model on the top (b) owners, and hand `DeadRefSweepRun` / viewer push
-cost (ours, class c) to the ts3fixes owner as a cheap win.
+Done (§3, 2026-11-23). The far-lot model is scoped in docs/331 (branch `feature/far-object-model-1123`, compute everything); `DeadRefSweepRun` / viewer push cost went to docs/330. Open: place the no-position rows (docs/331 §8 probe).
