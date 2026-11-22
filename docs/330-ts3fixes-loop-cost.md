@@ -1,0 +1,182 @@
+# 330. Our own loop cost: deadrefsweep and the viewer push (2026-11-22)
+
+Rodney: "We fix our own mod issues first." The provisional non-Sim split (docs/329 §3, branch `feature/nonsim-split-1122`, from
+managed-sample shares of the m1122 sim-budget run) put our ts3fixes `LoopTask` loops at **27 / 38 / 69 ms/s (BP / IP / SV)**,
+led by `DeadRefSweepRun` (14 / 24 / 29) and the viewer push (7 / 7 / 15) [inferred: samples x scheduler stage time]. This doc
+makes both cheaper without changing what they compute, behind two sub-switches that stay ON (fixes to default-ON code) and turn
+the old cadence back on for A/B.
+
+Branch `feature/ts3fixes-loop-cost-1122` (off master e555c9a9c = m1122). ts3fixes build `ts3fixes.package.ts3fixes-loop-cost-1122`
+(`game-copy/ts3fixes.package.loopcost1`), agent `ts3agent.package.ts3fixes-loop-cost-1122`; asi / ini unchanged (m1122).
+Counter slots 1543-1584 (`fixes-1543`), ledger §583. Tags: [verified] = our source or decompiled code; [measured] = a run;
+[inferred] = to confirm (docs/51 §583).
+
+**Status: built + selftests, queues written and dry-run, NOT RUN.** Chain after compat-rules-proof (§6).
+
+## 1. Where the time goes (m1122 managed samples, minutes 1-4, 5 Hz) [measured samples, inferred split]
+
+One sample ~1.1 ms/s; the counts are small, so the split is rough. Samples whose stack holds the loop:
+
+| Loop / part | BP | IP | SV |
+|---|---:|---:|---:|
+| `DeadRefSweepRun` (all) | 12 | 21 | 24 |
+| - `Objects<T>` = `Queries.GetObjects<T>` (one full world walk per typed query; 8 per pass) | 2 | 7 | 4 |
+| - `StopWatch.GetElapsedTime` per item (`SlicedPass.RunSlice` reads the clock before every item) | 2 | 1 | 6 |
+| - object phases 10-12+14 (`UseListHolders` list copies, `OwnerHolders`, `HandlerHolders`, `CookingHandlers`; 4 `HasBeenDestroyed` per object) | 2 | 8 | 10 |
+| - per-item dispatch, description phases, rest | 6 | 5 | 4 |
+| viewer push `ViewerPushLoop` (all) | 6 | 6 | 13 |
+| - `PushHeld` walking `LotManager.Actors` (`HasBeenDestroyed` -> `Simulator.GetProxy`, `CurrentInteraction`, `Posture`) | 5 | 5 | 11 |
+| - `Household.AllActors` (a new list per call, twice per push) | 1 | 1 | 2 |
+| - `ViewerSend` (`Route.GetOption2` icalls) | 0 | 0 | 0 |
+
+The interop sends are not the cost; the walks are. Per-loop timers were missing for the viewer push and per phase for the sweep,
+so this build adds them in both modes (§5): calls, ms, items per phase and per wake.
+
+## 2. deadrefsweep: `deadrefcadence` (ts3fixes, default ON; off = the pass as before)
+
+`DeadRefs.cs`. The pass still starts from the same hourly alarm (and the agent's `sweep`), runs in ~2 ms slices in one script
+task, re-tests each item at its turn, stands down on every unsafe state, and keeps the pre-save pass unchanged. With the switch on:
+
+1. **One world snapshot per pass.** `GetObjects<GameObject>()` once; phases 5-9, 13 and 15 take their items from it by type
+   (`Sim`, `Fish`, `CarOwnable` / `BoatOwnable`, `HorseshoeCourt`, `Dartboard`); phases 10-12+14 use it as before. Old: eight typed
+   queries per pass (`Sim` three times), each a native walk of every world object. Same items: the typed query has isinst
+   semantics (an abstract `CarOwnable` query returns its concrete subclasses) and every queried class derives from `GameObject`
+   [verified decompiled: `Sim`, `Dartboard`, `HorseshoeCourt`, `Vehicle` -> `Car` / `Boat` -> `CarOwnable` / `BoatOwnable`; `Fish` via
+   `Ingredient`]. Difference: an object created after the snapshot (taken at the first object phase) waits for the next pass
+   instead of being in a later phase's query of this pass; a destroyed one is skipped at its turn as before.
+2. **Phases 10-12 and 14 as one step per object** (`DrObjectStep`): one `HasBeenDestroyed` test, then use lists, owner component,
+   ObjectDisposed handlers, cooking handlers in that order, each in its own try (an exception in one counts [410] and the next
+   still runs, as when they were separate phases). The four holders act on this object only and none destroys it [inferred,
+   I-583-1], so the per-object result equals running them as four walks. A use list is copied only when it lists a gone Sim
+   (`UseListGone` scan first; the old code copied all three lists of every object).
+3. **Slice clock every 8 items** (`SlicedPass.RunSliceEvery`): the same items in the same order; a slice runs at most 7 items past
+   its 2 ms budget (object items are a few us; the worst is a phase-1 description with a large relationship dictionary).
+4. **Event-gated phase groups.** Description group = phases 1-3 (relationship keys, aging states, alarm owners) and 6 (fish
+   fisher): they act only on descriptions that are invalid. Sim group = phases 4, 5, 7-9, 13, 15 (they test gone Sims and gone
+   descriptions). A group runs on a pass when (`LoopCostCore.GroupDue`):
+   - an event that can create its dead refs fired since the group last started: `kSimDescriptionDisposed` for both groups,
+     `kSimDestroyed` for the Sim group (the existing listeners; the object walk keeps its own gate, unchanged);
+   - its last run removed something (a trickle keeps it hourly); or
+   - `kDeadRefIdleHours` = 4 sim hours passed since its last finished run.
+   Every group runs on the first pass after a load (descriptions a load left invalid send no event) and after the agent's
+   `sweep`. A pass stopped inside a group marks it due again.
+
+**Why the description group can wait for the event [verified decompiled]:** `SimDescription.Dispose` is the only place a live
+description's `mIsValidDescription` goes false (the other assignments set it true: constructors and `Fixup`), and the same
+method sends `kSimDescriptionDisposed` a few statements later with no return in between. A description that a load leaves
+invalid (no `Fixup`) is covered by the first pass after the load.
+
+**Staleness bounds (exact results, bounded delay):**
+
+| Dead ref | Old | New |
+|---|---|---|
+| made by a destroyed Sim or a disposed description (the events) | next hourly pass | next hourly pass (unchanged) |
+| any other (a stale pointer copied into a holder later, a Dispose that threw before its event, a destroyed vehicle in `Sim.ReservedVehicle`) | next hourly pass | within 4 sim hours (+1 h alarm grain), hourly again while finds continue |
+| relationship keys, aging states, alarm owners at save time | pre-save pass | pre-save pass (unchanged): the save holds the same entries |
+| an object created during a pass | that pass, if its phase's query ran after it | the next pass |
+
+Nothing the sweep guards is read in a way the delay can break: the sweep exists so the dead object graphs do not go into saves
+(issue #91); the readers of these fields already meet dead entries for up to an hour today, the gone objects stay valid managed
+objects (`IsValidDescription` false, `HasBeenDestroyed` true), and the crash-relevant cases stay with `deadrefguards`, which runs
+inline in `Relationship.Get` / `IsAgingStateValid` and is unchanged. Every entry the old pass removed is still removed, through the
+same EA calls.
+
+**Household:** unchanged scope. The sweep removes the same entries (household descriptions included, as EA bug fixes since
+2026-11-18); only when changes. Phase 15 keeps its household audit (`HhAuditCore.DeadHolderDrop`).
+
+**4x / streamed worlds:** one object walk per pass instead of eight; the description phases run per disposal event (work follows
+change, not the description count) plus a 4-hour floor; nothing sized by the world. Still proportional to the world's object count
+on each pass that walks (the object group and the Sim group, hourly while Sims are destroyed); a per-lot dirty set for the object
+walk (the destroyed Sim's last lot) would make it proportional to change; not built (it needs the use-list and owner holders on
+other lots to be ruled out first).
+
+## 3. Viewer push: `viewerpushdelta` (ts3fixes, default ON; off = both tables every wake)
+
+`UnseenViewers.cs`. The loop still wakes every 5 ticks and reads the active household's positions. With the switch on:
+
+- **Viewer table** (codes 1-5): sent when the viewer count changed, any viewer moved more than 0.5 m from its last sent position,
+  or 500 ms passed since the last send (`LoopCostCore.ViewersDue`). One `AllActors` list per wake (was two).
+- **Held table** (codes 12-15): the household first (from that list) on every wake; rides from `LotManager.Actors` on every wake
+  while the last walk or the household had a ride candidate (`BeingRiddenPosture`, or a running `Mount` / `Dismount` /
+  `BeingDismounted`), else every 4th wake (`LoopCostCore.HeldWalkDue`); in a walk the ride test comes before `HasBeenDestroyed`
+  (a field and a list read before the native proxy lookup; same Sims held). Sent when the ids changed or 500 ms passed.
+- A refused or part-sent table is sent again on the next wake (old: the next wake anyway).
+
+**Staleness bounds:**
+- Viewer positions in ts3native: within 0.5 m of the household's positions at the last wake (old: equal), so with the movement
+  between wakes (v x 5 ticks, both modes) the error is at most 0.5 m more than today. Every consumer compares distances against
+  edges (`[UnseenThrottle]` 80 m, `[AutShadow] TierMs`, `[UnseenAnim]`, `[UnseenTable]`, `[UnseenProbe] Bands`): a decision can
+  differ only for an object whose distance to the nearest household Sim is within 0.5 m of an edge; beyond that band every
+  decision is the old one. A household member added or removed is sent at once (count change).
+- Table age: at most 500 ms plus one wake (old: one wake); ts3native drops a table older than 2000 ms, so a sim-thread stall
+  over ~1.4 s (old ~1.9 s) makes it stale, where every consumer falls back to its safe side (`NeedViewers=1`: nothing skipped;
+  held table stale = everyone household in `[UnseenAnim]`, bands and TaskSeam).
+- Held ids: exact on every walking wake. A ride that starts while none is in progress anywhere is held at most 3 wakes (15
+  ticks) late. Household rides are read every wake and walk at once; a horse ridden by a household Sim is within 0 m of a viewer
+  (its rider), so it is never unseen either way. The late window applies only to NPC rides started more than 80 m from every
+  household Sim, at the start of the rider's `Mount` (still routing to the horse) [inferred, I-583-3].
+
+**Household:** exact. Both tables hold every household actor on every wake that sends; the household's own rides are tested
+every wake. **4x / streamed worlds:** per wake, work is the household (<= 32) plus 1 in 4 walks of the Sims in the world while
+no ride is in progress; nothing tied to world size.
+
+## 4. Other ts3fixes loops in the split, and the expected saving
+
+| Loop (samples BP / IP / SV) | What it is | Verdict |
+|---|---|---|
+| `PetTask` (0 / 3 / 9) | EA's `PetPoolManager` alarm work (`CreatePet`), spread by `easpreadpets` | EA's work, already spread; not ours to cut |
+| `OdSweep` (1 / 2 / 5) | `unseenoutfitdefer` apply loop | runs only while outfits wait, work limited per `kOdTickMs`; the per-tick wake is one `TickCount` read; no cheap exact win |
+| `LotCleanupTask` (0 / 0 / 6) | EA's daily venue cleanup, spread (`easpreadlots`) | EA's work, daily; no change |
+| `VlHourly` (1 / 1 / 0), `DecayTask` (1 / 0 / 1), `OwChainTheirs` (2 / 0 / 0) | hourly park pass, relationship decay spread, NRaas Overwatch chain | small; no change |
+
+**Expected saving [inferred, I-583-2; the timing queue measures it]:** deadrefsweep ~45-60% of 14 / 24 / 29 (snapshot ~7/8 of
+the query share, clock ~7/8 of its share, object step roughly half, description phases on events) and the viewer push ~50-65%
+of 7 / 7 / 15 (3 of 4 `Actors` walks skipped while no ride runs; fewer sends): **~8-15 BP, ~12-22 IP, ~18-32 SV ms/s**. A world
+with NPC rides in progress keeps walking every wake (no push saving there).
+
+## 5. Counters (slots 1543-1584, agent names)
+
+| Slots | Name | Meaning |
+|---|---|---|
+| 1543-1557 | `deadrefsweep_p1_ms` .. `p15_ms` | ms per phase, numbered as in the `DeadRefs.cs` header (both modes; the merged object step counts as phase 10) |
+| 1558-1572 | `deadrefsweep_p1_items` .. `p15_items` | items stepped per phase |
+| 1573 / 1574 | `deadrefcadence_desc_skipped` / `_sim_skipped` | passes that skipped the description / Sim group |
+| 1575 / 1576 | `deadrefcadence_snapshots` / `_snapshot_objects` | world snapshots / objects in the last one (cadence only) |
+| 1577 / 1578 / 1579 | `viewerpush_wakes` / `_ms` / `_max_wake_us` | wakes, ms in wakes, longest wake (both modes) |
+| 1580 / 1582 | `viewerpush_table_sends` / `_held_sends` | viewer / held tables sent |
+| 1581 / 1583 / 1584 | `viewerpush_actor_walks` / `_actors_walked` / `_walks_skipped` | `LotManager.Actors` walks, Sims walked, walks skipped (delta only) |
+
+Existing: `deadrefsweep_passes` [405], `_slices` [406], `_max_slice_us` [407], `_total_ms` [408], `_objwalks` [2055] (now counted at
+the object group's start in both modes), `_objms` [2056]. Self-checks: `tools/selftest/loopcost` (group cadence and its delay
+bound by simulation, viewer threshold and table age by simulation, held-walk delay, `RunSliceEvery` order / overrun / clock reads)
+and `node tools/harness/loopcost-report.ts --self-check`.
+
+## 6. Queues (written, dry-run OK, NOT RUN)
+
+Bin state `apex` (Apex latest + RTX Remix bridge, turbo-compat snapshot -> state -> restore). asi / ini `game-copy/*.m1122`,
+ts3fixes `game-copy/ts3fixes.package.loopcost1`, agent `game-copy/ts3agent.package.loopcost1` (copied into the worktree `build/`).
+Run from the lane worktree.
+
+**Correctness** `tools/harness/queues/ts3fixes-loop-cost-correct-1122.json` (~150 min, `--no-smoke`): `bp-loopcost-smoke` (BP 3 min,
+stops the queue on fail), `bp` / `ip` / `sv-loopcost-correct` (10 min natural, seed 12345: a full pass, snapshot taken, tables sent,
+walks skipped, `utViewerBad` 0 = every table well-formed, 0 script errors), then the eight deadrefsweep repros under the new
+cadence (`bp-deadrefs-check`, dart, use list, owner, handler, cooking, celebrity, conversation: each still cleans its seeded dead
+refs; `deadrefcadence_snapshots` proves the new pass ran). Switch read-back: `deadrefcadence_snapshots` and
+`viewerpush_walks_skipped` move only with the switches on.
+
+**Timing** `tools/harness/queues/ts3fixes-loop-cost-time-1122.json` (**needs quiet machine**, ~100 min, after correctness): queue
+smoke `bp-loopcost-ab-smoke` (BP 5 min, 1-min slices), then `bp` / `ip` / `sv-loopcost-ab`: 25 min in one load, `--ab
+deadrefcadence,viewerpushdelta` (both flipped together, read back every slice), 5-min slices, warm-up then off,on,on,off. Read:
+`node tools/harness/loopcost-report.ts probe-out/profile/<tag>-ab-fixes.jsonl` (our ms/s per arm, per phase, sends and walks per
+s), `node tools/harness/wait-ab.ts <tag>` and `node tools/profile-compare.mjs <tag>:on <tag>:off` (sim thread, hitch p99 / p99.9 /
+max). Pass: ours on < off on every world, hitches not worse beyond noise.
+
+**Chain:** `probe-out/loopcost-wait-1122.sh` (no `chain-` prefix, outside `probe-out/queue`) starts
+`probe-out/queue/chain-ts3fixes-loop-cost-1122.sh` once no chain is listed and `chain-compat-rules-proof-1122.log` has CHAIN END or
+CHAIN STOP (order: inst-probe -> caps -> overflow-fixes -> nonsim-split -> sp-instantiate-guard -> compat-rules-proof -> this).
+The chain runs the correctness queue only; the timing queue waits for a quiet machine and Rodney's go.
+
+## 7. Next
+
+After correctness: timing on a quiet machine. If ours on < off: keep both ON (they are already ON). Then the object-walk per-lot
+dirty set (§2, 4x worlds) and the per-phase ms table from §5 decide whether phase 1 (relationship entries) needs its own cursor.

@@ -93,6 +93,51 @@ namespace Ts3Fixes
         static float sDeadRefObjLastH;
         static long sDeadRefObjUs;
 
+        // docs/330 deadrefcadence (default ON, sub-switch of deadrefsweep; off = the pass as before 2026-11-22, for A/B):
+        //  - one world snapshot (GetObjects<GameObject>) per pass feeds every object phase; before, phases 5-9, 13 and 15 each
+        //    ran their own typed world query (Sim three times), each a walk of every world object;
+        //  - phases 10-12 and 14 run as one step per object (one HasBeenDestroyed test, the four holders in order, each in
+        //    its own try); a use list is copied only when it holds a gone Sim;
+        //  - the slice clock is read every kDeadRefClockEvery items (one StopWatch icall per item before);
+        //  - the description-only phases (1-3 relationship keys / aging states / alarm owners, 6 fish) run only when a
+        //    description was disposed since their last start (kSimDescriptionDisposed: SimDescription.Dispose sends it right
+        //    after clearing mIsValidDescription, the only place a live description goes invalid [verified decompiled]), when
+        //    their last run removed something, or every kDeadRefIdleHours sim hours; the other phases the same way, dirtied by
+        //    either event (they test gone Sims and gone descriptions). The pre-save pass is unchanged.
+        // [1543-1557] ms per phase 1-15 (the merged object step counts as phase 10), [1558-1572] items stepped per phase,
+        // [1573] description-group runs skipped, [1574] Sim-group runs skipped, [1575] world snapshots, [1576] objects in the
+        // last snapshot.
+        const float kDeadRefIdleHours = 4f;
+        const int kDeadRefClockEvery = 8;
+        static bool sDrDescDirty = true, sDrSimDirty = true, sDrDescFound, sDrSimFound;
+        static float sDrDescLastH, sDrSimLastH;
+        static readonly long[] sDrPhaseUs = new long[15];
+        static int sDrPhase = -1;
+        // phases array index -> the phase number of the header list (index 12 is phase 14, cooking; 13 is phase 13)
+        static readonly int[] kDrPhaseNo = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 13, 15 };
+
+        static bool DrCadence() { return ShortcutOn("deadrefcadence"); }
+        static bool DrDescPhase(int p) { return p <= 2 || p == 5; }
+
+        // every removal counter of the sweep's phases: a run that moved one found something
+        static int DrRemovedSum(int[] c)
+        {
+            int n = c[994] + c[995];
+            for (int i = 395; i <= 404; i++) n += c[i];
+            for (int i = 2045; i <= 2049; i++) n += c[i];
+            return n;
+        }
+
+        // the agent's "sweep": every group runs on the next pass
+        static void DrAllDue() { sDeadRefObjDue = sDrDescDirty = sDrSimDirty = true; }
+
+        static List<object> DrOfType<T>(List<object> all) where T : class
+        {
+            List<object> l = new List<object>();
+            foreach (object o in all) if (o is T) l.Add(o);
+            return l;
+        }
+
         static void ApplyDeadRefs()
         {
             Patch(typeof(Relationship), "Get", new Type[] { typeof(SimDescription) }, typeof(RelGetHook), "GetHook", "GetOrig");
@@ -145,8 +190,8 @@ namespace Ts3Fixes
             if (sDeadRefDestroyedListener != null) EventTracker.RemoveListener(sDeadRefDestroyedListener);
             if (sDeadRefDisposedListener != null) EventTracker.RemoveListener(sDeadRefDisposedListener);
             sDeadRefDestroyedListener = EventTracker.AddListener(EventTypeId.kSimDestroyed, OnDeadRefObjEvent);
-            sDeadRefDisposedListener = EventTracker.AddListener(EventTypeId.kSimDescriptionDisposed, OnDeadRefObjEvent);
-            sDeadRefObjDue = true;
+            sDeadRefDisposedListener = EventTracker.AddListener(EventTypeId.kSimDescriptionDisposed, OnDeadRefDescEvent);
+            DrAllDue(); // descriptions a load left invalid (no Fixup) sent no event: the first pass runs everything
             sDeadRefAlarm = AlarmManager.Global.AddAlarmRepeating(1f, TimeUnit.Hours, delegate { DeadRefSweepStart(); }, 1f, TimeUnit.Hours, "Ts3Fixes.DeadRefSweep", AlarmType.NeverPersisted, null);
         }
 
@@ -176,6 +221,14 @@ namespace Ts3Fixes
         static ListenerAction OnDeadRefObjEvent(Sims3.Gameplay.EventSystem.Event e)
         {
             sDeadRefObjDue = true;
+            sDrSimDirty = true;
+            return ListenerAction.Keep;
+        }
+
+        static ListenerAction OnDeadRefDescEvent(Sims3.Gameplay.EventSystem.Event e)
+        {
+            sDeadRefObjDue = true;
+            sDrSimDirty = sDrDescDirty = true;
             return ListenerAction.Keep;
         }
 
@@ -185,27 +238,40 @@ namespace Ts3Fixes
         {
             int[] c = PatchCounters();
             if (sDeadRefWatch == null) sDeadRefWatch = StopWatch.Create(StopWatch.TickStyles.Microseconds);
-            List<object> objs = null;
-            Gather objWalk = delegate { if (objs == null) { objs = Objects<GameObject>(); c[2055]++; } return objs; };
+            bool cad = DrCadence();
+            List<object> objs = null, sims = null;
+            Gather objWalk = delegate { if (objs == null) { objs = Objects<GameObject>(); if (cad) { c[1575]++; c[1576] = objs.Count; } else c[2055]++; } return objs; };
+            Gather simList = delegate { if (!cad) return Objects<Sim>(); if (sims == null) sims = DrOfType<Sim>(objWalk()); return sims; };
             bool objByEvent = sDeadRefObjDue, objOpen = false;
-            bool objRun = objByEvent || SimClock.ElapsedTime(TimeUnit.Hours) - sDeadRefObjLastH >= kDeadRefObjHours;
+            float nowH = SimClock.ElapsedTime(TimeUnit.Hours);
+            bool objRun = objByEvent || nowH - sDeadRefObjLastH >= kDeadRefObjHours;
+            bool descRun = !cad || LoopCostCore.GroupDue(sDrDescDirty, sDrDescFound, nowH - sDrDescLastH, kDeadRefIdleHours);
+            bool simRun = !cad || LoopCostCore.GroupDue(sDrSimDirty, sDrSimFound, nowH - sDrSimLastH, kDeadRefIdleHours);
+            bool descOpen = false, simOpen = false;
+            int descGot = 0, simGot = 0;
+            if (!descRun) c[1573]++;
+            if (!simRun) c[1574]++;
             long objUs0 = 0;
             Gather[] phases = {
                 delegate { return ToObjects(Relationship.sAllRelationships.Keys); },
                 delegate { return AgingStatesToCheck(); },
                 delegate { return AlarmOwnersToCheck(); },
                 delegate { return ToObjects(Household.EverySimDescription()); },
-                delegate { return Objects<Sim>(); },
-                delegate { return Objects<Fish>(); },
-                delegate { List<object> l = Objects<CarOwnable>(); l.AddRange(Objects<BoatOwnable>()); return l; },
-                delegate { return Objects<HorseshoeCourt>(); },
-                delegate { return Objects<Dartboard>(); },
+                simList,
+                delegate { return cad ? DrOfType<Fish>(objWalk()) : Objects<Fish>(); },
+                delegate
+                {
+                    if (cad) { List<object> v = new List<object>(); foreach (object o in objWalk()) if (o is CarOwnable || o is BoatOwnable) v.Add(o); return v; }
+                    List<object> l = Objects<CarOwnable>(); l.AddRange(Objects<BoatOwnable>()); return l;
+                },
+                delegate { return cad ? DrOfType<HorseshoeCourt>(objWalk()) : Objects<HorseshoeCourt>(); },
+                delegate { return cad ? DrOfType<Dartboard>(objWalk()) : Objects<Dartboard>(); },
                 objWalk,
                 objWalk,
                 objWalk,
                 objWalk, // phase 14 (cooking handlers): its own switch is tested per item
-                delegate { return Objects<Sim>(); },
-                delegate { return ShortcutOn("deadrefconvo") ? Objects<Sim>() : new List<object>(); },
+                simList,
+                delegate { return ShortcutOn("deadrefconvo") ? simList() : new List<object>(); },
             };
             try
             {
@@ -214,8 +280,18 @@ namespace Ts3Fixes
                     if (p >= 9 && p <= 12) // phases 10-12 and 14
                     {
                         if (!objRun) continue;
-                        if (p == 9) { sDeadRefObjDue = false; objOpen = true; objUs0 = sDeadRefTotalUs; } // an event from here on asks again
+                        if (cad && p > 9) continue; // run inside phase 10's merged step
+                        if (p == 9) { sDeadRefObjDue = false; objOpen = true; objUs0 = sDeadRefTotalUs; if (cad) c[2055]++; } // an event from here on asks again
                     }
+                    else if (cad)
+                    {
+                        bool desc = DrDescPhase(p);
+                        if (!(desc ? descRun : simRun)) continue;
+                        if (desc && !descOpen) { descOpen = true; sDrDescDirty = false; } // an event from here on asks again
+                        if (!desc && !simOpen) { simOpen = true; sDrSimDirty = false; }
+                    }
+                    int got0 = DrRemovedSum(c);
+                    sDrPhase = p;
                     sDeadRefWatch.Restart();
                     List<object> items = phases[p]();
                     if (p < 3)
@@ -228,17 +304,24 @@ namespace Ts3Fixes
                     if (p == 3) sNoOutfitSeen = 0;
                     SlicedPass<object> pass = new SlicedPass<object>(items);
                     int phase = p;
+                    bool merged = cad && p == 9;
+                    Action<object> step = merged ? (Action<object>)DrObjectStep : delegate(object o) { DeadRefStep(phase, o); };
                     while (true)
                     {
-                        pass.RunSlice(delegate(object o) { DeadRefStep(phase, o); }, int.MaxValue, EaSpreadCore.kSliceUs, delegate { return sDeadRefWatch.GetElapsedTime(); });
+                        int n = cad ? pass.RunSliceEvery(step, int.MaxValue, EaSpreadCore.kSliceUs, delegate { return sDeadRefWatch.GetElapsedTime(); }, kDeadRefClockEvery)
+                                    : pass.RunSlice(step, int.MaxValue, EaSpreadCore.kSliceUs, delegate { return sDeadRefWatch.GetElapsedTime(); });
+                        c[1557 + kDrPhaseNo[p]] += n;
                         DeadRefSliceDone(c);
                         if (pass.Done) break;
                         Simulator.Sleep(0);
                         if (DeadRefUnsafe(false) != null) { c[410]++; return; } // re-check before acting again
                         sDeadRefWatch.Restart();
                     }
+                    sDrPhase = -1;
+                    int got = DrRemovedSum(c) - got0;
+                    if (DrDescPhase(p)) descGot += got; else if (p < 9 || p > 12) simGot += got;
                     if (p == 3) c[392] = sNoOutfitSeen; // #100 end state, counted here so the count is spread too
-                    if (p == 12)
+                    if (p == 12 || merged)
                     {
                         objOpen = false;
                         sDeadRefObjLastH = SimClock.ElapsedTime(TimeUnit.Hours);
@@ -250,12 +333,31 @@ namespace Ts3Fixes
                     if (DeadRefUnsafe(false) != null) { c[410]++; return; }
                 }
                 c[405]++;
+                float endH = SimClock.ElapsedTime(TimeUnit.Hours);
+                if (descOpen) { descOpen = false; sDrDescLastH = endH; sDrDescFound = descGot > 0; }
+                if (simOpen) { simOpen = false; sDrSimLastH = endH; sDrSimFound = simGot > 0; }
             }
             finally
             {
                 sDeadRefTask = ObjectGuid.InvalidObjectGuid;
+                sDrPhase = -1;
                 if (objOpen) sDeadRefObjDue = true; // stopped inside phases 10-12 or 14: walk again next pass
+                if (descOpen) sDrDescDirty = true;  // stopped inside a group: it runs again next pass
+                if (simOpen) sDrSimDirty = true;
             }
+        }
+
+        // docs/330: phases 10-12 and 14 of one object in one step (deadrefcadence). The holders act on this object only and
+        // none destroys it, so one HasBeenDestroyed test serves all four; each keeps its own try, as its own phase had.
+        static void DrObjectStep(object x)
+        {
+            GameObject o = x as GameObject;
+            int[] c = PatchCounters();
+            try { if (o == null || o.HasBeenDestroyed) return; } catch (Exception) { c[410]++; return; }
+            try { if (UseListGone(o) > 0) UseListBody(o); } catch (Exception) { c[410]++; } // copies only when a gone Sim is listed
+            try { OwnerBody(o); } catch (Exception) { c[410]++; }
+            try { HandlerBody(o); } catch (Exception) { c[410]++; }
+            try { if (ShortcutOn("deadrefcooking")) CookingBody(o); } catch (Exception) { c[410]++; }
         }
 
         static void DeadRefSliceDone(int[] c)
@@ -264,6 +366,7 @@ namespace Ts3Fixes
             c[406]++;
             if (us > c[407]) c[407] = (int)Math.Min(us, int.MaxValue);
             sDeadRefTotalUs += us;
+            if (sDrPhase >= 0) { sDrPhaseUs[sDrPhase] += us; c[1542 + kDrPhaseNo[sDrPhase]] = (int)(sDrPhaseUs[sDrPhase] / 1000); }
             c[408] = (int)(sDeadRefTotalUs / 1000);
         }
 
@@ -551,6 +654,11 @@ namespace Ts3Fixes
         static void UseListHolders(GameObject o)
         {
             if (o == null || o.HasBeenDestroyed) return;
+            UseListBody(o);
+        }
+
+        static void UseListBody(GameObject o)
+        {
             int[] c = PatchCounters();
             foreach (Sim s in new List<Sim>(o.ActorsUsingMe)) if (SimGone(s)) { o.RemoveFromUseList(s); c[2046]++; }
             foreach (Sim s in new List<Sim>(o.ReferenceList)) if (SimGone(s)) { o.RemoveFromReferenceList(s); c[2046]++; }
@@ -628,7 +736,13 @@ namespace Ts3Fixes
 
         static void OwnerHolders(GameObject o)
         {
-            if (o == null || o.HasBeenDestroyed || sOwnerOwner == null || sOwnerThief == null) return;
+            if (o == null || o.HasBeenDestroyed) return;
+            OwnerBody(o);
+        }
+
+        static void OwnerBody(GameObject o)
+        {
+            if (sOwnerOwner == null || sOwnerThief == null) return;
             ObjectOwnerComponent c = o.ObjectOwnerComponent;
             if (c == null) return;
             Sim owner = sOwnerOwner.GetValue(c) as Sim, thief = sOwnerThief.GetValue(c) as Sim;
@@ -738,7 +852,13 @@ namespace Ts3Fixes
 
         static void HandlerHolders(GameObject o)
         {
-            if (o == null || o.HasBeenDestroyed || sObjDisposed == null || sRelDesc == null) return;
+            if (o == null || o.HasBeenDestroyed) return;
+            HandlerBody(o);
+        }
+
+        static void HandlerBody(GameObject o)
+        {
+            if (sObjDisposed == null || sRelDesc == null) return;
             Delegate ev = sObjDisposed.GetValue(o) as Delegate;
             if (ev == null) return;
             int[] c = PatchCounters(); bool changed = false;
@@ -910,7 +1030,13 @@ namespace Ts3Fixes
 
         static void CookingHandlers(GameObject o)
         {
-            if (o == null || o.HasBeenDestroyed || sObjDisposed == null || !ShortcutOn("deadrefcooking")) return;
+            if (o == null || o.HasBeenDestroyed || !ShortcutOn("deadrefcooking")) return;
+            CookingBody(o);
+        }
+
+        static void CookingBody(GameObject o)
+        {
+            if (sObjDisposed == null) return;
             Delegate ev = sObjDisposed.GetValue(o) as Delegate;
             if (ev == null) return;
             int[] c = PatchCounters();
@@ -1168,7 +1294,7 @@ namespace Ts3Fixes
                     // swapped method: a delegate, not MethodInfo.Invoke (see EaFixes PrefRemoveFn)
                     return "aging: valid " + ((AgingValidFn)Fixes.Bind(typeof(AgingValidFn), AgingManager.Singleton, valid))((AgingState)state);
                 }
-                case "sweep": sDeadRefObjDue = true; return "sweep: started " + DeadRefSweepStart() + " (" + (DeadRefUnsafe(false) ?? "safe") + ")";
+                case "sweep": DrAllDue(); return "sweep: started " + DeadRefSweepStart() + " (" + (DeadRefUnsafe(false) ?? "safe") + ")";
                 case "savepass": return DeadRefSavePass();
                 default: return "unknown check " + what + " (count, relget, aging, sweep, savepass; dartboards: DeadRefDartCheck, use lists: DeadRefUseListCheck, owner components: DeadRefOwnerCheck, disposed handlers: DeadRefHandlerCheck, celebrity reactors: DeadRefCelebrityCheck, cooking handlers: DeadRefCookingCheck, conversations: DeadRefConversationCheck)";
             }
