@@ -111,15 +111,6 @@
         "ts3fixes: compat precedence: cleanupvfx on Sims3.Store.Objects.TeppanyakiGrill+OnionVolcanoX.Cleanup (StoreObjectsTeppanyakiGrill 1a2b3c4d): ok"
       ]
     },
-    "^ts3fixes: compat precedence: cleanupvfx on Sims3\\.Gameplay\\.Objects\\.TombObjects\\.ani_BistroSet\\.OFBOven\\+DoWaiterIdles\\.Cleanup \\(ani_BistroSet \\w+\\): ok$": {
-      "match": [
-        "ts3fixes: compat precedence: cleanupvfx on Sims3.Gameplay.Objects.TombObjects.ani_BistroSet.OFBOven+DoWaiterIdles.Cleanup (ani_BistroSet 1a2b3c4d): ok"
-      ],
-      "noMatch": [
-        "ts3fixes: compat precedence: cleanupvfx on Sims3.Gameplay.Objects.TombObjects.ani_BistroSet.OFBOven+DoWaiterIdles.Cleanup (ani_BistroSet 1a2b3c4d): refused: already compiled",
-        "ts3fixes: compat precedence: cleanupvfx on Sims3.Gameplay.Objects.TombObjects.ani_BistroSet.OFBOven+DoWaiterIdlesX.Cleanup (ani_BistroSet 1a2b3c4d): ok"
-      ]
-    },
     "^ts3fixes: compat precedence: lifeguardquit on Sims3\\.Gameplay\\.ActiveCareer\\.ActiveCareers\\.icarusallsorts\\.SurveyBeach\\.SurveyLot \\(icarusallsorts\\.PoolLifeguard \\w+\\): ok$": {
       "match": [
         "ts3fixes: compat precedence: lifeguardquit on Sims3.Gameplay.ActiveCareer.ActiveCareers.icarusallsorts.SurveyBeach.SurveyLot (icarusallsorts.PoolLifeguard 1a2b3c4d): ok"
@@ -297,6 +288,213 @@
       ],
       "noMatch": [
         "ts3fixes: script assemblies (32): NRaasErrorTrap 1.0.0.0 1a2b3c4d, PuddingFace_EnhancedVampires 1.0.0.0 0badf00d"
+      ]
+    },
+    "^ts3fixes: compat precedence: visit on Sims3\\.Gameplay\\.Objects\\.LynMods\\.StudentUnionLibrary\\.VisitCommunityLotLabLecture\\.Run \\(StudentUnionLibrary \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: visit on Sims3.Gameplay.Objects.LynMods.StudentUnionLibrary.VisitCommunityLotLabLecture.Run (StudentUnionLibrary 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: visit on Sims3.Gameplay.Objects.LynMods.StudentUnionLibrary.VisitCommunityLotLabLecture.Run (StudentUnionLibrary 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: visit on Sims3.Gameplay.Objects.LynMods.StudentUnionLibrary.VisitCommunityLotLabLectureX.Run (StudentUnionLibrary 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: visit on NRaas\\.GoHereSpace\\.Interactions\\.VisitCommunityLotEx\\.Run \\(NRaasGoHere \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: visit on NRaas.GoHereSpace.Interactions.VisitCommunityLotEx.Run (NRaasGoHere 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: visit on NRaas.GoHereSpace.Interactions.VisitCommunityLotEx.Run (NRaasGoHere 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: visit on NRaas.GoHereSpace.Interactions.VisitCommunityLotExX.Run (NRaasGoHere 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: elevatorresetriders on Sims3\\.Diriel\\.Elevator\\.ModernElevatorInterior\\+ElevatorPortalComponent\\.OnReset \\(Sims3\\.Diriel\\.Elevator \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: elevatorresetriders on Sims3.Diriel.Elevator.ModernElevatorInterior+ElevatorPortalComponent.OnReset (Sims3.Diriel.Elevator 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: elevatorresetriders on Sims3.Diriel.Elevator.ModernElevatorInterior+ElevatorPortalComponent.OnReset (Sims3.Diriel.Elevator 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: elevatorresetriders on Sims3.Diriel.Elevator.ModernElevatorInterior+ElevatorPortalComponentX.OnReset (Sims3.Diriel.Elevator 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: privateeyecase on Jadaytime\\.BreakIntoHouse\\.Run \\(_b_BreakIntoHouse \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: privateeyecase on Jadaytime.BreakIntoHouse.Run (_b_BreakIntoHouse 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: privateeyecase on Jadaytime.BreakIntoHouse.Run (_b_BreakIntoHouse 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: privateeyecase on Jadaytime.BreakIntoHouseX.Run (_b_BreakIntoHouse 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: privateeyecase on Jadaytime\\.BreakIntoHouse\\.Cleanup \\(_b_BreakIntoHouse \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: privateeyecase on Jadaytime.BreakIntoHouse.Cleanup (_b_BreakIntoHouse 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: privateeyecase on Jadaytime.BreakIntoHouse.Cleanup (_b_BreakIntoHouse 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: privateeyecase on Jadaytime.BreakIntoHouseX.Cleanup (_b_BreakIntoHouse 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: modquitguard on Lyralei\\.GlobalOptionsSewingTable\\.OnWorldQuit \\(GlobalOptionsSewingTable \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: modquitguard on Lyralei.GlobalOptionsSewingTable.OnWorldQuit (GlobalOptionsSewingTable 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: modquitguard on Lyralei.GlobalOptionsSewingTable.OnWorldQuit (GlobalOptionsSewingTable 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: modquitguard on Lyralei.GlobalOptionsSewingTableX.OnWorldQuit (GlobalOptionsSewingTable 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: failreplan on NRaas\\.CommonSpace\\.Helpers\\.SimRoutingComponentEx\\.SetRouteOptions \\(NRaasGoHere \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: failreplan on NRaas.CommonSpace.Helpers.SimRoutingComponentEx.SetRouteOptions (NRaasGoHere 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: failreplan on NRaas.CommonSpace.Helpers.SimRoutingComponentEx.SetRouteOptions (NRaasGoHere 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: failreplan on NRaas.CommonSpace.Helpers.SimRoutingComponentExX.SetRouteOptions (NRaasGoHere 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: woohootywait on NRaas\\.WoohooerSpace\\.Interactions\\.SendWooHootyTextEx\\.GoToLotSuccessEx \\(NRaasWoohooer \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: woohootywait on NRaas.WoohooerSpace.Interactions.SendWooHootyTextEx.GoToLotSuccessEx (NRaasWoohooer 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: woohootywait on NRaas.WoohooerSpace.Interactions.SendWooHootyTextEx.GoToLotSuccessEx (NRaasWoohooer 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: woohootywait on NRaas.WoohooerSpace.Interactions.SendWooHootyTextExX.GoToLotSuccessEx (NRaasWoohooer 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: casrowleak on NRaas\\.MasterControllerSpace\\.CAS\\.CASClothingCategoryEx\\.AddGridItem \\(NRaasMasterController \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: casrowleak on NRaas.MasterControllerSpace.CAS.CASClothingCategoryEx.AddGridItem (NRaasMasterController 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: casrowleak on NRaas.MasterControllerSpace.CAS.CASClothingCategoryEx.AddGridItem (NRaasMasterController 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: casrowleak on NRaas.MasterControllerSpace.CAS.CASClothingCategoryExX.AddGridItem (NRaasMasterController 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: casrowleak on NRaas\\.MasterControllerSpace\\.CAS\\.CASClothingRowEx\\.CreateGridItems \\(NRaasMasterController \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: casrowleak on NRaas.MasterControllerSpace.CAS.CASClothingRowEx.CreateGridItems (NRaasMasterController 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: casrowleak on NRaas.MasterControllerSpace.CAS.CASClothingRowEx.CreateGridItems (NRaasMasterController 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: casrowleak on NRaas.MasterControllerSpace.CAS.CASClothingRowExX.CreateGridItems (NRaasMasterController 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.AddOccultType \\(NRaasGoHere \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasGoHere 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasGoHere 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelperX.AddOccultType (NRaasGoHere 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.Remove \\(NRaasGoHere \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasGoHere 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasGoHere 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelperX.Remove (NRaasGoHere 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.AddOccultType \\(NRaasWoohooer \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasWoohooer 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasWoohooer 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelperX.AddOccultType (NRaasWoohooer 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.Remove \\(NRaasWoohooer \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasWoohooer 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasWoohooer 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelperX.Remove (NRaasWoohooer 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.AddOccultType \\(NRaasMasterController \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasMasterController 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.AddOccultType (NRaasMasterController 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelperX.AddOccultType (NRaasMasterController 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.Remove \\(NRaasMasterController \\w+\\): ok$": {
+      "match": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasMasterController 1a2b3c4d): ok"
+      ],
+      "noMatch": [
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelper.Remove (NRaasMasterController 1a2b3c4d): refused: already compiled",
+        "ts3fixes: compat precedence: doorgen on NRaas.CommonSpace.Helpers.OccultTypeHelperX.Remove (NRaasMasterController 1a2b3c4d): ok"
+      ]
+    },
+    "^ts3fixes: script assemblies \\(\\d+\\): .*\\bStudentUnionLibrary\\b": {
+      "match": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, StudentUnionLibrary 1.0.0.0 0badf00d, ts3agent 1.0.0.0 12345678"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, Other.Mod 1.0.0.0 0badf00d",
+        "ts3fixes: world: StudentUnionLibrary"
+      ]
+    },
+    "^ts3fixes: script assemblies \\(\\d+\\): .*\\bSims3\\.Diriel\\.Elevator\\b": {
+      "match": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, Sims3.Diriel.Elevator 1.0.0.0 0badf00d, ts3agent 1.0.0.0 12345678"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, Other.Mod 1.0.0.0 0badf00d",
+        "ts3fixes: world: Sims3.Diriel.Elevator"
+      ]
+    },
+    "^ts3fixes: script assemblies \\(\\d+\\): .*\\b_b_BreakIntoHouse\\b": {
+      "match": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, _b_BreakIntoHouse 1.0.0.0 0badf00d, ts3agent 1.0.0.0 12345678"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, Other.Mod 1.0.0.0 0badf00d",
+        "ts3fixes: world: _b_BreakIntoHouse"
+      ]
+    },
+    "^ts3fixes: script assemblies \\(\\d+\\): .*\\bGlobalOptionsSewingTable\\b": {
+      "match": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, GlobalOptionsSewingTable 1.0.0.0 0badf00d, ts3agent 1.0.0.0 12345678"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, Other.Mod 1.0.0.0 0badf00d",
+        "ts3fixes: world: GlobalOptionsSewingTable"
+      ]
+    },
+    "^ts3fixes: script assemblies \\(\\d+\\): .*\\bNRaasGoHere\\b": {
+      "match": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, NRaasGoHere 1.0.0.0 0badf00d, ts3agent 1.0.0.0 12345678"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, Other.Mod 1.0.0.0 0badf00d",
+        "ts3fixes: world: NRaasGoHere"
+      ]
+    },
+    "^ts3fixes: script assemblies \\(\\d+\\): .*\\bNRaasWoohooer\\b": {
+      "match": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, NRaasWoohooer 1.0.0.0 0badf00d, ts3agent 1.0.0.0 12345678"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, Other.Mod 1.0.0.0 0badf00d",
+        "ts3fixes: world: NRaasWoohooer"
+      ]
+    },
+    "^ts3fixes: script assemblies \\(\\d+\\): .*\\bNRaasMasterController\\b": {
+      "match": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, NRaasMasterController 1.0.0.0 0badf00d, ts3agent 1.0.0.0 12345678"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (31): NRaasErrorTrap 1.0.0.0 1a2b3c4d, Other.Mod 1.0.0.0 0badf00d",
+        "ts3fixes: world: NRaasMasterController"
       ]
     }
   },
@@ -507,14 +705,14 @@
     },
     {
       "id": "ip-rules-r-resolve-on",
-      "note": "[est 18-22 min] group R (docs/328 §7 runtime precedence): ts3fixes compat-resolve-1122e (master m1122 sources + CompatResolve.cs) with Pool Jobs for Lifeguards, Toddler Independence, the Bistro Set, Autonomous Fun in the Sun (530601), Enhanced Hospitals (666384) and NRaas Dreamer V15; the Store Updates 021-040 / 041-051 repacks and NRaas Overwatch are in the test install. Dreamer V15 comes from game-copy/mod-sets/downloads/nraas-1122; the test-install Overwatch is byte-identical to the V123 download (a set copy would be refused as a second copy). 10 min ON. PASS = one \"compat precedence: ... ok\" line per target (18: 7 + Overwatch harvestextras + Dreamer wishupdatelost + Fun in the Sun boatroamcap + 4 Enhanced Hospitals birthroute (2 HaveTheBaby, 2 Cleanup) + doorgen on the OccultTypeHelper AddOccultType / Remove copies in Overwatch and ErrorTrap), none refused, the seven assemblies load. The occult hooks fire only on an NRaas occult change (a menu action this run does not make): this job proves they go on; their effect is self-test only. Also 0 script errors, no crash or hang. Proves the hooks go on and play runs; the fixes themselves are the in-game-checked EA fixes.",
+      "note": "[est 20-25 min] group R (docs/328 §7.3 / §7.5 runtime precedence): ts3fixes compat-resolve-1122f with set compat-resolve-1122f (set compat-resolve-1122 plus University More Shell Entries, Modern Elevators 1.48, Break Into House ArrestAndAlarm, Functional Sewing Table BETA V2.0.0, NRaas GoHere V46, Woohooer V130, MasterController V135 from game-copy/compat-mods and game-copy/mod-sets/downloads/nraas-1122); the Store Updates repacks and NRaas Overwatch are in the test install. 10 min ON. PASS = one \"compat precedence: ... ok\" line per target (33: the 17 of 1122e without the Bistro Set, whose inlined empty Cleanup Patch refuses (docs/293; the eh-birth jobs failed on it), plus 16 new: visit on the LynMods and GoHere visit Runs, elevatorresetriders, privateeyecase Run + Cleanup, modquitguard, failreplan on GoHere's SetRouteOptions, woohootywait, casrowleak x2, doorgen add / remove on GoHere, Woohooer and MasterController), none refused, the assemblies load, 0 script errors, no crash or hang. unseenfbgohere and modquitguard are off in release defaults: their lines prove the hooks go on; effects are self-test only (no quit or WooHooty text in this run).",
       "asi": "game-copy/ts3native.asi.m1122",
       "iniBase": "game-copy/ts3native.ini.m1122",
-      "fixesPackage": "game-copy/ts3fixes.package.compat-resolve-1122e",
-      "pinReason": "compat-resolve-1122e (builds.json ts3fixes.package.compat-resolve-1122e, commit 32097f1d4: master m1122 sources + docs/328 §7 incl. the NRaas copy hooks and the Enhanced Hospitals birthroute hooks) with ts3native + ini m1122, release defaults",
+      "fixesPackage": "game-copy/ts3fixes.package.compat-resolve-1122f",
+      "pinReason": "compat-resolve-1122f (builds.json ts3fixes.package.compat-resolve-1122f, commit 13fd93991: compat-resolve-1122e + docs/328 §7.5 hooks for More Shell Entries, Modern Elevators, Break Into House, Functional Sewing Table, NRaas GoHere / Woohooer / MasterController; Bistro row dropped) with ts3native + ini m1122, release defaults",
       "releaseDefaults": true,
       "save": "Baseline-IP",
-      "modSet": "game-copy/mod-sets/compat-resolve-1122",
+      "modSet": "game-copy/mod-sets/compat-resolve-1122f",
       "noiseCheck": false,
       "shadowCheck": false,
       "scriptErrorsMax": 0,
@@ -531,7 +729,6 @@
         "^ts3fixes: compat precedence: cleanupvfx on Sims3\\.Store\\.Objects\\.TeppanyakiGrill\\+TGCook\\.Cleanup \\(StoreObjectsTeppanyakiGrill \\w+\\): ok$": 1,
         "^ts3fixes: compat precedence: cleanupvfx on Sims3\\.Store\\.Objects\\.TeppanyakiGrill\\+JuggleEggTrick\\.Cleanup \\(StoreObjectsTeppanyakiGrill \\w+\\): ok$": 1,
         "^ts3fixes: compat precedence: cleanupvfx on Sims3\\.Store\\.Objects\\.TeppanyakiGrill\\+OnionVolcano\\.Cleanup \\(StoreObjectsTeppanyakiGrill \\w+\\): ok$": 1,
-        "^ts3fixes: compat precedence: cleanupvfx on Sims3\\.Gameplay\\.Objects\\.TombObjects\\.ani_BistroSet\\.OFBOven\\+DoWaiterIdles\\.Cleanup \\(ani_BistroSet \\w+\\): ok$": 1,
         "^ts3fixes: compat precedence: lifeguardquit on Sims3\\.Gameplay\\.ActiveCareer\\.ActiveCareers\\.icarusallsorts\\.SurveyBeach\\.SurveyLot \\(icarusallsorts\\.PoolLifeguard \\w+\\): ok$": 1,
         "^ts3fixes: compat precedence: stairwaitend on Sims3\\.Gameplay\\.Core\\.lizcandor\\.ToddlerIndependence\\.lizcandorStairs\\+StairsPortalComponent\\.OnPortalStart \\(lizcandorToddlerIndependence \\w+\\): ok$": 1,
         "^ts3fixes: compat precedence: harvestextras on NRaas\\.OverwatchSpace\\.Helpers\\.HarvestPlantEx\\.DoHarvest \\(NRaasOverwatch \\w+\\): ok$": 1,
@@ -552,7 +749,30 @@
         "^ts3fixes: compat precedence: birthroute on PuddingFace_EnhancedHospital\\.DemoClass\\+HaveBabyHospitalDonor\\.Cleanup \\(PuddingFace_EnhancedHospital \\w+\\): ok$": 1,
         "^ts3fixes: compat precedence: birthroute on PuddingFace_EnhancedHospital\\.DemoClass\\+HaveBabyHospital\\.Cleanup \\(PuddingFace_EnhancedHospital \\w+\\): ok$": 1,
         "^ts3fixes: script assemblies \\(\\d+\\): .*\\bPuddingFace_EnhancedHospital\\b": 1,
-        "^ts3native 0\\.36\\.299-m1122 ": 1
+        "^ts3native 0\\.36\\.299-m1122 ": 1,
+        "^ts3fixes: compat precedence: visit on Sims3\\.Gameplay\\.Objects\\.LynMods\\.StudentUnionLibrary\\.VisitCommunityLotLabLecture\\.Run \\(StudentUnionLibrary \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: visit on NRaas\\.GoHereSpace\\.Interactions\\.VisitCommunityLotEx\\.Run \\(NRaasGoHere \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: elevatorresetriders on Sims3\\.Diriel\\.Elevator\\.ModernElevatorInterior\\+ElevatorPortalComponent\\.OnReset \\(Sims3\\.Diriel\\.Elevator \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: privateeyecase on Jadaytime\\.BreakIntoHouse\\.Run \\(_b_BreakIntoHouse \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: privateeyecase on Jadaytime\\.BreakIntoHouse\\.Cleanup \\(_b_BreakIntoHouse \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: modquitguard on Lyralei\\.GlobalOptionsSewingTable\\.OnWorldQuit \\(GlobalOptionsSewingTable \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: failreplan on NRaas\\.CommonSpace\\.Helpers\\.SimRoutingComponentEx\\.SetRouteOptions \\(NRaasGoHere \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: woohootywait on NRaas\\.WoohooerSpace\\.Interactions\\.SendWooHootyTextEx\\.GoToLotSuccessEx \\(NRaasWoohooer \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: casrowleak on NRaas\\.MasterControllerSpace\\.CAS\\.CASClothingCategoryEx\\.AddGridItem \\(NRaasMasterController \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: casrowleak on NRaas\\.MasterControllerSpace\\.CAS\\.CASClothingRowEx\\.CreateGridItems \\(NRaasMasterController \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.AddOccultType \\(NRaasGoHere \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.Remove \\(NRaasGoHere \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.AddOccultType \\(NRaasWoohooer \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.Remove \\(NRaasWoohooer \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.AddOccultType \\(NRaasMasterController \\w+\\): ok$": 1,
+        "^ts3fixes: compat precedence: doorgen on NRaas\\.CommonSpace\\.Helpers\\.OccultTypeHelper\\.Remove \\(NRaasMasterController \\w+\\): ok$": 1,
+        "^ts3fixes: script assemblies \\(\\d+\\): .*\\bStudentUnionLibrary\\b": 1,
+        "^ts3fixes: script assemblies \\(\\d+\\): .*\\bSims3\\.Diriel\\.Elevator\\b": 1,
+        "^ts3fixes: script assemblies \\(\\d+\\): .*\\b_b_BreakIntoHouse\\b": 1,
+        "^ts3fixes: script assemblies \\(\\d+\\): .*\\bGlobalOptionsSewingTable\\b": 1,
+        "^ts3fixes: script assemblies \\(\\d+\\): .*\\bNRaasGoHere\\b": 1,
+        "^ts3fixes: script assemblies \\(\\d+\\): .*\\bNRaasWoohooer\\b": 1,
+        "^ts3fixes: script assemblies \\(\\d+\\): .*\\bNRaasMasterController\\b": 1
       },
       "logForbid": {
         "^ts3fixes: compat precedence: .*: (refused|no hook slot|method not declared)": 0
