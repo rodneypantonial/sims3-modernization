@@ -22,8 +22,10 @@ namespace Ts3Fixes
         //   OccultAdd / OccultRemove: doorgen's door-answer refresh (DoorGenBump, occult source) after NRaas Common's
         //                OccultTypeHelper.AddOccultType copy / Remove (it flips mCurrentOccultTypes itself, never calling EA's
         //                Add/RemoveOccultType), compiled into most NRaas mods: one target per assembly.
-        public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2, HarvestCopy = 3, WishCopy = 4, OccultAdd = 5, OccultRemove = 6;
-        public static readonly int[] Slots = { 12, 1, 1, 2, 1, 24, 24 };  // hook classes per kind in CompatResolve.cs
+        //   BoatRun:     boatroamcap before a mod's Boat.BoatAround subclass Run that roams on its own for some boats (no base
+        //                call there); while the mod's body runs, a base call it makes is not checked a second time.
+        public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2, HarvestCopy = 3, WishCopy = 4, OccultAdd = 5, OccultRemove = 6, BoatRun = 7;
+        public static readonly int[] Slots = { 12, 1, 1, 2, 1, 24, 24, 1 };  // hook classes per kind in CompatResolve.cs
 
         public sealed class Target
         {
@@ -50,6 +52,7 @@ namespace Ts3Fixes
             new Target(PortalStart, "stairwaitend", "lizcandorToddlerIndependence", "Sims3.Gameplay.Core.lizcandor.ToddlerIndependence.lizcandorStairs+StairsPortalComponent", "OnPortalStart", "Toddler Independence (655350)"),
             new Target(HarvestCopy, "harvestextras", "NRaasOverwatch", "NRaas.OverwatchSpace.Helpers.HarvestPlantEx", "DoHarvest", "NRaas Overwatch"),
             new Target(HarvestCopy, "harvestextras", "NRaasStoryProgressionSkill", "NRaas.StoryProgressionSpace.Interactions.HarvestEx", "DoHarvest", "NRaas StoryProgression Skill"),
+            new Target(BoatRun, "boatroamcap", "icarusallsorts.AutonomousFunInTheSun", "Sims3.Gameplay.Objects.Vehicles.icarusallsorts.BoatAround", "Run", "Autonomous Fun in the Sun (530601)"),
             new Target(WishCopy, "wishupdatelost", "NRaasDreamer", "NRaas.DreamerSpace.Helpers.DreamsAndPromisesManagerEx", "Update", "NRaas Dreamer"),
             new Target(OccultAdd, "doorgen", "NRaasCareer", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasCareer"),
             new Target(OccultAdd, "doorgen", "NRaasConsigner", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "AddOccultType", "NRaasConsigner"),

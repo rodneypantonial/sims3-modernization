@@ -35,7 +35,8 @@ namespace Ts3Fixes
             new Type[] { typeof(CrHe0), typeof(CrHe1) },
             new Type[] { typeof(CrDu0) },
             new Type[] { typeof(CrOa0), typeof(CrOa1), typeof(CrOa2), typeof(CrOa3), typeof(CrOa4), typeof(CrOa5), typeof(CrOa6), typeof(CrOa7), typeof(CrOa8), typeof(CrOa9), typeof(CrOa10), typeof(CrOa11), typeof(CrOa12), typeof(CrOa13), typeof(CrOa14), typeof(CrOa15), typeof(CrOa16), typeof(CrOa17), typeof(CrOa18), typeof(CrOa19), typeof(CrOa20), typeof(CrOa21), typeof(CrOa22), typeof(CrOa23) },
-            new Type[] { typeof(CrOr0), typeof(CrOr1), typeof(CrOr2), typeof(CrOr3), typeof(CrOr4), typeof(CrOr5), typeof(CrOr6), typeof(CrOr7), typeof(CrOr8), typeof(CrOr9), typeof(CrOr10), typeof(CrOr11), typeof(CrOr12), typeof(CrOr13), typeof(CrOr14), typeof(CrOr15), typeof(CrOr16), typeof(CrOr17), typeof(CrOr18), typeof(CrOr19), typeof(CrOr20), typeof(CrOr21), typeof(CrOr22), typeof(CrOr23) } };
+            new Type[] { typeof(CrOr0), typeof(CrOr1), typeof(CrOr2), typeof(CrOr3), typeof(CrOr4), typeof(CrOr5), typeof(CrOr6), typeof(CrOr7), typeof(CrOr8), typeof(CrOr9), typeof(CrOr10), typeof(CrOr11), typeof(CrOr12), typeof(CrOr13), typeof(CrOr14), typeof(CrOr15), typeof(CrOr16), typeof(CrOr17), typeof(CrOr18), typeof(CrOr19), typeof(CrOr20), typeof(CrOr21), typeof(CrOr22), typeof(CrOr23) },
+            new Type[] { typeof(CrBr0) } };
 
         internal static void ApplyCompatPrecedence()
         { // reapply-safe: each target once (sCrDone)
@@ -86,6 +87,9 @@ namespace Ts3Fixes
                     args = new Type[] { typeof(HarvestPlant), typeof(Sim), typeof(bool), typeof(BurglarSituation) }; hook = "HarvestHook"; stub = "HarvestOrig"; break;
                 case CompatResolveCore.WishCopy:
                     args = new Type[] { typeof(DreamsAndPromisesManager) }; hook = "UpdateHook"; stub = "UpdateOrig"; break;
+                case CompatResolveCore.BoatRun:
+                    if (!typeof(Sims3.Gameplay.Objects.Vehicles.Boat.BoatAround).IsAssignableFrom(type)) return "not a BoatAround subclass, left alone";
+                    args = Type.EmptyTypes; hook = "RunHook"; stub = "RunOrig"; break;
                 case CompatResolveCore.OccultAdd:
                     args = new Type[] { typeof(OccultManager), typeof(OccultTypes), typeof(bool), typeof(bool), typeof(bool), typeof(OccultBaseClass) }; hook = "AddHook"; stub = "AddOrig"; break;
                 case CompatResolveCore.OccultRemove:
@@ -198,6 +202,26 @@ namespace Ts3Fixes
                 finally { W86UpdateEnd(mgr, prev, prevLost, ok); }
             }
             public static void UpdateOrig(DreamsAndPromisesManager mgr) { }
+        }
+
+        // boatroamcap before a mod's BoatAround.Run (Autonomous Fun in the Sun roams rowboats / paddleboats itself, motorboats via
+        // base): the same BrcBefore check as BrcRunHook; while the mod's body runs, BrcBefore skips its base call (BrcModRuns).
+        public class CrBr0
+        {
+            public bool RunHook()
+            {
+                if (ShortcutOn("boatroamcap"))
+                {
+                    bool capped = false;
+                    try { capped = BrcBefore((object)this as Sims3.Gameplay.Objects.Vehicles.Boat.BoatAround); }
+                    catch (Exception ex) { PatchCounters()[1396]++; BrcLog("error " + ex.GetType().Name); }
+                    if (capped) return true;  // no roam; the pushed ReturnToShore runs next
+                }
+                sBrcModRuns.Add(this);
+                try { return RunOrig(); }
+                finally { sBrcModRuns.Remove(this); }
+            }
+            public bool RunOrig() { return false; }
         }
 
         // doorgen after NRaas Common's occult add / remove (each NRaas assembly has its own copy): the same occult-source refresh
