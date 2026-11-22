@@ -13269,6 +13269,7 @@ static void TestP5() {
 #include "p5b-test.h"  // TestP5b (P5b, docs/94 §22.9)
 #include "hitchattr-test.h"  // TestHitchAttr ([HitchAttr], docs/96 §9)
 #include "unseen-test.h"  // TestUnseen ([UnseenProbe], docs/143)
+#include "unseenband-test.h"  // TestUnseenBand ([UnseenProbe] Bands, docs/322)
 #include "ghost-test.h"   // TestUnseenGhost ([UnseenGhost], docs/202 §3.9.5)
 #include "thumbstall-test.h"  // TestThumbLod ([ThumbStall] Actions 3 and 4, thumbstall.cpp)
 #include "unseenanim-test.h"  // TestUnseenAnim ([UnseenAnim], docs/144 §3.4)
@@ -14847,6 +14848,7 @@ int main(int argc, char** argv) {
     TestHitchAttr();
     TestLockFastPath();
     TestUnseen();
+    TestUnseenBand();
     TestUnseenGhost();
     TestUnseenAnim();
     TestAnimPhase();
