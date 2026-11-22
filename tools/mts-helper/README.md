@@ -6,7 +6,7 @@ A Chrome extension plus a command line for working with ModTheSims (modthesims.i
 
 - **Your own browser only.** Jobs run in your own logged-in Chrome profile. The helper never logs in, never stores or logs passwords, cookies or `securitytoken` values, and has no `cookies` permission.
 - **Talks to three places only:** `modthesims.info`, `wizard.modthesims.info` (content scripts, in the tab) and the CLI on `127.0.0.1`. The service worker and the poller talk to `127.0.0.1` only. The one exception: `download-files` has the worker start Chrome's own download (the `downloads` permission) of a `getfile.php?file=<n>` link on `modthesims.info` or `chii.modthesims.info`, only for a live `download-files` job, never with a save prompt, into `Downloads/mts-compat/<download id>/` (`build.ts --self-check` checks that this is the only download call and that the checks stay in front of it).
-- **Reads on demand, human pacing.** Nothing polls the site in the background. A job starts only when you run a command; one job at a time (lock file), at least ~3 s between site requests (plus jitter), at most 5 comment pages per command; files at least 30 s apart, list items at least 60 s apart, stop at the first error.
+- **Reads on demand, human pacing.** Nothing polls the site in the background. A job starts only when you run a command; one job at a time (lock file with the PID; a lock left by a killed run is stale once its PID is dead), at least ~3 s between site requests (plus jitter), at most 5 comment pages per command; files at least 30 s apart, list items at least 60 s apart, stop at the first error.
 - **Writes are never sent automatically.** Draft commands open the site's own form in a visible tab, fill it, outline the filled fields and stop. You read it and press the site's button yourself. The CLI has no send command, and the content scripts contain no submit, click or POST (checked by `node tools/mts-helper/build.ts --self-check`).
 
 The extension's local poller asks `127.0.0.1:47831` once a second for a job offer from the CLI. That is a local connection, never a request to MTS.
@@ -38,7 +38,7 @@ node tools/mts-helper/cli/mts.ts draft pm --to <name> --title <title> --file tex
 node tools/mts-helper/cli/mts.ts draft contact --subject <subject> --file text.txt
 node tools/mts-helper/cli/mts.ts upload-draft --from listing.json [--print]
 node tools/mts-helper/cli/mts.ts download-files <url|id> [--only <name part>,...]   # the page's files -> Downloads/mts-compat/<id>/
-node tools/mts-helper/cli/mts.ts top-mods [--game ts3] [--category gamemods] [--pages n] [--out list.json]   # Most Downloaded, 1 page per job
+node tools/mts-helper/cli/mts.ts top-mods [--game ts3] [--category gamemods] [--page start] [--pages n<=20] [--out list.json]   # Most Downloaded, 1 page per job, rank from the page
 node tools/mts-helper/cli/mts.ts download-list --from list.json [--only ...]     # download-files per item, resumable
 ```
 
