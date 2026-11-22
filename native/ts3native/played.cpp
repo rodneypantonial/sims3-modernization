@@ -109,14 +109,14 @@ static void PlSave() {
     GetSystemTime(&st);
     char line[256];
     DWORD w;
-    int n = sprintf_s(line, "# ts3native played households (ts3fixes save cleanup, docs/14 section 8.6). One household id per line.\r\n"
+    int n = SFmt(line, "# ts3native played households (ts3fixes save cleanup, docs/14 section 8.6). One household id per line.\r\n"
                             "# Not part of the save: deleting this file only forgets which households were played.\r\n");
     BOOL ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
-    n = sprintf_s(line, "# save %s\r\n# world %s\r\n# written %04u-%02u-%02u %02u:%02u UTC\r\n", g_plKey, g_plWorld, st.wYear, st.wMonth, st.wDay,
+    n = SFmt(line, "# save %s\r\n# world %s\r\n# written %04u-%02u-%02u %02u:%02u UTC\r\n", g_plKey, g_plWorld, st.wYear, st.wMonth, st.wDay,
                   st.wHour, st.wMinute);
     ok = ok && n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
     for (int i = 0; ok && i < g_plN; i++) {
-        n = sprintf_s(line, "%llu\r\n", g_plIds[i]);
+        n = SFmt(line, "%llu\r\n", g_plIds[i]);
         ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
     }
     CloseHandle(h);
@@ -131,7 +131,7 @@ static bool PlKeyWorld(const char* arg) {
     if (kn >= sizeof(key)) return false;
     memcpy(key, arg, kn);
     if (!PlKeyOk(key)) return false;
-    strcpy_s(g_plKey, key);
+    SCpy(g_plKey, key);
     strncpy_s(g_plWorld, sp ? sp + 1 : "?", _TRUNCATE);
     return true;
 }
@@ -150,7 +150,7 @@ static void PlLine(const char* s) {
         g_plAnswer = 1;
     } else if (!strncmp(s, "saveas ", 7)) {
         char old[104];
-        strcpy_s(old, g_plKey);
+        SCpy(old, g_plKey);
         if (!PlKeyWorld(s + 7)) { Log("played: bad key in '%s'", s); return; }
         if (!g_plOpen) { PlLoad(g_plKey); g_plOpen = true; }  // nothing open yet: read what the new key already holds
         else { PlSave(); Log("played: %d households copied from %s to %s", g_plN, old, g_plKey); }

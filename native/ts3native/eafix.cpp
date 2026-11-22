@@ -427,7 +427,7 @@ static volatile LONG g_gbBad;
 // a logged key matched a GEOM in the player's packages, docs/67 §28.4]. Printed as type:group:instance, as package tools show it.
 static void GeomKey(char (&out)[40], const u8* geom) {
     const DWORD* f = (const DWORD*)(geom + 8);
-    sprintf_s(out, "%08lX:%08lX:%08lX%08lX", f[2], f[3], f[1], f[0]);
+    SFmt(out, "%08lX:%08lX:%08lX%08lX", f[2], f[3], f[1], f[0]);
 }
 
 static DWORD __fastcall GbGetBone(u8* geom, void*, DWORD i) {
@@ -507,7 +507,7 @@ static DWORD __fastcall LlGroup(u8* lot, void* edx, u8* obj) {
     if (InterlockedIncrement(&g_llHits) <= 16) {
         // the script frames name who re-parents the object; the native caller only says "attach by slot name"
         char st[440];
-        if (FbStackText(st, sizeof(st), 10) <= 0) strcpy_s(st, "(no script frames)");
+        if (FbStackText(st, sizeof(st), 10) <= 0) SCpy(st, "(no script frames)");
         Log("ea fix: LotLevelPastEnd: lot %p id %08lX%08lX has %ld level Group(s) from level %ld, object %p id %08lX%08lX (lot %p) "
             "asks for level %ld (index %ld, caller 0x%08X): answered the top Group 0x%08lX instead of the word past the table; "
             "script stack: %s",
@@ -615,7 +615,7 @@ static void __stdcall MdHit(int rem) {
     InterlockedIncrement(rem ? &ts3native_counters.mdRemMinus1 : &ts3native_counters.mdDivOverflow);
     if (InterlockedIncrement(&g_mdLogged) > 8) return;
     char st[440];
-    if (FbStackText(st, sizeof(st), 8) <= 0) strcpy_s(st, "unreadable");
+    if (FbStackText(st, sizeof(st), 8) <= 0) SCpy(st, "unreadable");
     Log("ea fix: MintDivGuard: %s: %s; script stack: %s", rem ? "rem.i4 INT_MIN % -1" : "div.i4 INT_MIN / -1",
         rem ? "result 0" : "OverflowException", st);
 }
@@ -902,7 +902,7 @@ static void __fastcall SlDtorHook(u8* part, void*) {
         const LONG k = InterlockedIncrement(&ts3native_slavelink.unlinks);
         if (k <= 16 || (k & (k - 1)) == 0) {
             char st[600];
-            if (FbStackText(st, sizeof(st), 12) <= 0) strcpy_s(st, "none");
+            if (FbStackText(st, sizeof(st), 12) <= 0) SCpy(st, "none");
             Log("ea fix: SlaveUnlink #%ld: entity %p (owner %08lX%08lX vt %08lX) destroyed while slave %d of %ld of master %p "
                 "(owner %08lX%08lX vt %08lX): taken off the master's slave list; script stack: %s",
                 k, part, p.sHi, p.sLo, p.sVt, at, n, p.master, p.mHi, p.mLo, p.mVt, st);

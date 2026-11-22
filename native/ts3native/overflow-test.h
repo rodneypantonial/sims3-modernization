@@ -132,3 +132,52 @@ static void TestOverflowPaths() {
     printf("overflow paths ok (PathFmt fit / over by one, Join, UdScanPackages, UdTreeBytes, CrPackages, AdHashTree, MdtWalk, "
            "TreeHash, CopyTree, S3mmProbe on 250-300 char paths)\n");
 }
+
+// lane B: the per-call helpers (SFmt / SCpy / SCat / WCpy / WCat) and the risky sites (mono fault text, crash forensics
+// module names, the AdaptDiag applied list)
+static void TestOverflowCalls() {
+    // 1. normal input: the CRT call's text and return
+    char a[64], b[64];
+    const int ra = SFmt(a, "%s %d %08lX", "x", 42, 0xBEEFul), rb = sprintf_s(b, "%s %d %08lX", "x", 42, 0xBEEFul);
+    assert(ra == rb && !strcmp(a, b));
+    assert(SFmt(a, sizeof(a), "%s", "abc") == 3 && !strcmp(a, "abc"));
+    assert(SCpy(a, "hello") == 0 && !strcmp(a, "hello") && SCat(a, " world") == 0 && !strcmp(a, "hello world"));
+    wchar_t w[16];
+    assert(WCpy(w, L"C:\\a") == 0 && WCat(w, L"\\b.txt") == 0 && !wcscmp(w, L"C:\\a\\b.txt"));
+    // 2. past the end: no kill; SFmt keeps what fits and returns its length, so a "+=" chain stays inside the buffer
+    char s8[8];
+    assert(SFmt(s8, "%s", "0123456789") == 7 && !strcmp(s8, "0123456"));
+    char chain[40];
+    int n = 0;
+    for (int i = 0; i < 30; i++) n += SFmt(chain + n, sizeof(chain) - n, " %08lX", (DWORD)i);
+    assert(n == (int)sizeof(chain) - 1 && strlen(chain) == sizeof(chain) - 1);
+    assert(SCpy(s8, "0123456789") == STRUNCATE && !strcmp(s8, "0123456"));
+    SCpy(s8, "abc");
+    assert(SCat(s8, "defghij") == STRUNCATE && !strcmp(s8, "abcdefg"));
+    const LONG long0 = g_pathLong;
+    wchar_t p[MAX_PATH], big[300];
+    for (int i = 0; i < 299; i++) big[i] = L'z';
+    big[299] = 0;
+    assert(WCpy(p, big) == STRUNCATE && p[0] == 0 && g_pathLong == long0 + 1);  // a path is never cut: ""
+    big[250] = 0;
+    assert(WCpy(p, big) == 0 && WCat(p, L"\\modtime-summary.txt") == STRUNCATE && p[0] == 0);
+    assert(WCat(p, L"modtime.csv") == STRUNCATE && p[0] == 0);  // onto "": stays "" (no relative path in the game folder)
+    assert(SFmt((char*)NULL, 4, "x") == 0 && SFmt(s8, 0, "x") == 0);
+    // 3. M1: the mono fault text in a too small buffer (as the handler's own buffer for a longer text): cut, no kill
+    {
+        static DWORD rm[4], f3[1], f2[1], obj[1], frame[16];
+        rm[2] = (DWORD)(uintptr_t)g_fbMeth[1];
+        f2[0] = (DWORD)(uintptr_t)f3, obj[0] = (DWORD)(uintptr_t)f2;
+        CONTEXT c = {};
+        c.Eip = 0x00E5201F, c.Esi = (DWORD)(uintptr_t)g_fbMeth[0], c.Ebp = (DWORD)(uintptr_t)(frame + 12);
+        frame[12 - 4] = (DWORD)(uintptr_t)rm, frame[12 - 10] = (DWORD)(uintptr_t)obj;
+        char big2[2048], small[48];
+        assert(MonoFaultText(&c, big2, sizeof(big2)) && strlen(big2) > sizeof(small));
+        assert(MonoFaultText(&c, small, sizeof(small)) && strlen(small) == sizeof(small) - 1 && !strncmp(small, big2, sizeof(small) - 1));
+    }
+    // 4. L12: a module+offset name into a buffer smaller than it
+    char code[8], full[96];
+    assert(CdCode((DWORD)(uintptr_t)&TestOverflowCalls, full, sizeof(full)) && strstr(full, "+0x"));
+    assert(CdCode((DWORD)(uintptr_t)&TestOverflowCalls, code, sizeof(code)) && strlen(code) == 7 && !strncmp(code, full, 7));
+    printf("overflow calls ok (SFmt / SCpy / SCat / WCpy / WCat equal text and fail-soft, mono fault text cut, CdCode cut)\n");
+}

@@ -67,7 +67,7 @@ static void CrInitNeedles() {
     g_crNeedleN = 0;
     CrAddNeedle(g_crUser, "<TS3User>", 4);
     wchar_t bin[MAX_PATH];
-    wcscpy_s(bin, g_crExe);
+    WCpy(bin, g_crExe);
     if (wchar_t* s = wcsrchr(bin, L'\\')) *s = 0;
     CrAddNeedle(bin, "<Bin>", 4);
     if (GetEnvironmentVariableW(L"USERPROFILE", v, MAX_PATH)) CrAddNeedle(v, "<home>", 4);
@@ -149,7 +149,7 @@ static void CrShaHex(CrSha& s, char out[65]) {
     CrShaAdd(s, &pad, 1);
     while ((s.len & 63) != 56) CrShaAdd(s, &zero, 1);
     for (int i = 7; i >= 0; i--) { const u8 b = (u8)(bits >> (i * 8)); CrShaAdd(s, &b, 1); }
-    for (int i = 0; i < 8; i++) sprintf_s(out + i * 8, 65 - i * 8, "%08lx", s.h[i]);
+    for (int i = 0; i < 8; i++) SFmt(out + i * 8, 65 - i * 8, "%08lx", s.h[i]);
 }
 static bool CrFileSha(const wchar_t* path, char out[65]) {
     HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
@@ -178,7 +178,7 @@ static const char* CrModOf(DWORD a, DWORD* base, bool needExec) {
     CrMod& m = g_crMods[g_crModN < 32 ? g_crModN++ : 31];
     m.base = *base;
     wchar_t w[MAX_PATH];
-    if (!K32GetMappedFileNameW(GetCurrentProcess(), mbi.AllocationBase, w, MAX_PATH)) wcscpy_s(w, L"?");
+    if (!K32GetMappedFileNameW(GetCurrentProcess(), mbi.AllocationBase, w, MAX_PATH)) WCpy(w, L"?");
     const wchar_t* s = wcsrchr(w, L'\\');
     CrUtf8(s ? s + 1 : w, m.name, sizeof(m.name));
     if (char* dot = strrchr(m.name, '.')) *dot = 0;
@@ -188,7 +188,7 @@ static const char* CrModOf(DWORD a, DWORD* base, bool needExec) {
 static void CrFrame(DWORD a, char* out, size_t cap) {
     DWORD base;
     const char* m = CrModOf(a, &base, false);
-    if (m) sprintf_s(out, cap, "%s+0x%lX", m, a - base); else sprintf_s(out, cap, "0x%08lX", a);
+    if (m) SFmt(out, cap, "%s+0x%lX", m, a - base); else SFmt(out, cap, "0x%08lX", a);
 }
 
 // A return address: in executable image code, right after a call (E8 rel32, or FF /2 of 2-7 bytes).
@@ -282,7 +282,7 @@ static void CrSysInit() {
     if (RtlGetVersionFn f = (RtlGetVersionFn)(void*)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion")) f(&os);
     const u8* exe = (const u8*)GetModuleHandleW(NULL);
     const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(exe + ((const IMAGE_DOS_HEADER*)exe)->e_lfanew);
-    sprintf_s(g_crSys, "cpu: %s, %lu logical processors\r\nram: %llu MB\r\nos: Windows %lu.%lu.%lu\r\nlarge address aware: %s\r\n", *b ? b : "?",
+    SFmt(g_crSys, "cpu: %s, %lu logical processors\r\nram: %llu MB\r\nos: Windows %lu.%lu.%lu\r\nlarge address aware: %s\r\n", *b ? b : "?",
               si.dwNumberOfProcessors, ms.ullTotalPhys >> 20, os.dwMajorVersion, os.dwMinorVersion, os.dwBuildNumber,
               nt->FileHeader.Characteristics & IMAGE_FILE_LARGE_ADDRESS_AWARE ? "yes" : "no");
 }
@@ -296,7 +296,7 @@ static void CrSectionsInit(const wchar_t* ini) {
         if (GetPrivateProfileIntW(s, L"Enabled", 0, ini) > 0) {
             char a[128];
             CrUtf8(s, a, sizeof(a));
-            const int w = sprintf_s(g_crSections + l, sizeof(g_crSections) - l, "%s[%s]", l ? " " : "", a);
+            const int w = SFmt(g_crSections + l, sizeof(g_crSections) - l, "%s[%s]", l ? " " : "", a);
             if (w < 0) break;
             l += w;
         }
@@ -479,7 +479,7 @@ static void CrHardReport(const char* marker) {
                 unsigned long a = 0;
                 const char* q = strrchr(l, '\\');
                 if (sscanf_s(l + 8, " 0x%lx", &a) == 1 && q && !_strnicmp(q + 1, "TS3W.exe", 8) && a >= 0x400000)
-                    sprintf_s(fault, "TS3W+0x%lX", a - 0x400000);  // fixed base 0x400000 (no ASLR)
+                    SFmt(fault, "TS3W+0x%lX", a - 0x400000);  // fixed base 0x400000 (no ASLR)
             }
             l = c ? e + 1 : e;
         }
@@ -508,7 +508,7 @@ static void CrFindDirs() {
         // shortcut: localized folder names ("Die Sims 3") are not searched; the reports go next to ts3native.asi instead
         g_crUser[0] = 0;
         wchar_t bin[MAX_PATH];
-        wcscpy_s(bin, g_crLog);  // g_crLog has the same size
+        WCpy(bin, g_crLog);  // g_crLog has the same size
         if (wchar_t* s = wcsrchr(bin, L'\\')) *s = 0;
         PathFmt(g_crDir, L"%s\\ts3native-crashes", bin);  // docs/323: "" when too long (no report file opens)
     } else {
@@ -518,7 +518,7 @@ static void CrFindDirs() {
 
 static void InstallCrashReport(const wchar_t* ini, const wchar_t* log) {
     if (!GetPrivateProfileIntW(L"CrashReport", L"Enabled", 0, ini)) { Log("crash report off (Enabled=0)"); return; }
-    wcscpy_s(g_crLog, log);
+    WCpy(g_crLog, log);
     GetModuleFileNameW(NULL, g_crExe, MAX_PATH);
     CrFindDirs();
     CrInitNeedles();
@@ -542,7 +542,7 @@ static void InstallCrashReport(const wchar_t* ini, const wchar_t* log) {
     if (mh != INVALID_HANDLE_VALUE) {
         char t[64];
         DWORD w;
-        WriteFile(mh, t, (DWORD)sprintf_s(t, "ts3native " TS3NATIVE_VERSION "\r\npid %lu\r\n", GetCurrentProcessId()), &w, NULL);
+        WriteFile(mh, t, (DWORD)SFmt(t, "ts3native " TS3NATIVE_VERSION "\r\npid %lu\r\n", GetCurrentProcessId()), &w, NULL);
         CloseHandle(mh);
     }
     g_crRdata = GetPrivateProfileIntW(L"CrashReport", L"RdataCheck", 0, ini) != 0;

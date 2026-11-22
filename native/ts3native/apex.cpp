@@ -60,7 +60,7 @@ static int ApexProbe() {
     for (int i = 0; i < 2; i++)
         if (GetModuleHandleW(g_apexModules[i])) f |= 1 << i;
     wchar_t m[64];
-    swprintf_s(m, L"Local\\ApexRadiance.%lu", GetCurrentProcessId());
+    PathFmt(m, L"Local\\ApexRadiance.%lu", GetCurrentProcessId());
     if (HANDLE h = OpenMutexW(SYNCHRONIZE, FALSE, m)) { CloseHandle(h); f |= 4; }
     return f;
 }
@@ -80,7 +80,7 @@ static int ApexSwitchesOn(const char* t) {
             cur = -1;
             for (int i = 0; i < n; i++) {
                 char h[64];
-                const int hl = sprintf_s(h, "[patches.%s]", kApexSwitch[i].name);
+                const int hl = SFmt(h, "[patches.%s]", kApexSwitch[i].name);
                 if (e - s >= hl && !strncmp(s, h, hl)) cur = i;
             }
         } else if (cur >= 0 && !strncmp(s, "enabled", 7)) {
@@ -115,7 +115,7 @@ static int ApexReadToml() {
 static void ApexLogFound(const char* when) {
     char names[256] = "";
     for (const ApexSwitch& s : kApexSwitch)
-        if ((g_apexOn & s.bit) && strlen(names) + strlen(s.name) + 2 < sizeof(names)) strcat_s(names, " "), strcat_s(names, s.name);
+        if ((g_apexOn & s.bit) && strlen(names) + strlen(s.name) + 2 < sizeof(names)) SCat(names, " "), SCat(names, s.name);
     Log("compat: Apex Radiance found %s (%s%s%s), %s, owned switches on:%s; ApexStandDown=%d", when,
         (g_apexFound & 1) ? "ApexRadiance.asi " : "", (g_apexFound & 2) ? "zzApexRadiance.asi " : "",
         (g_apexFound & 4) ? "mutex" : "", g_apexToml[0] ? "ApexRadiance.toml read" : "no ApexRadiance.toml: defaults", names[0] ? names : " none",

@@ -164,14 +164,14 @@ static void SaveWriteResolve(SaveTimes& t) {
 
 static const char* SavePhaseText(char* b, size_t n, LONG us) {  // "12" ms, or "not measured"
     if (us < 0) return "not measured";
-    sprintf_s(b, n, "%ld", us / 1000);
+    SFmt(b, n, "%ld", us / 1000);
     return b;
 }
 // "3000 (call)" timed at 0xAB12AF; "~15000 (gate span)" / "~15000 (info span)" from the entries around it; "not measured"
 static const char* SaveWriteText(char* b, size_t n, const SaveTimes& t) {
     if (t.write < 0 || t.writeHow == SW_NONE) return "not measured";
-    if (t.writeHow == SW_CALL) sprintf_s(b, n, "%ld (call)", t.write / 1000);
-    else sprintf_s(b, n, "~%ld (%s span)", t.write / 1000, t.writeHow == SW_GATE ? "gate" : "info");
+    if (t.writeHow == SW_CALL) SFmt(b, n, "%ld (call)", t.write / 1000);
+    else SFmt(b, n, "~%ld (%s span)", t.write / 1000, t.writeHow == SW_GATE ? "gate" : "info");
     return b;
 }
 
@@ -213,10 +213,10 @@ static bool SaveJobPaths(const u8* info) {
     if (n == 0 || n >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return false;
     DWORD a = GetFileAttributesW(nhd);
     if (a == INVALID_FILE_ATTRIBUTES || (a & FILE_ATTRIBUTE_DIRECTORY)) return false;  // no old save: the game skips the backup too
-    wcscpy_s(g_sj.src, nhd);
+    WCpy(g_sj.src, nhd);
     CutLast(g_sj.src);  // <Saves>\<name>.sims3
     wchar_t user[MAX_PATH];
-    wcscpy_s(user, g_sj.src);
+    WCpy(user, g_sj.src);
     CutLast(user);  // <Saves>
     if (!EndsWithI(g_sj.src, L".sims3") || !EndsWithI(user, L"\\Saves")) return false;
     CutLast(user);  // the TS3 user folder: same volume as Saves (rename works), not listed as a save
@@ -298,7 +298,7 @@ static FlushJob g_fj;
 static void __cdecl SaveFlushHook(const wchar_t* path) {
     FlushJob& f = g_fj;
     if (f.defer && f.tid == GetCurrentThreadId() && f.n < 8 && path && wcsnlen(path, MAX_PATH) < MAX_PATH) {
-        wcscpy_s(f.path[f.n++], path);
+        WCpy(f.path[f.n++], path);
         InterlockedIncrement(&ts3native_counters.flushDeferred);
         return;
     }

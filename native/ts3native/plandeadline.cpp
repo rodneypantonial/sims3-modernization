@@ -458,9 +458,9 @@ static void RfIaText(LONG ia, char* b, size_t n) {
 }
 static void RfText(const RfRec& r, char* b, size_t n) {
     char dl[48];
-    if (r.why) sprintf_s(dl, "cut (%s, mask %ld)", r.why, r.cutMask);
-    else if (r.wouldUs) sprintf_s(dl, "uncut (exempt)");
-    else sprintf_s(dl, "uncut");
+    if (r.why) SFmt(dl, "cut (%s, mask %ld)", r.why, r.cutMask);
+    else if (r.wouldUs) SFmt(dl, "uncut (exempt)");
+    else SFmt(dl, "uncut");
     _snprintf_s(b, n, _TRUNCATE, ", job seq %lu %ld ms result %ld, %s, kind %s deadline %ld ms, follower %016I64X, plan %ld host %ld other %ld ms, "
                 "capAt %ld tail %ld ms, nodes %ld in %ld plans, %s", r.seq, r.us / 1000, r.res, dl, r.kdKind ? kKdName[r.kdKind - 1] : "off",
                 (r.capUs ? r.capUs : r.wouldUs) / 1000, r.follower, r.planUs / 1000, r.hostUs / 1000, (r.us - r.planUs - r.hostUs) / 1000,
@@ -616,7 +616,7 @@ static void PdOpen(int entry, LONG us) {
     s.dl = s.t0 + (LONGLONG)us * g_qpf.QuadPart / 1000000;
     s.savedDl = t_fbDeadline;
     t_fbDeadline = s.dl;  // read by CallPlanBudget for every Route_PlanLocked of the session (D1, D2)
-    strcpy_s(s.ent, "Route_PlanLocked (no IC)");
+    SCpy(s.ent, "Route_PlanLocked (no IC)");
     InterlockedExchange((volatile LONG*)&g_pdTid, (LONG)GetCurrentThreadId());
     InterlockedIncrement(&ts3native_counters.pdSessions[entry]);
 }
@@ -704,7 +704,7 @@ static void PdIcBegin(LONG us, int kind, int why, const char* entry, DWORD handl
     const LONG scope = PdScopeAt(handle);
     PdOpen(0, us);
     t_pd.scope = scope;
-    sprintf_s(t_pd.ent, "IC %s/%s/%s", kArIcName[kind & 3], kRfbName[why], entry);
+    SFmt(t_pd.ent, "IC %s/%s/%s", kArIcName[kind & 3], kRfbName[why], entry);
     t_pd.handle = handle;
     t_pd.ceil = t_kdCeil != 0, t_pd.wouldUs = t_kdCeil;
     KdCamSyncArm(handle);

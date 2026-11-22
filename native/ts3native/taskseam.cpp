@@ -273,8 +273,8 @@ static bool ApplyTaskSeam(const wchar_t* ini) {
     k.tskSites = 1;
     if (PatchCalls("task seam (OneShot / ScriptTick runtime invoke call sites)", kTskInvSites, 2)) k.tskSites |= 2;
     g_tskOn = 1, k.tskOn = 1;
-    wcscpy_s(g_tskSum, ini);
-    if (wchar_t* slash = wcsrchr(g_tskSum, L'\\')) slash[1] = 0, wcscat_s(g_tskSum, L"taskseam-summary.txt");
+    WCpy(g_tskSum, ini);
+    if (wchar_t* slash = wcsrchr(g_tskSum, L'\\')) slash[1] = 0, WCat(g_tskSum, L"taskseam-summary.txt");
     HANDLE t = CreateThread(NULL, 64 * 1024, TskWriter, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
     if (t) CloseHandle(t);
     Log("OK   task seam ([Diag] TaskSeam=1, docs/308): 4 task resume sites%s%s, per-owner run time, run-length histogram, runs per iteration;"

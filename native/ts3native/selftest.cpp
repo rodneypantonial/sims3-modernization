@@ -14901,6 +14901,7 @@ int main(int argc, char** argv) {
     TestApex();
     TestS3mm();
     TestOverflowPaths();  // docs/323 lane A
+    TestOverflowCalls();  // docs/323 lane B
     TestSavedFrames();
     TestCompaction();
     TestRcTrim();
