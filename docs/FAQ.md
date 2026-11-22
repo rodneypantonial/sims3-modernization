@@ -58,7 +58,7 @@ We have one report so far: Bitdefender flagged a `ts3native` release zip as `Gen
 Two mods stopped the game on **our** test setup (Steam 1.67, Apex Radiance + RTX Remix bridge, an Isla Paradiso test save), **with none of our mods installed**, so neither is caused by our mods. We found them while bisecting a large Mods folder:
 
 - **`EnhancedWitches.package`**: the game hangs before the main menu, with this package alone, twice ([docs/314](314-kit-ab-mode.md), 2026-11-21) [verified on our setup]. Why it hangs (a missing pack or dependency, or an error in its start-up) is not known yet.
-- **`velocitygrass_AddAnyLotSize.package`** (Add Any Lot Size): the main menu comes up, but loading the world never finishes, with this package alone, twice (bisect of 2026-11-22) [verified on our setup]. A tester who uses it on the EA app 1.69.47 loads fine [community], so this may depend on the game version or the setup.
+- **`velocitygrass_AddAnyLotSize.package`** (Add Any Lot Size): the main menu comes up, but loading the world never finishes, with this package alone, twice (bisect of 2026-11-22, [docs/314](314-kit-ab-mode.md)) [verified on our setup]. A tester who uses it on the EA app 1.69.47 loads fine [community], so this may depend on the game version or the setup.
 
 Seen on our setup, not proven for every setup. If you use one of these and your game loads, keep it; if your game hangs at the same point, try without it first.
 
@@ -68,3 +68,15 @@ Two other mods have known limits with ours ([docs/PLAYERS.md](PLAYERS.md#other-m
 - **Tiny UI Fix:** works, but one speed-up of ours (AutShadow) may turn itself off.
 
 Found another one? Open an [issue](https://github.com/rodneypantonial/sims3-modernization/issues) with `Game\Bin\ts3native.log`.
+
+## How do I check my own Mods folder?
+
+Use Apex Radiance's **mod conflict scan** (`ModConflicts`, by loinyx and the Apex Radiance project; it started as a port of our `compat-scan.ts`). It reads your `Mods` folder and `Game\Bin`, changes nothing there, and lists which of your mods clash with each other: the same resource in two mods, two core mods replacing one game file, old and new copies of one script mod, two mods replacing the same interaction, and two plugins (`.asi`) patching the same game address. Overlaps with our `ts3native` that are coordinated on purpose (one side steps aside) show as INFO, not as a conflict.
+
+How to run it (Windows, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)): download or clone [Apex Radiance](https://github.com/loinyx/Sims3-ApexRadiance), then run this in that folder:
+
+```
+dotnet run --project tools/mod_conflicts
+```
+
+Without a folder it scans the game it finds; add a folder path to scan another one, `--offline` to skip its one download of the hook table. Exit code 1 means it found a conflict. Details: [tools/mod_conflicts/README.md](https://github.com/loinyx/Sims3-ApexRadiance/blob/main/tools/mod_conflicts/README.md). A WARNING there is a hint, not proof of a clash. Our own static scan of popular mods against our mods is in [COMPATIBILITY.md](COMPATIBILITY.md).

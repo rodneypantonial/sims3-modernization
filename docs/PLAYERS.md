@@ -163,6 +163,8 @@ This is a **test feature**: it is off in the release and still being tested. Not
 
 Which mods overlap with ours (static code scan, not in-game tests): [COMPATIBILITY.md](COMPATIBILITY.md).
 
+**Check your own Mods folder:** for compatibility checks of your own Mods folder, use Apex Radiance's mod conflict scan (`ModConflicts`, by the Apex Radiance project; thanks, loinyx). It only reads your `Mods` folder and `Game\Bin` and lists mods that clash with each other (same resource, two core mods, old and new copies of one script mod, two mods replacing one interaction, two `.asi` plugins on one game address). On Windows with the .NET 8 SDK, in a copy of the [Apex Radiance repository](https://github.com/loinyx/Sims3-ApexRadiance): `dotnet run --project tools/mod_conflicts`. How to read its output: [tools/mod_conflicts/README.md](https://github.com/loinyx/Sims3-ApexRadiance/blob/main/tools/mod_conflicts/README.md).
+
 If you use NRaas Overwatch and notice a half-second freeze about once per game day, turn off City Hall > NRaas > Overwatch > Settings > Clean up Inventory. That nightly job looks up the name of every inventory item; with it off, broken or orphaned inventory items are no longer removed. The setting is saved per save game.
 
 Sims3MonoModder (S3MM): when `Sims3MonoModder.asi` is installed, ts3native switches its Mono compiler (`[MonoJit]`), fast call path (`[MonoFast] CallPath`) and the AutShadow speed-up off by itself (`[Compat] S3mmStandDown=1`, docs/291), so S3MM's hooks and hot reload keep working. Not tested together in game yet.
