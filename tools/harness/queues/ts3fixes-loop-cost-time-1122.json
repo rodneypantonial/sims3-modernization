@@ -8,8 +8,8 @@
    "note": "[est 32 min] BP 25 min in-load ABBA (5-min slices, 10 min per arm), --ab deadrefcadence,viewerpushdelta. needs quiet machine.",
    "asi": "game-copy/ts3native.asi.m1122",
    "iniBase": "game-copy/ts3native.ini.m1122",
-   "fixesPackage": "game-copy/ts3fixes.package.loopcost1",
-   "pinReason": "ts3fixes-loop-cost-1122 (docs/330): master set m1122 asi + ini (0.36.299-m1122, no native change) with ts3fixes.package.ts3fixes-loop-cost-1122 (deadrefcadence + viewerpushdelta, both ON); agent ts3agent.package.ts3fixes-loop-cost-1122 (new switch and counter names) installed into the worktree build/ by chain-ts3fixes-loop-cost-1122.sh",
+   "fixesPackage": "game-copy/ts3fixes.package.loopcost2",
+   "pinReason": "ts3fixes-loop-cost-1122 (docs/330): master set m1122 asi + ini (0.36.299-m1122, no native change) with ts3fixes.package.ts3fixes-loop-cost-1122b (loopcost2: loopcost1 + the conversation-gone-check verdict fix, DeadRefsCore.ConvCheckOk; loop code unchanged) (deadrefcadence + viewerpushdelta, both ON); agent ts3agent.package.ts3fixes-loop-cost-1122 (new switch and counter names) installed into the worktree build/ by chain-ts3fixes-loop-cost-1122.sh",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -41,8 +41,8 @@
    "note": "[est 32 min] IP 25 min in-load ABBA (5-min slices, 10 min per arm), --ab deadrefcadence,viewerpushdelta. needs quiet machine.",
    "asi": "game-copy/ts3native.asi.m1122",
    "iniBase": "game-copy/ts3native.ini.m1122",
-   "fixesPackage": "game-copy/ts3fixes.package.loopcost1",
-   "pinReason": "ts3fixes-loop-cost-1122 (docs/330): master set m1122 asi + ini (0.36.299-m1122, no native change) with ts3fixes.package.ts3fixes-loop-cost-1122 (deadrefcadence + viewerpushdelta, both ON); agent ts3agent.package.ts3fixes-loop-cost-1122 (new switch and counter names) installed into the worktree build/ by chain-ts3fixes-loop-cost-1122.sh",
+   "fixesPackage": "game-copy/ts3fixes.package.loopcost2",
+   "pinReason": "ts3fixes-loop-cost-1122 (docs/330): master set m1122 asi + ini (0.36.299-m1122, no native change) with ts3fixes.package.ts3fixes-loop-cost-1122b (loopcost2: loopcost1 + the conversation-gone-check verdict fix, DeadRefsCore.ConvCheckOk; loop code unchanged) (deadrefcadence + viewerpushdelta, both ON); agent ts3agent.package.ts3fixes-loop-cost-1122 (new switch and counter names) installed into the worktree build/ by chain-ts3fixes-loop-cost-1122.sh",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -74,8 +74,8 @@
    "note": "[est 32 min] SV 25 min in-load ABBA (5-min slices, 10 min per arm), --ab deadrefcadence,viewerpushdelta. needs quiet machine.",
    "asi": "game-copy/ts3native.asi.m1122",
    "iniBase": "game-copy/ts3native.ini.m1122",
-   "fixesPackage": "game-copy/ts3fixes.package.loopcost1",
-   "pinReason": "ts3fixes-loop-cost-1122 (docs/330): master set m1122 asi + ini (0.36.299-m1122, no native change) with ts3fixes.package.ts3fixes-loop-cost-1122 (deadrefcadence + viewerpushdelta, both ON); agent ts3agent.package.ts3fixes-loop-cost-1122 (new switch and counter names) installed into the worktree build/ by chain-ts3fixes-loop-cost-1122.sh",
+   "fixesPackage": "game-copy/ts3fixes.package.loopcost2",
+   "pinReason": "ts3fixes-loop-cost-1122 (docs/330): master set m1122 asi + ini (0.36.299-m1122, no native change) with ts3fixes.package.ts3fixes-loop-cost-1122b (loopcost2: loopcost1 + the conversation-gone-check verdict fix, DeadRefsCore.ConvCheckOk; loop code unchanged) (deadrefcadence + viewerpushdelta, both ON); agent ts3agent.package.ts3fixes-loop-cost-1122 (new switch and counter names) installed into the worktree build/ by chain-ts3fixes-loop-cost-1122.sh",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -135,8 +135,8 @@
   "note": "[est 10 min] queue-level SMOKE (queue.ts runs it before the timing jobs; measurement proof): BP 4 min, 1-min slices, --ab deadrefcadence,viewerpushdelta (per-slice read-back of both switches by profile-world; a switch that does not stick fails the run). Pass: viewer push counted in both arms (loopcost-report prints both arms), 0 script errors.",
   "asi": "game-copy/ts3native.asi.m1122",
   "iniBase": "game-copy/ts3native.ini.m1122",
-  "fixesPackage": "game-copy/ts3fixes.package.loopcost1",
-  "pinReason": "ts3fixes-loop-cost-1122 (docs/330): master set m1122 asi + ini (0.36.299-m1122, no native change) with ts3fixes.package.ts3fixes-loop-cost-1122 (deadrefcadence + viewerpushdelta, both ON); agent ts3agent.package.ts3fixes-loop-cost-1122 (new switch and counter names) installed into the worktree build/ by chain-ts3fixes-loop-cost-1122.sh",
+  "fixesPackage": "game-copy/ts3fixes.package.loopcost2",
+  "pinReason": "ts3fixes-loop-cost-1122 (docs/330): master set m1122 asi + ini (0.36.299-m1122, no native change) with ts3fixes.package.ts3fixes-loop-cost-1122b (loopcost2: loopcost1 + the conversation-gone-check verdict fix, DeadRefsCore.ConvCheckOk; loop code unchanged) (deadrefcadence + viewerpushdelta, both ON); agent ts3agent.package.ts3fixes-loop-cost-1122 (new switch and counter names) installed into the worktree build/ by chain-ts3fixes-loop-cost-1122.sh",
   "releaseDefaults": true,
   "gameArgs": [
    "-disablestoryprogression"

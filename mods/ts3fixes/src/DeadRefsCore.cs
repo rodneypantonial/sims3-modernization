@@ -41,5 +41,16 @@ namespace Ts3Fixes
         {
             return total >= 16 && gone * 2 > total;
         }
+
+        // Repro conversation-gone-check verdict (DeadRefs.DeadRefConversationCheck). left: switches off and the gone member still
+        // there. cleaned: switches on, no gone member, and either the live host still listed (members 1) or the list empty only
+        // because phase 15 removed the gone member from THIS conversation (removedHere > 0) and the host then left through EA's
+        // normal empty-conversation exit. An empty list with removedHere 0 (EA or anything else emptied it, the phase never
+        // acted) fails, as does any gone member left.
+        public static bool ConvCheckOk(bool expectLeft, bool on, int gone, int members, int removedHere)
+        {
+            if (expectLeft) return !on && gone == 1;
+            return on && gone == 0 && (members == 1 || (members == 0 && removedHere > 0));
+        }
     }
 }

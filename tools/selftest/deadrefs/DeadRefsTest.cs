@@ -54,6 +54,17 @@ static class DeadRefsTest
         Check(DeadRefsCore.LooksLikeLoad(60, 100), "most gone = load signature");
         Check(!DeadRefsCore.LooksLikeLoad(50, 100), "half gone is still acted on");
         Check(!DeadRefsCore.LooksLikeLoad(7, 103), "real leftovers acted on");
+        // conversation-gone-check verdicts
+        Check(DeadRefsCore.ConvCheckOk(true, false, 1, 2, 0), "left: gone member kept with switches off");
+        Check(!DeadRefsCore.ConvCheckOk(true, true, 1, 2, 0), "left: switches on is not the off arm");
+        Check(!DeadRefsCore.ConvCheckOk(true, false, 0, 1, 0), "left: gone member missing fails");
+        Check(DeadRefsCore.ConvCheckOk(false, true, 0, 1, 1), "cleaned: host still listed");
+        Check(DeadRefsCore.ConvCheckOk(false, true, 0, 0, 1), "cleaned: phase removed it, host left afterwards");
+        Check(!DeadRefsCore.ConvCheckOk(false, true, 0, 0, 0), "cleaned: emptied without the phase acting fails");
+        Check(!DeadRefsCore.ConvCheckOk(false, true, 1, 2, 0), "cleaned: dead member never removed fails");
+        Check(!DeadRefsCore.ConvCheckOk(false, true, 1, 1, 1), "cleaned: a gone member still listed fails even after a removal");
+        Check(!DeadRefsCore.ConvCheckOk(false, false, 0, 1, 1), "cleaned: switches off fails");
+        Check(!DeadRefsCore.ConvCheckOk(false, true, 0, 2, 1), "cleaned: two live members is not this seed");
 
         Console.WriteLine(sFails == 0 ? "deadrefs selftest: PASS" : "deadrefs selftest: FAIL " + sFails);
         Environment.Exit(sFails == 0 ? 0 : 1);

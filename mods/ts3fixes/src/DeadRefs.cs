@@ -1149,6 +1149,7 @@ namespace Ts3Fixes
             {
                 try { if (cv.DiscourageRegion != null) cv.DiscourageRegion.RemoveMember(x); } catch (Exception) { } // a destroyed Sim's id may be cleared already
                 m.Remove(x); c[995]++;
+                if (cv == sCvConv) sCvRemovedHere++;  // repro conversation-gone-check: removals from the seeded conversation only
             }
             Sim first = m.Count > 0 ? m[0] : null;
             foreach (FieldInfo f in new FieldInfo[] { sConvTurn, sConvTalked })
@@ -1178,8 +1179,10 @@ namespace Ts3Fixes
         //             description may get a new Sim object meanwhile, which is not in the conversation).
         //   "expect left" (switches off) / "expect cleaned" (deadrefsweep and deadrefconvo on): throws unless the gone member
         //             is still there (left) or gone (cleaned). Either way the conversation is taken off the first townie.
+        //             Cleaned accepts an empty list only when phase 15 removed the member from this conversation (the host then
+        //             left through EA's empty-conversation exit; 2026-11-22 run): DeadRefsCore.ConvCheckOk.
         public class ConvState { public int gone, members; public bool destroyed; }
-        static Sim sCvHost, sCvVictim; static Conversation sCvConv; static SimDescription sCvDesc; static Vector3 sCvPos;
+        static Sim sCvHost, sCvVictim; static Conversation sCvConv; static SimDescription sCvDesc; static Vector3 sCvPos; static int sCvRemovedHere;
 
         public static object DeadRefConversationCheck(string what)
         {
@@ -1193,6 +1196,7 @@ namespace Ts3Fixes
                 List<Sim> m = (List<Sim>)sConvMembers.GetValue(cv);
                 m.Add(host); m.Add(victim);
                 host.SocialComponent.Conversation = cv; // the field only: SetConversation would touch the host's posture and UI
+                sCvRemovedHere = 0;
                 sCvHost = host; sCvConv = cv; sCvVictim = victim; sCvDesc = victim.SimDescription; sCvPos = victim.Position;
                 string names = host.FullName + " with " + victim.FullName;
                 victim.Destroy();
@@ -1205,8 +1209,8 @@ namespace Ts3Fixes
             if (what == "state") { ConvState st = new ConvState(); st.gone = gone; st.members = mm.Count; st.destroyed = SimGone(sCvVictim); return st; }
             if (what != "expect left" && what != "expect cleaned") return "conversation <seed|state|expect left|expect cleaned>";
             bool on = ShortcutOn("deadrefsweep") && ShortcutOn("deadrefconvo");
-            bool ok = what == "expect left" ? !on && gone == 1 : on && gone == 0 && mm.Count == 1;
-            string line = "gone " + gone + ", members " + mm.Count + " (switches " + on + ")";
+            bool ok = DeadRefsCore.ConvCheckOk(what == "expect left", on, gone, mm.Count, sCvRemovedHere);
+            string line = "gone " + gone + ", members " + mm.Count + ", removed by phase 15 " + sCvRemovedHere + " (switches " + on + ")";
             if (!SimGone(h) && h.SocialComponent != null && h.SocialComponent.Conversation == sCvConv) h.SocialComponent.Conversation = null;
             mm.Clear();
             sCvHost = null; sCvVictim = null; sCvConv = null;
