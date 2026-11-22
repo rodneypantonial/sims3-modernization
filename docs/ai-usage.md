@@ -2697,3 +2697,17 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-22 | 13:50 | 5h -, 7d 44% | G | bp-bands | |
 | 2026-11-22 | 14:17 | 5h -, 7d 44% | G | ip-bands | |
 | 2026-11-22 | 14:28 | 5h -, 7d 44% | G | sv-bands | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-loopcost-smoke | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-loopcost-correct | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-loopcost-correct-kc | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | ip-loopcost-correct | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | sv-loopcost-correct | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-deadrefs-check-cadence | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-dart-gone-check-cadence | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-use-list-gone-check-cadence | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-object-owner-gone-check-cadence | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-disposed-handler-gone-check-cadence | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-cooking-handler-gone-check-cadence | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-cooking-handler-gone-check-cadence-kc | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-celebrity-waiting-gone-check-cadence | |
+| 2026-11-22 | 22:37 | 5h -, 7d 55% | G | bp-conversation-gone-check-cadence | |

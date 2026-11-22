@@ -11,7 +11,7 @@ Branch `feature/ts3fixes-loop-cost-1122` (off master e555c9a9c = m1122). ts3fixe
 Counter slots 1543-1584 (`fixes-1543`), ledger §583. Tags: [verified] = our source or decompiled code; [measured] = a run;
 [inferred] = to confirm (docs/51 §583).
 
-**Status: built + selftests, queues written and dry-run, NOT RUN.** Chain after compat-rules-proof (§6).
+**Status: correctness run 2026-11-22/23 (§8): 13 of 14 rows PASS, 1 FAIL in `conversation-gone-check` (a repro that never passed on any build); timing NOT RUN (gated on correctness).**
 
 ## 1. Where the time goes (m1122 managed samples, minutes 1-4, 5 Hz) [measured samples, inferred split]
 
@@ -185,3 +185,38 @@ then a quiet-machine pre-check (`machine-load.ts` verdict: other CPU >= 10% or a
 
 After correctness: timing on a quiet machine. If ours on < off: keep both ON (they are already ON). Then the object-walk per-lot
 dirty set (§2, 4x worlds) and the per-phase ms table from §5 decide whether phase 1 (relationship entries) needs its own cursor.
+
+## 8. Results
+
+### 8.1 Correctness (chain-ts3fixes-loop-cost-1122, 2026-11-22 18:05 - 2026-11-23 02:39 PHT, Bin state apex, m1122 asi + loopcost1)
+
+Result file `docs/data/results/2026-11-22-queue-ts3fixes-loop-cost-correct-1122.md`. Queue exit 1.
+
+| Job | Result |
+|---|---|
+| bp-loopcost-smoke | PASS 5.2 min |
+| bp-loopcost-correct | VOID (known Apex 4.0.x present-lock ABBA, `apex-401-present-lock-cycle`), rerun `-kc` PASS 12.1 min |
+| ip-loopcost-correct / sv-loopcost-correct | PASS 12.1 / 12.2 min |
+| bp-deadrefs-check / dart / use-list / object-owner / disposed-handler / celebrity-waiting (cadence) | PASS (10.2-14.1 min) |
+| bp-cooking-handler-gone-check-cadence | VOID (same Apex ABBA), rerun `-kc` PASS 12 min |
+| bp-conversation-gone-check-cadence | **FAIL** 2.7 min: `expect cleaned: wrong outcome; gone 0, members 0`, plus 1 new script error |
+
+Every switch-scoped check passed in the 10-min worlds (snapshots taken, groups skipped, viewer tables sent, `utViewerBad` 0, 0 script
+errors) and every merged object step repro cleaned its seeded refs (I-583-1 holds for use list, owner, handler, cooking).
+
+**The one FAIL [inferred, not caused by the cadence]:** the on arm's poll saw the gone member removed (`gone 0`), but the member list was
+empty instead of holding the live host. After phase 15 takes the gone Sim out, the host's own leave is EA's normal
+empty-conversation exit (§ phase 15 comment in `DeadRefs.cs`), which can run inside the 20 s poll window; the check then wants
+`members 1`. This repro has never passed on any build: 2026-11-15 FAIL (members 0 on the seed poll) and CRASH (lane-l3
+deadrefs results). The script error at 18:37:20 UTC came in the *off* arm (switches off, before the on arm), the window where
+the bug the phase fixes (#166) is live. Its XML was not kept, so its stack is unread.
+
+### 8.2 Timing
+
+NOT RUN. `chain-ts3fixes-loop-cost-time-1122` started after watergrid-next and stopped at its gate, 2026-11-23 04:07 PHT:
+`CHAIN STOP: correctness queue failed ... timing not run`. Bin was not touched. The correctness chain's restore warned only on
+files the run itself writes (`pccheck*`, `rtx-remix/logs/bridge*.log` sha differ); Bin binaries restored.
+
+Next (decision for Rodney): (a) fix the conversation check to accept `members 0` when the phase's own counter [995] moved
+since the seed (the host left after the clean), keep the script-error stack (kept xml), rerun that job alone, then re-arm the
+timing chain; or (b) accept 13/14 (the FAIL is in a pre-existing repro) and run the timing queue now.
