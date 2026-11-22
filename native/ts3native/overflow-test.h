@@ -198,4 +198,41 @@ static void TestOverflowSmall() {
         assert(!_wcsicmp(got, want));  // the shell folder itself, moved or not
     }
     printf("overflow small ok (UserSims3Dir = the expanded shell Documents folder; L9 not a bug)\n");
+
+    // review fix: an empty directory gives no path, no file and no write in the drive root
+    auto rootCrashes = []() {
+        WIN32_FIND_DATAW fd;
+        int n = 0;
+        HANDLE h = FindFirstFileW(L"\\crash-*.txt", &fd);
+        if (h != INVALID_HANDLE_VALUE) { do n++; while (FindNextFileW(h, &fd)); FindClose(h); }
+        return n;
+    };
+    const bool hadMarker = GetFileAttributesW(L"\\running.txt") != INVALID_FILE_ATTRIBUTES;
+    const bool hadPlayed = GetFileAttributesW(L"\\ts3native") != INVALID_FILE_ATTRIBUTES;
+    const int crashes0 = rootCrashes();
+    wchar_t p[MAX_PATH] = L"x";
+    assert(!PathFmt(p, L"%s\\running.txt", L"") && !p[0]);
+    wcscpy_s(p, L"x");
+    assert(PathFmt(p, L"%s%s", L"", L"a") && !wcscmp(p, L"a"));  // only a "%s\..." directory join is refused
+    wchar_t savedDir[MAX_PATH];
+    wcscpy_s(savedDir, g_crDir);
+    g_crDir[0] = 0;
+    CrMarkerPath(p);
+    assert(!p[0]);
+    assert(CrOpenReport("soft") == INVALID_HANDLE_VALUE && CrOpenReport("hard") == INVALID_HANDLE_VALUE);
+    wcscpy_s(g_crDir, savedDir);
+    assert(!PlPathIn(L"", "k", p) && !p[0]);
+    wchar_t tmp[MAX_PATH], base[MAX_PATH], want2[MAX_PATH];
+    assert(GetTempPathW(MAX_PATH, tmp) && PathFmt(base, L"%sovf-played-%lu", tmp, GetCurrentProcessId()));
+    CreateDirectoryW(base, NULL);
+    assert(PlPathIn(base, "k", p) && PathFmt(want2, L"%s\\ts3native\\played\\k.txt", base) && !wcscmp(p, want2));
+    PathFmt(want2, L"%s\\ts3native\\played", base);
+    RemoveDirectoryW(want2);
+    PathFmt(want2, L"%s\\ts3native", base);
+    RemoveDirectoryW(want2);
+    RemoveDirectoryW(base);
+    assert(rootCrashes() == crashes0);
+    assert(hadMarker || GetFileAttributesW(L"\\running.txt") == INVALID_FILE_ATTRIBUTES);
+    assert(hadPlayed || GetFileAttributesW(L"\\ts3native") == INVALID_FILE_ATTRIBUTES);
+    printf("overflow empty dir ok (PathFmt \"%%s\\\\\" with \"\" fails, CrMarkerPath \"\", CrOpenReport refused, PlPathIn \"\" refused; nothing in the drive root)\n");
 }

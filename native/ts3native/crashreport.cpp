@@ -353,7 +353,7 @@ static HANDLE CrOpenReport(const char* kind) {
 static bool g_crRdata;  // [CrashReport] RdataCheck=1 (docs/260 §7, default off): the .rdata protection + vtable compare line
 static void CfRdataText(const u8* img, const wchar_t* file, char* out, size_t cap);  // crashfx.cpp
 
-static void CrMarkerPath(wchar_t* out) { PathFmt(out, MAX_PATH, L"%s\\running.txt", g_crDir); }
+static void CrMarkerPath(wchar_t* out) { PathFmt(out, MAX_PATH, L"%s\\running.txt", g_crDir); }  // "" = no marker (no folder)
 
 static void CrReport(const EXCEPTION_POINTERS* e) {
     const EXCEPTION_RECORD* r = e->ExceptionRecord;
@@ -401,7 +401,7 @@ static void CrReport(const EXCEPTION_POINTERS* e) {
     CloseHandle(h);
     wchar_t m[MAX_PATH];
     CrMarkerPath(m);
-    DeleteFileW(m);  // captured: no "hard" report next start
+    if (m[0]) DeleteFileW(m);  // captured: no "hard" report next start
 }
 
 // Apex Radiance (docs/148 §6 #8, §7a) re-sets the kernel32 filter every second through its own import, keeps the one it
@@ -459,7 +459,7 @@ static void CrHardReport(const char* marker) {
     wchar_t mp[MAX_PATH];
     CrMarkerPath(mp);
     WIN32_FILE_ATTRIBUTE_DATA ma;
-    if (best.cFileName[0] && GetFileAttributesExW(mp, GetFileExInfoStandard, &ma) && CompareFileTime(&best.ftLastWriteTime, &ma.ftLastWriteTime) > 0) {
+    if (best.cFileName[0] && mp[0] && GetFileAttributesExW(mp, GetFileExInfoStandard, &ma) && CompareFileTime(&best.ftLastWriteTime, &ma.ftLastWriteTime) > 0) {
         wchar_t xp[MAX_PATH];
         static char x[16384];
         x[0] = 0;
@@ -510,7 +510,7 @@ static void CrFindDirs() {
         wchar_t bin[MAX_PATH];
         WCpy(bin, g_crLog);  // g_crLog has the same size
         if (wchar_t* s = wcsrchr(bin, L'\\')) *s = 0;
-        PathFmt(g_crDir, L"%s\\ts3native-crashes", bin);  // docs/323: "" when too long (no report file opens)
+        PathFmt(g_crDir, L"%s\\ts3native-crashes", bin);  // docs/323: "" when too long or bin is "": then no report or marker file opens
     } else {
         PathFmt(g_crDir, L"%s\\ts3native-crashes", g_crUser);
     }
@@ -528,7 +528,7 @@ static void InstallCrashReport(const wchar_t* ini, const wchar_t* log) {
     wchar_t mp[MAX_PATH];
     CrMarkerPath(mp);
     char prev[64] = "?";
-    HANDLE mh = CreateFileW(mp, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    HANDLE mh = mp[0] ? CreateFileW(mp, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL) : INVALID_HANDLE_VALUE;
     if (mh != INVALID_HANDLE_VALUE) {
         char t[256] = {};
         DWORD r = 0;
@@ -538,7 +538,7 @@ static void InstallCrashReport(const wchar_t* ini, const wchar_t* log) {
         CrHardReport(prev);
         Log("crash report: the previous session (ts3native %s) ended without a clean exit: hard report written", prev);
     }
-    mh = CreateFileW(mp, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    mh = mp[0] ? CreateFileW(mp, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL) : INVALID_HANDLE_VALUE;
     if (mh != INVALID_HANDLE_VALUE) {
         char t[64];
         DWORD w;
@@ -563,5 +563,5 @@ static void CrCleanExit() {
     if (!g_crOn) return;
     wchar_t mp[MAX_PATH];
     CrMarkerPath(mp);
-    DeleteFileW(mp);
+    if (mp[0]) DeleteFileW(mp);
 }

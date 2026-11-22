@@ -333,7 +333,9 @@ static void FlushTree(const wchar_t* path) {  // as FUN_00AAF4B0, but shared so 
     HANDLE h = FindFirstFileW(pat, &fd);
     if (h == INVALID_HANDLE_VALUE) return;
     do {
-        if (!IsDots(fd.cFileName) && Join(p, path, fd.cFileName)) FlushTree(p);
+        if (IsDots(fd.cFileName)) continue;
+        if (Join(p, path, fd.cFileName)) FlushTree(p);
+        else FlushFail(path, "child path too long");  // docs/323: counted in fails, not flushed
     } while (FindNextFileW(h, &fd));
     FindClose(h);
 }

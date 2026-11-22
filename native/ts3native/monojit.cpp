@@ -422,11 +422,11 @@ static JitRefWhy g_jitRefWhy[JIT_REF_REASONS];  // under g_jitCs
 static int g_jitRefWhyN;
 static LONG g_jitRefSave = -1, g_jitRefLogged;  // JitTick: saveCount and jitRefused at the last summary
 struct JitMeth { u8* rm; unsigned short* code; int words; int pos0, posN; char name[96]; int nativeOps, exitOps, bytes; u8* native0; bool verifyOk, dead; DWORD tick; };
-struct JitFix { u8* rel; int targetW; bool abs; };
+struct JitFix { u8* rel; int targetW; bool abs; };  // abs: a switch table slot takes the label itself
 // docs/323 L2: the most one position may emit, checked before each one against what is left of the method's reserve
 // ([inferred]: the per-position budget below is 256, the largest template the selftest measures stays under it)
 static const size_t kJitPosRoom = 256;
-static int g_jitPosMaxBytes;  // the largest position emitted so far (switch tables included; selftest)  // abs: a switch table slot takes the label itself
+static int g_jitPosMaxBytes;  // the largest position emitted so far (switch tables included; selftest)
 // posReal: an EA instruction start (dispatch can land there), not a superop's inner position
 struct JitScratch { int posW[JIT_MAX_POS + 64]; unsigned short posOp[JIT_MAX_POS + 64]; bool posReal[JIT_MAX_POS + 64], posCold[JIT_MAX_POS + 64], posProt[JIT_MAX_POS + 64]; u8* label[JIT_MAX_POS + 64]; JitFix fix[JIT_MAX_POS + 64]; int wordToPos[JIT_MAX_WORDS]; };
 static JitEnt* g_jitTab;                 // JIT_TAB_N entries + a 4096-entry overflow tail (no wrap in the probe loop)

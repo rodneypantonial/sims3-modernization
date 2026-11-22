@@ -72,14 +72,20 @@ static int PlParse(const char* txt, size_t len, u64* ids, int cap, int* bad) {
     return n;
 }
 
-static bool PlPath(const char* key, wchar_t* out) {
-    wchar_t base[MAX_PATH], dir[MAX_PATH];
-    UserSims3Dir(base);  // apex.cpp: <Documents>\Electronic Arts\The Sims 3
+static bool PlPathIn(const wchar_t* base, const char* key, wchar_t* out) {  // base: <Documents>\Electronic Arts\The Sims 3
+    wchar_t dir[MAX_PATH];
+    out[0] = 0;
+    if (!base[0]) return false;  // docs/323: "" would put ts3native\played in the drive root
     if (!PathFmt(dir, L"%s\\ts3native", base)) return false;
     CreateDirectoryW(dir, NULL);
     if (!PathFmt(dir, L"%s\\ts3native\\played", base)) return false;
     CreateDirectoryW(dir, NULL);
     return PathFmt(out, MAX_PATH, L"%s\\%S.txt", dir, key);
+}
+static bool PlPath(const char* key, wchar_t* out) {
+    wchar_t base[MAX_PATH];
+    UserSims3Dir(base);  // apex.cpp
+    return PlPathIn(base, key, out);
 }
 
 static void PlLoad(const char* key) {

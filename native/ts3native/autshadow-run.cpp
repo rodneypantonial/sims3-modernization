@@ -928,8 +928,7 @@ static void AsInstallRun(const wchar_t* ini, bool slotStub) {
     if (ini) {
         WCpy(g_asJsonlPath, ini);
         wchar_t* slash = wcsrchr(g_asJsonlPath, L'\\');
-        if (slash) WCpy(slash + 1, MAX_PATH - (slash + 1 - g_asJsonlPath), L"autshadow.jsonl");
-        else g_asJsonlPath[0] = 0;
+        if (!slash || WCpy(slash + 1, MAX_PATH - (slash + 1 - g_asJsonlPath), L"autshadow.jsonl")) g_asJsonlPath[0] = 0;
     }
     g_asMode = slotStub ? (mode < 0 || mode > 3 ? 0 : mode) : -1;
     k.mode = g_asMode;

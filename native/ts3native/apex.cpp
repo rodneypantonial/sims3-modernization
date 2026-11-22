@@ -43,7 +43,8 @@ static void UserSims3Dir(wchar_t* out) {
         wchar_t prof[MAX_PATH];
         const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", prof, MAX_PATH);
         if (!n || n >= MAX_PATH) prof[0] = 0;
-        PathFmt(docs, L"%s\\Documents", prof);  // docs/323: was wcscat_s, a kill past MAX_PATH
+        if (!prof[0]) docs[0] = 0;  // no profile: "" below, never a drive-root path
+        else PathFmt(docs, L"%s\\Documents", prof);  // docs/323: was wcscat_s, a kill past MAX_PATH
     }
     PathFmt(out, MAX_PATH, L"%s\\Electronic Arts\\The Sims 3", docs);  // "" when too long
 }
