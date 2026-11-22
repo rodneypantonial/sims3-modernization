@@ -157,7 +157,28 @@ GoHere has the largest overlap of any mod read so far. Our unseen-Sim fallbacks 
 
 In-game checks worth running: GoHere on and off on the same world (visit and unseen-routing counters), a townie created by StoryProgression seen after being off screen, a WooHooty text with Woohooer, and StoryProgression on and off on a big save (hitch p99, p99.9, max). Queue `compat-sp-1122` (StoryProgression, written, not started) waits for a hand download.
 
+## MTS ranks 101-500: mods that overlap our fixes (2026-11-22)
+Status: static only. The ranks 101-500 extension of the compat set (docs/COMPATIBILITY.md) found new overlap rows; the 14 mods behind the first 48 items were audited with the same method and second review. 33 first-pass findings were rejected on review (mostly the same as EA's code or already guarded, loops that do end, mod data that EA drops cleanly on uninstall). Counts are crash / hang / leak / save / perf / minor after review. Author drafts are private and not sent.
+
+| Mod | MTS id | Version audited | Findings | Issues above minor (plain description) | Our fixes |
+|---|---|---|---|---|---|
+| Job Overhaul | 629524 | 2021-05-30 build | 2 / 0 / 0 / 0 / 0 / 6 | crash (possible, rare): the interview time-out clean-up stops at the first phone without the mod's actions, so a missed interview is never cleared. crash (possible, rare): Find Job on a newspaper without its data throws and resets the Sim. | harmless: it calls the base game where we hook |
+| University Student Union / Library shells | 611709 | single build (2017-2018 packages) | 2 / 0 / 0 / 1 / 0 / 5 | crash (possible, rare): after a door is locked or deleted, a door counter can run past the usable doors, and every later visit to that building fails with a script error for the session. crash (possible, rare): at load it removes the game's building before checking the new one, so a clash with another shell mod can leave the lot without a building. save (possible, rare): after uninstall, saves may lose those two buildings. | **bypasses our visit fixes** for community-lot visits in every world (only the opt-in `unseenfbtrip`, off by default, gives the speed-up back); outside the University world it runs the game's visit unchanged |
+| The Randomizer Mod | 668302 | BASE + CORE 2025-01-07 | 0 / 0 / 2 / 0 / 1 / 5 | leak (confirmed): a list keeps every Sim of every world loaded in the session. leak (possible): the Disasters module can add up to 8 duplicate calls to a phone. perf (confirmed, size not measured): a Build/Buy-exit handler is added on every load, so each exit scans the whole world once more per load. | harmless |
+| Gardener Service 2 | 575912 | 2016-04-21 | 2 / 0 / 1 / 0 / 0 / 3 | leak (confirmed): each extra job on one plant leaves a hidden helper object behind. crash (possible, rare): a plant without soil, or soil without a plant, causes a script error (one of our fixes already catches the first case). | harmless or helpful |
+| Enhanced Vampires | 648599 | update 7-12-22 | 1 / 1 / 1 / 1 / 1 / 5 | crash (confirmed): the Friendship, Romance and Hatred aura pulses always throw. hang (possible, rare): the aura task can spin without pausing while the game is paused. leak (confirmed): each aura's first glow effect is never removed. perf (confirmed): later Sims get several copies of its "Go Inside" action for autonomy to score. save (possible, rare): mind-control motives stay on a Sim after uninstall. | harmless |
+| Working Sim's Bed | 395024 | 5.4.2014 (5 builds compared) | 0 / 0 / 1 / 0 / 0 / 2 | leak (confirmed): its bed list is never cleared, so the previous world's beds and Sims stay in memory after loading another save. | harmless |
+| Eat Outside Restaurant | 524698 | 23 Jul 2016 | 0 / 0 / 0 / 0 / 0 / 2 | - | harmless |
+| Online Center | 541640 | V30 | 0 / 0 / 0 / 0 / 0 / 3 | - | harmless |
+| Toddlers Extra Activities | 593434 | no version | 0 / 0 / 0 / 0 / 0 / 1 | - | harmless |
+| More Vampire Powers | 489366 | V2.0 | 0 / 0 / 0 / 0 / 0 / 2 | - | harmless |
+| Modern Elevators | 469658 | 1.48 | 0 / 0 / 0 / 0 / 0 / 1 | - | harmless |
+| Canning Station Overhaul | 580462 | 1.0.1 | 0 / 0 / 0 / 0 / 0 / 1 | - | harmless |
+| Yoga Mod | 671837 | V3.0 | 0 / 0 / 0 / 0 / 0 / 3 | - | harmless |
+| Pick Up Toddler Fixes | 678824 | single build | 0 / 0 / 0 / 0 / 0 / 0 | no findings | harmless |
+
 ## Gaps
+- Ranks 101-500 audit: no game runs; Enhanced Vampires, Job Overhaul, Online Center and Randomizer partly skimmed; a few methods read from IL only.
 - NRaas: source of 2026-07-29 read, not the current release zips; no game runs; Woohooer's location add-ons skimmed only.
 - Second review: 42 of the 52 first-pass minor findings were not re-checked. What TS3's Mono throws for Builder Stuff's wrapped null handler (an error is expected on any .NET runtime, but its type on that Mono is not proven) and which later mods it skips depend on load order. Neither was run.
 - No game runs. Every in-game effect is reasoning from the code, and the hitch sizes of the perf findings are not measured.

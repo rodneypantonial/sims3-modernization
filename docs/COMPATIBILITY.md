@@ -113,9 +113,9 @@ Seen on our setup, not caused by our mods, and not proven for every setup. If yo
 ### Ranks 101-500: new overlap rows
 
 Most new rows are the same base-method overlap as the interaction mods above (`cleanupvfx`, `initstacktrace`, `serviceshowalarm`): Working Sim's Bed, Modern Elevators, More Vampire Powers, Eat Outside Restaurant, Online Center, Canning Station Overhaul, Toddlers Extra Activities, Enhanced Vampires, Yoga Mod, Pick Up Toddler Fixes. Rows that reach more of our code:
-- **Job Overhaul (gamefreak130, 629524):** overlaps our trip fixes (go home, rabbit holes, safe spots). Static audit pending.
-- **University Student Union and Library shells (611709):** our visit-arrival fixes and shell lighting.
-- **The Randomizer Mod (668302)** and **Gardener Service 2 (575912):** our service fixes (`serviceshowalarm`, `serviceleave`).
+- **Job Overhaul (gamefreak130, 629524):** overlaps our trip fixes (go home, rabbit holes, safe spots). Harmless: the code was read, and it calls the game's own code wherever we hook ([docs/318](318-mod-audit.md)).
+- **University Student Union and Library shells (611709):** it replaces the game's community-lot visit in every world, so our visit fixes (arrival, on-lot, car and walk) do not run while it is installed. Outside the University world its visit is the game's own, so play is as without our visit fixes. Our shell lighting fix still runs, but not on the mod's own light pieces. Not tested in game.
+- **The Randomizer Mod (668302)** and **Gardener Service 2 (575912):** our service fixes (`serviceshowalarm`, `serviceleave`). Harmless: the code was read; for Gardener Service 2 one of our fixes stops a duplicate alarm.
 
 ### NRaas mods
 
