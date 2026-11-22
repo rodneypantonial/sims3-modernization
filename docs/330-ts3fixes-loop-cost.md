@@ -237,3 +237,22 @@ timing chain; or (b) accept 13/14 (the FAIL is in a pre-existing repro) and run 
   started by `probe-out/loopcost-conv-wait-1123.sh` after `wait-dalexlol-637-644-1122`; the same waiter then runs the re-armed
   `chain-ts3fixes-loop-cost-time-1122.sh`, whose gate now needs every correctness row PASS on its last attempt (VOID + passing
   `-kc` = PASS) and the rerun PASS, else it logs why and stops.
+
+**Rerun result (2026-11-23 06:11-06:27 PHT, `chain-ts3fixes-loop-cost-conv-rerun-1123`): FAIL on the script-error rule only.**
+Every repro step passed: off arm `gone 1, members 1, removed by phase 15 0`; on arm `gone 0, members 1, removed by phase 15 1`
+(this time the host stayed). The FAIL is one new script error, kept as
+`ts3fixes-loop-cost-conv-rerun-1123-2026-11-22-bp-conversation-gone-check-cadence-ScriptError_..._06-13-33_...xml` [verified, read]:
+
+- `NullReferenceException` in EA `Conversation.RemoveSim` <- EA `SocialComponent.LeaveConversation` (called through our
+  pass-through hook `B12LvHook.LeaveHook` -> `LeaveOrig`, `leaveconvnull`: it only acts when the conversation is null, here it
+  is not) <- `InteractionDefinitionUtilities.StartInteraction` <- the interaction queue of **Diana Jones**, the host of the
+  **off-arm** seed, at 06:13:32 PHT: 6 s after the off-arm seed, 17 s before the off-arm check, with deadrefsweep and
+  deadrefconvo **off**.
+- That is the #166 bug the phase fixes (EA's RemoveSim takes the destroyed partner and throws), produced by the repro's own
+  off-arm hard state. Our code is in the stack only as the pass-through hook; the cause is the repro (a hard state we build) with
+  the fix switched off, not deadrefcadence or viewerpushdelta. The 2026-11-22 error came at the same point (off arm, 22 s
+  after the seed). The second file of the run (06:14:23) is ErrorTrap's correction log (known, ignored).
+- So the repro cannot pass `scriptErrorsMax: 0` whenever the off-arm host walks away inside its 20 s window. Timing chain
+  stopped at its gate (06:27 PHT, `conversation rerun not PASS`). Options for Rodney: allow exactly this stack in the off arm
+  (`scriptErrorsAllow` match on `Conversation:RemoveSim` + `LeaveOrig` for this job) and re-arm timing, or shorten the off arm
+  (check right after the seed) so the host has no time to leave.
