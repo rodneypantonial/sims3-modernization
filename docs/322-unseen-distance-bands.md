@@ -3,7 +3,7 @@
 docs/320 §5.4 step 1 ("safe first step"): before any cap, skip or park threshold is tightened by distance, measure which
 distance band from the viewers owns the sim-thread time spent on Sims the player does not control. Measurement only.
 
-Branch `feature/unseen-distance-probe-1122`; ts3native `0.36.299-uband1` (master e1122 + this); ledger §576.
+Branch `feature/unseen-distance-probe-1122`; ts3native `0.36.299-uband2` (master e1122 + this; uband1 smoke showed the TaskSeam side table full: 957,961 of 1.34M BP task runs unattributed, so uband2 raises it to 65,536 nodes and 4,096 hashed classes); ledger §576.
 
 ## 1. What was built
 

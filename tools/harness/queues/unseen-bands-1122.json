@@ -3,9 +3,9 @@
  "rewind": "off",
  "stopQueueOnFail": false,
  "regexCases": {
-  "^ts3native 0\\.36\\.299-uband1 ": {
+  "^ts3native 0\\.36\\.299-uband2 ": {
    "match": [
-    "ts3native 0.36.299-uband1 2026-11-22 07:00:00"
+    "ts3native 0.36.299-uband2 2026-11-22 07:00:00"
    ],
    "noMatch": [
     "ts3native 0.36.299-e1122 2026-11-22 01:00:00"
@@ -79,10 +79,10 @@
   {
    "id": "bp-bands-smoke",
    "note": "[est 8 min] SMOKE (measurement proof, must pass before the 10-min jobs): BP 2 min, release defaults + measurement probes: [UnseenProbe] Enabled=1 Bands=50,150,400,1000, [AnimPhase] Enabled=1 Split=1, [Diag] TaskSeam=1. Measurement only (no Sim, lot or save change; every hook calls EA with the same arguments, so household Sims are untouched by construction; household + selected Sims and unknown scope land in their own row, never a band). Pass: version + bands OK line (switch read-back: edges 50,150,400,1000), task seam + anim split OK lines, minute line with ready bits loco + tasks + autonomy named, Apex + bridge lines, 0 script errors, no SKIP/FAIL line, ub* counters moved. Heavy tools (QPC per pose / task run): ms/s are attribution shares, not a timing verdict. Read: node tools/harness/unseen-band-report.ts <native.json> (ms/s per band and site, Sims per band, bands over 5 ms/s); \"unseen bands\" minute lines in the job ts3native.log; unseen-report.ts for the class split.",
-   "asi": "game-copy/ts3native.asi.unseen-distance-probe-1122",
+   "asi": "game-copy/ts3native.asi.unseen-distance-probe-1122b",
    "iniBase": "game-copy/ts3native.ini.unseen-distance-probe-1122",
    "fixesPackage": "game-copy/ts3fixes.package.unseen-distance-probe-1122",
-   "pinReason": "feature/unseen-distance-probe-1122 (builds.json ts3native.asi.unseen-distance-probe-1122 sha256 9194251ec5d3, 0.36.299-uband1 = master e1122 + [UnseenProbe] Bands; ini ts3native.ini.unseen-distance-probe-1122 sha256 375d069df1e4 = the branch ini; ts3fixes.package.unseen-distance-probe-1122 tuning e267e4a28d61 = master + UbAutActor at B7 entry)",
+   "pinReason": "feature/unseen-distance-probe-1122 (builds.json ts3native.asi.unseen-distance-probe-1122b sha256 be3972b9feee, 0.36.299-uband2 = master e1122 + [UnseenProbe] Bands + TaskSeam tables 65536 / 4096 (uband1 left 70% of BP task runs unattributed: side table full); ini ts3native.ini.unseen-distance-probe-1122 sha256 375d069df1e4 = the branch ini; ts3fixes.package.unseen-distance-probe-1122 tuning e267e4a28d61 = master + UbAutActor at B7 entry)",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -110,7 +110,7 @@
    },
    "nativeRequire": "@ubEdges>=4,ubAutNamed>=1,ubN_5_7>=1,unPasses>=1",
    "logRequire": {
-    "^ts3native 0\\.36\\.299-uband1 ": 1,
+    "^ts3native 0\\.36\\.299-uband2 ": 1,
     "^OK   unseen bands \\(docs/322\\): edges 50,150,400,1000 m \\(5 bands": 1,
     "^unseen bands: ready 0x7[37BF], ": 1,
     "^OK   task seam \\(\\[Diag\\] TaskSeam=1": 1,
@@ -125,10 +125,10 @@
   {
    "id": "bp-bands",
    "note": "[est 15 min] BP 10 min natural play (profile seed 12345, no forced actions), release defaults + measurement probes: [UnseenProbe] Enabled=1 Bands=50,150,400,1000, [AnimPhase] Enabled=1 Split=1, [Diag] TaskSeam=1. Measurement only (no Sim, lot or save change; every hook calls EA with the same arguments, so household Sims are untouched by construction; household + selected Sims and unknown scope land in their own row, never a band). Pass: version + bands OK line (switch read-back: edges 50,150,400,1000), task seam + anim split OK lines, minute line with ready bits loco + tasks + autonomy named, Apex + bridge lines, 0 script errors, no SKIP/FAIL line, ub* counters moved. Heavy tools (QPC per pose / task run): ms/s are attribution shares, not a timing verdict. Read: node tools/harness/unseen-band-report.ts <native.json> (ms/s per band and site, Sims per band, bands over 5 ms/s); \"unseen bands\" minute lines in the job ts3native.log; unseen-report.ts for the class split.",
-   "asi": "game-copy/ts3native.asi.unseen-distance-probe-1122",
+   "asi": "game-copy/ts3native.asi.unseen-distance-probe-1122b",
    "iniBase": "game-copy/ts3native.ini.unseen-distance-probe-1122",
    "fixesPackage": "game-copy/ts3fixes.package.unseen-distance-probe-1122",
-   "pinReason": "feature/unseen-distance-probe-1122 (builds.json ts3native.asi.unseen-distance-probe-1122 sha256 9194251ec5d3, 0.36.299-uband1 = master e1122 + [UnseenProbe] Bands; ini ts3native.ini.unseen-distance-probe-1122 sha256 375d069df1e4 = the branch ini; ts3fixes.package.unseen-distance-probe-1122 tuning e267e4a28d61 = master + UbAutActor at B7 entry)",
+   "pinReason": "feature/unseen-distance-probe-1122 (builds.json ts3native.asi.unseen-distance-probe-1122b sha256 be3972b9feee, 0.36.299-uband2 = master e1122 + [UnseenProbe] Bands + TaskSeam tables 65536 / 4096 (uband1 left 70% of BP task runs unattributed: side table full); ini ts3native.ini.unseen-distance-probe-1122 sha256 375d069df1e4 = the branch ini; ts3fixes.package.unseen-distance-probe-1122 tuning e267e4a28d61 = master + UbAutActor at B7 entry)",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -155,7 +155,7 @@
    },
    "nativeRequire": "@ubEdges>=4,ubAutNamed>=1,ubN_5_7>=1,unPasses>=1",
    "logRequire": {
-    "^ts3native 0\\.36\\.299-uband1 ": 1,
+    "^ts3native 0\\.36\\.299-uband2 ": 1,
     "^OK   unseen bands \\(docs/322\\): edges 50,150,400,1000 m \\(5 bands": 1,
     "^unseen bands: ready 0x7[37BF], ": 1,
     "^OK   task seam \\(\\[Diag\\] TaskSeam=1": 1,
@@ -170,10 +170,10 @@
   {
    "id": "ip-bands",
    "note": "[est 15 min] IP 10 min natural play (profile seed 12345, no forced actions), release defaults + measurement probes: [UnseenProbe] Enabled=1 Bands=50,150,400,1000, [AnimPhase] Enabled=1 Split=1, [Diag] TaskSeam=1. Measurement only (no Sim, lot or save change; every hook calls EA with the same arguments, so household Sims are untouched by construction; household + selected Sims and unknown scope land in their own row, never a band). Pass: version + bands OK line (switch read-back: edges 50,150,400,1000), task seam + anim split OK lines, minute line with ready bits loco + tasks + autonomy named, Apex + bridge lines, 0 script errors, no SKIP/FAIL line, ub* counters moved. Heavy tools (QPC per pose / task run): ms/s are attribution shares, not a timing verdict. Read: node tools/harness/unseen-band-report.ts <native.json> (ms/s per band and site, Sims per band, bands over 5 ms/s); \"unseen bands\" minute lines in the job ts3native.log; unseen-report.ts for the class split.",
-   "asi": "game-copy/ts3native.asi.unseen-distance-probe-1122",
+   "asi": "game-copy/ts3native.asi.unseen-distance-probe-1122b",
    "iniBase": "game-copy/ts3native.ini.unseen-distance-probe-1122",
    "fixesPackage": "game-copy/ts3fixes.package.unseen-distance-probe-1122",
-   "pinReason": "feature/unseen-distance-probe-1122 (builds.json ts3native.asi.unseen-distance-probe-1122 sha256 9194251ec5d3, 0.36.299-uband1 = master e1122 + [UnseenProbe] Bands; ini ts3native.ini.unseen-distance-probe-1122 sha256 375d069df1e4 = the branch ini; ts3fixes.package.unseen-distance-probe-1122 tuning e267e4a28d61 = master + UbAutActor at B7 entry)",
+   "pinReason": "feature/unseen-distance-probe-1122 (builds.json ts3native.asi.unseen-distance-probe-1122b sha256 be3972b9feee, 0.36.299-uband2 = master e1122 + [UnseenProbe] Bands + TaskSeam tables 65536 / 4096 (uband1 left 70% of BP task runs unattributed: side table full); ini ts3native.ini.unseen-distance-probe-1122 sha256 375d069df1e4 = the branch ini; ts3fixes.package.unseen-distance-probe-1122 tuning e267e4a28d61 = master + UbAutActor at B7 entry)",
    "releaseDefaults": true,
    "save": "Baseline-IP-Spring",
    "gameArgs": [
@@ -200,7 +200,7 @@
    },
    "nativeRequire": "@ubEdges>=4,ubAutNamed>=1,ubN_5_7>=1,unPasses>=1",
    "logRequire": {
-    "^ts3native 0\\.36\\.299-uband1 ": 1,
+    "^ts3native 0\\.36\\.299-uband2 ": 1,
     "^OK   unseen bands \\(docs/322\\): edges 50,150,400,1000 m \\(5 bands": 1,
     "^unseen bands: ready 0x7[37BF], ": 1,
     "^OK   task seam \\(\\[Diag\\] TaskSeam=1": 1,
@@ -215,10 +215,10 @@
   {
    "id": "sv-bands",
    "note": "[est 15 min] SV 10 min natural play (profile seed 12345, no forced actions), release defaults + measurement probes: [UnseenProbe] Enabled=1 Bands=50,150,400,1000, [AnimPhase] Enabled=1 Split=1, [Diag] TaskSeam=1. Measurement only (no Sim, lot or save change; every hook calls EA with the same arguments, so household Sims are untouched by construction; household + selected Sims and unknown scope land in their own row, never a band). Pass: version + bands OK line (switch read-back: edges 50,150,400,1000), task seam + anim split OK lines, minute line with ready bits loco + tasks + autonomy named, Apex + bridge lines, 0 script errors, no SKIP/FAIL line, ub* counters moved. Heavy tools (QPC per pose / task run): ms/s are attribution shares, not a timing verdict. Read: node tools/harness/unseen-band-report.ts <native.json> (ms/s per band and site, Sims per band, bands over 5 ms/s); \"unseen bands\" minute lines in the job ts3native.log; unseen-report.ts for the class split.",
-   "asi": "game-copy/ts3native.asi.unseen-distance-probe-1122",
+   "asi": "game-copy/ts3native.asi.unseen-distance-probe-1122b",
    "iniBase": "game-copy/ts3native.ini.unseen-distance-probe-1122",
    "fixesPackage": "game-copy/ts3fixes.package.unseen-distance-probe-1122",
-   "pinReason": "feature/unseen-distance-probe-1122 (builds.json ts3native.asi.unseen-distance-probe-1122 sha256 9194251ec5d3, 0.36.299-uband1 = master e1122 + [UnseenProbe] Bands; ini ts3native.ini.unseen-distance-probe-1122 sha256 375d069df1e4 = the branch ini; ts3fixes.package.unseen-distance-probe-1122 tuning e267e4a28d61 = master + UbAutActor at B7 entry)",
+   "pinReason": "feature/unseen-distance-probe-1122 (builds.json ts3native.asi.unseen-distance-probe-1122b sha256 be3972b9feee, 0.36.299-uband2 = master e1122 + [UnseenProbe] Bands + TaskSeam tables 65536 / 4096 (uband1 left 70% of BP task runs unattributed: side table full); ini ts3native.ini.unseen-distance-probe-1122 sha256 375d069df1e4 = the branch ini; ts3fixes.package.unseen-distance-probe-1122 tuning e267e4a28d61 = master + UbAutActor at B7 entry)",
    "releaseDefaults": true,
    "save": "Baseline-SV-Spring",
    "gameArgs": [
@@ -245,7 +245,7 @@
    },
    "nativeRequire": "@ubEdges>=4,ubAutNamed>=1,ubN_5_7>=1,unPasses>=1",
    "logRequire": {
-    "^ts3native 0\\.36\\.299-uband1 ": 1,
+    "^ts3native 0\\.36\\.299-uband2 ": 1,
     "^OK   unseen bands \\(docs/322\\): edges 50,150,400,1000 m \\(5 bands": 1,
     "^unseen bands: ready 0x7[37BF], ": 1,
     "^OK   task seam \\(\\[Diag\\] TaskSeam=1": 1,

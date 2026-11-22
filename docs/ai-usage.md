@@ -2652,3 +2652,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-21 | 11:32 | 5h -, 7d 32% | G | k4-armB | |
 | 2026-11-21 | 11:42 | 5h -, 7d 32% | G | e7b-armA-steam | |
 | 2026-11-21 | 11:45 | 5h -, 7d 32% | G | e7b-armB-off | |
+| 2026-11-22 | 13:45 | 5h -, 7d 44% | G | bp-bands-smoke | |

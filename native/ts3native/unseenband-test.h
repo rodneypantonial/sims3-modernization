@@ -28,7 +28,7 @@ static void TestUnseenBand() {
     g_unCam.ok = true;
     const float tgt[3] = {0, 0, 0}, pos[3] = {0, 100, 0};
     memcpy(g_unCam.tgt, tgt, 12), memcpy(g_unCam.pos, pos, 12);
-    g_utView.n = 1, g_utView.pos[0][0] = 1000, g_utView.pos[0][1] = 0, g_utView.pos[0][2] = 0, g_utView.at = GetTickCount() | 1;
+    g_utView.n = 1, g_utView.pos[0][0] = 1000, g_utView.pos[0][1] = 0, g_utView.pos[0][2] = 0, g_utView.at = (GetTickCount() ? GetTickCount() : 1);
     const float p10[3] = {10, 0, 0}, p100[3] = {100, 0, 0}, p300[3] = {300, 0, 0}, p700[3] = {700, 0, 0}, p2500[3] = {2500, 0, 0},
                 p960[3] = {960, 0, 0};
     assert(UbRow(p10) == 0 && UbRow(p100) == 1 && UbRow(p300) == 2 && UbRow(p960) == 0);
@@ -51,7 +51,7 @@ static void TestUnseenBand() {
     // household ids: no fresh held table = household (unknown scope); listed = household; other = not
     g_utHeld.n = 0;
     assert(UbHouseholdId(5, 6));
-    g_utHeld.n = 1, g_utHeld.lo[0] = 5, g_utHeld.hi[0] = 6, g_utHeld.at = GetTickCount() | 1;
+    g_utHeld.n = 1, g_utHeld.lo[0] = 5, g_utHeld.hi[0] = 6, g_utHeld.at = (GetTickCount() ? GetTickCount() : 1);
     assert(UbHouseholdId(5, 6) && !UbHouseholdId(7, 6));
     // AutonomyManager run before any actor named: row "none"; household actor: UB_HH (never a band)
     g_ubOn = true, g_ubAutSet = false;
