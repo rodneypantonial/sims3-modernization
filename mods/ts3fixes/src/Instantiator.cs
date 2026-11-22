@@ -771,7 +771,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kStrayGnomeTns = true;    // straygnometns (docs/587 EP3 §8.14): the stray-wildlife gnome notice names the chosen animal, once
         [Tunable] public static bool kFireTrapCount = true;    // firetrapcount (docs/570 §5): firefighter "free N Sims" counts trapped Sims who left the lot or sit in hidden apartment units
         [Tunable] public static bool kFireActiveJob = true;    // fireactivejob (docs/570 §1): the firefighter's current emergency (a static) survives a world quit; afterwards every new emergency is dropped
-        [Tunable] public static bool kFireLeftover = true;     // fireleftover (docs/862): an emergency whose last rescue / window-fire task nobody can do any more ends instead of waiting out the timeout
+        [Tunable] public static bool kFireNre = false;    // firenre (docs/867): a visibly pregnant firefighter on the lot no longer aborts the emergency setup, and a thank-you pick who left the fire career no longer aborts the job's completion (two EA NullReferenceExceptions)
         [Tunable] public static bool kAptGasLeak = true;     // aptgasleak (docs/863): an earthquake gas leak on a stove inside a hidden apartment unit (nobody can reach it) is dropped instead of holding the job open
         [Tunable] public static bool kAptPossess = true;     // aptpossess (docs/863): a ghost-hunter spirit that hops after a failed exorcise never lands in a hidden apartment unit
         [Tunable] public static bool kFireDoorKeep = true;     // firedoorkeep (docs/864): a firefighter job's end keeps the lot's own door locks (EA's large-fire cleanup unlocks every door) and undoes the job's locks after other job types

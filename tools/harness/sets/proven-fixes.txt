@@ -70,3 +70,5 @@
 #   commodmapfast commodmapshadow
 # docs/183 §9 (ladder foot 2026-11-21): ladderfootshoo is ON by default since the 2026-11-22 import (forced case in game, retry ok, errors 0). Household and selected Sims as planner / asked Sim stay opt-in, no household run:
 #   ladderfootshoohh
+# EA bug fix: firefighter emergency NREs (pregnant firefighter at setup, thank-you pick out of the career; docs/867, 2026-11-22), default off, NOT RUN:
+#   firenre
