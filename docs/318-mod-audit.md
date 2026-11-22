@@ -207,6 +207,19 @@ Batch 3 (items 99-148; 8 first-pass findings rejected on review). From this batc
 | Working Futon, Reheat Food in Microwave, Custom Beverages, Family Kiss, One With Nature, Investment Mod, Livestreaming Mod | 542123, 548273, 579816, 616968, 672189, 677347, 681938 | current builds | 0 / 0 / 0 / 0 / 0 / 1-3 each | - | harmless |
 | Eiffel Tower, Gardening Spells, Mud Bathtub / Sauna | 518835, 543219, 561028 | current builds | none | no findings | harmless |
 
+Batch 4 (items 149-216; 18 first-pass findings rejected on review). A copy check over every other script item of ranks 101-500 (111 items, 370 assemblies) found no further hidden copy of a game class we patch; a copy under a new name that does not derive from the game's class would still not be found.
+
+| Mod | MTS id | Version audited | Findings | Issues above minor (plain description) | Our fixes |
+|---|---|---|---|---|---|
+| Functional Sewing Table | 643837 | BETA V2.0.0 | 1 / 0 / 0 / 0 / 0 / 5 | crash (confirmed, player: yes): its world-quit step throws every time, so every quit step after it is skipped. | our fixes in its code still run; **our own world-quit clean-up may be skipped** when it runs after this mod (load order, inferred) |
+| Arms Dealing | 677382 | 1.0.0.0 (main file only) | 2 / 0 / 0 / 0 / 0 / 2 | crash (confirmed, player: yes): the Sunday alarm reads a skill some household Sims do not have; one such Sim stops the weekly payments for the session. crash (confirmed, rare): taking a suspect home in a world without a police station. | harmless |
+| Take a Stroll | 577598 | no version | 0 / 0 / 1 / 0 / 1 / 3 | leak and perf (confirmed): every stroll, NPC strolls included, leaves two callbacks on the game's route-planning hook for the session; every later route plan runs through them. | harmless |
+| Functioning Well and Off-Grid Plumbing | 637857 | PAIL build (others compared) | 0 / 0 / 1 / 0 / 0 / 2 | leak (confirmed, size not measured): every water check leaves a throwaway lot object in a list the game never clears. | harmless; it clashes with Kitchen Tweaks (both replace the same serving clean-up action) |
+| Generic Food Maker | 578872 | 1.0.0.0 | 1 / 0 / 0 / 0 / 0 / 0 | crash (possible, rare): autonomous Make after the player empties a recipe list. | harmless |
+| Private Room Door | 566837 | 1.0.0.0 | 0 / 0 / 0 / 0 / 0 / 0 | no findings | only our door mirror feature (off by default) overlaps; with it on, the key-only door would probably count as open (inferred, ours to fix before that switch goes on) |
+| Flower Arranging, Kitchen Tweaks, Magic Mood Manager, Shop for Clothes, Jogging Track Marker, Japanese Culture Trait, Mangaka Active Career, Baking Mod | 667032, 691504, 395910, 412721, 537593, 543979, 579441, 693272 | current builds | 0 / 0 / 0 / 0 / 0 / 0-3 each | - | harmless |
+| Magic Gardening Gnome, Exotic Dancers Stage, Scribbling Pad Fixed | 486705, 545321, 659002 | current builds | none | no findings | harmless |
+
 ## Gaps
 - Ranks 101-500 audit: no game runs; Enhanced Vampires, Job Overhaul, Online Center and Randomizer partly skimmed; a few methods read from IL only.
 - NRaas: source of 2026-07-29 read, not the current release zips; no game runs; Woohooer's location add-ons skimmed only.
