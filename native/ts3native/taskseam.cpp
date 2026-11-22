@@ -32,12 +32,12 @@ static LARGE_INTEGER g_tskQpf;
 static LONGLONG g_tskStart;        // QPC at the first iteration
 
 // ---- side table: node (or invoke object | 1) -> owner, scope ----
-struct TskEnt { DWORD key, state, obj; short owner; u8 kind, scope; };
+struct TskEnt { DWORD key, state, obj; short owner; u8 kind, scope, role; };  // role (docs/322 bands): 1 a Sim's proxy, 2 AutonomyManager
 enum { TSK_EN = 8192 };
 static TskEnt g_tskEnt[TSK_EN];
 static LONG g_tskEntFull;
 // per class: instance offsets of mTarget / mFunction / method_info (-1 none), cached (512 classes)
-struct TskCls { DWORD klass; int target, function, methodInfo; u8 sim; };
+struct TskCls { DWORD klass; int target, function, methodInfo; u8 sim, aut; };
 static TskCls g_tskCls[512];
 static int g_tskClsN;
 
@@ -58,8 +58,9 @@ static bool TskClsIs(DWORD klass, const char* ns, const char* name) {
 static const TskCls* TskClass(DWORD klass) {  // sim thread (the field lookup takes Mono's lock: never from another thread)
     for (int i = 0; i < g_tskClsN; i++) if (g_tskCls[i].klass == klass) return &g_tskCls[i];
     if (g_tskClsN == 512) return NULL;
-    TskCls c = {klass, TskFieldOff(klass, "mTarget"), TskFieldOff(klass, "mFunction"), TskFieldOff(klass, "method_info"), 0};
+    TskCls c = {klass, TskFieldOff(klass, "mTarget"), TskFieldOff(klass, "mFunction"), TskFieldOff(klass, "method_info"), 0, 0};
     c.sim = TskClsIs(klass, "Sims3.Gameplay.Actors", "Sim") ? 1 : 0;
+    c.aut = TskClsIs(klass, "Sims3.Gameplay.Autonomy", "AutonomyManager") ? 1 : 0;
     g_tskCls[g_tskClsN] = c;
     return &g_tskCls[g_tskClsN++];
 }
@@ -76,7 +77,7 @@ static void TskOwnerSet(TskEnt& e, const MdtOwner& o) { e.owner = (short)o.idx, 
 // one run's owner and scope (sim thread, SEH by the caller). method = the run's entry method, obj = the task object.
 static void TskResolve(TskEnt& e, DWORD method, DWORD obj, DWORD keyLo, DWORD keyHi, bool proxyKey) {
     MdtOwner o;
-    e.owner = 1, e.kind = MDT_GAME, e.scope = TS_SC_HH;  // unreadable: game, household
+    e.owner = 1, e.kind = MDT_GAME, e.scope = TS_SC_HH, e.role = 0;  // unreadable: game, household
     if (MdtOwnerOf(method, &o)) TskOwnerSet(e, o);
     const DWORD k = TskKlass(obj);
     const TskCls* c = k ? TskClass(k) : NULL;
@@ -87,6 +88,7 @@ static void TskResolve(TskEnt& e, DWORD method, DWORD obj, DWORD keyLo, DWORD ke
         const TskCls* tc = tk ? TskClass(tk) : NULL;
         // the proxy's ObjectGuid (the node key) is the Sim's ObjectId [inferred, docs/51 I-556-1]
         if (tc && tc->sim && proxyKey && !TskHouseholdId(keyLo, keyHi)) e.scope = TS_SC_SIMCAND;
+        if (tc && proxyKey) e.role = tc->sim ? 1 : tc->aut ? 2 : 0;  // docs/322 bands (scope above stays the summary's)
     } else if (c->function > 0) {  // EA OneShotFunctionTask / NRaas FunctionTask: the delegate's method
         const DWORD d = *(const DWORD*)(uintptr_t)(obj + c->function), dk = TskKlass(d);
         const TskCls* dc = dk ? TskClass(dk) : NULL;
@@ -134,16 +136,18 @@ static void __fastcall TskRunHook(void* host, void* edx, void* entry, DWORD a, D
     const bool self = (++g_tskSeq & 63) == 0;
     const LONGLONG s0 = self ? TskNow() : 0;
     TskEnt* e = NULL;
+    DWORD keyLo = 0, keyHi = 0;
     __try {
         const DWORD node = *(const DWORD*)entry, state = *(const DWORD*)(uintptr_t)(node + 8);
-        e = TskLookup(node, state, *(const DWORD*)(uintptr_t)(state + 4), *(const DWORD*)(uintptr_t)state, *(const DWORD*)(uintptr_t)node,
-                      *(const DWORD*)(uintptr_t)(node + 4), true);
+        keyLo = *(const DWORD*)(uintptr_t)node, keyHi = *(const DWORD*)(uintptr_t)(node + 4);
+        e = TskLookup(node, state, *(const DWORD*)(uintptr_t)(state + 4), *(const DWORD*)(uintptr_t)state, keyLo, keyHi, true);
     } __except (EXCEPTION_EXECUTE_HANDLER) { e = NULL; }
     const LONGLONG t0 = TskNow();
     g_tskDepth++;
     __try { g_tskNext(host, edx, entry, a, b); } __finally { g_tskDepth--; }  // an SEH unwind through the run must not leave the seam off
     const LONGLONG t1 = TskNow();
     TskAccount(e, t1 - t0, false);
+    if (g_ubOn && e && e->role) UbTaskRun(e->role, keyLo, keyHi, t1 - t0);  // docs/322: outside the timed run
     if (self) g_tskSelfTicks += (t0 - s0) + (TskNow() - t1), g_tskSelfN++;
 }
 
