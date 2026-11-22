@@ -1,0 +1,243 @@
+{
+  "note": "compat-rules-proof-1122 (WRITTEN, NOT STARTED; docs/328 §5): in-game proof of the compatibility rules on 2-3 sample mods per rule group, in one queue; it also runs the compat-overlap-1122 set (jobs 8-9), so it replaces queue compat-overlap-1122. v0.3.1 Steam release pair (asi/ini hf031 + ts3fixes hf031b = rel031), release defaults, Apex + bridge (Bin state apex via tools/turbo-compat.ts), save Baseline-IP. Build the sets first: node tools/mod-set.ts build docs/data/compat-rules-{base,nobase,core,own,old-debug,old-noshoo,old-consort}-1122.json and docs/data/compat-overlap-1122.json. Groups: A compatible (override-calls-base, derives), B caveat (override-no-base, derives-hides), C module-current next to the test install's module-changed simler90 core (pair-core-other-module), overlap set, E own-issues, D module-old (incompatible). PASS per rule: A/B/C/overlap = the ON job loads the set, plays 10 min with 0 script errors and no crash or hang, judged against its OFF control (a script error that also shows with our mods OFF belongs to the mod); B also = the mod's own actions keep working (its caveat is only that our fix skips them). E = the OFF job reports the Builder Stuff error (REPORT line, counted apart): the flag is the mod's own. D = the OFF job fails (world load error, script errors or hang) with our mods OFF: the incompatibility is the old build's, not ours; these rows are expected FAIL and are judged by hand (docs/328 §5). D caveat: the test install's simler90 core also replaces Sims3GameplaySystems; if its copy wins, the old build never loads and the D job proves nothing (INCONCLUSIVE: rerun with simler90 moved out of the test Mods). Groups with no sample in our data stay static (named = NRaas in every run; key / tuning / asi / off-by-default: no row). Run: node tools/harness/queue.ts tools/harness/queues/compat-rules-proof-1122.json --no-smoke (job 1 is the smoke). Est 13 jobs x 12-22 min, about 3.5-4 h.",
+  "stopQueueOnFail": true,
+  "regexCases": {
+    "^ts3fixes: script assemblies \\(\\d+\\): (?=.*\\bBuzz_CleanAllForEveryOne\\b)(?=.*\\bBuzz_ScribblingPad\\b)(?=.*\\bDesecrate\\.DeathNote\\b)": {
+      "match": [
+        "ts3fixes: script assemblies (391): Ts3Fixes, Buzz_CleanAllForEveryOne, Buzz_ScribblingPad, Desecrate.DeathNote, NRaasOverwatch",
+        "ts3fixes: script assemblies (391): Desecrate.DeathNote, Ts3Fixes, Buzz_ScribblingPad, Buzz_CleanAllForEveryOne"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (389): Ts3Fixes, Buzz_CleanAllForEveryOne, Buzz_ScribblingPad, NRaasOverwatch",
+        "ts3fixes: script assemblies (391): Ts3Fixes, Buzz_CleanAllForEveryOneX, Buzz_ScribblingPad, Desecrate.DeathNote",
+        "ts3fixes: script assemblies: Buzz_CleanAllForEveryOne, Buzz_ScribblingPad, Desecrate.DeathNote"
+      ]
+    },
+    "^ts3fixes: script assemblies \\(\\d+\\): (?=.*\\bTwoBTech\\.Mods\\.TakeHomeFoods\\b)(?=.*\\bTwoBTech\\.Mods\\.MoarInteractions\\b)(?=.*\\bicarusallsorts\\.PoolLifeguard\\b)": {
+      "match": [
+        "ts3fixes: script assemblies (393): Ts3Fixes, TwoBTech.Mods.Commons, TwoBTech.Mods.TakeHomeFoods, TwoBTech.Mods.MoarInteractions, icarusallsorts.PoolLifeguard",
+        "ts3fixes: script assemblies (393): icarusallsorts.PoolLifeguard, TwoBTech.Mods.MoarInteractions, Ts3Fixes, TwoBTech.Mods.TakeHomeFoods"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (391): Ts3Fixes, TwoBTech.Mods.Commons, TwoBTech.Mods.MoarInteractions, icarusallsorts.PoolLifeguard",
+        "ts3fixes: script assemblies (386): Ts3Fixes, Ts3Agent"
+      ]
+    },
+    "^ts3fixes: script assemblies \\(\\d+\\): .*TwoBTech\\.Mods\\.MoarInteractions.*Savanita\\.RomanticInteractions|^ts3fixes: script assemblies \\(\\d+\\): .*Savanita\\.RomanticInteractions.*TwoBTech\\.Mods\\.MoarInteractions": {
+      "match": [
+        "ts3fixes: script assemblies (431): Ts3Fixes, TwoBTech.Mods.MoarInteractions, Savanita.RomanticInteractions, NRaasOverwatch",
+        "ts3fixes: script assemblies (431): Ts3Fixes, Savanita.RomanticInteractions, ClassGardenerMaintenance, TwoBTech.Mods.MoarInteractions"
+      ],
+      "noMatch": [
+        "ts3fixes: script assemblies (412): Ts3Fixes, TwoBTech.Mods.MoarInteractions, NRaasMasterController",
+        "ts3fixes: script assemblies (386): Ts3Fixes, Ts3Agent"
+      ]
+    },
+    "^ts3native 0\\.36\\.295a ": {
+      "match": [
+        "ts3native 0.36.295a 2026-11-20 15:24:38"
+      ],
+      "noMatch": [
+        "ts3native 0.36.295 2026-11-19 09:00:00",
+        "ts3native 0.36.299-e1122 2026-11-22 06:15:57"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "ip-rules-smoke",
+      "note": "[est 8-12 min] smoke: group A set moves in, the world loads with our release mods ON, its three assemblies are in the ts3fixes script assemblies line, release version read back, 0 script errors in a 1 min window.",
+      "asi": "game-copy/ts3native.asi.hf031",
+      "iniBase": "game-copy/ts3native.ini.hf031",
+      "fixesPackage": "game-copy/ts3fixes.package.hf031b",
+      "pinReason": "v0.3.1 Steam release pair (rel031 = hf031 asi/ini + hf031b ts3fixes, same sha256): what MTS players install",
+      "releaseDefaults": true,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-rules-base-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 20,
+      "run": { "profile": { "minutes": 1, "seed": 12345, "noSamplers": true } },
+      "logRequire": {
+        "^ts3fixes: script assemblies \\(\\d+\\): (?=.*\\bBuzz_CleanAllForEveryOne\\b)(?=.*\\bBuzz_ScribblingPad\\b)(?=.*\\bDesecrate\\.DeathNote\\b)": 1,
+        "^ts3native 0\\.36\\.295a ": 1
+      }
+    },
+    {
+      "id": "ip-rules-a-base-on",
+      "note": "[est 18-22 min] group A, rules override-calls-base / derives (compatible): Housecleaning For All (411634), Scribbling Pad (422974), Death Note (498188). 10 min at speed 3, our release mods ON. PASS = 0 script errors, no crash or hang.",
+      "asi": "game-copy/ts3native.asi.hf031",
+      "iniBase": "game-copy/ts3native.ini.hf031",
+      "fixesPackage": "game-copy/ts3fixes.package.hf031b",
+      "pinReason": "v0.3.1 Steam release pair (rel031)",
+      "releaseDefaults": true,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-rules-base-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 35,
+      "run": { "profile": { "minutes": 10, "seed": 12345, "noSamplers": true } },
+      "logRequire": { "^ts3native 0\\.36\\.295a ": 1 }
+    },
+    {
+      "id": "ip-rules-a-base-off",
+      "note": "[est 15-20 min] group A control: same set, our mods OFF (asi none). Script errors here are the mods' or EA's; job 2 is judged against this one.",
+      "asi": "none",
+      "ourMods": false,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-rules-base-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "timeoutMin": 30,
+      "run": { "profile": { "minutes": 10, "seed": 12345, "noSamplers": true } }
+    },
+    {
+      "id": "ip-rules-b-nobase-on",
+      "note": "[est 18-22 min] group B, rules override-no-base / derives-hides (caveat): Buy Takeout (413311, OnServiceStarting without base call), Moar Interactions (437344, visit Run x2 + OnServiceStarting without base call), Pool Jobs for Lifeguards (574660, its SurveyBeach hides SurveyLot; own issues: audit-confirmed rare script error). 10 min ON. PASS = the three assemblies load, 0 script errors (a Pool Jobs error that also shows in job 5 is the mod's), no crash or hang: the caveat is a fix that skips those actions, never a break.",
+      "asi": "game-copy/ts3native.asi.hf031",
+      "iniBase": "game-copy/ts3native.ini.hf031",
+      "fixesPackage": "game-copy/ts3fixes.package.hf031b",
+      "pinReason": "v0.3.1 Steam release pair (rel031)",
+      "releaseDefaults": true,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-rules-nobase-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 35,
+      "run": { "profile": { "minutes": 10, "seed": 12345, "noSamplers": true } },
+      "logRequire": {
+        "^ts3fixes: script assemblies \\(\\d+\\): (?=.*\\bTwoBTech\\.Mods\\.TakeHomeFoods\\b)(?=.*\\bTwoBTech\\.Mods\\.MoarInteractions\\b)(?=.*\\bicarusallsorts\\.PoolLifeguard\\b)": 1,
+        "^ts3native 0\\.36\\.295a ": 1
+      }
+    },
+    {
+      "id": "ip-rules-b-nobase-off",
+      "note": "[est 15-20 min] group B control: same set, our mods OFF.",
+      "asi": "none",
+      "ourMods": false,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-rules-nobase-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "timeoutMin": 30,
+      "run": { "profile": { "minutes": 10, "seed": 12345, "noSamplers": true } }
+    },
+    {
+      "id": "ip-rules-c-core-on",
+      "note": "[est 18-22 min] group C, rules module-current (xCAS full Steam 1.67, UI) + module-changed (simler90 core, test install) = pair-core-other-module (compatible / caveat). 10 min ON. PASS = 0 script errors, no crash or hang.",
+      "asi": "game-copy/ts3native.asi.hf031",
+      "iniBase": "game-copy/ts3native.ini.hf031",
+      "fixesPackage": "game-copy/ts3fixes.package.hf031b",
+      "pinReason": "v0.3.1 Steam release pair (rel031)",
+      "releaseDefaults": true,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-rules-core-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 35,
+      "run": { "profile": { "minutes": 10, "seed": 12345, "noSamplers": true } },
+      "logRequire": { "^ts3native 0\\.36\\.295a ": 1 }
+    },
+    {
+      "id": "ip-rules-c-core-off",
+      "note": "[est 15-20 min] group C control: same set, our mods OFF.",
+      "asi": "none",
+      "ourMods": false,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-rules-core-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "timeoutMin": 30,
+      "run": { "profile": { "minutes": 10, "seed": 12345, "noSamplers": true } }
+    },
+    {
+      "id": "ip-rules-overlap-on",
+      "note": "[est 18-22 min] the compat-overlap-1122 set (21 MTS top-100 overlap mods, 41 packages; replaces queue compat-overlap-1122 job 2): 10 min ON. PASS = both marker assemblies loaded, 0 script errors, no crash or hang; PASS of 8 + 9 moves those rows to 'in our test setup'.",
+      "asi": "game-copy/ts3native.asi.hf031",
+      "iniBase": "game-copy/ts3native.ini.hf031",
+      "fixesPackage": "game-copy/ts3fixes.package.hf031b",
+      "pinReason": "v0.3.1 Steam release pair (rel031)",
+      "releaseDefaults": true,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-overlap-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "scriptErrorsMax": 0,
+      "timeoutMin": 35,
+      "run": { "profile": { "minutes": 10, "seed": 12345, "noSamplers": true } },
+      "logRequire": {
+        "^ts3fixes: script assemblies \\(\\d+\\): .*TwoBTech\\.Mods\\.MoarInteractions.*Savanita\\.RomanticInteractions|^ts3fixes: script assemblies \\(\\d+\\): .*Savanita\\.RomanticInteractions.*TwoBTech\\.Mods\\.MoarInteractions": 1,
+        "^ts3native 0\\.36\\.295a ": 1
+      }
+    },
+    {
+      "id": "ip-rules-overlap-off",
+      "note": "[est 15-20 min] overlap set control (compat-overlap-1122 job 3): our mods OFF.",
+      "asi": "none",
+      "ourMods": false,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-overlap-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "timeoutMin": 30,
+      "run": { "profile": { "minutes": 10, "seed": 12345, "noSamplers": true } }
+    },
+    {
+      "id": "ip-rules-e-own-off",
+      "note": "[est 12-15 min] group E, flag own-issues: Builder Stuff Make NPC Door Fix (450059) alone, our mods OFF, 3 min. PASS for the rule = a REPORT line with at least one script error naming the mod (docs/318: it throws on every world load), so the flag is the mod's own, with none of ours.",
+      "asi": "none",
+      "ourMods": false,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-rules-own-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "scriptErrorsReport": ["MakeNPCDoorFix"],
+      "stopQueueOnFail": false,
+      "timeoutMin": 25,
+      "run": { "profile": { "minutes": 3, "seed": 12345, "noSamplers": true } }
+    },
+    {
+      "id": "ip-rules-d-old-debug-off",
+      "note": "[est 10-20 min] group D, rule module-old (incompatible): Debug Console Command Enabler 1.2.7 (343068, a patch 1.2 Sims3GameplaySystems) alone, our mods OFF, 3 min. Expected FAIL: the world load errors, script errors or the game hangs with none of our mods. Judged by hand (docs/328 §5); INCONCLUSIVE when it plays clean (the test install's simler90 copy won).",
+      "asi": "none",
+      "ourMods": false,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-rules-old-debug-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "stopQueueOnFail": false,
+      "timeoutMin": 25,
+      "run": { "profile": { "minutes": 3, "seed": 12345, "noSamplers": true } }
+    },
+    {
+      "id": "ip-rules-d-old-noshoo-off",
+      "note": "[est 10-20 min] group D, rule module-old: No Shoo Mod base game (354513, patch 1.2 copy) alone, our mods OFF, 3 min. Expected FAIL as job 11; judged by hand.",
+      "asi": "none",
+      "ourMods": false,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-rules-old-noshoo-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "stopQueueOnFail": false,
+      "timeoutMin": 25,
+      "run": { "profile": { "minutes": 3, "seed": 12345, "noSamplers": true } }
+    },
+    {
+      "id": "ip-rules-d-old-consort-off",
+      "note": "[est 10-20 min] group D, rule module-old: 2x Weight and Fitness, patch 1.50 build (470349; game types missing vs 1.67, rule module-old) alone, our mods OFF, 3 min. Expected FAIL as job 11; judged by hand. Its 1.67 build is module-current (job not needed: covered by the scan).",
+      "asi": "none",
+      "ourMods": false,
+      "save": "Baseline-IP",
+      "modSet": "game-copy/mod-sets/compat-rules-old-consort-1122",
+      "noiseCheck": false,
+      "shadowCheck": false,
+      "stopQueueOnFail": false,
+      "timeoutMin": 25,
+      "run": { "profile": { "minutes": 3, "seed": 12345, "noSamplers": true } }
+    }
+  ]
+}
