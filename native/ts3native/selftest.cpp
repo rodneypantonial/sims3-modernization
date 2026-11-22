@@ -9424,7 +9424,10 @@ static void TestLoadProf() {
     assert(k.lpRtUs[1] >= k.lpSite[LP_WORLDINIT][1][1]);
     // a new LoadWorld zeroes the rows and opens a new window
     stk[1] = 0x1111;  // the thunk puts the real return address back; here the test does
+    k.prReady = 0x5A;  // the first field after the lp block: a LoadWorld entry must not zero other sections' counters
     LpEnter(LP_LOADWORLD1, &stk[1]);
+    assert(k.prReady == 0x5A);
+    k.prReady = 0;
     assert(k.lpLoads == 2 && k.lpEv7 == 1 && k.lpSite[LP_QTINS][1][0] == 0 && k.lpRtUs[1] == 0 && g_lpOpen == 1);
     assert(LpLeave(&stk[1]) == 0x1111 && k.lpSite[LP_LOADWORLD1][0][0] == 1);
     g_lpOpen = 0;
@@ -13274,6 +13277,7 @@ static void TestP5() {
 #include "unseenanim-test.h"  // TestUnseenAnim ([UnseenAnim], docs/144 §3.4)
 #include "stallwatch-test.h"  // TestStallWatch ([StallWatch], docs/67 §25)
 #include "modtime-test.h"  // TestModTime ([Diag] ModTime, docs/298)
+#include "watergrid-test.h"  // TestWaterGrid ([WaterGrid] Prof, docs/100 §13)
 #include "pccheck-test.h"  // TestPcCheck ([PcCheck], docs/299)
 #include "adaptdiag-test.h"  // TestAdaptDiag ([AdaptDiag], docs/316)
 #include "hitchsum-test.h"    // TestStallWatchDeep, TestHitchSum (docs/666 §5)
@@ -14852,6 +14856,7 @@ int main(int argc, char** argv) {
     TestAnimPhase();
     TestStallWatch();
     TestModTime();
+    TestWaterGrid();
     TestPcCheck();
     TestAdaptDiag();
     TestStallWatchDeep();
