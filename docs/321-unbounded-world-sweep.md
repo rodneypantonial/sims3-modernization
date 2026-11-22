@@ -1,6 +1,6 @@
 # 321. Unbounded-world sweep: code that assumes today's world (2026-11-22)
 
-Status: static sweep; lanes 0 and B built 2026-11-22 on `feature/unbounded-caps-1122` (§7, NOT RUN). Sweep: Read `native/ts3native` (*.cpp/*.h), `mods/ts3fixes/src` (*.cs) and `tools/harness`; no build,
+Status: static sweep; lanes 0 and B built 2026-11-22 on `feature/unbounded-caps-1122` (§7; correctness queue PASS on BP / IP / SV, fill in §7.3). Sweep: Read `native/ts3native` (*.cpp/*.h), `mods/ts3fixes/src` (*.cs) and `tools/harness`; no build,
 no game run, no code change. Follows the AGENTS.md rule "Build for unbounded worlds" and docs/320 (4x-area worlds,
 streaming). Branch `docs/unbounded-sweep-1122`.
 
@@ -170,7 +170,7 @@ let an EA crash back in, and the Med items lose most of their gain or add sim-th
 or Sims. On a streamed world: everything in lane A goes stale or fills because nothing listens to lot unload; lane A
 is the prerequisite for any streaming work (docs/320 §5).
 
-## 7. Lanes 0 and B built (2026-11-22, branch `feature/unbounded-caps-1122`, 0.36.299-ucap1, NOT RUN)
+## 7. Lanes 0 and B built (2026-11-22, branch `feature/unbounded-caps-1122`, 0.36.299-ucap1, correctness PASS)
 
 Builds (docs/data/builds.json): `ts3native.asi.unbounded-caps-1122` (sha256 `672d3c2002ec`, 0.36.299-ucap1 = m1122 + this
 lane), `ts3native.ini.unbounded-caps-1122` (= m1122 ini, no new keys), `ts3fixes.package.unbounded-caps-1122` (tuning
@@ -207,7 +207,40 @@ Household: no household or selected-Sim code path changed. H1 only adds a drop t
 written for cut jobs (KdExemptSeen exempts seen and unknown scope as before); H3 keeps `NvOutOfScope` (player, no household,
 role, situation) untouched; H4 is the existing crash guard for all Sims.
 
-### 7.3 Fill on today's worlds (RUN `unbounded-caps-correct-1122`)
+### 7.3 Fill on today's worlds (`unbounded-caps-correct-1122`, run 2026-11-22 20:37-21:23 PHT)
 
-Not measured yet. After the run, copy the last `caps (minute` and `ts3fixes: caps` line of each of BP / IP / SV here and
-mark which caps today's worlds already touch; those go first in lanes C and D.
+Run on Apex + bridge, set unbounded-caps-1122, chain `chain-unbounded-caps-1122`: **all 4 jobs PASS** (bp-caps-smoke 4.7 min,
+bp-caps 13.4, ip-caps 12.9, sv-caps 12.6; 0 script errors, household checks `autliveseen_hh_post<1`, `householdtoo_lift<1` and
+`watchdogs<=0` held, both caps lines present, SlaveUnlink / KindDeadlines / kNearVenue read back). Timing VOID (noisy machine;
+not a timing queue). No SlaveUnlink grow line in any log. Results: `docs/data/results/2026-11-22-queue-unbounded-caps-correct-1122.md`.
+Values are the last minute line of each 10 min job, high water / cap (a table that never filled or was never used shows
+`0/0`: its cap is recorded only once it is touched or full) [verified: measured].
+
+| table | BP | IP | SV | full (BP / IP / SV) | verdict |
+|---|---|---|---|---|---|
+| slave (H4) | 0 / - | 7 / 64 | 0 / - | 0 | fine; IP boats use 11% at most |
+| kd (H2) | never full | never full | never full | 0 | fine (under 64 rows cut in 30 s) |
+| asSet (M1, fullest set) | 566 / 3072 | 368 / 3072 | 423 / 3072 | 0 | fine |
+| asSimIds (M1) | 314 / 3072 | 256 / 3072 | 290 / 3072 | 0 | fine per session; grows with Sim churn and world switches (lane A) |
+| asOl (M2) | 26,954 / 49,152 | **35,644 / 49,152 (73%)** | 23,084 / 49,152 | 0 | **closest to its cap**: IP at 73% after 10 min; a 4x world fills it (lane C first) |
+| asTier (M3) | 314 / 1024 | 256 / 1024 | 290 / 1024 | 0 | fine today; ~3x headroom (lane A clear) |
+| asLotTier (M4) | 29 / 512 | 21 / 512 | 28 / 512 | 0 | fine |
+| utb / utbWalk (M6) | 111 / 230 | 76 / 155 | 91 / 141 | 0 | fine |
+| jobs (M7) | 9 / 32 | 8 / 32 | 7 / 32 | 0 | fine |
+| rd (M8) | - | - | - | 1 / 0 / 0 | rare live evictions |
+| spDoor (M9) | not used | not used | not used | 0 | door channel saw no lot in these runs |
+| spMB (M10) | 6 / 64 | 6 / 64 | 6 / 64 | 0 | fine (~10% of CapMB) |
+| dmx (M11 ring) | - | - | - | **368 / 30 / 111** | **live rows overwritten every run**: the 256-row ring is already too small on BP (lane C) |
+| dmxHold (M11) | 1 / 32 | 1 / 32 | 1 / 32 | 0 | fine |
+| aa (L4) | - | - | - | **16,909 / 8,891 / 1,182** | **collision holds every run** (counted per pass, so one colliding pair counts many times); the direct-mapped table already costs gain today (lane C) |
+| gvu (L5) | not used | not used | not used | 0 | GvuMsg off or idle in these runs |
+| AutShadow objs / pairs (H1) | 55 / 1024, 87 / 8192 | 74 / 1024, 126 / 8192 | 60 / 1024, 91 / 8192 | capped 0 | far from the cap (7% / 1.5%): H1 array growth not needed for today's worlds |
+| NearVenue group (H3) | 6 / 32 | 3 / 32 | 11 / 32 | over 0 | fine |
+| spawnerskip (L14) | 184 / 4096 | 269 / 4096 | 353 / 4096 | clears 0 | fine |
+| backoff (L14) | 39 / 2048 | 25 / 2048 | 14 / 2048 | clears 0 | fine |
+| cookclick (L14) | 5 / 4096 | 3 / 4096 | 2 / 4096 | - | fine |
+
+Today no cap is hit in the four High items (H1-H4). The caps already touched on today's worlds: the DoorMemoX ring (M11,
+live rows overwritten), the UnseenAnim direct-mapped slots (L4, collision holds) and the AutShadow object-lot map (M2, 73%
+on IP). Those three go first in lane C. Bin restore after the chain reported 4 sha changes, all logs written during the run
+(pccheck-summary.txt, pccheck.csv, rtx-remix bridge32/64.log), every managed file read back.
