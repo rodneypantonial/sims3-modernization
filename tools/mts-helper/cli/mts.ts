@@ -177,7 +177,9 @@ async function runJob(job: Job, v: Record<string, unknown>): Promise<any> {
     const url = `${job.url}${job.url.includes('?') ? '&' : '?'}${h.cb}`;
     const opened = async () => { for (let i = 0; i < 40 && !h.gated(); i++) await sleep(250); return h.gated(); };
     await openJob(url, { profile, active: !!job.draft, opened });
-    const out = await Promise.race([h.result, new Promise<null>((r) => setTimeout(r, timeoutS * 1000, null).unref())]);
+    let timer: NodeJS.Timeout | undefined; // cleared below: a pending timeout must not keep the CLI alive, nor be unref'd (the handoff server is)
+    const out = await Promise.race([h.result, new Promise<null>((r) => { timer = setTimeout(r, timeoutS * 1000, null); })]);
+    clearTimeout(timer);
     h.close();
     if (out === null) {
       console.error(`no result after ${timeoutS}s: check Chrome profile "${profile}" has the MTS helper loaded (tools/mts-helper/README.md) and is logged in to modthesims.info, then rerun`);
