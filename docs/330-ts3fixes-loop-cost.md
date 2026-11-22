@@ -174,7 +174,12 @@ max). Pass: ours on < off on every world, hitches not worse beyond noise.
 **Chain:** `probe-out/loopcost-wait-1122.sh` (no `chain-` prefix, outside `probe-out/queue`) starts
 `probe-out/queue/chain-ts3fixes-loop-cost-1122.sh` once no chain is listed and `chain-compat-rules-proof-1122.log` has CHAIN END or
 CHAIN STOP (order: inst-probe -> caps -> overflow-fixes -> nonsim-split -> sp-instantiate-guard -> compat-rules-proof -> this).
-The chain runs the correctness queue only; the timing queue waits for a quiet machine and Rodney's go.
+The chain runs the correctness queue only. **Timing (Rodney 2026-11-22: queued):** `probe-out/loopcost-time-wait-1122.sh` starts
+`probe-out/queue/chain-ts3fixes-loop-cost-time-1122.sh` last, once `chain-watergrid-next-1122.log` and the correctness chain log
+show CHAIN END or CHAIN STOP and no chain is listed. It runs only if correctness ended with all 12 jobs PASS (else it logs why),
+then a quiet-machine pre-check (`machine-load.ts` verdict: other CPU >= 10% or a clock drop = noisy; retried every 10 min,
+6 tries, then CHAIN STOP to reschedule), then the timing queue (smoke first, queue.ts's in-job noise checks and noisy reruns), then
+`loopcost-report.ts` per world into `probe-out/queue/chain-ts3fixes-loop-cost-time-1122-report.txt`; results go to §8.
 
 ## 7. Next
 
