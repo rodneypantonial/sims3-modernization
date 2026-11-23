@@ -801,6 +801,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1496-1499 | `SwapInvokeDiag.cs` (`fixes-1496`, docs/312), `swapinvokediag` | built 2026-11-21, default off (load-time tuning kSwapInvokeDiag; on in the diag kit), NOT RUN: TargetException out of MethodInfo.Invoke on a method we swapped / other exception from one / TargetException from a method we did not swap / lines not written |
 | 1500-1507 | reserved (commodmap-fast-1121, `fixes-1500`) | commodmapfast (CommodMapFast.cs) |
 | 1508-1517 | `FglInBound.cs` `fglinbound`, `fglinboundhh` (docs/682 §9, `fixes-1508`; native half ts3native `[FglInside]` in `fglprof.cpp`, log lines `fgl inside:`, no counter version, no exported block; ts3fixes -> ts3native op 48; his combo branch used 4250-4259) | built 2026-11-20, default off, shadow s227 mismatch 0, serve s228: indoors stages of FindGoodLocationNearby by our path (1496) / ts3native not answering op 48 (1497) / found (1498) / no indoor spot (1499) / household or unknown Sim (1500) / shadow compares (1501) / shadow different, must stay 0 (1502) / errors (1503) / our ms (1504) / EA's stage ms in shadow (1505) |
+| 1518-1529 | `Caps.cs`, `AutShadow.cs`, `NearVenue.cs`, `SpawnerMapTag79.cs`, `RouteBackoff.cs`, `CookClickListener.cs` (docs/321 lane 0, H1, H3; always on, no switch) | AutShadow requests that hit a cap (1518; go-live drops them to the game's search) / of them the 1024-object cap (1519) / the 8192-pair cap (1520) / most objects in one request (1521) / most pairs (1522); NearVenue groups with more than 32 open lots, nearest 32 kept (1523) / most open lots of one venue type (1524); spawnerskip keys high water (1525) / clears at 4096 (1526); backoff entries high water (1527) / clears at 2048 (1528); cookclicklistener entries high water (1529). ts3agent `patches`: `capaut_*`, `capnearvenue_*`, `capspawnerskip_*`, `capbackoff_*`, `capcookclick_hw` |
 | 1543-1584 | `DeadRefs.cs` `deadrefcadence`, `UnseenViewers.cs` `viewerpushdelta` (docs/330, `fixes-1543`) | built 2026-11-22, both ON (fixes to default-ON loops; off = old cadence), NOT RUN: deadrefsweep ms per phase 1-15 (1543-1557; the merged object step counts as phase 10) / items per phase (1558-1572) / description-group runs skipped (1573) / Sim-group runs skipped (1574) / world snapshots (1575) / objects in the last snapshot (1576); viewer push wakes (1577) / ms in wakes (1578) / longest wake us (1579) / viewer table sends (1580) / Actors walks (1581) / held table sends (1582) / Sims walked in Actors (1583) / Actors walks skipped (1584). Slots move in both modes (A/B) except 1573-1576 and 1584 (cadence only) |
 | 1585-1586 | reserved (compat-resolve-1122, `fixes-1585`) | modquitguard (CompatResolve.cs, docs/328 §7): mod world-quit handler exceptions caught / seen with the switch off |
 | 1587-1588 | reserved (compat-resolve-1122, `fixes-1587`) | unseenfbgohere GoHere trip eligibility pre/finish (1587-1588) |
@@ -1214,6 +1215,33 @@ Separate struct of `LONG`, not versioned (`[EaCrashFixes] SlaveUnlink` and `Dead
 | Offsets | Fields |
 |---|---|
 | 0x00-0x17 | `unlinkOn` (SlaveUnlink installed), `tripOn` (DeadSlaveTrip installed), `sets` (slave lists recorded at Route.Start, 0x955809), `unlinks` (destroyed slaves taken off a live master list; "ea fix: SlaveUnlink" lines), `overflow` (slaves not recorded: 64-pair table full), `tripHits` (destroyed slave answered null at an avoidance read; "ea fix: DeadSlaveTrip" lines, stays 0 with SlaveUnlink=1) |
+| 0x18-0x23 | `cap` (pairs the table holds now: 64, doubled when every pair is live, up to 65,536), `hw` (most pairs held at once), `grows` (times it doubled; "ea fix: SlaveUnlink: ... table grown" lines); docs/321 H4, 0.36.299-ucap1. `overflow` now counts only lists refused at the 65,536-pair ceiling |
+
+## ts3native `ts3native_caps` export (`Ts3nCaps` in `native/ts3native/caps.h`)
+
+docs/321 lane 0 (0.36.299-ucap1; rows 17-18 since ucap2): fill of our own fixed-size tables, always on, measurement only. `version` (1), `n` (rows), then per row three `LONG`: `cap` (rows now), `hw` (most rows at once), `full` (an add refused, a live row evicted or a fallback taken). Rows in `CAP_*` order; append rows at the end only. The same values go to ts3native.log as `caps (minute, docs/321 lane 0: name hw/cap full): slave .. kd .. ...`, at most once a minute and only after a change.
+
+| Row | Name | Table (docs/321 item) | `full` means |
+|---|---|---|---|
+| 0 | `slave` | eafix.cpp SlaveUnlink pairs (H4, grows) | a list refused at the ceiling |
+| 1 | `kd` | plandeadline.cpp KindDeadlines rows cut in the last 30 s (H2, grows) | a live row evicted at the 4096-row ceiling |
+| 2 | `asSet` | autshadow.cpp fullest AsSet of 3072 ids | an add refused (any set) |
+| 3 | `asSimIds` | autshadow.cpp simIds (M1, never cleared) | - |
+| 4 | `asOl` | autshadow.cpp object-lot map, 3/4 of its table (M2; ucap2: the table grows from 65,536 to 262,144 rows, cap = 196,608) | a row refused |
+| 5 | `asTier` | autshadow.cpp g_asTierTab 1024 (M3) | a Sim left at tier 1 |
+| 6 | `asLotTier` | autshadow.cpp g_asLotTier 512 (M4) | a lot left at tier 1 |
+| 7 | `utb` | unseentable.cpp rows per generation 1024 (M6) | the old rule answered |
+| 8 | `utbWalk` | unseentable.cpp agents walked 4096 (M6) | the walk stopped |
+| 9 | `jobs` | ts3native.cpp route jobs queued or running, 8 or 32 (M7) | asyncQueueFull |
+| 10 | `rd` | replandedupe.cpp 256 rows, 4-way (M8; hw not kept) | a row inside its 1 s window evicted |
+| 11 | `spDoor` | snap.cpp door lots per session 512 (M9) | a lot not recorded |
+| 12 | `spMB` | snap.cpp P3 image MB vs CapMB (M10) | P3 switched off |
+| 13 | `dmx` | hostcalls.cpp DoorMemoX ring 256 (M11; hw not kept; ucap2: grows to 4096, see row 17) | a row inside its life overwritten (ucap2: only at the 4096 ceiling) |
+| 14 | `dmxHold` | hostcalls.cpp held lots 32 (M11) | every lot held |
+| 15 | `aa` | unseenanim.cpp 4096 slots (L4; hw not kept; ucap2: hashed, 16-slot probe chains) | a collision hold (ucap2: all 16 slots of the chain owed) |
+| 16 | `gvu` | unseenfb.cpp deferred unseen routes 32 (L5) | a live streak evicted |
+| 17 | `dmxLive` | hostcalls.cpp DoorMemoX live rows at a put, of the 4096 ceiling (M11 lane C, ucap2) | - (see row 13) |
+| 18 | `aaDisp` | unseenanim.cpp distinct actors whose home slot another actor owed in (L4 lane C, ucap2; cleared with the table) | - (see row 15) |
 
 ## ts3native `ts3native_routespeed` export (`RouteSpeedCounters` in `native/ts3native/routespeed.cpp`)
 

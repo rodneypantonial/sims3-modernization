@@ -14878,6 +14878,7 @@ int main(int argc, char** argv) {
     TestMintCall();
     TestMintFuse();
     TestAutShadow();
+    TestAsOlGrow();
     TestAutRaces();
     TestAutRacesR2c();
     TestThreadStack();
@@ -14946,6 +14947,7 @@ int main(int argc, char** argv) {
     TestForegroundRender();
     TestHostCalls();
     TestAskLent();
+    TestDoorMemoXGrow();
     TestTailUnlock();
     TestCellMemoProbe();
     TestBoatProbe();
