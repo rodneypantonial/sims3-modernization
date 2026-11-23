@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.299-m1123c"  // master set m1123c (m1123 + Dalexlol 625, 651-659, 672, 680, 681); m1123: m1122 + overflow-fixes-1122 (docs/323 lanes A-F) + unbounded-caps-1122 (docs/321 lanes 0, B, C) + watergrid-next-1122 ([WaterGrid] Diff + Par, docs/100 §14, off) + nonsim-split-1122 ([Diag] NonSimSplit, docs/329, off) + compat, Dalexlol 637-653 and loop-cost merges (ts3fixes only)
+#define TS3NATIVE_VERSION "0.36.299-xos1124"  // xos1124: m1123c + crash log off-stack esp line (docs/67 §46); master set m1123c (m1123 + Dalexlol 625, 651-659, 672, 680, 681); m1123: m1122 + overflow-fixes-1122 (docs/323 lanes A-F) + unbounded-caps-1122 (docs/321 lanes 0, B, C) + watergrid-next-1122 ([WaterGrid] Diff + Par, docs/100 §14, off) + nonsim-split-1122 ([Diag] NonSimSplit, docs/329, off) + compat, Dalexlol 637-653 and loop-cost merges (ts3fixes only)
 // was "0.36.299-m1122"  // master set m1122: e1122 + unseen-distance-probe-1122 ([UnseenProbe] Bands, TaskSeam 65536/4096, docs/322, off) + world-scale-perf-1122 ([WaterGrid] Prof, LoadProf counter-clear fix, docs/100 §13, off) (2026-11-22); was uband2 / wgprof1 on the branches; e1122: m1121b + Dalexlol 1122 imports
 // was "0.36.297-m1120n" (the same merges on 0.36.295-mdt1, before TaskSeam)
 // was "0.36.295-tsk1"  // feature/mod-seam-budget-1120: [Diag] TaskSeam (docs/308, off) on 0.36.295-mdt1; feature/modtime-master-1120: [Diag] ModTime on master (docs/298: own + with-game owners, load block, 10 Hz, mod cost report; off) on master 0.36.295-rc1119b
@@ -398,6 +398,27 @@ static void XcptRefs(const CONTEXT* c, char* refs, int cap, int max) {
         }
     }
 }
+// docs/67 §46 (2026-11-24 C0000029): esp outside this thread's TEB stack (main thread at esp 0x12998A68, eip ASCII "righ", ebp 0):
+// a pivot or a longjmp through a bad jmp_buf; RtlUnwind then refuses the SEH frames on the real stack. One line: stack range,
+// the esp region, the SEH chain head with its handler (whose __except unwinds), 8 words at esp. Reads guarded.
+static void XcptOffStack(const CONTEXT* c) {
+    const u8* teb = (const u8*)NtCurrentTeb();
+    const NT_TIB* tib = (const NT_TIB*)teb;
+    const DWORD hi = (DWORD)(uintptr_t)tib->StackBase, lo = *(const DWORD*)(teb + 0xE0C);  // DeallocationStack
+    if (c->Esp >= lo && c->Esp < hi) return;
+    MEMORY_BASIC_INFORMATION mb = {};
+    VirtualQuery((LPCVOID)(uintptr_t)c->Esp, &mb, sizeof(mb));
+    const DWORD* reg = (const DWORD*)tib->ExceptionList;
+    const DWORD h = Readable(reg, 8) ? reg[1] : 0;
+    char w[96] = "", m[MAX_PATH + 16] = "";
+    int len = 0;
+    const DWORD* sp = (const DWORD*)(uintptr_t)c->Esp;
+    for (int i = 0; i < 8 && Readable(sp + i, 4); i++) len += SFmt(w + len, sizeof(w) - len, " %08lX", sp[i]);
+    XcptOtherModule(h, m, sizeof(m));
+    Log("  off-stack esp: thread stack %08lX-%08lX, esp region base %08lX alloc %08lX type %lX protect %lX state %lX; seh head %08lX "
+        "handler %08lX%s%s; esp words:%s", lo, hi, (DWORD)(uintptr_t)mb.BaseAddress, (DWORD)(uintptr_t)mb.AllocationBase, mb.Type,
+        mb.Protect, mb.State, (DWORD)(uintptr_t)reg, h, m[0] ? " " : "", m, w);
+}
 // docs/67 §22 (Crash S): a fault inside the mint interpreter names nothing managed. Interpreter frame [verified, docs/130 §1]:
 // ebp = 0xE53EB0's frame (its helpers keep ebp), [ebp-0x10] = current RuntimeMethod (+8 MonoMethod). In the callvirt miss
 // helper 0xE51FC0-0xE520BF also the receiver [ebp-0x28] with its first two links (object -> vtable -> klass; a Boehm
@@ -529,6 +550,7 @@ static LONG CALLBACK XcptLog(EXCEPTION_POINTERS* e) {
     // docs/67 §15: every register (the 2026-10-25 crash pair logged only eip / esp), for the crash's own exceptions too
     Log("  registers eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX esp %08lX eip %08lX efl %08lX", c->Eax,
         c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp, c->Eip, c->EFlags);
+    XcptOffStack(c);
     if (code == EXCEPTION_ACCESS_VIOLATION || XcptWild(code) || pure) P5cRelMatch(c);
     if (code == EXCEPTION_ACCESS_VIOLATION || XcptWild(code)) AsCrashLine();
     if ((code == EXCEPTION_ACCESS_VIOLATION || XcptWild(code)) && (c->Eip < TS3A(0x00401000) || c->Eip >= TS3A(0x00F95000))) AaDrainFaultDump(c);
