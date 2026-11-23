@@ -1,9 +1,10 @@
 // Switch test tracks without stale state (Rodney 2026-10-30): chain scripts (probe-out/queue/chain-*.sh, mono-loop.sh
 // under nohup) and queue.ts processes killed by hand left build holds, a job-running marker with a dead pid, a stale
 // main.lock and `tail -F` watchers. One command each, short output. Always works on the MAIN checkout's probe-out/queue
-// (git common dir), also when run from a worktree; TS3_QUEUE_DIR overrides.
+// (git common dir, hold.ts QUEUE_DIR), also when run from a worktree; TS3_QUEUE_DIR overrides. A worktree releases only a hold
+// it set (owner=<checkout>), else --force-hold (2026-11-23: `stop` from a worktree released the main checkout's build window).
 //   node tools/harness/track.ts status                       hold, job, game, chains, queues, main.lock, watchers; flags stale
-//   node tools/harness/track.ts stop [--after-job]           stop chains + queue.ts (+ job tree + TS3W.exe unless --after-job), clean
+//   node tools/harness/track.ts stop [--after-job] [--force-hold]  stop chains + queue.ts (+ job tree + TS3W.exe unless --after-job), clean
 //   node tools/harness/track.ts switch <script.sh> [--after-job]   stop, then start the script detached (out: probe-out/queue/<name>.out)
 //   node tools/harness/track.ts wait-chain <script.sh>         block until that chain, every queue.ts and the job are gone (use in the next chain)
 //   node tools/harness/track.ts marker [--chain <name>] <text>  in a chain: prints "marker: <time> <text>" (the .out) and appends it to
@@ -11,31 +12,26 @@
 //   node tools/harness/track.ts wait-marker <chain> <text>   block until <chain>.markers has a line containing text (exit 0), or the
 //                                                             chain process is gone without it (exit 3); use instead of grepping the .out
 //   node tools/harness/track.ts build-window <reason>       hold "build-window: <reason>", wait for the running job, "ok to build"
-//   node tools/harness/track.ts build-done                   release the hold if it is a build-window hold
+//   node tools/harness/track.ts build-done [--force-hold]     release the hold if it is a build-window hold
 //   node tools/harness/track.ts --self-check                 temp dir, fake process list
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { GAME_EXE } from './game-exe.ts';
+import { CHECKOUT, MAIN_ROOT, QUEUE_DIR, holdOwner, holdText, mayRelease } from './hold.ts';
 import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';
 
 // mppid: Windows pid of the MSYS (Git Bash) parent; differs from ppid after an exec (the exec'ing Windows process exits)
 export type Proc = { pid: number; ppid: number; name: string; cmd: string; start?: string; mppid?: number };
-type Env = { dir: string; procs: () => Proc[]; kill: (pid: number) => void; sleepMs: number; log: (m: string) => void };
+// me/main: this checkout and the main one, for hold ownership (default CHECKOUT / MAIN_ROOT of hold.ts)
+type Env = { dir: string; procs: () => Proc[]; kill: (pid: number) => void; sleepMs: number; log: (m: string) => void; me?: string; main?: string };
 
 const read = (f: string) => { try { return readFileSync(f, 'utf8').trim(); } catch { return null; } };
 // max(0): clock skew on a fresh dir gave < 0, read as "absent"
 const ageMin = (f: string) => { try { return Math.max(0, Date.now() - statSync(f).mtimeMs) / 60000; } catch { return -1; } };
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-function mainQueueDir() {
-  if (process.env.TS3_QUEUE_DIR) return resolve(process.env.TS3_QUEUE_DIR);
-  try {
-    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: import.meta.dirname, timeout: 10000 }).toString().trim();
-    return join(dirname(common), 'probe-out', 'queue');
-  } catch { return resolve(import.meta.dirname, '..', '..', 'probe-out', 'queue'); }
-}
 export function realProcs(): Proc[] {
   const ps = `Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine,@{n='S';e={$_.CreationDate.ToString('s')}} | ConvertTo-Json -Compress`;
   const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { timeout: 30000, maxBuffer: 64 << 20 }).toString();
@@ -97,7 +93,9 @@ export function clean(e: Env, c = classify(e.procs())) {
 }
 
 const holdFile = (e: Env) => join(e.dir, 'hold');
-function setHold(e: Env, reason: string) { mkdirSync(e.dir, { recursive: true }); writeFileSync(holdFile(e), `${reason} @ ${new Date().toISOString().slice(0, 19)}Z\n`); }
+function setHold(e: Env, reason: string) { mkdirSync(e.dir, { recursive: true }); writeFileSync(holdFile(e), `${holdText(reason, e.me ?? CHECKOUT)}\n`); }
+const mayReleaseHold = (e: Env, h: string | null, force: boolean) => mayRelease(h, e.me ?? CHECKOUT, e.main ?? MAIN_ROOT, force);
+const keptLine = (h: string) => `set by ${holdOwner(h) ?? 'the main checkout'}, not this worktree (${h}); --force-hold releases it`;
 
 // wait until job-running is gone, names another job, or its pid is dead (stale marker removed)
 async function waitJobEnd(e: Env) {
@@ -157,7 +155,7 @@ export async function waitMarker(e: Env, chain: string, text: string): Promise<{
   }
 }
 
-export async function stop(e: Env, afterJob: boolean) {
+export async function stop(e: Env, afterJob: boolean, forceHold = false) {
   const did: string[] = [];
   if (afterJob) { setHold(e, 'track stop'); did.push(`hold "track stop"; ${await waitJobEnd(e)}`); }
   let c = classify(e.procs());
@@ -175,7 +173,9 @@ export async function stop(e: Env, afterJob: boolean) {
   const modsDir = join(e.dir, 'mods-before');
   if (modsPending(modsDir)) did.push(c.game.length ? `Mods packages not restored (${GAME_EXE} still running): node tools/harness/mods-restore.ts restore` : restoreMods(modsDir).line);
   did.push(...clean(e, c));
-  if (existsSync(holdFile(e))) { did.push(`released hold (${read(holdFile(e))})`); rmSync(holdFile(e), { force: true }); }
+  const h = read(holdFile(e));
+  if (h !== null && !mayReleaseHold(e, h, forceHold)) did.push(`hold kept: ${keptLine(h)}`);
+  else if (h !== null) { did.push(`released hold (${h})`); rmSync(holdFile(e), { force: true }); }
   return did.length ? did : ['nothing to stop'];
 }
 
@@ -198,14 +198,14 @@ export function status(e: Env) {
 }
 
 function env(): Env {
-  return { dir: mainQueueDir(), procs: realProcs, kill: realKill, sleepMs: 5000, log: m => console.log(`${new Date().toISOString().slice(11, 19)} track: ${m}`) };
+  return { dir: QUEUE_DIR, procs: realProcs, kill: realKill, sleepMs: 5000, log: m => console.log(`${new Date().toISOString().slice(11, 19)} track: ${m}`) };
 }
 
 if (import.meta.main) {
   const die = (e: any) => { console.error(`track: ERROR ${e?.stack ?? e}`); process.exit(1); };
   process.on('uncaughtException', die); process.on('unhandledRejection', die);
-  const args = process.argv.slice(2), afterJob = args.includes('--after-job');
-  const [cmd, ...rest] = args.filter(a => a !== '--after-job');
+  const args = process.argv.slice(2), afterJob = args.includes('--after-job'), forceHold = args.includes('--force-hold');
+  const [cmd, ...rest] = args.filter(a => a !== '--after-job' && a !== '--force-hold');
   if (cmd === '--self-check') {
     const assert = (await import('node:assert')).strict;
     const d = mkdtempSync(join(tmpdir(), 'track-'));
@@ -260,6 +260,17 @@ if (import.meta.main) {
       const out = await stop(e, false);
       assert.ok([10, 12, 15].every(pid => killed.includes(pid)) && !killed.includes(16), 'unrelated bash untouched');
       assert.ok(!existsSync(holdFile(e)) && out.some(l => /released hold/.test(l)) && !existsSync(join(d, 'job-running')));
+      // stop from a worktree keeps a hold the main checkout (or no owner) set; owner, main and --force-hold release it (2026-11-23)
+      const mainD = join(d, 'main'), ew: Env = { ...e, me: join(mainD, '.claude', 'worktrees', 'lc'), main: mainD };
+      writeFileSync(holdFile(e), `${holdText('build-window: merge', mainD)}\n`);
+      assert.ok((await stop(ew, false)).some(l => /^hold kept: set by .*main, not this worktree/.test(l)) && existsSync(holdFile(e)), 'worktree keeps main hold');
+      writeFileSync(holdFile(e), 'build-window: old @ 2026-11-23T04:57:00Z\n');
+      assert.ok((await stop(ew, false)).some(l => /^hold kept: set by the main checkout/.test(l)), 'no owner = main');
+      assert.ok((await stop(ew, false, true)).some(l => /released hold/.test(l)) && !existsSync(holdFile(e)), '--force-hold');
+      setHold(ew, 'build-window: lc'); assert.equal(holdOwner(read(holdFile(e))), ew.me);
+      assert.ok((await stop(ew, false)).some(l => /released hold/.test(l)) && !existsSync(holdFile(e)), 'own hold released');
+      setHold(ew, 'x');
+      assert.ok((await stop({ ...ew, me: mainD }, false)).some(l => /released hold/.test(l)), 'main releases a worktree hold');
       // stop with a killed queue's Mods record: the job's package goes back to the start one (2026-11-08 dance repro)
       const pk = join(d, 'user', 'Mods', 'Packages'); mkdirSync(pk, { recursive: true }); writeFileSync(join(pk, 'ts3fixes.package'), 'release');
       snapshotMods(pk, join(d, 'mods-before')); writeFileSync(join(pk, 'ts3fixes.package'), 'build');
@@ -296,7 +307,7 @@ if (import.meta.main) {
     const e = env();
     let script = '';
     if (cmd === 'switch') { script = resolve(rest[0]); if (!existsSync(script)) { console.error(`no such script: ${script}`); process.exit(2); } }
-    for (const l of (await stop(e, afterJob)).slice(0, 10)) console.log(l);
+    for (const l of (await stop(e, afterJob, forceHold)).slice(0, 10)) console.log(l);
     if (script) {
       const outF = join(e.dir, `${chainName(script)}.out`), ch = startChain(script, outF, dirname(dirname(e.dir)));
       ch.unref();
@@ -319,7 +330,8 @@ if (import.meta.main) {
     e.log(await waitJobEnd(e)); console.log('ok to build');
   } else if (cmd === 'build-done') {
     const e = env(), h = read(holdFile(e));
-    if (h?.startsWith('build-window')) { rmSync(holdFile(e), { force: true }); console.log(`released: ${h}`); }
+    if (h?.startsWith('build-window') && !mayReleaseHold(e, h, forceHold)) { console.log(`WARN: build-window hold ${keptLine(h)}`); process.exit(1); }
+    else if (h?.startsWith('build-window')) { rmSync(holdFile(e), { force: true }); console.log(`released: ${h}`); }
     else console.log(`WARN: ${h ? `hold is not a build-window hold (${h}), left in place` : 'no hold set'}`);
-  } else { console.error('usage: node tools/harness/track.ts status | stop [--after-job] | switch <script.sh> [--after-job] | wait-chain <script.sh> | build-window <reason> | build-done | --self-check'); process.exit(2); }
+  } else { console.error('usage: node tools/harness/track.ts status | stop [--after-job] [--force-hold] | switch <script.sh> [--after-job] [--force-hold] | wait-chain <script.sh> | build-window <reason> | build-done [--force-hold] | --self-check'); process.exit(2); }
 }

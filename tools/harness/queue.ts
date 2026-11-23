@@ -49,6 +49,7 @@
 // tools/harness commit. --no-smoke skips it (correctness-only queues; a queue without timing jobs never smokes).
 // Hold (Rodney 2026-10-25): before each job and the smoke job, while probe-out/queue/hold exists (a crash-triage build, hold.ts)
 // the queue waits (line every 5 min, warning at 60 min); probe-out/queue/job-running names the running job for hold.ts wait-job-end.
+// Both are the MAIN checkout's files, also for a queue started from a worktree (hold.ts QUEUE_DIR, 2026-11-23).
 // Noisy rerun: a timing job (profile, noiseCheck not false) stopped by the early noise check or with a high end verdict runs once
 // more at the end of the same run as <id>-rerun; both rows are kept and the md note says which one counts.
 // Build check (docs/TESTING.md "Build verification", tools/builds.ts, docs/data/builds.json): before every game start Bin/ts3native.asi
