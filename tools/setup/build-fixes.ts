@@ -314,6 +314,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDeadRefCadence value="True" />
     <kDeadRefDelta value="False" />
     <kDeadRefSlimUse value="False" />
+    <kDeadRefPerLot value="False" />
     <kViewerPushDelta value="True" />
     <kDeadRefConvo value="True" />
     <kTakeARiskGuard value="True" />

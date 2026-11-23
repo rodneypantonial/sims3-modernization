@@ -144,6 +144,7 @@ namespace Ts3Fixes
             Patch(typeof(AgingManager), "IsAgingStateValid", typeof(AgingValidHook), "ValidHook", "ValidOrig");
             Patch(typeof(Political), "PoliticalTakeARisk", typeof(TakeARiskHook), "Hook", "Orig");  // TakeARiskGuard.cs, docs/529 §4
             ApplyDeadRefDelta();  // DeadRefsDelta.cs, docs/336
+            ApplyDeadRefPerLot();  // DeadRefsPerLot.cs, docs/336 §9
         }
 
         static bool DescGone(SimDescription d) { return d == null || !d.IsValidDescription; }
@@ -247,8 +248,32 @@ namespace Ts3Fixes
             if (!delta && (sDrIdx.Seeded || sDrIdx.Seeding)) sDrIdx.Reset(); // the hooks add nothing while off
             bool deltaPass = false;
             List<object> objs = null, sims = null;
-            Gather objWalk = delegate { if (objs == null) { objs = Objects<GameObject>(); if (cad) { c[1575]++; c[1576] = objs.Count; } else c[2055]++; } return objs; };
-            Gather simList = delegate { if (!cad) return Objects<Sim>(); if (sims == null) sims = DrOfType<Sim>(objWalk()); return sims; };
+            bool perlot = cad && ShortcutOn("deadrefperlot"); // docs/336 §9: typed phases gather from per-lot lists
+            if (!perlot && sPl.Seeded) { sPl.Reset(); DrPlGauges(c); }
+            List<object>[] typed = null, snapTyped = null;
+            Gather objWalk = delegate
+            {
+                if (objs == null)
+                {
+                    objs = Objects<GameObject>();
+                    if (cad) { c[1575]++; c[1576] = objs.Count; } else c[2055]++;
+                    if (perlot) snapTyped = DrPlSeed(objs); // every snapshot re-seeds: the floor walk catches bypass writers
+                }
+                return objs;
+            };
+            Converter<int, List<object>> typedOf = delegate(int k)
+            {
+                if (typed == null)
+                {
+                    bool verify = ShortcutOn("deadrefdeltaverify");
+                    if (!sPl.Seeded || objs != null) { objWalk(); typed = snapTyped; } // unseeded, or this pass already has the snapshot
+                    else if (!verify) typed = DrPlGather();
+                    else { List<object>[] mine = DrPlGather(); objWalk(); typed = snapTyped; DrPlVerify(mine, typed, objs.Count); }
+                    if (sPl.Seeded && c[1576] > 0 && sPl.OverCap(c[1576])) DrPlGauges(c); // the next typed gather takes a snapshot
+                }
+                return typed[k];
+            };
+            Gather simList = delegate { if (!cad) return Objects<Sim>(); if (perlot) return typedOf(0); if (sims == null) sims = DrOfType<Sim>(objWalk()); return sims; };
             bool objByEvent = sDeadRefObjDue, objOpen = false;
             float nowH = SimClock.ElapsedTime(TimeUnit.Hours);
             bool objRun = objByEvent || nowH - sDeadRefObjLastH >= kDeadRefObjHours;
@@ -265,14 +290,15 @@ namespace Ts3Fixes
                 delegate { return AlarmOwnersToCheck(); },
                 delegate { return ToObjects(Household.EverySimDescription()); },
                 simList,
-                delegate { return cad ? DrOfType<Fish>(objWalk()) : Objects<Fish>(); },
+                delegate { return cad ? (perlot ? typedOf(1) : DrOfType<Fish>(objWalk())) : Objects<Fish>(); },
                 delegate
                 {
+                    if (perlot) return typedOf(2);
                     if (cad) { List<object> v = new List<object>(); foreach (object o in objWalk()) if (o is CarOwnable || o is BoatOwnable) v.Add(o); return v; }
                     List<object> l = Objects<CarOwnable>(); l.AddRange(Objects<BoatOwnable>()); return l;
                 },
-                delegate { return cad ? DrOfType<HorseshoeCourt>(objWalk()) : Objects<HorseshoeCourt>(); },
-                delegate { return cad ? DrOfType<Dartboard>(objWalk()) : Objects<Dartboard>(); },
+                delegate { return cad ? (perlot ? typedOf(3) : DrOfType<HorseshoeCourt>(objWalk())) : Objects<HorseshoeCourt>(); },
+                delegate { return cad ? (perlot ? typedOf(4) : DrOfType<Dartboard>(objWalk())) : Objects<Dartboard>(); },
                 objWalk,
                 objWalk,
                 objWalk,

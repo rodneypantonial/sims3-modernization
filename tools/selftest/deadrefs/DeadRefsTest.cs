@@ -78,6 +78,8 @@ static class DeadRefsTest
         Check(DeadRefsCore.ConvArmVerdict(2, 0, 3) == "inconclusive", "arm: 2 conclusive");
         Check(DeadRefsCore.ConvArmVerdict(4, 1, 0) == "fail", "arm: one fail fails the arm");
         DeltaIndexChecks();
+        PinChecks();
+        PerLotChecks();
         Console.WriteLine(sFails == 0 ? "deadrefs selftest: PASS" : "deadrefs selftest: FAIL " + sFails);
         Environment.Exit(sFails == 0 ? 0 : 1);
     }
@@ -330,5 +332,194 @@ static class DeadRefsTest
         for (int i = 0; i < 50; i++) { sX.Reset(); MPass(true, false); MPass(true, false); }
         sX.Reset();
         Check(sX.Entries == 0, "churn: repeated load / quit leaves 0 entries");
+    }
+
+    // docs/336 §9 part 2: pins for the 17 direct use-list writers. Model: writer tasks open a pin (their target), may create
+    // objects (Init attaches them), add a Sim to the target or a created object with no hook, yield any number of times (a
+    // delta pass may run between any two steps), then close; some tasks die without closing; Sims and objects die; hooked
+    // adds note as before; loads reset. After every pass no live object may list a dead Sim (= what the full walk leaves):
+    // the slim walk is exact with no yield analysis. Leak: pins drain to 0, loads empty them, sizes stay bounded.
+    class PW { public ulong task, target, made; public int step; public bool make, nested; }
+    static void PinChecks()
+    {
+        Random rnd = new Random(594);
+        Dictionary<ulong, List<ulong>> obj = new Dictionary<ulong, List<ulong>>();
+        Dictionary<ulong, bool> simDead = new Dictionary<ulong, bool>(), taskDead = new Dictionary<ulong, bool>();
+        List<PW> writers = new List<PW>();
+        DeltaIndex x = new DeltaIndex();
+        UsePins pins = new UsePins();
+        bool useAllNext = false;
+        ulong next = 1;
+        int passes = 0, misses = 0, maxPins = 0;
+        Predicate<ulong> deadTask = delegate(ulong t) { return taskDead.ContainsKey(t); };
+        for (int i = 0; i < 40; i++) obj[next++] = new List<ulong>();
+        for (int i = 0; i < 30; i++) simDead[next++] = false;
+        x.BeginSeed(true); x.EndSeed();
+        for (int op = 0; op < 60000; op++)
+        {
+            int r = rnd.Next(100);
+            List<ulong> live = new List<ulong>(obj.Keys), sims = new List<ulong>();
+            foreach (KeyValuePair<ulong, bool> kv in simDead) if (!kv.Value) sims.Add(kv.Key);
+            if (sims.Count < 5) { simDead[next++] = false; continue; }
+            if (live.Count < 10) { obj[next++] = new List<ulong>(); continue; }
+            ulong sim = sims[rnd.Next(sims.Count)];
+            if (r < 12)
+            {
+                PW w = new PW(); w.task = next++; w.target = live[rnd.Next(live.Count)]; w.make = rnd.Next(3) == 0;
+                pins.Open(w.task, new ulong[] { w.target, 0 }); writers.Add(w);
+                if (rnd.Next(4) == 0) { pins.Open(w.task, null); w.nested = true; } // a hooked writer inside another, same task
+            }
+            else if (r < 40 && writers.Count > 0)
+            {
+                PW w = writers[rnd.Next(writers.Count)];
+                if (w.step == 0)
+                {
+                    if (w.make) { ulong n = next++; obj[n] = new List<ulong>(); pins.Attach(w.task, n); w.made = n; }
+                    w.step = 1;
+                }
+                else if (w.step == 1)
+                {
+                    ulong into = w.made != 0 && obj.ContainsKey(w.made) ? w.made : w.target;
+                    if (obj.ContainsKey(into)) obj[into].Add(sim); // the direct write: no hook
+                    w.step = 2;
+                }
+                else
+                {
+                    bool all;
+                    List<ulong> ids = pins.Close(w.task, out all);
+                    if (w.nested) { Check(ids == null, "pins: an inner close keeps the pin"); ids = pins.Close(w.task, out all); }
+                    Check(ids != null, "pins: the outer close hands back the ids");
+                    if (all) useAllNext = true;
+                    if (ids != null) foreach (ulong id in ids) x.NoteUse(id);
+                    writers.Remove(w);
+                }
+            }
+            else if (r < 44 && writers.Count > 0) { PW w = writers[rnd.Next(writers.Count)]; taskDead[w.task] = true; writers.Remove(w); }
+            else if (r < 52) simDead[sim] = true;
+            else if (r < 56) obj.Remove(live[rnd.Next(live.Count)]);
+            else if (r < 62) { ulong o = live[rnd.Next(live.Count)]; obj[o].Add(sim); x.NoteUse(o); } // AddToUseList (hooked)
+            else if (r < 66) { ulong n = next++; obj[n] = new List<ulong>(); pins.Attach(next++, n); } // created outside any writer
+            else if (r < 67)
+            {   // a writer that creates more than kPinIds objects: all mode
+                ulong t = next++; pins.Open(t, null);
+                ulong last = 0;
+                for (int k = 0; k <= UsePins.kPinIds; k++) { last = next++; obj[last] = new List<ulong>(); pins.Attach(t, last); }
+                Check(pins.AnyAll, "pins: over the id cap turns to all");
+                obj[last].Add(sim);
+                PW w = new PW(); w.task = t; w.step = 2; writers.Add(w);
+            }
+            else if (r < 68)
+            {   // load: everything resets, objects come back from the save; the first pass is a full walk (seed)
+                pins.Reset(); x.Reset(); writers.Clear(); useAllNext = false;
+                foreach (List<ulong> l in obj.Values) l.RemoveAll(delegate(ulong s) { return simDead[s]; });
+                x.BeginSeed(true); foreach (KeyValuePair<ulong, List<ulong>> kv in obj) if (kv.Value.Count > 0) x.NoteUse(kv.Key); x.EndSeed();
+            }
+            else if (r < 80)
+            {   // a delta pass (DrDeltaBegin slim + DrPinsIntoPass + the slim walk)
+                passes++;
+                bool allOut;
+                foreach (ulong id in pins.DropDead(deadTask, out allOut)) x.NoteUse(id);
+                if (allOut) useAllNext = true;
+                x.Prune(delegate(ulong id) { return !obj.ContainsKey(id); }, false);
+                Dictionary<ulong, bool> taken = x.TakeUse();
+                pins.CopyIds(taken);
+                bool all = useAllNext || pins.AnyAll; useAllNext = false;
+                foreach (ulong id in all ? new List<ulong>(obj.Keys) : new List<ulong>(taken.Keys))
+                {
+                    List<ulong> l;
+                    if (!obj.TryGetValue(id, out l)) continue;
+                    l.RemoveAll(delegate(ulong s) { return simDead[s]; });
+                    if (l.Count > 0) x.NoteUse(id);
+                }
+                foreach (KeyValuePair<ulong, List<ulong>> kv in obj) foreach (ulong s in kv.Value) if (simDead[s]) misses++;
+                if (pins.Count > maxPins) maxPins = pins.Count;
+                Check(x.UseCount <= obj.Count, "pins: use set bounded by live objects");
+            }
+        }
+        Check(passes > 3000, "pins: enough passes ran");
+        Check(misses == 0, "pins: no live object lists a dead Sim after a pass (use misses " + misses + ")");
+        Check(pins.Opens > 1000 && pins.Attached > 100 && pins.DeadDropped > 50 && pins.Overflows > 0, "pins: every path exercised");
+        foreach (PW w in writers) taskDead[w.task] = true;
+        bool ao; pins.DropDead(deadTask, out ao);
+        Check(pins.Count == 0 && !pins.AnyAll, "pins: dead tasks drain every pin");
+        for (int i = 0; i < 50; i++) { pins.Open(next++, new ulong[] { 1, 2 }); pins.Reset(); }
+        Check(pins.Count == 0 && pins.IdCount == 0, "pins: 50 load / quit cycles leave nothing");
+        Check(maxPins < 200, "pins: open pins bounded by running writers (" + maxPins + ")");
+    }
+
+    // docs/336 §9 part 1: per-lot lists against the snapshot under churn: creation (Init hook), destruction (dropped by the
+    // hook once the world no longer resolves the id, unhooked overrides, destroyed objects the world still lists), lot moves
+    // (hook), reseeds, loads. Every gather equals the snapshot's typed set with the right kinds; lot keys follow moves; the
+    // index never holds more than the indexed live objects; 50 load / quit cycles leave it empty.
+    class PO { public byte kinds; public ulong lot; }
+    static void PerLotChecks()
+    {
+        Random rnd = new Random(1715);
+        Dictionary<ulong, PO> w = new Dictionary<ulong, PO>();
+        PerLotIndex ix = new PerLotIndex();
+        ulong next = 1;
+        int gathers = 0, diff = 0, wrongLot = 0;
+        byte[] kinds = { 0, 0, 0, PerLotIndex.kSim, PerLotIndex.kFish, PerLotIndex.kVehicle, PerLotIndex.kHorseshoe, PerLotIndex.kDartboard };
+        for (int op = 0; op < 80000; op++)
+        {
+            int r = rnd.Next(100);
+            List<ulong> ids = new List<ulong>(w.Keys);
+            if (r < 25 || ids.Count < 20)
+            {   // GameObject.Init
+                PO o = new PO(); o.kinds = kinds[rnd.Next(kinds.Length)]; o.lot = (ulong)rnd.Next(12);
+                ulong id = next++; w[id] = o;
+                if (ix.Seeded) ix.Note(id, o.kinds, o.lot);
+            }
+            else if (r < 40)
+            {   // Destroy: a quarter stay listed by the world (kept in both); the rest leave it, the hook drops 2 of 3 (the
+                // others are overrides without base: pruned at the next gather)
+                ulong id = ids[rnd.Next(ids.Count)];
+                if (rnd.Next(4) == 0) continue;
+                if (rnd.Next(3) != 0 && ix.Seeded) ix.Drop(id);
+                w.Remove(id);
+            }
+            else if (r < 60)
+            {   // InternalOnSetLotCurrent
+                ulong id = ids[rnd.Next(ids.Count)];
+                w[id].lot = (ulong)rnd.Next(12);
+                if (ix.Seeded) ix.Move(id, w[id].lot);
+            }
+            else if (r < 62)
+            {   // a snapshot pass: reseed
+                ix.Reset();
+                foreach (KeyValuePair<ulong, PO> kv in w) ix.Note(kv.Key, kv.Value.kinds, kv.Value.lot);
+                ix.Seeded = true;
+            }
+            else if (r < 63) ix.Reset(); // load / switch off
+            else if (ix.Seeded)
+            {   // gather vs snapshot
+                gathers++;
+                Dictionary<ulong, byte> got = new Dictionary<ulong, byte>();
+                ix.Walk(null, delegate(ulong id, byte k) { if (!w.ContainsKey(id)) return false; got[id] = k; return true; });
+                int typed = 0;
+                foreach (KeyValuePair<ulong, PO> kv in w)
+                {
+                    if (kv.Value.kinds == 0) continue;
+                    typed++;
+                    byte k;
+                    if (!got.TryGetValue(kv.Key, out k) || k != kv.Value.kinds) diff++;
+                    if (ix.LotOf(kv.Key) != kv.Value.lot) wrongLot++;
+                }
+                if (got.Count != typed) diff++;
+                Check(ix.Count <= typed, "perlot: index bounded by indexed live objects after a gather");
+                Check(!ix.OverCap(w.Count), "perlot: never over the cap");
+            }
+        }
+        Check(gathers > 10000, "perlot: enough gathers (" + gathers + ")");
+        Check(diff == 0, "perlot: per-lot gather equals the snapshot's typed set (" + diff + " differences)");
+        Check(wrongLot == 0, "perlot: lot keys follow the moves (" + wrongLot + ")");
+        ix.Reset(); ix.Note(1, PerLotIndex.kSim, 5); ix.Note(2, PerLotIndex.kSim, 6); ix.Seeded = true;
+        int seen = 0; ix.Walk(delegate(ulong lot) { return lot == 5; }, delegate(ulong id, byte k) { seen++; return true; });
+        Check(seen == 1, "perlot: lotLive filters lots (LC-6 hook point)");
+        Check(ix.Move(1, 6) && !ix.Move(1, 6) && ix.Lots == 1, "perlot: a move empties the old lot bucket");
+        Check(ix.Drop(1) && ix.Drop(2) && ix.Count == 0 && ix.Lots == 0, "perlot: drops leave nothing");
+        ix.Note(3, PerLotIndex.kFish, 1); Check(ix.OverCap(-1100) && ix.Count == 0 && ix.Overflows == 1, "perlot: over the cap resets");
+        for (int i = 0; i < 50; i++) { for (int k = 0; k < 100; k++) ix.Note(next++, PerLotIndex.kSim, (ulong)k); ix.Seeded = true; ix.Reset(); }
+        Check(ix.Count == 0 && ix.Lots == 0 && !ix.Seeded, "perlot: 50 load / quit cycles leave 0 entries");
     }
 }

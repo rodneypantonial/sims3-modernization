@@ -3,6 +3,8 @@
 Status 2026-11-23: **built + selftests, queues written and dry-run, NOT RUN.** Package LC-5 of
 [docs/333](333-loop-cost-scaling.md) §6, full scope: the hybrid index and the slim use-list walk. Branch
 `feature/lc5-reverse-index-1123` off master cd3070f8a. Ledger §590 (first build) and §592 (hybrid + slim + leaks).
+**LC-6a (§9, branch `feature/lc6a-perlot-lists-1123`, ledger §594):** the 17 direct use-list writers are pinned, so
+`deadrefslimuse` is exact; `deadrefperlot` (default OFF) gathers the typed phases from per-lot lists instead of the snapshot.
 History: build 1 (8fe5d7047, `lc5delta1`) indexed all holders in one set; build 2 (this text, `lc5delta2`) keys them by
 what dies and adds the slim use walk.
 
@@ -144,3 +146,133 @@ the 24 h walk. Measured by `_from_keys`, `_from_unkeyed`, `_slim_walked` / `_sli
 - Index entries for objects outside `GetObjects<GameObject>` would be stepped by the slim path but not by the full walk;
   verify counts them (`_verify_outside_snapshot`) [inferred: the snapshot holds every script object, out-of-world ones too,
   since the docs/519 repro jigs made out of world are cleaned by the full walk].
+
+## 9. LC-6a: exact slim use (pins) and per-lot gather (`deadrefperlot`)
+
+Status 2026-11-23: **built + selftests, queues written and dry-run, NOT RUN.** Branch `feature/lc6a-perlot-lists-1123` off
+`feature/lc5-reverse-index-1123` (cc4fec2d9). Ledger §594. Slots 1707-1726 (`fixes-1707`). Build `lc6a1`. This section
+supersedes §2's "not every writer" row, §3's `deadrefslimuse` caveat and §8's unhooked-writer risk.
+
+### 9.1 Part 2 first: every direct use-list writer pinned (`deadrefslimuse` exact by construction)
+
+The 17 direct `ActorsUsingMe.Add` sites of §2 [verified decompiled: the only `ActorsUsingMe.Add` / `mActorsUsingMe.Add`
+outside `GameObject.AddToUseList` and `ServingContainer.AddToUseList`; no `Insert` / `AddRange`, no write through an alias
+variable, no reassignment of the list field; `ReferenceList` and `RoutingReferenceList` are written only by the two hooked
+helpers] are all hooked (`DeadRefsPin.cs`). None is skipped: no site was proven dead.
+
+Why pins and not "note after the write": most hooked methods are long interaction `Run`s or call methods the call graph says
+can yield, so a delta pass can run between the write and any later note. A **pin** (`DeadRefsCore.UsePins`) closes that
+window without yield analysis: on entry the hook resolves the objects the method may write and opens a pin for the running
+task (`Simulator.CurrentTask`); every object created in that task while the pin is open joins it (`GameObject.Init` hook:
+`Init` is a sealed override every GameObject runs once [verified decompiled]); every delta pass steps all pinned ids; on
+return (`finally`) the ids are noted once more and the normal re-note (non-empty list) takes over. A pin whose task died
+without returning is noted once and dropped at the next pass (or every 256 opens). A pin over 256 ids, or more than 4096
+open pins, switches to "all": while it is open, and for one pass after it closes, the delta pass walks every object for the
+use lists (exact, slower; counted).
+
+| Site (decompiled) | Hook | Pinned at entry | Created inside (Init attaches) |
+|---|---|---|---|
+| PhilosopherStone.TransmuteGold.Run | `DrPinStoneHook` | target + its slot object | - |
+| PicnicPosture ctor (only creator: PicnicBasket.SitDown.Run) | `DrPinPicnicHook` | basket + `Blanket` | - |
+| PortableMp3Player.StartMusic | `DrPinMp3Hook` | the player | - |
+| BonehildaCoffin.SpawnBonehilda | `DrPinBonehildaHook` | the coffin | - |
+| GnubbField.GetTeam, Shuffleboard.GetTeam | `DrPinGnubbHook`, `DrPinShuffleHook` | the field / board | - |
+| Terrarium.RadiationExperiment.OnEpicSuccess | `DrPinTerrariumHook` | target | the new terrarium |
+| Subway.PlayForTips.StartPlayingForTips | `DrPinSubwayHook` | `mInstrument` | - |
+| ChickenCoopClassic.HarvestEggs.Run | `DrPinCoopHook` | target | the egg prop |
+| FVShoppingRegister.TendRegister.Run | `DrPinFvHook` | target | the fruit prop |
+| IceCreamMaker.MakeDeepFriedIceCreamFritter.Run (2 sites) | `DrPinIceCreamHook` | maker + right-hand serving container | - |
+| LemonadeStand.GetPsychiatricHelp / Purchase / Sell.Run | `DrPinLemon*Hook` | stand (+ `mChair`) | new chair, juice cup, fruit prop |
+| PlaypenClassic.InPenIdle.Run | `DrPinPlaypenHook` | the playpen | - |
+| TeppanyakiGrill.TGCook.Run | `DrPinTeppanyakiHook` | target | the bowl prop |
+
+Guard: `tools/uselist-writers.ts` (selftest-all, local: needs the call-graph index) lists every game method that touches a
+use / reference / routing list **and** calls a list `Add` / `Insert` / `AddRange`: 55 today, 20 hooked, 1 covered through its
+only caller (the PicnicPosture constructor, checked against the index's callers), 34 reviewed readers (they add to a list of
+their own; decompiled check). A new candidate (a game update), a stale row, a hook missing from the source or a new caller
+of a "via" row fails it. Swap audit: 19 new rows, 17 can yield; all have stubs (SavedStacks remap, docs/242).
+
+`deadrefdelta_verify_use_miss` must now be 0: the queues gate it (`<=0`) on every verify job.
+
+### 9.2 Part 1: per-lot gather (`deadrefperlot`, default OFF)
+
+The typed phases (5 Sims, 6 fish, 7 cars / boats, 8 horseshoe courts, 9 dartboards, 13 / 15 Sims) gather from a per-lot index
+(`DeadRefsCore.PerLotIndex`, ids only: lot id -> object id -> kind bits, plus object id -> lot) instead of filtering the
+world snapshot. Hooks: `GameObject.Init` (add), `GameObject.Destroy` (drop once the world no longer resolves the id),
+`GameObject.InternalOnSetLotCurrent` (lot key; all 10 EA overrides call base [verified decompiled]). A gather walks every
+lot (LC-6a: all lots are live), resolves each id once (`GameObject.GetObject`), drops ids the world no longer resolves and
+keeps destroyed objects the world still lists (as the snapshot does: phases 7, 13 and 15 act on those too). Every snapshot a
+pass takes anyway (first pass after a load, 24 h floor, unseeded holder index, slim off, verify) re-seeds the index in one
+classify loop (which also replaces the five type filters), so the floor walk catches any bypass writer. Lot keys use
+`InternalLotCurrent` (the field the hook sets); carried / inventory objects keep their own lot field, which matters only
+once lots park (LC-6).
+
+Verify (`deadrefdeltaverify`): the per-lot gather is compared with the snapshot's typed lists as id sets per kind
+(`_verify_miss`: in the snapshot, not per-lot; `_verify_extra`: the reverse; both must be 0); the pass then uses the snapshot
+lists.
+
+Not in LC-6a (waits for FO-4 / CP-2): parking and the live-lot filter (`PerLotIndex.Walk(lotLive, ...)` is the hook point),
+dropping a lot's list on a CP-2 `OnLotLoad` remove (CP-2 is lane A, not merged; LC-6a stays self-contained and needs no lot
+event: objects on streamed-out lots stay script objects), the far-model skip.
+
+### 9.3 No leaks
+
+- Pins: ids only, keyed by task id; removed at return, dead tasks pruned every delta pass and every 256 opens, reset at load;
+  bounded by running writers (caps 4096 pins / 256 ids each turn into "all" mode, not growth). Selftest: 60k random ops with
+  nested writers, killed tasks, overflow and loads: 0 use misses after every pass (a mutation that skips the pinned ids
+  fails with 694); all pins drain; 50 load / quit cycles leave 0.
+- Per-lot index: ids only; dropped on destroy, pruned at every gather, reset at load (`DrIdxLoadReset`: every world load,
+  travel and quit-to-another-save pass through it), at switch-off and when over live objects + 1024; empty lot buckets are
+  removed. Counters: entries now / high-water / lots (`deadrefperlot_index`, `_high_entries`, `_lots`) and verify
+  `_verify_over_live` (entries > snapshot objects, must stay 0). Selftest: 80k random ops (create, destroy hooked / unhooked /
+  still listed, lot moves, reseeds, loads): every gather equals the snapshot's typed set, lot keys follow moves, size <= the
+  indexed live objects; 50 load / quit cycles leave 0 entries.
+
+### 9.4 Switches and counters
+
+| Switch | Default | Meaning |
+|---|---|---|
+| `deadrefperlot` (`kDeadRefPerLot`) | OFF | typed phases gather from per-lot lists (needs `deadrefcadence`) |
+| pins | always (no switch) | bookkeeping only; they change what `deadrefslimuse` steps, nothing else |
+
+[1707] pin opens, [1708] pinned ids stepped, [1709] objects created inside a pin, [1710] open pins, [1711] high-water,
+[1712] pins dropped (task died), [1713] "all" passes, [1714] pin overflows (agent `deadrefpin_*`); [1715] per-lot gathers,
+[1716] objects gathered, [1717] entries, [1718] high-water, [1719] lots, [1720] seeds, [1721] hook notes, [1722] drops,
+[1723] verify miss, [1724] verify extra, [1725] verify over-live, [1726] last gather us (agent `deadrefperlot_*`).
+
+### 9.5 Household Sims
+
+Neither part changes what a pass removes: pins only add objects to the slim walk (bodies and gone tests unchanged), and the
+per-lot gather hands the phases the same items as the snapshot (verify checks the set equality). Results for controlled Sims
+equal the full walk's, so no household exemption is needed (as in §3).
+
+### 9.6 Per-pass cost [inferred until the counters run]
+
+| Typed gather per sim-group pass | 1x (SV, ~11.5k objects) | 10x (~115k) |
+|---|---:|---:|
+| today: snapshot + copy ~3-3.5 ms (p5 gather measured 6.0-6.5 ms with its filter), four more filters ~2.7 ms each (docs/333 §9.2) | ~17 ms | ~170 ms (first slice ~60 ms) |
+| `deadrefperlot`: one walk of the typed members (~0.5-1k at 1x), one `GetObject` each at ~0.5 us [inferred] | ~0.3-0.7 ms | ~3-7 ms (Sims and cars scale with the world) |
+| passes that still take the snapshot (seed, 24 h floor, slim off, verify) | snapshot + one classify loop (below today's five filters) | same |
+
+Measured by `deadrefperlot_gather_us`, `deadrefcadence_snapshots` and the phase 5-9 ms per arm.
+
+### 9.7 Builds and queues
+
+- `ts3fixes.package.lc6a-perlot-lists-1123` (copy `game-copy/ts3fixes.package.lc6a1`) and `ts3agent.package.lc6a-perlot-lists-1123`
+  (`game-copy/ts3agent.package.lc6a1`): `docs/data/builds.json`.
+- `tools/harness/queues/lc6a-perlot-correct-1123.json` (correctness, any machine, ~3 h 15 min, 13 jobs): the LC-5 queue with
+  `deadrefperlot` added to every job (bundle style): smoke; BP / IP / SV 10 min with verify (holder and use misses 0, per-lot
+  miss / extra / over-live 0, the LC-5 leak gates); BP 10 min without verify (`deadrefperlot_gathers>=1`); the eight docs/330
+  repros (`bp-deadrefs-check` reloads: `deadrefdelta_resets>=2`, `deadrefperlot_seeds>=2`).
+- `tools/harness/queues/lc6a-perlot-time-1123.json` (TIMING, needs quiet machine, ~1 h 50 min): smoke, then BP / IP / SV 25 min
+  in-load ABBA `--ab deadrefperlot` with `deadrefdelta` + `deadrefslimuse` on in both arms.
+- ON rule (docs/333 §6): correctness PASS + no timing regression.
+
+### 9.8 Risks
+
+- 17 of the 19 new swaps sit on methods that can yield (interaction `Run`s): a save taken inside one holds our hook frame;
+  covered by the stubs and the SavedStacks remap (docs/242), like the 600+ existing yielding swaps; the save-reload repro
+  exercises it only by chance.
+- `GameObject.Init` / `Destroy` / `InternalOnSetLotCurrent` are hot: with the switch off each costs a field test.
+- A long writer (playpen idle, register tending) keeps its pinned objects in every slim pass while it runs (a handful of
+  objects per running writer).

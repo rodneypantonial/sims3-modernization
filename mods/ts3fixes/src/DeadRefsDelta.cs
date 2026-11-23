@@ -24,8 +24,8 @@ namespace Ts3Fixes
     //     stepped on every delta pass.
     // deadrefslimuse (default OFF, needs deadrefdelta): phase 10 (use, reference, routing-reference lists) walks only objects
     // with a non-empty list, kept by hooks on AddToUseList (+ ServingContainer's override), AddToReferenceList and
-    // AddToRoutingReferenceList; EA's ~18 other direct ActorsUsingMe.Add sites are not hooked: their entries wait for the
-    // 24 h walk (counted by verify as use misses).
+    // AddToRoutingReferenceList, plus the 17 direct ActorsUsingMe.Add writers through pins (DeadRefsPin.cs, docs/336 §9):
+    // exact by construction; verify still counts use misses (must stay 0).
     // The first pass after a load, the 24 h floor (kDeadRefObjHours) and any pass with an unseeded index walk every object
     // and re-seed. Writers indexed [verified decompiled, docs/336 §2]. Same removals as the full walk for the holders,
     // household Sims included (docs/336 §3). deadrefdeltaverify (test only) walks every object, compares, counts misses.
@@ -57,6 +57,7 @@ namespace Ts3Fixes
             Patch(typeof(GameObject), "AddToRoutingReferenceList", new Type[] { typeof(Sim) }, typeof(DrRouteRefAddHook), "AddHook", "AddOrig");
             Patch(typeof(GameObject), "AddToUseList", new Type[] { typeof(Sim) }, typeof(DrUseAddHook), "AddHook", "AddOrig");
             Patch(typeof(ServingContainer), "AddToUseList", new Type[] { typeof(Sim) }, typeof(DrServeUseAddHook), "AddHook", "AddOrig");
+            ApplyDeadRefPins(); // DeadRefsPin.cs, docs/336 §9: the 17 direct ActorsUsingMe.Add writers
         }
 
         static void DrIdxGauges(int[] c)
@@ -70,6 +71,7 @@ namespace Ts3Fixes
         {
             int[] c = PatchCounters();
             sDrIdx.Reset(); sDrHolders = sDrUseTaken = sDrVerifyLeft = null;
+            DrPinLoadReset(); DrPlLoadReset(); // docs/336 §9
             c[1695]++; DrIdxGauges(c);
         }
 
@@ -166,6 +168,8 @@ namespace Ts3Fixes
             sDrHolders = sDrIdx.TakeHolders(out fromKeys, out fromUnkeyed);
             c[1688] += fromKeys; c[1689] += fromUnkeyed;
             sDrUseTaken = slim ? sDrIdx.TakeUse() : null;
+            sDrUseAll = false;
+            if (slim) DrPinsIntoPass(c); // docs/336 §9: objects a direct writer may be writing right now
             sDrVerifyLeft = null;
             if (sDrIdxVerify)
             {
@@ -180,7 +184,7 @@ namespace Ts3Fixes
         // holders (slim).
         static List<object> DrDeltaItems(Gather walk)
         {
-            if (sDrIdxVerify || !sDrSlim) return walk();
+            if (sDrIdxVerify || !sDrSlim || sDrUseAll) return walk(); // sDrUseAll: a pin over its cap (docs/336 §9)
             int[] c = PatchCounters();
             Dictionary<ulong, bool> ids = new Dictionary<ulong, bool>(sDrUseTaken);
             foreach (ulong id in sDrHolders.Keys) ids[id] = true;
@@ -209,7 +213,7 @@ namespace Ts3Fixes
             try { if (o == null || o.HasBeenDestroyed) return; } catch (Exception) { c[410]++; return; }
             ulong id = o.ObjectId.Value;
             bool hold = sDrHolders != null && sDrHolders.ContainsKey(id);
-            bool use = !sDrSlim || (sDrUseTaken != null && sDrUseTaken.ContainsKey(id));
+            bool use = !sDrSlim || sDrUseAll || (sDrUseTaken != null && sDrUseTaken.ContainsKey(id));
             if (sDrIdxVerify)
             {
                 c[1677]++;
