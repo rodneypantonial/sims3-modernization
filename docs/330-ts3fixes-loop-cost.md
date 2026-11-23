@@ -320,3 +320,13 @@ sweep fix (old cadence too: until the next hourly pass after a Destroy); it is n
 #166 throw fails the job) did what it was set to do. Timing chain stopped at its gate (08:08 PHT). Decision for Rodney in
 the report: accept this run (the throw belongs to the n/a sample), or shrink the window (seed and start the pass in one
 agent call) and rerun.
+
+**Try 4 (Rodney 2026-11-23: close the seed-to-sweep gap), built, queued:** the on arm's seed step calls the repro-only verb
+`seed clean`: it seeds the five conversations and steps phase 15's `ConversationHolders` over every Sim in the same agent call
+(one sim-thread call, so no host can run an interaction and leave in between), gated by `DeadRefsCore.ConvSeedCleanGate`
+(deadrefsweep on and the pass's own `DeadRefUnsafe` check; 4 selftest cases). Production behaviour, the pass, its cadence and
+the pass rules are unchanged: the sweep step still runs after it (`deadrefcadence_snapshots`), and an on-arm #166 throw still
+fails. Build `ts3fixes.package.ts3fixes-loop-cost-1122d` (`game-copy/ts3fixes.package.loopcost4`, sha 69a5c485fb3c); rerun and
+timing queues pinned to it. Queue: `probe-out/loopcost-conv3-wait-1123.sh` (same name and log as try 3, so
+`unbounded-notests-wait-1123.sh`, which declares itself after it, keeps waiting) starts after `chain-compat-resolve-1122f`, then
+the rerun, then the timing chain.
