@@ -398,8 +398,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kSimPass = false;  // simpass (docs/686 §8): a walking Sim that meets only Sims (none of them at the route's end) starts the game's ignore-obstacles timer and walks through them instead of running the obstacle stand-and-wait
         [Tunable] public static bool kSimPassHousehold = false;  // simpasshh: simpass for household and selected Sims too, as the walker and as a Sim walked through
         [Tunable] public static float kSimPassMinutes = 3f;  // simpass: sim-minutes the ignore-obstacles timer runs per start (the game's own value after a portal is 5)
-        [Tunable] public static float kClipGraceMinutes = 2.5f;  // simpass (docs/686 §8.8): sim-minutes a Sim stands in the game's wait before it walks through a Sim away from a portal (2.5 = about 2-3 seconds at normal speed)
-        [Tunable] public static float kClipPortalNear = 1.5f;  // simpass: metres from a door, gate, stair, ladder or elevator lane within which the walk-through needs no grace (0 = the grace everywhere)
+        [Tunable] public static float kClipGraceMinutes = 2.5f;  // simpass, petrelax, clipwait (docs/686 §8.8): sim-minutes a Sim or pet stands in the game's wait before it walks through a Sim or pet away from a portal (2.5 = about 2-3 seconds at normal speed)
+        [Tunable] public static float kClipPortalNear = 1.5f;  // simpass, petrelax: metres from a door, gate, stair, ladder or elevator lane within which the walk-through needs no grace (0 = the grace everywhere)
         [Tunable] public static bool kAngleEntry = false;  // angleentry (docs/686 §8): the approach to stairs, and to a ladder climbed from below, is a plan to the lane's start point without facing; the stair walk and the climb set the Sim's facing themselves
         [Tunable] public static bool kAngleEntryHousehold = false;  // angleentryhh: angleentry for household and selected Sims too
         [Tunable] public static bool kLaneWaitLog = false;  // lanewaitlog (docs/686 §8): one "lanewait:" line per wait for a portal lane (who, which portal, how long, who held it); test runs
@@ -408,6 +408,16 @@ namespace Ts3Fixes
         [Tunable] public static bool kMakeBedBoth = true;   // makebedboth (docs/686 §13): a Sim the player does not control who makes a bed whose unmade half cannot be reached stands at the other side and the bed plays the unmade half's animation; both halves end made. A half that can be reached is walked to as before
         [Tunable] public static bool kMakeBedBothHousehold = false;  // makebedbothhh: makebedboth for household and selected Sims (stands alone)
         [Tunable] public static bool kMakeBedBothLog = false;  // makebedbothlog: one ts3native.log line per act
+        [Tunable] public static bool kClipWait = false;  // clipwait (docs/686 §9): a Sim that has stood kClipGraceMinutes in the game's obstacle or destination stand-and-wait with only Sims or pets in its way walks through them (the game's ignore-obstacles timer); never through objects, never into a Sim using the object it goes to, not for socials, not at the end of a player's Go Here
+        [Tunable] public static bool kClipWaitHousehold = false;  // clipwaithh: clipwait for household and selected Sims too, as the walker and as a Sim walked through
+        [Tunable] public static float kClipWaitMinutes = 3f;  // clipwait: sim-minutes the ignore-obstacles timer runs per walk (simpass uses 3, the game 5 after a portal)
+        [Tunable] public static bool kClipWaitObjectDest = true;  // clipwait: a route to an object may end in a Sim that stands at its spot without using the object (false = only plain floor spots)
+        [Tunable] public static bool kPetRelax = false;  // petrelax (docs/686 §11): small pets and the Sims around them walk through each other at once (the game's ignore-obstacles timer; horses, foals and deer keep the clipwait grace), routes ignore the floor jigs of lying pets, and a pet about to lie down on a stair, door or ladder lane end first walks to a free spot next to it
+        [Tunable] public static bool kPetRelaxHousehold = false;  // petrelaxhh: petrelax for household and selected Sims and pets too, as the walker and as the one walked through
+        [Tunable] public static float kPetRelaxMinutes = 3f;  // petrelax: sim-minutes the ignore-obstacles timer runs per walk (simpass and clipwait use 3)
+        [Tunable] public static float kPetRelaxPortalClear = 1.25f;  // petrelax: a pet that would lie down within this many metres of a portal lane end walks off it first (0 = never)
+        [Tunable] public static bool kPetRelaxLog = false;  // petrelaxlog: one ts3native.log line per act
+        [Tunable] public static bool kClipWaitLog = false;  // clipwaitlog: one ts3native.log line per walk
         [Tunable] public static bool kDoorShare = false;  // doorshare (docs/674): tell ts3native which door answers do not depend on the Sim ([RouteSnap] DoorShare shares them between route jobs); needs doorgen; off until its in-game A/B
         [Tunable] public static bool kTrainBoost = true;    // trainboost (docs/569 §1): a trainer reset during Train Sim leaves the trainee's doubled Athletic / shape gain for good
         [Tunable] public static bool kInitStackTrace = true;    // initstacktrace (docs/594 §1): InteractionInstance.Init / OnAddedToQueue without the dead O(depth^2) StackTrace walks (fields only read by compiled-out debug code; exact)
