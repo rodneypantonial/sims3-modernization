@@ -211,15 +211,42 @@ empty-conversation exit (§ phase 15 comment in `DeadRefs.cs`), which can run in
 deadrefs results). The script error at 18:37:20 UTC came in the *off* arm (switches off, before the on arm), the window where
 the bug the phase fixes (#166) is live. Its XML was not kept, so its stack is unread.
 
-### 8.2 Timing
+### 8.2 Timing (chain-ts3fixes-loop-cost-time-1122, 2026-11-23 08:46-10:24 PHT, ts3fixes `-1122d`, Bin state apex) [measured]
 
-NOT RUN. `chain-ts3fixes-loop-cost-time-1122` started after watergrid-next and stopped at its gate, 2026-11-23 04:07 PHT:
-`CHAIN STOP: correctness queue failed ... timing not run`. Bin was not touched. The correctness chain's restore warned only on
-files the run itself writes (`pccheck*`, `rtx-remix/logs/bridge*.log` sha differ); Bin binaries restored.
+Quiet pre-check passed (other CPU 3.9%, clock 178% -> min 174%). In-load ABBA, 25 min per world, 5-min slices, warm-up then
+off,on,on,off (~10 min per arm), `--ab deadrefcadence,viewerpushdelta`. Queue exit 0: smoke PASS, BP PASS, IP first attempt N/A
+(EA package-lock deadlock, docs/539 §13.8, auto-retried) and `ip-loopcost-ab-retry` PASS, SV PASS; noise low on all three
+timing rows. Our loops from the ts3fixes counters (`loopcost-report.ts`, report file
+`probe-out/queue/chain-ts3fixes-loop-cost-time-1122-report.txt`):
 
-Next (decision for Rodney): (a) fix the conversation check to accept `members 0` when the phase's own counter [995] moved
-since the seed (the host left after the clean), keep the script-error stack (kept xml), rerun that job alone, then re-arm the
-timing chain; or (b) accept 13/14 (the FAIL is in a pre-existing repro) and run the timing queue now.
+| World | ours ms/s off | on | saved | deadrefsweep off / on | viewer push off / on | table sends/s off / on | Actors walks/s off / on |
+|---|---:|---:|---:|---|---|---|---|
+| BP | 26.96 | 11.87 | **15.09** | 17.70 / 8.23 | 9.26 / 3.64 | 39.9 / 17.7 | 39.9 / 10.2 |
+| IP | 29.88 | 14.41 | **15.46** | 22.48 / 11.04 | 7.39 / 3.38 | 49.0 / 11.7 | 49.1 / 12.2 |
+| SV | 37.06 | 15.56 | **21.50** | 27.53 / 11.41 | 9.53 / 4.15 | 51.4 / 14.5 | 51.4 / 12.9 |
+| BP smoke (1-min slices) | 27.21 | 13.52 | 13.69 | 18.49 / 10.06 | 8.73 / 3.47 | 42.3 / 20.7 | 42.3 / 10.4 |
+
+Our loop cost falls by 52-58% on every world, inside the expected range (§4: 8-15 / 12-22 / 18-32). Passes per minute equal
+in both arms (10.5 / 13.3 / 13.8), so the sweep does the same number of passes for less. Per phase (on): phases 11, 12, 14
+fall to 0 (merged into phase 10 as one step per object), phase 10 itself stays ~5.5-7.9 ms/s (the object walk is now the
+whole sweep cost), description phases 1-3 / 6 drop ~3x (event gate), the Sim phases 5, 7-9 cost about the same (5 rises
+0.6-0.7 -> 0.9-1.2: the snapshot is taken there). Next cut, if wanted: the object walk (phase 10), e.g. the per-lot dirty set
+of §2.
+
+Sim thread and hitches per arm (`hitch-ab.ts`, iterations / it/s / p99 / p99.9 / max ms, >= 100 / >= 300 ms counts):
+
+| World | off | on |
+|---|---|---|
+| BP | 22147, 52.1 it/s, 70 / 133 / 283, 81 / 0 | 23031, 54.8 it/s, 71 / 133 / 243, 82 / 0 |
+| IP | 31153, 69.5 it/s, 73 / 215 / 565, 210 / 7 | 30207, 67.3 it/s, 99 / 222 / 628, 300 / 14 |
+| SV | 32261, 77.9 it/s, <50 / 108 / 353, 37 / 1 | 33330, 80.9 it/s, <50 / 93 / 340, 28 / 2 |
+
+BP and SV: more iterations per second with the switches on (+5%, +4%) and hitches equal or lower. IP: on is worse in this run
+(p99 99 vs 73 ms, 300 vs 210 iterations >= 100 ms, 14 vs 7 >= 300 ms, -3% it/s) [measured, cause not known]. Our loop cost
+in the same IP arms fell 15.5 ms/s, and neither change adds work on the hitch path, so the gap is most likely IP's natural
+hitch spread across ABBA slices (IP has the most natural hitches of the three; one 25-min load) [inferred, I-583-5]. To
+confirm: a second IP ABBA (or the reverse order on,off,off,on) before shipping; until then the switches stay ON (they are
+fixes to default-ON code; off = old cadence).
 
 ### 8.3 Option (a): verdict fix and rerun (Rodney 2026-11-23)
 

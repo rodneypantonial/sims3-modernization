@@ -2715,3 +2715,8 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-23 | 07:27 | 5h -, 7d 59% | G | bp-conversation-gone-check-cadence | |
 | 2026-11-23 | 08:04 | 5h -, 7d 60% | G | bp-conversation-gone-check-cadence | |
 | 2026-11-23 | 08:41 | 5h -, 7d 60% | G | bp-conversation-gone-check-cadence | |
+| 2026-11-23 | 08:53 | 5h -, 7d 60% | G | bp-loopcost-ab-smoke | |
+| 2026-11-23 | 09:17 | 5h -, 7d 61% | G | bp-loopcost-ab | |
+| 2026-11-23 | 09:17 | 5h -, 7d 61% | G | ip-loopcost-ab | |
+| 2026-11-23 | 09:50 | 5h -, 7d 61% | G | ip-loopcost-ab-retry | |
+| 2026-11-23 | 10:09 | 5h -, 7d 61% | G | sv-loopcost-ab | |
