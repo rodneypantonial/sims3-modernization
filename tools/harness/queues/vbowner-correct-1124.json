@@ -1,13 +1,13 @@
 {
-  "note": "2026-11-24 docs/67 §44.1 correctness: [EaCrashFixes] VbOwnerDelay (draw owner of 0xA85DF0 freed 2 s late, +0x70 cleared) on the Buy-entry + delete stress repro, 6 fresh launches, stopQueueOnFail (first VB BAD stops with the culprit logged). NOT RUN.",
+  "note": "2026-11-24 docs/67 §44.1 correctness: [EaCrashFixes] VbOwnerDelay (draw owner of 0xA85DF0 freed 2 s late, +0x70 cleared) on the Buy-entry + Buy-mode delete stress repro (agent vbowner2), 6 fresh launches, stopQueueOnFail (first VB BAD stops with the culprit logged). NOT RUN.",
   "stopQueueOnFail": true,
   "jobs": [
     {
       "id": "bp-vbowner-correct-1",
-      "asi": "game-copy/ts3native.asi.vbowner1",
+      "asi": "game-copy/ts3native.asi.vbowner2",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner1 = master m1123 + [EaCrashFixes] VbOwnerDelay + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs",
+      "pinReason": "asi 0.36.299-vbowner2 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -32,23 +32,24 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner1 ": 1,
+        "^ts3native 0.36.299-vbowner2 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
-        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1
+        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1,
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
       },
       "logForbid": {
         "^crash forensics: VB BAD": 0,
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner1 ": {
+        "^ts3native 0.36.299-vbowner2 ": {
           "match": [
-            "ts3native 0.36.299-vbowner1 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner2 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-m1123 2026-11-23 09:00:00"
+            "ts3native 0.36.299-vbowner1 2026-11-23 21:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
@@ -102,16 +103,24 @@
           "noMatch": [
             "crash forensics: VB guard: device module 0x5BB30000-0x5BC4E000 (vtable 0x5BC03FB0)"
           ]
+        },
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": {
+          "match": [
+            "OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites"
+          ],
+          "noMatch": [
+            "SKIP ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: call at 0x00A89696 is not a call to 0x00A89030, nothing written"
+          ]
         }
       },
-      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (Buy entries x4 + 4 delete rounds of 25 visible objects) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
+      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (4 Buy entries, each with 25 visible objects deleted in Buy mode) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
     },
     {
       "id": "bp-vbowner-correct-2",
-      "asi": "game-copy/ts3native.asi.vbowner1",
+      "asi": "game-copy/ts3native.asi.vbowner2",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner1 = master m1123 + [EaCrashFixes] VbOwnerDelay + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs",
+      "pinReason": "asi 0.36.299-vbowner2 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -136,23 +145,24 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner1 ": 1,
+        "^ts3native 0.36.299-vbowner2 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
-        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1
+        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1,
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
       },
       "logForbid": {
         "^crash forensics: VB BAD": 0,
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner1 ": {
+        "^ts3native 0.36.299-vbowner2 ": {
           "match": [
-            "ts3native 0.36.299-vbowner1 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner2 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-m1123 2026-11-23 09:00:00"
+            "ts3native 0.36.299-vbowner1 2026-11-23 21:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
@@ -206,16 +216,24 @@
           "noMatch": [
             "crash forensics: VB guard: device module 0x5BB30000-0x5BC4E000 (vtable 0x5BC03FB0)"
           ]
+        },
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": {
+          "match": [
+            "OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites"
+          ],
+          "noMatch": [
+            "SKIP ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: call at 0x00A89696 is not a call to 0x00A89030, nothing written"
+          ]
         }
       },
-      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (Buy entries x4 + 4 delete rounds of 25 visible objects) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
+      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (4 Buy entries, each with 25 visible objects deleted in Buy mode) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
     },
     {
       "id": "bp-vbowner-correct-3",
-      "asi": "game-copy/ts3native.asi.vbowner1",
+      "asi": "game-copy/ts3native.asi.vbowner2",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner1 = master m1123 + [EaCrashFixes] VbOwnerDelay + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs",
+      "pinReason": "asi 0.36.299-vbowner2 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -240,23 +258,24 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner1 ": 1,
+        "^ts3native 0.36.299-vbowner2 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
-        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1
+        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1,
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
       },
       "logForbid": {
         "^crash forensics: VB BAD": 0,
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner1 ": {
+        "^ts3native 0.36.299-vbowner2 ": {
           "match": [
-            "ts3native 0.36.299-vbowner1 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner2 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-m1123 2026-11-23 09:00:00"
+            "ts3native 0.36.299-vbowner1 2026-11-23 21:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
@@ -310,16 +329,24 @@
           "noMatch": [
             "crash forensics: VB guard: device module 0x5BB30000-0x5BC4E000 (vtable 0x5BC03FB0)"
           ]
+        },
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": {
+          "match": [
+            "OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites"
+          ],
+          "noMatch": [
+            "SKIP ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: call at 0x00A89696 is not a call to 0x00A89030, nothing written"
+          ]
         }
       },
-      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (Buy entries x4 + 4 delete rounds of 25 visible objects) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
+      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (4 Buy entries, each with 25 visible objects deleted in Buy mode) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
     },
     {
       "id": "bp-vbowner-correct-4",
-      "asi": "game-copy/ts3native.asi.vbowner1",
+      "asi": "game-copy/ts3native.asi.vbowner2",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner1 = master m1123 + [EaCrashFixes] VbOwnerDelay + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs",
+      "pinReason": "asi 0.36.299-vbowner2 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -344,23 +371,24 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner1 ": 1,
+        "^ts3native 0.36.299-vbowner2 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
-        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1
+        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1,
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
       },
       "logForbid": {
         "^crash forensics: VB BAD": 0,
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner1 ": {
+        "^ts3native 0.36.299-vbowner2 ": {
           "match": [
-            "ts3native 0.36.299-vbowner1 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner2 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-m1123 2026-11-23 09:00:00"
+            "ts3native 0.36.299-vbowner1 2026-11-23 21:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
@@ -414,16 +442,24 @@
           "noMatch": [
             "crash forensics: VB guard: device module 0x5BB30000-0x5BC4E000 (vtable 0x5BC03FB0)"
           ]
+        },
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": {
+          "match": [
+            "OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites"
+          ],
+          "noMatch": [
+            "SKIP ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: call at 0x00A89696 is not a call to 0x00A89030, nothing written"
+          ]
         }
       },
-      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (Buy entries x4 + 4 delete rounds of 25 visible objects) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
+      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (4 Buy entries, each with 25 visible objects deleted in Buy mode) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
     },
     {
       "id": "bp-vbowner-correct-5",
-      "asi": "game-copy/ts3native.asi.vbowner1",
+      "asi": "game-copy/ts3native.asi.vbowner2",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner1 = master m1123 + [EaCrashFixes] VbOwnerDelay + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs",
+      "pinReason": "asi 0.36.299-vbowner2 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -448,23 +484,24 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner1 ": 1,
+        "^ts3native 0.36.299-vbowner2 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
-        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1
+        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1,
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
       },
       "logForbid": {
         "^crash forensics: VB BAD": 0,
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner1 ": {
+        "^ts3native 0.36.299-vbowner2 ": {
           "match": [
-            "ts3native 0.36.299-vbowner1 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner2 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-m1123 2026-11-23 09:00:00"
+            "ts3native 0.36.299-vbowner1 2026-11-23 21:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
@@ -518,16 +555,24 @@
           "noMatch": [
             "crash forensics: VB guard: device module 0x5BB30000-0x5BC4E000 (vtable 0x5BC03FB0)"
           ]
+        },
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": {
+          "match": [
+            "OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites"
+          ],
+          "noMatch": [
+            "SKIP ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: call at 0x00A89696 is not a call to 0x00A89030, nothing written"
+          ]
         }
       },
-      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (Buy entries x4 + 4 delete rounds of 25 visible objects) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
+      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (4 Buy entries, each with 25 visible objects deleted in Buy mode) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
     },
     {
       "id": "bp-vbowner-correct-6",
-      "asi": "game-copy/ts3native.asi.vbowner1",
+      "asi": "game-copy/ts3native.asi.vbowner2",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner1 = master m1123 + [EaCrashFixes] VbOwnerDelay + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs",
+      "pinReason": "asi 0.36.299-vbowner2 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -552,23 +597,24 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner1 ": 1,
+        "^ts3native 0.36.299-vbowner2 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
-        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1
+        "^ea fix: VbFreeDelay: first draw owner 0x[0-9A-F]{8} delayed": 1,
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": 1
       },
       "logForbid": {
         "^crash forensics: VB BAD": 0,
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner1 ": {
+        "^ts3native 0.36.299-vbowner2 ": {
           "match": [
-            "ts3native 0.36.299-vbowner1 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner2 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-m1123 2026-11-23 09:00:00"
+            "ts3native 0.36.299-vbowner1 2026-11-23 21:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
@@ -622,9 +668,17 @@
           "noMatch": [
             "crash forensics: VB guard: device module 0x5BB30000-0x5BC4E000 (vtable 0x5BC03FB0)"
           ]
+        },
+        "^OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites": {
+          "match": [
+            "OK   ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: 1 call sites"
+          ],
+          "noMatch": [
+            "SKIP ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030: call at 0x00A89696 is not a call to 0x00A89030, nothing written"
+          ]
         }
       },
-      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (Buy entries x4 + 4 delete rounds of 25 visible objects) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
+      "note": "[correctness, Bin state apex + bridge, RUN on Apex latest] vb-owner-delete-stress (4 Buy entries, each with 25 visible objects deleted in Buy mode) with VbFreeDelayMs=2000 + VbOwnerDelay=1, VbGuard on. Pass: no crash, 0 VB BAD (stop at the first: it names the owner and its delete from the owner ring), first-owner line (counters moving), script errors 0. Household untouched: render-memory fix only, no Sim state."
     }
   ]
 }

@@ -113967,7 +113967,7 @@
     "bug": "2026-11-22 tester crash with VbFreeDelay on: the draw owner of 0xA85DF0 was freed and reused while a queued draw 0xA84D00 still read its +0x70 (bridge SetStreamSource AV on a string); docs/67 §44.1",
     "fix": "[EaCrashFixes] VbOwnerDelay=1 (0.36.299-vbowner1, needs VbFreeDelayMs > 0): owner freed VbFreeDelayMs after its dtor, +0x70 cleared",
     "save": "any world with an active household on a home lot (Baseline-BP)",
-    "note": "apex-buy-entry-stress plus 4 delete rounds (25 EA objects placed on the home lot in view, then destroyed) between the Buy entries. The deletes run in live mode (remove_objects is live only; the tester's were Buy-mode deletes): Buy-mode deletes need a sell_object target binding in ts3agent [follow-up]. Owner deletes are counted by the flush lines and the VbGuard owner ring.",
+    "note": "apex-buy-entry-stress with a delete round at each of its 4 Buy entries: 25 EA objects placed on the home lot in view (live), then deleted right after the Buy entry with buy_delete_objects (ts3agent vbowner2: EA's hand-tool delete callbacks, then Destroy). Owner deletes show in the flush lines and the VbGuard owner ring.",
     "expect": "no crash, 0 VB BAD, ea fix: VbFreeDelay first draw owner line, flush line owners > 0; VbGuard \"VB late owner draw\" lines = late draws the fix turned into NULL streams",
     "steps": [
       {
@@ -113985,6 +113985,27 @@
         }
       },
       {
+        "cmd": "camera_to_tagged",
+        "args": {
+          "sim": "active",
+          "height": 12,
+          "back": 12
+        },
+        "waitS": 2,
+        "note": "camera on the active Sim at home: the objects placed next are in view"
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "ea",
+          "lot": "home",
+          "count": 25,
+          "skip": 0
+        },
+        "waitS": 20,
+        "note": "round 1: 25 EA objects on the home lot, in view"
+      },
+      {
         "cmd": "buy_open",
         "waitS": 12,
         "note": "Buy entry #1",
@@ -113997,6 +114018,14 @@
           ],
           "maxS": 180
         }
+      },
+      {
+        "cmd": "buy_delete_objects",
+        "args": {
+          "max": 30
+        },
+        "waitS": 10,
+        "note": "round 1: the 25 deleted in Buy mode through the hand tool callbacks (CanBeSold, Pickup, Sold, Edit Deleted, Destroy) while in view: 0xA85DF0 owner deletes"
       },
       {
         "cmd": "build_mode",
@@ -114024,7 +114053,7 @@
           "back": 12
         },
         "waitS": 2,
-        "note": "camera on the active Sim at home: the placed objects are in view"
+        "note": "camera on the active Sim at home: the objects placed next are in view"
       },
       {
         "cmd": "place_objects",
@@ -114032,16 +114061,10 @@
           "filter": "ea",
           "lot": "home",
           "count": 25,
-          "skip": 0
+          "skip": 25
         },
         "waitS": 20,
-        "note": "delete round 1: 25 visible objects on the home lot"
-      },
-      {
-        "cmd": "remove_objects",
-        "args": {},
-        "waitS": 10,
-        "note": "delete round 1: all 25 destroyed while in view (0xA85DF0 owner deletes)"
+        "note": "round 2: 25 EA objects on the home lot, in view"
       },
       {
         "cmd": "buy_open",
@@ -114056,6 +114079,14 @@
           ],
           "maxS": 180
         }
+      },
+      {
+        "cmd": "buy_delete_objects",
+        "args": {
+          "max": 30
+        },
+        "waitS": 10,
+        "note": "round 2: the 25 deleted in Buy mode through the hand tool callbacks (CanBeSold, Pickup, Sold, Edit Deleted, Destroy) while in view: 0xA85DF0 owner deletes"
       },
       {
         "cmd": "build_mode",
@@ -114083,7 +114114,7 @@
           "back": 12
         },
         "waitS": 2,
-        "note": "camera on the active Sim at home: the placed objects are in view"
+        "note": "camera on the active Sim at home: the objects placed next are in view"
       },
       {
         "cmd": "place_objects",
@@ -114091,16 +114122,10 @@
           "filter": "ea",
           "lot": "home",
           "count": 25,
-          "skip": 25
+          "skip": 50
         },
         "waitS": 20,
-        "note": "delete round 2: 25 visible objects on the home lot"
-      },
-      {
-        "cmd": "remove_objects",
-        "args": {},
-        "waitS": 10,
-        "note": "delete round 2: all 25 destroyed while in view (0xA85DF0 owner deletes)"
+        "note": "round 3: 25 EA objects on the home lot, in view"
       },
       {
         "cmd": "buy_open",
@@ -114115,6 +114140,14 @@
           ],
           "maxS": 180
         }
+      },
+      {
+        "cmd": "buy_delete_objects",
+        "args": {
+          "max": 30
+        },
+        "waitS": 10,
+        "note": "round 3: the 25 deleted in Buy mode through the hand tool callbacks (CanBeSold, Pickup, Sold, Edit Deleted, Destroy) while in view: 0xA85DF0 owner deletes"
       },
       {
         "cmd": "build_mode",
@@ -114142,7 +114175,7 @@
           "back": 12
         },
         "waitS": 2,
-        "note": "camera on the active Sim at home: the placed objects are in view"
+        "note": "camera on the active Sim at home: the objects placed next are in view"
       },
       {
         "cmd": "place_objects",
@@ -114150,16 +114183,10 @@
           "filter": "ea",
           "lot": "home",
           "count": 25,
-          "skip": 50
+          "skip": 75
         },
         "waitS": 20,
-        "note": "delete round 3: 25 visible objects on the home lot"
-      },
-      {
-        "cmd": "remove_objects",
-        "args": {},
-        "waitS": 10,
-        "note": "delete round 3: all 25 destroyed while in view (0xA85DF0 owner deletes)"
+        "note": "round 4: 25 EA objects on the home lot, in view"
       },
       {
         "cmd": "buy_open",
@@ -114174,6 +114201,14 @@
           ],
           "maxS": 180
         }
+      },
+      {
+        "cmd": "buy_delete_objects",
+        "args": {
+          "max": 30
+        },
+        "waitS": 10,
+        "note": "round 4: the 25 deleted in Buy mode through the hand tool callbacks (CanBeSold, Pickup, Sold, Edit Deleted, Destroy) while in view: 0xA85DF0 owner deletes"
       },
       {
         "cmd": "build_mode",
@@ -114192,33 +114227,6 @@
           ],
           "maxS": 180
         }
-      },
-      {
-        "cmd": "camera_to_tagged",
-        "args": {
-          "sim": "active",
-          "height": 12,
-          "back": 12
-        },
-        "waitS": 2,
-        "note": "camera on the active Sim at home: the placed objects are in view"
-      },
-      {
-        "cmd": "place_objects",
-        "args": {
-          "filter": "ea",
-          "lot": "home",
-          "count": 25,
-          "skip": 75
-        },
-        "waitS": 20,
-        "note": "delete round 4: 25 visible objects on the home lot"
-      },
-      {
-        "cmd": "remove_objects",
-        "args": {},
-        "waitS": 10,
-        "note": "delete round 4: all 25 destroyed while in view (0xA85DF0 owner deletes)"
       }
     ]
   },

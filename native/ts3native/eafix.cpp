@@ -989,10 +989,16 @@ static bool ApplySlaveLink(const wchar_t* ini) {
 // 0xA85DF0 runs with flags & ~1 and the owner joins the same queue (no pin: +4 is no refcount in this class); +0x70 is set to
 // 0 (EA clears it only when it released the wrapper, byte +0 == 0), so a late 0xA84D00 binds a NULL stream (0x60F020's NULL
 // branch). Only caller: 0xA891CA (rel32 scan of .text, no vtable or pointer reference).
-struct VbDelayCounters { volatile LONG ownerOn, wrappers, owners, ownerZeroed, freed, forced, queued, hw, flushes; };
+// Aliases (I-604-5, verified): 0xA8963F allocates a 0x80 owner, 0xA89696 copies an existing owner into it with 0xA89030 (raw copy,
+// +0x70 included, no AddRef) and sets byte +0 = 1. Its dtor never releases +0x70, so when the owning owner (byte +0 == 0) is
+// deleted the alias keeps drawing the released wrapper (§44's VB BAD hits), and once VbFreeDelayMs has passed it reads freed
+// memory. VbOwnerDelay tracks aliases (call 0xA89696) and clears +0x70 of every live alias of a wrapper its owner releases:
+// the late alias draw binds NULL, what vanilla binds while the freed wrapper is not reused (+0x14 = 0).
+struct VbDelayCounters { volatile LONG ownerOn, wrappers, owners, ownerZeroed, freed, forced, queued, hw, flushes, aliasOn, aliases, aliasHw,
+                         aliasCleared, aliasFull; };
 // Own export block (counters layout unchanged, docs/registry.md): switch read-back, wrappers / owners queued, owners whose +0x70
 // we cleared, blocks freed, freed early (ring full), queued now, most queued at once, world load / quit flushes.
-extern "C" __declspec(dllexport) VbDelayCounters ts3native_vbdelay = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+extern "C" __declspec(dllexport) VbDelayCounters ts3native_vbdelay = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static DWORD g_vqMs;
 #ifndef TS3A_TABLE
 static const DWORD kVqDelA = 0x0061A340, kVqDelB = 0x0061A410, kVqFree = 0x004E3F70, kVoDtor = 0x00A85DF0;
@@ -1050,8 +1056,47 @@ static void* __fastcall VqDelB(u8* self, void* edx, DWORD flags) {
     if (flags & 1) VqPush(self, true), InterlockedIncrement(&ts3native_vbdelay.wrappers);
     return r;
 }
+static const DWORD kAlSite = 0x00A89696, kAlCopy = 0x00A89030;
+static const DWORD kAlCap = 65536;  // live aliases; full = new ones untracked (logged once, wrapper delay still covers 2 s)
+static u8** g_alPtr;               // dense: [alias, wrapper] pairs, swap-remove
+static DWORD g_alN;
+static SRWLOCK g_alLock = SRWLOCK_INIT;
+typedef u8*(__fastcall* AlCopyFn)(u8* self, void* edx, const u8* src);
+static AlCopyFn g_alCopy = (AlCopyFn)(uintptr_t)kAlCopy;  // selftest swaps it
+static u8* __fastcall AlCopyHook(u8* self, void* edx, const u8* src) {
+    u8* r = g_alCopy(self, edx, src);
+    u8* w = *(u8**)(self + 0x70);
+    if (!w || !g_alPtr) return r;
+    AcquireSRWLockExclusive(&g_alLock);
+    if (g_alN < kAlCap) {
+        g_alPtr[2 * g_alN] = self, g_alPtr[2 * g_alN + 1] = w, g_alN++;
+        ts3native_vbdelay.aliases = (LONG)g_alN;
+        if ((LONG)g_alN > ts3native_vbdelay.aliasHw) ts3native_vbdelay.aliasHw = (LONG)g_alN;
+    } else if (InterlockedIncrement(&ts3native_vbdelay.aliasFull) == 1) Log("ea fix: VbOwnerDelay: alias table full (%lu), new aliases untracked", kAlCap);
+    ReleaseSRWLockExclusive(&g_alLock);
+    return r;
+}
+// an alias is deleted: drop it; an owner releases wrapper w: clear +0x70 of its live aliases and drop them
+static void AlOnDelete(u8* self, bool owned, u8* w) {
+    if (!g_alPtr) return;
+    LONG cleared = 0;
+    AcquireSRWLockExclusive(&g_alLock);
+    for (DWORD i = 0; i < g_alN;) {
+        const bool me = g_alPtr[2 * i] == self, share = owned && w && g_alPtr[2 * i + 1] == w;
+        if (!me && !share) { i++; continue; }
+        if (share && !me && *(u8**)(g_alPtr[2 * i] + 0x70) == w) *(u8* volatile*)(g_alPtr[2 * i] + 0x70) = NULL, cleared++;
+        g_alN--, g_alPtr[2 * i] = g_alPtr[2 * g_alN], g_alPtr[2 * i + 1] = g_alPtr[2 * g_alN + 1];
+    }
+    ts3native_vbdelay.aliases = (LONG)g_alN;
+    ReleaseSRWLockExclusive(&g_alLock);
+    if (cleared && InterlockedExchangeAdd(&ts3native_vbdelay.aliasCleared, cleared) == 0)
+        Log("ea fix: VbOwnerDelay: first alias +0x70 cleared (%ld aliases of wrapper 0x%08lX, owner 0x%08lX)", cleared, (DWORD)(uintptr_t)w, (DWORD)(uintptr_t)self);
+}
 static void* __fastcall VoDtor(u8* self, void* edx, DWORD flags) {
+    const bool owned = self[0] == 0;
+    u8* const w0 = *(u8**)(self + 0x70);
     void* r = g_voOrig(self, edx, flags & ~1u);
+    AlOnDelete(self, owned, w0);
     if (flags & 1) {
         const DWORD w = *(volatile DWORD*)(self + 0x70);
         if (w) *(volatile DWORD*)(self + 0x70) = 0, InterlockedIncrement(&ts3native_vbdelay.ownerZeroed);  // byte +0 != 0: EA kept it
@@ -1085,6 +1130,12 @@ static bool ApplyVbFreeDelay(const wchar_t* ini) {
         g_voOrig = (VqDelFn)InstallDetour("ea fix VbOwnerDelay draw owner dtor 0xA85DF0", kVoDtor, kVoPro, sizeof(kVoPro), (void*)VoDtor, &g_voOrig);
         own = g_voOrig != NULL;
         ts3native_vbdelay.ownerOn = own ? 1 : 0;
+        if (own) {
+            g_alPtr = (u8**)VirtualAlloc(NULL, kAlCap * 2 * sizeof(u8*), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+            const CallSite al = {kAlSite, kAlCopy, (void*)AlCopyHook};
+            ts3native_vbdelay.aliasOn = g_alPtr && PatchCalls("ea fix VbOwnerDelay alias copy 0xA89696 -> 0xA89030", &al, 1) ? 1 : 0;
+            if (!ts3native_vbdelay.aliasOn) Log("ea fix: VbOwnerDelay: aliases not tracked (call site differs or no memory): wrapper delay only for them");
+        }
         Log("%s ea fix: VbOwnerDelay (docs/67 §44.1): draw owners of 0xA85DF0 freed %lu ms after their destructor, +0x70 cleared "
             "(late draw 0xA84D00 binds NULL, not a reused owner)", own ? "OK  " : "SKIP", g_vqMs);
     } else Log("ea fix: VbOwnerDelay (docs/67 §44.1) off (VbOwnerDelay=0)");

@@ -412,6 +412,7 @@ static void* __fastcall VqtOwnerDtor(u8* self, void*, DWORD flags) {  // EA 0xA8
     if (!self[0] && *(DWORD*)(self + 0x70)) *(DWORD*)(self + 0x70) = 0;
     return self;
 }
+static u8* __fastcall VqtAlCopy(u8* self, void*, const u8* src) { memcpy(self, src, 0x80); return self; }  // EA 0xA89030: raw copy
 static void* __fastcall VqtWrapDtor(u8* self, void*, DWORD flags) { g_vqtDtorFlags = (LONG)flags, *(DWORD*)self = 0xFF39F8; return self; }
 static void TestVbDelay() {
     VbDelayCounters& k = ts3native_vbdelay;
@@ -442,6 +443,28 @@ static void TestVbDelay() {
     Sleep(20);
     VqFlush("selftest");
     assert(k.queued == 0 && k.flushes == 1 && g_vqtFrees == 6 + (LONG)kVqCap);
+    // aliases (I-604-5): copies hold the owner's wrapper; the owner's delete clears theirs, an alias delete only drops itself
+    static u8* alTab[2 * 16];
+    alignas(4) static u8 own[0x80], al1[0x80], al2[0x80], other[0x80];
+    const AlCopyFn copy0 = g_alCopy;
+    g_alPtr = alTab, g_alCopy = VqtAlCopy, g_vqMs = 10000;
+    own[0] = 0, *(DWORD*)(own + 0x70) = 0xAB00;
+    other[0] = 0, *(DWORD*)(other + 0x70) = 0xCD00;
+    AlCopyHook(al1, NULL, own), al1[0] = 1;
+    AlCopyHook(al2, NULL, own), al2[0] = 1;
+    u8 al3[0x80];
+    AlCopyHook(al3, NULL, other), al3[0] = 1;
+    assert(k.aliases == 3 && k.aliasHw == 3 && *(DWORD*)(al1 + 0x70) == 0xAB00);
+    VoDtor(al2, NULL, 1);  // alias deleted first: it leaves the table, its own +0x70 cleared by the owner path
+    assert(k.aliases == 2 && k.aliasCleared == 0 && *(DWORD*)(al2 + 0x70) == 0);
+    VoDtor(own, NULL, 1);  // owner releases 0xAB00: al1 cleared, al3 (other wrapper) kept
+    assert(k.aliases == 1 && k.aliasCleared == 1 && *(DWORD*)(al1 + 0x70) == 0 && *(DWORD*)(al3 + 0x70) == 0xCD00);
+    VoDtor(al3, NULL, 0);
+    assert(k.aliases == 0 && k.aliasCleared == 1);
+    for (int i = 0; i < 9; i++) AlCopyHook(al1, NULL, other);  // a 16-pair test table: all 9 tracked
+    assert(k.aliases == 9 && k.aliasFull == 0);
+    g_alN = 0, g_alPtr = NULL, g_alCopy = copy0;
+    VqDrain(GetTickCount() + 20000, kVqCap);
     // VbGuard: the owner from a 0xA84D00 frame, nothing from another caller
     DWORD item[2] = {0x1111, 0x22334450}, sp[9] = {kVbDrawRet, 0, 0, 0, 0, 0, 0, 0x7A0AD9, (DWORD)(uintptr_t)item};
     assert(VbOwnerOf(sp) == 0x22334450);
