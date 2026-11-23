@@ -410,6 +410,7 @@ load / quit cycles with re-subscribe).
 - Native selftest `TestLotHub` additions: queue off until the first pop, FIFO with kind and id bits, world event clears,
   overflow handed out first, duplicate `LotHubSubscribe` keeps one row.
 - Queue `tools/harness/queues/cp2-lothook-correct-1123.json` (one BP load, ~25 min, repro `lothook-travel`): `arm` the
+  Audit 2026-11-23: job `bp-lothook-edit-town` (repro `lothook-edit-town`, UNVERIFIED, never run): two Edit Town enter / exit rounds between pans; every `lothub: result` must read `polling True`. Code read [inferred]: `LhTask` ends only when `GameStates.IsWorldShuttingDown` is set or the world generation changes (`LotHubWorldQuit`), and `LhEnsureTask` runs only from `LotHubWorldLoad` and a new lot subscribe, so Edit Town survives if it neither sets `IsWorldShuttingDown` nor quits the world; if the job shows `polling False` after an exit, make `LhTask` skip the poll while shutting down but keep sleeping until the generation changes (no code change made: not decidable without the run).
   test consumer (`Fixes.LotHubDiag`, reflect_call only), community lot + camera pan, vacation to France and home, `arm`
   again: `lothub:` add and remove lines with lot ids, world quit / load lines, `subscribers 2` at every read-back (flat
   across travel and the second `arm`), faults 0, 0 script errors, 0 watchdogs, household untouched. Results: (pending).

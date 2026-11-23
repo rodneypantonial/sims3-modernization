@@ -119687,5 +119687,215 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "lothook-edit-town",
+    "bug": "CP-2 lot hub poll task (LhTask) must keep draining after Edit Town (CAS) is entered and left: it stops on IsWorldShuttingDown and LhEnsureTask only re-arms on a world load or a new subscribe",
+    "fix": "ts3fixes LotHub.cs (CP-2), docs/321 section 9",
+    "save": "Baseline-BP-Spring",
+    "note": "UNVERIFIED (static only, 2026-11-23, never run). Two Edit Town enter / exit rounds between pans with the test consumer armed (LotHubDiag). Each result line must read polling True, faults 0, subscribers 2 (flat); lot add / remove lines keep arriving after the second exit. If polling reads False after an exit the task died without a world quit / load: LhTask must not end on IsWorldShuttingDown alone (keep sleeping until the generation changes), or Edit Town exit must call LhEnsureTask.",
+    "expect": "'lothub: result ... polling True ... faults 0, subscribers 2' after each exit (queue logRequire), no 'polling False', no script errors.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "note": "test consumer: subscribers 2"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 1
+        },
+        "waitS": 35,
+        "note": "streams lots in and out: the poll task must still drain the native queue"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "et_move_lot",
+        "args": {
+          "action": "enter"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "EditTownState"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "edit town"
+          ]
+        },
+        "note": "in Edit Town",
+        "waitS": 5
+      },
+      {
+        "cmd": "enter_live_mode",
+        "waitS": 5,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 1
+        },
+        "waitS": 35,
+        "note": "streams lots in and out: the poll task must still drain the native queue"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "et_move_lot",
+        "args": {
+          "action": "enter"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "EditTownState"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "enter_live_mode",
+        "waitS": 5,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "result"
+          ]
+        }
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "lots": 8,
+          "height": 25,
+          "seconds": 30,
+          "passes": 1
+        },
+        "waitS": 35,
+        "note": "streams lots in and out: the poll task must still drain the native queue"
+      },
+      {
+        "cmd": "camera_pan",
+        "args": {
+          "stop": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LotHubDiag",
+          "args": [
+            "result"
+          ]
+        }
+      }
+    ]
   }
 ]
