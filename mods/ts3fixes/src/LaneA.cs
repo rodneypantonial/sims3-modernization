@@ -71,6 +71,18 @@ namespace Ts3Fixes
             LaneACore.See(c, kLaSlot + 4, GoHomeHook.LoopCount);
         }
 
+        // Test entry for cp4b-correct-1123 (reflect_call, never called by the game): ts3native op 49 sub 7 window checks of the
+        // game-state gate (docs/321 §11.3): mark, still (no sweep / dedupe-invalidation work since the mark), skipped (the gate
+        // turned work away), drained (nothing queued), ok (verify counters 0), requeue (one whole-map pass waiting).
+        public static string LaneAGate(string what)
+        {
+            int sub = Array.IndexOf(new string[] { "mark", "still", "skipped", "drained", "ok", "requeue" }, what);
+            bool a = sub >= 0 && DiagSend(kLhOp, 0, (ushort)(7 | sub << 8));
+            string r = "lanea gate: " + what + " " + a;
+            DiagLine(r);
+            return r;
+        }
+
         static void LaLog(string why)
         {
             LaSee();

@@ -14883,6 +14883,8 @@ int main(int argc, char** argv) {
     TestLotStream();
     TestLotHub();  // CP-1 (docs/321 §8)
     TestLaneA();  // CP-3/CP-4 (docs/321 §10)
+    TestGsLot();  // L3 GhostSweepLot + the game-state gate (docs/321 §11)
+    TestGsLot();  // L3 GhostSweepLot + the game-state gate (docs/321 §11)
     TestVerify();
     TestRouteSites();
     TestRouteEnforce();
