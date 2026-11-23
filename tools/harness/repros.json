@@ -114748,6 +114748,424 @@
     ]
   },
   {
+    "id": "eh-donor-birth-loop",
+    "bug": "Enhanced Hospitals (666384) donor / surrogate pregnancies run the mod's own HaveTheBaby and HaveBabyHospital* interactions (overrides without a base call), so birthroute's hooks on EA's Pregnancy / HaveBabyHospital never ran for them: a birth that ends with no baby re-haves every sim-minute for ever (the mod's Cleanup keeps EA's uncapped 1-minute re-have alarm)",
+    "fix": "ts3fixes CompatResolve.cs CrBh / CrBc (birthroute precedence on the mod's types, docs/328 §7): NPC re-haves wait 1, 15, then 60 sim-min; household, selected and unknown-scope moms keep EA's 1 minute",
+    "save": "Baseline-IP",
+    "note": "UNVERIFIED (static + self-test, 2026-11-23). Needs mod set compat-resolve-1122 (Enhanced Hospitals) and ts3fixes compat-resolve-1122e or later. No agent op forces a donor birth that fails, so BirthModRepro \"start\" builds it (CompatResolveChecks.cs): one woman gets the mod's donor pregnancy and every birth interaction the mod queues for her is cancelled in the same call, so the mod's Cleanup re-haves. Changes one Sim; the save is never saved.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "birthroute": true
+        },
+        "waitS": 1,
+        "note": "release default"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BirthModRepro",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 2,
+        "note": "an NPC woman, the mod's donor pregnancy, the first birth ended at once",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.BirthModRepro",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "mom"
+            }
+          ],
+          "maxS": 15,
+          "everyS": 5
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BirthModRepro",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "180 sim-minutes of re-haves; one attempt per minute (looping) is the bug",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.BirthModRepro",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "sim_minutes",
+              "atLeast": 180
+            }
+          ],
+          "maxS": 900,
+          "everyS": 5,
+          "failOn": "looping"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BirthModRepro",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "switch read-back, NPC mom, 3-8 attempts",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.BirthModRepro",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "switch_on",
+              "equals": true
+            },
+            {
+              "path": "household",
+              "equals": false
+            },
+            {
+              "path": "verdict",
+              "equals": "FIXED"
+            }
+          ],
+          "maxS": 10,
+          "everyS": 5
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BirthModRepro",
+          "args": [
+            "stop"
+          ]
+        },
+        "optional": true
+      }
+    ],
+    "expect": "switch on, NPC mom: after >= 180 sim-min 3-8 birth attempts (1, 15, then 60 min apart; deferred > 0), verdict FIXED; no script errors",
+    "switches": [
+      "birthroute"
+    ]
+  },
+  {
+    "id": "eh-donor-birth-loop-off",
+    "bug": "Enhanced Hospitals (666384) donor / surrogate pregnancies run the mod's own HaveTheBaby and HaveBabyHospital* interactions (overrides without a base call), so birthroute's hooks on EA's Pregnancy / HaveBabyHospital never ran for them: a birth that ends with no baby re-haves every sim-minute for ever (the mod's Cleanup keeps EA's uncapped 1-minute re-have alarm)",
+    "fix": "ts3fixes CompatResolve.cs CrBh / CrBc (birthroute precedence on the mod's types, docs/328 §7): NPC re-haves wait 1, 15, then 60 sim-min; household, selected and unknown-scope moms keep EA's 1 minute",
+    "save": "Baseline-IP",
+    "note": "UNVERIFIED (static + self-test, 2026-11-23). Needs mod set compat-resolve-1122 (Enhanced Hospitals) and ts3fixes compat-resolve-1122e or later. No agent op forces a donor birth that fails, so BirthModRepro \"start\" builds it (CompatResolveChecks.cs): one woman gets the mod's donor pregnancy and every birth interaction the mod queues for her is cancelled in the same call, so the mod's Cleanup re-haves. Changes one Sim; the save is never saved. OFF arm: proves the repro shows the bug.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "birthroute": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BirthModRepro",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 2,
+        "note": "an NPC woman, the mod's donor pregnancy, the first birth ended at once",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.BirthModRepro",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "mom"
+            }
+          ],
+          "maxS": 15,
+          "everyS": 5
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BirthModRepro",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "the mod re-haves every sim-minute: >= 30 attempts",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.BirthModRepro",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "looping",
+              "equals": true
+            },
+            {
+              "path": "switch_on",
+              "equals": false
+            }
+          ],
+          "maxS": 900,
+          "everyS": 5
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BirthModRepro",
+          "args": [
+            "stop"
+          ]
+        },
+        "optional": true
+      }
+    ],
+    "expect": "switch off: the uncapped loop (>= 30 attempts, verdict VANILLA) within 900 s",
+    "switches": [
+      "birthroute"
+    ]
+  },
+  {
+    "id": "eh-donor-birth-loop-hh",
+    "bug": "Enhanced Hospitals (666384) donor / surrogate pregnancies run the mod's own HaveTheBaby and HaveBabyHospital* interactions (overrides without a base call), so birthroute's hooks on EA's Pregnancy / HaveBabyHospital never ran for them: a birth that ends with no baby re-haves every sim-minute for ever (the mod's Cleanup keeps EA's uncapped 1-minute re-have alarm)",
+    "fix": "ts3fixes CompatResolve.cs CrBh / CrBc (birthroute precedence on the mod's types, docs/328 §7): NPC re-haves wait 1, 15, then 60 sim-min; household, selected and unknown-scope moms keep EA's 1 minute",
+    "save": "Baseline-IP",
+    "note": "UNVERIFIED (static + self-test, 2026-11-23). Needs mod set compat-resolve-1122 (Enhanced Hospitals) and ts3fixes compat-resolve-1122e or later. No agent op forces a donor birth that fails, so BirthModRepro \"start\" builds it (CompatResolveChecks.cs): one woman gets the mod's donor pregnancy and every birth interaction the mod queues for her is cancelled in the same call, so the mod's Cleanup re-haves. Changes one Sim; the save is never saved. Household arm: the exemption.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "birthroute": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BirthModRepro",
+          "args": [
+            "start household"
+          ]
+        },
+        "waitS": 2,
+        "note": "a household woman, the mod's donor pregnancy, the first birth ended at once",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.BirthModRepro",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "mom"
+            }
+          ],
+          "maxS": 15,
+          "everyS": 5
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BirthModRepro",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "a household mom keeps EA's 1-minute re-have: >= 30 attempts with the switch on",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.BirthModRepro",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "looping",
+              "equals": true
+            },
+            {
+              "path": "switch_on",
+              "equals": true
+            },
+            {
+              "path": "household",
+              "equals": true
+            }
+          ],
+          "maxS": 900,
+          "everyS": 5
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BirthModRepro",
+          "args": [
+            "stop"
+          ]
+        },
+        "optional": true
+      }
+    ],
+    "expect": "switch on, household mom: the vanilla 1-minute re-have (>= 30 attempts, deferred 0, verdict VANILLA) = household untouched",
+    "switches": [
+      "birthroute"
+    ]
+  },
+  {
+    "id": "modquitguard-quit",
+    "bug": "Functional Sewing Table (643837) registers Lyralei.GlobalOptionsSewingTable.OnWorldQuit on World's quit event; it throws TypeInitializationException on every quit (docs/318), and the exception stops the multicast invocation, so every quit handler registered after it (EA's, ours, other mods') is skipped and a script error is written",
+    "fix": "ts3fixes CompatResolve.cs CrQg0 (modquitguard, default off, docs/328 §7.5): the mod's handler body runs inside a catch, so the handlers after it run; [1585] counts caught throws, [1586] the throws seen with the switch off",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static + self-test, 2026-11-23). Needs mod set compat-resolve-1122f (Functional Sewing Table) and ts3fixes compat-resolve-1122g or later (the log lines). Realism: natural (Quit to Main Menu, agent main_menu = EA's leave-world transition without the dialog). The save is never saved. Read: ts3native.log line 'modquitguard: caught <type> in a mod quit handler, N quit handler(s) after it run' (N from World's quit invocation list: the handlers that now run).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "modquitguard": true
+        },
+        "waitS": 1,
+        "note": "switch on"
+      },
+      {
+        "cmd": "time",
+        "waitS": 60,
+        "note": "world settled"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "world unload to the main menu: World's quit event fires"
+      },
+      {
+        "cmd": "time",
+        "waitS": 20,
+        "optional": true,
+        "note": "menu up; script errors written"
+      }
+    ],
+    "expect": "switch on: the main menu within 600 s, the caught line in ts3native.log, 0 new script errors (verdict FIXED)",
+    "switches": [
+      "modquitguard"
+    ]
+  },
+  {
+    "id": "modquitguard-quit-off",
+    "bug": "Functional Sewing Table (643837) registers Lyralei.GlobalOptionsSewingTable.OnWorldQuit on World's quit event; it throws TypeInitializationException on every quit (docs/318), and the exception stops the multicast invocation, so every quit handler registered after it (EA's, ours, other mods') is skipped and a script error is written",
+    "fix": "ts3fixes CompatResolve.cs CrQg0 (modquitguard, default off, docs/328 §7.5): the mod's handler body runs inside a catch, so the handlers after it run; [1585] counts caught throws, [1586] the throws seen with the switch off",
+    "save": "Baseline-BP",
+    "note": "UNVERIFIED (static + self-test, 2026-11-23). Control arm of modquitguard-quit: switch off, the mod's TypeInitializationException leaves the quit event (log line 'modquitguard off: mod quit handler threw <type>, rethrown' and a new script error expected). OFF arm: proves the repro shows the bug.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "modquitguard": false
+        },
+        "waitS": 1,
+        "note": "switch off"
+      },
+      {
+        "cmd": "time",
+        "waitS": 60,
+        "note": "world settled"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "world unload to the main menu: World's quit event fires"
+      },
+      {
+        "cmd": "time",
+        "waitS": 20,
+        "optional": true,
+        "note": "menu up; script errors written"
+      }
+    ],
+    "expect": "switch off: the main menu within 600 s, the rethrown line in ts3native.log, >= 1 new script error (verdict VANILLA)",
+    "switches": [
+      "modquitguard"
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

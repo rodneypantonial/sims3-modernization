@@ -2697,3 +2697,7 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-11-22 | 13:50 | 5h -, 7d 44% | G | bp-bands | |
 | 2026-11-22 | 14:17 | 5h -, 7d 44% | G | ip-bands | |
 | 2026-11-22 | 14:28 | 5h -, 7d 44% | G | sv-bands | |
+| 2026-11-23 | 06:42 | 5h -, 7d 58% | G | ip-eh-birth-on | |
+| 2026-11-23 | 06:49 | 5h -, 7d 58% | G | ip-eh-birth-off | |
+| 2026-11-23 | 06:49 | 5h -, 7d 58% | G | ip-eh-birth-hh | |
+| 2026-11-23 | 07:03 | 5h -, 7d 58% | G | bp-eh-play-on | |

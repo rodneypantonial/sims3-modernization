@@ -89,7 +89,7 @@ namespace Ts3Fixes
                 case "casfiltergrid": return EpLive(typeof(CesHook), 0, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sCfgSingleton", sCfgSingleton, null, "sCfgSingleton", sCfgSingleton, "static");
                 case "casgrid": return EpJoin(EpLive(typeof(CasHairHook), 1), EpLive(typeof(CasMakeupHook), 1, "sMakeupVisible", sMakeupVisible, 1));
                 case "caspuckevents": return EpLive(typeof(CplHook), 0, "sCplDashRemove", sCplDashRemove, 1, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sBilHandle", sBilHandle, "get", "sBilDeregister", sBilDeregister, 1);
-                case "casrowleak": return EpLive(typeof(CrlCategoryHook), 0, "sCrlDict", sCrlDict, null, "sCrlDict", sCrlDict, "static", "sCrlHandle", sCrlHandle, "get", "sCrlGridWins", sCrlGridWins, null, "sCrlDeregister", sCrlDeregister, 1);
+                case "casrowleak": return EpLive(typeof(CrlCategoryHook), 0);
                 case "catchpreyodds": return EpLive(typeof(B12CpHook), 1, "sCpSkill", sCpSkill, null, "sCpAdjust", sCpAdjust, 2, "sCpChance", sCpChance, null, "sCpChance", sCpChance, "static");
                 case "catgymwatch": return EpLive(typeof(BCgHook), 1);
                 case "catnamecache": return EpJoin(EpLive(typeof(BuffParseHook), 0), EpLive(typeof(CatalogNameHook), 0));
@@ -505,6 +505,7 @@ namespace Ts3Fixes
                 case "unseenenv": return EpLive(typeof(EnvScoreHook), 0, "sSimUpdateSim", sSimUpdateSim, null);
                 case "unseenfbarrive": return EpLive(typeof(RouteBackoffHook), 4);
                 case "unseenfbghost": return EpLive(typeof(RouteBackoffHook), 4);
+                case "unseenfbgohere": return EpLive(typeof(UfFinishActionHook), 0);
                 case "unseenfbleave": return EpLive(typeof(RouteBackoffHook), 4);
                 case "unseenfbnosync": return EpLive(typeof(RouteBackoffHook), 4);
                 case "unseenfbplan": return EpLive(typeof(RouteBackoffHook), 4);

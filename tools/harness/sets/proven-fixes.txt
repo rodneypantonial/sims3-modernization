@@ -68,3 +68,5 @@
 #   doorshare
 # perf: exact one-pass CommodityInteractionMap.RemoveObject (docs/313, 2026-11-21), default off, NOT RUN:
 #   commodmapfast commodmapshadow
+# compat (docs/328 §7.5, 2026-11-23), default off, NOT RUN: GoHere trips for the unseen fallback (inferred safe); mod quit-handler guard
+#   unseenfbgohere modquitguard
