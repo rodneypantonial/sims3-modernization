@@ -1,5 +1,5 @@
 {
- "note": "pausegate-spread-correct-1123 (docs/205 §2.3c, WRITTEN, not run): correctness of the spread-pass pause gate on ts3fixes.package.pausegate2 (bugfix/pausegate-spread-1123): master set m1123 asi + ini (0.36.299-m1123, no native change), release defaults (easpreadlots / pets / decay, overwatchchain, overwatchstuckslice, errortrapspread, savecleanup ON). Bin state apex (Apex latest + RTX Remix bridge). Correctness only, no timing. Bundle: also reruns the dead-ref pause repro on the same build. Est ~30 min.",
+ "note": "pausegate-spread-correct-1123 (docs/205 §2.3d, WRITTEN, not run): correctness of the spread-pass pause gate on ts3fixes.package.pausegate2b (bugfix/pausegate-spread-1123): master set m1123 asi + ini (0.36.299-m1123, no native change), release defaults (easpreadlots / pets / decay, overwatchchain, overwatchstuckslice, errortrapspread, savecleanup ON). Bin state apex (Apex latest + RTX Remix bridge). Correctness only, no timing. Bundle: also reruns the dead-ref pause repro on the same build. Est ~30 min.",
  "rewind": "off",
  "stopQueueOnFail": false,
  "jobs": [
@@ -8,8 +8,8 @@
    "note": "[est 15 min] Repro pausegate-spread-check (BP 10 min, release defaults). Pass: every mustMatch step holds: all spread passes started while paused; after 60 s paused done +0, every started pass waited, household relationships (pairs / summed liking) and inventories unchanged; after the unpause every pass finished; in CAS and in Buy/Build done +0 and household unchanged, the passes finish back in live; ScriptErrors 0; the save guard keeps Baseline-BP unchanged. FAIL with done > 0 while paused or in a mode = the gate missed a path.",
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
-   "fixesPackage": "game-copy/ts3fixes.package.pausegate2",
-   "pinReason": "bugfix/pausegate-spread-1123 (docs/205 §2.3c): master set m1123 asi + ini with ts3fixes.package.pausegate2 (pausegate1 + WaitWhileFrozen in EaSpread / OverwatchSpread / OverwatchStuck / ErrorTrapSpread / SaveCleanupSpread, PauseGateCheck); agent: master m1123 (the repro reads counters through PauseGateCheck)",
+   "fixesPackage": "game-copy/ts3fixes.package.pausegate2b",
+   "pinReason": "bugfix/pausegate-spread-1123 (docs/205 §2.3d): master set m1123 asi + ini with ts3fixes.package.pausegate2b (pausegate1 + WaitWhileFrozen (SpreadGate.cs) in EaSpread, the GeneticsPet.SleepIfPossible hook / OverwatchSpread / OverwatchStuck / ErrorTrapSpread / SaveCleanupSpread, SpreadGateCheck); agent: master m1123 (the repro reads counters through SpreadGateCheck)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"
@@ -67,8 +67,8 @@
    "note": "[est 15 min, pausegate2 rerun: DrWaitWhileFrozen now goes through the shared WaitWhileFrozen] Repro pause-cas-buy-check (BP 10 min, release defaults). Pass: every mustMatch step holds: sweep started while paused, after 60 s paused slices +0 / passes +0 / refused +0 / pausedwaits > 0 / task alive; after the unpause the same pass completes (passes +1, refused +0); in CAS and in Buy/Build slices +0 and passes +0; ScriptErrors 0; household untouched (every pausestate step must read 'household N->N' for the active household's member count, and the last one '| safe' = no active member invalid; the save guard keeps Baseline-BP unchanged). FAIL with slices > 0 while paused = the gate missed a path.",
    "asi": "game-copy/ts3native.asi.m1123",
    "iniBase": "game-copy/ts3native.ini.m1123",
-   "fixesPackage": "game-copy/ts3fixes.package.pausegate2",
-   "pinReason": "bugfix/pausegate-spread-1123 (docs/205 §2.3c): master set m1123 asi + ini with ts3fixes.package.pausegate2 (pausegate1 + WaitWhileFrozen in EaSpread / OverwatchSpread / OverwatchStuck / ErrorTrapSpread / SaveCleanupSpread, PauseGateCheck); agent: master m1123 (the repro reads counters through PauseGateCheck)",
+   "fixesPackage": "game-copy/ts3fixes.package.pausegate2b",
+   "pinReason": "bugfix/pausegate-spread-1123 (docs/205 §2.3d): master set m1123 asi + ini with ts3fixes.package.pausegate2b (pausegate1 + WaitWhileFrozen (SpreadGate.cs) in EaSpread, the GeneticsPet.SleepIfPossible hook / OverwatchSpread / OverwatchStuck / ErrorTrapSpread / SaveCleanupSpread, SpreadGateCheck); agent: master m1123 (the repro reads counters through SpreadGateCheck)",
    "releaseDefaults": true,
    "gameArgs": [
     "-disablestoryprogression"

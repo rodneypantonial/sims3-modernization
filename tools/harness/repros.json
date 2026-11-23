@@ -116734,9 +116734,9 @@
   {
     "id": "pausegate-spread-check",
     "bug": "audit 2026-11-23: released spread passes acted while paused or out of live mode: venue cleanup and relationship decay (easpreadlots / easpreaddecay) checked only that the world exists, the pet build (easpreadpets) and Overwatch / ErrorTrap task starts had no gate, Overwatch chain / StuckCheck slices and ErrorTrap slices resumed while paused, the save cleanup spread ended out of live mode but not on pause",
-    "fix": "ts3fixes SimFrozen.cs WaitWhileFrozen before every slice of EaSpread.cs, OverwatchSpread.cs, OverwatchStuck.cs, ErrorTrapSpread.cs, SaveCleanupSpread.cs: paused or clock stopped = wait with the place kept (counters 1728-1733); out of live mode our own pass tasks wait too, the save cleanup ends as before, yields inside Overwatch / ErrorTrap code act as before. docs/205 §2.3c",
+    "fix": "ts3fixes SpreadGate.cs WaitWhileFrozen before every slice of EaSpread.cs, OverwatchSpread.cs, OverwatchStuck.cs, ErrorTrapSpread.cs, SaveCleanupSpread.cs: paused or clock stopped = wait with the place kept (counters 1728-1733); out of live mode our own pass tasks wait too, the save cleanup ends as before, yields inside Overwatch / ErrorTrap code act as before. docs/205 §2.3d",
     "save": "Baseline-BP",
-    "note": "Release defaults. PauseGateCheck start runs every spread pass now without its alarm (lots, pets = test stray cat, decay, owinv / et only with NRaas Overwatch / ErrorTrap loaded, sc); mark / state print passes finished and frames waited per group since the mark, and the active household fingerprint (relationship pairs / summed liking, inventory items). Started paused, so every first slice must wait.",
+    "note": "Release defaults. SpreadGateCheck start runs every spread pass now without its alarm (lots, pets = test stray cat, decay, owinv / et only with NRaas Overwatch / ErrorTrap loaded, sc); mark / state print passes finished and frames waited per group since the mark, and the active household fingerprint (relationship pairs / summed liking, inventory items). Started paused, so every first slice must wait.",
     "steps": [
       {
         "cmd": "cas_state",
@@ -116771,7 +116771,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "mark"
           ]
@@ -116781,7 +116781,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "start"
           ]
@@ -116793,7 +116793,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "state"
           ]
@@ -116813,7 +116813,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "state"
           ]
@@ -116832,7 +116832,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "start"
           ]
@@ -116858,7 +116858,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "mark"
           ]
@@ -116868,7 +116868,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "state"
           ]
@@ -116901,7 +116901,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "state"
           ]
@@ -116920,7 +116920,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "start"
           ]
@@ -116945,7 +116945,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "mark"
           ]
@@ -116963,7 +116963,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "state"
           ]
@@ -116999,7 +116999,7 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.PauseGateCheck",
+          "path": "Ts3Fixes.Fixes.SpreadGateCheck",
           "args": [
             "state"
           ]

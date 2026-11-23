@@ -22,25 +22,5 @@ namespace Ts3Fixes
                     Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause, false)) return true;
             return SimFrozenCore.ClockStill(SimClock.CurrentTicks, Environment.TickCount, ref sSfTicks, ref sSfMovedMs);
         }
-
-        // The wait every spread pass runs before a slice (docs/205 §2.3c): while SimFrozenOrNotLive, a frame at a time with the
-        // caller's place kept, so the pass finishes after unpause. -1 = stop() said stop (the caller's existing end), 0 = act
-        // now, 1 = act after waiting. c[slot] counts frames waited. Callers inside a task only (Simulator.Sleep).
-        static int WaitWhileFrozen(int slot, Gate stop)
-        {
-            int[] c = PatchCounters();
-            for (int waited = 0; ; waited = 1)
-            {
-                if (stop()) return -1;
-                if (!SimFrozenOrNotLive()) return waited;
-                c[slot]++;
-                Sims3.SimIFace.Simulator.Sleep(0);
-            }
-        }
-
-        // stop() for a yield inside another mod's or EA's code (Overwatch's StuckCheck, ErrorTrap's load-up chain): wait only
-        // while paused or the clock stopped in live mode; out of live mode (loading, CAS, Buy/Build, Edit Town, travel) act as
-        // before, so a load-time caller never waits for a live mode that only comes after it returns.
-        static bool NotLiveOrGone() { return !GameStates.IsLiveState || GameStates.IsTravelling || WorldGone(); }
     }
 }

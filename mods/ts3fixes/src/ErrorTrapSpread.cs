@@ -108,7 +108,7 @@ namespace Ts3Fixes
                 Delegate.CreateDelegate(sEtLogger, typeof(Fixes).GetMethod("EtCountDebugLog")) };
         }
 
-        // A tick, then (docs/205 §2.3c) a wait while frozen: stop = WorldGone in our pass task (waits through CAS / Buy / Build),
+        // A tick, then (docs/205 §2.3d) a wait while frozen: stop = WorldGone in our pass task (waits through CAS / Buy / Build),
         // NotLiveOrGone inside ErrorTrap's load-up chain (waits only while paused in live mode; never holds a load).
         static void EtSleep(Gate stop)
         {

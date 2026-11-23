@@ -84,7 +84,7 @@ namespace Ts3Fixes
             public CleanupPhase(Gather items, Action<object> step) { Items = items; Step = step; }
         }
 
-        // docs/205 §2.3c: paused or the clock stopped = wait with the pass's place kept ([1733] frames); unsafe (not live,
+        // docs/205 §2.3d: paused or the clock stopped = wait with the pass's place kept ([1733] frames); unsafe (not live,
         // travel, invalid household member) = stop as before, counted refused.
         static int ScWaitWhileFrozen(int[] c)
         {

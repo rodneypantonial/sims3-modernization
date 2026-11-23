@@ -114,7 +114,7 @@ namespace Ts3Fixes
         // spacing the types (OwAlarmHook).
         static void OwChainTheirs()
         {
-            if (WaitWhileFrozen(1731, WorldGone) < 0) { OwLog("chain dropped: world gone"); return; } // live and running only (docs/205 §2.3c)
+            if (WaitWhileFrozen(1731, WorldGone) < 0) { OwLog("chain dropped: world gone"); return; } // live and running only (docs/205 §2.3d)
             PatchCounters()[244]++;
             sOwChaining = true;
             sOwChainStop = false;
@@ -145,7 +145,7 @@ namespace Ts3Fixes
                 {
                     Simulator.Sleep(0);
                     PatchCounters()[245]++;
-                    WaitWhileFrozen(1731, WorldGone); // paused, clock stopped or out of live mode: the next type waits (docs/205 §2.3c)
+                    WaitWhileFrozen(1731, WorldGone); // paused, clock stopped or out of live mode: the next type waits (docs/205 §2.3d)
                     if (WorldGone()) { sOwChainStop = true; OwLog("chain stopped: world gone"); return; }
                 }
                 object option = this;

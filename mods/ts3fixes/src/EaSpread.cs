@@ -61,6 +61,8 @@ namespace Ts3Fixes
             else Patch(typeof(LotManager), "CleanUpLotsAndInventories", Type.EmptyTypes, typeof(LotCleanupHook), "CleanHook", "CleanOrig");
 
             Patch(typeof(PetPoolManager), "AlarmCallBack", Type.EmptyTypes, typeof(PetPoolHook), "AlarmHook", "AlarmOrig");
+            if (!Patch(typeof(GeneticsPet), "SleepIfPossible", Type.EmptyTypes, typeof(PetSleepHook), "SleepHook", "SleepOrig"))
+                AppliedLog().Add("easpreadpets: GeneticsPet.SleepIfPossible not hooked, a pause mid-build lets EA's outfit steps finish (docs/205 §2.3d)");
             sCreatePet = typeof(PetPoolManager).GetMethod("CreatePetByType", st, null, new Type[] { typeof(PetPoolType) }, null);
             sPoolAlarm = typeof(PetPoolManager).GetField("sPoolAlarm", st);
             if (sPoolAlarm == null || sPoolAlarm.FieldType != typeof(AlarmHandle)) { sPoolAlarm = null; AppliedLog().Add("easpreadpets: PetPoolManager.sPoolAlarm not found, no duplicate-chain guard"); }
@@ -94,7 +96,7 @@ namespace Ts3Fixes
         }
 
         // Runs the pass a slice per tick. False when the world went away meanwhile (the rest is dropped). Paused, clock stopped
-        // or out of live mode: waits before the slice with its place kept (docs/205 §2.3c), c[waitSlot] frames.
+        // or out of live mode: waits before the slice with its place kept (docs/205 §2.3d), c[waitSlot] frames.
         static bool RunSliced<T>(SlicedPass<T> pass, Action<T> work, int maxItems, int waitSlot, ref int ticks, ref long maxUs)
         {
             StopWatch w = EaWatch();
@@ -468,19 +470,33 @@ namespace Ts3Fixes
             c[184]++;
             sPetTask = Simulator.AddObject(new LoopTask(delegate
             {
-                // the build starts only live and running (docs/205 §2.3c); shortcut: EA's own sleeps inside body are not gated,
-                // a pause mid-build lets the CAS steps finish as in the game's path
+                // the build starts only live and running, and waits again at each of EA's sleep points (PetSleepHook, docs/205 §2.3d)
                 if (WaitWhileFrozen(1729, WorldGone) < 0) { EaLog(what + " (ours) dropped: world gone"); return; }
-                int before = PetsInPools();
+                int before = PetsInPools(), waits0 = c[1729];
                 long t0 = Simulator.TicksElapsed();
                 try { body(); }
                 catch (Exception e) { EaLog(what + " (ours) failed: " + e.Message); }
-                int ticks = (int)(Simulator.TicksElapsed() - t0) + 1, made = PetsInPools() - before;
+                int ticks = (int)(Simulator.TicksElapsed() - t0) + 1 - (c[1729] - waits0), made = PetsInPools() - before; // waited frames are not build ticks
                 c[185] += Math.Max(0, made);
                 c[186] += ticks;
                 if (ticks > c[187]) c[187] = ticks;
                 EaLog(what + " (ours): pets in pools " + before + " -> " + (before + made) + ", " + ticks + " ticks");
             }));
+        }
+
+        // GeneticsPet.SleepIfPossible (private static, EA's sleep points between the pet build's outfit steps): EA's body (sleep
+        // when the caller may yield [verified, decompiled]) through the stub, then, only in our pet task, a wait while paused / clock stopped /
+        // out of live mode, so a pause mid-build holds the rest of the build (docs/205 §2.3d). The game's own path runs it in
+        // an alarm, which may not yield: one tick, never across a pause. Any other caller (CAS pet creation, adoption) gets
+        // EA's body only. Stub kept (a Sim's saved stack may sit in it: SavedStacks.cs remap, docs/242).
+        public static class PetSleepHook
+        {
+            public static void SleepHook()
+            {
+                SleepOrig();
+                if (sPetTask.IsValid && Simulator.CurrentTask.Value == sPetTask.Value && Simulator.CheckYieldingContext(false)) WaitWhileFrozen(1729, WorldGone);
+            }
+            public static void SleepOrig() { } // receives GeneticsPet.SleepIfPossible's original body
         }
 
         public static class PetPoolHook
