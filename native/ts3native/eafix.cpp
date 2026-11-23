@@ -1000,15 +1000,13 @@ struct VbDelayCounters { volatile LONG ownerOn, wrappers, owners, ownerZeroed, f
 // we cleared, blocks freed, freed early (ring full), queued now, most queued at once, world load / quit flushes.
 extern "C" __declspec(dllexport) VbDelayCounters ts3native_vbdelay = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static DWORD g_vqMs;
-// EA 1.69.47: the owner dtor and the game free are mapped (docs/51 V row, Lenovo session); the VB wrapper dtors and the
-// alias copy site are not, so EA gets the owner delay only (wrappers freed at once as in vanilla, aliases untracked).
+// EA 1.69.47: the owner dtor, the game free and the alias copy are mapped (docs/51 V-604-1, Lenovo session); the VB wrapper
+// dtors are not (VbFreeDelay, feature/ea169-parity-a), so EA gets the owner delay + alias clear, wrappers freed at once.
 static const DWORD kVqFree = TS3A(0x004E3F70), kVoDtor = TS3A(0x00A85DF0);  // retail 1.67: row 0 (SKIP below)
 #ifndef TS3A_TABLE
 static const DWORD kVqDelA = 0x0061A340, kVqDelB = 0x0061A410;
-static const DWORD kAlSite = 0x00A89696, kAlCopy = 0x00A89030;
-#else
-static const DWORD kAlSite = 0, kAlCopy = 0;  // EA 1.69: no rows for the alias copy
 #endif
+static const DWORD kAlSite = TS3A(0x00A89696), kAlCopy = TS3A(0x00A89030);  // EA 1.69 mapped (V-604-1); retail rows 0 = untracked
 static const u8 kVqPro[] = {0x56, 0x8B, 0xF1, 0x57, 0x8D, 0x7E, 0x08};  // push esi ; mov esi,ecx ; push edi ; lea edi,[esi+8]
 static const u8 kVoPro[] = {0x56, 0x8B, 0xF1, 0x8B, 0x4E, 0x70};        // push esi ; mov esi,ecx ; mov ecx,[esi+70h]
 typedef void*(__fastcall* VqDelFn)(u8* self, void* edx, DWORD flags);

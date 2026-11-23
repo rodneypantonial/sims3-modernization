@@ -827,6 +827,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x009B0530, 0x009AED00},
     {0x009C1B00, 0x009F0890},
     {0x00A85DF0, 0x00000000},
+    {0x00A89030, 0x00000000},
+    {0x00A89696, 0x00000000},
     {0x00AABB80, 0x00AAA240},
     {0x00AABBC0, 0x00AAA280},
     {0x00AABE33, 0x00AAA4F3},
@@ -1669,7 +1671,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x01234360, 0x01235360},
     {0x01234374, 0x01235374},
 };
-constexpr int ts3addr_count = 1664;
+constexpr int ts3addr_count = 1666;
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)
 // unresolved: 0x005BF1FB xref-none native/ts3native/vcallsites3.h:5
 // unresolved: 0x0060AA00 xref-none native/ts3native/allocsites-owners.h:16 (+1)
@@ -1774,3 +1776,5 @@ constexpr int ts3addr_count = 1664;
 // unresolved: 0x01183538 no-retail-1.67-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x0118353C no-retail-1.67-address native/ts3native/watergrid.cpp (Steam-only [WaterGrid] Par, docs/100 §14)
 // unresolved: 0x00A85DF0 no-retail-1.67-address native/ts3native/eafix.cpp ([EaCrashFixes] VbOwnerDelay, docs/67 §44.1)
+// unresolved: 0x00A89030 no-retail-1.67-address native/ts3native/eafix.cpp ([EaCrashFixes] VbOwnerDelay aliases, docs/67 §44.1)
+// unresolved: 0x00A89696 no-retail-1.67-address native/ts3native/eafix.cpp ([EaCrashFixes] VbOwnerDelay aliases, docs/67 §44.1)

@@ -4,10 +4,10 @@
   "jobs": [
     {
       "id": "bp-vbowner-correct-1",
-      "asi": "game-copy/ts3native.asi.vbowner3",
+      "asi": "game-copy/ts3native.asi.vbowner4",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner3 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
+      "pinReason": "asi 0.36.299-vbowner4 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -32,7 +32,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner3 ": 1,
+        "^ts3native 0.36.299-vbowner4 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
@@ -44,12 +44,12 @@
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner3 ": {
+        "^ts3native 0.36.299-vbowner4 ": {
           "match": [
-            "ts3native 0.36.299-vbowner3 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner4 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-vbowner2 2026-11-23 21:00:00"
+            "ts3native 0.36.299-vbowner3 2026-11-23 22:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
@@ -117,10 +117,10 @@
     },
     {
       "id": "bp-vbowner-correct-2",
-      "asi": "game-copy/ts3native.asi.vbowner3",
+      "asi": "game-copy/ts3native.asi.vbowner4",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner3 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
+      "pinReason": "asi 0.36.299-vbowner4 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -145,7 +145,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner3 ": 1,
+        "^ts3native 0.36.299-vbowner4 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
@@ -157,12 +157,12 @@
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner3 ": {
+        "^ts3native 0.36.299-vbowner4 ": {
           "match": [
-            "ts3native 0.36.299-vbowner3 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner4 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-vbowner2 2026-11-23 21:00:00"
+            "ts3native 0.36.299-vbowner3 2026-11-23 22:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
@@ -230,10 +230,10 @@
     },
     {
       "id": "bp-vbowner-correct-3",
-      "asi": "game-copy/ts3native.asi.vbowner3",
+      "asi": "game-copy/ts3native.asi.vbowner4",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner3 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
+      "pinReason": "asi 0.36.299-vbowner4 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -258,7 +258,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner3 ": 1,
+        "^ts3native 0.36.299-vbowner4 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
@@ -270,12 +270,12 @@
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner3 ": {
+        "^ts3native 0.36.299-vbowner4 ": {
           "match": [
-            "ts3native 0.36.299-vbowner3 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner4 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-vbowner2 2026-11-23 21:00:00"
+            "ts3native 0.36.299-vbowner3 2026-11-23 22:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
@@ -343,10 +343,10 @@
     },
     {
       "id": "bp-vbowner-correct-4",
-      "asi": "game-copy/ts3native.asi.vbowner3",
+      "asi": "game-copy/ts3native.asi.vbowner4",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner3 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
+      "pinReason": "asi 0.36.299-vbowner4 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -371,7 +371,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner3 ": 1,
+        "^ts3native 0.36.299-vbowner4 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
@@ -383,12 +383,12 @@
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner3 ": {
+        "^ts3native 0.36.299-vbowner4 ": {
           "match": [
-            "ts3native 0.36.299-vbowner3 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner4 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-vbowner2 2026-11-23 21:00:00"
+            "ts3native 0.36.299-vbowner3 2026-11-23 22:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
@@ -456,10 +456,10 @@
     },
     {
       "id": "bp-vbowner-correct-5",
-      "asi": "game-copy/ts3native.asi.vbowner3",
+      "asi": "game-copy/ts3native.asi.vbowner4",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner3 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
+      "pinReason": "asi 0.36.299-vbowner4 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -484,7 +484,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner3 ": 1,
+        "^ts3native 0.36.299-vbowner4 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
@@ -496,12 +496,12 @@
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner3 ": {
+        "^ts3native 0.36.299-vbowner4 ": {
           "match": [
-            "ts3native 0.36.299-vbowner3 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner4 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-vbowner2 2026-11-23 21:00:00"
+            "ts3native 0.36.299-vbowner3 2026-11-23 22:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
@@ -569,10 +569,10 @@
     },
     {
       "id": "bp-vbowner-correct-6",
-      "asi": "game-copy/ts3native.asi.vbowner3",
+      "asi": "game-copy/ts3native.asi.vbowner4",
       "iniBase": "game-copy/ts3native.ini.vbowner1",
       "fixesPackage": "game-copy/ts3fixes.package.hf031b",
-      "pinReason": "asi 0.36.299-vbowner3 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
+      "pinReason": "asi 0.36.299-vbowner4 = master m1123 + [EaCrashFixes] VbOwnerDelay (owners + aliases) + VbGuard owner ring (bugfix/vb-owner-uaf-1123); ini vbowner1 (master ini + VbOwnerDelay=1); ts3fixes hf031b = the package of the §44 runs; agent ts3agent.package.vbowner2 (game-copy/ts3agent.package.vbowner2: buy_delete_objects) installed into the worktree build/ before the run",
       "save": "Baseline-BP",
       "noiseCheck": false,
       "shadowCheck": false,
@@ -597,7 +597,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.299-vbowner3 ": 1,
+        "^ts3native 0.36.299-vbowner4 ": 1,
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": 1,
         "^OK   ea fix: VbFreeDelay .docs/67 §44.: VB wrappers freed 2000 ms": 1,
         "^OK   ea fix: VbOwnerDelay .docs/67 §44\\.1.: draw owners of 0xA85DF0 freed 2000 ms": 1,
@@ -609,12 +609,12 @@
         "^crash forensics: VB guard at AV": 0
       },
       "regexCases": {
-        "^ts3native 0.36.299-vbowner3 ": {
+        "^ts3native 0.36.299-vbowner4 ": {
           "match": [
-            "ts3native 0.36.299-vbowner3 2026-11-24 10:00:00"
+            "ts3native 0.36.299-vbowner4 2026-11-24 10:00:00"
           ],
           "noMatch": [
-            "ts3native 0.36.299-vbowner2 2026-11-23 21:00:00"
+            "ts3native 0.36.299-vbowner3 2026-11-23 22:00:00"
           ]
         },
         "^crash forensics: VB guard .docs/67 §44. on: release ring 2048, owner delete ring 2048": {
