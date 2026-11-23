@@ -37,6 +37,7 @@
 #   clipwait clipwaithh clipwaitlog
 #   reachuse reachusehh reachuselog
 #   linewaitlog rhshare rhsharehh servingshare servingsharehh
+#   showertogether showertogetherhh showerpee showerpeehh showersharelog
 #   awardkeep boatgetoutguard bsrefund convturn eanullguards indoorcap
 #   ageupdupinst boatroutenull motivesnohousehold overwatchresetgone stagedarrival
 #   overwatchspread overwatchstucknotice petfireplan posturepopcycle simfestkeep socialworkeronlot splashroof unigradkeep
