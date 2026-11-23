@@ -113963,6 +113963,266 @@
     ]
   },
   {
+    "id": "vb-owner-delete-stress",
+    "bug": "2026-11-22 tester crash with VbFreeDelay on: the draw owner of 0xA85DF0 was freed and reused while a queued draw 0xA84D00 still read its +0x70 (bridge SetStreamSource AV on a string); docs/67 §44.1",
+    "fix": "[EaCrashFixes] VbOwnerDelay=1 (0.36.299-vbowner1, needs VbFreeDelayMs > 0): owner freed VbFreeDelayMs after its dtor, +0x70 cleared",
+    "save": "any world with an active household on a home lot (Baseline-BP)",
+    "note": "apex-buy-entry-stress plus 4 delete rounds (25 EA objects placed on the home lot in view, then destroyed) between the Buy entries. The deletes run in live mode (remove_objects is live only; the tester's were Buy-mode deletes): Buy-mode deletes need a sell_object target binding in ts3agent [follow-up]. Owner deletes are counted by the flush lines and the VbGuard owner ring.",
+    "expect": "no crash, 0 VB BAD, ea fix: VbFreeDelay first draw owner line, flush line owners > 0; VbGuard \"VB late owner draw\" lines = late draws the fix turned into NULL streams",
+    "steps": [
+      {
+        "cmd": "cas_state",
+        "waitS": 1,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 12,
+        "note": "Buy entry #1",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "buy_catalog"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 8,
+        "note": "back to live #1",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {
+          "sim": "active",
+          "height": 12,
+          "back": 12
+        },
+        "waitS": 2,
+        "note": "camera on the active Sim at home: the placed objects are in view"
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "ea",
+          "lot": "home",
+          "count": 25,
+          "skip": 0
+        },
+        "waitS": 20,
+        "note": "delete round 1: 25 visible objects on the home lot"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 10,
+        "note": "delete round 1: all 25 destroyed while in view (0xA85DF0 owner deletes)"
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 12,
+        "note": "Buy entry #2",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "buy_catalog"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 8,
+        "note": "back to live #2",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {
+          "sim": "active",
+          "height": 12,
+          "back": 12
+        },
+        "waitS": 2,
+        "note": "camera on the active Sim at home: the placed objects are in view"
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "ea",
+          "lot": "home",
+          "count": 25,
+          "skip": 25
+        },
+        "waitS": 20,
+        "note": "delete round 2: 25 visible objects on the home lot"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 10,
+        "note": "delete round 2: all 25 destroyed while in view (0xA85DF0 owner deletes)"
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 12,
+        "note": "Buy entry #3",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "buy_catalog"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 8,
+        "note": "back to live #3",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {
+          "sim": "active",
+          "height": 12,
+          "back": 12
+        },
+        "waitS": 2,
+        "note": "camera on the active Sim at home: the placed objects are in view"
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "ea",
+          "lot": "home",
+          "count": 25,
+          "skip": 50
+        },
+        "waitS": 20,
+        "note": "delete round 3: 25 visible objects on the home lot"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 10,
+        "note": "delete round 3: all 25 destroyed while in view (0xA85DF0 owner deletes)"
+      },
+      {
+        "cmd": "buy_open",
+        "waitS": 12,
+        "note": "Buy entry #4",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "buy_catalog"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "build_mode",
+        "args": {
+          "on": false
+        },
+        "waitS": 8,
+        "note": "back to live #4",
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "camera_to_tagged",
+        "args": {
+          "sim": "active",
+          "height": 12,
+          "back": 12
+        },
+        "waitS": 2,
+        "note": "camera on the active Sim at home: the placed objects are in view"
+      },
+      {
+        "cmd": "place_objects",
+        "args": {
+          "filter": "ea",
+          "lot": "home",
+          "count": 25,
+          "skip": 75
+        },
+        "waitS": 20,
+        "note": "delete round 4: 25 visible objects on the home lot"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 10,
+        "note": "delete round 4: all 25 destroyed while in view (0xA85DF0 owner deletes)"
+      }
+    ]
+  },
+  {
     "id": "commodmap-fast-check",
     "bug": "CommodityInteractionMap.RemoveObject removes each pair of a moved object from each commodity list with List.Remove (one pair.Equals per element from the start): k pairs on a list of n cost ~k*n Equals chains; with ~1070 packages a mod moving many objects took 57 s / 13 s (docs/856 §4, I-566-1)",
     "fix": "ts3fixes CommodMapFast.cs: commodmapfast (exact one-pass removal per list) and commodmapshadow (plan + EA + compare), both default off, docs/313",
