@@ -52,6 +52,7 @@ State as of 2026-11-23 07:45 PHT. "Merged" = ancestor of master.
 | 12 | Our loop cost: `deadrefcadence`, `viewerpushdelta` | 330 | `feature/ts3fixes-loop-cost-1122` (707ebb1c2) | `ts3fixes.package.ts3fixes-loop-cost-1122c` 4fd939842e0e (+ b, base) | both ts3fixes, default **ON** (fixes to ON loops; off = the pass as before) | correctness 13/14; `bp-conversation-gone-check-cadence` FAIL (2026-11-22, and 2026-11-23 07:29 with 1 new script error); rerun 3 + timing armed (`probe-out/loopcost-conv3-wait-1123.sh`) | open |
 | 13 | Far-Sim model design (tiers H/T1-T4, P0-P8, decisions 1-9, R1-R3) | 324 | `feature/far-sim-model-1122` (ce62dc906) | none | planned `farsim` / `farsimt2` / `farsimt3` / `farsimt4` (all off) | docs only | open |
 | 14 | Far-object model design (lots L1-L3, compute everything, E1-E6, P0-P8) | 331 | `feature/far-object-model-1123` (b188cb1b4) | none | planned `farobjlot` / `farobjfire` / `farobjtraffic` / `farobjworld`, `[Diag] FarObjProbe` (all off) | docs only | open |
+| 15 | CP-12: L8 `JgPurge` drops destroyed Sims from `sJgPending`; L6 I-581-2 static look (stays open, docs/51) | 323 §5 | `bugfix/cp12-jgpurge-1123` | `ts3fixes.package.cp12-jgpurge-1123` 341cdf9d7b65 | inside `kJungleGymExitQueue` (ON) | queue `cp12-jgpurge-correct-1123` NOT RUN | open |
 
 Related, not unbounded work but on the path: docs/328 compat rules (`CompatResolve.cs` stand-down pattern, used by FO-9 and the
 decision on mods that tick held classes, docs/331 §12 #4); NRaas full audit (`feature/nraas-full-audit-1122`, facts already folded
