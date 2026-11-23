@@ -605,6 +605,11 @@ static class DeadRefsTest
         int KC = DescWriterScan.KCoworkers, KB = DescWriterScan.KFormerBoss;
         Check(Scan("Stfld", f, l) == KB, "writerscan: direct stfld is a FormerBoss write");
         Check(Scan("StNull", f, l) == 0, "writerscan: `= null` is a removal, not a write");
+        // LC-7f: the finding names its IL offset, opcode, field and the member it writes through (ts3native.log line)
+        Check(Scan("Stfld", f, l) == KB && DescWriterScan.Hit != null && DescWriterScan.Hit.StartsWith("IL_") && DescWriterScan.Hit.Contains(" stfld WsJob::FormerBoss <- "), "writerscan: hit names the store (" + DescWriterScan.Hit + ")");
+        Check(Scan("ListAdd", f, l) == KC && DescWriterScan.Hit != null && DescWriterScan.Hit.Contains(" ldfld WsJob::Coworkers -> call ") && DescWriterScan.Hit.Contains("Add"), "writerscan: hit names the list and its consumer (" + DescWriterScan.Hit + ")");
+        Check(Scan("Both", f, l) == (KC | KB) && DescWriterScan.Hit != null && DescWriterScan.Hit.Split(';').Length == 2, "writerscan: two kinds, two hits (" + DescWriterScan.Hit + ")");
+        Check(Scan("StNull", f, l) == 0 && DescWriterScan.Hit == null, "writerscan: no write, no hit");
         Check(Scan("StCond", f, l) == KB, "writerscan: `= c ? null : x` (store is a branch target) is a write");
         Check(Scan("StOther", f, l) == 0, "writerscan: another field is not a target");
         Check(Scan("Addr", f, l) == KB, "writerscan: ref to the field (ldflda) is a write");
@@ -679,6 +684,9 @@ static class DeadRefsTest
         Check(res.Unreadable == 0 && res.Mask == (KC | KB), "writerscan: assembly mask " + res.Mask + ", unreadable " + res.Unreadable);
         Check(res.PerKind[1] == 5 && res.PerKind[0] == 10, "writerscan: per kind formerboss " + res.PerKind[1] + " (5, Stfld allowed), coworkers " + res.PerKind[0] + " (10)");
         foreach (string line in res.Log) if (line.Contains("::Stfld ")) Check(false, "writerscan: allowed method logged");
+        bool at = res.Log.Count > 0;
+        foreach (string line in res.Log) if (!line.Contains(" at IL_") && !line.Contains("(unreadable")) at = false;
+        Check(at, "writerscan: every logged writer carries its IL offset (LC-7f)");
         // LC-7c pins: a hash match covers the method (only that signature), a mismatch leaves it scanned
         MethodInfo sm = typeof(WsSubjects).GetMethod("Stfld", BindingFlags.Static | BindingFlags.NonPublic);
         string an = typeof(WsSubjects).Assembly.GetName().Name;

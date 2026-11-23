@@ -644,3 +644,47 @@ false-positive rate.
 `[1778]` sim hours since the first phase-4 run of this load, `[1779]` most dirty-forced seed walks in one sim hour. Agent:
 `deadrefdescrev_sim_hours`, `_dirty_max_per_simh`, `_dirty_per_simh_x100` (`[1776]` x 100 / `[1778]`). The lc7 correctness
 jobs (smoke, correct, nraas, nraas-full) read them into the verdict; no threshold until a run shows the SP rate.
+
+## 15. LC-7f: the smoke's untrusted mask 3 found (simler90Extras), scan findings logged
+
+Built 2026-11-24 on `feature/lc7-desc-reverse-1123`, build lc7f, no new slots, same switch (default OFF).
+
+### 15.1 Failure
+
+`bp-lc7-smoke` (lc7e, BP test install) failed twice on `deadrefdescrev_untrusted=3`: coworkers + formerboss untrusted,
+`_writers_coworkers=1`, `_writers_formerboss=1`, chess / pregnancy 0, 12 assemblies, 12730 methods, 0 unreadable, pins
+2 hooked / 1 no-hook / 0 mismatch [verified, results jsonl]. One method wrote both kinds: a `CareerManager.mJob` / `mSchool`
+store (LC-7d counts those as both). The finding lines went only to the 40-line ShortcutLog ring.
+
+### 15.2 The writer
+
+Offline scan of every script assembly in the test install's Mods folder (`tools/static/desc-writer-scan.ts`, same
+DescWriterScan.cs and pins as the game):
+
+| Assembly | Result |
+|---|---|
+| simler90Extras (simler90 Gameplay Core Mod UPDATE242) | `simler90Extras.Other::SimDescriptionMergeTravelInfoCareer`: coworkers + formerboss |
+| NRaasErrorTrap, NRaasOverwatch, Ts3AgentPlugin, Ts3Fixes (this branch), fp.houseboatfix, LazyDuchess.SmoothPatch | none (offline-only .NET type-load failures aside) |
+
+Counts equal the game's (1 / 1 / 0 / 0) [verified offline; that the game's one writer is this method is inferred from the
+match, I-602-15]. Not ours, not a false positive: simler90's `SimDescription.MergeTravelInformation` calls it on travel
+return, and it stores `importedsim.CareerManager.mSchool.Clone()` (Coworkers / FormerBoss with it) into `mSchool`, plus job
+and retired-career clones into `QuitCareers` / `mRetiredCareer`, which phase 4 does not walk [verified, decompiled offline].
+The core-mod's own Sims3GameplaySystems stores mJob / mSchool only where EA does (`DWS_JOBS=1`: set_School, AssignJob,
+AssignSchool, ImportContent) [verified offline], so the LC-7e hooks cover it.
+
+### 15.3 Fix
+
+- Pin: `simler90Extras.Other::SimDescriptionMergeTravelInfoCareer(SimDescription,SimDescription)`, hash `c88127ea403a709c`
+  (C# hasher and `tools/autshadow-il-hashes.ts --hash-file` agree, all types load offline), hook "Dirty" (new slot shape S2V,
+  `DdPinS2V0Hook`): the next phase-4 run after a travel merge seeds. Another simler90 build = hash mismatch = kinds stay
+  untrusted (exact, slower).
+- Durable evidence: every scan line (summary, each finding, pin mismatch / refused) also goes to ts3native.log
+  (`DiagLine`, queued until the diag channel answers, retried on each `DdUntrusted` call). A finding now names
+  `IL_<offset> <opcode> <Type::field> <- <member stored from>` or `-> <member passed to>` (up to 2 per method), and the
+  reflection call for reflection hits (`DescWriterScan.Hit`, selftest cases in tools/selftest/deadrefs).
+
+### 15.4 Expected (test install, lc7f)
+
+Mask 0, pins 3 hooked / 1 no-hook / 0 mismatch / 0 refused; ts3native.log has `deadrefdescrev scan:` lines. The smoke keeps
+`deadrefdescrev_untrusted<=0` (the one third-party writer in that set is now pinned) and adds `_pins_hooked>=3`.

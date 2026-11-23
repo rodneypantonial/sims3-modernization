@@ -159,9 +159,56 @@ namespace Ts3Fixes
             return ScanIl(il, resolve, fields, lists, callee, null);
         }
 
+        // LC-7f: where the last ScanIl call found its writes, for the ts3native.log line: up to 2 of
+        // "IL_<offset> <opcode> <Type::field> <- / -> <the member it is stored from / passed to>", "; "-joined; null = none
+        public static string Hit;
+
+        static string OpName(int op)
+        {
+            switch (op)
+            {
+                case 0x7D: return "stfld"; case 0x80: return "stsfld"; case 0x7C: return "ldflda"; case 0x7F: return "ldsflda";
+                case 0x7B: return "ldfld"; case 0x7E: return "ldsfld"; default: return "op" + op.ToString("x");
+            }
+        }
+
+        // the member of a call / callvirt / newobj at ins[y], or its opcode
+        static string Through(List<Ins> ins, int y, Resolver resolve)
+        {
+            if (y < 0 || y >= ins.Count) return "end";
+            int o = ins[y].Op;
+            if (o != 0x28 && o != 0x6F && o != 0x73) return OpName(o);
+            string n = null;
+            try
+            {
+                MemberInfo mi = resolve(ins[y].Tok);
+                n = AutShadowCore.MemberName(mi); // null for generic declaring types (List`1): name them plainly
+                if (n == null && mi != null) n = (mi.DeclaringType != null ? GenericName(mi.DeclaringType) + "::" : "") + mi.Name;
+            }
+            catch (Exception) { }
+            return (o == 0x73 ? "newobj " : "call ") + (n ?? "token " + ins[y].Tok.ToString("x8"));
+        }
+
+        static void NoteHit(List<Ins> ins, int x, string name, Resolver resolve)
+        {
+            if (Hit != null && Hit.Split(';').Length >= 2) return;
+            int op = ins[x].Op;
+            string via;
+            if (op == 0x7D || op == 0x80) via = " <- " + Through(ins, x - 1, resolve);
+            else
+            {
+                int y = x + 1;
+                while (y < ins.Count && y <= x + 12 && ins[y].Op != 0x28 && ins[y].Op != 0x6F && ins[y].Op != 0x73) y++;
+                via = " -> " + Through(ins, y < ins.Count && y <= x + 12 ? y : x + 1, resolve);
+            }
+            string h = "IL_" + ins[x].At.ToString("x4") + " " + OpName(op) + " " + name + via;
+            Hit = Hit == null ? h : Hit + "; " + h;
+        }
+
         // strings: ldstr token -> string (null: no reflection guard)
         public static int ScanIl(byte[] il, Resolver resolve, Dictionary<string, int> fields, Dictionary<string, bool> lists, Callee callee, Str strings)
         {
+            Hit = null;
             Dictionary<int, bool> targets = new Dictionary<int, bool>();
             List<Ins> ins = Decode(il, targets);
             int mask = 0, named = 0;
@@ -177,7 +224,8 @@ namespace Ts3Fixes
                     if ((op == 0x28 || op == 0x6F || op == 0x73) && (tt == 0x0A || tt == 0x2B)) // reflection lives in mscorlib: MemberRef / MethodSpec
                     {
                         int g = Reflective(resolve(ins[x].Tok));
-                        if (g == 2) { mask = KAll; Reflect = true; } else if (g == 1) byName = true;
+                        if (g == 2) { mask = KAll; Reflect = true; Hit = (Hit == null ? "" : Hit + "; ") + "IL_" + ins[x].At.ToString("x4") + " " + Through(ins, x, resolve) + " (every kind)"; }
+                        else if (g == 1 && !byName) { byName = true; Hit = (Hit == null ? "" : Hit + "; ") + "IL_" + ins[x].At.ToString("x4") + " " + Through(ins, x, resolve) + " (by name)"; }
                         continue;
                     }
                 }
@@ -189,11 +237,11 @@ namespace Ts3Fixes
                 if (store)
                 {
                     bool nothing = x > 0 && !targets.ContainsKey(ins[x].At) && (ins[x - 1].Op == 0x14 || (ins[x - 1].Op == 0x73 && EmptyList(resolve(ins[x - 1].Tok))));
-                    if (!nothing) mask |= kind;
+                    if (!nothing) { mask |= kind; NoteHit(ins, x, name, resolve); }
                     continue;
                 }
-                if (addr) { if (!RefSafe(ins, x, resolve, callee)) mask |= kind; continue; }
-                if (lists.ContainsKey(name) && !ListSafe(ins, x, resolve, callee)) mask |= kind;
+                if (addr) { if (!RefSafe(ins, x, resolve, callee)) { mask |= kind; NoteHit(ins, x, name, resolve); } continue; }
+                if (lists.ContainsKey(name) && !ListSafe(ins, x, resolve, callee)) { mask |= kind; NoteHit(ins, x, name, resolve); }
             }
             if (byName && named != 0) { mask |= named; Reflect = true; }
             return mask;
@@ -385,6 +433,10 @@ namespace Ts3Fixes
             // M5 Woohooer V130: SimDescription.Pregnancy restored (MaleHaveBabyHomeEx.cs:120-129), Pregnancy.mDad copied (PregnancyProxy.cs:51)
             new Pin("NRaasWoohooer", "NRaas.WoohooerSpace.Interactions.MaleHaveBabyHomeEx", "Cleanup", "()", 0xd6c3b6cccf19b9b5UL, KPregnancy, "BabyCleanup"),
             new Pin("NRaasWoohooer", "NRaas.WoohooerSpace.Proxies.PregnancyProxy", "CopyPregnancy", "(" + kPreg + "," + kPreg + ")", 0x8f541ac5e93fe2c5UL, KPregnancy, "CopyPregnancy"),
+            // LC-7f (docs/336 §15): simler90 Gameplay Core Mod UPDATE242 (test install): its SimDescription.MergeTravelInformation calls
+            // Other.SimDescriptionMergeTravelInfoCareer, which stores a Clone of the imported Sim's School in mSchool (and its
+            // job / retired career into QuitCareers / mRetiredCareer, which phase 4 does not walk); a dirty hook seeds the next run
+            new Pin("simler90Extras", "simler90Extras.Other", "SimDescriptionMergeTravelInfoCareer", "(" + kSd + "," + kSd + ")", 0xc88127ea403a709cUL, KCoworkers | KFormerBoss, "Dirty"),
         };
 
         // The method p names in a (declared, by SigKey), or null
@@ -468,6 +520,7 @@ namespace Ts3Fixes
         {
             unreadable = false;
             Unresolved = Reflect = false;
+            Hit = null;
             try
             {
                 if (NoBody(m)) return 0;
@@ -518,7 +571,7 @@ namespace Ts3Fixes
                     if (bad) r.Unreadable++;
                     if (Unresolved) r.Unresolved++;
                     if (Reflect) r.Reflect++;
-                    if (k != 0) r.Add(k, an + " " + key + (bad ? " (unreadable: " + LastError + ")" : Reflect ? " (reflection)" : ""), logMax);
+                    if (k != 0) r.Add(k, an + " " + key + (bad ? " (unreadable: " + LastError + ")" : Reflect ? " (reflection)" : "") + (Hit != null ? " at " + Hit : ""), logMax);
                 }
             }
             sStrings.Clear();

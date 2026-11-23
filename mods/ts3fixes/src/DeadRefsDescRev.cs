@@ -120,7 +120,7 @@ namespace Ts3Fixes
         // The untrusted kinds, scanned on first use.
         static int DdUntrusted()
         {
-            if (sDdUntrusted >= 0) return sDdUntrusted;
+            if (sDdUntrusted >= 0) { DdScanFlush(); return sDdUntrusted; }
             int[] c = PatchCounters();
             StopWatch sw = StopWatch.Create(StopWatch.TickStyles.Microseconds);
             sw.Start();
@@ -156,13 +156,13 @@ namespace Ts3Fixes
                         List<string> mism = new List<string>();
                         foreach (KeyValuePair<DescWriterScan.Pin, MethodBase> pm in DescWriterScan.MatchPins(a, DescWriterScan.Pins, mism))
                         {
-                            if (pm.Key.Hook != null && !DdPinHook(pm.Key, pm.Value)) { c[1774]++; ShortcutLog("deadrefdescrev pin refused: " + n + " " + pm.Key.Key); continue; }
+                            if (pm.Key.Hook != null && !DdPinHook(pm.Key, pm.Value)) { c[1774]++; DdScanLine("deadrefdescrev pin refused: " + n + " " + pm.Key.Key); continue; }
                             c[pm.Key.Hook != null ? 1772 : 1775]++;
                             if (al == allowed) al = new Dictionary<string, bool>(allowed);
                             DescWriterScan.Cover(al, pm.Value);
                         }
                         c[1773] += mism.Count;
-                        foreach (string m in mism) ShortcutLog("deadrefdescrev pin hash mismatch: " + m);
+                        foreach (string m in mism) DdScanLine("deadrefdescrev pin hash mismatch: " + m);
                     }
                     // our hook classes are skipped: their stubs hold EA's original bodies (and their GetMethods was the 0x58D9B6 assert, docs/242)
                     DescWriterScan.ScanAssembly(a, a == own ? (Predicate<Type>)delegate(Type t) { return sSwapsByHook.ContainsKey(t); } : null,
@@ -173,12 +173,20 @@ namespace Ts3Fixes
             sDdScanUs = (int)sw.GetElapsedTime();
             sw.Dispose();
             sDdScan = r; sDdUntrusted = r.Mask;
-            ShortcutLog("deadrefdescrev scan: " + r.Assemblies + " assemblies, " + r.Methods + " methods, " + r.Unreadable + " unreadable, " + r.Unresolved + " unresolvable-token, "
+            DdScanLine("deadrefdescrev scan: " + r.Assemblies + " assemblies, " + r.Methods + " methods, " + r.Unreadable + " unreadable, " + r.Unresolved + " unresolvable-token, "
                 + r.Reflect + " reflection, pins " + c[1772] + " hooked / " + c[1775] + " no-hook / " + c[1773] + " mismatch / " + c[1774] + " refused, " + sDdScanUs + " us; untrusted " + DescWriterScan.Kinds(r.Mask));
-            foreach (string l in r.Log) ShortcutLog("deadrefdescrev scan: " + l);
+            foreach (string l in r.Log) DdScanLine("deadrefdescrev scan: " + l);
+            DdScanFlush();
             DdGauges(c);
             return sDdUntrusted;
         }
+
+        // LC-7f: the scan's lines also go to ts3native.log (DiagLine; each finding names its kinds, assembly, Type::Method and
+        // the IL offset, opcode, field and member it writes through). Kept until the diag channel takes them (the scan runs
+        // under the load screen), retried on each DdUntrusted call; one scan per process, so at most 2 + 40 + pins lines.
+        static readonly List<string> sDdScanLines = new List<string>();
+        static void DdScanLine(string l) { ShortcutLog(l); sDdScanLines.Add(l); }
+        static void DdScanFlush() { while (sDdScanLines.Count > 0 && DiagLine(sDdScanLines[0])) sDdScanLines.RemoveAt(0); }
 
         static bool sDdDirty; // LC-7d: the next phase-4 run seeds (walks every description)
         static float sDdStartH = -1f;
