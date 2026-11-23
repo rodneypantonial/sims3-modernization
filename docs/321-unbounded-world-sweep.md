@@ -265,3 +265,74 @@ Queue `unbounded-caps-correct-1122c` (smoke BP 2 min, then BP / IP / SV 10 min; 
 caps line has the lane C rows, and no caps line may show `asOl`, `dmx` or `aa` full > 0). Waiter
 `probe-out/queue/wait-unbounded-caps-1122c.sh` (not `chain-*`): waits for `probe-out/queue/ovf-rerun-1122.done` and no chain listed.
 Results: (pending, filled after the run).
+
+## 8. Lane A hub built: CP-1 lot generation counter + world event (2026-11-23, branch `feature/cp1-lotgen-1123`, 0.36.299-cp1)
+
+docs/332 package CP-1. Native only, `native/ts3native/lotstream.cpp`; no behaviour change, no consumer yet. Build
+`ts3native.asi.cp1-lotgen-1123`; queue `cp1-lothub-correct-1123` (not run). ST-12 (hub coverage) is still open; the
+coverage claims are docs/51 §591.
+
+### 8.1 What it does
+
+- `[LotHub] Enabled=1` (default 1, always on, measurement only; 0 = kill switch). `ApplyLotHub` checks both prologues
+  (`0xABD3C0` add execute, `0xABD3E0` remove execute, the bytes `[LotStream]` already checks) and hooks both or none; it
+  runs before `ApplyLotStream`, which now reuses those two detours (`LsAddHook` / `LsRemoveHook`) instead of hooking them
+  again. A different prologue (another mod's hook) = `SKIP lot hub`, counters stay 0. Apex does not own these two sites
+  (its `AXF_LOT` sites are `0xAC1130` and later; S3SS's object throttle detours `0xAC1130`, below the execute), so the hub
+  does not stand down for Apex.
+- Each add execute that runs fn `0xAC1130` and each remove execute that runs fn `0xAB4C00` bumps `lhAdds` / `lhRemoves`
+  and `lhLotGen` after the game's call returns. Other fns on those executes are not lot events.
+- The ts3fixes `world:` line (OnWorldLoadFinished, `userdiag.cpp` `UdWorldLoad`) and `world quit` line bump `lhWorldGen`
+  and `lhLotGen`. Both need `[UserDiag] Enabled=1` (default) and ts3fixes; without them only lot events count.
+- Read-back: `OK   lot hub: ready 0x3 (...)` at start, and `lot hub: <kind>, lot gen N (adds A, removes R), world gen W,
+  subscribers S` at every world event, at powers of two and at every 64th lot event.
+- `[Verify]`'s probe 65 `lotAddExec` (`0xABD3C0`, diagnostics, off) now finds the site taken and skips itself; the lot
+  add cost it measured is still in `[LotStream]` (`lotAdds` / `lotAddUs`).
+
+### 8.2 Handoff API for CP-2 and CP-3
+
+Counters (v223, `ts3native_counters`, registry row v223; all interlocked, monotonic, never reset):
+
+| Offset | Field | Meaning |
+|---|---|---|
+| +0x6B48 | `lhReady` | bit 1 add execute hooked, bit 2 remove execute hooked; 0 = no lot events (kill switch or another hook) |
+| +0x6B4C | `lhLotGen` | lot generation: +1 per lot add, lot remove, world load, world quit |
+| +0x6B50 | `lhWorldGen` | world generation: +1 per world load and world quit |
+| +0x6B54 | `lhAdds`, `lhRemoves` | lot add / remove fn runs seen |
+| +0x6B5C | `lhFired` | subscriber calls made |
+
+Native subscription (CP-3, same translation unit, include order after `lotstream.cpp`):
+
+```cpp
+enum { LH_ADD = 1, LH_REMOVE = 2, LH_WORLD_LOAD = 3, LH_WORLD_QUIT = 4 };
+typedef void (*LotHubFn)(int kind, const u8* lot, LONG gen, void* ctx);  // lot NULL for world kinds; gen = lhLotGen after the bump
+static bool LotHubSubscribe(LotHubFn fn, void* ctx);                     // install time only, 16 rows, no unsubscribe
+```
+
+Rules for consumers:
+- Subscribe from your own `Apply*` (loader thread, before the game runs), only when your own switch is on (default off).
+  Your switch, not the hub's, gates the behaviour.
+- The callback runs on the sim thread inside the game's lot add / remove execute (after the game's work) or inside the
+  ts3fixes text-line handler. Keep it short: clear or mark rows, no waits, no game calls, no locks the sim thread can
+  already hold.
+- `lot` is the `this` the execute passed to the fn (the lot object; id at `+0x48..+0x4C`, as `[LotStream]` logs it).
+- Threads other than the sim thread do not get callbacks: cache `lhLotGen` (or `lhWorldGen`) with your rows and drop them
+  when the live value differs. `lhReady == 0` means no lot events will come: keep today's behaviour (no hub-based
+  clearing) rather than assume "nothing changed".
+- A world event bumps `lhLotGen` too, so a consumer that only checks `lhLotGen` also catches world changes.
+
+Managed side (CP-2): ts3fixes already sees world load / quit itself (it sends the `world:` / `world quit` lines), so
+`OnWorldChange` needs no native call. If `OnLotLoad` needs the native lot generation, add a `UserDiag` op (registry
+"UserDiag ops") returning a byte of `lhLotGen` change since the last ask; the op answer is a `u8`, so a full counter read
+does not fit one call. Managed lot add / remove can also come from the game's own lot events; pick whichever ST-12 shows
+covers travel and Edit Town.
+
+### 8.3 Tests
+
+- Native selftest `TestLotHub` (`selftest.cpp`): both `[LotStream]` modes through the real hooks (return value kept, the
+  game's call first, one event per call), other fns on the execute ignored, world events, no-subscriber path, full
+  subscriber table refused, kill switch, install refused without the game's prologues.
+- Queue `tools/harness/queues/cp1-lothub-correct-1123.json` (one BP load, ~15 min, repro `lothub-visit`: selected Sim to
+  the farthest community lot, camera pan, home): `OK   lot hub: ready 0x3`, one world-load line, an add/remove line with
+  adds and removes > 0 after the world load, no `SKIP|FAIL lot hub`, 0 script errors, 0 watchdogs, household untouched.
+  Results: (pending).

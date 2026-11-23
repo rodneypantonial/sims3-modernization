@@ -1,5 +1,21 @@
 [
   {
+    "id": "lothub-visit",
+    "bug": "none (feature check): CP-1 lot hub (docs/321 §8) must count every lot add / remove and world event while the game behaves as before",
+    "fix": "ts3native [LotHub] Enabled=1 (always on, measurement only): lhLotGen / lhAdds / lhRemoves / lhWorldGen, 'lot hub:' read-back lines at world events and powers of two",
+    "save": "Baseline-BP-Spring",
+    "steps": [
+      {"cmd": "camera", "args": {}, "note": "start pose, for the log"},
+      {"cmd": "set_speed", "args": {"speed": "ultra"}, "waitS": 2},
+      {"cmd": "sim_visit_lot", "args": {"lot": "far"}, "waitS": 90, "note": "the selected Sim goes to the farthest community lot (the game picks walk or drive)"},
+      {"cmd": "camera_pan", "args": {"lots": 8, "height": 25, "seconds": 30, "passes": 2}, "waitS": 65, "note": "streams lots in and out: add and remove executes run"},
+      {"cmd": "sim_visit_lot", "args": {"lot": "home"}, "waitS": 75, "note": "and home"},
+      {"cmd": "camera_pan", "args": {"stop": true}, "optional": true}
+    ],
+    "watch": {"kind": "stuck", "sims": [], "minutes": 1},
+    "expect": "'lot hub:' lines with world gen >= 1 and removes >= 1; no script errors; household untouched (the hub changes nothing)"
+  },
+  {
     "id": "speedlock-modeswitch",
     "bug": "v0.3.0 speedlockowner (default on): Buy -> Build (or Build -> Buy) then back to live leaves the game speed locked on Pause; every time control is dead until a restart (docs/609 §5)",
     "fix": "ts3fixes GameSpeed78.cs BbOwns: a mode switch (build/buy already on) keeps the ownership its first enter took",
