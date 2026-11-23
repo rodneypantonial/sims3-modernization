@@ -9716,6 +9716,76 @@
       "what": "docs 862-866 (PRs 638-644)",
       "at": "2026-11-22T13:53:46.344Z",
       "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-637-644-1122"
+    },
+    {
+      "id": "fixes-2354",
+      "kind": "fixes",
+      "from": 2354,
+      "to": 2369,
+      "by": "import-dalexlol-645-653-1123",
+      "what": "firenre 2354-2357, firecount 2358-2361, blanktns 2362-2365, simbotworld 2366-2369 (PRs 645-647, 653; contributor, hand-reserved by him)",
+      "at": "2026-11-23T01:21:27.561Z",
+      "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-645-653-1123"
+    },
+    {
+      "id": "fixes-4300",
+      "kind": "fixes",
+      "from": 4300,
+      "to": 4319,
+      "by": "import-dalexlol-645-653-1123",
+      "what": "standwaitfix block (PR 648, contributor; 4290-4299 left to him)",
+      "at": "2026-11-23T01:21:27.561Z",
+      "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-645-653-1123"
+    },
+    {
+      "id": "fixes-4364",
+      "kind": "fixes",
+      "from": 4364,
+      "to": 4397,
+      "by": "import-dalexlol-645-653-1123",
+      "what": "sharelanes / laddershare / simpass / angleentry / spiralshare (PR 648)",
+      "at": "2026-11-23T01:21:27.561Z",
+      "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-645-653-1123"
+    },
+    {
+      "id": "fixes-4414",
+      "kind": "fixes",
+      "from": 4414,
+      "to": 4429,
+      "by": "import-dalexlol-645-653-1123",
+      "what": "blockeduse (PR 649; 4398-4413 clipwait and 4430-4461 are PRs 651-652, not imported)",
+      "at": "2026-11-23T01:21:27.561Z",
+      "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-645-653-1123"
+    },
+    {
+      "id": "fixes-4462",
+      "kind": "fixes",
+      "from": 4462,
+      "to": 4469,
+      "by": "import-dalexlol-645-653-1123",
+      "what": "makebedboth (PR 650; kCounterSlots 4470)",
+      "at": "2026-11-23T01:21:27.561Z",
+      "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-645-653-1123"
+    },
+    {
+      "id": "doc-686",
+      "kind": "doc",
+      "from": 686,
+      "to": 686,
+      "by": "import-dalexlol-645-653-1123",
+      "what": "doc 686 stand-wait / route waits (PRs 648-650)",
+      "at": "2026-11-23T01:21:27.561Z",
+      "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-645-653-1123"
+    },
+    {
+      "id": "doc-867",
+      "kind": "doc",
+      "from": 867,
+      "to": 870,
+      "by": "import-dalexlol-645-653-1123",
+      "what": "docs 867-870 (PRs 645, 646, 647, 653)",
+      "at": "2026-11-23T01:21:27.561Z",
+      "worktree": "C:Users<user>IdeaProjectssims-3-modernization.claudeworktreesimportdalexlol-645-653-1123"
     }
   ]
 }

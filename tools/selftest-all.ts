@@ -73,12 +73,16 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/firedoorkeep/run.ts': CSC,
   'tools/selftest/horseshoesolo/run.ts': CSC,
   'tools/selftest/burglarapt/run.ts': CSC,
+  'tools/selftest/firenre/run.ts': CSC,
+  'tools/selftest/firecount/run.ts': CSC,
+  'tools/selftest/blanktns/run.ts': CSC,
   'tools/selftest/easpread/run.ts': CSC,
   'tools/selftest/errortrapspread/run.ts': CSC,
   'tools/selftest/switchcache/run.ts': CSC,
   'tools/selftest/eventcost/run.ts': CSC,
   'tools/selftest/farthestpick/run.ts': CSC,
   'tools/selftest/focusrules/run.ts': CSC,
+  'tools/selftest/simbotworld/run.ts': CSC,
   'tools/selftest/hotspots/run.ts': CSC,
   'tools/selftest/nostart/run.ts': CSC,
   'tools/selftest/replanlog/run.ts': CSC,
@@ -138,6 +142,10 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/unseentraffic/run.ts': CSC,
   'tools/selftest/venuememo/run.ts': CSC,
   'tools/selftest/wakepark/run.ts': CSC,
+  'tools/selftest/standwait/run.ts': CSC,
+  'tools/selftest/sharelanes/run.ts': CSC,
+  'tools/selftest/blockeduse/run.ts': CSC,
+  'tools/selftest/makebedboth/run.ts': CSC,
 };
 
 // No self-check, on purpose (the gap stays visible here). A new script needs a self-check or an entry with its reason.
