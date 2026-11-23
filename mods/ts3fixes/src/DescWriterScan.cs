@@ -361,11 +361,30 @@ namespace Ts3Fixes
             // ErrorTrap (test install): Coworkers handed to its generic Remove<S>(List<S>, ...), which only RemoveAt's
             // (Dereference.cs:231-247); FormerBoss through Remove<S>(ref S) = default (DerefOccupation.cs:24-42)
             new Pin("NRaasErrorTrap", "NRaas.ErrorTrapSpace.Dereferences.DerefOccupation", "Perform", "(Sims3.Gameplay.Careers.Occupation,System.Reflection.FieldInfo,System.Collections.Generic.List`1<NRaas.CommonSpace.Helpers.ReferenceWrapper>)", 0x54b286e509c5a4d5UL, KCoworkers | KFormerBoss, null),
+            // LC-7d (docs/336 §13): MasterController V135's copy (same token sequence as the SP / Woohooer copy, other IL
+            // layout): the assignment, then kGotPregnant
+            new Pin(null, "NRaas.CommonSpace.Helpers.Pregnancies", "Start", "(Sims3.Gameplay.Actors.Sim," + kSd + ",bool)", 0xf6d8bc515de063fdUL, KPregnancy, null),
+            // CareerManager.mJob / mSchool (a job object swapped in holds its Coworkers / FormerBoss): NRaas Common SafeStore.Dispose
+            // restores the stored job / school of mSim (SafeStore.cs:103-110; 16 copies, 3 builds in the 2026-11-22 downloads)
+            new Pin(null, "NRaas.CommonSpace.Stores.SafeStore", "Dispose", "()", 0x31a12af3e91a167bUL, KCoworkers | KFormerBoss, "SafeStore"),
+            new Pin(null, "NRaas.CommonSpace.Stores.SafeStore", "Dispose", "()", 0x2af226791b5c1c03UL, KCoworkers | KFormerBoss, "SafeStore"),
+            new Pin(null, "NRaas.CommonSpace.Stores.SafeStore", "Dispose", "()", 0x586571c133c70b15UL, KCoworkers | KFormerBoss, "SafeStore"),
+            new Pin(null, "NRaas.CommonSpace.Helpers.CareerManagerEx", "ImportContent", "(Sims3.Gameplay.Careers.CareerManager,Sims3.SimIFace.CustomContent.ResKeyTable,Sims3.SimIFace.CustomContent.ObjectIdTable,Sims3.SimIFace.IPropertyStreamReader)", 0x3c95f55f82762f53UL, KCoworkers | KFormerBoss, "Dirty"),
+            new Pin(null, "NRaas.CommonSpace.Helpers.CareerManagerEx", "ImportContent", "(Sims3.Gameplay.Careers.CareerManager,Sims3.SimIFace.CustomContent.ResKeyTable,Sims3.SimIFace.CustomContent.ObjectIdTable,Sims3.SimIFace.IPropertyStreamReader)", 0xa9d3565e6e884bfdUL, KCoworkers | KFormerBoss, "Dirty"),
+            new Pin(null, "NRaas.CommonSpace.Helpers.CareerManagerEx", "ImportContent", "(Sims3.Gameplay.Careers.CareerManager,Sims3.SimIFace.CustomContent.ResKeyTable,Sims3.SimIFace.CustomContent.ObjectIdTable,Sims3.SimIFace.IPropertyStreamReader)", 0xcc6aa2d1b8805a95UL, KCoworkers | KFormerBoss, "Dirty"),
+            new Pin(null, "NRaas.CommonSpace.Helpers.CareerManagerEx", "ImportContent", "(Sims3.Gameplay.Careers.CareerManager,Sims3.SimIFace.CustomContent.ResKeyTable,Sims3.SimIFace.CustomContent.ObjectIdTable,Sims3.SimIFace.IPropertyStreamReader)", 0xf5bf22ea969125beUL, KCoworkers | KFormerBoss, "Dirty"),
+            new Pin("NRaasStoryProgressionCareer", "NRaas.StoryProgressionSpace.Scenarios.Careers.AssignSchoolScenario", "PrivateUpdate", "(NRaas.StoryProgressionSpace.Scenarios.ScenarioFrame)", 0xe0bdd3019b82cfacUL, KCoworkers | KFormerBoss, "Dirty"),
+            new Pin("NRaasMasterController", "NRaas.MasterControllerSpace.Sims.Intermediate.Careers.ChooseCareerOption+CareerItem", "Perform", "(" + kSd + ",bool)", 0xeaa939215e60b838UL, KCoworkers | KFormerBoss, "Dirty"),
+            new Pin("NRaasTraveler", "NRaas.TravelerSpace.Helpers.SimDescriptionEx", "MergeTravelInformation", "(" + kSd + "," + kSd + ",bool)", 0xfb709fc976d65070UL, KCoworkers | KFormerBoss, "Dirty"),
+            new Pin("NRaasCareer", "NRaas.CareerSpace.Booters.SchoolBooter", "Enroll", "(Sims3.Gameplay.Actors.Sim,string,Sims3.Gameplay.Careers.CareerLocation)", 0xb9acadafe36b18f6UL, KCoworkers | KFormerBoss, "Dirty"),
+            // M6 NRaas Careers V87: CareerOmniValue`1.Set writes Coworkers / FormerBoss of its own proxy career (new T() in its
+            // constructor, kept only in OmniCareer.mValues); no CareerManager ever holds a proxy (every mJob / mSchool store in
+            // NRaas is listed above), so phase 4 never walks it. EA writers called on a proxy note proxy.OwnerDescription, the real
+            // owner (Init copies it), whose list the proxy shares. Covered without a hook.
+            new Pin("NRaasCareer", "NRaas.Gameplay.Careers.OmniCareer+CareerOmniValue`1", "Set", "(NRaas.Gameplay.Careers.OmniCareer)", 0x082b80cdd982f8baUL, KCoworkers | KFormerBoss, null),
             // M5 Woohooer V130: SimDescription.Pregnancy restored (MaleHaveBabyHomeEx.cs:120-129), Pregnancy.mDad copied (PregnancyProxy.cs:51)
             new Pin("NRaasWoohooer", "NRaas.WoohooerSpace.Interactions.MaleHaveBabyHomeEx", "Cleanup", "()", 0xd6c3b6cccf19b9b5UL, KPregnancy, "BabyCleanup"),
             new Pin("NRaasWoohooer", "NRaas.WoohooerSpace.Proxies.PregnancyProxy", "CopyPregnancy", "(" + kPreg + "," + kPreg + ")", 0x8f541ac5e93fe2c5UL, KPregnancy, "CopyPregnancy"),
-            // M6 NRaas Careers V87 OmniCareer+CareerOmniValue`1.Set (OmniCareer.cs:2280-2281) is not pinned: a method of a
-            // generic class has a body per instantiation that a swap of the definition does not reach. Its kinds stay untrusted.
         };
 
         // The method p names in a (declared, by SigKey), or null
@@ -378,19 +397,25 @@ namespace Ts3Fixes
             return null;
         }
 
-        // The pins a's methods match by hash; a pinned method whose hash differs goes to mismatched (it stays scanned).
+        // The pins a's methods match by hash (one key may carry several pins, one per known build: any equal hash matches); a
+        // pinned method whose hash equals none goes to mismatched (it stays scanned).
         public static List<KeyValuePair<Pin, MethodBase>> MatchPins(Assembly a, Pin[] pins, List<string> mismatched)
         {
             List<KeyValuePair<Pin, MethodBase>> l = new List<KeyValuePair<Pin, MethodBase>>();
             Dictionary<Module, Dictionary<int, string>> hc = new Dictionary<Module, Dictionary<int, string>>();
+            Dictionary<string, bool> done = new Dictionary<string, bool>();
             foreach (Pin p in pins)
             {
+                if (done.ContainsKey(p.Key)) continue;
                 MethodBase m;
                 try { m = PinTarget(a, p); } catch (Exception) { m = null; }
                 if (m == null) continue;
-                bool ok;
-                try { ok = AutShadowCore.MethodIlHash(p.Key, m, hc) == p.Hash; } catch (Exception) { ok = false; }
-                if (ok) l.Add(new KeyValuePair<Pin, MethodBase>(p, m));
+                done[p.Key] = true;
+                ulong h;
+                try { h = AutShadowCore.MethodIlHash(p.Key, m, hc); } catch (Exception) { h = 0; }
+                Pin hit = null;
+                foreach (Pin q in pins) if (q.Key == p.Key && q.Hash == h && (q.Asm == null || q.Asm == a.GetName().Name)) { hit = q; break; }
+                if (hit != null) l.Add(new KeyValuePair<Pin, MethodBase>(hit, m));
                 else if (mismatched != null) mismatched.Add(a.GetName().Name + " " + p.Key);
             }
             return l;

@@ -620,6 +620,10 @@ static class DeadRefsTest
         Check(Scan("ClearViaHelper2", f, l) == 0, "writerscan: ref passed to a read + `o = null`");
         Check(Scan("SetViaHelper", f, l) == KB, "writerscan: ref passed to a helper that stores a value = write");
         Check(Scan("ListReplace", f, l) == 0, "writerscan: a fresh empty list stored holds nothing (LC-7c)");
+        Dictionary<string, int> fj = new Dictionary<string, int>(f);
+        fj["WsMgr::mJob"] = KC | KB; // LC-7d: a job object stored brings its references
+        Check(Scan("JobSwap", fj, l) == (KC | KB), "writerscan: storing a held job object = coworkers + formerboss write");
+        Check(Scan("JobClear", fj, l) == 0, "writerscan: mJob = null = removal");
         Check(Scan("ListReplaceCopy", f, l) == KC, "writerscan: a list copied from another stored is a write");
         Check(Scan("ListAlias", f, l) == KC, "writerscan: an empty list kept in a local and filled after the store is a write");
         Check(Scan("ListRemoveProp", f, l) == 0, "writerscan: Remove(j.FormerBoss): ldfld between the list and the read (LC-7c)");
@@ -690,6 +694,12 @@ static class DeadRefsTest
         res = new DescWriterScan.Result();
         DescWriterScan.ScanAssembly(typeof(WsSubjects).Assembly, delegate(Type t) { return !t.Name.StartsWith("Ws"); }, covered, DescWriterScan.ReflectionBody, f, l, res, 50);
         Check(res.PerKind[1] == 5, "writerscan: pinned Stfld not scanned (formerboss " + res.PerKind[1] + ", 5)");
+        // LC-7d: one key, several known builds: any equal hash matches, no mismatch reported
+        mism.Clear();
+        DescWriterScan.Pin anyAsm = new DescWriterScan.Pin(null, "WsSubjects", "Stfld", AutShadowCore.ParamsKey(sm), h, KB, "Test");
+        hit = DescWriterScan.MatchPins(typeof(WsSubjects).Assembly, new DescWriterScan.Pin[] { badPin, anyAsm }, mism);
+        Check(hit.Count == 1 && hit[0].Key == anyAsm && mism.Count == 0, "writerscan: second build's hash of the same key matches (" + hit.Count + ", mismatches " + mism.Count + ")");
+        mism.Clear();
         hit = DescWriterScan.MatchPins(typeof(WsSubjects).Assembly, new DescWriterScan.Pin[] { badPin }, mism);
         Check(hit.Count == 0 && mism.Count == 1, "writerscan: pin hash mismatch reported (" + mism.Count + ")");
         res = new DescWriterScan.Result();
@@ -701,6 +711,7 @@ static class DeadRefsTest
 }
 
 public class WsJob { public List<object> Coworkers; public object FormerBoss; public object Other; }
+public class WsMgr { public WsJob mJob; }
 static class RfSubjects
 {
     static void ReflectHit(WsJob j, object x) { typeof(WsJob).GetField("FormerBoss").SetValue(j, x); }
@@ -744,6 +755,8 @@ static class WsSubjects
     static void SetRef(ref object o, object x) { o = x; }
     static void Helper(List<object> l, object x) { if (l.Count > 100) Console.Write(""); }
     static void ListReplace(WsJob j) { j.Coworkers = new List<object>(); }
+    static void JobSwap(WsMgr m, WsJob j) { m.mJob = j; }
+    static void JobClear(WsMgr m) { m.mJob = null; }
     static void ListReplaceCopy(WsJob j, List<object> src) { j.Coworkers = new List<object>(src); }
     static void ListAlias(WsJob j, object x) { List<object> c = new List<object>(); j.Coworkers = c; c.Add(x); }
     static void ListRemoveProp(WsJob j) { j.Coworkers.Remove(j.FormerBoss); }

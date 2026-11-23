@@ -60,6 +60,9 @@ namespace Ts3Fixes
     // [1770] methods with an unresolvable token, [1771] reflection-guard hits, [1772] pinned hooks installed, [1773] pin hash
     // mismatches, [1774] pinned hooks refused (already compiled / no Sim property), [1775] pins covered without a hook
     // (kGotPregnant, or a body that only removes).
+    // LC-7d (docs/336 §13): CareerManager.mJob / mSchool stores count as coworkers + formerboss writes (a job object swapped in
+    // brings its references); the NRaas ones are pinned: SafeStore.Dispose notes its Sim, the rest mark the index dirty and the
+    // next run is a seed walk (DeadRefsDescRevPins.cs). [1776] seed walks forced by a dirty mark, [1777] dirty marks.
     public static partial class Fixes
     {
         static readonly DescRevIndex<SimDescription> sDd = new DescRevIndex<SimDescription>();
@@ -123,6 +126,8 @@ namespace Ts3Fixes
                 fields["Sims3.Gameplay.Skills.LogicSkill::mChessRankingNextChallenger"] = DescWriterScan.KChess;
                 fields["Sims3.Gameplay.CAS.SimDescription::Pregnancy"] = DescWriterScan.KPregnancy;
                 fields["Sims3.Gameplay.ActorSystems.Pregnancy::mDad"] = DescWriterScan.KPregnancy;
+                fields["Sims3.Gameplay.Careers.CareerManager::mJob"] = DescWriterScan.KCoworkers | DescWriterScan.KFormerBoss; // LC-7d: a job object swapped in
+                fields["Sims3.Gameplay.Careers.CareerManager::mSchool"] = DescWriterScan.KCoworkers | DescWriterScan.KFormerBoss; // brings its Coworkers / FormerBoss
                 Dictionary<string, bool> lists = new Dictionary<string, bool>();
                 lists["Sims3.Gameplay.Careers.Occupation::Coworkers"] = true;
                 Dictionary<string, bool> allowed = new Dictionary<string, bool>();
@@ -168,6 +173,14 @@ namespace Ts3Fixes
             return sDdUntrusted;
         }
 
+        static bool sDdDirty; // LC-7d: the next phase-4 run seeds (walks every description)
+
+        static void DdDirty()
+        {
+            if (!sDd.Live) return; // not seeded yet: the next run seeds anyway
+            sDdDirty = true; PatchCounters()[1777]++;
+        }
+
         static PropertyInfo sDdLostFatherSim; // AttachLostFathersScenario.Sim (SimScenario): the mother whose pregnancy it writes
 
         // LC-7c: the hook for a pinned NRaas writer whose hash matched. Hook classes name NRaas types as object (as CompatResolve's).
@@ -185,8 +198,16 @@ namespace Ts3Fixes
                     hook = typeof(DdPinLostFatherHook); break;
                 case "BabyCleanup": hook = typeof(DdPinBabyCleanupHook); break;
                 case "CopyPregnancy": hook = typeof(DdPinCopyPregHook); break;
+                case "SafeStore":
+                    FieldInfo ms = m.DeclaringType.GetField("mSim", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (ms == null || ms.FieldType != typeof(SimDescription)) return false;
+                    hook = DdPinSlot(m);
+                    if (hook != null) sDdSafeSim[m.DeclaringType] = ms;
+                    break;
+                case "Dirty": hook = DdPinSlot(m); break;
                 default: return false;
             }
+            if (hook == null) return false; // no free slot of that shape
             ParameterInfo[] ps = m.GetParameters();
             Type[] args = new Type[ps.Length];
             for (int i = 0; i < ps.Length; i++) args[i] = ps[i].ParameterType;
@@ -342,6 +363,8 @@ namespace Ts3Fixes
             sDdTaken = sDdLeft = null;
             bool full = !sDd.Idx.Seeded || SimClock.ElapsedTime(TimeUnit.Hours) - sDdFullH >= kDeadRefIdleHours;
             if (!full && sDd.OverCap(DdDescCount())) full = true; // bigger than the world explains: walk and seed again
+            if (!full && sDdDirty) { full = true; c[1776]++; } // LC-7d: a pinned job-swap writer ran since the last run
+            sDdDirty = false;
             if (full)
             {
                 sDdDelta = false; sDdDuringDesc = sDdDuringSim = null;

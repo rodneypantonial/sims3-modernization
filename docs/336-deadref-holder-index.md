@@ -538,3 +538,75 @@ and requires FormerBoss untrusted.
 - In-game IL hashes of NRaas methods are assumed equal to the offline ones (the G-M6 generator is built to match; NRaas
   types are named the same way). A difference shows as mismatches, the kind stays untrusted: slower, never wrong.
 - Reflection by a name built at run time and `GetFields()` loops are still unseen (verify + the 4 h walk).
+
+## 13. LC-7d: popular NRaas covered, job swaps
+
+Built 2026-11-23 on `feature/lc7-desc-reverse-1123` (Rodney: most players use NRaas, cover them). Ledger I-602-10 to
+I-602-13. Slots 1776-1777. Same switch (`deadrefdescrev`, default OFF). Build lc7d.
+
+### 13.1 New writer class: job swaps (gap found while covering NRaas)
+
+Phase 4 reads `cm.Occupation` / `cm.School`, that is `CareerManager.mJob` / `mSchool`. A store of a job object that
+already holds Coworkers / FormerBoss changes what a description holds without writing an indexed field (NRaas
+`SafeStore.Dispose` restores a stored job; `SchoolBooter`, `AssignSchoolScenario`, MasterController `ChooseCareerOption`,
+Traveler `MergeTravelInformation`, `CareerManagerEx.ImportContent` swap or move jobs). The scan now treats
+`CareerManager::mJob` / `mSchool` stores as coworkers + formerboss writes (`= null` stays a removal). Our code and the test
+install have none outside the pinned copies [measured offline]. EA's own `mJob` / `mSchool` stores are core code and not
+scanned: EA's job swaps beyond `CareerManager.ImportContent` (G1 hold) are not censused [open, I-602-13].
+
+### 13.2 Coverage per NRaas mod (2026-11-22 downloads, all 45 packages scanned offline; source grep of the NRaas tree for the same fields agrees)
+
+| Mod | Writers of indexed fields | Cover |
+|---|---|---|
+| StoryProgression core V269 | Pregnancies.Start; AttachLostFathers; SafeStore.Dispose; CareerManagerEx.ImportContent | event; hook (note Sim); hook (note mSim); dirty hook |
+| SP Career V269 | NewBossScenario.SetBoss; AssignSchoolScenario.PrivateUpdate (mJob) | hook (note owner); dirty hook |
+| SP Skill V269 | ChessPushScenario.FindNextOpponent | hook (note sim) |
+| SP Money / Population / Relationship / Extra | none | |
+| Woohooer V130 | Pregnancies.Start; MaleHaveBabyHomeEx.Cleanup; PregnancyProxy.CopyPregnancy; SafeStore | event; hooks |
+| MasterController V135 | Pregnancies.Start (own IL build f6d8bc515de063fd, same token sequence: store, then `PregnancyEvent` + `SendEvent`); ChooseCareerOption+CareerItem.Perform (mJob); SafeStore | event (no hook); dirty hook; hook |
+| MC Cheats / Integration / Progression / ExpandedTattoo | none | |
+| Careers V87 | OmniCareer `CareerOmniValue`1.Set` (proxy career only, below); SchoolBooter.Enroll (mJob); SafeStore | no hook; dirty hook; hook |
+| Traveler V90 | SimDescriptionEx.MergeTravelInformation(dest, source, bool) (mJob); CareerManagerEx; SafeStore | dirty hooks; hook |
+| Mover V28, Porter V42 | CareerManagerEx; SafeStore | dirty hook; hook |
+| Register V81, Selector V14, Consigner V22, GoHere V46, PortraitPanel V34, RelationshipPanel V21, ErrorTrap, Overwatch | SafeStore (ErrorTrap also DerefOccupation, removals) | hook (no hook for DerefOccupation) |
+| Retuner, Relativity, Hybrid, Shooless, Decensor, Animator, Dresser, Dreamer, Saver, Tagger, Traffic, HomeOpener, Cupcake, DebugEnabler, OnceRead, SecondImage, AntiMagicScroll, PocketProtector | none | |
+| Vector | not in the downloads: not checked | |
+
+SafeStore.Dispose has 3 IL builds across 16 copies, CareerManagerEx.ImportContent 4 builds across 4 copies; a key may carry
+several pins (one per known build), any equal hash matches.
+
+**OmniCareer (M6), exact without a hook:** `CareerOmniValue<T>` builds its own career (`mCareer = new T()` in its
+constructor) and keeps it only in `OmniCareer.mValues`; `Set` copies Boss / Coworkers / FormerBoss onto that proxy. No
+CareerManager ever holds a proxy: every `mJob` / `mSchool` store in the NRaas tree is in the table above and none stores a
+proxy [verified source]. EA writers called on a proxy (AddCoworker, SetBoss: hooked) note `proxy.OwnerDescription`, the
+real owner (`Init` copies it), whose Coworkers list the proxy shares. Option (a), hooking the callers, would cover the same
+writes; (b), a hook per closed instantiation, is not possible with a definition swap.
+
+### 13.3 Hooks for many copies (`DeadRefsDescRevPins.cs`)
+
+A body swap needs one hook class per target, so hook classes come in slots per shape (instance no-argument void: 32;
+static 4-argument bool: 8; 4 each for the other shapes). NRaas types are `object`; value-type parameters must match
+(else no slot, refused). SafeStore hooks note the store's `mSim` (its Dispose restores only that Sim's job / school).
+The other job-swap hooks set a dirty mark: the next phase-4 run is a seed walk (every description, exact for any write,
+the cost of one full walk) [1776] / [1777].
+
+### 13.4 Expected mask (in game)
+
+| Set | Mask | Hooks / no hook (at least) |
+|---|---|---|
+| Test install (ErrorTrap, Overwatch) | 0 | 2 / 1 |
+| lc7-nraas-1123 (SP core + Career + Woohooer) | 0 | 9 / 3 |
+| lc7-nraas-full-1123 (24 popular NRaas packages, docs/data/lc7-nraas-full-1123.json) | 0 | 25 / 5 |
+| Any NRaas build other than these downloads | the changed methods' kinds (mismatch) | |
+
+New queue job `bp-lc7-nraas-full` (set lc7-nraas-full-1123): mask 0, `_pins_hooked>=25`, `_pins_nohook>=5`, no
+mismatch / refusal, verify 0 / 0. Offline: every package above scans to mask 0 except .NET-only type-load failures
+(Careers 22, Woohooer 15, Cupcake 8, Skill 3, Mover 1, DebugEnabler 1, Overwatch 1), which the game loads [I-602-7].
+
+### 13.5 Risks
+
+- SafeStore runs often with SP (moves, MasterController edits): each Dispose re-notes one Sim (cheap). Dirty hooks force a
+  seed walk; how often they fire with SP is not measured ([1776]).
+- The `SchoolBooter.Enroll` pin uses the `--hash-file` hash; .NET cannot load NRaasCareer's types offline, so the C#
+  hash there differs (names missing). The game's hash should equal `--hash-file`'s [I-602-8]; a mismatch only leaves the
+  kinds untrusted.

@@ -822,7 +822,9 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1744-1757 | reserved (lc7-desc-reverse-1123, `fixes-1744`) | DeadRefsDescRev.cs deadrefdescrev (docs/333 LC-7): p4 delta runs, holders stepped, index entries, holder map, hook notes, full p4 runs, verify checked, verify miss, verify extra, unseeds, pruned, load resets, overflows, high-water |
 | 1758-1769 | reserved (lc7-desc-reverse-1123, `fixes-1758`) | DeadRefsDescRev.cs writer scan (LC-7b): foreign writers per kind x4, untrusted mask, assemblies, methods, unreadable, scan us, pregnancy-event notes, import held notes, untrusted-kind steps |
 | 1770-1775 | reserved (lc7-desc-reverse-1123, `fixes-1770`) | deadrefdescrev LC-7c: unresolvable-token methods, reflection hits, pinned hooks installed / hash mismatches / refused, pins covered without a hook (docs/336 §12) |
-| **1776+** | next free | reserve here  |
+| 1776-1777 | reserved (lc7-desc-reverse-1123, `fixes-1776`) | deadrefdescrev LC-7d: seed walks forced by a dirty mark, dirty marks from pinned job-swap writers (docs/336 §13) |
+| 1776-1777 | reserved (lc7-desc-reverse-1123, `fixes-1776`) | deadrefdescrev LC-7d: seed walks forced by a dirty-hook writer (job swaps), dirty marks (docs/336 §13) |
+| **1778+** | next free | reserve here  |
 
 Adding slots: raise the array size in **both** `Fixes.cs` (`PatchCounters`, `new int[122]`) and `PatchHandlers.cs` (`?? new int[122]`), extend the `Fixes.cs` comment block, and read the new slots in `PatchHandlers.cs` behind `if (c.Length > N)` so an older mod build still answers.
 

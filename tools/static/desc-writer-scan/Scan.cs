@@ -29,6 +29,8 @@ static class DescWriterScanOffline
         fields["Sims3.Gameplay.Skills.LogicSkill::mChessRankingNextChallenger"] = DescWriterScan.KChess;
         fields["Sims3.Gameplay.CAS.SimDescription::Pregnancy"] = DescWriterScan.KPregnancy;
         fields["Sims3.Gameplay.ActorSystems.Pregnancy::mDad"] = DescWriterScan.KPregnancy;
+        fields["Sims3.Gameplay.Careers.CareerManager::mJob"] = DescWriterScan.KCoworkers | DescWriterScan.KFormerBoss;
+        fields["Sims3.Gameplay.Careers.CareerManager::mSchool"] = DescWriterScan.KCoworkers | DescWriterScan.KFormerBoss;
         Dictionary<string, bool> lists = new Dictionary<string, bool>();
         lists["Sims3.Gameplay.Careers.Occupation::Coworkers"] = true;
         Dictionary<string, bool> allowed = new Dictionary<string, bool>();
@@ -40,6 +42,22 @@ static class DescWriterScanOffline
         for (int i = 1; i < args.Length; i++)
         {
             Assembly a = Assembly.LoadFrom(args[i]);
+            // DWS_HASH="Full.Type::Method;...": print each matching method's SigKey and IL hash (pin authoring, docs/336 §12)
+            string want = Environment.GetEnvironmentVariable("DWS_HASH");
+            if (!string.IsNullOrEmpty(want))
+                foreach (string tm in want.Split(';'))
+                {
+                    int cut = tm.IndexOf("::");
+                    try
+                    {
+                        Type ht = cut > 0 ? a.GetType(tm.Substring(0, cut), false) : null;
+                        if (ht == null) continue;
+                        foreach (MethodInfo hm in ht.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                            if (hm.Name == tm.Substring(cut + 2))
+                                Console.WriteLine("hash " + a.GetName().Name + " " + AutShadowCore.SigKey(hm) + " " + AutShadowCore.MethodIlHash(AutShadowCore.SigKey(hm), hm, new Dictionary<Module, Dictionary<int, string>>()).ToString("x16"));
+                    }
+                    catch (Exception e) { Console.WriteLine("hash " + a.GetName().Name + " " + tm + " not loadable offline: " + e.GetType().Name); }
+                }
             bool refs = false;
             foreach (AssemblyName rn in a.GetReferencedAssemblies()) if (rn.Name == "Sims3GameplaySystems") refs = true;
             if (!refs) { Console.WriteLine(a.GetName().Name + ": no Sims3GameplaySystems reference, skipped"); continue; }
