@@ -183,7 +183,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenFallbackLeave value="True" />
     <kUnseenFallbackTrip value="False" />
     <kUnseenFbGoHere value="False" />
-    <kModQuitGuard value="False" />
+    <kModQuitGuard value="True" />
     <kUnseenFallbackTripHold value="False" />
     <kGoalHouseholdExempt value="True" />
     <kUnseenFallbackLoopDetect value="True" />

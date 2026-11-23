@@ -74,8 +74,8 @@
 #   doorshare
 # perf: exact one-pass CommodityInteractionMap.RemoveObject (docs/313, 2026-11-21), default off, NOT RUN:
 #   commodmapfast commodmapshadow
-# compat (docs/328 §7.5, 2026-11-23), default off, NOT RUN: GoHere trips for the unseen fallback (inferred safe); mod quit-handler guard
-#   unseenfbgohere modquitguard
+# compat (docs/328 §7.5, 2026-11-23): GoHere trips for the unseen fallback, default off, pending (bp-gohere-ab FAIL on a read-back, rerun); modquitguard is ON by default since 2026-11-23 (both arms PASS), so no longer listed
+#   unseenfbgohere
 # docs/183 §9 (ladder foot 2026-11-21): ladderfootshoo is ON by default since the 2026-11-22 import (forced case in game, retry ok, errors 0). Household and selected Sims as planner / asked Sim stay opt-in, no household run:
 #   ladderfootshoohh
 # EA bug fix: firefighter emergency NREs (pregnant firefighter at setup, thank-you pick out of the career; docs/867, 2026-11-22), default off, NOT RUN:

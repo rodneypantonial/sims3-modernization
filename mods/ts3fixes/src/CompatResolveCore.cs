@@ -37,7 +37,7 @@ namespace Ts3Fixes
         //                mAssignedSims, ActiveUserEntry.mbSleeping / mTask): waiting riders get EA's failsafe reset at once.
         //   BreakRun / BreakCleanup: privateeyecase part d around a mod's copy of the break-in interaction (Run sets the front
         //                door to Nobody, Cleanup to Anybody): the lock read before Run is put back after Cleanup.
-        //   QuitGuard:   modquitguard (default off) around a mod's world-quit handler that always throws: the exception stops
+        //   QuitGuard:   modquitguard (default ON) around a mod's world-quit handler that always throws: the exception stops
         //                at the handler, so the handlers after it in World.sOnWorldQuitEventHandler (EA's, ours, other mods') run.
         //   RouteOpts:   failreplan after a mod's static copy of SimRoutingComponent.SetRouteOptions (NRaas GoHere's routing
         //                component calls it for every Sim route): unseen townies only (TownieUnseen), as on EA's method.

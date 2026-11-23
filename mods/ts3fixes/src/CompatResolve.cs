@@ -587,7 +587,7 @@ namespace Ts3Fixes
         public class CrPbC1 { public void CleanupHook() { object[] st = CrPbBeforeCleanup(this); CleanupOrig(); CrPbAfterCleanup(st); } public void CleanupOrig() { } }
         public class CrPbC2 { public void CleanupHook() { object[] st = CrPbBeforeCleanup(this); CleanupOrig(); CrPbAfterCleanup(st); } public void CleanupOrig() { } }
 
-        // modquitguard (kModQuitGuard, default off): Functional Sewing Table's OnWorldQuit throws TypeInitializationException on
+        // modquitguard (kModQuitGuard, default ON since 2026-11-23): Functional Sewing Table's OnWorldQuit throws TypeInitializationException on
         // every quit (Ferry<PersistedData> has no [PersistableStatic] field) [verified, docs/318 643837], and World.OnWorldQuit
         // runs the multicast with no catch, so every handler after it is skipped (EA's AutoSave flag, DynamicChallengeManager,
         // other mods', maybe ours). On: the exception ends at the mod's handler (it had done nothing anyway). Off: rethrown, as
