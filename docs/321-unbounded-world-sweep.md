@@ -450,6 +450,8 @@ callback under their own lock (`g_rdLock`, `g_eoCs`) or on the sim thread that a
 door dump reads door lots from the worker under `__try` (diagnostic, documented as torn-tolerant); slots are emptied, never
 freed, so it never reads freed memory.
 
+Paused / no cut (audit 2026-11-23, code read [verified]): `LaAsApply` runs only from the autshadow cut; with no cut nothing is applied and `LaHub` only sets `g_laAsWorld` and appends to a 64-slot `g_laAsGone` (a 65th sets `g_laAsGoneOver`, which later clears the lot tables instead), so the pending state is bounded and does no work. With nothing pending the cut returns after three loads. When a cut does run while paused it applies at most one world reset and 64 `LaRehashDrop` passes (about 64 x 1024 rows, microseconds) under `g_asDirtyLock`: harmless, no code change.
+
 ### 10.2 No leak
 
 - Every table is fixed-size or reuses its slots: autshadow and rd tables are static arrays; emptied door slots keep their
