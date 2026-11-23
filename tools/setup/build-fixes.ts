@@ -163,6 +163,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSpotCheck value="True" />
     <kSafeSpotPool value="True" />
     <kSafeSpotDedupe value="True" />
+    <kWooHooSnap value="False" />
+    <kWooHooSnapHousehold value="False" />
+    <kWooHooSnapLog value="False" />
+    <kPairSnap value="False" />
+    <kPairSnapHousehold value="False" />
+    <kPairSnapLog value="False" />
     <kSafeSpotYield value="False" />
     <kSafeSpotPlanYield value="True" />
     <kDisposeSpread value="False" />

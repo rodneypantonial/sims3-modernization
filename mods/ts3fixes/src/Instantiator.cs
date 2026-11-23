@@ -435,6 +435,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kViewLenientHousehold = false;  // viewlenienthh: viewlenient for household and selected Sims (stands alone)
         [Tunable] public static bool kViewLenientLog = false;  // viewlenientlog: one ts3native.log line per act
         [Tunable] public static bool kSocialReach = true;  // socialreach (docs/686 §17): two Sims the player does not control whose talk social (a plain social with a one-person jig: chat, joke, gossip; never a paired or jig social such as hug, kiss, slap, fight, dance, never with a pet or a baby) cannot be placed, or whose route to it fails, talk from where they stand when within 3 m on one level with no wall between; else the starter walks to the nearest place within 2 m of the partner with no wall between
+        [Tunable] public static bool kWooHooSnap = false;  // woohoosnap (docs/686 §20): a Sim the player does not control whose route to its WooHoo spot (bed side, shower, wardrobe, any WooHoo object on the lot) fails is put on the slot and the WooHoo goes on; the game's own tests stay
+        [Tunable] public static bool kWooHooSnapHousehold = false;  // woohoosnaphh: woohoosnap for pairs with a household or selected Sim (stands alone)
+        [Tunable] public static bool kWooHooSnapLog = false;  // woohoosnaplog: one ts3native.log line per act
+        [Tunable] public static bool kPairSnap = false;  // pairsnap (docs/686 §20): a paired social (kiss, hug) of two Sims the player does not control, within 3 m on one level, whose placement or route fails is lined up by a short snap
+        [Tunable] public static bool kPairSnapHousehold = false;  // pairsnaphh: pairsnap for pairs with a household or selected Sim (stands alone)
+        [Tunable] public static bool kPairSnapLog = false;  // pairsnaplog: one ts3native.log line per act
         [Tunable] public static bool kSocialReachHousehold = false;  // socialreachhh: socialreach for pairs with a household or selected Sim (stands alone)
         [Tunable] public static bool kSocialReachLog = false;  // socialreachlog: one ts3native.log line per act
         [Tunable] public static bool kUnstuck = true;  // unstuck (docs/686 §18): a Sim or pet the player does not control that failed 3 plans from one spot over 2.5 sim-minutes (or that the game's nightly stuck check found no way for) and has no normal way to a place 3 m away walks out through the objects to the nearest open place (a real walk, never through walls, at most 12 m); never a Sim that sits, lies, swims, rides or is carried
